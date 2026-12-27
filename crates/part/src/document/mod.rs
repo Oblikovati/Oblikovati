@@ -185,21 +185,17 @@ impl PartDocument {
         id: oblikovati_sketch::DocumentSketchId,
         rank_tolerance: f64,
     ) -> Result<oblikovati_api::wire::ConstraintStatusResult, oblikovati_sketch::SketchError> {
-        let snap = self.to_eval_snapshot();
-        let anchors = snap.resolve_sketch_projected_points(id)?;
-        let placed = self.sketches.get(id)?;
-        let structure = placed.geometry().analyze_with_grounded_points(
-            &self.parameters,
-            &anchors,
-            rank_tolerance,
-        )?;
-        let dof = structure.degrees_of_freedom as i64;
+        let anchors = self
+            .to_eval_snapshot()
+            .resolve_sketch_projected_points(id)?;
+        let geom = self.sketches.get(id)?.geometry();
+        let s = geom.analyze_with_grounded_points(&self.parameters, &anchors, rank_tolerance)?;
         Ok(oblikovati_api::wire::ConstraintStatusResult {
-            status: oblikovati_sketch::Sketch2D::constraint_status_name(structure.status),
-            dof,
-            variables: structure.variables as i64,
-            equations: structure.equations as i64,
-            redundant: structure.redundant_equations as i64,
+            status: oblikovati_sketch::Sketch2D::constraint_status_name(s.status),
+            dof: s.degrees_of_freedom as i64,
+            variables: s.variables as i64,
+            equations: s.equations as i64,
+            redundant: s.redundant_equations as i64,
         })
     }
 

@@ -18,71 +18,116 @@ pub const INVENTOR_UNSUPPORTED_RESOURCE: &str = "inventor/unsupported";
 /// Example: `let package = decode_inventor_part_package(&ipt_bytes)?;`.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn decode_inventor_part_package(bytes: &[u8]) -> Result<DocumentPackage, PackageCodecError> {
-    use crate::{
-        document_sketch::DocumentSketches, feature::FeatureSequence, identity::RecipeIdAllocator,
-        units::UnitsOfMeasure,
-    };
-    use corliss::{
-        Document, DocumentKind,
-        model::{Model, Part},
-    };
-    use oblikovati_api::types::DOCUMENT_PART;
+    let document = open_inventor_part_document(bytes)?;
+    let model = corliss::model::Model::load(&document)
+        .map_err(|error| inventor_error(format!("Inventor part model: {error}")))?;
+    let part = corliss::model::Part::new(&model)
+        .map_err(|error| inventor_error(format!("Inventor part: {error}")))?;
+    let mut state = InventorProjectionState::default();
+    record_unprojected_segments(&document, &mut state.unsupported);
+    state.project(bytes, &part)?;
+    state.into_package(bytes)
+}
 
-    let document = Document::from_bytes(bytes)
+#[cfg(not(target_arch = "wasm32"))]
+fn open_inventor_part_document(bytes: &[u8]) -> Result<corliss::Document, PackageCodecError> {
+    let document = corliss::Document::from_bytes(bytes)
         .map_err(|error| inventor_error(format!("Inventor compound file: {error}")))?;
-    if document.kind() != Some(DocumentKind::Part) {
+    if document.kind() != Some(corliss::DocumentKind::Part) {
         return Err(inventor_error(format!(
             "Inventor document kind {:?}: expected a Part (.ipt) document",
             document.kind()
         )));
     }
-    let model = Model::load(&document)
-        .map_err(|error| inventor_error(format!("Inventor part model: {error}")))?;
-    let part =
-        Part::new(&model).map_err(|error| inventor_error(format!("Inventor part: {error}")))?;
+    Ok(document)
+}
 
-    let units = UnitsOfMeasure::default();
-    let mut sketch_ids = RecipeIdAllocator::default();
-    let mut entity_ids = RecipeIdAllocator::default();
-    let mut feature_ids = RecipeIdAllocator::default();
-    let mut doc_sketches = DocumentSketches::default();
-    let mut unsupported = Vec::<String>::new();
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Default)]
+struct InventorProjectionState {
+    sketch_ids: crate::identity::RecipeIdAllocator,
+    entity_ids: crate::identity::RecipeIdAllocator,
+    feature_ids: crate::identity::RecipeIdAllocator,
+    sketches: crate::document_sketch::DocumentSketches,
+    program: crate::feature::FeatureSequence<crate::feature::work_plane::WorkPlaneDefinition>,
+    unsupported: Vec<String>,
+}
 
-    record_unprojected_segments(&document, &mut unsupported);
-    let sketch_by_name = sketches::project_planar_sketches(
-        &part,
-        &mut doc_sketches,
-        &mut sketch_ids,
-        &mut entity_ids,
-        &mut unsupported,
-    )?;
-    sketches::project_spatial_sketches(
-        bytes,
-        &units,
-        &mut doc_sketches,
-        &mut sketch_ids,
-        &mut entity_ids,
-    )?;
+#[cfg(not(target_arch = "wasm32"))]
+impl InventorProjectionState {
+    fn project(
+        &mut self,
+        bytes: &[u8],
+        part: &corliss::model::Part<'_>,
+    ) -> Result<(), PackageCodecError> {
+        let sketch_by_name = self.project_sketches(bytes, part)?;
+        features::project_part_features(
+            part,
+            &self.sketches,
+            &sketch_by_name,
+            &mut self.program,
+            &mut self.feature_ids,
+            &mut self.unsupported,
+        )
+    }
 
-    let mut program = FeatureSequence::default();
-    features::project_part_features(
-        &part,
-        &doc_sketches,
-        &sketch_by_name,
-        &mut program,
-        &mut feature_ids,
-        &mut unsupported,
-    )?;
+    fn project_sketches(
+        &mut self,
+        bytes: &[u8],
+        part: &corliss::model::Part<'_>,
+    ) -> Result<
+        std::collections::BTreeMap<String, crate::document_sketch::DocumentSketchId>,
+        PackageCodecError,
+    > {
+        let units = crate::units::UnitsOfMeasure::default();
+        let by_name = sketches::project_planar_sketches(
+            part,
+            &mut self.sketches,
+            &mut self.sketch_ids,
+            &mut self.entity_ids,
+            &mut self.unsupported,
+        )?;
+        sketches::project_spatial_sketches(
+            bytes,
+            &units,
+            &mut self.sketches,
+            &mut self.sketch_ids,
+            &mut self.entity_ids,
+        )?;
+        Ok(by_name)
+    }
 
-    assemble_package(
-        bytes,
-        DOCUMENT_PART,
-        &doc_sketches,
-        &sketch_ids,
-        &entity_ids,
-        &program,
-        &feature_ids,
-        &unsupported,
+    fn into_package(self, raw_bytes: &[u8]) -> Result<DocumentPackage, PackageCodecError> {
+        use super::{PackageResource, ResourceContents};
+        let package = DocumentPackage::empty(oblikovati_api::types::DOCUMENT_PART, "")
+            .with_sketches(
+                &self.sketches,
+                self.sketch_ids.high_water(),
+                self.entity_ids.high_water(),
+            )?
+            .with_work_geometry(&self.program, self.feature_ids.high_water())?
+            .with_resource(
+                INVENTOR_SOURCE_RESOURCE,
+                &PackageResource {
+                    kind: "application/x-inventor-part".into(),
+                    origin: "corliss".into(),
+                    contents: ResourceContents::Binary(raw_bytes.to_vec()),
+                },
+            );
+        Ok(attach_unsupported_report(package, &self.unsupported))
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn attach_unsupported_report(package: DocumentPackage, unsupported: &[String]) -> DocumentPackage {
+    use super::{PackageResource, ResourceContents};
+    package.with_resource(
+        INVENTOR_UNSUPPORTED_RESOURCE,
+        &PackageResource {
+            kind: "text/plain".into(),
+            origin: "corliss".into(),
+            contents: ResourceContents::Utf8(unsupported.join("\n")),
+        },
     )
 }
 
@@ -106,42 +151,6 @@ fn record_unprojected_segments(document: &corliss::Document, unsupported: &mut V
             unsupported.push(format!("segment: {}", segment.name));
         }
     }
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-#[allow(clippy::too_many_arguments)]
-fn assemble_package(
-    raw_bytes: &[u8],
-    kind: oblikovati_api::types::DocumentType,
-    sketches: &crate::document_sketch::DocumentSketches,
-    sketch_ids: &crate::identity::RecipeIdAllocator,
-    entity_ids: &crate::identity::RecipeIdAllocator,
-    program: &crate::feature::FeatureSequence<crate::feature::work_plane::WorkPlaneDefinition>,
-    feature_ids: &crate::identity::RecipeIdAllocator,
-    unsupported: &[String],
-) -> Result<DocumentPackage, PackageCodecError> {
-    use super::{PackageResource, ResourceContents};
-
-    let package = DocumentPackage::empty(kind, "")
-        .with_sketches(sketches, sketch_ids.high_water(), entity_ids.high_water())?
-        .with_work_geometry(program, feature_ids.high_water())?
-        .with_resource(
-            INVENTOR_SOURCE_RESOURCE,
-            &PackageResource {
-                kind: "application/x-inventor-part".into(),
-                origin: "corliss".into(),
-                contents: ResourceContents::Binary(raw_bytes.to_vec()),
-            },
-        );
-    let report = unsupported.join("\n");
-    Ok(package.with_resource(
-        INVENTOR_UNSUPPORTED_RESOURCE,
-        &PackageResource {
-            kind: "text/plain".into(),
-            origin: "corliss".into(),
-            contents: ResourceContents::Utf8(report),
-        },
-    ))
 }
 
 pub(crate) fn inventor_error(message: String) -> PackageCodecError {

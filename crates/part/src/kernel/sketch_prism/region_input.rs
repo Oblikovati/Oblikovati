@@ -8,6 +8,7 @@ use martensite_tkbo::profile_extrusion::{
 };
 use std::collections::BTreeMap;
 
+/// Convert a 2D sketch on `plane` into a `SketchProfile` and curve-to-entity provenance map.
 pub fn profile(
     sketch: &Sketch2D,
     plane: SketchPlane,

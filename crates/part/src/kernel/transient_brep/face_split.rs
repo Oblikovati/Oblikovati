@@ -59,12 +59,20 @@ impl TransientBrepRegistry {
             return Err(no_division_error(&selected));
         }
         naming::require_every_id_used(&imprints, &names.split_keys)?;
-        let face_keys = keys_in_face_order(&body, &names.faces)?;
-        let adopted = self.adopt_with_keys(body, face_keys)?;
+        self.adopt_split_body(body, &names)
+    }
+
+    fn adopt_split_body(
+        &mut self,
+        body: Shape,
+        names: &naming::SplitFaceNames,
+    ) -> Result<BrepSplitFacesResult, String> {
+        let keys = keys_in_face_order(&body, &names.faces)?;
+        let adopted = self.adopt_with_keys(body, keys)?;
         Ok(BrepSplitFacesResult {
             handle: adopted.handle,
             stats: adopted.stats,
-            split_face_keys: Some(names.split_keys),
+            split_face_keys: Some(names.split_keys.clone()),
         })
     }
 }
@@ -81,10 +89,10 @@ fn select_faces(
         .map(|wanted| {
             keyed
                 .iter()
-                .find(|(_, key)| key == wanted)
+                .find(|(_, k)| k == wanted)
                 .cloned()
                 .ok_or_else(|| {
-                    let known: Vec<&str> = keyed.iter().map(|(_, key)| key.as_str()).collect();
+                    let known: Vec<&str> = keyed.iter().map(|(_, k)| k.as_str()).collect();
                     format!("faceKeys entry {wanted:?}: expected one of {known:?}")
                 })
         })
@@ -98,24 +106,33 @@ fn build_imprints(
     if spec.uv_curves.is_empty() && spec.tools.is_empty() {
         return Err("uvCurves and toolBodies are empty: expected at least one split tool".into());
     }
-    let mut imprints = Vec::new();
-    if !spec.uv_curves.is_empty() {
-        let [(face, _)] = selected else {
-            return Err(format!(
-                "uvCurves address the (u, v) space of one face: expected one faceKeys entry, got {} selected faces",
-                selected.len()
-            ));
-        };
-        for (index, curve) in spec.uv_curves.iter().enumerate() {
-            let imprint = uv_edges::imprint_uv_curve(face, curve)
-                .map_err(|cause| format!("uvCurves[{index}]: {cause}"))?;
-            imprints.push(imprint);
-        }
-    }
+    let mut imprints = build_uv_imprints(selected, &spec.uv_curves)?;
     for (index, tool) in spec.tools.iter().enumerate() {
         imprints.push(imprint_tool(selected, tool, index)?);
     }
     Ok(imprints)
+}
+
+fn build_uv_imprints(
+    selected: &[(Shape, String)],
+    uv_curves: &[UvSplitCurve],
+) -> Result<Vec<Imprint>, String> {
+    if uv_curves.is_empty() {
+        return Ok(Vec::new());
+    }
+    let [(face, _)] = selected else {
+        return Err(format!(
+            "uvCurves address the (u, v) space of one face: expected one faceKeys entry, got {} selected faces",
+            selected.len()
+        ));
+    };
+    uv_curves
+        .iter()
+        .enumerate()
+        .map(|(i, c)| {
+            uv_edges::imprint_uv_curve(face, c).map_err(|e| format!("uvCurves[{i}]: {e}"))
+        })
+        .collect()
 }
 
 fn imprint_tool(

@@ -173,26 +173,32 @@ impl DraftDefinition {
         })
     }
 
+    /// Return a clone of the underlying draft recipe.
     pub fn recipe(&self) -> DraftRecipe {
         self.recipe.clone()
     }
 
+    /// Return the encoded target body reference.
     pub fn body(&self) -> &[u8] {
         &self.recipe.body
     }
 
+    /// Return the encoded pull-direction reference.
     pub fn pull_direction(&self) -> &[u8] {
         &self.recipe.pull_direction
     }
 
+    /// Return the encoded references to faces being drafted.
     pub fn faces(&self) -> &[Vec<u8>] {
         &self.recipe.faces
     }
 
+    /// Return the producing feature identifier of the target body.
     pub fn body_source(&self) -> FeatureId {
         self.body_source
     }
 
+    /// Return the feature read footprint for this draft definition.
     pub fn reads(&self) -> FeatureReadFootprint {
         let mut keys = BTreeSet::new();
         keys.insert(FeatureReadKey::Feature(self.body_source));
@@ -208,6 +214,7 @@ impl DraftDefinition {
         FeatureReadFootprint::new(keys, false)
     }
 
+    /// Validate and resolve this draft definition into kernel inputs.
     pub fn resolve(&self) -> Result<ResolvedDraft, String> {
         validate_angle_deg(self.recipe.angle_deg)?;
         Ok(ResolvedDraft {

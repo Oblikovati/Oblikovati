@@ -94,22 +94,36 @@ impl EvaluatedPart {
         machining: &Machining,
         reaching: Vec<(u64, &Shape)>,
     ) -> Result<NamedSolid, String> {
-        let (scope, document) = (self.scope(), self.document_guid());
+        let (scope, doc) = (self.scope(), self.document_guid());
         let first = first_name(machining.feature);
-        let resolution = resolution(body);
-        let mut tools = Vec::with_capacity(reaching.len());
-        for (index, tool) in reaching {
-            let id = FeatureId(first.saturating_add(index + 1));
-            let shape = tool.clone();
-            let named = BlendNamedTopology::from_derived(scope, document, id, shape, resolution)?;
-            tools.push(named.sweep_boolean_tool(scope, document)?);
-        }
+        let res = resolution(body);
+        let tools = reaching
+            .into_iter()
+            .map(|(i, t)| {
+                self.machining_tool_topology(first, i, t, res)?
+                    .sweep_boolean_tool(scope, doc)
+            })
+            .collect::<Result<Vec<_>, _>>()?;
         let label = format!("assembly {}", machining.operation);
         let candidate = body
-            .boolean_tools(scope, document, tools, machining.operation, &label)
+            .boolean_tools(scope, doc, tools, machining.operation, &label)
             .map_err(|cause| cause.to_string())?;
-        let named = candidate.name_topology(scope, document, FeatureId(first))?;
-        Ok(NamedSolid::Derived(Box::new(named)))
+        Ok(NamedSolid::Derived(Box::new(candidate.name_topology(
+            scope,
+            doc,
+            FeatureId(first),
+        )?)))
+    }
+
+    fn machining_tool_topology(
+        &self,
+        first: u64,
+        index: u64,
+        tool: &Shape,
+        res: Option<PrismResolution>,
+    ) -> Result<BlendNamedTopology, String> {
+        let id = FeatureId(first.saturating_add(index + 1));
+        BlendNamedTopology::from_derived(self.scope(), self.document_guid(), id, tool.clone(), res)
     }
 }
 

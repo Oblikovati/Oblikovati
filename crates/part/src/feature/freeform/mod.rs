@@ -85,31 +85,37 @@ pub struct FreeformRecipe {
 }
 
 impl FreeformRecipe {
+    /// Return whether the recipe contains at least one sphere primitive.
     pub fn has_sphere(&self) -> bool {
         self.primitives
             .iter()
             .any(|p| matches!(p, FreeformPrimitive::Sphere(_)))
     }
+    /// Return whether the recipe contains at least one cylinder primitive.
     pub fn has_cylinder(&self) -> bool {
         self.primitives
             .iter()
             .any(|p| matches!(p, FreeformPrimitive::Cylinder(_)))
     }
+    /// Return whether the recipe contains at least one torus primitive.
     pub fn has_torus(&self) -> bool {
         self.primitives
             .iter()
             .any(|p| matches!(p, FreeformPrimitive::Torus(_)))
     }
+    /// Return whether the recipe contains at least one quadball primitive.
     pub fn has_quadball(&self) -> bool {
         self.primitives
             .iter()
             .any(|p| matches!(p, FreeformPrimitive::Quadball(_)))
     }
+    /// Return whether the recipe contains at least one plane primitive.
     pub fn has_plane(&self) -> bool {
         self.primitives
             .iter()
             .any(|p| matches!(p, FreeformPrimitive::Plane(_)))
     }
+    /// Return whether the recipe contains at least one thicken operation.
     pub fn has_thicken(&self) -> bool {
         !self.thickens.is_empty()
     }
@@ -171,6 +177,7 @@ impl FreeformDefinition {
         })
     }
 
+    /// Construct a single-sphere Freeform definition.
     pub fn from_sphere(spec: FreeformSphereSpec, finished: bool) -> Result<Self, String> {
         Self::from_recipe(FreeformRecipe {
             version: 1,
@@ -179,6 +186,7 @@ impl FreeformDefinition {
             thickens: Vec::new(),
         })
     }
+    /// Construct a single-cylinder Freeform definition.
     pub fn from_cylinder(spec: FreeformCylinderSpec, finished: bool) -> Result<Self, String> {
         Self::from_recipe(FreeformRecipe {
             version: 1,
@@ -187,6 +195,7 @@ impl FreeformDefinition {
             thickens: Vec::new(),
         })
     }
+    /// Construct a single-torus Freeform definition.
     pub fn from_torus(spec: FreeformTorusSpec, finished: bool) -> Result<Self, String> {
         Self::from_recipe(FreeformRecipe {
             version: 1,
@@ -195,6 +204,7 @@ impl FreeformDefinition {
             thickens: Vec::new(),
         })
     }
+    /// Construct a single-quadball Freeform definition.
     pub fn from_quadball(spec: FreeformQuadballSpec, finished: bool) -> Result<Self, String> {
         Self::from_recipe(FreeformRecipe {
             version: 1,
@@ -203,6 +213,7 @@ impl FreeformDefinition {
             thickens: Vec::new(),
         })
     }
+    /// Construct a single-plane Freeform definition.
     pub fn from_plane(spec: FreeformPlaneSpec, finished: bool) -> Result<Self, String> {
         Self::from_recipe(FreeformRecipe {
             version: 1,

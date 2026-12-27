@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
 impl EvaluationPhase {
+    /// Build a failure from a profile-extrusion operation decline without an extra message.
     pub fn operation(
         self,
         entity: EvaluationEntity,
@@ -8,6 +9,7 @@ impl EvaluationPhase {
     ) -> EvaluationFailure {
         self.operation_with_message(entity, String::new(), cause)
     }
+    /// Build a failure from a profile-extrusion operation decline with a contextual message.
     pub fn operation_with_message(
         self,
         entity: EvaluationEntity,
@@ -27,6 +29,7 @@ impl EvaluationPhase {
         failure.0.cause = Some(EvaluationCause::Operation(cause));
         failure
     }
+    /// Build a refused evaluation failure with an explicit kind, entity, and diagnostic message.
     pub fn refused(
         self,
         kind: EvaluationFailureKind,
@@ -44,6 +47,7 @@ impl EvaluationPhase {
             cause: None,
         }))
     }
+    /// Build a kernel-level failure wrapping a native Martensite `Failure`.
     pub fn native(
         self,
         entity: EvaluationEntity,
@@ -54,6 +58,7 @@ impl EvaluationPhase {
         failure.0.cause = Some(EvaluationCause::Kernel(cause));
         failure
     }
+    /// Build an invalid-input failure wrapping a `SketchError`.
     pub fn sketch(self, entity: EvaluationEntity, cause: SketchError) -> EvaluationFailure {
         let mut failure = self.refused(EvaluationFailureKind::InvalidInput, entity, String::new());
         failure.0.cause = Some(EvaluationCause::Sketch(cause));

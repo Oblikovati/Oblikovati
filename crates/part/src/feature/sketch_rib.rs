@@ -123,62 +123,77 @@ impl SketchRibDefinition {
         })
     }
 
+    /// Return a clone of the underlying sketch rib recipe.
     pub fn recipe(&self) -> SketchRibRecipe {
         self.recipe.clone()
     }
 
+    /// Return the driving sketch identifier.
     pub fn sketch(&self) -> DocumentSketchId {
         self.recipe.sketch
     }
 
+    /// Return the sketch entity identifiers forming the rib profile.
     pub fn profile_curves(&self) -> &[SketchEntityId] {
         &self.recipe.profile_curves
     }
 
+    /// Return the rib wall thickness.
     pub fn thickness(&self) -> DatumLength {
         self.recipe.thickness
     }
 
+    /// Return the finite rib depth, or `None` when extending to next.
     pub fn depth(&self) -> Option<DatumLength> {
         self.recipe.depth
     }
 
+    /// Return whether the rib extends to the next target-body surface.
     pub fn to_next(&self) -> bool {
         self.recipe.to_next
     }
 
+    /// Return the rib extrusion direction mode (parallel or normal to the sketch plane).
     pub fn direction(&self) -> RibDirection {
         self.recipe.direction
     }
 
+    /// Return whether the rib extrusion direction is flipped.
     pub fn flip_direction(&self) -> bool {
         self.recipe.flip_direction
     }
 
+    /// Return which side of the profile curves is thickened.
     pub fn thicken_side(&self) -> RibThickenSide {
         self.recipe.thicken_side
     }
 
+    /// Return whether open profile ends are automatically extended to the target body.
     pub fn extend_profile(&self) -> bool {
         self.recipe.extend_profile
     }
 
+    /// Return the rib draft angle.
     pub fn draft(&self) -> DatumAngle {
         self.recipe.draft
     }
 
+    /// Return the reference plane where rib thickness is measured.
     pub fn thickness_plane(&self) -> RibThicknessPlane {
         self.recipe.thickness_plane
     }
 
+    /// Return the encoded target body reference and its producing feature identifier.
     pub fn target_body(&self) -> (&[u8], FeatureId) {
         (&self.recipe.target_body, self.target_feature)
     }
 
+    /// Return whether `other` has an identical rib recipe.
     pub fn same_recipe(&self, other: &Self) -> bool {
         self.recipe == other.recipe
     }
 
+    /// Return the direct parameter and target-body read footprint for this rib.
     pub fn source_reads(&self) -> FeatureReadFootprint {
         let mut keys = vec![FeatureReadKey::Feature(self.target_feature)];
         if let Some(param) = self.recipe.thickness.parameter() {
@@ -193,6 +208,7 @@ impl SketchRibDefinition {
         FeatureReadFootprint::new(keys, false)
     }
 
+    /// Return the combined sketch, parameter, and target-body read footprint for this rib.
     pub fn reads<S: crate::eval_source::PartEvalSource + ?Sized>(
         &self,
         snapshot: &S,
@@ -211,6 +227,7 @@ impl SketchRibDefinition {
         ))
     }
 
+    /// Resolve the sketch and scalar parameters for rib feature replay.
     pub fn resolve_for_replay<'a>(
         &'a self,
         snapshot: &'a DocumentSnapshot,
@@ -219,40 +236,7 @@ impl SketchRibDefinition {
         let sketch = snapshot
             .require_converged_sketch_with_datums(self.recipe.sketch, datums)
             .map_err(|cause| format!("rib sketch {}: {cause}", self.recipe.sketch.0))?;
-        let thickness = self
-            .recipe
-            .thickness
-            .resolve(&snapshot.parameters)
-            .map_err(|cause| format!("rib thickness: {cause}"))?;
-        if !thickness.is_finite() || thickness <= 0.0 {
-            return Err(format!(
-                "The expression is out of the expected range: expected positive rib thickness, got {thickness:?}"
-            ));
-        }
-        let depth = match self.recipe.depth {
-            Some(length) => {
-                let value = length
-                    .resolve(&snapshot.parameters)
-                    .map_err(|cause| format!("rib depth: {cause}"))?;
-                if !value.is_finite() || value <= 0.0 {
-                    return Err(format!(
-                        "The expression is out of the expected range: expected positive rib depth, got {value:?}"
-                    ));
-                }
-                Some(value)
-            }
-            None => None,
-        };
-        let draft = self
-            .recipe
-            .draft
-            .resolve(&snapshot.parameters)
-            .map_err(|cause| format!("rib draft: {cause}"))?;
-        if !draft.is_finite() || draft.abs() >= std::f64::consts::FRAC_PI_2 {
-            return Err(format!(
-                "rib draft {draft:?}: expected finite angle strictly within (-90 deg, 90 deg)"
-            ));
-        }
+        let (thickness, depth, draft) = self.resolve_scalars(&snapshot.parameters)?;
         Ok(ResolvedSketchRib {
             sketch,
             profile_curves: &self.recipe.profile_curves,
@@ -267,6 +251,51 @@ impl SketchRibDefinition {
             thickness_plane: self.recipe.thickness_plane,
         })
     }
+
+    fn resolve_scalars(
+        &self,
+        params: &oblikovati_parameters::ParameterCollection<u64>,
+    ) -> Result<(f64, Option<f64>, f64), String> {
+        let thickness = resolve_rib_positive(self.recipe.thickness, params, "thickness")?;
+        let depth = self
+            .recipe
+            .depth
+            .map(|l| resolve_rib_positive(l, params, "depth"))
+            .transpose()?;
+        let draft = resolve_rib_draft(self.recipe.draft, params)?;
+        Ok((thickness, depth, draft))
+    }
+}
+
+fn resolve_rib_positive(
+    length: DatumLength,
+    params: &oblikovati_parameters::ParameterCollection<u64>,
+    label: &str,
+) -> Result<f64, String> {
+    let value = length
+        .resolve(params)
+        .map_err(|c| format!("rib {label}: {c}"))?;
+    if !value.is_finite() || value <= 0.0 {
+        return Err(format!(
+            "The expression is out of the expected range: expected positive rib {label}, got {value:?}"
+        ));
+    }
+    Ok(value)
+}
+
+fn resolve_rib_draft(
+    angle: DatumAngle,
+    params: &oblikovati_parameters::ParameterCollection<u64>,
+) -> Result<f64, String> {
+    let draft = angle
+        .resolve(params)
+        .map_err(|c| format!("rib draft: {c}"))?;
+    if !draft.is_finite() || draft.abs() >= std::f64::consts::FRAC_PI_2 {
+        return Err(format!(
+            "rib draft {draft:?}: expected finite angle strictly within (-90 deg, 90 deg)"
+        ));
+    }
+    Ok(draft)
 }
 
 impl PartialEq for SketchRibDefinition {

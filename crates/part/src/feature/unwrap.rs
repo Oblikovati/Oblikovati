@@ -100,54 +100,67 @@ impl UnwrapDefinition {
         })
     }
 
+    /// Return a clone of the underlying unwrap recipe.
     pub fn recipe(&self) -> UnwrapRecipe {
         self.recipe.clone()
     }
 
+    /// Return the encoded target body reference and its producing feature identifier.
     pub fn target_body(&self) -> (&[u8], FeatureId) {
         (&self.recipe.target_body, self.target_feature)
     }
 
+    /// Return the encoded references to faces selected for unwrapping.
     pub fn faces(&self) -> &[Vec<u8>] {
         &self.recipe.faces
     }
 
+    /// Return the optional encoded alignment vertex reference.
     pub fn alignment_vertex(&self) -> Option<&[u8]> {
         self.recipe.alignment_vertex.as_deref()
     }
 
+    /// Return whether tangent-adjacent faces are automatically chained.
     pub fn auto_face_chain(&self) -> bool {
         self.recipe.auto_face_chain
     }
 
+    /// Return whether the unwrapped result is merged into a single body.
     pub fn merge_result_body(&self) -> bool {
         self.recipe.merge_result_body
     }
 
+    /// Return the plane alignment mode for the unwrapped result.
     pub fn alignment(&self) -> UnwrapAlignment {
         self.recipe.alignment
     }
 
+    /// Return the encoded references to edges constrained to be linear in the result.
     pub fn linear_result_edges(&self) -> &[Vec<u8>] {
         &self.recipe.linear_result_edges
     }
 
+    /// Return the encoded references to edges constrained to be rigid in the result.
     pub fn rigid_result_edges(&self) -> &[Vec<u8>] {
         &self.recipe.rigid_result_edges
     }
 
+    /// Return the encoded references to seam edges where the surface is cut open.
     pub fn seam_edges(&self) -> &[Vec<u8>] {
         &self.recipe.seam_edges
     }
 
+    /// Return whether `other` has an identical unwrap recipe.
     pub fn same_recipe(&self, other: &Self) -> bool {
         self.recipe == other.recipe
     }
 
+    /// Return the direct feature read footprint for this unwrap definition.
     pub fn source_reads(&self) -> FeatureReadFootprint {
         FeatureReadFootprint::new(vec![FeatureReadKey::Feature(self.target_feature)], false)
     }
 
+    /// Resolve this unwrap definition into kernel inputs.
     pub fn resolve(&self) -> ResolvedUnwrap<'_> {
         ResolvedUnwrap {
             faces: &self.recipe.faces,

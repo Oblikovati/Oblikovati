@@ -68,13 +68,11 @@ fn add_path_edge(
         .add_edge(edge)
         .map_err(|cause| path_failure(id, cause))?;
     if !maker.is_done() {
-        return Err(path_input(
-            id,
-            format!(
-                "sweep path curve {id:?}, native wire status {:?}: expected a connected path",
-                maker.error(),
-            ),
-        ));
+        let msg = format!(
+            "sweep path curve {id:?}, native wire status {:?}: expected a connected path",
+            maker.error()
+        );
+        return Err(path_input(id, msg));
     }
     let joined = maker.edge();
     if joined.orientation() != edge.orientation() {
@@ -219,15 +217,21 @@ fn build_arc_2d(
             .map_err(|err| path_input(id, err.to_string()))?,
     )
     .cast();
-    let (ex, ey) = (e[0] - c[0], e[1] - c[1]);
-    let raw = (sx * ey - sy * ex).atan2(sx * ex + sy * ey);
-    let mut sweep = if ccw { raw } else { -raw };
-    if sweep <= 0.0 {
-        sweep += std::f64::consts::TAU;
-    }
+    let sweep = arc_sweep_angle([sx, sy], [e[0] - c[0], e[1] - c[1]], ccw);
     let trimmed = Geom2dTrimmedCurve::new(&circ, 0.0, sweep, true, false)
         .map_err(|err| path_input(id, err.to_string()))?;
     Ok(Handle::new(trimmed).cast())
+}
+
+fn arc_sweep_angle(start_vec: [f64; 2], end_vec: [f64; 2], ccw: bool) -> f64 {
+    let raw = (start_vec[0] * end_vec[1] - start_vec[1] * end_vec[0])
+        .atan2(start_vec[0] * end_vec[0] + start_vec[1] * end_vec[1]);
+    let sweep = if ccw { raw } else { -raw };
+    if sweep <= 0.0 {
+        sweep + std::f64::consts::TAU
+    } else {
+        sweep
+    }
 }
 
 fn build_ellipse_2d(
@@ -254,36 +258,44 @@ fn build_spline_2d(
     sketch: &Sketch2D,
     id: SketchEntityId,
 ) -> Result<Handle<dyn Geom2dCurve>, EvaluationFailure> {
-    let Some(def) = SketchKernelService::resolve_spline_definition(sketch, id)
+    let def = SketchKernelService::resolve_spline_definition(sketch, id)
         .map_err(|cause| path_input(id, cause))?
-    else {
-        return Err(path_input(
-            id,
-            format!("sweep path spline {id:?}: expected spline definition"),
-        ));
-    };
-    let mut poles: Vec<Point2> = def.poles.iter().map(|p| Point2::new(p[0], p[1])).collect();
-    let mut knots = def.knots.clone();
-    let mut mults = def.multiplicities.clone();
-    let poles_arr = martensite_tkernel::ncollection::Array1::from_slice(&mut poles);
-    let knots_arr = martensite_tkernel::ncollection::Array1::from_slice(&mut knots);
-    let mults_arr = martensite_tkernel::ncollection::Array1::from_slice(&mut mults);
-    let bspline = if let Some(weights) = def.weights.as_deref() {
-        let mut w = weights.to_vec();
-        let weights_arr = martensite_tkernel::ncollection::Array1::from_slice(&mut w);
-        Geom2dBSplineCurve::with_weights(
-            &poles_arr,
-            &weights_arr,
-            &knots_arr,
-            &mults_arr,
-            def.degree,
-            def.periodic,
-        )
-    } else {
-        Geom2dBSplineCurve::new(&poles_arr, &knots_arr, &mults_arr, def.degree, def.periodic)
-    }
-    .map_err(|cause| path_input(id, cause.to_string()))?;
+        .ok_or_else(|| {
+            path_input(
+                id,
+                format!("sweep path spline {id:?}: expected spline definition"),
+            )
+        })?;
+    let params = (
+        &def.knots[..],
+        &def.multiplicities[..],
+        def.degree,
+        def.periodic,
+    );
+    let bspline = build_native_bspline_2d(&def.poles, params, def.weights.as_deref())
+        .map_err(|cause| path_input(id, cause.to_string()))?;
     Ok(Handle::new(bspline).cast())
+}
+
+fn build_native_bspline_2d(
+    poles_in: &[[f64; 2]],
+    (knots_in, mults_in, degree, periodic): (&[f64], &[i32], i32, bool),
+    weights: Option<&[f64]>,
+) -> Result<Geom2dBSplineCurve, Failure> {
+    use martensite_tkernel::ncollection::Array1;
+    let mut poles: Vec<Point2> = poles_in.iter().map(|p| Point2::new(p[0], p[1])).collect();
+    let (mut knots, mut mults) = (knots_in.to_vec(), mults_in.to_vec());
+    let (p, k, m) = (
+        Array1::from_slice(&mut poles),
+        Array1::from_slice(&mut knots),
+        Array1::from_slice(&mut mults),
+    );
+    let Some(w_in) = weights else {
+        return Geom2dBSplineCurve::new(&p, &k, &m, degree, periodic);
+    };
+    let mut w = w_in.to_vec();
+    let w_arr = Array1::from_slice(&mut w);
+    Geom2dBSplineCurve::with_weights(&p, &w_arr, &k, &m, degree, periodic)
 }
 
 fn native_frame(plane: SketchPlane) -> Result<Plane3, Failure> {
@@ -326,19 +338,28 @@ pub(super) fn straight_ends(
             "sweep: expected a planar straight path".into(),
         ));
     };
+    let ends = lift_straight_endpoints(planar, *member)?;
+    Ok((member.curve, ends))
+}
+
+fn lift_straight_endpoints(
+    planar: &ResolvedDocumentSketch<'_>,
+    member: SketchDirectedCurve,
+) -> Result<[[f64; 3]; 2], EvaluationFailure> {
     let path = planar.sketch.geometry();
-    let error = |cause: crate::sketch::SketchError| path_input(member.curve, cause.to_string());
-    let line = path.line(member.curve).map_err(error)?;
+    let err = |cause: crate::sketch::SketchError| path_input(member.curve, cause.to_string());
+    let [start, end] = path.line(member.curve).map_err(err)?.endpoints;
     let lift = |id| {
-        let point = path.point(id).map_err(error)?;
-        planar.plane.to_model(point.position).map_err(error)
+        planar
+            .plane
+            .to_model(path.point(id).map_err(err)?.position)
+            .map_err(err)
     };
-    let [start, end] = line.endpoints;
     let mut ends = [lift(start)?, lift(end)?];
     if member.reversed {
         ends.swap(0, 1);
     }
-    Ok((member.curve, ends))
+    Ok(ends)
 }
 
 pub(super) fn difference(left: [f64; 3], right: [f64; 3]) -> [f64; 3] {

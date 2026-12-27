@@ -26,21 +26,35 @@ pub(super) fn project_planar_sketches(
 ) -> Result<BTreeMap<String, DocumentSketchId>, PackageCodecError> {
     let mut by_name = BTreeMap::new();
     for source in part.sketches() {
-        let name = source
-            .name
-            .clone()
-            .unwrap_or_else(|| format!("Sketch{}", source.index));
-        let Some(plane) = extract_sketch_plane(&source, &name, unsupported) else {
-            continue;
-        };
-        let geometry = build_sketch_geometry(&source, &name, entity_ids, unsupported)?;
-        let id = DocumentSketchId(allocate_id(sketch_ids, "sketch")?);
-        doc_sketches
-            .add(id, &name, plane, geometry)
-            .map_err(|error| inventor_error(format!("Inventor sketch {name:?}: {error}")))?;
-        by_name.insert(name, id);
+        if let Some((name, id)) =
+            project_one_planar_sketch(&source, doc_sketches, sketch_ids, entity_ids, unsupported)?
+        {
+            by_name.insert(name, id);
+        }
     }
     Ok(by_name)
+}
+
+fn project_one_planar_sketch(
+    source: &Sketch,
+    doc_sketches: &mut DocumentSketches,
+    sketch_ids: &mut RecipeIdAllocator,
+    entity_ids: &mut RecipeIdAllocator,
+    unsupported: &mut Vec<String>,
+) -> Result<Option<(String, DocumentSketchId)>, PackageCodecError> {
+    let name = source
+        .name
+        .clone()
+        .unwrap_or_else(|| format!("Sketch{}", source.index));
+    let Some(plane) = extract_sketch_plane(source, &name, unsupported) else {
+        return Ok(None);
+    };
+    let geometry = build_sketch_geometry(source, &name, entity_ids, unsupported)?;
+    let id = DocumentSketchId(allocate_id(sketch_ids, "sketch")?);
+    doc_sketches
+        .add(id, &name, plane, geometry)
+        .map_err(|error| inventor_error(format!("Inventor sketch {name:?}: {error}")))?;
+    Ok(Some((name, id)))
 }
 
 pub(super) fn project_spatial_sketches(
@@ -69,24 +83,14 @@ fn extract_sketch_plane(
 ) -> Option<SketchPlane> {
     let Some(m) = source.matrix else {
         unsupported.push(format!("sketch {name:?}: missing placement matrix"));
-        return SketchPlane::new(
-            [0.0; 3],
-            [1.0, 0.0, 0.0],
-            [0.0, 1.0, 0.0],
-            SketchPlaneOptions::default(),
-        )
-        .ok();
+        return Some(SketchPlane::xy());
     };
     let origin = [m[0][3], m[1][3], m[2][3]];
     let x_axis = [m[0][0], m[1][0], m[2][0]];
     let y_axis = [m[0][1], m[1][1], m[2][1]];
-    match SketchPlane::from_directions(origin, x_axis, y_axis, SketchPlaneOptions::default()) {
-        Ok(plane) => Some(plane),
-        Err(error) => {
-            unsupported.push(format!("sketch {name:?}: invalid placement frame: {error}"));
-            None
-        }
-    }
+    SketchPlane::from_directions(origin, x_axis, y_axis, SketchPlaneOptions::default())
+        .map_err(|e| unsupported.push(format!("sketch {name:?}: invalid placement frame: {e}")))
+        .ok()
 }
 
 fn build_sketch_geometry(

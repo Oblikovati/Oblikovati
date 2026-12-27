@@ -140,16 +140,20 @@ impl EvaluatedPart {
             .map_err(|e| e.to_string())?;
         let (scope, guid, policy) = (self.scope(), self.document_guid(), default_part_policy());
         let angle = wrapped.seam_angle();
-        let info = inspect_named_cylinder_face_with_policy(body, scope, guid, key, angle, policy)?;
-        let info = info.ok_or_else(missing)?;
-        Ok(WrappedCylinderFrame {
-            origin: info.origin,
-            axis: info.axis,
-            radial: info.radial,
-            radius: info.radius,
-            seam_angle: info.seam_angle,
-            v_bounds: info.v_bounds,
-            outward_normal_forward: info.outward_normal_forward,
-        })
+        let info = inspect_named_cylinder_face_with_policy(body, scope, guid, key, angle, policy)?
+            .ok_or_else(missing)?;
+        Ok(cylinder_info_to_frame(info))
+    }
+}
+
+fn cylinder_info_to_frame(info: crate::kernel::WrappedCylinderSupportInfo) -> WrappedCylinderFrame {
+    WrappedCylinderFrame {
+        origin: info.origin,
+        axis: info.axis,
+        radial: info.radial,
+        radius: info.radius,
+        seam_angle: info.seam_angle,
+        v_bounds: info.v_bounds,
+        outward_normal_forward: info.outward_normal_forward,
     }
 }

@@ -106,6 +106,7 @@ pub use wrapped_cylinder::{
 pub const SKETCH_PROJECTION_MIN_NORMAL_COSINE: f64 =
     oblikovati_sketch::SketchKernelService::MIN_PROJECTION_COSINE;
 
+/// Project a 3D ray onto a sketch plane if the ray is not nearly parallel to the plane.
 pub fn sketch_projection(
     plane: crate::sketch::SketchPlane,
     origin: [f64; 3],

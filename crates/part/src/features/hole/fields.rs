@@ -189,19 +189,17 @@ fn chosen(values: &InitialPanelValues, id: &str, first: &str) -> String {
 pub(crate) fn is_shown(field: &str, values: &InitialPanelValues) -> bool {
     let kind = chosen(values, "hole_type", SIMPLE);
     let seat = chosen(values, "seat", NO_SEAT);
-    let termination = chosen(values, "termination", THROUGH_ALL);
+    let term = chosen(values, "termination", THROUGH_ALL);
     match field {
         "diameter" => kind == SIMPLE,
         "fastener" | "fit" => kind == CLEARANCE,
         "thread_type" => kind == TAPPED,
         "thread" | "thread_unified" | "thread_pipe" => thread_field(values) == Some(field),
         "full_depth" | "thread_direction" => thread_field(values).is_some(),
-        "termination_surface" => termination == TO_SURFACE,
-        "depth" => termination == "Distance",
-        "drill_point" => termination != THROUGH_ALL,
-        "tip_angle" => {
-            termination != THROUGH_ALL && chosen(values, "drill_point", "Flat") == "Angle"
-        }
+        "termination_surface" => term == TO_SURFACE,
+        "depth" => term == "Distance",
+        "drill_point" => term != THROUGH_ALL,
+        "tip_angle" => term != THROUGH_ALL && chosen(values, "drill_point", "Flat") == "Angle",
         "seat_diameter" => seat != NO_SEAT,
         "seat_depth" => seat != NO_SEAT && seat != COUNTERSINK,
         "seat_angle" => seat == COUNTERSINK,
@@ -283,21 +281,24 @@ pub(crate) fn refusal(
         return None;
     }
     match field {
-        "seat" => {
-            let seat = chosen(values, "seat", NO_SEAT);
-            let is_taper = chosen(values, "hole_type", SIMPLE) == TAPER_TAPPED;
-            (is_taper && seat != NO_SEAT)
-                .then(|| format!("Seat: expected None for a taper pipe thread, got {seat}"))
-        }
+        "seat" => taper_seat_refusal(values),
         "seat_diameter" => small_seat(values, parameters),
-        "termination_surface" => {
-            let items = values.get(field);
-            let is_empty =
-                !matches!(items, Some(PanelValue::Selection(items)) if !items.is_empty());
-            is_empty.then(|| "Termination Surface: Select a plane or a face, got 0 of 1".into())
-        }
+        "termination_surface" => empty_selection_refusal(values, field),
         _ => None,
     }
+}
+
+fn taper_seat_refusal(values: &InitialPanelValues) -> Option<String> {
+    let seat = chosen(values, "seat", NO_SEAT);
+    let is_taper = chosen(values, "hole_type", SIMPLE) == TAPER_TAPPED;
+    (is_taper && seat != NO_SEAT)
+        .then(|| format!("Seat: expected None for a taper pipe thread, got {seat}"))
+}
+
+fn empty_selection_refusal(values: &InitialPanelValues, field: &str) -> Option<String> {
+    let is_empty =
+        !matches!(values.get(field), Some(PanelValue::Selection(items)) if !items.is_empty());
+    is_empty.then(|| "Termination Surface: Select a plane or a face, got 0 of 1".into())
 }
 
 /// The text for a seat that is not larger than the hole.

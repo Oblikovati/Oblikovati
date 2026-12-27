@@ -119,42 +119,52 @@ impl DerivedPartDefinition {
         })
     }
 
+    /// Return a clone of the underlying derived-part recipe.
     pub fn recipe(&self) -> DerivedPartRecipe {
         self.recipe.clone()
     }
 
+    /// Return the path to the source part file.
     pub fn source_path(&self) -> &str {
         &self.recipe.source_path
     }
 
+    /// Return the display name of the source part.
     pub fn source_name(&self) -> &str {
         &self.recipe.source_name
     }
 
+    /// Return the derive style (solid, surface, or composite).
     pub fn style(&self) -> DeriveStyle {
         self.recipe.style
     }
 
+    /// Return whether source bodies are included.
     pub fn include_bodies(&self) -> bool {
         self.recipe.include_bodies
     }
 
+    /// Return whether source sketches are included.
     pub fn include_sketches(&self) -> bool {
         self.recipe.include_sketches
     }
 
+    /// Return whether source work geometry is included.
     pub fn include_work_geometry(&self) -> bool {
         self.recipe.include_work_geometry
     }
 
+    /// Return whether source parameters are included.
     pub fn include_parameters(&self) -> bool {
         self.recipe.include_parameters
     }
 
+    /// Return the uniform scale factor applied to derived geometry.
     pub fn scale(&self) -> f64 {
         self.recipe.scale
     }
 
+    /// Return whether the derived geometry is mirrored.
     pub fn mirror(&self) -> bool {
         self.recipe.mirror
     }
@@ -165,30 +175,37 @@ impl DerivedPartDefinition {
         self.recipe.mirror.then_some(self.recipe.mirror_plane)
     }
 
+    /// Return whether face colors remain linked to the source part.
     pub fn link_face_color(&self) -> bool {
         self.recipe.link_face_color
     }
 
+    /// Return whether sketch formatting remains linked to the source part.
     pub fn link_sketch_format(&self) -> bool {
         self.recipe.link_sketch_format
     }
 
+    /// Return whether all source objects are shown in the browser.
     pub fn show_all_objects(&self) -> bool {
         self.recipe.show_all_objects
     }
 
+    /// Return whether the derived part remains associatively linked to its source.
     pub fn linked(&self) -> bool {
         self.recipe.linked
     }
 
+    /// Return the selected model state name in the source part.
     pub fn model_state(&self) -> &str {
         &self.recipe.model_state
     }
 
+    /// Return the selected design view name in the source part.
     pub fn design_view(&self) -> &str {
         &self.recipe.design_view
     }
 
+    /// Return the feature read footprint for this derived-part definition.
     pub fn source_reads(&self) -> FeatureReadFootprint {
         let plane = match self.mirror_plane() {
             Some(DeriveMirrorPlane::WorkPlane(plane)) => Some(FeatureReadKey::Feature(plane)),
@@ -211,6 +228,7 @@ impl DerivedPartDefinition {
         }
     }
 
+    /// Return whether `other` has an identical derived-part recipe, using bit-exact scale comparison.
     pub fn same_recipe(&self, other: &Self) -> bool {
         self.recipe.version == other.recipe.version
             && self.recipe.source_path == other.recipe.source_path

@@ -78,25 +78,36 @@ pub(crate) fn extent(
     args: &Hole,
     subject: &str,
 ) -> Result<HoleExtent, DomainError> {
-    let termination = match args.termination.trim() {
-        "" if args.depth.trim().is_empty() => "through-all",
-        "" => "distance",
-        given => given,
-    };
-    let unused: &[&str] = match termination {
-        "distance" => &["toFace", "toFaceGeom"],
-        "through-all" => &["depth", "toFace", "toFaceGeom"],
-        "to-face" => &["depth"],
-        other => {
-            let subject = format!("{subject} termination {other:?}");
-            return Err(wire_err(subject, "distance, through-all, or to-face"));
-        }
-    };
+    let termination = normalized_termination(args);
+    let unused = unused_by_termination(termination, subject)?;
     require_unused(v, unused, &format!("{subject} {termination}:"))?;
     match termination {
         "distance" => positive_length(doc, v, "depth", subject).map(HoleExtent::Distance),
         "through-all" => Ok(HoleExtent::ThroughAll),
         _ => stop_surface(doc, part, args, subject).map(HoleExtent::ToSurface),
+    }
+}
+
+fn normalized_termination(args: &Hole) -> &str {
+    match args.termination.trim() {
+        "" if args.depth.trim().is_empty() => "through-all",
+        "" => "distance",
+        given => given,
+    }
+}
+
+fn unused_by_termination(
+    termination: &str,
+    subject: &str,
+) -> Result<&'static [&'static str], DomainError> {
+    match termination {
+        "distance" => Ok(&["toFace", "toFaceGeom"]),
+        "through-all" => Ok(&["depth", "toFace", "toFaceGeom"]),
+        "to-face" => Ok(&["depth"]),
+        other => Err(wire_err(
+            format!("{subject} termination {other:?}"),
+            "distance, through-all, or to-face",
+        )),
     }
 }
 
@@ -138,8 +149,11 @@ pub(crate) fn seat(
     subject: &str,
 ) -> Result<HoleSeat, DomainError> {
     let kind = args.type_.trim();
-    let unused = unused_by_seat(kind, subject)?;
-    require_unused(v, unused, &format!("{subject} {kind}:"))?;
+    require_unused(
+        v,
+        unused_by_seat(kind, subject)?,
+        &format!("{subject} {kind}:"),
+    )?;
     let size = |key: &str| positive_length(doc, v, key, subject);
     match kind {
         "counterbore" => Ok(HoleSeat::Counterbore {

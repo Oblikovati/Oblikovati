@@ -33,35 +33,43 @@ fn surface_tag(surface: &HoleTerminationSurface) -> String {
 }
 
 pub(super) fn bore(options: &HoleOptions) -> InitialPanelValues {
-    let kind = match options.kind {
-        HoleKind::Simple => fields::SIMPLE,
-        HoleKind::Clearance => fields::CLEARANCE,
-        HoleKind::Tapped => fields::TAPPED,
-        HoleKind::TaperTapped => fields::TAPER_TAPPED,
-    };
     let mut values = panel_map([
-        ("hole_type", choice_value(kind)),
+        ("hole_type", choice_value(hole_kind_label(options.kind))),
         ("extend_start", PanelValue::Toggle(options.extend_start)),
     ]);
     if let Some(fastener) = &options.fastener {
-        let fit = match fastener.fit {
-            HoleFastenerFit::Close => "Close",
-            HoleFastenerFit::Normal => "Normal",
-            HoleFastenerFit::Loose => "Loose",
-        };
-        values.insert("fastener".into(), choice_value(&fastener.size));
-        values.insert("fit".into(), choice_value(fit));
+        insert_fastener_values(&mut values, fastener);
     }
     if let Some(thread) = &options.thread {
         values.extend(shown_thread(thread, options.kind));
     }
-    let tip = match options.drill_point {
-        HoleDrillPoint::Flat => return values,
-        HoleDrillPoint::Angle(degrees) => expr_val(degrees, "deg"),
-    };
-    values.insert("drill_point".into(), choice_value("Angle"));
-    values.insert("tip_angle".into(), tip);
+    if let HoleDrillPoint::Angle(degrees) = options.drill_point {
+        values.insert("drill_point".into(), choice_value("Angle"));
+        values.insert("tip_angle".into(), expr_val(degrees, "deg"));
+    }
     values
+}
+
+fn hole_kind_label(kind: HoleKind) -> &'static str {
+    match kind {
+        HoleKind::Simple => fields::SIMPLE,
+        HoleKind::Clearance => fields::CLEARANCE,
+        HoleKind::Tapped => fields::TAPPED,
+        HoleKind::TaperTapped => fields::TAPER_TAPPED,
+    }
+}
+
+fn insert_fastener_values(
+    values: &mut InitialPanelValues,
+    fastener: &crate::feature::hole::HoleFastenerSpec,
+) {
+    let fit = match fastener.fit {
+        HoleFastenerFit::Close => "Close",
+        HoleFastenerFit::Normal => "Normal",
+        HoleFastenerFit::Loose => "Loose",
+    };
+    values.insert("fastener".into(), choice_value(&fastener.size));
+    values.insert("fit".into(), choice_value(fit));
 }
 
 fn shown_thread(thread: &HoleThreadSpec, kind: HoleKind) -> InitialPanelValues {

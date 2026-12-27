@@ -204,6 +204,7 @@ impl<Definition> FeatureSequence<Definition> {
 }
 
 impl<Definition: Clone> FeatureSequence<Definition> {
+    /// Return a copy of the sequence with each feature's suppression resolved by `resolve`.
     pub fn with_effective_suppression(&self, resolve: impl Fn(FeatureId, bool) -> bool) -> Self {
         if self
             .features

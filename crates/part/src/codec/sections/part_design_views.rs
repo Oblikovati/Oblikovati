@@ -27,14 +27,7 @@ impl DocumentPackage {
                 "legacy designViews {legacy:?} with {SECTION}: expected one part view source"
             )));
         }
-        let views: PartDesignViews =
-            serde_yaml_ng::from_value(section.clone()).map_err(|cause| {
-                PackageCodecError(format!(
-                    "{SECTION} {section:?}: expected a part view recipe: {cause}"
-                ))
-            })?;
-        views.validate().map_err(PackageCodecError)?;
-        Ok(Some(views))
+        decode_part_views(section).map(Some)
     }
 
     fn reject_nonpart_view_section(&self) -> Result<Option<PartDesignViews>, PackageCodecError> {
@@ -59,18 +52,10 @@ impl DocumentPackage {
                     "legacy part view name {name:?}: expected unique names"
                 )));
             }
-            if views.list().iter().any(|view| view.name() == name) {
-                continue;
+            if !views.list().iter().any(|view| view.name() == name) {
+                let id = allocate_view_id(ids)?;
+                views.copy(1, id, &name).map_err(PackageCodecError)?;
             }
-            let mut id = ids
-                .allocate()
-                .map_err(|cause| PackageCodecError(cause.to_string()))?;
-            while id <= 5 {
-                id = ids
-                    .allocate()
-                    .map_err(|cause| PackageCodecError(cause.to_string()))?;
-            }
-            views.copy(1, id, &name).map_err(PackageCodecError)?;
         }
         Ok(views)
     }
@@ -82,35 +67,70 @@ impl DocumentPackage {
         views: Option<&PartDesignViews>,
     ) -> Result<Self, PackageCodecError> {
         if self.manifest().document_type != DOCUMENT_PART.0 {
-            if views.is_some() {
-                return Err(PackageCodecError(format!(
-                    "document type {} with part views: expected a part document",
-                    self.manifest().document_type
-                )));
-            }
-            self.reject_nonpart_view_section()?;
-            return Ok(self.clone());
+            return self.with_nonpart_views(views);
         }
         let Some(views) = views else {
-            if self.root().contains_key(SECTION) {
-                return Err(PackageCodecError(
-                    "part views None: expected retained part view recipes".into(),
-                ));
-            }
-            return Ok(self.clone());
+            return self.with_absent_part_views();
         };
-        let mut validation_ids = RecipeIdAllocator::default();
-        self.restore_part_design_views(&mut validation_ids)?;
+        self.restore_part_design_views(&mut RecipeIdAllocator::default())?;
         views.validate().map_err(PackageCodecError)?;
-        let encoded = serde_yaml_ng::to_value(views).map_err(|cause| {
-            PackageCodecError(format!(
-                "part views {views:?}: expected serializable recipes: {cause}"
-            ))
-        })?;
+        let encoded = encode_part_views(views)?;
         let mut candidate = self.clone();
         candidate.root_mut().insert(SECTION.into(), encoded);
         candidate.root_mut().remove("designViews");
         Ok(candidate)
+    }
+
+    fn with_nonpart_views(
+        &self,
+        views: Option<&PartDesignViews>,
+    ) -> Result<Self, PackageCodecError> {
+        if views.is_some() {
+            return Err(PackageCodecError(format!(
+                "document type {} with part views: expected a part document",
+                self.manifest().document_type
+            )));
+        }
+        self.reject_nonpart_view_section()?;
+        Ok(self.clone())
+    }
+
+    fn with_absent_part_views(&self) -> Result<Self, PackageCodecError> {
+        if self.root().contains_key(SECTION) {
+            return Err(PackageCodecError(
+                "part views None: expected retained part view recipes".into(),
+            ));
+        }
+        Ok(self.clone())
+    }
+}
+
+fn decode_part_views(section: &serde_yaml_ng::Value) -> Result<PartDesignViews, PackageCodecError> {
+    let views: PartDesignViews = serde_yaml_ng::from_value(section.clone()).map_err(|cause| {
+        PackageCodecError(format!(
+            "{SECTION} {section:?}: expected a part view recipe: {cause}"
+        ))
+    })?;
+    views.validate().map_err(PackageCodecError)?;
+    Ok(views)
+}
+
+fn encode_part_views(views: &PartDesignViews) -> Result<serde_yaml_ng::Value, PackageCodecError> {
+    serde_yaml_ng::to_value(views).map_err(|cause| {
+        PackageCodecError(format!(
+            "part views {views:?}: expected serializable recipes: {cause}"
+        ))
+    })
+}
+
+fn allocate_view_id(ids: &mut RecipeIdAllocator) -> Result<u64, PackageCodecError> {
+    loop {
+        let id = ids
+            .allocate()
+            .map_err(|cause| PackageCodecError(cause.to_string()))?;
+        if id > 5 {
+            return Ok(id);
+        }
     }
 }
 

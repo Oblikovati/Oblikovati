@@ -70,29 +70,34 @@ impl EvaluatedPart {
 
     fn silhouette_targets(&self, reference: &str) -> Result<Vec<OutlineTarget>, DomainError> {
         let bodies: Vec<&NamedSolid> = self.evaluation().ordered_bodies().collect();
-        let index = |prefix: &str| reference.strip_prefix(prefix)?.parse::<usize>().ok();
-        let found = if reference == "all" {
-            bodies.iter().map(|body| self.body_target(body)).collect()
-        } else if let Some(at) = index("body/") {
-            bodies
-                .get(at)
-                .map(|body| self.body_target(body))
-                .into_iter()
-                .collect()
-        } else {
-            self.face_target(&bodies, reference, index("face/"))
-                .into_iter()
-                .map(Ok)
-                .collect()
-        };
-        let found: Result<Vec<_>, String> = found;
-        let found = found.map_err(silhouette_err)?;
+        let found = self
+            .resolve_outline_targets(&bodies, reference)
+            .map_err(silhouette_err)?;
         if found.is_empty() {
             return Err(silhouette_err(format!(
                 "faceRef {reference:?}: expected \"all\", a body, or a face of this part"
             )));
         }
         Ok(found)
+    }
+
+    fn resolve_outline_targets(
+        &self,
+        bodies: &[&NamedSolid],
+        reference: &str,
+    ) -> Result<Vec<OutlineTarget>, String> {
+        let index = |prefix: &str| reference.strip_prefix(prefix)?.parse::<usize>().ok();
+        if reference == "all" {
+            return bodies.iter().map(|b| self.body_target(b)).collect();
+        }
+        if let Some(at) = index("body/") {
+            let one = bodies.get(at).map(|b| self.body_target(b)).transpose()?;
+            return Ok(one.into_iter().collect());
+        }
+        Ok(self
+            .face_target(bodies, reference, index("face/"))
+            .into_iter()
+            .collect())
     }
 
     fn body_target(&self, body: &NamedSolid) -> Result<OutlineTarget, String> {
@@ -109,27 +114,33 @@ impl EvaluatedPart {
         &self,
         bodies: &[&NamedSolid],
         reference: &str,
-        index: Option<usize>,
+        mut left: Option<usize>,
+    ) -> Option<OutlineTarget> {
+        let key = reference.strip_prefix("face:").unwrap_or(reference);
+        bodies
+            .iter()
+            .find_map(|body| self.body_face_target(body, key, &mut left))
+    }
+
+    fn body_face_target(
+        &self,
+        body: &NamedSolid,
+        key: &str,
+        left: &mut Option<usize>,
     ) -> Option<OutlineTarget> {
         let (scope, document) = (self.scope(), self.document_guid());
-        let key = reference.strip_prefix("face:").unwrap_or(reference);
-        let mut left = index;
-        bodies.iter().find_map(|body| {
-            let face = match left {
-                None => body.resolve_face_by_wire_key(scope, document, key).ok()?,
-                Some(at) => {
-                    let keys = body.face_reference_keys(scope, document).ok()?;
-                    left = at.checked_sub(keys.len()).or(Some(at));
-                    body.native_face(scope, document, keys.get(at)?)
-                        .ok()?
-                        .clone()
-                }
-            };
-            Some(OutlineTarget {
-                shape: face,
-                of_sheet: body.is_surface(),
-            })
-        })
+        let shape = match *left {
+            None => body.resolve_face_by_wire_key(scope, document, key).ok()?,
+            Some(at) => {
+                let keys = body.face_reference_keys(scope, document).ok()?;
+                *left = at.checked_sub(keys.len()).or(Some(at));
+                body.native_face(scope, document, keys.get(at)?)
+                    .ok()?
+                    .clone()
+            }
+        };
+        let of_sheet = body.is_surface();
+        Some(OutlineTarget { shape, of_sheet })
     }
 }
 
@@ -138,6 +149,20 @@ fn target_curves(
     plane: SketchPlane,
     include_boundary: bool,
 ) -> Result<Vec<PlanarCurve>, String> {
+    let edges = collect_outline_edges(target, plane, include_boundary)?;
+    let map = |point| plane.to_sketch(point).map_err(|cause| cause.to_string());
+    let curves: Vec<_> = edges
+        .iter()
+        .map(|edge| project_edge(edge, &map, OUTLINE_CHORD_CM))
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(curves.into_iter().filter(has_length).collect())
+}
+
+fn collect_outline_edges(
+    target: &OutlineTarget,
+    plane: SketchPlane,
+    include_boundary: bool,
+) -> Result<Vec<Shape>, String> {
     let mut edges = Vec::new();
     for face in collect_unique_shapes(&target.shape, ShapeEnum::Face, ShapeEnum::Shape)? {
         let outline = face_outline(&face, plane.normal())?;
@@ -146,16 +171,10 @@ fn target_curves(
             edges.extend(outline.on_edges);
         }
     }
-    // A sheet that does not turn away from the view has only its border as an outline.
     if include_boundary || (target.of_sheet && edges.is_empty()) {
         edges.extend(free_edges(&target.shape)?);
     }
-    let map = |point| plane.to_sketch(point).map_err(|cause| cause.to_string());
-    let curves = edges
-        .iter()
-        .map(|edge| project_edge(edge, &map, OUTLINE_CHORD_CM));
-    let curves = curves.collect::<Result<Vec<_>, _>>()?;
-    Ok(curves.into_iter().filter(has_length).collect())
+    Ok(edges)
 }
 
 /// An edge along the view direction is a point on the plane, not an outline.
@@ -174,29 +193,34 @@ fn nearest_loop(
     plane: SketchPlane,
     point: &[f64],
 ) -> Result<Vec<PlanarCurve>, String> {
-    let near = match *point {
-        [x, y] => [x, y],
-        [x, y, z] => plane
-            .to_sketch([x, y, z])
-            .map_err(|cause| cause.to_string())?,
-        _ => {
-            return Err(format!(
-                "proximityPoint {point:?}: expected [x, y, z] in model centimetres"
-            ));
-        }
+    let near = proximity_point_on_plane(plane, point)?;
+    let order = |a: &usize, b: &usize| {
+        curve_gap(&curves[*a], near).total_cmp(&curve_gap(&curves[*b], near))
     };
-    let gap = |curve: &PlanarCurve| {
-        let points = curve.display_points(OUTLINE_CHORD_CM);
-        let gaps = points
-            .windows(2)
-            .map(|pair| segment_gap(pair[0], pair[1], near));
-        gaps.fold(f64::INFINITY, f64::min)
-    };
-    let order = |a: &usize, b: &usize| gap(&curves[*a]).total_cmp(&gap(&curves[*b]));
     let Some(first) = (0..curves.len()).min_by(order) else {
         return Ok(Vec::new());
     };
     Ok(connected_run(curves, first))
+}
+
+fn proximity_point_on_plane(plane: SketchPlane, point: &[f64]) -> Result<[f64; 2], String> {
+    match *point {
+        [x, y] => Ok([x, y]),
+        [x, y, z] => plane
+            .to_sketch([x, y, z])
+            .map_err(|cause| cause.to_string()),
+        _ => Err(format!(
+            "proximityPoint {point:?}: expected [x, y, z] in model centimetres"
+        )),
+    }
+}
+
+fn curve_gap(curve: &PlanarCurve, near: [f64; 2]) -> f64 {
+    let points = curve.display_points(OUTLINE_CHORD_CM);
+    points
+        .windows(2)
+        .map(|pair| segment_gap(pair[0], pair[1], near))
+        .fold(f64::INFINITY, f64::min)
 }
 
 fn connected_run(curves: Vec<PlanarCurve>, first: usize) -> Vec<PlanarCurve> {

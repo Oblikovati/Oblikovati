@@ -43,6 +43,7 @@ impl FeatureSequence<WorkPlaneDefinition> {
         self.evaluate_work_geometry_internal(parameters, None)
     }
 
+    /// Evaluate the work-geometry program with access to document sketches for sketch-referenced datums.
     pub fn evaluate_work_geometry_with_sketches(
         &self,
         parameters: &ParameterCollection<u64>,

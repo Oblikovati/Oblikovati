@@ -193,132 +193,46 @@ impl SlotDefinition {
         })
     }
 
+    /// Return a clone of the underlying slot recipe.
     pub fn recipe(&self) -> SlotRecipe {
         self.recipe.clone()
     }
 
+    /// Return the encoded target body reference.
     pub fn body(&self) -> &[u8] {
         &self.recipe.body
     }
 
+    /// Return the encoded placement face reference.
     pub fn face(&self) -> &[u8] {
         &self.recipe.face
     }
 
+    /// Return the producing feature identifier of the target body.
     pub fn body_source(&self) -> FeatureId {
         self.body_source
     }
 
+    /// Return the feature and parameter read footprint for this slot definition.
     pub fn reads(&self) -> FeatureReadFootprint {
-        let mut keys = BTreeSet::new();
-        keys.insert(FeatureReadKey::Feature(self.body_source));
-        keys.insert(FeatureReadKey::Feature(self.face_source));
-        for len in [Some(self.recipe.length), Some(self.recipe.width)] {
-            if let Some(DatumLength::Parameter(id)) = len {
-                keys.insert(FeatureReadKey::Parameter(id));
-            }
-        }
-        if let HoleExtent::Distance(DatumLength::Parameter(id)) = self.recipe.extent {
-            keys.insert(FeatureReadKey::Parameter(id));
-        }
-        if let HoleExtent::ToSurface(HoleTerminationSurface::WorkPlane(id)) = &self.recipe.extent {
-            keys.insert(FeatureReadKey::Feature(*id));
-        }
-        if let HolePosition::ModelPoint(coords) = self.recipe.position {
-            for c in coords {
-                if let DatumLength::Parameter(id) = c {
-                    keys.insert(FeatureReadKey::Parameter(id));
-                }
-            }
-        }
-        match self.recipe.seat {
-            SlotSeat::None => {}
-            SlotSeat::Counterbore { width, depth } | SlotSeat::Spotface { width, depth } => {
-                if let DatumLength::Parameter(id) = width {
-                    keys.insert(FeatureReadKey::Parameter(id));
-                }
-                if let DatumLength::Parameter(id) = depth {
-                    keys.insert(FeatureReadKey::Parameter(id));
-                }
-            }
-            SlotSeat::Countersink { width, .. } => {
-                if let DatumLength::Parameter(id) = width {
-                    keys.insert(FeatureReadKey::Parameter(id));
-                }
-            }
-        }
+        let mut keys = BTreeSet::from([
+            FeatureReadKey::Feature(self.body_source),
+            FeatureReadKey::Feature(self.face_source),
+        ]);
+        push_length_param(&mut keys, self.recipe.length);
+        push_length_param(&mut keys, self.recipe.width);
+        collect_extent_reads(&mut keys, &self.recipe.extent);
+        collect_position_reads(&mut keys, self.recipe.position);
+        collect_seat_reads(&mut keys, &self.recipe.seat);
         FeatureReadFootprint::new(keys, false)
     }
 
+    /// Resolve all slot dimensions, placement, extent, and seat options against `parameters`.
     pub fn resolve(&self, parameters: &ParameterCollection<u64>) -> Result<ResolvedSlot, String> {
-        let length = positive(self.recipe.length, parameters, "length")?;
-        let width = positive(self.recipe.width, parameters, "width")?;
-        if length + crate::tolerances::DIRECTION_TOL < width {
-            return Err(format!(
-                "slot length {length} must be greater than or equal to width {width}"
-            ));
-        }
-        let position = match self.recipe.position {
-            HolePosition::FaceCentroid => None,
-            HolePosition::ModelPoint(coords) => Some([
-                resolve_coord(coords[0], parameters)?,
-                resolve_coord(coords[1], parameters)?,
-                resolve_coord(coords[2], parameters)?,
-            ]),
-        };
-        let (depth, termination_surface) = match &self.recipe.extent {
-            HoleExtent::ThroughAll => (None, None),
-            HoleExtent::Distance(d) => (Some(positive(*d, parameters, "depth")?), None),
-            HoleExtent::ToSurface(surface) => (None, Some(surface.clone())),
-        };
-        let seat = match &self.recipe.seat {
-            SlotSeat::None => ResolvedSlotSeat::None,
-            SlotSeat::Counterbore {
-                width: sw,
-                depth: sd,
-            } => {
-                let sw = positive(*sw, parameters, "counterbore width")?;
-                if sw <= width {
-                    return Err(format!(
-                        "slot counterbore width {sw} must exceed slot width {width}"
-                    ));
-                }
-                ResolvedSlotSeat::Counterbore {
-                    width: sw,
-                    depth: positive(*sd, parameters, "counterbore depth")?,
-                }
-            }
-            SlotSeat::Spotface {
-                width: sw,
-                depth: sd,
-            } => {
-                let sw = positive(*sw, parameters, "spotface width")?;
-                if sw <= width {
-                    return Err(format!(
-                        "slot spotface width {sw} must exceed slot width {width}"
-                    ));
-                }
-                ResolvedSlotSeat::Spotface {
-                    width: sw,
-                    depth: positive(*sd, parameters, "spotface depth")?,
-                }
-            }
-            SlotSeat::Countersink {
-                width: sw,
-                angle_deg,
-            } => {
-                let sw = positive(*sw, parameters, "countersink width")?;
-                if sw <= width {
-                    return Err(format!(
-                        "slot countersink width {sw} must exceed slot width {width}"
-                    ));
-                }
-                ResolvedSlotSeat::Countersink {
-                    width: sw,
-                    angle_deg: *angle_deg,
-                }
-            }
-        };
+        let (length, width) = resolve_slot_dimensions(&self.recipe, parameters)?;
+        let position = resolve_slot_position(self.recipe.position, parameters)?;
+        let (depth, termination_surface) = resolve_slot_extent(&self.recipe.extent, parameters)?;
+        let seat = resolve_slot_seat(&self.recipe.seat, width, parameters)?;
         Ok(ResolvedSlot {
             position,
             shape: self.recipe.shape,
@@ -333,6 +247,124 @@ impl SlotDefinition {
             direction_flipped: self.recipe.direction_flipped,
             extend_start: self.recipe.extend_start,
         })
+    }
+}
+
+fn push_length_param(keys: &mut BTreeSet<FeatureReadKey>, len: DatumLength) {
+    if let DatumLength::Parameter(id) = len {
+        keys.insert(FeatureReadKey::Parameter(id));
+    }
+}
+
+fn collect_extent_reads(keys: &mut BTreeSet<FeatureReadKey>, extent: &HoleExtent) {
+    match extent {
+        HoleExtent::Distance(len) => push_length_param(keys, *len),
+        HoleExtent::ToSurface(HoleTerminationSurface::WorkPlane(id)) => {
+            keys.insert(FeatureReadKey::Feature(*id));
+        }
+        _ => {}
+    }
+}
+
+fn collect_position_reads(keys: &mut BTreeSet<FeatureReadKey>, position: HolePosition) {
+    if let HolePosition::ModelPoint(coords) = position {
+        coords.into_iter().for_each(|c| push_length_param(keys, c));
+    }
+}
+
+fn collect_seat_reads(keys: &mut BTreeSet<FeatureReadKey>, seat: &SlotSeat) {
+    match seat {
+        SlotSeat::None => {}
+        SlotSeat::Counterbore { width, depth } | SlotSeat::Spotface { width, depth } => {
+            push_length_param(keys, *width);
+            push_length_param(keys, *depth);
+        }
+        SlotSeat::Countersink { width, .. } => push_length_param(keys, *width),
+    }
+}
+
+fn resolve_slot_dimensions(
+    recipe: &SlotRecipe,
+    parameters: &ParameterCollection<u64>,
+) -> Result<(f64, f64), String> {
+    let length = positive(recipe.length, parameters, "length")?;
+    let width = positive(recipe.width, parameters, "width")?;
+    if length + crate::tolerances::DIRECTION_TOL < width {
+        return Err(format!(
+            "slot length {length} must be greater than or equal to width {width}"
+        ));
+    }
+    Ok((length, width))
+}
+
+fn resolve_slot_position(
+    position: HolePosition,
+    parameters: &ParameterCollection<u64>,
+) -> Result<Option<[f64; 3]>, String> {
+    match position {
+        HolePosition::FaceCentroid => Ok(None),
+        HolePosition::ModelPoint(coords) => Ok(Some([
+            resolve_coord(coords[0], parameters)?,
+            resolve_coord(coords[1], parameters)?,
+            resolve_coord(coords[2], parameters)?,
+        ])),
+    }
+}
+
+fn resolve_slot_extent(
+    extent: &HoleExtent,
+    parameters: &ParameterCollection<u64>,
+) -> Result<(Option<f64>, Option<HoleTerminationSurface>), String> {
+    match extent {
+        HoleExtent::ThroughAll => Ok((None, None)),
+        HoleExtent::Distance(d) => Ok((Some(positive(*d, parameters, "depth")?), None)),
+        HoleExtent::ToSurface(surface) => Ok((None, Some(surface.clone()))),
+    }
+}
+
+fn resolve_wider_seat(
+    sw: DatumLength,
+    slot_width: f64,
+    parameters: &ParameterCollection<u64>,
+    label: &str,
+) -> Result<f64, String> {
+    let resolved = positive(sw, parameters, &format!("{label} width"))?;
+    if resolved <= slot_width {
+        return Err(format!(
+            "slot {label} width {resolved} must exceed slot width {slot_width}"
+        ));
+    }
+    Ok(resolved)
+}
+
+fn resolve_slot_seat(
+    seat: &SlotSeat,
+    width: f64,
+    parameters: &ParameterCollection<u64>,
+) -> Result<ResolvedSlotSeat, String> {
+    match seat {
+        SlotSeat::None => Ok(ResolvedSlotSeat::None),
+        SlotSeat::Counterbore {
+            width: sw,
+            depth: sd,
+        } => Ok(ResolvedSlotSeat::Counterbore {
+            width: resolve_wider_seat(*sw, width, parameters, "counterbore")?,
+            depth: positive(*sd, parameters, "counterbore depth")?,
+        }),
+        SlotSeat::Spotface {
+            width: sw,
+            depth: sd,
+        } => Ok(ResolvedSlotSeat::Spotface {
+            width: resolve_wider_seat(*sw, width, parameters, "spotface")?,
+            depth: positive(*sd, parameters, "spotface depth")?,
+        }),
+        SlotSeat::Countersink {
+            width: sw,
+            angle_deg,
+        } => Ok(ResolvedSlotSeat::Countersink {
+            width: resolve_wider_seat(*sw, width, parameters, "countersink")?,
+            angle_deg: *angle_deg,
+        }),
     }
 }
 

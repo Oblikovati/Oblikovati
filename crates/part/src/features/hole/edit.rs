@@ -30,37 +30,60 @@ pub(super) fn apply_hole_seat(
     let Some(args) = args.filter(|v| v.get("seat").is_some_and(|seat| !seat.is_null())) else {
         return Ok(false);
     };
-    let size = |key: &str, current: Option<DatumLength>| match current {
-        Some(current) if args.get(key).is_none() => Ok(current),
-        _ => positive_length(doc, args, key, "hole"),
-    };
-    let (diameter, depth, angle) = seat_sizes(recipe.options.seat);
-    recipe.options.seat = match args["seat"].as_str().unwrap_or_default() {
-        "None" => HoleSeat::None,
-        "Counterbore" => HoleSeat::Counterbore {
-            diameter: size("seat_diameter", diameter)?,
-            depth: size("seat_depth", depth)?,
-        },
-        "Spotface" => HoleSeat::Spotface {
-            diameter: size("seat_diameter", diameter)?,
-            depth: size("seat_depth", depth)?,
-        },
-        "Countersink" => HoleSeat::Countersink {
-            diameter: size("seat_diameter", diameter)?,
-            angle_deg: json_opt_angle_rad(doc, args, "seat_angle")?
-                .map(f64::to_degrees)
-                .or(angle)
-                .ok_or_else(|| wire_err("hole seat_angle", "an angle for a countersink"))?,
-        },
-        _ => {
-            let subject = format!("hole seat {}", args["seat"]);
-            return Err(wire_err(
-                subject,
-                "None, Counterbore, Countersink, or Spotface",
-            ));
-        }
-    };
+    recipe.options.seat = parse_edited_seat(doc, recipe.options.seat, args)?;
     Ok(true)
+}
+
+fn parse_edited_seat(
+    doc: &PartDocument,
+    current: HoleSeat,
+    args: &Value,
+) -> Result<HoleSeat, DomainError> {
+    let (diameter, depth, angle) = seat_sizes(current);
+    match args["seat"].as_str().unwrap_or_default() {
+        "None" => Ok(HoleSeat::None),
+        "Counterbore" => Ok(HoleSeat::Counterbore {
+            diameter: seat_size(doc, args, "seat_diameter", diameter)?,
+            depth: seat_size(doc, args, "seat_depth", depth)?,
+        }),
+        "Spotface" => Ok(HoleSeat::Spotface {
+            diameter: seat_size(doc, args, "seat_diameter", diameter)?,
+            depth: seat_size(doc, args, "seat_depth", depth)?,
+        }),
+        "Countersink" => parse_edited_countersink(doc, args, diameter, angle),
+        _ => Err(wire_err(
+            format!("hole seat {}", args["seat"]),
+            "None, Counterbore, Countersink, or Spotface",
+        )),
+    }
+}
+
+fn seat_size(
+    doc: &PartDocument,
+    args: &Value,
+    key: &str,
+    current: Option<DatumLength>,
+) -> Result<DatumLength, DomainError> {
+    match current {
+        Some(existing) if args.get(key).is_none() => Ok(existing),
+        _ => positive_length(doc, args, key, "hole"),
+    }
+}
+
+fn parse_edited_countersink(
+    doc: &PartDocument,
+    args: &Value,
+    diameter: Option<DatumLength>,
+    angle: Option<f64>,
+) -> Result<HoleSeat, DomainError> {
+    let angle_deg = json_opt_angle_rad(doc, args, "seat_angle")?
+        .map(f64::to_degrees)
+        .or(angle)
+        .ok_or_else(|| wire_err("hole seat_angle", "an angle for a countersink"))?;
+    Ok(HoleSeat::Countersink {
+        diameter: seat_size(doc, args, "seat_diameter", diameter)?,
+        angle_deg,
+    })
 }
 
 /// The diameter, the depth, and the angle in degrees of a seat.
@@ -175,10 +198,10 @@ fn apply_hole_extent(
     match term.map(str::to_ascii_lowercase).as_deref() {
         Some("throughall") => Ok(set_extent(recipe, HoleExtent::ThroughAll)),
         Some("distance") => apply_distance_extent(doc, recipe, args, depth),
-        Some("tosurface") => {
-            let ext = hole_to_surface(doc, eval, args, &recipe.extent)?;
-            Ok(set_extent(recipe, ext))
-        }
+        Some("tosurface") => Ok(set_extent(
+            recipe,
+            hole_to_surface(doc, eval, args, &recipe.extent)?,
+        )),
         Some(o) => Err(wire_err(
             format!("edit hole termination {o:?}"),
             "ThroughAll, Distance, or ToSurface",
@@ -198,17 +221,15 @@ fn apply_distance_extent(
     args: Option<&Value>,
     depth: Option<f64>,
 ) -> Result<bool, DomainError> {
-    let next = if let Some(d) = depth {
-        DatumLength::Constant(d)
-    } else if let Some(d) = args
+    let arg_depth = args
         .and_then(|v| json_opt_length_cm(doc, v, "depth").transpose())
-        .transpose()?
-    {
-        DatumLength::Constant(d)
-    } else if let HoleExtent::Distance(existing) = recipe.extent {
-        existing
-    } else {
-        DatumLength::Constant(1.0)
+        .transpose()?;
+    let next = match depth.or(arg_depth) {
+        Some(d) => DatumLength::Constant(d),
+        None => match recipe.extent {
+            HoleExtent::Distance(existing) => existing,
+            _ => DatumLength::Constant(1.0),
+        },
     };
     recipe.extent = HoleExtent::Distance(next);
     Ok(true)

@@ -22,33 +22,28 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         snapshot: &DocumentSnapshot,
         backend: &mut crate::kernel::PartKernelEvaluator<'_>,
         feature: FeatureId,
-        definition: &FilletDefinition,
+        def: &FilletDefinition,
     ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
-        let resolved = definition
+        let resolved = def
             .resolve(&snapshot.parameters)
             .map_err(PartFeatureFailure::FilletInput)?;
-        if definition.options().is_default() {
-            return self.evaluate_blend(
-                backend,
-                feature,
-                BlendInput {
-                    body_source: definition.body_source(),
-                    body: definition.body(),
-                    edges: definition.edges(),
-                    distance: resolved.radius,
-                    kind: PartBlendKind::Fillet,
-                },
-            );
+        if def.options().is_default() {
+            let input = BlendInput {
+                body_source: def.body_source(),
+                body: def.body(),
+                edges: def.edges(),
+                distance: resolved.radius,
+                kind: PartBlendKind::Fillet,
+            };
+            return self.evaluate_blend(backend, feature, input);
         }
         self.replace_resolved_body(
             backend,
             feature,
-            definition.body_source(),
-            definition.body(),
+            def.body_source(),
+            def.body(),
             "",
-            |backend, before| {
-                backend.evaluate_fillet_v2(feature, before, definition.edges(), resolved)
-            },
+            |b, cur| b.evaluate_fillet_v2(feature, cur, def.edges(), resolved),
         )
     }
     pub(super) fn evaluate_chamfer(
@@ -56,33 +51,28 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         snapshot: &DocumentSnapshot,
         backend: &mut crate::kernel::PartKernelEvaluator<'_>,
         feature: FeatureId,
-        definition: &ChamferDefinition,
+        def: &ChamferDefinition,
     ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
-        let resolved = definition
+        let resolved = def
             .resolve(&snapshot.parameters)
             .map_err(PartFeatureFailure::ChamferInput)?;
-        if definition.options().is_default() {
-            return self.evaluate_blend(
-                backend,
-                feature,
-                BlendInput {
-                    body_source: definition.body_source(),
-                    body: definition.body(),
-                    edges: definition.edges(),
-                    distance: resolved.distance,
-                    kind: PartBlendKind::Chamfer,
-                },
-            );
+        if def.options().is_default() {
+            let input = BlendInput {
+                body_source: def.body_source(),
+                body: def.body(),
+                edges: def.edges(),
+                distance: resolved.distance,
+                kind: PartBlendKind::Chamfer,
+            };
+            return self.evaluate_blend(backend, feature, input);
         }
         self.replace_resolved_body(
             backend,
             feature,
-            definition.body_source(),
-            definition.body(),
+            def.body_source(),
+            def.body(),
             "",
-            |backend, before| {
-                backend.evaluate_chamfer_v2(feature, before, definition.edges(), resolved)
-            },
+            |b, cur| b.evaluate_chamfer_v2(feature, cur, def.edges(), resolved),
         )
     }
     fn evaluate_blend(

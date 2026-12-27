@@ -39,11 +39,7 @@ pub(super) fn name_split_faces(
             names.faces.push((only.clone(), key.clone()));
             continue;
         }
-        if !selected.iter().any(|(_, wanted)| wanted == key) {
-            return Err(format!(
-                "face {key:?} was split but is not in faceKeys: expected tools that stay on the selected faces"
-            ));
-        }
+        require_selected_face(selected, key)?;
         let keys = sub_face_keys(&images, key, &curves, spec.keep_parent_keys)?;
         names.split_keys.extend(keys.iter().cloned());
         names.faces.extend(images.into_iter().zip(keys));
@@ -51,26 +47,39 @@ pub(super) fn name_split_faces(
     Ok(names)
 }
 
+fn require_selected_face(selected: &[(Shape, String)], key: &str) -> Result<(), String> {
+    if !selected.iter().any(|(_, wanted)| wanted == key) {
+        return Err(format!(
+            "face {key:?} was split but is not in faceKeys: expected tools that stay on the selected faces"
+        ));
+    }
+    Ok(())
+}
+
 fn named_curves<'a>(
     splitter: &BRepAlgoAPISplitter,
     imprints: &'a [Imprint],
 ) -> Result<Vec<NamedCurve<'a>>, String> {
-    let mut curves = Vec::new();
-    for imprint in imprints.iter().filter(|i| !i.associative_id.is_empty()) {
-        let mut edges = Vec::new();
-        for edge in &imprint.edges {
-            edges.extend(images_of(splitter, edge)?);
-        }
-        curves.push(NamedCurve {
-            id: &imprint.associative_id,
-            edges,
-            wanted: match imprint.names_left_side {
-                true => Orientation::Forward,
-                false => Orientation::Reversed,
-            },
-        });
-    }
-    Ok(curves)
+    imprints
+        .iter()
+        .filter(|i| !i.associative_id.is_empty())
+        .map(|imprint| {
+            let mut edges = Vec::new();
+            for edge in &imprint.edges {
+                edges.extend(images_of(splitter, edge)?);
+            }
+            let wanted = if imprint.names_left_side {
+                Orientation::Forward
+            } else {
+                Orientation::Reversed
+            };
+            Ok(NamedCurve {
+                id: &imprint.associative_id,
+                edges,
+                wanted,
+            })
+        })
+        .collect()
 }
 
 fn images_of(splitter: &BRepAlgoAPISplitter, source: &Shape) -> Result<Vec<Shape>, String> {
@@ -95,12 +104,13 @@ fn sub_face_keys(
         .map(|image| claiming_id(image, curves))
         .collect::<Result<Vec<_>, _>>()?;
     let unclaimed = claims.iter().filter(|claim| claim.is_none()).count();
+    let keep_parent = keep_parent_key && unclaimed == 1;
     let mut ordinal = 0;
     Ok(claims
         .into_iter()
         .map(|claim| match claim {
             Some(id) => id.to_owned(),
-            None if keep_parent_key && unclaimed == 1 => parent.to_owned(),
+            None if keep_parent => parent.to_owned(),
             None => {
                 ordinal += 1;
                 format!("{parent}/split:{ordinal}")

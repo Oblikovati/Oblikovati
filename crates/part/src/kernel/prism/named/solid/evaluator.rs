@@ -57,6 +57,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
 }
 
 impl PartKernelEvaluator<'_> {
+    /// Verify that the encoded body reference `key` resolves against `body`.
     pub fn verify_body_reference(&self, body: &NamedSolid, key: &[u8]) -> Result<(), String> {
         match body {
             NamedSolid::Prism(body) => body
@@ -67,6 +68,7 @@ impl PartKernelEvaluator<'_> {
                 .map(|_| ()),
         }
     }
+    /// Resolve an encoded planar face reference `key` on `body` to its `SketchPlane`.
     pub fn resolve_planar_face(
         &self,
         body: &NamedSolid,

@@ -187,25 +187,23 @@ fn two_link_plane(kind: &str, first: &str, second: &str) -> Result<Option<Plane>
 
 /// A plane that touches `face` and that a plane, a line, or a point gives the direction.
 fn tangent_plane(kind: &str, other: &str, face: &str) -> Result<Option<Plane>, DomainError> {
-    let is = |other: &str| kind == other;
-    Ok(if is(&WORK_PLANE_PLANE_AND_TANGENT.0) {
-        Some(Plane::TangentParallelToPlane {
+    let surface = || surface_link(face);
+    let plane = match kind {
+        k if k == WORK_PLANE_PLANE_AND_TANGENT.0 => Plane::TangentParallelToPlane {
             plane: plane_link(other)?,
-            surface: surface_link(face)?,
-        })
-    } else if is(&WORK_PLANE_LINE_AND_TANGENT.0) {
-        Some(Plane::TangentThroughEdge {
+            surface: surface()?,
+        },
+        k if k == WORK_PLANE_LINE_AND_TANGENT.0 => Plane::TangentThroughEdge {
             edge: line_link(other)?,
-            surface: surface_link(face)?,
-        })
-    } else if is(&WORK_PLANE_POINT_AND_TANGENT.0) {
-        Some(Plane::TangentThroughPoint {
+            surface: surface()?,
+        },
+        k if k == WORK_PLANE_POINT_AND_TANGENT.0 => Plane::TangentThroughPoint {
             point: vertex_link(other)?,
-            surface: surface_link(face)?,
-        })
-    } else {
-        None
-    })
+            surface: surface()?,
+        },
+        _ => return Ok(None),
+    };
+    Ok(Some(plane))
 }
 
 fn normal_plane(line: &str, point: &str) -> Result<Plane, DomainError> {
@@ -221,8 +219,13 @@ pub(super) fn described(definition: &PartFeatureDefinition) -> (String, Selector
     let PartFeatureDefinition::WorkPlaneExtended(plane) = definition else {
         return (String::new(), Vec::new());
     };
-    let base = |plane| ("planes", format_plane_ref(plane));
-    let (kind, refs) = match plane.as_ref() {
+    described_flat(plane).unwrap_or_else(|| described_round(plane))
+}
+
+fn described_flat(plane: &Plane) -> Option<(String, SelectorRefs)> {
+    let base = |p| ("planes", format_plane_ref(p));
+    let pt = |p| ("point", vertex_text(p));
+    let (kind, refs) = match plane {
         Plane::MidplaneTwoPlanes { first, second } => {
             (WORK_PLANE_TWO_PLANES, vec![base(first), base(second)])
         }
@@ -232,40 +235,43 @@ pub(super) fn described(definition: &PartFeatureDefinition) -> (String, Selector
         ),
         Plane::NormalToEdgeAtPoint { edge, point } => (
             WORK_PLANE_NORMAL_TO_CURVE,
-            vec![("edge", edge_text(edge)), ("point", vertex_text(point))],
+            vec![("edge", edge_text(edge)), pt(point)],
         ),
         Plane::NormalToAxisThroughPoint { axis, point } => (
             WORK_PLANE_NORMAL_TO_CURVE,
-            vec![line_selection(axis), ("point", vertex_text(point))],
+            vec![line_selection(axis), pt(point)],
         ),
-        plane => return described_round(plane),
+        _ => return None,
     };
-    (kind.0.into_owned(), refs)
+    Some((kind.0.into_owned(), refs))
 }
 
 /// The kind and the references of a plane that follows a round face.
 fn described_round(plane: &Plane) -> (String, SelectorRefs) {
     let (kind, other, surface) = match plane {
         Plane::MidplaneOfTorus { surface } => (WORK_PLANE_TORUS_MID_PLANE, None, surface),
-        Plane::TangentParallelToPlane { surface, plane } => {
-            let plane = ("planes", format_plane_ref(plane));
-            (WORK_PLANE_PLANE_AND_TANGENT, Some(plane), surface)
-        }
-        Plane::TangentThroughEdge { surface, edge } => {
-            let line = line_selection(edge);
-            (WORK_PLANE_LINE_AND_TANGENT, Some(line), surface)
-        }
-        Plane::TangentThroughPoint { surface, point } => {
-            let point = ("point", vertex_text(point));
-            (WORK_PLANE_POINT_AND_TANGENT, Some(point), surface)
-        }
+        Plane::TangentParallelToPlane { surface, plane } => (
+            WORK_PLANE_PLANE_AND_TANGENT,
+            Some(("planes", format_plane_ref(plane))),
+            surface,
+        ),
+        Plane::TangentThroughEdge { surface, edge } => (
+            WORK_PLANE_LINE_AND_TANGENT,
+            Some(line_selection(edge)),
+            surface,
+        ),
+        Plane::TangentThroughPoint { surface, point } => (
+            WORK_PLANE_POINT_AND_TANGENT,
+            Some(("point", vertex_text(point))),
+            surface,
+        ),
         _ => return (String::new(), Vec::new()),
     };
-    let face = ("face", surface_text(surface));
-    (
-        kind.0.into_owned(),
-        other.into_iter().chain([face]).collect(),
-    )
+    let refs = other
+        .into_iter()
+        .chain([("face", surface_text(surface))])
+        .collect();
+    (kind.0.into_owned(), refs)
 }
 
 pub(super) fn slots(definition: &PartFeatureDefinition) -> Vec<String> {

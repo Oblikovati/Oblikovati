@@ -51,6 +51,7 @@ pub fn require_geometry(shape: &Shape, context: &str) -> Result<(), EvaluationFa
     }
     Ok(())
 }
+/// Measure vertex, edge, and face tolerances on `shape` and verify they stay within `maximum`.
 pub fn measured_tolerances(
     shape: &Shape,
     maximum: f64,

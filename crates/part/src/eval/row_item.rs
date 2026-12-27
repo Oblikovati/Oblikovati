@@ -34,30 +34,15 @@ impl EvaluatedPart {
         row: &str,
     ) -> Result<String, DomainError> {
         let refused = |expected: &str| eval_err(format!("browser row {row:?}"), expected);
-        let whole_sketch = row.strip_prefix("sketch:").filter(|id| !id.contains('/'));
-        if let Some(sketch) = whole_sketch {
+        if let Some(sketch) = row.strip_prefix("sketch:").filter(|id| !id.contains('/')) {
             let sketch = sketch.parse().map_err(|_| refused("sketch:<id>"))?;
             return self.sketch_row_item(part, kind, DocumentSketchId(sketch));
         }
         let datum = self.row_datum(part, row);
         let is_body = datum.is_none() && (row.starts_with("feature:") || row.starts_with("body/"));
         let item = datum.unwrap_or_else(|| row.to_owned());
-        let fits = match kind {
-            SelectorKind::WorkPlane => item.contains("plane/"),
-            SelectorKind::Axis => item.contains("axis/"),
-            SelectorKind::Vertex => item.contains("point/"),
-            SelectorKind::Body => is_body,
-            SelectorKind::Face => item.starts_with("face:"),
-            SelectorKind::Edge => item.starts_with("edge:"),
-            SelectorKind::SketchEntity => item.contains("/entity/"),
-            SelectorKind::Profile => item.contains("/profile/") || is_text_item(part, &item),
-            SelectorKind::AnyEntity => true,
-            SelectorKind::Boundary => ["plane/", "point/", "face:"]
-                .iter()
-                .any(|word| item.contains(word)),
-            SelectorKind::Occurrence => false,
-        };
-        fits.then_some(item)
+        row_matches_kind(part, kind, &item, is_body)
+            .then_some(item)
             .ok_or_else(|| refused(wanted_row(kind)))
     }
 
@@ -81,15 +66,25 @@ impl EvaluatedPart {
         let refused = |expected: String| eval_err(format!("browser row {row:?}"), expected);
         match kind {
             SelectorKind::SketchEntity | SelectorKind::AnyEntity => Ok(row),
-            SelectorKind::Profile => match self.profile_count(part, sketch)? {
-                1 => Ok(format!("{row}/profile/0")),
-                0 => only_text(part, sketch)
-                    .ok_or_else(|| refused("a sketch with a closed profile or one text".into())),
-                count => Err(refused(format!(
-                    "a sketch with one closed profile, got {count}; select one in the window"
-                ))),
-            },
+            SelectorKind::Profile => self.sketch_profile_row_item(part, sketch, &row),
             _ => Err(refused(wanted_row(kind).into())),
+        }
+    }
+
+    fn sketch_profile_row_item(
+        &self,
+        part: &PartDocument,
+        sketch: DocumentSketchId,
+        row: &str,
+    ) -> Result<String, DomainError> {
+        let refused = |expected: String| eval_err(format!("browser row {row:?}"), expected);
+        match self.profile_count(part, sketch)? {
+            1 => Ok(format!("{row}/profile/0")),
+            0 => only_text(part, sketch)
+                .ok_or_else(|| refused("a sketch with a closed profile or one text".into())),
+            count => Err(refused(format!(
+                "a sketch with one closed profile, got {count}; select one in the window"
+            ))),
         }
     }
 
@@ -120,5 +115,23 @@ const fn wanted_row(kind: SelectorKind) -> &'static str {
         SelectorKind::AnyEntity => "an item",
         SelectorKind::Boundary => "a work plane or a work point",
         SelectorKind::Occurrence => "an occurrence; select it in the window",
+    }
+}
+
+fn row_matches_kind(part: &PartDocument, kind: SelectorKind, item: &str, is_body: bool) -> bool {
+    match kind {
+        SelectorKind::WorkPlane => item.contains("plane/"),
+        SelectorKind::Axis => item.contains("axis/"),
+        SelectorKind::Vertex => item.contains("point/"),
+        SelectorKind::Body => is_body,
+        SelectorKind::Face => item.starts_with("face:"),
+        SelectorKind::Edge => item.starts_with("edge:"),
+        SelectorKind::SketchEntity => item.contains("/entity/"),
+        SelectorKind::Profile => item.contains("/profile/") || is_text_item(part, item),
+        SelectorKind::AnyEntity => true,
+        SelectorKind::Boundary => ["plane/", "point/", "face:"]
+            .iter()
+            .any(|word| item.contains(word)),
+        SelectorKind::Occurrence => false,
     }
 }

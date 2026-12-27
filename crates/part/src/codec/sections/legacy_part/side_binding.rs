@@ -84,6 +84,23 @@ impl LegacyPartCandidate {
         target: &AuthoredFeature<PartFeatureDefinition>,
         witness: &dyn LegacySideLineageWitness,
     ) -> Result<WorkPlaneFaceReference, PackageCodecError> {
+        let (ordinal, source) = self.side_producer_source(legacy_key)?;
+        let definition = matching_prism(target, source)?;
+        let curve = witness
+            .source_curve(legacy_key, ordinal, source)
+            .map_err(failure)?;
+        require_unique_boundary_curve(definition.selection(), curve)?;
+        let role = SketchPrismReferenceRole::Side(curve.0);
+        let key = sketch_prism_reference_name(document, target.id(), definition.sketch(), role)
+            .map_err(failure)?;
+        witness.verify_target(&key, curve).map_err(failure)?;
+        WorkPlaneFaceReference::new(key).map_err(failure)
+    }
+
+    fn side_producer_source(
+        &self,
+        legacy_key: &[u8],
+    ) -> Result<(u64, &super::LegacyExtrusionCandidate), PackageCodecError> {
         let producer = self.extrusion_face_producer(legacy_key)?;
         let LegacyExtrusionFaceRole::Side(ordinal) = producer.role else {
             return Err(failure(format!(
@@ -91,21 +108,10 @@ impl LegacyPartCandidate {
                 producer.role
             )));
         };
-        let source = self.unique_extrusion_sequence(producer.creation_sequence)?;
-        let definition = matching_prism(target, source)?;
-        let curve = witness
-            .source_curve(legacy_key, ordinal, source)
-            .map_err(failure)?;
-        require_unique_boundary_curve(definition.selection(), curve)?;
-        let key = sketch_prism_reference_name(
-            document,
-            target.id(),
-            definition.sketch(),
-            SketchPrismReferenceRole::Side(curve.0),
-        )
-        .map_err(failure)?;
-        witness.verify_target(&key, curve).map_err(failure)?;
-        WorkPlaneFaceReference::new(key).map_err(failure)
+        Ok((
+            ordinal,
+            self.unique_extrusion_sequence(producer.creation_sequence)?,
+        ))
     }
 }
 

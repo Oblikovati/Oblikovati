@@ -25,22 +25,11 @@ impl TransientBrepRegistry {
         plane_origin: Option<&[f64]>,
         plane_normal: Option<&[f64]>,
     ) -> Result<BrepWiresResult, String> {
-        let origin = xyz_arg(plane_origin, "planeOrigin")?;
-        let normal = xyz_arg(plane_normal, "planeNormal")?;
-        let dir = Direction3::new(normal[0], normal[1], normal[2])
-            .map_err(|cause| format!("brep sectionWithPlane normal: {cause}"))?;
-        let plane = Plane3::new(Point3::new(origin[0], origin[1], origin[2]), dir)
-            .map_err(|cause| format!("brep sectionWithPlane plane: {cause}"))?;
+        let plane = build_section_plane(plane_origin, plane_normal)?;
         let source = self.shape(source_handle)?.clone();
         let section = BRepAlgoAPISection::from_shape_plane(&source, plane, true)
             .map_err(|cause| format!("brep sectionWithPlane: {cause}"))?;
-        let raw_shape = section.shape().to_shape();
-        let (wire_shape, polylines) = assemble_wire_body(&raw_shape)?;
-        let adopted = self.adopt(wire_shape)?;
-        Ok(BrepWiresResult {
-            handle: adopted.handle,
-            wires: (!polylines.is_empty()).then_some(polylines),
-        })
+        self.adopt_wire_result(&section.shape().to_shape())
     }
 
     /// Delete (or keep only, when `keep_instead`) the named faces of a transient body in place without healing.
@@ -53,22 +42,8 @@ impl TransientBrepRegistry {
         let entry = self.entry(handle)?.clone();
         let faces = collect_unique_shapes(&entry.shape, ShapeEnum::Face, ShapeEnum::Shape)?;
         let selected = resolve_face_indices(&entry.face_keys, faces.len(), face_keys)?;
-
-        let mut remaining_faces = Vec::new();
-        let mut remaining_keys = Vec::new();
-        for (idx, face) in faces.into_iter().enumerate() {
-            let is_sel = selected.contains(&idx);
-            let keep = if keep_instead { is_sel } else { !is_sel };
-            if keep {
-                remaining_faces.push(face);
-                let key = entry
-                    .face_keys
-                    .get(idx)
-                    .cloned()
-                    .unwrap_or_else(|| format!("face:{idx}"));
-                remaining_keys.push(key);
-            }
-        }
+        let (remaining_faces, remaining_keys) =
+            filter_entry_faces(faces, &entry.face_keys, &selected, keep_instead);
         if remaining_faces.is_empty() {
             return Err("brep deleteFaces: operation would leave zero faces".into());
         }
@@ -92,16 +67,9 @@ impl TransientBrepRegistry {
         let entry = self.entry(source_handle)?.clone();
         let faces = collect_unique_shapes(&entry.shape, ShapeEnum::Face, ShapeEnum::Shape)?;
         let selected = resolve_face_indices(&entry.face_keys, faces.len(), &[face_key.to_owned()])?;
-        let face_shape = &faces[selected[0]];
-
-        let edges = compute_face_silhouette_edges(face_shape, view_dir, include_boundary)?;
+        let edges = compute_face_silhouette_edges(&faces[selected[0]], view_dir, include_boundary)?;
         let compound = compound_from_shapes(&edges)?;
-        let (wire_shape, polylines) = assemble_wire_body(&compound)?;
-        let adopted = self.adopt(wire_shape)?;
-        Ok(BrepWiresResult {
-            handle: adopted.handle,
-            wires: (!polylines.is_empty()).then_some(polylines),
-        })
+        self.adopt_wire_result(&compound)
     }
 
     /// Offset selected faces of a source body along their surface normals into a new transient surface body.
@@ -118,11 +86,30 @@ impl TransientBrepRegistry {
             ));
         }
         let signed = if reverse { -distance } else { distance };
+        let (input_shape, picked_keys) = self.pick_faces_shape(source_handle, face_keys)?;
+        let result = offset_shape_simple(&input_shape, signed)?;
+        self.adopt_with_keys(result, picked_keys)
+    }
+
+    fn adopt_wire_result(&mut self, raw_shape: &Shape) -> Result<BrepWiresResult, String> {
+        let (wire_shape, polylines) = assemble_wire_body(raw_shape)?;
+        let adopted = self.adopt(wire_shape)?;
+        Ok(BrepWiresResult {
+            handle: adopted.handle,
+            wires: (!polylines.is_empty()).then_some(polylines),
+        })
+    }
+
+    fn pick_faces_shape(
+        &self,
+        source_handle: i64,
+        face_keys: &[String],
+    ) -> Result<(Shape, Vec<String>), String> {
         let entry = self.entry(source_handle)?.clone();
         let faces = collect_unique_shapes(&entry.shape, ShapeEnum::Face, ShapeEnum::Shape)?;
         let selected = resolve_face_indices(&entry.face_keys, faces.len(), face_keys)?;
         let picked: Vec<Shape> = selected.iter().map(|&i| faces[i].clone()).collect();
-        let picked_keys: Vec<String> = selected
+        let keys = selected
             .iter()
             .map(|&i| {
                 entry
@@ -132,20 +119,12 @@ impl TransientBrepRegistry {
                     .unwrap_or_else(|| format!("face:{i}"))
             })
             .collect();
-        let input_shape = if picked.len() == 1 {
+        let shape = if picked.len() == 1 {
             picked[0].clone()
         } else {
             build_shell_from_faces(&picked)?
         };
-        let mut maker = BRepOffsetAPIMakeOffsetShape::new();
-        maker
-            .perform_by_simple(&input_shape, signed)
-            .map_err(|cause| format!("brep offsetFaces: {cause}"))?;
-        let result = maker
-            .shape()
-            .map_err(|cause| format!("brep offsetFaces result: {cause}"))?
-            .clone();
-        self.adopt_with_keys(result, picked_keys)
+        Ok((shape, keys))
     }
 
     /// Build a ruled surface between two wires addressed by `(handle, wire_index)`.
@@ -182,10 +161,8 @@ impl TransientBrepRegistry {
     ) -> Result<BrepImprintResult, String> {
         let shape_one = self.shape(handle_one)?.clone();
         let shape_two = self.shape(handle_two)?.clone();
-
         let (imprinted_one, one_faces, one_edges) = split_imprint(&shape_one, &shape_two)?;
         let (imprinted_two, two_faces, two_edges) = split_imprint(&shape_two, &shape_one)?;
-
         let res_one = self.adopt(imprinted_one)?;
         let res_two = self.adopt(imprinted_two)?;
         Ok(BrepImprintResult {
@@ -219,7 +196,69 @@ impl TransientBrepRegistry {
     }
 }
 
+fn build_section_plane(
+    plane_origin: Option<&[f64]>,
+    plane_normal: Option<&[f64]>,
+) -> Result<Plane3, String> {
+    let origin = xyz_arg(plane_origin, "planeOrigin")?;
+    let normal = xyz_arg(plane_normal, "planeNormal")?;
+    let dir = Direction3::new(normal[0], normal[1], normal[2])
+        .map_err(|cause| format!("brep sectionWithPlane normal: {cause}"))?;
+    Plane3::new(Point3::new(origin[0], origin[1], origin[2]), dir)
+        .map_err(|cause| format!("brep sectionWithPlane plane: {cause}"))
+}
+
+fn filter_entry_faces(
+    faces: Vec<Shape>,
+    face_keys: &[String],
+    selected: &[usize],
+    keep_instead: bool,
+) -> (Vec<Shape>, Vec<String>) {
+    let (mut kept_faces, mut kept_keys) = (Vec::new(), Vec::new());
+    for (idx, face) in faces.into_iter().enumerate() {
+        let keep = if keep_instead {
+            selected.contains(&idx)
+        } else {
+            !selected.contains(&idx)
+        };
+        if keep {
+            kept_faces.push(face);
+            let key = face_keys
+                .get(idx)
+                .cloned()
+                .unwrap_or_else(|| format!("face:{idx}"));
+            kept_keys.push(key);
+        }
+    }
+    (kept_faces, kept_keys)
+}
+
+fn offset_shape_simple(input: &Shape, signed: f64) -> Result<Shape, String> {
+    let mut maker = BRepOffsetAPIMakeOffsetShape::new();
+    maker
+        .perform_by_simple(input, signed)
+        .map_err(|cause| format!("brep offsetFaces: {cause}"))?;
+    maker
+        .shape()
+        .cloned()
+        .map_err(|cause| format!("brep offsetFaces result: {cause}"))
+}
+
 fn split_imprint(blank: &Shape, tool: &Shape) -> Result<(Shape, Vec<String>, Vec<String>), String> {
+    let result = run_pair_splitter(blank, tool)?;
+    let sec = BRepAlgoAPISection::from_shapes(blank, tool, None, true)
+        .map_err(|cause| format!("brep imprint section: {cause}"))?;
+    let sec_edges =
+        collect_unique_shapes(&sec.shape().to_shape(), ShapeEnum::Edge, ShapeEnum::Shape)?;
+    if sec_edges.is_empty() {
+        return Ok((result, Vec::new(), Vec::new()));
+    }
+    let touched = collect_new_keys(blank, &result, ShapeEnum::Face, "face")?;
+    let imprinted = collect_new_keys(blank, &result, ShapeEnum::Edge, "edge")?;
+    Ok((result, touched, imprinted))
+}
+
+fn run_pair_splitter(blank: &Shape, tool: &Shape) -> Result<Shape, String> {
     let mut splitter = BRepAlgoAPISplitter::new();
     let mut args = List::default();
     args.append(blank.clone());
@@ -230,32 +269,23 @@ fn split_imprint(blank: &Shape, tool: &Shape) -> Result<(Shape, Vec<String>, Vec
     splitter
         .build()
         .map_err(|cause| format!("brep imprint: {cause}"))?;
-    let result = splitter.shape().to_shape();
+    Ok(splitter.shape().to_shape())
+}
 
-    let sec = BRepAlgoAPISection::from_shapes(blank, tool, None, true)
-        .map_err(|cause| format!("brep imprint section: {cause}"))?;
-    let sec_edges =
-        collect_unique_shapes(&sec.shape().to_shape(), ShapeEnum::Edge, ShapeEnum::Shape)?;
-    let res_faces = collect_unique_shapes(&result, ShapeEnum::Face, ShapeEnum::Shape)?;
-    let res_edges = collect_unique_shapes(&result, ShapeEnum::Edge, ShapeEnum::Shape)?;
-
-    let mut touched_faces = Vec::new();
-    let mut imprinted_edges = Vec::new();
-    if !sec_edges.is_empty() {
-        let blank_faces = collect_unique_shapes(blank, ShapeEnum::Face, ShapeEnum::Shape)?;
-        let blank_edges = collect_unique_shapes(blank, ShapeEnum::Edge, ShapeEnum::Shape)?;
-        for (fi, f) in res_faces.iter().enumerate() {
-            if !blank_faces.iter().any(|bf| bf.is_same(f)) {
-                touched_faces.push(format!("face:{fi}"));
-            }
-        }
-        for (ei, e) in res_edges.iter().enumerate() {
-            if !blank_edges.iter().any(|be| be.is_same(e)) {
-                imprinted_edges.push(format!("edge:{ei}"));
-            }
-        }
-    }
-    Ok((result, touched_faces, imprinted_edges))
+fn collect_new_keys(
+    blank: &Shape,
+    result: &Shape,
+    kind: ShapeEnum,
+    prefix: &str,
+) -> Result<Vec<String>, String> {
+    let before = collect_unique_shapes(blank, kind, ShapeEnum::Shape)?;
+    let after = collect_unique_shapes(result, kind, ShapeEnum::Shape)?;
+    Ok(after
+        .iter()
+        .enumerate()
+        .filter(|(_, s)| !before.iter().any(|b| b.is_same(s)))
+        .map(|(i, _)| format!("{prefix}:{i}"))
+        .collect())
 }
 
 fn compute_face_silhouette_edges(
@@ -305,23 +335,26 @@ fn resolve_face_indices(
 ) -> Result<Vec<usize>, String> {
     let mut indices = Vec::with_capacity(requested.len());
     for key in requested {
-        let found = known_keys
-            .iter()
-            .position(|k| k == key)
-            .or_else(|| {
-                key.strip_prefix("face:")
-                    .and_then(|s| s.parse::<usize>().ok())
-                    .filter(|&i| i < face_count)
-            })
-            .or_else(|| key.parse::<usize>().ok().filter(|&i| i < face_count));
-        let Some(idx) = found else {
-            return Err(format!("no face with key {key:?} on the source body"));
-        };
+        let idx = find_face_index(known_keys, face_count, key)
+            .ok_or_else(|| format!("no face with key {key:?} on the source body"))?;
         if !indices.contains(&idx) {
             indices.push(idx);
         }
     }
     Ok(indices)
+}
+
+fn find_face_index(known_keys: &[String], face_count: usize, key: &str) -> Option<usize> {
+    known_keys
+        .iter()
+        .position(|k| k == key)
+        .or_else(|| {
+            key.strip_prefix("face:")?
+                .parse::<usize>()
+                .ok()
+                .filter(|&i| i < face_count)
+        })
+        .or_else(|| key.parse::<usize>().ok().filter(|&i| i < face_count))
 }
 
 fn normalize3(v: [f64; 3]) -> Option<[f64; 3]> {

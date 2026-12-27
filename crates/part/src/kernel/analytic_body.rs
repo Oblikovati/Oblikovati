@@ -14,9 +14,11 @@ pub struct AnalyticBodyProperties {
     pub principal_moments: [f64; 3],
     pub principal_axes: [[f64; 3]; 3],
 }
+/// Compute analytic volume integrals (`GProps`) for a B-rep `shape`.
 pub fn volume_integrals(shape: &Shape, context: &str) -> Result<GProps, String> {
     super::checked_shape::volume_properties(shape, context).map_err(|cause| cause.to_string())
 }
+/// Extract finite volume and centroid properties from volume `GProps`.
 pub fn geometry_integrals(
     properties: &GProps,
     context: &str,
@@ -29,6 +31,7 @@ pub fn geometry_integrals(
     require_finite_result(&result, context)?;
     Ok(result)
 }
+/// Integrate a single solid B-rep body into certified analytic volume, area, and inertia properties.
 pub fn integrate_body(shape: &Shape) -> Result<AnalyticBodyProperties, String> {
     integrate_nonempty(shape, std::iter::empty())
 }
@@ -184,6 +187,7 @@ fn certify_orthogonal(axes: [[f64; 3]; 3]) -> Result<(), String> {
 #[path = "analytic_body_tests.rs"]
 mod tests;
 
+/// Integrate a multi-body collection into combined analytic properties, or `None` if empty.
 #[cfg_attr(
     not(test),
     expect(
@@ -219,6 +223,7 @@ fn integrate_nonempty<'a>(
     }
     completed_integrals(&volume, area)
 }
+/// Compute the total surface area of a B-rep `shape`.
 pub fn surface_integral(shape: &Shape) -> Result<f64, String> {
     Ok(surface_integrals(shape)?.mass())
 }
