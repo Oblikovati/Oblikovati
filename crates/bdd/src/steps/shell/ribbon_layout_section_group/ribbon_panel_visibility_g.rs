@@ -38,8 +38,8 @@ fn hide_pattern(world: &mut BddWorld) {
 }
 
 #[then("neither Modify nor Pattern is visible in the ribbon")]
-fn neither_visible(_world: &mut BddWorld) {
-    expect::not_implemented("neither Modify nor Pattern is visible in the ribbon");
+fn neither_visible(world: &mut BddWorld) {
+    expect::text_absent(world, &["Modify", "Pattern"]);
 }
 
 #[then("Modify and Pattern are both unchecked")]
@@ -48,8 +48,8 @@ fn both_unchecked(world: &mut BddWorld) {
 }
 
 #[then("Modify appears in the ribbon")]
-fn modify_appears(_world: &mut BddWorld) {
-    expect::not_implemented("Modify appears in the ribbon");
+fn modify_appears(world: &mut BddWorld) {
+    expect::text_shown(world, &["Modify"]);
 }
 
 #[then("Pattern remains hidden")]
@@ -69,8 +69,8 @@ fn select_pattern(world: &mut BddWorld) {
 }
 
 #[then("both panels are visible in the ribbon")]
-fn both_visible(_world: &mut BddWorld) {
-    expect::not_implemented("both panels are visible in the ribbon");
+fn both_visible(world: &mut BddWorld) {
+    expect::text_shown(world, &["Modify", "Pattern"]);
 }
 
 #[given("Modify is visible on the 3D Model ribbon")]
@@ -121,8 +121,8 @@ fn select_navigate(world: &mut BddWorld) {
 }
 
 #[then("the Navigate panel appears on the View ribbon")]
-fn navigate_appears(_world: &mut BddWorld) {
-    expect::not_implemented("the Navigate panel appears on the View ribbon");
+fn navigate_appears(world: &mut BddWorld) {
+    expect::text_shown(world, &["Navigate"]);
 }
 
 #[given("the Create and Modify panels are visible")]

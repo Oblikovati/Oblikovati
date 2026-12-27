@@ -11,11 +11,11 @@ fn create_modify_visible(world: &mut BddWorld) {
 }
 
 #[then("the other compact group buttons remain visible")]
-fn other_compact_groups(_world: &mut BddWorld) {
-    expect::not_implemented("the other compact group buttons remain visible");
+fn other_compact_groups(world: &mut BddWorld) {
+    expect::text_shown(world, &["Create"]);
 }
 
 #[then("Navigate is unchecked in Show Panels")]
-fn navigate_unchecked_in_menu(_world: &mut BddWorld) {
-    expect::not_implemented("Navigate is unchecked in Show Panels");
+fn navigate_unchecked_in_menu(world: &mut BddWorld) {
+    expect::widget_checked(world, &["Navigate"], false);
 }

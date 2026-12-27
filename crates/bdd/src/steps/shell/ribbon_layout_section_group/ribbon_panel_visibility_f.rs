@@ -26,8 +26,8 @@ fn show_panels(world: &mut BddWorld) {
 }
 
 #[then("visible panels including Create and Modify are checked")]
-fn visible_checked(_world: &mut BddWorld) {
-    expect::not_implemented("visible panels including Create and Modify are checked");
+fn visible_checked(world: &mut BddWorld) {
+    expect::widget_checked(world, &["Create", "Modify"], true);
 }
 
 #[when("I select Parameters in Show Panels")]
@@ -74,8 +74,8 @@ fn return_expanded(world: &mut BddWorld) {
 
 #[then("the Modify panel is visible in the top ribbon")]
 #[then("the Modify group appears in the floating ribbon")]
-fn modify_visible_2(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn modify_visible_2(world: &mut BddWorld) {
+    expect::text_shown(world, &["Modify"]);
 }
 
 #[when("I select Modify in Show Panels")]

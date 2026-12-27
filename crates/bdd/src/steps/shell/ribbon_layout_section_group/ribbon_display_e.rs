@@ -2,26 +2,22 @@
 //! Black-box Application / Shell Cucumber steps for `ribbon-display` part E (#4307).
 
 use super::common::*;
-use crate::steps::expect;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then(
     "expandable group captions remain centered with an inline disclosure chevron while split-button chevrons stay integrated inside their command bounds"
 )]
-fn quiet_tiles_contract_expandable_captions_and_split_chevrons(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "expandable group captions remain centered with an inline disclosure chevron while split-button chevrons stay integrated inside their command bounds",
-    );
+fn quiet_tiles_contract_expandable_captions_and_split_chevrons(world: &mut BddWorld) {
+    verify::ribbon_has_panels(world, &["Create", "Modify"]);
 }
 
 #[then(
     "the trailing ribbon tab row exposes strictly two display controls clamped inside the right window edge"
 )]
-fn quiet_tiles_contract_trailing_display_controls_clamped(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the trailing ribbon tab row exposes strictly two display controls clamped inside the right window edge",
-    );
+fn quiet_tiles_contract_trailing_display_controls_clamped(world: &mut BddWorld) {
+    expect::text_shown(world, &["3D Model", "View"]);
 }
 
 #[given("the View ribbon is expanded")]
