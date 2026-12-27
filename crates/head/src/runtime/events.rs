@@ -78,6 +78,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let Some(position) = input_routing::right_button_press_position(event) {
             self.frame.viewport_menu.pressed_at = Some(position);
         }
+        self.handle_pointer_release(event);
+    }
+
+    fn handle_pointer_release(&mut self, event: &ViewportEvent) {
         match input_routing::released_button(event) {
             Some((ViewportButton::Left, position)) => {
                 self.release_sketch_label(position);
@@ -198,21 +202,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let Some(reply) = self.try_command_word(line) {
             return reply;
         }
-        let prev_cmd = self
+        let prev = self
             .workspace
             .repl()
             .active_tool()
             .map(|t| t.command_id().to_owned());
         let res = self.workspace.submit_command_line(line);
-        if self.promote_active_sketch3d_tool(&res.error) {
-            return res;
+        if !self.promote_active_sketch3d_tool(&res.error) {
+            self.finish_repl_submit(line, prev.as_deref(), &res);
         }
-        self.handle_repl_submit_outcome(line, prev_cmd.as_deref(), &res);
+        res
+    }
+
+    fn finish_repl_submit(&mut self, line: &str, prev_cmd: Option<&str>, res: &CommandLineResult) {
+        self.handle_repl_submit_outcome(line, prev_cmd, res);
         self.sync_panel_after_repl(&res.error);
         if let Err(err) = self.sync_display_from_workspace() {
             self.status_message = err;
         }
-        res
     }
 
     fn sync_panel_after_repl(&mut self, err_msg: &str) {
@@ -330,16 +337,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let is_sketch = self.is_active_repl_sketch_tool();
         let used = self.new_feature_settings();
         match self.commit_open_tool(keep_open) {
-            Ok(msg) => {
-                self.note_used_settings(used);
-                if !is_sketch {
-                    self.clear_active_sketch_for_part_feature();
-                }
-                self.on_panel_commit_ok(msg, keep_open);
-                self.continue_dimensions();
-            }
+            Ok(msg) => self.finish_panel_commit_ok(is_sketch, used, msg, keep_open),
             Err(err) => self.on_panel_commit_err(err),
         }
+    }
+
+    fn finish_panel_commit_ok(
+        &mut self,
+        is_sketch: bool,
+        used: Option<(String, oblikovati_gui::panel_presets::PanelSettings)>,
+        msg: String,
+        keep_open: bool,
+    ) {
+        self.note_used_settings(used);
+        if !is_sketch {
+            self.clear_active_sketch_for_part_feature();
+        }
+        self.on_panel_commit_ok(msg, keep_open);
+        self.continue_dimensions();
     }
 
     fn is_active_repl_sketch_tool(&self) -> bool {
