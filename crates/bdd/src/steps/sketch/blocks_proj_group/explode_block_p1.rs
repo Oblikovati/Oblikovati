@@ -93,7 +93,10 @@ fn click_lower_left_edge(world: &mut BddWorld) {
                 } else {
                     pts[0]
                 };
-                let lower = [lo[0] + 0.25 * (hi[0] - lo[0]), lo[1] + 0.25 * (hi[1] - lo[1])];
+                let lower = [
+                    lo[0] + 0.25 * (hi[0] - lo[0]),
+                    lo[1] + 0.25 * (hi[1] - lo[1]),
+                ];
                 (avg_x, lower)
             })
         })
