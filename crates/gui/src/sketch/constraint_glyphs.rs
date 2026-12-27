@@ -65,37 +65,52 @@ pub(crate) fn describe_glyphs(
     }));
 }
 
+const RELATION_NAMES: &[(&str, &str)] = &[
+    ("C", "Coincident"),
+    ("Mid", "Midpoint"),
+    ("Fix", "Fix"),
+    ("H", "Horizontal"),
+    ("V", "Vertical"),
+    ("Col", "Collinear"),
+    ("Perp", "Perpendicular"),
+    ("//", "Parallel"),
+    ("=", "Equal"),
+    ("Con", "Concentric"),
+    ("T", "Tangent"),
+    ("G2", "Smooth"),
+    ("Sym", "Symmetric"),
+    ("Proj", "Projected"),
+    ("Face", "On Face"),
+    ("X", "Parallel to X Axis"),
+    ("Y", "Parallel to Y Axis"),
+    ("Z", "Parallel to Z Axis"),
+    ("XY", "Parallel to XY Plane"),
+    ("YZ", "Parallel to YZ Plane"),
+    ("XZ", "Parallel to XZ Plane"),
+];
+
 /// A mark without a known name keeps its text.
 fn relation_name(text: &str) -> &str {
-    match text {
-        "C" => "Coincident",
-        "Mid" => "Midpoint",
-        "Fix" => "Fix",
-        "H" => "Horizontal",
-        "V" => "Vertical",
-        "Col" => "Collinear",
-        "Perp" => "Perpendicular",
-        "//" => "Parallel",
-        "=" => "Equal",
-        "Con" => "Concentric",
-        "T" => "Tangent",
-        "G2" => "Smooth",
-        "Sym" => "Symmetric",
-        "Proj" => "Projected",
-        "Face" => "On Face",
-        "X" => "Parallel to X Axis",
-        "Y" => "Parallel to Y Axis",
-        "Z" => "Parallel to Z Axis",
-        "XY" => "Parallel to XY Plane",
-        "YZ" => "Parallel to YZ Plane",
-        "XZ" => "Parallel to XZ Plane",
-        other => other,
-    }
+    RELATION_NAMES
+        .iter()
+        .find_map(|&(code, name)| (code == text).then_some(name))
+        .unwrap_or(text)
 }
 
 /// Window coordinates in framebuffer pixels, as the widgets of the frame have them.
 pub(crate) fn framebuffer_bounds(bounds: [f32; 4], scale: [f32; 2]) -> [f32; 4] {
     std::array::from_fn(|side| bounds[side] * scale[side % 2])
+}
+
+fn glyph_colors(ui: &imgui::Ui, selected: bool) -> ([f32; 4], [f32; 4]) {
+    if selected {
+        ([0.85, 0.16, 0.16, 1.0], [1.0, 1.0, 1.0, 1.0])
+    } else {
+        (
+            ui.style_color(imgui::StyleColor::PopupBg),
+            ui.style_color(imgui::StyleColor::Text),
+        )
+    }
 }
 
 fn draw_glyph(ui: &imgui::Ui, glyph: &GuiConstraintGlyph, scale: [f32; 2]) -> [f32; 4] {
@@ -105,16 +120,7 @@ fn draw_glyph(ui: &imgui::Ui, glyph: &GuiConstraintGlyph, scale: [f32; 2]) -> [f
         glyph.pixel[1] as f32 / scale[1] + OFFSET,
     ];
     let list = ui.get_background_draw_list();
-    let background = if glyph.selected {
-        [0.85, 0.16, 0.16, 1.0]
-    } else {
-        ui.style_color(imgui::StyleColor::PopupBg)
-    };
-    let text_color = if glyph.selected {
-        [1.0, 1.0, 1.0, 1.0]
-    } else {
-        ui.style_color(imgui::StyleColor::Text)
-    };
+    let (background, text_color) = glyph_colors(ui, glyph.selected);
     let box_min = at.map(|side| side - PADDING);
     let box_max = [0, 1].map(|axis| at[axis] + size[axis] + PADDING);
     list.add_rect(box_min, box_max, background)

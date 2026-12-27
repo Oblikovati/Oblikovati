@@ -59,6 +59,13 @@ impl GuiCommandState {
         crate::history_browser::validate_histories(&self.histories)?;
         crate::dimension_labels::validate_dimension_labels(&self.dimension_labels)?;
         crate::document_tabs::validate_documents(&self.documents)?;
+        self.validate_model_states()?;
+        self.validate_browser()?;
+        self.validate_history_labels()?;
+        self.parameters.iter().try_for_each(validate_parameter_row)
+    }
+
+    fn validate_model_states(&self) -> Result<(), String> {
         for (id, name) in &self.document_model_states {
             if name.contains('\0') || !self.documents.iter().any(|document| document.id == *id) {
                 return Err(format!(
@@ -66,12 +73,20 @@ impl GuiCommandState {
                 ));
             }
         }
+        Ok(())
+    }
+
+    fn validate_browser(&self) -> Result<(), String> {
         if self.browser.is_some() && self.document.is_none() {
             return Err("GUI browser document None: expected an active document identity".into());
         }
         if let Some(browser) = &self.browser {
             browser.validate()?;
         }
+        Ok(())
+    }
+
+    fn validate_history_labels(&self) -> Result<(), String> {
         let named = [&self.undo_label, &self.redo_label].into_iter().flatten();
         for label in named.chain(&self.undo_labels) {
             if label.contains('\0') {
@@ -79,9 +94,6 @@ impl GuiCommandState {
                     "GUI history label {label:?}: expected text without NUL"
                 ));
             }
-        }
-        for parameter in &self.parameters {
-            validate_parameter_row(parameter)?;
         }
         Ok(())
     }

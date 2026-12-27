@@ -8,23 +8,28 @@ fn draw_entries(
 ) {
     let icons = owners.icons;
     for (idx, &(label, cmd)) in entries.iter().enumerate() {
-        let (pos, size) = icons.appearance.cell(idx);
-        icons.cursor(ui, origin, pos);
-        let running = state.sheet_tool.command == Some(cmd);
-        let lit = ui.style_color(imgui::StyleColor::ButtonActive);
-        let _hi = running.then(|| ui.push_style_color(imgui::StyleColor::Button, lit));
-        icons.command_button(
-            ui,
-            label,
-            GuiShellAction::Command(cmd),
-            state,
-            size,
-            actions,
-        );
-        if running {
-            let role = crate::GuiAccessibleRole::Button;
-            crate::accessibility::record_last_item_checked(ui, role, label, true, Some(true));
-        }
+        draw_sheet_entry(ui, origin, icons, (idx, label, cmd), state, actions);
+    }
+}
+
+fn draw_sheet_entry(
+    ui: &Ui,
+    origin: [f32; 2],
+    icons: &crate::icons::GuiRibbonIcons,
+    (idx, label, cmd): (usize, &str, &'static str),
+    state: &GuiCommandState,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let (pos, size) = icons.appearance.cell(idx);
+    icons.cursor(ui, origin, pos);
+    let running = state.sheet_tool.command == Some(cmd);
+    let lit = ui.style_color(imgui::StyleColor::ButtonActive);
+    let _hi = running.then(|| ui.push_style_color(imgui::StyleColor::Button, lit));
+    let action = GuiShellAction::Command(cmd);
+    icons.command_button(ui, label, action, state, size, actions);
+    if running {
+        let role = crate::GuiAccessibleRole::Button;
+        crate::accessibility::record_last_item_checked(ui, role, label, true, Some(true));
     }
 }
 

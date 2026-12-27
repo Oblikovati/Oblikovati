@@ -106,31 +106,34 @@ fn component((ui, origin, state, owners, actions): PanelEnv<'_, '_>) {
     if state.active_express() {
         return draw_load_full_component(ui, state, icons, actions);
     }
-    let place_dis = owners.home_active || state.transaction_open;
-    if cell_icon_button(
-        ui,
-        origin,
-        icons,
+    let place = (
         0,
         "Place",
         Glyph::PlaceComponent,
-        place_dis,
-    ) {
+        owners.home_active || state.transaction_open,
+    );
+    if draw_cell_icon(ui, origin, icons, place) {
         actions.push(GuiShellAction::Command("Assembly.Place"));
     }
     let create = GuiShellAction::Command("Assembly.CreateInPlace");
     let dis = owners.home_active || !create.enabled(state);
-    if cell_icon_button(
+    if draw_cell_icon(
         ui,
         origin,
         icons,
-        1,
-        "Create",
-        Glyph::CreateInPlaceComponent,
-        dis,
+        (1, "Create", Glyph::CreateInPlaceComponent, dis),
     ) {
         actions.push(create);
     }
+}
+
+fn draw_cell_icon(
+    ui: &Ui,
+    origin: [f32; 2],
+    icons: &crate::icons::GuiRibbonIcons,
+    (index, label, glyph, disabled): (usize, &str, Glyph, bool),
+) -> bool {
+    cell_icon_button(ui, origin, icons, index, label, glyph, disabled)
 }
 
 fn draw_load_full_component(
@@ -172,8 +175,12 @@ fn assemble_relationships((ui, origin, state, owners, actions): PanelEnv<'_, '_>
     let icons = owners.icons;
     let pair = rigid_pair(state);
     let r_dis = owners.home_active || state.transaction_open || pair.is_none();
-    if cell_icon_button(ui, origin, icons, 0, "Rigid", Glyph::ConstraintScope, r_dis)
-        && let Some((document, first, second)) = pair
+    if draw_cell_icon(
+        ui,
+        origin,
+        icons,
+        (0, "Rigid", Glyph::ConstraintScope, r_dis),
+    ) && let Some((document, first, second)) = pair
     {
         let choice = crate::GuiBrowserChoice::AddRigidRelationship { first, second };
         actions.push(GuiShellAction::BrowserChoice { document, choice });
@@ -183,7 +190,7 @@ fn assemble_relationships((ui, origin, state, owners, actions): PanelEnv<'_, '_>
         (1, "Constrain", Glyph::Coincident, "Assembly.Constraint"),
         (2, "Joint", Glyph::ConstraintScope, "Assembly.Joint"),
     ] {
-        if cell_icon_button(ui, origin, icons, i, lbl, g, dis) {
+        if draw_cell_icon(ui, origin, icons, (i, lbl, g, dis)) {
             actions.push(GuiShellAction::Command(cmd));
         }
     }
@@ -202,23 +209,16 @@ fn rigid_pair(state: &GuiCommandState) -> Option<RigidPair> {
 fn assemble_work_features((ui, origin, state, owners, actions): PanelEnv<'_, '_>) {
     let icons = owners.icons;
     let can_act = !owners.home_active && !state.transaction_open && state.document.is_some();
-    if cell_icon_button(ui, origin, icons, 0, "Plane", Glyph::WorkPlane, !can_act) {
+    if draw_cell_icon(ui, origin, icons, (0, "Plane", Glyph::WorkPlane, !can_act)) {
         actions.push(GuiShellAction::Command("Work.Plane"));
     }
     for (index, label, glyph) in [(1, "Axis", Glyph::WorkAxis), (2, "Point", Glyph::WorkPoint)] {
-        cell_icon_button(ui, origin, icons, index, label, glyph, true);
+        draw_cell_icon(ui, origin, icons, (index, label, glyph, true));
         unavailable_tooltip(ui);
     }
     let ucs = GuiShellAction::Command("Work.UCS");
-    if cell_icon_button(
-        ui,
-        origin,
-        icons,
-        3,
-        "UCS",
-        Glyph::WorkCoordinateSystem,
-        !ucs.enabled(state),
-    ) {
+    let item = (3, "UCS", Glyph::WorkCoordinateSystem, !ucs.enabled(state));
+    if draw_cell_icon(ui, origin, icons, item) {
         actions.push(ucs);
     }
 }
@@ -272,15 +272,8 @@ fn assembly_pattern((ui, origin, state, owners, actions): PanelEnv<'_, '_>) {
         (1, "Mirror", "Assembly.Mirror"),
     ];
     for (idx, label, cmd) in cmds {
-        cell_command_button(
-            ui,
-            origin,
-            icons,
-            (idx, label),
-            GuiShellAction::Command(cmd),
-            state,
-            actions,
-        );
+        let act = GuiShellAction::Command(cmd);
+        cell_command_button(ui, origin, icons, (idx, label), act, state, actions);
     }
     let copy = GuiShellAction::Command("Assembly.CopyComponents");
     let dis = owners.home_active || !copy.enabled(state);
@@ -288,28 +281,54 @@ fn assembly_pattern((ui, origin, state, owners, actions): PanelEnv<'_, '_>) {
         actions.push(copy);
     }
 }
-fn unavailable_entries(panel: RibbonPanel) -> Option<&'static [(&'static str, Option<Glyph>)]> {
-    Some(match panel {
-        RibbonPanel::SheetMetalTools => &[
+const UNAVAILABLE_PANEL_ENTRIES: &[(RibbonPanel, &[(&str, Option<Glyph>)])] = &[
+    (
+        RibbonPanel::SheetMetalTools,
+        &[
             ("Face", Some(Glyph::SheetFlange)),
             ("Flange", Some(Glyph::SheetFlange)),
             ("Flat Pattern", Some(Glyph::SheetUnfold)),
         ],
-        RibbonPanel::DrawingSheets => &[("New Sheet", Some(Glyph::DrawingSheet))],
-        RibbonPanel::AnnotateSymbols => &[
+    ),
+    (
+        RibbonPanel::DrawingSheets,
+        &[("New Sheet", Some(Glyph::DrawingSheet))],
+    ),
+    (
+        RibbonPanel::AnnotateSymbols,
+        &[
             ("Surface", Some(Glyph::DrawingSurface)),
             ("Weld", Some(Glyph::DrawingWeld)),
         ],
-        RibbonPanel::PartNotes => &[
+    ),
+    (
+        RibbonPanel::PartNotes,
+        &[
             ("General Note", Some(Glyph::Annotation)),
             ("Leader Note", Some(Glyph::Annotation)),
         ],
-        RibbonPanel::ManageStyles => &[("Styles Editor", Some(Glyph::AppearanceBrowser))],
-        RibbonPanel::ManageLayout => &[("Make Components", Some(Glyph::NewAssembly))],
-        RibbonPanel::ManageRules => &[("Add Rule", Some(Glyph::Parameters))],
-        RibbonPanel::ManageContentCenter => &[("Editor", Some(Glyph::InsertModel))],
-        _ => return None,
-    })
+    ),
+    (
+        RibbonPanel::ManageStyles,
+        &[("Styles Editor", Some(Glyph::AppearanceBrowser))],
+    ),
+    (
+        RibbonPanel::ManageLayout,
+        &[("Make Components", Some(Glyph::NewAssembly))],
+    ),
+    (
+        RibbonPanel::ManageRules,
+        &[("Add Rule", Some(Glyph::Parameters))],
+    ),
+    (
+        RibbonPanel::ManageContentCenter,
+        &[("Editor", Some(Glyph::InsertModel))],
+    ),
+];
+fn unavailable_entries(panel: RibbonPanel) -> Option<&'static [(&'static str, Option<Glyph>)]> {
+    UNAVAILABLE_PANEL_ENTRIES
+        .iter()
+        .find_map(|&(kind, entries)| (kind == panel).then_some(entries))
 }
 fn unavailable(
     ui: &Ui,

@@ -96,12 +96,7 @@ impl GuiFrameEngine {
         let scale = request.layout_scale();
         let prompt = self.document_files.close_prompt_semantics();
         let draws = self.capture_controls(request.extent)?;
-        let mut widgets = crate::accessibility::finish_frame_capture(accessible_capture, scale);
-        crate::sketch::constraint_glyphs::describe_glyphs(
-            request,
-            &drawn.sketch_marks,
-            &mut widgets,
-        );
+        let widgets = collect_frame_widgets(request, accessible_capture, &drawn, scale);
         let more = drawn.cancelled_pick || self.workspace_needs_frame(drawn.home_was_active);
         let flags = [drawn.popup_open, drawn.docks_changed, more];
         let over = (self.dimension_value_editor.over_label, false, false);
@@ -138,4 +133,15 @@ impl GuiFrameEngine {
             window_tiles: self.document_tabs.tiles.output(scale, extent),
         }
     }
+}
+
+fn collect_frame_widgets(
+    request: &GuiFrameRequest,
+    accessible_capture: AccessibleCaptureGuard,
+    drawn: &DrawnFrame,
+    scale: [f32; 2],
+) -> Vec<crate::GuiAccessibleWidget> {
+    let mut widgets = crate::accessibility::finish_frame_capture(accessible_capture, scale);
+    crate::sketch::constraint_glyphs::describe_glyphs(request, &drawn.sketch_marks, &mut widgets);
+    widgets
 }

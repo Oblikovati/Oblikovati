@@ -103,66 +103,118 @@ impl Occupancy {
     }
 }
 
+#[derive(Clone, Copy)]
+struct ViewportLayout {
+    extent: [u32; 2],
+    scale: [f32; 2],
+    origin: [f32; 2],
+    area: [f32; 2],
+}
+
+impl ViewportLayout {
+    fn from_request(
+        request: &GuiFrameRequest,
+        viewport: crate::application::document_creation::workspaces::WorkspaceArea,
+    ) -> Self {
+        Self {
+            extent: request.extent,
+            scale: request.layout_scale(),
+            origin: [viewport.left, viewport.top],
+            area: [
+                (viewport.right - viewport.left).max(0.),
+                (viewport.bottom - viewport.top).max(0.),
+            ],
+        }
+    }
+}
+
 pub(crate) fn dimension_label_layout(
     ui: &imgui::Ui,
     request: &GuiFrameRequest,
     viewport: crate::application::document_creation::workspaces::WorkspaceArea,
 ) -> Vec<Option<LabelPosition>> {
     let _numeric = crate::ui_scale::numeric_font(ui);
-    let scale = request.layout_scale();
-    let origin = [viewport.left, viewport.top];
-    let area = [
-        (viewport.right - viewport.left).max(0.),
-        (viewport.bottom - viewport.top).max(0.),
-    ];
+    let layout = ViewportLayout::from_request(request, viewport);
     let mut occupancy = Occupancy::default();
     let labels = &request.commands.dimension_labels;
     let mut positions = vec![None; labels.len()];
     // A transient preview must not move already authored dimensions.
     for editable in [true, false] {
-        for (index, label) in labels
-            .iter()
-            .enumerate()
-            .filter(|(_, label)| label.edit.is_some() == editable)
-        {
-            positions[index] = layout_label(
-                ui,
-                label,
-                request.extent,
-                scale,
-                origin,
-                area,
-                &mut occupancy,
-            );
-        }
+        layout_label_pass(ui, labels, editable, layout, &mut occupancy, &mut positions);
     }
     positions
+}
+fn layout_label_pass(
+    ui: &imgui::Ui,
+    labels: &[GuiDimensionLabel],
+    editable: bool,
+    layout: ViewportLayout,
+    occupancy: &mut Occupancy,
+    positions: &mut [Option<LabelPosition>],
+) {
+    for (index, label) in labels
+        .iter()
+        .enumerate()
+        .filter(|(_, label)| label.edit.is_some() == editable)
+    {
+        positions[index] = layout_label(ui, label, layout, occupancy);
+    }
 }
 fn layout_label(
     ui: &imgui::Ui,
     label: &GuiDimensionLabel,
-    extent: [u32; 2],
-    scale: [f32; 2],
-    origin: [f32; 2],
-    area: [f32; 2],
+    layout: ViewportLayout,
     occupancy: &mut Occupancy,
 ) -> Option<LabelPosition> {
-    if !label
-        .pixel
+    if !pixel_in_extent(label.pixel, layout.extent) {
+        return None;
+    }
+    let anchor = std::array::from_fn(|axis| label.pixel[axis] as f32 / layout.scale[axis]);
+    let size = ui.calc_text_size(label.caption());
+    if !label_reaches_viewport(
+        label,
+        anchor,
+        size,
+        layout.scale,
+        layout.origin,
+        layout.area,
+    ) {
+        return None;
+    }
+    Some(place_visible_label(label, anchor, size, layout, occupancy))
+}
+fn place_visible_label(
+    label: &GuiDimensionLabel,
+    anchor: [f32; 2],
+    size: [f32; 2],
+    layout: ViewportLayout,
+    occupancy: &mut Occupancy,
+) -> LabelPosition {
+    let collision_size = std::array::from_fn(|axis| size[axis].min(layout.area[axis]));
+    let local_anchor = std::array::from_fn(|axis| anchor[axis] - layout.origin[axis]);
+    let preferred = preferred_label_center(label, local_anchor, size, layout.scale);
+    let local_center = choose_center(preferred, collision_size, layout.area, occupancy);
+    occupancy.insert(Box2::around(local_center, collision_size));
+    let center = std::array::from_fn(|axis| local_center[axis] + layout.origin[axis]);
+    LabelPosition {
+        center,
+        size,
+        anchor,
+    }
+}
+fn pixel_in_extent(pixel: [i32; 2], extent: [u32; 2]) -> bool {
+    pixel
         .iter()
         .zip(extent)
         .all(|(pixel, extent)| *pixel >= 0 && i64::from(*pixel) < i64::from(extent))
-    {
-        return None;
-    }
-    let anchor = std::array::from_fn(|axis| label.pixel[axis] as f32 / scale[axis]);
-    let size = ui.calc_text_size(label.caption());
-    if !label_reaches_viewport(label, anchor, size, scale, origin, area) {
-        return None;
-    }
-    let collision_size = std::array::from_fn(|axis| size[axis].min(area[axis]));
-    let local_anchor = std::array::from_fn(|axis| anchor[axis] - origin[axis]);
-    let preferred = label.line.map_or(local_anchor, |[from, to]| {
+}
+fn preferred_label_center(
+    label: &GuiDimensionLabel,
+    local_anchor: [f32; 2],
+    size: [f32; 2],
+    scale: [f32; 2],
+) -> [f32; 2] {
+    label.line.map_or(local_anchor, |[from, to]| {
         let dx = (to[0] as f64 - from[0] as f64) as f32 / scale[0];
         let dy = (to[1] as f64 - from[1] as f64) as f32 / scale[1];
         // Prefer >= 6px clearance right of a vertical measure and above a horizontal measure.
@@ -177,14 +229,6 @@ fn layout_label(
                 local_anchor[1] - size[1] / 2. - WITNESS_CLEARANCE,
             ]
         }
-    });
-    let local_center = choose_center(preferred, collision_size, area, occupancy);
-    occupancy.insert(Box2::around(local_center, collision_size));
-    let center = std::array::from_fn(|axis| local_center[axis] + origin[axis]);
-    Some(LabelPosition {
-        center,
-        size,
-        anchor,
     })
 }
 fn label_reaches_viewport(
@@ -200,10 +244,7 @@ fn label_reaches_viewport(
     }
     let local = |point: [f32; 2]| std::array::from_fn(|axis| point[axis] - origin[axis]);
     let local_anchor = local(anchor);
-    if (0..2).all(|axis| {
-        local_anchor[axis] + size[axis] / 2. > 0.
-            && local_anchor[axis] - size[axis] / 2. < area[axis]
-    }) {
+    if box_reaches_viewport(local_anchor, size, area) {
         return true;
     }
     label.segments().any(|[a, b]| {
@@ -211,26 +252,25 @@ fn label_reaches_viewport(
         segment_intersects_viewport(point(a), point(b), area)
     })
 }
+fn box_reaches_viewport(center: [f32; 2], size: [f32; 2], area: [f32; 2]) -> bool {
+    (0..2).all(|axis| {
+        center[axis] + size[axis] / 2. > 0. && center[axis] - size[axis] / 2. < area[axis]
+    })
+}
 fn segment_intersects_viewport(start: [f32; 2], end: [f32; 2], area: [f32; 2]) -> bool {
-    let mut entry = 0_f32;
-    let mut exit = 1_f32;
-    for axis in 0..2 {
-        let direction = end[axis] - start[axis];
-        if direction == 0. {
-            if !(0. ..=area[axis]).contains(&start[axis]) {
-                return false;
-            }
-            continue;
-        }
-        let a = -start[axis] / direction;
-        let b = (area[axis] - start[axis]) / direction;
-        entry = entry.max(a.min(b));
-        exit = exit.min(a.max(b));
-        if entry > exit {
-            return false;
-        }
+    let mut bounds = (0_f32, 1_f32);
+    (0..2).all(|axis| clip_axis(start[axis], end[axis], area[axis], &mut bounds))
+}
+fn clip_axis(start: f32, end: f32, limit: f32, bounds: &mut (f32, f32)) -> bool {
+    let direction = end - start;
+    if direction == 0. {
+        return (0. ..=limit).contains(&start);
     }
-    true
+    let a = -start / direction;
+    let b = (limit - start) / direction;
+    bounds.0 = bounds.0.max(a.min(b));
+    bounds.1 = bounds.1.min(a.max(b));
+    bounds.0 <= bounds.1
 }
 fn choose_center(
     anchor: [f32; 2],
@@ -242,6 +282,14 @@ fn choose_center(
     if !occupancy.collides(Box2::around(first, size)) {
         return first;
     }
+    search_spiral_center(first, size, area, occupancy)
+}
+fn search_spiral_center(
+    first: [f32; 2],
+    size: [f32; 2],
+    area: [f32; 2],
+    occupancy: &mut Occupancy,
+) -> [f32; 2] {
     let step = [size[0] + GAP, size[1] + GAP];
     let key = [
         first[0].to_bits(),
@@ -253,11 +301,8 @@ fn choose_center(
     let start = occupancy.searches.get(&key).copied().unwrap_or(0);
     for index in start..MAX_CANDIDATES {
         let (x, y) = spiral_offset(index);
-        let center = clamp_center(
-            [first[0] + x as f32 * step[0], first[1] + y as f32 * step[1]],
-            size,
-            area,
-        );
+        let candidate = [first[0] + x as f32 * step[0], first[1] + y as f32 * step[1]];
+        let center = clamp_center(candidate, size, area);
         if !occupancy.collides(Box2::around(center, size)) {
             occupancy.searches.insert(key, index + 1);
             return center;
