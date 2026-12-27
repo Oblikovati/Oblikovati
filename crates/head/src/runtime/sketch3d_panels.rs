@@ -387,13 +387,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return None;
         }
         let catalog = self.workspace.repl().catalog();
-        let desc = catalog.resolve_id_or_alias(trimmed).or_else(|| {
-            let kind = Sketch3DPanelKind::from_command_id(trimmed)?;
-            catalog.resolve_id_or_alias(kind.command_id())
+        let kind = Sketch3DPanelKind::from_command_id(trimmed).or_else(|| {
+            let desc = catalog.resolve_id_or_alias(trimmed)?;
+            Sketch3DPanelKind::from_command_id(&desc.id)
         })?;
+        let desc = catalog.resolve_id_or_alias(kind.command_id())?;
         desc.is_enabled_for(&catalog.catalog_state())
-            .then(|| Sketch3DPanelKind::from_command_id(&desc.id))
-            .flatten()
+            .then_some(kind)
     }
 }
 
