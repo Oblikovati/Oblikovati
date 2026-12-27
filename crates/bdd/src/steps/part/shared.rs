@@ -2,9 +2,7 @@
 //! Shared black-box Part helpers and deduplicated cross-suite Solid-Model steps (#4305).
 
 use crate::{
-    a11y::collect_accessible_text,
-    steps::shell::capture_and_verify_vulkan_frame,
-    world::BddWorld,
+    a11y::collect_accessible_text, steps::shell::capture_and_verify_vulkan_frame, world::BddWorld,
 };
 use cucumber::then;
 use oblikovati_api::{

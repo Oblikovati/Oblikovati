@@ -41,7 +41,12 @@ fn prompts_for_vertex_point_or_midpoint(world: &mut BddWorld) {
 #[when("the user selects the model vertex")]
 fn select_model_vertex_for_work_point(world: &mut BddWorld) {
     tap_part_key(world, "Escape");
-    create_work_point(world, &WORK_POINT_ON_POINT.0, &["origin/point/center"], None);
+    create_work_point(
+        world,
+        &WORK_POINT_ON_POINT.0,
+        &["origin/point/center"],
+        None,
+    );
 }
 
 #[when("the user chooses Center Point of Loop of Edges and selects the loop")]

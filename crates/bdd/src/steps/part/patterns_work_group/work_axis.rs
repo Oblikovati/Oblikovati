@@ -111,11 +111,7 @@ fn choose_through_two_points_and_select(world: &mut BddWorld) {
         .expect("workPoints.list")
         .points
         .unwrap_or_default();
-    let wp_ref = points
-        .last()
-        .expect("created work point")
-        .ref_
-        .clone();
+    let wp_ref = points.last().expect("created work point").ref_.clone();
     create_work_axis(
         world,
         &WORK_AXIS_TWO_POINTS.0,
@@ -177,11 +173,7 @@ fn select_z_axis_and_vertex(world: &mut BddWorld) {
         .expect("workPoints.list")
         .points
         .unwrap_or_default();
-    let wp_ref = points
-        .last()
-        .expect("created work point")
-        .ref_
-        .clone();
+    let wp_ref = points.last().expect("created work point").ref_.clone();
     create_work_axis(
         world,
         &WORK_AXIS_LINE_AND_POINT.0,
