@@ -148,7 +148,7 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         })
     }
 
-    fn attach_termination_plane(
+    pub(super) fn attach_termination_plane(
         &self,
         slot: &mut Option<PlaneOriginNormal>,
         surface: Option<&crate::feature::hole::HoleTerminationSurface>,

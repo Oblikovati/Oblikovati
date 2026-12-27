@@ -7,6 +7,7 @@ use super::super::{
 use crate::feature::{
     FeatureId,
     draft::{DraftMode, DraftPartingTool, ResolvedDraft},
+    hole::ResolvedHole,
     mirror::ResolvedMirrorPlane,
     rigid_point::reflected_point,
 };
@@ -230,6 +231,92 @@ fn assembled_reflected_draft(
         direction_flipped: false,
         tangent_propagation: draft.tangent_propagation,
         has_shell_feature: false,
+    }
+}
+
+/// Build a reflected `(face_key, ResolvedHole)` for mirroring a Hole feature across `plane`.
+pub(super) fn build_reflected_hole(
+    body: &NamedSolid,
+    ctx: (&DocumentEditHistory, DocumentGuid),
+    face: &[u8],
+    hole: &ResolvedHole,
+    plane: ResolvedMirrorPlane,
+) -> Result<Option<(Vec<u8>, ResolvedHole)>, String> {
+    let Some(pn) = normalized_plane_normal(plane.normal) else {
+        return Ok(None);
+    };
+    let res = hole_resolution(body)?;
+    let center = resolve_hole_source_center(body, ctx, face, hole)?;
+    let target = reflect_point(center, plane.origin, pn);
+    if dist3(center, target) <= 1e-4 {
+        return Ok(None);
+    }
+    let normal = reflect_vector(body.face_plane(ctx.0, ctx.1, face)?.normal(), pn);
+    let found = find_mirrored_hole_face(body, ctx, face, (target, normal), res)?;
+    Ok(found.map(|f| (f, assembled_reflected_hole(hole, target, plane.origin, pn))))
+}
+
+fn hole_resolution(body: &NamedSolid) -> Result<PrismResolution, String> {
+    super::hole_evaluation::solid_resolution(body)
+        .ok_or_else(|| "mirror hole: expected the source body's certified resolution".into())
+}
+
+fn resolve_hole_source_center(
+    body: &NamedSolid,
+    (h, d): (&DocumentEditHistory, DocumentGuid),
+    face: &[u8],
+    hole: &ResolvedHole,
+) -> Result<[f64; 3], String> {
+    match hole.position {
+        Some(point) => Ok(point),
+        None => body.face_bounds_center(h, d, face),
+    }
+}
+
+fn find_mirrored_hole_face(
+    body: &NamedSolid,
+    ctx: (&DocumentEditHistory, DocumentGuid),
+    source_face: &[u8],
+    (target, normal): ([f64; 3], [f64; 3]),
+    res: PrismResolution,
+) -> Result<Option<Vec<u8>>, String> {
+    if hole_face_accepts(body, ctx, source_face, (target, normal), res) {
+        return Ok(Some(source_face.to_vec()));
+    }
+    let all = body.face_reference_keys(ctx.0, ctx.1)?;
+    Ok(all
+        .into_iter()
+        .find(|k| hole_face_accepts(body, ctx, k, (target, normal), res)))
+}
+
+fn hole_face_accepts(
+    body: &NamedSolid,
+    (h, d): (&DocumentEditHistory, DocumentGuid),
+    face: &[u8],
+    (target, expected_normal): ([f64; 3], [f64; 3]),
+    res: PrismResolution,
+) -> bool {
+    let Ok(fp) = body.face_plane(h, d, face) else {
+        return false;
+    };
+    let n = fp.normal();
+    let dot = n[0] * expected_normal[0] + n[1] * expected_normal[1] + n[2] * expected_normal[2];
+    dot > 0.99 && body.hole_axis(h, d, face, Some(target), res).is_ok()
+}
+
+fn assembled_reflected_hole(
+    hole: &ResolvedHole,
+    target: [f64; 3],
+    origin: [f64; 3],
+    pn: [f64; 3],
+) -> ResolvedHole {
+    let wp = hole
+        .termination_work_plane
+        .map(|(wo, wn)| (reflect_point(wo, origin, pn), reflect_vector(wn, pn)));
+    ResolvedHole {
+        position: Some(target),
+        termination_work_plane: wp,
+        ..hole.clone()
     }
 }
 

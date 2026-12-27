@@ -81,7 +81,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
     }
 }
 
-fn solid_resolution(body: &NamedSolid) -> Option<PrismResolution> {
+pub(super) fn solid_resolution(body: &NamedSolid) -> Option<PrismResolution> {
     match body {
         NamedSolid::Prism(body) => body.certification.as_ref().map(|value| value.resolution),
         NamedSolid::Derived(body) => body.resolution(),

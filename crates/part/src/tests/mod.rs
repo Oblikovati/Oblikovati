@@ -52,6 +52,7 @@ mod import;
 mod mirror_chain_link_replay;
 mod mirror_cuts_replay;
 mod mirror_flip_cut_replay;
+mod mirror_hole_and_pattern_4432;
 mod mirror_multibody_replay;
 mod mirror_replay;
 mod mirror_surface_body_replay;

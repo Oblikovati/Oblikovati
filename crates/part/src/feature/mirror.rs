@@ -7,6 +7,7 @@ use super::{
     extrusion_pattern::{ExtrusionPatternOccurrence, validate_sources},
     fillet::reference_identity,
     fillet_options::ResolvedFillet,
+    hole::ResolvedHole,
     move_body::ResolvedBodyMotion,
     sketch_emboss::ResolvedSketchEmboss,
 };
@@ -255,6 +256,10 @@ pub enum ResolvedMirrorFeatureKind<'a> {
     Draft {
         source: FeatureId,
         draft: ResolvedDraft,
+    },
+    Hole {
+        face: &'a [u8],
+        hole: ResolvedHole,
     },
     Surfacing {
         source: FeatureId,
