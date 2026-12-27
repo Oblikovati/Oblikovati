@@ -54,11 +54,11 @@ fn prepare_key_tip_state(
         owners.ribbon.panels.begin_model_pick();
         owners.ribbon.tips.defer_pointer_once();
     }
-    let esc =
-        !crate::widget_abi::any_popup_open(ui) && ui.is_key_pressed_no_repeat(imgui::Key::Escape);
-    let cancel_face = esc && owners.ribbon.panels.cancel_retained_face();
-    if cancel_face {
+    let cancel = !crate::widget_abi::any_popup_open(ui)
+        && ui.is_key_pressed_no_repeat(imgui::Key::Escape)
+        && owners.ribbon.panels.cancel_retained_face();
+    if cancel {
         owners.ribbon.tips.dismiss();
     }
-    cancel_face
+    cancel
 }

@@ -98,18 +98,22 @@ fn draw_side_column_body(
     actions: &mut Vec<GuiShellAction>,
 ) {
     crate::accessibility::record_current_window(ui, crate::GuiAccessibleRole::Toolbar, "Ribbon");
-    if floating {
-        owners.ribbon.display.floating_title_menu(ui);
-    }
-    let title_bottom = ui.window_pos()[1] + ui.frame_height();
-    if !floating || ui.io().mouse_pos[1] >= title_bottom {
-        request_context_menu_when_clicked(ui, owners.ribbon);
-    }
+    handle_side_context_menu(ui, floating, owners.ribbon);
     let selector_was_open = draw_side_selector(ui, request, owners.ribbon);
     let tabs_width = side_tabs_width(ui, frame);
     side_tabs(ui, owners.ribbon, frame, selector_was_open, tabs_width);
     ui.same_line_with_pos(tabs_width);
     side_groups(ui, request, owners, panel_x, actions);
+}
+
+fn handle_side_context_menu(ui: &Ui, floating: bool, ribbon: &mut DocumentRibbon) {
+    if floating {
+        ribbon.display.floating_title_menu(ui);
+    }
+    let title_bottom = ui.window_pos()[1] + ui.frame_height();
+    if !floating || ui.io().mouse_pos[1] >= title_bottom {
+        request_context_menu_when_clicked(ui, ribbon);
+    }
 }
 
 fn draw_side_selector(ui: &Ui, request: &GuiFrameRequest, ribbon: &mut DocumentRibbon) -> bool {
@@ -164,17 +168,21 @@ fn draw_side_tab(
         .size([width - SIDE_TABS_PADDING, 0.])
         .tab_role()
         .build();
-    let context_press = ribbon.display.context_tab_press(ui);
-    let selector_press = RibbonDisplayState::selector_pointer_press_when(ui, selector_was_open);
+    let clicked = chosen
+        || ribbon.display.context_tab_press(ui)
+        || RibbonDisplayState::selector_pointer_press_when(ui, selector_was_open);
+    draw_side_tab_tip(ui, ribbon, tab);
+    let hovered = ui.is_item_hovered();
+    if clicked {
+        ribbon.select_tab(tab);
+    }
+    hovered
+}
+fn draw_side_tab_tip(ui: &Ui, ribbon: &DocumentRibbon, tab: crate::ribbon::RibbonTab) {
     let tip = crate::ribbon_key_tips::tab_tip(tab).to_string();
     if ribbon.tips.tabs() && ribbon.tips.matching(&tip) {
         crate::ribbon_key_tips::badge(ui, &tip);
     }
-    let hovered = ui.is_item_hovered();
-    if chosen || context_press || selector_press {
-        ribbon.select_tab(tab);
-    }
-    hovered
 }
 fn side_groups(
     ui: &Ui,
@@ -186,33 +194,29 @@ fn side_groups(
     let mut icons = owners.icons.clone();
     icons.appearance = owners.ribbon.display.appearance;
     let _tab = ui.push_id(owners.ribbon.active.label());
-    let height = if owners.ribbon.display.placement == RibbonPlacement::Floating {
-        0.
-    } else {
-        -32.
-    };
-    let region = crate::widget_abi::child_region(
-        ui,
-        "##ribbon-groups",
-        [0., height],
-        0.,
-        imgui::WindowFlags::empty(),
-    );
+    let floating = owners.ribbon.display.placement == RibbonPlacement::Floating;
+    let size = [0., if floating { 0. } else { -32. }];
+    let flags = imgui::WindowFlags::empty();
+    let region = crate::widget_abi::child_region(ui, "##ribbon-groups", size, 0., flags);
     if region.visible {
-        let tip = owners.ribbon.tips.model_commands() && owners.ribbon.tips.matching("C");
-        with_ribbon_panel_owners(owners, &icons, tip, |active, po, panels, display| {
-            crate::ribbon_panels::draw_side_groups(
-                ui,
-                active,
-                &request.commands,
-                po,
-                panels,
-                display,
-                panel_x,
-                actions,
-            );
-        });
+        draw_side_groups_body(ui, request, owners, &icons, panel_x, actions);
     }
+}
+fn draw_side_groups_body(
+    ui: &Ui,
+    request: &GuiFrameRequest,
+    owners: &mut RibbonDrawOwners<'_>,
+    icons: &crate::icons::GuiRibbonIcons,
+    panel_x: (f32, bool),
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let tip = owners.ribbon.tips.model_commands() && owners.ribbon.tips.matching("C");
+    let cmds = &request.commands;
+    with_ribbon_panel_owners(owners, icons, tip, |active, po, panels, display| {
+        crate::ribbon_panels::draw_side_groups(
+            ui, active, cmds, po, panels, display, panel_x, actions,
+        );
+    });
 }
 
 pub(super) fn with_ribbon_panel_owners(

@@ -39,13 +39,13 @@ pub(super) fn draw(
     display: &mut RibbonDisplayState,
     bend_notice: &mut super::bend_notice::BendNotice,
 ) {
-    let ui = context.ui;
     if builtin::supports(panel) {
+        let owners = &mut context.owners;
         builtin::draw(
-            ui,
+            context.ui,
             panel,
             context.state,
-            &mut context.owners,
+            owners,
             context.actions,
             true,
         );
@@ -54,18 +54,18 @@ pub(super) fn draw(
     let Some(entries) = additional_icon_entries(panel) else {
         return;
     };
-    if context.owners.icons.appearance != crate::ribbon_command_layout::RibbonAppearance::Normal {
-        additional_icons(context, tab, panel, display, entries, bend_notice);
-        return;
+    let app = context.owners.icons.appearance;
+    if app == crate::ribbon_command_layout::RibbonAppearance::Normal {
+        additional_rows(context, (tab, panel), display, entries, bend_notice);
+    } else {
+        additional_icons(context, (tab, panel), display, entries, bend_notice);
     }
-    additional_rows(context, tab, panel, display, entries, bend_notice);
 }
 
 /// The commands with their text, in columns.
 fn additional_rows(
     context: &mut PanelDrawContext<'_>,
-    tab: RibbonTab,
-    panel: RibbonPanel,
+    place: (RibbonTab, RibbonPanel),
     display: &mut RibbonDisplayState,
     entries: &'static [(&'static str, crate::icons::IconGlyph)],
     bend_notice: &mut super::bend_notice::BendNotice,
@@ -75,16 +75,8 @@ fn additional_rows(
     let rows = TextRows::of(context.ui, shown.len());
     for (index, &(label, glyph)) in shown.iter().enumerate() {
         crate::widget_abi::cursor_position(context.ui, rows.place(index));
-        draw_additional_entry(
-            context,
-            tab,
-            panel,
-            display,
-            label,
-            glyph,
-            Cell::Text(rows.cell),
-            bend_notice,
-        );
+        let item = (label, glyph, Cell::Text(rows.cell));
+        draw_additional_entry(context, place, display, item, bend_notice);
     }
     crate::widget_abi::cursor_position(context.ui, rows.end(shown.len()));
 }
@@ -96,52 +88,70 @@ enum Cell {
     Icon([f32; 2]),
 }
 
-#[allow(clippy::too_many_arguments)]
 fn draw_additional_entry(
     context: &mut PanelDrawContext<'_>,
-    tab: RibbonTab,
-    panel: RibbonPanel,
+    (tab, panel): (RibbonTab, RibbonPanel),
     display: &mut RibbonDisplayState,
-    label: &'static str,
-    glyph: crate::icons::IconGlyph,
-    cell: Cell,
+    (label, glyph, cell): (&'static str, crate::icons::IconGlyph, Cell),
     bend_notice: &mut super::bend_notice::BendNotice,
 ) {
-    let ui = context.ui;
     let action = additional_action(label);
     let coordinate = coordinate_restriction::ready(label, context.state);
     let bend = label == "Bend Part" && super::bend_notice::BendNotice::available(context.state);
-    let disabled = ui.begin_disabled(
-        !coordinate
-            && !bend
-            && action
-                .as_ref()
-                .is_none_or(|action| !action.dispatchable(context.state)),
-    );
+    let ready = action
+        .as_ref()
+        .is_some_and(|a| a.dispatchable(context.state));
+    let available = coordinate || bend || ready;
+    let item = (label, glyph, cell);
+    if draw_additional_button(context, display, item, bend, !available) {
+        dispatch_additional_click(context, (coordinate, bend), action.as_ref(), bend_notice);
+    }
+    finish_additional_entry(context, (tab, panel, label), display, available);
+}
+
+fn draw_additional_button(
+    context: &PanelDrawContext<'_>,
+    display: &RibbonDisplayState,
+    (label, glyph, cell): (&'static str, crate::icons::IconGlyph, Cell),
+    bend: bool,
+    disabled: bool,
+) -> bool {
+    let ui = context.ui;
+    let _disabled = ui.begin_disabled(disabled);
     let icons = context.owners.icons;
     let pressed = match cell {
         Cell::Icon(size) => icons.button(ui, label, glyph, size),
         Cell::Text(size) => icons.cell_button(ui, label, glyph, size, true),
     };
-    let bend_context_click =
-        bend && display.context_tab_press(ui) && !has_visible_sketch(context.state);
-    let clicked = pressed || bend_context_click;
-    if clicked && coordinate {
-        coordinate_restriction::open(ui);
-    } else if clicked && bend && !has_visible_sketch(context.state) {
+    let bend_ctx = bend && display.context_tab_press(ui) && !has_visible_sketch(context.state);
+    pressed || bend_ctx
+}
+
+fn dispatch_additional_click(
+    context: &mut PanelDrawContext<'_>,
+    (coordinate, bend): (bool, bool),
+    action: Option<&GuiShellAction>,
+    bend_notice: &mut super::bend_notice::BendNotice,
+) {
+    if coordinate {
+        coordinate_restriction::open(context.ui);
+    } else if bend && !has_visible_sketch(context.state) {
         bend_notice.request(context.state);
-    } else if clicked && let Some(action) = action.as_ref() {
+    } else if let Some(action) = action {
         context.actions.push(action.clone());
     }
-    drop(disabled);
+}
+
+fn finish_additional_entry(
+    context: &PanelDrawContext<'_>,
+    (tab, panel, label): (RibbonTab, RibbonPanel, &'static str),
+    display: &mut RibbonDisplayState,
+    available: bool,
+) {
+    let ui = context.ui;
     if label == "Move Bodies" && context.owners.key_tips_active {
         crate::ribbon_key_tips::badge(ui, "OD");
     }
-    let available = coordinate
-        || bend
-        || action
-            .as_ref()
-            .is_some_and(|action| action.dispatchable(context.state));
     unavailable_tooltip(ui, tab, panel, label, display, available);
     if label == coordinate_restriction::LABEL {
         coordinate_restriction::dialog(ui);
@@ -185,47 +195,40 @@ fn additional_visible(
 }
 fn additional_icons(
     context: &mut PanelDrawContext<'_>,
-    tab: RibbonTab,
-    panel: RibbonPanel,
+    place: (RibbonTab, RibbonPanel),
     display: &mut RibbonDisplayState,
     entries: &'static [(&'static str, crate::icons::IconGlyph)],
     bend_notice: &mut super::bend_notice::BendNotice,
 ) {
-    let ui = context.ui;
-    let icons = context.owners.icons;
-    let origin = ui.cursor_pos();
+    let origin = context.ui.cursor_pos();
     for (index, &(label, glyph)) in entries.iter().enumerate() {
+        let icons = context.owners.icons;
         let (position, size) = icons.appearance.cell(index);
-        icons.cursor(ui, origin, position);
-        if !additional_visible(label, context.owners.customization) {
-            continue;
+        icons.cursor(context.ui, origin, position);
+        if additional_visible(label, context.owners.customization) {
+            let item = (label, glyph, Cell::Icon(size));
+            draw_additional_entry(context, place, display, item, bend_notice);
         }
-        draw_additional_entry(
-            context,
-            tab,
-            panel,
-            display,
-            label,
-            glyph,
-            Cell::Icon(size),
-            bend_notice,
-        );
     }
-    icons.cursor(ui, origin, [0., icons.appearance.command_height()]);
+    let icons = context.owners.icons;
+    icons.cursor(context.ui, origin, [0., icons.appearance.command_height()]);
 }
-fn additional_icon_entries(
-    panel: RibbonPanel,
-) -> Option<&'static [(&'static str, crate::icons::IconGlyph)]> {
-    use crate::icons::IconGlyph as Glyph;
-    Some(match panel {
-        RibbonPanel::PartCreate => &[
+
+use crate::icons::IconGlyph as Glyph;
+const ADDITIONAL_PANEL_ENTRIES: &[(RibbonPanel, &[(&str, Glyph)])] = &[
+    (
+        RibbonPanel::PartCreate,
+        &[
             ("Coil", Glyph::Coil),
             ("Emboss", Glyph::Emboss),
             ("Rib", Glyph::Rib),
             ("Decal", Glyph::Decal),
             ("Unwrap", Glyph::Unwrap),
         ],
-        RibbonPanel::PartModify => &[
+    ),
+    (
+        RibbonPanel::PartModify,
+        &[
             ("Move Bodies", Glyph::MoveBodies),
             ("Bend Part", Glyph::BendPart),
             ("Copy Object", Glyph::CopyObject),
@@ -241,26 +244,42 @@ fn additional_icon_entries(
             ("Mark", Glyph::Mark),
             ("Finish", Glyph::Finish),
         ],
-        RibbonPanel::PartSimplification => &[
+    ),
+    (
+        RibbonPanel::PartSimplification,
+        &[
             ("Remove Details", Glyph::Simplify),
             ("Fill Voids", Glyph::FillVoids),
             ("Define Envelopes", Glyph::Envelope),
         ],
-        RibbonPanel::Create => &[
+    ),
+    (
+        RibbonPanel::Create,
+        &[
             ("Create Block", Glyph::CreateBlock),
             ("Precise Input", Glyph::PreciseInput),
         ],
-        RibbonPanel::Constrain => &[
+    ),
+    (
+        RibbonPanel::Constrain,
+        &[
             ("Edit Coordinate System", Glyph::WorkCoordinateSystem),
             ("Constraint Inference Scope", Glyph::ConstraintScope),
         ],
-        RibbonPanel::Format => &[
+    ),
+    (
+        RibbonPanel::Format,
+        &[
             ("Geometry Format", Glyph::Customize),
             ("Region Properties", Glyph::Measure),
             ("Sketch Doctor", Glyph::Find),
         ],
-        _ => return None,
-    })
+    ),
+];
+fn additional_icon_entries(panel: RibbonPanel) -> Option<&'static [(&'static str, Glyph)]> {
+    ADDITIONAL_PANEL_ENTRIES
+        .iter()
+        .find_map(|&(kind, entries)| (kind == panel).then_some(entries))
 }
 fn unavailable_tooltip(
     ui: &Ui,
@@ -276,26 +295,25 @@ fn unavailable_tooltip(
     if ui.is_mouse_clicked(imgui::MouseButton::Right) {
         display.request_expansion_command_context(tab, panel, label);
     }
-    if label == "Shell" {
-        ui.tip_text("Shell\nRemove faces to create a hollow solid.");
-        return;
+    ui.tip_text(additional_tooltip_text(label, available));
+}
+fn additional_tooltip_text(label: &'static str, available: bool) -> String {
+    match label {
+        "Shell" => "Shell\nRemove faces to create a hollow solid.".into(),
+        "Move Bodies" => "Move Bodies\nMove a solid body using parameter-driven offsets.".into(),
+        _ => {
+            let help = if label == "Edit Coordinate System" {
+                "Change the sketch origin and coordinate axes.\n"
+            } else {
+                ""
+            };
+            if available {
+                format!("{label}\n{help}")
+            } else {
+                format!("{label}\n{help}This command is not available in this build.")
+            }
+        }
     }
-    if label == "Move Bodies" {
-        ui.tip_text("Move Bodies\nMove a solid body using parameter-driven offsets.");
-        return;
-    }
-    let help = if label == "Edit Coordinate System" {
-        "Change the sketch origin and coordinate axes.\n"
-    } else {
-        ""
-    };
-    if available {
-        ui.tip_text(format!("{label}\n{help}"));
-        return;
-    }
-    ui.tip_text(format!(
-        "{label}\n{help}This command is not available in this build."
-    ));
 }
 fn has_visible_sketch(state: &GuiCommandState) -> bool {
     state
@@ -304,34 +322,38 @@ fn has_visible_sketch(state: &GuiCommandState) -> bool {
         .is_some_and(|browser| browser.sketches.iter().any(|sketch| sketch.visible))
 }
 
+const ADDITIONAL_COMMANDS: &[(&str, &str)] = &[
+    ("Coil", "Create.Coil"),
+    ("Emboss", "Create.Emboss"),
+    ("Rib", "Create.Rib"),
+    ("Decal", "Create.Decal"),
+    ("Unwrap", "Create.Unwrap"),
+    ("Copy Object", "Modify.CopyObject"),
+    ("Bend Part", "Modify.BendPart"),
+    ("Slot", "Modify.Slot"),
+    ("Combine", "Modify.Combine"),
+    ("Draft", "Modify.Draft"),
+    ("Thread", "Modify.Thread"),
+    ("Delete Face", "Modify.DeleteFace"),
+    ("Thicken/Offset", "Modify.Thicken"),
+    ("Direct Edit", "Modify.DirectEdit"),
+    ("Split", "Modify.Split"),
+    ("Mark", "Modify.Mark"),
+    ("Finish", "Modify.Finish"),
+    ("Create Block", "Sketch.CreateBlock"),
+    ("Geometry Format", "Sketch.Format"),
+    ("Region Properties", "Sketch.RegionProperties"),
+    ("Sketch Doctor", "Sketch.Doctor"),
+];
 fn additional_action(label: &str) -> Option<GuiShellAction> {
     match label {
-        "Coil" => Some(GuiShellAction::Command("Create.Coil")),
-        "Emboss" => Some(GuiShellAction::Command("Create.Emboss")),
-        "Rib" => Some(GuiShellAction::Command("Create.Rib")),
-        "Decal" => Some(GuiShellAction::Command("Create.Decal")),
-        "Unwrap" => Some(GuiShellAction::Command("Create.Unwrap")),
         "Move Bodies" => Some(GuiShellAction::OpenMoveBody),
-        "Copy Object" => Some(GuiShellAction::Command("Modify.CopyObject")),
-        "Bend Part" => Some(GuiShellAction::Command("Modify.BendPart")),
         "Shell" => Some(GuiShellAction::OpenShellFeature),
-        "Slot" => Some(GuiShellAction::Command("Modify.Slot")),
-        "Combine" => Some(GuiShellAction::Command("Modify.Combine")),
-        "Draft" => Some(GuiShellAction::Command("Modify.Draft")),
-        "Thread" => Some(GuiShellAction::Command("Modify.Thread")),
-        "Delete Face" => Some(GuiShellAction::Command("Modify.DeleteFace")),
-        "Thicken/Offset" => Some(GuiShellAction::Command("Modify.Thicken")),
-        "Direct Edit" => Some(GuiShellAction::Command("Modify.DirectEdit")),
-        "Split" => Some(GuiShellAction::Command("Modify.Split")),
-        "Mark" => Some(GuiShellAction::Command("Modify.Mark")),
-        "Finish" => Some(GuiShellAction::Command("Modify.Finish")),
-        "Create Block" => Some(GuiShellAction::Command("Sketch.CreateBlock")),
         "Precise Input" => Some(GuiShellAction::OpenPreciseInput),
         "Constraint Inference Scope" => Some(GuiShellAction::OpenInferenceScope),
-        "Geometry Format" => Some(GuiShellAction::Command("Sketch.Format")),
-        "Region Properties" => Some(GuiShellAction::Command("Sketch.RegionProperties")),
-        "Sketch Doctor" => Some(GuiShellAction::Command("Sketch.Doctor")),
-        _ => None,
+        _ => ADDITIONAL_COMMANDS
+            .iter()
+            .find_map(|&(name, cmd)| (name == label).then_some(GuiShellAction::Command(cmd))),
     }
 }
 
