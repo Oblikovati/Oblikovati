@@ -42,9 +42,9 @@ class SnapshotTests(unittest.TestCase):
         self.assertEqual(snapshot.inventory(self.source), snapshot.inventory(output / "checkout"))
 
     def test_inputs_that_are_not_native_documents_are_in_the_snapshot(self) -> None:
-        inputs = ("fixtures/cad/mesh.stl", "fixtures/cad/points.xlsx", "fixtures/cad/picture.bmp",
-                  "fixtures/preferences/ribbon-customization.xml", "features/example/fixtures/texture.png",
-                  "features/example/corner.opd")
+        inputs = ("fixtures/cad/mesh.stl", "fixtures/cad/drawing.dxf", "fixtures/cad/points.xlsx",
+                  "fixtures/cad/picture.bmp", "fixtures/preferences/ribbon-customization.xml",
+                  "features/example/fixtures/texture.png", "features/example/corner.opd")
         for name in inputs:
             (self.source / name).parent.mkdir(parents=True, exist_ok=True)
             (self.source / name).write_bytes(b"input")
