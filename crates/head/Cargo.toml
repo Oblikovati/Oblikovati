@@ -52,7 +52,6 @@ name = "integration"
 path = "tests/main.rs"
 
 [dev-dependencies]
-oblikovati-addin-host = { path = "../addin-host", features = ["test-support"] }
 oblikovati-gui = { path = "../gui", features = ["test-support"] }
 oblikovati-head = { path = ".", features = ["test-support"] }
 oblikovati-viewport = { path = "../viewport", features = ["test-support"] }

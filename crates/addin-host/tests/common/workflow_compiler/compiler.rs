@@ -13,7 +13,8 @@ impl WorkflowCompiler {
     /// Prepare an API-only fixture project; example: `WorkflowCompiler::new()`.
     pub fn new() -> Self {
         Self::from_fixture_root(
-            &Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/integration/typed_workflow"),
+            &Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../addin-host/tests/integration/typed_workflow"),
         )
     }
     /// Share the same typed corpus with another application consumer; example: `WorkflowCompiler::from_fixture_root(root)`.

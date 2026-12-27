@@ -5,9 +5,11 @@
 mod compiler;
 #[cfg(target_os = "linux")]
 #[allow(dead_code)]
-use oblikovati_addin_host::test_workflow_compiler::{
-    self as workflow_compiler, isolation, resources,
-};
+#[path = "../common/workflow_compiler/mod.rs"]
+mod workflow_compiler;
+#[cfg(target_os = "linux")]
+#[allow(dead_code)]
+use workflow_compiler::{isolation, resources};
 
 #[cfg(target_os = "linux")]
 #[allow(unsafe_code)]

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #[cfg(target_os = "linux")]
-use oblikovati_addin_host::test_workflow_compiler as compiler;
+#[allow(dead_code)]
+#[path = "../../addin-host/tests/common/workflow_compiler/mod.rs"]
+mod compiler;
 
 #[cfg(target_os = "linux")]
 mod addin_startup;

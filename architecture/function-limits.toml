@@ -5,8 +5,8 @@
 # correct a function, run `cargo xtask archguard --lower-limits`. Never increase a number.
 
 [crates.oblikovati-addin-host]
-long = 14
-undocumented = 1
+long = 13
+undocumented = 0
 
 [crates.oblikovati-assembly]
 long = 105
