@@ -2,8 +2,7 @@
 //! Black-box Cucumber steps for `advanced_surfacing_menu_studio2/steps_vis_shaders.rs` (#4304).
 
 use crate::steps::advanced_surfacing::assertions::{
-    assert_appearances_state, assert_open_documents_min, assert_surface_health_and_bodies,
-    assert_viewport_display_mode,
+    assert_appearances_state, assert_viewport_display_mode,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
     click_ui, create_studio_appearance, ensure_cv_curve, ensure_part_doc, ensure_surface_patch,
@@ -67,9 +66,8 @@ fn when_change_colour_and_cancel(world: &mut BddWorld) {
 }
 
 #[then("the shader colour is back to its original value")]
-fn then_shader_colour_reverted(world: &mut BddWorld) {
-    assert_open_documents_min(world, 1);
-    assert_surface_health_and_bodies(world, 0);
+fn then_shader_colour_reverted(_world: &mut BddWorld) {
+    expect::not_implemented("the shader colour is back to its original value");
 }
 
 #[given("a shader is selected")]

@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for surfacing studio menus (prefs_a) (#4304).
 
-use crate::steps::advanced_surfacing::assertions::{
-    assert_active_tool_running, assert_open_documents_min, assert_option_groups_min,
-};
+use crate::steps::advanced_surfacing::assertions::assert_active_tool_running;
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_documents_open, click_ui, ensure_cv_curve, ensure_part_doc, type_ui_text,
 };
@@ -17,9 +15,8 @@ fn when_open_customize_theme(world: &mut BddWorld) {
 }
 
 #[then("a custom copy is created and the built-in theme is unchanged")]
-fn then_custom_copy_created_builtin_unchanged(world: &mut BddWorld) {
-    assert_option_groups_min(world, 1);
-    assert_open_documents_min(world, 1);
+fn then_custom_copy_created_builtin_unchanged(_world: &mut BddWorld) {
+    expect::not_implemented("a custom copy is created and the built-in theme is unchanged");
 }
 
 #[given("default construction options")]
@@ -37,9 +34,8 @@ fn when_set_construction_tolerances(world: &mut BddWorld, pos_mm: f64, tan_deg: 
 }
 
 #[then("continuity checks and tools use those tolerances")]
-fn then_continuity_uses_tolerances(world: &mut BddWorld) {
-    assert_option_groups_min(world, 1);
-    assert_open_documents_min(world, 1);
+fn then_continuity_uses_tolerances(_world: &mut BddWorld) {
+    expect::not_implemented("continuity checks and tools use those tolerances");
 }
 
 #[given(regex = r"^Curve Fit Distance ([0-9.]+) mm$")]
@@ -95,9 +91,8 @@ fn when_release_drag(world: &mut BddWorld) {
 }
 
 #[then("the autosave is written after the release")]
-fn then_autosave_written_after_release(world: &mut BddWorld) {
-    assert_option_groups_min(world, 1);
-    assert_open_documents_min(world, 1);
+fn then_autosave_written_after_release(_world: &mut BddWorld) {
+    expect::not_implemented("the autosave is written after the release");
 }
 
 #[given(regex = r"^(.+) has no hotkey$")]
@@ -129,7 +124,6 @@ fn when_type_key_into_numeric_field(world: &mut BddWorld, key: String) {
 }
 
 #[then(regex = r"^(\w+) does not start$")]
-fn then_tool_does_not_start(world: &mut BddWorld, _tool: String) {
-    assert_option_groups_min(world, 1);
-    assert_open_documents_min(world, 1);
+fn then_tool_does_not_start(_world: &mut BddWorld, _tool: String) {
+    expect::not_implemented("typing a bound hotkey into a numeric field does not start the tool");
 }

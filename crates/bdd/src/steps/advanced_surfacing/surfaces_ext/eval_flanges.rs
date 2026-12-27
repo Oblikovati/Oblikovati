@@ -4,6 +4,7 @@
 use crate::steps::advanced_surfacing::assertions::{
     assert_features_healthy_min, assert_surface_health_and_bodies,
 };
+use crate::steps::expect;
 use crate::{
     steps::advanced_surfacing::shared::{
         add_feature, assert_live_ui_text, assert_min_bodies, create_cv_curve,
@@ -134,8 +135,8 @@ fn when_select_panel_boundary_r3(world: &mut BddWorld) {
 #[then("a rolled fillet is built inside the boundary")]
 #[then("the outline seen along the draft vector is unchanged")]
 #[then("a flange surface continues from the fillet's free edge")]
-fn then_rolled_fillet_built(world: &mut BddWorld) {
-    assert_surface_health_and_bodies(world, 1);
+fn then_rolled_fillet_built(_world: &mut BddWorld) {
+    expect::not_implemented("fillet flange rolled fillet, outline, and flange surface geometry");
 }
 
 #[when("I enable the flange with length 10 mm")]

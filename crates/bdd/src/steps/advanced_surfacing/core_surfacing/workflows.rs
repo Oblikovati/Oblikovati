@@ -2,16 +2,20 @@
 //! Core surfacing workflow steps (section/projection, stitch, SubD mirror, unified UX) (#4304).
 
 use crate::{
-    steps::advanced_surfacing::{
-        assertions::{
-            assert_bodies_finite, assert_body_topology_min, assert_features_healthy_min,
-            assert_reference_keys_min, assert_surface_health_and_bodies, assert_work_surfaces_min,
+    steps::{
+        advanced_surfacing::{
+            assertions::{
+                assert_bodies_finite, assert_body_topology_min, assert_features_healthy_min,
+                assert_reference_keys_min, assert_surface_health_and_bodies,
+                assert_work_surfaces_min,
+            },
+            shared::{
+                add_feature, assert_feature_present, assert_live_ui_text, assert_min_bodies,
+                click_ui_widget, create_nurbs_primitive, ensure_part_doc, exec_cmd,
+                list_model_features, submit_line,
+            },
         },
-        shared::{
-            add_feature, assert_feature_present, assert_live_ui_text, assert_min_bodies,
-            click_ui_widget, create_nurbs_primitive, ensure_part_doc, exec_cmd,
-            list_model_features, submit_line,
-        },
+        expect,
     },
     world::BddWorld,
 };
@@ -58,8 +62,10 @@ fn then_sketch_contains_associative_curves_on_plane(world: &mut BddWorld) {
 }
 
 #[then("each curve point is within the modelling tolerance of the surface and the plane")]
-fn then_each_curve_point_within_tolerance(world: &mut BddWorld) {
-    assert_surface_health_and_bodies(world, 1);
+fn then_each_curve_point_within_tolerance(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "each curve point is within the modelling tolerance of the surface and the plane",
+    );
 }
 
 #[given("a Class-A fender surface body")]

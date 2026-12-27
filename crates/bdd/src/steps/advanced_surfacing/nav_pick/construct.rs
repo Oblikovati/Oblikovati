@@ -2,8 +2,7 @@
 //! Construction aids, grid presets, and camera black-box steps (#4304).
 
 use crate::steps::advanced_surfacing::assertions::{
-    assert_camera_pose_valid, assert_surface_health_and_bodies, assert_work_planes_min,
-    assert_work_points_min,
+    assert_surface_health_and_bodies, assert_work_planes_min, assert_work_points_min,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_accessible_text_contains, assert_selection_count, click_ui, ensure_cv_curve,
@@ -126,15 +125,13 @@ fn when_set_grid_100_subdiv_1(world: &mut BddWorld) {
 }
 
 #[then("the grid lines are drawn every 10 mm")]
-fn then_grid_lines_every_10(world: &mut BddWorld) {
-    assert_surface_health_and_bodies(world, 0);
-    assert_camera_pose_valid(world);
+fn then_grid_lines_every_10(_world: &mut BddWorld) {
+    expect::not_implemented("the grid lines are drawn every 10 mm");
 }
 
 #[then("the grid shows only major lines 100 mm apart")]
-fn then_grid_major_lines_100(world: &mut BddWorld) {
-    assert_surface_health_and_bodies(world, 0);
-    assert_camera_pose_valid(world);
+fn then_grid_major_lines_100(_world: &mut BddWorld) {
+    expect::not_implemented("the grid shows only major lines 100 mm apart");
 }
 
 #[given(regex = r#"^cameras "([^"]+)" and "([^"]+)" exist$"#)]
@@ -150,9 +147,10 @@ fn when_create_new_camera(world: &mut BddWorld) {
 }
 
 #[then("a camera object is added and moving it does not change the original view")]
-fn then_camera_added_independent(world: &mut BddWorld) {
-    assert_surface_health_and_bodies(world, 0);
-    assert_camera_pose_valid(world);
+fn then_camera_added_independent(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "a camera object is added and moving it does not change the original view",
+    );
 }
 
 #[then(regex = r#"^it is named "([^"]+)"$"#)]

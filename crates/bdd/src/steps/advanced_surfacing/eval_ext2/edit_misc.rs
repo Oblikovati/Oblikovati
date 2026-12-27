@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Miscellaneous surface editing steps (#4304).
 
-use crate::steps::advanced_surfacing::assertions::{
-    assert_camera_pose_valid, assert_surface_health_and_bodies,
-};
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_model_has_features, assert_model_healthy, click_ui, ensure_cv_curve, ensure_subd_body,
     ensure_surface_patch, tap_named_key, type_ui_text,
@@ -34,15 +31,13 @@ fn when_drag_interior_handle(world: &mut BddWorld, dz: f64) {
 }
 
 #[then("the curve reshapes according to the handle's motion")]
-fn then_curve_reshapes(world: &mut BddWorld) {
-    assert_surface_health_and_bodies(world, 0);
-    assert_camera_pose_valid(world);
+fn then_curve_reshapes(_world: &mut BddWorld) {
+    expect::not_implemented("the curve reshapes according to the handle's motion");
 }
 
 #[then("the surface edges keep their position and tangent")]
-fn then_surface_edges_keep_pos_tangent(world: &mut BddWorld) {
-    assert_surface_health_and_bodies(world, 0);
-    assert_camera_pose_valid(world);
+fn then_surface_edges_keep_pos_tangent(_world: &mut BddWorld) {
+    expect::not_implemented("the surface edges keep their position and tangent");
 }
 
 #[given("a surface showing one isoparm per span")]
@@ -85,9 +80,10 @@ fn when_enter_rel_precision(world: &mut BddWorld, delta: u8) {
 }
 
 #[then("four isoparms are drawn per span and the surface geometry is unchanged")]
-fn then_four_isoparms_unchanged(world: &mut BddWorld) {
-    assert_surface_health_and_bodies(world, 0);
-    assert_camera_pose_valid(world);
+fn then_four_isoparms_unchanged(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "four isoparms are drawn per span and the surface geometry is unchanged",
+    );
 }
 
 #[then(regex = r#"^the surface shows (\d+) isoparms per span$"#)]

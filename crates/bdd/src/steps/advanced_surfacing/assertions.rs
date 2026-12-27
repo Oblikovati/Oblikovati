@@ -7,10 +7,7 @@ use oblikovati_api::{
     client::Client,
     json::EmptyObject,
     types::DisplayModeEnum,
-    wire::{
-        BodyInfo, BodyRangeBoxArgs, FreeformGetCageArgs, ListViewsArgs, MassPropertiesArgs,
-        ModelHealthArgs,
-    },
+    wire::{BodyInfo, BodyRangeBoxArgs, FreeformGetCageArgs, ListViewsArgs, ModelHealthArgs},
 };
 
 fn cli(world: &BddWorld) -> Client<&WireCaller> {
@@ -167,20 +164,6 @@ pub(crate) fn assert_surface_health_and_bodies(world: &BddWorld, min_bodies: usi
     assert_eq!(health.overall, "ok", "expected ok model health: {health:?}");
     assert_eq!(health.sick_count, 0, "expected 0 sick features: {health:?}");
     assert_bodies_finite(world, min_bodies);
-}
-
-/// Assert `analysis.mass_properties` returns finite surface area and volume.
-pub(crate) fn assert_mass_properties_finite(world: &BddWorld) {
-    let props = cli(world)
-        .analysis()
-        .mass_properties(&MassPropertiesArgs::default())
-        .expect("analysis.mass_properties");
-    assert!(
-        props.surface_area_mm2.is_finite() && props.volume_mm3.is_finite(),
-        "expected finite mass properties, got area={} vol={}",
-        props.surface_area_mm2,
-        props.volume_mm3
-    );
 }
 
 /// Assert `model.reference_keys` reports at least `min_bodies` body reference keys.
@@ -409,21 +392,6 @@ pub(crate) fn assert_open_documents_min(world: &BddWorld, min: usize) {
         docs.len() >= min && docs.iter().any(|d| d.active),
         "expected >= {min} open documents with an active one, got {}",
         docs.len()
-    );
-}
-
-/// Assert `options.groups` returns at least `min` preference option groups.
-pub(crate) fn assert_option_groups_min(world: &BddWorld, min: usize) {
-    let groups = cli(world)
-        .options()
-        .groups()
-        .expect("options.groups")
-        .groups
-        .unwrap_or_default();
-    assert!(
-        groups.len() >= min,
-        "expected >= {min} option groups, got {}",
-        groups.len()
     );
 }
 

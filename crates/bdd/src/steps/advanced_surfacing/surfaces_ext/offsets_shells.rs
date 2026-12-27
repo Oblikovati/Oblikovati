@@ -4,6 +4,7 @@
 use crate::steps::advanced_surfacing::assertions::{
     assert_body_topology_min, assert_features_healthy_min, assert_surface_health_and_bodies,
 };
+use crate::steps::expect;
 use crate::{
     steps::advanced_surfacing::shared::{
         assert_live_ui_text, click_ui_widget, create_nurbs_primitive, exec_cmd, submit_line,
@@ -52,8 +53,8 @@ fn when_set_four_corner_dists(world: &mut BddWorld) {
 
 #[then("each offset corner lies at its specified distance from the matching input corner")]
 #[then("the offset at the surface centre is 2 mm")]
-fn then_var_offset_corners_match(world: &mut BddWorld) {
-    assert_surface_health_and_bodies(world, 1);
+fn then_var_offset_corners_match(_world: &mut BddWorld) {
+    expect::not_implemented("variable surface offset corner and centre distances");
 }
 
 #[then("selecting a trimmed surface is refused")]

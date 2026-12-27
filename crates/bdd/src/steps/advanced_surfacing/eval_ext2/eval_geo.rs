@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Geometric evaluation steps (#4304).
 
-use crate::steps::advanced_surfacing::assertions::{
-    assert_mass_properties_approx, assert_mass_properties_finite, assert_surface_health_and_bodies,
-};
+use crate::steps::advanced_surfacing::assertions::assert_mass_properties_approx;
 use crate::steps::advanced_surfacing::eval::blackbox::{
     click_ui, ensure_cv_curve, ensure_part_doc, ensure_surface_patch, type_ui_text,
 };
@@ -37,15 +35,15 @@ fn when_horizon_orthogonal(world: &mut BddWorld, vx: f64, vy: f64, vz: f64) {
 }
 
 #[then("a curve-on-surface traces the silhouette of the surface for that direction")]
-fn then_cos_traces_silhouette(world: &mut BddWorld) {
-    assert_mass_properties_finite(world);
-    assert_surface_health_and_bodies(world, 0);
+fn then_cos_traces_silhouette(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "a curve-on-surface traces the silhouette of the surface for that direction",
+    );
 }
 
 #[then("one curve-on-surface is created along the equator")]
-fn then_one_cos_along_equator(world: &mut BddWorld) {
-    assert_mass_properties_finite(world);
-    assert_surface_health_and_bodies(world, 0);
+fn then_one_cos_along_equator(_world: &mut BddWorld) {
+    expect::not_implemented("one curve-on-surface is created along the equator");
 }
 
 #[given("a closed shell box 10 x 20 x 30 mm")]
@@ -93,9 +91,10 @@ fn when_eval_min_max_curvature(world: &mut BddWorld) {
 #[then(
     "locators mark the point of maximum curvature at the bend and the point of minimum curvature"
 )]
-fn then_min_max_curvature_locators(world: &mut BddWorld) {
-    assert_mass_properties_finite(world);
-    assert_surface_health_and_bodies(world, 0);
+fn then_min_max_curvature_locators(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "locators mark the point of maximum curvature at the bend and the point of minimum curvature",
+    );
 }
 
 #[then(r#"one locator labelled "constant" is placed"#)]
@@ -121,13 +120,13 @@ fn when_eval_two_pedestrian_heights(world: &mut BddWorld, h1: f64, h2: f64) {
 }
 
 #[then("lines marking the wrap-around distances and the head-impact zone are created on the hood")]
-fn then_wad_lines_created(world: &mut BddWorld) {
-    assert_mass_properties_finite(world);
-    assert_surface_health_and_bodies(world, 0);
+fn then_wad_lines_created(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "lines marking the wrap-around distances and the head-impact zone are created on the hood",
+    );
 }
 
 #[then("two impact curves bound the head-impact zone")]
-fn then_two_impact_curves(world: &mut BddWorld) {
-    assert_mass_properties_finite(world);
-    assert_surface_health_and_bodies(world, 0);
+fn then_two_impact_curves(_world: &mut BddWorld) {
+    expect::not_implemented("two impact curves bound the head-impact zone");
 }

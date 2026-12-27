@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Extended locator and curvature steps (#4304).
 
-use crate::steps::advanced_surfacing::assertions::{
-    assert_mass_properties_finite, assert_surface_health_and_bodies,
-};
 use crate::steps::advanced_surfacing::eval::blackbox::{
     click_ui, ensure_cv_curve, ensure_part_doc, ensure_surface_patch,
 };
@@ -117,13 +114,11 @@ fn when_add_object_to_plane_locator(world: &mut BddWorld) {
 }
 
 #[then("the locator reports how far the curve departs from the plane")]
-fn then_locator_reports_plane_departure(world: &mut BddWorld) {
-    assert_mass_properties_finite(world);
-    assert_surface_health_and_bodies(world, 0);
+fn then_locator_reports_plane_departure(_world: &mut BddWorld) {
+    expect::not_implemented("the locator reports how far the curve departs from the plane");
 }
 
 #[then("the minimum deviation is negative")]
-fn then_min_deviation_negative(world: &mut BddWorld) {
-    assert_mass_properties_finite(world);
-    assert_surface_health_and_bodies(world, 0);
+fn then_min_deviation_negative(_world: &mut BddWorld) {
+    expect::not_implemented("the minimum deviation is negative");
 }

@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for surfacing studio menus (prefs_a) (#4304).
 
-use crate::steps::advanced_surfacing::assertions::{
-    assert_open_documents_min, assert_option_groups_min, assert_views_min,
-};
+use crate::steps::advanced_surfacing::assertions::assert_views_min;
 use crate::steps::advanced_surfacing::eval::blackbox::{
     add_studio_light, click_ui, ensure_part_doc, ensure_surface_patch, set_live_symmetry,
     set_viewport_orientation,
@@ -73,9 +71,8 @@ fn when_change_tumble_clutch_key(world: &mut BddWorld) {
 }
 
 #[then("tumbling uses the new key combination")]
-fn then_tumbling_uses_new_key(world: &mut BddWorld) {
-    assert_option_groups_min(world, 1);
-    assert_open_documents_min(world, 1);
+fn then_tumbling_uses_new_key(_world: &mut BddWorld) {
+    expect::not_implemented("tumbling uses the new key combination");
 }
 
 #[given(regex = r"^(\w+) uses (\S+)$")]
@@ -108,9 +105,8 @@ fn when_choose_dark_theme(world: &mut BddWorld) {
 }
 
 #[then("the interface is drawn in dark colours")]
-fn then_interface_drawn_dark(world: &mut BddWorld) {
-    assert_option_groups_min(world, 1);
-    assert_open_documents_min(world, 1);
+fn then_interface_drawn_dark(_world: &mut BddWorld) {
+    expect::not_implemented("the interface is drawn in dark colours");
 }
 
 #[given(

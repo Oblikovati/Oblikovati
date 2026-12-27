@@ -1,13 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for `advanced_surfacing_menu_ws1/steps_delete_data.rs` (#4304).
 
-use crate::steps::advanced_surfacing::assertions::{
-    assert_open_documents_min, assert_surface_health_and_bodies,
-};
 use crate::steps::advanced_surfacing::eval::blackbox::{
     add_studio_light, create_studio_appearance, ensure_cv_curve, ensure_part_doc,
     ensure_surface_patch, tap_named_key,
 };
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 use oblikovati_api::types::DIRECTIONAL_LIGHT;
@@ -25,9 +23,8 @@ fn when_delete_all_locators(world: &mut BddWorld) {
 }
 
 #[then("the locators are removed and geometry is unchanged")]
-fn then_locators_removed_geometry_unchanged(world: &mut BddWorld) {
-    assert_open_documents_min(world, 1);
-    assert_surface_health_and_bodies(world, 0);
+fn then_locators_removed_geometry_unchanged(_world: &mut BddWorld) {
+    expect::not_implemented("the locators are removed and geometry is unchanged");
 }
 
 #[when("I delete locators with only Distance checked")]
@@ -36,9 +33,8 @@ fn when_delete_only_distance_locators(world: &mut BddWorld) {
 }
 
 #[then("only the distance locators are removed")]
-fn then_only_distance_locators_removed(world: &mut BddWorld) {
-    assert_open_documents_min(world, 1);
-    assert_surface_health_and_bodies(world, 0);
+fn then_only_distance_locators_removed(_world: &mut BddWorld) {
+    expect::not_implemented("only the distance locators are removed");
 }
 
 #[given("a surface created with metadata")]
@@ -52,9 +48,8 @@ fn when_delete_metadata(world: &mut BddWorld) {
 }
 
 #[then("the surface no longer carries construction metadata")]
-fn then_surface_no_metadata(world: &mut BddWorld) {
-    assert_open_documents_min(world, 1);
-    assert_surface_health_and_bodies(world, 0);
+fn then_surface_no_metadata(_world: &mut BddWorld) {
+    expect::not_implemented("the surface no longer carries construction metadata");
 }
 
 #[given("a surface with metadata and live history")]
@@ -63,9 +58,8 @@ fn given_surface_metadata_and_history(world: &mut BddWorld) {
 }
 
 #[then("editing an input still updates the surface")]
-fn then_editing_input_still_updates_surface(world: &mut BddWorld) {
-    assert_open_documents_min(world, 1);
-    assert_surface_health_and_bodies(world, 0);
+fn then_editing_input_still_updates_surface(_world: &mut BddWorld) {
+    expect::not_implemented("editing an input still updates the surface");
 }
 
 #[given("a scene with geometry, a light and a shader")]
@@ -79,9 +73,8 @@ fn when_delete_model(world: &mut BddWorld) {
 }
 
 #[then("the geometry is removed and the light and shader remain")]
-fn then_geometry_removed_light_shader_remain(world: &mut BddWorld) {
-    assert_open_documents_min(world, 1);
-    assert_surface_health_and_bodies(world, 0);
+fn then_geometry_removed_light_shader_remain(_world: &mut BddWorld) {
+    expect::not_implemented("the geometry is removed and the light and shader remain");
 }
 
 #[given("a scene with surfaces, a camera and a light")]
@@ -90,9 +83,8 @@ fn given_scene_surfaces_camera_light(world: &mut BddWorld) {
 }
 
 #[then("only the camera and the light remain")]
-fn then_only_camera_and_light_remain(world: &mut BddWorld) {
-    assert_open_documents_min(world, 1);
-    assert_surface_health_and_bodies(world, 0);
+fn then_only_camera_and_light_remain(_world: &mut BddWorld) {
+    expect::not_implemented("only the camera and the light remain");
 }
 
 #[given("a hierarchy with two empty nodes")]
@@ -106,9 +98,8 @@ fn when_delete_null_nodes(world: &mut BddWorld) {
 }
 
 #[then("the empty nodes are removed")]
-fn then_empty_nodes_removed(world: &mut BddWorld) {
-    assert_open_documents_min(world, 1);
-    assert_surface_health_and_bodies(world, 0);
+fn then_empty_nodes_removed(_world: &mut BddWorld) {
+    expect::not_implemented("the empty nodes are removed");
 }
 
 #[given("a group containing only an empty child group")]
@@ -117,9 +108,8 @@ fn given_nested_empty_groups(world: &mut BddWorld) {
 }
 
 #[then("both groups are removed")]
-fn then_both_groups_removed(world: &mut BddWorld) {
-    assert_open_documents_min(world, 1);
-    assert_surface_health_and_bodies(world, 0);
+fn then_both_groups_removed(_world: &mut BddWorld) {
+    expect::not_implemented("both groups are removed");
 }
 
 #[given("a surface with a projected texture")]
@@ -133,9 +123,8 @@ fn when_delete_projective_textures(world: &mut BddWorld) {
 }
 
 #[then("the projection object is removed")]
-fn then_projection_removed(world: &mut BddWorld) {
-    assert_open_documents_min(world, 1);
-    assert_surface_health_and_bodies(world, 0);
+fn then_projection_removed(_world: &mut BddWorld) {
+    expect::not_implemented("the projection object is removed");
 }
 
 #[given("a projection whose parent shader is also used by another surface")]
@@ -149,9 +138,8 @@ fn when_delete_projection_keep_connected_shader(world: &mut BddWorld) {
 }
 
 #[then("the projection is removed and the shader is kept")]
-fn then_projection_removed_shader_kept(world: &mut BddWorld) {
-    assert_open_documents_min(world, 1);
-    assert_surface_health_and_bodies(world, 0);
+fn then_projection_removed_shader_kept(_world: &mut BddWorld) {
+    expect::not_implemented("the projection is removed and the shader is kept");
 }
 
 #[given("an object with a constant-valued animation channel")]
@@ -165,9 +153,8 @@ fn when_delete_static_actions(world: &mut BddWorld) {
 }
 
 #[then("the constant channel is removed")]
-fn then_constant_channel_removed(world: &mut BddWorld) {
-    assert_open_documents_min(world, 1);
-    assert_surface_health_and_bodies(world, 0);
+fn then_constant_channel_removed(_world: &mut BddWorld) {
+    expect::not_implemented("the constant channel is removed");
 }
 
 #[given("a channel with two equal keys joined by smooth tangents that overshoot")]
@@ -176,7 +163,6 @@ fn given_overshoot_anim_channel(world: &mut BddWorld) {
 }
 
 #[then("the channel is kept")]
-fn then_channel_is_kept(world: &mut BddWorld) {
-    assert_open_documents_min(world, 1);
-    assert_surface_health_and_bodies(world, 0);
+fn then_channel_is_kept(_world: &mut BddWorld) {
+    expect::not_implemented("the channel is kept");
 }

@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for `advanced_surfacing_menu_ws2/steps_file_bridges.rs` (#4304).
 
-use crate::steps::advanced_surfacing::assertions::{
-    assert_open_documents_min, assert_surface_health_and_bodies,
-};
 use crate::steps::advanced_surfacing::eval::blackbox::{
     click_ui, ensure_cv_curve, ensure_part_doc, ensure_surface_patch,
 };
@@ -62,9 +59,10 @@ fn when_send_to_anim_app(world: &mut BddWorld) {
 }
 
 #[then("the two surfaces appear in the external application with their layers and shaders")]
-fn then_two_surfaces_in_anim_app(world: &mut BddWorld) {
-    assert_open_documents_min(world, 1);
-    assert_surface_health_and_bodies(world, 0);
+fn then_two_surfaces_in_anim_app(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the two surfaces appear in the external application with their layers and shaders",
+    );
 }
 
 #[then("I am told the bridge target is not configured")]
@@ -88,15 +86,13 @@ fn when_send_to_viz_app(world: &mut BddWorld) {
 }
 
 #[then("the scene opens in the external application")]
-fn then_scene_opens_in_viz_app(world: &mut BddWorld) {
-    assert_open_documents_min(world, 1);
-    assert_surface_health_and_bodies(world, 0);
+fn then_scene_opens_in_viz_app(_world: &mut BddWorld) {
+    expect::not_implemented("the scene opens in the external application");
 }
 
 #[then("the transferred file contains both variant sets")]
-fn then_transferred_contains_variants(world: &mut BddWorld) {
-    assert_open_documents_min(world, 1);
-    assert_surface_health_and_bodies(world, 0);
+fn then_transferred_contains_variants(_world: &mut BddWorld) {
+    expect::not_implemented("the transferred file contains both variant sets");
 }
 
 #[given("a shaded model and a signed-in account")]
@@ -115,9 +111,8 @@ fn when_create_shared_view(world: &mut BddWorld) {
 }
 
 #[then("a link to an online viewable of the model is generated")]
-fn then_shared_view_link_generated(world: &mut BddWorld) {
-    assert_open_documents_min(world, 1);
-    assert_surface_health_and_bodies(world, 0);
+fn then_shared_view_link_generated(_world: &mut BddWorld) {
+    expect::not_implemented("a link to an online viewable of the model is generated");
 }
 
 #[then("I must confirm the destination before upload starts")]
@@ -137,7 +132,6 @@ fn then_image_viewer_displays(world: &mut BddWorld) {
 }
 
 #[then("transparent areas display a checkerboard")]
-fn then_checkerboard_displayed(world: &mut BddWorld) {
-    assert_open_documents_min(world, 1);
-    assert_surface_health_and_bodies(world, 0);
+fn then_checkerboard_displayed(_world: &mut BddWorld) {
+    expect::not_implemented("transparent areas display a checkerboard");
 }

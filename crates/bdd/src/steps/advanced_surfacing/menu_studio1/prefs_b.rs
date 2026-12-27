@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for surfacing studio menus (prefs_b) (#4304).
 
-use crate::steps::advanced_surfacing::assertions::{
-    assert_active_tool_running, assert_open_documents_min, assert_option_groups_min,
-};
+use crate::steps::advanced_surfacing::assertions::assert_active_tool_running;
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_selection_count, click_ui, ensure_cv_curve, ensure_part_doc, ensure_subd_body,
     rebuild_live_document,
@@ -45,9 +43,8 @@ fn when_switch_to_short_menus(world: &mut BddWorld) {
 }
 
 #[then("menus show the simplified tool set")]
-fn then_menus_show_simplified_tool_set(world: &mut BddWorld) {
-    assert_option_groups_min(world, 1);
-    assert_open_documents_min(world, 1);
+fn then_menus_show_simplified_tool_set(_world: &mut BddWorld) {
+    expect::not_implemented("menus show the simplified tool set");
 }
 
 #[given("Short Menus is active and a hidden tool has a hotkey")]
@@ -76,9 +73,8 @@ fn when_set_history_update_on_release(world: &mut BddWorld) {
 }
 
 #[then("dependents update only when the drag ends")]
-fn then_dependents_update_only_on_release(world: &mut BddWorld) {
-    assert_option_groups_min(world, 1);
-    assert_open_documents_min(world, 1);
+fn then_dependents_update_only_on_release(_world: &mut BddWorld) {
+    expect::not_implemented("dependents update only when the drag ends");
 }
 
 #[given("During Transform is On Release")]
@@ -92,9 +88,8 @@ fn when_drag_input_curve(world: &mut BddWorld) {
 }
 
 #[then("the dependent surface is drawn dashed until I release")]
-fn then_dependent_surface_dashed_until_release(world: &mut BddWorld) {
-    assert_option_groups_min(world, 1);
-    assert_open_documents_min(world, 1);
+fn then_dependent_surface_dashed_until_release(_world: &mut BddWorld) {
+    expect::not_implemented("the dependent surface is drawn dashed until I release");
 }
 
 #[given("default selection options")]
@@ -138,9 +133,8 @@ fn when_save_named_set_and_reset(world: &mut BddWorld) {
 }
 
 #[then("restoring the named set brings back the customisations")]
-fn then_restoring_named_set_brings_back_customisations(world: &mut BddWorld) {
-    assert_option_groups_min(world, 1);
-    assert_open_documents_min(world, 1);
+fn then_restoring_named_set_brings_back_customisations(_world: &mut BddWorld) {
+    expect::not_implemented("restoring the named set brings back the customisations");
 }
 
 #[given("I switch to the Guest Profile and change the theme")]
@@ -154,9 +148,8 @@ fn when_restart_application(world: &mut BddWorld) {
 }
 
 #[then("the Guest Profile has the factory theme")]
-fn then_guest_profile_has_factory_theme(world: &mut BddWorld) {
-    assert_option_groups_min(world, 1);
-    assert_open_documents_min(world, 1);
+fn then_guest_profile_has_factory_theme(_world: &mut BddWorld) {
+    expect::not_implemented("the Guest Profile has the factory theme");
 }
 
 #[given("the default workspace")]
