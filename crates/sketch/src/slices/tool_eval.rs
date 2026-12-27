@@ -71,6 +71,14 @@ pub(crate) fn edit_sketch(
     if draws_shape(recipe) {
         return draw_shape(recipe, points, ctx);
     }
+    apply_modification(recipe, points, ctx)
+}
+
+fn apply_modification(
+    recipe: &SketchToolRecipe,
+    points: Vec<ToolPoint>,
+    ctx: &mut SketchEvalContext<'_>,
+) -> Result<ToolEdit, DomainError> {
     let entities = SketchModification {
         recipe,
         points,
@@ -120,13 +128,17 @@ fn place(
     (picked, inference): (&[ToolPoint], Option<&LineInference>),
     ctx: &mut SketchEvalContext<'_>,
 ) -> Result<ToolEdit, DomainError> {
-    let placed = shape
-        .commit(ctx.sketch, ctx.ids)
-        .map_err(SketchError::into_domain_error)?;
+    let err = SketchError::into_domain_error;
+    let placed = shape.commit(ctx.sketch, ctx.ids).map_err(err)?;
     if inference.is_some_and(LineInference::keeps_picked_curves) {
-        let made = (shape, &placed);
-        keep_on_curves(made, picked, ctx.sketch, ctx.parameters, ctx.ids)
-            .map_err(SketchError::into_domain_error)?;
+        keep_on_curves(
+            (shape, &placed),
+            picked,
+            ctx.sketch,
+            ctx.parameters,
+            ctx.ids,
+        )
+        .map_err(err)?;
     }
     if recipe.center_point {
         mark_center_points(ctx.sketch, &placed.members)?;
@@ -175,26 +187,27 @@ fn draw_lines(
 
 pub(super) fn draws_shape(recipe: &SketchToolRecipe) -> bool {
     use SketchToolKind as K;
-    match recipe.kind {
-        // Centerline draws a line, or changes the selected lines.
-        K::Centerline => recipe.entities.is_empty(),
-        K::Trim
-        | K::Extend
-        | K::Split
-        | K::Fillet
-        | K::Chamfer
-        | K::Stretch
-        | K::Scale
-        | K::Rotate
-        | K::Spline
-        | K::SplineControlVertex
-        | K::TangentArc
-        | K::TangentCircle
-        | K::Construction
-        | K::Format
-        | K::Doctor => false,
-        _ => true,
+    if recipe.kind == K::Centerline {
+        return recipe.entities.is_empty();
     }
+    !matches!(
+        recipe.kind,
+        K::Trim
+            | K::Extend
+            | K::Split
+            | K::Fillet
+            | K::Chamfer
+            | K::Stretch
+            | K::Scale
+            | K::Rotate
+            | K::Spline
+            | K::SplineControlVertex
+            | K::TangentArc
+            | K::TangentCircle
+            | K::Construction
+            | K::Format
+            | K::Doctor
+    )
 }
 
 pub(crate) fn solve_sketch_output(

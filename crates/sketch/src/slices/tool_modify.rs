@@ -201,20 +201,23 @@ impl SketchModification<'_> {
         stem_end: SketchLineEnd,
         radius: f64,
     ) -> Result<Vec<SketchEntityId>, DomainError> {
-        let expected = "the picked position on the through line";
-        let side_point = through.at.ok_or_else(|| self.recipe.refused(expected))?;
+        let side_point = through.at.ok_or_else(|| {
+            self.recipe
+                .refused("the picked position on the through line")
+        })?;
         let bound = self.residual_bound()?;
-        SketchTFillet {
+        let fillet = SketchTFillet {
             through: through.id,
             stem,
             stem_end,
             side_point,
             radius,
             construction: self.recipe.construction,
-        }
-        .commit(self.sketch, &MartensiteSketchConstruction, bound, self.ids)
-        .map(|arc| vec![arc])
-        .map_err(invalid)
+        };
+        fillet
+            .commit(self.sketch, &MartensiteSketchConstruction, bound, self.ids)
+            .map(|arc| vec![arc])
+            .map_err(invalid)
     }
 
     fn arc_line_fillet(
@@ -296,12 +299,13 @@ impl SketchModification<'_> {
                 method: SPLINE_FIT_SMOOTH,
             }
         };
+        let points = self
+            .points
+            .iter()
+            .map(|point| point_input(*point))
+            .collect();
         let input = SketchPrimitiveCreation::Spline {
-            points: self
-                .points
-                .iter()
-                .map(|point| point_input(*point))
-                .collect(),
+            points,
             kind,
             closed: self.recipe.closed,
             construction: self.recipe.construction,
@@ -401,21 +405,22 @@ fn end_inside_line(
     stem: SketchEntityId,
     through: SketchEntityId,
 ) -> Result<Option<SketchLineEnd>, SketchError> {
-    let at = |id| sketch.point(id).map(|point| point.position);
     let [a, b] = sketch.line(through)?.endpoints;
-    let (a, b) = (at(a)?, at(b)?);
-    let direction = [b[0] - a[0], b[1] - a[1]];
-    let length = direction[0].hypot(direction[1]);
+    let (a, b) = (sketch.point(a)?.position, sketch.point(b)?.position);
+    let dir = [b[0] - a[0], b[1] - a[1]];
+    let len = dir[0].hypot(dir[1]);
     for (point, end) in sketch.line(stem)?.endpoints.into_iter().zip(ENDS) {
-        let point = at(point)?;
-        let offset = [point[0] - a[0], point[1] - a[1]];
-        let along = (offset[0] * direction[0] + offset[1] * direction[1]) / length;
-        let beside = (offset[0] * direction[1] - offset[1] * direction[0]).abs() / length;
-        let inside =
-            along > GEOMETRIC_COINCIDENCE_TOL && along < length - GEOMETRIC_COINCIDENCE_TOL;
-        if inside && beside <= GEOMETRIC_COINCIDENCE_TOL {
+        if point_inside_segment(sketch.point(point)?.position, a, dir, len) {
             return Ok(Some(end));
         }
     }
     Ok(None)
+}
+
+fn point_inside_segment(pt: [f64; 2], a: [f64; 2], dir: [f64; 2], len: f64) -> bool {
+    let offset = [pt[0] - a[0], pt[1] - a[1]];
+    let along = (offset[0] * dir[0] + offset[1] * dir[1]) / len;
+    let beside = (offset[0] * dir[1] - offset[1] * dir[0]).abs() / len;
+    let tol = GEOMETRIC_COINCIDENCE_TOL;
+    along > tol && along < len - tol && beside <= tol
 }

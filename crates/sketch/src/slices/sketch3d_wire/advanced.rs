@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Wire handlers for `sketch3d.editHelix`, `sketch3d.include`, `sketch3d.includeSketch`,
-//! and `sketch3d.setSplineHandle`.
+//! Wire handlers for `sketch3d.editHelix`, `sketch3d.include`, and `sketch3d.includeSketch`.
 
 use super::{
     host_context::{SpatialHostGeometry, SpatialIncludeKind, resolve_include_ref},
@@ -10,9 +9,8 @@ use super::{
 use crate::{
     spatial_sketch::{
         SpatialSketchHelix, SpatialSketchIncludedCurve, SpatialSketchPoint, SpatialSketchRecipe,
-        SpatialSplineHandle,
     },
-    tolerances::{DIRECTION_TOL, PARAMETRIC_TOL},
+    tolerances::DIRECTION_TOL,
 };
 
 pub(super) fn edit_helix(
@@ -97,15 +95,14 @@ fn apply_helix_height(
     requested_revs: f64,
 ) -> Result<(), Error> {
     if height_cm <= 0.0 {
-        return Err(Error(format!(
-            "sketch3d.editHelix: height {height_cm} must be positive (expected > 0)"
-        )));
+        let msg = format!("sketch3d.editHelix: height {height_cm} must be positive (expected > 0)");
+        return Err(Error(msg));
     }
     match mode {
         "pitchHeight" => helix.revolutions = height_cm / helix.pitch.max(DIRECTION_TOL),
         "revolutionHeight" => helix.pitch = height_cm / helix.revolutions.max(DIRECTION_TOL),
         _ if requested_revs == 0.0 && helix.pitch > 0.0 => {
-            helix.revolutions = height_cm / helix.pitch
+            helix.revolutions = height_cm / helix.pitch;
         }
         _ => {}
     }
@@ -137,24 +134,30 @@ fn eval_start_angle_extra(
     params: &ParameterSheet,
     raw: &serde_json::Value,
 ) -> Result<Option<f64>, Error> {
+    use serde_json::Value as Jv;
     match raw {
-        serde_json::Value::Null => Ok(None),
-        serde_json::Value::Number(n) => {
-            n.as_f64()
-                .filter(|v| v.is_finite())
-                .map(Some)
-                .ok_or_else(|| {
-                    Error(format!(
-                        "sketch3d.editHelix startAngle {raw}: expected finite radians"
-                    ))
-                })
-        }
-        serde_json::Value::String(s) if s.trim().is_empty() => Ok(None),
-        serde_json::Value::String(s) => eval_angle_rad(params, "startAngle", s).map(Some),
+        Jv::Null => Ok(None),
+        Jv::Number(n) => parse_finite_angle(raw, n),
+        Jv::String(s) if s.trim().is_empty() => Ok(None),
+        Jv::String(s) => eval_angle_rad(params, "startAngle", s).map(Some),
         other => Err(Error(format!(
             "sketch3d.editHelix startAngle {other}: expected angle expression"
         ))),
     }
+}
+
+fn parse_finite_angle(
+    raw: &serde_json::Value,
+    n: &serde_json::Number,
+) -> Result<Option<f64>, Error> {
+    n.as_f64()
+        .filter(|v| v.is_finite())
+        .map(Some)
+        .ok_or_else(|| {
+            Error(format!(
+                "sketch3d.editHelix startAngle {raw}: expected finite radians"
+            ))
+        })
 }
 
 fn build_helix_view(
@@ -184,13 +187,11 @@ pub(super) fn include(
 ) -> Result<Vec<u8>, Error> {
     let refs = request.refs.unwrap_or_default();
     let mut recipe = spatial_at(sketches, request.sketch_index)?.recipe();
-    let mut created = Vec::new();
-    let mut healthy = true;
+    let (mut created, mut healthy) = (Vec::new(), true);
     for reference in &refs {
-        if let Some(id) = push_included_ref(&mut recipe, ids, host, reference)? {
-            created.push(id);
-        } else {
-            healthy = false;
+        match push_included_ref(&mut recipe, ids, host, reference)? {
+            Some(id) => created.push(id),
+            None => healthy = false,
         }
     }
     commit_if_nonempty(sketches, &recipe, &created)?;
@@ -207,15 +208,10 @@ fn push_included_ref(
     reference: &str,
 ) -> Result<Option<u64>, Error> {
     match resolve_include_ref(reference, host) {
-        Some(SpatialIncludeKind::Point(position)) => {
-            let id = alloc_entity_id(ids)?;
-            recipe.points.push(SpatialSketchPoint { id, position });
-            Ok(Some(id.0))
-        }
+        Some(SpatialIncludeKind::Point(pos)) => Ok(Some(push_new_point(recipe, ids, pos)?.0)),
         Some(SpatialIncludeKind::Segment(a, b)) => {
-            let cid =
-                push_included_segment(recipe, ids, a, b, reference.as_bytes().to_vec(), true)?;
-            Ok(Some(cid))
+            let key = reference.as_bytes().to_vec();
+            Ok(Some(push_included_segment(recipe, ids, a, b, key, true)?))
         }
         Some(SpatialIncludeKind::Curve(curve)) => {
             include_edge_curve(recipe, ids, curve, reference).map(Some)
@@ -328,21 +324,28 @@ fn include_one_2d_circle(
     let Some(c) = geom.circles().iter().find(|c| c.id == sid) else {
         return Ok(None);
     };
-    let center = plane
-        .to_model(geom.point(c.center).map_err(api_err)?.position)
-        .map_err(api_err)?;
+    let center = plane_model_point(geom, plane, c.center)?;
     let cid = alloc_entity_id(ids)?;
-    let circle = crate::spatial_sketch::SpatialSketchCircle::from_center_normal_x_axis_radius(
+    let circle = build_included_circle(cid, center, plane, c.radius)?;
+    recipe.circles.push(circle);
+    Ok(Some(cid.0))
+}
+
+fn build_included_circle(
+    cid: SketchEntityId,
+    center: [f64; 3],
+    plane: &crate::sketch::SketchPlane,
+    radius: f64,
+) -> Result<crate::spatial_sketch::SpatialSketchCircle, Error> {
+    crate::spatial_sketch::SpatialSketchCircle::from_center_normal_x_axis_radius(
         cid,
         center,
         plane.normal(),
         Some(plane.recipe().x_axis),
-        c.radius,
+        radius,
         false,
     )
-    .map_err(Error)?;
-    recipe.circles.push(circle);
-    Ok(Some(cid.0))
+    .map_err(Error)
 }
 
 fn include_one_2d_line(
@@ -356,15 +359,21 @@ fn include_one_2d_line(
     let Some(line) = geom.lines().iter().find(|l| l.id == sid) else {
         return Ok(None);
     };
-    let a = plane
-        .to_model(geom.point(line.endpoints[0]).map_err(api_err)?.position)
-        .map_err(api_err)?;
-    let b = plane
-        .to_model(geom.point(line.endpoints[1]).map_err(api_err)?.position)
-        .map_err(api_err)?;
+    let a = plane_model_point(geom, plane, line.endpoints[0])?;
+    let b = plane_model_point(geom, plane, line.endpoints[1])?;
     let key = format!("sketch2d:{}:{}", source.id().0, sid.0).into_bytes();
     let cons = geom.is_construction(sid).unwrap_or(false);
     Ok(Some(push_included_segment(recipe, ids, a, b, key, cons)?))
+}
+
+fn plane_model_point(
+    geom: &crate::sketch::Sketch2D,
+    plane: &crate::sketch::SketchPlane,
+    id: SketchEntityId,
+) -> Result<[f64; 3], Error> {
+    plane
+        .to_model(geom.point(id).map_err(api_err)?.position)
+        .map_err(api_err)
 }
 
 fn commit_if_nonempty(
@@ -377,114 +386,4 @@ fn commit_if_nonempty(
     }
     let updated = SpatialSketch::from_recipe(recipe).map_err(Error)?;
     sketches.replace_spatial(updated).map_err(api_err)
-}
-
-pub(super) fn set_spline_handle(
-    sketches: &mut DocumentSketches,
-    ids: &mut RecipeIdAllocator,
-    request: SetSplineHandleArgs,
-) -> Result<Vec<u8>, Error> {
-    let mut recipe = spatial_at(sketches, request.sketch_index)?.recipe();
-    let fit_idx = validate_spline_fit_index(&recipe, &request)?;
-    let reply = if request.active {
-        upsert_spline_handle(&mut recipe, ids, &request, fit_idx)?
-    } else {
-        recipe
-            .spline_handles
-            .retain(|h| !(h.spline.0 == request.spline && h.fit_point_index == fit_idx));
-        SplineHandleInfo::default()
-    };
-    let updated = SpatialSketch::from_recipe(&recipe).map_err(Error)?;
-    sketches.replace_spatial(updated).map_err(api_err)?;
-    encode_reply(&reply)
-}
-
-fn validate_spline_fit_index(
-    recipe: &SpatialSketchRecipe,
-    request: &SetSplineHandleArgs,
-) -> Result<usize, Error> {
-    let spline = recipe
-        .splines
-        .iter()
-        .find(|s| s.id.0 == request.spline)
-        .ok_or_else(|| {
-            Error(format!(
-                "sketch3d.setSplineHandle: entity {} is not a spline in 3D sketch {}",
-                request.spline, request.sketch_index
-            ))
-        })?;
-    usize::try_from(request.fit_point_index)
-        .ok()
-        .filter(|&i| i < spline.control_vertices.len())
-        .ok_or_else(|| {
-            Error(format!(
-                "sketch3d.setSplineHandle: fitPointIndex {} out of range (expected 0..{})",
-                request.fit_point_index,
-                spline.control_vertices.len()
-            ))
-        })
-}
-
-fn upsert_spline_handle(
-    recipe: &mut SpatialSketchRecipe,
-    ids: &mut RecipeIdAllocator,
-    request: &SetSplineHandleArgs,
-    fit_idx: usize,
-) -> Result<SplineHandleInfo, Error> {
-    let tangent = normalize_handle_tangent(request.tangent.as_deref())?;
-    let weight = if request.weight > 0.0 {
-        request.weight
-    } else {
-        1.0
-    };
-    if let Some(id) = update_existing_handle(recipe, request.spline, fit_idx, tangent, weight) {
-        return Ok(handle_info(id, tangent, weight));
-    }
-    let id = alloc_entity_id(ids)?;
-    recipe.spline_handles.push(SpatialSplineHandle {
-        id,
-        spline: SketchEntityId(request.spline),
-        fit_point_index: fit_idx,
-        tangent,
-        weight,
-    });
-    Ok(handle_info(id.0, tangent, weight))
-}
-
-fn update_existing_handle(
-    recipe: &mut SpatialSketchRecipe,
-    spline_id: u64,
-    fit_idx: usize,
-    tangent: [f64; 3],
-    weight: f64,
-) -> Option<u64> {
-    let h = recipe
-        .spline_handles
-        .iter_mut()
-        .find(|h| h.spline.0 == spline_id && h.fit_point_index == fit_idx)?;
-    h.tangent = tangent;
-    h.weight = weight;
-    Some(h.id.0)
-}
-
-fn handle_info(handle_id: u64, tangent: [f64; 3], weight: f64) -> SplineHandleInfo {
-    SplineHandleInfo {
-        handle_id,
-        tangent: Some(tangent.to_vec()),
-        weight,
-    }
-}
-
-fn normalize_handle_tangent(raw: Option<&[f64]>) -> Result<[f64; 3], Error> {
-    let Some(coords) = raw.filter(|s| !s.is_empty()) else {
-        return Ok([1.0, 0.0, 0.0]);
-    };
-    let [x, y, z] = parse_finite_vec3(coords, "tangent")?;
-    let len = (x * x + y * y + z * z).sqrt();
-    if len <= PARAMETRIC_TOL {
-        return Err(Error(format!(
-            "sketch3d.setSplineHandle: tangent [{x}, {y}, {z}] has length {len} (expected nonzero [x,y,z])"
-        )));
-    }
-    Ok([x / len, y / len, z / len])
 }

@@ -118,15 +118,8 @@ fn append_transformed_block_entity(
     match transform_primitive(&entity.primitive, instance) {
         Ok(primitive) => {
             entity.primitive = primitive;
-            let ov = block_line_override(block);
-            append_entity_for(
-                ctx,
-                &entity,
-                instance.id(),
-                instance.color(),
-                Some(ov),
-                false,
-            );
+            let ov = Some(block_line_override(block));
+            append_entity_for(ctx, &entity, instance.id(), instance.color(), ov, false);
         }
         Err(cause) => {
             let msg = format!("block child {:?}: {cause}", entity.entity);

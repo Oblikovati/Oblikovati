@@ -46,16 +46,36 @@ fn plan_line_extend(
         return Ok(None);
     };
     let extend_last = frame.project(pick) >= frame.length * 0.5;
+    let hits = line_support_hits(sketch, line.id, options)?;
+    let Some(t) = best_line_extend_t(&frame, hits, extend_last) else {
+        return Ok(None);
+    };
+    let end = if extend_last {
+        SketchLineEnd::Last
+    } else {
+        SketchLineEnd::First
+    };
+    Ok(Some(SketchExtendEdit::ExtendLine {
+        line: line.id,
+        end,
+        position: frame.point_at(t),
+    }))
+}
+
+fn line_support_hits(
+    sketch: &Sketch2D,
+    line_id: SketchEntityId,
+    options: SketchIntersectionOptionsV1,
+) -> Result<Vec<[f64; 2]>, SketchCurveFailure> {
     let index = sketch.read_index();
-    let support = shape::resolve(
-        &index,
-        line.id,
-        SketchLineDomain::Support,
-        options.maximum_endpoint_residual,
-    )?;
-    let targets = segment_targets(&index, line.id, options.maximum_endpoint_residual)?;
-    let hits = intersect_against_targets(&support.definition, &targets, options)?;
-    let best_t = if extend_last {
+    let tol = options.maximum_endpoint_residual;
+    let support = shape::resolve(&index, line_id, SketchLineDomain::Support, tol)?;
+    let targets = segment_targets(&index, line_id, tol)?;
+    intersect_against_targets(&support.definition, &targets, options)
+}
+
+fn best_line_extend_t(frame: &LineFrame, hits: Vec<[f64; 2]>, extend_last: bool) -> Option<f64> {
+    if extend_last {
         hits.into_iter()
             .map(|p| frame.project(p))
             .filter(|t| *t > frame.length + PARAM_TOLERANCE)
@@ -65,19 +85,7 @@ fn plan_line_extend(
             .map(|p| frame.project(p))
             .filter(|t| *t < -PARAM_TOLERANCE)
             .max_by(f64::total_cmp)
-    };
-    let Some(t) = best_t else {
-        return Ok(None);
-    };
-    Ok(Some(SketchExtendEdit::ExtendLine {
-        line: line.id,
-        end: if extend_last {
-            SketchLineEnd::Last
-        } else {
-            SketchLineEnd::First
-        },
-        position: frame.point_at(t),
-    }))
+    }
 }
 
 fn plan_arc_extend(
@@ -92,13 +100,51 @@ fn plan_arc_extend(
     if frame.span >= TAU - ANGLE_TOLERANCE {
         return Ok(None);
     }
+    let replace_start = extend_arc_start(&frame, pick);
+    let hits = arc_support_hits(sketch, arc.id, &frame, options)?;
+    let Some(delta) = best_arc_extend_delta(&frame, arc.counter_clockwise, hits, replace_start)
+    else {
+        return Ok(None);
+    };
+    let new_angle = arc_extended_angle(&frame, replace_start, delta);
+    let position = circle_point_at(frame.center, frame.radius, new_angle);
+    Ok(Some(SketchExtendEdit::ExtendArc {
+        arc: arc.id,
+        replace_start,
+        position,
+    }))
+}
+
+fn extend_arc_start(frame: &ArcFrame, pick: [f64; 2]) -> bool {
     let pick_tau = frame.tau(pick);
-    let replace_start = if pick_tau <= frame.span {
+    if pick_tau <= frame.span {
         pick_tau < frame.span * 0.5
     } else {
         (TAU - pick_tau) < (pick_tau - frame.span)
-    };
-    let support = PlanarCurveDefinition {
+    }
+}
+
+fn arc_support_hits(
+    sketch: &Sketch2D,
+    arc_id: SketchEntityId,
+    frame: &ArcFrame,
+    options: SketchIntersectionOptionsV1,
+) -> Result<Vec<[f64; 2]>, SketchCurveFailure> {
+    let index = sketch.read_index();
+    let targets = segment_targets(&index, arc_id, options.maximum_endpoint_residual)?;
+    intersect_against_targets(&arc_support_circle(frame), &targets, options)
+}
+
+fn arc_extended_angle(frame: &ArcFrame, replace_start: bool, delta: f64) -> f64 {
+    if replace_start {
+        frame.start_angle - frame.sign() * delta
+    } else {
+        frame.end_angle + frame.sign() * delta
+    }
+}
+
+fn arc_support_circle(frame: &ArcFrame) -> PlanarCurveDefinition {
+    PlanarCurveDefinition {
         geometry: PlanarGeometry::Circle {
             frame: PlanarConicFrame {
                 center: frame.center,
@@ -109,35 +155,26 @@ fn plan_arc_extend(
         },
         bounds: None,
         left_offset: 0.0,
-    };
-    let index = sketch.read_index();
-    let targets = segment_targets(&index, arc.id, options.maximum_endpoint_residual)?;
-    let hits = intersect_against_targets(&support, &targets, options)?;
-    let best_delta = hits
-        .into_iter()
+    }
+}
+
+fn best_arc_extend_delta(
+    frame: &ArcFrame,
+    ccw: bool,
+    hits: Vec<[f64; 2]>,
+    replace_start: bool,
+) -> Option<f64> {
+    hits.into_iter()
         .map(|hit| {
             let angle = normalized_angle(frame.center, hit);
             if replace_start {
-                sweep_delta(frame.start_angle, angle, !arc.counter_clockwise)
+                sweep_delta(frame.start_angle, angle, !ccw)
             } else {
-                sweep_delta(frame.end_angle, angle, arc.counter_clockwise)
+                sweep_delta(frame.end_angle, angle, ccw)
             }
         })
         .filter(|delta| *delta > ANGLE_TOLERANCE && frame.span + *delta < TAU - ANGLE_TOLERANCE)
-        .min_by(f64::total_cmp);
-    let Some(delta) = best_delta else {
-        return Ok(None);
-    };
-    let new_angle = if replace_start {
-        frame.start_angle - frame.sign() * delta
-    } else {
-        frame.end_angle + frame.sign() * delta
-    };
-    Ok(Some(SketchExtendEdit::ExtendArc {
-        arc: arc.id,
-        replace_start,
-        position: circle_point_at(frame.center, frame.radius, new_angle),
-    }))
+        .min_by(f64::total_cmp)
 }
 
 #[cfg(test)]

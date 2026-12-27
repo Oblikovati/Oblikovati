@@ -51,13 +51,13 @@ impl Sketch2D {
         construction: bool,
         mut alloc: impl FnMut() -> Result<SketchEntityId, SketchError>,
     ) -> Result<CreatedShapeIds, SketchError> {
-        let seed = SketchPolygonSeed {
+        let (vertices, radius) = SketchPolygonSeed {
             center,
             through,
             sides,
             inscribed,
-        };
-        let (vertices, radius) = seed.boundary()?;
+        }
+        .boundary()?;
         let center_id = self.push_point(center, &mut alloc)?;
         let vertex_ids = self.push_points(&vertices, &mut alloc)?;
         let circle_id = self.push_construction_circle(center_id, radius, &mut alloc)?;
@@ -173,12 +173,33 @@ impl Sketch2D {
         let e0 = pick_bridge_curve_end(self, curve_a, pick_a)?;
         let e1 = pick_bridge_curve_end(self, curve_b, pick_b)?;
         let plan = plan_bridge_curve(self, e0, e1)?;
-        let c1 = self.push_point(plan.control_points[1], &mut alloc)?;
-        let c2 = self.push_point(plan.control_points[2], &mut alloc)?;
+        self.push_bridge_spline(
+            e0.endpoint,
+            e1.endpoint,
+            &plan.control_points,
+            construction,
+            &mut alloc,
+        )
+    }
+
+    fn push_bridge_spline(
+        &mut self,
+        start: SketchEntityId,
+        end: SketchEntityId,
+        controls: &[[f64; 2]; 4],
+        construction: bool,
+        alloc: &mut impl FnMut() -> Result<SketchEntityId, SketchError>,
+    ) -> Result<(SketchEntityId, Vec<SketchEntityId>), SketchError> {
+        let c1 = self.push_point(controls[1], alloc)?;
+        let c2 = self.push_point(controls[2], alloc)?;
         let sid = alloc()?;
-        let pts = vec![e0.endpoint, c1, c2, e1.endpoint];
-        let spline = SketchSpline2D::new(sid, pts.clone(), false, SketchSplineKind::Control)?;
-        self.add_spline(spline)?;
+        let pts = vec![start, c1, c2, end];
+        self.add_spline(SketchSpline2D::new(
+            sid,
+            pts.clone(),
+            false,
+            SketchSplineKind::Control,
+        )?)?;
         if construction {
             self.set_curve_construction(&[sid], true)?;
         }
@@ -278,11 +299,11 @@ impl Sketch2D {
             SketchPathMember::Arc {
                 center,
                 endpoints: [a, b],
-                counter_clockwise,
+                counter_clockwise: ccw,
             } => self.push_arc(
                 pt_ids[center],
                 [pt_ids[a], pt_ids[b]],
-                counter_clockwise,
+                ccw,
                 construction,
                 alloc,
             ),

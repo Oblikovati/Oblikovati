@@ -34,16 +34,11 @@ pub(super) fn stationary(
     }
     let mut points = Vec::new();
     for index in 1..=extrema.nb_ext()? {
-        // v0.8.0 (59aca389) recomputes the distance derivative when classifying extrema.
-        // Keep this runtime minimum check; root order does not identify the physical branch.
-        if !extrema.is_min(index)? {
-            continue;
-        }
-        let native = extrema.point(index)?;
-        // A root rounded just past the span's end is that end, which the boundary witness holds:
-        // a pointer level with a line's last point must not fail the whole pick.
-        if (span[0]..=span[1]).contains(&native.parameter()) {
-            points.push(checked_stationary(curve, query, span, native, options)?);
+        if extrema.is_min(index)? {
+            let native = extrema.point(index)?;
+            if (span[0]..=span[1]).contains(&native.parameter()) {
+                points.push(checked_stationary(curve, query, span, native, options)?);
+            }
         }
     }
     Ok(points)
@@ -83,9 +78,8 @@ fn checked_native_witness(
         query,
         PlanarPickOrigin::Stationary,
     )?;
-    result.position_residual = native
-        .value()
-        .distance(Point2::new(result.position[0], result.position[1]));
+    let pt = Point2::new(result.position[0], result.position[1]);
+    result.position_residual = native.value().distance(pt);
     require_residual(
         result.position_residual,
         options.maximum_position_residual,
@@ -124,10 +118,7 @@ fn witness(
 ) -> Result<PlanarPickPoint, PlanarCurveFailure> {
     let position = [point.x(), point.y()];
     let distance = (point.x() - query.x()).hypot(point.y() - query.y());
-    if !parameter.is_finite()
-        || !distance.is_finite()
-        || position.iter().any(|value| !value.is_finite())
-    {
+    if !parameter.is_finite() || !distance.is_finite() || position.iter().any(|v| !v.is_finite()) {
         return Err(PlanarCurveFailure::result(format!(
             "pick witness {parameter}/{position:?}/{distance}: expected finite native parameter, coordinates and working distance"
         )));

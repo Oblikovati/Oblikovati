@@ -94,21 +94,22 @@ fn build_dimension(
     request: &AddSketch3DDimensionArgs,
 ) -> Result<(SpatialSketchDimension, f64), Error> {
     let refs = request.entities.as_deref().unwrap_or(&[]);
-    let expr = &request.expression;
-    match request.kind.as_str() {
-        k if k == DIM3_D_LINE_LENGTH.0.as_ref() => {
-            build_length_dim(params, recipe, id, name, refs, expr)
-        }
-        k if k == DIM3_D_RADIUS.0.as_ref() => {
-            build_radius_dim(params, recipe, id, name, refs, expr)
-        }
-        k if k == DIM3_D_TWO_LINE_ANGLE.0.as_ref() => {
-            build_angle_dim(params, recipe, id, name, refs, expr)
-        }
-        kind => Err(Error(format!(
-            "sketch3d.addDimension: unsupported kind {kind:?} (expected lineLength|radius|twoLineAngle)"
-        ))),
+    let (k, expr) = (request.kind.as_str(), request.expression.as_str());
+    if k == DIM3_D_LINE_LENGTH.0.as_ref() {
+        build_length_dim(params, recipe, id, name, refs, expr)
+    } else if k == DIM3_D_RADIUS.0.as_ref() {
+        build_radius_dim(params, recipe, id, name, refs, expr)
+    } else if k == DIM3_D_TWO_LINE_ANGLE.0.as_ref() {
+        build_angle_dim(params, recipe, id, name, refs, expr)
+    } else {
+        Err(unsupported_dim_kind(k))
     }
+}
+
+fn unsupported_dim_kind(kind: &str) -> Error {
+    Error(format!(
+        "sketch3d.addDimension: unsupported kind {kind:?} (expected lineLength|radius|twoLineAngle)"
+    ))
 }
 
 fn new_dimension(
@@ -245,15 +246,12 @@ fn apply_driven_expression(
     idx: usize,
     expr: &str,
 ) -> Result<(), Error> {
+    use SpatialSketchDimensionKind as K;
     let (kind, driven) = (recipe.dimensions[idx].kind, recipe.dimensions[idx].driven);
     recipe.dimensions[idx].value = match kind {
-        SpatialSketchDimensionKind::Length { line } => {
-            drive_length_value(params, recipe, line, expr, driven)?
-        }
-        SpatialSketchDimensionKind::Radius { arc } => {
-            drive_radius_value(params, recipe, arc, expr, driven)?
-        }
-        SpatialSketchDimensionKind::Angle {
+        K::Length { line } => drive_length_value(params, recipe, line, expr, driven)?,
+        K::Radius { arc } => drive_radius_value(params, recipe, arc, expr, driven)?,
+        K::Angle {
             first_line,
             second_line,
         } => drive_angle_value(params, recipe, first_line, second_line, expr, driven)?,

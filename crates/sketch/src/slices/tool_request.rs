@@ -23,6 +23,10 @@ pub(super) type ToolRequest = (&'static str, Value);
 
 /// True when a contract method does the work of `kind`.
 pub(super) fn uses_contract(kind: SketchToolKind) -> bool {
+    uses_creation_contract(kind) || uses_edit_contract(kind)
+}
+
+fn uses_creation_contract(kind: SketchToolKind) -> bool {
     use SketchToolKind as K;
     matches!(
         kind,
@@ -30,18 +34,25 @@ pub(super) fn uses_contract(kind: SketchToolKind) -> bool {
             | K::EquationCurve
             | K::BridgeCurve
             | K::Offset
-            | K::Move
+            | K::AutoDimension
+            | K::ProjectGeometry
+            | K::RegionProperties
+            | K::EditCoordinateSystem
+    )
+}
+
+fn uses_edit_contract(kind: SketchToolKind) -> bool {
+    use SketchToolKind as K;
+    matches!(
+        kind,
+        K::Move
             | K::Copy
             | K::Mirror
             | K::RectangularPattern
             | K::CircularPattern
-            | K::AutoDimension
-            | K::ProjectGeometry
             | K::CreateBlock
             | K::PlaceBlock
             | K::ExplodeBlock
-            | K::RegionProperties
-            | K::EditCoordinateSystem
     )
 }
 
@@ -117,13 +128,21 @@ fn pattern_or_block(
             METHOD_SKETCH_BLOCK_DEFINITION_CREATE,
             json!({"name": recipe.text("text"), "entityRefs": ids}),
         )),
-        K::PlaceBlock => Ok((
-            METHOD_SKETCH_ADD_BLOCK_INSTANCE,
-            json!({"definition": recipe.text("text"), "position": point(recipe, points, 0)?}),
-        )),
+        K::PlaceBlock => place_block(recipe, points),
         K::ExplodeBlock => explode_block(recipe, ids),
         other => Err(recipe.refused(&format!("a tool with a contract method, got {other:?}"))),
     }
+}
+
+fn place_block(
+    recipe: &SketchToolRecipe,
+    points: &[ToolPoint],
+) -> Result<ToolRequest, DomainError> {
+    let position = point(recipe, points, 0)?;
+    Ok((
+        METHOD_SKETCH_ADD_BLOCK_INSTANCE,
+        json!({"definition": recipe.text("text"), "position": position}),
+    ))
 }
 
 fn circular_pattern(
@@ -183,19 +202,17 @@ fn text(
         return Err(recipe.refused("text, got an empty field"));
     }
     let height = format!("{} cm", recipe.value("primary", sheet)?);
-    let text = read_marks(content, recipe.text("text_style"), sheet);
-    if text.content.is_empty() {
+    let parsed = read_marks(content, recipe.text("text_style"), sheet);
+    if parsed.content.is_empty() {
         return Err(recipe.refused(&format!(
             "characters between the style marks, got {content:?}"
         )));
     }
-    Ok((
-        METHOD_SKETCH_ADD_TEXT,
-        json!({
-            "anchor": anchor, "text": text.content, "height": height,
-            "formattingRuns": text.runs, "linkedFields": text.linked
-        }),
-    ))
+    let args = json!({
+        "anchor": anchor, "text": parsed.content, "height": height,
+        "formattingRuns": parsed.runs, "linkedFields": parsed.linked
+    });
+    Ok((METHOD_SKETCH_ADD_TEXT, args))
 }
 
 fn equation_curve(
@@ -206,18 +223,15 @@ fn equation_curve(
     let (x, y) = raw
         .split_once(';')
         .ok_or_else(|| recipe.refused(&format!("two equations \"x(t); y(t)\", got {raw:?}")))?;
-    Ok((
-        METHOD_SKETCH_ADD_ENTITY,
-        json!({
-            "kind": "equationCurve",
-            "variant": "parametric",
-            "xExpr": x.trim(),
-            "yExpr": y.trim(),
-            "t0": recipe.value("primary", sheet)?,
-            "t1": recipe.value("secondary", sheet)?,
-            "construction": recipe.construction,
-        }),
-    ))
+    let (t0, t1) = (
+        recipe.value("primary", sheet)?,
+        recipe.value("secondary", sheet)?,
+    );
+    let args = json!({
+        "kind": "equationCurve", "variant": "parametric", "xExpr": x.trim(),
+        "yExpr": y.trim(), "t0": t0, "t1": t1, "construction": recipe.construction,
+    });
+    Ok((METHOD_SKETCH_ADD_ENTITY, args))
 }
 
 /// The picked positions select the ends of the curves that the bridge connects.
@@ -226,21 +240,16 @@ fn bridge_curve(
     entities: &[ToolEntity],
 ) -> Result<ToolRequest, DomainError> {
     let [a, b] = entities else {
-        let expected = format!("two selected curves, got {}", entities.len());
-        return Err(recipe.refused(&expected));
+        return Err(recipe.refused(&format!("two selected curves, got {}", entities.len())));
     };
     let (Some(near_a), Some(near_b)) = (a.at, b.at) else {
         return Err(recipe.refused("the picked position on each curve"));
     };
-    Ok((
-        METHOD_SKETCH_ADD_ENTITY,
-        json!({
-            "kind": "bridgeCurve",
-            "entityRefs": [a.id.0, b.id.0],
-            "points": [near_a, near_b],
-            "construction": recipe.construction,
-        }),
-    ))
+    let args = json!({
+        "kind": "bridgeCurve", "entityRefs": [a.id.0, b.id.0],
+        "points": [near_a, near_b], "construction": recipe.construction,
+    });
+    Ok((METHOD_SKETCH_ADD_ENTITY, args))
 }
 
 /// The last selected entity is the mirror line.

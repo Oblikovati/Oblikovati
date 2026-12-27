@@ -28,28 +28,37 @@ pub(super) fn validate_equal_constraints(
     identities: &mut BTreeSet<SketchEntityId>,
 ) -> Result<(), String> {
     for equal in equal_constraints {
-        if equal.id.0 == 0 || !identities.insert(equal.id) {
-            return Err(format!(
-                "spatial equal constraint {:?}: expected a unique nonzero identity",
-                equal.id
-            ));
-        }
-        if equal.first_entity == equal.second_entity {
-            return Err(format!(
-                "spatial equal constraint {:?}: expected two distinct entities",
-                equal.id
-            ));
-        }
-        let both_lines =
-            line_ids.contains(&equal.first_entity) && line_ids.contains(&equal.second_entity);
-        let both_arcs =
-            arc_ids.contains(&equal.first_entity) && arc_ids.contains(&equal.second_entity);
-        if !both_lines && !both_arcs {
-            return Err(format!(
-                "spatial equal constraint {:?} ({:?}, {:?}): expected two lines or two arcs in the same sketch",
-                equal.id, equal.first_entity, equal.second_entity
-            ));
-        }
+        validate_one_equal(equal, line_ids, arc_ids, identities)?;
+    }
+    Ok(())
+}
+
+fn validate_one_equal(
+    equal: &SpatialSketchEqualConstraint,
+    line_ids: &BTreeSet<SketchEntityId>,
+    arc_ids: &BTreeSet<SketchEntityId>,
+    identities: &mut BTreeSet<SketchEntityId>,
+) -> Result<(), String> {
+    if equal.id.0 == 0 || !identities.insert(equal.id) {
+        return Err(format!(
+            "spatial equal constraint {:?}: expected a unique nonzero identity",
+            equal.id
+        ));
+    }
+    if equal.first_entity == equal.second_entity {
+        return Err(format!(
+            "spatial equal constraint {:?}: expected two distinct entities",
+            equal.id
+        ));
+    }
+    let both_lines =
+        line_ids.contains(&equal.first_entity) && line_ids.contains(&equal.second_entity);
+    let both_arcs = arc_ids.contains(&equal.first_entity) && arc_ids.contains(&equal.second_entity);
+    if !both_lines && !both_arcs {
+        return Err(format!(
+            "spatial equal constraint {:?} ({:?}, {:?}): expected two lines or two arcs in the same sketch",
+            equal.id, equal.first_entity, equal.second_entity
+        ));
     }
     Ok(())
 }
@@ -68,31 +77,25 @@ pub fn resize_segment_to_length(
             "3D equal: target length {target_len:?} must be finite and positive"
         ));
     }
-    let dir = [
+    let step = crate::vec3::scale(unit_segment_dir(seg_a, seg_b)?, target_len);
+    if anchor_end {
+        Ok((crate::vec3::sub(seg_b, step), seg_b))
+    } else {
+        Ok((seg_a, crate::vec3::add(seg_a, step)))
+    }
+}
+
+fn unit_segment_dir(seg_a: [f64; 3], seg_b: [f64; 3]) -> Result<[f64; 3], String> {
+    let d = [
         seg_b[0] - seg_a[0],
         seg_b[1] - seg_a[1],
         seg_b[2] - seg_a[2],
     ];
-    let len = (dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2]).sqrt();
+    let len = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
     if !len.is_finite() || len < crate::tolerances::DIRECTION_TOL {
         return Err("3D equal: moved line has degenerate length".into());
     }
-    let u = [dir[0] / len, dir[1] / len, dir[2] / len];
-    if anchor_end {
-        let new_a = [
-            seg_b[0] - u[0] * target_len,
-            seg_b[1] - u[1] * target_len,
-            seg_b[2] - u[2] * target_len,
-        ];
-        Ok((new_a, seg_b))
-    } else {
-        let new_b = [
-            seg_a[0] + u[0] * target_len,
-            seg_a[1] + u[1] * target_len,
-            seg_a[2] + u[2] * target_len,
-        ];
-        Ok((seg_a, new_b))
-    }
+    Ok([d[0] / len, d[1] / len, d[2] / len])
 }
 
 /// Resize a 3D circular arc around its center to `target_radius`, preserving plane normal,
@@ -109,43 +112,44 @@ pub fn resize_arc_to_radius(
             "3D equal: target radius {target_radius:?} must be finite and positive"
         ));
     }
-    let start_vec = [
+    let u = unit_radial_dir(center, start)?;
+    let (new_start, new_end) =
+        resized_arc_endpoints([center, u, arc.normal], arc.sweep_radians, target_radius);
+    Ok((
+        SpatialSketchArc {
+            radius: target_radius,
+            ..arc
+        },
+        new_start,
+        new_end,
+    ))
+}
+
+fn unit_radial_dir(center: [f64; 3], start: [f64; 3]) -> Result<[f64; 3], String> {
+    let d = [
         start[0] - center[0],
         start[1] - center[1],
         start[2] - center[2],
     ];
-    let old_r =
-        (start_vec[0] * start_vec[0] + start_vec[1] * start_vec[1] + start_vec[2] * start_vec[2])
-            .sqrt();
-    if !old_r.is_finite() || old_r < crate::tolerances::DIRECTION_TOL {
+    let r = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
+    if !r.is_finite() || r < crate::tolerances::DIRECTION_TOL {
         return Err("3D equal: arc start point coincides with center".into());
     }
-    let u = [
-        start_vec[0] / old_r,
-        start_vec[1] / old_r,
-        start_vec[2] / old_r,
-    ];
-    let n = arc.normal;
+    Ok([d[0] / r, d[1] / r, d[2] / r])
+}
+
+fn resized_arc_endpoints([c, u, n]: [[f64; 3]; 3], sweep: f64, r: f64) -> ([f64; 3], [f64; 3]) {
     let v = [
         n[1] * u[2] - n[2] * u[1],
         n[2] * u[0] - n[0] * u[2],
         n[0] * u[1] - n[1] * u[0],
     ];
-    let new_start = [
-        center[0] + u[0] * target_radius,
-        center[1] + u[1] * target_radius,
-        center[2] + u[2] * target_radius,
+    let (cs, sn) = (sweep.cos(), sweep.sin());
+    let s = [c[0] + u[0] * r, c[1] + u[1] * r, c[2] + u[2] * r];
+    let e = [
+        c[0] + r * (u[0] * cs + v[0] * sn),
+        c[1] + r * (u[1] * cs + v[1] * sn),
+        c[2] + r * (u[2] * cs + v[2] * sn),
     ];
-    let cos_s = arc.sweep_radians.cos();
-    let sin_s = arc.sweep_radians.sin();
-    let new_end = [
-        center[0] + target_radius * (u[0] * cos_s + v[0] * sin_s),
-        center[1] + target_radius * (u[1] * cos_s + v[1] * sin_s),
-        center[2] + target_radius * (u[2] * cos_s + v[2] * sin_s),
-    ];
-    let updated = SpatialSketchArc {
-        radius: target_radius,
-        ..arc
-    };
-    Ok((updated, new_start, new_end))
+    (s, e)
 }

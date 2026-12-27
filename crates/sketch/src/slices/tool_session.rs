@@ -85,7 +85,6 @@ impl SketchInteractiveTool {
             return self.add_arc_end(&point);
         }
         if self.recipe.points.is_empty() {
-            // This pick starts a new chain; the segments of the last one are in the sketch.
             self.recipe.chain.clear();
         }
         let point = self.with_typed_sizes(point);
@@ -358,10 +357,7 @@ impl InteractiveTool for SketchInteractiveTool {
         if let (CHAIN, PanelValue::Selection(corners)) = (field_id, &value) {
             return self.continue_chain(corners.clone());
         }
-        let is_field = fields_for(self.kind())
-            .iter()
-            .any(|field| field.id == field_id);
-        if !is_field && !panel_has_control(&self.panel_spec(), field_id) {
+        if !has_panel_field(self, field_id) {
             return self.reject(format_args!(
                 "expected a field of this tool, got {field_id:?}"
             ));
@@ -419,4 +415,11 @@ impl InteractiveTool for SketchInteractiveTool {
             message: format!("Cancelled {}", meta_for(self.kind()).label),
         }
     }
+}
+
+fn has_panel_field(tool: &SketchInteractiveTool, field_id: &str) -> bool {
+    fields_for(tool.kind())
+        .iter()
+        .any(|field| field.id == field_id)
+        || panel_has_control(&tool.panel_spec(), field_id)
 }

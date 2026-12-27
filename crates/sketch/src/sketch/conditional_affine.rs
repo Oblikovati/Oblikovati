@@ -107,63 +107,6 @@ impl ConditionalSketchAffineOptimum {
     pub fn residual_upper(&self) -> f64 {
         self.certificate.residual_upper()
     }
-    /// Verify stored binary64 rounded coordinates and sketch equation residuals against `tolerance`.
-    /// Example: `optimum.verify_rounded(&sketch, &parameters, 1e-10)?`.
-    pub fn verify_rounded(
-        &self,
-        sketch: &Sketch2D,
-        parameters: &ParameterCollection<u64>,
-        tolerance: f64,
-    ) -> Result<CertifiedRoundedSketchOptimum, SketchAffineError> {
-        let coordinate_error_upper = self.certificate.coordinate_error_upper();
-        let residual_upper = self.certificate.residual_upper();
-        let rounded = self
-            .certificate
-            .verify_rounded_tolerance(tolerance)
-            .map_err(|error| match error {
-                AffinePreferenceError::Verification(_) => SketchAffineError::ToleranceExceeded {
-                    coordinate_error_upper,
-                    residual_upper,
-                    tolerance,
-                },
-                other => SketchAffineError::Solve(other),
-            })?;
-        verify_rounded_in_domain(&self.system.bounds, &rounded)?;
-        verify_projected_anchors(&self.system.projected_anchors, &rounded, tolerance)?;
-        let point_box: Vec<_> = rounded.iter().map(|&v| [v, v]).collect();
-        let rows = sketch
-            .interval_equations_with_targets(parameters, &point_box, &self.system.targets)
-            .map_err(SketchAffineError::Interval)?;
-        let mut sketch_residual_upper = 0.0_f64;
-        for row in &rows {
-            let bound = row.value[0].abs().max(row.value[1].abs());
-            if !bound.is_finite() {
-                return Err(SketchAffineError::Arithmetic(format!(
-                    "rounded sketch residual {:?}/{}: expected finite interval",
-                    row.relation, row.equation
-                )));
-            }
-            sketch_residual_upper = sketch_residual_upper.max(bound);
-        }
-        if sketch_residual_upper > tolerance {
-            return Err(SketchAffineError::ToleranceExceeded {
-                coordinate_error_upper,
-                residual_upper: residual_upper.max(sketch_residual_upper),
-                tolerance,
-            });
-        }
-        let candidate = sketch
-            .candidate_values(&rounded)
-            .map_err(|e| SketchAffineError::Input(e.to_string()))?;
-        Ok(CertifiedRoundedSketchOptimum {
-            candidate,
-            certificate: self.clone(),
-            coordinate_error_upper,
-            residual_upper,
-            sketch_residual_upper,
-            tolerance,
-        })
-    }
 }
 
 /// Verified rounded binary64 sketch geometry backed by an exact affine optimum certificate.
@@ -177,47 +120,12 @@ pub struct CertifiedRoundedSketchOptimum {
     tolerance: f64,
 }
 
-fn verify_rounded_in_domain(bounds: &[[f64; 2]], rounded: &[f64]) -> Result<(), SketchAffineError> {
-    for (index, (domain, &value)) in bounds.iter().zip(rounded).enumerate() {
-        if !value.is_finite() || value < domain[0] || value > domain[1] {
-            return Err(SketchAffineError::OutsideDomain {
-                index,
-                output: [value, value],
-                domain: *domain,
-            });
-        }
-    }
-    Ok(())
-}
-
-fn verify_projected_anchors(
-    anchors: &[(usize, f64)],
-    rounded: &[f64],
-    tolerance: f64,
-) -> Result<(), SketchAffineError> {
-    for &(col, expected) in anchors {
-        let error = (rounded[col] - expected).abs();
-        if !error.is_finite() || error > tolerance {
-            return Err(SketchAffineError::ToleranceExceeded {
-                coordinate_error_upper: error,
-                residual_upper: error,
-                tolerance,
-            });
-        }
-    }
-    Ok(())
-}
-
 fn check_domain(
     bounds: &[[f64; 2]],
     coordinates: &[CertifiedCoordinate],
 ) -> Result<(), SketchAffineError> {
     if bounds.len() != coordinates.len() {
-        return Err(SketchAffineError::Input(format!(
-            "affine optimum has {} coordinates and {} domain intervals: expected equal lengths",
-            coordinates.len(),
-            bounds.len()
-        )));
+        return Err(domain_length_mismatch(coordinates.len(), bounds.len()));
     }
     for (index, (domain, coordinate)) in bounds.iter().zip(coordinates).enumerate() {
         let output = coordinate.bounds();
@@ -230,6 +138,12 @@ fn check_domain(
         }
     }
     Ok(())
+}
+
+fn domain_length_mismatch(coords: usize, bounds: usize) -> SketchAffineError {
+    SketchAffineError::Input(format!(
+        "affine optimum has {coords} coordinates and {bounds} domain intervals: expected equal lengths"
+    ))
 }
 
 /// Failure to derive conditional rows; example: `SketchAffineError::Input(message)`.
@@ -262,23 +176,7 @@ impl fmt::Display for SketchAffineError {
             Self::Input(message) | Self::Arithmetic(message) => out.write_str(message),
             Self::Interval(error) => write!(out, "sketch affine interval: {error}"),
             Self::Solve(error) => write!(out, "sketch affine optimum: {error}"),
-            Self::OutsideDomain {
-                index,
-                output,
-                domain,
-            } => write!(
-                out,
-                "affine optimum coordinate {index} {output:?}: expected enclosure inside domain {domain:?}"
-            ),
-            Self::Indeterminate {
-                relation,
-                equation,
-                field,
-                bounds,
-            } => write!(
-                out,
-                "affine row {relation:?}/{equation} {field} {bounds:?}: expected one finite binary64 value"
-            ),
+            Self::OutsideDomain { .. } | Self::Indeterminate { .. } => self.fmt_domain_error(out),
             Self::ToleranceExceeded {
                 coordinate_error_upper,
                 residual_upper,
@@ -290,7 +188,41 @@ impl fmt::Display for SketchAffineError {
         }
     }
 }
+impl SketchAffineError {
+    fn fmt_domain_error(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::OutsideDomain {
+                index,
+                output,
+                domain,
+            } => write!(
+                out,
+                "affine optimum coordinate {index} {output:?}: expected enclosure inside domain {domain:?}"
+            ),
+            Self::Indeterminate { .. } => self.fmt_indeterminate(out),
+            _ => Ok(()),
+        }
+    }
+
+    fn fmt_indeterminate(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if let Self::Indeterminate {
+            relation,
+            equation,
+            field,
+            bounds,
+        } = self
+        {
+            return write!(
+                out,
+                "affine row {relation:?}/{equation} {field} {bounds:?}: expected one finite binary64 value"
+            );
+        }
+        Ok(())
+    }
+}
 impl Error for SketchAffineError {}
+
+type DerivedAffineRows = (Vec<Vec<f64>>, Vec<f64>, Vec<(SketchRelationId, usize)>);
 
 impl Sketch2D {
     /// Derive local rows from interval equations over a finite box.
@@ -316,6 +248,33 @@ impl Sketch2D {
         targets: &[SketchIntervalTarget],
         projected_anchors: &[SketchPoint2D],
     ) -> Result<ConditionalSketchAffineSystem, SketchAffineError> {
+        let (mut coefficients, mut right_hand_side, relations) =
+            self.derive_affine_rows(parameters, bounds, anchor, targets)?;
+        let projected = append_projected_anchor_rows(
+            self,
+            projected_anchors,
+            anchor.len(),
+            &mut coefficients,
+            &mut right_hand_side,
+        )?;
+        Ok(build_affine_system(
+            coefficients,
+            right_hand_side,
+            relations,
+            bounds,
+            anchor,
+            targets,
+            projected,
+        ))
+    }
+
+    fn derive_affine_rows(
+        &self,
+        parameters: &ParameterCollection<u64>,
+        bounds: &[[f64; 2]],
+        anchor: &[f64],
+        targets: &[SketchIntervalTarget],
+    ) -> Result<DerivedAffineRows, SketchAffineError> {
         validate_anchor(bounds, anchor)?;
         let domain = self
             .interval_equations_with_targets(parameters, bounds, targets)
@@ -324,24 +283,27 @@ impl Sketch2D {
         let at_anchor = self
             .interval_equations_with_targets(parameters, &point, targets)
             .map_err(SketchAffineError::Interval)?;
-        let (mut coefficients, mut right_hand_side, relations) =
-            rows::derive(&domain, &at_anchor, anchor)?;
-        let anchored_cols = append_projected_anchor_rows(
-            self,
-            projected_anchors,
-            anchor.len(),
-            &mut coefficients,
-            &mut right_hand_side,
-        )?;
-        Ok(ConditionalSketchAffineSystem {
-            coefficients,
-            right_hand_side,
-            relations,
-            bounds: bounds.to_vec(),
-            anchor: anchor.to_vec(),
-            targets: targets.to_vec(),
-            projected_anchors: anchored_cols,
-        })
+        rows::derive(&domain, &at_anchor, anchor)
+    }
+}
+
+fn build_affine_system(
+    coefficients: Vec<Vec<f64>>,
+    right_hand_side: Vec<f64>,
+    relations: Vec<(SketchRelationId, usize)>,
+    bounds: &[[f64; 2]],
+    anchor: &[f64],
+    targets: &[SketchIntervalTarget],
+    projected_anchors: Vec<(usize, f64)>,
+) -> ConditionalSketchAffineSystem {
+    ConditionalSketchAffineSystem {
+        coefficients,
+        right_hand_side,
+        relations,
+        bounds: bounds.to_vec(),
+        anchor: anchor.to_vec(),
+        targets: targets.to_vec(),
+        projected_anchors,
     }
 }
 
@@ -355,31 +317,57 @@ fn append_projected_anchor_rows(
     let mut seen = BTreeSet::new();
     let mut pinned = Vec::with_capacity(projected_anchors.len() * 2);
     for anchor in projected_anchors {
-        if !seen.insert(anchor.id) || !anchor.position.iter().all(|value| value.is_finite()) {
-            return Err(SketchAffineError::Input(format!(
-                "projected anchor {anchor:?}: expected a unique point with finite coordinates"
-            )));
-        }
-        let index = sketch
-            .points()
-            .iter()
-            .position(|point| point.id == anchor.id)
-            .ok_or_else(|| {
-                SketchAffineError::Input(format!(
-                    "projected anchor {:?}: expected an owned point",
-                    anchor.id
-                ))
-            })?;
-        for (axis, value) in anchor.position.into_iter().enumerate() {
-            let col = index * 2 + axis;
-            let mut row = vec![0.0; columns];
-            row[col] = 1.0;
-            coefficients.push(row);
-            right_hand_side.push(value);
-            pinned.push((col, value));
-        }
+        let index = validated_projected_anchor_index(sketch, anchor, &mut seen)?;
+        push_pinned_anchor(
+            index,
+            anchor.position,
+            columns,
+            coefficients,
+            right_hand_side,
+            &mut pinned,
+        );
     }
     Ok(pinned)
+}
+
+fn push_pinned_anchor(
+    index: usize,
+    position: [f64; 2],
+    columns: usize,
+    coefficients: &mut Vec<Vec<f64>>,
+    right_hand_side: &mut Vec<f64>,
+    pinned: &mut Vec<(usize, f64)>,
+) {
+    for (axis, value) in position.into_iter().enumerate() {
+        let col = index * 2 + axis;
+        let mut row = vec![0.0; columns];
+        row[col] = 1.0;
+        coefficients.push(row);
+        right_hand_side.push(value);
+        pinned.push((col, value));
+    }
+}
+
+fn validated_projected_anchor_index(
+    sketch: &Sketch2D,
+    anchor: &SketchPoint2D,
+    seen: &mut BTreeSet<super::SketchEntityId>,
+) -> Result<usize, SketchAffineError> {
+    if !seen.insert(anchor.id) || !anchor.position.iter().all(|value| value.is_finite()) {
+        return Err(SketchAffineError::Input(format!(
+            "projected anchor {anchor:?}: expected a unique point with finite coordinates"
+        )));
+    }
+    sketch
+        .points()
+        .iter()
+        .position(|p| p.id == anchor.id)
+        .ok_or_else(|| {
+            SketchAffineError::Input(format!(
+                "projected anchor {:?}: expected an owned point",
+                anchor.id
+            ))
+        })
 }
 
 fn validate_anchor(bounds: &[[f64; 2]], anchor: &[f64]) -> Result<(), SketchAffineError> {

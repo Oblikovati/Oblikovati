@@ -6,7 +6,7 @@ use super::{
 /// Latest planar schema: v2 records order, v3 construction roles, v4 line axis roles, v5 dimension placements, v6 drive settings, v7 analytic ellipses, v8 ground anchors, v9 ellipse minor-radius dimensions, v10 parent and offset splines, v11 offset dimensions, v12 defining-point ownership, v13 point direction dimensions, v14 structural pattern point and radius links, v15 parameter-driven pattern offsets, v16 rectangular pattern records, v17 spline handles, v18 signed offset sources, v19 structural relation owners, v20 branch-preserving corner setbacks, v21 entity formats, v22 authored text, v23 linked text fields, v24 circular pattern records.
 pub const SKETCH_RECIPE_VERSION: u32 = 26;
 /// Owned authored values; no numerical workspace, derived topology or system equations.
-#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SketchRecipe {
     pub version: u32,
@@ -65,40 +65,41 @@ impl Sketch2D {
     /// Capture authored values in stable order; example: `let recipe = sketch.recipe();`.
     pub fn recipe(&self) -> SketchRecipe {
         let mut recipe = self.geometry_recipe();
-        self.capture_recipe_schema(&mut recipe);
-        self.capture_dimension_settings_schema(&mut recipe);
-        self.capture_ellipse_schema(&mut recipe);
-        self.capture_ground_schema(&mut recipe);
-        self.capture_ellipse_dimension_schema(&mut recipe);
-        self.capture_spline_schema(&mut recipe);
-        self.capture_point_ownership_schema(&mut recipe);
-        self.capture_point_angle_schema(&mut recipe);
-        self.capture_pattern_point_links(&mut recipe);
-        self.capture_pattern_offsets(&mut recipe);
-        self.capture_rectangular_patterns(&mut recipe);
+        self.capture_base_schemas(&mut recipe);
+        self.capture_extended_schemas(&mut recipe);
+        recipe
+    }
+    fn capture_base_schemas(&self, recipe: &mut SketchRecipe) {
+        self.capture_recipe_schema(recipe);
+        self.capture_dimension_settings_schema(recipe);
+        self.capture_ellipse_schema(recipe);
+        self.capture_ground_schema(recipe);
+        self.capture_ellipse_dimension_schema(recipe);
+        self.capture_spline_schema(recipe);
+        self.capture_point_ownership_schema(recipe);
+        self.capture_point_angle_schema(recipe);
+        self.capture_pattern_point_links(recipe);
+        self.capture_pattern_offsets(recipe);
+        self.capture_rectangular_patterns(recipe);
+    }
+    fn capture_extended_schemas(&self, recipe: &mut SketchRecipe) {
         if !self.spline_handles.is_empty() {
-            self.capture_point_ownership_metadata(&mut recipe);
+            self.capture_point_ownership_metadata(recipe);
             recipe.version = 17;
         }
-        if recipe.constraints.iter().any(|c| {
-            matches!(
-                c.relation,
-                super::PlanarConstraint::OffsetSplineDistance { signed: true, .. }
-            )
-        }) {
-            self.capture_point_ownership_metadata(&mut recipe);
+        if has_signed_offset_spline(recipe) {
+            self.capture_point_ownership_metadata(recipe);
             recipe.version = 18;
         }
-        self.capture_owned_relations(&mut recipe);
-        if has_corner_setback(&recipe) {
+        self.capture_owned_relations(recipe);
+        if has_corner_setback(recipe) {
             recipe.version = 20;
         }
-        self.capture_entity_formats(&mut recipe);
-        self.capture_text_recipe(&mut recipe);
-        self.capture_circular_patterns(&mut recipe);
-        self.capture_equation_curve_recipe(&mut recipe);
-        self.capture_text_fonts(&mut recipe);
-        recipe
+        self.capture_entity_formats(recipe);
+        self.capture_text_recipe(recipe);
+        self.capture_circular_patterns(recipe);
+        self.capture_equation_curve_recipe(recipe);
+        self.capture_text_fonts(recipe);
     }
     fn capture_point_angle_schema(&self, recipe: &mut SketchRecipe) {
         if !has_point_angle(recipe) {
@@ -114,29 +115,15 @@ impl Sketch2D {
             lines: self.lines.clone(),
             circles: self.circles.clone(),
             arcs: self.arcs.clone(),
-            ellipses: None,
-            splines: None,
-            offset_splines: None,
-            spline_handles: None,
-            texts: None,
-            font_files: None,
-            equation_curves: None,
-            defining_points: None,
             constraints: self.constraints.clone(),
-            owned_relations: None,
-            pattern_point_links: None,
-            pattern_offsets: None,
-            rectangular_patterns: None,
-            circular_patterns: None,
-            pattern_radius_links: None,
             entity_order: self.saved_entity_order(),
             construction_curves: self.saved_construction_curves(),
             center_points: self.saved_center_points(),
             centerlines: self.saved_centerlines(),
-            entity_formats: None,
             dimension_placements: self.saved_dimension_placements(),
             reference_dimensions: self.saved_reference_dimensions(),
             dimension_limits: self.saved_dimension_limits(),
+            ..SketchRecipe::default()
         }
     }
     pub(super) fn capture_dimension_schema_metadata(&self, recipe: &mut SketchRecipe) {
@@ -169,40 +156,36 @@ impl Sketch2D {
     }
     /// Restore into a fresh owner after validation; example: `let sketch = Sketch2D::from_recipe(&recipe)?;`.
     pub fn from_recipe(recipe: &SketchRecipe) -> Result<Self, SketchError> {
-        require_recipe_version(recipe.version)?;
-        if recipe.version < 20 && has_corner_setback(recipe) {
-            return Err(SketchError::Definition(format!(
-                "corner setback recipe version {}: expected version 20",
-                recipe.version
-            )));
-        }
-        require_point_angle_schema(recipe)?;
-        super::point_ownership::require_point_ownership_schema(recipe)?;
-        super::spline::require_spline_schema(recipe)?;
+        validate_recipe_schemas(recipe)?;
         let mut sketch = Self::default();
-        super::ground_constraint::require_ground_schema(recipe)?;
-        sketch.restore_geometry(recipe)?;
-        sketch.restore_ellipses(recipe)?;
-        sketch.restore_point_ownership(recipe)?;
-        sketch.restore_splines(recipe)?;
-        sketch.restore_text_recipe(recipe)?;
-        sketch.restore_equation_curve_recipe(recipe.equation_curves.clone())?;
-        sketch.restore_entity_order(recipe)?;
-        sketch.restore_construction_curves(recipe)?;
-        sketch.restore_centerlines(recipe)?;
-        sketch.restore_center_points(recipe)?;
-        sketch.restore_entity_formats(recipe)?;
-        for constraint in &recipe.constraints {
-            sketch.add_constraint(constraint.id, constraint.relation.clone())?;
-        }
-        sketch.restore_owned_relations(recipe)?;
-        sketch.restore_pattern_point_links(recipe)?;
-        sketch.restore_pattern_offsets(recipe)?;
-        sketch.restore_rectangular_patterns(recipe)?;
-        sketch.restore_circular_patterns(recipe)?;
-        sketch.restore_dimension_placements(recipe)?;
-        sketch.restore_dimension_settings(recipe)?;
+        sketch.restore_recipe_entities(recipe)?;
+        sketch.restore_recipe_relations(recipe)?;
         Ok(sketch)
+    }
+    fn restore_recipe_entities(&mut self, recipe: &SketchRecipe) -> Result<(), SketchError> {
+        self.restore_geometry(recipe)?;
+        self.restore_ellipses(recipe)?;
+        self.restore_point_ownership(recipe)?;
+        self.restore_splines(recipe)?;
+        self.restore_text_recipe(recipe)?;
+        self.restore_equation_curve_recipe(recipe.equation_curves.clone())?;
+        self.restore_entity_order(recipe)?;
+        self.restore_construction_curves(recipe)?;
+        self.restore_centerlines(recipe)?;
+        self.restore_center_points(recipe)?;
+        self.restore_entity_formats(recipe)
+    }
+    fn restore_recipe_relations(&mut self, recipe: &SketchRecipe) -> Result<(), SketchError> {
+        for constraint in &recipe.constraints {
+            self.add_constraint(constraint.id, constraint.relation.clone())?;
+        }
+        self.restore_owned_relations(recipe)?;
+        self.restore_pattern_point_links(recipe)?;
+        self.restore_pattern_offsets(recipe)?;
+        self.restore_rectangular_patterns(recipe)?;
+        self.restore_circular_patterns(recipe)?;
+        self.restore_dimension_placements(recipe)?;
+        self.restore_dimension_settings(recipe)
     }
     fn restore_geometry(&mut self, recipe: &SketchRecipe) -> Result<(), SketchError> {
         for point in &recipe.points {
@@ -227,6 +210,29 @@ impl Sketch2D {
         }
         Ok(())
     }
+}
+
+fn validate_recipe_schemas(recipe: &SketchRecipe) -> Result<(), SketchError> {
+    require_recipe_version(recipe.version)?;
+    if recipe.version < 20 && has_corner_setback(recipe) {
+        return Err(SketchError::Definition(format!(
+            "corner setback recipe version {}: expected version 20",
+            recipe.version
+        )));
+    }
+    require_point_angle_schema(recipe)?;
+    super::point_ownership::require_point_ownership_schema(recipe)?;
+    super::spline::require_spline_schema(recipe)?;
+    super::ground_constraint::require_ground_schema(recipe)
+}
+
+fn has_signed_offset_spline(recipe: &SketchRecipe) -> bool {
+    recipe.constraints.iter().any(|c| {
+        matches!(
+            c.relation,
+            super::PlanarConstraint::OffsetSplineDistance { signed: true, .. }
+        )
+    })
 }
 
 fn require_recipe_version(version: u32) -> Result<(), SketchError> {

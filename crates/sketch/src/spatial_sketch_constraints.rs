@@ -86,23 +86,29 @@ pub(super) fn segment_reference_frame(
     ref_b: [f64; 3],
     label: &str,
 ) -> Result<SegmentReferenceFrame, String> {
-    let ref_dir = crate::vec3::sub(ref_b, ref_a);
-    let ref_len = crate::vec3::norm(ref_dir);
-    if !ref_len.is_finite() || ref_len < crate::tolerances::DIRECTION_TOL {
-        return Err(format!("{label}: reference line has degenerate length"));
-    }
+    let (ref_dir, ref_len) = segment_dir_and_len(ref_a, ref_b, label, "reference line")?;
+    let (seg_dir, seg_len) = segment_dir_and_len(seg_a, seg_b, label, "moved line")?;
     let u = crate::vec3::scale(ref_dir, 1.0 / ref_len);
-    let seg_dir = crate::vec3::sub(seg_b, seg_a);
-    let seg_len = crate::vec3::norm(seg_dir);
-    if !seg_len.is_finite() || seg_len < crate::tolerances::DIRECTION_TOL {
-        return Err(format!("{label}: moved line has degenerate length"));
-    }
     let mid = [
-        (seg_a[0] + seg_b[0]) * 0.5,
-        (seg_a[1] + seg_b[1]) * 0.5,
-        (seg_a[2] + seg_b[2]) * 0.5,
+        0.5 * (seg_a[0] + seg_b[0]),
+        0.5 * (seg_a[1] + seg_b[1]),
+        0.5 * (seg_a[2] + seg_b[2]),
     ];
     Ok((u, seg_dir, seg_len, mid))
+}
+
+fn segment_dir_and_len(
+    a: [f64; 3],
+    b: [f64; 3],
+    label: &str,
+    role: &str,
+) -> Result<([f64; 3], f64), String> {
+    let dir = crate::vec3::sub(b, a);
+    let len = crate::vec3::norm(dir);
+    if !len.is_finite() || len < crate::tolerances::DIRECTION_TOL {
+        return Err(format!("{label}: {role} has degenerate length"));
+    }
+    Ok((dir, len))
 }
 
 /// Align segment `seg_a..seg_b` onto the infinite supporting line through `ref_a..ref_b`,
@@ -116,29 +122,23 @@ pub fn align_segment_colinear_to_line(
 ) -> Result<([f64; 3], [f64; 3]), String> {
     let (u, seg_dir, seg_len, mid) =
         segment_reference_frame(seg_a, seg_b, ref_a, ref_b, "3D colinear")?;
-    let rel_mid = crate::vec3::sub(mid, ref_a);
-    let t_mid = crate::vec3::dot(rel_mid, u);
+    let t_mid = crate::vec3::dot(crate::vec3::sub(mid, ref_a), u);
     if !t_mid.is_finite() {
         return Err("3D colinear: non-finite midpoint projection".into());
     }
-    let dot = seg_dir[0] * u[0] + seg_dir[1] * u[1] + seg_dir[2] * u[2];
-    let sign = if dot < -crate::tolerances::DIRECTION_TOL {
+    let half = oriented_half_len(seg_dir, u, seg_len);
+    let a = crate::vec3::add(ref_a, crate::vec3::scale(u, t_mid - half));
+    let b = crate::vec3::add(ref_a, crate::vec3::scale(u, t_mid + half));
+    Ok((a, b))
+}
+
+pub(super) fn oriented_half_len(seg_dir: [f64; 3], u: [f64; 3], seg_len: f64) -> f64 {
+    let sign = if crate::vec3::dot(seg_dir, u) < -crate::tolerances::DIRECTION_TOL {
         -1.0
     } else {
         1.0
     };
-    let half = 0.5 * sign * seg_len;
-    let new_a = [
-        ref_a[0] + u[0] * (t_mid - half),
-        ref_a[1] + u[1] * (t_mid - half),
-        ref_a[2] + u[2] * (t_mid - half),
-    ];
-    let new_b = [
-        ref_a[0] + u[0] * (t_mid + half),
-        ref_a[1] + u[1] * (t_mid + half),
-        ref_a[2] + u[2] * (t_mid + half),
-    ];
-    Ok((new_a, new_b))
+    0.5 * sign * seg_len
 }
 
 /// Orthogonally project a 3D point onto the infinite supporting line through `line_a` and `line_b`.
@@ -148,29 +148,16 @@ pub fn project_point_onto_supporting_line(
     line_a: [f64; 3],
     line_b: [f64; 3],
 ) -> Result<[f64; 3], String> {
-    let dir = [
-        line_b[0] - line_a[0],
-        line_b[1] - line_a[1],
-        line_b[2] - line_a[2],
-    ];
-    let len_sq = dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2];
+    let dir = crate::vec3::sub(line_b, line_a);
+    let len_sq = crate::vec3::dot(dir, dir);
     if !len_sq.is_finite() || len_sq < crate::tolerances::SQUARED_LENGTH_TOL {
         return Err("3D coincident: supporting line has degenerate length".into());
     }
-    let rel = [
-        point[0] - line_a[0],
-        point[1] - line_a[1],
-        point[2] - line_a[2],
-    ];
-    let t = (rel[0] * dir[0] + rel[1] * dir[1] + rel[2] * dir[2]) / len_sq;
+    let t = crate::vec3::dot(crate::vec3::sub(point, line_a), dir) / len_sq;
     if !t.is_finite() {
         return Err("3D coincident: non-finite projection parameter".into());
     }
-    Ok([
-        line_a[0] + dir[0] * t,
-        line_a[1] + dir[1] * t,
-        line_a[2] + dir[2] * t,
-    ])
+    Ok(crate::vec3::add(line_a, crate::vec3::scale(dir, t)))
 }
 
 /// A 3D axis-alignment constraint inferred on a spatial sketch line (parallel to X, Y, or Z).
@@ -258,37 +245,85 @@ pub(super) fn validate_constraints(
     arc_ids: &BTreeSet<SketchEntityId>,
     identities: &mut BTreeSet<SketchEntityId>,
 ) -> Result<(), String> {
-    for constraint in constraints {
-        if constraint.id.0 == 0 || !identities.insert(constraint.id) {
-            return Err(format!(
-                "spatial constraint {:?}: expected a unique nonzero identity",
-                constraint.id
-            ));
-        }
-        if !point_ids.contains(&constraint.point) {
-            return Err(format!(
-                "spatial constraint {:?} point {:?}: expected a point in the same sketch",
-                constraint.id, constraint.point
-            ));
-        }
-        let target_is_line = line_ids.contains(&constraint.curve);
-        let target_is_other_point =
-            point_ids.contains(&constraint.curve) && constraint.curve != constraint.point;
-        let target_is_external = constraint.external_sketch.is_some() && constraint.curve.0 != 0;
-        if !target_is_line && !target_is_other_point && !target_is_external {
-            return Err(format!(
-                "spatial constraint {:?} target {:?}: expected a line, distinct point, or external sketch point",
-                constraint.id, constraint.curve
-            ));
-        }
+    validate_coincident_constraints(constraints, point_ids, line_ids, identities)?;
+    validate_axis_and_fix_constraints(
+        axis_constraints,
+        fix_constraints,
+        point_ids,
+        line_ids,
+        arc_ids,
+        identities,
+    )?;
+    validate_colinear_and_length(colinear_constraints, annotations, line_ids, identities)?;
+    validate_radius_annotations(radius_annotations, arc_ids, identities)
+}
+
+fn require_unique_id(
+    kind: &str,
+    id: SketchEntityId,
+    ids: &mut BTreeSet<SketchEntityId>,
+) -> Result<(), String> {
+    if id.0 == 0 || !ids.insert(id) {
+        return Err(format!("{kind} {id:?}: expected a unique nonzero identity"));
     }
+    Ok(())
+}
+
+fn validate_coincident_constraints(
+    constraints: &[SpatialSketchCoincident],
+    point_ids: &BTreeSet<SketchEntityId>,
+    line_ids: &BTreeSet<SketchEntityId>,
+    identities: &mut BTreeSet<SketchEntityId>,
+) -> Result<(), String> {
+    for c in constraints {
+        require_unique_id("spatial constraint", c.id, identities)?;
+        validate_one_coincident(c, point_ids, line_ids)?;
+    }
+    Ok(())
+}
+
+fn validate_one_coincident(
+    c: &SpatialSketchCoincident,
+    point_ids: &BTreeSet<SketchEntityId>,
+    line_ids: &BTreeSet<SketchEntityId>,
+) -> Result<(), String> {
+    if !point_ids.contains(&c.point) {
+        return Err(format!(
+            "spatial constraint {:?} point {:?}: expected a point in the same sketch",
+            c.id, c.point
+        ));
+    }
+    let ok = line_ids.contains(&c.curve)
+        || (point_ids.contains(&c.curve) && c.curve != c.point)
+        || (c.external_sketch.is_some() && c.curve.0 != 0);
+    if !ok {
+        return Err(format!(
+            "spatial constraint {:?} target {:?}: expected a line, distinct point, or external sketch point",
+            c.id, c.curve
+        ));
+    }
+    Ok(())
+}
+
+fn validate_axis_and_fix_constraints(
+    axis_constraints: &[SpatialSketchAxisConstraint],
+    fix_constraints: &[SpatialSketchFixConstraint],
+    point_ids: &BTreeSet<SketchEntityId>,
+    line_ids: &BTreeSet<SketchEntityId>,
+    arc_ids: &BTreeSet<SketchEntityId>,
+    identities: &mut BTreeSet<SketchEntityId>,
+) -> Result<(), String> {
+    validate_axis_constraints(axis_constraints, line_ids, identities)?;
+    validate_fix_constraints(fix_constraints, point_ids, line_ids, arc_ids, identities)
+}
+
+fn validate_axis_constraints(
+    axis_constraints: &[SpatialSketchAxisConstraint],
+    line_ids: &BTreeSet<SketchEntityId>,
+    identities: &mut BTreeSet<SketchEntityId>,
+) -> Result<(), String> {
     for axis in axis_constraints {
-        if axis.id.0 == 0 || !identities.insert(axis.id) {
-            return Err(format!(
-                "spatial axis constraint {:?}: expected a unique nonzero identity",
-                axis.id
-            ));
-        }
+        require_unique_id("spatial axis constraint", axis.id, identities)?;
         if !line_ids.contains(&axis.line) {
             return Err(format!(
                 "spatial axis constraint {:?} line {:?}: expected a line in the same sketch",
@@ -296,79 +331,115 @@ pub(super) fn validate_constraints(
             ));
         }
     }
+    Ok(())
+}
+
+fn validate_fix_constraints(
+    fix_constraints: &[SpatialSketchFixConstraint],
+    point_ids: &BTreeSet<SketchEntityId>,
+    line_ids: &BTreeSet<SketchEntityId>,
+    arc_ids: &BTreeSet<SketchEntityId>,
+    identities: &mut BTreeSet<SketchEntityId>,
+) -> Result<(), String> {
     for fix in fix_constraints {
-        if fix.id.0 == 0 || !identities.insert(fix.id) {
-            return Err(format!(
-                "spatial fix constraint {:?}: expected a unique nonzero identity",
-                fix.id
-            ));
-        }
-        if !line_ids.contains(&fix.entity)
-            && !point_ids.contains(&fix.entity)
-            && !arc_ids.contains(&fix.entity)
-        {
+        require_unique_id("spatial fix constraint", fix.id, identities)?;
+        let known = line_ids.contains(&fix.entity)
+            || point_ids.contains(&fix.entity)
+            || arc_ids.contains(&fix.entity);
+        if !known {
             return Err(format!(
                 "spatial fix constraint {:?} entity {:?}: expected a point, line, or arc in the same sketch",
                 fix.id, fix.entity
             ));
         }
     }
-    for colinear in colinear_constraints {
-        if colinear.id.0 == 0 || !identities.insert(colinear.id) {
-            return Err(format!(
-                "spatial colinear constraint {:?}: expected a unique nonzero identity",
-                colinear.id
-            ));
-        }
-        if !line_ids.contains(&colinear.first_line)
-            || !line_ids.contains(&colinear.second_line)
-            || colinear.first_line == colinear.second_line
+    Ok(())
+}
+
+fn validate_colinear_and_length(
+    colinear_constraints: &[SpatialSketchColinearConstraint],
+    annotations: &[SpatialSketchLengthAnnotation],
+    line_ids: &BTreeSet<SketchEntityId>,
+    identities: &mut BTreeSet<SketchEntityId>,
+) -> Result<(), String> {
+    validate_colinear_constraints(colinear_constraints, line_ids, identities)?;
+    validate_length_annotations(annotations, line_ids)
+}
+
+fn validate_colinear_constraints(
+    colinear_constraints: &[SpatialSketchColinearConstraint],
+    line_ids: &BTreeSet<SketchEntityId>,
+    identities: &mut BTreeSet<SketchEntityId>,
+) -> Result<(), String> {
+    for c in colinear_constraints {
+        require_unique_id("spatial colinear constraint", c.id, identities)?;
+        if !line_ids.contains(&c.first_line)
+            || !line_ids.contains(&c.second_line)
+            || c.first_line == c.second_line
         {
             return Err(format!(
                 "spatial colinear constraint {:?} ({:?}, {:?}): expected two distinct lines in the same sketch",
-                colinear.id, colinear.first_line, colinear.second_line
+                c.id, c.first_line, c.second_line
             ));
         }
     }
-    for annotation in annotations {
-        if !line_ids.contains(&annotation.line) {
+    Ok(())
+}
+
+fn validate_length_annotations(
+    annotations: &[SpatialSketchLengthAnnotation],
+    line_ids: &BTreeSet<SketchEntityId>,
+) -> Result<(), String> {
+    for ann in annotations {
+        if !line_ids.contains(&ann.line) {
             return Err(format!(
                 "spatial length annotation line {:?}: expected a line in the same sketch",
-                annotation.line
+                ann.line
             ));
         }
-        if !annotation.value_mm.is_finite() || annotation.value_mm <= 0.0 {
+        if !ann.value_mm.is_finite() || ann.value_mm <= 0.0 {
             return Err(format!(
                 "spatial length annotation {:?}: expected a finite positive length",
-                annotation.value_mm
+                ann.value_mm
             ));
         }
     }
+    Ok(())
+}
+
+fn validate_radius_annotations(
+    radius_annotations: &[SpatialSketchRadiusAnnotation],
+    arc_ids: &BTreeSet<SketchEntityId>,
+    identities: &mut BTreeSet<SketchEntityId>,
+) -> Result<(), String> {
     for ann in radius_annotations {
-        if ann.id.0 == 0 || !identities.insert(ann.id) {
-            return Err(format!(
-                "spatial radius annotation {:?}: expected a unique nonzero identity",
-                ann.id
-            ));
-        }
-        if !arc_ids.contains(&ann.arc) {
-            return Err(format!(
-                "spatial radius annotation {:?} arc {:?}: expected an arc in the same sketch",
-                ann.id, ann.arc
-            ));
-        }
-        if !ann.radius_mm.is_finite() || ann.radius_mm <= 0.0 {
-            return Err(format!(
-                "spatial radius annotation {:?}: expected a finite positive radius",
-                ann.radius_mm
-            ));
-        }
-        if !ann.text_position.iter().all(|v| v.is_finite()) {
-            return Err(format!(
-                "spatial radius annotation {:?}: expected finite text position",
-                ann.id
-            ));
-        }
+        require_unique_id("spatial radius annotation", ann.id, identities)?;
+        validate_one_radius_annotation(ann, arc_ids)?;
+    }
+    Ok(())
+}
+
+fn validate_one_radius_annotation(
+    ann: &SpatialSketchRadiusAnnotation,
+    arc_ids: &BTreeSet<SketchEntityId>,
+) -> Result<(), String> {
+    if !arc_ids.contains(&ann.arc) {
+        return Err(format!(
+            "spatial radius annotation {:?} arc {:?}: expected an arc in the same sketch",
+            ann.id, ann.arc
+        ));
+    }
+    if !ann.radius_mm.is_finite() || ann.radius_mm <= 0.0 {
+        return Err(format!(
+            "spatial radius annotation {:?}: expected a finite positive radius",
+            ann.radius_mm
+        ));
+    }
+    if !ann.text_position.iter().all(|v| v.is_finite()) {
+        return Err(format!(
+            "spatial radius annotation {:?}: expected finite text position",
+            ann.id
+        ));
     }
     Ok(())
 }

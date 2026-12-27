@@ -65,9 +65,20 @@ pub fn plan_bridge_curve(
             "bridge curve chord {length}: expected distinct non-coincident endpoints"
         )));
     }
-    let handle = length / 3.0;
-    let p0 = first.position;
-    let p3 = second.position;
+    let control_points = bridge_bezier_controls(first, second, length / 3.0);
+    let fit_adjustments = collect_fit_adjustments(sketch, first, second, chord);
+    Ok(BridgeCurvePlan {
+        control_points,
+        fit_adjustments,
+    })
+}
+
+fn bridge_bezier_controls(
+    first: SketchBridgeCurveEnd,
+    second: SketchBridgeCurveEnd,
+    handle: f64,
+) -> [[f64; 2]; 4] {
+    let (p0, p3) = (first.position, second.position);
     let p1 = [
         p0[0] + first.outward_tangent[0] * handle,
         p0[1] + first.outward_tangent[1] * handle,
@@ -76,17 +87,23 @@ pub fn plan_bridge_curve(
         p3[0] + second.outward_tangent[0] * handle,
         p3[1] + second.outward_tangent[1] * handle,
     ];
-    let mut fit_adjustments = Vec::new();
+    [p0, p1, p2, p3]
+}
+
+fn collect_fit_adjustments(
+    sketch: &Sketch2D,
+    first: SketchBridgeCurveEnd,
+    second: SketchBridgeCurveEnd,
+    chord: [f64; 2],
+) -> Vec<(SketchEntityId, [f64; 2])> {
+    let mut out = Vec::new();
     if let Some(adj) = unconstrained_fit_relaxation(sketch, first, chord) {
-        fit_adjustments.push(adj);
+        out.push(adj);
     }
     if let Some(adj) = unconstrained_fit_relaxation(sketch, second, [-chord[0], -chord[1]]) {
-        fit_adjustments.push(adj);
+        out.push(adj);
     }
-    Ok(BridgeCurvePlan {
-        control_points: [p0, p1, p2, p3],
-        fit_adjustments,
-    })
+    out
 }
 
 fn pick_line_end(
@@ -95,10 +112,11 @@ fn pick_line_end(
     endpoints: [SketchEntityId; 2],
     pick: [f64; 2],
 ) -> Result<SketchBridgeCurveEnd, SketchError> {
-    let a = sketch.point(endpoints[0])?.position;
-    let b = sketch.point(endpoints[1])?.position;
-    let pick_first = dist_sq(pick, a) <= dist_sq(pick, b);
-    let (endpoint, position, other) = if pick_first {
+    let (a, b) = (
+        sketch.point(endpoints[0])?.position,
+        sketch.point(endpoints[1])?.position,
+    );
+    let (endpoint, position, other) = if dist_sq(pick, a) <= dist_sq(pick, b) {
         (endpoints[0], a, b)
     } else {
         (endpoints[1], b, a)
@@ -118,25 +136,17 @@ fn pick_arc_end(
     pick: [f64; 2],
 ) -> Result<SketchBridgeCurveEnd, SketchError> {
     let center = sketch.point(arc.center)?.position;
-    let a = sketch.point(arc.start)?.position;
-    let b = sketch.point(arc.end)?.position;
+    let (a, b) = (
+        sketch.point(arc.start)?.position,
+        sketch.point(arc.end)?.position,
+    );
     let pick_start = dist_sq(pick, a) <= dist_sq(pick, b);
     let (endpoint, position) = if pick_start {
         (arc.start, a)
     } else {
         (arc.end, b)
     };
-    let radial = [position[0] - center[0], position[1] - center[1]];
-    let along = if arc.counter_clockwise {
-        [-radial[1], radial[0]]
-    } else {
-        [radial[1], -radial[0]]
-    };
-    let outward = if pick_start {
-        [-along[0], -along[1]]
-    } else {
-        along
-    };
+    let outward = arc_outward_dir(center, position, arc.counter_clockwise, pick_start);
     let outward_tangent = unit_vector(outward, arc.id)?;
     Ok(SketchBridgeCurveEnd {
         curve: arc.id,
@@ -146,33 +156,27 @@ fn pick_arc_end(
     })
 }
 
+fn arc_outward_dir(center: [f64; 2], pos: [f64; 2], ccw: bool, pick_start: bool) -> [f64; 2] {
+    let r = [pos[0] - center[0], pos[1] - center[1]];
+    let along = if ccw { [-r[1], r[0]] } else { [r[1], -r[0]] };
+    if pick_start {
+        [-along[0], -along[1]]
+    } else {
+        along
+    }
+}
+
 fn pick_spline_end(
     sketch: &Sketch2D,
     spline: &SketchSpline2D,
     pick: [f64; 2],
 ) -> Result<SketchBridgeCurveEnd, SketchError> {
-    if spline.closed() {
-        return Err(SketchError::Definition(format!(
-            "bridge curve spline {:?}: expected an open spline",
-            spline.id()
-        )));
-    }
-    let pts = spline.points();
-    let (first_id, second_id, prev_last_id, last_id) = match pts {
-        [first, second, ..] if pts.len() >= 2 => {
-            (*first, *second, pts[pts.len() - 2], pts[pts.len() - 1])
-        }
-        _ => {
-            return Err(SketchError::Definition(format!(
-                "bridge curve spline {:?}: expected at least two points",
-                spline.id()
-            )));
-        }
-    };
-    let p_first = sketch.point(first_id)?.position;
-    let p_last = sketch.point(last_id)?.position;
-    let pick_first = dist_sq(pick, p_first) <= dist_sq(pick, p_last);
-    let (endpoint, position, neighbor_id) = if pick_first {
+    let (first_id, second_id, prev_last_id, last_id) = open_spline_end_ids(spline)?;
+    let (p_first, p_last) = (
+        sketch.point(first_id)?.position,
+        sketch.point(last_id)?.position,
+    );
+    let (endpoint, position, neighbor_id) = if dist_sq(pick, p_first) <= dist_sq(pick, p_last) {
         (first_id, p_first, second_id)
     } else {
         (last_id, p_last, prev_last_id)
@@ -190,11 +194,59 @@ fn pick_spline_end(
     })
 }
 
+fn open_spline_end_ids(
+    spline: &SketchSpline2D,
+) -> Result<
+    (
+        SketchEntityId,
+        SketchEntityId,
+        SketchEntityId,
+        SketchEntityId,
+    ),
+    SketchError,
+> {
+    if spline.closed() {
+        return Err(SketchError::Definition(format!(
+            "bridge curve spline {:?}: expected an open spline",
+            spline.id()
+        )));
+    }
+    let pts = spline.points();
+    if pts.len() < 2 {
+        return Err(SketchError::Definition(format!(
+            "bridge curve spline {:?}: expected at least two points",
+            spline.id()
+        )));
+    }
+    Ok((pts[0], pts[1], pts[pts.len() - 2], pts[pts.len() - 1]))
+}
+
 fn unconstrained_fit_relaxation(
     sketch: &Sketch2D,
     end: SketchBridgeCurveEnd,
     chord: [f64; 2],
 ) -> Option<(SketchEntityId, [f64; 2])> {
+    let neighbor_id = free_fit_neighbor(sketch, end)?;
+    let neighbor = sketch.point(neighbor_id).ok()?.position;
+    let span_len = (end.position[0] - neighbor[0]).hypot(end.position[1] - neighbor[1]);
+    let chord_len = chord[0].hypot(chord[1]);
+    if span_len <= crate::tolerances::DIRECTION_TOL || chord_len <= crate::tolerances::DIRECTION_TOL
+    {
+        return None;
+    }
+    let target = [
+        end.position[0] - (chord[0] / chord_len) * span_len,
+        end.position[1] - (chord[1] / chord_len) * span_len,
+    ];
+    let adjusted = [
+        neighbor[0] + (target[0] - neighbor[0]) * 0.25,
+        neighbor[1] + (target[1] - neighbor[1]) * 0.25,
+    ];
+    (dist_sq(neighbor, adjusted) > crate::tolerances::PARAMETRIC_TOL)
+        .then_some((neighbor_id, adjusted))
+}
+
+fn free_fit_neighbor(sketch: &Sketch2D, end: SketchBridgeCurveEnd) -> Option<SketchEntityId> {
     let spline = sketch.spline(end.curve).ok()?;
     if !matches!(spline.kind(), SketchSplineKind::Fit { .. }) || spline.closed() {
         return None;
@@ -203,38 +255,14 @@ fn unconstrained_fit_relaxation(
     if pts.len() < 3 {
         return None;
     }
-    let neighbor_id = if pts[0] == end.endpoint {
+    let neighbor = if pts[0] == end.endpoint {
         pts[1]
     } else if pts[pts.len() - 1] == end.endpoint {
         pts[pts.len() - 2]
     } else {
         return None;
     };
-    if is_point_locked(sketch, neighbor_id) {
-        return None;
-    }
-    let neighbor = sketch.point(neighbor_id).ok()?.position;
-    let span = [end.position[0] - neighbor[0], end.position[1] - neighbor[1]];
-    let span_len = span[0].hypot(span[1]);
-    let chord_len = chord[0].hypot(chord[1]);
-    if span_len <= crate::tolerances::DIRECTION_TOL || chord_len <= crate::tolerances::DIRECTION_TOL
-    {
-        return None;
-    }
-    let chord_dir = [chord[0] / chord_len, chord[1] / chord_len];
-    let target = [
-        end.position[0] - chord_dir[0] * span_len,
-        end.position[1] - chord_dir[1] * span_len,
-    ];
-    let blend = 0.25;
-    let adjusted = [
-        neighbor[0] + (target[0] - neighbor[0]) * blend,
-        neighbor[1] + (target[1] - neighbor[1]) * blend,
-    ];
-    if dist_sq(neighbor, adjusted) <= crate::tolerances::PARAMETRIC_TOL {
-        return None;
-    }
-    Some((neighbor_id, adjusted))
+    (!is_point_locked(sketch, neighbor)).then_some(neighbor)
 }
 
 fn is_point_locked(sketch: &Sketch2D, point: SketchEntityId) -> bool {

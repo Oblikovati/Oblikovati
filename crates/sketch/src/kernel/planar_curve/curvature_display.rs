@@ -70,7 +70,6 @@ fn station(
             "curvature speed {speed} at {parameter}: expected finite nonzero speed"
         )));
     }
-    // The sign and direction both reverse when the curve is traversed backward.
     let normal = [-tangent[1] / speed, tangent[0] / speed];
     let signed =
         (normal[0] * (acceleration[0] / speed) + normal[1] * (acceleration[1] / speed)) / speed;

@@ -92,12 +92,12 @@ impl DocumentSketches {
         projections: impl Fn(&PlacedSketch) -> Result<Vec<SketchPoint2D>, SketchError>,
     ) -> Result<(DocumentSketches, bool), SketchError> {
         self.get(id)?;
-        let options = SolveOptions {
+        let options = solve_options(
             max_iterations,
             max_trial_steps,
             relative_tolerance,
             rank_tolerance,
-        };
+        );
         let outcome = self.solve_scope(
             parameters,
             options,
@@ -123,12 +123,12 @@ impl DocumentSketches {
         cancelled: impl FnMut() -> bool,
         projections: impl Fn(&PlacedSketch) -> Result<Vec<SketchPoint2D>, SketchError>,
     ) -> (DocumentSketches, bool) {
-        let options = SolveOptions {
+        let options = solve_options(
             max_iterations,
             max_trial_steps,
             relative_tolerance,
             rank_tolerance,
-        };
+        );
         let outcome = self.solve_scope(
             parameters,
             options,
@@ -163,6 +163,20 @@ impl DocumentSketches {
         );
         let cancelled = poll();
         finish_batch(self, candidate, reports, cancelled)
+    }
+}
+
+fn solve_options(
+    max_iterations: usize,
+    max_trial_steps: usize,
+    relative_tolerance: f64,
+    rank_tolerance: f64,
+) -> SolveOptions {
+    SolveOptions {
+        max_iterations,
+        max_trial_steps,
+        relative_tolerance,
+        rank_tolerance,
     }
 }
 struct ClosureProjectionInputs<F>(F);

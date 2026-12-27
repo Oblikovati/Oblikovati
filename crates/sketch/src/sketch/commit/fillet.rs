@@ -45,11 +45,26 @@ impl SketchTFillet {
         ids: &mut RecipeIdAllocator,
     ) -> Result<SketchEntityId, SketchError> {
         let mut candidate = sketch.clone();
-        let size = SketchCornerSize::Fillet(self.radius);
         let seed = constructor
-            .construct_corner(self.corner_points(&candidate)?, size, residual_bound)
+            .construct_corner(
+                self.corner_points(&candidate)?,
+                SketchCornerSize::Fillet(self.radius),
+                residual_bound,
+            )
             .map_err(definition)?;
-        let (center, counter_clockwise) = seed
+        let (arc, contact, prev) = self.build_t_fillet_arc(&mut candidate, &seed, ids)?;
+        self.add_t_fillet_constraints(&mut candidate, contact, prev, arc, ids)?;
+        *sketch = candidate;
+        Ok(arc)
+    }
+
+    fn build_t_fillet_arc(
+        &self,
+        candidate: &mut Sketch2D,
+        seed: &crate::sketch::SketchCornerSeed,
+        ids: &mut RecipeIdAllocator,
+    ) -> Result<(SketchEntityId, SketchEntityId, SketchEntityId), SketchError> {
+        let (center, ccw) = seed
             .arc
             .ok_or_else(|| definition("T fillet: expected an arc from the corner construction"))?;
         let stem = candidate
@@ -59,22 +74,35 @@ impl SketchTFillet {
             .map_err(definition)?;
         let contact = entity_id(ids).map_err(definition)?;
         candidate.add_defining_point(contact, seed.endpoints[0])?;
-        let arc = SketchPrimitiveCreation::Arc {
-            center: SketchPointInput::New(center),
-            endpoints: [contact, stem.created].map(SketchPointInput::Owned),
-            counter_clockwise,
-            construction: self.construction,
-        };
-        let arc = append_primitive(&mut candidate, &arc, ids)?;
-        for (point, line) in [(contact, self.through), (stem.previous, self.stem)] {
-            let relation = PlanarConstraint::PointOnLine { point, line };
-            candidate.add_constraint(relation_id(ids)?, relation)?;
+        let arc = append_fillet_arc(
+            candidate,
+            center,
+            [contact, stem.created],
+            ccw,
+            self.construction,
+            ids,
+        )?;
+        Ok((arc, contact, stem.previous))
+    }
+
+    fn add_t_fillet_constraints(
+        &self,
+        candidate: &mut Sketch2D,
+        contact: SketchEntityId,
+        stem_previous: SketchEntityId,
+        arc: SketchEntityId,
+        ids: &mut RecipeIdAllocator,
+    ) -> Result<(), SketchError> {
+        for (point, line) in [(contact, self.through), (stem_previous, self.stem)] {
+            candidate.add_constraint(
+                relation_id(ids)?,
+                PlanarConstraint::PointOnLine { point, line },
+            )?;
         }
         for line in [self.through, self.stem] {
             candidate.add_line_tangent(relation_id(ids)?, line, arc)?;
         }
-        *sketch = candidate;
-        Ok(arc)
+        Ok(())
     }
 
     fn corner_points(&self, sketch: &Sketch2D) -> Result<[[f64; 2]; 3], SketchError> {
@@ -97,6 +125,19 @@ impl SketchArcLineFillet {
     ) -> Result<SketchEntityId, SketchError> {
         let mut candidate = sketch.clone();
         let seed = ArcLineFrame::read(&candidate, self)?.solve(self.radius)?;
+        let blend = self.build_blend_arc(&mut candidate, &seed, ids)?;
+        candidate.add_circular_tangent(relation_id(ids)?, [self.arc, blend])?;
+        candidate.add_line_tangent(relation_id(ids)?, self.line, blend)?;
+        *sketch = candidate;
+        Ok(blend)
+    }
+
+    fn build_blend_arc(
+        &self,
+        candidate: &mut Sketch2D,
+        seed: &FilletCircle,
+        ids: &mut RecipeIdAllocator,
+    ) -> Result<SketchEntityId, SketchError> {
         let on_arc = candidate
             .replace_arc_endpoint(self.arc, self.arc_end, seed.on_arc, &mut || entity_id(ids))
             .map_err(definition)?;
@@ -105,18 +146,33 @@ impl SketchArcLineFillet {
                 entity_id(ids)
             })
             .map_err(definition)?;
-        let blend = SketchPrimitiveCreation::Arc {
-            center: SketchPointInput::New(seed.center),
-            endpoints: [on_arc.created, on_line.created].map(SketchPointInput::Owned),
-            counter_clockwise: seed.counter_clockwise(),
-            construction: self.construction,
-        };
-        let blend = append_primitive(&mut candidate, &blend, ids)?;
-        candidate.add_circular_tangent(relation_id(ids)?, [self.arc, blend])?;
-        candidate.add_line_tangent(relation_id(ids)?, self.line, blend)?;
-        *sketch = candidate;
-        Ok(blend)
+        let ccw = seed.counter_clockwise();
+        append_fillet_arc(
+            candidate,
+            seed.center,
+            [on_arc.created, on_line.created],
+            ccw,
+            self.construction,
+            ids,
+        )
     }
+}
+
+fn append_fillet_arc(
+    candidate: &mut Sketch2D,
+    center: [f64; 2],
+    endpoints: [SketchEntityId; 2],
+    counter_clockwise: bool,
+    construction: bool,
+    ids: &mut RecipeIdAllocator,
+) -> Result<SketchEntityId, SketchError> {
+    let arc = SketchPrimitiveCreation::Arc {
+        center: SketchPointInput::New(center),
+        endpoints: endpoints.map(SketchPointInput::Owned),
+        counter_clockwise,
+        construction,
+    };
+    append_primitive(candidate, &arc, ids)
 }
 
 /// The fillet circle and its two contact points.
@@ -150,46 +206,26 @@ struct ArcLineFrame {
 
 impl ArcLineFrame {
     fn read(sketch: &Sketch2D, input: &SketchArcLineFillet) -> Result<Self, SketchError> {
+        let (arc, arc_junction, line_far) = resolve_arc_line_junction(sketch, input)?;
         let at = |id| sketch.point(id).map(|point| point.position);
-        let arc = sketch.arc(input.arc)?;
-        let arc_junction = match input.arc_end {
-            SketchLineEnd::First => arc.start,
-            SketchLineEnd::Last => arc.end,
-        };
-        let [line_junction, line_far] = line_points(sketch, input.line, input.line_end)?;
-        if !sketch.points_coincident(arc_junction, line_junction)? {
-            return Err(SketchError::Definition(format!(
-                "fillet of arc {:?} and line {:?}: expected curves that meet at one point",
-                input.arc, input.line
-            )));
-        }
         let (arc_center, junction) = (at(arc.center)?, at(arc_junction)?);
         let (along_line, line_length) = unit(minus(at(line_far)?, junction))?;
         let (radial, arc_radius) = unit(minus(junction, arc_center))?;
-        let leaves_ccw = arc.counter_clockwise == (input.arc_end == SketchLineEnd::First);
-        let along_arc = if leaves_ccw {
-            left(radial)
-        } else {
-            scaled(left(radial), -1.0)
-        };
-        let normal = left(along_line);
-        let same_side = dot(normal, along_arc) >= 0.0;
+        let toward_arc =
+            normal_toward_arc(along_line, radial, arc.counter_clockwise, input.arc_end);
+        let arc_angles = [
+            angle(minus(at(arc.start)?, arc_center)),
+            angle(minus(at(arc.end)?, arc_center)),
+        ];
         Ok(Self {
             arc_center,
             arc_radius,
-            arc_angles: [
-                angle(minus(at(arc.start)?, arc_center)),
-                angle(minus(at(arc.end)?, arc_center)),
-            ],
+            arc_angles,
             counter_clockwise: arc.counter_clockwise,
             junction,
             along_line,
             line_length,
-            toward_arc: if same_side {
-                normal
-            } else {
-                scaled(normal, -1.0)
-            },
+            toward_arc,
         })
     }
 
@@ -200,12 +236,7 @@ impl ArcLineFrame {
                 "fillet radius {radius}: expected a finite positive length"
             )));
         }
-        let mut distances: Vec<f64> = [self.arc_radius + radius, self.arc_radius - radius]
-            .into_iter()
-            .filter(|distance| *distance > GEOMETRIC_COINCIDENCE_TOL)
-            .flat_map(|distance| self.contacts_along_line(radius, distance))
-            .filter(|along| self.circle(radius, *along).is_some())
-            .collect();
+        let mut distances = self.valid_contact_distances(radius);
         distances.sort_by(f64::total_cmp);
         distances
             .first()
@@ -215,6 +246,15 @@ impl ArcLineFrame {
                     "fillet radius {radius}: expected a radius that fits between the arc and the line"
                 ))
             })
+    }
+
+    fn valid_contact_distances(&self, radius: f64) -> Vec<f64> {
+        [self.arc_radius + radius, self.arc_radius - radius]
+            .into_iter()
+            .filter(|distance| *distance > GEOMETRIC_COINCIDENCE_TOL)
+            .flat_map(|distance| self.contacts_along_line(radius, distance))
+            .filter(|along| self.circle(radius, *along).is_some())
+            .collect()
     }
 
     /// Positions on the line where a circle of `radius` has its center `distance` from the arc center.
@@ -258,6 +298,52 @@ impl ArcLineFrame {
         // The angle limit gives the same arc length as the length limit of the line.
         let limit = GEOMETRIC_COINCIDENCE_TOL / self.arc_radius;
         offset > limit && offset < span - limit
+    }
+}
+
+fn resolve_arc_line_junction<'a>(
+    sketch: &'a Sketch2D,
+    input: &SketchArcLineFillet,
+) -> Result<
+    (
+        &'a crate::sketch::SketchArc2D,
+        SketchEntityId,
+        SketchEntityId,
+    ),
+    SketchError,
+> {
+    let arc = sketch.arc(input.arc)?;
+    let arc_junction = match input.arc_end {
+        SketchLineEnd::First => arc.start,
+        SketchLineEnd::Last => arc.end,
+    };
+    let [line_junction, line_far] = line_points(sketch, input.line, input.line_end)?;
+    if !sketch.points_coincident(arc_junction, line_junction)? {
+        return Err(SketchError::Definition(format!(
+            "fillet of arc {:?} and line {:?}: expected curves that meet at one point",
+            input.arc, input.line
+        )));
+    }
+    Ok((arc, arc_junction, line_far))
+}
+
+fn normal_toward_arc(
+    along_line: [f64; 2],
+    radial: [f64; 2],
+    counter_clockwise: bool,
+    arc_end: SketchLineEnd,
+) -> [f64; 2] {
+    let leaves_ccw = counter_clockwise == (arc_end == SketchLineEnd::First);
+    let along_arc = if leaves_ccw {
+        left(radial)
+    } else {
+        scaled(left(radial), -1.0)
+    };
+    let normal = left(along_line);
+    if dot(normal, along_arc) >= 0.0 {
+        normal
+    } else {
+        scaled(normal, -1.0)
     }
 }
 

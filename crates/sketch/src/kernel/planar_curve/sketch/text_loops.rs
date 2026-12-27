@@ -35,7 +35,14 @@ pub(crate) fn text_areas(
         shift: vertical_shift(&shape, &style.v_align.0)?,
         rotation: style.rotation,
     };
-    let mut faces = Explorer::new(&shape, ShapeEnum::Face, ShapeEnum::Shape).map_err(native)?;
+    collect_face_areas(&shape, placement)
+}
+
+fn collect_face_areas(
+    shape: &martensite_tkbrep::topods::Shape,
+    placement: TextPlacement,
+) -> Result<Vec<Vec<TextLoop>>, String> {
+    let mut faces = Explorer::new(shape, ShapeEnum::Face, ShapeEnum::Shape).map_err(native)?;
     let mut areas = Vec::new();
     while faces.more() {
         areas.push(face_loops(faces.current(), placement)?);

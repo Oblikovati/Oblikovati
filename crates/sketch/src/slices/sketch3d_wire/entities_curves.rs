@@ -18,6 +18,15 @@ pub(super) fn add_bend(
     ids: &mut RecipeIdAllocator,
     request: &AddSketch3DEntityArgs,
 ) -> Result<AddSketch3DEntityResult, Error> {
+    let [id1, id2] = require_two_bend_lines(request)?;
+    let radius = eval_length_cm(params, "radius", &request.radius)?;
+    let (l1, l2) = (find_line_idx(recipe, id1)?, find_line_idx(recipe, id2)?);
+    let c = find_shared_corner(recipe, id1, id2, l1, l2)?;
+    let bend = compute_corner_bend(c.corner, c.other_a, c.other_b, radius).map_err(Error)?;
+    commit_bend_arc(recipe, ids, [l1, l2], &c, &bend, radius, request)
+}
+
+fn require_two_bend_lines(request: &AddSketch3DEntityArgs) -> Result<[u64; 2], Error> {
     let lines = request.lines.as_deref().unwrap_or(&[]);
     if lines.len() != 2 {
         return Err(Error(format!(
@@ -25,16 +34,7 @@ pub(super) fn add_bend(
             lines.len()
         )));
     }
-    let radius = eval_length_cm(params, "radius", &request.radius)?;
-    let (l1_idx, l2_idx) = (
-        find_line_idx(recipe, lines[0])?,
-        find_line_idx(recipe, lines[1])?,
-    );
-    let corner = find_shared_corner(recipe, lines[0], lines[1], l1_idx, l2_idx)?;
-    let bend = compute_corner_bend(corner.corner, corner.other_a, corner.other_b, radius)
-        .map_err(Error)?;
-    let lines = [l1_idx, l2_idx];
-    commit_bend_arc(recipe, ids, lines, &corner, &bend, radius, request)
+    Ok([lines[0], lines[1]])
 }
 
 fn commit_bend_arc(
@@ -50,18 +50,10 @@ fn commit_bend_arc(
     let aid = alloc_entity_id(ids)?;
     recipe.lines[lines[0]].endpoints[corner.l1_slot] = sid;
     recipe.lines[lines[1]].endpoints[corner.l2_slot] = eid;
-    recipe.arcs.push(build_bend_arc(
-        aid,
-        [cid, sid, eid],
-        bend,
-        radius,
-        request.construction,
-    ));
-    Ok(AddSketch3DEntityResult {
-        entity_id: aid.0,
-        kind: request.kind.clone(),
-        point_i_ds: Some(vec![cid.0, sid.0, eid.0]),
-    })
+    let arc = build_bend_arc(aid, [cid, sid, eid], bend, radius, request.construction);
+    recipe.arcs.push(arc);
+    let pts = Some(vec![cid.0, sid.0, eid.0]);
+    Ok(entities::entity_reply(aid.0, &request.kind, pts))
 }
 
 fn push_bend_points(
@@ -368,11 +360,7 @@ fn resolve_helix_shape(
         ),
         "pitchHeight" => helix_pitch_height(params, &request.pitch, &request.height)?,
         "revolutionHeight" => helix_rev_height(params, &request.height, request.revolutions)?,
-        other => {
-            return Err(Error(format!(
-                "sketch3d.addEntity: unsupported helix mode {other:?} (expected pitchRevolution|pitchHeight|revolutionHeight)"
-            )));
-        }
+        other => return Err(unsupported_helix_mode(other)),
     };
     if !turns.is_finite() || turns <= 0.0 {
         return Err(Error(format!(
@@ -380,6 +368,12 @@ fn resolve_helix_shape(
         )));
     }
     Ok((pitch, turns))
+}
+
+fn unsupported_helix_mode(other: &str) -> Error {
+    Error(format!(
+        "sketch3d.addEntity: unsupported helix mode {other:?} (expected pitchRevolution|pitchHeight|revolutionHeight)"
+    ))
 }
 
 fn helix_pitch_height(
@@ -453,26 +447,35 @@ fn commit_equation_curve(
     end_pos: [f64; 3],
     request: &AddSketch3DEntityArgs,
 ) -> Result<AddSketch3DEntityResult, Error> {
-    let start_id = push_new_point(recipe, ids, start_pos)?;
-    let end_id = push_new_point(recipe, ids, end_pos)?;
-    let eq_id = alloc_entity_id(ids)?;
-    recipe.equation_curves.push(SpatialSketchEquationCurve {
-        id: eq_id,
-        coordinate_system: cs,
+    let s = push_new_point(recipe, ids, start_pos)?;
+    let e = push_new_point(recipe, ids, end_pos)?;
+    let id = alloc_entity_id(ids)?;
+    recipe
+        .equation_curves
+        .push(build_equation_curve(id, cs, s, e, request));
+    let pts = Some(vec![s.0, e.0]);
+    Ok(entities::entity_reply(id.0, &request.kind, pts))
+}
+
+fn build_equation_curve(
+    id: SketchEntityId,
+    coordinate_system: SpatialEquationCoordinateSystem,
+    start_point: SketchEntityId,
+    end_point: SketchEntityId,
+    request: &AddSketch3DEntityArgs,
+) -> SpatialSketchEquationCurve {
+    SpatialSketchEquationCurve {
+        id,
+        coordinate_system,
         expr_1: request.x_expr.clone(),
         expr_2: request.y_expr.clone(),
         expr_3: request.z_expr.clone(),
         t_min: request.t0,
         t_max: request.t1,
-        start_point: start_id,
-        end_point: end_id,
+        start_point,
+        end_point,
         construction: request.construction,
-    });
-    Ok(AddSketch3DEntityResult {
-        entity_id: eq_id.0,
-        kind: request.kind.clone(),
-        point_i_ds: Some(vec![start_id.0, end_id.0]),
-    })
+    }
 }
 
 fn parse_equation_cs(raw: &str) -> Result<SpatialEquationCoordinateSystem, Error> {

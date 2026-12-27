@@ -33,23 +33,28 @@ impl Sketch2D {
         let reached = self.corner_related_columns(owner)?;
         let mut parameters = Vec::new();
         for row in &self.constraints {
-            if self.reference_dimensions.contains(&row.id) {
-                continue;
-            }
-            let connected = self.owned_relations.get(&row.id) == Some(&owner)
-                || self
-                    .relation_columns(&row.relation)?
-                    .iter()
-                    .any(|column| reached.contains(column));
-            if connected
-                && let Some(parameter) = super::dependencies::dimension_parameter(&row.relation)
-                && !parameters.contains(&parameter)
+            if !self.reference_dimensions.contains(&row.id)
+                && self.is_corner_connected_row(owner, row, &reached)?
+                && let Some(param) = super::dependencies::dimension_parameter(&row.relation)
+                && !parameters.contains(&param)
             {
-                parameters.push(parameter);
+                parameters.push(param);
             }
         }
         self.append_corner_pattern_parameters(&reached, &mut parameters)?;
         Ok(parameters)
+    }
+    fn is_corner_connected_row(
+        &self,
+        owner: SketchEntityId,
+        row: &super::SketchConstraint,
+        reached: &std::collections::BTreeSet<usize>,
+    ) -> Result<bool, SketchError> {
+        Ok(self.owned_relations.get(&row.id) == Some(&owner)
+            || self
+                .relation_columns(&row.relation)?
+                .iter()
+                .any(|c| reached.contains(c)))
     }
     /// Find point identities connected to a corner's solver variables.
     /// Example: `sketch.corner_related_points(owner)?` before checking projected anchors.
@@ -81,29 +86,25 @@ impl Sketch2D {
                 reached.extend(self.relation_columns(&row.relation)?);
             }
         }
-        loop {
-            let count = reached.len();
-            for row in &self.constraints {
-                if self.reference_dimensions.contains(&row.id)
-                    || matches!(row.relation, super::PlanarConstraint::Ground { .. })
-                {
-                    continue;
-                }
-                let columns = self.relation_columns(&row.relation)?;
-                if columns.iter().any(|column| reached.contains(column)) {
-                    reached.extend(columns);
-                }
-            }
-            for columns in self.corner_implicit_columns()? {
-                if columns.iter().any(|column| reached.contains(column)) {
-                    reached.extend(columns);
-                }
-            }
-            if reached.len() == count {
-                break;
+        while self.expand_corner_columns(&mut reached)? {}
+        Ok(reached)
+    }
+    fn expand_corner_columns(
+        &self,
+        reached: &mut std::collections::BTreeSet<usize>,
+    ) -> Result<bool, SketchError> {
+        let count = reached.len();
+        for row in &self.constraints {
+            if !self.reference_dimensions.contains(&row.id)
+                && !matches!(row.relation, super::PlanarConstraint::Ground { .. })
+            {
+                extend_if_connected(reached, &self.relation_columns(&row.relation)?);
             }
         }
-        Ok(reached)
+        for cols in self.corner_implicit_columns()? {
+            extend_if_connected(reached, &cols);
+        }
+        Ok(reached.len() > count)
     }
     fn corner_implicit_columns(&self) -> Result<Vec<Vec<usize>>, SketchError> {
         let mut sources = Vec::new();
@@ -124,45 +125,51 @@ impl Sketch2D {
         parameters: &mut Vec<u64>,
     ) -> Result<(), SketchError> {
         for offset in &self.pattern_offsets {
-            let columns = self
-                .point_variables(&[offset.member])
-                .into_iter()
-                .map(|variable| self.variable_column(variable))
-                .collect::<Result<Vec<_>, _>>()?;
-            if !columns.iter().any(|column| reached.contains(column)) {
-                continue;
-            }
-            for term in &offset.terms {
-                if !parameters.contains(&term.parameter) {
-                    parameters.push(term.parameter);
+            let cols = self.point_columns(offset.member)?;
+            if cols.iter().any(|c| reached.contains(c)) {
+                for term in &offset.terms {
+                    if !parameters.contains(&term.parameter) {
+                        parameters.push(term.parameter);
+                    }
                 }
             }
         }
         Ok(())
+    }
+    fn point_columns(&self, point: SketchEntityId) -> Result<Vec<usize>, SketchError> {
+        self.point_variables(&[point])
+            .into_iter()
+            .map(|variable| self.variable_column(variable))
+            .collect()
     }
     pub(super) fn relation_columns(
         &self,
         relation: &super::PlanarConstraint,
     ) -> Result<Vec<usize>, SketchError> {
         if let Some(curves) = super::symmetric_residual::symmetric_curves(self, relation) {
-            let (_, mut columns) =
-                super::circular_compile::relation_projection(self, relation, None)?;
-            for curve in curves {
-                columns.extend(self.radius_columns(curve)?);
-            }
-            return Ok(columns);
+            return self.symmetric_relation_columns(relation, curves);
         }
         match relation {
             super::PlanarConstraint::Radius { curve, .. }
             | super::PlanarConstraint::Diameter { curve, .. } => self.radius_columns(*curve),
             super::PlanarConstraint::EqualRadius { curves } => {
-                let mut columns = self.radius_columns(curves[0])?;
-                columns.extend(self.radius_columns(curves[1])?);
-                Ok(columns)
+                let mut cols = self.radius_columns(curves[0])?;
+                cols.extend(self.radius_columns(curves[1])?);
+                Ok(cols)
             }
-            _ => super::circular_compile::relation_projection(self, relation, None)
-                .map(|(_, columns)| columns),
+            _ => super::circular_compile::relation_projection(self, relation, None).map(|(_, c)| c),
         }
+    }
+    fn symmetric_relation_columns(
+        &self,
+        relation: &super::PlanarConstraint,
+        curves: [SketchEntityId; 2],
+    ) -> Result<Vec<usize>, SketchError> {
+        let (_, mut columns) = super::circular_compile::relation_projection(self, relation, None)?;
+        for curve in curves {
+            columns.extend(self.radius_columns(curve)?);
+        }
+        Ok(columns)
     }
     fn radius_columns(&self, curve: SketchEntityId) -> Result<Vec<usize>, SketchError> {
         use super::circular_frame::CircularRadius;
@@ -236,33 +243,28 @@ impl Sketch2D {
         let owners: std::collections::BTreeSet<_> =
             self.owned_relations.values().copied().collect();
         for owner in owners {
-            if removed_entities.contains(&owner)
-                || self.corner_source_is_removed(owner, removed_entities)
-            {
-                continue;
-            }
-            let points: Vec<_> = self
-                .constraints
-                .iter()
-                .filter_map(|row| {
-                    if self.owned_relations.get(&row.id) != Some(&owner) {
-                        return None;
-                    }
-                    match row.relation {
-                        super::PlanarConstraint::PointOnLine { point, .. } => Some(point),
-                        _ => None,
-                    }
-                })
-                .collect();
-            if let [first, second] = points.as_slice()
+            if !removed_entities.contains(&owner)
+                && !self.corner_source_is_removed(owner, removed_entities)
+                && let [first, second] = self.owner_corner_points(owner).as_slice()
                 && !self.coincidence_path(*first, *second, removed)
             {
-                return Err(SketchError::Definition(format!(
+                let msg = format!(
                     "corner owner {owner:?}, removed relations {removed:?}: expected its virtual corners to remain coincident"
-                )));
+                );
+                return Err(SketchError::Definition(msg));
             }
         }
         Ok(())
+    }
+    fn owner_corner_points(&self, owner: SketchEntityId) -> Vec<SketchEntityId> {
+        self.constraints
+            .iter()
+            .filter(|row| self.owned_relations.get(&row.id) == Some(&owner))
+            .filter_map(|row| match row.relation {
+                super::PlanarConstraint::PointOnLine { point, .. } => Some(point),
+                _ => None,
+            })
+            .collect()
     }
     fn corner_source_is_removed(&self, owner: SketchEntityId, removed: &[SketchEntityId]) -> bool {
         self.constraints.iter().any(|row| {
@@ -294,20 +296,31 @@ impl Sketch2D {
             if seen.contains(&second) {
                 return true;
             }
-            let count = seen.len();
-            for row in &self.constraints {
-                if removed.contains(&row.id) {
-                    continue;
-                }
-                if let super::PlanarConstraint::Coincident { points } = row.relation
-                    && points.iter().any(|point| seen.contains(point))
-                {
-                    seen.extend(points);
-                }
-            }
-            if seen.len() == count {
+            if !self.expand_coincident_set(&mut seen, removed) {
                 return false;
             }
         }
+    }
+    fn expand_coincident_set(
+        &self,
+        seen: &mut std::collections::BTreeSet<SketchEntityId>,
+        removed: &std::collections::BTreeSet<SketchConstraintId>,
+    ) -> bool {
+        let count = seen.len();
+        for row in &self.constraints {
+            if !removed.contains(&row.id)
+                && let super::PlanarConstraint::Coincident { points } = row.relation
+                && points.iter().any(|point| seen.contains(point))
+            {
+                seen.extend(points);
+            }
+        }
+        seen.len() > count
+    }
+}
+
+fn extend_if_connected(reached: &mut std::collections::BTreeSet<usize>, cols: &[usize]) {
+    if cols.iter().any(|c| reached.contains(c)) {
+        reached.extend(cols.iter().copied());
     }
 }

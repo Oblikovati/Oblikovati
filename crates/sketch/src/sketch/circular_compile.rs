@@ -10,7 +10,13 @@ impl Sketch2D {
         &self,
         relation: &PlanarConstraint,
     ) -> Result<Vec<CircularFrame>, SketchError> {
-        let curves = match relation {
+        self.relation_frame_curves(relation)
+            .into_iter()
+            .map(|curve| self.circular_frame(curve))
+            .collect()
+    }
+    fn relation_frame_curves(&self, relation: &PlanarConstraint) -> Vec<SketchEntityId> {
+        match relation {
             PlanarConstraint::Radius { curve, .. }
             | PlanarConstraint::Diameter { curve, .. }
             | PlanarConstraint::PointOnCircularCurve { curve, .. }
@@ -21,11 +27,7 @@ impl Sketch2D {
             PlanarConstraint::EqualRadius { curves }
             | PlanarConstraint::CircularTangent { curves, .. } => curves.to_vec(),
             _ => Vec::new(),
-        };
-        curves
-            .into_iter()
-            .map(|curve| self.circular_frame(curve))
-            .collect()
+        }
     }
 }
 pub(super) fn prepare_relation(
@@ -46,41 +48,67 @@ pub(super) fn relation_projection(
     relation: &PlanarConstraint,
     touch: Option<SketchEntityId>,
 ) -> Result<(Option<CircularProjection>, Vec<usize>), SketchError> {
-    if let PlanarConstraint::OffsetSplineDistance { offset, .. } = relation {
-        return Ok((None, vec![sketch.offset_spline_column(*offset)?]));
-    }
-    if let PlanarConstraint::CircleOffset { source, offset, .. } = relation {
-        let source_col =
-            sketch.variable_column(super::variables::SketchVariable::Radius(*source))?;
-        let offset_col =
-            sketch.variable_column(super::variables::SketchVariable::Radius(*offset))?;
-        return Ok((None, vec![source_col, offset_col]));
-    }
-    if let PlanarConstraint::FixCircle { circle, .. } = relation {
-        let shape = sketch.circle(*circle)?;
-        let mut variables = sketch.point_variables(&[shape.center]);
-        variables.push(super::variables::SketchVariable::Radius(shape.id));
-        let columns = variables
-            .into_iter()
-            .map(|variable| sketch.variable_column(variable))
-            .collect::<Result<Vec<_>, _>>()?;
-        return Ok((None, columns));
-    }
-    if let PlanarConstraint::LineTangent { line, curve, .. } = relation
-        && let Ok(ellipse) = sketch.ellipse(*curve)
-    {
-        let endpoints = sketch.line(*line)?.endpoints;
-        let mut variables = sketch.point_variables(&[endpoints[0], endpoints[1], ellipse.center()]);
-        variables.extend(super::ellipse::variables::ellipse_variables(*curve));
-        let columns = variables
-            .into_iter()
-            .map(|variable| sketch.variable_column(variable))
-            .collect::<Result<Vec<_>, _>>()?;
+    if let Some(columns) = direct_relation_columns(sketch, relation)? {
         return Ok((None, columns));
     }
     if let Some(columns) = analytic_axis_columns(sketch, relation)? {
         return Ok((None, columns));
     }
+    projected_frame_relation(sketch, relation, touch)
+}
+
+fn direct_relation_columns(
+    sketch: &Sketch2D,
+    relation: &PlanarConstraint,
+) -> Result<Option<Vec<usize>>, SketchError> {
+    match relation {
+        PlanarConstraint::OffsetSplineDistance { offset, .. } => {
+            Ok(Some(vec![sketch.offset_spline_column(*offset)?]))
+        }
+        PlanarConstraint::CircleOffset { source, offset, .. } => {
+            let s = sketch.variable_column(super::variables::SketchVariable::Radius(*source))?;
+            let o = sketch.variable_column(super::variables::SketchVariable::Radius(*offset))?;
+            Ok(Some(vec![s, o]))
+        }
+        PlanarConstraint::FixCircle { circle, .. } => fix_circle_columns(sketch, *circle).map(Some),
+        PlanarConstraint::LineTangent { line, curve, .. } if sketch.ellipse(*curve).is_ok() => {
+            line_ellipse_tangent_columns(sketch, *line, *curve).map(Some)
+        }
+        _ => Ok(None),
+    }
+}
+
+fn fix_circle_columns(
+    sketch: &Sketch2D,
+    circle: SketchEntityId,
+) -> Result<Vec<usize>, SketchError> {
+    let shape = sketch.circle(circle)?;
+    let mut vars = sketch.point_variables(&[shape.center]);
+    vars.push(super::variables::SketchVariable::Radius(shape.id));
+    vars.into_iter()
+        .map(|v| sketch.variable_column(v))
+        .collect()
+}
+
+fn line_ellipse_tangent_columns(
+    sketch: &Sketch2D,
+    line: SketchEntityId,
+    curve: SketchEntityId,
+) -> Result<Vec<usize>, SketchError> {
+    let ellipse = sketch.ellipse(curve)?;
+    let [a, b] = sketch.line(line)?.endpoints;
+    let mut vars = sketch.point_variables(&[a, b, ellipse.center()]);
+    vars.extend(super::ellipse::variables::ellipse_variables(curve));
+    vars.into_iter()
+        .map(|v| sketch.variable_column(v))
+        .collect()
+}
+
+fn projected_frame_relation(
+    sketch: &Sketch2D,
+    relation: &PlanarConstraint,
+    touch: Option<SketchEntityId>,
+) -> Result<(Option<CircularProjection>, Vec<usize>), SketchError> {
     let points = sketch.constraint_points(relation)?;
     let frames = sketch.relation_frames(relation)?;
     let variables = frame_columns(sketch, &points, &frames, touch)?;
@@ -127,19 +155,20 @@ fn contact_equation(
 ) -> Result<(PlanarEquation, Option<SketchEntityId>), SketchError> {
     match relation {
         PlanarConstraint::LineTangent { line, curve, side } => {
-            let Some(at_b) = sketch.shared_line_contact(*line, *curve)? else {
-                return Ok((equation, None));
-            };
-            Ok((
-                PlanarEquation::PinnedLineTangent { at_b, side: *side },
-                None,
-            ))
+            let eq = sketch
+                .shared_line_contact(*line, *curve)?
+                .map_or(equation, |at_b| PlanarEquation::PinnedLineTangent {
+                    at_b,
+                    side: *side,
+                });
+            Ok((eq, None))
         }
         PlanarConstraint::CircularTangent { curves, contact } => {
-            let Some(touch) = sketch.shared_circular_contact(*curves)? else {
-                return Ok((equation, None));
-            };
-            Ok((PlanarEquation::PinnedCircularTangent(*contact), Some(touch)))
+            let touch = sketch.shared_circular_contact(*curves)?;
+            let eq = touch.map_or(equation, |_| {
+                PlanarEquation::PinnedCircularTangent(*contact)
+            });
+            Ok((eq, touch))
         }
         _ => Ok((equation, None)),
     }

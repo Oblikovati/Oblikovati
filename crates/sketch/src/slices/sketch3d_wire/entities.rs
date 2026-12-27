@@ -46,11 +46,12 @@ impl EntityEmitter<'_> {
         let index = wire_count(self.out.len())?;
         let pts =
             (!points.is_empty()).then(|| points.into_iter().map(|p| Some(p.to_vec())).collect());
-        let moveable_status = if self.sketch.is_entity_fixed(id) {
+        let moveable = if self.sketch.is_entity_fixed(id) {
             "fixed"
         } else {
             "free"
         };
+        let key = format!("{}:sketch3d:{}:{}", self.doc_guid, self.sketch.id().0, id.0);
         self.out.push(Sketch3DEntityInfo {
             index,
             id: id.0,
@@ -58,8 +59,8 @@ impl EntityEmitter<'_> {
             construction,
             points: pts,
             radius,
-            reference_key: format!("{}:sketch3d:{}:{}", self.doc_guid, self.sketch.id().0, id.0),
-            moveable_status: moveable_status.to_owned(),
+            reference_key: key,
+            moveable_status: moveable.to_owned(),
             coordinate_system,
         });
         Ok(())
@@ -307,20 +308,13 @@ fn add_entity_to_recipe(
     ids: &mut RecipeIdAllocator,
     request: &AddSketch3DEntityArgs,
 ) -> Result<AddSketch3DEntityResult, Error> {
-    let kind = request.kind.as_str();
-    if kind == SKETCH3_D_ENTITY_POINT.0.as_ref() {
-        return add_point(recipe, ids, request);
+    match request.kind.as_str() {
+        k if k == SKETCH3_D_ENTITY_POINT.0.as_ref() => add_point(recipe, ids, request),
+        k if k == SKETCH3_D_ENTITY_LINE.0.as_ref() => add_line(recipe, ids, request),
+        k if k == SKETCH3_D_ENTITY_ARC.0.as_ref() => add_arc(recipe, ids, request),
+        k if k == SKETCH3_D_ENTITY_CIRCLE.0.as_ref() => add_circle(params, recipe, ids, request),
+        _ => add_curve_entity_to_recipe(params, recipe, ids, request),
     }
-    if kind == SKETCH3_D_ENTITY_LINE.0.as_ref() {
-        return add_line(recipe, ids, request);
-    }
-    if kind == SKETCH3_D_ENTITY_ARC.0.as_ref() {
-        return add_arc(recipe, ids, request);
-    }
-    if kind == SKETCH3_D_ENTITY_CIRCLE.0.as_ref() {
-        return add_circle(params, recipe, ids, request);
-    }
-    add_curve_entity_to_recipe(params, recipe, ids, request)
 }
 
 fn add_curve_entity_to_recipe(
@@ -329,22 +323,26 @@ fn add_curve_entity_to_recipe(
     ids: &mut RecipeIdAllocator,
     request: &AddSketch3DEntityArgs,
 ) -> Result<AddSketch3DEntityResult, Error> {
-    let kind = request.kind.as_str();
-    if kind == SKETCH3_D_ENTITY_BEND.0.as_ref() {
-        entities_curves::add_bend(params, recipe, ids, request)
-    } else if kind == SKETCH3_D_ENTITY_SPLINE.0.as_ref()
-        || kind == SKETCH3_D_ENTITY_CONTROL_POINT_SPLINE.0.as_ref()
-    {
-        entities_curves::add_spline(recipe, ids, request)
-    } else if kind == SKETCH3_D_ENTITY_HELICAL.0.as_ref() || kind == "helix" {
-        entities_curves::add_helix(params, recipe, ids, request)
-    } else if kind == SKETCH3_D_ENTITY_EQUATION_CURVE.0.as_ref() {
-        entities_curves::add_equation_curve(recipe, ids, request)
-    } else {
-        Err(Error(format!(
-            "sketch3d.addEntity: unsupported kind {kind:?} (expected point|line|arc|circle|bend|spline|controlPointSpline|helical|equationCurve)"
-        )))
+    let k = request.kind.as_str();
+    if k == SKETCH3_D_ENTITY_BEND.0.as_ref() {
+        return entities_curves::add_bend(params, recipe, ids, request);
     }
+    if is_spline_kind(k) {
+        return entities_curves::add_spline(recipe, ids, request);
+    }
+    if k == SKETCH3_D_ENTITY_HELICAL.0.as_ref() || k == "helix" {
+        return entities_curves::add_helix(params, recipe, ids, request);
+    }
+    if k == SKETCH3_D_ENTITY_EQUATION_CURVE.0.as_ref() {
+        return entities_curves::add_equation_curve(recipe, ids, request);
+    }
+    Err(Error(format!(
+        "sketch3d.addEntity: unsupported kind {k:?} (expected point|line|arc|circle|bend|spline|controlPointSpline|helical|equationCurve)"
+    )))
+}
+
+fn is_spline_kind(k: &str) -> bool {
+    k == SKETCH3_D_ENTITY_SPLINE.0.as_ref() || k == SKETCH3_D_ENTITY_CONTROL_POINT_SPLINE.0.as_ref()
 }
 
 fn add_point(
@@ -352,14 +350,8 @@ fn add_point(
     ids: &mut RecipeIdAllocator,
     request: &AddSketch3DEntityArgs,
 ) -> Result<AddSketch3DEntityResult, Error> {
-    let position = point3_at(&request.points, 0)?;
-    let id = alloc_entity_id(ids)?;
-    recipe.points.push(SpatialSketchPoint { id, position });
-    Ok(AddSketch3DEntityResult {
-        entity_id: id.0,
-        kind: request.kind.clone(),
-        point_i_ds: Some(vec![id.0]),
-    })
+    let id = push_new_point(recipe, ids, point3_at(&request.points, 0)?)?;
+    Ok(entity_reply(id.0, &request.kind, Some(vec![id.0])))
 }
 
 fn require_point_count(
@@ -393,11 +385,11 @@ fn add_line(
         endpoints: [pt_a, pt_b],
         construction: request.construction,
     });
-    Ok(AddSketch3DEntityResult {
-        entity_id: line_id.0,
-        kind: request.kind.clone(),
-        point_i_ds: Some(vec![pt_a.0, pt_b.0]),
-    })
+    Ok(entity_reply(
+        line_id.0,
+        &request.kind,
+        Some(vec![pt_a.0, pt_b.0]),
+    ))
 }
 
 pub(super) fn push_new_point(
@@ -415,12 +407,7 @@ fn add_arc(
     ids: &mut RecipeIdAllocator,
     request: &AddSketch3DEntityArgs,
 ) -> Result<AddSketch3DEntityResult, Error> {
-    require_point_count(request, "arc", 3)?;
-    let (c, s, e) = (
-        point3_at(&request.points, 0)?,
-        point3_at(&request.points, 1)?,
-        point3_at(&request.points, 2)?,
-    );
+    let [c, s, e] = parse_three_points(request, "arc")?;
     let normal = vec3_opt(&request.axis, "axis", [0.0, 0.0, 1.0])?;
     let [cid, sid, eid, aid] = alloc_four_ids(ids)?;
     let (mut arc, end_pos) =
@@ -429,11 +416,20 @@ fn add_arc(
     arc.construction = request.construction;
     push_arc_points(recipe, (cid, c), (sid, s), (eid, end_pos));
     recipe.arcs.push(arc);
-    Ok(AddSketch3DEntityResult {
-        entity_id: aid.0,
-        kind: request.kind.clone(),
-        point_i_ds: Some(vec![cid.0, sid.0, eid.0]),
-    })
+    Ok(entity_reply(
+        aid.0,
+        &request.kind,
+        Some(vec![cid.0, sid.0, eid.0]),
+    ))
+}
+
+fn parse_three_points(request: &AddSketch3DEntityArgs, kind: &str) -> Result<[[f64; 3]; 3], Error> {
+    require_point_count(request, kind, 3)?;
+    Ok([
+        point3_at(&request.points, 0)?,
+        point3_at(&request.points, 1)?,
+        point3_at(&request.points, 2)?,
+    ])
 }
 
 fn add_circle(
@@ -445,27 +441,35 @@ fn add_circle(
     require_point_count(request, "circle", 1)?;
     let center = point3_at(&request.points, 0)?;
     let normal = vec3_opt(&request.axis, "axis", [0.0, 0.0, 1.0])?;
-    let x_axis = match request.major_axis.as_deref() {
-        Some(v) if !v.is_empty() => Some(parse_finite_vec3(v, "majorAxis")?),
-        _ => None,
-    };
+    let x_axis = optional_major_axis(request.major_axis.as_deref())?;
     let radius = eval_length_cm(params, "radius", &request.radius)?;
     let cid = alloc_entity_id(ids)?;
+    let cons = request.construction;
     let circle = SpatialSketchCircle::from_center_normal_x_axis_radius(
-        cid,
-        center,
-        normal,
-        x_axis,
-        radius,
-        request.construction,
+        cid, center, normal, x_axis, radius, cons,
     )
     .map_err(Error)?;
     recipe.circles.push(circle);
-    Ok(AddSketch3DEntityResult {
-        entity_id: cid.0,
-        kind: request.kind.clone(),
-        point_i_ds: None,
-    })
+    Ok(entity_reply(cid.0, &request.kind, None))
+}
+
+fn optional_major_axis(raw: Option<&[f64]>) -> Result<Option<[f64; 3]>, Error> {
+    match raw {
+        Some(v) if !v.is_empty() => Ok(Some(parse_finite_vec3(v, "majorAxis")?)),
+        _ => Ok(None),
+    }
+}
+
+pub(super) fn entity_reply(
+    entity_id: u64,
+    kind: &str,
+    point_i_ds: Option<Vec<u64>>,
+) -> AddSketch3DEntityResult {
+    AddSketch3DEntityResult {
+        entity_id,
+        kind: kind.to_owned(),
+        point_i_ds,
+    }
 }
 
 fn alloc_four_ids(ids: &mut RecipeIdAllocator) -> Result<[SketchEntityId; 4], Error> {
@@ -483,16 +487,7 @@ fn push_arc_points(
     s: (SketchEntityId, [f64; 3]),
     e: (SketchEntityId, [f64; 3]),
 ) {
-    recipe.points.push(SpatialSketchPoint {
-        id: c.0,
-        position: c.1,
-    });
-    recipe.points.push(SpatialSketchPoint {
-        id: s.0,
-        position: s.1,
-    });
-    recipe.points.push(SpatialSketchPoint {
-        id: e.0,
-        position: e.1,
-    });
+    for (id, position) in [c, s, e] {
+        recipe.points.push(SpatialSketchPoint { id, position });
+    }
 }

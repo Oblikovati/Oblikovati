@@ -49,26 +49,34 @@ fn plan_line_trim(
     if splits.is_empty() {
         return Ok(None);
     }
-    let pick_t = frame.project(pick).clamp(0.0, frame.length);
-    let (low, high) = bracket_interval(0.0, frame.length, &splits, pick_t);
+    let (low, high) = bracket_interval(
+        0.0,
+        frame.length,
+        &splits,
+        frame.project(pick).clamp(0.0, frame.length),
+    );
+    Ok(Some(line_trim_edit(line.id, &frame, low, high)))
+}
+
+fn line_trim_edit(line: SketchEntityId, frame: &LineFrame, low: f64, high: f64) -> SketchTrimEdit {
     if low <= PARAM_TOLERANCE {
-        return Ok(Some(SketchTrimEdit::ShortenLine {
-            line: line.id,
+        SketchTrimEdit::ShortenLine {
+            line,
             end: SketchLineEnd::First,
             position: frame.point_at(high),
-        }));
-    }
-    if high >= frame.length - PARAM_TOLERANCE {
-        return Ok(Some(SketchTrimEdit::ShortenLine {
-            line: line.id,
+        }
+    } else if high >= frame.length - PARAM_TOLERANCE {
+        SketchTrimEdit::ShortenLine {
+            line,
             end: SketchLineEnd::Last,
             position: frame.point_at(low),
-        }));
+        }
+    } else {
+        SketchTrimEdit::SplitRemoveLine {
+            line,
+            gap: [frame.point_at(low), frame.point_at(high)],
+        }
     }
-    Ok(Some(SketchTrimEdit::SplitRemoveLine {
-        line: line.id,
-        gap: [frame.point_at(low), frame.point_at(high)],
-    }))
 }
 
 fn plan_circle_trim(
@@ -106,26 +114,34 @@ fn plan_arc_trim(
     if splits.is_empty() {
         return Ok(None);
     }
-    let pick_tau = frame.tau(pick).clamp(0.0, frame.span);
-    let (low, high) = bracket_interval(0.0, frame.span, &splits, pick_tau);
+    let (low, high) = bracket_interval(
+        0.0,
+        frame.span,
+        &splits,
+        frame.tau(pick).clamp(0.0, frame.span),
+    );
+    Ok(Some(arc_trim_edit(arc.id, &frame, low, high)))
+}
+
+fn arc_trim_edit(arc: SketchEntityId, frame: &ArcFrame, low: f64, high: f64) -> SketchTrimEdit {
     if low <= ANGLE_TOLERANCE {
-        return Ok(Some(SketchTrimEdit::ShortenArc {
-            arc: arc.id,
+        SketchTrimEdit::ShortenArc {
+            arc,
             replace_start: true,
             position: frame.point_at_tau(high),
-        }));
-    }
-    if high >= frame.span - ANGLE_TOLERANCE {
-        return Ok(Some(SketchTrimEdit::ShortenArc {
-            arc: arc.id,
+        }
+    } else if high >= frame.span - ANGLE_TOLERANCE {
+        SketchTrimEdit::ShortenArc {
+            arc,
             replace_start: false,
             position: frame.point_at_tau(low),
-        }));
+        }
+    } else {
+        SketchTrimEdit::SplitRemoveArc {
+            arc,
+            gap: [frame.point_at_tau(low), frame.point_at_tau(high)],
+        }
     }
-    Ok(Some(SketchTrimEdit::SplitRemoveArc {
-        arc: arc.id,
-        gap: [frame.point_at_tau(low), frame.point_at_tau(high)],
-    }))
 }
 
 #[cfg(test)]

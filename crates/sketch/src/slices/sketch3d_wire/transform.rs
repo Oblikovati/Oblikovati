@@ -35,25 +35,38 @@ fn apply_transform_op(
     request: &Transform3DArgs,
 ) -> Result<Vec<u64>, Error> {
     match request.op.as_str() {
-        "move" => {
-            translate_selection(recipe, selection, require_vec3(&request.vector, "vector")?);
-            Ok(Vec::new())
-        }
-        "copy" => copy_selection(
-            recipe,
-            ids,
-            selection,
-            require_vec3(&request.vector, "vector")?,
-        ),
+        "move" => run_move_op(recipe, selection, request),
+        "copy" => run_copy_op(recipe, ids, selection, request),
         "rotate" => run_rotate_op(params, recipe, selection, request),
-        "delete" => {
-            delete_selection(recipe, selection);
-            Ok(Vec::new())
-        }
+        "delete" => run_delete_op(recipe, selection),
         other => Err(Error(format!(
             "sketch3d.transform: unknown op {other:?} (want move|copy|rotate|delete)"
         ))),
     }
+}
+
+fn run_copy_op(
+    recipe: &mut SpatialSketchRecipe,
+    ids: &mut RecipeIdAllocator,
+    selection: &[u64],
+    request: &Transform3DArgs,
+) -> Result<Vec<u64>, Error> {
+    let v = require_vec3(&request.vector, "vector")?;
+    copy_selection(recipe, ids, selection, v)
+}
+
+fn run_delete_op(recipe: &mut SpatialSketchRecipe, selection: &[u64]) -> Result<Vec<u64>, Error> {
+    delete_selection(recipe, selection);
+    Ok(Vec::new())
+}
+
+fn run_move_op(
+    recipe: &mut SpatialSketchRecipe,
+    selection: &[u64],
+    request: &Transform3DArgs,
+) -> Result<Vec<u64>, Error> {
+    translate_selection(recipe, selection, require_vec3(&request.vector, "vector")?);
+    Ok(Vec::new())
 }
 
 fn run_rotate_op(
@@ -147,12 +160,7 @@ fn copy_selected_circles(
     v: [f64; 3],
     created: &mut Vec<u64>,
 ) -> Result<(), Error> {
-    let orig: Vec<_> = recipe
-        .circles
-        .iter()
-        .filter(|c| selection.contains(&c.id.0))
-        .copied()
-        .collect();
+    let orig = selected_circles(&recipe.circles, selection);
     for mut circle in orig {
         circle.id = alloc_entity_id(ids)?;
         circle.center = add3(circle.center, v);
@@ -160,6 +168,17 @@ fn copy_selected_circles(
         recipe.circles.push(circle);
     }
     Ok(())
+}
+
+fn selected_circles(
+    circles: &[crate::spatial_sketch::SpatialSketchCircle],
+    selection: &[u64],
+) -> Vec<crate::spatial_sketch::SpatialSketchCircle> {
+    circles
+        .iter()
+        .copied()
+        .filter(|c| selection.contains(&c.id.0))
+        .collect()
 }
 
 fn copy_selected_points(
@@ -170,24 +189,39 @@ fn copy_selected_points(
     v: [f64; 3],
 ) -> Result<(BTreeMap<SketchEntityId, SketchEntityId>, Vec<u64>), Error> {
     let (mut pt_map, mut created) = (BTreeMap::new(), Vec::new());
-    let orig: Vec<_> = recipe
-        .points
-        .iter()
-        .filter(|p| pts.contains(&p.id))
-        .copied()
-        .collect();
-    for p in orig {
-        let nid = alloc_entity_id(ids)?;
-        recipe.points.push(SpatialSketchPoint {
-            id: nid,
-            position: add3(p.position, v),
-        });
+    for p in selected_points(&recipe.points, pts) {
+        let nid = push_translated_point(recipe, ids, p.position, v)?;
         pt_map.insert(p.id, nid);
         if selection.contains(&p.id.0) {
             created.push(nid.0);
         }
     }
     Ok((pt_map, created))
+}
+
+fn selected_points(
+    points: &[SpatialSketchPoint],
+    pts: &BTreeSet<SketchEntityId>,
+) -> Vec<SpatialSketchPoint> {
+    points
+        .iter()
+        .copied()
+        .filter(|p| pts.contains(&p.id))
+        .collect()
+}
+
+fn push_translated_point(
+    recipe: &mut SpatialSketchRecipe,
+    ids: &mut RecipeIdAllocator,
+    pos: [f64; 3],
+    v: [f64; 3],
+) -> Result<SketchEntityId, Error> {
+    let id = alloc_entity_id(ids)?;
+    recipe.points.push(SpatialSketchPoint {
+        id,
+        position: add3(pos, v),
+    });
+    Ok(id)
 }
 
 fn copy_selected_lines(

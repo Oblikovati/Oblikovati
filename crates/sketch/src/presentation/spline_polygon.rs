@@ -47,11 +47,10 @@ fn append_polygon_segment(
     points: &[crate::sketch::SketchEntityId],
     seg_idx: usize,
 ) {
+    let geom = &ctx.sketch.geometry;
     let (Ok(a), Ok(b)) = (
-        ctx.sketch.geometry.point(points[seg_idx]),
-        ctx.sketch
-            .geometry
-            .point(points[(seg_idx + 1) % points.len()]),
+        geom.point(points[seg_idx]),
+        geom.point(points[(seg_idx + 1) % points.len()]),
     ) else {
         return;
     };

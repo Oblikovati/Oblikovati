@@ -275,6 +275,20 @@ fn validate_block_definition_version(
     item: &SketchBlockDefinitionRecipe,
     version: u32,
 ) -> Result<(), SketchError> {
+    check_block_def_style_version(item, version)?;
+    if version < 9 && item.geometry.is_some() {
+        return Err(SketchError::Definition(format!(
+            "block definition {:?} geometry in recipe version {version}: expected version 9 or later",
+            item.name
+        )));
+    }
+    Ok(())
+}
+
+fn check_block_def_style_version(
+    item: &SketchBlockDefinitionRecipe,
+    version: u32,
+) -> Result<(), SketchError> {
     let has_line =
         item.line_type.is_some() || item.line_weight.is_some() || item.line_scale.is_some();
     if version < 20 && has_line {
@@ -286,12 +300,6 @@ fn validate_block_definition_version(
     if version < 16 && item.color.is_some() {
         return Err(SketchError::Definition(format!(
             "block definition {:?} color in recipe version {version}: expected version 16 or later",
-            item.name
-        )));
-    }
-    if version < 9 && item.geometry.is_some() {
-        return Err(SketchError::Definition(format!(
-            "block definition {:?} geometry in recipe version {version}: expected version 9 or later",
             item.name
         )));
     }

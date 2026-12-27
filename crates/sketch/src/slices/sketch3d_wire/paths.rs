@@ -105,27 +105,27 @@ fn line_arc_adjacency(sketch: &SpatialSketch) -> BTreeMap<SketchEntityId, Vec<Sk
 
 fn extract_chains(sketch: &SpatialSketch) -> Vec<(bool, usize)> {
     let adj = line_arc_adjacency(sketch);
-    let mut visited = BTreeSet::new();
-    let mut chains = Vec::new();
+    let (mut visited, mut chains) = (BTreeSet::new(), Vec::new());
     for &node in adj.keys() {
-        if visited.contains(&node) {
-            continue;
+        if !visited.contains(&node) {
+            let comp = collect_component(node, &adj, &mut visited);
+            chains.push((is_closed_chain(&comp, &adj), comp.len()));
         }
-        let comp = collect_component(node, &adj, &mut visited);
-        let closed = comp.len() >= 3
-            && comp
-                .iter()
-                .all(|n| adj.get(n).is_some_and(|v| v.len() == 2));
-        chains.push((closed, comp.len()));
     }
-    chains.extend(
-        sketch
-            .circles()
-            .iter()
-            .filter(|c| !c.construction)
-            .map(|_| (true, 1)),
-    );
+    for _ in sketch.circles().iter().filter(|c| !c.construction) {
+        chains.push((true, 1));
+    }
     chains
+}
+
+fn is_closed_chain(
+    comp: &[SketchEntityId],
+    adj: &BTreeMap<SketchEntityId, Vec<SketchEntityId>>,
+) -> bool {
+    comp.len() >= 3
+        && comp
+            .iter()
+            .all(|n| adj.get(n).is_some_and(|v| v.len() == 2))
 }
 
 fn collect_component(
@@ -203,11 +203,7 @@ fn walk_closed_cycle(
     while visited.insert(curr) {
         order.push(curr);
         let nbrs = adj.get(&curr).filter(|n| n.len() == 2)?;
-        let next = if Some(nbrs[0]) == prev {
-            nbrs[1]
-        } else {
-            nbrs[0]
-        };
+        let next = nbrs[usize::from(Some(nbrs[0]) == prev)];
         (prev, curr) = (Some(curr), next);
         if curr == start {
             return (order.len() >= 3).then_some(order);
@@ -319,28 +315,36 @@ fn compute_polygon_region_properties(
 
 fn build_region_result(
     area: f64,
-    (sa2, perimeter, cx_a, cy_a, ixx0, iyy0, ixy0): (f64, f64, f64, f64, f64, f64, f64),
+    integral: (f64, f64, f64, f64, f64, f64, f64),
     accuracy: &str,
 ) -> RegionPropertiesResult {
-    let sign = if sa2 >= 0.0 { 1.0 } else { -1.0 };
-    let (cx, cy) = (cx_a / (3.0 * sa2), cy_a / (3.0 * sa2));
-    let (ixx, iyy, ixy) = (
-        (sign * ixx0 / 12.0) - area * cy * cy,
-        (sign * iyy0 / 12.0) - area * cx * cx,
-        (sign * ixy0 / 24.0) - area * cx * cy,
-    );
-    let (i1, i2, theta) = principal_inertia(ixx, iyy, ixy);
+    let (centroid, inertia) = centroid_and_inertia(area, integral);
+    let (i1, i2, theta) = principal_inertia(inertia[0], inertia[1], inertia[2]);
     let (ct, st) = (theta.cos(), theta.sin());
     RegionPropertiesResult {
         area,
-        perimeter,
-        centroid: Some(vec![cx, cy]),
-        moments_of_inertia: Some(vec![ixx, iyy, ixy]),
+        perimeter: integral.1,
+        centroid: Some(centroid.to_vec()),
+        moments_of_inertia: Some(inertia.to_vec()),
         principal_moments: Some(vec![i1, i2]),
         rotation_angle: theta,
         principal_axes: Some(vec![Some(vec![ct, st]), Some(vec![-st, ct])]),
         accuracy: accuracy.into(),
     }
+}
+
+fn centroid_and_inertia(
+    area: f64,
+    (sa2, _, cx_a, cy_a, ixx0, iyy0, ixy0): (f64, f64, f64, f64, f64, f64, f64),
+) -> ([f64; 2], [f64; 3]) {
+    let sign = if sa2 >= 0.0 { 1.0 } else { -1.0 };
+    let (cx, cy) = (cx_a / (3.0 * sa2), cy_a / (3.0 * sa2));
+    let inertia = [
+        (sign * ixx0 / 12.0) - area * cy * cy,
+        (sign * iyy0 / 12.0) - area * cx * cx,
+        (sign * ixy0 / 24.0) - area * cx * cy,
+    ];
+    ([cx, cy], inertia)
 }
 
 fn integrate_polygon(ring: &[[f64; 2]]) -> (f64, f64, f64, f64, f64, f64, f64) {

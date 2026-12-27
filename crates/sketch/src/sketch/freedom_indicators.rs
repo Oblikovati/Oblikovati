@@ -31,6 +31,13 @@ pub struct SketchFreedomIndicator {
 
 const ROTATION_NULLSPACE_TOLERANCE: f64 = 1e-6;
 
+struct IndicatorCtx<'a> {
+    sketch: &'a Sketch2D,
+    free: &'a [bool],
+    evaluated: &'a ResidualEvaluation,
+    active_slots: &'a [Option<usize>],
+}
+
 impl Sketch2D {
     /// Compute local translation and rotation freedom indicators for display overlays.
     /// Example: `sketch.freedom_indicators(&parameters, &anchors, Default::default())?;`.
@@ -51,77 +58,112 @@ impl Sketch2D {
         .map_err(SolveError::from)?;
         let free = prepared.restore_freedoms(&active_free)?;
         let active_slots = prepared.active_slots();
-        let shapes = entity_geometry::catalogue(self);
-        let mut emitted_points = BTreeSet::new();
-        let mut indicators = Vec::new();
-        for id in self.entity_ids() {
-            let Some(shape) = shapes.get(id).copied() else {
-                continue;
-            };
-            collect_shape_indicators(
-                self,
-                shape,
-                &free,
-                &evaluated,
-                &active_slots,
-                &mut emitted_points,
-                &mut indicators,
-            )?;
-        }
-        Ok(indicators)
+        let ctx = IndicatorCtx {
+            sketch: self,
+            free: &free,
+            evaluated: &evaluated,
+            active_slots: &active_slots,
+        };
+        collect_all_indicators(&ctx)
     }
 }
 
+fn collect_all_indicators(
+    ctx: &IndicatorCtx<'_>,
+) -> Result<Vec<SketchFreedomIndicator>, SketchError> {
+    let shapes = entity_geometry::catalogue(ctx.sketch);
+    let (mut emitted_points, mut indicators) = (BTreeSet::new(), Vec::new());
+    for id in ctx.sketch.entity_ids() {
+        if let Some(&shape) = shapes.get(id) {
+            collect_shape_indicators(ctx, shape, &mut emitted_points, &mut indicators)?;
+        }
+    }
+    Ok(indicators)
+}
+
 fn collect_shape_indicators(
-    sketch: &Sketch2D,
+    ctx: &IndicatorCtx<'_>,
     shape: OwnedSketchGeometry<'_>,
-    free: &[bool],
-    evaluated: &ResidualEvaluation,
-    active_slots: &[Option<usize>],
     emitted_points: &mut BTreeSet<SketchEntityId>,
     indicators: &mut Vec<SketchFreedomIndicator>,
 ) -> Result<(), SketchError> {
     for point_id in shape.points() {
         if emitted_points.insert(point_id) {
-            push_point_indicator(sketch, point_id, free, indicators)?;
+            push_point_indicator(ctx.sketch, point_id, ctx.free, indicators)?;
         }
     }
     match shape {
-        OwnedSketchGeometry::Line(line) => {
-            push_line_indicators(sketch, line, free, evaluated, active_slots, indicators)?;
-        }
-        OwnedSketchGeometry::Circle(circle) => {
-            let radius_col = sketch.variable_column(SketchVariable::Radius(circle.id))?;
-            if free.get(radius_col).copied().unwrap_or(false)
-                && circle.radius > crate::tolerances::DIRECTION_TOL
-            {
-                let center = sketch.point(circle.center)?.position;
-                indicators.push(SketchFreedomIndicator {
-                    entity: circle.id,
-                    kind: FreedomIndicatorKind::Translation,
-                    position: [center[0] + circle.radius, center[1]],
-                    axes: vec![[1.0, 0.0]],
-                });
-            }
-        }
-        OwnedSketchGeometry::Ellipse(ellipse) => {
-            let center = sketch.point(ellipse.center())?.position;
-            let orient_col = sketch.variable_column(SketchVariable::Ellipse {
-                ellipse: ellipse.id(),
-                component: super::ellipse::variables::EllipseComponent::Orientation,
-            })?;
-            if free.get(orient_col).copied().unwrap_or(false) {
-                indicators.push(SketchFreedomIndicator {
-                    entity: ellipse.id(),
-                    kind: FreedomIndicatorKind::Rotation,
-                    position: center,
-                    axes: vec![[1.0, 0.0]],
-                });
-            }
-        }
-        _ => {}
+        OwnedSketchGeometry::Line(line) => push_line_indicators(ctx, line, indicators),
+        OwnedSketchGeometry::Circle(circle) => push_circle_indicator(ctx, circle, indicators),
+        OwnedSketchGeometry::Ellipse(ellipse) => push_ellipse_indicator(ctx, ellipse, indicators),
+        _ => Ok(()),
+    }
+}
+
+fn push_indicator(
+    indicators: &mut Vec<SketchFreedomIndicator>,
+    entity: SketchEntityId,
+    kind: FreedomIndicatorKind,
+    position: [f64; 2],
+    axes: Vec<[f64; 2]>,
+) {
+    indicators.push(SketchFreedomIndicator {
+        entity,
+        kind,
+        position,
+        axes,
+    });
+}
+
+fn push_circle_indicator(
+    ctx: &IndicatorCtx<'_>,
+    circle: super::SketchCircle2D,
+    indicators: &mut Vec<SketchFreedomIndicator>,
+) -> Result<(), SketchError> {
+    let col = ctx
+        .sketch
+        .variable_column(SketchVariable::Radius(circle.id))?;
+    if ctx.free.get(col).copied().unwrap_or(false)
+        && circle.radius > crate::tolerances::DIRECTION_TOL
+    {
+        let center = ctx.sketch.point(circle.center)?.position;
+        let pos = [center[0] + circle.radius, center[1]];
+        push_indicator(
+            indicators,
+            circle.id,
+            FreedomIndicatorKind::Translation,
+            pos,
+            vec![[1.0, 0.0]],
+        );
     }
     Ok(())
+}
+
+fn push_ellipse_indicator(
+    ctx: &IndicatorCtx<'_>,
+    ellipse: super::SketchEllipse2D,
+    indicators: &mut Vec<SketchFreedomIndicator>,
+) -> Result<(), SketchError> {
+    let col = ctx.sketch.variable_column(SketchVariable::Ellipse {
+        ellipse: ellipse.id(),
+        component: super::ellipse::variables::EllipseComponent::Orientation,
+    })?;
+    if ctx.free.get(col).copied().unwrap_or(false) {
+        indicators.push(SketchFreedomIndicator {
+            entity: ellipse.id(),
+            kind: FreedomIndicatorKind::Rotation,
+            position: ctx.sketch.point(ellipse.center())?.position,
+            axes: vec![[1.0, 0.0]],
+        });
+    }
+    Ok(())
+}
+
+fn coord_columns(sketch: &Sketch2D, point: SketchEntityId) -> Result<[usize; 2], SketchError> {
+    Ok([
+        sketch.variable_column(SketchVariable::Coordinate { point, axis: 0 })?,
+        sketch.variable_column(SketchVariable::Coordinate { point, axis: 1 })?,
+    ])
 }
 
 fn push_point_indicator(
@@ -130,15 +172,7 @@ fn push_point_indicator(
     free: &[bool],
     indicators: &mut Vec<SketchFreedomIndicator>,
 ) -> Result<(), SketchError> {
-    let point = sketch.point(point_id)?;
-    let cx = sketch.variable_column(SketchVariable::Coordinate {
-        point: point_id,
-        axis: 0,
-    })?;
-    let cy = sketch.variable_column(SketchVariable::Coordinate {
-        point: point_id,
-        axis: 1,
-    })?;
+    let [cx, cy] = coord_columns(sketch, point_id)?;
     let mut axes = Vec::new();
     if free.get(cx).copied().unwrap_or(false) {
         axes.push([1.0, 0.0]);
@@ -147,67 +181,80 @@ fn push_point_indicator(
         axes.push([0.0, 1.0]);
     }
     if !axes.is_empty() {
-        indicators.push(SketchFreedomIndicator {
-            entity: point_id,
-            kind: FreedomIndicatorKind::Translation,
-            position: point.position,
+        let pos = sketch.point(point_id)?.position;
+        push_indicator(
+            indicators,
+            point_id,
+            FreedomIndicatorKind::Translation,
+            pos,
             axes,
-        });
+        );
     }
     Ok(())
 }
 
 fn push_line_indicators(
-    sketch: &Sketch2D,
+    ctx: &IndicatorCtx<'_>,
     line: super::SketchLine2D,
-    free: &[bool],
-    evaluated: &ResidualEvaluation,
-    active_slots: &[Option<usize>],
     indicators: &mut Vec<SketchFreedomIndicator>,
 ) -> Result<(), SketchError> {
     let [start_id, end_id] = line.endpoints;
-    let p0 = sketch.point(start_id)?.position;
-    let p1 = sketch.point(end_id)?.position;
-    let dx = p1[0] - p0[0];
-    let dy = p1[1] - p0[1];
-    let len = dx.hypot(dy);
+    let (p0, p1) = (
+        ctx.sketch.point(start_id)?.position,
+        ctx.sketch.point(end_id)?.position,
+    );
+    let len = (p1[0] - p0[0]).hypot(p1[1] - p0[1]);
     if !len.is_finite() || len <= crate::tolerances::DIRECTION_TOL {
         return Ok(());
     }
-    let normal = [-dy / len, dx / len];
+    let normal = [-(p1[1] - p0[1]) / len, (p1[0] - p0[0]) / len];
     let mid = [(p0[0] + p1[0]) * 0.5, (p0[1] + p1[1]) * 0.5];
-    let cx0 = sketch.variable_column(SketchVariable::Coordinate {
-        point: start_id,
-        axis: 0,
-    })?;
-    let cy0 = sketch.variable_column(SketchVariable::Coordinate {
-        point: start_id,
-        axis: 1,
-    })?;
-    let cx1 = sketch.variable_column(SketchVariable::Coordinate {
-        point: end_id,
-        axis: 0,
-    })?;
-    let cy1 = sketch.variable_column(SketchVariable::Coordinate {
-        point: end_id,
-        axis: 1,
-    })?;
-    let f0x = free.get(cx0).copied().unwrap_or(false);
-    let f0y = free.get(cy0).copied().unwrap_or(false);
-    let f1x = free.get(cx1).copied().unwrap_or(false);
-    let f1y = free.get(cy1).copied().unwrap_or(false);
-    let normal_free = (normal[0].abs() > crate::tolerances::GEOMETRIC_COINCIDENCE_TOL
-        && (f0x || f1x))
-        || (normal[1].abs() > crate::tolerances::GEOMETRIC_COINCIDENCE_TOL && (f0y || f1y));
-    if normal_free {
-        indicators.push(SketchFreedomIndicator {
-            entity: line.id,
-            kind: FreedomIndicatorKind::Translation,
-            position: mid,
-            axes: vec![normal],
-        });
+    let ([cx0, cy0], [cx1, cy1]) = (
+        coord_columns(ctx.sketch, start_id)?,
+        coord_columns(ctx.sketch, end_id)?,
+    );
+    let cols = [cx0, cy0, cx1, cy1];
+    let flags = cols.map(|c| ctx.free.get(c).copied().unwrap_or(false));
+    push_line_motion(ctx, line.id, [mid, normal], (cols, flags), indicators);
+    Ok(())
+}
+
+fn push_line_motion(
+    ctx: &IndicatorCtx<'_>,
+    line_id: SketchEntityId,
+    [mid, normal]: [[f64; 2]; 2],
+    (cols, flags): ([usize; 4], [bool; 4]),
+    indicators: &mut Vec<SketchFreedomIndicator>,
+) {
+    let [f0x, f0y, f1x, f1y] = flags;
+    let tol = crate::tolerances::GEOMETRIC_COINCIDENCE_TOL;
+    if (normal[0].abs() > tol && (f0x || f1x)) || (normal[1].abs() > tol && (f0y || f1y)) {
+        push_indicator(
+            indicators,
+            line_id,
+            FreedomIndicatorKind::Translation,
+            mid,
+            vec![normal],
+        );
     }
-    let rot_deltas = if !f0x && !f0y && (f1x || f1y) {
+    let rot = line_rotation_deltas(cols, flags, normal);
+    if !rot.is_empty() && is_nullspace_direction(ctx.evaluated, ctx.active_slots, &rot) {
+        push_indicator(
+            indicators,
+            line_id,
+            FreedomIndicatorKind::Rotation,
+            mid,
+            vec![normal],
+        );
+    }
+}
+
+fn line_rotation_deltas(
+    [cx0, cy0, cx1, cy1]: [usize; 4],
+    [f0x, f0y, f1x, f1y]: [bool; 4],
+    normal: [f64; 2],
+) -> Vec<(usize, f64)> {
+    if !f0x && !f0y && (f1x || f1y) {
         vec![(cx1, normal[0]), (cy1, normal[1])]
     } else if !f1x && !f1y && (f0x || f0y) {
         vec![(cx0, normal[0]), (cy0, normal[1])]
@@ -220,16 +267,7 @@ fn push_line_indicators(
         ]
     } else {
         Vec::new()
-    };
-    if !rot_deltas.is_empty() && is_nullspace_direction(evaluated, active_slots, &rot_deltas) {
-        indicators.push(SketchFreedomIndicator {
-            entity: line.id,
-            kind: FreedomIndicatorKind::Rotation,
-            position: mid,
-            axes: vec![normal],
-        });
     }
-    Ok(())
 }
 
 fn is_nullspace_direction(
@@ -237,33 +275,40 @@ fn is_nullspace_direction(
     active_slots: &[Option<usize>],
     deltas: &[(usize, f64)],
 ) -> bool {
-    let mut active_deltas = Vec::with_capacity(deltas.len());
+    let Some(active) = map_active_deltas(active_slots, deltas) else {
+        return false;
+    };
+    evaluated
+        .jacobian()
+        .iter()
+        .all(|row| row_orthogonal(row, &active))
+}
+
+fn map_active_deltas(
+    active_slots: &[Option<usize>],
+    deltas: &[(usize, f64)],
+) -> Option<Vec<(usize, f64)>> {
+    let mut active = Vec::with_capacity(deltas.len());
     for &(col, delta) in deltas {
         if delta.abs() <= crate::tolerances::PARAMETRIC_TOL {
             continue;
         }
-        let Some(Some(slot)) = active_slots.get(col) else {
-            return false;
-        };
-        active_deltas.push((*slot, delta));
+        let slot = (*active_slots.get(col)?)?;
+        active.push((slot, delta));
     }
-    if active_deltas.is_empty() {
-        return false;
+    (!active.is_empty()).then_some(active)
+}
+
+fn row_orthogonal(row: &[f64], active: &[(usize, f64)]) -> bool {
+    let norm_sq: f64 = row.iter().map(|v| v * v).sum();
+    if norm_sq <= crate::tolerances::SQUARED_PARAMETRIC_TOL {
+        return true;
     }
-    for row in evaluated.jacobian() {
-        let norm_sq: f64 = row.iter().map(|v| v * v).sum();
-        if norm_sq <= crate::tolerances::SQUARED_PARAMETRIC_TOL {
-            continue;
-        }
-        let dot: f64 = active_deltas
-            .iter()
-            .filter_map(|&(slot, delta)| row.get(slot).map(|v| v * delta))
-            .sum();
-        if dot.abs() > ROTATION_NULLSPACE_TOLERANCE * norm_sq.sqrt() {
-            return false;
-        }
-    }
-    true
+    let dot: f64 = active
+        .iter()
+        .filter_map(|&(slot, d)| row.get(slot).map(|v| v * d))
+        .sum();
+    dot.abs() <= ROTATION_NULLSPACE_TOLERANCE * norm_sq.sqrt()
 }
 
 #[cfg(test)]

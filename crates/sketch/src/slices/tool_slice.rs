@@ -136,13 +136,8 @@ impl SketchToolSlice {
         parameters: &ParameterSheet,
     ) -> Result<(&'static str, serde_json::Value), DomainError> {
         let recipe = SketchToolRecipe::from_values(self.kind, values);
-        let (method, mut arguments) = if self.kind == SketchToolKind::ProjectGeometry {
-            project_request(&recipe)
-        } else {
-            let points = recipe.resolve_points(sketch, parameters)?;
-            let entities = recipe.resolve_entities(parameters)?;
-            tool_request(&recipe, &points, &entities, parameters)?
-        };
+        let (method, mut arguments) =
+            build_contract_request(self.kind, &recipe, sketch, parameters)?;
         let index = if self.kind == SketchToolKind::CreateBlock {
             "sourceSketchIndex"
         } else {
@@ -151,7 +146,23 @@ impl SketchToolSlice {
         arguments[index] = sketch_index.into();
         Ok((method, arguments))
     }
+}
 
+fn build_contract_request(
+    kind: SketchToolKind,
+    recipe: &SketchToolRecipe,
+    sketch: &crate::Sketch2D,
+    parameters: &ParameterSheet,
+) -> Result<(&'static str, serde_json::Value), DomainError> {
+    if kind == SketchToolKind::ProjectGeometry {
+        return Ok(project_request(recipe));
+    }
+    let points = recipe.resolve_points(sketch, parameters)?;
+    let entities = recipe.resolve_entities(parameters)?;
+    tool_request(recipe, &points, &entities, parameters)
+}
+
+impl SketchToolSlice {
     /// Do in `sketch` what the user gave to this tool. The first list has the entities that it made
     /// or changed; the second has the typed sizes, as dimensions of these entities. The sketch stays unchanged when the tool refuses an input.
     ///

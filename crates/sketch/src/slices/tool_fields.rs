@@ -231,19 +231,27 @@ pub(crate) fn picks_for(kind: SketchToolKind) -> ToolPicks {
         K::Point | K::PlaceBlock => picks(0, 1, true),
         K::Text => picks(0, 1, false),
         K::Line | K::Spline | K::SplineControlVertex => picks(0, 2, false),
-        K::ThreePointRectangle
-        | K::ThreePointCenterRectangle
-        | K::ThreePointCircle
-        | K::ThreePointArc
-        | K::CenterPointArc
-        | K::Ellipse
-        | K::StraightSlot
-        | K::SlotOverall
-        | K::SlotCenterPoint => picks(0, 3, true),
         K::ArcSlot | K::SlotCenterPointArc => picks(0, 4, true),
         K::EquationCurve | K::AutoDimension => picks(0, 0, false),
+        _ if is_three_point_draw(kind) => picks(0, 3, true),
         _ => modify_picks(kind),
     }
+}
+
+fn is_three_point_draw(kind: SketchToolKind) -> bool {
+    use SketchToolKind as K;
+    matches!(
+        kind,
+        K::ThreePointRectangle
+            | K::ThreePointCenterRectangle
+            | K::ThreePointCircle
+            | K::ThreePointArc
+            | K::CenterPointArc
+            | K::Ellipse
+            | K::StraightSlot
+            | K::SlotOverall
+            | K::SlotCenterPoint
+    )
 }
 
 fn modify_picks(kind: SketchToolKind) -> ToolPicks {

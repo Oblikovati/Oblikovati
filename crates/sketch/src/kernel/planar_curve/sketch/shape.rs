@@ -23,22 +23,23 @@ pub fn resolve(
     domain: SketchLineDomain,
     limit: f64,
 ) -> Result<ResolvedSketchCurve, SketchCurveFailure> {
+    use OwnedSketchGeometry as G;
     match sketch
         .entity(entity)
-        .map_err(|cause| SketchCurveFailure::model(entity, cause))?
+        .map_err(|c| SketchCurveFailure::model(entity, c))?
     {
-        OwnedSketchGeometry::Line(value) => line(sketch, value, domain, limit),
-        OwnedSketchGeometry::Circle(value) => circle(sketch, value),
-        OwnedSketchGeometry::Arc(value) => arc(sketch, value, limit),
-        OwnedSketchGeometry::Ellipse(value) => ellipse(sketch, value),
-        OwnedSketchGeometry::Point(_) => Err(SketchCurveFailure::input(
+        G::Line(value) => line(sketch, value, domain, limit),
+        G::Circle(value) => circle(sketch, value),
+        G::Arc(value) => arc(sketch, value, limit),
+        G::Ellipse(value) => ellipse(sketch, value),
+        G::Spline(value) => super::spline::resolve(sketch, value, limit),
+        G::OffsetSpline(value) => super::spline::offset(sketch, value, limit),
+        G::EquationCurve(value) => super::spline::resolve_equation_curve(value),
+        G::Point(_) => Err(SketchCurveFailure::input(
             entity,
             "point geometry: expected an analytic curve".into(),
         )),
-        OwnedSketchGeometry::Spline(value) => super::spline::resolve(sketch, value, limit),
-        OwnedSketchGeometry::OffsetSpline(value) => super::spline::offset(sketch, value, limit),
-        OwnedSketchGeometry::EquationCurve(value) => super::spline::resolve_equation_curve(value),
-        OwnedSketchGeometry::Text(_) => Err(SketchCurveFailure::input(
+        G::Text(_) => Err(SketchCurveFailure::input(
             entity,
             "text geometry: expected a single analytic curve".into(),
         )),
@@ -50,19 +51,18 @@ fn line(
     domain: SketchLineDomain,
     limit: f64,
 ) -> Result<ResolvedSketchCurve, SketchCurveFailure> {
-    let entity = line.id;
     let endpoints = [
         point(sketch, line.endpoints[0])?,
         point(sketch, line.endpoints[1])?,
     ];
-    let direction: [f64; 2] = std::array::from_fn(|axis| endpoints[1][axis] - endpoints[0][axis]);
+    let direction = std::array::from_fn(|axis| endpoints[1][axis] - endpoints[0][axis]);
     let length = direction[0].hypot(direction[1]);
     let geometry = PlanarGeometry::Line {
         origin: endpoints[0],
         direction,
     };
     let bounds = (domain == SketchLineDomain::Segment).then_some([0.0, length]);
-    let mut result = resolved(entity, geometry, bounds)?;
+    let mut result = resolved(line.id, geometry, bounds)?;
     result.endpoint_residuals = Some(endpoints::measure(
         &result,
         [0.0, length],
@@ -114,21 +114,20 @@ fn arc(
     arc: SketchArc2D,
     limit: f64,
 ) -> Result<ResolvedSketchCurve, SketchCurveFailure> {
-    let entity = arc.id;
     let center = point(sketch, arc.center)?;
     let endpoints = [point(sketch, arc.start)?, point(sketch, arc.end)?];
-    let axis = std::array::from_fn(|coordinate| endpoints[0][coordinate] - center[coordinate]);
+    let axis = std::array::from_fn(|c| endpoints[0][c] - center[c]);
     let frame = PlanarConicFrame {
         center,
         axis,
         counterclockwise: arc.counter_clockwise,
     };
     let radius = sketch
-        .arc_radius(entity)
-        .map_err(|cause| SketchCurveFailure::model(entity, cause))?;
-    let span = arc_span(entity, frame, radius, endpoints[1])?;
+        .arc_radius(arc.id)
+        .map_err(|c| SketchCurveFailure::model(arc.id, c))?;
+    let span = arc_span(arc.id, frame, radius, endpoints[1])?;
     let mut result = resolved(
-        entity,
+        arc.id,
         PlanarGeometry::Circle { frame, radius },
         Some([0.0, span]),
     )?;
@@ -141,13 +140,9 @@ fn arc_span(
     radius: f64,
     end: [f64; 2],
 ) -> Result<f64, SketchCurveFailure> {
-    let circle = construct::native_circle(frame, radius)
-        .map_err(|cause| SketchCurveFailure::curve(entity, cause))?;
-    let circle = circle
-        .circ2d()
-        .map_err(|cause| SketchCurveFailure::curve(entity, cause.into()))?;
+    let circle = native_circle_2d(entity, frame, radius)?;
     let span = elclib::parameter(&circle, Point2::new(end[0], end[1]))
-        .map_err(|cause| SketchCurveFailure::curve(entity, cause.into()))?;
+        .map_err(|c| SketchCurveFailure::curve(entity, c.into()))?;
     if !span.is_finite() || span <= 0.0 || span >= std::f64::consts::TAU {
         return Err(SketchCurveFailure::input(
             entity,
@@ -157,6 +152,16 @@ fn arc_span(
         ));
     }
     Ok(span)
+}
+fn native_circle_2d(
+    entity: SketchEntityId,
+    frame: PlanarConicFrame,
+    radius: f64,
+) -> Result<martensite_tkmath::gp::Circle2, SketchCurveFailure> {
+    construct::native_circle(frame, radius)
+        .map_err(|c| SketchCurveFailure::curve(entity, c))?
+        .circ2d()
+        .map_err(|c| SketchCurveFailure::curve(entity, c.into()))
 }
 fn resolved(
     entity: SketchEntityId,

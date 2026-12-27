@@ -38,15 +38,24 @@ pub(super) fn build_equation_curve(
     endpoints: Option<[SketchEntityId; 2]>,
     samples: Vec<[f64; 2]>,
 ) -> SketchEquationCurve2D {
+    let SketchEquationCurveInput {
+        representation,
+        coordinate_system,
+        expr_a,
+        expr_b,
+        min_expr,
+        max_expr,
+        ..
+    } = input;
     SketchEquationCurve2D {
         id,
         ordinal,
-        representation: input.representation,
-        coordinate_system: input.coordinate_system,
-        expr_a: input.expr_a,
-        expr_b: input.expr_b,
-        min_expr: input.min_expr,
-        max_expr: input.max_expr,
+        representation,
+        coordinate_system,
+        expr_a,
+        expr_b,
+        min_expr,
+        max_expr,
         offset: [0.0, 0.0],
         rotation_deg: 0.0,
         endpoints,
@@ -66,18 +75,23 @@ pub(super) fn resolve_slot_placement(
         "slotCenter" | "centerPoint" => Ok(SketchSlotPlacement::SlotCenter(exact_pts(points)?)),
         "arc" => arc_slot_placement(points, ccw),
         "arcThreePoint" | "threePointArc" => three_point_arc_slot_placement(points),
-        "arcCenterPoint" | "centerPointArc" => {
-            let [center, start] = exact_pts(points)?;
-            Ok(SketchSlotPlacement::ArcCenterPoint {
-                center,
-                start,
-                sweep: sweep_rad,
-            })
-        }
+        "arcCenterPoint" | "centerPointArc" => center_point_arc_placement(points, sweep_rad),
         other => Err(SketchError::Definition(format!(
             "slot variant {other:?}: expected centerToCenter, overall, slotCenter, arc, arcThreePoint, or arcCenterPoint"
         ))),
     }
+}
+
+fn center_point_arc_placement(
+    points: &[[f64; 2]],
+    sweep: f64,
+) -> Result<SketchSlotPlacement, SketchError> {
+    let [center, start] = exact_pts(points)?;
+    Ok(SketchSlotPlacement::ArcCenterPoint {
+        center,
+        start,
+        sweep,
+    })
 }
 
 fn arc_slot_placement(points: &[[f64; 2]], ccw: bool) -> Result<SketchSlotPlacement, SketchError> {
@@ -137,12 +151,7 @@ pub(super) fn rectangle_seed(
 pub(super) fn build_equation_input(
     spec: EquationCurveInsertSpec<'_>,
 ) -> Result<SketchEquationCurveInput, SketchError> {
-    if !spec.t0.is_finite() || !spec.t1.is_finite() || spec.t0 >= spec.t1 {
-        return Err(SketchError::Definition(format!(
-            "equation curve bounds [{}, {}]: expected finite t0 < t1",
-            spec.t0, spec.t1
-        )));
-    }
+    validate_equation_bounds(spec.t0, spec.t1)?;
     let (representation, coordinate_system) = parse_equation_variant(spec.variant)?;
     let expr_b = (representation == SketchEquationRepresentation::Parametric)
         .then(|| spec.y_expr.to_owned());
@@ -156,6 +165,15 @@ pub(super) fn build_equation_input(
         offset: [0.0, 0.0],
         rotation_deg: 0.0,
     })
+}
+
+fn validate_equation_bounds(t0: f64, t1: f64) -> Result<(), SketchError> {
+    if !t0.is_finite() || !t1.is_finite() || t0 >= t1 {
+        return Err(SketchError::Definition(format!(
+            "equation curve bounds [{t0}, {t1}]: expected finite t0 < t1"
+        )));
+    }
+    Ok(())
 }
 
 fn parse_equation_variant(

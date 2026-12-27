@@ -39,15 +39,7 @@ pub(super) fn render(
         builder: &builder,
         horizontal_padding,
     };
-    for (index, row) in input.iter().enumerate() {
-        let measured = drawing.measure(row)?;
-        drawing.place_row(
-            &mut geometry,
-            &measured,
-            options.horizontal_alignment,
-            -(index as f64) * advance,
-        )?;
-    }
+    drawing.place_all(&mut geometry, &input, options.horizontal_alignment, advance)?;
     Ok(geometry.into_shape())
 }
 
@@ -62,23 +54,31 @@ fn fraction_lines<'a>(
 ) -> Result<Vec<Vec<Run<'a>>>, String> {
     let offsets: Vec<_> = content
         .char_indices()
-        .map(|(offset, _)| offset)
-        .chain(std::iter::once(content.len()))
+        .map(|(o, _)| o)
+        .chain([content.len()])
         .collect();
-    let mut lines = vec![Vec::new()];
-    let mut from = 0;
+    let (mut lines, mut from) = (vec![Vec::new()], 0);
     for range in ranges {
-        let first = offsets[range.start as usize];
-        let last = offsets[range.end as usize];
-        push_literal(&mut lines, &content[from..first]);
-        let (top, bottom) = content[first..last]
-            .split_once('/')
-            .ok_or_else(|| format!("fraction {range:?}: expected a slash separator"))?;
-        lines.last_mut().unwrap().push(Run::Fraction(top, bottom));
-        from = last;
+        from = push_fraction_range(content, &offsets, range, from, &mut lines)?;
     }
     push_literal(&mut lines, &content[from..]);
     Ok(lines)
+}
+
+fn push_fraction_range<'a>(
+    content: &'a str,
+    offsets: &[usize],
+    range: &SketchTextFraction,
+    from: usize,
+    lines: &mut Vec<Vec<Run<'a>>>,
+) -> Result<usize, String> {
+    let (first, last) = (offsets[range.start as usize], offsets[range.end as usize]);
+    push_literal(lines, &content[from..first]);
+    let (top, bottom) = content[first..last]
+        .split_once('/')
+        .ok_or_else(|| format!("fraction {range:?}: expected a slash separator"))?;
+    lines.last_mut().unwrap().push(Run::Fraction(top, bottom));
+    Ok(last)
 }
 
 fn push_literal<'a>(lines: &mut Vec<Vec<Run<'a>>>, literal: &'a str) {
@@ -113,6 +113,20 @@ struct FractionDrawing<'a> {
 }
 
 impl FractionDrawing<'_> {
+    fn place_all(
+        &self,
+        geometry: &mut Compound,
+        input: &[Vec<Run<'_>>],
+        align: AlignX,
+        advance: f64,
+    ) -> Result<(), String> {
+        for (index, row) in input.iter().enumerate() {
+            let measured = self.measure(row)?;
+            self.place_row(geometry, &measured, align, -(index as f64) * advance)?;
+        }
+        Ok(())
+    }
+
     fn measure(&self, row: &[Run<'_>]) -> Result<Vec<Measured>, String> {
         row.iter()
             .map(|run| match run {
@@ -135,16 +149,12 @@ impl FractionDrawing<'_> {
         baseline: f64,
     ) -> Result<(), String> {
         let width: f64 = row.iter().map(Measured::width).sum();
-        let mut x = match align {
-            AlignX::Left => 0.,
-            AlignX::Center => -width * 0.5,
-            AlignX::Right => -width,
-        };
+        let mut x = aligned_start_x(align, width);
         for item in row {
             match item {
                 Measured::Literal(run) => self.add(geometry, self.font, run, [x, baseline])?,
                 Measured::Fraction { top, bottom, width } => {
-                    self.place_fraction(geometry, top, bottom, *width, [x, baseline])?;
+                    self.place_fraction(geometry, (top, bottom), *width, [x, baseline])?;
                 }
             }
             x += item.width();
@@ -155,32 +165,23 @@ impl FractionDrawing<'_> {
     fn place_fraction(
         &self,
         geometry: &mut Compound,
-        top: &Plan,
-        bottom: &Plan,
+        (top, bottom): (&Plan, &Plan),
         width: f64,
         [x, y]: [f64; 2],
     ) -> Result<(), String> {
         let size = self.font.size();
         let bar = y + self.font.ascender() * FRACTION_AXIS_HEIGHT;
         let gap = size * FRACTION_PADDING;
-        self.add(
-            geometry,
-            self.small,
-            top,
-            [
-                x + (width - top.width()) * 0.5,
-                bar + gap + self.small.descender().abs(),
-            ],
-        )?;
-        self.add(
-            geometry,
-            self.small,
-            bottom,
-            [
-                x + (width - bottom.width()) * 0.5,
-                bar - gap - self.small.ascender(),
-            ],
-        )?;
+        let top_pos = [
+            x + (width - top.width()) * 0.5,
+            bar + gap + self.small.descender().abs(),
+        ];
+        let bot_pos = [
+            x + (width - bottom.width()) * 0.5,
+            bar - gap - self.small.ascender(),
+        ];
+        self.add(geometry, self.small, top, top_pos)?;
+        self.add(geometry, self.small, bottom, bot_pos)?;
         let rule = fraction_bar(x, bar, width, size * FRACTION_BAR_THICKNESS)?;
         self.builder.add(geometry, &rule).map_err(|e| e.to_string())
     }
@@ -195,18 +196,31 @@ impl FractionDrawing<'_> {
         if plan.items().is_empty() {
             return Ok(());
         }
-        let mut options = Options::default();
-        options.pen.set_location(Point3::new(x, y, 0.));
-        let shape = font.render_plan_with(plan, &options);
-        if shape.is_null() {
-            return Err(format!(
-                "fraction layout at [{x}, {y}]: expected native glyph outlines"
-            ));
-        }
+        let shape = render_plan_at(font, plan, [x, y])?;
         self.builder
             .add(geometry, &shape)
             .map_err(|e| e.to_string())
     }
+}
+
+fn aligned_start_x(align: AlignX, width: f64) -> f64 {
+    match align {
+        AlignX::Left => 0.,
+        AlignX::Center => -width * 0.5,
+        AlignX::Right => -width,
+    }
+}
+
+fn render_plan_at(font: &Font, plan: &Plan, [x, y]: [f64; 2]) -> Result<Shape, String> {
+    let mut options = Options::default();
+    options.pen.set_location(Point3::new(x, y, 0.));
+    let shape = font.render_plan_with(plan, &options);
+    if shape.is_null() {
+        return Err(format!(
+            "fraction layout at [{x}, {y}]: expected native glyph outlines"
+        ));
+    }
+    Ok(shape)
 }
 
 fn fraction_bar(x: f64, y: f64, width: f64, thickness: f64) -> Result<Shape, String> {

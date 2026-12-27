@@ -61,29 +61,47 @@ impl Placement<'_> {
         ends: [[f64; 2]; 2],
         parameters: &ParameterSheet,
     ) -> Result<AddSketchEntityResult, SketchError> {
-        let start = self.end(inference, ends[0])?;
-        let end = self.end(inference, ends[1])?;
-        // The line must not be parallel to itself, thus the inference comes before the line.
+        let (start, end) = (self.end(inference, ends[0])?, self.end(inference, ends[1])?);
         let aligned = inference
             .map(|it| it.align(self.sketch, vec![start.1, end.1], parameters.units()))
             .transpose()?;
         let line = self.fresh_id()?;
         self.sketch.add_line(line, [start.0, end.0])?;
-        let added = match aligned {
-            Some(aligned) => aligned.relate(self.sketch, &[line], parameters, self.ids)?,
-            None => Vec::new(),
-        };
-        let relations = added.into_iter().map(|id| applied(self.sketch, id));
-        Ok(AddSketchEntityResult {
-            entity_id: line.0,
-            kind: "line".into(),
-            point_i_ds: Some(vec![start.0.0, end.0.0]),
-            inferred_constraints: Some(relations.collect::<Result<_, _>>()?),
-            inferred_points: Some([start.1, end.1].iter().filter_map(joined).collect()),
-            ..Default::default()
-        })
+        let added = self.apply_aligned(aligned, line, parameters)?;
+        build_line_result(self.sketch, line, [start, end], added)
     }
 
+    fn apply_aligned(
+        &mut self,
+        aligned: Option<super::line_inference::AlignedLines>,
+        line: SketchEntityId,
+        parameters: &ParameterSheet,
+    ) -> Result<Vec<SketchConstraintId>, SketchError> {
+        match aligned {
+            Some(aligned) => aligned.relate(self.sketch, &[line], parameters, self.ids),
+            None => Ok(Vec::new()),
+        }
+    }
+}
+
+fn build_line_result(
+    sketch: &Sketch2D,
+    line: SketchEntityId,
+    [start, end]: [(SketchEntityId, ToolPoint); 2],
+    added: Vec<SketchConstraintId>,
+) -> Result<AddSketchEntityResult, SketchError> {
+    let relations = added.into_iter().map(|id| applied(sketch, id));
+    Ok(AddSketchEntityResult {
+        entity_id: line.0,
+        kind: "line".into(),
+        point_i_ds: Some(vec![start.0.0, end.0.0]),
+        inferred_constraints: Some(relations.collect::<Result<_, _>>()?),
+        inferred_points: Some([start.1, end.1].iter().filter_map(joined).collect()),
+        ..Default::default()
+    })
+}
+
+impl Placement<'_> {
     /// The point of a line end: the point of the sketch at this position, or a new one.
     fn end(
         &mut self,

@@ -67,34 +67,41 @@ pub fn sketch_region_pick_near_excluding(
     boundary_tolerance: f64,
     excluded: &[SketchEntityId],
 ) -> Result<Option<SketchRegionPick>, SketchRegionFailure> {
-    let mut found: Option<SketchRegionPick> = None;
+    let mut found = None;
     for area in bounded_faces(sketch, excluded).unwrap_or_default() {
-        let holds = if boundary_tolerance > 0.0 {
-            region_holds_or_near(&area, point, boundary_tolerance)?
-        } else {
-            region_holds(&area, point)?
-        };
-        if !holds {
-            continue;
-        }
-        let pick = pick_region(&area)?;
-        if found
-            .as_ref()
-            .is_none_or(|best| pick.measure.area < best.measure.area)
-        {
-            found = Some(pick);
+        if area_contains_point(&area, point, boundary_tolerance)? {
+            keep_smaller_region(&mut found, pick_region(&area)?);
         }
     }
-    if let Some(spline_pick) =
+    if let Some(pick) =
         spline::closed_spline_region_pick_at(sketch, point, boundary_tolerance, excluded)?
-        && found
-            .as_ref()
-            .is_none_or(|best| spline_pick.measure.area < best.measure.area)
     {
-        found = Some(spline_pick);
+        keep_smaller_region(&mut found, pick);
     }
     Ok(found)
 }
+
+fn area_contains_point(
+    area: &Shape,
+    point: [f64; 2],
+    boundary_tolerance: f64,
+) -> Result<bool, SketchRegionFailure> {
+    if boundary_tolerance > 0.0 {
+        region_holds_or_near(area, point, boundary_tolerance)
+    } else {
+        region_holds(area, point)
+    }
+}
+
+fn keep_smaller_region(best: &mut Option<SketchRegionPick>, candidate: SketchRegionPick) {
+    if best
+        .as_ref()
+        .is_none_or(|b| candidate.measure.area < b.measure.area)
+    {
+        *best = Some(candidate);
+    }
+}
+
 fn bounded_faces(
     sketch: &Sketch2D,
     excluded: &[SketchEntityId],
@@ -103,11 +110,10 @@ fn bounded_faces(
     if sources.is_empty() {
         return Ok(Vec::new());
     }
-    let split = split_edges(&sources)?;
     let plane = BRepBuilderAPIMakeFace::from_plane(Plane3::default())?.face()?;
     let mut builder = BuilderFace::new();
     builder.set_face(&plane);
-    builder.set_shapes(&oriented_edges(&split, &plane)?);
+    builder.set_shapes(&oriented_edges(&split_edges(&sources)?, &plane)?);
     builder.perform()?;
     if builder.options().has_errors() {
         return Err(SketchRegionFailure(format!(
@@ -115,8 +121,14 @@ fn bounded_faces(
             sources.len()
         )));
     }
+    collect_bounded_areas(builder.areas())
+}
+
+fn collect_bounded_areas(
+    areas: &martensite_tkernel::ncollection::List<Shape>,
+) -> Result<Vec<Shape>, SketchRegionFailure> {
     let mut bounded = Vec::new();
-    for shape in builder.areas().iter() {
+    for shape in areas.iter() {
         let classifier = BRepTopAdaptorFClass2d::new(&face(shape)?, CLASSIFICATION_TOLERANCE)?;
         if classifier.perform_infinite_point()? == State::Out {
             bounded.push(shape.clone());
@@ -164,25 +176,17 @@ fn region_holds(area: &Shape, point: [f64; 2]) -> Result<bool, SketchRegionFailu
 fn region_holds_or_near(
     area: &Shape,
     point: [f64; 2],
-    tolerance: f64,
+    tol: f64,
 ) -> Result<bool, SketchRegionFailure> {
-    let classifier =
-        BRepTopAdaptorFClass2d::new(&face(area)?, tolerance.max(CLASSIFICATION_TOLERANCE))?;
-    let state = classifier.perform(Point2::new(point[0], point[1]), false)?;
-    if matches!(state, State::In | State::On) {
+    let cls = BRepTopAdaptorFClass2d::new(&face(area)?, tol.max(CLASSIFICATION_TOLERANCE))?;
+    if matches!(
+        cls.perform(Point2::new(point[0], point[1]), false)?,
+        State::In | State::On
+    ) {
         return Ok(true);
     }
-    for offset in [
-        [tolerance, 0.0],
-        [-tolerance, 0.0],
-        [0.0, tolerance],
-        [0.0, -tolerance],
-    ] {
-        if classifier.perform(
-            Point2::new(point[0] + offset[0], point[1] + offset[1]),
-            false,
-        )? == State::In
-        {
+    for [dx, dy] in [[tol, 0.0], [-tol, 0.0], [0.0, tol], [0.0, -tol]] {
+        if cls.perform(Point2::new(point[0] + dx, point[1] + dy), false)? == State::In {
             return Ok(true);
         }
     }

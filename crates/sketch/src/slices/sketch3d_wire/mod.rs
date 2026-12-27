@@ -11,6 +11,7 @@ mod lifecycle;
 mod model_curves;
 mod paths;
 mod silhouette;
+mod spline_handles;
 mod surface_curves;
 mod transform;
 
@@ -209,24 +210,27 @@ fn dispatch_wire_command_inner(
 fn dispatch_command_lifecycle(
     ctx: &mut CommandCtx<'_>,
     method: &str,
-    request: &[u8],
+    req: &[u8],
 ) -> Result<Vec<u8>, Error> {
+    if method == METHOD_SKETCH3_D_CREATE {
+        return lifecycle::create(ctx.sketches, ctx.ids, decode_args(method, req)?);
+    }
+    if method == METHOD_SKETCH3_D_DELETE {
+        return lifecycle::delete(ctx.sketches, decode_args(method, req)?);
+    }
+    if matches!(method, METHOD_SKETCH3_D_EDIT | METHOD_SKETCH3_D_EXIT_EDIT) {
+        return lifecycle::set_edit(
+            ctx.sketches,
+            decode_args(method, req)?,
+            method == METHOD_SKETCH3_D_EDIT,
+        );
+    }
     match method {
-        METHOD_SKETCH3_D_CREATE => {
-            lifecycle::create(ctx.sketches, ctx.ids, decode_args(method, request)?)
-        }
-        METHOD_SKETCH3_D_DELETE => lifecycle::delete(ctx.sketches, decode_args(method, request)?),
-        METHOD_SKETCH3_D_EDIT => {
-            lifecycle::set_edit(ctx.sketches, decode_args(method, request)?, true)
-        }
-        METHOD_SKETCH3_D_EXIT_EDIT => {
-            lifecycle::set_edit(ctx.sketches, decode_args(method, request)?, false)
-        }
         METHOD_SKETCH3_D_SET_PROPERTY => {
-            lifecycle::set_property(ctx.sketches, decode_args(method, request)?)
+            lifecycle::set_property(ctx.sketches, decode_args(method, req)?)
         }
-        METHOD_SKETCH3_D_SOLVE => lifecycle::solve(ctx.sketches, decode_args(method, request)?),
-        _ => dispatch_wire_command_geom(ctx, method, request),
+        METHOD_SKETCH3_D_SOLVE => lifecycle::solve(ctx.sketches, decode_args(method, req)?),
+        _ => dispatch_wire_command_geom(ctx, method, req),
     }
 }
 
@@ -267,79 +271,59 @@ fn dispatch_wire_query_meta(
 fn dispatch_wire_command_geom(
     ctx: &mut CommandCtx<'_>,
     method: &str,
-    request: &[u8],
+    req: &[u8],
 ) -> Result<Vec<u8>, Error> {
     match method {
-        METHOD_SKETCH3_D_ADD_ENTITY => entities::add(
-            ctx.sketches,
-            ctx.params,
-            ctx.ids,
-            decode_args(method, request)?,
-        ),
-        METHOD_SKETCH3_D_ADD_SURFACE_CURVE => surface_curves::add(
-            ctx.sketches,
-            ctx.params,
-            ctx.ids,
-            ctx.host,
-            decode_args(method, request)?,
-        ),
-        METHOD_SKETCH3_D_EDIT_HELIX => advanced::edit_helix(ctx.sketches, ctx.params, request),
-        METHOD_SKETCH3_D_INCLUDE => advanced::include(
-            ctx.sketches,
-            ctx.ids,
-            ctx.host,
-            decode_args(method, request)?,
-        ),
-        _ => dispatch_wire_command_relations(ctx, method, request),
+        METHOD_SKETCH3_D_ADD_ENTITY => {
+            entities::add(ctx.sketches, ctx.params, ctx.ids, decode_args(method, req)?)
+        }
+        METHOD_SKETCH3_D_ADD_SURFACE_CURVE => {
+            let args = decode_args(method, req)?;
+            surface_curves::add(ctx.sketches, ctx.params, ctx.ids, ctx.host, args)
+        }
+        METHOD_SKETCH3_D_EDIT_HELIX => advanced::edit_helix(ctx.sketches, ctx.params, req),
+        METHOD_SKETCH3_D_INCLUDE => {
+            advanced::include(ctx.sketches, ctx.ids, ctx.host, decode_args(method, req)?)
+        }
+        _ => dispatch_wire_command_relations(ctx, method, req),
     }
 }
 
 fn dispatch_wire_command_relations(
     ctx: &mut CommandCtx<'_>,
     method: &str,
-    request: &[u8],
+    req: &[u8],
 ) -> Result<Vec<u8>, Error> {
-    match method {
-        METHOD_SKETCH3_D_INCLUDE_SKETCH => {
-            advanced::include_sketch(ctx.sketches, ctx.ids, decode_args(method, request)?)
-        }
-        METHOD_SKETCH3_D_SET_SPLINE_HANDLE => {
-            advanced::set_spline_handle(ctx.sketches, ctx.ids, decode_args(method, request)?)
-        }
-        METHOD_SKETCH3_D_ADD_CONSTRAINT => constraints::add(
-            ctx.sketches,
-            ctx.ids,
-            ctx.host,
-            decode_args(method, request)?,
-        ),
-        METHOD_SKETCH3_D_DELETE_CONSTRAINT => {
-            constraints::delete(ctx.sketches, decode_args(method, request)?)
-        }
-        _ => dispatch_wire_command_dims(ctx, method, request),
+    if method == METHOD_SKETCH3_D_INCLUDE_SKETCH {
+        return advanced::include_sketch(ctx.sketches, ctx.ids, decode_args(method, req)?);
     }
+    if method == METHOD_SKETCH3_D_SET_SPLINE_HANDLE {
+        return spline_handles::set_spline_handle(ctx.sketches, ctx.ids, decode_args(method, req)?);
+    }
+    if method == METHOD_SKETCH3_D_ADD_CONSTRAINT {
+        return constraints::add(ctx.sketches, ctx.ids, ctx.host, decode_args(method, req)?);
+    }
+    if method == METHOD_SKETCH3_D_DELETE_CONSTRAINT {
+        return constraints::delete(ctx.sketches, decode_args(method, req)?);
+    }
+    dispatch_wire_command_dims(ctx, method, req)
 }
 
 fn dispatch_wire_command_dims(
     ctx: &mut CommandCtx<'_>,
     method: &str,
-    request: &[u8],
+    req: &[u8],
 ) -> Result<Vec<u8>, Error> {
     match method {
-        METHOD_SKETCH3_D_ADD_DIMENSION => dimensions::add(
-            ctx.sketches,
-            ctx.params,
-            ctx.ids,
-            decode_args(method, request)?,
-        ),
-        METHOD_SKETCH3_D_DRIVE_DIMENSION => {
-            dimensions::drive(ctx.sketches, ctx.params, decode_args(method, request)?)
+        METHOD_SKETCH3_D_ADD_DIMENSION => {
+            dimensions::add(ctx.sketches, ctx.params, ctx.ids, decode_args(method, req)?)
         }
-        METHOD_SKETCH3_D_TRANSFORM => transform::apply(
-            ctx.sketches,
-            ctx.params,
-            ctx.ids,
-            decode_args(method, request)?,
-        ),
+        METHOD_SKETCH3_D_DRIVE_DIMENSION => {
+            dimensions::drive(ctx.sketches, ctx.params, decode_args(method, req)?)
+        }
+        METHOD_SKETCH3_D_TRANSFORM => {
+            transform::apply(ctx.sketches, ctx.params, ctx.ids, decode_args(method, req)?)
+        }
         _ => Err(Error(format!("unsupported sketch3d command {method:?}"))),
     }
 }

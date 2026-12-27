@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use super::{
-    CircleContact, DistanceMeasure, LineContactSide, LineRelation, arc_residual, circle_residual,
-    line_residual, symmetric_residual, tangent_residual,
-};
+#[path = "residual_eval.rs"]
+mod eval;
+use super::{CircleContact, DistanceMeasure, LineContactSide, LineRelation};
 use oblikovati_solve::{
     ad::{DualNumber, DualVector},
     residual::{ResidualError, ResidualSource},
@@ -118,15 +117,6 @@ impl PreparedConstraint {
         match self.equation {
             PlanarEquation::Ground(ref positions) => positions.len() * 2,
             PlanarEquation::FixCircle { .. } => 3,
-            PlanarEquation::AxisCollinear { .. }
-            | PlanarEquation::ArcMidpoint(_)
-            | PlanarEquation::Coincident
-            | PlanarEquation::PatternPointLink(_)
-            | PlanarEquation::Fix(_)
-            | PlanarEquation::Midpoint
-            | PlanarEquation::PointSymmetric
-            | PlanarEquation::LineSymmetric
-            | PlanarEquation::PointLineSymmetric => 2,
             PlanarEquation::Lines {
                 relation: LineRelation::Collinear,
                 shared_endpoints,
@@ -134,8 +124,23 @@ impl PreparedConstraint {
             PlanarEquation::Smooth {
                 include_curvature, ..
             } => 1 + usize::from(include_curvature),
+            _ if self.is_two_row_equation() => 2,
             _ => 1,
         }
+    }
+    fn is_two_row_equation(&self) -> bool {
+        matches!(
+            self.equation,
+            PlanarEquation::AxisCollinear { .. }
+                | PlanarEquation::ArcMidpoint(_)
+                | PlanarEquation::Coincident
+                | PlanarEquation::PatternPointLink(_)
+                | PlanarEquation::Fix(_)
+                | PlanarEquation::Midpoint
+                | PlanarEquation::PointSymmetric
+                | PlanarEquation::LineSymmetric
+                | PlanarEquation::PointLineSymmetric
+        )
     }
     fn variable_count(&self) -> usize {
         match self.equation {
@@ -152,35 +157,112 @@ impl PreparedConstraint {
     }
     fn fixed_variable_count(&self) -> usize {
         match self.equation {
+            PlanarEquation::ScalarLength { .. } | PlanarEquation::AxisAlignment { .. } => 1,
             PlanarEquation::Fix(_)
             | PlanarEquation::EqualRadius
             | PlanarEquation::CircleOffset { .. } => 2,
             PlanarEquation::FixCircle { .. } => 3,
-            PlanarEquation::ScalarLength { .. } | PlanarEquation::AxisAlignment { .. } => 1,
             PlanarEquation::PointOnCircle => 5,
+            PlanarEquation::LineEllipseTangent(_) => 9,
+            PlanarEquation::PointLineSymmetric => 10,
+            PlanarEquation::LineSymmetric => 12,
+            _ => self.fixed_variable_count_mid(),
+        }
+    }
+    fn fixed_variable_count_mid(&self) -> usize {
+        if self.is_six_var_equation() {
+            return 6;
+        }
+        match self.equation {
             PlanarEquation::LineTangent(_)
             | PlanarEquation::PinnedLineTangent { .. }
             | PlanarEquation::TangentDistance { .. }
             | PlanarEquation::PinnedTangentDistance { .. } => 7,
-            PlanarEquation::LineEllipseTangent(_) => 9,
             PlanarEquation::PinnedCircularTangent(_)
             | PlanarEquation::ArcMidpoint(_)
-            | PlanarEquation::CornerTangent { .. } => 8,
-            PlanarEquation::CircleTangent(_)
-            | PlanarEquation::ArcCircularity
-            | PlanarEquation::ArcLength { .. }
-            | PlanarEquation::ArcSweep { .. } => 6,
-            PlanarEquation::Midpoint
-            | PlanarEquation::PointOnLine
-            | PlanarEquation::CornerLine { .. }
-            | PlanarEquation::CornerSetback { .. }
-            | PlanarEquation::Offset { .. } => 6,
-            PlanarEquation::Lines { .. }
+            | PlanarEquation::CornerTangent { .. }
+            | PlanarEquation::Lines { .. }
             | PlanarEquation::Angle { .. }
             | PlanarEquation::PointSymmetric => 8,
-            PlanarEquation::PointLineSymmetric => 10,
-            PlanarEquation::LineSymmetric => 12,
             _ => 4,
+        }
+    }
+    fn is_six_var_equation(&self) -> bool {
+        matches!(
+            self.equation,
+            PlanarEquation::CircleTangent(_)
+                | PlanarEquation::ArcCircularity
+                | PlanarEquation::ArcLength { .. }
+                | PlanarEquation::ArcSweep { .. }
+                | PlanarEquation::Midpoint
+                | PlanarEquation::PointOnLine
+                | PlanarEquation::CornerLine { .. }
+                | PlanarEquation::CornerSetback { .. }
+                | PlanarEquation::Offset { .. }
+        )
+    }
+}
+impl PreparedConstraint {
+    fn is_length_unit(&self) -> bool {
+        self.is_point_length_unit() || self.is_curve_length_unit()
+    }
+    fn is_point_length_unit(&self) -> bool {
+        matches!(
+            self.equation,
+            PlanarEquation::Coincident
+                | PlanarEquation::Coordinate(_)
+                | PlanarEquation::Fix(_)
+                | PlanarEquation::FixCircle { .. }
+                | PlanarEquation::Ground(_)
+                | PlanarEquation::PatternPointLink(_)
+                | PlanarEquation::Midpoint
+                | PlanarEquation::PointOnLine
+                | PlanarEquation::CornerLine { .. }
+                | PlanarEquation::CornerSetback { .. }
+        )
+    }
+    fn is_curve_length_unit(&self) -> bool {
+        matches!(
+            self.equation,
+            PlanarEquation::PointOnCircle
+                | PlanarEquation::EqualRadius
+                | PlanarEquation::CircleOffset { .. }
+                | PlanarEquation::ScalarLength { .. }
+                | PlanarEquation::Distance { .. }
+                | PlanarEquation::ArcLength { .. }
+                | PlanarEquation::PointSymmetric
+                | PlanarEquation::LineSymmetric
+                | PlanarEquation::PointLineSymmetric
+                | PlanarEquation::Lines {
+                    relation: LineRelation::EqualLength,
+                    ..
+                }
+        )
+    }
+    fn is_radian_unit(&self) -> bool {
+        matches!(
+            self.equation,
+            PlanarEquation::LineAngle { .. }
+                | PlanarEquation::Angle { .. }
+                | PlanarEquation::ArcSweep { .. }
+                | PlanarEquation::AxisAlignment { .. }
+                | PlanarEquation::AxisRelation { .. }
+        )
+    }
+    fn special_equation_unit(&self, row: usize) -> oblikovati_solve::residual::ResidualValueUnit {
+        use oblikovati_solve::residual::ResidualValueUnit::{
+            Dimensionless, Length, Radians, Unknown,
+        };
+        match &self.equation {
+            PlanarEquation::AxisCollinear { .. } => {
+                [Radians, Length].get(row).copied().unwrap_or(Unknown)
+            }
+            PlanarEquation::Smooth { .. } if row == 0 => Radians,
+            PlanarEquation::Lines {
+                relation: LineRelation::Parallel | LineRelation::Perpendicular,
+                ..
+            } => Dimensionless,
+            _ => Unknown,
         }
     }
 }
@@ -207,70 +289,17 @@ impl ResidualSource for PreparedConstraint {
     }
 
     fn equation_unit(&self, row: usize) -> oblikovati_solve::residual::ResidualValueUnit {
-        use oblikovati_solve::residual::ResidualValueUnit::{
-            Dimensionless, Length, Radians, Unknown,
-        };
+        use oblikovati_solve::residual::ResidualValueUnit::{Length, Radians, Unknown};
         if row >= self.equations() {
             return Unknown;
         }
-        match &self.equation {
-            PlanarEquation::Coincident
-            | PlanarEquation::Coordinate(_)
-            | PlanarEquation::Fix(_)
-            | PlanarEquation::FixCircle { .. }
-            | PlanarEquation::Ground(_)
-            | PlanarEquation::PatternPointLink(_)
-            | PlanarEquation::Midpoint
-            | PlanarEquation::PointOnLine
-            | PlanarEquation::CornerLine { .. }
-            | PlanarEquation::CornerSetback { .. }
-            | PlanarEquation::PointOnCircle
-            | PlanarEquation::EqualRadius
-            | PlanarEquation::CircleOffset { .. }
-            | PlanarEquation::ScalarLength { .. }
-            | PlanarEquation::Distance { .. }
-            | PlanarEquation::ArcLength { .. }
-            | PlanarEquation::PointSymmetric
-            | PlanarEquation::LineSymmetric
-            | PlanarEquation::PointLineSymmetric => Length,
-            PlanarEquation::LineAngle { .. }
-            | PlanarEquation::Angle { .. }
-            | PlanarEquation::ArcSweep { .. }
-            | PlanarEquation::AxisAlignment { .. }
-            | PlanarEquation::AxisRelation { .. } => Radians,
-            PlanarEquation::AxisCollinear { .. } => match row {
-                0 => Radians,
-                1 => Length,
-                _ => Unknown,
-            },
-            PlanarEquation::Smooth { .. } => match row {
-                0 => Radians,
-                _ => Unknown,
-            },
-            PlanarEquation::Lines {
-                relation: LineRelation::EqualLength,
-                ..
-            } => Length,
-            PlanarEquation::Lines {
-                relation: LineRelation::Parallel | LineRelation::Perpendicular,
-                ..
-            } => Dimensionless,
-            PlanarEquation::Lines {
-                relation: LineRelation::Collinear,
-                ..
-            }
-            | PlanarEquation::ArcCircularity
-            | PlanarEquation::ArcMidpoint(_)
-            | PlanarEquation::Offset { .. }
-            | PlanarEquation::LineTangent(_)
-            | PlanarEquation::LineEllipseTangent(_)
-            | PlanarEquation::CircleTangent(_)
-            | PlanarEquation::PinnedLineTangent { .. }
-            | PlanarEquation::PinnedCircularTangent(_)
-            | PlanarEquation::CornerTangent { .. }
-            | PlanarEquation::TangentDistance { .. }
-            | PlanarEquation::PinnedTangentDistance { .. } => Unknown,
+        if self.is_length_unit() {
+            return Length;
         }
+        if self.is_radian_unit() {
+            return Radians;
+        }
+        self.special_equation_unit(row)
     }
     fn evaluate(&self, variables: &[DualNumber]) -> Result<Vec<DualNumber>, ResidualError> {
         let expected = self
@@ -290,123 +319,7 @@ impl ResidualSource for PreparedConstraint {
             .map(|layout| layout.project(variables))
             .transpose()?;
         let variables = projected.as_deref().unwrap_or(variables);
-        match self.equation {
-            PlanarEquation::AxisCollinear { layouts } => {
-                super::axis_collinear::collinear_residual(variables, layouts)
-            }
-            PlanarEquation::PinnedLineTangent { at_b, side } => {
-                tangent_residual::pinned_line_tangent(variables, at_b, side)
-            }
-            PlanarEquation::TangentDistance {
-                target,
-                far_side,
-                contact,
-                at_b,
-            } => super::tangent_distance_residual::distance_residual(
-                variables, target, far_side, contact, at_b,
-            ),
-            PlanarEquation::PinnedTangentDistance { target, at_b, side } => {
-                super::tangent_distance_residual::angular_residual(variables, target, at_b, side)
-            }
-            PlanarEquation::PinnedCircularTangent(contact) => {
-                tangent_residual::pinned_circular_tangent(variables, contact)
-            }
-            PlanarEquation::ArcMidpoint(counter_clockwise) => {
-                super::arc_midpoint::midpoint_residual(variables, counter_clockwise)
-            }
-            PlanarEquation::Angle { target, turn } => {
-                super::angle::angle_residual(variables, target, turn)
-            }
-            PlanarEquation::LineAngle { target } => {
-                super::angle::line_angle_residual(variables, target)
-            }
-            PlanarEquation::ArcLength {
-                target,
-                counter_clockwise,
-            } => super::arc_length::length_residual(variables, target, counter_clockwise),
-            PlanarEquation::ArcSweep {
-                target,
-                counter_clockwise,
-            } => super::arc_sweep::sweep_residual(variables, target, counter_clockwise),
-            PlanarEquation::AxisRelation {
-                layouts,
-                perpendicular,
-            } => super::ellipse_axis::pair_residual(variables, layouts, perpendicular),
-            PlanarEquation::AxisAlignment { quarter_turn } => {
-                super::ellipse_axis::alignment_residual(&variables[0], quarter_turn)
-            }
-            PlanarEquation::ArcCircularity => arc_residual::circularity(variables),
-            PlanarEquation::PatternPointLink(offset) => Ok(vec![
-                variables[2].minus(&variables[0])?.shifted(-offset[0])?,
-                variables[3].minus(&variables[1])?.shifted(-offset[1])?,
-            ]),
-            PlanarEquation::Coincident => super::linear_equations::coincident(variables),
-            PlanarEquation::Coordinate(axis) => {
-                super::linear_equations::coordinate(variables, axis)
-            }
-            PlanarEquation::Fix(position) => {
-                super::ground_constraint::coordinate_residuals(variables, &[position])
-            }
-            PlanarEquation::FixCircle { center, radius } => Ok(vec![
-                variables[0].shifted(-center[0])?,
-                variables[1].shifted(-center[1])?,
-                variables[2].shifted(-radius)?,
-            ]),
-            PlanarEquation::Ground(ref positions) => {
-                super::ground_constraint::coordinate_residuals(variables, positions)
-            }
-            PlanarEquation::Midpoint => midpoint(variables),
-            PlanarEquation::PointOnLine => line_residual::point_on_line(variables),
-            PlanarEquation::CornerTangent {
-                side,
-                trimmed_first,
-            } => super::corner_setback::tangent(variables, side, trimmed_first),
-            PlanarEquation::CornerLine { trimmed_first } => {
-                super::corner_setback::bounded_line(variables, trimmed_first)
-            }
-            PlanarEquation::CornerSetback { target } => Ok(vec![
-                super::corner_setback::measure(variables)?.shifted(-target)?,
-            ]),
-            PlanarEquation::Offset { target, side } => {
-                super::offset_dimension::offset_residual(variables, target, side)
-            }
-            PlanarEquation::PointOnCircle => circle_residual::point_on_circle(variables),
-            PlanarEquation::LineTangent(side) => tangent_residual::line_tangent(variables, side),
-            PlanarEquation::LineEllipseTangent(side) => {
-                tangent_residual::line_ellipse_tangent(variables, side)
-            }
-            PlanarEquation::CircleTangent(contact) => {
-                tangent_residual::circle_tangent(variables, contact)
-            }
-            PlanarEquation::EqualRadius => circle_residual::equal_radius(variables),
-            PlanarEquation::CircleOffset { target, inward } => {
-                let diff = if inward {
-                    variables[0].minus(&variables[1])?
-                } else {
-                    variables[1].minus(&variables[0])?
-                };
-                Ok(vec![diff.shifted(-target)?])
-            }
-            PlanarEquation::ScalarLength { target, domain } => {
-                super::scalar_length::scalar_length_target(&variables[0], target, domain)
-            }
-            PlanarEquation::Lines {
-                relation,
-                shared_endpoints,
-            } => line_residual::line_relation(variables, relation, shared_endpoints),
-            PlanarEquation::Distance { measure, target } => {
-                Ok(vec![distance(variables, measure)?.shifted(-target)?])
-            }
-            PlanarEquation::PointSymmetric => symmetric_residual::point_symmetric(variables),
-            PlanarEquation::LineSymmetric => symmetric_residual::line_symmetric(variables),
-            PlanarEquation::PointLineSymmetric => {
-                symmetric_residual::point_line_symmetric(variables)
-            }
-            PlanarEquation::Smooth {
-                kinds,
-                include_curvature,
-            } => super::smooth::smooth_residual(variables, kinds, include_curvature),
-        }
+        eval::evaluate_equation(&self.equation, variables)
     }
 }
 pub(super) fn point(
@@ -418,7 +331,7 @@ pub(super) fn point(
         variables[offset + 1].clone(),
     ])?)
 }
-fn midpoint(variables: &[DualNumber]) -> Result<Vec<DualNumber>, ResidualError> {
+pub(super) fn midpoint(variables: &[DualNumber]) -> Result<Vec<DualNumber>, ResidualError> {
     // Scale before summing so a representable midpoint does not overflow (#3704).
     super::linear_equations::midpoint(variables)
 }

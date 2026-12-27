@@ -29,26 +29,35 @@ pub(super) fn middle_at_radius(
 ) -> Result<Place, DomainError> {
     let half = half_chord(ends);
     if half <= DIRECTION_TOL || radius < half {
-        let expected = format!("an arc radius of {half} cm or more, got {radius} cm");
-        return Err(recipe.refused(&expected));
+        return Err(recipe.refused(&format!(
+            "an arc radius of {half} cm or more, got {radius} cm"
+        )));
     }
     let side = side_of(ends, picked);
     if side.abs() <= DIRECTION_TOL {
         return Err(recipe.refused(&format!("a point beside the ends, got {picked:?}")));
     }
-    let [start, end] = ends;
+    Ok(arc_midpoint(ends, picked, radius, half, side))
+}
+
+fn arc_midpoint(
+    [start, end]: [Place; 2],
+    picked: Place,
+    radius: f64,
+    half: f64,
+    side: f64,
+) -> Place {
     let from = [0, 1].map(|axis| start[axis] - picked[axis]);
     let to = [0, 1].map(|axis| end[axis] - picked[axis]);
-    let is_long = from[0] * to[0] + from[1] * to[1] > 0.0;
     let center_depth = (radius * radius - half * half).sqrt();
-    let height = if is_long {
+    let height = if from[0] * to[0] + from[1] * to[1] > 0.0 {
         radius + center_depth
     } else {
         radius - center_depth
     };
     let along = [0, 1].map(|axis| (end[axis] - start[axis]) / (2.0 * half));
     let normal = [-along[1], along[0]].map(|part| part * height.copysign(side));
-    Ok([0, 1].map(|axis| f64::midpoint(start[axis], end[axis]) + normal[axis]))
+    [0, 1].map(|axis| f64::midpoint(start[axis], end[axis]) + normal[axis])
 }
 
 /// What the tool does with the third pick when the user typed the radius; `None` for each other
@@ -61,26 +70,28 @@ pub(super) fn check_typed_radius(
     if recipe.kind != SketchToolKind::ThreePointArc || recipe.points.len() != 3 {
         return None;
     }
-    let refused = |reason| SketchPickCheck::Refused {
-        field: Some("secondary"),
-        reason,
-    };
     let radius = match recipe.optional("secondary", sheet) {
         Ok(typed) => typed?,
-        Err(cause) => return Some(refused(Some(cause.to_string()))),
+        Err(cause) => return Some(refused_radius(Some(cause.to_string()))),
     };
     let points = recipe.resolve_points(sketch, sheet).ok()?;
     let ends = [points[0].at, points[1].at];
     if radius <= 0.0 || radius < half_chord(ends) {
-        return Some(refused(None));
+        return Some(refused_radius(None));
     }
-    // The keyboard alone gives no side for the arc, thus the user chooses the end again.
     let has_side = side_of(ends, points[2].at).abs() > DIRECTION_TOL;
     Some(if has_side {
         SketchPickCheck::Fits
     } else {
         SketchPickCheck::StepsBack
     })
+}
+
+fn refused_radius(reason: Option<String>) -> SketchPickCheck {
+    SketchPickCheck::Refused {
+        field: Some("secondary"),
+        reason,
+    }
 }
 
 fn half_chord([start, end]: [Place; 2]) -> f64 {

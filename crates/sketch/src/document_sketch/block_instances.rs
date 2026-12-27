@@ -32,7 +32,18 @@ impl SketchBlockInstance {
         rotation: f64,
         scale: f64,
     ) -> Result<Self, SketchError> {
-        let instance = Self {
+        let instance = Self::raw(id, definition, position, rotation, scale);
+        instance.validate()?;
+        Ok(instance)
+    }
+    fn raw(
+        id: SketchEntityId,
+        definition: &str,
+        position: [f64; 2],
+        rotation: f64,
+        scale: f64,
+    ) -> Self {
+        Self {
             id,
             definition: definition.into(),
             position,
@@ -43,9 +54,7 @@ impl SketchBlockInstance {
             line_type: None,
             line_weight: None,
             line_scale: None,
-        };
-        instance.validate()?;
-        Ok(instance)
+        }
     }
     fn validate(&self) -> Result<(), SketchError> {
         super::block_color::validate_block_color(self.color.as_ref())?;
@@ -187,11 +196,11 @@ impl DocumentSketches {
         &self,
         instance: &SketchBlockInstance,
     ) -> Result<(), SketchError> {
-        if !self
+        let has_def = self
             .block_definitions
             .iter()
-            .any(|item| item.name() == instance.definition())
-        {
+            .any(|item| item.name() == instance.definition());
+        if !has_def {
             return Err(SketchError::Definition(format!(
                 "block instance {:?} definition {:?}: expected an existing definition",
                 instance.id(),
@@ -210,13 +219,7 @@ impl DocumentSketches {
     fn assign_block_ordinal(&self, instance: &SketchBlockInstance) -> Result<u64, SketchError> {
         let used = self.used_block_ordinals(instance.definition());
         if let Some(ordinal) = instance.ordinal {
-            if used.contains(&ordinal) {
-                return Err(SketchError::Definition(format!(
-                    "block {:?} ordinal {ordinal}: expected a unique instance number",
-                    instance.definition()
-                )));
-            }
-            return Ok(ordinal);
+            return check_unique_ordinal(instance.definition(), ordinal, &used);
         }
         used.last()
             .copied()
@@ -273,7 +276,35 @@ fn require_current_instances(
     Ok(())
 }
 
+fn check_unique_ordinal(
+    definition: &str,
+    ordinal: u64,
+    used: &std::collections::BTreeSet<u64>,
+) -> Result<u64, SketchError> {
+    if used.contains(&ordinal) {
+        return Err(SketchError::Definition(format!(
+            "block {definition:?} ordinal {ordinal}: expected a unique instance number"
+        )));
+    }
+    Ok(ordinal)
+}
+
 fn validate_block_instance_version(
+    instance: &SketchBlockInstance,
+    version: u32,
+) -> Result<(), SketchError> {
+    check_instance_style_versions(instance, version)?;
+    if (version >= 11) != instance.ordinal.is_some() {
+        return Err(SketchError::Definition(format!(
+            "block instance {:?} ordinal {:?} in recipe version {version}: expected an ordinal only in version 11 or later",
+            instance.id(),
+            instance.ordinal
+        )));
+    }
+    Ok(())
+}
+
+fn check_instance_style_versions(
     instance: &SketchBlockInstance,
     version: u32,
 ) -> Result<(), SketchError> {
@@ -281,23 +312,18 @@ fn validate_block_instance_version(
         || instance.line_weight.is_some()
         || instance.line_scale.is_some();
     if version < 20 && has_line {
-        return Err(SketchError::Definition(format!(
+        let msg = format!(
             "block instance {:?} line properties in recipe version {version}: expected version 20 or later",
             instance.id()
-        )));
+        );
+        return Err(SketchError::Definition(msg));
     }
     if version < 16 && instance.color.is_some() {
-        return Err(SketchError::Definition(format!(
+        let msg = format!(
             "block instance {:?} color in recipe version {version}: expected version 16 or later",
             instance.id()
-        )));
-    }
-    if (version >= 11) != instance.ordinal.is_some() {
-        return Err(SketchError::Definition(format!(
-            "block instance {:?} ordinal {:?} in recipe version {version}: expected an ordinal only in version 11 or later",
-            instance.id(),
-            instance.ordinal
-        )));
+        );
+        return Err(SketchError::Definition(msg));
     }
     Ok(())
 }

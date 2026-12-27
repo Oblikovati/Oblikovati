@@ -247,12 +247,11 @@ impl Sketch3DInteractiveTool {
     fn push_scalar(&mut self, value: f64) -> ToolStepOutcome {
         let meta = SKETCH3D_META[self.kind as usize];
         if !value.is_finite() || value <= REPL_SCALAR_MIN_TOL {
-            return ToolStepOutcome::Rejected {
-                reason: format!(
-                    "{}: invalid value {value} (expected finite positive number)",
-                    meta.id
-                ),
-            };
+            let reason = format!(
+                "{}: invalid value {value} (expected finite positive number)",
+                meta.id
+            );
+            return ToolStepOutcome::Rejected { reason };
         }
         self.radius_expr = Some(format!("{value} cm"));
         if self.kind == Sketch3DCommandKind::Circle && !self.points.is_empty() {
@@ -260,10 +259,7 @@ impl Sketch3DInteractiveTool {
                 message: meta.label.into(),
             };
         }
-        ToolStepOutcome::Continue {
-            prompt: meta.prompt.into(),
-            message: Some(format!("Recorded value {value}")),
-        }
+        self.continue_with(format!("Recorded value {value}"))
     }
 
     fn validate_enter(&self) -> Result<(), String> {
@@ -283,7 +279,6 @@ impl Sketch3DInteractiveTool {
     }
 
     fn apply_keyword(&mut self, kw: &str) -> ToolStepOutcome {
-        let meta = SKETCH3D_META[self.kind as usize];
         if kw.eq_ignore_ascii_case("Done") {
             return self.on_enter();
         }
@@ -295,16 +290,15 @@ impl Sketch3DInteractiveTool {
             self.closed = !self.closed;
             return self.continue_with(format!("Closed = {}", self.closed));
         }
-        if matches!(kw.to_ascii_uppercase().as_str(), "XY" | "YZ" | "XZ") {
-            self.plane = Some(kw.to_ascii_uppercase());
-            return self.continue_with(format!("Plane = {}", kw.to_ascii_uppercase()));
+        let upper = kw.to_ascii_uppercase();
+        if matches!(upper.as_str(), "XY" | "YZ" | "XZ") {
+            self.plane = Some(upper.clone());
+            return self.continue_with(format!("Plane = {upper}"));
         }
-        ToolStepOutcome::Rejected {
-            reason: format!(
-                "{}: unexpected token {kw:?} (expected 3D coordinate x,y,z or Done)",
-                meta.id
-            ),
-        }
+        let id = SKETCH3D_META[self.kind as usize].id;
+        let reason =
+            format!("{id}: unexpected token {kw:?} (expected 3D coordinate x,y,z or Done)");
+        ToolStepOutcome::Rejected { reason }
     }
 
     fn continue_with(&self, msg: String) -> ToolStepOutcome {
@@ -458,11 +452,14 @@ impl InteractiveTool for Sketch3DInteractiveTool {
     }
 
     fn commit_values(&self) -> BTreeMap<String, PanelValue> {
-        let mut out = BTreeMap::new();
-        let encoded = encode_semicolon_points(&self.points);
-        out.insert("points".into(), PanelValue::Text(encoded));
-        out.insert("construction".into(), PanelValue::Toggle(self.construction));
-        out.insert("closed".into(), PanelValue::Toggle(self.closed));
+        let mut out = BTreeMap::from([
+            (
+                "points".into(),
+                PanelValue::Text(encode_semicolon_points(&self.points)),
+            ),
+            ("construction".into(), PanelValue::Toggle(self.construction)),
+            ("closed".into(), PanelValue::Toggle(self.closed)),
+        ]);
         if let Some(expr) = self.radius_expr.as_ref() {
             out.insert("radius".into(), PanelValue::Expression(expr.clone()));
         }
@@ -470,10 +467,10 @@ impl InteractiveTool for Sketch3DInteractiveTool {
             out.insert("plane".into(), PanelValue::Choice(plane.clone()));
         }
         if self.triad_delta != [0.0; 3] {
-            let d = self.triad_delta;
+            let [x, y, z] = self.triad_delta;
             out.insert(
                 "triad_delta".into(),
-                PanelValue::Text(format!("{},{},{}", d[0], d[1], d[2])),
+                PanelValue::Text(format!("{x},{y},{z}")),
             );
         }
         out
