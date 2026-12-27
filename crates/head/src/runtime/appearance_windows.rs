@@ -98,10 +98,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// The requests that change the document or the open edit.
     fn change_appearance(&mut self, action: &Action) -> Result<(), String> {
         match action {
-            Action::Create(kind) => {
-                let id = self.workspace.create_appearance(kind)?;
-                self.edit_appearance(&id)
-            }
+            Action::Create(kind) => self.create_and_edit_appearance(kind),
             Action::Duplicate { id, as_generic } => {
                 self.copy_appearance(id.as_deref(), *as_generic)
             }
@@ -110,18 +107,28 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             Action::Change { slot, field, value } => {
                 self.change_surface(slot.as_deref(), field, value.clone())
             }
-            Action::SetInformation(info) => {
-                self.workspace
-                    .appearance_edit_mut()?
-                    .set_information(info.clone());
-                Ok(())
-            }
+            Action::SetInformation(info) => self.set_appearance_information(info),
             Action::PickPicture(name, picture) => self.pick_picture(name, picture),
             Action::Apply => self.apply_appearance(),
             Action::Accept => self.accept_appearance(),
             Action::AnswerSave(answer) => self.answer_save(*answer),
             _ => Ok(()),
         }
+    }
+
+    fn create_and_edit_appearance(&mut self, kind: &str) -> Result<(), String> {
+        let id = self.workspace.create_appearance(kind)?;
+        self.edit_appearance(&id)
+    }
+
+    fn set_appearance_information(
+        &mut self,
+        info: &oblikovati_command_core::SurfaceInformation,
+    ) -> Result<(), String> {
+        self.workspace
+            .appearance_edit_mut()?
+            .set_information(info.clone());
+        Ok(())
     }
 
     fn accept_appearance(&mut self) -> Result<(), String> {
@@ -283,14 +290,11 @@ impl AppearanceSession {
             return None;
         }
         let question = self.waiting.as_ref().and(edit);
-        let editor = edit.filter(|_| !self.is_parked);
+        let editor = edit.filter(|_| !self.is_parked).map(|e| self.editor(e));
         Some(GuiAppearanceWindows {
-            kinds: Workspace::<F>::appearance_kinds()
-                .into_iter()
-                .map(str::to_owned)
-                .collect(),
+            kinds: appearance_kind_names::<F>(),
             browser: self.browser_window(),
-            editor: editor.map(|e| self.editor(e)),
+            editor,
             question: question.map_or(String::new(), |e| e.information().name.clone()),
             refusal: self.refusal.clone(),
         })
@@ -331,4 +335,11 @@ impl AppearanceSession {
             size_mm,
         })
     }
+}
+
+fn appearance_kind_names<F: DocumentFiles>() -> Vec<String> {
+    Workspace::<F>::appearance_kinds()
+        .into_iter()
+        .map(str::to_owned)
+        .collect()
 }

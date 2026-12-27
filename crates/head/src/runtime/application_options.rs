@@ -105,24 +105,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some(mut spec) = self.shell.property_panel().spec().cloned() else {
             return;
         };
-        let startup = match self.workspace.starts_with_new_part() {
-            true => NEW_PART,
-            false => HOME,
+        let startup = if self.workspace.starts_with_new_part() {
+            NEW_PART
+        } else {
+            HOME
         };
         let save = self.save_group().is_ok_and(|save| save.save_dependents);
-        let sections = spec.sections.iter_mut();
-        for control in sections.flat_map(|section| &mut section.controls) {
-            match control {
-                PanelControlSpec::EnumChoice {
-                    id,
-                    selected,
-                    options,
-                    ..
-                } if id == "theme" => (*options, *selected) = self.theme_choice(),
-                PanelControlSpec::EnumChoice { selected, .. } => *selected = startup.into(),
-                PanelControlSpec::Toggle { checked, .. } => *checked = save,
-                _ => {}
-            }
+        let theme = self.theme_choice();
+        for control in spec.sections.iter_mut().flat_map(|s| &mut s.controls) {
+            update_option_control(control, &theme, startup, save);
         }
         self.shell.update_property_panel(spec);
     }
@@ -145,17 +136,21 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.apply_startup_choice(startup)?;
         }
         if let Some(save_dependents) = spec_toggle(spec, "save_dependents") {
-            let save = SaveOptionsView {
-                save_dependents,
-                ..self.save_group()?
-            };
-            self.set_option_group(OptionGroupView {
-                group: OPTION_GROUP_SAVE.into(),
-                save: Some(Box::new(save)),
-                ..Default::default()
-            })?;
+            self.apply_save_dependents(save_dependents)?;
         }
         Ok("Applied Application Options".into())
+    }
+
+    fn apply_save_dependents(&mut self, save_dependents: bool) -> Result<(), String> {
+        let save = SaveOptionsView {
+            save_dependents,
+            ..self.save_group()?
+        };
+        self.set_option_group(OptionGroupView {
+            group: OPTION_GROUP_SAVE.into(),
+            save: Some(Box::new(save)),
+            ..Default::default()
+        })
     }
 
     fn apply_startup_choice(&mut self, label: &str) -> Result<(), String> {
@@ -191,5 +186,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .save
             .map(|save| *save)
             .ok_or_else(|| "save options: expected the group, got none".into())
+    }
+}
+
+fn update_option_control(
+    control: &mut PanelControlSpec,
+    theme: &(Vec<String>, String),
+    startup: &str,
+    save: bool,
+) {
+    match control {
+        PanelControlSpec::EnumChoice {
+            id,
+            selected,
+            options,
+            ..
+        } if id == "theme" => (*options, *selected) = theme.clone(),
+        PanelControlSpec::EnumChoice { selected, .. } => *selected = startup.into(),
+        PanelControlSpec::Toggle { checked, .. } => *checked = save,
+        _ => {}
     }
 }

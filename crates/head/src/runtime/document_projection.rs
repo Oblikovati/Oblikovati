@@ -111,16 +111,20 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         key: &ProjectionKey,
         issues: &mut Vec<String>,
     ) -> DocumentProjection {
-        let units = self.query(METHOD_DOCUMENTS_GET_UNITS, issues);
-        let params = self.query::<ListParametersResult>(METHOD_PARAMETERS_LIST, issues);
-        let props = self.query::<ListPropertiesResult>(METHOD_DOCUMENTS_LIST_PROPERTIES, issues);
         let mut components = Vec::new();
+        let browser = self.read_browser(key, &mut components, issues);
         DocumentProjection {
             key: None,
-            browser: self.read_browser(key, &mut components, issues),
-            units,
-            parameters: params.and_then(|r| r.parameters).unwrap_or_default(),
-            properties: props.and_then(|r| r.properties).unwrap_or_default(),
+            browser,
+            units: self.query(METHOD_DOCUMENTS_GET_UNITS, issues),
+            parameters: self
+                .query::<ListParametersResult>(METHOD_PARAMETERS_LIST, issues)
+                .and_then(|r| r.parameters)
+                .unwrap_or_default(),
+            properties: self
+                .query::<ListPropertiesResult>(METHOD_DOCUMENTS_LIST_PROPERTIES, issues)
+                .and_then(|r| r.properties)
+                .unwrap_or_default(),
             sketch_settings: self.read_part_sketch_settings(issues),
             history: self.query(METHOD_TRANSACTION_HISTORY, issues),
             components,
@@ -240,28 +244,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         &self,
         components: &[(String, GuiOccurrencePath)],
     ) -> Vec<GuiComponentPattern> {
-        self.workspace
-            .pattern_records()
-            .into_iter()
-            .map(|record| GuiComponentPattern {
-                id: record.id,
-                elements: record
-                    .elements
-                    .iter()
-                    .filter_map(|el| {
-                        let occs = pattern_element_places(components, &el.occurrences)?;
-                        Some(GuiPatternElement {
-                            index: el.index,
-                            occurrences: occs,
-                            suppressed: el.suppressed,
-                            independent: el.independent,
-                        })
-                    })
-                    .collect(),
-                name: record.name,
-                lost: record.lost,
-            })
-            .collect()
+        let mut out = Vec::new();
+        for r in self.workspace.pattern_records() {
+            let elements = r
+                .elements
+                .iter()
+                .filter_map(|e| {
+                    pattern_element(
+                        components,
+                        &e.occurrences,
+                        (e.index, e.suppressed, e.independent),
+                    )
+                })
+                .collect();
+            out.push(gui_pattern(r.id, r.name, r.lost, elements));
+        }
+        out
     }
 
     fn read_part_rows(&mut self, browser: &mut GuiModelBrowser, issues: &mut Vec<String>) {
@@ -389,6 +387,33 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let document = self.workspace.active_document();
         document.is_some_and(|document| document.kind() == kind)
     }
+}
+
+fn gui_pattern(
+    id: u64,
+    name: String,
+    lost: String,
+    elements: Vec<GuiPatternElement>,
+) -> GuiComponentPattern {
+    GuiComponentPattern {
+        id,
+        elements,
+        name,
+        lost,
+    }
+}
+
+fn pattern_element(
+    components: &[(String, GuiOccurrencePath)],
+    occurrences: &[u64],
+    (index, suppressed, independent): (usize, bool, bool),
+) -> Option<GuiPatternElement> {
+    Some(GuiPatternElement {
+        index,
+        occurrences: pattern_element_places(components, occurrences)?,
+        suppressed,
+        independent,
+    })
 }
 
 fn pattern_element_places(

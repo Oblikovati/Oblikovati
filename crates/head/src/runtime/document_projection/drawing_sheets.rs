@@ -22,22 +22,15 @@ use oblikovati_workspace::DocumentFiles;
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn read_drawing(&mut self, issues: &mut Vec<String>) -> Option<GuiDrawingDocument> {
-        let active = self.workspace.active_document()?;
-        if active.kind() != DocumentKind::Drawing {
+        if self.workspace.active_document()?.kind() != DocumentKind::Drawing {
             return None;
         }
         let listed: ListSheetsResult = self.query(METHOD_DRAWING_LIST_SHEETS, issues)?;
         let sheets = listed.sheets.unwrap_or_default();
         let active_sheet = sheets.iter().position(|sheet| sheet.active).unwrap_or(0);
         let mut sheets: Vec<_> = sheets.into_iter().map(sheet_recipe).collect();
-        // The API lists only the views of the active sheet.
-        let views: Option<ListDrawingViewsResult> = self.query(METHOD_DRAWING_VIEWS_LIST, issues);
         if let Some(sheet) = sheets.get_mut(active_sheet) {
-            let views = views.and_then(|reply| reply.views).unwrap_or_default();
-            let rows = views.into_iter().map(view_row);
-            sheet.views = rows.filter_map(|row| note(row, issues)).collect();
-            self.complete_rows(&mut sheet.views);
-            sheet.annotations = self.table_rows(issues);
+            self.populate_active_sheet(sheet, issues);
         }
         Some(GuiDrawingDocument {
             sheets,
@@ -45,6 +38,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             model_reference: listed.model_reference,
             sheet_formats: self.workspace.active_sheet_formats(),
         })
+    }
+
+    fn populate_active_sheet(
+        &mut self,
+        sheet: &mut GuiDrawingSheetRecipe,
+        issues: &mut Vec<String>,
+    ) {
+        // The API lists only the views of the active sheet.
+        let views: Option<ListDrawingViewsResult> = self.query(METHOD_DRAWING_VIEWS_LIST, issues);
+        let views = views.and_then(|reply| reply.views).unwrap_or_default();
+        sheet.views = views
+            .into_iter()
+            .filter_map(|row| note(view_row(row), issues))
+            .collect();
+        self.complete_rows(&mut sheet.views);
+        sheet.annotations = self.table_rows(issues);
     }
 
     /// The API gives no letter of a section or a detail and no change of a view, thus they come
@@ -81,25 +90,22 @@ fn note<T>(row: Result<T, String>, issues: &mut Vec<String>) -> Option<T> {
 }
 
 fn sheet_recipe(sheet: SheetInfo) -> GuiDrawingSheetRecipe {
-    let portrait = sheet.height_mm > sheet.width_mm;
+    let orientation = if sheet.height_mm > sheet.width_mm {
+        SHEET_PORTRAIT
+    } else {
+        SHEET_LANDSCAPE
+    };
+    let title_block = if sheet.has_title_block { "Default" } else { "" };
     GuiDrawingSheetRecipe {
         // The real size is in the two lengths, also for a standard sheet.
         size: SHEET_SIZE_CUSTOM,
         width_mm: sheet.width_mm,
         height_mm: sheet.height_mm,
-        orientation: if portrait {
-            SHEET_PORTRAIT
-        } else {
-            SHEET_LANDSCAPE
-        },
+        orientation,
         border: sheet.has_border,
         border_h_zones: sheet.border_h_zones,
         border_v_zones: sheet.border_v_zones,
-        title_block: if sheet.has_title_block {
-            "Default".into()
-        } else {
-            String::new()
-        },
+        title_block: title_block.into(),
         revision: sheet.revision,
         ..GuiDrawingSheetRecipe::a3_landscape(&sheet.name)
     }

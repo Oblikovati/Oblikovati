@@ -69,10 +69,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         change: &GuiDimensionPropertiesChange,
     ) -> Result<(), String> {
         self.require_active(change.document)?;
-        if let Err(cause) = self
+        let edit = self
             .workspace
-            .edit_parameters(CHANGE, |sheet, _| apply(sheet, change))
-        {
+            .edit_parameters(CHANGE, |sheet, _| apply(sheet, change));
+        if let Err(cause) = edit {
             if let Some(open) = &mut self.frame.dimension_properties {
                 open.refusal = Some(cause.clone());
             }
@@ -135,11 +135,6 @@ fn values_of(sheet: &ParameterSheet, parameter: u64) -> Result<GuiDimensionPrope
         .get(parameter)
         .ok_or_else(|| format!("parameter {parameter}: expected a parameter"))?;
     let size = unit_size(sheet, nominal.dimension);
-    let tolerance = Tolerance {
-        upper: state.tolerance.upper / size,
-        lower: state.tolerance.lower / size,
-        ..state.tolerance.clone()
-    };
     Ok(GuiDimensionProperties {
         parameter,
         name: state.name.clone(),
@@ -148,11 +143,19 @@ fn values_of(sheet: &ParameterSheet, parameter: u64) -> Result<GuiDimensionPrope
         unit: sheet.units().preferred_name(nominal.dimension).to_owned(),
         millimeters: unit_centimeters(sheet, nominal.dimension) * MILLIMETERS_PER_CENTIMETER,
         precision: state.annotations.precision,
-        tolerance,
+        tolerance: scaled_tolerance(&state.tolerance, size),
         evaluated: state.model_value_type,
         settings: sheet.settings_info()?,
         ..GuiDimensionProperties::default()
     })
+}
+
+fn scaled_tolerance(tolerance: &Tolerance, size: f64) -> Tolerance {
+    Tolerance {
+        upper: tolerance.upper / size,
+        lower: tolerance.lower / size,
+        ..tolerance.clone()
+    }
 }
 
 /// The length of one preferred unit. An angle has no length, thus its factor is 1.
