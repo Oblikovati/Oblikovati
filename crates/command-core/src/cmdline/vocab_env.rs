@@ -85,6 +85,7 @@ pub(super) const ENV_AND_APP_COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("Manage.Derive", "DERIVE", &[], CommandCategory::Manage, CommandContext::Part, "Derive geometry from another part or assembly.", "DERIVE (file)"),
     CommandSpec::new("Manage.CreateIPart", "CREATEIPART", &["IPART"], CommandCategory::Manage, CommandContext::Part, "Author an iPart factory member table.", "CREATEIPART"),
     CommandSpec::new("Manage.ExportObjects", "EXPORTOBJECTS", &[], CommandCategory::Manage, CommandContext::Part, "Choose which objects of the part are exported to derived parts.", "EXPORTOBJECTS"),
+    CommandSpec::new("Manage.ShapeGenerator", "SHAPEGENERATOR", &["Part.ShapeGenerator"], CommandCategory::Manage, CommandContext::Part, "Configure Shape Generator study settings for the part.", "SHAPEGENERATOR"),
     CommandSpec::new("Manage.Shrinkwrap", "SHRINKWRAP", &[], CommandCategory::Manage, CommandContext::Assembly, "Create a shrinkwrap substitute.", "SHRINKWRAP"),
     CommandSpec::new("Manage.ScriptConsole", "SCRIPT", &["RUNSCRIPT"], CommandCategory::Manage, CommandContext::Global, "Open the script console / run a script.", "SCRIPT"),
     CommandSpec::new("Inspect.Measure", "MEASURE", &["DIST", "DISTANCE"], CommandCategory::Manage, CommandContext::Global, "Measure distance, angle, loop, or area in the active model.", "MEASURE"),
