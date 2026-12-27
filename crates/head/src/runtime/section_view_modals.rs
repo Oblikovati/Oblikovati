@@ -48,7 +48,7 @@ impl SectionPlaneDraft {
         }
     }
 
-    fn to_transformed_axes(self) -> [[f64; 3]; 3] {
+    pub(super) fn to_transformed_axes(self) -> [[f64; 3]; 3] {
         let mut normal = if self.flipped {
             self.normal.map(|v| -v)
         } else {
@@ -162,6 +162,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             other => self.apply_section_plane_edit(&mut session, other),
         }
         self.frame.section_view.session = Some(session);
+        self.sync_section_preview_clipping();
     }
 
     fn apply_section_plane_edit(
@@ -196,6 +197,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         session.active_plane = target.min(1);
         if advance_stage {
             advance_section_next_plane(session);
+            if session.stage == GuiSectionStage::PickPlane2 {
+                self.status_message =
+                    format!("Select a second plane or face for {}", session.mode.label());
+            }
         }
         load_draft_into_session(&self.frame.section_planes[session.active_plane], session);
     }
@@ -246,6 +251,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         {
             self.status_message = err.to_string();
         }
+        self.sync_live_clipping_from_workspace();
         if let Err(err) = self.sync_display_from_workspace() {
             self.status_message = err;
         }
@@ -264,6 +270,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame
             .shown_once_prompts
             .remove(&ApplicationPrompt::ExistingSectionView);
+        if self.workspace.active_part_section_view().is_none() {
+            self.frame.section_view.active_section = None;
+        }
+        self.sync_live_clipping_from_workspace();
     }
 
     fn edit_existing_section_view(&mut self) {
@@ -286,11 +296,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some(mode) = self.frame.section_view.existing_prompt_mode.take() else {
             return;
         };
-        self.frame.section_planes = default_plane_pair();
-        self.frame.section_view.active_section = Some(mode);
-        let session =
-            new_section_view_session(self.active_doc_raw(), mode, GuiSectionStage::PickPlane1);
-        self.frame.section_view.session = Some(session);
+        self.start_section_view_pick(mode);
         self.frame
             .shown_once_prompts
             .remove(&ApplicationPrompt::ExistingSectionView);
@@ -303,12 +309,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.frame.section_view.existing_prompt_mode = Some(mode);
             return;
         }
+        self.start_section_view_pick(mode);
+    }
+
+    fn start_section_view_pick(&mut self, mode: GuiSectionViewMode) {
         self.frame.section_planes = default_plane_pair();
         self.frame.section_view.active_section = Some(mode);
         self.frame.section_view.existing_prompt_mode = None;
         let session =
             new_section_view_session(self.active_doc_raw(), mode, GuiSectionStage::PickPlane1);
         self.frame.section_view.session = Some(session);
+        self.status_message = format!("Select a plane or face for {}", mode.label());
     }
 
     fn active_doc_raw(&self) -> u64 {
@@ -332,14 +343,17 @@ fn save_session_into_draft(session: &GuiSectionViewSession, draft: &mut SectionP
     draft.manipulation = session.manipulation;
 }
 
-fn load_draft_into_session(draft: &SectionPlaneDraft, session: &mut GuiSectionViewSession) {
+pub(super) fn load_draft_into_session(
+    draft: &SectionPlaneDraft,
+    session: &mut GuiSectionViewSession,
+) {
     session.offset_mm = draft.offset_mm;
     session.angle_deg = draft.angle_deg;
     session.flipped = draft.flipped;
     session.manipulation = draft.manipulation;
 }
 
-fn apply_origin_plane_axes(
+pub(super) fn apply_origin_plane_axes(
     draft: &mut SectionPlaneDraft,
     kind: oblikovati_gui::GuiOriginPlaneKind,
 ) {
@@ -377,12 +391,9 @@ fn advance_section_next_plane(session: &mut GuiSectionViewSession) {
     };
 }
 
-fn advance_section_after_pick(session: &mut GuiSectionViewSession) {
+pub(super) fn advance_section_after_pick(session: &mut GuiSectionViewSession) {
     session.stage = match session.stage {
-        GuiSectionStage::PickPlane1 if session.mode == GuiSectionViewMode::Half => {
-            GuiSectionStage::EditPlane1
-        }
-        GuiSectionStage::PickPlane1 => GuiSectionStage::PickPlane2,
+        GuiSectionStage::PickPlane1 => GuiSectionStage::EditPlane1,
         GuiSectionStage::PickPlane2
         | GuiSectionStage::EditPlane1
         | GuiSectionStage::EditTwoPlanes => GuiSectionStage::EditTwoPlanes,
