@@ -5,7 +5,7 @@ use super::{Look, SheetPresenter, ViewCurves, boundary_window, hatch::hatch, sha
 use crate::{
     model::{
         DrawingBaseViewDefinition, DrawingBreakOutDepthMode, DrawingBreakOutSpec,
-        DrawingSectionSpec, DrawingSliceSpec, SectionDepthMode, SectionLeg,
+        DrawingSectionSpec, DrawingSliceSpec, SectionDepthMode,
     },
     projection::{SheetCurve, proj_err, style_includes_hidden},
     tolerances::MIN_SECTION_DEPTH_CM,
@@ -39,10 +39,11 @@ impl SheetPresenter<'_> {
     ) -> Result<ViewCurves, DomainError> {
         let shown = self.model_view(view, look)?;
         let mut defects = not_shown(view);
-        let line = match &view.section {
-            Some(spec) => Some(self.section_line(&shown, spec, &mut defects)?),
-            None => None,
-        };
+        let line = view
+            .section
+            .as_ref()
+            .map(|spec| self.section_line(&shown, spec, &mut defects))
+            .transpose()?;
         let slices = self.slice_borders(&shown, &mut defects)?;
         let mut curves = if slices.is_empty() {
             self.cut_curves(&shown, line.as_ref(), &mut defects)?
@@ -134,25 +135,25 @@ impl SheetPresenter<'_> {
         defects: &mut Vec<Defect>,
     ) -> Result<SectionLine, DomainError> {
         let parent = self.parent_of(shown.view)?;
-        let legs = spec.legs(shown.view.section_type.as_deref());
-        let legs = legs.unwrap_or_else(|cause| {
-            defects.push(unsupported_line(shown.view, cause));
-            vec![spec.first_leg()]
-        });
+        let legs = spec
+            .legs(shown.view.section_type.as_deref())
+            .unwrap_or_else(|cause| {
+                defects.push(unsupported_line(shown.view, cause));
+                vec![spec.first_leg()]
+            });
         let to_model = 1.0 / (parent.scale * 10.0);
         // The arrows show the view direction, thus an offset along them is away from the viewer.
-        let place = |leg: SectionLeg| {
-            let end = |[place, offset]: [f64; 2]| [place * to_model, -offset * to_model];
-            (leg.ends_mm.map(end), leg.open)
-        };
-        let depth = match spec.depth_mode {
-            SectionDepthMode::Full => None,
-            SectionDepthMode::Distance => {
-                Some((spec.depth_distance_mm / 10.0).max(MIN_SECTION_DEPTH_CM))
-            }
-        };
+        let placed = legs
+            .into_iter()
+            .map(|leg| {
+                (
+                    leg.ends_mm.map(|[p, o]| [p * to_model, -o * to_model]),
+                    leg.open,
+                )
+            })
+            .collect();
         let along = frame_of(parent)?.direction(spec.line_direction());
-        Ok((along, legs.into_iter().map(place).collect(), depth))
+        Ok((along, placed, section_depth_cm(spec)))
     }
 
     fn pocket(
@@ -167,22 +168,16 @@ impl SheetPresenter<'_> {
             DrawingBreakOutDepthMode::FromPoint => spec.depth_point_mm.unwrap_or(middle(outline)),
             DrawingBreakOutDepthMode::ToSketch | DrawingBreakOutDepthMode::ToHole => {
                 let height = self.depth_in_other_view(shown, spec)?;
-                let pocket = height.map(|height| (window, Some(height)));
-                return Ok(pocket.ok_or_else(|| missing_depth(shown.view, spec)));
+                return Ok(height
+                    .map(|h| (window, Some(h)))
+                    .ok_or_else(|| missing_depth(shown.view, spec)));
             }
         };
         let at = shown.sheet.point_at_center_offset(start);
         let front = EvaluatedPart::front_height(&self.instances, shown.projection(), at)?;
         Ok(front
-            .map(|height| (window, Some(height - spec.depth_mm / 10.0)))
-            .ok_or_else(|| {
-                Defect::new(
-                    "drawing.breakOut.depthPoint",
-                    format!("{}/{}", shown.view.name, spec.name),
-                    format!("{start:?}"),
-                    "a depth point on the model",
-                )
-            }))
+            .map(|h| (window, Some(h - spec.depth_mm / 10.0)))
+            .ok_or_else(|| missing_depth_point(shown.view, spec, start)))
     }
 
     /// A related view shows the hole or the sketch at the depth. Its middle is the middle of the
@@ -192,17 +187,10 @@ impl SheetPresenter<'_> {
         shown: &ModelView<'_>,
         spec: &DrawingBreakOutSpec,
     ) -> Result<Option<f64>, DomainError> {
-        let source = spec.depth_view.as_deref();
-        let source = source.and_then(|name| self.view_named(name));
-        let sketch = spec.depth_sketch.as_deref();
-        let point = source.and_then(|source| match sketch {
-            Some(name) => {
-                let mut sketches = source.sketches.iter();
-                sketches.find(|it| it.name == name)?.first_middle()
-            }
-            None => spec.depth_point_mm,
-        });
-        let Some((source, point)) = source.zip(point) else {
+        let Some(source) = spec.depth_view.as_deref().and_then(|n| self.view_named(n)) else {
+            return Ok(None);
+        };
+        let Some(point) = depth_point_in_view(source, spec) else {
             return Ok(None);
         };
         let at = SheetPlacement::of_view(source).point_at_center_offset(point);
@@ -252,11 +240,48 @@ impl SheetPresenter<'_> {
         } else {
             1.0
         };
+        let origin = std::array::from_fn(|k| shown.origin[k] + from_center[k]);
         Ok(DrawingProjectionFrame {
-            origin: std::array::from_fn(|k| shown.origin[k] + from_center[k]),
-            normal: normal.map(|value| side * value),
+            origin,
+            normal: normal.map(|v| side * v),
             x_direction: along,
         })
+    }
+}
+
+fn section_depth_cm(spec: &DrawingSectionSpec) -> Option<f64> {
+    match spec.depth_mode {
+        SectionDepthMode::Full => None,
+        SectionDepthMode::Distance => {
+            Some((spec.depth_distance_mm / 10.0).max(MIN_SECTION_DEPTH_CM))
+        }
+    }
+}
+
+fn missing_depth_point(
+    view: &DrawingBaseViewDefinition,
+    spec: &DrawingBreakOutSpec,
+    start: [f64; 2],
+) -> Defect {
+    Defect::new(
+        "drawing.breakOut.depthPoint",
+        format!("{}/{}", view.name, spec.name),
+        format!("{start:?}"),
+        "a depth point on the model",
+    )
+}
+
+fn depth_point_in_view(
+    source: &DrawingBaseViewDefinition,
+    spec: &DrawingBreakOutSpec,
+) -> Option<[f64; 2]> {
+    match spec.depth_sketch.as_deref() {
+        Some(name) => source
+            .sketches
+            .iter()
+            .find(|it| it.name == name)?
+            .first_middle(),
+        None => spec.depth_point_mm,
     }
 }
 

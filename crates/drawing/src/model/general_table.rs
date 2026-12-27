@@ -119,6 +119,29 @@ fn default_auto_wrap_count() -> u32 {
     20
 }
 
+fn default_column(idx: usize) -> TableColumnDefinition {
+    TableColumnDefinition {
+        id: idx,
+        heading: format!("Column {}", idx + 1),
+        width_mm: default_column_width_mm(),
+        heading_justification: TableJustification::Center,
+        value_justification: TableJustification::Left,
+        use_default_formatting: true,
+        unit_format: TableColumnUnitFormat::default(),
+    }
+}
+
+fn blank_row(cols: usize) -> TableRowDefinition {
+    TableRowDefinition {
+        cells: vec![String::new(); cols],
+        visible: true,
+        wrap_at_row: false,
+        source_derived: false,
+        source_key: None,
+        static_value: false,
+    }
+}
+
 impl DrawingGeneralTableDefinition {
     /// Construct an empty general table with `column_count` columns and `row_count` blank rows.
     pub fn empty(
@@ -128,29 +151,19 @@ impl DrawingGeneralTableDefinition {
         row_count: usize,
     ) -> Self {
         let cols = column_count.max(1);
-        let columns = (0..cols)
-            .map(|idx| TableColumnDefinition {
-                id: idx,
-                heading: format!("Column {}", idx + 1),
-                width_mm: default_column_width_mm(),
-                heading_justification: TableJustification::Center,
-                value_justification: TableJustification::Left,
-                use_default_formatting: true,
-                unit_format: TableColumnUnitFormat::default(),
-            })
-            .collect();
-        let rows = (0..row_count)
-            .map(|_| TableRowDefinition {
-                cells: vec![String::new(); cols],
-                visible: true,
-                wrap_at_row: false,
-                source_derived: false,
-                source_key: None,
-                static_value: false,
-            })
-            .collect();
+        let columns = (0..cols).map(default_column).collect();
+        let rows = (0..row_count).map(|_| blank_row(cols)).collect();
+        Self::with_cells(name.into(), origin_mm, columns, rows)
+    }
+
+    fn with_cells(
+        name: String,
+        origin_mm: [f64; 2],
+        columns: Vec<TableColumnDefinition>,
+        rows: Vec<TableRowDefinition>,
+    ) -> Self {
         Self {
-            name: name.into(),
+            name,
             origin_mm,
             title: default_title(),
             show_title: true,

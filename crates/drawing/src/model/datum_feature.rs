@@ -40,36 +40,33 @@ impl DrawingAnnotationDefinition {
     /// Compute the sheet symbol, e.g. `annotation.datum_feature_presentation()`.
     pub fn datum_feature_presentation(&self) -> Option<DrawingDatumFeaturePresentation<'_>> {
         let Self::DatumFeature {
-            x_mm: x,
-            y_mm: y,
-            letter,
-            ..
+            x_mm, y_mm, letter, ..
         } = self
         else {
             return None;
         };
-        let [x, y] = [*x, *y];
-        let center_x = x + BOX_MM / 2.;
-        let bottom = y - BOX_MM;
-        let stem_end = bottom - STEM_MM;
-        let right = x + BOX_MM;
-        let base = stem_end - TRIANGLE_MM;
-        Some(DrawingDatumFeaturePresentation {
-            letter,
-            text_center_mm: [center_x, y - BOX_MM / 2.],
-            frame_and_stem_mm: [
-                [[x, y], [right, y]],
-                [[right, y], [right, bottom]],
-                [[right, bottom], [x, bottom]],
-                [[x, bottom], [x, y]],
-                [[center_x, bottom], [center_x, stem_end]],
-            ],
-            triangle_mm: [
-                [center_x, stem_end],
-                [center_x + TRIANGLE_MM / 2., base],
-                [center_x - TRIANGLE_MM / 2., base],
-            ],
-        })
+        Some(build_datum_presentation([*x_mm, *y_mm], letter))
+    }
+}
+
+fn build_datum_presentation([x, y]: [f64; 2], letter: &str) -> DrawingDatumFeaturePresentation<'_> {
+    let (center_x, right, bottom) = (x + BOX_MM / 2., x + BOX_MM, y - BOX_MM);
+    let (stem_end, base) = (bottom - STEM_MM, bottom - STEM_MM - TRIANGLE_MM);
+    DrawingDatumFeaturePresentation {
+        letter,
+        text_center_mm: [center_x, y - BOX_MM / 2.],
+        frame_and_stem_mm: [
+            [[x, y], [right, y]],
+            [[right, y], [right, bottom]],
+            [[right, bottom], [x, bottom]],
+            [[x, bottom], [x, y]],
+            [[center_x, bottom], [center_x, stem_end]],
+        ],
+        triangle_mm: [
+            [center_x, stem_end],
+            [center_x + TRIANGLE_MM / 2., base],
+            [center_x - TRIANGLE_MM / 2., base],
+        ],
     }
 }
 
