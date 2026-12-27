@@ -90,20 +90,20 @@ fn expand_owned_candidates(
         return Ok(BTreeSet::new());
     }
     let catalogue = crate::sketch::entity_geometry::catalogue(sketch);
-    let mut pending = roots.to_vec();
-    let mut resolved = BTreeSet::new();
+    let (mut pending, mut resolved) = (roots.to_vec(), BTreeSet::new());
     while let Some(id) = pending.pop() {
-        if !resolved.insert(id) {
-            continue;
+        if resolved.insert(id) {
+            let entity = catalogue.get(&id).ok_or_else(|| missing_candidate(id))?;
+            pending.extend(entity.ownership_dependencies());
         }
-        let entity = catalogue.get(&id).ok_or_else(|| {
-            SketchError::Definition(format!(
-                "inference candidate {id:?}: expected current owned sketch geometry"
-            ))
-        })?;
-        pending.extend(entity.ownership_dependencies());
     }
     Ok(resolved)
+}
+
+fn missing_candidate(id: SketchEntityId) -> SketchError {
+    SketchError::Definition(format!(
+        "inference candidate {id:?}: expected current owned sketch geometry"
+    ))
 }
 
 pub(super) struct ResolvedCandidates(Option<BTreeSet<SketchEntityId>>);

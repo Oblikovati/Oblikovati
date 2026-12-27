@@ -45,6 +45,15 @@ pub(super) fn tangent(
     let trim = point(variables, 4)?;
     let center = point(variables, 6)?;
     let line_side = ray.cross(&center.minus(&corner)?)?.value();
+    require_corner_tangent_side(line_side, side, trimmed_first)?;
+    Ok(vec![ray.dot(&center.minus(&trim)?)?])
+}
+
+fn require_corner_tangent_side(
+    line_side: f64,
+    side: super::LineContactSide,
+    trimmed_first: bool,
+) -> Result<(), ResidualError> {
     let orientation = if trimmed_first { 1.0 } else { -1.0 };
     let desired = if side == super::LineContactSide::Left {
         1.0
@@ -56,5 +65,5 @@ pub(super) fn tangent(
             "corner tangent side {line_side}: expected the recorded nonzero side {side:?}"
         )));
     }
-    Ok(vec![ray.dot(&center.minus(&trim)?)?])
+    Ok(())
 }

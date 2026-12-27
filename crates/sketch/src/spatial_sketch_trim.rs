@@ -118,8 +118,7 @@ fn apply_trim_edit(
             start_end,
             end_start,
         } => {
-            split_trimmed_middle(next, target, start_end, end_start, alloc_id)?;
-            Ok(Vec::new())
+            split_trimmed_middle(next, target, start_end, end_start, alloc_id).map(|()| Vec::new())
         }
         O::NoBoundary => Ok(Vec::new()),
     }

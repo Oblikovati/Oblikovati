@@ -28,17 +28,18 @@ pub(super) fn operand_angle(
 ) -> Result<DualNumber, ResidualError> {
     use super::axis_operand::AxisLayout;
     match layout {
-        AxisLayout::Ellipse { major_axis } => variables[0]
-            .shifted(if major_axis {
+        AxisLayout::Ellipse { major_axis } => {
+            let shift = if major_axis {
                 0.0
             } else {
                 std::f64::consts::FRAC_PI_2
-            })
-            .map_err(Into::into),
+            };
+            Ok(variables[0].shifted(shift)?)
+        }
         AxisLayout::Line => {
-            let direction = super::residual::point(variables, 2)?
+            let dir = super::residual::point(variables, 2)?
                 .minus(&super::residual::point(variables, 0)?)?;
-            let unit = super::line_residual::unit_direction(&direction)?;
+            let unit = super::line_residual::unit_direction(&dir)?;
             Ok(unit.components()[1].atan2(&unit.components()[0])?)
         }
     }

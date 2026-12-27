@@ -118,19 +118,29 @@ impl SpatialSketch {
             .copied()
             .ok_or_else(|| format!("spatial line {line_id:?}: not found"))?;
         let mut next = self.clone();
-        let split_pt = find_or_insert_point(&mut next.points, point, alloc_id)?;
-        let new_line_id = alloc_id()?;
-        if let Some(slot) = next.lines.iter_mut().find(|l| l.id == line_id) {
-            slot.endpoints[1] = split_pt;
-        }
-        next.lines.push(SpatialSketchLine {
-            id: new_line_id,
-            endpoints: [split_pt, target.endpoints[1]],
-            construction: target.construction,
-        });
+        split_line_record(&mut next, target, point, alloc_id)?;
         next.length_annotations.retain(|ann| ann.line != line_id);
         next.rebuild_core_validated()
     }
+}
+
+fn split_line_record(
+    next: &mut SpatialSketch,
+    target: SpatialSketchLine,
+    point: [f64; 3],
+    alloc_id: &mut impl FnMut() -> Result<SketchEntityId, String>,
+) -> Result<(), String> {
+    let split_pt = find_or_insert_point(&mut next.points, point, alloc_id)?;
+    let new_line_id = alloc_id()?;
+    if let Some(slot) = next.lines.iter_mut().find(|l| l.id == target.id) {
+        slot.endpoints[1] = split_pt;
+    }
+    next.lines.push(SpatialSketchLine {
+        id: new_line_id,
+        endpoints: [split_pt, target.endpoints[1]],
+        construction: target.construction,
+    });
+    Ok(())
 }
 
 fn interior_intersections(

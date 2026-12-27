@@ -36,19 +36,15 @@ fn validate_one_perpendicular(
     line_ids: &BTreeSet<SketchEntityId>,
     identities: &mut BTreeSet<SketchEntityId>,
 ) -> Result<(), String> {
-    let id = rel.id;
+    let (id, a, b) = (rel.id, rel.first_line, rel.second_line);
     if id.0 == 0 || !identities.insert(id) {
         return Err(format!(
             "spatial perpendicular constraint {id:?}: expected a unique nonzero identity"
         ));
     }
-    let ok = rel.first_line != rel.second_line
-        && line_ids.contains(&rel.first_line)
-        && line_ids.contains(&rel.second_line);
-    if !ok {
+    if a == b || !line_ids.contains(&a) || !line_ids.contains(&b) {
         return Err(format!(
-            "spatial perpendicular constraint {id:?} ({:?}, {:?}): expected two distinct lines in the same sketch",
-            rel.first_line, rel.second_line
+            "spatial perpendicular constraint {id:?} ({a:?}, {b:?}): expected two distinct lines in the same sketch"
         ));
     }
     Ok(())

@@ -14,7 +14,18 @@ impl SketchDimensionalConstraintCreation {
 }
 impl SeededDimensionOperands {
     fn ownership_relation(&self, geometry: &Sketch2D) -> Result<PlanarConstraint, SketchError> {
-        Ok(match *self {
+        if let Self::TangentDistance {
+            line_curve: [l, c],
+            options,
+        } = *self
+        {
+            return tangent_ownership_relation(geometry, l, c, options);
+        }
+        Ok(self.non_tangent_ownership_relation())
+    }
+
+    fn non_tangent_ownership_relation(&self) -> PlanarConstraint {
+        match *self {
             Self::OffsetSpline { offset } => offset_spline_ownership_relation(offset),
             Self::Angle(lines) | Self::SupplementAngle(lines) => angle_ownership_relation(lines),
             Self::ArcSweep(arc) => PlanarConstraint::ArcSweep { arc, parameter: 0 },
@@ -23,18 +34,13 @@ impl SeededDimensionOperands {
                 points,
                 parameter: 0,
             },
-            Self::ThreePointAngle([vertex, first, second]) => {
-                three_point_ownership_relation(vertex, [first, second])
-            }
+            Self::ThreePointAngle([v, a, b]) => three_point_ownership_relation(v, [a, b]),
             Self::Offset {
-                point_line: [point, line],
+                point_line: [p, l],
                 linear_diameter,
-            } => offset_ownership_relation(point, line, linear_diameter),
-            Self::TangentDistance {
-                line_curve: [line, curve],
-                options,
-            } => tangent_ownership_relation(geometry, line, curve, options)?,
-        })
+            } => offset_ownership_relation(p, l, linear_diameter),
+            Self::TangentDistance { .. } => unreachable!("handled in ownership_relation"),
+        }
     }
 }
 fn tangent_ownership_relation(
