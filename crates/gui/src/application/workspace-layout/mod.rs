@@ -53,6 +53,7 @@ pub(crate) struct WorkspaceLayout {
     pub status_bar_visible: bool,
     pub marking_menu_enabled: bool,
     pub selection_toolbar_visible: bool,
+    pub rule_automation_visible: bool,
     /// GUI frames follow events, and a dropped panel takes its geometry in the next frame.
     pub pending_layout: bool,
     pub switcher: crate::application::document_tabs::WindowSwitcher,
@@ -75,6 +76,7 @@ impl Default for WorkspaceLayout {
             status_bar_visible: true,
             marking_menu_enabled: true,
             selection_toolbar_visible: true,
+            rule_automation_visible: false,
             pending_layout: false,
             switcher: Default::default(),
             view: Default::default(),
