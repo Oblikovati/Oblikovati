@@ -59,8 +59,11 @@ pub(super) fn right_click_editor_row_selector(world: &mut BddWorld, row_1based: 
     for dy in [0i16, 4, -4, 8] {
         let pos = [left + 28, base_y + dy];
         world.right_click_at(pos).expect("right-click row selector");
-        std::thread::sleep(std::time::Duration::from_millis(160));
-        if world.find_widget("Remove Row").is_ok() {
+        if wait_for(Duration::from_millis(160), || {
+            world.find_widget("Remove Row").ok()
+        })
+        .is_some()
+        {
             return;
         }
     }
@@ -93,9 +96,11 @@ fn scroll_button_into_view(
     world
         .scroll_at(dlg_b[0] + 20, dlg_b[1] + dlg_b[3] - 40, -6)
         .expect("scroll dialog down");
-    std::thread::sleep(std::time::Duration::from_millis(100));
-    let nodes = world.query_widgets().unwrap_or_default();
-    button_after_dialog(&nodes, dialog, button).unwrap_or(pos)
+    wait_for(Duration::from_millis(200), || {
+        let nodes = world.query_widgets().unwrap_or_default();
+        button_after_dialog(&nodes, dialog, button).filter(|p| *p != pos)
+    })
+    .unwrap_or(pos)
 }
 
 pub(super) fn click_button_in_dialog(world: &mut BddWorld, dialog: &str, button: &str) {
@@ -113,7 +118,15 @@ pub(super) fn click_button_in_dialog(world: &mut BddWorld, dialog: &str, button:
         };
         let pos = scroll_button_into_view(world, [dialog, button], dlg_b, pos);
         world.click_at(pos).expect("click button in dialog");
-        std::thread::sleep(std::time::Duration::from_millis(120));
+        let dismissed = wait_for(Duration::from_millis(200), || {
+            let nodes = world.query_widgets().unwrap_or_default();
+            let gone = !nodes.iter().any(|n| n.name == dialog && n.bounds.is_some())
+                || button_after_dialog(&nodes, dialog, button).is_none();
+            gone.then_some(())
+        });
+        if dismissed.is_some() {
+            return;
+        }
     }
 }
 
@@ -123,13 +136,15 @@ pub(super) fn right_click_browser_table_entry(world: &mut BddWorld) {
     for dy in (18..=162).step_by(18) {
         let pos = [b[0] + 60, b[1] + b[3] / 2 + dy];
         world.right_click_at(pos).expect("right-click browser row");
-        std::thread::sleep(std::time::Duration::from_millis(120));
-        let found = world
-            .query_widgets()
-            .unwrap_or_default()
-            .iter()
-            .any(|n| n.role == "list item" && n.name == "Rotate");
-        if found {
+        let found = wait_for(Duration::from_millis(160), || {
+            world
+                .query_widgets()
+                .unwrap_or_default()
+                .iter()
+                .any(|n| n.role == "list item" && n.name == "Rotate")
+                .then_some(())
+        });
+        if found.is_some() {
             return;
         }
     }
