@@ -42,7 +42,12 @@ impl RibbonPanelLayout {
                 &widths, 8., collapsed, available, required,
             );
         }
-        expanded_count_unreserved(tab, panels, &widths, collapsed, collapsed_widths, available)
+        expanded_count_unreserved(
+            tab,
+            panels,
+            (&widths, collapsed, collapsed_widths),
+            available,
+        )
     }
     /// The width of the panel with its commands, as soon as one frame drew it.
     pub(super) fn panel_width(&self, tab: RibbonTab, panel: RibbonPanel) -> Option<f32> {
@@ -53,9 +58,7 @@ impl RibbonPanelLayout {
 fn expanded_count_unreserved(
     tab: RibbonTab,
     panels: &[RibbonPanel],
-    widths: &[f32],
-    collapsed: f32,
-    collapsed_widths: &[f32],
+    (widths, collapsed, collapsed_widths): (&[f32], f32, &[f32]),
     available: f32,
 ) -> usize {
     if tab == RibbonTab::Manage
@@ -122,36 +125,38 @@ pub(super) fn temporary_geometry(
     top: f32,
     owners: &RibbonPanelOwners<'_>,
 ) -> ([f32; 2], [f32; 2]) {
-    let factor = owners.icons.layout_factor();
-    let floating =
-        display.placement == crate::application::ribbon_display::RibbonPlacement::Floating;
-    let floating_notes = floating && shown == TemporaryPanel::Group(RibbonPanel::PartNotes);
-    let panel_height = 24. + temporary_content_height(display.appearance, floating_notes) * factor;
+    let floating_notes = is_floating_notes(display, shown);
+    let height = 24.
+        + temporary_content_height(display.appearance, floating_notes)
+            * owners.icons.layout_factor();
     let viewport = ui.io().display_size[0];
     let TemporaryPanel::Group(panel) = shown else {
-        return ([8., top], [viewport - 16., panel_height]);
+        return ([8., top], [viewport - 16., height]);
     };
     let width = temporary_group_width(
-        tab,
-        panel,
+        (tab, panel),
         layout,
         display,
         owners,
-        floating_notes,
-        viewport,
+        (floating_notes, viewport),
     );
-    let origin = temporary_group_origin(display, top, width, viewport);
-    (origin, [width, panel_height])
+    (
+        temporary_group_origin(display, top, width, viewport),
+        [width, height],
+    )
+}
+
+fn is_floating_notes(display: &RibbonDisplayState, shown: TemporaryPanel) -> bool {
+    display.placement == crate::application::ribbon_display::RibbonPlacement::Floating
+        && shown == TemporaryPanel::Group(RibbonPanel::PartNotes)
 }
 
 fn temporary_group_width(
-    tab: RibbonTab,
-    panel: RibbonPanel,
+    (tab, panel): (RibbonTab, RibbonPanel),
     layout: &RibbonPanelLayout,
     display: &RibbonDisplayState,
     owners: &RibbonPanelOwners<'_>,
-    floating_notes: bool,
-    viewport: f32,
+    (floating_notes, viewport): (bool, f32),
 ) -> f32 {
     let factor = owners.icons.layout_factor();
     let measured = layout.panel_width(tab, panel).unwrap_or(108.);

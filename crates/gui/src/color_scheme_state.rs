@@ -86,27 +86,32 @@ fn geometry_selection(
 ) -> [[f32; 4]; 2] {
     let active = registry.active();
     if active.name == "Default" {
-        let surface = theme.map(|theme| &theme[&TOKEN_VIEWPORT_BG]);
-        return match surface {
-            Some(base) if luminance([base.r, base.g, base.b]) > 0.5 => [
-                crate::theme::hex_rgb(0x0D9488),
-                crate::theme::hex_rgb(0x0F766E),
-            ],
-            _ => [
-                crate::theme::hex_rgb(0x2DD4BF),
-                crate::theme::hex_rgb(0x5EEAD4),
-            ],
-        };
+        return default_geometry_selection(theme);
     }
-    [&active.primary_select, &active.secondary_select].map(|color| {
-        [
-            f32::from(color.r) / 255.,
-            f32::from(color.g) / 255.,
-            f32::from(color.b) / 255.,
-            color.opacity as f32,
-        ]
-    })
+    [&active.primary_select, &active.secondary_select].map(rgba_of_color)
 }
+
+fn default_geometry_selection(theme: Option<&ThemePalette>) -> [[f32; 4]; 2] {
+    let light = theme
+        .map(|t| &t[&TOKEN_VIEWPORT_BG])
+        .is_some_and(|b| luminance([b.r, b.g, b.b]) > 0.5);
+    let [a, b] = if light {
+        [0x0D9488, 0x0F766E]
+    } else {
+        [0x2DD4BF, 0x5EEAD4]
+    };
+    [crate::theme::hex_rgb(a), crate::theme::hex_rgb(b)]
+}
+
+fn rgba_of_color(color: &oblikovati_api::types::Color) -> [f32; 4] {
+    [
+        f32::from(color.r) / 255.,
+        f32::from(color.g) / 255.,
+        f32::from(color.b) / 255.,
+        color.opacity as f32,
+    ]
+}
+
 fn studio_background(
     registry: &ColorSchemeRegistry,
     theme: Option<&ThemePalette>,
@@ -116,17 +121,15 @@ fn studio_background(
     }
     let base = &theme?[&TOKEN_VIEWPORT_BG];
     let top = [base.r, base.g, base.b].map(|value| (value * 255.).round() as u8);
-    Some(match top {
-        [0, 0, 0] => ViewportBackground::Solid(top),
-        _ if luminance([base.r, base.g, base.b]) > 0.5 => ViewportBackground::VerticalGradient {
-            top,
-            bottom: [228, 232, 240],
-        },
-        _ => ViewportBackground::VerticalGradient {
-            top,
-            bottom: [30, 33, 42],
-        },
-    })
+    if top == [0, 0, 0] {
+        return Some(ViewportBackground::Solid(top));
+    }
+    let bottom = if luminance([base.r, base.g, base.b]) > 0.5 {
+        [228, 232, 240]
+    } else {
+        [30, 33, 42]
+    };
+    Some(ViewportBackground::VerticalGradient { top, bottom })
 }
 fn luminance(rgb: [f32; 3]) -> f32 {
     let linear = rgb.map(linear_channel);

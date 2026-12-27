@@ -90,9 +90,11 @@ fn selectors(
     draft: &mut GuiCopyDraft,
     asked: &mut Vec<GuiCopyAction>,
 ) {
-    if toggle(ui, "Components", !draft.picks_plane, true) {
-        draft.picks_plane = false;
-    }
+    draft.picks_plane = if toggle(ui, "Components", !draft.picks_plane, true) {
+        false
+    } else {
+        draft.picks_plane
+    };
     ui.same_line();
     if toggle(ui, "Mirror Plane", draft.picks_plane, true) {
         draft.picks_plane = true;
@@ -149,11 +151,14 @@ fn draw_component_row(
     {
         draft.row = Some(component.id);
     }
-    let role = GuiAccessibleRole::ListItem;
+    record_component_status(ui, &component.name, status);
+}
+
+fn record_component_status(ui: &Ui, name: &str, status: &str) {
     crate::declarative::accessible_values::record_last_value(
         ui,
-        role,
-        &component.name,
+        GuiAccessibleRole::ListItem,
+        name,
         status,
         true,
     );

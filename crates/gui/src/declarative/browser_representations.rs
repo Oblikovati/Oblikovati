@@ -61,7 +61,7 @@ impl<'a> RepresentationRows<'a> {
         }
         if branch.is_some() {
             for (id, name, active) in members {
-                self.ipart_member_row(*id, name, *active, free, actions);
+                self.ipart_member_row(*id, name, (*active, free), actions);
             }
         }
     }
@@ -70,18 +70,12 @@ impl<'a> RepresentationRows<'a> {
         &self,
         id: u64,
         name: &str,
-        active: bool,
-        free: bool,
+        (active, free): (bool, bool),
         actions: &mut Vec<GuiShellAction>,
     ) {
         let _id = self.ui.push_id(format!("ipart-member-{id}"));
-        let mark = if active { " (Active)" } else { "" };
-        self.ui
-            .choice_row_config(format!("{name}{mark}###row"))
-            .selected(active)
-            .build();
-        let mut activate =
-            self.ui.is_item_hovered() && self.ui.is_mouse_double_clicked(MouseButton::Left);
+        self.draw_selectable_row(name, active);
+        let mut activate = self.double_clicked();
         if let Some(_menu) = self.ui.item_menu(None) {
             activate |=
                 crate::accessibility::menu_item_enabled(self.ui, "Activate", free && !active);
@@ -89,6 +83,18 @@ impl<'a> RepresentationRows<'a> {
         if activate && !active {
             actions.push(self.action(GuiBrowserChoice::ActivateIpartMember(id)));
         }
+    }
+
+    fn draw_selectable_row(&self, name: &str, active: bool) {
+        let mark = if active { " (Active)" } else { "" };
+        self.ui
+            .choice_row_config(format!("{name}{mark}###row"))
+            .selected(active)
+            .build();
+    }
+
+    fn double_clicked(&self) -> bool {
+        self.ui.is_item_hovered() && self.ui.is_mouse_double_clicked(MouseButton::Left)
     }
 
     fn branch(&self, label: &str, open: bool) -> Option<imgui::TreeNodeToken<'a>> {
@@ -109,6 +115,19 @@ impl<'a> RepresentationRows<'a> {
         actions: &mut Vec<GuiShellAction>,
     ) {
         let _id = self.ui.push_id(format!("representation-{}", row.id));
+        self.draw_representation_item(row);
+        if self.double_clicked() && !row.active {
+            actions.push(self.action(row.activate.clone()));
+        }
+        if let Some(_menu) = self.ui.item_menu(None) {
+            self.menu(row, actions);
+            if let Some(view) = view {
+                self.view_menu(view, actions);
+            }
+        }
+    }
+
+    fn draw_representation_item(&self, row: &Row<'_>) {
         let mark = if row.active { " (Active)" } else { "" };
         self.ui
             .choice_row_config(format!("{}{mark}###row", row.label))
@@ -122,18 +141,6 @@ impl<'a> RepresentationRows<'a> {
             true,
             Some(row.active),
         );
-        if self.ui.is_item_hovered()
-            && self.ui.is_mouse_double_clicked(MouseButton::Left)
-            && !row.active
-        {
-            actions.push(self.action(row.activate.clone()));
-        }
-        if let Some(_menu) = self.ui.item_menu(None) {
-            self.menu(row, actions);
-            if let Some(view) = view {
-                self.view_menu(view, actions);
-            }
-        }
     }
 
     fn menu(&mut self, row: &Row<'_>, actions: &mut Vec<GuiShellAction>) {
