@@ -47,13 +47,12 @@ impl ComponentRows<'_> {
             .enabled(false)
             .build();
         for (label, checked, choice) in switches(row) {
-            if self
+            let item = self
                 .ui
                 .menu_row_config(label)
                 .selected(checked)
-                .enabled(can_change)
-                .build()
-            {
+                .enabled(can_change);
+            if item.build() {
                 actions.push(self.action(choice));
             }
         }
@@ -90,17 +89,11 @@ impl ComponentRows<'_> {
         let owned = row.path.len() == 1;
         let path = || row.path.clone();
         let props = GuiBrowserChoice::OccurrenceProperties(path());
+        let free_move = GuiBrowserChoice::FreeMoveOccurrence(path());
+        let delete = GuiBrowserChoice::DeleteOccurrence(path());
         let rows = [
-            (
-                "Free Move",
-                can_change && !row.suppressed,
-                GuiBrowserChoice::FreeMoveOccurrence(path()),
-            ),
-            (
-                "Delete",
-                can_change,
-                GuiBrowserChoice::DeleteOccurrence(path()),
-            ),
+            ("Free Move", can_change && !row.suppressed, free_move),
+            ("Delete", can_change, delete),
             ("iProperties", owned, props.clone()),
             ("Properties", owned, props),
         ];
@@ -153,15 +146,14 @@ impl ComponentRows<'_> {
         };
         let default = format!("Default ({})", structure_name(&row.bom_default));
         let is_ref = row.bom_override.eq_ignore_ascii_case("reference");
-        for (label, checked, structure) in [
+        let items = [
             (default.as_str(), row.bom_override.is_empty(), BOM_DEFAULT),
             ("Reference", is_ref, BOM_REFERENCE),
-        ] {
+        ];
+        for (label, checked, structure) in items {
             if self.ui.menu_row_config(label).selected(checked).build() {
-                let choice = GuiBrowserChoice::SetOccurrenceStructure {
-                    path: row.path.clone(),
-                    structure,
-                };
+                let path = row.path.clone();
+                let choice = GuiBrowserChoice::SetOccurrenceStructure { path, structure };
                 actions.push(self.action(choice));
             }
         }
@@ -177,12 +169,13 @@ fn structure_name(stored: &str) -> String {
 
 /// Each switch of the menu, its present value, and the choice that changes it.
 fn switches(row: &GuiBrowserOccurrence) -> [(&'static str, bool, GuiBrowserChoice); 4] {
+    use GuiBrowserChoice as C;
     let p = || row.path.clone();
     [
         (
             "Visibility",
             !row.hidden,
-            GuiBrowserChoice::SetOccurrenceVisible {
+            C::SetOccurrenceVisible {
                 path: p(),
                 visible: row.hidden,
             },
@@ -190,7 +183,7 @@ fn switches(row: &GuiBrowserOccurrence) -> [(&'static str, bool, GuiBrowserChoic
         (
             "Enabled",
             !row.disabled,
-            GuiBrowserChoice::SetOccurrenceEnabled {
+            C::SetOccurrenceEnabled {
                 path: p(),
                 enabled: row.disabled,
             },
@@ -198,7 +191,7 @@ fn switches(row: &GuiBrowserOccurrence) -> [(&'static str, bool, GuiBrowserChoic
         (
             "Grounded",
             row.grounded,
-            GuiBrowserChoice::SetOccurrenceGrounded {
+            C::SetOccurrenceGrounded {
                 path: p(),
                 grounded: !row.grounded,
             },
@@ -206,7 +199,7 @@ fn switches(row: &GuiBrowserOccurrence) -> [(&'static str, bool, GuiBrowserChoic
         (
             "Suppress",
             row.suppressed,
-            GuiBrowserChoice::SetOccurrenceSuppressed {
+            C::SetOccurrenceSuppressed {
                 path: p(),
                 suppressed: !row.suppressed,
             },

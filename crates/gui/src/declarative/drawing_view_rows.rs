@@ -124,14 +124,7 @@ impl DrawingViewRows<'_> {
         browser: &mut BrowserView,
         actions: &mut Actions,
     ) {
-        let id = format!("draw-item-{}-{}", item.view, item.name);
-        let selected =
-            browser.selected_drawing_item.as_ref() == Some(&(item.view.clone(), item.name.clone()));
-        let node = Node {
-            selected,
-            is_leaf: item.sketch.is_empty(),
-            ..leaf(id, &item.name, glyph_of(item.kind))
-        };
+        let node = item_node(item, browser);
         let token = self.node(&node, browser);
         let menu = format!("##item-menu-{}", node.id);
         self.follow_item_clicks(item, &menu, browser, actions);
@@ -249,6 +242,17 @@ impl DrawingViewRows<'_> {
 
     fn is_double_clicked(&self) -> bool {
         self.ui.is_item_hovered() && self.ui.is_mouse_double_clicked(MouseButton::Left)
+    }
+}
+
+fn item_node<'a>(item: &'a SheetItem, browser: &BrowserView) -> Node<'a> {
+    let id = format!("draw-item-{}-{}", item.view, item.name);
+    let selected =
+        browser.selected_drawing_item.as_ref() == Some(&(item.view.clone(), item.name.clone()));
+    Node {
+        selected,
+        is_leaf: item.sketch.is_empty(),
+        ..leaf(id, &item.name, glyph_of(item.kind))
     }
 }
 
