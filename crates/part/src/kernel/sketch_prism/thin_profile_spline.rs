@@ -55,7 +55,9 @@ pub(super) fn reverse_spline(
     knots: Vec<f64>,
 ) -> Seg2D {
     poles.reverse();
-    weights.as_mut().map(|ws| ws.reverse());
+    if let Some(ws) = weights.as_mut() {
+        ws.reverse();
+    }
     Seg2D::Spline {
         start: end,
         end: start,

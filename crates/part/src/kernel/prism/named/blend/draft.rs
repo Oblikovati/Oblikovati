@@ -284,6 +284,7 @@ fn validate_draft_pull(
     sources: &[(Vec<u8>, Shape)],
     request: &DraftRequest<'_>,
 ) -> Result<(), String> {
+    let _ = request.angle_mode;
     if !request.pull_direction.is_empty() {
         let _ = named_face_source(sources, request.pull_direction, "pull direction")?;
     } else if request.parting_plane.is_none() {

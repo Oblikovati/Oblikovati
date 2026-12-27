@@ -108,12 +108,12 @@ pub(super) fn find_moved_blend_edges(
     Ok(matched)
 }
 
-fn moved_edge_for_center<'a>(
+fn moved_edge_for_center(
     center: [f64; 3],
     target: [f64; 3],
-    middles: &'a [EdgeMiddle],
+    middles: &[EdgeMiddle],
     size: f64,
-) -> Option<&'a Vec<u8>> {
+) -> Option<&Vec<u8>> {
     (dist(center, target) > size * 1.5)
         .then(|| nearest_edge(middles, target, size))
         .flatten()

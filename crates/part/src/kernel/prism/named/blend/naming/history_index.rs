@@ -92,10 +92,11 @@ impl<'a> HistoryIndex<'a> {
             return Ok(None);
         }
         let (retained, generated) = self.slot_records(raw - 1, kind);
-        if generated.is_empty() && retained.len() > 1 {
-            if let Some(name) = resolve_multi_retained(&retained, kind, document, feature)? {
-                return Ok(Some(name));
-            }
+        if generated.is_empty()
+            && retained.len() > 1
+            && let Some(name) = resolve_multi_retained(&retained, kind, document, feature)?
+        {
+            return Ok(Some(name));
         }
         resolve_direct_outcome(retained, generated, kind, document, feature)
     }

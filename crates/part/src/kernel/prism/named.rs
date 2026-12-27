@@ -208,12 +208,13 @@ impl NamedPrismSnapshot {
         let mut found = None;
         for key in self.bindings.encoded_keys(history, document)? {
             let env = crate::identity::ReferenceEnvelope::decode(key).map_err(|e| e.to_string())?;
-            if env.kind == 1 && *self.bindings.bind(history, document, key, 1)? == Some(role) {
-                if found.replace(key.to_vec()).is_some() {
-                    return Err(format!(
-                        "face role {role:?}: expected exactly one semantic name"
-                    ));
-                }
+            if env.kind == 1
+                && *self.bindings.bind(history, document, key, 1)? == Some(role)
+                && found.replace(key.to_vec()).is_some()
+            {
+                return Err(format!(
+                    "face role {role:?}: expected exactly one semantic name"
+                ));
             }
         }
         found.ok_or_else(|| format!("face role {role:?}: expected exactly one semantic name"))

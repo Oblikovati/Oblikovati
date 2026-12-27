@@ -122,6 +122,12 @@ fn require_valid(moved: &Shape) -> Result<(), String> {
     }
 }
 
+type OldVertexEdges = (
+    IndexedMapOfShape,
+    IndexedMapOfShape,
+    BTreeMap<usize, BTreeSet<usize>>,
+);
+
 /// Where the faces, edges, and vertices of the old solid are in the new one.
 struct Images {
     old: IndexedMapOfShape,
@@ -173,17 +179,7 @@ impl Images {
         Ok(())
     }
 
-    fn collect_old_vertex_edges(
-        &self,
-        solid: &Shape,
-    ) -> Result<
-        (
-            IndexedMapOfShape,
-            IndexedMapOfShape,
-            BTreeMap<usize, BTreeSet<usize>>,
-        ),
-        String,
-    > {
+    fn collect_old_vertex_edges(&self, solid: &Shape) -> Result<OldVertexEdges, String> {
         let (mut edges, mut old_vertices, mut old_ends) = (
             IndexedMapOfShape::default(),
             IndexedMapOfShape::default(),

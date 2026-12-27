@@ -85,9 +85,9 @@ fn analytic_edge_axis(shape: &Shape) -> Result<Option<AnalyticEdgeAxis>, String>
     Ok(Some(AnalyticEdgeAxis { kind, line }))
 }
 
-fn extract_curve_axis(
-    curve: &BRepAdaptorCurve,
-) -> Result<Option<(AnalyticEdgeAxisKind, [f64; 3], [f64; 3])>, String> {
+type CurveAxisSample = (AnalyticEdgeAxisKind, [f64; 3], [f64; 3]);
+
+fn extract_curve_axis(curve: &BRepAdaptorCurve) -> Result<Option<CurveAxisSample>, String> {
     use AnalyticEdgeAxisKind::{CircularOrElliptical, Straight};
     Ok(match curve.get_type().map_err(|c| c.to_string())? {
         CurveType::Line => {

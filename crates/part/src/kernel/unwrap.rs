@@ -41,7 +41,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
         body: &NamedSolid,
         input: ResolvedUnwrap<'_>,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        use EvaluationFailureKind::{InvalidReference, InvalidResult};
+        use EvaluationFailureKind::InvalidReference;
         let (h, d) = (self.history, self.document);
         let shell = self.build_unwrap_shell(feature, body, &input)?;
         BlendNamedTopology::from_unwrap_shell(h, d, feature, shell, None)

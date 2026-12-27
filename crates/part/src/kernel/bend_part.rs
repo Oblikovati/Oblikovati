@@ -9,6 +9,8 @@ use crate::kernel::{
     NamedSolid, PreservedDerivedBody,
 };
 
+type BendPartInputs = (Vec<u8>, Vec<Vec<u8>>, martensite_tkbrep::topods::Shape);
+
 impl CertifiedNamedSolidEvaluator<'_> {
     /// Evaluate a Bend Part feature by splitting the solid at the bend plane, constructing
     /// an exact revolved cylindrical bend elbow, rotating the moving flange, and fusing.
@@ -36,10 +38,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
         &mut self,
         feature: FeatureId,
         body: &NamedSolid,
-    ) -> Result<
-        (Vec<u8>, Vec<Vec<u8>>, martensite_tkbrep::topods::Shape),
-        PartFeatureFailure<EvaluationFailure>,
-    > {
+    ) -> Result<BendPartInputs, PartFeatureFailure<EvaluationFailure>> {
         let (h, d) = (self.history, self.document);
         let extract = || -> Result<_, String> {
             let primary = body.body_reference_key(h, d)?.to_vec();

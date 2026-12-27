@@ -7,6 +7,8 @@ pub(in crate::kernel::prism::named::blend) struct NamedInputSources {
     pub entities: Vec<(Vec<u8>, Shape)>,
     pub body_keys: Vec<Vec<u8>>,
 }
+type PartitionedSourceKeys = (Vec<Vec<u8>>, Vec<(Vec<u8>, Shape)>);
+
 impl BlendNamedTopology {
     pub(in crate::kernel::prism::named::blend) fn source_topology(
         &self,
@@ -29,7 +31,7 @@ impl BlendNamedTopology {
         &self,
         history: &DocumentEditHistory,
         document: DocumentGuid,
-    ) -> Result<(Vec<Vec<u8>>, Vec<(Vec<u8>, Shape)>), String> {
+    ) -> Result<PartitionedSourceKeys, String> {
         let (mut body_keys, mut entities) = (Vec::new(), Vec::new());
         for key in self.bindings.encoded_keys(history, document)? {
             let kind = ReferenceEnvelope::decode(key)

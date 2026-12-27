@@ -272,9 +272,11 @@ fn partition_split_faces(
         }
         let off = signed_plane_offset(com, tool.plane_origin, tool.plane_normal);
         if off > 0.0 {
-            (pos_a += area, pos.push(face));
+            pos_a += area;
+            pos.push(face);
         } else if off < 0.0 {
-            (neg_a += area, neg.push(face));
+            neg_a += area;
+            neg.push(face);
         } else {
             return Err("surface trim: split face centroid lies on the cutting plane".into());
         }
