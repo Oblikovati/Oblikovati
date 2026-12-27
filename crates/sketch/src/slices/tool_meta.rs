@@ -239,7 +239,7 @@ pub(crate) const CORE_TOOL_META: [ToolMeta; 23] = [
         category: "Modify",
         primary_word: "CHAMFER",
         aliases: &["CHA"],
-        syntax: "CHAMFER <distance> <entity1> <entity2>",
+        syntax: "CHAMFER <distance> [distance2] <entity1> <entity2>",
         prompt: "Select first curve for sketch chamfer",
         options: &["Done", "Undo"],
         default_chord: None,

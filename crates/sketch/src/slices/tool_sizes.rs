@@ -30,7 +30,7 @@ pub(super) fn typed_sizes(
         .into_iter()
         .filter_map(|id| {
             let typed = typed(recipe, id)?;
-            size_of(recipe.kind, id, shape, placed, typed)
+            size_of(recipe, id, shape, placed, typed)
         });
     sizes.collect()
 }
@@ -106,37 +106,40 @@ fn line_dimensions(
 }
 
 fn size_of(
-    kind: SketchToolKind,
+    recipe: &SketchToolRecipe,
     id: &str,
     shape: &SketchPlacementRecipe,
     placed: &PlacedShape,
     typed: &str,
 ) -> Option<AddDimensionArgs> {
-    if let Some(special) = special_size_of(kind, id, placed, typed) {
+    if let Some(special) = special_size_of(recipe, id, placed, typed) {
         return Some(special);
     }
     let field = shape
         .fields
         .iter()
-        .find(|f| f.label == size_label(kind, id))?;
-    let measured = normalize_size_binding(kind, field.binding);
+        .find(|f| f.label == size_label(recipe.kind, id))?;
+    let measured = normalize_size_binding(recipe.kind, field.binding);
     bound_dimension(measured, placed, typed)
 }
 
 fn special_size_of(
-    kind: SketchToolKind,
+    recipe: &SketchToolRecipe,
     id: &str,
     placed: &PlacedShape,
     typed: &str,
 ) -> Option<AddDimensionArgs> {
-    if kind == SketchToolKind::Ellipse && id == "secondary" {
-        let k = &DIM_CONSTRAINT_ELLIPSE_MINOR_RADIUS;
-        return Some(dimension(k, &[placed.members[0]], "", typed));
+    use SketchToolKind as K;
+    let minor = &DIM_CONSTRAINT_ELLIPSE_MINOR_RADIUS;
+    match (recipe.kind, id) {
+        (K::Ellipse, "secondary") => Some(curve_dim(minor, placed, 0, typed)),
+        (K::ThreePointArc, "primary") => Some(point_pair_dim(placed, [1, 2], "aligned", typed)),
+        (K::Polygon, "primary") if recipe.circumscribed => {
+            let entities = [*placed.points.last()?, placed.members[0]];
+            Some(dimension(&DIM_CONSTRAINT_OFFSET, &entities, "", typed))
+        }
+        _ => None,
     }
-    if kind == SketchToolKind::ThreePointArc && id == "primary" {
-        return bound_dimension(SketchPlacementBinding::Distance([1, 2]), placed, typed);
-    }
-    None
 }
 
 fn normalize_size_binding(

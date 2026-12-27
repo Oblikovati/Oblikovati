@@ -118,7 +118,8 @@ fn build_planar_faces(sources: &[Edge]) -> Result<BuilderFace, SketchRegionFailu
     let plane = BRepBuilderAPIMakeFace::from_plane(Plane3::default())?.face()?;
     let mut builder = BuilderFace::new();
     builder.set_face(&plane);
-    builder.set_shapes(&oriented_edges(&split_edges(sources)?, &plane)?);
+    let closed = prune_dangling_edges(&split_edges(sources)?)?;
+    builder.set_shapes(&oriented_edges(&closed, &plane)?);
     builder.perform()?;
     if builder.options().has_errors() {
         return Err(SketchRegionFailure(format!(
@@ -142,7 +143,7 @@ fn collect_bounded_areas(
     Ok(bounded)
 }
 /// Curves meeting at a point split there, so a divided loop yields each of its parts.
-fn split_edges(sources: &[Edge]) -> Result<IndexedMapOfShape, SketchRegionFailure> {
+fn split_edges(sources: &[Edge]) -> Result<Shape, SketchRegionFailure> {
     let mut arguments = List::default();
     for source in sources {
         arguments.append(source.clone().into_shape());
@@ -157,18 +158,81 @@ fn split_edges(sources: &[Edge]) -> Result<IndexedMapOfShape, SketchRegionFailur
             sources.len()
         )));
     }
-    let mut split = IndexedMapOfShape::default();
-    topexp::map_shapes_of_type(fuse.shape(), ShapeEnum::Edge, &mut split)?;
-    Ok(split)
+    Ok(fuse.shape().clone())
+}
+/// Prune open/dangling split edges (2-core) so they never pollute closed-profile boundaries.
+fn prune_dangling_edges(fused: &Shape) -> Result<Vec<Edge>, SketchRegionFailure> {
+    let (mut split, mut vertices) = (IndexedMapOfShape::default(), IndexedMapOfShape::default());
+    topexp::map_shapes_of_type(fused, ShapeEnum::Edge, &mut split)?;
+    topexp::map_shapes_of_type(fused, ShapeEnum::Vertex, &mut vertices)?;
+    let endpoints = edge_vertex_pairs(&split, &vertices)?;
+    let kept = peel_open_edges(&endpoints, vertices.extent());
+    let mut result = Vec::with_capacity(kept.len());
+    for (index, keep) in kept.into_iter().enumerate() {
+        if keep {
+            result.push(edge(split.find_key(index + 1)?)?);
+        }
+    }
+    Ok(result)
+}
+fn edge_vertex_pairs(
+    split: &IndexedMapOfShape,
+    vertices: &IndexedMapOfShape,
+) -> Result<Vec<Option<[usize; 2]>>, SketchRegionFailure> {
+    let mut pairs = Vec::with_capacity(split.extent());
+    for index in 1..=split.extent() {
+        pairs.push(edge_endpoints(split.find_key(index)?, vertices)?);
+    }
+    Ok(pairs)
+}
+fn edge_endpoints(
+    edge_shape: &Shape,
+    vertices: &IndexedMapOfShape,
+) -> Result<Option<[usize; 2]>, SketchRegionFailure> {
+    let mut ends = IndexedMapOfShape::default();
+    topexp::map_shapes_of_type(edge_shape, ShapeEnum::Vertex, &mut ends)?;
+    if ends.extent() != 2 {
+        return Ok(None);
+    }
+    let v0 = vertices.find_index(ends.find_key(1)?);
+    let v1 = vertices.find_index(ends.find_key(2)?);
+    Ok(Some([v0, v1]))
+}
+fn peel_open_edges(endpoints: &[Option<[usize; 2]>], vertex_count: usize) -> Vec<bool> {
+    let mut degree = vec![0usize; vertex_count + 1];
+    for pair in endpoints.iter().flatten() {
+        degree[pair[0]] += 1;
+        degree[pair[1]] += 1;
+    }
+    let mut active = vec![true; endpoints.len()];
+    while peel_one_pass(endpoints, &mut degree, &mut active) {}
+    active
+}
+fn peel_one_pass(
+    endpoints: &[Option<[usize; 2]>],
+    degree: &mut [usize],
+    active: &mut [bool],
+) -> bool {
+    let mut removed = false;
+    for (i, pair) in endpoints.iter().enumerate() {
+        if let (true, Some([a, b])) = (active[i], pair)
+            && (degree[*a] < 2 || degree[*b] < 2)
+        {
+            active[i] = false;
+            degree[*a] = degree[*a].saturating_sub(1);
+            degree[*b] = degree[*b].saturating_sub(1);
+            removed = true;
+        }
+    }
+    removed
 }
 fn oriented_edges(
-    split: &IndexedMapOfShape,
+    closed: &[Edge],
     plane: &martensite_tkbrep::topods::Face,
 ) -> Result<List<Shape>, SketchRegionFailure> {
     let mut inputs = List::default();
-    for index in 1..=split.extent() {
-        let segment = edge(split.find_key(index)?)?;
-        brep_lib::build_pcurve_for_edge_on_plane(&segment, plane)?;
+    for segment in closed {
+        brep_lib::build_pcurve_for_edge_on_plane(segment, plane)?;
         inputs.append(segment.oriented(Orientation::Forward));
         inputs.append(segment.oriented(Orientation::Reversed));
     }

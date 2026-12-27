@@ -67,3 +67,45 @@ fn oblique_corner_seed_checks_tangent_geometry_and_rejects_lost_precision() {
             .is_err()
     );
 }
+
+#[test]
+fn distance_angle_chamfer_computes_second_setback_for_right_and_oblique_corners() {
+    use crate::tests::model_compat::sketch::{SketchCornerConstruction, SketchCornerSize};
+    let backend = MartensiteSketchConstruction;
+    let right = [[0., 0.], [5., 0.], [0., 5.]];
+    let deg30 = std::f64::consts::FRAC_PI_6;
+    let seed = backend
+        .construct_corner(
+            right,
+            SketchCornerSize::ChamferDistanceAngle {
+                distance: 1.5,
+                angle: deg30,
+            },
+            1e-12,
+        )
+        .unwrap();
+    assert!((seed.endpoints[0][0] - 1.5).abs() < 1e-12);
+    assert!((seed.endpoints[1][1] - 1.5 * deg30.tan()).abs() < 1e-12);
+    // 60-degree corner with 60-degree chamfer angle forms an equilateral triangle (d2 == d1).
+    let deg60 = std::f64::consts::FRAC_PI_3;
+    let oblique = [[0., 0.], [5., 0.], [5. * deg60.cos(), 5. * deg60.sin()]];
+    let eq = backend
+        .construct_corner(
+            oblique,
+            SketchCornerSize::ChamferDistanceAngle {
+                distance: 2.0,
+                angle: deg60,
+            },
+            1e-12,
+        )
+        .unwrap();
+    let d2 = eq.endpoints[1][0].hypot(eq.endpoints[1][1]);
+    assert!((d2 - 2.0).abs() < 1e-12, "d2={d2}");
+    for bad_angle in [0.0, -0.5, std::f64::consts::FRAC_PI_2, f64::NAN] {
+        let size = SketchCornerSize::ChamferDistanceAngle {
+            distance: 1.0,
+            angle: bad_angle,
+        };
+        assert!(backend.construct_corner(right, size, 1e-12).is_err());
+    }
+}

@@ -55,7 +55,7 @@ fn kind_specific_toggle(recipe: &SketchToolRecipe) -> Option<PanelControlSpec> {
     Some(match recipe.kind {
         K::Polygon => toggle("circumscribed", "Circumscribed", recipe.circumscribed),
         K::Point => toggle("center_point", "Center Point", recipe.center_point),
-        K::Move | K::Rotate | K::Scale => toggle("copy", "Copy", recipe.copy),
+        K::Move | K::Rotate | K::Scale | K::Stretch => toggle("copy", "Copy", recipe.copy),
         K::Line => toggle("arc", "Next segment is a tangent arc", recipe.arc),
         _ => return None,
     })
