@@ -17,7 +17,11 @@ impl DocumentSnapshot {
         let mismatch = previous.features()[..shared]
             .iter()
             .zip(&current.features()[..shared])
-            .position(|(old, new)| !old.same_replay_recipe(new));
+            .position(|(old, new)| {
+                !old.same_replay_recipe(new)
+                    || self.freeform_cages.get(&old.id().0)
+                        != candidate.freeform_cages.get(&new.id().0)
+            });
         let mut start = mismatch.or_else(|| (old_end != end).then_some(shared));
         if !self.sketches.same_evaluated_state(&candidate.sketches) {
             let Some(changed) = self

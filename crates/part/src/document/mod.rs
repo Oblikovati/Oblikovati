@@ -54,6 +54,12 @@ pub(crate) struct FreeformCageEdits {
     pub(crate) edge_creases: BTreeMap<[usize; 2], f64>,
 }
 
+impl FreeformCageEdits {
+    pub(crate) fn has_edits(&self) -> bool {
+        self.level > 0 || !self.vertex_offsets.is_empty() || !self.edge_creases.is_empty()
+    }
+}
+
 /// Secondary Part sections owned privately by [`PartDocument`] and restored by `PartCodec`.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct PartExtras {
@@ -242,6 +248,7 @@ impl PartDocument {
             work_geometry: self.features.clone(),
             model_states: Some(self.extras.model_states.clone()),
             ipart_factory: self.extras.ipart_factory.clone(),
+            freeform_cages: self.extras.freeform_cages.clone(),
         }
     }
 

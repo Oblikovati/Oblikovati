@@ -1,13 +1,18 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Handlers for `contactSets.*` (5), `contactSolver.*` (2), `dsJoints.*` (4) (#4308).
 
-use super::{
-    RepsMutContext, RepsReadContext, decode, encode, err,
-    state::{StoredContactSet, StoredDsDof, StoredDsJoint, StoredGeomRef},
-};
+use super::{RepsMutContext, RepsReadContext, decode, encode, err, state::StoredContactSet};
 use crate::assembly::AssemblyOccurrenceRecipe;
 use oblikovati_api::wire::*;
 use oblikovati_foundation::DomainError;
+
+const NO_DS_SOLVER: &str = "a dynamic simulation solver";
+
+fn refuse_ds_joints(method: &str) -> DomainError {
+    err(format!(
+        "{method}: not supported yet: this operation needs {NO_DS_SOLVER}"
+    ))
+}
 
 pub(super) fn contact_list(ctx: &RepsReadContext<'_>) -> Result<String, DomainError> {
     encode(&ContactSetsResult {
@@ -30,16 +35,8 @@ pub(super) fn solver_status(ctx: &RepsReadContext<'_>) -> Result<String, DomainE
     })
 }
 
-pub(super) fn ds_list(ctx: &RepsReadContext<'_>) -> Result<String, DomainError> {
-    encode(&DSJointsResult {
-        joints: Some(
-            ctx.state
-                .ds_joints
-                .iter()
-                .map(StoredDsJoint::to_wire)
-                .collect(),
-        ),
-    })
+pub(super) fn ds_list(_ctx: &RepsReadContext<'_>) -> Result<String, DomainError> {
+    Err(refuse_ds_joints(METHOD_DS_JOINTS_LIST))
 }
 
 pub(super) fn apply_mut(
@@ -57,11 +54,9 @@ pub(super) fn apply_mut(
             contact_edit_member(ctx, decode(method, request_json)?, false, method)
         }
         METHOD_CONTACT_SOLVER_SET_ENABLED => solver_set_enabled(ctx, decode(method, request_json)?),
-        METHOD_DS_JOINTS_ADD => ds_add(ctx, decode(method, request_json)?),
-        METHOD_DS_JOINTS_SET_IMPOSED_MOTION => {
-            ds_set_imposed_motion(ctx, decode(method, request_json)?)
+        METHOD_DS_JOINTS_ADD | METHOD_DS_JOINTS_SET_IMPOSED_MOTION | METHOD_DS_JOINTS_DELETE => {
+            Err(refuse_ds_joints(method))
         }
-        METHOD_DS_JOINTS_DELETE => ds_delete(ctx, decode(method, request_json)?),
         _ => Err(err(format!(
             "unsupported assembly contact or DS joint method {method:?}"
         ))),
@@ -155,126 +150,6 @@ fn solver_set_enabled(
     })
 }
 
-fn ds_add(ctx: &mut RepsMutContext<'_>, args: AddDSJointArgs) -> Result<String, DomainError> {
-    validate_geom_ref(ctx.occurrences, &args.a, METHOD_DS_JOINTS_ADD)?;
-    validate_geom_ref(ctx.occurrences, &args.b, METHOD_DS_JOINTS_ADD)?;
-    let (kind, trans, rot) = ds_joint_spec(&args.type_)?;
-    let id = ctx.state.next_ds_joint_id;
-    ctx.state.next_ds_joint_id = id.saturating_add(1);
-    let count = ctx
-        .state
-        .ds_joints
-        .iter()
-        .filter(|j| j.kind == kind)
-        .count()
-        + 1;
-    let mut dofs = Vec::with_capacity(trans + rot);
-    for _ in 0..trans {
-        dofs.push(StoredDsDof {
-            rotational: false,
-            imposed_motion: "free".into(),
-            value: 0.0,
-        });
-    }
-    for _ in 0..rot {
-        dofs.push(StoredDsDof {
-            rotational: true,
-            imposed_motion: "free".into(),
-            value: 0.0,
-        });
-    }
-    let joint = StoredDsJoint {
-        id,
-        kind: kind.into(),
-        name: format!("DSJoint:{count}"),
-        a: StoredGeomRef::from_wire(&args.a),
-        b: StoredGeomRef::from_wire(&args.b),
-        dofs,
-    };
-    ctx.state.ds_joints.push(joint.clone());
-    encode(&DSJointResult {
-        joint: joint.to_wire(),
-    })
-}
-
-fn ds_set_imposed_motion(
-    ctx: &mut RepsMutContext<'_>,
-    args: SetImposedMotionArgs,
-) -> Result<String, DomainError> {
-    let motion = match args.imposed_motion.as_str() {
-        "driven" => "driven",
-        "locked" => "locked",
-        "free" => "free",
-        other => {
-            return Err(err(format!(
-                "{METHOD_DS_JOINTS_SET_IMPOSED_MOTION}: expected free, driven, or locked, got {other:?}"
-            )));
-        }
-    };
-    let joint = ctx
-        .state
-        .ds_joints
-        .iter_mut()
-        .find(|j| j.id == args.id)
-        .ok_or_else(|| {
-            err(format!(
-                "{METHOD_DS_JOINTS_SET_IMPOSED_MOTION}: no DS joint with id {}",
-                args.id
-            ))
-        })?;
-    let Some(i) = usize::try_from(args.dof_index)
-        .ok()
-        .filter(|&i| i < joint.dofs.len())
-    else {
-        return Err(err(format!(
-            "{METHOD_DS_JOINTS_SET_IMPOSED_MOTION}: DOF index {} out of range (0..{})",
-            args.dof_index,
-            joint.dofs.len()
-        )));
-    };
-    joint.dofs[i].imposed_motion = motion.into();
-    joint.dofs[i].value = args.value;
-    let updated = joint.clone();
-    encode(&DSJointResult {
-        joint: updated.to_wire(),
-    })
-}
-
-fn ds_delete(ctx: &mut RepsMutContext<'_>, args: DeleteDSJointArgs) -> Result<String, DomainError> {
-    let before = ctx.state.ds_joints.len();
-    ctx.state.ds_joints.retain(|j| j.id != args.id);
-    if ctx.state.ds_joints.len() == before {
-        return Err(err(format!(
-            "{METHOD_DS_JOINTS_DELETE}: no DS joint with id {}",
-            args.id
-        )));
-    }
-    encode(&DSJointsResult {
-        joints: Some(
-            ctx.state
-                .ds_joints
-                .iter()
-                .map(StoredDsJoint::to_wire)
-                .collect(),
-        ),
-    })
-}
-
-fn validate_geom_ref(
-    rows: &[AssemblyOccurrenceRecipe],
-    g: &ConstraintGeomRef,
-    method: &str,
-) -> Result<(), DomainError> {
-    require_occurrence(rows, g.occurrence, method)?;
-    if g.entity.trim().is_empty() {
-        return Err(err(format!(
-            "{method}: geometry reference on occurrence {} requires a non-empty entity key",
-            g.occurrence
-        )));
-    }
-    Ok(())
-}
-
 fn require_occurrence(
     rows: &[AssemblyOccurrenceRecipe],
     id: u64,
@@ -294,22 +169,4 @@ fn contact_set_info(cs: &StoredContactSet) -> ContactSetInfo {
         name: cs.name.clone(),
         members: (!cs.members.is_empty()).then(|| cs.members.clone()),
     }
-}
-
-/// The type with the number of its slides and of its turns.
-fn ds_joint_spec(raw: &str) -> Result<(&'static str, usize, usize), DomainError> {
-    Ok(match raw {
-        "rotational" => ("rotational", 0, 1),
-        "prismatic" => ("prismatic", 1, 0),
-        "cylindrical" => ("cylindrical", 1, 1),
-        "planar" => ("planar", 2, 1),
-        "spherical" => ("spherical", 0, 3),
-        "rigid" => ("rigid", 0, 0),
-        other => {
-            return Err(err(format!(
-                "{METHOD_DS_JOINTS_ADD}: expected rigid, rotational, prismatic, cylindrical, \
-                 planar, or spherical, got {other:?}"
-            )));
-        }
-    })
 }

@@ -342,7 +342,7 @@ impl EvaluatedPart {
     pub(super) fn is_shown(&self, part: &PartDocument, body: &NamedSolid) -> bool {
         let key = body.body_reference_key(&self.scope, self.document);
         // A body without a key cannot be hidden, because the list of hidden bodies holds keys.
-        key.map_or(true, |key| part.body_visible(&hex_key(key)))
+        key.map_or(true, |key| part.body_shown_in_active_view(&hex_key(key)))
     }
 
     /// Tessellate one body of [`Self::live_body_slots`] into uniquely named face meshes. A feature

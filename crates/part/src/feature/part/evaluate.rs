@@ -447,7 +447,7 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
             PartFeatureDefinition::RuledSurface(d) => self.evaluate_ruled_surface(backend, id, d),
             PartFeatureDefinition::FitMeshFace(d) => self.evaluate_fit_mesh_face(backend, id, d),
             PartFeatureDefinition::BendPart(d) => self.evaluate_bend_part(snapshot, backend, id, d),
-            PartFeatureDefinition::Freeform(d) => self.evaluate_freeform(backend, id, d),
+            PartFeatureDefinition::Freeform(d) => self.evaluate_freeform(snapshot, backend, id, d),
             PartFeatureDefinition::NonParametricBase(d) => {
                 self.evaluate_non_parametric_base(backend, id, d)
             }

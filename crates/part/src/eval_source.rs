@@ -40,6 +40,7 @@ pub struct PartEvalSnapshot {
     pub work_geometry: FeatureSequence<WorkGeometryDefinition>,
     pub model_states: Option<ModelStateMembers>,
     pub ipart_factory: Option<IpartFactory>,
+    pub(crate) freeform_cages: std::collections::BTreeMap<u64, crate::document::FreeformCageEdits>,
 }
 
 impl Default for PartEvalSnapshot {
@@ -50,6 +51,7 @@ impl Default for PartEvalSnapshot {
             work_geometry: FeatureSequence::default(),
             model_states: None,
             ipart_factory: None,
+            freeform_cages: std::collections::BTreeMap::new(),
         }
     }
 }
@@ -75,6 +77,7 @@ pub trait PartEvalSource {
             work_geometry: self.work_geometry().clone(),
             model_states: self.model_states().cloned(),
             ipart_factory: self.ipart_factory().cloned(),
+            freeform_cages: std::collections::BTreeMap::new(),
         }
     }
 }

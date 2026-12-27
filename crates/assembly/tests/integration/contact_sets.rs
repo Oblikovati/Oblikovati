@@ -130,11 +130,27 @@ fn unknown_members_types_and_motions_are_refused_by_name() {
     refused(METHOD_CONTACT_SETS_DELETE, json!({"id": 9}), "9");
     let origin = |occurrence: u64| json!({"occurrence": occurrence, "entity": "X Axis"});
     let joint = |kind: &str| json!({"type": kind, "a": origin(1), "b": origin(2)});
-    refused(METHOD_DS_JOINTS_ADD, joint("slider"), "prismatic");
-    let _: DSJointResult = assembly.call(METHOD_DS_JOINTS_ADD, joint("prismatic"));
-    let motion = json!({"id": 1, "dofIndex": 0, "imposedMotion": "pushed", "value": 1});
-    let text = assembly.refusal(METHOD_DS_JOINTS_SET_IMPOSED_MOTION, motion);
-    assert!(text.contains("pushed"), "{text}");
+    refused(
+        METHOD_DS_JOINTS_ADD,
+        joint("prismatic"),
+        "dynamic simulation solver",
+    );
+    let motion = json!({"id": 1, "dofIndex": 0, "imposedMotion": "driven", "value": 1});
+    refused(
+        METHOD_DS_JOINTS_SET_IMPOSED_MOTION,
+        motion,
+        "dynamic simulation solver",
+    );
+    refused(
+        METHOD_DS_JOINTS_DELETE,
+        json!({"id": 1}),
+        "dynamic simulation solver",
+    );
+    refused(
+        METHOD_DS_JOINTS_LIST,
+        json!({}),
+        "dynamic simulation solver",
+    );
 }
 
 #[test]

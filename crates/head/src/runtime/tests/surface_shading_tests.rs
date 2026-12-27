@@ -102,3 +102,25 @@ fn each_surface_command_opens_its_own_panel() {
         "{cause}"
     );
 }
+
+#[test]
+fn symmetry_show_zebra_activates_live_zebra_shader() {
+    let _guard = lock_gui_runtime();
+    let mut rt = runtime_with_part();
+    assert!(rt.surface_shader().is_none());
+    call_wire(
+        &mut rt,
+        oblikovati_api::wire::METHOD_SYMMETRY_SET,
+        json!({"enabled": true, "workPlaneRef": "origin/plane/xz", "showZebra": true}),
+    );
+    assert_eq!(
+        rt.surface_shader().map(|it| it.mode),
+        Some(DiagnosticShaderMode::Zebra)
+    );
+    call_wire(
+        &mut rt,
+        oblikovati_api::wire::METHOD_SYMMETRY_SET,
+        json!({"enabled": false, "workPlaneRef": "origin/plane/xz", "showZebra": true}),
+    );
+    assert!(rt.surface_shader().is_none());
+}

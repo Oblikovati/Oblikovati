@@ -71,6 +71,7 @@ mod linked_parameters;
 mod loops_of_arcs_4436;
 mod mass_rollup_host;
 mod part_harness;
+mod part_live_effects_4423;
 mod part_mass_aggregation;
 mod part_wave5_wire;
 mod pattern_mirror_sources_4367;

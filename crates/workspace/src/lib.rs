@@ -46,6 +46,7 @@ mod selection;
 mod session;
 mod shell_state;
 mod sketch_owner;
+mod symmetry_display;
 mod types;
 mod update_slice;
 mod window_overlays;
