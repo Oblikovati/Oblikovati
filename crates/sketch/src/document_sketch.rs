@@ -172,8 +172,7 @@ pub struct DocumentSketchRecipe {
 impl DocumentSketches {
     /// Compare exact authored contents for dirty/history decisions; example: `baseline.same_recipe(&candidate)`.
     pub fn same_recipe(&self, other: &Self) -> bool {
-        self.hide_format_display == other.hide_format_display
-            && self.spatial_sketches.len() == other.spatial_sketches.len()
+        self.spatial_sketches.len() == other.spatial_sketches.len()
             && self
                 .spatial_sketches
                 .iter()

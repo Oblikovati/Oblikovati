@@ -61,7 +61,7 @@ fn commit_staged(
 
 /// A request that changes only the session must not add an undo step or delete the redo steps
 /// (#4426). A new reservation counts as a change, because the session can hold the new identity.
-fn same_document_state(before: &PartDocument, after: &PartDocument) -> bool {
+pub(super) fn same_document_state(before: &PartDocument, after: &PartDocument) -> bool {
     let mark = |doc: &PartDocument| doc.base().reservations().high_water();
     before.sketches().same_evaluated_state(after.sketches())
         && before.parameters().same_evaluated_state(after.parameters())
