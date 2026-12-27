@@ -4,11 +4,14 @@
 
 use crate::runtime::shell_actions::sheet_tools::tests::{annotations, set_field};
 use crate::runtime::tests::{
+    call_wire,
     sheet_view_tests::{block_drawing, click_sheet, show},
     sketch_tool_input_tests::Runtime,
 };
+use oblikovati_api::wire::METHOD_DRAWING_ANNOTATIONS_LIST;
 use oblikovati_command_core::PanelValue;
 use oblikovati_gui::{GuiShellAction, GuiTableAction, PropertyPanelEvent};
+use serde_json::json;
 
 const COMMAND: &str = "Drawing.GeneralTable";
 const PLACE: &str = "Click a location on the sheet to place table";
@@ -41,6 +44,7 @@ pub(in crate::runtime::shell_actions::sheet_tools) fn cuts_drawing() -> Runtime 
     ok(&mut rt);
     // The file window and the panel go away in this frame, and a user clicks after that.
     show(&mut rt);
+    assert_eq!(rt.status_message(), PLACE);
     click_sheet(&mut rt, [200.0, 250.0]);
     show(&mut rt);
     rt
@@ -107,10 +111,38 @@ fn a_view_and_a_file_without_rows_give_a_notice() {
 #[test]
 fn a_file_gives_the_headings_and_the_rows() {
     let _lease = crate::test_context::acquire();
-    let rt = cuts_drawing();
+    let mut rt = cuts_drawing();
     let sheet = rt.active_sheet().expect("a sheet");
     for cell in ["Item", "Length", "Rail", "40", "Post", "90"] {
         let is_shown = sheet.texts.iter().any(|text| text.text == cell);
         assert!(is_shown, "{cell}: {}", rt.status_message());
     }
+    rt.start_command("Edit.Undo").unwrap();
+    assert_eq!(annotations(&mut rt), 0);
+}
+
+#[test]
+fn general_table_keeps_columns_rows_and_title_and_undo_removes_it() {
+    let _lease = crate::test_context::acquire();
+    let (mut rt, _) = block_drawing();
+    rt.start_command(COMMAND).unwrap();
+    set_field(&mut rt, "columns", PanelValue::Expression("3".into()));
+    set_field(&mut rt, "rows", PanelValue::Expression("2".into()));
+    set_field(&mut rt, "title", PanelValue::Text("CUT LIST".into()));
+    ok(&mut rt);
+    show(&mut rt);
+    assert_eq!(rt.status_message(), PLACE);
+    click_sheet(&mut rt, [200.0, 250.0]);
+    let listed = call_wire(&mut rt, METHOD_DRAWING_ANNOTATIONS_LIST, json!({}));
+    let t = &listed["annotations"][0];
+    assert_eq!(
+        (&t["kind"], &t["tag"]),
+        (&json!("customTable"), &json!("CUT LIST"))
+    );
+    assert_eq!((&t["curveCount"], &t["rowCount"]), (&json!(3), &json!(2)));
+    let sheet = rt.active_sheet().expect("a sheet");
+    assert!(sheet.texts.iter().any(|text| text.text == "CUT LIST"));
+    assert!(sheet.texts.iter().any(|text| text.text == "Column 3"));
+    rt.start_command("Edit.Undo").unwrap();
+    assert_eq!(annotations(&mut rt), 0);
 }
