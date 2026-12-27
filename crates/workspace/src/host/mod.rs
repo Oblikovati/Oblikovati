@@ -319,22 +319,38 @@ fn dispatch_shell_state(
     method: &str,
     request: &[u8],
 ) -> Result<Vec<u8>, Error> {
+    dispatch_shell_ui(ws, method, request)
+        .or_else(|| dispatch_shell_graphics(ws, method, request))
+        .unwrap_or_else(|| {
+            Err(Error(format!(
+                "unsupported workspace wire method {method:?}"
+            )))
+        })
+}
+
+fn dispatch_shell_ui(
+    ws: &mut crate::workspace_state::WorkspaceState,
+    method: &str,
+    request: &[u8],
+) -> Option<Result<Vec<u8>, Error>> {
     commands_camera::try_dispatch(ws, method, request)
         .or_else(|| in_place::try_dispatch(ws, method, request))
         .or_else(|| shell_prefs::try_dispatch(ws, method, request))
         .or_else(|| shell_ui::try_dispatch(ws, method, request))
         .or_else(|| shell_views::try_dispatch(ws, method, request))
         .or_else(|| views_selection::try_dispatch(ws, method, request))
-        .or_else(|| studio_lighting::try_dispatch(ws, method, request))
+}
+
+fn dispatch_shell_graphics(
+    ws: &mut crate::workspace_state::WorkspaceState,
+    method: &str,
+    request: &[u8],
+) -> Option<Result<Vec<u8>, Error>> {
+    studio_lighting::try_dispatch(ws, method, request)
         .or_else(|| live_clipping::try_dispatch(ws, method, request))
         .or_else(|| client_graphics::try_dispatch(ws, method, request))
         .or_else(|| point_clouds::try_dispatch(ws, method, request))
         .or_else(|| dispatch_wire_extensions(ws, method, request))
-        .unwrap_or_else(|| {
-            Err(Error(format!(
-                "unsupported workspace wire method {method:?}"
-            )))
-        })
 }
 
 struct WorkspaceDocView<'a> {

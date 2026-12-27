@@ -28,6 +28,14 @@ pub(super) fn gallery_names() -> [&'static str; 6] {
     ]
 }
 
+fn rgb([r, g, b]: [f32; 3]) -> Rgba {
+    Rgba { r, g, b, a: 1.0 }
+}
+
+fn dir_vec([x, y, z]: [f64; 3]) -> Vector {
+    Vector { x, y, z }
+}
+
 pub(super) fn directional_light(
     index: i64,
     dir: [f64; 3],
@@ -39,23 +47,10 @@ pub(super) fn directional_light(
         light_type: MODEL_SPACE_LIGHT,
         light_definition_type: DIRECTIONAL_LIGHT,
         on: true,
-        color: Rgba {
-            r: color[0],
-            g: color[1],
-            b: color[2],
-            a: 1.0,
-        },
+        color: rgb(color),
         intensity,
-        direction: Vector {
-            x: dir[0],
-            y: dir[1],
-            z: dir[2],
-        },
-        position: Point {
-            x: 0.0,
-            y: 0.0,
-            z: 0.0,
-        },
+        direction: dir_vec(dir),
+        position: Point::default(),
         spot_inner_angle: 0.0,
         spot_outer_angle: 0.0,
         attenuation: [1.0, 0.0, 0.0],
@@ -74,25 +69,41 @@ fn object_shadows(density: f64) -> ShadowSettings {
     }
 }
 
+fn standard_style(name: &str, ambience: f64, shadow_density: f64) -> LightingStyleView {
+    LightingStyleView {
+        name: name.into(),
+        style_type: STANDARD_LIGHTING_STYLE,
+        ambience,
+        brightness: 1.0,
+        exposure: 1.0,
+        ibl_brightness: 0.0,
+        ibl_rotation: 0.0,
+        shadow_density,
+        shadow_softness: 0.0,
+        shadow_dir: ABOVE_SHADOW,
+    }
+}
+
+fn gallery_preset(
+    name: &str,
+    ambience: f64,
+    shadow_density: f64,
+    lights: Vec<LightInfo>,
+) -> LightingPreset {
+    LightingPreset {
+        style: standard_style(name, ambience, shadow_density),
+        lights,
+        shadows: object_shadows(shadow_density),
+    }
+}
+
 /// The style that is active before any `lighting.setStyle`: a light that follows the camera.
 pub(super) fn default_preset() -> LightingPreset {
+    let mut light = directional_light(0, [0.4, 0.6, 0.8], [1.0, 1.0, 1.0], 3.0);
+    light.light_type = VIEW_SPACE_LIGHT;
     LightingPreset {
-        style: LightingStyleView {
-            name: "Default".into(),
-            style_type: STANDARD_LIGHTING_STYLE,
-            ambience: 0.18,
-            brightness: 1.0,
-            exposure: 1.0,
-            ibl_brightness: 0.0,
-            ibl_rotation: 0.0,
-            shadow_density: 0.0,
-            shadow_softness: 0.0,
-            shadow_dir: ABOVE_SHADOW,
-        },
-        lights: vec![LightInfo {
-            light_type: VIEW_SPACE_LIGHT,
-            ..directional_light(0, [0.4, 0.6, 0.8], [1.0, 1.0, 1.0], 3.0)
-        }],
+        style: standard_style("Default", 0.18, 0.0),
+        lights: vec![light],
         shadows: ShadowSettings {
             ground_shadow: NO_GROUND_SHADOW,
             object_shadows: false,
@@ -105,102 +116,52 @@ pub(super) fn default_preset() -> LightingPreset {
 
 /// Find a gallery style by its exact name. Example: `preset_by_name("Sun")`.
 pub(super) fn preset_by_name(name: &str) -> Option<LightingPreset> {
-    let white = [1.0_f32, 1.0, 1.0];
     match name {
         "Default" => Some(default_preset()),
-        "Cool Light" => Some(LightingPreset {
-            style: LightingStyleView {
-                name: "Cool Light".into(),
-                style_type: STANDARD_LIGHTING_STYLE,
-                ambience: 0.22,
-                brightness: 1.0,
-                exposure: 1.0,
-                ibl_brightness: 0.0,
-                ibl_rotation: 0.0,
-                shadow_density: 0.5,
-                shadow_softness: 0.0,
-                shadow_dir: ABOVE_SHADOW,
-            },
-            lights: vec![
-                directional_light(0, [0.5, 0.7, 0.8], [0.85, 0.92, 1.0], 2.6),
-                directional_light(1, [-0.6, 0.3, 0.5], [0.7, 0.78, 0.9], 1.0),
-            ],
-            shadows: object_shadows(0.5),
-        }),
-        "Warm Light" => Some(LightingPreset {
-            style: LightingStyleView {
-                name: "Warm Light".into(),
-                style_type: STANDARD_LIGHTING_STYLE,
-                ambience: 0.22,
-                brightness: 1.0,
-                exposure: 1.0,
-                ibl_brightness: 0.0,
-                ibl_rotation: 0.0,
-                shadow_density: 0.5,
-                shadow_softness: 0.0,
-                shadow_dir: ABOVE_SHADOW,
-            },
-            lights: vec![
-                directional_light(0, [0.5, 0.7, 0.8], [1.0, 0.95, 0.85], 2.6),
-                directional_light(1, [-0.6, 0.3, 0.5], [0.95, 0.85, 0.7], 1.0),
-            ],
-            shadows: object_shadows(0.5),
-        }),
-        "Three Point" => Some(LightingPreset {
-            style: LightingStyleView {
-                name: "Three Point".into(),
-                style_type: STANDARD_LIGHTING_STYLE,
-                ambience: 0.16,
-                brightness: 1.0,
-                exposure: 1.0,
-                ibl_brightness: 0.0,
-                ibl_rotation: 0.0,
-                shadow_density: 0.5,
-                shadow_softness: 0.0,
-                shadow_dir: ABOVE_SHADOW,
-            },
-            lights: vec![
-                directional_light(0, [0.5, 0.6, 0.9], white, 2.8),
-                directional_light(1, [-0.7, 0.2, 0.6], white, 1.2),
-                directional_light(2, [0.1, -0.8, -0.6], white, 1.5),
-            ],
-            shadows: object_shadows(0.5),
-        }),
-        "Sun" => Some(LightingPreset {
-            style: LightingStyleView {
-                name: "Sun".into(),
-                style_type: STANDARD_LIGHTING_STYLE,
-                ambience: 0.08,
-                brightness: 1.0,
-                exposure: 1.0,
-                ibl_brightness: 0.0,
-                ibl_rotation: 0.0,
-                shadow_density: 0.7,
-                shadow_softness: 0.0,
-                shadow_dir: ABOVE_SHADOW,
-            },
-            lights: vec![directional_light(0, [0.6, 0.8, 0.5], [1.0, 0.97, 0.9], 4.0)],
-            shadows: object_shadows(0.7),
-        }),
-        "Outdoors" => Some(LightingPreset {
-            style: LightingStyleView {
-                name: "Outdoors".into(),
-                style_type: STANDARD_LIGHTING_STYLE,
-                ambience: 0.2,
-                brightness: 1.0,
-                exposure: 1.0,
-                ibl_brightness: 0.0,
-                ibl_rotation: 0.0,
-                shadow_density: 0.6,
-                shadow_softness: 0.0,
-                shadow_dir: ABOVE_SHADOW,
-            },
-            lights: vec![
-                directional_light(0, [0.6, 0.8, 0.5], [1.0, 0.97, 0.9], 3.2),
-                directional_light(1, [-0.3, 0.2, 0.9], [0.7, 0.8, 1.0], 0.8),
-            ],
-            shadows: object_shadows(0.6),
-        }),
+        "Cool Light" => Some(cool_light_preset()),
+        "Warm Light" => Some(warm_light_preset()),
+        "Three Point" => Some(three_point_preset()),
+        "Sun" => Some(sun_preset()),
+        "Outdoors" => Some(outdoors_preset()),
         _ => None,
     }
+}
+
+fn cool_light_preset() -> LightingPreset {
+    let lights = vec![
+        directional_light(0, [0.5, 0.7, 0.8], [0.85, 0.92, 1.0], 2.6),
+        directional_light(1, [-0.6, 0.3, 0.5], [0.7, 0.78, 0.9], 1.0),
+    ];
+    gallery_preset("Cool Light", 0.22, 0.5, lights)
+}
+
+fn warm_light_preset() -> LightingPreset {
+    let lights = vec![
+        directional_light(0, [0.5, 0.7, 0.8], [1.0, 0.95, 0.85], 2.6),
+        directional_light(1, [-0.6, 0.3, 0.5], [0.95, 0.85, 0.7], 1.0),
+    ];
+    gallery_preset("Warm Light", 0.22, 0.5, lights)
+}
+
+fn three_point_preset() -> LightingPreset {
+    let white = [1.0_f32, 1.0, 1.0];
+    let lights = vec![
+        directional_light(0, [0.5, 0.6, 0.9], white, 2.8),
+        directional_light(1, [-0.7, 0.2, 0.6], white, 1.2),
+        directional_light(2, [0.1, -0.8, -0.6], white, 1.5),
+    ];
+    gallery_preset("Three Point", 0.16, 0.5, lights)
+}
+
+fn sun_preset() -> LightingPreset {
+    let lights = vec![directional_light(0, [0.6, 0.8, 0.5], [1.0, 0.97, 0.9], 4.0)];
+    gallery_preset("Sun", 0.08, 0.7, lights)
+}
+
+fn outdoors_preset() -> LightingPreset {
+    let lights = vec![
+        directional_light(0, [0.6, 0.8, 0.5], [1.0, 0.97, 0.9], 3.2),
+        directional_light(1, [-0.3, 0.2, 0.9], [0.7, 0.8, 1.0], 0.8),
+    ];
+    gallery_preset("Outdoors", 0.2, 0.6, lights)
 }

@@ -47,19 +47,13 @@ pub(super) fn try_dispatch<F: DocumentFiles>(
     if method == METHOD_APPLICATION_API_VERSION {
         return Some(api_version());
     }
+    if method.starts_with("documents.") {
+        return try_document(ws, guids, version, method, request);
+    }
+    if method.starts_with("transaction.") {
+        return super::transactions::try_transaction(&mut ws.state, method, request);
+    }
     super::updater::try_dispatch(&mut ws.state, version, method, request)
-        .or_else(|| {
-            method
-                .starts_with("documents.")
-                .then(|| try_document(ws, guids, version, method, request))
-                .flatten()
-        })
-        .or_else(|| {
-            method
-                .starts_with("transaction.")
-                .then(|| super::transactions::try_transaction(&mut ws.state, method, request))
-                .flatten()
-        })
 }
 
 fn api_version() -> Result<Vec<u8>, Error> {
@@ -115,11 +109,7 @@ fn doc_create(
 ) -> Result<Vec<u8>, Error> {
     let args: CreateDocumentArgs = decode_wire_arguments(METHOD_DOCUMENTS_CREATE, request)?;
     let kind = parse_doc_kind(&args.type_)?;
-    let name = if args.name.is_empty() {
-        format!("Untitled {}", doc_kind_label(kind))
-    } else {
-        args.name
-    };
+    let name = default_doc_name(args.name, kind);
     let id = ws
         .create_document(kind, name, version, guids)
         .map_err(ws_err)?;
@@ -130,6 +120,14 @@ fn doc_create(
             .declare_sub_type(sub);
     }
     encode_wire_reply(&document_info(ws, id)?)
+}
+
+fn default_doc_name(name: String, kind: DocumentKind) -> String {
+    if name.is_empty() {
+        format!("Untitled {}", doc_kind_label(kind))
+    } else {
+        name
+    }
 }
 
 fn doc_open<F: DocumentFiles>(
@@ -230,18 +228,30 @@ fn close_one_document<F: DocumentFiles>(
     let Some(doc) = ws.state.document(id) else {
         return Ok(Vec::new());
     };
-    let mut warnings = Vec::new();
-    if !force && doc.is_dirty() {
-        let saved = ws.save_document(id, version, guids).map_err(ws_err)?;
-        let raw = id.raw();
-        warnings.extend(saved.into_iter().map(|w| SaveWarning {
-            document: raw,
-            code: w.code,
-            detail: w.detail,
-        }));
-    }
+    let warnings = if !force && doc.is_dirty() {
+        save_before_close(ws, guids, version, id)?
+    } else {
+        Vec::new()
+    };
     ws.close_document(id, force).map_err(ws_err)?;
     Ok(warnings)
+}
+
+fn save_before_close<F: DocumentFiles>(
+    ws: &mut Workspace<F>,
+    guids: &mut dyn GuidSource,
+    version: &str,
+    id: DocumentId,
+) -> Result<Vec<SaveWarning>, Error> {
+    let saved = ws.save_document(id, version, guids).map_err(ws_err)?;
+    Ok(saved
+        .into_iter()
+        .map(|w| SaveWarning {
+            document: id.raw(),
+            code: w.code,
+            detail: w.detail,
+        })
+        .collect())
 }
 
 type CloseGraph = (

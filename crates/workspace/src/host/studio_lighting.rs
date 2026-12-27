@@ -72,14 +72,28 @@ pub(super) fn try_dispatch(
         METHOD_LIGHTING_LIST_STYLES => list_styles(state),
         METHOD_LIGHTING_ADD_LIGHT => add_light(state, request),
         METHOD_LIGHTING_SET_LIGHT => set_light(state, request),
-        METHOD_LIGHTING_LIST_LIGHTS => encode_wire_reply(&LightListResult {
-            lights: Some(state.lights.clone()),
-        }),
+        METHOD_LIGHTING_LIST_LIGHTS => list_lights(state),
+        _ => return try_dispatch_environment(state, method, request),
+    })
+}
+
+fn try_dispatch_environment(
+    state: &mut StudioLightingState,
+    method: &str,
+    request: &[u8],
+) -> Option<Result<Vec<u8>, Error>> {
+    Some(match method {
         METHOD_ENVIRONMENT_SET => environment_set(state, request),
         METHOD_ENVIRONMENT_GET => encode_wire_reply(&state.environment),
         METHOD_ENVIRONMENT_LIST_PRESETS => list_presets(state),
         METHOD_ENVIRONMENT_LOAD_IMAGE => load_image(request),
         _ => return None,
+    })
+}
+
+fn list_lights(state: &StudioLightingState) -> Result<Vec<u8>, Error> {
+    encode_wire_reply(&LightListResult {
+        lights: Some(state.lights.clone()),
     })
 }
 
@@ -124,18 +138,26 @@ fn add_light(state: &mut StudioLightingState, request: &[u8]) -> Result<Vec<u8>,
 
 fn set_light(state: &mut StudioLightingState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: SetLightArgs = decode_wire_arguments(METHOD_LIGHTING_SET_LIGHT, request)?;
+    let slot = light_slot_mut(state, args.index)?;
+    let light = normalize_light(args.index, args.light)?;
+    *slot = light.clone();
+    encode_wire_reply(&light)
+}
+
+fn light_slot_mut(state: &mut StudioLightingState, index: i64) -> Result<&mut LightInfo, Error> {
     let count = state.lights.len();
-    let slot = usize::try_from(args.index)
+    usize::try_from(index)
         .ok()
-        .and_then(|index| state.lights.get_mut(index))
+        .and_then(|i| state.lights.get_mut(i))
         .ok_or_else(|| {
             Error(format!(
-                "lighting.setLight: index {}: expected a light index below {count}",
-                args.index
+                "lighting.setLight: index {index}: expected a light index below {count}"
             ))
-        })?;
-    let mut light = args.light;
-    light.index = args.index;
+        })
+}
+
+fn normalize_light(index: i64, mut light: LightInfo) -> Result<LightInfo, Error> {
+    light.index = index;
     if light.light_type.0 == 0 {
         light.light_type = MODEL_SPACE_LIGHT;
     }
@@ -144,8 +166,7 @@ fn set_light(state: &mut StudioLightingState, request: &[u8]) -> Result<Vec<u8>,
     }
     require_light_kind(METHOD_LIGHTING_SET_LIGHT, light.light_definition_type)?;
     check_light(&light)?;
-    *slot = light.clone();
-    encode_wire_reply(&light)
+    Ok(light)
 }
 
 /// Refuse what the view cannot show, before the light changes.

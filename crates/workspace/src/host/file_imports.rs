@@ -30,23 +30,19 @@ fn import<F: DocumentFiles>(
     method: &str,
     request: &[u8],
 ) -> Result<Vec<u8>, Error> {
-    match method {
-        METHOD_DOCUMENTS_IMPORT => {
-            let args: ImportRequest = decode_wire_arguments(method, request)?;
-            let file = read(ws, method, &args.path)?;
-            part_body::import_file(&mut ws.state, request, file)
-        }
-        METHOD_IMPORT_PDF => {
-            let args: ImportPDFArgs = decode_wire_arguments(method, request)?;
-            let file = read(ws, method, &args.path)?;
-            pdf_import::import_pdf(&mut ws.state, &args, &file)
-        }
-        _ => {
-            let args: AttachPointCloudArgs = decode_wire_arguments(method, request)?;
-            let file = read(ws, method, &args.full_file_name)?;
-            point_clouds::attach(&mut ws.state, &args, file)
-        }
+    if method == METHOD_DOCUMENTS_IMPORT {
+        let args: ImportRequest = decode_wire_arguments(method, request)?;
+        let file = read(ws, method, &args.path)?;
+        return part_body::import_file(&mut ws.state, request, file);
     }
+    if method == METHOD_IMPORT_PDF {
+        let args: ImportPDFArgs = decode_wire_arguments(method, request)?;
+        let file = read(ws, method, &args.path)?;
+        return pdf_import::import_pdf(&mut ws.state, &args, &file);
+    }
+    let args: AttachPointCloudArgs = decode_wire_arguments(method, request)?;
+    let file = read(ws, method, &args.full_file_name)?;
+    point_clouds::attach(&mut ws.state, &args, file)
 }
 
 fn read<F: DocumentFiles>(

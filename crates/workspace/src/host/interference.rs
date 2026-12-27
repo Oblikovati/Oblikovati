@@ -135,20 +135,20 @@ fn collect_pair_overlaps(
     b: &PlacedOccurrence,
 ) -> Result<Vec<SolidOverlap>, Error> {
     let mut overlaps = Vec::new();
-    for (first, second) in a
-        .parts
-        .iter()
-        .flat_map(|p| b.parts.iter().map(move |q| (p, q)))
-    {
-        let found = first
-            .part
-            .solid_overlaps(&first.pose, &second.part, &second.pose);
-        overlaps.extend(found.map_err(|cause| {
-            Error(format!(
-                "interference of occurrences {} and {}: {cause}",
-                a.id, b.id
-            ))
-        })?);
+    let fail = |e| {
+        Error(format!(
+            "interference of occurrences {} and {}: {e}",
+            a.id, b.id
+        ))
+    };
+    for first in &a.parts {
+        for second in &b.parts {
+            let found = first
+                .part
+                .solid_overlaps(&first.pose, &second.part, &second.pose)
+                .map_err(fail)?;
+            overlaps.extend(found);
+        }
     }
     Ok(overlaps)
 }

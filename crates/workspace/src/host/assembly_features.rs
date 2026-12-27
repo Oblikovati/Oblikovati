@@ -71,19 +71,28 @@ pub(super) fn with_health(
     assembly: DocumentId,
     reply: Vec<u8>,
 ) -> Result<Vec<u8>, Error> {
-    let session = ws.require_assembly(assembly);
-    let session = session.map_err(|cause| Error(cause.to_string()))?;
+    let session = ws
+        .require_assembly(assembly)
+        .map_err(|cause| Error(cause.to_string()))?;
     if !session.document().has_active_features() {
         return Ok(reply);
     }
     let mut value: Value =
         serde_json::from_slice(&reply).map_err(|cause| Error(cause.to_string()))?;
     let evaluated = evaluated(ws, assembly);
-    for row in feature_rows(&mut value) {
+    apply_health(&mut value, &evaluated);
+    serde_json::to_vec(&value).map_err(|cause| Error(cause.to_string()))
+}
+
+fn apply_health(
+    value: &mut Value,
+    evaluated: &Result<std::sync::Arc<EvaluatedAssembly>, WorkspaceError>,
+) {
+    for row in feature_rows(value) {
         let Some(id) = row["id"].as_u64() else {
             continue;
         };
-        let reason = match &evaluated {
+        let reason = match evaluated {
             Ok(evaluated) => evaluated.feature_failure(id).map(str::to_owned),
             Err(cause) => Some(cause.to_string()),
         };
@@ -91,7 +100,6 @@ pub(super) fn with_health(
             row["health"] = reason.into();
         }
     }
-    serde_json::to_vec(&value).map_err(|cause| Error(cause.to_string()))
 }
 
 fn feature_rows(reply: &mut Value) -> Vec<&mut Value> {

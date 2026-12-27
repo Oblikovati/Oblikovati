@@ -20,13 +20,7 @@ pub(super) fn import_pdf(
 ) -> Result<Vec<u8>, Error> {
     require_pdf(&args.path, file)?;
     let plane = sketch_plane(&args.plane)?;
-    let segments = path_segments(file);
-    if segments.is_empty() {
-        return Err(Error(format!(
-            "import.pdf: file {:?}: expected straight paths in uncompressed page content; compressed content and curves are not supported yet",
-            args.path
-        )));
-    }
+    let segments = require_pdf_segments(&args.path, file)?;
     let id = active_id(ws)?;
     let (count, _) = ws
         .edit_part(id, "Import PDF", |doc| add_sketch(doc, plane, &segments))
@@ -36,6 +30,16 @@ pub(super) fn import_pdf(
         entity_count: count as i64,
         warnings: None,
     })
+}
+
+fn require_pdf_segments(path: &str, file: &[u8]) -> Result<Vec<Segment>, Error> {
+    let segments = path_segments(file);
+    if segments.is_empty() {
+        return Err(Error(format!(
+            "import.pdf: file {path:?}: expected straight paths in uncompressed page content; compressed content and curves are not supported yet"
+        )));
+    }
+    Ok(segments)
 }
 
 fn require_pdf(path: &str, file: &[u8]) -> Result<(), Error> {

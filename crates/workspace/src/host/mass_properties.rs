@@ -31,11 +31,7 @@ pub(super) fn analysis_mass_properties(
 ) -> Result<Vec<u8>, Error> {
     let args: MassPropertiesArgs = decode_wire_arguments(METHOD_ANALYSIS_MASS_PROPERTIES, request)?;
     validate_options(args.density_g_cm3, &args.accuracy, args.shell_thickness_cm)?;
-    let assembly = ws
-        .active_document()
-        .filter(|doc| args.include_assembly && doc.as_assembly().is_some())
-        .map(OpenDocument::id);
-    if let Some(id) = assembly {
+    if let Some(id) = active_rollup_assembly(ws, args.include_assembly) {
         return encode_wire_reply(&mass_rollup::assembly_mass_properties(ws, id, &args)?);
     }
     if let Some(first) = args.overrides.iter().flatten().next() {
@@ -47,6 +43,12 @@ pub(super) fn analysis_mass_properties(
     let id = active_part_id(ws)?;
     let result = part_mass_properties(ws, id, args.density_g_cm3, args.shell_thickness_cm)?;
     encode_wire_reply(&result)
+}
+
+fn active_rollup_assembly(ws: &WorkspaceState, include_assembly: bool) -> Option<DocumentId> {
+    ws.active_document()
+        .filter(|doc| include_assembly && doc.as_assembly().is_some())
+        .map(OpenDocument::id)
 }
 
 pub(super) fn model_physical_properties(ws: &mut WorkspaceState) -> Result<Vec<u8>, Error> {

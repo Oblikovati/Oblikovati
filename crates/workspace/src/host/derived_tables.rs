@@ -27,28 +27,33 @@ pub(super) fn try_dispatch(
 fn dispatch(ws: &mut WorkspaceState, method: &str, request: &[u8]) -> Result<Vec<u8>, Error> {
     match method {
         METHOD_PARAMETERS_DERIVED_TABLES_LIST => {
-            let tables = Some(ws.derived_table_infos()?);
-            encode_wire_reply(&ListDerivedParameterTablesResult { tables })
+            encode_wire_reply(&ListDerivedParameterTablesResult {
+                tables: Some(ws.derived_table_infos()?),
+            })
         }
         METHOD_PARAMETERS_DERIVED_TABLES_ADD => {
-            let args = decode_wire_arguments(method, request)?;
-            encode_wire_reply(&ws.add_derived_table(args)?)
+            encode_wire_reply(&ws.add_derived_table(decode_wire_arguments(method, request)?)?)
         }
-        METHOD_PARAMETERS_DERIVED_TABLES_SET_LINKED => {
-            let args = decode_wire_arguments(method, request)?;
-            encode_wire_reply(&ws.set_derived_table_linked(args)?)
-        }
-        METHOD_PARAMETERS_SET_ALL_MODEL_VALUE_TYPE => {
-            let args = decode_wire_arguments(method, request)?;
-            ws.edit_active_parameters("Set Model Values", |sheet, _| {
-                encode_wire_reply(&ParameterWireService::sweep_choices(sheet, args)?)
-            })
-        }
-        _ => {
-            let args = decode_wire_arguments(method, request)?;
-            ws.edit_active_parameters("Delete Derived Parameters", |sheet, _| {
-                ParameterWireService::derived_delete(sheet, args)
-            })
-        }
+        METHOD_PARAMETERS_DERIVED_TABLES_SET_LINKED => encode_wire_reply(
+            &ws.set_derived_table_linked(decode_wire_arguments(method, request)?)?,
+        ),
+        _ => dispatch_derived_parameter_edit(ws, method, request),
     }
+}
+
+fn dispatch_derived_parameter_edit(
+    ws: &mut WorkspaceState,
+    method: &str,
+    request: &[u8],
+) -> Result<Vec<u8>, Error> {
+    if method == METHOD_PARAMETERS_SET_ALL_MODEL_VALUE_TYPE {
+        let args = decode_wire_arguments(method, request)?;
+        return ws.edit_active_parameters("Set Model Values", |sheet, _| {
+            encode_wire_reply(&ParameterWireService::sweep_choices(sheet, args)?)
+        });
+    }
+    let args = decode_wire_arguments(method, request)?;
+    ws.edit_active_parameters("Delete Derived Parameters", |sheet, _| {
+        ParameterWireService::derived_delete(sheet, args)
+    })
 }
