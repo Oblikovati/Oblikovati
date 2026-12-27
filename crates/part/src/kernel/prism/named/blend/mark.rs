@@ -287,16 +287,14 @@ fn append_ribbon_segment(
     let [a, b] = [-1.0, 1.0].map(|s| lift_ribbon_pt(p0, n, side, s));
     let [c, d] = [1.0, -1.0].map(|s| lift_ribbon_pt(p1, n, side, s));
     let normals = Some([n, n, n]);
-    out.extend([
-        DisplayTriangle {
-            positions: [a, b, c],
-            normals,
-        },
-        DisplayTriangle {
-            positions: [a, c, d],
-            normals,
-        },
-    ]);
+    out.push(DisplayTriangle {
+        positions: [a, b, c],
+        normals,
+    });
+    out.push(DisplayTriangle {
+        positions: [a, c, d],
+        normals,
+    });
 }
 
 fn lift_ribbon_pt(p: [f64; 3], n: [f64; 3], side: [f64; 3], sign: f64) -> [f64; 3] {

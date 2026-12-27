@@ -105,13 +105,13 @@ fn collect_face_coedges(
 ) -> Result<(), String> {
     let face_flipped = face.orientation() == Orientation::Reversed;
     let forward_face = face.oriented(Orientation::Forward);
-    let mut explorer = Explorer::new(&forward_face, ShapeEnum::Edge, ShapeEnum::Shape)
-        .map_err(|cause| cause.to_string())?;
-    while explorer.more() {
-        let edge_shape = explorer.current();
-        let edge_flipped = (edge_shape.orientation() == Orientation::Reversed) ^ face_flipped;
-        if let Some([p0, p1, mid]) = sample_edge_points(edge_shape)? {
-            let (start, end) = if edge_flipped { (p1, p0) } else { (p0, p1) };
+    let mut exp = Explorer::new(&forward_face, ShapeEnum::Edge, ShapeEnum::Shape)
+        .map_err(|c| c.to_string())?;
+    while exp.more() {
+        let edge = exp.current();
+        let flipped = (edge.orientation() == Orientation::Reversed) ^ face_flipped;
+        if let Some([p0, p1, mid]) = sample_edge_points(edge)? {
+            let (start, end) = if flipped { (p1, p0) } else { (p0, p1) };
             out.push(DirectedCoedge {
                 face_index,
                 start,
@@ -119,37 +119,33 @@ fn collect_face_coedges(
                 mid,
             });
         }
-        explorer.next().map_err(|cause| cause.to_string())?;
+        exp.next().map_err(|c| c.to_string())?;
     }
     Ok(())
 }
 
 fn sample_edge_points(edge_shape: &Shape) -> Result<Option<[[f64; 3]; 3]>, String> {
-    let native = topods::edge(edge_shape).map_err(|cause| cause.to_string())?;
+    let native = topods::edge(edge_shape).map_err(|c| c.to_string())?;
     let Ok(curve) = BRepAdaptorCurve::with_edge(&native) else {
         return Ok(None);
     };
-    let first = curve.first_parameter().map_err(|cause| cause.to_string())?;
-    let last = curve.last_parameter().map_err(|cause| cause.to_string())?;
+    let first = curve.first_parameter().map_err(|c| c.to_string())?;
+    let last = curve.last_parameter().map_err(|c| c.to_string())?;
     if !first.is_finite()
         || !last.is_finite()
         || (last - first).abs() <= crate::tolerances::SINGULARITY_TOL
     {
         return Ok(None);
     }
-    let p0 = point_coords(curve.value(first).map_err(|cause| cause.to_string())?);
-    let p1 = point_coords(curve.value(last).map_err(|cause| cause.to_string())?);
+    let p0 = point_coords(curve.value(first).map_err(|c| c.to_string())?);
+    let p1 = point_coords(curve.value(last).map_err(|c| c.to_string())?);
     let mid = point_coords(
         curve
             .value(0.5 * (first + last))
-            .map_err(|cause| cause.to_string())?,
+            .map_err(|c| c.to_string())?,
     );
-    if dist3(p0, p1) <= crate::tolerances::DIRECTION_TOL
-        && dist3(p0, mid) <= crate::tolerances::DIRECTION_TOL
-    {
-        return Ok(None);
-    }
-    Ok(Some([p0, p1, mid]))
+    let tol = crate::tolerances::DIRECTION_TOL;
+    Ok((dist3(p0, p1) > tol || dist3(p0, mid) > tol).then_some([p0, p1, mid]))
 }
 
 fn coedge_pair_relation(a: DirectedCoedge, b: DirectedCoedge) -> Option<bool> {
@@ -282,33 +278,37 @@ pub(crate) fn build_planar_patch_shape(edges: &[Shape]) -> Result<Shape, String>
     if edges.len() < 2 {
         return Err("repair boundary patch: expected at least two connected boundary edges".into());
     }
-    let mut segments = Vec::with_capacity(edges.len());
-    for edge in edges {
-        let Some([p0, p1, _]) = sample_edge_points(edge)? else {
-            return Err("repair boundary patch: expected non-degenerate edges".into());
-        };
-        segments.push((p0, p1));
-    }
+    let segments = edges
+        .iter()
+        .map(|e| {
+            sample_edge_points(e)?
+                .map(|[p0, p1, _]| (p0, p1))
+                .ok_or_else(|| "repair boundary patch: expected non-degenerate edges".to_string())
+        })
+        .collect::<Result<Vec<_>, _>>()?;
     let chain = order_connected_chain(&segments)?;
     if chain.len() < 3 {
         return Err("repair boundary patch: expected at least three distinct corners".into());
     }
+    polygon_face_from_chain(&chain)
+}
+
+fn polygon_face_from_chain(chain: &[[f64; 3]]) -> Result<Shape, String> {
     let mut poly = BRepBuilderAPIMakePolygon::new();
-    for &[x, y, z] in &chain {
+    for &[x, y, z] in chain {
         poly.add_point(Point3::new(x, y, z))
-            .map_err(|cause| format!("repair boundary patch vertex: {cause}"))?;
+            .map_err(|c| format!("repair boundary patch vertex: {c}"))?;
     }
     poly.close()
-        .map_err(|cause| format!("repair boundary patch close: {cause}"))?;
+        .map_err(|c| format!("repair boundary patch close: {c}"))?;
     let wire = poly
         .wire()
-        .map_err(|cause| format!("repair boundary patch wire: {cause}"))?;
-    let face: Shape = BRepBuilderAPIMakeFace::from_wire(&wire, true)
-        .map_err(|cause| format!("repair boundary patch face: {cause}"))?
+        .map_err(|c| format!("repair boundary patch wire: {c}"))?;
+    let face = BRepBuilderAPIMakeFace::from_wire(&wire, true)
+        .map_err(|c| format!("repair boundary patch face: {c}"))?
         .face()
-        .map_err(|cause| format!("repair boundary patch face extract: {cause}"))?
-        .into();
-    Ok(face)
+        .map_err(|c| format!("repair boundary patch face extract: {c}"))?;
+    Ok(face.into())
 }
 
 fn order_connected_chain(segments: &[([f64; 3], [f64; 3])]) -> Result<Vec<[f64; 3]>, String> {

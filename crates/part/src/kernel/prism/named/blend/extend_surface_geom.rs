@@ -23,13 +23,12 @@ struct PlaneBasis {
 
 impl PlaneBasis {
     fn from_planar_face(face: &Shape) -> Result<Self, String> {
-        let native = topods::face(face).map_err(|cause| cause.to_string())?;
-        let adaptor =
-            BRepAdaptorSurface::with_face(&native, false).map_err(|cause| cause.to_string())?;
-        if adaptor.get_type().map_err(|cause| cause.to_string())? != SurfaceType::Plane {
+        let native = topods::face(face).map_err(|c| c.to_string())?;
+        let adaptor = BRepAdaptorSurface::with_face(&native, false).map_err(|c| c.to_string())?;
+        if adaptor.get_type().map_err(|c| c.to_string())? != SurfaceType::Plane {
             return Err("extend surface: only planar surface faces are supported".into());
         }
-        let plane = adaptor.plane().map_err(|cause| cause.to_string())?;
+        let plane = adaptor.plane().map_err(|c| c.to_string())?;
         let origin = *plane.location().coordinates();
         let mut normal = *plane.position().direction().coordinates();
         let u = *plane.x_axis().direction().coordinates();

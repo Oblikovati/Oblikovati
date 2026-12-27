@@ -82,25 +82,35 @@ fn delete_faces_to_open_shell(
     sources: &[(Vec<u8>, Shape)],
     targets: &[Shape],
 ) -> Result<(Shape, Vec<BlendHistoryRecord>), String> {
-    let all_faces = collect_shapes(body, ShapeEnum::Face)?;
-    let kept: Vec<_> = all_faces
+    let kept: Vec<_> = collect_shapes(body, ShapeEnum::Face)?
         .into_iter()
         .filter(|face| !targets.iter().any(|target| target.is_same(face)))
         .collect();
     if kept.is_empty() {
         return Err("Create DelFace feature failed: cannot delete every face of the body".into());
     }
+    let shape = build_shell_from_faces(&kept)?;
+    let records = deletion_history_records(sources, &collect_entity_map(&shape)?);
+    Ok((shape, records))
+}
+
+fn build_shell_from_faces(faces: &[Shape]) -> Result<Shape, String> {
     let builder = BRepBuilder::default();
     let mut shell = Shell::default();
     builder.make_shell(&mut shell);
-    for face in &kept {
+    for face in faces {
         builder
             .add(&mut shell, face)
-            .map_err(|cause| format!("Create DelFace feature failed: shell build ({cause})"))?;
+            .map_err(|c| format!("Create DelFace feature failed: shell build ({c})"))?;
     }
-    let shape = shell.into_shape();
-    let live = collect_entity_map(&shape)?;
-    let records = sources
+    Ok(shell.into_shape())
+}
+
+fn deletion_history_records(
+    sources: &[(Vec<u8>, Shape)],
+    live: &MapOfShape,
+) -> Vec<BlendHistoryRecord> {
+    sources
         .iter()
         .map(|(name, source)| BlendHistoryRecord {
             name: name.clone(),
@@ -110,8 +120,7 @@ fn delete_faces_to_open_shell(
             deleted: !live.contains(source),
             transient: false,
         })
-        .collect();
-    Ok((shape, records))
+        .collect()
 }
 
 fn delete_faces_with_heal(

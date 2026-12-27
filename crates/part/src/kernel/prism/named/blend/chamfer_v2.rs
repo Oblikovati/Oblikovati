@@ -315,16 +315,7 @@ fn resolve_incident_face(
 ) -> Result<martensite_tkbrep::topods::Face, String> {
     let faces = incident_faces(body, edge)?;
     if let Some(exp) = explicit {
-        let exp_shape = exp.to_shape();
-        if faces.iter().any(|f| f.to_shape().is_same(&exp_shape)) {
-            if reversed
-                && let Some(other) = faces.iter().find(|f| !f.to_shape().is_same(&exp_shape))
-            {
-                return Ok(other.clone());
-            }
-            return Ok(exp.clone());
-        }
-        return Err("chamfer referenceFace: expected a face incident to the selected edge".into());
+        return pick_explicit_incident_face(&faces, exp, reversed);
     }
     let idx = usize::from(reversed && faces.len() > 1);
     faces
@@ -333,24 +324,27 @@ fn resolve_incident_face(
         .ok_or_else(|| "chamfer: expected an incident face for selected edge".to_string())
 }
 
+fn pick_explicit_incident_face(
+    faces: &[martensite_tkbrep::topods::Face],
+    exp: &martensite_tkbrep::topods::Face,
+    reversed: bool,
+) -> Result<martensite_tkbrep::topods::Face, String> {
+    let exp_shape = exp.to_shape();
+    if !faces.iter().any(|f| f.to_shape().is_same(&exp_shape)) {
+        return Err("chamfer referenceFace: expected a face incident to the selected edge".into());
+    }
+    if reversed && let Some(other) = faces.iter().find(|f| !f.to_shape().is_same(&exp_shape)) {
+        return Ok(other.clone());
+    }
+    Ok(exp.clone())
+}
+
 fn inward_face_tangent(
     face: &martensite_tkbrep::topods::Face,
     mid: [f64; 3],
     u: [f64; 3],
 ) -> Result<[f64; 3], String> {
-    let verts = super::solid_boolean::entities(&face.to_shape(), ShapeEnum::Vertex)?;
-    if verts.is_empty() {
-        return Err("chamfer partial: face has no vertices".into());
-    }
-    let mut sum = [0.0; 3];
-    for v in &verts {
-        let p = vertex_xyz(v)?;
-        sum[0] += p[0];
-        sum[1] += p[1];
-        sum[2] += p[2];
-    }
-    let n = verts.len() as f64;
-    let centroid = [sum[0] / n, sum[1] / n, sum[2] / n];
+    let centroid = face_vertex_centroid(face)?;
     let v = [
         centroid[0] - mid[0],
         centroid[1] - mid[1],
@@ -363,6 +357,20 @@ fn inward_face_tangent(
         return Err("chamfer partial: degenerate face tangent".into());
     }
     Ok([perp[0] / plen, perp[1] / plen, perp[2] / plen])
+}
+
+fn face_vertex_centroid(face: &martensite_tkbrep::topods::Face) -> Result<[f64; 3], String> {
+    let verts = super::solid_boolean::entities(&face.to_shape(), ShapeEnum::Vertex)?;
+    if verts.is_empty() {
+        return Err("chamfer partial: face has no vertices".into());
+    }
+    let mut sum = [0.0; 3];
+    for v in &verts {
+        let p = vertex_xyz(v)?;
+        sum = [sum[0] + p[0], sum[1] + p[1], sum[2] + p[2]];
+    }
+    let n = verts.len() as f64;
+    Ok([sum[0] / n, sum[1] / n, sum[2] / n])
 }
 
 fn vertex_xyz(shape: &Shape) -> Result<[f64; 3], String> {

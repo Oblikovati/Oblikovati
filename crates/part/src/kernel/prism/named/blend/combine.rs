@@ -24,23 +24,36 @@ impl NamedSolid {
                 "combine tools []: expected at least one solid tool body".into(),
             ));
         }
-        let mut boolean_tools = Vec::with_capacity(tools.len());
-        for tool in tools {
-            let mut boolean_tool = tool.combine_boolean_tool(history, document)?;
-            if let Some(feature) = kept_by {
-                rename_kept_tool(&mut boolean_tool.sources, document, feature)?;
-            }
-            boolean_tools.push(boolean_tool);
-        }
+        let boolean_tools = collect_combine_tools(history, document, tools, kept_by)?;
+        let label = format!("combine {operation}");
         self.boolean_tools(
             history,
             document,
             boolean_tools,
             operation.prism_boolean(),
-            &format!("combine {operation}"),
+            &label,
         )
     }
+}
 
+fn collect_combine_tools(
+    history: &DocumentEditHistory,
+    document: DocumentGuid,
+    tools: &[&NamedSolid],
+    kept_by: Option<FeatureId>,
+) -> Result<Vec<BooleanTool>, BooleanFailure> {
+    let mut out = Vec::with_capacity(tools.len());
+    for tool in tools {
+        let mut boolean_tool = tool.combine_boolean_tool(history, document)?;
+        if let Some(feature) = kept_by {
+            rename_kept_tool(&mut boolean_tool.sources, document, feature)?;
+        }
+        out.push(boolean_tool);
+    }
+    Ok(out)
+}
+
+impl NamedSolid {
     pub(in crate::kernel::prism::named) fn combine_boolean_tool(
         &self,
         history: &DocumentEditHistory,

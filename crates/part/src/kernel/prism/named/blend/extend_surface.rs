@@ -177,12 +177,11 @@ impl NamedSolid {
         document: DocumentGuid,
         input: &ResolvedExtendSurface,
     ) -> Result<Vec<Vec<u8>>, String> {
-        let mut out = Vec::new();
-        let mut seen = BTreeSet::new();
+        let (mut out, mut seen) = (Vec::new(), BTreeSet::new());
         for key in &input.edges {
-            let group =
-                self.surface_boundary_edge_chain(history, document, key, input.edge_chain)?;
-            for member in group {
+            for member in
+                self.surface_boundary_edge_chain(history, document, key, input.edge_chain)?
+            {
                 if seen.insert(member.clone()) {
                     out.push(member);
                 }

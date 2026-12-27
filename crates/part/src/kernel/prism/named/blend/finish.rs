@@ -34,25 +34,29 @@ pub fn compute_finish_area_mm2(
     included: &[Vec<u8>],
     excluded: &[Vec<u8>],
 ) -> Result<f64, String> {
-    if included.is_empty() {
-        return Ok(0.0);
-    }
     let excluded_set: BTreeSet<&[u8]> = excluded.iter().map(Vec::as_slice).collect();
     let mut seen = BTreeSet::new();
     let mut area_cm2 = 0.0_f64;
-    for face in included {
-        let key = face.as_slice();
-        if excluded_set.contains(key) || !seen.insert(key) {
-            continue;
+    for key in included.iter().map(Vec::as_slice) {
+        if !excluded_set.contains(key) && seen.insert(key) {
+            area_cm2 += positive_face_area_cm2(solid, history, document, key)?;
         }
-        let face_cm2 = solid.face_area(history, document, key)?;
-        if !face_cm2.is_finite() || face_cm2 <= 0.0 {
-            return Err(format!(
-                "finish {}, area {face_cm2}: expected finite positive area",
-                super::diagnostics::format_key_summary(key)
-            ));
-        }
-        area_cm2 += face_cm2;
     }
     Ok(area_cm2 * CM2_TO_MM2)
+}
+
+fn positive_face_area_cm2(
+    solid: &NamedSolid,
+    history: &DocumentEditHistory,
+    document: DocumentGuid,
+    key: &[u8],
+) -> Result<f64, String> {
+    let area = solid.face_area(history, document, key)?;
+    if !area.is_finite() || area <= 0.0 {
+        return Err(format!(
+            "finish {}, area {area}: expected finite positive area",
+            super::diagnostics::format_key_summary(key)
+        ));
+    }
+    Ok(area)
 }
