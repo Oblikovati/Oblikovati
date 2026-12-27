@@ -350,3 +350,28 @@ fn frozen_time_does_not_use_up_the_patience() {
     patience.spend(60 * second);
     assert!(patience.is_over());
 }
+
+#[test]
+fn wait_until_or_last_returns_matching_value_or_last_observation() {
+    use std::time::Duration;
+    let mut reads = 0;
+    let matched = crate::wait::wait_until_or_last(
+        Duration::from_secs(5),
+        || {
+            reads += 1;
+            reads
+        },
+        |&value| value == 2,
+    );
+    assert_eq!(matched, 2);
+    let mut late_reads = 0;
+    let last = crate::wait::wait_until_or_last(
+        Duration::ZERO,
+        || {
+            late_reads += 1;
+            late_reads
+        },
+        |&value| value == 99,
+    );
+    assert_eq!((last, late_reads), (1, 1));
+}

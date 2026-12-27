@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! What the sheet and the Table Editor show of a table, read from their labels.
 
-use crate::{steps::expect, world::BddWorld};
-use std::time::{Duration, Instant};
+use crate::{steps::expect, wait::wait_until_or_last, world::BddWorld};
+use std::time::Duration;
 
 const SETTLE: Duration = Duration::from_secs(5);
 /// The styles that tell a text of the sheet from a control with the same name.
@@ -18,19 +18,18 @@ fn sheet_places(world: &BddWorld, text: &str) -> Vec<[i16; 2]> {
 
 /// Wait until the sheet shows a text at `count` places.
 pub(super) fn sheet_has(world: &BddWorld, text: &str, count: usize) -> Vec<[i16; 2]> {
-    let end = Instant::now() + SETTLE;
-    loop {
-        let places = sheet_places(world, text);
-        if places.len() == count {
-            return places;
-        }
-        let found = places.len();
-        assert!(
-            Instant::now() < end,
-            "text {text:?} on the sheet: expected {count} times, got {found}"
-        );
-        std::thread::sleep(Duration::from_millis(100));
-    }
+    let places = wait_until_or_last(
+        SETTLE,
+        || sheet_places(world, text),
+        |found| found.len() == count,
+    );
+    assert_eq!(
+        places.len(),
+        count,
+        "text {text:?} on the sheet: expected {count} times, got {}",
+        places.len()
+    );
+    places
 }
 
 pub(super) fn on_sheet(world: &BddWorld, text: &str) -> [i16; 2] {

@@ -34,6 +34,35 @@ pub(crate) fn refuse_user_desktop(lookup: impl Fn(&str) -> Option<String>) -> Re
     ))
 }
 
+/// Validate the EWMH `_NET_SUPPORTING_WM_CHECK` self-referential window check.
+///
+/// A root property pointing to a window that no longer points back to itself indicates a
+/// crashed or stopped window manager.
+pub(crate) fn verify_wm_check_window(
+    root: u32,
+    read_property: impl Fn(u32) -> Option<u32>,
+) -> Option<u32> {
+    read_property(root).filter(|window| read_property(*window) == Some(*window))
+}
+
+/// Fail fast when X11 has no active window manager, unless a nested Wayland session owns windows.
+pub(crate) fn check_x11_window_manager(
+    lookup: impl Fn(&str) -> Option<String>,
+    probe_wm: impl FnOnce() -> Result<Option<u32>, String>,
+) -> Result<(), String> {
+    // The nested Labwc session manages the windows; its outer X11 display has one window.
+    if lookup("OBK_BDD_LABWC_NESTED_X11").is_some() {
+        return Ok(());
+    }
+    probe_wm()?.map(|_| ()).ok_or_else(|| {
+        format!(
+            "display {:?} has no window manager: expected one that sets \
+             _NET_SUPPORTING_WM_CHECK, such as Openbox (tools/with-xvfb.sh --window-manager)",
+            lookup("DISPLAY")
+        )
+    })
+}
+
 #[cfg(target_os = "linux")]
 mod linux {
     use crate::input::x11_connect;
@@ -48,17 +77,7 @@ mod linux {
         if crate::input_wayland::use_wayland_backend() {
             return crate::input_wayland::require_daemon();
         }
-        // The nested Labwc session manages the windows; its outer X11 display has one window.
-        if lookup("OBK_BDD_LABWC_NESTED_X11").is_some() {
-            return Ok(());
-        }
-        window_manager()?.map(|_| ()).ok_or_else(|| {
-            format!(
-                "display {:?} has no window manager: expected one that sets \
-                 _NET_SUPPORTING_WM_CHECK, such as Openbox (tools/with-xvfb.sh --window-manager)",
-                lookup("DISPLAY")
-            )
-        })
+        super::check_x11_window_manager(lookup, window_manager)
     }
 
     /// The check window of the running window manager; a window that is gone is a stopped manager.
@@ -66,14 +85,13 @@ mod linux {
         let (conn, screen) = x11_connect()?;
         let root = conn.setup().roots[screen].root;
         let atom = crate::input::intern_atom(&conn, b"_NET_SUPPORTING_WM_CHECK")?;
-        let read = |window: u32| {
+        Ok(super::verify_wm_check_window(root, |window| {
             let reply = conn
                 .get_property(false, window, atom, AtomEnum::WINDOW, 0, 1)
                 .ok()?
                 .reply()
                 .ok()?;
             reply.value32()?.next()
-        };
-        Ok(read(root).filter(|window| read(*window) == Some(*window)))
+        }))
     }
 }
