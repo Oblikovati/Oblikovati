@@ -84,12 +84,25 @@ fn given_part_with_joined_revolve_one_side(world: &mut BddWorld) {
     start_symmetric_plate(world);
     let sid = create_sketch(world, "xy");
     add_rect(world, sid, 15.0, -5.0, 25.0, 5.0);
+    let axis_id = world
+        .client()
+        .expect("wire client")
+        .sketch()
+        .add_entity(&AddSketchEntityArgs {
+            sketch_index: sid,
+            kind: "line".into(),
+            points: Some(vec![mm_point([0.0, -10.0]), mm_point([0.0, 10.0])]),
+            construction: true,
+            ..Default::default()
+        })
+        .expect("sketch.add_entity(axis)")
+        .entity_id;
     let id = add_feature_wire(
         world,
         "revolve",
         json!({
             "sketchIndex": sid,
-            "axis": "origin/axis/y",
+            "axisRef": format!("entity/{axis_id}"),
             "angle": "90 deg",
             "operation": "join",
         }),
@@ -138,7 +151,7 @@ fn given_part_with_joined_sweep_one_side(world: &mut BddWorld) {
     let id = add_feature_wire(
         world,
         "sweep",
-        json!({ "profileSketchIndex": prof, "pathSketchIndex": path, "operation": "join" }),
+        json!({ "sketchIndex": prof, "pathSketchIndex": path, "operation": "join" }),
     );
     record_single_source(world, id);
 }
@@ -173,13 +186,12 @@ fn given_plate_with_counterbored_hole_one_side(world: &mut BddWorld) {
         "hole",
         json!({
             "faceRef": top.key,
-            "holeType": "counterbore",
+            "type": "counterbore",
             "diameter": "6 mm",
             "depth": "12 mm",
-            "counterboreDiameter": "10 mm",
-            "counterboreDepth": "4 mm",
-            "x": "20 mm",
-            "y": "0 mm",
+            "counterDiameter": "10 mm",
+            "counterDepth": "4 mm",
+            "centerExpr": ["20 mm", "0 mm", "10 mm"],
         }),
     );
     record_single_source(world, id);
@@ -221,6 +233,7 @@ fn given_plate_with_cut_mirrored_yz(world: &mut BddWorld) {
             "operation": "cut",
         }),
     );
+    world.part.last_volume_cm3 = Some(body_volume_cm3(world, 0));
     let mirror_id = add_feature_wire(
         world,
         "mirror",
@@ -263,20 +276,63 @@ fn given_part_with_three_separate_bodies(world: &mut BddWorld) {
         add_feature_wire(
             world,
             "extrude",
-            json!({ "sketchIndex": sid, "distance": "10 mm", "operation": "newSolid" }),
+            json!({ "sketchIndex": sid, "distance": "10 mm", "operation": "new" }),
         );
     }
 }
 
+fn encode_base64(bytes: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let b0 = u32::from(chunk[0]);
+        let b1 = u32::from(chunk.get(1).copied().unwrap_or(0));
+        let b2 = u32::from(chunk.get(2).copied().unwrap_or(0));
+        let triple = (b0 << 16) | (b1 << 8) | b2;
+        out.push(TABLE[((triple >> 18) & 0x3f) as usize] as char);
+        out.push(TABLE[((triple >> 12) & 0x3f) as usize] as char);
+        out.push(if chunk.len() > 1 {
+            TABLE[((triple >> 6) & 0x3f) as usize] as char
+        } else {
+            '='
+        });
+        out.push(if chunk.len() > 2 {
+            TABLE[(triple & 0x3f) as usize] as char
+        } else {
+            '='
+        });
+    }
+    out
+}
+
 #[when("the user mirrors the part in solid-body mode and selects all three bodies")]
 fn when_mirror_all_three_bodies(world: &mut BddWorld) {
+    let bodies = world
+        .client()
+        .expect("wire client")
+        .body()
+        .list(&oblikovati_api::json::EmptyObject::default())
+        .expect("body.list")
+        .bodies
+        .unwrap_or_default();
+    let keys: Vec<String> = bodies
+        .into_iter()
+        .map(|b| {
+            let raw: Vec<u8> = (0..b.key.len())
+                .step_by(2)
+                .map(|i| u8::from_str_radix(&b.key[i..i + 2], 16).expect("hex body key"))
+                .collect();
+            encode_base64(&raw)
+        })
+        .collect();
     add_feature_wire(
         world,
         "mirror",
         json!({
-            "bodyIndices": [0, 1, 2],
+            "mode": "body",
+            "bodyKeys": keys,
             "workPlaneRef": "origin/plane/yz",
-            "solidBodyMode": true,
+            "operation": "newBody",
         }),
     );
 }

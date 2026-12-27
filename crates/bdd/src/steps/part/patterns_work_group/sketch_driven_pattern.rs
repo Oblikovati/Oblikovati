@@ -110,8 +110,8 @@ fn reference_face_selector_disappears_and_preview_returns(world: &mut BddWorld) 
 fn creates_sdp1_first_orientation(world: &mut BddWorld) {
     add_feature_wire(
         world,
-        "sketch_driven_pattern",
-        json!({ "features": ["Emboss1"], "sketchIndex": 0 }),
+        oblikovati_api::wire::featureargs::KIND_PATTERN_SKETCH_DRIVEN,
+        json!({ "sourceFeatures": ["Emboss1"], "sketchIndex": 0 }),
     );
     assert_feature_exists(world, "Sketch Driven Pattern1");
 }

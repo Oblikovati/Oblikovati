@@ -79,9 +79,9 @@ fn when_add_coil_pitch_4_rev_9_5(world: &mut BddWorld) {
         "coil",
         json!({
             "sketchIndex": sid,
-            "axis": "origin/axis/z",
+            "axisRef": "origin/axis/z",
             "pitch": "4 mm",
-            "revolutions": 9.5,
+            "revolutions": "9.5",
         }),
     );
 }
@@ -97,9 +97,9 @@ fn when_add_coil_flipped(world: &mut BddWorld) {
         "coil",
         json!({
             "sketchIndex": sid,
-            "axis": "origin/axis/z",
+            "axisRef": "origin/axis/z",
             "pitch": "4 mm",
-            "revolutions": 4.0,
+            "revolutions": "4",
             "direction": "negative",
         }),
     );
@@ -150,7 +150,7 @@ fn when_add_sweep_bridge(world: &mut BddWorld) {
     add_feature_wire(
         world,
         "sweep",
-        json!({ "profileSketchIndex": profile, "pathSketchIndex": path }),
+        json!({ "sketchIndex": profile, "pathSketchIndex": path }),
     );
 }
 
@@ -162,9 +162,9 @@ fn when_add_thin_wall_sweep_bridge(world: &mut BddWorld) {
         world,
         "sweep",
         json!({
-            "profileSketchIndex": profile,
+            "sketchIndex": profile,
             "pathSketchIndex": path,
-            "thinWall": "1 mm",
+            "thinThickness": "1 mm",
         }),
     );
 }
@@ -205,7 +205,7 @@ fn when_add_thin_wall_extrusion(world: &mut BddWorld) {
         json!({
             "sketchIndex": sid,
             "distance": "10 mm",
-            "thinWall": "1 mm",
+            "thinThickness": "1 mm",
         }),
     );
 }

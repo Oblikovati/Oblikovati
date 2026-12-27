@@ -100,7 +100,7 @@ fn given_disc_with_swept_boss(world: &mut BddWorld) {
     let id = add_feature_wire(
         world,
         "sweep",
-        json!({ "profileSketchIndex": prof, "pathSketchIndex": path, "operation": "join" }),
+        json!({ "sketchIndex": prof, "pathSketchIndex": path, "operation": "join" }),
     );
     record_single_source(world, id);
 }
@@ -110,10 +110,11 @@ fn when_pattern_sweep_4_times(world: &mut BddWorld) {
     let src = world.part.mirror_sources.clone();
     add_feature_wire(
         world,
-        "circularPattern",
+        oblikovati_api::wire::featureargs::KIND_PATTERN_CIRCULAR,
         json!({
-            "sourceFeatureIds": src,
-            "axis": "origin/axis/z",
+            "sourceFeatures": src,
+            "axisPoint": [0.0, 0.0, 0.0],
+            "axisDir": [0.0, 0.0, 1.0],
             "count": 4,
             "angle": "360 deg",
         }),
@@ -145,12 +146,25 @@ fn given_flange_with_revolved_cut(world: &mut BddWorld) {
     world.part.last_volume_cm3 = Some(body_volume_cm3(world, 0));
     let prof = create_sketch(world, "xz");
     add_rect(world, prof, 18.0, 0.0, 22.0, 10.0);
+    let axis_id = world
+        .client()
+        .expect("wire client")
+        .sketch()
+        .add_entity(&AddSketchEntityArgs {
+            sketch_index: prof,
+            kind: "line".into(),
+            points: Some(vec![mm_point([0.0, 0.0]), mm_point([0.0, 10.0])]),
+            construction: true,
+            ..Default::default()
+        })
+        .expect("sketch.add_entity(axis)")
+        .entity_id;
     let id = add_feature_wire(
         world,
         "revolve",
         json!({
             "sketchIndex": prof,
-            "axis": "origin/axis/z",
+            "axisRef": format!("entity/{axis_id}"),
             "angle": "20 deg",
             "operation": "cut",
         }),
@@ -163,10 +177,11 @@ fn when_pattern_cut_6_times(world: &mut BddWorld) {
     let src = world.part.mirror_sources.clone();
     add_feature_wire(
         world,
-        "circularPattern",
+        oblikovati_api::wire::featureargs::KIND_PATTERN_CIRCULAR,
         json!({
-            "sourceFeatureIds": src,
-            "axis": "origin/axis/z",
+            "sourceFeatures": src,
+            "axisPoint": [0.0, 0.0, 0.0],
+            "axisDir": [0.0, 0.0, 1.0],
             "count": 6,
             "angle": "360 deg",
         }),
@@ -191,26 +206,41 @@ fn given_one_seventh_rotor(world: &mut BddWorld) {
     new_part(world);
     let sid = create_sketch(world, "xz");
     add_rect(world, sid, 5.0, 0.0, 20.0, 10.0);
+    let axis_id = world
+        .client()
+        .expect("wire client")
+        .sketch()
+        .add_entity(&AddSketchEntityArgs {
+            sketch_index: sid,
+            kind: "line".into(),
+            points: Some(vec![mm_point([0.0, 0.0]), mm_point([0.0, 10.0])]),
+            construction: true,
+            ..Default::default()
+        })
+        .expect("sketch.add_entity(axis)")
+        .entity_id;
     let angle = format!("{} deg", 360.0 / 7.0);
-    add_feature_wire(
+    let id = add_feature_wire(
         world,
         "revolve",
-        json!({ "sketchIndex": sid, "axis": "origin/axis/z", "angle": angle }),
+        json!({ "sketchIndex": sid, "axisRef": format!("entity/{axis_id}"), "angle": angle }),
     );
+    world.part.mirror_sources = vec![id];
     world.part.last_volume_cm3 = Some(body_volume_cm3(world, 0));
 }
 
 #[when("the user patterns the body 7 times around the rotor axis")]
 fn when_pattern_rotor_7_times(world: &mut BddWorld) {
+    let src = world.part.mirror_sources.clone();
     add_feature_wire(
         world,
-        "circularPattern",
+        oblikovati_api::wire::featureargs::KIND_PATTERN_CIRCULAR,
         json!({
-            "bodyIndices": [0],
-            "axis": "origin/axis/z",
+            "sourceFeatures": src,
+            "axisPoint": [0.0, 0.0, 0.0],
+            "axisDir": [0.0, 0.0, 1.0],
             "count": 7,
             "angle": "360 deg",
-            "merge": true,
         }),
     );
 }
@@ -252,12 +282,13 @@ fn when_pattern_boss(world: &mut BddWorld) {
     let src = world.part.mirror_sources.clone();
     add_feature_wire(
         world,
-        "rectangularPattern",
+        oblikovati_api::wire::featureargs::KIND_PATTERN_RECTANGULAR,
         json!({
-            "sourceFeatureIds": src,
-            "direction1": "origin/axis/x",
-            "count1": 3,
-            "spacing1": "25 mm",
+            "sourceFeatures": src,
+            "countX": 3,
+            "countY": 1,
+            "stepX": [2.5, 0.0, 0.0],
+            "stepY": [0.0, 1.0, 0.0],
         }),
     );
 }
