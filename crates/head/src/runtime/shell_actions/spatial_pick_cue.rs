@@ -38,14 +38,28 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let kept = items.iter().position(|(item, _)| self.is_chosen(item));
         let active = kept.filter(|_| mode == ClickMode::Keep).unwrap_or(0);
         let Some((item, _)) = items.get(active).cloned() else {
-            // The context menu on empty space is for the selected item.
-            if mode != ClickMode::Keep {
-                self.frame.spatial_pick = None;
-                self.drop_spatial_mark();
-            }
+            self.clear_empty_spatial_pick(mode);
             return Ok(false);
         };
         self.choose_spatial_item(item, mode);
+        self.store_spatial_pick(pixel, items, active);
+        Ok(true)
+    }
+
+    fn clear_empty_spatial_pick(&mut self, mode: ClickMode) {
+        // The context menu on empty space is for the selected item.
+        if mode != ClickMode::Keep {
+            self.frame.spatial_pick = None;
+            self.drop_spatial_mark();
+        }
+    }
+
+    fn store_spatial_pick(
+        &mut self,
+        pixel: [i32; 2],
+        items: Vec<(SpatialItem, String)>,
+        active: usize,
+    ) {
         self.frame.spatial_pick = self.document_state().map(|state| SpatialPick {
             state,
             pixel,
@@ -53,7 +67,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             active,
             list_open: false,
         });
-        Ok(true)
     }
 
     /// The cue names the item that the running relation command took.
@@ -167,16 +180,25 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             }
             GuiPickCueChoice::Choose(index) => index,
         };
+        Some(self.choose_spatial_pick_index(index, count))
+    }
+
+    fn choose_spatial_pick_index(&mut self, index: usize, count: usize) -> Result<(), String> {
+        let pick = self
+            .frame
+            .spatial_pick
+            .as_mut()
+            .ok_or_else(|| format!("sketch candidate {index}: expected an active pick"))?;
         let Some((item, _)) = pick.items.get(index).cloned() else {
-            let refused = format!("sketch candidate {index}: expected a number below {count}");
-            return Some(Err(refused));
+            return Err(format!(
+                "sketch candidate {index}: expected a number below {count}"
+            ));
         };
         (pick.active, pick.list_open) = (index, false);
-        if self.relation_items().is_some() {
-            return Some(Ok(()));
+        if self.relation_items().is_none() {
+            self.choose_spatial_item(item, ClickMode::Replace);
         }
-        self.choose_spatial_item(item, ClickMode::Replace);
-        Some(Ok(()))
+        Ok(())
     }
 
     /// Escape closes the list before it clears the selection; false when no list is open.

@@ -32,6 +32,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             A::AssignPartAsset { document, kind, id } => {
                 self.assign_part_asset(*document, *kind, id)
             }
+            _ => return self.body_appearance_action(action),
+        })
+    }
+
+    fn body_appearance_action(&mut self, action: &GuiShellAction) -> Option<Result<(), String>> {
+        use GuiShellAction as A;
+        Some(match action {
             A::SetBodyAppearance {
                 document,
                 key,
@@ -60,12 +67,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn feature_requests(&self, edit: &GuiFeatureEdit) -> Result<Vec<WireRequest>, String> {
         let id = edit.feature.0;
-        let row = self
-            .frame
-            .browser_rows
-            .iter()
-            .find(|row| row.id.raw() == id)
-            .ok_or_else(|| format!("feature {id}: expected a feature of the part"))?;
+        let row = self.part_feature_row(id)?;
         let mut requests = Vec::new();
         if row.name != edit.name {
             let args = RenameFeatureArgs {
@@ -82,6 +84,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             requests.push(WireRequest::new(METHOD_FEATURES_SET_SUPPRESSED, &args)?);
         }
         Ok(requests)
+    }
+
+    fn part_feature_row(&self, id: u64) -> Result<&oblikovati_gui::BrowserFeatureRow, String> {
+        self.frame
+            .browser_rows
+            .iter()
+            .find(|row| row.id.raw() == id)
+            .ok_or_else(|| format!("feature {id}: expected a feature of the part"))
     }
 
     fn measure_body(&mut self, document: u64, body: i64) -> Result<(), String> {

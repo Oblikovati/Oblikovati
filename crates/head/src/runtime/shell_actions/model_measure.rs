@@ -114,20 +114,28 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         first: &str,
         second: Option<&String>,
     ) -> Result<String, String> {
-        let (body, key) = self.body_of(first)?;
-        let key_b = match second {
-            Some(other) => self.same_body_key(body, other)?,
-            None => String::new(),
-        };
+        let (body_index, key_a) = self.body_of(first)?;
+        let key_b = self.optional_second_key(body_index, second)?;
         let args = MeasureArgs {
-            body_index: body,
+            body_index,
             type_: kind.into(),
-            key_a: key,
+            key_a,
             key_b,
             ..MeasureArgs::default()
         };
         let found: MeasureResult = self.read_reply(METHOD_ANALYSIS_MEASURE, &args)?;
         Ok(format!("{} {}", rounded(found.value), found.unit))
+    }
+
+    fn optional_second_key(
+        &mut self,
+        body: i64,
+        second: Option<&String>,
+    ) -> Result<String, String> {
+        match second {
+            Some(other) => self.same_body_key(body, other),
+            None => Ok(String::new()),
+        }
     }
 
     fn same_body_key(&mut self, body: i64, second: &str) -> Result<String, String> {

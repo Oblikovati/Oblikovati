@@ -39,6 +39,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 drawing,
                 sheet_index,
             } => self.copy_sheet(*drawing, *sheet_index),
+            other => self.run_sheet_edit_action(other),
+        }
+    }
+
+    fn run_sheet_edit_action(&mut self, action: &Sheet) -> Result<(), String> {
+        match action {
             Sheet::EditSheet {
                 drawing,
                 sheet_index,

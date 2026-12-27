@@ -72,6 +72,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .active_document_id()
             .ok_or_else(|| format!("place {path:?}: expected an assembly"))?;
         let before: Vec<_> = self.workspace.documents().keys().copied().collect();
+        let (document, name, outline) = self.open_placement_document(path)?;
+        self.status_message = placement_prompt(&name);
+        let waiting = WaitingComponent::new(
+            assembly,
+            document,
+            name,
+            preview_lines(outline),
+            !before.contains(&document),
+        );
+        self.frame.placement = Placement::Placing(Box::new(waiting));
+        Ok(())
+    }
+
+    fn open_placement_document(
+        &mut self,
+        path: &str,
+    ) -> Result<(DocumentId, String, Vec<[[f64; 3]; 2]>), String> {
         let document = self
             .workspace
             .open_component_file(path)
@@ -84,15 +101,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .workspace
             .document(document)
             .map_or_else(String::new, |it| it.display_name().to_owned());
-        self.status_message = placement_prompt(&name);
-        self.frame.placement = Placement::Placing(Box::new(WaitingComponent::new(
-            assembly,
-            document,
-            name,
-            preview_lines(outline),
-            !before.contains(&document),
-        )));
-        Ok(())
+        Ok((document, name, outline))
     }
 
     /// The component that waits for a click in the assembly in front.
@@ -189,15 +198,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return;
         };
         let at = placed_at(waiting.turn, place);
+        self.push_placement_outline(commands, &waiting.outline, &at);
+    }
+
+    fn push_placement_outline(
+        &self,
+        commands: &mut GuiCommandState,
+        outline: &Segments,
+        at: &Matrix,
+    ) {
         let extent = self.frame.pick.extent.unwrap_or_default();
-        let pixel = |point: [f64; 3]| {
-            let shown = self.current_camera.model_pixel(moved(&at, point), extent);
-            shown.ok().flatten()
-        };
-        for [from, to] in &waiting.outline {
+        let pixel = |p| self.current_camera.model_pixel(moved(at, p), extent).ok()?;
+        for [from, to] in outline {
             if let (Some(from), Some(to)) = (pixel(*from), pixel(*to)) {
-                let line = (vec![from, to], PREVIEW_COLOR, String::new());
-                commands.gizmo_lines.push(line);
+                commands
+                    .gizmo_lines
+                    .push((vec![from, to], PREVIEW_COLOR, String::new()));
             }
         }
     }

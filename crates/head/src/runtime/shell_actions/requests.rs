@@ -102,9 +102,7 @@ pub(super) fn line_style_requests(
             "sketch line type scale {scale}: expected no scale; it is not available in this version"
         ));
     }
-    let color = style
-        .color
-        .map(|[r, g, b]| format!("#{r:02x}{g:02x}{b:02x}"));
+    let color = style.color.map(format_hex_color);
     let weight = style.weight.map(|w| w.to_string());
     [
         ("color", color),
@@ -114,4 +112,8 @@ pub(super) fn line_style_requests(
     .into_iter()
     .map(|(property, value)| sketch_property(sketch_index, property, value.unwrap_or_default()))
     .collect()
+}
+
+fn format_hex_color([r, g, b]: [u8; 3]) -> String {
+    format!("#{r:02x}{g:02x}{b:02x}")
 }

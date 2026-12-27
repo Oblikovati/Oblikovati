@@ -31,21 +31,29 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return true;
         }
         match self.sketch_position(position) {
-            Ok((point, radius)) => {
-                let near = self.workspace.sketch_entities_near(point, radius);
-                match self.dimensions_with_line_at(position).first() {
-                    // The curves are below the lines, thus a line is only for a free place.
-                    Some(line) if near.is_empty() => {
-                        let _changed = self.workspace.select_sketch_constraint(*line, extend);
-                    }
-                    _ => self.select_nearest(near.first().map(|(entity, _)| *entity), extend),
-                }
-                self.note_sketch_pick(position, &near);
-                self.report_sketch_selection();
-            }
+            Ok((point, radius)) => self.apply_sketch_click(position, point, radius, extend),
             Err(reason) => self.status_message = reason,
         }
         true
+    }
+
+    fn apply_sketch_click(
+        &mut self,
+        position: [i32; 2],
+        point: [f64; 2],
+        radius: f64,
+        extend: bool,
+    ) {
+        let near = self.workspace.sketch_entities_near(point, radius);
+        match self.dimensions_with_line_at(position).first() {
+            // The curves are below the lines, thus a line is only for a free place.
+            Some(line) if near.is_empty() => {
+                let _changed = self.workspace.select_sketch_constraint(*line, extend);
+            }
+            _ => self.select_nearest(near.first().map(|(entity, _)| *entity), extend),
+        }
+        self.note_sketch_pick(position, &near);
+        self.report_sketch_selection();
     }
 
     fn select_nearest(&mut self, entity: Option<u64>, extend: bool) {
@@ -187,14 +195,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return;
         };
         let idle = self.workspace.repl().active_tool().is_none();
-        let selected = self.workspace.selected_sketch_entities().into_iter();
         commands.sketch_at_ready = idle;
         commands.dimension_tool_active = self.dimension_tool_is_active();
         commands.dimension_value_request = self.frame.dimension_value_request;
-        let tool = self.active_sketch_tool();
-        commands.active_sketch_constraint =
-            tool.and_then(|tool| crate::runtime::prompt_modals::constraint_at_cursor(&tool));
+        commands.active_sketch_constraint = self
+            .active_sketch_tool()
+            .and_then(|tool| crate::runtime::prompt_modals::constraint_at_cursor(&tool));
         commands.sketch_format_available = idle;
+        self.apply_sketch_selection_and_formats(commands, sketch, idle);
+    }
+
+    fn apply_sketch_selection_and_formats(
+        &self,
+        commands: &mut GuiCommandState,
+        sketch: DocumentSketchId,
+        idle: bool,
+    ) {
+        let selected = self.workspace.selected_sketch_entities().into_iter();
         commands.sketch_selection.entities = selected
             .map(|entity| (sketch, SketchLocalEntityId(entity)))
             .collect();
