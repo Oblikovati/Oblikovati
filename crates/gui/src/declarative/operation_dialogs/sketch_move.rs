@@ -189,7 +189,7 @@ fn draw_selection_options(ui: &Ui, status: GuiSketchMoveStatus, actions: &mut Ve
 }
 
 fn draw_policies(ui: &Ui, status: GuiSketchMoveStatus, actions: &mut Vec<GuiShellAction>) {
-    if !ui.collapsing_header("Constraint Policies", imgui::TreeNodeFlags::empty()) {
+    if !ui.section_header("Constraint Policies", imgui::TreeNodeFlags::empty()) {
         return;
     }
     let dim = draw_policy_combo(

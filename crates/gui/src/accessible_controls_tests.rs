@@ -133,7 +133,22 @@ fn only_the_open_page_tab_is_checked() {
     assert_eq!(states(&widgets), expected);
 }
 
-const RAW_CONTROLS: [&str; 24] = [
+#[test]
+fn section_headers_and_bullet_lines_report_their_state() {
+    let widgets = reported(|ui| {
+        let _closed = ui.section_header("Constraint Policies", imgui::TreeNodeFlags::empty());
+        let _open = ui.section_header("Parameter Groups", imgui::TreeNodeFlags::DEFAULT_OPEN);
+        ui.bullet_line("d0 = 10 mm");
+    });
+    let expected = [
+        (Role::TreeItem, "Constraint Policies", true, Some(false)),
+        (Role::TreeItem, "Parameter Groups", true, Some(true)),
+        (Role::StaticText, "d0 = 10 mm", true, None),
+    ];
+    assert_eq!(states(&widgets), expected);
+}
+
+const RAW_CONTROLS: [&str; 26] = [
     "ui.begin_menu_with_enabled(",
     "ui.menu(",
     "ui.menu_with_enabled(",
@@ -158,6 +173,8 @@ const RAW_CONTROLS: [&str; 24] = [
     "ui.small_button(",
     "ui.button_with_size(",
     "ui.combo_simple_string(",
+    "ui.collapsing_header(",
+    "ui.bullet_text(",
 ];
 
 /// A field or a list keeps its raw builder, which has many options; a later call tells the text.
