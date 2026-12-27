@@ -261,3 +261,32 @@ fn the_move_list_shows_a_step_and_removes_one() {
     };
     assert_eq!(rows.len(), 1);
 }
+
+#[test]
+fn partial_chamfer_driven_dimension_roundtrips_through_panel_edit() {
+    let mut part = fixture();
+    part.add_box();
+    let edge = format!("edge:{}", part.edge([1.0, 0.0, 1.0]));
+    let driven_chamfer = [
+        ("edges", selected([&edge])),
+        ("distance", typed("1 mm")),
+        ("partial", ON),
+        ("partial_driven", chosen("Chamfer")),
+        ("partial_start", typed("4 mm")),
+        ("partial_end", typed("6 mm")),
+    ];
+    part.panel(Kind::Chamfer, &driven_chamfer);
+    part.assert_volume(2.0 - 0.005);
+    let id = last_id(&part);
+    let edited = [
+        ("partial_driven".to_owned(), chosen("To Start")),
+        ("partial_length".to_owned(), typed("8 mm")),
+        ("partial_end".to_owned(), typed("2 mm")),
+    ]
+    .into();
+    assert_eq!(
+        super::PartFeatureSlice::edit_from_panel(&mut part.doc, &mut part.eval, id, &edited),
+        Ok(true)
+    );
+    part.assert_volume(2.0 - 0.004);
+}

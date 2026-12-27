@@ -166,20 +166,34 @@ fn partial_span(
 ) -> Result<Option<ChamferPartialSpec>, DomainError> {
     let start = json_opt_length_cm(doc, v, "partialStart")?.unwrap_or(0.0);
     if json_opt_length_cm(doc, v, "partialLength")?.is_none() {
-        require_unused(v, &["partialStart"], "chamfer without partialLength:")?;
+        let unused = ["partialStart", "partialDriven"];
+        require_unused(v, &unused, "chamfer without partialLength:")?;
         return Ok(None);
     }
     let length = positive_length(doc, v, "partialLength", "chamfer")?
         .resolve(doc.parameters())
         .map_err(|cause| wire_err("chamfer partialLength", cause))?;
     let edge = sole_edge_length(part, picked)?;
-    build_partial_spec(edge, start, length).map(Some)
+    build_partial_spec(edge, start, length, partial_driven(v)?).map(Some)
+}
+
+fn partial_driven(v: &Value) -> Result<ChamferDrivenDimension, DomainError> {
+    match v["partialDriven"].as_str().unwrap_or_default().trim() {
+        "" | "toEnd" => Ok(ChamferDrivenDimension::ToEnd),
+        "toStart" => Ok(ChamferDrivenDimension::ToStart),
+        "chamfer" => Ok(ChamferDrivenDimension::Chamfer),
+        other => Err(wire_err(
+            format!("chamfer partialDriven {other:?}"),
+            "toStart, chamfer, or toEnd",
+        )),
+    }
 }
 
 fn build_partial_spec(
     edge: f64,
     start: f64,
     length: f64,
+    driven: ChamferDrivenDimension,
 ) -> Result<ChamferPartialSpec, DomainError> {
     let rest = without_rounding(edge - start - length);
     let start = without_rounding(start);
@@ -192,7 +206,7 @@ fn build_partial_spec(
         to_start_cm: start,
         chamfer_length_cm: length,
         to_end_cm: rest,
-        driven: ChamferDrivenDimension::ToEnd,
+        driven,
     })
 }
 

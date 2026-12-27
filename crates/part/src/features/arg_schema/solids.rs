@@ -308,6 +308,7 @@ pub(crate) const CHAMFER: ArgTable = ArgTable {
             "chamferType",
             &["distance", "distanceAndAngle", "twoDistances"],
         ),
+        ("partialDriven", &["toStart", "chamfer", "toEnd"]),
         ("concaveStrategy", &["outward"]),
     ],
     ..NO_ARGS

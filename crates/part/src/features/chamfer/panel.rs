@@ -42,9 +42,10 @@ pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
     fill_chamfer_mode_args(mode, input, &mut args)?;
     if input.toggle("partial")? {
         let edges = input.edges("edges")?;
-        let [start, length] = partial_span(input, &edges)?;
+        let [start, length, driven] = partial_span(input, &edges)?;
         args["partialStart"] = json!(start);
         args["partialLength"] = json!(length);
+        args["partialDriven"] = json!(driven);
     }
     input.not_applicable(OPTIONAL_FIELDS);
     Ok(PanelRequest::feature(featureargs::KIND_CHAMFER, args))
@@ -68,21 +69,30 @@ fn fill_chamfer_mode_args(
     Ok(())
 }
 
-/// The start and the length of a partial chamfer. The driven dimension is the rest of the edge.
-fn partial_span(input: &mut PanelInput<'_>, edges: &[String]) -> Result<[String; 2], DomainError> {
+/// The start, length, and driven-dimension wire token of a partial chamfer.
+fn partial_span(input: &mut PanelInput<'_>, edges: &[String]) -> Result<[String; 3], DomainError> {
     let driven = input.choice("partial_driven")?;
     if driven == "To End" {
         let start = input.expression("partial_start")?;
-        return Ok([start, input.expression("partial_length")?]);
+        return Ok([start, input.expression("partial_length")?, "toEnd".into()]);
     }
-    let edge = sole_edge_cm(input, edges)?;
-    let end = input.length_cm("partial_end")?;
+    let (edge, end) = (sole_edge_cm(input, edges)?, input.length_cm("partial_end")?);
+    let (start, length, token) = driven_span_from_end(input, &driven, edge, end)?;
+    Ok([centimeters(start), centimeters(length), token.into()])
+}
+
+fn driven_span_from_end(
+    input: &mut PanelInput<'_>,
+    driven: &str,
+    edge: f64,
+    end: f64,
+) -> Result<(f64, f64, &'static str), DomainError> {
     if driven == "Chamfer" {
         let start = input.length_cm("partial_start")?;
-        return Ok([start, edge - start - end].map(centimeters));
+        return Ok((start, edge - start - end, "chamfer"));
     }
     let length = input.length_cm("partial_length")?;
-    Ok([edge - length - end, length].map(centimeters))
+    Ok((edge - length - end, length, "toStart"))
 }
 
 fn centimeters(value: f64) -> String {

@@ -211,6 +211,32 @@ fn the_chamfer_panel_bevels_a_part_of_the_edge() {
     values[4] = ("partial_length", typed("10 mm"));
     part.panel(Kind::Chamfer, &values);
     part.assert_volume(2.0 - 0.005);
+
+    // Driven dimension ("Chamfer" and "To Start") roundtrips through panel edit.
+    let mut part = box_part();
+    let edge = vertical(&mut part);
+    let driven_chamfer = [
+        ("edges", selected([&edge])),
+        ("distance", typed("1 mm")),
+        ("partial", ON),
+        ("partial_driven", chosen("Chamfer")),
+        ("partial_start", typed("4 mm")),
+        ("partial_end", typed("6 mm")),
+    ];
+    part.panel(Kind::Chamfer, &driven_chamfer);
+    part.assert_volume(2.0 - 0.005);
+    let id = part.doc.features().features().last().unwrap().id();
+    let edited = [
+        ("partial_driven".to_owned(), chosen("To Start")),
+        ("partial_length".to_owned(), typed("8 mm")),
+        ("partial_end".to_owned(), typed("2 mm")),
+    ]
+    .into();
+    assert_eq!(
+        super::PartFeatureSlice::edit_from_panel(&mut part.doc, &mut part.eval, id, &edited),
+        Ok(true)
+    );
+    part.assert_volume(2.0 - 0.004);
 }
 
 #[test]
