@@ -149,56 +149,38 @@ impl WorkPlaneExtendedDefinition {
         resolver: &impl WorkPlaneExtendedResolver,
     ) -> Result<SketchPlane, WorkPlaneError> {
         match self {
-            Self::MidplaneTwoPlanes { first, second } => midplane_between(
-                first.clone().frame(resolver)?,
-                second.clone().frame(resolver)?,
-            ),
-            Self::ThreePoints { points } => SketchPlane::through_points(
-                points[0].resolve(resolver)?,
-                points[1].resolve(resolver)?,
-                points[2].resolve(resolver)?,
-                SketchPlaneOptions::default(),
-            )
-            .map_err(WorkPlaneError::Frame),
+            Self::MidplaneTwoPlanes { first, second } => eval_midplane(first, second, resolver),
+            Self::ThreePoints { points } => eval_three_points(points, resolver),
             Self::ParallelThroughPoint { base, point } => {
-                let plane = base.clone().frame(resolver)?;
-                let mut recipe = plane.recipe();
-                recipe.origin = point.resolve(resolver)?;
-                SketchPlane::from_recipe(recipe, plane.options()).map_err(WorkPlaneError::Frame)
+                eval_parallel_through_point(base, point, resolver)
             }
             Self::NormalToAxisThroughPoint { axis, point } => {
-                let line = axis.resolve(resolver)?;
-                let origin = point.resolve(resolver)?;
-                SketchPlane::from_origin_normal(
-                    origin,
-                    line.direction(),
-                    SketchPlaneOptions::default(),
-                )
-                .map_err(WorkPlaneError::Frame)
+                eval_normal_to_axis(axis, point, resolver)
             }
             Self::AngleToPlaneAroundEdge { base, edge, angle } => {
-                let plane = base.clone().frame(resolver)?;
-                let line = edge.resolve(resolver)?;
-                let radians = angle.resolve(parameters)?;
-                plane
-                    .at_angle_about_axis(line.origin(), line.direction(), radians)
-                    .map_err(WorkPlaneError::Frame)
+                eval_angle_around_edge(base, edge, *angle, parameters, resolver)
             }
             Self::TwoCoplanarEdges { first, second } => {
-                two_coplanar_edges(first.resolve(resolver)?, second.resolve(resolver)?)
+                eval_coplanar_edges(first, second, resolver)
             }
+            _ => self.evaluate_topology_plane(resolver),
+        }
+    }
+
+    fn evaluate_topology_plane(
+        &self,
+        resolver: &impl WorkPlaneExtendedResolver,
+    ) -> Result<SketchPlane, WorkPlaneError> {
+        match self {
             Self::MidplaneOfTorus { surface } => resolver.torus_midplane(surface),
             Self::TangentThroughEdge { surface, edge } => {
-                let line = edge.resolve(resolver)?;
-                resolver.tangent_through_edge(surface, line)
+                resolver.tangent_through_edge(surface, edge.resolve(resolver)?)
             }
             Self::TangentThroughPoint { surface, point } => {
-                let position = point.resolve(resolver)?;
-                resolver.tangent_through_point(surface, position)
+                resolver.tangent_through_point(surface, point.resolve(resolver)?)
             }
             Self::TangentParallelToPlane { surface, plane } => {
-                let reference = plane.clone().frame(resolver)?;
-                resolver.tangent_parallel_to_plane(surface, reference)
+                resolver.tangent_parallel_to_plane(surface, plane.clone().frame(resolver)?)
             }
             Self::NormalToEdgeAtPoint { edge, point } => {
                 resolver.edge_normal_plane(edge, point.resolve(resolver)?)
@@ -208,72 +190,163 @@ impl WorkPlaneExtendedDefinition {
                 curve,
                 at_end,
             } => resolver.spatial_curve_normal_plane(*sketch, *curve, *at_end),
+            _ => unreachable!(),
         }
     }
+}
+
+fn eval_midplane(
+    first: &super::WorkPlaneReference,
+    second: &super::WorkPlaneReference,
+    resolver: &impl WorkPlaneExtendedResolver,
+) -> Result<SketchPlane, WorkPlaneError> {
+    midplane_between(
+        first.clone().frame(resolver)?,
+        second.clone().frame(resolver)?,
+    )
+}
+
+fn eval_coplanar_edges(
+    first: &super::WorkPlaneEdgeReference,
+    second: &super::WorkPlaneEdgeReference,
+    resolver: &impl WorkPlaneExtendedResolver,
+) -> Result<SketchPlane, WorkPlaneError> {
+    two_coplanar_edges(first.resolve(resolver)?, second.resolve(resolver)?)
+}
+
+fn eval_three_points(
+    points: &[super::WorkPlaneVertexReference; 3],
+    resolver: &impl WorkPlaneExtendedResolver,
+) -> Result<SketchPlane, WorkPlaneError> {
+    SketchPlane::through_points(
+        points[0].resolve(resolver)?,
+        points[1].resolve(resolver)?,
+        points[2].resolve(resolver)?,
+        SketchPlaneOptions::default(),
+    )
+    .map_err(WorkPlaneError::Frame)
+}
+
+fn eval_parallel_through_point(
+    base: &super::WorkPlaneReference,
+    point: &super::WorkPlaneVertexReference,
+    resolver: &impl WorkPlaneExtendedResolver,
+) -> Result<SketchPlane, WorkPlaneError> {
+    let plane = base.clone().frame(resolver)?;
+    let mut recipe = plane.recipe();
+    recipe.origin = point.resolve(resolver)?;
+    SketchPlane::from_recipe(recipe, plane.options()).map_err(WorkPlaneError::Frame)
+}
+
+fn eval_normal_to_axis(
+    axis: &super::WorkPlaneEdgeReference,
+    point: &super::WorkPlaneVertexReference,
+    resolver: &impl WorkPlaneExtendedResolver,
+) -> Result<SketchPlane, WorkPlaneError> {
+    let line = axis.resolve(resolver)?;
+    let origin = point.resolve(resolver)?;
+    SketchPlane::from_origin_normal(origin, line.direction(), SketchPlaneOptions::default())
+        .map_err(WorkPlaneError::Frame)
+}
+
+fn eval_angle_around_edge(
+    base: &super::WorkPlaneReference,
+    edge: &super::WorkPlaneEdgeReference,
+    angle: crate::feature::work_geometry::DatumAngle,
+    parameters: &ParameterCollection<u64>,
+    resolver: &impl WorkPlaneExtendedResolver,
+) -> Result<SketchPlane, WorkPlaneError> {
+    let plane = base.clone().frame(resolver)?;
+    let line = edge.resolve(resolver)?;
+    plane
+        .at_angle_about_axis(line.origin(), line.direction(), angle.resolve(parameters)?)
+        .map_err(WorkPlaneError::Frame)
 }
 
 fn midplane_between(
     first: SketchPlane,
     second: SketchPlane,
 ) -> Result<SketchPlane, WorkPlaneError> {
-    let n1 = first.normal();
-    let n2 = second.normal();
+    let (n1, n2) = (first.normal(), second.normal());
     let dot = dot3(n1, n2);
-    let o1 = first.recipe().origin;
-    let o2 = second.recipe().origin;
     if dot.abs() >= 1.0 - crate::tolerances::CONFUSION_TOL {
-        let separation = dot3(point_difference(o1, o2), n1);
-        if separation.abs() <= crate::tolerances::DIRECTION_TOL {
-            return Err(WorkPlaneError::Frame(SketchError::Definition(
-                "midplane references: expected two distinct parallel planes".into(),
-            )));
-        }
-        let mut recipe = first.recipe();
-        recipe.origin = std::array::from_fn(|i| 0.5 * (o1[i] + o2[i]));
-        return SketchPlane::from_recipe(recipe, first.options()).map_err(WorkPlaneError::Frame);
+        return parallel_midplane(first, second, n1);
     }
+    intersecting_midplane(first, second, dot)
+}
+
+fn parallel_midplane(
+    first: SketchPlane,
+    second: SketchPlane,
+    n1: [f64; 3],
+) -> Result<SketchPlane, WorkPlaneError> {
+    let (o1, o2) = (first.recipe().origin, second.recipe().origin);
+    if dot3(point_difference(o1, o2), n1).abs() <= crate::tolerances::DIRECTION_TOL {
+        return Err(WorkPlaneError::Frame(SketchError::Definition(
+            "midplane references: expected two distinct parallel planes".into(),
+        )));
+    }
+    let mut recipe = first.recipe();
+    recipe.origin = std::array::from_fn(|i| 0.5 * (o1[i] + o2[i]));
+    SketchPlane::from_recipe(recipe, first.options()).map_err(WorkPlaneError::Frame)
+}
+
+fn intersecting_midplane(
+    first: SketchPlane,
+    second: SketchPlane,
+    dot: f64,
+) -> Result<SketchPlane, WorkPlaneError> {
+    let (n1, n2) = (first.normal(), second.normal());
+    let (o1, o2) = (first.recipe().origin, second.recipe().origin);
     let line_dir = normalize_direction(cross3(n1, n2)).map_err(WorkPlaneError::Frame)?;
-    let d1 = dot3(n1, o1);
-    let d2 = dot3(n2, o2);
-    let denom = 1.0 - dot * dot;
-    let c1 = (d1 - d2 * dot) / denom;
-    let c2 = (d2 - d1 * dot) / denom;
+    let (d1, d2, denom) = (dot3(n1, o1), dot3(n2, o2), 1.0 - dot * dot);
+    let (c1, c2) = ((d1 - d2 * dot) / denom, (d2 - d1 * dot) / denom);
     let origin = std::array::from_fn(|i| c1 * n1[i] + c2 * n2[i]);
-    let aligned_n2 = if dot >= 0.0 {
-        n2
-    } else {
-        [-n2[0], -n2[1], -n2[2]]
-    };
-    let bisector_normal = normalize_direction(std::array::from_fn(|i| n1[i] + aligned_n2[i]))
+    let s = if dot >= 0.0 { 1.0 } else { -1.0 };
+    let bisector = normalize_direction(std::array::from_fn(|i| n1[i] + s * n2[i]))
         .map_err(WorkPlaneError::Frame)?;
-    let y_axis =
-        normalize_direction(cross3(bisector_normal, line_dir)).map_err(WorkPlaneError::Frame)?;
-    SketchPlane::new(origin, line_dir, y_axis, SketchPlaneOptions::default())
-        .map_err(WorkPlaneError::Frame)
+    let y = normalize_direction(cross3(bisector, line_dir)).map_err(WorkPlaneError::Frame)?;
+    SketchPlane::new(origin, line_dir, y, Default::default()).map_err(WorkPlaneError::Frame)
 }
 
 fn two_coplanar_edges(
     first: WorkAxisLine,
     second: WorkAxisLine,
 ) -> Result<SketchPlane, WorkPlaneError> {
-    let o1 = first.origin();
-    let o2 = second.origin();
-    let d1 = first.direction();
-    let d2 = second.direction();
+    let (o1, o2) = (first.origin(), second.origin());
+    let (d1, d2) = (first.direction(), second.direction());
     let cross = cross3(d1, d2);
     let cross_len = (cross[0] * cross[0] + cross[1] * cross[1] + cross[2] * cross[2]).sqrt();
     let delta = point_difference(o1, o2);
     if cross_len > crate::tolerances::CONFUSION_TOL {
-        let normal = cross.map(|v| v / cross_len);
-        let skew = dot3(delta, normal).abs();
-        if skew > crate::tolerances::COARSE_SOLVER_TOL {
-            return Err(WorkPlaneError::Frame(SketchError::Definition(format!(
-                "two coplanar edges skew distance {skew}: expected coplanar straight edges"
-            ))));
-        }
-        return SketchPlane::from_axis_directions(o1, d1, d2, SketchPlaneOptions::default())
-            .map_err(WorkPlaneError::Frame);
+        return intersecting_coplanar_edges(o1, d1, d2, cross, cross_len, delta);
     }
+    parallel_coplanar_edges(o1, d1, delta)
+}
+
+fn intersecting_coplanar_edges(
+    o1: [f64; 3],
+    d1: [f64; 3],
+    d2: [f64; 3],
+    cross: [f64; 3],
+    cross_len: f64,
+    delta: [f64; 3],
+) -> Result<SketchPlane, WorkPlaneError> {
+    let skew = dot3(delta, cross.map(|v| v / cross_len)).abs();
+    if skew > crate::tolerances::COARSE_SOLVER_TOL {
+        return Err(WorkPlaneError::Frame(SketchError::Definition(format!(
+            "two coplanar edges skew distance {skew}: expected coplanar straight edges"
+        ))));
+    }
+    SketchPlane::from_axis_directions(o1, d1, d2, SketchPlaneOptions::default())
+        .map_err(WorkPlaneError::Frame)
+}
+
+fn parallel_coplanar_edges(
+    o1: [f64; 3],
+    d1: [f64; 3],
+    delta: [f64; 3],
+) -> Result<SketchPlane, WorkPlaneError> {
     let proj = dot3(delta, d1);
     let perp = std::array::from_fn(|i| delta[i] - proj * d1[i]);
     let perp_dir = normalize_direction(perp).map_err(|_| {

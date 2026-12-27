@@ -5,60 +5,86 @@ use super::{AuthoredFeature, FeatureSequence, WorkPlaneDefinition};
 impl WorkPlaneDefinition {
     /// Compare exact authored definition bits; example: `old.same_recipe(candidate)` before editing.
     pub fn same_recipe(&self, other: &Self) -> bool {
-        use WorkPlaneDefinition::*;
-        match (self, other) {
-            (DeleteBody(first), DeleteBody(second)) => first == second,
-            (Combine(first), Combine(second)) => first == second,
-            (Fillet(first), Fillet(second)) => first == second,
-            (Chamfer(first), Chamfer(second)) => first == second,
-            (Hole(first), Hole(second)) => first.same_recipe(second),
-            (ThickenOffset(first), ThickenOffset(second)) => first == second,
-            (Stitch(first), Stitch(second)) => first == second,
-            (Sculpt(first), Sculpt(second)) => first == second,
-            (Split(first), Split(second)) => first == second,
-            (ReplaceFace(first), ReplaceFace(second)) => first == second,
-            (SurfaceTrim(first), SurfaceTrim(second)) => first == second,
-            (IMate(first), IMate(second)) => first == second,
-            (Shell(first), Shell(second)) => first == second,
-            (Draft(first), Draft(second)) => first == second,
-            (Mirror(first), Mirror(second)) => first.same_recipe(second),
-            (CircularPattern(first), CircularPattern(second)) => first.same_recipe(second),
-            (RectangularPattern(first), RectangularPattern(second)) => first.same_recipe(second),
-            (SketchDrivenPattern(first), SketchDrivenPattern(second)) => first.same_recipe(second),
-            (MoveBody(first), MoveBody(second)) => first.same_recipe(second),
-            (SketchLoft(first), SketchLoft(second)) => first == second,
-            (SketchRevolve(first), SketchRevolve(second)) => first.same_recipe(second),
-            (SketchCoil(first), SketchCoil(second)) => first.same_recipe(second),
-            (SketchEmboss(first), SketchEmboss(second)) => first.same_recipe(second),
-            (SketchRib(first), SketchRib(second)) => first.same_recipe(second),
-            (SketchDecal(first), SketchDecal(second)) => first.same_recipe(second),
-            (DerivedPart(first), DerivedPart(second)) => first.same_recipe(second),
-            (ImportedModel(first), ImportedModel(second)) => first.same_recipe(second),
-            (NonParametricBase(first), NonParametricBase(second)) => first == second,
-            (Surfacing(first), Surfacing(second)) => first == second,
-            (Unwrap(first), Unwrap(second)) => first.same_recipe(second),
-            (SketchSweep(first), SketchSweep(second)) => first.same_recipe(second),
-            (SketchPrism(first), SketchPrism(second)) => first.same_recipe(second),
-            (AtAngleAboutAxis(first), AtAngleAboutAxis(second)) => {
-                same_line_angle(first.clone(), second.clone())
-            }
-            (ThroughTwoAxes(first), ThroughTwoAxes(second)) => first == second,
-            (NormalToAxis(first), NormalToAxis(second)) => first == second,
-            (LineThroughPoint(first), LineThroughPoint(second)) => first == second,
-            (ThroughThreePoints(first), ThroughThreePoints(second)) => first == second,
-            (ParallelThroughPoint(first), ParallelThroughPoint(second)) => first == second,
-            (WorkPlaneExtended(first), WorkPlaneExtended(second)) => first.same_recipe(second),
-            (Axis(first), Axis(second)) => first.same_recipe(*second),
-            (Point(first), Point(second)) => same_coordinates(*first, *second),
-            (WorkAxis(first), WorkAxis(second)) => first == second,
-            (AxisThroughPoints(first), AxisThroughPoints(second)) => first == second,
-            (PointAtReference(first), PointAtReference(second)) => first == second,
-            (Ucs(first), Ucs(second)) => first.same_recipe(second),
-            (WorkPoint(first), WorkPoint(second)) => first.same_recipe(second),
-            (Fixed(first), Fixed(second)) => first.same_recipe(*second),
-            (first @ Offset { .. }, second @ Offset { .. }) => same_offset(first, second),
-            _ => false,
-        }
+        same_modify_recipe(self, other)
+            || same_pattern_recipe(self, other)
+            || same_sketch_recipe(self, other)
+            || same_datum_recipe(self, other)
+    }
+}
+
+fn same_modify_recipe(a: &WorkPlaneDefinition, b: &WorkPlaneDefinition) -> bool {
+    use WorkPlaneDefinition::*;
+    match (a, b) {
+        (DeleteBody(x), DeleteBody(y)) => x == y,
+        (Combine(x), Combine(y)) => x == y,
+        (Fillet(x), Fillet(y)) => x == y,
+        (Chamfer(x), Chamfer(y)) => x == y,
+        (Hole(x), Hole(y)) => x.same_recipe(y),
+        (ThickenOffset(x), ThickenOffset(y)) => x == y,
+        (Stitch(x), Stitch(y)) => x == y,
+        (Sculpt(x), Sculpt(y)) => x == y,
+        (Split(x), Split(y)) => x == y,
+        (ReplaceFace(x), ReplaceFace(y)) => x == y,
+        (SurfaceTrim(x), SurfaceTrim(y)) => x == y,
+        (IMate(x), IMate(y)) => x == y,
+        (Shell(x), Shell(y)) => x == y,
+        (Draft(x), Draft(y)) => x == y,
+        _ => false,
+    }
+}
+
+fn same_pattern_recipe(a: &WorkPlaneDefinition, b: &WorkPlaneDefinition) -> bool {
+    use WorkPlaneDefinition::*;
+    match (a, b) {
+        (Mirror(x), Mirror(y)) => x.same_recipe(y),
+        (CircularPattern(x), CircularPattern(y)) => x.same_recipe(y),
+        (RectangularPattern(x), RectangularPattern(y)) => x.same_recipe(y),
+        (SketchDrivenPattern(x), SketchDrivenPattern(y)) => x.same_recipe(y),
+        (MoveBody(x), MoveBody(y)) => x.same_recipe(y),
+        (NonParametricBase(x), NonParametricBase(y)) => x == y,
+        (Surfacing(x), Surfacing(y)) => x == y,
+        (Unwrap(x), Unwrap(y)) => x.same_recipe(y),
+        _ => false,
+    }
+}
+
+fn same_sketch_recipe(a: &WorkPlaneDefinition, b: &WorkPlaneDefinition) -> bool {
+    use WorkPlaneDefinition::*;
+    match (a, b) {
+        (SketchLoft(x), SketchLoft(y)) => x == y,
+        (SketchRevolve(x), SketchRevolve(y)) => x.same_recipe(y),
+        (SketchCoil(x), SketchCoil(y)) => x.same_recipe(y),
+        (SketchEmboss(x), SketchEmboss(y)) => x.same_recipe(y),
+        (SketchRib(x), SketchRib(y)) => x.same_recipe(y),
+        (SketchDecal(x), SketchDecal(y)) => x.same_recipe(y),
+        (DerivedPart(x), DerivedPart(y)) => x.same_recipe(y),
+        (ImportedModel(x), ImportedModel(y)) => x.same_recipe(y),
+        (SketchSweep(x), SketchSweep(y)) => x.same_recipe(y),
+        (SketchPrism(x), SketchPrism(y)) => x.same_recipe(y),
+        (Fixed(x), Fixed(y)) => x.same_recipe(*y),
+        (x @ Offset { .. }, y @ Offset { .. }) => same_offset(x, y),
+        _ => false,
+    }
+}
+
+fn same_datum_recipe(a: &WorkPlaneDefinition, b: &WorkPlaneDefinition) -> bool {
+    use WorkPlaneDefinition::*;
+    match (a, b) {
+        (AtAngleAboutAxis(x), AtAngleAboutAxis(y)) => same_line_angle(x.clone(), y.clone()),
+        (ThroughTwoAxes(x), ThroughTwoAxes(y)) => x == y,
+        (NormalToAxis(x), NormalToAxis(y)) => x == y,
+        (LineThroughPoint(x), LineThroughPoint(y)) => x == y,
+        (ThroughThreePoints(x), ThroughThreePoints(y)) => x == y,
+        (ParallelThroughPoint(x), ParallelThroughPoint(y)) => x == y,
+        (WorkPlaneExtended(x), WorkPlaneExtended(y)) => x.same_recipe(y),
+        (Axis(x), Axis(y)) => x.same_recipe(*y),
+        (Point(x), Point(y)) => same_coordinates(*x, *y),
+        (WorkAxis(x), WorkAxis(y)) => x == y,
+        (AxisThroughPoints(x), AxisThroughPoints(y)) => x == y,
+        (PointAtReference(x), PointAtReference(y)) => x == y,
+        (Ucs(x), Ucs(y)) => x.same_recipe(y),
+        (WorkPoint(x), WorkPoint(y)) => x.same_recipe(y),
+        _ => false,
     }
 }
 
@@ -95,11 +121,18 @@ fn same_feature(
         && first.definition_reads == second.definition_reads
         && first.reads == second.reads
         && first.owned_scalars == second.owned_scalars
-        && match (first.condition, second.condition) {
-            (Some(left), Some(right)) => left.same_recipe(right),
-            (None, None) => true,
-            _ => false,
-        }
+        && same_condition(first.condition, second.condition)
+}
+
+fn same_condition(
+    first: Option<crate::feature::FeatureSuppressionCondition>,
+    second: Option<crate::feature::FeatureSuppressionCondition>,
+) -> bool {
+    match (first, second) {
+        (Some(l), Some(r)) => l.same_recipe(r),
+        (None, None) => true,
+        _ => false,
+    }
 }
 
 impl AuthoredFeature<WorkPlaneDefinition> {

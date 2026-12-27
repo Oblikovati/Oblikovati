@@ -2,6 +2,7 @@
 //! Source and minimum program version mapping for persisted part feature definitions.
 
 use super::WorkPlaneDefinitionRecipe;
+use crate::feature::sketch_loft::SketchLoftOutput;
 
 impl WorkPlaneDefinitionRecipe {
     pub(in crate::feature::work_plane) fn source_version(&self) -> u32 {
@@ -11,97 +12,7 @@ impl WorkPlaneDefinitionRecipe {
         if self.has_face_reference() {
             return 13;
         }
-        match self {
-            Self::Chamfer(_) => 16,
-            Self::Hole(_) => 17,
-            Self::MoveBody(recipe) if recipe.version == 2 => 73,
-            Self::MoveBody(_) => 18,
-            Self::Shell(_) => 19,
-            Self::SketchLoft(recipe) if recipe.has_profiles() => 90,
-            Self::SketchLoft(recipe) if recipe.placed.is_some() => 33,
-            Self::SketchLoft(recipe) if recipe.center_line.is_some() => 32,
-            Self::SketchLoft(recipe) => match recipe.output {
-                crate::feature::sketch_loft::SketchLoftOutput::Solid => 30,
-                crate::feature::sketch_loft::SketchLoftOutput::Surface => 31,
-            },
-            Self::SketchRevolve(_) => 38,
-            Self::SketchCoil(_) => 39,
-            Self::SketchEmboss(_) => 40,
-            Self::DerivedPart(_) => 41,
-            Self::SketchRib(_) => 42,
-            Self::SketchDecal(_) => 43,
-            Self::ImportedModel(_) => 44,
-            Self::Unwrap(_) => 45,
-            Self::Slot(_) => 46,
-            Self::Combine(_) => 49,
-            Self::DirectEdit(_) => 52,
-            Self::Draft(_) => 47,
-            Self::Thread(_) => 48,
-            Self::DeleteFace(_) => 53,
-            Self::ThickenOffset(_) => 50,
-            Self::Split(_) => 51,
-            Self::Mark(_) => 54,
-            Self::Finish(_) => 55,
-            Self::WorkPoint(_) => 56,
-            Self::WorkPlaneExtended(_) => 58,
-            Self::Ucs(_) => 59,
-            Self::BoundaryPatch(_) => 60,
-            Self::ExtendSurface(_) => 61,
-            Self::ReplaceFace(_) => 62,
-            Self::Sculpt(_) => 63,
-            Self::Stitch(_) => 64,
-            Self::SurfaceTrim(_) => 65,
-            Self::RuledSurface(_) => 66,
-            Self::FitMeshFace(_) => 68,
-            Self::CopyObject(_) => 74,
-            Self::BendPart(_) => 75,
-            Self::Freeform(recipe) if recipe.has_thicken() => 86,
-            Self::NonParametricBase(_) => 87,
-            Self::Surfacing(_) => 88,
-            Self::WorkAxis(_) => 89,
-            Self::Freeform(recipe) if recipe.has_plane() => 85,
-            Self::Freeform(recipe) if recipe.has_quadball() => 84,
-            Self::Freeform(recipe) if recipe.has_torus() => 83,
-            Self::Freeform(recipe) if recipe.has_cylinder() => 82,
-            Self::Freeform(recipe) if recipe.has_sphere() => 80,
-            Self::Freeform(_) => 77,
-            Self::IMate(_) => 78,
-            Self::RepairBodies(_) => 67,
-            Self::Simplify(_) => 76,
-            Self::SketchSweep(recipe) => match recipe.version {
-                7 => 29,
-                6 => 28,
-                5 => 27,
-                4 => 26,
-                3 => 25,
-                2 => 24,
-                _ => 23,
-            },
-            Self::Mirror(recipe) if recipe.version == 2 => 69,
-            Self::Mirror(_) => 22,
-            Self::CircularPattern(recipe) if recipe.version == 2 => 71,
-            Self::CircularPattern(_) => 21,
-            Self::RectangularPattern(recipe) if recipe.version == 2 => 70,
-            Self::RectangularPattern(_) => 20,
-            Self::SketchDrivenPattern(_) => 72,
-            Self::Fillet(_) => 15,
-            Self::DeleteBody(_) => 12,
-            Self::SketchPrism(recipe) if recipe.version == 5 => 37,
-            Self::SketchPrism(recipe) if recipe.version == 4 => 36,
-            Self::SketchPrism(recipe) if recipe.intersection_target.is_some() => 35,
-            Self::SketchPrism(recipe) if recipe.taper.is_some() => 34,
-            Self::SketchPrism(_) => 11,
-            Self::AtAngleAboutAxis(_) => 10,
-            Self::ThroughTwoAxes(_) => 9,
-            Self::NormalToAxis(_) => 8,
-            Self::LineThroughPoint(_) => 7,
-            Self::ThroughThreePoints(_) => 6,
-            Self::ParallelThroughPoint(_) => 5,
-            Self::PointAtReference(_) => 4,
-            Self::Axis(_) => 2,
-            Self::Point(_) | Self::AxisThroughPoints(_) => 3,
-            _ => 1,
-        }
+        self.version_pair().0
     }
 
     pub(in crate::feature::work_plane) fn minimum_program_version(&self) -> u32 {
@@ -111,101 +22,166 @@ impl WorkPlaneDefinitionRecipe {
         if self.has_face_reference() {
             return 18;
         }
-        match self {
-            Self::Chamfer(recipe) if recipe.version == 2 => 55,
-            Self::Chamfer(_) => 21,
-            Self::Hole(recipe) if recipe.version == 2 => 52,
-            Self::Hole(_) => 22,
-            Self::MoveBody(recipe) if recipe.version == 2 => 83,
-            Self::MoveBody(_) => 23,
-            Self::Shell(recipe) if recipe.version == 2 => 56,
-            Self::Shell(_) => 24,
-            Self::SketchLoft(recipe) if recipe.has_profiles() => 100,
-            Self::SketchLoft(recipe) if recipe.takeoff.is_some() => 39,
-            Self::SketchLoft(recipe) if recipe.placed.is_some() => 38,
-            Self::SketchLoft(recipe) if recipe.center_line.is_some() => 37,
-            Self::SketchLoft(recipe) => match recipe.output {
-                crate::feature::sketch_loft::SketchLoftOutput::Solid => 35,
-                crate::feature::sketch_loft::SketchLoftOutput::Surface => 36,
-            },
-            Self::SketchRevolve(_) => 44,
-            Self::SketchCoil(_) => 45,
-            Self::SketchEmboss(_) => 46,
-            Self::DerivedPart(_) => 47,
-            Self::SketchRib(_) => 48,
-            Self::SketchDecal(_) => 49,
-            Self::ImportedModel(_) => 50,
-            Self::Unwrap(_) => 51,
-            Self::Slot(_) => 53,
-            Self::Combine(_) => 59,
-            Self::DirectEdit(_) => 62,
-            Self::Draft(_) => 57,
-            Self::Thread(_) => 58,
-            Self::DeleteFace(_) => 63,
-            Self::ThickenOffset(_) => 60,
-            Self::Split(_) => 61,
-            Self::Mark(_) => 64,
-            Self::Finish(_) => 65,
-            Self::WorkPoint(_) => 66,
-            Self::WorkPlaneExtended(_) => 68,
-            Self::Ucs(_) => 69,
-            Self::BoundaryPatch(_) => 70,
-            Self::ExtendSurface(_) => 71,
-            Self::ReplaceFace(_) => 72,
-            Self::Sculpt(_) => 73,
-            Self::Stitch(_) => 74,
-            Self::SurfaceTrim(_) => 75,
-            Self::RuledSurface(_) => 76,
-            Self::FitMeshFace(_) => 78,
-            Self::CopyObject(_) => 84,
-            Self::BendPart(_) => 85,
-            Self::Freeform(recipe) if recipe.has_thicken() => 96,
-            Self::NonParametricBase(_) => 97,
-            Self::Surfacing(_) => 98,
-            Self::WorkAxis(_) => 99,
-            Self::Freeform(recipe) if recipe.has_plane() => 95,
-            Self::Freeform(recipe) if recipe.has_quadball() => 94,
-            Self::Freeform(recipe) if recipe.has_torus() => 93,
-            Self::Freeform(recipe) if recipe.has_cylinder() => 92,
-            Self::Freeform(recipe) if recipe.has_sphere() => 90,
-            Self::Freeform(_) => 87,
-            Self::IMate(_) => 88,
-            Self::RepairBodies(_) => 77,
-            Self::Simplify(_) => 86,
-            Self::SketchSweep(recipe) => match recipe.version {
-                7 => 34,
-                6 => 33,
-                5 => 32,
-                4 => 31,
-                3 => 30,
-                2 => 29,
-                _ => 28,
-            },
-            Self::Mirror(recipe) if recipe.version == 2 => 79,
-            Self::Mirror(_) => 27,
-            Self::CircularPattern(recipe) if recipe.version == 2 => 81,
-            Self::CircularPattern(_) => 26,
-            Self::RectangularPattern(recipe) if recipe.version == 2 => 80,
-            Self::RectangularPattern(_) => 25,
-            Self::SketchDrivenPattern(_) => 82,
-            Self::Fillet(recipe) if recipe.version == 2 => 54,
-            Self::Fillet(_) => 20,
-            Self::DeleteBody(_) => 17,
-            Self::SketchPrism(recipe) if recipe.version == 5 => 43,
-            Self::SketchPrism(recipe) if recipe.version == 4 => 42,
-            Self::SketchPrism(recipe) if recipe.intersection_target.is_some() => 41,
-            Self::SketchPrism(recipe) if recipe.taper.is_some() => 40,
-            Self::SketchPrism(_) => 16,
-            Self::AtAngleAboutAxis(_) => 15,
-            Self::ThroughTwoAxes(_) => 14,
-            Self::NormalToAxis(_) => 13,
-            Self::LineThroughPoint(_) => 12,
-            Self::ThroughThreePoints(_) => 11,
-            Self::ParallelThroughPoint(_) => 10,
-            Self::PointAtReference(_) => 6,
-            Self::Axis(_) => 3,
-            Self::Point(_) | Self::AxisThroughPoints(_) => 4,
-            _ => 1,
-        }
+        self.version_pair().1
+    }
+
+    fn version_pair(&self) -> (u32, u32) {
+        self.version_pair_sketch()
+            .or_else(|| self.version_pair_modify())
+            .or_else(|| self.version_pair_surface())
+            .or_else(|| self.version_pair_pattern())
+            .or_else(|| self.version_pair_datum())
+            .unwrap_or((1, 1))
+    }
+
+    fn version_pair_sketch(&self) -> Option<(u32, u32)> {
+        Some(match self {
+            Self::SketchLoft(r) => loft_version_pair(r),
+            Self::SketchSweep(r) => sweep_version_pair(r.version),
+            Self::SketchPrism(r) => prism_version_pair(r),
+            Self::SketchRevolve(_) => (38, 44),
+            Self::SketchCoil(_) => (39, 45),
+            Self::SketchEmboss(_) => (40, 46),
+            Self::DerivedPart(_) => (41, 47),
+            Self::SketchRib(_) => (42, 48),
+            Self::SketchDecal(_) => (43, 49),
+            Self::ImportedModel(_) => (44, 50),
+            Self::Unwrap(_) => (45, 51),
+            Self::Slot(_) => (46, 53),
+            _ => return None,
+        })
+    }
+
+    fn version_pair_modify(&self) -> Option<(u32, u32)> {
+        Some(match self {
+            Self::Chamfer(r) => (16, if r.version == 2 { 55 } else { 21 }),
+            Self::Hole(r) => (17, if r.version == 2 { 52 } else { 22 }),
+            Self::MoveBody(r) if r.version == 2 => (73, 83),
+            Self::MoveBody(_) => (18, 23),
+            Self::Shell(r) => (19, if r.version == 2 { 56 } else { 24 }),
+            Self::Fillet(r) => (15, if r.version == 2 { 54 } else { 20 }),
+            Self::DeleteBody(_) => (12, 17),
+            Self::Combine(_) => (49, 59),
+            Self::DirectEdit(_) => (52, 62),
+            Self::Draft(_) => (47, 57),
+            Self::Thread(_) => (48, 58),
+            Self::DeleteFace(_) => (53, 63),
+            Self::ThickenOffset(_) => (50, 60),
+            Self::Split(_) => (51, 61),
+            Self::Mark(_) => (54, 64),
+            _ => return None,
+        })
+    }
+
+    fn version_pair_surface(&self) -> Option<(u32, u32)> {
+        Some(match self {
+            Self::Finish(_) => (55, 65),
+            Self::BoundaryPatch(_) => (60, 70),
+            Self::ExtendSurface(_) => (61, 71),
+            Self::ReplaceFace(_) => (62, 72),
+            Self::Sculpt(_) => (63, 73),
+            Self::Stitch(_) => (64, 74),
+            Self::SurfaceTrim(_) => (65, 75),
+            Self::RuledSurface(_) => (66, 76),
+            Self::RepairBodies(_) => (67, 77),
+            Self::FitMeshFace(_) => (68, 78),
+            Self::CopyObject(_) => (74, 84),
+            Self::BendPart(_) => (75, 85),
+            Self::Simplify(_) => (76, 86),
+            Self::IMate(_) => (78, 88),
+            Self::Freeform(r) => freeform_version_pair(r),
+            _ => return None,
+        })
+    }
+
+    fn version_pair_pattern(&self) -> Option<(u32, u32)> {
+        let pair = |v: u32, v2: (u32, u32), v1: (u32, u32)| if v == 2 { v2 } else { v1 };
+        Some(match self {
+            Self::NonParametricBase(_) => (87, 97),
+            Self::Surfacing(_) => (88, 98),
+            Self::Mirror(r) => pair(r.version, (69, 79), (22, 27)),
+            Self::CircularPattern(r) => pair(r.version, (71, 81), (21, 26)),
+            Self::RectangularPattern(r) => pair(r.version, (70, 80), (20, 25)),
+            Self::SketchDrivenPattern(_) => (72, 82),
+            _ => return None,
+        })
+    }
+
+    fn version_pair_datum(&self) -> Option<(u32, u32)> {
+        Some(match self {
+            Self::WorkPoint(_) => (56, 66),
+            Self::WorkPlaneExtended(_) => (58, 68),
+            Self::Ucs(_) => (59, 69),
+            Self::WorkAxis(_) => (89, 99),
+            Self::AtAngleAboutAxis(_) => (10, 15),
+            Self::ThroughTwoAxes(_) => (9, 14),
+            Self::NormalToAxis(_) => (8, 13),
+            Self::LineThroughPoint(_) => (7, 12),
+            Self::ThroughThreePoints(_) => (6, 11),
+            Self::ParallelThroughPoint(_) => (5, 10),
+            Self::PointAtReference(_) => (4, 6),
+            Self::Axis(_) => (2, 3),
+            Self::Point(_) | Self::AxisThroughPoints(_) => (3, 4),
+            _ => return None,
+        })
+    }
+}
+
+fn loft_version_pair(r: &crate::feature::sketch_loft::SketchLoftRecipe) -> (u32, u32) {
+    if r.has_profiles() {
+        return (90, 100);
+    }
+    let solid = matches!(r.output, SketchLoftOutput::Solid);
+    let src = match (r.placed.is_some(), r.center_line.is_some(), solid) {
+        (true, _, _) => 33,
+        (false, true, _) => 32,
+        (false, false, true) => 30,
+        (false, false, false) => 31,
+    };
+    let min = if r.takeoff.is_some() { 39 } else { src + 5 };
+    (src, min)
+}
+
+fn sweep_version_pair(v: u32) -> (u32, u32) {
+    match v {
+        7 => (29, 34),
+        6 => (28, 33),
+        5 => (27, 32),
+        4 => (26, 31),
+        3 => (25, 30),
+        2 => (24, 29),
+        _ => (23, 28),
+    }
+}
+
+fn prism_version_pair(r: &crate::feature::sketch_prism::SketchPrismRecipe) -> (u32, u32) {
+    if r.version == 5 {
+        (37, 43)
+    } else if r.version == 4 {
+        (36, 42)
+    } else if r.intersection_target.is_some() {
+        (35, 41)
+    } else if r.taper.is_some() {
+        (34, 40)
+    } else {
+        (11, 16)
+    }
+}
+
+fn freeform_version_pair(r: &crate::feature::freeform::FreeformRecipe) -> (u32, u32) {
+    if r.has_thicken() {
+        (86, 96)
+    } else if r.has_plane() {
+        (85, 95)
+    } else if r.has_quadball() {
+        (84, 94)
+    } else if r.has_torus() {
+        (83, 93)
+    } else if r.has_cylinder() {
+        (82, 92)
+    } else if r.has_sphere() {
+        (80, 90)
+    } else {
+        (77, 87)
     }
 }
