@@ -218,6 +218,8 @@
 
 ### Changed
 
+- Unified the live top-bar Command Search and Quick Access Toolbar pinning/KeyTips on `CommandCatalog` and `KeyboardRouter`, exposing add-in commands, aliases, and live shortcut badges while retiring legacy static command tables (#4449)
+- Added `cargo xtask gate-bdd-shard` for sharded Stage-3 `oblikovati-bdd` enforcement in CI and sharded cross-platform `ci-native` execution across all six supported targets (#4448)
 - **Breaking for add-ins:** changed `sketchIndex` and the indexes of work planes, axes, and points from internal numbers to positions in their lists, as the contract says (#4437)
 - **Breaking for add-ins:** read the numbers of `sketch.addEntity` in centimeters, as the contract says (#4426)
 - Upgraded `Oblikovati.API` to v0.172.0, and all packages to their newest usable versions. Removed four yanked packages (#4378)
