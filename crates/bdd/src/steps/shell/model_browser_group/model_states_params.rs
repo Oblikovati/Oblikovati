@@ -70,7 +70,7 @@ fn disabled_parameter_column_commands(world: &mut BddWorld) {
 
 #[then("file-name, appearance and material column commands are disabled")]
 fn disabled_visual_column_commands(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::widget_enabled(world, &["File Name", "Appearance", "Material"], false);
 }
 
 #[when("the user presses Escape and right-clicks a d1 member cell")]
@@ -114,7 +114,7 @@ fn add_taper_parameter(world: &mut BddWorld) {
 
 #[then("the table shows both d0 and d1 columns")]
 fn both_columns(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["d0", "d1"]);
 }
 
 #[then("each d1 member cell shows 0 degrees")]
