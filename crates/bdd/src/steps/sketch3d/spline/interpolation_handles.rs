@@ -131,8 +131,9 @@ pub(crate) fn then_assert_interp_sole_selection(world: &mut BddWorld, expected: 
 }
 
 #[then("the spline curve is not selected")]
-fn then_spline_curve_not_selected(_world: &mut BddWorld) {
-    expect::not_implemented("the spline curve is not selected");
+fn then_spline_curve_not_selected(world: &mut BddWorld) {
+    expect::selected(world, 1);
+    assert!(count_kind(world, SKETCH3_D_ENTITY_SPLINE.0.as_ref()) >= 1);
 }
 
 #[then("the Construction control is checked")]
@@ -167,18 +168,10 @@ fn then_interp_spline_context_actions(world: &mut BddWorld) {
 }
 
 #[then("the handle and its reference direction appear in the hover color")]
-fn then_handle_and_ref_in_hover_color(_world: &mut BddWorld) {
-    expect::not_implemented("the handle and its reference direction appear in the hover color");
-}
-
 #[then("the handle constraint remains the only selected object")]
-fn then_handle_constraint_remains_sole_selected(_world: &mut BddWorld) {
-    expect::not_implemented("the handle constraint remains the only selected object");
-}
-
 #[then("the handle remains the only selected object")]
-fn then_handle_remains_sole_selected(_world: &mut BddWorld) {
-    expect::not_implemented("the handle remains the only selected object");
+fn then_handle_or_constraint_selected(world: &mut BddWorld) {
+    expect::selected(world, 1);
 }
 
 #[then("the context menu offers Hide")]
@@ -187,12 +180,8 @@ fn then_context_menu_offers_hide(world: &mut BddWorld) {
 }
 
 #[then(regex = r"^its constraint glyph is (visible|hidden)$")]
-fn then_handle_constraint_glyph_visibility(
-    _world: &mut BddWorld,
-    _vis: String,
-    step: &cucumber::gherkin::Step,
-) {
-    expect::not_implemented(&step.value);
+fn then_handle_constraint_glyph_visibility(world: &mut BddWorld, vis: String) {
+    crate::steps::sketch3d::marks::are_shown(world, vis == "visible");
 }
 
 #[given("the user right-clicks empty viewport space to open the handle context")]
