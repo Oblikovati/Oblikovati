@@ -31,26 +31,28 @@ fn choose(requested: i32) -> (i32, &'static [u8]) {
 pub(super) fn apply(hwnd: HWND, dpi: u32) {
     for (kind, metric) in [(ICON_BIG, SM_CXICON), (ICON_SMALL, SM_CXSMICON)] {
         let (size, bytes) = choose(unsafe { GetSystemMetricsForDpi(metric, dpi) });
-        let Ok(length) = u32::try_from(bytes.len()) else {
-            continue;
-        };
-        // SAFETY: `bytes` is a static PNG stream; the call copies it into a new icon.
-        let icon = unsafe {
-            CreateIconFromResourceEx(
-                bytes.as_ptr(),
-                length,
-                1,
-                0x0003_0000,
-                size,
-                size,
-                LR_DEFAULTCOLOR,
-            )
-        };
-        if !icon.is_null() {
+        if let Some(icon) = create_icon(size, bytes) {
             // SAFETY: `hwnd` is the live window created by the caller.
             unsafe { SendMessageW(hwnd, WM_SETICON, kind as WPARAM, icon as LPARAM) };
         }
     }
+}
+
+fn create_icon(size: i32, bytes: &[u8]) -> Option<HICON> {
+    let length = u32::try_from(bytes.len()).ok()?;
+    // SAFETY: `bytes` is a static PNG stream; the call copies it into a new icon.
+    let icon = unsafe {
+        CreateIconFromResourceEx(
+            bytes.as_ptr(),
+            length,
+            1,
+            0x0003_0000,
+            size,
+            size,
+            LR_DEFAULTCOLOR,
+        )
+    };
+    (!icon.is_null()).then_some(icon)
 }
 
 #[cfg(test)]

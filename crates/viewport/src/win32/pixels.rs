@@ -19,16 +19,20 @@ impl WindowFrame {
                 rgba.len()
             ));
         }
-        let mut bgra = rgba.to_vec();
-        bgra.as_chunks_mut::<4>()
-            .0
-            .iter_mut()
-            .for_each(|p| p.swap(0, 2));
         Ok(Self {
             info: top_down_bitmap_info(width, height),
-            bgra,
+            bgra: rgba_to_bgra(rgba),
         })
     }
+}
+
+fn rgba_to_bgra(rgba: &[u8]) -> Vec<u8> {
+    let mut bgra = rgba.to_vec();
+    bgra.as_chunks_mut::<4>()
+        .0
+        .iter_mut()
+        .for_each(|p| p.swap(0, 2));
+    bgra
 }
 
 fn top_down_bitmap_info(width: i32, height: i32) -> BITMAPINFO {
@@ -47,7 +51,7 @@ pub(super) fn paint(hwnd: HWND, frame: Option<&WindowFrame>) {
     unsafe {
         let dc = BeginPaint(hwnd, &mut paint);
         match frame {
-            Some(frame) => paint_dib_frame(hwnd, dc, frame),
+            Some(frame) => paint_dib_frame(dc, client_size(hwnd), frame),
             None => {
                 FillRect(dc, &paint.rcPaint, GetStockObject(BLACK_BRUSH));
             }
@@ -56,26 +60,26 @@ pub(super) fn paint(hwnd: HWND, frame: Option<&WindowFrame>) {
     }
 }
 
-unsafe fn paint_dib_frame(
-    hwnd: HWND,
-    dc: windows_sys::Win32::Graphics::Gdi::HDC,
-    frame: &WindowFrame,
-) {
+unsafe fn client_size(hwnd: HWND) -> [i32; 2] {
     let mut client = RECT::default();
+    unsafe { GetClientRect(hwnd, &mut client) };
+    [client.right, client.bottom]
+}
+
+unsafe fn paint_dib_frame(dc: HDC, [w, h]: [i32; 2], f: &WindowFrame) {
     unsafe {
-        GetClientRect(hwnd, &mut client);
         StretchDIBits(
             dc,
             0,
             0,
-            client.right,
-            client.bottom,
+            w,
+            h,
             0,
             0,
-            frame.info.bmiHeader.biWidth,
-            -frame.info.bmiHeader.biHeight,
-            frame.bgra.as_ptr().cast(),
-            &frame.info,
+            f.info.bmiHeader.biWidth,
+            -f.info.bmiHeader.biHeight,
+            f.bgra.as_ptr().cast(),
+            &f.info,
             DIB_RGB_COLORS,
             SRCCOPY,
         );

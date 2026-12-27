@@ -215,7 +215,6 @@ impl NativeWindow {
 
     fn pump_appkit_events(&self, app: &NSApplication, limit: usize) -> Result<(), String> {
         let (ns_window, ns_view) = (ns_window_for(&self.cocoa)?, ns_view_for(&self.cocoa)?);
-        let win_num = ns_window.windowNumber();
         // SAFETY: NSDefaultRunLoopMode is an immutable AppKit constant string.
         let mode = unsafe { NSDefaultRunLoopMode };
         for _ in 0..limit {
@@ -228,14 +227,24 @@ impl NativeWindow {
             ) else {
                 break;
             };
-            let consumed = event.windowNumber() == win_num
-                && event_dispatch::dispatch_event(&self.events, &ns_window, &ns_view, &event);
-            if !consumed {
-                app.sendEvent(&event);
-            }
+            self.dispatch_or_forward(app, &ns_window, &ns_view, &event);
         }
         app.updateWindows();
         Ok(())
+    }
+
+    fn dispatch_or_forward(
+        &self,
+        app: &NSApplication,
+        ns_window: &NSWindow,
+        ns_view: &NSView,
+        event: &NSEvent,
+    ) {
+        let consumed = event.windowNumber() == ns_window.windowNumber()
+            && event_dispatch::dispatch_event(&self.events, ns_window, ns_view, event);
+        if !consumed {
+            app.sendEvent(event);
+        }
     }
 
     /// Wait until pending native events or the wake signal become ready.

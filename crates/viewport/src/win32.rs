@@ -106,14 +106,7 @@ impl NativeWindow {
             Action::Minimize => unsafe {
                 ShowWindow(self.hwnd, SW_MINIMIZE);
             },
-            Action::ToggleMaximize => unsafe {
-                let cmd = if IsZoomed(self.hwnd) != 0 {
-                    SW_RESTORE
-                } else {
-                    SW_MAXIMIZE
-                };
-                ShowWindow(self.hwnd, cmd);
-            },
+            Action::ToggleMaximize => frame::toggle_maximize(self.hwnd),
             Action::Move => unsafe {
                 windows_sys::Win32::UI::Input::KeyboardAndMouse::ReleaseCapture();
                 SendMessageW(self.hwnd, WM_NCLBUTTONDOWN, HTCAPTION as usize, 0);
@@ -315,22 +308,7 @@ fn create_raw_window(title: &str, width: i32, height: i32, style: u32) -> Result
     let instance = unsafe { GetModuleHandleW(ptr::null()) };
     register_class(instance, class)?;
     let r = window_rect(width, height, style)?;
-    let hwnd = unsafe {
-        CreateWindowExW(
-            0,
-            class,
-            title.as_ptr(),
-            style,
-            CW_USEDEFAULT,
-            CW_USEDEFAULT,
-            r.right - r.left,
-            r.bottom - r.top,
-            ptr::null_mut(),
-            ptr::null_mut(),
-            instance,
-            ptr::null(),
-        )
-    };
+    let hwnd = frame::create_window_ex((class, title.as_ptr(), style, &r, instance));
     if hwnd.is_null() {
         Err(win_error("create viewport window"))
     } else {
@@ -350,10 +328,31 @@ fn dispatch(
     {
         return Some(res);
     }
+    dispatch_window_message(events, hwnd, msg, wparam, lparam)
+}
+
+fn dispatch_window_message(
+    events: &WindowEvents,
+    hwnd: HWND,
+    msg: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+) -> Option<LRESULT> {
     match msg {
         WM_CLOSE => events.push(ViewportEvent::CloseRequested),
         WM_DPICHANGED => handle_dpi_changed(events, hwnd, lparam),
         WM_GETMINMAXINFO => return Some(handle_min_max_info(hwnd, lparam)),
+        WM_SIZE => handle_size(events, hwnd, wparam, lparam),
+        WM_SETFOCUS | WM_KILLFOCUS | WM_PAINT | WM_ERASEBKGND | WM_SHOWWINDOW => {
+            return dispatch_window_state(events, hwnd, msg);
+        }
+        _ => return input::dispatch(events, hwnd, msg, wparam, lparam),
+    }
+    Some(0)
+}
+
+fn dispatch_window_state(events: &WindowEvents, hwnd: HWND, msg: u32) -> Option<LRESULT> {
+    match msg {
         WM_SETFOCUS => events.push(ViewportEvent::Focus(true)),
         WM_KILLFOCUS => handle_kill_focus(events),
         WM_PAINT => pixels::paint(hwnd, events.frame.borrow().as_ref()),
@@ -362,8 +361,7 @@ fn dispatch(
             events.observe_mapping(hwnd);
             return None;
         }
-        WM_SIZE => handle_size(events, hwnd, wparam, lparam),
-        _ => return input::dispatch(events, hwnd, msg, wparam, lparam),
+        _ => return None,
     }
     Some(0)
 }
@@ -378,19 +376,7 @@ fn dispatch_custom_frame(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -
 }
 
 fn handle_dpi_changed(events: &WindowEvents, hwnd: HWND, lparam: LPARAM) {
-    if let Some(r) = unsafe { (lparam as *const RECT).as_ref() } {
-        unsafe {
-            SetWindowPos(
-                hwnd,
-                ptr::null_mut(),
-                r.left,
-                r.top,
-                r.right - r.left,
-                r.bottom - r.top,
-                SWP_NOZORDER | SWP_NOACTIVATE,
-            )
-        };
-    }
+    frame::apply_dpi_rect(hwnd, lparam);
     let mut client = RECT::default();
     if unsafe { GetClientRect(hwnd, &mut client) } != 0 && client.right > 0 && client.bottom > 0 {
         events.push(ViewportEvent::Resized([

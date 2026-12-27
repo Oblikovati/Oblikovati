@@ -33,22 +33,33 @@ fn dispatch_pointer(
 ) -> bool {
     let position = event_pixel_position(window, view, event);
     let modifiers = modifiers_of(event);
+    dispatch_pointer_kind(events, event, event_type, position, modifiers)
+}
+
+fn dispatch_pointer_kind(
+    events: &WindowEvents,
+    event: &NSEvent,
+    event_type: NSEventType,
+    position: [i32; 2],
+    modifiers: ViewportModifiers,
+) -> bool {
     if is_pointer_motion(event_type) {
-        events.push(ViewportEvent::Input(ViewportInput::Motion {
-            position,
-            modifiers,
-        }));
-        return true;
-    }
-    if let Some((button, pressed)) = pointer_button(event_type) {
+        push_motion(events, position, modifiers);
+    } else if let Some((button, pressed)) = pointer_button(event_type) {
         push_button(events, button, pressed, position, modifiers);
-        return true;
-    }
-    if event_type == NSEventType::ScrollWheel {
+    } else if event_type == NSEventType::ScrollWheel {
         push_scroll(events, event, position);
-        return true;
+    } else {
+        return false;
     }
-    false
+    true
+}
+
+fn push_motion(events: &WindowEvents, position: [i32; 2], modifiers: ViewportModifiers) {
+    events.push(ViewportEvent::Input(ViewportInput::Motion {
+        position,
+        modifiers,
+    }));
 }
 
 fn is_pointer_motion(event_type: NSEventType) -> bool {
@@ -138,7 +149,13 @@ fn push_key_and_text(
             modifiers,
         }));
     }
-    if pressed && let Some(chars) = event.characters() {
+    if pressed {
+        push_key_text(events, event, modifiers);
+    }
+}
+
+fn push_key_text(events: &WindowEvents, event: &NSEvent, modifiers: ViewportModifiers) {
+    if let Some(chars) = event.characters() {
         for ch in macos_text_chars(&chars.to_string(), modifiers) {
             events.push(ViewportEvent::Input(ViewportInput::Text(ch)));
         }
