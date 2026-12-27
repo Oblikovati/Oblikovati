@@ -10,6 +10,12 @@ use imgui::{Condition, Ui, WindowFlags};
 const WINDOW: &str = "##select-other-control";
 const LIST: &str = "##select-other-list";
 
+const SELECT_OTHER_FLAGS: WindowFlags = WindowFlags::NO_TITLE_BAR
+    .union(WindowFlags::NO_RESIZE)
+    .union(WindowFlags::NO_MOVE)
+    .union(WindowFlags::NO_SAVED_SETTINGS)
+    .union(WindowFlags::ALWAYS_AUTO_RESIZE);
+
 /// Draw the control while the host has more than one candidate.
 /// Example: `FrameStage` calls it when the document workspace is active.
 pub(crate) fn draw(
@@ -25,17 +31,15 @@ pub(crate) fn draw(
         return;
     };
     let middle = [(area.left + area.right) * 0.5, area.top + 24.0];
-    let flags = WindowFlags::NO_TITLE_BAR
-        | WindowFlags::NO_RESIZE
-        | WindowFlags::NO_MOVE
-        | WindowFlags::NO_SAVED_SETTINGS
-        | WindowFlags::ALWAYS_AUTO_RESIZE;
-    let window = ui.window(WINDOW).position(middle, Condition::Always);
-    window.position_pivot([0.5, 0.0]).flags(flags).build(|| {
-        let document = state.document.unwrap_or(0);
-        let choice = draw_choice(ui, other, active);
-        actions.extend(choice.map(|choice| GuiShellAction::BrowserChoice { document, choice }));
-    });
+    ui.window(WINDOW)
+        .position(middle, Condition::Always)
+        .position_pivot([0.5, 0.0])
+        .flags(SELECT_OTHER_FLAGS)
+        .build(|| {
+            let document = state.document.unwrap_or(0);
+            let choice = draw_choice(ui, other, active);
+            actions.extend(choice.map(|choice| GuiShellAction::BrowserChoice { document, choice }));
+        });
 }
 
 /// The button with the active candidate opens the list; X keeps the first pick.

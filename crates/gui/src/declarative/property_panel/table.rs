@@ -17,14 +17,9 @@ pub(super) fn draw_button_or_table(
 ) {
     match control {
         PanelControlSpec::Button { id, label, enabled } => {
-            let _disabled = ui.begin_disabled(!*enabled);
-            if ui.push_button(format!("{label}##btn-{id}")) {
-                events.push(PropertyPanelEvent::changed(id, PanelValue::Toggle(true)));
-            }
+            draw_button(ui, id, label, *enabled, events)
         }
-        PanelControlSpec::Note { text, .. } => {
-            ui.plain_text_wrapped(&*text);
-        }
+        PanelControlSpec::Note { text, .. } => ui.plain_text_wrapped(&*text),
         PanelControlSpec::Table {
             id,
             columns,
@@ -35,6 +30,19 @@ pub(super) fn draw_button_or_table(
     }
 }
 
+fn draw_button(
+    ui: &Ui,
+    id: &str,
+    label: &str,
+    enabled: bool,
+    events: &mut Vec<PropertyPanelEvent>,
+) {
+    let _disabled = ui.begin_disabled(!enabled);
+    if ui.push_button(format!("{label}##btn-{id}")) {
+        events.push(PropertyPanelEvent::changed(id, PanelValue::Toggle(true)));
+    }
+}
+
 fn draw_table(
     ui: &Ui,
     (id, columns): (&str, &[String]),
@@ -42,25 +50,32 @@ fn draw_table(
     actions: &[String],
     events: &mut Vec<PropertyPanelEvent>,
 ) {
-    let flags = TableFlags::BORDERS
-        | TableFlags::ROW_BG
-        | TableFlags::RESIZABLE
-        | TableFlags::SCROLL_X
-        | TableFlags::SCROLL_Y;
-    let row = ui.frame_height() + 2. * ui.clone_style().cell_padding[1];
-    // The last line has the horizontal scroll bar.
-    let size = [0., (rows.len().min(VISIBLE_ROWS) + 2) as f32 * row];
-    let (name, count) = (format!("##tbl-{id}"), columns.len().max(1));
-    let table = crate::widget_abi::begin_table_with_sizing(ui, &name, count, flags, size, 0.);
-    if table.is_none() {
+    let Some(_table) = begin_property_table(ui, id, columns.len(), rows.len()) else {
         return;
-    }
+    };
     ui.table_setup_scroll_freeze(1, 1);
     for column in columns {
         ui.table_setup_column(column);
     }
     ui.table_headers_row();
     draw_rows(ui, columns, rows, actions, events);
+}
+
+fn begin_property_table<'ui>(
+    ui: &'ui Ui,
+    id: &str,
+    column_count: usize,
+    row_count: usize,
+) -> Option<impl Drop + use<'ui>> {
+    let flags = TableFlags::BORDERS
+        | TableFlags::ROW_BG
+        | TableFlags::RESIZABLE
+        | TableFlags::SCROLL_X
+        | TableFlags::SCROLL_Y;
+    let row = ui.frame_height() + 2. * ui.clone_style().cell_padding[1];
+    let size = [0., (row_count.min(VISIBLE_ROWS) + 2) as f32 * row];
+    let (name, count) = (format!("##tbl-{id}"), column_count.max(1));
+    crate::widget_abi::begin_table_with_sizing(ui, &name, count, flags, size, 0.)
 }
 
 fn draw_rows(
@@ -93,21 +108,17 @@ fn draw_cell(
     events: &mut Vec<PropertyPanelEvent>,
 ) {
     ui.set_next_item_width(COLUMN_WIDTH);
-    match cell {
-        PanelControlSpec::TextInput { id, value, .. } => {
-            draw_text_cell(ui, (id, title), value, events);
-        }
-        PanelControlSpec::EnumChoice {
-            id,
-            options,
-            selected,
-            ..
-        } => {
-            if let Some(chosen) = draw_choice_cell(ui, (id, title), options, selected) {
-                events.push(PropertyPanelEvent::changed(id, PanelValue::Choice(chosen)));
-            }
-        }
-        _ => {}
+    if let PanelControlSpec::TextInput { id, value, .. } = cell {
+        draw_text_cell(ui, (id, title), value, events);
+    } else if let PanelControlSpec::EnumChoice {
+        id,
+        options,
+        selected,
+        ..
+    } = cell
+        && let Some(chosen) = draw_choice_cell(ui, (id, title), options, selected)
+    {
+        events.push(PropertyPanelEvent::changed(id, PanelValue::Choice(chosen)));
     }
 }
 
@@ -174,10 +185,8 @@ fn draw_row_menu(
     };
     for action in actions {
         if crate::accessibility::menu_item_enabled(ui, action, true) {
-            events.push(PropertyPanelEvent::changed(
-                row,
-                PanelValue::Choice(action.clone()),
-            ));
+            let val = PanelValue::Choice(action.clone());
+            events.push(PropertyPanelEvent::changed(row, val));
         }
     }
 }

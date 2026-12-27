@@ -32,19 +32,27 @@ pub(super) fn pinned_qat_entries(
     selection
         .added
         .iter()
-        .filter_map(|entry| match entry {
+        .filter_map(|e| match e {
             AddedEntry::Command(label) => resolve_catalog_command(catalog, label),
             AddedEntry::Separator => None,
         })
         .enumerate()
-        .map(|(idx, desc)| QatEntry {
-            command_id: desc.id.clone(),
-            display_name: desc.display_name.clone(),
-            icon_key: icon_key_for(desc),
-            key_tip: qat_key_tip_for_index(standard_count + idx),
-            enabled: desc.is_enabled_for(&state),
-        })
+        .map(|(i, desc)| to_qat_entry(desc, standard_count + i, &state))
         .collect()
+}
+
+fn to_qat_entry(
+    desc: &CommandDescriptor,
+    index: usize,
+    state: &oblikovati_command_core::CatalogState,
+) -> QatEntry {
+    QatEntry {
+        command_id: desc.id.clone(),
+        display_name: desc.display_name.clone(),
+        icon_key: icon_key_for(desc),
+        key_tip: qat_key_tip_for_index(index),
+        enabled: desc.is_enabled_for(state),
+    }
 }
 
 /// Render one pinned QAT command resolved dynamically from `CommandCatalog`.
@@ -65,16 +73,25 @@ pub(super) fn draw_pinned_command(
         return false;
     };
     let enabled = !state.transaction_open && desc.is_enabled_for(&catalog.catalog_state());
-    let caption = display_caption(label, desc);
-    let _disabled = ui.begin_disabled(!enabled);
-    let clicked = match crate::icons::action_glyphs::command_glyph(&desc.id) {
-        Some(glyph) => icons.compact_button(ui, caption, glyph),
-        None => ui.push_button(caption),
-    };
-    if clicked && enabled {
+    if draw_pinned_button(ui, icons, display_caption(label, desc), &desc.id, enabled) {
         actions.push(pinned_action(desc));
     }
     false
+}
+
+fn draw_pinned_button(
+    ui: &Ui,
+    icons: &crate::icons::GuiRibbonIcons,
+    caption: &str,
+    id: &str,
+    enabled: bool,
+) -> bool {
+    let _disabled = ui.begin_disabled(!enabled);
+    let clicked = match crate::icons::action_glyphs::command_glyph(id) {
+        Some(glyph) => icons.compact_button(ui, caption, glyph),
+        None => ui.push_button(caption),
+    };
+    clicked && enabled
 }
 
 /// Activate the `index`-th pinned QAT command via its numeric KeyTip.
@@ -93,12 +110,10 @@ pub(super) fn activate_pinned_tip(
         if extrude_can_start(state) {
             actions.push(GuiShellAction::OpenExtrude);
         }
-        return;
-    }
-    let Some(desc) = desc else {
-        return;
-    };
-    if !state.transaction_open && desc.is_enabled_for(&catalog.catalog_state()) {
+    } else if let Some(desc) = desc
+        && !state.transaction_open
+        && desc.is_enabled_for(&catalog.catalog_state())
+    {
         actions.push(pinned_action(desc));
     }
 }

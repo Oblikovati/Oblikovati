@@ -68,18 +68,22 @@ impl DeclarativeSoftwareUpdate {
         registry.register::<Self>(DECLARATIVE_SOFTWARE_UPDATE_TITLE, &self.open)
     }
 
+    /// Returns whether the software update window is currently open.
     pub fn is_open(&self) -> bool {
         self.open.is_open()
     }
 
+    /// Opens or closes the software update window.
     pub fn set_open(&mut self, open: bool) {
         self.open.set_open(open);
     }
 
+    /// Returns the current software update snapshot.
     pub fn snapshot(&self) -> &SoftwareUpdateSnapshot {
         &self.snapshot
     }
 
+    /// Replaces the current software update snapshot.
     pub fn set_snapshot(&mut self, snapshot: SoftwareUpdateSnapshot) {
         self.snapshot = snapshot;
     }

@@ -65,18 +65,10 @@ pub(super) fn bounds_editable(kind: ToleranceType) -> bool {
 pub(super) fn validate_band(band: &Tolerance) -> Result<(), String> {
     let fit = is_fit(band.type_);
     let annotations = !band.hole_tolerance.is_empty() || !band.shaft_tolerance.is_empty();
-    let inverted_allowed = band.type_ == TOLERANCE_LIMIT_LINEAR;
-    let bounds_valid = if fit || bounds_editable(band.type_) {
-        band.upper.is_finite()
-            && band.lower.is_finite()
-            && (inverted_allowed || band.upper >= band.lower)
-    } else {
-        band.upper == 0. && band.lower == 0.
-    };
     let symmetric = band.type_ != TOLERANCE_SYMMETRIC || band.lower == -band.upper;
     if kind_label(band.type_).is_some()
         && fit == annotations
-        && bounds_valid
+        && band_bounds_valid(band, fit)
         && symmetric
         && !band.hole_tolerance.contains('\0')
         && !band.shaft_tolerance.contains('\0')
@@ -86,6 +78,17 @@ pub(super) fn validate_band(band: &Tolerance) -> Result<(), String> {
     Err(format!(
         "GUI tolerance {band:?}: expected valid bounds and annotations for its format"
     ))
+}
+
+fn band_bounds_valid(band: &Tolerance, fit: bool) -> bool {
+    if fit || bounds_editable(band.type_) {
+        let inverted_allowed = band.type_ == TOLERANCE_LIMIT_LINEAR;
+        band.upper.is_finite()
+            && band.lower.is_finite()
+            && (inverted_allowed || band.upper >= band.lower)
+    } else {
+        band.upper == 0. && band.lower == 0.
+    }
 }
 
 pub(super) fn fit_band(
@@ -122,11 +125,16 @@ pub(super) fn model_label(
     if digits > 8 {
         return None;
     }
-    let nominal = seed.nominal;
-    let value = Quantity::new(
-        nominal.value + ToleranceFormat::tolerance_offset(band, selection),
-        nominal.dimension,
-    );
+    let offset = ToleranceFormat::tolerance_offset(band, selection);
+    let value = Quantity::new(seed.nominal.value + offset, seed.nominal.dimension);
+    format_quantity_label(seed, value, digits)
+}
+
+fn format_quantity_label(
+    seed: &GuiParameterEngineering,
+    value: Quantity,
+    digits: u8,
+) -> Option<String> {
     let formatted = seed.units.format_fixed_value(value, digits).ok()?;
     let unit = seed.units.preferred_name(value.dimension);
     Some(if unit.is_empty() {

@@ -136,23 +136,20 @@ impl HomeWorkspace {
     fn header_cell(&mut self, ui: &Ui, column: SortField, x: f32, layout: RecentListLayout) {
         ui.same_line_with_pos(x);
         let marked = self.sort.field == column;
-        let label = if marked {
-            format!("{} {}", column.label(), self.sort.mark())
-        } else {
-            column.label().to_owned()
+        let label = match marked {
+            true => format!("{} {}", column.label(), self.sort.mark()),
+            false => column.label().to_owned(),
         };
         let width = layout.width(column) - layout.spacing - layout.frame_padding;
         let shown = fit_recent_cell(&label, width, |text| ui.calc_text_size(text)[0]);
+        let ink = if marked {
+            ui.style_color(imgui::StyleColor::Text)
+        } else {
+            crate::theme::text_secondary(ui)
+        };
         let _bg = ui.push_style_color(imgui::StyleColor::Button, [0.; 4]);
         let _bw = ui.push_style_var(imgui::StyleVar::FrameBorderSize(0.));
-        let _ink = ui.push_style_color(
-            imgui::StyleColor::Text,
-            if marked {
-                ui.style_color(imgui::StyleColor::Text)
-            } else {
-                crate::theme::text_secondary(ui)
-            },
-        );
+        let _ink = ui.push_style_color(imgui::StyleColor::Text, ink);
         let _weight = crate::ui_scale::ui_medium_font(ui);
         if ui.push_button(format!("{shown}###header-{}", column.label())) {
             self.sort.choose(column);
@@ -255,10 +252,10 @@ impl HomeWorkspace {
     }
     /// The part of a name the applied search found, lit behind the name about to be drawn.
     fn mark_matching_text(&self, ui: &Ui, name: &str) {
-        if self.applied.is_empty() {
-            return;
-        }
-        let Some(start) = match_start(name, &self.applied) else {
+        let Some(start) = (!self.applied.is_empty())
+            .then(|| match_start(name, &self.applied))
+            .flatten()
+        else {
             return;
         };
         let (Some(before), Some(matched)) = (
@@ -268,27 +265,26 @@ impl HomeWorkspace {
             return;
         };
         let [x, y] = ui.cursor_screen_pos();
-        let padding = ui.clone_style().frame_padding;
-        let before = ui.calc_text_size(before)[0];
-        let width = ui.calc_text_size(matched)[0];
+        let pad = ui.clone_style().frame_padding;
+        let left = x + pad[0] + ui.calc_text_size(before)[0];
+        let right = left + ui.calc_text_size(matched)[0];
         let color = ui.style_color(imgui::StyleColor::TextSelectedBg);
-        let left = x + padding[0] + before;
-        ui.get_foreground_draw_list()
-            .add_rect(
-                [left, y + padding[1]],
-                [left + width, y + ui.frame_height() - padding[1]],
-                color,
-            )
-            .filled(true)
-            .build();
+        let list = ui.get_foreground_draw_list();
+        list.add_rect(
+            [left, y + pad[1]],
+            [right, y + ui.frame_height() - pad[1]],
+            color,
+        )
+        .filled(true)
+        .build();
     }
     fn row_menu(&mut self, ui: &Ui, row: &GuiRecentDocument, actions: &mut Vec<GuiShellAction>) {
-        let identity = format!("##actions-{}", row.path);
+        let id = format!("##actions-{}", row.path);
         if ui.push_button(format!("...##actions-button-{}", row.path)) {
-            ui.open_popup(&identity);
+            ui.open_popup(&id);
             self.menu_row = Some(row.path.clone());
         }
-        let Some(_menu) = ui.popup_menu(&identity) else {
+        let Some(_menu) = ui.popup_menu(&id) else {
             if self.menu_row.as_deref() == Some(&row.path) {
                 self.menu_row = None;
             }
@@ -297,12 +293,15 @@ impl HomeWorkspace {
         if self.checks.paths.is_empty() {
             self.single_row_items(ui, row, actions);
         } else {
-            if ui.menu_row("Open Selected") {
-                self.open_selected(actions);
-            }
-            if ui.menu_row("Remove Selected") {
-                self.remove_selected(actions);
-            }
+            self.multi_row_items(ui, actions);
+        }
+    }
+    fn multi_row_items(&mut self, ui: &Ui, actions: &mut Vec<GuiShellAction>) {
+        if ui.menu_row("Open Selected") {
+            self.open_selected(actions);
+        }
+        if ui.menu_row("Remove Selected") {
+            self.remove_selected(actions);
         }
     }
     /// The quick opening mode a kind offers; both are named but not yet carried out by Open.
@@ -333,12 +332,7 @@ impl HomeWorkspace {
         if ui.menu_row("Remove from Recent") {
             actions.push(remove_action(&row.path));
         }
-        for label in ["Open Containing Folder", "Explore Containing Folder"] {
-            ui.menu_row_config(label).enabled(false).build();
-            if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
-                ui.tip_text(NOT_AVAILABLE);
-            }
-        }
+        draw_unavailable_folder_items(ui);
         if ui.menu_row("Document Properties") {
             self.request_properties(&row.path);
         }
@@ -350,21 +344,20 @@ impl HomeWorkspace {
         rows: &[&GuiRecentDocument],
         actions: &mut Vec<GuiShellAction>,
     ) {
-        let (card_width, columns) = recent_card_grid(
+        let (card_w, cols) = recent_card_grid(
             ui.content_region_avail()[0],
             ui.clone_style().item_spacing[0],
         );
         let mut hovered = None;
         for (index, row) in rows.iter().enumerate() {
-            if index % columns != 0 {
+            if index % cols != 0 {
                 ui.same_line();
             }
-            ui.group(|| self.card(ui, row, card_width, actions));
+            ui.group(|| self.card(ui, row, card_w, actions));
             if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::RECT_ONLY) {
                 hovered = Some(row.path.clone());
             }
         }
-        // The control appears on the frame after the pointer arrives, so that frame must follow.
         self.hover_changed = hovered != self.hovered_card;
         self.hovered_card = hovered;
     }
@@ -433,6 +426,15 @@ fn recent_cards_wrap_at_the_available_width() {
     assert_eq!(recent_card_grid(367., 8.), (180., 1));
     assert_eq!(recent_card_grid(368., 8.), (180., 2));
     assert_eq!(recent_card_grid(140., 8.), (140., 1));
+}
+
+fn draw_unavailable_folder_items(ui: &Ui) {
+    for label in ["Open Containing Folder", "Explore Containing Folder"] {
+        ui.menu_row_config(label).enabled(false).build();
+        if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
+            ui.tip_text(NOT_AVAILABLE);
+        }
+    }
 }
 
 fn pin_control(ui: &Ui, row: &GuiRecentDocument, actions: &mut Vec<GuiShellAction>) {

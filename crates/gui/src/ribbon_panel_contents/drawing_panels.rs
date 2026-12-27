@@ -10,9 +10,9 @@ fn draw_entries(
     for (idx, &(label, cmd)) in entries.iter().enumerate() {
         let (pos, size) = icons.appearance.cell(idx);
         icons.cursor(ui, origin, pos);
-        let is_running = state.sheet_tool.command == Some(cmd);
+        let running = state.sheet_tool.command == Some(cmd);
         let lit = ui.style_color(imgui::StyleColor::ButtonActive);
-        let _highlight = is_running.then(|| ui.push_style_color(imgui::StyleColor::Button, lit));
+        let _hi = running.then(|| ui.push_style_color(imgui::StyleColor::Button, lit));
         icons.command_button(
             ui,
             label,
@@ -21,7 +21,7 @@ fn draw_entries(
             size,
             actions,
         );
-        if is_running {
+        if running {
             let role = crate::GuiAccessibleRole::Button;
             crate::accessibility::record_last_item_checked(ui, role, label, true, Some(true));
         }

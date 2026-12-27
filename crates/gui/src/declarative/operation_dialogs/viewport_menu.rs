@@ -114,13 +114,11 @@ impl ViewportMenuUi {
         let menu = usable_menu(state, look);
         let token = menu.map(|menu| menu.token);
         let is_new = token.is_some() && token != self.opened;
-        // A press that the window did not show yet would close the new menu.
         if is_new && crate::widget_abi::input_waits(ui) {
             return;
         }
         if self.opened.is_none() && token.is_none() {
-            self.is_shown = false;
-            return;
+            return self.is_shown = false;
         }
         self.show(ui, (state, look), (menu, is_new), actions);
         self.opened = token;
@@ -198,9 +196,9 @@ fn draw_popup(
     if shows_sectors(menu, look) {
         draw_sectors(ui, state, menu, look, actions);
     }
-    for row in &menu.rows {
-        draw_row(ui, state, row, actions);
-    }
+    menu.rows
+        .iter()
+        .for_each(|r| draw_row(ui, state, r, actions));
     true
 }
 
@@ -250,9 +248,8 @@ fn draw_grid(
             if column > 0 {
                 ui.same_line();
             }
-            let mut sectors = menu.sectors.iter();
-            match sectors.find(|sector| Some(sector.quadrant) == quadrant) {
-                Some(sector) => draw_sector(ui, state, &sector.row, (icons, style, size), actions),
+            match menu.sectors.iter().find(|s| Some(s.quadrant) == quadrant) {
+                Some(s) => draw_sector(ui, state, &s.row, (icons, style, size), actions),
                 None => ui.dummy(size),
             }
         }
@@ -277,8 +274,8 @@ fn draw_sector(
     actions: &mut Vec<GuiShellAction>,
 ) {
     let _disabled = ui.begin_disabled(!is_enabled(row, state));
-    let glyph = crate::icons::action_glyph(&row.action);
-    let glyph = glyph.filter(|_| style != MarkingMenuStyle::TextOnly);
+    let glyph =
+        crate::icons::action_glyph(&row.action).filter(|_| style != MarkingMenuStyle::TextOnly);
     let shows_text = style != MarkingMenuStyle::IconOnly;
     let pressed = match glyph {
         Some(glyph) => icons.cell_button(ui, &row.label, glyph, size, shows_text),

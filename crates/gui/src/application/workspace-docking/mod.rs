@@ -14,6 +14,7 @@ pub(crate) fn draw(
     band: f32,
     seed_asset_dock: bool,
 ) -> WorkspaceArea {
+    use crate::{application::workspace_layout::WorkspaceLayout, dockable_window::Window};
     let size = [
         (outer.right - outer.left).max(1.),
         (outer.bottom - outer.top).max(1.),
@@ -21,23 +22,17 @@ pub(crate) fn draw(
     let _padding = crate::widget_abi::window_padding(ui, [0., 0.]);
     crate::widget_abi::window_geometry(ui, [outer.left, outer.top], size, Condition::Always);
     let mut host_open = true;
-    <crate::application::workspace_layout::WorkspaceLayout as crate::dockable_window::Window>::window(
-        ui,
-        "##workspace-outer-host",
-        &mut host_open,
-    )
+    <WorkspaceLayout as Window>::window(ui, "##workspace-outer-host", &mut host_open)
         .flags(host_flags())
-        .build(|| draw_inner_workspace(ui, outer, size, layout, display, band, seed_asset_dock))
+        .build(|| draw_inner_workspace(ui, (outer, size), layout, (display, band), seed_asset_dock))
         .unwrap_or(outer)
 }
 
 fn draw_inner_workspace(
     ui: &Ui,
-    outer: WorkspaceArea,
-    size: [f32; 2],
+    (outer, size): (WorkspaceArea, [f32; 2]),
     layout: &mut crate::application::workspace_layout::WorkspaceLayout,
-    display: [f32; 2],
-    band: f32,
+    (display, band): ([f32; 2], f32),
     seed_asset_dock: bool,
 ) -> WorkspaceArea {
     let (bounds, span) = crate::widget_abi::outer_dockspace(
@@ -53,52 +48,35 @@ fn draw_inner_workspace(
     draw_inner_child(ui, outer, layout.document_area(display, band))
 }
 
-fn draw_inner_child(ui: &Ui, outer: WorkspaceArea, workspace: WorkspaceArea) -> WorkspaceArea {
-    let size = [
-        (workspace.right - workspace.left).max(1.),
-        (workspace.bottom - workspace.top).max(1.),
-    ];
-    crate::widget_abi::cursor_position(
-        ui,
-        [workspace.left - outer.left, workspace.top - outer.top],
-    );
-    let region = crate::widget_abi::child_region(
-        ui,
-        "##workspace-docking-host",
-        size,
-        0.,
-        WindowFlags::NO_BACKGROUND | WindowFlags::NO_SCROLLBAR | WindowFlags::NO_SCROLL_WITH_MOUSE,
-    );
+fn draw_inner_child(ui: &Ui, outer: WorkspaceArea, ws: WorkspaceArea) -> WorkspaceArea {
+    let size = [(ws.right - ws.left).max(1.), (ws.bottom - ws.top).max(1.)];
+    crate::widget_abi::cursor_position(ui, [ws.left - outer.left, ws.top - outer.top]);
+    let flags =
+        WindowFlags::NO_BACKGROUND | WindowFlags::NO_SCROLLBAR | WindowFlags::NO_SCROLL_WITH_MOUSE;
+    let region = crate::widget_abi::child_region(ui, "##workspace-docking-host", size, 0., flags);
     if !region.visible {
-        return workspace;
+        return ws;
     }
     crate::widget_abi::workspace_dockspace(ui, size)
-        .and_then(|bounds| contained_center(workspace, bounds))
-        .unwrap_or(workspace)
+        .and_then(|bounds| contained_center(ws, bounds))
+        .unwrap_or(ws)
 }
 
-fn contained_center(workspace: WorkspaceArea, bounds: [f32; 4]) -> Option<WorkspaceArea> {
+fn contained_center(ws: WorkspaceArea, bounds: [f32; 4]) -> Option<WorkspaceArea> {
     if !bounds.iter().all(|value| value.is_finite()) {
         return None;
     }
-
-    // ImGui snaps dock bounds to whole layout units at fractional display scales.
-    let [left, top, right, bottom] = bounds;
-    if left < workspace.left - 1.
-        || top < workspace.top - 1.
-        || right > workspace.right + 1.
-        || bottom > workspace.bottom + 1.
-    {
+    let [l, t, r, b] = bounds;
+    if l < ws.left - 1. || t < ws.top - 1. || r > ws.right + 1. || b > ws.bottom + 1. {
         return None;
     }
-    let left = left.max(workspace.left);
-    let top = top.max(workspace.top);
-    let right = right.min(workspace.right);
-    let bottom = bottom.min(workspace.bottom);
-    if left >= right || top >= bottom {
-        return None;
-    }
-    Some(WorkspaceArea {
+    let (left, top, right, bottom) = (
+        l.max(ws.left),
+        t.max(ws.top),
+        r.min(ws.right),
+        b.min(ws.bottom),
+    );
+    (left < right && top < bottom).then_some(WorkspaceArea {
         left,
         top,
         right,

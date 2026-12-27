@@ -67,6 +67,7 @@ impl DeclarativeQuickAccess {
         self.pinned_commands.len() != before
     }
 
+    /// Returns the ordered list of command IDs currently pinned to the Quick Access Toolbar.
     pub fn pinned_commands(&self) -> &[String] {
         &self.pinned_commands
     }
@@ -112,10 +113,9 @@ fn draw_qat_button(
     if idx > 0 {
         ui.same_line();
     }
-    let caption = if show_key_tips {
-        format!("[{}] {}##qat-{idx}", entry.key_tip, entry.display_name)
-    } else {
-        format!("{}##qat-{idx}", entry.display_name)
+    let caption = match show_key_tips {
+        true => format!("[{}] {}##qat-{idx}", entry.key_tip, entry.display_name),
+        false => format!("{}##qat-{idx}", entry.display_name),
     };
     let _dis = (!entry.enabled).then(|| ui.begin_disabled(true));
     if ui.small_push_button(&caption) && entry.enabled {
@@ -167,6 +167,7 @@ impl DeclarativeRibbon {
         collect_tab_groups(by_tab)
     }
 
+    /// Returns the name of the currently active ribbon tab, if one has been selected.
     pub fn active_tab(&self) -> Option<&str> {
         self.active_tab.as_deref()
     }
@@ -190,20 +191,23 @@ impl DeclarativeRibbon {
         if tabs.is_empty() {
             return;
         }
-        let fallback = tabs[0].tab.clone();
-        let active = self
-            .active_tab
-            .clone()
-            .filter(|name| tabs.iter().any(|t| &t.tab == name))
-            .unwrap_or(fallback);
-        self.active_tab = Some(active);
+        self.sync_active_tab(&tabs);
         let Some(_bar) = ui.tab_bar("##declarative-ribbon-tabs") else {
             return;
         };
-        let state = catalog.catalog_state();
-        let requested = self.pending_tab.take();
+        let (state, requested) = (catalog.catalog_state(), self.pending_tab.take());
         for tab in &tabs {
             self.draw_tab_item(ui, tab, requested.as_deref(), &state, events);
+        }
+    }
+
+    fn sync_active_tab(&mut self, tabs: &[RibbonTabGroup]) {
+        let keep = self
+            .active_tab
+            .as_deref()
+            .is_some_and(|n| tabs.iter().any(|t| t.tab == n));
+        if !keep {
+            self.active_tab = Some(tabs[0].tab.clone());
         }
     }
 

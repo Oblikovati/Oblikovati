@@ -67,6 +67,7 @@ pub(in super::super) struct RowHit {
     pub maximum: [f32; 2],
 }
 impl RowHit {
+    /// Captures hover and bounding-rectangle state for the most recently submitted file row.
     pub fn current(ui: &Ui, chosen: bool) -> Self {
         Self {
             chosen,

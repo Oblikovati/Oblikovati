@@ -30,8 +30,7 @@ pub(super) fn sketch_constraint_controls(
     actions: &mut Vec<GuiShellAction>,
 ) {
     if icons.appearance != crate::ribbon_command_layout::RibbonAppearance::Normal {
-        appearance_sketch::constrain(ui, origin, state, icons, actions);
-        return;
+        return appearance_sketch::constrain(ui, origin, state, icons, actions);
     }
     for (choice, position) in CONSTRAINT_CONTROLS {
         icons.cursor(ui, origin, position);
@@ -47,27 +46,35 @@ pub(super) fn sketch_constraint_controls(
             ui.tip_text(SMOOTH_TOOLTIP);
         }
     }
+    draw_constraint_dimension_buttons(ui, origin, state, icons, actions);
+    draw_show_constraints_toggle(ui, origin, state, icons, actions);
+}
+
+fn draw_constraint_dimension_buttons(
+    ui: &Ui,
+    origin: [f32; 2],
+    state: &GuiCommandState,
+    icons: &crate::icons::GuiRibbonIcons,
+    actions: &mut Vec<GuiShellAction>,
+) {
     icons.cursor(ui, origin, [116., 0.]);
-    icons.command_button(
-        ui,
-        "Dimension",
-        GuiShellAction::Dimension(crate::GuiDimensionAction::Start),
-        state,
-        [108., 20.],
-        actions,
-    );
+    let dim = GuiShellAction::Dimension(crate::GuiDimensionAction::Start);
+    icons.command_button(ui, "Dimension", dim, state, [108., 20.], actions);
     icons.cursor(ui, origin, [116., 22.]);
-    icons.command_button(
-        ui,
-        "Auto Dimension",
-        GuiShellAction::Command("Sketch.AutoDimension"),
-        state,
-        [108., 20.],
-        actions,
-    );
+    let auto = GuiShellAction::Command("Sketch.AutoDimension");
+    icons.command_button(ui, "Auto Dimension", auto, state, [108., 20.], actions);
+}
+
+fn draw_show_constraints_toggle(
+    ui: &Ui,
+    origin: [f32; 2],
+    state: &GuiCommandState,
+    icons: &crate::icons::GuiRibbonIcons,
+    actions: &mut Vec<GuiShellAction>,
+) {
     icons.cursor(ui, origin, [464., 44.]);
-    let show_action = GuiShellAction::Command("Sketch.ShowConstraints");
-    crate::chrome::command_control(ui, "Show Constraints", show_action, state, actions, || {
+    let show = GuiShellAction::Command("Sketch.ShowConstraints");
+    crate::chrome::command_control(ui, "Show Constraints", show, state, actions, || {
         crate::widget_abi::toggle_button(
             ui,
             "Show Constraints",
@@ -79,6 +86,7 @@ pub(super) fn sketch_constraint_controls(
         ui.tip_text("Show Constraints\nShow or hide the marks of all constraints. F8 shows them, and F9 hides them.");
     }
 }
+
 pub(super) fn sketch_create_controls(
     ui: &Ui,
     origin: [f32; 2],
@@ -87,21 +95,35 @@ pub(super) fn sketch_create_controls(
     actions: &mut Vec<GuiShellAction>,
 ) {
     if icons.appearance != crate::ribbon_command_layout::RibbonAppearance::Normal {
-        appearance_sketch::create(ui, origin, state, icons, actions);
-        return;
+        return appearance_sketch::create(ui, origin, state, icons, actions);
     }
+    draw_primary_sketch_tools(ui, origin, state, icons, actions);
+    draw_extra_sketch_flyouts(ui, origin, state, icons, actions);
+    draw_sketch_create_tail(ui, origin, state, icons, actions);
+}
+
+fn draw_primary_sketch_tools(
+    ui: &Ui,
+    origin: [f32; 2],
+    state: &GuiCommandState,
+    icons: &crate::icons::GuiRibbonIcons,
+    actions: &mut Vec<GuiShellAction>,
+) {
     crate::widget_abi::cursor_position(ui, origin);
-    let rectangle = crate::GuiSketchTool::Rectangle;
+    let rect = crate::GuiSketchTool::Rectangle;
+    let single = icons.appearance.single_cell();
     icons.command_button(
         ui,
-        rectangle.label(),
-        GuiShellAction::PlaceSketchTool(rectangle),
+        rect.label(),
+        GuiShellAction::PlaceSketchTool(rect),
         state,
-        icons.appearance.single_cell(),
+        single,
         actions,
     );
-    let secondary = crate::sketch_tools::SECONDARY_SKETCH_TOOLS;
-    for (index, tool) in secondary.into_iter().enumerate() {
+    for (index, tool) in crate::sketch_tools::SECONDARY_SKETCH_TOOLS
+        .into_iter()
+        .enumerate()
+    {
         icons.cursor(
             ui,
             origin,
@@ -109,60 +131,43 @@ pub(super) fn sketch_create_controls(
         );
         crate::sketch_flyouts::sketch_tool_flyout_button(ui, state, actions, tool, icons);
     }
-    icons.cursor(ui, origin, [356., 0.]);
-    crate::sketch_flyouts::sketch_tool_flyout_button(
-        ui,
-        state,
-        actions,
-        crate::GuiSketchTool::Fillet,
-        icons,
-    );
-    icons.cursor(ui, origin, [356., 22.]);
-    crate::sketch_flyouts::sketch_tool_flyout_button(
-        ui,
-        state,
-        actions,
-        crate::GuiSketchTool::Text,
-        icons,
-    );
-    icons.cursor(ui, origin, [356., 44.]);
-    crate::sketch_flyouts::sketch_tool_flyout_button(
-        ui,
-        state,
-        actions,
-        crate::GuiSketchTool::Line,
-        icons,
-    );
+}
+
+fn draw_extra_sketch_flyouts(
+    ui: &Ui,
+    origin: [f32; 2],
+    state: &GuiCommandState,
+    icons: &crate::icons::GuiRibbonIcons,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    use crate::GuiSketchTool as Tool;
+    for (y, tool) in [(0., Tool::Fillet), (22., Tool::Text), (44., Tool::Line)] {
+        icons.cursor(ui, origin, [356., y]);
+        crate::sketch_flyouts::sketch_tool_flyout_button(ui, state, actions, tool, icons);
+    }
+}
+
+fn draw_sketch_create_tail(
+    ui: &Ui,
+    origin: [f32; 2],
+    state: &GuiCommandState,
+    icons: &crate::icons::GuiRibbonIcons,
+    actions: &mut Vec<GuiShellAction>,
+) {
     icons.cursor(ui, origin, [472., 0.]);
-    icons.command_button(
-        ui,
-        "Project Geometry",
-        GuiShellAction::Command("Sketch.ProjectGeometry"),
-        state,
-        [150., 20.],
-        actions,
-    );
+    let proj = GuiShellAction::Command("Sketch.ProjectGeometry");
+    icons.command_button(ui, "Project Geometry", proj, state, [150., 20.], actions);
     icons.cursor(ui, origin, [472., 22.]);
-    icons.command_button(
-        ui,
-        "Polygon",
-        GuiShellAction::PlaceSketchTool(crate::GuiSketchTool::Polygon),
-        state,
-        [108., 20.],
-        actions,
-    );
+    let poly = GuiShellAction::PlaceSketchTool(crate::GuiSketchTool::Polygon);
+    icons.command_button(ui, "Polygon", poly, state, [108., 20.], actions);
     if ui.is_item_hovered() {
         ui.tip_text("Create a regular polygon (3 to 120 sides).");
     }
     icons.cursor(ui, origin, [472., 44.]);
-    crate::sketch_flyouts::sketch_tool_flyout_button(
-        ui,
-        state,
-        actions,
-        crate::GuiSketchTool::SlotCenterToCenter,
-        icons,
-    );
+    let slot = crate::GuiSketchTool::SlotCenterToCenter;
+    crate::sketch_flyouts::sketch_tool_flyout_button(ui, state, actions, slot, icons);
 }
+
 pub(super) fn draw_start_sketch_split(
     ui: &Ui,
     state: &GuiCommandState,
@@ -171,12 +176,13 @@ pub(super) fn draw_start_sketch_split(
     actions: &mut Vec<GuiShellAction>,
 ) {
     let host = icons.appearance.single_cell();
+    let size = crate::ribbon_split::primary_size(host);
     icons.command_button(
         ui,
         "Start 2D Sketch",
         GuiShellAction::ChooseSketchPlane,
         state,
-        crate::ribbon_split::primary_size(host),
+        size,
         actions,
     );
     if sketch_tip {
@@ -185,6 +191,10 @@ pub(super) fn draw_start_sketch_split(
     if crate::ribbon_split::trigger(ui, icons, "##sketch-variants", host[1]) {
         ui.open_popup("##sketch-variant-menu");
     }
+    draw_start_sketch_popup(ui, state, actions);
+}
+
+fn draw_start_sketch_popup(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
     let Some(_popup) = ui.popup_menu("##sketch-variant-menu") else {
         return;
     };
@@ -193,11 +203,10 @@ pub(super) fn draw_start_sketch_split(
         ("Start 3D Sketch", GuiShellAction::Command("Sketch3D.Start")),
     ];
     for (label, action) in items {
-        let disabled = ui.begin_disabled(!action.dispatchable(state));
+        let _disabled = ui.begin_disabled(!action.dispatchable(state));
         if crate::widget_abi::button(ui, label, [150., 24.]) {
             actions.push(action);
             ui.close_current_popup();
         }
-        drop(disabled);
     }
 }

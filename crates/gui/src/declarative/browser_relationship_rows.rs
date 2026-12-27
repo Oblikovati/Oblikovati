@@ -27,25 +27,23 @@ impl ComponentRows<'_> {
 
     fn relationship(&self, row: &GuiBrowserRelationship, actions: &mut Vec<GuiShellAction>) {
         let color = self.ui.style_color(StyleColor::TextDisabled);
-        let faded = row.suppressed || !row.healthy;
-        let style = faded.then(|| self.ui.push_style_color(StyleColor::Text, color));
-        let node = self.ui.tree_node_config(shown_text(row));
-        drop(node.leaf(true).push());
+        let style = (row.suppressed || !row.healthy)
+            .then(|| self.ui.push_style_color(StyleColor::Text, color));
+        drop(self.ui.tree_node_config(shown_text(row)).leaf(true).push());
         drop(style);
+        let role = GuiAccessibleRole::TreeItem;
         crate::declarative::accessible_values::record_last_value(
             self.ui,
-            GuiAccessibleRole::TreeItem,
+            role,
             &row.name,
             &shown_value(row),
             !row.suppressed,
         );
-        let is_double = self.ui.is_mouse_double_clicked(MouseButton::Left);
-        if self.ui.is_item_hovered() && is_double {
+        if self.ui.is_item_hovered() && self.ui.is_mouse_double_clicked(MouseButton::Left) {
             actions.push(self.relationship_action(row, GuiRelationshipChoice::Edit));
         }
         self.relationship_menu(row, actions);
         if row.shown {
-            // The mark tells which relationship has its glyph in the view.
             self.ui.same_line();
             self.ui.plain_text("[V]");
         }
@@ -109,23 +107,25 @@ fn switch(
 /// The rows that a constraint and a joint have.
 fn change_entries(row: &GuiBrowserRelationship, can_change: bool) -> Vec<MenuEntry> {
     use GuiRelationshipChoice::{Drive, Edit, Modify, OtherHalf, Repeat, Show, Suppress};
-    let (suppressed, shown, other) = (row.suppressed, row.shown, row.other_half);
+    let (sup, shown, other) = (row.suppressed, row.shown, row.other_half);
     let mut entries = vec![entry("Edit", can_change, Edit)];
-    // A joint without a motion has no Drive at all.
     if row.drives || row.guards.is_none() {
-        let can_drive = can_change && !suppressed && row.drives;
-        entries.push(entry("Drive", can_drive, Drive));
+        entries.push(entry("Drive", can_change && !sup && row.drives, Drive));
     }
-    let repeat = match row.guards {
-        Some(_) => "Repeat Joint",
-        None => "Repeat Constraint",
+    let repeat = if row.guards.is_some() {
+        "Repeat Joint"
+    } else {
+        "Repeat Constraint"
     };
-    let half = OtherHalf(other.unwrap_or_default());
     entries.extend([
         entry("Modify", can_change && row.moves, Modify),
-        switch("Suppress", suppressed, can_change, Suppress(!suppressed)),
+        switch("Suppress", sup, can_change, Suppress(!sup)),
         switch("Visibility", shown, can_change, Show(!shown)),
-        entry("Other Half", other.is_some(), half),
+        entry(
+            "Other Half",
+            other.is_some(),
+            OtherHalf(other.unwrap_or_default()),
+        ),
         entry(repeat, can_change, Repeat),
     ]);
     entries

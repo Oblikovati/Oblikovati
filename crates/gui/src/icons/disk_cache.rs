@@ -99,30 +99,36 @@ pub(super) fn save_to_dir(dir: &Path, filename: &str, bank: &CachedBank) {
 
 pub(crate) fn catalog_hash() -> u64 {
     static HASH: OnceLock<u64> = OnceLock::new();
-    *HASH.get_or_init(|| {
-        let mut hash = FNV_OFFSET;
-        hash = fnv1a_update(hash, MAGIC);
-        hash = fnv1a_update(hash, &(GLYPHS.len() as u64).to_le_bytes());
-        for glyph in GLYPHS {
-            hash = fnv1a_update(hash, glyph.name().as_bytes());
-            hash = fnv1a_update(hash, &[0]);
-            hash = fnv1a_update(hash, glyph.source());
-            hash = fnv1a_update(hash, &[1]);
-            for light in [false, true] {
-                if let Some(svg) = identity_sources::source(*glyph, light) {
-                    hash = fnv1a_update(hash, svg.as_bytes());
-                }
-                hash = fnv1a_update(hash, &[2]);
-            }
+    *HASH.get_or_init(compute_catalog_hash)
+}
+
+fn compute_catalog_hash() -> u64 {
+    let mut hash = fnv1a_update(FNV_OFFSET, MAGIC);
+    hash = fnv1a_update(hash, &(GLYPHS.len() as u64).to_le_bytes());
+    for glyph in GLYPHS {
+        hash = hash_glyph(hash, *glyph);
+    }
+    for (token, colors) in identity_paints::PAINTS {
+        hash = fnv1a_update(hash, token.as_bytes());
+        for color in colors {
+            hash = fnv1a_update(hash, color.as_bytes());
         }
-        for (token, colors) in identity_paints::PAINTS {
-            hash = fnv1a_update(hash, token.as_bytes());
-            for color in colors {
-                hash = fnv1a_update(hash, color.as_bytes());
-            }
+    }
+    hash
+}
+
+fn hash_glyph(mut hash: u64, glyph: IconGlyph) -> u64 {
+    hash = fnv1a_update(hash, glyph.name().as_bytes());
+    hash = fnv1a_update(hash, &[0]);
+    hash = fnv1a_update(hash, glyph.source());
+    hash = fnv1a_update(hash, &[1]);
+    for light in [false, true] {
+        if let Some(svg) = identity_sources::source(glyph, light) {
+            hash = fnv1a_update(hash, svg.as_bytes());
         }
-        hash
-    })
+        hash = fnv1a_update(hash, &[2]);
+    }
+    hash
 }
 
 fn fnv1a_update(mut hash: u64, bytes: &[u8]) -> u64 {
@@ -136,25 +142,33 @@ fn fnv1a_update(mut hash: u64, bytes: &[u8]) -> u64 {
 pub(crate) fn encode(bank: &CachedBank) -> Vec<u8> {
     let mut out = Vec::with_capacity(2 * 1024 * 1024);
     out.extend_from_slice(MAGIC);
-    out.extend_from_slice(&(bank.images.len() as u32).to_le_bytes());
-    for atlas in &bank.images {
+    encode_images(&mut out, &bank.images);
+    encode_masks(&mut out, &bank.masks);
+    let checksum = fnv1a_update(FNV_OFFSET, &out);
+    out.extend_from_slice(&checksum.to_le_bytes());
+    out
+}
+
+fn encode_images(out: &mut Vec<u8>, images: &[GuiAtlas]) {
+    out.extend_from_slice(&(images.len() as u32).to_le_bytes());
+    for atlas in images {
         out.extend_from_slice(&atlas.extent[0].to_le_bytes());
         out.extend_from_slice(&atlas.extent[1].to_le_bytes());
         for pixel in atlas.rgba.iter() {
             out.extend_from_slice(pixel);
         }
     }
-    out.extend_from_slice(&(bank.masks.len() as u32).to_le_bytes());
-    for (glyph, edge, mask) in &bank.masks {
+}
+
+fn encode_masks(out: &mut Vec<u8>, masks: &[(IconGlyph, u32, Arc<IconRoleMasks>)]) {
+    out.extend_from_slice(&(masks.len() as u32).to_le_bytes());
+    for (glyph, edge, mask) in masks {
         out.extend_from_slice(&(glyph.index() as u32).to_le_bytes());
         out.extend_from_slice(&edge.to_le_bytes());
         for plane in &mask.cover {
             out.extend_from_slice(plane);
         }
     }
-    let checksum = fnv1a_update(FNV_OFFSET, &out);
-    out.extend_from_slice(&checksum.to_le_bytes());
-    out
 }
 
 pub(crate) fn decode(bytes: &[u8]) -> Option<CachedBank> {
@@ -162,35 +176,41 @@ pub(crate) fn decode(bytes: &[u8]) -> Option<CachedBank> {
         return None;
     }
     let (payload, trailer) = bytes.split_at(bytes.len() - 8);
-    let expected = u64::from_le_bytes(trailer.try_into().ok()?);
-    if fnv1a_update(FNV_OFFSET, payload) != expected {
+    if fnv1a_update(FNV_OFFSET, payload) != u64::from_le_bytes(trailer.try_into().ok()?) {
         return None;
     }
     let mut reader = SliceReader::new(&payload[MAGIC.len()..]);
-    let image_count = reader.read_u32()? as usize;
-    if image_count != GLYPHS.len() * 2 {
+    let images = decode_images(&mut reader)?;
+    let masks = decode_masks(&mut reader)?;
+    reader.is_empty().then_some(CachedBank { images, masks })
+}
+
+fn decode_images(reader: &mut SliceReader<'_>) -> Option<Vec<GuiAtlas>> {
+    let count = reader.read_u32()? as usize;
+    if count != GLYPHS.len() * 2 {
         return None;
     }
-    let mut images = Vec::with_capacity(image_count);
-    for _ in 0..image_count {
-        let width = reader.read_u32()?;
-        let height = reader.read_u32()?;
-        if !(1..=MAX_DIMENSION).contains(&width) || !(1..=MAX_DIMENSION).contains(&height) {
-            return None;
-        }
-        let pixel_count = (width as usize).checked_mul(height as usize)?;
-        let raw = reader.read_bytes(pixel_count.checked_mul(4)?)?;
-        let rgba: Vec<[u8; 4]> = raw.as_chunks::<4>().0.to_vec();
-        images.push(GuiAtlas {
-            extent: [width, height],
-            rgba: Arc::new(rgba),
-        });
+    (0..count).map(|_| decode_one_image(reader)).collect()
+}
+
+fn decode_one_image(reader: &mut SliceReader<'_>) -> Option<GuiAtlas> {
+    let (width, height) = (reader.read_u32()?, reader.read_u32()?);
+    if !(1..=MAX_DIMENSION).contains(&width) || !(1..=MAX_DIMENSION).contains(&height) {
+        return None;
     }
+    let pixels = (width as usize).checked_mul(height as usize)?;
+    let raw = reader.read_bytes(pixels.checked_mul(4)?)?;
+    Some(GuiAtlas {
+        extent: [width, height],
+        rgba: Arc::new(raw.as_chunks::<4>().0.to_vec()),
+    })
+}
+
+fn decode_masks(reader: &mut SliceReader<'_>) -> Option<Vec<(IconGlyph, u32, Arc<IconRoleMasks>)>> {
     let mask_count = reader.read_u32()? as usize;
     let mut masks = Vec::with_capacity(mask_count);
     for _ in 0..mask_count {
-        let glyph_index = reader.read_u32()? as usize;
-        let glyph = *GLYPHS.get(glyph_index)?;
+        let glyph = *GLYPHS.get(reader.read_u32()? as usize)?;
         let edge = reader.read_u32()?;
         if !(1..=512).contains(&edge) {
             return None;
@@ -202,10 +222,7 @@ pub(crate) fn decode(bytes: &[u8]) -> Option<CachedBank> {
         }
         masks.push((glyph, edge, Arc::new(IconRoleMasks { edge, cover })));
     }
-    if !reader.is_empty() {
-        return None;
-    }
-    Some(CachedBank { images, masks })
+    Some(masks)
 }
 
 struct SliceReader<'a> {

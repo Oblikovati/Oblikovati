@@ -43,19 +43,16 @@ pub struct GuiParameterLinkEdit {
 impl GuiParameterLinkEdit {
     /// Check the owned source selection before a link command; example: `edit.validate()?`.
     pub fn validate(&self) -> Result<(), String> {
-        if self.document == 0
-            || self.source_document == 0
-            || self.document == self.source_document
-            || self.request == 0
-        {
+        let valid_docs = self.document != 0
+            && self.source_document != 0
+            && self.document != self.source_document
+            && self.request != 0;
+        if !valid_docs {
             return Err(format!(
                 "GUI link edit {self:?}: expected distinct nonzero document identities and a positive request"
             ));
         }
-        let unique = self
-            .linked
-            .iter()
-            .collect::<std::collections::BTreeSet<_>>();
+        let unique: std::collections::BTreeSet<_> = self.linked.iter().collect();
         if unique.len() != self.linked.len() {
             return Err(format!(
                 "GUI link edit {:?}: expected unique source parameter identities",
@@ -136,56 +133,57 @@ pub enum GuiParameterGroupAction {
         parameter: u64,
     },
 }
+type GroupActionParts<'a> = (u64, &'a str, Option<&'a str>, Option<&'a str>);
+
 impl GuiParameterGroupAction {
     /// Reject malformed names before they reach the document owner; example: `action.validate()?`.
     pub fn validate(&self) -> Result<(), String> {
-        let (document, key, display, client) = match self {
-            Self::Create {
-                document,
-                internal_name,
-                display_name,
-                client_id,
-            } => (
-                *document,
-                internal_name,
-                Some(display_name),
-                Some(client_id),
-            ),
-            Self::Rename {
-                document,
-                internal_name,
-                display_name,
-            } => (*document, internal_name, Some(display_name), None),
-            Self::Delete {
-                document,
-                internal_name,
-                ..
-            } => (*document, internal_name, None, None),
-            Self::RemoveMember {
-                document,
-                internal_name,
-                parameter,
-            } => {
-                if *parameter == 0 {
-                    return Err(format!(
-                        "GUI parameter group action {self:?}: expected a nonzero member identity"
-                    ));
-                }
-                (*document, internal_name, None, None)
-            }
-        };
-        if document == 0
+        let (document, key, display, client) = self.validation_parts()?;
+        let bad = document == 0
             || key.is_empty()
             || key.contains('\0')
-            || display.is_some_and(|value| value.is_empty() || value.contains('\0'))
-            || client.is_some_and(|value| value.contains('\0'))
-        {
+            || display.is_some_and(|v| v.is_empty() || v.contains('\0'))
+            || client.is_some_and(|v| v.contains('\0'));
+        if bad {
             return Err(format!(
                 "GUI parameter group action {self:?}: expected a nonzero document, nonempty NUL-free key and valid presentation text"
             ));
         }
         Ok(())
     }
+    fn validation_parts(&self) -> Result<GroupActionParts<'_>, String> {
+        Ok(match self {
+            Self::Create {
+                document: d,
+                internal_name: k,
+                display_name: n,
+                client_id: c,
+            } => (*d, k, Some(n), Some(c)),
+            Self::Rename {
+                document: d,
+                internal_name: k,
+                display_name: n,
+            } => (*d, k, Some(n), None),
+            Self::Delete {
+                document: d,
+                internal_name: k,
+                ..
+            } => (*d, k, None, None),
+            Self::RemoveMember {
+                document: d,
+                internal_name: k,
+                parameter: p,
+            } => {
+                if *p == 0 {
+                    return Err(format!(
+                        "GUI parameter group action {self:?}: expected a nonzero member identity"
+                    ));
+                }
+                (*d, k, None, None)
+            }
+        })
+    }
+    /// Returns the target document identifier for this parameter group action.
     pub fn document(&self) -> u64 {
         match self {
             Self::Create { document, .. }
@@ -286,34 +284,21 @@ impl ParameterPanel {
     pub(crate) fn acknowledge_action(
         &mut self,
         action: &GuiParameterAction,
-        result: Result<(), String>,
+        res: Result<(), String>,
     ) {
         match action {
-            GuiParameterAction::Group(edit) => {
-                self.group.acknowledge(edit, result);
-            }
-            GuiParameterAction::Tolerance(edit) => {
-                self.tolerance.acknowledge(edit, result);
-            }
-            GuiParameterAction::Choices(edit) => {
-                self.value_list.acknowledge(edit, result);
-            }
-            GuiParameterAction::Add(creation) => {
-                self.creation.acknowledge(creation, result);
-            }
-            GuiParameterAction::Link(edit) => self.link_picker.acknowledge(edit, result),
-            GuiParameterAction::Text(edit) => {
-                self.acknowledge(edit, result);
-            }
-            GuiParameterAction::GroupManagement(edit) => {
-                if let Some(issue) = self.group_manager.acknowledge(edit, result) {
+            GuiParameterAction::Group(e) => _ = self.group.acknowledge(e, res),
+            GuiParameterAction::Tolerance(e) => _ = self.tolerance.acknowledge(e, res),
+            GuiParameterAction::Choices(e) => _ = self.value_list.acknowledge(e, res),
+            GuiParameterAction::Add(c) => _ = self.creation.acknowledge(c, res),
+            GuiParameterAction::Link(e) => self.link_picker.acknowledge(e, res),
+            GuiParameterAction::Text(e) => _ = self.acknowledge(e, res),
+            GuiParameterAction::GroupManagement(e) => {
+                if let Some(issue) = self.group_manager.acknowledge(e, res) {
                     self.issue = Some(issue);
                 }
             }
-            GuiParameterAction::Toggle { .. }
-            | GuiParameterAction::Row { .. }
-            | GuiParameterAction::DeleteLinkedTable { .. }
-            | GuiParameterAction::ExportXml { .. } => self.issue = result.err(),
+            _ => self.issue = res.err(),
         }
     }
     pub(crate) fn draw(&mut self, ui: &Ui) -> Vec<GuiParameterAction> {
@@ -322,10 +307,19 @@ impl ParameterPanel {
             self.tolerance.draw(ui, &mut actions);
             return actions;
         }
+        self.draw_main_window(ui, &mut actions);
+        self.consume_editor_actions(&mut actions);
+        self.value_list.draw(ui, &mut actions);
+        self.tolerance.draw(ui, &mut actions);
+        self.group.draw(ui, &mut actions);
+        self.link_picker
+            .draw(ui, self.snapshot.as_ref(), &mut actions);
+        actions
+    }
+    fn draw_main_window(&mut self, ui: &Ui, actions: &mut Vec<GuiParameterAction>) {
         let mut open = self.open.is_open();
         crate::widget_abi::window_size(ui, [1020., 560.], Condition::FirstUseEver);
-        Self::dockable_window(ui, "Parameters", &mut open)
-            .build(|| self.draw_body(ui, &mut actions));
+        Self::dockable_window(ui, "Parameters", &mut open).build(|| self.draw_body(ui, actions));
         if ui.is_key_pressed_no_repeat(imgui::Key::F2) {
             self.pan_status_active = true;
         }
@@ -336,13 +330,6 @@ impl ParameterPanel {
             self.open.set_open(false);
             self.pan_status_active = false;
         }
-        self.consume_editor_actions(&mut actions);
-        self.value_list.draw(ui, &mut actions);
-        self.tolerance.draw(ui, &mut actions);
-        self.group.draw(ui, &mut actions);
-        self.link_picker
-            .draw(ui, self.snapshot.as_ref(), &mut actions);
-        actions
     }
     fn consume_editor_actions(&mut self, actions: &mut Vec<GuiParameterAction>) {
         actions.retain(|action| {
@@ -354,12 +341,7 @@ impl ParameterPanel {
             else {
                 return true;
             };
-            if !matches!(
-                operation,
-                GuiParameterRowOperation::EditValueList
-                    | GuiParameterRowOperation::EditTolerance
-                    | GuiParameterRowOperation::AddToGroup
-            ) {
+            if !is_row_editor_operation(*operation) {
                 return true;
             }
             self.issue = self
@@ -378,16 +360,7 @@ impl ParameterPanel {
         parameter: u64,
         operation: GuiParameterRowOperation,
     ) -> Result<(), String> {
-        let row = self
-            .snapshot
-            .as_ref()
-            .filter(|view| view.document == document)
-            .and_then(|view| view.rows.iter().find(|row| row.parameter == parameter))
-            .ok_or_else(|| {
-                format!(
-                    "GUI row editor target {document}/{parameter}: expected a current parameter row"
-                )
-            })?;
+        let row = find_parameter_row(self.snapshot.as_ref(), document, parameter)?;
         match operation {
             GuiParameterRowOperation::AddToGroup => {
                 self.group.open(document, row);
@@ -401,69 +374,101 @@ impl ParameterPanel {
         }
     }
     fn draw_body(&mut self, ui: &Ui, actions: &mut Vec<GuiParameterAction>) {
+        self.draw_search_bar(ui);
+        if let Some(issue) = &self.metadata_issue {
+            ui.plain_text("Parameter view unavailable:");
+            return ui.plain_text_wrapped(issue.replace('\0', "\\0"));
+        }
+        let Some((doc, name)) = self
+            .snapshot
+            .as_ref()
+            .map(|s| (s.document, s.document_name.clone()))
+        else {
+            return ui.plain_text("Open a part or assembly to edit parameters.");
+        };
+        self.draw_body_toolbar(ui, doc, &name, actions);
+        self.draw_parameter_sections(ui, actions);
+        if let Some(snapshot) = &self.snapshot {
+            self.creation.draw(ui, actions);
+            linked_tables::draw_linked_tables(ui, snapshot, actions, &mut self.link_picker);
+            self.group_manager.draw(ui, snapshot, actions);
+        }
+        if let Some(issue) = &self.issue {
+            ui.plain_text_wrapped(issue.replace('\0', "\\0"));
+        }
+    }
+    fn draw_search_bar(&mut self, ui: &Ui) {
         ui.set_next_item_width(-1.);
         ui.input_text("##parameter-search", &mut self.search)
             .build();
         ui.tell_field("Search parameters", &self.search);
-        if let Some(issue) = &self.metadata_issue {
-            ui.plain_text("Parameter view unavailable:");
-            ui.plain_text_wrapped(issue.replace('\0', "\\0"));
-            return;
-        }
-        let Some(snapshot) = &self.snapshot else {
-            ui.plain_text("Open a part or assembly to edit parameters.");
-            return;
-        };
+    }
+    fn draw_body_toolbar(
+        &mut self,
+        ui: &Ui,
+        document: u64,
+        document_name: &str,
+        actions: &mut Vec<GuiParameterAction>,
+    ) {
         if crate::widget_abi::button(ui, "Export to XML...", [0.; 2]) {
-            let file = format!("{}-params.xml", snapshot.document_name);
-            self.export_xml.request(snapshot.document, file);
+            self.export_xml
+                .request(document, format!("{document_name}-params.xml"));
         }
         self.export_xml.draw(ui, actions);
         ui.same_line();
         if crate::widget_abi::button(ui, "Done", [0.; 2]) {
             self.open.set_open(false);
         }
+    }
+    fn draw_parameter_sections(&mut self, ui: &Ui, actions: &mut Vec<GuiParameterAction>) {
+        let Some(snapshot) = &self.snapshot else {
+            return;
+        };
         let filter = self.search.trim().to_lowercase();
-        export_xml::draw_parameter_section(
-            ui,
-            "Model Parameters",
-            "model",
-            snapshot,
-            &filter,
-            &mut self.drafts,
-            actions,
-        );
-        if snapshot
+        let has_ref = snapshot
             .rows
             .iter()
-            .any(|r| r.detail.parameter_info.kind == "reference")
-        {
-            export_xml::draw_parameter_section(
-                ui,
-                "Reference Parameters",
-                "reference",
-                snapshot,
-                &filter,
-                &mut self.drafts,
-                actions,
-            );
-        }
-        export_xml::draw_parameter_section(
-            ui,
-            "User Parameters",
-            "user",
-            snapshot,
-            &filter,
-            &mut self.drafts,
-            actions,
-        );
-        self.creation.draw(ui, actions);
-        linked_tables::draw_linked_tables(ui, snapshot, actions, &mut self.link_picker);
-        self.group_manager.draw(ui, snapshot, actions);
-        if let Some(issue) = &self.issue {
-            ui.plain_text_wrapped(issue.replace('\0', "\\0"));
+            .any(|r| r.detail.parameter_info.kind == "reference");
+        for (title, kind, show) in [
+            ("Model Parameters", "model", true),
+            ("Reference Parameters", "reference", has_ref),
+            ("User Parameters", "user", true),
+        ] {
+            if show {
+                let d = &mut self.drafts;
+                export_xml::draw_parameter_section(
+                    ui,
+                    (title, kind),
+                    snapshot,
+                    &filter,
+                    d,
+                    actions,
+                );
+            }
         }
     }
+}
+fn find_parameter_row(
+    snapshot: Option<&GuiParameterSnapshot>,
+    document: u64,
+    parameter: u64,
+) -> Result<&GuiParameterRow, String> {
+    snapshot
+        .filter(|view| view.document == document)
+        .and_then(|view| view.rows.iter().find(|row| row.parameter == parameter))
+        .ok_or_else(|| {
+            format!(
+                "GUI row editor target {document}/{parameter}: expected a current parameter row"
+            )
+        })
+}
+fn is_row_editor_operation(op: GuiParameterRowOperation) -> bool {
+    matches!(
+        op,
+        GuiParameterRowOperation::EditValueList
+            | GuiParameterRowOperation::EditTolerance
+            | GuiParameterRowOperation::AddToGroup
+    )
 }
 #[cfg(test)]
 fn parameter_matches(row: &GuiParameterRow, user: bool, filter: &str) -> bool {

@@ -128,39 +128,40 @@ impl GuiIconCache {
         font: &GuiAtlas,
     ) -> Result<bool, String> {
         let first_preparation = self.prepared.is_none();
-        let theme = request.commands.theme.as_ref().map(|theme| theme.palette());
-        let preparation = IconPreparation {
-            edges: physical_edges(request)?,
-            colors: theme.map_or(self.defaults, role_colors),
-            identity_mode: theme.map_or(self.default_identity_mode, identity_mode),
-        };
+        let preparation = self.build_preparation(request)?;
         let previous_logical = self.presentation.logical;
         self.presentation.logical = preparation
             .edges
             .map(|edge| std::array::from_fn(|axis| edge as f32 / request.layout_scale()[axis]));
         if self.prepared.as_ref() == Some(&preparation) {
-            if self.resources.source(GuiTextureKey::FONT)?.pixels() != font {
-                self.resources = self.resources.with_font(font.clone())?;
-            }
+            self.sync_font(font)?;
             return Ok(previous_logical != self.presentation.logical);
         }
         let images = self.compose_images(&preparation)?;
-        let resources = GuiTextureResources::new(font.clone(), images)?;
-        self.resources = resources;
+        self.resources = GuiTextureResources::new(font.clone(), images)?;
         self.prepared = Some(preparation);
         Ok(first_preparation || previous_logical != self.presentation.logical)
+    }
+    fn build_preparation(&self, request: &GuiFrameRequest) -> Result<IconPreparation, String> {
+        let theme = request.commands.theme.as_ref().map(|theme| theme.palette());
+        Ok(IconPreparation {
+            edges: physical_edges(request)?,
+            colors: theme.map_or(self.defaults, role_colors),
+            identity_mode: theme.map_or(self.default_identity_mode, identity_mode),
+        })
+    }
+    fn sync_font(&mut self, font: &GuiAtlas) -> Result<(), String> {
+        if self.resources.source(GuiTextureKey::FONT)?.pixels() != font {
+            self.resources = self.resources.with_font(font.clone())?;
+        }
+        Ok(())
     }
     fn compose_images(
         &mut self,
         preparation: &IconPreparation,
     ) -> Result<Vec<(GuiTextureKey, GuiAtlas)>, String> {
         let key = PreparationKey::from(preparation);
-        if let Some(cached) = shared_composed()
-            .lock()
-            .unwrap_or_else(|poison| poison.into_inner())
-            .get(&key)
-            .cloned()
-        {
+        if let Some(cached) = lookup_shared_composed(&key) {
             self.populate_masks_from_shared(preparation.edges);
             return Ok((*cached).clone());
         }
@@ -169,21 +170,25 @@ impl GuiIconCache {
         if let Some(bank) =
             super::disk_cache::load_from_optional_dir(disk_dir.as_deref(), &filename)
         {
-            let images = self.install_cached_bank(key, bank);
-            return Ok(images);
+            return Ok(self.install_cached_bank(key, bank));
         }
+        self.compose_and_cache(preparation, key, disk_dir.as_deref(), &filename)
+    }
+    fn compose_and_cache(
+        &mut self,
+        preparation: &IconPreparation,
+        key: PreparationKey,
+        disk_dir: Option<&std::path::Path>,
+        filename: &str,
+    ) -> Result<Vec<(GuiTextureKey, GuiAtlas)>, String> {
         let images = self.compose_all_glyph_sizes(preparation)?;
-        let masks = self.collect_masks_for_edges(preparation.edges);
         let bank = super::disk_cache::CachedBank {
             images: images.iter().map(|(_, atlas)| atlas.clone()).collect(),
-            masks,
+            masks: self.collect_masks_for_edges(preparation.edges),
         };
-        super::disk_cache::save_to_optional_dir(disk_dir.as_deref(), &filename, &bank);
-        crate::declarative::icon_bank_cache::record_portable_bank(key, &filename, &bank);
-        shared_composed()
-            .lock()
-            .unwrap_or_else(|poison| poison.into_inner())
-            .insert(key, Arc::new(images.clone()));
+        super::disk_cache::save_to_optional_dir(disk_dir, filename, &bank);
+        crate::declarative::icon_bank_cache::record_portable_bank(key, filename, &bank);
+        insert_shared_composed(key, Arc::new(images.clone()));
         Ok(images)
     }
     fn compose_all_glyph_sizes(
@@ -206,15 +211,7 @@ impl GuiIconCache {
         key: PreparationKey,
         bank: super::disk_cache::CachedBank,
     ) -> Vec<(GuiTextureKey, GuiAtlas)> {
-        {
-            let mut shared = shared_masks()
-                .lock()
-                .unwrap_or_else(|poison| poison.into_inner());
-            for (glyph, edge, mask) in bank.masks {
-                shared.entry((glyph, edge)).or_insert_with(|| mask.clone());
-                self.masks.entry((glyph, edge)).or_insert(mask);
-            }
-        }
+        self.install_cached_masks(bank.masks);
         let mut images = Vec::with_capacity(bank.images.len());
         let mut atlases = bank.images.into_iter();
         for glyph in GLYPHS {
@@ -224,11 +221,15 @@ impl GuiIconCache {
                 }
             }
         }
-        shared_composed()
-            .lock()
-            .unwrap_or_else(|poison| poison.into_inner())
-            .insert(key, Arc::new(images.clone()));
+        insert_shared_composed(key, Arc::new(images.clone()));
         images
+    }
+    fn install_cached_masks(&mut self, masks: Vec<(IconGlyph, u32, Arc<IconRoleMasks>)>) {
+        let mut shared = shared_masks().lock().unwrap_or_else(|p| p.into_inner());
+        for (glyph, edge, mask) in masks {
+            shared.entry((glyph, edge)).or_insert_with(|| mask.clone());
+            self.masks.entry((glyph, edge)).or_insert(mask);
+        }
     }
     fn collect_masks_for_edges(
         &self,
@@ -265,31 +266,7 @@ impl GuiIconCache {
         preparation: &IconPreparation,
     ) -> Result<GuiAtlas, String> {
         if let Some(svg) = super::identity_sources::source(glyph, preparation.identity_mode == 1) {
-            let key = (glyph, edge, preparation.identity_mode);
-            if let Some(cached) = shared_identity()
-                .lock()
-                .unwrap_or_else(|poison| poison.into_inner())
-                .get(&key)
-                .cloned()
-            {
-                return Ok(cached);
-            }
-            let result = if glyph == IconGlyph::BrandWordmark {
-                super::raster::rasterize_identity_at_size(
-                    svg,
-                    [edge * 216 / 40, edge],
-                    preparation.identity_mode,
-                )
-            } else {
-                super::raster::rasterize_identity(svg, edge, preparation.identity_mode)
-            };
-            let atlas =
-                result.map_err(|cause| format!("identity icon {:?}: {cause}", glyph.name()))?;
-            shared_identity()
-                .lock()
-                .unwrap_or_else(|poison| poison.into_inner())
-                .insert(key, atlas.clone());
-            return Ok(atlas);
+            return compose_identity_icon(glyph, edge, preparation.identity_mode, svg);
         }
         self.masks_for(glyph, edge)?.compose(preparation.colors)
     }
@@ -297,26 +274,69 @@ impl GuiIconCache {
         if let Some(masks) = self.masks.get(&(glyph, edge)) {
             return Ok(masks.clone());
         }
-        if let Some(masks) = shared_masks()
-            .lock()
-            .unwrap_or_else(|poison| poison.into_inner())
-            .get(&(glyph, edge))
-            .cloned()
-        {
-            self.masks.insert((glyph, edge), masks.clone());
-            return Ok(masks);
-        }
-        let masks = Arc::new(
-            rasterize_roles(glyph.source(), edge)
-                .map_err(|cause| format!("icon {:?}: {cause}", glyph.name()))?,
-        );
-        shared_masks()
-            .lock()
-            .unwrap_or_else(|poison| poison.into_inner())
-            .insert((glyph, edge), masks.clone());
+        let masks = load_or_rasterize_masks(glyph, edge)?;
         self.masks.insert((glyph, edge), masks.clone());
         Ok(masks)
     }
+}
+fn lookup_shared_composed(key: &PreparationKey) -> Option<Arc<Vec<(GuiTextureKey, GuiAtlas)>>> {
+    shared_composed()
+        .lock()
+        .unwrap_or_else(|poison| poison.into_inner())
+        .get(key)
+        .cloned()
+}
+fn insert_shared_composed(key: PreparationKey, images: Arc<Vec<(GuiTextureKey, GuiAtlas)>>) {
+    shared_composed()
+        .lock()
+        .unwrap_or_else(|poison| poison.into_inner())
+        .insert(key, images);
+}
+fn compose_identity_icon(
+    glyph: IconGlyph,
+    edge: u32,
+    mode: usize,
+    svg: &str,
+) -> Result<GuiAtlas, String> {
+    let key = (glyph, edge, mode);
+    if let Some(cached) = shared_identity()
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .get(&key)
+        .cloned()
+    {
+        return Ok(cached);
+    }
+    let result = if glyph == IconGlyph::BrandWordmark {
+        super::raster::rasterize_identity_at_size(svg, [edge * 216 / 40, edge], mode)
+    } else {
+        super::raster::rasterize_identity(svg, edge, mode)
+    };
+    let atlas = result.map_err(|cause| format!("identity icon {:?}: {cause}", glyph.name()))?;
+    shared_identity()
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .insert(key, atlas.clone());
+    Ok(atlas)
+}
+fn load_or_rasterize_masks(glyph: IconGlyph, edge: u32) -> Result<Arc<IconRoleMasks>, String> {
+    if let Some(masks) = shared_masks()
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .get(&(glyph, edge))
+        .cloned()
+    {
+        return Ok(masks);
+    }
+    let masks = Arc::new(
+        rasterize_roles(glyph.source(), edge)
+            .map_err(|cause| format!("icon {:?}: {cause}", glyph.name()))?,
+    );
+    shared_masks()
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .insert((glyph, edge), masks.clone());
+    Ok(masks)
 }
 fn identity_mode(palette: &oblikovati_command_core::ThemePalette) -> usize {
     let background = &palette[&TOKEN_CHROME_WINDOW_BG];

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
+use crate::{GuiSketchTool, application::viewport_orientation::ZoomAction};
 
 #[test]
 fn switching_targets_retains_only_available_source_selections() {

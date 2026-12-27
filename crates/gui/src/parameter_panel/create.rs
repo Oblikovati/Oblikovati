@@ -85,6 +85,17 @@ impl ParameterCreationForm {
         ui.separator();
         let _disabled =
             ui.begin_disabled(self.request.pending.is_some() || self.document.is_none());
+        self.draw_inputs(ui);
+        ui.same_line();
+        if crate::widget_abi::button(ui, "Add", [0.; 2]) {
+            self.enqueue(actions);
+        }
+        if let Some(issue) = &self.request.issue {
+            ui.plain_text_wrapped(issue.replace('\0', "\\0"));
+        }
+    }
+
+    fn draw_inputs(&mut self, ui: &Ui) {
         ui.plain_text("Add");
         ui.same_line();
         self.draw_kind(ui);
@@ -94,13 +105,6 @@ impl ParameterCreationForm {
         ui.tell_field("New parameter name", &self.name);
         ui.same_line();
         self.draw_value(ui);
-        ui.same_line();
-        if crate::widget_abi::button(ui, "Add", [0.; 2]) {
-            self.enqueue(actions);
-        }
-        if let Some(issue) = &self.request.issue {
-            ui.plain_text_wrapped(issue.replace('\0', "\\0"));
-        }
     }
     fn draw_kind(&mut self, ui: &Ui) {
         let names = ["Numeric", "Text", "True/False"];

@@ -98,49 +98,40 @@ fn asset_window(action: DockTabAction) -> Option<crate::GuiShellAction> {
 impl super::GuiFrameEngine {
     pub(super) fn finalize_frame_activity(
         &mut self,
-        request: &crate::GuiFrameRequest,
-        flags: [bool; 3],
+        req: &crate::GuiFrameRequest,
+        [popup, dock_changed, extra]: [bool; 3],
         over: (bool, bool, bool),
     ) -> Result<(crate::GuiInputCapture, crate::GuiFrameActivity), String> {
-        let [popup_open, dock_lifecycle_changed, extra_layout] = flags;
         let mut activity = super::frame_activity()?;
-        let mut capture = super::input_capture(self.context.io());
-        capture.text |= self.workspace.search_wants_text();
-        let kb = [popup_open, activity.pending_navigation];
-        self.update_keyboard_capture(&mut capture, request, kb);
-        let pop = (popup_open, self.dock_editor_consumed_escape());
+        let mut cap = super::input_capture(self.context.io());
+        cap.text |= self.workspace.search_wants_text();
+        self.update_keyboard_capture(&mut cap, req, [popup, activity.pending_navigation]);
+        let pop = (popup, self.dock_editor_consumed_escape());
         super::draw_controls::feature_actions::finish_frame_capture(
-            &mut capture,
+            &mut cap,
             &self.ribbon,
-            &request.events,
+            &req.events,
             pop,
             over,
         );
-        activity.pending_layout |=
-            dock_lifecycle_changed || extra_layout || self.plane_selection.active;
-        Ok((capture, activity))
+        activity.pending_layout |= dock_changed || extra || self.plane_selection.active;
+        Ok((cap, activity))
     }
 }
 
-pub(super) fn apply(
-    action: Option<DockTabAction>,
-    browser_available: bool,
-    owners: DockTabOwners<'_>,
-) {
+pub(super) fn apply(action: Option<DockTabAction>, browser_ok: bool, owners: DockTabOwners<'_>) {
     let Some(action) = action else { return };
     owners.workspace.pending_layout = true;
     match action {
         DockTabAction::ModelBrowser => owners.workspace.panels.open_panel(DockPanel::Model),
         DockTabAction::LogPanel => owners.workspace.panels.open_panel(DockPanel::Log),
         DockTabAction::Favorites => owners.workspace.panels.open_panel(DockPanel::Favorites),
-        // `asset_window` asks the host for these two.
-        DockTabAction::MaterialBrowser | DockTabAction::AppearanceBrowser => {}
         DockTabAction::Parameters => owners.parameters.set_open(true),
         DockTabAction::SelectionFilter => owners.selection.open(),
         DockTabAction::HistoryBrowser => owners.history.open(),
-        DockTabAction::Search if browser_available => owners.workspace.request_browser_search(),
-        DockTabAction::ModelMenu if browser_available => owners.workspace.request_browser_menu(),
-        DockTabAction::Search | DockTabAction::ModelMenu => {}
+        DockTabAction::Search if browser_ok => owners.workspace.request_browser_search(),
+        DockTabAction::ModelMenu if browser_ok => owners.workspace.request_browser_menu(),
+        _ => {}
     }
 }
 

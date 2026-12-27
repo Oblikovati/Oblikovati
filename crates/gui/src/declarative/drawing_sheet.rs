@@ -253,7 +253,6 @@ impl SheetView {
             tool,
         };
         shown.paint(ui, self.follow_drawn_box(ui, &shown));
-        // A view can be beside the paper, thus the clicks there count too.
         if under_pointer {
             self.report_pointer(ui, &shown, actions);
         }
@@ -301,12 +300,17 @@ impl SheetView {
         let pointer = ui.io().mouse_pos;
         let moved = std::mem::replace(&mut self.pointer, pointer) != pointer;
         if moved && shown.tool.is_some_and(|tool| tool.follows_pointer) {
-            let sheet_mm = shown.placement.to_sheet(pointer);
-            actions.push(GuiShellAction::PointAtSheet(shown.drawing, sheet_mm));
+            actions.push(GuiShellAction::PointAtSheet(
+                shown.drawing,
+                shown.placement.to_sheet(pointer),
+            ));
         }
         if shown.draws_box() {
-            let pick = self.drawn_box.take(ui, shown.pick(ui));
-            actions.extend(pick.map(GuiShellAction::PickSheet));
+            actions.extend(
+                self.drawn_box
+                    .take(ui, shown.pick(ui))
+                    .map(GuiShellAction::PickSheet),
+            );
         } else if shown.drag().is_none() && ui.is_mouse_clicked(MouseButton::Left) {
             actions.push(GuiShellAction::PickSheet(shown.pick_with_text(ui)));
         }

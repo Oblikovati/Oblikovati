@@ -73,6 +73,27 @@ pub(super) struct ParameterToleranceEditor {
     request: ParameterEditRequest<GuiParameterToleranceEdit>,
 }
 impl DockableWindow for ParameterToleranceEditor {}
+fn validate_open_row(
+    row: &GuiParameterRow,
+) -> Result<(ModelValueType, ToleranceType, f64, f64), String> {
+    if matches!(row.detail.units.as_str(), "text" | "boolean") {
+        return Err(format!(
+            "GUI tolerance target {}, units {:?}: expected a numeric parameter",
+            row.parameter, row.detail.units
+        ));
+    }
+    let selection = selection_from_name(&row.detail.model_value_type)?;
+    let source = row.detail.tolerance.as_deref();
+    let kind = format::seed_kind(source.map_or("", |band| band.type_.as_str()))?;
+    let (upper, lower) = source.map_or((0., 0.), |band| (band.upper, band.lower));
+    if !upper.is_finite() || !lower.is_finite() || upper < lower {
+        return Err(format!(
+            "GUI tolerance bounds {upper}/{lower}: expected finite ordered values"
+        ));
+    }
+    Ok((selection, kind, upper, lower))
+}
+
 impl ParameterToleranceEditor {
     pub(super) fn is_open(&self) -> bool {
         self.target.is_some()
@@ -84,44 +105,33 @@ impl ParameterToleranceEditor {
         registry.register::<Self>("Tolerance", &self.dock_state)
     }
     pub(super) fn open(&mut self, document: u64, row: &GuiParameterRow) -> Result<(), String> {
-        if matches!(row.detail.units.as_str(), "text" | "boolean") {
-            return Err(format!(
-                "GUI tolerance target {}, units {:?}: expected a numeric parameter",
-                row.parameter, row.detail.units
-            ));
-        }
-        let selection = selection_from_name(&row.detail.model_value_type)?;
+        let (selection, kind, upper, lower) = validate_open_row(row)?;
+        self.apply_open_state(document, row, selection, kind, (upper, lower));
+        Ok(())
+    }
+    fn apply_open_state(
+        &mut self,
+        document: u64,
+        row: &GuiParameterRow,
+        selection: ModelValueType,
+        kind: ToleranceType,
+        (upper, lower): (f64, f64),
+    ) {
         let source = row.detail.tolerance.as_deref();
-        let kind = format::seed_kind(source.map_or("", |band| band.type_.as_str()))?;
-        let (upper, lower) = row
-            .detail
-            .tolerance
-            .as_ref()
-            .map(|band| (band.upper, band.lower))
-            .unwrap_or((0., 0.));
-        if !upper.is_finite() || !lower.is_finite() || upper < lower {
-            return Err(format!(
-                "GUI tolerance bounds {upper}/{lower}: expected finite ordered values"
-            ));
-        }
+        let field = GuiParameterTextField::Equation;
         self.inspecting = false;
         self.target = Some(GuiParameterTextTarget {
             document,
             parameter: row.parameter,
-            field: GuiParameterTextField::Equation,
+            field,
         });
         self.dock_state.set_open(true);
-        self.upper = upper;
-        self.lower = lower;
-        self.kind = kind;
-        self.hole = source.map_or_else(String::new, |band| band.hole_tolerance.clone());
-        self.shaft = source.map_or_else(String::new, |band| band.shaft_tolerance.clone());
-        self.precision = row.detail.precision;
-        self.original_precision = row.detail.precision;
-        self.engineering = row.engineering.clone();
-        self.selection = Some(selection);
+        (self.upper, self.lower, self.kind) = (upper, lower, kind);
+        self.hole = source.map_or_else(String::new, |b| b.hole_tolerance.clone());
+        self.shaft = source.map_or_else(String::new, |b| b.shaft_tolerance.clone());
+        (self.precision, self.original_precision) = (row.detail.precision, row.detail.precision);
+        (self.engineering, self.selection) = (row.engineering.clone(), Some(selection));
         self.request.retire();
-        Ok(())
     }
     pub(super) fn synchronize(&mut self, snapshot: Option<&GuiParameterSnapshot>) {
         if self.inspecting {
@@ -153,19 +163,20 @@ impl ParameterToleranceEditor {
         if self.request.pending.is_some() {
             return Ok(None);
         }
-        let target = self.target.ok_or_else(|| {
-            "GUI tolerance editor without target: expected an active numeric parameter".to_owned()
-        })?;
-        let selection = self.selection.ok_or_else(|| {
-            "GUI tolerance selection None: expected a model value choice".to_owned()
-        })?;
+        let target = self
+            .target
+            .ok_or("GUI tolerance editor without target: expected an active numeric parameter")?;
+        let selection = self
+            .selection
+            .ok_or("GUI tolerance selection None: expected a model value choice")?;
         let request = self.request.prepare()?;
+        let precision = (self.precision != self.original_precision).then_some(self.precision);
         let edit = GuiParameterToleranceEdit {
             target,
             request,
             selection,
             tolerance: self.draft_band()?,
-            precision: (self.precision != self.original_precision).then_some(self.precision),
+            precision,
         };
         edit.validate()?;
         self.request.publish(request, edit.clone())?;
@@ -194,11 +205,9 @@ impl ParameterToleranceEditor {
         }
     }
     fn draw_body(&mut self, ui: &Ui, actions: &mut Vec<GuiParameterAction>) {
-        let _identity = parameter_controls_identity(
-            ui,
-            self.target.map(|target| target.document),
-            self.target.map(|target| target.parameter),
-        );
+        let doc = self.target.map(|t| t.document);
+        let param = self.target.map(|t| t.parameter);
+        let _identity = parameter_controls_identity(ui, doc, param);
         let _disabled = ui.begin_disabled(self.request.pending.is_some());
         self.draw_fields(ui);
         if !self.inspecting {

@@ -40,17 +40,24 @@ pub(super) fn draw_parameter_menu(
     if ui.small_sign_button(format!("fx##fx-{id}"), &format!("{label} menu")) {
         ui.open_popup(&popup);
     }
-    let Some(_popup) = ui.popup_menu(&popup) else {
-        return;
-    };
+    if let Some(_popup) = ui.popup_menu(&popup) {
+        draw_parameter_popup(ui, (id, label, dimension), parameters, events);
+    }
+}
+
+fn draw_parameter_popup(
+    ui: &Ui,
+    (id, label, dimension): (&str, &str, Dimension),
+    parameters: &[(String, Dimension, String)],
+    events: &mut Vec<PropertyPanelEvent>,
+) {
     if ui.menu_row("Parameters") {
         events.push(PropertyPanelEvent::OpenParameters);
     }
     let Some(_list) = ui.sub_menu("List Parameters") else {
         return;
     };
-    let fitting = parameters.iter().filter(|(_, own, _)| *own == dimension);
-    let fitting: Vec<_> = fitting.collect();
+    let fitting: Vec<_> = parameters.iter().filter(|p| p.1 == dimension).collect();
     if fitting.is_empty() {
         ui.muted_text(format!("No parameter for {label}: expected {dimension:?}"));
     }

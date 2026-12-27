@@ -153,6 +153,7 @@ fn forward_panel_events(
 }
 
 impl GuiFrameEngine {
+    /// Opens the generic declarative property panel with `spec`, clearing any active domain panel state.
     pub fn open_property_panel(&mut self, spec: PropertyPanelSpec) {
         self.clear_active_domain_panels();
         self.declarative.property_panel.open(spec);
@@ -245,35 +246,43 @@ impl GuiFrameEngine {
         self.declarative.active_panels.sketch3d
     }
 
+    /// Replaces the active declarative property panel specification in place.
     pub fn update_property_panel(&mut self, spec: PropertyPanelSpec) {
         self.declarative.property_panel.update_spec(spec);
     }
 
+    /// Closes the declarative property panel and clears any active domain panel state.
     pub fn close_property_panel(&mut self) {
         self.clear_active_domain_panels();
         self.declarative.property_panel.close();
     }
 
+    /// Returns a shared reference to the declarative generic property panel.
     pub fn property_panel(&self) -> &GenericPropertyPanel {
         &self.declarative.property_panel
     }
 
+    /// Returns a mutable reference to the declarative generic property panel.
     pub fn property_panel_mut(&mut self) -> &mut GenericPropertyPanel {
         &mut self.declarative.property_panel
     }
 
+    /// Returns a shared reference to the docked declarative command window.
     pub fn command_window(&self) -> &DeclarativeCommandWindow {
         &self.declarative.command_window
     }
 
+    /// Returns a mutable reference to the docked declarative command window.
     pub fn command_window_mut(&mut self) -> &mut DeclarativeCommandWindow {
         &mut self.declarative.command_window
     }
 
+    /// Returns a shared reference to the declarative catalog command search state.
     pub fn command_search_declarative(&self) -> &CatalogCommandSearch {
         &self.command_search
     }
 
+    /// Returns a mutable reference to the declarative catalog command search state.
     pub fn command_search_declarative_mut(&mut self) -> &mut CatalogCommandSearch {
         &mut self.command_search
     }
@@ -296,26 +305,32 @@ impl GuiFrameEngine {
             .pinned_entries(self.known_document_type, catalog)
     }
 
+    /// Returns a shared reference to the declarative model browser.
     pub fn model_browser_declarative(&self) -> &DeclarativeModelBrowser {
         &self.declarative.model_browser
     }
 
+    /// Returns a mutable reference to the declarative model browser.
     pub fn model_browser_declarative_mut(&mut self) -> &mut DeclarativeModelBrowser {
         &mut self.declarative.model_browser
     }
 
+    /// Returns a shared reference to the declarative software update window state.
     pub fn software_update(&self) -> &DeclarativeSoftwareUpdate {
         &self.declarative.software_update
     }
 
+    /// Returns a mutable reference to the declarative software update window state.
     pub fn software_update_mut(&mut self) -> &mut DeclarativeSoftwareUpdate {
         &mut self.declarative.software_update
     }
 
+    /// Updates the software update snapshot displayed by the update window.
     pub fn set_update_snapshot(&mut self, snapshot: SoftwareUpdateSnapshot) {
         self.declarative.software_update.set_snapshot(snapshot);
     }
 
+    /// Opens the declarative software update window.
     pub fn open_software_update(&mut self) {
         self.declarative.software_update.set_open(true);
     }
@@ -334,10 +349,12 @@ impl GuiFrameEngine {
         self.ribbon.active.label()
     }
 
+    /// Returns whether declarative ribbon and QAT KeyTips are currently shown.
     pub fn show_key_tips(&self) -> bool {
         self.declarative.show_key_tips
     }
 
+    /// Enables or disables declarative ribbon and QAT KeyTips.
     pub fn set_show_key_tips(&mut self, show: bool) {
         self.declarative.show_key_tips = show;
     }

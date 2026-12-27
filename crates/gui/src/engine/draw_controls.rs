@@ -35,14 +35,16 @@ impl GuiFrameEngine {
         let was_open = self.workspace.tool_visibility;
         let mut actions = std::mem::take(&mut self.requested_actions);
         self.prepare_dock_owners(commands, &mut actions);
-        let pointer = workspace_layout::workspace_pointer(&self.context, request);
-        crate::widget_abi::prepare_dock_hit_test(pointer);
-        let start = FrameStart {
-            seed_asset_dock,
-            keys,
-            was_open,
-        };
-        Ok((start, actions))
+        let ptr = workspace_layout::workspace_pointer(&self.context, request);
+        crate::widget_abi::prepare_dock_hit_test(ptr);
+        Ok((
+            FrameStart {
+                seed_asset_dock,
+                keys,
+                was_open,
+            },
+            actions,
+        ))
     }
 
     /// Lend each part of the engine to the stages. The list is long because the parts are.
@@ -95,8 +97,11 @@ impl GuiFrameEngine {
         let prompt = self.document_files.close_prompt_semantics();
         let draws = self.capture_controls(request.extent)?;
         let mut widgets = crate::accessibility::finish_frame_capture(accessible_capture, scale);
-        let marks = &drawn.sketch_marks;
-        crate::sketch::constraint_glyphs::describe_glyphs(request, marks, &mut widgets);
+        crate::sketch::constraint_glyphs::describe_glyphs(
+            request,
+            &drawn.sketch_marks,
+            &mut widgets,
+        );
         let more = drawn.cancelled_pick || self.workspace_needs_frame(drawn.home_was_active);
         let flags = [drawn.popup_open, drawn.docks_changed, more];
         let over = (self.dimension_value_editor.over_label, false, false);

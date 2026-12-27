@@ -36,6 +36,7 @@ pub enum GuiSketchMoveDimPolicy {
 
 impl GuiSketchMoveDimPolicy {
     pub const ALL: [Self; 4] = [Self::Prompt, Self::Always, Self::Never, Self::IfNoEquation];
+    /// Returns the display label for this dimension-breaking policy.
     pub fn label(self) -> &'static str {
         match self {
             Self::Prompt => "Prompt",
@@ -57,6 +58,7 @@ pub enum GuiSketchMoveGeomPolicy {
 
 impl GuiSketchMoveGeomPolicy {
     pub const ALL: [Self; 3] = [Self::Prompt, Self::Always, Self::Never];
+    /// Returns the display label for this geometric-constraint-breaking policy.
     pub fn label(self) -> &'static str {
         match self {
             Self::Prompt => "Prompt",

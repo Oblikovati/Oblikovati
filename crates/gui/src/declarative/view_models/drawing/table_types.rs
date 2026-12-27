@@ -14,6 +14,7 @@ pub enum GuiTableDirection {
 
 impl GuiTableDirection {
     pub const ALL: [Self; 2] = [Self::TopDown, Self::BottomUp];
+    /// Returns the display label for this table growth direction.
     pub const fn label(self) -> &'static str {
         match self {
             Self::TopDown => "Top-Down",
@@ -33,6 +34,7 @@ pub enum GuiTableHeadingPlacement {
 
 impl GuiTableHeadingPlacement {
     pub const ALL: [Self; 3] = [Self::Top, Self::Bottom, Self::None];
+    /// Returns the display label for this heading placement option.
     pub const fn label(self) -> &'static str {
         const LABELS: [&str; 3] = ["Top", "Bottom", "No Heading"];
         LABELS[self as usize]
@@ -49,6 +51,7 @@ pub enum GuiTableWrapDirection {
 
 impl GuiTableWrapDirection {
     pub const ALL: [Self; 2] = [Self::Left, Self::Right];
+    /// Returns the display label for this table wrap direction.
     pub const fn label(self) -> &'static str {
         match self {
             Self::Left => "Left",
@@ -76,6 +79,7 @@ pub enum GuiTableJustification {
 
 impl GuiTableJustification {
     pub const ALL: [Self; 3] = [Self::Left, Self::Center, Self::Right];
+    /// Returns the display label for this horizontal text justification.
     pub const fn label(self) -> &'static str {
         const LABELS: [&str; 3] = ["Left", "Center", "Right"];
         LABELS[self as usize]
@@ -101,6 +105,7 @@ impl GuiTableUnitType {
         Self::Mass,
         Self::Unitless,
     ];
+    /// Returns the display label for this column unit category.
     pub const fn label(self) -> &'static str {
         const LABELS: [&str; 5] = ["Length", "Angularity", "Volume", "Mass", "Unitless"];
         LABELS[self as usize]
@@ -124,6 +129,7 @@ impl GuiTableNumberFormat {
         Self::FractionDiagonal,
         Self::Decimal,
     ];
+    /// Returns the display label for this number format.
     pub const fn label(self) -> &'static str {
         const LABELS: [&str; 4] = [
             "Fraction Not Stacked",
@@ -133,6 +139,7 @@ impl GuiTableNumberFormat {
         ];
         LABELS[self as usize]
     }
+    /// Returns whether this number format displays values as fractions.
     pub const fn is_fractional(self) -> bool {
         !matches!(self, Self::Decimal)
     }
@@ -163,6 +170,7 @@ impl GuiTableLengthUnit {
         Self::Miles,
         Self::Microns,
     ];
+    /// Returns the display label for this length unit.
     pub const fn label(self) -> &'static str {
         const LABELS: [&str; 8] = [
             "inches",
@@ -176,6 +184,7 @@ impl GuiTableLengthUnit {
         ];
         LABELS[self as usize]
     }
+    /// Returns whether this length unit supports fractional number formatting.
     pub const fn supports_fractional(self) -> bool {
         matches!(self, Self::Inches | Self::Feet)
     }
@@ -191,6 +200,7 @@ pub enum GuiTableDecimalMarker {
 
 impl GuiTableDecimalMarker {
     pub const ALL: [Self; 2] = [Self::Period, Self::Comma];
+    /// Returns the display label for this decimal separator.
     pub const fn label(self) -> &'static str {
         match self {
             Self::Period => "Period (.)",
@@ -230,14 +240,17 @@ impl GuiTableColumnUnitFormat {
     pub const FRACTIONAL_PRECISIONS: [&'static str; 6] =
         ["1/2", "1/4", "1/8", "1/16", "1/32", "1/64"];
 
+    /// Returns whether fractional number formatting options are enabled for the current unit settings.
     pub fn format_enabled(&self) -> bool {
         self.unit_type == GuiTableUnitType::Length && self.units.supports_fractional()
     }
 
+    /// Returns whether fractional text scaling is enabled for the current format and unit settings.
     pub fn fractional_scale_enabled(&self) -> bool {
         self.format_enabled() && self.format.is_fractional()
     }
 
+    /// Updates the number format and resets the precision string if it is incompatible.
     pub fn set_format(&mut self, fmt: GuiTableNumberFormat) {
         self.format = fmt;
         let allowed = if fmt.is_fractional() {
@@ -250,6 +263,7 @@ impl GuiTableColumnUnitFormat {
         }
     }
 
+    /// Updates the length unit and falls back to decimal formatting if fractions are unsupported.
     pub fn set_units(&mut self, units: GuiTableLengthUnit) {
         self.units = units;
         if !units.supports_fractional() {
@@ -302,7 +316,7 @@ pub struct GuiTableSortKey {
     pub ascending: bool,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct GuiDrawingGeneralTableDefinition {
     pub name: String,
@@ -325,7 +339,32 @@ pub struct GuiDrawingGeneralTableDefinition {
     pub rows: Vec<GuiTableRowDefinition>,
 }
 
+fn default_table_columns(cols: usize) -> Vec<GuiTableColumnDefinition> {
+    (0..cols)
+        .map(|id| GuiTableColumnDefinition {
+            id,
+            heading: format!("Column {}", id + 1),
+            width_mm: 28.0,
+            heading_justification: GuiTableJustification::Center,
+            value_justification: GuiTableJustification::Left,
+            use_default_formatting: true,
+            unit_format: GuiTableColumnUnitFormat::default(),
+        })
+        .collect()
+}
+
+fn default_table_rows(cols: usize, row_count: usize) -> Vec<GuiTableRowDefinition> {
+    (0..row_count)
+        .map(|_| GuiTableRowDefinition {
+            cells: vec![String::new(); cols],
+            visible: true,
+            ..GuiTableRowDefinition::default()
+        })
+        .collect()
+}
+
 impl GuiDrawingGeneralTableDefinition {
+    /// Constructs an empty general table definition with the requested column and row counts.
     pub fn empty(
         name: impl Into<String>,
         origin_mm: [f64; 2],
@@ -333,49 +372,29 @@ impl GuiDrawingGeneralTableDefinition {
         row_count: usize,
     ) -> Self {
         let cols = col_count.max(1);
-        let columns = (0..cols)
-            .map(|id| GuiTableColumnDefinition {
-                id,
-                heading: format!("Column {}", id + 1),
-                width_mm: 28.0,
-                heading_justification: GuiTableJustification::Center,
-                value_justification: GuiTableJustification::Left,
-                use_default_formatting: true,
-                unit_format: GuiTableColumnUnitFormat::default(),
-            })
-            .collect();
-        let rows = (0..row_count)
-            .map(|_| GuiTableRowDefinition {
-                cells: vec![String::new(); cols],
-                visible: true,
-                wrap_at_row: false,
-                source_derived: false,
-                source_key: None,
-                static_value: false,
-            })
-            .collect();
+        let mut table = Self::base_table(name.into(), origin_mm);
+        table.columns = default_table_columns(cols);
+        table.rows = default_table_rows(cols, row_count);
+        table
+    }
+
+    fn base_table(name: String, origin_mm: [f64; 2]) -> Self {
+        let style = "Note Text (ISO)";
         Self {
-            name: name.into(),
+            name,
             origin_mm,
             title: "TABLE".into(),
             show_title: true,
-            title_text_style: "Note Text (ISO)".into(),
-            header_text_style: "Note Text (ISO)".into(),
-            data_text_style: "Note Text (ISO)".into(),
-            direction: GuiTableDirection::TopDown,
-            heading_placement: GuiTableHeadingPlacement::Top,
+            title_text_style: style.into(),
+            header_text_style: style.into(),
+            data_text_style: style.into(),
             line_spacing: 1.0,
-            wrap_direction: GuiTableWrapDirection::Right,
-            auto_wrap_enabled: false,
-            auto_wrap_mode: GuiTableAutoWrapMode::MaximumRows,
             auto_wrap_count: 20,
-            rotation_deg: 0,
-            source: GuiTableDataSource::Empty,
-            columns,
-            rows,
+            ..Self::default()
         }
     }
 
+    /// Returns the basename of the linked CSV file, if this table is CSV-backed.
     pub fn source_filename(&self) -> Option<String> {
         let GuiTableDataSource::Csv { path, .. } = &self.source else {
             return None;
@@ -386,6 +405,7 @@ impl GuiDrawingGeneralTableDefinition {
             .map(str::to_owned)
     }
 
+    /// Returns the full linked CSV file path, if this table is CSV-backed.
     pub fn csv_path(&self) -> Option<&str> {
         match &self.source {
             GuiTableDataSource::Empty => None,
@@ -393,6 +413,7 @@ impl GuiDrawingGeneralTableDefinition {
         }
     }
 
+    /// Formats the browser tree label for this general table.
     pub fn browser_label(&self) -> String {
         match self.source_filename() {
             Some(file) => format!("{} ({file})", self.name),

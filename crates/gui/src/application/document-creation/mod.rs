@@ -128,11 +128,12 @@ impl TemplateChooser {
             imgui::WindowFlags::HORIZONTAL_SCROLLBAR,
             self.view != TemplateView::List,
         );
+        let width = self.gallery_width(ui, state, icons, layout);
         let region = crate::widget_abi::child_region(
             ui,
             "##template-gallery",
             [0., GALLERY_HEIGHT],
-            self.gallery_width(ui, state, icons, layout),
+            width,
             flags,
         );
         if region.visible {
@@ -198,11 +199,11 @@ impl TemplateChooser {
             return;
         };
         for view in TemplateView::ALL {
-            let chosen = ui
+            if ui
                 .menu_row_config(view.label())
                 .selected(self.view == view)
-                .build();
-            if chosen {
+                .build()
+            {
                 self.view = view;
             }
         }
@@ -227,40 +228,30 @@ impl TemplateChooser {
             self.details_header(ui, layout);
         }
         if self.ungrouped {
-            let all: Vec<GuiTemplateKind> = TEMPLATE_GROUPS
+            let all: Vec<_> = TEMPLATE_GROUPS
                 .iter()
-                .flat_map(|(_, kinds)| kinds.iter().copied())
+                .flat_map(|(_, k)| k.iter().copied())
                 .collect();
-            self.tiles(ui, state, &all, layout, icons);
-            return;
+            return self.tiles(ui, state, &all, layout, icons);
         }
-        // A collapsed group hides its tiles only: the selection and its details stay.
         for (group, kinds) in TEMPLATE_GROUPS {
             let open = ui.tree_node_config(group).default_open(true).push();
             crate::accessibility::record_tree_item(ui, group, true);
-            if let Some(_tiles) = open {
+            if open.is_some() {
                 self.tiles(ui, state, kinds, layout, icons);
             }
         }
     }
     fn details_header(&mut self, ui: &Ui, layout: DetailsLayout) {
-        if crate::widget_abi::gallery_selectable(
-            ui,
-            self.sort.name_heading(),
-            false,
-            ui.calc_text_size("Name v")[0],
-            false,
-        ) {
+        let name_w = ui.calc_text_size("Name v")[0];
+        if crate::widget_abi::gallery_selectable(ui, self.sort.name_heading(), false, name_w, false)
+        {
             self.sort = self.sort.toggle_name();
         }
         ui.same_line_with_pos(layout.size);
-        if crate::widget_abi::gallery_selectable(
-            ui,
-            size_heading(self.sort),
-            false,
-            ui.calc_text_size("Size v")[0],
-            false,
-        ) {
+        let size_w = ui.calc_text_size("Size v")[0];
+        if crate::widget_abi::gallery_selectable(ui, size_heading(self.sort), false, size_w, false)
+        {
             self.sort = self.sort.toggle_size();
         }
         ui.same_line_with_pos(layout.type_column);
@@ -353,21 +344,9 @@ impl TemplateChooser {
             ui.plain_text_wrapped(cause);
         }
         let Some(selected) = self.selected.as_ref() else {
-            ui.plain_text_wrapped("Select a template.");
-            return;
+            return ui.plain_text_wrapped("Select a template.");
         };
-        ui.plain_text_wrapped(selected.title());
-        let doc_type = format!("Document type: {}", selected.type_label());
-        ui.plain_text(&doc_type);
-        let role = crate::GuiAccessibleRole::StaticText;
-        crate::accessibility::record_last_item(ui, role, &doc_type, true);
-        let units = selected.unit_label();
-        ui.plain_text(&units);
-        crate::accessibility::record_last_item(ui, role, &units, true);
-        template_material::material_detail(ui, state, selected);
-        if selected.kind() == GuiTemplateKind::Drawing {
-            template_previews::show(ui, selected, &mut self.sheet_accepted);
-        }
+        draw_selected_template_details(ui, state, selected, &mut self.sheet_accepted);
     }
     fn can_create(&self, state: &GuiCommandState) -> bool {
         let accepted = self.selected.as_ref().is_some_and(|template| {
@@ -437,6 +416,26 @@ impl DetailsLayout {
         }
     }
 }
+fn draw_selected_template_details(
+    ui: &Ui,
+    state: &GuiCommandState,
+    selected: &TemplateChoice,
+    sheet_accepted: &mut bool,
+) {
+    ui.plain_text_wrapped(selected.title());
+    let doc_type = format!("Document type: {}", selected.type_label());
+    let role = crate::GuiAccessibleRole::StaticText;
+    ui.plain_text(&doc_type);
+    crate::accessibility::record_last_item(ui, role, &doc_type, true);
+    let units = selected.unit_label();
+    ui.plain_text(&units);
+    crate::accessibility::record_last_item(ui, role, &units, true);
+    template_material::material_detail(ui, state, selected);
+    if selected.kind() == GuiTemplateKind::Drawing {
+        template_previews::show(ui, selected, sheet_accepted);
+    }
+}
+
 const DISPLAY_MENU: &str = "##template-display";
 #[cfg(test)]
 mod tests;

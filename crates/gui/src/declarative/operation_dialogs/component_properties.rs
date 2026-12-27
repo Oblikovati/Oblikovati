@@ -90,13 +90,13 @@ impl ComponentPropertiesUi {
         let (mut open, mut close) = (true, false);
         Self::dockable_window(ui, WINDOW, &mut open).build(|| {
             crate::accessibility::record_dialog(ui, WINDOW);
-            // A long page moves in its own area, thus Done stays in view.
-            let body = [0., -FOOTER_HEIGHT];
-            ui.child_window("##component-pages").size(body).build(|| {
-                if let Some(_tabs) = ui.tab_bar("##component-properties") {
-                    tabs(ui, state, shown, actions);
-                }
-            });
+            ui.child_window("##component-pages")
+                .size([0., -FOOTER_HEIGHT])
+                .build(|| {
+                    if let Some(_tabs) = ui.tab_bar("##component-properties") {
+                        tabs(ui, state, shown, actions);
+                    }
+                });
             ui.separator();
             close = crate::widget_abi::button(ui, "Done", [84., 0.]);
         });
@@ -118,10 +118,13 @@ fn tabs(
         }
     }
     if let Some(_tab) = ui.page_tab("Occurrence") {
-        let changes = occurrence_page(ui, shown);
-        let document = state.document.unwrap_or(0);
-        let action = |choice| GuiShellAction::BrowserChoice { document, choice };
-        actions.extend(changes.map(action));
+        let doc = state.document.unwrap_or(0);
+        actions.extend(
+            occurrence_page(ui, shown).map(|c| GuiShellAction::BrowserChoice {
+                document: doc,
+                choice: c,
+            }),
+        );
     }
     if let Some(_tab) = ui.page_tab("Physical") {
         match &shown.mass {
@@ -171,25 +174,22 @@ fn occurrence_page(ui: &Ui, shown: &GuiComponentProperties) -> Option<GuiBrowser
 }
 
 fn display_switches(ui: &Ui, shown: &GuiComponentProperties) -> Option<GuiBrowserChoice> {
-    let can_change = !shown.is_virtual;
-    let path = || shown.path.clone();
+    let (can, path) = (!shown.is_virtual, || shown.path.clone());
     let mut change = None;
-    let mut visible = shown.visible;
-    if crate::accessibility::checkbox(ui, "Visible", &mut visible, can_change) {
+    let (mut visible, mut enabled, mut grounded) = (shown.visible, shown.enabled, shown.grounded);
+    if crate::accessibility::checkbox(ui, "Visible", &mut visible, can) {
         change = Some(GuiBrowserChoice::SetOccurrenceVisible {
             path: path(),
             visible,
         });
     }
-    let mut enabled = shown.enabled;
-    if crate::accessibility::checkbox(ui, "Enabled", &mut enabled, can_change) {
+    if crate::accessibility::checkbox(ui, "Enabled", &mut enabled, can) {
         change = Some(GuiBrowserChoice::SetOccurrenceEnabled {
             path: path(),
             enabled,
         });
     }
-    let mut grounded = shown.grounded;
-    if crate::accessibility::checkbox(ui, "Grounded", &mut grounded, can_change) {
+    if crate::accessibility::checkbox(ui, "Grounded", &mut grounded, can) {
         change = Some(GuiBrowserChoice::SetOccurrenceGrounded {
             path: path(),
             grounded,
@@ -212,19 +212,14 @@ fn field(ui: &Ui, label: &str, value: &str) {
 }
 
 fn physical_page(ui: &Ui, mass: &GuiComponentMass) {
-    let GuiBodyPhysical {
-        mass: weight,
-        area,
-        volume,
-        center,
-    } = &mass.values;
+    let v = &mass.values;
     ui.plain_text(format!("Material: {}", mass.material));
-    for (label, value) in [("Mass", weight), ("Area", area), ("Volume", volume)] {
+    for (label, value) in [("Mass", &v.mass), ("Area", &v.area), ("Volume", &v.volume)] {
         ui.plain_text(format!("{label}: {value}"));
     }
     ui.separator();
     ui.plain_text("Center of Gravity");
-    for (axis, value) in AXES.iter().zip(center) {
+    for (axis, value) in AXES.iter().zip(&v.center) {
         ui.plain_text(format!("{axis}: {value}"));
     }
     ui.plain_text("Principal Moments");

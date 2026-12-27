@@ -69,14 +69,7 @@ impl GuiFrameEngine {
     }
 
     fn restore_workspace_panels(&mut self, settings: &WorkspaceDockSettings) {
-        self.workspace.view_cube_visible = settings.view_cube_visible;
-        self.workspace.navigation_bar_visible = settings.navigation_bar_visible;
-        self.workspace.status_bar_visible = settings.status_bar_visible;
-        self.workspace.marking_menu_enabled = settings.marking_menu_enabled;
-        self.workspace.selection_toolbar_visible = settings.selection_toolbar_visible;
-        self.workspace.outer_dock_anchor = settings.outer_dock_anchor.unwrap_or_default();
-        self.workspace
-            .set_auto_expand_representations(settings.auto_expand_representations);
+        self.restore_workspace_flags(settings);
         self.parameter_editor.set_open(settings.parameters);
         if settings.selection_filter {
             self.selection_filter.open();
@@ -92,12 +85,28 @@ impl GuiFrameEngine {
         }
     }
 
+    fn restore_workspace_flags(&mut self, settings: &WorkspaceDockSettings) {
+        self.workspace.view_cube_visible = settings.view_cube_visible;
+        self.workspace.navigation_bar_visible = settings.navigation_bar_visible;
+        self.workspace.status_bar_visible = settings.status_bar_visible;
+        self.workspace.marking_menu_enabled = settings.marking_menu_enabled;
+        self.workspace.selection_toolbar_visible = settings.selection_toolbar_visible;
+        self.workspace.outer_dock_anchor = settings.outer_dock_anchor.unwrap_or_default();
+        self.workspace
+            .set_auto_expand_representations(settings.auto_expand_representations);
+    }
+
     /// Capture the current workspace arrangement for atomic host storage.
     /// Example: `let bytes = engine.save_workspace_layout()?` before GUI shutdown.
     pub fn save_workspace_layout(&mut self) -> Result<Vec<u8>, String> {
         let mut ini = String::new();
         self.context.save_ini_settings(&mut ini);
         let mut settings = WorkspaceDockSettings::new(ini);
+        self.fill_workspace_settings(&mut settings);
+        settings.encode()
+    }
+
+    fn fill_workspace_settings(&self, settings: &mut WorkspaceDockSettings) {
         settings.material_browser = false;
         settings.appearance_browser = false;
         settings.parameters = self.parameter_editor.is_open();
@@ -105,15 +114,13 @@ impl GuiFrameEngine {
         settings.history_browser = self.history_browser.is_open();
         settings.command_bar = self.declarative.command_window.is_open();
         settings.browser_panels = Some(self.workspace.panels.settings());
-        settings.outer_dock_anchor =
-            Some(self.workspace.outer_dock_anchor).filter(|anchor| *anchor != 0);
+        settings.outer_dock_anchor = Some(self.workspace.outer_dock_anchor).filter(|&a| a != 0);
         settings.auto_expand_representations = self.workspace.auto_expand_representations();
         settings.view_cube_visible = self.workspace.view_cube_visible;
         settings.navigation_bar_visible = self.workspace.navigation_bar_visible;
         settings.status_bar_visible = self.workspace.status_bar_visible;
         settings.marking_menu_enabled = self.workspace.marking_menu_enabled;
         settings.selection_toolbar_visible = self.workspace.selection_toolbar_visible;
-        settings.encode()
     }
 }
 

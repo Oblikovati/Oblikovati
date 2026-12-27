@@ -28,12 +28,30 @@ impl DrawingTableRow<'_> {
     pub(crate) fn show(&self, label: &str, browser: &mut BrowserView, actions: &mut Actions) {
         let ui = self.ui;
         let (id, is_selected) = (self.table, self.own_selection().is_some());
-        let row = ui.choice_row_config(format!("     {label}###draw-table-{id}"));
-        let clicked = row.selected(is_selected).build();
-        let role = GuiAccessibleRole::TreeItem;
-        record_last_item_checked(ui, role, label, true, Some(is_selected));
+        let clicked = ui
+            .choice_row_config(format!("     {label}###draw-table-{id}"))
+            .selected(is_selected)
+            .build();
+        record_last_item_checked(
+            ui,
+            GuiAccessibleRole::TreeItem,
+            label,
+            true,
+            Some(is_selected),
+        );
         let [x, y] = ui.item_rect_min();
         prefix(ui, browser, IconGlyph::DrawingGeneralTable, [x + 2., y]);
+        self.handle_row_events(id, clicked, browser, actions);
+    }
+
+    fn handle_row_events(
+        &self,
+        id: &str,
+        clicked: bool,
+        browser: &mut BrowserView,
+        actions: &mut Actions,
+    ) {
+        let ui = self.ui;
         let is_hovered = ui.is_item_hovered();
         let menu = format!("##table-menu-{id}");
         let opens_menu = is_hovered && ui.is_mouse_released(MouseButton::Right);
@@ -77,15 +95,14 @@ impl DrawingTableRow<'_> {
         if menu_item(ui, "Edit") {
             self.edit(actions);
         }
-        let is_outdated = self.own_selection().is_some_and(|it| it.is_outdated);
-        if menu_item_enabled(ui, "Update", is_outdated) {
+        let outdated = self.own_selection().is_some_and(|it| it.is_outdated);
+        if menu_item_enabled(ui, "Update", outdated) {
             self.act(actions, |drawing, table| Sheet::UpdateTable {
                 drawing,
                 table,
             });
         }
         if let Some(_rows) = ui.sub_menu("Table") {
-            // A table has no parts at different places on the sheet yet.
             menu_item_enabled(ui, "Split Table", false);
             menu_item_enabled(ui, "Un-split Table", false);
         }

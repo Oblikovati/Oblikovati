@@ -134,6 +134,7 @@ impl SettingsDialog {
             draft: None,
         }
     }
+    /// Opens the XML settings dialog in the requested import or export mode.
     pub fn request(&mut self, mode: Mode) {
         self.browser.reset();
         self.draft = Some(DialogDraft {
@@ -147,6 +148,7 @@ impl SettingsDialog {
             escape: DialogEscape::default(),
         });
     }
+    /// Renders the modal XML settings import/export dialog and returns any completed document result.
     pub fn panel(
         &mut self,
         ui: &Ui,

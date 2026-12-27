@@ -281,16 +281,12 @@ fn maximize_button(ui: &Ui, draft: &mut OpenDraft) {
     let _bg = ui.push_style_color(imgui::StyleColor::Button, [0.; 4]);
     let _bw = ui.push_style_var(imgui::StyleVar::FrameBorderSize(0.));
     let _ink = ui.push_style_color(imgui::StyleColor::Text, crate::theme::text_secondary(ui));
-    if !crate::widget_abi::button(ui, label, [width, 22.]) {
-        return;
-    }
-    draft.geometry = Some(match draft.restored.take() {
-        Some(geometry) => geometry,
-        None => {
+    if crate::widget_abi::button(ui, label, [width, 22.]) {
+        draft.geometry = Some(draft.restored.take().unwrap_or_else(|| {
             draft.restored = Some((ui.window_pos(), ui.window_size()));
             ([0., 0.], ui.io().display_size)
-        }
-    });
+        }));
+    }
 }
 #[allow(clippy::too_many_arguments)]
 fn contents(
@@ -374,9 +370,8 @@ fn file_pane(ui: &Ui, draft: &mut OpenDraft, properties: &mut FileProperties, pa
     let inspected = draft.inspections.of(path);
     match draft.pane {
         OpenPane::Options => {
-            let kind = FileKind::of(path);
             let views = inspected.map_or(&[][..], |file| file.design_views.as_slice());
-            draft.choices.panel(ui, kind, views);
+            draft.choices.panel(ui, FileKind::of(path), views);
         }
         OpenPane::Details => file_properties::details_rows(ui, properties, path, inspected),
     }
@@ -451,11 +446,8 @@ fn open_one(
     actions: &mut Vec<GuiShellAction>,
 ) -> DialogOutcome {
     let deferred = draft.choices.defers() && FileKind::of(&name) == FileKind::Drawing;
-    let action = open_action(
-        &full_path(&browser.folder, &name),
-        deferred,
-        draft.choices.express_for(&name),
-    );
+    let path = full_path(&browser.folder, &name);
+    let action = open_action(&path, deferred, draft.choices.express_for(&name));
     if deferred {
         return DialogOutcome::Opened {
             name,

@@ -47,11 +47,14 @@ impl ComponentRows<'_> {
         }
     }
 
-    fn row(&self, row: &GuiBrowserOccurrence, actions: &mut Vec<GuiShellAction>) {
+    fn push_row_node(
+        &self,
+        row: &GuiBrowserOccurrence,
+        selected: bool,
+    ) -> Option<imgui::TreeNodeToken<'_>> {
         let faded = row.suppressed || row.hidden || row.disabled;
         let color = self.ui.style_color(StyleColor::TextDisabled);
-        let style = faded.then(|| self.ui.push_style_color(StyleColor::Text, color));
-        let selected = self.browser.selected_occurrence.as_ref() == Some(&row.path);
+        let _style = faded.then(|| self.ui.push_style_color(StyleColor::Text, color));
         let space = if row.virtual_ { ICON_SPACE } else { "" };
         let node = self
             .ui
@@ -59,11 +62,15 @@ impl ComponentRows<'_> {
             .open_on_arrow(true)
             .leaf(is_leaf(row))
             .selected(selected);
-        let token = match self.expansion {
+        match self.expansion {
             Some(open) => node.opened(open, Condition::Always).push(),
             None => node.push(),
-        };
-        drop(style);
+        }
+    }
+
+    fn row(&self, row: &GuiBrowserOccurrence, actions: &mut Vec<GuiShellAction>) {
+        let selected = self.browser.selected_occurrence.as_ref() == Some(&row.path);
+        let token = self.push_row_node(row, selected);
         crate::accessibility::record_last_item_checked(
             self.ui,
             crate::GuiAccessibleRole::TreeItem,
@@ -74,18 +81,26 @@ impl ComponentRows<'_> {
         if self.ui.is_item_clicked() && !self.ui.is_item_toggled_open() {
             actions.push(self.action(self.clicked(row)));
         }
+        self.draw_row_decorations(row, actions);
+        if let Some(_children) = token {
+            self.draw_row_children(row, actions);
+        }
+    }
+
+    fn draw_row_children(&self, row: &GuiBrowserOccurrence, actions: &mut Vec<GuiShellAction>) {
+        if !row.model_state.is_empty() {
+            self.document_branches(row, actions);
+        }
+        self.relationships(&row.relationships, actions);
+        self.draw(&row.children, actions);
+    }
+
+    fn draw_row_decorations(&self, row: &GuiBrowserOccurrence, actions: &mut Vec<GuiShellAction>) {
         self.virtual_icon(row);
         self.menu(row, actions);
         if let Some(problem) = &row.error {
             self.ui.same_line();
             self.ui.colored_text(PROBLEM, problem);
-        }
-        if let Some(_children) = token {
-            if !row.model_state.is_empty() {
-                self.document_branches(row, actions);
-            }
-            self.relationships(&row.relationships, actions);
-            self.draw(&row.children, actions);
         }
     }
 

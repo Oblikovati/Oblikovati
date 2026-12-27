@@ -48,17 +48,14 @@ impl GuiRibbonIcons {
         show_caption: bool,
     ) -> bool {
         let _chrome = transparent_command_chrome(ui);
-        crate::widget_abi::icon_button(
-            ui,
-            label,
-            crate::widget_abi::IconButtonPresentation {
-                texture: self.key(glyph, IconSize::Small),
-                size,
-                icon: [16.; 2],
-                large: false,
-                show_caption,
-            },
-        )
+        let pres = crate::widget_abi::IconButtonPresentation {
+            texture: self.key(glyph, IconSize::Small),
+            size,
+            icon: [16.; 2],
+            large: false,
+            show_caption,
+        };
+        crate::widget_abi::icon_button(ui, label, pres)
     }
 
     pub(crate) fn brand_mark(&self, ui: &Ui, beside_toolbar: bool) {
@@ -68,24 +65,11 @@ impl GuiRibbonIcons {
             crate::widget_abi::cursor_position(ui, [start_x, start_y + 4.]);
         }
         imgui::Image::new(texture, [16.; 2]).build(ui);
-        if !beside_toolbar {
+        if beside_toolbar {
+            draw_brand_divider(ui, start_y);
+        } else {
             ui.same_line();
-            return;
         }
-        let [right, _] = ui.item_rect_max();
-        let top = ui.item_rect_min()[1];
-        let x = (right + 5.).floor() + 0.5;
-        ui.get_window_draw_list()
-            .add_line(
-                [x, top + 1.],
-                [x, top + 15.],
-                crate::theme::border_subtle(ui),
-            )
-            .build();
-        ui.same_line_with_spacing(0., 0.);
-        ui.dummy([10., 16.]);
-        ui.same_line_with_spacing(0., 0.);
-        crate::widget_abi::cursor_position(ui, [ui.cursor_pos()[0], start_y]);
     }
 
     pub(crate) fn brand_wordmark(&self, ui: &Ui, available: f32) {
@@ -138,21 +122,16 @@ impl GuiRibbonIcons {
     /// Draw an icon-only application-bar command with its accessible tooltip.
     /// Example: `icons.compact_button(ui, "Open", IconGlyph::Open)`.
     pub(crate) fn compact_button(&self, ui: &Ui, label: &str, glyph: IconGlyph) -> bool {
-        let icon = self.logical[IconSize::Small.index()];
         let _chrome = transparent_command_chrome(ui);
-        let pressed = crate::widget_abi::icon_button(
-            ui,
-            label,
-            crate::widget_abi::IconButtonPresentation {
-                texture: self.key(glyph, IconSize::Small),
-                size: self.cell([24., 24.]),
-                icon,
-                large: false,
-                show_caption: false,
-            },
-        );
-        if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
-            // Glyphs can overhang their measured size, including descenders (#4062).
+        let pres = crate::widget_abi::IconButtonPresentation {
+            texture: self.key(glyph, IconSize::Small),
+            size: self.cell([24., 24.]),
+            icon: self.logical[IconSize::Small.index()],
+            large: false,
+            show_caption: false,
+        };
+        let pressed = crate::widget_abi::icon_button(ui, label, pres);
+        if hovered(ui) {
             ui.tooltip(|| {
                 ui.plain_text(format!("{label} "));
                 ui.dummy([0., 2.]);
@@ -167,25 +146,29 @@ impl GuiRibbonIcons {
         glyph: IconGlyph,
         size: [f32; 2],
     ) -> crate::widget_abi::IconButtonPresentation {
-        use crate::ribbon_command_layout::RibbonAppearance;
-        let style = match self.appearance {
-            RibbonAppearance::Normal => IconSize::for_height(size[1]),
-            RibbonAppearance::TextOff | RibbonAppearance::Large => IconSize::Large,
-            _ => IconSize::Small,
-        };
-        let large = style == IconSize::Large;
-        let icon = self.logical[style.index()];
-        let show_caption = self.appearance == RibbonAppearance::Normal;
+        let style = self.icon_style(size[1]);
+        let show_caption =
+            self.appearance == crate::ribbon_command_layout::RibbonAppearance::Normal;
         let mut cell = self.cell(size);
         if show_caption {
             cell[0] = cell[0].max(self.caption_width(ui, label, style));
         }
+        let (texture, icon) = (self.key(glyph, style), self.logical[style.index()]);
         crate::widget_abi::IconButtonPresentation {
-            texture: self.key(glyph, style),
+            texture,
             size: cell,
             icon,
-            large,
+            large: style == IconSize::Large,
             show_caption,
+        }
+    }
+
+    fn icon_style(&self, height: f32) -> IconSize {
+        use crate::ribbon_command_layout::RibbonAppearance;
+        match self.appearance {
+            RibbonAppearance::Normal => IconSize::for_height(height),
+            RibbonAppearance::TextOff | RibbonAppearance::Large => IconSize::Large,
+            _ => IconSize::Small,
         }
     }
 
@@ -211,19 +194,29 @@ impl GuiRibbonIcons {
         size: [f32; 2],
         actions: &mut Vec<GuiShellAction>,
     ) {
-        crate::chrome::command_control(ui, label, action.clone(), state, actions, || {
-            match action_glyph(&action) {
-                Some(glyph) => self.button(ui, label, glyph, size),
-                None => crate::widget_abi::button(ui, label, self.cell(size)),
-            }
-        });
-        let GuiShellAction::Command(command) = action else {
-            return;
+        let draw = || match action_glyph(&action) {
+            Some(glyph) => self.button(ui, label, glyph, size),
+            None => crate::widget_abi::button(ui, label, self.cell(size)),
         };
-        if let Some(help) =
-            crate::declarative::command_help::command_help(command).filter(|_| hovered(ui))
+        crate::chrome::command_control(ui, label, action.clone(), state, actions, draw);
+        if let GuiShellAction::Command(cmd) = action
+            && hovered(ui)
+            && let Some(help) = crate::declarative::command_help::command_help(cmd)
         {
             ui.tip_text(help);
         }
     }
+}
+
+fn draw_brand_divider(ui: &Ui, start_y: f32) {
+    let x = (ui.item_rect_max()[0] + 5.).floor() + 0.5;
+    let top = ui.item_rect_min()[1];
+    let color = crate::theme::border_subtle(ui);
+    ui.get_window_draw_list()
+        .add_line([x, top + 1.], [x, top + 15.], color)
+        .build();
+    ui.same_line_with_spacing(0., 0.);
+    ui.dummy([10., 16.]);
+    ui.same_line_with_spacing(0., 0.);
+    crate::widget_abi::cursor_position(ui, [ui.cursor_pos()[0], start_y]);
 }

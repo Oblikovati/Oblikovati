@@ -11,34 +11,17 @@ pub(super) fn create(
     icons: &crate::icons::GuiRibbonIcons,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    sketch_tool(
-        ui,
-        origin,
-        state,
-        icons,
-        actions,
-        0,
-        crate::GuiSketchTool::Rectangle,
-    );
+    use crate::GuiSketchTool as Tool;
+    sketch_tool(ui, origin, state, icons, actions, (0, Tool::Rectangle));
     for (index, tool) in crate::sketch_tools::SECONDARY_SKETCH_TOOLS
         .into_iter()
         .enumerate()
     {
-        let (position, _) = icons.appearance.flyout_cell(index + 1);
-        icons.cursor(ui, origin, position);
+        icons.cursor(ui, origin, icons.appearance.flyout_cell(index + 1).0);
         crate::sketch_flyouts::sketch_tool_flyout_button(ui, state, actions, tool, icons);
     }
-    sketch_tool(
-        ui,
-        origin,
-        state,
-        icons,
-        actions,
-        7,
-        crate::GuiSketchTool::Line,
-    );
-    let (position, size) = icons.appearance.flyout_cell(8);
-    icons.cursor(ui, origin, position);
+    let (pos, size) = icons.appearance.flyout_cell(8);
+    icons.cursor(ui, origin, pos);
     icons.command_button(
         ui,
         "Project Geometry",
@@ -47,24 +30,9 @@ pub(super) fn create(
         size,
         actions,
     );
-    sketch_tool(
-        ui,
-        origin,
-        state,
-        icons,
-        actions,
-        9,
-        crate::GuiSketchTool::Fillet,
-    );
-    sketch_tool(
-        ui,
-        origin,
-        state,
-        icons,
-        actions,
-        10,
-        crate::GuiSketchTool::Text,
-    );
+    for (idx, tool) in [(7, Tool::Line), (9, Tool::Fillet), (10, Tool::Text)] {
+        sketch_tool(ui, origin, state, icons, actions, (idx, tool));
+    }
 }
 fn sketch_tool(
     ui: &Ui,
@@ -72,8 +40,7 @@ fn sketch_tool(
     state: &GuiCommandState,
     icons: &crate::icons::GuiRibbonIcons,
     actions: &mut Vec<GuiShellAction>,
-    index: usize,
-    tool: crate::GuiSketchTool,
+    (index, tool): (usize, crate::GuiSketchTool),
 ) {
     let (position, size) = icons.appearance.flyout_cell(index);
     icons.cursor(ui, origin, position);
@@ -81,8 +48,7 @@ fn sketch_tool(
         tool,
         crate::GuiSketchTool::Line | crate::GuiSketchTool::Fillet
     ) {
-        crate::sketch_flyouts::sketch_tool_flyout_button(ui, state, actions, tool, icons);
-        return;
+        return crate::sketch_flyouts::sketch_tool_flyout_button(ui, state, actions, tool, icons);
     }
     icons.command_button(
         ui,
@@ -101,8 +67,8 @@ pub(super) fn constrain(
     actions: &mut Vec<GuiShellAction>,
 ) {
     for (index, (choice, _)) in CONSTRAINT_CONTROLS.into_iter().enumerate() {
-        let (position, size) = icons.appearance.cell(index);
-        icons.cursor(ui, origin, position);
+        let (pos, size) = icons.appearance.cell(index);
+        icons.cursor(ui, origin, pos);
         icons.command_button(
             ui,
             choice.label(),
@@ -115,20 +81,24 @@ pub(super) fn constrain(
             ui.tip_text(super::sketch::SMOOTH_TOOLTIP);
         }
     }
-    let (position, size) = icons.appearance.cell(CONSTRAINT_CONTROLS.len());
-    icons.cursor(ui, origin, position);
-    icons.command_button(
-        ui,
-        "Dimension",
-        GuiShellAction::Dimension(crate::GuiDimensionAction::Start),
-        state,
-        size,
-        actions,
-    );
-    let (position, size) = icons.appearance.cell(CONSTRAINT_CONTROLS.len() + 1);
-    icons.cursor(ui, origin, position);
-    let show_action = GuiShellAction::Command("Sketch.ShowConstraints");
-    crate::chrome::command_control(ui, "Show Constraints", show_action, state, actions, || {
+    draw_constrain_tail(ui, origin, state, icons, actions);
+}
+
+fn draw_constrain_tail(
+    ui: &Ui,
+    origin: [f32; 2],
+    state: &GuiCommandState,
+    icons: &crate::icons::GuiRibbonIcons,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let (pos, size) = icons.appearance.cell(CONSTRAINT_CONTROLS.len());
+    icons.cursor(ui, origin, pos);
+    let dim = GuiShellAction::Dimension(crate::GuiDimensionAction::Start);
+    icons.command_button(ui, "Dimension", dim, state, size, actions);
+    let (pos, size) = icons.appearance.cell(CONSTRAINT_CONTROLS.len() + 1);
+    icons.cursor(ui, origin, pos);
+    let show = GuiShellAction::Command("Sketch.ShowConstraints");
+    crate::chrome::command_control(ui, "Show Constraints", show, state, actions, || {
         crate::widget_abi::toggle_button(
             ui,
             "Show Constraints",
@@ -138,6 +108,19 @@ pub(super) fn constrain(
     });
 }
 
+const MODIFY_COMMANDS: &[(&str, GuiShellAction)] = &[
+    ("Move", GuiShellAction::Command("Sketch.Move")),
+    ("Copy", GuiShellAction::Command("Sketch.Copy")),
+    ("Rotate", GuiShellAction::Command("Sketch.Rotate")),
+    ("Scale", GuiShellAction::Command("Sketch.Scale")),
+    ("Stretch", GuiShellAction::Command("Sketch.Stretch")),
+    ("Delete", GuiShellAction::DeleteSketchSelection),
+    ("Trim", GuiShellAction::Command("Sketch.Trim")),
+    ("Extend", GuiShellAction::Command("Sketch.Extend")),
+    ("Split", GuiShellAction::Command("Sketch.Split")),
+    ("Offset", GuiShellAction::Command("Sketch.Offset")),
+];
+
 pub(super) fn modify(
     ui: &Ui,
     origin: [f32; 2],
@@ -145,23 +128,9 @@ pub(super) fn modify(
     icons: &crate::icons::GuiRibbonIcons,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    for (index, (label, action)) in [
-        ("Move", GuiShellAction::Command("Sketch.Move")),
-        ("Copy", GuiShellAction::Command("Sketch.Copy")),
-        ("Rotate", GuiShellAction::Command("Sketch.Rotate")),
-        ("Scale", GuiShellAction::Command("Sketch.Scale")),
-        ("Stretch", GuiShellAction::Command("Sketch.Stretch")),
-        ("Delete", GuiShellAction::DeleteSketchSelection),
-        ("Trim", GuiShellAction::Command("Sketch.Trim")),
-        ("Extend", GuiShellAction::Command("Sketch.Extend")),
-        ("Split", GuiShellAction::Command("Sketch.Split")),
-        ("Offset", GuiShellAction::Command("Sketch.Offset")),
-    ]
-    .into_iter()
-    .enumerate()
-    {
+    for (index, (label, action)) in MODIFY_COMMANDS.iter().enumerate() {
         let (position, size) = icons.appearance.cell(index);
         icons.cursor(ui, origin, position);
-        icons.command_button(ui, label, action, state, size, actions);
+        icons.command_button(ui, label, action.clone(), state, size, actions);
     }
 }

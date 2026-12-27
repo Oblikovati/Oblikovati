@@ -4,6 +4,23 @@ use super::NOT_PORTED;
 use crate::accessible_controls::AccessibleControls;
 use imgui::Ui;
 
+const SKETCH_INSERT_ENTRIES: &[(&str, &str, Option<&str>)] = &[
+    ("Image", "Sketch.InsertImage", None),
+    (
+        "Points",
+        "Sketch.ImportPoints",
+        Some("Import Points\nCreates sketch points, lines, or a spline from a spreadsheet."),
+    ),
+    ("ACAD", "Sketch.InsertAcad", None),
+];
+
+const MANAGE_INSERT_ENTRIES: &[(usize, &str, &str)] = &[
+    (0, "Derive", "Create.Derive"),
+    (1, "Feature", "Manage.ContentCenter"),
+    (2, "Insert iFeature", "Manage.InsertIFeature"),
+    (4, "Import", "Create.Import"),
+];
+
 pub(super) fn sketch_insert_commands(
     ui: &Ui,
     origin: [f32; 2],
@@ -11,36 +28,14 @@ pub(super) fn sketch_insert_commands(
     icons: &crate::icons::GuiRibbonIcons,
     actions: &mut Vec<crate::GuiShellAction>,
 ) {
-    let size = muted_command_position(ui, origin, icons, 0);
-    icons.command_button(
-        ui,
-        "Image",
-        crate::GuiShellAction::Command("Sketch.InsertImage"),
-        state,
-        size,
-        actions,
-    );
-    let size = muted_command_position(ui, origin, icons, 1);
-    icons.command_button(
-        ui,
-        "Points",
-        crate::GuiShellAction::Command("Sketch.ImportPoints"),
-        state,
-        size,
-        actions,
-    );
-    if ui.is_item_hovered() {
-        ui.tip_text("Import Points\nCreates sketch points, lines, or a spline from a spreadsheet.");
+    for (idx, &(label, cmd, tip)) in SKETCH_INSERT_ENTRIES.iter().enumerate() {
+        let size = muted_command_position(ui, origin, icons, idx);
+        let act = crate::GuiShellAction::Command(cmd);
+        icons.command_button(ui, label, act, state, size, actions);
+        if let Some(tip) = tip.filter(|_| ui.is_item_hovered()) {
+            ui.tip_text(tip);
+        }
     }
-    let size = muted_command_position(ui, origin, icons, 2);
-    icons.command_button(
-        ui,
-        "ACAD",
-        crate::GuiShellAction::Command("Sketch.InsertAcad"),
-        state,
-        size,
-        actions,
-    );
 }
 pub(super) fn manage_insert_commands(
     ui: &Ui,
@@ -49,53 +44,14 @@ pub(super) fn manage_insert_commands(
     icons: &crate::icons::GuiRibbonIcons,
     actions: &mut Vec<crate::GuiShellAction>,
 ) {
-    use crate::icons::IconGlyph;
-    let size = muted_command_position(ui, origin, icons, 0);
-    icons.command_button(
-        ui,
-        "Derive",
-        crate::GuiShellAction::Command("Create.Derive"),
-        state,
-        size,
-        actions,
-    );
-    let size = muted_command_position(ui, origin, icons, 1);
-    icons.command_button(
-        ui,
-        "Feature",
-        crate::GuiShellAction::Command("Manage.ContentCenter"),
-        state,
-        size,
-        actions,
-    );
-    let size = muted_command_position(ui, origin, icons, 2);
-    icons.command_button(
-        ui,
-        "Insert iFeature",
-        crate::GuiShellAction::Command("Manage.InsertIFeature"),
-        state,
-        size,
-        actions,
-    );
+    for &(idx, label, cmd) in MANAGE_INSERT_ENTRIES {
+        let size = muted_command_position(ui, origin, icons, idx);
+        let act = crate::GuiShellAction::Command(cmd);
+        icons.command_button(ui, label, act, state, size, actions);
+    }
     let size = muted_command_position(ui, origin, icons, 3);
-    muted_command(
-        ui,
-        "Insert Object",
-        NOT_PORTED,
-        icons,
-        Some(IconGlyph::InsertModel),
-        false,
-        size,
-    );
-    let size = muted_command_position(ui, origin, icons, 4);
-    icons.command_button(
-        ui,
-        "Import",
-        crate::GuiShellAction::Command("Create.Import"),
-        state,
-        size,
-        actions,
-    );
+    let glyph = Some(crate::icons::IconGlyph::InsertModel);
+    muted_command(ui, "Insert Object", NOT_PORTED, icons, glyph, false, size);
 }
 /// These commands come after the grid of the main panel, including the optional Move Bodies.
 const COMPACT_MODIFY_COMMANDS: [(usize, &str, &str); 3] = [
@@ -174,12 +130,12 @@ pub(super) fn muted_command(
     hole_tip: bool,
     size: [f32; 2],
 ) {
-    let disabled = ui.begin_disabled(true);
+    let _disabled = ui.begin_disabled(true);
     match icon {
         Some(glyph) => icons.button(ui, label, glyph, size),
         None => crate::widget_abi::button(ui, label, icons.cell(size)),
     };
-    drop(disabled);
+    drop(_disabled);
     if hole_tip {
         crate::ribbon_key_tips::badge(ui, "HO");
     }
@@ -210,6 +166,17 @@ pub(crate) fn floating_notes(ui: &Ui, icons: &crate::icons::GuiRibbonIcons) {
     }
 }
 
+const PART_FREEFORM_ENTRIES: &[(&str, &str)] = &[
+    ("Box", "Freeform.Box"),
+    ("Sphere", "Freeform.Sphere"),
+    ("Cylinder", "Freeform.Cylinder"),
+    ("Torus", "Freeform.Torus"),
+    ("Quadball", "Freeform.Quadball"),
+    ("Plane", "Freeform.Plane"),
+    ("Face", "Freeform.Face"),
+    ("Convert", "Freeform.Convert"),
+];
+
 pub(super) fn part_freeform_controls(
     ui: &Ui,
     origin: [f32; 2],
@@ -217,21 +184,8 @@ pub(super) fn part_freeform_controls(
     icons: &crate::icons::GuiRibbonIcons,
     actions: &mut Vec<crate::GuiShellAction>,
 ) {
-    for (index, (label, cmd)) in [
-        ("Box", "Freeform.Box"),
-        ("Sphere", "Freeform.Sphere"),
-        ("Cylinder", "Freeform.Cylinder"),
-        ("Torus", "Freeform.Torus"),
-        ("Quadball", "Freeform.Quadball"),
-        ("Plane", "Freeform.Plane"),
-        ("Face", "Freeform.Face"),
-        ("Convert", "Freeform.Convert"),
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        let (position, size) = icons.appearance.cell(index);
-        icons.cursor(ui, origin, position);
+    for (index, &(label, cmd)) in PART_FREEFORM_ENTRIES.iter().enumerate() {
+        let size = muted_command_position(ui, origin, icons, index);
         icons.command_button(
             ui,
             label,

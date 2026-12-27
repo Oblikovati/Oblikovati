@@ -95,20 +95,31 @@ impl ComponentRows<'_> {
             return;
         };
         let can_change = !self.state.transaction_open && element.index > 0;
-        let suppress = self.ui.menu_row_config("Suppress");
-        let suppress = suppress.selected(element.suppressed);
-        if suppress.enabled(can_change && !element.independent).build() {
-            let choice = GuiPatternChoice::Suppress(element.index, !element.suppressed);
-            actions.push(self.pattern_action(pattern, choice));
+        let sup_ok = can_change && !element.independent;
+        if self
+            .ui
+            .menu_row_config("Suppress")
+            .selected(element.suppressed)
+            .enabled(sup_ok)
+            .build()
+        {
+            actions.push(self.pattern_action(
+                pattern,
+                GuiPatternChoice::Suppress(element.index, !element.suppressed),
+            ));
         }
-        if element.suppressed {
-            return;
-        }
-        let independent = self.ui.menu_row_config("Independent");
-        let independent = independent.selected(element.independent);
-        if independent.enabled(can_change).build() {
-            let choice = GuiPatternChoice::Independent(element.index, !element.independent);
-            actions.push(self.pattern_action(pattern, choice));
+        if !element.suppressed
+            && self
+                .ui
+                .menu_row_config("Independent")
+                .selected(element.independent)
+                .enabled(can_change)
+                .build()
+        {
+            actions.push(self.pattern_action(
+                pattern,
+                GuiPatternChoice::Independent(element.index, !element.independent),
+            ));
         }
     }
 
