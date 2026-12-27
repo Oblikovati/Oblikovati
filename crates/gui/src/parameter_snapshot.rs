@@ -186,10 +186,10 @@ fn validate_link_source_header(
             "GUI link source document {doc}: expected a unique non-target identity"
         ));
     }
-    let bad = src.source_document.is_empty()
+    if src.source_document.is_empty()
         || src.source_document.contains('\0')
-        || src.display_name.contains('\0');
-    if bad {
+        || src.display_name.contains('\0')
+    {
         return Err(format!(
             "GUI link source document {doc}: expected nonempty NUL-free names"
         ));

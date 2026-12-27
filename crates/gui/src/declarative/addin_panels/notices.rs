@@ -50,23 +50,31 @@ pub(super) fn draw_progress(
         return;
     };
     let place = [(left + right) / 2., top + (bottom - top) * 0.75];
-    let always = Condition::Always;
-    crate::widget_abi::window_position_with_pivot(ui, place, [0.5; 2], always);
+    crate::widget_abi::window_position_with_pivot(ui, place, [0.5; 2], Condition::Always);
     small_window(ui, "##addin-progress".into(), || {
-        let mut pen = PanelPen {
-            ui,
-            panel: "progress",
-            width: PROGRESS_WIDTH,
-            drafts,
-            out,
-        };
-        for (begin, now) in bars {
-            readouts::progress_bar(&mut pen, &progress_control(begin, now));
-        }
-        if draw_answer(&mut pen, "Cancel", true) {
-            pen.send(AddInPanelEvent::ProgressCancelled { bar: innermost.id });
-        }
+        draw_progress_contents(ui, bars, innermost.id, (drafts, out));
     });
+}
+
+fn draw_progress_contents(
+    ui: &Ui,
+    bars: &[(BeginProgressArgs, UpdateProgressArgs)],
+    innermost_id: i64,
+    (drafts, out): (&mut TextDrafts, Out),
+) {
+    let mut pen = PanelPen {
+        ui,
+        panel: "progress",
+        width: PROGRESS_WIDTH,
+        drafts,
+        out,
+    };
+    for (begin, now) in bars {
+        readouts::progress_bar(&mut pen, &progress_control(begin, now));
+    }
+    if draw_answer(&mut pen, "Cancel", true) {
+        pen.send(AddInPanelEvent::ProgressCancelled { bar: innermost_id });
+    }
 }
 
 /// A bar without a number of steps has no known end.
@@ -97,17 +105,27 @@ pub(super) fn draw_tips(
         let place = [right - TIP_GAP, low];
         crate::widget_abi::window_position_with_pivot(ui, place, [1.; 2], Condition::Always);
         small_window(ui, format!("##addin-tip-{}", tip.id), || {
-            let mut pen = PanelPen {
-                ui,
-                panel: "tip",
-                width: TIP_WIDTH,
-                drafts,
-                out,
-            };
-            draw_tip(&mut pen, tip);
-            low -= ui.window_size()[1] + TIP_GAP;
+            draw_tip_window(ui, tip, &mut low, drafts, out);
         });
     }
+}
+
+fn draw_tip_window(
+    ui: &Ui,
+    tip: &RegisterBalloonTipArgs,
+    low: &mut f32,
+    drafts: &mut TextDrafts,
+    out: Out,
+) {
+    let mut pen = PanelPen {
+        ui,
+        panel: "tip",
+        width: TIP_WIDTH,
+        drafts,
+        out,
+    };
+    draw_tip(&mut pen, tip);
+    *low -= ui.window_size()[1] + TIP_GAP;
 }
 
 fn draw_tip(pen: &mut PanelPen, spec: &RegisterBalloonTipArgs) {
@@ -136,22 +154,26 @@ pub(super) fn draw_messages(
     };
     let mut open = true;
     MessageWindow::center_window(ui, "Messages###addin-messages", MESSAGES_SIZE);
-    MessageWindow::window(ui, "Messages###addin-messages", &mut open).build(|| {
-        crate::accessibility::record_current_window(ui, Role::Dialog, "Messages");
-        let mut pen = PanelPen {
-            ui,
-            panel: "messages",
-            width: ui.content_region_avail()[0],
-            drafts,
-            out,
-        };
-        pen.draw(&section_control(&messages.root));
-    });
+    MessageWindow::window(ui, "Messages###addin-messages", &mut open)
+        .build(|| draw_messages_body(ui, messages, drafts, out));
     if !open {
         out.push(DeclarativeGuiEvent::AddInPanel(
             AddInPanelEvent::MessagesClosed,
         ));
     }
+}
+
+fn draw_messages_body(ui: &Ui, messages: &ListErrorsResult, drafts: &mut TextDrafts, out: Out) {
+    crate::accessibility::record_current_window(ui, Role::Dialog, "Messages");
+    let width = ui.content_region_avail()[0];
+    let mut pen = PanelPen {
+        ui,
+        panel: "messages",
+        width,
+        drafts,
+        out,
+    };
+    pen.draw(&section_control(&messages.root));
 }
 
 /// A section of the message center as a group with one note for each message.

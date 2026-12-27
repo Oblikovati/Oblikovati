@@ -115,10 +115,8 @@ pub(crate) fn draw_panel_content(
         RibbonPanel::UserCommands => {
             let right = owners.customization.draw_panel(
                 ui,
-                owners.active_tab,
-                additional_allowed.then_some(false),
-                state,
-                owners.icons,
+                (owners.active_tab, additional_allowed.then_some(false)),
+                (state, owners.icons),
                 actions,
             );
             owners.quick_access.command_took_right_click |= right;

@@ -110,16 +110,15 @@ fn push_matching_branch(
     let rows: Vec<_> = children
         .iter()
         .enumerate()
-        .filter(|(_, name)| hit || match_start(name, query).is_some())
+        .filter(|(_, n)| hit || match_start(n, query).is_some())
         .collect();
-    if rows.is_empty() && !hit {
-        return;
+    if !rows.is_empty() || hit {
+        results.push(branch_result_row(branch, hit));
+        results.extend(
+            rows.into_iter()
+                .map(|(i, t)| child_result_row(t, !hit, origin.then_some(i))),
+        );
     }
-    results.push(branch_result_row(branch, hit));
-    results.extend(
-        rows.into_iter()
-            .map(|(i, t)| child_result_row(t, !hit, origin.then_some(i))),
-    );
 }
 
 fn branch_result_row(text: &str, hit: bool) -> ResultRow {
@@ -206,18 +205,25 @@ fn draw_matching_rows(
     let _filter = ui.push_id("##filtered-browser-results");
     let mut pos = 0;
     while pos < rows.len() {
-        let row = &rows[pos];
-        let next = if row.expandable {
-            branch_end(rows, pos)
-        } else {
-            pos + 1
-        };
-        if row.expandable {
-            draw_parent(ui, state, view, actions, (row, &rows[pos + 1..next]), query);
-        } else {
-            draw_row(ui, state, view, actions, row, query);
-        }
-        pos = next;
+        pos = draw_next_match(ui, state, view, actions, (rows, pos, query));
+    }
+}
+
+fn draw_next_match(
+    ui: &Ui,
+    state: &GuiCommandState,
+    view: &mut BrowserView,
+    actions: &mut Vec<GuiShellAction>,
+    (rows, pos, query): (&[ResultRow], usize, &str),
+) -> usize {
+    let row = &rows[pos];
+    if row.expandable {
+        let next = branch_end(rows, pos);
+        draw_parent(ui, state, view, actions, (row, &rows[pos + 1..next]), query);
+        next
+    } else {
+        draw_row(ui, state, view, actions, row, query);
+        pos + 1
     }
 }
 

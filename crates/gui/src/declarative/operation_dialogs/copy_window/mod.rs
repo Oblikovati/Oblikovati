@@ -49,11 +49,7 @@ impl CopyWindowUi {
             return;
         };
         let title = window.kind.title();
-        let size = if window.draft.names_files {
-            NAMES_SIZE
-        } else {
-            STATUS_SIZE
-        };
+        let size = copy_window_size(window);
         let caption = retitled(title, DOCK);
         Self::fit_dockable(ui, &caption, POSITION, size);
         let (mut asked, mut open) = (Vec::new(), true);
@@ -63,10 +59,16 @@ impl CopyWindowUi {
                 crate::accessibility::record_dialog(ui, title);
                 asked = contents(ui, window);
             });
-        if !open {
-            asked.push(GuiCopyAction::Close);
-        }
+        asked.extend((!open).then_some(GuiCopyAction::Close));
         actions.extend(asked.into_iter().map(GuiShellAction::CopyComponents));
+    }
+}
+
+fn copy_window_size(window: &GuiCopyWindow) -> [f32; 2] {
+    if window.draft.names_files {
+        NAMES_SIZE
+    } else {
+        STATUS_SIZE
     }
 }
 

@@ -62,12 +62,9 @@ impl ExportTable {
         self.draw_options(ui, table, is_workbook);
         let paths = self.files.buttons(ui, &self.spec, entered)?;
         // No path means that the user cancelled the window.
-        asked.extend(
-            paths
-                .into_iter()
-                .next()
-                .map(|path| self.export_action(table, format, path)),
-        );
+        if let Some(path) = paths.into_iter().next() {
+            asked.push(self.export_action(table, format, path));
+        }
         Some(())
     }
 

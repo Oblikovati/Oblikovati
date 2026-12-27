@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! How much of the ribbon stays open, and the temporary panel that shows what a mode hides.
-use crate::accessible_controls::AccessibleControls;
 use crate::ribbon::RibbonTab;
 use crate::ribbon_panels::RibbonPanel;
 use imgui::Ui;
@@ -11,6 +10,7 @@ mod display_control;
 use context_bounds::submenu_row_pressed;
 pub(crate) use display_control::DENSITY_CONTROL_WIDTH;
 mod docking_menu;
+mod menus;
 mod panel_selector;
 pub(crate) use panel_selector::PANEL_SELECTOR_WIDTH;
 const CYCLE: [RibbonDisplay; 4] = [
@@ -255,101 +255,6 @@ impl RibbonDisplayState {
             }
         }
     }
-    /// Opened by a click, not by hovering: Escape closes this list alone, and a pointer still
-    /// resting on the row must not reopen it on the next frame.
-    fn show_panels_menu(
-        &mut self,
-        ui: &Ui,
-        tab: RibbonTab,
-        panels: &[RibbonPanel],
-        submenu_open: bool,
-    ) {
-        if submenu_row_pressed(ui, "Show Panels", submenu_open) {
-            ui.open_popup(SHOW_PANELS);
-        }
-        let at = [ui.item_rect_max()[0], ui.item_rect_min()[1]];
-        crate::widget_abi::next_window_position(ui, at);
-        let Some(_list) = ui.popup_menu(SHOW_PANELS) else {
-            return;
-        };
-        self.capture_submenu_bounds(ui);
-        for panel in panels {
-            let shown = !self.hidden_panels.contains(&(tab, *panel));
-            if ui.menu_row_config(panel.label()).selected(shown).build() {
-                self.toggle_panel(tab, *panel);
-                self.finish_title_context_selection();
-                if self.mode == RibbonDisplay::Tabs {
-                    self.temporary = None;
-                }
-            }
-        }
-    }
-    /// Draw the context menu that any of the ribbon's windows can ask for.
-    pub(crate) fn context_menu(
-        &mut self,
-        ui: &Ui,
-        tab: RibbonTab,
-        panels: &[RibbonPanel],
-        customizable: bool,
-        customization: &mut crate::application::ribbon_customization::RibbonCustomization,
-        toolbar: (
-            &crate::GuiCommandState,
-            &mut crate::application::quick_access_toolbar::QuickAccessToolbar,
-        ),
-    ) {
-        self.retain_appearance_on_escape = false;
-        let context_opened = std::mem::take(&mut self.context_requested);
-        if context_opened {
-            ui.open_popup(CONTEXT_MENU);
-        }
-        let Some(_menu) = ui.popup_menu(CONTEXT_MENU) else {
-            self.context_title = None;
-            self.context_expansion = None;
-            self.context_command = None;
-            self.context_had_submenu = false;
-            self.context_bounds = None;
-            self.submenu_bounds = None;
-            self.docking_open = false;
-            self.docking_hover_blocked = false;
-            return;
-        };
-        let submenu_open = self.submenu_bounds.is_some();
-        self.capture_context_bounds(ui);
-        if context_opened {
-            ui.set_keyboard_focus_here();
-        }
-        self.appearance_menu(ui, submenu_open, customization);
-        if self.context_command.is_some() {
-            self.expanded_command_menu(ui, customization, toolbar);
-        }
-        self.show_panels_menu(ui, tab, panels, submenu_open);
-        if ui
-            .menu_row_config("Show Panel Titles")
-            .selected(self.show_panel_titles)
-            .build()
-        {
-            self.show_panel_titles = !self.show_panel_titles;
-        }
-        if ui
-            .menu_row_config("Customize User Commands")
-            .enabled(customizable)
-            .build()
-        {
-            self.customize_requested = true;
-        }
-        self.docking_menu(ui);
-        if std::mem::take(&mut self.close_context_menu) {
-            ui.close_current_popup();
-        }
-        let floating = self.placement == RibbonPlacement::Floating;
-        if ui
-            .menu_row_config("Undock Ribbon")
-            .enabled(!floating)
-            .build()
-        {
-            self.place(RibbonPlacement::Floating);
-        }
-    }
     pub(crate) fn take_customization_request(&mut self) -> bool {
         std::mem::take(&mut self.customize_requested)
     }
@@ -360,30 +265,6 @@ impl RibbonDisplayState {
     /// Consume a reset request; example: `display.take_reset_request()`.
     pub(crate) fn take_reset_request(&mut self) -> bool {
         std::mem::take(&mut self.reset_requested)
-    }
-    /// Dock a floating ribbon from its title-bar menu.
-    pub(crate) fn floating_title_menu(&mut self, ui: &Ui) {
-        let [left, top] = ui.window_pos();
-        let right = left + ui.window_size()[0];
-        let bottom = top + ui.frame_height();
-        let [x, y] = ui.io().mouse_pos;
-        let title_hovered =
-            x >= left && x < right && y >= top && y < bottom && ui.is_window_hovered();
-        if title_hovered && ui.is_mouse_clicked(imgui::MouseButton::Right) {
-            ui.open_popup("##floating-ribbon-dock");
-        }
-        let Some(_menu) = ui.popup_menu("##floating-ribbon-dock") else {
-            return;
-        };
-        for (label, position) in [
-            ("Dock to Top", RibbonPlacement::Top),
-            ("Dock to Left", RibbonPlacement::Left),
-            ("Dock to Right", RibbonPlacement::Right),
-        ] {
-            if ui.menu_row(label) {
-                self.place(position);
-            }
-        }
     }
     /// A double click on the active tab acts like the display control. Its own release must not
     /// then open the whole-tab panel that a plain tab click opens in tabs-only mode.
@@ -431,40 +312,6 @@ impl RibbonDisplayState {
         let [right, bottom] = ui.item_rect_max();
         let [x, y] = ui.io().mouse_pos;
         (left..=right).contains(&x) && (top..=bottom).contains(&y)
-    }
-    fn menu(&mut self, ui: &Ui) {
-        let selected = self.display_menu_keyboard(ui);
-        for (index, choice) in [
-            RibbonDisplay::Tabs,
-            RibbonDisplay::PanelTitles,
-            RibbonDisplay::PanelButtons,
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            if self.display_menu_cursor == Some(index) {
-                ui.set_keyboard_focus_here();
-            }
-            let label = choice.menu_label().unwrap_or_default();
-            let checked = self.minimized == Some(choice);
-            if ui.menu_row_config(label).selected(checked).build() || selected == Some(index) {
-                self.choose(choice);
-                ui.close_current_popup();
-            }
-        }
-        let cycling = self.minimized.is_none();
-        if self.display_menu_cursor == Some(3) {
-            ui.set_keyboard_focus_here();
-        }
-        if ui
-            .menu_row_config("Cycle through All")
-            .selected(cycling)
-            .build()
-            || selected == Some(3)
-        {
-            self.cycle_through_all();
-            ui.close_current_popup();
-        }
     }
     fn display_menu_keyboard(&mut self, ui: &Ui) -> Option<usize> {
         if ui.is_mouse_clicked(imgui::MouseButton::Left) {

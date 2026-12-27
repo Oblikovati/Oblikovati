@@ -30,18 +30,40 @@ pub(crate) fn draw(
         return (None, browser_window_controls());
     }
     let width = request.extent[0] as f32 / request.layout_scale()[0];
-    let size = (width, bar_height);
-    let (act, mut ctrls) = draw_controls_window(ui, request, size, actions, interaction, focus);
-    interaction.popup_press.finish_frame(ui);
-    scale_control_bounds(&mut ctrls.bounds, request.layout_scale());
-    let gesture = || bar_gesture(ui, width, bar_height, &mut interaction.drag_armed);
-    (
-        act.or_else(gesture),
-        crate::GuiWindowControls {
-            bounds: ctrls.bounds,
-            focused: ctrls.focused,
-        },
+    let (act, mut ctrls) = draw_controls_window(
+        ui,
+        request,
+        (width, bar_height),
+        actions,
+        interaction,
+        focus,
+    );
+    finish_window_frame(
+        ui,
+        request.layout_scale(),
+        (width, bar_height),
+        act,
+        &mut ctrls,
+        interaction,
     )
+}
+
+fn finish_window_frame(
+    ui: &Ui,
+    scale: [f32; 2],
+    (width, bar_height): (f32, f32),
+    act: Option<GuiWindowAction>,
+    ctrls: &mut ControlResults,
+    interaction: &mut FrameInteraction,
+) -> (Option<GuiWindowAction>, crate::GuiWindowControls) {
+    interaction.popup_press.finish_frame(ui);
+    scale_control_bounds(&mut ctrls.bounds, scale);
+    let gesture = || bar_gesture(ui, width, bar_height, &mut interaction.drag_armed);
+    let out = crate::GuiWindowControls {
+        bounds: ctrls.bounds,
+        focused: ctrls.focused,
+    };
+    (act.or_else(gesture), out)
 }
 
 fn draw_controls_window(
@@ -57,16 +79,9 @@ fn draw_controls_window(
     crate::widget_abi::window_geometry(ui, [width - w, 0.], [w, height], Condition::Always);
     let _pad = ui.push_style_var(imgui::StyleVar::WindowPadding([0., 0.]));
     let _gap = ui.push_style_var(imgui::StyleVar::ItemSpacing([0., 0.]));
-    let max = request.commands.window_maximized;
+    let cfg = (request.commands.window_maximized, height, focus);
     controls_window(ui, focus.is_some()).build(|| {
-        action = draw_control_buttons(
-            ui,
-            (max, height),
-            actions,
-            &mut controls,
-            interaction,
-            focus,
-        );
+        action = draw_control_buttons(ui, cfg, actions, &mut controls, interaction);
     });
     (action, controls)
 }
@@ -84,11 +99,10 @@ fn controls_window(ui: &Ui, focused: bool) -> imgui::Window<'_, '_, &'static str
 
 fn draw_control_buttons(
     ui: &Ui,
-    (maximized, height): (bool, f32),
+    (maximized, height, focus): (bool, f32, Option<usize>),
     actions: &mut Vec<GuiShellAction>,
     controls: &mut ControlResults,
     interaction: &mut FrameInteraction,
-    focus: Option<usize>,
 ) -> Option<GuiWindowAction> {
     let mut action = None;
     for (idx, id, title) in control_items(maximized) {

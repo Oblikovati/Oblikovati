@@ -116,24 +116,26 @@ fn change_entries(row: &GuiBrowserRelationship, can_change: bool) -> Vec<MenuEnt
     if row.drives || row.guards.is_none() {
         entries.push(entry("Drive", can_change && !sup && row.drives, Drive));
     }
-    let repeat = if row.guards.is_some() {
-        "Repeat Joint"
-    } else {
-        "Repeat Constraint"
-    };
-    let other_row = entry(
-        "Other Half",
-        other.is_some(),
-        OtherHalf(other.unwrap_or_default()),
-    );
     entries.extend([
         entry("Modify", can_change && row.moves, Modify),
         switch("Suppress", sup, can_change, Suppress(!sup)),
         switch("Visibility", shown, can_change, Show(!shown)),
-        other_row,
-        entry(repeat, can_change, Repeat),
+        entry(
+            "Other Half",
+            other.is_some(),
+            OtherHalf(other.unwrap_or_default()),
+        ),
+        entry(repeat_label(row), can_change, Repeat),
     ]);
     entries
+}
+
+fn repeat_label(row: &GuiBrowserRelationship) -> &'static str {
+    if row.guards.is_some() {
+        "Repeat Joint"
+    } else {
+        "Repeat Constraint"
+    }
 }
 
 /// Only a joint has guards.

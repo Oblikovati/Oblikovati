@@ -134,24 +134,26 @@ fn view_row(ui: &Ui, target: &mut OpenTarget) {
 /// True when the dialog closes. Only Full mode opens: the others have no loader behind them.
 fn option_buttons(ui: &Ui, target: &OpenTarget, actions: &mut Vec<GuiShellAction>) -> bool {
     ui.separator();
-    let mut closing = false;
-    {
-        let _muted = ui.begin_disabled(!target.full());
-        if crate::widget_abi::button(ui, "OK", [80., 0.]) {
-            actions.push(GuiShellAction::OpenDocument(
-                oblikovati_api::wire::OpenDocumentArgs {
-                    full_document_name: target.path.clone(),
-                    ..Default::default()
-                },
-            ));
-            closing = true;
-        }
-    }
+    let mut closing = draw_open_ok_button(ui, target, actions);
     if !target.full() && ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED)
     {
         ui.tip_text(NOT_AVAILABLE);
     }
     ui.same_line();
     closing |= crate::widget_abi::button(ui, "Cancel", [80., 0.]);
-    closing || ui.is_window_focused() && ui.is_key_pressed_no_repeat(imgui::Key::Escape)
+    closing || (ui.is_window_focused() && ui.is_key_pressed_no_repeat(imgui::Key::Escape))
+}
+
+fn draw_open_ok_button(ui: &Ui, target: &OpenTarget, actions: &mut Vec<GuiShellAction>) -> bool {
+    let _muted = ui.begin_disabled(!target.full());
+    if !crate::widget_abi::button(ui, "OK", [80., 0.]) {
+        return false;
+    }
+    actions.push(GuiShellAction::OpenDocument(
+        oblikovati_api::wire::OpenDocumentArgs {
+            full_document_name: target.path.clone(),
+            ..Default::default()
+        },
+    ));
+    true
 }

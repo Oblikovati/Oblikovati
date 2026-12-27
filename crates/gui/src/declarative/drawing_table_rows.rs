@@ -51,20 +51,23 @@ impl DrawingTableRow<'_> {
         browser: &mut BrowserView,
         actions: &mut Actions,
     ) {
-        let ui = self.ui;
-        let is_hovered = ui.is_item_hovered();
-        let menu = format!("##table-menu-{id}");
-        let opens_menu = is_hovered && ui.is_mouse_released(MouseButton::Right);
+        let hovered = self.ui.is_item_hovered();
+        let opens_menu = hovered && self.ui.is_mouse_released(MouseButton::Right);
         if clicked || opens_menu {
             self.select(browser, actions);
         }
-        if opens_menu {
-            ui.open_popup(&menu);
-        }
-        if is_hovered && ui.is_mouse_double_clicked(MouseButton::Left) {
+        if hovered && self.ui.is_mouse_double_clicked(MouseButton::Left) {
             self.edit(actions);
         }
-        if let Some(_menu) = ui.popup_menu(&menu) {
+        self.handle_row_menu(id, opens_menu, actions);
+    }
+
+    fn handle_row_menu(&self, id: &str, opens_menu: bool, actions: &mut Actions) {
+        let menu = format!("##table-menu-{id}");
+        if opens_menu {
+            self.ui.open_popup(&menu);
+        }
+        if let Some(_menu) = self.ui.popup_menu(&menu) {
             self.menu(actions);
         }
     }

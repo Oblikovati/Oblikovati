@@ -215,8 +215,7 @@ fn update_tab_activation(
     if (hidden && clicked) || through {
         ribbon.select_tab(tab);
     }
-    let keep = is_open && (!hidden || clicked || selected);
-    if keep && (req.is_none() || clicked || selected) {
+    if is_open && (!hidden || clicked || selected) && (req.is_none() || clicked || selected) {
         ribbon.active = tab;
     }
     if doubled {

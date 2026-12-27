@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The Home workspace: starting points on the left, recent documents on the right.
+#[path = "home_search.rs"]
+mod home_search;
 #[path = "home_layout.rs"]
 mod layout;
 #[path = "open_options.rs"]
@@ -125,108 +127,33 @@ impl HomeWorkspace {
         let rows = self.shown_rows(state);
         self.checks.keep_only(&rows);
         self.selected_actions(ui, actions);
-        if state.recent_documents.is_empty() {
+        self.draw_recent_body(ui, state.recent_documents.is_empty(), &rows, actions, icons);
+        if !rows.is_empty() {
+            // Leave breathing room above the document strip when the last row scrolls into view.
+            ui.dummy([0., RECENT_SCROLL_END_PADDING]);
+        }
+    }
+    fn draw_recent_body(
+        &mut self,
+        ui: &Ui,
+        all_empty: bool,
+        rows: &[&GuiRecentDocument],
+        actions: &mut Vec<GuiShellAction>,
+        icons: &crate::icons::GuiRibbonIcons,
+    ) {
+        if all_empty {
             if !self.grid {
-                self.list(ui, &rows, actions, icons);
+                self.list(ui, rows, actions, icons);
             }
             ui.muted_text("No recent documents");
         } else if rows.is_empty() {
             self.no_results(ui);
         } else if self.grid {
             self.sort_controls(ui);
-            self.cards(ui, &rows, actions);
+            self.cards(ui, rows, actions);
         } else {
-            self.list(ui, &rows, actions, icons);
+            self.list(ui, rows, actions, icons);
         }
-        if !rows.is_empty() {
-            // Leave breathing room above the document strip when the last row scrolls into view.
-            ui.dummy([0., RECENT_SCROLL_END_PADDING]);
-        }
-    }
-    fn search_controls(&mut self, ui: &Ui, icons: &crate::icons::GuiRibbonIcons) {
-        use crate::icons::{IconGlyph, IconSize};
-        use imgui::{StyleColor, StyleVar};
-        let width = ui.content_region_avail()[0].min(320.);
-        let height = ui.frame_height();
-        let clear_width = 24.;
-        let search_width = ui.calc_text_size("Search")[0] + 30.;
-        let [left, top] = ui.cursor_screen_pos();
-        let end = [left + width, top + height];
-        let background = ui.style_color(StyleColor::FrameBg);
-        ui.get_window_draw_list()
-            .add_rect([left, top], end, background)
-            .rounding(4.)
-            .filled(true)
-            .build();
-        let _border = ui.push_style_var(StyleVar::FrameBorderSize(0.));
-        let field = ui.push_style_color(StyleColor::FrameBg, [0.; 4]);
-        ui.set_next_item_width((width - clear_width - search_width).max(1.));
-        ui.input_text("##search-recent", &mut self.query)
-            .hint("Search recent")
-            .build();
-        ui.tell_field("Search recent", &self.query);
-        drop(field);
-        let focused = ui.is_item_active();
-        if ui.is_item_activated() && self.query.is_empty() {
-            self.show_history = true;
-        }
-        if !self.query.is_empty() && focused {
-            self.show_history = false;
-        }
-        let _background = ui.push_style_color(StyleColor::Button, [0.; 4]);
-        ui.same_line_with_spacing(0., 0.);
-        if ui.sign_button("×##clear-search", "Clear search", [clear_width, height]) {
-            self.query.clear();
-            self.show_history = true;
-        }
-        if ui.is_item_hovered() {
-            ui.tip_text("Clear search");
-        }
-        ui.same_line_with_spacing(0., 0.);
-        if crate::widget_abi::icon_button(
-            ui,
-            "Search",
-            crate::widget_abi::IconButtonPresentation {
-                texture: icons.key(IconGlyph::Find, IconSize::Small),
-                size: [search_width, height],
-                icon: [14.; 2],
-                large: false,
-                show_caption: true,
-            },
-        ) {
-            self.apply_search();
-        }
-        let outline = if focused {
-            StyleColor::NavHighlight
-        } else {
-            StyleColor::Border
-        };
-        ui.get_window_draw_list()
-            .add_rect([left, top], end, ui.style_color(outline))
-            .rounding(4.)
-            .build();
-    }
-    /// Activating Search is what changes the list; clearing the field alone leaves it filtered.
-    fn apply_search(&mut self) {
-        self.applied = self.query.trim().to_owned();
-        self.show_history = false;
-        if !self.applied.is_empty() && !self.history.contains(&self.applied) {
-            self.history.insert(0, self.applied.clone());
-        }
-    }
-    fn search_history(&mut self, ui: &Ui) {
-        if !self.show_history || self.history.is_empty() {
-            return;
-        }
-        ui.muted_text("Search History");
-        for term in self.history.clone() {
-            // The clock mark says this is a past search, not a result.
-            if ui.choice_row(format!("(h) {term}###history-{term}")) {
-                self.query = term;
-                self.apply_search();
-            }
-        }
-        ui.separator();
     }
     fn toggle_panel(&mut self, panel: SidePanel) {
         self.side_panel = (self.side_panel != Some(panel)).then_some(panel);
@@ -247,38 +174,6 @@ impl HomeWorkspace {
                 self.filter = RecentFilter::default();
             }
         }
-    }
-    /// A panel over the list's right side, not a popup: a choice in it, or the clear control
-    /// beside Filter, leaves it up.
-    fn side_panel_window(
-        &mut self,
-        ui: &Ui,
-        area: crate::application::document_creation::workspaces::WorkspaceArea,
-    ) {
-        let Some(panel) = self.side_panel else {
-            return;
-        };
-        if ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
-            self.side_panel = None;
-            return;
-        }
-        let position = [area.right - SIDE_PANEL_WIDTH - 8., area.top + 8.];
-        crate::widget_abi::window_geometry(
-            ui,
-            position,
-            [SIDE_PANEL_WIDTH, 0.],
-            imgui::Condition::Always,
-        );
-        ui.window("##home-side-panel")
-            .flags(
-                imgui::WindowFlags::NO_DECORATION
-                    | imgui::WindowFlags::ALWAYS_AUTO_RESIZE
-                    | imgui::WindowFlags::NO_SAVED_SETTINGS,
-            )
-            .build(|| match panel {
-                SidePanel::Filter => self.filter_rows(ui),
-                SidePanel::Columns => self.column_rows(ui),
-            });
     }
     fn filter_rows(&mut self, ui: &Ui) {
         ui.plain_text("Date Modified");
@@ -362,29 +257,6 @@ impl HomeWorkspace {
             ui.close_current_popup();
         }
     }
-    fn sort_controls(&mut self, ui: &Ui) {
-        if ui.push_button(format!(
-            "Sort by {}###home-sort-control",
-            self.sort.field.label()
-        )) {
-            ui.open_popup(SORT_POPUP);
-        }
-        ui.same_line();
-        if ui.push_button(format!("{}##sort-direction", self.sort.mark())) {
-            self.sort.descending = !self.sort.descending;
-        }
-        if let Some(_popup) = ui.popup_menu(SORT_POPUP) {
-            for field in SortField::MENU {
-                if ui
-                    .menu_row_config(field.label())
-                    .selected(self.sort.field == field)
-                    .build()
-                {
-                    self.sort.choose(field);
-                }
-            }
-        }
-    }
     fn no_results(&mut self, ui: &Ui) {
         ui.dummy([0., 60.]);
         ui.plain_text("No results");
@@ -407,32 +279,40 @@ impl GuiRecentDocument {
     /// Read a recent file's facts; a missing file keeps its row with blank facts.
     /// Example: `GuiRecentDocument::of_file("/work/Part1.opd", opened, false, SystemTime::now())`.
     pub fn of_file(path: &str, last_opened: u64, pinned: bool, now: std::time::SystemTime) -> Self {
-        use crate::application::file_system::timestamp_text;
         let file = std::path::Path::new(path);
-        let part = |text: Option<&std::ffi::OsStr>| {
-            text.map_or_else(String::new, |text| text.to_string_lossy().into_owned())
-        };
         let facts = std::fs::metadata(file).ok();
-        let modified = facts.as_ref().and_then(|facts| facts.modified().ok());
+        let modified = facts.as_ref().and_then(|f| f.modified().ok());
         let opened = std::time::UNIX_EPOCH + std::time::Duration::from_secs(last_opened);
         Self {
             path: path.to_owned(),
-            name: part(file.file_stem()),
-            location: part(file.parent().map(std::path::Path::as_os_str)),
-            kind: kind_of_extension(file.extension().and_then(|text| text.to_str())),
+            name: os_part(file.file_stem()),
+            location: os_part(file.parent().map(std::path::Path::as_os_str)),
+            kind: kind_of_extension(file.extension().and_then(|t| t.to_str())),
             modified: modified.map(unix_seconds),
-            modified_text: modified.map_or_else(String::new, timestamp_text),
-            modified_age_days: modified
-                .and_then(|stamp| now.duration_since(stamp).ok())
-                .map(|age| age.as_secs() / DAY_SECONDS),
+            modified_text: format_optional_stamp(modified),
+            modified_age_days: age_in_days(modified, now),
             opened: last_opened,
-            opened_text: timestamp_text(opened),
+            opened_text: crate::application::file_system::timestamp_text(opened),
             size_bytes: facts.as_ref().map(std::fs::Metadata::len),
-            size_text: facts.map_or_else(String::new, |facts| format!("{} KB", facts.len() / 1024)),
+            size_text: format_file_size(facts.as_ref()),
             pinned,
             design_views: Vec::new(),
         }
     }
+}
+fn format_optional_stamp(stamp: Option<std::time::SystemTime>) -> String {
+    stamp.map_or_else(String::new, crate::application::file_system::timestamp_text)
+}
+fn age_in_days(stamp: Option<std::time::SystemTime>, now: std::time::SystemTime) -> Option<u64> {
+    stamp
+        .and_then(|s| now.duration_since(s).ok())
+        .map(|a| a.as_secs() / DAY_SECONDS)
+}
+fn format_file_size(facts: Option<&std::fs::Metadata>) -> String {
+    facts.map_or_else(String::new, |f| format!("{} KB", f.len() / 1024))
+}
+fn os_part(text: Option<&std::ffi::OsStr>) -> String {
+    text.map_or_else(String::new, |t| t.to_string_lossy().into_owned())
 }
 fn unix_seconds(stamp: std::time::SystemTime) -> u64 {
     stamp

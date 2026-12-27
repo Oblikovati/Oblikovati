@@ -52,32 +52,37 @@ pub(super) enum StandardCommand {
     Return,
     ClearAppearance,
 }
+const STANDARD_LABELS: &[(StandardCommand, &str)] = &[
+    (StandardCommand::New, "New"),
+    (StandardCommand::Open, "Open"),
+    (StandardCommand::Save, "Save"),
+    (StandardCommand::Undo, "Undo"),
+    (StandardCommand::Redo, "Redo"),
+    (StandardCommand::Home, "Home"),
+    (StandardCommand::Projects, "Projects"),
+    (StandardCommand::Update, "Update"),
+    (StandardCommand::Select, "Select"),
+    (StandardCommand::RefineAppearance, "Refine Appearance"),
+    (StandardCommand::MaterialBrowser, "Material Browser"),
+    (StandardCommand::Materials, "Materials"),
+    (StandardCommand::AppearanceBrowser, "Appearance Browser"),
+    (StandardCommand::AppearanceOverride, "Appearance Override"),
+    (StandardCommand::AdjustAppearance, "Adjust"),
+    (StandardCommand::Parameters, "Parameters"),
+    (StandardCommand::DesignDoctor, "Design Doctor"),
+    (StandardCommand::Print, "Print"),
+    (StandardCommand::Measure, "Measure"),
+    (StandardCommand::IProperties, "iProperties"),
+    (StandardCommand::Return, "Return"),
+    (StandardCommand::ClearAppearance, "Clear"),
+];
+
 impl StandardCommand {
     pub(super) fn label(self) -> &'static str {
-        match self {
-            Self::New => "New",
-            Self::Open => "Open",
-            Self::Save => "Save",
-            Self::Undo => "Undo",
-            Self::Redo => "Redo",
-            Self::Home => "Home",
-            Self::Projects => "Projects",
-            Self::Update => "Update",
-            Self::Select => "Select",
-            Self::RefineAppearance => "Refine Appearance",
-            Self::MaterialBrowser => "Material Browser",
-            Self::Materials => "Materials",
-            Self::AppearanceBrowser => "Appearance Browser",
-            Self::AppearanceOverride => "Appearance Override",
-            Self::AdjustAppearance => "Adjust",
-            Self::Parameters => "Parameters",
-            Self::DesignDoctor => "Design Doctor",
-            Self::Print => "Print",
-            Self::Measure => "Measure",
-            Self::IProperties => "iProperties",
-            Self::Return => "Return",
-            Self::ClearAppearance => "Clear",
-        }
+        STANDARD_LABELS
+            .iter()
+            .find_map(|&(cmd, label)| (cmd == self).then_some(label))
+            .unwrap_or("")
     }
     pub(super) fn default_shown(self) -> bool {
         !matches!(

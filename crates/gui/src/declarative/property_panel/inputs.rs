@@ -131,13 +131,8 @@ pub(super) fn draw_quantity_input(
     else {
         return false;
     };
-    render_quantity_input(
-        ui,
-        (id, label, *dimension, *parameter_menu),
-        expression,
-        parameters,
-        events,
-    );
+    let meta = (id.as_str(), label.as_str(), *dimension, *parameter_menu);
+    render_quantity_input(ui, meta, expression, parameters, events);
     true
 }
 

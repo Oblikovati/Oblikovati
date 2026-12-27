@@ -40,16 +40,7 @@ pub(super) fn draw(
     bend_notice: &mut super::bend_notice::BendNotice,
 ) {
     if builtin::supports(panel) {
-        let owners = &mut context.owners;
-        builtin::draw(
-            context.ui,
-            panel,
-            context.state,
-            owners,
-            context.actions,
-            true,
-        );
-        return;
+        return draw_builtin(context, panel);
     }
     let Some(entries) = additional_icon_entries(panel) else {
         return;
@@ -60,6 +51,18 @@ pub(super) fn draw(
     } else {
         additional_icons(context, (tab, panel), display, entries, bend_notice);
     }
+}
+
+fn draw_builtin(context: &mut PanelDrawContext<'_>, panel: RibbonPanel) {
+    let owners = &mut context.owners;
+    builtin::draw(
+        context.ui,
+        panel,
+        context.state,
+        owners,
+        context.actions,
+        true,
+    );
 }
 
 /// The commands with their text, in columns.

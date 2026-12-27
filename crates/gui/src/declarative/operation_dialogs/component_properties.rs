@@ -126,13 +126,9 @@ fn tabs(
         }
     }
     if let Some(_tab) = ui.page_tab("Occurrence") {
-        let doc = state.document.unwrap_or(0);
-        if let Some(choice) = occurrence_page(ui, shown) {
-            actions.push(GuiShellAction::BrowserChoice {
-                document: doc,
-                choice,
-            });
-        }
+        let document = state.document.unwrap_or(0);
+        let choice = occurrence_page(ui, shown);
+        actions.extend(choice.map(|choice| GuiShellAction::BrowserChoice { document, choice }));
     }
     if let Some(_tab) = ui.page_tab("Physical") {
         physical_tab_body(ui, &shown.mass);
@@ -190,21 +186,22 @@ fn display_switches(ui: &Ui, shown: &GuiComponentProperties) -> Option<GuiBrowse
     let can = !shown.is_virtual;
     let mut change = None;
     let (mut vis, mut en, mut gnd) = (shown.visible, shown.enabled, shown.grounded);
+    let path = || shown.path.clone();
     if crate::accessibility::checkbox(ui, "Visible", &mut vis, can) {
         change = Some(C::SetOccurrenceVisible {
-            path: shown.path.clone(),
+            path: path(),
             visible: vis,
         });
     }
     if crate::accessibility::checkbox(ui, "Enabled", &mut en, can) {
         change = Some(C::SetOccurrenceEnabled {
-            path: shown.path.clone(),
+            path: path(),
             enabled: en,
         });
     }
     if crate::accessibility::checkbox(ui, "Grounded", &mut gnd, can) {
         change = Some(C::SetOccurrenceGrounded {
-            path: shown.path.clone(),
+            path: path(),
             grounded: gnd,
         });
     }

@@ -42,30 +42,52 @@ pub(crate) struct ModifyWindowUi {
 
 impl ModifyWindowUi {
     fn draw(&mut self, ui: &Ui, window: &GuiModifyWindow, asked: &mut Vec<GuiMotionAction>) {
-        let (title, accept) = match window.is_joint {
-            true => ("Modify Joint", "Accept"),
-            false => ("Edit Dimension", "OK"),
-        };
+        let (title, accept) = modify_labels(window.is_joint);
         let _alpha = ui.push_style_var(StyleVar::Alpha(self.options.alpha()));
-        let moves = match self.options.keeps_place {
-            true => Condition::FirstUseEver,
-            false => Condition::Appearing,
-        };
+        let moves = modify_move_condition(self.options.keeps_place);
         let mut open = true;
-        let prompt = ui.window(title).opened(&mut open);
-        let prompt = prompt.position(POSITION, moves);
-        let prompt = prompt.size([320., 0.], Condition::Always);
-        let is_closed = prompt.flags(WindowFlags::NO_DOCKING).build(|| {
-            crate::accessibility::record_dialog(ui, title);
-            ui.plain_text(&window.name);
-            modify_fields(ui, window, asked);
-            footer(ui, accept, (window.can_accept, &window.refusal), asked);
-            ui.same_line();
-            self.options.draw(ui)
-        });
-        if !open || is_closed == Some(true) {
+        let prompt = ui
+            .window(title)
+            .opened(&mut open)
+            .position(POSITION, moves)
+            .size([320., 0.], Condition::Always)
+            .flags(WindowFlags::NO_DOCKING);
+        let closed = prompt.build(|| self.draw_modify_body(ui, window, title, accept, asked));
+        if !open || closed == Some(true) {
             asked.push(GuiMotionAction::Close);
         }
+    }
+
+    fn draw_modify_body(
+        &mut self,
+        ui: &Ui,
+        window: &GuiModifyWindow,
+        title: &str,
+        accept: &str,
+        asked: &mut Vec<GuiMotionAction>,
+    ) -> bool {
+        crate::accessibility::record_dialog(ui, title);
+        ui.plain_text(&window.name);
+        modify_fields(ui, window, asked);
+        footer(ui, accept, (window.can_accept, &window.refusal), asked);
+        ui.same_line();
+        self.options.draw(ui)
+    }
+}
+
+fn modify_labels(is_joint: bool) -> (&'static str, &'static str) {
+    if is_joint {
+        ("Modify Joint", "Accept")
+    } else {
+        ("Edit Dimension", "OK")
+    }
+}
+
+fn modify_move_condition(keeps_place: bool) -> Condition {
+    if keeps_place {
+        Condition::FirstUseEver
+    } else {
+        Condition::Appearing
     }
 }
 

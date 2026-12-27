@@ -58,24 +58,36 @@ pub(super) fn draw(
     out: &mut Vec<DeclarativeGuiEvent>,
 ) {
     let height = (area[3] - area[1]).max(240.);
+    let cond = imgui::Condition::FirstUseEver;
     let window = ui
         .window(window_title(spec))
-        .position([area[0], area[1]], imgui::Condition::FirstUseEver)
-        .size([FIRST_WIDTH, height], imgui::Condition::FirstUseEver)
+        .position([area[0], area[1]], cond)
+        .size([FIRST_WIDTH, height], cond)
         .collapsible(false);
-    window.focused(focused).build(|| {
-        crate::accessibility::record_current_window(ui, Role::Dialog, &spec.title);
-        let mut pen = PanelPen {
-            ui,
-            panel: &draft_name(&spec.id),
-            width: ui.content_region_avail()[0],
-            drafts,
-            out,
-        };
-        for node in spec.nodes.iter().flatten() {
-            draw_node(&mut pen, spec, node);
-        }
-    });
+    window
+        .focused(focused)
+        .build(|| draw_pane_contents(ui, spec, drafts, out));
+}
+
+fn draw_pane_contents(
+    ui: &Ui,
+    spec: &BrowserPaneSpec,
+    drafts: &mut TextDrafts,
+    out: &mut Vec<DeclarativeGuiEvent>,
+) {
+    crate::accessibility::record_current_window(ui, Role::Dialog, &spec.title);
+    let panel = draft_name(&spec.id);
+    let width = ui.content_region_avail()[0];
+    let mut pen = PanelPen {
+        ui,
+        panel: &panel,
+        width,
+        drafts,
+        out,
+    };
+    for node in spec.nodes.iter().flatten() {
+        draw_node(&mut pen, spec, node);
+    }
 }
 
 fn draw_node(pen: &mut PanelPen, pane: &BrowserPaneSpec, node: &BrowserNodeSpec) {

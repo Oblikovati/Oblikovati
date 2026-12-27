@@ -74,22 +74,22 @@ impl ObjectVisibility {
         }
         if icons.button(ui, "Object Visibility", IconGlyph::SketchVisibility, size) {
             ui.open_popup(MENU);
-            crate::widget_abi::next_window_position(
-                ui,
-                [ui.item_rect_min()[0], ui.item_rect_max()[1]],
-            );
+            let pos = [ui.item_rect_min()[0], ui.item_rect_max()[1]];
+            crate::widget_abi::next_window_position(ui, pos);
         }
+        self.draw_visibility_popup(ui, actions)
+    }
+
+    fn draw_visibility_popup(&mut self, ui: &Ui, actions: &mut Vec<crate::GuiShellAction>) -> bool {
         let Some(_popup) = ui.popup_menu(MENU) else {
             return false;
         };
         let before = self.categories;
         let changed = self.checklist(ui);
         for (index, category) in RENDERER_SWITCHES {
-            let visible = self.categories[index];
-            if before[index] != visible {
-                actions.push(crate::GuiShellAction::SetOverlayVisibility(
-                    category, visible,
-                ));
+            if before[index] != self.categories[index] {
+                let vis = self.categories[index];
+                actions.push(crate::GuiShellAction::SetOverlayVisibility(category, vis));
             }
         }
         changed
@@ -109,25 +109,17 @@ impl ObjectVisibility {
     fn checklist(&mut self, ui: &Ui) -> bool {
         let mut changed = ui.check_row("All Workfeatures", &mut self.workfeatures);
         if changed {
-            for ((_, follows_master), shown) in CATEGORIES.iter().zip(&mut self.categories) {
-                if *follows_master {
+            for ((_, follows), shown) in CATEGORIES.iter().zip(&mut self.categories) {
+                if *follows {
                     *shown = self.workfeatures;
                 }
             }
         }
-        for (index, ((name, _), shown)) in CATEGORIES.iter().zip(&mut self.categories).enumerate() {
-            if index == UCS_START {
+        for (i, ((name, _), shown)) in CATEGORIES.iter().zip(&mut self.categories).enumerate() {
+            if i == UCS_START {
                 ui.separator();
             }
-            let not_drawn = NOT_DRAWN.contains(&index);
-            let muted = ui.begin_disabled(not_drawn);
-            changed |= ui.check_row(name, shown);
-            drop(muted);
-            let hovered =
-                ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED);
-            if not_drawn && hovered {
-                ui.tip_text(NOT_DRAWN_REASON);
-            }
+            changed |= draw_category_checkbox(ui, name, shown, NOT_DRAWN.contains(&i));
         }
         changed
     }
@@ -156,4 +148,15 @@ impl ObjectVisibility {
             Vec::new()
         }
     }
+}
+
+fn draw_category_checkbox(ui: &Ui, name: &str, shown: &mut bool, not_drawn: bool) -> bool {
+    let muted = ui.begin_disabled(not_drawn);
+    let changed = ui.check_row(name, shown);
+    drop(muted);
+    let hovered = ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED);
+    if not_drawn && hovered {
+        ui.tip_text(NOT_DRAWN_REASON);
+    }
+    changed
 }

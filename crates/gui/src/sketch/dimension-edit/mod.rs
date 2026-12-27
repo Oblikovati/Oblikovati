@@ -279,13 +279,10 @@ impl GuiDimensionValueEditor {
             return;
         }
         let scale = request.layout_scale();
-        let hit = overlap::dimension_hits(
-            ui.io().mouse_pos,
-            &state.dimension_labels,
-            dimension_positions,
-            scale,
-        );
-        if let Some(hit) = hit {
+        let pos = ui.io().mouse_pos;
+        if let Some(hit) =
+            overlap::dimension_hits(pos, &state.dimension_labels, dimension_positions, scale)
+        {
             self.handle_pointer_hit(ui, state, hit);
         }
     }

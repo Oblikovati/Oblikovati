@@ -36,6 +36,10 @@ impl ComponentRows<'_> {
             state,
             true,
         );
+        self.handle_feature_row(row, actions);
+    }
+
+    fn handle_feature_row(&self, row: &GuiAssemblyFeature, actions: &mut Vec<GuiShellAction>) {
         if self.ui.is_item_hovered() && self.ui.is_mouse_double_clicked(MouseButton::Left) {
             actions.push(self.feature_action(row, GuiAssemblyFeatureChoice::Edit));
         }

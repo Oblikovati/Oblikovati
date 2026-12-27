@@ -97,22 +97,37 @@ impl TableUi {
         size: [f32; 2],
     ) -> Option<usize> {
         let id = format!("##bom-table-{}", self.widths.epoch);
-        let (count, flags) = (columns.len(), grid_flags());
-        let _grid = crate::widget_abi::begin_table_with_sizing(ui, &id, count, flags, size, 0.)?;
-        ui.table_setup_scroll_freeze(0, 1);
-        for width in &self.widths.start {
-            let mut column = TableColumnSetup::new("");
-            column.flags = TableColumnFlags::WIDTH_FIXED;
-            column.init_width_or_weight = *width;
-            ui.table_setup_column_with(column);
-        }
+        let flags = grid_flags();
+        let _grid =
+            crate::widget_abi::begin_table_with_sizing(ui, &id, columns.len(), flags, size, 0.)?;
+        self.setup_grid_columns(ui);
         let clicked = self.heads(ui, table, columns);
+        self.draw_clipped_rows(ui, table, columns, icons);
+        clicked
+    }
+
+    fn draw_clipped_rows(
+        &mut self,
+        ui: &Ui,
+        table: &BillTable,
+        columns: &[usize],
+        icons: &GuiRibbonIcons,
+    ) {
         let count = i32::try_from(table.rows.len()).unwrap_or(i32::MAX);
         for index in ListClipper::new(count).begin(ui).iter() {
             let _id = ui.push_id_int(index);
             self.row(ui, table, &table.rows[index as usize], columns, icons);
         }
-        clicked
+    }
+
+    fn setup_grid_columns(&self, ui: &Ui) {
+        ui.table_setup_scroll_freeze(0, 1);
+        for &width in &self.widths.start {
+            let mut column = TableColumnSetup::new("");
+            column.flags = TableColumnFlags::WIDTH_FIXED;
+            column.init_width_or_weight = width;
+            ui.table_setup_column_with(column);
+        }
     }
 
     fn heads(&mut self, ui: &Ui, table: &BillTable, columns: &[usize]) -> Option<usize> {
@@ -159,15 +174,8 @@ impl TableUi {
         if column == THUMBNAIL {
             return thumbnail(ui, row, icons);
         }
-        let text = elided(
-            ui,
-            row.cells.get(index).map_or("", String::as_str),
-            ui.content_region_avail()[0],
-        );
-        let cell = ui
-            .choice_row_config(format!("{text}##cell"))
-            .flags(SelectableFlags::ALLOW_DOUBLE_CLICK);
-        if cell.selected(self.rows.contains(&row.key)).build() {
+        let raw = row.cells.get(index).map_or("", String::as_str);
+        if cell_selectable(ui, raw, self.rows.contains(&row.key)) {
             self.select(row, column, ui.io().key_ctrl);
         }
     }
@@ -193,20 +201,13 @@ impl TableUi {
         let _menu = ui.popup_menu(MENU)?;
         self.sort_rows(ui, table, asked);
         ui.separator();
-        let mut opened = ui
-            .menu_row("Runtime Column Customization")
-            .then(|| Dialog::columns(table));
+        let mut opened = None;
+        if ui.menu_row("Runtime Column Customization") {
+            opened = Some(Dialog::columns(table));
+        }
         self.fit_rows(ui, table, columns);
         ui.separator();
-        if ui.menu_row("Add Custom iProperty Columns") {
-            opened = Some(Dialog::custom_columns(table));
-        }
-        // No component has instance properties, thus there is nothing to add.
-        let _ = ui
-            .menu_row_config("Add Instance Property Columns")
-            .enabled(false)
-            .build();
-        opened
+        draw_property_menu_rows(ui, table).or(opened)
     }
 
     fn sort_rows(&self, ui: &Ui, table: &BillTable, asked: &mut Vec<GuiBillAction>) {
@@ -288,6 +289,26 @@ fn elided(ui: &Ui, text: &str, width: f32) -> String {
     let short = |end: usize| format!("{}...", text[..end].trim_end());
     let count = ends.partition_point(|&end| fits(&short(end)));
     short(count.checked_sub(1).map_or(0, |last| ends[last]))
+}
+
+fn cell_selectable(ui: &Ui, raw: &str, selected: bool) -> bool {
+    let text = elided(ui, raw, ui.content_region_avail()[0]);
+    ui.choice_row_config(format!("{text}##cell"))
+        .flags(SelectableFlags::ALLOW_DOUBLE_CLICK)
+        .selected(selected)
+        .build()
+}
+
+fn draw_property_menu_rows(ui: &Ui, table: &BillTable) -> Option<Dialog> {
+    let opened = ui
+        .menu_row("Add Custom iProperty Columns")
+        .then(|| Dialog::custom_columns(table));
+    // No component has instance properties, thus there is nothing to add.
+    let _ = ui
+        .menu_row_config("Add Instance Property Columns")
+        .enabled(false)
+        .build();
+    opened
 }
 
 fn grid_flags() -> TableFlags {

@@ -52,6 +52,7 @@ fn draw_shadow_layer(
 ) {
     let start = [left - radius, top];
     let end = [right + radius, bottom + radius + 4.];
+    let rect_min = [start[0], top - radius + 4.];
     let clips = [
         (start, [left, bottom]),
         ([right, top], [end[0], bottom]),
@@ -60,7 +61,7 @@ fn draw_shadow_layer(
     for (min, max) in clips {
         // Only draw outside the popup so its opaque surface and border stay intact.
         draw.with_clip_rect(min, max, || {
-            draw.add_rect([start[0], top - radius + 4.], end, color)
+            draw.add_rect(rect_min, end, color)
                 .rounding(radius + 3.)
                 .filled(true)
                 .build();

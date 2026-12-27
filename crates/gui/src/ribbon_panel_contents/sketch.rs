@@ -70,6 +70,8 @@ fn draw_constraint_dimension_buttons(
     icons.command_button(ui, "Auto Dimension", auto, state, [108., 20.], actions);
 }
 
+const SHOW_CONSTRAINTS_TIP: &str = "Show Constraints\nShow or hide the marks of all constraints. F8 shows them, and F9 hides them.";
+
 fn draw_show_constraints_toggle(
     ui: &Ui,
     origin: [f32; 2],
@@ -79,16 +81,13 @@ fn draw_show_constraints_toggle(
 ) {
     icons.cursor(ui, origin, [464., 44.]);
     let show = GuiShellAction::Command("Sketch.ShowConstraints");
+    let cell = icons.cell([124., 20.]);
+    let shown = state.sketch_constraints_shown;
     crate::chrome::command_control(ui, "Show Constraints", show, state, actions, || {
-        crate::widget_abi::toggle_button(
-            ui,
-            "Show Constraints",
-            icons.cell([124., 20.]),
-            state.sketch_constraints_shown,
-        )
+        crate::widget_abi::toggle_button(ui, "Show Constraints", cell, shown)
     });
     if ui.is_item_hovered() {
-        ui.tip_text("Show Constraints\nShow or hide the marks of all constraints. F8 shows them, and F9 hides them.");
+        ui.tip_text(SHOW_CONSTRAINTS_TIP);
     }
 }
 

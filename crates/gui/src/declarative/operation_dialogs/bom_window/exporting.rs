@@ -106,16 +106,24 @@ impl SaveTable {
         let Some(paths) = self.files.buttons(ui, &self.spec, entered) else {
             return Step::Stay;
         };
-        // No path means that the user cancelled the window.
-        let export = paths.into_iter().next().map(|path| GuiBillExport {
+        if let Some(path) = paths.into_iter().next() {
+            turn.actions.push(self.build_export(format, path, options));
+        }
+        Step::Done
+    }
+
+    fn build_export(
+        &self,
+        format: GuiBillFormat,
+        path: String,
+        options: &GuiBillExportOptions,
+    ) -> GuiBillAction {
+        GuiBillAction::Export(Box::new(GuiBillExport {
             view: self.view,
             format,
             path,
             options: options.clone(),
-        });
-        let export = export.map(|export| GuiBillAction::Export(Box::new(export)));
-        turn.actions.extend(export);
-        Step::Done
+        }))
     }
 
     fn table_name(&mut self, ui: &Ui, format: GuiBillFormat, options: &mut GuiBillExportOptions) {

@@ -261,6 +261,13 @@ impl CommandPresets {
         Ok(())
     }
 
+    fn save_current(&mut self, panel: &PropertyPanelSpec) -> Result<(), String> {
+        let now = self.changes;
+        let preset = self.require_current()?;
+        (preset.settings, preset.modified) = (panel_settings(panel), now);
+        Ok(())
+    }
+
     fn start_with(&mut self, first: FirstSettings) -> Result<(), String> {
         if first == FirstSettings::CurrentPreset {
             self.first_preset = Some(self.require_current()?.name.clone());
@@ -332,22 +339,28 @@ impl PanelPresets {
             .cloned()
             .unwrap_or_default();
         next.changes += 1;
+        let taken = self.apply_to_command(&mut next, action, panel)?;
+        self.commands.insert(panel.command_id.clone(), next);
+        Ok(taken)
+    }
+
+    fn apply_to_command(
+        &mut self,
+        next: &mut CommandPresets,
+        action: &PresetAction,
+        panel: &PropertyPanelSpec,
+    ) -> Result<PanelSettings, String> {
         let mut taken = PanelSettings::new();
         match action {
             PresetAction::Select(name) => taken = next.select(name.clone())?,
             PresetAction::SaveNew => next.save_new(panel),
-            PresetAction::SaveCurrent => {
-                let now = next.changes;
-                let preset = next.require_current()?;
-                (preset.settings, preset.modified) = (panel_settings(panel), now);
-            }
+            PresetAction::SaveCurrent => next.save_current(panel)?,
             PresetAction::Rename(name) => next.rename(name)?,
             PresetAction::DeleteCurrent => next.delete_current()?,
             PresetAction::Sort(order) => next.order = *order,
             PresetAction::StartWith(first) => next.start_with(*first)?,
             PresetAction::Hide(hidden) => self.is_hidden = *hidden,
         }
-        self.commands.insert(panel.command_id.clone(), next);
         Ok(taken)
     }
 

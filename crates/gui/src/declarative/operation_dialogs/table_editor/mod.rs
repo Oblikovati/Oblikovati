@@ -125,24 +125,30 @@ fn draw_editor_contents(
     buttons(ui, draft, asked);
 }
 
+type ToolbarDialogEntry = (&'static str, fn(&Table) -> Dialog);
+
+const TOOLBAR_DIALOGS: [ToolbarDialogEntry; 3] = [
+    ("Table Layout", Dialog::layout),
+    ("Column Chooser", Dialog::columns),
+    ("Sort", Dialog::sort),
+];
+
 /// The commands of the editor, and the file that the rows come from.
 fn toolbar(ui: &Ui, table: &Table, folder: &str) -> Option<Dialog> {
-    let mut opened = None;
-    for (idx, (label, make)) in [
-        ("Table Layout", Dialog::layout as fn(&Table) -> Dialog),
-        ("Column Chooser", Dialog::columns),
-        ("Sort", Dialog::sort),
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        if idx > 0 {
-            ui.same_line();
-        }
-        if button(ui, label, true) {
-            opened = Some(make(table));
-        }
-    }
+    let mut opened =
+        TOOLBAR_DIALOGS
+            .into_iter()
+            .enumerate()
+            .fold(None, |acc, (i, (label, make))| {
+                if i > 0 {
+                    ui.same_line();
+                }
+                if button(ui, label, true) {
+                    Some(make(table))
+                } else {
+                    acc
+                }
+            });
     ui.same_line();
     if button(ui, "Export", true) {
         opened = Some(Dialog::export(table, folder));

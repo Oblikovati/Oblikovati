@@ -107,6 +107,15 @@ impl FormatTextUi {
         // The user reads the result on the sheet behind the window.
         let _clear = crate::widget_abi::push_style_color(ui, StyleColor::ModalWindowDimBg, [0.; 4]);
         place_beside_text(ui, editor.is_text_at_left);
+        self.draw_modal_body(ui, editor, actions);
+    }
+
+    fn draw_modal_body(
+        &mut self,
+        ui: &Ui,
+        editor: &GuiTextEditor,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
         let window = ui.modal_popup_config(TITLE).always_auto_resize(true);
         let Some(_modal) = window.begin_popup() else {
             return;
@@ -141,22 +150,15 @@ impl FormatTextUi {
         let mut edit = choices(ui, &editor.format);
         edit = self.emphasis(ui).or(edit);
         edit = self.text_area(ui).or(edit);
-        // The size stays the same for a longer text, thus the buttons stay in the display.
+        let size = [TEXT_SIZE[0], RESULT_HEIGHT];
         ui.child_window("##format-text-result")
-            .size([TEXT_SIZE[0], RESULT_HEIGHT])
+            .size(size)
             .build(|| formatted(ui, &self.shown));
         ui.separator();
         edit = choices(ui, &editor.property).or(edit);
         edit = self.insert_button(ui, &editor.inserted).or(edit);
         ui.separator();
-        let accepted = ui.push_button("OK");
-        ui.same_line();
-        let cancelled = ui.push_button("Cancel");
-        match (accepted, cancelled) {
-            (true, _) => Some(GuiTextEdit::Accept),
-            (_, true) => Some(GuiTextEdit::Cancel),
-            _ => edit,
-        }
+        draw_format_answers(ui).or(edit)
     }
 
     fn emphasis(&mut self, ui: &Ui) -> Option<GuiTextEdit> {
@@ -260,6 +262,17 @@ fn formatted(ui: &Ui, text: &GuiRichText) {
             }
             styled_piece(ui, piece, run);
         }
+    }
+}
+
+fn draw_format_answers(ui: &Ui) -> Option<GuiTextEdit> {
+    let accepted = ui.push_button("OK");
+    ui.same_line();
+    let cancelled = ui.push_button("Cancel");
+    match (accepted, cancelled) {
+        (true, _) => Some(GuiTextEdit::Accept),
+        (_, true) => Some(GuiTextEdit::Cancel),
+        _ => None,
     }
 }
 

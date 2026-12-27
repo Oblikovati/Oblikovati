@@ -30,11 +30,8 @@ impl SuppressionNoticeUi {
             ui.open_popup(TITLE);
         }
         self.open = state.suppression_notice;
-        let Some(_notice) = ui
-            .modal_popup_config(TITLE)
-            .always_auto_resize(true)
-            .begin_popup()
-        else {
+        let config = ui.modal_popup_config(TITLE).always_auto_resize(true);
+        let Some(_notice) = config.begin_popup() else {
             return;
         };
         if !self.open {

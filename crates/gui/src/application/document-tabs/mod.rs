@@ -58,6 +58,14 @@ fn arrangement_rows(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShell
 }
 /// The control at the end of the tab strip that lists every open document.
 /// Example: `document_list_control(ui, [1340., 160.], 92., state, actions)`.
+const DOC_LIST_FLAGS: imgui::WindowFlags = imgui::WindowFlags::from_bits_truncate(
+    imgui::WindowFlags::NO_DECORATION.bits()
+        | imgui::WindowFlags::NO_MOVE.bits()
+        | imgui::WindowFlags::NO_DOCKING.bits()
+        | imgui::WindowFlags::NO_SAVED_SETTINGS.bits()
+        | imgui::WindowFlags::NO_FOCUS_ON_APPEARING.bits(),
+);
+
 pub(crate) fn document_list_control(
     ui: &Ui,
     position: [f32; 2],
@@ -65,49 +73,50 @@ pub(crate) fn document_list_control(
     state: &GuiCommandState,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let strip_height = crate::document_tabs::TAB_STRIP_HEIGHT;
-    let _minimum = ui.push_style_var(imgui::StyleVar::WindowMinSize([1., 1.]));
-    crate::widget_abi::window_geometry(
-        ui,
-        position,
-        [width, strip_height],
-        imgui::Condition::Always,
+    let strip_h = crate::document_tabs::TAB_STRIP_HEIGHT;
+    let _min = ui.push_style_var(imgui::StyleVar::WindowMinSize([1., 1.]));
+    crate::widget_abi::window_geometry(ui, position, [width, strip_h], imgui::Condition::Always);
+    let mut flags = DOC_LIST_FLAGS;
+    flags.set(
+        imgui::WindowFlags::NO_INPUTS,
+        crate::widget_abi::moving_window(ui),
     );
-    let moving = if crate::widget_abi::moving_window(ui) {
-        imgui::WindowFlags::NO_INPUTS
-    } else {
-        imgui::WindowFlags::empty()
-    };
     ui.window("##document-list-control")
-        .flags(
-            moving
-                | imgui::WindowFlags::NO_DECORATION
-                | imgui::WindowFlags::NO_MOVE
-                | imgui::WindowFlags::NO_DOCKING
-                | imgui::WindowFlags::NO_SAVED_SETTINGS
-                | imgui::WindowFlags::NO_FOCUS_ON_APPEARING,
-        )
-        .build(|| {
-            let height = ui.frame_height().min(strip_height - 4.);
-            crate::widget_abi::cursor_position(ui, [6., (strip_height - height) * 0.5]);
-            let border = ui.push_style_var(imgui::StyleVar::FrameBorderSize(1.));
-            if crate::widget_abi::button(ui, "Documents", [(width - 12.).max(1.), height]) {
-                ui.open_popup(DOCUMENT_LIST_MENU);
-            }
-            drop(border);
-            if let Some(_menu) = ui.popup_menu(DOCUMENT_LIST_MENU) {
-                arrangement_rows(ui, state, actions);
-                ui.separator();
-                document_rows(ui, state, actions);
-                ui.separator();
-                if ui.menu_row("Close Tabs") {
-                    actions.extend(tab_closes(state, state.document));
-                }
-                if ui.menu_row("Close All") {
-                    actions.extend(tab_closes(state, None));
-                }
-            }
-        });
+        .flags(flags)
+        .build(|| draw_document_list_body(ui, width, strip_h, state, actions));
+}
+
+fn draw_document_list_body(
+    ui: &Ui,
+    width: f32,
+    strip_height: f32,
+    state: &GuiCommandState,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let height = ui.frame_height().min(strip_height - 4.);
+    crate::widget_abi::cursor_position(ui, [6., (strip_height - height) * 0.5]);
+    let border = ui.push_style_var(imgui::StyleVar::FrameBorderSize(1.));
+    if crate::widget_abi::button(ui, "Documents", [(width - 12.).max(1.), height]) {
+        ui.open_popup(DOCUMENT_LIST_MENU);
+    }
+    drop(border);
+    draw_document_list_popup(ui, state, actions);
+}
+
+fn draw_document_list_popup(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
+    let Some(_menu) = ui.popup_menu(DOCUMENT_LIST_MENU) else {
+        return;
+    };
+    arrangement_rows(ui, state, actions);
+    ui.separator();
+    document_rows(ui, state, actions);
+    ui.separator();
+    if ui.menu_row("Close Tabs") {
+        actions.extend(tab_closes(state, state.document));
+    }
+    if ui.menu_row("Close All") {
+        actions.extend(tab_closes(state, None));
+    }
 }
 /// The View tab's Switch menu and its extended list.
 #[derive(Debug, Default)]
@@ -132,6 +141,15 @@ impl WindowSwitcher {
         if clicked {
             ui.open_popup(SWITCH_MENU);
         }
+        self.draw_switch_popup(ui, state, actions);
+    }
+
+    fn draw_switch_popup(
+        &mut self,
+        ui: &Ui,
+        state: &GuiCommandState,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
         let Some(_menu) = ui.popup_menu(SWITCH_MENU) else {
             return;
         };
@@ -143,13 +161,16 @@ impl WindowSwitcher {
         arrangement_rows(ui, state, actions);
         ui.separator();
         if ui.menu_row("More Windows...") {
-            self.opening = true;
-            // Starts on a different document: the active one is what a person already sees.
-            self.selected = visible(state)
-                .map(|row| row.id)
-                .find(|id| Some(*id) != state.document)
-                .or(state.document);
+            self.open_more_windows(state);
         }
+    }
+
+    fn open_more_windows(&mut self, state: &GuiCommandState) {
+        self.opening = true;
+        let other = visible(state)
+            .map(|r| r.id)
+            .find(|id| Some(*id) != state.document);
+        self.selected = other.or(state.document);
     }
     /// A frame must follow so the extended list opens without waiting for an event.
     pub(crate) fn needs_frame(&self) -> bool {

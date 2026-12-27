@@ -63,27 +63,18 @@ fn valid_cue_position(
     display: [f32; 2],
     scale: [f32; 2],
 ) -> bool {
-    if !anchor
+    let all_finite = [anchor, mouse, text, display, scale]
         .into_iter()
-        .chain(mouse)
-        .chain(text)
-        .chain(display)
-        .chain(scale)
-        .all(f32::is_finite)
-    {
-        return false;
-    }
-    if scale.into_iter().any(|value| value <= 0.) {
+        .flatten()
+        .all(f32::is_finite);
+    if !all_finite || scale.into_iter().any(|v| v <= 0.) {
         return false;
     }
     if (0..2).any(|axis| anchor[axis] < 0. || anchor[axis] >= display[axis]) {
         return false;
     }
-    if ((anchor[0] - mouse[0]) * scale[0]).hypot((anchor[1] - mouse[1]) * scale[1]) > 12. {
-        return false;
-    }
-    let size = [text[0] + 12., text[1] + 8.];
-    display[0] >= size[0] && display[1] >= size[1]
+    let dist = ((anchor[0] - mouse[0]) * scale[0]).hypot((anchor[1] - mouse[1]) * scale[1]);
+    dist <= 12. && display[0] >= text[0] + 12. && display[1] >= text[1] + 8.
 }
 
 #[cfg(test)]

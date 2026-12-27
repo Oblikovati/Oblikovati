@@ -13,6 +13,25 @@ pub(super) fn draw(
     view: &mut BrowserView,
     actions: &mut Vec<GuiShellAction>,
 ) {
+    draw_file_and_clipboard_section(ui, state, browser, actions);
+    draw_creation_and_folder_section(ui);
+    draw_measure_and_expansion_section(ui, state, view, actions);
+    action_menu_item(
+        ui,
+        state,
+        "iProperties",
+        GuiShellAction::OpenIProperties,
+        actions,
+    );
+    muted_menu_item(ui, "How To");
+}
+
+fn draw_file_and_clipboard_section(
+    ui: &Ui,
+    state: &GuiCommandState,
+    browser: &GuiModelBrowser,
+    actions: &mut Vec<GuiShellAction>,
+) {
     muted_menu_item(ui, "Repeat Simplify");
     muted_menu_item_shortcut(ui, "Select Other...", "Ctrl+A");
     ui.separator();
@@ -22,6 +41,9 @@ pub(super) fn draw(
     }
     muted_menu_item_shortcut(ui, "Copy", "Ctrl+C");
     ui.separator();
+}
+
+fn draw_creation_and_folder_section(ui: &Ui) {
     muted_menu_item_shortcut(ui, "Create Drawing View", "Alt+C");
     muted_menu_item_shortcut(ui, "Create Presentation", "Alt+P");
     muted_menu_item(ui, "Open Drawing");
@@ -30,14 +52,16 @@ pub(super) fn draw(
     muted_menu_item(ui, "Create New Folder");
     muted_menu_item(ui, "Purge Unused");
     ui.separator();
-    action_menu_item_shortcut(
-        ui,
-        state,
-        "Measure",
-        "M",
-        GuiShellAction::Command("Inspect.Measure"),
-        actions,
-    );
+}
+
+fn draw_measure_and_expansion_section(
+    ui: &Ui,
+    state: &GuiCommandState,
+    view: &mut BrowserView,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let measure = GuiShellAction::Command("Inspect.Measure");
+    action_menu_item_shortcut(ui, state, "Measure", "M", measure, actions);
     muted_menu_item(ui, "Create Note");
     ui.separator();
     if crate::accessibility::menu_item(ui, "Expand All Children") {
@@ -47,14 +71,6 @@ pub(super) fn draw(
         view.set_expansion(false);
     }
     ui.separator();
-    action_menu_item(
-        ui,
-        state,
-        "iProperties",
-        GuiShellAction::OpenIProperties,
-        actions,
-    );
-    muted_menu_item(ui, "How To");
 }
 
 fn muted_menu_item_shortcut(ui: &Ui, label: &str, shortcut: &str) {

@@ -62,18 +62,27 @@ impl AppearanceUi {
             return;
         };
         let mut asked = Vec::new();
-        if let Some(browser) = &windows.browser {
-            self.browser.draw(ui, windows, browser, &mut asked);
-        }
-        if let Some(editor) = &windows.editor {
-            self.editor.draw(ui, windows, editor, &mut asked);
-            if let Some(texture) = &editor.texture {
-                self.texture.draw(ui, texture, &mut asked);
-            }
-        }
-        let wants_picture = windows.editor.as_ref().is_some_and(|it| it.wants_picture);
-        self.chooser.draw(ui, wants_picture, &mut asked);
+        self.draw_windows(ui, windows, &mut asked);
+        let wants = windows.editor.as_ref().is_some_and(|it| it.wants_picture);
+        self.chooser.draw(ui, wants, &mut asked);
         self.question.draw(ui, &windows.question, &mut asked);
         actions.extend(asked.into_iter().map(GuiShellAction::Appearance));
+    }
+
+    fn draw_windows(
+        &mut self,
+        ui: &Ui,
+        windows: &crate::GuiAppearanceWindows,
+        asked: &mut Vec<crate::GuiAppearanceAction>,
+    ) {
+        if let Some(browser) = &windows.browser {
+            self.browser.draw(ui, windows, browser, asked);
+        }
+        if let Some(editor) = &windows.editor {
+            self.editor.draw(ui, windows, editor, asked);
+            if let Some(texture) = &editor.texture {
+                self.texture.draw(ui, texture, asked);
+            }
+        }
     }
 }

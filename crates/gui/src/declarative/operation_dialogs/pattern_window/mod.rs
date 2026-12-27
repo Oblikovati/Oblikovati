@@ -50,14 +50,24 @@ impl PatternWindowUi {
             content(ui, window, &mut draft);
             footer(ui, window, &mut asked);
         });
-        if draft != window.draft {
-            asked.insert(0, GuiPatternAction::Change(Box::new(draft)));
-        }
-        if !open {
-            asked.push(GuiPatternAction::Close);
-        }
-        actions.extend(asked.into_iter().map(GuiShellAction::Pattern));
+        finish_pattern_window(window, draft, open, asked, actions);
     }
+}
+
+fn finish_pattern_window(
+    window: &GuiPatternWindow,
+    draft: GuiPatternDraft,
+    open: bool,
+    mut asked: Vec<GuiPatternAction>,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    if draft != window.draft {
+        asked.insert(0, GuiPatternAction::Change(Box::new(draft)));
+    }
+    if !open {
+        asked.push(GuiPatternAction::Close);
+    }
+    actions.extend(asked.into_iter().map(GuiShellAction::Pattern));
 }
 
 fn content(ui: &Ui, window: &GuiPatternWindow, draft: &mut GuiPatternDraft) {

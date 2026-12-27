@@ -65,13 +65,14 @@ impl PlaceComponentUi {
             ui.open_popup(WINDOW);
         }
         center_dialog(ui, SIZE);
-        if let Some(_window) = ui.modal_dialog(WINDOW) {
-            let answer = self
-                .chooser
-                .as_mut()
-                .and_then(|c| c.contents(ui, state, actions));
-            actions.extend(answer.map(GuiShellAction::Placement));
-        }
+        let Some(_window) = ui.modal_dialog(WINDOW) else {
+            return;
+        };
+        let answer = self
+            .chooser
+            .as_mut()
+            .and_then(|c| c.contents(ui, state, actions));
+        actions.extend(answer.map(GuiShellAction::Placement));
     }
 }
 

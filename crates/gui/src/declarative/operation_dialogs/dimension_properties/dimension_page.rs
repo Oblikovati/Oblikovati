@@ -53,16 +53,17 @@ pub(super) fn draw(
     if focus_name {
         ui.set_keyboard_focus_here();
     }
-    if field(ui, "Name", &mut draft.name, (true, true)) {
-        draft.dirty = true;
-    }
+    draft.dirty |= field(ui, "Name", &mut draft.name, (true, true));
     let mut decimals = shown.decimals(draft.precision) as i64;
     if choose_precision(ui, "Precision", &mut decimals) {
-        draft.precision = decimals;
-        draft.dirty = true;
+        (draft.precision, draft.dirty) = (decimals, true);
     }
     field(ui, "Value", &mut draft.value_text(shown), (false, true));
     ui.separator();
+    draw_tolerance_sections(ui, shown, draft);
+}
+
+fn draw_tolerance_sections(ui: &Ui, shown: &GuiDimensionProperties, draft: &mut DimensionDraft) {
     draw_kind(ui, shown, draft);
     draw_bounds(ui, shown, draft);
     draw_classes(ui, shown, draft);

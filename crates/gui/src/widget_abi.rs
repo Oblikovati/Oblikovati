@@ -350,18 +350,15 @@ pub(crate) fn turned(_: &Ui, pivot: [f32; 2], clockwise_deg: f32, draw: impl FnO
     draw();
     let (sin, cos) = clockwise_deg.to_radians().sin_cos();
     // SAFETY: `draw` only appended vertices, thus the range from `first` to the end is valid.
-    let added = unsafe {
-        let vertices = &(*sys::igGetWindowDrawList()).VtxBuffer;
-        let count = (vertices.Size - first).max(0) as usize;
-        if count == 0 {
-            return;
-        }
-        std::slice::from_raw_parts_mut(vertices.Data.add(first as usize), count)
-    };
+    let vertices = unsafe { &(*sys::igGetWindowDrawList()).VtxBuffer };
+    let count = (vertices.Size - first).max(0) as usize;
+    if count == 0 {
+        return;
+    }
+    let added = unsafe { std::slice::from_raw_parts_mut(vertices.Data.add(first as usize), count) };
     for vertex in added {
         let [x, y] = [vertex.pos.x - pivot[0], vertex.pos.y - pivot[1]];
-        vertex.pos.x = pivot[0] + x * cos - y * sin;
-        vertex.pos.y = pivot[1] + x * sin + y * cos;
+        (vertex.pos.x, vertex.pos.y) = (pivot[0] + x * cos - y * sin, pivot[1] + x * sin + y * cos);
     }
 }
 fn draw_literal_text(_: &Ui, position: [f32; 2], color: [f32; 4], text: &str, background: bool) {
@@ -419,6 +416,8 @@ fn fit_floating_dialog(
     companion: Option<(&std::ffi::CStr, f32)>,
 ) {
     let title = ImString::new(title);
+    let peer = companion.map_or(std::ptr::null(), |(peer, _)| peer.as_ptr());
+    let peer_h = companion.map_or(0., |(_, height)| height);
     // SAFETY: the frame owns the current context; the live ID and scalar values are copied by C++ (#3803, #3850).
     unsafe {
         oblikovati_gui_fit_dialog(
@@ -428,8 +427,8 @@ fn fit_floating_dialog(
             size[0],
             size[1],
             reset_size_on_reopen,
-            companion.map_or(std::ptr::null(), |(peer, _)| peer.as_ptr()),
-            companion.map_or(0., |(_, height)| height),
+            peer,
+            peer_h,
         )
     };
 }

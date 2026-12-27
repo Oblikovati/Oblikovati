@@ -88,39 +88,33 @@ impl ComponentRows<'_> {
     fn pattern_element_menu(
         &self,
         pattern: u64,
-        element: &GuiPatternElement,
+        el: &GuiPatternElement,
         actions: &mut Vec<GuiShellAction>,
     ) {
         let Some(_menu) = self.ui.item_menu(None) else {
             return;
         };
-        let can_change = !self.state.transaction_open && element.index > 0;
-        let sup_ok = can_change && !element.independent;
-        if self
-            .ui
-            .menu_row_config("Suppress")
-            .selected(element.suppressed)
-            .enabled(sup_ok)
+        let can = !self.state.transaction_open && el.index > 0;
+        if self.pattern_toggle("Suppress", el.suppressed, can && !el.independent) {
+            actions.push(self.pattern_action(
+                pattern,
+                GuiPatternChoice::Suppress(el.index, !el.suppressed),
+            ));
+        }
+        if !el.suppressed && self.pattern_toggle("Independent", el.independent, can) {
+            actions.push(self.pattern_action(
+                pattern,
+                GuiPatternChoice::Independent(el.index, !el.independent),
+            ));
+        }
+    }
+
+    fn pattern_toggle(&self, label: &str, selected: bool, enabled: bool) -> bool {
+        self.ui
+            .menu_row_config(label)
+            .selected(selected)
+            .enabled(enabled)
             .build()
-        {
-            actions.push(self.pattern_action(
-                pattern,
-                GuiPatternChoice::Suppress(element.index, !element.suppressed),
-            ));
-        }
-        if !element.suppressed
-            && self
-                .ui
-                .menu_row_config("Independent")
-                .selected(element.independent)
-                .enabled(can_change)
-                .build()
-        {
-            actions.push(self.pattern_action(
-                pattern,
-                GuiPatternChoice::Independent(element.index, !element.independent),
-            ));
-        }
     }
 
     fn pattern_action(&self, id: u64, choice: GuiPatternChoice) -> GuiShellAction {

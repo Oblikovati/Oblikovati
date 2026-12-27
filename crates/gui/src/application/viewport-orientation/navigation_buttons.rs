@@ -15,49 +15,68 @@ impl NavigationBar {
         actions: &mut Vec<GuiShellAction>,
     ) {
         let _spacing = ui.push_style_var(imgui::StyleVar::ItemSpacing([0., 4.]));
+        self.draw_wheel_and_pan(ui, icons, actions);
+        self.draw_zoom_button(ui, icons, state, extent, actions);
+        self.draw_orbit_button(ui, icons, actions);
+        self.zoom_menu(ui, state, extent, actions);
+        self.orbit_menu(ui, actions);
+    }
+
+    fn draw_wheel_and_pan(
+        &mut self,
+        ui: &Ui,
+        icons: &GuiRibbonIcons,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
         if icons.navigation_button(ui, "Navigation Wheel", IconGlyph::NavWheel, BUTTON) {
             self.wheel.request();
         }
         if self.mode_button(ui, icons, "Pan", IconGlyph::NavPan, GuiNavigationMode::Pan) {
-            // Pan's own control ends a rotation, as the recording shows; it starts nothing then.
             if self.is_rotating() {
                 self.end(actions);
             } else {
                 self.start(GuiNavigationMode::Pan, actions);
             }
         }
-        {
-            let _tight = ui.push_style_var(imgui::StyleVar::ItemSpacing([0., 0.]));
-            if self.mode_button(
-                ui,
-                icons,
-                "Zoom",
-                IconGlyph::NavZoom,
-                GuiNavigationMode::Zoom,
-            ) {
-                self.run_zoom_action(self.zoom_action, state, extent, actions);
-            }
-            if menu_button(ui, "##zoom-actions", "Zoom options") {
-                ui.open_popup(ZOOM_MENU);
-            }
+    }
+
+    fn draw_zoom_button(
+        &mut self,
+        ui: &Ui,
+        icons: &GuiRibbonIcons,
+        state: &GuiCommandState,
+        extent: [u32; 2],
+        actions: &mut Vec<GuiShellAction>,
+    ) {
+        let _tight = ui.push_style_var(imgui::StyleVar::ItemSpacing([0., 0.]));
+        let mode = GuiNavigationMode::Zoom;
+        if self.mode_button(ui, icons, "Zoom", IconGlyph::NavZoom, mode) {
+            self.run_zoom_action(self.zoom_action, state, extent, actions);
         }
-        {
-            let _tight = ui.push_style_var(imgui::StyleVar::ItemSpacing([0., 0.]));
-            if self.mode_button(
-                ui,
-                icons,
-                "Orbit",
-                IconGlyph::NavOrbit,
-                GuiNavigationMode::Orbit,
-            ) {
-                self.run_orbit_action(actions);
-            }
-            if menu_button(ui, "##orbit-actions", "Orbit options") {
-                ui.open_popup(ORBIT_MENU);
-            }
+        if menu_button(ui, "##zoom-actions", "Zoom options") {
+            ui.open_popup(ZOOM_MENU);
         }
-        self.zoom_menu(ui, state, extent, actions);
-        self.orbit_menu(ui, actions);
+    }
+
+    fn draw_orbit_button(
+        &mut self,
+        ui: &Ui,
+        icons: &GuiRibbonIcons,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
+        let _tight = ui.push_style_var(imgui::StyleVar::ItemSpacing([0., 0.]));
+        if self.mode_button(
+            ui,
+            icons,
+            "Orbit",
+            IconGlyph::NavOrbit,
+            GuiNavigationMode::Orbit,
+        ) {
+            self.run_orbit_action(actions);
+        }
+        if menu_button(ui, "##orbit-actions", "Orbit options") {
+            ui.open_popup(ORBIT_MENU);
+        }
     }
     fn mode_button(
         &self,
@@ -78,13 +97,18 @@ fn menu_button(ui: &Ui, id: &str, tooltip: &str) -> bool {
     let _bg = ui.push_style_color(StyleColor::Button, [0.; 4]);
     let _bw = ui.push_style_var(imgui::StyleVar::FrameBorderSize(0.));
     let pressed = crate::widget_abi::button(ui, id, [BUTTON[0], 9.]);
-    let [left, top] = ui.item_rect_min();
-    let [right, bottom] = ui.item_rect_max();
+    draw_menu_arrow(ui, tooltip);
+    pressed
+}
+
+fn draw_menu_arrow(ui: &Ui, tooltip: &str) {
+    let ([left, top], [right, bottom]) = (ui.item_rect_min(), ui.item_rect_max());
     let [x, y] = [
         ((left + right) * 0.5).floor(),
         ((top + bottom) * 0.5).floor(),
     ];
-    let ink = if ui.is_item_hovered() {
+    let hovered = ui.is_item_hovered();
+    let ink = if hovered {
         ui.style_color(StyleColor::Text)
     } else {
         crate::theme::text_muted(ui)
@@ -93,8 +117,7 @@ fn menu_button(ui: &Ui, id: &str, tooltip: &str) -> bool {
         .add_triangle([x - 3., y - 1.], [x + 3., y - 1.], [x, y + 2.], ink)
         .filled(true)
         .build();
-    if ui.is_item_hovered() {
+    if hovered {
         ui.tip_text(tooltip);
     }
-    pressed
 }

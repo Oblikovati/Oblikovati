@@ -27,26 +27,25 @@ impl TemplateChooser {
         if ui.is_mouse_clicked(MouseButton::Left) || ui.is_mouse_clicked(MouseButton::Right) {
             self.gallery_keyboard = false;
         }
-        if !self.gallery_keyboard
-            || !ui.is_window_focused()
-            || ui.io().want_text_input
-            || super::super::super::widget_abi::nested_popup_open(ui)
-        {
+        if !self.can_navigate_gallery(ui) {
             return;
         }
         if scroll_gallery(ui) {
             self.gallery_scroll_frames = 2;
             return;
         }
-        let Some(movement) = pressed_move(ui) else {
-            return;
-        };
-        let Some(index) = self.move_selection(state, movement) else {
-            return;
-        };
-        if self.view.is_icon_view() {
+        if let Some(movement) = pressed_move(ui)
+            && let Some(index) = self.move_selection(state, movement)
+            && self.view.is_icon_view()
+        {
             self.scroll_to_navigation(ui, movement, index);
         }
+    }
+    fn can_navigate_gallery(&self, ui: &Ui) -> bool {
+        self.gallery_keyboard
+            && ui.is_window_focused()
+            && !ui.io().want_text_input
+            && !super::super::super::widget_abi::nested_popup_open(ui)
     }
     fn scroll_to_navigation(&mut self, ui: &Ui, movement: GalleryMove, index: usize) {
         if let Some(y) = self.gallery_scroll_y {

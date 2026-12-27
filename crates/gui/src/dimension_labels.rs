@@ -59,96 +59,163 @@ pub(crate) fn draw_dimension_labels(
 ) -> Vec<crate::GuiSketchMark> {
     let mut marks = Vec::new();
     let _numeric = crate::ui_scale::numeric_font(ui);
-    let scale = request.layout_scale();
-    let point = |pixel: [i32; 2]| [pixel[0] as f32 / scale[0], pixel[1] as f32 / scale[1]];
     let draw = ui.get_background_draw_list();
-    for (label, position) in request.commands.dimension_labels.iter().zip(positions) {
-        let Some(position) = position else { continue };
-        let selected = is_dimension_selected(request, label);
-        let color = if selected {
-            selected_color(ui, request)
-        } else {
-            leader_color(ui, request)
-        };
-        if let Some([from, to]) = label.line {
-            for [a, b] in label.segments() {
-                draw.add_line(point(a), point(b), color).build();
-            }
-            if let Some([a, b]) = label.witnesses {
-                draw.add_line(point(a), point(from), color).build();
-                draw.add_line(point(b), point(to), color).build();
+    let scale = request.layout_scale();
+    let ctx = DimDrawCtx {
+        ui,
+        draw: &draw,
+        request,
+        scale,
+    };
+    ctx.draw_all(positions, &mut marks);
+    marks
+}
+
+struct DimDrawCtx<'a> {
+    ui: &'a imgui::Ui,
+    draw: &'a imgui::DrawListMut<'a>,
+    request: &'a GuiFrameRequest,
+    scale: [f32; 2],
+}
+
+impl DimDrawCtx<'_> {
+    fn draw_all(&self, positions: &[Option<LabelPosition>], marks: &mut Vec<crate::GuiSketchMark>) {
+        let labels = &self.request.commands.dimension_labels;
+        for (label, pos) in labels.iter().zip(positions) {
+            if let Some(pos) = pos {
+                self.draw_leaders(label, pos);
             }
         }
-        if position.center != position.anchor {
-            let [dx, dy] =
-                std::array::from_fn(|axis| position.anchor[axis] - position.center[axis]);
-            let advance = (dx.abs() / (position.size[0] / 2. + 2.))
-                .max(dy.abs() / (position.size[1] / 2. + 2.));
-            if advance > 1. {
-                let end = [
-                    position.center[0] + dx / advance,
-                    position.center[1] + dy / advance,
-                ];
-                draw.add_line(position.anchor, end, color).build();
+        for (label, pos) in labels.iter().zip(positions) {
+            if let Some(pos) = pos {
+                self.draw_caption(label, pos, marks);
             }
         }
     }
-    // Paint labels after the measurement lines so neither a crossing witness nor
-    // a nearby dimension can draw through the caption.
-    for (label, position) in request.commands.dimension_labels.iter().zip(positions) {
-        let Some(position) = position else { continue };
-        let color = if is_dimension_selected(request, label) {
-            selected_color(ui, request)
+
+    fn draw_leaders(&self, label: &GuiDimensionLabel, pos: &LabelPosition) {
+        let color = if is_dimension_selected(self.request, label) {
+            selected_color(self.ui, self.request)
         } else {
-            label_color(ui, request, label.role)
+            leader_color(self.ui, self.request)
         };
-        if label.role == GuiDimensionLabelRole::LoftPlacedSection {
-            let anchor = [position.anchor[0] - 3., position.anchor[1] - 7.];
-            crate::widget_abi::background_literal_text(ui, anchor, color, "+");
+        if let Some([from, to]) = label.line {
+            self.draw_line_and_witnesses(label, [from, to], color);
         }
-        let top_left = std::array::from_fn(|axis| position.center[axis] - position.size[axis] / 2.);
-        let lower = std::array::from_fn(|axis| top_left[axis] + position.size[axis] + 2.);
-        let bounds = [top_left[0] - 2., top_left[1] - 2., lower[0], lower[1]];
+        draw_anchor_leader(self.draw, pos, color);
+    }
+
+    fn draw_line_and_witnesses(
+        &self,
+        label: &GuiDimensionLabel,
+        [from, to]: [[i32; 2]; 2],
+        color: [f32; 4],
+    ) {
+        let pt = |p: [i32; 2]| [p[0] as f32 / self.scale[0], p[1] as f32 / self.scale[1]];
+        for [a, b] in label.segments() {
+            self.draw.add_line(pt(a), pt(b), color).build();
+        }
+        if let Some([a, b]) = label.witnesses {
+            self.draw.add_line(pt(a), pt(from), color).build();
+            self.draw.add_line(pt(b), pt(to), color).build();
+        }
+    }
+
+    fn draw_caption(
+        &self,
+        label: &GuiDimensionLabel,
+        pos: &LabelPosition,
+        marks: &mut Vec<crate::GuiSketchMark>,
+    ) {
+        let color = caption_color(self.ui, self.request, label);
+        if label.role == GuiDimensionLabelRole::LoftPlacedSection {
+            let anchor = [pos.anchor[0] - 3., pos.anchor[1] - 7.];
+            crate::widget_abi::background_literal_text(self.ui, anchor, color, "+");
+        }
+        let tl = std::array::from_fn(|a| pos.center[a] - pos.size[a] / 2.);
+        let lower = std::array::from_fn(|a| tl[a] + pos.size[a] + 2.);
+        let bounds = [tl[0] - 2., tl[1] - 2., lower[0], lower[1]];
+        self.record_caption(label, bounds, marks);
+        self.draw_caption_box((tl, lower, pos.center[1]), label.basic_box, color);
+        draw_caption_text(self.ui, tl, color, label);
+    }
+
+    fn record_caption(
+        &self,
+        label: &GuiDimensionLabel,
+        bounds: [f32; 4],
+        marks: &mut Vec<crate::GuiSketchMark>,
+    ) {
+        let sel = label
+            .edit
+            .is_some()
+            .then(|| is_dimension_selected(self.request, label));
         crate::declarative::accessible_values::record_annotation(
             &label.text,
             &label.caption(),
             bounds,
-            label
-                .edit
-                .is_some()
-                .then(|| is_dimension_selected(request, label)),
+            sel,
         );
-        marks.extend(label.mark(bounds, scale));
-        draw.add_rect(
-            [top_left[0] - 2., top_left[1] - 2.],
-            lower,
-            annotation_backdrop(ui, request, position.center[1]),
-        )
-        .rounding(2.)
-        .filled(true)
-        .build();
-        if label.basic_box {
-            draw.add_rect(
-                [top_left[0] - 3., top_left[1] - 3.],
-                [lower[0] + 1., lower[1] + 1.],
-                color,
-            )
-            .thickness(1.5)
+        marks.extend(label.mark(bounds, self.scale));
+    }
+
+    fn draw_caption_box(
+        &self,
+        (tl, lower, cy): ([f32; 2], [f32; 2], f32),
+        basic: bool,
+        color: [f32; 4],
+    ) {
+        let bg = annotation_backdrop(self.ui, self.request, cy);
+        self.draw
+            .add_rect([tl[0] - 2., tl[1] - 2.], lower, bg)
+            .rounding(2.)
+            .filled(true)
             .build();
-        }
-        crate::widget_abi::background_literal_text(ui, top_left, color, &label.text);
-        if let Some(unit) = label.unit.as_deref() {
-            let prefix = if unit == "°" { "" } else { " " };
-            let offset = ui.calc_text_size(format!("{}{prefix}", label.text))[0];
-            crate::widget_abi::background_literal_text(
-                ui,
-                [top_left[0] + offset, top_left[1]],
-                [color[0], color[1], color[2], color[3] * 0.8],
-                unit,
-            );
+        if basic {
+            let (a, b) = ([tl[0] - 3., tl[1] - 3.], [lower[0] + 1., lower[1] + 1.]);
+            self.draw.add_rect(a, b, color).thickness(1.5).build();
         }
     }
-    marks
+}
+
+fn draw_anchor_leader(draw: &imgui::DrawListMut<'_>, pos: &LabelPosition, color: [f32; 4]) {
+    if pos.center == pos.anchor {
+        return;
+    }
+    let [dx, dy] = std::array::from_fn(|a| pos.anchor[a] - pos.center[a]);
+    let adv = (dx.abs() / (pos.size[0] / 2. + 2.)).max(dy.abs() / (pos.size[1] / 2. + 2.));
+    if adv > 1. {
+        let end = [pos.center[0] + dx / adv, pos.center[1] + dy / adv];
+        draw.add_line(pos.anchor, end, color).build();
+    }
+}
+
+fn caption_color(ui: &imgui::Ui, request: &GuiFrameRequest, label: &GuiDimensionLabel) -> [f32; 4] {
+    if is_dimension_selected(request, label) {
+        selected_color(ui, request)
+    } else {
+        label_color(ui, request, label.role)
+    }
+}
+
+fn draw_caption_text(
+    ui: &imgui::Ui,
+    top_left: [f32; 2],
+    color: [f32; 4],
+    label: &GuiDimensionLabel,
+) {
+    crate::widget_abi::background_literal_text(ui, top_left, color, &label.text);
+    if let Some(unit) = label.unit.as_deref() {
+        let prefix = if unit == "°" { "" } else { " " };
+        let offset = ui.calc_text_size(format!("{}{prefix}", label.text))[0];
+        let unit_color = [color[0], color[1], color[2], color[3] * 0.8];
+        crate::widget_abi::background_literal_text(
+            ui,
+            [top_left[0] + offset, top_left[1]],
+            unit_color,
+            unit,
+        );
+    }
 }
 impl GuiDimensionLabel {
     /// Only a dimension of the open sketch can be selected.

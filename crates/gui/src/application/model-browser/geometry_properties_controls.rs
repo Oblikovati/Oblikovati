@@ -104,8 +104,7 @@ fn draw_color_choices(ui: &Ui, editing: &mut Editing) -> bool {
         DEFAULT,
         !editing.mixed_color && editing.style.color.is_none(),
     ) {
-        editing.style.color = None;
-        editing.mixed_color = false;
+        (editing.style.color, editing.mixed_color) = (None, false);
     }
     for (name, color) in NAMED_COLORS {
         if list_row(
@@ -113,8 +112,7 @@ fn draw_color_choices(ui: &Ui, editing: &mut Editing) -> bool {
             name,
             !editing.mixed_color && editing.style.color == Some(color),
         ) {
-            editing.style.color = Some(color);
-            editing.mixed_color = false;
+            (editing.style.color, editing.mixed_color) = (Some(color), false);
         }
     }
     list_row(ui, SELECT, false)
@@ -286,11 +284,7 @@ pub(super) fn answer_row(
     editing: &mut Editing,
     actions: &mut Vec<GuiShellAction>,
 ) -> AnswerOutcome {
-    let invalid =
-        !editing.mixed_scale && editing.scale_checked && parse_scale(&editing.scale_text).is_none();
-    let changed = editing.style != editing.applied
-        || editing.mixed_color != editing.applied_mixed_color
-        || invalid;
+    let (invalid, changed) = edit_status(editing);
     let (ok, cancel, applied) = draw_answer_buttons(ui, changed);
     if changed && (ok || applied) {
         if invalid {
@@ -305,6 +299,15 @@ pub(super) fn answer_row(
     } else {
         AnswerOutcome::Stay
     }
+}
+
+fn edit_status(editing: &Editing) -> (bool, bool) {
+    let invalid =
+        !editing.mixed_scale && editing.scale_checked && parse_scale(&editing.scale_text).is_none();
+    let changed = editing.style != editing.applied
+        || editing.mixed_color != editing.applied_mixed_color
+        || invalid;
+    (invalid, changed)
 }
 
 fn draw_answer_buttons(ui: &Ui, changed: bool) -> (bool, bool, bool) {

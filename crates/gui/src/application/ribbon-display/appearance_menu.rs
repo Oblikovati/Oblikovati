@@ -30,14 +30,10 @@ impl RibbonDisplayState {
     ) {
         self.retain_appearance_on_escape = self.context_title == Some(super::RibbonPanel::Create);
         self.capture_submenu_bounds(ui);
-        for appearance in RibbonAppearance::ALL {
-            let selected = customization.appearance() == appearance;
-            if ui
-                .menu_row_config(appearance.label())
-                .selected(selected)
-                .build()
-            {
-                customization.select_appearance(appearance);
+        for app in RibbonAppearance::ALL {
+            let selected = customization.appearance() == app;
+            if ui.menu_row_config(app.label()).selected(selected).build() {
+                customization.select_appearance(app);
                 self.finish_title_context_selection();
             }
         }

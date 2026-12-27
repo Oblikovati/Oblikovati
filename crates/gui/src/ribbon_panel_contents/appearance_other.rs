@@ -106,22 +106,14 @@ fn component((ui, origin, state, owners, actions): PanelEnv<'_, '_>) {
     if state.active_express() {
         return draw_load_full_component(ui, state, icons, actions);
     }
-    let place = (
-        0,
-        "Place",
-        Glyph::PlaceComponent,
-        owners.home_active || state.transaction_open,
-    );
+    let place_dis = owners.home_active || state.transaction_open;
+    let place = (0, "Place", Glyph::PlaceComponent, place_dis);
     if draw_cell_icon(ui, origin, icons, place) {
         actions.push(GuiShellAction::Command("Assembly.Place"));
     }
     let create = GuiShellAction::Command("Assembly.CreateInPlace");
-    let item = (
-        1,
-        "Create",
-        Glyph::CreateInPlaceComponent,
-        owners.home_active || !create.enabled(state),
-    );
+    let create_dis = owners.home_active || !create.enabled(state);
+    let item = (1, "Create", Glyph::CreateInPlaceComponent, create_dis);
     if draw_cell_icon(ui, origin, icons, item) {
         actions.push(create);
     }
@@ -171,25 +163,24 @@ fn assemble_position((ui, origin, state, owners, actions): PanelEnv<'_, '_>) {
     unavailable_tooltip(ui);
     drop(disabled);
 }
+const RELATIONSHIP_CMDS: [(usize, &str, Glyph, &str); 2] = [
+    (1, "Constrain", Glyph::Coincident, "Assembly.Constraint"),
+    (2, "Joint", Glyph::ConstraintScope, "Assembly.Joint"),
+];
+
 fn assemble_relationships((ui, origin, state, owners, actions): PanelEnv<'_, '_>) {
     let icons = owners.icons;
     let pair = rigid_pair(state);
     let r_dis = owners.home_active || state.transaction_open || pair.is_none();
-    if draw_cell_icon(
-        ui,
-        origin,
-        icons,
-        (0, "Rigid", Glyph::ConstraintScope, r_dis),
-    ) && let Some((document, first, second)) = pair
+    let item = (0, "Rigid", Glyph::ConstraintScope, r_dis);
+    if draw_cell_icon(ui, origin, icons, item)
+        && let Some((document, first, second)) = pair
     {
         let choice = crate::GuiBrowserChoice::AddRigidRelationship { first, second };
         actions.push(GuiShellAction::BrowserChoice { document, choice });
     }
     let dis = owners.home_active || state.transaction_open || state.document.is_none();
-    for (i, lbl, g, cmd) in [
-        (1, "Constrain", Glyph::Coincident, "Assembly.Constraint"),
-        (2, "Joint", Glyph::ConstraintScope, "Assembly.Joint"),
-    ] {
+    for (i, lbl, g, cmd) in RELATIONSHIP_CMDS {
         if draw_cell_icon(ui, origin, icons, (i, lbl, g, dis)) {
             actions.push(GuiShellAction::Command(cmd));
         }

@@ -171,14 +171,7 @@ fn layout_label(
     }
     let anchor = std::array::from_fn(|axis| label.pixel[axis] as f32 / layout.scale[axis]);
     let size = ui.calc_text_size(label.caption());
-    if !label_reaches_viewport(
-        label,
-        anchor,
-        size,
-        layout.scale,
-        layout.origin,
-        layout.area,
-    ) {
+    if !label_reaches_viewport(label, anchor, size, layout) {
         return None;
     }
     Some(place_visible_label(label, anchor, size, layout, occupancy))
@@ -235,16 +228,14 @@ fn label_reaches_viewport(
     label: &GuiDimensionLabel,
     anchor: [f32; 2],
     size: [f32; 2],
-    scale: [f32; 2],
-    origin: [f32; 2],
-    area: [f32; 2],
+    layout: ViewportLayout,
 ) -> bool {
+    let (scale, origin, area) = (layout.scale, layout.origin, layout.area);
     if area.iter().any(|dimension| *dimension <= 0.) {
         return false;
     }
     let local = |point: [f32; 2]| std::array::from_fn(|axis| point[axis] - origin[axis]);
-    let local_anchor = local(anchor);
-    if box_reaches_viewport(local_anchor, size, area) {
+    if box_reaches_viewport(local(anchor), size, area) {
         return true;
     }
     label.segments().any(|[a, b]| {
@@ -354,15 +345,14 @@ mod tests {
             role: crate::GuiDimensionLabelRole::Driving,
             edit: None,
         };
+        let layout = ViewportLayout {
+            scale: [1., 1.],
+            origin: [100., 100.],
+            area: [100., 100.],
+            extent: [200, 200],
+        };
         let visible = |label: &GuiDimensionLabel| {
-            label_reaches_viewport(
-                label,
-                [90., 150.],
-                [10., 10.],
-                [1., 1.],
-                [100., 100.],
-                [100., 100.],
-            )
+            label_reaches_viewport(label, [90., 150.], [10., 10.], layout)
         };
         assert!(!visible(&label));
         label.line = Some([[80, 150], [99, 150]]);

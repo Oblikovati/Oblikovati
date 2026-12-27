@@ -56,16 +56,23 @@ impl ExportOptions {
             size: SIZE,
             is_new,
         };
-        let end = frame.draw(ui, || {
-            self.columns(ui, source);
-            ui.separator();
-            self.workbook(ui, source.folder, is_workbook);
-            dialog_buttons(ui, "OK", true, false, &mut self.escape)
-        });
+        let end = frame.draw(ui, || self.draw_body(ui, source, is_workbook));
         if end == Some(DialogEnd::Accepted) {
             options.clone_from(&self.draft);
         }
         end.is_some()
+    }
+
+    fn draw_body(
+        &mut self,
+        ui: &Ui,
+        source: &ExportSource,
+        is_workbook: bool,
+    ) -> Option<DialogEnd> {
+        self.columns(ui, source);
+        ui.separator();
+        self.workbook(ui, source.folder, is_workbook);
+        dialog_buttons(ui, "OK", true, false, &mut self.escape)
     }
 
     fn columns(&mut self, ui: &Ui, source: &ExportSource) {

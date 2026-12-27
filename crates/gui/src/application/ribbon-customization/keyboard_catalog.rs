@@ -118,13 +118,8 @@ impl RibbonCustomization {
             .selected(sel)
             .build();
         ui.next_column();
-        let b = ui
-            .choice_row_config(format!(
-                "{}##name-{}",
-                binding.display_name, binding.action_id
-            ))
-            .selected(sel)
-            .build();
+        let label = format!("{}##name-{}", binding.display_name, binding.action_id);
+        let b = ui.choice_row_config(label).selected(sel).build();
         if a || b {
             self.select_keyboard_binding(binding);
         }

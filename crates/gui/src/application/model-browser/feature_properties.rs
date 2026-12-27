@@ -127,44 +127,55 @@ impl FeatureProperties {
         browser: &GuiModelBrowser,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        if std::mem::take(&mut self.opening) {
-            self.document = state.document;
-        }
-        if self.document.is_none() || self.document != state.document {
-            self.editing = None;
-            self.dock_state.set_open(false);
-            self.document = None;
-        }
-        if self.editing.is_none() {
+        if !self.sync_active_document(state.document) {
             return;
         }
         Self::center_dockable(ui, TITLE, SIZE);
-        let mut open = true;
-        let mut closed = false;
+        let (mut open, mut closed) = (true, false);
         Self::dockable_window(ui, TITLE, &mut open).build(|| {
-            let editing = self
-                .editing
-                .as_mut()
-                .expect("expected feature properties draft");
-            let parameters: Vec<String> = state
-                .parameters
-                .iter()
-                .map(|row| row.name.clone())
-                .collect();
-            ui.input_text("Name", &mut editing.name).build();
-            ui.tell_field("Name", &editing.name);
-            suppress_group(ui, editing, &parameters);
-            adaptive_group(ui, editing);
-            appearance_row(ui, editing, browser);
-            ui.separator();
-            closed = answer_row(ui, state, editing, &parameters, actions)
-                || ui.is_window_focused() && ui.is_key_pressed_no_repeat(imgui::Key::Escape);
+            closed = self.draw_panel_body(ui, state, browser, actions);
         });
         if closed || !open {
-            self.editing = None;
-            self.dock_state.set_open(false);
-            self.document = None;
+            self.clear();
         }
+    }
+
+    fn sync_active_document(&mut self, document: Option<u64>) -> bool {
+        if std::mem::take(&mut self.opening) {
+            self.document = document;
+        }
+        if self.document.is_none() || self.document != document {
+            self.clear();
+        }
+        self.editing.is_some()
+    }
+
+    fn clear(&mut self) {
+        self.editing = None;
+        self.dock_state.set_open(false);
+        self.document = None;
+    }
+
+    fn draw_panel_body(
+        &mut self,
+        ui: &Ui,
+        state: &GuiCommandState,
+        browser: &GuiModelBrowser,
+        actions: &mut Vec<GuiShellAction>,
+    ) -> bool {
+        let editing = self
+            .editing
+            .as_mut()
+            .expect("expected feature properties draft");
+        let params: Vec<String> = state.parameters.iter().map(|r| r.name.clone()).collect();
+        ui.input_text("Name", &mut editing.name).build();
+        ui.tell_field("Name", &editing.name);
+        suppress_group(ui, editing, &params);
+        adaptive_group(ui, editing);
+        appearance_row(ui, editing, browser);
+        ui.separator();
+        let esc = ui.is_window_focused() && ui.is_key_pressed_no_repeat(imgui::Key::Escape);
+        answer_row(ui, (state, &params), editing, actions) || esc
     }
 }
 /// A row of a list: choosing it closes the list and not the dialog under it.
@@ -180,29 +191,41 @@ fn suppress_group(ui: &Ui, editing: &mut Editing, parameters: &[String]) {
         editing.always = false;
     }
     let _muted = ui.begin_disabled(!editing.conditional);
-    ui.set_next_item_width(CONTROL_WIDTH);
+    draw_suppress_condition(ui, editing, parameters);
+}
+
+fn draw_suppress_condition(ui: &Ui, editing: &mut Editing, parameters: &[String]) {
     let shown = parameters.get(editing.parameter).map_or("", String::as_str);
-    if let Some(_list) = ui.drop_list("Parameter", shown).open() {
-        for (index, name) in parameters.iter().enumerate() {
-            if list_row(ui, name, index == editing.parameter) {
-                editing.parameter = index;
-            }
-        }
-    }
-    ui.set_next_item_width(CONTROL_WIDTH);
-    if let Some(_list) = ui
-        .drop_list("Comparison", COMPARISONS[editing.comparison])
-        .open()
-    {
-        for (index, name) in COMPARISONS.iter().enumerate() {
-            if list_row(ui, name, index == editing.comparison) {
-                editing.comparison = index;
-            }
-        }
-    }
+    choose_indexed_list(ui, "Parameter", shown, parameters, &mut editing.parameter);
+    let comp = COMPARISONS[editing.comparison];
+    choose_indexed_list(
+        ui,
+        "Comparison",
+        comp,
+        &COMPARISONS,
+        &mut editing.comparison,
+    );
     ui.set_next_item_width(CONTROL_WIDTH);
     ui.input_text("Value##suppress", &mut editing.value).build();
     ui.tell_field("Value", &editing.value);
+}
+
+fn choose_indexed_list<S: AsRef<str>>(
+    ui: &Ui,
+    label: &str,
+    shown: &str,
+    items: &[S],
+    selected: &mut usize,
+) {
+    ui.set_next_item_width(CONTROL_WIDTH);
+    let Some(_list) = ui.drop_list(label, shown).open() else {
+        return;
+    };
+    for (index, name) in items.iter().enumerate() {
+        if list_row(ui, name.as_ref(), index == *selected) {
+            *selected = index;
+        }
+    }
 }
 fn adaptive_group(ui: &Ui, editing: &mut Editing) {
     ui.plain_text("Adaptive");
@@ -233,9 +256,8 @@ fn appearance_row(ui: &Ui, editing: &mut Editing, browser: &GuiModelBrowser) {
 /// True when the dialog closes.
 fn answer_row(
     ui: &Ui,
-    state: &GuiCommandState,
+    (state, parameters): (&GuiCommandState, &[String]),
     editing: &Editing,
-    parameters: &[String],
     actions: &mut Vec<GuiShellAction>,
 ) -> bool {
     let accepted = {
@@ -247,10 +269,8 @@ fn answer_row(
         return true;
     }
     if accepted {
-        actions.push(GuiShellAction::EditFeature {
-            document: state.document.unwrap_or(0),
-            edit: editing.edit(parameters),
-        });
+        let (document, edit) = (state.document.unwrap_or(0), editing.edit(parameters));
+        actions.push(GuiShellAction::EditFeature { document, edit });
     }
     accepted
 }

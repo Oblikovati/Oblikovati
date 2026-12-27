@@ -46,21 +46,12 @@ pub(super) fn draw_control(
     origin: [f32; 2],
     faces: &[ShownFace],
     hit: Option<&hotspots::CubeHit>,
-    [alpha, chrome]: [f32; 2],
+    opacity: [f32; 2],
 ) {
-    let background = ui.style_color(StyleColor::WindowBg);
-    let paint = cube_paint(background);
-    draw_cube_geometry(
-        ui,
-        axes,
-        layout,
-        origin,
-        faces,
-        hit,
-        &paint,
-        [alpha, chrome],
-    );
-    draw_cube_labels(ui, layout.half, faces, &paint, background[0] > 0.5, alpha);
+    let bg = ui.style_color(StyleColor::WindowBg);
+    let paint = cube_paint(bg);
+    draw_cube_geometry(ui, axes, layout, origin, faces, hit, &paint, opacity);
+    draw_cube_labels(ui, layout.half, faces, &paint, bg[0] > 0.5, opacity[0]);
 }
 
 #[allow(clippy::too_many_arguments)]

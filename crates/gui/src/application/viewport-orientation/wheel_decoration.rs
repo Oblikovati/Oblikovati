@@ -21,29 +21,31 @@ pub(super) fn draw_partitions(
     let color = [0.8, 0.8, 0.8, 0.8];
     let inner = if hub { side * HUB_SHARE } else { 0. };
     if hub {
-        list.add_circle(center, inner, color)
-            .num_segments(48)
-            .build();
-        for index in 0..count {
-            let direction = tool_direction(index, count);
-            let end = [
-                center[0] + direction[0] * inner,
-                center[1] + direction[1] * inner,
-            ];
-            list.add_line(center, end, color).build();
-        }
+        draw_hub_spokes(list, center, inner, count, color);
     }
+    let outer = side * RING_SHARE;
     for index in 0..count {
-        let direction = hub_direction(index, count);
-        let start = [
-            center[0] + direction[0] * inner,
-            center[1] + direction[1] * inner,
-        ];
-        let end = [
-            center[0] + direction[0] * side * RING_SHARE,
-            center[1] + direction[1] * side * RING_SHARE,
-        ];
+        let dir = hub_direction(index, count);
+        let start = [center[0] + dir[0] * inner, center[1] + dir[1] * inner];
+        let end = [center[0] + dir[0] * outer, center[1] + dir[1] * outer];
         list.add_line(start, end, color).build();
+    }
+}
+
+fn draw_hub_spokes(
+    list: &DrawListMut,
+    center: [f32; 2],
+    inner: f32,
+    count: usize,
+    color: [f32; 4],
+) {
+    list.add_circle(center, inner, color)
+        .num_segments(48)
+        .build();
+    for index in 0..count {
+        let dir = tool_direction(index, count);
+        let end = [center[0] + dir[0] * inner, center[1] + dir[1] * inner];
+        list.add_line(center, end, color).build();
     }
 }
 
@@ -56,28 +58,30 @@ pub(super) fn draw_mini_segments(
 ) {
     let radius = side * RING_SHARE;
     if let Some(place) = under {
-        let [across, down] = tool_direction(place, count);
-        let at = [
-            center[0] + across * radius * 0.6,
-            center[1] + down * radius * 0.6,
-        ];
-        list.add_circle(at, radius * 0.3, HOVER_FILL)
-            .num_segments(12)
-            .filled(true)
-            .build();
+        draw_mini_hover_dot(list, center, radius, place, count);
     }
+    let (sin, cos) = (std::f32::consts::TAU / count as f32 / 2.).sin_cos();
     for place in 0..count {
-        let half_turn = std::f32::consts::TAU / count as f32 / 2.;
-        let [across, down] = tool_direction(place, count);
-        let (sin, cos) = half_turn.sin_cos();
-        let edge = [across * cos - down * sin, across * sin + down * cos];
-        list.add_line(
-            center,
-            [center[0] + edge[0] * radius, center[1] + edge[1] * radius],
-            HOVER_FILL,
-        )
-        .build();
+        let [dx, dy] = tool_direction(place, count);
+        let edge = [dx * cos - dy * sin, dx * sin + dy * cos];
+        let end = [center[0] + edge[0] * radius, center[1] + edge[1] * radius];
+        list.add_line(center, end, HOVER_FILL).build();
     }
+}
+
+fn draw_mini_hover_dot(
+    list: &imgui::DrawListMut,
+    center: [f32; 2],
+    radius: f32,
+    place: usize,
+    count: usize,
+) {
+    let [dx, dy] = tool_direction(place, count);
+    let at = [center[0] + dx * radius * 0.6, center[1] + dy * radius * 0.6];
+    list.add_circle(at, radius * 0.3, HOVER_FILL)
+        .num_segments(12)
+        .filled(true)
+        .build();
 }
 #[cfg(test)]
 mod tests {

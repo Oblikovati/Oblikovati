@@ -49,26 +49,40 @@ pub(super) fn draw(
     let origin = ui.cursor_pos();
     let (_, size) = icons.appearance.cell(0);
     if ungrouped {
-        draw_offset_button(ui, state, icons, actions, "Plane", size);
-        let (position, size) = variant_cell(icons, 1, expanded);
-        icons.cursor(ui, origin, position);
-        draw_offset_button(ui, state, icons, actions, "Offset from Plane", size);
-        draw_individual_variants(ui, state, icons, actions, origin, expanded);
+        draw_ungrouped_planes(ui, state, icons, actions, (origin, size, expanded));
     } else {
-        let host = [size[0] + trigger_column_extra(icons), size[1]];
-        draw_offset_button(
-            ui,
-            state,
-            icons,
-            actions,
-            "Plane",
-            crate::ribbon_split::primary_size(host),
-        );
-        if crate::ribbon_split::trigger(ui, icons, "##plane-variants", host[1]) {
-            ui.open_popup("##plane-variant-menu");
-        }
-        draw_variants_popup(ui, state, icons, actions);
+        draw_grouped_plane_split(ui, state, icons, actions, size);
     }
+}
+
+fn draw_ungrouped_planes(
+    ui: &Ui,
+    state: &GuiCommandState,
+    icons: &GuiRibbonIcons,
+    actions: &mut Vec<GuiShellAction>,
+    (origin, size, expanded): ([f32; 2], [f32; 2], bool),
+) {
+    draw_offset_button(ui, state, icons, actions, "Plane", size);
+    let (position, offset_size) = variant_cell(icons, 1, expanded);
+    icons.cursor(ui, origin, position);
+    draw_offset_button(ui, state, icons, actions, "Offset from Plane", offset_size);
+    draw_individual_variants(ui, state, icons, actions, origin, expanded);
+}
+
+fn draw_grouped_plane_split(
+    ui: &Ui,
+    state: &GuiCommandState,
+    icons: &GuiRibbonIcons,
+    actions: &mut Vec<GuiShellAction>,
+    size: [f32; 2],
+) {
+    let host = [size[0] + trigger_column_extra(icons), size[1]];
+    let primary = crate::ribbon_split::primary_size(host);
+    draw_offset_button(ui, state, icons, actions, "Plane", primary);
+    if crate::ribbon_split::trigger(ui, icons, "##plane-variants", host[1]) {
+        ui.open_popup("##plane-variant-menu");
+    }
+    draw_variants_popup(ui, state, icons, actions);
 }
 
 pub(super) fn trigger_column_extra(icons: &GuiRibbonIcons) -> f32 {
@@ -107,39 +121,46 @@ fn draw_variants_popup(
     let Some(_popup) = ui.popup_menu("##plane-variant-menu") else {
         return;
     };
-    let _button_color =
-        ui.push_style_color(StyleColor::Button, ui.style_color(StyleColor::PopupBg));
-    draw_popup_action(
-        ui,
-        state,
-        icons,
-        "Plane",
-        GuiShellAction::Command("Work.Plane"),
-        actions,
-    );
-    draw_popup_action(
-        ui,
-        state,
-        icons,
-        "Offset from Plane",
-        GuiShellAction::OpenOffsetPlane,
-        actions,
-    );
+    let bg = ui.style_color(StyleColor::PopupBg);
+    let _button_color = ui.push_style_color(StyleColor::Button, bg);
+    draw_primary_plane_popup_items(ui, state, icons, actions);
     for group in [
         REFERENCE_VARIANTS.as_slice(),
         ORIENTATION_VARIANTS.as_slice(),
     ] {
-        ui.separator();
-        for &(name, cmd) in group {
-            draw_popup_action(
-                ui,
-                state,
-                icons,
-                name,
-                GuiShellAction::Command(cmd),
-                actions,
-            );
-        }
+        draw_variant_group(ui, state, icons, group, actions);
+    }
+}
+
+fn draw_primary_plane_popup_items(
+    ui: &Ui,
+    state: &GuiCommandState,
+    icons: &GuiRibbonIcons,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let plane = GuiShellAction::Command("Work.Plane");
+    draw_popup_action(ui, state, icons, "Plane", plane, actions);
+    let offset = GuiShellAction::OpenOffsetPlane;
+    draw_popup_action(ui, state, icons, "Offset from Plane", offset, actions);
+}
+
+fn draw_variant_group(
+    ui: &Ui,
+    state: &GuiCommandState,
+    icons: &GuiRibbonIcons,
+    group: &[(&str, &'static str)],
+    actions: &mut Vec<GuiShellAction>,
+) {
+    ui.separator();
+    for &(name, cmd) in group {
+        draw_popup_action(
+            ui,
+            state,
+            icons,
+            name,
+            GuiShellAction::Command(cmd),
+            actions,
+        );
     }
 }
 
@@ -183,21 +204,14 @@ fn draw_individual_variants(
     origin: [f32; 2],
     expanded: bool,
 ) {
-    for (index, (name, cmd)) in REFERENCE_VARIANTS
-        .into_iter()
-        .chain(ORIENTATION_VARIANTS)
-        .enumerate()
-    {
+    let variants = REFERENCE_VARIANTS.into_iter().chain(ORIENTATION_VARIANTS);
+    for (index, (name, cmd)) in variants.enumerate() {
         let (position, size) = variant_cell(icons, index + 2, expanded);
         icons.cursor(ui, origin, position);
-        crate::chrome::command_control(
-            ui,
-            name,
-            GuiShellAction::Command(cmd),
-            state,
-            actions,
-            || icons.button(ui, name, IconGlyph::WorkPlane, size),
-        );
+        let act = GuiShellAction::Command(cmd);
+        crate::chrome::command_control(ui, name, act, state, actions, || {
+            icons.button(ui, name, IconGlyph::WorkPlane, size)
+        });
     }
 }
 

@@ -6,7 +6,6 @@ use super::folder_browser::{
 };
 use crate::accessible_controls::AccessibleControls;
 use crate::application::file_system::{GuiFolders, NativeFolders};
-use crate::declarative::preview_picture::draw_preview_image;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
 use oblikovati_api::{
@@ -15,62 +14,85 @@ use oblikovati_api::{
 };
 use std::rc::Rc;
 
-const TITLE: &str = "Save As";
-const IMAGE_CHOOSER: &str = "Select preview image";
-const CONFIRM_REPLACE: &str = "Confirm Save As";
-const NO_PREVIEW: &str = "No preview image";
-const CAPTURED_ON_SAVE: &str = "Picture captured on save";
-const PREVIEW_HEIGHT: f32 = 110.;
+#[path = "save_as_preview.rs"]
+mod preview;
+#[cfg(test)]
+pub(crate) use preview::PreviewSource;
+#[cfg(test)]
+use preview::{CAPTURED_ON_SAVE, NO_PICTURES, NO_PREVIEW, preview_text, shown_preview};
+use preview::{kept_picture, preview_options};
 
-/// Where the preview picture would come from when the document is saved.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) enum PreviewSource {
-    #[default]
-    ActiveComponentIso,
-    ActiveWindowOnSave,
-    ActiveWindow,
-    ImportFromFile,
-}
-impl PreviewSource {
-    const ALL: [Self; 4] = [
-        Self::ActiveComponentIso,
-        Self::ActiveWindowOnSave,
-        Self::ActiveWindow,
-        Self::ImportFromFile,
-    ];
-    fn label(self) -> &'static str {
-        match self {
-            Self::ActiveComponentIso => "Active Component Iso View on Save",
-            Self::ActiveWindowOnSave => "Active Window on Save",
-            Self::ActiveWindow => "Active Window",
-            Self::ImportFromFile => "Import From File",
-        }
-    }
-}
-const NO_PICTURES: &str = "This version does not save a picture in the file.";
-struct SaveAsDraft {
-    document: u64,
+const TITLE: &str = "Save As";
+const CONFIRM_REPLACE: &str = "Confirm Save As";
+
+pub(super) struct SaveAsDraft {
+    pub(super) document: u64,
     close_after: bool,
     name: String,
     types: FileTypeList,
     file_type: usize,
-    save_preview: bool,
+    pub(super) save_preview: bool,
     /// The host can take pictures and keep them in the file.
-    pictures: bool,
-    source: PreviewSource,
-    image: Option<String>,
-    image_name: String,
-    image_file_type: usize,
-    window_preview: Option<crate::GuiPreviewImage>,
-    isometric_preview: Option<crate::GuiPreviewImage>,
-    isometric_error: Option<String>,
+    pub(super) pictures: bool,
+    pub(super) source: preview::PreviewSource,
+    pub(super) image: Option<String>,
+    pub(super) image_name: String,
+    pub(super) image_file_type: usize,
+    pub(super) window_preview: Option<crate::GuiPreviewImage>,
+    pub(super) isometric_preview: Option<crate::GuiPreviewImage>,
+    pub(super) isometric_error: Option<String>,
     /// The path Save would replace, while its confirmation is open.
     replacing: Option<String>,
-    images: FolderBrowser,
-    image_escape: DialogEscape,
+    pub(super) images: FolderBrowser,
+    pub(super) image_escape: DialogEscape,
     escape: DialogEscape,
     opening: bool,
-    preview_redraw: bool,
+    pub(super) preview_redraw: bool,
+}
+impl SaveAsDraft {
+    fn new(
+        document: u64,
+        name: String,
+        types: FileTypeList,
+        close_after: bool,
+        folders: Rc<dyn GuiFolders>,
+    ) -> Self {
+        Self {
+            document,
+            close_after,
+            name,
+            types,
+            save_preview: true,
+            pictures: true,
+            images: FolderBrowser::new(folders),
+            opening: true,
+            ..Self::empty(document)
+        }
+    }
+    fn empty(document: u64) -> Self {
+        Self {
+            document,
+            close_after: false,
+            name: String::new(),
+            types: FileTypeList::saving(native_file_type(None)),
+            file_type: 0,
+            save_preview: false,
+            pictures: false,
+            source: preview::PreviewSource::default(),
+            image: None,
+            image_name: String::new(),
+            image_file_type: 0,
+            window_preview: None,
+            isometric_preview: None,
+            isometric_error: None,
+            replacing: None,
+            images: FolderBrowser::new(Rc::new(NativeFolders)),
+            image_escape: DialogEscape::default(),
+            escape: DialogEscape::default(),
+            opening: false,
+            preview_redraw: false,
+        }
+    }
 }
 pub(crate) struct SaveAsDialog {
     folders: Rc<dyn GuiFolders>,
@@ -102,28 +124,15 @@ impl SaveAsDialog {
     ) {
         let native = native_file_type(kind);
         self.browser.reset();
-        self.draft = Some(SaveAsDraft {
+        let proposed = proposed_file_name(name, native.extension);
+        let types = FileTypeList::saving(native);
+        self.draft = Some(SaveAsDraft::new(
             document,
+            proposed,
+            types,
             close_after,
-            name: proposed_file_name(name, native.extension),
-            types: FileTypeList::saving(native),
-            file_type: 0,
-            save_preview: true,
-            pictures: true,
-            source: PreviewSource::default(),
-            image: None,
-            image_name: String::new(),
-            image_file_type: 0,
-            window_preview: None,
-            isometric_preview: None,
-            isometric_error: None,
-            replacing: None,
-            images: FolderBrowser::new(self.folders.clone()),
-            image_escape: DialogEscape::default(),
-            escape: DialogEscape::default(),
-            opening: true,
-            preview_redraw: false,
-        });
+            self.folders.clone(),
+        ));
     }
     /// Show the image the owner captured for the active window.
     pub(crate) fn receive_window_preview(&mut self, image: crate::GuiPreviewImage) {
@@ -195,23 +204,7 @@ impl SaveAsDialog {
         self.synchronize(state);
         let draft = self.draft.as_mut()?;
         if std::mem::take(&mut draft.opening) {
-            draft.pictures = state.document_pictures_available;
-            draft.save_preview &= draft.pictures;
-            if draft.pictures
-                && state.document == Some(draft.document)
-                && state.browser.as_ref().is_some_and(|browser| {
-                    browser.bodies.iter().any(|body| body.visible)
-                        || browser
-                            .occurrences
-                            .iter()
-                            .any(|occ| !occ.suppressed && !occ.hidden && !occ.virtual_)
-                })
-            {
-                actions.push(GuiShellAction::CaptureIsometricPreview {
-                    document: draft.document,
-                });
-            }
-            ui.open_popup(TITLE);
+            begin_save_as_open(ui, draft, state, actions);
         }
         center_dialog(ui, [1040., 480.]);
         let _dialog = ui.modal_dialog(TITLE)?;
@@ -232,177 +225,77 @@ impl SaveAsDialog {
         ui.columns(2, "save-as-layout", true);
         ui.set_column_width(0, BROWSER_COLUMN_WIDTH);
         let filter = draft.types.filter(draft.file_type);
-        let chosen = self.browser.controls(ui, "Save in", filter);
-        if let Some(name) = chosen {
+        if let Some(name) = self.browser.controls(ui, "Save in", filter) {
             draft.name = name;
         }
         ui.next_column();
         preview_options(ui, draft, actions);
         ui.columns(1, "save-as-layout-end", false);
         ui.separator();
-        let folders = self.folders.clone();
-        footer(
-            ui,
-            state,
-            &self.browser.folder,
-            folders.as_ref(),
-            draft,
-            actions,
-        )
+        let folders = (self.browser.folder.as_str(), self.folders.as_ref());
+        footer(ui, state, folders, draft, actions)
     }
 }
-/// What the Save Preview Picture choice asks of this save; the Active Window's capture replaces
-/// the workspace's last picture, and without the choice the file holds none.
-fn kept_picture(draft: &SaveAsDraft) -> Option<GuiShellAction> {
-    if !draft.pictures {
-        return None;
+
+fn begin_save_as_open(
+    ui: &Ui,
+    draft: &mut SaveAsDraft,
+    state: &GuiCommandState,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    draft.pictures = state.document_pictures_available;
+    draft.save_preview &= draft.pictures;
+    if draft.pictures && state.document == Some(draft.document) && has_visible_geometry(state) {
+        actions.push(GuiShellAction::CaptureIsometricPreview {
+            document: draft.document,
+        });
     }
-    let picture = match (draft.save_preview, shown_preview(draft)) {
-        (false, _) => None,
-        (true, Some(image)) => Some(image.clone()),
-        (true, None) => return None,
-    };
-    Some(GuiShellAction::KeepDocumentPicture {
-        document: draft.document,
-        picture,
+    ui.open_popup(TITLE);
+}
+
+fn has_visible_geometry(state: &GuiCommandState) -> bool {
+    state.browser.as_ref().is_some_and(|b| {
+        b.bodies.iter().any(|body| body.visible)
+            || b.occurrences
+                .iter()
+                .any(|o| !o.suppressed && !o.hidden && !o.virtual_)
     })
 }
-/// What the preview area shows.
-fn preview_text(draft: &SaveAsDraft) -> &str {
-    if !draft.pictures {
-        return NO_PICTURES;
-    }
-    if !draft.save_preview {
-        return NO_PREVIEW;
-    }
-    match (draft.source, &draft.image) {
-        (PreviewSource::ImportFromFile, Some(image)) => image,
-        (PreviewSource::ImportFromFile | PreviewSource::ActiveWindow, _) => NO_PREVIEW,
-        (PreviewSource::ActiveComponentIso | PreviewSource::ActiveWindowOnSave, _) => {
-            draft.isometric_error.as_deref().unwrap_or(CAPTURED_ON_SAVE)
-        }
-    }
-}
-fn shown_preview(draft: &SaveAsDraft) -> Option<&crate::GuiPreviewImage> {
-    if !draft.save_preview {
-        return None;
-    }
-    match draft.source {
-        PreviewSource::ActiveWindow => draft.window_preview.as_ref(),
-        PreviewSource::ActiveComponentIso | PreviewSource::ActiveWindowOnSave => {
-            draft.isometric_preview.as_ref()
-        }
-        PreviewSource::ImportFromFile => None,
-    }
-}
-fn preview_options(ui: &Ui, draft: &mut SaveAsDraft, actions: &mut Vec<GuiShellAction>) {
-    let previous = (draft.save_preview, draft.source);
-    ui.child_window("##save-preview")
-        .size([0., PREVIEW_HEIGHT])
-        .border(true)
-        .build(|| match shown_preview(draft) {
-            Some(image) => draw_preview_image(ui, image),
-            None => {
-                let text = preview_text(draft);
-                ui.muted_text(text);
-                crate::accessibility::record_last_item(
-                    ui,
-                    crate::GuiAccessibleRole::StaticText,
-                    text,
-                    true,
-                );
-            }
-        });
-    crate::accessibility::checkbox(
-        ui,
-        "Save Preview Picture",
-        &mut draft.save_preview,
-        draft.pictures,
-    );
-    if draft.save_preview {
-        source_choices(ui, draft, actions);
-    } else {
-        draft.images.selection_redraw = false;
-    }
-    draft.preview_redraw = previous != (draft.save_preview, draft.source);
-}
-fn source_choices(ui: &Ui, draft: &mut SaveAsDraft, actions: &mut Vec<GuiShellAction>) {
-    for source in PreviewSource::ALL {
-        if crate::accessibility::radio_button_bool(ui, source.label(), draft.source == source, true)
-        {
-            draft.source = source;
-        }
-        if source == draft.source {
-            source_control(ui, draft, actions);
-        }
-    }
-    image_chooser(ui, draft);
-}
-/// The action beside a source that needs one: a capture now, or an image to choose.
-fn source_control(ui: &Ui, draft: &mut SaveAsDraft, actions: &mut Vec<GuiShellAction>) {
-    match draft.source {
-        PreviewSource::ActiveWindow => {
-            ui.same_line();
-            let clicked = crate::widget_abi::button(ui, "Capture", [0.; 2]);
-            crate::accessibility::record_button(ui, "Capture", true);
-            if clicked {
-                actions.push(GuiShellAction::CaptureWindowPreview);
-            }
-        }
-        PreviewSource::ImportFromFile => {
-            ui.same_line();
-            let clicked = crate::widget_abi::button(ui, "Browse...", [0.; 2]);
-            crate::accessibility::record_button(ui, "Browse...", true);
-            if clicked {
-                draft.images.refresh();
-                ui.open_popup(IMAGE_CHOOSER);
-            }
-        }
-        PreviewSource::ActiveComponentIso | PreviewSource::ActiveWindowOnSave => {}
-    }
-}
-fn image_chooser(ui: &Ui, draft: &mut SaveAsDraft) {
-    center_dialog(ui, [860., 480.]);
-    let Some(_chooser) = ui.modal_dialog(IMAGE_CHOOSER) else {
-        draft.images.selection_redraw = false;
-        return;
-    };
-    let types = FileTypeList::appearance_images();
-    if let Some(name) = draft
-        .images
-        .controls(ui, "Look in", types.filter(draft.image_file_type))
-    {
-        draft.image_name = name;
-    }
-    let entered = file_name_field(ui, &mut draft.image_name);
-    file_type_field(ui, &types, &mut draft.image_file_type);
-    let can_open = !draft.image_name.is_empty();
-    let end = dialog_buttons(ui, "Open", can_open, entered, &mut draft.image_escape);
-    if end == Some(DialogEnd::Accepted) {
-        draft.image = Some(full_path(&draft.images.folder, &draft.image_name));
-    }
-    if end.is_some() {
-        draft.images.selection_redraw = false;
-        ui.close_current_popup();
-    }
-}
+
 fn footer(
     ui: &Ui,
     state: &GuiCommandState,
-    folder: &str,
-    folders: &dyn GuiFolders,
+    (folder, folders): (&str, &dyn GuiFolders),
     draft: &mut SaveAsDraft,
     actions: &mut Vec<GuiShellAction>,
 ) -> Option<DialogEnd> {
     let entered = file_name_field(ui, &mut draft.name);
     file_type_field(ui, &draft.types, &mut draft.file_type);
     let path = full_path(folder, &draft.name);
-    let action = GuiShellAction::SaveDocumentAs(SaveDocumentAsArgs {
-        document: draft.document,
-        new_full_document_name: path.clone(),
-    });
+    let action = save_as_action(draft.document, &path);
     let can_save = !draft.name.is_empty() && action.dispatchable(state);
     let pressed = dialog_buttons(ui, "Save", can_save, entered, &mut draft.escape);
+    if resolve_save_confirm(ui, folders, draft, path, pressed) {
+        commit_save_as(draft, action, actions);
+        return Some(DialogEnd::Accepted);
+    }
+    pressed.filter(|end| *end == DialogEnd::Cancelled)
+}
+
+fn save_as_action(document: u64, path: &str) -> GuiShellAction {
+    GuiShellAction::SaveDocumentAs(SaveDocumentAsArgs {
+        document,
+        new_full_document_name: path.to_owned(),
+    })
+}
+
+fn resolve_save_confirm(
+    ui: &Ui,
+    folders: &dyn GuiFolders,
+    draft: &mut SaveAsDraft,
+    path: String,
+    pressed: Option<DialogEnd>,
+) -> bool {
     let mut confirmed = replace_confirmation(ui, draft);
     if pressed == Some(DialogEnd::Accepted) {
         if folders.file_facts(&path).is_ok() {
@@ -412,18 +305,19 @@ fn footer(
             confirmed = true;
         }
     }
-    if confirmed {
-        actions.extend(kept_picture(draft));
-        actions.push(action);
-        actions.extend(
-            draft
-                .close_after
-                .then_some(close_after_save(draft.document)),
-        );
-        return Some(DialogEnd::Accepted);
-    }
-    pressed.filter(|end| *end == DialogEnd::Cancelled)
+    confirmed
 }
+
+fn commit_save_as(draft: &SaveAsDraft, action: GuiShellAction, actions: &mut Vec<GuiShellAction>) {
+    actions.extend(kept_picture(draft));
+    actions.push(action);
+    actions.extend(
+        draft
+            .close_after
+            .then_some(close_after_save(draft.document)),
+    );
+}
+
 /// A save must not replace a file silently; No returns to the dialog as it was.
 fn replace_confirmation(ui: &Ui, draft: &mut SaveAsDraft) -> bool {
     let Some(_confirm) = ui.modal_dialog(CONFIRM_REPLACE) else {

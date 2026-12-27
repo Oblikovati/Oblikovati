@@ -44,16 +44,25 @@ fn draw_choice_control<'a>(
     else {
         return None;
     };
-    let style = (*radio && options.iter().all(|o| icon(o).is_some())).then(|| lists.contains(id));
+    let picked = draw_enum_choice(ui, (id, label, options, selected, *radio), lists, events);
+    Some((id, selected, picked))
+}
+
+fn draw_enum_choice(
+    ui: &Ui,
+    (id, label, options, selected, radio): (&str, &str, &[String], &str, bool),
+    lists: &BTreeSet<String>,
+    events: &mut Vec<PropertyPanelEvent>,
+) -> Option<String> {
+    let is_list = (radio && options.iter().all(|o| icon(o).is_some())).then(|| lists.contains(id));
     let field = ChoiceField {
         id,
         label,
         options,
         selected,
-        is_list: style,
+        is_list,
     };
-    let picked = field.draw(ui, *radio && style != Some(true), events);
-    Some((id, selected, picked))
+    field.draw(ui, radio && is_list != Some(true), events)
 }
 
 /// What a choice field shows.

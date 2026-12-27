@@ -111,22 +111,12 @@ fn card(ui: &Ui, label: &str, selected: bool) -> bool {
 }
 
 fn draw_thumbnail(ui: &Ui, sheet: &GuiTemplateSheet, label: &str, populated: bool) {
-    let low = ui.item_rect_min();
-    let high = ui.item_rect_max();
-    let text_width = ui.calc_text_size(label)[0];
-    let height = (high[1] - low[1] - 10.).max(1.);
-    let width = (high[0] - low[0] - text_width - 22.).min(height * 1.6);
-    if width < 16. {
+    let Some((minimum, maximum)) = thumbnail_rect(ui, sheet, label) else {
         return;
-    }
-    let ratio = sheet.dimensions[0] as f32 / sheet.dimensions[1] as f32;
-    let width = width.min(height * ratio);
-    let height = width / ratio;
-    let minimum = [high[0] - 8. - width, (low[1] + high[1] - height) * 0.5];
-    let maximum = [minimum[0] + width, minimum[1] + height];
+    };
     let list = ui.get_window_draw_list();
     list.add_rect(minimum, maximum, PAPER).filled(true).build();
-    let inset = (width.min(height) * 0.14).min(4.);
+    let inset = ((maximum[0] - minimum[0]).min(maximum[1] - minimum[1]) * 0.14).min(4.);
     let inside = [minimum[0] + inset, minimum[1] + inset];
     let end = [maximum[0] - inset, maximum[1] - inset];
     if sheet.border {
@@ -138,6 +128,21 @@ fn draw_thumbnail(ui: &Ui, sheet: &GuiTemplateSheet, label: &str, populated: boo
     if populated {
         layout_marks(&list, sheet, inside, end);
     }
+}
+
+fn thumbnail_rect(ui: &Ui, sheet: &GuiTemplateSheet, label: &str) -> Option<([f32; 2], [f32; 2])> {
+    let (low, high) = (ui.item_rect_min(), ui.item_rect_max());
+    let text_width = ui.calc_text_size(label)[0];
+    let height = (high[1] - low[1] - 10.).max(1.);
+    let width = (high[0] - low[0] - text_width - 22.).min(height * 1.6);
+    if width < 16. {
+        return None;
+    }
+    let ratio = sheet.dimensions[0] as f32 / sheet.dimensions[1] as f32;
+    let width = width.min(height * ratio);
+    let height = width / ratio;
+    let minimum = [high[0] - 8. - width, (low[1] + high[1] - height) * 0.5];
+    Some((minimum, [minimum[0] + width, minimum[1] + height]))
 }
 
 fn title_block(
@@ -164,13 +169,6 @@ fn title_block(
 fn layout_marks(list: &DrawListMut<'_>, sheet: &GuiTemplateSheet, low: [f32; 2], high: [f32; 2]) {
     let dx = ((high[0] - low[0]) * 0.19).min(6.);
     let dy = ((high[1] - low[1]) * 0.19).min(4.);
-    let locate = |point: [u16; 2]| {
-        let fraction = |value| (f32::from(value) / 1000.).clamp(0.19, 0.81);
-        [
-            low[0] + (high[0] - low[0]) * fraction(point[0]),
-            high[1] - (high[1] - low[1]) * fraction(point[1]),
-        ]
-    };
     let views = if sheet.views.is_empty() {
         &[[280, 420]][..]
     } else {
@@ -181,16 +179,31 @@ fn layout_marks(list: &DrawListMut<'_>, sheet: &GuiTemplateSheet, low: [f32; 2],
     } else {
         &sheet.tables
     };
-    for &point in views {
-        let [x, y] = locate(point);
-        let half_width = dx.min(5.);
-        list.add_rect([x - half_width, y - dy], [x + half_width, y + dy], INK)
+    draw_mark_boxes(list, (low, high), (dx.min(5.), dy), views, false);
+    draw_mark_boxes(list, (low, high), (dx, dy), tables, true);
+}
+
+fn draw_mark_boxes(
+    list: &DrawListMut<'_>,
+    (low, high): ([f32; 2], [f32; 2]),
+    (rx, ry): (f32, f32),
+    points: &[[u16; 2]],
+    with_midline: bool,
+) {
+    for &point in points {
+        let [x, y] = locate_mark(low, high, point);
+        list.add_rect([x - rx, y - ry], [x + rx, y + ry], INK)
             .build();
+        if with_midline {
+            list.add_line([x - rx, y], [x + rx, y], INK).build();
+        }
     }
-    for &point in tables {
-        let [x, y] = locate(point);
-        list.add_rect([x - dx, y - dy], [x + dx, y + dy], INK)
-            .build();
-        list.add_line([x - dx, y], [x + dx, y], INK).build();
-    }
+}
+
+fn locate_mark(low: [f32; 2], high: [f32; 2], point: [u16; 2]) -> [f32; 2] {
+    let fraction = |value| (f32::from(value) / 1000.).clamp(0.19, 0.81);
+    [
+        low[0] + (high[0] - low[0]) * fraction(point[0]),
+        high[1] - (high[1] - low[1]) * fraction(point[1]),
+    ]
 }

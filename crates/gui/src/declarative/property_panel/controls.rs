@@ -232,23 +232,25 @@ pub(super) fn draw_lifecycle_actions(
     events.retain(|event| can_ok || *event != PropertyPanelEvent::Confirm);
     let ok = format!("{}##panel-ok", spec.actions.ok_label);
     let cancel = format!("{}##panel-cancel", spec.actions.cancel_label);
-    draw_action_button(ui, &ok, can_ok, PropertyPanelEvent::Ok, events);
-    ui.same_line();
-    draw_action_button(
-        ui,
-        "Apply##panel-apply",
-        spec.actions.can_apply && valid,
-        PropertyPanelEvent::Apply,
-        events,
-    );
-    ui.same_line();
-    draw_action_button(
-        ui,
-        &cancel,
-        spec.actions.can_cancel,
-        PropertyPanelEvent::Cancel,
-        events,
-    );
+    let buttons = [
+        (ok.as_str(), can_ok, PropertyPanelEvent::Ok),
+        (
+            "Apply##panel-apply",
+            spec.actions.can_apply && valid,
+            PropertyPanelEvent::Apply,
+        ),
+        (
+            cancel.as_str(),
+            spec.actions.can_cancel,
+            PropertyPanelEvent::Cancel,
+        ),
+    ];
+    for (idx, (label, enabled, event)) in buttons.into_iter().enumerate() {
+        if idx > 0 {
+            ui.same_line();
+        }
+        draw_action_button(ui, label, enabled, event, events);
+    }
 }
 
 fn draw_action_button(

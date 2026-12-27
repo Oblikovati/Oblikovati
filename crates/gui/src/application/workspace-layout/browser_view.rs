@@ -358,55 +358,26 @@ impl BrowserView {
     }
     fn search_field(&mut self, ui: &Ui) {
         self.search_focused_this_frame = false;
-        let Some(query) = &mut self.query else {
-            return;
-        };
-        use imgui::{StyleColor, StyleVar};
+        let Some(query) = &mut self.query else { return };
         let [left, top] = ui.cursor_screen_pos();
-        let width = ui.content_region_avail()[0];
-        let height = ui.frame_height();
-        let clear_width = 24.;
+        let (width, height) = (ui.content_region_avail()[0], ui.frame_height());
         let bounds = [[left, top], [left + width, top + height]];
         let draw = ui.get_window_draw_list();
-        draw.add_rect(bounds[0], bounds[1], ui.style_color(StyleColor::FrameBg))
-            .rounding(4.)
-            .filled(true)
-            .build();
-        let _border = ui.push_style_var(StyleVar::FrameBorderSize(0.));
-        ui.set_next_item_width((width - clear_width).max(1.));
-        let field = ui.push_style_color(StyleColor::FrameBg, [0.; 4]);
-        let hint = ui.push_style_color(StyleColor::TextDisabled, ui.style_color(StyleColor::Text));
-        let requested_focus = std::mem::take(&mut self.focus_search);
-        if requested_focus {
-            ui.set_keyboard_focus_here();
-        }
-        ui.input_text("##browser-search", query)
-            .hint(SEARCH_HINT)
-            .build();
-        ui.tell_field("Search", query);
-        let focused = ui.is_item_active();
-        self.search_focused_this_frame = requested_focus || focused;
-        drop(hint);
-        drop(field);
-        ui.same_line_with_spacing(0., 0.);
-        let background = ui.push_style_color(StyleColor::Button, [0.; 4]);
-        let clear = crate::widget_abi::button(ui, "×##browser-search-close", [clear_width, height]);
-        drop(background);
-        if ui.is_item_hovered() {
-            ui.tip_text(if query.is_empty() {
-                "Close search"
-            } else {
-                "Clear search"
-            });
-        }
-        let outline = if focused {
-            StyleColor::NavHighlight
+        draw_search_rect(
+            &draw,
+            bounds,
+            ui.style_color(imgui::StyleColor::FrameBg),
+            true,
+        );
+        let (req, active) = draw_search_input(ui, query, &mut self.focus_search, width - 24.);
+        self.search_focused_this_frame = req || active;
+        let clear = draw_search_clear_button(ui, query.is_empty(), height);
+        let outline = if active {
+            imgui::StyleColor::NavHighlight
         } else {
-            StyleColor::Border
+            imgui::StyleColor::Border
         };
-        draw.add_rect(bounds[0], bounds[1], ui.style_color(outline))
-            .rounding(4.)
-            .build();
+        draw_search_rect(&draw, bounds, ui.style_color(outline), false);
         if clear {
             self.close_or_clear();
         }
@@ -432,6 +403,53 @@ pub(crate) fn muted_menu_item(ui: &Ui, label: &str) {
     if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
         ui.tip_text("This command is not available in this build.");
     }
+}
+fn draw_search_rect(
+    draw: &imgui::DrawListMut<'_>,
+    bounds: [[f32; 2]; 2],
+    color: [f32; 4],
+    filled: bool,
+) {
+    let rect = draw.add_rect(bounds[0], bounds[1], color).rounding(4.);
+    if filled {
+        rect.filled(true).build()
+    } else {
+        rect.build()
+    }
+}
+fn draw_search_input(
+    ui: &Ui,
+    query: &mut String,
+    focus_search: &mut bool,
+    width: f32,
+) -> (bool, bool) {
+    use imgui::{StyleColor, StyleVar};
+    let _border = ui.push_style_var(StyleVar::FrameBorderSize(0.));
+    ui.set_next_item_width(width.max(1.));
+    let _field = ui.push_style_color(StyleColor::FrameBg, [0.; 4]);
+    let _hint = ui.push_style_color(StyleColor::TextDisabled, ui.style_color(StyleColor::Text));
+    let requested = std::mem::take(focus_search);
+    if requested {
+        ui.set_keyboard_focus_here();
+    }
+    ui.input_text("##browser-search", query)
+        .hint(SEARCH_HINT)
+        .build();
+    ui.tell_field("Search", query);
+    (requested, ui.is_item_active())
+}
+fn draw_search_clear_button(ui: &Ui, empty: bool, height: f32) -> bool {
+    ui.same_line_with_spacing(0., 0.);
+    let _bg = ui.push_style_color(imgui::StyleColor::Button, [0.; 4]);
+    let clear = crate::widget_abi::button(ui, "×##browser-search-close", [24., height]);
+    if ui.is_item_hovered() {
+        ui.tip_text(if empty {
+            "Close search"
+        } else {
+            "Clear search"
+        });
+    }
+    clear
 }
 /// Where the query starts in a row, ignoring case; its length in bytes is the query's.
 pub(crate) fn match_start(row: &str, query: &str) -> Option<usize> {

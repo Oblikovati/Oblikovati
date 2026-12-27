@@ -154,11 +154,12 @@ impl GuiRibbonIcons {
             cell[0] = cell[0].max(self.caption_width(ui, label, style));
         }
         let (texture, icon) = (self.key(glyph, style), self.logical[style.index()]);
+        let large = style == IconSize::Large;
         crate::widget_abi::IconButtonPresentation {
             texture,
             size: cell,
             icon,
-            large: style == IconSize::Large,
+            large,
             show_caption,
         }
     }
@@ -199,12 +200,16 @@ impl GuiRibbonIcons {
             None => crate::widget_abi::button(ui, label, self.cell(size)),
         };
         crate::chrome::command_control(ui, label, action.clone(), state, actions, draw);
-        if let GuiShellAction::Command(cmd) = action
-            && hovered(ui)
-            && let Some(help) = crate::declarative::command_help::command_help(cmd)
-        {
-            ui.tip_text(help);
-        }
+        show_command_help_tip(ui, &action);
+    }
+}
+
+fn show_command_help_tip(ui: &Ui, action: &GuiShellAction) {
+    if let GuiShellAction::Command(cmd) = action
+        && hovered(ui)
+        && let Some(help) = crate::declarative::command_help::command_help(cmd)
+    {
+        ui.tip_text(help);
     }
 }
 

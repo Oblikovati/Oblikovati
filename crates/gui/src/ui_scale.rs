@@ -82,110 +82,101 @@ fn ui_symbol_fallback(size_pixels: f32) -> FontSource<'static> {
         )),
     }
 }
+const SKETCH_CONTENT_FACES: [&[u8]; 4] = [
+    include_bytes!("../assets/fonts/LiberationSans-Regular.ttf").as_slice(),
+    include_bytes!("../assets/fonts/LiberationSans-Bold.ttf").as_slice(),
+    include_bytes!("../assets/fonts/LiberationSans-Italic.ttf").as_slice(),
+    include_bytes!("../assets/fonts/LiberationSans-BoldItalic.ttf").as_slice(),
+];
+
 fn install_editor_fonts(context: &mut Context, scale: f32) {
     let base_pixels = DEFAULT_FONT_PIXELS * scale;
-    let content_config = FontConfig {
-        size_pixels: base_pixels,
-        oversample_h: 1,
-        oversample_v: 1,
-        pixel_snap_h: true,
-        ..Default::default()
-    };
+    let content = plain_font_config(base_pixels);
     let chrome_ranges = FontGlyphRanges::from_slice(CHROME_GLYPH_RANGES);
     let base_chrome = chrome_font_config(base_pixels, chrome_ranges.clone());
     let symbols = FontConfig {
         glyph_ranges: FontGlyphRanges::from_slice(&[0x2022, 0x2022, 0x2300, 0x2300, 0]),
-        ..content_config.clone()
+        ..content.clone()
     };
-    // Slot 0: Primary UI (Inter Regular 400)
+    install_primary_and_sketch_fonts(context, base_pixels, (&base_chrome, &content, &symbols));
+    install_chrome_variant_fonts(context, scale, base_pixels, &base_chrome, &chrome_ranges);
+}
+
+fn plain_font_config(size_pixels: f32) -> FontConfig {
+    FontConfig {
+        size_pixels,
+        oversample_h: 1,
+        oversample_v: 1,
+        pixel_snap_h: true,
+        ..Default::default()
+    }
+}
+
+fn ttf_source(data: &'static [u8], size_pixels: f32, config: FontConfig) -> FontSource<'static> {
+    FontSource::TtfData {
+        data,
+        size_pixels,
+        config: Some(config),
+    }
+}
+
+fn install_primary_and_sketch_fonts(
+    context: &mut Context,
+    px: f32,
+    (base_chrome, content, symbols): (&FontConfig, &FontConfig, &FontConfig),
+) {
     context.fonts().add_font(&[
-        FontSource::TtfData {
-            data: INTER_REGULAR,
-            size_pixels: base_pixels,
-            config: Some(base_chrome.clone()),
-        },
-        ui_symbol_fallback(base_pixels),
+        ttf_source(INTER_REGULAR, px, base_chrome.clone()),
+        ui_symbol_fallback(px),
         sketch_symbols(symbols.clone()),
     ]);
-    // Slots 1..=4: Sketch content faces (Liberation Sans Regular/Bold/Italic/BoldItalic)
-    for face in [
-        include_bytes!("../assets/fonts/LiberationSans-Regular.ttf").as_slice(),
-        include_bytes!("../assets/fonts/LiberationSans-Bold.ttf").as_slice(),
-        include_bytes!("../assets/fonts/LiberationSans-Italic.ttf").as_slice(),
-        include_bytes!("../assets/fonts/LiberationSans-BoldItalic.ttf").as_slice(),
-    ] {
+    for face in SKETCH_CONTENT_FACES {
         context.fonts().add_font(&[
-            FontSource::TtfData {
-                data: face,
-                size_pixels: base_pixels,
-                config: Some(content_config.clone()),
-            },
+            ttf_source(face, px, content.clone()),
             sketch_symbols(symbols.clone()),
         ]);
     }
-    // Slot 5: Numeric / parameter value face (JetBrains Mono Medium 500)
     context.fonts().add_font(&[
-        FontSource::TtfData {
-            data: NUMERIC_FACE,
-            size_pixels: base_pixels,
-            config: Some(base_chrome.clone()),
-        },
-        sketch_symbols(symbols),
+        ttf_source(NUMERIC_FACE, px, base_chrome.clone()),
+        sketch_symbols(symbols.clone()),
     ]);
-    // Slot 6: Ribbon group caption (Inter Medium 500, 10px)
-    context.fonts().add_font(&[
-        FontSource::TtfData {
-            data: INTER_MEDIUM,
-            size_pixels: 10. * scale,
-            config: Some(chrome_font_config(10. * scale, chrome_ranges.clone())),
-        },
-        ui_symbol_fallback(10. * scale),
-    ]);
-    // Slot 7: Status & key-tip micro monospace (JetBrains Mono Medium 500, 11px min)
-    context.fonts().add_font(&[FontSource::TtfData {
-        data: NUMERIC_FACE,
-        size_pixels: 11. * scale,
-        config: Some(chrome_font_config(11. * scale, chrome_ranges.clone())),
-    }]);
-    // Slot 8: Inter Medium 500 (active tabs, buttons, filenames)
-    context.fonts().add_font(&[
-        FontSource::TtfData {
-            data: INTER_MEDIUM,
-            size_pixels: base_pixels,
-            config: Some(base_chrome.clone()),
-        },
-        ui_symbol_fallback(base_pixels),
-    ]);
-    // Slot 9: Inter SemiBold 600 (section headings, breadcrumbs)
-    context.fonts().add_font(&[
-        FontSource::TtfData {
-            data: INTER_SEMIBOLD,
-            size_pixels: base_pixels,
-            config: Some(base_chrome),
-        },
-        ui_symbol_fallback(base_pixels),
-    ]);
-    // Slot 10: Inter SemiBold 600 14px (dialog titles)
-    context.fonts().add_font(&[
-        FontSource::TtfData {
-            data: INTER_SEMIBOLD,
-            size_pixels: 14. * scale,
-            config: Some(chrome_font_config(14. * scale, chrome_ranges)),
-        },
-        ui_symbol_fallback(14. * scale),
-    ]);
-    // Slot 11: Inter SemiBold 600 20px (Home display heading)
-    context.fonts().add_font(&[FontSource::TtfData {
-        data: INTER_SEMIBOLD,
-        size_pixels: 20. * scale,
-        config: Some(FontConfig {
-            size_pixels: 20. * scale,
-            oversample_h: 1,
-            oversample_v: 1,
-            pixel_snap_h: true,
-            ..FontConfig::default()
-        }),
-    }]);
+}
+
+fn install_chrome_variant_fonts(
+    context: &mut Context,
+    scale: f32,
+    px: f32,
+    base_chrome: &FontConfig,
+    ranges: &FontGlyphRanges,
+) {
+    add_ui_font(
+        context,
+        INTER_MEDIUM,
+        10. * scale,
+        chrome_font_config(10. * scale, ranges.clone()),
+    );
+    let micro = chrome_font_config(11. * scale, ranges.clone());
+    context
+        .fonts()
+        .add_font(&[ttf_source(NUMERIC_FACE, 11. * scale, micro)]);
+    add_ui_font(context, INTER_MEDIUM, px, base_chrome.clone());
+    add_ui_font(context, INTER_SEMIBOLD, px, base_chrome.clone());
+    add_ui_font(
+        context,
+        INTER_SEMIBOLD,
+        14. * scale,
+        chrome_font_config(14. * scale, ranges.clone()),
+    );
+    let display = plain_font_config(20. * scale);
+    context
+        .fonts()
+        .add_font(&[ttf_source(INTER_SEMIBOLD, 20. * scale, display)]);
+}
+
+fn add_ui_font(context: &mut Context, face: &'static [u8], px: f32, cfg: FontConfig) {
+    context
+        .fonts()
+        .add_font(&[ttf_source(face, px, cfg), ui_symbol_fallback(px)]);
 }
 
 fn sketch_symbols(config: FontConfig) -> FontSource<'static> {
@@ -270,88 +261,124 @@ impl GuiScalePreferences {
         ui: &Ui,
         state: &GuiCommandState,
         actions: &mut Vec<GuiShellAction>,
-        _home_active: bool,
+        _home: bool,
         _icons: &crate::icons::GuiRibbonIcons,
     ) {
         let Some(options) = state.ui_scale.filter(|_| self.open.is_open()) else {
-            self.part_draft.clear();
-            self.prompts_draft.clear();
-            return;
+            return self.clear_drafts();
         };
         preference_geometry(ui);
         let mut open = self.open.is_open();
-        let mut close_requested = false;
-        let escape = Self::dockable_window(ui, "Application Options", &mut open)
+        let close = Self::dockable_window(ui, "Application Options", &mut open)
             .without_scroll()
-            .build(|| {
-                let body = crate::widget_abi::child_region(
-                    ui,
-                    "##application-options-body",
-                    [0., -48.],
-                    0.,
-                    imgui::WindowFlags::empty(),
-                );
-                if body.visible {
-                    {
-                        let _semi = ui_semibold_font(ui);
-                        ui.plain_text("UI");
-                    }
-                    ui.separator();
-                    ui.colored_text(crate::theme::text_secondary(ui), "Text size");
-                    scale_choices(
-                        ui,
-                        options,
-                        actions,
-                        #[cfg(test)]
-                        &mut self.scale_200_bounds,
-                    );
-                    self.part_draft.draw(ui, state.part_options);
-                    self.prompts_draft.draw(ui, state.prompts);
-                }
-                drop(body);
-                ui.separator();
-                ui.dummy([0., 2.]);
-                let dirty = self.part_draft.has_changes(state.part_options)
-                    || self.prompts_draft.has_changes(state.prompts);
-                let conflict = self.part_draft.has_conflict(state.part_options);
-                if crate::theme::property_accept(ui, !conflict) {
-                    self.part_draft.apply(state.part_options, actions);
-                    self.prompts_draft.apply(state.prompts, actions);
-                    close_requested = true;
-                }
-                ui.same_line_with_spacing(0., 6.);
-                {
-                    let _disabled = ui.begin_disabled(!dirty || conflict);
-                    if crate::theme::secondary_button(ui, "Apply", [68., 28.]) {
-                        self.part_draft.apply(state.part_options, actions);
-                        self.prompts_draft.apply(state.prompts, actions);
-                    }
-                }
-                ui.same_line_with_spacing(0., 6.);
-                let dismiss = if dirty {
-                    crate::theme::property_cancel(ui)
-                } else {
-                    crate::theme::secondary_button(ui, "Close", [68., 28.])
-                };
-                if dismiss {
-                    self.part_draft.clear();
-                    self.prompts_draft.clear();
-                    close_requested = true;
-                }
-                ui.is_window_focused_with_flags(imgui::WindowFocusedFlags::ROOT_AND_CHILD_WINDOWS)
-                    && ui.is_key_pressed_no_repeat(imgui::Key::Escape)
-            })
-            .unwrap_or(false);
-        if escape || close_requested {
+            .build(|| self.draw_options_contents(ui, state, options, actions));
+        if close.unwrap_or(false) || !open {
             self.open.set_open(false);
+            self.clear_drafts();
         }
-        if !open {
-            self.open.set_open(false);
+    }
+
+    fn clear_drafts(&mut self) {
+        self.part_draft.clear();
+        self.prompts_draft.clear();
+    }
+
+    fn draw_options_contents(
+        &mut self,
+        ui: &Ui,
+        state: &GuiCommandState,
+        options: UiScaleOptions,
+        actions: &mut Vec<GuiShellAction>,
+    ) -> bool {
+        self.draw_options_body(ui, state, options, actions);
+        ui.separator();
+        ui.dummy([0., 2.]);
+        let closed = self.draw_options_footer(ui, state, actions);
+        let esc = ui
+            .is_window_focused_with_flags(imgui::WindowFocusedFlags::ROOT_AND_CHILD_WINDOWS)
+            && ui.is_key_pressed_no_repeat(imgui::Key::Escape);
+        closed || esc
+    }
+
+    fn draw_options_body(
+        &mut self,
+        ui: &Ui,
+        state: &GuiCommandState,
+        options: UiScaleOptions,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
+        let flags = imgui::WindowFlags::empty();
+        let body = crate::widget_abi::child_region(
+            ui,
+            "##application-options-body",
+            [0., -48.],
+            0.,
+            flags,
+        );
+        if !body.visible {
+            return;
         }
-        if !self.open.is_open() {
-            self.part_draft.clear();
-            self.prompts_draft.clear();
+        draw_options_heading(ui, "UI");
+        ui.colored_text(crate::theme::text_secondary(ui), "Text size");
+        scale_choices(
+            ui,
+            options,
+            actions,
+            #[cfg(test)]
+            &mut self.scale_200_bounds,
+        );
+        self.part_draft.draw(ui, state.part_options);
+        self.prompts_draft.draw(ui, state.prompts);
+    }
+
+    fn draw_options_footer(
+        &mut self,
+        ui: &Ui,
+        state: &GuiCommandState,
+        actions: &mut Vec<GuiShellAction>,
+    ) -> bool {
+        let dirty = self.part_draft.has_changes(state.part_options)
+            || self.prompts_draft.has_changes(state.prompts);
+        let conflict = self.part_draft.has_conflict(state.part_options);
+        let mut close = false;
+        if crate::theme::property_accept(ui, !conflict) {
+            self.apply_drafts(state, actions);
+            close = true;
         }
+        self.draw_apply_button(ui, state, actions, !dirty || conflict);
+        close || self.draw_dismiss_button(ui, dirty)
+    }
+
+    fn apply_drafts(&mut self, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
+        self.part_draft.apply(state.part_options, actions);
+        self.prompts_draft.apply(state.prompts, actions);
+    }
+
+    fn draw_apply_button(
+        &mut self,
+        ui: &Ui,
+        state: &GuiCommandState,
+        actions: &mut Vec<GuiShellAction>,
+        disabled: bool,
+    ) {
+        ui.same_line_with_spacing(0., 6.);
+        let _disabled = ui.begin_disabled(disabled);
+        if crate::theme::secondary_button(ui, "Apply", [68., 28.]) {
+            self.apply_drafts(state, actions);
+        }
+    }
+
+    fn draw_dismiss_button(&mut self, ui: &Ui, dirty: bool) -> bool {
+        ui.same_line_with_spacing(0., 6.);
+        let dismiss = if dirty {
+            crate::theme::property_cancel(ui)
+        } else {
+            crate::theme::secondary_button(ui, "Close", [68., 28.])
+        };
+        if dismiss {
+            self.clear_drafts();
+        }
+        dismiss
     }
 }
 fn preference_geometry(ui: &Ui) {
@@ -367,6 +394,13 @@ fn preference_geometry(ui: &Ui) {
         size,
     );
 }
+fn draw_options_heading(ui: &Ui, title: &str) {
+    {
+        let _semi = ui_semibold_font(ui);
+        ui.plain_text(title);
+    }
+    ui.separator();
+}
 fn scale_choices(
     ui: &Ui,
     options: UiScaleOptions,
@@ -378,16 +412,13 @@ fn scale_choices(
     }
     for percent in [75_u16, 100, 125, 150, 175, 200] {
         let scale = f32::from(percent) / 100.;
-        let selected = ui.radio_row(format!("{percent}%"), options.saved_font() == Some(scale));
+        let chosen = ui.radio_row(format!("{percent}%"), options.saved_font() == Some(scale));
         #[cfg(test)]
         if percent == 200 {
             *scale_200_bounds = Some([ui.item_rect_min(), ui.item_rect_max()]);
         }
-        if selected {
-            // Every choice is finite and within the model bounds; retain the independently stored icon factor.
-            if let Ok(updated) = UiScaleOptions::new(scale, options.icon()) {
-                actions.push(GuiShellAction::SetUiScale(updated));
-            }
+        if chosen && let Ok(updated) = UiScaleOptions::new(scale, options.icon()) {
+            actions.push(GuiShellAction::SetUiScale(updated));
         }
     }
 }

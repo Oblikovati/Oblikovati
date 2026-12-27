@@ -28,19 +28,22 @@ impl NavigationBar {
         }
         Self::center_dockable(ui, ROTATE_TITLE, ROTATE_SIZE);
         let (mut open, mut closed) = (true, false);
-        Self::dockable_window(ui, ROTATE_TITLE, &mut open).build(|| {
-            closed = self.draw_rotate_body(ui, actions);
-        });
+        Self::dockable_window(ui, ROTATE_TITLE, &mut open)
+            .build(|| closed = self.draw_rotate_body(ui, actions));
+        if !open || closed {
+            self.finish_rotate_dialog(open, actions);
+        }
+    }
+
+    fn finish_rotate_dialog(&mut self, open: bool, actions: &mut Vec<GuiShellAction>) {
         if !open {
             actions.push(GuiShellAction::ViewCommand(
                 GuiViewCommand::RestoreMarkedView,
             ));
         }
-        if !open || closed {
-            self.rotate_document = None;
-            self.rotate_dock.set_open(false);
-            self.end(actions);
-        }
+        self.rotate_document = None;
+        self.rotate_dock.set_open(false);
+        self.end(actions);
     }
 
     fn sync_rotate_document(&mut self, document: Option<u64>) -> bool {

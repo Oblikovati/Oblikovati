@@ -173,71 +173,79 @@ impl Draft {
     }
     /// Transfers the selected source commands into the staged target tab entries.
     pub fn add(&mut self) {
-        let Some(command) = self.source.filter(|command| self.available(*command)) else {
+        let Some(command) = self.source.filter(|c| self.available(*c)) else {
             return;
         };
         let available = self.available_commands();
+        let commands = self.selected_source_commands(command, &available);
+        let index = self.insert_target_commands(&commands);
+        self.selected = Some(index);
+        self.target_extra = (index + 1..index + commands.len()).collect();
+        self.target_extent = Some(index + commands.len() - 1);
+        self.mark_changed();
+        self.advance_source_after_add(command, commands.len(), available);
+    }
+
+    fn selected_source_commands(&self, command: Command, available: &[Command]) -> Vec<Command> {
         let mut commands: Vec<_> = available
             .iter()
             .copied()
-            .filter(|candidate| *candidate == command || self.source_extra.contains(candidate))
+            .filter(|c| *c == command || self.source_extra.contains(c))
             .collect();
-        // Ctrl+A retains a focused row as the first entry of the transfer.
         if let SourceSelection::Visible = self.source_selection
-            && let Some(anchor) = commands.iter().position(|candidate| *candidate == command)
+            && let Some(anchor) = commands.iter().position(|c| *c == command)
         {
             commands[..=anchor].rotate_right(1);
         }
-        let index = self.selected.map_or(self.rows().len(), |index| {
-            (index + 1).min(self.rows().len())
-        });
+        commands
+    }
+
+    fn insert_target_commands(&mut self, commands: &[Command]) -> usize {
+        let len = self.rows().len();
+        let index = self.selected.map_or(len, |i| (i + 1).min(len));
         let entries: Vec<_> = commands
             .iter()
-            .map(|command| self.restore_or_default(*command))
+            .map(|c| self.restore_or_default(*c))
             .collect();
         let rows = self.staged.entry(self.target).or_default();
         for (offset, entry) in entries.into_iter().enumerate() {
             rows.insert(index + offset, entry);
         }
-        self.selected = Some(index);
-        self.target_extra = (index + 1..index + commands.len()).collect();
-        self.target_extent = Some(index + commands.len() - 1);
-        self.mark_changed();
-        let successor = if commands.len() == 1 {
-            available
-                .into_iter()
-                .skip_while(|item| *item != command)
-                .nth(1)
-        } else {
-            None
-        };
+        index
+    }
+
+    fn advance_source_after_add(
+        &mut self,
+        command: Command,
+        count: usize,
+        available: Vec<Command>,
+    ) {
+        let successor = (count == 1)
+            .then(|| {
+                available
+                    .into_iter()
+                    .skip_while(|item| *item != command)
+                    .nth(1)
+            })
+            .flatten();
         self.source_extra.clear();
         self.source_selection = SourceSelection::Ordinary;
         if command != Command::Separator {
             self.source = successor;
         }
     }
+
     /// Removes the selected entries from the staged target tab and records them for potential restoration.
     pub fn remove(&mut self) {
         let Some(index) = self.selected.filter(|index| *index < self.rows().len()) else {
             return;
         };
-        let Some(rows) = self.staged.get_mut(&self.target) else {
+        let Some((removed, next)) = self.remove_selected_rows(index) else {
             return;
         };
-        let mut indices = self.target_extra.clone();
-        indices.insert(index);
-        let mut removed = Vec::new();
-        for selected in indices.iter().rev() {
-            if *selected < rows.len() {
-                removed.push(rows.remove(*selected));
-            }
-        }
-        let next = index - indices.range(..index).count();
-        self.selected = (!rows.is_empty()).then_some(next.min(rows.len().saturating_sub(1)));
+        self.selected = next;
         self.target_extra.clear();
         self.target_extent = None;
-        removed.reverse();
         let first = removed.first().map(|entry| entry.command);
         self.removed.entry(self.target).or_default().extend(removed);
         self.source = first.filter(|command| self.available(*command));
@@ -246,18 +254,31 @@ impl Draft {
         self.mark_changed();
         self.normalize();
     }
+
+    fn remove_selected_rows(&mut self, index: usize) -> Option<(Vec<Entry>, Option<usize>)> {
+        let rows = self.staged.get_mut(&self.target)?;
+        let mut indices = self.target_extra.clone();
+        indices.insert(index);
+        let mut removed = Vec::new();
+        for &selected in indices.iter().rev() {
+            if selected < rows.len() {
+                removed.push(rows.remove(selected));
+            }
+        }
+        removed.reverse();
+        let next = index - indices.range(..index).count();
+        let selected = (!rows.is_empty()).then_some(next.min(rows.len().saturating_sub(1)));
+        Some((removed, selected))
+    }
+
     /// Moves a single selected target entry up or down by `delta` positions.
     pub fn move_selected(&mut self, delta: isize) {
         if !self.target_extra.is_empty() {
             return;
         }
-        let Some(index) = self.selected else {
-            return;
-        };
-        let Some(next) = index
-            .checked_add_signed(delta)
-            .filter(|next| *next < self.rows().len())
-        else {
+        let len = self.rows().len();
+        let Some(index) = self.selected else { return };
+        let Some(next) = index.checked_add_signed(delta).filter(|n| *n < len) else {
             return;
         };
         let Some(rows) = self.staged.get_mut(&self.target) else {
@@ -343,11 +364,9 @@ impl Draft {
     }
     /// Extends the source command range selection by `direction` steps.
     pub fn extend_source(&mut self, direction: isize) {
-        let Some(anchor) = self.source else {
-            return;
-        };
+        let Some(anchor) = self.source else { return };
         let available = self.available_commands();
-        let Some(index) = available.iter().position(|command| *command == anchor) else {
+        let Some(index) = available.iter().position(|c| *c == anchor) else {
             return;
         };
         let extent = match self.source_selection {
@@ -356,15 +375,12 @@ impl Draft {
         };
         let Some(next) = extent
             .checked_add_signed(direction)
-            .filter(|next| *next < available.len())
+            .filter(|n| *n < available.len())
         else {
             return;
         };
         self.source_selection = SourceSelection::Range(next);
-        self.source_extra = (index.min(next)..=index.max(next))
-            .filter(|item| *item != index)
-            .map(|item| available[item])
-            .collect();
+        self.source_extra = range_excluding(&available, index, next);
     }
     /// Extends the target row range selection by `direction` steps.
     pub fn extend_target(&mut self, direction: isize) {
@@ -400,6 +416,13 @@ impl Draft {
             expanded: false,
         }
     }
+}
+
+fn range_excluding(available: &[Command], index: usize, next: usize) -> Vec<Command> {
+    (index.min(next)..=index.max(next))
+        .filter(|&i| i != index)
+        .map(|i| available[i])
+        .collect()
 }
 
 fn sort_name(command: Command) -> String {

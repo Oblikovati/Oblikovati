@@ -71,12 +71,21 @@ impl DriveWindowUi {
                 crate::accessibility::record_dialog(ui, title);
                 content(ui, window, &mut inputs, asked);
             });
-        if inputs != window.inputs {
-            asked.insert(0, GuiMotionAction::Drive(Box::new(inputs)));
-        }
-        if !open {
-            asked.push(GuiMotionAction::Close);
-        }
+        finish_drive_window(window, inputs, open, asked);
+    }
+}
+
+fn finish_drive_window(
+    window: &GuiDriveWindow,
+    inputs: GuiDriveInputs,
+    open: bool,
+    asked: &mut Vec<GuiMotionAction>,
+) {
+    if inputs != window.inputs {
+        asked.insert(0, GuiMotionAction::Drive(Box::new(inputs)));
+    }
+    if !open {
+        asked.push(GuiMotionAction::Close);
     }
 }
 

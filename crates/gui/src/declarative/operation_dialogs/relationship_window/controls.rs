@@ -170,6 +170,10 @@ fn value(ui: &Ui, draft: &mut GuiConstraintDraft) {
     if widget_abi::button(ui, &format!("{caption} Menu"), [0.; 2]) {
         ui.open_popup(VALUE_MENU);
     }
+    draw_value_menu(ui, start, &mut draft.value);
+}
+
+fn draw_value_menu(ui: &Ui, start: &str, value: &mut String) {
     let Some(_menu) = ui.popup_menu(VALUE_MENU) else {
         return;
     };
@@ -178,6 +182,6 @@ fn value(ui: &Ui, draft: &mut GuiConstraintDraft) {
     }
     ui.separator();
     if ui.menu_row(start) {
-        start.clone_into(&mut draft.value);
+        start.clone_into(value);
     }
 }

@@ -35,10 +35,8 @@ impl GuiFrameEngine {
         let was_open = self.workspace.tool_visibility;
         let mut actions = std::mem::take(&mut self.requested_actions);
         self.prepare_dock_owners(commands, &mut actions);
-        crate::widget_abi::prepare_dock_hit_test(workspace_layout::workspace_pointer(
-            &self.context,
-            request,
-        ));
+        let pointer = workspace_layout::workspace_pointer(&self.context, request);
+        crate::widget_abi::prepare_dock_hit_test(pointer);
         Ok((
             FrameStart {
                 seed_asset_dock,

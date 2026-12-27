@@ -59,36 +59,60 @@ pub(crate) fn draw(
     actions: &mut Vec<GuiShellAction>,
     expanded: bool,
 ) {
-    let Some(command) = builtin_for(panel) else {
+    let Some(cmd) = builtin_for(panel) else {
         return;
     };
-    let id = command_id(state, command);
+    let id = command_id(state, cmd);
     let icons = owners.icons;
-    if matches!(command, Builtin::Plane) {
-        let right = owners
-            .customization
-            .builtin_group_draw(ui, &id, expanded, |ungrouped| {
-                plane_group::draw(ui, state, icons, actions, ungrouped, expanded);
-            });
-        owners.quick_access.command_took_right_click |= right;
-        return;
-    }
-    let right = owners
-        .customization
-        .builtin_draw(ui, &id, expanded, || match command {
-            Builtin::Copy => unavailable_copy(ui, icons),
-            Builtin::Measure => {
-                let action = GuiShellAction::Command("Inspect.Measure");
-                let size = if expanded {
-                    icons.appearance.cell(0).1
-                } else {
-                    icons.appearance.single_cell()
-                };
-                icons.command_button(ui, "Measure", action, state, size, actions);
-            }
-            Builtin::Plane => {}
-        });
+    let right = draw_builtin_entry(
+        ui,
+        (&id, cmd, expanded),
+        (state, icons, owners.customization),
+        actions,
+    );
     owners.quick_access.command_took_right_click |= right;
+}
+
+fn draw_builtin_entry(
+    ui: &Ui,
+    (id, cmd, expanded): (&str, Builtin, bool),
+    (state, icons, custom): (
+        &GuiCommandState,
+        &crate::icons::GuiRibbonIcons,
+        &mut crate::application::ribbon_customization::RibbonCustomization,
+    ),
+    actions: &mut Vec<GuiShellAction>,
+) -> bool {
+    if matches!(cmd, Builtin::Plane) {
+        custom.builtin_group_draw(ui, id, expanded, |u| {
+            plane_group::draw(ui, state, icons, actions, u, expanded);
+        })
+    } else {
+        custom.builtin_draw(ui, id, expanded, || {
+            draw_simple_builtin(ui, (cmd, expanded), (state, icons), actions);
+        })
+    }
+}
+
+fn draw_simple_builtin(
+    ui: &Ui,
+    (cmd, expanded): (Builtin, bool),
+    (state, icons): (&GuiCommandState, &crate::icons::GuiRibbonIcons),
+    actions: &mut Vec<GuiShellAction>,
+) {
+    match cmd {
+        Builtin::Copy => unavailable_copy(ui, icons),
+        Builtin::Measure => {
+            let action = GuiShellAction::Command("Inspect.Measure");
+            let size = if expanded {
+                icons.appearance.cell(0).1
+            } else {
+                icons.appearance.single_cell()
+            };
+            icons.command_button(ui, "Measure", action, state, size, actions);
+        }
+        Builtin::Plane => {}
+    }
 }
 pub(crate) fn plane_neighbor_cell(
     icons: &crate::icons::GuiRibbonIcons,

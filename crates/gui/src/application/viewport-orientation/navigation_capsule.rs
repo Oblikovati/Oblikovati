@@ -19,18 +19,8 @@ impl ViewControlPlacement {
         visibility: ViewControlVisibility,
     ) -> Self {
         let area = inset(area);
-        let width = (area.right - area.left).max(1.);
-        let height = (area.bottom - area.top).max(1.);
-        let mut side = preferred_side.min(width).min(height);
         let both = visibility.cube && visibility.navigation;
-        let [bar_width, bar_height] = NAVIGATION_SIZE;
-        let adjacent =
-            both && side + MARGIN + bar_height > height && width >= bar_width + MARGIN + 1.;
-        if adjacent {
-            side = side.min(width - bar_width - MARGIN);
-        } else if both {
-            side = side.min((height - MARGIN - 1.).max(1.));
-        }
+        let (side, adjacent) = fit_cube_side(area, preferred_side, both);
         let left = corner.is_left();
         let top = matches!(corner, ScreenCorner::TopLeft | ScreenCorner::TopRight);
         let cube = [
@@ -40,6 +30,22 @@ impl ViewControlPlacement {
         let bar = place_bar(area, cube, side, both, adjacent, [left, top]);
         Self { cube, side, bar }
     }
+}
+
+fn fit_cube_side(area: WorkspaceArea, preferred: f32, both: bool) -> (f32, bool) {
+    let (w, h) = (
+        (area.right - area.left).max(1.),
+        (area.bottom - area.top).max(1.),
+    );
+    let mut side = preferred.min(w).min(h);
+    let [bar_w, bar_h] = NAVIGATION_SIZE;
+    let adjacent = both && side + MARGIN + bar_h > h && w >= bar_w + MARGIN + 1.;
+    if adjacent {
+        side = side.min(w - bar_w - MARGIN);
+    } else if both {
+        side = side.min((h - MARGIN - 1.).max(1.));
+    }
+    (side, adjacent)
 }
 
 fn inset(area: WorkspaceArea) -> WorkspaceArea {
@@ -99,21 +105,34 @@ impl OrientationControl {
         [position, size]: [[f32; 2]; 2],
         actions: &mut Vec<GuiShellAction>,
     ) {
-        let mut glass = ui.style_color(StyleColor::PopupBg);
-        glass[3] = 0.88;
-        let _surface = ui.push_style_color(StyleColor::WindowBg, glass);
-        let _border = ui.push_style_color(StyleColor::Border, crate::theme::border_subtle(ui));
-        let _padding = ui.push_style_var(imgui::StyleVar::WindowPadding([5., 6.]));
-        let _minimum = ui.push_style_var(imgui::StyleVar::WindowMinSize([1., 1.]));
-        let _rounding = ui.push_style_var(imgui::StyleVar::WindowRounding(6.));
+        let _style = push_navigation_capsule_style(ui);
         crate::widget_abi::window_geometry(ui, position, size, imgui::Condition::Always);
-        ui.window(NAVIGATION_WINDOW)
-            .flags(control_flags() - WindowFlags::NO_BACKGROUND)
-            .build(|| {
-                self.navigation
-                    .buttons(ui, icons, &request.commands, request.extent, actions)
-            });
+        let flags = control_flags() - WindowFlags::NO_BACKGROUND;
+        ui.window(NAVIGATION_WINDOW).flags(flags).build(|| {
+            self.navigation
+                .buttons(ui, icons, &request.commands, request.extent, actions)
+        });
     }
+}
+
+fn push_navigation_capsule_style(
+    ui: &Ui,
+) -> (
+    [imgui::ColorStackToken<'_>; 2],
+    [imgui::StyleStackToken<'_>; 3],
+) {
+    let mut glass = ui.style_color(StyleColor::PopupBg);
+    glass[3] = 0.88;
+    let colors = [
+        ui.push_style_color(StyleColor::WindowBg, glass),
+        ui.push_style_color(StyleColor::Border, crate::theme::border_subtle(ui)),
+    ];
+    let vars = [
+        ui.push_style_var(imgui::StyleVar::WindowPadding([5., 6.])),
+        ui.push_style_var(imgui::StyleVar::WindowMinSize([1., 1.])),
+        ui.push_style_var(imgui::StyleVar::WindowRounding(6.)),
+    ];
+    (colors, vars)
 }
 
 #[cfg(test)]

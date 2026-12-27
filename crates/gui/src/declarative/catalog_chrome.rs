@@ -113,15 +113,19 @@ fn draw_qat_button(
     if idx > 0 {
         ui.same_line();
     }
-    let caption = match show_key_tips {
-        true => format!("[{}] {}##qat-{idx}", entry.key_tip, entry.display_name),
-        false => format!("{}##qat-{idx}", entry.display_name),
-    };
+    let caption = qat_caption(idx, entry, show_key_tips);
     let _dis = (!entry.enabled).then(|| ui.begin_disabled(true));
     if ui.small_push_button(&caption) && entry.enabled {
-        events.push(DeclarativeGuiEvent::ExecuteCommand(
-            entry.command_id.clone(),
-        ));
+        let id = entry.command_id.clone();
+        events.push(DeclarativeGuiEvent::ExecuteCommand(id));
+    }
+}
+
+fn qat_caption(idx: usize, entry: &QatEntry, show_key_tips: bool) -> String {
+    if show_key_tips {
+        format!("[{}] {}##qat-{idx}", entry.key_tip, entry.display_name)
+    } else {
+        format!("{}##qat-{idx}", entry.display_name)
     }
 }
 

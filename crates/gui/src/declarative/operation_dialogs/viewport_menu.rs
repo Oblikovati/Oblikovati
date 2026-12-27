@@ -244,14 +244,25 @@ fn draw_grid(
     let style = state.marking_menu_display.style;
     let size = [cell_width(ui, menu, style), ROW_HEIGHT];
     for columns in GRID {
-        for (column, quadrant) in columns.into_iter().enumerate() {
-            if column > 0 {
-                ui.same_line();
-            }
-            match menu.sectors.iter().find(|s| Some(s.quadrant) == quadrant) {
-                Some(s) => draw_sector(ui, state, &s.row, (icons, style, size), actions),
-                None => ui.dummy(size),
-            }
+        draw_grid_row(ui, state, menu, columns, (icons, style, size), actions);
+    }
+}
+
+fn draw_grid_row(
+    ui: &Ui,
+    state: &GuiCommandState,
+    menu: &GuiViewportMenu,
+    columns: [Option<u8>; 3],
+    look: (&GuiRibbonIcons, MarkingMenuStyle, [f32; 2]),
+    actions: &mut Vec<GuiShellAction>,
+) {
+    for (column, quadrant) in columns.into_iter().enumerate() {
+        if column > 0 {
+            ui.same_line();
+        }
+        match menu.sectors.iter().find(|s| Some(s.quadrant) == quadrant) {
+            Some(s) => draw_sector(ui, state, &s.row, look, actions),
+            None => ui.dummy(look.2),
         }
     }
 }

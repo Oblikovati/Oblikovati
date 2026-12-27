@@ -20,126 +20,159 @@ pub(crate) fn status_bar(
     tool_prompt: Option<&str>,
     update_badge: Option<&str>,
 ) -> bool {
-    let mut badge_clicked = false;
+    let mut clicked = false;
     let [width, height] = ui.io().display_size;
-    let _colors = request.commands.theme.as_ref().map(|theme| {
-        let palette = theme.palette();
-        [
-            (StyleColor::WindowBg, TOKEN_CHROME_WINDOW_BG),
-            (StyleColor::Text, TOKEN_DIMENSION_DRIVEN),
-        ]
-        .map(|(style, token)| {
-            let color = &palette[&token];
-            crate::widget_abi::push_style_color(ui, style, [color.r, color.g, color.b, color.a])
-        })
-    });
-    // The status line is shorter than ImGui's default minimum window height (#4141).
-    let _minimum = crate::widget_abi::window_min_size(ui, [1., 1.]);
+    let _colors = push_status_colors(ui, request.commands.theme.as_ref());
+    let _min = crate::widget_abi::window_min_size(ui, [1., 1.]);
+    let pos = [0., height - STATUS_BAR_HEIGHT];
     crate::widget_abi::window_geometry(
         ui,
-        [0., height - STATUS_BAR_HEIGHT],
+        pos,
         [width, STATUS_BAR_HEIGHT],
         imgui::Condition::Always,
     );
     ui.window("##status-bar")
         .flags(status_flags(update_badge.is_some()))
         .build(|| {
-            let spatial_prompt = request.commands.active_spatial_sketch.map(|_| "Ready");
-            let prompt = if home {
-                command_status(request.status.as_deref(), None)
-            } else {
-                command_status(
-                    spatial_prompt.or(tool_prompt).or(request.status.as_deref()),
-                    alias,
-                )
-            };
-            let origin = ui.window_pos();
-            let y = ((STATUS_BAR_HEIGHT - ui.current_font_size()) * 0.5).floor();
-            crate::widget_abi::filled_circle(
-                ui,
-                [
-                    origin[0] + STATUS_LEFT_INSET + DOT_RADIUS,
-                    origin[1] + STATUS_BAR_HEIGHT / 2.,
-                ],
-                DOT_RADIUS,
-                ui.style_color(StyleColor::NavHighlight),
-            );
-            let prompt_x = STATUS_LEFT_INSET + 2. * DOT_RADIUS + 7.;
-            crate::widget_abi::cursor_position(ui, [prompt_x, y]);
-            ui.plain_text(&prompt);
-            crate::accessibility::record_current_window(
-                ui,
-                crate::GuiAccessibleRole::StatusBar,
-                &prompt,
-            );
-            let mut prompt_right = prompt_x + ui.calc_text_size(&prompt)[0] + CELL_GAP;
-            if let Some(badge) = update_badge {
-                crate::widget_abi::cursor_position(ui, [prompt_right, 2.]);
-                badge_clicked = ui.small_push_button(format!("{badge}##status-update-badge"));
-                crate::accessibility::record_last_item(
-                    ui,
-                    crate::GuiAccessibleRole::Button,
-                    badge,
-                    true,
-                );
-                prompt_right += ui.calc_text_size(badge)[0] + 18. + CELL_GAP;
-            }
-            if !home {
-                telemetry(ui, &request.commands, width, prompt_right);
-            }
+            let prompt = resolve_status_prompt(request, home, alias, tool_prompt);
+            clicked = draw_status_contents(ui, request, home, (&prompt, update_badge), width);
         });
-    badge_clicked
+    clicked
 }
+
+fn draw_status_contents(
+    ui: &Ui,
+    request: &GuiFrameRequest,
+    home: bool,
+    (prompt, update_badge): (&str, Option<&str>),
+    width: f32,
+) -> bool {
+    let mut prompt_right = draw_status_prompt(ui, prompt);
+    let clicked = update_badge.is_some_and(|b| draw_update_badge(ui, b, &mut prompt_right));
+    if !home {
+        telemetry(ui, &request.commands, width, prompt_right);
+    }
+    clicked
+}
+
+fn push_status_colors<'ui>(
+    ui: &'ui Ui,
+    theme: Option<&crate::GuiThemeState>,
+) -> Option<[crate::widget_abi::StyleColorGuard<'ui>; 2]> {
+    let palette = theme?.palette();
+    Some(
+        [
+            (StyleColor::WindowBg, TOKEN_CHROME_WINDOW_BG),
+            (StyleColor::Text, TOKEN_DIMENSION_DRIVEN),
+        ]
+        .map(|(style, token)| {
+            let c = &palette[&token];
+            crate::widget_abi::push_style_color(ui, style, [c.r, c.g, c.b, c.a])
+        }),
+    )
+}
+
+fn resolve_status_prompt<'a>(
+    request: &'a GuiFrameRequest,
+    home: bool,
+    alias: Option<&str>,
+    tool_prompt: Option<&'a str>,
+) -> std::borrow::Cow<'a, str> {
+    if home {
+        return command_status(request.status.as_deref(), None);
+    }
+    let spatial = request.commands.active_spatial_sketch.map(|_| "Ready");
+    command_status(spatial.or(tool_prompt).or(request.status.as_deref()), alias)
+}
+
+fn draw_status_prompt(ui: &Ui, prompt: &str) -> f32 {
+    let origin = ui.window_pos();
+    let y = ((STATUS_BAR_HEIGHT - ui.current_font_size()) * 0.5).floor();
+    let dot = [
+        origin[0] + STATUS_LEFT_INSET + DOT_RADIUS,
+        origin[1] + STATUS_BAR_HEIGHT / 2.,
+    ];
+    crate::widget_abi::filled_circle(
+        ui,
+        dot,
+        DOT_RADIUS,
+        ui.style_color(StyleColor::NavHighlight),
+    );
+    let prompt_x = STATUS_LEFT_INSET + 2. * DOT_RADIUS + 7.;
+    crate::widget_abi::cursor_position(ui, [prompt_x, y]);
+    ui.plain_text(prompt);
+    crate::accessibility::record_current_window(ui, crate::GuiAccessibleRole::StatusBar, prompt);
+    prompt_x + ui.calc_text_size(prompt)[0] + CELL_GAP
+}
+
+fn draw_update_badge(ui: &Ui, badge: &str, prompt_right: &mut f32) -> bool {
+    crate::widget_abi::cursor_position(ui, [*prompt_right, 2.]);
+    let clicked = ui.small_push_button(format!("{badge}##status-update-badge"));
+    crate::accessibility::record_last_item(ui, crate::GuiAccessibleRole::Button, badge, true);
+    *prompt_right += ui.calc_text_size(badge)[0] + 18. + CELL_GAP;
+    clicked
+}
+
 fn telemetry(ui: &Ui, commands: &crate::GuiCommandState, width: f32, prompt_right: f32) {
     let _numeric = crate::ui_scale::mono_micro_font(ui);
     let units = commands.document_units.as_ref();
-    let coordinates = commands
-        .viewport_coordinates
-        .zip(units)
-        .map(|([x, y], units)| {
-            let precision = units.length_display_precision.clamp(0, 6) as usize;
-            format!("X {x:.precision$}  Y {y:.precision$}")
-        });
-    let zoom = commands
-        .viewport_zoom_percent
-        .map(|percent| format!("{percent}%"));
-    let selection_or_constraint = commands.dimensions_needed.map_or_else(
+    let coords = format_coordinates(commands.viewport_coordinates, units);
+    let zoom = commands.viewport_zoom_percent.map(|p| format!("{p}%"));
+    let sel = format_selection_or_constraints(commands);
+    let dof = commands.dimensions_needed.map(|n| format!("DOF {n}"));
+    let cells = build_telemetry_cells(
+        commands,
+        [
+            coords.as_deref(),
+            dof.as_deref(),
+            sel.as_deref(),
+            zoom.as_deref(),
+        ],
+    );
+    draw_telemetry(ui, cells, width - STATUS_RIGHT_INSET, prompt_right);
+}
+
+fn build_telemetry_cells<'a>(
+    commands: &'a crate::GuiCommandState,
+    [coords, dof, sel, zoom]: [Option<&'a str>; 4],
+) -> [(Option<&'a str>, CellTone); 6] {
+    let snap = commands
+        .active_sketch_plane
+        .and(commands.sketch_options.as_ref());
+    let sel_tone = tone_if(commands.dimensions_needed == Some(0), CellTone::Success);
+    let snap_tone = tone_if(snap.is_some_and(|o| o.snap_to_grid), CellTone::Highlighted);
+    let unit = commands
+        .document_units
+        .as_ref()
+        .map(|u| u.length_unit.as_str());
+    [
+        (coords, CellTone::Normal),
+        (dof, CellTone::Normal),
+        (sel, sel_tone),
+        (snap.map(|_| "Snap to Grid"), snap_tone),
+        (unit, CellTone::Normal),
+        (zoom, CellTone::Normal),
+    ]
+}
+
+fn tone_if(active: bool, tone: CellTone) -> CellTone {
+    if active { tone } else { CellTone::Normal }
+}
+
+fn format_coordinates(
+    coords: Option<[f64; 2]>,
+    units: Option<&oblikovati_api::wire::DocumentUnitsInfo>,
+) -> Option<String> {
+    let ([x, y], units) = coords.zip(units)?;
+    let precision = units.length_display_precision.clamp(0, 6) as usize;
+    Some(format!("X {x:.precision$}  Y {y:.precision$}"))
+}
+
+fn format_selection_or_constraints(commands: &crate::GuiCommandState) -> Option<String> {
+    commands.dimensions_needed.map_or_else(
         || selected_entities_text(commands.selected_face_count, commands.selected_edge_count),
         |needed| Some(dimensions_needed_text(needed)),
-    );
-    let dof = commands
-        .dimensions_needed
-        .map(|needed| format!("DOF {needed}"));
-    let snap_control = commands
-        .active_sketch_plane
-        .and(commands.sketch_options.as_ref())
-        .map(|options| ("Snap to Grid", options.snap_to_grid));
-    let cells = [
-        (coordinates.as_deref(), CellTone::Normal),
-        (dof.as_deref(), CellTone::Normal),
-        (
-            selection_or_constraint.as_deref(),
-            if commands.dimensions_needed == Some(0) {
-                CellTone::Success
-            } else {
-                CellTone::Normal
-            },
-        ),
-        (
-            snap_control.map(|(label, _)| label),
-            if snap_control.is_some_and(|(_, active)| active) {
-                CellTone::Highlighted
-            } else {
-                CellTone::Normal
-            },
-        ),
-        (
-            units.map(|units| units.length_unit.as_str()),
-            CellTone::Normal,
-        ),
-        (zoom.as_deref(), CellTone::Normal),
-    ];
-    draw_telemetry(ui, cells, width - STATUS_RIGHT_INSET, prompt_right);
+    )
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -149,54 +182,54 @@ enum CellTone {
     Highlighted,
 }
 
-fn draw_telemetry(
-    ui: &Ui,
-    cells: [(Option<&str>, CellTone); 6],
-    trailing_edge: f32,
-    prompt_right: f32,
-) {
-    let mut right = trailing_edge;
+fn draw_telemetry(ui: &Ui, cells: [(Option<&str>, CellTone); 6], trailing: f32, prompt_right: f32) {
+    let mut right = trailing;
     let y = ((STATUS_BAR_HEIGHT - ui.current_font_size()) * 0.5).floor();
-    let [win_x, win_y] = ui.window_pos();
     for (cell, tone) in cells.into_iter().rev() {
         let Some(cell) = cell else { continue };
-        let text_width = ui.calc_text_size(cell)[0];
-        let left = right - text_width;
+        let left = right - ui.calc_text_size(cell)[0];
         if left < prompt_right {
             continue;
         }
-        if right < trailing_edge {
+        if right < trailing {
             telemetry_separator(ui, right + CELL_GAP);
         }
-        if tone == CellTone::Highlighted {
-            let accent = ui.style_color(StyleColor::NavHighlight);
-            ui.get_window_draw_list()
-                .add_rect(
-                    [win_x + left - 5., win_y + 2.],
-                    [win_x + right + 5., win_y + STATUS_BAR_HEIGHT - 2.],
-                    [accent[0], accent[1], accent[2], 0.35],
-                )
-                .filled(true)
-                .rounding(3.)
-                .build();
-        }
-        crate::widget_abi::cursor_position(ui, [left, y]);
-        let _color = match tone {
-            CellTone::Normal => None,
-            CellTone::Success => Some(crate::widget_abi::push_style_color(
-                ui,
-                StyleColor::Text,
-                constraint_success_color(ui),
-            )),
-            CellTone::Highlighted => Some(crate::widget_abi::push_style_color(
-                ui,
-                StyleColor::Text,
-                ui.style_color(StyleColor::NavHighlight),
-            )),
-        };
-        ui.plain_text(cell);
+        draw_telemetry_cell(ui, cell, tone, (left, right, y));
         right = left - 2. * CELL_GAP;
     }
+}
+
+fn draw_telemetry_cell(ui: &Ui, cell: &str, tone: CellTone, (left, right, y): (f32, f32, f32)) {
+    if tone == CellTone::Highlighted {
+        let [wx, wy] = ui.window_pos();
+        let a = ui.style_color(StyleColor::NavHighlight);
+        let bg = [a[0], a[1], a[2], 0.35];
+        ui.get_window_draw_list()
+            .add_rect(
+                [wx + left - 5., wy + 2.],
+                [wx + right + 5., wy + STATUS_BAR_HEIGHT - 2.],
+                bg,
+            )
+            .filled(true)
+            .rounding(3.)
+            .build();
+    }
+    crate::widget_abi::cursor_position(ui, [left, y]);
+    let _color = push_cell_tone(ui, tone);
+    ui.plain_text(cell);
+}
+
+fn push_cell_tone(ui: &Ui, tone: CellTone) -> Option<crate::widget_abi::StyleColorGuard<'_>> {
+    let color = match tone {
+        CellTone::Normal => return None,
+        CellTone::Success => constraint_success_color(ui),
+        CellTone::Highlighted => ui.style_color(StyleColor::NavHighlight),
+    };
+    Some(crate::widget_abi::push_style_color(
+        ui,
+        StyleColor::Text,
+        color,
+    ))
 }
 
 fn telemetry_separator(ui: &Ui, offset: f32) {

@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Panel visibility and the model browser's dock; the viewport fills whatever they leave free.
-use crate::accessible_controls::AccessibleControls;
 use crate::application::document_creation::workspaces::WorkspaceArea;
-use crate::dockable_window::TabbedDockableWindow;
 use crate::{GuiCommandState, GuiShellAction};
-use imgui::{Condition, Ui, WindowFlags};
+use imgui::{Ui, WindowFlags};
 
 pub(crate) mod body_properties;
 pub(crate) mod browser_feature;
@@ -12,6 +10,7 @@ pub(crate) mod browser_origin;
 #[path = "browser_view.rs"]
 pub(crate) mod browser_view;
 pub(crate) mod document_dock_tabs;
+mod menus;
 pub(crate) mod object_visibility;
 #[path = "panel_tabs.rs"]
 pub(crate) mod panel_tabs;
@@ -202,101 +201,6 @@ impl WorkspaceLayout {
             browser_feature::selection_toolbar(ui, request, actions);
         }
     }
-    /// Draw the browser in its dock and route pointer input in the document area.
-    pub(crate) fn browser_panel(
-        &mut self,
-        ui: &Ui,
-        state: &GuiCommandState,
-        presentation: (
-            crate::application::document_creation::workspaces::WorkspaceArea,
-            &crate::icons::GuiRibbonIcons,
-        ),
-        selector_context_gesture: bool,
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        self.pending_layout |= self.panels.visibility_changed_since_layout();
-        self.view.arrow_consumed = false;
-        self.view.picked_plane_reference = None;
-        self.view.picked_axis_reference = None;
-        self.view.feature_keyboard_focus = false;
-        self.view.origin_keyboard_focus = false;
-        self.view.document_area = Some(presentation.0);
-        self.view.icons = Some(presentation.1.clone());
-        self.view.view_clicks_taken = self.view_clicks_taken;
-        browser_origin::follow_view_click(
-            ui,
-            state,
-            &mut self.view,
-            self.part_context_open,
-            selector_context_gesture,
-            actions,
-        );
-        let focus = self.panels.take_tab_focus();
-        if let Some(title) = focus.and_then(panel_tabs::DockPanel::follower) {
-            crate::widget_abi::follow_tab_group(title, "Model");
-        }
-        if self.panels.model_visible() {
-            let mut open = true;
-            panel_tabs::ModelBrowserWindow::tabbed_dockable_window(ui, "Model", "Model", &mut open)
-                .flags(WindowFlags::NO_FOCUS_ON_APPEARING)
-                .focused(
-                    focus == Some(panel_tabs::DockPanel::Model)
-                        || (state.browser.is_some() && self.view.focus_search),
-                )
-                .build(|| {
-                    crate::browser::browser_contents(ui, state, &mut self.view, actions);
-                    self.pending_layout |= self.view.needs_frame();
-                });
-            self.panels.set_open(panel_tabs::DockPanel::Model, open);
-        }
-        if self.panels.log_open {
-            let mut open = true;
-            panel_tabs::LogPanelWindow::tabbed_dockable_window(ui, "Log", "Model", &mut open)
-                .flags(WindowFlags::NO_FOCUS_ON_APPEARING)
-                .focused(focus == Some(panel_tabs::DockPanel::Log))
-                .build(|| self.panels.log_area(ui));
-            self.panels.set_open(panel_tabs::DockPanel::Log, open);
-        }
-        if self.panels.favorites_visible() {
-            let mut open = true;
-            panel_tabs::FavoritesPanelWindow::tabbed_dockable_window(
-                ui,
-                "Favorites",
-                "Model",
-                &mut open,
-            )
-            .flags(WindowFlags::NO_FOCUS_ON_APPEARING)
-            .focused(focus == Some(panel_tabs::DockPanel::Favorites))
-            .build(|| self.panels.favorites.panel(ui));
-            self.panels.set_open(panel_tabs::DockPanel::Favorites, open);
-        }
-        self.draw_find(ui, state, actions);
-        self.draw_browser_dialogs(ui, state, actions);
-    }
-    /// Keep the panel menu available after the last browser tab closes.
-    /// Example: `layout.empty_browser_menu(ui, document_area)` before rendering.
-    pub(crate) fn empty_browser_menu(
-        &self,
-        ui: &Ui,
-        area: WorkspaceArea,
-    ) -> Option<crate::widget_abi::DockTabAction> {
-        if self.panels.any_open() {
-            return None;
-        }
-        let _padding = crate::widget_abi::window_padding(ui, [3., 3.]);
-        let _minimum = crate::widget_abi::window_min_size(ui, [1., 1.]);
-        let side = ui.frame_height() + 6.;
-        crate::widget_abi::window_geometry(
-            ui,
-            [area.left + 8., area.top + 4.],
-            [side, side],
-            Condition::Always,
-        );
-        ui.window("##panel-plus")
-            .flags(panel_launcher_flags())
-            .build(|| crate::widget_abi::workspace_panel_menu(ui))
-            .flatten()
-    }
     /// Show the origin items in the view; example: each frame, under the panels.
     pub(crate) fn draw_origin_items(&mut self, ui: &Ui, request: &crate::GuiFrameRequest) {
         self.view.layout_scale = request.layout_scale();
@@ -415,59 +319,6 @@ impl WorkspaceLayout {
             } else {
                 self.tab_top(display[1])
             },
-        }
-    }
-    /// Draw the View tab's panel checklist; example: `layout.user_interface_menu(ui, [108., 18.], None)`.
-    pub(crate) fn user_interface_menu(
-        &mut self,
-        ui: &Ui,
-        size: [f32; 2],
-        icons: Option<&crate::icons::GuiRibbonIcons>,
-    ) {
-        let clicked = match icons {
-            Some(i) => i.button(
-                ui,
-                "User Interface",
-                crate::icons::IconGlyph::UserInterface,
-                size,
-            ),
-            None => crate::widget_abi::button(ui, "User Interface", size),
-        };
-        if clicked {
-            ui.open_popup("##user-interface");
-        }
-        if let Some(_menu) = ui.popup_menu("##user-interface") {
-            ui.check_row("ViewCube", &mut self.view_cube_visible);
-            ui.check_row("Navigation Bar", &mut self.navigation_bar_visible);
-            ui.check_row("Mini-Toolbar", &mut self.selection_toolbar_visible);
-            ui.check_row("Status Bar", &mut self.status_bar_visible);
-            ui.check_row("Marking Menu", &mut self.marking_menu_enabled);
-            let mut model_open = self.panels.model_open;
-            if ui.check_row("Model Browser", &mut model_open) {
-                self.panels
-                    .set_open(panel_tabs::DockPanel::Model, model_open);
-            }
-            let mut log_open = self.panels.log_open;
-            if ui.check_row("Log Panel", &mut log_open) {
-                self.panels.set_open(panel_tabs::DockPanel::Log, log_open);
-            }
-            ui.check_row("Document Tabs", &mut self.tabs_visible);
-            let mut favorites = self.panels.favorites_visible();
-            if ui.check_row("Favorites", &mut favorites) {
-                self.panels.toggle_favorites();
-            }
-            ui.separator();
-            let tv = &mut self.tool_visibility;
-            for (label, flag) in [
-                ("Material Browser", &mut tv.material),
-                ("Appearance Browser", &mut tv.appearance),
-                ("Parameters", &mut tv.parameters),
-                ("Selection Filter", &mut tv.selection_filter),
-                ("History Browser", &mut tv.history),
-                ("Command Window", &mut tv.command_window),
-            ] {
-                ui.check_row(label, flag);
-            }
         }
     }
 }

@@ -13,7 +13,7 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
         "##home-workspace",
     ),
     (
-        "application/home-recent-documents/mod.rs",
+        "application/home-recent-documents/home_search.rs",
         "##home-side-panel",
     ),
     (
@@ -46,10 +46,10 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
         "##workspace-outer-host",
     ),
     (
-        "application/workspace-layout/browser_feature.rs",
+        "application/workspace-layout/browser_feature_menus.rs",
         "SELECTION_TOOLBAR",
     ),
-    ("application/workspace-layout/mod.rs", "##panel-plus"),
+    ("application/workspace-layout/menus.rs", "##panel-plus"),
     ("application/workspace-layout/status_bar.rs", "##status-bar"),
     ("chrome/side.rs", "title"),
     ("chrome.rs", "##application-ribbon"),
@@ -62,7 +62,7 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
         "ribbon_panel_additional/coordinate_restriction.rs",
         "modal:MESSAGE",
     ),
-    ("ribbon_panels.rs", "##ribbon-temporary-panel"),
+    ("ribbon_panels_expanded.rs", "##ribbon-temporary-panel"),
     ("accessible_controls.rs", "modal:title"),
     ("dockable_window.rs", "label"),
     ("dockable_window.rs", "title"),
@@ -73,16 +73,16 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
         "modal:TITLE",
     ),
     (
-        "application/document-saving/close_prompt.rs",
+        "application/document-saving/close_prompt/prompts.rs",
         "modal:EXIT_ENVIRONMENT",
     ),
     (
-        "application/document-saving/close_prompt.rs",
+        "application/document-saving/close_prompt/prompts.rs",
         "modal:SAVE_CHANGES",
     ),
     ("application/document-saving/save_as.rs", "modal:TITLE"),
     (
-        "application/document-saving/save_as.rs",
+        "application/document-saving/save_as_preview.rs",
         "modal:IMAGE_CHOOSER",
     ),
     (
@@ -129,7 +129,7 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
     // Validation prompts are transient modals; their owning tools remain dockable.
     (
         "declarative/operation_dialogs/constraint_dialog.rs",
-        "modal:<unknown>",
+        "modal:title",
     ),
     // The filters of the constraint glyphs wait for OK or Cancel (#4431).
     (

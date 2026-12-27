@@ -33,15 +33,31 @@ impl FormatColumn {
 
     /// The result is false when a number is not valid.
     pub(super) fn fields(&mut self, ui: &Ui) -> bool {
-        let column = &mut self.column;
-        text(ui, "Heading", &mut column.heading, true);
+        let col = &mut self.column;
+        text(ui, "Heading", &mut col.heading, true);
         text(ui, "Width (mm)", &mut self.width, true);
         let sides = (&Justification::ALL[..], Justification::label as fn(_) -> _);
-        let heading = &mut column.heading_justification;
-        choice(ui, "Heading Justification", heading, sides, true);
-        let value = &mut column.value_justification;
-        choice(ui, "Value Justification", value, sides, true);
+        choice(
+            ui,
+            "Heading Justification",
+            &mut col.heading_justification,
+            sides,
+            true,
+        );
+        choice(
+            ui,
+            "Value Justification",
+            &mut col.value_justification,
+            sides,
+            true,
+        );
         ui.separator();
+        self.draw_formatting_mode(ui);
+        above_zero(&self.width).is_some() && above_zero(&self.scale).is_some()
+    }
+
+    fn draw_formatting_mode(&mut self, ui: &Ui) {
+        let column = &mut self.column;
         let is_default = column.use_default_formatting;
         if radio(ui, "Use Default Formatting", is_default, true) {
             column.use_default_formatting = true;
@@ -53,7 +69,6 @@ impl FormatColumn {
         unit_fields(ui, &mut column.unit_format, has_units);
         let has_scale = has_units && column.unit_format.fractional_scale_enabled();
         text(ui, "Fractional Text Scale", &mut self.scale, has_scale);
-        above_zero(&self.width).is_some() && above_zero(&self.scale).is_some()
     }
 
     pub(super) fn change(&mut self, table: &mut Table) {

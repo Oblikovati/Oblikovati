@@ -90,21 +90,17 @@ fn selectors(
     draft: &mut GuiCopyDraft,
     asked: &mut Vec<GuiCopyAction>,
 ) {
-    draft.picks_plane = if toggle(ui, "Components", !draft.picks_plane, true) {
-        false
-    } else {
-        draft.picks_plane
-    };
+    if toggle(ui, "Components", !draft.picks_plane, true) {
+        draft.picks_plane = false;
+    }
     ui.same_line();
     if toggle(ui, "Mirror Plane", draft.picks_plane, true) {
         draft.picks_plane = true;
     }
     ui.same_line();
-    let chosen = if window.plane.is_empty() {
-        "none"
-    } else {
-        &window.plane
-    };
+    let chosen = Some(window.plane.as_str())
+        .filter(|s| !s.is_empty())
+        .unwrap_or("none");
     ui.plain_text(format!("Selected plane: {chosen}"));
     draw_mirror_planes(ui, asked);
 }

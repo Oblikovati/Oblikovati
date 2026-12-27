@@ -136,17 +136,27 @@ impl TabPreviews {
         let Some(region @ (key, [minimum, maximum])) = self.showing else {
             return;
         };
-        if let Some(image) = cropped_picture(extent, pixels, minimum, maximum) {
-            self.captured_front = Some(key);
-            self.front_preview_stale = false;
-            self.last_sample = generations.map(|generations| PreviewSample {
-                generations,
-                region,
-            });
-            if let Some(document) = self.showing_document {
-                self.document_picture = Some((document, key, image.clone()));
-            }
-            self.texture.note(key, extent, pixels, minimum, maximum);
+        let Some(image) = cropped_picture(extent, pixels, minimum, maximum) else {
+            return;
+        };
+        self.record_captured_preview(region, image, generations);
+        self.texture.note(key, extent, pixels, minimum, maximum);
+    }
+
+    fn record_captured_preview(
+        &mut self,
+        region @ (key, _): (PreviewKey, [[f32; 2]; 2]),
+        image: GuiPreviewImage,
+        generations: Option<[u64; 4]>,
+    ) {
+        self.captured_front = Some(key);
+        self.front_preview_stale = false;
+        self.last_sample = generations.map(|generations| PreviewSample {
+            generations,
+            region,
+        });
+        if let Some(document) = self.showing_document {
+            self.document_picture = Some((document, key, image));
         }
     }
     /// A changed picture of the front document, once; example: each frame, for the owner.
@@ -230,32 +240,29 @@ impl TabPreviews {
         hovered: Option<&HoveredTab>,
         front: Option<PreviewKey>,
     ) {
-        let Some(tab) = hovered else {
-            return;
-        };
+        let Some(tab) = hovered else { return };
         if self.needs_clean_front_capture(front) {
             self.deferred_preview = true;
             return;
         }
-        let Some((placement, image_size)) = preview_dimensions(ui, tab) else {
+        let Some((placement, size)) = preview_dimensions(ui, tab) else {
             return;
         };
         self.preview_visible = true;
-        crate::widget_abi::window_geometry(
-            ui,
-            placement.position,
-            placement.size,
-            imgui::Condition::Always,
-        );
+        self.draw_preview_window(ui, tab, placement, size);
+    }
+
+    fn draw_preview_window(
+        &mut self,
+        ui: &Ui,
+        tab: &HoveredTab,
+        placement: super::preview_placement::PreviewPlacement,
+        image_size: [f32; 2],
+    ) {
+        let (pos, size) = (placement.position, placement.size);
+        crate::widget_abi::window_geometry(ui, pos, size, imgui::Condition::Always);
         ui.window("##tab-preview")
-            .flags(
-                imgui::WindowFlags::NO_DECORATION
-                    | imgui::WindowFlags::NO_INPUTS
-                    | imgui::WindowFlags::NO_SAVED_SETTINGS
-                    | imgui::WindowFlags::NO_FOCUS_ON_APPEARING
-                    | imgui::WindowFlags::NO_SCROLLBAR
-                    | imgui::WindowFlags::NO_NAV,
-            )
+            .flags(TAB_PREVIEW_FLAGS)
             .build(|| {
                 for label in &tab.labels {
                     ui.plain_text_wrapped(label);
@@ -378,6 +385,15 @@ fn picture_window_open(
         PreviewKey::Home => false,
     }
 }
+const TAB_PREVIEW_FLAGS: imgui::WindowFlags = imgui::WindowFlags::from_bits_truncate(
+    imgui::WindowFlags::NO_DECORATION.bits()
+        | imgui::WindowFlags::NO_INPUTS.bits()
+        | imgui::WindowFlags::NO_SAVED_SETTINGS.bits()
+        | imgui::WindowFlags::NO_FOCUS_ON_APPEARING.bits()
+        | imgui::WindowFlags::NO_SCROLLBAR.bits()
+        | imgui::WindowFlags::NO_NAV.bits(),
+);
+
 /// Nearest cell centres inside the area: a tab preview shows a window's look, not its detail.
 fn cropped_picture(
     extent: [u32; 2],
@@ -385,38 +401,56 @@ fn cropped_picture(
     minimum: [f32; 2],
     maximum: [f32; 2],
 ) -> Option<GuiPreviewImage> {
-    let [width, height] = extent.map(|value| value as usize);
-    let left = minimum[0].max(0.) as usize;
-    let top = minimum[1].max(0.) as usize;
-    let right = (maximum[0] as usize).min(width);
-    let bottom = (maximum[1] as usize).min(height);
-    let pixel_count = match pixels {
-        ViewportPreviewPixels::Rgb(rgb) => rgb.len(),
-        ViewportPreviewPixels::Rgba(rgba) => rgba.len(),
-    };
-    if right <= left || bottom <= top || pixel_count < width * height {
+    let [width, height] = extent.map(|v| v as usize);
+    let bounds = crop_bounds(width, height, minimum, maximum);
+    if bounds[2] <= bounds[0] || bounds[3] <= bounds[1] || pixel_len(pixels) < width * height {
         return None;
     }
+    let rgb = std::sync::Arc::new(sample_cropped_cells(pixels, width, bounds));
+    Some(GuiPreviewImage {
+        extent: SAVED_PREVIEW_EXTENT,
+        rgb,
+    })
+}
+
+fn crop_bounds(width: usize, height: usize, min: [f32; 2], max: [f32; 2]) -> [usize; 4] {
+    [
+        min[0].max(0.) as usize,
+        min[1].max(0.) as usize,
+        (max[0] as usize).min(width),
+        (max[1] as usize).min(height),
+    ]
+}
+
+fn pixel_len(pixels: ViewportPreviewPixels<'_>) -> usize {
+    match pixels {
+        ViewportPreviewPixels::Rgb(rgb) => rgb.len(),
+        ViewportPreviewPixels::Rgba(rgba) => rgba.len(),
+    }
+}
+
+fn sample_cropped_cells(
+    pixels: ViewportPreviewPixels<'_>,
+    width: usize,
+    [left, top, right, bottom]: [usize; 4],
+) -> Vec<[u8; 3]> {
     let [cols, rows] = SAVED_PREVIEW_EXTENT.map(|side| side as usize);
     let mut cells = Vec::with_capacity(cols * rows);
     for row in 0..rows {
+        let y = top + (2 * row + 1) * (bottom - top) / (2 * rows);
         for column in 0..cols {
             let x = left + (2 * column + 1) * (right - left) / (2 * cols);
-            let y = top + (2 * row + 1) * (bottom - top) / (2 * rows);
-            let at = y * width + x;
-            cells.push(match pixels {
-                ViewportPreviewPixels::Rgb(rgb) => rgb[at],
-                ViewportPreviewPixels::Rgba(rgba) => {
-                    let [r, g, b, _] = rgba[at];
-                    [r, g, b]
-                }
-            });
+            cells.push(pixel_rgb(pixels, y * width + x));
         }
     }
-    Some(GuiPreviewImage {
-        extent: SAVED_PREVIEW_EXTENT,
-        rgb: std::sync::Arc::new(cells),
-    })
+    cells
+}
+
+fn pixel_rgb(pixels: ViewportPreviewPixels<'_>, at: usize) -> [u8; 3] {
+    match pixels {
+        ViewportPreviewPixels::Rgb(rgb) => rgb[at],
+        ViewportPreviewPixels::Rgba(rgba) => [rgba[at][0], rgba[at][1], rgba[at][2]],
+    }
 }
 
 #[cfg(test)]

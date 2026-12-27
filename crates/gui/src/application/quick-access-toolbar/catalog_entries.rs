@@ -68,13 +68,13 @@ pub(super) fn draw_pinned_command(
     if is_extrude(label, desc) {
         return draw_extrude_button(ui, icons, label, state);
     }
-    let Some(desc) = desc else {
+    if let Some(desc) = desc {
+        let on = !state.transaction_open && desc.is_enabled_for(&catalog.catalog_state());
+        if draw_pinned_button(ui, icons, display_caption(label, desc), &desc.id, on) {
+            actions.push(pinned_action(desc));
+        }
+    } else {
         muted_button(ui, label);
-        return false;
-    };
-    let on = !state.transaction_open && desc.is_enabled_for(&catalog.catalog_state());
-    if draw_pinned_button(ui, icons, display_caption(label, desc), &desc.id, on) {
-        actions.push(pinned_action(desc));
     }
     false
 }

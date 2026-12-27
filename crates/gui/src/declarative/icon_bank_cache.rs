@@ -63,16 +63,10 @@ fn collect_missing_jobs(preparation: &IconPreparation) -> Vec<RasterJob> {
         2
     };
     let edges = &preparation.edges[..unique];
+    let mode = preparation.identity_mode;
     let mut jobs = Vec::with_capacity(GLYPHS.len() * edges.len());
     for &glyph in GLYPHS {
-        push_missing_glyph_jobs(
-            &mut jobs,
-            glyph,
-            edges,
-            preparation.identity_mode,
-            &ids,
-            &masks,
-        );
+        push_missing_glyph_jobs(&mut jobs, glyph, edges, mode, &ids, &masks);
     }
     jobs
 }

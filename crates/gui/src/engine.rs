@@ -344,18 +344,16 @@ fn validate_request(request: &GuiFrameRequest) -> Result<(), String> {
     validate_logical_inputs(request)?;
     crate::ui_scale::font_raster_scale(request)?;
     request.commands.validate()?;
-    if request
-        .status
-        .as_ref()
-        .is_some_and(|text| text.contains('\0'))
-    {
-        return Err(format!(
-            "GUI status {:?}: expected text without NUL",
-            request.status
-        ));
-    }
+    validate_request_status(request.status.as_deref())?;
     for event in &request.events {
         validate_input(event, request.layout_scale())?;
+    }
+    Ok(())
+}
+
+fn validate_request_status(status: Option<&str>) -> Result<(), String> {
+    if status.is_some_and(|text| text.contains('\0')) {
+        return Err(format!("GUI status {status:?}: expected text without NUL"));
     }
     Ok(())
 }

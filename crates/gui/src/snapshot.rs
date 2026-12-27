@@ -9,15 +9,11 @@ pub(crate) fn capture_frame(
 ) -> Result<GuiFrame, String> {
     let (mut batches, mut remapping) = (Vec::new(), Vec::new());
     for list in draws.draw_lists() {
-        let cap = list
-            .vtx_buffer()
-            .len()
-            .min(usize::from(imgui::DrawIdx::MAX) + 1);
-        remapping.resize(cap, u32::MAX);
+        let max_cap = usize::from(imgui::DrawIdx::MAX) + 1;
+        remapping.resize(list.vtx_buffer().len().min(max_cap), u32::MAX);
         for cmd in list.commands() {
-            if let Some(batch) = capture_command(list, cmd, draws, resources, &mut remapping)? {
-                batches.push(batch);
-            }
+            let batch = capture_command(list, cmd, draws, resources, &mut remapping)?;
+            batches.extend(batch);
         }
     }
     Ok(GuiFrame {
@@ -102,9 +98,9 @@ fn compact_vertices(
         }
         indices.push(*slot);
     }
-    source
-        .iter()
-        .for_each(|&i| remapping[usize::from(i)] = u32::MAX);
+    for &i in source {
+        remapping[usize::from(i)] = u32::MAX;
+    }
     Ok((vertices, indices))
 }
 

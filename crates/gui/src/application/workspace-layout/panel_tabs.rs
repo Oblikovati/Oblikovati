@@ -164,31 +164,20 @@ impl DockPanels {
     }
 
     pub(crate) fn set_open(&mut self, panel: DockPanel, open: bool) {
-        match panel {
-            DockPanel::Model => {
-                self.model_open = open;
-                self.model_dock.set_open(open);
-            }
-            DockPanel::Log => {
-                self.log_open = open;
-                self.log_dock.set_open(open);
-            }
-            DockPanel::RuleLog => {
-                self.rule_log_open = open;
-                self.rule_log_dock.set_open(open);
-            }
-            DockPanel::RuleAutomation => {
-                self.rule_automation_open = open;
-                self.rule_automation_dock.set_open(open);
-            }
-            DockPanel::Favorites => {
-                if open && !self.favorites_open {
-                    self.favorites.reset();
-                }
-                self.favorites_open = open;
-                self.favorites_dock.set_open(open);
-            }
+        if panel == DockPanel::Favorites && open && !self.favorites_open {
+            self.favorites.reset();
         }
+        let (flag, dock) = match panel {
+            DockPanel::Model => (&mut self.model_open, &self.model_dock),
+            DockPanel::Log => (&mut self.log_open, &self.log_dock),
+            DockPanel::RuleLog => (&mut self.rule_log_open, &self.rule_log_dock),
+            DockPanel::RuleAutomation => {
+                (&mut self.rule_automation_open, &self.rule_automation_dock)
+            }
+            DockPanel::Favorites => (&mut self.favorites_open, &self.favorites_dock),
+        };
+        *flag = open;
+        dock.set_open(open);
     }
 
     /// True when any browser dock tab is currently open.

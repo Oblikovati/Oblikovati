@@ -117,24 +117,14 @@ fn draw_timeline(
 
 fn draw_timeline_entries(ui: &Ui, history: &TransactionHistory, actions: &mut Vec<GuiShellAction>) {
     draw_position(ui, history, "Open", 0, actions);
-    for (index, entry) in history
-        .entries
-        .as_deref()
-        .unwrap_or_default()
-        .iter()
-        .enumerate()
-    {
+    let entries = history.entries.as_deref().unwrap_or_default();
+    for (index, entry) in entries.iter().enumerate() {
         let Ok(position) = i64::try_from(index + 1) else {
             break;
         };
         let prefix = if entry.saved { "* " } else { "  " };
-        draw_position(
-            ui,
-            history,
-            &format!("{prefix}{}", entry.label),
-            position,
-            actions,
-        );
+        let label = format!("{prefix}{}", entry.label);
+        draw_position(ui, history, &label, position, actions);
     }
 }
 fn draw_position(
