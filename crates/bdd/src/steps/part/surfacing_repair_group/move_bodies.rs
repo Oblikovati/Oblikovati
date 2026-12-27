@@ -237,7 +237,9 @@ fn click_ok_and_reopen_move1(world: &mut BddWorld) {
 #[then("the ray entry displays 10 mm and the selected X Axis.")]
 fn ray_entry_displays_10mm_and_x_axis(world: &mut BddWorld) {
     open_entry(world, RAY);
+    panel::reveal(world, "Distance Along Axis");
     expect::field_value(world, "Distance Along Axis", "10 mm");
+    panel::reveal(world, AXIS);
     expect::field_value(world, AXIS, "1/1");
 }
 
@@ -255,6 +257,8 @@ fn cylindrical_body_appears_in_changed_position(world: &mut BddWorld) {
 fn reopening_move1_displays_rotation_90deg_y_axis(world: &mut BddWorld) {
     move1_open_for_editing(world);
     open_entry(world, TURN);
+    panel::reveal(world, AXIS);
     expect::field_value(world, AXIS, "1/1");
+    panel::reveal(world, "Rotation Angle");
     expect::field_value(world, "Rotation Angle", "90 deg");
 }

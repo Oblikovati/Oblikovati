@@ -157,8 +157,8 @@ fn smooth_radius_transition_checked_2(world: &mut BddWorld) {
 }
 
 #[when("I choose the corner setback palette icon")]
-fn choose_corner_setback_icon(_world: &mut BddWorld) {
-    expect::not_implemented("the Fillet panel has no corner setbacks (#4425)");
+fn choose_corner_setback_icon(world: &mut BddWorld) {
+    panel::choose(world, "Type", "Corner Setback");
 }
 
 #[then("the panel displays Corner Setbacks")]

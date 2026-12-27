@@ -120,7 +120,7 @@ fn given_four_disjoint_bodies_and_crossing_sketch(world: &mut BddWorld) {
         add_feature_wire(
             world,
             "extrude",
-            json!({ "sketchIndex": sid, "distance": "10 mm", "operation": "newSolid" }),
+            json!({ "sketchIndex": sid, "distance": "10 mm", "operation": "new" }),
         );
     }
     let cut_sketch = create_xy_sketch(world);
@@ -172,7 +172,7 @@ fn given_two_overlapping_solid_bodies(world: &mut BddWorld) {
     add_feature_wire(
         world,
         "extrude",
-        json!({ "sketchIndex": s2, "distance": "20 mm", "operation": "newSolid" }),
+        json!({ "sketchIndex": s2, "distance": "20 mm", "operation": "new" }),
     );
 }
 
@@ -182,10 +182,10 @@ fn when_combine_cut_keep_toolbodies_off(world: &mut BddWorld) {
         world,
         "combine",
         json!({
-            "baseBodyIndex": 0,
-            "toolBodyIndices": [1],
+            "targetIndex": 0,
+            "toolIndices": [1],
             "operation": "cut",
-            "keepToolbodies": false,
+            "keepToolBodies": false,
         }),
     );
 }
@@ -218,12 +218,13 @@ fn when_addin_adds_counterbore_hole(world: &mut BddWorld) {
         "hole",
         json!({
             "faceRef": top.key,
-            "holeType": "counterbore",
+            "type": "counterbore",
             "diameter": "6 mm",
             "depth": "12 mm",
-            "counterboreDiameter": "11 mm",
-            "counterboreDepth": "4 mm",
-            "drillPointAngle": "118 deg",
+            "counterDiameter": "11 mm",
+            "counterDepth": "4 mm",
+            "drillPoint": "angled",
+            "tipAngle": "118 deg",
         }),
     );
 }
@@ -244,10 +245,12 @@ fn when_addin_adds_m8_tapped_hole(world: &mut BddWorld) {
         "hole",
         json!({
             "faceRef": top.key,
-            "holeType": "tapped",
-            "threadDesignation": "M8x1.25",
+            "type": "tapped",
+            "diameter": "6.8 mm",
+            "designation": "M8x1.25",
             "depth": "14 mm",
-            "drillPointAngle": "118 deg",
+            "drillPoint": "angled",
+            "tipAngle": "118 deg",
         }),
     );
 }

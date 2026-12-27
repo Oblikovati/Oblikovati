@@ -112,6 +112,7 @@ fn spotface_remains_selected(world: &mut BddWorld) {
 
 #[then("Extend Start remains checked")]
 fn extend_start_remains_checked(world: &mut BddWorld) {
+    panel::reveal(world, "Extend Start");
     expect::widget_checked(world, &["Extend Start"], true);
 }
 

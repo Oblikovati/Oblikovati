@@ -27,7 +27,8 @@ fn lower_end(world: &BddWorld) -> (usize, PlanarFace) {
         let level = face.offset * face.normal[2];
         face.loop_edges == [1] && (level - LOWER_END_CM).abs() < LEVEL_TOL_CM
     };
-    let faces = (0..body_count(world)).flat_map(|body| {
+    let solids = body_count(world).saturating_sub(work_surface_count(world));
+    let faces = (0..solids).flat_map(|body| {
         let ends = planar_faces(world, body).into_iter();
         ends.map(move |face| (body, face))
     });
@@ -138,7 +139,8 @@ fn clear_heal_and_click_ok(world: &mut BddWorld) {
 #[then("the properties close and the selected face is removed from the displayed model.")]
 fn properties_close_and_face_removed(world: &mut BddWorld) {
     expect::panel_open(world, &[TITLE], false);
-    let ends = (0..body_count(world)).flat_map(|body| planar_faces(world, body));
+    let solids = body_count(world).saturating_sub(work_surface_count(world));
+    let ends = (0..solids).flat_map(|body| planar_faces(world, body));
     let round = ends.filter(|face| face.loop_edges == [1]).count();
     assert_eq!(round, 2, "circular faces of the last solid cylinder");
 }

@@ -159,8 +159,11 @@ fn open_partial_tab(world: &mut BddWorld) {
 
 #[then("a table and a Set Driven Dimension control are shown")]
 fn shows_partial_table_and_driven_dimension(world: &mut BddWorld) {
+    panel::reveal(world, "Distance to Start");
     expect::field_value(world, "Distance to Start", "0 mm");
+    panel::reveal(world, "Partial Length");
     expect::field_value(world, "Partial Length", "10 mm");
+    panel::reveal(world, DRIVEN);
     expect::field_value(world, DRIVEN, "To End");
 }
 

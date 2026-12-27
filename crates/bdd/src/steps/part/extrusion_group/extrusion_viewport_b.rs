@@ -166,13 +166,20 @@ fn given_rectangular_source_in_part_seven(world: &mut BddWorld) {
 }
 
 #[when("Offset from Plane is based on XZ Plane")]
+#[when("the user chooses Offset from Plane based on XZ Plane")]
 fn when_choose_xz_plane_for_offset(world: &mut BddWorld) {
-    click_part_widget(world, "Extrude");
+    crate::steps::part::patterns_work_group::ops::select_refs(world, &["origin/plane/xz"]);
 }
 
 #[when("its offset is set to 50 mm and accepted")]
+#[when("the user sets its offset to 50 mm and accepts")]
 fn when_accept_fifty_millimetre_offset(world: &mut BddWorld) {
-    accept_part_panel(world);
+    crate::steps::part::patterns_work_group::ops::create_work_plane(
+        world,
+        &oblikovati_api::types::WORK_PLANE_OFFSET.0,
+        &["origin/plane/xz"],
+        "50 mm",
+    );
 }
 
 #[then("Work Plane1 is available for a sketch outside the source solid")]

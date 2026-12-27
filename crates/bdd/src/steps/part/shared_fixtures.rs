@@ -158,10 +158,23 @@ pub(super) fn ensure_live_conical_solid(world: &mut BddWorld) {
         return;
     }
     let sid = create_tapered_revolve_sketch(world);
+    let axis_id = world
+        .client()
+        .expect("wire client")
+        .sketch()
+        .add_entity(&AddSketchEntityArgs {
+            sketch_index: sid,
+            kind: "line".into(),
+            points: Some(vec![mm_point([0.0, 0.0]), mm_point([0.0, 48.0])]),
+            construction: true,
+            ..Default::default()
+        })
+        .expect("sketch.add_entity(axis)")
+        .entity_id;
     add_feature_wire(
         world,
         "revolve",
-        json!({ "sketchIndex": sid, "angle": "360 deg", "axis": "y" }),
+        json!({ "sketchIndex": sid, "angle": "360 deg", "axisRef": format!("entity/{axis_id}") }),
     );
     snapshot_primary_body_metrics(world);
 }

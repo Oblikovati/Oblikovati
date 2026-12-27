@@ -2,9 +2,7 @@
 //! Shared black-box Part helpers and deduplicated cross-suite Solid-Model steps (#4305).
 
 use crate::{
-    a11y::{collect_accessible_text, find_widget_by_name},
-    steps::shell::capture_and_verify_vulkan_frame,
-    world::BddWorld,
+    a11y::collect_accessible_text, steps::shell::capture_and_verify_vulkan_frame, world::BddWorld,
 };
 use cucumber::then;
 use oblikovati_api::{
@@ -189,11 +187,7 @@ pub(super) fn assert_text_absent(world: &BddWorld, needle: &str) {
 
 /// Assert an accessible dialog or panel title is no longer present in live AccessKit.
 pub(super) fn assert_panel_closed(world: &BddWorld, title: &str) {
-    let nodes = world.query_widgets().expect("query AccessKit widgets");
-    assert!(
-        find_widget_by_name(&nodes, title).is_none(),
-        "expected panel {title:?} to be closed"
-    );
+    crate::steps::expect::panel_open(world, &[title], false);
 }
 
 /// Add a parametric feature via `features.add` and record its returned feature ID.

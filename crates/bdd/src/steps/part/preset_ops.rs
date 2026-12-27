@@ -25,7 +25,7 @@ const STARTS: [&str; 3] = ["Last Used", "Use Current Preset", NO_PRESET];
 /// The field with the main value of the feature.
 pub(super) fn main_field(command: &str) -> &'static str {
     match command {
-        "Extrude" => "Distance A",
+        "Extrude" => "Distance",
         "Revolve" => "Angle A",
         other => panic!("command {other:?}: expected Extrude or Revolve"),
     }
