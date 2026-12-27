@@ -114,9 +114,19 @@ fn create_native_context(
     window: u64,
     style: std::ffi::c_ulong,
 ) -> Result<NonNull<xlib::_XIC>, String> {
-    let win = window as xlib::Window;
+    let context = raw_create_ic(input, window as xlib::Window, style);
+    NonNull::new(context).ok_or_else(|| {
+        format!("XCreateIC window {window}, style {style}: expected a live input context")
+    })
+}
+
+fn raw_create_ic(
+    input: &NativeInputMethod,
+    win: xlib::Window,
+    style: std::ffi::c_ulong,
+) -> xlib::XIC {
     let nul = std::ptr::null::<std::ffi::c_char>();
-    let context = unsafe {
+    unsafe {
         (input.api.api.XCreateIC)(
             input.method.as_ptr(),
             c"inputStyle".as_ptr(),
@@ -127,10 +137,7 @@ fn create_native_context(
             win,
             nul,
         )
-    };
-    NonNull::new(context).ok_or_else(|| {
-        format!("XCreateIC window {window}, style {style}: expected a live input context")
-    })
+    }
 }
 fn native_input_styles(input: &NativeInputMethod) -> Result<Vec<std::ffi::c_ulong>, String> {
     let styles = queried_style_allocation(input)?;
@@ -140,14 +147,9 @@ fn native_input_styles(input: &NativeInputMethod) -> Result<Vec<std::ffi::c_ulon
 fn queried_style_allocation(input: &NativeInputMethod) -> Result<OwnedInputStyles<'_>, String> {
     let mut pointer = std::ptr::null_mut();
     let nul = std::ptr::null::<std::ffi::c_char>();
-    let rejected = unsafe {
-        (input.api.api.XGetIMValues)(
-            input.method.as_ptr(),
-            c"queryInputStyle".as_ptr(),
-            &mut pointer,
-            nul,
-        )
-    };
+    let key = c"queryInputStyle".as_ptr();
+    let rejected =
+        unsafe { (input.api.api.XGetIMValues)(input.method.as_ptr(), key, &mut pointer, nul) };
     let styles = OwnedInputStyles {
         api: &input.api.api,
         pointer: require_style_pointer(pointer)?,

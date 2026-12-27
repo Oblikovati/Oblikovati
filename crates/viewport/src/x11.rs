@@ -123,27 +123,7 @@ impl NativeWindow {
         window: Handle<XwWindow>,
         extent: [i32; 2],
     ) -> Result<Self, String> {
-        let raw_display = display.get_display_aspect() as *mut xlib::Display;
-        let state_atom =
-            unsafe { (x11.api.XInternAtom)(raw_display, c"_NET_WM_STATE".as_ptr(), 0) };
-        let display_scale = dpi::DisplayScale::watch(&x11.api, &display);
-        let keyboard =
-            keyboard::NativeKeyboard::open(x11.clone(), display.clone(), window.native_handle())?;
-        Ok(Self {
-            keyboard,
-            copied_input: RefCell::new(VecDeque::new()),
-            capture: RefCell::new(None),
-            maximized: Cell::new(false),
-            frame_cursor: Cell::new(0),
-            frame_press: Cell::new([0; 2]),
-            frame_extent: Cell::new(extent),
-            state_atom,
-            display_scale,
-            published_title: TitlePublication::default(),
-            window,
-            display,
-            x11,
-        })
+        Self::assemble_window((x11, display, window, extent))
     }
     fn activate_window(&self) -> Result<(), String> {
         self.configure_events()?;

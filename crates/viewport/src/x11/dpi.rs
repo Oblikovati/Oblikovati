@@ -99,23 +99,30 @@ impl DisplayScale {
         // Keep the manager window stable while finding, watching, and reading it.
         // SAFETY: this connection is live and the grab is released before returning.
         unsafe { (api.XGrabServer)(display) };
-        let owner = unsafe { (api.XGetSelectionOwner)(display, self.settings_selection) };
-        let previous = self.settings_owner.replace(owner);
-        let dpi = (owner != 0)
-            .then(|| {
-                if owner != previous {
-                    watch_window(api, display, owner);
-                }
-                let prop = self.settings_property;
-                read_property(api, display, owner, prop, prop, xsettings::dpi)
-            })
-            .flatten();
+        let dpi = self.read_grabbed_settings_dpi(api, display);
         // SAFETY: release this connection's server grab and send the release promptly.
         unsafe {
             (api.XUngrabServer)(display);
             (api.XFlush)(display);
         }
         dpi
+    }
+
+    fn read_grabbed_settings_dpi(
+        &self,
+        api: &xlib::Xlib,
+        display: *mut xlib::Display,
+    ) -> Option<f32> {
+        let owner = unsafe { (api.XGetSelectionOwner)(display, self.settings_selection) };
+        let previous = self.settings_owner.replace(owner);
+        if owner == 0 {
+            return None;
+        }
+        if owner != previous {
+            watch_window(api, display, owner);
+        }
+        let prop = self.settings_property;
+        read_property(api, display, owner, prop, prop, xsettings::dpi)
     }
 }
 
@@ -162,6 +169,19 @@ struct RawProperty {
     data: *mut u8,
 }
 
+impl RawProperty {
+    fn empty() -> Self {
+        Self {
+            status: 0,
+            kind: 0,
+            format: 0,
+            count: 0,
+            remaining: 0,
+            data: ptr::null_mut(),
+        }
+    }
+}
+
 fn fetch_raw_property(
     api: &xlib::Xlib,
     display: *mut xlib::Display,
@@ -169,33 +189,35 @@ fn fetch_raw_property(
     property: xlib::Atom,
     expected_type: xlib::Atom,
 ) -> Option<RawProperty> {
-    let (mut kind, mut format, mut count, mut remaining) = (0, 0, 0, 0);
-    let mut data = ptr::null_mut();
+    let mut raw = RawProperty::empty();
+    let mut count = 0;
+    let target = (display, window, property, expected_type);
+    raw.status = query_x_property(api, target, (&mut raw, &mut count));
+    raw.count = count as usize;
+    (!raw.data.is_null()).then_some(raw)
+}
+
+type PropertyTarget = (*mut xlib::Display, xlib::Window, xlib::Atom, xlib::Atom);
+type PropertyOut<'a> = (&'a mut RawProperty, &'a mut std::ffi::c_ulong);
+
+fn query_x_property(api: &xlib::Xlib, t: PropertyTarget, out: PropertyOut<'_>) -> i32 {
     // SAFETY: output slots are writable and the caller keeps the display and window live.
-    let status = unsafe {
+    unsafe {
         (api.XGetWindowProperty)(
-            display,
-            window,
-            property,
+            t.0,
+            t.1,
+            t.2,
             0,
             MAX_RESOURCE_WORDS,
             0,
-            expected_type,
-            &mut kind,
-            &mut format,
-            &mut count,
-            &mut remaining,
-            &mut data,
+            t.3,
+            &mut out.0.kind,
+            &mut out.0.format,
+            out.1,
+            &mut out.0.remaining,
+            &mut out.0.data,
         )
-    };
-    (!data.is_null()).then_some(RawProperty {
-        status,
-        kind,
-        format,
-        count: count as usize,
-        remaining,
-        data,
-    })
+    }
 }
 
 fn resource_dpi(resource: &str) -> Option<f32> {

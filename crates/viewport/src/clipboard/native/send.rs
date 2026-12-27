@@ -98,13 +98,24 @@ impl SelectionEndpoint {
             return Ok(false);
         }
         let length = snapshot.incremental_length()?;
-        let deadline = self.operation_deadline()?;
-        let text = OutboundText {
+        let text = self.new_outbound_text(target, snapshot)?;
+        self.write_incr_header(window, property, length)?;
+        self.outbound.borrow_mut().texts.insert(key, text);
+        Ok(true)
+    }
+    fn new_outbound_text(
+        &self,
+        target: Atom,
+        snapshot: SelectionBytes,
+    ) -> Result<OutboundText, String> {
+        Ok(OutboundText {
             target,
             snapshot,
             offset: 0,
-            deadline,
-        };
+            deadline: self.operation_deadline()?,
+        })
+    }
+    fn write_incr_header(&self, window: Window, property: Atom, length: u32) -> Result<(), String> {
         self.retain_requestor_mask(window)?;
         if let Err(cause) = self.write_words(window, property, self.atoms.incr, &[length]) {
             return Err(combine_send_failure(
@@ -112,8 +123,7 @@ impl SelectionEndpoint {
                 self.release_requestor_mask(window),
             ));
         }
-        self.outbound.borrow_mut().texts.insert(key, text);
-        Ok(true)
+        Ok(())
     }
     fn retain_requestor_mask(&self, window: Window) -> Result<(), String> {
         if let Some(mask) = self.outbound.borrow_mut().masks.get_mut(&window) {

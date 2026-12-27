@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! ICCCM and EWMH requests for an application-owned window frame.
-use super::NativeWindow;
+use super::{
+    AspectDisplayConnection, Cell, Handle, NativeWindow, NativeX11, Rc, RefCell, TitlePublication,
+    VecDeque, XwWindow, dpi, keyboard, xlib,
+};
 use crate::ViewportWindowAction;
 use martensite_tkservice::aspect::AspectWindow;
 use x11rb::connection::Connection;
@@ -93,17 +96,12 @@ impl NativeWindow {
         let (connection, screen) = self.frame_connection()?;
         let window = self.window.native_handle() as u32;
         let root = connection.setup().roots[screen].root;
-        let position = connection
-            .translate_coordinates(window, root, 0, 0)
-            .map_err(|error| error.to_string())?
-            .reply()
-            .map_err(|error| error.to_string())?;
+        let [x, y] = query_window_origin(&connection, window, root)?;
         let geometry = connection
             .get_geometry(window)
             .map_err(|error| error.to_string())?
             .reply()
             .map_err(|error| error.to_string())?;
-        let [x, y] = [i32::from(position.dst_x), i32::from(position.dst_y)];
         Ok([
             x,
             y,
@@ -166,17 +164,26 @@ fn toggle_maximize(connection: &RustConnection, root: u32, window: u32) -> Resul
 const RESIZE_BORDER: i32 = 6;
 /// `_NET_WM_MOVERESIZE_MOVE`: the drag moves the window and does not change its size.
 const MOVE: u32 = 8;
+fn query_window_origin(
+    connection: &RustConnection,
+    window: u32,
+    root: u32,
+) -> Result<[i32; 2], String> {
+    let position = connection
+        .translate_coordinates(window, root, 0, 0)
+        .map_err(|error| error.to_string())?
+        .reply()
+        .map_err(|error| error.to_string())?;
+    Ok([i32::from(position.dst_x), i32::from(position.dst_y)])
+}
+
 fn resize_edge([x, y]: [i32; 2], [width, height]: [i32; 2]) -> Option<(u32, u32)> {
     if x < 0 || y < 0 || x >= width || y >= height {
         return None;
     }
-    let edges = (
-        x < RESIZE_BORDER,
-        x >= width - RESIZE_BORDER,
-        y < RESIZE_BORDER,
-        y >= height - RESIZE_BORDER,
-    );
-    match edges {
+    let (l, r) = (x < RESIZE_BORDER, x >= width - RESIZE_BORDER);
+    let (t, b) = (y < RESIZE_BORDER, y >= height - RESIZE_BORDER);
+    match (l, r, t, b) {
         (true, _, true, _) => Some((0, 134)),
         (_, true, true, _) => Some((2, 136)),
         (_, true, _, true) => Some((4, 14)),
@@ -188,7 +195,51 @@ fn resize_edge([x, y]: [i32; 2], [width, height]: [i32; 2]) -> Option<(u32, u32)
         _ => None,
     }
 }
+type X11BaseParts = (
+    Rc<NativeX11>,
+    Handle<AspectDisplayConnection>,
+    Handle<XwWindow>,
+    [i32; 2],
+);
+type X11StateParts = (xlib::Atom, dpi::DisplayScale, keyboard::NativeKeyboard);
+
+fn open_x11_state(
+    x11: &Rc<NativeX11>,
+    display: &Handle<AspectDisplayConnection>,
+    window: &Handle<XwWindow>,
+) -> Result<X11StateParts, String> {
+    let raw_display = display.get_display_aspect() as *mut xlib::Display;
+    let state_atom = unsafe { (x11.api.XInternAtom)(raw_display, c"_NET_WM_STATE".as_ptr(), 0) };
+    let display_scale = dpi::DisplayScale::watch(&x11.api, display);
+    let keyboard =
+        keyboard::NativeKeyboard::open(x11.clone(), display.clone(), window.native_handle())?;
+    Ok((state_atom, display_scale, keyboard))
+}
+
 impl NativeWindow {
+    pub(super) fn assemble_window(base: X11BaseParts) -> Result<Self, String> {
+        let state = open_x11_state(&base.0, &base.1, &base.2)?;
+        Ok(Self::from_parts(base, state))
+    }
+
+    fn from_parts(base: X11BaseParts, state: X11StateParts) -> Self {
+        Self {
+            keyboard: state.2,
+            copied_input: RefCell::new(VecDeque::new()),
+            capture: RefCell::new(None),
+            maximized: Cell::new(false),
+            frame_cursor: Cell::new(0),
+            frame_press: Cell::new([0; 2]),
+            frame_extent: Cell::new(base.3),
+            state_atom: state.0,
+            display_scale: state.1,
+            published_title: TitlePublication::default(),
+            window: base.2,
+            display: base.1,
+            x11: base.0,
+        }
+    }
+
     pub(super) fn handle_frame_pointer(&self, event: x11_dl::xlib::XEvent) -> Result<bool, String> {
         let Some((position, button)) = self.frame_pointer_event(event) else {
             return Ok(false);

@@ -53,9 +53,14 @@ impl SeatInput {
         queue: &QueueHandle<WindowState>,
         compositor: CompositorState,
     ) -> Result<Self, String> {
-        Ok(Self {
-            seats: SeatState::new(globals, queue),
-            shm: Shm::bind(globals, queue).map_err(wayland_error)?,
+        let seats = SeatState::new(globals, queue);
+        let shm = Shm::bind(globals, queue).map_err(wayland_error)?;
+        Ok(Self::from_parts(seats, shm, compositor))
+    }
+    fn from_parts(seats: SeatState, shm: Shm, compositor: CompositorState) -> Self {
+        Self {
+            seats,
+            shm,
             compositor,
             keyboard: None,
             pointer: None,
@@ -68,7 +73,7 @@ impl SeatInput {
             pointer_press: None,
             last_serial: None,
             keyboard_issue: None,
-        })
+        }
     }
     pub(super) fn next_repeat(&self) -> Option<Duration> {
         self.repeating
@@ -80,6 +85,18 @@ impl SeatInput {
 impl WindowState {
     fn key_event(&mut self, event: &KeyEvent, pressed: bool) {
         let modifiers = self.input.modifiers;
+        self.send_physical_key(event, pressed, modifiers);
+        if pressed
+            && !modifiers.control
+            && !modifiers.super_key
+            && let Some(text) = event.utf8.as_deref()
+        {
+            self.send_text(text);
+            self.begin_text_repeat(event.raw_code, text);
+        }
+    }
+
+    fn send_physical_key(&mut self, event: &KeyEvent, pressed: bool, modifiers: ViewportModifiers) {
         if let Some(key) = evdev::key(event.raw_code) {
             let layout_key = crate::x11::layout::named_layout_key(key, event.keysym.raw().into());
             self.send_input(ViewportInput::PhysicalKey {
@@ -89,14 +106,6 @@ impl WindowState {
                 pressed,
                 modifiers,
             });
-        }
-        if pressed
-            && !modifiers.control
-            && !modifiers.super_key
-            && let Some(text) = event.utf8.as_deref()
-        {
-            self.send_text(text);
-            self.begin_text_repeat(event.raw_code, text);
         }
     }
 

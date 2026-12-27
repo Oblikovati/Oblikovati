@@ -44,12 +44,14 @@ impl SelectionEndpoint {
                 notification.property
             ));
         }
-        let limit = if target == self.atoms.targets {
+        self.read_property(requestor, self.property_budget(target))
+    }
+    fn property_budget(&self, target: Atom) -> usize {
+        if target == self.atoms.targets {
             self.options.target_limit * 4
         } else {
             self.options.byte_limit.max(4)
-        };
-        self.read_property(requestor, limit)
+        }
     }
     fn await_conversion(
         &self,
@@ -63,14 +65,27 @@ impl SelectionEndpoint {
                 properties::wait_selection(&self.connection, deadline)?;
                 continue;
             };
-            if let Event::SelectionNotify(note) = &event
-                && note.requestor == requestor
-                && note.selection == self.atoms.clipboard
-                && note.target == target
-            {
-                return Ok(*note);
+            if let Some(note) = self.matching_notify(&event, requestor, target) {
+                return Ok(note);
             }
             self.service_event(event)?;
+        }
+    }
+    fn matching_notify(
+        &self,
+        event: &Event,
+        requestor: Window,
+        target: Atom,
+    ) -> Option<SelectionNotifyEvent> {
+        match event {
+            Event::SelectionNotify(note)
+                if note.requestor == requestor
+                    && note.selection == self.atoms.clipboard
+                    && note.target == target =>
+            {
+                Some(*note)
+            }
+            _ => None,
         }
     }
     fn read_property(&self, requestor: Window, limit: usize) -> Result<GetPropertyReply, String> {
@@ -139,25 +154,29 @@ pub(super) fn require_live_deadline(deadline: Instant) -> Result<(), String> {
     Ok(())
 }
 fn classify_text_target(property: &GetPropertyReply, utf8: Atom) -> Result<TextEncoding, String> {
+    let targets = decode_target_atoms(property)?;
+    if targets.contains(&utf8) {
+        Ok(TextEncoding::Utf8)
+    } else if targets.contains(&AtomEnum::STRING.into()) {
+        Ok(TextEncoding::Latin1)
+    } else {
+        Err(format!(
+            "clipboard targets {targets:?}: expected UTF8_STRING or STRING text"
+        ))
+    }
+}
+
+fn decode_target_atoms(property: &GetPropertyReply) -> Result<Vec<u32>, String> {
     if property.type_ != u32::from(AtomEnum::ATOM) || property.format != 32 {
         return Err(format!(
             "clipboard TARGETS type {}, format {}: expected ATOM/32",
             property.type_, property.format
         ));
     }
-    let targets: Vec<u32> = property
+    Ok(property
         .value32()
         .ok_or("clipboard TARGETS: expected complete atom words")?
-        .collect();
-    if targets.contains(&utf8) {
-        return Ok(TextEncoding::Utf8);
-    }
-    if targets.contains(&AtomEnum::STRING.into()) {
-        return Ok(TextEncoding::Latin1);
-    }
-    Err(format!(
-        "clipboard targets {targets:?}: expected UTF8_STRING or STRING text"
-    ))
+        .collect())
 }
 fn require_text_property(target: Atom, property: &GetPropertyReply) -> Result<(), String> {
     if property.type_ != target || property.format != 8 {
