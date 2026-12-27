@@ -39,30 +39,45 @@ pub(crate) fn wire_add(
     v: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let args: DirectEdit = contract_args(v, featureargs::KIND_DIRECT_EDIT)?;
-    let name = args.operation.trim();
-    let unused = VALUES.iter().filter(|(_, users)| !users.contains(&name));
-    let unused: Vec<_> = unused.map(|(key, _)| *key).collect();
-    require_unused(v, &unused, &format!("directEdit {name}"))?;
+    check_unused_direct_edit_args(v, args.operation.trim())?;
     let (body, faces) = target(doc, eval, v, &args)?;
-    let kind = match name {
-        "move" => move_by(doc, v, args, faces)?,
-        "rotate" => rotate(doc, v, args)?,
-        "delete" => DirectEditOperationKind::Delete { faces },
-        "scale" => scale(args)?,
-        other => {
-            let subject = format!("directEdit operation {other:?}");
-            return Err(wire_err(
-                subject,
-                "move, rotate, delete, or scale; a push of one face (size) is not available",
-            ));
-        }
+    let kind = operation_kind(doc, v, args, faces)?;
+    let op = DirectEditOperation {
+        name: format!("{}1", kind.mode().label()),
+        kind,
     };
-    let name = format!("{}1", kind.mode().label());
-    let operation = DirectEditOperation { name, kind };
-    let def = DirectEditDefinition::new(body, vec![operation]);
-    let def = def.map_err(|cause| wire_err("directEdit", cause))?;
-    let def = PartFeatureDefinition::DirectEdit(Box::new(def));
-    Ok((json_name(v, "Direct"), def))
+    let def = DirectEditDefinition::new(body, vec![op]).map_err(|c| wire_err("directEdit", c))?;
+    Ok((
+        json_name(v, "Direct"),
+        PartFeatureDefinition::DirectEdit(Box::new(def)),
+    ))
+}
+
+fn check_unused_direct_edit_args(v: &Value, name: &str) -> Result<(), DomainError> {
+    let unused: Vec<_> = VALUES
+        .iter()
+        .filter(|(_, users)| !users.contains(&name))
+        .map(|(key, _)| *key)
+        .collect();
+    require_unused(v, &unused, &format!("directEdit {name}"))
+}
+
+fn operation_kind(
+    doc: &PartDocument,
+    v: &Value,
+    args: DirectEdit,
+    faces: Faces,
+) -> Result<DirectEditOperationKind, DomainError> {
+    match args.operation.trim() {
+        "move" => move_by(doc, v, args, faces),
+        "rotate" => rotate(doc, v, args),
+        "delete" => Ok(DirectEditOperationKind::Delete { faces }),
+        "scale" => scale(args),
+        other => Err(wire_err(
+            format!("directEdit operation {other:?}"),
+            "move, rotate, delete, or scale; a push of one face (size) is not available",
+        )),
+    }
 }
 
 fn target(
@@ -74,22 +89,15 @@ fn target(
     let faces = decode_wire_refs(args.face_refs.as_deref(), "directEdit faceRefs")?;
     let mode = args.operation.trim();
     let subject = format!("directEdit {mode} with {} faces", faces.len());
-    let takes_faces = matches!(mode, "delete" | "move");
-    match (takes_faces, faces.is_empty()) {
+    match (matches!(mode, "delete" | "move"), faces.is_empty()) {
         (true, true) if mode == "delete" => Err(wire_err(subject, "at least one face")),
-        (true, false) => {
-            let picked = face_selection(&eval.evaluate(doc)?, faces, None, "directEdit")?;
-            Ok((picked.body, picked.keys))
-        }
-        (_, true) => {
-            let body = resolve_solid_target_body(doc, eval, v, "directEdit body")?;
-            Ok((body, faces))
-        }
-        (false, false) => {
-            let expected =
-                "no faces; the engine changes the whole body, and only move and delete use faces";
-            Err(wire_err(subject, expected))
-        }
+        (true, false) => face_selection(&eval.evaluate(doc)?, faces, None, "directEdit")
+            .map(|p| (p.body, p.keys)),
+        (_, true) => resolve_solid_target_body(doc, eval, v, "directEdit body").map(|b| (b, faces)),
+        (false, false) => Err(wire_err(
+            subject,
+            "no faces; the engine changes the whole body, and only move and delete use faces",
+        )),
     }
 }
 
@@ -99,26 +107,31 @@ fn move_by(
     args: DirectEdit,
     faces: Faces,
 ) -> Result<DirectEditOperationKind, DomainError> {
-    let translation = match vector_arg(args.translation, "directEdit translation")? {
-        Some(translation) => {
-            require_unused(v, &["direction", "distance"], "directEdit translation:")?;
-            translation
-        }
-        None => {
-            let direction = unit(args.direction, "directEdit direction")?;
-            let distance = distance(doc, v)?;
-            direction.map(|part| part * distance)
-        }
-    };
-    let filter = match faces.is_empty() {
-        true => DirectEditSelectionFilter::Solids,
-        false => DirectEditSelectionFilter::Faces,
+    let translation = move_translation(doc, v, args)?;
+    let filter = if faces.is_empty() {
+        DirectEditSelectionFilter::Solids
+    } else {
+        DirectEditSelectionFilter::Faces
     };
     Ok(DirectEditOperationKind::Move {
         filter,
         faces,
         translation,
     })
+}
+
+fn move_translation(
+    doc: &PartDocument,
+    v: &Value,
+    args: DirectEdit,
+) -> Result<[f64; 3], DomainError> {
+    if let Some(translation) = vector_arg(args.translation, "directEdit translation")? {
+        require_unused(v, &["direction", "distance"], "directEdit translation:")?;
+        return Ok(translation);
+    }
+    let direction = unit(args.direction, "directEdit direction")?;
+    let dist = distance(doc, v)?;
+    Ok(direction.map(|part| part * dist))
 }
 
 fn distance(doc: &PartDocument, v: &Value) -> Result<f64, DomainError> {

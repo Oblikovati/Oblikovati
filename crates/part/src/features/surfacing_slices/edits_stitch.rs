@@ -28,21 +28,27 @@ pub(super) fn stitch_edit(
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
     let PartFeatureDefinition::Stitch(s) = current else {
-        let msg = format!("Stitch, got {:?}", current.kind());
-        return Err(wire_err("stitch.edit", msg));
+        return Err(wire_err(
+            "stitch.edit",
+            format!("Stitch, got {:?}", current.kind()),
+        ));
     };
     let mut recipe = s.recipe();
     let edited_id = crate::feature::FeatureId(req.id);
     let changed = apply_stitch_scalar(&mut recipe, req)?
         | apply_stitch_args(doc, eval, s, edited_id, &mut recipe, req.args.0.as_ref())?;
     if !changed {
-        let msg = format!(
-            "scalar or args (tolerance, maintainAsSurface, targetBodyKeys), got scalars={:?}, args={:?}",
-            req.scalars, req.args.0
-        );
-        return Err(wire_err("stitch.edit", msg));
+        return Err(no_stitch_edit_error(req));
     }
     build_stitch_definition(recipe, edited_id)
+}
+
+fn no_stitch_edit_error(req: &EditFeatureArgs) -> DomainError {
+    let msg = format!(
+        "scalar or args (tolerance, maintainAsSurface, targetBodyKeys), got scalars={:?}, args={:?}",
+        req.scalars, req.args.0
+    );
+    wire_err("stitch.edit", msg)
 }
 
 fn build_stitch_definition(
@@ -116,17 +122,22 @@ fn apply_stitch_args_obj(
     if let Some(f) = obj.get("maintainAsSurface") {
         recipe.maintain_as_surface = parse_stitch_bool(f)?;
     }
-    let bodies = match (obj.get("targetBodyKeys"), obj.get("surfaces")) {
-        (Some(keys), Some(surfaces)) => {
-            let msg = format!("targetBodyKeys or surfaces, got both {keys} and {surfaces}");
-            return Err(wire_err("stitch.edit", msg));
-        }
-        (keys, surfaces) => keys.or(surfaces),
-    };
-    if let Some(raw) = bodies {
+    if let Some(raw) = extract_stitch_bodies_arg(obj)? {
         recipe.surfaces = parse_stitch_surfaces(doc, eval, current, edited_id, raw)?;
     }
     Ok(())
+}
+
+fn extract_stitch_bodies_arg(
+    obj: &serde_json::Map<String, Value>,
+) -> Result<Option<&Value>, DomainError> {
+    match (obj.get("targetBodyKeys"), obj.get("surfaces")) {
+        (Some(keys), Some(surfaces)) => Err(wire_err(
+            "stitch.edit",
+            format!("targetBodyKeys or surfaces, got both {keys} and {surfaces}"),
+        )),
+        (keys, surfaces) => Ok(keys.or(surfaces)),
+    }
 }
 
 fn parse_stitch_bool(val: &Value) -> Result<bool, DomainError> {
@@ -166,12 +177,16 @@ fn validate_stitch_body_selector(
         return Ok(());
     };
     if id == edited_id.0 {
-        let msg = format!("non-self surface body, got {raw:?}");
-        return Err(wire_err("stitch.surfaces", msg));
+        return Err(wire_err(
+            "stitch.surfaces",
+            format!("non-self surface body, got {raw:?}"),
+        ));
     }
     if has_multiple_outputs(evaluated, current, id) {
-        let msg = format!("distinct hex keys for multi-output producer, got {raw:?}");
-        return Err(wire_err("stitch.surfaces", msg));
+        return Err(wire_err(
+            "stitch.surfaces",
+            format!("distinct hex keys for multi-output producer, got {raw:?}"),
+        ));
     }
     Ok(())
 }

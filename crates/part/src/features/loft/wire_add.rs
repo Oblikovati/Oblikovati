@@ -56,33 +56,46 @@ pub(crate) fn wire_add(
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let args: Loft = contract_args(v, featureargs::KIND_LOFT)?;
     require_unused(v, NOT_AVAILABLE, "loft")?;
-    let rails = args
-        .rails
+    let recipe = build_loft_recipe(doc, v, &args)?;
+    let def = SketchLoftDefinition::from_recipe(recipe).map_err(|cause| wire_err("loft", cause))?;
+    Ok((
+        json_name(v, "Loft"),
+        PartFeatureDefinition::SketchLoft(Box::new(def)),
+    ))
+}
+
+fn build_loft_recipe(
+    doc: &PartDocument,
+    v: &Value,
+    args: &Loft,
+) -> Result<SketchLoftRecipe, DomainError> {
+    let rails = parse_guide_rails(doc, args.rails.as_deref().unwrap_or_default())?;
+    let center = args
+        .centerline
         .as_deref()
-        .unwrap_or_default()
-        .iter()
-        .map(|rail| guide_rail(doc, rail))
-        .collect::<Result<Vec<_>, _>>()?;
-    let recipe = SketchLoftRecipe {
+        .map(|r| center_line(doc, r))
+        .transpose()?;
+    let takeoff = args
+        .first
+        .as_deref()
+        .map(|e| takeoff(doc, e))
+        .transpose()?
+        .flatten();
+    Ok(SketchLoftRecipe {
         sections: sections(doc, v, !rails.is_empty())?,
         output: output(&args.operation)?,
-        center_line: args
-            .centerline
-            .as_deref()
-            .map(|rail| center_line(doc, rail))
-            .transpose()?,
+        center_line: center,
         placed: placed_section(args.area_graph.as_deref().unwrap_or_default())?,
-        takeoff: args
-            .first
-            .as_deref()
-            .map(|end| takeoff(doc, end))
-            .transpose()?
-            .flatten(),
+        takeoff,
         rails,
-    };
-    let def = SketchLoftDefinition::from_recipe(recipe).map_err(|cause| wire_err("loft", cause))?;
-    let def = PartFeatureDefinition::SketchLoft(Box::new(def));
-    Ok((json_name(v, "Loft"), def))
+    })
+}
+
+fn parse_guide_rails(
+    doc: &PartDocument,
+    rails: &[LoftRail],
+) -> Result<Vec<SketchLoftRail>, DomainError> {
+    rails.iter().map(|rail| guide_rail(doc, rail)).collect()
 }
 
 fn sections(
@@ -104,13 +117,20 @@ fn sections(
         .iter()
         .map(|item| profile(doc, item))
         .collect::<Result<_, _>>()?;
-    if !has_rails
-        && let [first, last] = profiles.as_slice()
-        && let (Some(first), Some(last)) = (circle_of(doc, first), circle_of(doc, last))
-    {
-        return Ok(SketchLoftSections::Circles([first, last]));
+    if !has_rails && let Some(circles) = two_circle_sections(doc, &profiles) {
+        return Ok(SketchLoftSections::Circles(circles));
     }
     Ok(SketchLoftSections::Profiles(profiles))
+}
+
+fn two_circle_sections(
+    doc: &PartDocument,
+    profiles: &[SketchLoftProfile],
+) -> Option<[SketchLoftSection; 2]> {
+    let [first, last] = profiles else {
+        return None;
+    };
+    Some([circle_of(doc, first)?, circle_of(doc, last)?])
 }
 
 fn profile(doc: &PartDocument, v: &Value) -> Result<SketchLoftProfile, DomainError> {
@@ -175,11 +195,6 @@ fn output(operation: &str) -> Result<SketchLoftOutput, DomainError> {
 }
 
 fn center_line(doc: &PartDocument, rail: &LoftRail) -> Result<SketchLoftCenterLine, DomainError> {
-    let refuse = || {
-        let (sketch, path) = (rail.path_sketch_index, rail.path_index);
-        let subject = format!("loft centerline sketch {sketch}, path {path}");
-        wire_err(subject, "one straight sketch line")
-    };
     if rail
         .points
         .as_ref()
@@ -187,16 +202,29 @@ fn center_line(doc: &PartDocument, rail: &LoftRail) -> Result<SketchLoftCenterLi
     {
         return Err(wire_err("loft centerline points", "a path of a sketch"));
     }
-    let sketch = u64::try_from(rail.path_sketch_index).map_err(|_| refuse())?;
-    let sketch = sketch_at_index(doc, sketch)?;
+    let refuse = || {
+        let subject = format!(
+            "loft centerline sketch {}, path {}",
+            rail.path_sketch_index, rail.path_index
+        );
+        wire_err(subject, "one straight sketch line")
+    };
+    let sketch = sketch_at_index(
+        doc,
+        u64::try_from(rail.path_sketch_index).map_err(|_| refuse())?,
+    )?;
     let placed = doc.sketches().get(sketch).map_err(|_| refuse())?;
     let path = usize::try_from(rail.path_index).map_err(|_| refuse())?;
-    let paths = planar_sweep_paths(placed.geometry());
-    let line = match paths.get(path).map(Vec::as_slice) {
-        Some([only]) if placed.geometry().line(only.curve).is_ok() => only.curve,
-        _ => return Err(refuse()),
-    };
+    let line = single_line_in_path(placed.geometry(), path).ok_or_else(refuse)?;
     Ok(SketchLoftCenterLine { sketch, line })
+}
+
+fn single_line_in_path(geom: &crate::sketch::Sketch2D, path: usize) -> Option<SketchEntityId> {
+    let paths = planar_sweep_paths(geom);
+    match paths.get(path).map(Vec::as_slice) {
+        Some([only]) if geom.line(only.curve).is_ok() => Some(only.curve),
+        _ => None,
+    }
 }
 
 fn guide_rail(doc: &PartDocument, rail: &LoftRail) -> Result<SketchLoftRail, DomainError> {

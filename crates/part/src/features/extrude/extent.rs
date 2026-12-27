@@ -184,22 +184,30 @@ impl ExtentRequest<'_> {
     ) -> Result<SketchPrismDefinition, DomainError> {
         let zero = DatumLength::Constant(0.0);
         let depth = self.length("distance")?;
-        let (sketch, selection) = (profile.sketch, profile.selection);
-        let prism = SketchPrismDefinition::new(sketch, selection, [zero, zero, depth]);
-        let prism = prism.map_err(refused)?;
-        let placed = match self.has("secondDistance") {
-            true if self.has("direction") && direction != SketchPrismDirection::Positive => {
-                let got = format!("{SUBJECT} direction {direction:?} with secondDistance");
-                return Err(wire_err(
-                    got,
-                    "positive; the second distance is the other side",
-                ));
-            }
-            true => prism.with_second_depth(self.length("secondDistance")?),
-            false => prism.with_direction(direction),
-        };
-        placed
-            .and_then(|prism| tapered(prism, profile.tapers))
+        let prism =
+            SketchPrismDefinition::new(profile.sketch, profile.selection, [zero, zero, depth])
+                .map_err(refused)?;
+        let placed = self.apply_numeric_direction(prism, direction)?;
+        tapered(placed, profile.tapers).map_err(refused)
+    }
+
+    fn apply_numeric_direction(
+        &self,
+        prism: SketchPrismDefinition,
+        direction: SketchPrismDirection,
+    ) -> Result<SketchPrismDefinition, DomainError> {
+        if !self.has("secondDistance") {
+            return prism.with_direction(direction).map_err(refused);
+        }
+        if self.has("direction") && direction != SketchPrismDirection::Positive {
+            let got = format!("{SUBJECT} direction {direction:?} with secondDistance");
+            return Err(wire_err(
+                got,
+                "positive; the second distance is the other side",
+            ));
+        }
+        prism
+            .with_second_depth(self.length("secondDistance")?)
             .map_err(refused)
     }
 
@@ -292,21 +300,31 @@ impl ExtentRequest<'_> {
             "" | "distance" | "blind" => Ok(ExtrudeEndCondition::Blind {
                 distance: self.length(side.distance)?,
             }),
-            "through-all" => self
-                .require_body_operation(&word)
-                .map(|()| ExtrudeEndCondition::ThroughAll),
+            "through-all" => self.through_all_condition(&word),
             "to-next" | "up-to-next" => Ok(ExtrudeEndCondition::UpToNext),
-            "to-face" | "to" | "to-surface" | "up-to-surface" => {
-                let target = self.plane(side.face, side.face_geom)?;
-                Ok(ExtrudeEndCondition::UpToSurface { target })
-            }
+            "to-face" | "to" | "to-surface" | "up-to-surface" => self.surface_condition(side),
             "offset-from-surface" => self.offset_condition(side),
-            "to-vertex" | "up-to-vertex" => Ok(ExtrudeEndCondition::UpToVertex {
-                point: self.point(side.vertex)?,
-            }),
+            "to-vertex" | "up-to-vertex" => self.vertex_condition(side),
             "to-body" | "up-to-body" => self.body_condition(side),
             _ => Err(unknown_extent(side.extent, &word)),
         }
+    }
+
+    fn through_all_condition(&self, word: &str) -> Result<ExtrudeEndCondition, DomainError> {
+        self.require_body_operation(word)?;
+        Ok(ExtrudeEndCondition::ThroughAll)
+    }
+
+    fn surface_condition(&mut self, side: &Side) -> Result<ExtrudeEndCondition, DomainError> {
+        Ok(ExtrudeEndCondition::UpToSurface {
+            target: self.plane(side.face, side.face_geom)?,
+        })
+    }
+
+    fn vertex_condition(&self, side: &Side) -> Result<ExtrudeEndCondition, DomainError> {
+        Ok(ExtrudeEndCondition::UpToVertex {
+            point: self.point(side.vertex)?,
+        })
     }
 
     fn offset_condition(&mut self, side: &Side) -> Result<ExtrudeEndCondition, DomainError> {
@@ -354,25 +372,31 @@ impl ExtentRequest<'_> {
     fn plane(&mut self, key: &str, geometry: &str) -> Result<WorkPlaneReference, DomainError> {
         let label = format!("{SUBJECT} {geometry}");
         if let Some(raw) = self.args.get(geometry).filter(|raw| !raw.is_null()) {
-            let selector: GeomFaceSel = serde_json::from_value(raw.clone())
-                .map_err(|cause| wire_err(format!("{label} {raw}"), cause))?;
-            let face = face_at(&self.eval.evaluate(self.doc)?, &selector, &label)?;
-            return face_plane(face, &label);
+            return self.plane_from_geometry(raw, &label);
         }
-        let name = self
-            .args
-            .get(key)
-            .and_then(Value::as_str)
-            .unwrap_or("")
-            .trim();
+        let name = self.args[key].as_str().unwrap_or("").trim();
         if name.is_empty() {
-            let expected = format!("a face or a plane in {key} or {geometry}");
-            return Err(wire_err(SUBJECT, expected));
+            return Err(wire_err(
+                SUBJECT,
+                format!("a face or a plane in {key} or {geometry}"),
+            ));
         }
-        match name.contains(['/', ':']) {
-            true => plane_ref(name),
-            false => face_plane(decode_wire_ref(name, key)?, key),
+        if name.contains(['/', ':']) {
+            plane_ref(name)
+        } else {
+            face_plane(decode_wire_ref(name, key)?, key)
         }
+    }
+
+    fn plane_from_geometry(
+        &mut self,
+        raw: &Value,
+        label: &str,
+    ) -> Result<WorkPlaneReference, DomainError> {
+        let selector: GeomFaceSel = serde_json::from_value(raw.clone())
+            .map_err(|cause| wire_err(format!("{label} {raw}"), cause))?;
+        let face = face_at(&self.eval.evaluate(self.doc)?, &selector, label)?;
+        face_plane(face, label)
     }
 }
 

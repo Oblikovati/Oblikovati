@@ -143,21 +143,29 @@ fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanel
     };
     let r = d.recipe();
     let profile = profile_tag(doc, r.profile_sketch, &r.profile);
-    let curves = r.path.iter().map(|part| part.curve.0);
-    let curves = curves.map(|curve| format!("sketch:{}/entity/{curve}", r.path_sketch.0));
-    let operation = d.boolean_target().map(|(operation, _, _)| operation);
+    let curves = sweep_path_tags(r.path_sketch.0, &r.path);
+    let op = d.boolean_target().map(|(op, _, _)| op);
     panel_map([
         ("profile", sel_val(profile.into_iter().collect())),
-        ("path", sel_val(curves.collect())),
+        ("path", sel_val(curves)),
         (
             "orientation",
             choice_value(sweep_orientation_label(r.orientation)),
         ),
-        ("boolean", boolean_value(operation)),
+        ("boolean", boolean_value(op)),
         ("surface", PanelValue::Toggle(r.surface)),
         ("taper", optional_angle_value(r.taper.as_ref(), doc)),
         ("twist", optional_angle_value(r.twist.as_ref(), doc)),
     ])
+}
+
+fn sweep_path_tags(
+    sketch_id: u64,
+    path: &[crate::feature::sketch_prism::SketchDirectedCurve],
+) -> Vec<String> {
+    path.iter()
+        .map(|p| format!("sketch:{sketch_id}/entity/{}", p.curve.0))
+        .collect()
 }
 
 fn sweep_orientation_label(orient: SketchSweepOrientation) -> &'static str {
@@ -196,22 +204,31 @@ fn apply_edit(
         return Err(wire_err("edit sweep", "SketchSweep definition"));
     };
     let args = req.args.0.as_ref();
-    let orient_arg = args
-        .and_then(|v| v.get("orientation"))
-        .and_then(Value::as_str);
-    let bool_arg = args.and_then(|v| v.get("boolean")).and_then(Value::as_str);
+    let orient = args.and_then(|v| v["orientation"].as_str());
+    let boolean = args.and_then(|v| v["boolean"].as_str());
     let (twist, taper) = (scalar_f64_at(req, 0), scalar_f64_at(req, 1));
+    require_sweep_edit_input(req, orient, boolean, twist, taper)?;
+    let updated = apply_sweep_orientation(d.as_ref().clone(), orient)?;
+    let updated = apply_sweep_drivers(updated, orient, twist, taper)?;
+    let updated = apply_sweep_boolean(doc, eval, updated, args, boolean)?;
+    Ok(PartFeatureDefinition::SketchSweep(Box::new(updated)))
+}
+
+fn require_sweep_edit_input(
+    req: &EditFeatureArgs,
+    orient_arg: Option<&str>,
+    bool_arg: Option<&str>,
+    twist: Option<f64>,
+    taper: Option<f64>,
+) -> Result<(), DomainError> {
     if orient_arg.is_none() && bool_arg.is_none() && twist.is_none() && taper.is_none() {
-        let got = format!("edit sweep scalars={:?} args={args:?}", req.scalars);
+        let got = format!("edit sweep scalars={:?} args={:?}", req.scalars, req.args.0);
         return Err(wire_err(
             got,
             "twist/taper scalar, orientation, or boolean arg",
         ));
     }
-    let updated = apply_sweep_orientation(d.as_ref().clone(), orient_arg)?;
-    let updated = apply_sweep_drivers(updated, orient_arg, twist, taper)?;
-    let updated = apply_sweep_boolean(doc, eval, updated, args, bool_arg)?;
-    Ok(PartFeatureDefinition::SketchSweep(Box::new(updated)))
+    Ok(())
 }
 
 fn apply_sweep_orientation(
@@ -248,20 +265,29 @@ fn apply_sweep_drivers(
     taper: Option<f64>,
 ) -> Result<SketchSweepDefinition, DomainError> {
     if def.recipe().orientation == SketchSweepOrientation::Fixed {
-        let nonzero = twist.is_some_and(|v| v != 0.0) || taper.is_some_and(|v| v != 0.0);
-        if orient_arg.is_none() && nonzero {
-            return Err(wire_err(
-                format!("edit sweep twist={twist:?} taper={taper:?}"),
-                "Fixed orientation does not take non-zero twist or taper",
-            ));
-        }
-        return Ok(def);
+        return reject_fixed_drivers(def, orient_arg, twist, taper);
     }
     if let Some(deg) = twist {
         let ang = DatumAngle::constant(deg.to_radians()).map_err(|e| wire_err("edit sweep", e))?;
         def = def.with_twist(ang).map_err(|e| wire_err("edit sweep", e))?;
     }
     apply_sweep_taper(def, taper)
+}
+
+fn reject_fixed_drivers(
+    def: SketchSweepDefinition,
+    orient_arg: Option<&str>,
+    twist: Option<f64>,
+    taper: Option<f64>,
+) -> Result<SketchSweepDefinition, DomainError> {
+    let nonzero = twist.is_some_and(|v| v != 0.0) || taper.is_some_and(|v| v != 0.0);
+    if orient_arg.is_none() && nonzero {
+        return Err(wire_err(
+            format!("edit sweep twist={twist:?} taper={taper:?}"),
+            "Fixed orientation does not take non-zero twist or taper",
+        ));
+    }
+    Ok(def)
 }
 
 fn apply_sweep_taper(
@@ -294,27 +320,30 @@ fn apply_sweep_boolean(
     let Some(mode) = bool_arg else {
         return Ok(def);
     };
-    match mode {
-        NEW_SOLID => Ok(def.without_boolean_target()),
-        "Join" => {
-            let key = sweep_target_body(doc, eval, &def, args)?;
-            def.with_join_target(key)
-                .map_err(|e| wire_err("edit sweep boolean", e))
-        }
-        "Cut" | "Intersect" => {
-            let operation = match mode {
-                "Cut" => PrismBoolean::Cut,
-                _ => PrismBoolean::Intersect,
-            };
-            let key = sweep_target_body(doc, eval, &def, args)?;
-            def.with_boolean_target(operation, key)
-                .map_err(|e| wire_err("edit sweep boolean", e))
-        }
-        other => Err(wire_err(
-            format!("edit sweep boolean {other:?}"),
-            "New Solid, Join, Cut, or Intersect",
-        )),
+    if mode == NEW_SOLID {
+        return Ok(def.without_boolean_target());
     }
+    let key = sweep_target_body(doc, eval, &def, args)?;
+    apply_sweep_boolean_mode(def, mode, key)
+}
+
+fn apply_sweep_boolean_mode(
+    def: SketchSweepDefinition,
+    mode: &str,
+    key: Vec<u8>,
+) -> Result<SketchSweepDefinition, DomainError> {
+    let res = match mode {
+        "Join" => def.with_join_target(key),
+        "Cut" => def.with_boolean_target(PrismBoolean::Cut, key),
+        "Intersect" => def.with_boolean_target(PrismBoolean::Intersect, key),
+        other => {
+            return Err(wire_err(
+                format!("edit sweep boolean {other:?}"),
+                "New Solid, Join, Cut, or Intersect",
+            ));
+        }
+    };
+    res.map_err(|e| wire_err("edit sweep boolean", e))
 }
 
 fn sweep_target_body(

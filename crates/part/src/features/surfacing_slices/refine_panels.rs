@@ -203,13 +203,11 @@ pub(super) fn hydrate_fillet(def: &PartFeatureDefinition, _: &PartDocument) -> I
     } else {
         "off"
     };
+    let mode = shown_choice(SECTION_MODES, fillet_mode_wire(spec.mode));
     panel_map([
         ("surfaces", shown_surfaces(def)),
         ("radius", expr_val(spec.radius, "cm")),
-        (
-            "sectionMode",
-            shown_choice(SECTION_MODES, fillet_mode_wire(spec.mode)),
-        ),
+        ("sectionMode", mode),
         ("formFactor", number(spec.form_factor)),
         ("trimType", shown_choice(TRIM_TYPES, trim)),
         ("flipNormalA", PanelValue::Toggle(spec.flip_normal_a)),
@@ -229,35 +227,55 @@ fn fillet_mode_wire(mode: SurfaceFilletMode) -> &'static str {
 }
 
 pub(super) fn hydrate_align(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelValues {
-    let Some(SurfacingOperation::AlignSurface {
+    let Some(op @ SurfacingOperation::AlignSurface { .. }) = operation(def) else {
+        return InitialPanelValues::new();
+    };
+    align_panel_values(def, op)
+}
+
+fn align_panel_values(def: &PartFeatureDefinition, op: &SurfacingOperation) -> InitialPanelValues {
+    let SurfacingOperation::AlignSurface {
         master_edge,
         slave_edge,
         continuity,
         options,
         ..
-    }) = operation(def)
+    } = op
     else {
         return InitialPanelValues::new();
     };
     let opt = options.unwrap_or_default();
-    let modify = if matches!(opt.modify, AlignModifyMode::Project) {
-        "Project"
-    } else {
-        "Edge"
-    };
     panel_map([
         ("surfaces", shown_surfaces(def)),
         ("masterEdge", choice_value(&format!("{master_edge:?}"))),
         ("slaveEdge", choice_value(&format!("{slave_edge:?}"))),
         ("continuity", shown_continuity(*continuity)),
-        ("modifyMode", choice_value(modify)),
+        ("modifyMode", choice_value(align_modify_label(opt.modify))),
         ("tangentScale", number(opt.tangent_scale)),
         ("curvatureScale", number(opt.curvature_scale)),
     ])
 }
 
+fn align_modify_label(mode: AlignModifyMode) -> &'static str {
+    if matches!(mode, AlignModifyMode::Project) {
+        "Project"
+    } else {
+        "Edge"
+    }
+}
+
 pub(super) fn hydrate_rebuild(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelValues {
-    let Some(SurfacingOperation::RebuildSurface {
+    let Some(op @ SurfacingOperation::RebuildSurface { .. }) = operation(def) else {
+        return InitialPanelValues::new();
+    };
+    rebuild_panel_values(def, op)
+}
+
+fn rebuild_panel_values(
+    def: &PartFeatureDefinition,
+    op: &SurfacingOperation,
+) -> InitialPanelValues {
+    let SurfacingOperation::RebuildSurface {
         u_degree,
         v_degree,
         u_spans,
@@ -265,7 +283,7 @@ pub(super) fn hydrate_rebuild(def: &PartFeatureDefinition, _: &PartDocument) -> 
         non_rational,
         max_deviation,
         ..
-    }) = operation(def)
+    } = op
     else {
         return InitialPanelValues::new();
     };
@@ -281,7 +299,14 @@ pub(super) fn hydrate_rebuild(def: &PartFeatureDefinition, _: &PartDocument) -> 
 }
 
 pub(super) fn hydrate_fair(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelValues {
-    let Some(SurfacingOperation::FairSurface {
+    let Some(op @ SurfacingOperation::FairSurface { .. }) = operation(def) else {
+        return InitialPanelValues::new();
+    };
+    fair_panel_values(def, op)
+}
+
+fn fair_panel_values(def: &PartFeatureDefinition, op: &SurfacingOperation) -> InitialPanelValues {
+    let SurfacingOperation::FairSurface {
         smoothing_factor,
         iterations,
         lock_boundary,
@@ -289,7 +314,7 @@ pub(super) fn hydrate_fair(def: &PartFeatureDefinition, _: &PartDocument) -> Ini
         smooth_v,
         edge_influence,
         ..
-    }) = operation(def)
+    } = op
     else {
         return InitialPanelValues::new();
     };

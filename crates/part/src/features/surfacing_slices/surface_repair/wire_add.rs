@@ -57,24 +57,27 @@ pub(crate) fn add_untrim(
     eval: &mut PartEvaluationService,
     args: &Value,
 ) -> AddedFeature {
-    let kind = KIND_UNTRIM;
-    let source = SourceArgs { args, kind };
-    let last_only = match source.text("stages") {
-        None => false,
-        Some(_) => source.choice("stages", STAGES)? == "last",
+    let source = SourceArgs {
+        args,
+        kind: KIND_UNTRIM,
     };
+    let last_only = source.text("stages").is_some() && source.choice("stages", STAGES)? == "last";
     let surface = selected_surface(doc, eval, source)?;
     let refs = single_body_refs(surface.geom_ref.clone());
-    let trimmed = trimmed_face(surface);
-    let (body, face_index) =
-        trimmed.ok_or_else(|| wire_err(source.label("surface"), "a trimmed NURBS surface"))?;
-    let operation = SurfacingOperation::UntrimSurface {
+    let (body, face_index) = trimmed_face(surface)
+        .ok_or_else(|| wire_err(source.label("surface"), "a trimmed NURBS surface"))?;
+    let op = SurfacingOperation::UntrimSurface {
         body: Box::new(body),
         face_index,
         last_only,
     };
-    let options = SurfacingEvalOptions::default();
-    finalize_from_sources(doc, kind, operation, refs, (None, options))
+    finalize_from_sources(
+        doc,
+        KIND_UNTRIM,
+        op,
+        refs,
+        (None, SurfacingEvalOptions::default()),
+    )
 }
 
 /// The body and the place of the selected face, when the face has a trim.
@@ -94,24 +97,42 @@ pub(crate) fn add_edited_mesh(
     eval: &mut PartEvaluationService,
     args: &Value,
 ) -> AddedFeature {
-    let kind = KIND_EDIT_MESH;
-    let source = SourceArgs { args, kind };
-    let (mesh_kind, iterations, factor) = mesh_settings(doc, source)?;
+    let source = SourceArgs {
+        args,
+        kind: KIND_EDIT_MESH,
+    };
+    let (kind, iterations, factor) = mesh_settings(doc, source)?;
+    let (surface, mesh) = resolve_mesh_target(doc, eval, source)?;
+    let operation = SurfacingOperation::MeshSurface {
+        kind,
+        mesh,
+        iterations,
+        factor,
+    };
+    let refs = single_body_refs(Some(surface));
+    finalize_with_mesh_options(
+        doc,
+        KIND_EDIT_MESH,
+        operation,
+        refs,
+        MeshFeatureOptions::default(),
+    )
+}
+
+fn resolve_mesh_target(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    source: SourceArgs<'_>,
+) -> Result<(SurfacingGeometryRef, crate::surfacing::mesh::TriangleMesh), DomainError> {
     let selector = SurfacingEntityRef {
         reference_key: source.required("surface")?.to_owned(),
         ..Default::default()
     };
     let label = source.label("surface");
     let surface = surface_reference(doc, eval, &selector, &label)?;
-    let mesh = mesh_of_body(&doc.to_eval_snapshot(), &surface, doc.first_rolled_back());
-    let operation = SurfacingOperation::MeshSurface {
-        kind: mesh_kind,
-        mesh: mesh.map_err(|cause| wire_err(label, cause))?,
-        iterations,
-        factor,
-    };
-    let refs = single_body_refs(Some(surface));
-    finalize_with_mesh_options(doc, kind, operation, refs, MeshFeatureOptions::default())
+    let mesh = mesh_of_body(&doc.to_eval_snapshot(), &surface, doc.first_rolled_back())
+        .map_err(|cause| wire_err(label, cause))?;
+    Ok((surface, mesh))
 }
 
 type MeshSettings = (SurfacingMeshKind, u32, f64);
@@ -121,18 +142,27 @@ fn mesh_settings(doc: &PartDocument, source: SourceArgs<'_>) -> Result<MeshSetti
     match source.choice("operation", MESH_TOOLS)? {
         "smooth" => {
             only(&["passes", "strength"])?;
-            let passes = count(source, "passes", 3)?;
-            Ok((SurfacingMeshKind::MeshSmooth, passes, strength(source)?))
+            Ok((
+                SurfacingMeshKind::MeshSmooth,
+                count(source, "passes", 3)?,
+                strength(source)?,
+            ))
         }
         "reduce" => {
             only(&["triangles"])?;
-            let triangles = count(source, "triangles", 100)?;
-            Ok((SurfacingMeshKind::MeshReduce, triangles, 0.0))
+            Ok((
+                SurfacingMeshKind::MeshReduce,
+                count(source, "triangles", 100)?,
+                0.0,
+            ))
         }
         "offset" => {
             only(&["distance"])?;
-            let distance = source.length(doc, "distance")?;
-            Ok((SurfacingMeshKind::MeshOffset, 0, distance))
+            Ok((
+                SurfacingMeshKind::MeshOffset,
+                0,
+                source.length(doc, "distance")?,
+            ))
         }
         "fillHoles" => only(&[]).map(|()| (SurfacingMeshKind::MeshHoleFill, 0, 0.0)),
         _ => only(&[]).map(|()| (SurfacingMeshKind::NurbsToMesh, 0, 0.0)),
