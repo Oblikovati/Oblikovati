@@ -26,6 +26,7 @@ pub(crate) struct FrameStage<'a> {
     pub ui: &'a Ui,
     pub request: &'a GuiFrameRequest,
     pub actions: Vec<GuiShellAction>,
+    pub declarative_events: Vec<super::DeclarativeGuiEvent>,
     pub icons: &'a crate::icons::GuiRibbonIcons,
     pub dock_lifecycle: &'a mut crate::dockable_lifecycle::DockRegistry,
     pub workspace: &'a mut WorkspaceLayout,
@@ -37,7 +38,7 @@ pub(crate) struct FrameStage<'a> {
     pub theme_editor: &'a mut crate::theme_editor::GuiThemeEditor,
     pub preferences: &'a mut crate::ui_scale::GuiScalePreferences,
     pub quick_access: &'a mut crate::application::quick_access_toolbar::QuickAccessToolbar,
-    pub command_search: &'a mut crate::command_search::CommandSearch,
+    pub command_search: &'a mut crate::declarative::CatalogCommandSearch,
     pub plane_selection:
         &'a mut crate::application::quick_access_toolbar::plane_selection::PlaneSelection,
     pub selection_filter: &'a mut crate::selection_filter::SelectionFilterPanel,
@@ -109,13 +110,14 @@ impl FrameStage<'_> {
         context: Option<&crate::DeclarativeFrameContext<'_>>,
     ) -> Result<DrawnFrame, String> {
         let earlier = self.open()?;
-        let shell = self.draw_shell(start, earlier)?;
+        let shell = self.draw_shell(start, earlier, context)?;
         let front = shell.areas.front;
         let view = self.draw_document_view(shell.areas, shell.band_height, earlier);
         self.draw_owner_panels(front, &view.dimension_positions, &start.keys)?;
         let cancelled_pick = self.settle_actions();
         let (popup_open, sketch_double_click) = self.draw_dialogs();
-        let declarative_events = self.draw_surfaces(front, context);
+        let mut declarative_events = std::mem::take(&mut self.declarative_events);
+        declarative_events.extend(self.draw_surfaces(front, context));
         let docks_changed = self.dock_lifecycle.reconcile_native_tabs(self.ui)?;
         Ok(DrawnFrame {
             window_action: shell.window_action,
@@ -137,8 +139,9 @@ impl FrameStage<'_> {
         &mut self,
         start: &FrameStart,
         earlier: EarlierState,
+        context: Option<&crate::DeclarativeFrameContext<'_>>,
     ) -> Result<DrawnShell, String> {
-        let band_height = self.draw_ribbon();
+        let band_height = self.draw_ribbon(context);
         self.follow_tool_windows(start.was_open);
         let (window_action, window_controls) = self.draw_window_frame();
         self.answer_quick_access();

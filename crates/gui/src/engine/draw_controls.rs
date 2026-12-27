@@ -55,6 +55,7 @@ impl GuiFrameEngine {
             ui: self.context.frame(),
             request,
             actions,
+            declarative_events: Vec::new(),
             icons: &self.icons.presentation,
             dock_lifecycle: &mut self.dock_lifecycle,
             workspace: &mut self.workspace,

@@ -10,7 +10,6 @@ mod bom_window_tests;
 mod browser_rows_tests;
 mod chrome_tests;
 mod command_help_tests;
-mod command_search_sketch3d_tests;
 mod component_copies_tests;
 mod component_menu_tests;
 mod component_pattern_tests;

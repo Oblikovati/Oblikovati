@@ -38,7 +38,6 @@ impl EngineDeclarativeDocks {
             model_browser: closed_model_browser(),
             software_update: DeclarativeSoftwareUpdate::default(),
             measure: Default::default(),
-            command_search: CatalogCommandSearch::default(),
             quick_access: default_quick_access(),
             ribbon: DeclarativeRibbon::default(),
             customize: DeclarativeCustomize::default(),
@@ -48,7 +47,7 @@ impl EngineDeclarativeDocks {
             last_committed_shell_spec: None,
             last_cancelled_shell_panel: None,
             active_panels: ActiveDomainPanels::default(),
-            standalone_repl: CommandRepl::new(CommandCatalog::new()),
+            standalone_repl: CommandRepl::new(CommandCatalog::with_canonical_defaults()),
             pending_events: Vec::new(),
             operation_dialogs: Default::default(),
             addin_panels: Default::default(),
@@ -309,11 +308,11 @@ impl GuiFrameEngine {
     }
 
     pub fn command_search_declarative(&self) -> &CatalogCommandSearch {
-        &self.declarative.command_search
+        &self.command_search
     }
 
     pub fn command_search_declarative_mut(&mut self) -> &mut CatalogCommandSearch {
-        &mut self.declarative.command_search
+        &mut self.command_search
     }
 
     pub fn quick_access_declarative(&self) -> &DeclarativeQuickAccess {

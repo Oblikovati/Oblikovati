@@ -33,7 +33,10 @@ pub(crate) struct RibbonDrawOwners<'a> {
     pub preferences: &'a mut crate::ui_scale::GuiScalePreferences,
     pub workspace: &'a mut crate::application::workspace_layout::WorkspaceLayout,
     pub quick_access: &'a mut crate::application::quick_access_toolbar::QuickAccessToolbar,
-    pub command_search: &'a mut crate::command_search::CommandSearch,
+    pub command_search: &'a mut crate::declarative::CatalogCommandSearch,
+    pub catalog: &'a oblikovati_command_core::CommandCatalog,
+    pub router: Option<&'a oblikovati_command_core::KeyboardRouter>,
+    pub declarative_events: &'a mut Vec<crate::DeclarativeGuiEvent>,
     pub plane_selection_active: bool,
 }
 pub(crate) fn ribbon_band(
@@ -343,9 +346,13 @@ fn application_controls_row(
         );
     }
     application_document_context(ui, &request.commands, owners.home_active, height);
-    owners
-        .command_search
-        .draw(ui, owners.icons, &request.commands, actions);
+    owners.command_search.draw_in_app_bar(
+        ui,
+        owners.icons,
+        owners.catalog,
+        owners.router,
+        owners.declarative_events,
+    );
 }
 fn application_document_context(ui: &Ui, state: &GuiCommandState, home: bool, height: f32) {
     let title = if home && state.document.is_some() {

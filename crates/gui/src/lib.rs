@@ -103,7 +103,6 @@ mod sketch_constraints;
 pub use sketch_constraints::GuiSketchConstraint;
 mod dimensions;
 pub use application::model_browser::feature_properties::{GuiFeatureCondition, GuiFeatureEdit};
-mod command_search;
 mod feature_properties;
 pub use dimensions::*;
 mod dimension_labels;
