@@ -47,26 +47,37 @@ pub(in crate::slices) fn sheet_scene(
 ) -> Result<SheetScene, DomainError> {
     let index = doc.active_sheet();
     let (doc, lost) = shown_ordinates(doc, index, &model.models);
-    let doc = &*doc;
     let sheet = &doc.sheets()[index];
-    let size = sheet.dimensions_mm();
-    let size = size.map_err(|cause| wire_err("sheetScene", cause))?;
+    let size = sheet
+        .dimensions_mm()
+        .map_err(|e| wire_err("sheetScene", e))?;
     let mut scene = SheetScene::empty(sheet.name.as_str(), size);
     scene.revision.clone_from(&sheet.revision);
-    draw_frame(&mut scene, doc, index, size);
-    draw_views(&mut scene, &sheet.views, &model.projected);
+    draw_frame(&mut scene, &doc, index, size);
+    populate_sheet_scene(&mut scene, &doc, index, model, &lost);
+    Ok(scene)
+}
+
+fn populate_sheet_scene(
+    scene: &mut SheetScene,
+    doc: &DrawingDocument,
+    index: usize,
+    model: &DrawingSheetModel<'_>,
+    lost: &LostOrdinates,
+) {
+    let sheet = &doc.sheets()[index];
+    draw_views(scene, &sheet.views, &model.projected);
     let bounds: ViewBounds = scene.views.iter().cloned().collect();
     scene.items = items::items(&sheet.views, &bounds);
-    draw_callouts(&mut scene, &sheet.views, &bounds);
-    draw_sheet_sketches(&mut scene, sheet);
-    draw_annotations(&mut scene, doc, index, &bounds);
-    draw_parts_lists(&mut scene, sheet, model);
-    draw_dimensions(&mut scene, doc, index, &model.models);
-    add_ordinates(&mut scene, doc, index, &lost);
-    let refused = sheet.annotations.iter();
-    let refused = refused.filter_map(|annotation| refusal(annotation, model));
-    scene.defects.extend(refused);
-    Ok(scene)
+    draw_callouts(scene, &sheet.views, &bounds);
+    draw_sheet_sketches(scene, sheet);
+    draw_annotations(scene, doc, index, &bounds);
+    draw_parts_lists(scene, sheet, model);
+    draw_dimensions(scene, doc, index, &model.models);
+    add_ordinates(scene, doc, index, lost);
+    scene
+        .defects
+        .extend(sheet.annotations.iter().filter_map(|a| refusal(a, model)));
 }
 
 const EDGE_OF_DIMENSION: &str = "an edge of the model for the dimension";
@@ -97,18 +108,19 @@ fn draw_dimensions(
     models: &DrawingModels<'_>,
 ) {
     for now in followed_dimensions(doc, sheet, models) {
-        let lost = now.lost.is_some();
-        let ink = if lost {
+        let ink = if now.lost.is_some() {
             SheetInk::Lost
         } else {
             SheetInk::Dimension
         };
         draw_dimension(scene, doc, &now.dimension, ink);
         let name = &now.dimension.name;
-        let at = now.dimension.text_position_mm;
-        scene.dimensions.push((name.clone(), at));
-        let defect = |cause: String| lost_dimension(name, &cause);
-        scene.defects.extend(now.lost.map(defect));
+        scene
+            .dimensions
+            .push((name.clone(), now.dimension.text_position_mm));
+        scene
+            .defects
+            .extend(now.lost.map(|cause| lost_dimension(name, &cause)));
     }
 }
 
@@ -206,15 +218,7 @@ fn refusal(
 ) -> Option<Defect> {
     let name = annotation.name();
     match annotation {
-        DrawingAnnotationDefinition::PartsList { .. } => {
-            let cause = match &model.parts {
-                Ok(rows) if !rows.is_empty() => return None,
-                Ok(_) => "no rows",
-                Err(cause) => cause,
-            };
-            let expected = "the bill of materials of an assembly";
-            Some(Defect::new("drawing.partsList.rows", name, cause, expected))
-        }
+        DrawingAnnotationDefinition::PartsList { .. } => parts_list_refusal(name, model),
         DrawingAnnotationDefinition::GeneralTable(table) if table.rotation_deg != 0 => {
             Some(Defect::new(
                 "drawing.table.rotation",
@@ -225,4 +229,18 @@ fn refusal(
         }
         _ => None,
     }
+}
+
+fn parts_list_refusal(name: &str, model: &DrawingSheetModel<'_>) -> Option<Defect> {
+    let cause = match &model.parts {
+        Ok(rows) if !rows.is_empty() => return None,
+        Ok(_) => "no rows",
+        Err(cause) => cause,
+    };
+    Some(Defect::new(
+        "drawing.partsList.rows",
+        name,
+        cause,
+        "the bill of materials of an assembly",
+    ))
 }

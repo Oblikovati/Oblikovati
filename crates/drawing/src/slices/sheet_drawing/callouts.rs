@@ -36,22 +36,32 @@ pub(in crate::slices) fn draw_callouts(
     bounds: &ViewBounds,
 ) {
     for view in views {
-        let parent = view.parent_view.as_deref();
-        let parent = parent.and_then(|name| views.iter().find(|own| own.name == name));
-        let Some(parent) = parent else {
-            continue;
-        };
-        let center = [parent.center_x_mm, parent.center_y_mm];
-        if let Some(section) = &view.section {
-            draw_cutting_line(pen, section, center);
+        let parent = view
+            .parent_view
+            .as_deref()
+            .and_then(|name| views.iter().find(|own| own.name == name));
+        if let Some(parent) = parent {
+            draw_view_callouts(pen, parent, view, bounds);
         }
-        if let Some(detail) = &view.detail {
-            draw_fence(pen, detail, center);
-            draw_connection(pen, detail, [parent, view]);
-        }
-        if let Some(parent_box) = bounds.get(&parent.name) {
-            draw_view_arrow(pen, [parent, view], *parent_box);
-        }
+    }
+}
+
+fn draw_view_callouts(
+    pen: &mut dyn SheetPen,
+    parent: &DrawingBaseViewDefinition,
+    view: &DrawingBaseViewDefinition,
+    bounds: &ViewBounds,
+) {
+    let center = [parent.center_x_mm, parent.center_y_mm];
+    if let Some(section) = &view.section {
+        draw_cutting_line(pen, section, center);
+    }
+    if let Some(detail) = &view.detail {
+        draw_fence(pen, detail, center);
+        draw_connection(pen, detail, [parent, view]);
+    }
+    if let Some(parent_box) = bounds.get(&parent.name) {
+        draw_view_arrow(pen, [parent, view], *parent_box);
     }
 }
 
@@ -61,29 +71,34 @@ fn draw_view_arrow(
     [parent, view]: [&DrawingBaseViewDefinition; 2],
     [min, max]: [Point; 2],
 ) {
-    let letter = view.alignment_callout.as_deref();
-    let Some(letter) = letter.filter(|_| view.alignment_broken) else {
+    let Some(letter) = view
+        .alignment_callout
+        .as_deref()
+        .filter(|_| view.alignment_broken)
+    else {
         return;
     };
     let Ok(Some(side)) = side_of_viewer(parent, view) else {
         return;
     };
-    let middle = [0, 1].map(|k| 0.5 * (min[k] + max[k]));
-    let half = [0, 1].map(|k| 0.5 * (max[k] - min[k]));
-    let edge = side[0].abs() * half[0] + side[1].abs() * half[1];
-    // The label of the parent is below its curves.
-    let is_over_label = side[1] < 0.0 && parent.show_label();
-    let gap = if is_over_label {
-        LABEL_ROOM_MM
-    } else {
-        VIEW_GAP_MM
-    };
-    let tip = moved(middle, side, edge + gap);
+    let tip = arrow_tip(parent, [min, max], side);
     let end = moved(tip, side, ARROW_MM);
     pen.line(SheetInk::Annotation, end, tip);
     closed_arrow(pen, SheetInk::Annotation, tip, end);
     let place = moved(end, side, LETTER_GAP_MM);
     pen.text(centred_text(SheetInk::Annotation, place, letter));
+}
+
+fn arrow_tip(parent: &DrawingBaseViewDefinition, [min, max]: [Point; 2], side: Point) -> Point {
+    let middle = [0, 1].map(|k| 0.5 * (min[k] + max[k]));
+    let half = [0, 1].map(|k| 0.5 * (max[k] - min[k]));
+    let edge = side[0].abs() * half[0] + side[1].abs() * half[1];
+    let gap = if side[1] < 0.0 && parent.show_label() {
+        LABEL_ROOM_MM
+    } else {
+        VIEW_GAP_MM
+    };
+    moved(middle, side, edge + gap)
 }
 
 fn draw_cutting_line(pen: &mut dyn SheetPen, section: &DrawingSectionSpec, center: Point) {
@@ -179,24 +194,18 @@ fn draw_open_circle(pen: &mut dyn SheetPen, at: Point, radius: f64) {
     let gap = (FENCE_GAP_MM / radius).min(LARGEST_GAP);
     let start = std::f64::consts::FRAC_PI_4 + gap;
     let sweep = TAU - 2.0 * gap;
-    pen.arc(
-        SheetInk::Annotation,
-        ViewArc {
-            start_angle_rad: start,
-            sweep_rad: sweep,
-            is_full_circle: false,
-            ..circle(at, radius)
-        },
-    );
+    let arc = ViewArc {
+        start_angle_rad: start,
+        sweep_rad: sweep,
+        is_full_circle: false,
+        ..circle(at, radius)
+    };
+    pen.arc(SheetInk::Annotation, arc);
     for (angle, turn) in [(start, 1.0), (start + sweep, -1.0)] {
         let out = [angle.cos(), angle.sin()];
         let tip = moved(at, out, radius);
-        closed_arrow(
-            pen,
-            SheetInk::Annotation,
-            tip,
-            moved(tip, [-out[1], out[0]], turn),
-        );
+        let from = moved(tip, [-out[1], out[0]], turn);
+        closed_arrow(pen, SheetInk::Annotation, tip, from);
     }
 }
 
