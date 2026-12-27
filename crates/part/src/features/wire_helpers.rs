@@ -81,9 +81,22 @@ pub(crate) fn normalize_edit_scalars(
         let Some(slot) = slots.iter().find(|s| s.index == edit.index) else {
             continue;
         };
-        edit.value = format!("{}", convert_scalar_edit(doc, slot, &edit.value)?);
+        match convert_scalar_edit(doc, slot, &edit.value) {
+            Ok(v) => edit.value = format!("{v}"),
+            Err(_) if is_unitless_enum_token(slot, &edit.value) => {}
+            Err(err) => return Err(err),
+        }
     }
     Ok(())
+}
+
+fn is_unitless_enum_token(slot: &FeatureScalar, raw: &str) -> bool {
+    let trimmed = raw.trim();
+    slot.unit == "ul"
+        && !trimmed.is_empty()
+        && trimmed
+            .bytes()
+            .all(|b| b.is_ascii_alphabetic() || b == b'_' || b == b'-')
 }
 
 fn convert_scalar_edit(
