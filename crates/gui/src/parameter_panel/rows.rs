@@ -11,13 +11,8 @@ pub(super) fn draw_parameter_row(
     let _identity = ui.push_id(format!("document:{doc}:parameter:{}", row.parameter));
     let ed = row.is_editable();
     ui.table_next_row();
-    text_cell(
-        ui,
-        (doc, row, GuiParameterTextField::Name),
-        ed,
-        drafts,
-        actions,
-    );
+    let name = (doc, row, GuiParameterTextField::Name);
+    text_cell(ui, name, ed, drafts, actions);
     draw_row_info_columns(ui, row);
     equation_cell(ui, doc, row, ed, drafts, actions);
     draw_row_value_columns(ui, row);
@@ -76,12 +71,19 @@ fn text_cell(
         }
         return;
     }
-    let target = GuiParameterTextTarget {
-        document: doc,
-        parameter: row.parameter,
-        field,
-    };
+    let target = parameter_text_target(doc, row.parameter, field);
     draw_text_editor(ui, (label, seed), target, Some(row), drafts, actions);
+}
+fn parameter_text_target(
+    document: u64,
+    parameter: u64,
+    field: GuiParameterTextField,
+) -> GuiParameterTextTarget {
+    GuiParameterTextTarget {
+        document,
+        parameter,
+        field,
+    }
 }
 fn draw_text_editor(
     ui: &Ui,
@@ -96,9 +98,7 @@ fn draw_text_editor(
         return draw_pending_text(ui, label, seed, target, drafts);
     }
     let outcome = edit_text_widget(ui, label, seed, target, drafts);
-    if target.field == GuiParameterTextField::Name
-        && let Some(row) = row
-    {
+    if let Some(row) = row.filter(|_| target.field == GuiParameterTextField::Name) {
         draw_parameter_row_menu(ui, target.document, row, true, actions);
     }
     record_text_outcome(ui, outcome, actions);
@@ -207,17 +207,13 @@ fn draw_parameter_choice_combo(
 ) {
     let _disabled = ui.begin_disabled(!editable || drafts.is_pending(target));
     let cur = &row.detail.parameter_info.expression;
-    let combo = ui.drop_list("##equation-list", cur).name("Equation").open();
-    if combo.is_none() {
+    let Some(_combo) = ui.drop_list("##equation-list", cur).name("Equation").open() else {
         return;
-    }
+    };
     for choice in choice_labels(row) {
         if crate::widget_abi::selectable(ui, choice, false, false) {
-            record_text_outcome(
-                ui,
-                choose_parameter_expression(drafts, target, cur, choice),
-                actions,
-            );
+            let outcome = choose_parameter_expression(drafts, target, cur, choice);
+            record_text_outcome(ui, outcome, actions);
         }
     }
 }
@@ -262,18 +258,21 @@ fn toggle_cell(
 ) {
     ui.table_next_column();
     let _disabled = ui.begin_disabled(!editable);
-    let label = match field {
-        GuiParameterToggleField::Boolean => "##boolean",
-        GuiParameterToggleField::Key => "##key",
-        GuiParameterToggleField::Export => "##export",
-    };
-    if ui.check_row(label, &mut value) {
-        actions.push(GuiParameterAction::Toggle {
+    if ui.check_row(toggle_field_label(field), &mut value) {
+        let action = GuiParameterAction::Toggle {
             document: doc,
             parameter: row.parameter,
             field,
             value,
-        });
+        };
+        actions.push(action);
+    }
+}
+fn toggle_field_label(field: GuiParameterToggleField) -> &'static str {
+    match field {
+        GuiParameterToggleField::Boolean => "##boolean",
+        GuiParameterToggleField::Key => "##key",
+        GuiParameterToggleField::Export => "##export",
     }
 }
 fn draw_parameter_value(ui: &Ui, row: &GuiParameterRow) {
@@ -354,12 +353,11 @@ fn draw_parameter_value_menu(
         return;
     }
     let has_list = row.detail.expression_list.is_some();
-    let label = if has_list {
+    if ui.menu_row(if has_list {
         "Edit Multi-Value List…"
     } else {
         "Make Multi-Value…"
-    };
-    if ui.menu_row(label) {
+    }) {
         push_row_op(actions, doc, row.parameter, Op::EditValueList);
     }
     if has_list && ui.menu_row("Make Single Value") {

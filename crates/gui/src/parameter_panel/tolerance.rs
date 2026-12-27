@@ -117,7 +117,6 @@ impl ParameterToleranceEditor {
         kind: ToleranceType,
         (upper, lower): (f64, f64),
     ) {
-        let source = row.detail.tolerance.as_deref();
         let field = GuiParameterTextField::Equation;
         self.inspecting = false;
         self.target = Some(GuiParameterTextTarget {
@@ -127,11 +126,14 @@ impl ParameterToleranceEditor {
         });
         self.dock_state.set_open(true);
         (self.upper, self.lower, self.kind) = (upper, lower, kind);
-        self.hole = source.map_or_else(String::new, |b| b.hole_tolerance.clone());
-        self.shaft = source.map_or_else(String::new, |b| b.shaft_tolerance.clone());
+        self.seed_fit_bands(row.detail.tolerance.as_deref());
         (self.precision, self.original_precision) = (row.detail.precision, row.detail.precision);
         (self.engineering, self.selection) = (row.engineering.clone(), Some(selection));
         self.request.retire();
+    }
+    fn seed_fit_bands(&mut self, source: Option<&oblikovati_api::wire::ToleranceInfo>) {
+        self.hole = source.map_or_else(String::new, |b| b.hole_tolerance.clone());
+        self.shaft = source.map_or_else(String::new, |b| b.shaft_tolerance.clone());
     }
     pub(super) fn synchronize(&mut self, snapshot: Option<&GuiParameterSnapshot>) {
         if self.inspecting {
@@ -170,17 +172,25 @@ impl ParameterToleranceEditor {
             .selection
             .ok_or("GUI tolerance selection None: expected a model value choice")?;
         let request = self.request.prepare()?;
+        let edit = self.build_tolerance_edit(target, selection, request)?;
+        edit.validate()?;
+        self.request.publish(request, edit.clone())?;
+        Ok(Some(edit))
+    }
+    fn build_tolerance_edit(
+        &self,
+        target: GuiParameterTextTarget,
+        selection: ModelValueType,
+        request: u64,
+    ) -> Result<GuiParameterToleranceEdit, String> {
         let precision = (self.precision != self.original_precision).then_some(self.precision);
-        let edit = GuiParameterToleranceEdit {
+        Ok(GuiParameterToleranceEdit {
             target,
             request,
             selection,
             tolerance: self.draft_band()?,
             precision,
-        };
-        edit.validate()?;
-        self.request.publish(request, edit.clone())?;
-        Ok(Some(edit))
+        })
     }
     pub(super) fn acknowledge(
         &mut self,
@@ -294,27 +304,26 @@ impl ParameterToleranceEditor {
     }
     fn draft_band(&self) -> Result<Tolerance, String> {
         if format::is_fit(self.kind) {
-            return format::fit_band(
-                self.engineering.as_ref(),
-                self.kind,
-                &self.hole,
-                &self.shaft,
-            );
+            let eng = self.engineering.as_ref();
+            return format::fit_band(eng, self.kind, &self.hole, &self.shaft);
         }
         if self.kind == TOLERANCE_DEFAULT {
             return Ok(Tolerance::default());
         }
-        let (upper, lower) = match self.kind {
-            TOLERANCE_SYMMETRIC => (self.upper, -self.upper),
-            kind if format::bounds_editable(kind) => (self.upper, self.lower),
-            _ => (0., 0.),
-        };
+        let (upper, lower) = self.draft_bounds();
         Ok(Tolerance {
             type_: self.kind,
             upper,
             lower,
             ..Default::default()
         })
+    }
+    fn draft_bounds(&self) -> (f64, f64) {
+        match self.kind {
+            TOLERANCE_SYMMETRIC => (self.upper, -self.upper),
+            kind if format::bounds_editable(kind) => (self.upper, self.lower),
+            _ => (0., 0.),
+        }
     }
     fn current_model_label(&self) -> String {
         self.engineering
