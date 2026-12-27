@@ -13,6 +13,14 @@ impl<T> Default for PopupPress<T> {
     }
 }
 
+/// True when the press that closes a list is on the last item, which has no state of its own.
+/// A modal dialog still keeps each press. Example: `let ok = ui.push_button("OK") || pressed(ui);`
+pub(crate) fn pressed(ui: &Ui) -> bool {
+    !ui.is_item_hovered()
+        && ui.is_item_hovered_with_flags(ItemHoveredFlags::ALLOW_WHEN_BLOCKED_BY_POPUP)
+        && ui.is_mouse_clicked(MouseButton::Left)
+}
+
 impl<T: Copy + Eq> PopupPress<T> {
     /// Complete one control, for example `press.button(ui, (), clicked)` after drawing it.
     pub(crate) fn button(&mut self, ui: &Ui, target: T, clicked: bool) -> bool {
@@ -23,10 +31,7 @@ impl<T: Copy + Eq> PopupPress<T> {
 
     /// Return true on release over the pressed control; for example, a ribbon group (#3849).
     pub(crate) fn released(&mut self, ui: &Ui, target: T) -> bool {
-        if !ui.is_item_hovered()
-            && ui.is_item_hovered_with_flags(ItemHoveredFlags::ALLOW_WHEN_BLOCKED_BY_POPUP)
-            && ui.is_mouse_clicked(MouseButton::Left)
-        {
+        if pressed(ui) {
             self.pending = Some(target);
         }
         if !ui.is_mouse_released(MouseButton::Left) || self.pending != Some(target) {

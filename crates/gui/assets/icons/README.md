@@ -17,3 +17,4 @@ The `delete.svg` and `precise-input.svg` glyphs identify sketch commands.
 The `coordinate-system.svg` glyph identifies the work coordinate system.
 The `insert-image.svg` glyph identifies image insertion.
 The `weld-symbol.svg` glyph identifies the weld annotation.
+The `virtual-component.svg` glyph identifies a component without a file.

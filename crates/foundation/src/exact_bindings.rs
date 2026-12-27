@@ -3,7 +3,7 @@
 
 use crate::{
     DocumentGuid, EvaluationScope, HasEvaluationScope, ReferenceEnvelope, ReferenceScheme,
-    SemanticReferenceName, topology_reference_document,
+    SemanticReferenceName, identity::check_topology_name,
 };
 use std::collections::{BTreeMap, btree_map::Entry};
 use std::sync::Arc;
@@ -13,8 +13,18 @@ use std::sync::Arc;
 pub struct ExactReferenceBindings<Entity> {
     document: DocumentGuid,
     scope: EvaluationScope,
-    entries: Arc<BTreeMap<Vec<u8>, Entity>>,
+    entries: Arc<NameIndex<Entity>>,
 }
+
+/// An entity with the depth of the parent chain of its name. The depth is absent when the name can
+/// not be a parent: another scheme, or not a topology kind.
+#[derive(Clone)]
+struct Admitted<Entity> {
+    entity: Entity,
+    depth: Option<usize>,
+}
+
+type NameIndex<Entity> = BTreeMap<Vec<u8>, Admitted<Entity>>;
 
 impl<Entity> ExactReferenceBindings<Entity> {
     /// Copy an index while retaining its current generation and document guard.
@@ -87,17 +97,18 @@ impl<Entity> ExactReferenceBindings<Entity> {
     ) -> Result<&'a Entity, String> {
         self.require_owner(history, document)?;
         // Admission checked each stored name, so an exact match needs no second full decode (#4410).
-        if let Some(entity) = self.entries.get(encoded) {
+        if let Some(found) = self.entries.get(encoded) {
             require_kind(&decode_envelope(encoded)?, expected_kind)?;
-            return Ok(entity);
+            return Ok(&found.entity);
         }
-        let envelope = decoded_binding_key(encoded, document)?;
+        let (envelope, _) = decoded_binding_key(encoded, document, &self.entries)?;
         require_kind(&envelope, expected_kind)?;
         let canonical = envelope
             .encode_current()
             .map_err(|cause| cause.to_string())?;
         self.entries
             .get(&canonical)
+            .map(|found| &found.entity)
             .ok_or_else(|| missing_reference(&envelope))
     }
 
@@ -156,10 +167,13 @@ fn require_kind(envelope: &ReferenceEnvelope<'_>, expected: u32) -> Result<(), S
     Ok(())
 }
 
-fn decoded_binding_key(
-    encoded: &[u8],
+/// The checked envelope of a name and the depth of its parent chain. Each name in `admitted` is in
+/// `document` and passed this check, so it is not checked again as a parent (#4410).
+fn decoded_binding_key<'a, Entity>(
+    encoded: &'a [u8],
     document: DocumentGuid,
-) -> Result<ReferenceEnvelope<'_>, String> {
+    admitted: &NameIndex<Entity>,
+) -> Result<(ReferenceEnvelope<'a>, Option<usize>), String> {
     let envelope = decode_envelope(encoded)?;
     if !matches!(envelope.kind, 1..=4 | 10 | 11 | 20 | 21) {
         return Err(format!(
@@ -168,31 +182,38 @@ fn decoded_binding_key(
         ));
     }
     let actual = match envelope.scheme {
-        ReferenceScheme::Semantic => Some(SemanticReferenceName::decode_document(encoded)?),
-        ReferenceScheme::Derived => Some(topology_reference_document(encoded)?),
+        ReferenceScheme::Semantic => Some((SemanticReferenceName::decode_document(encoded)?, 0)),
+        ReferenceScheme::Derived => {
+            let known = |name: &[u8]| {
+                let depth = admitted.get(name).and_then(|found| found.depth);
+                depth.map(|depth| (document, depth))
+            };
+            Some(check_topology_name(encoded, &known)?)
+        }
         ReferenceScheme::Legacy | ReferenceScheme::Current => None,
     };
-    if let Some(actual) = actual
+    if let Some((actual, _)) = actual
         && actual != document
     {
         return Err(format!("reference document {actual}: expected {document}"));
     }
-    Ok(envelope)
+    let depth = actual.filter(|_| matches!(envelope.kind, 1..=4));
+    Ok((envelope, depth.map(|(_, depth)| depth)))
 }
 
 fn insert_exact_entry<Entity>(
-    entries: &mut BTreeMap<Vec<u8>, Entity>,
+    entries: &mut NameIndex<Entity>,
     document: DocumentGuid,
     encoded: &[u8],
     entity: Entity,
 ) -> Result<(), String> {
-    let envelope = decoded_binding_key(encoded, document)?;
+    let (envelope, depth) = decoded_binding_key(encoded, document, entries)?;
     let canonical = envelope
         .encode_current()
         .map_err(|cause| cause.to_string())?;
     match entries.entry(canonical) {
         Entry::Vacant(slot) => {
-            slot.insert(entity);
+            slot.insert(Admitted { entity, depth });
             Ok(())
         }
         Entry::Occupied(_) => Err(format!(

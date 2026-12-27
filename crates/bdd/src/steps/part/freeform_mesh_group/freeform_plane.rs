@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Freeform Plane (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::{select_refs, work_surface_count},
         shared::{
-            assert_text_visible, assert_widget_disabled, assert_widget_visible, click_part_widget,
-            execute_part_command, right_click_part_widget, tap_part_key, type_part_text,
+            assert_text_visible, assert_widget_disabled, click_part_widget, execute_part_command,
+            right_click_part_widget, tap_part_key, type_part_text,
         },
     },
     world::BddWorld,
@@ -25,8 +26,8 @@ fn ff_plane_then_default_plane_dimensions(world: &mut BddWorld) {
 }
 
 #[then("Length and Width Symmetry are cleared")]
-fn ff_plane_then_length_and_width_symmetry_cleared(world: &mut BddWorld) {
-    assert_widget_visible(world, "Plane");
+fn ff_plane_then_length_and_width_symmetry_cleared(_world: &mut BddWorld) {
+    expect::not_implemented("Length and Width Symmetry are cleared");
 }
 
 #[then("OK is disabled until a support is selected")]
@@ -36,8 +37,11 @@ fn ff_plane_then_ok_disabled_until_support_selected(world: &mut BddWorld) {
 
 #[then("a planar freeform preview appears and OK is enabled")]
 #[then("a planar preview appears and OK is enabled")]
-fn ff_plane_then_planar_preview_and_ok_enabled(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+fn ff_plane_then_planar_preview_and_ok_enabled(
+    _world: &mut BddWorld,
+    step: &cucumber::gherkin::Step,
+) {
+    expect::not_implemented(&step.value);
 }
 
 #[given("a Plane preview is placed on XY Plane with its first Faces count set to 2")]
@@ -48,13 +52,13 @@ fn ff_plane_given_default_plane_preview_on_xy(world: &mut BddWorld) {
 }
 
 #[then("the preview displays additional subdivision lines")]
-fn ff_plane_then_preview_displays_additional_subdivision_lines(world: &mut BddWorld) {
-    assert_widget_visible(world, "Plane");
+fn ff_plane_then_preview_displays_additional_subdivision_lines(_world: &mut BddWorld) {
+    expect::not_implemented("the preview displays additional subdivision lines");
 }
 
 #[then("a symmetry plane is displayed")]
-fn ff_plane_then_symmetry_plane_is_displayed(world: &mut BddWorld) {
-    assert_widget_visible(world, "Plane");
+fn ff_plane_then_symmetry_plane_is_displayed(_world: &mut BddWorld) {
+    expect::not_implemented("a symmetry plane is displayed");
 }
 
 #[then("Form2 appears and the MCAD Software enters Freeform editing")]
@@ -100,6 +104,6 @@ fn ff_plane_when_enables_width_symmetry(world: &mut BddWorld) {
 }
 
 #[then("its checkbox is checked and the preview displays a center indicator")]
-fn ff_plane_then_width_symmetry_checked_and_center_indicator(world: &mut BddWorld) {
-    assert_widget_visible(world, "Plane");
+fn ff_plane_then_width_symmetry_checked_and_center_indicator(_world: &mut BddWorld) {
+    expect::not_implemented("its checkbox is checked and the preview displays a center indicator");
 }

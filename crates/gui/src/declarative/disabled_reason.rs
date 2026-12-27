@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! A disabled button says what the user must do first (#4308).
+use crate::accessible_controls::AccessibleControls;
 use crate::{GuiAuthoringContext, GuiCommandState, GuiShellAction};
 use imgui::{ItemHoveredFlags, Ui};
 
@@ -13,7 +14,7 @@ pub(crate) fn explain(ui: &Ui, action: &GuiShellAction, state: &GuiCommandState)
 /// Show `text` when the pointer is on the last button, also when it is disabled.
 pub(crate) fn show(ui: &Ui, text: &str) {
     if ui.is_item_hovered_with_flags(ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
-        ui.tooltip_text(text);
+        ui.tip_text(text);
     }
 }
 
@@ -35,30 +36,5 @@ pub(crate) fn reason(action: &GuiShellAction, state: &GuiCommandState) -> &'stat
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_reason_names_the_first_thing_that_blocks_the_command() {
-        let command = GuiShellAction::Command("Modify.Hole");
-        let mut state = GuiCommandState::default();
-        assert_eq!(reason(&command, &state), "Open a document first.");
-        assert_eq!(
-            reason(&GuiShellAction::Undo, &state),
-            "There is no change to undo."
-        );
-        assert_eq!(
-            reason(&GuiShellAction::Redo, &state),
-            "There is no change to redo."
-        );
-        state.document = Some(1);
-        let other = reason(&command, &state);
-        state.authoring = GuiAuthoringContext::Part;
-        let part = reason(&command, &state);
-        state.authoring = GuiAuthoringContext::Sketch;
-        let sketch = reason(&command, &state);
-        assert!(other != part && part != sketch, "{other} {part} {sketch}");
-        state.transaction_open = true;
-        assert!(reason(&command, &state).contains("group of changes"));
-    }
-}
+#[path = "disabled_reason_tests.rs"]
+mod tests;

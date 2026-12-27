@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch Circular Pattern (part 10) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -33,8 +34,8 @@ fn accept_and_reopen_pattern2(world: &mut BddWorld) {
 }
 
 #[then("angle 1.50 degrees and count 2.5 are retained")]
-fn angle_1_50_count_2_5_retained(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn angle_1_50_count_2_5_retained(_world: &mut BddWorld) {
+    expect::not_implemented("angle 1.50 degrees and count 2.5 are retained");
 }
 
 #[given(
@@ -55,8 +56,8 @@ fn disable_and_reenable_symmetric(world: &mut BddWorld) {
 }
 
 #[then("the circle distribution changes and returns")]
-fn circle_distribution_changes_and_returns(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn circle_distribution_changes_and_returns(_world: &mut BddWorld) {
+    expect::not_implemented("the circle distribution changes and returns");
 }
 
 #[when("the user toggle Reverse with Symmetric enabled")]
@@ -65,8 +66,8 @@ fn toggle_reverse_with_symmetric(world: &mut BddWorld) {
 }
 
 #[then("the same five positions remain distinguishable in this trial")]
-fn same_five_positions_remain(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn same_five_positions_remain(_world: &mut BddWorld) {
+    expect::not_implemented("the same five positions remain distinguishable in this trial");
 }
 
 #[when("the user accept and reopen")]
@@ -75,8 +76,10 @@ fn user_accept_and_reopen(world: &mut BddWorld) {
 }
 
 #[then("count 5 and span 120 persist with Symmetric enabled and Reverse cleared")]
-fn count_5_span_120_sym_reverse_cleared(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn count_5_span_120_sym_reverse_cleared(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "count 5 and span 120 persist with Symmetric enabled and Reverse cleared",
+    );
 }
 
 #[when("the user cancel inspection and undo then redo")]
@@ -85,8 +88,10 @@ fn cancel_inspection_undo_redo(world: &mut BddWorld) {
 }
 
 #[then("the prior fractional-angle appearance and accepted odd-count appearance return in turn")]
-fn prior_fractional_and_odd_count_return(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn prior_fractional_and_odd_count_return(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the prior fractional-angle appearance and accepted odd-count appearance return in turn",
+    );
 }
 
 #[given(
@@ -102,13 +107,15 @@ fn verify_five_sym_saved(world: &mut BddWorld) {
 }
 
 #[then("count 5 and span 120 remain with Symmetric enabled and Reverse cleared")]
-fn count_5_span_120_remain_sym(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn count_5_span_120_remain_sym(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "count 5 and span 120 remain with Symmetric enabled and Reverse cleared",
+    );
 }
 
 #[then("Include Geometry and the shaded rectangular boundary remain")]
-fn include_geometry_and_rect_remain(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn include_geometry_and_rect_remain(_world: &mut BddWorld) {
+    expect::not_implemented("Include Geometry and the shaded rectangular boundary remain");
 }
 
 #[when("the user cancel inspection")]
@@ -117,6 +124,6 @@ fn user_cancel_inspection(world: &mut BddWorld) {
 }
 
 #[then("the accepted pattern remains")]
-fn accepted_pattern_remains(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn accepted_pattern_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the accepted pattern remains");
 }

@@ -94,6 +94,31 @@ fn dispatch_panic_is_contained_and_callback_identity_is_permanently_retired() {
     assert_eq!(status, ffi::OBK_ERR);
     assert!(String::from_utf8(error).unwrap().contains("retired"));
 }
+/// Replies the ID of the add-in that calls.
+struct NamingTransport;
+impl AddInTransport for NamingTransport {
+    fn call_from(&self, addin: Option<&str>, _: &str, _: &[u8]) -> Result<Vec<u8>, Error> {
+        Ok(addin.unwrap_or("nobody").into())
+    }
+}
+#[test]
+fn the_entry_of_each_addin_tells_who_calls_on_each_thread() {
+    if isolated_case("cases::the_entry_of_each_addin_tells_who_calls_on_each_thread") {
+        return;
+    }
+    let binding = HostCallbackBinding::install(Arc::new(NamingTransport)).unwrap();
+    let names: Vec<String> = (0..64).map(|number| format!("addin-{number}")).collect();
+    for name in names.iter().chain(&names) {
+        let (call, free) = binding.callbacks_for(name).unwrap();
+        let reply = std::thread::spawn(move || callback(call, free, c"who", b""));
+        assert_eq!(reply.join().unwrap(), (ffi::OBK_OK, name.clone().into()));
+    }
+    let (call, free) = binding.callbacks();
+    assert_eq!(callback(call, free, c"who", b"").1, b"nobody");
+    let refusal = binding.callbacks_for("one-more").unwrap_err().to_string();
+    assert!(refusal.contains("\"one-more\" is number 65"), "{refusal}");
+    assert!(refusal.contains("at most 64"), "{refusal}");
+}
 struct RefusingCaller;
 impl Caller for RefusingCaller {
     fn call(&self, method: &str, _: &[u8]) -> Result<Vec<u8>, Error> {

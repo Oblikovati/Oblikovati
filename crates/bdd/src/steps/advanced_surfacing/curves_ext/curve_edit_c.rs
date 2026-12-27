@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Curve editing (part C: text, project, align) black-box steps (#4304).
 
+use crate::steps::expect;
 use crate::{
     steps::advanced_surfacing::shared::{
-        assert_live_ui_text, assert_min_features, create_cv_curve, create_nurbs_primitive,
-        exec_cmd, submit_line, submit_line_raw,
+        assert_live_ui_text, create_cv_curve, create_nurbs_primitive, exec_cmd, submit_line,
+        submit_line_raw,
     },
     world::BddWorld,
 };
@@ -26,8 +27,8 @@ fn when_create_circle_r10(world: &mut BddWorld) {
 #[then("the curve's start and end are swapped and the arrow flips")]
 #[then("closed outline curves forming the letters A, B and C are created")]
 #[then("two closed curves are created")]
-fn then_curve_edit_c_valid(world: &mut BddWorld) {
-    assert_min_features(world, 1);
+fn then_curve_edit_c_valid(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[given("the NURBS circle prompt")]

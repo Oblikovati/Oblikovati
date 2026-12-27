@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch Cucumber steps for `project-geometry` (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -36,8 +37,8 @@ fn escape_and_hide_sketch1(world: &mut BddWorld) {
 }
 
 #[then("a yellow projected circle remains in Sketch2")]
-fn yellow_projected_circle_remains_sketch2(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn yellow_projected_circle_remains_sketch2(_world: &mut BddWorld) {
+    expect::not_implemented("a yellow projected circle remains in Sketch2");
 }
 
 #[given(
@@ -58,8 +59,8 @@ fn invoke_project_select_active_circle(world: &mut BddWorld) {
 }
 
 #[then("no new projected result is visibly isolated in this trial")]
-fn no_new_projected_result(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn no_new_projected_result(_world: &mut BddWorld) {
+    expect::not_implemented("no new projected result is visibly isolated in this trial");
 }
 
 #[when("the user invoke Project Geometry without selecting a reference")]
@@ -68,8 +69,10 @@ fn invoke_project_without_selecting(world: &mut BddWorld) {
 }
 
 #[then("the sketch returns to its prior geometry without an added visible projection")]
-fn sketch_returns_prior_without_projection(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn sketch_returns_prior_without_projection(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the sketch returns to its prior geometry without an added visible projection",
+    );
 }
 
 #[given(
@@ -90,11 +93,11 @@ fn two_undo_two_redo(world: &mut BddWorld) {
 }
 
 #[then("the first Undo restores source visibility")]
-fn first_undo_restored_visibility(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn first_undo_restored_visibility(_world: &mut BddWorld) {
+    expect::not_implemented("the first Undo restores source visibility");
 }
 
 #[then("the final Redo restores the isolated yellow projected circle")]
-fn final_redo_restores_yellow_circle(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn final_redo_restores_yellow_circle(_world: &mut BddWorld) {
+    expect::not_implemented("the final Redo restores the isolated yellow projected circle");
 }

@@ -55,8 +55,14 @@ struct ScriptSession<'a, F: DocumentFiles> {
 
 impl<'a, F: DocumentFiles> ScriptSession<'a, F> {
     fn new(files: F, guids: &'a mut dyn GuidSource) -> Result<Self, String> {
+        let workspace = Workspace::new(files);
+        // A program must not run without a command that it can need.
+        if !workspace.startup_problems().is_empty() {
+            let refused = workspace.startup_status();
+            return Err(format!("script run: expected all commands, got: {refused}"));
+        }
         Ok(Self {
-            workspace: Workspace::new(files),
+            workspace,
             guids,
             version: BuildIdentity::parse(BUILD_MANIFEST)?.version,
         })

@@ -5,11 +5,15 @@ use crate::{
     feature::{
         FeatureId, FeatureReadFootprint, FeatureReadKey,
         fillet::reference_identity,
-        sketch_prism::SketchPrismSelection,
+        sketch_prism::{
+            ResolvedSketchPrism, SketchDirectedCurve, SketchPrismOutput, SketchPrismSelection,
+        },
         work_geometry::{DatumAngle, DatumLength, WorkGeometryEvaluation},
     },
     history::{DocumentSnapshot, ResolvedDocumentSketch},
+    sketch::SketchEntityId,
 };
+use oblikovati_sketch::PlacedSketch;
 
 /// Emboss flavour (raise off face, engrave into face, or level to sketch plane).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -28,6 +32,9 @@ pub struct SketchEmbossRecipe {
     pub version: u32,
     pub sketch: DocumentSketchId,
     pub selection: SketchPrismSelection,
+    /// A text whose letters are the profile; then `selection` is empty.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<SketchEntityId>,
     pub depth: DatumLength,
     #[serde(default)]
     pub emboss_type: EmbossType,
@@ -46,6 +53,7 @@ pub struct SketchEmbossRecipe {
 pub struct SketchEmbossDefinition {
     sketch: DocumentSketchId,
     selection: SketchPrismSelection,
+    text: Option<SketchEntityId>,
     depth: DatumLength,
     emboss_type: EmbossType,
     direction_reversed: bool,
@@ -61,12 +69,85 @@ pub struct SketchEmbossDefinition {
 pub struct ResolvedSketchEmboss<'a> {
     pub sketch: ResolvedDocumentSketch<'a>,
     pub selection: &'a SketchPrismSelection,
+    pub letters: Option<Box<EmbossLetters>>,
     pub depth: f64,
     pub emboss_type: EmbossType,
     pub direction_reversed: bool,
     pub taper: f64,
     pub wrap_to_face: bool,
     pub wrap_face: Option<&'a [u8]>,
+}
+
+/// The letters of a text: a sketch with their borders, and one profile for each filled area.
+#[derive(Debug)]
+pub struct EmbossLetters {
+    sketch: PlacedSketch,
+    first: SketchPrismSelection,
+    others: Vec<SketchPrismOutput>,
+}
+
+impl EmbossLetters {
+    fn of(sketch: &PlacedSketch, text: SketchEntityId) -> Result<Self, String> {
+        let refused = |cause: String| format!("emboss of {cause}");
+        let profile = sketch.text_profile(text).map_err(refused)?;
+        let mut areas = profile.areas.iter().map(|area| area_selection(area));
+        let first = areas.next();
+        let others = (1..).zip(areas);
+        Ok(Self {
+            first: first
+                .ok_or_else(|| format!("emboss text {}: expected a letter with an area", text.0))?,
+            others: others
+                .map(|(slot, selection)| SketchPrismOutput { slot, selection })
+                .collect(),
+            sketch: profile.sketch,
+        })
+    }
+}
+
+fn area_selection(area: &[Vec<SketchEntityId>]) -> SketchPrismSelection {
+    let border = |curves: &Vec<SketchEntityId>| {
+        let forward = |curve: &SketchEntityId| SketchDirectedCurve {
+            curve: *curve,
+            reversed: false,
+        };
+        curves.iter().map(forward).collect::<Vec<_>>()
+    };
+    let mut borders = area.iter().map(border);
+    SketchPrismSelection {
+        outer: borders.next().unwrap_or_default(),
+        holes: borders.collect(),
+    }
+}
+
+impl ResolvedSketchEmboss<'_> {
+    /// The profile moved along the normal of the sketch; a negative depth goes below the plane.
+    pub(crate) fn prism(&self, signed_depth: f64) -> ResolvedSketchPrism<'_> {
+        let letters = self.letters.as_deref();
+        ResolvedSketchPrism {
+            sketch: ResolvedDocumentSketch {
+                sketch: letters.map_or(self.sketch.sketch, |letters| &letters.sketch),
+                plane: self.sketch.plane,
+                verification: self.sketch.verification,
+            },
+            sweep_start: self.sketch.plane,
+            selection: letters.map_or(self.selection, |letters| &letters.first),
+            additional_outputs: letters.map_or(&[], |letters| &letters.others),
+            displacement: [0.0, 0.0, signed_depth],
+            taper_radians: self.taper,
+            second_taper_radians: 0.0,
+            neutral: None,
+            flip_side_to_cut: false,
+            thin_feature: None,
+        }
+    }
+
+    /// A pattern or a mirror copies one tool body, and the letters are many bodies.
+    pub(crate) fn require_one_profile(&self) -> Result<(), String> {
+        match self.letters {
+            None => Ok(()),
+            Some(_) => Err("a copy of an embossed text: expected an emboss of one profile".into()),
+        }
+    }
 }
 
 impl SketchEmbossDefinition {
@@ -78,8 +159,11 @@ impl SketchEmbossDefinition {
                 recipe.version
             ));
         }
-        if recipe.selection.outer.is_empty() {
-            return Err("emboss profile: expected a nonempty outer boundary".into());
+        if recipe.selection.outer.is_empty() != recipe.text.is_some() {
+            return Err(format!(
+                "emboss profile {:?} with text {:?}: expected a nonempty outer boundary, or a text",
+                recipe.selection, recipe.text
+            ));
         }
         recipe
             .depth
@@ -104,6 +188,7 @@ impl SketchEmbossDefinition {
         Ok(Self {
             sketch: recipe.sketch,
             selection: recipe.selection.clone(),
+            text: recipe.text,
             depth: recipe.depth,
             emboss_type: recipe.emboss_type,
             direction_reversed: recipe.direction_reversed,
@@ -120,6 +205,7 @@ impl SketchEmbossDefinition {
             version: 1,
             sketch: self.sketch,
             selection: self.selection.clone(),
+            text: self.text,
             depth: self.depth,
             emboss_type: self.emboss_type,
             direction_reversed: self.direction_reversed,
@@ -136,6 +222,12 @@ impl SketchEmbossDefinition {
 
     pub fn selection(&self) -> &SketchPrismSelection {
         &self.selection
+    }
+
+    /// The sketch text whose letters are the profile; a profile of curves gives `None`.
+    /// Example: `let is_lettering = emboss.text().is_some();`
+    pub fn text(&self) -> Option<SketchEntityId> {
+        self.text
     }
 
     pub fn depth(&self) -> DatumLength {
@@ -169,6 +261,7 @@ impl SketchEmbossDefinition {
     pub fn same_recipe(&self, other: &Self) -> bool {
         self.sketch == other.sketch
             && self.selection == other.selection
+            && self.text == other.text
             && self.depth.same_recipe(other.depth)
             && self.emboss_type == other.emboss_type
             && self.direction_reversed == other.direction_reversed
@@ -232,9 +325,11 @@ impl SketchEmbossDefinition {
                 "emboss taper {taper}: expected an angle within (-90, 90) deg"
             ));
         }
+        let letters = self.text.map(|text| EmbossLetters::of(sketch.sketch, text));
         Ok(ResolvedSketchEmboss {
             sketch,
             selection: &self.selection,
+            letters: letters.transpose()?.map(Box::new),
             depth,
             emboss_type: self.emboss_type,
             direction_reversed: self.direction_reversed,

@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box solid-model `sweep` (sweep_steps_a) Cucumber steps (#4305).
 
+use crate::steps::expect;
 use crate::{
-    steps::part::shared::{
-        accept_part_panel, assert_model_healthy, assert_model_tree_counts, assert_panel_closed,
-        assert_valid_solid_body, assert_widget_disabled, assert_widget_visible, click_part_widget,
-        ensure_live_part, ensure_live_sketch_rect, open_part_panel, undo_part_wire,
-        verify_live_viewport,
+    steps::part::{
+        panel,
+        shared::{
+            assert_panel_closed, assert_widget_disabled, click_part_widget, ensure_live_part,
+            ensure_live_sketch_rect, open_part_panel, undo_part_wire,
+        },
     },
     world::BddWorld,
 };
@@ -31,26 +33,30 @@ fn invoke_sweep(world: &mut BddWorld) {
 #[then(
     "the MCAD Software displays a tip describing the geometry combinations required to create a sweep"
 )]
-fn geometry_tip(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn geometry_tip(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the MCAD Software displays a tip describing the geometry combinations required to create a sweep",
+    );
 }
 
 #[then("the panel shows 1 Profile and 1 Curve")]
-fn chosen_sources(world: &mut BddWorld) {
-    assert_widget_visible(world, "Sweep");
+fn chosen_sources(_world: &mut BddWorld) {
+    expect::not_implemented("the panel shows 1 Profile and 1 Curve");
 }
 
 #[then("a solid preview and enabled OK are displayed")]
-fn shaded_preview(world: &mut BddWorld) {
-    verify_live_viewport(world, "shaded-preview");
+fn shaded_preview(_world: &mut BddWorld) {
+    expect::not_implemented("a solid preview and enabled OK are displayed");
 }
 
 #[then("Sweep1 and Solid Bodies(1) appear")]
-#[then("Sweep1 and its solid return")]
 fn accepted_sweep(world: &mut BddWorld) {
-    assert_model_tree_counts(world, 1, 1);
-    assert_model_healthy(world);
+    expect::text_shown(world, &["Sweep1", "Solid Bodies(1)"]);
+}
+
+#[then("Sweep1 and its solid return")]
+fn accepted_sweep_2(_world: &mut BddWorld) {
+    expect::not_implemented("Sweep1 and its solid return");
 }
 
 #[when("Undo is invoked")]
@@ -59,14 +65,8 @@ fn undo(world: &mut BddWorld) {
 }
 
 #[then("the two sketches return without the solid")]
-fn sweep_was_undone(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
-}
-
-#[when("Redo is invoked")]
-fn redo(world: &mut BddWorld) {
-    click_part_widget(world, "Sweep");
+fn sweep_was_undone(_world: &mut BddWorld) {
+    expect::not_implemented("the two sketches return without the solid");
 }
 
 #[given(
@@ -83,8 +83,8 @@ fn reopen_sweep(world: &mut BddWorld) {
 }
 
 #[then("1 Profile 1 Curve and taper 5 deg are retained")]
-fn taper_is_retained(world: &mut BddWorld) {
-    assert_widget_visible(world, "Sweep");
+fn taper_is_retained(_world: &mut BddWorld) {
+    expect::not_implemented("1 Profile 1 Curve and taper 5 deg are retained");
 }
 
 #[when("taper is replaced with 0")]
@@ -93,14 +93,13 @@ fn clear_taper(world: &mut BddWorld) {
 }
 
 #[then("the preview changes to straight sides and OK is enabled")]
-fn preview_is_straight(world: &mut BddWorld) {
-    verify_live_viewport(world, "preview-is-straight");
+fn preview_is_straight(_world: &mut BddWorld) {
+    expect::not_implemented("the preview changes to straight sides and OK is enabled");
 }
 
 #[then("Sweep1 remains with one solid body")]
-fn straight_sweep_stays_in_the_browser(world: &mut BddWorld) {
-    assert_model_tree_counts(world, 1, 1);
-    assert_model_healthy(world);
+fn straight_sweep_stays_in_the_browser(_world: &mut BddWorld) {
+    expect::not_implemented("Sweep1 remains with one solid body");
 }
 
 #[when("Follow Path is selected and Twist is set to 90 degrees")]
@@ -109,19 +108,18 @@ fn set_twist(world: &mut BddWorld) {
 }
 
 #[when("the edit is accepted")]
-fn accept_twisted_sweep(world: &mut BddWorld) {
-    accept_part_panel(world);
+fn accept_the_open_edit(world: &mut BddWorld) {
+    panel::accept_open(world);
 }
 
 #[then("Sweep1 and its solid remain")]
-fn twisted_sweep_stays_in_the_browser(world: &mut BddWorld) {
-    assert_model_tree_counts(world, 1, 1);
-    assert_model_healthy(world);
+fn twisted_sweep_stays_in_the_browser(_world: &mut BddWorld) {
+    expect::not_implemented("Sweep1 and its solid remain");
 }
 
 #[then("Twist displays 90 deg")]
 fn twist_is_retained(world: &mut BddWorld) {
-    assert_widget_visible(world, "Sweep");
+    expect::text_shown(world, &["Twist", "90"]);
 }
 
 #[when("q is entered as the Twist expression")]
@@ -156,8 +154,8 @@ fn clear_sweep_path(world: &mut BddWorld) {
 }
 
 #[then("the path selector requests a curve or edge")]
-fn sweep_requests_a_path(world: &mut BddWorld) {
-    assert_widget_visible(world, "Sweep");
+fn sweep_requests_a_path(_world: &mut BddWorld) {
+    expect::not_implemented("the path selector requests a curve or edge");
 }
 
 #[then("the solid preview disappears and OK is disabled")]
@@ -166,15 +164,13 @@ fn missing_path_removes_the_sweep_preview(world: &mut BddWorld) {
 }
 
 #[then("the existing Sweep1 solid returns")]
-fn original_sweep_returns(world: &mut BddWorld) {
-    assert_model_tree_counts(world, 1, 1);
-    assert_model_healthy(world);
+fn original_sweep_returns(_world: &mut BddWorld) {
+    expect::not_implemented("the existing Sweep1 solid returns");
 }
 
 #[then("reopening Sweep1 shows its profile and path retained")]
-fn original_sweep_inputs_return(world: &mut BddWorld) {
-    assert_model_tree_counts(world, 1, 1);
-    assert_model_healthy(world);
+fn original_sweep_inputs_return(_world: &mut BddWorld) {
+    expect::not_implemented("reopening Sweep1 shows its profile and path retained");
 }
 
 #[when("the profile is cleared")]

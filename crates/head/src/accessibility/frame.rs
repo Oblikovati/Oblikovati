@@ -1,22 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Semantic representation of the application window controls (#4064).
+use crate::runtime::accessibility_nodes::{
+    UiAccessibleNode, focused_ui_node, ui_node_id, ui_tree_nodes,
+};
 use accesskit::{Action, Node, NodeId, Rect, Role, TreeId, TreeInfo, TreeUpdate};
 
 const WINDOW: NodeId = NodeId(1);
 const MINIMIZE: NodeId = NodeId(2);
 const MAXIMIZE: NodeId = NodeId(3);
 const CLOSE: NodeId = NodeId(4);
-const UI_NODE_BASE: u64 = 1000;
-
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct UiAccessibleNode {
-    pub name: String,
-    pub role: Role,
-    pub bounds: [f64; 4],
-    pub enabled: bool,
-    pub checked: Option<bool>,
-}
-
+const FRAME_BUTTONS: [NodeId; 3] = [MINIMIZE, MAXIMIZE, CLOSE];
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum FrameControl {
     Minimize,
@@ -30,29 +23,35 @@ pub(crate) struct FrameSemantics {
     pub title: String,
     pub maximized: bool,
     pub enabled: bool,
-    pub bounds: [[f64; 4]; 3],
+    /// The buttons of the title bar that the application draws. A window with the title bar of the
+    /// desktop has none.
+    pub bounds: Option<[[f64; 4]; 3]>,
     pub focused: Option<FrameControl>,
     pub prompt: Option<oblikovati_gui::GuiClosePrompt>,
     pub ui_nodes: Vec<UiAccessibleNode>,
 }
 
 impl FrameSemantics {
+    /// A prompt has the focus before each other widget, and the title bar before the widgets.
     pub fn tree(&self) -> TreeUpdate {
         let mut nodes = self.frame_nodes();
         if let Some(prompt) = &self.prompt {
             nodes.extend(super::dialog::dialog_nodes(prompt));
         }
-        nodes.extend(self.ui_child_nodes());
+        nodes.extend(ui_tree_nodes(&self.ui_nodes));
+        let prompt = self.prompt.as_ref();
+        let focus = prompt
+            .map(super::dialog::focused_dialog_control)
+            .or_else(|| self.focused.map(control_id))
+            .or_else(|| focused_ui_node(&self.ui_nodes));
         TreeUpdate {
             nodes,
             tree: Some(TreeInfo::new(WINDOW)),
             tree_id: TreeId::ROOT,
-            focus: self.prompt.as_ref().map_or_else(
-                || self.focused.map_or(WINDOW, control_id),
-                super::dialog::focused_dialog_control,
-            ),
+            focus: focus.unwrap_or(WINDOW),
         }
     }
+
     fn frame_nodes(&self) -> Vec<(NodeId, Node)> {
         let mut root = Node::new(Role::Window);
         root.set_label(&self.title);
@@ -66,51 +65,24 @@ impl FrameSemantics {
             },
             "Close",
         ];
-        let buttons = [MINIMIZE, MAXIMIZE, CLOSE]
+        let buttons = FRAME_BUTTONS
             .into_iter()
             .zip(names)
-            .zip(self.bounds)
+            .zip(self.bounds.into_iter().flatten())
             .map(|((id, name), bounds)| (id, frame_button(name, bounds, self.enabled)));
         std::iter::once((WINDOW, root)).chain(buttons).collect()
     }
     fn window_children(&self) -> Vec<NodeId> {
-        let mut children = vec![MINIMIZE, MAXIMIZE, CLOSE];
+        let mut children = Vec::new();
+        if self.bounds.is_some() {
+            children.extend(FRAME_BUTTONS);
+        }
         if self.prompt.is_some() {
             children.push(super::dialog::DIALOG);
         }
         children.extend((0..self.ui_nodes.len()).map(ui_node_id));
         children
     }
-    fn ui_child_nodes(&self) -> impl Iterator<Item = (NodeId, Node)> + '_ {
-        self.ui_nodes
-            .iter()
-            .enumerate()
-            .map(|(index, entry)| (ui_node_id(index), ui_accessible_node(entry)))
-    }
-}
-
-fn ui_node_id(index: usize) -> NodeId {
-    NodeId(UI_NODE_BASE.saturating_add(index as u64))
-}
-
-fn ui_accessible_node(entry: &UiAccessibleNode) -> Node {
-    let mut node = Node::new(entry.role);
-    node.set_label(&entry.name);
-    if entry.role == Role::Label {
-        node.set_value(&entry.name);
-    }
-    let [x0, y0, x1, y1] = entry.bounds;
-    node.set_bounds(Rect::new(x0, y0, x1, y1));
-    if !entry.enabled {
-        node.set_disabled();
-    }
-    if let Some(checked) = entry.checked {
-        node.set_toggled(accesskit::Toggled::from(checked));
-        if matches!(entry.role, Role::ListItem | Role::TreeItem | Role::Tab) {
-            node.set_selected(checked);
-        }
-    }
-    node
 }
 
 pub(super) fn frame_button(name: &str, bounds: [f64; 4], enabled: bool) -> Node {
@@ -181,7 +153,7 @@ mod tests {
             title: "Part1".into(),
             maximized: false,
             enabled: false,
-            bounds: [[1., 2., 3., 4.]; 3],
+            bounds: Some([[1., 2., 3., 4.]; 3]),
             focused: None,
             prompt: Some(prompt),
             ui_nodes: Vec::new(),
@@ -205,7 +177,7 @@ mod tests {
             title: "Part1".into(),
             maximized: false,
             enabled: true,
-            bounds: [[1., 2., 3., 4.]; 3],
+            bounds: Some([[1., 2., 3., 4.]; 3]),
             focused: Some(FrameControl::Close),
             prompt: None,
             ui_nodes: Vec::new(),
@@ -228,45 +200,21 @@ mod tests {
         assert_eq!(control_for_id(MAXIMIZE), Some(FrameControl::Maximize));
         assert_eq!(control_for_id(NodeId(42)), None);
     }
+    /// The desktop draws the title bar of a drawing window, thus its buttons are not ours (#4421).
     #[test]
-    fn ui_nodes_publish_deterministically_starting_at_1000() {
+    fn a_window_with_the_title_bar_of_the_desktop_has_no_frame_buttons() {
         let frame = FrameSemantics {
             title: "Drawing1".into(),
             maximized: false,
             enabled: true,
-            bounds: [[1., 2., 3., 4.]; 3],
+            bounds: None,
             focused: None,
             prompt: None,
-            ui_nodes: vec![
-                UiAccessibleNode {
-                    name: "Sheet:1".into(),
-                    role: Role::TreeItem,
-                    bounds: [10., 40., 190., 62.],
-                    enabled: true,
-                    checked: None,
-                },
-                UiAccessibleNode {
-                    name: "OK".into(),
-                    role: Role::Button,
-                    bounds: [200., 300., 260., 326.],
-                    enabled: false,
-                    checked: None,
-                },
-            ],
+            ui_nodes: Vec::new(),
         };
         let tree = frame.tree();
-        let root_children = tree.nodes[0].1.children();
-        assert!(root_children.contains(&NodeId(1000)));
-        assert!(root_children.contains(&NodeId(1001)));
-        assert_eq!(tree.nodes[4].0, NodeId(1000));
-        assert_eq!(tree.nodes[4].1.label(), Some("Sheet:1"));
-        assert_eq!(tree.nodes[4].1.role(), Role::TreeItem);
-        assert_eq!(
-            tree.nodes[4].1.bounds(),
-            Some(Rect::new(10., 40., 190., 62.))
-        );
-        assert_eq!(tree.nodes[5].0, NodeId(1001));
-        assert_eq!(tree.nodes[5].1.label(), Some("OK"));
-        assert_eq!(tree.nodes[5].1.role(), Role::Button);
+        assert_eq!(tree.nodes.len(), 1);
+        assert_eq!(tree.nodes[0].1.label(), Some("Drawing1"));
+        assert!(tree.nodes[0].1.children().is_empty());
     }
 }

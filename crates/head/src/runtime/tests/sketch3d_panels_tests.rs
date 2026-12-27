@@ -3,7 +3,7 @@
 //! Apply/OK commit execution in `DesktopRuntime` (#4303).
 
 use super::super::DesktopRuntime;
-use oblikovati_command_core::{PanelValue, ToolLaunchMode};
+use oblikovati_command_core::{PanelControlSpec, PanelValue, ToolLaunchMode};
 use oblikovati_gui::{
     DeclarativeGuiEvent, PropertyPanelEvent, Sketch3DPanelKind, Sketch3DTriadAxis,
     Sketch3DViewportAction,
@@ -222,7 +222,7 @@ fn opening_sketch3d_panel_clears_unclosed_assembly_panel_for_edits_and_commit() 
     let _guard = super::lock_gui_runtime();
     let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").expect("runtime");
     rt.open_assembly_panel(
-        oblikovati_gui::AssemblyPanelKind::Constraint,
+        oblikovati_gui::AssemblyPanelKind::Replace,
         ToolLaunchMode::Create,
     );
     rt.open_sketch3d_panel(Sketch3DPanelKind::Transform, ToolLaunchMode::Create);
@@ -238,7 +238,7 @@ fn opening_sketch3d_panel_clears_unclosed_assembly_panel_for_edits_and_commit() 
     assert!(rt.status_message().contains("needs a part"));
 }
 
-fn part_runtime(name: &str) -> DesktopRuntime<MemoryDocumentFiles> {
+pub(super) fn part_runtime(name: &str) -> DesktopRuntime<MemoryDocumentFiles> {
     let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").expect("runtime");
     let mut guids = super::DesktopGuidSource::default();
     rt.workspace_mut()
@@ -310,7 +310,7 @@ fn domain_panels_and_repl_tools_symmetrically_cancel_sketch3d_panel() {
     let mut rt = part_runtime("SymIsoPart");
     rt.open_sketch3d_panel(Sketch3DPanelKind::Transform, ToolLaunchMode::Create);
     rt.open_assembly_panel(
-        oblikovati_gui::AssemblyPanelKind::Constraint,
+        oblikovati_gui::AssemblyPanelKind::Replace,
         ToolLaunchMode::Create,
     );
     assert_eq!(rt.active_sketch3d_panel(), None);
@@ -355,6 +355,33 @@ fn editing_sketch3d_field_clears_diagnostics_only_on_valid_edit() {
     assert_eq!(active_diag_count(&rt), 0);
     rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(PropertyPanelEvent::Ok));
     assert_eq!(rt.active_sketch3d_panel(), None);
+}
+
+#[test]
+fn an_equation_curve_opens_with_the_coordinate_system_of_its_last_use() {
+    let _guard = super::lock_gui_runtime();
+    let mut rt = part_runtime("SystemPart");
+    let names = |rt: &DesktopRuntime<MemoryDocumentFiles>| {
+        let spec = rt.shell.property_panel().active_spec().unwrap();
+        let controls = spec.sections.iter().flat_map(|part| &part.controls);
+        let names = controls.filter_map(|control| match control {
+            PanelControlSpec::TextInput { label, .. } => Some(label.clone()),
+            _ => None,
+        });
+        names.collect::<Vec<_>>()
+    };
+    rt.open_sketch3d_panel(Sketch3DPanelKind::EquationCurve, ToolLaunchMode::Create);
+    assert_eq!(names(&rt), ["x(t)", "y(t)", "z(t)", "tmin", "tmax"]);
+    send_panel_field(
+        &mut rt,
+        "coordinateSystem",
+        PanelValue::Choice("Spherical".into()),
+    );
+    let spherical = ["r(t)", "\u{3C6}(t)", "\u{3B8}(t)", "tmin", "tmax"];
+    assert_eq!(names(&rt), spherical);
+    assert!(rt.cancel_sketch3d_panel());
+    rt.open_sketch3d_panel(Sketch3DPanelKind::EquationCurve, ToolLaunchMode::Create);
+    assert_eq!(names(&rt), spherical);
 }
 
 #[test]

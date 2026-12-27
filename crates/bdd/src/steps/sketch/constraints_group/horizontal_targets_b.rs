@@ -2,12 +2,13 @@
 //! Black-box 2D Sketch `horizontal` (horizontal_targets_b) Cucumber steps (#4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("Sketch constraint already exists is displayed")]
-fn duplicate_constraint_displayed(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn duplicate_constraint_displayed(_world: &mut BddWorld) {
+    expect::not_implemented("Sketch constraint already exists is displayed");
 }
 
 #[when("Prompts is expanded")]
@@ -16,15 +17,19 @@ fn expand_prompts(world: &mut BddWorld) {
 }
 
 #[then("four warning-frequency choices are visible with Always show this message selected")]
-fn four_frequency_choices_always_selected(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn four_frequency_choices_always_selected(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "four warning-frequency choices are visible with Always show this message selected",
+    );
 }
 
 #[then(
     "the other choices offer once per operation, suppress for this session and suppress permanently"
 )]
-fn other_frequency_choices_visible(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn other_frequency_choices_visible(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the other choices offer once per operation, suppress for this session and suppress permanently",
+    );
 }
 
 #[then("the existing glyph and aligned line remain without changing a preference")]
@@ -88,8 +93,8 @@ fn invoke_horizontal_command(world: &mut BddWorld) {
 }
 
 #[then("the handle becomes horizontal and the spline visibly changes shape")]
-fn handle_becomes_horizontal(world: &mut BddWorld) {
-    common::verify_constraints_min(world, 1);
+fn handle_becomes_horizontal(_world: &mut BddWorld) {
+    expect::not_implemented("the handle becomes horizontal and the spline visibly changes shape");
 }
 
 #[then("a Horizontal constraint glyph appears at the handle")]
@@ -109,5 +114,5 @@ fn select_new_horizontal_glyph(world: &mut BddWorld) {
 
 #[then("the Horizontal constraint is the only selected object")]
 fn horizontal_constraint_sole_selection(world: &mut BddWorld) {
-    common::verify_constraints_min(world, 1);
+    expect::selected(world, 1);
 }

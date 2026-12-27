@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Extended keypoint curve primitives black-box steps (#4304).
 
+use crate::steps::expect;
 use crate::{
     steps::advanced_surfacing::shared::{
-        assert_live_ui_text, assert_min_features, create_cv_curve, exec_cmd, submit_line,
-        submit_line_raw,
+        assert_live_ui_text, create_cv_curve, exec_cmd, submit_line, submit_line_raw,
     },
     world::BddWorld,
 };
@@ -111,6 +111,6 @@ fn when_type_width_height(world: &mut BddWorld, w: f64, h: f64) {
 #[then("the parallel line stays 5 mm from it")]
 #[then("a closed degree 1 rectangle 40 mm by 20 mm is created")]
 #[then("a 30 by 20 mm rectangle is created")]
-fn then_kp_b_valid(world: &mut BddWorld) {
-    assert_min_features(world, 1);
+fn then_kp_b_valid(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }

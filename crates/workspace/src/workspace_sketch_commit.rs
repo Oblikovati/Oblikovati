@@ -5,7 +5,9 @@
 //! selected. Each commit is one undo step, and a refused commit makes none.
 
 use crate::{
-    types::WorkspaceError, workspace_sketch_choice::RefusedDimension,
+    types::WorkspaceError,
+    workspace_sketch_choice::RefusedDimension,
+    workspace_sketch_reports::{region_report, report_problems, target_sketch},
     workspace_state::WorkspaceState,
 };
 use oblikovati_api::{
@@ -15,7 +17,7 @@ use oblikovati_api::{
         METHOD_SKETCH_ADD_DIMENSION,
     },
 };
-use oblikovati_command_core::{CommandSlice, PanelValue};
+use oblikovati_command_core::{CommandSlice, PanelValue, SketchDimensionLabel};
 use oblikovati_foundation::{DocumentId, DomainError};
 use oblikovati_part::PartDocument;
 use oblikovati_sketch::{
@@ -33,9 +35,7 @@ pub(crate) fn try_commit(
     command_id: &str,
     values: &PanelValues,
 ) -> Option<Result<String, WorkspaceError>> {
-    let part = state.require_part(document).ok();
-    let usual = part.map(|part| part.document().sketch_settings().over_constrained_behavior);
-    let usual = usual.unwrap_or(OVER_CONSTRAINED_PROMPT);
+    let usual = state.sketch_settings_of(document).over_constrained_behavior;
     let committed = commit_with(state, document, (command_id, values), usual)?;
     let choice = committed.as_ref().is_err_and(|cause| {
         usual == OVER_CONSTRAINED_PROMPT
@@ -65,12 +65,35 @@ pub(crate) fn commit_with(
             over_constrained,
         ));
     }
+    constraint_of(command_id)
+        .map(|slice| commit_constraint(state, document, (slice, values), over_constrained))
+}
+
+/// The relation or dimension tool with this command.
+pub(crate) fn constraint_of(command_id: &str) -> Option<SketchConstraintSlice> {
     let mut constraints = SketchConstraintKind::ALL
         .iter()
         .map(|kind| SketchConstraintSlice::new(*kind));
-    constraints
-        .find(|slice| has_id(slice, command_id))
-        .map(|slice| commit_constraint(state, document, (slice, values), over_constrained))
+    constraints.find(|slice| has_id(slice, command_id))
+}
+
+/// Commit `command_id` in an assembly, on the part that borrows its sketches (#4428).
+pub(crate) fn try_commit_in_assembly(
+    state: &mut WorkspaceState,
+    document: DocumentId,
+    command_id: &str,
+    values: &PanelValues,
+) -> Option<Result<String, WorkspaceError>> {
+    let mut constraints = SketchConstraintKind::ALL.iter();
+    let is_sketch_command = tool_of(command_id).is_some()
+        || constraints.any(|kind| has_id(&SketchConstraintSlice::new(*kind), command_id));
+    if !is_sketch_command {
+        return None;
+    }
+    let done = state.on_sketch_owner(document, |state| {
+        try_commit(state, document, command_id, values)
+    });
+    done.unwrap_or_else(|cause| Some(Err(cause)))
 }
 
 /// The 2D sketch tool with this command.
@@ -109,7 +132,7 @@ pub(crate) fn tool_session(
 ) -> Result<SketchWireSession, WorkspaceError> {
     let sessions = &state.session_scalars.sketch_wire_sessions;
     let mut session = sessions.get(&document).cloned().unwrap_or_default();
-    session.set_settings(state.require_part(document)?.document().sketch_settings());
+    session.set_settings(state.sketch_settings_of(document));
     Ok(session)
 }
 
@@ -123,49 +146,73 @@ fn commit_tool(
     (tool, values): (SketchToolSlice, &PanelValues),
     over_constrained: OverConstrainedDimensionBehavior,
 ) -> Result<String, WorkspaceError> {
-    let sketch = edited_sketch(state, document)?;
-    let label = tool_label(&tool);
-    if tool.uses_contract() {
-        let part = state.require_part(document)?.document();
-        let geometry = part
-            .sketches()
-            .get(sketch)
-            .map_err(sketch_error)?
-            .geometry();
-        let (method, body) =
-            tool.contract_request(sketch.0, values, geometry, part.parameters())?;
-        dispatch(state, method, &body)?;
-        return Ok(label);
+    let sketch = target_sketch(state, document, (&tool, values))?;
+    if tool.kind() == SketchToolKind::Doctor {
+        return report_problems(state, (document, sketch), (&tool, values));
     }
-    let session = tool_session(state, document)?;
-    let keeps_sizes = state.shell.sketch_options.create_dimensions_on_value_input;
-    state.edit_part(document, label.clone(), |part| {
-        let sizes = draw(part, sketch, tool, values, &session)?;
-        for size in sizes.iter().filter(|_| keeps_sizes) {
-            part.add_tool_sketch_dimension(sketch, size, over_constrained)?;
-        }
-        Ok(())
-    })?;
+    if tool.uses_contract() {
+        return send_request(state, (document, sketch), (&tool, values));
+    }
+    let label = tool_label(&tool);
+    place(state, (document, sketch), (tool, values), over_constrained)?;
     Ok(label)
 }
 
-/// Do the work of the tool; returns the typed sizes as dimensions of the new geometry.
+/// Draw with the tool as one step of Undo; returns the entities that it made or changed.
+pub(crate) fn place(
+    state: &mut WorkspaceState,
+    (document, sketch): (DocumentId, DocumentSketchId),
+    (tool, values): (SketchToolSlice, &PanelValues),
+    over_constrained: OverConstrainedDimensionBehavior,
+) -> Result<Vec<u64>, WorkspaceError> {
+    let session = tool_session(state, document)?;
+    let keeps_sizes = state.shell.sketch_options.create_dimensions_on_value_input;
+    let (made, _) = state.edit_part(document, tool_label(&tool), |part| {
+        let (entities, sizes) = draw(part, sketch, tool, values, &session)?;
+        for size in sizes.iter().filter(|_| keeps_sizes) {
+            part.add_tool_sketch_dimension(sketch, size, over_constrained)?;
+        }
+        Ok(entities)
+    })?;
+    Ok(made)
+}
+
+/// Let the contract method of the tool do its work; returns what the user sees.
+fn send_request(
+    state: &mut WorkspaceState,
+    (document, sketch): (DocumentId, DocumentSketchId),
+    (tool, values): (&SketchToolSlice, &PanelValues),
+) -> Result<String, WorkspaceError> {
+    let part = state.require_part(document)?.document();
+    let placed = part.sketches().get(sketch).map_err(sketch_error)?;
+    let index = part.sketches().wire_index(sketch).map_err(sketch_error)?;
+    let request = tool.contract_request(index, values, placed.geometry(), part.parameters());
+    let (method, body) = request?;
+    let units = part.parameters().units().clone();
+    let reply = dispatch(state, method, &body)?;
+    match tool.kind() {
+        SketchToolKind::RegionProperties => region_report(&units, &reply),
+        _ => Ok(tool_label(tool)),
+    }
+}
+
+/// Do the work of the tool; returns its entities, and the typed sizes as their dimensions.
 fn draw(
     part: &mut PartDocument,
     sketch: DocumentSketchId,
     tool: SketchToolSlice,
     values: &PanelValues,
     session: &SketchWireSession,
-) -> Result<Vec<AddDimensionArgs>, DomainError> {
+) -> Result<(Vec<u64>, Vec<AddDimensionArgs>), DomainError> {
     part.edit_sketches_and_parameters(|sketches, parameters, ids, _| {
         let placed = sketches.get(sketch).map_err(sketch_error)?;
         let mut geometry = placed.geometry().clone();
         let session = Some((session, sketch.0));
-        let (_, sizes) = tool.edit_sketch(values, &mut geometry, parameters, ids, session)?;
+        let made = tool.edit_sketch(values, &mut geometry, parameters, ids, session)?;
         sketches
             .replace_geometry(sketch, geometry)
             .map_err(sketch_error)?;
-        Ok(sizes)
+        Ok(made)
     })
 }
 
@@ -178,13 +225,13 @@ fn dispatch(
     state: &mut WorkspaceState,
     method: &str,
     body: &serde_json::Value,
-) -> Result<(), WorkspaceError> {
+) -> Result<Vec<u8>, WorkspaceError> {
     let request = body.to_string();
-    match crate::host::sketch::try_dispatch(state, method, request.as_bytes()) {
-        Some(Ok(_)) => Ok(()),
+    match crate::host::try_dispatch_modeling_state(state, method, request.as_bytes()) {
+        Some(Ok(reply)) => Ok(reply),
         Some(Err(cause)) => Err(WorkspaceError::Invalid(cause.0)),
         None => Err(WorkspaceError::Invalid(format!(
-            "sketch method {method:?}: expected a method of the sketch host"
+            "sketch method {method:?}: expected a method of the modeling host"
         ))),
     }
 }
@@ -210,24 +257,45 @@ fn add_new_relation(
     (slice, values): (SketchConstraintSlice, &PanelValues),
     over_constrained: OverConstrainedDimensionBehavior,
 ) -> Result<(), DomainError> {
-    let geometry = part
-        .sketches()
-        .get(sketch)
-        .map_err(sketch_error)?
-        .geometry();
-    let (method, body) = slice.contract_request(sketch.0 as i64, values, geometry)?;
+    let placed = part.sketches().get(sketch).map_err(sketch_error)?;
+    let index = part.sketches().wire_index(sketch).map_err(sketch_error)?;
+    let (method, body) = slice.contract_request(index, values, placed.geometry())?;
     match method {
         METHOD_SKETCH_ADD_CONSTRAINT => {
             let request: AddConstraintArgs = decode(method, &body)?;
             part.add_new_sketch_constraint(sketch, &request)?;
         }
         METHOD_SKETCH_ADD_DIMENSION => {
-            let request: AddDimensionArgs = decode(method, &body)?;
+            let mut request: AddDimensionArgs = decode(method, &body)?;
+            if !has_typed_size(values) {
+                request.expression = part.measured_dimension_source(sketch, &request)?;
+            }
             part.add_tool_sketch_dimension(sketch, &request, over_constrained)?;
         }
         other => return Err(unknown_relation(other)),
     }
     Ok(())
+}
+
+/// Without a typed size, the dimension keeps the current one.
+fn has_typed_size(values: &PanelValues) -> bool {
+    match values.get("value") {
+        Some(PanelValue::Expression(typed) | PanelValue::Text(typed)) => !typed.trim().is_empty(),
+        _ => false,
+    }
+}
+
+/// The label of the dimension that a click at `place` would make with `values`.
+pub(crate) fn preview_dimension(
+    part: &PartDocument,
+    sketch: DocumentSketchId,
+    (mut values, place): (PanelValues, [f64; 2]),
+) -> Result<SketchDimensionLabel, DomainError> {
+    SketchConstraintSlice::place_dimension_text(&mut values, place);
+    let slice = SketchConstraintSlice::new(SketchConstraintKind::GeneralDimension);
+    let placed = part.sketches().get(sketch).map_err(sketch_error)?;
+    let (method, body) = slice.contract_request(sketch.0 as i64, &values, placed.geometry())?;
+    part.sketch_dimension_preview(sketch, &decode(method, &body)?)
 }
 
 fn unknown_relation(method: &str) -> DomainError {

@@ -17,11 +17,6 @@ impl SketchSettingsService {
         default_sketch_settings()
     }
 
-    /// Resolve effective settings from an optional explicit document record.
-    pub fn effective_settings(explicit: Option<&SketchSettings>) -> SketchSettings {
-        explicit.cloned().unwrap_or_else(default_sketch_settings)
-    }
-
     /// Project the frozen priority enum to the canonical inference wire view.
     pub fn inference_options_view(settings: &SketchSettings) -> InferenceOptionsView {
         inference::inference_options_view(settings)

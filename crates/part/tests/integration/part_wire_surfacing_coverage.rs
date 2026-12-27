@@ -286,11 +286,20 @@ fn verify_diagnostic_shading_and_face_eval(
         &DiagnosticShadingArgs {
             mode: "zebra".into(),
             stripe_count: 16,
-            stripe_direction: Some(vec![0.0, 0.0, 1.0]),
             ..DiagnosticShadingArgs::default()
         },
     );
     assert_eq!(zebra["active"], true);
+    wire_err_assert(
+        doc,
+        eval,
+        METHOD_INSPECT_SET_DIAGNOSTIC_SHADING,
+        &DiagnosticShadingArgs {
+            mode: "zebra".into(),
+            stripe_direction: Some(vec![0.0, 0.0, 1.0]),
+            ..DiagnosticShadingArgs::default()
+        },
+    );
     let off = wire_ok(
         doc,
         eval,

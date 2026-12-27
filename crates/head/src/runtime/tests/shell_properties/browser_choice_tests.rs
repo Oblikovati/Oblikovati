@@ -3,8 +3,12 @@
 
 use super::*;
 use oblikovati_api::wire::*;
+use oblikovati_command_core::PanelValue;
 use oblikovati_foundation::DatumFeatureId;
-use oblikovati_gui::{GuiBrowserChoice, GuiModelBrowser, GuiShellAction, GuiSketchTool};
+use oblikovati_gui::{
+    DeclarativeGuiEvent, GuiBrowserChoice, GuiModelBrowser, GuiShellAction, GuiSketchTool,
+    PartPanelKind, PropertyPanelEvent,
+};
 
 type Runtime = DesktopRuntime<MemoryDocumentFiles>;
 
@@ -42,6 +46,64 @@ fn a_model_state_can_be_copied_renamed_and_activated() {
     choose(&mut rt, GuiBrowserChoice::ActivateModelState(9_999));
     assert!(
         rt.status_message().contains("9999"),
+        "{}",
+        rt.status_message()
+    );
+}
+
+/// Write into the open panel as the window does it.
+fn enter(rt: &mut Runtime, field: &str, value: PanelValue) {
+    let field_id = field.to_owned();
+    panel_event(rt, PropertyPanelEvent::FieldChanged { field_id, value });
+}
+
+fn panel_event(rt: &mut Runtime, event: PropertyPanelEvent) {
+    rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(event));
+}
+
+#[test]
+fn the_window_makes_an_ipart_and_changes_its_member() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_with_part();
+    let volume = |rt: &mut Runtime| {
+        let body = json!({ "bodyIndex": 0 });
+        let reply = call_wire(rt, METHOD_BODY_PHYSICAL_PROPS, body);
+        reply["volumeMm3"]
+            .as_f64()
+            .unwrap_or_else(|| panic!("{reply}"))
+    };
+    let before = volume(&mut rt);
+    let height = json!({ "name": "height", "expression": "10 mm" });
+    call_wire(&mut rt, METHOD_PARAMETERS_ADD, height);
+    let higher = json!({ "sketchIndex": 0, "distance": "height", "operation": "join" });
+    let higher = json!({ "kind": "extrude", "args": higher });
+    call_wire(&mut rt, METHOD_FEATURES_ADD, higher);
+    rt.handle_shell_action(&GuiShellAction::Command("Manage.CreateIPart"));
+    assert_eq!(rt.active_part_panel(), Some(PartPanelKind::IPart));
+    for close in [PropertyPanelEvent::Cancel, PropertyPanelEvent::Ok] {
+        enter(&mut rt, "options", PanelValue::Toggle(true));
+        panel_event(&mut rt, close);
+        assert_eq!(rt.active_part_panel(), Some(PartPanelKind::IPart));
+    }
+    enter(&mut rt, "item", PanelValue::Choice("height".into()));
+    enter(&mut rt, "add", PanelValue::Toggle(true));
+    enter(&mut rt, "row/1", PanelValue::Choice("Insert Row".into()));
+    enter(&mut rt, "cell/2/0", PanelValue::Text("30 mm".into()));
+    panel_event(&mut rt, PropertyPanelEvent::Ok);
+    let members = browser(&mut rt).ipart_members;
+    assert_eq!(members.len(), 2, "{}", rt.status_message());
+    choose(&mut rt, GuiBrowserChoice::ActivateIpartMember(members[1].0));
+    let ratio = volume(&mut rt) / before;
+    assert!(
+        (ratio - 3.0).abs() < 1e-9,
+        "{ratio} {}",
+        rt.status_message()
+    );
+    let active = browser(&mut rt).ipart_members;
+    assert_eq!([active[0].2, active[1].2], [false, true]);
+    choose(&mut rt, GuiBrowserChoice::ActivateIpartMember(77));
+    assert!(
+        rt.status_message().contains("77"),
         "{}",
         rt.status_message()
     );
@@ -122,6 +184,7 @@ fn a_component_can_be_hidden_disabled_freed_and_suppressed() {
     ] {
         choose(&mut rt, choice);
     }
+    rt.handle_shell_action(&GuiShellAction::AnswerSuppression(true));
     let last = browser(&mut rt).occurrences[0].clone();
     let status = rt.status_message();
     assert_eq!(

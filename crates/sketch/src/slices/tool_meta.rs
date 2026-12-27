@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Static command, Ribbon, alias, shortcut, min-pick, and wire metadata for all 45 2D sketch tools.
+//! Static command, Ribbon, alias, shortcut, min-pick, and wire metadata for the 2D sketch tools.
 
-use super::{SketchToolKind, tool_meta_ext::EXT_TOOL_META};
+use super::{SketchToolKind, tool_meta_ext::EXT_TOOL_META, tool_meta_inspect::INSPECT_TOOL_META};
 use oblikovati_api::wire::*;
 
 /// Declarative metadata for one [`SketchToolKind`] vertical slice.
@@ -28,9 +28,9 @@ pub(crate) const CORE_TOOL_META: [ToolMeta; 23] = [
         category: "Create",
         primary_word: "LINE",
         aliases: &["L"],
-        syntax: "LINE <x,y> <x,y> [Close | Done | Undo]",
-        prompt: "Specify line start point or enter coordinates",
-        options: &["Close", "Done", "Undo"],
+        syntax: "LINE <x,y> <x,y> [Arc | Line | Close | Done | Undo]",
+        prompt: "Select start of line or enter coordinates",
+        options: &["Arc", "Line", "Close", "Done", "Undo"],
         default_chord: Some("Shift+L"),
         wire_method: METHOD_SKETCH_ADD_ENTITY,
         wire_desc: "Add sketch line entity",
@@ -43,7 +43,7 @@ pub(crate) const CORE_TOOL_META: [ToolMeta; 23] = [
         primary_word: "MIDPOINTLINE",
         aliases: &["ML"],
         syntax: "MIDPOINTLINE <mid_x,y> <end_x,y>",
-        prompt: "Specify midpoint of symmetric line",
+        prompt: "Select midpoint of line",
         options: &["Done", "Undo"],
         default_chord: None,
         wire_method: METHOD_SKETCH_ADD_ENTITY,
@@ -57,7 +57,7 @@ pub(crate) const CORE_TOOL_META: [ToolMeta; 23] = [
         primary_word: "RECTANG",
         aliases: &["RECTANGLE", "REC"],
         syntax: "RECTANG <x1,y1> <x2,y2>",
-        prompt: "Specify first rectangle corner",
+        prompt: "Select first corner",
         options: &["Done", "Undo"],
         default_chord: None,
         wire_method: METHOD_SKETCH_RECTANGLE,
@@ -71,7 +71,7 @@ pub(crate) const CORE_TOOL_META: [ToolMeta; 23] = [
         primary_word: "CENTERRECTANGLE",
         aliases: &["CREC"],
         syntax: "CENTERRECTANGLE <cx,cy> <width> <height>",
-        prompt: "Specify rectangle center point",
+        prompt: "Select center",
         options: &["Done", "Undo"],
         default_chord: None,
         wire_method: METHOD_SKETCH_RECTANGLE,
@@ -85,7 +85,7 @@ pub(crate) const CORE_TOOL_META: [ToolMeta; 23] = [
         primary_word: "RECTANGLE3P",
         aliases: &["REC3"],
         syntax: "RECTANGLE3P <p1> <p2> <p3>",
-        prompt: "Specify first corner of oriented rectangle",
+        prompt: "Select first corner",
         options: &["Done", "Undo"],
         default_chord: None,
         wire_method: METHOD_SKETCH_RECTANGLE,
@@ -99,7 +99,7 @@ pub(crate) const CORE_TOOL_META: [ToolMeta; 23] = [
         primary_word: "CENTERRECTANGLE3P",
         aliases: &["CREC3"],
         syntax: "CENTERRECTANGLE3P <center> <edge_mid> <corner>",
-        prompt: "Specify center of oriented rectangle",
+        prompt: "Select center",
         options: &["Done", "Undo"],
         default_chord: None,
         wire_method: METHOD_SKETCH_RECTANGLE,
@@ -113,7 +113,7 @@ pub(crate) const CORE_TOOL_META: [ToolMeta; 23] = [
         primary_word: "CIRCLE",
         aliases: &["C"],
         syntax: "CIRCLE <cx,cy> <radius>",
-        prompt: "Specify circle center point",
+        prompt: "Select center of circle",
         options: &["Done", "Undo"],
         default_chord: Some("Shift+C"),
         wire_method: METHOD_SKETCH_ADD_ENTITY,
@@ -127,7 +127,7 @@ pub(crate) const CORE_TOOL_META: [ToolMeta; 23] = [
         primary_word: "CIRCLE3P",
         aliases: &["C3"],
         syntax: "CIRCLE3P <p1> <p2> <p3>",
-        prompt: "Specify first point on circle",
+        prompt: "Select first point on circle",
         options: &["Done", "Undo"],
         default_chord: None,
         wire_method: METHOD_SKETCH_ADD_ENTITY,
@@ -141,7 +141,7 @@ pub(crate) const CORE_TOOL_META: [ToolMeta; 23] = [
         primary_word: "TANCIRCLE",
         aliases: &["CTAN"],
         syntax: "TANCIRCLE <e1> <e2> <e3>",
-        prompt: "Select three curves tangent to circle",
+        prompt: "Select first line",
         options: &["Done", "Undo"],
         default_chord: None,
         wire_method: METHOD_SKETCH_ADD_ENTITY,
@@ -155,7 +155,7 @@ pub(crate) const CORE_TOOL_META: [ToolMeta; 23] = [
         primary_word: "ARC",
         aliases: &["A"],
         syntax: "ARC <start> <end> <mid>",
-        prompt: "Specify arc start point",
+        prompt: "Select start of arc",
         options: &["Done", "Undo"],
         default_chord: Some("Shift+A"),
         wire_method: METHOD_SKETCH_ADD_ENTITY,
@@ -169,7 +169,7 @@ pub(crate) const CORE_TOOL_META: [ToolMeta; 23] = [
         primary_word: "CENTERARC",
         aliases: &["CA"],
         syntax: "CENTERARC <center> <start> <end>",
-        prompt: "Specify arc center point",
+        prompt: "Select center",
         options: &["Done", "Undo"],
         default_chord: None,
         wire_method: METHOD_SKETCH_ADD_ENTITY,
@@ -183,7 +183,7 @@ pub(crate) const CORE_TOOL_META: [ToolMeta; 23] = [
         primary_word: "TANARC",
         aliases: &["ATAN"],
         syntax: "TANARC <endpoint> <end>",
-        prompt: "Specify endpoint of existing curve for tangent arc",
+        prompt: "Select start of arc",
         options: &["Done", "Undo"],
         default_chord: None,
         wire_method: METHOD_SKETCH_ADD_ENTITY,
@@ -197,7 +197,7 @@ pub(crate) const CORE_TOOL_META: [ToolMeta; 23] = [
         primary_word: "POINT",
         aliases: &["PO"],
         syntax: "POINT <x,y>",
-        prompt: "Specify sketch point coordinates",
+        prompt: "Select center point",
         options: &["Done", "Undo"],
         default_chord: None,
         wire_method: METHOD_SKETCH_ADD_ENTITY,
@@ -211,12 +211,13 @@ pub(crate) const CORE_TOOL_META: [ToolMeta; 23] = [
         primary_word: "ELLIPSE",
         aliases: &["EL"],
         syntax: "ELLIPSE <cx,cy> <major> <minor>",
-        prompt: "Specify ellipse center point",
+        prompt: "Select center of ellipse",
         options: &["Done", "Undo"],
         default_chord: None,
         wire_method: METHOD_SKETCH_ADD_ENTITY,
         wire_desc: "Add sketch ellipse entity",
-        supports_dim_input: true,
+        // The keys after the center are a command alias (scenarios ellipse-12 and ellipse-20).
+        supports_dim_input: false,
     },
     ToolMeta {
         command_id: "Sketch.Fillet",
@@ -347,10 +348,17 @@ pub(crate) const CORE_TOOL_META: [ToolMeta; 23] = [
 ];
 
 pub(crate) fn meta_for(kind: SketchToolKind) -> &'static ToolMeta {
-    let idx = kind as usize;
-    if idx < CORE_TOOL_META.len() {
-        &CORE_TOOL_META[idx]
-    } else {
-        &EXT_TOOL_META[idx - CORE_TOOL_META.len()]
+    const EXT: usize = CORE_TOOL_META.len();
+    const INSPECT: usize = EXT + EXT_TOOL_META.len();
+    match kind as usize {
+        row @ ..EXT => &CORE_TOOL_META[row],
+        row @ EXT..INSPECT => &EXT_TOOL_META[row - EXT],
+        row => &INSPECT_TOOL_META[row - INSPECT],
     }
 }
+
+// Each tool has one row.
+const _: () = assert!(
+    CORE_TOOL_META.len() + EXT_TOOL_META.len() + INSPECT_TOOL_META.len()
+        == SketchToolKind::ALL.len()
+);

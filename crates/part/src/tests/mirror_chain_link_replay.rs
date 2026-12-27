@@ -166,6 +166,7 @@ fn commit_extrude(
             DatumLength::Constant(depth),
         ],
         taper: None,
+        second_taper: None,
         reversed_normal: false,
         centered_normal: false,
         flip_side_to_cut: false,

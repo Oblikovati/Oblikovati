@@ -95,7 +95,7 @@ impl SliceAuditVisitor {
         let name = item
             .trait_
             .as_ref()
-            .and_then(|(_, p, _)| p.segments.last())
+            .and_then(|(p, _)| p.segments.last())
             .map(|s| s.ident.to_string());
         match name.as_deref() {
             Some("CommandSlice") => {
@@ -245,9 +245,8 @@ fn has_cfg_test(attrs: &[Attribute]) -> bool {
 }
 
 fn has_unguarded_wildcard(node: &ExprMatch) -> bool {
-    node.arms
-        .iter()
-        .any(|arm| matches!(arm.pat, Pat::Wild(_)) && arm.guard.is_none())
+    // An arm `_ if …` has the pattern `Pat::Guard` in syn 3, thus it is not a wildcard here.
+    node.arms.iter().any(|arm| matches!(arm.pat, Pat::Wild(_)))
 }
 
 fn path_tail_pair(expr: &Expr) -> Option<(&str, &str)> {

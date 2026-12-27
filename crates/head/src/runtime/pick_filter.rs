@@ -2,7 +2,7 @@
 //! The kinds of items that a click selects in the model, in the order of their priority (#4308).
 
 use super::DesktopRuntime;
-use oblikovati_command_core::SelectorKind;
+use oblikovati_command_core::{ModelItem, SelectorKind, WorkFeatureKind};
 use oblikovati_gui::{
     GuiCommandState, GuiSelectionFilter, GuiSelectionFilterEntry, GuiSelectionKind,
     GuiSelectionMode, GuiShellAction,
@@ -115,7 +115,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         for kind in self.frame.pick_filter.active_kinds() {
             let (selector, accepts) = pick_of(kind);
             let item = self.item_at(selector, at)?;
-            if let Some(item) = item.filter(|item| accepts(item)) {
+            if let Some(item) = item.filter(|item| accepts(&ModelItem::of(item))) {
                 return Ok(Some(item));
             }
         }
@@ -131,16 +131,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
 /// The selector that finds a kind. Some selectors take also other kinds: the selector for planes
 /// gives the nearest of a flat face and a work plane.
-fn pick_of(kind: GuiSelectionKind) -> (SelectorKind, fn(&str) -> bool) {
+fn pick_of(kind: GuiSelectionKind) -> (SelectorKind, fn(&ModelItem<'_>) -> bool) {
     match kind {
         GuiSelectionKind::SketchEntity => (SelectorKind::SketchEntity, |_| true),
         GuiSelectionKind::Edge => (SelectorKind::Edge, |_| true),
         GuiSelectionKind::Face => (SelectorKind::Face, |_| true),
         GuiSelectionKind::Profile => (SelectorKind::Profile, |_| true),
         GuiSelectionKind::Body => (SelectorKind::Body, |_| true),
-        GuiSelectionKind::WorkPlane => (SelectorKind::WorkPlane, |item| !item.starts_with("face:")),
-        GuiSelectionKind::WorkAxis => (SelectorKind::Axis, |item| item.contains("axis/")),
-        GuiSelectionKind::WorkPoint => (SelectorKind::Vertex, |item| item.contains("point/")),
-        GuiSelectionKind::Vertex => (SelectorKind::Vertex, |item| !item.contains("point/")),
+        GuiSelectionKind::WorkPlane => (SelectorKind::WorkPlane, |item| !item.is_own_face()),
+        GuiSelectionKind::WorkAxis => (SelectorKind::Axis, |item| {
+            item.datum_kind() == Some(WorkFeatureKind::Axis)
+        }),
+        GuiSelectionKind::WorkPoint => (SelectorKind::Vertex, |item| {
+            item.datum_kind() == Some(WorkFeatureKind::Point)
+        }),
+        GuiSelectionKind::Vertex => (SelectorKind::Vertex, |item| {
+            item.datum_kind() != Some(WorkFeatureKind::Point)
+        }),
     }
 }

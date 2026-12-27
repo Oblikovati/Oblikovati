@@ -37,6 +37,7 @@ impl EngineDeclarativeDocks {
             command_window: closed_command_window(),
             model_browser: closed_model_browser(),
             software_update: DeclarativeSoftwareUpdate::default(),
+            measure: Default::default(),
             command_search: CatalogCommandSearch::default(),
             quick_access: default_quick_access(),
             ribbon: DeclarativeRibbon::default(),
@@ -50,6 +51,8 @@ impl EngineDeclarativeDocks {
             standalone_repl: CommandRepl::new(CommandCatalog::new()),
             pending_events: Vec::new(),
             operation_dialogs: Default::default(),
+            addin_panels: Default::default(),
+            viewport_legends: Default::default(),
         }
     }
 
@@ -81,6 +84,9 @@ impl EngineDeclarativeDocks {
     ) -> Vec<DeclarativeGuiEvent> {
         let mut events = Vec::new();
         self.draw_embedded_surfaces(ui, ctx.map(|c| c.repl), &mut events);
+        self.viewport_legends.draw(ui);
+        self.addin_panels
+            .draw(ui, ctx.map(|ctx| ctx.catalog), &mut events);
         if let Some(workspace_ctx) = ctx {
             self.draw_workspace_overlays(ui, workspace_ctx, &mut events);
         }
@@ -203,9 +209,10 @@ impl GuiFrameEngine {
     ///
     /// # Example
     /// ```no_run
+    /// # use oblikovati_command_core::PropertyPanelSpec;
     /// # use oblikovati_gui::{GuiFrameEngine, PartPanelKind};
     /// let mut engine = GuiFrameEngine::new().unwrap();
-    /// let spec = PartPanelKind::Coil.declarative_panel_spec("Coil".into());
+    /// let spec = PropertyPanelSpec::new("Part.Coil", "Coil");
     /// engine.open_part_property_panel(PartPanelKind::Coil, spec);
     /// assert_eq!(engine.active_part_panel(), Some(PartPanelKind::Coil));
     /// ```
@@ -234,8 +241,8 @@ impl GuiFrameEngine {
     /// use oblikovati_command_core::PropertyPanelSpec;
     /// use oblikovati_gui::{AssemblyPanelKind, GuiFrameEngine};
     /// fn show(engine: &mut GuiFrameEngine, spec: PropertyPanelSpec) {
-    ///     engine.open_assembly_panel(AssemblyPanelKind::Constraint, spec);
-    ///     assert_eq!(engine.active_assembly_panel(), Some(AssemblyPanelKind::Constraint));
+    ///     engine.open_assembly_panel(AssemblyPanelKind::Replace, spec);
+    ///     assert_eq!(engine.active_assembly_panel(), Some(AssemblyPanelKind::Replace));
     /// }
     /// ```
     pub fn open_assembly_panel(&mut self, kind: AssemblyPanelKind, spec: PropertyPanelSpec) {

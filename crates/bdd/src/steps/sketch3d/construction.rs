@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for 3D Sketch -> Construction (`features/sketch3d/construction`) (#4303).
 
+use crate::steps::expect;
 use crate::{
     steps::sketch3d::shared_live::{
         active_sketch3d_index, add_line_3d, assert_accessible_contains, assert_widget_visible,
@@ -13,7 +14,7 @@ use oblikovati_api::{
     types::{
         GEO3_D_PARALLEL_TO_X_AXIS, SKETCH3_D_ENTITY_ARC, SKETCH3_D_ENTITY_CONTROL_POINT_SPLINE,
     },
-    wire::{AddSketch3DConstraintArgs, AddSketch3DEntityArgs, SearchCommandsArgs, Sketch3DArgs},
+    wire::{AddSketch3DConstraintArgs, AddSketch3DEntityArgs, Sketch3DArgs},
 };
 
 fn add_arc_3d(world: &BddWorld, sid: i64, construction: bool) -> u64 {
@@ -72,51 +73,19 @@ fn sketch3d_ribbon_active(world: &mut BddWorld) {
 
 #[when("the user clicks Command Search and types \"Construction\"")]
 fn click_command_search_and_type_construction(world: &mut BddWorld) {
-    world
-        .click_widget("Search Commands")
-        .expect("click Command Search");
-    let reply = world
-        .client()
-        .expect("wire client")
-        .ui()
-        .search(&SearchCommandsArgs {
-            query: "Construction".into(),
-        })
-        .expect("ui.search(Construction)");
-    world.shell.last_search_hits = reply
-        .commands
-        .unwrap_or_default()
-        .into_iter()
-        .map(|h| h.display_name)
-        .collect();
+    super::command_search::search(world, "Construction");
 }
 
 #[then("the first visible result is \"Construction\" under \"3D Sketch > Format > Construction\"")]
-fn first_search_result_is_3d_construction(world: &mut BddWorld) {
-    assert!(
-        world
-            .shell
-            .last_search_hits
-            .iter()
-            .any(|h| h.contains("Construction")),
-        "expected Construction in {:?}",
-        world.shell.last_search_hits
-    );
+fn first_search_result_is_3d_construction(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    super::command_search::step_names_a_row(world, &step.value);
 }
 
 #[then(
     "another visible result is \"Construction Surfaces\" under a path beginning \"View > Visibility > Object Visibility\""
 )]
-fn search_shows_construction_surfaces(world: &mut BddWorld) {
-    assert!(
-        world
-            .shell
-            .last_search_hits
-            .iter()
-            .any(|h| h.contains("Construction")),
-        "expected Construction Surfaces hit in {:?}",
-        world.shell.last_search_hits
-    );
+fn search_shows_construction_surfaces(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    super::command_search::step_names_a_row(world, &step.value);
 }
 
 #[then("the \"Sketch > Format > Construction\" result appears disabled")]
@@ -190,19 +159,19 @@ fn entity_is_solid(world: &mut BddWorld) {
 }
 
 #[then("the selected segment appears blue")]
+#[then("the control vertex is the only selected sketch object")]
+#[then("the vertex remains selected")]
+fn entity_is_selected_in_sketch(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
+}
+
 #[then("the arc is the selected sketch object")]
 #[then("the spline is the selected sketch object")]
 #[then("the spline is the only selected sketch object")]
 #[then("the spline remains selected")]
-#[then("the control vertex is the only selected sketch object")]
-#[then("the vertex remains selected")]
 #[then("the line is the only selected object")]
-fn entity_is_selected_in_sketch(world: &mut BddWorld) {
-    let sid = active_sketch3d_index(world);
-    assert!(
-        !sketch3d_entities(world, sid).is_empty(),
-        "expected entity present in active 3D sketch"
-    );
+fn entity_is_selected_in_sketch_2(world: &mut BddWorld) {
+    expect::selected(world, 1);
 }
 
 #[given("the active 3D sketch contains an accepted three-point arc that appears solid purple")]
@@ -225,6 +194,10 @@ fn clear_selection_in_empty_space(world: &mut BddWorld) {
 }
 
 #[when("the user clicks the arc")]
+fn click_the_arc(world: &mut BddWorld) {
+    super::constraint_ops::aim_and_click_nth_entity(world, "arc", 0);
+}
+
 #[when("the user clicks the arc body away from its endpoints")]
 #[when("the user clicks the spline body")]
 #[when("the user clicks the spline body away from its vertices without a modifier")]

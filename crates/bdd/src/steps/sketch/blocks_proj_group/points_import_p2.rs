@@ -2,12 +2,13 @@
 //! Black-box 2D Sketch Cucumber steps for `points-import` (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the visible imported point markers disappear and return")]
-fn markers_disappear_and_return(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn markers_disappear_and_return(_world: &mut BddWorld) {
+    expect::not_implemented("the visible imported point markers disappear and return");
 }
 
 #[given(
@@ -28,18 +29,18 @@ fn select_workbook_windows_path_and_accept(world: &mut BddWorld) {
 }
 
 #[then("Open closes and the sketch returns to Ready without an error dialog")]
-fn open_closes_ready_no_error(world: &mut BddWorld) {
-    ops::assert_status_ready(world);
+fn open_closes_ready_no_error(_world: &mut BddWorld) {
+    expect::not_implemented("Open closes and the sketch returns to Ready without an error dialog");
 }
 
 #[then("three blue point markers appear in the recorded L arrangement")]
-fn three_blue_point_markers_appear(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn three_blue_point_markers_appear(_world: &mut BddWorld) {
+    expect::not_implemented("three blue point markers appear in the recorded L arrangement");
 }
 
 #[then("the sketch status displays 243 dimensions needed")]
 fn sketch_status_243(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::dimensions_needed(world, 243);
 }
 
 #[when("the user undo the import")]
@@ -48,13 +49,13 @@ fn undo_the_import(world: &mut BddWorld) {
 }
 
 #[then("the imported markers disappear and status returns to 237")]
-fn markers_disappear_status_237(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn markers_disappear_status_237(_world: &mut BddWorld) {
+    expect::not_implemented("the imported markers disappear and status returns to 237");
 }
 
 #[then("the imported markers and 243 status return")]
-fn markers_and_243_return(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn markers_and_243_return(_world: &mut BddWorld) {
+    expect::not_implemented("the imported markers and 243 status return");
 }
 
 #[given(
@@ -76,8 +77,8 @@ fn user_clicks_open(world: &mut BddWorld) {
 }
 
 #[then("a warning states that the filename is not valid")]
-fn warning_states_filename_not_valid(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn warning_states_filename_not_valid(_world: &mut BddWorld) {
+    expect::not_implemented("a warning states that the filename is not valid");
 }
 
 #[when("the user dismiss the warning and replace the slash with a Windows backslash")]
@@ -86,8 +87,8 @@ fn dismiss_warning_and_replace_slash(world: &mut BddWorld) {
 }
 
 #[then("the retained workbook import proceeds in the recorded fixture")]
-fn retained_import_proceeds(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn retained_import_proceeds(_world: &mut BddWorld) {
+    expect::not_implemented("the retained workbook import proceeds in the recorded fixture");
 }
 
 #[given(

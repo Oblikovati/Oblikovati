@@ -156,11 +156,11 @@ impl CertifiedNamedSolidEvaluator<'_> {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn trim_directional_profile(
+    fn trim_directional_profile<'a>(
         &mut self,
         feature: FeatureId,
-        input: &ResolvedSketchPrism<'_>,
-        selection: &SketchPrismSelection,
+        input: &ResolvedSketchPrism<'a>,
+        selection: &'a SketchPrismSelection,
         bounds: &SurfaceExtrudeBounds<'_, NamedSolid>,
         origin: [f64; 3],
         normal: [f64; 3],
@@ -200,9 +200,10 @@ impl CertifiedNamedSolidEvaluator<'_> {
         let Some(bound2) = bounds.from.as_ref() else {
             return Ok((solid1, res1));
         };
+        let other = input.one_side(selection, input.second_taper_radians);
         let (solid2, res2) = self.build_one_direction(
             feature,
-            input,
+            &other,
             selection,
             bound2,
             origin,
@@ -219,11 +220,11 @@ impl CertifiedNamedSolidEvaluator<'_> {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn build_one_direction(
+    fn build_one_direction<'a>(
         &mut self,
         feature: FeatureId,
-        input: &ResolvedSketchPrism<'_>,
-        selection: &SketchPrismSelection,
+        input: &ResolvedSketchPrism<'a>,
+        selection: &'a SketchPrismSelection,
         bound: &SurfaceExtrudeBound<'_, NamedSolid>,
         origin: [f64; 3],
         normal: [f64; 3],
@@ -277,11 +278,11 @@ impl CertifiedNamedSolidEvaluator<'_> {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn trim_legacy_profile(
+    fn trim_legacy_profile<'a>(
         &mut self,
         feature: FeatureId,
-        input: &ResolvedSketchPrism<'_>,
-        selection: &SketchPrismSelection,
+        input: &ResolvedSketchPrism<'a>,
+        selection: &'a SketchPrismSelection,
         bounds: &SurfaceExtrudeBounds<'_, NamedSolid>,
         origin: [f64; 3],
         normal: [f64; 3],
@@ -339,11 +340,11 @@ impl CertifiedNamedSolidEvaluator<'_> {
         Ok((trimmed, res))
     }
 
-    fn build_over_prism(
+    fn build_over_prism<'a>(
         &mut self,
         feature: FeatureId,
-        input: &ResolvedSketchPrism<'_>,
-        selection: &SketchPrismSelection,
+        input: &ResolvedSketchPrism<'a>,
+        selection: &'a SketchPrismSelection,
         sketch_plane: SketchPlane,
         ext_lo: f64,
         ext_hi: f64,
@@ -360,17 +361,9 @@ impl CertifiedNamedSolidEvaluator<'_> {
                 ext_hi - ext_lo,
             )
         };
-        let over_input = ResolvedSketchPrism {
-            sketch: obliquity_copy_sketch(&input.sketch),
-            sweep_start,
-            selection,
-            additional_outputs: &[],
-            displacement: [0.0, 0.0, dz],
-            taper_radians: input.taper_radians,
-            symmetric: false,
-            flip_side_to_cut: false,
-            thin_feature: input.thin_feature,
-        };
+        let mut over_input = input.one_side(selection, input.taper_radians);
+        over_input.sweep_start = sweep_start;
+        over_input.displacement = [0.0, 0.0, dz];
         let policy = self.resolution.ok_or_else(|| {
             PartFeatureFailure::Unsupported(
                 "extrude to surface: expected certified prism replay".into(),
@@ -384,16 +377,6 @@ impl CertifiedNamedSolidEvaluator<'_> {
             .as_ref()
             .map(|evidence| evidence.resolution);
         Ok((over_prism.snapshot.shape, resolution))
-    }
-}
-
-fn obliquity_copy_sketch<'a>(
-    sketch: &crate::history::ResolvedDocumentSketch<'a>,
-) -> crate::history::ResolvedDocumentSketch<'a> {
-    crate::history::ResolvedDocumentSketch {
-        sketch: sketch.sketch,
-        plane: sketch.plane,
-        verification: sketch.verification,
     }
 }
 

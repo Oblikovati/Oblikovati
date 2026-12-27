@@ -1,0 +1,186 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The inputs of the pattern window as a layout, and a saved layout as inputs (#4433).
+
+use super::PatternWindow;
+use crate::runtime::{DesktopRuntime, relationships::value_text};
+use oblikovati_api::{types::Matrix, wire::ConstraintGeomRef};
+use oblikovati_gui::{GuiPatternMode, GuiRelationshipSide};
+use oblikovati_workspace::{DocumentFiles, PatternLayout};
+
+/// The layout and the places of its copies, or why there are none yet. An empty reason tells that
+/// a selection is missing.
+pub(super) type Solved = Result<(PatternLayout, Vec<Matrix>), String>;
+
+/// More copies than this make the program stop for a long time.
+const MOST_ELEMENTS: f64 = 1000.0;
+
+fn reference(side: &GuiRelationshipSide) -> ConstraintGeomRef {
+    ConstraintGeomRef {
+        occurrence: side.component,
+        entity: side.entity.clone(),
+    }
+}
+
+impl<F: DocumentFiles> DesktopRuntime<F> {
+    pub(super) fn read_layout(
+        &mut self,
+        window: &mut PatternWindow,
+        layout: &PatternLayout,
+    ) -> Result<(), String> {
+        match layout {
+            PatternLayout::Rectangular { .. } => self.read_rectangle(window, layout),
+            PatternLayout::Circular { .. } => self.read_circle(window, layout),
+            PatternLayout::Associative { component, feature } => {
+                window.draft.mode = GuiPatternMode::Associative;
+                let key = (*component, *feature);
+                let name = self.workspace.part_pattern_name(window.assembly, key);
+                // The user can select another pattern when this one is lost.
+                window.followed = name.ok().map(|name| (key, name));
+                Ok(())
+            }
+        }
+    }
+
+    fn read_rectangle(
+        &mut self,
+        window: &mut PatternWindow,
+        layout: &PatternLayout,
+    ) -> Result<(), String> {
+        let PatternLayout::Rectangular {
+            along,
+            reversed,
+            counts,
+            spacings,
+        } = layout
+        else {
+            return Err(format!("{layout:?}: expected a rectangular pattern"));
+        };
+        let draft = &mut window.draft;
+        for index in 0..2 {
+            let saved = along[index].as_ref().map(|side| self.saved_side(side));
+            window.directions[index] = saved.transpose()?;
+            draft.reversed[index] = reversed[index];
+            draft.counts[index] = counts[index].to_string();
+            draft.spacings[index] = value_text(spacings[index], "mm");
+        }
+        Ok(())
+    }
+
+    fn read_circle(
+        &mut self,
+        window: &mut PatternWindow,
+        layout: &PatternLayout,
+    ) -> Result<(), String> {
+        let PatternLayout::Circular {
+            axis,
+            reversed,
+            count,
+            angle,
+            fitted,
+            radius_point,
+        } = layout
+        else {
+            return Err(format!("{layout:?}: expected a circular pattern"));
+        };
+        let draft = &mut window.draft;
+        draft.mode = GuiPatternMode::Circular;
+        draft.reversed[2] = *reversed;
+        draft.counts[2] = count.to_string();
+        draft.angle = value_text(*angle, "deg");
+        draft.fitted = *fitted;
+        draft.keeps_orientation = radius_point.is_some();
+        window.directions[2] = Some(self.saved_side(axis)?);
+        let point = radius_point.as_ref().map(|side| self.saved_side(side));
+        window.radius_point = point.transpose()?;
+        Ok(())
+    }
+
+    pub(super) fn solve_pattern(&mut self) {
+        let Some(window) = self.frame.pattern.clone() else {
+            return;
+        };
+        let solved = self.solved_pattern(&window);
+        if let Some(window) = &mut self.frame.pattern {
+            window.solved = solved;
+        }
+    }
+
+    fn solved_pattern(&mut self, window: &PatternWindow) -> Solved {
+        if window.seeds.is_empty() {
+            return Err(String::new());
+        }
+        let layout = match window.draft.mode {
+            GuiPatternMode::Associative => {
+                let ((component, feature), _) = window.followed.clone().ok_or_else(String::new)?;
+                PatternLayout::Associative { component, feature }
+            }
+            GuiPatternMode::Rectangular => self.rectangular_layout(window)?,
+            GuiPatternMode::Circular => self.circular_layout(window)?,
+        };
+        let assembly = window.assembly;
+        let seeds = window.seed_ids();
+        let places = self.workspace.pattern_places(assembly, &seeds, &layout);
+        let places = places.map_err(|cause| cause.to_string())?;
+        // The arrows start at the first component.
+        Ok((layout, places.into_iter().next().unwrap_or_default()))
+    }
+
+    fn rectangular_layout(&self, window: &PatternWindow) -> Result<PatternLayout, String> {
+        let draft = &window.draft;
+        let along = [0, 1].map(|index| window.directions[index].as_ref().map(reference));
+        if along[0].is_none() {
+            return Err(String::new());
+        }
+        let has_rows = along[1].is_some();
+        let spacing = |index: usize| self.pattern_value(window, &draft.spacings[index], "mm");
+        Ok(PatternLayout::Rectangular {
+            along,
+            reversed: [draft.reversed[0], draft.reversed[1]],
+            counts: [
+                self.pattern_count(window, 0)?,
+                if has_rows {
+                    self.pattern_count(window, 1)?
+                } else {
+                    1
+                },
+            ],
+            spacings: [spacing(0)?, if has_rows { spacing(1)? } else { 0.0 }],
+        })
+    }
+
+    fn circular_layout(&self, window: &PatternWindow) -> Result<PatternLayout, String> {
+        let draft = &window.draft;
+        let axis = window.directions[2].as_ref();
+        let radius_point = match (draft.keeps_orientation, &window.radius_point) {
+            (true, None) => return Err(String::new()),
+            (true, Some(point)) => Some(reference(point)),
+            (false, _) => None,
+        };
+        Ok(PatternLayout::Circular {
+            axis: reference(axis.ok_or_else(String::new)?),
+            reversed: draft.reversed[2],
+            count: self.pattern_count(window, 2)?,
+            angle: self.pattern_value(window, &draft.angle, "deg")?,
+            fitted: draft.fitted,
+            radius_point,
+        })
+    }
+
+    fn pattern_value(&self, window: &PatternWindow, text: &str, unit: &str) -> Result<f64, String> {
+        let value = self
+            .workspace
+            .assembly_quantity(window.assembly, text, unit);
+        value.map_err(|cause| cause.to_string())
+    }
+
+    fn pattern_count(&self, window: &PatternWindow, index: usize) -> Result<i64, String> {
+        let text = &window.draft.counts[index];
+        let count = self.pattern_value(window, text, "ul")?;
+        if count < 1.0 || count.fract() != 0.0 || count > MOST_ELEMENTS {
+            return Err(format!(
+                "count {text:?}: expected a whole number in 1..={MOST_ELEMENTS}"
+            ));
+        }
+        Ok(count as i64)
+    }
+}

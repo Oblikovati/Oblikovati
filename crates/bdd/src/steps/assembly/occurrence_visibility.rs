@@ -4,7 +4,8 @@
 use crate::{
     steps::assembly::helpers::{
         assert_widget_absent, capture_assembly_frame, click_widget_live, find_occ,
-        open_assembly_fixture, refresh_assembly_state, target_name, wait_for_widget,
+        open_assembly_fixture, part_menu_tells, refresh_assembly_state, target_name,
+        wait_for_widget,
     },
     world::BddWorld,
 };
@@ -72,6 +73,9 @@ fn user_clicks_visibility(world: &mut BddWorld) {
 
 #[then("Visibility is checked in the context menu")]
 fn visibility_is_checked_in_context_menu(world: &mut BddWorld) {
+    if part_menu_tells(world, "Visibility", true) {
+        return;
+    }
     wait_for_widget(world, "Visibility");
     let name = target_name(world);
     assert!(

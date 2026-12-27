@@ -24,10 +24,10 @@ oblikovati-command-core = { path = "../command-core" }
 oblikovati-foundation = { path = "../foundation" }
 oblikovati-part = { path = "../part" }
 oblikovati-storage = { path = "../storage" }
-serde = { version = "1.0.229", features = ["derive"] }
+serde = { version = "1.0.230", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 serde_yaml_ng = "=0.10.0"
 
 [dev-dependencies]
-base64 = "=0.22.1"
+base64 = "=0.23.1"
 oblikovati-sketch = { path = "../sketch" }

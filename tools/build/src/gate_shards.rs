@@ -285,7 +285,7 @@ mod tests {
         .to_string();
         runner.replies.borrow_mut().extend([
             Ok(metadata),
-            Ok("rustc 1.99.0 (test)\n".into()),
+            Ok("rustc 1.101.0 (test)\n".into()),
             Ok("kache 2.0.0\n".into()),
             Ok("cargo-llvm-cov 0.9.1\n".into()),
         ]);

@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch move (cancel) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -21,8 +22,8 @@ fn select_ellipse_and_base(world: &mut BddWorld) {
 }
 
 #[then("the status requests an endpoint for Move")]
-fn endpoint_prompt(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn endpoint_prompt(_world: &mut BddWorld) {
+    expect::not_implemented("the status requests an endpoint for Move");
 }
 
 #[when("the user presses Escape before accepting an endpoint")]
@@ -31,8 +32,8 @@ fn cancel_before_endpoint(world: &mut BddWorld) {
 }
 
 #[then("Move closes and the ellipse remains in its original position")]
-fn original_ellipse_remains(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn original_ellipse_remains(_world: &mut BddWorld) {
+    expect::not_implemented("Move closes and the ellipse remains in its original position");
 }
 
 #[given("Move has Copy and Precise Input off")]
@@ -46,13 +47,13 @@ fn select_one_ellipse(world: &mut BddWorld) {
 }
 
 #[then("Base Point activates without a separate button click")]
-fn single_selection_advances(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn single_selection_advances(_world: &mut BddWorld) {
+    expect::not_implemented("Base Point activates without a separate button click");
 }
 
 #[then("the status reads Select base point")]
 fn request_base_point(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::status(world, &["Select base point"]);
 }
 
 #[when("the user presses Escape before choosing a base point")]

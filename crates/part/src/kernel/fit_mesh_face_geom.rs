@@ -2,13 +2,12 @@
 //! Analytic and Bezier B-rep surface fitting for Part Surface Fit Mesh Face (#3918).
 use crate::feature::fit_mesh_face::FitMeshFaceType;
 use martensite_tkbrep::topods::Shape;
-use martensite_tkernel::{ncollection::Array2, standard::Handle};
-use martensite_tkg3d::geom::{GeomBezierSurface, GeomSurface};
-use martensite_tkmath::gp::{Axis3, Cone3, Cylinder3, Direction3, Point3, Sphere3, Torus3};
-use martensite_tktopalgo::brep_builder_api::BRepBuilderAPIMakeFace;
+use martensite_tkmath::gp::{Axis3, Direction3, Point3};
+
+#[path = "fit_mesh_face_round.rs"]
+mod round;
 
 const MIN_SPAN: f64 = 1.0e-5;
-const DEGEN_TOL: f64 = 1.0e-6;
 
 /// Extracted mesh facet vertices, area-weighted centroid, outward normal, and area.
 pub(super) struct FacetGeometry {
@@ -135,49 +134,71 @@ impl LocalFrame {
             self.origin[2] + u * self.u[2] + v * self.v[2] + w * self.n[2],
         ]
     }
-
-    fn center_uv(&self) -> (f64, f64) {
-        (
-            0.5 * (self.u_min + self.u_max),
-            0.5 * (self.v_min + self.v_max),
-        )
-    }
-
-    fn span_u(&self) -> f64 {
-        (self.u_max - self.u_min).max(MIN_SPAN)
-    }
-
-    fn span_v(&self) -> f64 {
-        (self.v_max - self.v_min).max(MIN_SPAN)
-    }
 }
 
-/// Build a single-face B-rep shell matching the requested analytic or freeform surface type.
+/// Build a surface shell of one face that is at most `tolerance_cm` away from the facets.
 pub(super) fn build_fitted_surface_shell(
     facets: &[FacetGeometry],
     face_type: FitMeshFaceType,
     tolerance_cm: f64,
 ) -> Result<Shape, String> {
-    let frame = LocalFrame::from_facets(facets)?;
-    let resolved = match face_type {
-        FitMeshFaceType::Automatic => {
-            if (frame.w_max - frame.w_min) <= tolerance_cm.max(1.0e-4) {
-                FitMeshFaceType::Plane
-            } else {
-                FitMeshFaceType::Freeform
-            }
+    let fitted = match face_type {
+        FitMeshFaceType::Automatic => simplest_fit(facets, tolerance_cm)?,
+        explicit => fit(facets, explicit)?,
+    };
+    if fitted.deviation > tolerance_cm {
+        return Err(format!(
+            "fit mesh face {face_type}: deviation {:.6} cm, expected at most {tolerance_cm} cm",
+            fitted.deviation
+        ));
+    }
+    wrap_face_as_shell(fitted.face)
+}
+
+/// A face, and the largest distance from a facet vertex to its surface.
+pub(super) struct FittedFace {
+    pub(super) face: Shape,
+    pub(super) deviation: f64,
+}
+
+/// The first type in the order of its number of parameters that is in the tolerance.
+fn simplest_fit(facets: &[FacetGeometry], tolerance_cm: f64) -> Result<FittedFace, String> {
+    let types = [
+        FitMeshFaceType::Plane,
+        FitMeshFaceType::Cylinder,
+        FitMeshFaceType::Cone,
+        FitMeshFaceType::Sphere,
+    ];
+    let mut fits = types.iter().filter_map(|kind| fit(facets, *kind).ok());
+    fits.find(|fitted| fitted.deviation <= tolerance_cm)
+        .ok_or_else(|| {
+            format!(
+                "fit mesh face Automatic: expected facets of a plane, cylinder, cone, or sphere in {tolerance_cm} cm"
+            )
+        })
+}
+
+fn fit(facets: &[FacetGeometry], face_type: FitMeshFaceType) -> Result<FittedFace, String> {
+    match face_type {
+        FitMeshFaceType::Plane => fit_plane(facets),
+        FitMeshFaceType::Cylinder => round::fit_cylinder(facets),
+        FitMeshFaceType::Cone => round::fit_cone(facets),
+        FitMeshFaceType::Sphere => round::fit_sphere(facets),
+        // No solver exists for these types, and a surface with an assumed size is not a fit.
+        FitMeshFaceType::Automatic | FitMeshFaceType::Torus | FitMeshFaceType::Freeform => {
+            Err(format!(
+                "fit mesh face {face_type}: expected Automatic, Plane, Cylinder, Cone, or Sphere"
+            ))
         }
-        explicit => explicit,
-    };
-    let face = match resolved {
-        FitMeshFaceType::Automatic | FitMeshFaceType::Plane => build_planar_rect(&frame)?,
-        FitMeshFaceType::Cylinder => build_cylindrical_patch(&frame)?,
-        FitMeshFaceType::Cone => build_conical_patch(&frame)?,
-        FitMeshFaceType::Sphere => build_spherical_patch(&frame)?,
-        FitMeshFaceType::Torus => build_toroidal_patch(&frame)?,
-        FitMeshFaceType::Freeform => build_freeform_bezier_patch(&frame, facets)?,
-    };
-    wrap_face_as_shell(face)
+    }
+}
+
+fn fit_plane(facets: &[FacetGeometry]) -> Result<FittedFace, String> {
+    let frame = LocalFrame::from_facets(facets)?;
+    Ok(FittedFace {
+        face: build_planar_rect(&frame)?,
+        deviation: frame.w_max.max(-frame.w_min),
+    })
 }
 
 fn build_planar_rect(frame: &LocalFrame) -> Result<Shape, String> {
@@ -190,111 +211,11 @@ fn build_planar_rect(frame: &LocalFrame) -> Result<Shape, String> {
     crate::kernel::boundary_patch::build_planar_face_from_points(&corners)
 }
 
-fn build_cylindrical_patch(frame: &LocalFrame) -> Result<Shape, String> {
-    let (uc, vc) = frame.center_uv();
-    let radius = frame.span_u().max(0.5) * 1.6;
-    let center = frame.point(uc, vc, -radius);
-    let axes = make_axis3(center, frame.v, frame.n)?;
-    let cyl = Cylinder3::new(axes, radius).map_err(|e| e.to_string())?;
-    let half_angle = (0.5 * frame.span_u() / radius).clamp(0.1, 1.2);
-    let half_h = 0.5 * frame.span_v();
-    let face = BRepBuilderAPIMakeFace::from_cylinder_bounds(
-        cyl,
-        (-half_angle, half_angle, -half_h, half_h),
-    )
-    .map_err(|e| e.to_string())?
-    .face()
-    .map_err(|e| e.to_string())?;
-    Ok(face.into_shape())
-}
-
-fn build_conical_patch(frame: &LocalFrame) -> Result<Shape, String> {
-    let (uc, vc) = frame.center_uv();
-    let radius = frame.span_u().max(0.5) * 1.6;
-    let semi_angle = 0.2_f64;
-    let center = frame.point(uc, vc, -radius);
-    let axes = make_axis3(center, frame.v, frame.n)?;
-    let cone = Cone3::new(axes, semi_angle, radius).map_err(|e| e.to_string())?;
-    let half_angle = (0.5 * frame.span_u() / radius).clamp(0.1, 1.1);
-    let half_h = (0.5 * frame.span_v()).min(radius * 0.45 / semi_angle.sin());
-    let face =
-        BRepBuilderAPIMakeFace::from_cone_bounds(cone, (-half_angle, half_angle, -half_h, half_h))
-            .map_err(|e| e.to_string())?
-            .face()
-            .map_err(|e| e.to_string())?;
-    Ok(face.into_shape())
-}
-
-fn build_spherical_patch(frame: &LocalFrame) -> Result<Shape, String> {
-    let (uc, vc) = frame.center_uv();
-    let span = frame.span_u().max(frame.span_v()).max(0.5);
-    let radius = span * 1.8;
-    let center = frame.point(uc, vc, -radius);
-    let axes = make_axis3(center, frame.v, frame.n)?;
-    let sphere = Sphere3::new(axes, radius).map_err(|e| e.to_string())?;
-    let du = (0.5 * frame.span_u() / radius).clamp(0.1, 1.1);
-    let dv = (0.5 * frame.span_v() / radius).clamp(0.1, 1.0);
-    let face = BRepBuilderAPIMakeFace::from_sphere_bounds(sphere, (-du, du, -dv, dv))
-        .map_err(|e| e.to_string())?
-        .face()
-        .map_err(|e| e.to_string())?;
-    Ok(face.into_shape())
-}
-
-fn build_toroidal_patch(frame: &LocalFrame) -> Result<Shape, String> {
-    let (uc, vc) = frame.center_uv();
-    let span = frame.span_u().max(frame.span_v()).max(0.5);
-    let major_r = span * 2.2;
-    let minor_r = span * 0.7;
-    let center = frame.point(uc, vc, -(major_r + minor_r));
-    let axes = make_axis3(center, frame.v, frame.n)?;
-    let torus = Torus3::new(axes, major_r, minor_r).map_err(|e| e.to_string())?;
-    let du = (0.5 * frame.span_u() / (major_r + minor_r)).clamp(0.1, 1.0);
-    let dv = (0.5 * frame.span_v() / minor_r).clamp(0.1, 1.0);
-    let face = BRepBuilderAPIMakeFace::from_torus_bounds(torus, (-du, du, -dv, dv))
-        .map_err(|e| e.to_string())?
-        .face()
-        .map_err(|e| e.to_string())?;
-    Ok(face.into_shape())
-}
-
-fn build_freeform_bezier_patch(
-    frame: &LocalFrame,
-    facets: &[FacetGeometry],
-) -> Result<Shape, String> {
-    let mean_w = facets
-        .iter()
-        .flat_map(|f| f.vertices.iter())
-        .map(|p| dot3(sub3(*p, frame.origin), frame.n))
-        .sum::<f64>()
-        / facets
-            .iter()
-            .map(|f| f.vertices.len())
-            .sum::<usize>()
-            .max(1) as f64;
-    let mut poles = [Point3::default(); 9];
-    for row in 0..3 {
-        let su = row as f64 / 2.0;
-        let u = frame.u_min + su * (frame.u_max - frame.u_min);
-        for col in 0..3 {
-            let sv = col as f64 / 2.0;
-            let v = frame.v_min + sv * (frame.v_max - frame.v_min);
-            let [x, y, z] = frame.point(u, v, mean_w);
-            poles[row * 3 + col] = Point3::new(x, y, z);
-        }
-    }
-    let grid = Array2::from_buffer(&mut poles, 3, 3).map_err(|e| format!("{e:?}"))?;
-    let bezier = GeomBezierSurface::new(&grid).map_err(|e| e.to_string())?;
-    let surface: Handle<dyn GeomSurface> = Handle::new(bezier).into_upcast();
-    let face =
-        BRepBuilderAPIMakeFace::from_surface_bounds(&surface, (0.0, 1.0, 0.0, 1.0), DEGEN_TOL)
-            .map_err(|e| e.to_string())?
-            .face()
-            .map_err(|e| e.to_string())?;
-    Ok(face.into_shape())
-}
-
-fn make_axis3(origin: [f64; 3], z_dir: [f64; 3], x_dir: [f64; 3]) -> Result<Axis3, String> {
+pub(super) fn make_axis3(
+    origin: [f64; 3],
+    z_dir: [f64; 3],
+    x_dir: [f64; 3],
+) -> Result<Axis3, String> {
     Axis3::new(
         Point3::new(origin[0], origin[1], origin[2]),
         Direction3::new(z_dir[0], z_dir[1], z_dir[2]).map_err(|e| e.to_string())?,
@@ -307,7 +228,7 @@ fn wrap_face_as_shell(face: Shape) -> Result<Shape, String> {
     crate::kernel::boundary_patch::wrap_face_as_shell(face)
 }
 
-fn primary_tangent(verts: &[[f64; 3]], normal: [f64; 3]) -> Result<[f64; 3], String> {
+pub(super) fn primary_tangent(verts: &[[f64; 3]], normal: [f64; 3]) -> Result<[f64; 3], String> {
     let mut best: Option<([f64; 3], f64)> = None;
     for i in 0..verts.len() {
         let edge = sub3(verts[(i + 1) % verts.len()], verts[i]);
@@ -338,7 +259,7 @@ use crate::vec3::cross;
 
 use crate::vec3::norm as len3;
 
-fn normalize(v: [f64; 3]) -> Option<[f64; 3]> {
+pub(super) fn normalize(v: [f64; 3]) -> Option<[f64; 3]> {
     let l = len3(v);
     (l > crate::tolerances::SINGULARITY_TOL).then_some([v[0] / l, v[1] / l, v[2] / l])
 }

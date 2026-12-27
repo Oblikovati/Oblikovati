@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
 
+const D0: IpartColumnKind = IpartColumnKind::Parameter { parameter_id: 3 };
+const FILLET: IpartColumnKind = IpartColumnKind::Suppression { feature_id: 2 };
+
 #[test]
 fn insert_row_copies_values_and_generates_sequential_names() {
     let mut factory = IpartFactory::new_for_document("Part9.opd");
-    assert!(factory.add_parameter_column(3, "d0", "8 mm"));
-    assert!(factory.add_suppression_column(2, "Fillet1", false));
+    assert!(factory.add_column(D0, "d0", "8 mm"));
+    assert!(factory.add_column(FILLET, "Fillet1", IPART_COMPUTE));
     let second = factory.insert_row(Some(1));
     assert_eq!(second, 2);
     assert_eq!(factory.members.len(), 2);

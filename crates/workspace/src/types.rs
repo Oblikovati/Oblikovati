@@ -56,15 +56,20 @@ pub(crate) struct WorkspaceSessionScalars {
     /// The picture for the next save of each document; `None` removes the saved picture.
     pub(crate) document_pictures: BTreeMap<DocumentId, Option<SavedPicture>>,
     pub(crate) display_mode: DisplayModeEnum,
+    /// The display modes of the documents that are not in front.
+    pub(crate) document_modes: BTreeMap<DocumentId, DisplayModeEnum>,
     pub(crate) shadows: oblikovati_api::wire::ShadowSettings,
     pub(crate) active_environment: Environment,
     pub(crate) update_channel: UpdateChannel,
     pub(crate) express_documents: BTreeSet<DocumentId>,
+    /// Open only for the assemblies that use them; see `workspace_background`.
+    pub(crate) background_documents: BTreeSet<DocumentId>,
     pub(crate) producer_digest_provider: Option<ProducerDigestProvider>,
     pub(crate) pending_sketch_moves: BTreeMap<String, PendingSketchMovePlan>,
     pub(crate) next_move_token: u64,
     pub(crate) sketch_wire_sessions: BTreeMap<DocumentId, oblikovati_sketch::SketchWireSession>,
     pub(crate) refused_dimension: Option<crate::workspace_sketch_choice::RefusedDimension>,
+    pub(crate) sketch_measure: Option<crate::workspace_sketch_measure::SketchMeasure>,
 }
 
 impl Default for WorkspaceSessionScalars {
@@ -77,15 +82,18 @@ impl Default for WorkspaceSessionScalars {
             document_cameras: BTreeMap::new(),
             document_pictures: BTreeMap::new(),
             display_mode: SHADED_WITH_EDGES_RENDERING,
+            document_modes: BTreeMap::new(),
             shadows: oblikovati_api::wire::ShadowSettings::default(),
             active_environment: BASE_ENVIRONMENT,
             update_channel: UPDATE_CHANNEL_STABLE,
             express_documents: BTreeSet::new(),
+            background_documents: BTreeSet::new(),
             producer_digest_provider: None,
             pending_sketch_moves: BTreeMap::new(),
             next_move_token: 0,
             sketch_wire_sessions: BTreeMap::new(),
             refused_dimension: None,
+            sketch_measure: None,
         }
     }
 }
@@ -93,6 +101,7 @@ impl Default for WorkspaceSessionScalars {
 impl WorkspaceSessionScalars {
     pub(crate) fn note_active(&mut self, id: DocumentId) {
         self.active_document = Some(id);
+        self.background_documents.remove(&id);
         self.activation_order.retain(|known| *known != id);
         self.activation_order.push(id);
     }

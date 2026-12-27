@@ -2,9 +2,9 @@
 //! Black-box Cucumber steps for `advanced_surfacing_menu_ws2/steps_file_stages.rs` (#4304).
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_camera_valid, assert_documents_open, assert_model_healthy, assert_model_tree_active,
-    assert_views_present, click_ui, ensure_part_doc,
+    assert_camera_valid, assert_views_present, click_ui, ensure_part_doc,
 };
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -39,13 +39,13 @@ fn when_open_it(world: &mut BddWorld) {
 }
 
 #[then("two stages open, one per file")]
-fn then_two_stages_open(world: &mut BddWorld) {
-    assert_documents_open(world, 1);
+fn then_two_stages_open(_world: &mut BddWorld) {
+    expect::not_implemented("two stages open, one per file");
 }
 
 #[then("two stages open and the missing one is listed in red")]
-fn then_two_stages_open_missing_red(world: &mut BddWorld) {
-    assert_documents_open(world, 1);
+fn then_two_stages_open_missing_red(_world: &mut BddWorld) {
+    expect::not_implemented("two stages open and the missing one is listed in red");
 }
 
 #[then("its geometry, layers and views are restored")]
@@ -55,8 +55,8 @@ fn then_geometry_layers_views_restored(world: &mut BddWorld) {
 }
 
 #[then("I am asked to save changes before the file browser opens")]
-fn then_asked_to_save_before_open(world: &mut BddWorld) {
-    assert_documents_open(world, 1);
+fn then_asked_to_save_before_open(_world: &mut BddWorld) {
+    expect::not_implemented("I am asked to save changes before the file browser opens");
 }
 
 #[given("a saved scene")]
@@ -124,34 +124,37 @@ fn when_choose_save(world: &mut BddWorld) {
 }
 
 #[then("a new file with the new name is written and becomes the current file")]
-fn then_new_file_written_and_current(world: &mut BddWorld) {
-    assert_documents_open(world, 1);
+fn then_new_file_written_and_current(_world: &mut BddWorld) {
+    expect::not_implemented("a new file with the new name is written and becomes the current file");
 }
 
 #[then("I am asked to confirm overwriting")]
-fn then_asked_confirm_overwrite(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_asked_confirm_overwrite(_world: &mut BddWorld) {
+    expect::not_implemented("I am asked to confirm overwriting");
 }
 
 #[then("a stage set referencing both files is saved")]
-fn then_stage_set_saved(world: &mut BddWorld) {
-    assert_documents_open(world, 1);
+fn then_stage_set_saved(_world: &mut BddWorld) {
+    expect::not_implemented("a stage set referencing both files is saved");
 }
 
 #[then("I am asked to save the untitled stage first")]
-fn then_asked_save_untitled_first(world: &mut BddWorld) {
-    assert_documents_open(world, 1);
+fn then_asked_save_untitled_first(_world: &mut BddWorld) {
+    expect::not_implemented("I am asked to save the untitled stage first");
 }
 
 #[then("a file browser asks for a name and the scene is written to the chosen file")]
-fn then_file_browser_and_written(world: &mut BddWorld) {
-    assert_documents_open(world, 1);
+fn then_file_browser_and_written(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "a file browser asks for a name and the scene is written to the chosen file",
+    );
 }
 
 #[then(regex = r#"^"([^"]+)" is overwritten without a dialog and the unsaved marker clears$"#)]
-fn then_overwritten_without_dialog(world: &mut BddWorld, path: String) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
-    assert!(!path.is_empty(), "expected non-empty step parameter");
+fn then_overwritten_without_dialog(
+    _world: &mut BddWorld,
+    _path: String,
+    step: &cucumber::gherkin::Step,
+) {
+    expect::not_implemented(&step.value);
 }

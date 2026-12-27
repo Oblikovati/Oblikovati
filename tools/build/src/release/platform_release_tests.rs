@@ -340,7 +340,7 @@ fn stage_platform_site_feed(
         "format": 2,
         "version": ver,
         "application_commit": "a".repeat(40),
-        "toolchain": "rustc 1.99.0",
+        "toolchain": "rustc 1.101.0",
         "dependencies": toml::from_str::<crate::release_config::ReleaseConfig>(include_str!("../../../../release.toml")).unwrap(),
         "artifacts": { fname: "e".repeat(64) }
     });

@@ -17,10 +17,7 @@ impl Viewport {
             scene.validate()?;
         }
         let next = next_generation(self.scene)?;
-        self.render
-            .as_mut()
-            .expect("live view")
-            .set_diagnostic_shader(scene, shader)?;
+        self.live_mut()?.set_diagnostic_shader(scene, shader)?;
         self.scene = next;
         self.completed = None;
         Ok(true)
@@ -77,10 +74,7 @@ impl Viewport {
             scene.validate()?;
         }
         let next = next_generation(self.scene)?;
-        self.render
-            .as_mut()
-            .expect("live view")
-            .set_mesh_debug(scene, debug)?;
+        self.live_mut()?.set_mesh_debug(scene, debug)?;
         self.scene = next;
         self.completed = None;
         Ok(true)

@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch `vertical` (vertical_points_b) Cucumber steps (#4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -16,8 +17,8 @@ fn both_lines_vertical_with_glyphs(world: &mut BddWorld) {
 }
 
 #[then("the command resets its selection prompt after each acceptance")]
-fn prompt_reset_after_each_acceptance(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn prompt_reset_after_each_acceptance(_world: &mut BddWorld) {
+    expect::not_implemented("the command resets its selection prompt after each acceptance");
 }
 
 #[then("Ready retains the aligned lines without their glyphs shown")]
@@ -36,8 +37,10 @@ fn undo_twice_settled(world: &mut BddWorld) {
 }
 
 #[then("glyph display disappears first and the lower oblique form returns next")]
-fn verify_undo_glyphs_then_lower_oblique(world: &mut BddWorld) {
-    common::verify_undo_state(world);
+fn verify_undo_glyphs_then_lower_oblique(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "glyph display disappears first and the lower oblique form returns next",
+    );
 }
 
 #[when("Redo is used twice")]
@@ -46,8 +49,8 @@ fn redo_twice(world: &mut BddWorld) {
 }
 
 #[then("lower alignment returns first and glyph display returns next")]
-fn verify_redo_lower_alignment_then_glyphs(world: &mut BddWorld) {
-    common::verify_undo_state(world);
+fn verify_redo_lower_alignment_then_glyphs(_world: &mut BddWorld) {
+    expect::not_implemented("lower alignment returns first and glyph display returns next");
 }
 
 #[given("the user applies Vertical separately to each of the two lines")]
@@ -66,23 +69,27 @@ fn vertical_selects_lower_aligned_line(world: &mut BddWorld) {
 }
 
 #[then("Create Constraint reports Sketch constraint already exists")]
-fn vertical_duplicate_constraint_dialog(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn vertical_duplicate_constraint_dialog(_world: &mut BddWorld) {
+    expect::not_implemented("Create Constraint reports Sketch constraint already exists");
 }
 
 #[then("four frequency choices are shown with Always show this message selected")]
-fn four_frequency_choices_shown_always(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn four_frequency_choices_shown_always(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "four frequency choices are shown with Always show this message selected",
+    );
 }
 
 #[then("the first-selection prompt precedes Ready and the two relations remain")]
-fn first_prompt_precedes_ready_two_relations(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn first_prompt_precedes_ready_two_relations(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the first-selection prompt precedes Ready and the two relations remain",
+    );
 }
 
 #[then("no preference is changed")]
-fn no_duplicate_preference_changed(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn no_duplicate_preference_changed(_world: &mut BddWorld) {
+    expect::not_implemented("no preference is changed");
 }
 
 #[given("the user applies Vertical separately to both lines and shows constraints")]
@@ -111,8 +118,8 @@ fn lower_glyph_disappears_lines_aligned(world: &mut BddWorld) {
 }
 
 #[then("the upper relation remains shown")]
-fn upper_relation_remains_shown(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn upper_relation_remains_shown(_world: &mut BddWorld) {
+    expect::not_implemented("the upper relation remains shown");
 }
 
 #[then("the lower glyph returns and then disappears again")]

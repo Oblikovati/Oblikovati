@@ -234,6 +234,7 @@ glyph_catalog! {
     Zebra => "zebra",
     MateGlyph => "mate",
     SliceGraphics => "drawing-slice-view",
+    VirtualComponent => "virtual-component",
 }
 
 pub(crate) fn document_glyph(kind: crate::GuiTemplateKind) -> IconGlyph {

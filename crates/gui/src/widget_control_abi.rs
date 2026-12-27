@@ -74,7 +74,9 @@ pub(crate) fn begin_table_with_sizing<'ui>(
             inner_width,
         )
     };
-    opened.then_some(TableToken { _ui: ui })
+    // `then_some` would make the token for a table that is not open too, and its end stops the
+    // application: each table outside of the visible part of a panel did this (#4432).
+    opened.then(|| TableToken { _ui: ui })
 }
 
 /// Draw a selectable with an explicit scalar size; example: `selectable_sized(ui, "##tile", true, flags, [96., 112.])`.
@@ -100,11 +102,28 @@ pub(crate) fn selectable_sized(
 }
 
 /// Safe view of ImGui's active multiline text-edit callback payload.
-#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) struct MultilineCallbackData(*mut sys::ImGuiInputTextCallbackData);
 
-#[cfg(test)]
 impl MultilineCallbackData {
+    /// The selected bytes, or an empty range at the cursor.
+    pub(crate) fn selection(&self) -> std::ops::Range<usize> {
+        // SAFETY: ImGui keeps the callback record valid during the callback.
+        let (start, end, cursor) = unsafe {
+            (
+                (*self.0).SelectionStart,
+                (*self.0).SelectionEnd,
+                (*self.0).CursorPos,
+            )
+        };
+        let (from, to) = if start == end {
+            (cursor, cursor)
+        } else {
+            (start.min(end), start.max(end))
+        };
+        from.max(0) as usize..to.max(0) as usize
+    }
+
+    #[cfg(test)]
     pub(crate) fn str(&self) -> &str {
         // SAFETY: ImGui provides a valid UTF-8 buffer of length `BufTextLen` during the callback.
         unsafe {
@@ -130,7 +149,6 @@ pub(crate) fn input_text_multiline(ui: &Ui, label: &str, buf: &mut String, size:
 }
 
 /// Edit a multiline string with an `ALWAYS` callback through the scalar C++ bridge (#3803).
-#[cfg(test)]
 pub(crate) fn input_text_multiline_always<F: FnMut(&mut MultilineCallbackData)>(
     ui: &Ui,
     label: &str,

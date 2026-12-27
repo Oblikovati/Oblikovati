@@ -2,83 +2,28 @@
 //! Declarative Assembly property panel catalog and viewport pick interaction hooks
 //! wired from `DesktopRuntime` (#4302).
 
-use super::assembly_panel_specs::{
-    build_assembly_panel_spec, constraint_geometry, constraint_offset_defaults,
-    constraint_sections_for_type,
-};
-use oblikovati_command_core::{PropertyPanelSpec, SelectorKind, ToolLaunchMode};
-use oblikovati_foundation::Dimension;
+use super::assembly_panel_specs::build_assembly_panel_spec;
+use oblikovati_command_core::{PropertyPanelSpec, ToolLaunchMode};
 use std::collections::BTreeMap;
 
 /// Declarative Assembly property panel kinds wired to `DesktopRuntime` launch, viewport picks,
 /// and commit/cancel lifecycle (#4302).
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum AssemblyPanelKind {
-    Place,
-    Constraint,
-    Joint,
-    Pattern,
-    Mirror,
-    Copy,
-    Bom,
-    FreeMove,
     FreeRotate,
     Replace,
     Shrinkwrap,
-    InPlaceEdit,
-    Simplify,
     ExpressMode,
+    Extrude,
+    Revolve,
+    Hole,
+    Fillet,
+    Chamfer,
+    /// The sizes of a feature that the assembly has already.
+    EditFeature,
 }
 
 const ASSEMBLY_PANEL_META: &[(AssemblyPanelKind, &str, &str, &str)] = &[
-    (
-        AssemblyPanelKind::Place,
-        "Assembly.Place",
-        "Place Component",
-        "Select component file and click viewport to place",
-    ),
-    (
-        AssemblyPanelKind::Constraint,
-        "Assembly.Constraint",
-        "Place Constraint",
-        "Select two component geometries to constrain",
-    ),
-    (
-        AssemblyPanelKind::Joint,
-        "Assembly.Joint",
-        "Place Joint",
-        "Select first and second joint origins",
-    ),
-    (
-        AssemblyPanelKind::Pattern,
-        "Assembly.Pattern",
-        "Pattern Component",
-        "Select component occurrences and pattern direction",
-    ),
-    (
-        AssemblyPanelKind::Mirror,
-        "Assembly.Mirror",
-        "Mirror Components",
-        "Select components and mirror plane",
-    ),
-    (
-        AssemblyPanelKind::Copy,
-        "Assembly.Copy",
-        "Copy Components",
-        "Select components to copy",
-    ),
-    (
-        AssemblyPanelKind::Bom,
-        "Assembly.BOM",
-        "Bill of Materials",
-        "Inspect and configure Bill of Materials structure",
-    ),
-    (
-        AssemblyPanelKind::FreeMove,
-        "Assembly.FreeMove",
-        "Free Move",
-        "Select occurrence and drag to reposition",
-    ),
     (
         AssemblyPanelKind::FreeRotate,
         "Assembly.FreeRotate",
@@ -98,22 +43,46 @@ const ASSEMBLY_PANEL_META: &[(AssemblyPanelKind, &str, &str, &str)] = &[
         "Select components to include in shrinkwrap envelope",
     ),
     (
-        AssemblyPanelKind::InPlaceEdit,
-        "Assembly.InPlaceEdit",
-        "In-Place Edit",
-        "Select component to edit in place or return to parent",
-    ),
-    (
-        AssemblyPanelKind::Simplify,
-        "Assembly.Simplify",
-        "Simplify Assembly",
-        "Configure envelope, feature removal, and output options",
-    ),
-    (
         AssemblyPanelKind::ExpressMode,
         "Assembly.ExpressMode",
         "Express Mode",
         "Configure express view threshold and full load options",
+    ),
+    (
+        AssemblyPanelKind::Extrude,
+        "Assembly.Extrude",
+        "Extrude",
+        "Select a closed profile of a sketch of the assembly",
+    ),
+    (
+        AssemblyPanelKind::Revolve,
+        "Assembly.Revolve",
+        "Revolve",
+        "Select a closed profile and an axis in the plane of its sketch",
+    ),
+    (
+        AssemblyPanelKind::Hole,
+        "Assembly.Hole",
+        "Hole",
+        "Select a sketch point and the face or plane that the hole enters",
+    ),
+    (
+        AssemblyPanelKind::Fillet,
+        "Assembly.Fillet",
+        "Fillet",
+        "Select edges of components",
+    ),
+    (
+        AssemblyPanelKind::Chamfer,
+        "Assembly.Chamfer",
+        "Chamfer",
+        "Select edges of components",
+    ),
+    (
+        AssemblyPanelKind::EditFeature,
+        "Assembly.EditFeature",
+        "Feature",
+        "Change the sizes of the feature",
     ),
 ];
 
@@ -122,20 +91,16 @@ const _: () = assert!(ASSEMBLY_PANEL_META.len() == AssemblyPanelKind::ALL.len())
 impl AssemblyPanelKind {
     /// Complete ordered list of every declarative Assembly property panel kind.
     pub const ALL: &'static [Self] = &[
-        Self::Place,
-        Self::Constraint,
-        Self::Joint,
-        Self::Pattern,
-        Self::Mirror,
-        Self::Copy,
-        Self::Bom,
-        Self::FreeMove,
         Self::FreeRotate,
         Self::Replace,
         Self::Shrinkwrap,
-        Self::InPlaceEdit,
-        Self::Simplify,
         Self::ExpressMode,
+        Self::Extrude,
+        Self::Revolve,
+        Self::Hole,
+        Self::Fillet,
+        Self::Chamfer,
+        Self::EditFeature,
     ];
 
     /// Canonical command ID for this assembly panel.
@@ -143,7 +108,7 @@ impl AssemblyPanelKind {
     /// # Example
     /// ```
     /// use oblikovati_gui::AssemblyPanelKind;
-    /// assert_eq!(AssemblyPanelKind::Constraint.command_id(), "Assembly.Constraint");
+    /// assert_eq!(AssemblyPanelKind::Replace.command_id(), "Assembly.Replace");
     /// ```
     pub const fn command_id(self) -> &'static str {
         ASSEMBLY_PANEL_META[self as usize].1
@@ -155,8 +120,8 @@ impl AssemblyPanelKind {
     /// ```
     /// use oblikovati_gui::AssemblyPanelKind;
     /// assert_eq!(
-    ///     AssemblyPanelKind::from_command_id("Assembly.BOM"),
-    ///     Some(AssemblyPanelKind::Bom)
+    ///     AssemblyPanelKind::from_command_id("Assembly.Replace"),
+    ///     Some(AssemblyPanelKind::Replace)
     /// );
     /// ```
     pub fn from_command_id(id: &str) -> Option<Self> {
@@ -168,7 +133,7 @@ impl AssemblyPanelKind {
     /// # Example
     /// ```
     /// use oblikovati_gui::AssemblyPanelKind;
-    /// assert_eq!(AssemblyPanelKind::Joint.title(), "Place Joint");
+    /// assert_eq!(AssemblyPanelKind::Replace.title(), "Replace Component");
     /// ```
     pub const fn title(self) -> &'static str {
         ASSEMBLY_PANEL_META[self as usize].2
@@ -179,7 +144,7 @@ impl AssemblyPanelKind {
     /// # Example
     /// ```
     /// use oblikovati_gui::AssemblyPanelKind;
-    /// assert!(!AssemblyPanelKind::FreeMove.viewport_prompt().is_empty());
+    /// assert!(!AssemblyPanelKind::FreeRotate.viewport_prompt().is_empty());
     /// ```
     pub const fn viewport_prompt(self) -> &'static str {
         ASSEMBLY_PANEL_META[self as usize].3
@@ -191,57 +156,11 @@ impl AssemblyPanelKind {
     /// ```
     /// use oblikovati_command_core::ToolLaunchMode;
     /// use oblikovati_gui::AssemblyPanelKind;
-    /// let spec = AssemblyPanelKind::Simplify.default_panel_spec(ToolLaunchMode::Create);
+    /// let spec = AssemblyPanelKind::Shrinkwrap.default_panel_spec(ToolLaunchMode::Create);
     /// assert!(!spec.sections.is_empty());
     /// ```
     pub fn default_panel_spec(self, mode: ToolLaunchMode) -> PropertyPanelSpec {
         build_assembly_panel_spec(self, mode)
-    }
-
-    /// Build the Constraint panel spec for `constraint_type`, typing `offset` as an angle
-    /// (`"0 deg"`) for `Angle` and as a length (`"0 mm"`) otherwise.
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_command_core::ToolLaunchMode;
-    /// use oblikovati_gui::AssemblyPanelKind;
-    /// let spec = AssemblyPanelKind::constraint_panel_spec("Angle", ToolLaunchMode::Create);
-    /// assert_eq!(spec.sections[0].controls.len(), 4);
-    /// ```
-    pub fn constraint_panel_spec(constraint_type: &str, mode: ToolLaunchMode) -> PropertyPanelSpec {
-        let mut spec = build_assembly_panel_spec(Self::Constraint, mode);
-        spec.sections = constraint_sections_for_type(constraint_type);
-        spec
-    }
-
-    /// The kind of geometry that a constraint of this type connects.
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_command_core::SelectorKind;
-    /// use oblikovati_gui::AssemblyPanelKind;
-    /// assert_eq!(AssemblyPanelKind::constraint_geometry("Insert"), SelectorKind::Edge);
-    /// assert_eq!(AssemblyPanelKind::constraint_geometry("Mate"), SelectorKind::Face);
-    /// ```
-    pub fn constraint_geometry(constraint_type: &str) -> SelectorKind {
-        constraint_geometry(constraint_type)
-    }
-
-    /// Return `(label, dimension, default_expression)` for the Constraint `offset` control.
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_foundation::Dimension;
-    /// use oblikovati_gui::AssemblyPanelKind;
-    /// assert_eq!(
-    ///     AssemblyPanelKind::constraint_offset_defaults("Angle"),
-    ///     ("Angle", Dimension::Angle, "0 deg")
-    /// );
-    /// ```
-    pub fn constraint_offset_defaults(
-        constraint_type: &str,
-    ) -> (&'static str, Dimension, &'static str) {
-        constraint_offset_defaults(constraint_type)
     }
 }
 
@@ -267,8 +186,8 @@ impl AssemblyViewportInteraction {
     /// ```
     /// use oblikovati_gui::{AssemblyPanelKind, AssemblyViewportInteraction};
     /// let mut vp = AssemblyViewportInteraction::default();
-    /// vp.activate(AssemblyPanelKind::Constraint);
-    /// assert_eq!(vp.active_panel(), Some(AssemblyPanelKind::Constraint));
+    /// vp.activate(AssemblyPanelKind::Replace);
+    /// assert_eq!(vp.active_panel(), Some(AssemblyPanelKind::Replace));
     /// ```
     pub fn activate(&mut self, kind: AssemblyPanelKind) {
         self.active_panel = Some(kind);
@@ -357,7 +276,7 @@ impl AssemblyViewportInteraction {
     /// ```
     /// use oblikovati_gui::{AssemblyPanelKind, AssemblyViewportInteraction};
     /// let mut vp = AssemblyViewportInteraction::default();
-    /// vp.activate(AssemblyPanelKind::Mirror);
+    /// vp.activate(AssemblyPanelKind::Replace);
     /// assert!(vp.commit(false).is_some());
     /// assert_eq!(vp.active_panel(), None);
     /// ```

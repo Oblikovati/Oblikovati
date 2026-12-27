@@ -71,7 +71,7 @@ impl RibbonCustomization {
                     .disabled(true)
                     .build();
                 if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
-                    ui.tooltip_text("This ribbon target is unavailable in this build.");
+                    ui.tip_text("This ribbon target is unavailable in this build.");
                 }
             }
         }

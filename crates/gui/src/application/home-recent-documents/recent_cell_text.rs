@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Fit cell labels without changing the recent-file names and locations.
+use crate::accessible_controls::AccessibleControls;
 use std::borrow::Cow;
 
 const ELLIPSIS: &str = "...";
@@ -62,7 +63,7 @@ pub(super) fn visible_source_text<'a>(shown: &'a str, full: &str) -> &'a str {
 
 pub(super) fn reveal_full_cell(ui: &imgui::Ui, full: &str, shown: &str) {
     if full != shown && ui.is_item_hovered() {
-        ui.tooltip_text(full);
+        ui.tip_text(full);
     }
 }
 

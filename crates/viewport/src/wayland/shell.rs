@@ -7,8 +7,7 @@ use crate::{ViewportEvent, ViewportWindowAction};
 use smithay_client_toolkit::{
     activation::{ActivationHandler, ActivationState, RequestData},
     compositor::{CompositorHandler, CompositorState},
-    delegate_activation, delegate_compositor, delegate_output, delegate_registry,
-    delegate_xdg_shell, delegate_xdg_window,
+    delegate_dispatch2, delegate_registry,
     output::{OutputHandler, OutputState},
     registry::{ProvidesRegistryState, RegistryState},
     registry_handlers,
@@ -133,6 +132,7 @@ impl WindowState {
                     seat_and_serial: self.input.last_serial.clone(),
                     surface: Some(self.shell.wl_surface().clone()),
                     app_id: Some("org.oblikovati.Oblikovati".to_owned()),
+                    udata: (),
                 },
             );
         }
@@ -234,9 +234,9 @@ impl OutputHandler for WindowState {
 }
 
 impl ActivationHandler for WindowState {
-    type RequestData = RequestData;
+    type RequestUdata = ();
 
-    fn new_token(&mut self, token: String, _: &Self::RequestData) {
+    fn new_token(&mut self, token: String, _: &RequestData<()>) {
         if let Some(activation) = &self.activation {
             activation.activate::<Self>(self.shell.wl_surface(), token);
         }
@@ -251,9 +251,6 @@ impl ProvidesRegistryState for WindowState {
     registry_handlers![OutputState, SeatState];
 }
 
-delegate_compositor!(WindowState);
-delegate_output!(WindowState);
-delegate_xdg_shell!(WindowState);
-delegate_xdg_window!(WindowState);
-delegate_activation!(WindowState);
+// One macro serves each protocol of the toolkit: the seat, clipboard, and output objects too.
+delegate_dispatch2!(WindowState);
 delegate_registry!(WindowState);

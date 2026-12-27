@@ -22,19 +22,22 @@ impl GuiFrameEngine {
             commands,
             self.home.active,
         );
-        self.workspace.part_context_open = self.part_context_open && commands.model_face_chosen;
+        let menu_shown = self.declarative.operation_dialogs.viewport_menu_shown();
+        self.workspace.part_context_open = menu_shown && commands.model_face_chosen;
         let _ = first_home;
         false
     }
 
-    pub(super) fn sync_tool_visibility(&mut self) {
+    pub(super) fn sync_tool_visibility(&mut self, commands: &crate::GuiCommandState) {
+        let appearance = commands.appearance.as_ref();
         self.workspace.tool_visibility = crate::application::workspace_layout::ToolVisibility {
-            material: false,
-            appearance: false,
+            material: self.active_shell_panel()
+                == Some(crate::ShellPanelKind::MaterialAppearanceBrowser),
+            appearance: appearance.is_some_and(|windows| windows.browser.is_some()),
             parameters: self.parameter_editor.is_open(),
             selection_filter: self.selection_filter.is_open(),
             history: self.history_browser.is_open(),
-            command_bar: self.command_bar.is_open(),
+            command_window: self.declarative.command_window.is_open(),
         };
     }
 
@@ -82,7 +85,7 @@ impl GuiFrameEngine {
             self.history_browser.open();
         }
         if settings.command_bar {
-            self.command_bar.open();
+            self.declarative.command_window.set_open(true);
         }
         if let Some(browser) = &settings.browser_panels {
             self.workspace.panels.restore(browser);
@@ -100,7 +103,7 @@ impl GuiFrameEngine {
         settings.parameters = self.parameter_editor.is_open();
         settings.selection_filter = self.selection_filter.is_open();
         settings.history_browser = self.history_browser.is_open();
-        settings.command_bar = self.command_bar.is_open();
+        settings.command_bar = self.declarative.command_window.is_open();
         settings.browser_panels = Some(self.workspace.panels.settings());
         settings.outer_dock_anchor =
             Some(self.workspace.outer_dock_anchor).filter(|anchor| *anchor != 0);
@@ -126,29 +129,6 @@ pub(super) fn workspace_pointer(context: &imgui::Context, request: &GuiFrameRequ
             _ => None,
         })
         .unwrap_or(context.io().mouse_pos)
-}
-
-/// Home is left by actions that put a document in front of it.
-pub(super) fn home_follows_actions(
-    home: &mut crate::application::home_recent_documents::HomeWorkspace,
-    selected: &[crate::GuiShellAction],
-) {
-    for action in selected {
-        match action {
-            crate::GuiShellAction::ShowHome => home.active = true,
-            crate::GuiShellAction::CloseDocumentWindow(_) if home.reached_from_home => {
-                home.active = true;
-            }
-            crate::GuiShellAction::ActivateDocument(_)
-            | crate::GuiShellAction::ActivateWindow(_)
-            | crate::GuiShellAction::OpenDocument(_)
-            | crate::GuiShellAction::OpenDeferredDrawing(_)
-            | crate::GuiShellAction::CreateDocument(_)
-            | crate::GuiShellAction::CreateProjectTemplate(_)
-            | crate::GuiShellAction::NewPart => home.active = false,
-            _ => {}
-        }
-    }
 }
 
 #[cfg(test)]
@@ -229,13 +209,13 @@ mod tests {
         engine.parameter_editor.set_open(true);
         engine.selection_filter.set_open(true);
         engine.history_browser.set_open(true);
-        engine.sync_tool_visibility();
+        engine.sync_tool_visibility(&Default::default());
         let visible = engine.workspace.tool_visibility;
         assert!(visible.parameters && visible.selection_filter && visible.history);
         engine.parameter_editor.set_open(false);
         engine.selection_filter.set_open(false);
         engine.history_browser.set_open(false);
-        engine.sync_tool_visibility();
+        engine.sync_tool_visibility(&Default::default());
         assert_eq!(engine.workspace.tool_visibility, Default::default());
     }
 }

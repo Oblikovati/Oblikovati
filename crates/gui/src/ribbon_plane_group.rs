@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Work Plane's offset action and reference constructor group (#4105, #3918).
+use crate::accessible_controls::AccessibleControls;
 use crate::{
     GuiCommandState, GuiShellAction,
     icons::{GuiRibbonIcons, IconGlyph, IconSize},
@@ -103,7 +104,7 @@ fn draw_variants_popup(
     icons: &GuiRibbonIcons,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let Some(_popup) = ui.begin_popup("##plane-variant-menu") else {
+    let Some(_popup) = ui.popup_menu("##plane-variant-menu") else {
         return;
     };
     let _button_color =

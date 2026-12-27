@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch stretch (measure_steps part a) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -39,18 +40,18 @@ fn click_marked_rightward_target(world: &mut BddWorld) {
 }
 
 #[then("Stretch returns to selection with a longer horizontal line")]
-fn stretch_returns_longer_horiz(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn stretch_returns_longer_horiz(_world: &mut BddWorld) {
+    expect::not_implemented("Stretch returns to selection with a longer horizontal line");
 }
 
 #[then("its left endpoint stays at the same visible location")]
-fn left_endpoint_unchanged(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn left_endpoint_unchanged(_world: &mut BddWorld) {
+    expect::not_implemented("its left endpoint stays at the same visible location");
 }
 
 #[then("linked rectangle geometry widens")]
-fn linked_rect_widens(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn linked_rect_widens(_world: &mut BddWorld) {
+    expect::not_implemented("linked rectangle geometry widens");
 }
 
 #[when("Done closes Stretch and Measure selects the line as Curve")]
@@ -61,7 +62,7 @@ fn done_and_measure_line(world: &mut BddWorld) {
 #[then("its displayed length is 167.610 mm")]
 #[then("the displayed length is 167.610 mm")]
 fn displayed_length_167(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_shown(world, &["length", "167.610 mm"]);
 }
 
 #[when("Measure closes and Undo then Redo are invoked")]
@@ -70,13 +71,13 @@ fn measure_close_undo_redo(world: &mut BddWorld) {
 }
 
 #[then("the shorter and longer visible results return respectively")]
-fn shorter_and_longer_return(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn shorter_and_longer_return(_world: &mut BddWorld) {
+    expect::not_implemented("the shorter and longer visible results return respectively");
 }
 
 #[then("Finish and Save retain the longer result")]
-fn finish_and_save_retain(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn finish_and_save_retain(_world: &mut BddWorld) {
+    expect::not_implemented("Finish and Save retain the longer result");
 }
 
 #[given(
@@ -107,8 +108,8 @@ fn edit_saved_and_measure(world: &mut BddWorld) {
 }
 
 #[then("the longer line and widened rectangle remain visible")]
-fn longer_and_widened_visible(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn longer_and_widened_visible(_world: &mut BddWorld) {
+    expect::not_implemented("the longer line and widened rectangle remain visible");
 }
 
 #[given(
@@ -135,18 +136,18 @@ fn focus_x_enter_q(world: &mut BddWorld) {
 }
 
 #[then("X is displayed red")]
-fn x_displayed_red(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn x_displayed_red(_world: &mut BddWorld) {
+    expect::not_implemented("X is displayed red");
 }
 
 #[then("Stretch stays at endpoint entry with red q and the toolbar open")]
-fn stays_at_endpoint_with_red_q(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn stays_at_endpoint_with_red_q(_world: &mut BddWorld) {
+    expect::not_implemented("Stretch stays at endpoint entry with red q and the toolbar open");
 }
 
 #[then("no acceptance transition or error dialog appears")]
-fn no_acceptance_or_error(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn no_acceptance_or_error(_world: &mut BddWorld) {
+    expect::not_implemented("no acceptance transition or error dialog appears");
 }
 
 #[when("Measure selects the horizontal edge")]

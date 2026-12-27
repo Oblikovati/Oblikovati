@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch `sketch-preferences` (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -28,8 +29,10 @@ fn when_open_application_options_and_select_sketch(world: &mut BddWorld) {
 }
 
 #[then("Auto scale sketch geometries on initial dimension is checked in the 2D Sketch section")]
-fn auto_scale_checked_in_2d_sketch_section(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn auto_scale_checked_in_2d_sketch_section(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "Auto scale sketch geometries on initial dimension is checked in the 2D Sketch section",
+    );
 }
 
 #[when("the user closes Application Options without changes")]
@@ -38,8 +41,8 @@ fn close_application_options_without_changes(world: &mut BddWorld) {
 }
 
 #[then("the sketch workspace remains available")]
-fn sketch_workspace_remains_available(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn sketch_workspace_remains_available(_world: &mut BddWorld) {
+    expect::not_implemented("the sketch workspace remains available");
 }
 
 #[given(expr = "Axes is checked {word} Sketch preferences")]
@@ -62,8 +65,8 @@ fn uncheck_axes(world: &mut BddWorld) {
 }
 
 #[then("OK and enabled Cancel and Apply controls appear")]
-fn pending_controls(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn pending_controls(_world: &mut BddWorld) {
+    expect::not_implemented("OK and enabled Cancel and Apply controls appear");
 }
 
 #[when("the user presses Escape without applying and reopens the Sketch page")]
@@ -73,7 +76,7 @@ fn escape_and_reopen(world: &mut BddWorld) {
 
 #[then("Axes is checked again")]
 fn axes_restored(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::widget_checked(world, &["Axes"], true);
 }
 
 #[when("the user unchecks Axes and clicks Apply")]
@@ -83,7 +86,8 @@ fn apply_axes_off(world: &mut BddWorld) {
 
 #[then("Apply becomes disabled and Close is displayed")]
 fn clean_controls(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::widget_enabled(world, &["Apply"], false);
+    expect::text_shown(world, &["Close"]);
 }
 
 #[when("the user closes Application Options")]
@@ -92,8 +96,10 @@ fn close_options(world: &mut BddWorld) {
 }
 
 #[then("the long sketch-axis line is absent while the global view triad remains")]
-fn axes_hidden(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn axes_hidden(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the long sketch-axis line is absent while the global view triad remains",
+    );
 }
 
 #[when("the user reopens Application Options")]
@@ -103,7 +109,7 @@ fn reopen_options(world: &mut BddWorld) {
 
 #[then("Axes remains unchecked")]
 fn axes_unchecked(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::widget_checked(world, &["Axes"], false);
 }
 
 #[when("the user checks Axes and applies and closes")]
@@ -112,8 +118,8 @@ fn apply_axes_on(world: &mut BddWorld) {
 }
 
 #[then("the long sketch-axis line returns")]
-fn axes_visible(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn axes_visible(_world: &mut BddWorld) {
+    expect::not_implemented("the long sketch-axis line returns");
 }
 
 #[given("the user opens Application Options and HUD Settings")]
@@ -137,13 +143,13 @@ fn disable_pointer(world: &mut BddWorld) {
 }
 
 #[then("its coordinate radio controls are disabled")]
-fn pointer_modes_disabled(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn pointer_modes_disabled(_world: &mut BddWorld) {
+    expect::not_implemented("its coordinate radio controls are disabled");
 }
 
 #[then("the dimension coordinate controls remain active")]
-fn dimension_modes_enabled(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn dimension_modes_enabled(_world: &mut BddWorld) {
+    expect::not_implemented("the dimension coordinate controls remain active");
 }
 
 #[when("the user unchecks Enable Dimension Input")]
@@ -152,8 +158,8 @@ fn disable_dimension(world: &mut BddWorld) {
 }
 
 #[then("its coordinate radio controls are disabled too")]
-fn dimension_modes_disabled(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn dimension_modes_disabled(_world: &mut BddWorld) {
+    expect::not_implemented("its coordinate radio controls are disabled too");
 }
 
 #[when("the user clicks Cancel and reopens HUD Settings")]
@@ -162,16 +168,16 @@ fn cancel_and_reopen(world: &mut BddWorld) {
 }
 
 #[then("both input checkboxes are checked again")]
-fn inputs_restored(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn inputs_restored(_world: &mut BddWorld) {
+    expect::not_implemented("both input checkboxes are checked again");
 }
 
 #[then("Pointer Cartesian and Dimension Polar selections are restored")]
-fn modes_restored(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn modes_restored(_world: &mut BddWorld) {
+    expect::not_implemented("Pointer Cartesian and Dimension Polar selections are restored");
 }
 
 #[then("HUD Settings and Application Options close in sequence")]
-fn both_closed(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn both_closed(_world: &mut BddWorld) {
+    expect::not_implemented("HUD Settings and Application Options close in sequence");
 }

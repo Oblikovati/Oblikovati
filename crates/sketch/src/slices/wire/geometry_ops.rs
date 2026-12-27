@@ -2,11 +2,13 @@
 //! Sketch projection, silhouette, spline handle, and reference key wire handlers.
 
 use super::{
-    SketchWireContext, alloc_entity, base_plane_for_sketch, decode_args, encode_reply,
-    projection_curves, resolve_sketch_id, silhouette,
+    SketchWireContext, alloc_entity, current_plane, decode_args, encode_reply, projection_curves,
+    resolve_sketch_id, silhouette,
 };
 use crate::{
-    document_sketch::{DocumentSketchId, DocumentSketchReferenceIndex, SketchReferenceTarget},
+    document_sketch::{
+        DocumentSketchId, DocumentSketchReferenceIndex, DocumentSketches, SketchReferenceTarget,
+    },
     sketch::{Sketch2D, SketchEntityId, SketchSplineHandle2D, SketchSplineHandleMode},
 };
 use oblikovati_api::{Error, wire::*};
@@ -50,8 +52,8 @@ fn project_geometry(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Result<V
     let args: ProjectGeometryArgs = decode_args(METHOD_SKETCH_PROJECT, request)?;
     let sk_id = resolve_sketch_id(ctx.sketches, args.sketch_index)?;
     let refs = require_non_empty_refs(args.refs)?;
-    let target_plane =
-        base_plane_for_sketch(ctx.sketches.get(sk_id).map_err(|e| Error(e.to_string()))?);
+    let sketch = ctx.sketches.get(sk_id).map_err(|e| Error(e.to_string()))?;
+    let target_plane = current_plane(ctx, sketch)?;
     let (created, every_ref_projected) = project_all_refs(ctx, sk_id, target_plane, &refs)?;
     encode_reply(&ProjectGeometryResult {
         created: Some(created),
@@ -163,27 +165,32 @@ fn resolve_reference(ctx: &SketchWireContext<'_>, request: &[u8]) -> Result<Vec<
     let index = DocumentSketchReferenceIndex::new(ctx.sketches, ctx.guid)
         .map_err(|e| Error(e.to_string()))?;
     let reply = match index.resolve(&args.reference_key) {
-        Some(target) => map_reference_target(target),
+        Some(target) => map_reference_target(ctx.sketches, target)?,
         None => ResolveSketchReferenceResult::default(),
     };
     encode_reply(&reply)
 }
 
-fn map_reference_target(target: SketchReferenceTarget) -> ResolveSketchReferenceResult {
-    match target.entity {
+fn map_reference_target(
+    sketches: &DocumentSketches,
+    target: SketchReferenceTarget,
+) -> Result<ResolveSketchReferenceResult, Error> {
+    let sketch_index = sketches.wire_index(target.sketch);
+    let sketch_index = sketch_index.map_err(|cause| Error(cause.to_string()))?;
+    Ok(match target.entity {
         Some(entity) => ResolveSketchReferenceResult {
             found: true,
             kind: "entity".into(),
-            sketch_index: target.sketch.0 as i64,
+            sketch_index,
             entity_id: entity.0,
         },
         None => ResolveSketchReferenceResult {
             found: true,
             kind: "sketch".into(),
-            sketch_index: target.sketch.0 as i64,
+            sketch_index,
             entity_id: 0,
         },
-    }
+    })
 }
 
 fn clone_geom(ctx: &SketchWireContext<'_>, id: DocumentSketchId) -> Result<Sketch2D, Error> {

@@ -10,7 +10,8 @@ use oblikovati_api::types::{
 use oblikovati_api::wire::{
     AddConstraintArgs, AddConstraintResult, AddDimensionArgs, AddDimensionResult,
 };
-use oblikovati_foundation::{Document, DomainError, ParameterId, SketchConstraintId};
+use oblikovati_command_core::SketchDimensionLabel;
+use oblikovati_foundation::{Dimension, Document, DomainError, ParameterId, SketchConstraintId};
 use oblikovati_sketch::{
     DocumentSketchId, Sketch2D, SketchConstraintSlice, SketchError, SketchPoint2D,
 };
@@ -18,7 +19,8 @@ use oblikovati_sketch::{
 impl PartDocument {
     /// Add the geometric constraint of `request` to a sketch and solve the sketch.
     ///
-    /// A constraint that the sketch can not satisfy is an error.
+    /// A constraint that the sketch can not satisfy is an error. For a constraint that the sketch
+    /// has already, the reply gives the index of the existing one.
     ///
     /// # Example
     /// ```no_run
@@ -36,7 +38,12 @@ impl PartDocument {
         sketch: DocumentSketchId,
         request: &AddConstraintArgs,
     ) -> Result<AddConstraintResult, DomainError> {
-        let (geometry, _) = self.with_constraint(sketch, request)?;
+        let (geometry, id) = self.with_constraint(sketch, request)?;
+        // A second equal constraint says nothing new and makes the sketch over-constrained. A new
+        // line can have the constraint already, because the sketch infers it (#4436).
+        if let Some(index) = geometry.repeated_relation(id) {
+            return self.constraint_reply(sketch, request, index);
+        }
         self.adopt_constraint(sketch, request, geometry)
     }
 
@@ -64,7 +71,7 @@ impl PartDocument {
             request.kind,
             request.entities.as_deref().unwrap_or_default()
         );
-        if geometry.repeats_relation(id) {
+        if geometry.repeated_relation(id).is_some() {
             return Err(refused(
                 subject,
                 "a new constraint; this one already exists",
@@ -103,6 +110,15 @@ impl PartDocument {
         let index = geometry.geometric_constraints().count() - 1;
         self.replace_sketch_geometry(sketch, geometry)?;
         self.require_solved_sketch(sketch)?;
+        self.constraint_reply(sketch, request, index)
+    }
+
+    fn constraint_reply(
+        &mut self,
+        sketch: DocumentSketchId,
+        request: &AddConstraintArgs,
+        index: usize,
+    ) -> Result<AddConstraintResult, DomainError> {
         Ok(AddConstraintResult {
             index: index as i64,
             kind: request.kind.clone(),
@@ -141,16 +157,18 @@ impl PartDocument {
         over_constrained: OverConstrainedDimensionBehavior,
     ) -> Result<AddDimensionResult, DomainError> {
         let mut geometry = self.sketch_geometry(sketch)?.clone();
-        let (parameter, name) = self.add_dimension_parameter(&geometry, request)?;
+        let (parameter, name) = self.add_dimension_parameter(sketch, &geometry, request)?;
         let id = self.allocate_id()?;
         SketchConstraintSlice::add_dimension(&mut geometry, request, id, parameter)?;
+        let subject = || {
+            let entities = request.entities.as_deref().unwrap_or_default();
+            format!("sketch dimension {:?} of {entities:?}", request.kind)
+        };
         // A conflict must be found before the solve, because the solve can only fail to converge.
         let may_repeat = request.driven || over_constrained == OVER_CONSTRAINED_APPLY_DRIVING;
         if !may_repeat && self.adds_redundancy(sketch, &geometry)? {
             if over_constrained != OVER_CONSTRAINED_APPLY_DRIVEN {
-                let entities = request.entities.as_deref().unwrap_or_default();
-                let subject = format!("sketch dimension {:?} of {entities:?}", request.kind);
-                return Err(refused(subject, OVER_CONSTRAINS));
+                return Err(refused(subject(), OVER_CONSTRAINS));
             }
             geometry
                 .set_dimension_reference(SketchConstraintId(id), true)
@@ -169,19 +187,69 @@ impl PartDocument {
         })
     }
 
-    /// Add a dimension that an interactive tool makes. When it over-constrains the sketch,
-    /// `over_constrained` says what it becomes; the document setting is the usual value.
+    /// The current size that `request` measures, as source text in the units of the document. A
+    /// dimension with this size moves nothing.
     ///
     /// # Example
     /// ```no_run
     /// use oblikovati_api::wire::AddDimensionArgs;
     /// use oblikovati_part::PartDocument;
     /// use oblikovati_sketch::DocumentSketchId;
-    /// fn twice(part: &mut PartDocument, sketch: DocumentSketchId, length: AddDimensionArgs) {
+    /// fn print(part: &PartDocument, sketch: DocumentSketchId, length: &AddDimensionArgs) {
+    ///     println!("{:?}", part.measured_dimension_source(sketch, length)); // "6.5750132 mm"
+    /// }
+    /// ```
+    pub fn measured_dimension_source(
+        &self,
+        sketch: DocumentSketchId,
+        request: &AddDimensionArgs,
+    ) -> Result<String, DomainError> {
+        let geometry = self.sketch_geometry(sketch)?;
+        let size = SketchConstraintSlice::measured_size(geometry, request)?;
+        let source = self.parameters.units().measured_expression(size);
+        source.map_err(|cause| validation_err("measured dimension", cause))
+    }
+
+    /// The label that the dimension of `request` gets with its current size, before the user places
+    /// it. The positions are on the sketch plane, and the document does not change.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_api::wire::AddDimensionArgs;
+    /// use oblikovati_part::PartDocument;
+    /// use oblikovati_sketch::DocumentSketchId;
+    /// fn show(part: &PartDocument, sketch: DocumentSketchId, radius: &AddDimensionArgs) {
+    ///     println!("{}", part.sketch_dimension_preview(sketch, radius).unwrap().text); // "16.771"
+    /// }
+    /// ```
+    pub fn sketch_dimension_preview(
+        &self,
+        sketch: DocumentSketchId,
+        request: &AddDimensionArgs,
+    ) -> Result<SketchDimensionLabel, DomainError> {
+        let request = AddDimensionArgs {
+            expression: self.measured_dimension_source(sketch, request)?,
+            ..request.clone()
+        };
+        let name = self.next_dimension_name(sketch)?;
+        self.sketches
+            .dimension_preview(sketch, (&request, &name), &self.parameters)
+    }
+
+    /// Add a dimension that an interactive tool makes. When it over-constrains the sketch,
+    /// `over_constrained` says what it becomes; the document setting is the usual value. A second
+    /// driving dimension of the same size is an error.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_api::wire::AddDimensionArgs;
+    /// use oblikovati_part::PartDocument;
+    /// use oblikovati_sketch::DocumentSketchId;
+    /// fn both(part: &mut PartDocument, sketch: DocumentSketchId, sizes: [AddDimensionArgs; 2]) {
     ///     let usual = part.sketch_settings().over_constrained_behavior;
-    ///     part.add_tool_sketch_dimension(sketch, &length, usual).unwrap();
-    ///     // The default setting makes the second one a driven dimension.
-    ///     part.add_tool_sketch_dimension(sketch, &length, usual).unwrap();
+    ///     part.add_tool_sketch_dimension(sketch, &sizes[0], usual).unwrap();
+    ///     // The default setting makes a second size of the same circle a driven dimension.
+    ///     part.add_tool_sketch_dimension(sketch, &sizes[1], usual).unwrap();
     /// }
     /// ```
     pub fn add_tool_sketch_dimension(
@@ -190,7 +258,90 @@ impl PartDocument {
         request: &AddDimensionArgs,
         over_constrained: OverConstrainedDimensionBehavior,
     ) -> Result<AddDimensionResult, DomainError> {
+        self.require_new_dimension(sketch, request)?;
         self.add_dimension(sketch, request, over_constrained)
+    }
+
+    /// A program gets the same refusal for each repeated size, but a user must see that the
+    /// dimension is there already.
+    fn require_new_dimension(
+        &mut self,
+        sketch: DocumentSketchId,
+        request: &AddDimensionArgs,
+    ) -> Result<(), DomainError> {
+        // A driven dimension only measures, so it can repeat a size.
+        if request.driven {
+            return Ok(());
+        }
+        let mut geometry = self.sketch_geometry(sketch)?.clone();
+        let id = self.allocate_id()?;
+        SketchConstraintSlice::add_dimension(&mut geometry, request, id, id)?;
+        if !geometry.has_equal_dimension(id) {
+            return Ok(());
+        }
+        let entities = request.entities.as_deref().unwrap_or_default();
+        let subject = format!("sketch dimension {:?} of {entities:?}", request.kind);
+        Err(refused(subject, "a new dimension; this one already exists"))
+    }
+
+    /// Make a dimension driven, or make it set its size again. A dimension that sets its size
+    /// again starts with the measured size, thus the sketch does not move.
+    ///
+    /// # Errors
+    /// Refuses a dimension that would over-constrain the sketch.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_part::PartDocument;
+    /// use oblikovati_sketch::DocumentSketchId;
+    /// fn measure_only(part: &mut PartDocument, sketch: DocumentSketchId, dimension: u64) {
+    ///     part.set_sketch_dimension_driven(sketch, dimension, true).unwrap();
+    /// }
+    /// ```
+    pub fn set_sketch_dimension_driven(
+        &mut self,
+        sketch: DocumentSketchId,
+        dimension: u64,
+        driven: bool,
+    ) -> Result<(), DomainError> {
+        let id = SketchConstraintId(dimension);
+        let mut geometry = self.sketch_geometry(sketch)?.clone();
+        geometry
+            .set_dimension_reference(id, driven)
+            .map_err(invalid)?;
+        if !driven {
+            self.keep_measured_size(&geometry, id)?;
+            if self.adds_redundancy(sketch, &geometry)? {
+                let subject = format!("sketch dimension {dimension}");
+                return Err(refused(subject, OVER_CONSTRAINS));
+            }
+        }
+        self.replace_sketch_geometry(sketch, geometry)?;
+        self.require_solved_sketch(sketch)
+    }
+
+    fn keep_measured_size(
+        &mut self,
+        geometry: &Sketch2D,
+        id: SketchConstraintId,
+    ) -> Result<(), DomainError> {
+        let size = geometry.measure_dimension(id).map_err(invalid)?;
+        let mut owners = geometry.dimension_parameters().into_iter();
+        let owner = owners.find(|(owner, _)| *owner == id.0);
+        let (_, parameter) = owner.ok_or_else(|| {
+            refused(
+                format!("sketch dimension {}", id.0),
+                "a dimension with a parameter",
+            )
+        })?;
+        let unit = match size.dimension {
+            Dimension::Angle => "rad",
+            _ => "cm",
+        };
+        self.parameters
+            .set_expression(parameter, &format!("{} {unit}", size.value))
+            .map_err(|cause| validation_err("sketch dimension expression", cause))?;
+        self.on_parameters_changed(&[ParameterId::new(parameter)?])
     }
 
     /// True for the refusal of a dimension that over-constrains the sketch. The user can make this
@@ -206,11 +357,12 @@ impl PartDocument {
 
     fn add_dimension_parameter(
         &mut self,
+        sketch: DocumentSketchId,
         geometry: &Sketch2D,
         request: &AddDimensionArgs,
     ) -> Result<(u64, String), DomainError> {
         let quantity = SketchConstraintSlice::dimension_quantity(geometry, request)?;
-        let name = self.next_model_parameter_name();
+        let name = self.reserve_dimension_name(sketch)?;
         let id = self.allocate_id()?;
         self.parameters
             .insert_scalar_expression(id, &name, &request.expression, quantity)
@@ -274,7 +426,7 @@ impl PartDocument {
 const OVER_CONSTRAINS: &str = "a size or relation that other constraints do not set; this one \
     over-constrains the sketch (a driven dimension can measure it)";
 
-fn invalid(cause: SketchError) -> DomainError {
+pub(super) fn invalid(cause: SketchError) -> DomainError {
     cause.into_domain_error()
 }
 

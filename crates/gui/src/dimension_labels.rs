@@ -21,6 +21,8 @@ pub struct GuiDimensionLabel {
     pub pixel: [i32; 2],
     /// The projected dimension line, when this measurement has a linear line.
     pub line: Option<[[i32; 2]; 2]>,
+    /// The points between the ends of a curved dimension line; empty for a straight one.
+    pub bend: Vec<[i32; 2]>,
     /// The measured geometry, projected independently of the offset line.
     pub witnesses: Option<[[i32; 2]; 2]>,
     pub unit: Option<String>,
@@ -29,6 +31,26 @@ pub struct GuiDimensionLabel {
     pub role: GuiDimensionLabelRole,
     /// A driving dimension opens its value editor on a double-click.
     pub edit: Option<crate::GuiDimensionEdit>,
+}
+impl GuiDimensionLabel {
+    /// The straight parts of the dimension line, from end to end.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_gui::{GuiDimensionLabel, GuiDimensionLabelRole};
+    /// let label = GuiDimensionLabel {
+    ///     pixel: [5, 9], line: Some([[0, 0], [10, 0]]), bend: vec![[5, 8]], witnesses: None,
+    ///     unit: None, text: "90".into(), basic_box: false, edit: None,
+    ///     role: GuiDimensionLabelRole::Driving,
+    /// };
+    /// assert!(label.segments().eq([[[0, 0], [5, 8]], [[5, 8], [10, 0]]]));
+    /// ```
+    pub fn segments(&self) -> impl Iterator<Item = [[i32; 2]; 2]> + '_ {
+        let [from, to] = self.line.map_or([None; 2], |ends| ends.map(Some));
+        let bend = self.bend.iter().copied();
+        let starts = from.into_iter().chain(bend.clone());
+        starts.zip(bend.chain(to)).map(|(a, b)| [a, b])
+    }
 }
 pub(crate) fn draw_dimension_labels(
     ui: &imgui::Ui,
@@ -49,7 +71,9 @@ pub(crate) fn draw_dimension_labels(
             leader_color(ui, request)
         };
         if let Some([from, to]) = label.line {
-            draw.add_line(point(from), point(to), color).build();
+            for [a, b] in label.segments() {
+                draw.add_line(point(a), point(b), color).build();
+            }
             if let Some([a, b]) = label.witnesses {
                 draw.add_line(point(a), point(from), color).build();
                 draw.add_line(point(b), point(to), color).build();
@@ -85,12 +109,14 @@ pub(crate) fn draw_dimension_labels(
         let top_left = std::array::from_fn(|axis| position.center[axis] - position.size[axis] / 2.);
         let lower = std::array::from_fn(|axis| top_left[axis] + position.size[axis] + 2.);
         let bounds = [top_left[0] - 2., top_left[1] - 2., lower[0], lower[1]];
-        crate::accessibility::record_widget(
-            crate::GuiAccessibleRole::StaticText,
+        crate::declarative::accessible_values::record_annotation(
             &label.text,
+            &label.caption(),
             bounds,
-            true,
-            false,
+            label
+                .edit
+                .is_some()
+                .then(|| is_dimension_selected(request, label)),
         );
         marks.extend(label.mark(bounds, scale));
         draw.add_rect(

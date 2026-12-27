@@ -3,6 +3,7 @@ use super::assignments::AssignmentRecipe;
 use crate::assets::{
     AppearanceAsset, AppearanceMetadata, DocumentAssets, MaterialAsset, MaterialMetadata,
 };
+use crate::surface::OlderSettings;
 use oblikovati_api::{
     types::ASSET_DOCUMENT,
     wire::{AppearanceInfo, MaterialInfo},
@@ -20,7 +21,7 @@ pub(super) struct AssetRecipe {
         skip_serializing_if = "BTreeMap::is_empty",
         deserialize_with = "null_record"
     )]
-    pub appearance_metadata: BTreeMap<String, AppearanceMetadata>,
+    pub appearance_metadata: BTreeMap<String, AppearanceRecord>,
     #[serde(deserialize_with = "null_record")]
     pub materials: Vec<Value>,
     #[serde(
@@ -31,6 +32,31 @@ pub(super) struct AssetRecipe {
     pub material_metadata: BTreeMap<String, MaterialMetadata>,
     pub assignments: Option<AssignmentRecipe>,
 }
+/// The metadata of one appearance, with the settings of older versions for the reader.
+#[derive(Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub(super) struct AppearanceRecord {
+    #[serde(flatten)]
+    metadata: AppearanceMetadata,
+    #[serde(flatten, skip_serializing)]
+    older: OlderSettings,
+}
+impl AppearanceRecord {
+    fn new(metadata: &AppearanceMetadata) -> Self {
+        Self {
+            metadata: metadata.clone(),
+            older: OlderSettings::default(),
+        }
+    }
+    fn metadata(&self, assets: &DocumentAssets, id: &str) -> Result<AppearanceMetadata, String> {
+        let mut metadata = self.metadata.clone();
+        let owner = assets.appearances().get(id);
+        if let (None, Some(owner)) = (&metadata.surface, owner) {
+            metadata.surface = self.older.upgrade(&owner.info())?;
+        }
+        Ok(metadata)
+    }
+}
 impl AssetRecipe {
     pub fn restore(&self, schema: u32) -> Result<DocumentAssets, String> {
         let mut assets = DocumentAssets::default();
@@ -40,8 +66,9 @@ impl AssetRecipe {
         for asset in decode_appearance_definitions(&self.appearances, ASSET_DOCUMENT)? {
             assets.embed_appearance(&asset)?;
         }
-        for (id, metadata) in &self.appearance_metadata {
-            assets.set_appearance_metadata(id, metadata.clone())?;
+        for (id, record) in &self.appearance_metadata {
+            let metadata = record.metadata(&assets, id)?;
+            assets.set_appearance_metadata(id, metadata)?;
         }
         for (id, metadata) in &self.material_metadata {
             assets.set_material_metadata(id, metadata.clone())?;
@@ -65,7 +92,7 @@ impl AssetRecipe {
                 .collect::<Result<_, _>>()?,
             appearance_metadata: assets
                 .appearance_metadata_entries()
-                .map(|(id, metadata)| (id.to_owned(), metadata.clone()))
+                .map(|(id, metadata)| (id.to_owned(), AppearanceRecord::new(metadata)))
                 .collect(),
             material_metadata: assets
                 .material_metadata_entries()

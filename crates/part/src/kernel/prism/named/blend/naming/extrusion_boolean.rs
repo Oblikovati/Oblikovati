@@ -1,18 +1,23 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::source::NamedInputSources;
 use super::*;
+use crate::kernel::prism::FaceLines;
 
 impl BlendNamedTopology {
-    pub(crate) fn thread_overlay_triangles(&self) -> &[crate::kernel::DisplayTriangle] {
+    /// An imported body has no resolution of its own; a Boolean operation needs one.
+    pub(crate) fn set_resolution(&mut self, resolution: PrismResolution) {
+        std::sync::Arc::make_mut(&mut self.data).resolution = Some(resolution);
+    }
+    pub(crate) fn thread_overlays(&self) -> &[FaceLines] {
         &self.thread_overlays
     }
-    pub(crate) fn set_thread_overlays(&mut self, overlays: Vec<crate::kernel::DisplayTriangle>) {
+    pub(crate) fn set_thread_overlays(&mut self, overlays: Vec<FaceLines>) {
         std::sync::Arc::make_mut(&mut self.data).thread_overlays = overlays;
     }
-    pub(crate) fn mark_overlay_triangles(&self) -> &[crate::kernel::DisplayTriangle] {
+    pub(crate) fn mark_overlays(&self) -> &[FaceLines] {
         &self.mark_overlays
     }
-    pub(crate) fn set_mark_overlays(&mut self, overlays: Vec<crate::kernel::DisplayTriangle>) {
+    pub(crate) fn set_mark_overlays(&mut self, overlays: Vec<FaceLines>) {
         std::sync::Arc::make_mut(&mut self.data).mark_overlays = overlays;
     }
     pub(crate) fn finish_face_colors(&self) -> &BTreeMap<Vec<u8>, [f32; 4]> {

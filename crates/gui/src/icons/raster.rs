@@ -106,16 +106,62 @@ fn render(source: &[u8], edge: u32) -> Result<tiny_skia::Pixmap, String> {
     render_at_size(source, [edge; 2])
 }
 
-fn render_at_size(source: &[u8], [width, height]: [u32; 2]) -> Result<tiny_skia::Pixmap, String> {
-    let options = usvg::Options {
-        image_href_resolver: usvg::ImageHrefResolver {
-            resolve_data: Box::new(|_, _, _| None),
-            resolve_string: Box::new(|_, _| None),
-        },
-        ..Default::default()
+/// A diagram of an add-in as colored cells, with the shape of its view box (#4411).
+pub(crate) struct SvgPicture {
+    pub extent: [u32; 2],
+    pub shape: [f32; 2],
+    pub colors: Vec<[f32; 4]>,
+}
+
+impl SvgPicture {
+    /// The part of the diagram that has the element `id`: left, top, right, bottom from 0 to 1.
+    /// Example: `SvgPicture::part(svg, "bore")`.
+    pub(crate) fn part(svg: &str, id: &str) -> Option<[f32; 4]> {
+        let tree = svg_tree(svg.as_bytes()).ok()?;
+        let bounds = tree.node_by_id(id)?.abs_bounding_box()?;
+        let (width, height) = (tree.size().width(), tree.size().height());
+        Some([
+            bounds.left() / width,
+            bounds.top() / height,
+            bounds.right() / width,
+            bounds.bottom() / height,
+        ])
+    }
+}
+
+/// Draw `svg` with at most `edge` cells on its longer side.
+/// Example: `picture_of_svg("<svg …/>", 96)?`.
+pub(crate) fn picture_of_svg(svg: &str, edge: u32) -> Result<SvgPicture, String> {
+    let tree = svg_tree(svg.as_bytes())?;
+    let shape = [tree.size().width(), tree.size().height()];
+    let scale = edge as f32 / shape[0].max(shape[1]);
+    let extent = shape.map(|side| (side * scale).round().max(1.) as u32);
+    let color = |pixel: &tiny_skia::PremultipliedColorU8| {
+        let pixel = pixel.demultiply();
+        [pixel.red(), pixel.green(), pixel.blue(), pixel.alpha()].map(|part| f32::from(part) / 255.)
     };
-    let tree = usvg::Tree::from_data(source, &options)
-        .map_err(|cause| format!("icon SVG: expected a renderable role document: {cause}"))?;
+    let pixels = render_at_size(svg.as_bytes(), extent)?;
+    Ok(SvgPicture {
+        extent,
+        shape,
+        colors: pixels.pixels().iter().map(color).collect(),
+    })
+}
+
+/// Read a document without access to files or to the network: its text can come from an add-in.
+fn svg_tree(source: &[u8]) -> Result<usvg::Tree, String> {
+    let resolvers = usvg::Resolvers {
+        image_href: usvg::ImageHrefResolver {
+            resolve_data: Box::new(|_, _, _, _| None),
+            resolve_string: Box::new(|_, _, _| None),
+        },
+    };
+    usvg::Tree::from_data(source, &usvg::Options::default(), &resolvers)
+        .map_err(|cause| format!("icon SVG: expected a renderable role document: {cause}"))
+}
+
+fn render_at_size(source: &[u8], [width, height]: [u32; 2]) -> Result<tiny_skia::Pixmap, String> {
+    let tree = svg_tree(source)?;
     let mut pixmap = tiny_skia::Pixmap::new(width, height)
         .ok_or_else(|| format!("icon raster {width} × {height}: expected allocatable pixels"))?;
     let transform = tiny_skia::Transform::from_scale(

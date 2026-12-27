@@ -2,12 +2,13 @@
 //! Black-box Cucumber steps for 2D Sketch `geometry-format` (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the line returns to its Blue interrupted display")]
-fn line_returns_blue_interrupted(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn line_returns_blue_interrupted(_world: &mut BddWorld) {
+    expect::not_implemented("the line returns to its Blue interrupted display");
 }
 
 #[given("the upper line has Default type, color and weight")]
@@ -21,8 +22,8 @@ fn assign_dashed_and_clear(world: &mut BddWorld) {
 }
 
 #[then("the upper line displays a dashed outline")]
-fn upper_line_displays_dashed(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn upper_line_displays_dashed(_world: &mut BddWorld) {
+    expect::not_implemented("the upper line displays a dashed outline");
 }
 
 #[when("the user undo, reselect the line and inspect Format")]
@@ -31,8 +32,8 @@ fn undo_reselect_line_inspect_format(world: &mut BddWorld) {
 }
 
 #[then("its line type is Default")]
-fn line_type_is_default(world: &mut BddWorld) {
-    ops::assert_format_modes_readable(world);
+fn line_type_is_default(_world: &mut BddWorld) {
+    expect::not_implemented("its line type is Default");
 }
 
 #[when("the user redo, reselect and inspect Format")]
@@ -41,8 +42,8 @@ fn redo_reselect_line_inspect_format(world: &mut BddWorld) {
 }
 
 #[then("its line type is Dashed with Default color and weight")]
-fn line_type_is_dashed_default_color_weight(world: &mut BddWorld) {
-    ops::assert_format_modes_readable(world);
+fn line_type_is_dashed_default_color_weight(_world: &mut BddWorld) {
+    expect::not_implemented("its line type is Dashed with Default color and weight");
 }
 
 #[given(
@@ -64,7 +65,7 @@ fn assign_061_inspect_format(world: &mut BddWorld) {
 
 #[then("the weight field displays 0.61 mm")]
 fn weight_field_displays_061(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_shown(world, &["0.61 mm"]);
 }
 
 #[when("the user undo the weight change")]
@@ -74,7 +75,7 @@ fn undo_weight_change(world: &mut BddWorld) {
 
 #[then("the no-selection ribbon still displays 0.61 mm")]
 fn no_selection_ribbon_still_061(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_shown(world, &["0.61 mm"]);
 }
 
 #[when("the user reselect the line and inspect Format")]
@@ -83,8 +84,8 @@ fn reselect_line_inspect_format(world: &mut BddWorld) {
 }
 
 #[then("the weight is Default and the type remains Dashed")]
-fn weight_default_type_dashed(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn weight_default_type_dashed(_world: &mut BddWorld) {
+    expect::not_implemented("the weight is Default and the type remains Dashed");
 }
 
 #[when("the user redo and finally reselect and inspect the line")]
@@ -93,8 +94,8 @@ fn redo_reselect_inspect_line(world: &mut BddWorld) {
 }
 
 #[then("the weight is 0.61 mm and the type remains Dashed")]
-fn weight_061_type_dashed(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn weight_061_type_dashed(_world: &mut BddWorld) {
+    expect::not_implemented("the weight is 0.61 mm and the type remains Dashed");
 }
 
 #[given("the user uses Measure to verify the upper line and then closes Measure")]
@@ -128,8 +129,8 @@ fn measure_same_line(world: &mut BddWorld) {
 }
 
 #[then("its displayed length is 43.670 mm at precision 3.123")]
-fn displayed_length_43670(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn displayed_length_43670(_world: &mut BddWorld) {
+    expect::not_implemented("its displayed length is 43.670 mm at precision 3.123");
 }
 
 #[given(
@@ -145,8 +146,8 @@ fn reselect_same_upper_line_expand_format(world: &mut BddWorld) {
 }
 
 #[then("the fields show Dashed, Default color and 0.61 mm weight")]
-fn fields_show_dashed_default_061(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn fields_show_dashed_default_061(_world: &mut BddWorld) {
+    expect::not_implemented("the fields show Dashed, Default color and 0.61 mm weight");
 }
 
 #[when("empty canvas is clicked")]

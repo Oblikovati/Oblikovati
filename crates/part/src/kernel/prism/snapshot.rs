@@ -303,7 +303,7 @@ impl PrismProbeSnapshot {
     }
 }
 
-pub(super) fn nearest_face_distance(
+pub(crate) fn nearest_face_distance(
     face: &Shape,
     line: &Line3,
 ) -> Result<Option<f64>, martensite_tkernel::standard::Failure> {

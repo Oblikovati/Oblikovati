@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch Cucumber steps for `project-flat-pattern` (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -12,19 +13,23 @@ fn when_open_projection_dropdown(world: &mut BddWorld) {
 }
 
 #[then("Project Flat Pattern is disabled")]
-#[then("Project Flat Pattern is visibly disabled")]
 fn then_project_flat_pattern_disabled(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::widget_enabled(world, &["Project Flat Pattern"], false);
+}
+
+#[then("Project Flat Pattern is visibly disabled")]
+fn then_project_flat_pattern_disabled_2(_world: &mut BddWorld) {
+    expect::not_implemented("Project Flat Pattern is visibly disabled");
 }
 
 #[then("the other four recorded projection entries are available")]
-fn then_other_four_projection_entries_available(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn then_other_four_projection_entries_available(_world: &mut BddWorld) {
+    expect::not_implemented("the other four recorded projection entries are available");
 }
 
 #[then("the dropdown closes without a projection command selection")]
-fn then_dropdown_closes_without_selection(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn then_dropdown_closes_without_selection(_world: &mut BddWorld) {
+    expect::not_implemented("the dropdown closes without a projection command selection");
 }
 
 #[given("the user creates a 1 mm thick sheet-metal base from its 120 by 80 mm XY profile")]

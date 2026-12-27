@@ -2,15 +2,29 @@
 //! Document-level shell extensions: batch-save, save-copy-as, properties,
 //! and display settings wire handlers for [`crate::WorkspaceHost`].
 
-use super::{decode_wire_arguments, encode_wire_reply};
+use super::{
+    commands_camera::check_new_window, decode_wire_arguments, encode_wire_reply,
+    option_checks::refuse_unused_changes,
+};
 use crate::{workspace::Workspace, workspace_state::WorkspaceState};
-use oblikovati_api::{Error, wire::*};
+use oblikovati_api::{
+    Error,
+    types::{DEFAULT_DISPLAY_MODE_SOURCE, OVERRIDE_DISPLAY_MODE_SOURCE},
+    wire::*,
+};
 use oblikovati_foundation::{DocumentId, GuidSource};
 use oblikovati_storage::DocumentFiles;
 
 pub(super) const METHODS: &[&str] = &[
     METHOD_DOCUMENT_GET_DISPLAY_SETTINGS,
     METHOD_DOCUMENT_SET_DISPLAY_SETTINGS,
+];
+
+/// The settings that have an effect: a new window of the document uses them.
+const NEW_WINDOW_FIELDS: [&str; 3] = [
+    "displayModeSource",
+    "newWindowDisplayMode",
+    "newWindowProjection",
 ];
 
 pub(super) fn try_dispatch<F: DocumentFiles>(
@@ -78,23 +92,38 @@ fn get_display_settings(ws: &WorkspaceState, request: &[u8]) -> Result<Vec<u8>, 
     let args: GetDisplaySettingsArgs =
         decode_wire_arguments(METHOD_DOCUMENT_GET_DISPLAY_SETTINGS, request)?;
     let id = resolve_display_doc(ws, &args.document, METHOD_DOCUMENT_GET_DISPLAY_SETTINGS)?;
-    let settings = ws
-        .shell
-        .stores
-        .document_display_settings
-        .get(&id)
-        .cloned()
-        .unwrap_or_default();
-    encode_wire_reply(&settings)
+    encode_wire_reply(&ws.document_window_settings(id))
 }
 
 fn set_display_settings(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: SetDisplaySettingsArgs =
         decode_wire_arguments(METHOD_DOCUMENT_SET_DISPLAY_SETTINGS, request)?;
     let id = resolve_display_doc(ws, &args.document, METHOD_DOCUMENT_SET_DISPLAY_SETTINGS)?;
-    ws.shell
-        .stores
-        .document_display_settings
-        .insert(id, args.settings.clone());
-    encode_wire_reply(&args.settings)
+    let now = ws.document_window_settings(id);
+    let method = METHOD_DOCUMENT_SET_DISPLAY_SETTINGS;
+    refuse_unused_changes(method, (&now, &args.settings), &NEW_WINDOW_FIELDS)?;
+    check_window_settings(method, &now, &args.settings)?;
+    let own = &mut ws.shell.stores.document_display_settings;
+    own.insert(id, args.settings);
+    encode_wire_reply(&ws.document_window_settings(id))
+}
+
+/// Own values need the source "override"; without it, the values of the application stay.
+fn check_window_settings(
+    method: &str,
+    now: &DisplaySettingsView,
+    wanted: &DisplaySettingsView,
+) -> Result<(), Error> {
+    let first =
+        |view: &DisplaySettingsView| (view.new_window_display_mode, view.new_window_projection);
+    let source = wanted.display_mode_source;
+    let unchanged = source == DEFAULT_DISPLAY_MODE_SOURCE && first(wanted) == first(now);
+    if source != OVERRIDE_DISPLAY_MODE_SOURCE && !unchanged {
+        return Err(Error(format!(
+            "{method}: displayModeSource {}: expected {} for own values of the document, or {} \
+             with the values of the application",
+            source.0, OVERRIDE_DISPLAY_MODE_SOURCE.0, DEFAULT_DISPLAY_MODE_SOURCE.0
+        )));
+    }
+    check_new_window(method, first(wanted))
 }

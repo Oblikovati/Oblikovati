@@ -25,6 +25,7 @@ pub(crate) fn try_dispatch(
         METHOD_PART_DESIGN_VIEWS_LIST => handle_list(doc),
         METHOD_PART_DESIGN_VIEWS_COPY => handle_copy(doc, json),
         METHOD_PART_DESIGN_VIEWS_RENAME => handle_rename(doc, json),
+        METHOD_PART_DESIGN_VIEWS_DELETE => handle_delete(doc, json),
         METHOD_PART_DESIGN_VIEWS_ACTIVATE => handle_activate(doc, json),
         METHOD_PART_DESIGN_VIEWS_CAPTURE_CAMERA => handle_capture_camera(doc, json),
         METHOD_PART_DESIGN_VIEWS_GET_CAMERA => handle_get_camera(doc, json),
@@ -72,6 +73,15 @@ fn handle_rename(doc: &mut PartDocument, json: &str) -> Result<String, DomainErr
         .map_err(|e| wire_err("partDesignViews.rename", e))?;
     doc.mark_mutated();
     view_reply(doc, req.id)
+}
+
+fn handle_delete(doc: &mut PartDocument, json: &str) -> Result<String, DomainError> {
+    let req: PartDesignViewRef = decode_json(METHOD_PART_DESIGN_VIEWS_DELETE, json)?;
+    doc.design_views_mut()
+        .delete(req.id)
+        .map_err(|e| wire_err(METHOD_PART_DESIGN_VIEWS_DELETE, e))?;
+    doc.mark_mutated();
+    handle_list(doc)
 }
 
 fn handle_activate(doc: &mut PartDocument, json: &str) -> Result<String, DomainError> {
@@ -128,11 +138,8 @@ fn handle_body_visibility(
     let req: SetPartDesignViewBodyVisibilityArgs =
         decode_json(METHOD_PART_DESIGN_VIEWS_SET_BODY_VISIBILITY, json)?;
     let evaluated = eval.evaluate(doc)?;
-    let mut available: BTreeSet<String> = evaluated
-        .live_body_slots()
-        .into_iter()
-        .filter_map(|(fid, _)| evaluated.body_reference_key(fid).ok().map(|k| hex_key(&k)))
-        .collect();
+    let keys = evaluated.live_body_keys()?;
+    let mut available: BTreeSet<String> = keys.iter().map(|key| hex_key(key)).collect();
     if available.is_empty() {
         for key in req.body_keys.as_deref().unwrap_or_default() {
             available.insert(key.clone());

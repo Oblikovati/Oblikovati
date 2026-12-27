@@ -20,15 +20,9 @@ pub(super) fn sketch_row(
             sketch: row.id,
         }
     };
-    if sketch_selectable(
-        ui,
-        row,
-        view,
-        state
-            .browser
-            .as_ref()
-            .is_some_and(|browser| browser.selected_sketches.contains(&row.id)),
-    ) {
+    let browser = state.browser.as_ref();
+    let chosen = browser.is_some_and(|it| it.selected_sketches.contains(&row.id));
+    if sketch_selectable(ui, row, view, chosen) {
         view.selected_origin_row = None;
         view.origin_folder_chosen = false;
         sketch_activation(ui, state, row.id, &action, actions);
@@ -36,7 +30,8 @@ pub(super) fn sketch_row(
     #[cfg(test)]
     view.test_sketch_bounds
         .insert(row.id.0, [ui.item_rect_min(), ui.item_rect_max()]);
-    crate::accessibility::record_last_item(ui, crate::GuiAccessibleRole::TreeItem, &row.name, true);
+    let role = crate::GuiAccessibleRole::TreeItem;
+    crate::accessibility::record_last_item_checked(ui, role, &row.name, true, Some(chosen));
     sketch_context_menu(ui, state, row, view, action, actions);
     rectangular_patterns(ui, state, row.id, actions);
     circular_patterns(ui, state, row.id, actions);
@@ -67,7 +62,7 @@ fn curves_on_face(
             ui.style_color(StyleColor::Text),
             &format!("Curve On Face{}", row.ordinal),
         );
-        if let Some(_popup) = ui.begin_popup_context_item() {
+        if let Some(_popup) = ui.item_menu(None) {
             if ui.menu_row("Repeat Curve on Face") {
                 actions.push(GuiShellAction::Command("Sketch3D.CurveOnFace"));
             }
@@ -108,7 +103,7 @@ fn circular_patterns(
             ui.style_color(StyleColor::Text),
             &format!("Circular Pattern{}", row.ordinal),
         );
-        if let Some(_popup) = ui.begin_popup_context_item()
+        if let Some(_popup) = ui.item_menu(None)
             && ui
                 .menu_row_config("Edit Pattern")
                 .enabled(edit_action.dispatchable(state))
@@ -149,7 +144,7 @@ fn rectangular_patterns(
             ui.style_color(StyleColor::Text),
             &format!("Rectangular Pattern{}", row.ordinal),
         );
-        if let Some(_popup) = ui.begin_popup_context_item()
+        if let Some(_popup) = ui.item_menu(None)
             && ui
                 .menu_row_config("Edit Pattern")
                 .enabled(action.dispatchable(state))
@@ -218,7 +213,7 @@ fn sketch_selectable(ui: &Ui, row: &GuiBrowserSketch, view: &BrowserView, select
         );
     }
     if ui.is_item_hovered() {
-        ui.tooltip_text(sketch_tooltip(row));
+        ui.tip_text(sketch_tooltip(row));
     }
     activated
 }
@@ -267,7 +262,7 @@ fn sketch_context_menu(
         view.origin_folder_chosen = false;
         actions.push(select);
     }
-    let Some(_popup) = ui.begin_popup_context_item() else {
+    let Some(_popup) = ui.item_menu(None) else {
         return;
     };
     let is_spatial = row.inspection.as_ref().is_ok_and(|info| info.plane == "3D");
@@ -290,7 +285,7 @@ fn sketch_context_menu(
     let edit_coord = GuiShellAction::Command("Sketch.EditCoordinateSystem");
     if ui
         .menu_row_config("Edit Coordinate System")
-        .enabled(edit_coord.dispatchable(state) && row.inspection.is_ok())
+        .enabled(edit_coord.dispatchable(state) && row.inspection.is_ok() && !is_spatial)
         .build()
     {
         actions.push(edit_coord);
@@ -305,7 +300,9 @@ fn sketch_context_menu(
             "Share Sketch"
         },
     );
-    if ui.menu_row("Properties") {
+    // The window sets the line style, and a 3D sketch has only a color.
+    let properties = ui.menu_row_config("Properties").enabled(!is_spatial);
+    if properties.build() {
         view.geometry.request(row.id, row.line_style.clone());
     }
     crate::sketch_delete::sketch_delete_menu(ui, state, row, view, actions);
@@ -356,6 +353,7 @@ fn sketch_context_menu(
         view.relationships.request(RelatedRow::Sketch(row.id));
     }
     muted_menu_item(ui, "Export Sketch As");
+    crate::declarative::addin_menu::draw_addin_rows(ui, state, "sketch", actions);
 }
 #[cfg(test)]
 fn sketch_caption(row: &GuiBrowserSketch) -> String {

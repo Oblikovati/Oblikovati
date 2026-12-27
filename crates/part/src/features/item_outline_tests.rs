@@ -2,7 +2,7 @@
 //! Work planes and axes are visible and selectable, and a selected item has an outline (#4308).
 use super::{
     PartFeatureKind as Kind,
-    args_fixture::{Fixture, fixture, selected, typed},
+    test_args_fixture::{Fixture, fixture, selected, typed},
 };
 use crate::origin_visibility::OriginItem;
 use oblikovati_command_core::SelectorKind as S;

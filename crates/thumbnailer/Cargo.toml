@@ -28,14 +28,14 @@ oblikovati-storage = { path = "../storage" }
 png = "=0.18.1"
 
 [target.'cfg(windows)'.dependencies]
-windows = { version = "=0.62.2", features = [
+windows = { version = "=0.101.0", features = [
     "Win32_Foundation",
     "Win32_Graphics_Gdi",
     "Win32_System_Com",
     "Win32_UI_Shell",
     "Win32_UI_Shell_PropertiesSystem",
 ] }
-windows-core = "=0.62.2"
+windows-core = "=0.101.0"
 
 [dev-dependencies]
 tempfile = "=3.27.0"

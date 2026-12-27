@@ -13,7 +13,7 @@ use oblikovati_api::{
         CaptureViewportArgs, ParameterSetArgs, SetOrientationArgs, featureargs,
     },
 };
-use oblikovati_bdd::{BddWorld, KEYSYM_CONTROL_L, WireCaller, find_widget_by_name};
+use oblikovati_bdd::{BddWorld, KEYSYM_CONTROL_L, WireCaller, mm_point};
 use std::path::Path;
 
 const RECT_WIDTH_MM: f64 = 20.0;
@@ -22,6 +22,7 @@ const RECT_HEIGHT_MM: f64 = 10.0;
 /// volume proves that the dimension follows the parameter.
 const SIZE_AFTER_EDIT_MM: f64 = 24.0;
 const EXTRUDE_DISTANCE_MM: f64 = 15.0;
+const KEYSYM_F9: u32 = 0xFFC6;
 /// Mass-property rounding on an analytic 3600 mm^3 block.
 const VOLUME_TOL_MM3: f64 = 1.0; // tol:metric
 
@@ -66,26 +67,15 @@ fn create_part_via_native_new_ui(world: &mut BddWorld) -> u64 {
     world
         .key_combo(&[KEYSYM_CONTROL_L], u32::from(b'n'))
         .unwrap_or_else(|e| panic!("press Ctrl+N: {e}"));
-    std::thread::sleep(std::time::Duration::from_millis(80));
-    click_new_template_widgets_if_exposed(world);
-    poll_active_doc_id(world, 10)
-        .expect("Ctrl+N and the template chooser must create an active part document")
+    poll_active_doc_id(world, 40).unwrap_or_else(|| {
+        let shown = visible_names(world);
+        panic!("Ctrl+N must create an active part document; the window shows {shown:?}")
+    })
 }
 
-fn click_new_template_widgets_if_exposed(world: &mut BddWorld) {
-    let nodes = world
-        .query_widgets()
-        .unwrap_or_else(|e| panic!("query AT-SPI widgets after Ctrl+N: {e}"));
-    if find_widget_by_name(&nodes, "New").is_some()
-        && find_widget_by_name(&nodes, "Standard metric part").is_none()
-    {
-        click_required_widget(world, "New");
-    }
-    for label in ["Metric", "Standard metric part"] {
-        if world.find_widget(label).is_ok() {
-            click_required_widget(world, label);
-        }
-    }
+fn visible_names(world: &BddWorld) -> Vec<String> {
+    let nodes = world.query_widgets().unwrap_or_default();
+    nodes.into_iter().map(|node| node.name).collect()
 }
 
 fn click_required_widget(world: &mut BddWorld, label: &str) {
@@ -140,18 +130,23 @@ fn enter_xy_sketch(world: &mut BddWorld) -> i64 {
     for label in ["Start 2D Sketch", "XY Plane"] {
         click_required_widget(world, label);
     }
-    let sketches = world
-        .client()
-        .expect("wire client")
-        .sketch()
-        .list()
-        .expect("sketch.list")
-        .sketches
-        .unwrap_or_default();
-    sketches
-        .first()
-        .map(|s| s.index)
-        .expect("Start 2D Sketch on the XY plane must create a sketch")
+    poll_first_sketch(world, 40).unwrap_or_else(|| {
+        let shown = visible_names(world);
+        panic!("Start 2D Sketch on the XY plane must create a sketch; the window shows {shown:?}")
+    })
+}
+
+/// The window makes the sketch in a later frame than the click.
+fn poll_first_sketch(world: &BddWorld, attempts: usize) -> Option<i64> {
+    let client = world.client().expect("wire client");
+    for _ in 0..attempts {
+        let listed = client.sketch().list().expect("sketch.list");
+        if let Some(sketch) = listed.sketches.unwrap_or_default().first() {
+            return Some(sketch.index);
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    None
 }
 
 fn draw_closed_rectangle(client: &Client<&WireCaller>, sketch_index: i64) -> [u64; 2] {
@@ -177,7 +172,7 @@ fn add_line(client: &Client<&WireCaller>, sketch: i64, p0: [f64; 2], p1: [f64; 2
     let args = AddSketchEntityArgs {
         sketch_index: sketch,
         kind: "line".into(),
-        points: Some(vec![Some(vec![p0[0], p0[1]]), Some(vec![p1[0], p1[1]])]),
+        points: Some(vec![mm_point(p0), mm_point(p1)]),
         ..Default::default()
     };
     let reply = client.sketch().add_entity(&args).expect("addEntity(line)");
@@ -231,19 +226,28 @@ fn add_coincident(client: &Client<&WireCaller>, sketch_index: i64, a: u64, b: u6
 
 fn verify_xy_sketch_reentry_camera_and_pixels(world: &mut BddWorld) {
     let dir = tempfile::tempdir().expect("capture tempdir");
-    finish_sketch_to_base(world);
+    // Only an open sketch shows its grid and axes, thus both captures are of the open sketch.
     orient_camera(world, FRONT_VIEW_ORIENTATION);
+    hide_constraint_marks(world);
     let before_cam = read_camera_pose(world);
-    let before_png = capture_vulkan_rgba(world, &dir.path().join("before-reentry.png"));
+    let before_png = capture_without_hover(world, &dir.path().join("before-reentry.png"));
+    finish_sketch_to_base(world);
     reenter_xy_sketch(world);
     let after_cam = read_camera_pose(world);
-    let after_png = capture_vulkan_rgba(world, &dir.path().join("after-reentry.png"));
+    let after_png = capture_without_hover(world, &dir.path().join("after-reentry.png"));
     assert_eq!(
         after_cam, before_cam,
         "XY sketch re-entry must preserve camera pose"
     );
     assert_central_viewport_pixels_match(&before_png, &after_png);
     finish_sketch_to_base(world);
+}
+
+/// The window shows the marks of new relations only until the sketch closes (#4430).
+fn hide_constraint_marks(world: &mut BddWorld) {
+    world
+        .key_combo(&[], KEYSYM_F9)
+        .unwrap_or_else(|e| panic!("press F9 to hide the constraint marks: {e}"));
 }
 
 fn read_camera_pose(
@@ -304,6 +308,15 @@ fn extrude_and_verify_solid_frame(world: &mut BddWorld, sketch_index: i64) {
     assert_extruded_volume(&client);
 }
 
+/// A pointer on a row of the browser highlights its sketch or plane in the view.
+fn capture_without_hover(world: &mut BddWorld, path: &Path) -> (u32, u32, Vec<u8>) {
+    world
+        .hover_widget("Home")
+        .unwrap_or_else(|e| panic!("move the pointer to the Home tab: {e}"));
+    std::thread::sleep(std::time::Duration::from_millis(200));
+    capture_vulkan_rgba(world, path)
+}
+
 fn capture_vulkan_rgba(world: &BddWorld, path: &Path) -> (u32, u32, Vec<u8>) {
     let reply = world
         .client()
@@ -315,10 +328,10 @@ fn capture_vulkan_rgba(world: &BddWorld, path: &Path) -> (u32, u32, Vec<u8>) {
         .expect("viewport.capture");
     assert!(reply.width >= 64 && reply.height >= 64);
     let file = std::fs::File::open(path).expect("open captured Vulkan PNG");
-    let mut reader = png::Decoder::new(file)
+    let mut reader = png::Decoder::new(std::io::BufReader::new(file))
         .read_info()
         .expect("decode PNG header");
-    let mut buf = vec![0u8; reader.output_buffer_size()];
+    let mut buf = vec![0u8; reader.output_buffer_size().expect("PNG size")];
     let info = reader.next_frame(&mut buf).expect("decode PNG frame");
     buf.truncate(info.buffer_size());
     (info.width, info.height, buf)

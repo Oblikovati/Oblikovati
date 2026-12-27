@@ -1,298 +1,224 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Auxiliary View creation, preview, browser nesting, editing, and cancel steps.
+//! A user places, opens, and cancels an auxiliary view.
 
 use super::{
-    auxiliary_views, latest_auxiliary_view, latest_base_view, open_view_editor,
-    place_auxiliary_wire, place_base_from_fixture_wire, sheet_point,
+    PANEL, SELECT_EDGE, SELECT_LOCATION, auxiliary, auxiliary_views, click_mm, parent,
+    place_auxiliary, select_edge, select_parent, start_auxiliary,
 };
 use crate::{
-    steps::drawing::{
-        canvas_coords::retry_with_state,
-        drawing_view_shared::view_center_screen,
-        helpers::{
-            assert_widget_absent, capture_drawing_frame, click_widget_live, find_bounds,
-            list_views, refresh_drawing_state, wait_for_widget,
+    steps::{
+        drawing::{
+            helpers::{list_views, refresh_drawing_state, set_model_reference, sheet_mm_to_screen},
+            view_ui::{
+                PREVIEW, VIEW_PANEL, assert_nested, click_button_of, marks, middle, open_view,
+                view_on_screen, wait_for_marks,
+            },
+            view_wire::add_base_view,
         },
+        expect,
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use oblikovati_api::wire::ViewCurvesArgs;
-use std::time::{Duration, Instant};
+use oblikovati_api::wire::AddBaseViewArgs;
 
-const PROMPT_SELECT_PARENT: &str = "Select a parent view";
-const PROMPT_SELECT_EDGE: &str = "Select a linear model edge for view orientation";
-const PROMPT_SELECT_LOCATION: &str = "Select the view location";
+const GUIDE: &str = "Command Preview";
+/// The middle of the new view, from the middle of its parent.
+const RIGHT_MM: f64 = 95.0;
+/// Farther to the left is the form.
+const LEFT_MM: f64 = -75.0;
 
 #[given(expr = "the user places a Front base view of `{word}` on the sheet")]
-fn place_front_base_of_fixture(world: &mut BddWorld, relative: String) {
-    place_base_from_fixture_wire(world, &relative, 1.0, 220.0, 140.0);
+fn place_front_base(world: &mut BddWorld, relative: String) {
+    set_model_reference(world, &relative);
+    let args = AddBaseViewArgs {
+        name: "VIEW:1".into(),
+        orientation: "front".into(),
+        style: "hiddenLine".into(),
+        scale: 1.0,
+        center_xmm: 200.0,
+        center_ymm: 140.0,
+    };
+    add_base_view(world, &args);
 }
 
 #[given("the parent view has a visible straight model edge")]
-fn verify_parent_has_straight_edge(world: &mut BddWorld) {
-    let parent = latest_base_view(world);
-    let curves = world
-        .client()
-        .expect("wire client")
-        .drawing_views()
-        .curves(&ViewCurvesArgs { view: parent.name })
-        .expect("drawingViews.curves should succeed")
-        .segments
-        .unwrap_or_default();
-    assert!(
-        curves.iter().any(|s| s.visible),
-        "expected visible straight model edge on parent view"
-    );
+fn parent_is_visible(world: &mut BddWorld) {
+    view_on_screen(world, &parent(world).name);
 }
 
 #[when("I start Auxiliary from Place Views")]
-fn when_start_auxiliary(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Auxiliary");
+fn start(world: &mut BddWorld) {
+    start_auxiliary(world);
 }
 
 #[then("the software prompts me to select a view")]
-fn verify_prompt_select_view(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, PROMPT_SELECT_PARENT);
+fn prompts_for_view(world: &mut BddWorld) {
+    // An auxiliary view asks for a parent view, and an overlay for a view.
+    expect::status(world, &["Select a", "view"]);
 }
 
 #[when("I select the parent view")]
-fn when_select_parent_view(world: &mut BddWorld) {
-    let parent = latest_base_view(world);
-    let _ = wait_for_widget(world, PROMPT_SELECT_PARENT);
-    let pt = view_center_screen(world, &parent);
-    world
-        .click_at(pt)
-        .unwrap_or_else(|e| panic!("select parent view {} at {pt:?}: {e}", parent.name));
-    let _ = wait_for_widget(world, "Auxiliary View");
+fn click_parent(world: &mut BddWorld) {
+    select_parent(world);
 }
 
 #[then("the Auxiliary View form opens with view identifier, scale, label and style controls")]
-fn verify_auxiliary_form_controls(world: &mut BddWorld) {
-    for label in [
-        "Auxiliary View",
+fn form_has_controls(world: &mut BddWorld) {
+    expect::panel_open(world, &[PANEL], true);
+    let controls = [
         "View Identifier",
         "Scale",
-        "Toggle Label Visibility",
+        "Scale from Base",
+        "Show View Label",
+        "Style",
         "Style from Base",
-    ] {
-        let _ = wait_for_widget(world, label);
-    }
+    ];
+    expect::text_shown(world, &controls);
 }
 
 #[then("the software prompts me to select a linear model edge for view orientation")]
-fn verify_prompt_select_edge(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, PROMPT_SELECT_EDGE);
+#[given("the Auxiliary View form is prompting for a linear model edge")]
+fn prompts_for_edge(world: &mut BddWorld) {
+    expect::panel_open(world, &[PANEL], true);
+    expect::status(world, &[SELECT_EDGE]);
 }
 
 #[when("I select a straight edge of the parent view")]
-fn when_select_straight_edge(world: &mut BddWorld) {
-    let parent = latest_base_view(world);
-    let _ = wait_for_widget(world, PROMPT_SELECT_EDGE);
-    let segs = world
-        .client()
-        .expect("wire client")
-        .drawing_views()
-        .curves(&ViewCurvesArgs {
-            view: parent.name.clone(),
-        })
-        .expect("drawingViews.curves")
-        .segments
-        .unwrap_or_default();
-    let seg = segs
-        .into_iter()
-        .find(|s| s.visible && (s.bx - s.ax).hypot(s.by - s.ay) > 1.0)
-        .expect("expected visible straight edge on parent view");
-    let pt = sheet_point(world, (seg.ax + seg.bx) * 0.5, (seg.ay + seg.by) * 0.5);
-    world
-        .click_at(pt)
-        .expect("click straight edge of parent view via OS input");
+fn click_edge(world: &mut BddWorld) {
+    select_edge(world);
 }
 
+/// The guide goes from the parent to the preview, thus the new view stays square to the edge.
 #[then("an auxiliary view preview and an alignment guide appear")]
-fn verify_auxiliary_preview_and_guide(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, PROMPT_SELECT_LOCATION);
-    capture_drawing_frame(world, "drawing-auxiliary-preview-and-guide");
+fn preview_and_guide(world: &mut BddWorld) {
+    let preview = middle(wait_for_marks(world, PREVIEW, 1)[0]);
+    let [left, top, width, _] = wait_for_marks(world, GUIDE, 1)[0];
+    let from = middle(view_on_screen(world, &parent(world).name));
+    let ends = [left, left + width];
+    for x in [from[0], preview[0]] {
+        let near = ends.iter().any(|end| (end - x).abs() <= 3);
+        assert!(near, "guide from {ends:?}: expected an end at {x}");
+    }
+    assert!(
+        (top - from[1]).abs() <= 3,
+        "guide at {top}: expected {from:?}"
+    );
 }
 
 #[then("the software prompts me to select the view location")]
-fn verify_prompt_select_location(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, PROMPT_SELECT_LOCATION);
-}
-
-fn point_in_bounds(pt: [i16; 2], bounds: [i16; 4]) -> bool {
-    pt[0] >= bounds[0]
-        && pt[0] <= bounds[0].saturating_add(bounds[2])
-        && pt[1] >= bounds[1]
-        && pt[1] <= bounds[1].saturating_add(bounds[3])
-}
-
-fn clear_left_sheet_point(world: &BddWorld, parent_x: f64, parent_y: f64) -> [i16; 2] {
-    let nodes = world.query_widgets().unwrap_or_default();
-    let dialog = find_bounds(&nodes, |n| n.role == "dialog" && n.name == "Auxiliary View");
-    let candidates = [
-        [parent_x - 80.0, parent_y],
-        [parent_x - 100.0, parent_y + 45.0],
-        [parent_x - 100.0, parent_y - 45.0],
-        [45.0, parent_y + 60.0],
-        [45.0, parent_y],
-    ];
-    for [x_mm, y_mm] in candidates {
-        let pt = sheet_point(world, x_mm.max(25.0), y_mm.clamp(35.0, 260.0));
-        if dialog.is_none_or(|b| !point_in_bounds(pt, b)) {
-            return pt;
-        }
-    }
-    sheet_point(world, (parent_x - 80.0).max(25.0), parent_y)
-}
-
-fn widget_absent_within(world: &BddWorld, name: &str) -> bool {
-    let deadline = Instant::now() + Duration::from_millis(1500);
-    while Instant::now() < deadline {
-        if world.find_widget(name).is_err() {
-            return true;
-        }
-        std::thread::sleep(Duration::from_millis(50));
-    }
-    false
+fn prompts_for_location(world: &mut BddWorld) {
+    expect::status(world, &[SELECT_LOCATION]);
 }
 
 #[when("I click a location to the left of the sheet")]
-fn click_left_location(world: &mut BddWorld) {
-    let parent = latest_base_view(world);
-    let _ = retry_with_state(
-        world,
-        4,
-        |w| {
-            let pt = clear_left_sheet_point(w, parent.center_xmm, parent.center_ymm);
-            w.click_at(pt)
-                .expect("click left location on sheet via OS input");
-        },
-        |w| widget_absent_within(w, "Auxiliary View"),
-    );
-    assert_widget_absent(world, "Auxiliary View");
+fn click_left(world: &mut BddWorld) {
+    let parent = parent(world);
+    click_mm(world, [parent.center_xmm + LEFT_MM, parent.center_ymm]);
     refresh_drawing_state(world);
 }
 
 #[then("the form closes and the auxiliary view is placed at that location")]
-fn verify_auxiliary_placed_left(world: &mut BddWorld) {
-    assert_widget_absent(world, "Auxiliary View");
-    let aux = latest_auxiliary_view(world);
-    let parent = latest_base_view(world);
-    assert!(
-        aux.center_xmm < parent.center_xmm,
-        "expected auxiliary view left of parent ({} < {})",
-        aux.center_xmm,
-        parent.center_xmm
-    );
+fn view_is_at_location(world: &mut BddWorld) {
+    expect::panel_open(world, &[PANEL], false);
+    let parent = parent(world);
+    let clicked = [parent.center_xmm + LEFT_MM, parent.center_ymm];
+    let clicked = sheet_mm_to_screen(world, clicked);
+    let placed = middle(view_on_screen(world, &auxiliary(world).name));
+    let gap = (placed[0] - clicked[0])
+        .abs()
+        .max((placed[1] - clicked[1]).abs());
+    assert!(gap <= 4, "view at {placed:?}: expected it at {clicked:?}");
 }
 
 #[then("a child view entry appears beneath the parent in the drawing browser")]
-fn verify_auxiliary_browser_child(world: &mut BddWorld) {
-    let parent = latest_base_view(world);
-    let aux = latest_auxiliary_view(world);
-    assert_eq!(aux.base_view, parent.name);
+fn browser_has_child(world: &mut BddWorld) {
+    let (parent, child) = (parent(world), auxiliary(world));
+    assert_eq!(child.base_view, parent.name);
+    assert_nested(world, &child.name, &parent.name);
 }
 
 #[given(
     "the user starts Auxiliary, selects the parent view and a straight edge, and places the auxiliary view to the right of the parent"
 )]
-fn given_place_auxiliary_right(world: &mut BddWorld) {
-    place_auxiliary_wire(world, true);
+fn place_right(world: &mut BddWorld) {
+    place_auxiliary(world, RIGHT_MM);
 }
 
 #[given("the sheet contains a placed auxiliary view")]
 #[given("the drawing contains an existing auxiliary view")]
-fn verify_placed_auxiliary_exists(world: &mut BddWorld) {
-    assert!(
-        !auxiliary_views(world).is_empty(),
-        "expected at least one placed auxiliary view"
-    );
+#[then("the existing auxiliary view remains visible")]
+#[then("no additional auxiliary view is placed")]
+fn one_auxiliary_view(world: &mut BddWorld) {
+    assert_eq!(auxiliary_views(world).len(), 1, "the auxiliary views");
+    view_on_screen(world, &auxiliary(world).name);
 }
 
 #[when("I double-click the auxiliary view")]
 #[when("I open the auxiliary view in the Drawing View editor")]
-fn double_click_auxiliary_view(world: &mut BddWorld) {
-    let aux = latest_auxiliary_view(world);
-    open_view_editor(world, &aux);
+fn open_auxiliary(world: &mut BddWorld) {
+    let view = auxiliary(world);
+    open_view(world, &view);
 }
 
 #[then("the Drawing View editor opens with its identifier and scale")]
-fn verify_editor_opens_with_id_and_scale(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Drawing View");
-    let _ = wait_for_widget(world, "View Identifier");
-    let _ = wait_for_widget(world, "Scale");
+fn editor_has_identifier_and_scale(world: &mut BddWorld) {
+    expect::panel_open(world, &[VIEW_PANEL], true);
+    let views = list_views(world);
+    // A detail has a letter and twice the scale of its parent.
+    if views.last().is_some_and(|view| view.type_ == "detail") {
+        expect::field_value(world, "View Identifier", "A");
+        return expect::field_value(world, "Scale", "2:1");
+    }
+    let name = auxiliary(world).name;
+    expect::field_value(world, "View Identifier", &name);
+    expect::field_value(world, "Scale", "1:1");
 }
 
 #[then("parent-linked style and scale controls are checked")]
-fn verify_parent_linked_controls_checked(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Scale from Base");
-    let _ = wait_for_widget(world, "Style from Base");
+fn links_are_checked(world: &mut BddWorld) {
+    expect::widget_checked(world, &["Scale from Base", "Style from Base"], true);
 }
 
 #[given("the user starts another Auxiliary, selects the parent view and a straight edge")]
-fn given_start_another_aux_and_pick_edge(world: &mut BddWorld) {
-    when_start_auxiliary(world);
-    when_select_parent_view(world);
-    when_select_straight_edge(world);
-}
-
-#[given("I have started another auxiliary view from the parent")]
-#[given("I have selected a straight model edge")]
-fn verify_second_aux_edge_selected(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Auxiliary View");
-    let _ = wait_for_widget(world, PROMPT_SELECT_LOCATION);
-}
-
-#[given("the pending auxiliary view preview is awaiting a location")]
-fn verify_pending_aux_preview(world: &mut BddWorld) {
-    verify_auxiliary_preview_and_guide(world);
-    verify_prompt_select_location(world);
-}
-
-#[then("the preview and Auxiliary View form disappear")]
-fn verify_preview_and_aux_form_gone(world: &mut BddWorld) {
-    assert_widget_absent(world, "Auxiliary View");
-}
-
-#[then("no additional auxiliary view is placed")]
-fn verify_no_additional_aux(world: &mut BddWorld) {
-    assert_eq!(
-        auxiliary_views(world).len(),
-        1,
-        "expected no additional auxiliary view"
-    );
-}
-
-#[then("the existing auxiliary view remains visible")]
-fn verify_existing_aux_visible(world: &mut BddWorld) {
-    let aux = latest_auxiliary_view(world);
-    assert!(list_views(world).iter().any(|v| v.name == aux.name));
+fn start_another_with_edge(world: &mut BddWorld) {
+    start_another(world);
+    select_edge(world);
 }
 
 #[given("the user starts another Auxiliary and selects the parent view")]
-fn given_start_another_aux_select_parent(world: &mut BddWorld) {
-    when_start_auxiliary(world);
-    when_select_parent_view(world);
+fn start_another(world: &mut BddWorld) {
+    start_auxiliary(world);
+    select_parent(world);
 }
 
+#[given("I have started another auxiliary view from the parent")]
 #[given("I have started another auxiliary view and selected its parent view")]
-fn verify_second_aux_parent_selected(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Auxiliary View");
+fn form_is_open(world: &mut BddWorld) {
+    expect::panel_open(world, &[PANEL], true);
 }
 
-#[given("the Auxiliary View form is prompting for a linear model edge")]
-fn verify_aux_prompting_for_edge(world: &mut BddWorld) {
-    verify_prompt_select_edge(world);
+#[given("I have selected a straight model edge")]
+#[given("the pending auxiliary view preview is awaiting a location")]
+fn preview_waits(world: &mut BddWorld) {
+    expect::status(world, &[SELECT_LOCATION]);
+    wait_for_marks(world, PREVIEW, 1);
+}
+
+#[then("the preview and Auxiliary View form disappear")]
+fn preview_and_form_disappear(world: &mut BddWorld) {
+    expect::panel_open(world, &[PANEL], false);
+    wait_for_marks(world, PREVIEW, 0);
+    assert!(marks(world, GUIDE).is_empty(), "the guide disappears");
 }
 
 #[when("I choose Cancel in the form")]
-fn choose_cancel_in_aux_form(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Cancel");
-    assert_widget_absent(world, "Auxiliary View");
+fn cancel_form(world: &mut BddWorld) {
+    click_button_of(world, PANEL, "Cancel");
 }
 
 #[then("the form closes")]
-fn verify_aux_form_closes(world: &mut BddWorld) {
-    assert_widget_absent(world, "Auxiliary View");
+fn form_closes(world: &mut BddWorld) {
+    let panels = [PANEL, "Detail View", "Break Out", "Slice", "Overlay View"];
+    expect::panel_open(world, &panels, false);
 }

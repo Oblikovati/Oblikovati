@@ -67,6 +67,75 @@ pub(crate) fn parse_leading_f64(raw: &str) -> Option<f64> {
         .filter(|v| v.is_finite())
 }
 
+/// Convert each unit-bearing scalar edit into the canonical unit of its slot (`cm`, `deg`, or
+/// unitless) before any feature slice reads it (#4445). A plain number keeps its present meaning.
+pub(crate) fn normalize_edit_scalars(
+    doc: &PartDocument,
+    slots: &[FeatureScalar],
+    req: &mut EditFeatureArgs,
+) -> Result<(), DomainError> {
+    let Some(edits) = req.scalars.as_mut() else {
+        return Ok(());
+    };
+    for edit in edits.iter_mut() {
+        let Some(slot) = slots.iter().find(|s| s.index == edit.index) else {
+            continue;
+        };
+        edit.value = format!("{}", convert_scalar_edit(doc, slot, &edit.value)?);
+    }
+    Ok(())
+}
+
+fn convert_scalar_edit(
+    doc: &PartDocument,
+    slot: &FeatureScalar,
+    raw: &str,
+) -> Result<f64, DomainError> {
+    let trimmed = raw.trim();
+    if let Some(plain) = trimmed.parse::<f64>().ok().filter(|v| v.is_finite()) {
+        return Ok(plain);
+    }
+    let (dim, ex) = expected_scalar_dimension(&slot.unit);
+    let subj = format!("scalar {} ({})", slot.index, slot.label);
+    let qty = eval_scalar_expr(doc, &subj, ex, raw, trimmed)?;
+    if !qty.value.is_finite() || (qty.dimension != dim && qty.dimension != Dimension::Unitless) {
+        let detail = format!("{dim:?} such as {ex}, got {raw:?} ({:?})", qty.dimension);
+        return Err(wire_err(subj, detail));
+    }
+    Ok(scale_to_slot_unit(&slot.unit, qty.dimension, qty.value))
+}
+
+fn eval_scalar_expr(
+    doc: &PartDocument,
+    subj: &str,
+    ex: &str,
+    raw: &str,
+    trimmed: &str,
+) -> Result<oblikovati_foundation::Quantity, DomainError> {
+    doc.parameters()
+        .evaluate_expression(trimmed)
+        .map_err(|e| wire_err(subj, format!("expression such as {ex}, got {raw:?}: {e}")))
+}
+
+fn expected_scalar_dimension(unit: &str) -> (Dimension, &'static str) {
+    match unit {
+        "cm" | "mm" => (Dimension::Length, "\"40 mm\""),
+        "deg" | "rad" => (Dimension::Angle, "\"60 deg\""),
+        _ => (Dimension::Unitless, "\"2\""),
+    }
+}
+
+fn scale_to_slot_unit(unit: &str, dim: Dimension, value: f64) -> f64 {
+    if dim == Dimension::Unitless {
+        return value;
+    }
+    match unit {
+        "mm" => value * 10.0,
+        "deg" => value.to_degrees(),
+        _ => value,
+    }
+}
+
 pub(crate) fn scalar(index: i64, label: &str, unit: &str, value: f64) -> FeatureScalar {
     FeatureScalar {
         index,
@@ -254,7 +323,7 @@ pub(crate) fn json_str_list(v: &Value, key: &str) -> Result<Vec<String>, DomainE
         .collect()
 }
 
-/// Find the sketch of a `sketchIndex` argument by saved ID or by position.
+/// Find the sketch of a `sketchIndex` argument, which is a position.
 pub(crate) fn sketch_at_index(
     doc: &PartDocument,
     raw: u64,
@@ -404,5 +473,5 @@ fn parse_datum_id(raw: &str, prefix: &str) -> Result<FeatureId, DomainError> {
 pub(crate) use self::dto::vec3_from;
 
 pub(crate) use crate::features::wire_plane_ref::{
-    ResolvedPlaneRef, origin_plane_ref, resolve_origin_or_work_plane, resolve_work_plane_id,
+    ResolvedPlaneRef, origin_plane_ref, plane_at_index, resolve_origin_or_work_plane,
 };

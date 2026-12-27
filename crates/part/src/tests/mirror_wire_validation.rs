@@ -27,7 +27,7 @@ fn build_two_cylinder_doc(id: u64) -> (PartDocument, PartEvaluationService) {
             .unwrap();
         let req = json!({
             "kind": "extrude",
-            "args": { "sketchIndex": sk_id.0, "profileIndex": 0, "distance": 0.5, "operation": "new" }
+            "args": { "sketchIndex": doc.sketches().wire_index(sk_id).unwrap(), "profileIndex": 0, "distance": 0.5, "operation": "new" }
         });
         PartFeatureSlice::dispatch_wire(&mut doc, &mut eval, METHOD_FEATURES_ADD, &req.to_string())
             .unwrap();

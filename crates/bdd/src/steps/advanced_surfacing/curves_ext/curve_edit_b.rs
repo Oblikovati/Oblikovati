@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Curve editing (part B: offset, fillet, rebuild) black-box steps (#4304).
 
+use crate::steps::expect;
 use crate::{
     steps::advanced_surfacing::shared::{
-        assert_min_bodies, assert_min_features, create_cv_curve, create_nurbs_primitive,
-        ensure_part_doc, exec_cmd, submit_line,
+        assert_min_bodies, create_cv_curve, create_nurbs_primitive, ensure_part_doc, exec_cmd,
+        submit_line,
     },
     world::BddWorld,
 };
@@ -46,8 +47,8 @@ fn when_drag_stretch_handle_10mm(world: &mut BddWorld) {
 #[then("four line segments exist")]
 #[then("a smooth NURBS curve that follows the stroke is created")]
 #[then("the fitted curve deviates no more than 0.5 mm from the projected samples")]
-fn then_curve_edit_b_valid(world: &mut BddWorld) {
-    assert_min_features(world, 1);
+fn then_curve_edit_b_valid(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[given("a single untrimmed patch")]

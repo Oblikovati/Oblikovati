@@ -28,8 +28,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub fn open_shell_panel(&mut self, kind: ShellPanelKind) -> ShellPanelAction {
         self.dismiss_all_domain_panels(true);
         self.shell.open_shell_panel(kind);
-        if kind == ShellPanelKind::SketchOptions {
-            self.fill_sketch_options_panel();
+        match kind {
+            ShellPanelKind::SketchOptions => self.fill_sketch_options_panel(),
+            ShellPanelKind::MaterialAppearanceBrowser => self.fill_asset_panel(""),
+            ShellPanelKind::ApplicationOptions => self.fill_application_options_panel(),
+            ShellPanelKind::DocumentSettings => self.fill_document_settings_panel(),
+            _ => {}
         }
         self.set_shell_status(kind.status_prompt().to_owned());
         ShellPanelAction::Opened(kind)
@@ -113,12 +117,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         if !keep_open {
             self.shell.close_shell_panel();
+        } else if self.shell.active_shell_panel() == Some(ShellPanelKind::DocumentSettings) {
+            self.fill_document_settings_panel();
         }
     }
 
     pub(super) fn edit_shell_panel_field(&mut self, field_id: &str, value: PanelValue) {
+        let is_assets =
+            self.shell.active_shell_panel() == Some(ShellPanelKind::MaterialAppearanceBrowser);
+        if let (true, "filter", PanelValue::Text(filter)) = (is_assets, field_id, &value) {
+            self.set_shell_panel_filter(filter);
+            return self.fill_asset_panel(filter);
+        }
         let _ = self.shell.property_panel_mut().edit_field(field_id, value);
         self.shell.shell_panel_interaction_mut().mark_dirty();
+        if self.shell.active_shell_panel() == Some(ShellPanelKind::DocumentSettings) {
+            self.offer_changed_document_settings();
+        }
     }
 
     /// Cancel and close the active declarative shell panel, restoring `"Ready"` status.
@@ -274,7 +289,11 @@ fn shell_control_semantics(control: &PanelControlSpec) -> (accesskit::Role, &str
         C::QuantityInput {
             label, expression, ..
         } => (Role::TextInput, label.as_str(), expression.clone()),
-        C::Selector { label, .. } => (Role::Button, label.as_str(), String::new()),
+        C::Selector { label, .. } | C::Button { label, .. } => {
+            (Role::Button, label.as_str(), String::new())
+        }
+        C::Note { text, .. } => (Role::Label, text.as_str(), String::new()),
+        C::Table { id, .. } => (Role::Table, id.as_str(), String::new()),
         C::CustomView { label, .. } => (Role::GenericContainer, label.as_str(), String::new()),
     }
 }

@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch `geometry-properties` (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -11,8 +12,8 @@ fn reopen_color_dropdown(world: &mut BddWorld) {
 }
 
 #[then("a custom (12)(234)(56) entry is shown")]
-fn custom_entry_shown_in_dropdown(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn custom_entry_shown_in_dropdown(_world: &mut BddWorld) {
+    expect::not_implemented("a custom (12)(234)(56) entry is shown");
 }
 
 #[when("the user open Select again")]
@@ -23,8 +24,10 @@ fn open_select_again(world: &mut BddWorld) {
 #[then(
     "the first Custom colors swatch is green while the basic black swatch is initially highlighted"
 )]
-fn first_custom_green_basic_black_highlighted(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn first_custom_green_basic_black_highlighted(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the first Custom colors swatch is green while the basic black swatch is initially highlighted",
+    );
 }
 
 #[when("the user select the first custom swatch and expand Define Custom Colors")]
@@ -33,8 +36,8 @@ fn select_first_custom_swatch_and_define(world: &mut BddWorld) {
 }
 
 #[then("RGB 12, 234, 56 and Hue 88, Sat 217, Lum 118 are recalled")]
-fn rgb_and_hsl_recalled(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn rgb_and_hsl_recalled(_world: &mut BddWorld) {
+    expect::not_implemented("RGB 12, 234, 56 and Hue 88, Sat 217, Lum 118 are recalled");
 }
 
 #[when("the user enter RGB 12, 234, 56, add it to Custom Colors and click OK")]
@@ -53,8 +56,8 @@ fn press_zero_leading_in_hue(world: &mut BddWorld) {
 }
 
 #[then("Hue displays 088 and the preview remains green")]
-fn hue_displays_088_preview_green(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn hue_displays_088_preview_green(_world: &mut BddWorld) {
+    expect::not_implemented("Hue displays 088 and the preview remains green");
 }
 
 #[when("Ctrl+A selects Hue and 0 replaces it")]
@@ -63,8 +66,8 @@ fn ctrl_a_hue_replace_with_zero(world: &mut BddWorld) {
 }
 
 #[then("Hue is 0 and RGB displays 235, 12, 12 with a red preview")]
-fn hue_zero_rgb_red_preview(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn hue_zero_rgb_red_preview(_world: &mut BddWorld) {
+    expect::not_implemented("Hue is 0 and RGB displays 235, 12, 12 with a red preview");
 }
 
 #[when("the user click Cancel and expand Format")]
@@ -73,8 +76,8 @@ fn click_cancel_and_expand_format(world: &mut BddWorld) {
 }
 
 #[then("the selected segment still shows its accepted color (12)(234)(56)")]
-fn selected_segment_still_shows_accepted_color(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn selected_segment_still_shows_accepted_color(_world: &mut BddWorld) {
+    expect::not_implemented("the selected segment still shows its accepted color (12)(234)(56)");
 }
 
 #[when("the user expand Format and choose Default from the color dropdown")]
@@ -84,17 +87,17 @@ fn expand_format_and_choose_default_color(world: &mut BddWorld) {
 
 #[then("the color selector displays Default")]
 fn color_selector_displays_default(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_shown(world, &["Default"]);
 }
 
 #[then("the segment has the purple default appearance")]
-fn segment_has_purple_default(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn segment_has_purple_default(_world: &mut BddWorld) {
+    expect::not_implemented("the segment has the purple default appearance");
 }
 
 #[then("the Ready status remains unchanged from the fixture's initial state")]
-fn ready_status_unchanged(world: &mut BddWorld) {
-    ops::assert_status_ready(world);
+fn ready_status_unchanged(_world: &mut BddWorld) {
+    expect::not_implemented("the Ready status remains unchanged from the fixture's initial state");
 }
 
 #[given("`fixtures/cad/geometry-properties/start.opd` is open with Sketch1 being edited")]
@@ -108,8 +111,8 @@ fn expand_format_and_open_first_selector(world: &mut BddWorld) {
 }
 
 #[then("a scrollable list shows line-pattern names and samples")]
-fn scrollable_line_pattern_list(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn scrollable_line_pattern_list(_world: &mut BddWorld) {
+    expect::not_implemented("a scrollable list shows line-pattern names and samples");
 }
 
 #[when("the user press Escape and open the bottom Default selector")]

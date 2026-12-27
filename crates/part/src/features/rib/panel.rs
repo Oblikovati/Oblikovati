@@ -4,12 +4,11 @@ use super::wire_add::open_lines;
 use crate::{
     features::{
         field::{choice, one_pick, size, toggle},
-        panel_input::{PanelInput, PanelRequest},
+        panel_input::{PanelInput, PanelRequest, PickedSketch},
         spec::{open_section, prelude::*},
     },
     sketch::SketchEntityId,
 };
-use oblikovati_sketch::DocumentSketchId;
 use serde_json::json;
 
 const PROFILE: &str = "one line of a sketch: sketch:<id>/entity/<n>";
@@ -59,7 +58,7 @@ pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
         false => Some(input.expression("depth")?),
     };
     let args = json!({
-        "sketchIndex": sketch,
+        "sketchIndex": sketch.index,
         "profileIndex": line,
         "thickness": input.expression("thickness")?,
         "thickenSide": input.choice_as("side", &sides)?,
@@ -73,13 +72,13 @@ pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
 }
 
 /// The sketch, and the number of the line as the API counts it.
-fn profile_line(input: &mut PanelInput<'_>) -> Result<(u64, usize), DomainError> {
+fn profile_line(input: &mut PanelInput<'_>) -> Result<(PickedSketch, usize), DomainError> {
     input.single_pick("profile")?;
     let pick = input.sketch_picks("profile")?.remove(0);
     let Some(("entity", curve)) = pick.item.as_ref().map(|(kind, id)| (kind.as_str(), *id)) else {
         return Err(input.refuse("profile", PROFILE));
     };
-    let lines = open_lines(input.doc, DocumentSketchId(pick.sketch))?;
+    let lines = open_lines(input.doc, pick.sketch.id)?;
     let line = lines.iter().position(|line| *line == SketchEntityId(curve));
     let line = line.ok_or_else(|| input.refuse("profile", PROFILE))?;
     Ok((pick.sketch, line))

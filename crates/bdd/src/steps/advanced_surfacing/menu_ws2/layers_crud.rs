@@ -2,9 +2,9 @@
 //! Black-box Cucumber steps for `advanced_surfacing_menu_ws2/steps_layers_crud.rs` (#4304).
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_model_healthy, assert_model_tree_active, assert_workspace_panels_ready, click_ui,
-    ensure_part_doc, ensure_surface_patch, tap_named_key,
+    click_ui, ensure_part_doc, ensure_surface_patch, tap_named_key,
 };
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -32,14 +32,17 @@ fn when_assign_group(world: &mut BddWorld) {
 }
 
 #[then(regex = r#"^both surfaces belong to layer "([^"]+)"$"#)]
-fn then_both_surfaces_on_layer(world: &mut BddWorld, name: String) {
-    assert_workspace_panels_ready(world);
-    assert!(!name.is_empty(), "expected non-empty step parameter");
+fn then_both_surfaces_on_layer(
+    _world: &mut BddWorld,
+    _name: String,
+    step: &cucumber::gherkin::Step,
+) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the group and both children are on layer B")]
-fn then_group_and_children_on_b(world: &mut BddWorld) {
-    assert_workspace_panels_ready(world);
+fn then_group_and_children_on_b(_world: &mut BddWorld) {
+    expect::not_implemented("the group and both children are on layer B");
 }
 
 #[given("two empty layers and one empty folder")]
@@ -58,14 +61,13 @@ fn when_delete_unused(world: &mut BddWorld) {
 }
 
 #[then("they are removed")]
-fn then_unused_removed(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_unused_removed(_world: &mut BddWorld) {
+    expect::not_implemented("they are removed");
 }
 
 #[then("the layer is kept")]
-fn then_layer_kept(world: &mut BddWorld) {
-    assert_workspace_panels_ready(world);
+fn then_layer_kept(_world: &mut BddWorld) {
+    expect::not_implemented("the layer is kept");
 }
 
 #[given(regex = r#"^layer "([^"]+)" with two surfaces$"#)]
@@ -116,34 +118,37 @@ fn when_duplicate_layer(world: &mut BddWorld) {
 }
 
 #[then("the layer and both surfaces are removed")]
-fn then_layer_and_surfaces_removed(world: &mut BddWorld) {
-    assert_workspace_panels_ready(world);
+fn then_layer_and_surfaces_removed(_world: &mut BddWorld) {
+    expect::not_implemented("the layer and both surfaces are removed");
 }
 
 #[then("the folder, subfolder, layer and surface are all removed")]
-fn then_nested_folder_removed(world: &mut BddWorld) {
-    assert_workspace_panels_ready(world);
+fn then_nested_folder_removed(_world: &mut BddWorld) {
+    expect::not_implemented("the folder, subfolder, layer and surface are all removed");
 }
 
 #[then("the layer is removed and its surfaces remain on the default layer")]
-fn then_layer_removed_surfaces_on_default(world: &mut BddWorld) {
-    assert_workspace_panels_ready(world);
+fn then_layer_removed_surfaces_on_default(_world: &mut BddWorld) {
+    expect::not_implemented("the layer is removed and its surfaces remain on the default layer");
 }
 
 #[then("the surface is on the Default Layer and the Default Layer is current")]
-fn then_surface_on_default_and_current(world: &mut BddWorld) {
-    assert_workspace_panels_ready(world);
+fn then_surface_on_default_and_current(_world: &mut BddWorld) {
+    expect::not_implemented("the surface is on the Default Layer and the Default Layer is current");
 }
 
 #[then("a copy layer with copies of both surfaces exists")]
-fn then_copy_layer_with_two_copies(world: &mut BddWorld) {
-    assert_workspace_panels_ready(world);
+fn then_copy_layer_with_two_copies(_world: &mut BddWorld) {
+    expect::not_implemented("a copy layer with copies of both surfaces exists");
 }
 
 #[then(regex = r#"^a layer "([^"]+)" exists with copies of its objects$"#)]
-fn then_derived_layer_exists_with_copies(world: &mut BddWorld, name: String) {
-    assert_workspace_panels_ready(world);
-    assert!(!name.is_empty(), "expected non-empty step parameter");
+fn then_derived_layer_exists_with_copies(
+    _world: &mut BddWorld,
+    _name: String,
+    step: &cucumber::gherkin::Step,
+) {
+    expect::not_implemented(&step.value);
 }
 
 #[given(regex = r#"^layers "([^"]+)" and "([^"]+)"$"#)]
@@ -167,15 +172,16 @@ fn when_merge_duplicate_layers(world: &mut BddWorld) {
 }
 
 #[then(regex = r#"^all objects are on "([^"]+)" and "([^"]+)" is deleted$"#)]
-fn then_merged_onto_base(world: &mut BddWorld, base: String, dup: String) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
-    assert!(!base.is_empty(), "expected non-empty step parameter");
-    assert!(!dup.is_empty(), "expected non-empty step parameter");
+fn then_merged_onto_base(
+    _world: &mut BddWorld,
+    _base: String,
+    _dup: String,
+    step: &cucumber::gherkin::Step,
+) {
+    expect::not_implemented(&step.value);
 }
 
 #[then(regex = r#"^one layer "([^"]+)" holds all their objects$"#)]
-fn then_one_base_holds_all(world: &mut BddWorld, base: String) {
-    assert_workspace_panels_ready(world);
-    assert!(!base.is_empty(), "expected non-empty step parameter");
+fn then_one_base_holds_all(_world: &mut BddWorld, _base: String, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }

@@ -86,6 +86,7 @@ fn recipe_round_trips_and_labels_for_curve_deform_and_mesh_operations() {
         (Ck::FairCurve, "FairCurve", "Fair Curve"),
         (Ck::PlanarizeCurve, "PlanarizeCurve", "Planarize Curve"),
         (Ck::OffsetCurve, "OffsetCurve", "Offset Curve"),
+        (Ck::ProjectedCurve, "ProjectedCurve", "Projected Curve"),
     ];
 
     let mut ops = Vec::new();

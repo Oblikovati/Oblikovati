@@ -32,7 +32,6 @@ pub enum PartPanelKind {
     DeleteBody,
     Rib,
     Emboss,
-    Decal,
     Thread,
     BendPart,
     Mark,
@@ -42,12 +41,19 @@ pub enum PartPanelKind {
     WorkAxis,
     WorkPoint,
     Ucs,
+    IMate,
+    Simplify,
+    RepairBodies,
+    CopyObject,
+    Derive,
+    IPart,
+    ExportObjects,
 }
 
 struct PartPanelMeta {
     kind: PartPanelKind,
     command_id: &'static str,
-    slice_command_id: Option<&'static str>,
+    slice_command_id: &'static str,
     title: &'static str,
     viewport_prompt: &'static str,
 }
@@ -55,7 +61,7 @@ struct PartPanelMeta {
 const fn meta(
     kind: PartPanelKind,
     command_id: &'static str,
-    slice_command_id: Option<&'static str>,
+    slice_command_id: &'static str,
     title: &'static str,
     viewport_prompt: &'static str,
 ) -> PartPanelMeta {
@@ -72,254 +78,296 @@ const PART_PANEL_META: &[PartPanelMeta] = &[
     meta(
         PartPanelKind::Extrude,
         "Part.Extrude",
-        Some("Create.Extrude"),
+        "Create.Extrude",
         "Extrude",
         "Select closed sketch profile to extrude",
     ),
     meta(
         PartPanelKind::Revolve,
         "Part.Revolve",
-        Some("Create.Revolve"),
+        "Create.Revolve",
         "Revolve",
         "Select profile and axis to revolve",
     ),
     meta(
         PartPanelKind::Sweep,
         "Part.Sweep",
-        Some("Create.Sweep"),
+        "Create.Sweep",
         "Sweep",
         "Select profile and sweep path",
     ),
     meta(
         PartPanelKind::Loft,
         "Part.Loft",
-        Some("Create.Loft"),
+        "Create.Loft",
         "Loft",
         "Select two or more loft sections",
     ),
     meta(
         PartPanelKind::Coil,
         "Part.Coil",
-        Some("Create.Coil"),
+        "Create.Coil",
         "Coil",
         "Select closed profile and coil axis",
     ),
     meta(
         PartPanelKind::Hole,
         "Part.Hole",
-        Some("Modify.Hole"),
+        "Modify.Hole",
         "Hole",
         "Select sketch centers or face for hole placement",
     ),
     meta(
         PartPanelKind::Slot,
         "Part.Slot",
-        None,
+        "Modify.Slot",
         "Slot",
         "Select placement face or sketch points for slot",
     ),
     meta(
         PartPanelKind::Fillet,
         "Part.Fillet",
-        Some("Modify.Fillet"),
+        "Modify.Fillet",
         "Fillet",
         "Select edges or loops to fillet",
     ),
     meta(
         PartPanelKind::Chamfer,
         "Part.Chamfer",
-        Some("Modify.Chamfer"),
+        "Modify.Chamfer",
         "Chamfer",
         "Select edges to chamfer",
     ),
     meta(
         PartPanelKind::Shell,
         "Part.Shell",
-        Some("Modify.Shell"),
+        "Modify.Shell",
         "Shell",
         "Select faces to remove for hollow shell",
     ),
     meta(
         PartPanelKind::Draft,
         "Part.Draft",
-        Some("Modify.Draft"),
+        "Modify.Draft",
         "Face Draft",
         "Select pull direction and faces to draft",
     ),
     meta(
         PartPanelKind::ThickenOffset,
         "Part.ThickenOffset",
-        Some("Modify.ThickenOffset"),
+        "Modify.ThickenOffset",
         "Thicken/Offset",
         "Select faces or quilt to thicken or offset",
     ),
     meta(
         PartPanelKind::Mirror,
         "Part.Mirror",
-        Some("Pattern.Mirror"),
+        "Pattern.Mirror",
         "Mirror",
         "Select features or solid and mirror plane",
     ),
     meta(
         PartPanelKind::RectangularPattern,
         "Part.RectangularPattern",
-        Some("Pattern.Rectangular"),
+        "Pattern.Rectangular",
         "Rectangular Pattern",
         "Select features and direction references",
     ),
     meta(
         PartPanelKind::CircularPattern,
         "Part.CircularPattern",
-        Some("Pattern.Circular"),
+        "Pattern.Circular",
         "Circular Pattern",
         "Select features and rotation axis",
     ),
     meta(
         PartPanelKind::SketchDrivenPattern,
         "Part.SketchDrivenPattern",
-        None,
+        "Pattern.SketchDriven",
         "Sketch Driven Pattern",
         "Select features and sketch point set",
     ),
     meta(
         PartPanelKind::Combine,
         "Part.Combine",
-        Some("Modify.Combine"),
+        "Modify.Combine",
         "Combine",
         "Select base solid and toolbodies to combine",
     ),
     meta(
         PartPanelKind::Split,
         "Part.Split",
-        Some("Modify.Split"),
+        "Modify.Split",
         "Split",
         "Select split tool and target faces or solid",
     ),
     meta(
         PartPanelKind::DirectEdit,
         "Part.DirectEdit",
-        Some("Modify.DirectEdit"),
+        "Modify.DirectEdit",
         "Direct Edit",
         "Select faces or solids for direct manipulation",
     ),
     meta(
         PartPanelKind::MoveBodies,
         "Part.MoveBodies",
-        Some("Modify.MoveBodies"),
+        "Modify.MoveBodies",
         "Move Bodies",
         "Select solid or surface bodies to transform",
     ),
     meta(
         PartPanelKind::DeleteFace,
         "Part.DeleteFace",
-        Some("Modify.DeleteFace"),
+        "Modify.DeleteFace",
         "Delete Face",
         "Select faces to delete from body",
     ),
     meta(
         PartPanelKind::ReplaceFace,
         "Part.ReplaceFace",
-        Some("Modify.ReplaceFace"),
+        "Modify.ReplaceFace",
         "Replace Face",
         "Select existing faces and replacement surface",
     ),
     meta(
         PartPanelKind::Sculpt,
         "Part.Sculpt",
-        Some("Modify.Sculpt"),
+        "Modify.Sculpt",
         "Sculpt",
         "Select bounding surfaces to fill or remove",
     ),
     meta(
         PartPanelKind::DeleteBody,
         "Part.DeleteBody",
-        Some("Modify.DeleteBody"),
+        "Modify.DeleteBody",
         "Delete Body",
         "Select solid or surface body to delete",
     ),
     meta(
         PartPanelKind::Rib,
         "Part.Rib",
-        Some("Create.Rib"),
+        "Create.Rib",
         "Rib",
         "Select open sketch line for rib",
     ),
     meta(
         PartPanelKind::Emboss,
         "Part.Emboss",
-        Some("Create.Emboss"),
+        "Create.Emboss",
         "Emboss",
         "Select sketch profile to emboss",
     ),
     meta(
-        PartPanelKind::Decal,
-        "Part.Decal",
-        None,
-        "Decal",
-        "Select sketch image and target face",
-    ),
-    meta(
         PartPanelKind::Thread,
         "Part.Thread",
-        None,
+        "Modify.Thread",
         "Thread",
         "Select cylindrical or conical face to thread",
     ),
     meta(
         PartPanelKind::BendPart,
         "Part.BendPart",
-        None,
+        "Modify.BendPart",
         "Bend Part",
         "Select sketch bend line on solid body",
     ),
     meta(
         PartPanelKind::Mark,
         "Part.Mark",
-        None,
+        "Modify.Mark",
         "Mark",
         "Select sketch geometry to imprint on body",
     ),
     meta(
         PartPanelKind::Finish,
         "Part.Finish",
-        None,
+        "Modify.Finish",
         "Finish",
         "Select faces or bodies for surface finish",
     ),
     meta(
         PartPanelKind::Unwrap,
         "Part.Unwrap",
-        Some("Create.Unwrap"),
+        "Create.Unwrap",
         "Unwrap",
         "Select planar or cylindrical face to unwrap",
     ),
     meta(
         PartPanelKind::WorkPlane,
         "Part.WorkPlane",
-        Some("WorkPlane.Offset"),
+        "WorkPlane.Offset",
         "Work Plane",
         "Select reference plane, face, edge, or points",
     ),
     meta(
         PartPanelKind::WorkAxis,
         "Part.WorkAxis",
-        Some("WorkAxis.Line"),
+        "WorkAxis.Line",
         "Work Axis",
         "Select linear edge, revolved face, or two points",
     ),
     meta(
         PartPanelKind::WorkPoint,
         "Part.WorkPoint",
-        Some("WorkPoint.Coordinates"),
+        "WorkPoint.Coordinates",
         "Work Point",
         "Select vertex, loop center, or intersection",
     ),
     meta(
         PartPanelKind::Ucs,
         "Part.Ucs",
-        None,
+        "Work.UCS",
         "UCS",
         "Select origin point, X direction, and Y direction",
+    ),
+    meta(
+        PartPanelKind::IMate,
+        "Part.CreateIMate",
+        "Manage.IMate",
+        "Create iMate",
+        "Select a face for the iMate",
+    ),
+    meta(
+        PartPanelKind::Simplify,
+        "Part.Simplify",
+        "Part.Simplify",
+        "Simplify",
+        "Select bodies to remove, or an envelope",
+    ),
+    meta(
+        PartPanelKind::RepairBodies,
+        "Part.RepairBodies",
+        "Part.RepairBodies",
+        "Repair Bodies",
+        "Select a body to repair",
+    ),
+    meta(
+        PartPanelKind::CopyObject,
+        "Part.CopyObject",
+        "Modify.CopyObject",
+        "Copy Object",
+        "Select bodies to copy",
+    ),
+    meta(
+        PartPanelKind::Derive,
+        "Part.Derive",
+        "Create.Derive",
+        "Derive",
+        "Enter the path of the Part to derive from",
+    ),
+    meta(
+        PartPanelKind::IPart,
+        "Part.CreateIPart",
+        "Manage.CreateIPart",
+        "iPart Author",
+        "Choose the columns of the table and enter the values of each member",
+    ),
+    meta(
+        PartPanelKind::ExportObjects,
+        "Part.ExportObjects",
+        "Manage.ExportObjects",
+        "Export Objects",
+        "Select the objects that a derived part gets from this part",
     ),
 ];
 
@@ -354,7 +402,6 @@ impl PartPanelKind {
         Self::DeleteBody,
         Self::Rib,
         Self::Emboss,
-        Self::Decal,
         Self::Thread,
         Self::BendPart,
         Self::Mark,
@@ -364,6 +411,13 @@ impl PartPanelKind {
         Self::WorkAxis,
         Self::WorkPoint,
         Self::Ucs,
+        Self::IMate,
+        Self::Simplify,
+        Self::RepairBodies,
+        Self::CopyObject,
+        Self::Derive,
+        Self::IPart,
+        Self::ExportObjects,
     ];
 
     /// Canonical `Part.*` command ID for this Part panel.
@@ -377,14 +431,14 @@ impl PartPanelKind {
         PART_PANEL_META[self as usize].command_id
     }
 
-    /// Underlying `oblikovati-part` `FeatureSlice` command ID when a vertical slice exists.
+    /// Underlying `oblikovati-part` `FeatureSlice` command ID.
     ///
     /// # Example
     /// ```
     /// use oblikovati_gui::PartPanelKind;
-    /// assert_eq!(PartPanelKind::Extrude.slice_command_id(), Some("Create.Extrude"));
+    /// assert_eq!(PartPanelKind::Extrude.slice_command_id(), "Create.Extrude");
     /// ```
-    pub const fn slice_command_id(self) -> Option<&'static str> {
+    pub const fn slice_command_id(self) -> &'static str {
         PART_PANEL_META[self as usize].slice_command_id
     }
 
@@ -399,7 +453,7 @@ impl PartPanelKind {
     pub fn from_command_id(id: &str) -> Option<Self> {
         PART_PANEL_META
             .iter()
-            .find(|m| m.command_id == id || m.slice_command_id == Some(id))
+            .find(|m| m.command_id == id || m.slice_command_id == id)
             .map(|m| m.kind)
     }
 
@@ -423,22 +477,6 @@ impl PartPanelKind {
     /// ```
     pub const fn viewport_prompt(self) -> &'static str {
         PART_PANEL_META[self as usize].viewport_prompt
-    }
-
-    /// Build a declarative [`oblikovati_command_core::PropertyPanelSpec`] with real controls
-    /// for panels that do not yet delegate to an `oblikovati-part` vertical slice.
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_gui::PartPanelKind;
-    /// let spec = PartPanelKind::Thread.declarative_panel_spec("Thread".into());
-    /// assert!(!spec.sections.is_empty());
-    /// ```
-    pub fn declarative_panel_spec(
-        self,
-        title: String,
-    ) -> oblikovati_command_core::PropertyPanelSpec {
-        super::part_panel_specs::build_declarative_part_panel_spec(self, title)
     }
 }
 

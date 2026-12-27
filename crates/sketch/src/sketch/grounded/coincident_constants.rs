@@ -31,12 +31,8 @@ pub(super) fn propagate(
     }
     for anchor in anchors {
         let point = point_index(&points, anchor.id)?;
-        for axis in 0..2 {
-            merge_target(
-                &mut groups,
-                (root(&parents, point), axis),
-                Some(anchor.position[axis]),
-            );
+        for (axis, coordinate) in anchor.position.into_iter().enumerate() {
+            merge_target(&mut groups, (root(&parents, point), axis), Some(coordinate));
         }
     }
     let mut result = Vec::new();

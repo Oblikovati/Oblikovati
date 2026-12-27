@@ -44,12 +44,14 @@ pub(super) fn analysis_mass_properties(
             first.occurrence_key
         )));
     }
-    let result = part_mass_properties(ws, args.density_g_cm3, args.shell_thickness_cm)?;
+    let id = active_part_id(ws)?;
+    let result = part_mass_properties(ws, id, args.density_g_cm3, args.shell_thickness_cm)?;
     encode_wire_reply(&result)
 }
 
 pub(super) fn model_physical_properties(ws: &mut WorkspaceState) -> Result<Vec<u8>, Error> {
-    let m = part_mass_properties(ws, 0.0, 0.0)?;
+    let id = active_part_id(ws)?;
+    let m = part_mass_properties(ws, id, 0.0, 0.0)?;
     encode_wire_reply(&PhysicalProperties {
         mass: m.mass_g,
         volume: m.volume_mm3 / 1000.0,
@@ -59,14 +61,27 @@ pub(super) fn model_physical_properties(ws: &mut WorkspaceState) -> Result<Vec<u
     })
 }
 
-/// Aggregate the bodies of the active part (kernel parallel-axis composition about the combined
+/// The mass of one open part, or of all components of one open assembly.
+pub(crate) fn document_mass(
+    ws: &mut WorkspaceState,
+    id: DocumentId,
+) -> Result<MassPropertiesResult, Error> {
+    let document = ws.document(id);
+    if document.is_some_and(|document| document.as_assembly().is_some()) {
+        let args = MassPropertiesArgs::default();
+        return mass_rollup::assembly_mass_properties(ws, id, &args);
+    }
+    part_mass_properties(ws, id, 0.0, 0.0)
+}
+
+/// Aggregate the bodies of the part (kernel parallel-axis composition about the combined
 /// centroid); a part without a body of mass yields an all-zero result at `density`.
 fn part_mass_properties(
     ws: &mut WorkspaceState,
+    id: DocumentId,
     density_g_cm3: f64,
     shell_thickness: f64,
 ) -> Result<MassPropertiesResult, Error> {
-    let id = active_part_id(ws)?;
     let density = part_density(ws, id, density_g_cm3)?;
     let evaluated = ws.evaluate_part(id).map_err(|e| Error(e.to_string()))?;
     let integrals = evaluated

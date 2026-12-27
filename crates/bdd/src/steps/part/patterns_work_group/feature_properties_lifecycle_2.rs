@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Feature Properties (part 4: work plane, freeform lifecycle) (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::{assert_body_count_at_least, select_refs, work_plane_count},
@@ -30,8 +31,8 @@ fn select_top_planar_face(world: &mut BddWorld) {
 }
 
 #[then("an in-canvas distance field and plane preview appear")]
-fn offset_plane_field_and_preview_appear(world: &mut BddWorld) {
-    assert_widget_visible(world, "Work Plane");
+fn offset_plane_field_and_preview_appear(_world: &mut BddWorld) {
+    expect::not_implemented("an in-canvas distance field and plane preview appear");
 }
 
 #[then("a new work plane appears in the model browser and the command returns to Ready")]
@@ -65,8 +66,8 @@ fn start_another_freeform_box(world: &mut BddWorld) {
 }
 
 #[then("its task dialog and pending preview are shown")]
-fn freeform_box_dialog_and_preview_shown(world: &mut BddWorld) {
-    assert_widget_visible(world, "Box");
+fn freeform_box_dialog_and_preview_shown(_world: &mut BddWorld) {
+    expect::not_implemented("its task dialog and pending preview are shown");
 }
 
 #[when("the user cancels the Box dialog")]

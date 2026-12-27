@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::{
-    archguard::{check, check_workspace, dag, ratchets},
+    archguard::{check, check_workspace, dag, ratchets, step_checks::count_steps},
     cargo_tree::Metadata,
     coverage::{check_coverage, has_bdd_package, is_test_source},
     process::SystemRunner,
@@ -194,7 +194,8 @@ fn exploit_9_and_10_epsilons_macro_epsilons_syn_steps_and_global_ratchets() {
     assert!(
         err.contains("wired METHOD_* count dropped")
             && err.contains("Cucumber step-binding count dropped")
-            && err.contains(".opd/.obk CAD fixture count dropped"),
+            && err.contains(".opd/.obk CAD fixture count dropped")
+            && err.contains("function-limits.toml"),
         "{err}"
     );
 
@@ -209,7 +210,7 @@ fn exploit_9_and_10_epsilons_macro_epsilons_syn_steps_and_global_ratchets() {
         #[then("c")]
         fn step_c() {}
     "##;
-    assert_eq!(ratchets::count_step_attrs_in_source(src).unwrap(), 3);
+    assert_eq!(count_steps(&syn::parse_file(src).unwrap()).bindings, 3);
 }
 
 #[test]
@@ -269,13 +270,14 @@ fn compiled_bdd_reachability_ignores_dead_orphans_and_enforces_bdd_hygiene() {
         "crates/bdd/src/dead_orphan.rs",
         "#[given(\"b\")] fn b() {}\n#[when(\"c\")] fn c() {}\n",
     );
-    let metrics = crate::archguard::bdd_reachability::count_compiled_crate(
-        &tree.root().join("crates/bdd"),
-        ratchets::count_step_attrs_in_source,
-    )
-    .unwrap();
+    let metrics =
+        crate::archguard::bdd_reachability::count_compiled_crate(&tree.root().join("crates/bdd"))
+            .unwrap();
     assert_eq!(metrics.files, 2, "dead_orphan.rs must not be counted");
-    assert_eq!(metrics.bindings, 1, "only active.rs binding should count");
+    assert_eq!(
+        metrics.steps.bindings, 1,
+        "only active.rs binding should count"
+    );
 
     let bdd_pkg = make_pkg(
         &tree,
@@ -320,15 +322,13 @@ fn live_repository_passes_hardened_archguard_with_all_ratchets() {
             "{rel} must remain deleted (#4308)"
         );
     }
-    let bdd = crate::archguard::bdd_reachability::count_compiled_crate(
-        &repo_root.join("crates/bdd"),
-        ratchets::count_step_attrs_in_source,
-    )
-    .unwrap();
+    let bdd =
+        crate::archguard::bdd_reachability::count_compiled_crate(&repo_root.join("crates/bdd"))
+            .unwrap();
     assert!(
-        bdd.bindings >= ratchets::MIN_BDD_STEP_BINDINGS,
+        bdd.steps.bindings >= ratchets::MIN_BDD_STEP_BINDINGS,
         "crates/bdd bindings ({}) dropped below {}",
-        bdd.bindings,
+        bdd.steps.bindings,
         ratchets::MIN_BDD_STEP_BINDINGS
     );
     check(&repo_root, &SystemRunner).unwrap();

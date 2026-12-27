@@ -12,8 +12,17 @@ import tempfile
 
 from git_environment import checkout_git_environment
 
-FEATURE_SUFFIXES = frozenset({".feature", ".md", ".svg", ".json"})
-FIXTURE_SUFFIXES = frozenset({".opd", ".json", ".md"})
+FEATURE_SUFFIXES = frozenset({".feature", ".md", ".svg", ".json", ".opd"})
+# Scenarios also read meshes, workbooks, pictures, line types, and settings. An earlier list had only
+# native parts, thus these inputs were missing in the snapshot (#4402).
+FIXTURE_SUFFIXES = frozenset({".opd", ".oad", ".odd", ".ord", ".opj", ".json", ".md", ".stl", ".stp", ".xyz", ".obj",
+                              ".xlsx", ".csv", ".bmp", ".png", ".lin", ".xml", ".yaml", ".py"})
+
+
+def is_feature_input(path: Path) -> bool:
+    """Accept a file below features; a picture is an input only in a fixtures folder: is_feature_input(Path('a/fixtures/b.png'))."""
+    suffixes = FIXTURE_SUFFIXES if path.parent.name == "fixtures" else FEATURE_SUFFIXES
+    return path.suffix.lower() in suffixes
 
 
 def selected_files(source: Path, feature: str | None = None, fixtures: tuple[str, ...] = ()) -> list[Path]:
@@ -31,7 +40,8 @@ def selected_files(source: Path, feature: str | None = None, fixtures: tuple[str
     for root, suffixes in roots:
         candidates = root.iterdir() if root == source else root.rglob("*")
         for path in candidates:
-            if path.suffix.lower() not in suffixes or path.name == "BLOCKERS.md":
+            accepted = is_feature_input(path) if suffixes is FEATURE_SUFFIXES else path.suffix.lower() in suffixes
+            if not accepted or path.name == "BLOCKERS.md":
                 continue
             if path.is_symlink():
                 raise ValueError(f"scenario input {path}: expected a regular file, not a symlink")
@@ -50,7 +60,7 @@ def selected_feature_files(source: Path, feature: str, fixtures: tuple[str, ...]
         raise ValueError(f"feature {feature!r}: expected a directory inside the source")
     paths = []
     for path in folder.rglob("*"):
-        if path.suffix.lower() not in FEATURE_SUFFIXES or path.name == "BLOCKERS.md":
+        if not is_feature_input(path) or path.name == "BLOCKERS.md":
             continue
         if path.is_symlink():
             raise ValueError(f"scenario input {path}: expected a regular file, not a symlink")
@@ -116,7 +126,7 @@ def create_snapshot(source: Path, destination: Path, feature: str | None = None,
         revision = commit_snapshot(checkout)
         result: dict[str, object] = {"revision": revision, "files": before,
                                     "provenance": "local unversioned source; not an upstream commit", "feature_scope": feature,
-                                    "excluded": "reference images, BLOCKERS.md and non-native CAD fixtures"}
+                                    "excluded": "reference images, BLOCKERS.md and CAD files of other products"}
         (staging / "snapshot.json").write_text(json.dumps(result, indent=2) + "\n")
         staging.rename(destination)
     return result

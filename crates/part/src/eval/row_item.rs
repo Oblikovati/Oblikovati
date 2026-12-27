@@ -4,6 +4,7 @@
 use super::{
     default_part_policy,
     evaluated::{EvaluatedPart, eval_err},
+    text_item::{is_text_item, only_text},
 };
 use crate::{document::PartDocument, kernel::sketch_prism::sketch_region_count};
 use oblikovati_command_core::SelectorKind;
@@ -49,8 +50,12 @@ impl EvaluatedPart {
             SelectorKind::Face => item.starts_with("face:"),
             SelectorKind::Edge => item.starts_with("edge:"),
             SelectorKind::SketchEntity => item.contains("/entity/"),
-            SelectorKind::Profile => item.contains("/profile/"),
+            SelectorKind::Profile => item.contains("/profile/") || is_text_item(part, &item),
             SelectorKind::AnyEntity => true,
+            SelectorKind::Boundary => ["plane/", "point/", "face:"]
+                .iter()
+                .any(|word| item.contains(word)),
+            SelectorKind::Occurrence => false,
         };
         fits.then_some(item)
             .ok_or_else(|| refused(wanted_row(kind)))
@@ -78,7 +83,8 @@ impl EvaluatedPart {
             SelectorKind::SketchEntity | SelectorKind::AnyEntity => Ok(row),
             SelectorKind::Profile => match self.profile_count(part, sketch)? {
                 1 => Ok(format!("{row}/profile/0")),
-                0 => Err(refused("a sketch with a closed profile".into())),
+                0 => only_text(part, sketch)
+                    .ok_or_else(|| refused("a sketch with a closed profile or one text".into())),
                 count => Err(refused(format!(
                     "a sketch with one closed profile, got {count}; select one in the window"
                 ))),
@@ -112,5 +118,7 @@ const fn wanted_row(kind: SelectorKind) -> &'static str {
         SelectorKind::Edge => "an edge; select it in the window",
         SelectorKind::Profile | SelectorKind::SketchEntity => "a sketch",
         SelectorKind::AnyEntity => "an item",
+        SelectorKind::Boundary => "a work plane or a work point",
+        SelectorKind::Occurrence => "an occurrence; select it in the window",
     }
 }

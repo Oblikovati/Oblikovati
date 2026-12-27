@@ -105,7 +105,7 @@ fn profile_curves(
         let number = all.iter().position(|(entity, _)| *entity == wanted.curve);
         let number =
             number.ok_or_else(|| wire_err(&subject, "lines, splines, arcs, or circles"))?;
-        resolve_sketch_curve_input(doc, sketch.id().0 as i64, number as u64, LABEL)
+        resolve_sketch_curve_input(doc, args.sketch_index, number as u64, LABEL)
     };
     profile.outer.iter().map(curve).collect()
 }

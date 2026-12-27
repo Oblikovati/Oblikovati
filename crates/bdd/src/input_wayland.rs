@@ -20,6 +20,20 @@ pub(crate) fn use_wayland_backend() -> bool {
     has_wayland && (forced || no_x11)
 }
 
+/// Without its daemon `ydotool` gives an error only at the first click of a scenario.
+pub(crate) fn require_daemon() -> Result<(), String> {
+    let running = std::fs::read_dir("/proc")
+        .map_err(|e| format!("read /proc: {e}"))?
+        .flatten()
+        .filter_map(|entry| std::fs::read_to_string(entry.path().join("comm")).ok())
+        .any(|name| name.trim() == "ydotoold");
+    running.then_some(()).ok_or_else(|| {
+        "native Wayland input: expected a running ydotoold and a writable /dev/uinput; \
+         `cargo xtask bdd run --compositor wayland-weston` needs neither"
+            .to_owned()
+    })
+}
+
 fn run_ydotool(action: &str, args: &[&str]) -> Result<(), String> {
     let status = std::process::Command::new("ydotool")
         .args(args)

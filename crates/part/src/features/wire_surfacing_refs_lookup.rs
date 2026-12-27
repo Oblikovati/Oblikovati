@@ -168,8 +168,7 @@ pub(crate) fn resolve_sketch_curve_input(
     entity_id: u64,
     label: &str,
 ) -> Result<ResolvedCurveInput, DomainError> {
-    let (sketch, sid) =
-        lookup_sketch_by_index(doc, parse_sketch_index(sketch_index, label)?, label)?;
+    let (sketch, sid) = lookup_sketch_by_index(doc, sketch_index, label)?;
     let geom_ref = SurfacingGeometryRef::SketchCurve {
         sketch,
         sketch_id: Some(sid),
@@ -196,32 +195,22 @@ fn stable_curve_key(
     Some(format!("entity/{}", entity.0))
 }
 
-fn parse_sketch_index(raw: i64, label: &str) -> Result<usize, DomainError> {
-    usize::try_from(raw)
-        .map_err(|_| wire_err(label, format!("non-negative sketchIndex, got {raw}")))
-}
-
+/// The name and the identity of a 2D or 3D sketch.
 fn lookup_sketch_by_index(
     doc: &PartDocument,
-    idx: usize,
+    index: i64,
     label: &str,
 ) -> Result<(String, crate::document_sketch::DocumentSketchId), DomainError> {
-    let raw_id = idx as u64;
-    let sketches = doc.sketches().sketches();
-    if let Some(sk) = sketches
-        .iter()
-        .find(|s| s.id().0 == raw_id)
-        .or_else(|| sketches.get(idx))
-    {
-        return Ok((sk.name().to_owned(), sk.id()));
+    let sketches = doc.sketches();
+    let id = sketches.at_path_index(index);
+    let id = id.map_err(|cause| wire_err(label, cause))?;
+    if let Ok(sketch) = sketches.get(id) {
+        return Ok((sketch.name().to_owned(), id));
     }
-    let spatial = doc.sketches().spatial_sketches();
-    let sp = spatial
-        .iter()
-        .find(|s| s.id().0 == raw_id)
-        .or_else(|| idx.checked_sub(sketches.len()).and_then(|i| spatial.get(i)))
-        .ok_or_else(|| wire_err(label, format!("existing sketchIndex {idx}")))?;
-    Ok((sp.name().unwrap_or("").to_owned(), sp.id()))
+    let mut spatial = sketches.spatial_sketches().iter();
+    let name = spatial.find(|sketch| sketch.id() == id);
+    let name = name.and_then(|sketch| sketch.name()).unwrap_or_default();
+    Ok((name.to_owned(), id))
 }
 
 fn primary_key(r: &SurfacingEntityRef) -> &str {

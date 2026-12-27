@@ -13,8 +13,8 @@ use super::{
 };
 use crate::{
     sketch::{
-        LineRelation, PlanarConstraint, Sketch2D, SketchDirectionInference, SketchEntityId,
-        SketchError, SketchInferenceCandidates, SketchInferencePolicy, allows_type,
+        LineRelation, PlanarConstraint, Sketch2D, SketchConstraintId, SketchDirectionInference,
+        SketchEntityId, SketchError, SketchInferenceCandidates, SketchInferencePolicy, allows_type,
     },
     tolerances::CONFUSION_TOL,
 };
@@ -43,8 +43,8 @@ struct InferredRelation {
     direction: SketchDirectionInference,
     /// The other line, when it is a line of the same chain.
     chain_target: Option<usize>,
-    /// The end was not free, thus other relations can already fix the direction.
-    fixed_end: bool,
+    /// Neither end is free of other relations, thus these can fix the direction already.
+    can_repeat: bool,
 }
 
 impl LineInference {
@@ -71,6 +71,24 @@ impl LineInference {
     pub(super) fn keeps_picked_curves(&self) -> bool {
         self.settings.persist_inferred_constraints
             && allows_type(&self.settings, SKETCH_INFER_COINCIDENT)
+    }
+
+    /// The sketch point that a new point at this position joins.
+    pub(super) fn point_at(
+        &self,
+        sketch: &Sketch2D,
+        at: [f64; 2],
+        reach: f64,
+    ) -> Result<Option<SketchEntityId>, SketchError> {
+        if !self.keeps_picked_curves() {
+            return Ok(None);
+        }
+        let policy = SketchInferencePolicy {
+            snap_distance_working: reach,
+            ..SketchInferencePolicy::for_units(&UnitsOfMeasure::default())
+        };
+        let scope = self.scope.existing_in(sketch);
+        sketch.infer_point_coincidence_scoped(at, &[], &self.settings, policy, &scope, &[])
     }
 
     /// Align the ends of the lines through `points` with the sketch and with each other.
@@ -114,7 +132,10 @@ struct KnownLines {
 
 impl KnownLines {
     fn new(sketch: &Sketch2D, points: Vec<ToolPoint>) -> Result<Self, SketchError> {
-        let used = sketch.read_index().entity_ids().iter().map(|id| id.0).max();
+        // A new point that no curve uses is not in the entity index yet.
+        let drawn = sketch.points().iter().map(|point| point.id.0);
+        let entities = sketch.read_index().entity_ids().iter().map(|id| id.0).max();
+        let used = drawn.max().max(entities);
         let mut known = Self {
             sketch: sketch.clone(),
             next_id: used.unwrap_or_default(),
@@ -154,7 +175,12 @@ impl KnownLines {
     ) -> Result<Option<InferredRelation>, SketchError> {
         let end = self.points[line + 1];
         self.add_end(end)?;
+        // An arc has no direction; the curve before it and its end give its form.
+        if end.ends_arc {
+            return Ok(None);
+        }
         let ends = [self.ends[line], self.ends[line + 1]];
+        let policy = self.policy_for(line, policy);
         let direction = self.direction(ends, inference, policy)?;
         let relation = direction
             .map(|direction| self.adopt(line, direction))
@@ -166,6 +192,22 @@ impl KnownLines {
             self.lines.insert(id, line);
         }
         Ok(relation)
+    }
+
+    /// Only an exact direction is of use for a line that must not move. The strongest direction
+    /// near the line must not hide a second one that is exact.
+    fn policy_for(&self, line: usize, policy: SketchInferencePolicy) -> SketchInferencePolicy {
+        let (start, end) = (self.points[line].at, self.points[line + 1]);
+        if end.owned.is_none() && end.freedom != Freedom::Exact {
+            return policy;
+        }
+        let length = (end.at[0] - start[0]).hypot(end.at[1] - start[1]);
+        // The smallest angle is above the rounding error of an angle from a cosine.
+        let exact = (CONFUSION_TOL / length).max(CONFUSION_TOL);
+        SketchInferencePolicy {
+            angle_tolerance_radians: exact.min(policy.angle_tolerance_radians),
+            ..policy
+        }
     }
 
     fn direction(
@@ -198,6 +240,7 @@ impl KnownLines {
         // A click on the first point closes the chain, thus this end must stay there.
         let closes = line > 0 && end.at == self.points[0].at;
         let fixed_end = closes || end.owned.is_some() || end.freedom == Freedom::Exact;
+        let start_is_new = line == 0 && is_new(self.points[line]);
         let miss = (aligned[0] - end.at[0]).hypot(aligned[1] - end.at[1]);
         if fixed_end && miss > CONFUSION_TOL {
             return Ok(None);
@@ -210,7 +253,7 @@ impl KnownLines {
             line,
             direction,
             chain_target: direction.target.and_then(|id| self.lines.get(&id).copied()),
-            fixed_end,
+            can_repeat: closes || !(start_is_new || is_new(end)),
         }))
     }
 
@@ -259,26 +302,34 @@ impl KnownLines {
 
 impl AlignedLines {
     /// Add the relations to the lines that the tool made. A relation that says nothing new is left
-    /// out, because it would over-constrain the sketch.
+    /// out, because it would over-constrain the sketch. Returns the new relations.
     pub(super) fn relate(
         &self,
         sketch: &mut Sketch2D,
         lines: &[SketchEntityId],
         parameters: &ParameterSheet,
         ids: &mut RecipeIdAllocator,
-    ) -> Result<(), SketchError> {
+    ) -> Result<Vec<SketchConstraintId>, SketchError> {
+        let mut added = Vec::new();
         for inferred in &self.relations {
             let Some(relation) = inferred.relation(lines)? else {
                 continue;
             };
-            if inferred.fixed_end {
-                add_unless_repeated(sketch, relation, parameters, ids)?;
+            if inferred.can_repeat {
+                added.extend(add_unless_repeated(sketch, relation, parameters, ids)?);
             } else {
-                sketch.add_constraint(new_relation_id(ids)?, relation)?;
+                let id = new_relation_id(ids)?;
+                sketch.add_constraint(id, relation)?;
+                added.push(id);
             }
         }
-        Ok(())
+        Ok(added)
     }
+}
+
+/// A new point that is not on a curve has no relation yet.
+fn is_new(point: ToolPoint) -> bool {
+    point.owned.is_none() && point.curve.is_none()
 }
 
 impl InferredRelation {

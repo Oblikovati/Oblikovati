@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for 3D Sketch -> Mirror (`features/sketch3d/mirror`) (#4303).
 
+use crate::steps::expect;
 use crate::{
     steps::sketch3d::shared_live::{
         active_sketch3d_index, add_line_3d, assert_accessible_contains, assert_widget_visible,
@@ -71,11 +72,7 @@ fn apply_is_enabled(world: &mut BddWorld) {
 
 #[when("no command is active")]
 fn when_no_command_is_active(world: &mut BddWorld) {
-    let text = status_text(world);
-    assert!(
-        text.contains("Ready"),
-        "expected Ready status with no active command, got {text:?}"
-    );
+    crate::steps::sketch3d::shared_live::assert_command_idle(world);
 }
 
 #[when("the user clicks Mirror in the 3D Sketch ribbon's Pattern panel")]
@@ -95,13 +92,13 @@ fn when_click_select_in_mirror(world: &mut BddWorld) {
 #[when("the user clicks one visible line segment")]
 #[when("the user clicks the first curve")]
 fn when_click_first_free_line(world: &mut BddWorld) {
-    click_viewport_offset(world, 20, 0);
+    super::constraint_ops::aim_and_click_nth_entity(world, "line", 0);
 }
 
 #[when("the user clicks the second line segment without leaving source selection")]
 #[when("the user clicks the second curve")]
 fn when_click_second_free_line(world: &mut BddWorld) {
-    click_viewport_offset(world, 20, 20);
+    super::constraint_ops::aim_and_click_nth_entity(world, "line", 1);
 }
 
 #[when("the user clicks Mirror Plane in the Mirror palette")]
@@ -185,8 +182,8 @@ fn when_right_click_visible_sketch_curve(world: &mut BddWorld) {
 
 #[then("a floating dialog titled \"Mirror\" appears")]
 #[then("the Mirror palette remains open")]
-fn then_floating_mirror_dialog_appears(world: &mut BddWorld) {
-    assert_widget_visible(world, "Mirror");
+fn then_floating_mirror_dialog_appears(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the dialog provides Select and Mirror Plane controls")]
@@ -202,12 +199,8 @@ fn then_done_is_available(world: &mut BddWorld) {
 
 #[then("the selected line appears blue")]
 #[then("both line segments appear blue")]
-fn then_selected_lines_blue(world: &mut BddWorld) {
-    let sid = active_sketch3d_index(world);
-    assert!(
-        !sketch3d_entities(world, sid).is_empty(),
-        "expected selected line entities in active 3D sketch"
-    );
+fn then_selected_lines_blue(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("a pick cue identifies the selected curve")]
@@ -223,18 +216,18 @@ fn then_blue_plane_cue_visible(world: &mut BddWorld) {
 }
 
 #[then("the YZ Plane browser row is highlighted")]
-fn then_yz_plane_highlighted(world: &mut BddWorld) {
-    assert_widget_visible(world, "YZ Plane");
+fn then_yz_plane_highlighted(_world: &mut BddWorld) {
+    expect::not_implemented("the YZ Plane browser row is highlighted");
 }
 
 #[then("the XZ Plane browser entry is highlighted")]
-fn then_xz_plane_highlighted(world: &mut BddWorld) {
-    assert_widget_visible(world, "XZ Plane");
+fn then_xz_plane_highlighted(_world: &mut BddWorld) {
+    expect::not_implemented("the XZ Plane browser entry is highlighted");
 }
 
 #[then("the XY Plane browser entry is highlighted")]
-fn then_xy_plane_highlighted(world: &mut BddWorld) {
-    assert_widget_visible(world, "XY Plane");
+fn then_xy_plane_highlighted(_world: &mut BddWorld) {
+    expect::not_implemented("the XY Plane browser entry is highlighted");
 }
 
 #[then("Apply remains disabled until a mirror plane is selected")]
@@ -310,12 +303,8 @@ fn then_no_mirrored_copy_visible(world: &mut BddWorld) {
 #[then("the source line returns to its unselected purple appearance")]
 #[then("both line segments return to their unselected purple appearance")]
 #[then("both source curves return to their purple appearance")]
-fn then_lines_return_to_purple(world: &mut BddWorld) {
-    let sid = active_sketch3d_index(world);
-    assert!(
-        !sketch3d_entities(world, sid).is_empty(),
-        "expected source curves still present in active 3D sketch"
-    );
+fn then_lines_return_to_purple(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the adjacent context menu offers \"Repeat Mirror\"")]

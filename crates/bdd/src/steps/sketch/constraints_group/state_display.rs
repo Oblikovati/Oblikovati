@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch `constraint-state-display` (state_display) Cucumber steps (#4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -22,8 +23,8 @@ fn status_reports_dimensions_needed_above_zero(world: &mut BddWorld) {
 
 #[then("the circle is drawn in the under-constrained geometry colour")]
 #[then("the circle returns to the under-constrained geometry colour")]
-fn circle_drawn_under_constrained(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn circle_drawn_under_constrained(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("the user adds a coincident constraint between the circle center and the origin")]
@@ -38,17 +39,19 @@ fn add_diameter_dimension(world: &mut BddWorld) {
 
 #[then("the status reads Fully Constrained")]
 fn status_reads_fully_constrained(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::dimensions_needed(world, 0);
 }
 
 #[then("the circle is drawn in the fully constrained geometry colour")]
-fn circle_drawn_fully_constrained(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn circle_drawn_fully_constrained(_world: &mut BddWorld) {
+    expect::not_implemented("the circle is drawn in the fully constrained geometry colour");
 }
 
 #[then("the fully constrained colour differs from the under-constrained colour")]
-fn fully_constrained_differs_from_under_constrained(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn fully_constrained_differs_from_under_constrained(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the fully constrained colour differs from the under-constrained colour",
+    );
 }
 
 #[given("a fully constrained circle is shown in the fully constrained geometry colour")]
@@ -63,7 +66,7 @@ fn delete_diameter_dimension(world: &mut BddWorld) {
 
 #[then("the status reports 1 dimension needed")]
 fn status_reports_one_dimension_needed(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::dimensions_needed(world, 1);
 }
 
 #[given("the sketch contains one fully constrained entity and several under-constrained entities")]
@@ -72,8 +75,10 @@ fn mixed_sketch_has_constrained_and_free_entities(world: &mut BddWorld) {
 }
 
 #[then("each fully constrained entity uses the fully constrained geometry colour")]
-fn each_fully_constrained_entity_uses_color(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn each_fully_constrained_entity_uses_color(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "each fully constrained entity uses the fully constrained geometry colour",
+    );
 }
 
 #[then("each entity with remaining freedom uses the under-constrained geometry colour")]
@@ -82,13 +87,15 @@ fn each_free_entity_uses_under_constrained_color(world: &mut BddWorld) {
 }
 
 #[then("construction geometry and projected geometry keep their own distinct colours")]
-fn construction_and_projected_keep_distinct_colors(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn construction_and_projected_keep_distinct_colors(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "construction geometry and projected geometry keep their own distinct colours",
+    );
 }
 
 #[then("the status still reports the dimensions needed count")]
-fn status_still_reports_dimensions_needed(world: &mut BddWorld) {
-    common::verify_dof_queried(world, None);
+fn status_still_reports_dimensions_needed(_world: &mut BddWorld) {
+    expect::not_implemented("the status still reports the dimensions needed count");
 }
 
 #[given("a fully constrained circle with a diameter dimension is shown")]
@@ -102,18 +109,22 @@ fn add_second_driving_diameter_dimension(world: &mut BddWorld) {
 }
 
 #[then("the application reports that the constraint already exists or conflicts")]
-fn application_reports_conflict_or_duplicate(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn application_reports_conflict_or_duplicate(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the application reports that the constraint already exists or conflicts",
+    );
 }
 
 #[then("the sketch is not left in an unsolved state")]
-fn sketch_not_left_unsolved(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn sketch_not_left_unsolved(_world: &mut BddWorld) {
+    expect::not_implemented("the sketch is not left in an unsolved state");
 }
 
 #[then("over-constrained geometry, if displayed, uses a colour distinct from the other two states")]
-fn over_constrained_color_distinct(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn over_constrained_color_distinct(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "over-constrained geometry, if displayed, uses a colour distinct from the other two states",
+    );
 }
 
 #[given(
@@ -153,6 +164,6 @@ fn glyphs_displayed_and_toggle_on(world: &mut BddWorld) {
 }
 
 #[then("pressing F8 and pressing F9 produce the same states as the toggle")]
-fn f8_and_f9_match_toggle(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn f8_and_f9_match_toggle(_world: &mut BddWorld) {
+    expect::not_implemented("pressing F8 and pressing F9 produce the same states as the toggle");
 }

@@ -2,6 +2,7 @@
 //! Exact directional and per-face override Shell candidates with named opening faces (#4106).
 use super::*;
 use crate::feature::shell::{ResolvedShell, ShellDirection, ShellOptions, ShellType};
+use martensite_tkbrep::topods::Face;
 use martensite_tkernel::message::ProgressRange;
 use martensite_tkmath::geom_abs::JoinType;
 use martensite_tkoffset::brep_offset::{BRepOffsetMakeOffset, MakeOffsetOptions};
@@ -75,36 +76,20 @@ pub(super) fn build_shell_v2_candidate(
         ..MakeOffsetOptions::default()
     };
 
+    let faces = ShellFaces {
+        sources: &sources,
+        openings,
+        overrides: &resolved.face_thicknesses,
+    };
+    let wall = resolved.thickness;
     let (shape, records) = match resolved.direction {
-        ShellDirection::Inside => run_single_shell(
-            &body,
-            &sources,
-            openings,
-            -resolved.thickness,
-            &resolved.face_thicknesses,
-            -1.0,
-            offset_tol,
-            options,
-        )?,
-        ShellDirection::Outside => run_single_shell(
-            &body,
-            &sources,
-            openings,
-            resolved.thickness,
-            &resolved.face_thicknesses,
-            1.0,
-            offset_tol,
-            options,
-        )?,
-        ShellDirection::Both => run_both_shell(
-            &body,
-            &sources,
-            openings,
-            resolved.thickness,
-            &resolved.face_thicknesses,
-            offset_tol,
-            options,
-        )?,
+        ShellDirection::Inside => {
+            run_single_shell(&body, &faces, (wall, -1.0), offset_tol, options)?
+        }
+        ShellDirection::Outside => {
+            run_single_shell(&body, &faces, (wall, 1.0), offset_tol, options)?
+        }
+        ShellDirection::Both => run_both_shell(&body, &faces, wall, offset_tol, options)?,
     };
 
     let achieved = super::tolerances::check_budget(&body, &shape, Some(resolution), "shell")?;
@@ -113,123 +98,135 @@ pub(super) fn build_shell_v2_candidate(
     Ok(candidate)
 }
 
-#[allow(clippy::too_many_arguments)]
+/// The faces that a shell opens, and the retained faces with their own thickness.
+struct ShellFaces<'a> {
+    sources: &'a [(Vec<u8>, Shape)],
+    openings: &'a [Vec<u8>],
+    overrides: &'a [(Vec<u8>, f64)],
+}
+
+impl ShellFaces<'_> {
+    fn source(&self, key: &[u8]) -> Result<Face, String> {
+        face_of(unique_source_face(self.sources, key)?)
+    }
+
+    /// The faces that the first offset made from the face `key`.
+    fn images(&self, first: &BRepOffsetMakeOffset, key: &[u8]) -> Result<Vec<Face>, String> {
+        let source = unique_source_face(self.sources, key)?;
+        let made = first.offset_faces_from_shapes();
+        let images = match made.has_image(source) {
+            true => made.last_image(source),
+            false => Vec::new(),
+        };
+        match images.is_empty() {
+            true => Err("shell both: expected each selected face on the inner side".into()),
+            false => images.iter().map(face_of).collect(),
+        }
+    }
+}
+
+fn face_of(shape: &Shape) -> Result<Face, String> {
+    martensite_tkbrep::topods::face(shape).map_err(|cause| cause.to_string())
+}
+
+/// Move all walls to one side of the source faces; `side` is 1 for outward and -1 for inward.
 fn run_single_shell(
     body: &Shape,
-    sources: &[(Vec<u8>, Shape)],
-    openings: &[Vec<u8>],
-    signed_offset: f64,
-    overrides: &[(Vec<u8>, f64)],
-    sign: f64,
+    faces: &ShellFaces<'_>,
+    (thickness, side): (f64, f64),
     offset_tol: f64,
     options: MakeOffsetOptions,
 ) -> Result<(Shape, Vec<BlendHistoryRecord>), String> {
     let mut maker = BRepOffsetMakeOffset::new();
-    maker.initialize(body, signed_offset, offset_tol, options);
-    for key in openings {
-        let shape = unique_source_face(sources, key)?;
-        let face = martensite_tkbrep::topods::face(shape).map_err(|cause| cause.to_string())?;
-        maker.add_face(&face);
+    maker.initialize(body, side * thickness, offset_tol, options);
+    for key in faces.openings {
+        maker.add_face(&faces.source(key)?);
     }
-    for (key, thickness) in overrides {
-        if let Ok(shape) = unique_source_face(sources, key)
-            && let Ok(face) = martensite_tkbrep::topods::face(shape)
-        {
-            maker.set_offset_on_face(&face, sign * *thickness);
-        }
+    for (key, wall) in faces.overrides {
+        maker.set_offset_on_face(&faces.source(key)?, side * *wall);
     }
-    maker
-        .make_thick_solid(&ProgressRange::default())
-        .map_err(|cause| {
-            format!(
-                "shell thickness {}: expected a completed shell: {cause}",
-                signed_offset.abs()
-            )
-        })?;
-    if !maker.is_done() {
-        return Err(format!(
-            "shell thickness {}: maker did not complete ({:?})",
-            signed_offset.abs(),
-            maker.error()
-        ));
-    }
-    let shape = maker.shape().clone();
-    crate::kernel::checked_shape::require_geometry(&shape, "shell")
-        .map_err(|cause| cause.to_string())?;
-    let records = offset_history_records(&mut maker, sources)?;
+    let shape = thick_solid(&mut maker, thickness)?;
+    let records = offset_history_records(&mut maker, faces.sources)?;
     Ok((shape, records))
 }
 
+/// Move the faces inward by one half of the thickness, then add all of it on the outer side. Thus
+/// each wall is on both sides of its source face, and an opening stays in its plane.
+///
+/// The inward move comes first, because a rounded corner cannot meet an opening that stays.
 fn run_both_shell(
     body: &Shape,
-    sources: &[(Vec<u8>, Shape)],
-    openings: &[Vec<u8>],
+    faces: &ShellFaces<'_>,
     thickness: f64,
-    overrides: &[(Vec<u8>, f64)],
     offset_tol: f64,
     options: MakeOffsetOptions,
 ) -> Result<(Shape, Vec<BlendHistoryRecord>), String> {
-    // Expand the solid outward by +thickness/2 (keeping opening faces at 0 offset),
-    // then hollow inward by -thickness so walls span [-t/2, +t/2] symmetrically.
-    let half = thickness * 0.5;
+    let mut inner = inner_half(body, faces, thickness, offset_tol, options)?;
     let mut outer = BRepOffsetMakeOffset::new();
-    outer.initialize(body, half, offset_tol, options);
-    for key in openings {
-        let shape = unique_source_face(sources, key)?;
-        let face = martensite_tkbrep::topods::face(shape).map_err(|cause| cause.to_string())?;
-        outer.set_offset_on_face(&face, 0.0);
-    }
-    for (key, ov_t) in overrides {
-        if let Ok(shape) = unique_source_face(sources, key)
-            && let Ok(face) = martensite_tkbrep::topods::face(shape)
-        {
-            outer.set_offset_on_face(&face, ov_t * 0.5);
+    outer.initialize(inner.shape(), thickness, offset_tol, options);
+    for key in faces.openings {
+        for face in faces.images(&inner, key)? {
+            outer.add_face(&face);
         }
     }
-    if outer.make_offset_shape(&ProgressRange::default()).is_ok() && outer.is_done() {
-        let outer_shape = outer.shape().clone();
-        let outer_image = outer.offset_faces_from_shapes();
-        let mut inner = BRepOffsetMakeOffset::new();
-        inner.initialize(&outer_shape, -thickness, offset_tol, options);
-        let mut mapped_openings = 0usize;
-        for key in openings {
-            if let Ok(src) = unique_source_face(sources, key)
-                && outer_image.has_image(src)
-            {
-                for mapped in outer_image.last_image(src) {
-                    if let Ok(face) = martensite_tkbrep::topods::face(&mapped) {
-                        inner.add_face(&face);
-                        mapped_openings += 1;
-                    }
-                }
-            }
-        }
-        for (key, ov_t) in overrides {
-            if let Ok(src) = unique_source_face(sources, key)
-                && outer_image.has_image(src)
-            {
-                for mapped in outer_image.last_image(src) {
-                    if let Ok(face) = martensite_tkbrep::topods::face(&mapped) {
-                        inner.set_offset_on_face(&face, -ov_t);
-                    }
-                }
-            }
-        }
-        if mapped_openings > 0
-            && inner.make_thick_solid(&ProgressRange::default()).is_ok()
-            && inner.is_done()
-        {
-            let shape = inner.shape().clone();
-            if crate::kernel::checked_shape::require_geometry(&shape, "shell both").is_ok() {
-                let records = composed_offset_history(&mut outer, &mut inner, sources)?;
-                return Ok((shape, records));
-            }
+    for (key, wall) in faces.overrides {
+        for face in faces.images(&inner, key)? {
+            outer.set_offset_on_face(&face, *wall);
         }
     }
-    // Fallback to outward thick solid if two-pass symmetric offset declines on curved topology.
-    run_single_shell(
-        body, sources, openings, thickness, overrides, 1.0, offset_tol, options,
-    )
+    let shape = thick_solid(&mut outer, thickness)?;
+    let records = composed_offset_history(&mut inner, &mut outer, faces.sources)?;
+    Ok((shape, records))
+}
+
+/// The body with each face that stays moved inward by one half of its wall.
+///
+/// The edges stay sharp: only the outer side of the finished wall can have round corners.
+fn inner_half(
+    body: &Shape,
+    faces: &ShellFaces<'_>,
+    thickness: f64,
+    offset_tol: f64,
+    options: MakeOffsetOptions,
+) -> Result<BRepOffsetMakeOffset, String> {
+    let sharp = MakeOffsetOptions {
+        join: JoinType::Intersection,
+        ..options
+    };
+    let mut inner = BRepOffsetMakeOffset::new();
+    inner.initialize(body, -thickness * 0.5, offset_tol, sharp);
+    for key in faces.openings {
+        inner.set_offset_on_face(&faces.source(key)?, 0.0);
+    }
+    for (key, wall) in faces.overrides {
+        inner.set_offset_on_face(&faces.source(key)?, wall * -0.5);
+    }
+    let made = inner.make_offset_shape(&ProgressRange::default());
+    made.map_err(|cause| format!("shell both, thickness {thickness}: inner side: {cause}"))?;
+    require_done(&inner, thickness)?;
+    Ok(inner)
+}
+
+fn thick_solid(maker: &mut BRepOffsetMakeOffset, thickness: f64) -> Result<Shape, String> {
+    let made = maker.make_thick_solid(&ProgressRange::default());
+    made.map_err(|cause| {
+        format!("shell thickness {thickness}: expected a completed shell: {cause}")
+    })?;
+    require_done(maker, thickness)?;
+    let shape = maker.shape().clone();
+    let checked = crate::kernel::checked_shape::require_geometry(&shape, "shell");
+    checked.map_err(|cause| cause.to_string())?;
+    Ok(shape)
+}
+
+fn require_done(maker: &BRepOffsetMakeOffset, thickness: f64) -> Result<(), String> {
+    match maker.is_done() {
+        true => Ok(()),
+        false => Err(format!(
+            "shell thickness {thickness}: expected a completed shell, got {:?}",
+            maker.error()
+        )),
+    }
 }
 
 fn offset_history_records(
@@ -267,25 +264,25 @@ fn offset_history_records(
 }
 
 fn composed_offset_history(
-    outer: &mut BRepOffsetMakeOffset,
-    inner: &mut BRepOffsetMakeOffset,
+    first: &mut BRepOffsetMakeOffset,
+    second: &mut BRepOffsetMakeOffset,
     sources: &[(Vec<u8>, Shape)],
 ) -> Result<Vec<BlendHistoryRecord>, String> {
     let mut records = Vec::with_capacity(sources.len());
     for (name, source) in sources {
-        let mid_mod: Vec<Shape> = outer
+        let mid_mod: Vec<Shape> = first
             .modified(source)
             .map_err(|cause| cause.to_string())?
             .iter()
             .cloned()
             .collect();
-        let mid_gen: Vec<Shape> = outer
+        let mid_gen: Vec<Shape> = first
             .generated(source)
             .map_err(|cause| cause.to_string())?
             .iter()
             .cloned()
             .collect();
-        let outer_deleted = outer
+        let first_deleted = first
             .is_deleted(source)
             .map_err(|cause| cause.to_string())?;
         let mut intermediates: Vec<Shape> = Vec::new();
@@ -293,62 +290,62 @@ fn composed_offset_history(
             push_unique_shape(&mut intermediates, shape);
         }
         if intermediates.is_empty() {
-            let outer_faces = outer.offset_faces_from_shapes();
-            if outer_faces.has_image(source) {
-                for shape in outer_faces.last_image(source) {
+            let first_faces = first.offset_faces_from_shapes();
+            if first_faces.has_image(source) {
+                for shape in first_faces.last_image(source) {
                     push_unique_shape(&mut intermediates, &shape);
                 }
             }
         }
         if intermediates.is_empty() {
-            let outer_edges = outer.offset_edges_from_shapes();
-            if outer_edges.has_image(source) {
-                for shape in outer_edges.last_image(source) {
+            let first_edges = first.offset_edges_from_shapes();
+            if first_edges.has_image(source) {
+                for shape in first_edges.last_image(source) {
                     push_unique_shape(&mut intermediates, &shape);
                 }
             }
         }
-        if intermediates.is_empty() && !outer_deleted {
+        if intermediates.is_empty() && !first_deleted {
             intermediates.push(source.clone());
         }
         let source_type = source.shape_type().ok();
         let mut generated = Vec::new();
         let mut modified = Vec::new();
-        let mut any_deleted = outer_deleted;
+        let mut any_deleted = first_deleted;
         for item in &intermediates {
-            let inner_gen: Vec<Shape> = inner
+            let second_gen: Vec<Shape> = second
                 .generated(item)
                 .map_err(|cause| cause.to_string())?
                 .iter()
                 .cloned()
                 .collect();
-            let inner_mod: Vec<Shape> = inner
+            let second_mod: Vec<Shape> = second
                 .modified(item)
                 .map_err(|cause| cause.to_string())?
                 .iter()
                 .cloned()
                 .collect();
-            let inner_del = inner.is_deleted(item).map_err(|cause| cause.to_string())?;
-            if inner_del {
+            let second_del = second.is_deleted(item).map_err(|cause| cause.to_string())?;
+            if second_del {
                 any_deleted = true;
             }
-            for shape in &inner_gen {
+            for shape in &second_gen {
                 push_unique_shape(&mut generated, shape);
             }
             let same_kind = source_type.is_some() && item.shape_type().ok() == source_type;
             if same_kind {
-                if !inner_mod.is_empty() {
-                    for shape in &inner_mod {
+                if !second_mod.is_empty() {
+                    for shape in &second_mod {
                         push_unique_shape(&mut modified, shape);
                     }
-                } else if !inner_del {
+                } else if !second_del {
                     push_unique_shape(&mut modified, item);
                 }
-            } else if !inner_mod.is_empty() {
-                for shape in &inner_mod {
+            } else if !second_mod.is_empty() {
+                for shape in &second_mod {
                     push_unique_shape(&mut generated, shape);
                 }
-            } else if !inner_del {
+            } else if !second_del {
                 push_unique_shape(&mut generated, item);
             }
         }

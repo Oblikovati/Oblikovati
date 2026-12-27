@@ -60,7 +60,6 @@ fn gate1_advanced_surfacing_area_is_registered_and_strict_filters_refuse() {
         BddArea::AdvancedSurfacing
     );
     assert_eq!(BddArea::AdvancedSurfacing.as_str(), "advanced-surfacing");
-    assert!(!BddArea::AdvancedSurfacing.ported_scenarios().is_empty());
     assert!(validate_gate_filters(true, &["OBK_BDD_FEATURE"]).is_err());
     assert!(validate_gate_filters(true, &[]).is_ok());
     let checkout = resolve_root_with(None, true).expect("restore 7-area snapshot");

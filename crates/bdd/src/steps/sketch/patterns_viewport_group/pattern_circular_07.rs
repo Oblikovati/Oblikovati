@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch Circular Pattern (part 7) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -16,8 +17,10 @@ fn replace_angle_with_0(world: &mut BddWorld) {
 }
 
 #[then("the field remains black and distributed preview circles are no longer distinct")]
-fn angle_zero_valid_not_distinct(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn angle_zero_valid_not_distinct(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the field remains black and distributed preview circles are no longer distinct",
+    );
 }
 
 #[then("the dialog closes without a validation message and the pattern entry remains")]
@@ -27,7 +30,7 @@ fn dialog_closes_no_warning_entry_remains(world: &mut BddWorld) {
 
 #[then("count is 5 ul and angle is 0.00 deg")]
 fn count_5_angle_0(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_shown(world, &["count", "5 ul", "angle", "0.00"]);
 }
 
 #[when("the user cancel inspection and undo the edit")]
@@ -37,7 +40,7 @@ fn cancel_and_undo_edit(world: &mut BddWorld) {
 
 #[then("count is 5 ul and angle is 180.00 deg")]
 fn count_5_angle_180_exact(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_shown(world, &["count", "5 ul", "angle", "180.00"]);
 }
 
 #[given(
@@ -58,8 +61,8 @@ fn editor_closes_circular_entry_gone(world: &mut BddWorld) {
 }
 
 #[then("the unrelated rectangular pattern entry remains")]
-fn rectangular_entry_remains(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn rectangular_entry_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the unrelated rectangular pattern entry remains");
 }
 
 #[when("the user zoom out to view the pattern")]
@@ -68,13 +71,15 @@ fn zoom_out_noop(world: &mut BddWorld) {
 }
 
 #[then("circle geometry remains without a complete occurrence-count assertion")]
-fn circle_geometry_remains(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn circle_geometry_remains(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "circle geometry remains without a complete occurrence-count assertion",
+    );
 }
 
 #[then("the circular pattern entry returns")]
-fn circular_entry_returns(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn circular_entry_returns(_world: &mut BddWorld) {
+    expect::not_implemented("the circular pattern entry returns");
 }
 
 #[when("the user reopen Edit Pattern and expand options")]
@@ -84,17 +89,17 @@ fn reopen_and_expand_options(world: &mut BddWorld) {
 
 #[then("count is 5 and angle is 180 degrees")]
 fn count_5_angle_180_checked(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_shown(world, &["count", "5", "angle", "180"]);
 }
 
 #[then("Associative and Fitted are checked")]
 fn assoc_and_fitted_checked(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::widget_checked(world, &["Associative", "Fitted"], true);
 }
 
 #[then("the restored associative pattern remains")]
-fn restored_associative_pattern_remains(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn restored_associative_pattern_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the restored associative pattern remains");
 }
 
 #[given(
@@ -130,5 +135,5 @@ fn measure_each_of_five_circles(world: &mut BddWorld) {
 
 #[then("each reports diameter 4.000 mm and radius 2.000 mm")]
 fn verify_diameters_and_radii(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_shown(world, &["diameter", "4.000 mm", "radius", "2.000 mm"]);
 }

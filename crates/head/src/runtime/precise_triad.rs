@@ -1,0 +1,125 @@
+// SPDX-License-Identifier: GPL-2.0-only
+
+//! The triad of Precise Input: the place in the sketch from which typed positions start (#4430).
+
+use super::DesktopRuntime;
+use oblikovati_foundation::{Dimension, DocumentSketchId, Quantity};
+use oblikovati_gui::{GuiPrecisePoint, GuiSketchTriad, GuiTriadStep};
+use oblikovati_workspace::DocumentFiles;
+
+const AXIS_PIXELS: f64 = 40.0;
+const FIRST_PROMPT: &str = "Select the triad";
+const SECOND_PROMPT: &str = "Select a point for the triad";
+
+/// The place of the triad in one sketch, in centimeters. Another sketch starts at its origin.
+#[derive(Default)]
+pub(super) struct PreciseTriad {
+    sketch: Option<DocumentSketchId>,
+    place: [f64; 2],
+    moving: Option<TriadPick>,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum TriadPick {
+    Triad,
+    Place,
+}
+
+impl<F: DocumentFiles> DesktopRuntime<F> {
+    fn triad_place(&self) -> [f64; 2] {
+        let triad = &self.frame.precise_triad;
+        let is_here = triad.sketch.is_some() && triad.sketch == self.active_sketch();
+        if is_here { triad.place } else { [0.0; 2] }
+    }
+
+    pub(super) fn step_triad(&mut self, step: GuiTriadStep) {
+        match step {
+            GuiTriadStep::Reset => {
+                self.frame.precise_triad = PreciseTriad::default();
+                self.show_sketch_tool_panel();
+            }
+            GuiTriadStep::Reposition => {
+                self.frame.precise_triad.moving = Some(TriadPick::Triad);
+                self.status_message = FIRST_PROMPT.into();
+            }
+        }
+    }
+
+    /// The two clicks that move the triad; false when the triad does not wait for a click.
+    pub(super) fn give_triad_click(&mut self, pixel: [i32; 2]) -> bool {
+        let Some(waiting) = self.frame.precise_triad.moving else {
+            return false;
+        };
+        let (point, radius) = match self.sketch_position(pixel) {
+            Ok(found) => found,
+            Err(reason) => {
+                self.status_message = reason;
+                return true;
+            }
+        };
+        if waiting == TriadPick::Triad {
+            let [x, y] = self.triad_place();
+            let is_triad = (point[0] - x).hypot(point[1] - y) <= radius;
+            if is_triad {
+                self.frame.precise_triad.moving = Some(TriadPick::Place);
+                self.status_message = SECOND_PROMPT.into();
+            }
+            return true;
+        }
+        let near = self.workspace.sketch_point_near(point, radius);
+        self.frame.precise_triad = PreciseTriad {
+            sketch: self.active_sketch(),
+            place: near.unwrap_or(point),
+            moving: None,
+        };
+        self.show_sketch_tool_panel();
+        true
+    }
+
+    /// Stop the movement of the triad; false when it does not move.
+    pub(super) fn stop_triad(&mut self) -> bool {
+        let was_moving = self.frame.precise_triad.moving.take().is_some();
+        if was_moving {
+            self.show_sketch_tool_panel();
+        }
+        was_moving
+    }
+
+    /// Give a typed position to the active tool as the text of the Command Window.
+    pub(super) fn enter_typed_place(&mut self, point: GuiPrecisePoint) -> Result<(), String> {
+        let start = if point.from_triad {
+            self.triad_place()
+        } else {
+            [0.0; 2]
+        };
+        let document = self.workspace.active_document();
+        let part = document.and_then(|document| document.as_part());
+        let part = part.ok_or("Precise Input: expected an open sketch of a part")?;
+        let units = part.document().parameters().units();
+        let start = start.map(|at| units.to_preferred(Quantity::new(at, Dimension::Length)));
+        let [x, y] = [0, 1].map(|axis| start[axis] + point.at[axis]);
+        self.enter_precise_point(&format!("{x},{y}"))
+    }
+
+    /// The triad in pixels while a tool can take a position.
+    pub(super) fn sketch_triad(&self) -> Option<GuiSketchTriad> {
+        self.active_sketch_tool()?;
+        let plane = self.known_sketch_plane()?;
+        let at = self.triad_place();
+        let pixel = |place: [f64; 2]| self.view_pixel(plane.to_model(place).ok()?);
+        let center = pixel(at)?;
+        let end = |axis: usize| {
+            let mut far = at;
+            far[axis] += 1.0;
+            let far = pixel(far)?;
+            let along = [0, 1].map(|side| f64::from(far[side] - center[side]));
+            let length = along[0].hypot(along[1]).max(1.0);
+            let step = along.map(|part| (part / length * AXIS_PIXELS).round() as i32);
+            Some([center[0] + step[0], center[1] + step[1]])
+        };
+        Some(GuiSketchTriad {
+            center,
+            ends: [end(0)?, end(1)?],
+        })
+    }
+}

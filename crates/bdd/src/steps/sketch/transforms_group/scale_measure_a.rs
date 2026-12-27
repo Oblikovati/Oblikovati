@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch scale (measure_steps part a) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -32,8 +33,8 @@ fn done_closes_scale(world: &mut BddWorld) {
 
 #[then("the longer diagonal remains")]
 #[then("the longer diagonal returns")]
-fn longer_diagonal_remains(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn longer_diagonal_remains(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("Measure selects the diagonal curve and the horizontal reference")]
@@ -43,13 +44,17 @@ fn measure_selects_diag_and_horiz(world: &mut BddWorld) {
 
 #[then("their displayed lengths are 232.668 mm and 116.334 mm")]
 fn measure_lengths_232_116(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_shown(world, &["232.668 mm", "116.334 mm"]);
 }
 
 #[then("their displayed angle is 45.00 degrees")]
-#[then("the angle is displayed as 45.00 degrees")]
 fn measure_angle_45(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_shown(world, &["angle", "45.00"]);
+}
+
+#[then("the angle is displayed as 45.00 degrees")]
+fn measure_angle_45_2(_world: &mut BddWorld) {
+    expect::not_implemented("the angle is displayed as 45.00 degrees");
 }
 
 #[when("Measure closes and Undo is invoked")]
@@ -58,8 +63,8 @@ fn measure_closes_and_undo(world: &mut BddWorld) {
 }
 
 #[then("the shorter diagonal returns")]
-fn shorter_diagonal_returns(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn shorter_diagonal_returns(_world: &mut BddWorld) {
+    expect::not_implemented("the shorter diagonal returns");
 }
 
 #[given("the diagonal is scaled by factor 2 about its lower-left endpoint")]
@@ -90,18 +95,18 @@ fn edit_saved_sketch_and_measure(world: &mut BddWorld) {
 }
 
 #[then("the diagonal length is displayed as 232.668 mm")]
-fn diagonal_displayed_232(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn diagonal_displayed_232(_world: &mut BddWorld) {
+    expect::not_implemented("the diagonal length is displayed as 232.668 mm");
 }
 
 #[then("the horizontal length is displayed as 116.334 mm")]
-fn horizontal_displayed_116(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn horizontal_displayed_116(_world: &mut BddWorld) {
+    expect::not_implemented("the horizontal length is displayed as 116.334 mm");
 }
 
 #[then("the displayed minimum and maximum distances match before saving")]
-fn min_max_match_before_saving(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn min_max_match_before_saving(_world: &mut BddWorld) {
+    expect::not_implemented("the displayed minimum and maximum distances match before saving");
 }
 
 #[given("the user opens Scale with optimization disabled and precise input off")]
@@ -120,8 +125,8 @@ fn select_common_base_at_diag_endpoint(world: &mut BddWorld) {
 }
 
 #[then("a geometric constraint removal question appears")]
-fn geom_removal_question_appears(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn geom_removal_question_appears(_world: &mut BddWorld) {
+    expect::not_implemented("a geometric constraint removal question appears");
 }
 
 #[when("the user answers No")]
@@ -140,11 +145,11 @@ fn apply_and_done_clicked(world: &mut BddWorld) {
 }
 
 #[then("both selected lines remain visibly shorter")]
-fn both_lines_shorter(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn both_lines_shorter(_world: &mut BddWorld) {
+    expect::not_implemented("both selected lines remain visibly shorter");
 }
 
 #[then("connected rectangle geometry also changes")]
-fn connected_rect_changed(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn connected_rect_changed(_world: &mut BddWorld) {
+    expect::not_implemented("connected rectangle geometry also changes");
 }

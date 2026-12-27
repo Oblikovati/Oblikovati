@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Encapsulated `AssemblyDocument` aggregate root implementing `oblikovati_foundation::Document`.
 
+mod lent_part;
 mod mutations;
+mod shown_view;
 
 use crate::{
     assembly::{AssemblyOccurrenceRecipe, AssemblyRelationshipRecipe},
@@ -63,6 +65,7 @@ pub(crate) struct RestoredAssemblyFields {
     pub(crate) express_view: Option<SavedAssemblyView>,
     pub(crate) occurrence_assets: BTreeMap<u64, OccurrenceAssetOverride>,
     pub(crate) preserved_package: Option<RawDocumentPackage>,
+    pub(crate) wire_state: crate::document_ops::AssemblyWireState,
 }
 
 /// Assembly Bounded Context Aggregate Root.
@@ -86,6 +89,8 @@ pub struct AssemblyDocument {
     express_view: Option<SavedAssemblyView>,
     preserved_package: Option<RawDocumentPackage>,
     pub(crate) wire_state: crate::document_ops::AssemblyWireState,
+    /// What the last solve could not satisfy; the next solve does not search it again (#4428).
+    pub(crate) contradictions: crate::positioning::Contradictions,
     generation: u64,
 }
 
@@ -126,6 +131,7 @@ impl AssemblyDocument {
             express_view: None,
             preserved_package: None,
             wire_state: crate::document_ops::AssemblyWireState::default(),
+            contradictions: Default::default(),
             generation: 1,
         }
     }
@@ -153,7 +159,8 @@ impl AssemblyDocument {
             occurrence_assets: f.occurrence_assets,
             express_view: f.express_view,
             preserved_package: f.preserved_package,
-            wire_state: crate::document_ops::AssemblyWireState::default(),
+            wire_state: f.wire_state,
+            contradictions: Default::default(),
             generation: 1,
         }
     }
@@ -225,39 +232,23 @@ impl AssemblyDocument {
     /// ```
     pub fn set_ground_first_component(&mut self, value: bool) {
         self.ground_first_component = value;
+        let options = &mut self.wire_state.options;
+        options.place_and_ground_first_component_at_origin = value;
         self.touch();
     }
 
-    /// Return all authored assembly occurrence pattern recipes.
-    ///
-    /// # Example
-    /// ```
-    /// let d = oblikovati_assembly::AssemblyDocument::new(oblikovati_foundation::DocumentId::new(1).unwrap(), "P");
-    /// assert!(d.patterns().is_empty());
-    /// ```
-    pub fn patterns(&self) -> &[AssemblyPatternRecipe] {
+    /// The patterns of an old file; the codec keeps them.
+    pub(crate) fn patterns(&self) -> &[AssemblyPatternRecipe] {
         &self.patterns
     }
 
-    /// Return all authored assembly relationship constraint recipes.
-    ///
-    /// # Example
-    /// ```
-    /// let d = oblikovati_assembly::AssemblyDocument::new(oblikovati_foundation::DocumentId::new(1).unwrap(), "R");
-    /// assert!(d.relationships().is_empty());
-    /// ```
-    pub fn relationships(&self) -> &[AssemblyRelationshipRecipe] {
+    /// The constraints of an old file; the codec keeps them.
+    pub(crate) fn relationships(&self) -> &[AssemblyRelationshipRecipe] {
         &self.relationships
     }
 
-    /// Return all authored assembly kinematic joint recipes.
-    ///
-    /// # Example
-    /// ```
-    /// let d = oblikovati_assembly::AssemblyDocument::new(oblikovati_foundation::DocumentId::new(1).unwrap(), "J");
-    /// assert!(d.joints().is_empty());
-    /// ```
-    pub fn joints(&self) -> &[AssemblyJointRecipe] {
+    /// The joints of an old file; the codec keeps them.
+    pub(crate) fn joints(&self) -> &[AssemblyJointRecipe] {
         &self.joints
     }
 

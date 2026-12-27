@@ -41,6 +41,19 @@ class SnapshotTests(unittest.TestCase):
         self.assertFalse((output / "checkout/features/example/reference.png").exists())
         self.assertEqual(snapshot.inventory(self.source), snapshot.inventory(output / "checkout"))
 
+    def test_inputs_that_are_not_native_documents_are_in_the_snapshot(self) -> None:
+        inputs = ("fixtures/cad/mesh.stl", "fixtures/cad/points.xlsx", "fixtures/cad/picture.bmp",
+                  "fixtures/preferences/ribbon-customization.xml", "features/example/fixtures/texture.png",
+                  "features/example/corner.opd")
+        for name in inputs:
+            (self.source / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.source / name).write_bytes(b"input")
+        (self.source / "fixtures/cad/other-product.ipt").write_bytes(b"other")
+        selected = snapshot.inventory(self.source)
+        self.assertEqual([name for name in inputs if name not in selected], [])
+        self.assertNotIn("fixtures/cad/other-product.ipt", selected)
+        self.assertNotIn("features/example/reference.png", selected)
+
     def test_changed_source_is_rejected_without_publishing(self) -> None:
         output = self.root / "snapshot"
         with patch("local_scenario_snapshot.copy_inputs", ChangingCopy()):

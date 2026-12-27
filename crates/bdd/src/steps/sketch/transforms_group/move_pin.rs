@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch move (pin) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -23,10 +24,10 @@ fn toggle_pin(world: &mut BddWorld) {
 
 #[then("Pin Mini-Toolbar Position is checked")]
 fn pin_checked(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::widget_checked(world, &["Pin Mini-Toolbar Position"], true);
 }
 
 #[then("Pin Mini-Toolbar Position is unchecked")]
 fn pin_unchecked(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::widget_checked(world, &["Pin Mini-Toolbar Position"], false);
 }

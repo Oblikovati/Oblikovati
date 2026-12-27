@@ -204,7 +204,7 @@ fn health_failure_reason(
 ) -> Option<String> {
     match status {
         FeatureEvaluationStatus::Healthy | FeatureEvaluationStatus::Suppressed => None,
-        FeatureEvaluationStatus::Failed(err) => Some(format!("{err:?}")),
+        FeatureEvaluationStatus::Failed(err) => Some(err.to_string()),
         FeatureEvaluationStatus::ConditionFailed(err) => Some(err.to_string()),
         FeatureEvaluationStatus::Blocked { drivers } => Some(format!("blocked by {drivers:?}")),
     }

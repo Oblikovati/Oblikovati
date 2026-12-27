@@ -353,7 +353,7 @@ fn verify_python_for_ledger(root: &Path, runner: &dyn Runner, python: &str) -> B
 }
 
 pub(crate) fn gate_tool_versions(root: &Path, runner: &dyn Runner) -> BuildResult<()> {
-    require_tool(runner, root, "rustc", &["--version"], "rustc 1.99.0 ")?;
+    require_tool(runner, root, "rustc", &["--version"], "rustc 1.101.0 ")?;
     require_tool(runner, root, "kache", &["--version"], "kache 2.0.0")?;
     require_tool(
         runner,

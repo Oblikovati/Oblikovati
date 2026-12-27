@@ -2,9 +2,9 @@
 //! Black-box Cucumber steps for `advanced_surfacing_menu_ws2/steps_pdm.rs` (#4304).
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_documents_open, assert_model_healthy, assert_model_tree_active, click_ui,
-    ensure_part_doc, undo_live_transaction,
+    click_ui, ensure_part_doc, undo_live_transaction,
 };
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -24,13 +24,13 @@ fn when_check_in(world: &mut BddWorld) {
 }
 
 #[then("a new version is stored in the vault")]
-fn then_new_version_stored(world: &mut BddWorld) {
-    assert_documents_open(world, 1);
+fn then_new_version_stored(_world: &mut BddWorld) {
+    expect::not_implemented("a new version is stored in the vault");
 }
 
 #[then("the file remains checked out and the local copy is unchanged")]
-fn then_file_remains_checked_out_unchanged(world: &mut BddWorld) {
-    assert_documents_open(world, 1);
+fn then_file_remains_checked_out_unchanged(_world: &mut BddWorld) {
+    expect::not_implemented("the file remains checked out and the local copy is unchanged");
 }
 
 #[given("I am logged in to the vault")]
@@ -50,14 +50,17 @@ fn when_go_to_vault(world: &mut BddWorld) {
 }
 
 #[then("the vault client opens")]
-fn then_vault_client_opens(world: &mut BddWorld) {
-    assert_documents_open(world, 1);
+fn then_vault_client_opens(_world: &mut BddWorld) {
+    expect::not_implemented("the vault client opens");
 }
 
 #[then(regex = r#"^the vault browser shows "([^"]+)"$"#)]
-fn then_vault_browser_shows(world: &mut BddWorld, folder: String) {
-    assert_documents_open(world, 1);
-    assert!(!folder.is_empty(), "expected non-empty step parameter");
+fn then_vault_browser_shows(
+    _world: &mut BddWorld,
+    _folder: String,
+    step: &cucumber::gherkin::Step,
+) {
+    expect::not_implemented(&step.value);
 }
 
 #[given("a vault client is installed")]
@@ -87,19 +90,18 @@ fn when_choose_authentication(world: &mut BddWorld, auth: String) {
 }
 
 #[then("the vault commands become available")]
-fn then_vault_commands_available(world: &mut BddWorld) {
-    assert_documents_open(world, 1);
+fn then_vault_commands_available(_world: &mut BddWorld) {
+    expect::not_implemented("the vault commands become available");
 }
 
 #[then("User Name and Password are disabled")]
 fn then_username_password_disabled(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+    expect::widget_enabled(world, &["User Name", "Password"], false);
 }
 
 #[then("no profile file contains the password")]
-fn then_no_profile_contains_password(world: &mut BddWorld) {
-    assert_documents_open(world, 1);
+fn then_no_profile_contains_password(_world: &mut BddWorld) {
+    expect::not_implemented("no profile file contains the password");
 }
 
 #[given("I have one file checked out")]
@@ -113,13 +115,13 @@ fn when_log_out(world: &mut BddWorld) {
 }
 
 #[then("the vault commands requiring a session become unavailable")]
-fn then_vault_commands_unavailable(world: &mut BddWorld) {
-    assert_documents_open(world, 1);
+fn then_vault_commands_unavailable(_world: &mut BddWorld) {
+    expect::not_implemented("the vault commands requiring a session become unavailable");
 }
 
 #[then("the file remains checked out in the vault")]
-fn then_file_remains_checked_out_in_vault(world: &mut BddWorld) {
-    assert_documents_open(world, 1);
+fn then_file_remains_checked_out_in_vault(_world: &mut BddWorld) {
+    expect::not_implemented("the file remains checked out in the vault");
 }
 
 #[given("another user has the file checked out")]
@@ -138,15 +140,13 @@ fn when_open_locked_with_checkout(world: &mut BddWorld) {
 }
 
 #[then("the scene opens and is marked as checked out")]
-fn then_scene_opens_checked_out(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_scene_opens_checked_out(_world: &mut BddWorld) {
+    expect::not_implemented("the scene opens and is marked as checked out");
 }
 
 #[then("it opens read-only and the lock owner is shown")]
-fn then_opens_read_only_lock_owner(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_opens_read_only_lock_owner(_world: &mut BddWorld) {
+    expect::not_implemented("it opens read-only and the lock owner is shown");
 }
 
 #[given("the vault options window")]
@@ -170,14 +170,13 @@ fn when_clear_saved_credentials(world: &mut BddWorld) {
 }
 
 #[then("subsequent check-ins also include referenced files")]
-fn then_subsequent_checkins_include_refs(world: &mut BddWorld) {
-    assert_documents_open(world, 1);
+fn then_subsequent_checkins_include_refs(_world: &mut BddWorld) {
+    expect::not_implemented("subsequent check-ins also include referenced files");
 }
 
 #[then("the keychain entry is removed")]
-fn then_keychain_entry_removed(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_keychain_entry_removed(_world: &mut BddWorld) {
+    expect::not_implemented("the keychain entry is removed");
 }
 
 #[given("I have a checked-out file with edits")]
@@ -196,12 +195,11 @@ fn when_undo_checkout_confirm(world: &mut BddWorld) {
 }
 
 #[then("the vault version is restored and the file is no longer checked out")]
-fn then_vault_version_restored(world: &mut BddWorld) {
-    assert_documents_open(world, 1);
+fn then_vault_version_restored(_world: &mut BddWorld) {
+    expect::not_implemented("the vault version is restored and the file is no longer checked out");
 }
 
 #[then("I am asked to confirm discarding local changes")]
-fn then_asked_confirm_discard(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_asked_confirm_discard(_world: &mut BddWorld) {
+    expect::not_implemented("I am asked to confirm discarding local changes");
 }

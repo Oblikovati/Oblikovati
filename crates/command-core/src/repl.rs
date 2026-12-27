@@ -10,11 +10,8 @@ use crate::{
     panel::PanelValue,
     tool::{InteractiveTool, ToolPick, ToolStepOutcome},
 };
-use oblikovati_api::wire::{CommandLineResult, METHOD_COMMAND_LINE_SUBMIT, SubmitCommandLineArgs};
+use oblikovati_api::wire::{CommandLineResult, SubmitCommandLineArgs};
 use std::collections::BTreeMap;
-
-/// Canonical wire method served directly by [`CommandRepl`].
-pub const REPL_WIRE_METHOD: &str = METHOD_COMMAND_LINE_SUBMIT;
 
 /// Factory creating a fresh [`InteractiveTool`] instance for one canonical command ID.
 pub type ToolFactory = Box<dyn Fn() -> Box<dyn InteractiveTool>>;
@@ -201,6 +198,20 @@ impl CommandRepl {
             return self.start_from_tokens(&tokens, output);
         }
         self.feed_tokens(&tokens, output)
+    }
+
+    /// Refuse `line` before it starts a command.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::{CommandCatalog, CommandRepl};
+    /// let mut repl = CommandRepl::new(CommandCatalog::new());
+    /// assert_eq!(repl.refuse("REC", "the alias is off").error, "the alias is off");
+    /// ```
+    pub fn refuse(&mut self, line: &str, reason: &str) -> CommandLineResult {
+        let mut output = Vec::new();
+        self.push_entry(CommandSeverity::Echo, line, &mut output);
+        self.error_result(reason, output)
     }
 
     /// Handle `Escape`: step back or cancel the active tool and return focus to the Command Bar.

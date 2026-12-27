@@ -1,55 +1,51 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Black-box Cucumber steps for `features/drawing/text-note/text-note.feature`.
+//! Black-box Cucumber steps for `features/drawing/text-note/text-note.feature` (#4434).
 
+mod format_steps;
 mod property_steps;
 mod steps;
 
+use super::text_ui::{FORMAT_TEXT, write_text};
 use crate::{
-    steps::drawing::{
-        canvas_coords::dismiss_widget_with_escape,
-        helpers::{
-            assert_widget_absent, click_widget_live, ensure_drawing_document, list_annotations,
-            open_ribbon_tab, refresh_drawing_state, wait_for_widget,
+    steps::{
+        drawing::{
+            helpers::{
+                click_until_widget, open_ribbon_tab, refresh_drawing_state, sheet_mm_to_screen,
+            },
+            view_ui::click_button_of,
         },
-        helpers::{click_until_widget, sheet_mm_to_screen},
+        expect,
+        shell::shared::tap_live_key,
     },
     world::BddWorld,
 };
 
-pub(super) const FORMAT_TEXT_DIALOG: &str = "Format Text";
-pub(super) const SHEET_NOTE_MM: [f64; 2] = [150.0, 150.0];
+/// A free place of the sheet that the window does not cover.
+const NOTE_MM: [f64; 2] = [230.0, 235.0];
+pub(super) const PROMPT: &str = "Select a location";
 
-pub(super) fn text_note_count(world: &BddWorld) -> usize {
-    list_annotations(world)
-        .into_iter()
-        .filter(|a| a.kind == "textNote")
-        .count()
-}
-
-pub(super) fn start_text_note_ribbon(world: &mut BddWorld) {
-    ensure_drawing_document(world);
+fn start_text(world: &mut BddWorld) {
     open_ribbon_tab(world, "Annotate");
-    let _ = click_widget_live(world, "Text");
-    let _ = wait_for_widget(world, "Specify a location or two corners");
+    let clicked = world.click_widget_with_role("Text", "button");
+    clicked.unwrap_or_else(|cause| panic!("ribbon command Text: {cause}"));
+    expect::status(world, &[PROMPT]);
 }
 
-pub(super) fn open_format_text_live(world: &mut BddWorld) {
-    start_text_note_ribbon(world);
-    click_until_widget(
-        world,
-        sheet_mm_to_screen(world, SHEET_NOTE_MM),
-        FORMAT_TEXT_DIALOG,
-    );
-    let _ = wait_for_widget(world, FORMAT_TEXT_DIALOG);
+fn open_new_note(world: &mut BddWorld) {
+    start_text(world);
+    let place = sheet_mm_to_screen(world, NOTE_MM);
+    click_until_widget(world, place, FORMAT_TEXT);
 }
 
-pub(super) fn place_text_note_live(world: &mut BddWorld, text: &str) {
-    open_format_text_live(world);
-    let _ = click_widget_live(world, "Format Text Body");
-    world.type_text(text).expect("type text note body");
-    let _ = click_widget_live(world, "OK");
-    assert_widget_absent(world, FORMAT_TEXT_DIALOG);
-    dismiss_widget_with_escape(world, "status bar", "Specify a location or two corners");
-    assert_widget_absent(world, "Specify a location or two corners");
+fn accept(world: &mut BddWorld) {
+    click_button_of(world, FORMAT_TEXT, "OK");
+    expect::panel_open(world, &[FORMAT_TEXT], false);
+}
+
+fn place_note(world: &mut BddWorld, text: &str) {
+    open_new_note(world);
+    write_text(world, text);
+    accept(world);
+    tap_live_key(world, "Escape");
     refresh_drawing_state(world);
 }

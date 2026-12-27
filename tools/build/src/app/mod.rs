@@ -203,6 +203,11 @@ fn resolve_mcp_addr(
     Ok(format!("127.0.0.1:{port}"))
 }
 
+/// The application that `cargo build` makes for `root`.
+pub(crate) fn desktop_binary(root: &Path) -> BuildResult<PathBuf> {
+    resolve_desktop_paths(root).map(|paths| paths.binary)
+}
+
 fn resolve_desktop_paths(root: &Path) -> BuildResult<DesktopPaths> {
     let common = git_common_dir(root);
     let main_repo_root = common

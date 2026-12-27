@@ -2,10 +2,10 @@
 //! Black-box Cucumber steps for 3D Sketch -> Parallel with Z Axis (`features/sketch3d/parallel-z`) (#4303).
 
 use super::constraint_ops::{
-    active_sketch3d, add_constraint3d, assert_command_active, assert_search_hit,
-    assert_status_contains, assert_ui_contains, command_tooltip, constraints3d,
-    create_sketch_with_entity, first_entity_of_kind, first_line_endpoints, has_constraint,
-    set_camera_view, start_tool, tap_key_live,
+    active_sketch3d, add_constraint3d, assert_command_active, assert_status_contains,
+    assert_ui_contains, command_tooltip, constraints3d, create_sketch_with_entity,
+    first_entity_of_kind, first_line_endpoints, has_constraint, set_camera_view, start_tool,
+    tap_key_live,
 };
 use crate::{steps::shell::capture_and_verify_vulkan_frame, world::BddWorld};
 use cucumber::{given, then, when};
@@ -18,18 +18,18 @@ use oblikovati_api::{
 };
 
 #[then("the first command result appears under \"3D Sketch > Constrain > Z Parallel\"")]
-fn first_result_z_parallel(world: &mut BddWorld) {
-    assert_search_hit(world, "Z Parallel");
+fn first_result_z_parallel(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    super::command_search::step_names_a_row(world, &step.value);
 }
 
 #[then("the next command result appears under \"3D Sketch > Constrain > XZ Parallel\"")]
-fn second_result_xz_parallel(world: &mut BddWorld) {
-    assert_search_hit(world, "XZ Parallel");
+fn second_result_xz_parallel(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    super::command_search::step_names_a_row(world, &step.value);
 }
 
 #[when("the user hovers over Z Parallel in the 3D Sketch ribbon's Constrain panel")]
 fn hover_z_parallel_in_ribbon(world: &mut BddWorld) {
-    let _ = world.find_widget("Z Parallel").expect("find Z Parallel");
+    let _ = world.hover_widget("Z Parallel").expect("find Z Parallel");
 }
 
 #[then("the tooltip says selected linear geometry is constrained parallel to the Z axis")]
@@ -58,9 +58,13 @@ fn click_z_parallel_in_ribbon(world: &mut BddWorld) {
     start_tool(world, "Z Parallel", "Z Parallel");
 }
 
-#[then("the line is no longer visible in its previous projected span")]
 #[then("a small red Z-axis relation glyph appears at the pointer")]
 #[then("the Z-axis relation glyph remains visible")]
+fn z_glyph_is_visible(world: &mut BddWorld) {
+    super::marks::is_shown(world, "Parallel to Z Axis", true);
+}
+
+#[then("the line is no longer visible in its previous projected span")]
 #[then("the spline changes shape and the handle changes direction")]
 #[then("a Z-axis constraint glyph is visible beside the spline handle")]
 fn z_parallel_visual_applied(world: &mut BddWorld) {
@@ -163,8 +167,8 @@ fn escape_and_click_arc_body(world: &mut BddWorld) {
 
 #[then("the arc can be selected in the ready state")]
 fn arc_selected_in_ready_state(world: &mut BddWorld) {
-    crate::steps::sketch3d::shared_live::assert_command_idle(world);
-    assert_status_contains(world, "Ready");
+    super::shared_live::assert_command_idle(world);
+    crate::steps::expect::selected(world, 1);
 }
 
 #[given("the user creates and edits a 3D sketch containing a three-point interpolation spline")]

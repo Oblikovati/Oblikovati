@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Solid-Model / Part `extend-surface` Cucumber step bindings (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::{
@@ -34,8 +35,8 @@ fn select_upper_surface_boundary_edge(world: &mut BddWorld) {
 }
 
 #[then("a 5 mm extension preview appears and OK becomes available")]
-fn five_mm_extension_preview_and_ok_enabled(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+fn five_mm_extension_preview_and_ok_enabled(_world: &mut BddWorld) {
+    expect::not_implemented("a 5 mm extension preview appears and OK becomes available");
 }
 
 #[given(
@@ -121,6 +122,8 @@ fn select_right_rectangular_boundary_edge(world: &mut BddWorld) {
 }
 
 #[then("the visible rectangular perimeter is highlighted and OK becomes available")]
-fn rectangular_perimeter_highlighted_and_ok_enabled(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+fn rectangular_perimeter_highlighted_and_ok_enabled(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the visible rectangular perimeter is highlighted and OK becomes available",
+    );
 }

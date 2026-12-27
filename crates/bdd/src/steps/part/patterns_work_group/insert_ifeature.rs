@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Insert iFeature (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::{assert_body_count_at_least, select_refs},
         shared::{
-            assert_panel_closed, assert_text_visible, assert_widget_visible, click_part_widget,
-            execute_part_command,
+            assert_panel_closed, assert_text_visible, click_part_widget, execute_part_command,
         },
     },
     world::BddWorld,
@@ -24,8 +24,8 @@ fn insert_ifeature_selected_from_3d_model_search(world: &mut BddWorld) {
 }
 
 #[then("an Open dialog filters for reusable-feature files")]
-fn open_dialog_filters_for_reusable_feature_files(world: &mut BddWorld) {
-    assert_widget_visible(world, "Open");
+fn open_dialog_filters_for_reusable_feature_files(_world: &mut BddWorld) {
+    expect::not_implemented("an Open dialog filters for reusable-feature files");
 }
 
 #[when("Pocket_rectangular_2_fillets is selected")]

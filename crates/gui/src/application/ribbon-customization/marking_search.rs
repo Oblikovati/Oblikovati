@@ -16,8 +16,9 @@ pub(super) fn editor(
     ui.input_text("##marking-search", query)
         .hint("Type keyword")
         .build();
+    ui.tell_field("Search command", query);
     ui.same_line();
-    if ui.small_button("Clear##marking-search-clear") {
+    if ui.small_push_button("Clear##marking-search-clear") {
         query.clear();
     }
     ui.plain_text("All Commands");
@@ -28,7 +29,7 @@ pub(super) fn editor(
         .build(|| {
             let mut results = matching(commands, query).peekable();
             if results.peek().is_none() {
-                ui.text_disabled("No matching commands");
+                ui.muted_text("No matching commands");
             }
             for (id, name) in results {
                 popup_open |= command_row(ui, menu, id, name);
@@ -53,7 +54,7 @@ fn command_row(ui: &Ui, menu: &mut MarkingMenuView, id: &str, name: &str) -> boo
     if ui.choice_row(name) {
         ui.open_popup("##marking-command-location");
     }
-    let Some(_popup) = ui.begin_popup("##marking-command-location") else {
+    let Some(_popup) = ui.popup_menu("##marking-command-location") else {
         return false;
     };
     for (slot, label) in LOCATIONS.into_iter().enumerate() {

@@ -60,10 +60,10 @@ fn run_shared_inventory_sequence<C: Caller>(caller: &C) {
         .as_i64()
         .unwrap();
     for [a, b] in [
-        [[0.0, 0.0], [40.0, 0.0]],
-        [[40.0, 0.0], [40.0, 30.0]],
-        [[40.0, 30.0], [0.0, 30.0]],
-        [[0.0, 30.0], [0.0, 0.0]],
+        [[0.0, 0.0], [4.0, 0.0]],
+        [[4.0, 0.0], [4.0, 3.0]],
+        [[4.0, 3.0], [0.0, 3.0]],
+        [[0.0, 3.0], [0.0, 0.0]],
     ] {
         call_ok(
             caller,
@@ -106,10 +106,10 @@ fn run_shared_inventory_sequence<C: Caller>(caller: &C) {
         .unwrap();
     let mut axis_line = json!(null);
     for [a, b] in [
-        [[80.0, 0.0], [100.0, 0.0]],
-        [[100.0, 0.0], [100.0, 20.0]],
-        [[100.0, 20.0], [80.0, 20.0]],
-        [[80.0, 20.0], [80.0, 0.0]],
+        [[8.0, 0.0], [10.0, 0.0]],
+        [[10.0, 0.0], [10.0, 2.0]],
+        [[10.0, 2.0], [8.0, 2.0]],
+        [[8.0, 2.0], [8.0, 0.0]],
     ] {
         let line = call_ok(
             caller,
@@ -132,7 +132,7 @@ fn run_shared_inventory_sequence<C: Caller>(caller: &C) {
     call_ok(
         caller,
         "sketch.addEntity",
-        json!({"sketchIndex": sk_loft_a, "kind": "circle", "points": [[180.0, 0.0]], "radius": "15 mm"}),
+        json!({"sketchIndex": sk_loft_a, "kind": "circle", "points": [[18.0, 0.0]], "radius": "15 mm"}),
     );
     let wp = call_ok(
         caller,
@@ -147,7 +147,7 @@ fn run_shared_inventory_sequence<C: Caller>(caller: &C) {
     call_ok(
         caller,
         "sketch.addEntity",
-        json!({"sketchIndex": sk_loft_b, "kind": "circle", "points": [[180.0, 0.0]], "radius": "9 mm"}),
+        json!({"sketchIndex": sk_loft_b, "kind": "circle", "points": [[18.0, 0.0]], "radius": "9 mm"}),
     );
     let loft = call_ok(
         caller,

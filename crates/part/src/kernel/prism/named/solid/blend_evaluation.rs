@@ -21,9 +21,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
             }
         }
         .map_err(PartFeatureFailure::Kernel)?;
-        self.verify_result_lineage(body, &result)
-            .map_err(PartFeatureFailure::BodyReference)?;
-        Ok(result)
+        self.verify_and_return(body, result)
     }
 
     pub(super) fn evaluate_named_fillet_v2(

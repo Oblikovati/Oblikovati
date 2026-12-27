@@ -13,7 +13,43 @@ pub(crate) struct MeshDebug {
     pub colors: Option<bool>,
 }
 
+mod face_edges;
 mod mesh_palette;
+pub(crate) use face_edges::face_edges;
+
+/// The color of a face in the picture.
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum FacePaint {
+    /// The color of the part.
+    Own,
+    /// The gray that has the same brightness.
+    Gray,
+    /// One color for all faces, without light.
+    Flat([f32; 4]),
+}
+
+/// How the faces show.
+#[derive(Clone, Copy)]
+pub(crate) struct SolidStyle<'a> {
+    pub paint: FacePaint,
+    pub debug: MeshDebug,
+    pub diagnostic: Option<&'a ViewportDiagnosticShader>,
+}
+
+impl FacePaint {
+    fn color(self, own: [f32; 4]) -> [f32; 4] {
+        match self {
+            Self::Own => own,
+            Self::Flat(color) => color,
+            Self::Gray => {
+                let [r, g, b, alpha] = own;
+                // The luminance of linear channels, ITU-R BT.709.
+                let gray = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+                [gray, gray, gray, alpha]
+            }
+        }
+    }
+}
 
 struct ResolvedTriangle<'a> {
     triangle: &'a ViewportTriangle,
@@ -25,12 +61,16 @@ struct ResolvedTriangle<'a> {
 pub(crate) fn build_scene(
     viewer: &V3dViewer,
     triangles: &[ViewportTriangle],
-    debug: MeshDebug,
-    diagnostic: Option<&ViewportDiagnosticShader>,
+    style: SolidStyle<'_>,
     camera: ViewportCamera,
 ) -> Result<Vec<Handle<Graphic3dStructure>>, String> {
     // Match the signed capacity of the native vertex and index arrays.
     let max_triangles = i32::MAX as usize / 3;
+    let SolidStyle {
+        paint,
+        debug,
+        diagnostic,
+    } = style;
     let use_diagnostic = diagnostic.is_some() && debug == MeshDebug::default();
     let shaded: Vec<ViewportTriangle> = if use_diagnostic {
         diagnostic
@@ -40,7 +80,13 @@ pub(crate) fn build_scene(
         Vec::new()
     };
     let active = if use_diagnostic { &shaded } else { triangles };
-    let resolved = resolve_triangles(active, debug, use_diagnostic);
+    let mut resolved = resolve_triangles(active, debug, use_diagnostic);
+    if paint != FacePaint::Own {
+        for face in &mut resolved {
+            face.color = paint.color(face.color);
+            face.unlit |= matches!(paint, FacePaint::Flat(_));
+        }
+    }
     resolved
         .chunk_by(same_opaque_batch)
         .flat_map(|run| run.chunks(max_triangles))
@@ -119,6 +165,13 @@ fn triangle_aspect(
         );
         return Ok(aspects);
     }
+    shaded_aspect(color)
+}
+
+/// The lit surface style of the scene for one linear color; the client graphics have it too.
+pub(crate) fn shaded_aspect(color: [f32; 4]) -> Result<Handle<Graphic3dAspects>, String> {
+    let aspects = Handle::new(Graphic3dAspects::default());
+    aspects.set_polygon_offsets(0, 0., 0.);
     aspects.set_shading_model(Graphic3dTypeOfShadingModel::Phong);
     // #4044: use the full scene color as ambient reflectance, as in the Go shaded view.
     aspects.change_front_material(|material| {

@@ -1,0 +1,110 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The Measure command in the live window (#4430). Each step works with the mouse and reads the
+//! rows of the panel; no step asks the API for a size.
+
+use super::{
+    pick::{self, Target},
+    shared::{click_ui, open_ribbon_tool},
+};
+use crate::{steps::expect, wait::wait_for, world::BddWorld};
+use std::time::Duration;
+
+const PROMPT: &str = "Select a point or a curve.";
+const DONE: &str = "Done";
+const PANEL_TIME: Duration = Duration::from_millis(3000);
+
+/// Start Measure from the ribbon, with an empty report.
+///
+/// # Example
+/// `measure_tool::open(world)`
+pub(super) fn open(world: &mut BddWorld) {
+    if rows(world).is_empty() {
+        open_ribbon_tool(world, "Inspect", "Measure");
+    }
+    clear(world);
+}
+
+/// Start Measure and select the items at `targets`.
+///
+/// # Example
+/// `measure_tool::select(world, &[Target::CirclePerimeter])`
+pub(super) fn select(world: &mut BddWorld, targets: &[Target]) {
+    open(world);
+    for (number, target) in (1..).zip(targets) {
+        pick::click(world, *target);
+        let title = format!("Selection {number}: ");
+        let is_there = || {
+            rows(world)
+                .iter()
+                .any(|row| row.starts_with(&title))
+                .then_some(())
+        };
+        let found = wait_for(PANEL_TIME, is_there);
+        found
+            .unwrap_or_else(|| panic!("Measure: expected {title:?} after the click on {target:?}"));
+    }
+}
+
+/// Forget the selected items, and wait until the panel asks for the next one.
+///
+/// # Example
+/// `measure_tool::clear(world)`
+pub(super) fn clear(world: &mut BddWorld) {
+    expect::text_shown(world, &["Clear Selections"]);
+    click_ui(world, "Clear Selections");
+    expect::text_shown(world, &[PROMPT]);
+}
+
+/// The panel must have each of these rows, such as "Radius 20.000 mm".
+///
+/// # Example
+/// `measure_tool::reports(world, &["Length 10.000 mm"])`
+pub(super) fn reports(world: &BddWorld, expected: &[&str]) {
+    let missing = |shown: &[String]| {
+        let absent = expected
+            .iter()
+            .filter(|row| !shown.iter().any(|name| name == *row));
+        absent.map(|row| (*row).to_owned()).collect::<Vec<_>>()
+    };
+    let complete = wait_for(PANEL_TIME, || {
+        missing(&rows(world)).is_empty().then_some(())
+    });
+    if complete.is_none() {
+        let shown = rows(world);
+        panic!(
+            "Measure: expected the rows {:?}, found {shown:?}",
+            missing(&shown)
+        );
+    }
+}
+
+/// Press Done, and wait until the panel is away.
+///
+/// # Example
+/// `measure_tool::close(world)`
+pub(super) fn close(world: &mut BddWorld) {
+    click_ui(world, DONE);
+    let closed = wait_for(PANEL_TIME, || rows(world).is_empty().then_some(()));
+    closed.unwrap_or_else(|| {
+        panic!(
+            "Measure: expected no panel after Done, found {:?}",
+            rows(world)
+        )
+    });
+}
+
+/// The texts from the title of the panel to its button Done; empty without the panel.
+///
+/// # Example
+/// `measure_tool::rows(world)`
+pub(super) fn rows(world: &BddWorld) -> Vec<String> {
+    let nodes = world.query_widgets().unwrap_or_default();
+    let names: Vec<String> = nodes.into_iter().map(|node| node.name).collect();
+    let is_first = |name: &String| name == PROMPT || name.starts_with("Selection 1: ");
+    let Some(first) = names.iter().position(is_first) else {
+        return Vec::new();
+    };
+    let rest = &names[first..];
+    let end = rest.iter().position(|name| name == "Clear Selections");
+    rest[..end.unwrap_or(rest.len())].to_vec()
+}

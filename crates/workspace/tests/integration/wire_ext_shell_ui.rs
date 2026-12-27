@@ -111,8 +111,7 @@ fn messaging_progress_balloon_status_and_prompts_round_trip() {
             id: "tip.save".into(),
         },
     );
-    // No surface draws balloon tips yet, thus the host says that it did not show one.
-    assert!(!shown.shown);
+    assert!(shown.shown);
 
     let prompt: ShowPromptResult = call_json(
         &host,
@@ -214,6 +213,11 @@ fn surfaces_dialogs_mini_toolbar_task_panel_and_options_round_trip() {
             toolbar: MiniToolbarSpec {
                 id: "mt.extrude".into(),
                 visible: true,
+                controls: Some(vec![MiniToolbarControlSpec {
+                    id: "dist".into(),
+                    kind: MINI_TOOLBAR_VALUE_EDITOR,
+                    ..Default::default()
+                }]),
                 ..Default::default()
             },
         },
@@ -249,28 +253,9 @@ fn surfaces_dialogs_mini_toolbar_task_panel_and_options_round_trip() {
             ..Default::default()
         },
     );
-    let _: OKResult = call_json(
-        &host,
-        METHOD_DIALOGS_SHOW_WEB_DIALOG,
-        &ShowWebDialogArgs {
-            dialog: WebDialogSpec {
-                id: "web.docs".into(),
-                title: "Docs".into(),
-                url: "https://oblikovati.org".into(),
-                visible: true,
-                ..Default::default()
-            },
-        },
-    );
-    let web_views: ListWebViewsResult = call_empty(&host, METHOD_DIALOGS_LIST_WEB_VIEWS);
-    assert_eq!(web_views.views.expect("views").len(), 1);
-    let _: OKResult = call_json(
-        &host,
-        METHOD_DIALOGS_CLOSE_WEB_DIALOG,
-        &CloseWebDialogArgs {
-            id: "web.docs".into(),
-        },
-    );
+    let page = br#"{"dialog":{"id":"web.docs","title":"Docs","url":"https://oblikovati.org"}}"#;
+    let refused = host.call(METHOD_DIALOGS_SHOW_WEB_DIALOG, page).unwrap_err();
+    assert!(refused.0.contains("help.display"), "{refused}");
 
     let groups: ListOptionGroupsResult = call_empty(&host, METHOD_OPTIONS_LIST_GROUPS);
     assert_eq!(groups.groups.expect("option groups").len(), 5);

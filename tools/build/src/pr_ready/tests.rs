@@ -39,7 +39,7 @@ impl Runner for PrReadyStub {
                 Ok(self.help.metadata())
             }
             ("cargo", ["metadata", ..]) => Ok(self.workspace_metadata()),
-            ("rustc", ["--version"]) => Ok("rustc 1.99.0 (fixture)\n".into()),
+            ("rustc", ["--version"]) => Ok("rustc 1.101.0 (fixture)\n".into()),
             ("kache", ["--version"]) => Ok("kache 2.0.0\n".into()),
             ("cargo", ["llvm-cov", "--version"]) => Ok("cargo-llvm-cov 0.9.1\n".into()),
             ("cargo", ["nextest", "--version"]) => Ok("cargo-nextest 0.9.148\n".into()),

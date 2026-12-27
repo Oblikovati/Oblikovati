@@ -7,6 +7,7 @@ use crate::{
     seq_guids::SeqGuids,
 };
 use oblikovati_api::{client::Caller, wire::*};
+use oblikovati_command_core::{PanelValue, ToolLaunchMode};
 use oblikovati_storage::MemoryDocumentFiles;
 use oblikovati_workspace::{Workspace, WorkspaceHost};
 use serde_json::{Value, json};
@@ -103,4 +104,33 @@ fn a_source_that_the_workspace_cannot_use_is_refused() {
     }
     let error = call_err(&host, METHOD_FEATURES_ADD, derive(json!({})));
     assert!(error.contains("sourcePath"), "{error}");
+}
+
+#[test]
+fn the_derive_panel_loads_its_source_in_one_undo_step() {
+    let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    let mut guids = SeqGuids::default();
+    {
+        let host = WorkspaceHost::new(&mut ws, &mut guids, "0.171.0");
+        let base = create_block_part(&host, "Base", None);
+        save_as(&host, base, BASE);
+        let target = create_document(&host, "part", "Target");
+        save_as(&host, target, DERIVED);
+    }
+    for (path, is_made) in [("none.opd", false), ("base.opd", true)] {
+        let tool = ws.start_command_in_repl("Create.Derive", ToolLaunchMode::Create);
+        tool.unwrap();
+        let path = PanelValue::Text(path.into());
+        let shown = ws.edit_active_tool_field("source", path);
+        assert!(shown.error.is_empty(), "{}", shown.error);
+        let made = ws.commit_active_tool(false);
+        assert_eq!(made.is_ok(), is_made, "{made:?}");
+    }
+    let host = WorkspaceHost::new(&mut ws, &mut guids, "0.171.0");
+    assert!((volume(&host) - 8.0).abs() < 1e-6);
+    let tree = call(&host, METHOD_MODEL_TREE, json!({})).to_string();
+    assert!(tree.contains("Derive1"), "{tree}");
+    call(&host, METHOD_TRANSACTION_UNDO, json!({}));
+    let tree = call(&host, METHOD_MODEL_TREE, json!({})).to_string();
+    assert!(!tree.contains("Derive1"), "{tree}");
 }

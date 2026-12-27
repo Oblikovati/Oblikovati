@@ -152,7 +152,42 @@ impl DrawingDocument {
         Ok(())
     }
 
-    /// Paste a copy of `source` onto the drawing without changing the active sheet.
+    /// Paste a sheet of a drawing. Its views keep their model, also in a drawing of a different
+    /// model.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_drawing::DrawingDocument;
+    /// let mut drawing = DrawingDocument::new();
+    /// let copied = drawing.clone();
+    /// let index = drawing.paste_sheet_from(&copied, 0).unwrap();
+    /// assert_eq!(drawing.sheets()[index].name, "Copy of Sheet");
+    /// ```
+    pub fn paste_sheet_from(&mut self, from: &Self, index: usize) -> Result<usize, DrawingError> {
+        let count = from.sheets().len();
+        let missing = || {
+            DrawingError(format!(
+                "sheet index {index}: expected an index below {count}"
+            ))
+        };
+        let source = from.sheets().get(index).ok_or_else(missing)?;
+        let model = from.model_reference();
+        if self.model_reference().is_empty() {
+            self.set_model_reference(model)?;
+        }
+        if source.views.is_empty() || model == self.model_reference() {
+            return self.paste_sheet_copy(source);
+        }
+        // The views keep the model that they show in the other drawing.
+        let mut source = source.clone();
+        let roots = source.views.iter_mut();
+        for view in roots.filter(|view| view.parent_view.is_none()) {
+            view.model_reference.get_or_insert_with(|| model.to_owned());
+        }
+        self.paste_sheet_copy(&source)
+    }
+
+    /// Paste a copy of `source` with its views and annotations, without changing the active sheet.
     /// Copied sheets are counted even when the source sheet was excluded from count.
     pub fn paste_sheet_copy(&mut self, source: &DrawingSheetRecipe) -> Result<usize, DrawingError> {
         let base = format!("Copy of {}", source.base_name());
@@ -165,8 +200,6 @@ impl DrawingDocument {
         let mut copy = source.clone();
         copy.name = candidate;
         copy.exclude_from_count = false;
-        copy.views.clear();
-        copy.annotations.clear();
         validate_sheet(&copy)?;
         self.recipe_mut().sheets.push(copy);
         Ok(self.sheets().len() - 1)

@@ -10,18 +10,13 @@ use oblikovati_api::types::{
 };
 use oblikovati_command_core::{PropertyPanelSpec, ToolLaunchMode};
 use oblikovati_foundation::FeatureId;
-use oblikovati_gui::{
-    DrawingCanvasAction, DrawingPanelKind, DrawingViewHitBox, GuiDrawingSheetAction, GuiShellAction,
-};
-use oblikovati_workspace::{DocumentFiles, DrawingViewLocation};
-use std::time::{Duration, Instant};
+use oblikovati_gui::{DrawingCanvasAction, DrawingPanelKind, DrawingViewHitBox};
+use oblikovati_workspace::DocumentFiles;
 
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
 const DRAWING_PANEL_NODE: accesskit::NodeId = accesskit::NodeId(500);
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
 const DRAWING_PROMPT_NODE: accesskit::NodeId = accesskit::NodeId(501);
-const DOUBLE_CLICK_WINDOW: Duration = Duration::from_millis(400);
-const DOUBLE_CLICK_RADIUS_PX: i32 = 5;
 
 /// Typed location and declarative panel target for an existing drawing view on a sheet.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -48,10 +43,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// ```
     pub fn open_drawing_panel(&mut self, kind: DrawingPanelKind, mode: ToolLaunchMode) {
         self.dismiss_all_domain_panels(true);
+        self.close_view_sketch();
+        if self.ask_to_save_model(kind, mode) {
+            return;
+        }
         let spec = self.resolve_drawing_panel_spec(kind, mode);
-        self.shell.open_property_panel(spec);
+        self.open_tool_panel(spec);
         self.drawing_canvas.activate(kind);
         self.status_message = kind.canvas_prompt().to_owned();
+        self.note_view_orientation();
+        if mode == ToolLaunchMode::Create {
+            self.start_from_selected_view();
+        }
     }
 
     fn resolve_drawing_panel_spec(
@@ -60,9 +63,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         mode: ToolLaunchMode,
     ) -> PropertyPanelSpec {
         // Obtain the panel spec from the registered `oblikovati-drawing` vertical slice via `Workspace`.
-        if let Ok(spec) = self
-            .workspace
-            .start_command_in_repl(kind.command_id(), mode)
+        let spec = match mode {
+            ToolLaunchMode::Edit { target_id } if kind == DrawingPanelKind::Sheet => {
+                self.workspace.edit_drawing_sheet_in_repl(target_id.raw())
+            }
+            ToolLaunchMode::Edit { target_id } => {
+                self.workspace.edit_drawing_view_in_repl(target_id.raw())
+            }
+            ToolLaunchMode::Create => self
+                .workspace
+                .start_command_in_repl(kind.command_id(), mode),
+        };
+        if let Ok(spec) = spec
             && !spec.sections.is_empty()
         {
             return spec;
@@ -93,17 +105,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// let _res = rt.edit_drawing_view("Front");
     /// ```
     pub fn edit_drawing_view(&mut self, view_name: &str) -> Result<DrawingViewEditTarget, String> {
-        let view = self.named_drawing_view(view_name)?;
-        let target = DrawingViewEditTarget {
-            sheet_index: view.sheet_index,
-            view_index: view.view_index,
-            panel_kind: panel_kind_for_view_type(view.kind)?,
-        };
-        let target_id = FeatureId::new(view.ordinal).map_err(|err| {
-            format!(
-                "edit drawing view {view_name:?}: invalid feature id {}: {err}",
-                view.ordinal
-            )
+        let (target, ordinal) = self.named_drawing_view(view_name)?;
+        let target_id = FeatureId::new(ordinal).map_err(|err| {
+            format!("edit drawing view {view_name:?}: invalid feature id {ordinal}: {err}")
         })?;
         self.open_drawing_panel(target.panel_kind, ToolLaunchMode::Edit { target_id });
         self.status_message = format!("Editing drawing view {view_name}");
@@ -122,38 +126,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(true)
     }
 
-    fn named_drawing_view(&self, view_name: &str) -> Result<DrawingViewLocation, String> {
+    /// The place of a view for its panel, and its position in the drawing.
+    fn named_drawing_view(&self, view_name: &str) -> Result<(DrawingViewEditTarget, u64), String> {
         let views = self
             .workspace
             .active_drawing_views()
             .ok_or("edit drawing view: expected an active Drawing document")?;
-        views
-            .into_iter()
-            .find(|view| view.name == view_name)
-            .ok_or_else(|| {
-                format!("edit drawing view {view_name:?}: expected an existing view on the active drawing")
-            })
-    }
-
-    pub(super) fn try_route_drawing_viewport_click(&mut self, position: [i32; 2]) -> bool {
-        if self.frame.popup_open || self.workspace.active_drawing_views().is_none() {
-            return false;
-        }
-        let double_click = self.record_drawing_click(position);
-        let sheet = [f64::from(position[0]), f64::from(position[1])];
-        self.handle_drawing_canvas_click(sheet, double_click)
-            .is_some()
-    }
-
-    fn record_drawing_click(&mut self, position: [i32; 2]) -> bool {
-        let now = Instant::now();
-        let double = self.frame.last_drawing_click.is_some_and(|(prev, ts)| {
-            now.saturating_duration_since(ts) <= DOUBLE_CLICK_WINDOW
-                && (prev[0] - position[0]).abs() <= DOUBLE_CLICK_RADIUS_PX
-                && (prev[1] - position[1]).abs() <= DOUBLE_CLICK_RADIUS_PX
-        });
-        self.frame.last_drawing_click = (!double).then_some((position, now));
-        double
+        let view = views.into_iter().find(|view| view.name == view_name);
+        let view = view.ok_or_else(|| {
+            format!(
+                "edit drawing view {view_name:?}: expected an existing view on the active drawing"
+            )
+        })?;
+        let target = DrawingViewEditTarget {
+            sheet_index: view.sheet_index,
+            view_index: view.view_index,
+            panel_kind: panel_kind_for_view_type(view.kind)?,
+        };
+        Ok((target, view.ordinal))
     }
 
     /// Route one sheet-space click or double-click through [`oblikovati_gui::DrawingCanvasInteraction`].
@@ -276,18 +266,4 @@ fn build_drawing_accessibility_pair(
     prompt.set_value(kind.canvas_prompt());
     prompt.set_bounds(accesskit::Rect::new(8.0, 40.0, 312.0, 64.0));
     (dialog, prompt)
-}
-
-/// Map a GUI shell action that *creates* a drawing entity to the declarative panel that
-/// authors it. Navigation, edit, and delete actions return `None` so they keep their
-/// direct-dispatch behaviour instead of opening a Create-mode panel (#4301).
-pub(crate) fn drawing_panel_from_shell_action(action: &GuiShellAction) -> Option<DrawingPanelKind> {
-    match action {
-        GuiShellAction::DrawingSheet(sheet) => sheet_create_panel_kind(sheet),
-        _ => None,
-    }
-}
-
-fn sheet_create_panel_kind(action: &GuiDrawingSheetAction) -> Option<DrawingPanelKind> {
-    matches!(action, GuiDrawingSheetAction::NewSheet { .. }).then_some(DrawingPanelKind::Sheet)
 }

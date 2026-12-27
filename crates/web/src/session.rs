@@ -78,8 +78,10 @@ impl WebSession {
     fn from_runtime(runtime: ViewportRuntime, mut viewport: Viewport) -> Result<Self, String> {
         let theme = WebTheme::Dark;
         viewport.set_background(theme.viewport_background())?;
+        let workspace = Workspace::new(MemoryDocumentFiles::default());
         Ok(Self {
-            workspace: Workspace::new(MemoryDocumentFiles::default()),
+            status_message: workspace.startup_status(),
+            workspace,
             guids: WebGuidSource(0),
             runtime,
             viewport,
@@ -91,7 +93,6 @@ impl WebSession {
             cached_features: Vec::new(),
             visible_bodies: 0,
             next_part_index: 1,
-            status_message: "Ready".into(),
         })
     }
 

@@ -93,6 +93,8 @@ pub struct GuiDrawingDocument {
     pub sheets: Vec<GuiDrawingSheetRecipe>,
     pub active_sheet: usize,
     pub model_reference: String,
+    /// The names of the sheet formats, in the order of the drawing.
+    pub sheet_formats: Vec<String>,
 }
 
 impl Default for GuiDrawingDocument {
@@ -107,6 +109,7 @@ impl GuiDrawingDocument {
             sheets: vec![GuiDrawingSheetRecipe::a3_landscape("Sheet:1")],
             active_sheet: 0,
             model_reference: String::new(),
+            sheet_formats: Vec::new(),
         }
     }
 

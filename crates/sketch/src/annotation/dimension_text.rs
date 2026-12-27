@@ -147,9 +147,10 @@ impl DimensionReading<'_> {
         )
     }
 
-    /// The sign tells the user that the value comes from a calculation.
+    /// The sign tells the user that the value follows another parameter. A calculation with
+    /// numbers only, such as `2 mm * 6 ul`, follows nothing.
     fn with_formula_sign(&self, text: String) -> String {
-        if self.has_drivers || has_operator(self.expression) {
+        if self.has_drivers {
             return format!("fx:{text}");
         }
         text
@@ -261,14 +262,4 @@ fn without_end_zeros(number: String) -> String {
         .trim_end_matches('0')
         .trim_end_matches('.')
         .to_owned()
-}
-
-/// A sign at the start and the minus of an exponent are parts of a number.
-fn has_operator(expression: &str) -> bool {
-    let body = expression.trim().trim_start_matches(['+', '-']);
-    let mut before = None;
-    body.chars().any(|now| {
-        let exponent = matches!(before.replace(now), Some('e' | 'E'));
-        matches!(now, '*' | '/' | '^' | '(') || (matches!(now, '+' | '-') && !exponent)
-    })
 }

@@ -89,8 +89,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let paths = self
             .workspace
             .documents()
-            .values()
-            .filter_map(|it| it.path());
+            .iter()
+            .filter(|(id, _)| !self.workspace.is_background_document(**id))
+            .filter_map(|(_, document)| document.path());
         let open: BTreeSet<_> = paths.map(|it| it.to_string_lossy().into_owned()).collect();
         if open == self.frame.recent.open {
             return;

@@ -2,6 +2,7 @@
 //! Document tabs black-box Cucumber steps (part 4 of 10) (#4307).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -32,18 +33,10 @@ fn when_home_and_previews_right_click_home(world: &mut BddWorld) {
 
 #[then("the context menu offers Close Tabs and Close All")]
 fn then_home_and_previews_home_menu(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Close", "Menu"],
-        "then_home_and_previews_home_menu",
-    );
+    expect::text_shown(world, &["Close Tabs", "Close All"]);
 }
 
 #[then("its context menu offers Close Tabs and Close All")]
 fn then_home_and_previews_home_menu_2(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Close", "Menu"],
-        "then_home_and_previews_home_menu_2",
-    );
+    expect::text_shown(world, &["Close Tabs", "Close All"]);
 }

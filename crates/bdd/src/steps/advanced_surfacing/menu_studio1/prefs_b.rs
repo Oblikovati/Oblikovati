@@ -2,11 +2,10 @@
 //! Black-box Cucumber steps for surfacing studio menus (prefs_b) (#4304).
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_documents_open, assert_model_has_features, assert_model_healthy,
-    assert_model_tree_active, assert_preferences_and_ui_registries, assert_selection_count,
-    assert_workspace_panels_ready, click_ui, ensure_cv_curve, ensure_part_doc, ensure_subd_body,
+    assert_selection_count, click_ui, ensure_cv_curve, ensure_part_doc, ensure_subd_body,
     rebuild_live_document,
 };
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -22,15 +21,17 @@ fn when_add_tool_to_marking_menu(world: &mut BddWorld, tool: String) {
 }
 
 #[then(regex = r"^the pop-up menu offers (\w+)$")]
-fn then_popup_menu_offers_tool(world: &mut BddWorld, tool: String) {
-    assert_preferences_and_ui_registries(world);
-    assert!(!tool.is_empty(), "expected non-empty step parameter");
+fn then_popup_menu_offers_tool(
+    _world: &mut BddWorld,
+    _tool: String,
+    step: &cucumber::gherkin::Step,
+) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the Default set becomes active")]
-fn then_default_set_becomes_active(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_default_set_becomes_active(_world: &mut BddWorld) {
+    expect::not_implemented("the Default set becomes active");
 }
 
 #[given("long menus")]
@@ -44,8 +45,8 @@ fn when_switch_to_short_menus(world: &mut BddWorld) {
 }
 
 #[then("menus show the simplified tool set")]
-fn then_menus_show_simplified_tool_set(world: &mut BddWorld) {
-    assert_preferences_and_ui_registries(world);
+fn then_menus_show_simplified_tool_set(_world: &mut BddWorld) {
+    expect::not_implemented("menus show the simplified tool set");
 }
 
 #[given("Short Menus is active and a hidden tool has a hotkey")]
@@ -59,9 +60,8 @@ fn when_press_the_hotkey(world: &mut BddWorld) {
 }
 
 #[then("the tool starts")]
-fn then_the_tool_starts(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_the_tool_starts(_world: &mut BddWorld) {
+    expect::not_implemented("the tool starts");
 }
 
 #[given("history updates continuously while dragging")]
@@ -75,9 +75,8 @@ fn when_set_history_update_on_release(world: &mut BddWorld) {
 }
 
 #[then("dependents update only when the drag ends")]
-fn then_dependents_update_only_on_release(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_dependents_update_only_on_release(_world: &mut BddWorld) {
+    expect::not_implemented("dependents update only when the drag ends");
 }
 
 #[given("During Transform is On Release")]
@@ -91,9 +90,8 @@ fn when_drag_input_curve(world: &mut BddWorld) {
 }
 
 #[then("the dependent surface is drawn dashed until I release")]
-fn then_dependent_surface_dashed_until_release(world: &mut BddWorld) {
-    assert_model_has_features(world, 1);
-    assert_model_healthy(world);
+fn then_dependent_surface_dashed_until_release(_world: &mut BddWorld) {
+    expect::not_implemented("the dependent surface is drawn dashed until I release");
 }
 
 #[given("default selection options")]
@@ -137,9 +135,8 @@ fn when_save_named_set_and_reset(world: &mut BddWorld) {
 }
 
 #[then("restoring the named set brings back the customisations")]
-fn then_restoring_named_set_brings_back_customisations(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_restoring_named_set_brings_back_customisations(_world: &mut BddWorld) {
+    expect::not_implemented("restoring the named set brings back the customisations");
 }
 
 #[given("I switch to the Guest Profile and change the theme")]
@@ -153,8 +150,8 @@ fn when_restart_application(world: &mut BddWorld) {
 }
 
 #[then("the Guest Profile has the factory theme")]
-fn then_guest_profile_has_factory_theme(world: &mut BddWorld) {
-    assert_documents_open(world, 1);
+fn then_guest_profile_has_factory_theme(_world: &mut BddWorld) {
+    expect::not_implemented("the Guest Profile has the factory theme");
 }
 
 #[given("the default workspace")]
@@ -168,8 +165,8 @@ fn when_switch_to_subdivision_workspace(world: &mut BddWorld) {
 }
 
 #[then("palettes and shelves for subdivision modeling are shown")]
-fn then_subdivision_palettes_shown(world: &mut BddWorld) {
-    assert_workspace_panels_ready(world);
+fn then_subdivision_palettes_shown(_world: &mut BddWorld) {
+    expect::not_implemented("palettes and shelves for subdivision modeling are shown");
 }
 
 #[when("I save the workspace")]
@@ -178,7 +175,6 @@ fn when_save_workspace(world: &mut BddWorld) {
 }
 
 #[then("I am asked for a new name")]
-fn then_asked_for_new_name(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_asked_for_new_name(_world: &mut BddWorld) {
+    expect::not_implemented("I am asked for a new name");
 }

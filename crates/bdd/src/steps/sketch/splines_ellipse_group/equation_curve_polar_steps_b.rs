@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch Equation curve steps (polar_steps part b, #4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -16,13 +17,13 @@ fn enter_const_angle_90(world: &mut BddWorld) {
 }
 
 #[then("acceptance is disabled and a warning is visible")]
-fn verify_const_angle_warning(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn verify_const_angle_warning(_world: &mut BddWorld) {
+    expect::not_implemented("acceptance is disabled and a warning is visible");
 }
 
 #[then("the incomplete 90* expression is red")]
-fn verify_90_star_red(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn verify_90_star_red(_world: &mut BddWorld) {
+    expect::not_implemented("the incomplete 90* expression is red");
 }
 
 #[when("the user append t")]
@@ -31,8 +32,8 @@ fn append_t(world: &mut BddWorld) {
 }
 
 #[then("acceptance is enabled and the round preview is shown")]
-fn verify_round_preview_enabled(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn verify_round_preview_enabled(_world: &mut BddWorld) {
+    expect::not_implemented("acceptance is enabled and the round preview is shown");
 }
 
 #[when("the user open its mini-toolbar options dropdown")]
@@ -42,12 +43,12 @@ fn open_options_dropdown(world: &mut BddWorld) {
 
 #[then("Pin Mini-Toolbar Position and Auto Fade are listed")]
 fn verify_options_listed(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["Pin Mini-Toolbar Position", "Auto Fade"]);
 }
 
 #[then("both the options menu and creation panel close and Ready returns")]
-fn verify_escape_closed_panel(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn verify_escape_closed_panel(_world: &mut BddWorld) {
+    expect::not_implemented("both the options menu and creation panel close and Ready returns");
 }
 
 #[given("the user opens Equation Curve and chooses Parametric and Polar with t bounds 0 to 1")]
@@ -71,18 +72,18 @@ fn hover_apply(world: &mut BddWorld) {
 }
 
 #[then("its tooltip says Apply")]
-fn verify_apply_tooltip(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn verify_apply_tooltip(_world: &mut BddWorld) {
+    expect::not_implemented("its tooltip says Apply");
 }
 
 #[then("the segment is committed and the panel stays open")]
-fn verify_applied_stays_open(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn verify_applied_stays_open(_world: &mut BddWorld) {
+    expect::not_implemented("the segment is committed and the panel stays open");
 }
 
 #[then("both expressions reset to zero with acceptance disabled")]
-fn verify_reset_disabled(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn verify_reset_disabled(_world: &mut BddWorld) {
+    expect::not_implemented("both expressions reset to zero with acceptance disabled");
 }
 
 #[when("the user cancel that reset panel")]
@@ -93,8 +94,8 @@ fn cancel_panel(world: &mut BddWorld) {
 }
 
 #[then("Ready returns and the applied segment is retained")]
-fn verify_ready_applied_retained(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn verify_ready_applied_retained(_world: &mut BddWorld) {
+    expect::not_implemented("Ready returns and the applied segment is retained");
 }
 
 #[given(
@@ -121,8 +122,10 @@ fn click_polygon_d37_annotation(world: &mut BddWorld) {
 }
 
 #[then("d37 is inserted into the radius equation and the dimension is highlighted")]
-fn verify_d37_inserted(world: &mut BddWorld) {
-    common::verify_dimensions_queried(world);
+fn verify_d37_inserted(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "d37 is inserted into the radius equation and the dimension is highlighted",
+    );
 }
 
 #[when("the user tab to the angle equation and enter t")]
@@ -131,6 +134,6 @@ fn tab_angle_enter_t(world: &mut BddWorld) {
 }
 
 #[then("Ready returns and the previous accepted geometry remains visible")]
-fn verify_ready_prev_geometry(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn verify_ready_prev_geometry(_world: &mut BddWorld) {
+    expect::not_implemented("Ready returns and the previous accepted geometry remains visible");
 }

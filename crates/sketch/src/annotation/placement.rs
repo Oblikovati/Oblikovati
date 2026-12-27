@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! A label position for a dimension that the user did not place.
 
-use super::anchors::{between, circular, on_entity, point_at, toward};
+use super::anchors::{between, circular, line_ends, on_entity, point_at, toward};
+use super::dimension_line::sector;
 use crate::sketch::{
     DistanceMeasure, PlanarConstraint, Sketch2D, SketchConstraintId, SketchEntityId,
 };
@@ -32,7 +33,9 @@ pub(super) fn default_position(sketch: &Sketch2D, id: SketchConstraintId) -> Opt
         | R::Diameter { curve, .. }
         | R::ArcLength { arc: curve, .. }
         | R::ArcSweep { arc: curve, .. } => outside_round(sketch, *curve),
-        R::Angle { lines, .. } => middle_of(sketch, *lines),
+        R::Angle {
+            lines, supplement, ..
+        } => in_angle(sketch, *lines, *supplement),
         R::ThreePointAngle { points, .. } | R::PointAngle { points, .. } => {
             middle_of(sketch, *points)
         }
@@ -61,6 +64,32 @@ fn beside([a, b]: [Point; 2], measure: DistanceMeasure) -> Option<Point> {
 
 fn middle_of(sketch: &Sketch2D, [a, b]: [SketchEntityId; 2]) -> Option<Point> {
     Some(between([on_curve(sketch, a)?, on_curve(sketch, b)?], 0.5))
+}
+
+/// The label is between the two directions of the measured angle. The place between the lines can
+/// be in the sector of the supplement, where the arc would show a different angle (#4430).
+fn in_angle(sketch: &Sketch2D, lines: [SketchEntityId; 2], supplement: bool) -> Option<Point> {
+    let middle = middle_of(sketch, lines)?;
+    let [first, second] = [line_ends(sketch, lines[0])?, line_ends(sketch, lines[1])?];
+    let Some(place) = sector(first, second, middle) else {
+        return Some(middle);
+    };
+    if (place.signs[0] * place.signs[1] < 0.0) == supplement {
+        return Some(middle);
+    }
+    let [u, v] = place.directions;
+    let half = between(first, 0.5);
+    let arm = [half[0] - place.corner[0], half[1] - place.corner[1]];
+    let side = if arm[0] * u[0] + arm[1] * u[1] < 0.0 {
+        -1.0
+    } else {
+        1.0
+    };
+    let other = if supplement { -side } else { side };
+    let way = [side * u[0] + other * v[0], side * u[1] + other * v[1]];
+    let [x, y] = toward([0.0; 2], way)?;
+    let reach = arm[0].hypot(arm[1]).max(place.reach);
+    Some([place.corner[0] + x * reach, place.corner[1] + y * reach])
 }
 
 fn outside_round(sketch: &Sketch2D, curve: SketchEntityId) -> Option<Point> {

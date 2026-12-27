@@ -1,11 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Extrusion property editing, enter preference, preview visibility, and focus steps (#4305).
 
+use super::extrude_ops::{FIRST, one_solid, reopen};
 use crate::{
-    steps::part::shared::{
-        assert_model_healthy, assert_panel_closed, assert_valid_solid_body, assert_widget_disabled,
-        assert_widget_visible, click_part_widget, double_click_part_widget, ensure_live_solid_box,
-        open_part_fixture, open_part_panel, verify_live_viewport,
+    steps::{
+        expect,
+        part::{
+            panel, preview_view,
+            shared::{
+                assert_panel_closed, assert_widget_disabled, click_part_widget,
+                ensure_live_solid_box, open_part_fixture, open_part_panel,
+            },
+        },
     },
     world::BddWorld,
 };
@@ -16,15 +22,16 @@ use cucumber::{given, then, when};
 )]
 fn given_open_part(world: &mut BddWorld) {
     open_part_fixture(world, "fixtures/cad/extrusion/extrusion-rect-20mm.opd");
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    expect::browser_rows(world, &[FIRST], true);
+    one_solid(world, 24.0);
 }
 
 #[given(
     "a copy of `fixtures/cad/extrusion/extrusion-rect-20mm.opd` is open with Edit Feature active for Extrusion1"
 )]
 fn given_start_published_edit(world: &mut BddWorld) {
-    open_part_fixture(world, "fixtures/cad/extrusion/extrusion-rect-20mm.opd");
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    given_open_part(world);
+    reopen(world, FIRST);
 }
 
 #[given("Edit Feature is open for the captured solid extrusion")]
@@ -35,18 +42,20 @@ fn given_start_pinned_edit(world: &mut BddWorld) {
 
 #[when("the user double-clicks Extrusion1 in the model browser")]
 fn when_double_click_feature(world: &mut BddWorld) {
-    double_click_part_widget(world, "Extrude");
+    reopen(world, FIRST);
 }
 
 #[then("the Extrusion panel restores 1 Profile from 1 Sketch Plane")]
 fn then_input_restored(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+    panel::field_holds(world, "Profiles", "1");
+    panel::field_holds(world, "Extent", "Distance");
+    panel::field_holds(world, "Distance", "20 mm");
 }
 
 #[then("Distance A is 20 mm and a body name is displayed")]
 fn then_output_restored(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+    panel::field_holds(world, "Distance", "20 mm");
+    expect::field_value(world, "Body Name", "Solid1");
 }
 
 #[then("Match Shape is visible and disabled")]
@@ -61,12 +70,14 @@ fn then_fixed_shape_and_taper(world: &mut BddWorld) {
 
 #[then("a 20 mm viewport preview appears")]
 fn then_depth_preview(world: &mut BddWorld) {
-    verify_live_viewport(world, "then-depth-preview");
+    preview_view::shown_on_a_side(world);
+    panel::field_holds(world, "Distance", "20 mm");
 }
 
 #[then("the panel closes and the committed solid remains unchanged")]
 fn then_solid_is_unchanged(world: &mut BddWorld) {
-    assert_panel_closed(world, "Extrude");
+    expect::dialog_open(world, false);
+    one_solid(world, 24.0);
 }
 
 #[given(
@@ -90,8 +101,8 @@ fn then_confirm_extrusion_on_enter(world: &mut BddWorld) {
 }
 
 #[then("the value is applied to the preview and Properties remains open")]
-fn then_retain_extrude_preview_on_enter(world: &mut BddWorld) {
-    verify_live_viewport(world, "then-retain-extrude-preview-on-enter");
+fn then_retain_extrude_preview_on_enter(_world: &mut BddWorld) {
+    expect::not_implemented("the value is applied to the preview and Properties remains open");
 }
 
 #[given("a valid feature is being edited and its Properties breadcrumb offers preview visibility")]
@@ -116,8 +127,8 @@ fn when_show_preview(world: &mut BddWorld) {
 }
 
 #[then("it returns using the same definition")]
-fn then_assert_preview(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_assert_preview(_world: &mut BddWorld) {
+    expect::not_implemented("it returns using the same definition");
 }
 
 #[given("a feature Properties panel stays open while values are edited")]
@@ -137,8 +148,8 @@ fn when_tab_to_second_distance(world: &mut BddWorld) {
 }
 
 #[then("focus advances to the next available field in reading order")]
-fn then_second_distance_has_focus(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_second_distance_has_focus(_world: &mut BddWorld) {
+    expect::not_implemented("focus advances to the next available field in reading order");
 }
 
 #[when("the user presses Shift+Tab")]
@@ -147,11 +158,11 @@ fn when_tab_back_to_first_distance(world: &mut BddWorld) {
 }
 
 #[then("focus returns to the original field")]
-fn then_first_distance_has_focus(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_first_distance_has_focus(_world: &mut BddWorld) {
+    expect::not_implemented("focus returns to the original field");
 }
 
 #[then("no feature has been committed")]
-fn then_draft_stays_uncommitted(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_draft_stays_uncommitted(_world: &mut BddWorld) {
+    expect::not_implemented("no feature has been committed");
 }

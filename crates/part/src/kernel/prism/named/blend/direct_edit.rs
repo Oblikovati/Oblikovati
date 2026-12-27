@@ -11,8 +11,8 @@ use martensite_tktopalgo::brep_builder_api::{BRepBuilderAPIGTransform, BRepBuild
 const SCALE_EPSILON: f64 = 1e-12;
 const LINEAR_EPSILON: f64 = 1e-12;
 const ANGLE_EPSILON: f64 = 1e-12;
-/// No kernel operation moves one face and extends its neighbours (#4308).
-const FACE_EDIT_EXPECTED: &str = "an edit of the whole body, or a delete of faces as the only step";
+const FACE_EDIT_EXPECTED: &str =
+    "an edit of the whole body, a move of flat faces, or a delete of faces as the only step";
 
 impl NamedSolid {
     /// Apply ordered Direct Edit operations to a detached current solid (#3918).
@@ -59,8 +59,8 @@ pub(super) fn build_direct_edit(
     let mut tracked: Vec<Shape> = originals.iter().map(|(_, s)| s.clone()).collect();
 
     for op in &resolved.operations {
-        require_whole_body(op)?;
-        (shape, tracked) = apply_operation(&shape, &tracked, op)?;
+        let faces = selected_shapes(op, &originals, &tracked)?;
+        (shape, tracked) = apply_operation(&shape, &tracked, (op, &faces))?;
     }
     crate::kernel::checked_shape::require_geometry(&shape, "direct edit result")
         .map_err(|cause| cause.to_string())?;
@@ -83,25 +83,33 @@ pub(super) fn build_direct_edit(
     Ok(input.into_candidate(history, document, shape, records, achieved))
 }
 
-fn require_whole_body(op: &DirectEditOperationKind) -> Result<(), String> {
-    let faces = match op {
-        DirectEditOperationKind::Move { faces, .. }
-        | DirectEditOperationKind::Rotate { faces, .. } => faces.len(),
-        _ => 0,
-    };
-    if faces == 0 {
-        return Ok(());
-    }
+/// The present shapes of the faces that a move selects. An empty list selects the whole body.
+fn selected_shapes(
+    op: &DirectEditOperationKind,
+    originals: &[(Vec<u8>, Shape)],
+    tracked: &[Shape],
+) -> Result<Vec<Shape>, String> {
     let mode = op.mode().label();
-    Err(format!(
-        "direct edit {mode} of {faces} faces: expected {FACE_EDIT_EXPECTED}"
-    ))
+    let faces = match op {
+        DirectEditOperationKind::Move { faces, .. } => faces,
+        DirectEditOperationKind::Rotate { faces, .. } if !faces.is_empty() => {
+            let subject = format!("direct edit {mode} of {} faces", faces.len());
+            return Err(format!("{subject}: expected {FACE_EDIT_EXPECTED}"));
+        }
+        _ => return Ok(Vec::new()),
+    };
+    let shapes = faces.iter().map(|key| {
+        let at = originals.iter().position(|(name, _)| name == key);
+        let shape = at.map(|index| tracked[index].clone());
+        shape.ok_or_else(|| format!("direct edit {mode}: expected faces that the body has now"))
+    });
+    shapes.collect()
 }
 
 fn apply_operation(
     shape: &Shape,
     tracked: &[Shape],
-    op: &DirectEditOperationKind,
+    (op, faces): (&DirectEditOperationKind, &[Shape]),
 ) -> Result<(Shape, Vec<Shape>), String> {
     match op {
         DirectEditOperationKind::Scale {
@@ -123,6 +131,9 @@ fn apply_operation(
         DirectEditOperationKind::Move { translation, .. } => {
             if translation.iter().all(|c| c.abs() <= LINEAR_EPSILON) {
                 return Ok((shape.clone(), tracked.to_vec()));
+            }
+            if !faces.is_empty() {
+                return super::face_offset::move_flat_faces(shape, tracked, faces, *translation);
             }
             let trsf = Transform3::translation(*translation);
             apply_rigid_transform(shape, tracked, trsf, false)

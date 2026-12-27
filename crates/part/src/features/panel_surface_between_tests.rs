@@ -2,7 +2,7 @@
 //! The offset, bridge, and fill panels use the surfaces that the user selects (#4308).
 use super::{
     PartFeatureKind as Kind,
-    args_fixture::{Fixture, chosen, fixture, selected, typed},
+    test_args_fixture::{Fixture, chosen, fixture, selected, typed},
 };
 use crate::{
     feature::{

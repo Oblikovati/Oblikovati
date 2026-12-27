@@ -73,7 +73,7 @@ fn build_box_and_cylinder_with_datums(host: &dyn Caller) {
     call(
         host,
         METHOD_SKETCH_ADD_ENTITY,
-        json!({"sketchIndex": sk_cyl, "kind": "circle", "points": [[5.0, 5.0]], "radius": "6 mm"}),
+        json!({"sketchIndex": sk_cyl, "kind": "circle", "points": [[0.5, 0.5]], "radius": "6 mm"}),
     );
     call(
         host,
@@ -196,11 +196,11 @@ fn sketch_shapes_rectangle_polyline_splines_ellipse_and_single_point_polygon() {
 
     for payload in [
         json!({"sketchIndex": sid, "kind": "polygon", "points": [[0.0, 0.0]], "radius": "12 mm", "sides": 6}),
-        json!({"sketchIndex": sid, "kind": "rectangle", "variant": "twoPoint", "points": [[0.0, 0.0], [15.0, 10.0]]}),
-        json!({"sketchIndex": sid, "kind": "polyline", "closed": true, "points": [[0.0, 0.0], [8.0, 0.0], [4.0, 6.0]]}),
-        json!({"sketchIndex": sid, "kind": "spline", "points": [[0.0, 0.0], [3.0, 4.0], [7.0, 1.0]]}),
-        json!({"sketchIndex": sid, "kind": "controlSpline", "points": [[0.0, 0.0], [2.0, 5.0], [6.0, 5.0], [8.0, 0.0]]}),
-        json!({"sketchIndex": sid, "kind": "ellipse", "points": [[1.0, 2.0]], "majorRadius": "14 mm", "minorRadius": "7 mm", "axis": [0.6, 0.8]}),
+        json!({"sketchIndex": sid, "kind": "rectangle", "variant": "twoPoint", "points": [[0.0, 0.0], [1.5, 1.0]]}),
+        json!({"sketchIndex": sid, "kind": "polyline", "closed": true, "points": [[0.0, 0.0], [0.8, 0.0], [0.4, 0.6]]}),
+        json!({"sketchIndex": sid, "kind": "spline", "points": [[0.0, 0.0], [0.3, 0.4], [0.7, 0.1]]}),
+        json!({"sketchIndex": sid, "kind": "controlSpline", "points": [[0.0, 0.0], [0.2, 0.5], [0.6, 0.5], [0.8, 0.0]]}),
+        json!({"sketchIndex": sid, "kind": "ellipse", "points": [[0.1, 0.2]], "majorRadius": "14 mm", "minorRadius": "7 mm", "axis": [0.6, 0.8]}),
     ] {
         let res = call(&host, METHOD_SKETCH_ADD_ENTITY, payload);
         assert!(res["entityId"].as_u64().unwrap() > 0);
@@ -337,13 +337,13 @@ fn run_drawing_add_sheet_commit(ws: &mut Workspace<MemoryDocumentFiles>, guids: 
     let sheets = &session.document().recipe().sheets;
     let added = sheets.iter().find(|s| s.name == "DetailSheet").unwrap();
     assert_eq!(added.paper_spelling().unwrap()[1], "portrait");
-    refuse_drawing_command_without_a_commit_route(ws);
+    refuse_drawing_command_without_its_value(ws);
 }
 
 /// "Committed" without an edit was a false result, so the commit must fail.
-fn refuse_drawing_command_without_a_commit_route(ws: &mut Workspace<MemoryDocumentFiles>) {
+fn refuse_drawing_command_without_its_value(ws: &mut Workspace<MemoryDocumentFiles>) {
     ws.start_command_in_repl("Drawing.SetModelReference", ToolLaunchMode::Create)
         .unwrap();
     let error = ws.commit_active_tool(false).unwrap_err().to_string();
-    assert!(error.contains("Drawing.SetModelReference"), "{error}");
+    assert!(error.contains("the file of a part"), "{error}");
 }

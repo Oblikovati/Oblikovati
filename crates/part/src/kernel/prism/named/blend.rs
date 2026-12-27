@@ -18,6 +18,7 @@ mod draft_fallback_geom;
 mod extend_surface;
 mod extend_surface_geom;
 pub(super) mod extrusion_boolean;
+mod face_offset;
 mod fillet_topology;
 mod fillet_v2;
 pub(super) mod finish;

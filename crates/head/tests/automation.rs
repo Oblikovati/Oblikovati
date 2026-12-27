@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! A client of `--automation-listen` on the real window.
+mod assembly_picks;
+mod graphics;
+mod panels;
+mod pictures;
+
 use crate::{app_command::desktop_command, compiler::WorkflowCompiler};
 use serde_json::{Value, json};
 use std::{
@@ -11,9 +16,11 @@ use std::{
 };
 
 /// The running application; it stops with the test.
-struct Window {
+pub(crate) struct Window {
     process: Child,
-    lines: BufReader<TcpStream>,
+    pub(crate) lines: BufReader<TcpStream>,
+    /// The events that came before the answer of a call.
+    events: Vec<Value>,
     _profile: tempfile::TempDir,
 }
 
@@ -25,7 +32,7 @@ impl Drop for Window {
 }
 
 impl Window {
-    fn open() -> Self {
+    pub(crate) fn open() -> Self {
         Self::with_addins(Path::new("/absent-add-ins"))
     }
 
@@ -34,6 +41,8 @@ impl Window {
         let mut process = desktop_command(profile.path())
             .args(["--automation-listen", "127.0.0.1:0"])
             .env("OBK_ADDINS_DIR", directory)
+            // The answer of the update server would change the status line between two pictures.
+            .env("OBLIKOVATI_DISABLE_AUTO_UPDATE", "1")
             .stdout(Stdio::piped())
             .spawn()
             .unwrap();
@@ -45,20 +54,29 @@ impl Window {
         Self {
             process,
             lines,
+            events: Vec::new(),
             _profile: profile,
         }
     }
 
-    fn call(&mut self, method: &str, params: Value) -> Result<Value, String> {
+    pub(crate) fn call(&mut self, method: &str, params: Value) -> Result<Value, String> {
         let request = json!({"id": 7, "method": method, "params": params});
         writeln!(self.lines.get_mut(), "{request}").unwrap();
-        let mut line = String::new();
-        self.lines.read_line(&mut line).unwrap();
-        let mut reply: Value = serde_json::from_str(&line).unwrap();
+        let mut reply = self.next_line();
+        while !reply["event"].is_null() {
+            self.events.push(reply["event"].take());
+            reply = self.next_line();
+        }
         match reply["error"].as_str() {
             Some(cause) => Err(cause.to_owned()),
             None => Ok(reply["ok"].take()),
         }
+    }
+
+    fn next_line(&mut self) -> Value {
+        let mut line = String::new();
+        self.lines.read_line(&mut line).unwrap();
+        serde_json::from_str(&line).unwrap()
     }
 }
 
@@ -81,6 +99,63 @@ fn a_program_captures_each_change_of_the_window() {
     let reply = reply.unwrap();
     assert!(reply["error"].is_null(), "{reply}");
     assert_ne!(std::fs::read(empty).unwrap(), std::fs::read(block).unwrap());
+}
+
+/// The pixels of one capture of the real window.
+pub(crate) fn capture(window: &mut Window, path: &Path) -> Vec<u8> {
+    let ask = json!({"path": path});
+    window.call("viewport.capture", ask).unwrap();
+    let file = std::fs::File::open(path).unwrap();
+    let mut picture = png::Decoder::new(std::io::BufReader::new(file))
+        .read_info()
+        .unwrap();
+    let mut bytes = vec![0; picture.output_buffer_size().unwrap()];
+    let size = picture.next_frame(&mut bytes).unwrap().buffer_size();
+    bytes.truncate(size);
+    bytes
+}
+
+/// Each display mode, light, and shadow of the API changes the picture (#4423).
+#[test]
+fn the_window_shows_the_display_modes_and_the_shadows() {
+    let folder = tempfile::tempdir().unwrap();
+    let target = std::env::var_os("OBK_LOOK_CAPTURE").map(std::path::PathBuf::from);
+    let folder = target.as_deref().unwrap_or(folder.path());
+    let mut window = Window::open();
+    let part = json!({"type": "part", "name": "Look"});
+    window.call("documents.create", part).unwrap();
+    for (min, max) in [([-5, -5, -1], [5, 5, 0]), ([-1, -1, 2], [1, 1, 4])] {
+        let block = json!({"kind": "block", "min": min, "max": max});
+        let handle = window.call("brep.createPrimitive", block).unwrap()["handle"].take();
+        let base = json!({"kind": "nonParametricBaseFeature", "args": {"bodyHandle": handle}});
+        window.call("features.add", base).unwrap();
+    }
+    let view = json!({"eye": [14, -16, 18], "target": [0, 0, 1], "up": [0, 0, 1], "fov": 0.7});
+    window.call("view.setCamera", view).unwrap();
+    let modes = window.call("view.listDisplayModes", json!({})).unwrap();
+    let mut pictures = Vec::new();
+    for mode in modes["modes"].as_array().unwrap() {
+        let set = json!({"mode": mode["mode"]});
+        window.call("view.setDisplayMode", set).unwrap();
+        let name = mode["name"].as_str().unwrap().replace(' ', "_");
+        capture(&mut window, &folder.join("settle.png"));
+        pictures.push((
+            name.clone(),
+            capture(&mut window, &folder.join(name + ".png")),
+        ));
+    }
+    let sun = json!({"name": "Sun"});
+    window.call("lighting.setStyle", sun).unwrap();
+    capture(&mut window, &folder.join("settle.png"));
+    pictures.push(("Sun".into(), capture(&mut window, &folder.join("Sun.png"))));
+    for (at, (name, picture)) in pictures.iter().enumerate() {
+        let same = pictures[..at].iter().find(|(_, other)| other == picture);
+        assert!(
+            same.is_none(),
+            "{name} looks like {:?}",
+            same.map(|it| &it.0)
+        );
+    }
 }
 
 const ADDIN: &str = "typed-rust-fixture";
@@ -115,6 +190,8 @@ fn a_client_controls_a_native_addin() {
     std::fs::copy(library, selected.join("workflow.so")).unwrap();
     let mut window = Window::with_addins(&selected);
     wait_until_active(&mut window);
+    // A client that connects before the end of the startup hears it too.
+    window.events.clear();
 
     let this = || json!({"id": ADDIN});
     let ask = json!({"id": ADDIN, "method": "report"});
@@ -124,14 +201,35 @@ fn a_client_controls_a_native_addin() {
         "{report}"
     );
 
+    hear_a_command(&mut window);
+
+    let source = format!(
+        r#"
+        local reply = oblikovati.call("addins.callAutomation", {{id = "{ADDIN}", method = "parameter"}})
+        print(reply.result ~= nil)
+        "#
+    );
+    let program = window.call("scripts.run", json!({"source": source}));
+    let program = program.unwrap();
+    assert_eq!(program["output"], "true\n", "{program}");
+
+    let ask = json!({"id": ADDIN, "method": "window"});
+    window.call("addins.callAutomation", ask).unwrap();
+    assert_eq!(windows_of(&mut window), ["own"]);
     assert_eq!(
         window.call("addins.deactivate", this()).unwrap()["ok"],
         true
     );
+    let told =
+        |activated: bool| json!({"type": "addins.changed", "id": ADDIN, "activated": activated});
+    assert_eq!(window.events.pop(), Some(told(false)));
+    let left = windows_of(&mut window);
+    assert_eq!(left, [""; 0], "the window goes away with its add-in");
     assert_eq!(fixture(&mut window).unwrap()["activated"], false);
     std::fs::remove_file(&saved).unwrap();
     assert_eq!(window.call("addins.activate", this()).unwrap()["ok"], true);
     assert!(saved.is_file(), "the activation runs the add-in again");
+    assert_eq!(window.events.pop(), Some(told(true)));
 
     let demand = json!({"id": ADDIN, "loadBehavior": 1});
     window.call("addins.setLoadBehavior", demand).unwrap();
@@ -139,21 +237,55 @@ fn a_client_controls_a_native_addin() {
     refuse_wrong_controls(&mut window);
 }
 
+fn windows_of(window: &mut Window) -> Vec<String> {
+    let listed = window.call("dockableWindows.list", json!({})).unwrap();
+    let windows = listed["windows"].as_array().cloned().unwrap_or_default();
+    let ids = windows
+        .iter()
+        .map(|one| one["id"].as_str().unwrap().to_owned());
+    ids.collect()
+}
+
+/// An add-in does its work when its command starts, thus it must get the event (#4387).
+fn hear_a_command(window: &mut Window) {
+    let command = json!({"id": "Acme.Hole", "displayName": "Acme Hole", "enabled": true});
+    window.call("commands.create", command).unwrap();
+    let run = json!({"id": "Acme.Hole"});
+    window.call("commands.execute", run).unwrap();
+    let limit = Instant::now() + STARTUP_LIMIT;
+    let started = json!({"type": "command.started", "command": "Acme.Hole"});
+    loop {
+        let ask = json!({"id": ADDIN, "method": "events"});
+        let heard = window.call("addins.callAutomation", ask).unwrap();
+        let heard = heard["result"].as_array().unwrap().clone();
+        if heard.contains(&started) {
+            return;
+        }
+        assert!(Instant::now() < limit, "no {started} in {heard:?}");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
 fn refuse_wrong_controls(window: &mut Window) {
     let absent = window
         .call("addins.activate", json!({"id": "absent"}))
         .unwrap_err();
+    assert_eq!(
+        window.events,
+        [json!(null); 0],
+        "a failed start has no event"
+    );
     assert!(absent.contains("absent"), "{absent}");
     let wrong = json!({"id": ADDIN, "loadBehavior": 99});
     let wrong = window.call("addins.setLoadBehavior", wrong).unwrap_err();
     assert!(wrong.contains("99"), "{wrong}");
-    let source = format!("oblikovati.call('addins.deactivate', {{id = '{ADDIN}'}})");
-    let nested = window
-        .call("scripts.run", json!({"source": source}))
-        .unwrap();
-    let nested = nested["error"].as_str().unwrap();
-    assert!(
-        nested.contains("cannot wait for an add-in control"),
-        "{nested}"
+    // A program sees the state after its own control, not the state at its start.
+    let source = format!(
+        r#"
+        oblikovati.call("addins.deactivate", {{id = "{ADDIN}"}})
+        print(oblikovati.call("addins.get", {{id = "{ADDIN}"}}).activated)
+        "#
     );
+    let program = window.call("scripts.run", json!({"source": source}));
+    assert_eq!(program.unwrap()["output"], "false\n");
 }

@@ -12,11 +12,11 @@ use oblikovati_gui::{GuiBrowserChoice, GuiShellAction, PropertyPanelEvent};
 use oblikovati_workspace::MemoryDocumentFiles;
 use serde_json::{Value, json};
 
-type Runtime = DesktopRuntime<MemoryDocumentFiles>;
+pub(super) type Runtime = DesktopRuntime<MemoryDocumentFiles>;
 
 /// Look down on two boxes of 2 by 1 by 0.5 cm: one from (0, 0), and one that is moved and
 /// turned by 90 degrees about Z, thus it covers x 2.5..3.5 and y 0..2.
-fn runtime_over_two_boxes() -> Runtime {
+pub(super) fn runtime_over_two_boxes() -> Runtime {
     let mut rt = Runtime::new(MemoryDocumentFiles::default(), "0.171.0").unwrap();
     author_extruded_part(&mut rt, "Box", "5 mm");
     let part = rt.workspace().active_document_id().unwrap().raw();
@@ -42,8 +42,8 @@ fn runtime_over_two_boxes() -> Runtime {
     rt
 }
 
-const FIRST: [f64; 2] = [1.0, 0.5];
-const SECOND: [f64; 2] = [3.0, 1.5];
+pub(super) const FIRST: [f64; 2] = [1.0, 0.5];
+pub(super) const SECOND: [f64; 2] = [3.0, 1.5];
 
 fn open(rt: &mut Runtime, command: &str) {
     rt.start_command(command).unwrap();
@@ -54,94 +54,13 @@ fn items(rt: &Runtime, field: &str) -> Vec<String> {
     rt.assembly_viewport.items(field).to_vec()
 }
 
-fn placed(rt: &mut Runtime) -> Vec<Value> {
+pub(super) fn placed(rt: &mut Runtime) -> Vec<Value> {
     let reply = call_wire(rt, METHOD_ASSEMBLY_OCCURRENCES, json!({}));
     reply["occurrences"].as_array().unwrap().clone()
 }
 
-fn position(row: &Value) -> [f64; 3] {
+pub(super) fn position(row: &Value) -> [f64; 3] {
     [3, 7, 11].map(|cell| row["transform"][cell].as_f64().unwrap())
-}
-
-fn change(rt: &mut Runtime, field: &str, value: PanelValue) {
-    let field_id = field.to_owned();
-    rt.handle_property_panel_event(&PropertyPanelEvent::FieldChanged { field_id, value });
-}
-
-#[test]
-fn a_copy_takes_each_component_that_the_user_clicks() {
-    let _lease = crate::test_context::acquire();
-    let mut rt = runtime_over_two_boxes();
-    open(&mut rt, "Assembly.Copy");
-    click_at(&mut rt, [1.0, 3.0]);
-    assert!(items(&rt, "components").is_empty());
-    let status = rt.status_message();
-    assert!(status.contains("no component"), "{status}");
-    click_at(&mut rt, FIRST);
-    click_at(&mut rt, SECOND);
-    assert_eq!(items(&rt, "components"), ["occurrence/1", "occurrence/2"]);
-    let lines = rt.take_work_overlay().expect("an outline").lines;
-    assert_eq!(lines.len(), 24, "each box has 12 edges");
-    click_at(&mut rt, FIRST);
-    assert_eq!(
-        items(&rt, "components"),
-        ["occurrence/2"],
-        "a second click removes"
-    );
-    click_at(&mut rt, FIRST);
-    rt.commit_assembly_panel(false).expect("copied");
-    assert_eq!(placed(&mut rt).len(), 4);
-}
-
-#[test]
-fn a_constraint_takes_the_faces_at_the_cursor_of_two_components() {
-    let _lease = crate::test_context::acquire();
-    let mut rt = runtime_over_two_boxes();
-    open(&mut rt, "Assembly.Constraint");
-    click_at(&mut rt, FIRST);
-    click_at(&mut rt, SECOND);
-    let (first, second) = (items(&rt, "first_ref"), items(&rt, "second_ref"));
-    assert!(first[0].starts_with("occurrence/1/face:"), "{first:?}");
-    assert!(second[0].starts_with("occurrence/2/face:"), "{second:?}");
-    rt.commit_assembly_panel(false).expect("constrained");
-    let list = call_wire(&mut rt, METHOD_ASSEMBLY_CONSTRAINTS_LIST, json!({}));
-    let mate = &list["constraints"][0];
-    let key = first[0].split_once("face:").unwrap().1;
-    assert_eq!(
-        (&mate["a"]["occurrence"], &mate["a"]["entity"]),
-        (&json!(1), &json!(key))
-    );
-    assert_eq!(mate["b"]["occurrence"], json!(2));
-}
-
-#[test]
-fn a_mirror_uses_the_plane_of_the_clicked_face() {
-    let _lease = crate::test_context::acquire();
-    let mut rt = runtime_over_two_boxes();
-    open(&mut rt, "Assembly.Mirror");
-    click_at(&mut rt, SECOND);
-    // The first field has its component; the user goes to the plane.
-    let field_id = "mirror_plane".to_owned();
-    let kind = oblikovati_command_core::SelectorKind::WorkPlane;
-    rt.handle_property_panel_event(&PropertyPanelEvent::SelectorActivated { field_id, kind });
-    click_at(&mut rt, FIRST);
-    rt.commit_assembly_panel(false).expect("mirrored");
-    let rows = placed(&mut rt);
-    // The top face is at z = 0.5, thus the origin of the copy goes from 0 to 1.
-    assert_eq!(position(&rows[2]), [3.5, 0.0, 1.0]);
-}
-
-#[test]
-fn a_free_move_adds_to_the_position_and_keeps_the_rotation() {
-    let _lease = crate::test_context::acquire();
-    let mut rt = runtime_over_two_boxes();
-    open(&mut rt, "Assembly.FreeMove");
-    click_at(&mut rt, SECOND);
-    change(&mut rt, "dy", PanelValue::Expression("10 mm".into()));
-    rt.commit_assembly_panel(false).expect("moved");
-    let rows = placed(&mut rt);
-    assert_eq!(position(&rows[1]), [3.5, 1.0, 0.0]);
-    assert_eq!(rows[1]["transform"][4], json!(1.0));
 }
 
 #[test]
@@ -183,7 +102,8 @@ fn control_click_selects_components_for_the_next_command() {
         .fold(0.0, f64::max);
     assert_eq!(far, 3.5, "the outline is at the placed component");
     open(&mut rt, "Assembly.Copy");
-    assert_eq!(items(&rt, "components").len(), 2);
+    let window = rt.build_frame_commands().copy_window.expect("window");
+    assert_eq!(window.components.len(), 2);
 }
 
 #[test]
@@ -196,6 +116,12 @@ fn a_browser_row_and_a_click_select_the_same_component() {
     let choice = GuiBrowserChoice::Occurrence(path.clone());
     rt.handle_shell_action(&GuiShellAction::BrowserChoice { document, choice });
     assert_eq!(rt.selected_model_items(), ["occurrence/2"]);
+    // An add-in reads the same selection (#4378).
+    let told = call_wire(&mut rt, METHOD_MODEL_SELECTION, json!({}));
+    assert_eq!(
+        (&told["count"], &told["refs"]),
+        (&json!(1), &json!(["occurrence/2"]))
+    );
     let browser = rt.build_frame_commands().browser.expect("browser");
     assert_eq!(browser.selected_occurrence, Some(path));
 }
@@ -207,51 +133,9 @@ fn a_hidden_component_is_not_drawn_and_not_selected() {
     let hide = json!({"id": 1, "visible": false});
     call_wire(&mut rt, METHOD_ASSEMBLY_SET_VISIBLE, hide);
     frame(&mut rt);
-    open(&mut rt, "Assembly.Copy");
+    open(&mut rt, "Assembly.FreeRotate");
     click_at(&mut rt, FIRST);
-    assert!(items(&rt, "components").is_empty());
+    assert!(items(&rt, "occurrence").is_empty());
     click_at(&mut rt, SECOND);
-    assert_eq!(items(&rt, "components"), ["occurrence/2"]);
-}
-
-#[test]
-fn an_insert_takes_edges_and_drops_the_faces_of_another_type() {
-    let _lease = crate::test_context::acquire();
-    let mut rt = runtime_over_two_boxes();
-    open(&mut rt, "Assembly.Constraint");
-    click_at(&mut rt, FIRST);
-    assert!(items(&rt, "first_ref")[0].contains("/face:"));
-    change(&mut rt, "type", PanelValue::Choice("Insert".into()));
-    assert!(items(&rt, "first_ref").is_empty());
-    click_at(&mut rt, FIRST);
-    let status = rt.status_message();
-    assert!(status.contains("no edge"), "{status}");
-    click_at(&mut rt, [1.0, 0.0]);
-    click_at(&mut rt, [3.0, 2.0]);
-    let (first, second) = (items(&rt, "first_ref"), items(&rt, "second_ref"));
-    assert!(first[0].starts_with("occurrence/1/edge:"), "{first:?}");
-    assert!(second[0].starts_with("occurrence/2/edge:"), "{second:?}");
-}
-
-/// A third box covers the edge of the first one at y = 0, and it is nearer to the eye.
-#[test]
-fn a_component_in_front_covers_the_edges_behind_it() {
-    let _lease = crate::test_context::acquire();
-    let mut rt = runtime_over_two_boxes();
-    let above = [
-        1., 0., 0., 0., 0., 1., 0., -0.5, 0., 0., 1., 2., 0., 0., 0., 1.,
-    ];
-    let args = json!({"document": 1, "name": "Box:3", "transform": above});
-    call_wire(&mut rt, METHOD_ASSEMBLY_PLACE, args);
-    frame(&mut rt);
-    open(&mut rt, "Assembly.Constraint");
-    change(&mut rt, "type", PanelValue::Choice("Insert".into()));
-    click_at(&mut rt, [1.0, 0.0]);
-    assert!(
-        items(&rt, "first_ref").is_empty(),
-        "the edge is not visible"
-    );
-    click_at(&mut rt, [1.0, -0.5]);
-    let front = items(&rt, "first_ref");
-    assert!(front[0].starts_with("occurrence/3/edge:"), "{front:?}");
+    assert_eq!(items(&rt, "occurrence"), ["occurrence/2"]);
 }

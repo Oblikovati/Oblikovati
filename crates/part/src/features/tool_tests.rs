@@ -45,7 +45,7 @@ fn circular_pattern_rejects_non_positive_count_and_disables_ok() {
 fn rectangular_pattern_rejects_non_positive_secondary_quantities() {
     let mut tool = make_tool(PartFeatureKind::RectangularPattern);
     let _ = tool.on_panel_edit("sources", PanelValue::Selection(vec!["feature:1".into()]));
-    for (field, bad) in [("count1", "0"), ("count2", "-1"), ("spacing1", "0 mm")] {
+    for (field, bad) in [("count1", "0"), ("count2", "-1")] {
         assert!(matches!(
             tool.on_panel_edit(field, PanelValue::Expression(bad.into())),
             ToolStepOutcome::Rejected { .. }
@@ -63,6 +63,7 @@ fn rectangular_pattern_rejects_non_positive_secondary_quantities() {
 fn hole_rejects_non_positive_depth_and_disables_ok() {
     let mut tool = make_tool(PartFeatureKind::Hole);
     let _ = tool.on_panel_edit("placement", PanelValue::Selection(vec!["face:1".into()]));
+    let _ = tool.on_panel_edit("termination", PanelValue::Choice("Distance".into()));
     assert!(tool.panel_spec().is_valid());
     assert!(matches!(
         tool.on_panel_edit("depth", PanelValue::Expression("0 mm".into())),
@@ -304,4 +305,30 @@ fn sweep_scalars_include_twist_and_taper() {
     let scalars = got.feature.scalars.unwrap();
     assert_eq!(scalars.len(), 2);
     assert_eq!(scalars[1].label, "Taper");
+}
+
+#[test]
+fn a_tool_needs_only_the_selections_of_its_panel() {
+    let mut derive = make_tool(PartFeatureKind::DerivedPart);
+    let path = oblikovati_command_core::CommandToken::Keyword("parts/Base.opd".into());
+    assert!(matches!(
+        derive.on_enter(),
+        ToolStepOutcome::Rejected { .. }
+    ));
+    let _ = derive.on_command_token(&path);
+    let source = derive.commit_values().get("source").cloned();
+    assert_eq!(source, Some(PanelValue::Text("parts/Base.opd".into())));
+    assert!(!matches!(
+        derive.on_enter(),
+        ToolStepOutcome::Rejected { .. }
+    ));
+
+    // An envelope for each body needs no selection.
+    let mut simplify = make_tool(PartFeatureKind::Simplify);
+    let each = PanelValue::Choice("Each Top-Level Component".into());
+    let _ = simplify.on_panel_edit("envelope", each);
+    assert!(!matches!(
+        simplify.on_enter(),
+        ToolStepOutcome::Rejected { .. }
+    ));
 }

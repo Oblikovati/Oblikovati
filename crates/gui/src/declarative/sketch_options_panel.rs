@@ -12,7 +12,7 @@ use oblikovati_command_core::{
     PanelControlSpec, PanelSection, PropertyPanelSpec, SketchApplicationOptions,
 };
 
-type Switch<Settings> = (&'static str, &'static str, fn(&mut Settings) -> &mut bool);
+pub(super) type Switch<Settings> = (&'static str, &'static str, fn(&mut Settings) -> &mut bool);
 
 /// The identity and the label of a number field, and the setting that it edits.
 type Field<Number> = (
@@ -49,13 +49,23 @@ const APPLICATION_SWITCHES: [Switch<SketchApplicationOptions>; 7] = [
     ),
 ];
 
-const DOCUMENT_SWITCHES: [Switch<SketchSettings>; 2] = [
+const DOCUMENT_SWITCHES: [Switch<SketchSettings>; 4] = [
+    (
+        "edit_when_created",
+        "Edit Dimension When Created",
+        |settings| &mut settings.edit_dimensions_when_created,
+    ),
     ("infer_constraints", "Infer Constraints", |settings| {
         &mut settings.infer_constraints
     }),
     ("persist_constraints", "Persist Constraints", |settings| {
         &mut settings.persist_inferred_constraints
     }),
+    (
+        "constraints_on_creation",
+        "Display Constraints on Creation",
+        |settings| &mut settings.display_constraints_on_creation,
+    ),
 ];
 
 /// The grid steps of the document, in centimeters. The document always has them, thus the panel
@@ -104,13 +114,37 @@ pub fn sketch_options_sections(
     let controls = switches(&APPLICATION_SWITCHES, options);
     let application = section("sketch_application", "Sketch", controls);
     let document = document.map(|settings| {
-        let mut controls = switches(&DOCUMENT_SWITCHES, settings);
-        controls.extend(numbers(&STEPS, settings));
-        controls.extend(numbers(&COUNTS, settings));
-        controls.push(over_constrained_choice(settings.over_constrained_behavior));
+        let controls = document_sketch_controls(settings);
         section("sketch_document", "Active Document", controls)
     });
     std::iter::once(application).chain(document).collect()
+}
+
+/// The sketch settings that the document keeps in its file.
+pub(super) fn document_sketch_controls(settings: &SketchSettings) -> Vec<PanelControlSpec> {
+    let mut controls = vec![over_constrained_choice(settings.over_constrained_behavior)];
+    controls.extend(switches(&DOCUMENT_SWITCHES, settings));
+    controls.extend(numbers(&STEPS, settings));
+    controls.extend(numbers(&COUNTS, settings));
+    controls
+}
+
+/// Take the value of one control; a control of a different setting changes nothing.
+pub(super) fn read_document_sketch_control(
+    control: &PanelControlSpec,
+    settings: &mut SketchSettings,
+) -> Result<(), String> {
+    match control {
+        PanelControlSpec::Toggle { id, checked, .. } => {
+            set_switch(&DOCUMENT_SWITCHES, settings, id, *checked);
+        }
+        PanelControlSpec::TextInput { id, value, .. } => read_grid(settings, id, value)?,
+        PanelControlSpec::EnumChoice { id, selected, .. } if id == OVER_CONSTRAINED => {
+            settings.over_constrained_behavior = over_constrained_behavior(selected)?;
+        }
+        _ => {}
+    }
+    Ok(())
 }
 
 /// The options after the edits of the user in `panel`. An option without a control keeps its value.
@@ -129,32 +163,18 @@ pub fn read_sketch_options(
     (mut options, mut document): (SketchApplicationOptions, Option<SketchSettings>),
 ) -> Result<(SketchApplicationOptions, Option<SketchSettings>), String> {
     for control in panel.sections.iter().flat_map(|section| &section.controls) {
-        match control {
-            PanelControlSpec::Toggle { id, checked, .. } => {
-                set_switch(&APPLICATION_SWITCHES, &mut options, id, *checked);
-                if let Some(settings) = document.as_mut() {
-                    set_switch(&DOCUMENT_SWITCHES, settings, id, *checked);
-                }
-            }
-            PanelControlSpec::TextInput { id, value, .. } => {
-                if let Some(settings) = document.as_mut() {
-                    read_grid(settings, id, value)?;
-                }
-            }
-            PanelControlSpec::EnumChoice { id, selected, .. } if id == OVER_CONSTRAINED => {
-                let chosen = over_constrained_behavior(selected)?;
-                if let Some(settings) = document.as_mut() {
-                    settings.over_constrained_behavior = chosen;
-                }
-            }
-            _ => {}
+        if let PanelControlSpec::Toggle { id, checked, .. } = control {
+            set_switch(&APPLICATION_SWITCHES, &mut options, id, *checked);
+        }
+        if let Some(settings) = document.as_mut() {
+            read_document_sketch_control(control, settings)?;
         }
     }
     options.validate()?;
     Ok((options, document))
 }
 
-fn switches<Settings: Clone>(
+pub(super) fn switches<Settings: Clone>(
     table: &[Switch<Settings>],
     settings: &Settings,
 ) -> Vec<PanelControlSpec> {
@@ -170,7 +190,7 @@ fn switches<Settings: Clone>(
     rows.collect()
 }
 
-fn set_switch<Settings>(
+pub(super) fn set_switch<Settings>(
     table: &[Switch<Settings>],
     settings: &mut Settings,
     id: &str,
@@ -234,7 +254,7 @@ fn over_constrained_behavior(label: &str) -> Result<OverConstrainedDimensionBeha
     })
 }
 
-fn section(id: &str, title: &str, controls: Vec<PanelControlSpec>) -> PanelSection {
+pub(super) fn section(id: &str, title: &str, controls: Vec<PanelControlSpec>) -> PanelSection {
     PanelSection {
         id: id.into(),
         title: title.into(),

@@ -11,10 +11,8 @@ const MAX_SUBDIV_DEPTH: u32 = 8;
 
 /// Offset a 2D B-spline along its left normal by `signed_dist` using Martensite
 /// `Geom2dOffsetCurve` and adaptive chordal subdivision within `resolution.display.chordal`.
-#[allow(clippy::too_many_arguments)]
 pub(super) fn offset_spline_segments(
-    parent: ProfileCurveId,
-    role: ThinCurveRole,
+    (parent, role): (ProfileCurveId, ThinCurveRole),
     degree: u32,
     poles: &[[f64; 2]],
     weights: Option<&[f64]>,

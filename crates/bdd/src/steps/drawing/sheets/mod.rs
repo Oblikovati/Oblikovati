@@ -4,6 +4,9 @@
 mod edit_steps;
 mod steps;
 
+use crate::steps::drawing::{
+    drawn_text::label_names, panel_fields::choose_option, state_polling::poll_state,
+};
 use crate::{
     steps::drawing::helpers::{
         activate_sheet_wire, add_sheet_wire, assert_widget_absent, click_widget_live,
@@ -35,8 +38,7 @@ pub(super) fn open_edit_sheet_for_active(world: &mut BddWorld) {
 }
 
 pub(super) fn select_edit_sheet_size(world: &mut BddWorld, size_label: &str) {
-    let _ = click_widget_live(world, "Size");
-    let _ = click_widget_live(world, size_label);
+    choose_option(world, "Size", size_label);
 }
 
 pub(super) fn confirm_edit_sheet_dialog(world: &mut BddWorld) {
@@ -70,4 +72,15 @@ pub(super) fn set_title_block_location_wire(world: &mut BddWorld, location: &str
         })
         .expect("drawing.setTitleBlock should succeed");
     refresh_drawing_state(world);
+}
+
+/// Wait until the drawn sheet shows this text in a line of its title block.
+pub(super) fn wait_for_title_text(world: &BddWorld, text: &str) {
+    let read = |world: &BddWorld| label_names(&world.query_widgets().unwrap_or_default());
+    let has_text = |labels: &Vec<String>| labels.iter().any(|label| label.contains(text));
+    let labels = poll_state(world, read, has_text);
+    assert!(
+        has_text(&labels),
+        "title block: expected {text:?}, got {labels:?}"
+    );
 }

@@ -1,0 +1,237 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The checks of Sketch Doctor on the graph that the curve ends make.
+
+use super::{
+    Finding, Problem,
+    contacts::{Contacts, contacts, distance},
+    curves::{CurveEnd, ProfileCurve, profile_curves},
+};
+use crate::{
+    sketch::{OwnedSketchGeometry, PlanarConstraint, Sketch2D, SketchEntityId},
+    tolerances::GEOMETRIC_COINCIDENCE_TOL,
+};
+use oblikovati_foundation::DomainError;
+use std::collections::{BTreeMap, BTreeSet};
+
+// tol:geometric — two ends nearer than this (cm) look joined to the user, who sees no gap.
+const LOOKS_JOINED: f64 = 1.0e-4;
+
+pub(super) fn examine_all(sketch: &Sketch2D) -> Result<Vec<Finding>, DomainError> {
+    let (curves, invalid) = profile_curves(sketch);
+    let contacts = contacts(&curves)?;
+    let joints = Joints::of(sketch, &curves);
+    let mut findings = open_loops(&curves, &joints, &contacts);
+    findings.extend(crossed_loops(&curves, &joints, &contacts));
+    let overlaps = contacts.overlaps.iter().map(|pair| Finding {
+        problem: Problem::OverlappingCurves,
+        entities: pair.map(|curve| curves[curve].id).to_vec(),
+    });
+    findings.extend(overlaps);
+    findings.extend(missing_coincident(&curves, &joints));
+    findings.extend(redundant_points(sketch));
+    let invalid = invalid.into_iter().map(|curve| Finding {
+        problem: Problem::InvalidCurve,
+        entities: vec![curve],
+    });
+    findings.extend(invalid);
+    Ok(findings)
+}
+
+/// Items in groups; two items are in one group when a chain of joins connects them.
+struct Groups(Vec<usize>);
+
+impl Groups {
+    fn new(count: usize) -> Self {
+        Self((0..count).collect())
+    }
+
+    fn of(&self, mut item: usize) -> usize {
+        while self.0[item] != item {
+            item = self.0[item];
+        }
+        item
+    }
+
+    /// The group keeps its lowest number, thus the result does not depend on the order of joins.
+    fn join(&mut self, a: usize, b: usize) {
+        let (a, b) = (self.of(a), self.of(b));
+        self.0[a.max(b)] = a.min(b);
+    }
+}
+
+/// How the ends of the curves are joined.
+struct Joints {
+    /// Each end as (curve, end of that curve).
+    ends: Vec<(usize, usize)>,
+    places: Vec<[f64; 2]>,
+    /// Ends that have one point, or points with a coincident constraint.
+    constrained: Groups,
+    /// Also the ends that are at one position.
+    joined: Groups,
+}
+
+impl Joints {
+    fn of(sketch: &Sketch2D, curves: &[ProfileCurve]) -> Self {
+        let mut ends = Vec::new();
+        for (curve, item) in curves.iter().enumerate() {
+            ends.extend((0..item.ends.len()).map(|end| (curve, end)));
+        }
+        let end = |&(curve, end): &(usize, usize)| curves[curve].ends[end];
+        let places: Vec<[f64; 2]> = ends.iter().map(|item| end(item).at).collect();
+        let points: Vec<CurveEnd> = ends.iter().map(end).collect();
+        let constrained = constrained_ends(sketch, &points);
+        let mut joined = Groups(constrained.0.clone());
+        for [a, b] in near_pairs(&places, GEOMETRIC_COINCIDENCE_TOL) {
+            joined.join(a, b);
+        }
+        Self {
+            ends,
+            places,
+            constrained,
+            joined,
+        }
+    }
+
+    /// The loops and the open chains; each curve has the number of its chain.
+    fn chains(&self, curves: usize) -> Groups {
+        let mut chains = Groups::new(curves);
+        for (end, (curve, _)) in self.ends.iter().enumerate() {
+            chains.join(*curve, self.ends[self.joined.of(end)].0);
+        }
+        chains
+    }
+}
+
+fn constrained_ends(sketch: &Sketch2D, ends: &[CurveEnd]) -> Groups {
+    // The points between two ends also carry the relation: end, point, and other end.
+    let mut numbers: BTreeMap<SketchEntityId, usize> = BTreeMap::new();
+    let mut groups = Groups::new(ends.len());
+    for (number, end) in ends.iter().enumerate() {
+        if let Some(point) = end.point {
+            let first = *numbers.entry(point).or_insert(number);
+            groups.join(first, number);
+        }
+    }
+    for constraint in sketch.constraints() {
+        let PlanarConstraint::Coincident { points } = constraint.relation else {
+            continue;
+        };
+        let [a, b] = points.map(|point| {
+            let next = groups.0.len();
+            let number = *numbers.entry(point).or_insert(next);
+            if number == next {
+                groups.0.push(next);
+            }
+            number
+        });
+        groups.join(a, b);
+    }
+    groups
+}
+
+/// All pairs of positions that are not farther apart than `reach`, without a full comparison.
+fn near_pairs(places: &[[f64; 2]], reach: f64) -> Vec<[usize; 2]> {
+    let mut order: Vec<usize> = (0..places.len()).collect();
+    order.sort_by(|a, b| places[*a][0].total_cmp(&places[*b][0]).then(a.cmp(b)));
+    let mut pairs = Vec::new();
+    for (place, &a) in order.iter().enumerate() {
+        let near = order[place + 1..].iter();
+        for &b in near.take_while(|b| places[**b][0] - places[a][0] <= reach) {
+            if distance(places[a], places[b]) <= reach {
+                pairs.push([a.min(b), a.max(b)]);
+            }
+        }
+    }
+    pairs.sort_unstable();
+    pairs
+}
+
+/// A chain is open when one of its ends meets no other curve.
+fn open_loops(curves: &[ProfileCurve], joints: &Joints, contacts: &Contacts) -> Vec<Finding> {
+    let mut members: BTreeMap<usize, usize> = BTreeMap::new();
+    for end in 0..joints.ends.len() {
+        *members.entry(joints.joined.of(end)).or_default() += 1;
+    }
+    let chains = joints.chains(curves.len());
+    let free = joints.ends.iter().enumerate().filter(|(end, place)| {
+        members[&joints.joined.of(*end)] == 1 && !contacts.ends_on_curves.contains(place)
+    });
+    let open: BTreeSet<usize> = free.map(|(_, (curve, _))| chains.of(*curve)).collect();
+    let finding = |chain: usize| {
+        let curves = curves.iter().enumerate();
+        let members = curves.filter(|(curve, _)| chains.of(*curve) == chain);
+        Finding {
+            problem: Problem::OpenLoop,
+            entities: members.map(|(_, curve)| curve.id).collect(),
+        }
+    };
+    open.into_iter().map(finding).collect()
+}
+
+/// Two curves of one chain that cross; separate loops can cross and still give valid profiles.
+fn crossed_loops(curves: &[ProfileCurve], joints: &Joints, contacts: &Contacts) -> Vec<Finding> {
+    let chains = joints.chains(curves.len());
+    let mut crossed: BTreeMap<usize, BTreeSet<usize>> = BTreeMap::new();
+    for [a, b] in &contacts.crossings {
+        if chains.of(*a) == chains.of(*b) {
+            crossed.entry(chains.of(*a)).or_default().extend([*a, *b]);
+        }
+    }
+    for curve in &contacts.self_crossings {
+        crossed.entry(chains.of(*curve)).or_default().insert(*curve);
+    }
+    let findings = crossed.into_values().map(|members| Finding {
+        problem: Problem::SelfIntersectingLoop,
+        entities: members.into_iter().map(|curve| curves[curve].id).collect(),
+    });
+    findings.collect()
+}
+
+/// Ends of two curves that look joined, but that a drag would pull apart.
+fn missing_coincident(curves: &[ProfileCurve], joints: &Joints) -> Vec<Finding> {
+    let mut findings = Vec::new();
+    let mut reported = BTreeSet::new();
+    for [a, b] in near_pairs(&joints.places, LOOKS_JOINED) {
+        let groups = [a, b].map(|end| joints.constrained.of(end));
+        let owners = [a, b].map(|end| joints.ends[end].0);
+        let has_points = [a, b].iter().all(|end| {
+            let (curve, end) = joints.ends[*end];
+            curves[curve].ends[end].point.is_some()
+        });
+        if groups[0] == groups[1] || owners[0] == owners[1] || !has_points {
+            continue;
+        }
+        if reported.insert([groups[0].min(groups[1]), groups[0].max(groups[1])]) {
+            findings.push(Finding {
+                problem: Problem::MissingCoincident,
+                entities: owners.map(|curve| curves[curve].id).to_vec(),
+            });
+        }
+    }
+    findings
+}
+
+/// Sketch points that no curve uses and that are at one position.
+fn redundant_points(sketch: &Sketch2D) -> Vec<Finding> {
+    let index = sketch.read_index();
+    let shapes = || {
+        index
+            .entity_ids()
+            .iter()
+            .filter_map(|id| index.entity(*id).ok())
+    };
+    let curves = shapes().filter(|shape| !matches!(shape, OwnedSketchGeometry::Point(_)));
+    let used: BTreeSet<SketchEntityId> = curves.flat_map(OwnedSketchGeometry::points).collect();
+    let free = shapes().filter_map(|shape| match shape {
+        OwnedSketchGeometry::Point(point) if !used.contains(&point.id) => Some(point),
+        _ => None,
+    });
+    let free: Vec<_> = free.collect();
+    let places: Vec<[f64; 2]> = free.iter().map(|point| point.position).collect();
+    let pairs = near_pairs(&places, GEOMETRIC_COINCIDENCE_TOL).into_iter();
+    let finding = pairs.map(|pair| Finding {
+        problem: Problem::RedundantPoints,
+        entities: pair.map(|point| free[point].id).to_vec(),
+    });
+    finding.collect()
+}

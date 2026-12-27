@@ -127,3 +127,69 @@ fn excludes_tests_prefixed_files_and_test_suffix_dirs_while_keeping_production_f
         "expected 70/100 without test inflation, got: {err}"
     );
 }
+
+/// The files that `#[cfg(test)] mod name;` (with or without `#[path = "..."]`) lines of `source` name.
+fn test_module_files(path: &Path, source: &str) -> Vec<std::path::PathBuf> {
+    let parent = path.parent().unwrap();
+    let folder = match path.file_stem().and_then(|stem| stem.to_str()) {
+        Some("mod" | "lib" | "main") => parent.to_owned(),
+        _ => path.with_extension(""),
+    };
+    let mut found = Vec::new();
+    for after in source.split("#[cfg(test)]\n").skip(1) {
+        let mut custom_path = None;
+        let mut module_line = None;
+        for line in after.lines().map(str::trim) {
+            if let Some(rest) = line.strip_prefix("#[path") {
+                if let Some(quoted) = rest.split('"').nth(1) {
+                    custom_path = Some(parent.join(quoted));
+                }
+            } else if !line.starts_with("#[") {
+                module_line = Some(line);
+                break;
+            }
+        }
+        let Some(module) = module_line.and_then(|line| line.strip_suffix(';')) else {
+            continue;
+        };
+        if let Some(file) = custom_path {
+            found.push(file);
+        } else if let Some(name) = module.rsplit_once("mod ").map(|it| it.1) {
+            found.push(folder.join(format!("{name}.rs")));
+        }
+    }
+    found.retain(|file| file.is_file());
+    found
+}
+
+/// A test helper that the filter does not know counts as covered production code (#4308).
+#[test]
+fn each_test_module_of_the_workspace_is_a_test_source() {
+    let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../crates");
+    let mut open = vec![crates.clone()];
+    let (mut checked, mut unknown) = (0, Vec::new());
+    while let Some(folder) = open.pop() {
+        for entry in std::fs::read_dir(&folder).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() && !path.ends_with("bdd") && !path.ends_with("target") {
+                open.push(path);
+            } else if path.extension().is_some_and(|kind| kind == "rs") {
+                let files = test_module_files(&path, &std::fs::read_to_string(&path).unwrap());
+                checked += files.len();
+                unknown.extend(
+                    files
+                        .into_iter()
+                        .filter(|file| !is_test_source(&crates, file)),
+                );
+            }
+        }
+    }
+    assert!(
+        checked > 50,
+        "expected the test modules of the crates, got {checked}"
+    );
+    assert!(
+        unknown.is_empty(),
+        "expected test_*.rs or *_tests.rs, got {unknown:?}"
+    );
+}

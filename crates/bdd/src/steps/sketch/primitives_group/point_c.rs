@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch `point` (point_c) Cucumber steps (#4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -18,7 +19,7 @@ fn reopen_menu(world: &mut BddWorld) {
 
 #[then("Center Point is checked")]
 fn is_checked(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+    expect::widget_checked(world, &["Center Point"], true);
 }
 
 #[given("no geometry is selected and Center Point is enabled in Format")]
@@ -28,7 +29,7 @@ fn format_on(world: &mut BddWorld) {
 
 #[then("the prompt is Select center point")]
 fn prompt_center(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::status(world, &["Select center point"]);
 }
 
 #[when("I click empty canvas and press Escape")]
@@ -38,13 +39,13 @@ fn click_and_escape(world: &mut BddWorld) {
 }
 
 #[then("a center point remains at that location")]
-fn center_remains(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn center_remains(_world: &mut BddWorld) {
+    expect::not_implemented("a center point remains at that location");
 }
 
 #[then("existing regular points retain their dot-style type")]
-fn regular_retained(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn regular_retained(_world: &mut BddWorld) {
+    expect::not_implemented("existing regular points retain their dot-style type");
 }
 
 #[when("the user clicks the same sketch location twice and presses Escape")]
@@ -54,8 +55,8 @@ fn click_twice(world: &mut BddWorld) {
 }
 
 #[then("no validation dialog appears")]
-fn no_dialog(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn no_dialog(_world: &mut BddWorld) {
+    expect::not_implemented("no validation dialog appears");
 }
 
 #[when("the user open Select Other at the overlapping location and expand its candidate list")]
@@ -64,8 +65,8 @@ fn open_select_other(world: &mut BddWorld) {
 }
 
 #[then("the list contains two point candidates")]
-fn two_candidates(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn two_candidates(_world: &mut BddWorld) {
+    expect::not_implemented("the list contains two point candidates");
 }
 
 #[when("the user expand the Create panel")]
@@ -75,5 +76,5 @@ fn expand_create_for_point(world: &mut BddWorld) {
 
 #[then("Precise Input is available")]
 fn precise_input_available_for_point(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+    expect::widget_enabled(world, &["Precise Input"], true);
 }

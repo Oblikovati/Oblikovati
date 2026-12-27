@@ -8,6 +8,7 @@ mod copy_ellipse_b;
 mod copy_helpers;
 mod copy_hourglass;
 mod copy_precise;
+mod done_button;
 mod move_cancel;
 mod move_close;
 mod move_ellipse_a;

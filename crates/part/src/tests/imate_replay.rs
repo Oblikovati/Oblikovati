@@ -114,6 +114,7 @@ fn build_block_history() -> (
             DatumLength::Constant(2.0),
         ],
         taper: None,
+        second_taper: None,
         reversed_normal: false,
         centered_normal: false,
         flip_side_to_cut: false,

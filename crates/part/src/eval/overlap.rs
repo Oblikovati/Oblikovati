@@ -2,7 +2,10 @@
 //! Common volume of the solid bodies of two placed parts, for assembly interference analysis.
 
 use super::evaluated::{EvaluatedPart, eval_err};
-use crate::kernel::overlap::{SolidOverlap, common_volume, placed};
+use crate::kernel::{
+    overlap::{SolidOverlap, common_volume, placed},
+    prism::named::bounds::shape_least_side,
+};
 use martensite_tkbrep::topods::Shape;
 use oblikovati_foundation::DomainError;
 
@@ -34,7 +37,32 @@ impl EvaluatedPart {
             .map_err(|cause| eval_err("solid_overlaps", cause))
     }
 
-    fn placed_solids(&self, pose: &[f64; 16]) -> Result<Vec<Shape>, DomainError> {
+    /// The shortest side (cm) of the boxes around the solid bodies, or none for a part without a
+    /// solid. A motion with steps of this length does not go through the part.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// use oblikovati_part::{PartDocument, PartEvaluationService};
+    /// let mut doc = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// let part = PartEvaluationService::new().evaluate(&mut doc).unwrap();
+    /// assert_eq!(part.least_solid_side().unwrap(), None);
+    /// ```
+    pub fn least_solid_side(&self) -> Result<Option<f64>, DomainError> {
+        let bodies = self.evaluation().ordered_bodies();
+        let mut least: Option<f64> = None;
+        for body in bodies.filter(|body| !body.is_surface()) {
+            let shape = body
+                .native_shape(self.scope(), self.document_guid())
+                .map_err(|cause| eval_err("least_solid_side body", cause))?;
+            let side =
+                shape_least_side(shape).map_err(|cause| eval_err("least_solid_side", cause))?;
+            least = Some(least.map_or(side, |other| other.min(side)));
+        }
+        Ok(least)
+    }
+
+    pub(super) fn placed_solids(&self, pose: &[f64; 16]) -> Result<Vec<Shape>, DomainError> {
         let bodies = self.evaluation().ordered_bodies();
         bodies
             .filter(|body| !body.is_surface())

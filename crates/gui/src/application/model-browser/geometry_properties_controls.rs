@@ -74,7 +74,9 @@ pub(super) fn parse_scale(text: &str) -> Option<f32> {
 }
 
 fn tall_list<'ui>(ui: &'ui Ui, label: &str, shown: &str) -> Option<imgui::ComboBoxToken<'ui>> {
-    ui.begin_combo_with_flags(label, shown, ComboBoxFlags::HEIGHT_LARGEST)
+    ui.drop_list(label, shown)
+        .flags(ComboBoxFlags::HEIGHT_LARGEST)
+        .open()
 }
 
 fn list_row(ui: &Ui, label: &str, selected: bool) -> bool {
@@ -144,8 +146,10 @@ pub(super) fn weight_row(ui: &Ui, editing: &mut Editing) {
     ui.set_next_item_width(CONTROL_WIDTH);
     let shown = weight_label(editing.style.weight);
     let mut opened_combo = false;
-    if let Some(_list) =
-        ui.begin_combo_with_flags("Line Weight", &shown, ComboBoxFlags::HEIGHT_LARGE)
+    if let Some(_list) = ui
+        .drop_list("Line Weight", &shown)
+        .flags(ComboBoxFlags::HEIGHT_LARGE)
+        .open()
     {
         opened_combo = true;
         weight_list_items(ui, editing);
@@ -171,7 +175,7 @@ pub(super) fn weight_row(ui: &Ui, editing: &mut Editing) {
             imgui::Condition::Always,
         );
     }
-    if let Some(_popup) = ui.begin_popup(WEIGHT_POPUP) {
+    if let Some(_popup) = ui.popup_menu(WEIGHT_POPUP) {
         let region = crate::widget_abi::scroll_region(ui, "##line-weight-scroll", [0., 360.]);
         if region.visible && weight_list_items(ui, editing) {
             ui.close_current_popup();
@@ -235,7 +239,7 @@ pub(super) fn scale_row(ui: &Ui, editing: &mut Editing) {
         ui.input_text("##line-scale", &mut varies)
             .read_only(true)
             .build();
-        crate::accessibility::record_input(ui, "Scale value", scaled);
+        crate::accessibility::record_input(ui, "Scale value", VARIES, scaled);
         return;
     }
     let invalid = editing.scale_checked && parse_scale(&editing.scale_text).is_none();
@@ -248,7 +252,7 @@ pub(super) fn scale_row(ui: &Ui, editing: &mut Editing) {
         .input_text("##line-scale", &mut editing.scale_text)
         .auto_select_all(true)
         .build();
-    crate::accessibility::record_input(ui, "Scale value", scaled);
+    crate::accessibility::record_input(ui, "Scale value", &editing.scale_text, scaled);
     if edited
         && editing.scale_checked
         && let Some(value) = parse_scale(&editing.scale_text)

@@ -2,12 +2,13 @@
 //! Black-box Cucumber steps for 2D Sketch Circular Pattern (part 6) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the count remains 4 ul")]
 fn count_remains_4(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_shown(world, &["count", "4 ul"]);
 }
 
 #[given(
@@ -33,8 +34,8 @@ fn suppress_lower_endpoint(world: &mut BddWorld) {
 }
 
 #[then("the selected occurrence has a dashed preview outline")]
-fn selected_occurrence_dashed(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn selected_occurrence_dashed(_world: &mut BddWorld) {
+    expect::not_implemented("the selected occurrence has a dashed preview outline");
 }
 
 #[when("the user click OK and press Ctrl+Z followed directly by Ctrl+Y")]
@@ -43,13 +44,13 @@ fn ok_then_undo_redo(world: &mut BddWorld) {
 }
 
 #[then("the lower endpoint occurrence has a retained dashed outline")]
-fn lower_endpoint_retained_dashed(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn lower_endpoint_retained_dashed(_world: &mut BddWorld) {
+    expect::not_implemented("the lower endpoint occurrence has a retained dashed outline");
 }
 
 #[then("count remains 5 ul and span remains 180 degrees")]
-fn count_5_span_180_remains(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn count_5_span_180_remains(_world: &mut BddWorld) {
+    expect::not_implemented("count remains 5 ul and span remains 180 degrees");
 }
 
 #[given(
@@ -75,8 +76,8 @@ fn click_dashed_occurrence(world: &mut BddWorld) {
 }
 
 #[then("its preview becomes continuous")]
-fn preview_becomes_continuous(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn preview_becomes_continuous(_world: &mut BddWorld) {
+    expect::not_implemented("its preview becomes continuous");
 }
 
 #[when("the user click OK and reopen Edit Pattern")]
@@ -85,8 +86,8 @@ fn ok_and_reopen(world: &mut BddWorld) {
 }
 
 #[then("the occurrence still has a continuous preview outline")]
-fn occurrence_still_continuous(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn occurrence_still_continuous(_world: &mut BddWorld) {
+    expect::not_implemented("the occurrence still has a continuous preview outline");
 }
 
 #[given(
@@ -117,13 +118,17 @@ fn expand_options_step(world: &mut BddWorld) {
 }
 
 #[then("the editor shows count 5 ul, angle 180 degrees, and Associative and Fitted checked")]
-fn editor_shows_5_180_assoc_fitted(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn editor_shows_5_180_assoc_fitted(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the editor shows count 5 ul, angle 180 degrees, and Associative and Fitted checked",
+    );
 }
 
 #[then("the preview shows the restored lower endpoint occurrence with a continuous circle outline")]
-fn preview_shows_restored_continuous(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn preview_shows_restored_continuous(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the preview shows the restored lower endpoint occurrence with a continuous circle outline",
+    );
 }
 
 #[given(

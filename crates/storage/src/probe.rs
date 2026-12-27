@@ -32,6 +32,20 @@ impl ProjectFileProbe for NativeProjectFileProbe {
     }
 }
 
+/// The regular files directly in `folder`, in the order of their names.
+///
+/// ```
+/// let missing = oblikovati_storage::files_in_folder("/no/such/folder".as_ref());
+/// assert_eq!(missing.unwrap_err().kind(), std::io::ErrorKind::NotFound);
+/// ```
+pub fn files_in_folder(folder: &Path) -> io::Result<Vec<PathBuf>> {
+    let entries: io::Result<Vec<_>> = std::fs::read_dir(folder)?.collect();
+    let paths = entries?.into_iter().map(|entry| entry.path());
+    let mut files: Vec<_> = paths.filter(|path| path.is_file()).collect();
+    files.sort();
+    Ok(files)
+}
+
 /// Invalid project configuration or an inaccessible candidate; neither is a missing reference.
 #[derive(Debug)]
 pub enum ProjectLookupError {

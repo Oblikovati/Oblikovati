@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch Equation curve steps (editing_steps part a, #4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -18,8 +19,8 @@ fn edit_max_bound_zero(world: &mut BddWorld) {
 }
 
 #[then("the minimum field is red and acceptance is disabled")]
-fn verify_min_red_disabled(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn verify_min_red_disabled(_world: &mut BddWorld) {
+    expect::not_implemented("the minimum field is red and acceptance is disabled");
 }
 
 #[when("the user cancel and reopen the definition")]
@@ -29,8 +30,8 @@ fn cancel_and_reopen(world: &mut BddWorld) {
 }
 
 #[then("radius 5 mm and bounds 0 deg to 360 deg are retained")]
-fn verify_radius_5_bounds_0_360(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn verify_radius_5_bounds_0_360(_world: &mut BddWorld) {
+    expect::not_implemented("radius 5 mm and bounds 0 deg to 360 deg are retained");
 }
 
 #[given(
@@ -59,39 +60,39 @@ fn edit_curve3_max_0(world: &mut BddWorld) {
 }
 
 #[then("the minimum-angle field is red")]
-fn verify_min_angle_red(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn verify_min_angle_red(_world: &mut BddWorld) {
+    expect::not_implemented("the minimum-angle field is red");
 }
 
 #[then("acceptance is disabled")]
-fn verify_acceptance_disabled(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn verify_acceptance_disabled(_world: &mut BddWorld) {
+    expect::not_implemented("acceptance is disabled");
 }
 
 #[then("the existing curve remains visible")]
-fn verify_existing_curve_visible(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn verify_existing_curve_visible(_world: &mut BddWorld) {
+    expect::not_implemented("the existing curve remains visible");
 }
 
 #[then("the radius is 5 mm")]
 fn verify_radius_5mm(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["radius", "5 mm"]);
 }
 
 #[then("the minimum angle is 0 deg")]
 fn verify_min_angle_0deg(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["angle", "0"]);
 }
 
 #[then("the maximum angle is 360 deg")]
 fn verify_max_angle_360deg(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["angle", "360"]);
 }
 
 #[then("149 dimensions are still needed")]
 #[then("149 dimensions are needed")]
 fn verify_149_dimensions(world: &mut BddWorld) {
-    common::verify_dimensions_queried(world);
+    expect::dimensions_needed(world, 149);
 }
 
 #[given("Equation Curve3 is open in the equation editor")]
@@ -106,12 +107,12 @@ fn check_show_transform(world: &mut BddWorld) {
 
 #[then("X and Y display 0,000 mm")]
 fn verify_xy_0000_mm(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["0.000 mm"]);
 }
 
 #[then("Rotation displays 0,00 deg")]
 fn verify_rotation_000_deg(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["0.00"]);
 }
 
 #[when("the user click the displayed X value")]
@@ -120,8 +121,8 @@ fn click_displayed_x_value(world: &mut BddWorld) {
 }
 
 #[then("the radius expression remains selected")]
-fn verify_radius_remains_selected(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn verify_radius_remains_selected(_world: &mut BddWorld) {
+    expect::not_implemented("the radius expression remains selected");
 }
 
 #[when("the user uncheck Show transform")]
@@ -130,8 +131,8 @@ fn uncheck_show_transform(world: &mut BddWorld) {
 }
 
 #[then("the transform row is hidden")]
-fn verify_transform_row_hidden(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn verify_transform_row_hidden(_world: &mut BddWorld) {
+    expect::not_implemented("the transform row is hidden");
 }
 
 #[given("Equation Curve3 has radius 5 mm and angle bounds 0 deg to 360 deg")]

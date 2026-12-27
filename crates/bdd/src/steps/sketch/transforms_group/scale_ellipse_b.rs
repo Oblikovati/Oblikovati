@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch scale (ellipse_steps part b) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -11,13 +12,13 @@ fn enter_0_tab_0_return(world: &mut BddWorld) {
 }
 
 #[then("the base is accepted without a question or error")]
-fn base_accepted_no_error(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn base_accepted_no_error(_world: &mut BddWorld) {
+    expect::not_implemented("the base is accepted without a question or error");
 }
 
 #[then("Scale Factor is selected zero and Apply is enabled")]
-fn factor_selected_zero_apply_enabled(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn factor_selected_zero_apply_enabled(_world: &mut BddWorld) {
+    expect::not_implemented("Scale Factor is selected zero and Apply is enabled");
 }
 
 #[when("factor 2 is entered and Apply then Done are clicked")]
@@ -37,8 +38,8 @@ fn enter_2_then_slash(world: &mut BddWorld) {
 }
 
 #[then("the incomplete expression is red and Apply is disabled")]
-fn incomplete_expr_red_disabled(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn incomplete_expr_red_disabled(_world: &mut BddWorld) {
+    expect::not_implemented("the incomplete expression is red and Apply is disabled");
 }
 
 #[when("the final 2 is entered")]
@@ -47,8 +48,10 @@ fn enter_final_2(world: &mut BddWorld) {
 }
 
 #[then("2/2 is normal, Apply is enabled and the preview has the original visible size")]
-fn two_over_two_normal_preview_original(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn two_over_two_normal_preview_original(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "2/2 is normal, Apply is enabled and the preview has the original visible size",
+    );
 }
 
 #[when("the factor menu is opened")]
@@ -57,28 +60,32 @@ fn open_factor_menu(world: &mut BddWorld) {
 }
 
 #[then("Measure, Select Feature Dimension, Parameters and recent values are offered")]
-fn factor_menu_offers_items(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn factor_menu_offers_items(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "Measure, Select Feature Dimension, Parameters and recent values are offered",
+    );
 }
 
 #[then("the menu closes while Scale retains 2/2")]
-fn menu_closes_retains_2_over_2(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn menu_closes_retains_2_over_2(_world: &mut BddWorld) {
+    expect::not_implemented("the menu closes while Scale retains 2/2");
 }
 
 #[then("a tooltip reports factor 1.000 ul and the status requests a dimension reference")]
-fn tooltip_1_ul_status_dim_ref(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn tooltip_1_ul_status_dim_ref(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "a tooltip reports factor 1.000 ul and the status requests a dimension reference",
+    );
 }
 
 #[then("the field remains 2/2")]
-fn field_remains_2_over_2(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn field_remains_2_over_2(_world: &mut BddWorld) {
+    expect::not_implemented("the field remains 2/2");
 }
 
 #[then("Scale closes without a visibly changed ellipse")]
-fn scale_closes_ellipse_unchanged(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn scale_closes_ellipse_unchanged(_world: &mut BddWorld) {
+    expect::not_implemented("Scale closes without a visibly changed ellipse");
 }
 
 #[when("2 then slash then 1 are entered separately")]
@@ -87,21 +94,23 @@ fn enter_2_slash_1_separately(world: &mut BddWorld) {
 }
 
 #[then("incomplete 2/ disables Apply and complete 2/1 enables it")]
-fn incomplete_disables_complete_enables(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn incomplete_disables_complete_enables(_world: &mut BddWorld) {
+    expect::not_implemented("incomplete 2/ disables Apply and complete 2/1 enables it");
 }
 
 #[then("the completed expression previews an enlarged ellipse")]
-fn completed_expr_previews_enlarged(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn completed_expr_previews_enlarged(_world: &mut BddWorld) {
+    expect::not_implemented("the completed expression previews an enlarged ellipse");
 }
 
 #[then("the factor clears without a question or error and geometry selection resumes")]
-fn factor_clears_geom_resumes(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn factor_clears_geom_resumes(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the factor clears without a question or error and geometry selection resumes",
+    );
 }
 
 #[then("the enlarged ellipse remains")]
-fn enlarged_ellipse_remains(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn enlarged_ellipse_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the enlarged ellipse remains");
 }

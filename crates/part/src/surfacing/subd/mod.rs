@@ -7,11 +7,14 @@ pub mod catmull_clark;
 pub mod ops;
 pub mod ops_ext;
 pub mod options;
+mod patch_points;
 pub mod primitives_ext;
-pub mod to_nurbs;
+mod to_nurbs;
 
 #[cfg(test)]
 mod ops_ext_tests;
+#[cfg(test)]
+mod patch_points_tests;
 #[cfg(test)]
 mod tests;
 
@@ -43,7 +46,8 @@ pub enum SubdError {
     InvalidEdge { v0: usize, v1: usize },
     InvalidSharpness { sharpness: f64 },
     IncompatibleBridge(String),
-    NoRegularPatches { pre_subdiv_levels: usize },
+    NotAQuad { face: usize, corners: usize },
+    NoPatches,
     SurfaceError(PrimarySurfaceError),
 }
 
@@ -69,10 +73,11 @@ impl fmt::Display for SubdError {
                 "SubD crease sharpness {sharpness} out of valid range [0.0, 1.0]"
             ),
             Self::IncompatibleBridge(msg) => write!(f, "incompatible SubD bridge: {msg}"),
-            Self::NoRegularPatches { pre_subdiv_levels } => write!(
+            Self::NotAQuad { face, corners } => write!(
                 f,
-                "no regular valence-4 interior quad faces found after {pre_subdiv_levels} pre-subdivision level(s)"
+                "SubD face {face} with {corners} corners: expected 4 corners, or one subdivision level before the conversion"
             ),
+            Self::NoPatches => write!(f, "0 NURBS patches: expected at least one"),
             Self::SurfaceError(err) => write!(f, "SubD-to-NURBS surface error: {err}"),
         }
     }

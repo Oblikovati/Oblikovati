@@ -8,10 +8,12 @@ use serde_json::Value;
 /// The fields of the 3D sketch requests that name points, edges, and lines.
 const REFERENCE_FIELDS: [&str; 3] = ["refs", "workRefs", "faceRefs"];
 
-/// A named point or straight line of the model.
+/// A named point, straight line, or curved edge of the model. A round edge also has its center and
+/// the normal about which its path goes counterclockwise.
 pub(super) enum NamedItem {
     Point(String, [f64; 3]),
     Line(String, [[f64; 3]; 2]),
+    Curve(String, Option<[[f64; 3]; 2]>, Vec<[f64; 3]>),
 }
 
 /// The exact shape of each edge, vertex, and sketch line in `request`. The other references
@@ -27,10 +29,44 @@ pub(super) fn named_items(
         .iter()
         .filter_map(|field| request.get(field)?.as_array());
     let names = lists.flatten().filter_map(Value::as_str);
-    let clicked = names.filter(|name| is_clicked_item(name));
-    clicked
-        .map(|name| named_item(evaluated, part, name))
-        .collect()
+    let mut items = Vec::new();
+    for name in names {
+        if is_clicked_item(name) {
+            items.push(named_item(evaluated, part, name)?);
+        } else {
+            items.extend(numbered_item(evaluated, name)?);
+        }
+    }
+    Ok(items)
+}
+
+/// The exact edge or vertex of a short name such as `edge:3` or `vertex/0` (#4397). A number
+/// after the last one gives no item, and the reply of the command tells that.
+fn numbered_item(evaluated: &EvaluatedPart, name: &str) -> Result<Option<NamedItem>, DomainError> {
+    let number = |kind: &str| {
+        let rest = name.trim().strip_prefix(kind)?;
+        rest.strip_prefix([':', '/'])?.parse::<usize>().ok()
+    };
+    if let Some(number) = number("vertex") {
+        let at = evaluated.numbered_vertex(number)?;
+        return Ok(at.map(|at| NamedItem::Point(name.to_owned(), at)));
+    }
+    let Some(number) = number("edge") else {
+        return Ok(None);
+    };
+    let Some(key) = evaluated.numbered_edge(number)? else {
+        return Ok(None);
+    };
+    edge_item(evaluated, name, &key).map(Some)
+}
+
+/// A straight edge has two points in its path.
+fn edge_item(evaluated: &EvaluatedPart, name: &str, key: &[u8]) -> Result<NamedItem, DomainError> {
+    let (round, path) = evaluated.edge_path(key)?;
+    Ok(match <[[f64; 3]; 2]>::try_from(path) {
+        Ok(ends) => NamedItem::Line(name.to_owned(), ends),
+        Err(path) => NamedItem::Curve(name.to_owned(), round, path),
+    })
 }
 
 fn is_clicked_item(name: &str) -> bool {
@@ -52,12 +88,24 @@ fn named_item(
     match evaluated.item_outline(part, name)?.as_slice() {
         [[start, end]] if start == end => Ok(NamedItem::Point(name.to_owned(), *start)),
         [line] => Ok(NamedItem::Line(name.to_owned(), *line)),
+        _ if let Some(key) = edge_key(name) => edge_item(evaluated, name, &key),
         lines => Err(DomainError::Validation {
             subject: format!("3D sketch reference {name:?}"),
             expected: format!(
-                "a point or a straight line, got a curve of {} chords",
+                "a point, a line, or an edge, got a sketch curve of {} chords; \
+                 sketch3d.includeSketch copies the curves of a sketch",
                 lines.len()
             ),
         }),
     }
+}
+
+/// The bytes of the reference key in `edge:<key>`.
+fn edge_key(name: &str) -> Option<Vec<u8>> {
+    let digits = name.strip_prefix("edge:")?.as_bytes();
+    let (pairs, []) = digits.as_chunks::<2>() else {
+        return None;
+    };
+    let byte = |pair: &[u8; 2]| u8::from_str_radix(std::str::from_utf8(pair).ok()?, 16).ok();
+    pairs.iter().map(byte).collect()
 }

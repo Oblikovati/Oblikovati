@@ -3,7 +3,8 @@
 //! and `sketch3d.setSplineHandle`.
 
 use super::{
-    host_context::{SpatialHostContext, SpatialIncludeKind, resolve_include_ref},
+    host_context::{SpatialHostGeometry, SpatialIncludeKind, resolve_include_ref},
+    model_curves::include_edge_curve,
     *,
 };
 use crate::{
@@ -178,7 +179,7 @@ fn build_helix_view(
 pub(super) fn include(
     sketches: &mut DocumentSketches,
     ids: &mut RecipeIdAllocator,
-    host: &SpatialHostContext,
+    host: &SpatialHostGeometry,
     request: IncludeSketch3DArgs,
 ) -> Result<Vec<u8>, Error> {
     let refs = request.refs.unwrap_or_default();
@@ -202,7 +203,7 @@ pub(super) fn include(
 fn push_included_ref(
     recipe: &mut SpatialSketchRecipe,
     ids: &mut RecipeIdAllocator,
-    host: &SpatialHostContext,
+    host: &SpatialHostGeometry,
     reference: &str,
 ) -> Result<Option<u64>, Error> {
     match resolve_include_ref(reference, host) {
@@ -215,6 +216,9 @@ fn push_included_ref(
             let cid =
                 push_included_segment(recipe, ids, a, b, reference.as_bytes().to_vec(), true)?;
             Ok(Some(cid))
+        }
+        Some(SpatialIncludeKind::Curve(curve)) => {
+            include_edge_curve(recipe, ids, curve, reference).map(Some)
         }
         None => Ok(None),
     }

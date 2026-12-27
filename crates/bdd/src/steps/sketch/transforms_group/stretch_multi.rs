@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch stretch (multi_steps) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -25,8 +26,8 @@ fn click_diag_and_horiz(world: &mut BddWorld) {
 }
 
 #[then("both are selected and geometry selection remains active")]
-fn both_selected_geom_active(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn both_selected_geom_active(_world: &mut BddWorld) {
+    expect::not_implemented("both are selected and geometry selection remains active");
 }
 
 #[when("Base Point and the diagonal lower endpoint are chosen")]
@@ -45,13 +46,15 @@ fn click_50px_right(world: &mut BddWorld) {
 }
 
 #[then("geometry selection returns with both curves displaced right")]
-fn both_curves_displaced_right(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn both_curves_displaced_right(_world: &mut BddWorld) {
+    expect::not_implemented("geometry selection returns with both curves displaced right");
 }
 
 #[then("the rectangle right boundary moves right while its left stays visibly fixed")]
-fn rect_right_moves_left_fixed(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn rect_right_moves_left_fixed(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the rectangle right boundary moves right while its left stays visibly fixed",
+    );
 }
 
 #[when("Done, Undo, Redo and Undo are invoked")]
@@ -60,6 +63,6 @@ fn done_undo_redo_undo(world: &mut BddWorld) {
 }
 
 #[then("accepted and baseline states alternate")]
-fn accepted_and_baseline_alternate(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn accepted_and_baseline_alternate(_world: &mut BddWorld) {
+    expect::not_implemented("accepted and baseline states alternate");
 }

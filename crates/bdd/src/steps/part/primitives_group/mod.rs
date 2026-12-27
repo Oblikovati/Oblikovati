@@ -12,6 +12,7 @@ mod loft_edit_surface;
 mod loft_placed;
 mod mark;
 mod revolve_booleans;
+mod revolve_core;
 mod revolve_edit_a;
 mod revolve_edit_b;
 mod revolve_steps_a;

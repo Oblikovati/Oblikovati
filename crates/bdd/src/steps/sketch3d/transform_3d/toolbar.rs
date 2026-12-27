@@ -53,11 +53,7 @@ fn spatial_sketch_being_edited(world: &mut BddWorld) {
 
 #[given("no other command is active")]
 fn no_other_command_active(world: &mut BddWorld) {
-    let text = status_text(world);
-    assert!(
-        text.contains("Ready"),
-        "expected Ready status with no active command, got {text:?}"
-    );
+    crate::steps::sketch3d::shared_live::assert_command_idle(world);
 }
 
 #[given("3D Transform is active in a 3D sketch")]

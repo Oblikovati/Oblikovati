@@ -37,6 +37,16 @@ impl<Id: Copy + Ord + Debug> ParameterCollection<Id> {
         Ok(())
     }
 
+    /// Give the tables of a source its new document name, for example after its first save.
+    /// Example: `parameters.rename_derived_source("Gear", "/parts/gear.opd");`.
+    pub fn rename_derived_source(&mut self, old_name: &str, name: &str) {
+        for table in &mut self.derived_tables {
+            if table.source_document == old_name {
+                table.source_document = name.into();
+            }
+        }
+    }
+
     /// Inspect a link's local identity even after a local rename.
     /// Example: `let local = parameters.derived_parameter_id(7, "module")?;`.
     pub fn derived_parameter_id(

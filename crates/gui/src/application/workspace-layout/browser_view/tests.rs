@@ -61,6 +61,8 @@ fn occurrence_search_keeps_nested_ancestors() {
         grounded: false,
         virtual_: false,
         bom_default: String::new(),
+        model_state: String::new(),
+        file: String::new(),
         bom_override: String::new(),
         deferred: false,
         error: None,

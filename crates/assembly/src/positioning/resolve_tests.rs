@@ -1,0 +1,27 @@
+// SPDX-License-Identifier: GPL-2.0-only
+
+use super::*;
+use oblikovati_foundation::DocumentId;
+
+fn on_assembly(entity: &str) -> ConstraintGeomRef {
+    ConstraintGeomRef {
+        occurrence: 0,
+        entity: entity.into(),
+    }
+}
+
+/// Each evaluation copies and solves all sketches of the assembly, and a solve reads two sides of
+/// each relationship.
+#[test]
+fn all_sides_of_a_solve_use_one_evaluation_of_the_work_features() {
+    let doc = AssemblyDocument::new(DocumentId::new(1).unwrap(), "Top");
+    let components = ComponentSnapshotRegistry::default();
+    let source = GeometrySource::new(&doc, &components);
+    assert!(source.anchor(&on_assembly("XY Plane")).is_ok());
+    assert!(source.own.get().is_none(), "an origin item needs no sketch");
+    let refused = source.anchor(&on_assembly("plane/4")).unwrap_err();
+    assert!(refused.to_string().contains("plane/4"), "{refused}");
+    let first = std::ptr::from_ref(source.work_features().unwrap());
+    let _ = source.anchor(&on_assembly("plane/5"));
+    assert_eq!(first, std::ptr::from_ref(source.work_features().unwrap()));
+}

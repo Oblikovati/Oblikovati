@@ -17,6 +17,8 @@ pub enum ShellPanelKind {
     CommandSearch,
     WindowLayoutDocking,
     SketchOptions,
+    AttachPointCloud,
+    ImportBodies,
 }
 
 const SHELL_PANEL_META: &[(ShellPanelKind, &str, &str, &str)] = &[
@@ -92,6 +94,18 @@ const SHELL_PANEL_META: &[(ShellPanelKind, &str, &str, &str)] = &[
         "Sketch Options",
         "Configure the grid, the snap, and the constraints of sketches",
     ),
+    (
+        ShellPanelKind::AttachPointCloud,
+        "Shell.AttachPointCloud",
+        "Attach Point Cloud",
+        "Type the path of a scan file: LAS, PLY, or text with x y z",
+    ),
+    (
+        ShellPanelKind::ImportBodies,
+        "Shell.Import",
+        "Import",
+        "Type the path of a STEP or STL file; its bodies go into the active part",
+    ),
 ];
 
 const _: () = assert!(SHELL_PANEL_META.len() == ShellPanelKind::ALL.len());
@@ -111,7 +125,21 @@ impl ShellPanelKind {
         Self::CommandSearch,
         Self::WindowLayoutDocking,
         Self::SketchOptions,
+        Self::AttachPointCloud,
+        Self::ImportBodies,
     ];
+
+    /// The action of a button that opens this panel; the runtime starts it as a command.
+    pub(crate) fn open_action(self) -> crate::GuiShellAction {
+        crate::GuiShellAction::RunCommand(self.command_id().into())
+    }
+
+    /// The request when a check row changes the state of this panel.
+    pub(crate) fn toggled(self, was_open: bool, is_open: bool) -> Option<crate::GuiShellAction> {
+        let close = || crate::GuiShellAction::RunCommand("Tool.Cancel".into());
+        let ask = if is_open { self.open_action() } else { close() };
+        (was_open != is_open).then_some(ask)
+    }
 
     /// Canonical command ID for this application shell panel.
     ///

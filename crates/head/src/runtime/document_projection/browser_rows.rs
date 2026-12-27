@@ -2,11 +2,12 @@
 //! Rows of the Model browser from the wire DTOs of the active document.
 
 use super::ProjectionKey;
-use oblikovati_api::wire::{BodyInfo, OccurrenceInfo, OccurrencesResult, SketchInfo};
+use oblikovati_api::wire::{BodyInfo, OccurrenceInfo, OccurrencesResult, Sketch3DInfo, SketchInfo};
 use oblikovati_foundation::{DatumFeatureId, DocumentSketchId};
 use oblikovati_gui::{
-    GuiBrowserBody, GuiBrowserFeature, GuiBrowserOccurrence, GuiBrowserSketch, GuiModelBrowser,
-    GuiOccurrencePath, GuiSketchLineStyle, declarative::model_browser::BrowserFeatureRow,
+    GuiBrowserBody, GuiBrowserFeature, GuiBrowserOccurrence, GuiBrowserRelationship,
+    GuiBrowserSketch, GuiModelBrowser, GuiOccurrencePath, GuiSketchLineStyle,
+    declarative::model_browser::BrowserFeatureRow,
 };
 
 pub(super) fn features(rows: &[BrowserFeatureRow]) -> Vec<GuiBrowserFeature> {
@@ -15,7 +16,11 @@ pub(super) fn features(rows: &[BrowserFeatureRow]) -> Vec<GuiBrowserFeature> {
             id: DatumFeatureId(row.id.raw()),
             name: row.name.clone(),
             suppressed: row.suppressed,
-            extended: (!row.healthy).then(|| row.health_summary.clone()),
+            // The cause of a failure is more important than the size of the feature.
+            extended: match row.healthy {
+                true => row.extended_name.clone(),
+                false => Some(row.health_summary.clone()),
+            },
             kind: browser_kind(row.kind),
             perf_summary: None,
         })
@@ -37,15 +42,15 @@ fn browser_kind(label: &'static str) -> &'static str {
     label
 }
 
-/// The wire index of a sketch is its identity in the document.
+/// The 2D sketches with their identities; both lists are in the order of the document.
 pub(super) fn sketches(
-    infos: Vec<SketchInfo>,
+    infos: Vec<(DocumentSketchId, SketchInfo)>,
     features: &[GuiBrowserFeature],
 ) -> Vec<GuiBrowserSketch> {
     infos
         .into_iter()
-        .map(|info| GuiBrowserSketch {
-            id: DocumentSketchId(info.index.unsigned_abs()),
+        .map(|(id, info)| GuiBrowserSketch {
+            id,
             name: info.name.clone(),
             visible: info.visible,
             consumed_by: consumer(&info, features),
@@ -54,6 +59,44 @@ pub(super) fn sketches(
             inspection: Ok(info),
         })
         .collect()
+}
+
+/// The 3D sketches with their identities; both lists are in the order of the document.
+pub(super) fn spatial_sketches(
+    infos: Vec<Sketch3DInfo>,
+    ids: &[(DocumentSketchId, bool)],
+) -> Vec<GuiBrowserSketch> {
+    let row = |(info, (id, _)): (Sketch3DInfo, &(DocumentSketchId, bool))| GuiBrowserSketch {
+        id: *id,
+        name: info.name.clone(),
+        visible: info.visible,
+        consumed_by: None,
+        line_style: GuiSketchLineStyle {
+            color: hex_color(&info.color),
+            ..GuiSketchLineStyle::default()
+        },
+        dimensions_shown: info.dimensions_visible,
+        inspection: Ok(spatial_info(info)),
+    };
+    infos.into_iter().zip(ids).map(row).collect()
+}
+
+/// The browser knows a 3D sketch by the plane "3D".
+fn spatial_info(info: Sketch3DInfo) -> SketchInfo {
+    SketchInfo {
+        index: info.index,
+        name: info.name,
+        plane: "3D".into(),
+        visible: info.visible,
+        entity_count: info.entity_count,
+        dof: info.dof,
+        editing: info.editing,
+        healthy: info.healthy,
+        shared: info.shared,
+        color: info.color,
+        defer_updates: info.defer_updates,
+        ..SketchInfo::default()
+    }
 }
 
 /// A shared sketch stays at the top level although a feature uses it.
@@ -106,12 +149,62 @@ fn body(info: BodyInfo) -> GuiBrowserBody {
     }
 }
 
+/// A constraint or a joint of the open assembly.
+pub(super) type Relationship = (GuiBrowserRelationship, [u64; 2]);
+
+/// Each component shows its relationships below its row, as the Relationships folder does for all.
 pub(super) fn occurrences(
     key: &ProjectionKey,
     placed: Option<OccurrencesResult>,
+    relationships: &[Relationship],
 ) -> Vec<GuiBrowserOccurrence> {
     let placed = placed.and_then(|result| result.occurrences);
-    level(key, &Vec::new(), placed.unwrap_or_default())
+    let placed = placed.unwrap_or_default();
+    let ids: Vec<u64> = placed.iter().map(|info| info.id).collect();
+    let mut rows = level(key, &Vec::new(), placed);
+    for (row, id) in rows.iter_mut().zip(ids) {
+        let own = relationships
+            .iter()
+            .filter(|(_, sides)| sides.contains(&id));
+        row.relationships = own.map(|own| seen_from(id, own)).collect();
+    }
+    rows
+}
+
+/// The row below a component knows the component on the other side; 0 is the assembly.
+fn seen_from(component: u64, (row, sides): &Relationship) -> GuiBrowserRelationship {
+    let other = sides.iter().find(|side| **side != component && **side != 0);
+    GuiBrowserRelationship {
+        other_half: other.copied(),
+        ..row.clone()
+    }
+}
+
+/// The API gives no structure and no document of a component, thus they come from the workspace.
+pub(super) fn show_facts(
+    rows: &mut [GuiBrowserOccurrence],
+    structures: Vec<[String; 2]>,
+    documents: Vec<[String; 2]>,
+) {
+    let facts = structures.into_iter().zip(documents);
+    for (row, ([default, own], [state, file])) in rows.iter_mut().zip(facts) {
+        row.bom_default = default;
+        row.bom_override = own;
+        row.model_state = state;
+        row.file = file;
+    }
+}
+
+/// `Default (Purchased)`, or the own structure of the component.
+pub(in crate::runtime) fn structure_text([default, own]: &[String; 2]) -> String {
+    let word = if own.is_empty() { default } else { own };
+    let mut letters = word.chars();
+    let first = letters.next().map(|letter| letter.to_ascii_uppercase());
+    let word: String = first.into_iter().chain(letters).collect();
+    match own.is_empty() {
+        true => format!("Default ({word})"),
+        false => word,
+    }
 }
 
 /// Each component of the assembly as a selected item, with the path of its row.
@@ -161,6 +254,8 @@ fn occurrence(
         virtual_: info.virtual_,
         bom_default: String::new(),
         bom_override: String::new(),
+        model_state: String::new(),
+        file: String::new(),
         deferred: false,
         error: None,
         relationships: Vec::new(),

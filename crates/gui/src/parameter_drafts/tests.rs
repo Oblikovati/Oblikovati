@@ -9,6 +9,7 @@ struct ParameterDraftFixture {
 impl ParameterDraftFixture {
     fn new() -> Self {
         let snapshot = GuiParameterSnapshot {
+            document_name: "Part1".into(),
             linked_tables: Vec::new(),
             link_sources: Vec::new(),
             groups: Vec::new(),

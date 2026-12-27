@@ -48,7 +48,7 @@ fn plane_group_and_placement_persist_independently_and_roll_back_failed_saves() 
 #[test]
 fn shell_button_size_keeps_its_saved_value_through_appearance_and_failed_save() {
     let store = FakeRibbonStore::default();
-    let id = "builtin.part.modify.shell";
+    let id = crate::declarative::ribbon::shell::ID;
     let mut customization = RibbonCustomization::default();
     customization.set_store(Box::new(store.clone())).unwrap();
     assert!(!customization.builtin_large(id));
@@ -223,4 +223,45 @@ fn selecting_an_appearance_keeps_applied_state_when_saving_fails() {
     customization.select_appearance(RibbonAppearance::Compact);
     let reopened = reload_store(&store);
     assert_eq!(reopened.appearance(), RibbonAppearance::Compact);
+}
+
+#[test]
+fn move_body_main_placement_round_trips_and_reset_restores_additional_area() {
+    let store = FakeRibbonStore::default();
+    let mut customization = RibbonCustomization::default();
+    customization.set_store(Box::new(store.clone())).unwrap();
+    assert!(!crate::declarative::ribbon::move_body::is_main(
+        &customization
+    ));
+    crate::declarative::ribbon::move_body::set_main(&mut customization, true).unwrap();
+    let mut reopened = RibbonCustomization::default();
+    reopened.set_store(Box::new(store.clone())).unwrap();
+    assert!(crate::declarative::ribbon::move_body::is_main(&reopened));
+    crate::declarative::ribbon::move_body::set_main(&mut reopened, false).unwrap();
+    let mut restored = RibbonCustomization::default();
+    restored.set_store(Box::new(store)).unwrap();
+    assert!(!crate::declarative::ribbon::move_body::is_main(&restored));
+}
+
+#[test]
+fn shell_placement_persists_and_restores_without_moving_other_commands() {
+    let store = FakeRibbonStore::default();
+    let mut customization = RibbonCustomization::default();
+    customization.set_store(Box::new(store.clone())).unwrap();
+    assert!(!crate::declarative::ribbon::shell::is_expanded(
+        &customization
+    ));
+    customization
+        .relocate_builtin(crate::declarative::ribbon::shell::ID, true)
+        .unwrap();
+    let mut reopened = RibbonCustomization::default();
+    reopened.set_store(Box::new(store.clone())).unwrap();
+    assert!(crate::declarative::ribbon::shell::is_expanded(&reopened));
+    assert!(!crate::declarative::ribbon::move_body::is_main(&reopened));
+    reopened
+        .relocate_builtin(crate::declarative::ribbon::shell::ID, false)
+        .unwrap();
+    let mut restored = RibbonCustomization::default();
+    restored.set_store(Box::new(store)).unwrap();
+    assert!(!crate::declarative::ribbon::shell::is_expanded(&restored));
 }

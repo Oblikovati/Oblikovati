@@ -2,12 +2,11 @@
 //! Document & file step helpers delegating shared operations to [`crate::steps::shell::shared`].
 
 pub(super) use crate::steps::shell::shared::{
-    assert_assembly_has_zero_occurrences, assert_checkbox_unchecked, assert_no_context_menu,
-    assert_no_duplicate_tabs, assert_no_modal_prompt, assert_no_modal_prompt_while_closing,
-    assert_part_has_zero_bodies, assert_ui_absent, assert_ui_contains_any,
-    assert_zero_open_documents, click_control, create_document, double_click_control,
-    ensure_app_running, ensure_open_document, list_documents, open_fixture_doc as open_fixture,
-    right_click_control, tap_key,
+    assert_assembly_has_zero_occurrences, assert_checkbox_unchecked, assert_no_duplicate_tabs,
+    assert_no_modal_prompt, assert_no_modal_prompt_while_closing, assert_part_has_zero_bodies,
+    assert_ui_absent, assert_ui_contains_any, assert_zero_open_documents, click_control,
+    create_document, double_click_control, ensure_app_running, ensure_open_document,
+    list_documents, open_fixture_doc as open_fixture, right_click_control, tap_key,
 };
 use crate::{KEYSYM_CONTROL_L, world::BddWorld};
 use oblikovati_api::wire::{
@@ -67,15 +66,6 @@ pub(super) fn execute_command(world: &mut BddWorld, id: &str) {
         .commands()
         .execute(&ExecuteCommandArgs { id: id.to_owned() })
         .unwrap_or_else(|err| panic!("commands.execute({id:?}): {err}"));
-}
-
-pub(super) fn assert_doc_count_at_least(world: &BddWorld, min: usize, context: &str) {
-    let docs = list_documents(world);
-    assert!(
-        docs.len() >= min,
-        "{context}: expected at least {min} open document(s), got {}",
-        docs.len()
-    );
 }
 
 pub(super) fn assert_active_doc_type(world: &BddWorld, expected: &str, context: &str) {

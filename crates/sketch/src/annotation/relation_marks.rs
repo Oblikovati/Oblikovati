@@ -2,13 +2,14 @@
 //! Marks that show the geometric relations of a sketch beside its geometry.
 
 use super::anchors::{
-    between, circular, line_ends, on_axis, on_ellipse_axis, on_entity, on_line, on_round_curve,
-    point_at, toward,
+    between, circular, half_axis, line_ends, on_axis, on_ellipse_axis, on_entity, on_line,
+    on_round_curve, point_at, toward,
 };
 use crate::sketch::{
     CircleContact, LineRelation, PlanarConstraint, Sketch2D, SketchAxisOperand, SketchConstraint,
     SketchEntityId, SketchPoint2D,
 };
+use oblikovati_foundation::SketchConstraintId;
 
 type Point = [f64; 2];
 
@@ -24,6 +25,20 @@ pub(super) struct RelationMark {
     pub text: &'static str,
     pub places: Vec<Point>,
     pub related: Vec<SketchEntityId>,
+}
+
+/// The axis that a relation of an ellipse holds, from the center to one end. Without it, the mark
+/// of the relation does not tell which of the two axes is level.
+pub(crate) fn held_axis(sketch: &Sketch2D, relation: SketchConstraintId) -> Option<[[f64; 2]; 2]> {
+    let mut relations = sketch.constraints().iter();
+    match &relations.find(|row| row.id == relation)?.relation {
+        PlanarConstraint::EllipseAxisAlignment {
+            ellipse,
+            major_axis,
+            ..
+        } => half_axis(sketch, *ellipse, *major_axis),
+        _ => None,
+    }
 }
 
 impl RelationMark {

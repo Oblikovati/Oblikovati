@@ -8,11 +8,14 @@ pub(crate) use boundary::{SketchPatternBoundaryMode, SketchPatternBoundaryRegion
 use boundary::{rotate_point, rotate_vector};
 
 use super::{
-    SKETCH_RECIPE_VERSION, Sketch2D, SketchCopyError, SketchEllipse2D, SketchEntityId, SketchError,
-    SketchRecipe, geometry::require_position,
+    Sketch2D, SketchCopyError, SketchEllipse2D, SketchEntityId, SketchError, SketchRecipe,
+    geometry::require_position,
 };
 use crate::identity::RecipeIdError;
 use std::collections::BTreeSet;
+
+/// The version that added the patterns; a later version can always read them.
+const CIRCULAR_PATTERN_RECIPE_VERSION: u32 = 24;
 
 fn default_fitted() -> bool {
     true
@@ -375,7 +378,7 @@ impl Sketch2D {
             return;
         }
         self.capture_point_ownership_metadata(recipe);
-        recipe.version = SKETCH_RECIPE_VERSION;
+        recipe.version = CIRCULAR_PATTERN_RECIPE_VERSION;
         recipe.circular_patterns = Some(self.circular_patterns.clone());
     }
 
@@ -385,9 +388,9 @@ impl Sketch2D {
     ) -> Result<(), SketchError> {
         match (recipe.version, &recipe.circular_patterns) {
             (_, None) => Ok(()),
-            (version, Some(_)) if version < SKETCH_RECIPE_VERSION => {
+            (version, Some(_)) if version < CIRCULAR_PATTERN_RECIPE_VERSION => {
                 Err(SketchError::Definition(format!(
-                    "circular pattern recipe version {version}: expected version {SKETCH_RECIPE_VERSION}"
+                    "circular pattern recipe version {version}: expected version {CIRCULAR_PATTERN_RECIPE_VERSION}"
                 )))
             }
             (_, Some(patterns)) => {

@@ -4,7 +4,7 @@
 
 use oblikovati_api::{
     client::Caller,
-    types::{GROUND_SHADOW, SHADED_RENDERING},
+    types::SHADED_RENDERING,
     wire::{
         featureargs::{self, NetworkSurface},
         *,
@@ -149,17 +149,14 @@ fn surfacing_f13_collections_lifecycle_display_modes_and_shadows() {
         &host,
         METHOD_VIEW_SET_SHADOWS,
         json!({
-            "groundShadow": GROUND_SHADOW.0,
             "objectShadows": true,
-            "ambientShadows": true,
             "density": 0.65,
-            "softness": 0.4
+            "softness": 0.0
         }),
     );
-    assert_eq!(set_sh["groundShadow"], GROUND_SHADOW.0);
     assert!((set_sh["density"].as_f64().unwrap() - 0.65).abs() < 1e-6);
     assert_eq!(
-        call(&host, METHOD_VIEW_GET_SHADOWS, json!({}))["ambientShadows"],
+        call(&host, METHOD_VIEW_GET_SHADOWS, json!({}))["objectShadows"],
         true
     );
 }

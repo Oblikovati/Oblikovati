@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! What the user gave to one 2D sketch tool: picks and typed values, before evaluation.
 
-use super::{SketchToolKind, tool_fields::fields_for};
+use super::{SketchToolKind, tool_direction::typed_end, tool_fields::fields_for};
 use crate::sketch::{Sketch2D, SketchEntityId};
 use oblikovati_command_core::PanelValue;
 use oblikovati_foundation::{Dimension, DomainError};
@@ -12,8 +12,18 @@ use std::collections::BTreeMap;
 /// Separates a picked line end from the length that the user typed for that line.
 pub(super) const TYPED_LENGTH: char = '~';
 
+/// Separates a picked line end from the angle that the user typed for that line. It comes after
+/// the typed length, when the line has both.
+pub(super) const TYPED_ANGLE: char = '<';
+
 /// Separates a picked position from the curve that it is on.
 pub(super) const ON_CURVE: char = '&';
+
+/// Marks the end of a tangent arc in a line chain; the pick after it is the end point.
+pub(super) const TANGENT_ARC: char = '^';
+
+/// The value with the corners of a line chain that are in the sketch.
+pub(crate) const CHAIN: &str = "chain";
 
 /// Marks a mouse position, which the tool may align. A typed position stays exact.
 pub(super) const MOUSE_POSITION: char = '*';
@@ -23,7 +33,8 @@ pub(super) const MOUSE_POSITION: char = '*';
 /// A point is `"x,y"` with two length expressions, `"@dx,dy"` relative to the point before it, or
 /// `"#id"` for a point of the sketch. `"*x,y"` is a mouse position, which the tool may align, and
 /// `"x,y&id"` is a position on the curve `id`. A line end can have a typed length, `"x,y~length"`: the pick
-/// then gives only the direction. An entity is `"id"`, or `"id@x,y"` with the picked position.
+/// then gives only the direction. `"x,y~length<angle"` also has a typed angle. `"^x,y"` is the end of an arc that continues the segment before
+/// it. An entity is `"id"`, or `"id@x,y"` with the picked position.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct SketchToolRecipe {
     pub kind: SketchToolKind,
@@ -39,6 +50,19 @@ pub struct SketchToolRecipe {
     pub closed: bool,
     #[serde(default)]
     pub circumscribed: bool,
+    /// The point tool makes a center point and not a plain point.
+    #[serde(default)]
+    pub center_point: bool,
+    /// The tool works on a copy of the selection, and the selection stays.
+    #[serde(default)]
+    pub copy: bool,
+    /// The next pick of a line chain ends a tangent arc.
+    #[serde(default)]
+    pub arc: bool,
+    /// The corners of a line chain that are in the sketch already, as `"#id"`. The next segment
+    /// starts at the last one.
+    #[serde(default)]
+    pub chain: Vec<String>,
 }
 
 /// A position in the sketch, and the sketch point that the user selected there.
@@ -49,16 +73,19 @@ pub(super) struct ToolPoint {
     /// The curve that the user picked at this position.
     pub curve: Option<SketchEntityId>,
     pub freedom: Freedom,
+    /// The segment to this point is a tangent arc.
+    pub ends_arc: bool,
 }
 
 impl ToolPoint {
     /// A position that no tool moves.
-    fn exact(at: [f64; 2]) -> Self {
+    pub(super) fn exact(at: [f64; 2]) -> Self {
         Self {
             at,
             owned: None,
             curve: None,
             freedom: Freedom::Exact,
+            ends_arc: false,
         }
     }
 }
@@ -94,6 +121,10 @@ impl SketchToolRecipe {
             construction: false,
             closed: false,
             circumscribed: false,
+            center_point: false,
+            copy: false,
+            arc: false,
+            chain: Vec::new(),
         }
     }
 
@@ -110,10 +141,14 @@ impl SketchToolRecipe {
         match (id, value) {
             ("points", PanelValue::Selection(items)) => self.points.clone_from(items),
             ("entities", PanelValue::Selection(items)) => self.entities.clone_from(items),
+            (CHAIN, PanelValue::Selection(items)) => self.chain.clone_from(items),
             ("construction", PanelValue::Toggle(on)) => self.construction = *on,
             ("closed", PanelValue::Toggle(on)) => self.closed = *on,
             ("circumscribed", PanelValue::Toggle(on)) => self.circumscribed = *on,
-            (_, PanelValue::Expression(raw) | PanelValue::Text(raw)) => {
+            ("center_point", PanelValue::Toggle(on)) => self.center_point = *on,
+            ("copy", PanelValue::Toggle(on)) => self.copy = *on,
+            ("arc", PanelValue::Toggle(on)) => self.arc = *on,
+            (_, PanelValue::Expression(raw) | PanelValue::Text(raw) | PanelValue::Choice(raw)) => {
                 self.fields.insert(id.into(), raw.clone());
             }
             _ => {}
@@ -127,13 +162,21 @@ impl SketchToolRecipe {
             .iter()
             .map(|(id, raw)| (id.clone(), PanelValue::Text(raw.clone())))
             .collect();
-        for (id, items) in [("points", &self.points), ("entities", &self.entities)] {
+        let lists = [
+            ("points", &self.points),
+            ("entities", &self.entities),
+            (CHAIN, &self.chain),
+        ];
+        for (id, items) in lists {
             values.insert(id.into(), PanelValue::Selection(items.clone()));
         }
         for (id, on) in [
             ("construction", self.construction),
             ("closed", self.closed),
             ("circumscribed", self.circumscribed),
+            ("center_point", self.center_point),
+            ("copy", self.copy),
+            ("arc", self.arc),
         ] {
             values.insert(id.into(), PanelValue::Toggle(on));
         }
@@ -166,6 +209,12 @@ impl SketchToolRecipe {
             .ok_or_else(|| self.refused(&format!("a value for {id:?}, got an empty field")))
     }
 
+    /// A length expression that is a part of a field, in centimeters.
+    pub(super) fn length(&self, raw: &str, sheet: &ParameterSheet) -> Result<f64, DomainError> {
+        let subject = format!("sketch tool {:?}", self.kind);
+        evaluate(sheet, raw, Dimension::Length, &subject)
+    }
+
     /// A whole number in `range`, such as the number of polygon sides.
     pub(super) fn count(
         &self,
@@ -192,7 +241,28 @@ impl SketchToolRecipe {
             let before = resolved.last().map(|point| point.at);
             resolved.push(self.resolve_point(raw, before, sketch, sheet)?);
         }
+        super::tool_direction::aim_second_point(self, &mut resolved, sheet)?;
+        self.join_chain_start(&mut resolved, sketch)?;
         Ok(resolved)
+    }
+
+    /// A segment that ends at the position of the first corner closes the chain at this corner.
+    fn join_chain_start(
+        &self,
+        points: &mut [ToolPoint],
+        sketch: &Sketch2D,
+    ) -> Result<(), DomainError> {
+        let ([start, _, _, ..], [_, end]) = (self.chain.as_slice(), points) else {
+            return Ok(());
+        };
+        let start = self.entity_id(start.trim_start_matches('#'))?;
+        let place = sketch
+            .point(start)
+            .map_err(crate::sketch::SketchError::into_domain_error)?;
+        if end.owned.is_none() && end.at == place.position {
+            end.owned = Some(start);
+        }
+        Ok(())
     }
 
     fn resolve_point(
@@ -202,9 +272,16 @@ impl SketchToolRecipe {
         sketch: &Sketch2D,
         sheet: &ParameterSheet,
     ) -> Result<ToolPoint, DomainError> {
-        if let Some((toward, length)) = raw.split_once(TYPED_LENGTH) {
+        if let Some(end) = raw.strip_prefix(TANGENT_ARC) {
+            return Ok(ToolPoint {
+                ends_arc: true,
+                ..self.resolve_point(end, before, sketch, sheet)?
+            });
+        }
+        let (toward, typed) = typed_parts(raw);
+        if toward != raw {
             let picked = self.resolve_point(toward, before, sketch, sheet)?;
-            return self.at_typed_length(picked, before, length, sheet);
+            return self.at_typed_sizes(picked, before, typed, sheet);
         }
         if let Some((position, curve)) = raw.split_once(ON_CURVE) {
             let curve = Some(self.entity_id(curve)?);
@@ -242,24 +319,33 @@ impl SketchToolRecipe {
         Ok(ToolPoint::exact(at))
     }
 
-    /// The end of a line with a typed length; the pick gives only the direction.
-    fn at_typed_length(
+    /// The end of a line with typed sizes; the pick gives only the size that is not typed.
+    fn at_typed_sizes(
         &self,
         picked: ToolPoint,
         before: Option<[f64; 2]>,
-        length: &str,
+        [length, angle]: [Option<&str>; 2],
         sheet: &ParameterSheet,
     ) -> Result<ToolPoint, DomainError> {
-        let subject = format!("{:?} length", self.kind);
-        let length = evaluate(sheet, length, Dimension::Length, &subject)?;
-        let start = before.unwrap_or([0.0, 0.0]);
+        let value = |raw: Option<&str>, dimension| {
+            let subject = format!("{:?} {dimension:?}", self.kind);
+            raw.map(|raw| evaluate(sheet, raw, dimension, &subject))
+                .transpose()
+        };
+        let (length, angle) = (
+            value(length, Dimension::Length)?,
+            value(angle, Dimension::Angle)?,
+        );
         let freedom = match picked.freedom {
-            Freedom::Free => Freedom::AtLength,
+            // The mouse gives no direction when the user typed the angle.
+            Freedom::Free if angle.is_none() => Freedom::AtLength,
+            Freedom::Free => Freedom::Exact,
             other => other,
         };
+        let ends = [before.unwrap_or([0.0, 0.0]), picked.at];
         Ok(ToolPoint {
             freedom,
-            ..ToolPoint::exact(self.at_length(start, picked.at, length)?)
+            ..ToolPoint::exact(typed_end(self, ends, [length, angle])?)
         })
     }
 
@@ -320,6 +406,18 @@ impl SketchToolRecipe {
             subject: format!("sketch tool {:?}", self.kind),
             expected: expected.into(),
         }
+    }
+}
+
+/// The picked position of a line end, and the length and the angle that the user typed for it.
+pub(super) fn typed_parts(raw: &str) -> (&str, [Option<&str>; 2]) {
+    let (rest, angle) = match raw.split_once(TYPED_ANGLE) {
+        Some((rest, angle)) => (rest, Some(angle)),
+        None => (raw, None),
+    };
+    match rest.split_once(TYPED_LENGTH) {
+        Some((pick, length)) => (pick, [Some(length), angle]),
+        None => (rest, [None, angle]),
     }
 }
 

@@ -18,8 +18,10 @@ pub(crate) fn draw_side_groups(
     actions: &mut Vec<GuiShellAction>,
 ) {
     layout.pending_layout = false;
+    let shown = display.temporary;
     layout.use_appearance(display.appearance);
     layout.additional.use_document(state.document);
+    layout.additional.use_authoring(state.authoring);
     layout.additional.use_mode(display.mode);
     layout
         .additional
@@ -51,6 +53,8 @@ pub(crate) fn draw_side_groups(
         context.ribbon_bottom = layout.additional.last_ribbon_bottom();
         additional::draw(&mut context, tab, layout, display);
     }
+    // The button of the open panel is lit only in the next frame.
+    layout.pending_layout |= display.temporary != shown;
 }
 fn draw_side_group(
     context: &mut PanelDrawContext<'_>,
@@ -100,6 +104,9 @@ fn side_group_pressed(
         [112., 48.]
     };
     let clicked = crate::widget_abi::button(ui, panel.label(), size);
+    let role = crate::GuiAccessibleRole::Button;
+    let name = panel_name(panel);
+    crate::accessibility::record_last_item_checked(ui, role, &name, true, Some(open));
     group_key_tip(ui, panel, &context.owners);
     clicked
 }

@@ -3,8 +3,8 @@ use super::*;
 use crate::tests::martensite_compat::planar_curve::sketch::sample_sketch_text;
 use crate::tests::model_compat::sketch::SketchText2D;
 use oblikovati_api::types::{
-    SketchTextFraction, SketchTextLineSpacing, SketchTextRun, SketchTextStyle, TEXT_ALIGN_UPPER,
-    TEXT_LINE_SPACING_DOUBLE, TEXT_LINE_SPACING_EXACTLY,
+    Color, OVERRIDE_COLOR_SOURCE, SketchTextFraction, SketchTextLineSpacing, SketchTextRun,
+    SketchTextStyle, TEXT_ALIGN_UPPER, TEXT_LINE_SPACING_DOUBLE, TEXT_LINE_SPACING_EXACTLY,
 };
 
 #[test]
@@ -169,13 +169,7 @@ fn authored_text(style: SketchTextStyle, anchor: [f64; 2]) -> Sketch2D {
     let mut sketch = Sketch2D::default();
     sketch.add_defining_point(Id(1), anchor).unwrap();
     sketch
-        .add_text(SketchText2D {
-            id: Id(2),
-            anchor: Id(1),
-            style,
-            parameter_bindings: Vec::new(),
-            geometry_path: None,
-        })
+        .add_text(SketchText2D::new(Id(2), Id(1), style))
         .unwrap();
     sketch
 }
@@ -244,4 +238,92 @@ fn stacked_fraction_width_scales_the_separator_without_moving_the_rows() {
     let [c, d] = widest_horizontal_edge(&narrow).unwrap();
     assert!(((a[0] - b[0]).abs() * 0.5 - (c[0] - d[0]).abs()).abs() < 1e-6);
     assert!((outline_height(&regular) - outline_height(&narrow)).abs() < 1e-6);
+}
+
+fn styled(content: &str, runs: Vec<SketchTextRun>) -> Vec<Vec<[f64; 2]>> {
+    let style = SketchTextStyle {
+        content: content.into(),
+        family: "DejaVu Sans".into(),
+        height: 0.8,
+        formatting_runs: Some(runs),
+        ..Default::default()
+    };
+    sample_sketch_text(&style, [0.; 2], options()).unwrap()
+}
+
+fn run(start: u32, end: u32) -> SketchTextRun {
+    SketchTextRun {
+        start,
+        end,
+        ..Default::default()
+    }
+}
+
+fn right_end(paths: &[Vec<[f64; 2]>]) -> f64 {
+    let points = paths.iter().flatten();
+    points.map(|point| point[0]).fold(f64::MIN, f64::max)
+}
+
+#[test]
+fn pieces_with_one_style_stand_where_the_full_text_has_them() {
+    let full = styled("HOH", vec![run(0, 3)]);
+    let pieces = styled(
+        "HOH",
+        vec![SketchTextRun {
+            color: Some(Box::new(Color {
+                source: OVERRIDE_COLOR_SOURCE,
+                opacity: 1.,
+                ..Default::default()
+            })),
+            ..run(1, 2)
+        }],
+    );
+    assert_eq!(full, pieces);
+    let style = SketchTextStyle {
+        content: "HOH".into(),
+        family: "DejaVu Sans".into(),
+        height: 0.8,
+        ..Default::default()
+    };
+    let plain = sample_sketch_text(&style, [0.; 2], options()).unwrap();
+    assert!((right_end(&plain) - right_end(&full)).abs() < 1e-5);
+    assert_eq!(plain.len(), full.len());
+}
+
+#[test]
+fn one_bold_and_one_wide_character_change_only_their_part() {
+    let plain = styled("HHH", vec![run(0, 3)]);
+    let bold = SketchTextRun {
+        bold: true,
+        ..run(1, 2)
+    };
+    let mixed = styled("HHH", vec![bold]);
+    let edges = plain.len() / 3;
+    assert_eq!(mixed[..edges], plain[..edges]);
+    assert_ne!(mixed[edges..2 * edges], plain[edges..2 * edges]);
+    let wide = SketchTextRun {
+        width_percent: Some(Box::new(200.)),
+        ..run(1, 2)
+    };
+    let advance =
+        right_end(&styled("HH", vec![run(0, 2)])) - right_end(&styled("H", vec![run(0, 1)]));
+    let wide = right_end(&styled("HHH", vec![wide]));
+    assert!((wide - right_end(&plain) - advance).abs() < 1e-5);
+}
+
+#[test]
+fn an_underline_is_only_below_its_characters_on_each_line() {
+    let underlined = SketchTextRun {
+        underline: true,
+        ..run(1, 5)
+    };
+    let plain = styled("HHH\nHHH", vec![run(0, 7)]);
+    let lined = styled("HHH\nHHH", vec![underlined]);
+    let rules = &lined[plain.len()..];
+    assert_eq!((lined[..plain.len()].len(), rules.len()), (plain.len(), 2));
+    let first = &rules[0];
+    let letter = right_end(&plain) / 3.;
+    assert!(first[0][0] > 0.5 * letter, "{first:?}");
+    assert!(rules[1][0][0].abs() < 1e-9, "{rules:?}");
+    assert!(rules[1][0][1] < first[0][1] - 0.5, "{rules:?}");
 }

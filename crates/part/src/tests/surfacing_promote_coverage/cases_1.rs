@@ -311,11 +311,6 @@ fn promote_non_parametric_base_and_all_freeform_primitives() {
             PartFeatureDefinition::Freeform(Box::new(def)),
         );
         let rec = snap.work_geometry.get(fid).unwrap().clone();
-        if matches!(i, 4 | 5) {
-            // Single-ring open cylinder cage has boundary-only vertices after 1 CC subdivision.
-            assert!(promote_feature_face(&snap, &rec, 0, None).is_err());
-            continue;
-        }
         let (patch, body) = promote_feature_face(&snap, &rec, 0, None).unwrap();
         assert!(body.is_some() && patch.eval(0.5, 0.5).iter().all(|v| v.is_finite()));
         if i == 0 {

@@ -124,7 +124,7 @@ pub(super) fn target_source(
         ));
     }
     if let Some(target) = &recipe.boolean_target
-        && (recipe.join_target.is_some() || target.operation != PrismBoolean::Cut)
+        && (recipe.join_target.is_some() || target.operation == PrismBoolean::Join)
     {
         return Err(SketchSweepError::Definition(
             "sweep: expected one canonical Boolean target".into(),

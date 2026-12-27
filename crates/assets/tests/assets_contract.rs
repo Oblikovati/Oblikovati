@@ -20,3 +20,5 @@ mod editor_metadata_contract;
 mod project_assets;
 #[path = "assets_contract/slice_codec_wire_contract.rs"]
 mod slice_codec_wire_contract;
+#[path = "assets_contract/surface_editor.rs"]
+mod surface_editor;

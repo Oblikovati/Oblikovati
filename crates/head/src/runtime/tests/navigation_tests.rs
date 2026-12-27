@@ -1,13 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Mouse navigation, the orientation control, and the navigation bar on `DesktopRuntime`.
 
-use super::{author_extruded_part, lock_gui_runtime};
+use super::{author_extruded_part, call_wire, lock_gui_runtime};
 use crate::runtime::DesktopRuntime;
+use oblikovati_api::wire::METHOD_SKETCH_ADD_ENTITY;
 use oblikovati_gui::{
     GuiCubeFace, GuiOrientCommand, GuiShellAction, GuiViewCommand, GuiViewProjection,
 };
-use oblikovati_viewport::{ViewportButton, ViewportEvent, ViewportInput, ViewportModifiers};
+use oblikovati_viewport::{
+    ViewportButton, ViewportEvent, ViewportInput, ViewportModifiers, ViewportPhysicalKey,
+};
 use oblikovati_workspace::MemoryDocumentFiles;
+use serde_json::json;
 
 type Runtime = DesktopRuntime<MemoryDocumentFiles>;
 
@@ -82,6 +86,32 @@ fn the_wheel_belongs_to_the_panel_below_the_pointer() {
     assert!(rt.current_camera().scale < before.scale);
 }
 
+/// The row of an open list did not change, but the view behind it turned (#4403).
+#[test]
+fn an_arrow_key_belongs_to_the_open_list_or_the_chosen_row() {
+    let _lease = crate::test_context::acquire();
+    let _gui = lock_gui_runtime();
+    let mut rt = runtime_with_box();
+    let down = ViewportEvent::Input(ViewportInput::PhysicalKey {
+        key: ViewportPhysicalKey::DownArrow,
+        layout_key: ViewportPhysicalKey::DownArrow,
+        command: None,
+        pressed: true,
+        modifiers: ViewportModifiers::default(),
+    });
+    let before = rt.current_camera();
+    for [list, row] in [[true, false], [false, true]] {
+        rt.frame.popup_open = list;
+        rt.frame.browser_has_arrows = row;
+        let to_gui = rt.route_viewport_events(std::slice::from_ref(&down));
+        assert_eq!(rt.current_camera(), before, "list {list}, row {row}");
+        assert!(!to_gui.is_empty());
+    }
+    rt.frame.browser_has_arrows = false;
+    rt.route_viewport_events(&[down]);
+    assert_ne!(rt.current_camera(), before);
+}
+
 #[test]
 fn cube_faces_and_view_commands_look_from_the_same_side() {
     let _lease = crate::test_context::acquire();
@@ -119,6 +149,25 @@ fn zoom_all_centres_the_model() {
     }
     rt.start_command("View.Home").unwrap();
     assert_eq!(eye_direction(&rt), [0.57735; 3]);
+}
+
+/// The contract gives these units, also when the document shows millimeters (#4378).
+#[test]
+fn the_camera_of_the_wire_is_in_centimeters_and_radians() {
+    let _lease = crate::test_context::acquire();
+    let _gui = lock_gui_runtime();
+    let mut rt = runtime_with_box();
+    rt.start_command("View.ZoomAll").unwrap();
+    let camera = super::call_wire(&mut rt, "view.getCamera", serde_json::json!({}));
+    let numbers =
+        |name: &str| -> [f64; 3] { serde_json::from_value(camera[name].clone()).unwrap() };
+    let near = |a: [f64; 3], b: [f64; 3]| a.iter().zip(b).all(|(a, b)| (a - b).abs() < 1e-6);
+    // The box is 20 x 10 x 20 mm.
+    assert!(near(numbers("target"), [1., 0.5, 1.]), "{camera}");
+    assert!(near(numbers("eye"), rt.current_camera().eye), "{camera}");
+    let default = oblikovati_workspace::CameraState::default().fov_degrees;
+    let fov = camera["fov"].as_f64().unwrap();
+    assert!((fov - default.to_radians()).abs() < 1e-9, "{camera}");
 }
 
 #[test]
@@ -180,4 +229,105 @@ fn the_projection_menu_changes_the_camera() {
         GuiViewProjection::Perspective,
     ));
     assert!(rt.current_camera().perspective);
+}
+
+fn key(key: ViewportPhysicalKey, pressed: bool) -> ViewportEvent {
+    ViewportEvent::Input(ViewportInput::PhysicalKey {
+        key,
+        layout_key: key,
+        command: None,
+        pressed,
+        modifiers: ViewportModifiers::default(),
+    })
+}
+
+fn left(pressed: bool, position: [i32; 2]) -> ViewportEvent {
+    ViewportEvent::Input(ViewportInput::Button {
+        button: ViewportButton::Left,
+        pressed,
+        position,
+        modifiers: ViewportModifiers::default(),
+    })
+}
+
+/// Send the events and draw one frame.
+fn frame(rt: &mut Runtime, events: &[ViewportEvent]) {
+    rt.frame.pending_events.extend(events.iter().cloned());
+    rt.step_frame([1280, 800], [1.0, 1.0], 1.0 / 60.0).unwrap();
+}
+
+#[test]
+fn a_drag_pans_only_while_the_user_holds_f2() {
+    let _lease = crate::test_context::acquire();
+    let _gui = lock_gui_runtime();
+    let mut rt = runtime_with_box();
+    frame(&mut rt, &[]);
+    frame(&mut rt, &[key(ViewportPhysicalKey::F2, true)]);
+    assert!(
+        rt.status_message.starts_with("Pan"),
+        "{}",
+        rt.status_message
+    );
+    let before = rt.current_camera();
+
+    frame(&mut rt, &[motion([800, 450])]);
+    frame(&mut rt, &[left(true, [800, 450])]);
+    frame(&mut rt, &[key(ViewportPhysicalKey::F2, true)]);
+    frame(&mut rt, &[motion([860, 450])]);
+    let panned = rt.current_camera();
+    assert_ne!(panned.target, before.target);
+
+    frame(&mut rt, &[key(ViewportPhysicalKey::F2, false)]);
+    frame(&mut rt, &[motion([900, 450])]);
+    frame(&mut rt, &[left(false, [900, 450])]);
+    assert_eq!(rt.current_camera().target, panned.target);
+}
+
+#[test]
+fn a_window_that_loses_the_focus_ends_the_held_command() {
+    let _lease = crate::test_context::acquire();
+    let _gui = lock_gui_runtime();
+    let mut rt = runtime_with_box();
+    frame(&mut rt, &[]);
+    frame(&mut rt, &[key(ViewportPhysicalKey::F4, true)]);
+    frame(&mut rt, &[ViewportEvent::Focus(false)]);
+    assert_eq!(rt.status_message, "Ready");
+}
+
+#[test]
+fn a_view_command_needs_a_model_view() {
+    let _gui = lock_gui_runtime();
+    let mut rt: Runtime = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.171.0").unwrap();
+    let refusal = rt.start_command("View.Pan").unwrap_err();
+    assert!(refusal.contains("expected an open document"), "{refusal}");
+    let args = serde_json::json!({"type": "drawing"});
+    super::call_wire(&mut rt, "documents.create", args);
+    let refusal = rt.start_command("View.Orbit").unwrap_err();
+    assert!(refusal.contains("got a drawing"), "{refusal}");
+}
+
+/// Scenario ellipse-19: the camera looked at the origin of the plane, and the ellipse was outside
+/// of the window.
+#[test]
+fn a_sketch_that_opens_is_visible_also_far_from_its_origin() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = super::sketch_tool_input_tests::open_sketch();
+    let ends = [[80.0, 30.0], [90.0, 35.0]];
+    let line = json!({"sketchIndex": 0, "kind": "line", "points": ends});
+    call_wire(&mut rt, METHOD_SKETCH_ADD_ENTITY, line);
+    super::sketch_tool_input_tests::frame(&mut rt);
+    let open = rt.frame.edited_sketch.expect("open sketch");
+    rt.leave_edited_sketch().expect("leave the sketch");
+    let document = open.document.raw();
+    rt.edit_sketch(document, open.sketch)
+        .expect("open it again");
+    let extent = rt.view_extent();
+    for [x, y] in ends {
+        let pixel = rt.current_camera().model_pixel([x, y, 0.0], extent);
+        let pixel = pixel
+            .expect("camera")
+            .expect("a place in front of the camera");
+        let is_inside = |axis: usize| (0..extent[axis] as i32).contains(&pixel[axis]);
+        assert!(is_inside(0) && is_inside(1), "{pixel:?} in {extent:?}");
+    }
 }

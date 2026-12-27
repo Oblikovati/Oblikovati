@@ -9,8 +9,11 @@ use crate::workspace_state::WorkspaceState;
 use oblikovati_api::{Error, wire::*};
 use oblikovati_assembly::{AssemblyOccurrenceRecipe, effective_bom_structure};
 use oblikovati_foundation::DocumentId;
-use oblikovati_part::MassRollup;
-use std::collections::BTreeSet;
+use oblikovati_part::{EvaluatedPart, MassRollup};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    sync::Arc,
+};
 
 const MAX_ROLLUP_DEPTH: usize = 128;
 
@@ -29,6 +32,8 @@ struct Rollup<'a> {
     ws: &'a mut WorkspaceState,
     args: &'a MassPropertiesArgs,
     masses: MassRollup,
+    /// The parts that the features of an assembly changed, by their path of identities.
+    machined: BTreeMap<String, Arc<EvaluatedPart>>,
     used_overrides: BTreeSet<usize>,
 }
 
@@ -40,7 +45,9 @@ pub(super) fn assembly_mass_properties(
 ) -> Result<MassPropertiesResult, Error> {
     let overrides = args.overrides.as_deref().unwrap_or_default();
     overrides.iter().try_for_each(validate_override)?;
+    let machined = super::assembly_features::machined_parts(ws, id);
     let mut rollup = Rollup {
+        machined: machined.map_err(|cause| Error(cause.to_string()))?,
         ws,
         args,
         masses: MassRollup::default(),
@@ -159,8 +166,13 @@ impl Rollup<'_> {
             Some(density) => density,
             None => part_density(self.ws, part, requested)?,
         };
-        let evaluated = self.ws.evaluate_part(part);
-        let evaluated = evaluated.map_err(|e| Error(e.to_string()))?;
+        let evaluated = match self.machined.get(&place.id_path) {
+            Some(machined) => Arc::clone(machined),
+            None => {
+                let evaluated = self.ws.evaluate_part(part);
+                evaluated.map_err(|e| Error(e.to_string()))?
+            }
+        };
         let integrals = evaluated
             .combined_mass_integrals(self.args.shell_thickness_cm)
             .map_err(|e| Error(e.to_string()))?;

@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch `geometry-text` (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -11,8 +12,8 @@ fn enter_stretch_50(world: &mut BddWorld) {
 }
 
 #[then("stretch displays 50 and the glyph pair narrows")]
-fn verify_stretch_50_narrows(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn verify_stretch_50_narrows(_world: &mut BddWorld) {
+    expect::not_implemented("stretch displays 50 and the glyph pair narrows");
 }
 
 #[given(
@@ -34,13 +35,16 @@ fn select_fit_text(world: &mut BddWorld) {
 
 #[then("manual stretch and alignment become unavailable")]
 #[then("manual stretch and alignment remain unavailable")]
-fn verify_fit_disables_stretch_and_alignment(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn verify_fit_disables_stretch_and_alignment(
+    _world: &mut BddWorld,
+    step: &cucumber::gherkin::Step,
+) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the two glyphs spread across the selected line span")]
-fn verify_fit_spreads_glyphs(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn verify_fit_spreads_glyphs(_world: &mut BddWorld) {
+    expect::not_implemented("the two glyphs spread across the selected line span");
 }
 
 #[when("the user accept and double-click the accepted glyph")]
@@ -49,13 +53,13 @@ fn accept_and_double_click_glyph(world: &mut BddWorld) {
 }
 
 #[then("Geometry-Text reopens containing ab")]
-fn verify_reopened_ab(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn verify_reopened_ab(_world: &mut BddWorld) {
+    expect::not_implemented("Geometry-Text reopens containing ab");
 }
 
 #[then("offset is 2.000 mm with Fit Text selected")]
-fn verify_reopened_offset_and_fit(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn verify_reopened_offset_and_fit(_world: &mut BddWorld) {
+    expect::not_implemented("offset is 2.000 mm with Fit Text selected");
 }
 
 #[given(
@@ -76,8 +80,8 @@ fn click_pencil_beside_stretch(world: &mut BddWorld) {
 }
 
 #[then("Format Text opens over Geometry Text with ab-degree content")]
-fn verify_nested_format_open(world: &mut BddWorld) {
-    ops::assert_format_modes_readable(world);
+fn verify_nested_format_open(_world: &mut BddWorld) {
+    expect::not_implemented("Format Text opens over Geometry Text with ab-degree content");
 }
 
 #[when("the user click the nested Cancel")]
@@ -86,13 +90,13 @@ fn click_nested_cancel(world: &mut BddWorld) {
 }
 
 #[then("Geometry Text remains open with its content")]
-fn verify_geometry_text_still_open(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn verify_geometry_text_still_open(_world: &mut BddWorld) {
+    expect::not_implemented("Geometry Text remains open with its content");
 }
 
 #[then("the current font field displays Tahoma")]
 fn verify_font_displays_tahoma(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_shown(world, &["Tahoma"]);
 }
 
 #[given(
@@ -113,13 +117,13 @@ fn replace_size_with_zero_and_tab(world: &mut BddWorld) {
 }
 
 #[then("a modal message requests a size greater than .01 mm")]
-fn verify_size_warning_modal(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn verify_size_warning_modal(_world: &mut BddWorld) {
+    expect::not_implemented("a modal message requests a size greater than .01 mm");
 }
 
 #[then("the zero remains selected for correction")]
-fn verify_zero_selected_after_warning(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn verify_zero_selected_after_warning(_world: &mut BddWorld) {
+    expect::not_implemented("the zero remains selected for correction");
 }
 
 #[when("the user type 6 and Cancel without Update")]
@@ -128,8 +132,8 @@ fn type_6_and_cancel(world: &mut BddWorld) {
 }
 
 #[then("the previously applied text remains on the oblique line")]
-fn verify_oblique_text_retained(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn verify_oblique_text_retained(_world: &mut BddWorld) {
+    expect::not_implemented("the previously applied text remains on the oblique line");
 }
 
 #[given("Arial is available to the MCAD Software")]
@@ -162,8 +166,8 @@ fn close_reopen_part6_edit_sketch2(world: &mut BddWorld) {
 }
 
 #[then("the text and replacement path are retained")]
-fn verify_persisted_text_and_path(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn verify_persisted_text_and_path(_world: &mut BddWorld) {
+    expect::not_implemented("the text and replacement path are retained");
 }
 
 #[when("the user reopen Geometry Text")]
@@ -172,13 +176,13 @@ fn reopen_geometry_text(world: &mut BddWorld) {
 }
 
 #[then("its content and offset 2 mm and Fit Text state are visible")]
-fn verify_reopened_persisted_fields(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn verify_reopened_persisted_fields(_world: &mut BddWorld) {
+    expect::not_implemented("its content and offset 2 mm and Fit Text state are visible");
 }
 
 #[then("the Size field initially displays 6.10 mm")]
-fn verify_initial_size_610(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn verify_initial_size_610(_world: &mut BddWorld) {
+    expect::not_implemented("the Size field initially displays 6.10 mm");
 }
 
 #[given(
@@ -194,8 +198,8 @@ fn focus_and_select_all(world: &mut BddWorld) {
 }
 
 #[then("the font field is blank and Size displays 3.05 mm")]
-fn verify_mixed_font_blank_and_size_305(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn verify_mixed_font_blank_and_size_305(_world: &mut BddWorld) {
+    expect::not_implemented("the font field is blank and Size displays 3.05 mm");
 }
 
 #[when("the user choose Arial")]
@@ -204,8 +208,8 @@ fn choose_arial(world: &mut BddWorld) {
 }
 
 #[then("the selected editor glyphs change before the canvas")]
-fn verify_arial_in_editor_before_canvas(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn verify_arial_in_editor_before_canvas(_world: &mut BddWorld) {
+    expect::not_implemented("the selected editor glyphs change before the canvas");
 }
 
 #[when("the user click Update and OK")]

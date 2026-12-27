@@ -19,7 +19,8 @@ pub(super) fn coordinates(input: &mut PanelInput<'_>) -> Result<PanelRequest, Do
 }
 
 pub(super) fn at_reference(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
-    let refs = [input.single_pick("reference")?];
+    input.single_pick("reference")?;
+    let refs = input.point_links("reference")?;
     let body = json!({ "kind": WORK_POINT_ON_POINT.0, "refs": refs });
     Ok(PanelRequest::call(METHOD_WORK_POINTS_CREATE, body))
 }

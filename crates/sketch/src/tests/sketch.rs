@@ -279,7 +279,8 @@ fn midpoint_and_coincidence_share_variable_identity_without_reseeding_local_occu
             .analyze(&parameters(), 1e-9)
             .unwrap()
             .redundant_equations,
-        2
+        0,
+        "a point is always at its own position (#4436)"
     );
     let mut repeated = Sketch2D::default();
     repeated.add_point(entity(1), [0.0, 0.0]).unwrap();

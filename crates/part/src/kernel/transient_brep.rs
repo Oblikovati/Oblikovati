@@ -27,6 +27,9 @@ use std::collections::BTreeMap;
 
 mod bspline_shell;
 mod definition;
+mod definition_edges;
+mod definition_lumps;
+mod definition_surfaces;
 mod definition_validate;
 mod face_split;
 mod identical;
@@ -34,14 +37,20 @@ mod nurbs;
 #[cfg(test)]
 mod nurbs_tests;
 mod ops;
+mod recorded_trim;
+mod shell_nesting;
+pub(super) use shell_nesting::nest_solids;
 mod stitch_split;
 #[cfg(test)]
 mod stitch_split_tests;
 mod surfacing;
+mod wire_chains;
 
 pub(crate) use definition::build_model_definition_shape;
+pub(crate) use definition_surfaces::canonical_frame;
 pub(crate) use face_split::{FaceSplitSpec, UvSplitCurve};
 pub(crate) use nurbs::certify_shape;
+pub(crate) use recorded_trim::POLE_EDGE;
 pub(crate) use stitch_split::BrepOperand;
 
 #[derive(Clone)]

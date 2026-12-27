@@ -28,7 +28,7 @@ pub(crate) fn highlight_new(
         let top = ui.item_rect_max()[1].max(ribbon_bottom);
         crate::widget_abi::next_window_position(ui, [ui.item_rect_min()[0], top]);
     }
-    let Some(_popup) = ui.begin_popup(MENU) else {
+    let Some(_popup) = ui.popup_menu(MENU) else {
         return trigger_hovered;
     };
     ui.plain_text("No release highlights available");
@@ -40,6 +40,7 @@ pub(super) fn options(
     origin: [f32; 2],
     state: &GuiCommandState,
     owners: &mut crate::ribbon_panels::RibbonPanelOwners<'_>,
+    actions: &mut Vec<GuiShellAction>,
 ) -> bool {
     let icons = owners.icons;
     let normal = icons.appearance == crate::ribbon_command_layout::RibbonAppearance::Normal;
@@ -75,8 +76,8 @@ pub(super) fn options(
         crate::ribbon_key_tips::badge(ui, "OD");
     }
     drop(disabled);
-    if document && let Some(id) = state.document {
-        owners.preferences.request_document(id);
+    if document {
+        actions.push(crate::ShellPanelKind::DocumentSettings.open_action());
     }
     let (mut position, size) = icons.appearance.cell(2);
     if normal {

@@ -14,7 +14,7 @@ fn sketch_delete_ribbon_uses_owner_capability_and_transaction_guards_at_both_sca
     for scale in [1., 2.] {
         let mut engine = GuiFrameEngine::new().unwrap();
         let mut request = deletion_request(scale);
-        request.extent[0] = 2200 * scale as u32;
+        request.extent[0] = 2400 * scale as u32;
         expect_caption(
             &mut engine,
             &mut request,
@@ -45,22 +45,52 @@ fn sketch_delete_keyboard_dispatches_once_and_is_inert_without_capability() {
     request.commands.authoring = GuiAuthoringContext::Part;
     assert!(dimension_editor_key(&mut engine, &mut request, GuiKey::Delete).is_empty());
 }
+/// The Dimension tool runs, and one click on the label opened the editor of its value.
+fn open_value_editor(engine: &mut GuiFrameEngine) -> GuiFrameRequest {
+    let mut request = deletion_request(1.);
+    request.commands.dimension_tool_active = true;
+    request.commands.dimension_labels = vec![GuiDimensionLabel {
+        pixel: [700, 450],
+        line: None,
+        bend: Vec::new(),
+        witnesses: None,
+        unit: None,
+        text: "10".into(),
+        basic_box: false,
+        role: GuiDimensionLabelRole::Driving,
+        edit: Some(GuiDimensionEdit {
+            sketch: 1,
+            constraint: 2,
+            name: "d0".into(),
+            expression: "10 mm".into(),
+            driven: false,
+        }),
+    }];
+    settle_ribbon(engine, &mut request);
+    let [left, top, right, bottom] = engine.frame(&request).unwrap().sketch_marks[0].bounds;
+    let label = [(left + right) / 2., (top + bottom) / 2.];
+    click_ribbon(engine, &mut request, label);
+    settle_ribbon(engine, &mut request);
+    request
+}
 #[test]
 fn sketch_delete_keyboard_does_not_steal_active_text_entry() {
     let mut engine = GuiFrameEngine::new().unwrap();
-    let mut request = deletion_request(1.);
-    request.commands.dimension_tool_active = true;
-    request.commands.dimension_draft = Some(GuiDimensionDraft {
-        choice_required: false,
-        id: 42,
-        kind: "distance".into(),
-        orientation: "horizontal".into(),
-        expression: "10 mm".into(),
-        committed: None,
-        refusal: Some("Driving dimension refused".into()),
-    });
-    settle_ribbon(&mut engine, &mut request);
+    let mut request = open_value_editor(&mut engine);
     assert!(dimension_editor_key(&mut engine, &mut request, GuiKey::Delete).is_empty());
+}
+#[test]
+fn one_click_on_a_label_edits_its_value_while_the_dimension_tool_runs() {
+    let mut engine = GuiFrameEngine::new().unwrap();
+    let mut request = open_value_editor(&mut engine);
+    assert_eq!(
+        dimension_editor_key(&mut engine, &mut request, GuiKey::Enter),
+        [GuiShellAction::EditDimensionValue(GuiDimensionValue {
+            sketch: 1,
+            constraint: 2,
+            expression: "10 mm".into(),
+        })]
+    );
 }
 
 #[test]

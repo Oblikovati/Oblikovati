@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Recent rows in the File menu, with a dedicated pin lane.
+use crate::accessible_controls::AccessibleControls;
 use crate::application::home_recent_documents::recent_rows::fit_recent_cell;
 use crate::icons::{GuiRibbonIcons, IconGlyph};
 use crate::{GuiCommandState, GuiShellAction};
@@ -21,7 +22,7 @@ impl RecentMenu {
     ) {
         self.controls(ui);
         if state.recent_documents.is_empty() {
-            ui.text_disabled("No recent documents");
+            ui.muted_text("No recent documents");
         }
         let mut rows: Vec<&crate::GuiRecentDocument> = state.recent_documents.iter().collect();
         if self.by_date {
@@ -82,7 +83,7 @@ impl RecentMenu {
             }));
         }
         if self.with_locations {
-            ui.text_disabled(fit_recent_cell(&row.location, width - 12., measure));
+            ui.muted_text(fit_recent_cell(&row.location, width - 12., measure));
         }
     }
 }
@@ -111,7 +112,7 @@ fn document_button(
         1.,
     );
     if name != row.name && ui.is_item_hovered() {
-        ui.tooltip_text(&row.name);
+        ui.tip_text(&row.name);
     }
     clicked
 }

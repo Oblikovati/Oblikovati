@@ -159,6 +159,18 @@ fn keyboard_router_proves_all_five_precedence_levels() {
         })
         .unwrap();
 
+    // The sketch owns its Line command, so the shell has no operation for it.
+    router
+        .register_operation(BindableOperation {
+            operation_id: "Sketch.Line".into(),
+            command_id: "Sketch.Line".into(),
+            display_name: "Line".into(),
+            scope: BindingScope::Environment(SKETCH_ENVIRONMENT),
+            trigger: TriggerMode::PressOnce,
+            default_chord: Some(shift_l),
+        })
+        .unwrap();
+
     // Register a Shift+C sketch shortcut to prove Shift+Letter survives in-canvas dimension focus
     // even when the letter ('c') is also a dimension unit character.
     router

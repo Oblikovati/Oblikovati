@@ -278,44 +278,6 @@ fn dimension_editor_key(
     }
     actions
 }
-#[test]
-fn dimension_editor_enter_uses_the_current_seed_and_escape_cancels() {
-    let mut engine = GuiFrameEngine::new().unwrap();
-    let mut request = ribbon_request();
-    request.extent = [1200, 800];
-    enter_part(&mut request);
-    request.commands.authoring = GuiAuthoringContext::Sketch;
-    request.commands.dimension_tool_active = true;
-    for (id, expression) in [(42, "10 mm"), (43, "20 mm")] {
-        request.commands.dimension_draft = Some(GuiDimensionDraft {
-            choice_required: false,
-            id,
-            kind: "distance".into(),
-            orientation: "horizontal".into(),
-            expression: expression.into(),
-            committed: None,
-            refusal: Some("Driving dimension refused".into()),
-        });
-        settle_ribbon(&mut engine, &mut request);
-        assert_eq!(
-            dimension_editor_key(&mut engine, &mut request, GuiKey::Enter),
-            [GuiShellAction::Dimension(GuiDimensionAction::Apply {
-                id,
-                expression: expression.into(),
-                driven: false
-            })]
-        );
-    }
-    request.commands.transaction_open = true;
-    assert!(dimension_editor_key(&mut engine, &mut request, GuiKey::Enter).is_empty());
-    assert_eq!(
-        dimension_editor_key(&mut engine, &mut request, GuiKey::Escape),
-        [GuiShellAction::Dimension(GuiDimensionAction::Cancel {
-            id: 43
-        })]
-    );
-}
-
 fn annotation_theme() -> GuiThemeState {
     use oblikovati_api::types::*;
     let mut library = oblikovati_command_core::ThemeLibrary::new(Vec::new(), "Dark").unwrap();
@@ -345,6 +307,7 @@ fn dimension_labels_follow_theme_colours_and_physical_projection_at_both_scales(
             request.commands.dimension_labels.push(GuiDimensionLabel {
                 pixel: [800 * scale as i32, y * scale as i32],
                 line: None,
+                bend: Vec::new(),
                 witnesses: None,
                 unit: None,
                 text: "d0 = 10 mm".into(),
@@ -377,97 +340,6 @@ fn dimension_labels_follow_theme_colours_and_physical_projection_at_both_scales(
     }
 }
 
-#[test]
-fn malformed_dimension_drafts_are_refused_before_gui_input() {
-    let mut engine = GuiFrameEngine::new().unwrap();
-    let mut request = ribbon_request();
-    request.extent = [1200, 800];
-    enter_part(&mut request);
-    request.commands.authoring = GuiAuthoringContext::Sketch;
-    let valid = GuiDimensionDraft {
-        choice_required: false,
-        id: 1,
-        kind: "distance".into(),
-        orientation: "horizontal".into(),
-        expression: "10 mm".into(),
-        committed: None,
-        refusal: Some("Driving dimension refused".into()),
-    };
-    for invalid in [
-        GuiDimensionDraft {
-            choice_required: true,
-            committed: Some(oblikovati_gui::GuiDimensionEdit {
-                sketch: 1,
-                constraint: 1,
-                name: "d0".into(),
-                expression: "10 mm".into(),
-                driven: false,
-            }),
-            refusal: None,
-            ..valid.clone()
-        },
-        GuiDimensionDraft {
-            choice_required: false,
-            id: 0,
-            ..valid.clone()
-        },
-        GuiDimensionDraft {
-            choice_required: false,
-            kind: "unknown".into(),
-            ..valid.clone()
-        },
-        GuiDimensionDraft {
-            choice_required: false,
-            orientation: "skew".into(),
-            ..valid.clone()
-        },
-        GuiDimensionDraft {
-            choice_required: false,
-            expression: "bad\0source".into(),
-            ..valid.clone()
-        },
-    ] {
-        request.commands.dimension_draft = Some(invalid);
-        assert!(
-            engine
-                .frame(&request)
-                .unwrap_err()
-                .contains("expected a positive owner draft")
-        );
-    }
-    request.commands.dimension_draft = Some(valid);
-    engine.frame(&request).unwrap();
-    request.commands.document = None;
-    assert!(engine.frame(&request).is_err());
-}
-
-#[test]
-fn line_commands_pass_ribbon_keyboard_focus_without_reactivating_buttons() {
-    let (mut engine, mut request) = expanded_sketch_ribbon(1.);
-    request.commands.undo_label = Some("Create sketch".into());
-    expect_caption(
-        &mut engine,
-        &mut request,
-        "Line",
-        false,
-        GuiShellAction::PlaceSketchTool(GuiSketchTool::Line),
-    );
-    request.commands.sketch_tool_keyboard = true;
-    settle_ribbon(&mut engine, &mut request);
-    for key in [
-        GuiKey::Backspace,
-        GuiKey::Enter,
-        GuiKey::Tab,
-        GuiKey::Escape,
-    ] {
-        for pressed in [true, false] {
-            request.events = vec![GuiInputEvent::Key { key, pressed }];
-            let output = engine.frame(&request).unwrap();
-            assert!(!output.capture.keyboard && output.actions.is_empty());
-        }
-    }
-}
-
 mod sketch_delete;
 
 mod circular_flyouts;
@@ -476,8 +348,10 @@ mod sketch_formats;
 
 mod panel_overflow;
 
-mod ellipse_dimensions;
+mod area_and_face_menu;
 
 mod icon_commands;
 
-mod dimension_draft;
+mod tabs_and_tips;
+
+mod command_menu;

@@ -19,6 +19,28 @@ fn only_running_navigation_owns_viewport_input() {
         assert!(!navigation.owns_viewport_input());
     }
 }
+fn navigate(mode: Option<GuiNavigationMode>) -> GuiShellAction {
+    GuiShellAction::ViewCommand(GuiViewCommand::Navigate(mode))
+}
+#[test]
+fn a_held_key_keeps_the_drag_and_its_release_ends_the_command() {
+    let mut navigation = NavigationBar::default();
+    let mut actions = vec![GuiShellAction::Home, navigate(Some(GuiNavigationMode::Pan))];
+    navigation.take_requests(&mut actions);
+    assert_eq!(navigation.mode, Some(GuiNavigationMode::Pan));
+    assert_eq!(actions[0], GuiShellAction::Home);
+    assert!(matches!(
+        &actions[1..],
+        [GuiShellAction::ViewCommand(GuiViewCommand::Prompt(Some(text)))] if text.starts_with("Pan")
+    ));
+
+    navigation.press = Some(([10., 10.], true));
+    navigation.take_requests(&mut vec![navigate(Some(GuiNavigationMode::Pan))]);
+    assert_eq!(navigation.press, Some(([10., 10.], true)));
+
+    navigation.take_requests(&mut vec![navigate(None)]);
+    assert_eq!((navigation.mode, navigation.press), (None, None));
+}
 #[test]
 fn a_drag_becomes_the_running_commands_motion() {
     assert_eq!(

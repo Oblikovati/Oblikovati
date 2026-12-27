@@ -3,27 +3,23 @@
 
 use super::{
     sketch::{active_part, active_part_id},
+    sketch3d_face_curves::{CurvedFace, FaceCurveSolver},
     sketch3d_refs::{NamedItem, named_items},
 };
 use crate::workspace_state::WorkspaceState;
 use oblikovati_api::{Error, wire::*};
 use oblikovati_foundation::{DocumentId, DomainError};
-use oblikovati_part::{EvaluatedPart, NamedFaceMesh, PartDocument};
-use oblikovati_sketch::Sketch3D;
+use oblikovati_part::{EvaluatedPart, PartDocument, PartFeatureSlice};
+use oblikovati_sketch::{Sketch3D, SpatialHostGeometry};
 use std::sync::Arc;
 
-type HostSilFaceEntry = (Vec<u8>, [f64; 3], Vec<[[f64; 3]; 2]>);
-type HostBodyEntry = (String, Vec<HostSilFaceEntry>);
-type HostPlaneEntry = (Vec<String>, usize, [[f64; 3]; 4]);
-type HostPointEntry = (Vec<String>, [f64; 3]);
-type HostSegmentEntry = (Vec<String>, [[f64; 3]; 2]);
+/// The request, the number of the curved face, and the curves on it.
+type SolvedFaceCurves = (AddSketch3DSurfaceCurveArgs, usize, Vec<Vec<[f64; 3]>>);
 
 #[derive(Default)]
 struct BuiltHostContext {
-    bodies: Vec<HostBodyEntry>,
-    planes: Vec<HostPlaneEntry>,
-    points: Vec<HostPointEntry>,
-    segments: Vec<HostSegmentEntry>,
+    geometry: SpatialHostGeometry,
+    curved_faces: Vec<CurvedFace>,
     evaluated: Option<Arc<EvaluatedPart>>,
 }
 
@@ -35,11 +31,39 @@ impl BuiltHostContext {
         };
         for item in named_items(&evaluated, doc, request)? {
             match item {
-                NamedItem::Point(name, at) => self.points.push((vec![name], at)),
-                NamedItem::Line(name, ends) => self.segments.push((vec![name], ends)),
+                NamedItem::Point(name, at) => self.geometry.add_point(vec![name], at),
+                NamedItem::Line(name, ends) => self.geometry.add_segment(vec![name], ends),
+                NamedItem::Curve(name, round, path) => {
+                    self.geometry.add_curve(vec![name], round, path);
+                }
             }
         }
         Ok(())
+    }
+
+    /// The curves of a request on a curved face; `None` when the sketch does the request itself.
+    fn face_curves(
+        &self,
+        part: &PartDocument,
+        method: &str,
+        request: &[u8],
+    ) -> Result<Option<SolvedFaceCurves>, DomainError> {
+        let (METHOD_SKETCH3_D_ADD_SURFACE_CURVE, Some(evaluated)) = (method, &self.evaluated)
+        else {
+            return Ok(None);
+        };
+        // A request that is not correct JSON gets its error from the command itself.
+        let Ok(request) = serde_json::from_slice(request) else {
+            return Ok(None);
+        };
+        let solver = FaceCurveSolver {
+            evaluated,
+            part,
+            curved: &self.curved_faces,
+            planes: &self.geometry,
+        };
+        let solved = solver.solve(&request)?;
+        Ok(solved.map(|(face, paths)| (request, face, paths)))
     }
 }
 
@@ -182,16 +206,22 @@ fn apply_sketch3d_command(
     request: &[u8],
 ) -> Result<Vec<u8>, DomainError> {
     ctx.add_named_items(doc, request)?;
+    let solved = ctx.face_curves(doc, method, request)?;
     doc.edit_spatial_sketches(|sketches, params, ids| {
-        Sketch3D::dispatch_wire_command_with_host(
-            sketches,
-            params,
-            ids,
-            (&ctx.bodies, &ctx.planes, &ctx.points, &ctx.segments),
-            method,
-            request,
-        )
-        .map_err(|e| DomainError::Validation {
+        let reply = match solved {
+            Some((request, face, paths)) => {
+                Sketch3D::add_face_curves(sketches, ids, &request, face, paths)
+            }
+            None => Sketch3D::dispatch_wire_command_with_host(
+                sketches,
+                params,
+                ids,
+                &ctx.geometry,
+                method,
+                request,
+            ),
+        };
+        reply.map_err(|e| DomainError::Validation {
             subject: method.to_owned(),
             expected: e.0,
         })
@@ -225,9 +255,9 @@ fn build_host_context(ws: &mut WorkspaceState, id: DocumentId, method: &str) -> 
 fn collect_work_datums(doc: &PartDocument, evaluated: &EvaluatedPart, ctx: &mut BuiltHostContext) {
     for feature in doc.features().features() {
         match feature.definition().kind() {
-            "work-plane" => push_work_plane(feature, evaluated, &mut ctx.planes),
-            "work-axis" => push_work_axis(feature, evaluated, &mut ctx.segments),
-            "work-point" => push_work_point(feature, evaluated, &mut ctx.points),
+            "work-plane" => push_work_plane(feature, evaluated, &mut ctx.geometry),
+            "work-axis" => push_work_axis(feature, evaluated, &mut ctx.geometry),
+            "work-point" => push_work_point(feature, evaluated, &mut ctx.geometry),
             _ => {}
         }
     }
@@ -238,7 +268,7 @@ type PartFeatureNode = oblikovati_part::AuthoredFeature<oblikovati_part::PartFea
 fn push_work_plane(
     feature: &PartFeatureNode,
     evaluated: &EvaluatedPart,
-    planes: &mut Vec<HostPlaneEntry>,
+    geometry: &mut SpatialHostGeometry,
 ) {
     let Ok(plane) = evaluated.datum_plane(feature.id()) else {
         return;
@@ -248,13 +278,14 @@ fn push_work_plane(
         feature.name().to_owned(),
         format!("plane/{}", feature.id().0),
     ];
-    planes.push((aliases, 0, [r.origin, r.x_axis, r.y_axis, plane.normal()]));
+    let frame = [r.origin, r.x_axis, r.y_axis, plane.normal()];
+    geometry.add_plane(aliases, 0, frame);
 }
 
 fn push_work_axis(
     feature: &PartFeatureNode,
     evaluated: &EvaluatedPart,
-    segments: &mut Vec<HostSegmentEntry>,
+    geometry: &mut SpatialHostGeometry,
 ) {
     let Ok(axis) = evaluated.datum_axis(feature.id()) else {
         return;
@@ -266,13 +297,13 @@ fn push_work_axis(
         format!("axis/{}", feature.id().0),
         format!("axis:{}", feature.id().0),
     ];
-    segments.push((aliases, [o, b]));
+    geometry.add_segment(aliases, [o, b]);
 }
 
 fn push_work_point(
     feature: &PartFeatureNode,
     evaluated: &EvaluatedPart,
-    points: &mut Vec<HostPointEntry>,
+    geometry: &mut SpatialHostGeometry,
 ) {
     let Ok(pt) = evaluated.datum_point(feature.id()) else {
         return;
@@ -282,102 +313,46 @@ fn push_work_point(
         format!("point/{}", feature.id().0),
         format!("point:{}", feature.id().0),
     ];
-    points.push((aliases, pt));
+    geometry.add_point(aliases, pt);
 }
 
-fn collect_body_faces(doc: &PartDocument, evaluated: &EvaluatedPart, ctx: &mut BuiltHostContext) {
+fn collect_body_faces(
+    doc: &PartDocument,
+    evaluated: &Arc<EvaluatedPart>,
+    ctx: &mut BuiltHostContext,
+) {
     let mut face_ordinal = 0usize;
+    let rows = PartFeatureSlice::body_rows(doc, evaluated).unwrap_or_default();
     for (body_idx, body) in evaluated.live_body_slots().into_iter().enumerate() {
-        let Ok(meshes) = evaluated.tessellate_body(body, oblikovati_drawing::DISPLAY_MESH) else {
+        let Ok(keys) = evaluated.body_face_keys(body) else {
             continue;
         };
-        let body_name = resolve_body_name(doc, evaluated, body.0, body_idx);
-        let mut sil_faces = Vec::new();
-        for mesh in &meshes {
-            append_mesh_to_context(evaluated, mesh, face_ordinal, (&mut sil_faces, ctx));
+        for key in &keys {
+            append_face(evaluated, key, face_ordinal, ctx);
             face_ordinal += 1;
         }
-        if !sil_faces.is_empty() {
-            ctx.bodies.push((body_name, sil_faces));
-        }
-    }
-}
-
-fn append_mesh_to_context(
-    evaluated: &EvaluatedPart,
-    mesh: &NamedFaceMesh,
-    face_ordinal: usize,
-    (sil_faces, ctx): (&mut Vec<HostSilFaceEntry>, &mut BuiltHostContext),
-) {
-    append_mesh_boundary_includes(mesh, ctx);
-    if let Some([origin, u, v, normal]) = evaluated.planar_face_frame(&mesh.key) {
-        let aliases = face_aliases(&mesh.key, face_ordinal);
-        ctx.planes
-            .push((aliases, face_ordinal, [origin, u, v, normal]));
-        sil_faces.push((mesh.key.clone(), normal, mesh.boundary_segments()));
-        return;
-    }
-    append_curved_mesh_triangles(mesh, sil_faces);
-}
-
-fn append_mesh_boundary_includes(mesh: &NamedFaceMesh, ctx: &mut BuiltHostContext) {
-    for seg in mesh.boundary_segments() {
-        let e_idx = ctx.segments.len();
-        ctx.segments
-            .push((vec![format!("edge:{e_idx}"), format!("edge/{e_idx}")], seg));
-        for pt in seg {
-            let v_idx = ctx.points.len();
-            ctx.points.push((
-                vec![format!("vertex:{v_idx}"), format!("vertex/{v_idx}")],
-                pt,
-            ));
-        }
-    }
-}
-
-fn append_curved_mesh_triangles(mesh: &NamedFaceMesh, sil_faces: &mut Vec<HostSilFaceEntry>) {
-    for tri in &mesh.triangles {
-        let Some(normal) = triangle_normal(tri) else {
-            continue;
+        let source = Arc::clone(evaluated);
+        let outline = move |direction| {
+            let curves = source.body_outline(body, direction);
+            curves.map_err(|cause| cause.to_string())
         };
-        let segs = vec![[tri[0], tri[1]], [tri[1], tri[2]], [tri[2], tri[0]]];
-        sil_faces.push((mesh.key.clone(), normal, segs));
+        // The rows have the order of the slots. A key of the feature is always its first body.
+        let name = rows.get(body_idx).map(|row| row.name.clone());
+        let name = name.unwrap_or_else(|| format!("Solid{}", body_idx + 1));
+        ctx.geometry.add_body(name, keys, outline);
     }
 }
 
-fn triangle_normal(tri: &[[f64; 3]; 3]) -> Option<[f64; 3]> {
-    let u = [
-        tri[1][0] - tri[0][0],
-        tri[1][1] - tri[0][1],
-        tri[1][2] - tri[0][2],
-    ];
-    let v = [
-        tri[2][0] - tri[0][0],
-        tri[2][1] - tri[0][1],
-        tri[2][2] - tri[0][2],
-    ];
-    let c = [
-        u[1] * v[2] - u[2] * v[1],
-        u[2] * v[0] - u[0] * v[2],
-        u[0] * v[1] - u[1] * v[0],
-    ];
-    let len = (c[0] * c[0] + c[1] * c[1] + c[2] * c[2]).sqrt();
-    (len > Sketch3D::DIRECTION_TOL).then(|| [c[0] / len, c[1] / len, c[2] / len])
-}
-
-fn resolve_body_name(
-    doc: &PartDocument,
-    evaluated: &EvaluatedPart,
-    feature_id: oblikovati_foundation::DatumFeatureId,
-    body_idx: usize,
-) -> String {
-    if let Ok(key) = evaluated.body_reference_key(feature_id) {
-        let hex = hex_key(&key);
-        if let Some(name) = doc.body_names().get(&hex) {
-            return name.clone();
-        }
+fn append_face(evaluated: &EvaluatedPart, key: &[u8], ordinal: usize, ctx: &mut BuiltHostContext) {
+    let aliases = face_aliases(key, ordinal);
+    match evaluated.planar_face_frame(key) {
+        Some(frame) => ctx.geometry.add_plane(aliases, ordinal, frame),
+        None => ctx.curved_faces.push(CurvedFace {
+            aliases,
+            ordinal,
+            key: key.to_vec(),
+        }),
     }
-    format!("Solid{}", body_idx + 1)
 }
 
 fn face_aliases(key: &[u8], face_ordinal: usize) -> Vec<String> {
@@ -403,6 +378,8 @@ fn hex_key(bytes: &[u8]) -> String {
 fn command_label(method: &str) -> &'static str {
     match method {
         METHOD_SKETCH3_D_CREATE => "Create 3D Sketch",
+        METHOD_SKETCH3_D_EDIT => "Edit 3D Sketch",
+        METHOD_SKETCH3_D_EXIT_EDIT => "Finish 3D Sketch",
         METHOD_SKETCH3_D_DELETE => "Delete 3D Sketch",
         METHOD_SKETCH3_D_SET_PROPERTY => "Edit 3D Sketch Property",
         METHOD_SKETCH3_D_ADD_ENTITY => "Add 3D Sketch Geometry",

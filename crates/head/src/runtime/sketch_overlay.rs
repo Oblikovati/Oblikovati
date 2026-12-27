@@ -73,6 +73,17 @@ impl ViewportSketchOverlaySource for RevisionedSketches {
     }
 }
 
+/// The strokes of one picture, which is drawn only one time.
+pub(super) fn strokes_of(
+    shown: &oblikovati_workspace::WorkspaceDisplaySnapshot,
+) -> SketchOverlayUpdate {
+    let sampler = shown.sketches.clone()?;
+    Some(Box::new(RevisionedSketches {
+        sampler,
+        revision: 1,
+    }))
+}
+
 /// The new strokes for the window; the inner value is empty when the window must clear them.
 pub(super) type SketchOverlayUpdate = Option<Box<dyn ViewportSketchOverlaySource>>;
 

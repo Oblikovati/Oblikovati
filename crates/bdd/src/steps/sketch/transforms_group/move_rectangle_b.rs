@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch move (rectangle_steps part b) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -14,13 +15,13 @@ fn when_click_yes_and_target_2(world: &mut BddWorld) {
 #[then("the loop widens further with linked geometry shifted")]
 #[then("the rectangle widens further and the linked circle shifts")]
 #[then("the rectangle and linked circle remain visibly displaced")]
-fn then_rect_widened_second(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn then_rect_widened_second(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("Move closes and the accepted placement remains")]
-fn then_move_closed_placement_remains(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn then_move_closed_placement_remains(_world: &mut BddWorld) {
+    expect::not_implemented("Move closes and the accepted placement remains");
 }
 
 #[given(
@@ -57,6 +58,6 @@ fn when_edit_saved_sketch_and_measure(world: &mut BddWorld) {
 }
 
 #[then("Measure closes and the saved geometry remains")]
-fn then_measure_closed_geometry_remains(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn then_measure_closed_geometry_remains(_world: &mut BddWorld) {
+    expect::not_implemented("Measure closes and the saved geometry remains");
 }

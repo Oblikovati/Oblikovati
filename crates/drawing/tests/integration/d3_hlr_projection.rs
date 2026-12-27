@@ -124,14 +124,13 @@ pub(crate) fn build_complex_d3_part() -> EvaluatedPart {
     let mut eval = PartEvaluationService::new();
 
     // 1. Extrude primary 4x4x4 solid body.
-    let sk = part
-        .add_sketch("BoxSk", xy_plane(0.0), rect_sketch(0.0, 0.0, 4.0, 4.0))
+    part.add_sketch("BoxSk", xy_plane(0.0), rect_sketch(0.0, 0.0, 4.0, 4.0))
         .unwrap();
     add_part_feature(
         &mut part,
         &mut eval,
         featureargs::KIND_EXTRUDE,
-        json!({ "sketchIndex": sk.0, "distance": 4.0 }),
+        json!({ "sketchIndex": 0, "distance": 4.0 }),
     );
 
     // 2. Fillet top-right edge.
@@ -196,12 +195,12 @@ pub(crate) fn build_complex_d3_part() -> EvaluatedPart {
 
     // 6. Revolve second solid body (ring beside shelled block).
     let (rev_2d, axis_id) = revolve_sketch();
-    let rev_sk = part.add_sketch("RevSk", xy_plane(0.0), rev_2d).unwrap();
+    part.add_sketch("RevSk", xy_plane(0.0), rev_2d).unwrap();
     let _rev_id = add_part_feature(
         &mut part,
         &mut eval,
         featureargs::KIND_REVOLVE,
-        json!({ "sketchIndex": rev_sk.0, "profileIndex": 0, "axisRef": format!("entity/{axis_id}"), "angle": "360 deg" }),
+        json!({ "sketchIndex": 1, "profileIndex": 0, "axisRef": format!("entity/{axis_id}"), "angle": "360 deg" }),
     );
 
     let evaluated = eval.evaluate(&mut part).unwrap();
@@ -313,14 +312,13 @@ fn assembly_to_drawing_projects_multi_occurrence_evaluated_assembly() {
 fn build_box_part(doc_id: u64, w: f64, d: f64, h: f64) -> EvaluatedPart {
     let mut part = PartDocument::new(DocumentId::new(doc_id).unwrap(), "Box");
     let mut eval = PartEvaluationService::new();
-    let sk = part
-        .add_sketch("Rect", xy_plane(0.0), rect_sketch(0.0, 0.0, w, d))
+    part.add_sketch("Rect", xy_plane(0.0), rect_sketch(0.0, 0.0, w, d))
         .unwrap();
     let _ = add_part_feature(
         &mut part,
         &mut eval,
         featureargs::KIND_EXTRUDE,
-        json!({ "sketchIndex": sk.0, "distance": h }),
+        json!({ "sketchIndex": 0, "distance": h }),
     );
     eval.evaluate(&mut part).unwrap()
 }

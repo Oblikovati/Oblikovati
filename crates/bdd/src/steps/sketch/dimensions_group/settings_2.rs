@@ -2,23 +2,9 @@
 //! Black-box 2D Sketch Cucumber steps for `sketch/dimension-settings` part 2 (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
-
-#[then("labels include d17 = 127.910725 deg, (d18 = 8) and fx:d1 = d0")]
-fn labels_include_expressions(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
-}
-
-#[then("Expression is checked")]
-fn expression_is_checked(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
-}
-
-#[then("numeric labels including (8) are displayed")]
-fn numeric_labels_including_8(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
-}
 
 #[given("d50 has nominal 12,000 mm and applied Symmetric tolerance 1,000 mm")]
 fn d50_symmetric_1000_open(world: &mut BddWorld) {
@@ -38,13 +24,14 @@ fn select_upper_eval(world: &mut BddWorld) {
 
 #[then("Value remains 12,000 mm until Apply")]
 #[then("Value stays 12 mm until Apply")]
-fn value_remains_12000_until_apply(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn value_remains_12000_until_apply(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("Value displays 13,000 mm and Apply is disabled")]
 fn value_13000_apply_disabled(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+    expect::text_shown(world, &["13.000 mm"]);
+    expect::widget_enabled(world, &["Apply"], false);
 }
 
 #[when("the user close with Cancel and reopen the same properties")]
@@ -54,8 +41,8 @@ fn close_cancel_reopen_d50(world: &mut BddWorld) {
 }
 
 #[then("the plus selection and 13,000 mm are retained")]
-fn plus_and_13000_retained(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn plus_and_13000_retained(_world: &mut BddWorld) {
+    expect::not_implemented("the plus selection and 13,000 mm are retained");
 }
 
 #[when("the user select minus and click Apply")]
@@ -64,9 +51,13 @@ fn select_minus_and_apply(world: &mut BddWorld) {
 }
 
 #[then("Value displays 11,000 mm")]
-#[then("Value displays 11 mm")]
 fn value_displays_11000(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+    expect::text_shown(world, &["11.000 mm"]);
+}
+
+#[then("Value displays 11 mm")]
+fn value_displays_11000_2(world: &mut BddWorld) {
+    expect::text_shown(world, &["11 mm"]);
 }
 
 #[when("the user select the yellow nominal circle and click Apply")]
@@ -76,12 +67,12 @@ fn select_nominal_and_apply(world: &mut BddWorld) {
 
 #[then("Value displays 12,000 mm")]
 fn value_displays_12000(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+    expect::text_shown(world, &["12.000 mm"]);
 }
 
 #[then("Upper and disabled Lower both remain 1,000 mm")]
-fn upper_and_disabled_lower_1000(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn upper_and_disabled_lower_1000(_world: &mut BddWorld) {
+    expect::not_implemented("Upper and disabled Lower both remain 1,000 mm");
 }
 
 #[when("the user open Dimension Properties and select Deviation")]
@@ -90,8 +81,8 @@ fn open_props_select_deviation(world: &mut BddWorld) {
 }
 
 #[then("Upper and Lower are both editable with separate sign controls")]
-fn upper_lower_editable_with_signs(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn upper_lower_editable_with_signs(_world: &mut BddWorld) {
+    expect::not_implemented("Upper and Lower are both editable with separate sign controls");
 }
 
 #[when("the user focus Lower, select its full value and enter 2")]
@@ -101,8 +92,8 @@ fn focus_lower_enter_2(world: &mut BddWorld) {
 
 #[then("Upper plus 1,000 mm and Lower minus 2,000 mm are retained")]
 #[then("Deviation plus 1,000 mm and minus 2,000 mm are retained")]
-fn deviation_plus1_minus2_retained(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn deviation_plus1_minus2_retained(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("the user select the green triangular evaluated-size control")]
@@ -112,12 +103,13 @@ fn select_median_eval(world: &mut BddWorld) {
 
 #[then("Value displays 11,500 mm and Apply is disabled")]
 fn value_11500_apply_disabled(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+    expect::text_shown(world, &["11.500 mm"]);
+    expect::widget_enabled(world, &["Apply"], false);
 }
 
 #[then("the dialog remains open with Deviation selected")]
-fn dialog_open_with_deviation(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn dialog_open_with_deviation(_world: &mut BddWorld) {
+    expect::not_implemented("the dialog remains open with Deviation selected");
 }
 
 #[given("d50 uses Deviation plus 1,000 mm and minus 2,000 mm")]
@@ -137,18 +129,21 @@ fn select_lower_eval(world: &mut BddWorld) {
 }
 
 #[then("Value remains 11,500 mm until Apply")]
-fn value_remains_11500_until_apply(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn value_remains_11500_until_apply(_world: &mut BddWorld) {
+    expect::not_implemented("Value remains 11,500 mm until Apply");
 }
 
 #[then("Value displays 10,000 mm and Apply is disabled")]
 fn value_10000_apply_disabled(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+    expect::text_shown(world, &["10.000 mm"]);
+    expect::widget_enabled(world, &["Apply"], false);
 }
 
 #[then("nominal evaluation is selected with Value 12,000 mm and Apply disabled")]
-fn nominal_selected_12000_apply_disabled(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn nominal_selected_12000_apply_disabled(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "nominal evaluation is selected with Value 12,000 mm and Apply disabled",
+    );
 }
 
 #[when("the user click the Upper sign button and Apply")]

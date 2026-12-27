@@ -150,9 +150,8 @@ pub(super) fn entity_line_width_with_override(
 
 pub(super) fn sketch_text_color(style: &SketchTextStyle) -> Result<Option<&Color>, String> {
     let runs = style.formatting_runs.as_deref().unwrap_or_default();
-    uniform_sketch_text_color(&style.content, runs).ok_or_else(|| {
-        "sketch text color: expected one color until per-run glyph layout is available (Martensite #576)".into()
-    })
+    uniform_sketch_text_color(&style.content, runs)
+        .ok_or_else(|| "sketch text color: expected one color for all characters".into())
 }
 
 pub(super) fn geometry_text_color(style: &SketchTextStyle) -> Option<&Color> {

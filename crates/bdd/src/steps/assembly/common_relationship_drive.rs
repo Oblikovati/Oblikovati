@@ -24,11 +24,8 @@ fn latest_relationship_for_drive(world: &BddWorld) -> (String, bool) {
 fn given_create_flush_yz(world: &mut BddWorld) {
     ensure_assembly_document(world);
     let occs = list_occurrences(world);
-    let a = occs.first().expect("first occurrence").id;
     let b_occ = occs.get(1).expect("second occurrence");
-    let (_, name) =
-        super::common_relationship_suppression::create_yz_flush(world, a, b_occ.id, &b_occ.name);
-    world.assembly.relationship_names.push(name);
+    super::common_relationship_suppression::create_yz_flush(world, &b_occ.name);
 }
 
 fn assert_active_rotational_joint(world: &BddWorld) {

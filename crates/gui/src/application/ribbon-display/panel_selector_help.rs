@@ -17,6 +17,7 @@ pub(super) fn draw(ui: &Ui, show_hint: bool) {
                 ui.plain_text("Show Panels");
                 ui.separator();
                 ui.plain_text(ARROW);
+                crate::accessibility::record_dialog(ui, HELP);
                 ui.plain_text(SHOW);
                 ui.plain_text(HIDE);
                 ui.spacing();
@@ -38,7 +39,7 @@ pub(super) fn draw(ui: &Ui, show_hint: bool) {
     ui.plain_text("Space changes the focused checkbox.");
     ui.plain_text("Escape closes the panel list and keeps your choices.");
     ui.spacing();
-    if ui.button("Close") || ui.is_key_pressed_no_repeat(Key::Escape) {
+    if ui.push_button("Close") || ui.is_key_pressed_no_repeat(Key::Escape) {
         ui.close_current_popup();
     }
 }

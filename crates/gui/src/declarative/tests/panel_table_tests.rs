@@ -1,0 +1,78 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The tables of a panel that scrolls: the list of the irregular members of a pattern (#4432).
+use super::{full_test_panel_spec, *};
+use oblikovati_command_core::{PanelControlSpec, PanelSection, PanelValue, PropertyPanelSpec};
+
+fn note(id: String, text: &str) -> PanelControlSpec {
+    let text = text.into();
+    PanelControlSpec::Note { id, text }
+}
+
+fn member_table(id: &str, rows: usize) -> PanelControlSpec {
+    let row = |at: usize| {
+        let cells = ["> 1 Member", "3 mm"];
+        let cells = cells.iter().enumerate();
+        let cells = cells.map(|(column, text)| note(format!("{id}/{at}/{column}"), text));
+        (format!("{id}/{at}"), cells.collect())
+    };
+    PanelControlSpec::Table {
+        id: id.into(),
+        columns: vec!["Members".into(), "Value".into()],
+        rows: (0..rows).map(row).collect(),
+        row_actions: vec!["Edit".into(), "Remove".into()],
+    }
+}
+
+/// Two sections with `above` boxes over a table each.
+fn two_tables(above: usize, rows: [usize; 2]) -> PropertyPanelSpec {
+    let mut spec = full_test_panel_spec();
+    spec.has_small_tables = true;
+    let section = |at: usize| {
+        let boxes = (0..above).map(|n| PanelControlSpec::Toggle {
+            id: format!("box{at}-{n}"),
+            label: format!("Box {at} {n}"),
+            checked: false,
+        });
+        PanelSection {
+            id: format!("direction{at}"),
+            title: format!("Direction {at}"),
+            collapsed: false,
+            controls: boxes
+                .chain([member_table(&format!("list{at}"), rows[at])])
+                .collect(),
+        }
+    };
+    spec.sections = (0..2).map(section).collect();
+    spec
+}
+
+fn draw(panel: &mut GenericPropertyPanel, ctx: &mut imgui::Context) {
+    let mut events = Vec::new();
+    panel.draw(ctx.frame(), None, &mut events);
+    let _ = ctx.render();
+}
+
+/// A reopened panel stopped the application: "Only call EndTable() if BeginTable() returns true".
+#[test]
+fn a_reopened_panel_draws_its_tables_at_each_scroll_position() {
+    let mut ctx = crate::test_context::create();
+    ctx.set_ini_filename(None);
+    ctx.io_mut().display_size = [1440., 900.];
+    ctx.fonts().build_rgba32_texture();
+    let mut panel = GenericPropertyPanel::default();
+    for above in 0..14 {
+        for rows in [[0, 0], [1, 0], [0, 1], [1, 1], [3, 2]] {
+            panel.open(two_tables(above, rows));
+            for wheel in [0., 0., -1., -1., -1., 1., -9.] {
+                let window = [100., 200.];
+                ctx.io_mut().mouse_pos = window;
+                ctx.io_mut().mouse_wheel = wheel;
+                draw(&mut panel, &mut ctx);
+            }
+            let changed = panel.edit_field("list0", PanelValue::Selection(Vec::new()));
+            assert!(changed.is_none() || panel.is_open());
+            panel.close();
+            draw(&mut panel, &mut ctx);
+        }
+    }
+}

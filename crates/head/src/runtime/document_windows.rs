@@ -40,7 +40,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(())
     }
 
-    fn change_window(
+    pub(super) fn change_window(
         &mut self,
         change: impl FnOnce(&mut Workspace<F>) -> Result<(), String>,
     ) -> Result<(), String> {

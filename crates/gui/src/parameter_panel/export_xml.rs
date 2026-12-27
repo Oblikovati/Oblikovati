@@ -1,11 +1,24 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Parameters Export to XML and Options modals.
 use crate::accessible_controls::AccessibleControls;
+use crate::{GuiAccessibleRole, accessibility::record_last_item};
 use crate::{GuiParameterAction, GuiParameterDrafts, GuiParameterRow, GuiParameterSnapshot};
-use imgui::{Key, TableColumnFlags, TableColumnSetup, TableFlags, Ui};
+use imgui::{Key, TableColumnFlags, TableColumnSetup, TableFlags, TableRowFlags, Ui};
 
 const EXPORT_TITLE: &str = "Export Parameters to XML";
 const OPTIONS_TITLE: &str = "Export XML Options";
+const COLUMNS: [&str; 10] = [
+    "Name",
+    "Consumed By",
+    "Unit",
+    "Equation",
+    "Nominal Value",
+    "Model Value",
+    "Tolerance",
+    "Key",
+    "Export",
+    "Comment",
+];
 
 /// Modal state for exporting document parameters to XML.
 #[derive(Default)]
@@ -29,13 +42,14 @@ impl ParameterExportXml {
         if std::mem::take(&mut self.open_requested) {
             ui.open_popup(EXPORT_TITLE);
         }
-        let Some(_popup) = ui.begin_modal_popup(EXPORT_TITLE) else {
+        let Some(_popup) = ui.modal_dialog(EXPORT_TITLE) else {
             return;
         };
         ui.plain_text("File name:");
         ui.set_next_item_width(280.);
         ui.input_text("##export-xml-file", &mut self.filename)
             .build();
+        ui.tell_field("File name", &self.filename);
         let mode_label = if self.key_only {
             "Key Parameters Only"
         } else {
@@ -68,7 +82,7 @@ impl ParameterExportXml {
         if std::mem::take(&mut self.options_requested) {
             ui.open_popup(OPTIONS_TITLE);
         }
-        let Some(_popup) = ui.begin_modal_popup(OPTIONS_TITLE) else {
+        let Some(_popup) = ui.modal_dialog(OPTIONS_TITLE) else {
             return;
         };
         ui.plain_text("Parameters to export:");
@@ -119,18 +133,7 @@ pub(super) fn draw_parameter_section(
     else {
         return;
     };
-    for column in [
-        "Name",
-        "Consumed By",
-        "Unit",
-        "Equation",
-        "Nominal Value",
-        "Model Value",
-        "Tolerance",
-        "Key",
-        "Export",
-        "Comment",
-    ] {
+    for column in COLUMNS {
         if column == "Equation" {
             let mut setup = TableColumnSetup::new(column);
             setup.flags = TableColumnFlags::WIDTH_STRETCH;
@@ -141,9 +144,20 @@ pub(super) fn draw_parameter_section(
         }
     }
     ui.table_setup_scroll_freeze(0, 1);
-    ui.table_headers_row();
+    draw_headers(ui);
     for row in rows {
         super::rows::draw_parameter_row(ui, snapshot.document, row, drafts, actions);
+    }
+}
+
+/// The titles stay in view, and a screen reader can read them.
+fn draw_headers(ui: &Ui) {
+    ui.table_next_row_with_flags(TableRowFlags::HEADERS);
+    for column in COLUMNS {
+        if ui.table_next_column() {
+            ui.table_header(column);
+            record_last_item(ui, GuiAccessibleRole::StaticText, column, true);
+        }
     }
 }
 

@@ -2,7 +2,7 @@
 //! Integration tests for extended `drawing.*` wire endpoints in `oblikovati-drawing` (#4301).
 
 use oblikovati_api::wire::*;
-use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument};
+use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument, DrawingModels};
 use oblikovati_foundation::{Dimension, Quantity};
 use serde_json::{Value, json};
 use std::f64::consts::TAU;
@@ -14,8 +14,14 @@ fn call(
     payload: Value,
 ) -> Value {
     let raw = payload.to_string();
-    let reply = DrawingCommandSlice::dispatch_wire_with_params(doc, None, params, method, &raw)
-        .unwrap_or_else(|err| panic!("{method} failed: {err}"));
+    let reply = DrawingCommandSlice::dispatch_wire_with_params(
+        doc,
+        &DrawingModels::default(),
+        params,
+        method,
+        &raw,
+    )
+    .unwrap_or_else(|err| panic!("{method} failed: {err}"));
     serde_json::from_str(&reply).expect("decode reply")
 }
 
@@ -26,16 +32,28 @@ fn query(
     payload: Value,
 ) -> Value {
     let raw = payload.to_string();
-    let reply = DrawingCommandSlice::dispatch_query_with_params(doc, None, params, method, &raw)
-        .unwrap_or_else(|err| panic!("{method} query failed: {err}"));
+    let reply = DrawingCommandSlice::dispatch_query_with_params(
+        doc,
+        &DrawingModels::default(),
+        params,
+        method,
+        &raw,
+    )
+    .unwrap_or_else(|err| panic!("{method} query failed: {err}"));
     serde_json::from_str(&reply).expect("decode reply")
 }
 
 fn call_err(doc: &mut DrawingDocument, method: &str, payload: Value) -> String {
     let raw = payload.to_string();
-    DrawingCommandSlice::dispatch_wire_with_params(doc, None, &[], method, &raw)
-        .expect_err("expected named decline")
-        .to_string()
+    DrawingCommandSlice::dispatch_wire_with_params(
+        doc,
+        &DrawingModels::default(),
+        &[],
+        method,
+        &raw,
+    )
+    .expect_err("expected named decline")
+    .to_string()
 }
 
 fn temp_dxf_path(tag: &str) -> std::path::PathBuf {
@@ -86,6 +104,14 @@ fn sheet_formats_and_real_dxf_export_work_over_drawing_slice() {
     );
     assert!(missing_fmt.contains("NoSuchFormat"), "{missing_fmt}");
 
+    // The border, the zones, and the title block come from the format of the sheet.
+    let frame_path = temp_dxf_path("frame");
+    let frame = json!({ "path": frame_path.to_string_lossy() });
+    let frame = query(&doc, &[], METHOD_DRAWING_EXPORT_DXF, frame);
+    let _ = std::fs::remove_file(&frame_path);
+    let frame = frame["entities"].as_i64().unwrap();
+    assert!(frame > 4, "{frame}: the edge of the paper is only 4 lines");
+
     // Add a draft view + circular breakout sketch + dimension + note, then export real DXF.
     call(
         &mut doc,
@@ -115,7 +141,7 @@ fn sheet_formats_and_real_dxf_export_work_over_drawing_slice() {
     // Empty path must fail with offending value.
     let empty_err = DrawingCommandSlice::dispatch_query_with_params(
         &doc,
-        None,
+        &DrawingModels::default(),
         &[],
         METHOD_DRAWING_EXPORT_DXF,
         r#"{"path":"   "}"#,
@@ -140,8 +166,9 @@ fn sheet_formats_and_real_dxf_export_work_over_drawing_slice() {
         json!({ "path": out_path.to_string_lossy(), "version": "R2010" }),
     );
     assert_eq!(res["path"], out_path.to_string_lossy().as_ref());
-    // 4 border lines + 4 draft lines + 1 circle + 2 dim entities + 1 note text = 12 entities.
-    assert_eq!(res["entities"].as_i64().unwrap(), 12);
+    // 4 draft lines + 1 circle + 1 view label + 1 note text = 7 entities, and the dimension:
+    // 2 extension lines + 2 parts of its line + 2 arrows + 1 text = 7 entities.
+    assert_eq!(res["entities"].as_i64().unwrap(), frame + 14);
 
     let dxf = std::fs::read_to_string(&out_path).expect("read exported DXF");
     let _ = std::fs::remove_file(&out_path);
@@ -338,14 +365,13 @@ fn markup_annotations_handle_valid_and_invalid_inputs() {
     assert_eq!(hn["annotation"]["kind"], "holeNote");
     assert_eq!(hn["annotation"]["tag"], "2x Ø16.00");
 
-    let ch = call(
+    // The square corner of a box is not a chamfer.
+    let square = call_err(
         &mut doc,
-        &[],
         METHOD_DRAWING_ANNOTATIONS_ADD_CHAMFER_NOTE,
         json!({ "viewName": "Front", "edgeA": "e1", "edgeB": "e2" }),
     );
-    assert_eq!(ch["annotation"]["kind"], "chamferNote");
-    assert_eq!(ch["annotation"]["tag"], "50.00 x 90.0°");
+    assert!(square.contains("90.0°"), "{square}");
 
     let bn = call(
         &mut doc,

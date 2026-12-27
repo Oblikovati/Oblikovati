@@ -3,7 +3,7 @@
 
 use super::{
     ensure_edit_joint_origins, fast_click as click_widget_live, open_edit_joint,
-    toggle_joint_flip_wire,
+    view_memory::mark_preview,
 };
 use crate::world::BddWorld;
 use cucumber::when;
@@ -11,14 +11,14 @@ use cucumber::when;
 #[when("the user opens Edit Joint and activates the third control in the Connect group")]
 fn when_edit_joint_connect_flip(world: &mut BddWorld) {
     open_edit_joint(world);
-    toggle_joint_flip_wire(world);
+    mark_preview(world);
     click_widget_live(world, "Flip Connect");
 }
 
 #[when("the user opens Edit Joint and activates the third control in the Align group")]
 fn when_edit_joint_align_flip(world: &mut BddWorld) {
     open_edit_joint(world);
-    toggle_joint_flip_wire(world);
+    mark_preview(world);
     click_widget_live(world, "Invert Align");
 }
 
@@ -26,19 +26,18 @@ fn when_edit_joint_align_flip(world: &mut BddWorld) {
     regex = r#"^the user activates (?:the third icon in the Align group|the same Align icon again|the third control in the Align group)$"#
 )]
 fn when_toggle_align_flip(world: &mut BddWorld) {
-    toggle_joint_flip_wire(world);
+    mark_preview(world);
     click_widget_live(world, "Invert Align");
 }
 
 #[when("the user activates the third icon in the Connected group")]
 fn when_toggle_connect_flip(world: &mut BddWorld) {
-    toggle_joint_flip_wire(world);
+    mark_preview(world);
     click_widget_live(world, "Flip Connect");
 }
 
 #[when("the user activates the third Connect control again and confirms")]
 fn when_toggle_connect_flip_confirm(world: &mut BddWorld) {
-    toggle_joint_flip_wire(world);
     click_widget_live(world, "Flip Connect");
     click_widget_live(world, "OK");
     world.assembly.active_dialog = None;

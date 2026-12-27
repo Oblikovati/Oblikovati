@@ -2,12 +2,13 @@
 //! Document tabs black-box Cucumber steps (part 10 of 10) (#4307).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the menu offers Close Tabs and Close All")]
 fn then_steps_list_offers_closes(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Close", "Menu"], "then_steps_list_offers_closes");
+    expect::text_shown(world, &["Close Tabs", "Close All"]);
 }
 
 #[given("two part tabs are adjacent in the MCAD Software")]
@@ -36,11 +37,11 @@ fn given_steps_one_part_active(world: &mut BddWorld) {
 }
 
 #[then("another open part document becomes active")]
-fn then_steps_another_part_active(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Open", "Part"], "then_steps_another_part_active");
+fn then_steps_another_part_active(_world: &mut BddWorld) {
+    expect::not_implemented("another open part document becomes active");
 }
 
 #[then("the previously active part remains open")]
-fn then_steps_previous_part_open(world: &mut BddWorld) {
-    ops::assert_active_doc_open(world, "then_steps_previous_part_open");
+fn then_steps_previous_part_open(_world: &mut BddWorld) {
+    expect::not_implemented("the previously active part remains open");
 }

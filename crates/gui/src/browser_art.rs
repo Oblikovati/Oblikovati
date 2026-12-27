@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use crate::accessible_controls::AccessibleControls;
 use crate::application::workspace_layout::browser_view::BrowserView;
-use crate::icons::{IconGlyph, IconSize};
+use crate::icons::{GuiRibbonIcons, IconGlyph, IconSize};
 use imgui::{StyleColor, TextureId, Ui};
 
 pub(crate) fn tree_label_anchor(ui: &Ui) -> [f32; 2] {
@@ -12,8 +12,14 @@ pub(crate) fn tree_label_anchor(ui: &Ui) -> [f32; 2] {
     ]
 }
 
-pub(crate) fn prefix(ui: &Ui, view: &BrowserView, glyph: IconGlyph, [x, y]: [f32; 2]) {
-    let Some(icons) = &view.icons else { return };
+pub(crate) fn prefix(ui: &Ui, view: &BrowserView, glyph: IconGlyph, corner: [f32; 2]) {
+    if let Some(icons) = &view.icons {
+        row_icon(ui, icons, glyph, corner);
+    }
+}
+
+/// The picture before the name of a row; `corner` comes from `tree_label_anchor`.
+pub(crate) fn row_icon(ui: &Ui, icons: &GuiRibbonIcons, glyph: IconGlyph, [x, y]: [f32; 2]) {
     let y = y + (ui.text_line_height() - 16.) * 0.5;
     let image = TextureId::new(icons.key(glyph, IconSize::Small).raw());
     ui.get_window_draw_list()

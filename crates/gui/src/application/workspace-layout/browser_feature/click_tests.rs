@@ -116,3 +116,19 @@ fn feature_row_selects_in_empty_space_with_or_without_indicator() {
         );
     }
 }
+
+/// A screen reader must tell which row is selected, not only show it with a color (#4403).
+#[test]
+fn a_selected_row_tells_that_it_is_selected() {
+    let mut probe = FeatureRowFixture::new();
+    for selected in [None, Some(FeatureId(7))] {
+        probe.browser.selected_feature = selected;
+        let guard = crate::accessibility::begin_frame_capture();
+        probe.frame(&[]);
+        let widgets = crate::accessibility::finish_frame_capture(guard, [1., 1.]);
+        let row = widgets.iter().find(|it| it.label == "Extrusion1");
+        let row = row.expect("the row of the feature");
+        assert_eq!(row.role, crate::GuiAccessibleRole::TreeItem);
+        assert_eq!(row.checked, Some(selected.is_some()));
+    }
+}

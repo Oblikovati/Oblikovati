@@ -8,7 +8,7 @@ mod reps;
 mod reps_pos_lod;
 mod state;
 
-pub(crate) use state::AssemblyRepsState;
+pub(crate) use state::{AssemblyRepsState, StoredDesignView};
 
 use crate::{assembly::AssemblyOccurrenceRecipe, document::AssemblyDocument};
 use oblikovati_api::wire::*;

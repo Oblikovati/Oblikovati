@@ -16,7 +16,6 @@ use oblikovati_api::wire::{
 };
 
 pub(super) const LINEAR_DIM_TEXT_MM: [f64; 2] = [120.0, 55.0];
-pub(super) const RADIAL_DIM_TEXT_MM: [f64; 2] = [248.0, 128.0];
 
 pub(super) fn active_view(world: &mut BddWorld) -> String {
     if let Some(v) = world.drawing.selected_view.clone() {
@@ -176,6 +175,7 @@ fn add_linear_dim_wire(
             x2,
             y2,
             offset_mm,
+            ..Default::default()
         })
         .expect("drawingDimensions.addLinear should succeed");
     refresh_drawing_state(world);
@@ -223,6 +223,7 @@ pub(super) fn place_radial_dim_wire(world: &mut BddWorld, dim_type: &str, name: 
             type_: dim_type.into(),
             pick_xmm: 240.0,
             pick_ymm: 120.0,
+            ..Default::default()
         })
         .expect("drawingDimensions.addRadial should succeed");
     refresh_drawing_state(world);

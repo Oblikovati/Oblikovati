@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch `sketch-visibility` (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -36,24 +37,29 @@ fn hide_others_from_context_menu(world: &mut BddWorld) {
 }
 
 #[then("the surrounding model shading disappears")]
-fn shading_hidden(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn shading_hidden(_world: &mut BddWorld) {
+    expect::not_implemented("the surrounding model shading disappears");
 }
 
 #[then("the active sketch outlines remain visible")]
-fn sketch_remains(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn sketch_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the active sketch outlines remain visible");
 }
 
-#[then("the surrounding model browser entries appear dim")]
 #[given("the surrounding model browser entries appear dim")]
 fn body_dim(world: &mut BddWorld) {
     ops::assert_sketch_healthy(world);
 }
 
+#[then("the surrounding model browser entries appear dim")]
+fn body_dim_2(_world: &mut BddWorld) {
+    expect::not_implemented("the surrounding model browser entries appear dim");
+}
+
 #[then("Show All is available and Hide Others is disabled")]
 fn restore_available(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::widget_enabled(world, &["Show All"], true);
+    expect::widget_enabled(world, &["Hide Others"], false);
 }
 
 #[given("Hide Others has been applied in the fixture sketch")]
@@ -67,21 +73,22 @@ fn show_all(world: &mut BddWorld) {
 }
 
 #[then("surrounding model shading is visible again")]
-fn shading_restored(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn shading_restored(_world: &mut BddWorld) {
+    expect::not_implemented("surrounding model shading is visible again");
 }
 
 #[then("the browser entries return to their earlier appearance")]
-fn body_restored(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn body_restored(_world: &mut BddWorld) {
+    expect::not_implemented("the browser entries return to their earlier appearance");
 }
 
 #[then("Show All is disabled and Hide Others is available")]
 fn hide_available_again(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::widget_enabled(world, &["Show All"], false);
+    expect::widget_enabled(world, &["Hide Others"], true);
 }
 
 #[then("the menu closes and restored visibility remains")]
-fn menu_closed(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn menu_closed(_world: &mut BddWorld) {
+    expect::not_implemented("the menu closes and restored visibility remains");
 }

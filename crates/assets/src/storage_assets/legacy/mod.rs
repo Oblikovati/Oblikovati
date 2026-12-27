@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 mod color;
 mod gamma;
+pub(crate) use color::{display_channel, linear_channel};
 use oblikovati_api::{
     types::{AssetSource, Color3, OpenPBRBase, OpenPBREmission, OpenPBRGeometry, OpenPBRSpecular},
     wire::AppearanceInfo,

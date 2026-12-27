@@ -2,10 +2,9 @@
 //! Black-box Cucumber steps for SubD/mesh extended surfacing (subd_ops_a_1) (#4304).
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_bodies_present, assert_display_state_valid, assert_model_has_features,
-    assert_model_healthy, assert_model_tree_active, click_ui, ensure_part_doc, ensure_subd_body,
-    ensure_surface_patch,
+    click_ui, ensure_part_doc, ensure_subd_body, ensure_surface_patch,
 };
+use crate::steps::expect;
 use crate::{
     a11y::find_widget_by_name, steps::sketch3d::shared_live::viewport_offset, world::BddWorld,
 };
@@ -24,15 +23,13 @@ fn when_align_subd_to_curve(world: &mut BddWorld) {
 }
 
 #[then("the body's limit surface edge follows the curve")]
-fn then_limit_edge_follows_curve(world: &mut BddWorld) {
-    assert_bodies_present(world, 1);
-    assert_model_healthy(world);
+fn then_limit_edge_follows_curve(_world: &mut BddWorld) {
+    expect::not_implemented("the body's limit surface edge follows the curve");
 }
 
 #[then("the limit points of that row lie on the curve within 0.01 mm")]
-fn then_limit_points_within_0_01(world: &mut BddWorld) {
-    assert_model_has_features(world, 1);
-    assert_model_healthy(world);
+fn then_limit_points_within_0_01(_world: &mut BddWorld) {
+    expect::not_implemented("the limit points of that row lie on the curve within 0.01 mm");
 }
 
 #[given("a subdivision body next to a NURBS patch")]
@@ -46,9 +43,8 @@ fn when_align_border_to_patch_tangency(world: &mut BddWorld) {
 }
 
 #[then("the body's limit surface meets the patch edge tangentially")]
-fn then_limit_meets_patch_tangentially(world: &mut BddWorld) {
-    assert_bodies_present(world, 1);
-    assert_model_healthy(world);
+fn then_limit_meets_patch_tangentially(_world: &mut BddWorld) {
+    expect::not_implemented("the body's limit surface meets the patch edge tangentially");
 }
 
 #[given("a border row aligned to a surface with Cubic continuity")]
@@ -57,9 +53,8 @@ fn given_border_row_cubic_continuity(world: &mut BddWorld) {
 }
 
 #[then("the first two interior rows have moved")]
-fn then_first_two_interior_rows_moved(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_first_two_interior_rows_moved(_world: &mut BddWorld) {
+    expect::not_implemented("the first two interior rows have moved");
 }
 
 #[given("a subdivision cube")]
@@ -73,9 +68,10 @@ fn when_bevel_edge_2mm(world: &mut BddWorld) {
 }
 
 #[then("two new edge loops lie 2 mm either side of the edge and the edge looks tighter")]
-fn then_bevel_two_loops(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_bevel_two_loops(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "two new edge loops lie 2 mm either side of the edge and the edge looks tighter",
+    );
 }
 
 #[given("Segments is 1")]
@@ -85,8 +81,7 @@ fn given_segments_is_1(world: &mut BddWorld) {
 
 #[then("Crown is disabled")]
 fn then_crown_disabled(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+    expect::widget_enabled(world, &["Crown"], false);
 }
 
 #[given("a subdivision body with its cage displayed")]
@@ -100,9 +95,8 @@ fn when_hide_selected_cage_faces(world: &mut BddWorld) {
 }
 
 #[then("those cage elements are hidden and the limit surface is unchanged")]
-fn then_cage_hidden_limit_unchanged(world: &mut BddWorld) {
-    assert_model_has_features(world, 1);
-    assert_model_healthy(world);
+fn then_cage_hidden_limit_unchanged(_world: &mut BddWorld) {
+    expect::not_implemented("those cage elements are hidden and the limit surface is unchanged");
 }
 
 /// Accessible labels a real cage-visibility control would expose in the live UI.
@@ -171,6 +165,6 @@ fn when_run_subdiv_check_model(world: &mut BddWorld) {
 }
 
 #[then("the five-valent vertex and the triangle are highlighted")]
-fn then_star_and_tri_highlighted(world: &mut BddWorld) {
-    assert_display_state_valid(world);
+fn then_star_and_tri_highlighted(_world: &mut BddWorld) {
+    expect::not_implemented("the five-valent vertex and the triangle are highlighted");
 }

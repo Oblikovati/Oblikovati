@@ -10,7 +10,7 @@ use crate::{
     shell_state::DocumentViewsState, workspace_state::WorkspaceState,
     workspace_windows::apply_camera_view,
 };
-use oblikovati_api::{Error, wire::*};
+use oblikovati_api::{Error, types::LAYOUT_SINGLE, wire::*};
 use oblikovati_foundation::DocumentId;
 
 pub(super) const METHODS: &[&str] = &[
@@ -206,6 +206,13 @@ fn views_get_layout(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, 
 fn views_set_layout(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: SetLayoutArgs = decode_wire_arguments(METHOD_VIEWS_SET_LAYOUT, request)?;
     let doc_id = resolve_view_doc(ws, args.document, METHOD_VIEWS_SET_LAYOUT)?;
+    if args.layout != LAYOUT_SINGLE {
+        return Err(Error(format!(
+            "views.setLayout: layout {:?}: expected the single view; the window does not divide \
+             into more views yet",
+            args.layout
+        )));
+    }
     let state = ws.document_views(doc_id);
     state.layout = args.layout;
     encode_wire_reply(&LayoutResult {

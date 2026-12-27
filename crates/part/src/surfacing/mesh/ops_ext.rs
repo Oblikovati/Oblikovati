@@ -10,7 +10,7 @@ use super::{
     repair_helpers::{count_undirected_edges, trace_boundary_loop},
 };
 use crate::surfacing::primary_surfaces::{vec_add, vec_dot, vec_normalize, vec_scale, vec_sub};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Split `mesh` along the plane `(plane_origin, plane_normal)` into `(positive_mesh, negative_mesh)`.
 ///
@@ -129,7 +129,7 @@ pub fn mesh_cut_with_plane(
 pub fn mesh_extract_boundaries(mesh: &TriangleMesh) -> Result<Vec<Vec<usize>>, MeshError> {
     mesh.validate()?;
     let edge_counts = count_undirected_edges(&mesh.triangles);
-    let mut next_map: HashMap<usize, Vec<usize>> = HashMap::new();
+    let mut next_map: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
     for &[a, b, c] in &mesh.triangles {
         for (u, v) in [(a, b), (b, c), (c, a)] {
             if edge_counts.get(&canonical_edge(u, v)) == Some(&1) {
@@ -138,7 +138,7 @@ pub fn mesh_extract_boundaries(mesh: &TriangleMesh) -> Result<Vec<Vec<usize>>, M
         }
     }
 
-    let mut visited: HashSet<(usize, usize)> = HashSet::new();
+    let mut visited: BTreeSet<(usize, usize)> = BTreeSet::new();
     let mut loops = Vec::new();
     let mut starts: Vec<usize> = next_map.keys().copied().collect();
     starts.sort_unstable();
@@ -252,7 +252,7 @@ pub fn mesh_collar(
         }
     }
 
-    let mut directed_edges: HashSet<(usize, usize)> = HashSet::new();
+    let mut directed_edges: BTreeSet<(usize, usize)> = BTreeSet::new();
     for &[a, b, c] in &mesh.triangles {
         directed_edges.insert((a, b));
         directed_edges.insert((b, c));

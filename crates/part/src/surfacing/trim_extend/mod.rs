@@ -3,6 +3,7 @@
 //! extension, and surface/shell normal orientation unification (Milestone M49 P2, #4253).
 
 pub mod cos;
+mod cos_fit;
 mod cos_intersect;
 pub mod extend;
 mod extend_helpers;
@@ -15,6 +16,8 @@ pub mod trim_convert;
 mod uv_notch;
 mod uv_poly;
 
+#[cfg(test)]
+mod cos_fit_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

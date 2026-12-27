@@ -137,14 +137,19 @@ impl FolderBrowser {
     }
     /// Draw the location and listing; returns the file row a click chose.
     /// Example: `browser.controls(ui, "Save in", FileFilter::Extension("opd"))`.
-    pub(crate) fn controls(&mut self, ui: &Ui, label: &str, filter: FileFilter) -> Option<String> {
+    pub(crate) fn controls(
+        &mut self,
+        ui: &Ui,
+        label: &str,
+        filter: FileFilter<'_>,
+    ) -> Option<String> {
         let previous = (
             self.selected.clone(),
             self.folder_highlight.clone(),
             self.several.clone(),
         );
         self.location(ui, label);
-        ui.text_disabled(breadcrumb(&self.folder));
+        ui.muted_text(breadcrumb(&self.folder));
         self.toolbar(ui);
         let visited = self.navigation_pane(ui);
         ui.same_line();
@@ -152,7 +157,7 @@ impl FolderBrowser {
         let (chosen, opened) = (outcome.chosen, outcome.entered);
         let one_selected = self.selected.is_some() || self.folder_highlight.is_some();
         let selected = self.several.len().max(usize::from(one_selected));
-        ui.text_disabled(status_text(selected, self.shown_count(filter)));
+        ui.muted_text(status_text(selected, self.shown_count(filter)));
         if let Some(folder) = opened {
             self.navigate(&folder);
         }
@@ -192,7 +197,7 @@ impl FolderBrowser {
         if crate::widget_abi::button(ui, "Display", [0.; 2]) {
             ui.open_popup(DISPLAY_MENU);
         }
-        let Some(_menu) = ui.begin_popup(DISPLAY_MENU) else {
+        let Some(_menu) = ui.popup_menu(DISPLAY_MENU) else {
             return;
         };
         for (view, label) in FileListView::MENU {
@@ -230,7 +235,7 @@ impl FolderBrowser {
             .border(true)
             .build(|| {
                 for heading in navigation_headings(self.navigation) {
-                    ui.text_disabled(heading);
+                    ui.muted_text(heading);
                 }
                 for (label, folder) in self.navigation_rows() {
                     let row = format!("{label}##{folder}");
@@ -258,7 +263,7 @@ impl FolderBrowser {
             .auto_select_all(true)
             .enter_returns_true(true)
             .build();
-        crate::accessibility::record_input(ui, label, true);
+        crate::accessibility::record_input(ui, label, &self.folder, true);
         ui.same_line();
         let up = crate::widget_abi::button(ui, "Up", [0.; 2]);
         ui.same_line();
@@ -311,7 +316,7 @@ impl FolderBrowser {
         self.folder = Path::new(&self.folder).join(name).display().to_string();
         self.refresh();
     }
-    fn shown_count(&self, filter: FileFilter) -> usize {
+    fn shown_count(&self, filter: FileFilter<'_>) -> usize {
         let rows = self.listing.as_deref().unwrap_or_default();
         rows.iter().filter(|row| listed(row, filter)).count()
     }
@@ -355,7 +360,7 @@ fn status_text(selected: usize, count: usize) -> String {
         several => format!("{several} items selected"),
     }
 }
-pub(super) fn listed(row: &FolderEntry, filter: FileFilter) -> bool {
+pub(super) fn listed(row: &FolderEntry, filter: FileFilter<'_>) -> bool {
     row.is_folder || filter.keeps(&row.name)
 }
 pub(super) fn row_label(row: &FolderEntry) -> String {
@@ -401,7 +406,7 @@ pub(crate) fn file_name_field_focused(ui: &Ui, name: &mut String, focus: bool) -
         .auto_select_all(true)
         .enter_returns_true(true)
         .build();
-    crate::accessibility::record_input(ui, "File name", true);
+    crate::accessibility::record_input(ui, "File name", name, true);
     entered
 }
 /// Draw the file type list; example: `file_type_field(ui, &types, &mut draft.file_type)`.
@@ -411,10 +416,10 @@ pub(crate) fn file_type_field(ui: &Ui, types: &FileTypeList, file_type: &mut usi
     ui.same_line_with_pos(110.);
     ui.set_next_item_width(-1.);
     let labels = types.labels();
-    ui.combo_simple_string("##file-type", file_type, &labels);
-    if let Some(current) = labels.get(*file_type) {
-        crate::accessibility::record_list_item(ui, current, true);
-    }
+    let shown = labels.get(*file_type).map_or("", |label| label.as_ref());
+    ui.drop_list("##file-type", shown)
+        .name("Files of type")
+        .choose(file_type, &labels);
 }
 /// Escape cancels a dialog only when no list or nested dialog inside it took that press.
 #[derive(Default)]

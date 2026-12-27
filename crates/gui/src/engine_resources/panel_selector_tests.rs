@@ -311,3 +311,61 @@ fn part_manage_has_its_own_panel_inventory() {
         [RibbonPanel::Parameters]
     );
 }
+
+fn place_of(owner: &mut GuiFrameEngine, request: &mut GuiFrameRequest, name: &str) -> [f32; 4] {
+    request.events.clear();
+    let widgets = owner.frame(request).unwrap().accessible_widgets;
+    let found = widgets.iter().find(|it| it.label == name);
+    let shown = || widgets.iter().map(|it| &*it.label).collect::<Vec<_>>();
+    found
+        .unwrap_or_else(|| panic!("expected {name:?}, got {:?}", shown()))
+        .bounds
+}
+
+/// The display menu was over the button beside it, thus no click could go to the panel list.
+#[test]
+fn the_display_menu_leaves_the_panel_selector_free() {
+    let mut owner = GuiFrameEngine::new().unwrap();
+    let mut request = part_request();
+    settle(&mut owner, &mut request);
+    let middle = |[x, y, right, bottom]: [f32; 4]| [(x + right) / 2., (y + bottom) / 2.];
+    let button = place_of(&mut owner, &mut request, "Ribbon Display Options");
+    click(&mut owner, &mut request, middle(button));
+    settle(&mut owner, &mut request);
+    let row = place_of(&mut owner, &mut request, "Minimize to Tabs");
+    let selector = place_of(&mut owner, &mut request, "Ribbon panel selector");
+    assert!(row[1] >= selector[3], "{row:?} is over {selector:?}");
+    click(&mut owner, &mut request, middle(selector));
+    settle(&mut owner, &mut request);
+    assert!(owner.ribbon.display.selector_open);
+}
+
+/// The right-click that closes the list opened the marking menu of the face behind it (#4429).
+#[test]
+fn a_right_click_behind_the_panel_list_only_chooses_the_face() {
+    let mut owner = GuiFrameEngine::new().unwrap();
+    let mut request = part_request();
+    settle(&mut owner, &mut request);
+    let [x, y, right, bottom] = place_of(&mut owner, &mut request, "Ribbon panel selector");
+    click(
+        &mut owner,
+        &mut request,
+        [(x + right) / 2., (y + bottom) / 2.],
+    );
+    settle(&mut owner, &mut request);
+    assert!(owner.ribbon.display.selector_open);
+    pointer_frame(
+        &mut owner,
+        &mut request,
+        GuiInputEvent::PointerMoved([800., 600.]),
+    );
+    request.events = vec![GuiInputEvent::PointerButton {
+        button: GuiPointerButton::Right,
+        pressed: true,
+    }];
+    let actions = owner.frame(&request).unwrap().actions;
+    let chosen = |it: &GuiShellAction| matches!(it, GuiShellAction::ClickModel { .. });
+    assert!(actions.iter().any(chosen), "got {actions:?}");
+    let menu = |it: &GuiShellAction| matches!(it, GuiShellAction::ContextClickModel { .. });
+    assert!(!actions.iter().any(menu), "got {actions:?}");
+}

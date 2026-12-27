@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Freeform display toggles (Select Through, Toggle Smooth, Toggle Translucent) (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::{assert_body_valid, select_refs},
@@ -51,13 +52,13 @@ fn ff_select_through_click_select_through(world: &mut BddWorld) {
 }
 
 #[then("its highlight is removed")]
-fn ff_select_through_then_select_through_highlight_removed(world: &mut BddWorld) {
-    assert_widget_visible(world, "Select Through");
+fn ff_select_through_then_select_through_highlight_removed(_world: &mut BddWorld) {
+    expect::not_implemented("its highlight is removed");
 }
 
 #[then("its highlight returns")]
-fn ff_select_through_then_select_through_highlight_returns(world: &mut BddWorld) {
-    assert_widget_visible(world, "Select Through");
+fn ff_select_through_then_select_through_highlight_returns(_world: &mut BddWorld) {
+    expect::not_implemented("its highlight returns");
 }
 
 #[when("Edit Form is opened")]
@@ -73,8 +74,10 @@ fn ff_select_through_then_edit_form_dialog_appears(world: &mut BddWorld) {
 #[then(
     "entity, filter, transform mode, space, loop, display, modification, locate, and extrude controls are available"
 )]
-fn ff_select_through_then_edit_form_controls_available(world: &mut BddWorld) {
-    assert_widget_visible(world, "Edit Form");
+fn ff_select_through_then_edit_form_controls_available(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "entity, filter, transform mode, space, loop, display, modification, locate, and extrude controls are available",
+    );
 }
 
 #[when("the dialog is canceled")]
@@ -104,8 +107,8 @@ fn ff_toggle_smooth_given_toggle_smooth_clicked_once_faceted_active(world: &mut 
 }
 
 #[then("the form appears faceted")]
-fn ff_toggle_smooth_then_form_appears_faceted(world: &mut BddWorld) {
-    assert_widget_visible(world, "Toggle Smooth");
+fn ff_toggle_smooth_then_form_appears_faceted(_world: &mut BddWorld) {
+    expect::not_implemented("the form appears faceted");
 }
 
 #[then("Add Distance is disabled")]
@@ -114,13 +117,13 @@ fn ff_toggle_smooth_then_add_distance_disabled(world: &mut BddWorld) {
 }
 
 #[then("the smooth appearance returns")]
-fn ff_toggle_smooth_then_smooth_appearance_returns(world: &mut BddWorld) {
-    assert_widget_visible(world, "Toggle Smooth");
+fn ff_toggle_smooth_then_smooth_appearance_returns(_world: &mut BddWorld) {
+    expect::not_implemented("the smooth appearance returns");
 }
 
 #[then("Add Distance is available")]
 fn ff_toggle_smooth_then_add_distance_available(world: &mut BddWorld) {
-    assert_widget_visible(world, "Toggle Smooth");
+    expect::widget_enabled(world, &["Add Distance"], true);
 }
 
 #[when("Freeform is finished")]
@@ -161,8 +164,8 @@ fn ff_toggle_translucent_when_toggle_translucent_clicked(world: &mut BddWorld) {
 }
 
 #[then("additional mesh lines become visible through the form")]
-fn ff_toggle_translucent_then_additional_mesh_lines_visible(world: &mut BddWorld) {
-    assert_widget_visible(world, "Toggle Translucent");
+fn ff_toggle_translucent_then_additional_mesh_lines_visible(_world: &mut BddWorld) {
+    expect::not_implemented("additional mesh lines become visible through the form");
 }
 
 #[then("no dialog opens")]
@@ -174,8 +177,8 @@ fn ff_toggle_translucent_then_no_dialog_opens(world: &mut BddWorld) {
 }
 
 #[then("the previous opaque appearance returns")]
-fn ff_toggle_translucent_then_previous_opaque_appearance_returns(world: &mut BddWorld) {
-    assert_widget_visible(world, "Toggle Translucent");
+fn ff_toggle_translucent_then_previous_opaque_appearance_returns(_world: &mut BddWorld) {
+    expect::not_implemented("the previous opaque appearance returns");
 }
 
 #[then("the resulting solid appears opaque")]

@@ -6,6 +6,7 @@ use super::state::{
     create_planar_sketch_with_shape, open_fixture, right_click_viewport_offset, setup_two_segments,
     start_3d_sketch, toggle_constraints_key,
 };
+use crate::steps::expect;
 use crate::{
     steps::sketch3d::shared_live::{
         active_sketch3d_index, add_line_3d, click_viewport_offset, sketch3d_entities,
@@ -84,12 +85,8 @@ fn given_parallel_x_selected(world: &mut BddWorld) {
 #[then("both lines and both relations remain in place")]
 #[then("the arc, line, and relation remain in place")]
 #[then("the ellipse, spatial line, and axis constraint remain in place")]
-fn then_entities_remain_in_place(world: &mut BddWorld) {
-    let sid = active_sketch3d_index(world);
-    assert!(
-        !sketch3d_entities(world, sid).is_empty(),
-        "expected 3D sketch entities in place"
-    );
+fn then_entities_remain_in_place(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[given(
@@ -190,16 +187,18 @@ fn when_rclick_named_target(world: &mut BddWorld, target: String) {
 )]
 #[then(regex = r"^the (axis relation|arc) retains its selection highlight$")]
 #[then(regex = r"^the (arc body|axis-constraint glyph) is prehighlighted under the pointer$")]
-fn then_target_selection_state(world: &mut BddWorld, _target: String) {
-    let sid = active_sketch3d_index(world);
-    assert!(!sketch3d_entities(world, sid).is_empty());
+fn then_target_selection_state(
+    _world: &mut BddWorld,
+    _target: String,
+    step: &cucumber::gherkin::Step,
+) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the first relation's line and reference line retain their selection highlight")]
 #[then("the second relation's line and reference line appear in the hover color under the pointer")]
-fn then_relation_highlight_state(world: &mut BddWorld) {
-    let sid = active_sketch3d_index(world);
-    assert!(!sketch3d_entities(world, sid).is_empty());
+fn then_relation_highlight_state(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then(

@@ -82,12 +82,15 @@ impl CertifiedNamedSolidEvaluator<'_> {
         }
         let shape = combine_freeform_shapes(shapes)
             .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?;
+        let resolution = self
+            .source_body_resolution(&shape)
+            .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?;
         let topology = BlendNamedTopology::from_freeform_solid(
             self.history,
             self.document,
             feature,
             shape,
-            None,
+            resolution,
         )
         .map_err(|msg| failure(EvaluationFailureKind::InvalidReference, msg))?;
         Ok(NamedSolid::Derived(Box::new(topology)))

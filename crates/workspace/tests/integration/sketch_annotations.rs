@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 /// A horizontal line of 40 mm with a dimension.
 fn dimensioned(expression: &str) -> (SketchBench, u64) {
     let mut bench = SketchBench::open();
-    let line = bench.add("line", json!({"points": [[0, 0], [40, 0]]}));
+    let line = bench.add("line", json!({"points": [[0.0, 0.0], [4.0, 0.0]]}));
     let width = json!({"sketchIndex": bench.sketch, "kind": "distance", "entities": [line],
         "expression": expression});
     bench.ok(METHOD_SKETCH_ADD_DIMENSION, width);
@@ -57,13 +57,13 @@ fn a_dimension_has_a_label_with_its_value_line_and_editor_text() {
 }
 
 #[test]
-fn a_label_follows_its_new_value_and_marks_a_calculation() {
+fn a_label_follows_its_new_value() {
     let (mut bench, _) = dimensioned("40 mm");
     let name = label(&mut bench).parameter;
     let change = json!({"name": name, "expression": "20 mm * 3"});
     bench.ok(METHOD_PARAMETERS_SET, change);
     let changed = label(&mut bench);
-    assert_eq!(changed.text, "fx:60");
+    assert_eq!(changed.text, "60");
     let [from, to] = changed.witnesses.expect("measured points");
     assert!(((to[0] - from[0]).abs() - 6.0).abs() < 1.0e-6);
 }
@@ -102,7 +102,7 @@ fn marks(bench: &mut SketchBench) -> Vec<(&'static str, bool)> {
 #[test]
 fn show_constraints_changes_the_marks_of_the_open_sketch() {
     let mut bench = SketchBench::open();
-    let line = bench.add("line", json!({"points": [[0, 0], [40, 1]]}));
+    let line = bench.add("line", json!({"points": [[0.0, 0.0], [4.0, 0.1]]}));
     let level = json!({"sketchIndex": bench.sketch, "kind": "horizontal", "entities": [line]});
     bench.ok(METHOD_SKETCH_ADD_CONSTRAINT, level);
     assert!(marks(&mut bench).contains(&("H", false)));
@@ -121,7 +121,9 @@ fn show_constraints_changes_the_marks_of_the_open_sketch() {
 
 #[test]
 fn freedom_marks_show_where_a_line_can_still_move() {
-    let (mut bench, _) = dimensioned("40 mm");
+    let mut bench = SketchBench::open();
+    // A sloped line gets no relation, thus it can still turn and become longer.
+    bench.add("line", json!({"points": [[0.0, 0.0], [4.0, 3.0]]}));
     let freedoms = |bench: &mut SketchBench| {
         let rows = annotations(bench).into_iter();
         rows.filter(|row| matches!(row, SketchAnnotation::Freedom { .. }))
@@ -168,7 +170,7 @@ fn a_label_shows_the_tolerance_of_its_parameter() {
 fn only_a_fix_that_the_user_made_is_always_visible() {
     let mut bench = SketchBench::open();
     assert_eq!(marks(&mut bench), [("Fix", false)]);
-    let point = bench.add("point", json!({"points": [[10, 10]]}));
+    let point = bench.add("point", json!({"points": [[1.0, 1.0]]}));
     let fix = json!({"sketchIndex": bench.sketch, "kind": "fix", "entities": [point]});
     bench.ok(METHOD_SKETCH_ADD_CONSTRAINT, fix);
     assert_eq!(marks(&mut bench), [("Fix", false), ("Fix", true)]);

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Build a solid from a current sketch region and directed planar path.
 mod fixed;
-mod path;
+pub(in crate::kernel) mod path;
 mod spatial;
 mod surface;
 mod taper;

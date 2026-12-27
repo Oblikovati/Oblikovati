@@ -11,6 +11,19 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 
+/// The options that the panel has and the contract does not have yet (#4432). They have the form of
+/// the stored recipe, thus no name of the contract is declared here again.
+pub(crate) const HOST_OPTIONS: &str = "hostOptions";
+
+/// Read the options of the panel; a request of the API has none.
+pub(crate) fn host_options<T: DeserializeOwned + Default>(args: &Value) -> Result<T, DomainError> {
+    let Some(options) = args.get(HOST_OPTIONS) else {
+        return Ok(T::default());
+    };
+    let read = serde_json::from_value(options.clone());
+    read.map_err(|cause| wire_err(format!("{HOST_OPTIONS} {options}"), cause))
+}
+
 /// Read the source features and the contract arguments of a pattern.
 ///
 /// The contract lists sources as names; a script can also give feature numbers.
@@ -22,6 +35,9 @@ pub(crate) fn pattern_args<T: DeserializeOwned>(
     let sources = source_features(doc, args)?;
     let mut others = args.clone();
     others["sourceFeatures"] = json!([]);
+    if let Some(others) = others.as_object_mut() {
+        others.remove(HOST_OPTIONS);
+    }
     Ok((sources, contract_args(&others, kind)?))
 }
 

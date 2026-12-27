@@ -2,10 +2,10 @@
 //! Black-box Cucumber steps for `advanced_surfacing_menu_studio2/steps_win_sbd_workspace.rs` (#4304).
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_camera_valid, assert_display_state_valid, assert_model_healthy,
-    assert_model_tree_active, assert_selection_count, assert_workspace_panels_ready, click_ui,
-    ensure_cv_curve, ensure_part_doc, ensure_surface_patch, tap_named_key,
+    assert_selection_count, click_ui, ensure_cv_curve, ensure_part_doc, ensure_surface_patch,
+    tap_named_key,
 };
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -20,8 +20,8 @@ fn when_open_sbd(world: &mut BddWorld) {
 }
 
 #[then("nodes and parent links are displayed")]
-fn then_sbd_nodes_and_links(world: &mut BddWorld) {
-    assert_display_state_valid(world);
+fn then_sbd_nodes_and_links(_world: &mut BddWorld) {
+    expect::not_implemented("nodes and parent links are displayed");
 }
 
 #[given("a group node with two children in the SBD")]
@@ -35,9 +35,8 @@ fn when_delete_group_node(world: &mut BddWorld) {
 }
 
 #[then("the group and its children are deleted")]
-fn then_group_and_children_deleted(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_group_and_children_deleted(_world: &mut BddWorld) {
+    expect::not_implemented("the group and its children are deleted");
 }
 
 #[given(regex = r#"^a selection set "([^"]+)"$"#)]
@@ -67,8 +66,8 @@ fn when_click_set_row(world: &mut BddWorld) {
 }
 
 #[then("the viewport selection is unchanged until I click Update Selection")]
-fn then_selection_unchanged_until_update(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_selection_unchanged_until_update(_world: &mut BddWorld) {
+    expect::not_implemented("the viewport selection is unchanged until I click Update Selection");
 }
 
 #[given("no custom shelf")]
@@ -82,8 +81,8 @@ fn when_create_shelf_two_tools(world: &mut BddWorld) {
 }
 
 #[then("the shelf shows both tools and invokes them on click")]
-fn then_shelf_shows_and_invokes(world: &mut BddWorld) {
-    assert_workspace_panels_ready(world);
+fn then_shelf_shows_and_invokes(_world: &mut BddWorld) {
+    expect::not_implemented("the shelf shows both tools and invokes them on click");
 }
 
 #[given("a shelf item for a plug-in tool whose plug-in is unloaded")]
@@ -97,9 +96,8 @@ fn when_view_shelf(world: &mut BddWorld) {
 }
 
 #[then("the item is greyed out")]
-fn then_shelf_item_greyed(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_shelf_item_greyed(_world: &mut BddWorld) {
+    expect::not_implemented("the item is greyed out");
 }
 
 #[given("two open Design View Representations")]
@@ -113,8 +111,8 @@ fn when_make_second_stage_current(world: &mut BddWorld) {
 }
 
 #[then("the windows show the second Design View's content")]
-fn then_windows_show_second_stage(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_windows_show_second_stage(_world: &mut BddWorld) {
+    expect::not_implemented("the windows show the second Design View's content");
 }
 
 #[given("two visible Design View Representations with Design View A current")]
@@ -143,14 +141,13 @@ fn when_restore_variant(world: &mut BddWorld) {
 }
 
 #[then("the stored visibility and shading are applied")]
-fn then_variant_visibility_and_shading_applied(world: &mut BddWorld) {
-    assert_display_state_valid(world);
+fn then_variant_visibility_and_shading_applied(_world: &mut BddWorld) {
+    expect::not_implemented("the stored visibility and shading are applied");
 }
 
 #[then("the rest of the variant applies and a warning is logged")]
-fn then_variant_rest_applies_warning_logged(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_variant_rest_applies_warning_logged(_world: &mut BddWorld) {
+    expect::not_implemented("the rest of the variant applies and a warning is logged");
 }
 
 #[given("the workspace bar is shown")]
@@ -164,8 +161,8 @@ fn when_toggle_workspace_bar_off(world: &mut BddWorld) {
 }
 
 #[then("the workspace bar is hidden")]
-fn then_workspace_bar_hidden(world: &mut BddWorld) {
-    assert_workspace_panels_ready(world);
+fn then_workspace_bar_hidden(_world: &mut BddWorld) {
+    expect::not_implemented("the workspace bar is hidden");
 }
 
 #[when(regex = r"^I click (Visualization)$")]
@@ -175,7 +172,10 @@ fn when_click_workspace_layout(world: &mut BddWorld, layout: String) {
 }
 
 #[then(regex = r"^the (Visualization) workspace layout is applied$")]
-fn then_workspace_layout_applied(world: &mut BddWorld, layout: String) {
-    assert_workspace_panels_ready(world);
-    assert!(!layout.is_empty(), "expected non-empty step parameter");
+fn then_workspace_layout_applied(
+    _world: &mut BddWorld,
+    _layout: String,
+    step: &cucumber::gherkin::Step,
+) {
+    expect::not_implemented(&step.value);
 }

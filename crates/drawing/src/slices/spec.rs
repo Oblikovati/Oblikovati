@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Declarative command/panel specs and `RecipeCodec<DrawingRecipe>` for Drawing vertical slices.
 
-use crate::model::DrawingRecipe;
+use crate::{model::DrawingRecipe, slices::panel_rules};
 use oblikovati_api::types::{BASE_ENVIRONMENT, ButtonStyle, DRAWING_RIBBON};
 use oblikovati_command_core::{
     BindableOperation, BindingScope, CommandAvailability, CommandBarGrammar, CommandDescriptor,
@@ -38,6 +38,7 @@ pub(crate) enum FieldKind {
     Choice(&'static [&'static str], &'static str),
     /// Optional free text; blank means that the command selects the value.
     Text,
+    Toggle(bool),
 }
 
 /// Declarative panel field blueprint for Drawing tools.
@@ -46,9 +47,27 @@ pub(crate) struct FieldBlueprint {
     pub(crate) id: &'static str,
     pub(crate) label: &'static str,
     pub(crate) kind: FieldKind,
+    pub(crate) look: FieldLook,
+}
+
+/// How the panel shows a field that has more than one form.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum FieldLook {
+    Usual,
+    /// All choices are visible at the same time.
+    Radio,
+    /// OK waits until the text is not empty.
+    Required,
+    /// The panel does not show the field, because a different window changes its value.
+    Hidden,
 }
 
 impl FieldBlueprint {
+    pub(crate) const fn with_look(mut self, look: FieldLook) -> Self {
+        self.look = look;
+        self
+    }
+
     pub(crate) const fn selector(
         id: &'static str,
         label: &'static str,
@@ -60,6 +79,7 @@ impl FieldBlueprint {
             id,
             label,
             kind: FieldKind::Selector(kind, min, max),
+            look: FieldLook::Usual,
         }
     }
 
@@ -73,6 +93,7 @@ impl FieldBlueprint {
             id,
             label,
             kind: FieldKind::Quantity(dim, def),
+            look: FieldLook::Usual,
         }
     }
 
@@ -86,6 +107,16 @@ impl FieldBlueprint {
             id,
             label,
             kind: FieldKind::Choice(options, def),
+            look: FieldLook::Usual,
+        }
+    }
+
+    pub(crate) const fn toggle(id: &'static str, label: &'static str, checked: bool) -> Self {
+        Self {
+            id,
+            label,
+            kind: FieldKind::Toggle(checked),
+            look: FieldLook::Usual,
         }
     }
 
@@ -94,6 +125,7 @@ impl FieldBlueprint {
             id,
             label,
             kind: FieldKind::Text,
+            look: FieldLook::Usual,
         }
     }
 }
@@ -104,6 +136,28 @@ pub(crate) struct SectionBlueprint {
     pub(crate) id: &'static str,
     pub(crate) title: &'static str,
     pub(crate) fields: &'static [FieldBlueprint],
+    /// The user must open the section to see its fields.
+    pub(crate) is_closed: bool,
+}
+
+impl SectionBlueprint {
+    pub(crate) const fn new(
+        id: &'static str,
+        title: &'static str,
+        fields: &'static [FieldBlueprint],
+    ) -> Self {
+        Self {
+            id,
+            title,
+            fields,
+            is_closed: false,
+        }
+    }
+
+    pub(crate) const fn closed(mut self) -> Self {
+        self.is_closed = true;
+        self
+    }
 }
 
 /// Complete declarative contract for one `DrawingCommandKind`.
@@ -189,16 +243,14 @@ pub(crate) fn build_panel(
     mode: ToolLaunchMode,
     values: &BTreeMap<String, PanelValue>,
 ) -> PropertyPanelSpec {
-    let title = match mode {
-        ToolLaunchMode::Create => spec.meta.label.to_owned(),
-        ToolLaunchMode::Edit { .. } => format!("Edit {}", spec.meta.label),
-    };
+    let title = panel_rules::title(spec.meta.command_id, spec.meta.label, mode);
     let mut panel = PropertyPanelSpec::new(spec.meta.command_id, title);
     panel.sections = spec
         .sections
         .iter()
         .map(|sec| build_section(sec, values))
         .collect();
+    panel_rules::adapt(&mut panel, mode, values);
     panel
 }
 
@@ -206,10 +258,11 @@ fn build_section(sec: &SectionBlueprint, values: &BTreeMap<String, PanelValue>) 
     PanelSection {
         id: sec.id.into(),
         title: sec.title.into(),
-        collapsed: false,
+        collapsed: sec.is_closed,
         controls: sec
             .fields
             .iter()
+            .filter(|field| field.look != FieldLook::Hidden)
             .map(|f| build_control(*f, values))
             .collect(),
     }
@@ -219,8 +272,16 @@ fn build_control(f: FieldBlueprint, v: &BTreeMap<String, PanelValue>) -> PanelCo
     match f.kind {
         FieldKind::Selector(k, lo, hi) => sel_ctrl(f.id, f.label, k, (lo, hi), v),
         FieldKind::Quantity(d, e) => qty_ctrl(f.id, f.label, d, e, v),
-        FieldKind::Choice(o, d) => choice_ctrl(f.id, f.label, o, d, v),
-        FieldKind::Text => text_ctrl(f.id, f.label, v),
+        FieldKind::Choice(o, d) => choice_ctrl(f, o, d, v),
+        FieldKind::Text => text_ctrl(f, v),
+        FieldKind::Toggle(checked) => PanelControlSpec::Toggle {
+            id: f.id.into(),
+            label: f.label.into(),
+            checked: match v.get(f.id) {
+                Some(PanelValue::Toggle(value)) => *value,
+                _ => checked,
+            },
+        },
     }
 }
 
@@ -266,35 +327,34 @@ fn qty_ctrl(
 }
 
 fn choice_ctrl(
-    id: &str,
-    label: &str,
+    field: FieldBlueprint,
     options: &[&str],
     default_selected: &str,
     values: &BTreeMap<String, PanelValue>,
 ) -> PanelControlSpec {
-    let selected = match values.get(id) {
+    let selected = match values.get(field.id) {
         Some(PanelValue::Choice(choice)) => choice.clone(),
         _ => default_selected.into(),
     };
     PanelControlSpec::EnumChoice {
-        id: id.into(),
-        label: label.into(),
+        id: field.id.into(),
+        label: field.label.into(),
         options: options.iter().map(|s| (*s).into()).collect(),
         selected,
-        radio: false,
+        radio: field.look == FieldLook::Radio,
     }
 }
 
-fn text_ctrl(id: &str, label: &str, values: &BTreeMap<String, PanelValue>) -> PanelControlSpec {
-    let value = match values.get(id) {
+fn text_ctrl(field: FieldBlueprint, values: &BTreeMap<String, PanelValue>) -> PanelControlSpec {
+    let value = match values.get(field.id) {
         Some(PanelValue::Text(text)) => text.clone(),
         _ => String::new(),
     };
     PanelControlSpec::TextInput {
-        id: id.into(),
-        label: label.into(),
+        id: field.id.into(),
+        label: field.label.into(),
         value,
-        required: false,
+        required: field.look == FieldLook::Required,
     }
 }
 
@@ -313,12 +373,18 @@ fn encode_recipe(recipe: &DrawingRecipe) -> Result<Vec<u8>, DomainError> {
 }
 
 fn decode_recipe(bytes: &[u8]) -> Result<DrawingRecipe, DomainError> {
+    // JSON is YAML. The JSON reader gives a number of a type with a `kind` tag as a map when
+    // `arbitrary_precision` is on, and `oblikovati-api` turns that on for the full build (#4399).
     let recipe: DrawingRecipe =
-        serde_json::from_slice(bytes).map_err(|e| codec_err("decode", e))?;
+        serde_yaml_ng::from_slice(bytes).map_err(|e| codec_err("decode", e))?;
     let doc =
         crate::model::DrawingDocument::from_recipe(recipe).map_err(|e| codec_err("validate", e))?;
     Ok(doc.recipe().clone())
 }
+
+#[cfg(test)]
+#[path = "spec_tests.rs"]
+mod tests;
 
 fn codec_err(subject: &str, detail: impl std::fmt::Display) -> DomainError {
     DomainError::Validation {

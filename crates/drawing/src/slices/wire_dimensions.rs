@@ -6,166 +6,248 @@ pub(super) use crate::slices::wire_dimensions_fmt::{next_dim_name, safe_scale, t
 use crate::{
     model::{
         DrawingBaseViewDefinition, DrawingDimensionDefinition, DrawingDimensionKind,
-        DrawingDocument, DrawingInspectionShape, DrawingOrdinateAxis, DrawingOrdinateDimension,
-        DrawingOrdinateOrigin,
+        DrawingDocument, DrawingEdgeAnchor, DrawingInspectionShape,
     },
+    models::DrawingModels,
+    presentation::ModelEdges,
     slices::{
+        baseline::STEP_MM,
+        followed_dimensions::{FollowedDimension, followed_dimensions},
+        followed_ordinates::shown_ordinates,
         wire::{decode_json, encode_json, find_view, wire_err},
+        wire_dimensions_ext::require_finite_coords,
         wire_dimensions_fmt::{
             extract_point_pairs, map_tolerance_method, measure_linear_mm, ordinate_to_info,
             parse_linear_kind,
         },
+        wire_edge_picks::PickedPlace,
+        wire_ordinates::handle_add_ordinate,
+        wire_radial_dimensions::{build_radial_dim, decode_radial},
+        wire_view_geom::ViewSegment,
     },
 };
 use oblikovati_api::wire::{
-    AddDimensionSetArgs, AddLinearDimensionArgs, AddOrdinateDimensionsArgs, AddRadialDimensionArgs,
-    DeleteDimensionArgs, DimensionResult, DimensionSetResult, DrawingDimensionInfo,
-    ListDrawingDimensionsResult, METHOD_DRAWING_DIMENSIONS_ADD_BASELINE,
-    METHOD_DRAWING_DIMENSIONS_ADD_CHAIN, METHOD_DRAWING_DIMENSIONS_ADD_LINEAR,
-    METHOD_DRAWING_DIMENSIONS_ADD_ORDINATE, METHOD_DRAWING_DIMENSIONS_ADD_RADIAL,
-    METHOD_DRAWING_DIMENSIONS_DELETE, METHOD_DRAWING_DIMENSIONS_LIST,
-    METHOD_DRAWING_DIMENSIONS_SET_INSPECTION, METHOD_DRAWING_DIMENSIONS_SET_TEXT_STYLE,
-    METHOD_DRAWING_DIMENSIONS_SET_TOLERANCE, SetDimensionInspectionArgs, SetDimensionTextStyleArgs,
-    SetDimensionToleranceArgs,
+    AddDimensionSetArgs, AddLinearDimensionArgs, DeleteDimensionArgs, DimensionResult,
+    DimensionSetResult, DrawingDimensionInfo, ListDrawingDimensionsResult,
+    METHOD_DRAWING_DIMENSIONS_ADD_BASELINE, METHOD_DRAWING_DIMENSIONS_ADD_CHAIN,
+    METHOD_DRAWING_DIMENSIONS_ADD_LINEAR, METHOD_DRAWING_DIMENSIONS_ADD_ORDINATE,
+    METHOD_DRAWING_DIMENSIONS_ADD_RADIAL, METHOD_DRAWING_DIMENSIONS_DELETE,
+    METHOD_DRAWING_DIMENSIONS_LIST, METHOD_DRAWING_DIMENSIONS_SET_INSPECTION,
+    METHOD_DRAWING_DIMENSIONS_SET_TEXT_STYLE, METHOD_DRAWING_DIMENSIONS_SET_TOLERANCE,
+    SetDimensionInspectionArgs, SetDimensionTextStyleArgs, SetDimensionToleranceArgs,
 };
 use oblikovati_foundation::DomainError;
 
 /// Dispatch read-only `drawingDimensions.list` without mutating `doc`.
-pub(super) fn handle_list_dimensions(doc: &DrawingDocument) -> Result<String, DomainError> {
-    encode_json(&list_dimensions_result(doc))
+pub(super) fn handle_list_dimensions(
+    doc: &DrawingDocument,
+    models: &DrawingModels<'_>,
+) -> Result<String, DomainError> {
+    encode_json(&list_dimensions_result(doc, models))
+}
+
+/// The view that a new dimension measures.
+pub(super) struct DimensionTarget<'a> {
+    pub views: &'a [DrawingBaseViewDefinition],
+    pub view: &'a DrawingBaseViewDefinition,
+    pub models: &'a DrawingModels<'a>,
+    /// The model edges in the view; a drawing without an open part has none.
+    pub edges: Option<ModelEdges<'a>>,
+}
+
+impl<'a> DimensionTarget<'a> {
+    pub(super) fn find(
+        doc: &'a DrawingDocument,
+        models: &'a DrawingModels<'a>,
+        view_name: &str,
+    ) -> Result<Self, DomainError> {
+        let sheet = doc.active_sheet();
+        let view = find_view(doc, sheet, view_name)?;
+        let views = &doc.sheets()[sheet].views;
+        Ok(Self {
+            views,
+            view,
+            models,
+            edges: models.edges(views, view)?,
+        })
+    }
+
+    pub(super) fn anchor_at(&self, at: [f64; 2]) -> Option<DrawingEdgeAnchor> {
+        self.edges.as_ref()?.anchor_at(at)
+    }
+
+    /// The model edge of a straight curve, at the point of the curve that is nearest to a pick.
+    pub(super) fn anchor_on(&self, pick: [f64; 2], on: ViewSegment) -> Option<DrawingEdgeAnchor> {
+        let nearest = on.nearest_point(pick);
+        self.edges
+            .as_ref()?
+            .anchor_on_line(nearest, [on.start, on.end])
+    }
+
+    /// Tie the two ends of a linear dimension to the model edges under them.
+    pub(super) fn tie_ends(&self, dim: &mut DrawingDimensionDefinition) {
+        dim.start_on = self.anchor_at(dim.anchor_start_mm);
+        dim.end_on = self.anchor_at(dim.anchor_end_mm);
+    }
+}
+
+/// Add a dimension and report it with the values of the model.
+pub(super) fn add_dimension(
+    doc: &mut DrawingDocument,
+    models: &DrawingModels<'_>,
+    dim: DrawingDimensionDefinition,
+) -> Result<DrawingDimensionInfo, DomainError> {
+    let sheet = doc.active_sheet();
+    doc.add_drawing_dimension(sheet, dim.clone())
+        .map_err(|e| wire_err("addDimension", e))?;
+    Ok(shown_info(doc, models, &dim))
+}
+
+/// A dimension of the active sheet as the sheet shows it now.
+fn shown_info(
+    doc: &DrawingDocument,
+    models: &DrawingModels<'_>,
+    dim: &DrawingDimensionDefinition,
+) -> DrawingDimensionInfo {
+    let mut all = followed_dimensions(doc, doc.active_sheet(), models).into_iter();
+    let now = all.find(|now| now.dimension.name == dim.name);
+    now.map_or_else(|| to_dim_info(doc, dim), |now| info_now(doc, &now))
+}
+
+fn info_now(doc: &DrawingDocument, now: &FollowedDimension) -> DrawingDimensionInfo {
+    with_cause(to_dim_info(doc, &now.dimension), now.lost.as_ref())
+}
+
+/// A dimension without its edge shows its last value, and the reply tells why.
+fn with_cause(mut info: DrawingDimensionInfo, lost: Option<&String>) -> DrawingDimensionInfo {
+    info.edge_lost = lost.is_some();
+    info.edge_lost_cause = lost.cloned().unwrap_or_default();
+    info
 }
 
 /// Dispatch `drawingDimensions.*` wire mutations and queries.
 pub(super) fn try_dispatch_dimensions(
     doc: &mut DrawingDocument,
+    models: &DrawingModels<'_>,
     method: &str,
     json: &str,
 ) -> Option<Result<String, DomainError>> {
     Some(match method {
-        METHOD_DRAWING_DIMENSIONS_ADD_LINEAR => handle_add_linear(doc, json),
-        METHOD_DRAWING_DIMENSIONS_ADD_RADIAL => handle_add_radial(doc, json),
-        METHOD_DRAWING_DIMENSIONS_ADD_BASELINE => handle_add_dim_set(doc, json, true),
-        METHOD_DRAWING_DIMENSIONS_ADD_CHAIN => handle_add_dim_set(doc, json, false),
-        METHOD_DRAWING_DIMENSIONS_ADD_ORDINATE => handle_add_ordinate(doc, json),
-        METHOD_DRAWING_DIMENSIONS_LIST => handle_list_dimensions(doc),
-        METHOD_DRAWING_DIMENSIONS_DELETE => handle_delete_dimension(doc, json),
-        METHOD_DRAWING_DIMENSIONS_SET_TOLERANCE => handle_set_tolerance(doc, json),
-        METHOD_DRAWING_DIMENSIONS_SET_INSPECTION => handle_set_inspection(doc, json),
-        METHOD_DRAWING_DIMENSIONS_SET_TEXT_STYLE => handle_set_text_style(doc, json),
+        METHOD_DRAWING_DIMENSIONS_ADD_LINEAR => handle_add_linear(doc, models, json),
+        METHOD_DRAWING_DIMENSIONS_ADD_RADIAL => handle_add_radial(doc, models, json),
+        METHOD_DRAWING_DIMENSIONS_ADD_BASELINE => handle_add_dim_set(doc, models, json, true),
+        METHOD_DRAWING_DIMENSIONS_ADD_CHAIN => handle_add_dim_set(doc, models, json, false),
+        METHOD_DRAWING_DIMENSIONS_ADD_ORDINATE => handle_add_ordinate(doc, models, json),
+        METHOD_DRAWING_DIMENSIONS_LIST => handle_list_dimensions(doc, models),
+        METHOD_DRAWING_DIMENSIONS_DELETE => handle_delete_dimension(doc, models, json),
+        METHOD_DRAWING_DIMENSIONS_SET_TOLERANCE => handle_set_tolerance(doc, models, json),
+        METHOD_DRAWING_DIMENSIONS_SET_INSPECTION => handle_set_inspection(doc, models, json),
+        METHOD_DRAWING_DIMENSIONS_SET_TEXT_STYLE => handle_set_text_style(doc, models, json),
         _ => return None,
     })
 }
 
-fn handle_add_linear(doc: &mut DrawingDocument, json: &str) -> Result<String, DomainError> {
+fn handle_add_linear(
+    doc: &mut DrawingDocument,
+    models: &DrawingModels<'_>,
+    json: &str,
+) -> Result<String, DomainError> {
     let args: AddLinearDimensionArgs = decode_json(METHOD_DRAWING_DIMENSIONS_ADD_LINEAR, json)?;
-    let sheet = doc.active_sheet();
-    let view = find_view(doc, sheet, &args.view_name)?.clone();
+    require_finite_coords(
+        "addLinear",
+        &[args.x1, args.y1, args.x2, args.y2, args.offset_mm],
+    )?;
     let kind = parse_linear_kind(&args.type_)?;
-    let name = next_dim_name(doc, sheet, &args.name);
-    let def = build_linear_dim(name, &view, kind, &args);
-    doc.add_drawing_dimension(sheet, def.clone())
-        .map_err(|e| wire_err("addLinear", e))?;
-    encode_json(&DimensionResult {
-        dimension: to_dim_info(doc, &def),
-    })
+    let name = next_dim_name(doc, doc.active_sheet(), &args.name);
+    let target = DimensionTarget::find(doc, models, &args.view_name)?;
+    let ends = [
+        target.picked([args.x1, args.y1], &args.edge_key1)?,
+        target.picked([args.x2, args.y2], &args.edge_key2)?,
+    ];
+    let offset = match args.offset_mm {
+        0.0 => 10.0,
+        own => own,
+    };
+    let dim = build_linear_dim(name, target.view, kind, ends, offset);
+    let dimension = add_dimension(doc, models, dim)?;
+    encode_json(&DimensionResult { dimension })
 }
 
 fn build_linear_dim(
     name: String,
     view: &DrawingBaseViewDefinition,
     kind: DrawingDimensionKind,
-    args: &AddLinearDimensionArgs,
+    [(a, start_on), (b, end_on)]: [PickedPlace; 2],
+    offset: f64,
 ) -> DrawingDimensionDefinition {
-    let (a, b) = ([args.x1, args.y1], [args.x2, args.y2]);
     let value_mm = measure_linear_mm(kind, a, b, view.scale);
-    let offset = if args.offset_mm == 0.0 {
-        10.0
-    } else {
-        args.offset_mm
-    };
-    let text_pos = [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5 + offset];
-    DrawingDimensionDefinition::new(name, view.name.clone(), kind, a, b, text_pos, value_mm)
+    let text_pos = text_beside(kind, [a, b], a, offset);
+    let mut dim =
+        DrawingDimensionDefinition::new(name, view.name.clone(), kind, a, b, text_pos, value_mm);
+    dim.start_on = start_on;
+    dim.end_on = end_on;
+    dim
 }
 
-fn handle_add_radial(doc: &mut DrawingDocument, json: &str) -> Result<String, DomainError> {
-    let args: AddRadialDimensionArgs = decode_json(METHOD_DRAWING_DIMENSIONS_ADD_RADIAL, json)?;
-    let sheet = doc.active_sheet();
-    let view = find_view(doc, sheet, &args.view_name)?.clone();
-    let name = next_dim_name(doc, sheet, &args.name);
-    let def = build_radial_dim(name, &view, [args.pick_xmm, args.pick_ymm]);
-    doc.add_drawing_dimension(sheet, def.clone())
-        .map_err(|e| wire_err("addRadial", e))?;
-    encode_json(&DimensionResult {
-        dimension: to_dim_info(doc, &def),
-    })
-}
-
-fn build_radial_dim(
-    name: String,
-    view: &DrawingBaseViewDefinition,
-    pick: [f64; 2],
-) -> DrawingDimensionDefinition {
-    let center = [view.center_x_mm, view.center_y_mm];
-    let r_mm = ((pick[0] - center[0]).hypot(pick[1] - center[1]) / safe_scale(view.scale)).max(1.0);
-    DrawingDimensionDefinition::new(
-        name,
-        view.name.clone(),
-        DrawingDimensionKind::Radius,
-        center,
-        pick,
-        [pick[0] + 8.0, pick[1] + 8.0],
-        r_mm,
-    )
-}
-
-struct DimSetCtx<'a> {
-    sheet: usize,
-    view: &'a DrawingBaseViewDefinition,
+/// The text is in the middle of the dimension line. The line is parallel to the measured direction
+/// at the distance `offset` from `level`: above a horizontal length and left of a vertical one, as
+/// in the reference application.
+fn text_beside(
     kind: DrawingDimensionKind,
-    set_id: Option<&'a str>,
+    [a, b]: [[f64; 2]; 2],
+    level: [f64; 2],
+    offset: f64,
+) -> [f64; 2] {
+    let middle = [0.5 * (a[0] + b[0]), 0.5 * (a[1] + b[1])];
+    let along = match kind {
+        DrawingDimensionKind::LinearVertical => [0.0, 1.0],
+        DrawingDimensionKind::LinearAligned if a != b => {
+            let length = (b[0] - a[0]).hypot(b[1] - a[1]);
+            [(b[0] - a[0]) / length, (b[1] - a[1]) / length]
+        }
+        _ => [1.0, 0.0],
+    };
+    let across = [-along[1], along[0]];
+    let to_level = (level[0] - middle[0]) * across[0] + (level[1] - middle[1]) * across[1];
+    [0, 1].map(|k| middle[k] + (to_level + offset) * across[k])
 }
 
-struct OrdinateCtx<'a> {
-    sheet: usize,
-    view: &'a DrawingBaseViewDefinition,
-    origin_name: &'a str,
-    set_id: &'a str,
-    axis: DrawingOrdinateAxis,
-    datum: [f64; 2],
+fn handle_add_radial(
+    doc: &mut DrawingDocument,
+    models: &DrawingModels<'_>,
+    json: &str,
+) -> Result<String, DomainError> {
+    let args = decode_radial(json)?;
+    let name = next_dim_name(doc, doc.active_sheet(), &args.name);
+    let target = DimensionTarget::find(doc, models, &args.view_name)?;
+    let dim = build_radial_dim(name, &target, &args)?;
+    let dimension = add_dimension(doc, models, dim)?;
+    encode_json(&DimensionResult { dimension })
 }
 
 fn handle_add_dim_set(
     doc: &mut DrawingDocument,
+    models: &DrawingModels<'_>,
     json: &str,
     baseline: bool,
 ) -> Result<String, DomainError> {
     let args: AddDimensionSetArgs = decode_json("addDimensionSet", json)?;
-    let sheet = doc.active_sheet();
-    let view = find_view(doc, sheet, &args.view_name)?.clone();
     let kind = parse_linear_kind(&args.type_)?;
-    let pts = parse_dim_set_points(&args)?;
-    let created = create_dim_set_for_view(doc, sheet, &view, kind, &pts, baseline)?;
+    let points = parse_dim_set_points(&args)?;
+    let set_id = baseline.then(|| doc.next_baseline_set_id(doc.active_sheet()));
+    let target = DimensionTarget::find(doc, models, &args.view_name)?;
+    let places = target.picked_all(&points, args.edge_keys.as_deref())?;
+    let offset = set_offset(args.offset_mm)?;
+    let mut set = dim_set(target.view, kind, &places, (offset, baseline));
+    let mut created = Vec::with_capacity(set.len());
+    for dim in &mut set {
+        dim.name = doc.next_dimension_name(doc.active_sheet());
+        dim.baseline_set_id = set_id.clone();
+        created.push(add_dimension(doc, models, dim.clone())?);
+    }
     encode_json(&DimensionSetResult {
         dimensions: Some(created),
     })
-}
-
-fn create_dim_set_for_view(
-    doc: &mut DrawingDocument,
-    sheet: usize,
-    view: &DrawingBaseViewDefinition,
-    kind: DrawingDimensionKind,
-    pts: &[[f64; 2]],
-    baseline: bool,
-) -> Result<Vec<DrawingDimensionInfo>, DomainError> {
-    let set_id = baseline.then(|| doc.next_baseline_set_id(sheet));
-    let ctx = DimSetCtx {
-        sheet,
-        view,
-        kind,
-        set_id: set_id.as_deref(),
-    };
-    create_dim_set_items(doc, &ctx, pts, baseline)
 }
 
 fn parse_dim_set_points(args: &AddDimensionSetArgs) -> Result<Vec<[f64; 2]>, DomainError> {
@@ -176,139 +258,42 @@ fn parse_dim_set_points(args: &AddDimensionSetArgs) -> Result<Vec<[f64; 2]>, Dom
     Ok(pts)
 }
 
-fn create_dim_set_items(
-    doc: &mut DrawingDocument,
-    ctx: &DimSetCtx<'_>,
-    pts: &[[f64; 2]],
-    baseline: bool,
-) -> Result<Vec<DrawingDimensionInfo>, DomainError> {
-    let mut created = Vec::with_capacity(pts.len() - 1);
-    for idx in 1..pts.len() {
-        let a = if baseline { pts[0] } else { pts[idx - 1] };
-        created.push(append_dim_set_item(doc, ctx, a, pts[idx], idx)?);
-    }
-    Ok(created)
+/// The distance from the first point to the first line of a set.
+fn set_offset(offset_mm: f64) -> Result<f64, DomainError> {
+    require_finite_coords("addDimensionSet", &[offset_mm])?;
+    Ok(if offset_mm == 0.0 { STEP_MM } else { offset_mm })
 }
 
-fn append_dim_set_item(
-    doc: &mut DrawingDocument,
-    ctx: &DimSetCtx<'_>,
-    a: [f64; 2],
-    b: [f64; 2],
-    idx: usize,
-) -> Result<DrawingDimensionInfo, DomainError> {
-    let name = doc.next_dimension_name(ctx.sheet);
-    let val = measure_linear_mm(ctx.kind, a, b, ctx.view.scale);
-    let text_pos = [
-        (a[0] + b[0]) * 0.5,
-        (a[1] + b[1]) * 0.5 + 8.0 * (idx as f64),
-    ];
-    let mut def =
-        DrawingDimensionDefinition::new(name, ctx.view.name.clone(), ctx.kind, a, b, text_pos, val);
-    def.baseline_set_id = ctx.set_id.map(str::to_owned);
-    doc.add_drawing_dimension(ctx.sheet, def.clone())
-        .map_err(|e| wire_err("addDimensionSet", e))?;
-    Ok(to_dim_info(doc, &def))
-}
-
-fn handle_add_ordinate(doc: &mut DrawingDocument, json: &str) -> Result<String, DomainError> {
-    let args: AddOrdinateDimensionsArgs =
-        decode_json(METHOD_DRAWING_DIMENSIONS_ADD_ORDINATE, json)?;
-    let sheet = doc.active_sheet();
-    let view = find_view(doc, sheet, &args.view_name)?.clone();
-    let datum = parse_datum_point(args.datum.as_deref())?;
-    let created = create_ordinate_set(doc, sheet, &view, datum, &args)?;
-    encode_json(&DimensionSetResult {
-        dimensions: Some(created),
-    })
-}
-
-fn create_ordinate_set(
-    doc: &mut DrawingDocument,
-    sheet: usize,
+/// The members of a set, without their names: a baseline set measures from the first point, a
+/// chain from the point before.
+fn dim_set(
     view: &DrawingBaseViewDefinition,
-    datum: [f64; 2],
-    args: &AddOrdinateDimensionsArgs,
-) -> Result<Vec<DrawingDimensionInfo>, DomainError> {
-    let origin_name = register_ordinate_origin(doc, sheet, &view.name, datum)?;
-    let set_id = doc.next_ordinate_set_id(sheet);
-    let axis = parse_ordinate_axis(&args.axis);
-    let ctx = OrdinateCtx {
-        sheet,
-        view,
-        origin_name: &origin_name,
-        set_id: &set_id,
-        axis,
-        datum,
+    kind: DrawingDimensionKind,
+    places: &[PickedPlace],
+    (offset, baseline): (f64, bool),
+) -> Vec<DrawingDimensionDefinition> {
+    let member = |index: usize| {
+        let (a, start_on) = places[if baseline { 0 } else { index - 1 }].clone();
+        let (b, end_on) = places[index].clone();
+        let value = measure_linear_mm(kind, a, b, view.scale);
+        // The lines of a chain are in one row; the lines of a baseline set are in steps.
+        let steps = if baseline { index - 1 } else { 0 };
+        let offset = offset + offset.signum() * STEP_MM * steps as f64;
+        let text = text_beside(kind, [a, b], places[0].0, offset);
+        let mut dim =
+            DrawingDimensionDefinition::new("", view.name.clone(), kind, a, b, text, value);
+        dim.start_on = start_on;
+        dim.end_on = end_on;
+        dim
     };
-    create_ordinate_items(doc, &ctx, args.points.as_deref().unwrap_or_default())
+    (1..places.len()).map(member).collect()
 }
 
-fn create_ordinate_items(
+fn handle_delete_dimension(
     doc: &mut DrawingDocument,
-    ctx: &OrdinateCtx<'_>,
-    raw_points: &[Option<Vec<f64>>],
-) -> Result<Vec<DrawingDimensionInfo>, DomainError> {
-    extract_point_pairs(raw_points)?
-        .into_iter()
-        .map(|pt| append_ordinate_item(doc, ctx, pt))
-        .collect()
-}
-
-fn register_ordinate_origin(
-    doc: &mut DrawingDocument,
-    sheet: usize,
-    view_name: &str,
-    datum: [f64; 2],
+    models: &DrawingModels<'_>,
+    json: &str,
 ) -> Result<String, DomainError> {
-    let origin_name = doc.next_ordinate_origin_name(sheet);
-    let origin = DrawingOrdinateOrigin::new(origin_name.clone(), view_name.to_owned(), datum);
-    doc.add_ordinate_origin(sheet, origin)
-        .map_err(|e| wire_err("addOrdinate", e))?;
-    Ok(origin_name)
-}
-
-fn parse_datum_point(raw: Option<&[f64]>) -> Result<[f64; 2], DomainError> {
-    let vals = raw.unwrap_or_default();
-    if vals.len() < 2 {
-        return Err(wire_err("addOrdinate", "datum [x, y] coordinates"));
-    }
-    Ok([vals[0], vals[1]])
-}
-
-fn parse_ordinate_axis(raw: &str) -> DrawingOrdinateAxis {
-    match raw.trim().to_ascii_lowercase().as_str() {
-        "vertical" | "y" => DrawingOrdinateAxis::Vertical,
-        _ => DrawingOrdinateAxis::Horizontal,
-    }
-}
-
-fn append_ordinate_item(
-    doc: &mut DrawingDocument,
-    ctx: &OrdinateCtx<'_>,
-    pt: [f64; 2],
-) -> Result<DrawingDimensionInfo, DomainError> {
-    let name = doc.next_ordinate_dimension_name(ctx.sheet);
-    let delta = match ctx.axis {
-        DrawingOrdinateAxis::Horizontal => (pt[0] - ctx.datum[0]) / safe_scale(ctx.view.scale),
-        DrawingOrdinateAxis::Vertical => (pt[1] - ctx.datum[1]) / safe_scale(ctx.view.scale),
-    };
-    let mut ord = DrawingOrdinateDimension::new(
-        name,
-        ctx.view.name.clone(),
-        ctx.origin_name.to_owned(),
-        ctx.axis,
-        pt,
-        [pt[0], pt[1] + 8.0],
-        delta,
-    );
-    ord.ordinate_set_id = Some(ctx.set_id.to_owned());
-    doc.add_ordinate_dimension(ctx.sheet, ord.clone())
-        .map_err(|e| wire_err("addOrdinate", e))?;
-    Ok(ordinate_to_info(doc, &ord))
-}
-
-fn handle_delete_dimension(doc: &mut DrawingDocument, json: &str) -> Result<String, DomainError> {
     let args: DeleteDimensionArgs = decode_json(METHOD_DRAWING_DIMENSIONS_DELETE, json)?;
     let sheet = doc.active_sheet();
     let removed = doc
@@ -323,10 +308,14 @@ fn handle_delete_dimension(doc: &mut DrawingDocument, json: &str) -> Result<Stri
             format!("existing dimension {:?}", args.name),
         ));
     }
-    encode_json(&list_dimensions_result(doc))
+    encode_json(&list_dimensions_result(doc, models))
 }
 
-fn handle_set_tolerance(doc: &mut DrawingDocument, json: &str) -> Result<String, DomainError> {
+fn handle_set_tolerance(
+    doc: &mut DrawingDocument,
+    models: &DrawingModels<'_>,
+    json: &str,
+) -> Result<String, DomainError> {
     let args: SetDimensionToleranceArgs =
         decode_json(METHOD_DRAWING_DIMENSIONS_SET_TOLERANCE, json)?;
     let sheet = doc.active_sheet();
@@ -340,11 +329,15 @@ fn handle_set_tolerance(doc: &mut DrawingDocument, json: &str) -> Result<String,
         }
     })?;
     encode_json(&DimensionResult {
-        dimension: to_dim_info(doc, &updated),
+        dimension: shown_info(doc, models, &updated),
     })
 }
 
-fn handle_set_inspection(doc: &mut DrawingDocument, json: &str) -> Result<String, DomainError> {
+fn handle_set_inspection(
+    doc: &mut DrawingDocument,
+    models: &DrawingModels<'_>,
+    json: &str,
+) -> Result<String, DomainError> {
     let args: SetDimensionInspectionArgs =
         decode_json(METHOD_DRAWING_DIMENSIONS_SET_INSPECTION, json)?;
     let sheet = doc.active_sheet();
@@ -359,17 +352,21 @@ fn handle_set_inspection(doc: &mut DrawingDocument, json: &str) -> Result<String
         dim.inspection_rate = args.inspection.rate.clone();
     })?;
     encode_json(&DimensionResult {
-        dimension: to_dim_info(doc, &updated),
+        dimension: shown_info(doc, models, &updated),
     })
 }
 
-fn handle_set_text_style(doc: &mut DrawingDocument, json: &str) -> Result<String, DomainError> {
+fn handle_set_text_style(
+    doc: &mut DrawingDocument,
+    models: &DrawingModels<'_>,
+    json: &str,
+) -> Result<String, DomainError> {
     let args: SetDimensionTextStyleArgs =
         decode_json(METHOD_DRAWING_DIMENSIONS_SET_TEXT_STYLE, json)?;
     let sheet = doc.active_sheet();
     let updated = edit_dimension(doc, sheet, &args.name, |dim| apply_text_style(dim, &args))?;
     encode_json(&DimensionResult {
-        dimension: to_dim_info(doc, &updated),
+        dimension: shown_info(doc, models, &updated),
     })
 }
 
@@ -409,15 +406,18 @@ fn edit_dimension(
     Ok(dim)
 }
 
-fn list_dimensions_result(doc: &DrawingDocument) -> ListDrawingDimensionsResult {
+fn list_dimensions_result(
+    doc: &DrawingDocument,
+    models: &DrawingModels<'_>,
+) -> ListDrawingDimensionsResult {
     let sheet = doc.active_sheet();
-    let mut dims: Vec<DrawingDimensionInfo> = doc
-        .dimensions_on_sheet(sheet)
-        .into_iter()
-        .map(|d| to_dim_info(doc, d))
+    let mut dims: Vec<DrawingDimensionInfo> = followed_dimensions(doc, sheet, models)
+        .iter()
+        .map(|now| info_now(doc, now))
         .collect();
+    let (doc, lost) = shown_ordinates(doc, sheet, models);
     for ord in doc.ordinate_dimensions_on_sheet(sheet) {
-        dims.push(ordinate_to_info(doc, ord));
+        dims.push(with_cause(ordinate_to_info(&doc, ord), lost.get(&ord.name)));
     }
     ListDrawingDimensionsResult {
         dimensions: Some(dims),

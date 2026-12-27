@@ -1,30 +1,68 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Make the `features.add` request of the Rectangular Pattern panel.
-use crate::features::panel_input::{PanelInput, PanelRequest, along};
+use super::options;
+use crate::{
+    feature::rectangular_pattern::RectangularDistribution,
+    features::{
+        panel_input::{PanelInput, PanelRequest, along},
+        pattern_args::HOST_OPTIONS,
+        spec::FieldBlueprint,
+        wire_helpers::wire_err,
+    },
+    tolerances::GEOMETRIC_COINCIDENCE_TOL,
+};
 use oblikovati_api::wire::featureargs;
 use oblikovati_foundation::DomainError;
 use serde_json::json;
 
+const fn reverse_box(id: &'static str, label: &'static str) -> FieldBlueprint {
+    FieldBlueprint::Toggle {
+        id,
+        label,
+        default_checked: false,
+    }
+}
+
+pub(super) const REVERSE_1: FieldBlueprint = reverse_box("reverse1", "Reverse Direction 1");
+pub(super) const REVERSE_2: FieldBlueprint = reverse_box("reverse2", "Reverse Direction 2");
+
+/// The step between two occurrences, against the direction when its box is on.
+fn step(
+    input: &mut PanelInput<'_>,
+    direction: [f64; 3],
+    [count, spacing, reverse]: [&'static str; 3],
+) -> Result<[f64; 3], DomainError> {
+    let length = input.length_cm(spacing)?;
+    if length.abs() < GEOMETRIC_COINCIDENCE_TOL && input.count(count)? > 1 {
+        let subject = format!("Edit rectangular pattern failed: {spacing} {length} cm");
+        return Err(wire_err(subject, "a distance between the occurrences"));
+    }
+    let is_reversed = input.toggle(reverse)?;
+    Ok(along(direction, if is_reversed { -length } else { length }))
+}
+
 pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
-    let mode = input.choice("spacing_mode")?;
-    let (spacing, mid_plane) = match mode.as_str() {
-        "Spacing" => ("spacing", false),
-        "Distance" => ("fitted", false),
-        "MidPlane" => ("spacing", true),
-        _ => return Err(input.refuse("spacing_mode", "Spacing, Distance, or MidPlane")),
-    };
+    let (mut options, mid_plane) = options::from_panel(input)?;
+    // The contract has one distribution for both directions.
+    let is_fitted = options.distribution == [RectangularDistribution::Distance; 2];
+    if is_fitted {
+        options.distribution = Default::default();
+    }
     let counts = [input.count("count1")?, input.count("count2")?];
     let first = input.axis_or("direction1", "origin/axis/x")?.direction;
     let second = input.axis_or("direction2", "origin/axis/y")?.direction;
+    let step_x = step(input, first, ["count1", "spacing1", "reverse1"])?;
+    let step_y = step(input, second, ["count2", "spacing2", "reverse2"])?;
     let args = json!({
         "sourceFeatures": input.source_features("sources")?,
         "countX": counts[0],
         "countY": counts[1],
-        "stepX": along(first, input.length_cm("spacing1")?),
-        "stepY": along(second, input.length_cm("spacing2")?),
-        "midPlaneX": mid_plane,
-        "midPlaneY": mid_plane && counts[1] > 1,
-        "spacingType": spacing,
+        "stepX": step_x,
+        "stepY": step_y,
+        "midPlaneX": mid_plane[0],
+        "midPlaneY": mid_plane[1],
+        "spacingType": if is_fitted { "fitted" } else { "spacing" },
+        HOST_OPTIONS: options,
     });
     Ok(PanelRequest::feature(
         featureargs::KIND_PATTERN_RECTANGULAR,

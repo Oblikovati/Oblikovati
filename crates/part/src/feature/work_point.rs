@@ -92,8 +92,10 @@ impl WorkPointDefinition {
     pub fn requires_named_part_replay(&self) -> bool {
         match &self.construction {
             WorkPointConstruction::OnVertex(_) | WorkPointConstruction::LoopCenter(_) => true,
-            WorkPointConstruction::PlaneAndLine { plane, .. } => is_face_plane(plane),
-            WorkPointConstruction::ThreePlanes(planes) => planes.iter().any(is_face_plane),
+            WorkPointConstruction::PlaneAndLine { plane, .. } => plane.is_face(),
+            WorkPointConstruction::ThreePlanes(planes) => {
+                planes.iter().any(WorkPlaneReference::is_face)
+            }
             WorkPointConstruction::Grounded(_) | WorkPointConstruction::TwoLines { .. } => false,
         }
     }
@@ -159,13 +161,6 @@ impl WorkPointDefinition {
             ]),
         }
     }
-}
-
-fn is_face_plane(reference: &WorkPlaneReference) -> bool {
-    matches!(
-        reference,
-        WorkPlaneReference::Face(_) | WorkPlaneReference::GoPrismFace(_)
-    )
 }
 
 fn push_axis_key(keys: &mut Vec<FeatureReadKey>, reference: WorkAxisReference) {

@@ -12,6 +12,9 @@ pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
         "angle": input.expression("angle")?,
         "neutralPlane": plane,
     });
+    if !input.picks("parting_plane")?.is_empty() {
+        args["partingPlane"] = json!(input.plane_ref("parting_plane")?);
+    }
     if input.toggle("flip")? {
         let normal = input.plane_normal("neutral_plane", &plane)?;
         args["pullDirection"] = json!(normal.map(|part| -part));

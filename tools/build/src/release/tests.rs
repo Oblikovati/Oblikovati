@@ -259,7 +259,7 @@ fn release_rehearse_and_clean_verify_archives_and_reclaim_storage() {
         .put("CHANGELOG.md", "## [Unreleased]\n\n### Added\n\n- Item\n");
     fixture.tree.put(
         "tools/build/wasm-toolchain.toml",
-        "[toolchain]\nchannel = \"nightly-2026-09-25\"\n",
+        "[toolchain]\nchannel = \"nightly-2026-12-24\"\n",
     );
     for asset in [
         "index.html",

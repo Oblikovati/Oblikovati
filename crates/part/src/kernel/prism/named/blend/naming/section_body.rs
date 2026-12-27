@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::{result_names::require_unique, *};
+use crate::identity::CheckedParent;
 
 impl BlendNamedTopology {
     pub(in crate::kernel::prism::named) fn from_lump_entries(
@@ -126,6 +127,10 @@ pub(super) fn incident_names(
     parents: &[(Vec<u8>, Shape)],
 ) -> Result<Vec<(Vec<u8>, Shape)>, String> {
     let incidence = history_index::UpperIncidenceIndex::build(parents, kind)?;
+    let checked = parents
+        .iter()
+        .map(|(name, _)| CheckedParent::new(name))
+        .collect::<Result<Vec<_>, _>>()?;
     let mut names = shapes(solid, kind)?
         .into_iter()
         .map(|shape| {
@@ -135,11 +140,8 @@ pub(super) fn incident_names(
                     "blend result kind {reference_kind}: expected named incident entities"
                 ));
             }
-            let parent_names: Vec<Vec<u8>> = parent_indices
-                .iter()
-                .map(|&idx| parents[idx].0.clone())
-                .collect();
-            let name = DerivedReferenceName::new(
+            let parent_names: Vec<_> = parent_indices.iter().map(|&idx| &checked[idx]).collect();
+            let name = DerivedReferenceName::from_checked(
                 document,
                 feature.0,
                 reference_kind,

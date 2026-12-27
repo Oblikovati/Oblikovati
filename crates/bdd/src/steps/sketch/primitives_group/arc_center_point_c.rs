@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch `arc-center-point` (arc_center_point_c) Cucumber steps (#4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -27,12 +28,15 @@ fn escape_and_measure(world: &mut BddWorld) {
 
 #[then("Measure reports radius 4.000 mm, sweep 90.00 degrees and length 6.283 mm")]
 fn typed_rows(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(
+        world,
+        &["radius", "4.000 mm", "sweep", "90.00", "length", "6.283 mm"],
+    );
 }
 
 #[then("the resulting arc is oriented toward the upper right")]
-fn upper_right(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn upper_right(_world: &mut BddWorld) {
+    expect::not_implemented("the resulting arc is oriented toward the upper right");
 }
 
 #[given("the radius dimension editor is open with 4 mm selected")]
@@ -52,7 +56,7 @@ fn reopen_radius(world: &mut BddWorld) {
 
 #[then("the editor still contains 4 mm")]
 fn still_four(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["4 mm"]);
 }
 
 #[given("the created arc has radius 4 mm and sweep 90 degrees")]
@@ -76,8 +80,8 @@ fn exit_and_measure(world: &mut BddWorld) {
 }
 
 #[then("Measure reports radius 5.000 mm, length 7.854 mm and the same center")]
-fn five_rows(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn five_rows(_world: &mut BddWorld) {
+    expect::not_implemented("Measure reports radius 5.000 mm, length 7.854 mm and the same center");
 }
 
 #[when("the user close Measure and undo")]
@@ -87,12 +91,12 @@ fn close_and_undo(world: &mut BddWorld) {
 
 #[then("the displayed radius returns to 4 mm")]
 fn radius_four_back(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["radius", "4 mm"]);
 }
 
 #[then("the displayed radius returns to 5 mm")]
 fn radius_five_back(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["radius", "5 mm"]);
 }
 
 #[given("the recorded arc has radius 5 mm, sweep 90 degrees and center (0, 4.914, 17.623) mm")]
@@ -122,26 +126,29 @@ fn accept_and_measure(world: &mut BddWorld) {
 
 #[then("Measure reports sweep 120 degrees, length 10.472 mm and radius 5 mm")]
 fn sweep_rows(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(
+        world,
+        &["sweep", "120", "length", "10.472 mm", "radius", "5 mm"],
+    );
 }
 
 #[then("its center is (0, 4.914, 17.623) mm")]
 #[then("its center remains (0, 4.914, 17.623) mm")]
 fn numeric_center(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+    expect::text_shown(world, &["0", "4.914", "17.623"]);
 }
 
 #[then("the arc extends toward the upper left in the recorded view")]
-fn arc_extends_upper_left(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn arc_extends_upper_left(_world: &mut BddWorld) {
+    expect::not_implemented("the arc extends toward the upper left in the recorded view");
 }
 
 #[then("the displayed sweep returns to 90 degrees")]
 fn sweep_ninety_back(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["sweep", "90"]);
 }
 
 #[then("the displayed sweep returns to 120 degrees")]
 fn sweep_back(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["sweep", "120"]);
 }

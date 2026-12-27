@@ -5,6 +5,7 @@ use crate::{
     document::AssemblyDocument,
     document_ops::StoredWirePattern,
     slices::{
+        pattern_components::places_beside,
         wire::{decode_json, encode_json, to_occurrence_info, wire_err},
         wire_occurrences::{mul_mat4, normalize_vec3},
     },
@@ -100,7 +101,15 @@ fn clone_single_pattern_element(
     Ok((occ_id, info))
 }
 
-fn store_wire_pattern(
+/// The elements with these states, in the order of the arrangement.
+pub(super) fn element_list(suppressed: &[bool]) -> Vec<PatternElementInfo> {
+    let elements = (0..).zip(suppressed);
+    elements
+        .map(|(index, suppressed)| pattern_element(index, *suppressed))
+        .collect()
+}
+
+pub(super) fn store_wire_pattern(
     doc: &mut AssemblyDocument,
     kind: String,
     elements: Vec<PatternElementInfo>,
@@ -117,11 +126,15 @@ fn push_wire_pattern(
 ) -> PatternInfo {
     let id = st.next_pattern_id;
     st.next_pattern_id = id.saturating_add(1);
-    let name = format!("Pattern{}", st.patterns.len() + 1);
+    let name = format!("Component Pattern {id}:1");
     let info = make_pattern_info(id, name, kind, elements);
     st.patterns.push(StoredWirePattern {
         info: info.clone(),
         element_occurrences: elem_occs,
+        others: Vec::new(),
+        lost: String::new(),
+        layout: None,
+        independent: std::collections::BTreeSet::new(),
     });
     info
 }
@@ -145,7 +158,10 @@ fn handle_pattern_delete(doc: &mut AssemblyDocument, json: &str) -> Result<Strin
     let args: DeletePatternArgs = decode_json(METHOD_ASSEMBLY_PATTERN_DELETE, json)?;
     let occs = doc.mutate_wire_state(|st| {
         let pos = st.patterns.iter().position(|p| p.info.id == args.pattern)?;
-        Some(st.patterns.remove(pos).element_occurrences)
+        let stored = st.patterns.remove(pos);
+        let mut copies = stored.copies();
+        copies.retain(|own| !stored.independent.contains(own));
+        Some(copies)
     });
     let elem_occs = occs.ok_or_else(|| {
         wire_err(
@@ -153,7 +169,7 @@ fn handle_pattern_delete(doc: &mut AssemblyDocument, json: &str) -> Result<Strin
             format!("existing pattern id, got {}", args.pattern),
         )
     })?;
-    for occ_id in elem_occs.into_iter().skip(1) {
+    for occ_id in elem_occs {
         let _ = doc.remove_occurrence(occ_id);
     }
     encode_json(&DeletePatternResult {
@@ -163,9 +179,8 @@ fn handle_pattern_delete(doc: &mut AssemblyDocument, json: &str) -> Result<Strin
 
 fn handle_pattern_suppress(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {
     let args: SetPatternSuppressedArgs = decode_json(METHOD_ASSEMBLY_PATTERN_SET_SUPPRESSED, json)?;
-    let occ_ids = pattern_occurrences(doc, args.pattern, METHOD_ASSEMBLY_PATTERN_SET_SUPPRESSED)?;
-    // The first element is the seed. It was there before the pattern, thus it stays.
-    for id in occ_ids.into_iter().skip(1) {
+    let stored = stored_pattern(doc, args.pattern, METHOD_ASSEMBLY_PATTERN_SET_SUPPRESSED)?;
+    for id in stored.copies() {
         let _ = doc.set_occurrence_suppressed(id, args.suppressed);
     }
     let updated = doc
@@ -179,16 +194,14 @@ fn handle_pattern_suppress(doc: &mut AssemblyDocument, json: &str) -> Result<Str
     encode_json(&updated)
 }
 
-fn pattern_occurrences(
-    doc: &AssemblyDocument,
+fn stored_pattern<'a>(
+    doc: &'a AssemblyDocument,
     pattern_id: u64,
     method: &str,
-) -> Result<Vec<u64>, DomainError> {
-    doc.wire_state()
-        .patterns
-        .iter()
-        .find(|p| p.info.id == pattern_id)
-        .map(|p| p.element_occurrences.clone())
+) -> Result<&'a StoredWirePattern, DomainError> {
+    let mut patterns = doc.wire_state().patterns.iter();
+    patterns
+        .find(|stored| stored.info.id == pattern_id)
         .ok_or_else(|| wire_err(method, format!("existing pattern id, got {pattern_id}")))
 }
 
@@ -213,8 +226,9 @@ fn handle_pattern_element_suppress(
     let args: SetPatternElementSuppressedArgs =
         decode_json(METHOD_ASSEMBLY_PATTERN_ELEMENT_SUPPRESS, json)?;
     let method = METHOD_ASSEMBLY_PATTERN_ELEMENT_SUPPRESS;
-    let occ_id = copied_element_occurrence(doc, method, args.pattern, args.element)?;
-    doc.set_occurrence_suppressed(occ_id, args.suppressed)?;
+    for own in copied_element(doc, method, args.pattern, args.element)? {
+        doc.set_occurrence_suppressed(own, args.suppressed)?;
+    }
     let updated = update_element_suppressed_state(doc, &args)?;
     encode_json(&updated)
 }
@@ -226,8 +240,15 @@ fn handle_pattern_element_reposition(
     let args: RepositionPatternElementArgs =
         decode_json(METHOD_ASSEMBLY_PATTERN_ELEMENT_REPOSITION, json)?;
     let method = METHOD_ASSEMBLY_PATTERN_ELEMENT_REPOSITION;
-    let occ_id = copied_element_occurrence(doc, method, args.pattern, args.element)?;
-    doc.set_occurrence_transform(occ_id, args.transform.cells.to_vec())?;
+    let own = copied_element(doc, method, args.pattern, args.element)?;
+    let to = [args.transform.cells];
+    let places = own
+        .iter()
+        .map(|other| places_beside(doc, own[0], *other, &to));
+    let places = places.collect::<Result<Vec<_>, _>>()?;
+    for (own, place) in own.into_iter().zip(places.concat()) {
+        doc.set_occurrence_transform(own, place.to_vec())?;
+    }
     let updated = doc
         .mutate_wire_state(|st| mark_element_repositioned(st, args.pattern, args.element))
         .ok_or_else(|| {
@@ -272,18 +293,18 @@ fn update_element_suppressed_state(
     })
 }
 
-/// The component of one copy. Element 0 is the seed, and the pattern does not own it.
-fn copied_element_occurrence(
+/// The components of one copy. Element 0 is the seed, and the pattern does not own it.
+fn copied_element(
     doc: &AssemblyDocument,
     method: &str,
     pattern_id: u64,
     element: i64,
-) -> Result<u64, DomainError> {
-    let occurrences = pattern_occurrences(doc, pattern_id, method)?;
+) -> Result<Vec<u64>, DomainError> {
+    let stored = stored_pattern(doc, pattern_id, method)?;
     let copy = usize::try_from(element).ok().filter(|&index| index > 0);
-    let found = copy.and_then(|index| occurrences.get(index).copied());
-    found.ok_or_else(|| {
-        let last = occurrences.len() - 1;
+    let found = copy.map(|index| stored.components(index));
+    found.filter(|own| !own.is_empty()).ok_or_else(|| {
+        let last = stored.element_occurrences.len() - 1;
         let reason = format!("a copied element in 1..={last}, got {element} (0 is the seed)");
         wire_err(method, reason)
     })
@@ -314,7 +335,7 @@ fn pattern_suppression_label(elements: &[PatternElementInfo]) -> &'static str {
     }
 }
 
-fn compute_pattern_transforms(
+pub(super) fn compute_pattern_transforms(
     args: &CreatePatternArgs,
     seed: &[f64; 16],
 ) -> Result<Vec<[f64; 16]>, DomainError> {

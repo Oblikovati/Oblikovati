@@ -2,8 +2,8 @@
 //! Black-box Cucumber steps for 3D Sketch -> Parallel with X Axis (`features/sketch3d/parallel-x`) (#4303).
 
 use super::constraint_ops::{
-    active_sketch3d, add_line3d, assert_command_active, assert_search_hit, assert_tooltip_any,
-    command_tooltip, constraints3d, first_line_endpoints, has_constraint, start_tool,
+    active_sketch3d, add_line3d, assert_command_active, assert_tooltip_any, command_tooltip,
+    constraints3d, first_line_endpoints, has_constraint, start_tool,
 };
 use crate::{steps::shell::capture_and_verify_vulkan_frame, world::BddWorld};
 use cucumber::{given, then, when};
@@ -13,23 +13,23 @@ use oblikovati_api::types::{
 };
 
 #[then("the first command result appears under \"3D Sketch > Constrain > X Parallel\"")]
-fn first_result_x_parallel(world: &mut BddWorld) {
-    assert_search_hit(world, "X Parallel");
+fn first_result_x_parallel(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    super::command_search::step_names_a_row(world, &step.value);
 }
 
 #[then("the next command result appears under \"3D Sketch > Constrain > XY Parallel\"")]
-fn second_result_xy_parallel(world: &mut BddWorld) {
-    assert_search_hit(world, "XY Parallel");
+fn second_result_xy_parallel(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    super::command_search::step_names_a_row(world, &step.value);
 }
 
 #[then("the third command result appears under \"3D Sketch > Constrain > XZ Parallel\"")]
-fn third_result_xz_parallel(world: &mut BddWorld) {
-    assert_search_hit(world, "XZ Parallel");
+fn third_result_xz_parallel(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    super::command_search::step_names_a_row(world, &step.value);
 }
 
 #[when("the user hovers over X Parallel in the 3D Sketch ribbon's Constrain panel")]
 fn hover_x_parallel_in_ribbon(world: &mut BddWorld) {
-    let _ = world.find_widget("X Parallel").expect("find X Parallel");
+    let _ = world.hover_widget("X Parallel").expect("find X Parallel");
 }
 
 #[then("the tooltip says selected linear geometry is constrained parallel to the X axis")]

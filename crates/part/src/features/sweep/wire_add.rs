@@ -36,7 +36,12 @@ pub(crate) fn wire_add(
     let def = with_section_control(doc, def.map_err(refused)?, v, &args)?;
     let def = with_output(def, v, target)?;
     let def = def.with_thin_feature(profile.thin).map_err(refused)?;
-    let name = json_name(v, "Sweep");
+    let base = if def.recipe().surface {
+        "SweepSrf"
+    } else {
+        "Sweep"
+    };
+    let name = json_name(v, base);
     Ok((name, PartFeatureDefinition::SketchSweep(Box::new(def))))
 }
 

@@ -88,7 +88,6 @@ pub(crate) struct HomeWorkspace {
 pub(crate) struct HomeRequests {
     pub new_document: bool,
     pub open_document: bool,
-    pub open_projects: bool,
     pub file_properties: Option<String>,
 }
 impl HomeWorkspace {
@@ -130,7 +129,7 @@ impl HomeWorkspace {
             if !self.grid {
                 self.list(ui, &rows, actions, icons);
             }
-            ui.text_disabled("No recent documents");
+            ui.muted_text("No recent documents");
         } else if rows.is_empty() {
             self.no_results(ui);
         } else if self.grid {
@@ -165,6 +164,7 @@ impl HomeWorkspace {
         ui.input_text("##search-recent", &mut self.query)
             .hint("Search recent")
             .build();
+        ui.tell_field("Search recent", &self.query);
         drop(field);
         let focused = ui.is_item_active();
         if ui.is_item_activated() && self.query.is_empty() {
@@ -175,12 +175,12 @@ impl HomeWorkspace {
         }
         let _background = ui.push_style_color(StyleColor::Button, [0.; 4]);
         ui.same_line_with_spacing(0., 0.);
-        if ui.button_with_size("×##clear-search", [clear_width, height]) {
+        if ui.sign_button("×##clear-search", "Clear search", [clear_width, height]) {
             self.query.clear();
             self.show_history = true;
         }
         if ui.is_item_hovered() {
-            ui.tooltip_text("Clear search");
+            ui.tip_text("Clear search");
         }
         ui.same_line_with_spacing(0., 0.);
         if crate::widget_abi::icon_button(
@@ -218,7 +218,7 @@ impl HomeWorkspace {
         if !self.show_history || self.history.is_empty() {
             return;
         }
-        ui.text_disabled("Search History");
+        ui.muted_text("Search History");
         for term in self.history.clone() {
             // The clock mark says this is a past search, not a result.
             if ui.choice_row(format!("(h) {term}###history-{term}")) {
@@ -238,12 +238,12 @@ impl HomeWorkspace {
         } else {
             format!("Filter ({count})###home-filter-control")
         };
-        if ui.button(label) {
+        if ui.push_button(label) {
             self.toggle_panel(SidePanel::Filter);
         }
         if count > 0 {
             ui.same_line();
-            if ui.button("x##clear-filter") {
+            if ui.sign_button("x##clear-filter", "Clear filter", [0.; 2]) {
                 self.filter = RecentFilter::default();
             }
         }
@@ -295,12 +295,12 @@ impl HomeWorkspace {
             }
         }
         ui.separator();
-        if ui.button("Clear filters") {
+        if ui.push_button("Clear filters") {
             self.filter = RecentFilter::default();
         }
     }
     fn columns_control(&mut self, ui: &Ui) {
-        if ui.button("Column Settings") {
+        if ui.push_button("Column Settings") {
             self.toggle_panel(SidePanel::Columns);
         }
     }
@@ -318,7 +318,7 @@ impl HomeWorkspace {
             }
         }
         ui.separator();
-        if ui.button("Reset to default") {
+        if ui.push_button("Reset to default") {
             self.columns = RecentColumns::default();
         }
     }
@@ -351,7 +351,7 @@ impl HomeWorkspace {
         if std::mem::take(&mut self.notice_opening) {
             ui.open_popup(NOTICE_TITLE);
         }
-        let Some(_notice) = ui.begin_modal_popup(NOTICE_TITLE) else {
+        let Some(_notice) = ui.modal_dialog(NOTICE_TITLE) else {
             return;
         };
         ui.plain_text("These properties come from the file on disk.");
@@ -363,17 +363,17 @@ impl HomeWorkspace {
         }
     }
     fn sort_controls(&mut self, ui: &Ui) {
-        if ui.button(format!(
+        if ui.push_button(format!(
             "Sort by {}###home-sort-control",
             self.sort.field.label()
         )) {
             ui.open_popup(SORT_POPUP);
         }
         ui.same_line();
-        if ui.button(format!("{}##sort-direction", self.sort.mark())) {
+        if ui.push_button(format!("{}##sort-direction", self.sort.mark())) {
             self.sort.descending = !self.sort.descending;
         }
-        if let Some(_popup) = ui.begin_popup(SORT_POPUP) {
+        if let Some(_popup) = ui.popup_menu(SORT_POPUP) {
             for field in SortField::MENU {
                 if ui
                     .menu_row_config(field.label())
@@ -388,8 +388,8 @@ impl HomeWorkspace {
     fn no_results(&mut self, ui: &Ui) {
         ui.dummy([0., 60.]);
         ui.plain_text("No results");
-        ui.text_disabled("Try a different search, or remove the filters.");
-        if ui.button("Clear search and filters") {
+        ui.muted_text("Try a different search, or remove the filters.");
+        if ui.push_button("Clear search and filters") {
             self.query.clear();
             self.applied.clear();
             self.filter = RecentFilter::default();

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Solid-Model / Part `ruled-surface` Cucumber step bindings (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::{select_refs, work_surface_count},
@@ -25,8 +26,8 @@ fn click_one_rectangular_surface_edge(world: &mut BddWorld) {
 }
 
 #[then("the selection list contains its four edges and Apply is available.")]
-fn selection_list_has_four_edges_and_apply_enabled(world: &mut BddWorld) {
-    assert_widget_visible(world, "Apply");
+fn selection_list_has_four_edges_and_apply_enabled(_world: &mut BddWorld) {
+    expect::not_implemented("the selection list contains its four edges and Apply is available.");
 }
 
 #[given(
@@ -66,8 +67,8 @@ fn user_chooses_z_axis_as_vector(world: &mut BddWorld) {
 }
 
 #[then("a direction arrow appears and Apply becomes available.")]
-fn direction_arrow_appears_and_apply_available(world: &mut BddWorld) {
-    assert_widget_visible(world, "Apply");
+fn direction_arrow_appears_and_apply_available(_world: &mut BddWorld) {
+    expect::not_implemented("a direction arrow appears and Apply becomes available.");
 }
 
 #[given("the user applies a first-mode ruled surface using the offset-surface edge chain")]
@@ -91,8 +92,8 @@ fn user_reverses_direction(world: &mut BddWorld) {
 }
 
 #[then("the direction arrow reverses")]
-fn direction_arrow_reverses(world: &mut BddWorld) {
-    assert_widget_visible(world, "Ruled Surface");
+fn direction_arrow_reverses(_world: &mut BddWorld) {
+    expect::not_implemented("the direction arrow reverses");
 }
 
 #[then("the dialog closes and the previously applied surface remains.")]
@@ -203,7 +204,7 @@ fn replace_distance_with_1(world: &mut BddWorld) {
 
 #[then("OK is enabled.")]
 fn ok_is_enabled_period(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+    expect::widget_enabled(world, &["OK"], true);
 }
 
 #[when("the user enters 180 in Angle and leave the field")]

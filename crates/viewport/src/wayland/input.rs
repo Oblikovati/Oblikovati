@@ -7,7 +7,6 @@ use super::{shell::WindowState, wayland_error};
 use crate::{ViewportEvent, ViewportInput, ViewportModifiers};
 use smithay_client_toolkit::{
     compositor::CompositorState,
-    delegate_keyboard, delegate_pointer, delegate_seat, delegate_shm,
     seat::{
         Capability, SeatHandler, SeatState,
         keyboard::{
@@ -29,7 +28,7 @@ pub(super) struct SeatInput {
     compositor: CompositorState,
     shm: Shm,
     keyboard: Option<wl_keyboard::WlKeyboard>,
-    pointer: Option<ThemedPointer<PointerData>>,
+    pointer: Option<ThemedPointer>,
     modifiers: ViewportModifiers,
     repeat: RepeatInfo,
     repeating: Option<RepeatingKey>,
@@ -135,7 +134,7 @@ impl WindowState {
     }
 
     fn observe_keyboard_serial(&mut self, keyboard: &wl_keyboard::WlKeyboard, serial: u32) {
-        if let Some(data) = keyboard.data::<KeyboardData<Self>>() {
+        if let Some(data) = keyboard.data::<KeyboardData<Self, ()>>() {
             self.input.last_serial = Some((data.seat().clone(), serial));
         }
     }
@@ -170,7 +169,7 @@ impl SeatHandler for WindowState {
                 self.input.pointer = self
                     .input
                     .seats
-                    .get_pointer_with_theme(
+                    .get_pointer_with_theme::<_, ()>(
                         queue,
                         &seat,
                         self.input.shm.wl_shm(),
@@ -193,7 +192,7 @@ impl SeatHandler for WindowState {
         if capability == Capability::Keyboard
             && let Some(keyboard) = self.input.keyboard.as_ref()
             && keyboard
-                .data::<KeyboardData<Self>>()
+                .data::<KeyboardData<Self, ()>>()
                 .is_some_and(|data| data.seat() == &seat)
         {
             if keyboard.version() >= 3 {
@@ -206,7 +205,7 @@ impl SeatHandler for WindowState {
             && let Some(pointer) = self.input.pointer.as_ref()
             && pointer
                 .pointer()
-                .data::<PointerData>()
+                .data::<PointerData<()>>()
                 .is_some_and(|data| data.seat() == &seat)
         {
             self.input.pointer = None;
@@ -326,8 +325,3 @@ impl ShmHandler for WindowState {
         &mut self.input.shm
     }
 }
-
-delegate_seat!(WindowState);
-delegate_keyboard!(WindowState);
-delegate_pointer!(WindowState);
-delegate_shm!(WindowState);

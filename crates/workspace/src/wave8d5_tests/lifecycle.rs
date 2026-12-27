@@ -9,7 +9,10 @@ use serde_json::json;
 
 #[test]
 fn wave8d5_lifecycle_files_clients_hud_interference_and_exchange() {
-    let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    let mut files = MemoryDocumentFiles::default();
+    let pdf = b"%PDF-1.4\n0 0 m\n10 5 l\n".to_vec();
+    files.insert("/work/in.pdf", pdf).unwrap();
+    let mut ws = Workspace::new(files);
     let mut guids = SystemGuidSource;
     let host = WorkspaceHost::new(&mut ws, &mut guids, "0.1.0");
 
@@ -42,11 +45,11 @@ fn wave8d5_lifecycle_files_clients_hud_interference_and_exchange() {
         &host,
         METHOD_APPLICATION_SET_HUD_OPTIONS,
         &HeadsUpDisplayOptionsView {
-            enabled: false,
+            create_dimensions_on_value_input: true,
             ..hud0
         },
     );
-    assert!(!hud1.enabled);
+    assert!(hud1.create_dimensions_on_value_input);
 
     let st0: ListDocumentSubTypesResult =
         call_ok(&host, METHOD_DOCUMENTS_LIST_SUB_TYPES, &json!({}));
@@ -111,7 +114,7 @@ fn wave8d5_lifecycle_files_clients_hud_interference_and_exchange() {
         &host,
         METHOD_IMPORT_PDF,
         &ImportPDFArgs {
-            path: temp_file("in.pdf", b"%PDF-1.4\n0 0 m\n10 5 l\n"),
+            path: "/work/in.pdf".into(),
             plane: "YZ".into(),
         },
     );
@@ -134,7 +137,7 @@ fn wave8d5_lifecycle_files_clients_hud_interference_and_exchange() {
             metadata: None,
         },
     );
-    assert_eq!(copy_res.full_document_name, "/work/part_copy.opt");
+    assert!(copy_res.full_document_name.ends_with("part_copy.opt"));
     let batch: BatchSaveResult = call_ok(
         &host,
         METHOD_DOCUMENTS_BATCH_SAVE,
@@ -188,14 +191,20 @@ fn wave8d5_lifecycle_files_clients_hud_interference_and_exchange() {
         .is_err()
     );
 
+    // Files in memory are on `C:` on Windows.
+    let top_file = if cfg!(windows) {
+        r"C:\work\top.oam"
+    } else {
+        "/work/top.oam"
+    };
     let fi: FileInfo = call_ok(
         &host,
         METHOD_FILES_GET,
         &GetFileArgs {
-            full_file_name: "/work/top.oam".into(),
+            full_file_name: top_file.into(),
         },
     );
-    assert_eq!(fi.full_file_name, "/work/top.oam");
+    assert_eq!(fi.full_file_name, top_file);
     let doc_refs: ListDocumentFileReferencesResult = call_ok(
         &host,
         METHOD_DOCUMENTS_LIST_FILE_REFERENCES,
@@ -206,7 +215,7 @@ fn wave8d5_lifecycle_files_clients_hud_interference_and_exchange() {
         &host,
         METHOD_FILES_LIST_REFERENCES,
         &GetFileArgs {
-            full_file_name: "/work/top.oam".into(),
+            full_file_name: top_file.into(),
         },
     );
     let first_ref = file_refs.references.unwrap()[0].full_file_name.clone();
@@ -214,12 +223,18 @@ fn wave8d5_lifecycle_files_clients_hud_interference_and_exchange() {
         &host,
         METHOD_FILES_REPLACE_REFERENCE,
         &ReplaceFileReferenceArgs {
-            full_file_name: "/work/top.oam".into(),
+            full_file_name: top_file.into(),
             requested_name: first_ref,
             new_file_name: "/work/part_copy.opt".into(),
         },
     );
     assert!(rep.replaced);
+    // The assembly now uses the other file, which is not open yet.
+    let _: DocumentInfo = call_ok(
+        &host,
+        METHOD_DOCUMENTS_LOAD_FULL,
+        &LoadFullDocumentArgs { id: asm.id },
+    );
 
     let inter: InterferenceResultsResult = call_ok(
         &host,
@@ -235,7 +250,7 @@ fn wave8d5_lifecycle_files_clients_hud_interference_and_exchange() {
         METHOD_DOCUMENTS_CLOSE_ALL,
         &CloseAllDocumentsArgs { force: true },
     );
-    assert_eq!(closed.closed, 2);
+    assert_eq!(closed.closed, 3);
 }
 
 #[test]

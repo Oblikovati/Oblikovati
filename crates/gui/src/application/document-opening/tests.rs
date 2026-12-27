@@ -98,3 +98,22 @@ fn inspections_ask_for_one_native_file_at_a_time_and_ignore_old_answers() {
     inspections.ask_next(wanted(), &mut actions);
     assert_eq!(actions[1], GuiShellAction::InspectFile("/w/b.opd".into()));
 }
+#[test]
+fn the_dialog_opens_one_time_for_each_request_of_a_model_file() {
+    let mut dialog = OpenDialog::with_folders(Rc::new(FakeFolders));
+    let mut state = GuiCommandState {
+        chooses_model_file: true,
+        ..Default::default()
+    };
+    dialog.last_opened = Some(("/models".into(), "last.odd".into()));
+    dialog.follow_model_request(&state);
+    assert_eq!(dialog.draft.as_ref().unwrap().name, "");
+    dialog.draft = None;
+    dialog.follow_model_request(&state);
+    assert!(dialog.draft.is_none(), "the user closed it");
+    for asks in [false, true] {
+        state.chooses_model_file = asks;
+        dialog.follow_model_request(&state);
+        assert_eq!(dialog.draft.is_some(), asks);
+    }
+}

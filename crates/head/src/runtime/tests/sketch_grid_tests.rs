@@ -68,3 +68,17 @@ fn a_click_goes_to_the_grid_only_while_grid_snap_is_on() {
     let x = free[0].as_f64().expect("x");
     assert!((x - 3.0).abs() > 0.01, "{free}");
 }
+
+#[test]
+fn the_status_bar_gets_the_free_dimensions_of_the_open_sketch() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    let circle = json!({"sketchIndex": 0, "kind": "circle", "points": [[1, 1]], "radius": "5 mm"});
+    call_wire(&mut rt, METHOD_SKETCH_ADD_ENTITY, circle);
+    frame(&mut rt);
+    // The centre has two free positions, and the circle has a free size.
+    assert_eq!(rt.build_frame_commands().dimensions_needed, Some(3));
+    call_wire(&mut rt, METHOD_SKETCH_EXIT_EDIT, json!({}));
+    frame(&mut rt);
+    assert_eq!(rt.build_frame_commands().dimensions_needed, None);
+}

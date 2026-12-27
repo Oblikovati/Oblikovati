@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch Interpolation spline steps (selection part a, #4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -45,8 +46,8 @@ fn click_curve_and_right_click_empty(world: &mut BddWorld) {
 #[then("the whole spline curve is blue while its fit-point markers are not selected")]
 #[then("the whole spline is selected in blue and the middle fit point is not selected")]
 #[then("the whole spline is selected in blue and the middle fit point is no longer selected")]
-fn whole_spline_selected_only(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn whole_spline_selected_only(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the marking menu offers Construction and Display Curvature")]
@@ -56,19 +57,28 @@ fn marking_offers_construction_and_curvature(world: &mut BddWorld) {
             world,
         );
     }
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["Construction", "Display Curvature"]);
 }
 
 #[then(
     "the context list offers Convert to CV Spline, Fit Method, Insert Point, Close Spline, and Spline Tension"
 )]
 fn context_offers_all_curve_items(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+    expect::text_shown(
+        world,
+        &[
+            "Convert to CV Spline",
+            "Fit Method",
+            "Insert Point",
+            "Close Spline",
+            "Spline Tension",
+        ],
+    );
 }
 
 #[then("the context list offers Convert to CV Spline and Spline Tension")]
 fn context_offers_cv_and_tension(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+    expect::text_shown(world, &["Convert to CV Spline", "Spline Tension"]);
 }
 
 #[when("the user dismisses the menu and clicks the middle fit point without a modifier")]
@@ -77,25 +87,27 @@ fn dismiss_and_click_middle_point(world: &mut BddWorld) {
 }
 
 #[then("the middle fit point is blue and the spline curve returns to its ordinary color")]
-fn middle_point_selected_only(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn middle_point_selected_only(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the middle fit point is blue and the spline curve returns to its ordinary color",
+    );
 }
 
 #[then("the context list offers Activate Handle, Curvature, and Flat")]
 fn context_offers_handle_curvature_flat(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["Activate Handle", "Curvature", "Flat"]);
 }
 
 #[then("the context list does not offer Convert to CV Spline or Spline Tension")]
 fn context_omits_cv_and_tension(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+    expect::text_absent(world, &["Convert to CV Spline", "Spline Tension"]);
 }
 
 #[then("the spline remains in place")]
 #[then("the spline and rectangle remain in place")]
 #[then("the handle and spline remain in place")]
-fn spline_remains_in_place(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn spline_remains_in_place(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("the user clicks the middle fit point and expands the nearby pick chooser")]
@@ -104,8 +116,8 @@ fn click_middle_and_expand_chooser(world: &mut BddWorld) {
 }
 
 #[then("the chooser lists a Point followed by a Curve in the active sketch")]
-fn chooser_lists_point_then_curve(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn chooser_lists_point_then_curve(_world: &mut BddWorld) {
+    expect::not_implemented("the chooser lists a Point followed by a Curve in the active sketch");
 }
 
 #[when("the user chooses the Curve candidate and right-clicks empty viewport space")]

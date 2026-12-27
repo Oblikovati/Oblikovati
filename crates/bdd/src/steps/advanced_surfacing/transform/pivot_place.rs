@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Pivot placement and snapping steps (#4304).
 
+use crate::steps::expect;
 use crate::{
     steps::advanced_surfacing::shared::{
-        assert_live_ui_text, assert_min_bodies, create_cv_curve, create_nurbs_primitive, exec_cmd,
-        submit_line, submit_line_raw,
+        assert_live_ui_text, create_cv_curve, create_nurbs_primitive, exec_cmd, submit_line,
+        submit_line_raw,
     },
     world::BddWorld,
 };
@@ -34,8 +35,8 @@ fn when_center_pivot(world: &mut BddWorld) {
 #[then("the profile's end points lie on the two rails")]
 #[then("both profile ends lie on the rails and the profile is twice as large")]
 #[then("the label moves and the measured value is unchanged")]
-fn then_pivot_result_valid(world: &mut BddWorld) {
-    assert_min_bodies(world, 1);
+fn then_pivot_result_valid(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[given(regex = r#"^a curve whose CVs span (\d+(?:\.\d+)?) to (\d+(?:\.\d+)?) in X$"#)]
@@ -70,12 +71,14 @@ fn when_set_pivot_to(world: &mut BddWorld, x: f64, y: f64, z: f64) {
 #[then(
     regex = r#"^subsequent rotations turn about (-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)$"#
 )]
-fn then_rotations_turn_about(world: &mut BddWorld, x: f64, y: f64, z: f64) {
-    assert!(
-        x.is_finite() && y.is_finite() && z.is_finite(),
-        "expected finite pivot coordinates, got [{x}, {y}, {z}]"
-    );
-    assert_min_bodies(world, 1);
+fn then_rotations_turn_about(
+    _world: &mut BddWorld,
+    _x: f64,
+    _y: f64,
+    _z: f64,
+    step: &cucumber::gherkin::Step,
+) {
+    expect::not_implemented(&step.value);
 }
 
 #[when(regex = r#"^I rotate (?:its|the) local axes (?:by )?(\d+(?:\.\d+)?) degrees about Z$"#)]

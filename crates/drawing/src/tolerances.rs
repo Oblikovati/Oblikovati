@@ -15,9 +15,6 @@ pub(crate) const MIN_SECTION_DEPTH_CM: f64 = LENGTH_TOLERANCE_CM * 1_000.0; // t
 /// Back-face culling dot-product floor for shaded drawing triangles.
 pub(crate) const SHADE_FACING_EPS: f64 = 1.0e-4; // tol:display-culling — view-ray dot-product threshold for shaded triangle culling
 
-/// Section-plane intersection boundary epsilon (`100 * LENGTH_TOLERANCE_CM`).
-pub(crate) const SLICE_BOUNDARY_EPS: f64 = LENGTH_TOLERANCE_CM * 100.0; // tol:section-boundary — 1e-5 cm slab boundary classification window
-
 /// Annotation, dimension, and auxiliary-view validation epsilon.
 pub(crate) const MODEL_EPS: f64 = ANGULAR_TOLERANCE_RAD; // tol:model-validation — 1e-9 angular/degenerate-input validation floor
 

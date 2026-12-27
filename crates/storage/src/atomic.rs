@@ -7,7 +7,7 @@ use std::{
 };
 
 mod native;
-pub use native::{NativeAtomicFiles, NativeStagedFile};
+pub use native::NativeAtomicFiles;
 
 /// A sibling staging file; dropping it before commit must remove the temporary.
 pub trait StagedFile {

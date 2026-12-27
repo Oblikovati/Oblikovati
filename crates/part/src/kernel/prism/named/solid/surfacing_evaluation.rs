@@ -105,6 +105,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
         let invalid = |msg| prism_failure_kind(feature, EvaluationFailureKind::InvalidResult, msg);
         let (shape, output_type, has_faces) =
             build_certified_surfacing_shape(&input).map_err(invalid)?;
+        let resolution = self.source_body_resolution(&shape).map_err(invalid)?;
         let topology = BlendNamedTopology::from_non_parametric_base(
             self.history,
             self.document,
@@ -112,7 +113,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
             output_type,
             has_faces,
             shape,
-            None,
+            resolution,
         )
         .map_err(invalid)?;
         Ok(NamedSolid::Derived(Box::new(topology)))

@@ -3,24 +3,43 @@
 //!
 //! An action does its work, or the status line says by name that it is not available.
 
+pub(in crate::runtime) mod assembly_menu;
 mod browser;
 pub(in crate::runtime) mod command_names;
-mod documents;
+pub(super) mod components;
+pub(in crate::runtime) mod created_marks;
+mod curvature_settings;
+mod dimension_value;
+pub(super) mod documents;
 mod drawing_sheets;
+pub(in crate::runtime) mod model_measure;
 mod panels;
-mod parameters;
+pub(super) mod parameters;
+mod part_analysis;
+pub(in crate::runtime) mod pictures;
+pub(in crate::runtime) mod place_component;
 mod preferences;
 pub(in crate::runtime) mod properties;
 mod representations;
 mod requests;
+pub(in crate::runtime) mod sheet_tools;
+mod sketch_item_menu;
+mod sketch_measure;
 mod sketch_selection;
+mod spatial_mark_menu;
+pub(in crate::runtime) mod spatial_marks;
+pub(in crate::runtime) mod spatial_pick_cue;
+pub(in crate::runtime) mod spatial_relations;
+mod spatial_sketches;
 mod themes;
+mod view_commands;
 
 use super::DesktopRuntime;
 use oblikovati_api::wire::{
     METHOD_TRANSACTION_ABORT, METHOD_TRANSACTION_BEGIN, METHOD_TRANSACTION_END,
     TransactionBeginArgs,
 };
+use oblikovati_foundation::DocumentSketchId;
 use oblikovati_gui::{GuiShellAction, GuiSketchLineStyle, GuiViewCommand};
 use oblikovati_workspace::DocumentFiles;
 use requests::WireRequest;
@@ -48,7 +67,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             // The name of another command would come back to this function.
             None | Some(GuiShellAction::Command(_)) => Ok(false),
             Some(action) if panels::panel_command(&action) == Some(command) => Ok(false),
+            Some(GuiShellAction::OpenPreciseInput) if self.active_sketch().is_none() => {
+                Err("Precise Input: expected an open sketch; edit a sketch first".into())
+            }
+            Some(action) if self.steer_sheet(&action) => Ok(true),
             Some(action) if is_gui_only(&action) => {
+                self.require_model_view(&action)?;
+                self.require_sketch_owner(&action)?;
                 self.shell.request_action(action);
                 Ok(true)
             }
@@ -67,16 +92,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn run_shell_action(&mut self, action: &GuiShellAction) -> Result<(), String> {
+        if let GuiShellAction::RunAddInRow(command) = action {
+            self.run_command_or_status(command);
+            return Ok(());
+        }
         if let Some(command) = panels::panel_command(action) {
             return self.start_command(command);
         }
-        if let Some(request) = requests::wire_request(action) {
+        let request = self.sketch_visibility_request(action);
+        if let Some(request) = request.or_else(|| requests::wire_request(action)) {
             return self.run_request(&request?);
         }
         if let Some(done) = self.selection_action(action) {
             return done;
         }
         if let Some(done) = self.sketch_selection_action(action) {
+            return done;
+        }
+        if let Some(done) = self.curvature_settings_action(action) {
             return done;
         }
         if let Some(done) = self.relation_mark_action(action) {
@@ -97,22 +130,43 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let Some(done) = self.theme_action(action) {
             return done;
         }
+        if let Some(done) = self.picture_action(action) {
+            return done;
+        }
         match action {
             GuiShellAction::SetSketchLineStyle {
                 document,
                 sketch,
                 style,
-            } => self.set_sketch_line_style(*document, sketch.0, style),
+            } => self.set_sketch_line_style(*document, *sketch, style),
             GuiShellAction::BrowserChoice { document, choice } => {
                 self.run_browser_choice(*document, choice)
             }
-            GuiShellAction::EditSketch { document, sketch } => {
-                self.edit_sketch(*document, requests::wire_index(sketch.0))
-            }
+            GuiShellAction::EditSketch { document, sketch } => self.edit_sketch(*document, *sketch),
             GuiShellAction::SetSketchOptions(options) => {
                 self.workspace.set_sketch_options(options.clone())
             }
-            GuiShellAction::EditDimensionValue(value) => self.edit_dimension_value(value),
+            GuiShellAction::PickSheet(pick) => self.pick_on_sheet(pick),
+            GuiShellAction::OpenSheetMenu(pick) => self.open_sheet_menu(pick),
+            GuiShellAction::CancelModelFile => {
+                self.frame.drawing_prompt.chooses_model = false;
+                Ok(())
+            }
+            GuiShellAction::EditText(edit) => self.edit_text(edit),
+            GuiShellAction::AnswerDrawingPrompt(accepted) => self.answer_drawing_prompt(*accepted),
+            GuiShellAction::PointAtSheet(drawing, at) => {
+                self.require_active(*drawing)?;
+                self.frame.sheet_tool.point_at(*at);
+                Ok(())
+            }
+            GuiShellAction::RunCommand(command) => self.start_command(command),
+            GuiShellAction::EditDimensionValue(value) => {
+                let edited = self.edit_dimension_value(value);
+                // The editor closed when it sent the value; the user corrects the text there.
+                let shown =
+                    edited.inspect_err(|cause| self.shell.reject_dimension_edit(value, cause));
+                self.prompt_after_refused_size(shown)
+            }
             _ => self.run_file_action(action),
         }
     }
@@ -134,13 +188,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// Several calls that the user sees as one change are one undo step.
     fn run_as_one_step(&mut self, label: &str, requests: &[WireRequest]) -> Result<(), String> {
+        self.in_one_step(label, |rt| {
+            let mut requests = requests.iter();
+            requests.try_for_each(|request| rt.request_reply(request).map(|_| ()))
+        })
+    }
+
+    /// All changes of `work` are one undo step; a refusal takes them back.
+    pub(in crate::runtime) fn in_one_step(
+        &mut self,
+        label: &str,
+        work: impl FnOnce(&mut Self) -> Result<(), String>,
+    ) -> Result<(), String> {
         let begin = TransactionBeginArgs {
             label: label.into(),
         };
         self.request_reply(&WireRequest::new(METHOD_TRANSACTION_BEGIN, &begin)?)?;
-        let done = requests
-            .iter()
-            .try_for_each(|request| self.request_reply(request).map(|_| ()));
+        let done = work(self);
         let close = match &done {
             Ok(()) => METHOD_TRANSACTION_END,
             Err(_) => METHOD_TRANSACTION_ABORT,
@@ -153,11 +217,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn set_sketch_line_style(
         &mut self,
         document: u64,
-        sketch: u64,
+        sketch: DocumentSketchId,
         style: &GuiSketchLineStyle,
     ) -> Result<(), String> {
         self.require_active(document)?;
-        let requests = requests::line_style_requests(sketch, style)?;
+        let requests = requests::line_style_requests(self.sketch_index(sketch)?, style)?;
         self.run_as_one_step("Sketch Line Style", &requests)
     }
 
@@ -195,9 +259,13 @@ fn is_gui_only(action: &GuiShellAction) -> bool {
         GuiShellAction::ShowHome
             | GuiShellAction::OpenIProperties
             | GuiShellAction::OpenHistoryBrowser
+            | GuiShellAction::OpenInferenceScope
+            | GuiShellAction::OpenPreciseInput
             | GuiShellAction::OpenSelectionFilter
             | GuiShellAction::ChooseSketchPlane
             | GuiShellAction::ChooseSketchPlaneForExtrude
-            | GuiShellAction::ViewCommand(GuiViewCommand::Prompt(None))
+            | GuiShellAction::ViewCommand(
+                GuiViewCommand::Prompt(None) | GuiViewCommand::Navigate(_)
+            )
     )
 }

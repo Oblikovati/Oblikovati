@@ -145,7 +145,8 @@ fn loft_shell_move_body_patterns_and_mirror_edits_are_non_destructive() {
                 sketch: sk2,
                 circle: SketchEntityId(82),
             },
-        ],
+        ]
+        .into(),
         output: SketchLoftOutput::Solid,
         center_line: None,
         placed: None,
@@ -183,7 +184,7 @@ fn loft_shell_move_body_patterns_and_mirror_edits_are_non_destructive() {
         panic!("expected loft");
     };
     assert_eq!(after_loft.recipe().output, SketchLoftOutput::Solid);
-    assert_eq!(after_loft.recipe().sections[0].sketch, sk2);
+    assert_eq!(after_loft.recipe().sections.sketches()[0], sk2);
 
     // 2. Shell: preserves Outside direction and per-face thickness override.
     let side_face = eval
@@ -409,6 +410,9 @@ fn feature_get_reports_non_empty_health_error_when_feature_fails_evaluation() {
         "coincident-point axis must surface a real health error via features.get"
     );
 }
+
+#[path = "edit_scalar_units_tests.rs"]
+mod scalar_units_tests;
 
 pub(super) fn xy(z: f64) -> SketchPlane {
     SketchPlane::new(

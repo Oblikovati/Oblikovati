@@ -1,14 +1,22 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The panel values that show the inputs of an existing hole.
+use super::fields;
 use crate::{
-    feature::hole::{HoleDrillPoint, HoleExtent, HoleFastenerFit, HoleKind, HoleOptions, HoleSeat},
-    features::spec::prelude::*,
+    feature::hole::{
+        HoleDrillPoint, HoleExtent, HoleFastenerFit, HoleKind, HoleOptions, HoleSeat,
+        HoleTerminationSurface, HoleThreadSpec,
+    },
+    features::{spec::prelude::*, wire_helpers::origin_plane_ref},
+    kernel::body_queries::hex_key,
 };
 
-pub(super) fn extent(extent: &HoleExtent, doc: &PartDocument) -> InitialPanelValues {
+pub(crate) fn extent(extent: &HoleExtent, doc: &PartDocument) -> InitialPanelValues {
     match extent {
-        HoleExtent::ThroughAll => panel_map([("termination", choice_value("ThroughAll"))]),
-        HoleExtent::ToSurface(_) => panel_map([("termination", choice_value("ToSurface"))]),
+        HoleExtent::ThroughAll => panel_map([("termination", choice_value("Through All"))]),
+        HoleExtent::ToSurface(surface) => panel_map([
+            ("termination", choice_value("To Surface")),
+            ("termination_surface", sel_val(vec![surface_tag(surface)])),
+        ]),
         HoleExtent::Distance(depth) => panel_map([
             ("termination", choice_value("Distance")),
             ("depth", length_value(depth, doc)),
@@ -16,14 +24,25 @@ pub(super) fn extent(extent: &HoleExtent, doc: &PartDocument) -> InitialPanelVal
     }
 }
 
+fn surface_tag(surface: &HoleTerminationSurface) -> String {
+    match surface {
+        HoleTerminationSurface::OriginPlane(plane) => origin_plane_ref(*plane).into(),
+        HoleTerminationSurface::WorkPlane(id) => format!("plane/{}", id.0),
+        HoleTerminationSurface::Face(key) => format!("face:{}", hex_key(key)),
+    }
+}
+
 pub(super) fn bore(options: &HoleOptions) -> InitialPanelValues {
     let kind = match options.kind {
-        HoleKind::Simple => "Simple",
-        HoleKind::Clearance => "Clearance",
-        HoleKind::Tapped => "Tapped",
-        HoleKind::TaperTapped => "TaperTapped",
+        HoleKind::Simple => fields::SIMPLE,
+        HoleKind::Clearance => fields::CLEARANCE,
+        HoleKind::Tapped => fields::TAPPED,
+        HoleKind::TaperTapped => fields::TAPER_TAPPED,
     };
-    let mut values = panel_map([("hole_type", choice_value(kind))]);
+    let mut values = panel_map([
+        ("hole_type", choice_value(kind)),
+        ("extend_start", PanelValue::Toggle(options.extend_start)),
+    ]);
     if let Some(fastener) = &options.fastener {
         let fit = match fastener.fit {
             HoleFastenerFit::Close => "Close",
@@ -34,9 +53,7 @@ pub(super) fn bore(options: &HoleOptions) -> InitialPanelValues {
         values.insert("fit".into(), choice_value(fit));
     }
     if let Some(thread) = &options.thread {
-        let left_hand = PanelValue::Toggle(thread.left_hand);
-        values.insert("thread".into(), choice_value(&thread.designation));
-        values.insert("left_handed".into(), left_hand);
+        values.extend(shown_thread(thread, options.kind));
     }
     let tip = match options.drill_point {
         HoleDrillPoint::Flat => return values,
@@ -47,7 +64,24 @@ pub(super) fn bore(options: &HoleOptions) -> InitialPanelValues {
     values
 }
 
-pub(super) fn seat(seat: &HoleSeat, doc: &PartDocument) -> InitialPanelValues {
+fn shown_thread(thread: &HoleThreadSpec, kind: HoleKind) -> InitialPanelValues {
+    let is_metric = thread.profile == fields::ISO_METRIC;
+    let list = match kind {
+        HoleKind::TaperTapped => "thread_pipe",
+        _ if is_metric => "thread",
+        _ => "thread_unified",
+    };
+    let profile = [fields::UNIFIED, fields::ISO_METRIC][usize::from(is_metric)];
+    let hand = ["Right Hand", fields::LEFT_HAND][usize::from(thread.left_hand)];
+    panel_map([
+        ("thread_type", choice_value(profile)),
+        (list, choice_value(&thread.designation)),
+        ("full_depth", PanelValue::Toggle(thread.full_depth)),
+        ("thread_direction", choice_value(hand)),
+    ])
+}
+
+pub(crate) fn seat(seat: &HoleSeat, doc: &PartDocument) -> InitialPanelValues {
     let (kind, diameter, size) = match seat {
         HoleSeat::None => return panel_map([("seat", choice_value("None"))]),
         HoleSeat::Counterbore { diameter, depth } => (

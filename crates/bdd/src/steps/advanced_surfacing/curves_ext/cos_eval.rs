@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Curve-on-surface evaluation black-box steps (#4304).
 
+use crate::steps::expect;
 use crate::{
     steps::advanced_surfacing::shared::{
-        assert_live_ui_text, assert_min_bodies, assert_min_features, create_cv_curve,
-        create_nurbs_primitive, exec_cmd, send_key, submit_line, submit_line_raw,
+        assert_live_ui_text, assert_min_bodies, create_cv_curve, create_nurbs_primitive, exec_cmd,
+        send_key, submit_line, submit_line_raw,
     },
     world::BddWorld,
 };
@@ -34,8 +35,8 @@ fn when_create_contours_x_10mm(world: &mut BddWorld) {
 #[then("it switches between keep and discard")]
 #[then("a curve-on-surface lies on P1 through those points")]
 #[then("it can be used as a trim boundary")]
-fn then_cos_eval_body_valid(world: &mut BddWorld) {
-    assert_min_features(world, 1);
+fn then_cos_eval_body_valid(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("I exit the tool")]
@@ -123,8 +124,8 @@ fn when_add_curvature_comb(world: &mut BddWorld) {
     "a comb whose quill lengths are proportional to curvature is displayed and updates when the curve is edited"
 )]
 #[then("the comb envelope is broken at that knot")]
-fn then_comb_displayed(world: &mut BddWorld) {
-    assert_min_features(world, 1);
+fn then_comb_displayed(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("I pick patch P1 and click four points on it and finish")]

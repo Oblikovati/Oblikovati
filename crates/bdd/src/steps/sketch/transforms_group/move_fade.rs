@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch move (fade) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -16,8 +17,10 @@ fn fade_away(world: &mut BddWorld) {
 }
 
 #[then("the mode selector and lower toolbar row disappear while numeric fields remain")]
-fn reduced_toolbar(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn reduced_toolbar(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the mode selector and lower toolbar row disappear while numeric fields remain",
+    );
 }
 
 #[when("the pointer hovers over the Y input")]
@@ -26,13 +29,13 @@ fn hover_y(world: &mut BddWorld) {
 }
 
 #[then("the full toolbar reappears")]
-fn expanded_toolbar(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn expanded_toolbar(_world: &mut BddWorld) {
+    expect::not_implemented("the full toolbar reappears");
 }
 
 #[then("reopened Settings shows Auto Fade checked")]
-fn checked_fade(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn checked_fade(_world: &mut BddWorld) {
+    expect::not_implemented("reopened Settings shows Auto Fade checked");
 }
 
 #[when("Auto Fade is disabled and Settings is reopened")]
@@ -42,5 +45,5 @@ fn disable_fade(world: &mut BddWorld) {
 
 #[then("Auto Fade is unchecked")]
 fn unchecked_fade(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::widget_checked(world, &["Auto Fade"], false);
 }

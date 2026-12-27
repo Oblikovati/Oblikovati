@@ -6,6 +6,7 @@
 
 mod annotation;
 mod codec;
+mod constraint_status;
 mod document_sketch;
 mod kernel;
 mod presentation;
@@ -87,7 +88,7 @@ mod feature {
     }
 }
 
-// --- Clean Bounded-Context Public Facade (36 items <= 36 ceiling) ---
+// --- Clean Bounded-Context Public Facade (35 items <= 35 ceiling) ---
 pub use codec::{LegacySketchCandidate, RestoredDocumentSketches, SketchCodec};
 pub use document_sketch::{
     DocumentSketchId, DocumentSketches, PlacedSketch, SketchAxisResolver, SketchFrameOrigin,
@@ -95,14 +96,15 @@ pub use document_sketch::{
     SketchPlaneResolver, SketchReadinessError, SketchSolveDiagnostics, WorkPlaneOrigin,
     WrappedCylinderPlacement,
 };
-pub use kernel::{PlanarSplineDefinition, PlanarSplineSample, SketchKernelService};
-pub use settings::{SketchInferenceError, SketchSettingsService};
+pub use kernel::{SketchKernelService, SketchMeasurePick};
+pub use reservations::SketchDimensionNameReservations;
 pub use sketch::{
     OwnedSketchGeometry, Sketch2D, SketchEntityId, SketchError, SketchPlane, SketchPlaneOptions,
     SketchPlaneRecipe, SketchPoint2D,
 };
 pub use slices::{
-    SketchConstraintKind, SketchConstraintSlice, SketchToolKind, SketchToolSlice, SketchWireSession,
+    SketchConstraintKind, SketchConstraintSlice, SketchToolKind, SketchToolSlice,
+    SketchWireSession, SpatialHostGeometry,
 };
 pub use spatial_sketch::SpatialSketch as Sketch3D;
 

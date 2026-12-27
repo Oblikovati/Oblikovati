@@ -23,7 +23,6 @@ fn stage_express_assembly_in_runtime(
     rt.workspace_mut()
         .save_document_as(part_id, Path::new("/rt/pin.opd"), "0.170.0", &mut guids)
         .unwrap();
-    rt.workspace_mut().close_document(part_id, true).unwrap();
 
     let asm_id = rt
         .workspace_mut()
@@ -49,6 +48,7 @@ fn stage_express_assembly_in_runtime(
         .save_document_as(asm_id, Path::new("/rt/sub.oad"), "0.170.0", &mut guids)
         .unwrap();
     rt.workspace_mut().close_document(asm_id, true).unwrap();
+    rt.workspace_mut().close_document(part_id, true).unwrap();
     "/rt/sub.oad".into()
 }
 
@@ -57,6 +57,7 @@ fn desktop_runtime_wires_producer_digest_into_express_open_and_load_full() {
     let _guard = lock_gui_runtime();
     let digest = "e".repeat(64);
     let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
+    rt.set_test_producer_digest(Ok(digest.clone()));
     let path = stage_express_assembly_in_runtime(&mut rt, digest.clone());
 
     rt.set_test_producer_digest(Err("producer unavailable".into()));

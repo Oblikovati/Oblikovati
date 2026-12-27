@@ -1,147 +1,22 @@
 // SPDX-License-Identifier: GPL-2.0-only
 mod assign;
-mod ceramic;
-mod concrete;
-mod effects;
-mod height_map;
 mod material_metadata;
-mod metal;
-mod texture;
 use super::{AppearanceAsset, AssetAssignments, AssetCollection, MaterialAsset};
 pub use assign::{AppearanceAssignmentTarget, MaterialAssignmentTarget};
-pub use ceramic::{CeramicAppearance, CeramicFinish, CeramicKind};
-pub use concrete::{ConcreteAppearance, ConcreteFinish, ConcreteSealant};
-pub use effects::{AppearanceBump, AppearanceTint, GenericAppearanceEffects, GenericRoughSurface};
-pub use height_map::AppearanceHeightMap;
 pub use material_metadata::{MaterialMetadata, MaterialType};
-pub use metal::{MetalAppearance, MetalFinish, MetalKind};
 use oblikovati_api::{
     contract::{Appearance, Material},
     types::{ASSET_BUILTIN, ASSET_DOCUMENT},
 };
-pub use texture::{AppearanceChecker, TextureRepeat};
 /// Application-owned information and editor settings for one document appearance.
-#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Deserialize, serde::Serialize)]
 #[serde(default)]
 pub struct AppearanceMetadata {
     pub description: String,
     pub keywords: String,
+    /// The settings of the Appearance Editor; an appearance from a library has none.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub reflectivity: Option<AppearanceReflectivity>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub transparency: Option<AppearanceTransparency>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[serde(rename = "genericEffects")]
-    pub generic_effects: Option<GenericAppearanceEffects>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub checker: Option<AppearanceChecker>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub ceramic: Option<CeramicAppearance>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub concrete: Option<ConcreteAppearance>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub metal: Option<MetalAppearance>,
-}
-
-impl AppearanceMetadata {
-    /// Translate a typed surface's preview inputs into Generic effects.
-    /// For example, use `saved_metadata.clone().into_generic()` for a Generic copy.
-    pub fn into_generic(mut self) -> Self {
-        if let Some(ceramic) = self.ceramic.take() {
-            let effects = self.generic_effects.get_or_insert_with(Default::default);
-            effects.tint = ceramic.tint;
-            effects.bump = ceramic.finish_bumps;
-            effects.rough_surface = Some(Box::new(GenericRoughSurface {
-                bump_image: ceramic.custom_bump,
-                relief: ceramic.relief,
-                relief_image: ceramic.relief_image,
-            }));
-        }
-        if let Some(mut concrete) = self.concrete.take() {
-            let effects = self.generic_effects.get_or_insert_with(Default::default);
-            effects.tint = std::mem::take(&mut concrete.tint);
-            effects.concrete_surface = Some(Box::new(concrete));
-        }
-        if let Some(mut metal) = self.metal.take() {
-            let effects = self.generic_effects.get_or_insert_with(Default::default);
-            effects.tint = std::mem::take(&mut metal.tint);
-            effects.cutouts_enabled = metal.cutouts;
-            effects.bump = metal.relief;
-            effects.metal_surface = Some(Box::new(metal));
-        }
-        self
-    }
-}
-
-/// Generic appearance reflection strengths as percentages.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
-#[serde(default)]
-pub struct AppearanceReflectivity {
-    pub enabled: bool,
-    pub direct: u8,
-    pub oblique: u8,
-}
-
-impl Default for AppearanceReflectivity {
-    fn default() -> Self {
-        Self {
-            enabled: false,
-            direct: 50,
-            oblique: 50,
-        }
-    }
-}
-
-/// A Generic appearance's transmission settings, retained when disabled.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
-#[serde(default, rename_all = "camelCase")]
-pub struct AppearanceTransparency {
-    pub enabled: bool,
-    pub amount: u8,
-    pub translucency: u8,
-    pub refraction: RefractionPreset,
-    pub custom_index_milli: u16,
-}
-
-impl Default for AppearanceTransparency {
-    fn default() -> Self {
-        Self {
-            enabled: false,
-            amount: 30,
-            translucency: 0,
-            refraction: RefractionPreset::Glass,
-            custom_index_milli: 1520,
-        }
-    }
-}
-
-impl AppearanceTransparency {
-    /// Read the selected index; example: `effect.index_of_refraction()`.
-    pub fn index_of_refraction(self) -> f32 {
-        let milli = match self.refraction {
-            RefractionPreset::Air => 1000,
-            RefractionPreset::Water => 1330,
-            RefractionPreset::Alcohol => 1360,
-            RefractionPreset::Quartz => 1460,
-            RefractionPreset::Glass => 1520,
-            RefractionPreset::Diamond => 2300,
-            RefractionPreset::Custom => self.custom_index_milli,
-        };
-        f32::from(milli) / 1000.
-    }
-}
-
-/// The Generic Appearance Editor's refraction presets.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-pub enum RefractionPreset {
-    Air,
-    Water,
-    Alcohol,
-    Quartz,
-    Glass,
-    Diamond,
-    Custom,
+    pub surface: Option<crate::surface::SurfaceDefinition>,
 }
 
 /// A portable document owns asset snapshots and assignment intent together.
@@ -194,6 +69,24 @@ impl DocumentAssets {
             .map(|(id, metadata)| (id.as_str(), metadata))
     }
 
+    /// The appearances of the document for a browser, each with a picture; example:
+    /// `assets.appearance_rows()?`.
+    pub fn appearance_rows(&self) -> Result<Vec<oblikovati_command_core::AppearanceRow>, String> {
+        crate::surface::document_rows(self)
+    }
+
+    /// Add an appearance with the first settings of a kind, and give its identity; example:
+    /// `assets.create_appearance("Metal")?` adds `Default Metal`.
+    pub fn create_appearance(&mut self, kind: &str) -> Result<String, String> {
+        crate::surface::create_appearance(self, kind)
+    }
+
+    /// Add a copy of a document appearance, and give its identity; example:
+    /// `assets.duplicate_appearance("custom-steel", true)?` adds a Generic copy.
+    pub fn duplicate_appearance(&mut self, id: &str, as_generic: bool) -> Result<String, String> {
+        crate::surface::duplicate_appearance(self, id, as_generic)
+    }
+
     /// Set or clear a document appearance's information; example: `assets.set_appearance_metadata(id, metadata)?`.
     pub fn set_appearance_metadata(
         &mut self,
@@ -209,47 +102,6 @@ impl DocumentAssets {
             return Err(format!(
                 "appearance {id:?}: expected description and keywords without NUL characters"
             ));
-        }
-        if let Some(reflectivity) = metadata.reflectivity
-            && (reflectivity.direct > 100 || reflectivity.oblique > 100)
-        {
-            return Err(format!(
-                "appearance {id:?} reflectivity {reflectivity:?}: expected percentages from 0 to 100"
-            ));
-        }
-        if let Some(transparency) = metadata.transparency
-            && (transparency.amount > 100
-                || transparency.translucency > 100
-                || !(1..=5000).contains(&transparency.custom_index_milli))
-        {
-            return Err(format!(
-                "appearance {id:?} transparency {transparency:?}: expected percentages from 0 to 100 and a custom index from 0.001 to 5.0"
-            ));
-        }
-        if let Some(effects) = &metadata.generic_effects {
-            effects
-                .validate()
-                .map_err(|cause| format!("appearance {id:?}: {cause}"))?;
-        }
-        if let Some(checker) = metadata.checker {
-            checker
-                .validate()
-                .map_err(|cause| format!("appearance {id:?}: {cause}"))?;
-        }
-        if let Some(ceramic) = &metadata.ceramic {
-            ceramic
-                .validate()
-                .map_err(|cause| format!("appearance {id:?}: {cause}"))?;
-        }
-        if let Some(concrete) = &metadata.concrete {
-            concrete
-                .validate()
-                .map_err(|cause| format!("appearance {id:?}: {cause}"))?;
-        }
-        if let Some(metal) = &metadata.metal {
-            metal
-                .validate()
-                .map_err(|cause| format!("appearance {id:?}: {cause}"))?;
         }
         if metadata == AppearanceMetadata::default() {
             self.appearance_metadata.remove(id);

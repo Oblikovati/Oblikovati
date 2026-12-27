@@ -96,13 +96,16 @@ pub(crate) fn wire_delete(
     body_index: i64,
 ) -> Result<PartFeatureDefinition, DomainError> {
     let evaluated = eval.evaluate(doc)?;
-    let slots = evaluated.live_body_slots();
-    let idx = usize::try_from(body_index)
-        .map_err(|_| wire_err("delete body index", "non-negative body index"))?;
-    let slot = slots
-        .get(idx)
-        .ok_or_else(|| wire_err("delete body index", "live body index"))?;
-    let key = evaluated.body_reference_key(slot.0)?;
+    let mut keys = evaluated.live_body_keys()?;
+    let known = 0..keys.len();
+    let index = usize::try_from(body_index)
+        .ok()
+        .filter(|index| known.contains(index));
+    let index = index.ok_or_else(|| {
+        let expected = format!("the index of a body in {known:?}, got {body_index}");
+        wire_err("delete body index", expected)
+    })?;
+    let key = keys.swap_remove(index);
     let def = DeleteBodyDefinition::new(key).map_err(|e| wire_err("delete body", e))?;
     Ok(PartFeatureDefinition::DeleteBody(def))
 }

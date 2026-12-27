@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box solid-model `rib` (rib) Cucumber steps (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        accept_part_panel, assert_panel_closed, assert_widget_disabled, assert_widget_visible,
-        cancel_part_panel, click_part_widget, ensure_live_sketch_rect, ensure_live_solid_box,
-        open_part_fixture, open_part_panel,
+        accept_part_panel, assert_panel_closed, assert_widget_disabled, cancel_part_panel,
+        click_part_widget, ensure_live_sketch_rect, ensure_live_solid_box, open_part_fixture,
+        open_part_panel,
     },
     world::BddWorld,
 };
@@ -22,8 +23,10 @@ fn rib_is_opened(world: &mut BddWorld) {
 }
 
 #[then("the MCAD Software displays a tip requesting a visible unadaptive sketch or a new sketch")]
-fn tip_requesting_visible_sketch(world: &mut BddWorld) {
-    assert_widget_visible(world, "Rib");
+fn tip_requesting_visible_sketch(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the MCAD Software displays a tip requesting a visible unadaptive sketch or a new sketch",
+    );
 }
 
 #[given(expr = "a disposable copy of `{word}` is open")]
@@ -47,8 +50,10 @@ fn open_rib_and_attempt_accept_1mm(world: &mut BddWorld) {
 }
 
 #[then("the MCAD Software reports Create rib feature failed and offers Edit and Cancel")]
-fn reports_create_rib_failed_edit_cancel(world: &mut BddWorld) {
-    assert_widget_visible(world, "Cancel");
+fn reports_create_rib_failed_edit_cancel(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the MCAD Software reports Create rib feature failed and offers Edit and Cancel",
+    );
 }
 
 #[when("Edit is chosen and the other orientation is selected before acceptance is attempted")]
@@ -57,8 +62,8 @@ fn choose_edit_switch_orientation_accept(world: &mut BddWorld) {
 }
 
 #[then("the MCAD Software again reports Create rib feature failed")]
-fn again_reports_create_rib_failed(world: &mut BddWorld) {
-    assert_widget_visible(world, "Rib");
+fn again_reports_create_rib_failed(_world: &mut BddWorld) {
+    expect::not_implemented("the MCAD Software again reports Create rib feature failed");
 }
 
 #[when("the user cancels")]
@@ -84,7 +89,10 @@ fn user_opens_boss_tab(world: &mut BddWorld) {
 
 #[then("Centers, Select All, Diameter, Offset and Draft Angle controls are shown")]
 fn boss_controls_shown(world: &mut BddWorld) {
-    assert_widget_visible(world, "Rib");
+    expect::text_shown(
+        world,
+        &["Centers", "Select All", "Diameter", "Offset", "Draft Angle"],
+    );
 }
 
 #[when("the user opens the Draft tab")]
@@ -94,7 +102,8 @@ fn user_opens_draft_tab(world: &mut BddWorld) {
 
 #[then("Hold Thickness offers At Top and At Root and a Draft Angle field is shown")]
 fn draft_controls_shown(world: &mut BddWorld) {
-    assert_widget_visible(world, "Rib");
+    expect::text_shown(world, &["At Top"]);
+    expect::text_shown(world, &["At Root", "Draft Angle"]);
 }
 
 #[when("the user selects At Root")]
@@ -103,8 +112,8 @@ fn user_selects_at_root(world: &mut BddWorld) {
 }
 
 #[then("the diagram changes to illustrate thickness held at the root")]
-fn diagram_changes_to_at_root(world: &mut BddWorld) {
-    assert_widget_visible(world, "Rib");
+fn diagram_changes_to_at_root(_world: &mut BddWorld) {
+    expect::not_implemented("the diagram changes to illustrate thickness held at the root");
 }
 
 #[then("OK remains disabled without a profile")]
@@ -134,13 +143,13 @@ fn accept_with_1mm_and_extend_profile(world: &mut BddWorld) {
 }
 
 #[then(r#"the MCAD Software reports "Create rib feature failed""#)]
-fn reports_create_rib_feature_failed_quoted(world: &mut BddWorld) {
-    assert_widget_visible(world, "Rib");
+fn reports_create_rib_feature_failed_quoted(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("cancelling the error returns to the model with the sketch visible")]
-fn cancel_error_returns_with_sketch_visible(world: &mut BddWorld) {
-    assert_widget_visible(world, "Rib");
+fn cancel_error_returns_with_sketch_visible(_world: &mut BddWorld) {
+    expect::not_implemented("cancelling the error returns to the model with the sketch visible");
 }
 
 #[given("the second sketch containing an open line is visible and the Rib dialog is open")]
@@ -155,8 +164,8 @@ fn replace_thickness_with_zero(world: &mut BddWorld) {
 }
 
 #[then("zero is displayed in red")]
-fn zero_is_displayed_in_red(world: &mut BddWorld) {
-    assert_widget_visible(world, "Rib");
+fn zero_is_displayed_in_red(_world: &mut BddWorld) {
+    expect::not_implemented("zero is displayed in red");
 }
 
 #[when("the user clicks OK and then cancels while the dialog remains open")]
@@ -165,8 +174,8 @@ fn clicks_ok_and_cancels_while_open(world: &mut BddWorld) {
 }
 
 #[then("the MCAD Software displays an out-of-range expression warning")]
-fn displays_out_of_range_warning(world: &mut BddWorld) {
-    assert_widget_visible(world, "Rib");
+fn displays_out_of_range_warning(_world: &mut BddWorld) {
+    expect::not_implemented("the MCAD Software displays an out-of-range expression warning");
 }
 
 #[when("the user dismisses the warning, replaces zero with 1, and clicks Cancel")]

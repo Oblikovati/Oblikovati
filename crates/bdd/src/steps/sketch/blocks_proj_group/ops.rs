@@ -4,8 +4,7 @@
 use crate::world::BddWorld;
 use oblikovati_api::wire::{
     AddSketchBlockArgs, AddSketchImageArgs, CreateBlockDefinitionArgs, CreateSketchArgs,
-    ExplodeSketchBlockArgs, ProjectCutEdgesArgs, ProjectGeometryArgs, RegionPropertiesArgs,
-    SketchArgs, SketchCoordinateFrameArgs,
+    ExplodeSketchBlockArgs, ProjectCutEdgesArgs, ProjectGeometryArgs, SketchArgs,
 };
 
 pub(super) use super::super::shared::*;
@@ -126,42 +125,4 @@ pub(super) fn assert_block_definitions_present(world: &BddWorld) {
         .expect("sketch.blockDefinitions");
     let count = listed.definitions.as_deref().map_or(0, <[_]>::len);
     assert!(count > 0, "expected at least one sketch block definition");
-}
-
-pub(super) fn assert_block_instances_present(world: &BddWorld) {
-    let idx = active_sketch_index(world);
-    let listed = world
-        .client()
-        .expect("wire client")
-        .sketch()
-        .block_instances(&SketchArgs { sketch_index: idx })
-        .expect("sketch.blockInstances");
-    let count = listed.instances.as_deref().map_or(0, <[_]>::len);
-    assert!(count > 0, "expected at least one sketch block instance");
-}
-
-pub(super) fn assert_region_properties_valid(world: &BddWorld) {
-    let idx = active_sketch_index(world);
-    let props = world
-        .client()
-        .expect("wire client")
-        .sketch()
-        .region_properties(&RegionPropertiesArgs {
-            sketch_index: idx,
-            profile_index: 0,
-            accuracy: String::new(),
-        })
-        .expect("sketch.regionProperties");
-    assert!(props.area.is_finite() && props.perimeter.is_finite());
-}
-
-pub(super) fn assert_coordinate_frame_valid(world: &BddWorld) {
-    let idx = active_sketch_index(world);
-    let frame = world
-        .client()
-        .expect("wire client")
-        .sketch()
-        .coordinate_frame(&SketchCoordinateFrameArgs { sketch_index: idx })
-        .expect("sketch.coordinateFrame");
-    assert!(frame.origin.is_some() && frame.normal.is_some());
 }

@@ -94,7 +94,7 @@ fn when_press_escape(world: &mut BddWorld) {
 
 #[when("I click OK")]
 fn when_click_ok(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "OK");
+    super::helpers::click_dialog_button_live(world, "OK");
 }
 
 #[when("I cancel the dialog")]

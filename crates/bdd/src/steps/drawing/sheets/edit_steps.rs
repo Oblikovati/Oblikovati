@@ -3,8 +3,9 @@
 
 use super::{
     active_sheet, confirm_edit_sheet_dialog, open_edit_sheet_for_active, open_sheet_context_menu,
-    select_edit_sheet_size, set_title_block_location_wire,
+    select_edit_sheet_size, set_title_block_location_wire, wait_for_title_text,
 };
+use crate::steps::{drawing::panel_fields::open_options, expect};
 use crate::{
     steps::drawing::helpers::{
         assert_widget_absent, capture_drawing_frame, click_widget_live, ensure_drawing_document,
@@ -81,8 +82,8 @@ fn when_select_a4_size(world: &mut BddWorld) {
 
 #[then("Height is 210 and Width is 297")]
 fn then_height_210_width_297(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "210");
-    let _ = wait_for_widget(world, "297");
+    expect::field_value(world, "Height", "210");
+    expect::field_value(world, "Width", "297");
 }
 
 #[when("I select Portrait")]
@@ -92,8 +93,8 @@ fn when_select_portrait(world: &mut BddWorld) {
 
 #[then("Height is 297 and Width is 210")]
 fn then_height_297_width_210(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "297");
-    let _ = wait_for_widget(world, "210");
+    expect::field_value(world, "Height", "297");
+    expect::field_value(world, "Width", "210");
 }
 
 #[when("I confirm the sheet properties")]
@@ -112,9 +113,8 @@ fn then_drawing_shows_portrait_with_border(world: &mut BddWorld) {
 
 #[then("the template title block shows size A4")]
 fn then_title_block_shows_size_a4(world: &mut BddWorld) {
-    let active = active_sheet(world);
-    assert!(active.has_title_block);
-    assert!(active.size.eq_ignore_ascii_case("a4"));
+    assert!(active_sheet(world).has_title_block);
+    wait_for_title_text(world, "Size A4");
 }
 
 #[when("I open Edit Sheet and select Exclude from count")]
@@ -125,33 +125,33 @@ fn when_open_edit_sheet_exclude_count(world: &mut BddWorld) {
 
 #[then("both sheets remain in the drawing browser")]
 fn then_both_sheets_remain_in_browser(world: &mut BddWorld) {
+    for sheet in list_sheets(world) {
+        expect::browser_rows(world, &[&sheet.name], true);
+    }
     assert_eq!(list_sheets(world).len(), 2);
 }
 
 #[then("the active sheet title block shows sheet of 1 without a sheet number")]
 fn then_title_block_shows_sheet_of_1(world: &mut BddWorld) {
-    assert_eq!(list_sheets(world).len(), 2);
-    assert!(active_sheet(world).has_title_block);
+    wait_for_title_text(world, "Sheet of 1");
     capture_drawing_frame(world, "drawing-sheets-excluded-title-block");
 }
 
 #[when("I open Edit Sheet and open the Size list")]
 fn when_open_edit_sheet_and_size_list(world: &mut BddWorld) {
     open_edit_sheet_for_active(world);
-    let _ = click_widget_live(world, "Size");
+    open_options(world, "Size");
 }
 
 #[then("the list includes sizes A through F and A4 through A0")]
 fn then_size_list_includes_standard_sizes(world: &mut BddWorld) {
-    for label in ["A", "B", "C", "D", "E", "F", "A4", "A3", "A2", "A1", "A0"] {
-        let _ = wait_for_widget(world, label);
-    }
+    let sizes = ["A", "B", "C", "D", "E", "F", "A4", "A3", "A2", "A1", "A0"];
+    expect::text_shown(world, &sizes);
 }
 
 #[then("the list includes custom inch and millimeter sizes")]
 fn then_size_list_includes_custom_sizes(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Custom Size (in)");
-    let _ = wait_for_widget(world, "Custom Size (mm)");
+    expect::text_shown(world, &["Custom Size (in)", "Custom Size (mm)"]);
 }
 
 #[given("the active sheet is A4 in portrait orientation")]
@@ -170,14 +170,13 @@ fn when_open_edit_sheet_custom_mm(world: &mut BddWorld) {
 
 #[then("Height and Width become editable")]
 fn then_height_and_width_editable(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Height");
-    let _ = wait_for_widget(world, "Width");
+    expect::widget_enabled(world, &["Height", "Width"], true);
 }
 
 #[then("Height remains 297 and Width remains 210")]
 fn then_height_remains_297_width_210(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "297");
-    let _ = wait_for_widget(world, "210");
+    expect::field_value(world, "Height", "297");
+    expect::field_value(world, "Width", "210");
 }
 
 #[given("the user selects Custom Size in millimeters and confirms the retained dimensions")]
@@ -203,8 +202,8 @@ fn when_open_edit_sheet_select_landscape(world: &mut BddWorld) {
 
 #[then("the displayed height and width swap")]
 fn then_displayed_height_width_swap(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "210");
-    let _ = wait_for_widget(world, "297");
+    expect::field_value(world, "Height", "210");
+    expect::field_value(world, "Width", "297");
 }
 
 #[then("the visible sheet remains portrait")]
@@ -221,9 +220,10 @@ fn when_reopen_edit_sheet(world: &mut BddWorld) {
 
 #[then("Portrait remains selected")]
 fn then_portrait_remains_selected(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Portrait");
-    let _ = wait_for_widget(world, "297");
-    let _ = wait_for_widget(world, "210");
+    expect::widget_checked(world, &["Portrait"], true);
+    expect::widget_checked(world, &["Landscape"], false);
+    expect::field_value(world, "Height", "297");
+    expect::field_value(world, "Width", "210");
 }
 
 #[given("the active portrait sheet has its title block at the bottom")]
@@ -247,7 +247,8 @@ fn when_choose_upper_left_corner(world: &mut BddWorld) {
 
 #[then("the orientation diagram shows the title block at the upper left")]
 fn then_orientation_diagram_upper_left(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Upper Left");
+    expect::widget_checked(world, &["Upper Left"], true);
+    expect::widget_checked(world, &["Lower Right"], false);
 }
 
 #[then("the title block moves to the top of the sheet")]
@@ -292,12 +293,12 @@ fn when_choose_create_sheet_format(world: &mut BddWorld) {
 #[then("a dialog shows an empty Format Name field")]
 fn then_dialog_shows_empty_format_name(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Create Sheet Format");
-    let _ = wait_for_widget(world, "Format Name");
+    assert_eq!(wait_for_widget(world, "Format Name").value, "");
 }
 
 #[then("Fit views to sheet is unchecked")]
 fn then_fit_views_unchecked(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Fit views to sheet");
+    expect::widget_checked(world, &["Fit views to sheet"], false);
 }
 
 #[then("the dialog closes and the drawing sheet remains visible")]

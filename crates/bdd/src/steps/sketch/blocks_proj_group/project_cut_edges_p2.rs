@@ -2,17 +2,18 @@
 //! Black-box 2D Sketch Cucumber steps for `project-cut-edges` (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the flyout closes without committing a projection")]
-fn flyout_closed_without_projection(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn flyout_closed_without_projection(_world: &mut BddWorld) {
+    expect::not_implemented("the flyout closes without committing a projection");
 }
 
 #[then("a Failed to project cut edges diagnostic opens")]
-fn failed_diagnostic_opens(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn failed_diagnostic_opens(_world: &mut BddWorld) {
+    expect::not_implemented("a Failed to project cut edges diagnostic opens");
 }
 
 #[when("the user expand its details")]
@@ -21,13 +22,13 @@ fn expand_diagnostic_details(world: &mut BddWorld) {
 }
 
 #[then("it says Project Cut Edges did not produce any output geometry")]
-fn diagnostic_says_no_output(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn diagnostic_says_no_output(_world: &mut BddWorld) {
+    expect::not_implemented("it says Project Cut Edges did not produce any output geometry");
 }
 
 #[then("it identifies problems while building Sketch4")]
-fn diagnostic_identifies_sketch4(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn diagnostic_identifies_sketch4(_world: &mut BddWorld) {
+    expect::not_implemented("it identifies problems while building Sketch4");
 }
 
 #[given("the user invokes Project Cut Edges and expands its no-output diagnostic")]
@@ -41,8 +42,8 @@ fn expanded_diagnostic_is_open(world: &mut BddWorld) {
 }
 
 #[then("the diagnostic closes and Sketch4 returns Ready")]
-fn diagnostic_closes_and_ready(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn diagnostic_closes_and_ready(_world: &mut BddWorld) {
+    expect::not_implemented("the diagnostic closes and Sketch4 returns Ready");
 }
 
 #[given(
@@ -85,8 +86,8 @@ fn hide_solid1(world: &mut BddWorld) {
 
 #[then("a yellow rectangular intersection remains")]
 #[then("all four yellow contour sides remain visible")]
-fn yellow_rectangular_contour_remains(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn yellow_rectangular_contour_remains(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[given("the user invokes Project Cut Edges on Sketch3 while the rectangular solid is visible")]
@@ -100,8 +101,8 @@ fn contour_overlaps_visible_solid(world: &mut BddWorld) {
 }
 
 #[then("the source body is hidden")]
-fn source_body_is_hidden(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn source_body_is_hidden(_world: &mut BddWorld) {
+    expect::not_implemented("the source body is hidden");
 }
 
 #[given("the user invokes Project Cut Edges and finishes Sketch3")]

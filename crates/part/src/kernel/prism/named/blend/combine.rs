@@ -3,13 +3,20 @@
 use super::extrusion_boolean::{BooleanFailure, BooleanTool};
 use super::*;
 use crate::feature::combine::CombineOperation;
+use crate::identity::DerivedReferenceName;
+
+/// The role of an entity of the combined body that comes from a tool that stays in the part.
+const KEPT_TOOL_ROLE: &str = "kept-tool";
 
 impl NamedSolid {
+    /// Combine this body with `tools`. `kept_by` is the combine feature when the tools stay in
+    /// the part. Example: `base.combine_candidate(history, document, &[&tool], None, Join)?`.
     pub(in crate::kernel::prism::named) fn combine_candidate(
         &self,
         history: &DocumentEditHistory,
         document: DocumentGuid,
         tools: &[&NamedSolid],
+        kept_by: Option<FeatureId>,
         operation: CombineOperation,
     ) -> Result<BlendCandidate, BooleanFailure> {
         if tools.is_empty() {
@@ -19,7 +26,11 @@ impl NamedSolid {
         }
         let mut boolean_tools = Vec::with_capacity(tools.len());
         for tool in tools {
-            boolean_tools.push(tool.combine_boolean_tool(history, document)?);
+            let mut boolean_tool = tool.combine_boolean_tool(history, document)?;
+            if let Some(feature) = kept_by {
+                rename_kept_tool(&mut boolean_tool.sources, document, feature)?;
+            }
+            boolean_tools.push(boolean_tool);
         }
         self.boolean_tools(
             history,
@@ -41,6 +52,25 @@ impl NamedSolid {
         };
         clone_boolean_tool(&raw, "combine tool")
     }
+}
+
+/// A kept tool and the combined body are both in the part, so an entity that the combined body
+/// takes from the tool needs its own name. The name derives from the tool entity and the combine
+/// feature. A consumed tool hands its names on, and then the existing references resolve (#4414).
+fn rename_kept_tool(
+    sources: &mut [(Vec<u8>, Shape)],
+    document: DocumentGuid,
+    feature: FeatureId,
+) -> Result<(), String> {
+    for (key, _) in sources {
+        let kind = ReferenceEnvelope::decode(key)
+            .map_err(|cause| cause.to_string())?
+            .kind;
+        let parent = std::slice::from_ref(&*key);
+        let name = DerivedReferenceName::new(document, feature.0, kind, KEPT_TOOL_ROLE, parent)?;
+        *key = name.encode()?;
+    }
+    Ok(())
 }
 
 pub(in crate::kernel::prism::named) fn clone_boolean_tool(

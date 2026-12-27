@@ -5,14 +5,17 @@ use super::{
     COLUMN_CHOOSER_DIALOG, TABLE_ANCHOR_MM, TABLE_CREATE_DIALOG, TABLE_EDITOR_DIALOG,
     TABLE_LAYOUT_DIALOG, accept_table_create_dialog, assert_widget_enabled, click_dialog_button,
     click_sheet_mm_for_table, open_table_editor_live, place_empty_4x10_table,
-    right_click_editor_col_header, start_general_table_ribbon, table_count,
+    right_click_editor_col_header, start_general_table_ribbon,
+    table_checks::{from_left_to_right, from_top_to_bottom, heads_in_order},
+    table_count,
 };
 use crate::{
-    steps::drawing::{
-        helpers::click_menu_item_live,
-        helpers::{
-            capture_drawing_frame, click_widget_live, refresh_drawing_state, wait_for_widget,
+    steps::{
+        drawing::helpers::{
+            capture_drawing_frame, click_menu_item_live, click_widget_live, refresh_drawing_state,
+            wait_for_widget,
         },
+        expect,
     },
     world::BddWorld,
 };
@@ -54,6 +57,9 @@ fn click_sheet_location(world: &mut BddWorld) {
 #[then(r#"a table with the title "TABLE" and 4 column headers is placed"#)]
 fn table_title_and_4_headers_placed(world: &mut BddWorld) {
     assert_eq!(table_count(world), 1);
+    let headings = ["Column 1", "Column 2", "Column 3", "Column 4"];
+    from_left_to_right(world, &headings);
+    from_top_to_bottom(world, &["TABLE", "Column 1"]);
     capture_drawing_frame(world, "general_table_4x10_placed");
 }
 
@@ -84,14 +90,15 @@ fn double_click_title(world: &mut BddWorld) {
 #[then("the Table editor shows a grid with column headers and data rows")]
 fn editor_shows_grid(world: &mut BddWorld) {
     let _ = wait_for_widget(world, TABLE_EDITOR_DIALOG);
-    let _ = wait_for_widget(world, "Table Layout");
-    let _ = wait_for_widget(world, "Column Chooser");
+    heads_in_order(world, &["Column 1", "Column 2", "Column 3", "Column 4"]);
+    expect::text_shown(world, &["Row 1", "Row 10"]);
     capture_drawing_frame(world, "general_table_editor_grid");
 }
 
 #[then("the sheet table is highlighted with perimeter handles")]
 fn sheet_table_highlighted_with_handles(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, TABLE_EDITOR_DIALOG);
+    expect::label_shown(world, "Selected Table");
+    expect::label_shown(world, "Table Handle");
     capture_drawing_frame(world, "general_table_perimeter_handles");
 }
 
@@ -217,8 +224,7 @@ fn apply_becomes_disabled(world: &mut BddWorld) {
     r#"the Table editor shows columns "Column 1", "Column 2", "Column 3", and "Column 4" in that order"#
 )]
 fn editor_shows_4_cols_in_order(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, TABLE_EDITOR_DIALOG);
-    let _ = wait_for_widget(world, "Column Chooser");
+    heads_in_order(world, &["Column 1", "Column 2", "Column 3", "Column 4"]);
 }
 
 #[when("I open Column Chooser from a column header")]
@@ -254,12 +260,12 @@ pub(super) fn confirm_chooser(world: &mut BddWorld) {
 
 #[then(r#"the editor grid shows "Column 4" before "Column 3""#)]
 fn editor_grid_shows_col4_before_col3(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, TABLE_EDITOR_DIALOG);
+    heads_in_order(world, &["Column 1", "Column 2", "Column 4", "Column 3"]);
     capture_drawing_frame(world, "general_table_editor_col4_before_col3");
 }
 
 #[then(r#"the sheet table shows "Column 4" before "Column 3""#)]
 pub(super) fn sheet_table_shows_col4_before_col3(world: &mut BddWorld) {
-    assert!(table_count(world) >= 1);
+    from_left_to_right(world, &["Column 1", "Column 2", "Column 4", "Column 3"]);
     capture_drawing_frame(world, "general_table_col4_before_col3");
 }

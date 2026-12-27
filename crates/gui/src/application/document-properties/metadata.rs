@@ -94,11 +94,15 @@ impl MetadataEditor {
     ) {
         ui.plain_text("Add or update a property");
         ui.input_text("Property set", &mut self.set).build();
+        ui.tell_field("Property set", &self.set);
         ui.input_text("Name", &mut self.name).build();
-        ui.combo_simple_string("Type", &mut self.kind, &metadata_value::TYPES);
+        ui.tell_field("Name", &self.name);
+        ui.drop_list("Type", metadata_value::TYPES[self.kind])
+            .choose(&mut self.kind, &metadata_value::TYPES);
         ui.input_text("Value", &mut self.value).build();
+        ui.tell_field("Value", &self.value);
         let disabled = ui.begin_disabled(!self.can_set(state));
-        if ui.button("Set property")
+        if ui.push_button("Set property")
             && let Ok(action) = self.set_action(document)
         {
             actions.push(action);

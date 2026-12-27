@@ -10,6 +10,8 @@ mod math;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use math::plane_through;
+
 pub use edit::{
     CurveFilletResult, CurveFitReport, break_curve_at_inflections, combine_curves, curve_fillet,
     fit_curve_to_points, planarize_curve, project_tangent, reverse_curve, stretch_curve,

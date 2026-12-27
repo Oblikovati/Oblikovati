@@ -7,7 +7,7 @@ use oblikovati_api::{
     json::EmptyObject,
     types::WORK_PLANE_LINE_PLANE_ANGLE,
     wire::{
-        BodyFaceGeometryArgs, BodyPhysicalPropertiesArgs, BodySetVisibleArgs,
+        BodyFaceGeometryArgs, BodyPhysicalPropertiesArgs, BodySetVisibleArgs, BodyTopology,
         CreaseFreeformEdgesArgs, CreateWorkAxisArgs, CreateWorkPlaneArgs, CreateWorkPointArgs,
         ModelTreeResult, SelectArgs, SetWorkFeatureVisibleArgs, ValidateBodyArgs, featureargs,
     },
@@ -67,6 +67,12 @@ pub(in crate::steps::part) struct PlanarFace {
 }
 
 impl PlanarFace {
+    /// Whether this face is on the side of the origin that `side` gives and normal to it.
+    pub(in crate::steps::part) fn points_to(&self, side: [f64; 3]) -> bool {
+        let along: f64 = self.normal.iter().zip(side).map(|(a, b)| a * b).sum();
+        along.abs() > 0.999 && along * self.offset > 0.0 // tol:pick
+    }
+
     /// Whether this face lies on the plane with `normal` and `offset`. The surface normal can
     /// point into the body, thus both directions of the same plane agree.
     pub(in crate::steps::part) fn matches(&self, normal: [f64; 3], offset: f64, tol: f64) -> bool {
@@ -109,6 +115,16 @@ pub(in crate::steps::part) fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
 }
 
 pub(in crate::steps::part) fn face_keys(world: &BddWorld, body: usize) -> Vec<String> {
+    let faces = body_keys(world, body).faces.unwrap_or_default();
+    faces.into_iter().map(|face| face.key).collect()
+}
+
+pub(in crate::steps::part) fn edge_keys(world: &BddWorld, body: usize) -> Vec<String> {
+    let edges = body_keys(world, body).edges.unwrap_or_default();
+    edges.into_iter().map(|edge| edge.key).collect()
+}
+
+fn body_keys(world: &BddWorld, body: usize) -> BodyTopology {
     let client = world.client().expect("wire client");
     let keys = client.model().reference_keys();
     let mut bodies = keys
@@ -117,8 +133,7 @@ pub(in crate::steps::part) fn face_keys(world: &BddWorld, body: usize) -> Vec<St
         .unwrap_or_default();
     let count = bodies.len();
     assert!(body < count, "body {body}: expected one of {count} bodies");
-    let faces = bodies.swap_remove(body).faces.unwrap_or_default();
-    faces.into_iter().map(|face| face.key).collect()
+    bodies.swap_remove(body)
 }
 
 fn planar_face(world: &BddWorld, body: usize, key: String) -> Option<PlanarFace> {
@@ -164,7 +179,7 @@ pub(in crate::steps::part) fn assert_feature_exists(world: &BddWorld, needle: &s
     );
 }
 
-fn body_count(world: &BddWorld) -> usize {
+pub(in crate::steps::part) fn body_count(world: &BddWorld) -> usize {
     world
         .client()
         .expect("wire client")
@@ -192,6 +207,12 @@ pub(in crate::steps::part) fn assert_body_count(world: &BddWorld, expected: usiz
 }
 
 /// Query a body's analytic volume in cm^3 via `body.physicalProperties`.
+/// The solid bodies of the part; `body.list` also gives the surface bodies.
+pub(in crate::steps::part) fn assert_solids(world: &BddWorld, expected: usize) {
+    let solids = body_count(world) - work_surface_count(world);
+    assert_eq!(solids, expected, "solid bodies");
+}
+
 pub(in crate::steps::part) fn body_volume_cm3(world: &BddWorld, body_index: i64) -> f64 {
     let props = world
         .client()
@@ -261,8 +282,13 @@ pub(in crate::steps::part) fn create_angled_work_plane(
         angle: angle.to_owned(),
         ..Default::default()
     };
+    add_work_plane(world, &args)
+}
+
+/// Make a work plane; the result is its position in the list of the work planes.
+pub(in crate::steps::part) fn add_work_plane(world: &BddWorld, args: &CreateWorkPlaneArgs) -> i64 {
     let client = world.client().expect("wire client");
-    let created = client.work_planes().create(&args);
+    let created = client.work_planes().create(args);
     created
         .unwrap_or_else(|e| panic!("workPlanes.create({args:?}) failed: {e}"))
         .index
@@ -296,17 +322,13 @@ pub(in crate::steps::part) fn create_work_plane(
     refs: &[&str],
     offset: &str,
 ) {
-    world
-        .client()
-        .expect("wire client")
-        .work_planes()
-        .create(&CreateWorkPlaneArgs {
-            kind: kind.to_owned(),
-            refs: Some(refs.iter().map(|s| (*s).to_owned()).collect()),
-            offset: offset.to_owned(),
-            ..Default::default()
-        })
-        .unwrap_or_else(|e| panic!("workPlanes.create({kind:?}) failed: {e}"));
+    let args = CreateWorkPlaneArgs {
+        kind: kind.to_owned(),
+        refs: Some(refs.iter().map(|s| (*s).to_owned()).collect()),
+        offset: offset.to_owned(),
+        ..Default::default()
+    };
+    add_work_plane(world, &args);
 }
 
 /// Return the live work plane count via `workPlanes.list`.

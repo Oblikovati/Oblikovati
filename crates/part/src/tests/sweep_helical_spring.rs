@@ -44,8 +44,7 @@ fn build_spring_volume(diameter: f64, wire_radius: f64) -> f64 {
     .unwrap()
     .with_single_helix(
         SketchEntityId(10),
-        [0.0, 0.0, 0.0],
-        [0.0, 0.0, 3.0],
+        [[0.0, 0.0, 0.0], [0.0, 0.0, 3.0]],
         [diameter * 0.5, 0.0, 0.0],
         diameter,
         0.6,
@@ -131,8 +130,7 @@ fn helical_spring_sweep_meshes_with_display_mesh() {
     .unwrap()
     .with_single_helix(
         SketchEntityId(10),
-        [0.0, 0.0, 0.0],
-        [0.0, 0.0, 3.0],
+        [[0.0, 0.0, 0.0], [0.0, 0.0, 3.0]],
         [1.0, 0.0, 0.0],
         2.0,
         0.6,
@@ -212,8 +210,7 @@ fn helical_spring_recomputes_when_helix_diameter_changes() {
     .unwrap()
     .with_single_helix(
         SketchEntityId(10),
-        [0.0, 0.0, 0.0],
-        [0.0, 0.0, 3.0],
+        [[0.0, 0.0, 0.0], [0.0, 0.0, 3.0]],
         [1.0, 0.0, 0.0],
         2.0,
         0.6,

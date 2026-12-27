@@ -188,6 +188,7 @@ fn drawing_wire_dispatches_derived_views_and_centerlines() {
         section_depth_mm: 0.0,
         reverse: false,
         section_type: "none".into(),
+        ..Default::default()
     })
     .unwrap();
     let sec: ViewResult = serde_json::from_str(

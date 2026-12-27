@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch `perpendicular` (perpendicular_core) Cucumber steps (#4306).
 
+use super::super::{
+    dimensions_group::{angle_tool, round_tool},
+    measure_tool,
+};
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -31,13 +36,13 @@ fn invoke_perpendicular_select_upper_only(world: &mut BddWorld) {
 }
 
 #[then("the selected upper line is highlighted blue")]
-fn selected_upper_line_highlighted_blue(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn selected_upper_line_highlighted_blue(_world: &mut BddWorld) {
+    expect::not_implemented("the selected upper line is highlighted blue");
 }
 
 #[then("both original slopes remain unchanged")]
-fn both_original_slopes_unchanged(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn both_original_slopes_unchanged(_world: &mut BddWorld) {
+    expect::not_implemented("both original slopes remain unchanged");
 }
 
 #[given("the two lines have a retained Perpendicular relation")]
@@ -51,8 +56,10 @@ fn move_measure_aside_and_select_both(world: &mut BddWorld) {
 }
 
 #[then("Measure reports an angle of 90.00 degrees and minimum distance of 48.240 mm")]
-fn measure_reports_90_and_48_240(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn measure_reports_90_and_48_240(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "Measure reports an angle of 90.00 degrees and minimum distance of 48.240 mm",
+    );
 }
 
 #[given("the user applies Parallel to the upper then lower line and exits the command")]
@@ -66,18 +73,19 @@ fn invoke_perpendicular_select_both_segments(world: &mut BddWorld) {
 }
 
 #[then("Create Constraint reports that the sketch would be over-constrained")]
-fn create_constraint_reports_over_constrained(world: &mut BddWorld) {
-    common::verify_constraints_min(world, 1);
+fn create_constraint_reports_over_constrained(_world: &mut BddWorld) {
+    expect::not_implemented("Create Constraint reports that the sketch would be over-constrained");
 }
 
 #[when("the user click Cancel and press Escape")]
 fn click_cancel_and_press_escape(world: &mut BddWorld) {
+    common::click_ui(world, "Cancel");
     common::tap_key_step(world, "Escape");
 }
 
 #[then("the parallel geometry remains visible")]
-fn parallel_geometry_remains_visible(world: &mut BddWorld) {
-    common::verify_constraints_min(world, 1);
+fn parallel_geometry_remains_visible(_world: &mut BddWorld) {
+    expect::not_implemented("the parallel geometry remains visible");
 }
 
 #[when("the user undo the preceding Parallel transaction")]
@@ -86,8 +94,8 @@ fn undo_preceding_parallel(world: &mut BddWorld) {
 }
 
 #[then("both independent segment slopes return")]
-fn independent_segment_slopes_return(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn independent_segment_slopes_return(_world: &mut BddWorld) {
+    expect::not_implemented("both independent segment slopes return");
 }
 
 #[when("the user invoke Perpendicular, select the first then second segment and press Escape")]
@@ -97,13 +105,14 @@ fn invoke_perpendicular_select_segments_and_escape(world: &mut BddWorld) {
 
 #[then("the relation commits and both lengths remain 16.570 mm and 17.120 mm")]
 fn relation_commits_and_lengths_remain(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["16.570 mm", "17.120 mm"]);
 }
 
 #[when("the user open Measure and select both curves")]
 #[when("the user reopen Measure and select both curves")]
 fn open_measure_select_both(world: &mut BddWorld) {
-    common::apply_constraint(world, "perpendicular", 2);
+    round_tool::leave(world);
+    measure_tool::select(world, &angle_tool::both_lines(world));
 }
 
 #[when("the user close Measure and undo Perpendicular once")]
@@ -113,7 +122,7 @@ fn close_measure_and_undo_perpendicular(world: &mut BddWorld) {
 
 #[then("the angle is 18.71 degrees")]
 fn measure_angle_18_71(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["angle", "18.71"]);
 }
 
 #[when("the user close Measure and redo Perpendicular once")]
@@ -122,8 +131,8 @@ fn close_measure_and_redo_perpendicular(world: &mut BddWorld) {
 }
 
 #[then("the angle is 90.00 degrees and the committed placement returns")]
-fn measure_90_and_committed_placement_returns(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn measure_90_and_committed_placement_returns(_world: &mut BddWorld) {
+    expect::not_implemented("the angle is 90.00 degrees and the committed placement returns");
 }
 
 #[given("both independent nonperpendicular lines have Fix relations")]
@@ -137,11 +146,11 @@ fn invoke_perpendicular_select_visible_interiors(world: &mut BddWorld) {
 }
 
 #[then("Perpendicular requests its first line or ellipse axis again")]
-fn perpendicular_requests_first_line_or_ellipse_axis(world: &mut BddWorld) {
-    common::verify_constraints_min(world, 1);
+fn perpendicular_requests_first_line_or_ellipse_axis(_world: &mut BddWorld) {
+    expect::not_implemented("Perpendicular requests its first line or ellipse axis again");
 }
 
 #[then("Ready returns and both lines remain in place")]
-fn ready_returns_and_both_lines_remain(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn ready_returns_and_both_lines_remain(_world: &mut BddWorld) {
+    expect::not_implemented("Ready returns and both lines remain in place");
 }

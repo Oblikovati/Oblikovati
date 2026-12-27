@@ -6,6 +6,9 @@ use crate::{GuiShellAction, GuiSketchConstraint, GuiSketchTool};
 pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
     Some(match action {
         GuiShellAction::Command(id) => return command_glyph(id),
+        GuiShellAction::RunCommand(id) => {
+            return action_glyph(&GuiShellAction::from_command_id(id)?);
+        }
         GuiShellAction::NewPart => IconGlyph::NewPart,
         GuiShellAction::NewDocumentWindow => IconGlyph::NewWindow,
         GuiShellAction::DeleteSketchSelection => IconGlyph::Delete,
@@ -26,7 +29,11 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
         GuiShellAction::OpenShellFeature => IconGlyph::Shell,
         GuiShellAction::OpenMoveBody => IconGlyph::Move,
         GuiShellAction::OpenOffsetPlane => IconGlyph::WorkPlane,
+        GuiShellAction::Appearance(crate::GuiAppearanceAction::OpenBrowser) => {
+            IconGlyph::AppearanceBrowser
+        }
         GuiShellAction::OpenHistoryBrowser => IconGlyph::Undo,
+        GuiShellAction::OpenPreciseInput => IconGlyph::PreciseInput,
         GuiShellAction::OpenSelectionFilter => IconGlyph::Find,
         GuiShellAction::OpenAssemblyBom => IconGlyph::BillOfMaterials,
         GuiShellAction::LookAtSelection => IconGlyph::Home,
@@ -42,6 +49,7 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
 
 fn command_glyph(id: &str) -> Option<IconGlyph> {
     Some(match id {
+        "Assembly.Return" => IconGlyph::FinishSketch,
         "Create.Revolve" => IconGlyph::Revolve,
         "Create.Sweep" => IconGlyph::Sweep,
         "Create.Loft" => IconGlyph::Loft,
@@ -77,6 +85,11 @@ fn command_glyph(id: &str) -> Option<IconGlyph> {
         "Work.Axis" => IconGlyph::WorkAxis,
         "Work.Point" => IconGlyph::WorkPoint,
         "Work.UCS" => IconGlyph::WorkCoordinateSystem,
+        "Assembly.Extrude" => IconGlyph::Extrude,
+        "Assembly.Revolve" => IconGlyph::Revolve,
+        "Assembly.Hole" => IconGlyph::Hole,
+        "Assembly.Fillet" => IconGlyph::Fillet,
+        "Assembly.Chamfer" => IconGlyph::Chamfer,
         "Assembly.Constraint" => IconGlyph::Coincident,
         "Assembly.Joint" => IconGlyph::ConstraintScope,
         "Assembly.Mirror" => IconGlyph::Mirror,

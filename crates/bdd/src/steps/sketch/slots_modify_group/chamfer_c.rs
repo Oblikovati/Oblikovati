@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch `chamfer` (chamfer_c) Cucumber steps (#4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -21,13 +22,13 @@ fn when_select_top_then_escape(world: &mut BddWorld) {
 }
 
 #[then("the corner remains square")]
-fn then_corner_remains_square(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn then_corner_remains_square(_world: &mut BddWorld) {
+    expect::not_implemented("the corner remains square");
 }
 
 #[then("two-distance mode and the values 1 and 2 are retained")]
-fn then_two_distance_1_2_retained(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn then_two_distance_1_2_retained(_world: &mut BddWorld) {
+    expect::not_implemented("two-distance mode and the values 1 and 2 are retained");
 }
 
 #[given("Chamfer is open in two-distance mode with values 1 and 2 mm")]
@@ -41,13 +42,13 @@ fn when_select_top_first_left_second(world: &mut BddWorld) {
 }
 
 #[then("a diagonal replaces the upper-left corner immediately")]
-fn then_diagonal_replaces_upper_left(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn then_diagonal_replaces_upper_left(_world: &mut BddWorld) {
+    expect::not_implemented("a diagonal replaces the upper-left corner immediately");
 }
 
 #[then("the diagonal and distance annotations remain")]
-fn then_diagonal_and_distance_annotations_remain(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn then_diagonal_and_distance_annotations_remain(_world: &mut BddWorld) {
+    expect::not_implemented("the diagonal and distance annotations remain");
 }
 
 #[when("the user measure the diagonal as a Curve")]
@@ -57,7 +58,7 @@ fn when_measure_diagonal(world: &mut BddWorld) {
 
 #[then("its length is 2.236 mm")]
 fn then_diagonal_length_2236(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["length", "2.236 mm"]);
 }
 
 #[when("the user also select the adjacent horizontal edge")]
@@ -66,13 +67,14 @@ fn when_select_adjacent_horizontal_in_measure(world: &mut BddWorld) {
 }
 
 #[then("its length is 4.000 mm and the pair angle is 116.57 degrees")]
-fn then_top_len_4_angle_11657(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn then_top_len_4_angle_11657(_world: &mut BddWorld) {
+    expect::not_implemented("its length is 4.000 mm and the pair angle is 116.57 degrees");
 }
 
 #[then("minimum distance is 0.000 mm and maximum distance is 5.385 mm")]
 fn then_min_0_max_5385(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["distance", "0.000 mm"]);
+    expect::text_shown(world, &["distance", "5.385 mm"]);
 }
 
 #[when("the user close Measure and undo then redo")]
@@ -81,13 +83,13 @@ fn when_close_measure_undo_redo(world: &mut BddWorld) {
 }
 
 #[then("the square and diagonal corner outlines appear respectively")]
-fn then_diagonal_restored_after_redo(world: &mut BddWorld) {
-    common::verify_undo_state(world);
+fn then_diagonal_restored_after_redo(_world: &mut BddWorld) {
+    expect::not_implemented("the square and diagonal corner outlines appear respectively");
 }
 
 #[then("the earlier upper-right fillet remains")]
-fn then_upper_right_fillet_remains(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn then_upper_right_fillet_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the earlier upper-right fillet remains");
 }
 
 #[when("the user open Chamfer and select the distance-and-angle method")]
@@ -106,13 +108,15 @@ fn when_select_top_then_right(world: &mut BddWorld) {
 }
 
 #[then("a diagonal replaces the upper-right corner immediately")]
-fn then_diagonal_replaces_upper_right(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn then_diagonal_replaces_upper_right(_world: &mut BddWorld) {
+    expect::not_implemented("a diagonal replaces the upper-right corner immediately");
 }
 
 #[then("the Chamfer dialog remains open with distance and angle annotations visible")]
-fn then_chamfer_open_with_distance_and_angle(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn then_chamfer_open_with_distance_and_angle(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the Chamfer dialog remains open with distance and angle annotations visible",
+    );
 }
 
 #[when("the user press Escape with the point chooser visible")]
@@ -121,13 +125,13 @@ fn when_escape_with_point_chooser(world: &mut BddWorld) {
 }
 
 #[then("the chooser disappears and the Chamfer dialog remains visible")]
-fn then_chooser_gone_dialog_visible(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn then_chooser_gone_dialog_visible(_world: &mut BddWorld) {
+    expect::not_implemented("the chooser disappears and the Chamfer dialog remains visible");
 }
 
 #[then("the square corner is restored and the new annotations disappear")]
-fn then_square_corner_and_annotations_gone(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn then_square_corner_and_annotations_gone(_world: &mut BddWorld) {
+    expect::not_implemented("the square corner is restored and the new annotations disappear");
 }
 
 #[given("Chamfer is open in single-distance mode")]
@@ -142,8 +146,8 @@ fn when_replace_distance_0(world: &mut BddWorld) {
 }
 
 #[then("the value is red")]
-fn then_value_is_red(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn then_value_is_red(_world: &mut BddWorld) {
+    expect::not_implemented("the value is red");
 }
 
 #[when("the user select the left and bottom source edges")]
@@ -153,12 +157,15 @@ fn when_select_left_and_bottom(world: &mut BddWorld) {
 
 #[then("a warning states The expression evaluates out of the expected range")]
 fn then_range_warning_shown(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(
+        world,
+        &["The expression evaluates out of the expected range"],
+    );
 }
 
 #[then("no new diagonal is visible")]
-fn then_no_new_diagonal(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn then_no_new_diagonal(_world: &mut BddWorld) {
+    expect::not_implemented("no new diagonal is visible");
 }
 
 #[when("the user dismiss the warning")]
@@ -167,8 +174,8 @@ fn when_dismiss_warning(world: &mut BddWorld) {
 }
 
 #[then("0 is selected in the distance field")]
-fn then_zero_selected_in_distance(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn then_zero_selected_in_distance(_world: &mut BddWorld) {
+    expect::not_implemented("0 is selected in the distance field");
 }
 
 #[when("the user type 1 and select the edges again")]
@@ -177,8 +184,8 @@ fn when_type_1_and_reselect(world: &mut BddWorld) {
 }
 
 #[then("a diagonal replaces the corner")]
-fn then_diagonal_replaces_corner(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn then_diagonal_replaces_corner(_world: &mut BddWorld) {
+    expect::not_implemented("a diagonal replaces the corner");
 }
 
 #[given(

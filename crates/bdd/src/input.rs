@@ -185,6 +185,9 @@ impl NativeOsInput {
     #[cfg(target_os = "linux")]
     pub fn find_window_by_pid(pid: u32) -> Result<Option<OsWindowInfo>, String> {
         use x11rb::connection::Connection;
+        if crate::nested_weston::is_active() {
+            return crate::nested_weston::find_window(pid);
+        }
         let (conn, screen) = x11_connect()?;
         let root = conn.setup().roots[screen].root;
         let atoms = X11Atoms::intern(&conn)?;
@@ -200,7 +203,6 @@ impl NativeOsInput {
     /// ```
     #[cfg(target_os = "linux")]
     pub fn send_window_close(window_id: u32) -> Result<(), String> {
-        use x11rb::connection::Connection;
         use x11rb::protocol::xproto::{
             ClientMessageData, ClientMessageEvent, ConnectionExt as _, EventMask,
         };
@@ -208,9 +210,11 @@ impl NativeOsInput {
         let atoms = X11Atoms::intern(&conn)?;
         let message_payload = ClientMessageData::from([atoms.wm_delete, 0, 0, 0, 0]);
         let event = ClientMessageEvent::new(32, window_id, atoms.wm_protocols, message_payload);
+        // The answer of the server proves the delivery; a closed connection can lose the request.
         conn.send_event(false, window_id, EventMask::NO_EVENT, event)
-            .map_err(|e| format!("X11 send WM_DELETE_WINDOW: {e}"))?;
-        conn.flush().map_err(|e| format!("X11 flush: {e}"))
+            .map_err(|e| format!("X11 send WM_DELETE_WINDOW: {e}"))?
+            .check()
+            .map_err(|e| format!("X11 window {window_id} refused WM_DELETE_WINDOW: {e}"))
     }
 
     /// Send a real left mouse click at screen coordinates `[x, y]` through Linux X11 XTest.
@@ -340,7 +344,10 @@ impl X11Atoms {
 }
 
 #[cfg(target_os = "linux")]
-fn intern_atom(conn: &x11rb::rust_connection::RustConnection, name: &[u8]) -> Result<u32, String> {
+pub(crate) fn intern_atom(
+    conn: &x11rb::rust_connection::RustConnection,
+    name: &[u8],
+) -> Result<u32, String> {
     use x11rb::protocol::xproto::ConnectionExt as _;
     conn.intern_atom(false, name)
         .map_err(|e| format!("X11 intern_atom: {e}"))?
@@ -378,7 +385,7 @@ pub(crate) fn find_matching_window(
 }
 
 #[cfg(target_os = "linux")]
-fn query_child_windows(
+pub(crate) fn query_child_windows(
     conn: &x11rb::rust_connection::RustConnection,
     win: u32,
 ) -> Result<Vec<u32>, String> {
@@ -430,7 +437,7 @@ fn read_window_pid(
 }
 
 #[cfg(target_os = "linux")]
-fn read_window_title(
+pub(crate) fn read_window_title(
     conn: &x11rb::rust_connection::RustConnection,
     win: u32,
     atoms: &X11Atoms,
@@ -466,7 +473,7 @@ fn read_text_property(
 }
 
 #[cfg(target_os = "linux")]
-fn read_window_bounds(
+pub(crate) fn read_window_bounds(
     conn: &x11rb::rust_connection::RustConnection,
     win: u32,
 ) -> Result<[i16; 4], String> {

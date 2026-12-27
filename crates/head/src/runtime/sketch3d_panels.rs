@@ -8,10 +8,10 @@ use super::{
     sketch3d_panels_commit::{SelectorSlot, selector_slots},
     sketch3d_panels_helpers::Sketch3DPicks,
 };
-use oblikovati_command_core::{PanelValue, ToolLaunchMode};
+use oblikovati_command_core::{PanelValue, PropertyPanelSpec, ToolLaunchMode};
 use oblikovati_gui::{
-    GenericPropertyPanel, Sketch3DPanelKind, Sketch3DTriadAxis, Sketch3DTriadDrag,
-    Sketch3DViewportAction,
+    EQUATION_SYSTEM, GenericPropertyPanel, Sketch3DPanelKind, Sketch3DTriadAxis, Sketch3DTriadDrag,
+    Sketch3DViewportAction, equation_in_system,
 };
 use oblikovati_workspace::DocumentFiles;
 
@@ -29,11 +29,33 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// ```
     pub fn open_sketch3d_panel(&mut self, kind: Sketch3DPanelKind, mode: ToolLaunchMode) {
         self.dismiss_all_domain_panels(true);
-        let spec = kind.panel_spec(mode);
+        let spec = self.sketch3d_spec(kind, mode);
         self.shell.open_sketch3d_panel(kind, spec);
         self.sketch3d_panels.activate(kind);
         self.frame.sketch3d_selector_explicit = false;
         self.status_message = kind.prompt().to_owned();
+    }
+
+    /// The equation curve opens with the coordinate system of its last use.
+    fn sketch3d_spec(&self, kind: Sketch3DPanelKind, mode: ToolLaunchMode) -> PropertyPanelSpec {
+        let spec = kind.panel_spec(mode);
+        let system = self.frame.equation_system.as_deref();
+        match system.filter(|_| kind == Sketch3DPanelKind::EquationCurve) {
+            Some(system) => equation_in_system(spec, system),
+            None => spec,
+        }
+    }
+
+    /// Name the equations after the new coordinate system, and keep it for the next curve.
+    fn follow_equation_system(&mut self, field_id: &str, system: &str) {
+        if field_id != EQUATION_SYSTEM {
+            return;
+        }
+        self.frame.equation_system = Some(system.to_owned());
+        let panel = self.shell.property_panel_mut();
+        if let Some(spec) = panel.active_spec().cloned() {
+            panel.update_spec(equation_in_system(spec, system));
+        }
     }
 
     pub(super) fn open_sketch3d_panel_from_command(&mut self, kind: Sketch3DPanelKind) {
@@ -55,7 +77,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         mode: ToolLaunchMode,
     ) {
         self.dismiss_all_domain_panels(false);
-        let spec = kind.panel_spec(mode);
+        let spec = self.sketch3d_spec(kind, mode);
         self.shell.open_sketch3d_panel(kind, spec);
         self.sketch3d_panels.activate(kind);
         self.frame.sketch3d_selector_explicit = false;
@@ -81,8 +103,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         self.sketch3d_panels
             .set_field(field_id, panel_value_string(&value));
+        if kind == Sketch3DPanelKind::EquationCurve {
+            self.follow_equation_system(field_id, &panel_value_string(&value));
+            self.status_message = kind.prompt().to_owned();
+        } else {
+            self.status_message = format!("{}: updated {field_id}", kind.title());
+        }
         self.forward_sketch3d_field_to_repl(kind, field_id, value);
-        self.status_message = format!("{}: updated {field_id}", kind.title());
         true
     }
 

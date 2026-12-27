@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Part Modify Bend Part (`solid-model/bend_part`, #4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        assert_model_healthy, assert_model_tree_counts, assert_panel_closed,
-        assert_valid_solid_body, assert_widget_visible, click_part_widget,
-        double_click_part_widget, ensure_live_solid_box, open_part_fixture, open_part_panel,
-        verify_live_viewport,
+        assert_panel_closed, click_part_widget, double_click_part_widget, ensure_live_solid_box,
+        open_part_fixture, open_part_panel,
     },
     world::BddWorld,
 };
@@ -37,22 +36,19 @@ fn open_bend_part_expand_advanced(world: &mut BddWorld) {
 }
 
 #[then("Bend Line and Solid selectors and bend settings are displayed")]
-fn bend_selectors_and_settings_displayed(world: &mut BddWorld) {
-    assert_model_tree_counts(world, 1, 1);
-    assert_model_healthy(world);
+fn bend_selectors_and_settings_displayed(_world: &mut BddWorld) {
+    expect::not_implemented("Bend Line and Solid selectors and bend settings are displayed");
 }
 
 #[then("OK is disabled before the required selections.")]
 #[then("OK remains disabled while Bend Line is empty.")]
-fn ok_disabled_in_bend_part(world: &mut BddWorld) {
-    assert_model_tree_counts(world, 1, 1);
-    assert_model_healthy(world);
+fn ok_disabled_in_bend_part(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the panel displays “1 Solid”")]
-fn panel_displays_one_solid(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn panel_displays_one_solid(_world: &mut BddWorld) {
+    expect::not_implemented("the panel displays “1 Solid”");
 }
 
 #[when("Radius and Arc Length is selected")]
@@ -62,7 +58,7 @@ fn select_radius_and_arc_length(world: &mut BddWorld) {
 
 #[then("Radius and Arc Length fields are displayed")]
 fn radius_and_arc_length_displayed(world: &mut BddWorld) {
-    assert_widget_visible(world, "Bend Part");
+    expect::text_shown(world, &["Radius", "Arc Length"]);
 }
 
 #[when("Arc Length and Angle is selected")]
@@ -72,7 +68,7 @@ fn select_arc_length_and_angle(world: &mut BddWorld) {
 
 #[then("Arc Length and Angle fields are displayed.")]
 fn arc_length_and_angle_displayed(world: &mut BddWorld) {
-    assert_widget_visible(world, "Bend Part");
+    expect::text_shown(world, &["Arc Length", "Angle"]);
 }
 
 #[when("Bend Minimum is cleared")]
@@ -81,8 +77,8 @@ fn clear_bend_minimum(world: &mut BddWorld) {
 }
 
 #[then("its checkbox is unchecked.")]
-fn bend_minimum_unchecked(world: &mut BddWorld) {
-    assert_widget_visible(world, "Bend Part");
+fn bend_minimum_unchecked(_world: &mut BddWorld) {
+    expect::not_implemented("its checkbox is unchecked.");
 }
 
 #[given("its sketch line crossing the top planar face of the solid is selectable")]
@@ -96,9 +92,8 @@ fn open_bend_part_and_select_line(world: &mut BddWorld) {
 }
 
 #[then("the panel displays “1 Line” and “1 Solid” and enables OK")]
-fn panel_displays_line_and_solid_and_enables_ok(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn panel_displays_line_and_solid_and_enables_ok(_world: &mut BddWorld) {
+    expect::not_implemented("the panel displays “1 Line” and “1 Solid” and enables OK");
 }
 
 #[when("OK is clicked with the 10 mm radius and 90 deg angle")]
@@ -125,8 +120,8 @@ fn double_click_bend_part1_in_browser(world: &mut BddWorld) {
 }
 
 #[then("the panel reopens with those selections and the radius and angle")]
-fn panel_reopened_with_authored_values(world: &mut BddWorld) {
-    assert_widget_visible(world, "Bend Part");
+fn panel_reopened_with_authored_values(_world: &mut BddWorld) {
+    expect::not_implemented("the panel reopens with those selections and the radius and angle");
 }
 
 #[when("the second Side and Direction options are chosen")]
@@ -135,8 +130,8 @@ fn choose_second_side_and_direction(world: &mut BddWorld) {
 }
 
 #[then("the preview changes after each selection")]
-fn preview_changes_after_each_selection(world: &mut BddWorld) {
-    verify_live_viewport(world, "preview-changes-after-each-selection");
+fn preview_changes_after_each_selection(_world: &mut BddWorld) {
+    expect::not_implemented("the preview changes after each selection");
 }
 
 #[then("the panel closes and the previously committed bend is displayed.")]

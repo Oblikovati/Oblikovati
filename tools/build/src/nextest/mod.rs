@@ -55,15 +55,18 @@ const WORKSPACE_NEXTEST_ARGS: &[&str] = &[
     "--no-fail-fast",
 ];
 
+fn workspace_args(partition: Option<&str>) -> Vec<String> {
+    let mut args: Vec<String> = WORKSPACE_NEXTEST_ARGS.iter().map(|s| (*s).into()).collect();
+    args.extend(partition.map(|spec| format!("--partition={spec}")));
+    args
+}
+
 pub(crate) fn run_workspace_with_partition(
     runner: &dyn Runner,
     workspace: &Path,
     partition: Option<&str>,
 ) -> BuildResult<()> {
-    let mut owned: Vec<String> = WORKSPACE_NEXTEST_ARGS.iter().map(|s| (*s).into()).collect();
-    if let Some(spec) = partition {
-        owned.push(format!("--partition={spec}"));
-    }
+    let owned = workspace_args(partition);
     let args: Vec<&str> = owned.iter().map(String::as_str).collect();
     println!("+ cargo {}", args.join(" "));
     runner.stream_env(workspace, "cargo", &args, &[])
@@ -74,10 +77,7 @@ pub(crate) fn run_workspace_ci_with_partition(
     workspace: &Path,
     partition: Option<&str>,
 ) -> BuildResult<()> {
-    let mut owned: Vec<String> = WORKSPACE_NEXTEST_ARGS.iter().map(|s| (*s).into()).collect();
-    if let Some(spec) = partition {
-        owned.push(format!("--partition={spec}"));
-    }
+    let owned = workspace_args(partition);
     let args: Vec<&str> = owned.iter().map(String::as_str).collect();
     println!("+ cargo {}", args.join(" "));
     runner.stream_env(

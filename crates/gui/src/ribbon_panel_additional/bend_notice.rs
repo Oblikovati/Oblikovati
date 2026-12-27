@@ -49,11 +49,11 @@ impl BendNotice {
         let display = ui.io().display_size;
         let origin = std::array::from_fn(|axis| ((display[axis] - size[axis]) * 0.5).max(0.));
         crate::widget_abi::fit_dialog(ui, TITLE, origin, size);
-        let Some(_notice) = ui.begin_modal_popup(TITLE) else {
+        let Some(_notice) = ui.modal_dialog(TITLE) else {
             return false;
         };
         ui.plain_text_wrapped(message);
-        if !ui.button("OK") && !ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
+        if !ui.push_button("OK") && !ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
             return false;
         }
         ui.close_current_popup();

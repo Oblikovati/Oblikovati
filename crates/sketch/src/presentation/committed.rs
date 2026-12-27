@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The committed 2D and 3D sketches of one document state, ready for a viewport (#4308).
 
+use super::curvature::comb_requests;
 use super::display::sample_display_batch;
 use super::spatial::SpatialStrokes;
 use super::types::{
@@ -8,11 +9,11 @@ use super::types::{
     ViewportSketchDisplay, ViewportSketchSelection, WrappedCylinderFrame,
 };
 use crate::document_sketch::{DocumentSketchId, DocumentSketches, PlacedSketch};
-use crate::sketch::{SketchPlane, SketchPoint2D};
+use crate::sketch::{SketchEntityId, SketchPlane, SketchPoint2D};
 use oblikovati_api::types::Rgba;
-use oblikovati_command_core::SketchOverlaySampler;
+use oblikovati_command_core::{CurvatureCombLook, SketchOverlaySampler};
 use oblikovati_parameters::ParameterSheet;
-use std::sync::Arc;
+use std::{collections::BTreeSet, sync::Arc};
 
 /// The frame of a sketch, its projected points, and the cylinder of a wrapped sketch.
 pub(crate) type ResolvedFrame = (
@@ -49,11 +50,13 @@ impl DocumentSketches {
     /// Capture each visible sketch.
     ///
     /// `resolve` gives the frame of a planar sketch. A sketch without a frame is a decline of the
-    /// sampled batch, and the other sketches stay visible.
+    /// sampled batch, and the other sketches stay visible. `combs` are the curves that show their
+    /// curvature, and the look of their combs.
     pub fn overlay_sampler(
         &self,
         parameters: &ParameterSheet,
         file_name: &str,
+        combs: (&BTreeSet<SketchEntityId>, CurvatureCombLook),
         resolve: impl Fn(&PlacedSketch) -> Result<ResolvedFrame, String>,
     ) -> Arc<dyn SketchOverlaySampler> {
         let mut result = CommittedSketches::default();
@@ -61,7 +64,8 @@ impl DocumentSketches {
             match resolve(sketch) {
                 Ok(frame) => {
                     let blocks = self.overlay_blocks(sketch, parameters, file_name, &mut result);
-                    let display = planar_display(sketch, frame, parameters, file_name, blocks);
+                    let mut display = planar_display(sketch, frame, parameters, file_name, blocks);
+                    display.curvature = comb_requests(sketch.geometry(), combs);
                     result.planar.push(display);
                 }
                 Err(cause) => result.declines.push(whole_sketch(sketch.id(), cause)),

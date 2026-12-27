@@ -102,6 +102,8 @@ impl RibbonCustomization {
             }
             let _id = ui.push_id(format!("custom-command-{index}"));
             let label = command_label(entry, normal);
+            let _name =
+                crate::declarative::accessible_values::name_hidden_caption(entry.command.label());
             let size = if normal {
                 normal_size(entry)
             } else {
@@ -156,7 +158,7 @@ impl RibbonCustomization {
                     let caption = if label == "##icon-only" { "×" } else { label };
                     crate::widget_abi::button(ui, caption, size);
                     if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
-                        ui.tooltip_text("Cancel Sketch is unavailable in this build.");
+                        ui.tip_text("Cancel Sketch is unavailable in this build.");
                     }
                 }
                 Command::Zoom(zoom) => {
@@ -200,7 +202,7 @@ impl RibbonCustomization {
         if right {
             ui.open_popup("##custom-command-context");
         }
-        if let Some(_popup) = ui.begin_popup("##custom-command-context") {
+        if let Some(_popup) = ui.popup_menu("##custom-command-context") {
             let label = if expanded {
                 "Move to Main Panel"
             } else {
@@ -253,7 +255,7 @@ fn zoom_button(
     };
     let pressed = icons.button(ui, label, glyph, size);
     if label == "##icon-only" && ui.is_item_hovered() {
-        ui.tooltip_text(zoom.label());
+        ui.tip_text(zoom.label());
     }
     pressed
 }

@@ -149,7 +149,7 @@ fn option_buttons(ui: &Ui, target: &OpenTarget, actions: &mut Vec<GuiShellAction
     }
     if !target.full() && ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED)
     {
-        ui.tooltip_text(NOT_AVAILABLE);
+        ui.tip_text(NOT_AVAILABLE);
     }
     ui.same_line();
     closing |= crate::widget_abi::button(ui, "Cancel", [80., 0.]);

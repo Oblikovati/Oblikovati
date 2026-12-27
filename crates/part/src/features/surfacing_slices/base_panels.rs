@@ -33,6 +33,7 @@ pub(super) const MESH_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
         FieldBlueprint::Text {
             id: "path",
             label: "ASCII STL File",
+            required: true,
         },
         toggle("solid", "Solid Body", false),
     ],

@@ -6,6 +6,9 @@ use martensite_tkbo::profile_extrusion::{
     ToleranceCap,
 };
 
+#[path = "certified_many_regions_tests.rs"]
+mod many_regions;
+
 fn square(size: f64) -> (SketchProfile, SketchPrismSelection) {
     square_at(size, [0., 0.], 0)
 }

@@ -30,6 +30,9 @@ struct WireReply {
     error: Option<String>,
 }
 
+/// An event line has no `id`: `{"event":{"type":"addins.changed","id":"cam","activated":true}}`.
+const EVENT_START: &str = "{\"event\":";
+
 pub(crate) enum TransportIo {
     Stdio {
         writer: ChildStdin,
@@ -48,7 +51,13 @@ impl TransportIo {
             Self::Tcp { writer, reader } => (writer, reader),
         };
         write_line(method, writer, request_line)?;
-        read_line(method, reader)
+        loop {
+            // The host can push an event at each time; it is not the answer of this call.
+            let line = read_line(method, reader)?;
+            if !line.starts_with(EVENT_START) {
+                return Ok(line);
+            }
+        }
     }
 }
 
@@ -146,12 +155,12 @@ pub(crate) fn poll_child_exit(
     child: &mut std::process::Child,
     timeout: Duration,
 ) -> std::io::Result<Option<std::process::ExitStatus>> {
-    let deadline = std::time::Instant::now() + timeout;
+    let mut patience = crate::wait::Patience::new(timeout);
     loop {
         if let Some(status) = child.try_wait()? {
             return Ok(Some(status));
         }
-        if std::time::Instant::now() >= deadline {
+        if patience.is_over() {
             return child.try_wait();
         }
         std::thread::sleep(CLEAN_EXIT_POLL);

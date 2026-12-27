@@ -2,10 +2,10 @@
 //! Rebuild and smooth surface steps (#4304).
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_display_state_valid, assert_model_has_features, assert_model_healthy,
-    assert_model_tree_active, ensure_part_doc, ensure_surface_patch, rebuild_live_document,
-    set_viewport_orientation, undo_live_transaction,
+    ensure_part_doc, ensure_surface_patch, rebuild_live_document, set_viewport_orientation,
+    undo_live_transaction,
 };
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 use oblikovati_api::types::DEFAULT_VIEW_ORIENTATION;
@@ -21,15 +21,13 @@ fn when_set_degree_5x5_2x2_spans(world: &mut BddWorld) {
 }
 
 #[then("the result is degree 5 x 5 with 2 x 2 spans")]
-fn then_result_is_degree_5x5_2x2_spans(world: &mut BddWorld) {
-    assert_model_has_features(world, 1);
-    assert_model_healthy(world);
+fn then_result_is_degree_5x5_2x2_spans(_world: &mut BddWorld) {
+    expect::not_implemented("the result is degree 5 x 5 with 2 x 2 spans");
 }
 
 #[then("its maximum deviation from the original is reported")]
-fn then_max_deviation_reported(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_max_deviation_reported(_world: &mut BddWorld) {
+    expect::not_implemented("its maximum deviation from the original is reported");
 }
 
 #[given("Rebuild Surface with Rebuild Type Non-rational")]
@@ -43,9 +41,8 @@ fn when_rebuild_rational_patch(world: &mut BddWorld) {
 }
 
 #[then("all control point weights equal 1")]
-fn then_all_control_point_weights_equal_1(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_all_control_point_weights_equal_1(_world: &mut BddWorld) {
+    expect::not_implemented("all control point weights equal 1");
 }
 
 #[given("Reduce Spans with Tolerance 0.01")]
@@ -59,9 +56,8 @@ fn when_rebuild_a_surface(world: &mut BddWorld) {
 }
 
 #[then("a Max Deviation value of at most 0.01 mm is shown")]
-fn then_max_deviation_at_most_001_mm(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_max_deviation_at_most_001_mm(_world: &mut BddWorld) {
+    expect::not_implemented("a Max Deviation value of at most 0.01 mm is shown");
 }
 
 #[given("Smooth is active with Fixed Edges on and Check Deviation on")]
@@ -75,14 +71,13 @@ fn when_apply_three_smoothing_steps(world: &mut BddWorld) {
 }
 
 #[then("boundary CVs do not move")]
-fn then_boundary_cvs_do_not_move(world: &mut BddWorld) {
-    assert_model_has_features(world, 1);
-    assert_model_healthy(world);
+fn then_boundary_cvs_do_not_move(_world: &mut BddWorld) {
+    expect::not_implemented("boundary CVs do not move");
 }
 
 #[then("the displayed maximum deviation updates after each step")]
-fn then_displayed_max_deviation_updates_each_step(world: &mut BddWorld) {
-    assert_display_state_valid(world);
+fn then_displayed_max_deviation_updates_each_step(_world: &mut BddWorld) {
+    expect::not_implemented("the displayed maximum deviation updates after each step");
 }
 
 #[given("three smoothing steps were applied")]
@@ -96,9 +91,8 @@ fn when_set_undo_to_half(world: &mut BddWorld) {
 }
 
 #[then("the result is midway between the original and the smoothed shape")]
-fn then_result_midway_between_original_and_smoothed(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_result_midway_between_original_and_smoothed(_world: &mut BddWorld) {
+    expect::not_implemented("the result is midway between the original and the smoothed shape");
 }
 
 #[given("a surface with Fixed Edges on")]
@@ -112,7 +106,6 @@ fn when_apply_smoothing_factor_05(world: &mut BddWorld) {
 }
 
 #[then("the boundary CVs have not moved")]
-fn then_boundary_cvs_have_not_moved(world: &mut BddWorld) {
-    assert_model_has_features(world, 1);
-    assert_model_healthy(world);
+fn then_boundary_cvs_have_not_moved(_world: &mut BddWorld) {
+    expect::not_implemented("the boundary CVs have not moved");
 }

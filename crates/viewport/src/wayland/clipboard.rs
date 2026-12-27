@@ -6,14 +6,11 @@ use rustix::{
     event::{PollFd, PollFlags, Timespec, poll},
     fs::{OFlags, fcntl_getfl, fcntl_setfl},
 };
-use smithay_client_toolkit::{
-    data_device_manager::{
-        DataDeviceManagerState, ReadPipe, WritePipe,
-        data_device::{DataDevice, DataDeviceHandler},
-        data_offer::{DataOfferHandler, DragOffer},
-        data_source::{CopyPasteSource, DataSourceHandler},
-    },
-    delegate_data_device,
+use smithay_client_toolkit::data_device_manager::{
+    DataDeviceManagerState, ReadPipe, WritePipe,
+    data_device::{DataDevice, DataDeviceHandler},
+    data_offer::{DataOfferHandler, DragOffer},
+    data_source::{CopyPasteSource, DataSourceHandler},
 };
 use std::{
     cell::RefCell,
@@ -348,8 +345,6 @@ impl DataOfferHandler for WindowState {
     ) {
     }
 }
-
-delegate_data_device!(WindowState);
 
 #[cfg(test)]
 mod tests {

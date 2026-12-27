@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch copy (circle_steps part b) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -17,13 +18,13 @@ fn escape_after_accepted_copy(world: &mut BddWorld) {
 
 #[then("the accepted copy and the original circle remain")]
 #[then("the displaced circle returns")]
-fn accepted_copy_and_original_remain(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn accepted_copy_and_original_remain(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the displaced circle disappears and the source remains")]
-fn displaced_circle_disappears(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn displaced_circle_disappears(_world: &mut BddWorld) {
+    expect::not_implemented("the displaced circle disappears and the source remains");
 }
 
 #[given(
@@ -40,12 +41,12 @@ fn measure_pair_as_curves(world: &mut BddWorld) {
 
 #[then("their center distance is 59.338 mm")]
 fn center_distance_59_338(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_shown(world, &["59.338 mm"]);
 }
 
 #[then("minimum and maximum distances are 50.963 mm and 67.713 mm")]
 fn min_max_distances(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_shown(world, &["50.963 mm", "67.713 mm"]);
 }
 
 #[given(
@@ -71,11 +72,11 @@ fn escape_without_base_or_endpoint(world: &mut BddWorld) {
 }
 
 #[then("Copy and its input bar close with no additional circle placed")]
-fn copy_and_bar_close_no_circle(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn copy_and_bar_close_no_circle(_world: &mut BddWorld) {
+    expect::not_implemented("Copy and its input bar close with no additional circle placed");
 }
 
 #[then("no numeric coordinate is accepted during this inspection sequence")]
-fn no_numeric_coordinate_accepted(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn no_numeric_coordinate_accepted(_world: &mut BddWorld) {
+    expect::not_implemented("no numeric coordinate is accepted during this inspection sequence");
 }

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The selections of the surface tools: surfaces, curves, and points in space.
-use super::PanelInput;
+use super::{PanelInput, PickedSketch};
 use crate::{
     feature::{surfacing_feature::sketch2d_curves, work_geometry::WorkPointReference},
     features::wire_helpers::{dto::resolve_body_selector, point_ref},
@@ -8,7 +8,6 @@ use crate::{
     sketch::{SketchEntityId, SketchPlane},
 };
 use oblikovati_foundation::DomainError;
-use oblikovati_sketch::DocumentSketchId;
 use serde_json::{Value, json};
 
 const CURVE: &str = "a curve of a 2D sketch (sketch:<id>/entity/<n>), an edge, or a curve feature";
@@ -40,20 +39,24 @@ impl PanelInput<'_> {
         }
         if item.starts_with("sketch:") {
             let (sketch, number) = self.curve_number(id, item)?;
-            return Ok(json!({ "sketchIndex": sketch, "entityId": number }));
+            return Ok(json!({ "sketchIndex": sketch.index, "entityId": number }));
         }
         Ok(json!({ "referenceKey": self.entity_key(id, item, "edge")? }))
     }
 
     /// The sketch and the number of a curve, as the surface tools of the API count them.
-    pub(crate) fn curve_number(&self, id: &str, item: &str) -> Result<(u64, usize), DomainError> {
+    pub(crate) fn curve_number(
+        &self,
+        id: &str,
+        item: &str,
+    ) -> Result<(PickedSketch, usize), DomainError> {
         let refuse = || self.refuse(id, CURVE);
         let pick = self.sketch_pick(id, item)?;
         let entity = match pick.item {
             Some((kind, number)) if kind == "entity" => SketchEntityId(number),
             _ => return Err(refuse()),
         };
-        let sketch = self.doc.sketches().get(DocumentSketchId(pick.sketch));
+        let sketch = self.doc.sketches().get(pick.sketch.id);
         let sketch = sketch.map_err(|_| refuse())?;
         let curves = sketch2d_curves(sketch.geometry(), SketchPlane::xy());
         let curves = curves.map_err(|cause| self.refuse(id, cause))?;
@@ -74,7 +77,7 @@ impl PanelInput<'_> {
             return Err(self.refuse(id, "edges, or one profile or curve of a sketch"));
         };
         let pick = self.sketch_pick(id, item)?;
-        let mut args = json!({ "sketchIndex": pick.sketch, "profileIndex": 0 });
+        let mut args = json!({ "sketchIndex": pick.sketch.index, "profileIndex": 0 });
         match pick.item {
             None => {}
             Some((kind, number)) if kind == "profile" => args["profileIndex"] = json!(number),

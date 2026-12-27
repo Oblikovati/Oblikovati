@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch `perpendicular` (perpendicular_ellipse) Cucumber steps (#4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{then, when};
 
@@ -20,24 +21,24 @@ fn ellipse_rotates_and_paired_glyphs_appear(world: &mut BddWorld) {
 }
 
 #[then("the fixed line remains visibly in place")]
-fn fixed_line_remains_in_place(world: &mut BddWorld) {
-    common::verify_constraints_min(world, 1);
+fn fixed_line_remains_in_place(_world: &mut BddWorld) {
+    expect::not_implemented("the fixed line remains visibly in place");
 }
 
 #[then("the command requests its first line or ellipse axis again")]
-fn command_requests_first_line_or_ellipse_axis_again(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn command_requests_first_line_or_ellipse_axis_again(_world: &mut BddWorld) {
+    expect::not_implemented("the command requests its first line or ellipse axis again");
 }
 
 #[then("Ready returns with the accepted relation retained")]
 #[then("Ready returns and the accepted relation remains")]
-fn ready_returns_with_accepted_relation(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn ready_returns_with_accepted_relation(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the accepted major-axis relation remains")]
-fn accepted_major_axis_relation_remains(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn accepted_major_axis_relation_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the accepted major-axis relation remains");
 }
 
 #[when("the user undo and redo its creation")]
@@ -46,8 +47,10 @@ fn undo_and_redo_creation(world: &mut BddWorld) {
 }
 
 #[then("four message-frequency choices are visible with Always show this message selected")]
-fn four_message_frequency_choices_visible(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn four_message_frequency_choices_visible(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "four message-frequency choices are visible with Always show this message selected",
+    );
 }
 
 #[when("the user leave that option unchanged and click Cancel then press Escape")]

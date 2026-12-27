@@ -28,6 +28,7 @@ struct RuntimeState {
     #[cfg(any(target_os = "windows", target_os = "macos"))]
     native_windows: bool,
     next_view: Cell<u64>,
+    edge_layers: crate::renderer::SharedEdgeLayers,
 }
 /// One owner's renderer runtime. Vulkan resources stay in Martensite; this type cannot be sent to a worker.
 ///
@@ -115,6 +116,11 @@ impl Viewport {
             .as_ref()
             .ok_or_else(|| format!("viewport {}: expected a live view", self.id))
     }
+    fn live_mut(&mut self) -> Result<&mut RenderView, String> {
+        let id = self.id;
+        let view = self.render.as_mut();
+        view.ok_or_else(|| format!("viewport {id}: expected a live view"))
+    }
     fn generations(&self) -> [u64; 4] {
         [self.scene, self.camera, self.surface, self.overlay]
     }
@@ -132,19 +138,15 @@ impl Viewport {
             return Ok(false);
         }
         let next = next_generation(self.scene)?;
-        self.render
-            .as_mut()
-            .expect("live view")
-            .set_background(background)?;
+        self.live_mut()?.set_background(background)?;
         self.scene = next;
         self.completed = None;
         Ok(true)
     }
     /// Replace validated presentation inputs; example: `viewport.submit(&scene)?`.
     pub fn submit(&mut self, scene: &ViewportScene) -> Result<(), String> {
-        self.live()?;
         let next = next_generation(self.scene)?;
-        self.render.as_mut().expect("live view").submit(scene)?;
+        self.live_mut()?.submit(scene)?;
         self.scene = next;
         self.completed = None;
         Ok(())
@@ -156,10 +158,7 @@ impl Viewport {
         let next = next_generation(self.camera)?;
         let extent = self.extent;
         self.projection_cache.get_mut().clear();
-        self.render
-            .as_mut()
-            .expect("live view")
-            .camera(camera, extent)?;
+        self.live_mut()?.camera(camera, extent)?;
         self.camera = next;
         self.completed = None;
         Ok(())
@@ -413,7 +412,9 @@ impl Viewport {
         self.projection_cache.get_mut().clear();
         self.completed = None;
         self.render.take();
-        self.target.take();
+        if let Some(target) = self.target.take() {
+            target.retire();
+        }
     }
 }
 impl Drop for Viewport {
@@ -427,6 +428,12 @@ fn next_generation(current: u64) -> Result<u64, String> {
         .ok_or_else(|| format!("viewport generation {current}: expected an incrementable u64"))
 }
 
+#[cfg(test)]
+mod client_graphics_tests;
+#[cfg(test)]
+mod look_tests;
+#[cfg(test)]
+mod point_cloud_tests;
 #[cfg(all(test, target_os = "linux"))]
 mod render_capture_timing_tests;
 #[cfg(test)]
@@ -445,42 +452,14 @@ impl Viewport {
 mod projection;
 mod spatial_projection;
 
+mod look;
 mod sketch_preview;
 
 mod sketch_display;
 
-impl Viewport {
-    /// Replace reference planes without modifying solid geometry; example: `view.set_datum_planes(&planes)?`.
-    pub fn set_datum_planes(
-        &mut self,
-        planes: &[crate::ViewportDatumPlane],
-    ) -> Result<bool, String> {
-        self.update_overlay(|render| render.datum_planes(planes))
-    }
-
-    /// Replace reference work axes without modifying solid geometry; example: `view.set_datum_axes(&axes)?`.
-    pub fn set_datum_axes(&mut self, axes: &[crate::ViewportDatumAxis]) -> Result<bool, String> {
-        self.update_overlay(|render| render.datum_axes(axes))
-    }
-
-    fn update_overlay(
-        &mut self,
-        replace: impl FnOnce(&mut RenderView) -> Result<bool, String>,
-    ) -> Result<bool, String> {
-        self.live()?;
-        self.refresh_extent()?;
-        let next = next_generation(self.overlay)?;
-        if !replace(self.render.as_mut().expect("live view"))? {
-            return Ok(false);
-        }
-        self.overlay = next;
-        self.completed = None;
-        Ok(true)
-    }
-}
-
 pub(crate) mod event_sources;
 mod gui_composition;
+mod overlay_input;
 
 mod gui_outcomes;
 mod webgpu_present;

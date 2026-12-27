@@ -36,17 +36,15 @@ fn section_view_lifecycle_and_property_edits_work() {
     doc.set_model_reference("part.opd").unwrap();
     let base =
         DrawingBaseViewDefinition::new("VIEW:1", BASE_VIEW_FRONT, 1.0, [100., 120.]).unwrap();
-    doc.add_base_view_definition(0, base).unwrap();
+    doc.add_base_view_definition(0, base.clone()).unwrap();
 
     let section = DrawingBaseViewDefinition::new_section(
         "SECTION:1",
-        "VIEW:1",
-        BASE_VIEW_FRONT,
+        &base,
         1.0,
         HIDDEN_LINE_VIEW_STYLE,
         [220., 120.],
         sample_spec("A"),
-        None,
     )
     .unwrap();
     doc.add_base_view_definition(0, section).unwrap();

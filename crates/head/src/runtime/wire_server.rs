@@ -5,11 +5,11 @@
 
 mod events;
 
-use self::events::{ClientOutbox, PickClients, write_event_lines};
+use self::events::{ClientOutbox, OpenClients, PickClients, write_event_lines};
 use super::DesktopRuntime;
 use oblikovati_api::wire::ViewportPickedEvent;
 use oblikovati_viewport::ViewportCapture;
-use oblikovati_workspace::{DocumentFiles, NativeDocumentFiles};
+use oblikovati_workspace::{DocumentFiles, GraphicsOwners, NativeDocumentFiles};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
@@ -67,6 +67,8 @@ pub struct PendingRpc {
     pub request: WireRequest,
     reply: Sender<WireResponse>,
     client: ClientOutbox,
+    /// The number of the connection.
+    connection: u64,
 }
 
 impl PendingRpc {
@@ -80,6 +82,17 @@ pub struct AutomationTcpServer {
     local_addr: SocketAddr,
     rx: Receiver<PendingRpc>,
     pick_clients: RefCell<PickClients>,
+    open_clients: OpenClients,
+    /// The connection that made each group of client graphics.
+    graphics: RefCell<GraphicsOwners<u64>>,
+}
+
+/// What the thread of a client needs to reach the UI frame loop.
+#[derive(Clone)]
+struct ClientDoor {
+    requests: Sender<PendingRpc>,
+    wake: Option<oblikovati_viewport::ViewportWake>,
+    open: OpenClients,
 }
 
 impl AutomationTcpServer {
@@ -104,11 +117,19 @@ impl AutomationTcpServer {
             ));
         }
         let (tx, rx) = mpsc::channel();
-        spawn_accept_thread(listener, tx, wake)?;
+        let open_clients = OpenClients::default();
+        let door = ClientDoor {
+            requests: tx,
+            wake,
+            open: open_clients.clone(),
+        };
+        spawn_accept_thread(listener, door)?;
         Ok(Self {
             local_addr,
             rx,
             pick_clients: RefCell::default(),
+            graphics: RefCell::default(),
+            open_clients,
         })
     }
 
@@ -121,13 +142,29 @@ impl AutomationTcpServer {
         self.pick_clients.borrow_mut().publish(events);
     }
 
-    /// Answer `pending` after the events that its request caused, and remember a pick that it
-    /// started. Example: `server.finish(pending, reply, &desktop.take_viewport_pick_events())`.
+    /// Send `events` to each client with an open connection.
+    /// Example: `server.publish_to_all(&runtime.take_changes())`.
+    pub fn publish_to_all<E: Serialize>(&self, events: &[E]) {
+        self.open_clients.publish(events);
+    }
+
+    /// The client graphics of the connections that closed since the last call (#4389).
+    /// Example: `workspace.forget_client_graphics(&server.take_left_graphics())`.
+    pub fn take_left_graphics(&self) -> GraphicsOwners<u64> {
+        let closed = self.open_clients.take_closed();
+        self.graphics.borrow_mut().take(&closed)
+    }
+
+    /// Answer `pending` after the events that its request caused, and remember the pick or the
+    /// graphics that it made. Example: `server.finish(pending, reply, &desktop.take_viewport_pick_events())`.
     pub fn finish(&self, pending: PendingRpc, reply: WireResponse, events: &[ViewportPickedEvent]) {
         self.publish(events);
         if reply.error.is_none() {
             let mut clients = self.pick_clients.borrow_mut();
             clients.note_request(&pending.request, &pending.client);
+            let WireRequest { method, params, .. } = &pending.request;
+            let mut graphics = self.graphics.borrow_mut();
+            graphics.note(pending.connection, method, params);
         }
         pending.respond(reply);
     }
@@ -142,37 +179,24 @@ impl AutomationTcpServer {
     }
 }
 
-fn spawn_accept_thread(
-    listener: TcpListener,
-    tx: Sender<PendingRpc>,
-    wake: Option<oblikovati_viewport::ViewportWake>,
-) -> Result<(), String> {
+fn spawn_accept_thread(listener: TcpListener, door: ClientDoor) -> Result<(), String> {
     thread::Builder::new()
         .name("obk-wire-accept".into())
-        .spawn(move || accept_loop(listener, tx, wake))
+        .spawn(move || accept_loop(listener, door))
         .map_err(|e| format!("automation listen: spawn accept thread: {e}"))?;
     Ok(())
 }
 
-fn accept_loop(
-    listener: TcpListener,
-    tx: Sender<PendingRpc>,
-    wake: Option<oblikovati_viewport::ViewportWake>,
-) {
+fn accept_loop(listener: TcpListener, door: ClientDoor) {
     for stream in listener.incoming().flatten() {
-        let client_tx = tx.clone();
-        let client_wake = wake.clone();
+        let door = door.clone();
         let _ = thread::Builder::new()
             .name("obk-wire-client".into())
-            .spawn(move || serve_tcp_client(stream, client_tx, client_wake));
+            .spawn(move || serve_tcp_client(stream, &door));
     }
 }
 
-fn serve_tcp_client(
-    stream: TcpStream,
-    tx: Sender<PendingRpc>,
-    wake: Option<oblikovati_viewport::ViewportWake>,
-) {
+fn serve_tcp_client(stream: TcpStream, door: &ClientDoor) {
     let Ok(client) = stream
         .try_clone()
         .map_err(|e| e.to_string())
@@ -180,47 +204,42 @@ fn serve_tcp_client(
     else {
         return;
     };
+    let open = door.open.join(client.clone());
     for line in BufReader::new(stream).lines().map_while(Result::ok) {
         let trimmed = line.trim();
         if trimmed.is_empty() {
             continue;
         }
-        let response = decode_and_forward(trimmed, &tx, &client, wake.as_ref());
+        let response = decode_and_forward(trimmed, door, (&client, open.number));
         if client.send(&response).is_err() {
             break;
         }
     }
 }
 
-fn decode_and_forward(
-    trimmed: &str,
-    tx: &Sender<PendingRpc>,
-    client: &ClientOutbox,
-    wake: Option<&oblikovati_viewport::ViewportWake>,
-) -> WireResponse {
+/// The output lines and the number of one client.
+type Connection<'a> = (&'a ClientOutbox, u64);
+
+fn decode_and_forward(trimmed: &str, door: &ClientDoor, client: Connection<'_>) -> WireResponse {
     match serde_json::from_str::<WireRequest>(trimmed) {
-        Ok(request) => forward_to_ui(request, tx, client, wake),
+        Ok(request) => forward_to_ui(request, door, client),
         Err(err) => WireResponse::err(0, format!("wire decode: {err}")),
     }
 }
 
-fn forward_to_ui(
-    request: WireRequest,
-    tx: &Sender<PendingRpc>,
-    client: &ClientOutbox,
-    wake: Option<&oblikovati_viewport::ViewportWake>,
-) -> WireResponse {
+fn forward_to_ui(request: WireRequest, door: &ClientDoor, client: Connection<'_>) -> WireResponse {
     let id = request.id;
     let (reply_tx, reply_rx) = mpsc::channel();
     let pending = PendingRpc {
         request,
         reply: reply_tx,
-        client: client.clone(),
+        client: client.0.clone(),
+        connection: client.1,
     };
-    if tx.send(pending).is_err() {
+    if door.requests.send(pending).is_err() {
         return WireResponse::err(id, "desktop runtime closed");
     }
-    if let Some(signal) = wake {
+    if let Some(signal) = &door.wake {
         let _ = signal.wake();
     }
     reply_rx
@@ -263,6 +282,7 @@ pub fn serve_reader_writer<F: DocumentFiles, R: BufRead, W: Write>(
             continue;
         }
         let response = dispatch_json_line(desktop, trimmed, capture);
+        desktop.save_changed_options();
         write_response_line(&mut writer, &response)?;
         write_event_lines(&mut writer, &desktop.take_viewport_pick_events())?;
         if desktop.exit_requested() {

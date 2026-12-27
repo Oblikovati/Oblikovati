@@ -13,8 +13,11 @@ pub struct TestContext {
 /// Create one guarded test context; example: `let context = test_context::create()`.
 pub fn create() -> TestContext {
     let lease = acquire();
+    let mut context = imgui::Context::create();
+    // Dear ImGui writes imgui.ini into the source tree by default; one got into git (#4432).
+    context.set_ini_filename(None);
     TestContext {
-        context: imgui::Context::create(),
+        context,
         _lease: lease,
     }
 }

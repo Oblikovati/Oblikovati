@@ -76,14 +76,12 @@ fn tx_abort(ws: &mut WorkspaceState) -> Result<Vec<u8>, Error> {
 }
 
 fn tx_undo(ws: &mut WorkspaceState) -> Result<Vec<u8>, Error> {
-    let id = active_id(ws)?;
-    ws.undo(id).map_err(|e| Error(e.to_string()))?;
+    ws.undo_step().map_err(|e| Error(e.to_string()))?;
     ok_reply()
 }
 
 fn tx_redo(ws: &mut WorkspaceState) -> Result<Vec<u8>, Error> {
-    let id = active_id(ws)?;
-    ws.redo(id).map_err(|e| Error(e.to_string()))?;
+    ws.redo_step().map_err(|e| Error(e.to_string()))?;
     ok_reply()
 }
 
@@ -91,18 +89,17 @@ fn tx_state(ws: &WorkspaceState) -> Result<Vec<u8>, Error> {
     let doc = ws
         .active_document()
         .ok_or_else(|| Error("transaction.state: no active document".into()))?;
+    let steps = [ws.next_level_undo(), ws.next_level_redo()];
+    let [undo_step, redo_step] = steps.map(|step| step.map(|step| step.label.clone()));
+    let last_name = |labels: &[HistoryLabel]| labels.last().map(|label| label.name.clone());
     encode_wire_reply(&UndoState {
-        can_undo: doc.can_undo(),
-        can_redo: doc.can_redo(),
-        next_undo: doc
-            .undo_labels()
-            .last()
-            .map(|l| l.name.clone())
+        can_undo: undo_step.is_some() || doc.can_undo(),
+        can_redo: redo_step.is_some() || doc.can_redo(),
+        next_undo: undo_step
+            .or_else(|| last_name(doc.undo_labels()))
             .unwrap_or_default(),
-        next_redo: doc
-            .redo_labels()
-            .last()
-            .map(|l| l.name.clone())
+        next_redo: redo_step
+            .or_else(|| last_name(doc.redo_labels()))
             .unwrap_or_default(),
     })
 }

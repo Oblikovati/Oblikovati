@@ -29,36 +29,26 @@ fn add_edit_and_remove_overlay_round_trip() {
     assert_eq!(ov.layer, DrawingOverlayLayer::AsOverlay);
     assert_eq!(ov.rendered_label(), "");
 
-    doc.edit_view_overlay(
-        0,
-        "VIEW:1",
-        &name,
-        DrawingOverlayEdit {
-            tangent_edges: Some(true),
-            foreshortened: Some(true),
-            layer: Some(DrawingOverlayLayer::AsParts),
-            show_label: Some(true),
-            ..Default::default()
-        },
-    )
-    .unwrap();
+    let changed = DrawingOverlaySpec {
+        tangent_edges: true,
+        foreshortened: true,
+        layer: DrawingOverlayLayer::AsParts,
+        show_label: true,
+        ..doc.sheets()[0].views[0].overlays[0].clone()
+    };
+    doc.replace_view_overlay(0, "VIEW:1", changed).unwrap();
     let ov = &doc.sheets()[0].views[0].overlays[0];
     assert!(ov.tangent_edges);
     assert!(ov.foreshortened);
     assert_eq!(ov.layer, DrawingOverlayLayer::AsParts);
     assert_eq!(ov.rendered_label(), "[Primary]");
 
-    doc.edit_view_overlay(
-        0,
-        "VIEW:1",
-        &name,
-        DrawingOverlayEdit {
-            tangent_edges: Some(false),
-            show_label: Some(false),
-            ..Default::default()
-        },
-    )
-    .unwrap();
+    let changed = DrawingOverlaySpec {
+        tangent_edges: false,
+        show_label: false,
+        ..doc.sheets()[0].views[0].overlays[0].clone()
+    };
+    doc.replace_view_overlay(0, "VIEW:1", changed).unwrap();
     let ov = &doc.sheets()[0].views[0].overlays[0];
     assert!(!ov.tangent_edges);
     assert!(!ov.foreshortened);

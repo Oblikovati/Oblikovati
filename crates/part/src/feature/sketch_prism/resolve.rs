@@ -16,10 +16,35 @@ pub struct ResolvedSketchPrism<'a> {
     pub selection: &'a SketchPrismSelection,
     pub additional_outputs: &'a [SketchPrismOutput],
     pub displacement: [f64; 3],
+    /// The taper on the side that the displacement goes to.
     pub taper_radians: f64,
-    pub symmetric: bool,
+    /// The taper on the side behind the profile; only a two-sided sweep reads it.
+    pub second_taper_radians: f64,
+    /// The distance from `sweep_start` to the profile, for a tapered sweep with two sides.
+    pub neutral: Option<f64>,
     pub flip_side_to_cut: bool,
     pub thin_feature: Option<ResolvedThinFeature>,
+}
+impl<'a> ResolvedSketchPrism<'a> {
+    /// The same inputs with one profile and one side; the caller sets the sweep.
+    pub(crate) fn one_side(
+        &self,
+        selection: &'a SketchPrismSelection,
+        taper_radians: f64,
+    ) -> ResolvedSketchPrism<'a> {
+        ResolvedSketchPrism {
+            sketch: ResolvedDocumentSketch { ..self.sketch },
+            sweep_start: self.sweep_start,
+            selection,
+            additional_outputs: &[],
+            displacement: self.displacement,
+            taper_radians,
+            second_taper_radians: 0.,
+            neutral: None,
+            flip_side_to_cut: false,
+            thin_feature: self.thin_feature,
+        }
+    }
 }
 impl SketchPrismDefinition {
     /// Require current converged geometry, placement, and finite length inputs without side effects.
@@ -79,18 +104,8 @@ impl SketchPrismDefinition {
         let sketch = snapshot
             .require_converged_sketch_with_datums(self.sketch, datums)
             .map_err(|cause| self.decline(SketchPrismCause::Placement(cause)))?;
-        let taper_radians = self
-            .taper
-            .map(|source| source.resolve(&snapshot.parameters))
-            .transpose()
-            .map_err(|cause| self.decline(SketchPrismCause::Definition(cause.to_string())))?
-            .unwrap_or_default();
-        validation::require_taper_angle(taper_radians).map_err(|cause| self.decline(cause))?;
-        let thin_feature = self
-            .thin_feature
-            .map(|spec| spec.resolve(&snapshot.parameters))
-            .transpose()
-            .map_err(|cause| self.decline(SketchPrismCause::Definition(cause)))?;
+        let [taper_radians, second_taper_radians] = self.taper_angles(snapshot)?;
+        let thin_feature = self.resolve_thin_feature(snapshot)?;
         let sweep_start = sketch.plane;
         Ok(ResolvedSketchPrism {
             sketch,
@@ -99,7 +114,8 @@ impl SketchPrismDefinition {
             additional_outputs: &self.additional_outputs,
             displacement: [0., 0., 1.],
             taper_radians,
-            symmetric: false,
+            second_taper_radians,
+            neutral: None,
             flip_side_to_cut: self.flip_side_to_cut,
             thin_feature,
         })
@@ -112,7 +128,7 @@ impl SketchPrismDefinition {
         target_span: impl FnMut(SketchPlane, ThroughAllDirection) -> Result<(f64, f64), String>,
     ) -> Result<ResolvedSketchPrism<'a>, SketchPrismError> {
         let mut displacement = self.resolve_displacement(snapshot)?;
-        let (offset, depth) = self.resolve_span(
+        let ([offset, depth], profile) = self.resolve_span(
             snapshot,
             sketch.plane,
             resolver,
@@ -121,36 +137,32 @@ impl SketchPrismDefinition {
         )?;
         displacement[2] = depth;
         let sweep_start = self.sweep_start(sketch.plane, offset)?;
-        let taper_radians = self
-            .taper
-            .map(|source| source.resolve(&snapshot.parameters))
-            .transpose()
-            .map_err(|cause| self.decline(SketchPrismCause::Definition(cause.to_string())))?
-            .unwrap_or_default();
-        validation::require_taper_angle(taper_radians).map_err(|cause| self.decline(cause))?;
-        let symmetric = self.direction == SketchPrismDirection::Symmetric
-            && self.second_depth.is_none()
-            && matches!(
-                self.extent,
-                None | Some(SketchPrismExtent::DistanceFromPlane { .. })
-            );
-        let thin_feature = self
-            .thin_feature
-            .map(|spec| spec.resolve(&snapshot.parameters))
-            .transpose()
-            .map_err(|cause| self.decline(SketchPrismCause::Definition(cause)))?;
+        let tapers = self.swept_tapers(self.taper_angles(snapshot)?);
+        let thin_feature = self.resolve_thin_feature(snapshot)?;
         Ok(ResolvedSketchPrism {
             sketch,
             sweep_start,
             selection: &self.selection,
             additional_outputs: &self.additional_outputs,
             displacement,
-            taper_radians,
-            symmetric,
+            taper_radians: tapers[0],
+            second_taper_radians: tapers[1],
+            neutral: tapers::neutral_distance(profile, depth, tapers),
             flip_side_to_cut: self.flip_side_to_cut,
             thin_feature,
         })
     }
+    fn resolve_thin_feature(
+        &self,
+        snapshot: &DocumentSnapshot,
+    ) -> Result<Option<ResolvedThinFeature>, SketchPrismError> {
+        self.thin_feature
+            .map(|spec| spec.resolve(&snapshot.parameters))
+            .transpose()
+            .map_err(|cause| self.decline(SketchPrismCause::Definition(cause)))
+    }
+    /// The start and the length of the sweep from the sketch plane, and the distance from that start
+    /// to the plane of the profile.
     fn resolve_span(
         &self,
         snapshot: &DocumentSnapshot,
@@ -158,13 +170,14 @@ impl SketchPrismDefinition {
         resolver: &impl WorkPlaneResolver,
         mut target: impl FnMut(SketchPlane, ThroughAllDirection) -> Result<(f64, f64), String>,
         depth: f64,
-    ) -> Result<(f64, f64), SketchPrismError> {
+    ) -> Result<([f64; 2], f64), SketchPrismError> {
+        let from_sketch = |(offset, span): (f64, f64)| ([offset, span], -offset);
         let start = match &self.extent {
             Some(SketchPrismExtent::DistanceFromPlane { from }) => {
                 extent::plane_offset(plane, from, resolver).map_err(|cause| self.decline(cause))?
             }
             Some(SketchPrismExtent::Directional { first, second }) => {
-                return self.resolve_directional_planar_span(
+                let span = self.resolve_directional_planar_span(
                     snapshot,
                     plane,
                     resolver,
@@ -172,18 +185,18 @@ impl SketchPrismDefinition {
                     first,
                     second.as_ref(),
                 );
+                return span.map(from_sketch);
             }
             Some(extent) => {
-                return extent
-                    .span(plane, resolver, target)
-                    .map_err(|cause| self.decline(cause));
+                let span = extent.span(plane, resolver, target);
+                return span.map(from_sketch).map_err(|cause| self.decline(cause));
             }
             None => 0.,
         };
         self.validate_normal_source(depth)
             .map_err(|cause| self.decline(cause))?;
         let (offset, span) = self.normal_span(snapshot, depth)?;
-        Ok((start + offset, span))
+        Ok(([start + offset, span], -offset))
     }
     fn resolve_directional_planar_span(
         &self,
@@ -386,6 +399,7 @@ impl SketchPrismDefinition {
             .chain(self.thin_feature.and_then(|spec| spec.thickness2))
             .filter_map(DatumLength::parameter)
             .chain(self.taper.and_then(DatumAngle::parameter_id))
+            .chain(self.second_taper.and_then(DatumAngle::parameter_id))
             .map(FeatureReadKey::Parameter)
     }
 }

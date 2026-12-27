@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Typed wire create, redefine, list, scalar, and edit handlers for all 7 WorkPlane constructors.
 
+use super::linked;
 use super::wire_add::{parse_plane_def, redefined};
 use crate::{
     document::PartDocument,
@@ -10,7 +11,10 @@ use crate::{
         part::PartFeatureDefinition,
         work_geometry::{DatumAngle, WorkPlaneLineAngle},
     },
-    features::wire_helpers::{scalar, wire_err},
+    features::{
+        wire_helpers::{scalar, wire_err},
+        wire_index::WorkList,
+    },
 };
 use oblikovati_api::{
     types::{
@@ -41,7 +45,7 @@ pub(crate) fn create(
     }
     let evaluated = eval.evaluate(doc)?;
     Ok(CreateWorkPlaneResult {
-        index: id.0 as i64,
+        index: WorkList::Planes.index_of(doc, id)?,
         ref_: format!("plane/{}", id.0),
         name,
         healthy: evaluated.datum_plane(id).is_ok(),
@@ -54,7 +58,7 @@ pub(crate) fn redefine(
     eval: &mut PartEvaluationService,
     req: &RedefineWorkPlaneArgs,
 ) -> Result<RedefineWorkPlaneResult, DomainError> {
-    let id = FeatureId(req.index as u64);
+    let id = WorkList::Planes.feature_at(doc, req.index)?;
     let current = doc
         .features()
         .get(id)
@@ -75,7 +79,7 @@ pub(crate) fn flip_normal(
     eval: &mut PartEvaluationService,
     req: &FlipWorkPlaneArgs,
 ) -> Result<FlipWorkPlaneResult, DomainError> {
-    let id = FeatureId(req.index as u64);
+    let id = WorkList::Planes.feature_at(doc, req.index)?;
     doc.flip_work_plane_normal(id)?;
     let evaluated = eval.evaluate(doc)?;
     Ok(FlipWorkPlaneResult {
@@ -165,6 +169,7 @@ fn plane_info(
         .get(id)
         .map_err(|e| wire_err("workPlane", e))?;
     Ok(WorkPlaneInfo {
+        index: WorkList::Planes.index_of(doc, id)?,
         visible: feat.is_visible(),
         ..build_plane_info(id, feat.name(), feat.definition(), eval)
     })
@@ -178,14 +183,13 @@ fn build_plane_info(
 ) -> WorkPlaneInfo {
     let (origin, normal, healthy, reason) = plane_eval_fields(eval, id);
     WorkPlaneInfo {
-        index: id.0 as i64,
         name: name.into(),
         ref_: format!("plane/{}", id.0),
         origin,
         normal,
         healthy,
         reason,
-        kind: plane_wire_kind(def).into(),
+        kind: plane_wire_kind(def),
         ..WorkPlaneInfo::default()
     }
 }
@@ -205,15 +209,17 @@ fn plane_eval_fields(
     }
 }
 
-fn plane_wire_kind(def: &PartFeatureDefinition) -> &'static str {
-    match def {
-        PartFeatureDefinition::Fixed(_) => WORK_PLANE_FIXED.0.as_ref(),
-        PartFeatureDefinition::ParallelThroughPoint(_) => WORK_PLANE_PLANE_AND_POINT.0.as_ref(),
-        PartFeatureDefinition::ThroughThreePoints(_) => WORK_PLANE_THREE_POINTS.0.as_ref(),
-        PartFeatureDefinition::LineThroughPoint(_) => WORK_PLANE_LINE_AND_POINT.0.as_ref(),
-        PartFeatureDefinition::NormalToAxis(_) => WORK_PLANE_NORMAL_TO_CURVE.0.as_ref(),
-        PartFeatureDefinition::AtAngleAboutAxis(_) => WORK_PLANE_LINE_PLANE_ANGLE.0.as_ref(),
-        PartFeatureDefinition::ThroughTwoAxes(_) => WORK_PLANE_TWO_LINES.0.as_ref(),
-        _ => WORK_PLANE_OFFSET.0.as_ref(),
-    }
+fn plane_wire_kind(def: &PartFeatureDefinition) -> String {
+    let kind = match def {
+        PartFeatureDefinition::WorkPlaneExtended(_) => return linked::described(def).0,
+        PartFeatureDefinition::Fixed(_) => WORK_PLANE_FIXED.0,
+        PartFeatureDefinition::ParallelThroughPoint(_) => WORK_PLANE_PLANE_AND_POINT.0,
+        PartFeatureDefinition::ThroughThreePoints(_) => WORK_PLANE_THREE_POINTS.0,
+        PartFeatureDefinition::LineThroughPoint(_) => WORK_PLANE_LINE_AND_POINT.0,
+        PartFeatureDefinition::NormalToAxis(_) => WORK_PLANE_NORMAL_TO_CURVE.0,
+        PartFeatureDefinition::AtAngleAboutAxis(_) => WORK_PLANE_LINE_PLANE_ANGLE.0,
+        PartFeatureDefinition::ThroughTwoAxes(_) => WORK_PLANE_TWO_LINES.0,
+        _ => WORK_PLANE_OFFSET.0,
+    };
+    kind.into_owned()
 }

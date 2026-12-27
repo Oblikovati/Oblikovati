@@ -91,7 +91,7 @@ fn when_mirror_four_features_yz(world: &mut BddWorld) {
     "the model reports healthy and the volume change equals the original features' change on the other side"
 )]
 fn then_model_healthy_and_volume_change_matches(world: &mut BddWorld) {
-    assert_model_healthy(world);
+    assert_model_healthy(&world.client().expect("wire client"));
     assert_body_valid(world, 0);
     assert_mirror_doubled_the_change(world);
 }

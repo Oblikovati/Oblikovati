@@ -3,13 +3,14 @@
 #![cfg(windows)]
 #![allow(unsafe_code)]
 
-use crate::render::{PixelFormat, render_reader};
+use crate::render::{PixelFormat, scale_picture};
+use oblikovati_storage::{SavedPicture, extract_preview_picture_reader};
 use std::{
     ffi::c_void,
     io::{self, BufReader, Read},
     panic::{AssertUnwindSafe, catch_unwind},
     sync::{
-        Mutex,
+        Mutex, MutexGuard,
         atomic::{AtomicUsize, Ordering},
     },
 };
@@ -47,12 +48,13 @@ where
     catch_unwind(AssertUnwindSafe(f)).unwrap_or_else(|_| Err(E_FAIL.into()))
 }
 
-struct ComStreamReader {
-    stream: IStream,
+/// Reads a stream of the caller. It stays on the thread that supplied the stream.
+struct ComStreamReader<'a> {
+    stream: &'a IStream,
     total_read: usize,
 }
 
-impl Read for ComStreamReader {
+impl Read for ComStreamReader<'_> {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         if self.total_read >= MAX_STREAM_READ || buf.is_empty() {
             return Ok(0);
@@ -78,16 +80,30 @@ impl Read for ComStreamReader {
     }
 }
 
+/// What `Initialize` found in the document.
+enum DocumentPreview {
+    Unread,
+    Absent,
+    Picture(SavedPicture),
+}
+
+/// The provider keeps the picture and not the stream: a stream is valid only in the apartment that
+/// supplied it, but each thread can use the picture.
 #[implement(IInitializeWithStream, IThumbnailProvider)]
 struct OblikovatiThumbnailProvider {
-    stream: Mutex<Option<IStream>>,
+    preview: Mutex<DocumentPreview>,
 }
+
+const _: () = {
+    const fn for_each_thread<T: Send + Sync>() {}
+    for_each_thread::<OblikovatiThumbnailProvider>();
+};
 
 impl OblikovatiThumbnailProvider {
     fn new() -> Self {
         LIVE_OBJECTS.fetch_add(1, Ordering::SeqCst);
         Self {
-            stream: Mutex::new(None),
+            preview: Mutex::new(DocumentPreview::Unread),
         }
     }
 
@@ -95,12 +111,14 @@ impl OblikovatiThumbnailProvider {
         let Some(stream) = pstream.as_ref() else {
             return Err(E_INVALIDARG.into());
         };
-        let mut guard = self
-            .stream
-            .lock()
-            .map_err(|_| windows_core::Error::from(E_FAIL))?;
-        *guard = Some(stream.clone());
+        let found = read_preview(stream)?;
+        *self.lock_preview()? = found.map_or(DocumentPreview::Absent, DocumentPreview::Picture);
         Ok(())
+    }
+
+    fn lock_preview(&self) -> windows_core::Result<MutexGuard<'_, DocumentPreview>> {
+        let preview = self.preview.lock();
+        preview.map_err(|_| windows_core::Error::from(E_FAIL))
     }
 
     fn render_thumbnail(
@@ -113,7 +131,7 @@ impl OblikovatiThumbnailProvider {
         if phbmp.is_null() || pdwalpha.is_null() {
             return Err(E_INVALIDARG.into());
         }
-        let hbmp = self.render_stream_dib(cx)?;
+        let hbmp = self.render_preview_dib(cx)?;
         unsafe {
             *phbmp = hbmp;
             *pdwalpha = WTSAT_ARGB;
@@ -121,30 +139,28 @@ impl OblikovatiThumbnailProvider {
         Ok(())
     }
 
-    fn render_stream_dib(&self, cx: u32) -> windows_core::Result<HBITMAP> {
-        let reader = BufReader::new(ComStreamReader {
-            stream: self.rewound_stream()?,
-            total_read: 0,
-        });
-        let thumb = match render_reader(reader, cx.clamp(1, 2048), PixelFormat::TopDownBgra8) {
-            Ok(Some(t)) => t,
-            Ok(None) => return Err(WTS_E_FAILEDEXTRACTION.into()),
-            Err(_) => return Err(E_FAIL.into()),
+    fn render_preview_dib(&self, cx: u32) -> windows_core::Result<HBITMAP> {
+        let preview = self.lock_preview()?;
+        let picture = match &*preview {
+            DocumentPreview::Picture(picture) => picture,
+            DocumentPreview::Absent => return Err(WTS_E_FAILEDEXTRACTION.into()),
+            DocumentPreview::Unread => return Err(E_FAIL.into()),
         };
+        let thumb = scale_picture(picture, cx.clamp(1, 2048), PixelFormat::TopDownBgra8)
+            .map_err(|_| windows_core::Error::from(E_FAIL))?;
         create_top_down_dib(thumb.width, thumb.height, &thumb.pixels)
     }
+}
 
-    fn rewound_stream(&self) -> windows_core::Result<IStream> {
-        let stream = self
-            .stream
-            .lock()
-            .map_err(|_| windows_core::Error::from(E_FAIL))?
-            .clone()
-            .ok_or_else(|| windows_core::Error::from(E_FAIL))?;
-        unsafe { stream.Seek(0, STREAM_SEEK_SET, None) }
-            .map_err(|_| windows_core::Error::from(E_FAIL))?;
-        Ok(stream)
-    }
+/// Read the stream from its start until the preview picture.
+fn read_preview(stream: &IStream) -> windows_core::Result<Option<SavedPicture>> {
+    let failed = || windows_core::Error::from(E_FAIL);
+    unsafe { stream.Seek(0, STREAM_SEEK_SET, None) }.map_err(|_| failed())?;
+    let reader = BufReader::new(ComStreamReader {
+        stream,
+        total_read: 0,
+    });
+    extract_preview_picture_reader(reader).map_err(|_| failed())
 }
 
 fn zero_thumbnail_outputs(phbmp: *mut HBITMAP, pdwalpha: *mut WTS_ALPHATYPE) {
@@ -294,7 +310,9 @@ pub extern "system" fn DllCanUnloadNow() -> HRESULT {
 #[cfg(all(test, windows))]
 mod tests {
     use super::*;
-    use windows::Win32::{Graphics::Gdi::DeleteObject, UI::Shell::SHCreateMemStream};
+    use windows::Win32::{
+        Graphics::Gdi::DeleteObject, System::Com::IAgileObject, UI::Shell::SHCreateMemStream,
+    };
 
     fn create_factory() -> IClassFactory {
         let mut raw: *mut c_void = std::ptr::null_mut();
@@ -324,10 +342,18 @@ mod tests {
         assert_eq!(DllCanUnloadNow(), S_FALSE);
 
         let (init, provider) = create_provider(&factory);
+        // No apartment owns the provider, thus COM can call it from each thread.
+        assert!(init.cast::<IAgileObject>().is_ok());
         let stream = mem_stream(&bytes);
-        // Leave the stream at a non-zero offset to verify GetThumbnail rewinds to 0.
+        // Leave the stream at a non-zero offset to verify that Initialize rewinds to 0.
         unsafe { stream.Seek(16, STREAM_SEEK_SET, None) }.unwrap();
         unsafe { init.Initialize(&stream, 0) }.unwrap();
+        // The provider has the picture, thus it does not read the changed stream again.
+        let other = vec![b' '; bytes.len()];
+        unsafe { stream.Seek(0, STREAM_SEEK_SET, None) }.unwrap();
+        let length = u32::try_from(other.len()).unwrap();
+        unsafe { stream.Write(other.as_ptr().cast(), length, None) }.unwrap();
+        drop(stream);
 
         let mut hbmp = HBITMAP::default();
         let mut alpha = WTSAT_UNKNOWN;

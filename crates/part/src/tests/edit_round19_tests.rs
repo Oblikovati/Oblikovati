@@ -146,7 +146,7 @@ fn solid_loft_doc() -> (PartDocument, PartEvaluationService, FeatureId) {
     let s1 = circle_section(&mut doc, "S1", 0.0, 10, 2.0);
     let s2 = circle_section(&mut doc, "S2", 4.0, 20, 1.0);
     let recipe = SketchLoftRecipe {
-        sections: [s1, s2],
+        sections: [s1, s2].into(),
         output: SketchLoftOutput::Solid,
         center_line: None,
         placed: None,

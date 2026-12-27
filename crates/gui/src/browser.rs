@@ -5,6 +5,7 @@ pub(crate) mod browser_drawing_sheet;
 pub(crate) mod drawing_tree;
 use crate::accessible_controls::AccessibleControls;
 use crate::application::workspace_layout::browser_view::BrowserView;
+use crate::declarative::{drawing_table_rows::DrawingTableRow, drawing_view_rows::DrawingViewRows};
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::{MouseButton, StyleColor, Ui};
 use oblikovati_foundation::DocumentSketchId;
@@ -44,6 +45,19 @@ pub(crate) fn browser_contents(
     browser_origin::follow_keys(ui, view, actions, state);
     view.follow_relationships();
     let _document = ui.push_id(format!("document-{:?}", state.document));
+    crate::declarative::browser_edited_in::inside_assemblies(ui, &browser.edited_in, || {
+        document_rows(ui, state, browser, view, actions);
+    });
+}
+
+/// The rows of the document in front.
+fn document_rows(
+    ui: &Ui,
+    state: &GuiCommandState,
+    browser: &GuiModelBrowser,
+    view: &mut BrowserView,
+    actions: &mut Vec<GuiShellAction>,
+) {
     crate::application::model_browser::browser_root::root_row(ui, state, browser, view, actions);
     if let Some(query) = view.query().map(str::to_owned) {
         crate::application::workspace_layout::browser_view::search_results(
@@ -74,6 +88,7 @@ struct BrowserTree<'a> {
 }
 impl BrowserTree<'_> {
     fn draw(&self, view: &mut BrowserView, actions: &mut Vec<GuiShellAction>) {
+        self.edited_representations(view, actions);
         match self.browser.kind {
             GuiBrowserKind::Part => self.modeling("End of Part", view, actions),
             GuiBrowserKind::SheetMetal => self.folded_model(view, actions),
@@ -97,14 +112,9 @@ impl BrowserTree<'_> {
         view: &mut BrowserView,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        crate::declarative::browser_representations::RepresentationRows {
-            ui: self.ui,
-            state: self.state,
-            expansion: self.expansion,
-            views_open: view.design_view_expansion(),
-            name: &mut view.representation_name,
+        if self.browser.edited_in.is_empty() {
+            self.representations(view, actions);
         }
-        .draw(self.browser, actions);
         self.bodies(view, actions);
         for (title, bodies) in [
             ("Surface Bodies", &self.browser.surface_bodies),
@@ -122,15 +132,29 @@ impl BrowserTree<'_> {
         self.parameters();
         self.sketches(view, actions);
         self.features(view, actions);
-        crate::declarative::browser_components::ComponentRows {
-            ui: self.ui,
-            state: self.state,
-            browser: self.browser,
-            expansion: self.expansion,
-        }
-        .draw(&self.browser.occurrences, actions);
+        self.scans(actions);
+        self.components(view).components_and_patterns(actions);
         if self.browser.has_origin {
             browser_art::rollback_marker(self.ui, end_marker);
+        }
+    }
+    fn representations(&self, view: &mut BrowserView, actions: &mut Vec<GuiShellAction>) {
+        crate::declarative::browser_representations::RepresentationRows {
+            ui: self.ui,
+            state: self.state,
+            expansion: self.expansion,
+            views_open: view.design_view_expansion(),
+            name: &mut view.representation_name,
+        }
+        .draw(self.browser, actions);
+    }
+    /// A component that is edited in its assembly keeps the one branch of its row in the assembly.
+    fn edited_representations(&self, view: &mut BrowserView, actions: &mut Vec<GuiShellAction>) {
+        let kind = self.browser.kind;
+        let is_part = matches!(kind, GuiBrowserKind::Part | GuiBrowserKind::SheetMetal);
+        let shows = is_part && !self.browser.edited_in.is_empty();
+        if shows && let Some(_branch) = self.branch("Representations", true) {
+            self.representations(view, actions);
         }
     }
     fn folded_model(&self, view: &mut BrowserView, actions: &mut Vec<GuiShellAction>) {
@@ -148,22 +172,34 @@ impl BrowserTree<'_> {
         let reps_token = reps_node.push();
         crate::accessibility::record_tree_item(self.ui, "Representations", true);
         if let Some(_reps) = reps_token {
-            self.ui.text_disabled("Model State: Primary");
-            self.ui.text_disabled("View: Default");
-            self.ui.text_disabled("Position");
+            self.ui.muted_text("Model State: Primary");
+            self.ui.muted_text("View: Default");
+            self.ui.muted_text("Position");
         }
         if let Some(_rels) = self.branch("Relationships", true) {
-            for rel in &self.browser.assembly_relationships {
-                self.ui.bullet_text(rel);
-            }
+            let rows = &self.browser.assembly_relationships;
+            self.components(view).relationships(rows, actions);
         }
         self.modeling("End of Assembly", view, actions);
+    }
+    fn components<'v>(
+        &'v self,
+        view: &'v BrowserView,
+    ) -> crate::declarative::browser_components::ComponentRows<'v> {
+        crate::declarative::browser_components::ComponentRows {
+            ui: self.ui,
+            state: self.state,
+            browser: self.browser,
+            expansion: self.expansion,
+            icons: view.icons.as_ref(),
+        }
     }
     fn drawing(&self, view: &mut BrowserView, actions: &mut Vec<GuiShellAction>) {
         let drawing = self
             .state
             .document
             .and_then(|id| self.state.drawing_documents.get(&id));
+        view.follow_sheet_selection(self.state.selected_sheet_view.as_deref());
         for (branch, (label, rows)) in drawing_tree::drawing_tree(drawing).iter().enumerate() {
             let token = browser_drawing_sheet::sheet_branch_node(
                 self.ui,
@@ -182,32 +218,43 @@ impl BrowserTree<'_> {
             let guide_top = self.ui.cursor_screen_pos()[1];
             for (row, name) in rows.iter().enumerate() {
                 let raw_name = name.split(" (").next().unwrap_or(name);
-                let selected = view.selected_row == Some((branch, row))
-                    || (branch > 0 && view.selected_drawing_view.as_deref() == Some(raw_name));
-                let children = drawing_tree::projected_children(drawing, branch, name);
+                let selected = view.selected_row == Some((branch, row));
+                if let Some((sheet, shown)) = drawing_tree::view_at_row(drawing, branch, raw_name) {
+                    let rows = DrawingViewRows {
+                        ui: self.ui,
+                        sheet,
+                        drawing: self.state.document,
+                        expansion: self.expansion,
+                    };
+                    rows.show((shown, name), view, actions);
+                    continue;
+                }
+                if let Some(table) = drawing_tree::table_at_row(drawing, branch, name) {
+                    let row = DrawingTableRow {
+                        ui: self.ui,
+                        drawing: self.state.document,
+                        selected: self.state.sheet_tool.table.as_ref(),
+                        table,
+                    };
+                    row.show(name, view, actions);
+                    continue;
+                }
                 let chosen = if name == drawing_tree::SHEET_TITLE_BLOCK {
                     drawing_tree::title_block_row(self.ui, self.expansion, selected, view)
-                } else if !children.is_empty() {
-                    drawing_tree::nested_view_row(
-                        self.ui,
-                        drawing,
-                        self.state.document,
-                        self.expansion,
-                        selected,
-                        (branch, row),
-                        name,
-                        &children,
-                        view,
-                        actions,
-                    )
                 } else {
                     let clicked = self
                         .ui
                         .choice_row_config(format!("     {name}###draw-row-{branch}-{row}"))
                         .selected(selected)
                         .build();
-                    crate::accessibility::record_tree_item(self.ui, raw_name, true);
+                    let role = crate::GuiAccessibleRole::TreeItem;
+                    let chosen = Some(selected);
+                    crate::accessibility::record_last_item_checked(
+                        self.ui, role, raw_name, true, chosen,
+                    );
+                    let shown = (drawing, self.state.document);
                     let min = self.ui.item_rect_min();
+                    drawing_tree::use_sheet_format(self.ui, shown, (branch, row), actions);
                     browser_art::prefix(
                         self.ui,
                         view,
@@ -217,8 +264,9 @@ impl BrowserTree<'_> {
                     clicked
                 };
                 if chosen {
+                    view.selected_drawing_view = None;
+                    view.selected_drawing_item = None;
                     view.selected_row = Some((branch, row));
-                    view.selected_drawing_view = Some(raw_name.to_owned());
                 }
             }
             let guide_bottom = self.ui.cursor_screen_pos()[1];
@@ -255,7 +303,9 @@ impl BrowserTree<'_> {
             (None, false, false, None) => node,
         };
         let token = node.push();
-        crate::accessibility::record_tree_item(self.ui, "Origin", true);
+        let role = crate::GuiAccessibleRole::TreeItem;
+        let chosen = Some(view.origin_folder_chosen);
+        crate::accessibility::record_last_item_checked(self.ui, role, "Origin", true, chosen);
         view.origin_open = token.is_some();
         browser_origin::origin_branch_menu(self.ui, view);
         if let Some(_origin) = token {
@@ -283,11 +333,25 @@ impl BrowserTree<'_> {
             }
         }
     }
+    fn scans(&self, actions: &mut Vec<GuiShellAction>) {
+        let scans = &self.browser.scans;
+        if !scans.is_empty()
+            && let Some(_scans) = self.branch(&format!("Point Clouds ({})", scans.len()), true)
+        {
+            crate::declarative::browser_scans::ScanRows {
+                ui: self.ui,
+                state: self.state,
+            }
+            .draw(scans, actions);
+        }
+    }
     fn features(&self, view: &mut BrowserView, actions: &mut Vec<GuiShellAction>) {
         if let Some(_features) = self.branch("Features", true) {
             for feature in &self.browser.features {
                 self.feature(feature, self.expansion, view, actions, true);
             }
+            let machined = &self.browser.assembly_features;
+            self.components(view).assembly_features(machined, actions);
         }
     }
     /// The Solid Bodies folder: each solid, and under it the feature that made it.
@@ -296,10 +360,9 @@ impl BrowserTree<'_> {
             return;
         }
         let children = view.take_bodies_expansion();
-        let node = self
-            .ui
-            .tree_node_config("Solid Bodies")
-            .label::<String, String>(format!("Solid Bodies ({})", self.browser.bodies.len()));
+        let label = format!("Solid Bodies ({})", self.browser.bodies.len());
+        let node = self.ui.tree_node_config("Solid Bodies");
+        let node = node.label::<&str, &str>(&label);
         // Collapse All Children folds what is under the folder and leaves the folder open.
         let node = match (children == Some(true), self.expansion) {
             (true, _) => node.opened(true, imgui::Condition::Always),
@@ -307,6 +370,7 @@ impl BrowserTree<'_> {
             (false, None) => node,
         };
         let token = node.push();
+        crate::accessibility::record_tree_item(self.ui, &label, true);
         browser_feature::bodies_menu(self.ui, self.state, self.browser, view, actions);
         let Some(_folder) = token else {
             return;

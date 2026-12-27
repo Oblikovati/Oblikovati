@@ -42,6 +42,7 @@ super::request_state::impl_parameter_modal_methods! {
     draw_fields: |this, ui| {
         ui.plain_text("Group name:");
         ui.input_text("##group-name", &mut this.name).build();
+        ui.tell_field("Group name", &this.name);
     }
 }
 

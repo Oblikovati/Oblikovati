@@ -106,6 +106,15 @@ impl FileChoices {
     }
 }
 
+/// The names of several selected files, as the name field shows them.
+pub(super) fn quoted_names(names: &[String]) -> String {
+    names
+        .iter()
+        .map(|name| format!("\"{name}\""))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -74,7 +74,7 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
     // --- Target M50 Bounded Contexts (strict from day 1, zero path escapes) ---
     (
         "oblikovati-foundation",
-        bc_rule(&["oblikovati-api", "oblikovati-solve"], false, false, 145),
+        bc_rule(&["oblikovati-api", "oblikovati-solve"], false, false, 121),
     ),
     (
         "oblikovati-storage",
@@ -82,7 +82,7 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
             &["oblikovati-api", "oblikovati-foundation"],
             false,
             false,
-            50,
+            42,
         ),
     ),
     (
@@ -91,7 +91,7 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
             &["oblikovati-api", "oblikovati-foundation"],
             false,
             false,
-            45,
+            41,
         ),
     ),
     (
@@ -109,7 +109,7 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
             &["oblikovati-api", "oblikovati-foundation"],
             false,
             false,
-            110,
+            102,
         ),
     ),
     (
@@ -123,7 +123,7 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
             ],
             false,
             false,
-            30,
+            24,
         ),
     ),
     (
@@ -137,7 +137,7 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
             ],
             false,
             false,
-            30,
+            18,
         ),
     ),
     // Strict CAD Bounded Contexts (all legacy bridges retired in #4308).
@@ -154,7 +154,7 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
             ],
             true,
             true,
-            36,
+            35,
         ),
     ),
     (
@@ -171,7 +171,7 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
             ],
             true,
             true,
-            40,
+            28,
         ),
     ),
     (
@@ -186,6 +186,7 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
                 "oblikovati-command-core",
                 "oblikovati-sketch",
                 "oblikovati-part",
+                "oblikovati-solve",
             ],
             true,
             true,
@@ -208,7 +209,7 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
             ],
             true,
             true,
-            30,
+            18,
         ),
     ),
     (

@@ -2,7 +2,9 @@
 //! Home and recent documents black-box Cucumber steps (part 9 of 10) (#4307).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
+use crate::{a11y::A11yNode, steps::shell::live_controls::eventually};
 use cucumber::{given, then, when};
 
 #[given("several recent documents are displayed in List View")]
@@ -61,27 +63,23 @@ fn when_steps_activate_search_4(world: &mut BddWorld) {
 }
 
 #[then("the recent list shows the matching part")]
-fn then_steps_shows_match(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Recent", "Part", "List"], "then_steps_shows_match");
+fn then_steps_shows_match(_world: &mut BddWorld) {
+    expect::not_implemented("the recent list shows the matching part");
 }
 
 #[then("the recent list displays the matching part")]
-fn then_steps_shows_match_2(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Recent", "Part", "List"],
-        "then_steps_shows_match_2",
-    );
+fn then_steps_shows_match_2(_world: &mut BddWorld) {
+    expect::not_implemented("the recent list displays the matching part");
 }
 
 #[then("the matching part is displayed")]
-fn then_steps_shows_match_3(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Part"], "then_steps_shows_match_3");
+fn then_steps_shows_match_3(_world: &mut BddWorld) {
+    expect::not_implemented("the matching part is displayed");
 }
 
 #[then("the matching part is displayed again")]
-fn then_steps_shows_match_4(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Part"], "then_steps_shows_match_4");
+fn then_steps_shows_match_4(_world: &mut BddWorld) {
+    expect::not_implemented("the matching part is displayed again");
 }
 
 #[then("the other previously visible documents are not displayed")]
@@ -102,31 +100,36 @@ fn when_steps_clear_field_2(world: &mut BddWorld) {
 
 #[then("the search field is empty")]
 fn then_steps_field_empty(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Search"], "then_steps_field_empty");
+    eventually("search field", || {
+        let nodes = world.query_widgets()?;
+        let field = |it: &&A11yNode| it.role == "text" && it.name.starts_with("Search");
+        let mut fields = nodes.iter().filter(field).peekable();
+        fields.peek().ok_or("expected a search field")?;
+        let filled = fields.find(|it| !it.value.is_empty());
+        filled.map_or(Ok(()), |it| {
+            Err(format!("expected no text, got {:?}", it.value))
+        })
+    });
 }
 
 #[then("the filtered result remains displayed")]
-fn then_steps_filtered_remains(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["filtered", "result"],
-        "then_steps_filtered_remains",
-    );
+fn then_steps_filtered_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the filtered result remains displayed");
 }
 
 #[then("the other recent documents are displayed again")]
-fn then_steps_others_back(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Recent"], "then_steps_others_back");
+fn then_steps_others_back(_world: &mut BddWorld) {
+    expect::not_implemented("the other recent documents are displayed again");
 }
 
 #[then("the broader recent-document list is displayed again")]
-fn then_steps_others_back_2(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Recent", "List"], "then_steps_others_back_2");
+fn then_steps_others_back_2(_world: &mut BddWorld) {
+    expect::not_implemented("the broader recent-document list is displayed again");
 }
 
 #[then("the broader recent list is displayed")]
-fn then_steps_others_back_3(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Recent", "List"], "then_steps_others_back_3");
+fn then_steps_others_back_3(_world: &mut BddWorld) {
+    expect::not_implemented("the broader recent list is displayed");
 }
 
 #[given("the user has searched recent documents for \"Part26\"")]
@@ -140,26 +143,18 @@ fn given_steps_searched_2(world: &mut BddWorld) {
 }
 
 #[then("a Search History panel appears beneath the field")]
-fn then_steps_history_panel(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Search"], "then_steps_history_panel");
+fn then_steps_history_panel(_world: &mut BddWorld) {
+    expect::not_implemented("a Search History panel appears beneath the field");
 }
 
 #[then(regex = r#"^it includes "Part26"$"#)]
-fn then_steps_history_includes(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Part26", "Recent", "Home", "Ribbon"],
-        "then_steps_history_includes",
-    );
+fn then_steps_history_includes(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("it includes \"Part26\" preceded by a history symbol")]
-fn then_steps_history_includes_2(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Part26", "Recent", "Home", "Ribbon"],
-        "then_steps_history_includes_2",
-    );
+fn then_steps_history_includes_2(_world: &mut BddWorld) {
+    expect::not_implemented("it includes \"Part26\" preceded by a history symbol");
 }
 
 #[when("the user selects Grid View")]
@@ -183,18 +178,18 @@ fn when_steps_select_grid_4(world: &mut BddWorld) {
 }
 
 #[then("recent documents appear as a grid of thumbnail cards")]
-fn then_steps_grid_cards(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Recent", "Grid"], "then_steps_grid_cards");
+fn then_steps_grid_cards(_world: &mut BddWorld) {
+    expect::not_implemented("recent documents appear as a grid of thumbnail cards");
 }
 
 #[then("each visible card shows a document name and date")]
-fn then_steps_card_facts(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Card"], "then_steps_card_facts");
+fn then_steps_card_facts(_world: &mut BddWorld) {
+    expect::not_implemented("each visible card shows a document name and date");
 }
 
 #[then("a Sort by control is displayed")]
-fn then_steps_sort_shown(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Sort"], "then_steps_sort_shown");
+fn then_steps_sort_shown(_world: &mut BddWorld) {
+    expect::not_implemented("a Sort by control is displayed");
 }
 
 #[when("the user selects List View")]

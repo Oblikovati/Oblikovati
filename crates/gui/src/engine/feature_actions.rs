@@ -16,6 +16,7 @@ pub(in crate::engine) fn finish_frame_capture(
         || dock_escape
         || ribbon.tips.consumed
         || ribbon.customization.escape_consumed
+        || ribbon.customization.has_keyboard
         || ribbon.display.temporary_escape_consumed;
     capture.pointer |= pointer_flags.0 || pointer_flags.1 || pointer_flags.2;
 }

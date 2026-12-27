@@ -1,19 +1,27 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use super::{AddInState, HostBufferCounts, HostCallbackBinding, NativeAddInRegistry};
+use super::{
+    AddInState, AddInTransport, HostBufferCounts, HostCallbackBinding, NativeAddInRegistry,
+};
 use oblikovati_api::{Error, client::Caller, wire::*};
-use oblikovati_workspace::{DispatchWakeup, OwnerDispatch, QueuedCaller, owner_dispatch};
+use oblikovati_workspace::{
+    AddInLeavings, DispatchWakeup, OwnerDispatch, QueuedCaller, owner_dispatch,
+};
 use std::{
     path::Path,
     sync::{
         Arc,
-        mpsc::{self, Receiver, Sender, SyncSender},
+        mpsc::{self, Receiver, Sender},
     },
     thread::{self, JoinHandle},
     time::Duration,
 };
+mod changes;
 mod controls;
+mod peers;
 mod queries;
+mod surfaces;
 mod worker;
+use peers::{PeerCaller, PeerRoutes};
 use queries::CatalogCaller;
 pub use queries::NativeCatalogCaller;
 use worker::{NativeAction, NativeReply, NativeRequest};
@@ -49,10 +57,12 @@ pub struct NativeAddInRuntime<W: DispatchWakeup> {
     owner: OwnerDispatch<RuntimeSignal<W>>,
     caller: QueuedCaller<RuntimeSignal<W>>,
     awake: Receiver<()>,
-    requests: SyncSender<NativeRequest>,
+    requests: Arc<Sender<NativeRequest>>,
     worker: Option<JoinHandle<()>>,
     pending: Option<Receiver<NativeReply>>,
     catalog: Vec<AddInInfo>,
+    changes: Vec<AddInsChangedEvent>,
+    left: AddInLeavings,
     states: Vec<(String, AddInState)>,
     counts: HostBufferCounts,
 }
@@ -61,9 +71,18 @@ impl<W: DispatchWakeup + 'static> NativeAddInRuntime<W> {
     pub fn new(capacity: usize, timeout: Duration, external: W) -> Result<Self, Error> {
         let (wakeup, awake) = runtime_signal(external);
         let (owner, queued) = owner_dispatch(capacity, timeout, wakeup.clone());
-        let binding = HostCallbackBinding::install(Arc::new(queued.clone()))?;
-        let (requests, incoming) = mpsc::sync_channel(1);
-        let worker = thread::spawn(move || worker::run(incoming, wakeup, binding));
+        let (requests, incoming) = mpsc::channel();
+        let requests = Arc::new(requests);
+        let routes = Arc::new(PeerRoutes::default());
+        let binding = HostCallbackBinding::install(Arc::new(PeerCaller {
+            queued: queued.clone(),
+            routes: Arc::clone(&routes),
+            requests: Arc::downgrade(&requests),
+            turn_limit: timeout,
+        }))?;
+        let desktop = queued.clone();
+        let worker =
+            thread::spawn(move || worker::run(incoming, wakeup, binding, (&routes, &desktop)));
         Ok(Self {
             owner,
             caller: queued,
@@ -72,6 +91,8 @@ impl<W: DispatchWakeup + 'static> NativeAddInRuntime<W> {
             worker: Some(worker),
             pending: None,
             catalog: Vec::new(),
+            changes: Vec::new(),
+            left: AddInLeavings::default(),
             states: Vec::new(),
             counts: HostBufferCounts::default(),
         })
@@ -119,26 +140,38 @@ impl<W: DispatchWakeup + 'static> NativeAddInRuntime<W> {
             let _ = self.awake.recv_timeout(Duration::from_millis(20));
         }
     }
+    /// The add-ins that started or stopped since the last call, in the order of the controls.
+    /// Example: `for change in runtime.take_changes() { publish(&change); }`.
+    pub fn take_changes(&mut self) -> Vec<AddInsChangedEvent> {
+        std::mem::take(&mut self.changes)
+    }
+    /// The graphics and the questions that stopped add-ins left. The owner of the documents removes
+    /// them, because the contract has no method that does it.
+    /// Example: `workspace.forget_addin_leavings(&runtime.take_leavings());`.
+    pub fn take_leavings(&mut self) -> AddInLeavings {
+        std::mem::take(&mut self.left)
+    }
     fn begin(&mut self, action: NativeAction) -> Result<(), Error> {
         if self.pending.is_some() || self.worker.is_none() {
             return Err(Error(format!(
                 "native control {action:?}: expected an idle live worker"
             )));
         }
-        let (completed, reply) = mpsc::channel();
-        self.requests
-            .try_send(NativeRequest { action, completed })
-            .map_err(|error| {
-                Error(format!(
-                    "native control admission: expected a live empty worker queue: {error}"
-                ))
-            })?;
+        let (request, reply) = NativeRequest::new(action);
+        self.requests.send(request).map_err(|error| {
+            Error(format!(
+                "native control admission: expected a live worker queue: {error}"
+            ))
+        })?;
         self.pending = Some(reply);
         Ok(())
     }
     fn complete(&mut self, reply: NativeReply) -> Result<Result<NativeCompletion, Error>, Error> {
         self.pending = None;
+        self.changes
+            .extend(changes::changes(&self.catalog, &reply.catalog));
         self.catalog = reply.catalog;
+        self.left.extend(reply.left);
         self.states = reply.states;
         self.counts = reply.counts;
         if reply.outcome == Ok(NativeCompletion::Shutdown) {

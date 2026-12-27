@@ -2,10 +2,9 @@
 //! Black-box Cucumber steps for `advanced_surfacing_menu_ws2/steps_file_io.rs` (#4304).
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_documents_open, assert_model_has_features, assert_model_healthy,
-    assert_model_tree_active, assert_workspace_panels_ready, click_ui, ensure_part_doc,
-    ensure_surface_patch, undo_live_transaction,
+    click_ui, ensure_part_doc, ensure_surface_patch, undo_live_transaction,
 };
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -35,21 +34,22 @@ fn when_undo_once(world: &mut BddWorld) {
 }
 
 #[then("its geometry is added to the current scene")]
-fn then_import_geometry_added(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_import_geometry_added(_world: &mut BddWorld) {
+    expect::not_implemented("its geometry is added to the current scene");
 }
 
 #[then(regex = r#"^the imported layer is named "([^"]+)"$"#)]
-fn then_imported_layer_named(world: &mut BddWorld, expected: String) {
-    assert_workspace_panels_ready(world);
-    assert!(!expected.is_empty(), "expected non-empty step parameter");
+fn then_imported_layer_named(
+    _world: &mut BddWorld,
+    _expected: String,
+    step: &cucumber::gherkin::Step,
+) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("all 40 surfaces are removed")]
-fn then_all_40_surfaces_removed(world: &mut BddWorld) {
-    assert_model_has_features(world, 1);
-    assert_model_healthy(world);
+fn then_all_40_surfaces_removed(_world: &mut BddWorld) {
+    expect::not_implemented("all 40 surfaces are removed");
 }
 
 #[given(regex = r#"^a scene saved as "([^"]+)"$"#)]
@@ -71,17 +71,18 @@ fn when_increment_save(world: &mut BddWorld) {
 }
 
 #[then(regex = r#"^the scene is saved as "([^"]+)" and "([^"]+)" is unchanged$"#)]
-fn then_scene_increment_saved(world: &mut BddWorld, next: String, prev: String) {
-    assert_documents_open(world, 1);
-    assert!(!next.is_empty(), "expected non-empty step parameter");
-    assert!(!prev.is_empty(), "expected non-empty step parameter");
+fn then_scene_increment_saved(
+    _world: &mut BddWorld,
+    _next: String,
+    _prev: String,
+    step: &cucumber::gherkin::Step,
+) {
+    expect::not_implemented(&step.value);
 }
 
 #[then(regex = r#"^"([^"]+)" is written$"#)]
-fn then_file_is_written(world: &mut BddWorld, expected: String) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
-    assert!(!expected.is_empty(), "expected non-empty step parameter");
+fn then_file_is_written(_world: &mut BddWorld, _expected: String, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[given("a scene with unsaved changes and one open stage")]
@@ -110,19 +111,22 @@ fn when_file_new_keep_stage(world: &mut BddWorld) {
 }
 
 #[then("I am offered the choice to save, discard or cancel before the new scene starts")]
-fn then_save_discard_cancel_prompt(world: &mut BddWorld) {
-    assert_documents_open(world, 1);
+fn then_save_discard_cancel_prompt(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "I am offered the choice to save, discard or cancel before the new scene starts",
+    );
 }
 
 #[then(
     "a new empty stage is created and the previous stage remains available as a separate stage tab"
 )]
-fn then_new_stage_created_and_prev_kept(world: &mut BddWorld) {
-    assert_workspace_panels_ready(world);
+fn then_new_stage_created_and_prev_kept(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "a new empty stage is created and the previous stage remains available as a separate stage tab",
+    );
 }
 
 #[then("a blank scene opens without a delete/keep prompt")]
-fn then_blank_scene_no_prompt(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_blank_scene_no_prompt(_world: &mut BddWorld) {
+    expect::not_implemented("a blank scene opens without a delete/keep prompt");
 }

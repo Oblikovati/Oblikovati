@@ -17,6 +17,7 @@ from behavior_ledger import (
     application_state,
     incomplete_baseline_backlog,
     read_json,
+    read_missing_checks,
     reconcile,
     require_classified,
     require_list,
@@ -59,20 +60,23 @@ def _reconcile_current_ledger(
     return ledger, commit
 
 
-def _emit_report_summary(ledger: Mapping[str, object], rows: list[object], commit: str) -> None:
-    summary = {
+def report_summary(
+    ledger: Mapping[str, object], rows: list[object], commit: str, checks: Mapping[str, object]
+) -> dict[str, object]:
+    """Collect the report of all areas; for example, report_summary(ledger, rows, commit, checks)."""
+    return {
         "source_revision": ledger["source_revision"],
         "application_commit": commit,
         "areas": summarize(rows, "area"),
+        "missing_checks": checks,
         "milestones": summarize(rows, "milestone"),
         "incomplete_baseline_backlog": incomplete_baseline_backlog(rows),
         "orphaned_classifications": ledger["orphaned_classifications"],
     }
-    print(json.dumps(summary, indent=2))
 
 
 def _dispatch_ledger_action(
-    action: str, ledger: dict[str, object], output: Path | None, commit: str
+    action: str, ledger: dict[str, object], output: Path | None, commit: str, checkout: Path
 ) -> None:
     if action == "check":
         check_generated(ledger, read_json(ROOT / "architecture/rust-port/behavior-ledger.json"))
@@ -90,7 +94,8 @@ def _dispatch_ledger_action(
         queue.update(source_revision=ledger["source_revision"], application_commit=commit)
         print(json.dumps(queue, indent=2))
         return
-    _emit_report_summary(ledger, rows, commit)
+    checks = read_missing_checks(ROOT, checkout)
+    print(json.dumps(report_summary(ledger, rows, commit, checks), indent=2))
 
 
 def execute(
@@ -101,7 +106,7 @@ def execute(
 ) -> None:
     """Run one ledger operation; for example, execute('report', checkout, None)."""
     ledger, commit = _reconcile_current_ledger(checkout, trust_policy_path)
-    _dispatch_ledger_action(action, ledger, output, commit)
+    _dispatch_ledger_action(action, ledger, output, commit, checkout)
 
 
 def check_generated(ledger: dict[str, object], expected: object) -> None:

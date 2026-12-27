@@ -78,7 +78,7 @@ fn draft_accepts_origin_and_custom_work_planes_and_rejects_unknown() {
     for neutral in [
         format!("plane/{}", plane_id.0),
         "MidPlane".into(),
-        "0".into(),
+        "3".into(),
     ] {
         let dto = oblikovati_api::wire::featureargs::Draft {
             face_refs: Some(vec![face_b64.clone()]),
@@ -131,7 +131,10 @@ fn draft_accepts_origin_and_custom_work_planes_and_rejects_unknown() {
 #[test]
 fn split_accepts_origin_and_custom_work_planes_and_rejects_unknown() {
     let (mut doc, mut eval, plane_id, _, _) = sample_doc_with_box_and_plane();
-    for wp_idx in [0i64, plane_id.0 as i64] {
+    for (wp_idx, expected) in [
+        (2, SplitTool::OriginPlane(HoleOriginPlane::Xy)),
+        (3, SplitTool::WorkPlane(plane_id)),
+    ] {
         let dto = oblikovati_api::wire::featureargs::SplitSolid {
             work_plane_index: wp_idx,
             keep: "both".into(),
@@ -144,7 +147,7 @@ fn split_accepts_origin_and_custom_work_planes_and_rejects_unknown() {
         let PartFeatureDefinition::Split(s) = def else {
             panic!("expected Split");
         };
-        assert_eq!(s.recipe().tool, SplitTool::WorkPlane(plane_id));
+        assert_eq!(s.recipe().tool, expected);
     }
 
     let bad_id = oblikovati_api::wire::featureargs::SplitSolid {
@@ -170,7 +173,7 @@ fn surfacing_symmetry_accepts_origin_and_custom_work_planes_and_rejects_unknown(
     for plane_ref in [
         format!("plane/{}", plane_id.0),
         "MidPlane".into(),
-        "0".into(),
+        "3".into(),
         "origin/plane/xz".into(),
         "XY".into(),
     ] {
@@ -339,9 +342,8 @@ fn draft_pull_direction_without_neutral_plane_and_unmatched_faces_geom() {
 #[test]
 fn extrude_wire_add_uses_typed_dto_and_rejects_malformed_direction() {
     let (mut doc, mut eval, _, _, _) = sample_doc_with_box_and_plane();
-    let base_sketch = doc.sketches().sketches()[0].id().0 as i64;
     let dto = oblikovati_api::wire::featureargs::Extrude {
-        sketch_index: base_sketch,
+        sketch_index: 0,
         profile_index: 0,
         distance: "2 cm".into(),
         operation: "new".into(),
@@ -357,7 +359,7 @@ fn extrude_wire_add_uses_typed_dto_and_rejects_malformed_direction() {
     .expect("canonical featureargs::Extrude must succeed");
     assert!(matches!(def, PartFeatureDefinition::SketchPrism(_)));
 
-    let bad = json!({ "sketchIndex": 1, "distance": "2 cm", "direction": 123 });
+    let bad = json!({ "sketchIndex": 0, "distance": "2 cm", "direction": 123 });
     assert!(crate::features::extrude::wire_add(&mut doc, &mut eval, &bad).is_err());
 }
 

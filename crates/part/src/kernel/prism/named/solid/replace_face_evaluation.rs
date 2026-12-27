@@ -14,9 +14,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
         let result = body
             .evaluate_replace_face_result(self.history, self.document, feature, new_bodies, &input)
             .map_err(|message| replace_face_failure(feature, message))?;
-        self.verify_result_lineage(body, &result)
-            .map_err(PartFeatureFailure::BodyReference)?;
-        Ok(result)
+        self.verify_and_return(body, result)
     }
 }
 

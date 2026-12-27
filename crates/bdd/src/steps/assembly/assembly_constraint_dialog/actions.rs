@@ -2,7 +2,7 @@
 //! Live AccessKit and native-input dialog actions for `assembly-constraint-dialog`.
 
 use crate::{
-    steps::assembly::helpers::{ensure_assembly_document, wait_for_widget},
+    steps::assembly::helpers::{ensure_assembly_document, shown_center, wait_for_widget},
     world::BddWorld,
 };
 
@@ -11,31 +11,22 @@ fn bounds_center(b: [i16; 4]) -> [i16; 2] {
     [b[0].saturating_add(b[2] / 2), b[1].saturating_add(b[3] / 2)]
 }
 
-/// Waits for the live widget `query` and returns its center; panics when it has no bounds.
-fn live_widget_center(world: &BddWorld, query: &str) -> [i16; 2] {
-    let node = wait_for_widget(world, query);
-    let b = node
-        .bounds
-        .unwrap_or_else(|| panic!("accessible widget {query:?} has no bounds"));
-    bounds_center(b)
-}
-
 pub(super) fn click_widget_live(world: &mut BddWorld, query: &str) {
-    let pt = live_widget_center(world, query);
+    let pt = shown_center(world, query);
     world
         .click_at(pt)
         .unwrap_or_else(|e| panic!("click accessible widget {query:?} at {pt:?}: {e}"));
 }
 
 pub(super) fn right_click_widget_fast(world: &mut BddWorld, query: &str) {
-    let pt = live_widget_center(world, query);
+    let pt = shown_center(world, query);
     world
         .right_click_at(pt)
         .unwrap_or_else(|e| panic!("right-click accessible widget {query:?} at {pt:?}: {e}"));
 }
 
 pub(super) fn double_click_widget_fast(world: &mut BddWorld, query: &str) {
-    let pt = live_widget_center(world, query);
+    let pt = shown_center(world, query);
     world
         .double_click_at(pt)
         .unwrap_or_else(|e| panic!("double-click accessible widget {query:?} at {pt:?}: {e}"));
@@ -49,11 +40,19 @@ const ASSEMBLY_TYPES: &[&str] = &["Mate", "Angle", "Tangent", "Insert", "Symmetr
 const MOTION_TYPES: &[&str] = &["Rotation", "Rotation-Translation"];
 
 /// Center of the first live non-button widget named `widget`, when it has bounds.
-fn input_widget_center(world: &BddWorld, widget: &str) -> Option<[i16; 2]> {
+pub(in crate::steps::assembly) fn input_widget_center(
+    world: &BddWorld,
+    widget: &str,
+) -> Option<[i16; 2]> {
     let nodes = world.query_widgets().expect("query live AccessKit widgets");
-    let input = nodes.iter().find(|n| {
+    let mut named = nodes.iter().filter(|n| {
         n.name.eq_ignore_ascii_case(widget) && n.role != "push button" && n.role != "button"
-    })?;
+    });
+    // A field can have its name also in a label beside it; a click on the label gives no focus.
+    let first = named.clone().next();
+    let input = named
+        .find(|n| n.role == "text" || n.role == "entry")
+        .or(first)?;
     input.bounds.map(bounds_center)
 }
 
@@ -74,7 +73,7 @@ fn click_input_widget_live(world: &mut BddWorld, widget: &str) {
     }
 }
 
-pub(super) fn type_into_widget(world: &mut BddWorld, widget: &str, text: &str) {
+pub(in crate::steps::assembly) fn type_into_widget(world: &mut BddWorld, widget: &str, text: &str) {
     click_input_widget_live(world, widget);
     let ctrl = crate::named_key_keysym("ctrl").expect("ctrl keysym");
     let key_a = crate::named_key_keysym("a").expect("a keysym");

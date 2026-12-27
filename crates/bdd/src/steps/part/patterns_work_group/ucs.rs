@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for User Coordinate System (UCS) (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::{assert_body_count_at_least, select_refs},
@@ -25,8 +26,8 @@ fn start_ucs_and_select_vertex(world: &mut BddWorld) {
 }
 
 #[then("the MCAD Software displays a triad at the selected location")]
-fn displays_triad_at_selected_location(world: &mut BddWorld) {
-    assert_widget_visible(world, "UCS");
+fn displays_triad_at_selected_location(_world: &mut BddWorld) {
+    expect::not_implemented("the MCAD Software displays a triad at the selected location");
 }
 
 #[then("prompts for the X-axis direction")]

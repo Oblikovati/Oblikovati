@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Global command search popup in the application bar (#3918).
 #[path = "command_search_catalog.rs"]
-mod catalog;
+pub(crate) mod catalog;
 
 use crate::accessible_controls::AccessibleControls;
 use crate::{GuiCommandState, GuiShellAction, icons::GuiRibbonIcons, icons::IconGlyph};
@@ -49,7 +49,7 @@ impl CommandSearch {
         if std::mem::take(&mut self.open_requested) {
             ui.open_popup(COMMAND_SEARCH_POPUP);
         }
-        let Some(_popup) = ui.begin_popup(COMMAND_SEARCH_POPUP) else {
+        let Some(_popup) = ui.popup_menu(COMMAND_SEARCH_POPUP) else {
             return;
         };
         if ui.is_key_pressed_no_repeat(Key::Escape) {
@@ -66,7 +66,7 @@ impl CommandSearch {
             .hint("Type a command name...")
             .enter_returns_true(true)
             .build();
-        crate::accessibility::record_input(ui, "Search Commands", true);
+        crate::accessibility::record_input(ui, "Search Commands", &self.query, true);
         ui.separator();
         let needle = self.query.trim().to_ascii_lowercase();
         let mut first_action = None;
@@ -74,8 +74,13 @@ impl CommandSearch {
         let mut label_disabled = Vec::new();
         let mut kw_enabled = Vec::new();
         let mut kw_disabled = Vec::new();
-        for entry in COMMANDS {
-            let label_hit = needle.is_empty() || entry.label.to_ascii_lowercase().contains(&needle);
+        for entry in COMMANDS
+            .iter()
+            .chain(crate::declarative::command_search_sketch3d::TOOLS)
+        {
+            // "X Parallel" also finds "XY Parallel", as the search of the catalog does.
+            let label = entry.label.to_ascii_lowercase();
+            let label_hit = needle.split_whitespace().all(|word| label.contains(word));
             let kw_hit = !label_hit && entry.keywords.to_ascii_lowercase().contains(&needle);
             if !label_hit && !kw_hit {
                 continue;
@@ -92,7 +97,7 @@ impl CommandSearch {
         let count =
             label_enabled.len() + label_disabled.len() + kw_enabled.len() + kw_disabled.len();
         if count > 0 {
-            ui.text_disabled("Commands");
+            ui.muted_text("Commands");
         }
         let mut row_idx = 0usize;
         if draw_enabled_matches(ui, label_enabled, &mut row_idx, &mut first_action, actions) {
@@ -104,7 +109,7 @@ impl CommandSearch {
         }
         draw_disabled_matches(ui, kw_disabled, &mut row_idx);
         if count == 0 {
-            ui.text_disabled("No matching commands");
+            ui.muted_text("No matching commands");
         } else if entered && let Some(action) = first_action {
             actions.push(action);
             ui.close_current_popup();

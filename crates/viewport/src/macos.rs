@@ -26,6 +26,9 @@ pub use app::{
 };
 pub use clipboard::MacosClipboard;
 
+/// The address of the `NSView` that a setup gets before the window is visible.
+pub type WindowHandle = usize;
+
 const MIN_WINDOW_LOGICAL_SIZE: [f64; 2] = [640.0, 480.0];
 
 #[derive(Default)]
@@ -55,14 +58,13 @@ pub(crate) struct NativeWindow {
 }
 
 impl NativeWindow {
-    pub fn create(title: &str, extent: [u32; 2], _system_frame: bool) -> Result<Self, String> {
-        Self::create_with_setup(title, extent, |_| {})
-    }
-
+    /// Create a hidden window, give its view to `setup`, and then show it. Each window has the
+    /// frame of the system on macOS.
     pub fn create_with_setup(
         title: &str,
         extent: [u32; 2],
-        setup: impl FnOnce(usize),
+        _system_frame: bool,
+        setup: impl FnOnce(WindowHandle),
     ) -> Result<Self, String> {
         let [width, height] = valid_extent(extent)?;
         if title.contains('\0') {

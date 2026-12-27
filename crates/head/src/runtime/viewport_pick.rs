@@ -2,17 +2,28 @@
 //! Asynchronous viewport picks: `interaction.beginPick`, `interaction.cancelPick`, and the
 //! `viewport.picked` events that answer them.
 
-use super::{DesktopRuntime, part_panels::point_hits_any_widget};
+use super::{DesktopRuntime, client_graphics::graphic_event, part_panels::point_hits_any_widget};
 use oblikovati_api::{Error, wire::*};
+use oblikovati_foundation::DocumentKind;
 use oblikovati_viewport::{ViewClip, ViewRay};
 use oblikovati_workspace::{DocumentFiles, decode_wire_arguments, encode_wire_reply};
 
-/// The live viewport draws no client graphics and no point cloud, thus only faces can be picked.
-const PICKABLE_KINDS: [&str; 2] = ["face", "surface"];
-const DEFAULT_PROMPT: &str = "Select a face";
+const SURFACE_KINDS: [&str; 2] = ["face", "surface"];
+const GRAPHICS_KIND: &str = "clientGraphics";
+const SCAN_KIND: &str = "pointCloud";
+const PICKABLE_KINDS: [&str; 4] = ["face", "surface", GRAPHICS_KIND, SCAN_KIND];
 
 /// A view line and its visible parts `[enter, leave]`; true when a section cap closes the part.
 pub(super) type ViewLine = (ViewRay, Vec<([f64; 2], bool)>);
+
+/// A thing over the model that a pick hits, with its distance on the view line and the pick radius.
+struct Overlaid {
+    event: ViewportPickedEvent,
+    distance: f64,
+    radius: f64,
+    /// The model does not cover it.
+    on_top: bool,
+}
 
 /// The active pick session and the events that no client has received yet.
 #[derive(Default)]
@@ -102,9 +113,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some(session) = self.frame.pick.session.clone().filter(|_| !over_ui) else {
             return false;
         };
-        match self.pick_surface_at(position) {
+        match self.pick_accepted_at(&session, position) {
             Ok(Some(pick)) => self.finish_pick(&session, pick),
-            Ok(None) => self.set_pick_status("No face at this point. Select a face."),
+            Ok(None) => {
+                let wanted = wanted_item(&session);
+                self.set_pick_status(&format!("No {wanted} at this point. Select a {wanted}."));
+            }
             Err(error) => self.set_pick_status(&error),
         }
         true
@@ -124,7 +138,88 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    fn pick_surface_at(
+    /// The item that the user sees at `position`, when the session accepts its kind.
+    pub(super) fn pick_accepted_at(
+        &mut self,
+        session: &BeginPickArgs,
+        position: [i32; 2],
+    ) -> Result<Option<ViewportPickedEvent>, String> {
+        let Some(overlaid) = self.pick_overlaid_at(session, position)? else {
+            return match accepts_surfaces(session) {
+                true => self.pick_surface_at(position),
+                false => Ok(None),
+            };
+        };
+        let surface = match self.shows_exact_faces() {
+            true => self.pick_surface_at(position)?,
+            false => None,
+        };
+        let (ray, _) = self.view_line_at(position)?;
+        // A result mesh on a round face has its chords below the face, thus a small depth
+        // difference does not hide a graphic.
+        let covers = |face: &ViewportPickedEvent| {
+            !overlaid.on_top && place_on(&ray, face.point) + overlaid.radius < overlaid.distance
+        };
+        match surface.filter(covers) {
+            Some(face) => Ok(accepts_surfaces(session).then_some(face)),
+            None => Ok(Some(overlaid.event)),
+        }
+    }
+
+    /// A drawing has no faces, and an assembly in Express Mode has only stored triangles.
+    fn shows_exact_faces(&self) -> bool {
+        let is_express = |id| self.workspace.is_express_document(id);
+        match self.workspace.active_document() {
+            Some(document) => match document.kind() {
+                DocumentKind::Part => true,
+                DocumentKind::Assembly => !is_express(document.id()),
+                DocumentKind::Drawing | DocumentKind::Presentation => false,
+            },
+            None => false,
+        }
+    }
+
+    /// The first graphic or scan point at `position`, of the kinds that the session accepts.
+    fn pick_overlaid_at(
+        &mut self,
+        session: &BeginPickArgs,
+        position: [i32; 2],
+    ) -> Result<Option<Overlaid>, String> {
+        let graphic = match accepts_kind(session, &[GRAPHICS_KIND]) {
+            true => self.overlaid_graphic_at(position)?,
+            false => None,
+        };
+        let scan = match accepts_kind(session, &[SCAN_KIND]) {
+            true => self.overlaid_scan_point_at(position)?,
+            false => None,
+        };
+        Ok(graphic.into_iter().chain(scan).min_by(|a, b| {
+            let layer = b.on_top.cmp(&a.on_top);
+            layer.then(a.distance.total_cmp(&b.distance))
+        }))
+    }
+
+    fn overlaid_graphic_at(&mut self, position: [i32; 2]) -> Result<Option<Overlaid>, String> {
+        let graphic = self.pick_graphic_at(position)?;
+        Ok(graphic.map(|(pick, radius)| Overlaid {
+            distance: pick.distance,
+            radius,
+            on_top: pick.on_top,
+            event: graphic_event(pick),
+        }))
+    }
+
+    fn overlaid_scan_point_at(&mut self, position: [i32; 2]) -> Result<Option<Overlaid>, String> {
+        let scan = self.pick_scan_point_at(position)?;
+        Ok(scan.map(|(event, [distance, radius])| Overlaid {
+            event,
+            distance,
+            radius,
+            on_top: false,
+        }))
+    }
+
+    pub(super) fn pick_surface_at(
         &mut self,
         position: [i32; 2],
     ) -> Result<Option<ViewportPickedEvent>, String> {
@@ -146,14 +241,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok((ray, spans))
     }
 
-    /// Each region that Section View keeps, also clipped by all live planes.
+    /// Each region that Section View keeps, also clipped by the design view and all live planes.
     fn visible_regions(&self) -> Vec<Vec<ViewClip>> {
         let capped = self.workspace.live_clipping().0.cap_visible;
         let live = self.live_clip_planes();
-        let live: Vec<ViewClip> = live
-            .into_iter()
-            .map(|plane| ViewClip { plane, capped })
-            .collect();
+        let live = live.into_iter().map(|plane| ViewClip { plane, capped });
+        let sections = self.design_view_planes().into_iter();
+        let sections = sections.map(|plane| ViewClip {
+            plane,
+            capped: true,
+        });
+        let live: Vec<ViewClip> = sections.chain(live).collect();
         let mut regions = self.active_section_regions();
         regions.iter_mut().for_each(|region| region.extend(&live));
         regions
@@ -161,17 +259,43 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn show_pick_prompt(&mut self, session: &BeginPickArgs) {
         let prompt = session.prompt.trim();
-        self.set_pick_status(if prompt.is_empty() {
-            DEFAULT_PROMPT
-        } else {
-            prompt
-        });
+        if prompt.is_empty() {
+            return self.set_pick_status(&format!("Select a {}", wanted_item(session)));
+        }
+        self.set_pick_status(prompt);
     }
 
     fn set_pick_status(&mut self, text: &str) {
         self.status_message = text.to_owned();
         self.workspace.set_status_text(text);
     }
+}
+
+/// A client that names no kind takes each kind that the viewport draws.
+fn accepts_kind(session: &BeginPickArgs, kinds: &[&str]) -> bool {
+    let mut accepted = session.accepts.iter().flatten().peekable();
+    accepted.peek().is_none() || accepted.any(|kind| kinds.contains(&kind.as_str()))
+}
+
+fn accepts_surfaces(session: &BeginPickArgs) -> bool {
+    accepts_kind(session, &SURFACE_KINDS)
+}
+
+fn wanted_item(session: &BeginPickArgs) -> &'static str {
+    if accepts_surfaces(session) {
+        return "face";
+    }
+    match accepts_kind(session, &[GRAPHICS_KIND]) {
+        true => "client graphic",
+        false => "scan point",
+    }
+}
+
+/// The position of `point` on the ray, in lengths of its direction.
+fn place_on(ray: &ViewRay, point: [f64; 3]) -> f64 {
+    let dot = |a: [f64; 3], b: [f64; 3]| -> f64 { a.iter().zip(b).map(|(a, b)| a * b).sum() };
+    let offset = std::array::from_fn(|axis| point[axis] - ray.origin[axis]);
+    dot(offset, ray.direction) / dot(ray.direction, ray.direction)
 }
 
 fn validate_pick(args: &BeginPickArgs) -> Result<(), Error> {

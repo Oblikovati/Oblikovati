@@ -1,0 +1,173 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Real clicks on an ellipse, its center, and the mark of its axis relation, and the colors that
+//! the view shows for them (#4430).
+
+use super::super::{pick, pick::Target, shared::tap_key, shared_asserts::active_sketch_entities};
+use super::ellipse_draw::{self, Oval};
+use crate::{
+    a11y::A11yNode,
+    steps::{
+        drawing::frame_probe::red_pixels_of_widget, expect, sketch::dimensions_group::annotation,
+    },
+    world::BddWorld,
+};
+
+const GLYPH: &str = "Horizontal constraint";
+/// A place on the curve between the ends of both axes, and away from the mark on the major axis.
+const ON_CURVE: f64 = 2.2;
+/// Places all around the curve, away from its named points at each quarter.
+const AROUND: [f64; 4] = [0.6, 2.2, 3.9, 5.5];
+/// The part of an axis for a place inside the ellipse, and for a free place outside of it.
+const INSIDE: f64 = -0.5;
+const OUTSIDE: f64 = -1.7;
+/// The space around the buttons of the cue, in pixels.
+const BORDER: i16 = 14;
+/// A place on the half axis that the mark of the relation does not cover.
+const ON_INDICATOR: f64 = 0.3;
+
+/// The ellipse of the open fixture. The contract gives only its center, thus the name of the
+/// fixture tells its size.
+pub(super) fn oval(world: &BddWorld) -> Oval {
+    let rows = active_sketch_entities(world);
+    let count = rows.iter().filter(|row| row.kind == "ellipse").count();
+    assert_eq!(count, 1, "ellipses in the fixture");
+    let fixture = world.sketch.kv.get(ellipse_draw::FIXTURE);
+    match fixture.map(String::as_str) {
+        Some("rotated-measured") => ellipse_draw::ROTATED,
+        Some("horizontal-selection-candidate") => ellipse_draw::INITIAL,
+        other => panic!("fixture {other:?}: expected one with a known ellipse"),
+    }
+}
+
+/// Look at the ellipse and make sure that no command is active and nothing is selected.
+pub(super) fn ready(world: &mut BddWorld) {
+    let oval = oval(world);
+    ellipse_draw::look(world, oval);
+    annotation::escape(world, 1);
+    expect::status(world, &["Ready"]);
+    expect::selected(world, 0);
+}
+
+fn on_curve(world: &BddWorld) -> Target {
+    ellipse_draw::on_curve_at(world, oval(world), ON_CURVE)
+}
+
+fn on_axis(world: &BddWorld, part: f64) -> [f64; 2] {
+    let oval = oval(world);
+    let [x, y] = ellipse_draw::center(world);
+    let reach = part * oval.radii[0];
+    [x + reach * oval.axis[0], y + reach * oval.axis[1]]
+}
+
+pub(super) fn click_curve(world: &mut BddWorld) {
+    let at = on_curve(world);
+    pick::click(world, at);
+}
+
+pub(super) fn right_click_curve(world: &mut BddWorld) {
+    let at = on_curve(world);
+    pick::right_click(world, at);
+}
+
+pub(super) fn click_center(world: &mut BddWorld) {
+    let at = ellipse_draw::center(world);
+    pick::click(world, Target::At(at));
+}
+
+pub(super) fn click_inside(world: &mut BddWorld) {
+    let at = on_axis(world, INSIDE);
+    pick::click(world, Target::At(at));
+}
+
+/// Open the menu on a free place; the selection stays.
+pub(super) fn open_menu_outside(world: &mut BddWorld) {
+    let at = on_axis(world, OUTSIDE);
+    pick::right_click(world, Target::At(at));
+    expect::menu_open(world, true);
+}
+
+pub(super) fn close_menu(world: &mut BddWorld) {
+    tap_key(world, "Escape");
+    expect::menu_open(world, false);
+}
+
+pub(super) fn click_glyph(world: &mut BddWorld) {
+    let clicked = world.click_widget(GLYPH);
+    clicked.unwrap_or_else(|cause| panic!("click the mark {GLYPH:?}: {cause}"));
+}
+
+pub(super) fn right_click_glyph(world: &mut BddWorld) {
+    let clicked = world.right_click_widget(GLYPH);
+    clicked.unwrap_or_else(|cause| panic!("right-click the mark {GLYPH:?}: {cause}"));
+}
+
+pub(super) fn glyph_is_red(world: &mut BddWorld) {
+    expect::widget_checked(world, &[GLYPH], true);
+    let red = red_pixels_of_widget(world, GLYPH);
+    assert!(red > 0, "mark {GLYPH:?}: expected red, got no red pixel");
+}
+
+/// The mark is visible, and it does not have the red color of a selected mark.
+pub(super) fn glyph_is_plain(world: &mut BddWorld) {
+    expect::widget_checked(world, &[GLYPH], false);
+    let red = red_pixels_of_widget(world, GLYPH);
+    assert_eq!(red, 0, "mark {GLYPH:?}: expected no red pixel");
+}
+
+pub(super) fn glyph_is_away(world: &mut BddWorld) {
+    expect::text_absent(world, &[GLYPH]);
+}
+
+/// The curve has the color of the selection all around, or at none of these places.
+pub(super) fn curve_is_blue(world: &mut BddWorld, blue: bool) {
+    let oval = oval(world);
+    let around = AROUND.map(|angle| ellipse_draw::place_on_curve(world, oval, angle));
+    let free = around.into_iter().filter(|at| !is_below_menu(world, *at));
+    let free: Vec<[f64; 2]> = free.collect();
+    assert!(!free.is_empty(), "the menu covers all of {around:?}");
+    for at in free {
+        pick::has_selection_color(world, at, blue);
+    }
+}
+
+/// An open menu can cover a part of the curve, and there the picture shows the menu.
+fn is_below_menu(world: &BddWorld, at: [f64; 2]) -> bool {
+    let [x, y] = pick::pixel_at(world, at);
+    let nodes = world.query_widgets().expect("query widgets");
+    let mut menus = nodes.iter().filter(|node| covers_curves(node));
+    menus.any(|node| {
+        let Some([left, top, width, height]) = node.bounds else {
+            return false;
+        };
+        let inside = |at: i16, from: i16, size: i16| {
+            at >= from.saturating_sub(BORDER) && at <= from.saturating_add(size + BORDER)
+        };
+        inside(x, left, width) && inside(y, top, height)
+    })
+}
+
+/// The menu, and the cue of the last click, which names the sketch.
+fn covers_curves(node: &A11yNode) -> bool {
+    node.role.starts_with("menu") || node.name.contains("(Sketch") || node.name == "Show candidates"
+}
+
+pub(super) fn center_is_blue(world: &mut BddWorld, blue: bool) {
+    let at = ellipse_draw::center(world);
+    pick::has_selection_color(world, at, blue);
+}
+
+/// The line from the center to one end of the major axis is visible in the color of the selection.
+pub(super) fn indicator_is_shown(world: &mut BddWorld, shown: bool) {
+    let at = on_axis(world, ON_INDICATOR);
+    pick::has_selection_color(world, at, shown);
+}
+
+/// The ellipse is at its place with its size: a click there selects it.
+pub(super) fn remains(world: &mut BddWorld) {
+    let oval = oval(world);
+    let nodes = world.query_widgets().expect("query widgets");
+    if nodes.iter().any(|node| node.role == "menu") {
+        close_menu(world);
+    }
+    ellipse_draw::has_shape(world, oval);
+}

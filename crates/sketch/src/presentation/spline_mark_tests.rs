@@ -40,7 +40,7 @@ fn points() -> (Sketch2D, Vec<Id>) {
 fn fit_spline() -> Sketch2D {
     let (mut sketch, points) = points();
     sketch
-        .add_interpolation_spline(5, points, false)
+        .add_interpolation_spline(5, points, false, "")
         .expect("spline");
     sketch
 }

@@ -8,7 +8,7 @@ use oblikovati_workspace::{Workspace, WorkspaceHost};
 use serde_json::{Value, json};
 
 /// A cylinder with a radius of 1 cm; its two round edges and its seam have keys.
-fn add_cylinder(host: &dyn Caller) {
+pub(crate) fn add_cylinder(host: &dyn Caller) {
     let part = json!({"type": "part", "name": "Round"});
     call(host, METHOD_DOCUMENTS_CREATE, part);
     let sketch = call(host, METHOD_SKETCH_CREATE, json!({"plane": "xy"}))["sketchIndex"].clone();
@@ -32,7 +32,7 @@ fn include(host: &dyn Caller, reference: &str) -> Result<Value, String> {
 }
 
 #[test]
-fn include_takes_a_position_and_refuses_a_round_edge_by_its_key() {
+fn include_takes_a_position_and_a_round_edge_by_its_key() {
     let mut ws = Workspace::new(MemoryDocumentFiles::default());
     let mut guids = SeqGuids::default();
     let host = WorkspaceHost::new(&mut ws, &mut guids, "0.171.0");
@@ -41,19 +41,18 @@ fn include_takes_a_position_and_refuses_a_round_edge_by_its_key() {
     assert_eq!(point["healthy"], true, "{point}");
     let keys = call(&host, METHOD_MODEL_REFERENCE_KEYS, json!({}));
     let edges = keys["bodies"][0]["edges"].as_array().expect("edges");
-    let answers = edges.iter().map(|edge| {
+    for edge in edges {
         let key = edge["key"].as_str().expect("key");
-        include(&host, &format!("edge:{key}"))
-    });
-    let refused: Vec<String> = answers.filter_map(Result::err).collect();
-    assert!(
-        !refused.is_empty(),
-        "a round edge has no exact copy in a 3D sketch"
-    );
-    for reason in refused {
-        assert!(
-            reason.contains("a point or a straight line, got a curve"),
-            "{reason}"
-        );
+        let reply = include(&host, &format!("edge:{key}")).expect("each edge has a copy");
+        assert_eq!(reply["healthy"], true, "{reply}");
+    }
+    let sketch = json!({"sketchIndex": 0});
+    let copies = call(&host, METHOD_SKETCH3_D_ENTITIES, sketch);
+    let copies = copies["entities"].as_array().expect("entities");
+    let circles = copies.iter().filter(|it| it["kind"] == "circle");
+    let radii: Vec<f64> = circles.filter_map(|it| it["radius"].as_f64()).collect();
+    assert_eq!(radii.len(), 2, "{copies:?}");
+    for radius in radii {
+        assert!((radius - 1.0).abs() < 1e-9, "radius {radius} cm");
     }
 }

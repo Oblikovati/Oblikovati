@@ -2,14 +2,11 @@
 //! Drawing sheet screen-rectangle resolution and polled canvas-click helpers (#4301).
 
 use super::{
-    helpers::{
-        click_dialog_button_live, click_widget_live, find_bounds, list_sheets,
-        wait_for_dialog_button_enabled,
-    },
+    helpers::{click_dialog_button_live, find_bounds, list_sheets, wait_for_dialog_button_enabled},
     state_polling::poll_state_until,
 };
-use crate::{a11y::A11yNode, world::BddWorld};
-use std::time::{Duration, Instant};
+use crate::{a11y::A11yNode, wait::wait_for, world::BddWorld};
+use std::time::Duration;
 
 const SHEET_MARGIN_PX: f32 = 12.0;
 const DEFAULT_RIBBON_H: f32 = 120.0;
@@ -133,20 +130,6 @@ pub(crate) fn click_until_widget(world: &mut BddWorld, pos: [i16; 2], expected_w
     click_until_any_widget(world, pos, &[expected_widget]);
 }
 
-/// Double-click screen point `pos` until `expected_widget` appears (retries on slow frames).
-pub(crate) fn double_click_until_widget(
-    world: &mut BddWorld,
-    pos: [i16; 2],
-    expected_widget: &str,
-) {
-    retry_with_state(
-        world,
-        4,
-        |w| w.double_click_at(pos).expect("double-click drawing canvas"),
-        |w| poll_any_widget_briefly(w, &[expected_widget]),
-    );
-}
-
 /// Right-click screen point `pos` until `expected_widget` appears (retries on slow frames).
 pub(crate) fn right_click_until_widget(world: &mut BddWorld, pos: [i16; 2], expected_widget: &str) {
     retry_with_state(
@@ -157,38 +140,9 @@ pub(crate) fn right_click_until_widget(world: &mut BddWorld, pos: [i16; 2], expe
     );
 }
 
-/// Click accessible widget `query` until any widget in `expected` appears, then return the
-/// first match; panics with the expected names when none appear after bounded retries.
-///
-/// Slow hosted runners (macOS arm64, Linux `hash:1/4`) sometimes drop the first ribbon click
-/// while the tab switch is still repainting, so a single click is not enough evidence (#4301).
-pub(crate) fn click_widget_until_any_widget(
-    world: &mut BddWorld,
-    query: &str,
-    expected: &[&str],
-) -> String {
-    for _ in 0..4 {
-        if world.find_widget(query).is_ok() {
-            world
-                .click_widget(query)
-                .unwrap_or_else(|e| panic!("click accessible widget {query:?}: {e}"));
-        }
-        if let Some(found) = first_widget_within(world, expected, CLICK_SETTLE_WINDOW) {
-            return found.to_owned();
-        }
-    }
-    panic!("clicking {query:?} 4 times never showed any of {expected:?}");
-}
-
 fn first_widget_within<'a>(world: &BddWorld, names: &[&'a str], wait: Duration) -> Option<&'a str> {
-    let deadline = Instant::now() + wait;
-    while Instant::now() < deadline {
-        if let Some(found) = names.iter().find(|w| world.find_widget(w).is_ok()) {
-            return Some(found);
-        }
-        std::thread::sleep(POLL_INTERVAL);
-    }
-    None
+    let shown = |name: &&&str| world.find_widget(name).is_ok();
+    wait_for(wait, || names.iter().find(shown).copied())
 }
 
 /// Format up to 25 `role:name` summaries of accessible widgets for diagnostics.
@@ -281,15 +235,11 @@ pub(crate) fn dismiss_widget_with_escape(world: &mut BddWorld, role: &str, name:
 
 /// Focus `"File name"`, type `path`, wait for `"Open"` to enable, and confirm until `dialog` closes (#4301).
 pub(crate) fn select_file_in_open_dialog(world: &mut BddWorld, dialog: &str, path: &str) {
-    click_widget_live(world, "File name");
-    world
-        .type_text(path)
-        .expect("type file path in Open dialog");
+    super::helpers::wait_for_widget(world, dialog);
+    let field = world.click_widget_with_role("File name", "text");
+    field.unwrap_or_else(|cause| panic!("File name in {dialog:?}: {cause}"));
+    super::panel_fields::replace_text(world, "File name", path);
     wait_for_dialog_button_enabled(world, "Open", true);
-    let closed = dismiss_dialog_with_button(world, dialog, "Open");
-    assert!(
-        closed,
-        "confirming \"Open\" in {dialog:?} for {path:?} never closed it; visible widgets: {}",
-        visible_widget_summary(world)
-    );
+    click_dialog_button_live(world, "Open");
+    crate::steps::expect::panel_open(world, &[dialog], false);
 }

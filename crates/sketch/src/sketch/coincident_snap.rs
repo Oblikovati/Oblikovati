@@ -1,12 +1,30 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Post-solve snapping of authored coincident sketch points within solver tolerance.
-use super::{PlanarConstraint, Sketch2D, SketchEntityId};
-use std::collections::BTreeMap;
+use super::{PlanarConstraint, Sketch2D, SketchConstraintId, SketchEntityId};
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Relative coordinate gap at or below which coincident points are treated as solver noise.
 const COINCIDENT_SNAP_RELATIVE_TOLERANCE: f64 = 1e-9;
 
 impl Sketch2D {
+    /// The coincidences that say nothing new: a point with itself, or two points that the
+    /// coincidences before it join already. They are true, thus they need no equation (#4436).
+    pub(super) fn met_coincidences(&self) -> BTreeSet<SketchConstraintId> {
+        let mut parents = BTreeMap::new();
+        let mut met = BTreeSet::new();
+        for constraint in &self.constraints {
+            let PlanarConstraint::Coincident { points: [a, b] } = constraint.relation else {
+                continue;
+            };
+            let (first, second) = (find_root(&parents, a), find_root(&parents, b));
+            if first == second {
+                met.insert(constraint.id);
+            }
+            parents.insert(first.max(second), first.min(second));
+        }
+        met
+    }
+
     /// Snap authored coincident points that differ only by solver noise to their
     /// lowest-identity group root so downstream profile certification sees bit-identical
     /// coordinates without welding unrelated points or masking genuine gaps.

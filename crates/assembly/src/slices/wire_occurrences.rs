@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Wire handlers for assembly occurrences (virtual, visibility, state, flexibility),
-//! assembly options, copy/mirror replication, and Bill of Materials (#4302).
+//! assembly options, copy/mirror replication, and the BOM structure (#4302).
 
 use crate::{
     assembly::AssemblyOccurrenceRecipe,
@@ -12,26 +12,22 @@ use crate::{
 };
 use oblikovati_api::{
     types::{
-        BOM_DEFAULT, BOM_INSEPARABLE, BOM_NORMAL, BOM_PARTS_ONLY, BOM_PHANTOM, BOM_PURCHASED,
-        BOM_REFERENCE, BOM_STRUCTURED, BOMStructure, BOMViewKind, Matrix,
+        BOM_DEFAULT, BOM_INSEPARABLE, BOM_NORMAL, BOM_PHANTOM, BOM_PURCHASED, BOM_REFERENCE,
+        BOMStructure, Matrix,
     },
     wire::*,
 };
 use oblikovati_foundation::DomainError;
-use std::collections::BTreeMap;
 
-/// Dispatch read-only assembly queries for options and BOM views/export.
+/// Dispatch the read-only query for the assembly options.
 pub(super) fn try_dispatch_query(
     doc: &AssemblyDocument,
     method: &str,
-    json: &str,
 ) -> Option<Result<String, DomainError>> {
     Some(match method {
         METHOD_ASSEMBLY_OPTIONS_GET => encode_json(&AssemblyOptionsResult {
             options: doc.wire_state().options.clone(),
         }),
-        METHOD_ASSEMBLY_BOM_VIEW => handle_bom_view(doc, json),
-        METHOD_ASSEMBLY_BOM_EXPORT => handle_bom_export(doc, json),
         _ => return None,
     })
 }
@@ -123,19 +119,21 @@ fn handle_options_set(doc: &mut AssemblyDocument, json: &str) -> Result<String, 
 fn handle_copy(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {
     let args: CopyComponentsArgs = decode_json(METHOD_ASSEMBLY_COPY, json)?;
     let sources = resolve_source_ids(doc, args.sources.as_deref(), METHOD_ASSEMBLY_COPY)?;
-    let mut created = Vec::with_capacity(sources.len());
-    for src_id in sources {
-        let cells = doc
-            .find_occurrence(src_id)?
-            .placement()
-            .map_err(|e| wire_err("copy", e))?
-            .cells;
-        let new_id = doc.clone_occurrence_with_transform(src_id, cells.to_vec())?;
-        created.push(to_occurrence_info(doc.find_occurrence(new_id)?)?);
-    }
+    let copies = super::wire_copy::copy_components(doc, &sources, args.copy_relationships)?;
+    super::wire_copy::add_suffix(doc, &sources, &copies, &args.name_suffix)?;
+    let created = created_rows(doc, &copies)?;
     encode_json(&NewOccurrencesResult {
         created: Some(created),
     })
+}
+
+pub(super) fn created_rows(
+    doc: &AssemblyDocument,
+    ids: &[u64],
+) -> Result<Vec<OccurrenceInfo>, DomainError> {
+    ids.iter()
+        .map(|id| to_occurrence_info(doc.find_occurrence(*id)?))
+        .collect()
 }
 
 fn handle_mirror(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {
@@ -175,119 +173,6 @@ fn handle_set_bom_structure(doc: &mut AssemblyDocument, json: &str) -> Result<St
     })
 }
 
-fn handle_bom_view(doc: &AssemblyDocument, json: &str) -> Result<String, DomainError> {
-    let args: BOMViewArgs = decode_json(METHOD_ASSEMBLY_BOM_VIEW, json)?;
-    let rows = build_bom_rows(doc, &args.view)?;
-    encode_json(&BOMViewResult {
-        view: args.view,
-        rows: Some(rows),
-    })
-}
-
-fn handle_bom_export(doc: &AssemblyDocument, json: &str) -> Result<String, DomainError> {
-    let args: BOMExportArgs = decode_json(METHOD_ASSEMBLY_BOM_EXPORT, json)?;
-    let rows = build_bom_rows(doc, &args.view)?;
-    let extra = args.columns.unwrap_or_default();
-    let csv = render_bom_csv(&rows, &extra);
-    encode_json(&BOMExportResult { csv })
-}
-
-fn build_bom_rows(
-    doc: &AssemblyDocument,
-    view: &BOMViewKind,
-) -> Result<Vec<BOMRowInfo>, DomainError> {
-    if *view != BOM_STRUCTURED && *view != BOM_PARTS_ONLY {
-        return Err(wire_err(
-            METHOD_ASSEMBLY_BOM_VIEW,
-            format!("structured|partsOnly, got {:?}", view.0),
-        ));
-    }
-    let (order, mut grouped) = group_bom_occurrences(doc.occurrences());
-    Ok(order
-        .into_iter()
-        .enumerate()
-        .filter_map(|(idx, key)| make_bom_row(idx, key, &mut grouped))
-        .collect())
-}
-
-type BomKey = (String, String);
-type BomGroupMap = BTreeMap<BomKey, (String, i64)>;
-
-fn group_bom_occurrences(occurrences: &[AssemblyOccurrenceRecipe]) -> (Vec<BomKey>, BomGroupMap) {
-    let mut order = Vec::new();
-    let mut grouped: BomGroupMap = BTreeMap::new();
-    for occ in occurrences {
-        let Some(key) = bom_occurrence_key(occ) else {
-            continue;
-        };
-        if let Some(entry) = grouped.get_mut(&key) {
-            entry.1 += 1;
-        } else {
-            order.push(key.clone());
-            grouped.insert(key, (occ.virtual_description.clone(), 1));
-        }
-    }
-    (order, grouped)
-}
-
-fn bom_occurrence_key(occ: &AssemblyOccurrenceRecipe) -> Option<BomKey> {
-    let structure = effective_bom_structure(occ);
-    if occ.suppressed || occ.excluded || occ.reference || structure == "reference" {
-        return None;
-    }
-    let pn = if !occ.virtual_part_number.is_empty() {
-        occ.virtual_part_number.clone()
-    } else {
-        base_part_number(&occ.name)
-    };
-    Some((pn, structure))
-}
-
-fn make_bom_row(idx: usize, key: BomKey, grouped: &mut BomGroupMap) -> Option<BOMRowInfo> {
-    let (description, quantity) = grouped.remove(&key)?;
-    Some(BOMRowInfo {
-        item_number: (idx + 1) as i64,
-        part_number: key.0,
-        description,
-        structure: structure_from_spelling(&key.1),
-        quantity,
-        properties: None,
-        children: None,
-    })
-}
-
-const BOM_CSV_COLUMNS: [&str; 5] = ["Item", "Part Number", "Description", "Qty", "Structure"];
-
-fn render_bom_csv(rows: &[BOMRowInfo], extra_cols: &[String]) -> String {
-    let extra = extra_cols.iter().map(String::as_str);
-    let mut out = csv_record(BOM_CSV_COLUMNS.into_iter().chain(extra));
-    for row in rows {
-        let (item, quantity) = (row.item_number.to_string(), row.quantity.to_string());
-        let cells = [&item, &row.part_number, &row.description, &quantity];
-        let structure = row.structure.0.as_ref();
-        let empty = extra_cols.iter().map(|_| "");
-        out += &csv_record(
-            cells
-                .into_iter()
-                .map(String::as_str)
-                .chain([structure])
-                .chain(empty),
-        );
-    }
-    out
-}
-
-/// One line of a CSV file (RFC 4180): a cell with a separator or a quotation mark has quotes.
-fn csv_record<'cell>(cells: impl Iterator<Item = &'cell str>) -> String {
-    let quoted: Vec<_> = cells
-        .map(|cell| match cell.contains([',', '"', '\n', '\r']) {
-            true => format!("\"{}\"", cell.replace('"', "\"\"")),
-            false => cell.to_owned(),
-        })
-        .collect();
-    quoted.join(",") + "\n"
-}
-
 pub(super) fn resolve_source_ids(
     doc: &AssemblyDocument,
     raw: Option<&[u64]>,
@@ -304,23 +189,6 @@ pub(super) fn resolve_source_ids(
         let _ = doc.find_occurrence(id)?;
     }
     Ok(ids.to_vec())
-}
-
-fn effective_bom_structure(occ: &AssemblyOccurrenceRecipe) -> String {
-    if !occ.bom_structure.is_empty() {
-        return occ.bom_structure.to_ascii_lowercase();
-    }
-    if occ.virtual_ && !occ.virtual_structure.is_empty() {
-        return occ.virtual_structure.to_ascii_lowercase();
-    }
-    "normal".into()
-}
-
-fn base_part_number(name: &str) -> String {
-    match name.rsplit_once(':') {
-        Some((stem, s)) if s.chars().all(|c| c.is_ascii_digit()) => stem.to_owned(),
-        _ => name.to_owned(),
-    }
 }
 
 fn normalize_structure(raw: &str, allow_default: bool) -> Result<&'static str, DomainError> {
@@ -342,8 +210,8 @@ fn normalize_structure(raw: &str, allow_default: bool) -> Result<&'static str, D
     }
 }
 
-fn structure_from_spelling(spelling: &str) -> BOMStructure {
-    match spelling {
+pub(super) fn structure_from_spelling(spelling: &str) -> BOMStructure {
+    match spelling.to_ascii_lowercase().as_str() {
         "default" => BOM_DEFAULT,
         "phantom" => BOM_PHANTOM,
         "reference" => BOM_REFERENCE,

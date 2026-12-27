@@ -234,9 +234,13 @@ impl NamedSolid {
         let mut copier =
             crate::kernel::checked_shape::copy_shape(body_shape, "thicken/offset input")
                 .map_err(|cause| cause.to_string())?;
+        let own = collect_shapes(body_shape, ShapeEnum::Face)?;
         let mut out = Vec::with_capacity(face_keys.len());
         for key in face_keys {
             let source = self.native_face(history, document, key)?;
+            // A named face has no fixed orientation; only the solid says which side is outside.
+            let in_solid = own.iter().find(|face| face.is_same(source));
+            let orientation = in_solid.unwrap_or(source).orientation();
             let copies = copier.modified(source).map_err(|cause| cause.to_string())?;
             let Some(copied) = copies.first() else {
                 return Err(format!(
@@ -244,7 +248,7 @@ impl NamedSolid {
                     super::diagnostics::format_shape_label(None, key, source)
                 ));
             };
-            out.push(copied.clone());
+            out.push(copied.oriented(orientation));
         }
         Ok(out)
     }

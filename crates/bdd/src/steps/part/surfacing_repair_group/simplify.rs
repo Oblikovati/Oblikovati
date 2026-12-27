@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Solid-Model / Part `simplify` Cucumber step bindings (part 1) (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::{assert_body_count_at_least, assert_feature_exists},
@@ -24,8 +25,8 @@ fn click_simplify(world: &mut BddWorld) {
 }
 
 #[then("the Properties panel displays presets and simplification controls.")]
-fn panel_displays_presets_and_controls(world: &mut BddWorld) {
-    assert_widget_visible(world, "Simplify");
+fn panel_displays_presets_and_controls(_world: &mut BddWorld) {
+    expect::not_implemented("the Properties panel displays presets and simplification controls.");
 }
 
 #[given("Simplify is open with the moderate-detail preset active")]
@@ -100,8 +101,8 @@ fn double_click_simplify1_in_browser(world: &mut BddWorld) {
 }
 
 #[then("its properties reopen with size-based exclusion cleared")]
-fn reopened_with_size_exclusion_cleared(world: &mut BddWorld) {
-    assert_widget_visible(world, "Simplify");
+fn reopened_with_size_exclusion_cleared(_world: &mut BddWorld) {
+    expect::not_implemented("its properties reopen with size-based exclusion cleared");
 }
 
 #[when("the user cancels editing")]

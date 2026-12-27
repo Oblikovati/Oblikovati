@@ -5,9 +5,8 @@
 pub(super) use crate::steps::shell::shared::{
     assert_a11y_active, assert_checkbox_unchecked, assert_no_duplicate_tabs,
     assert_no_modal_prompt, assert_ui_absent, assert_ui_contains_any, assert_zero_open_documents,
-    click_control, double_click_control, ensure_open_document, list_documents,
-    open_fixture_doc as open_fixture, open_recent_profile, press_live_combo, right_click_control,
-    tap_key,
+    click_control, ensure_open_document, list_documents, open_fixture_doc as open_fixture,
+    open_recent_profile, press_live_combo, right_click_control, tap_key,
 };
 use crate::world::BddWorld;
 use oblikovati_api::wire::{ActivateViewTabArgs, SetDockableWindowVisibleArgs, ViewTabInfo};
@@ -49,31 +48,6 @@ pub(super) fn set_dockable_visible(world: &mut BddWorld, id: &str, visible: bool
             visible,
         })
         .expect("dockableWindows.setVisible should succeed");
-}
-
-pub(super) fn assert_tab_count_at_least(world: &BddWorld, min: usize, context: &str) {
-    let tabs = list_tabs(world);
-    assert!(
-        tabs.len() >= min,
-        "{context}: expected at least {min} tab(s), got {}",
-        tabs.len()
-    );
-}
-
-pub(super) fn assert_frame_count_at_least(world: &BddWorld, min: usize, context: &str) {
-    let frames = world
-        .client()
-        .expect("wire client")
-        .windows()
-        .frames()
-        .expect("windows.frames should succeed")
-        .frames
-        .unwrap_or_default();
-    assert!(
-        frames.len() >= min,
-        "{context}: expected at least {min} view frame(s), got {}",
-        frames.len()
-    );
 }
 
 pub(super) fn assert_dockable_windows_available(world: &BddWorld, context: &str) {

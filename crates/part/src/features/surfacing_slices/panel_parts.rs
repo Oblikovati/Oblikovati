@@ -84,7 +84,14 @@ pub(super) fn shown_reference(reference: &SurfacingGeometryRef) -> Option<String
         SurfacingGeometryRef::WorkPlane { plane, .. } => {
             Some(format!("origin/plane/{}", plane.to_lowercase()))
         }
-        SurfacingGeometryRef::ModelEdge { reference_key, .. } => reference_key.clone(),
+        SurfacingGeometryRef::ModelEdge {
+            reference_key,
+            feature_id,
+            ..
+        } => {
+            let whole = || feature_id.map(|id| format!("feature:{}", id.0));
+            reference_key.clone().or_else(whole)
+        }
         SurfacingGeometryRef::SketchCurve {
             sketch_id,
             reference_key,

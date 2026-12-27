@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Connected face-chain query and Mark feature evaluation during ordered Part replay (#3918).
 use super::blend::mark::{build_mark_overlay_triangles, connected_face_chain_shapes};
+use super::display_marks::inherit_display;
 use super::*;
 use crate::feature::mark::{MarkMethod, ResolvedMark};
+use crate::kernel::prism::FaceLines;
 
 const MIN_SOLID_VOLUME_CM3: f64 = 1e-9;
 
@@ -24,12 +26,19 @@ impl NamedSolid {
         connected_face_chain_shapes(&faces, face_key)
     }
 
-    /// Borrow mark imprint overlay triangles attached to this solid by Mark features.
-    pub fn mark_overlay_triangles(&self) -> &[crate::kernel::DisplayTriangle] {
+    /// The mark lines on the faces of this solid.
+    pub(crate) fn mark_overlays(&self) -> &[FaceLines] {
         match self {
             Self::Prism(_) => &[],
-            Self::Derived(body) => body.mark_overlay_triangles(),
+            Self::Derived(body) => body.mark_overlays(),
         }
+    }
+
+    /// The triangles of all mark lines that this solid shows, for the view and for a picture.
+    /// Example: `let has_marks = !body.mark_overlay_triangles().is_empty();`
+    pub fn mark_overlay_triangles(&self) -> Vec<crate::kernel::DisplayTriangle> {
+        let lines = self.mark_overlays().iter();
+        lines.flat_map(|face| &face.triangles).copied().collect()
     }
 }
 
@@ -74,7 +83,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
             let face = body
                 .native_face(self.history, self.document, key)
                 .map_err(PartFeatureFailure::BodyReference)?;
-            target_faces.push(face.clone());
+            target_faces.push((key.as_slice(), face.clone()));
         }
         let overlays = build_mark_overlay_triangles(&target_faces, &input)
             .map_err(|message| mark_failure(feature, message))?;
@@ -88,12 +97,10 @@ impl CertifiedNamedSolidEvaluator<'_> {
         let mut named = candidate
             .name_topology(self.history, self.document, feature)
             .map_err(|message| mark_failure(feature, message))?;
-        let mut combined_marks = body.mark_overlay_triangles().to_vec();
+        inherit_display(&mut named, body);
+        let mut combined_marks = body.mark_overlays().to_vec();
         combined_marks.extend(overlays);
         named.set_mark_overlays(combined_marks);
-        if !body.thread_overlay_triangles().is_empty() {
-            named.set_thread_overlays(body.thread_overlay_triangles().to_vec());
-        }
         self.verify_and_return(body, NamedSolid::Derived(Box::new(named)))
     }
 }

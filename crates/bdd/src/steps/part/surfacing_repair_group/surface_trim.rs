@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Solid-Model / Part `surface-trim` Cucumber step bindings (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::{planar_faces, select_refs, set_body_visible, thicken_face},
@@ -58,8 +59,8 @@ fn click_switch_beside_remove(world: &mut BddWorld) {
 }
 
 #[then("the highlighted region selection changes")]
-fn highlighted_region_selection_changes(world: &mut BddWorld) {
-    assert_widget_visible(world, "Trim Surface");
+fn highlighted_region_selection_changes(_world: &mut BddWorld) {
+    expect::not_implemented("the highlighted region selection changes");
 }
 
 #[given(

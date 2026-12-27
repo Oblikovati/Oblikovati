@@ -4,22 +4,20 @@
 
 use super::{
     decode_wire_arguments, encode_wire_reply,
-    lighting_presets::{DEFAULT_LIGHTING_STYLE, directional_light, gallery_names, preset_by_name},
+    lighting_presets::{default_preset, directional_light, gallery_names, preset_by_name},
 };
 use crate::workspace_state::WorkspaceState;
 use oblikovati_api::{
     Error,
     types::{
         DIRECTIONAL_LIGHT, LightDefinitionTypeEnum, MODEL_SPACE_LIGHT, POINT_LIGHT, SPOT_LIGHT,
+        VIEW_SPACE_LIGHT, Vector,
     },
     wire::*,
 };
 
-/// Environment preset used when `environment.set` names none, and before any set.
-const DEFAULT_ENVIRONMENT_PRESET: &str = "studio";
-
-/// Environment presets in gallery order.
-const ENVIRONMENT_PRESETS: [&str; 6] = ["None", "Sky", "Studio", "Outdoors", "Overcast", "Sunset"];
+/// The one environment preset: the lights of the scene and no picture around it.
+const NO_ENVIRONMENT: &str = "None";
 
 /// Cone half-angles (radians) of a new spot light.
 const NEW_SPOT_ANGLES: [f64; 2] = [0.25, 0.5];
@@ -27,19 +25,19 @@ const NEW_SPOT_ANGLES: [f64; 2] = [0.25, 0.5];
 /// Studio lights and lighting environment of the workspace, kept apart from view tabs.
 #[derive(Clone, Debug)]
 pub(crate) struct StudioLightingState {
-    style: LightingStyleView,
+    pub(crate) style: LightingStyleView,
     pub(crate) lights: Vec<LightInfo>,
     pub(crate) environment: EnvironmentView,
 }
 
 impl Default for StudioLightingState {
     fn default() -> Self {
-        let style = preset_by_name(DEFAULT_LIGHTING_STYLE).map(|preset| preset.style);
+        let preset = default_preset();
         Self {
-            style: style.unwrap_or_default(),
-            lights: Vec::new(),
+            style: preset.style,
+            lights: preset.lights,
             environment: EnvironmentView {
-                preset: DEFAULT_ENVIRONMENT_PRESET.to_owned(),
+                preset: NO_ENVIRONMENT.to_owned(),
                 intensity: 1.0,
                 ..EnvironmentView::default()
             },
@@ -80,7 +78,7 @@ pub(super) fn try_dispatch(
         METHOD_ENVIRONMENT_SET => environment_set(state, request),
         METHOD_ENVIRONMENT_GET => encode_wire_reply(&state.environment),
         METHOD_ENVIRONMENT_LIST_PRESETS => list_presets(state),
-        METHOD_ENVIRONMENT_LOAD_IMAGE => load_image(state, request),
+        METHOD_ENVIRONMENT_LOAD_IMAGE => load_image(request),
         _ => return None,
     })
 }
@@ -145,8 +143,80 @@ fn set_light(state: &mut StudioLightingState, request: &[u8]) -> Result<Vec<u8>,
         light.light_definition_type = DIRECTIONAL_LIGHT;
     }
     require_light_kind(METHOD_LIGHTING_SET_LIGHT, light.light_definition_type)?;
+    check_light(&light)?;
     *slot = light.clone();
     encode_wire_reply(&light)
+}
+
+/// Refuse what the view cannot show, before the light changes.
+fn check_light(light: &LightInfo) -> Result<(), Error> {
+    if ![MODEL_SPACE_LIGHT, VIEW_SPACE_LIGHT].contains(&light.light_type) {
+        let expected = "a light of the model or of the view";
+        return refused_light("lightType", light.light_type.0, expected);
+    }
+    check_emission(light)?;
+    if light.light_definition_type != POINT_LIGHT {
+        check_direction(&light.direction)?;
+    }
+    if light.light_definition_type != DIRECTIONAL_LIGHT {
+        check_falloff(light)?;
+    }
+    if light.light_definition_type == SPOT_LIGHT {
+        check_cone(light)?;
+    }
+    Ok(())
+}
+
+fn check_emission(light: &LightInfo) -> Result<(), Error> {
+    if light.intensity < 0.0 {
+        return refused_light("intensity", light.intensity, "zero or more");
+    }
+    let channels = [light.color.r, light.color.g, light.color.b];
+    if channels.iter().all(|channel| (0.0..=1.0).contains(channel)) {
+        return Ok(());
+    }
+    refused_light("color", format!("{channels:?}"), "channels from 0 to 1")
+}
+
+fn check_direction(Vector { x, y, z }: &Vector) -> Result<(), Error> {
+    let direction = [*x, *y, *z];
+    if direction != [0.0; 3] {
+        return Ok(());
+    }
+    refused_light(
+        "direction",
+        format!("{direction:?}"),
+        "a vector with a length",
+    )
+}
+
+fn refused_light(what: &str, value: impl std::fmt::Display, expected: &str) -> Result<(), Error> {
+    Err(Error(format!(
+        "{METHOD_LIGHTING_SET_LIGHT}: {what} {value}: expected {expected}"
+    )))
+}
+
+fn check_falloff(light: &LightInfo) -> Result<(), Error> {
+    let [constant, linear, square] = light.attenuation;
+    if constant >= 0.0 && linear >= 0.0 && constant + linear > 0.0 && square == 0.0 {
+        return Ok(());
+    }
+    Err(Error(format!(
+        "{METHOD_LIGHTING_SET_LIGHT}: attenuation {:?}: expected a constant and a linear part, \
+         not both zero, and no square part",
+        light.attenuation
+    )))
+}
+
+fn check_cone(light: &LightInfo) -> Result<(), Error> {
+    let [inner, outer] = [light.spot_inner_angle, light.spot_outer_angle];
+    if 0.0 <= inner && inner <= outer && outer > 0.0 && outer < std::f64::consts::FRAC_PI_2 {
+        return Ok(());
+    }
+    Err(Error(format!(
+        "{METHOD_LIGHTING_SET_LIGHT}: spot angles {inner} and {outer}: expected \
+         0 <= inner <= outer < pi / 2, in radians"
+    )))
 }
 
 fn require_light_kind(method: &str, kind: LightDefinitionTypeEnum) -> Result<(), Error> {
@@ -159,49 +229,40 @@ fn require_light_kind(method: &str, kind: LightDefinitionTypeEnum) -> Result<(),
     )))
 }
 
+/// The view has no light from a picture. A preset that only changes its name would be a lie.
 fn environment_set(state: &mut StudioLightingState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: SetEnvironmentArgs = decode_wire_arguments(METHOD_ENVIRONMENT_SET, request)?;
-    let preset = match args.preset.trim() {
-        "" => DEFAULT_ENVIRONMENT_PRESET.to_owned(),
-        named => named.to_owned(),
-    };
-    state.environment = EnvironmentView {
-        preset,
-        file_path: String::new(),
-        rotation: args.rotation,
-        intensity: args.intensity,
-        show_image: args.show_image,
-    };
+    let preset = args.preset.trim();
+    if !preset.is_empty() && !preset.eq_ignore_ascii_case(NO_ENVIRONMENT) {
+        return Err(no_picture_light(
+            METHOD_ENVIRONMENT_SET,
+            &format!("preset {:?}", args.preset),
+        ));
+    }
     encode_wire_reply(&state.environment)
+}
+
+fn no_picture_light(method: &str, asked: &str) -> Error {
+    Error(format!(
+        "{method}: {asked}: expected {NO_ENVIRONMENT:?}; light from a picture is not supported yet"
+    ))
 }
 
 fn list_presets(state: &StudioLightingState) -> Result<Vec<u8>, Error> {
-    let active = &state.environment.preset;
-    let presets = ENVIRONMENT_PRESETS.map(|name| EnvironmentPresetInfo {
-        name: name.to_owned(),
-        active: name.eq_ignore_ascii_case(active),
-    });
+    let preset = EnvironmentPresetInfo {
+        name: state.environment.preset.clone(),
+        active: true,
+    };
     encode_wire_reply(&EnvironmentPresetListResult {
-        presets: Some(presets.to_vec()),
+        presets: Some(vec![preset]),
     })
 }
 
-/// Record the image file of the environment. An image replaces the preset.
-fn load_image(state: &mut StudioLightingState, request: &[u8]) -> Result<Vec<u8>, Error> {
-    let args: LoadEnvironmentImageArgs =
-        decode_wire_arguments(METHOD_ENVIRONMENT_LOAD_IMAGE, request)?;
-    let path = args.file_path.trim();
-    if !std::path::Path::new(path).is_file() {
-        return Err(Error(format!(
-            "environment.loadImage: filePath {:?}: expected an existing image file",
-            args.file_path
-        )));
-    }
-    state.environment.preset = String::new();
-    state.environment.file_path = path.to_owned();
-    state.environment.show_image = true;
-    if state.environment.intensity == 0.0 {
-        state.environment.intensity = 1.0;
-    }
-    encode_wire_reply(&state.environment)
+fn load_image(request: &[u8]) -> Result<Vec<u8>, Error> {
+    let method = METHOD_ENVIRONMENT_LOAD_IMAGE;
+    let args: LoadEnvironmentImageArgs = decode_wire_arguments(method, request)?;
+    Err(no_picture_light(
+        method,
+        &format!("filePath {:?}", args.file_path),
+    ))
 }

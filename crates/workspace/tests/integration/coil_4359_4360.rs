@@ -21,7 +21,7 @@ fn create_xz_circle_sketch(part: &mut TestPart, major_r_mm: f64, profile_r_mm: f
         .add_entity(&AddSketchEntityArgs {
             sketch_index: 0,
             kind: "circle".into(),
-            points: Some(vec![Some(vec![major_r_mm, 0.0])]),
+            points: Some(vec![Some(vec![major_r_mm / 10.0, 0.0])]),
             radius: format!("{profile_r_mm} mm"),
             ..Default::default()
         })
@@ -92,7 +92,7 @@ fn coil_wire_api_accepts_sketch_line_work_axis_and_direction_flip_4360() {
             .add_entity(&AddSketchEntityArgs {
                 sketch_index: 0,
                 kind: "line".into(),
-                points: Some(vec![Some(vec![0.0, 0.0]), Some(vec![0.0, 10.0])]),
+                points: Some(vec![Some(vec![0.0, 0.0]), Some(vec![0.0, 1.0])]),
                 construction: true,
                 ..Default::default()
             })

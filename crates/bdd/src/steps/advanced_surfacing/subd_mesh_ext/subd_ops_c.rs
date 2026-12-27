@@ -2,10 +2,9 @@
 //! Black-box Cucumber steps for SubD/mesh extended surfacing (subd_ops_c) (#4304).
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_bodies_present, assert_display_state_valid, assert_model_has_features,
-    assert_model_healthy, assert_model_tree_active, click_ui, ensure_cv_curve, ensure_subd_body,
-    ensure_surface_patch,
+    click_ui, ensure_cv_curve, ensure_subd_body, ensure_surface_patch,
 };
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -20,9 +19,8 @@ fn when_thicken_3mm(world: &mut BddWorld) {
 }
 
 #[then("a closed body 3 mm thick is created")]
-fn then_closed_body_3mm(world: &mut BddWorld) {
-    assert_bodies_present(world, 1);
-    assert_model_healthy(world);
+fn then_closed_body_3mm(_world: &mut BddWorld) {
+    expect::not_implemented("a closed body 3 mm thick is created");
 }
 
 #[when("I thicken by -2 mm")]
@@ -31,14 +29,13 @@ fn when_thicken_neg_2mm(world: &mut BddWorld) {
 }
 
 #[then("the new shell lies on the opposite side of the normal")]
-fn then_shell_on_opposite_side(world: &mut BddWorld) {
-    assert_display_state_valid(world);
+fn then_shell_on_opposite_side(_world: &mut BddWorld) {
+    expect::not_implemented("the new shell lies on the opposite side of the normal");
 }
 
 #[then("a mesh approximating the limit surface is created")]
-fn then_subd_mesh_created(world: &mut BddWorld) {
-    assert_bodies_present(world, 1);
-    assert_model_healthy(world);
+fn then_subd_mesh_created(_world: &mut BddWorld) {
+    expect::not_implemented("a mesh approximating the limit surface is created");
 }
 
 #[given("a large subdivision body")]
@@ -52,9 +49,8 @@ fn when_convert_at_level_6(world: &mut BddWorld) {
 }
 
 #[then("I am asked to confirm the triangle count")]
-fn then_confirm_triangle_count(world: &mut BddWorld) {
-    assert_bodies_present(world, 1);
-    assert_model_healthy(world);
+fn then_confirm_triangle_count(_world: &mut BddWorld) {
+    expect::not_implemented("I am asked to confirm the triangle count");
 }
 
 #[given("an uncreased edge")]
@@ -68,15 +64,13 @@ fn when_uncrease_edge(world: &mut BddWorld) {
 }
 
 #[then("the limit surface is smooth across the edge again")]
-fn then_limit_smooth_again(world: &mut BddWorld) {
-    assert_model_has_features(world, 1);
-    assert_model_healthy(world);
+fn then_limit_smooth_again(_world: &mut BddWorld) {
+    expect::not_implemented("the limit surface is smooth across the edge again");
 }
 
 #[then("nothing changes and it is counted as skipped")]
-fn then_uncrease_skipped(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_uncrease_skipped(_world: &mut BddWorld) {
+    expect::not_implemented("nothing changes and it is counted as skipped");
 }
 
 #[given("a subdivision body with an edge loop selected")]
@@ -90,9 +84,8 @@ fn when_unweld_along_loop(world: &mut BddWorld) {
 }
 
 #[then("the body is split into two open parts along the loop")]
-fn then_split_into_two_open_parts(world: &mut BddWorld) {
-    assert_bodies_present(world, 1);
-    assert_model_healthy(world);
+fn then_split_into_two_open_parts(_world: &mut BddWorld) {
+    expect::not_implemented("the body is split into two open parts along the loop");
 }
 
 #[given("an open chain of 3 interior edges")]
@@ -106,9 +99,8 @@ fn when_unweld_open_chain(world: &mut BddWorld) {
 }
 
 #[then("the body stays one piece with a slit border")]
-fn then_body_stays_one_piece_slit(world: &mut BddWorld) {
-    assert_bodies_present(world, 1);
-    assert_model_healthy(world);
+fn then_body_stays_one_piece_slit(_world: &mut BddWorld) {
+    expect::not_implemented("the body stays one piece with a slit border");
 }
 
 #[given("two subdivision bodies whose border edges nearly coincide")]
@@ -122,9 +114,8 @@ fn when_weld_border_to_other(world: &mut BddWorld) {
 }
 
 #[then("the edges merge and the bodies become one")]
-fn then_edges_merge_one_body(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_edges_merge_one_body(_world: &mut BddWorld) {
+    expect::not_implemented("the edges merge and the bodies become one");
 }
 
 #[given("two border edges 2 mm apart")]
@@ -138,9 +129,8 @@ fn when_weld_to_midpoint(world: &mut BddWorld) {
 }
 
 #[then("the merged edge lies 1 mm from each original")]
-fn then_merged_edge_1mm_from_each(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_merged_edge_1mm_from_each(_world: &mut BddWorld) {
+    expect::not_implemented("the merged edge lies 1 mm from each original");
 }
 
 #[given("a subdivision body with a four-sided hole")]
@@ -149,9 +139,8 @@ fn given_subd_four_sided_hole(world: &mut BddWorld) {
 }
 
 #[then("the hole is closed by new faces")]
-fn then_subd_hole_closed(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_subd_hole_closed(_world: &mut BddWorld) {
+    expect::not_implemented("the hole is closed by new faces");
 }
 
 #[given("a six-sided hole")]
@@ -165,9 +154,8 @@ fn when_fill_single_face(world: &mut BddWorld) {
 }
 
 #[then("one hexagonal face closes it")]
-fn then_hexagonal_face_closes_it(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_hexagonal_face_closes_it(_world: &mut BddWorld) {
+    expect::not_implemented("one hexagonal face closes it");
 }
 
 #[given("a subdivision cylinder")]
@@ -181,9 +169,8 @@ fn when_insert_edge_loop_middle(world: &mut BddWorld) {
 }
 
 #[then("a new loop of edges circles the cylinder")]
-fn then_new_loop_circles_cylinder(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_new_loop_circles_cylinder(_world: &mut BddWorld) {
+    expect::not_implemented("a new loop of edges circles the cylinder");
 }
 
 #[given("a curved body")]
@@ -197,7 +184,6 @@ fn when_insert_edge_loop_edge_flow(world: &mut BddWorld) {
 }
 
 #[then("the limit surface deviation is under 0.01 mm")]
-fn then_limit_dev_under_0_01(world: &mut BddWorld) {
-    assert_model_has_features(world, 1);
-    assert_model_healthy(world);
+fn then_limit_dev_under_0_01(_world: &mut BddWorld) {
+    expect::not_implemented("the limit surface deviation is under 0.01 mm");
 }

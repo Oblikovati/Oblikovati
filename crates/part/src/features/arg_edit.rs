@@ -6,6 +6,7 @@
 use super::{
     PartFeatureSlice,
     add_registry::add_feature_definition,
+    linked_args::adopt_parameters,
     panel_edit::{part_before, shown_values},
     panel_input::PanelInput,
     spec_for,
@@ -41,7 +42,7 @@ pub(crate) fn scalar_list<const N: usize>(
 
 /// Make the definition again with the arguments and the numbers of `request`.
 pub(crate) fn edit_with_args(
-    doc: &PartDocument,
+    doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
     request: &EditFeatureArgs,
     scalars: &[ScalarArg],
@@ -54,7 +55,9 @@ pub(crate) fn edit_with_args(
     }
     replace_args(&mut args, request.args.0.as_ref())?;
     let mut before = part_before(doc, id)?;
-    add_feature_definition(&mut before, eval, &kind, &args).map(|(_, definition)| definition)
+    let (_, definition) = add_feature_definition(&mut before, eval, &kind, &args)?;
+    adopt_parameters(doc, &before, &definition)?;
+    Ok(definition)
 }
 
 /// The kind and all arguments that make the feature as it is now.

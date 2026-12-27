@@ -13,10 +13,10 @@ use oblikovati_api::{
     },
     wire::{
         CommitSketchMoveArgs, METHOD_SKETCH_COMMIT_MOVE, METHOD_SKETCH_PLAN_MOVE,
-        PlanSketchMoveArgs, PlanSketchMoveResult,
+        METHOD_SKETCH_TRANSFORM, PlanSketchMoveArgs, PlanSketchMoveResult, TransformSketchArgs,
     },
 };
-use oblikovati_foundation::{ApplicationPrompt, Dimension, Quantity, UnitsOfMeasure};
+use oblikovati_foundation::ApplicationPrompt;
 use oblikovati_gui::{
     GuiSketchMoveAction, GuiSketchMoveDimPolicy, GuiSketchMoveGeomPolicy, GuiSketchMoveStage,
     GuiSketchMoveStatus,
@@ -109,7 +109,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn pick_sketch_move_base(&mut self, point_cm: [f64; 2]) {
         self.frame.sketch_move_base = Some(point_cm);
-        if self.picked_entities_have_constraints() {
+        // A copy leaves the picked geometry and its constraints as they are.
+        if !self.moves_a_copy() && self.picked_entities_have_constraints() {
             self.request_sketch_move_constraint_removal();
         } else if let Some(status) = self.frame.sketch_move.as_mut() {
             status.stage = GuiSketchMoveStage::Target;
@@ -122,14 +123,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         let base = self.frame.sketch_move_base.unwrap_or([0.0, 0.0]);
         let delta_cm = [point_cm[0] - base[0], point_cm[1] - base[1]];
-        let units = self.active_part_units();
-        let delta_pref = [
-            units.to_preferred(Quantity::new(delta_cm[0], Dimension::Length)),
-            units.to_preferred(Quantity::new(delta_cm[1], Dimension::Length)),
-        ];
         let approve_geom = self.frame.sketch_move_approved_geom
             || self.is_prompt_suppressed(ApplicationPrompt::RemoveSketchConstraintsOnMove);
-        if let Err(err) = self.execute_sketch_move_plan_and_commit(sk, delta_pref, approve_geom) {
+        if let Err(err) = self.execute_sketch_move_plan_and_commit(sk, delta_cm, approve_geom) {
             self.status_message = err;
         }
     }
@@ -213,15 +209,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn execute_sketch_move_plan_and_commit(
         &mut self,
         sk: i64,
-        delta_pref: [f64; 2],
+        delta_cm: [f64; 2],
         approve_geom: bool,
     ) -> Result<(), String> {
         let entities = self.resolve_move_entities()?;
+        if self.moves_a_copy() {
+            return self.commit_sketch_move_copy(sk, entities, delta_cm);
+        }
         let (dim_policy, geom_policy) = self.move_wire_policies();
         let plan_args = PlanSketchMoveArgs {
             sketch_index: sk,
             entities: Some(entities),
-            vector: Some(delta_pref.to_vec()),
+            vector: Some(delta_cm.to_vec()),
             dimension_policy: dim_policy,
             geometric_policy: geom_policy,
         };
@@ -233,6 +232,28 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             approve_geometric: approve_geom,
         };
         let _ = self.call_move_method(METHOD_SKETCH_COMMIT_MOVE, &commit_args)?;
+        self.frame.scene_dirty = true;
+        Ok(())
+    }
+
+    fn moves_a_copy(&self) -> bool {
+        self.frame.sketch_move.is_some_and(|status| status.copy)
+    }
+
+    fn commit_sketch_move_copy(
+        &mut self,
+        sketch_index: i64,
+        entities: Vec<u64>,
+        delta_cm: [f64; 2],
+    ) -> Result<(), String> {
+        let request = TransformSketchArgs {
+            sketch_index,
+            op: "copy".into(),
+            entities: Some(entities),
+            vector: Some(delta_cm.to_vec()),
+            ..Default::default()
+        };
+        self.call_move_method(METHOD_SKETCH_TRANSFORM, &request)?;
         self.frame.scene_dirty = true;
         Ok(())
     }
@@ -261,14 +282,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             GuiSketchMoveGeomPolicy::Always => SKETCH_MOVE_GEOMETRIC_ALWAYS,
         };
         (dim, geom)
-    }
-
-    fn active_part_units(&self) -> UnitsOfMeasure {
-        self.workspace
-            .active_document()
-            .and_then(|doc| doc.parameters())
-            .map(|params| params.units().clone())
-            .unwrap_or_default()
     }
 }
 

@@ -2,7 +2,7 @@
 //! The fillet, align, rebuild, and fair panels use each of their fields (#4308).
 use super::{
     PartFeatureKind as Kind,
-    args_fixture::{Fixture, chosen, fixture, selected, typed},
+    test_args_fixture::{Fixture, chosen, fixture, selected, typed},
 };
 use crate::{
     feature::{part::PartFeatureDefinition as Definition, surfacing_feature::SurfacingOperation},

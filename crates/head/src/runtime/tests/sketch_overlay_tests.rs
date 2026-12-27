@@ -16,7 +16,7 @@ fn runtime_with_circle() -> DesktopRuntime<MemoryDocumentFiles> {
     let sketch = super::call_wire(&mut rt, METHOD_SKETCH_CREATE, json!({"plane": "xy"}));
     let circle = json!({
         "sketchIndex": sketch["sketchIndex"], "kind": "circle",
-        "points": [[500, 0]], "radius": "20 mm"
+        "points": [[50.0, 0.0]], "radius": "20 mm"
     });
     super::call_wire(&mut rt, METHOD_SKETCH_ADD_ENTITY, circle);
     rt.sync_display_from_workspace().unwrap();

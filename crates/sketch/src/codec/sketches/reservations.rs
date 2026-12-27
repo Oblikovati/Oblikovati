@@ -47,6 +47,29 @@ pub(super) fn initial_sketch_marks(
         dimension_names,
     })
 }
+/// Merge `names` into the saved names; a package without sketches has no names to keep.
+pub(super) fn with_dimension_names(
+    package: &RawDocumentPackage,
+    names: &SketchDimensionNameReservations,
+) -> Result<RawDocumentPackage, PackageCodecError> {
+    let mut restored = restore_sketches(package)?;
+    let sketch = restored.sketch_ids.high_water();
+    let mut wanted = names.marks();
+    wanted.retain(|&owner, _| owner <= sketch);
+    let mut marks = restored.dimension_names.marks();
+    merge_local_marks(&mut marks, wanted);
+    if marks == restored.dimension_names.marks() {
+        return Ok(package.clone());
+    }
+    let marks = SketchReservationMarks {
+        sketch,
+        entity: restored.entity_ids.high_water(),
+        constraints: restored.constraint_ids.marks(),
+        dimension_names: marks,
+    };
+    let sketches = std::mem::take(&mut restored.sketches);
+    with_sketch_reservations(package, &sketches, marks)
+}
 fn require_local_monotonicity(
     kind: &str,
     retained: &BTreeMap<u64, u64>,

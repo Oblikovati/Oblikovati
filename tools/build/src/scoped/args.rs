@@ -23,6 +23,9 @@ pub(crate) struct ScopedOptions {
     pub(crate) fix: bool,
     pub(crate) test_mode: TestMode,
     pub(crate) filter: Option<String>,
+    /// Open the windows of display tests on the desktop of the user.
+    pub(crate) desktop: bool,
+    pub(crate) software_vulkan: bool,
 }
 
 /// Parse flags for `check`, `build`, `test`, `lint`, `cov`, `dup`, or `verify`.
@@ -43,6 +46,8 @@ struct ParseState {
     fix: bool,
     test_mode: Option<TestMode>,
     filter: Option<String>,
+    desktop: bool,
+    software_vulkan: bool,
 }
 
 impl ParseState {
@@ -53,6 +58,8 @@ impl ParseState {
             fix: self.fix,
             test_mode: self.test_mode.unwrap_or(TestMode::All),
             filter: self.filter,
+            desktop: self.desktop,
+            software_vulkan: self.software_vulkan,
         })
     }
 
@@ -92,8 +99,20 @@ fn consume_arg(cmd: &str, args: &[&str], idx: usize, state: &mut ParseState) -> 
             state.fix = true;
             Ok(idx + 1)
         }
+        "--desktop" if runs_tests(cmd) => {
+            state.desktop = true;
+            Ok(idx + 1)
+        }
+        "--software-vulkan" if runs_tests(cmd) => {
+            state.software_vulkan = true;
+            Ok(idx + 1)
+        }
         _ => consume_test_arg(cmd, args, idx, state),
     }
+}
+
+fn runs_tests(cmd: &str) -> bool {
+    matches!(cmd, "test" | "cov" | "verify")
 }
 
 fn consume_test_arg(

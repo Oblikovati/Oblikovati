@@ -7,10 +7,14 @@ use oblikovati_api::{client::Client, types::*, wire::*};
 use oblikovati_storage::MemoryDocumentFiles;
 use oblikovati_workspace::{Workspace, WorkspaceHost};
 
-fn scratch_dir(tag: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("oblikovati_ws_w3a_{tag}_{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("create temp dir");
-    dir
+const SCAN: &str = "/scans/scan.xyz";
+
+/// A part in a workspace that has one scan file.
+fn part_beside_scan(points: &str) -> (Workspace<MemoryDocumentFiles>, SequenceGuids, u64) {
+    let (mut ws, guids, id) = part_workspace("ScanPart");
+    let scan = ws.files_mut().insert(SCAN, points.into());
+    scan.expect("a new file");
+    (ws, guids, id)
 }
 
 #[test]
@@ -89,18 +93,15 @@ fn sheet_metal_rules_round_trip_and_flat_patterns_are_refused() {
 #[test]
 fn point_clouds_all_17_methods_round_trip() {
     let empty = Default::default();
-    let dir = scratch_dir("pc");
-    let xyz_path = dir.join("scan.xyz");
-    std::fs::write(&xyz_path, "0 0 5\n10 0 5\n0 10 5\n10 10 5\n5 5 5\n").expect("write xyz");
-
-    let (mut ws, mut guids, _) = part_workspace("ScanPart");
+    let points = "0 0 50\n100 0 50\n0 100 50\n100 100 50\n50 50 50\n";
+    let (mut ws, mut guids, _) = part_beside_scan(points);
     let client = Client::new(WorkspaceHost::new(&mut ws, &mut guids, "test"));
 
     let pc = client
         .point_clouds()
         .attach(&AttachPointCloudArgs {
             name: "Scan1".into(),
-            full_file_name: xyz_path.to_string_lossy().into_owned(),
+            full_file_name: SCAN.into(),
         })
         .expect("attach");
     assert_eq!(pc.name, "Scan1");
@@ -282,5 +283,48 @@ fn point_clouds_all_17_methods_round_trip() {
             .expect("delete")
             .deleted
     );
-    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_scan_stays_with_the_document_and_undo_brings_it_back() {
+    let (mut ws, mut guids, id) = part_beside_scan("0 0 0\n10 0 0\n");
+    let count = |ws: &mut Workspace<MemoryDocumentFiles>, guids: &mut SequenceGuids| {
+        let client = Client::new(WorkspaceHost::new(ws, guids, "test"));
+        let list = client.point_clouds().list(&Default::default());
+        list.expect("list").point_clouds.unwrap_or_default().len()
+    };
+    let attach = |full_file_name: String| AttachPointCloudArgs {
+        name: String::new(),
+        full_file_name,
+    };
+    {
+        let client = Client::new(WorkspaceHost::new(&mut ws, &mut guids, "test"));
+        let missing = client.point_clouds().attach(&attach("none.xyz".into()));
+        assert!(missing.unwrap_err().0.contains("none.xyz"));
+        assert_eq!(
+            client
+                .point_clouds()
+                .attach(&attach(SCAN.into()))
+                .expect("attach")
+                .name,
+            "Cloud1"
+        );
+    }
+    // The document has its own copy.
+    ws.files_mut().remove(SCAN).expect("the scan file");
+    let id = oblikovati_foundation::DocumentId::new(id).expect("document");
+    assert!(ws.point_cloud_stamp().is_some());
+    ws.undo(id).expect("undo");
+    assert_eq!(count(&mut ws, &mut guids), 0);
+    ws.redo(id).expect("redo");
+    assert_eq!(count(&mut ws, &mut guids), 1);
+    let path = std::path::Path::new("/scan.opd");
+    ws.save_document_as(id, path, "test", &mut guids)
+        .expect("save");
+    ws.close_document(id, false).expect("close");
+    ws.open_document(path, "test", &mut guids).expect("open");
+    assert_eq!(count(&mut ws, &mut guids), 1);
+    let mut points = 0;
+    ws.draw_point_clouds(&mut |_, _| points += 1);
+    assert_eq!(points, 2);
 }

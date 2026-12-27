@@ -14,7 +14,7 @@ pub(super) fn draw_window(
     repl: &CommandRepl,
     events: &mut Vec<DeclarativeGuiEvent>,
 ) {
-    window_state.had_keyboard = false;
+    window_state.keyboard_before = std::mem::take(&mut window_state.had_keyboard);
     if !window_state.open.is_open() {
         return;
     }
@@ -30,7 +30,7 @@ fn configure_window<'ui, 'p>(
     ui: &'ui Ui,
     open: &'p mut bool,
     focus: bool,
-) -> imgui::Window<'ui, 'p, &'static str>
+) -> crate::dockable_window::ToolWindow<'ui, 'p>
 where
     'ui: 'p,
 {
@@ -77,12 +77,12 @@ fn draw_prompt_action_buttons(
     events: &mut Vec<DeclarativeGuiEvent>,
 ) {
     ui.same_line();
-    if ui.small_button("OK##repl-ok") {
+    if ui.small_push_button("OK##repl-ok") {
         events.push(DeclarativeGuiEvent::SubmitCommandLine(String::new()));
         window_state.focus_input_next = true;
     }
     ui.same_line();
-    if ui.small_button("Cancel##repl-cancel") {
+    if ui.small_push_button("Cancel##repl-cancel") {
         events.push(DeclarativeGuiEvent::EscapeCommandLine);
         window_state.focus_input_next = true;
     }
@@ -96,7 +96,7 @@ fn draw_tool_option_buttons(
 ) {
     for (idx, option) in options.iter().enumerate() {
         ui.same_line();
-        if ui.small_button(format!("{option}##repl-opt-{idx}")) {
+        if ui.small_push_button(format!("{option}##repl-opt-{idx}")) {
             events.push(DeclarativeGuiEvent::SubmitCommandLine((*option).to_owned()));
             window_state.focus_input_next = true;
         }
@@ -159,8 +159,10 @@ fn draw_input_row(
     }
     let entered = build_input_widget(window_state, ui);
     window_state.had_keyboard = ui.is_item_active();
-    if window_state.had_keyboard {
-        handle_keys(window_state, ui, repl, events);
+    if window_state.keyboard_before && ui.is_key_pressed_no_repeat(Key::Escape) {
+        window_state.handle_escape(events);
+    } else if window_state.had_keyboard {
+        handle_keys(window_state, ui, repl);
     }
     if entered {
         window_state.submit_current(events);
@@ -169,30 +171,26 @@ fn draw_input_row(
 
 fn build_input_widget(window_state: &mut DeclarativeCommandWindow, ui: &Ui) -> bool {
     ui.set_next_item_width(-1.);
-    ui.input_text("##declarative-cmd-input", &mut window_state.input)
+    let entered = ui
+        .input_text("##declarative-cmd-input", &mut window_state.input)
         .hint("Enter command, alias, distance, or coordinate...")
         .enter_returns_true(true)
         .callback(
             InputTextCallback::ALWAYS,
             CursorToEndCallback(&mut window_state.cursor_to_end),
         )
-        .build()
+        .build();
+    crate::accessibility::record_input(ui, "Command input", &window_state.input, true);
+    entered
 }
 
-fn handle_keys(
-    window_state: &mut DeclarativeCommandWindow,
-    ui: &Ui,
-    repl: &CommandRepl,
-    events: &mut Vec<DeclarativeGuiEvent>,
-) {
+fn handle_keys(window_state: &mut DeclarativeCommandWindow, ui: &Ui, repl: &CommandRepl) {
     if ui.is_key_pressed_no_repeat(Key::Tab) {
         accept_autocomplete_selection(window_state);
     } else if ui.is_key_pressed_no_repeat(Key::UpArrow) {
         step_selection_up(window_state, repl);
     } else if ui.is_key_pressed_no_repeat(Key::DownArrow) {
         step_selection_down(window_state, repl);
-    } else if ui.is_key_pressed_no_repeat(Key::Escape) {
-        window_state.handle_escape(events);
     }
 }
 
@@ -234,7 +232,7 @@ fn draw_scrollback_entries(
     grew: bool,
 ) {
     if entries.is_empty() {
-        ui.text_disabled("Type any command or alias (e.g. E, L, FILLET, LOFT)...");
+        ui.muted_text("Type any command or alias (e.g. E, L, FILLET, LOFT)...");
     }
     for entry in entries {
         let _col = severity_rgba(ui, entry.severity)

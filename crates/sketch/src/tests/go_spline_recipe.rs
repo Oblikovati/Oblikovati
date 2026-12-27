@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use crate::{PlanarSplineDefinition, tests::legacy::planar_spline::evaluate_planar_spline};
+use crate::{kernel::PlanarSplineDefinition, tests::legacy::planar_spline::evaluate_planar_spline};
 #[path = "go_recipe_fixture.rs"]
 mod fixture;
 use fixture::{FIT_POINTS, GoSplineOracle};

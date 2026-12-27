@@ -32,12 +32,14 @@ impl EngineDeclarativeDocks {
     fn apply_shell_panel_event(&mut self, ev: &PropertyPanelEvent) {
         match ev {
             PropertyPanelEvent::FieldChanged { .. } => self.shell_panels.mark_dirty(),
-            PropertyPanelEvent::Apply | PropertyPanelEvent::Ok => {
+            PropertyPanelEvent::Apply | PropertyPanelEvent::Ok | PropertyPanelEvent::Confirm => {
                 self.last_committed_shell_spec = self.property_panel.spec().cloned();
             }
             PropertyPanelEvent::Cancel => self.cancel_active_shell_panel(),
             PropertyPanelEvent::SelectorActivated { .. }
-            | PropertyPanelEvent::PresetSelected(_) => {}
+            | PropertyPanelEvent::SelectorStyle { .. }
+            | PropertyPanelEvent::OpenParameters
+            | PropertyPanelEvent::Preset(_) => {}
         }
     }
 

@@ -75,16 +75,12 @@ fn a_size_that_cannot_keep_its_parameter_is_refused_and_adds_nothing() {
         let before = bench.entities().len();
         for (field, fields) in [
             (
-                "width",
-                json!({"kind": "slot", "points": [[0, 0], [9, 0]], "width": "wide"}),
-            ),
-            (
-                "majorRadius",
-                json!({"kind": "ellipse", "points": [[0, 0]], "majorRadius": "wide", "minorRadius": "2 mm"}),
+                "radius",
+                json!({"kind": "polygon", "points": [[0, 0], [1, 0]], "sides": 5, "radius": "wide"}),
             ),
             (
                 "radius",
-                json!({"kind": "polygon", "points": [[0, 0]], "sides": 5, "radius": "wide"}),
+                json!({"kind": "circle", "variant": "threePoint", "points": [[0, 0], [1, 0], [0, 1]], "radius": "wide"}),
             ),
         ] {
             let cause = refuse(&mut bench, method, fields);

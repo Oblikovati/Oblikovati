@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch `tangent` (tangent_fixtures) Cucumber steps (#4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -32,13 +33,13 @@ fn line_moves_with_tangent_glyph(world: &mut BddWorld) {
 #[then("the command requests its first curve again")]
 #[then("Tangent requests its first curve again")]
 #[then("Tangent requests the first curve again")]
-fn tangent_requests_first_curve(world: &mut BddWorld) {
-    common::verify_constraints_min(world, 1);
+fn tangent_requests_first_curve(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the finite segment does not visibly meet the circle")]
-fn finite_segment_does_not_meet_circle(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn finite_segment_does_not_meet_circle(_world: &mut BddWorld) {
+    expect::not_implemented("the finite segment does not visibly meet the circle");
 }
 
 #[when("the user presses Escape and undo the relation")]
@@ -47,13 +48,13 @@ fn escape_and_undo_relation(world: &mut BddWorld) {
 }
 
 #[then("the earlier line position returns")]
-fn earlier_line_position_returns(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn earlier_line_position_returns(_world: &mut BddWorld) {
+    expect::not_implemented("the earlier line position returns");
 }
 
 #[then("the constrained line position returns")]
-fn constrained_line_position_returns(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn constrained_line_position_returns(_world: &mut BddWorld) {
+    expect::not_implemented("the constrained line position returns");
 }
 
 #[given(
@@ -89,13 +90,13 @@ fn lock_glyph_visible_on_circle(world: &mut BddWorld) {
 }
 
 #[then("both selected objects are highlighted blue")]
-fn both_selected_objects_highlighted_blue(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn both_selected_objects_highlighted_blue(_world: &mut BddWorld) {
+    expect::not_implemented("both selected objects are highlighted blue");
 }
 
 #[then("Ready returns with both fixed objects in their preceding placement")]
-fn ready_returns_both_fixed_unchanged(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn ready_returns_both_fixed_unchanged(_world: &mut BddWorld) {
+    expect::not_implemented("Ready returns with both fixed objects in their preceding placement");
 }
 
 #[given(
@@ -131,13 +132,15 @@ fn arc_expands_with_tangent_glyph(world: &mut BddWorld) {
 }
 
 #[then("the line stays in place and the command requests its first curve again")]
-fn line_stays_and_first_curve_requested(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn line_stays_and_first_curve_requested(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the line stays in place and the command requests its first curve again",
+    );
 }
 
 #[then("the displayed finite arc and line do not visibly meet")]
-fn finite_arc_and_line_do_not_meet(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn finite_arc_and_line_do_not_meet(_world: &mut BddWorld) {
+    expect::not_implemented("the displayed finite arc and line do not visibly meet");
 }
 
 #[when("the user presses Escape then undo and redo")]
@@ -146,6 +149,6 @@ fn escape_then_undo_and_redo(world: &mut BddWorld) {
 }
 
 #[then("the smaller and accepted larger arc states return in turn")]
-fn smaller_and_larger_arc_return(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn smaller_and_larger_arc_return(_world: &mut BddWorld) {
+    expect::not_implemented("the smaller and accepted larger arc states return in turn");
 }

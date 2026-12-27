@@ -19,7 +19,7 @@ all = "warn"
 [dependencies]
 oblikovati-api.workspace = true
 oblikovati-foundation = { path = "../foundation" }
-serde = { version = "1.0.229", features = ["derive"] }
+serde = { version = "1.0.230", features = ["derive"] }
 xml = "=1.4.0"
 
 [dev-dependencies]

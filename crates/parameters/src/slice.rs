@@ -10,7 +10,7 @@ use oblikovati_command_core::{
     BindableOperation, BindingScope, CommandAvailability, CommandBarGrammar, CommandDescriptor,
     CommandSlice, CommandToken, InteractiveTool, PanelControlSpec, PanelSection, PanelValue,
     PropertyPanelSpec, ShortcutChord, Surface, ToolLaunchMode, ToolPick, ToolStepOutcome,
-    TriggerMode, WireDispatchFn, WireEndpoint,
+    TriggerMode, WireEndpoint,
 };
 use oblikovati_foundation::{Dimension, DomainError, UnitsOfMeasure};
 use serde::{Serialize, de::DeserializeOwned};
@@ -71,7 +71,10 @@ impl CommandSlice for ManageParametersSlice {
     }
 }
 
-const STATELESS_ENDPOINTS: &[(&str, &str, WireDispatchFn)] = &[
+/// A request that needs no document.
+type StatelessCall = fn(&str) -> Result<String, DomainError>;
+
+const STATELESS_ENDPOINTS: &[(&str, &str, StatelessCall)] = &[
     (METHOD_UNITS_CONVERT, "Convert unit value", wire_convert),
     (
         METHOD_UNITS_GET_TYPE_FROM_STRING,

@@ -17,10 +17,10 @@ oblikovati-api.workspace = true
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 [target.'cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))'.dependencies]
-mlua = { version = "=0.12.2", features = ["lua51", "vendored"] }
+mlua = { version = "=0.12.3", features = ["lua51", "vendored"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
-windows-sys = { version = "=0.61.2", features = ["Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading"] }
+windows-sys = { version = "=0.101.0", features = ["Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading"] }
 
 [target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
-rustix = { version = "=1.1.6", features = ["process"] }
+rustix = { version = "=1.1.7", features = ["process"] }

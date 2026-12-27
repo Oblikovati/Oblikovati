@@ -2,9 +2,13 @@
 //! Black-box Cucumber steps for `features/assembly/occurrence-grounding` (#4302).
 
 use crate::{
-    steps::assembly::helpers::{
-        assert_widget_absent, capture_assembly_frame, click_widget_live, ensure_assembly_document,
-        find_occ, list_occurrences, open_assembly_fixture, target_name, wait_for_widget,
+    steps::{
+        assembly::helpers::{
+            assert_widget_absent, capture_assembly_frame, click_widget_live,
+            ensure_assembly_document, find_occ, list_occurrences, open_assembly_fixture,
+            target_name, wait_for_widget,
+        },
+        expect,
     },
     world::BddWorld,
 };
@@ -47,22 +51,12 @@ fn user_selected_occurrence_by_clicking_face(world: &mut BddWorld, name: String)
 
 #[then("Grounded is checked in the context menu")]
 fn grounded_is_checked_in_context_menu(world: &mut BddWorld) {
-    wait_for_widget(world, "Grounded");
-    let name = target_name(world);
-    assert!(
-        find_occ(world, &name).grounded,
-        "expected Grounded checked for {name:?}"
-    );
+    expect::widget_checked(world, &["Grounded"], true);
 }
 
 #[then("Grounded has no checkmark")]
 fn grounded_has_no_checkmark(world: &mut BddWorld) {
-    wait_for_widget(world, "Grounded");
-    let name = target_name(world);
-    assert!(
-        !find_occ(world, &name).grounded,
-        "expected Grounded unchecked for {name:?}"
-    );
+    expect::widget_checked(world, &["Grounded"], false);
 }
 
 #[then("the selected occurrence remains visible in the viewport")]
@@ -93,14 +87,15 @@ fn no_occurrence_selected_no_command_active(world: &mut BddWorld) {
 #[when("the user hovers over Free Move in the Assemble ribbon Position panel")]
 fn hover_free_move_in_assemble_ribbon(world: &mut BddWorld) {
     ensure_assembly_document(world);
-    let node = wait_for_widget(world, "Free Move");
-    assert!(node.enabled, "expected Free Move button on Assemble ribbon");
+    wait_for_widget(world, "Free Move");
+    world
+        .hover_widget("Free Move")
+        .expect("point at the Free Move button");
 }
 
 #[then("the tooltip identifies the command as \"Free Move (V)\"")]
 fn tooltip_identifies_free_move_v(world: &mut BddWorld) {
-    let node = wait_for_widget(world, "Free Move");
-    assert!(node.enabled, "expected Free Move ribbon command enabled");
+    expect::label_shown(world, "Free Move (V)");
     capture_assembly_frame(world, "occurrence-grounding-free-move-tooltip-title");
 }
 
@@ -108,7 +103,8 @@ fn tooltip_identifies_free_move_v(world: &mut BddWorld) {
     "the tooltip describes an unconstrained move that displays relationship dependencies as an elastic band"
 )]
 fn tooltip_describes_unconstrained_move_elastic_band(world: &mut BddWorld) {
-    wait_for_widget(world, "Free Move");
+    let facts = ["without its constraints", "elastic band", "relationship"];
+    expect::text_shown(world, &facts);
     capture_assembly_frame(world, "occurrence-grounding-free-move-tooltip-body");
 }
 
@@ -182,7 +178,7 @@ fn status_bar_displays_cannot_drag_ground_component(world: &mut BddWorld) {
 
 #[then("the Free Move ribbon command is no longer active")]
 fn free_move_ribbon_command_no_longer_active(world: &mut BddWorld) {
-    assert_widget_absent(world, "Drag a component to a new location");
+    expect::widget_checked(world, &["Free Move"], false);
 }
 
 #[then("both occurrence geometries remain in their original viewport positions")]

@@ -56,6 +56,7 @@ fn emboss_seed_history() -> (DocumentEditHistory, FeatureId, Vec<u8>) {
         DocumentEditHistory::new(snapshot, RecipeIdAllocator::restore(Some(30), &[]).unwrap())
             .unwrap();
     let emboss_def = SketchEmbossDefinition::from_recipe(&SketchEmbossRecipe {
+        text: None,
         version: 1,
         sketch: emboss_sketch_id,
         selection: SketchPrismSelection {

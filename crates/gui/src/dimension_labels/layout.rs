@@ -206,7 +206,7 @@ fn label_reaches_viewport(
     }) {
         return true;
     }
-    label.line.is_some_and(|[a, b]| {
+    label.segments().any(|[a, b]| {
         let point = |p: [i32; 2]| local(std::array::from_fn(|axis| p[axis] as f32 / scale[axis]));
         segment_intersects_viewport(point(a), point(b), area)
     })
@@ -301,6 +301,7 @@ mod tests {
         let mut label = GuiDimensionLabel {
             pixel: [90, 150],
             line: None,
+            bend: Vec::new(),
             witnesses: None,
             unit: None,
             text: "10".into(),

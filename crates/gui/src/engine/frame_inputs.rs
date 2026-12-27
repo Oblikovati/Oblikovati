@@ -2,99 +2,6 @@
 //! Inspect frame navigation input without changing keyboard capture.
 use super::*;
 
-pub(super) fn draw_status_and_update_triggers(
-    ui: &imgui::Ui,
-    request: &GuiFrameRequest,
-    home_was_active: bool,
-    status_args: (Option<&str>, Option<&str>),
-    workspace: &crate::application::workspace_layout::WorkspaceLayout,
-    declarative: &mut crate::declarative::EngineDeclarativeDocks,
-    files: &mut crate::files::GuiDocumentFiles,
-) {
-    let update_badge = declarative.status_bar_update_badge();
-    let badge_clicked = workspace.draw_status(
-        ui,
-        request,
-        home_was_active,
-        status_args,
-        update_badge.as_deref(),
-    );
-    declarative.handle_update_triggers(ui, files.take_check_updates_request(), badge_clicked);
-}
-/// True when the user asks for the Constraint Inference Scope dialog.
-pub(super) fn draw_utility_panels(
-    ui: &imgui::Ui,
-    commands: &GuiCommandState,
-    panels: (
-        &mut crate::application::document_metadata::MetadataEditor,
-        &mut crate::history_browser::HistoryBrowser,
-        &mut crate::selection_filter::SelectionFilterPanel,
-        &mut crate::command_bar::CommandBarPanel,
-    ),
-    selected: &mut Vec<GuiShellAction>,
-) -> bool {
-    let (metadata, history_browser, selection_filter, command_bar) = panels;
-    let open_inference_scope = super::model_click::take_utility_panel_actions(
-        (metadata, history_browser, selection_filter),
-        commands,
-        selected,
-    );
-    metadata.panel(ui, commands, selected);
-    selection_filter.draw(ui, commands, selected);
-    history_browser.draw(ui, commands, selected);
-    command_bar.draw(ui, commands, selected);
-    open_inference_scope
-}
-pub(super) fn draw_document_panels(
-    ui: &imgui::Ui,
-    request: &GuiFrameRequest,
-    area: crate::application::document_creation::workspaces::WorkspaceArea,
-    home_active: bool,
-    panels: (
-        &mut crate::files::GuiDocumentFiles,
-        &mut crate::ui_scale::GuiScalePreferences,
-        &mut crate::document_tabs::DocumentTabs,
-    ),
-    owners: (
-        &mut crate::application::workspace_layout::WorkspaceLayout,
-        &mut crate::parameters::GuiParameterEditor,
-        &mut crate::selection_filter::SelectionFilterPanel,
-        &mut crate::history_browser::HistoryBrowser,
-    ),
-    selected: &mut Vec<GuiShellAction>,
-) -> Result<(), String> {
-    let (files, preferences, tabs) = panels;
-    let (workspace, parameters, selection, history) = owners;
-    super::dock_tab_actions::draw_document_properties_and_dock_tabs(
-        ui,
-        request,
-        area,
-        super::dock_tab_actions::DocumentPanels {
-            home_active,
-            files,
-            preferences,
-            tabs,
-        },
-        super::dock_tab_actions::DockTabOwners {
-            workspace,
-            parameters,
-            selection,
-            history,
-        },
-        selected,
-    )
-}
-pub(super) fn status_prompt<'a>(
-    workspace: (
-        &'a crate::application::document_creation::workspaces::DocumentWorkspaces,
-        &'a crate::parameters::GuiParameterEditor,
-    ),
-) -> Option<&'a str> {
-    let (workspaces, params) = workspace;
-    workspaces
-        .status_prompt()
-        .or_else(|| params.status_prompt())
-}
 impl GuiFrameEngine {
     pub(super) fn prepare_control_inputs(
         &mut self,
@@ -104,15 +11,12 @@ impl GuiFrameEngine {
             &mut self.context,
             request,
             &mut self.modifiers_held,
-            self.popup_was_open,
-            self.ribbon.tips.active(),
             self.ribbon.display.retain_appearance_on_escape
                 && request.commands.authoring == crate::GuiAuthoringContext::Sketch,
-            &mut self.widget_keys,
         )
     }
 }
-pub(super) fn sketch_activation(
+pub(crate) fn sketch_activation(
     ui: &imgui::Ui,
     request: &GuiFrameRequest,
     popup_was_open: &mut bool,
@@ -127,23 +31,26 @@ pub(super) fn sketch_activation(
     (popup, activation)
 }
 
+fn has_press(request: &GuiFrameRequest, keys: &[crate::GuiKey]) -> bool {
+    request.events.iter().any(
+        |event| matches!(event, GuiInputEvent::Key { key, pressed: true } if keys.contains(key)),
+    )
+}
+
 pub(super) fn has_arrow_press(request: &GuiFrameRequest) -> bool {
-    request.events.iter().any(|event| {
-        matches!(
-            event,
-            GuiInputEvent::Key {
-                key: crate::GuiKey::LeftArrow
-                    | crate::GuiKey::RightArrow
-                    | crate::GuiKey::UpArrow
-                    | crate::GuiKey::DownArrow,
-                pressed: true
-            }
-        )
-    })
+    use crate::GuiKey::{DownArrow, LeftArrow, RightArrow, UpArrow};
+    has_press(request, &[LeftArrow, RightArrow, UpArrow, DownArrow])
+}
+
+/// Escape in an open menu closes one level, and the row below the pointer must not open it again.
+pub(crate) fn close_menu_level(ui: &imgui::Ui, request: &GuiFrameRequest, popup_was_open: bool) {
+    if popup_was_open && has_press(request, &[crate::GuiKey::Escape]) {
+        crate::widget_abi::rest_pointer_hover(ui);
+    }
 }
 
 /// Select a frame-control focus request; example: `frame_focus(Some(GuiAccessibleFocus::Frame(1)))`.
-pub(super) fn frame_focus(focus: Option<crate::GuiAccessibleFocus>) -> Option<usize> {
+pub(crate) fn frame_focus(focus: Option<crate::GuiAccessibleFocus>) -> Option<usize> {
     match focus {
         Some(crate::GuiAccessibleFocus::Frame(index)) => Some(index),
         _ => None,
@@ -155,19 +62,18 @@ impl super::GuiFrameEngine {
         &self,
         capture: &mut crate::GuiInputCapture,
         request: &crate::GuiFrameRequest,
-        flags: [bool; 3],
+        flags: [bool; 2],
     ) {
-        let [tool_kb, popup, pending_nav] = flags;
+        let [popup, pending_nav] = flags;
         let browser_arrow = self.workspace.browser_consumed_arrow();
-        capture.keyboard =
-            (capture.keyboard & !tool_kb & (capture.text || self.context.io().nav_visible))
-                || popup
-                || self.ribbon.tips.consumed
-                || browser_arrow
-                || self.ribbon.customization.navigation_consumed;
+        capture.arrows = self.workspace.browser_has_arrows();
+        capture.keyboard = (capture.keyboard & (capture.text || self.context.io().nav_visible))
+            || popup
+            || self.ribbon.tips.consumed
+            || browser_arrow
+            || self.ribbon.customization.navigation_consumed;
         if has_arrow_press(request) {
-            capture.keyboard |=
-                (pending_nav && !tool_kb) || self.workspace.feature_keyboard_focus();
+            capture.keyboard |= pending_nav || self.workspace.feature_keyboard_focus();
             if self.ribbon.tips.active() && !capture.text && !popup && !browser_arrow {
                 capture.keyboard = false;
             }

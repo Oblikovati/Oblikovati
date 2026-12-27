@@ -43,14 +43,14 @@ fn make_box_part() -> (PartDocument, PartEvaluationService) {
         let lid = SketchEntityId(doc.base_mut().reservations_mut().allocate().unwrap());
         geom.add_line(lid, [pids[i], pids[(i + 1) % 4]]).unwrap();
     }
-    let sk = doc.add_sketch("Sketch1", SketchPlane::xy(), geom).unwrap();
+    doc.add_sketch("Sketch1", SketchPlane::xy(), geom).unwrap();
     let _: FeatureInfo = call_part(
         &mut doc,
         &mut eval,
         METHOD_FEATURES_ADD,
         &json!({
             "kind": "extrude",
-            "args": { "sketchIndex": sk.0, "distance": "1 cm" }
+            "args": { "sketchIndex": 0, "distance": "1 cm" }
         }),
     );
     (doc, eval)

@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch `chamfer` (chamfer_b) Cucumber steps (#4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -11,8 +12,8 @@ fn when_inspect_d55(world: &mut BddWorld) {
 }
 
 #[then("its editor shows 1 mm")]
-fn then_editor_shows_1mm(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn then_editor_shows_1mm(_world: &mut BddWorld) {
+    expect::not_implemented("its editor shows 1 mm");
 }
 
 #[given("Chamfer is open with distance 1 mm")]
@@ -26,8 +27,8 @@ fn when_enable_link_click_lower_corners(world: &mut BddWorld) {
 }
 
 #[then("both lower chamfers appear")]
-fn then_both_lower_chamfers_appear(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn then_both_lower_chamfers_appear(_world: &mut BddWorld) {
+    expect::not_implemented("both lower chamfers appear");
 }
 
 #[when("the user inspect the lower-right dimensions")]
@@ -36,8 +37,8 @@ fn when_inspect_lower_right_dims(world: &mut BddWorld) {
 }
 
 #[then("d62 contains expression d61 and d61 contains expression d59")]
-fn then_d62_d61_d59_chain(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn then_d62_d61_d59_chain(_world: &mut BddWorld) {
+    expect::not_implemented("d62 contains expression d61 and d61 contains expression d59");
 }
 
 #[when("the user select the separate lower-left annotation confirmed as d59")]
@@ -51,8 +52,8 @@ fn when_replace_1mm_with_2_accept(world: &mut BddWorld) {
 }
 
 #[then("both lower chamfers enlarge and dependent annotations show fx:2")]
-fn then_both_lower_enlarge_fx2(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn then_both_lower_enlarge_fx2(_world: &mut BddWorld) {
+    expect::not_implemented("both lower chamfers enlarge and dependent annotations show fx:2");
 }
 
 #[given(
@@ -68,8 +69,8 @@ fn when_open_chamfer(world: &mut BddWorld) {
 }
 
 #[then("the single-distance method shows Distance 2 mm")]
-fn then_single_distance_2mm(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn then_single_distance_2mm(_world: &mut BddWorld) {
+    expect::not_implemented("the single-distance method shows Distance 2 mm");
 }
 
 #[when("the user select the two-distance method")]
@@ -78,8 +79,8 @@ fn when_select_two_distance(world: &mut BddWorld) {
 }
 
 #[then("Distance1 and Distance2 each show 2 mm")]
-fn then_two_distance_2mm(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn then_two_distance_2mm(_world: &mut BddWorld) {
+    expect::not_implemented("Distance1 and Distance2 each show 2 mm");
 }
 
 #[when("the user select the distance-and-angle method")]
@@ -89,7 +90,7 @@ fn when_select_distance_angle(world: &mut BddWorld) {
 
 #[then("Distance shows 2 mm and Angle shows 45 degrees")]
 fn then_distance_2_angle_45(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["Distance", "2 mm", "Angle", "45"]);
 }
 
 #[when("the user return to the single-distance method")]
@@ -98,8 +99,8 @@ fn when_return_single_distance(world: &mut BddWorld) {
 }
 
 #[then("the single Distance control is displayed")]
-fn then_single_distance_displayed(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn then_single_distance_displayed(_world: &mut BddWorld) {
+    expect::not_implemented("the single Distance control is displayed");
 }
 
 #[given("the upper-left rectangular junction is square")]
@@ -119,13 +120,13 @@ fn when_select_top_then_left(world: &mut BddWorld) {
 }
 
 #[then("a diagonal and distance annotations appear immediately")]
-fn then_diagonal_and_annotations(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn then_diagonal_and_annotations(_world: &mut BddWorld) {
+    expect::not_implemented("a diagonal and distance annotations appear immediately");
 }
 
 #[then("the Chamfer dialog remains open")]
 fn then_chamfer_remains_open(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::panel_open(world, &["Chamfer"], true);
 }
 
 #[when("the user click OK")]
@@ -134,8 +135,8 @@ fn when_click_ok(world: &mut BddWorld) {
 }
 
 #[then("the dialog closes and the diagonal remains")]
-fn then_dialog_closes_diagonal_remains(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn then_dialog_closes_diagonal_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the dialog closes and the diagonal remains");
 }
 
 #[given(
@@ -151,8 +152,8 @@ fn when_undo(world: &mut BddWorld) {
 }
 
 #[then("the square junction and full vertical source return")]
-fn then_square_junction_returns(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn then_square_junction_returns(_world: &mut BddWorld) {
+    expect::not_implemented("the square junction and full vertical source return");
 }
 
 #[when("the user redo the operation")]
@@ -161,8 +162,8 @@ fn when_redo(world: &mut BddWorld) {
 }
 
 #[then("the diagonal and annotations return")]
-fn then_diagonal_and_annotations_return(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn then_diagonal_and_annotations_return(_world: &mut BddWorld) {
+    expect::not_implemented("the diagonal and annotations return");
 }
 
 #[given(
@@ -179,8 +180,10 @@ fn when_reopen_chamfer(world: &mut BddWorld) {
 }
 
 #[then("the distance-and-angle method shows Distance 2 mm and Angle 30 degrees")]
-fn then_distance_2_angle_30(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn then_distance_2_angle_30(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the distance-and-angle method shows Distance 2 mm and Angle 30 degrees",
+    );
 }
 
 #[when("the user open Chamfer and press Escape before selection")]
@@ -189,6 +192,6 @@ fn when_open_chamfer_escape_before_select(world: &mut BddWorld) {
 }
 
 #[then("the dialog closes without a visible corner change")]
-fn then_dialog_closes_no_corner_change(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn then_dialog_closes_no_corner_change(_world: &mut BddWorld) {
+    expect::not_implemented("the dialog closes without a visible corner change");
 }

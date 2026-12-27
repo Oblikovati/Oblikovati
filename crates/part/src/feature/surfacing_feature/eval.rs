@@ -4,7 +4,9 @@
 
 use super::eval_ext::eval_curve_3d_body;
 use super::eval_helpers::build_subd_body_model;
-use super::eval_mesh::{eval_faceted_mesh_body, is_legacy_gui_nurbs_to_mesh};
+use super::eval_mesh::{
+    eval_edited_mesh_body, eval_faceted_mesh_body, is_legacy_gui_nurbs_to_mesh,
+};
 use super::eval_ops::{
     eval_deform_mesh_or_sculpt_op, eval_dressup, eval_extend_align, eval_fillet, eval_primary,
     eval_rebuild_fair,
@@ -19,8 +21,9 @@ use super::{
 use crate::feature::non_parametric_base::BrepBodyModel;
 use crate::surfacing::primary_surfaces::{NurbsSurfacePatch, PrimarySurfaceError};
 use crate::surfacing::trim_extend::{
-    TrimKeepRegion, trim_body_by_3d_curve, trim_body_by_plane, trim_body_with_uv_loop,
-    trim_surface_by_3d_curve, trim_surface_by_plane, trim_surface_with_uv_loop, untrim_surface,
+    TrimKeepRegion, UntrimStages, trim_body_by_3d_curve, trim_body_by_plane,
+    trim_body_with_uv_loop, trim_surface_by_3d_curve, trim_surface_by_plane,
+    trim_surface_with_uv_loop, untrim_surface_stages,
 };
 
 impl SurfacingOperation {
@@ -210,8 +213,17 @@ impl SurfacingOperation {
                 tool,
                 *keep,
             )),
-            Self::UntrimSurface { body, face_index } => {
-                Some(untrim_surface(body, *face_index).map_err(|e| e.to_string()))
+            Self::UntrimSurface {
+                body,
+                face_index,
+                last_only,
+            } => {
+                let stages = match last_only {
+                    true => UntrimStages::Last,
+                    false => UntrimStages::All,
+                };
+                let restored = untrim_surface_stages(body, *face_index, stages);
+                Some(restored.map_err(|e| e.to_string()))
             }
             _ => None,
         }
@@ -251,6 +263,14 @@ impl SurfacingOperation {
             } if !is_legacy_gui_nurbs_to_mesh(mesh_options, *factor) => {
                 let solid = mesh_options.is_some_and(|opts| opts.solid);
                 Some(eval_faceted_mesh_body(mesh, solid))
+            }
+            Self::MeshSurface {
+                kind,
+                mesh,
+                iterations,
+                factor,
+            } if mesh_options.is_some() && is_in_place_mesh(*kind) => {
+                Some(eval_edited_mesh_body(*kind, mesh, *iterations, *factor))
             }
             _ => None,
         }
@@ -320,7 +340,7 @@ fn is_in_place_curve(kind: SurfacingCurveKind) -> bool {
     )
 }
 
-fn is_in_place_mesh(kind: SurfacingMeshKind) -> bool {
+pub(super) fn is_in_place_mesh(kind: SurfacingMeshKind) -> bool {
     matches!(
         kind,
         SurfacingMeshKind::MeshSmooth

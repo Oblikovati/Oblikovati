@@ -5,7 +5,8 @@
 
 use super::{
     add_arc_mm, add_circle_mm, add_constraint, add_feature, add_line_mm, assert_model_healthy,
-    body_volume_mm3, create_part_doc, create_xy_sketch, list_bodies, spawn_live_desktop,
+    body_volume_mm3, create_part_doc, create_xy_sketch, frame_origin_mm, list_bodies,
+    spawn_live_desktop,
 };
 use oblikovati_api::{
     client::Client,
@@ -137,7 +138,7 @@ fn create_fixed_frame_sketch(client: &Client<&WireCaller>, origin_mm: [f64; 3]) 
         .work_planes()
         .create(&CreateWorkPlaneArgs {
             kind: "fixed-frame".into(),
-            origin: Some(origin_mm.to_vec()),
+            origin: frame_origin_mm(origin_mm),
             x_axis: Some(vec![1.0, 0.0, 0.0]),
             y_axis: Some(vec![0.0, -1.0, 0.0]),
             ..Default::default()

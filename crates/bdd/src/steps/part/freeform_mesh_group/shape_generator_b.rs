@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Shape Generator (part 2: gravity, moment, bearing, settings, preserve) (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::{assert_body_count, select_refs},
@@ -25,8 +26,8 @@ fn sg_open_gravity_select_edge(world: &mut BddWorld) {
 }
 
 #[then("a direction arrow appears and OK is enabled")]
-fn sg_gravity_arrow_and_ok(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+fn sg_gravity_arrow_and_ok(_world: &mut BddWorld) {
+    expect::not_implemented("a direction arrow appears and OK is enabled");
 }
 
 #[when("the user reverses the direction and enables Use Vector Components")]
@@ -57,8 +58,8 @@ fn sg_enter_10_n_mm(world: &mut BddWorld) {
 }
 
 #[then("a circular arrow is visible and OK is enabled")]
-fn sg_moment_circular_arrow_visible(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+fn sg_moment_circular_arrow_visible(_world: &mut BddWorld) {
+    expect::not_implemented("a circular arrow is visible and OK is enabled");
 }
 
 #[then("Moment:1 appears under Loads.")]
@@ -74,8 +75,8 @@ fn sg_open_bearing_select_hole_10n(world: &mut BddWorld) {
 }
 
 #[then("an arrow appears and OK is enabled")]
-fn sg_bearing_arrow_and_ok(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+fn sg_bearing_arrow_and_ok(_world: &mut BddWorld) {
+    expect::not_implemented("an arrow appears and OK is enabled");
 }
 
 #[then("Bearing Load:1 appears under Loads.")]

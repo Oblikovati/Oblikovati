@@ -48,6 +48,16 @@ pub struct ResolvedPatternBoundary {
     pub offset_cm: f64,
     pub inclusion: PatternBoundaryInclusion,
     pub occurrence_base: Option<[f64; 3]>,
+    /// The point must also be on the plane of the face; a turned occurrence only goes over it.
+    pub needs_contact: bool,
+    /// The kind of pattern, for the message of a failure.
+    pub pattern: &'static str,
+}
+
+impl ResolvedPatternBoundary {
+    pub(crate) fn failure(&self, cause: &str) -> String {
+        format!("Edit {} pattern failed: {cause}", self.pattern)
+    }
 }
 
 pub(super) fn validate_sources(sources: &[FeatureId]) -> Result<(), String> {

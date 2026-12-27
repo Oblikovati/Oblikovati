@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Creation and ownership of renderer-backed views.
 use super::*;
+#[cfg(any(target_os = "windows", target_os = "macos"))]
+use crate::native::WindowHandle;
 
 impl ViewportRuntime {
     /// Set Vulkan swapchain synchronization for native Linux windows.
@@ -25,6 +27,7 @@ impl ViewportRuntime {
                 #[cfg(any(target_os = "windows", target_os = "macos"))]
                 native_windows: true,
                 next_view: Cell::new(1),
+                edge_layers: Default::default(),
             }),
         })
     }
@@ -40,6 +43,7 @@ impl ViewportRuntime {
                 #[cfg(any(target_os = "windows", target_os = "macos"))]
                 native_windows: false,
                 next_view: Cell::new(1),
+                edge_layers: Default::default(),
             }),
         })
     }
@@ -56,6 +60,7 @@ impl ViewportRuntime {
                 #[cfg(any(target_os = "windows", target_os = "macos"))]
                 native_windows: false,
                 next_view: Cell::new(1),
+                edge_layers: Default::default(),
             }),
         })
     }
@@ -68,6 +73,16 @@ impl ViewportRuntime {
     pub fn open_document_window(&self, title: &str, extent: [u32; 2]) -> Result<Viewport, String> {
         self.open_native_target(title, extent, true)
     }
+    #[cfg(any(target_os = "windows", target_os = "macos"))]
+    fn open_native_target(
+        &self,
+        title: &str,
+        extent: [u32; 2],
+        system_frame: bool,
+    ) -> Result<Viewport, String> {
+        self.open_native_target_with_setup(title, extent, system_frame, |_| {})
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
     fn open_native_target(
         &self,
         title: &str,
@@ -81,13 +96,6 @@ impl ViewportRuntime {
             .as_ref()
             .ok_or("viewport runtime: expected a native Linux window backend")?
             .create(title, extent, system_frame)?;
-        #[cfg(any(target_os = "windows", target_os = "macos"))]
-        let window = {
-            if !self.state.native_windows {
-                return Err("viewport runtime: expected a native desktop window backend".into());
-            }
-            NativeWindow::create(title, extent, system_frame)?
-        };
         #[cfg(target_arch = "wasm32")]
         let window = {
             let _ = system_frame;
@@ -119,34 +127,41 @@ impl ViewportRuntime {
         let window = NativeWindow::from_html_canvas(canvas_id, canvas, device_pixel_ratio)?;
         self.create(ViewTarget::Native(Box::new(window)))
     }
-    /// Set up a native macOS NSView (e.g. AccessKit) before the window becomes visible.
+    /// Set up the native window (e.g. AccessKit) before it becomes visible. The setup gets the
+    /// `HWND` on Windows and the address of the `NSView` on macOS.
     /// Example: `runtime.open_window_with_setup("Oblikovati", [640, 480], |_| {})?`.
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "windows", target_os = "macos"))]
     pub fn open_window_with_setup(
         &self,
         title: &str,
         extent: [u32; 2],
-        setup: impl FnOnce(usize),
+        setup: impl FnOnce(WindowHandle),
     ) -> Result<Viewport, String> {
-        if !self.state.native_windows {
-            return Err("viewport runtime: expected a native macOS window backend".into());
-        }
-        let window = NativeWindow::create_with_setup(title, extent, setup)?;
-        self.create(ViewTarget::Native(Box::new(window)))
+        self.open_native_target_with_setup(title, extent, false, setup)
     }
-    /// Set up a native Windows window before it becomes visible.
-    /// Example: `runtime.open_window_with_setup("Oblikovati", [640, 480], |_| {})?`.
-    #[cfg(target_os = "windows")]
-    pub fn open_window_with_setup(
+    /// The same for a separately managed window with a system title bar.
+    /// Example: `runtime.open_document_window_with_setup("Drawing1", [640, 480], |_| {})?`.
+    #[cfg(any(target_os = "windows", target_os = "macos"))]
+    pub fn open_document_window_with_setup(
         &self,
         title: &str,
         extent: [u32; 2],
-        setup: impl FnOnce(isize),
+        setup: impl FnOnce(WindowHandle),
+    ) -> Result<Viewport, String> {
+        self.open_native_target_with_setup(title, extent, true, setup)
+    }
+    #[cfg(any(target_os = "windows", target_os = "macos"))]
+    fn open_native_target_with_setup(
+        &self,
+        title: &str,
+        extent: [u32; 2],
+        system_frame: bool,
+        setup: impl FnOnce(WindowHandle),
     ) -> Result<Viewport, String> {
         if !self.state.native_windows {
-            return Err("viewport runtime: expected a native Windows window backend".into());
+            return Err("viewport runtime: expected a native desktop window backend".into());
         }
-        let window = NativeWindow::create_with_setup(title, extent, setup)?;
+        let window = NativeWindow::create_with_setup(title, extent, system_frame, setup)?;
         self.create(ViewTarget::Native(Box::new(window)))
     }
     /// Create an explicit capture target on the same kernel renderer; example: `runtime.open_offscreen([64,64])?`.
@@ -159,7 +174,8 @@ impl ViewportRuntime {
             .checked_add(1)
             .ok_or("viewport id exhausted: expected an unused u64 view id")?;
         let extent = target.extent();
-        let render = RenderView::new(&self.state.driver, &target.window(), extent)?;
+        let layers = self.state.edge_layers.clone();
+        let render = RenderView::new(&self.state.driver, &target.window(), extent, layers)?;
         self.state.next_view.set(next);
         Ok(Viewport {
             render: Some(render),

@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch Cucumber steps verifying real solver DOF (`DOF == 4` -> `DOF == 0` when
 //! fully constrained) over the public `oblikovati-api` wire client against pinned fixtures.
 
+use crate::mm_point;
 use crate::{
     steps::shell::{capture_and_verify_vulkan_frame, open_pinned_in_live_window},
     world::BddWorld,
@@ -138,7 +139,7 @@ fn add_line(world: &mut BddWorld, sid: i64, p0: [f64; 2], p1: [f64; 2]) -> (u64,
         .add_entity(&AddSketchEntityArgs {
             sketch_index: sid,
             kind: "line".into(),
-            points: Some(vec![Some(vec![p0[0], p0[1]]), Some(vec![p1[0], p1[1]])]),
+            points: Some(vec![mm_point(p0), mm_point(p1)]),
             ..Default::default()
         })
         .expect("sketch.addEntity(line)");

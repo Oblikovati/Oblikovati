@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Extended surfacing steps for freeform, multi-surface, and profile blends (#4304).
 
+use crate::steps::expect;
 use crate::{
     steps::advanced_surfacing::shared::{
-        assert_live_ui_text, assert_min_bodies, assert_widget_present, create_cv_curve,
-        create_nurbs_primitive, ensure_part_doc, submit_line, submit_line_raw,
+        assert_live_ui_text, assert_widget_present, create_cv_curve, create_nurbs_primitive,
+        ensure_part_doc, submit_line, submit_line_raw,
     },
     world::BddWorld,
 };
@@ -28,8 +29,10 @@ fn when_set_both_g2(world: &mut BddWorld) {
 }
 
 #[then("a blend surface spans the gap with curvature continuity on both sides")]
-fn then_freeform_g2_both_sides(world: &mut BddWorld) {
-    assert_min_bodies(world, 1);
+fn then_freeform_g2_both_sides(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "a blend surface spans the gap with curvature continuity on both sides",
+    );
 }
 
 #[given("a G2/G2 freeform blend preview")]
@@ -47,8 +50,8 @@ fn when_reduce_form_factor(world: &mut BddWorld) {
 }
 
 #[then("the blend bends more sharply toward the corner between the inputs")]
-fn then_blend_bends_sharply(world: &mut BddWorld) {
-    assert_min_bodies(world, 1);
+fn then_blend_bends_sharply(_world: &mut BddWorld) {
+    expect::not_implemented("the blend bends more sharply toward the corner between the inputs");
 }
 
 #[then("Form Factor rejects values outside 0.1 to 2.0")]
@@ -66,8 +69,8 @@ fn when_set_asymmetric_shapes(world: &mut BddWorld) {
 }
 
 #[then("the blend hugs side 1 more tightly than side 2")]
-fn then_blend_hugs_side1(world: &mut BddWorld) {
-    assert_min_bodies(world, 1);
+fn then_blend_hugs_side1(_world: &mut BddWorld) {
+    expect::not_implemented("the blend hugs side 1 more tightly than side 2");
 }
 
 #[when("I drag the Side 1 parameter manipulator")]
@@ -76,8 +79,8 @@ fn when_drag_side1_param(world: &mut BddWorld) {
 }
 
 #[then("the side 1 contact line moves along S1 and the blend updates live")]
-fn then_side1_contact_moves(world: &mut BddWorld) {
-    assert_min_bodies(world, 1);
+fn then_side1_contact_moves(_world: &mut BddWorld) {
+    expect::not_implemented("the side 1 contact line moves along S1 and the blend updates live");
 }
 
 #[given("side 1 is a free 3D curve with no parent surface")]
@@ -139,8 +142,8 @@ fn when_select_five_edges(world: &mut BddWorld) {
 
 #[then("the hole is filled by surfaces meeting at a star point")]
 #[then("each outer edge reports the requested edge continuity")]
-fn then_star_point_fill(world: &mut BddWorld) {
-    assert_min_bodies(world, 1);
+fn then_star_point_fill(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[given("a multi-edge blend preview")]
@@ -164,8 +167,8 @@ fn when_drag_seam_handle(world: &mut BddWorld) {
 }
 
 #[then("the seam moves and the patches rebuild")]
-fn then_seam_moves_rebuilds(world: &mut BddWorld) {
-    assert_min_bodies(world, 1);
+fn then_seam_moves_rebuilds(_world: &mut BddWorld) {
+    expect::not_implemented("the seam moves and the patches rebuild");
 }
 
 #[when(regex = r"^I enter a Shape Factor of ([0-9.]+)$")]
@@ -190,8 +193,8 @@ fn when_select_profile_blend_inputs(world: &mut BddWorld) {
 }
 
 #[then("the blend's cross-section follows P between the two contact lines")]
-fn then_profile_blend_follows_p(world: &mut BddWorld) {
-    assert_min_bodies(world, 1);
+fn then_profile_blend_follows_p(_world: &mut BddWorld) {
+    expect::not_implemented("the blend's cross-section follows P between the two contact lines");
 }
 
 #[when("I have selected the first and second boundary sets")]

@@ -146,9 +146,6 @@ fn template_previews_and_shell_action_enablement_cover_active_variants() {
 
     let table = GuiDrawingGeneralTableDefinition::empty("Notes", [10.0, 20.0], 2, 2);
     assert_eq!(table.browser_label(), "Notes");
-    let csv =
-        GuiDrawingGeneralTableDefinition::from_csv("CSV", [0.0, 0.0], "a.csv", "A,B\n1,2", true);
-    assert!(csv.is_ok());
 
     let mut state = GuiCommandState {
         document: Some(1),

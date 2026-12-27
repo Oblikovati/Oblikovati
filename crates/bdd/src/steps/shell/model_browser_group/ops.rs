@@ -2,10 +2,9 @@
 //! Model browser step helpers delegating shared operations to [`crate::steps::shell::shared`].
 
 pub(super) use crate::steps::shell::shared::{
-    assert_camera_valid, assert_checkbox_unchecked, assert_no_modal_prompt, assert_ui_absent,
-    assert_ui_contains_any, click_control, double_click_control, ensure_app_running,
-    list_documents, open_fixture_doc as open_fixture, right_click_control, tap_key,
-    type_live_text as type_text,
+    assert_checkbox_unchecked, assert_no_modal_prompt, assert_ui_absent, assert_ui_contains_any,
+    click_control, double_click_control, ensure_app_running, list_documents,
+    open_fixture_doc as open_fixture, right_click_control, tap_key, type_live_text as type_text,
 };
 use crate::world::BddWorld;
 use oblikovati_api::{
@@ -62,19 +61,17 @@ pub(super) fn search_commands(world: &mut BddWorld, query: &str) {
         .collect();
 }
 
+/// The body can come back some frames after the click that shows it.
 pub(super) fn assert_solid_visible(world: &BddWorld, context: &str) {
-    let bodies = world
-        .client()
-        .expect("wire client")
-        .body()
-        .list(&EmptyObject::default())
-        .expect("body.list should succeed")
-        .bodies
-        .unwrap_or_default();
-    assert!(
-        bodies.iter().any(|b| b.visible),
-        "{context}: expected at least one visible solid body"
-    );
+    crate::steps::shell::live_controls::eventually(context, || {
+        let client = world.client()?;
+        let listed = client.body().list(&EmptyObject::default());
+        let bodies = listed.map_err(|cause| cause.to_string())?.bodies;
+        let bodies = bodies.unwrap_or_default();
+        let message = || format!("expected at least one visible solid body, got {bodies:?}");
+        let is_shown = bodies.iter().any(|it| it.visible);
+        is_shown.then_some(()).ok_or_else(message)
+    });
 }
 
 pub(super) fn assert_model_states_at_least(world: &BddWorld, min: usize, context: &str) {
@@ -90,21 +87,5 @@ pub(super) fn assert_model_states_at_least(world: &BddWorld, min: usize, context
         states.len() >= min,
         "{context}: expected at least {min} model state(s), got {}",
         states.len()
-    );
-}
-
-pub(super) fn assert_design_views_at_least(world: &BddWorld, min: usize, context: &str) {
-    let views = world
-        .client()
-        .expect("wire client")
-        .part_design_views()
-        .list(&EmptyObject::default())
-        .expect("partDesignViews.list should succeed")
-        .views
-        .unwrap_or_default();
-    assert!(
-        views.len() >= min,
-        "{context}: expected at least {min} design view(s), got {}",
-        views.len()
     );
 }

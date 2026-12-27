@@ -27,32 +27,24 @@ pub(super) fn validate_sources(definition: &SketchPrismDefinition) -> Result<(),
             "prism start plane: expected a sweep normal to the profile".into(),
         ));
     }
-    if let Some(source) = definition.taper {
+    if definition.second_taper.is_some() && !definition.has_second_side() {
+        return Err(SketchPrismCause::Definition(format!(
+            "Extrude Taper B with direction {:?}: expected a distance or an end for each side.",
+            definition.direction
+        )));
+    }
+    for source in [definition.taper, definition.second_taper] {
+        let Some(source) = source else {
+            continue;
+        };
         if (plane_bounds_only && !through_all)
-            || !matches!(
-                definition.direction,
-                SketchPrismDirection::Positive
-                    | SketchPrismDirection::Negative
-                    | SketchPrismDirection::Symmetric
-            )
             || definition.displacement[..2] != [DatumLength::Constant(0.); 2]
         {
             return Err(SketchPrismCause::Definition(
-                "Extrude Taper A requires a single depth normal to the sketch.".into(),
+                "Extrude Taper A requires a depth normal to the sketch.".into(),
             ));
         }
-        source
-            .validate_source()
-            .map_err(|cause| SketchPrismCause::Definition(cause.to_string()))?;
-        match source.source() {
-            DatumLength::Constant(angle) => require_taper_angle(angle)?,
-            DatumLength::Parameter(0) => {
-                return Err(SketchPrismCause::Definition(
-                    "Extrude Taper A requires a named angle parameter.".into(),
-                ));
-            }
-            DatumLength::Parameter(_) => {}
-        }
+        validate_taper_source(source)?;
     }
     if let Some(SketchPrismExtent::Directional { first, second }) = &definition.extent {
         return validate_directional_extent(definition, first, second.as_ref());
@@ -80,6 +72,18 @@ pub(super) fn validate_sources(definition: &SketchPrismDefinition) -> Result<(),
         }
     }
     Ok(())
+}
+fn validate_taper_source(source: DatumAngle) -> Result<(), SketchPrismCause> {
+    source
+        .validate_source()
+        .map_err(|cause| SketchPrismCause::Definition(cause.to_string()))?;
+    match source.source() {
+        DatumLength::Constant(angle) => require_taper_angle(angle),
+        DatumLength::Parameter(0) => Err(SketchPrismCause::Definition(
+            "Extrude Taper A requires a named angle parameter.".into(),
+        )),
+        DatumLength::Parameter(_) => Ok(()),
+    }
 }
 pub(super) fn validate_plane_extent(
     definition: &SketchPrismDefinition,

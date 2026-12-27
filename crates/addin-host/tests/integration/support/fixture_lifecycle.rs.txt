@@ -3,6 +3,7 @@ use std::{collections::BTreeMap, ffi::CStr, sync::{Mutex, OnceLock, atomic::{Ato
 static CLEANUP_CALLBACKS: Mutex<Option<(ffi::ObkHostCall, ffi::ObkHostFree)>> = Mutex::new(None);
 static CLEANUPS: AtomicUsize = AtomicUsize::new(0);
 static AFFINITY: Mutex<Option<std::thread::ThreadId>> = Mutex::new(None);
+static PEER_REPLY: Mutex<Option<Vec<u8>>> = Mutex::new(None);
 static RELEASES: AtomicUsize = AtomicUsize::new(0);
 #[derive(Default)]
 struct FixtureBuffers { live: BTreeMap<usize, Box<[u8]>>, retired: Vec<Box<[u8]>> }
@@ -13,7 +14,7 @@ fn fixture_buffers() -> &'static Mutex<FixtureBuffers> {
 #[unsafe(no_mangle)]
 pub extern "C" fn ObkAddInActivate(call: Option<ffi::ObkHostCall>, free: Option<ffi::ObkHostFree>) -> c_int {
     if cfg!(check_affinity) && !fixture_thread_matches() { return ffi::OBK_ERR; }
-    if cfg!(deactivate_echo) {
+    if cfg!(deactivate_echo) || cfg!(peer) || cfg!(own_thread) {
         let (Some(call), Some(free)) = (call, free) else { return ffi::OBK_ERR; };
         *CLEANUP_CALLBACKS.lock().unwrap() = Some((call, free));
     }
@@ -39,6 +40,23 @@ pub extern "C" fn ObkAddInNotify(pointer: *const u8, length: c_int) -> c_int {
     if cfg!(check_affinity) && !fixture_thread_matches() { return ffi::OBK_ERR; }
     if cfg!(notify_error) || length < 0 { return ffi::OBK_ERR; }
     if (length == 0) != pointer.is_null() { return ffi::OBK_ERR; }
+    if cfg!(peer) {
+        let request = unsafe { std::slice::from_raw_parts(pointer, length as usize) }.to_vec();
+        std::thread::spawn(move || {
+            let reply = fixture_peer_call(&request);
+            *PEER_REPLY.lock().unwrap() = Some(reply);
+        });
+    }
+    if cfg!(own_thread) {
+        let line = unsafe { std::slice::from_raw_parts(pointer, length as usize) }.to_vec();
+        let line = String::from_utf8(line).unwrap();
+        std::thread::spawn(move || {
+            let (method, request) = line.split_once(' ').expect("a method and its request");
+            let method = std::ffi::CString::new(method).unwrap();
+            let reply = fixture_host_call(&method, request.as_bytes());
+            *PEER_REPLY.lock().unwrap() = Some(reply);
+        });
+    }
     ffi::OBK_OK
 }
 #[unsafe(no_mangle)]
@@ -70,6 +88,9 @@ fn fixture_reply(name: &[u8], request: *const u8, length: c_int) -> Vec<u8> {
         b"error" => b"fixture refused".to_vec(),
         b"bad_utf8" => vec![0xff],
         b"zero" => Vec::new(),
+        b"peer" => fixture_peer_call(unsafe { std::slice::from_raw_parts(request, length as usize) }),
+        b"take_reply" => PEER_REPLY.lock().unwrap().take().unwrap_or_default(),
+        b"peer_reply" => PEER_REPLY.lock().unwrap().clone().unwrap_or_default(),
         _ if length == 0 => Vec::new(),
         _ => unsafe { std::slice::from_raw_parts(request, length as usize) }.to_vec(),
     }
@@ -91,4 +112,23 @@ fn fixture_thread_matches() -> bool {
     let current = std::thread::current().id();
     let mut expected = AFFINITY.lock().unwrap();
     *expected.get_or_insert(current) == current
+}
+
+/// Call a different add-in through the host.
+fn fixture_peer_call(request: &[u8]) -> Vec<u8> { fixture_host_call(c"addins.callAutomation", request) }
+
+/// Call the host. The reply starts with the status, as JSON.
+fn fixture_host_call(method: &CStr, request: &[u8]) -> Vec<u8> {
+    let callbacks = *CLEANUP_CALLBACKS.lock().unwrap();
+    let Some((call, free)) = callbacks else { return b"[-1]".to_vec(); };
+    let mut response = std::ptr::null_mut();
+    let mut length = 0;
+    let status = unsafe {
+        call(method.as_ptr(), request.as_ptr(), request.len() as c_int, &mut response, &mut length)
+    };
+    let copied = unsafe { std::slice::from_raw_parts(response, length as usize) }.to_vec();
+    unsafe { free(response) };
+    let text = String::from_utf8(copied).unwrap();
+    let text = if status == ffi::OBK_OK { text } else { format!("{text:?}") };
+    format!("[{status},{text}]").into_bytes()
 }

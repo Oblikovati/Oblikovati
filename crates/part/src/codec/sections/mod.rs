@@ -3,6 +3,7 @@
 
 pub mod body_display;
 pub mod body_names;
+pub mod export_objects;
 pub mod inventor_part;
 pub mod inventor_spatial;
 pub mod ipart_factory;

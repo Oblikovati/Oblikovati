@@ -33,15 +33,14 @@ pub(super) fn add_bend(
     let corner = find_shared_corner(recipe, lines[0], lines[1], l1_idx, l2_idx)?;
     let bend = compute_corner_bend(corner.corner, corner.other_a, corner.other_b, radius)
         .map_err(Error)?;
-    commit_bend_arc(recipe, ids, l1_idx, l2_idx, &corner, &bend, radius, request)
+    let lines = [l1_idx, l2_idx];
+    commit_bend_arc(recipe, ids, lines, &corner, &bend, radius, request)
 }
 
-#[allow(clippy::too_many_arguments)]
 fn commit_bend_arc(
     recipe: &mut SpatialSketchRecipe,
     ids: &mut RecipeIdAllocator,
-    l1_idx: usize,
-    l2_idx: usize,
+    lines: [usize; 2],
     corner: &SharedCorner,
     bend: &crate::spatial_sketch::ComputedBend,
     radius: f64,
@@ -49,8 +48,8 @@ fn commit_bend_arc(
 ) -> Result<AddSketch3DEntityResult, Error> {
     let [cid, sid, eid] = push_bend_points(recipe, ids, bend)?;
     let aid = alloc_entity_id(ids)?;
-    recipe.lines[l1_idx].endpoints[corner.l1_slot] = sid;
-    recipe.lines[l2_idx].endpoints[corner.l2_slot] = eid;
+    recipe.lines[lines[0]].endpoints[corner.l1_slot] = sid;
+    recipe.lines[lines[1]].endpoints[corner.l2_slot] = eid;
     recipe.arcs.push(build_bend_arc(
         aid,
         [cid, sid, eid],

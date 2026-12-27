@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Blend curve add-points, degree, and edit black-box steps (#4304).
 
+use crate::steps::expect;
 use crate::{
     steps::advanced_surfacing::shared::{
-        assert_live_ui_text, assert_min_features, create_cv_curve, exec_cmd, submit_line,
-        submit_line_raw,
+        assert_live_ui_text, create_cv_curve, exec_cmd, submit_line, submit_line_raw,
     },
     world::BddWorld,
 };
@@ -46,8 +46,8 @@ fn when_add_blend_point_middle(world: &mut BddWorld) {
 #[then("the curve changes shape through that point while the attachment stays G1")]
 #[then("the point stays on the curve")]
 #[then("the tangent length stays at 0.01 mm and direction is unchanged")]
-fn then_blend_curve_valid(world: &mut BddWorld) {
-    assert_min_features(world, 1);
+fn then_blend_curve_valid(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("I add a point beyond the end")]

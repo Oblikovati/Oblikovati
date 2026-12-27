@@ -198,12 +198,13 @@ fn verify_markup_annotations(host: &dyn Caller) {
     );
     assert_eq!(hn["annotation"]["kind"], "holeNote");
 
-    let ch = call(
+    // The square corner of a box is not a chamfer.
+    let square = call_err(
         host,
         METHOD_DRAWING_ANNOTATIONS_ADD_CHAMFER_NOTE,
         json!({ "name": "CH1", "viewName": "DraftBox", "edgeA": "e1", "edgeB": "e2" }),
     );
-    assert_eq!(ch["annotation"]["kind"], "chamferNote");
+    assert!(square.contains("90.0°"), "{square}");
 
     let bn = call(
         host,
@@ -228,10 +229,10 @@ fn workspace_host_extended_drawing_parity_round_trips_and_undoes() {
     // `sheet.annotations` holds both the 4 dimensions and the markup annotations.
     call(&host, METHOD_TRANSACTION_UNDO, json!({}));
     let anns_undone = call(&host, METHOD_DRAWING_ANNOTATIONS_LIST, json!({}));
-    assert_eq!(anns_undone["annotations"].as_array().unwrap().len(), 10);
+    assert_eq!(anns_undone["annotations"].as_array().unwrap().len(), 9);
     call(&host, METHOD_TRANSACTION_REDO, json!({}));
     let anns_redone = call(&host, METHOD_DRAWING_ANNOTATIONS_LIST, json!({}));
-    assert_eq!(anns_redone["annotations"].as_array().unwrap().len(), 11);
+    assert_eq!(anns_redone["annotations"].as_array().unwrap().len(), 10);
 
     // Save and reopen `.odd` to verify persistence of every newly wired entity.
     call(
@@ -250,7 +251,7 @@ fn workspace_host_extended_drawing_parity_round_trips_and_undoes() {
     let dims = call(&host, METHOD_DRAWING_DIMENSIONS_LIST, json!({}));
     assert_eq!(dims["dimensions"].as_array().unwrap().len(), 4);
     let anns = call(&host, METHOD_DRAWING_ANNOTATIONS_LIST, json!({}));
-    assert_eq!(anns["annotations"].as_array().unwrap().len(), 11);
+    assert_eq!(anns["annotations"].as_array().unwrap().len(), 10);
 }
 
 #[test]

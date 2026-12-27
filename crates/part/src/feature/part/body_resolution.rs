@@ -90,6 +90,22 @@ impl<Body, Failure> super::PartFeatureEvaluation<Body, Failure> {
         })
     }
 
+    /// Copy this evaluation with other bodies in the same slots; an assembly machines the copy.
+    /// Example: `evaluation.map_bodies(|body| machine(body))?`.
+    pub(crate) fn map_bodies(
+        &self,
+        mut change: impl FnMut(&Body) -> Result<Body, String>,
+    ) -> Result<Self, String>
+    where
+        Self: Clone,
+    {
+        let mut copy = self.clone();
+        for body in copy.bodies.values_mut() {
+            *body = change(body)?;
+        }
+        Ok(copy)
+    }
+
     /// Inspect an exact named reference in the current outputs of a producer.
     /// Example: `evaluation.inspect_body_reference(feature, key, |body| verify(body, key))?`.
     pub fn inspect_body_reference<Value>(

@@ -39,8 +39,8 @@ fn mk_detail() -> View {
 fn mk_section() -> View {
     let v = json!({"identifier":"B","sketchName":"SecSk","linePointsMm":[[0.,-20.],[0.,20.]]});
     let s = serde_json::from_value(v).unwrap();
-    let (f, st) = (BASE_VIEW_FRONT, FROM_BASE_VIEW_STYLE);
-    View::new_section("Sec1", "Base1", f, 1., st, [300., 100.], s, None).unwrap()
+    let base = View::new("Base1", BASE_VIEW_FRONT, 1., [100., 100.]).unwrap();
+    View::new_section("Sec1", &base, 1., FROM_BASE_VIEW_STYLE, [300., 100.], s).unwrap()
 }
 
 #[test]
@@ -285,7 +285,12 @@ fn view_definitions_labels_edits_and_validation() {
     let mut base = View::new("Base1", BASE_VIEW_FRONT, 1., [100., 100.]).unwrap();
     (base.model_reference, base.style) = (Some("bracket.opd".into()), WIREFRAME_VIEW_STYLE);
     let proj = View::new_projected("Proj1", "Base1", BASE_VIEW_TOP, 1., [100., 180.]).unwrap();
-    let fr = auxiliary_frame_from_parent_edge(BASE_VIEW_FRONT, [1., 1.], 1.).unwrap();
+    let fr = auxiliary_frame_from_parent_edge(
+        crate::view_frame::ViewFrame::standard(BASE_VIEW_FRONT).unwrap(),
+        [1., 1.],
+        1.,
+    )
+    .unwrap();
     let aux = View::new_auxiliary("Aux1", "Base1", BASE_VIEW_FRONT, fr, 1., [200., 180.]).unwrap();
     let (det, sec) = (mk_detail(), mk_section());
     assert!(det.display_identifier() == "A" && sec.display_identifier() == "B");

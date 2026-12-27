@@ -9,7 +9,7 @@ const SOURCE: u64 = 7;
 
 fn with_source() -> WireAssembly {
     let mut assembly = WireAssembly::with_bolts(&[[0.0; 3], [1.0, 0.0, 0.0]]);
-    assembly.sources.insert(SOURCE, "first".into());
+    assembly.sources.revisions.insert(SOURCE, "first".into());
     assembly
 }
 
@@ -30,7 +30,7 @@ fn a_derived_assembly_is_out_of_date_until_its_update() {
     let fresh = status(&mut assembly, id);
     assert!(fresh.linked && !fresh.out_of_date);
     assert_eq!(fresh.source_document, "doc:7");
-    assembly.sources.insert(SOURCE, "second".into());
+    assembly.sources.revisions.insert(SOURCE, "second".into());
     let old = status(&mut assembly, id);
     assert!(old.out_of_date);
     let revisions = [old.saved_revision, old.current_revision];
@@ -49,7 +49,7 @@ fn a_broken_link_does_not_follow_its_source() {
     let request = json!({"id": id});
     let broken: FeatureDetailResult = assembly.call(METHOD_ASSEMBLY_DERIVE_BREAK_LINK, &request);
     assert_eq!(broken.feature.feature_info.id, id);
-    assembly.sources.insert(SOURCE, "second".into());
+    assembly.sources.revisions.insert(SOURCE, "second".into());
     let kept = status(&mut assembly, id);
     assert!(!kept.linked && !kept.out_of_date);
     assert_eq!(kept.current_revision, "first");

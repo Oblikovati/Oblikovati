@@ -18,6 +18,7 @@ use super::{
     CurveEditRecipe, SurfaceTrimTool, SurfacingFeatureDefinition, SurfacingInputRefs,
     SurfacingOperation,
 };
+use crate::feature::non_parametric_base::BrepBodyModel;
 use crate::feature::{FeatureId, FeatureReadFootprint, FeatureReadKey};
 use crate::history::DocumentSnapshot;
 use crate::surfacing::curve_tools::reverse_curve;
@@ -333,7 +334,7 @@ fn refresh_square_curves(
     Ok(())
 }
 
-fn orient_square_quad_curves(
+pub(crate) fn orient_square_quad_curves(
     [r0, r1, r2, r3]: [&NurbsCurve3D; 4],
 ) -> (NurbsCurve3D, NurbsCurve3D, NurbsCurve3D, NurbsCurve3D) {
     let [c0, c1, d0, d1] = [r0, r1, r2, r3].map(NurbsCurve3D::normalized_domain);
@@ -435,6 +436,7 @@ fn refresh_trim_or_curve_inputs(
             ..
         } => refresh_trim_surface(base_surface, base_body, tool, ctx),
         SurfacingOperation::Curve3D { kind, curve } => refresh_curve3d(*kind, curve, ctx),
+        SurfacingOperation::UntrimSurface { body, .. } => refresh_trimmed_body(body, ctx),
         SurfacingOperation::MeshSurface { mesh, .. } => refresh_mesh_surface(mesh, ctx),
         SurfacingOperation::SubdSurface {
             vertices, faces, ..
@@ -443,9 +445,18 @@ fn refresh_trim_or_curve_inputs(
     }
 }
 
+fn refresh_trimmed_body(body: &mut BrepBodyModel, ctx: &ResolveCtx<'_>) -> Result<(), String> {
+    let Some(source) = ctx.first_surf_ref() else {
+        return Ok(());
+    };
+    let (_, trimmed) = resolve_surface_body_ref_before(ctx.snapshot, source, ctx.self_id)?;
+    *body = trimmed.ok_or_else(|| format!("surface {source:?} has no body: expected one"))?;
+    Ok(())
+}
+
 fn refresh_trim_surface(
     base_surface: &mut NurbsSurfacePatch,
-    base_body: &mut Option<Box<crate::feature::non_parametric_base::BrepBodyModel>>,
+    base_body: &mut Option<Box<BrepBodyModel>>,
     tool: &mut SurfaceTrimTool,
     ctx: &ResolveCtx<'_>,
 ) -> Result<(), String> {

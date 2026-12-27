@@ -2,12 +2,13 @@
 //! Black-box 2D Sketch `slot-center-point-arc` (slot_center_point_arc_c) Cucumber steps (#4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the command requests the center of another center arc")]
-fn command_requests_center_of_another_arc(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn command_requests_center_of_another_arc(_world: &mut BddWorld) {
+    expect::not_implemented("the command requests the center of another center arc");
 }
 
 #[when("the user presses Escape then Ctrl+Z")]
@@ -16,13 +17,13 @@ fn press_escape_then_ctrl_z(world: &mut BddWorld) {
 }
 
 #[then("the new slot and annotation disappear and the baseline state returns")]
-fn new_slot_disappears_baseline_returns(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn new_slot_disappears_baseline_returns(_world: &mut BddWorld) {
+    expect::not_implemented("the new slot and annotation disappear and the baseline state returns");
 }
 
 #[then("the same slot and annotation reappear")]
-fn same_slot_and_annotation_reappear(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn same_slot_and_annotation_reappear(_world: &mut BddWorld) {
+    expect::not_implemented("the same slot and annotation reappear");
 }
 
 #[given(
@@ -40,17 +41,19 @@ fn open_measure_select_cap_curve(world: &mut BddWorld) {
 
 #[then("radius is 1.500 mm and diameter is 3.000 mm")]
 fn radius_1_5_diameter_3(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["radius", "1.500 mm", "diameter", "3.000 mm"]);
 }
 
 #[then("length is 4.712 mm and angle is 180.00 degrees at displayed precision")]
-fn length_4_712_angle_180(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn length_4_712_angle_180(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "length is 4.712 mm and angle is 180.00 degrees at displayed precision",
+    );
 }
 
 #[then("the measured diameter matches the entered width")]
-fn measured_diameter_matches_entered_width(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn measured_diameter_matches_entered_width(_world: &mut BddWorld) {
+    expect::not_implemented("the measured diameter matches the entered width");
 }
 
 #[when("the user closes Measure")]
@@ -59,8 +62,8 @@ fn user_closes_measure(world: &mut BddWorld) {
 }
 
 #[then("the slot remains unchanged in the sketch")]
-fn slot_remains_unchanged(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn slot_remains_unchanged(_world: &mut BddWorld) {
+    expect::not_implemented("the slot remains unchanged in the sketch");
 }
 
 #[given("the user starts Center Point Arc Slot and selects the center of the center arc")]
@@ -74,23 +77,23 @@ fn type_radius_0_and_return(world: &mut BddWorld) {
 }
 
 #[then("the radius expression remains red")]
-fn radius_expression_remains_red(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn radius_expression_remains_red(_world: &mut BddWorld) {
+    expect::not_implemented("the radius expression remains red");
 }
 
 #[then("Select start point of center arc remains active")]
-fn select_start_point_remains_active(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn select_start_point_remains_active(_world: &mut BddWorld) {
+    expect::not_implemented("Select start point of center arc remains active");
 }
 
 #[then("no profile has been committed")]
-fn no_profile_committed(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn no_profile_committed(_world: &mut BddWorld) {
+    expect::not_implemented("no profile has been committed");
 }
 
 #[then("no modal error is shown")]
-fn no_modal_error_shown(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn no_modal_error_shown(_world: &mut BddWorld) {
+    expect::not_implemented("no modal error is shown");
 }
 
 #[given("the 1700 by 1012 pixel application window has empty sketch canvas at (1100, 300)")]
@@ -123,8 +126,10 @@ fn ctrl_a_replace_4_tab(world: &mut BddWorld) {
 }
 
 #[then("the radius is locked at 4.000 mm and the start-direction field is focused")]
-fn radius_locked_4_start_dir_focused(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn radius_locked_4_start_dir_focused(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the radius is locked at 4.000 mm and the start-direction field is focused",
+    );
 }
 
 #[when("the user types start direction 0 and press Return")]
@@ -133,6 +138,6 @@ fn type_start_dir_0_return(world: &mut BddWorld) {
 }
 
 #[then("Select end point of center arc is active with angular input")]
-fn select_end_point_active_angular(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn select_end_point_active_angular(_world: &mut BddWorld) {
+    expect::not_implemented("Select end point of center arc is active with angular input");
 }

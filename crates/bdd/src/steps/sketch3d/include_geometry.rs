@@ -5,6 +5,7 @@ use super::constraint_ops::{
     active_sketch3d, assert_status_contains, assert_tooltip_any, assert_ui_absent,
     assert_ui_contains, bodies_list, create_named_sketch3d, ids_of_kind, start_tool,
 };
+use crate::steps::expect;
 use crate::{
     steps::shell::{capture_and_verify_vulkan_frame, open_pinned_in_live_window},
     world::BddWorld,
@@ -89,8 +90,8 @@ fn then_status_prompts_select_edge_or_sketch_geometry(world: &mut BddWorld) {
 
 #[then("a plus marker appears beside the viewport pointer")]
 #[then("the edge is highlighted green")]
-fn then_include_geometry_visual_cue(world: &mut BddWorld) {
-    capture_and_verify_vulkan_frame(world, "include-geometry-visual");
+fn then_include_geometry_visual_cue(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("the user clicks a model edge")]

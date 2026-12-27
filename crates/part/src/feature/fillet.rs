@@ -159,7 +159,7 @@ impl BlendDefinition {
     }
 }
 
-pub(super) fn reference_identity(
+pub(crate) fn reference_identity(
     key: &[u8],
     expected: u32,
     operation: &str,

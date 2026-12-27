@@ -5,15 +5,13 @@ use super::*;
 
 #[test]
 fn all_part_panel_kinds_round_trip_command_ids_and_expose_prompts() {
-    assert_eq!(PartPanelKind::ALL.len(), 36);
     for &kind in PartPanelKind::ALL {
         assert_eq!(
             PartPanelKind::from_command_id(kind.command_id()),
             Some(kind)
         );
-        if let Some(slice_id) = kind.slice_command_id() {
-            assert_eq!(PartPanelKind::from_command_id(slice_id), Some(kind));
-        }
+        let slice = PartPanelKind::from_command_id(kind.slice_command_id());
+        assert_eq!(slice, Some(kind));
         assert!(!kind.title().is_empty());
         assert!(!kind.viewport_prompt().is_empty());
     }

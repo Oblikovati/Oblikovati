@@ -29,6 +29,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             let loaded = super::prompt_preferences::load_from_path(persist_path)?;
             self.frame.prompt_preferences = loaded;
             self.frame.recent = super::recent_documents::RecentFiles::load(persist_path)?;
+            self.frame.panel_presets = super::panel_presets::load(persist_path)?;
+            self.load_themes(persist_path)?;
+            self.load_application_options(persist_path);
         }
         self.frame.prompt_prefs_path = path;
         Ok(self)
@@ -43,6 +46,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn reset_empty_display_scene(&mut self) {
         self.current_scene = scene_upload::empty_viewport_scene();
+        self.frame.scene_bounds = None;
         self.frame.sketches.show(None);
         self.frame.annotations.clear();
         self.frame.browser_rows.clear();
@@ -52,10 +56,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn apply_loaded_display_snapshot(&mut self, snapshot: &WorkspaceDisplaySnapshot) {
         let base_scene = scene_upload::build_viewport_scene(snapshot);
-        let sectioned = self.clip_scene_for_active_section(base_scene);
-        self.current_scene = self.clip_scene_for_live_planes(sectioned);
+        self.current_scene = self.clip_display_scene(base_scene);
+        self.frame.scene_bounds = super::origin_items::scene_bounds(&self.current_scene);
         self.frame.sketches.show(snapshot.sketches.clone());
         self.refresh_sketch_annotations();
+        self.refresh_measure_report();
         self.frame.browser_rows = scene_upload::build_browser_rows(&snapshot.browser_features);
         self.frame.window_title = format!("{} - Oblikovati", snapshot.title);
         self.name_front_window();
@@ -107,6 +112,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .get(&doc_id)
             .and_then(OpenDocument::path)
             .is_some();
+        if !has_path && self.save_simplified(doc_id)? {
+            return Ok(());
+        }
         if !has_path {
             self.shell.request_save_path(doc_id.raw())?;
             self.status_message = "Save As required for unsaved document".into();
@@ -153,12 +161,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         self.forget_closed_sketch();
         self.forget_windows_of_closed_documents();
+        self.forget_closed_deferred_drawings();
         if let Err(err) = self.sync_display_from_workspace() {
             self.status_message = err;
         }
     }
 
-    fn open_document_shell_action(&mut self, req: &OpenDocumentArgs) {
+    pub(super) fn open_document_shell_action(&mut self, req: &OpenDocumentArgs) {
+        if self.frame.drawing_prompt.chooses_model {
+            if let Err(cause) = self.give_model_file(&req.full_document_name) {
+                self.status_message = cause;
+            }
+            return;
+        }
         let path = Path::new(&req.full_document_name);
         let opened = self.workspace.open_document_with_options(
             path,
@@ -167,7 +182,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             &mut self.guids,
         );
         if let Err(err) = opened {
-            self.status_message = err.to_string();
+            self.status_message = format!("Open {path:?}: {err}");
             return;
         }
         if let Err(err) = self.sync_display_from_workspace() {
@@ -192,7 +207,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    fn finish_active_sketch_shell_action(&mut self) {
+    pub(super) fn finish_active_sketch_shell_action(&mut self) {
         let left = self.leave_edited_sketch();
         self.frame.sketch_move = None;
         self.clear_sketch_operation_prompts();

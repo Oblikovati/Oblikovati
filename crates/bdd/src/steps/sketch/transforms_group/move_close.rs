@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch move (close) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -16,21 +17,21 @@ fn open_menu(world: &mut BddWorld) {
 }
 
 #[then("Pin Mini-Toolbar Position, Auto Fade and closes are listed")]
-fn menu_items(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn menu_items(_world: &mut BddWorld) {
+    expect::not_implemented("Pin Mini-Toolbar Position, Auto Fade and closes are listed");
 }
 
 #[then("the toolbar and triad disappear while Move remains open")]
-fn toolbar_hidden(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn toolbar_hidden(_world: &mut BddWorld) {
+    expect::not_implemented("the toolbar and triad disappear while Move remains open");
 }
 
 #[then("Precise Input remains checked")]
 fn option_remains_enabled(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+    expect::widget_checked(world, &["Precise Input"], true);
 }
 
 #[then("Move closes without accepting placement")]
-fn no_placement(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn no_placement(_world: &mut BddWorld) {
+    expect::not_implemented("Move closes without accepting placement");
 }

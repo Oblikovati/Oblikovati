@@ -14,9 +14,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
         let result = body
             .evaluate_surface_trim_result(self.history, self.document, feature, tool_body, &input)
             .map_err(|message| surface_trim_failure(feature, message))?;
-        self.verify_result_lineage(body, &result)
-            .map_err(PartFeatureFailure::BodyReference)?;
-        Ok(result)
+        self.verify_and_return(body, result)
     }
 }
 

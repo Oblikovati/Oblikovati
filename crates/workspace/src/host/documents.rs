@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Document lifecycle, update/rebuild, and transaction wire handlers for [`crate::WorkspaceHost`].
 
-use super::{decode_wire_arguments, encode_wire_reply, ok_reply};
+use super::{decode_wire_arguments, documents_lifecycle::saved_reply, encode_wire_reply, ok_reply};
 use crate::{session::OpenDocument, workspace::Workspace, workspace_state::WorkspaceState};
 use oblikovati_api::{Error, wire::*};
 use oblikovati_foundation::{DocumentId, DocumentKind, GuidSource};
@@ -121,8 +121,9 @@ fn doc_create(
         .create_document(kind, name, version, guids)
         .map_err(|e| Error(e.to_string()))?;
     if !args.sub_type.trim().is_empty() {
-        ws.document_sub_types
-            .insert(id, args.sub_type.trim().to_owned());
+        ws.require_document_mut(id)
+            .map_err(|cause| Error(cause.to_string()))?
+            .declare_sub_type(args.sub_type.trim());
     }
     encode_wire_reply(&document_info(ws, id)?)
 }
@@ -134,6 +135,14 @@ fn doc_open<F: DocumentFiles>(
     request: &[u8],
 ) -> Result<Vec<u8>, Error> {
     let args: OpenDocumentArgs = decode_wire_arguments(METHOD_DOCUMENTS_OPEN, request)?;
+    if args.defer_content {
+        // The caller expects a document that does not read or update its sources.
+        return Err(Error(format!(
+            "documents.open {:?}, deferContent true: expected false, because this version \
+             always reads the content",
+            args.full_document_name
+        )));
+    }
     let id = ws
         .open_document_with_options(
             Path::new(&args.full_document_name),
@@ -166,9 +175,10 @@ fn doc_save<F: DocumentFiles>(
 ) -> Result<Vec<u8>, Error> {
     let args: SaveDocumentArgs = decode_wire_arguments(METHOD_DOCUMENTS_SAVE, request)?;
     let id = resolve_doc_id(&ws.state, args.document)?;
-    ws.save_document(id, version, guids)
+    let warnings = ws
+        .save_document(id, version, guids)
         .map_err(|e| Error(e.to_string()))?;
-    ok_reply()
+    saved_reply(&ws.state, id, warnings)
 }
 
 fn doc_save_as<F: DocumentFiles>(
@@ -179,9 +189,10 @@ fn doc_save_as<F: DocumentFiles>(
 ) -> Result<Vec<u8>, Error> {
     let args: SaveDocumentAsArgs = decode_wire_arguments(METHOD_DOCUMENTS_SAVE_AS, request)?;
     let id = resolve_doc_id(&ws.state, args.document)?;
-    ws.save_document_as(id, Path::new(&args.new_full_document_name), version, guids)
+    let warnings = ws
+        .save_document_as(id, Path::new(&args.new_full_document_name), version, guids)
         .map_err(|e| Error(e.to_string()))?;
-    ok_reply()
+    saved_reply(&ws.state, id, warnings)
 }
 
 fn doc_close(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
@@ -219,6 +230,10 @@ fn close_one_document<F: DocumentFiles>(
     force: bool,
 ) -> Result<Vec<SaveWarning>, Error> {
     let mut warnings = Vec::new();
+    if ws.state.document(id).is_none() {
+        // A component closed together with the last assembly that used it.
+        return Ok(warnings);
+    }
     let dirty = ws.state.document(id).is_some_and(OpenDocument::is_dirty);
     if !force && dirty {
         let saved = ws.save_document(id, version, guids).map_err(ws_err)?;
@@ -386,12 +401,12 @@ fn collect_feature_errors(
         .collect()
 }
 
-fn feature_error_from_record<E: std::fmt::Debug>(
+fn feature_error_from_record<E: std::fmt::Display>(
     doc: &oblikovati_part::PartDocument,
     rec: &oblikovati_part::FeatureHealthRecord<E>,
 ) -> Option<FeatureError> {
     let message = match &rec.status {
-        FeatureEvaluationStatus::Failed(err) => format!("{err:?}"),
+        FeatureEvaluationStatus::Failed(err) => err.to_string(),
         FeatureEvaluationStatus::ConditionFailed(err) => err.to_string(),
         _ => return None,
     };
@@ -442,9 +457,9 @@ pub(super) fn document_info(ws: &WorkspaceState, id: DocumentId) -> Result<Docum
         id: id.raw(),
         name: doc.display_name().to_owned(),
         type_: doc_kind_label(doc.kind()).to_owned(),
-        sub_type: ws.document_sub_types.get(&id).cloned().unwrap_or_default(),
+        sub_type: doc.metadata().sub_type.clone(),
         dirty: doc.is_dirty(),
-        visible: true,
+        visible: !ws.is_background(id),
         active: ws.active_document_id() == Some(id),
         express: ws.is_express_document(id),
     })

@@ -28,7 +28,8 @@ fn certify_subd_conversion(
     );
     assert!(res.handle > 0, "{label}: expected positive handle");
     assert_eq!(
-        res.stats.faces, conv.regular_face_count as i64,
+        res.stats.faces,
+        conv.patches.len() as i64,
         "{label}: face count mismatch"
     );
 
@@ -120,13 +121,13 @@ fn subd_plane_grid_converts_to_certified_nurbs_brep_with_smooth_curvature() {
     }
 
     let conv = subd_to_nurbs_patches(&grid, 1).expect("subd_to_nurbs_patches");
-    assert_eq!(conv.regular_face_count, 36);
+    assert_eq!(conv.patches.len(), 64);
 
     let mut reg = TransientBrepRegistry::new();
     let (_shape, area) = certify_subd_conversion(&mut reg, &conv, "subd_plane_grid");
-    // 6x6 interior quads of an 8x8 cm grid cover ~6x6 cm = 36 cm^2, slightly larger due to dome.
+    // The surface goes to the border of the 8 x 8 cm grid; the dome makes it a little larger.
     assert!(
-        area > 30.0 && area < 50.0,
+        area > 64.0 && area < 70.0,
         "unexpected plane grid NURBS area: {area}"
     );
     assert_smooth_curvature(&conv.patches, 2.0, "subd_plane_grid");
@@ -139,7 +140,7 @@ fn extruded_subd_box_converts_to_certified_nurbs_brep_with_smooth_curvature() {
 
     // Pre-subdivide 2 levels so all extraordinary valence-3/5 vertices are isolated.
     let conv = subd_to_nurbs_patches(&extruded, 2).expect("extruded box to NURBS");
-    assert!(conv.regular_face_count >= 100);
+    assert!(conv.patches.len() >= 100);
 
     let mut reg = TransientBrepRegistry::new();
     let (_shape, area) = certify_subd_conversion(&mut reg, &conv, "extruded_subd_box");

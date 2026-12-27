@@ -2,6 +2,8 @@
 //! Vertical `FeatureSlice` for `Create.Extrude` (alias `"E"`, shortcut `"Shift+E"`).
 
 mod boolean_target;
+mod direction;
+pub(crate) mod ends;
 mod extent;
 mod panel;
 mod wire_add;
@@ -20,6 +22,8 @@ use crate::{
         work_geometry::{DatumAngle, DatumLength},
     },
     features::{
+        body_name,
+        field::{NEW_SOLID, note},
         spec::{
             FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
             panel_map, sel_val,
@@ -41,6 +45,8 @@ use oblikovati_parameters::ParameterSheet;
 use oblikovati_sketch::DocumentSketchId;
 pub(crate) use panel::panel_request;
 
+pub(crate) const COMMAND: &str = "Create.Extrude";
+
 const WIRE: &[WireEndpoint] = &[
     WireEndpoint::host_command(METHOD_FEATURES_ADD, "Add an Extrude feature"),
     WireEndpoint::host_command(METHOD_FEATURES_EDIT, "Edit an Extrude feature"),
@@ -56,12 +62,15 @@ const INPUT_FIELDS: &[FieldBlueprint] = &[FieldBlueprint::Selector {
 }];
 
 const BEHAVIOR_FIELDS: &[FieldBlueprint] = &[
+    ends::START,
+    ends::START_PLANE,
+    ends::EXTENT,
     FieldBlueprint::Choice {
-        id: "extent",
-        label: "Extent",
-        options: &["Distance", "ThroughAll", "ToNext", "ToFace", "Symmetric"],
-        default_selected: "Distance",
-        radio: false,
+        id: "direction",
+        label: "Direction",
+        options: direction::DIRECTIONS,
+        default_selected: "Default",
+        radio: true,
     },
     FieldBlueprint::Quantity {
         id: "distance",
@@ -69,26 +78,42 @@ const BEHAVIOR_FIELDS: &[FieldBlueprint] = &[
         dimension: Dimension::Length,
         default_expr: "10 mm",
     },
-    FieldBlueprint::Selector {
-        id: "to_face",
-        label: "End Face",
-        kind: SelectorKind::Face,
-        min_count: 0,
-        max_count: Some(1),
+    ends::END_FACE,
+    ends::OFFSET,
+    ends::REVERSE_OFFSET,
+    ends::SECOND_EXTENT,
+    FieldBlueprint::PositiveQuantity {
+        id: "distance2",
+        label: "Distance B",
+        dimension: Dimension::Length,
+        default_expr: "10 mm",
     },
+    ends::SECOND_FACE,
     FieldBlueprint::Quantity {
         id: "taper",
-        label: "Taper Angle",
+        label: "Taper A",
         dimension: Dimension::Angle,
         default_expr: "0 deg",
+    },
+    FieldBlueprint::Button {
+        id: "reverse_taper",
+        label: "Reverse Taper",
+        press: direction::reverse_taper,
+    },
+    ends::SECOND_TAPER,
+    FieldBlueprint::Button {
+        id: "swap_sides",
+        label: "Swap Sides",
+        press: ends::swap_sides,
     },
     FieldBlueprint::Choice {
         id: "boolean",
         label: "Boolean",
-        options: &["Join", "Cut", "Intersect", "NewBody"],
+        options: &["Join", "Cut", "Intersect", NEW_SOLID],
         default_selected: "Join",
         radio: true,
     },
+    note(body_name::FIELD, "Body Name"),
 ];
 
 const SECTIONS: &[SectionBlueprint] = &[
@@ -108,16 +133,16 @@ const SECTIONS: &[SectionBlueprint] = &[
 
 pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
     meta: PartSliceMeta {
-        command_id: "Create.Extrude",
+        command_id: COMMAND,
         label: "Extrude",
         tab: "3D Model",
         category: "Create",
         alias: "E",
         primary_word: "EXTRUDE",
         aliases: &["EXT"],
-        syntax: "EXTRUDE (profile) <distance> [Join|Cut|Intersect|NewBody]",
+        syntax: "EXTRUDE (profile) <distance> [Join|Cut|Intersect|NewSolid]",
         prompt: "Select profile and enter extrusion distance",
-        options: &["Join", "Cut", "Intersect", "NewBody", "Symmetric"],
+        options: &["Join", "Cut", "Intersect", "NewSolid", "Symmetric"],
         default_chord: Some("Shift+E"),
         button_style: LARGE_ICON_BUTTON,
         min_picks: 1,
@@ -138,19 +163,20 @@ fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanel
         return InitialPanelValues::new();
     };
     let r = d.recipe();
-    let (extent, face) = panel::shown_extent(&r);
     let outputs = r.additional_outputs.iter().map(|output| &output.selection);
     let profiles = std::iter::once(&r.selection).chain(outputs);
     let profiles = profiles.filter_map(|profile| profile_tag(doc, r.sketch, profile));
     let operation = d.boolean_target().map(|target| target.operation());
-    panel_map([
+    let second_taper = r.second_taper.as_ref().or(r.taper.as_ref());
+    let mut values = panel_map([
         ("profiles", sel_val(profiles.collect())),
-        ("extent", choice_value(extent)),
-        ("distance", panel::shown_distance(&r, doc)),
-        ("to_face", sel_val(face.into_iter().collect())),
+        ("direction", choice_value(direction::shown(&r))),
         ("taper", optional_angle_value(r.taper.as_ref(), doc)),
+        ("taper2", optional_angle_value(second_taper, doc)),
         ("boolean", boolean_value(operation)),
-    ])
+    ]);
+    values.extend(ends::shown(&r, doc));
+    values
 }
 
 fn scalars(def: &PartFeatureDefinition, params: &ParameterSheet) -> Vec<FeatureScalar> {

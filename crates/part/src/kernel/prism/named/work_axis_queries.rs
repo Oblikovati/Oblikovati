@@ -49,6 +49,32 @@ impl NamedSolid {
     }
 }
 
+impl PartKernelEvaluator<'_> {
+    /// The axis of a named edge, or a refusal that names what is necessary.
+    pub(crate) fn resolve_edge_axis(
+        &self,
+        body: &NamedSolid,
+        key: &[u8],
+    ) -> Result<WorkAxisLine, String> {
+        let axis = body.edge_axis(self.history, self.document, key)?;
+        axis.map(|axis| axis.line).ok_or_else(|| {
+            "work axis edge: expected a straight, circular, or elliptical edge".into()
+        })
+    }
+
+    /// The center axis of a named face, or a refusal that names what is necessary.
+    pub(crate) fn resolve_revolved_face_axis(
+        &self,
+        body: &NamedSolid,
+        key: &[u8],
+    ) -> Result<WorkAxisLine, String> {
+        let axis = body.revolved_face_axis(self.history, self.document, key)?;
+        axis.ok_or_else(|| {
+            "work axis face: expected a cylinder, cone, torus, or revolved face".into()
+        })
+    }
+}
+
 fn analytic_edge_axis(shape: &Shape) -> Result<Option<AnalyticEdgeAxis>, String> {
     let edge = topods::edge(shape).map_err(|cause| cause.to_string())?;
     let curve = BRepAdaptorCurve::with_edge(&edge).map_err(|cause| cause.to_string())?;

@@ -52,6 +52,7 @@ fn call_err(caller: &dyn Caller, method: &str, args: Value) {
 }
 
 fn add_rect_mm(host: &dyn Caller, sid: i64, w: f64, h: f64) {
+    let (w, h) = (w / 10.0, h / 10.0);
     for [a, b] in [
         [[0.0, 0.0], [w, 0.0]],
         [[w, 0.0], [w, h]],

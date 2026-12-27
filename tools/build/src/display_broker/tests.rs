@@ -115,9 +115,16 @@ fn avoids_double_wrapping_active_xvfb_and_handles_missing_display() {
     let fg = plan_single_for_host(&linux_desktop, false, false).unwrap();
     assert_eq!(fg.display_mode, "native-desktop");
     assert!(!fg.use_xvfb_wrapper);
+    assert_eq!(fg.renderer_mode, "hardware");
     let hl = plan_single_for_host(&linux_desktop, true, false).unwrap();
     assert_eq!(hl.display_mode, "managed-xvfb");
     assert!(hl.use_xvfb_wrapper && hl.slots == 1);
+    assert_eq!(hl.renderer_mode, "lavapipe");
+    // A run inside tools/with-xvfb.sh already has its private display.
+    linux_desktop.active_xvfb_slots = Some(1);
+    let nested = plan_single_for_host(&linux_desktop, true, false).unwrap();
+    assert_eq!(nested.display_mode, "managed-xvfb");
+    assert!(!nested.use_xvfb_wrapper);
 }
 
 #[test]

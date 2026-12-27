@@ -3,7 +3,6 @@
 
 mod browser_core;
 mod feature_properties;
-mod feature_rows;
 mod find_core;
 mod find_lists;
 mod line_properties;
@@ -14,7 +13,6 @@ mod model_states_core;
 mod model_states_features;
 mod model_states_params;
 mod ops;
-mod origin_rows;
 mod panes;
 mod part_views;
 mod relationships_reps;

@@ -11,6 +11,15 @@ pub struct ProjectAssetLibrary {
     appearances: AssetCollection<AppearanceAsset>,
 }
 impl ProjectAssetLibrary {
+    /// The appearances of this library and of the supplied one for a browser; example:
+    /// `project.appearance_rows(&supplied)`.
+    pub fn appearance_rows(
+        &self,
+        supplied: &super::BuiltinAssetCatalog,
+    ) -> Vec<oblikovati_command_core::AppearanceRow> {
+        crate::surface::library_rows(self, supplied)
+    }
+
     /// Admit project definitions with unique IDs and explicit project ownership; example: `ProjectAssetLibrary::from_records(materials, appearances)?`.
     pub fn from_records(
         materials: Vec<MaterialAsset>,

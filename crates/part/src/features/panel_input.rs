@@ -5,7 +5,10 @@
 //! fields here and makes the contract arguments. A field that a slice does not read is an
 //! error, because the user would see a value that has no effect (#4308).
 use super::{
-    spec::{InitialPanelValues, PartSliceSpec, SectionBlueprint},
+    body_name,
+    field::NEW_SOLID,
+    list_field::{RowSpec, StepSpec},
+    spec::{FieldBlueprint, InitialPanelValues, PartSliceSpec, SectionBlueprint},
     wire_helpers::{json_opt_length_cm, wire_err},
 };
 use crate::{document::PartDocument, eval::EvaluatedPart};
@@ -15,10 +18,12 @@ use oblikovati_foundation::{Dimension, DomainError};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 
+mod datum_link;
 mod pick;
 mod selected_item;
 mod surface_pick;
-pub(crate) use pick::{SketchPick, TargetPick, along};
+pub(crate) use datum_link::VertexOrPoint;
+pub(crate) use pick::{PickedAxis, PickedSketch, SketchPick, TargetPick, along};
 pub(crate) use selected_item::{SelectedItem, selected_item};
 pub(crate) use surface_pick::point_text;
 
@@ -96,7 +101,12 @@ impl<'a> PanelInput<'a> {
     pub(crate) fn request(mut self, make: PanelRequestFn) -> Result<PanelRequest, DomainError> {
         let request = make(&mut self)?;
         let fields = self.sections.iter().flat_map(|section| section.fields);
-        let unread = fields.map(|field| field.id());
+        // A button changes other fields and has no value of its own.
+        let fields = fields.filter(|field| !matches!(field, FieldBlueprint::Button { .. }));
+        // The part keeps the name of a body; it is not an argument of the feature.
+        let unread = fields
+            .map(|field| field.id())
+            .filter(|id| *id != body_name::FIELD);
         let unread: Vec<_> = unread.filter(|id| !self.read.contains(id)).collect();
         match unread.is_empty() {
             true => Ok(request),
@@ -126,6 +136,31 @@ impl<'a> PanelInput<'a> {
         Ok(edited.unwrap_or_else(|| field.default_value()))
     }
 
+    /// The rows of a table field.
+    pub(crate) fn rows(&mut self, id: &'static str, spec: &RowSpec) -> Vec<Vec<String>> {
+        self.read.insert(id);
+        spec.rows(self.values.get(id))
+    }
+
+    /// One input for each step of a list field; it has the values of that step only.
+    pub(crate) fn steps(&mut self, id: &'static str, spec: &StepSpec) -> Vec<InitialPanelValues> {
+        self.read.insert(id);
+        self.read.extend(spec.fields);
+        spec.steps(id, self.values).steps
+    }
+
+    /// The same panel with other values.
+    pub(crate) fn with_values<'b>(&'b self, values: &'b InitialPanelValues) -> PanelInput<'b> {
+        PanelInput {
+            doc: self.doc,
+            part: self.part,
+            command: self.command,
+            sections: self.sections,
+            values,
+            read: BTreeSet::new(),
+        }
+    }
+
     /// Mark fields that have no meaning for the other choices of the user.
     pub(crate) fn not_applicable(&mut self, ids: &[&'static str]) {
         self.read.extend(ids);
@@ -136,6 +171,17 @@ impl<'a> PanelInput<'a> {
         match self.value(id)? {
             PanelValue::Text(text) if !text.trim().is_empty() => Ok(text.trim().to_owned()),
             _ => Err(self.refuse(id, "a text that is not empty")),
+        }
+    }
+
+    /// A text, or nothing when the field is empty.
+    pub(crate) fn note(&mut self, id: &'static str) -> Result<Option<String>, DomainError> {
+        match self.value(id)? {
+            PanelValue::Text(text) => {
+                let text = text.trim();
+                Ok((!text.is_empty()).then(|| text.to_owned()))
+            }
+            _ => Err(self.refuse(id, "a text")),
         }
     }
 
@@ -164,7 +210,7 @@ impl<'a> PanelInput<'a> {
         Ok((is_parameter || quantity.value != 0.0).then_some(text))
     }
 
-    fn evaluate(
+    pub(crate) fn evaluate(
         &self,
         id: &str,
         text: &str,
@@ -224,10 +270,20 @@ impl<'a> PanelInput<'a> {
         }
     }
 
+    /// Whether the feature makes a surface, and its operation. A surface changes no solid, thus the
+    /// operation has no effect then, and the panel does not show it.
+    pub(crate) fn body_output(&mut self) -> Result<(bool, &'static str), DomainError> {
+        if self.toggle("surface")? {
+            self.not_applicable(&["boolean"]);
+            return Ok((true, "new"));
+        }
+        Ok((false, self.body_operation("boolean")?))
+    }
+
     /// The boolean of a feature that makes material: a part without a solid gets a new one.
     pub(crate) fn body_operation(&mut self, id: &'static str) -> Result<&'static str, DomainError> {
         let names = [
-            ("NewBody", "new"),
+            (NEW_SOLID, "new"),
             ("Join", "join"),
             ("Cut", "cut"),
             ("Intersect", "intersect"),

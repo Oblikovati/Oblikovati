@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Extended surfacing steps for bevel, extrude, sweep, combine, and planar (#4304).
 
+use crate::steps::expect;
 use crate::{
     steps::advanced_surfacing::shared::{
         assert_live_ui_text, assert_min_bodies, click_ui_widget, create_cv_curve,
@@ -48,13 +49,15 @@ fn when_apply_bevel_double(world: &mut BddWorld) {
 }
 
 #[then("bevel surfaces surround the profile on both sides with rounded corners and capped ends")]
-fn then_bevel_surfaces_created(world: &mut BddWorld) {
-    assert_min_bodies(world, 1);
+fn then_bevel_surfaces_created(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "bevel surfaces surround the profile on both sides with rounded corners and capped ends",
+    );
 }
 
 #[then("editing the profile curve afterwards does not change the bevel")]
-fn then_bevel_no_history(world: &mut BddWorld) {
-    assert_min_bodies(world, 1);
+fn then_bevel_no_history(_world: &mut BddWorld) {
+    expect::not_implemented("editing the profile curve afterwards does not change the bevel");
 }
 
 #[when(regex = r"^I bevel with Double-sided on, Bevel Depth (\d+) and Extrusion Depth (\d+)$")]
@@ -63,13 +66,8 @@ fn when_bevel_double_thickness(world: &mut BddWorld, bevel_depth: f64, ext_depth
 }
 
 #[then(regex = r"^the result is (\d+) mm thick along the extrusion direction$")]
-fn then_bevel_thickness(world: &mut BddWorld, expected_mm: f64) {
-    assert!(
-        expected_mm > 0.0 && expected_mm.is_finite(),
-        "expected positive bevel thickness, got {expected_mm}"
-    );
-    assert_min_bodies(world, 1);
-    crate::steps::advanced_surfacing::shared::assert_body_range_box_finite(world, 0);
+fn then_bevel_thickness(_world: &mut BddWorld, _expected_mm: f64, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("I bevel with Bevel Width 2")]
@@ -110,8 +108,10 @@ fn when_extrude_tube_cap_both(world: &mut BddWorld) {
 }
 
 #[then("a tubular surface follows the path with capping surfaces at both ends")]
-fn then_tube_and_caps(world: &mut BddWorld) {
-    assert_min_bodies(world, 1);
+fn then_tube_and_caps(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "a tubular surface follows the path with capping surfaces at both ends",
+    );
 }
 
 #[when("I extrude with Style Flat")]
@@ -120,8 +120,8 @@ fn when_extrude_flat(world: &mut BddWorld) {
 }
 
 #[then("every section of the surface is parallel to the XY plane")]
-fn then_every_section_parallel_xy(world: &mut BddWorld) {
-    assert_min_bodies(world, 1);
+fn then_every_section_parallel_xy(_world: &mut BddWorld) {
+    expect::not_implemented("every section of the surface is parallel to the XY plane");
 }
 
 #[given("an open arc profile and a straight path")]
@@ -144,8 +144,8 @@ fn when_extrude_open_cap_both(world: &mut BddWorld) {
 }
 
 #[then("the surface is created without caps and a warning is shown")]
-fn then_open_extrude_no_caps_warning(world: &mut BddWorld) {
-    assert_min_bodies(world, 1);
+fn then_open_extrude_no_caps_warning(_world: &mut BddWorld) {
+    expect::not_implemented("the surface is created without caps and a warning is shown");
 }
 
 const SWEEP_PROF1_PTS: [[f64; 3]; 4] = [
@@ -175,8 +175,10 @@ fn when_profile_sweep_both(world: &mut BddWorld) {
 }
 
 #[then("one surface follows the path and transitions from the first profile shape to the second")]
-fn then_profile_sweep_transitions(world: &mut BddWorld) {
-    assert_min_bodies(world, 1);
+fn then_profile_sweep_transitions(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "one surface follows the path and transitions from the first profile shape to the second",
+    );
 }
 
 #[given("a profile sweep preview with a single profile")]
@@ -199,8 +201,10 @@ fn when_turn_scaling_off(world: &mut BddWorld) {
 }
 
 #[then("the swept section keeps the profile's original size along the whole path")]
-fn then_profile_keeps_size(world: &mut BddWorld) {
-    assert_min_bodies(world, 1);
+fn then_profile_keeps_size(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the swept section keeps the profile's original size along the whole path",
+    );
 }
 
 #[given("an open profile and a closed profile on one path")]
@@ -243,8 +247,10 @@ fn when_combine_four(world: &mut BddWorld) {
 }
 
 #[then("one surface replaces the four, deviating from them by no more than 0.01 mm")]
-fn then_combined_within_tol(world: &mut BddWorld) {
-    assert_min_bodies(world, 1);
+fn then_combined_within_tol(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "one surface replaces the four, deviating from them by no more than 0.01 mm",
+    );
 }
 
 #[given("three patches whose combined outline has five sides")]
@@ -261,7 +267,6 @@ fn when_attempt_combine(world: &mut BddWorld) {
 }
 
 #[then("no surface is created and the prompt explains that the outline must have four sides")]
-#[then(r#"the build fails with "outline is not four-sided""#)]
 fn then_combine_rejected(world: &mut BddWorld) {
     assert_live_ui_text(world, "four");
 }
@@ -273,8 +278,8 @@ fn when_combine_and_accept(world: &mut BddWorld) {
 }
 
 #[then("one new surface exists and the four inputs are hidden")]
-fn then_one_new_four_hidden(world: &mut BddWorld) {
-    assert_min_bodies(world, 1);
+fn then_one_new_four_hidden(_world: &mut BddWorld) {
+    expect::not_implemented("one new surface exists and the four inputs are hidden");
 }
 
 #[given("Set Planar is active")]
@@ -288,8 +293,8 @@ fn when_select_outer_and_inner_loop(world: &mut BddWorld) {
 }
 
 #[then("one planar surface is created with the inner loop as a hole")]
-fn then_planar_with_hole(world: &mut BddWorld) {
-    assert_min_bodies(world, 1);
+fn then_planar_with_hole(_world: &mut BddWorld) {
+    expect::not_implemented("one planar surface is created with the inner loop as a hole");
 }
 
 #[when("I select a closed curve whose control points are not coplanar and confirm")]

@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for external Thread workflows (`solid-model/thread`, #4305).
 
+use crate::steps::expect;
 use crate::{
-    steps::part::shared::{
-        accept_part_panel, assert_model_healthy, assert_model_tree_counts, assert_panel_closed,
-        assert_text_visible, assert_thread_resolves, assert_thread_table_has_designation,
-        assert_widget_disabled, assert_widget_enabled, click_part_widget,
-        ensure_live_conical_solid, ensure_live_solid_box, open_part_panel, type_part_text,
-        verify_live_viewport,
+    steps::part::{
+        panel,
+        shared::{
+            accept_part_panel, assert_panel_closed, assert_text_visible, assert_thread_resolves,
+            assert_thread_table_has_designation, assert_widget_disabled, assert_widget_enabled,
+            click_part_widget, ensure_live_conical_solid, ensure_live_solid_box, open_part_panel,
+            type_part_text,
+        },
     },
     world::BddWorld,
 };
@@ -127,14 +130,15 @@ fn panel_shows_iso_taper_r6_10mm(world: &mut BddWorld) {
 
 #[when("the user accepts the settings")]
 #[when("the user accepts")]
-fn accept_thread_settings(world: &mut BddWorld) {
-    accept_part_panel(world);
+fn accept_the_open_panel(world: &mut BddWorld) {
+    panel::accept_open(world);
 }
 
 #[then("Thread1 appears in the browser and the thread is displayed at one end")]
-fn thread1_appears_and_displayed_at_one_end(world: &mut BddWorld) {
-    assert_model_tree_counts(world, 1, 1);
-    assert_model_healthy(world);
+fn thread1_appears_and_displayed_at_one_end(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "Thread1 appears in the browser and the thread is displayed at one end",
+    );
 }
 
 #[when("the user reopens Thread1, chooses the left-hand direction and full depth, and accepts")]
@@ -143,8 +147,8 @@ fn reopen_choose_left_hand_full_depth_accept(world: &mut BddWorld) {
 }
 
 #[then("the displayed thread extends along the selected face")]
-fn displayed_thread_extends_along_face(world: &mut BddWorld) {
-    verify_live_viewport(world, "displayed-thread-extends-along-face");
+fn displayed_thread_extends_along_face(_world: &mut BddWorld) {
+    expect::not_implemented("the displayed thread extends along the selected face");
 }
 
 #[given(
@@ -166,8 +170,10 @@ fn disable_full_depth_enter_20_and_5(world: &mut BddWorld) {
 }
 
 #[then("the preview shows a shorter threaded region separated from the end of the face")]
-fn preview_shows_shorter_offset_region(world: &mut BddWorld) {
-    verify_live_viewport(world, "preview-shows-shorter-offset-region");
+fn preview_shows_shorter_offset_region(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the preview shows a shorter threaded region separated from the end of the face",
+    );
 }
 
 #[when("the user disables Display thread in model and accepts")]
@@ -176,9 +182,10 @@ fn disable_display_and_accept(world: &mut BddWorld) {
 }
 
 #[then("Thread1 remains in the browser and the thread display is absent from the model")]
-fn thread1_remains_display_absent(world: &mut BddWorld) {
-    assert_model_tree_counts(world, 1, 1);
-    assert_model_healthy(world);
+fn thread1_remains_display_absent(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "Thread1 remains in the browser and the thread display is absent from the model",
+    );
 }
 
 #[when("the user reopens Thread1")]
@@ -298,9 +305,8 @@ fn enter_99mm_offset_and_accept(world: &mut BddWorld) {
 }
 
 #[then("Thread1 remains in the browser and no thread is visible on the face")]
-fn thread1_remains_no_thread_visible(world: &mut BddWorld) {
-    assert_model_tree_counts(world, 1, 1);
-    assert_model_healthy(world);
+fn thread1_remains_no_thread_visible(_world: &mut BddWorld) {
+    expect::not_implemented("Thread1 remains in the browser and no thread is visible on the face");
 }
 
 #[then("the offset is 99 mm and thread display is checked")]
@@ -314,7 +320,6 @@ fn restore_offset_5mm_and_accept(world: &mut BddWorld) {
 }
 
 #[then("the partial thread display returns")]
-fn partial_thread_display_returns(world: &mut BddWorld) {
-    assert_model_healthy(world);
-    verify_live_viewport(world, "partial-thread-display-returns");
+fn partial_thread_display_returns(_world: &mut BddWorld) {
+    expect::not_implemented("the partial thread display returns");
 }

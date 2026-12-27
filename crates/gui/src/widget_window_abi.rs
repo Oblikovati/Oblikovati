@@ -39,3 +39,11 @@ pub(crate) fn window_size(_: &Ui, [width, height]: [f32; 2], condition: Conditio
 pub(crate) fn next_window_position(ui: &Ui, position: [f32; 2]) {
     window_position(ui, position, Condition::Appearing);
 }
+
+/// True while input that arrived for this frame waits for a later one: the library shows only one
+/// change of a button in each frame, thus clicks that arrive together take several frames.
+pub(crate) fn input_waits(_: &Ui) -> bool {
+    // The active UI frame owns the context, and this reads one number of it.
+    let context = unsafe { imgui::sys::igGetCurrentContext().as_ref() };
+    context.is_some_and(|context| context.InputEventsQueue.Size > 0)
+}

@@ -59,10 +59,14 @@ pub(crate) fn moved(cursor: OriginCursor, key: Key) -> OriginMove {
         _ => stay(cursor),
     }
 }
+/// The browser has the keyboard, and no menu is open over it. Example: `has_keyboard(ui)`.
+pub(crate) fn has_keyboard(ui: &Ui) -> bool {
+    let focus = imgui::WindowFocusedFlags::ROOT_AND_CHILD_WINDOWS;
+    ui.is_window_focused_with_flags(focus) && !crate::widget_abi::any_popup_open(ui)
+}
 /// The press this frame, while the browser has the keyboard and a row of Origin is chosen.
 pub(crate) fn pressed_arrow(ui: &Ui) -> Option<Key> {
-    let focus = imgui::WindowFocusedFlags::ROOT_AND_CHILD_WINDOWS;
-    if !ui.is_window_focused_with_flags(focus) || crate::widget_abi::any_popup_open(ui) {
+    if !has_keyboard(ui) {
         return None;
     }
     [

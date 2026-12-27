@@ -44,6 +44,7 @@ pub(crate) enum RibbonPanel {
     AssembleRelationships,
     AssembleManage,
     AssemblyPattern,
+    AssembleFeatures,
     AssembleWorkFeatures,
     AssembleAppearance,
     AssembleSimplification,
@@ -105,6 +106,11 @@ pub(crate) enum RibbonPanel {
     AdvancedSurfacing(crate::ribbon_advanced_surfacing::SurfacingRibbonPanel),
 }
 impl RibbonPanel {
+    /// The way out of a sketch or of an edit in place must not hide in a narrow window.
+    pub(crate) const fn stays_expanded(self) -> bool {
+        matches!(self, Self::Exit | Self::Sketch3DExit | Self::InPlaceReturn)
+    }
+
     pub(crate) fn label(self) -> &'static str {
         match self {
             Self::Launch => "Launch",
@@ -144,6 +150,7 @@ impl RibbonPanel {
             Self::AssembleRelationships => "Relationships",
             Self::AssembleManage => "Manage",
             Self::AssemblyPattern => "Pattern",
+            Self::AssembleFeatures => "Features",
             Self::AssembleWorkFeatures => "Work Features",
             Self::AssembleSimplification => "Simplification",
             Self::InPlaceReturn => "Return",
@@ -228,6 +235,7 @@ impl RibbonPanel {
             Self::ToolMeasure | Self::PartExplore => {
                 ("Measure", GuiShellAction::Command("Inspect.Measure"))
             }
+            Self::ToolAssets => ("Appearance", crate::GuiAppearanceAction::OPEN),
             _ => return None,
         })
     }
@@ -304,8 +312,8 @@ fn floating_groups(panel: RibbonPanel) -> impl Iterator<Item = RibbonPanel> {
     entries.into_iter().flatten()
 }
 
-fn in_place_editing(_state: &GuiCommandState) -> bool {
-    false
+fn in_place_editing(state: &GuiCommandState) -> bool {
+    state.in_place_returns.parent
 }
 
 /// Every panel a tab offers, hidden ones included.
@@ -348,6 +356,7 @@ pub(crate) fn panels_for(tab: RibbonTab, state: &GuiCommandState) -> Vec<RibbonP
                 AssembleRelationships,
                 AssemblyPattern,
                 AssembleManage,
+                AssembleFeatures,
                 AssembleWorkFeatures,
                 AssembleAppearance,
                 AssembleSimplification,
@@ -390,10 +399,10 @@ pub(crate) fn panels_for(tab: RibbonTab, state: &GuiCommandState) -> Vec<RibbonP
         ],
         RibbonTab::Sketch => {
             let mut panels = vec![
-                Create, Constrain, Layout, Modify, Insert, Format, Parameters, Exit,
+                Sketch, Create, Constrain, Layout, Modify, Insert, Format, Parameters, Exit,
             ];
             if state.sketch_pattern_available {
-                panels.insert(4, SketchPattern);
+                panels.insert(5, SketchPattern);
             }
             panels
         }

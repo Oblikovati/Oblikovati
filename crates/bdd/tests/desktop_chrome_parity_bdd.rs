@@ -17,7 +17,7 @@ use oblikovati_api::{
         SearchCommandsArgs,
     },
 };
-use oblikovati_bdd::{AppProcess, LaunchMode};
+use oblikovati_bdd::{AppProcess, LaunchMode, mm_point};
 use serde_json::json;
 use std::{
     collections::HashSet,
@@ -48,8 +48,10 @@ fn capture_window_png(proc: &AppProcess, out_dir: &Path, name: &str) -> (PathBuf
         reply.height
     );
     let file = fs::File::open(&path).expect("open captured PNG");
-    let mut reader = png::Decoder::new(file).read_info().expect("decode PNG");
-    let mut buf = vec![0u8; reader.output_buffer_size()];
+    let mut reader = png::Decoder::new(std::io::BufReader::new(file))
+        .read_info()
+        .expect("decode PNG");
+    let mut buf = vec![0u8; reader.output_buffer_size().expect("PNG size")];
     let info = reader.next_frame(&mut buf).expect("read PNG pixels");
     buf.truncate(info.buffer_size());
     (
@@ -112,7 +114,7 @@ fn draw_closed_rectangle(proc: &AppProcess, sketch_index: i64) {
             .add_entity(&AddSketchEntityArgs {
                 sketch_index,
                 kind: "line".into(),
-                points: Some(vec![Some(vec![p0[0], p0[1]]), Some(vec![p1[0], p1[1]])]),
+                points: Some(vec![mm_point(p0), mm_point(p1)]),
                 ..Default::default()
             })
             .expect("sketch.addEntity(line)");

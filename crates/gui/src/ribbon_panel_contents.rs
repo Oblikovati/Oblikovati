@@ -5,6 +5,7 @@ use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
 #[path = "ribbon_panel_contents/appearance_other.rs"]
 mod appearance_other;
+pub(crate) use appearance_other::{PanelEnv, cell_command_button};
 #[path = "ribbon_panel_contents/appearance_sketch.rs"]
 mod appearance_sketch;
 #[path = "ribbon_panel_contents/appearance_tools.rs"]
@@ -14,13 +15,14 @@ pub(super) use appearance_tools::highlight_new;
 mod appearance_view;
 #[path = "ribbon_panel_contents/factory_scope.rs"]
 mod factory_scope;
+use crate::declarative::ribbon::{free_move_button, part_modify::part_modify_controls};
 #[path = "ribbon_panel_contents/freeform.rs"]
 mod freeform;
 #[path = "ribbon_panel_contents/muted.rs"]
 mod muted;
 pub(crate) use muted::{
     FLOATING_NOTES_HEIGHT, FLOATING_NOTES_WIDTH, compact_modify_commands, compact_modify_width,
-    floating_notes,
+    floating_notes, muted_command_position,
 };
 #[path = "ribbon_panel_contents/sketch.rs"]
 mod sketch;
@@ -28,10 +30,7 @@ mod sketch;
 mod sketch3d;
 #[path = "ribbon_panel_contents/view_visibility.rs"]
 pub(crate) mod view_visibility;
-use muted::{muted_icon_commands, part_modify_controls};
-
-/// Beside the format toggles, which fill the panel's height.
-const PRECISE_INPUT_COLUMN: f32 = 116.;
+use muted::muted_icon_commands;
 
 pub(crate) fn draw_panel_content(
     ui: &Ui,
@@ -110,7 +109,9 @@ pub(crate) fn draw_panel_content(
                 actions,
             );
         }
-        RibbonPanel::InPlaceReturn => {}
+        RibbonPanel::InPlaceReturn => {
+            crate::declarative::in_place_return::draw_panel(ui, state, owners.icons, actions)
+        }
         RibbonPanel::UserCommands => {
             let right = owners.customization.draw_panel(
                 ui,
@@ -124,14 +125,6 @@ pub(crate) fn draw_panel_content(
         }
         RibbonPanel::Format => {
             crate::sketch_formats::sketch_format_controls(ui, origin, state, owners.icons, actions);
-            let position = if owners.icons.appearance
-                == crate::ribbon_command_layout::RibbonAppearance::Normal
-            {
-                [PRECISE_INPUT_COLUMN, 0.]
-            } else {
-                owners.icons.appearance.cell(3).0
-            };
-            let _ = position;
         }
         RibbonPanel::Parameters => {
             let clicked = owners.parameters.toolbar(ui, state, owners.icons);
@@ -141,9 +134,8 @@ pub(crate) fn draw_panel_content(
             return clicked;
         }
         RibbonPanel::ToolOptions => {
-            return appearance_tools::options(ui, origin, state, owners);
+            return appearance_tools::options(ui, origin, state, owners, actions);
         }
-        RibbonPanel::ToolAssets => {}
         RibbonPanel::ToolClipboard | RibbonPanel::ToolMeasure => {
             crate::ribbon_panels::builtin::draw(ui, panel, state, owners, actions, false);
         }

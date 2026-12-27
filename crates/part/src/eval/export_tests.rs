@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Exported files read back through the kernel readers with the size of the model.
 use super::{EvaluatedPart, PartEvaluationService};
+
+#[path = "export_mesh_tests.rs"]
+mod mesh_files;
+
 use crate::{PartFeatureSlice, document::PartDocument};
 use martensite_tkbrep::{topexp::Explorer, topods::Shape};
 use martensite_tkdeiges::iges_control::IgesControlReader;
@@ -16,6 +20,10 @@ use oblikovati_api::wire::{
 };
 use oblikovati_foundation::DocumentId;
 use serde_json::{Value, json};
+
+const IDENTITY: [f64; 16] = [
+    1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1.,
+];
 
 /// Two separate blocks of 2 x 2 x 2 cm and 1 x 1 x 1 cm, with their body keys.
 fn two_blocks() -> (EvaluatedPart, Vec<String>) {
@@ -97,6 +105,25 @@ fn step_and_iges_solids_read_back_with_exact_millimetre_volume() {
 }
 
 #[test]
+fn an_iges_assembly_has_the_solids_of_each_component_at_its_place() {
+    let (part, _) = two_blocks();
+    let paths = ["Export:1", "Export:2"].map(|name| [name.to_owned()]);
+    let mut poses = [IDENTITY; 2];
+    poses[1][3] = 20.0;
+    let placed = [0, 1].map(|index| (paths[index].as_slice(), &poses[index], &part));
+    let file = EvaluatedPart::export_placed(&placed, &request("iges", &[], &[]), "Pairs");
+    let (bytes, _) = file.unwrap();
+    let iges = read_back(IgesControlReader::new().unwrap(), &bytes, ".igs");
+    assert_eq!(count(&iges, ShapeEnum::Solid), 4);
+    let mut props = GProps::new();
+    BRepGProp::volume_properties(&iges, &mut props, true, false, false).unwrap();
+    assert!((props.mass() - 18000.0).abs() < 1e-6, "{}", props.mass());
+    // One part has its center at (8 * 1 + 1 * 5.5) / 9 cm; the second is 20 cm away.
+    let center = props.centre_of_mass().x();
+    assert!((center - 115.0).abs() < 1e-6, "{center}");
+}
+
+#[test]
 fn translator_options_change_the_written_file() {
     let (part, keys) = two_blocks();
     let encode = |format, options: &[_]| {
@@ -124,65 +151,13 @@ fn translator_options_change_the_written_file() {
 }
 
 #[test]
-fn obj_triangles_enclose_the_exact_millimetre_volume() {
-    let (part, keys) = two_blocks();
-    let encode = |keys| {
-        part.export_bodies(&request("obj", &[], keys), "Export")
-            .unwrap()
-    };
-    let (all, reply) = encode(&[]);
-    assert_eq!(reply.triangle_count, 24);
-    assert!(
-        (obj_volume(&all) - 9000.0).abs() < 1e-3,
-        "{}",
-        obj_volume(&all)
-    );
-    let (one, reply) = encode(&keys[1..]);
-    assert_eq!(reply.triangle_count, 12);
-    assert!(
-        (obj_volume(&one) - 1000.0).abs() < 1e-3,
-        "{}",
-        obj_volume(&one)
-    );
-}
-
-/// The signed volume of the triangles: it is positive only when each face points outward.
-fn obj_volume(bytes: &[u8]) -> f64 {
-    let text = std::str::from_utf8(bytes).unwrap();
-    let points: Vec<Vec<f64>> = statements(text, "v ")
-        .map(|line| line.map(|word| word.parse().unwrap()).collect())
-        .collect();
-    let corner = |word: &str| {
-        let index = word.split('/').next().unwrap().parse::<usize>().unwrap();
-        &points[index - 1]
-    };
-    statements(text, "f ")
-        .map(|line| {
-            let [a, b, c] = line.map(corner).collect::<Vec<_>>()[..] else {
-                panic!("a face without three corners");
-            };
-            let cross = |i: usize, j: usize| b[i] * c[j] - b[j] * c[i];
-            (a[0] * cross(1, 2) + a[1] * cross(2, 0) + a[2] * cross(0, 1)) / 6.0
-        })
-        .sum()
-}
-
-fn statements<'a>(
-    text: &'a str,
-    tag: &'a str,
-) -> impl Iterator<Item = std::str::SplitWhitespace<'a>> {
-    let lines = text.lines().filter_map(move |line| line.strip_prefix(tag));
-    lines.map(str::split_whitespace)
-}
-
-#[test]
 fn unsupported_requests_name_the_wrong_value() {
     let (part, _) = two_blocks();
     let refuse = |request: &ExportRequest| {
         let error = part.export_bodies(request, "Export").unwrap_err();
         error.to_string()
     };
-    assert!(refuse(&request("3mf", &[], &[])).contains("3mf"));
+    assert!(refuse(&request("gltf", &[], &[])).contains("gltf"));
     assert!(refuse(&request("obj", &[("encoding", "ascii")], &[])).contains("encoding"));
     assert!(refuse(&request("step", &[("unit", "in")], &[])).contains("unit"));
     assert!(refuse(&request("iges", &[("representation", "mesh")], &[])).contains("mesh"));

@@ -35,7 +35,7 @@ fn uniform_face_uses_unicode_positions_and_ignores_other_attributes() {
 }
 
 #[test]
-fn mixed_face_layout_declines_instead_of_rendering_as_one_face() {
+fn mixed_faces_are_not_one_face() {
     let second = SketchTextRun {
         start: 1,
         end: 2,
@@ -47,7 +47,11 @@ fn mixed_face_layout_declines_instead_of_rendering_as_one_face() {
         formatting_runs: Some(vec![second]),
         ..Default::default()
     };
-    assert!(font_aspect(&style).unwrap_err().contains("#576"));
+    assert!(
+        font_aspect(&style)
+            .unwrap_err()
+            .contains("stacked fractions")
+    );
 }
 
 #[cfg(target_os = "linux")]

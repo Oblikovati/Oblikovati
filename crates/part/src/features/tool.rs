@@ -2,14 +2,21 @@
 //! Stateful headless `InteractiveTool` shared by all vertical Part `FeatureSlice` modules.
 
 use crate::features::{
-    direct_edit,
+    direct_edit, mirror,
+    quantity_check::{
+        extract_quantity_value, note_after, range_note, rows_error, turn_error,
+        validate_quantity_value,
+    },
+    revolve,
+    shown_fields::{computed_size, is_shown, refusal},
     spec::{FieldBlueprint, InitialPanelValues, PartSliceSpec, build_panel},
+    thicken_offset,
 };
 use oblikovati_command_core::{
     CommandToken, InteractiveTool, PanelValue, PropertyPanelSpec, ToolLaunchMode, ToolPick,
     ToolStepOutcome, collect_selected_tags,
 };
-use oblikovati_foundation::{Diagnostic, Dimension, Quantity, Severity};
+use oblikovati_foundation::{Diagnostic, Severity};
 use oblikovati_parameters::ParameterSheet;
 use std::collections::BTreeMap;
 
@@ -59,6 +66,38 @@ impl PartInteractiveTool {
         self.all_fields().find(|field| field.id() == field_id)
     }
 
+    fn shows(&self, field_id: &str) -> bool {
+        is_shown(self.spec.meta.command_id, field_id, &self.values)
+    }
+
+    /// Change a list through one of its controls: `<field>/<row>/<column>` or `<field>/add`.
+    fn edit_list(&mut self, id: &str, place: &str, value: &PanelValue) -> Result<(), String> {
+        match self.find_field(id) {
+            Some(FieldBlueprint::Rows { spec, .. }) => {
+                let mut rows = spec.rows(self.values.get(id));
+                spec.edit(&mut rows, place, value)?;
+                let text = serde_json::json!(rows).to_string();
+                self.values.insert(id.into(), PanelValue::Text(text));
+                rows_error(id, spec, &rows, &self.parameters).map_or(Ok(()), Err)
+            }
+            Some(FieldBlueprint::Steps { spec, .. }) => {
+                spec.edit(id, &mut self.values, place, value)
+            }
+            _ => Err(format!(
+                "field {id}/{place} is not declared on {}",
+                self.spec.meta.command_id
+            )),
+        }
+    }
+
+    fn after_edit(&mut self, field_id: &str, done: Result<(), String>) -> ToolStepOutcome {
+        self.picks = collect_selected_tags(&self.values);
+        match done {
+            Ok(()) => self.continue_with(&format!("Updated {field_id}")),
+            Err(reason) => ToolStepOutcome::Rejected { reason },
+        }
+    }
+
     fn next_selector_id(&self) -> Option<&'static str> {
         let mut fallback = None;
         for (id, min, max) in self
@@ -74,6 +113,22 @@ impl PartInteractiveTool {
             }
         }
         fallback
+    }
+
+    /// The required text of a tool that shows no selection, for example the path of a file.
+    fn sole_text_field(&self) -> Option<&'static str> {
+        let mut selectors = self
+            .all_fields()
+            .filter(|field| field.selector_bounds().is_some());
+        if selectors.any(|field| self.shows(field.id())) {
+            return None;
+        }
+        self.all_fields().find_map(|field| match field {
+            FieldBlueprint::Text {
+                id, required: true, ..
+            } => Some(id),
+            _ => None,
+        })
     }
 
     fn selection_len(&self, id: &str) -> usize {
@@ -113,7 +168,12 @@ impl PartInteractiveTool {
     /// The field that a number on the command line changes.
     fn primary_quantity_id(&self) -> Option<&'static str> {
         if self.spec.meta.command_id != "Modify.DirectEdit" {
-            return self.spec.primary_quantity_id;
+            let primary = self.spec.primary_quantity_id?;
+            let mut shown = self.all_fields().filter(|field| self.shows(field.id()));
+            return match self.shows(primary) {
+                true => Some(primary),
+                false => shown.find_map(FieldBlueprint::quantity_id),
+            };
         }
         let mode = match self.values.get("mode") {
             Some(PanelValue::Choice(mode)) => Some(mode.as_str()),
@@ -123,12 +183,20 @@ impl PartInteractiveTool {
     }
 
     fn requires_positive(&self, id: &str) -> bool {
-        if self.spec.meta.command_id == "Pattern.Rectangular" && id == "spacing2" {
-            return self.rect_pattern_count2_gt_one();
+        if self.offsets_a_surface(id) {
+            return false;
         }
         let field = self.find_field(id);
         matches!(field, Some(FieldBlueprint::PositiveQuantity { .. }))
             || (self.spec.primary_quantity_id == Some(id) && self.spec.require_positive_primary)
+    }
+
+    /// An offset surface can lie on its source face, but a solid must have a thickness.
+    fn offsets_a_surface(&self, id: &str) -> bool {
+        let output = PanelValue::Choice(thicken_offset::SURFACE.into());
+        self.spec.meta.command_id == thicken_offset::COMMAND
+            && id == "distance"
+            && self.values.get(thicken_offset::OUTPUT) == Some(&output)
     }
 
     fn set_primary_value(&mut self, value: f64) -> ToolStepOutcome {
@@ -158,6 +226,9 @@ impl PartInteractiveTool {
     fn handle_keyword(&mut self, word: &str) -> ToolStepOutcome {
         if word.eq_ignore_ascii_case("DONE") || word.eq_ignore_ascii_case("OK") {
             return self.on_enter();
+        }
+        if let Some(id) = self.sole_text_field() {
+            return self.on_panel_edit(id, PanelValue::Text(word.to_owned()));
         }
         if is_reference(word) {
             return self.record_pick(word.to_owned());
@@ -197,7 +268,14 @@ impl PartInteractiveTool {
     }
 
     fn field_quantity_error(&self, field: FieldBlueprint) -> Option<String> {
+        if !self.shows(field.id()) {
+            return None;
+        }
         let (id, dimension) = match field {
+            FieldBlueprint::Rows { id, spec } => {
+                let rows = spec.rows(self.values.get(id));
+                return rows_error(id, spec, &rows, &self.parameters);
+            }
             FieldBlueprint::Quantity { id, dimension, .. }
             | FieldBlueprint::PositiveQuantity { id, dimension, .. } => (id, dimension),
             _ => return None,
@@ -206,6 +284,23 @@ impl PartInteractiveTool {
         let positive = self.requires_positive(id);
         let err = validate_quantity_value(id, val, dimension, &self.parameters, positive);
         err.or_else(|| self.unit_interval_error(id, val))
+            .or_else(|| self.negative_offset_error(id, val))
+            .or_else(|| self.revolve_turn_error(id, val))
+    }
+
+    fn revolve_turn_error(&self, id: &str, val: &PanelValue) -> Option<String> {
+        let is_revolve = self.spec.meta.command_id == revolve::COMMAND;
+        is_revolve
+            .then(|| turn_error(id, val, &self.parameters))
+            .flatten()
+    }
+
+    /// The direction has its own field, thus the distance has no sign.
+    fn negative_offset_error(&self, id: &str, val: &PanelValue) -> Option<String> {
+        let (length, raw) = extract_quantity_value(val, &self.parameters)?;
+        let is_negative = self.offsets_a_surface(id) && length.is_ok_and(|q| q.value < 0.0);
+        is_negative
+            .then(|| format!("field {id:?} got {raw:?}; expected Length quantity (finite >= 0)"))
     }
 
     fn unit_interval_error(&self, id: &str, val: &PanelValue) -> Option<String> {
@@ -219,16 +314,6 @@ impl PartInteractiveTool {
         Some(format!(
             "field {id:?} got {raw:?}; expected Unitless quantity strictly between 0 and 1"
         ))
-    }
-
-    fn rect_pattern_count2_gt_one(&self) -> bool {
-        let Some(val) = self.values.get("count2") else {
-            return false;
-        };
-        let Some((Ok(qty), _)) = extract_quantity_value(val, &self.parameters) else {
-            return false;
-        };
-        qty.value.is_finite() && qty.value.round() > 1.0
     }
 
     fn enter_rejection(&self) -> Option<String> {
@@ -258,13 +343,23 @@ impl InteractiveTool for PartInteractiveTool {
 
     fn panel_spec(&self) -> PropertyPanelSpec {
         let mut panel = build_panel(self.spec, self.mode, &self.values);
-        for reason in self
-            .all_fields()
-            .filter_map(|f| self.field_quantity_error(f))
-        {
-            panel
-                .diagnostics
-                .push(Diagnostic::new(Severity::Error, "P006", reason));
+        for field in self.all_fields().filter(|field| self.shows(field.id())) {
+            if let FieldBlueprint::Rows { id, spec } = field {
+                let rows = spec.rows(self.values.get(id));
+                range_note(&mut panel, id, spec, &rows, &self.parameters);
+            }
+        }
+        let command = self.command_id();
+        let size = computed_size(command, &self.values, &self.parameters);
+        if let Some((above, text)) = size {
+            note_after(&mut panel, above, "value", text);
+        }
+        for field in self.all_fields() {
+            let refused = || refusal(command, field.id(), &self.values, &self.parameters);
+            if let Some(reason) = self.field_quantity_error(field).or_else(refused) {
+                let reason = Diagnostic::new(Severity::Error, "P006", reason);
+                panel.refuse_field(field.id(), reason);
+            }
         }
         panel
     }
@@ -293,6 +388,10 @@ impl InteractiveTool for PartInteractiveTool {
     }
 
     fn on_panel_edit(&mut self, field_id: &str, value: PanelValue) -> ToolStepOutcome {
+        if let Some((list, place)) = field_id.split_once('/') {
+            let done = self.edit_list(list, place, &value);
+            return self.after_edit(field_id, done);
+        }
         let Some(field) = self.find_field(field_id) else {
             return ToolStepOutcome::Rejected {
                 reason: format!("field {field_id} is not declared on {}", self.command_id()),
@@ -303,12 +402,16 @@ impl InteractiveTool for PartInteractiveTool {
                 reason: format!("invalid value for panel field {field_id}"),
             };
         }
-        self.values.insert(field_id.into(), value);
-        self.picks = collect_selected_tags(&self.values);
-        if let Some(reason) = self.field_quantity_error(field) {
-            return ToolStepOutcome::Rejected { reason };
+        match field {
+            FieldBlueprint::Button { press, .. } => press(&mut self.values),
+            _ => {
+                let command = self.spec.meta.command_id;
+                mirror::leave_other_sources(command, field_id, &value, &mut self.values);
+                self.values.insert(field_id.into(), value);
+            }
         }
-        self.continue_with(&format!("Updated {field_id}"))
+        let error = self.field_quantity_error(field);
+        self.after_edit(field_id, error.map_or(Ok(()), Err))
     }
 
     fn on_command_token(&mut self, token: &CommandToken) -> ToolStepOutcome {
@@ -356,55 +459,4 @@ pub(crate) fn register_one_factory<F>(
     repl.register_tool_factory(desc.id, move || {
         slice.start_tool_with_parameters(ToolLaunchMode::Create, provider())
     });
-}
-
-fn extract_quantity_value(
-    val: &PanelValue,
-    parameters: &ParameterSheet,
-) -> Option<(Result<Quantity, ()>, String)> {
-    match val {
-        PanelValue::Quantity(q) => Some((Ok(*q), format!("{} ({:?})", q.value, q.dimension))),
-        PanelValue::Expression(expr) => {
-            Some((eval_quantity_expression(parameters, expr), expr.clone()))
-        }
-        _ => None,
-    }
-}
-
-fn validate_quantity_value(
-    id: &str,
-    val: &PanelValue,
-    expected: Dimension,
-    parameters: &ParameterSheet,
-    require_positive: bool,
-) -> Option<String> {
-    let (qty, raw) = extract_quantity_value(val, parameters)?;
-    let ok = qty.is_ok_and(|q| {
-        (q.dimension == expected || q.dimension == Dimension::Unitless)
-            && q.value.is_finite()
-            && (!require_positive || q.value > 0.0)
-    });
-    (!ok).then(|| quantity_value_error(id, &raw, expected, require_positive))
-}
-
-fn eval_quantity_expression(parameters: &ParameterSheet, raw: &str) -> Result<Quantity, ()> {
-    let trimmed = raw.trim();
-    if trimmed.is_empty() {
-        return Err(());
-    }
-    parameters.evaluate_expression(trimmed).map_err(|_| ())
-}
-
-fn quantity_value_error(
-    id: &str,
-    raw: &str,
-    expected: Dimension,
-    require_positive: bool,
-) -> String {
-    let constraint = if require_positive {
-        "finite > 0"
-    } else {
-        "finite"
-    };
-    format!("field {id:?} got {raw:?}; expected {expected:?} quantity ({constraint})")
 }

@@ -10,7 +10,7 @@ use std::{
 };
 mod callbacks;
 mod exports;
-pub use callbacks::{HostBufferCounts, HostCallbackBinding};
+pub use callbacks::{AddInTransport, HostBufferCounts, HostCallbackBinding};
 mod lifecycle;
 mod registry;
 mod response;

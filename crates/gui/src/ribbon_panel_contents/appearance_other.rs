@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Document-specific ribbon controls share icon layout without changing their actions.
 use super::*;
+use crate::accessible_controls::AccessibleControls;
+use crate::declarative::ribbon::assembly_features;
 use crate::icons::IconGlyph as Glyph;
 #[path = "drawing_panels.rs"]
 mod drawing_panels;
 
-pub(super) type PanelEnv<'a, 'b> = (
+pub(crate) type PanelEnv<'a, 'b> = (
     &'a Ui,
     [f32; 2],
     &'a GuiCommandState,
@@ -29,6 +31,9 @@ pub(super) fn draw(
         }
         RibbonPanel::AssembleManage => assemble_manage((ui, origin, state, owners, actions)),
         RibbonPanel::AssemblyPattern => assembly_pattern((ui, origin, state, owners, actions)),
+        RibbonPanel::AssembleFeatures => {
+            assembly_features::draw((ui, origin, state, owners, actions));
+        }
         RibbonPanel::AssembleWorkFeatures => {
             assemble_work_features((ui, origin, state, owners, actions))
         }
@@ -80,6 +85,15 @@ pub(super) fn draw(
                 actions.push(GuiShellAction::Command("Presentation.InsertModel"));
             }
         }
+        RibbonPanel::ManagePointCloud => single_command_button(
+            ui,
+            origin,
+            owners.icons,
+            "Attach",
+            GuiShellAction::Command("Shell.AttachPointCloud"),
+            state,
+            actions,
+        ),
         RibbonPanel::ManageAuthor => manage_author(ui, origin, state, owners, actions),
         _ => return unavailable(ui, panel, origin, owners.icons),
     }
@@ -129,9 +143,7 @@ fn assemble_position((ui, origin, state, owners, actions): PanelEnv<'_, '_>) {
     icons.cursor(ui, origin, position);
     let action = GuiShellAction::Command("Assembly.FreeMove");
     let disabled = ui.begin_disabled(owners.home_active || !action.enabled(state));
-    if icons.button(ui, "Free Move", Glyph::FreeMove, size) {
-        actions.push(action);
-    }
+    actions.extend(free_move_button::draw(ui, state, icons, size));
     drop(disabled);
 
     let (position, size) = icons.appearance.cell(1);
@@ -227,7 +239,7 @@ pub(super) fn cell_icon_button(
     icons.button(ui, label, glyph, size)
 }
 
-fn cell_command_button(
+pub(crate) fn cell_command_button(
     ui: &Ui,
     origin: [f32; 2],
     icons: &crate::icons::GuiRibbonIcons,
@@ -324,7 +336,6 @@ fn unavailable(
             ("Leader Note", Some(Glyph::Annotation)),
         ],
         RibbonPanel::ManageStyles => &[("Styles Editor", Some(Glyph::AppearanceBrowser))],
-        RibbonPanel::ManagePointCloud => &[("Attach", Some(Glyph::Point))],
         RibbonPanel::ManageLayout => &[("Make Components", Some(Glyph::NewAssembly))],
         RibbonPanel::ManageRules => &[("Add Rule", Some(Glyph::Parameters))],
         RibbonPanel::ManageContentCenter => &[("Editor", Some(Glyph::InsertModel))],
@@ -394,6 +405,6 @@ fn manage_author(
 
 fn unavailable_tooltip(ui: &Ui) {
     if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
-        ui.tooltip_text(NOT_PORTED);
+        ui.tip_text(NOT_PORTED);
     }
 }

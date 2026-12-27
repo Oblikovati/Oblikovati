@@ -5,10 +5,9 @@ use super::state::{
     BLANK_PART_FIXTURE, add_arc_3d, add_constraint_3d, add_length_dim, assert_menu_has,
     create_planar_sketch_with_shape, open_fixture, right_click_viewport_offset, start_3d_sketch,
 };
+use crate::steps::expect;
 use crate::{
-    steps::sketch3d::shared_live::{
-        active_sketch3d_index, add_line_3d, click_viewport_offset, sketch3d_entities,
-    },
+    steps::sketch3d::shared_live::{active_sketch3d_index, add_line_3d, click_viewport_offset},
     world::BddWorld,
 };
 use cucumber::{given, then, when};
@@ -180,19 +179,27 @@ fn when_click_spatial_dim_rclick(world: &mut BddWorld) {
 )]
 #[then("the planar dimension remains visible in its unselected color with its value unchanged")]
 #[then("the planar circle is selected in blue while the pointer is away")]
-#[then("the context menu closes and the planar circle remains selected")]
-#[then("the planar circle remains selected in blue")]
 #[then(
     "the planar circle center point is selected in blue while its perimeter remains in its ordinary color"
 )]
-#[then("the context menu closes and the planar circle center remains selected")]
-#[then("the planar center point remains selected in blue")]
 #[then("the spatial arc is highlighted green under the pointer")]
-#[then("the spatial arc remains selected in blue")]
 #[then("the planar circle is highlighted green under the pointer")]
-fn then_cross_selection_state(world: &mut BddWorld) {
-    let sid = active_sketch3d_index(world);
-    assert!(!sketch3d_entities(world, sid).is_empty());
+fn then_cross_selection_state(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
+}
+
+#[then("the context menu closes and the planar circle remains selected")]
+#[then("the context menu closes and the planar circle center remains selected")]
+fn then_cross_selection_state_2(world: &mut BddWorld) {
+    expect::menu_open(world, false);
+    expect::selected(world, 1);
+}
+
+#[then("the planar circle remains selected in blue")]
+#[then("the planar center point remains selected in blue")]
+#[then("the spatial arc remains selected in blue")]
+fn then_cross_selection_state_3(world: &mut BddWorld) {
+    expect::selected(world, 1);
 }
 
 #[then("the marking menu offers Include Geometry and Finish 3D Sketch")]

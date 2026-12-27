@@ -64,6 +64,14 @@ jobs:
           CARGO_BUILD_JOBS: '2'
           OBK_NEXTEST_PARTITION: hash:${{ matrix.shard }}/4
         run: ./tools/with-xvfb.sh --window-manager --slots 2 cargo xtask gate-shard "target/quality/shard-${{ matrix.shard }}.lcov"
+      - name: Click a control on Wayland
+        # The other native tests run on X11. The runner has no seat, thus ydotool cannot send input (#4406).
+        if: matrix.shard == 1
+        env:
+          CARGO_BUILD_JOBS: '2'
+          # The pinned lavapipe needs libwayland 1.23, and Ubuntu 24.04 has 1.22. X11 does not use it.
+          VK_DRIVER_FILES: /usr/share/vulkan/icd.d/lvp_icd.json
+        run: cargo xtask bdd run --test live_native_click --compositor wayland-weston --software-vulkan
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()
         with:
@@ -241,7 +249,7 @@ jobs:
           corliss-key: ${{ secrets.CORLISS_DEPLOY_KEY }}
       - uses: dtolnay/rust-toolchain@e2a55d2ffb04f378e9626c28d38b36d230d1e12f
         with:
-          toolchain: 1.99.0
+          toolchain: 1.101.0
       - name: Install pinned wasm32 toolchain and WASI SDK
         run: cargo xtask wasm-tools --check-only
       - name: Check wasm32 +atomics workspace crates

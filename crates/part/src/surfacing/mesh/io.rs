@@ -4,6 +4,7 @@
 
 use super::MeshError;
 use crate::surfacing::primary_surfaces::{vec_add, vec_cross, vec_norm, vec_normalize, vec_sub};
+use oblikovati_foundation::PlanarRegion;
 use serde::{Deserialize, Serialize};
 use std::fmt::Write as _;
 
@@ -118,7 +119,8 @@ impl TriangleMesh {
             .collect()
     }
 
-    /// Parse a Wavefront `.obj` string into a `TriangleMesh`, fan-triangulating quads and N-gons.
+    /// Parse a Wavefront `.obj` string into a `TriangleMesh`, dividing quads and N-gons into triangles
+    /// that keep the area of the polygon, also when it is not convex.
     ///
     /// Example: `let mesh = TriangleMesh::from_obj_str("v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n")?;`
     pub fn from_obj_str(input: &str) -> Result<Self, MeshError> {
@@ -136,7 +138,10 @@ impl TriangleMesh {
             };
             match tag {
                 "v" => vertices.push(parse_obj_vertex(parts, line_no)?),
-                "f" => parse_obj_face(parts, vertices.len(), line_no, &mut triangles)?,
+                "f" => {
+                    let corners = parse_obj_face(parts, vertices.len(), line_no)?;
+                    triangles.extend(polygon_triangles(&vertices, &corners, line_no)?);
+                }
                 _ => {}
             }
         }
@@ -279,8 +284,7 @@ fn parse_obj_face<'a>(
     parts: impl Iterator<Item = &'a str>,
     vertex_count: usize,
     line: usize,
-    out: &mut Vec<[usize; 3]>,
-) -> Result<(), MeshError> {
+) -> Result<Vec<usize>, MeshError> {
     let mut indices = Vec::new();
     for tok in parts {
         let raw_idx = tok.split('/').next().unwrap_or("");
@@ -297,10 +301,42 @@ fn parse_obj_face<'a>(
             message: format!("face needs at least 3 vertices, got {}", indices.len()),
         });
     }
-    for i in 1..(indices.len() - 1) {
-        out.push([indices[0], indices[i], indices[i + 1]]);
+    Ok(indices)
+}
+
+/// Divide one polygon with the only triangulator of the application (#4400).
+fn polygon_triangles(
+    vertices: &[[f64; 3]],
+    corners: &[usize],
+    line: usize,
+) -> Result<Vec<[usize; 3]>, MeshError> {
+    if let [a, b, c] = *corners {
+        return Ok(vec![[a, b, c]]);
     }
-    Ok(())
+    let points: Vec<[f64; 3]> = corners.iter().map(|at| vertices[*at]).collect();
+    let region = PlanarRegion::new(flat_view(&points), Vec::new());
+    let triangles = region.triangles().map_err(|cause| MeshError::InvalidObj {
+        line,
+        message: format!("face with the vertices {points:?}: {cause}"),
+    })?;
+    let named = triangles.into_iter().map(|it| it.map(|at| corners[at]));
+    Ok(named.collect())
+}
+
+/// The polygon as seen along the axis that is nearest to its normal. The two coordinates that stay
+/// are those of the file, thus no rounding can turn a corner to the other side.
+fn flat_view(points: &[[f64; 3]]) -> Vec<[f64; 2]> {
+    let first = points[0];
+    let spokes = points.windows(2).map(|side| {
+        let [a, b] = [vec_sub(side[0], first), vec_sub(side[1], first)];
+        vec_cross(a, b)
+    });
+    let normal = spokes.fold([0.0; 3], vec_add);
+    let size = |axis: &usize| normal[*axis].abs();
+    let axis = (0..3).max_by(|a, b| size(a).total_cmp(&size(b)));
+    let axis = axis.unwrap_or(2);
+    let (u, v) = ((axis + 1) % 3, (axis + 2) % 3);
+    points.iter().map(|at| [at[u], at[v]]).collect()
 }
 
 fn resolve_obj_index(signed: isize, vertex_count: usize, line: usize) -> Result<usize, MeshError> {

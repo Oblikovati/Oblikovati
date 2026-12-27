@@ -2,8 +2,7 @@
 //! Fallback UI accessibility collector for `DesktopRuntime` before its first rendered
 //! `GuiFrameOutput` widget list is available (#4301).
 
-use super::accessibility_ui::UiNodeCollector;
-use crate::accessibility::frame::UiAccessibleNode;
+use super::{accessibility_nodes::UiAccessibleNode, accessibility_ui::UiNodeCollector};
 use accesskit::Role;
 use oblikovati_command_core::{PanelControlSpec, PropertyPanelSpec};
 use oblikovati_gui::{BrowserFeatureRow, GuiFrameEngine};
@@ -61,12 +60,16 @@ fn push_property_panel_nodes(
 
 fn panel_control_summary(control: &PanelControlSpec) -> (&str, Role) {
     match control {
-        PanelControlSpec::Selector { label, .. } => (label, Role::Button),
+        PanelControlSpec::Selector { label, .. } | PanelControlSpec::Button { label, .. } => {
+            (label, Role::Button)
+        }
         PanelControlSpec::QuantityInput { label, .. }
         | PanelControlSpec::TextInput { label, .. } => (label, Role::TextInput),
         PanelControlSpec::EnumChoice { label, .. } => (label, Role::ComboBox),
         PanelControlSpec::Toggle { label, .. } => (label, Role::CheckBox),
         PanelControlSpec::CustomView { label, .. } => (label, Role::GenericContainer),
+        PanelControlSpec::Note { text, .. } => (text, Role::Label),
+        PanelControlSpec::Table { id, .. } => (id, Role::Table),
     }
 }
 

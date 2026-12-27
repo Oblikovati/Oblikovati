@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Unified BDD scenario workflows (`cargo xtask bdd queue|backlog|report|check|progress|sync|steps|run|capture`).
 
+mod application;
 mod args;
 mod compositor;
 mod ledger;

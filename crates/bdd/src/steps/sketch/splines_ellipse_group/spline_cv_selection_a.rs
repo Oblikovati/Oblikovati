@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch Control-vertex spline steps (selection part a, #4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -90,6 +91,6 @@ fn right_click_separately_pickable_interior_vertex(world: &mut BddWorld) {
 }
 
 #[then("the chooser closes and the entire spline is selected in blue")]
-fn chooser_closes_spline_selected(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn chooser_closes_spline_selected(_world: &mut BddWorld) {
+    expect::not_implemented("the chooser closes and the entire spline is selected in blue");
 }

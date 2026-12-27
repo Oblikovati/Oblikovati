@@ -482,7 +482,7 @@ fn verify_cut_edge_projection_and_sync(doc: &mut PartDocument, eval: &mut PartEv
         eval,
         METHOD_SKETCH_PROJECT_CUT_EDGES,
         &ProjectCutEdgesArgs {
-            sketch_index: sk_sec.0 as i64,
+            sketch_index: doc.sketches().wire_index(sk_sec).unwrap(),
         },
     );
     assert_eq!(proj["healthy"], true);

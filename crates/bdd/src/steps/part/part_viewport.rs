@@ -5,7 +5,7 @@ use crate::world::BddWorld;
 
 /// Screen point at the centre of the Part 3D viewport: the live window minus the left
 /// browser/property dock, the ribbon, and the status bar.
-fn part_viewport_center(world: &BddWorld) -> [i16; 2] {
+pub(crate) fn part_viewport_center(world: &BddWorld) -> [i16; 2] {
     let [x, y, w, h] = world
         .shell
         .os_window
@@ -28,7 +28,7 @@ const PART_RIBBON_PX: i16 = 180;
 const PART_STATUS_BAR_PX: i16 = 36;
 
 /// Click the live Part viewport centre, where the Home view centres the solid.
-pub(in crate::steps::part) fn click_part_viewport_center(world: &mut BddWorld) {
+pub(crate) fn click_part_viewport_center(world: &mut BddWorld) {
     let pt = part_viewport_center(world);
     world
         .click_at(pt)

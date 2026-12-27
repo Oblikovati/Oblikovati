@@ -21,8 +21,8 @@ fn customize_keyboard_marking_menu_and_settings_dialogs_render() {
     let mut state = GuiCommandState {
         document: Some(1),
         authoring: GuiAuthoringContext::Part,
-        keymap: Some(Keymap::desktop_defaults()),
-        marking_menus: Some(MarkingMenus::default()),
+        keymap: Some(Keymap::desktop_defaults().unwrap().into()),
+        marking_menus: Some(MarkingMenus::default().into()),
         ..Default::default()
     };
     custom.sync_keyboard(&state);

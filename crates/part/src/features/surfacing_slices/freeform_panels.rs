@@ -92,7 +92,7 @@ pub(super) fn ball_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, D
 }
 
 /// A freeform body that another tool made can have more than one primitive.
-fn only_primitive(def: &PartFeatureDefinition) -> Option<&FreeformPrimitive> {
+pub(super) fn only_primitive(def: &PartFeatureDefinition) -> Option<&FreeformPrimitive> {
     match def {
         PartFeatureDefinition::Freeform(body) => match body.primitives() {
             [only] => Some(only),

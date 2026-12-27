@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
+use crate::declarative::accessible_capture::push_or_refresh_widget;
 use crate::{GuiCommandState, GuiFrameEngine, GuiFrameRequest};
 use oblikovati_command_core::{PanelControlSpec, PanelSection, PropertyPanelSpec};
 use oblikovati_foundation::Dimension;
@@ -213,6 +214,7 @@ fn push_or_refresh_widget_merges_only_an_identical_consecutive_item() {
         enabled,
         focused: false,
         checked: None,
+        value: None,
     };
     let mut widgets = Vec::new();
     push_or_refresh_widget(&mut widgets, ok(true));
@@ -224,4 +226,140 @@ fn push_or_refresh_widget_merges_only_an_identical_consecutive_item() {
     };
     push_or_refresh_widget(&mut widgets, moved.clone());
     assert_eq!(widgets, vec![ok(false), moved]);
+}
+
+#[test]
+fn a_row_of_the_viewport_menu_is_one_menu_item_and_no_button() {
+    let mut request = drawing_frame_request(Vec::new());
+    request.commands.viewport_menu = Some(crate::GuiViewportMenu {
+        token: 1,
+        sectors: Vec::new(),
+        rows: vec![crate::GuiViewportMenuRow::new(
+            "Suppress All",
+            crate::GuiShellAction::RunCommand("Test.Row".into()),
+        )],
+    });
+    let mut engine = GuiFrameEngine::new().expect("engine");
+    engine.frame(&request).expect("the menu opens");
+    let shown = engine.frame(&request).expect("the menu is open");
+    let widgets = shown.accessible_widgets.iter();
+    let roles: Vec<_> = widgets
+        .filter(|widget| widget.label == "Suppress All")
+        .map(|widget| widget.role)
+        .collect();
+    assert_eq!(roles, [GuiAccessibleRole::ListItem]);
+}
+
+/// A test context must not write its window places into the source tree (#4432).
+#[test]
+fn a_test_context_has_no_settings_file() {
+    assert_eq!(crate::test_context::create().ini_filename(), None);
+}
+
+/// A screen reader must hear "tree item" for a row of the browser, not "list item" (#4434).
+#[test]
+fn a_row_of_the_browser_is_a_tree_item() {
+    let row = |role| GuiAccessibleWidget {
+        role,
+        label: "Default Border".into(),
+        bounds: [0.0, 0.0, 90.0, 20.0],
+        enabled: true,
+        focused: false,
+        checked: None,
+        value: None,
+    };
+    let mut widgets = Vec::new();
+    push_or_refresh_widget(&mut widgets, row(GuiAccessibleRole::ListItem));
+    push_or_refresh_widget(&mut widgets, row(GuiAccessibleRole::TreeItem));
+    assert_eq!(widgets, vec![row(GuiAccessibleRole::TreeItem)]);
+    // The row of a component that is edited in its assembly is a text (#4433).
+    let mut widgets = vec![row(GuiAccessibleRole::StaticText)];
+    push_or_refresh_widget(&mut widgets, row(GuiAccessibleRole::TreeItem));
+    assert_eq!(widgets, vec![row(GuiAccessibleRole::TreeItem)]);
+}
+
+/// The browser showed the results of a search as texts, and no test could find the rows (#4404).
+#[test]
+fn a_text_that_is_a_row_of_a_tree_is_one_tree_row() {
+    let row = |role| GuiAccessibleWidget {
+        role,
+        label: "Extrusion1".into(),
+        bounds: [0., 0., 80., 20.],
+        enabled: true,
+        focused: false,
+        checked: None,
+        value: None,
+    };
+    let mut widgets = Vec::new();
+    push_or_refresh_widget(&mut widgets, row(GuiAccessibleRole::StaticText));
+    push_or_refresh_widget(&mut widgets, row(GuiAccessibleRole::TreeItem));
+    assert_eq!(widgets, vec![row(GuiAccessibleRole::TreeItem)]);
+}
+
+/// A list of 40 rows with a height for four of them.
+fn long_list_widgets() -> Vec<GuiAccessibleWidget> {
+    use crate::accessible_controls::AccessibleControls;
+    let mut context = crate::test_context::create();
+    context.io_mut().display_size = [400., 400.];
+    context.fonts().build_rgba32_texture();
+    let ui = context.new_frame();
+    let guard = begin_frame_capture();
+    ui.window("Rows")
+        .size([300., 300.], imgui::Condition::Always)
+        .build(|| {
+            ui.child_window("##list").size([200., 80.]).build(|| {
+                for row in 0..40 {
+                    ui.choice_row(format!("Row {row}"));
+                }
+            });
+            let _name = crate::declarative::accessible_values::name_hidden_caption("Large: Row 0");
+            ui.check_row("##large-0", &mut true);
+        });
+    let widgets = finish_frame_capture(guard, [1.; 2]);
+    context.render();
+    widgets
+}
+
+#[test]
+fn a_row_below_the_edge_of_its_list_has_a_name_but_no_place() {
+    let widgets = long_list_widgets();
+    let named = |name: &str| widgets.iter().find(|one| one.label == name).unwrap();
+    assert!(!named("Row 0").is_scrolled_away());
+    assert!(named("Row 39").is_scrolled_away(), "{:?}", named("Row 39"));
+    // A place outside the list belongs to the check box below it.
+    let below = named("Large: Row 0").bounds[1];
+    assert!(
+        widgets
+            .iter()
+            .filter(|one| one.label.starts_with("Row"))
+            .all(|one| one.bounds[3] <= below)
+    );
+}
+
+#[test]
+fn a_control_without_a_caption_tells_the_name_that_its_owner_gives() {
+    let widgets = long_list_widgets();
+    let option = widgets
+        .iter()
+        .find(|one| one.label == "Large: Row 0")
+        .unwrap();
+    assert_eq!(
+        (option.role, option.checked),
+        (GuiAccessibleRole::CheckBox, Some(true))
+    );
+}
+
+#[test]
+fn a_ribbon_panel_tells_its_title() {
+    let _lease = crate::test_context::acquire();
+    let mut engine = GuiFrameEngine::new().expect("gui engine");
+    let frame = engine
+        .frame(&drawing_frame_request(Vec::new()))
+        .expect("frame");
+    let title = |one: &&GuiAccessibleWidget| one.label.ends_with(" panel");
+    assert!(
+        frame.accessible_widgets.iter().any(|one| title(&one)),
+        "{:?}",
+        frame.accessible_widgets
+    );
 }

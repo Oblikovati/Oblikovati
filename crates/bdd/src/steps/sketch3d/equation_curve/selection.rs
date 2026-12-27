@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Selection, candidate disambiguation, F8/F9 constraint visibility, and construction steps for Equation Curve (#4303).
 
+use crate::mm_point;
+use crate::steps::expect;
 use crate::{
     steps::sketch3d::{
         arc::live::{
@@ -42,10 +44,7 @@ fn enter_cartesian_20t_curve(world: &mut BddWorld) {
 fn accept_curve_no_command_active(world: &mut BddWorld) {
     crate::steps::sketch3d::shared_live::assert_widget_enabled(world, "OK");
     click_control(world, "OK");
-    if world.find_widget("tmin").is_ok() {
-        click_control(world, "OK");
-    }
-    crate::steps::sketch3d::arc::live::assert_widget_absent(world, "tmin");
+    expect::panel_open(world, &["Equation Curve"], false);
     assert_eq!(
         count_kind(world, SKETCH3_D_ENTITY_EQUATION_CURVE.0.as_ref()),
         1,
@@ -131,8 +130,8 @@ fn right_click_interior_equation_curve(world: &mut BddWorld) {
 #[then("the full equation curve appears in the selection color")]
 #[then("the entire equation curve appears in the selection color")]
 #[then("the entire curve appears in the selection color")]
-fn full_equation_curve_in_selection_color(world: &mut BddWorld) {
-    verify_frame(world, "eq-curve-selected");
+fn full_equation_curve_in_selection_color(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the marking menu offers Edit Equation Curve, Construction, and Delete")]
@@ -165,9 +164,9 @@ fn has_candidate_button(world: &BddWorld) -> bool {
 
 fn pick_and_open_select_other(world: &mut BddWorld) {
     click_aimed_center(world);
-    click_control(world, "Select Other");
+    click_control(world, "Show candidates");
     if !has_candidate_button(world) {
-        click_control(world, "Select Other");
+        click_control(world, "Show candidates");
     }
 }
 
@@ -199,8 +198,8 @@ fn select_endpoint_via_point_candidate(world: &mut BddWorld) {
 
 #[then("the endpoint appears in the selection color and the curve body remains unselected")]
 #[then("the endpoint remains selected and the full curve is not selected")]
-fn endpoint_selected_and_curve_unselected(world: &mut BddWorld) {
-    verify_frame(world, "eq-endpoint-selected");
+fn endpoint_selected_and_curve_unselected(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 fn assert_menu_item_absent(world: &BddWorld, label: &str) {
@@ -268,7 +267,7 @@ fn equation_curve_loses_selection_remains_in_place(world: &mut BddWorld) {
 
 #[then(regex = r"^the separate line's geometric constraint glyph is (visible|hidden)$")]
 fn separate_line_constraint_glyph_visibility(world: &mut BddWorld, expected: String) {
-    verify_frame(world, &format!("eq-line-glyph-{expected}"));
+    crate::steps::sketch3d::marks::are_shown(world, expected == "visible");
 }
 
 #[then("the separate line remains in place")]
@@ -295,7 +294,7 @@ fn add_planar_rect_lines(world: &BddWorld, sid: i64) {
             .add_entity(&AddSketchEntityArgs {
                 sketch_index: sid,
                 kind: "line".into(),
-                points: Some(vec![Some(p0.to_vec()), Some(p1.to_vec())]),
+                points: Some(vec![mm_point(p0), mm_point(p1)]),
                 ..Default::default()
             })
             .expect("sketch.addEntity(line)");
@@ -372,13 +371,13 @@ fn choose_planar_sketch_curve_entry(world: &mut BddWorld) {
 }
 
 #[then("the rectangle edge appears in the selection color")]
-fn rectangle_edge_appears_in_selection_color(world: &mut BddWorld) {
-    verify_frame(world, "eq-planar-edge-selected");
+fn rectangle_edge_appears_in_selection_color(_world: &mut BddWorld) {
+    expect::not_implemented("the rectangle edge appears in the selection color");
 }
 
 #[then("the spatial equation curve remains in its unselected color")]
-fn equation_curve_remains_unselected_color(world: &mut BddWorld) {
-    verify_frame(world, "eq-spatial-curve-unselected");
+fn equation_curve_remains_unselected_color(_world: &mut BddWorld) {
+    expect::not_implemented("the spatial equation curve remains in its unselected color");
 }
 
 #[when("the user selects the equation curve body and clicks Construction in the Format panel")]

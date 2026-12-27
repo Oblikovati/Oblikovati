@@ -91,6 +91,7 @@ impl ParameterCreationForm {
         ui.same_line();
         ui.set_next_item_width(140.);
         ui.input_text("##add-name", &mut self.name).build();
+        ui.tell_field("New parameter name", &self.name);
         ui.same_line();
         self.draw_value(ui);
         ui.same_line();
@@ -104,7 +105,11 @@ impl ParameterCreationForm {
     fn draw_kind(&mut self, ui: &Ui) {
         let names = ["Numeric", "Text", "True/False"];
         ui.set_next_item_width(120.);
-        let Some(_combo) = ui.begin_combo("##add-kind", names[self.kind]) else {
+        let Some(_combo) = ui
+            .drop_list("##add-kind", names[self.kind])
+            .name("Kind")
+            .open()
+        else {
             return;
         };
         for (kind, name) in names.into_iter().enumerate() {
@@ -120,6 +125,7 @@ impl ParameterCreationForm {
         }
         ui.set_next_item_width(140.);
         ui.input_text("##add-value", &mut self.expression).build();
+        ui.tell_field("New parameter value", &self.expression);
     }
     fn enqueue(&mut self, actions: &mut Vec<GuiParameterAction>) {
         match self.submit() {

@@ -3,16 +3,25 @@
 
 use super::{
     TABLE_EDITOR_DIALOG, TABLE_LAYOUT_DIALOG, assert_widget_enabled, click_dialog_button,
-    open_table_editor_live, right_click_editor_row_selector, steps::click_apply, table_count,
+    open_table_editor_live, right_click_editor_row_selector,
+    steps::click_apply,
+    table_checks::{from_top_to_bottom, heads_in_order, height_in_table, on_sheet, sheet_has},
+    table_count,
 };
 use crate::{
-    steps::drawing::{
-        helpers::click_menu_item_live,
-        helpers::{capture_drawing_frame, click_widget_live, wait_for_widget},
+    steps::{
+        drawing::helpers::{
+            assert_widget_absent, capture_drawing_frame, click_menu_item_live, click_widget_live,
+            wait_for_widget,
+        },
+        expect,
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
+
+const TITLE: &str = "TABLE";
+const WRAPPED_ROW: &str = "Row 5, table wraps here";
 
 #[when("I open Table Layout from the editor toolbar")]
 fn open_layout_from_toolbar(world: &mut BddWorld) {
@@ -46,13 +55,18 @@ fn click_apply_in_editor(world: &mut BddWorld) {
 
 #[then("the column headings appear below the table rows on the sheet")]
 fn headings_below_rows_on_sheet(world: &mut BddWorld) {
-    assert!(table_count(world) >= 1);
+    on_sheet(world, "Column 1");
+    let place = height_in_table(world, "Column 1");
+    assert!(
+        place > 0.5,
+        "headings: expected below the rows, got {place} of the height"
+    );
     capture_drawing_frame(world, "general_table_heading_bottom");
 }
 
 #[then("the table title appears beneath the column headings")]
 fn title_beneath_headings(world: &mut BddWorld) {
-    assert!(table_count(world) >= 1, "expected placed general table");
+    from_top_to_bottom(world, &["Column 1", TITLE]);
     capture_drawing_frame(world, "general_table_title_beneath_headings");
 }
 
@@ -63,8 +77,7 @@ fn reopen_table_layout(world: &mut BddWorld) {
 
 #[then("the Heading control displays the bottom-band choice")]
 fn heading_displays_bottom(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, TABLE_LAYOUT_DIALOG);
-    let _ = wait_for_widget(world, "Heading");
+    expect::field_value(world, "Heading", "Bottom");
 }
 
 #[given("the user chooses the bottom heading position in Table Layout and applies it")]
@@ -99,20 +112,26 @@ fn confirm_layout_and_apply(world: &mut BddWorld) {
 
 #[then("the column headings are absent from the sheet table")]
 fn headings_absent_from_sheet(world: &mut BddWorld) {
-    assert!(table_count(world) >= 1, "expected placed general table");
+    sheet_has(world, "Column 1", 0);
     capture_drawing_frame(world, "general_table_no_headings");
 }
 
 #[then("the title remains visible above the table rows")]
 #[then("the title is visible above the table rows")]
 fn title_visible_above_rows(world: &mut BddWorld) {
-    assert!(table_count(world) >= 1, "expected placed general table");
+    on_sheet(world, TITLE);
+    let place = height_in_table(world, TITLE);
+    assert!(
+        place < 0.5,
+        "title: expected above the rows, got {place} of the height"
+    );
     capture_drawing_frame(world, "general_table_title_above_rows");
 }
 
 #[then("the Table editor remains open and continues to show its column headers")]
 fn editor_open_and_shows_headers(world: &mut BddWorld) {
     let _ = wait_for_widget(world, TABLE_EDITOR_DIALOG);
+    heads_in_order(world, &["Column 1", "Column 2"]);
     capture_drawing_frame(world, "general_table_editor_still_shows_headers");
 }
 
@@ -133,11 +152,12 @@ fn open_layout_uncheck_title(world: &mut BddWorld) {
 #[then("the title text field is disabled and retains its value")]
 fn title_field_disabled_retains_value(world: &mut BddWorld) {
     assert_widget_enabled(world, "Title Text", false);
+    expect::field_value(world, "Title Text", TITLE);
 }
 
 #[then("the title is absent from the sheet table")]
 fn title_absent_from_sheet(world: &mut BddWorld) {
-    assert!(table_count(world) >= 1, "expected placed general table");
+    sheet_has(world, TITLE, 0);
     capture_drawing_frame(world, "general_table_title_hidden");
 }
 
@@ -156,10 +176,12 @@ fn reopen_layout_check_title(world: &mut BddWorld) {
 #[then("the title field is enabled with its previous value")]
 fn title_field_enabled_with_value(world: &mut BddWorld) {
     assert_widget_enabled(world, "Title Text", true);
+    expect::field_value(world, "Title Text", TITLE);
 }
 
 #[then("the column headings remain hidden")]
 fn headings_remain_hidden(world: &mut BddWorld) {
+    sheet_has(world, "Column 1", 0);
     capture_drawing_frame(world, "general_table_headings_still_hidden");
 }
 
@@ -177,7 +199,7 @@ fn row_menu_items(world: &mut BddWorld) {
 
 #[then("Visible is checked")]
 fn visible_is_checked(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Visible");
+    expect::widget_checked(world, &["Visible"], true);
 }
 
 #[then("Static Value and Merge Cells are disabled")]
@@ -189,12 +211,13 @@ fn static_value_and_merge_disabled(world: &mut BddWorld) {
 #[when("I choose Insert Row")]
 fn choose_insert_row(world: &mut BddWorld) {
     click_menu_item_live(world, "Insert Row");
-    crate::steps::drawing::helpers::assert_widget_absent(world, "Insert Row");
+    assert_widget_absent(world, "Insert Row");
 }
 
 #[then("the editor grid contains eleven empty data rows")]
 fn editor_contains_11_rows(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, TABLE_EDITOR_DIALOG);
+    expect::label_shown(world, "Row 11");
+    assert_widget_absent(world, "Row 12");
     capture_drawing_frame(world, "general_table_editor_11_rows");
 }
 
@@ -220,7 +243,7 @@ fn toggle_first_row_visible(world: &mut BddWorld) {
 
 #[then("the row is shaded gray in the editor")]
 fn row_shaded_gray(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, TABLE_EDITOR_DIALOG);
+    expect::label_shown(world, "Row 1, hidden");
     capture_drawing_frame(world, "general_table_row_hidden_gray");
 }
 
@@ -239,18 +262,21 @@ fn given_clear_visible_apply_reopen(world: &mut BddWorld) {
 )]
 #[given("the hidden row is shaded gray")]
 fn given_reopened_hidden_row(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, TABLE_EDITOR_DIALOG);
+    expect::label_shown(world, "Row 1, hidden");
 }
 
 #[when("I right-click its row selector")]
 #[when("I right-click that row selector")]
 fn right_click_target_row(world: &mut BddWorld) {
-    right_click_editor_row_selector(world, 1);
+    // "That row" is the row that wraps the table, or else the hidden row at the top.
+    let nodes = world.query_widgets().expect("query widgets");
+    let wraps = nodes.iter().any(|node| node.name == WRAPPED_ROW);
+    right_click_editor_row_selector(world, if wraps { 5 } else { 1 });
 }
 
 #[then("Visible is unchecked in the row menu")]
 fn visible_unchecked_in_menu(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Visible");
+    expect::widget_checked(world, &["Visible"], false);
 }
 
 #[when("I choose Visible")]
@@ -260,7 +286,7 @@ fn choose_visible_in_menu(world: &mut BddWorld) {
 
 #[then("the gray row shading disappears")]
 fn gray_shading_disappears(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, TABLE_EDITOR_DIALOG);
+    expect::label_shown(world, "Row 1");
     capture_drawing_frame(world, "general_table_row_visible_again");
 }
 
@@ -285,19 +311,27 @@ fn wrap_table_at_row_5(world: &mut BddWorld) {
 
 #[then("a heavier horizontal boundary appears in the editor grid")]
 fn heavy_wrap_boundary_appears(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, TABLE_EDITOR_DIALOG);
+    expect::label_shown(world, WRAPPED_ROW);
     capture_drawing_frame(world, "general_table_wrap_boundary");
 }
 
 #[then("the sheet shows two adjacent table sections with the second section to the right")]
 fn sheet_shows_two_sections_right(world: &mut BddWorld) {
-    assert!(table_count(world) >= 1, "expected wrapped general table");
+    let titles = sheet_has(world, TITLE, 2);
+    assert_ne!(
+        titles[0][0], titles[1][0],
+        "expected one section beside the other"
+    );
     capture_drawing_frame(world, "general_table_two_sections_right");
 }
 
 #[then("the title is shown above both sections")]
 fn title_shown_above_both_sections(world: &mut BddWorld) {
-    assert!(table_count(world) >= 1, "expected wrapped general table");
+    let titles = sheet_has(world, TITLE, 2);
+    assert_eq!(
+        titles[0][1], titles[1][1],
+        "expected the titles at one height"
+    );
     capture_drawing_frame(world, "general_table_title_both_sections");
 }
 
@@ -309,12 +343,12 @@ fn given_wrap_row_applied(world: &mut BddWorld) {
 
 #[given("the MCAD Software has applied a manual wrap at a row in an empty general table")]
 fn given_manual_wrap_applied(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, TABLE_EDITOR_DIALOG);
+    expect::label_shown(world, WRAPPED_ROW);
 }
 
 #[then("Wrap Table at Row is checked")]
 fn wrap_at_row_checked(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Wrap Table at Row");
+    expect::widget_checked(world, &["Wrap Table at Row"], true);
 }
 
 #[when("I choose Wrap Table at Row again")]
@@ -324,15 +358,13 @@ fn choose_wrap_again(world: &mut BddWorld) {
 
 #[then("the heavy wrap boundary disappears from the editor grid")]
 fn heavy_wrap_disappears(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, TABLE_EDITOR_DIALOG);
+    expect::label_shown(world, "Row 5");
+    assert_widget_absent(world, WRAPPED_ROW);
     capture_drawing_frame(world, "general_table_wrap_cleared");
 }
 
 #[then("the sheet shows a single table section")]
 fn sheet_shows_single_section(world: &mut BddWorld) {
-    assert!(
-        table_count(world) >= 1,
-        "expected single-section general table"
-    );
+    on_sheet(world, TITLE);
     capture_drawing_frame(world, "general_table_single_section");
 }

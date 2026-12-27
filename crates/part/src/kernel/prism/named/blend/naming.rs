@@ -18,8 +18,8 @@ pub struct BlendNamedData {
     pub(super) active_body: Vec<u8>,
     pub(super) primary_body: Vec<u8>,
     pub(super) shape: Shape,
-    pub(super) thread_overlays: Vec<crate::kernel::DisplayTriangle>,
-    pub(super) mark_overlays: Vec<crate::kernel::DisplayTriangle>,
+    pub(super) thread_overlays: Vec<crate::kernel::prism::FaceLines>,
+    pub(super) mark_overlays: Vec<crate::kernel::prism::FaceLines>,
     pub(super) finish_face_colors: BTreeMap<Vec<u8>, [f32; 4]>,
     pub(super) cached_properties: Option<crate::kernel::ReleaseProbeProperties>,
     pub(super) cached_face_volumes: Option<std::sync::Arc<incremental_check::FaceVolumeCache>>,
@@ -50,6 +50,7 @@ mod extrusion_boolean;
 mod history_index;
 mod hole;
 mod loft;
+mod loft_profiles;
 mod mirror;
 mod result_names;
 mod revolve;

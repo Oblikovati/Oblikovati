@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Freeform Add Distance and Thicken (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::{assert_body_count_at_least, select_refs},
@@ -65,8 +66,8 @@ fn ff_add_distance_then_distance_annotation_appears(world: &mut BddWorld) {
 }
 
 #[then("the dialog remains open with Entity active for another selection.")]
-fn ff_add_distance_then_dialog_remains_open_entity_active(world: &mut BddWorld) {
-    assert_widget_visible(world, "Add Distance");
+fn ff_add_distance_then_dialog_remains_open_entity_active(_world: &mut BddWorld) {
+    expect::not_implemented("the dialog remains open with Entity active for another selection.");
 }
 
 #[when("the Point, Edge, Face or Body filter is clicked")]
@@ -160,8 +161,8 @@ fn ff_thicken_when_selects_current_freeform_body(world: &mut BddWorld) {
 }
 
 #[then("a preview appears and OK is enabled")]
-fn ff_thicken_then_preview_appears_and_ok_enabled(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+fn ff_thicken_then_preview_appears_and_ok_enabled(_world: &mut BddWorld) {
+    expect::not_implemented("a preview appears and OK is enabled");
 }
 
 #[when("the user chooses Axis direction")]

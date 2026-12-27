@@ -18,11 +18,12 @@ fn appearance_browser_key_tip_requires_an_active_part() {
     ] {
         toolbar.selection(&state).toggle(command);
     }
-    toolbar.activate_tip(8, &state, &mut Vec::new());
-    assert!(toolbar.take_requests().open_appearance_browser);
+    let mut actions = Vec::new();
+    toolbar.activate_tip(8, &state, &mut actions);
+    assert_eq!(actions, [crate::GuiAppearanceAction::OPEN]);
     state.authoring = crate::GuiAuthoringContext::Sketch;
-    toolbar.activate_tip(8, &state, &mut Vec::new());
-    assert!(!toolbar.take_requests().open_appearance_browser);
+    toolbar.activate_tip(8, &state, &mut actions);
+    assert_eq!(actions.len(), 1, "a sketch refuses the browser");
 }
 
 #[test]

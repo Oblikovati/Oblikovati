@@ -50,3 +50,20 @@ fn a_normal_stays_square_to_its_plane_after_a_scale() {
     let in_plane = Vec3::sub(cube.point_in_assembly([1.0, -1.0, 0.0]), origin);
     assert!(Vec3::dot(normal, in_plane).abs() < 1e-12, "{normal:?}");
 }
+
+#[test]
+fn the_inverse_of_a_placement_takes_the_component_back_to_its_own_frame() {
+    let cube = placed_cube();
+    let back = crate::inverse_placement(&PLACEMENT);
+    let own = crate::compose_placements(&back, &PLACEMENT);
+    let mesh = oblikovati_part::PrismMeshOptions {
+        chord_error: 0.01,
+        angular_error: 0.1,
+    };
+    let in_own_frame = cube.triangles_placed_at(&own, mesh).unwrap();
+    let shown = cube.triangles_placed_at(&PLACEMENT, mesh).unwrap();
+    assert!(!shown.is_empty());
+    for (own, world) in in_own_frame.iter().zip(&shown) {
+        assert_near(cube.point_in_assembly(own[0]), world[0]);
+    }
+}

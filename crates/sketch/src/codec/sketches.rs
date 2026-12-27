@@ -87,6 +87,13 @@ pub(crate) fn with_sketches(
     reservations::with_sketch_reservations(package, sketches, marks)
 }
 
+pub(crate) fn with_dimension_names(
+    package: &RawDocumentPackage,
+    names: &SketchDimensionNameReservations,
+) -> Result<RawDocumentPackage, PackageCodecError> {
+    reservations::with_dimension_names(package, names)
+}
+
 pub(crate) fn with_sketch_reservations(
     package: &RawDocumentPackage,
     sketches: &DocumentSketches,

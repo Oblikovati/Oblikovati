@@ -27,6 +27,7 @@ mod navigation_capsule;
 #[path = "options.rs"]
 mod options;
 use drawing::{draw_compass, draw_control};
+use oblikovati_api::wire::DisplayOptionsView;
 use options::OrientationOptions;
 
 #[derive(Clone, Copy, Debug)]
@@ -349,6 +350,7 @@ impl OrientationControl {
         if visibility.navigation {
             self.navigation_bar(ui, icons, request, placement.bar, actions);
         }
+        self.navigation.take_requests(actions);
         self.navigation.follow_view(ui, request, actions);
         let center = [(area.left + area.right) / 2., (area.top + area.bottom) / 2.];
         let reach = (area.right - area.left).min(area.bottom - area.top);
@@ -375,7 +377,7 @@ impl OrientationControl {
         state: &GuiCommandState,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        let Some(_menu) = ui.begin_popup(CONTROL_MENU) else {
+        let Some(_menu) = ui.popup_menu(CONTROL_MENU) else {
             return;
         };
         if ui.menu_row("Home") {
@@ -392,16 +394,17 @@ impl OrientationControl {
             }
         }
         Self::lock_row(ui, state, actions);
-        ui.menu("Set Current View as", || {
-            for row in ["Top", "Front"] {
-                muted_row(ui, row);
-            }
-        });
-        ui.menu("Set Current View as Home", || {
-            for row in ["Fixed Distance", "Fit to View"] {
-                muted_row(ui, row);
-            }
-        });
+        for (menu, rows) in [
+            ("Set Current View as", ["Top", "Front"]),
+            (
+                "Set Current View as Home",
+                ["Fixed Distance", "Fit to View"],
+            ),
+        ] {
+            let open = ui.sub_menu(menu);
+            let shown = rows.into_iter().filter(|_| open.is_some());
+            shown.for_each(|row| muted_row(ui, row));
+        }
         if ui.menu_row("Options") {
             self.options.request();
         }
@@ -456,6 +459,14 @@ fn press(
             fit: options.fits_on_change(),
             animate: options.animates_transitions(),
         });
+    }
+}
+impl OrientationControl {
+    pub(crate) fn show_options(&mut self, options: &DisplayOptionsView) {
+        self.options.show(options);
+    }
+    pub(crate) fn write_options(&self, options: &mut DisplayOptionsView) {
+        self.options.write_into(options);
     }
 }
 #[cfg(test)]

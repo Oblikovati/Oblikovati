@@ -2,7 +2,6 @@
 //! Check the owner's complete SDK release, whose component versions are independent.
 use super::*;
 use crate::release_config::hex_digest;
-use sha2::{Digest, Sha256};
 #[derive(Deserialize)]
 struct SdkCatalog {
     schema: u32,
@@ -49,7 +48,7 @@ fn download_catalog(
     let filename = format!("martensite-{}-packages.json", dependency.version);
     let asset = asset_named(release, &filename)?;
     let body = fetch_catalog(root, runner, dependency, &filename)?;
-    check_digest(asset, &format!("{:x}", Sha256::digest(body.as_bytes())))?;
+    check_digest(asset, &crate::digest_text::sha256_hex(&body))?;
     serde_json::from_str(&body).map_err(|cause| {
         format!("SDK catalog {filename:?}: expected schema-2 package records: {cause}")
     })

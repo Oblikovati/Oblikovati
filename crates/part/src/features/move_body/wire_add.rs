@@ -30,7 +30,7 @@ pub(crate) fn wire_add(
         steps => motion_steps(doc, v, steps)?,
     };
     let def = MoveBodyDefinition::new(body, steps).map_err(|cause| wire_err("moveBody", cause))?;
-    let name = json_name(v, "MoveBodies");
+    let name = json_name(v, "Move");
     Ok((name, PartFeatureDefinition::MoveBody(Box::new(def))))
 }
 

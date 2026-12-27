@@ -41,8 +41,10 @@ impl GuiColorSchemeState {
     pub fn background(&self) -> ViewportBackground {
         self.background
     }
-    pub(crate) fn geometry_selection(&self, hovered: bool) -> [f32; 4] {
-        self.geometry_selection[usize::from(hovered)]
+    /// RGBA of the outline of a selected item, or of a selected face.
+    /// Example: `state.geometry_selection(false)` is the primary selection color of the scheme.
+    pub fn geometry_selection(&self, face: bool) -> [f32; 4] {
+        self.geometry_selection[usize::from(face)]
     }
     pub(crate) fn contrasting_ink(&self, preferred: [f32; 4]) -> [f32; 4] {
         let samples = match self.background {

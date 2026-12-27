@@ -68,10 +68,11 @@ fn dimension_line_distance(
 ) -> Option<f32> {
     let leader = (position.anchor != position.center)
         .then(|| line_distance(mouse, position.anchor, position.center));
-    let dimension = label.line.map(|[a, b]| {
-        let point = |p: [i32; 2]| [p[0] as f32 / scale[0], p[1] as f32 / scale[1]];
-        line_distance(mouse, point(a), point(b))
-    });
+    let point = |p: [i32; 2]| [p[0] as f32 / scale[0], p[1] as f32 / scale[1]];
+    let parts = label.segments();
+    let dimension = parts
+        .map(|[a, b]| line_distance(mouse, point(a), point(b)))
+        .min_by(f32::total_cmp);
     match (leader, dimension) {
         (Some(a), Some(b)) => Some(a.min(b)),
         (Some(a), None) | (None, Some(a)) => Some(a),
@@ -121,7 +122,7 @@ impl DimensionChooser {
         if !self.valid_for(state) {
             self.choices.clear();
             self.requested = false;
-            if let Some(_popup) = ui.begin_popup(POPUP) {
+            if let Some(_popup) = ui.popup_menu(POPUP) {
                 ui.close_current_popup();
             }
             return None;
@@ -129,7 +130,7 @@ impl DimensionChooser {
         if std::mem::take(&mut self.requested) {
             ui.open_popup(POPUP);
         }
-        let Some(_popup) = ui.begin_popup(POPUP) else {
+        let Some(_popup) = ui.popup_menu(POPUP) else {
             self.choices.clear();
             return None;
         };
@@ -179,6 +180,7 @@ mod tests {
         GuiDimensionLabel {
             pixel: [100, 100],
             line,
+            bend: Vec::new(),
             witnesses: None,
             unit: None,
             text: id.to_string(),

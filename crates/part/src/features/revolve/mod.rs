@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Vertical `FeatureSlice` for `Create.Revolve` (alias `"R"`, shortcut `"Shift+R"`).
 
-use crate::features::panel_values::{angle_value, boolean_value, profile_tag};
+use crate::features::panel_values::{angle_value, boolean_value, choice_value, profile_tag};
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
     feature::{part::PartFeatureDefinition, work_geometry::DatumAngle},
     features::{
+        body_name,
+        field::{NEW_SOLID, note, quantity},
         spec::{
             FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
             expr_val, panel_map, sel_val,
@@ -36,6 +38,17 @@ const WIRE: &[WireEndpoint] = &[
     WireEndpoint::host_query(METHOD_FEATURES_GET, "Inspect a Revolve feature"),
 ];
 
+pub(crate) const COMMAND: &str = "Create.Revolve";
+/// The direction with one angle for each side of the sketch.
+pub(crate) const ASYMMETRIC: &str = "Asymmetric";
+const FULL_TURN: &str = "360 deg";
+
+/// A full turn has no sides, thus it also sets the first direction again.
+fn set_full_turn(values: &mut InitialPanelValues) {
+    values.insert("angle".into(), PanelValue::Expression(FULL_TURN.into()));
+    values.insert("direction".into(), PanelValue::Choice("Default".into()));
+}
+
 const INPUT_FIELDS: &[FieldBlueprint] = &[
     FieldBlueprint::Selector {
         id: "profile",
@@ -54,17 +67,25 @@ const INPUT_FIELDS: &[FieldBlueprint] = &[
 ];
 
 const BEHAVIOR_FIELDS: &[FieldBlueprint] = &[
-    FieldBlueprint::Quantity {
-        id: "angle",
-        label: "Angle",
-        dimension: Dimension::Angle,
-        default_expr: "360 deg",
+    FieldBlueprint::Choice {
+        id: "direction",
+        label: "Direction",
+        options: &["Default", "Flipped", "Symmetric", ASYMMETRIC],
+        default_selected: "Default",
+        radio: true,
     },
+    quantity("angle", "Angle A", Dimension::Angle, FULL_TURN),
+    FieldBlueprint::Button {
+        id: "full",
+        label: "Full Turn",
+        press: set_full_turn,
+    },
+    quantity("angle2", "Angle B", Dimension::Angle, "45 deg"),
     FieldBlueprint::Choice {
         id: "boolean",
         label: "Boolean",
-        options: &["NewBody", "Join", "Cut", "Intersect"],
-        default_selected: "NewBody",
+        options: &["Join", "Cut", "Intersect", NEW_SOLID],
+        default_selected: NEW_SOLID,
         radio: true,
     },
     FieldBlueprint::Toggle {
@@ -72,6 +93,7 @@ const BEHAVIOR_FIELDS: &[FieldBlueprint] = &[
         label: "Surface Output",
         default_checked: false,
     },
+    note(body_name::FIELD, "Body Name"),
 ];
 
 const SECTIONS: &[SectionBlueprint] = &[
@@ -91,7 +113,7 @@ const SECTIONS: &[SectionBlueprint] = &[
 
 pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
     meta: PartSliceMeta {
-        command_id: "Create.Revolve",
+        command_id: COMMAND,
         label: "Revolve",
         tab: "3D Model",
         category: "Create",
@@ -100,7 +122,7 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
         aliases: &["REV"],
         syntax: "REVOLVE (profile) (axis) <angle> [Full|Join|Cut|Surface]",
         prompt: "Select profile, axis, and revolution angle",
-        options: &["NewBody", "Join", "Cut", "Intersect"],
+        options: &["NewSolid", "Join", "Cut", "Intersect"],
         default_chord: Some("Shift+R"),
         button_style: LARGE_ICON_BUTTON,
         min_picks: 2,
@@ -129,11 +151,15 @@ fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanel
         true => expr_val(360.0, "deg"),
         false => angle_value(&r.angle, doc),
     };
+    let second = r.second_angle.as_ref();
+    let second = second.map_or_else(|| expr_val(45.0, "deg"), |angle| angle_value(angle, doc));
     let operation = r.boolean_target.as_ref().map(|target| target.operation);
     panel_map([
         ("profile", sel_val(profile.into_iter().collect())),
         ("axis", sel_val(axis.into_iter().collect())),
+        ("direction", choice_value(panel::shown_direction(&r))),
         ("angle", angle),
+        ("angle2", second),
         ("boolean", boolean_value(operation)),
         ("surface", PanelValue::Toggle(r.surface)),
     ])

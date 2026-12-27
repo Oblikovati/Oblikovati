@@ -138,8 +138,8 @@ fn assembly_wave2_wire_occurrences_options_copy_mirror_patterns_relations_and_bo
         &host,
         METHOD_ASSEMBLY_CONSTRAINTS_ADD_MATE,
         json!({
-            "a": { "occurrence": id1, "kind": "face", "index": 0 },
-            "b": { "occurrence": id2, "kind": "face", "index": 1 },
+            "a": { "occurrence": id1, "entity": "YZ Plane" },
+            "b": { "occurrence": id2, "entity": "YZ Plane" },
             "offset": 0.5,
             "solution": "opposed"
         }),
@@ -175,8 +175,8 @@ fn assembly_wave2_wire_occurrences_options_copy_mirror_patterns_relations_and_bo
         &host,
         METHOD_ASSEMBLY_JOINTS_ADD_ROTATIONAL,
         json!({
-            "a": { "occurrence": id1, "kind": "face", "index": 0 },
-            "b": { "occurrence": id2, "kind": "face", "index": 0 },
+            "a": { "occurrence": id1, "entity": "YZ Plane" },
+            "b": { "occurrence": id2, "entity": "YZ Plane" },
             "gap": 0.1
         }),
     );

@@ -117,7 +117,7 @@ pub(super) const SKETCH3D_META: &[Sketch3DMeta] = &[
     entry(
         ("Sketch3D.EquationCurve", "Equation Curve", "EQUATIONCURVE"),
         &["EQUATIONCURVE"],
-        "Enter parametric equations x(t), y(t), z(t) and t range",
+        "Select a dimension to reference the parameter",
         "EQUATIONCURVE",
         (0, None),
         METHOD_SKETCH3_D_ADD_ENTITY,

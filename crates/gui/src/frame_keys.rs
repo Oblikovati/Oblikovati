@@ -1,15 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Hands the frame's input to Dear ImGui, keeping back what belongs to a command or a shortcut.
-use crate::{
-    GuiFrameRequest,
-    input::{apply_input, sketch_tool_key},
-};
+use crate::{GuiFrameRequest, input::apply_input};
 use imgui::Context;
 
 /// Keys the engine consumed before Dear ImGui could read them.
 #[derive(Default)]
 pub(crate) struct FrameKeys {
-    pub tool_keyboard: bool,
     /// Characters no widget had the keyboard for, in the order they came.
     pub typed: String,
     pub switch_document: Option<crate::application::document_tabs::DocumentStep>,
@@ -18,10 +14,7 @@ pub(crate) fn prepare_frame_inputs(
     context: &mut Context,
     request: &GuiFrameRequest,
     held: &mut crate::GuiModifiers,
-    popup_was_open: bool,
-    key_tips_active: bool,
     retain_ribbon_appearance: bool,
-    widget_keys: &mut Vec<crate::GuiKey>,
 ) -> FrameKeys {
     let io = context.io_mut();
     io.display_size =
@@ -37,15 +30,6 @@ pub(crate) fn prepare_frame_inputs(
         }
         if let crate::GuiInputEvent::Modifiers(modifiers) = event {
             *held = *modifiers;
-        }
-        if sketch_tool_key(
-            event,
-            request.commands.sketch_tool_keyboard && !popup_was_open && !key_tips_active,
-            io.want_text_input,
-            widget_keys,
-        ) {
-            keys.tool_keyboard = true;
-            continue;
         }
         // Dear ImGui would read Ctrl+Tab as its own window switcher; here it switches documents.
         if document_switch_key(event, held.control) {

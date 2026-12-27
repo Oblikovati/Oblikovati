@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box solid-model `loft` (loft_core_b) Cucumber steps (#4305).
 
+use crate::steps::expect;
 use crate::{
-    steps::part::shared::{assert_widget_visible, click_part_widget, ensure_live_solid_box},
+    steps::part::shared::{click_part_widget, ensure_live_solid_box},
     world::BddWorld,
 };
 use cucumber::{given, then, when};
@@ -14,8 +15,8 @@ fn reopen_conditions(world: &mut BddWorld) {
 }
 
 #[then("the alternate condition and weight 2.000 ul are shown for Sketch1")]
-fn weight_two_is_visible(world: &mut BddWorld) {
-    assert_widget_visible(world, "Loft");
+fn weight_two_is_visible(_world: &mut BddWorld) {
+    expect::not_implemented("the alternate condition and weight 2.000 ul are shown for Sketch1");
 }
 
 #[given(
@@ -36,11 +37,11 @@ fn save_angle_45(world: &mut BddWorld) {
 }
 
 #[then("the resulting surface is visibly reshaped")]
-fn committed_surface_changes_radius(world: &mut BddWorld) {
-    assert_widget_visible(world, "Loft");
+fn committed_surface_changes_radius(_world: &mut BddWorld) {
+    expect::not_implemented("the resulting surface is visibly reshaped");
 }
 
 #[then("Sketch1 shows 45.00 degrees and weight 2.000 ul")]
-fn saved_angle_and_weight_are_visible(world: &mut BddWorld) {
-    assert_widget_visible(world, "Loft");
+fn saved_angle_and_weight_are_visible(_world: &mut BddWorld) {
+    expect::not_implemented("Sketch1 shows 45.00 degrees and weight 2.000 ul");
 }

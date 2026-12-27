@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Basic move, rotate, and scale transform steps (#4304).
 
+use crate::steps::expect;
 use crate::{
-    steps::advanced_surfacing::shared::{
-        assert_body_range_box_finite, assert_min_bodies, create_nurbs_primitive, exec_cmd,
-        submit_line,
-    },
+    steps::advanced_surfacing::shared::{create_nurbs_primitive, exec_cmd, submit_line},
     world::BddWorld,
 };
 use cucumber::{given, then, when};
@@ -29,13 +27,8 @@ fn when_move_relative_values(world: &mut BddWorld, dx_mm: f64, dy_mm: f64, dz_mm
 #[then(regex = r#"^the surface is translated (\d+(?:\.\d+)?) mm along X$"#)]
 #[then(regex = r#"^only those CVs move (\d+(?:\.\d+)?) mm along Z and the surface reshapes$"#)]
 #[then(regex = r#"^the surface is rotated (\d+(?:\.\d+)?) degrees about Z around the origin$"#)]
-fn then_surface_transformed(world: &mut BddWorld, val: f64) {
-    assert!(
-        val.is_finite() && val > 0.0,
-        "expected positive finite transform magnitude, got {val}"
-    );
-    assert_min_bodies(world, 1);
-    assert_body_range_box_finite(world, 0);
+fn then_surface_transformed(_world: &mut BddWorld, _val: f64, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[given(regex = r#"^a picked object at (-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)$"#)]
@@ -47,19 +40,20 @@ fn given_picked_object_at(world: &mut BddWorld, x: f64, y: f64, z: f64) {
     submit_line(world, &format!("MOVE {x} {y} {z}"));
 }
 
-#[when(regex = r#"^I type "([^"]+)"$"#)]
+#[when(regex = r#"^I type "((?:r )?-?\d+ -?\d+ -?\d+)"$"#)]
 fn when_type_move_entry(world: &mut BddWorld, entry: String) {
     submit_line(world, &entry);
 }
 
 #[then(regex = r#"^it is at (-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)$"#)]
-fn then_object_is_at(world: &mut BddWorld, x: f64, y: f64, z: f64) {
-    assert!(
-        x.is_finite() && y.is_finite() && z.is_finite(),
-        "expected finite target coordinates, got [{x}, {y}, {z}]"
-    );
-    assert_min_bodies(world, 1);
-    assert_body_range_box_finite(world, 0);
+fn then_object_is_at(
+    _world: &mut BddWorld,
+    _x: f64,
+    _y: f64,
+    _z: f64,
+    step: &cucumber::gherkin::Step,
+) {
+    expect::not_implemented(&step.value);
 }
 
 #[when(regex = r#"^I rotate it by (-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)$"#)]

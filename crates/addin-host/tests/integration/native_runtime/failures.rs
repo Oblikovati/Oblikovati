@@ -82,6 +82,7 @@ fn owner_panic_declines_foreign_activation_without_unwinding_c() {
 fn verify_panic_cleanup(runtime: &mut NativeAddInRuntime<NativeWakeCount>, id: &str) {
     unsafe { runtime.start_activate(id) }.unwrap();
     assert!(runtime.wait(&PanickingModelHost).is_err());
+    assert_eq!(runtime.take_changes(), [], "a failed start has no event");
     assert_eq!(
         runtime.lifecycle_state(id).unwrap(),
         AddInState::NeedsCleanup

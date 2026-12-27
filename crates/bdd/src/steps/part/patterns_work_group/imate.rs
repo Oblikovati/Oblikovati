@@ -37,8 +37,8 @@ fn imates_folder_contains_imate1(world: &mut BddWorld) {
 
 #[given("the user creates iMate:1 by selecting a planar side face in Create iMate and accepting")]
 fn user_creates_imate1(world: &mut BddWorld) {
-    execute_part_command(world, "Part.CreateIMate");
     select_refs(world, &["body/0/face/1"]);
+    execute_part_command(world, "Part.CreateIMate");
     click_part_widget(world, "OK");
 }
 
@@ -60,8 +60,8 @@ fn reopening_displays_2_mm(world: &mut BddWorld) {
 
 #[given("Create iMate is open with a planar side face selected")]
 fn create_imate_open_with_side_face(world: &mut BddWorld) {
-    execute_part_command(world, "Part.CreateIMate");
     select_refs(world, &["body/0/face/1"]);
+    execute_part_command(world, "Part.CreateIMate");
 }
 
 #[when("the dialog is expanded")]

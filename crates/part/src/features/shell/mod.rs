@@ -11,10 +11,11 @@ use crate::{
     eval::PartEvaluationService,
     feature::{
         part::PartFeatureDefinition,
-        shell::{ShellDefinition, ShellDirection},
+        shell::{ShellDefinition, ShellDirection, ShellFaceThickness, ShellType},
         work_geometry::DatumLength,
     },
     features::{
+        field::{choice, picks, size},
         spec::{
             FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
             panel_map,
@@ -40,6 +41,10 @@ const WIRE: &[WireEndpoint] = &[
     WireEndpoint::host_query(METHOD_FEATURES_GET, "Inspect a Shell feature"),
 ];
 
+/// The form of the outer corners. The contract has no name for this argument, so the key is an
+/// addition of this host.
+pub(crate) const SHELL_TYPE: &str = "shellType";
+
 const FIELDS: &[FieldBlueprint] = &[
     FieldBlueprint::Selector {
         id: "remove_faces",
@@ -61,6 +66,20 @@ const FIELDS: &[FieldBlueprint] = &[
         default_selected: "Inside",
         radio: true,
     },
+    picks(
+        "override_faces",
+        "Override Faces",
+        SelectorKind::Face,
+        0,
+        None,
+    ),
+    size(
+        "override_thickness",
+        "Override Thickness",
+        Dimension::Length,
+        "1 mm",
+    ),
+    choice("shell_type", "Shell Type", &["Sharp", "Rounded"], "Sharp"),
 ];
 
 const SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
@@ -107,10 +126,30 @@ fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanel
         ShellDirection::Outside => "Outside",
         ShellDirection::Both => "Both",
     };
-    panel_map([
+    let corners = match r.options.shell_type {
+        ShellType::Sharp => "Sharp",
+        ShellType::Rounded => "Rounded",
+    };
+    let mut values = panel_map([
         ("remove_faces", face_values(&r.openings)),
         ("thickness", length_value(&r.thickness, doc)),
         ("direction", choice_value(direction)),
+        ("shell_type", choice_value(corners)),
+    ]);
+    values.extend(override_values(&r.face_thicknesses, doc));
+    values
+}
+
+/// The faces with their own thickness. The panel has one thickness for all of them; a shell with
+/// more than one shows only the first, and then the edit refuses a change of it.
+fn override_values(walls: &[ShellFaceThickness], doc: &PartDocument) -> InitialPanelValues {
+    let Some(first) = walls.first() else {
+        return InitialPanelValues::new();
+    };
+    let faces: Vec<_> = walls.iter().map(|wall| wall.face.clone()).collect();
+    panel_map([
+        ("override_faces", face_values(&faces)),
+        ("override_thickness", length_value(&first.thickness, doc)),
     ])
 }
 

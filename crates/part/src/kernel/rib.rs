@@ -134,9 +134,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
                 "rib did not add material to the target solid".into(),
             ));
         }
-        self.verify_result_lineage(body, &result)
-            .map_err(PartFeatureFailure::BodyReference)?;
-        Ok(result)
+        self.verify_and_return(body, result)
     }
 }
 
@@ -281,7 +279,8 @@ fn build_normal_rib(
     Ok((extrude_polygon(&polygon, scale3(ext_dir, depth))?, sweep))
 }
 
-fn extrude_polygon(points: &[[f64; 3]], vector: [f64; 3]) -> Result<Shape, String> {
+/// The solid between a flat polygon and its copy at the end of `vector`.
+pub(super) fn extrude_polygon(points: &[[f64; 3]], vector: [f64; 3]) -> Result<Shape, String> {
     let mut poly = BRepBuilderAPIMakePolygon::new();
     for pt in points {
         poly.add_point(Point3::new(pt[0], pt[1], pt[2]))

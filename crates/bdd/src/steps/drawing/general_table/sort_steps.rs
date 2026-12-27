@@ -6,9 +6,9 @@ use super::{
     steps::sheet_table_shows_col4_before_col3,
 };
 use crate::{
-    steps::drawing::{
-        helpers::click_menu_item_live,
-        helpers::{click_widget_live, wait_for_widget},
+    steps::{
+        drawing::helpers::{click_menu_item_live, click_widget_live, wait_for_widget},
+        expect,
     },
     world::BddWorld,
 };
@@ -48,8 +48,9 @@ fn sort_table_controls(world: &mut BddWorld) {
 
 #[then("all three selectors show none")]
 fn all_three_sort_none(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, SORT_TABLE_DIALOG);
-    let _ = wait_for_widget(world, "Sort by");
+    expect::field_value(world, "Sort by", "none");
+    let keys = then_by_nodes(world);
+    assert!(keys.iter().all(|key| key.value == "none"), "{keys:?}");
 }
 
 #[then("both Then by selectors are disabled")]
@@ -67,7 +68,7 @@ fn select_col1_primary(world: &mut BddWorld) {
 #[then("Ascending is selected for the primary key")]
 #[then("Ascending is selected for that key")]
 fn ascending_selected(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Ascending");
+    expect::radio_chosen(world, "Ascending");
 }
 
 #[then("the first Then by selector is enabled")]

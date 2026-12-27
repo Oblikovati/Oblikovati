@@ -199,8 +199,8 @@ fn fillet_chamfer_shell_cut_mirror_and_downstream_consumers_work_with_real_linea
         .tessellate_body((cut, 0), default_mesh_options())
         .unwrap();
     assert!(!meshes.is_empty());
-    let hlr = e6.project_hlr(xy_projection_frame()).unwrap();
-    assert!(!hlr.visible.is_empty());
+    let [visible, _] = e6.hlr_curves(xy_projection_frame(), 0.01).unwrap();
+    assert!(!visible.is_empty());
     let summaries = e6.assembly_body_summaries().unwrap();
     assert_eq!(summaries.len(), 2);
 }

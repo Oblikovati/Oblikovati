@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The desktop owner can wait for a secondary target without losing its input.
 use oblikovati_viewport::{
-    Viewport, ViewportEvent, ViewportOptions, ViewportRuntime, ViewportWake,
+    Viewport, ViewportEvent, ViewportOptions, ViewportRuntime, ViewportScene, ViewportWake,
 };
 use std::time::{Duration, Instant};
 
@@ -84,6 +84,49 @@ fn event_group_requires_live_native_targets_from_the_same_runtime() {
             .unwrap_err()
             .contains("expected the runtime")
     );
+}
+
+#[test]
+fn a_closed_window_leaves_the_screen_while_the_renderer_continues() {
+    let runtime = ViewportRuntime::new(ViewportOptions::default()).unwrap();
+    let main = runtime
+        .open_window("Main close target", [640, 480])
+        .unwrap();
+    let title = format!("Drawing close target {}", std::process::id());
+    let mut drawing = runtime.open_document_window(&title, [320, 240]).unwrap();
+    drawing
+        .submit(&ViewportScene {
+            background: [0.; 3],
+            triangles: Vec::new(),
+        })
+        .unwrap();
+    drawing.present_without_capture().unwrap();
+    assert!(visible_window(&title));
+    drop(drawing);
+    assert!(!visible_window(&title));
+    assert!(main.is_presentable());
+}
+
+/// True when the X server shows a window with this title.
+fn visible_window(title: &str) -> bool {
+    use x11rb::protocol::xproto::{AtomEnum, ConnectionExt, MapState};
+    let (connection, screen) = x11rb::connect(None).unwrap();
+    let mut waiting = vec![x11rb::connection::Connection::setup(&connection).roots[screen].root];
+    while let Some(window) = waiting.pop() {
+        let name = connection.get_property(false, window, AtomEnum::WM_NAME, AtomEnum::ANY, 0, 64);
+        let name = name.unwrap().reply();
+        let attributes = connection.get_window_attributes(window).unwrap().reply();
+        // Another client can remove its window between two requests.
+        let (Ok(name), Ok(attributes)) = (name, attributes) else {
+            continue;
+        };
+        if name.value == title.as_bytes() && attributes.map_state == MapState::VIEWABLE {
+            return true;
+        }
+        let tree = connection.query_tree(window).unwrap().reply();
+        waiting.extend(tree.map(|tree| tree.children).unwrap_or_default());
+    }
+    false
 }
 
 fn drain(window: &mut Viewport) {

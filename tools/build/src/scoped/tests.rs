@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Unit tests for crate-scoped and `--affected` inner-loop developer commands.
 
-use super::{ResolvedCrate, commands::decide_xvfb, run};
+use super::{args, commands::display_plan_on, run};
 use crate::{
+    display_broker::{HostCapabilities, detect_host},
     process::{BuildResult, Runner, SystemRunner},
     tree::{tests::FixtureTree, write_text},
 };
@@ -359,7 +360,7 @@ fn mixed_crate_and_markdown_edits_run_changed_docs_and_skip_bdd() {
 }
 
 #[test]
-fn fallback_without_nextest_and_display_xvfb_policy_work_cleanly() {
+fn fallback_without_nextest_runs_the_integration_tests_in_parallel() {
     let runner = make_fixture(false, &["crates/sketch/src/lib.rs"]);
     run(
         runner.tree.root(),
@@ -374,19 +375,30 @@ fn fallback_without_nextest_and_display_xvfb_policy_work_cleanly() {
             .iter()
             .any(|c| c.contains(&"--tests".into()) && !c.contains(&"--test-threads=1".into()))
     );
+}
 
-    let headless = ResolvedCrate {
-        name: "oblikovati-sketch".into(),
-        rel_dir: "crates/sketch".into(),
-        requires_display: false,
+/// A display test must not open windows on the desktop of the user (#4406).
+#[test]
+fn display_tests_get_a_private_display_unless_the_developer_gives_the_desktop() {
+    let mut host = detect_host(Path::new("/"));
+    host.is_linux = true;
+    host.has_display = true;
+    host.active_xvfb_slots = None;
+    host.has_xvfb_stack = true;
+    let plan = |host: &HostCapabilities, options: &[&str]| {
+        let arguments = [&["-p", "oblikovati-head", "--filter", "live"], options].concat();
+        display_plan_on(host, &args::parse("test", &arguments).unwrap())
     };
-    let display = ResolvedCrate {
-        name: "oblikovati-head".into(),
-        rel_dir: "crates/head".into(),
-        requires_display: true,
-    };
-    assert!(!decide_xvfb(&headless, true, false, false).unwrap());
-    assert!(decide_xvfb(&display, true, false, true).unwrap());
-    assert!(!decide_xvfb(&display, true, true, false).unwrap());
-    assert!(decide_xvfb(&display, true, false, false).is_err());
+    let desktop = plan(&host, &["--desktop"]).unwrap();
+    assert_eq!(desktop.display_mode, "native-desktop");
+    assert!(
+        desktop
+            .env
+            .contains(&("OBK_BDD_USE_DESKTOP".into(), "1".into()))
+    );
+    let private = plan(&host, &[]).unwrap();
+    assert!(private.use_xvfb_wrapper, "{private:?}");
+    host.has_xvfb_stack = false;
+    let refusal = plan(&host, &[]).unwrap_err();
+    assert!(refusal.contains("--desktop"), "{refusal}");
 }

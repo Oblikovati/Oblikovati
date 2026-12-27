@@ -23,12 +23,12 @@ use martensite_tktopalgo::brep_builder_api::{
 };
 use oblikovati_sketch::SketchKernelService;
 
-pub(super) struct NativePath {
+pub(in crate::kernel) struct NativePath {
     pub wire: Wire,
     pub edges: Vec<(SketchEntityId, Edge)>,
 }
 
-pub(super) fn build_path(
+pub(in crate::kernel) fn build_path(
     source: ResolvedDocumentSketch<'_>,
     traversal: &[SketchDirectedCurve],
 ) -> Result<NativePath, EvaluationFailure> {

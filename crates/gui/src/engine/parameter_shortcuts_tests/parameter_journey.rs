@@ -169,6 +169,7 @@ fn click_parameter(
 }
 fn parameter_snapshot(document: u64, rows: Vec<GuiParameterRow>) -> GuiParameterSnapshot {
     GuiParameterSnapshot {
+        document_name: "Part1".into(),
         document,
         rows,
         linked_tables: Vec::new(),

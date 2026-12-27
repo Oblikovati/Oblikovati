@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch stretch (measure_steps part b) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{then, when};
 
@@ -40,8 +41,8 @@ fn return_accepts_endpoint(world: &mut BddWorld) {
 
 #[then("the toolbar closes and Stretch returns to selection")]
 #[then("the toolbar closes and Stretch returns to geometry selection")]
-fn toolbar_closes_returns_selection(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn toolbar_closes_returns_selection(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("Escape closes Stretch and Measure selects the horizontal curve")]
@@ -51,12 +52,12 @@ fn escape_and_measure_horiz(world: &mut BddWorld) {
 
 #[then("its displayed length is 172.610 mm")]
 fn displayed_length_172(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_shown(world, &["length", "172.610 mm"]);
 }
 
 #[then("the saved visible result returns")]
-fn saved_visible_result_returns(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn saved_visible_result_returns(_world: &mut BddWorld) {
+    expect::not_implemented("the saved visible result returns");
 }
 
 #[when("Stretch opens and Escape is pressed before selecting geometry")]
@@ -75,8 +76,8 @@ fn isolated_diagonal_selected(world: &mut BddWorld) {
 }
 
 #[then("Base Point becomes active and the precise toolbar appears")]
-fn base_active_precise_appears(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn base_active_precise_appears(_world: &mut BddWorld) {
+    expect::not_implemented("Base Point becomes active and the precise toolbar appears");
 }
 
 #[when("Escape is pressed before accepting a base")]
@@ -85,6 +86,6 @@ fn escape_before_base(world: &mut BddWorld) {
 }
 
 #[then("Stretch and its toolbar close")]
-fn stretch_and_toolbar_close(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn stretch_and_toolbar_close(_world: &mut BddWorld) {
+    expect::not_implemented("Stretch and its toolbar close");
 }

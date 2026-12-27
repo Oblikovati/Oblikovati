@@ -2,21 +2,18 @@
 //! Home and recent documents black-box Cucumber steps (part 2 of 10) (#4307).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the header checkbox shows a partial selection")]
-fn then_history_and_checks_header_partial(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["header", "checkbox", "partial"],
-        "then_history_and_checks_header_partial",
-    );
+fn then_history_and_checks_header_partial(_world: &mut BddWorld) {
+    expect::not_implemented("the header checkbox shows a partial selection");
 }
 
 #[then("the visible recent-document rows are unchecked")]
-fn then_history_and_checks_rows_unchecked(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Recent"], "then_history_and_checks_rows_unchecked");
+fn then_history_and_checks_rows_unchecked(_world: &mut BddWorld) {
+    expect::not_implemented("the visible recent-document rows are unchecked");
 }
 
 #[given("Last Opened is the active descending sort")]
@@ -45,18 +42,18 @@ fn when_history_and_checks_select_name_header_4(world: &mut BddWorld) {
 }
 
 #[then("a downward sort indicator appears in the Name header")]
-fn then_history_and_checks_name_down(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Sort"], "then_history_and_checks_name_down");
+fn then_history_and_checks_name_down(_world: &mut BddWorld) {
+    expect::not_implemented("a downward sort indicator appears in the Name header");
 }
 
 #[then("the Name header shows an upward sort indicator")]
-fn then_history_and_checks_name_up(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Sort"], "then_history_and_checks_name_up");
+fn then_history_and_checks_name_up(_world: &mut BddWorld) {
+    expect::not_implemented("the Name header shows an upward sort indicator");
 }
 
 #[then("Sort by shows Name with an upward direction indicator")]
-fn then_history_and_checks_sort_by_up(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Sort"], "then_history_and_checks_sort_by_up");
+fn then_history_and_checks_sort_by_up(_world: &mut BddWorld) {
+    expect::not_implemented("Sort by shows Name with an upward direction indicator");
 }
 
 #[given(regex = r#"^no recent document matches "zzq_no_match_7319"$"#)]
@@ -75,26 +72,18 @@ fn when_history_and_checks_enter_no_match_2(world: &mut BddWorld) {
 }
 
 #[then("the recent-document rows are replaced by a No results message")]
-fn then_history_and_checks_no_results(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["No results", "Recent", "Home", "Ribbon"],
-        "then_history_and_checks_no_results",
-    );
+fn then_history_and_checks_no_results(_world: &mut BddWorld) {
+    expect::not_implemented("the recent-document rows are replaced by a No results message");
 }
 
 #[then("No results is displayed")]
-fn then_history_and_checks_no_results_2(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["No results", "Recent", "Home", "Ribbon"],
-        "then_history_and_checks_no_results_2",
-    );
+fn then_history_and_checks_no_results_2(_world: &mut BddWorld) {
+    expect::not_implemented("No results is displayed");
 }
 
 #[then("the page offers Clear search and filters")]
-fn then_history_and_checks_offers_clear(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Search"], "then_history_and_checks_offers_clear");
+fn then_history_and_checks_offers_clear(_world: &mut BddWorld) {
+    expect::not_implemented("the page offers Clear search and filters");
 }
 
 #[when("the user activates Clear search and filters")]
@@ -134,11 +123,7 @@ fn when_history_and_checks_when_open_filter_2(world: &mut BddWorld) {
 
 #[then("Assembly is unchecked")]
 fn then_history_and_checks_assembly_clear(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Assembly"],
-        "then_history_and_checks_assembly_clear",
-    );
+    expect::widget_checked(world, &["Assembly"], false);
 }
 
 #[given(regex = r#"^searching for "Part26" displays a matching recent part$"#)]
@@ -177,8 +162,8 @@ fn given_lists_location_after_name(world: &mut BddWorld) {
 }
 
 #[then("the Location header and values disappear from the list")]
-fn then_lists_location_gone(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["List"], "then_lists_location_gone");
+fn then_lists_location_gone(_world: &mut BddWorld) {
+    expect::not_implemented("the Location header and values disappear from the list");
 }
 
 #[given(regex = r#"^the recent list includes parts named "Part2", "Part23" and "Part26"$"#)]
@@ -197,10 +182,6 @@ fn when_names_and_cards_enter_partial_2(world: &mut BddWorld) {
 }
 
 #[then(regex = r#"^the results include "Part2", "Part23" and "Part26"$"#)]
-fn then_names_and_cards_partial_results(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Part2", "Part23", "Part26", "Recent", "Home"],
-        "then_names_and_cards_partial_results",
-    );
+fn then_names_and_cards_partial_results(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }

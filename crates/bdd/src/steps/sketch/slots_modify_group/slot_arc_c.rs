@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch `slot-arc` (slot_arc_c) Cucumber steps (#4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -12,14 +13,14 @@ fn select_slot_arc_and_click_start(world: &mut BddWorld) {
 }
 
 #[then("Select end of center arc appears with length and angle fields")]
-fn select_end_with_length_and_angle(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn select_end_with_length_and_angle(_world: &mut BddWorld) {
+    expect::not_implemented("Select end of center arc appears with length and angle fields");
 }
 
 #[then("Ready returns without retained new slot or construction center arc")]
 #[then("the partial input is discarded and Ready returns")]
-fn ready_without_new_arc_slot(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn ready_without_new_arc_slot(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[given("the user starts Three Point Arc Slot and selects its start point")]
@@ -38,7 +39,7 @@ fn select_distinct_end_outside_hud(world: &mut BddWorld) {
 #[then("the prompt changes to Select point on center arc")]
 #[then("the prompt advances to Select point on center arc")]
 fn prompt_select_point_on_center_arc(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::status(world, &["Select point on center arc"]);
 }
 
 #[given("the user starts Three Point Arc Slot and selects distinct start and end points")]
@@ -53,8 +54,8 @@ fn select_noncollinear_center_arc_point(world: &mut BddWorld) {
 }
 
 #[then("no new slot boundaries or construction center arc remain")]
-fn no_new_slot_boundaries_remain(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn no_new_slot_boundaries_remain(_world: &mut BddWorld) {
+    expect::not_implemented("no new slot boundaries or construction center arc remain");
 }
 
 #[given(
@@ -70,8 +71,8 @@ fn click_inside_angle_field(world: &mut BddWorld) {
 }
 
 #[then("the angle value is selected and the endpoint prompt remains")]
-fn angle_selected_and_prompt_remains(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn angle_selected_and_prompt_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the angle value is selected and the endpoint prompt remains");
 }
 
 #[given("Three Point Arc Slot is active")]
@@ -91,14 +92,18 @@ fn type_2_in_width_field_enter(world: &mut BddWorld) {
 }
 
 #[then("a closed curved slot and a 2 width annotation appear")]
-fn closed_curved_slot_and_2_annotation(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn closed_curved_slot_and_2_annotation(_world: &mut BddWorld) {
+    expect::not_implemented("a closed curved slot and a 2 width annotation appear");
 }
 
 #[then("the command requests the start of another center arc")]
+fn select_start_of_center_arc_returns(_world: &mut BddWorld) {
+    expect::not_implemented("the command requests the start of another center arc");
+}
+
 #[then("Select start of center arc returns")]
-fn select_start_of_center_arc_returns(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn select_start_of_center_arc_returns_2(world: &mut BddWorld) {
+    expect::status(world, &["Select start of center arc"]);
 }
 
 #[when("the user presses Escape and then Ctrl+Z")]
@@ -107,13 +112,13 @@ fn press_escape_and_then_ctrl_z(world: &mut BddWorld) {
 }
 
 #[then("the newly created slot and width annotation are removed")]
-fn newly_created_slot_removed(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn newly_created_slot_removed(_world: &mut BddWorld) {
+    expect::not_implemented("the newly created slot and width annotation are removed");
 }
 
 #[then("the same slot and annotation return")]
-fn same_slot_and_annotation_return(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn same_slot_and_annotation_return(_world: &mut BddWorld) {
+    expect::not_implemented("the same slot and annotation return");
 }
 
 #[when("the user types chord length 0 and press Return")]
@@ -122,13 +127,13 @@ fn type_chord_0_and_return(world: &mut BddWorld) {
 }
 
 #[then("Select end of center arc remains active")]
-fn select_end_remains_active(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn select_end_remains_active(_world: &mut BddWorld) {
+    expect::not_implemented("Select end of center arc remains active");
 }
 
 #[then("the command has not advanced to curvature or committed a new profile")]
-fn not_advanced_or_committed(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn not_advanced_or_committed(_world: &mut BddWorld) {
+    expect::not_implemented("the command has not advanced to curvature or committed a new profile");
 }
 
 #[given(
@@ -149,13 +154,13 @@ fn ctrl_a_enter_6_tab(world: &mut BddWorld) {
 }
 
 #[then("the chord length is locked at 6 mm and direction is focused")]
-fn chord_locked_6_direction_focused(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn chord_locked_6_direction_focused(_world: &mut BddWorld) {
+    expect::not_implemented("the chord length is locked at 6 mm and direction is focused");
 }
 
 #[then("Select point on center arc is active with a Radius input")]
-fn point_on_center_arc_with_radius_input(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn point_on_center_arc_with_radius_input(_world: &mut BddWorld) {
+    expect::not_implemented("Select point on center arc is active with a Radius input");
 }
 
 #[when("the user types 4 and press Return")]
@@ -164,13 +169,13 @@ fn type_4_and_return(world: &mut BddWorld) {
 }
 
 #[then("Select point on slot is active")]
-fn select_point_on_slot_active(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn select_point_on_slot_active(_world: &mut BddWorld) {
+    expect::not_implemented("Select point on slot is active");
 }
 
 #[then("the red zero remains and Select point on slot stays active")]
-fn red_zero_remains_point_on_slot_active(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn red_zero_remains_point_on_slot_active(_world: &mut BddWorld) {
+    expect::not_implemented("the red zero remains and Select point on slot stays active");
 }
 
 #[when("the user presses Ctrl+A, replace width with 2 and press Return")]
@@ -179,8 +184,8 @@ fn ctrl_a_replace_width_2_return(world: &mut BddWorld) {
 }
 
 #[then("the contour remains and Ready returns")]
-fn profile_remains_and_ready_returns(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn profile_remains_and_ready_returns(_world: &mut BddWorld) {
+    expect::not_implemented("the contour remains and Ready returns");
 }
 
 #[when("the user activates Three Point Arc Slot and selects start and end points")]
@@ -201,6 +206,6 @@ fn type_width_2_and_return(world: &mut BddWorld) {
 }
 
 #[then("a lower-bowing curved band with caps and a construction arc appears")]
-fn lower_bowing_slot_appears(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn lower_bowing_slot_appears(_world: &mut BddWorld) {
+    expect::not_implemented("a lower-bowing curved band with caps and a construction arc appears");
 }

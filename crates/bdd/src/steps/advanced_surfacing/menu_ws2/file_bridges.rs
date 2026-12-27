@@ -2,10 +2,9 @@
 //! Black-box Cucumber steps for `advanced_surfacing_menu_ws2/steps_file_bridges.rs` (#4304).
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_camera_valid, assert_display_state_valid, assert_documents_open, assert_model_healthy,
-    assert_model_tree_active, assert_studio_visualization_ready, click_ui, ensure_cv_curve,
-    ensure_part_doc, ensure_surface_patch,
+    click_ui, ensure_cv_curve, ensure_part_doc, ensure_surface_patch,
 };
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -30,13 +29,13 @@ fn when_open_print(world: &mut BddWorld) {
 }
 
 #[then("a preview appears and confirming sends the output")]
-fn then_print_preview_and_sent(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_print_preview_and_sent(_world: &mut BddWorld) {
+    expect::not_implemented("a preview appears and confirming sends the output");
 }
 
 #[then("Destination is File")]
-fn then_print_destination_file(world: &mut BddWorld) {
-    assert_documents_open(world, 1);
+fn then_print_destination_file(_world: &mut BddWorld) {
+    expect::not_implemented("Destination is File");
 }
 
 #[given("the external animation application is installed and two surfaces are picked")]
@@ -60,13 +59,15 @@ fn when_send_to_anim_app(world: &mut BddWorld) {
 }
 
 #[then("the two surfaces appear in the external application with their layers and shaders")]
-fn then_two_surfaces_in_anim_app(world: &mut BddWorld) {
-    assert_studio_visualization_ready(world);
+fn then_two_surfaces_in_anim_app(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the two surfaces appear in the external application with their layers and shaders",
+    );
 }
 
 #[then("I am told the bridge target is not configured")]
-fn then_bridge_not_configured(world: &mut BddWorld) {
-    assert_documents_open(world, 1);
+fn then_bridge_not_configured(_world: &mut BddWorld) {
+    expect::not_implemented("I am told the bridge target is not configured");
 }
 
 #[given("the external visualisation application is installed")]
@@ -85,14 +86,13 @@ fn when_send_to_viz_app(world: &mut BddWorld) {
 }
 
 #[then("the scene opens in the external application")]
-fn then_scene_opens_in_viz_app(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_scene_opens_in_viz_app(_world: &mut BddWorld) {
+    expect::not_implemented("the scene opens in the external application");
 }
 
 #[then("the transferred file contains both variant sets")]
-fn then_transferred_contains_variants(world: &mut BddWorld) {
-    assert_documents_open(world, 1);
+fn then_transferred_contains_variants(_world: &mut BddWorld) {
+    expect::not_implemented("the transferred file contains both variant sets");
 }
 
 #[given("a shaded model and a signed-in account")]
@@ -111,14 +111,13 @@ fn when_create_shared_view(world: &mut BddWorld) {
 }
 
 #[then("a link to an online viewable of the model is generated")]
-fn then_shared_view_link_generated(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_shared_view_link_generated(_world: &mut BddWorld) {
+    expect::not_implemented("a link to an online viewable of the model is generated");
 }
 
 #[then("I must confirm the destination before upload starts")]
-fn then_confirm_destination_before_upload(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_confirm_destination_before_upload(_world: &mut BddWorld) {
+    expect::not_implemented("I must confirm the destination before upload starts");
 }
 
 #[given("a PNG with transparency")]
@@ -127,11 +126,11 @@ fn given_png_with_alpha(world: &mut BddWorld) {
 }
 
 #[then("an image viewer window displays it")]
-fn then_image_viewer_displays(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_image_viewer_displays(_world: &mut BddWorld) {
+    expect::not_implemented("an image viewer window displays it");
 }
 
 #[then("transparent areas display a checkerboard")]
-fn then_checkerboard_displayed(world: &mut BddWorld) {
-    assert_display_state_valid(world);
+fn then_checkerboard_displayed(_world: &mut BddWorld) {
+    expect::not_implemented("transparent areas display a checkerboard");
 }

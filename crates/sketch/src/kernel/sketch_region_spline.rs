@@ -184,15 +184,6 @@ fn measure_ring_pick(ring: &[[f64; 2]]) -> Option<SketchRegionPick> {
     let ixx = (sign * ixx0 / 12.0) - area * cy * cy;
     let iyy = (sign * iyy0 / 12.0) - area * cx * cx;
     let ixy = (sign * ixy0 / 24.0) - area * cx * cy;
-    let step = (n / 64).max(1);
-    let mut coarse = Vec::new();
-    for idx in (0..n).step_by(step) {
-        coarse.push(ring[idx]);
-    }
-    let m = coarse.len();
-    let triangles = (0..m)
-        .map(|i| [[cx, cy], coarse[i], coarse[(i + 1) % m]])
-        .collect();
     Some(SketchRegionPick {
         measure: SketchRegionMeasure {
             area,
@@ -200,6 +191,5 @@ fn measure_ring_pick(ring: &[[f64; 2]]) -> Option<SketchRegionPick> {
             centroid: [cx, cy],
         },
         inertia: [ixx, iyy, ixy],
-        triangles,
     })
 }

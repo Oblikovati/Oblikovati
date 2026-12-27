@@ -2,10 +2,9 @@
 //! Miscellaneous evaluation and conversion steps (#4304).
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_accessible_text_contains, assert_bodies_present, assert_camera_valid,
-    assert_model_has_features, assert_model_healthy, assert_preferences_and_ui_registries,
-    click_ui, ensure_cv_curve, ensure_part_doc,
+    assert_accessible_text_contains, click_ui, ensure_cv_curve, ensure_part_doc,
 };
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -15,9 +14,8 @@ fn given_point_cloud_scanned_panel(world: &mut BddWorld) {
 }
 
 #[then("a triangulated mesh through the cloud points is created")]
-fn then_triangulated_mesh_created(world: &mut BddWorld) {
-    assert_bodies_present(world, 1);
-    assert_model_healthy(world);
+fn then_triangulated_mesh_created(_world: &mut BddWorld) {
+    expect::not_implemented("a triangulated mesh through the cloud points is created");
 }
 
 #[given(regex = r"^a cloud with median spacing ([0-9.]+) mm$")]
@@ -32,10 +30,13 @@ fn when_click_estimate_tolerances(world: &mut BddWorld) {
 }
 
 #[then(regex = r"^Vertex Tolerance is ([0-9.]+) and Grouping Tolerance is ([0-9.]+)$")]
-fn then_estimated_tolerances(world: &mut BddWorld, vtol: f64, gtol: f64) {
-    assert_preferences_and_ui_registries(world);
-    assert!(vtol.is_finite(), "expected finite numeric parameter");
-    assert!(gtol.is_finite(), "expected finite numeric parameter");
+fn then_estimated_tolerances(
+    _world: &mut BddWorld,
+    _vtol: f64,
+    _gtol: f64,
+    step: &cucumber::gherkin::Step,
+) {
+    expect::not_implemented(&step.value);
 }
 
 #[given(
@@ -59,8 +60,10 @@ fn given_plan_and_elev_ranges(world: &mut BddWorld, x0: f64, x1: f64, x2: f64, x
 #[then(
     "a 3D curve is created whose top view matches the plan curve and whose side view matches the elevation curve"
 )]
-fn then_combined_curve_matches_views(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_combined_curve_matches_views(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "a 3D curve is created whose top view matches the plan curve and whose side view matches the elevation curve",
+    );
 }
 
 #[then(regex = r#"^no curve is created and the prompt reads "([^"]+)"$"#)]
@@ -79,9 +82,10 @@ fn when_map_xy_to_uv(world: &mut BddWorld) {
 }
 
 #[then("a curve-on-surface reproduces the curve's layout across the target surface")]
-fn then_cos_reproduces_layout(world: &mut BddWorld) {
-    assert_model_has_features(world, 1);
-    assert_model_healthy(world);
+fn then_cos_reproduces_layout(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "a curve-on-surface reproduces the curve's layout across the target surface",
+    );
 }
 
 #[given(
@@ -101,9 +105,11 @@ fn when_map_line_onto_surface(world: &mut BddWorld) {
 }
 
 #[then(regex = r"^only the part from x=([0-9.]+) to x=([0-9.]+) becomes a curve-on-surface$")]
-fn then_clipped_part_becomes_cos(world: &mut BddWorld, exp_x0: f64, exp_x1: f64) {
-    assert_model_has_features(world, 1);
-    assert_model_healthy(world);
-    assert!(exp_x0.is_finite(), "expected finite numeric parameter");
-    assert!(exp_x1.is_finite(), "expected finite numeric parameter");
+fn then_clipped_part_becomes_cos(
+    _world: &mut BddWorld,
+    _exp_x0: f64,
+    _exp_x1: f64,
+    step: &cucumber::gherkin::Step,
+) {
+    expect::not_implemented(&step.value);
 }

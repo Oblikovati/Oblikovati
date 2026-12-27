@@ -46,7 +46,7 @@ impl NamedSolid {
             ));
         }
         let face_shape = self.resolve_face_by_wire_key(history, document, face_key)?;
-        let mut copier = checked_shape::copy_shape(face_shape, "face.calculateFacets")
+        let mut copier = checked_shape::copy_shape(&face_shape, "face.calculateFacets")
             .map_err(|cause| cause.to_string())?;
         let copied = copier.shape().map_err(|cause| cause.to_string())?.clone();
         let mesher = BRepMeshIncrementalMesh::with_shape(&copied, tolerance, false, 0.5, false)
@@ -66,21 +66,22 @@ impl NamedSolid {
         tolerance: f64,
     ) -> Result<StrokeSetResult, String> {
         let face_shape = self.resolve_face_by_wire_key(history, document, face_key)?;
-        sample_shape_strokes(face_shape, tolerance)
+        sample_shape_strokes(&face_shape, tolerance)
     }
 
-    pub(crate) fn resolve_face_by_wire_key<'a>(
-        &'a self,
-        history: &'a DocumentEditHistory,
+    /// Find a face by its wire key, with the orientation that it has in the body.
+    pub(crate) fn resolve_face_by_wire_key(
+        &self,
+        history: &DocumentEditHistory,
         document: DocumentGuid,
         face_key: &str,
-    ) -> Result<&'a Shape, String> {
+    ) -> Result<Shape, String> {
         if let Ok(bytes) = decode_hex_key(face_key)
-            && let Ok(face) = self.native_face(history, document, &bytes)
+            && let Ok(face) = self.face_as_used(history, document, &bytes)
         {
             return Ok(face);
         }
-        self.native_face(history, document, face_key.as_bytes())
+        self.face_as_used(history, document, face_key.as_bytes())
             .map_err(|_| format!("no face with key {face_key:?} on body"))
     }
 }

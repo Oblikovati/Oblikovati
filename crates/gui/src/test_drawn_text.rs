@@ -91,9 +91,19 @@ fn is_popup_list(list: &imgui::DrawList) -> bool {
         .any(|window| std::ptr::eq(window.DrawList, draw) && belongs_to_popup(window))
 }
 
+/// The commands of a small ribbon panel are over the workspace like a popup.
+fn is_temporary_panel(window: &sys::ImGuiWindow) -> bool {
+    if window.Name.is_null() {
+        return false;
+    }
+    // SAFETY: ImGui owns the null-terminated name for as long as the window exists.
+    let name = unsafe { std::ffi::CStr::from_ptr(window.Name) };
+    name.to_bytes() == b"##ribbon-temporary-panel"
+}
+
 fn belongs_to_popup(mut window: &sys::ImGuiWindow) -> bool {
     loop {
-        if window.Flags & sys::ImGuiWindowFlags_Popup as i32 != 0 {
+        if window.Flags & sys::ImGuiWindowFlags_Popup as i32 != 0 || is_temporary_panel(window) {
             return true;
         }
         if window.Flags & sys::ImGuiWindowFlags_ChildWindow as i32 == 0 {

@@ -7,7 +7,7 @@ use super::{
     line_inference::LineInference,
     tool_modify::SketchModification,
     tool_place::placement,
-    tool_recipe::{SketchToolRecipe, ToolPoint},
+    tool_recipe::{SketchToolRecipe, TANGENT_ARC, ToolPoint},
     tool_request::uses_contract,
     tool_sizes::{fillet_radius, typed_sizes},
 };
@@ -64,6 +64,9 @@ pub(crate) fn edit_sketch(
     if uses_contract(recipe.kind) {
         return Err(recipe.refused("a document that sends the contract request of this tool"));
     }
+    if let Some(arc) = continued_arc(recipe) {
+        return edit_sketch(&arc, ctx);
+    }
     let points = recipe.resolve_points(ctx.sketch, ctx.parameters)?;
     if draws_shape(recipe) {
         return draw_shape(recipe, points, ctx);
@@ -80,6 +83,20 @@ pub(crate) fn edit_sketch(
     Ok(ToolEdit {
         sizes: fillet_radius(recipe, &entities),
         entities,
+    })
+}
+
+/// A tangent arc that continues a segment of the sketch, as the tool that draws one arc.
+pub(super) fn continued_arc(recipe: &SketchToolRecipe) -> Option<SketchToolRecipe> {
+    let [start, end] = recipe.points.as_slice() else {
+        return None;
+    };
+    let end = end.strip_prefix(TANGENT_ARC)?;
+    Some(SketchToolRecipe {
+        points: vec![start.clone(), end.to_owned()],
+        construction: recipe.construction,
+        chain: recipe.chain.clone(),
+        ..SketchToolRecipe::new(SketchToolKind::TangentArc)
     })
 }
 
@@ -111,10 +128,22 @@ fn place(
         keep_on_curves(made, picked, ctx.sketch, ctx.parameters, ctx.ids)
             .map_err(SketchError::into_domain_error)?;
     }
+    if recipe.center_point {
+        mark_center_points(ctx.sketch, &placed.members)?;
+    }
     Ok(ToolEdit {
         sizes: typed_sizes(recipe, shape, &placed),
         entities: placed.members,
     })
+}
+
+fn mark_center_points(
+    sketch: &mut Sketch2D,
+    members: &[SketchEntityId],
+) -> Result<(), DomainError> {
+    let mut members = members.iter();
+    let marked = members.try_for_each(|point| sketch.set_center_point(*point, true));
+    marked.map_err(SketchError::into_domain_error)
 }
 
 /// Only a tool that draws separate lines infers relations; the other shapes have their own.
@@ -137,10 +166,9 @@ fn draw_lines(
     let shape = placement(recipe, aligned.points.clone(), ctx.parameters)?;
     let picked = (aligned.points.as_slice(), Some(inference));
     let made = place(recipe, &shape, picked, ctx)?;
-    let is_line = |id: &SketchEntityId| ctx.sketch.line(*id).is_ok();
-    let lines: Vec<_> = made.entities.iter().copied().filter(is_line).collect();
+    // One entity for each segment, thus the number of a segment is the place of its entity.
     aligned
-        .relate(ctx.sketch, &lines, ctx.parameters, ctx.ids)
+        .relate(ctx.sketch, &made.entities, ctx.parameters, ctx.ids)
         .map_err(refused)?;
     Ok(made)
 }
@@ -157,11 +185,14 @@ pub(super) fn draws_shape(recipe: &SketchToolRecipe) -> bool {
         | K::Chamfer
         | K::Stretch
         | K::Scale
+        | K::Rotate
         | K::Spline
         | K::SplineControlVertex
         | K::TangentArc
         | K::TangentCircle
-        | K::Construction => false,
+        | K::Construction
+        | K::Format
+        | K::Doctor => false,
         _ => true,
     }
 }

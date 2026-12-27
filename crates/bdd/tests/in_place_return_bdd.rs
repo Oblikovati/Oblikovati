@@ -28,7 +28,7 @@ fn black_box_nested_in_place_return_transitions_and_undo_redo() {
         .expect("launch live oblikovati desktop");
     build_nested_hierarchy(&mut world, dir.path());
 
-    let _ = wait_widget(&world, "SubAssembly:1");
+    open_component_branch(&mut world, "SubAssembly:1");
     let _ = wait_widget(&world, "LeafPart:1");
     assert_widget_absent(&world, "Return");
 
@@ -93,6 +93,17 @@ fn verify_undo_redo_return_to_top(world: &mut BddWorld) {
     assert_widget_absent(world, "Return");
 }
 
+/// The branch of a component is closed at first; its arrow is at the start of the row (#4436).
+fn open_component_branch(world: &mut BddWorld, component: &str) {
+    let row = wait_widget(world, component);
+    let [x, y, _, height] = row
+        .bounds
+        .unwrap_or_else(|| panic!("row {component:?}: expected bounds"));
+    world
+        .click_at([x.saturating_add(4), y.saturating_add(height / 2)])
+        .unwrap_or_else(|e| panic!("open the branch of {component:?}: {e}"));
+}
+
 fn open_return_targets_menu(world: &mut BddWorld) {
     if world.find_widget("Return Targets").is_err() {
         let _ = wait_widget(world, "Return");
@@ -140,7 +151,11 @@ fn wait_widget(world: &BddWorld, label: &str) -> A11yNode {
         |_| Ok(()),
         || Ok(world.find_widget(label).is_ok()),
     )
-    .unwrap_or_else(|e| panic!("timed out waiting for {label:?}: {e}"));
+    .unwrap_or_else(|e| {
+        let nodes = world.query_widgets().unwrap_or_default();
+        let shown: Vec<_> = nodes.into_iter().map(|node| node.name).collect();
+        panic!("timed out waiting for {label:?}: {e}; the window shows {shown:?}")
+    });
     world
         .find_widget(label)
         .unwrap_or_else(|e| panic!("missing {label:?} after wait: {e}"))

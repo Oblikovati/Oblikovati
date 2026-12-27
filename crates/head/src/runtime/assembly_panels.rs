@@ -2,10 +2,8 @@
 //! Declarative Assembly panel lifecycle, viewport pick routing, and commit/cancel hooks on
 //! [`DesktopRuntime`] (#4302).
 
-use super::{DesktopRuntime, assembly_panels_helpers::spec_choice};
-use oblikovati_command_core::{
-    PanelControlSpec, PanelValue, PropertyPanelSpec, SelectorKind, ToolLaunchMode,
-};
+use super::DesktopRuntime;
+use oblikovati_command_core::{PanelControlSpec, PanelValue, PropertyPanelSpec, ToolLaunchMode};
 use oblikovati_foundation::{Diagnostic, Severity};
 use oblikovati_gui::{AssemblyPanelKind, AssemblyViewportAction};
 use oblikovati_workspace::DocumentFiles;
@@ -20,7 +18,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// # use oblikovati_head::runtime::DesktopRuntime;
     /// # use oblikovati_workspace::MemoryDocumentFiles;
     /// let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
-    /// rt.open_assembly_panel(AssemblyPanelKind::Constraint, ToolLaunchMode::Create);
+    /// rt.open_assembly_panel(AssemblyPanelKind::Replace, ToolLaunchMode::Create);
     /// ```
     pub fn open_assembly_panel(&mut self, kind: AssemblyPanelKind, mode: ToolLaunchMode) {
         self.dismiss_all_domain_panels(true);
@@ -142,10 +140,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         field_id: &str,
         value: &PanelValue,
     ) -> bool {
-        let Some(kind) = self.assembly_viewport.active_panel() else {
-            return false;
-        };
-        if self.workspace.repl().active_tool().is_some() {
+        let is_open = self.assembly_viewport.active_panel().is_some();
+        if !is_open || self.workspace.repl().active_tool().is_some() {
             return false;
         }
         let panel = self.shell.property_panel_mut();
@@ -153,7 +149,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.report_sliceless_assembly_field_error(field_id, value);
             return true;
         }
-        self.refresh_sliceless_assembly_spec(kind, field_id, value);
+        self.refresh_sliceless_assembly_spec();
         true
     }
 
@@ -186,48 +182,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         )
     }
 
-    /// A constraint type that connects edges cannot keep selected faces, and the other way around.
-    fn drop_geometry_of_another_kind(&mut self) {
-        let spec = self.shell.property_panel().active_spec();
-        let kind = spec.map(|spec| spec_choice(spec, "type", "Mate"));
-        let kind = AssemblyPanelKind::constraint_geometry(&kind.unwrap_or_default());
-        let unwanted = match kind {
-            SelectorKind::Edge => "/face:",
-            _ => "/edge:",
-        };
-        let mut is_changed = false;
-        for field in ["first_ref", "second_ref"] {
-            let items = self.assembly_viewport.items(field);
-            if items.iter().any(|item| item.contains(unwanted)) {
-                self.assembly_viewport.set_items(field, Vec::new());
-                let none = PanelValue::Selection(Vec::new());
-                self.shell.property_panel_mut().edit_field(field, none);
-                is_changed = true;
-            }
-        }
-        if is_changed {
-            // The next click goes to the first field that is empty now.
-            self.shell.property_panel_mut().set_active_selector(None);
-        }
-    }
-
-    fn refresh_sliceless_assembly_spec(
-        &mut self,
-        kind: AssemblyPanelKind,
-        field_id: &str,
-        value: &PanelValue,
-    ) {
+    fn refresh_sliceless_assembly_spec(&mut self) {
         let Some(mut spec) = self.shell.property_panel().active_spec().cloned() else {
             return;
         };
         spec.diagnostics.clear();
-        if kind == AssemblyPanelKind::Constraint && field_id == "type" {
-            sync_constraint_type(&mut spec, value);
-        }
         self.shell.update_property_panel(spec);
-        if kind == AssemblyPanelKind::Constraint {
-            self.drop_geometry_of_another_kind();
-        }
     }
 }
 
@@ -235,19 +195,8 @@ fn panel_field_ids(spec: &PropertyPanelSpec) -> Vec<&str> {
     spec.sections
         .iter()
         .flat_map(|s| s.controls.iter())
-        .map(control_id)
+        .map(PanelControlSpec::id)
         .collect()
-}
-
-fn control_id(control: &PanelControlSpec) -> &str {
-    match control {
-        PanelControlSpec::Selector { id, .. }
-        | PanelControlSpec::QuantityInput { id, .. }
-        | PanelControlSpec::EnumChoice { id, .. }
-        | PanelControlSpec::Toggle { id, .. }
-        | PanelControlSpec::TextInput { id, .. }
-        | PanelControlSpec::CustomView { id, .. } => id,
-    }
 }
 
 fn find_panel_control<'a>(
@@ -257,7 +206,7 @@ fn find_panel_control<'a>(
     spec.sections
         .iter()
         .flat_map(|s| s.controls.iter())
-        .find(|c| control_id(c) == field_id)
+        .find(|c| c.id() == field_id)
 }
 
 fn expected_value_kind(control: &PanelControlSpec) -> &'static str {
@@ -267,43 +216,9 @@ fn expected_value_kind(control: &PanelControlSpec) -> &'static str {
         PanelControlSpec::EnumChoice { .. } => "PanelValue::Choice",
         PanelControlSpec::Toggle { .. } => "PanelValue::Toggle",
         PanelControlSpec::TextInput { .. } => "PanelValue::Text",
-        PanelControlSpec::CustomView { .. } => {
-            "no PanelValue (custom view is not directly editable)"
-        }
-    }
-}
-
-fn sync_constraint_type(spec: &mut PropertyPanelSpec, value: &PanelValue) {
-    let PanelValue::Choice(choice) = value else {
-        return;
-    };
-    for control in spec.sections.iter_mut().flat_map(|s| s.controls.iter_mut()) {
-        match control {
-            PanelControlSpec::QuantityInput { id, .. } if id == "offset" => {
-                update_constraint_offset_control(control, choice);
-            }
-            PanelControlSpec::Selector { kind, .. } => {
-                *kind = AssemblyPanelKind::constraint_geometry(choice);
-            }
-            _ => {}
-        }
-    }
-}
-
-fn update_constraint_offset_control(control: &mut PanelControlSpec, constraint_type: &str) {
-    if let PanelControlSpec::QuantityInput {
-        label,
-        dimension,
-        expression,
-        ..
-    } = control
-    {
-        let (name, target, default_expr) =
-            AssemblyPanelKind::constraint_offset_defaults(constraint_type);
-        *label = name.into();
-        if *dimension != target {
-            *dimension = target;
-            *expression = default_expr.into();
-        }
+        PanelControlSpec::Button { .. } => "PanelValue::Toggle",
+        PanelControlSpec::CustomView { .. }
+        | PanelControlSpec::Note { .. }
+        | PanelControlSpec::Table { .. } => "no PanelValue (only its parts are editable)",
     }
 }

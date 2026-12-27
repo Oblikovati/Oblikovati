@@ -376,11 +376,25 @@ def verify_inputs(
 
 def read_default_inventory(root: Path, checkout: Path, revision: str) -> str:
     """Run the standard ledger generator; example: read_default_inventory(root, checkout, revision)."""
-    tool = os.environ.get("OBK_SCENARIO_LEDGER_TOOL")
-    command = ([tool] if tool else ["cargo", "xtask"]) + [
-        "scenario-ledger", str(checkout.resolve()), revision,
-    ]
+    command = scenario_tool() + ["scenario-ledger", str(checkout.resolve()), revision]
     return read_inventory_command(root, command)
+
+
+def scenario_tool() -> list[str]:
+    """Name the program that reads the scenarios; for example, scenario_tool() + ["scenarios", path]."""
+    tool = os.environ.get("OBK_SCENARIO_LEDGER_TOOL")
+    return [tool] if tool else ["cargo", "xtask"]
+
+
+def read_missing_checks(
+    root: Path, checkout: Path, read: Callable[[Path, list[str]], str] | None = None
+) -> dict[str, object]:
+    """Count scenarios without a check per area (#4405); example: read_missing_checks(root, checkout)."""
+    command = scenario_tool() + ["scenario-checks", str(checkout.resolve())]
+    text = (read or read_inventory_command)(root, command)
+    checks = require_object(json.loads(text), "scenario checks")
+    require_object(checks.get("areas"), "scenario checks areas")
+    return checks
 
 
 def read_inventory_command(root: Path, command: list[str]) -> str:

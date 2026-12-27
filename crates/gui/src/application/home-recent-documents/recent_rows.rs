@@ -5,6 +5,7 @@ use super::{GuiRecentAction, GuiRecentDocument, HomeWorkspace};
 use crate::GuiShellAction;
 use crate::accessible_controls::AccessibleControls;
 use crate::application::workspace_layout::browser_view::match_start;
+use crate::declarative::accessible_values::name_hidden_caption;
 use imgui::Ui;
 
 #[path = "recent_cell_text.rs"]
@@ -67,11 +68,11 @@ impl HomeWorkspace {
         if self.checks.paths.is_empty() {
             return;
         }
-        if ui.button("Open Selected") {
+        if ui.push_button("Open Selected") {
             self.open_selected(actions);
         }
         ui.same_line();
-        if ui.button("Remove Selected") {
+        if ui.push_button("Remove Selected") {
             self.remove_selected(actions);
         }
     }
@@ -114,9 +115,11 @@ impl HomeWorkspace {
         let state = self.checks.header(rows);
         let mut all = state == HeaderCheck::All;
         let disabled = ui.begin_disabled(rows.is_empty());
+        let name = name_hidden_caption("Select all recent documents");
         if checkbox(ui, "##recent-all", &mut all, state == HeaderCheck::Partial) {
             self.checks.toggle_header(rows);
         }
+        drop(name);
         drop(disabled);
         self.header_cell(ui, SortField::Name, CHECK_COLUMN + KIND_COLUMN, layout);
         let mut x = CHECK_COLUMN + KIND_COLUMN + layout.width(SortField::Name);
@@ -151,7 +154,7 @@ impl HomeWorkspace {
             },
         );
         let _weight = crate::ui_scale::ui_medium_font(ui);
-        if ui.button(format!("{shown}###header-{}", column.label())) {
+        if ui.push_button(format!("{shown}###header-{}", column.label())) {
             self.sort.choose(column);
         }
         reveal_full_cell(ui, &label, &shown);
@@ -170,9 +173,11 @@ impl HomeWorkspace {
             accent_row(ui, ui.frame_height(), ui.content_region_avail()[0]);
         }
         let mut box_state = checked;
+        let name = name_hidden_caption(&format!("Select {}", row.name));
         if checkbox(ui, &format!("##check-{}", row.path), &mut box_state, false) {
             self.checks.set(&row.path, box_state);
         }
+        drop(name);
         ui.same_line_with_pos(CHECK_COLUMN);
         let glyph = crate::icons::document_glyph(row.kind);
         let texture = imgui::TextureId::new(icons.key(glyph, crate::icons::IconSize::Small).raw());
@@ -223,7 +228,7 @@ impl HomeWorkspace {
         let _bg = ui.push_style_color(imgui::StyleColor::Button, [0.; 4]);
         let _bw = ui.push_style_var(imgui::StyleVar::FrameBorderSize(0.));
         let _weight = crate::ui_scale::ui_medium_font(ui);
-        if ui.button(format!("{shown}###open-{}", row.path)) {
+        if ui.push_button(format!("{shown}###open-{}", row.path)) {
             actions.push(open_action(&row.path));
         }
         reveal_full_cell(ui, &row.name, &shown);
@@ -279,11 +284,11 @@ impl HomeWorkspace {
     }
     fn row_menu(&mut self, ui: &Ui, row: &GuiRecentDocument, actions: &mut Vec<GuiShellAction>) {
         let identity = format!("##actions-{}", row.path);
-        if ui.button(format!("...##actions-button-{}", row.path)) {
+        if ui.push_button(format!("...##actions-button-{}", row.path)) {
             ui.open_popup(&identity);
             self.menu_row = Some(row.path.clone());
         }
-        let Some(_menu) = ui.begin_popup(&identity) else {
+        let Some(_menu) = ui.popup_menu(&identity) else {
             if self.menu_row.as_deref() == Some(&row.path) {
                 self.menu_row = None;
             }
@@ -309,7 +314,7 @@ impl HomeWorkspace {
         };
         ui.menu_row_config(label).enabled(false).build();
         if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
-            ui.tooltip_text(NOT_AVAILABLE);
+            ui.tip_text(NOT_AVAILABLE);
         }
     }
     fn single_row_items(
@@ -331,7 +336,7 @@ impl HomeWorkspace {
         for label in ["Open Containing Folder", "Explore Containing Folder"] {
             ui.menu_row_config(label).enabled(false).build();
             if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
-                ui.tooltip_text(NOT_AVAILABLE);
+                ui.tip_text(NOT_AVAILABLE);
             }
         }
         if ui.menu_row("Document Properties") {
@@ -432,7 +437,7 @@ fn recent_cards_wrap_at_the_available_width() {
 
 fn pin_control(ui: &Ui, row: &GuiRecentDocument, actions: &mut Vec<GuiShellAction>) {
     let label = if row.pinned { "Unpin" } else { "Pin" };
-    if ui.button(format!("{label}###pin-{}", row.path)) {
+    if ui.push_button(format!("{label}###pin-{}", row.path)) {
         actions.push(GuiShellAction::Recent(GuiRecentAction::SetPinned {
             path: row.path.clone(),
             pinned: !row.pinned,

@@ -4,7 +4,10 @@
 //! A read of the window picture is slow, so only a frame that needs the picture reads it (#4032).
 
 use super::{DesktopRuntime, NativeDocumentFiles};
-use oblikovati_viewport::{Viewport, ViewportEvent};
+use oblikovati_viewport::Viewport;
+// Only the X11 and Wayland windows read the picture after an event.
+#[cfg(target_os = "linux")]
+use oblikovati_viewport::ViewportEvent;
 
 /// Present the submitted frame. `false` says that the window changed its size.
 ///

@@ -4,14 +4,21 @@
 //! An edit makes the feature again at its place in the history, through the same request as a new
 //! feature. So a panel has one meaning for each of its fields (#4308).
 use super::{
-    PartFeatureKind, PartFeatureSlice, spec::InitialPanelValues, spec_for, wire_helpers::wire_err,
+    PartFeatureKind, PartFeatureSlice, body_name,
+    field::FieldBlueprint,
+    linked_args::{adopt_parameters, remove_parameters},
+    list_field::change_sizes,
+    spec::InitialPanelValues,
+    spec_for,
+    wire_helpers::wire_err,
 };
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
     feature::{FeatureId, part::PartFeatureDefinition},
 };
-use oblikovati_foundation::DomainError;
+use oblikovati_command_core::PanelValue;
+use oblikovati_foundation::{Dimension, DomainError, Quantity, UnitsOfMeasure};
 
 /// The relative difference that a unit conversion of twelve digits can make.
 const SAME_NUMBER: f64 = 1e-10; // tol:display digits of a panel value
@@ -39,18 +46,24 @@ impl PartFeatureSlice {
         values: &InitialPanelValues,
     ) -> Result<bool, DomainError> {
         let (slice, shown) = shown_values(doc, id)?;
-        let merged = with_shown(&shown, values);
+        let command = spec_for(slice.kind()).meta.command_id;
+        let named = with_shown(&shown, values);
+        let mut merged = named.clone();
+        merged.remove(body_name::FIELD);
         if merged == shown {
-            return Ok(false);
+            return body_name::store(doc, eval, (command, id), &named);
         }
         slice.require_complete(doc, eval, id, &shown)?;
-        let changed = slice.rebuild(doc, eval, id, &merged)?;
+        let (copy, changed) = slice.rebuild(doc, eval, id, &merged)?;
         let before = definition(doc, id)?.clone();
+        let added = adopt_parameters(doc, &copy, &changed)?;
         doc.replace_feature(id, changed)?;
         if let Err(cause) = require_result(doc, eval, id) {
             doc.replace_feature(id, before)?;
+            remove_parameters(doc, &added)?;
             return Err(cause);
         }
+        body_name::store(doc, eval, (command, id), &named)?;
         Ok(true)
     }
 
@@ -67,6 +80,7 @@ impl PartFeatureSlice {
         let expected = "a feature whose inputs are all in its panel; use the API for this one";
         let again = self.rebuild(doc, eval, id, shown);
         let again = again.map_err(|cause| wire_err(&subject, format!("{expected} ({cause})")))?;
+        let (_, again) = again;
         let current = definition(doc, id)?;
         match same_definition(current, &again) {
             true => Ok(()),
@@ -74,20 +88,21 @@ impl PartFeatureSlice {
         }
     }
 
-    /// Make the feature again in a copy of the part that stops before it.
-    fn rebuild(
+    /// Make the feature again in a copy of the part that stops before it, and give both.
+    pub(super) fn rebuild(
         &self,
         doc: &PartDocument,
         eval: &mut PartEvaluationService,
         id: FeatureId,
         values: &InitialPanelValues,
-    ) -> Result<PartFeatureDefinition, DomainError> {
+    ) -> Result<(PartDocument, PartFeatureDefinition), DomainError> {
         let mut before = part_before(doc, id)?;
         self.create_from_panel(&mut before, eval, values)?;
         let mut made = before.features().features().iter();
         let made = made.find(|feature| doc.features().get(feature.id()).is_err());
         let made = made.ok_or_else(|| wire_err("panel edit", "a request that makes a feature"))?;
-        Ok(made.definition().clone())
+        let definition = made.definition().clone();
+        Ok((before, definition))
     }
 }
 
@@ -113,8 +128,38 @@ pub(crate) fn shown_values(
             "a feature with a panel",
         )
     })?;
-    let shown = (spec_for(kind).hydrate_edit)(definition, doc);
+    let mut shown = (spec_for(kind).hydrate_edit)(definition, doc);
+    use_document_lengths(kind, &mut shown, doc.parameters().units());
     Ok((PartFeatureSlice::new(kind), shown))
+}
+
+/// The features keep their lengths in centimeters. The user reads them in the unit of the part, as
+/// the panel of a new feature shows them.
+fn use_document_lengths(
+    kind: PartFeatureKind,
+    shown: &mut InitialPanelValues,
+    units: &UnitsOfMeasure,
+) {
+    let in_document_unit = |text: &str| {
+        let length = text.strip_suffix(" cm")?.parse().ok()?;
+        let length = Quantity::new(length, Dimension::Length);
+        units.format_precise(length).ok()
+    };
+    for value in shown.values_mut() {
+        if let PanelValue::Expression(text) = value {
+            *text = in_document_unit(text).unwrap_or_else(|| text.clone());
+        }
+    }
+    let fields = spec_for(kind).sections.iter().flat_map(|it| it.fields);
+    for field in fields {
+        let is_list = matches!(
+            field,
+            FieldBlueprint::Rows { .. } | FieldBlueprint::Steps { .. }
+        );
+        if let Some(value) = shown.get_mut(field.id()).filter(|_| is_list) {
+            change_sizes(value, &in_document_unit);
+        }
+    }
 }
 
 fn definition(doc: &PartDocument, id: FeatureId) -> Result<&PartFeatureDefinition, DomainError> {

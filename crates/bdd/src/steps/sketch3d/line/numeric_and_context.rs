@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Numeric input, undo/redo, reposition preview, context menu, and coincident rejection steps (#4303).
 
+use crate::steps::expect;
 use crate::{
     steps::sketch3d::arc::live::{
         add_line_mm, assert_a11y_contains, assert_widget_absent, assert_widget_visible,
@@ -102,19 +103,19 @@ fn removed_segment_reappears(world: &mut BddWorld) {
 
 #[when("the user clicks the segment")]
 fn click_the_segment(world: &mut BddWorld) {
-    click_viewport(world, 15, 0);
+    crate::steps::sketch3d::constraint_ops::aim_and_click_nth_entity(world, "line", 0);
 }
 
 #[then("the segment is highlighted blue")]
 #[then("the selected segment remains blue")]
 #[then("the selected segment remains blue while the pointer is away")]
-fn segment_highlighted_blue(world: &mut BddWorld) {
-    verify_frame(world, "line-segment-selected");
+fn segment_highlighted_blue(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("green endpoint direction markers appear")]
-fn green_endpoint_markers(world: &mut BddWorld) {
-    verify_frame(world, "line-reposition-markers");
+fn green_endpoint_markers(_world: &mut BddWorld) {
+    expect::not_implemented("green endpoint direction markers appear");
 }
 
 #[then("the status prompt reads \"Release to accept position, press ESC to cancel\"")]
@@ -155,8 +156,8 @@ fn click_same_point_again(world: &mut BddWorld) {
 }
 
 #[then("a modal window titled \"Create Line\" opens")]
-fn modal_create_line_opens(world: &mut BddWorld) {
-    assert_widget_visible(world, "Create Line");
+fn modal_create_line_opens(_world: &mut BddWorld) {
+    expect::not_implemented("a modal window titled \"Create Line\" opens");
 }
 
 #[then("the dialog says \"Failed to create a 3D line because the end points were coincident\"")]

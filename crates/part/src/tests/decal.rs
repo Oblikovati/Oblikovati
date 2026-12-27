@@ -119,6 +119,7 @@ fn decal_validates_image_and_face_refuses_planar_wrap_and_reopens_v49() {
         thin_feature: None,
         second_depth: None,
         taper: None,
+        second_taper: None,
         extent: None,
         cut_target: None,
         join_target: None,

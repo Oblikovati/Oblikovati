@@ -39,6 +39,7 @@ pub mod rectangular_pattern;
 pub mod repair_bodies;
 pub mod replace_face;
 mod replay;
+pub(crate) mod rigid_point;
 pub mod ruled_surface;
 pub mod sculpt;
 pub mod shell;

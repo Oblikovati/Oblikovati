@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Lay out stacked fraction boxes with Martensite's measured analytic glyphs.
-use super::{AlignX, AlignY, native_string, sketch_font};
+use super::{AlignX, line_plan, sketch_font};
 use martensite_tkbrep::{
     brep::BRepBuilder,
     topods::{Compound, Shape},
@@ -115,9 +115,10 @@ impl FractionDrawing<'_> {
     fn measure(&self, row: &[Run<'_>]) -> Result<Vec<Measured>, String> {
         row.iter()
             .map(|run| match run {
-                Run::Text(text) => plan(self.font, text).map(Measured::Literal),
+                Run::Text(text) => line_plan(self.font, text).map(Measured::Literal),
                 Run::Fraction(top, bottom) => {
-                    let (top, bottom) = (plan(self.small, top)?, plan(self.small, bottom)?);
+                    let (top, bottom) =
+                        (line_plan(self.small, top)?, line_plan(self.small, bottom)?);
                     let width = top.width().max(bottom.width()) + 2. * self.horizontal_padding;
                     Ok(Measured::Fraction { top, bottom, width })
                 }
@@ -199,11 +200,6 @@ impl FractionDrawing<'_> {
             .add(geometry, &shape)
             .map_err(|error| error.to_string())
     }
-}
-
-fn plan(font: &Font, content: &str) -> Result<Plan, String> {
-    font.plan_text(&native_string(content)?, AlignX::Left, AlignY::Topfirstline)
-        .ok_or_else(|| format!("fraction layout for {content:?}: expected a native text plan"))
 }
 
 fn fraction_bar(x: f64, y: f64, width: f64, thickness: f64) -> Result<Shape, String> {

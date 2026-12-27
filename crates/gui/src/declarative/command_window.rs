@@ -25,7 +25,11 @@ pub struct DeclarativeCommandWindow {
     pub(super) autocomplete_for: String,
     pub(super) focus_input_next: bool,
     pub(super) cursor_to_end: bool,
+    /// The text started with a key in the viewport, not with a click into the command line.
+    pub(super) from_viewport: bool,
     pub(super) had_keyboard: bool,
+    /// The input had the keyboard in the last frame. The input widget drops it on Escape.
+    pub(super) keyboard_before: bool,
     pub(super) last_scrollback_len: usize,
 }
 
@@ -42,7 +46,9 @@ impl Default for DeclarativeCommandWindow {
             autocomplete_for: String::new(),
             focus_input_next: false,
             cursor_to_end: false,
+            from_viewport: false,
             had_keyboard: false,
+            keyboard_before: false,
             last_scrollback_len: 0,
         }
     }
@@ -94,6 +100,23 @@ impl DeclarativeCommandWindow {
         &self.input
     }
 
+    /// The text that the user types into the command line now; the status bar shows it also.
+    /// Text that stays there after the user went to a different window is no input.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::RouteDecision;
+    /// use oblikovati_gui::DeclarativeCommandWindow;
+    /// let mut cmd = DeclarativeCommandWindow::default();
+    /// assert_eq!(cmd.typed_alias(), None);
+    /// cmd.apply_route_decision(&RouteDecision::BeginCommandTyping { seed: Some('8') });
+    /// assert_eq!(cmd.typed_alias(), Some("8"));
+    /// ```
+    pub fn typed_alias(&self) -> Option<&str> {
+        let is_typing = self.had_keyboard || self.focus_input_next;
+        Some(self.input.as_str()).filter(|text| is_typing && !text.is_empty())
+    }
+
     /// Replace the command input buffer text.
     ///
     /// # Example
@@ -105,6 +128,7 @@ impl DeclarativeCommandWindow {
     /// ```
     pub fn set_input(&mut self, value: impl Into<String>) {
         self.input = value.into();
+        self.from_viewport = false;
     }
 
     /// Return whether the command input held keyboard focus on the last frame.
@@ -176,6 +200,7 @@ impl DeclarativeCommandWindow {
             return false;
         };
         self.open.set_open(true);
+        self.from_viewport = self.input.is_empty();
         if let Some(ch) = seed {
             self.input.push(*ch);
             self.cursor_to_end = true;
@@ -264,7 +289,8 @@ impl DeclarativeCommandWindow {
     }
 
     /// Handle `Escape`: clear pending input first, otherwise emit [`DeclarativeGuiEvent::EscapeCommandLine`]
-    /// and restore focus to the Command Window.
+    /// and restore focus to the Command Window. For text that a key in the viewport started, one
+    /// `Escape` does both, and the viewport has the keys again.
     ///
     /// # Example
     /// ```
@@ -275,14 +301,14 @@ impl DeclarativeCommandWindow {
     /// assert_eq!(events, [DeclarativeGuiEvent::EscapeCommandLine]);
     /// ```
     pub fn handle_escape(&mut self, events: &mut Vec<DeclarativeGuiEvent>) {
-        if !self.input.is_empty() {
-            self.input.clear();
-            self.clear_autocomplete();
-            self.history_cursor = None;
-        } else {
+        let from_viewport = std::mem::take(&mut self.from_viewport);
+        if from_viewport || self.input.is_empty() {
             events.push(DeclarativeGuiEvent::EscapeCommandLine);
         }
-        self.focus_input_next = true;
+        self.input.clear();
+        self.clear_autocomplete();
+        self.history_cursor = None;
+        self.focus_input_next = !from_viewport;
     }
 
     /// Submit the current input buffer and emit [`DeclarativeGuiEvent::SubmitCommandLine`].
@@ -298,6 +324,7 @@ impl DeclarativeCommandWindow {
     /// ```
     pub fn submit_current(&mut self, events: &mut Vec<DeclarativeGuiEvent>) {
         let line = std::mem::take(&mut self.input);
+        self.from_viewport = false;
         self.clear_autocomplete();
         self.history_cursor = None;
         self.focus_input_next = true;

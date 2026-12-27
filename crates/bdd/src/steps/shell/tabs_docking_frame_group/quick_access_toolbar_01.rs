@@ -2,6 +2,7 @@
 //! Quick Access Toolbar black-box Cucumber steps (part 1 of 4) (#4307).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -38,12 +39,8 @@ fn when_material_browser_open_browser(world: &mut BddWorld) {
 }
 
 #[then("the Material Browser window opens over the part workspace")]
-fn then_material_browser_browser_open(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Material Browser", "Part", "Window"],
-        "then_material_browser_browser_open",
-    );
+fn then_material_browser_browser_open(_world: &mut BddWorld) {
+    expect::not_implemented("the Material Browser window opens over the part workspace");
 }
 
 #[when("the user closes the Material Browser window")]
@@ -51,54 +48,52 @@ fn when_material_browser_close_browser(world: &mut BddWorld) {
     ops::click_control(world, "Material Browser");
 }
 
-#[then("the Tools ribbon and active part remain visible")]
-fn then_material_browser_tools_and_part(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Part"], "then_material_browser_tools_and_part");
-}
-
 #[then(
     "the menu lists New, Open, Save, Undo, Redo, Home, Projects, Update, Select, Refine Appearance, Material Browser, Materials, Appearance Browser, Appearance Override, Adjust, Clear, Parameters, Design Doctor, Print, iProperties, Return, and Measure"
 )]
-fn then_menu_choices_lists_current_choices(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Appearance Browser", "Material Browser", "Home", "Open"],
-        "then_menu_choices_lists_current_choices",
+fn then_menu_choices_lists_current_choices(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the menu lists New, Open, Save, Undo, Redo, Home, Projects, Update, Select, Refine Appearance, Material Browser, Materials, Appearance Browser, Appearance Override, Adjust, Clear, Parameters, Design Doctor, Print, iProperties, Return, and Measure",
     );
 }
 
 #[then("each listed command displays its current checked or unchecked state")]
-fn then_menu_choices_capture_current_choices(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["each", "listed", "command"],
-        "then_menu_choices_capture_current_choices",
-    );
+fn then_menu_choices_capture_current_choices(_world: &mut BddWorld) {
+    expect::not_implemented("each listed command displays its current checked or unchecked state");
 }
 
 #[then(
     "Projects, Update, Select, Refine Appearance, Material Browser, Materials, Appearance Browser, Appearance Override, Adjust, Clear, Parameters, and Design Doctor are checked"
 )]
 fn then_menu_choices_common_choices_checked(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
+    expect::widget_checked(
         world,
-        &["Appearance Browser", "Material Browser"],
-        "then_menu_choices_common_choices_checked",
+        &[
+            "Projects",
+            "Update",
+            "Select",
+            "Refine Appearance",
+            "Material Browser",
+            "Materials",
+            "Appearance Browser",
+            "Appearance Override",
+            "Adjust",
+            "Clear",
+            "Parameters",
+            "Design Doctor",
+        ],
+        true,
     );
 }
 
 #[then("Print, iProperties, Return, and Measure are unchecked")]
-fn then_menu_choices_optional_choices_unchecked(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Print"],
-        "then_menu_choices_optional_choices_unchecked",
-    );
+fn then_menu_choices_optional_choices_unchecked(_world: &mut BddWorld) {
+    expect::not_implemented("Print, iProperties, Return, and Measure are unchecked");
 }
 
 #[then("the menu offers Show Below the Ribbon")]
 fn then_menu_choices_below_offered(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Menu"], "then_menu_choices_below_offered");
+    expect::text_shown(world, &["Show Below the Ribbon"]);
 }
 
 #[then("the customization menu closes")]
@@ -157,13 +152,13 @@ fn when_redo_inspect_toolbar(world: &mut BddWorld) {
 }
 
 #[then("Redo remains visible but disabled")]
-fn then_redo_redo_is_disabled(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Redo"], "then_redo_redo_is_disabled");
+fn then_redo_redo_is_disabled(_world: &mut BddWorld) {
+    expect::not_implemented("Redo remains visible but disabled");
 }
 
 #[then("the active part remains open")]
 fn then_redo_active_part_remains(world: &mut BddWorld) {
-    ops::assert_active_doc_open(world, "then_redo_active_part_remains");
+    expect::active_document(world, "part");
 }
 
 #[given("the quick access toolbar is above the ribbon")]
@@ -208,7 +203,7 @@ fn when_steps_open_menu_6(world: &mut BddWorld) {
 
 #[then("Print is unchecked")]
 fn then_steps_print_unchecked(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Print"], "then_steps_print_unchecked");
+    expect::widget_checked(world, &["Print"], false);
 }
 
 #[given("New, Open, Save, Undo, Redo and Home are present on the toolbar")]

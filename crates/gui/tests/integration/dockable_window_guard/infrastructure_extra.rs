@@ -14,5 +14,99 @@ pub(super) const INFRASTRUCTURE_EXTRA: &[(&str, &str)] = &[
     // Compact non-modal viewport display overlay bar for surfacing HUD toggles (#4248, #4260).
     // Embedded declarative Customize dialog hosted inside GuiFrameEngine (#4326).
     ("declarative/engine_host.rs", "Customize Commands"),
-    // Consolidated shared transient modal helpers.
+    // The open drawing sheet fills the view, or a window of the desktop that has only the sheet.
+    (
+        "application/document-creation/workspaces.rs",
+        "SHEET_WINDOW",
+    ),
+    ("declarative/detached_drawing.rs", "##detached-drawing"),
+    // Cards and notices at a fixed place of the view, without a title bar (#4389, #4411).
+    ("declarative/viewport_legends.rs", "<dynamic>"),
+    ("declarative/addin_panels/mini_toolbar.rs", "<dynamic>"),
+    ("declarative/addin_panels/notices.rs", "name"),
+    // An add-in pane is a fixed tab of the browser column; the add-in closes it, not the user.
+    ("declarative/addin_panels/browser_pane.rs", "<unknown>"),
+    // The modal dialog of an add-in; the second call closes the one before it.
+    ("declarative/addin_panels/front_modal.rs", "modal:<unknown>"),
+    ("declarative/addin_panels/front_modal.rs", "modal:old"),
+    // The list of items below the pointer closes after one choice.
+    ("declarative/select_other.rs", "WINDOW"),
+    // The question about unapplied changes and the picture chooser wait for one answer (#4429).
+    (
+        "declarative/operation_dialogs/appearance/picture_chooser.rs",
+        "modal:WINDOW",
+    ),
+    (
+        "declarative/operation_dialogs/appearance/question.rs",
+        "modal:QUESTION",
+    ),
+    // Questions, warnings, and choosers of the assembly wait for one answer (#4433).
+    (
+        "declarative/operation_dialogs/component_creation/location_chooser.rs",
+        "modal:WINDOW",
+    ),
+    (
+        "declarative/operation_dialogs/component_creation/mod.rs",
+        "modal:NAME_MESSAGE",
+    ),
+    (
+        "declarative/operation_dialogs/component_creation/template_browser.rs",
+        "modal:WINDOW",
+    ),
+    (
+        "declarative/operation_dialogs/place_component.rs",
+        "modal:WINDOW",
+    ),
+    // A message that the user confirms before the work goes on.
+    (
+        "declarative/operation_dialogs/sheet_notice.rs",
+        "modal:title",
+    ),
+    (
+        "declarative/operation_dialogs/suppression_notice.rs",
+        "modal:TITLE",
+    ),
+    (
+        "declarative/operation_dialogs/relationship_window/conflict.rs",
+        "WARNING",
+    ),
+    (
+        "declarative/operation_dialogs/relationship_window/joint.rs",
+        "QUESTION",
+    ),
+    // The dialogs of the Bill of Materials and of the Table Editor wait for OK or Cancel.
+    (
+        "declarative/operation_dialogs/modal_frame.rs",
+        "modal:self.title",
+    ),
+    // This one opens no dialog: it closes the dialog that the host took back.
+    (
+        "declarative/operation_dialogs/modal_frame.rs",
+        "modal:title",
+    ),
+    // Edit Dimension and Modify Joint are one small prompt for the values of one relationship.
+    (
+        "declarative/operation_dialogs/motion_windows/mod.rs",
+        "title",
+    ),
+    // The question of Dimension Properties about changes that the user did not apply.
+    (
+        "declarative/operation_dialogs/dimension_properties/mod.rs",
+        "modal:CHANGE",
+    ),
+    // The frame of one document in Arrange and Tile, not a tool (#4422).
+    ("declarative/window_tiles/mod.rs", "name"),
+    // Curvature Settings, the question of Simplify, and the name of a new style need an answer.
+    (
+        "declarative/operation_dialogs/curvature_settings.rs",
+        "modal:TITLE",
+    ),
+    (
+        "declarative/operation_dialogs/simplify_window/mod.rs",
+        "modal:Simplify",
+    ),
+    (
+        "declarative/operation_dialogs/style_editor.rs",
+        "modal:NEW_STYLE",
+    ),
 ];

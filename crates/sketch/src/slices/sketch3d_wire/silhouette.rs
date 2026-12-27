@@ -3,25 +3,22 @@
 
 use super::{
     host_context::{
-        SpatialBodyInput, SpatialHostContext, SpatialIncludeKind, resolve_include_ref,
-        resolve_plane_frame,
+        OutlinePart, SpatialBodyInput, SpatialHostGeometry, SpatialIncludeKind,
+        resolve_include_ref, resolve_plane_frame,
     },
     *,
 };
 use crate::{
-    spatial_sketch::{
-        SpatialSketchRecipe, SpatialSketchSilhouetteCurve, compute_silhouette_segments,
-    },
+    spatial_sketch::{SpatialSilhouetteArc, SpatialSketchRecipe, SpatialSketchSilhouetteCurve},
     tolerances::DIRECTION_TOL,
 };
 
 use oblikovati_foundation::FaceKey;
-use std::collections::BTreeSet;
 
 pub(super) fn add_silhouette_curve(
     sketches: &mut DocumentSketches,
     ids: &mut RecipeIdAllocator,
-    host: &SpatialHostContext,
+    host: &SpatialHostGeometry,
     request: AddSketch3DSurfaceCurveArgs,
 ) -> Result<(SpatialSketchRecipe, u64, String), Error> {
     let mut recipe = spatial_at(sketches, request.sketch_index)?.recipe();
@@ -29,15 +26,15 @@ pub(super) fn add_silhouette_curve(
     let bodies = select_silhouette_bodies(host, request.face_refs.as_deref().unwrap_or(&[]))?;
     let computed = compute_body_silhouettes(&bodies, view_dir)?;
     let mut last_id = SketchEntityId(0);
-    for (body_name, segments) in computed {
-        last_id = push_silhouette_curve(&mut recipe, ids, body_name, view_dir, segments)?;
+    for (body_name, outline) in computed {
+        last_id = push_silhouette_curve(&mut recipe, ids, body_name, view_dir, outline)?;
     }
     Ok((recipe, last_id.0, request.kind))
 }
 
 fn resolve_silhouette_view_dir(
     request: &AddSketch3DSurfaceCurveArgs,
-    host: &SpatialHostContext,
+    host: &SpatialHostGeometry,
     recipe: &SpatialSketchRecipe,
 ) -> Result<[f64; 3], Error> {
     if let Some(raw) = request.view_dir.as_deref() {
@@ -66,7 +63,7 @@ fn parse_view_dir(raw: &[f64]) -> Result<[f64; 3], Error> {
 pub(super) fn resolve_project_along_vector(
     request: &AddSketch3DSurfaceCurveArgs,
     fallback_normal: [f64; 3],
-    host: &SpatialHostContext,
+    host: &SpatialHostGeometry,
     recipe: &SpatialSketchRecipe,
 ) -> Result<[f64; 3], Error> {
     if let Some(raw) = request.project_direction.as_deref() {
@@ -84,7 +81,7 @@ pub(super) fn resolve_project_along_vector(
 
 pub(super) fn resolve_direction_ref(
     reference: &str,
-    host: &SpatialHostContext,
+    host: &SpatialHostGeometry,
     recipe: &SpatialSketchRecipe,
 ) -> Result<[f64; 3], Error> {
     let key = reference.trim();
@@ -128,7 +125,7 @@ fn normalize_dir_vec(v: [f64; 3], reference: &str) -> Result<[f64; 3], Error> {
     Ok([v[0] / len, v[1] / len, v[2] / len])
 }
 
-type BodySilhouette<'a> = (&'a str, Vec<[[f64; 3]; 2]>);
+type BodySilhouette<'a> = (&'a str, Vec<OutlinePart>);
 
 fn compute_body_silhouettes<'a>(
     bodies: &[&'a SpatialBodyInput],
@@ -136,20 +133,25 @@ fn compute_body_silhouettes<'a>(
 ) -> Result<Vec<BodySilhouette<'a>>, Error> {
     let mut computed = Vec::with_capacity(bodies.len());
     for body in bodies {
-        let segs =
-            compute_silhouette_segments(&body.faces, view_dir, false, false, &[]).map_err(|e| {
-                Error(format!(
-                    "sketch3d.addSurfaceCurve: silhouette on {:?}: {e}",
-                    body.name
-                ))
-            })?;
-        computed.push((body.name.as_str(), segs));
+        let refused = |cause: &str| {
+            Error(format!(
+                "sketch3d.addSurfaceCurve: silhouette on {:?} along {view_dir:?}: {cause}",
+                body.name
+            ))
+        };
+        let outline = (body.outline)(view_dir).map_err(|cause| refused(&cause))?;
+        if outline.is_empty() {
+            return Err(refused(
+                "no silhouette edges found, expected a face that turns away",
+            ));
+        }
+        computed.push((body.name.as_str(), outline));
     }
     Ok(computed)
 }
 
 fn select_silhouette_bodies<'a>(
-    host: &'a SpatialHostContext,
+    host: &'a SpatialHostGeometry,
     face_refs: &[String],
 ) -> Result<Vec<&'a SpatialBodyInput>, Error> {
     if host.bodies.is_empty() {
@@ -169,7 +171,7 @@ fn select_silhouette_bodies<'a>(
 }
 
 fn resolve_silhouette_body_refs<'a>(
-    host: &'a SpatialHostContext,
+    host: &'a SpatialHostGeometry,
     refs: &[&str],
 ) -> Result<Vec<&'a SpatialBodyInput>, Error> {
     let mut selected_indices = Vec::new();
@@ -184,7 +186,7 @@ fn resolve_silhouette_body_refs<'a>(
     Ok(selected)
 }
 
-fn find_silhouette_body_index(host: &SpatialHostContext, target: &str) -> Result<usize, Error> {
+fn find_silhouette_body_index(host: &SpatialHostGeometry, target: &str) -> Result<usize, Error> {
     let key = target.trim();
     if let Some(idx) = host
         .bodies
@@ -202,7 +204,7 @@ fn find_silhouette_body_index(host: &SpatialHostContext, target: &str) -> Result
     )))
 }
 
-fn find_body_by_face_ref(host: &SpatialHostContext, key: &str) -> Option<usize> {
+fn find_body_by_face_ref(host: &SpatialHostGeometry, key: &str) -> Option<usize> {
     if let Some(plane) = host
         .planes
         .iter()
@@ -217,7 +219,7 @@ fn find_body_by_face_ref(host: &SpatialHostContext, key: &str) -> Option<usize> 
     if let Some(idx) = host
         .bodies
         .iter()
-        .position(|b| b.faces.iter().any(|f| face_key_matches(&f.key, key)))
+        .position(|b| b.faces.iter().any(|face| face_key_matches(face, key)))
     {
         return Some(idx);
     }
@@ -227,7 +229,7 @@ fn find_body_by_face_ref(host: &SpatialHostContext, key: &str) -> Option<usize> 
 
 fn body_has_any_alias(body: &SpatialBodyInput, aliases: &[String]) -> bool {
     for face in &body.faces {
-        if aliases.iter().any(|a| face_key_matches(&face.key, a)) {
+        if aliases.iter().any(|a| face_key_matches(face, a)) {
             return true;
         }
     }
@@ -243,31 +245,13 @@ fn face_key_matches(face_key: &[u8], target: &str) -> bool {
         .is_some_and(|key| key.encode_hex().eq_ignore_ascii_case(target))
 }
 
-fn find_body_by_face_ordinal(host: &SpatialHostContext, target_ord: usize) -> Option<usize> {
-    let mut seen: BTreeSet<&[u8]> = BTreeSet::new();
-    for (body_idx, body) in host.bodies.iter().enumerate() {
-        if scan_body_face_ordinal(body, target_ord, &mut seen) {
-            return Some(body_idx);
-        }
-    }
-    None
-}
-
-fn scan_body_face_ordinal<'a>(
-    body: &'a SpatialBodyInput,
-    target_ord: usize,
-    seen: &mut BTreeSet<&'a [u8]>,
-) -> bool {
-    for face in &body.faces {
-        if seen.contains(face.key.as_slice()) {
-            continue;
-        }
-        if seen.len() == target_ord {
-            return true;
-        }
-        let _ = seen.insert(face.key.as_slice());
-    }
-    false
+/// The number of a face counts through the faces of all bodies.
+fn find_body_by_face_ordinal(host: &SpatialHostGeometry, target_ord: usize) -> Option<usize> {
+    let mut end = 0;
+    host.bodies.iter().position(|body| {
+        end += body.faces.len();
+        target_ord < end
+    })
 }
 
 fn push_silhouette_curve(
@@ -275,8 +259,9 @@ fn push_silhouette_curve(
     ids: &mut RecipeIdAllocator,
     body_name: &str,
     view_dir: [f64; 3],
-    segments: Vec<[[f64; 3]; 2]>,
+    outline: Vec<OutlinePart>,
 ) -> Result<SketchEntityId, Error> {
+    let (segments, arcs) = straight_and_curved(outline);
     let cid = alloc_entity_id(ids)?;
     let ordinal = next_silhouette_ordinal(recipe);
     recipe.silhouette_curves.push(SpatialSketchSilhouetteCurve {
@@ -289,9 +274,23 @@ fn push_silhouette_curve(
         exclude_internal_faces: false,
         excluded_faces: Vec::new(),
         segments,
+        arcs,
         construction: false,
     });
     Ok(cid)
+}
+
+fn straight_and_curved(
+    outline: Vec<OutlinePart>,
+) -> (Vec<[[f64; 3]; 2]>, Vec<SpatialSilhouetteArc>) {
+    let (mut segments, mut arcs) = (Vec::new(), Vec::new());
+    for (round, path) in outline {
+        match <[[f64; 3]; 2]>::try_from(path) {
+            Ok(line) => segments.push(line),
+            Err(path) => arcs.push(SpatialSilhouetteArc { round, path }),
+        }
+    }
+    (segments, arcs)
 }
 
 fn next_silhouette_ordinal(recipe: &SpatialSketchRecipe) -> u64 {

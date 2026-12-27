@@ -14,7 +14,7 @@ pub(super) fn font_aspect(style: &SketchTextStyle) -> Result<FontFontAspect, Str
     if uniform_face(runs, style.content.chars().count()) {
         return Ok(native_face(first.bold, first.italic));
     }
-    Err("sketch text font runs: expected one font face until mixed-font layout is available (Martensite #576)".into())
+    Err("sketch text font runs: expected one style for a text with stacked fractions".into())
 }
 
 fn uniform_face(runs: &[SketchTextRun], length: usize) -> bool {
@@ -31,7 +31,7 @@ fn uniform_face(runs: &[SketchTextRun], length: usize) -> bool {
     usize::try_from(next_start) == Ok(length)
 }
 
-fn native_face(bold: bool, italic: bool) -> FontFontAspect {
+pub(super) fn native_face(bold: bool, italic: bool) -> FontFontAspect {
     match (bold, italic) {
         (false, false) => FontFontAspect::Regular,
         (true, false) => FontFontAspect::Bold,

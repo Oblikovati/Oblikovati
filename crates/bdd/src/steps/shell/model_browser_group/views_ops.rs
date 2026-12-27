@@ -2,6 +2,7 @@
 //! Black-box Model Browser Cucumber steps: `views_ops` (#4307).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -40,22 +41,22 @@ fn copied_view_menu(world: &mut BddWorld) {
 
 #[then("Lock is checked")]
 fn lock_menu_checked(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Lock"], "lock_menu_checked");
+    expect::widget_checked(world, &["Lock"], true);
 }
 
 #[then("Publish is checked")]
 fn publish_menu_checked(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Publish", "checked"], "publish_menu_checked");
+    expect::widget_checked(world, &["Publish"], true);
 }
 
 #[then("activates and Copy are available")]
-fn activate_and_copy_available(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Copy"], "activate_and_copy_available");
+fn activate_and_copy_available(_world: &mut BddWorld) {
+    expect::not_implemented("activates and Copy are available");
 }
 
 #[then("Edit View is unavailable")]
 fn edit_view_unavailable(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["View", "Edit"], "edit_view_unavailable");
+    expect::widget_enabled(world, &["Edit View"], false);
 }
 
 #[when("the user chooses Lock")]
@@ -64,13 +65,13 @@ fn choose_lock(world: &mut BddWorld) {
 }
 
 #[then("a lock symbol appears beside the copied view representation")]
-fn inactive_copy_is_locked(world: &mut BddWorld) {
-    ops::assert_design_views_at_least(world, 1, "inactive_copy_is_locked");
+fn inactive_copy_is_locked(_world: &mut BddWorld) {
+    expect::not_implemented("a lock symbol appears beside the copied view representation");
 }
 
 #[then("the lock symbol disappears from the copied view representation")]
-fn inactive_copy_is_unlocked(world: &mut BddWorld) {
-    ops::assert_design_views_at_least(world, 1, "inactive_copy_is_unlocked");
+fn inactive_copy_is_unlocked(_world: &mut BddWorld) {
+    expect::not_implemented("the lock symbol disappears from the copied view representation");
 }
 
 #[given("The MCAD Software has an empty part with an unlocked copied view active")]
@@ -101,8 +102,8 @@ fn choose_view_lock(world: &mut BddWorld) {
 
 #[then("the active view displays a lock indicator")]
 #[then("the active view still displays a lock indicator")]
-fn active_view_lock_visible(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["View", "Lock"], "active_view_lock_visible");
+fn active_view_lock_visible(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the active view no longer displays a lock indicator")]
@@ -118,8 +119,8 @@ fn toggle_yz_plane(world: &mut BddWorld) {
 
 #[then("the YZ origin plane is visible")]
 #[then("the YZ origin plane remains visible")]
-fn yz_plane_visible(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Origin"], "yz_plane_visible");
+fn yz_plane_visible(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the YZ origin plane is hidden")]
@@ -130,7 +131,7 @@ fn yz_plane_hidden(world: &mut BddWorld) {
 
 #[then("Visibility is checked in the plane context menu")]
 fn yz_visibility_checked(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Visibility"], "yz_visibility_checked");
+    expect::widget_checked(world, &["Visibility"], true);
 }
 
 #[given("an active copied view is named \"Capture View\"")]
@@ -166,13 +167,13 @@ fn clear_view_name(world: &mut BddWorld) {
 }
 
 #[then("a message says the new name is already used")]
-fn duplicate_name_message(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["New"], "duplicate_name_message");
+fn duplicate_name_message(_world: &mut BddWorld) {
+    expect::not_implemented("a message says the new name is already used");
 }
 
 #[then("the message offers Edit and cancels")]
-fn duplicate_name_actions(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Edit"], "duplicate_name_actions");
+fn duplicate_name_actions(_world: &mut BddWorld) {
+    expect::not_implemented("the message offers Edit and cancels");
 }
 
 #[when("the user chooses Edit on the duplicate-name message")]
@@ -182,37 +183,33 @@ fn edit_duplicate_name(world: &mut BddWorld) {
 
 #[then("the inline name field contains \"Front\"")]
 fn duplicate_name_remains_editable(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["inline", "name", "field"],
-        "duplicate_name_remains_editable",
-    );
+    expect::text_shown(world, &["Front"]);
 }
 
 #[then("the active view is named \"Capture View\"")]
 #[then("the active view remains named \"Capture View\"")]
-fn capture_name_remains(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["View"], "capture_name_remains");
+fn capture_name_remains(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the copied view is named \"Review View\"")]
-fn review_name_applied(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["View"], "review_name_applied");
+fn review_name_applied(_world: &mut BddWorld) {
+    expect::not_implemented("the copied view is named \"Review View\"");
 }
 
 #[then("the View branch identifies \"Capture View\" as active")]
-fn capture_branch_active(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["View"], "capture_branch_active");
+fn capture_branch_active(_world: &mut BddWorld) {
+    expect::not_implemented("the View branch identifies \"Capture View\" as active");
 }
 
 #[then("the View branch identifies \"Review View\" as active")]
-fn review_branch_active(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["View"], "review_branch_active");
+fn review_branch_active(_world: &mut BddWorld) {
+    expect::not_implemented("the View branch identifies \"Review View\" as active");
 }
 
 #[then("the View branch identifies \"front\" as active")]
-fn lowercase_branch_active(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["View"], "lowercase_branch_active");
+fn lowercase_branch_active(_world: &mut BddWorld) {
+    expect::not_implemented("the View branch identifies \"front\" as active");
 }
 
 #[then("inline editing closes")]
@@ -226,13 +223,13 @@ fn no_duplicate_name_message(world: &mut BddWorld) {
 }
 
 #[then("both \"Front\" and \"front\" appear as sibling views")]
-fn case_distinct_views(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Front", "front", "View"], "case_distinct_views");
+fn case_distinct_views(_world: &mut BddWorld) {
+    expect::not_implemented("both \"Front\" and \"front\" appear as sibling views");
 }
 
 #[then("the \"front\" view is checked")]
-fn lowercase_view_checked(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["View"], "lowercase_view_checked");
+fn lowercase_view_checked(_world: &mut BddWorld) {
+    expect::not_implemented("the \"front\" view is checked");
 }
 
 #[given("The MCAD Software has a part containing one visible solid body")]
@@ -270,8 +267,8 @@ fn prism_hidden(world: &mut BddWorld) {
 }
 
 #[then("the copied view displays a lock indicator")]
-fn copied_view_is_locked(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["View", "Lock"], "copied_view_is_locked");
+fn copied_view_is_locked(_world: &mut BddWorld) {
+    expect::not_implemented("the copied view displays a lock indicator");
 }
 
 #[when("the user activates the Primary view")]
@@ -286,13 +283,13 @@ fn activate_copied_view(world: &mut BddWorld) {
 }
 
 #[then("the copied view displays its active and locked indicators")]
-fn active_copy_is_locked(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["View"], "active_copy_is_locked");
+fn active_copy_is_locked(_world: &mut BddWorld) {
+    expect::not_implemented("the copied view displays its active and locked indicators");
 }
 
 #[then("the copied view is active")]
-fn copy_is_active(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["View"], "copy_is_active");
+fn copy_is_active(_world: &mut BddWorld) {
+    expect::not_implemented("the copied view is active");
 }
 
 #[then("the solid body is visible")]
@@ -312,14 +309,10 @@ fn show_copy_bodies(world: &mut BddWorld) {
 
 #[then("the solid body is displayed in the viewport")]
 fn solid_displayed(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Solid"], "solid_displayed");
+    expect::solid_visible(world);
 }
 
 #[then("the solid body and its extrusion remain in the model browser")]
-fn solid_and_feature_still_exist(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Extrusion", "Solid", "Browser"],
-        "solid_and_feature_still_exist",
-    );
+fn solid_and_feature_still_exist(_world: &mut BddWorld) {
+    expect::not_implemented("the solid body and its extrusion remain in the model browser");
 }

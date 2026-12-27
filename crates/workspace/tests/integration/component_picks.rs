@@ -90,9 +90,10 @@ fn an_edge_is_found_within_the_pick_radius_only() {
 #[test]
 fn an_item_of_another_kind_is_refused_by_name() {
     let (mut ws, [nested, _]) = placed_blocks();
+    // The points of an assembly are in its own sketches, and this one has none (#4428).
     let line = [[0.0, 0.0, 9.0], [0.0, 0.0, -1.0]];
     let vertex = ws.pick_active_item(SelectorKind::Vertex, line, &[], [0.1, 0.0]);
-    assert!(vertex.unwrap_err().to_string().contains("Vertex"));
+    assert_eq!(vertex.unwrap(), None);
     let row = ws.row_item(SelectorKind::Face, &format!("occurrence/{nested}"));
     assert!(row.unwrap_err().to_string().contains("Face"));
     assert!(
@@ -100,5 +101,80 @@ fn an_item_of_another_kind_is_refused_by_name() {
             .unwrap_err()
             .to_string()
             .contains("body/0")
+    );
+}
+
+/// The block of the subassembly has a corner at x = 5, y = 0 on its top face (#4378).
+#[test]
+fn a_corner_of_the_front_face_is_found_within_the_pick_radius_only() {
+    let (mut ws, [nested, _]) = placed_blocks();
+    let mut corner = |x: f64, y: f64| {
+        let line = [[x, y, 100.0], [0.0, 0.0, -1.0]];
+        let all = [([0.0, 1000.0], false)];
+        ws.pick_face_corner(None, line, &all, [0.1, 0.0]).unwrap()
+    };
+    let (face, vertex) = corner(5.05, 0.05).expect("a corner");
+    assert!(
+        face.starts_with(&format!("occurrence/{nested}/")) && face.contains("/face:"),
+        "{face}"
+    );
+    assert!(!vertex.is_empty());
+    let (same_face, other) = corner(6.95, 0.05).expect("a corner");
+    assert_eq!(same_face, face);
+    assert_ne!(other, vertex);
+    assert_eq!(corner(6.0, 1.0), None, "the middle of the face");
+    assert_eq!(corner(1.0, 1.0), None, "no component is there");
+}
+
+/// Two blocks at the same place: the second origin of a joint is on the other one (#4378).
+#[test]
+fn a_pick_beside_a_component_finds_the_one_at_the_same_place() {
+    let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    let mut guids = SeqGuids::default();
+    let host = WorkspaceHost::new(&mut ws, &mut guids, "0.171.0");
+    let part = create_block_part(&host, "Block", None);
+    create_document(&host, "assembly", "Top");
+    let blocks = ["Block:1", "Block:2"].map(|name| place(&host, part, name, at_x(0.0)));
+    let line = [[0.05, 0.05, 100.0], [0.0, 0.0, -1.0]];
+    let all = [([0.0, 1000.0], false)];
+    for (index, other) in blocks.into_iter().enumerate() {
+        let own = format!("occurrence/{}/", blocks[1 - index]);
+        for kind in [SelectorKind::Face, SelectorKind::Edge] {
+            let item = ws.pick_item_beside(Some(other), kind, line, &all, [0.1, 0.0]);
+            let item = item.unwrap().expect("an item of the other block");
+            assert!(item.starts_with(&own), "{item}, expected {own}");
+        }
+        let corner = ws.pick_face_corner(Some(other), line, &all, [0.1, 0.0]);
+        let (face, _) = corner.unwrap().expect("a corner of the other block");
+        assert!(face.starts_with(&own), "{face}, expected {own}");
+    }
+}
+
+/// The turned block shows its side at the top, and it is stretched along that side (#4378).
+#[test]
+fn a_surface_of_a_component_has_its_place_and_its_keys_in_the_assembly() {
+    let (mut ws, [nested, wide]) = placed_blocks();
+    let all = [([0.0, 1000.0], false)];
+    let mut hit = |x: f64| {
+        let line = [[x, 1.0, 100.0], [0.0, 0.0, -1.0]];
+        ws.pick_active_surface(line, &all).unwrap()
+    };
+    assert_eq!(hit(1.0), None, "the part is not at its own origin");
+    for (x, component) in [
+        (6.0, format!("occurrence/{nested}/")),
+        (11.0, format!("occurrence/{wide}/")),
+    ] {
+        let picked = hit(x).expect("a face");
+        assert!((picked.point[0] - x).abs() < 1e-9, "{picked:?}");
+        assert!((picked.normal[2] - 1.0).abs() < 1e-9, "{picked:?}");
+        assert!(picked.face_key.starts_with(&component), "{picked:?}");
+        assert!(picked.body_key.starts_with(&component), "{picked:?}");
+    }
+    let picked = hit(6.0).expect("a face");
+    let face = pick(&mut ws, SelectorKind::Face, 6.0);
+    assert_eq!(
+        face,
+        Some(picked.face_key),
+        "the selection has the same text"
     );
 }

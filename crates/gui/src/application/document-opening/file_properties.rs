@@ -107,7 +107,7 @@ impl FileProperties {
                 if let Some(_thumbnail) = ui.page_tab("Thumbnail") {
                     match inspections.picture_of(&path) {
                         Some(image) => draw_preview_image(ui, image),
-                        None => ui.text_disabled(NO_THUMBNAIL),
+                        None => ui.muted_text(NO_THUMBNAIL),
                     }
                 }
             }
@@ -156,7 +156,7 @@ fn general_rows(ui: &Ui, path: &str, facts: &Result<FileFacts, String>) {
     ui.plain_text(format!("Type: {}", file_type(path)));
     ui.plain_text(format!("Location: {}", parent_of(path)));
     let Ok(facts) = facts else {
-        ui.text_disabled("Size: Not available");
+        ui.muted_text("Size: Not available");
         return;
     };
     ui.plain_text(format!("Size: {} B", facts.size));

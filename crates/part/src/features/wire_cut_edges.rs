@@ -10,9 +10,7 @@ use crate::{
 };
 use oblikovati_api::wire::{ProjectCutEdgesArgs, ProjectGeometryResult};
 use oblikovati_foundation::DomainError;
-use oblikovati_sketch::{
-    DocumentSketchId, PlacedSketch, Sketch2D, SketchEntityId, SketchPlacement, SketchPlane,
-};
+use oblikovati_sketch::{DocumentSketchId, PlacedSketch, Sketch2D, SketchEntityId, SketchPlane};
 
 // tol:geometric — 2D sketch coincidence window (cm) for matching existing projected cut edges.
 const CUT_EDGE_MATCH_TOL_CM: f64 = 1.0e-4;
@@ -30,7 +28,7 @@ pub(crate) fn project_cut_edges(
         serde_json::from_str(json).map_err(|e| wire_err("projectCutEdges", e))?;
     let sketch_id = resolve_sketch_id(doc, args.sketch_index)?;
     let evaluated = eval.evaluate(doc)?;
-    let plane = resolve_sketch_plane(doc, &evaluated, sketch_id)?;
+    let plane = evaluated.sketch_plane(doc, sketch_id).map_err(cut_err)?;
     let curves = collect_section_curves(&evaluated, plane)?;
     if curves.is_empty() {
         return Err(cut_err("the sketch plane cuts no solid or surface body"));
@@ -56,7 +54,7 @@ pub(crate) fn sync_cut_edge_projections(
     let evaluated = eval.evaluate(doc)?;
     let mut any_changed = false;
     for sketch_id in targets {
-        let Ok(plane) = resolve_sketch_plane(doc, &evaluated, sketch_id) else {
+        let Ok(plane) = evaluated.sketch_plane(doc, sketch_id) else {
             continue;
         };
         let curves = collect_section_curves(&evaluated, plane)?;
@@ -79,19 +77,6 @@ fn cut_edge_sketch_ids(doc: &PartDocument) -> Vec<DocumentSketchId> {
 fn resolve_sketch_id(doc: &PartDocument, raw: i64) -> Result<DocumentSketchId, DomainError> {
     let sketch = doc.sketches().at_wire_index(raw);
     sketch.map(|item| item.id()).map_err(cut_err)
-}
-
-fn resolve_sketch_plane(
-    doc: &PartDocument,
-    evaluated: &EvaluatedPart,
-    sketch_id: DocumentSketchId,
-) -> Result<SketchPlane, DomainError> {
-    let placed = doc.sketches().get(sketch_id).map_err(cut_err)?;
-    match placed.placement() {
-        SketchPlacement::Fixed(plane) => Ok(plane),
-        SketchPlacement::WorkPlane(fid) => evaluated.datum_plane(FeatureId(fid.0)),
-        _ => Ok(SketchPlane::xy()),
-    }
 }
 
 fn collect_section_curves(

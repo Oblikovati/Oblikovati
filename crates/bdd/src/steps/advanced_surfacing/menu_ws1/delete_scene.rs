@@ -2,10 +2,9 @@
 //! Black-box Cucumber steps for `advanced_surfacing_menu_ws1/steps_delete_scene.rs` (#4304).
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_model_has_features, assert_model_healthy, assert_model_tree_active,
-    assert_studio_visualization_ready, assert_workspace_panels_ready, click_ui,
-    create_studio_appearance, ensure_cv_curve, ensure_part_doc, tap_named_key,
+    click_ui, create_studio_appearance, ensure_cv_curve, ensure_part_doc, tap_named_key,
 };
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -20,16 +19,17 @@ fn when_choose_delete_active(world: &mut BddWorld) {
 }
 
 #[then(regex = r#"^a confirmation asks "([^"]+)"$"#)]
-fn then_confirmation_asks(world: &mut BddWorld, expected: String) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
-    assert!(!expected.is_empty(), "expected non-empty step parameter");
+fn then_confirmation_asks(
+    _world: &mut BddWorld,
+    _expected: String,
+    step: &cucumber::gherkin::Step,
+) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("confirming removes the five curves")]
-fn then_confirming_removes_five_curves(world: &mut BddWorld) {
-    assert_model_has_features(world, 1);
-    assert_model_healthy(world);
+fn then_confirming_removes_five_curves(_world: &mut BddWorld) {
+    expect::not_implemented("confirming removes the five curves");
 }
 
 #[given("a surface committed in the Model Browser from two curves")]
@@ -43,10 +43,12 @@ fn when_delete_one_curve_and_confirm(world: &mut BddWorld) {
 }
 
 #[then(regex = r#"^the surface remains and is marked "([^"]+)"$"#)]
-fn then_surface_remains_marked(world: &mut BddWorld, status: String) {
-    assert_model_has_features(world, 1);
-    assert_model_healthy(world);
-    assert!(!status.is_empty(), "expected non-empty step parameter");
+fn then_surface_remains_marked(
+    _world: &mut BddWorld,
+    _status: String,
+    step: &cucumber::gherkin::Step,
+) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("I delete its translation channels")]
@@ -55,9 +57,8 @@ fn when_delete_translation_channels(world: &mut BddWorld) {
 }
 
 #[then("the object no longer animates its position")]
-fn then_no_longer_animates_position(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_no_longer_animates_position(_world: &mut BddWorld) {
+    expect::not_implemented("the object no longer animates its position");
 }
 
 #[given("an object animated in X from 0 to 10 over frames 1 to 10 and current frame 5")]
@@ -71,9 +72,8 @@ fn when_delete_transform_channels(world: &mut BddWorld) {
 }
 
 #[then("the object stays at X 5")]
-fn then_object_stays_at_x_5(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_object_stays_at_x_5(_world: &mut BddWorld) {
+    expect::not_implemented("the object stays at X 5");
 }
 
 #[given("a canvas plane with an image")]
@@ -87,9 +87,8 @@ fn when_delete_its_canvas(world: &mut BddWorld) {
 }
 
 #[then("the plane remains without the image")]
-fn then_plane_remains_without_image(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_plane_remains_without_image(_world: &mut BddWorld) {
+    expect::not_implemented("the plane remains without the image");
 }
 
 #[given("a construction plane with a canvas image")]
@@ -103,9 +102,8 @@ fn when_delete_canvases_from_it_and_confirm(world: &mut BddWorld) {
 }
 
 #[then("the construction plane remains without image data")]
-fn then_construction_plane_remains_without_image_data(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_construction_plane_remains_without_image_data(_world: &mut BddWorld) {
+    expect::not_implemented("the construction plane remains without image data");
 }
 
 #[given("a scene with an empty layer and an unused shader")]
@@ -119,8 +117,8 @@ fn when_clean_up_selected(world: &mut BddWorld) {
 }
 
 #[then("the empty layer and the unused shader are removed")]
-fn then_empty_layer_and_shader_removed(world: &mut BddWorld) {
-    assert_studio_visualization_ready(world);
+fn then_empty_layer_and_shader_removed(_world: &mut BddWorld) {
+    expect::not_implemented("the empty layer and the unused shader are removed");
 }
 
 #[given("a group whose only child is an unused curve-on-surface on its own layer")]
@@ -134,8 +132,8 @@ fn when_run_clean_up_all(world: &mut BddWorld) {
 }
 
 #[then("the curve-on-surface, the group and the layer are all removed")]
-fn then_cos_group_layer_removed(world: &mut BddWorld) {
-    assert_workspace_panels_ready(world);
+fn then_cos_group_layer_removed(_world: &mut BddWorld) {
+    expect::not_implemented("the curve-on-surface, the group and the layer are all removed");
 }
 
 #[given("a scene with guidelines")]
@@ -149,9 +147,8 @@ fn when_delete_guidelines(world: &mut BddWorld) {
 }
 
 #[then("no guidelines remain")]
-fn then_no_guidelines_remain(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_no_guidelines_remain(_world: &mut BddWorld) {
+    expect::not_implemented("no guidelines remain");
 }
 
 #[given("three guidelines exist")]
@@ -177,9 +174,8 @@ fn when_delete_construction_history(world: &mut BddWorld) {
 }
 
 #[then("editing its input curves no longer changes the surface")]
-fn then_editing_input_curves_no_longer_changes_surface(world: &mut BddWorld) {
-    assert_model_has_features(world, 1);
-    assert_model_healthy(world);
+fn then_editing_input_curves_no_longer_changes_surface(_world: &mut BddWorld) {
+    expect::not_implemented("editing its input curves no longer changes the surface");
 }
 
 #[when("I convert it to a Base Feature and move a curve")]
@@ -188,9 +184,8 @@ fn when_delete_history_and_move_curve(world: &mut BddWorld) {
 }
 
 #[then("the surface does not change")]
-fn then_surface_does_not_change(world: &mut BddWorld) {
-    assert_model_has_features(world, 1);
-    assert_model_healthy(world);
+fn then_surface_does_not_change(_world: &mut BddWorld) {
+    expect::not_implemented("the surface does not change");
 }
 
 #[given("a scene with legacy animation data")]
@@ -204,9 +199,8 @@ fn when_delete_legacy_animation(world: &mut BddWorld) {
 }
 
 #[then("the legacy data is removed")]
-fn then_legacy_data_removed(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_legacy_data_removed(_world: &mut BddWorld) {
+    expect::not_implemented("the legacy data is removed");
 }
 
 #[given("an object with modern animation actions and a legacy constraint")]
@@ -215,7 +209,6 @@ fn given_object_modern_and_legacy(world: &mut BddWorld) {
 }
 
 #[then("the constraint is removed and the actions remain")]
-fn then_constraint_removed_actions_remain(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_constraint_removed_actions_remain(_world: &mut BddWorld) {
+    expect::not_implemented("the constraint is removed and the actions remain");
 }

@@ -4,22 +4,27 @@
 use super::{
     Sketch2D, SketchEllipse2D, SketchEntityId, SketchError, SketchSpline2D, SketchSplineKind,
 };
+use oblikovati_api::types::{
+    SPLINE_FIT_CHORD, SPLINE_FIT_SMOOTH, SPLINE_FIT_SWEET, SplineFitMethod,
+};
 
 impl Sketch2D {
-    /// Add an interpolation spline through `points`.
+    /// Add an interpolation spline through `points`. `fit_method` is the name in the API:
+    /// `smooth` (also when it is empty), `chord`, or `sweet`.
     ///
     /// # Example
     /// ```no_run
-    /// let mut s = oblikovati_sketch::Sketch2D::default(); let _ = s.add_interpolation_spline(10, vec![], false);
+    /// let mut s = oblikovati_sketch::Sketch2D::default(); let _ = s.add_interpolation_spline(10, vec![], false, "chord");
     /// ```
     pub fn add_interpolation_spline(
         &mut self,
         id: u64,
         points: Vec<SketchEntityId>,
         closed: bool,
+        fit_method: &str,
     ) -> Result<(), SketchError> {
         let kind = SketchSplineKind::Fit {
-            method: oblikovati_api::types::SPLINE_FIT_SMOOTH,
+            method: named_fit_method(fit_method)?,
         };
         self.add_spline(SketchSpline2D::new(
             SketchEntityId(id),
@@ -48,5 +53,16 @@ impl Sketch2D {
             axis,
             radii,
         )?)
+    }
+}
+
+fn named_fit_method(name: &str) -> Result<SplineFitMethod, SketchError> {
+    match name {
+        "" | "smooth" => Ok(SPLINE_FIT_SMOOTH),
+        "chord" => Ok(SPLINE_FIT_CHORD),
+        "sweet" => Ok(SPLINE_FIT_SWEET),
+        other => Err(SketchError::Definition(format!(
+            "spline fitMethod {other:?}: expected smooth, chord, or sweet"
+        ))),
     }
 }

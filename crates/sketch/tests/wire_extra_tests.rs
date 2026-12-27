@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #![allow(unused_crate_dependencies)]
-//! Integration tests covering all 59 extended 2D sketch and exchange wire endpoints
+//! Integration tests covering all 54 extended 2D sketch and exchange wire endpoints
 //! dispatched by [`oblikovati_sketch::SketchToolSlice::dispatch_extra_wire`].
 
 use oblikovati_api::wire::*;
-use oblikovati_sketch::{SketchPlane, SketchToolSlice};
+use oblikovati_sketch::{DocumentSketches, SketchPlane, SketchToolSlice};
 
 mod wire_harness;
 
@@ -13,19 +13,19 @@ use wire_harness::{
 };
 
 #[test]
-fn extra_wire_catalog_contains_all_59_methods_with_no_duplicates() {
+fn extra_wire_catalog_contains_all_54_methods_with_no_duplicates() {
     let unique: std::collections::BTreeSet<&str> = SketchToolSlice::EXTRA_WIRE_METHODS
         .iter()
         .copied()
         .collect();
-    assert_eq!(SketchToolSlice::EXTRA_WIRE_METHODS.len(), 59);
-    assert_eq!(unique.len(), 59);
+    assert_eq!(SketchToolSlice::EXTRA_WIRE_METHODS.len(), 54);
+    assert_eq!(unique.len(), 54);
 }
 
 #[test]
 fn lifecycle_properties_solve_and_copy_to_round_trip() {
     let mut h = Harness::new();
-    let sk = h.sketch_id.0 as i64;
+    let sk = 0;
     let listed: ListSketchesResult = h.call(METHOD_SKETCH_LIST, &serde_json::json!({}));
     assert_eq!(listed.sketches.as_deref().map(<[_]>::len), Some(1));
 
@@ -61,7 +61,7 @@ fn lifecycle_properties_solve_and_copy_to_round_trip() {
 #[test]
 fn blocks_text_media_format_inference_and_geometry_ops_round_trip() {
     let mut h = Harness::new();
-    let sk = h.sketch_id.0 as i64;
+    let sk = 0;
 
     // Blocks
     let def: SketchBlockDefinitionInfo = h.call(
@@ -154,8 +154,24 @@ fn blocks_text_media_format_inference_and_geometry_ops_round_trip() {
         },
     );
     assert!(fill.entity_id > 0);
+    let recipe = h.sketches.recipe();
+    let restored = DocumentSketches::from_recipe(&recipe).expect("saved sketches");
+    let regions = &restored
+        .get(h.sketch_id)
+        .expect("sketch")
+        .drafting()
+        .fill_regions;
+    assert_eq!((recipe.version, regions.len()), (22, 1));
+    assert_eq!(
+        (regions[0].id.0, regions[0].seed),
+        (fill.entity_id, [1.0, 1.0])
+    );
+    let mut old = recipe;
+    old.version = 21;
+    let refused = DocumentSketches::from_recipe(&old).unwrap_err().to_string();
+    assert!(refused.contains("expected version 22"), "{refused}");
 
-    // Format, inference, reference key, coordinate frame, pattern, offset, profiles
+    // Format, inference, reference key, pattern, offset, profiles
     let _: InferenceOptionsView =
         h.call(METHOD_SKETCH_GET_INFERENCE_OPTIONS, &serde_json::json!({}));
     let _: SketchFormatModesView = h.call(METHOD_SKETCH_GET_FORMAT_MODES, &serde_json::json!({}));
@@ -171,15 +187,6 @@ fn blocks_text_media_format_inference_and_geometry_ops_round_trip() {
     );
     assert!(resolved.found);
     assert_eq!(resolved.sketch_index, sk);
-
-    let frame: SketchCoordinateFrameView = h.call(
-        METHOD_SKETCH_SET_COORDINATE_FRAME,
-        &SketchCoordinateFrameEdit {
-            sketch_index: sk,
-            ..SketchCoordinateFrameEdit::default()
-        },
-    );
-    assert_eq!(frame.generation, 1);
 
     let line_id = h
         .sketches
@@ -212,25 +219,12 @@ fn blocks_text_media_format_inference_and_geometry_ops_round_trip() {
         },
     );
     assert!(off.entity_id > 0);
-
-    seed_circle_entity(&mut h, sk, [0.0, 0.0], 1.0);
-
-    let _: ListProfilesResult = h.call(METHOD_SKETCH_PROFILES, &SketchArgs { sketch_index: sk });
-    let props: RegionPropertiesResult = h.call(
-        METHOD_SKETCH_REGION_PROPERTIES,
-        &RegionPropertiesArgs {
-            sketch_index: sk,
-            profile_index: 0,
-            accuracy: "high".into(),
-        },
-    );
-    assert!((props.area - std::f64::consts::PI).abs() < 1e-6);
 }
 
 #[test]
 fn project_geometry_projects_circles_arcs_ellipses_and_splines() {
     let mut h = Harness::new();
-    let src = h.sketch_id.0 as i64;
+    let src = 0;
     let ids = seed_rich_curves_for_projection(&mut h, src);
     let xy_dst = add_empty_test_sketch(&mut h, "DstXY", SketchPlane::xy());
     let xz_dst = add_empty_test_sketch(&mut h, "DstXZ", SketchPlane::xz());
@@ -282,52 +276,10 @@ fn seed_spline_entity(h: &mut Harness, sk: i64) -> u64 {
             geometry.add_defining_point(id, at).expect("fit point");
         }
         geometry
-            .add_interpolation_spline(spline.0, vec![p0, p1, p2], false)
+            .add_interpolation_spline(spline.0, vec![p0, p1, p2], false, "")
             .expect("spline");
         spline
     })
-}
-
-#[test]
-fn region_properties_ignores_construction_lines_and_measures_closed_loops() {
-    let mut h = Harness::new();
-    let sk = add_empty_test_sketch(&mut h, "LoopSk", SketchPlane::xy());
-    seed_square_with_construction_diagonal(&mut h, sk);
-    let props: RegionPropertiesResult = h.call(
-        METHOD_SKETCH_REGION_PROPERTIES,
-        &RegionPropertiesArgs {
-            sketch_index: sk,
-            profile_index: 0,
-            accuracy: "high".into(),
-        },
-    );
-    assert!((props.area - 4.0).abs() < 1e-6, "got area {}", props.area);
-    assert!(
-        (props.perimeter - 8.0).abs() < 1e-6,
-        "got perim {}",
-        props.perimeter
-    );
-}
-
-fn seed_square_with_construction_diagonal(h: &mut Harness, sk: i64) {
-    let segs = [
-        ([0.0, 0.0], [2.0, 0.0], false),
-        ([2.0, 0.0], [2.0, 2.0], false),
-        ([0.0, 2.0], [2.0, 2.0], false),
-        ([0.0, 0.0], [0.0, 2.0], false),
-        ([0.0, 0.0], [2.0, 2.0], true),
-    ];
-    for (p0, p1, construction) in segs {
-        draw(h, sk, |geometry, [start, end, line, _]| {
-            geometry.add_defining_point(start, p0).expect("start");
-            geometry.add_defining_point(end, p1).expect("end");
-            geometry.add_line(line, [start, end]).expect("line");
-            geometry
-                .set_curve_construction(&[line], construction)
-                .expect("construction");
-            line
-        });
-    }
 }
 
 #[test]
@@ -362,4 +314,40 @@ fn assert_ascii_dxf_import(h: &mut Harness, dir: &std::path::Path) {
         },
     );
     assert!(res.entity_count >= 5, "got count {}", res.entity_count);
+}
+
+#[test]
+fn a_font_file_comes_into_the_document_and_a_missing_file_is_refused() {
+    let mut h = Harness::new();
+    let sketch_index = h.sketches.wire_index(h.sketch_id).expect("position");
+    let text: AddEntityIDResult = h.call(
+        METHOD_SKETCH_ADD_TEXT,
+        &AddTextArgs {
+            sketch_index,
+            text: "Hello".into(),
+            ..AddTextArgs::default()
+        },
+    );
+    let path = "../gui/assets/fonts/LiberationSans-Regular.ttf";
+    let mut args = SetTextFontArgs {
+        sketch_index,
+        entity_id: text.entity_id,
+        family: String::new(),
+        path: path.into(),
+    };
+    let font: SetTextFontResult = h.call(METHOD_SKETCH_SET_TEXT_FONT, &args);
+    assert_eq!(font.family, "Liberation Sans");
+    assert!(font.resource.starts_with("font-"), "{}", font.resource);
+    let saved = serde_yaml_ng::to_string(&h.sketches.recipe()).expect("saved sketches");
+    assert_eq!(
+        saved.matches("fontFiles").count() + saved.matches("font_files").count(),
+        1
+    );
+
+    args.path = "missing.ttf".into();
+    let refused = call_raw_err(&mut h, METHOD_SKETCH_SET_TEXT_FONT, &args);
+    assert!(refused.contains("missing.ttf"), "{refused}");
+    args.path.clear();
+    let refused = call_raw_err(&mut h, METHOD_SKETCH_SET_TEXT_FONT, &args);
+    assert!(refused.contains("expected a font file"), "{refused}");
 }

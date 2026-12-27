@@ -192,12 +192,9 @@ impl<D: Document> DocumentSession<D> {
     ///
     /// # Example
     /// ```
-    /// # use oblikovati_foundation::{DocumentId, FileIdentity, SystemGuidSource};
-    /// # use oblikovati_workspace::{DocumentSession, PresentationDocument};
-    /// let doc = PresentationDocument::new(DocumentId::new(1).unwrap(), "Demo");
-    /// let id = FileIdentity::new("0.170.0", &mut SystemGuidSource).unwrap();
-    /// let session = DocumentSession::new(doc, None, id, 8, true);
-    /// assert!(!session.is_dirty());
+    /// fn has_unsaved_edits(document: &oblikovati_workspace::OpenDocument) -> bool {
+    ///     document.as_part().is_some_and(|part| part.is_dirty())
+    /// }
     /// ```
     pub fn is_dirty(&self) -> bool {
         self.saved_generation.unwrap_or(0) != self.history.generation()
@@ -233,6 +230,11 @@ impl<D: Document> DocumentSession<D> {
 
     pub(crate) fn redo_labels(&self) -> &[HistoryLabel] {
         &self.redo_labels
+    }
+
+    /// The identity that the next committed change gets; a new change always makes it larger.
+    pub(crate) fn next_change(&self) -> u64 {
+        self.next_tx_id
     }
 
     /// Begin an explicit named transaction, returning mutable access to the document aggregate.
@@ -291,6 +293,12 @@ impl<D: Document> DocumentSession<D> {
     /// clearing redo history, or marking a clean document dirty.
     pub(crate) fn sync_derived_in_place(&mut self, f: impl FnOnce(&mut D)) {
         self.history.sync_derived_in_place(f);
+    }
+
+    /// Take a change of another document. The result must be evaluated again.
+    pub(crate) fn sync_from_source(&mut self, f: impl FnOnce(&mut D)) {
+        self.history.sync_derived_in_place(f);
+        self.evaluated_generation = None;
     }
 
     /// Undo the latest committed transaction and return the updated generation.

@@ -13,7 +13,10 @@ use oblikovati_api::{
     },
     wire::SetUpdateChannelArgs,
 };
-use oblikovati_bdd::{AppProcess, LaunchMode};
+use oblikovati_bdd::{
+    AppProcess, LaunchMode,
+    digest_text::{lower_hex, sha256_hex},
+};
 use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeMap,
@@ -68,7 +71,7 @@ fn build_signed_manifest(
     payload: &[u8],
     key: &SigningKey,
 ) -> (String, String) {
-    let sha = format!("{:x}", Sha256::digest(payload));
+    let sha = sha256_hex(payload);
     let manifest = serde_json::json!({
         "format": 1,
         "channel": "stable",
@@ -108,12 +111,7 @@ fn start_mock_feed(target_version: &str) -> MockFeed {
     let addr = listener.local_addr().expect("feed addr");
     let payload = b"oblikovati-bdd-mock-update-payload-v0.0017000.99.0".to_vec();
     let key = ephemeral_signing_key();
-    let pubkey_hex: String = key
-        .verifying_key()
-        .as_bytes()
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect();
+    let pubkey_hex = lower_hex(key.verifying_key().as_bytes());
     let payload_url = format!("http://{addr}/oblikovati-next.bin");
     let (manifest, sig) = build_signed_manifest(target_version, &payload_url, &payload, &key);
     let mut routes = BTreeMap::new();

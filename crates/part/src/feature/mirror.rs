@@ -421,7 +421,7 @@ fn normalize_mirror_version(recipe: &mut MirrorRecipe) -> Result<(), String> {
     Ok(())
 }
 
-fn validate_plane_ref(plane_ref: Option<MirrorPlaneRef>) -> Result<(), String> {
+pub(super) fn validate_plane_ref(plane_ref: Option<MirrorPlaneRef>) -> Result<(), String> {
     if let Some(MirrorPlaneRef::WorkPlane(FeatureId(0))) = plane_ref {
         return Err("mirror work plane FeatureId(0): expected a nonzero work plane".into());
     }

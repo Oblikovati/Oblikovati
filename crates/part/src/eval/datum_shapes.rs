@@ -3,11 +3,18 @@
 
 use super::evaluated::EvaluatedPart;
 use crate::{
-    document::PartDocument, eval_source::PartEvalSnapshot,
-    feature::work_geometry::WorkPlaneDisplaySettings, origin_visibility::OriginItem,
+    document::PartDocument,
+    eval_source::PartEvalSnapshot,
+    feature::{
+        FeatureId, part::PartFeatureDefinition, ucs::ResolvedUcs,
+        work_geometry::WorkPlaneDisplaySettings,
+    },
+    origin_visibility::OriginItem,
     sketch::SketchPlane,
 };
 
+/// The start of the reference of each part of a user coordinate system.
+pub(super) const UCS_REFERENCE: &str = "ucs/";
 /// Half the length of an axis in a part without bodies, in centimeters, as in Go #1851.
 const EMPTY_PART_REACH: f64 = 5.0;
 /// An axis goes past the model by this part of the model length along it.
@@ -15,6 +22,8 @@ const AXIS_MARGIN_RATIO: f64 = 0.35;
 /// The shortest model length and margin of an axis, in centimeters.
 const SHORTEST_AXIS_SPAN: f64 = 0.5;
 const SHORTEST_AXIS_MARGIN: f64 = 0.3;
+/// The length of an axis of a user coordinate system, in centimeters.
+const UCS_AXIS_LENGTH: f64 = 2.0;
 
 /// The reference of a datum, if the part shows it, and its shape: four corners for a plane, two
 /// ends for an axis, or one point.
@@ -60,6 +69,13 @@ impl EvaluatedPart {
         }
         let points = datums.points();
         shapes.extend(points.map(|(id, at)| (format!("point/{}", id.0), shown(id), vec![at])));
+        for (id, frame) in datums.ucs_frames() {
+            let is_shown = shown(id) && ucs_is_visible(&snapshot, id);
+            let parts = ucs_shapes(&snapshot, frame).into_iter();
+            shapes.extend(
+                parts.map(|(part, it)| (format!("{UCS_REFERENCE}{}/{part}", id.0), is_shown, it)),
+            );
+        }
         shapes
     }
 
@@ -109,6 +125,38 @@ fn origin_shapes(
     .into_iter()
     .flatten()
     .collect()
+}
+
+fn ucs_is_visible(snapshot: &PartEvalSnapshot, id: FeatureId) -> bool {
+    let feature = snapshot.work_geometry.get(id);
+    feature.is_ok_and(|feature| match feature.definition() {
+        PartFeatureDefinition::Ucs(ucs) => ucs.is_visible(),
+        _ => false,
+    })
+}
+
+/// The planes, the axes, and the center of a coordinate system. Its axes start at its origin, so
+/// the picture shows their directions.
+fn ucs_shapes(snapshot: &PartEvalSnapshot, ucs: ResolvedUcs) -> Vec<(&'static str, Vec<[f64; 3]>)> {
+    let settings = WorkPlaneDisplaySettings::default();
+    let plane = |name, frame: Result<SketchPlane, String>| {
+        let corners = plane_corners(snapshot, frame.ok()?, &settings)?;
+        Some((name, corners))
+    };
+    let axis = |name, direction: [f64; 3]| {
+        let end = std::array::from_fn(|i| ucs.origin[i] + direction[i] * UCS_AXIS_LENGTH);
+        Some((name, vec![ucs.origin, end]))
+    };
+    let shapes = [
+        plane("plane/yz", ucs.yz_plane()),
+        plane("plane/xz", ucs.xz_plane()),
+        plane("plane/xy", ucs.xy_plane()),
+        axis("axis/x", ucs.x_dir),
+        axis("axis/y", ucs.y_dir),
+        axis("axis/z", ucs.z_dir),
+        Some(("point/center", vec![ucs.origin])),
+    ];
+    shapes.into_iter().flatten().collect()
 }
 
 /// The display rectangle, or `None` when its saved corners make no rectangle on the plane.

@@ -103,7 +103,11 @@ impl LinkPicker {
                     .find(|source| source.document == id)
             })
             .map_or("(choose a document)", |source| source.display_name.as_str());
-        let Some(_combo) = ui.begin_combo("##link-source", preview) else {
+        let Some(_combo) = ui
+            .drop_list("##link-source", preview)
+            .name("Derive parameters from")
+            .open()
+        else {
             return;
         };
         for source in &snapshot.link_sources {

@@ -21,7 +21,7 @@ fn desktop_runtime_dispatches_all_five_v0170_updater_wire_endpoints() {
     let _lease = crate::test_context::acquire();
     let calls = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
     let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.0016900.1.0").unwrap();
-    rt.set_updater(crate::runtime::updater_test_fakes::build_test_updater(
+    rt.set_updater(crate::runtime::test_updater_fakes::build_test_updater(
         false, calls,
     ));
 
@@ -96,7 +96,7 @@ fn desktop_runtime_dispatches_all_five_v0170_updater_wire_endpoints() {
     drop(rt);
     let pkg_calls = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
     let mut rt_pkg = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.0016900.1.0").unwrap();
-    rt_pkg.set_updater(crate::runtime::updater_test_fakes::build_test_updater(
+    rt_pkg.set_updater(crate::runtime::test_updater_fakes::build_test_updater(
         true,
         pkg_calls.clone(),
     ));
@@ -143,4 +143,22 @@ fn resolve_runtime_paths_handles_macos_app_bundle_and_sibling_cli() {
         PathBuf::from(r"C:\Program Files\Oblikovati\bin\oblikovati.exe")
     );
     assert!(w_cli.to_string_lossy().ends_with("oblikovati-cli.exe"));
+}
+
+#[test]
+fn a_refused_command_tells_the_wire_client_the_real_cause() {
+    let _gui = super::lock_gui_runtime();
+    let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.171.0").unwrap();
+    let mut execute = |id: &str| {
+        let args = serde_json::to_vec(&serde_json::json!({ "id": id })).unwrap();
+        let mut capture = super::dummy_capture;
+        rt.dispatch_wire("commands.execute", &args, &mut capture)
+            .unwrap_err()
+            .to_string()
+    };
+    assert_eq!(
+        execute("Sketch.InsertAcad"),
+        "Sketch.InsertAcad is not available in this version"
+    );
+    assert!(execute("View.Nothing").contains("unknown command"));
 }

@@ -2,11 +2,10 @@
 //! Object, layer, wildcard, and shader picking black-box steps (#4304).
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_model_healthy, assert_model_tree_active, assert_selection_count,
-    assert_studio_visualization_ready, assert_workspace_panels_ready, clear_live_selection,
-    click_ui, create_studio_appearance, ensure_cv_curve, ensure_part_doc, ensure_surface_patch,
-    tap_named_key,
+    assert_selection_count, clear_live_selection, click_ui, create_studio_appearance,
+    ensure_cv_curve, ensure_part_doc, ensure_surface_patch, tap_named_key,
 };
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -60,10 +59,10 @@ fn when_drag_box_right_to_left(world: &mut BddWorld) {
     click_ui(world, "OK");
 }
 
-#[when(regex = r#"^I enter "([^"]+)"$"#)]
-fn when_enter_wildcard(world: &mut BddWorld, pattern: String) {
+#[when(r#"I enter "door_*""#)]
+fn when_enter_wildcard(world: &mut BddWorld) {
+    world.type_text("door_*").expect("type the pattern");
     tap_named_key(world, "Return");
-    assert!(!pattern.is_empty(), "expected non-empty step parameter");
 }
 
 #[when("I pick all objects")]
@@ -120,15 +119,19 @@ fn when_pick_by_shader_named(world: &mut BddWorld, shader: String) {
 }
 
 #[then(regex = r#"^six surfaces are picked and the control panel reports "([^"]+)"$"#)]
-fn then_six_surfaces_picked(world: &mut BddWorld, report: String) {
-    assert_workspace_panels_ready(world);
-    assert!(!report.is_empty(), "expected non-empty step parameter");
+fn then_six_surfaces_picked(
+    _world: &mut BddWorld,
+    _report: String,
+    step: &cucumber::gherkin::Step,
+) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("a chooser lists both faces by name and picking a name picks that face only")]
-fn then_chooser_lists_both_faces(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_chooser_lists_both_faces(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "a chooser lists both faces by name and picking a name picks that face only",
+    );
 }
 
 #[then(regex = r"^(both surfaces are picked|both are picked)$")]
@@ -138,8 +141,8 @@ fn then_both_picked(world: &mut BddWorld, arg1: String) {
 }
 
 #[then("every object, including the light, is picked")]
-fn then_every_object_including_light_picked(world: &mut BddWorld) {
-    assert_studio_visualization_ready(world);
+fn then_every_object_including_light_picked(_world: &mut BddWorld) {
+    expect::not_implemented("every object, including the light, is picked");
 }
 
 #[then("that surface is not picked")]
@@ -148,13 +151,13 @@ fn then_hidden_surface_not_picked(world: &mut BddWorld) {
 }
 
 #[then("nothing is picked and the control panel shows no selection")]
-fn then_nothing_picked_control_panel(world: &mut BddWorld) {
-    assert_workspace_panels_ready(world);
+fn then_nothing_picked_control_panel(_world: &mut BddWorld) {
+    expect::not_implemented("nothing is picked and the control panel shows no selection");
 }
 
 #[then("all layer-A surfaces are picked")]
-fn then_all_layer_a_picked(world: &mut BddWorld) {
-    assert_workspace_panels_ready(world);
+fn then_all_layer_a_picked(_world: &mut BddWorld) {
+    expect::not_implemented("all layer-A surfaces are picked");
 }
 
 #[then("all three are picked")]
@@ -163,8 +166,8 @@ fn then_all_three_picked(world: &mut BddWorld) {
 }
 
 #[then("both shader-A surfaces are picked")]
-fn then_both_shader_a_picked(world: &mut BddWorld) {
-    assert_studio_visualization_ready(world);
+fn then_both_shader_a_picked(_world: &mut BddWorld) {
+    expect::not_implemented("both shader-A surfaces are picked");
 }
 
 #[then("the inheriting surface is picked")]

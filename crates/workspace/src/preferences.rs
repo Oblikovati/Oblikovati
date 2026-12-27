@@ -4,8 +4,11 @@
 use oblikovati_assets::{
     AssetCodec, BuiltinAssetCatalog, ColorSchemeRegistry, ProjectAssetLibrary,
 };
-use oblikovati_command_core::{Keymap, MarkingMenus, ThemeLibrary, UiScaleOptions};
+use oblikovati_command_core::{
+    Keymap, MarkingMenuDisplay, MarkingMenus, ThemeLibrary, UiScaleOptions,
+};
 use serde::{Deserialize, Serialize};
+use std::sync::Arc;
 
 /// Application-wide user options shared across headless and interactive shells.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -30,8 +33,10 @@ impl Default for ApplicationOptions {
 
 /// Complete preference and shared asset store owned by [`crate::Workspace`].
 pub struct WorkspacePreferences {
-    pub keymap: Keymap,
-    pub marking_menus: MarkingMenus,
+    /// Each change goes through [`crate::Workspace::change_keymap`], so that the keys obey it.
+    pub(crate) keymap: Arc<Keymap>,
+    pub marking_menus: Arc<MarkingMenus>,
+    pub marking_menu_display: MarkingMenuDisplay,
     pub themes: ThemeLibrary,
     pub ui_scale: UiScaleOptions,
     pub options: ApplicationOptions,
@@ -43,8 +48,9 @@ pub struct WorkspacePreferences {
 impl Default for WorkspacePreferences {
     fn default() -> Self {
         Self {
-            keymap: Keymap::desktop_defaults(),
-            marking_menus: MarkingMenus::default(),
+            keymap: Arc::default(),
+            marking_menus: Arc::default(),
+            marking_menu_display: MarkingMenuDisplay::default(),
             themes: ThemeLibrary::new(Vec::new(), "Dark").expect("embedded themes are valid"),
             ui_scale: UiScaleOptions::default(),
             options: ApplicationOptions::default(),

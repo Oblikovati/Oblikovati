@@ -63,6 +63,9 @@ pub struct DrawingDimensionStyle {
     pub name: String,
     #[serde(default)]
     pub is_standard: bool,
+    /// The active standard offers the style for new and for selected dimensions.
+    #[serde(default = "default_true")]
+    pub in_standard: bool,
     #[serde(default)]
     pub linear_unit: DrawingLinearUnit,
     #[serde(default = "default_decimal_marker")]
@@ -101,6 +104,7 @@ impl DrawingDimensionStyle {
             Self {
                 name: "Default (ANSI)".into(),
                 is_standard: true,
+                in_standard: true,
                 linear_unit: DrawingLinearUnit::Inches,
                 decimal_marker: ".".into(),
                 linear_precision: 2,
@@ -120,6 +124,7 @@ impl DrawingDimensionStyle {
             Self {
                 name: "Default (ISO)".into(),
                 is_standard: true,
+                in_standard: true,
                 linear_unit: DrawingLinearUnit::Millimeters,
                 decimal_marker: ".".into(),
                 linear_precision: 2,
@@ -136,6 +141,30 @@ impl DrawingDimensionStyle {
                 arrowhead_style: DrawingArrowheadStyle::Filled,
             }
         }
+    }
+
+    /// A number as the style writes it: its decimal marker, and with or without the zeros before
+    /// and after it.
+    pub(crate) fn number(&self, value: f64, places: usize) -> String {
+        let shown = format!("{value:.places$}");
+        let (sign, digits) = match shown.strip_prefix('-') {
+            Some(digits) => ("-", digits),
+            None => ("", shown.as_str()),
+        };
+        let Some((whole, fraction)) = digits.split_once('.') else {
+            return shown;
+        };
+        let fraction = if self.trailing_zeros {
+            fraction
+        } else {
+            fraction.trim_end_matches('0')
+        };
+        if fraction.is_empty() {
+            return format!("{sign}{whole}");
+        }
+        let hides_zero = !self.leading_zeros && whole == "0";
+        let whole = if hides_zero { "" } else { whole };
+        format!("{sign}{whole}{}{fraction}", self.decimal_marker)
     }
 
     /// Unit text appended after a linear value: `" <unit>"` when `unit_string` is on, else

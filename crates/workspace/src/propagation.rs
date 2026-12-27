@@ -5,7 +5,7 @@ use oblikovati_assembly::{
     AssemblyDocument, AssemblyEvaluationService, ComponentSnapshotRegistry, EvaluatedAssembly,
     SavedAssemblyView,
 };
-use oblikovati_drawing::{DrawingDocument, DrawingProjectionService, ProjectedDrawingView};
+use oblikovati_drawing::ProjectedDrawingView;
 use oblikovati_foundation::{DocumentId, DomainError};
 use oblikovati_part::{EvaluatedPart, PartDocument, PartEvaluationService};
 use std::{
@@ -35,8 +35,10 @@ impl DownstreamRefreshReport {
     ///
     /// # Example
     /// ```no_run
-    /// use oblikovati_workspace::DownstreamRefreshReport;
-    /// let report = DownstreamRefreshReport::default();
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// let part = oblikovati_foundation::DocumentId::new(1).unwrap();
+    /// let (_, report) = ws.edit_part(part, "Edit", |_| Ok(())).unwrap();
     /// assert!(report.affected_documents().is_empty());
     /// ```
     pub fn affected_documents(&self) -> Vec<DocumentId> {
@@ -69,13 +71,6 @@ impl Default for WorkspaceDependencies {
 
 impl WorkspaceDependencies {
     /// Create an empty cross-document dependency graph and evaluation snapshot cache.
-    ///
-    /// # Example
-    /// ```no_run
-    /// use oblikovati_workspace::WorkspaceDependencies;
-    /// let deps = WorkspaceDependencies::new();
-    /// assert!(deps.edges().is_empty());
-    /// ```
     pub fn new() -> Self {
         Self {
             edges: BTreeSet::new(),
@@ -89,12 +84,6 @@ impl WorkspaceDependencies {
     }
 
     /// Record a directed dependency edge `source -> consumer` keyed by `reference`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// let mut deps = oblikovati_workspace::WorkspaceDependencies::new();
-    /// deps.link(oblikovati_foundation::DocumentId::new(1).unwrap(), oblikovati_foundation::DocumentId::new(2).unwrap(), "part.opd");
-    /// ```
     pub fn link(&mut self, source: DocumentId, consumer: DocumentId, reference: impl Into<String>) {
         if source == consumer {
             return;
@@ -107,12 +96,6 @@ impl WorkspaceDependencies {
     }
 
     /// Remove all edges and cached evaluation artifacts involving `id`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// let mut deps = oblikovati_workspace::WorkspaceDependencies::new();
-    /// deps.remove_document(oblikovati_foundation::DocumentId::new(1).unwrap());
-    /// ```
     pub fn remove_document(&mut self, id: DocumentId) {
         self.edges.retain(|e| e.source != id && e.consumer != id);
         self.part_services.remove(&id);
@@ -124,35 +107,16 @@ impl WorkspaceDependencies {
     }
 
     /// Remove all outgoing consumer dependency edges for `consumer` prior to live re-linking.
-    ///
-    /// # Example
-    /// ```no_run
-    /// let mut deps = oblikovati_workspace::WorkspaceDependencies::new();
-    /// deps.clear_consumer_edges(oblikovati_foundation::DocumentId::new(2).unwrap());
-    /// ```
     pub fn clear_consumer_edges(&mut self, consumer: DocumentId) {
         self.edges.retain(|e| e.consumer != consumer);
     }
 
     /// List all registered cross-document dependency edges.
-    ///
-    /// # Example
-    /// ```no_run
-    /// let deps = oblikovati_workspace::WorkspaceDependencies::new();
-    /// assert!(deps.edges().is_empty());
-    /// ```
     pub fn edges(&self) -> Vec<DependencyEdge> {
         self.edges.iter().cloned().collect()
     }
 
     /// Return the document that `consumer` loads for `reference`, if it is linked.
-    ///
-    /// # Example
-    /// ```
-    /// let deps = oblikovati_workspace::WorkspaceDependencies::default();
-    /// let id = oblikovati_foundation::DocumentId::new(1).unwrap();
-    /// assert!(deps.source_of(id, "Bracket.opd").is_none());
-    /// ```
     pub fn source_of(&self, consumer: DocumentId, reference: &str) -> Option<DocumentId> {
         let mut edges = self.edges.iter();
         edges
@@ -161,12 +125,6 @@ impl WorkspaceDependencies {
     }
 
     /// Return all direct and transitive consumers of `source` in breadth-first topological order.
-    ///
-    /// # Example
-    /// ```no_run
-    /// let deps = oblikovati_workspace::WorkspaceDependencies::new();
-    /// let _ = deps.transitive_consumers(oblikovati_foundation::DocumentId::new(1).unwrap());
-    /// ```
     pub fn transitive_consumers(&self, source: DocumentId) -> Vec<DocumentId> {
         let mut visited = BTreeSet::new();
         let mut queue = VecDeque::from([source]);
@@ -178,12 +136,6 @@ impl WorkspaceDependencies {
     }
 
     /// Return the direct upstream source linked to `consumer`, if any.
-    ///
-    /// # Example
-    /// ```no_run
-    /// let deps = oblikovati_workspace::WorkspaceDependencies::new();
-    /// assert!(deps.primary_source_of(oblikovati_foundation::DocumentId::new(2).unwrap()).is_none());
-    /// ```
     pub fn primary_source_of(&self, consumer: DocumentId) -> Option<DocumentId> {
         self.edges
             .iter()
@@ -192,69 +144,31 @@ impl WorkspaceDependencies {
     }
 
     /// Borrow the latest immutable evaluated Part snapshot for `id`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// let deps = oblikovati_workspace::WorkspaceDependencies::new();
-    /// assert!(deps.part_snapshot(oblikovati_foundation::DocumentId::new(1).unwrap()).is_none());
-    /// ```
     pub fn part_snapshot(&self, id: DocumentId) -> Option<&Arc<EvaluatedPart>> {
         self.part_snapshots.get(&id)
     }
 
     /// Borrow the latest immutable evaluated Assembly snapshot for `id`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// let deps = oblikovati_workspace::WorkspaceDependencies::new();
-    /// assert!(deps.assembly_snapshot(oblikovati_foundation::DocumentId::new(1).unwrap()).is_none());
-    /// ```
     pub fn assembly_snapshot(&self, id: DocumentId) -> Option<&Arc<EvaluatedAssembly>> {
         self.assembly_snapshots.get(&id)
     }
 
     /// Borrow the latest projected Drawing views for `id`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// let deps = oblikovati_workspace::WorkspaceDependencies::new();
-    /// assert!(deps.drawing_views(oblikovati_foundation::DocumentId::new(1).unwrap()).is_none());
-    /// ```
     pub fn drawing_views(&self, id: DocumentId) -> Option<&[ProjectedDrawingView]> {
         self.drawing_views.get(&id).map(Vec::as_slice)
     }
 
     /// Return the upstream source generation stamped when `drawing_id` was last projected.
-    ///
-    /// # Example
-    /// ```no_run
-    /// let deps = oblikovati_workspace::WorkspaceDependencies::new();
-    /// assert!(deps.drawing_source_generation(oblikovati_foundation::DocumentId::new(1).unwrap()).is_none());
-    /// ```
     pub fn drawing_source_generation(&self, drawing_id: DocumentId) -> Option<u64> {
         self.drawing_source_generations.get(&drawing_id).copied()
     }
 
     /// Borrow or lazily create the per-document [`PartEvaluationService`].
-    ///
-    /// # Example
-    /// ```no_run
-    /// let mut deps = oblikovati_workspace::WorkspaceDependencies::new();
-    /// let _svc = deps.part_service_mut(oblikovati_foundation::DocumentId::new(1).unwrap());
-    /// ```
     pub fn part_service_mut(&mut self, id: DocumentId) -> &mut PartEvaluationService {
         self.part_services.entry(id).or_default()
     }
 
     /// Evaluate `doc` and cache its immutable `Arc<EvaluatedPart>` snapshot.
-    ///
-    /// # Example
-    /// ```no_run
-    /// let mut deps = oblikovati_workspace::WorkspaceDependencies::new();
-    /// let id = oblikovati_foundation::DocumentId::new(1).unwrap();
-    /// let mut part = oblikovati_part::PartDocument::new(id, "Part1");
-    /// let _ = deps.evaluate_part(id, &mut part);
-    /// ```
     #[allow(clippy::arc_with_non_send_sync)]
     pub fn evaluate_part(
         &mut self,
@@ -268,13 +182,6 @@ impl WorkspaceDependencies {
     }
 
     /// Evaluate `assembly` against currently cached upstream Part and sub-assembly snapshots.
-    ///
-    /// # Example
-    /// ```no_run
-    /// fn eval(deps: &mut oblikovati_workspace::WorkspaceDependencies, id: oblikovati_foundation::DocumentId, doc: &oblikovati_assembly::AssemblyDocument) {
-    ///     let _ = deps.evaluate_assembly(id, doc);
-    /// }
-    /// ```
     pub fn evaluate_assembly(
         &mut self,
         id: DocumentId,
@@ -287,19 +194,18 @@ impl WorkspaceDependencies {
         Ok(evaluated)
     }
 
+    /// Evaluate a changed copy of the document `id`. The kept snapshot stays the one of the document.
+    pub(crate) fn evaluate_assembly_copy(
+        &mut self,
+        id: DocumentId,
+        copy: &AssemblyDocument,
+    ) -> Result<Arc<EvaluatedAssembly>, DomainError> {
+        let registry = self.build_component_registry(id);
+        let service = self.assembly_services.entry(id).or_default();
+        service.evaluate_full(copy, &registry)
+    }
+
     /// Evaluate `doc` in Express mode from a validated [`SavedAssemblyView`] without loading children.
-    ///
-    /// # Example
-    /// ```no_run
-    /// fn eval_express(
-    ///     deps: &mut oblikovati_workspace::WorkspaceDependencies,
-    ///     id: oblikovati_foundation::DocumentId,
-    ///     doc: &oblikovati_assembly::AssemblyDocument,
-    ///     view: &oblikovati_assembly::SavedAssemblyView,
-    /// ) {
-    ///     let _ = deps.evaluate_assembly_express(id, doc, view);
-    /// }
-    /// ```
     pub fn evaluate_assembly_express(
         &mut self,
         id: DocumentId,
@@ -313,13 +219,6 @@ impl WorkspaceDependencies {
     }
 
     /// Upgrade an Express assembly to Full live B-Rep evaluation over cached component snapshots.
-    ///
-    /// # Example
-    /// ```no_run
-    /// fn load_full(deps: &mut oblikovati_workspace::WorkspaceDependencies, id: oblikovati_foundation::DocumentId, doc: &oblikovati_assembly::AssemblyDocument) {
-    ///     let _ = deps.load_full_assembly(id, doc);
-    /// }
-    /// ```
     pub fn load_full_assembly(
         &mut self,
         id: DocumentId,
@@ -332,45 +231,22 @@ impl WorkspaceDependencies {
         Ok(evaluated)
     }
 
-    /// Project all active-sheet views of `drawing` from its linked Part or Assembly snapshot.
-    ///
-    /// # Example
-    /// ```no_run
-    /// fn project(deps: &mut oblikovati_workspace::WorkspaceDependencies, id: oblikovati_foundation::DocumentId, doc: &oblikovati_drawing::DrawingDocument) {
-    ///     let _ = deps.project_drawing(id, doc);
-    /// }
-    /// ```
-    pub fn project_drawing(
+    /// Keep the views of a drawing for its readers, with the version of its own model.
+    pub(crate) fn keep_drawing_views(
         &mut self,
-        drawing_id: DocumentId,
-        doc: &DrawingDocument,
-    ) -> Result<Vec<ProjectedDrawingView>, DomainError> {
-        let Some(source_id) = self.primary_source_of(drawing_id) else {
-            return Ok(Vec::new());
-        };
-        let (views, src_gen) = self.project_from_source(doc, source_id)?;
-        self.drawing_views.insert(drawing_id, views.clone());
-        self.drawing_source_generations.insert(drawing_id, src_gen);
-        Ok(views)
+        drawing: DocumentId,
+        views: Vec<ProjectedDrawingView>,
+        source_generation: u64,
+    ) {
+        self.drawing_views.insert(drawing, views);
+        self.drawing_source_generations
+            .insert(drawing, source_generation);
     }
 
-    fn project_from_source(
+    pub(crate) fn build_component_registry(
         &self,
-        doc: &DrawingDocument,
-        source_id: DocumentId,
-    ) -> Result<(Vec<ProjectedDrawingView>, u64), DomainError> {
-        if let Some(part) = self.part_snapshots.get(&source_id) {
-            let views = project_sheet_part(doc, part)?;
-            return Ok((views, part.generation()));
-        }
-        if let Some(asm) = self.assembly_snapshots.get(&source_id) {
-            let views = project_sheet_assembly(doc, asm)?;
-            return Ok((views, asm.generation()));
-        }
-        Ok((Vec::new(), 0))
-    }
-
-    fn build_component_registry(&self, consumer: DocumentId) -> ComponentSnapshotRegistry {
+        consumer: DocumentId,
+    ) -> ComponentSnapshotRegistry {
         let mut registry = ComponentSnapshotRegistry::new();
         for edge in self.edges.iter().filter(|e| e.consumer == consumer) {
             self.insert_component_snapshot(&mut registry, edge);
@@ -405,28 +281,4 @@ fn enqueue_direct_consumers(
         ordered.push(edge.consumer);
         queue.push_back(edge.consumer);
     }
-}
-
-fn project_sheet_part(
-    doc: &DrawingDocument,
-    part: &EvaluatedPart,
-) -> Result<Vec<ProjectedDrawingView>, DomainError> {
-    let active = &doc.sheets()[doc.active_sheet()];
-    active
-        .views
-        .iter()
-        .map(|view| DrawingProjectionService::project_part(view, part))
-        .collect()
-}
-
-fn project_sheet_assembly(
-    doc: &DrawingDocument,
-    asm: &EvaluatedAssembly,
-) -> Result<Vec<ProjectedDrawingView>, DomainError> {
-    let active = &doc.sheets()[doc.active_sheet()];
-    active
-        .views
-        .iter()
-        .map(|view| DrawingProjectionService::project_assembly(view, asm))
-        .collect()
 }

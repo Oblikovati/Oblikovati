@@ -13,17 +13,20 @@ pub enum ApplicationPrompt {
     DuplicateSketchConstraint,
     OverConstrainedSketch,
     RemoveSketchConstraintsOnMove,
+    /// A suppressed component is not in the bill of materials.
+    SuppressComponent,
 }
 
 impl ApplicationPrompt {
-    /// All six guarded application prompts in canonical order.
-    pub const ALL: [Self; 6] = [
+    /// All seven guarded application prompts in canonical order.
+    pub const ALL: [Self; 7] = [
         Self::SaveChanges,
         Self::ExitEnvironment,
         Self::ExistingSectionView,
         Self::DuplicateSketchConstraint,
         Self::OverConstrainedSketch,
         Self::RemoveSketchConstraintsOnMove,
+        Self::SuppressComponent,
     ];
 }
 
@@ -107,6 +110,7 @@ pub struct PromptPreferences {
     pub duplicate_sketch_constraint: PromptFrequency,
     pub over_constrained_sketch: PromptFrequency,
     pub remove_sketch_constraints_on_move: PromptFrequency,
+    pub suppress_component: PromptFrequency,
 }
 
 impl PromptPreferences {
@@ -131,6 +135,7 @@ impl PromptPreferences {
             ApplicationPrompt::RemoveSketchConstraintsOnMove => {
                 self.remove_sketch_constraints_on_move
             }
+            ApplicationPrompt::SuppressComponent => self.suppress_component,
         }
     }
 
@@ -158,6 +163,7 @@ impl PromptPreferences {
             ApplicationPrompt::RemoveSketchConstraintsOnMove => {
                 self.remove_sketch_constraints_on_move = frequency
             }
+            ApplicationPrompt::SuppressComponent => self.suppress_component = frequency,
         }
         self
     }
@@ -203,6 +209,7 @@ impl PromptPreferences {
             remove_sketch_constraints_on_move: strip_session_only(
                 self.remove_sketch_constraints_on_move,
             ),
+            suppress_component: strip_session_only(self.suppress_component),
         }
     }
 }

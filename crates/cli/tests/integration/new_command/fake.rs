@@ -60,6 +60,9 @@ impl DocumentFiles for RecordedFiles {
         observe(&self.store, self.failure, "canonical")?;
         Ok(fixture_native_path(requested))
     }
+    fn keep_old_version(&mut self, _: &Path, _: usize) -> io::Result<()> {
+        observe(&self.store, self.failure, "old version")
+    }
 }
 pub(super) struct RecordedStage {
     store: Rc<RefCell<RecordedStore>>,

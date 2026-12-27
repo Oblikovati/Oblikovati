@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch `slot-arc` (slot_arc_b) Cucumber steps (#4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -22,7 +23,7 @@ fn click_shallow_arc_points(world: &mut BddWorld) {
 
 #[then("the command advances to Select point on slot without a warning")]
 fn advances_to_point_on_slot_no_warning(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::status(world, &["Select point on slot without a warning"]);
 }
 
 #[when("the user types 2 and press Enter separately")]
@@ -31,13 +32,15 @@ fn type_2_and_press_enter_separately(world: &mut BddWorld) {
 }
 
 #[then("a shallow curved slot is created and Select start of center arc appears")]
-fn shallow_slot_created_and_start_prompt(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn shallow_slot_created_and_start_prompt(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "a shallow curved slot is created and Select start of center arc appears",
+    );
 }
 
 #[then("the result remains and Ready reports 264 dimensions needed")]
-fn result_remains_264_dof(world: &mut BddWorld) {
-    common::verify_dof_queried(world, None);
+fn result_remains_264_dof(_world: &mut BddWorld) {
+    expect::not_implemented("the result remains and Ready reports 264 dimensions needed");
 }
 
 #[when("the user measures its inner and outer sides")]
@@ -47,17 +50,17 @@ fn measure_shallow_inner_and_outer(world: &mut BddWorld) {
 
 #[then("radii are 49,747 mm and 51,747 mm respectively")]
 fn radii_49747_51747(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["49.747 mm", "51.747 mm"]);
 }
 
 #[then("both sweeps are 21,27 deg")]
-fn both_sweeps_2127(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn both_sweeps_2127(_world: &mut BddWorld) {
+    expect::not_implemented("both sweeps are 21,27 deg");
 }
 
 #[then("the shallow slot disappears and the count returns to 259")]
-fn shallow_disappears_259(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn shallow_disappears_259(_world: &mut BddWorld) {
+    expect::not_implemented("the shallow slot disappears and the count returns to 259");
 }
 
 #[when("the user redoes and inspect a settled frame")]
@@ -66,13 +69,13 @@ fn redo_and_settle(world: &mut BddWorld) {
 }
 
 #[then("the shallow slot returns and the count is 264")]
-fn shallow_returns_264(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn shallow_returns_264(_world: &mut BddWorld) {
+    expect::not_implemented("the shallow slot returns and the count is 264");
 }
 
 #[then("the prior sketch remains with 259 dimensions needed")]
 fn prior_sketch_259(world: &mut BddWorld) {
-    common::verify_dof_queried(world, None);
+    expect::dimensions_needed(world, 259);
 }
 
 #[given("the reconstructed major arc slot has center radius 4 mm and width 2 mm")]
@@ -94,7 +97,7 @@ fn open_measure_select_outer_midpoint(world: &mut BddWorld) {
 
 #[then("Measure identifies a Middle Point at (0, 3.443, 33.783) mm")]
 fn measure_middle_point_3443_33783(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+    expect::text_shown(world, &["0", "3.443", "33.783"]);
 }
 
 #[when("the user clicks empty canvas to clear that selection")]
@@ -119,29 +122,29 @@ fn clear_and_select_outer_inner(world: &mut BddWorld) {
 
 #[then("their radii are 5.000 mm and 3.000 mm")]
 fn radii_5_and_3(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["5.000 mm", "3.000 mm"]);
 }
 
 #[then("both sweeps are 262.82 degrees and both displayed centers match")]
-fn sweeps_26282_matching_centers(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn sweeps_26282_matching_centers(_world: &mut BddWorld) {
+    expect::not_implemented("both sweeps are 262.82 degrees and both displayed centers match");
 }
 
 #[then("the displayed center is (0, -1.557, 33.783) mm")]
 fn displayed_center_1557_33783(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["0", "-1.557", "33.783"]);
 }
 
 #[then("Maximum Distance is 8.000 mm")]
 fn max_distance_8(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["Maximum Distance", "8.000 mm"]);
 }
 
 #[then("Measure closes while the slot remains")]
 #[then("Measure closes while the outline remains")]
 #[then("Measure closes and the contour remains")]
-fn measure_closes_slot_remains(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn measure_closes_slot_remains(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[given("the reconstructed lower-bowing width 2 slot outline is visible")]
@@ -158,17 +161,17 @@ fn open_measure_select_outer_inner(world: &mut BddWorld) {
 
 #[then("their radii are 5.426 mm and 3.426 mm")]
 fn radii_5426_3426(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["5.426 mm", "3.426 mm"]);
 }
 
 #[then("both sweeps are 104.27 degrees")]
-fn sweeps_10427(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn sweeps_10427(_world: &mut BddWorld) {
+    expect::not_implemented("both sweeps are 104.27 degrees");
 }
 
 #[then("both displayed centers match")]
-fn both_displayed_centers_match(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn both_displayed_centers_match(_world: &mut BddWorld) {
+    expect::not_implemented("both displayed centers match");
 }
 
 #[when("the user selects Slot Three Point Arc and its start, end, curvature and width points")]
@@ -178,13 +181,15 @@ fn select_slot_arc_four_points(world: &mut BddWorld) {
 }
 
 #[then("the curved band and caps and construction arc appear with tangent glyphs")]
-fn curved_band_caps_construction_and_tangents(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn curved_band_caps_construction_and_tangents(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the curved band and caps and construction arc appear with tangent glyphs",
+    );
 }
 
 #[then("the profile remains at Ready")]
-fn profile_remains_at_ready(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn profile_remains_at_ready(_world: &mut BddWorld) {
+    expect::not_implemented("the profile remains at Ready");
 }
 
 #[given(
@@ -208,6 +213,9 @@ fn accept_width_2(world: &mut BddWorld) {
 
 #[then("the completed profile appears and Select start of center arc returns")]
 #[then("the curved profile appears and Select start of center arc returns")]
-fn completed_profile_and_select_start_returns(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn completed_profile_and_select_start_returns(
+    _world: &mut BddWorld,
+    step: &cucumber::gherkin::Step,
+) {
+    expect::not_implemented(&step.value);
 }

@@ -20,6 +20,31 @@ pub struct DocumentProperty {
     pub from_parameter: String,
 }
 
+impl DocumentProperty {
+    /// The value as a table or a drawing shows it.
+    ///
+    /// ```
+    /// use oblikovati_api::types::VariantValue;
+    /// use oblikovati_foundation::{DocumentProperties, USER_DEFINED};
+    /// let mut properties = DocumentProperties::default();
+    /// properties.put(USER_DEFINED, "Coats", VariantValue::Integer(2)).unwrap();
+    /// assert_eq!(properties.get(USER_DEFINED, "Coats").unwrap().text(), "2");
+    /// ```
+    pub fn text(&self) -> String {
+        match &self.value {
+            VariantValue::String(text) => text.clone(),
+            VariantValue::Integer(value) => value.to_string(),
+            VariantValue::Double(value) => value.to_string(),
+            VariantValue::Boolean(true) => "Yes".to_owned(),
+            VariantValue::Boolean(false) => "No".to_owned(),
+            VariantValue::Bytes(value) => {
+                format!("{} bytes", value.0.as_ref().map_or(0, Vec::len))
+            }
+            VariantValue::Uninitialized => String::new(),
+        }
+    }
+}
+
 /// Properties retain insertion order within a set.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DocumentPropertySet {

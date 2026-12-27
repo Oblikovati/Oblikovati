@@ -76,7 +76,10 @@ impl DocumentSketches {
         )
     }
     /// Solve one sketch with explicit scalar limits and a projection closure, returning updated sketches and cancellation flag.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "the callers cannot name `SolveOptions`, because the solver is not their dependency"
+    )]
     pub fn solve_one_with_limits(
         &self,
         id: DocumentSketchId,
@@ -107,7 +110,10 @@ impl DocumentSketches {
     }
 
     /// Solve pending sketches with explicit scalar limits and a projection closure.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "the callers cannot name `SolveOptions`, because the solver is not their dependency"
+    )]
     pub fn solve_pending_with_limits(
         &self,
         parameters: &ParameterCollection<u64>,

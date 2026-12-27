@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Shared layout for unavailable ribbon commands.
 use super::NOT_PORTED;
+use crate::accessible_controls::AccessibleControls;
 use imgui::Ui;
 
 pub(super) fn sketch_insert_commands(
@@ -29,9 +30,7 @@ pub(super) fn sketch_insert_commands(
         actions,
     );
     if ui.is_item_hovered() {
-        ui.tooltip_text(
-            "Import Points\nCreates sketch points, lines, or a spline from a spreadsheet.",
-        );
+        ui.tip_text("Import Points\nCreates sketch points, lines, or a spline from a spreadsheet.");
     }
     let size = muted_command_position(ui, origin, icons, 2);
     icons.command_button(
@@ -98,50 +97,26 @@ pub(super) fn manage_insert_commands(
         actions,
     );
 }
-pub(super) fn part_modify_controls(
-    ui: &Ui,
-    origin: [f32; 2],
-    state: &crate::GuiCommandState,
-    actions: &mut Vec<crate::GuiShellAction>,
-    owners: &mut crate::ribbon_panels::RibbonPanelOwners<'_>,
-) {
-    let icons = owners.icons;
-    let size = muted_command_position(ui, origin, icons, 0);
-    let action = crate::GuiShellAction::Command("Modify.Hole");
-    icons.command_button(ui, "Hole", action, state, size, actions);
-    if owners.hole_tip {
-        crate::ribbon_key_tips::badge(ui, "HO");
-    }
-    let size = muted_command_position(ui, origin, icons, 1);
-    let action = crate::GuiShellAction::OpenFillet;
-    icons.command_button(ui, "Fillet", action, state, size, actions);
-    let size = muted_command_position(ui, origin, icons, 2);
-    let action = crate::GuiShellAction::OpenChamfer;
-    icons.command_button(ui, "Chamfer", action, state, size, actions);
-    let size = muted_command_position(ui, origin, icons, 3);
-    icons.command_button(
-        ui,
-        "Shell",
-        crate::GuiShellAction::OpenShellFeature,
-        state,
-        size,
-        actions,
-    );
-}
-// Put these unavailable commands after the existing grid, including optional Move Bodies.
-const COMPACT_MODIFY_COMMANDS: [(usize, &str); 3] = [(5, "Slot"), (6, "Draft"), (7, "Thread")];
+/// These commands come after the grid of the main panel, including the optional Move Bodies.
+const COMPACT_MODIFY_COMMANDS: [(usize, &str, &str); 3] = [
+    (5, "Slot", "Modify.Slot"),
+    (6, "Draft", "Modify.Draft"),
+    (7, "Thread", "Modify.Thread"),
+];
 
-/// Show available names in the side pane without enabling unported commands.
-/// For example, the left-docked Modify pane lists a disabled Draft button.
+/// A side pane has no area for additional commands, thus it shows them after the main commands.
+/// For example, the left-docked Modify pane starts Draft.
 pub(crate) fn compact_modify_commands(
     ui: &Ui,
     origin: [f32; 2],
-    icons: &crate::icons::GuiRibbonIcons,
-    large_shell: bool,
+    (icons, large_shell): (&crate::icons::GuiRibbonIcons, bool),
+    state: &crate::GuiCommandState,
+    actions: &mut Vec<crate::GuiShellAction>,
 ) {
-    for (slot, label) in COMPACT_MODIFY_COMMANDS {
+    for (slot, label, command) in COMPACT_MODIFY_COMMANDS {
         let size = muted_command_position(ui, origin, icons, slot + usize::from(large_shell));
-        muted_command(ui, label, NOT_PORTED, icons, None, false, size);
+        let action = crate::GuiShellAction::Command(command);
+        icons.command_button(ui, label, action, state, size, actions);
     }
 }
 
@@ -153,7 +128,7 @@ pub(crate) fn compact_modify_width(
 ) -> f32 {
     COMPACT_MODIFY_COMMANDS
         .iter()
-        .map(|&(slot, _)| {
+        .map(|&(slot, ..)| {
             let (position, size) = appearance.cell(slot + usize::from(large_shell));
             position[0] + size[0]
         })
@@ -180,7 +155,7 @@ pub(super) fn muted_icon_commands(
         );
     }
 }
-fn muted_command_position(
+pub(crate) fn muted_command_position(
     ui: &Ui,
     origin: [f32; 2],
     icons: &crate::icons::GuiRibbonIcons,
@@ -209,7 +184,7 @@ pub(super) fn muted_command(
         crate::ribbon_key_tips::badge(ui, "HO");
     }
     if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
-        ui.tooltip_text(reason);
+        ui.tip_text(reason);
     }
 }
 

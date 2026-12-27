@@ -24,7 +24,6 @@ pub struct SketchApplicationOptions {
 }
 impl Default for SketchApplicationOptions {
     fn default() -> Self {
-        // #3764: a legacy file without autoProjectOrigin keeps Go's default-on policy.
         Self {
             grid_spacing_cm: 1.0,
             grid_visible: true,
@@ -40,7 +39,8 @@ impl Default for SketchApplicationOptions {
             dimension_input: true,
             dimension_input_cartesian: false,
             create_dimensions_on_value_input: true,
-            auto_project_origin: true,
+            // Off, because no sketch projects the origin yet; the setter refuses a change (#4394).
+            auto_project_origin: false,
             suppress_format_overrides: false,
             auto_scale_on_initial_dimension: false,
             show_constraints_for_selected_objects: false,
@@ -59,14 +59,6 @@ impl SketchApplicationOptions {
         Ok(())
     }
 }
-/// Inject the one application preference owner across UI and automation calls.
-pub trait SketchPreferenceAccess {
-    /// Read the current validated options; example: `preferences.sketch_options().auto_project_origin`.
-    fn sketch_options(&self) -> &SketchApplicationOptions;
-    /// Persist before publishing a new group; failure must preserve current options.
-    /// Example: `preferences.set_sketch_options(updated)?`.
-    fn set_sketch_options(&mut self, options: SketchApplicationOptions) -> Result<(), String>;
-}
 
 /// Part defaults shared by desktop and automation, independent of document history.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -84,14 +76,6 @@ impl Default for PartApplicationOptions {
         }
     }
 }
-/// Access the application-owned Part settings.
-pub trait PartPreferenceAccess {
-    /// Read accepted Part settings; example: `preferences.part_options()`.
-    fn part_options(&self) -> PartApplicationOptions;
-    /// Persist before publication; example: `preferences.set_part_options(options)?`.
-    fn set_part_options(&mut self, options: PartApplicationOptions) -> Result<(), String>;
-}
-
 /// Match canonical document sketch defaults rather than zero-value API DTO fields (#3772).
 ///
 /// Example: `let defaults = default_sketch_settings();`

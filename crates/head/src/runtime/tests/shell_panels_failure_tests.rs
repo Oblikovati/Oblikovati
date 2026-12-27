@@ -130,26 +130,54 @@ fn unknown_document_kind_keeps_new_document_open_with_error() {
 }
 
 #[test]
-fn unknown_material_keeps_browser_open_and_no_document_is_a_no_op() {
+fn the_asset_panel_refuses_an_unknown_material_and_a_missing_part() {
     let _guard = lock_gui_runtime();
     let mut rt = runtime();
     let kind = ShellPanelKind::MaterialAppearanceBrowser;
+    assert_ok_keeps_panel_open(&mut rt, kind, "material", choice("Unobtainium"));
+    let refusal = rt.status_message();
+    assert!(refusal.contains("expected an active part"), "{refusal}");
+    author_extruded_part(&mut rt, "Box", "2 cm");
+    assert_ok_keeps_panel_open(&mut rt, kind, "material", choice("Unobtainium"));
+    let refusal = rt.status_message();
+    assert!(refusal.contains("material \"Unobtainium\""), "{refusal}");
+}
+
+#[test]
+fn the_asset_panel_assigns_only_the_changed_asset_of_the_part() {
+    let _guard = lock_gui_runtime();
+    let mut rt = runtime();
+    author_extruded_part(&mut rt, "Box", "2 cm");
+    let before = projected(&mut rt);
+    let steps = before.undo_label.clone();
+    let kind = ShellPanelKind::MaterialAppearanceBrowser;
     rt.open_shell_panel(kind);
-    set_field(&mut rt, "material", choice("Unobtainium"));
-    rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(PropertyPanelEvent::Ok));
+    rt.commit_shell_panel(true);
     assert_eq!(
-        rt.active_shell_panel(),
-        None,
-        "no active document is an intentional no-op"
+        projected(&mut rt).undo_label,
+        steps,
+        "no change, no undo step"
     );
-    rt.start_command(ShellPanelKind::HomeNewDocument.command_id())
-        .unwrap();
+    let part = before.browser.unwrap();
+    let wanted = part
+        .materials
+        .iter()
+        .find(|it| Some(&it.id) != part.part_material.as_ref());
+    let wanted = wanted.expect("a second material").clone();
+    set_field(&mut rt, "material", choice(&wanted.name));
+    set_field(&mut rt, "filter", PanelValue::Text("no such asset".into()));
     rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(PropertyPanelEvent::Ok));
-    assert!(
-        rt.workspace().active_document().is_some(),
+    let after = projected(&mut rt).browser.unwrap();
+    assert_eq!(
+        after.part_material,
+        Some(wanted.id),
         "{}",
         rt.status_message()
     );
-    assert_ok_keeps_panel_open(&mut rt, kind, "material", choice("Unobtainium"));
-    assert!(rt.status_message().contains("material \"Unobtainium\""));
+    assert_eq!(after.part_appearance, part.part_appearance);
+}
+
+fn projected(rt: &mut Rt) -> oblikovati_gui::GuiCommandState {
+    rt.refresh_document_projection();
+    rt.build_frame_commands()
 }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Freeform Match Edge and Weld Vertices (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::{assert_body_count_at_least, select_refs},
@@ -38,8 +39,8 @@ fn ff_match_edge_when_freeform_and_model_edges_selected(world: &mut BddWorld) {
 }
 
 #[then("a preview is displayed and OK becomes available")]
-fn ff_match_edge_then_preview_displayed_and_ok_available(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+fn ff_match_edge_then_preview_displayed_and_ok_available(_world: &mut BddWorld) {
+    expect::not_implemented("a preview is displayed and OK becomes available");
 }
 
 #[then("an achieved tolerance and continuity options are displayed.")]
@@ -77,7 +78,7 @@ fn ff_match_edge_then_reports_match_failed(world: &mut BddWorld) {
 
 #[then("the Match Edge dialog is shown again.")]
 fn ff_match_edge_then_match_edge_dialog_shown_again(world: &mut BddWorld) {
-    assert_widget_visible(world, "Match Edge");
+    expect::text_shown(world, &["Match Edge"]);
 }
 
 #[given("accepting the operation produces the captured Match failure")]

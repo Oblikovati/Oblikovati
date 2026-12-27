@@ -1,0 +1,282 @@
+Given Dark Gray Color is active
+Given Extrusion1 is being edited
+Given Fillet1 is on a long top edge with radius driven by the extrusion distance minus 18 mm
+Given Loft1 is expanded in the Model browser
+Given Sketch1 contains one finished open line segment
+Given Sketch3 is attached to the top planar face
+Given Sweep1 is edited with a valid Cut preview
+Given Work Plane1 at Z=10 mm is available as the parallel To reference
+Given `fixtures/cad/import/stage-single-solid-native.py` stages a disposable native part and its source in a new directory
+Given a copy of `fixtures/cad/extrusion/extrusion-base-circle.opd` is open with the circular profile selected in a 10 mm Extrude preview
+Given a disposable copy of `fixtures/cad/loft/three-section-constrained.opd` is open with its three closed 2D sections visible
+Given a disposable copy of the native fixture "fixtures/cad/advanced-surfacing/two-patch-g0-gap.opd" is open with CVs and hulls shown
+Given a fresh copy of `fixtures/cad/extrusion/curved-planar-target-candidate.opd` is open
+Given a fresh copy of `fixtures/cad/extrusion/curved-termination-candidate.opd` is open
+Given a fresh copy of `fixtures/cad/extrusion/extrusion-base-circle.opd` is open in a new solid extrusion from its circular sketch
+Given a fresh copy of `fixtures/cad/extrusion/extrusion-rect-20mm.opd` is open with its top planar face visible
+Given a fresh copy of `fixtures/cad/extrusion/face-extension-candidate.opd` is open
+Given a fresh copy of `fixtures/cad/extrusion/open-profile-midplane-candidate.opd` is open
+Given a fresh copy of `fixtures/cad/extrusion/two-body-cut-candidate.opd` is open
+Given a new empty metric part document
+Given a writable copy of `fixtures/cad/split/short-line.opd` is open
+Given fresh writable copies of `fixtures/cad/extrusion/assembly-extrusion-candidate.oad` and its adjacent `extrusion-rect-8mm.opd` component are in the same directory
+Given its finished 3D Sketch1 contains two spatially separated closed line loops
+Given its open line lies inside the block's mid-plane section with endpoints extendable to opposite boundary edges
+Given one solid body and the imported and repaired geometry are visible
+Given red freedom arrows are visible and Ready reports 4 dimensions needed
+Given the 3D rail sketch is unshared
+Given the Primitives panel is visible
+Given the assembly copy is open with Sketch1 visible and its rectangular profile selected
+Given the block's Z=0 face is laterally offset from the projected profile
+Given the block's near face completely spans the projected circle
+Given the boss uses the 6 mm radius profile in Sketch2 and the 10 mm outward path in Sketch3
+Given the cylindrical solid has a smaller circular profile on its top and a straight inward path
+Given the extrusion direction is +X, perpendicular to the cylinder axis, so the profile crosses its wall twice
+Given the extrusion direction points from the sketch plane toward that solid
+Given the extrusion direction points toward the block's Z=0 face, which covers only part of the projected circle
+Given the extrusion distance is 40 mm in the -Z direction, crossing both existing solids
+Given the initial extrusion distance is 20 mm and the fillet radius is 2 mm
+Given the loft is expanded in the model browser
+Given the part contains a joined cylindrical boss and surface SweepSrf1
+Given the part has no available visible coil profile
+Given the profile lies on the component's XY face within its footprint
+Given the staged copy of `fixtures/cad/import/single-solid-import-candidate.opd` is open
+Given the surface uses the reconstructed 2.5 mm radius profile in Sketch4 and the 10 mm inward path in Sketch5
+Given the user adds a horizontal driving dimension to the upper edge of the middle section
+Given the user creates Coil1 as a new solid about the origin Y axis using Pitch and Revolution with 15 mm pitch and 2.5 revolutions
+Given the user creates Loft1 through the three sections guided by both rails
+Given the user creates Sweep1 as a Cut along the smaller circular profile and inward path
+Given the user creates a 2.5 mm radius circular profile centered at (-20, -12.5) mm on the XY base face
+Given the user creates a sketch on the base face and a Flat Pattern before returning to the folded part
+Given the user creates a solid loft in-session using the five section loops in 3D Sketch1
+Given the user creates a solid loft through the three sections guided by both rails
+Given the user creates two spatial spline rails in one 3D sketch, snapping each rail to the corresponding left or right section vertices
+Given the user draws a separate axis-aligned rectangle away from both projected contours with horizontal and vertical edge constraints and no links to the projections
+Given the user draws four connected straight segments and closes the chain at its first point
+Given the user edits Sketch3 and projects an edge of Fillet1 into it
+Given the user edits the sketch and projects both the base face and the reverse face of the long flange using Project Flat Pattern
+Given the user ends Line and finishes the 3D sketch
+Given the user enters Repair Bodies on the imported solid and finishes the repair
+Given the user finishes the 3D sketch
+Given the user makes Sketch2 visible and starts Extrude
+Given the user makes Sketch2 visible and starts Extrude with its circular profile selected
+Given the user makes Sketch2 visible and starts Extrude with its rectangular profile selected
+Given the user makes Sketch3 visible and starts Extrude with its circular profile selected
+Given the user opens Loft and selects the two circular sections
+Given the user reopens SweepSrf1 for editing
+Given the user selects New Solid and points the extrusion in the +X direction
+Given the user selects New Solid as the operation
+Given the user selects New Solid as the operation and makes Work Plane1 visible
+Given the user selects the alternate condition for the first section
+Given the user selects the cylindrical side as To and enables Alternate Solution
+Given the user starts a 3D sketch in Front view
+Given the user switches output to surface and then back to solid
+Given the user turns Automatic Mapping off and then back on
+Then Alternate Solution is hidden
+Then Automatic Mapping is checked
+Then Closed Loop and Merge Tangent Faces are unchecked
+Then Cut is available and surface output is unavailable
+Then ExtrusionSrf1 and Surface Bodies(1) appear beside Solid Bodies(1)
+Then Guide shows 1 Surface and OK is enabled
+Then Join, Intersect and To Next are unavailable
+Then Match Shape is available
+Then Sweep1 appears and a circular opening is visible in the cylindrical solid
+Then Unshare replaces Share Sketch and Visibility is checked
+Then a mating reference is added for an eligible circular boundary of the extrusion
+Then a separate entry for the 3D sketch appears before Loft1 in the browser
+Then a small cylindrical solid remains in the swept region
+Then a solid preview spans the three profiles and OK is enabled
+Then a surface body is present and no solid body is added
+Then all 35 replayed extrude, cut, mirror, and revolve features report healthy
+Then all three section entries and both rail entries remain listed
+Then an Edit Sweep Feature failure is displayed
+Then any feature failure or per-feature volume delta regression fails the scenario
+Then both selected loops are highlighted in the viewport
+Then each displayed row shows an angle of 90 degrees and a weight of 0
+Then every feature's volume delta matches its recorded baseline in demo/motor/scripts/piston_volume_baseline.json (see demo/motor/piston-volume-regression.feature)
+Then expanded details report that the Sweep could not be built
+Then input shows 1 Curve and Body Name shows Srf1
+Then it offers Edit 3D Sketch, Share Sketch and Visibility
+Then it offers Edit Feature, Show Dimensions, Suppress Features, Relationships, Expand All Children and Collapse All Children
+Then its children include the three section sketches and one entry for the 3D rail sketch
+Then solid output is selected
+Then the Curves tab shows at least five separate section rows with the same 3D sketch name
+Then the Loft dialog reopens with the definition available
+Then the MCAD Software displays “Mark failed. The selected component has no volume.”
+Then the MCAD Software reports Create loft feature failed and offers Edit and Cancel
+Then the MCAD Software reports that editing the extrusion failed
+Then the Rails list contains two separate entries bearing the same 3D sketch name
+Then the Rails list offers "Click to add"
+Then the Rails list shows Click to add
+Then the Sections list contains one "3D Sketch1" entry
+Then the Sections list contains one entry named "3D Sketch1" followed by "Click to add"
+Then the Sections list contains three separate sketch entries
+Then the Sections list contains two separate "3D Sketch1" entries and "Click to add"
+Then the arc remains selected in blue and the curve context controls are shown
+Then the arrows disappear while the rectangle and projected contours remain visible
+Then the block is cut and the cylindrical body is unchanged
+Then the browser retains Loft1 and Solid Bodies(1)
+Then the command has no valid terminator in the new direction and OK is disabled
+Then the complete chain is highlighted in the viewport
+Then the complete profile terminates on the plane of that face
+Then the cut preview terminates at that reference
+Then the definition dialog closes
+Then the expanded loft still has a child entry for that sketch
+Then the expanded update details list Fillet1 and Sketch3 problems
+Then the extrusion Properties panel offers solid output and distance controls
+Then the face boundary supplies the profile
+Then the failed edit is dismissed
+Then the final part volume is within 1 percent of 128.189 cm^3 (126.91 to 129.47 cm^3)
+Then the loft definition opens with three section rows and two rail rows
+Then the loft dialog closes and the 3D sketch remains visible
+Then the loft dialog closes and the developed part is visible
+Then the loft row is selected and the solid's edges are highlighted in the viewport
+Then the lower preview displays a 6 mm dimension
+Then the option to extend the face is active
+Then the panel reports one curve and offers a surface body name
+Then the preview affects only the selected body
+Then the preview can use the extended face as its boundary
+Then the preview follows the selected side of the profile to the solid boundary
+Then the preview is not clipped to the original face boundary
+Then the preview no longer uses the extended boundary
+Then the preview originates at the selected face
+Then the preview shows the rails curving through the changed middle profile
+Then the preview stops at the first eligible face of that solid in the chosen direction
+Then the preview terminates on the farther side
+Then the preview terminates on the nearer side of the cylindrical face
+Then the preview uses the region closed by the profile and intersected part edges
+Then the separate 3D sketch entry disappears and its loft child remains
+Then the solid loft recomputes with a visibly narrower middle section
+Then the solid preview remains visible and OK is enabled
+Then the solid returns to its neutral appearance
+Then the surface disappears then returns
+Then the surface output control is unavailable
+Then the surrounding body and circular Cut opening return
+Then the surrounding body is no longer visible
+Then the swept-volume outline disappears while the selected inputs remain
+Then the swept-volume outline returns
+Then the two spatial curves and their points are visible on the solid
+Then the viewport displays the resulting solid
+Then the viewport shows the section outlines and the loft preview
+Then two section condition rows use the same 3D sketch name
+When Asymmetric is selected with distances 8 mm and 4 mm and OK is clicked
+When Cancel is clicked in the error dialog
+When Coil is opened and the base face coincident with the XY origin plane is selected
+When Guide orientation is selected
+When I start Accelerated Surface
+When I start Add Points
+When I start Angular Deviation
+When I start Animation Sweep
+When I start Arc
+When I start Azimuth/Elevation
+When I start Break & Join
+When I start Calibrate 1:1 from the ribbon
+When I start Check Model
+When I start Circle
+When I start Circular Arc
+When I start Close
+When I start Closest Point
+When I start Cloud to Mesh
+When I start Combine Curves
+When I start Combine Surfaces
+When I start Conform Rig
+When I start Constraint Continuity from the ribbon
+When I start Constraint Curvature Type from the ribbon
+When I start Constraint Direction Type from the ribbon
+When I start Constraint Interpolation from the ribbon
+When I start Contact Analysis
+When I start Contour
+When I start Convert to NURBS
+When I start Crease Subdiv Edge
+When I start Displacement Map to Mesh
+When I start Dynamo Player
+When I start Dynamo from the ribbon
+When I start Ellipse
+When I start Feature Modifier
+When I start Gap Check from the ribbon
+When I start Geometry Mapping
+When I start Grid Preset
+When I start Horizon
+When I start Line Tangent from the ribbon
+When I start Line-arc from the ribbon
+When I start Lines
+When I start Look At
+When I start Markup
+When I start Mass Properties
+When I start Min/Max Curvature
+When I start Modify Subdiv Crease from the ribbon
+When I start NURBS to Bézier from the ribbon
+When I start NURBS to Mesh
+When I start New Sketch Curve
+When I start Pedestrian Protection
+When I start Place Tool
+When I start Profile Sweep
+When I start Rotational Scale
+When I start Set Local Axes
+When I start Set Pivot
+When I start Soft Proportional Modification
+When I start Symmetric Modeling from the ribbon
+When I start Transformer Rig
+When I start Visual Clip from the ribbon
+When I start Yaw/Pitch
+When I start Zoom
+When I start any Class-A surface or curve tool that requires input picks
+When I start the Pencil tool
+When I start the turntable
+When Sweep is invoked with Cut and accepted
+When Sweep1 is edited to Intersect and accepted
+When a circle with center (-20, -12.5) mm and radius 2.5 mm is drawn on that face and the sketch is finished
+When the cylindrical boss face is selected as the guide
+When the edit is undone
+When the eye control is clicked
+When the eye control is clicked again
+When the output-type icon is clicked
+When the reference piston is replayed from demo/motor/scripts/sw_dump.json and demo/motor/scripts/sw_endrefs.json without depth search or volume calibration via demo/motor/scripts/build_piston.py --check
+When the user accepts the extrusion
+When the user accepts the feature
+When the user activates the Rails selector and selects each spline
+When the user cancels Loft
+When the user cancels the loft edit
+When the user chooses Cut and selects the component's opposite face at Z=8 mm as To
+When the user chooses Offset from Plane based on XZ Plane
+When the user chooses Unshare
+When the user clears Alternate Solution
+When the user clears Match Shape
+When the user confirms a valid cylindrical extrusion
+When the user dismisses the menu and double-clicks Loft1
+When the user dismisses the tip
+When the user edits the middle section and changes a profile segment's horizontal dimension to 2 mm
+When the user enables Match Shape and selects the side to keep
+When the user enables iMate in Advanced Properties where it is available
+When the user expands Loft1 in the Model browser
+When the user finishes the 2D sketch
+When the user invokes Mark
+When the user opens Loft and selects an edge of the closed chain
+When the user opens Loft and selects an edge of the first loop
+When the user opens Loft and selects the three profiles in order
+When the user opens Loft1 for editing
+When the user opens the 3D sketch child's context menu
+When the user opens the child sketch's context menu
+When the user opens the context menu on Loft1
+When the user opens the loft for editing
+When the user opens the same context menu and chooses Share Sketch
+When the user replaces To with the block's planar face at X=30 mm
+When the user reverses direction away from the only target solid
+When the user selects Cut and chooses only the block generated by Extrude1 in Solids
+When the user selects Loft1 in the browser
+When the user selects To Next and chooses the target solid in the Terminator selector
+When the user selects an edge of the second loop
+When the user selects that face and starts Extrude
+When the user selects the Conditions tab
+When the user selects the From face and the To plane
+When the user selects the Transition tab
+When the user selects the curve and specifies a valid distance
+When the user selects the cylinder face as To and enables Alternate Solution
+When the user selects the face as To and enables face extension
+When the user selects the open profile for solid extrusion
+When the user sets its offset to 50 mm and accepts
+When the user starts Box and defines the rectangular footprint on an origin plane
+When the user starts Cylinder and defines the circular footprint on an origin plane
+When the user starts Extrude and enables Surface output from the breadcrumb row
+When the user starts Extrude at assembly level
+When the user turns off face extension

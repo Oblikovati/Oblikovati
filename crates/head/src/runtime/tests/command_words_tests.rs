@@ -3,7 +3,8 @@
 
 use super::*;
 use oblikovati_api::{types::BASE_ENVIRONMENT, wire::*};
-use oblikovati_command_core::{CommandVocabulary, PanelControlSpec};
+use oblikovati_command_core::CommandVocabulary;
+use oblikovati_gui::{GuiConstraintKind, GuiJointKind};
 
 type Runtime = DesktopRuntime<MemoryDocumentFiles>;
 
@@ -60,6 +61,30 @@ fn sketch_words_work_only_while_a_sketch_is_open() {
 }
 
 #[test]
+fn a_sketch_word_scales_the_selected_geometry() {
+    let _guard = lock_gui_runtime();
+    let mut rt = runtime_with("part");
+    rt.start_sketch_on_plane("XY").unwrap();
+    let listed = call_wire(&mut rt, METHOD_SKETCH_LIST, json!({}));
+    let sketch = listed["sketches"][0]["index"].clone();
+    let line = json!({"sketchIndex": sketch, "kind": "line", "points": [[1.0, 1.0], [2.0, 1.0]]});
+    let line = call_wire(&mut rt, METHOD_SKETCH_ADD_ENTITY, line)["entityId"].clone();
+    let identity = rt.workspace().sketch_at_wire_index(0).unwrap();
+    let refs = [format!("sketch:{identity}/entity/{line}")];
+    call_wire(&mut rt, METHOD_MODEL_SELECT, json!({"refs": refs}));
+    let reply = rt.submit_repl_line("SCALE 3 0,0");
+    assert_eq!((reply.error.as_str(), reply.awaiting), ("", false));
+    let rows = call_wire(
+        &mut rt,
+        METHOD_SKETCH_ENTITIES,
+        json!({"sketchIndex": sketch}),
+    );
+    let mut rows = rows["entities"].as_array().unwrap().iter();
+    let scaled = rows.rfind(|row| row["id"] == line).unwrap();
+    assert_eq!(scaled["points"], json!([[3.0, 3.0], [6.0, 3.0]]));
+}
+
+#[test]
 fn undo_and_an_empty_line_that_repeats_it_change_the_document() {
     let _guard = lock_gui_runtime();
     let mut rt = runtime_with("part");
@@ -92,18 +117,19 @@ fn a_word_starts_the_command_of_the_open_document() {
 }
 
 #[test]
-fn a_constraint_word_opens_the_panel_with_its_type() {
+fn a_constraint_word_opens_the_window_with_its_type() {
     let _guard = lock_gui_runtime();
     let mut rt = runtime_with("assembly");
-    for (word, expected) in [("FLUSH", "Flush"), ("JOINTSLIDER", "Slider")] {
+    let slider = GuiConstraintKind::Joint(GuiJointKind::Slider);
+    // Flush is the second solution of a mate.
+    for (word, expected) in [
+        ("FLUSH", (GuiConstraintKind::Mate, 1)),
+        ("JOINTSLIDER", (slider, 0)),
+    ] {
         assert_eq!(rt.submit_repl_line(word).error, "");
-        let panel = rt.shell().property_panel().active_spec().unwrap();
-        let mut controls = panel.sections.iter().flat_map(|section| &section.controls);
-        let shown = controls.find_map(|control| match control {
-            PanelControlSpec::EnumChoice { id, selected, .. } if id == "type" => Some(selected),
-            _ => None,
-        });
-        assert_eq!(shown.map(String::as_str), Some(expected), "{word}");
+        let window = rt.build_frame_commands().relationship_window;
+        let draft = window.and_then(|window| window.draft).expect(word);
+        assert_eq!((draft.kind, draft.solution), expected, "{word}");
     }
 }
 
@@ -120,15 +146,32 @@ fn local_words_write_only_to_the_command_window() {
 }
 
 #[test]
-fn the_update_word_opens_the_dialog_and_an_assembly_sketch_is_refused() {
+fn the_update_word_opens_the_dialog_and_the_sketch_word_goes_to_the_window() {
     let _guard = lock_gui_runtime();
     let mut rt = runtime_with("assembly");
     assert_eq!(rt.submit_repl_line("UPD").error, "");
     assert!(rt.shell().software_update().is_open());
     assert!(active_tool(&rt).is_none());
-    let refused = rt.submit_repl_line("ASMSKETCH").error;
-    assert_eq!(
-        refused,
-        "Assembly.CreateSketch is not available in this version"
-    );
+    // The window asks for the plane, thus no tool starts in the host (#4428).
+    assert_eq!(rt.submit_repl_line("ASMSKETCH").error, "");
+    assert!(active_tool(&rt).is_none());
+}
+
+#[test]
+fn a_drawing_refuses_the_sketch_word_of_an_assembly() {
+    let _guard = lock_gui_runtime();
+    let mut rt = runtime_with("drawing");
+    assert_ne!(rt.submit_repl_line("ASMSKETCH").error, "");
+}
+
+#[test]
+fn the_word_and_the_shortcut_show_and_hide_the_command_window() {
+    let _guard = lock_gui_runtime();
+    let mut rt = runtime_with("part");
+    assert!(!rt.shell.command_window().is_open());
+    rt.submit_repl_line("COMMANDLINE");
+    assert!(rt.shell.command_window().is_open());
+    // Ctrl+9 starts the command by its identity.
+    rt.start_command("View.CommandWindow").expect("toggle");
+    assert!(!rt.shell.command_window().is_open());
 }

@@ -30,7 +30,7 @@ pub(super) fn intersect_pair(
                 radius: r2,
                 ..
             },
-        ) => intersect_circles(*c1, *r1, *c2, *r2, prev, next, orig_turn, res),
+        ) => intersect_circles([(*c1, *r1), (*c2, *r2)], prev, next, orig_turn, res),
         _ => None,
     }
 }
@@ -71,12 +71,8 @@ fn intersect_line_circle(
     select_certified_root(&pts, prev, next, orig_turn, res.weld)
 }
 
-#[allow(clippy::too_many_arguments)]
 fn intersect_circles(
-    c1: [f64; 2],
-    r1: f64,
-    c2: [f64; 2],
-    r2: f64,
+    [(c1, r1), (c2, r2)]: [([f64; 2], f64); 2],
     prev: &Seg2D,
     next: &Seg2D,
     orig_turn: Option<f64>,

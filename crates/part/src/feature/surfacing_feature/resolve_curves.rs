@@ -7,6 +7,9 @@ use super::inputs::{
     resolve_curve_ref_before, resolve_surface_body_ref_before, resolve_work_plane_ref,
 };
 use super::resolve::ResolveCtx;
+use super::resolve_curve_tools::{
+    live_plane, refresh_curve_fillet, refresh_offset_curve, refresh_projected_curve,
+};
 use super::{CurveEditRecipe, CurveSnapAt, CurveSnapRecipe, SurfacingCurveKind};
 use crate::surfacing::align_rebuild::{fair_curve_with_tangent_lock, rebuild_curve};
 use crate::surfacing::blend_curve::{
@@ -47,7 +50,9 @@ pub(super) fn refresh_curve3d(
             refresh_snapped_curve(curve, ctx)
         }
         SurfacingCurveKind::KeypointCurve => refresh_direct_curve(curve, ctx),
-        _ => Ok(()),
+        SurfacingCurveKind::OffsetCurve => refresh_offset_curve(curve, ctx),
+        SurfacingCurveKind::CurveFillet => refresh_curve_fillet(curve, ctx),
+        SurfacingCurveKind::ProjectedCurve => refresh_projected_curve(curve, ctx),
     }
 }
 
@@ -176,6 +181,10 @@ fn snap_at_parts(at: CurveSnapAt) -> (Option<CurveEnd>, Option<f64>) {
 }
 
 fn refresh_direct_curve(curve: &mut NurbsCurve3D, ctx: &ResolveCtx<'_>) -> Result<(), String> {
+    if let Some(CurveEditRecipe::Keypoint { shape }) = ctx.curve_edit_recipe {
+        *curve = shape.curve()?;
+        return Ok(());
+    }
     if let Some(c) = ctx.first_curve()? {
         *curve = c;
     }
@@ -244,7 +253,9 @@ fn refresh_planarized_curve(curve: &mut NurbsCurve3D, ctx: &ResolveCtx<'_>) -> R
     else {
         return Ok(());
     };
-    *curve = planarize_curve(&parent, *plane_origin, *plane_normal)?;
+    let given = (*plane_origin, *plane_normal);
+    let (origin, normal) = live_plane(ctx, given, |origin, normal| (Some(origin), Some(normal)))?;
+    *curve = planarize_curve(&parent, origin, normal)?;
     Ok(())
 }
 

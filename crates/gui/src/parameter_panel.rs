@@ -404,6 +404,7 @@ impl ParameterPanel {
         ui.set_next_item_width(-1.);
         ui.input_text("##parameter-search", &mut self.search)
             .build();
+        ui.tell_field("Search parameters", &self.search);
         if let Some(issue) = &self.metadata_issue {
             ui.plain_text("Parameter view unavailable:");
             ui.plain_text_wrapped(issue.replace('\0', "\\0"));
@@ -414,8 +415,8 @@ impl ParameterPanel {
             return;
         };
         if crate::widget_abi::button(ui, "Export to XML...", [0.; 2]) {
-            self.export_xml
-                .request(snapshot.document, "Part1-params.xml".into());
+            let file = format!("{}-params.xml", snapshot.document_name);
+            self.export_xml.request(snapshot.document, file);
         }
         self.export_xml.draw(ui, actions);
         ui.same_line();

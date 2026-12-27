@@ -97,22 +97,22 @@ fn parameter_driven_cube_journey_10mm_to_20mm_undo_redo_and_reopen() {
     let l_bot = call(
         &host,
         METHOD_SKETCH_ADD_ENTITY,
-        json!({ "sketchIndex": sk, "kind": "line", "points": [[0.0, 0.0], [10.0, 0.0]] }),
+        json!({ "sketchIndex": sk, "kind": "line", "points": [[0.0, 0.0], [1.0, 0.0]] }),
     );
     let l_right = call(
         &host,
         METHOD_SKETCH_ADD_ENTITY,
-        json!({ "sketchIndex": sk, "kind": "line", "points": [[10.0, 0.0], [10.0, 10.0]] }),
+        json!({ "sketchIndex": sk, "kind": "line", "points": [[1.0, 0.0], [1.0, 1.0]] }),
     );
     let l_top = call(
         &host,
         METHOD_SKETCH_ADD_ENTITY,
-        json!({ "sketchIndex": sk, "kind": "line", "points": [[10.0, 10.0], [0.0, 10.0]] }),
+        json!({ "sketchIndex": sk, "kind": "line", "points": [[1.0, 1.0], [0.0, 1.0]] }),
     );
     let l_left = call(
         &host,
         METHOD_SKETCH_ADD_ENTITY,
-        json!({ "sketchIndex": sk, "kind": "line", "points": [[0.0, 10.0], [0.0, 0.0]] }),
+        json!({ "sketchIndex": sk, "kind": "line", "points": [[0.0, 1.0], [0.0, 0.0]] }),
     );
     let p0 = l_bot["pointIds"][0].as_u64().unwrap();
     let p1 = l_bot["pointIds"][1].as_u64().unwrap();

@@ -94,7 +94,14 @@ fn contact_delete(
     ctx: &mut RepsMutContext<'_>,
     args: ContactSetRef,
 ) -> Result<String, DomainError> {
+    let before = ctx.state.contact_sets.len();
     ctx.state.contact_sets.retain(|cs| cs.id != args.id);
+    if ctx.state.contact_sets.len() == before {
+        return Err(err(format!(
+            "{METHOD_CONTACT_SETS_DELETE}: no contact set with id {}",
+            args.id
+        )));
+    }
     encode(&ContactSetsResult {
         contact_sets: Some(
             ctx.state
@@ -112,6 +119,10 @@ fn contact_edit_member(
     add: bool,
     method: &str,
 ) -> Result<String, DomainError> {
+    // A deleted component stays removable, but only a present one can become a member (#4391).
+    if add {
+        require_occurrence(ctx.occurrences, args.occurrence, method)?;
+    }
     let set = ctx
         .state
         .contact_sets
@@ -147,7 +158,7 @@ fn solver_set_enabled(
 fn ds_add(ctx: &mut RepsMutContext<'_>, args: AddDSJointArgs) -> Result<String, DomainError> {
     validate_geom_ref(ctx.occurrences, &args.a, METHOD_DS_JOINTS_ADD)?;
     validate_geom_ref(ctx.occurrences, &args.b, METHOD_DS_JOINTS_ADD)?;
-    let (kind, trans, rot) = ds_joint_spec(&args.type_);
+    let (kind, trans, rot) = ds_joint_spec(&args.type_)?;
     let id = ctx.state.next_ds_joint_id;
     ctx.state.next_ds_joint_id = id.saturating_add(1);
     let count = ctx
@@ -193,7 +204,12 @@ fn ds_set_imposed_motion(
     let motion = match args.imposed_motion.as_str() {
         "driven" => "driven",
         "locked" => "locked",
-        _ => "free",
+        "free" => "free",
+        other => {
+            return Err(err(format!(
+                "{METHOD_DS_JOINTS_SET_IMPOSED_MOTION}: expected free, driven, or locked, got {other:?}"
+            )));
+        }
     };
     let joint = ctx
         .state
@@ -249,12 +265,7 @@ fn validate_geom_ref(
     g: &ConstraintGeomRef,
     method: &str,
 ) -> Result<(), DomainError> {
-    if !rows.iter().any(|r| r.session_id == g.occurrence) {
-        return Err(err(format!(
-            "{method}: no occurrence with id {} in the assembly",
-            g.occurrence
-        )));
-    }
+    require_occurrence(rows, g.occurrence, method)?;
     if g.entity.trim().is_empty() {
         return Err(err(format!(
             "{method}: geometry reference on occurrence {} requires a non-empty entity key",
@@ -262,6 +273,19 @@ fn validate_geom_ref(
         )));
     }
     Ok(())
+}
+
+fn require_occurrence(
+    rows: &[AssemblyOccurrenceRecipe],
+    id: u64,
+    method: &str,
+) -> Result<(), DomainError> {
+    if rows.iter().any(|row| row.session_id == id) {
+        return Ok(());
+    }
+    Err(err(format!(
+        "{method}: no occurrence with id {id} in the assembly"
+    )))
 }
 
 fn contact_set_info(cs: &StoredContactSet) -> ContactSetInfo {
@@ -272,13 +296,20 @@ fn contact_set_info(cs: &StoredContactSet) -> ContactSetInfo {
     }
 }
 
-fn ds_joint_spec(raw: &str) -> (&'static str, usize, usize) {
-    match raw {
+/// The type with the number of its slides and of its turns.
+fn ds_joint_spec(raw: &str) -> Result<(&'static str, usize, usize), DomainError> {
+    Ok(match raw {
         "rotational" => ("rotational", 0, 1),
         "prismatic" => ("prismatic", 1, 0),
         "cylindrical" => ("cylindrical", 1, 1),
         "planar" => ("planar", 2, 1),
         "spherical" => ("spherical", 0, 3),
-        _ => ("rigid", 0, 0),
-    }
+        "rigid" => ("rigid", 0, 0),
+        other => {
+            return Err(err(format!(
+                "{METHOD_DS_JOINTS_ADD}: expected rigid, rotational, prismatic, cylindrical, \
+                 planar, or spherical, got {other:?}"
+            )));
+        }
+    })
 }

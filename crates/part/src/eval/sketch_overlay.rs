@@ -33,11 +33,12 @@ impl EvaluatedPart {
     ) -> Arc<dyn SketchOverlaySampler> {
         let snapshot = part.to_eval_snapshot();
         let datums = self.evaluation().datum_evaluation();
-        snapshot
-            .sketches
-            .overlay_sampler(&snapshot.parameters, file_name, |sketch| {
-                self.sketch_frame(&snapshot, &datums, sketch.id())
-            })
+        snapshot.sketches.overlay_sampler(
+            &snapshot.parameters,
+            file_name,
+            (part.curvature_combs(), part.curvature_comb_look()),
+            |sketch| self.sketch_frame(&snapshot, &datums, sketch.id()),
+        )
     }
 
     /// The dimension labels, relation marks, and freedom marks of the visible sketches of `part`.
@@ -73,6 +74,25 @@ impl EvaluatedPart {
         part: &PartDocument,
         sketch: DocumentSketchId,
     ) -> Result<[[f64; 3]; 3], String> {
+        let recipe = self.sketch_plane(part, sketch)?.recipe();
+        Ok([recipe.origin, recipe.x_axis, recipe.y_axis])
+    }
+
+    /// The current plane of a planar sketch, on an origin plane, a work plane, or a face.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_part::{EvaluatedPart, PartDocument};
+    /// use oblikovati_sketch::DocumentSketchId;
+    /// fn normal(evaluated: &EvaluatedPart, part: &PartDocument) -> [f64; 3] {
+    ///     evaluated.sketch_plane(part, DocumentSketchId(1)).unwrap().normal()
+    /// }
+    /// ```
+    pub fn sketch_plane(
+        &self,
+        part: &PartDocument,
+        sketch: DocumentSketchId,
+    ) -> Result<SketchPlane, String> {
         let snapshot = part.to_eval_snapshot();
         let datums = self.evaluation().datum_evaluation();
         let (plane, _, wrapped) = self.sketch_frame(&snapshot, &datums, sketch)?;
@@ -82,8 +102,7 @@ impl EvaluatedPart {
                 sketch.0
             ));
         }
-        let recipe = plane.recipe();
-        Ok([recipe.origin, recipe.x_axis, recipe.y_axis])
+        Ok(plane)
     }
 
     fn sketch_frame(

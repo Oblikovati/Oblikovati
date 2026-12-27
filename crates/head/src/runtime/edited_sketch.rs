@@ -4,29 +4,33 @@
 use super::DesktopRuntime;
 use oblikovati_api::{
     client::Caller,
-    types::{BASE_ENVIRONMENT, SKETCH_ENVIRONMENT},
+    types::{BASE_ENVIRONMENT, SKETCH_ENVIRONMENT, SKETCH3_D_ENVIRONMENT},
     wire::{
         CreateSketchResult, EditSketchResult, METHOD_FEATURES_ADD, METHOD_SKETCH_CREATE,
         METHOD_SKETCH_EDIT, METHOD_SKETCH_EXIT_EDIT, SketchArgs,
     },
 };
-use oblikovati_foundation::DocumentId;
+use oblikovati_foundation::{DocumentId, DocumentSketchId};
 use oblikovati_workspace::{DocumentFiles, WorkspaceHost};
 
-/// The document and the saved identity of the open sketch.
+/// The document and the saved identity of the open sketch. The position of the sketch can change
+/// while it is open, thus only an API call uses the position.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct EditedSketch {
     pub(super) document: DocumentId,
-    pub(super) index: i64,
+    pub(super) sketch: DocumentSketchId,
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Open `sketch` of the active document, as an add-in does with `sketch.edit`.
-    pub(super) fn edit_sketch(&mut self, document: u64, sketch: i64) -> Result<(), String> {
+    pub(super) fn edit_sketch(
+        &mut self,
+        document: u64,
+        sketch: DocumentSketchId,
+    ) -> Result<(), String> {
         self.require_active(document)?;
         self.sketch_edit_call(METHOD_SKETCH_EDIT, sketch)?;
         self.face_opened_sketch();
-        self.status_message = "Editing sketch".into();
         Ok(())
     }
 
@@ -38,15 +42,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.workspace.active_document_id() != Some(edited.document) {
             return Ok(());
         }
-        self.sketch_edit_call(METHOD_SKETCH_EXIT_EDIT, edited.index)
+        self.sketch_edit_call(METHOD_SKETCH_EXIT_EDIT, edited.sketch)
     }
 
     /// The camera stays as the window has it.
     pub(super) fn resume_sketch_edit(&mut self, sketch: EditedSketch) -> Result<(), String> {
-        self.sketch_edit_call(METHOD_SKETCH_EDIT, sketch.index)
+        self.sketch_edit_call(METHOD_SKETCH_EDIT, sketch.sketch)
     }
 
-    fn sketch_edit_call(&mut self, method: &str, sketch_index: i64) -> Result<(), String> {
+    fn sketch_edit_call(&mut self, method: &str, sketch: DocumentSketchId) -> Result<(), String> {
+        let sketch_index = self.sketch_index(sketch)?;
         let request = serde_json::to_vec(&SketchArgs { sketch_index })
             .map_err(|cause| format!("{method} {sketch_index}: expected JSON: {cause}"))?;
         let mut no_capture = || Err(format!("{method}: a sketch edit takes no picture"));
@@ -67,7 +72,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             }
             METHOD_SKETCH_EDIT => {
                 let opened = serde_json::from_slice::<EditSketchResult>(reply);
+                let before = self.frame.edited_sketch;
                 self.note_edited_sketch(opened.ok().map(|opened| opened.sketch_index));
+                // The text of an earlier save must not stay; the sketch waits for a command now.
+                if self.frame.edited_sketch != before {
+                    self.status_message = "Ready".into();
+                }
             }
             METHOD_SKETCH_EXIT_EDIT => self.frame.edited_sketch = None,
             METHOD_FEATURES_ADD => self.clear_active_sketch_for_part_feature(),
@@ -83,16 +93,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn follow_sketch_environment(&mut self) {
         let active = self.workspace.active_document_id();
         let edited = self.frame.edited_sketch;
-        let in_sketch = edited.is_some_and(|edited| Some(edited.document) == active);
-        if std::mem::replace(&mut self.frame.in_sketch, in_sketch) == in_sketch {
-            return;
-        }
-        let environment = if in_sketch {
+        self.frame.in_sketch = edited.is_some_and(|edited| Some(edited.document) == active);
+        let environment = if self.frame.in_sketch {
             SKETCH_ENVIRONMENT
+        } else if self.edited_spatial_sketch().is_some() {
+            SKETCH3_D_ENVIRONMENT
         } else {
             BASE_ENVIRONMENT
         };
-        self.workspace.set_active_environment(environment);
+        let known = &mut self.frame.sketch_environment;
+        if std::mem::replace(known, environment) != environment {
+            self.workspace.set_active_environment(environment);
+        }
     }
 
     /// The window opens a new sketch. The host must know it too, because the tools ask the host.
@@ -116,9 +128,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn note_edited_sketch(&mut self, index: Option<i64>) {
         self.clear_sketch_operation_prompts();
         let document = self.workspace.active_document_id();
-        self.frame.edited_sketch = document
-            .zip(index)
-            .map(|(document, index)| EditedSketch { document, index });
+        let opened = document
+            .zip(index.and_then(|index| self.workspace.sketch_at_wire_index(index)))
+            .map(|(document, sketch)| EditedSketch {
+                document,
+                sketch: DocumentSketchId(sketch),
+            });
+        // The selected row of the browser must not color all curves of the sketch that it opens.
+        if std::mem::replace(&mut self.frame.edited_sketch, opened) != opened {
+            self.clear_model_items();
+        }
     }
 
     pub(super) fn forget_closed_sketch(&mut self) {
@@ -130,9 +149,20 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// The sketch that the user edits in the active document.
-    pub(super) fn active_sketch_index(&self) -> Option<i64> {
+    pub(super) fn active_sketch(&self) -> Option<DocumentSketchId> {
         let active = self.workspace.active_document_id()?;
         let edited = self.frame.edited_sketch?;
-        (edited.document == active).then_some(edited.index)
+        (edited.document == active).then_some(edited.sketch)
+    }
+
+    /// The API index of the sketch that the user edits.
+    pub(super) fn active_sketch_index(&self) -> Option<i64> {
+        self.sketch_index(self.active_sketch()?).ok()
+    }
+
+    /// The API index of a 2D sketch of the active document.
+    pub(super) fn sketch_index(&self, sketch: DocumentSketchId) -> Result<i64, String> {
+        let index = self.workspace.sketch_wire_index(sketch.0);
+        index.map_err(|cause| cause.to_string())
     }
 }

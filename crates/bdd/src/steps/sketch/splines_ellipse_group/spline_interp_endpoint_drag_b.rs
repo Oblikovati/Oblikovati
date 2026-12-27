@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch Interpolation spline steps (endpoint_drag part b, #4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -46,22 +47,25 @@ fn undo_again(world: &mut BddWorld) {
 
 #[then("Ready remains and constraint glyphs are displayed")]
 fn ready_and_glyphs_displayed(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::status(world, &["Ready"]);
+    expect::constraint_glyphs(world, true);
 }
 
 #[then("the constraint glyphs disappear while the new spline remains visible")]
-fn glyphs_gone_spline_remains(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn glyphs_gone_spline_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the constraint glyphs disappear while the new spline remains visible");
 }
 
 #[then("the new spline disappears while the projected fixture and bridge remain")]
-fn new_spline_gone_fixture_remains(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn new_spline_gone_fixture_remains(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the new spline disappears while the projected fixture and bridge remain",
+    );
 }
 
 #[then("the new spline returns")]
-fn new_spline_returns(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn new_spline_returns(_world: &mut BddWorld) {
+    expect::not_implemented("the new spline returns");
 }
 
 #[when("the user drags 60 screen pixels right and 55 pixels down from that endpoint")]
@@ -77,11 +81,13 @@ fn place_points_43(world: &mut BddWorld) {
 }
 
 #[then("a new curve remains at the earlier endpoint screen location and Ready returns")]
-fn new_curve_at_endpoint_ready(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn new_curve_at_endpoint_ready(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "a new curve remains at the earlier endpoint screen location and Ready returns",
+    );
 }
 
 #[then("a visible corner and differently directed handles remain at the join")]
-fn visible_corner_at_join(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn visible_corner_at_join(_world: &mut BddWorld) {
+    expect::not_implemented("a visible corner and differently directed handles remain at the join");
 }

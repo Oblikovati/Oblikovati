@@ -46,7 +46,10 @@
   discipline, `unused_crate_dependencies = "deny"`, zero `#[path]`/`include!`
   escapes workspace-wide, and non-increasing production `.rs` file ceilings on
   frozen `#4298` legacy strangler surfaces (`model`, `session`, `automation`,
-  legacy `gui`, legacy `head`).
+  legacy `gui`, legacy `head`). It also counts, for each crate, the functions with
+  more than 20 lines and the public functions without a docstring, and compares
+  them with `architecture/function-limits.toml`. After you correct one, run
+  `cargo xtask archguard --lower-limits`; the numbers can only go down.
 - **`FeatureSlice` and `CommandSlice` workflow:** Implement new CAD features
   and interactive tools as vertical slices exporting recipe, kernel evaluation,
   declarative `PropertyPanelSpec`, and wire contract from one module, audited
@@ -95,8 +98,9 @@
 - On headless Linux, `make gate` auto-provisions managed Xvfb and Openbox slots
   scaled to host CPU/RAM (install Xvfb, xauth, Openbox, xprop, `at-spi2-core`,
   `gir1.2-atspi-2.0`, `python3-gi`, and D-Bus session tooling such as `dbus-x11`
-  / `dbus-run-session` for live AccessKit/AT-SPI BDD inspection; install `ydotool` when running native Wayland
-  BDD input without `$DISPLAY`). Hardware Vulkan GPU is preferred locally; pass
+  / `dbus-run-session` for live AccessKit/AT-SPI BDD inspection; install `weston` for
+  `cargo xtask bdd run --compositor wayland-weston`; only a real Wayland desktop
+  without `$DISPLAY` needs `ydotool` and its daemon). Hardware Vulkan GPU is preferred locally; pass
   `--software-vulkan` to force Lavapipe.
 - Every new function gets a test. Bug fixes get a regression test.
 - Mock external I/O (API, DB, filesystem) with named fake classes,

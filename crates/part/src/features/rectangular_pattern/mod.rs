@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Vertical `FeatureSlice` for `Pattern.Rectangular` (alias `"RPAT"`).
 
+mod options;
 mod panel;
 
-use crate::features::panel_values::{choice_value, feature_values, step_values};
+use crate::features::panel_values::{feature_values, origin_axis_tag, step_values};
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
@@ -17,8 +18,10 @@ use crate::{
     features::{
         feature_args::vector_arg,
         pattern_args::{
-            occurrence_count, pattern_args, require_supported_placement, suppressed_elements,
+            host_options, occurrence_count, pattern_args, require_supported_placement,
+            suppressed_elements,
         },
+        pattern_fields::{advanced, extents},
         spec::{
             FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
             panel_map,
@@ -61,7 +64,8 @@ const FIELDS: &[FieldBlueprint] = &[
         min_count: 0,
         max_count: Some(1),
     },
-    FieldBlueprint::PositiveQuantity {
+    panel::REVERSE_1,
+    FieldBlueprint::Quantity {
         id: "spacing1",
         label: "Direction 1 Spacing",
         dimension: Dimension::Length,
@@ -73,6 +77,10 @@ const FIELDS: &[FieldBlueprint] = &[
         dimension: Dimension::Unitless,
         default_expr: "2",
     },
+    options::distribution("distribution1", "Direction 1 Distribution"),
+    options::ROWS_1,
+    options::members("members1"),
+    options::member_distance("member_distance1"),
     FieldBlueprint::Selector {
         id: "direction2",
         label: "Direction 2 (default: Y axis)",
@@ -80,6 +88,7 @@ const FIELDS: &[FieldBlueprint] = &[
         min_count: 0,
         max_count: Some(1),
     },
+    panel::REVERSE_2,
     FieldBlueprint::Quantity {
         id: "spacing2",
         label: "Direction 2 Spacing",
@@ -92,21 +101,22 @@ const FIELDS: &[FieldBlueprint] = &[
         dimension: Dimension::Unitless,
         default_expr: "1",
     },
-    FieldBlueprint::Choice {
-        id: "spacing_mode",
-        label: "Spacing",
-        options: &["Spacing", "Distance", "MidPlane"],
-        default_selected: "Spacing",
-        radio: false,
-    },
+    options::distribution("distribution2", "Direction 2 Distribution"),
+    options::ROWS_2,
+    options::members("members2"),
+    options::member_distance("member_distance2"),
 ];
 
-const SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
-    id: "rectangular_pattern",
-    title: "Rectangular Pattern",
-    collapsed: false,
-    fields: FIELDS,
-}];
+const SECTIONS: &[SectionBlueprint] = &[
+    SectionBlueprint {
+        id: "rectangular_pattern",
+        title: "Rectangular Pattern",
+        collapsed: false,
+        fields: FIELDS,
+    },
+    extents(options::EXTENTS),
+    advanced(options::ADVANCED),
+];
 
 pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
     meta: PartSliceMeta {
@@ -128,7 +138,7 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
     },
     sections: SECTIONS,
     primary_quantity_id: Some("spacing1"),
-    require_positive_primary: true,
+    require_positive_primary: false,
     hydrate_edit,
     scalars,
     apply_edit,
@@ -142,6 +152,7 @@ pub(crate) fn wire_add(
     let kind = featureargs::KIND_PATTERN_RECTANGULAR;
     let (sources, args) = pattern_args::<PatternRectangular>(doc, v, kind)?;
     let mut recipe = rectangular_recipe(sources, args)?;
+    recipe.options = host_options(v)?;
     recipe.options.pattern_mode = pattern_mode(doc, &recipe.sources)?;
     let def = RectangularPatternDefinition::from_parts(recipe);
     let def = def.map_err(|cause| wire_err("rectangular pattern", cause))?;
@@ -214,22 +225,33 @@ fn hydrate_edit(def: &PartFeatureDefinition, _doc: &PartDocument) -> InitialPane
         return InitialPanelValues::new();
     };
     let r = d.recipe();
-    let mode = match (r.fitted, r.mid_plane[0]) {
-        (true, _) => "Distance",
-        (false, true) => "MidPlane",
-        (false, false) => "Spacing",
-    };
-    let [(first, spacing1), (second, spacing2)] = r.steps.map(step_values);
-    panel_map([
+    let [(first, spacing1, reverse1), (second, spacing2, reverse2)] = r.steps.map(shown_step);
+    let mut values = panel_map([
         ("sources", feature_values(&r.sources)),
         ("direction1", first),
         ("spacing1", spacing1),
+        ("reverse1", reverse1),
         ("count1", PanelValue::Expression(r.counts[0].to_string())),
         ("direction2", second),
         ("spacing2", spacing2),
+        ("reverse2", reverse2),
         ("count2", PanelValue::Expression(r.counts[1].to_string())),
-        ("spacing_mode", choice_value(mode)),
-    ])
+    ]);
+    values.extend(options::shown_options(r));
+    values
+}
+
+/// The axis, the distance, and the reverse box of one direction. The distance has no sign, as the
+/// user typed it.
+fn shown_step(step: [f64; 3]) -> (PanelValue, PanelValue, PanelValue) {
+    let is_reversed = origin_axis_tag([0.0; 3], step).is_some_and(|(_, sign)| sign < 0.0);
+    let step = if is_reversed {
+        step.map(|part| -part)
+    } else {
+        step
+    };
+    let (axis, distance) = step_values(step);
+    (axis, distance, PanelValue::Toggle(is_reversed))
 }
 
 fn scalars(def: &PartFeatureDefinition, _params: &ParameterSheet) -> Vec<FeatureScalar> {

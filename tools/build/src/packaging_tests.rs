@@ -131,7 +131,7 @@ fn stage_and_build_product_include_platform_specific_thumbnailer_targets() {
         runner.calls.borrow_mut().clear();
         runner.replies.borrow_mut().extend([
             Ok("a".repeat(40)),
-            Ok("rustc 1.99.0".into()),
+            Ok("rustc 1.101.0".into()),
             Ok("1796700000".into()),
             Ok(String::new()),
             Ok(String::new()),

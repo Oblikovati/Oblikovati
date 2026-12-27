@@ -190,12 +190,9 @@ pub fn surface_bending_energy(patch: &NurbsSurfacePatch) -> f64 {
             energy += vec3::norm_sq(d2);
         }
     }
-    for iu in 0..nu {
-        for iv in 1..nv.saturating_sub(1) {
-            let d2 = vec3::sub(
-                vec3::add(patch.cv_grid[iu][iv - 1], patch.cv_grid[iu][iv + 1]),
-                vec3::scale(patch.cv_grid[iu][iv], 2.0),
-            );
+    for row in &patch.cv_grid {
+        for poles in row.windows(3) {
+            let d2 = vec3::sub(vec3::add(poles[0], poles[2]), vec3::scale(poles[1], 2.0));
             energy += vec3::norm_sq(d2);
         }
     }

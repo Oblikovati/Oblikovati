@@ -64,14 +64,6 @@ fn ribbon_row_width(widths: &[f32], expanded: usize, separator: f32, collapsed: 
     panels + separator * widths.len().saturating_sub(1) as f32
 }
 
-/// Keep a measured popup inside the window; example: `clamp_panel_flyout_x(600.,400.,800.)`.
-pub(crate) fn clamp_panel_flyout_x(anchor: f32, width: f32, viewport: f32) -> f32 {
-    if width <= 0. {
-        return anchor;
-    }
-    anchor.min(viewport - width).max(0.)
-}
-
 #[cfg(test)]
 #[path = "ribbon_fit/tests.rs"]
 mod tests;

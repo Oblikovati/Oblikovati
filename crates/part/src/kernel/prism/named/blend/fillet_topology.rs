@@ -156,14 +156,47 @@ impl NamedSolid {
         Ok(matched)
     }
 
-    /// Return all named edges belonging to the face boundary loop(s) containing `seed_face` or `seed_edge`.
-    pub fn face_loop_edges(
+    /// The named boundary edges of a face, one list for each of its loops.
+    /// Example: `body.face_loops(&history, document, face_key)?`.
+    pub fn face_loops(
         &self,
         history: &DocumentEditHistory,
         document: DocumentGuid,
         face_key: &[u8],
+    ) -> Result<Vec<Vec<Vec<u8>>>, String> {
+        let named = self.face_boundary_edges(history, document, face_key)?;
+        let face = self.native_face(history, document, face_key)?;
+        let mut wires = IndexedMapOfShape::default();
+        topexp::map_shapes_of_type(face, ShapeEnum::Wire, &mut wires)
+            .map_err(|cause| cause.to_string())?;
+        let mut loops = Vec::with_capacity(wires.extent());
+        for index in 1..=wires.extent() {
+            let wire = wires.find_key(index).map_err(|cause| cause.to_string())?;
+            loops.push(self.edges_in(history, document, wire, &named)?);
+        }
+        loops.retain(|edges| !edges.is_empty());
+        Ok(loops)
+    }
+
+    fn edges_in(
+        &self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        wire: &Shape,
+        named: &[Vec<u8>],
     ) -> Result<Vec<Vec<u8>>, String> {
-        self.face_boundary_edges(history, document, face_key)
+        let mut edges = IndexedMapOfShape::default();
+        topexp::map_shapes_of_type(wire, ShapeEnum::Edge, &mut edges)
+            .map_err(|cause| cause.to_string())?;
+        let mut found = Vec::new();
+        for key in named {
+            let shape = self.native_edge(history, document, key)?;
+            let mut own = (1..=edges.extent()).filter_map(|index| edges.find_key(index).ok());
+            if own.any(|edge| edge.is_same(shape)) {
+                found.push(key.clone());
+            }
+        }
+        Ok(found)
     }
 
     /// Group a solid's fillettable edges for Solid Selection mode (planar/circular vs freeform/straight groups).

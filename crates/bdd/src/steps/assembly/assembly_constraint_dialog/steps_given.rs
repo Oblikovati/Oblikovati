@@ -12,6 +12,7 @@ use super::{
         open_two_ungrounded,
     },
 };
+use crate::steps::assembly::geometry_refs::{CURVED_FACE, FACING_SIDE, OPENING_EDGE};
 use crate::{
     steps::assembly::helpers::{
         ensure_assembly_document, find_occ, list_occurrences, wait_for_widget,
@@ -312,7 +313,7 @@ fn given_drive_open_5_15(world: &mut BddWorld) {
     "the user creates an Insert between the opening edges of Bore:1 and Bore:2 with the first solution and zero offset"
 )]
 fn given_create_insert_sol1_zero(world: &mut BddWorld) {
-    commit_constraint_wire(world, "Insert", 0, 0.0, "Opening:1", "Opening:2", "");
+    commit_constraint_wire(world, "Insert", 0, 0.0, OPENING_EDGE, OPENING_EDGE, "");
 }
 
 #[given(
@@ -322,7 +323,7 @@ fn given_create_insert_sol1_zero(world: &mut BddWorld) {
     "the user creates an unsuppressed Insert between the opening edges of Bore:1 and Bore:2 with the second solution and a 5 mm offset"
 )]
 fn given_create_insert_sol2_5mm(world: &mut BddWorld) {
-    commit_constraint_wire(world, "Insert", 1, 5.0, "Opening:1", "Opening:2", "");
+    commit_constraint_wire(world, "Insert", 1, 5.0, OPENING_EDGE, OPENING_EDGE, "");
 }
 
 #[given(
@@ -330,7 +331,7 @@ fn given_create_insert_sol2_5mm(world: &mut BddWorld) {
 )]
 #[given("it contains a Tangent relationship using its second solution and zero offset")]
 fn given_create_tangent_zero(world: &mut BddWorld) {
-    commit_constraint_wire(world, "Tangent", 1, 0.0, "Cylinder:1", "Face:1", "");
+    commit_constraint_wire(world, "Tangent", 1, 0.0, FACING_SIDE, CURVED_FACE, "");
 }
 
 #[given(
@@ -341,7 +342,7 @@ fn given_create_tangent_zero(world: &mut BddWorld) {
 )]
 #[given("its Tangent relationship has a 5 mm offset")]
 fn given_create_tangent_5mm(world: &mut BddWorld) {
-    commit_constraint_wire(world, "Tangent", 1, 5.0, "Cylinder:1", "Face:1", "");
+    commit_constraint_wire(world, "Tangent", 1, 5.0, FACING_SIDE, CURVED_FACE, "");
     open_edit_last(world);
     super::actions::set_value_text(world, "5 mm");
     super::actions::accept_dialog(world);

@@ -75,22 +75,9 @@ impl HomeWorkspace {
             self.requests.new_document |= crate::theme::secondary_button(ui, "New", [width, 30.]);
             self.requests.open_document |= crate::theme::secondary_button(ui, "Open", [width, 30.]);
             if let Some(project) = state.projects.iter().find(|project| project.active) {
-                self.project_card(ui, project, width);
+                project_card(ui, project, width, actions);
             }
         });
-    }
-
-    fn project_card(&mut self, ui: &Ui, project: &crate::GuiProject, width: f32) {
-        ui.dummy([0., 8.]);
-        ui.text_colored(crate::theme::text_muted(ui), "Project");
-        let name = super::recent_rows::fit_recent_cell(&project.name, width - 12., |text| {
-            ui.calc_text_size(text)[0]
-        });
-        let label = format!("{name}###home-project");
-        self.requests.open_projects |= crate::theme::secondary_button(ui, &label, [width, 34.]);
-        if ui.is_item_hovered() {
-            ui.tooltip_text(&project.name);
-        }
     }
 
     pub(super) fn recent_toolbar(&mut self, ui: &Ui, icons: &GuiRibbonIcons) {
@@ -135,5 +122,26 @@ fn view_button(ui: &Ui, label: &str, active: bool) -> bool {
     let _fill = ui.push_style_color(StyleColor::Button, fill);
     let _edge = ui.push_style_color(StyleColor::Border, border);
     let _bw = ui.push_style_var(imgui::StyleVar::FrameBorderSize(1.));
-    ui.button(label)
+    ui.push_button(label)
+}
+
+/// The button with the name of the active project opens the window of the projects.
+fn project_card(
+    ui: &Ui,
+    project: &crate::GuiProject,
+    width: f32,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    ui.dummy([0., 8.]);
+    ui.colored_text(crate::theme::text_muted(ui), "Project");
+    let name = super::recent_rows::fit_recent_cell(&project.name, width - 12., |text| {
+        ui.calc_text_size(text)[0]
+    });
+    let label = format!("{name}###home-project");
+    if crate::theme::secondary_button(ui, &label, [width, 34.]) {
+        actions.push(crate::ShellPanelKind::Projects.open_action());
+    }
+    if ui.is_item_hovered() {
+        ui.tip_text(&project.name);
+    }
 }

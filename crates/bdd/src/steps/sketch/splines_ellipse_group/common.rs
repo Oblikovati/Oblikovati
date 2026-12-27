@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Shared black-box wire RPC and OS input helpers for 2D Sketch spline, equation-curve, and ellipse steps.
 
+use crate::mm_point;
 use crate::world::BddWorld;
 use oblikovati_api::wire::{AddSketchEntityArgs, SetSplineHandleArgs, SketchArgs};
 
@@ -16,7 +17,7 @@ pub(super) fn add_ellipse(world: &mut BddWorld, center: [f64; 2], major: &str, m
         .add_entity(&AddSketchEntityArgs {
             sketch_index: sid,
             kind: "ellipse".into(),
-            points: Some(vec![Some(vec![center[0], center[1]])]),
+            points: Some(vec![mm_point(center)]),
             axis: Some(vec![1.0, 0.0]),
             major_radius: major.into(),
             minor_radius: minor.into(),
@@ -29,7 +30,7 @@ pub(super) fn add_ellipse(world: &mut BddWorld, center: [f64; 2], major: &str, m
 
 pub(super) fn add_spline(world: &mut BddWorld, kind: &str, pts: &[[f64; 2]]) -> u64 {
     let sid = ensure_active_sketch(world);
-    let encoded: Vec<Option<Vec<f64>>> = pts.iter().map(|p| Some(vec![p[0], p[1]])).collect();
+    let encoded: Vec<Option<Vec<f64>>> = pts.iter().map(|p| mm_point(*p)).collect();
     let reply = world
         .client()
         .expect("wire client")

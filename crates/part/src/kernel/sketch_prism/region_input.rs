@@ -20,10 +20,12 @@ pub fn profile(
         let geometry = index
             .entity(id)
             .map_err(|cause| Phase::Input.sketch(Entity::SketchEntity(id.0), cause))?;
-        if matches!(geometry, OwnedSketchGeometry::Point(_))
-            || index
-                .is_construction(id)
-                .map_err(|cause| Phase::Input.sketch(Entity::SketchEntity(id.0), cause))?
+        if matches!(
+            geometry,
+            OwnedSketchGeometry::Point(_) | OwnedSketchGeometry::Text(_)
+        ) || index
+            .is_construction(id)
+            .map_err(|cause| Phase::Input.sketch(Entity::SketchEntity(id.0), cause))?
         {
             continue;
         }
@@ -71,9 +73,7 @@ fn curve(
         OwnedSketchGeometry::Arc(arc) => arc_curve(
             sketch,
             arc.id,
-            arc.start,
-            arc.end,
-            arc.center,
+            [arc.start, arc.end, arc.center],
             arc.counter_clockwise,
             coincidence,
             vertices,
@@ -96,13 +96,10 @@ fn curve(
         OwnedSketchGeometry::Point(point) => Err(unsupported(point.id)),
     }
 }
-#[allow(clippy::too_many_arguments)]
 fn arc_curve(
     sketch: &Sketch2D,
     id: SketchEntityId,
-    start: SketchEntityId,
-    end: SketchEntityId,
-    center: SketchEntityId,
+    [start, end, center]: [SketchEntityId; 3],
     counter_clockwise: bool,
     coincidence: &incidence::CoincidentPoints,
     vertices: &mut BTreeMap<ProfileVertexId, ProfileVertex>,

@@ -1,199 +1,166 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Edit, layer, cancel, and label Cucumber steps for `features/drawing/overlay-view/overlay-view.feature` (#4301).
+//! The user changes the display, the layer, and the label of an overlay.
 
 use super::{
-    OVERLAY_ENTRY_NAME, base_view_info, confirm_overlay_editor, ensure_overlay_base,
-    open_overlay_form, set_overlay_label_wire,
+    FORESHORTENED, LABEL, PANEL, TANGENT, accept, assert_placed, open_editor, set_checked,
 };
 use crate::{
-    steps::drawing::helpers::{
-        assert_widget_absent, capture_drawing_frame, click_widget_live, expand_sheet_browser,
-        wait_for_widget,
+    steps::{
+        drawing::{
+            helpers::{click_dialog_button_live, wait_for_widget},
+            panel_fields::{choose_option, open_options},
+            text_ui::{FORMAT_TEXT, text_area_holds, text_on_sheet},
+        },
+        expect,
+        shell::shared::click_control,
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
 
+const LAYERS: [&str; 2] = ["As Overlay", "As Parts"];
+/// The label of an overlay of the primary model state.
+const STATE_LABEL: &str = "[Primary]";
+
+fn edges_are_checked(world: &BddWorld) {
+    expect::widget_checked(world, &[TANGENT, FORESHORTENED], true);
+}
+
 #[given("the user opens the overlay editor from its browser entry")]
 #[given("the user opens the overlay editor")]
-fn given_open_overlay_editor(world: &mut BddWorld) {
-    open_overlay_form(world, true);
+fn open(world: &mut BddWorld) {
+    open_editor(world);
 }
 
 #[given("a placed overlay view is open in the Overlay View editor")]
 #[given("its Overlay View editor is open")]
+#[given("I have started another Overlay command and selected its parent view")]
+fn editor_is_open(world: &mut BddWorld) {
+    expect::panel_open(world, &[PANEL], true);
+    assert_placed(world);
+}
+
 #[given(
     "a placed overlay with the observed model-state label format is open in the Overlay View editor"
 )]
-fn given_overlay_editor_open(world: &mut BddWorld) {
-    if world.find_widget("Overlay View").is_err() {
-        open_overlay_form(world, true);
-    }
-    let _ = wait_for_widget(world, "Overlay View");
+fn editor_has_label(world: &mut BddWorld) {
+    editor_is_open(world);
+    expect::widget_checked(world, &[LABEL], true);
 }
 
 #[when("I enable Tangent Edges and Foreshortened")]
-fn when_enable_tangent_and_foreshortened(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Tangent Edges");
-    let _ = click_widget_live(world, "Foreshortened");
+fn enable_edges(world: &mut BddWorld) {
+    set_checked(world, TANGENT, true);
+    set_checked(world, FORESHORTENED, true);
 }
 
 #[when("I open the Layer list")]
-fn when_open_layer_list(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Layer");
+fn open_layers(world: &mut BddWorld) {
+    open_options(world, "Layer");
 }
 
 #[then("the list offers As Overlay and As Parts")]
-fn then_layer_list_offers_options(world: &mut BddWorld) {
-    let layer = wait_for_widget(world, "Layer");
-    assert!(layer.enabled, "expected Layer combo enabled");
-    capture_drawing_frame(world, "overlay-layer-options");
+fn list_has_layers(world: &mut BddWorld) {
+    for layer in LAYERS {
+        let _ = wait_for_widget(world, layer);
+    }
+    world.tap_key("Escape").expect("close the list");
 }
 
 #[when("I select As Parts and confirm the editor")]
-fn when_select_as_parts_and_confirm(world: &mut BddWorld) {
-    let layer = wait_for_widget(world, "Layer");
-    let [x, y, _, h] = layer.bounds.expect("Layer combo bounds");
-    world
-        .click_at([x.saturating_add(40), y.saturating_add(h).saturating_add(28)])
-        .expect("click As Parts item in Layer combo");
-    confirm_overlay_editor(world);
+fn choose_parts(world: &mut BddWorld) {
+    choose_option(world, "Layer", LAYERS[1]);
+    accept(world);
 }
 
 #[then("Tangent Edges and Foreshortened are checked")]
 #[then("Tangent Edges and Foreshortened remain checked")]
-fn then_tangent_and_foreshortened_checked(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Tangent Edges");
-    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(world, "Foreshortened", true);
+#[given("a placed overlay has Tangent Edges and Foreshortened enabled")]
+fn edges_are_on(world: &mut BddWorld) {
+    edges_are_checked(world);
 }
 
 #[then("the Layer field shows As Parts")]
-fn then_layer_shows_as_parts(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Layer");
-    capture_drawing_frame(world, "overlay-layer-as-parts");
+fn layer_is_parts(world: &mut BddWorld) {
+    expect::field_value(world, "Layer", LAYERS[1]);
 }
 
 #[given(
     "the user opens the overlay editor, enables Tangent Edges and Foreshortened, confirms, and reopens it"
 )]
-fn given_enable_tangent_confirm_and_reopen(world: &mut BddWorld) {
-    open_overlay_form(world, true);
-    when_enable_tangent_and_foreshortened(world);
-    confirm_overlay_editor(world);
-    open_overlay_form(world, true);
-}
-
-#[given("a placed overlay has Tangent Edges and Foreshortened enabled")]
-fn given_overlay_has_tangent_enabled(world: &mut BddWorld) {
-    let fore = wait_for_widget(world, "Foreshortened");
-    assert!(fore.enabled, "expected Foreshortened enabled on overlay");
+fn enable_and_reopen(world: &mut BddWorld) {
+    open_editor(world);
+    enable_edges(world);
+    accept(world);
+    open_editor(world);
 }
 
 #[when("I clear Tangent Edges and choose Cancel")]
-fn when_clear_tangent_and_cancel(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Tangent Edges");
-    let _ = click_widget_live(world, "Cancel");
-}
-
-#[given("the user starts another Overlay and selects the same parent view")]
-fn given_start_another_overlay(world: &mut BddWorld) {
-    let _ = ensure_overlay_base(world);
-    open_overlay_form(world, false);
-}
-
-#[given("a drawing contains a placed overlay view")]
-fn given_drawing_contains_overlay(world: &mut BddWorld) {
-    expand_sheet_browser(world);
-    let _ = wait_for_widget(world, OVERLAY_ENTRY_NAME);
-}
-
-#[given("I have started another Overlay command and selected its parent view")]
-fn given_another_overlay_open(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Overlay View");
+fn clear_and_cancel(world: &mut BddWorld) {
+    set_checked(world, TANGENT, false);
+    cancel(world);
 }
 
 #[when("I choose Cancel in the Overlay View form")]
-fn when_cancel_overlay_form(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Cancel");
+fn cancel(world: &mut BddWorld) {
+    click_dialog_button_live(world, "Cancel");
+    expect::panel_open(world, &[PANEL], false);
 }
 
 #[then("the form closes without adding another overlay browser entry")]
-fn then_form_closes_no_extra_overlay(world: &mut BddWorld) {
-    assert_widget_absent(world, "Overlay View");
-    assert_widget_absent(world, "VIEW:3");
-}
-
-#[then("the existing overlay remains in the drawing browser")]
-fn then_existing_overlay_remains(world: &mut BddWorld) {
-    expand_sheet_browser(world);
-    let _ = wait_for_widget(world, OVERLAY_ENTRY_NAME);
+fn no_second_overlay(world: &mut BddWorld) {
+    expect::panel_open(world, &[PANEL], false);
+    expect::browser_rows(world, &["VIEW:3"], false);
 }
 
 #[given("the user opens the overlay editor, hides its label and confirms")]
-fn given_hide_overlay_label_and_confirm(world: &mut BddWorld) {
-    set_overlay_label_wire(world, false);
+#[when("I reopen the overlay editor, disable label visibility and confirm")]
+fn hide_label(world: &mut BddWorld) {
+    open_editor(world);
+    set_checked(world, LABEL, false);
+    accept(world);
 }
 
 #[given("a placed overlay of the Primary model state has its label hidden")]
-fn given_primary_overlay_label_hidden(world: &mut BddWorld) {
-    let base = base_view_info(world);
-    assert!(
-        !base.show_label,
-        "expected overlay label hidden on {}",
-        base.name
-    );
+#[then("the overlay model state label disappears")]
+fn label_is_hidden(world: &mut BddWorld) {
+    assert_placed(world);
+    expect::text_absent(world, &[STATE_LABEL]);
 }
 
 #[when("I open its overlay editor, enable label visibility and confirm")]
-fn when_enable_overlay_label(world: &mut BddWorld) {
-    set_overlay_label_wire(world, true);
+fn show_label(world: &mut BddWorld) {
+    open_editor(world);
+    set_checked(world, LABEL, true);
+    accept(world);
 }
 
 #[then("the model state label appears beneath the parent view annotation")]
-fn then_model_state_label_appears(world: &mut BddWorld) {
-    let base = base_view_info(world);
-    assert!(
-        base.show_label,
-        "expected overlay label visible on {}",
-        base.name
-    );
-    capture_drawing_frame(world, "overlay-label-visible");
-}
-
-#[when("I reopen the overlay editor, disable label visibility and confirm")]
-fn when_disable_overlay_label(world: &mut BddWorld) {
-    set_overlay_label_wire(world, false);
-}
-
-#[then("the overlay model state label disappears")]
-fn then_overlay_label_disappears(world: &mut BddWorld) {
-    let base = base_view_info(world);
-    assert!(
-        !base.show_label,
-        "expected overlay label hidden on {}",
-        base.name
-    );
+fn label_is_below_annotation(world: &mut BddWorld) {
+    let [_, parent, _, height] = text_on_sheet(world, "VIEW:1  SCALE 1:1", "regular");
+    let [_, own, ..] = text_on_sheet(world, STATE_LABEL, "regular");
+    assert!(own >= parent + height, "{own}: below {parent} + {height}");
 }
 
 #[when("I choose Edit View Label")]
-fn when_choose_edit_view_label(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Edit View Label");
+fn edit_label(world: &mut BddWorld) {
+    click_control(world, "Edit View Label");
 }
 
 #[then("the Format Text dialog opens with text formatting and property controls")]
-fn then_format_text_opens_with_controls(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Format Text");
-    let _ = wait_for_widget(world, "Font");
+fn format_text_opens(world: &mut BddWorld) {
+    expect::panel_open(world, &[FORMAT_TEXT], true);
+    let labels = ["Font", "Size", "Bold", "Italic", "Type", "Property"];
+    expect::text_shown(world, &labels);
 }
 
 #[then("the label editor contains a model state property token")]
-fn then_label_editor_has_model_state_token(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Format Text Body");
-    let _ = wait_for_widget(world, "Property");
+fn editor_has_token(world: &mut BddWorld) {
+    text_area_holds(world, "[<MODEL STATE>]");
 }
 
 #[then("the Format Text dialog closes and the Overlay View editor remains open")]
-fn then_format_text_closes_overlay_remains(world: &mut BddWorld) {
-    assert_widget_absent(world, "Format Text");
-    let _ = wait_for_widget(world, "Overlay View");
+fn editor_stays(world: &mut BddWorld) {
+    expect::panel_open(world, &[FORMAT_TEXT], false);
+    expect::panel_open(world, &[PANEL], true);
 }

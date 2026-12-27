@@ -104,14 +104,10 @@ impl SpatialStrokes {
 
     fn derived(&self) -> Vec<(SketchEntityId, Stroke)> {
         let sketch = &self.0;
-        let through = |ids: &[SketchEntityId]| {
-            let points = ids.iter().map(|id| Some(sketch.point(*id)?.position));
-            points
-                .collect::<Option<Vec<_>>>()
-                .ok_or_else(missing_points)
-        };
-        let intersections = sketch.intersection_curves().iter();
-        let intersections = intersections.map(|curve| (curve.id, through(&curve.endpoints)));
+        let intersections = sketch.intersection_curves().iter().map(|curve| {
+            let points = sketch.intersection_path(curve);
+            (curve.id, points.ok_or_else(missing_points))
+        });
         let on_faces = sketch.curves_on_face().iter();
         let on_faces = on_faces.map(|curve| {
             let points = sketch.curve_on_face_samples(curve);
@@ -124,8 +120,8 @@ impl SpatialStrokes {
             (curve.id, points.ok_or_else(missing_points))
         });
         let silhouettes = sketch.silhouette_curves().iter().flat_map(|curve| {
-            let segments = curve.segments.iter();
-            segments.map(|segment| (curve.id, Ok(segment.to_vec())))
+            let paths = curve.paths();
+            paths.map(|path| (curve.id, Ok(path)))
         });
         let on_surfaces = intersections.chain(on_faces).chain(projected);
         on_surfaces.chain(included).chain(silhouettes).collect()

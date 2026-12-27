@@ -100,6 +100,23 @@ impl ShortcutChord {
         })
     }
 
+    /// A chord of a constant table. `held` is Ctrl, Alt, and Shift. The compiler evaluates it, thus
+    /// a chord that [`Self::try_new`] refuses stops the build and never the application.
+    pub(super) const fn constant(key: PhysicalKey, held: [bool; 3]) -> Self {
+        let [ctrl, alt, shift] = held;
+        assert!(!is_modifier_key(key), "expected a key that is no modifier");
+        assert!(
+            ctrl || alt || shift || !is_printable_key(key),
+            "expected a modifier for a printable key"
+        );
+        Self {
+            key,
+            ctrl,
+            alt,
+            shift,
+        }
+    }
+
     /// Parse a canonical chord string (e.g. `"Ctrl+Z"`, `"Shift+L"`, `"F2"`, `"Escape"`).
     /// Rejects bare single-letter printable shortcuts such as `"E"` or `"R"`.
     pub fn parse(raw: &str) -> Result<Self, BindingError> {

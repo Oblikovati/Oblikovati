@@ -2,8 +2,8 @@
 //! Canonical `drawing.*` wire router and view handlers over [`DrawingDocument`].
 
 use crate::{
-    model::{DrawingBaseViewDefinition, DrawingDocument, DrawingViewLabelEdit},
-    projection::DrawingProjectionService,
+    model::{DrawingBaseViewDefinition, DrawingDocument, DrawingViewLabelEdit, SectionDepthMode},
+    models::DrawingModels,
     slices::{
         wire_annotations_ext::{try_dispatch_annotations_or_sketches, try_dispatch_read_only_ext},
         wire_annotations_markup::try_dispatch_markup_annotations,
@@ -12,7 +12,8 @@ use crate::{
         wire_dimensions_ext::{handle_list_retrievable, try_dispatch_dimensions_ext},
         wire_sheet_formats::{try_dispatch_sheet_format_query, try_dispatch_sheet_formats},
         wire_sheets::{dispatch_sheet_wire, dispatch_style_or_annotation},
-        wire_views_ext::{handle_view_curves, try_dispatch_views_ext},
+        wire_view_curves::handle_view_curves,
+        wire_views_ext::try_dispatch_views_ext,
     },
 };
 use oblikovati_api::{
@@ -28,18 +29,17 @@ use oblikovati_api::{
         AddBaseViewArgs, DeleteViewArgs, DrawingViewInfo, ListDrawingViewsResult,
         METHOD_DRAWING_ADD_DEFAULT_BORDER, METHOD_DRAWING_ADD_SHEET,
         METHOD_DRAWING_DIMENSIONS_LIST, METHOD_DRAWING_DIMENSIONS_LIST_RETRIEVABLE,
-        METHOD_DRAWING_LIST_SHEETS, METHOD_DRAWING_REMOVE_SHEET, METHOD_DRAWING_SET_ACTIVE_SHEET,
-        METHOD_DRAWING_SET_MODEL_REFERENCE, METHOD_DRAWING_SET_SHEET_REVISION,
-        METHOD_DRAWING_SET_TITLE_BLOCK, METHOD_DRAWING_VIEWS_ADD_BASE,
-        METHOD_DRAWING_VIEWS_ADD_DETAIL, METHOD_DRAWING_VIEWS_ADD_PROJECTED,
-        METHOD_DRAWING_VIEWS_ADD_SECTION, METHOD_DRAWING_VIEWS_CURVES, METHOD_DRAWING_VIEWS_DELETE,
-        METHOD_DRAWING_VIEWS_LIST, METHOD_DRAWING_VIEWS_ROTATE, METHOD_DRAWING_VIEWS_SET_LABEL,
-        RotateViewArgs, SetModelReferenceArgs, SetModelReferenceResult, SetViewLabelArgs,
-        ViewResult,
+        METHOD_DRAWING_EDIT_SHEET, METHOD_DRAWING_LIST_SHEETS, METHOD_DRAWING_REMOVE_SHEET,
+        METHOD_DRAWING_SET_ACTIVE_SHEET, METHOD_DRAWING_SET_MODEL_REFERENCE,
+        METHOD_DRAWING_SET_SHEET_REVISION, METHOD_DRAWING_SET_TITLE_BLOCK,
+        METHOD_DRAWING_VIEWS_ADD_BASE, METHOD_DRAWING_VIEWS_ADD_DETAIL,
+        METHOD_DRAWING_VIEWS_ADD_PROJECTED, METHOD_DRAWING_VIEWS_ADD_SECTION,
+        METHOD_DRAWING_VIEWS_CURVES, METHOD_DRAWING_VIEWS_DELETE, METHOD_DRAWING_VIEWS_LIST,
+        METHOD_DRAWING_VIEWS_ROTATE, METHOD_DRAWING_VIEWS_SET_LABEL, RotateViewArgs,
+        SetModelReferenceArgs, SetModelReferenceResult, SetViewLabelArgs, ViewResult,
     },
 };
 use oblikovati_foundation::DomainError;
-use oblikovati_part::EvaluatedPart;
 use serde::{Serialize, de::DeserializeOwned};
 
 /// Canonical drawing view command methods owned by the Drawing Bounded Context.
@@ -74,10 +74,11 @@ const STYLES: [(&str, DrawingViewStyle); 6] = [
     ("fromBase", FROM_BASE_VIEW_STYLE),
 ];
 
-const SHEET_WIRE_METHODS: [&str; 7] = [
+const SHEET_WIRE_METHODS: [&str; 8] = [
     METHOD_DRAWING_LIST_SHEETS,
     METHOD_DRAWING_ADD_SHEET,
     METHOD_DRAWING_REMOVE_SHEET,
+    METHOD_DRAWING_EDIT_SHEET,
     METHOD_DRAWING_SET_ACTIVE_SHEET,
     METHOD_DRAWING_SET_TITLE_BLOCK,
     METHOD_DRAWING_SET_SHEET_REVISION,
@@ -87,13 +88,13 @@ const SHEET_WIRE_METHODS: [&str; 7] = [
 /// Dispatch a read-only `drawing.*` wire query without mutating [`DrawingDocument`].
 pub(crate) fn dispatch_query(
     doc: &DrawingDocument,
-    source_part: Option<&EvaluatedPart>,
+    models: &DrawingModels<'_>,
     source_params: &[(String, oblikovati_foundation::Quantity)],
     method: &str,
     request_json: &str,
 ) -> Result<String, DomainError> {
     if let Some(reply) = try_dispatch_read_only_ext(doc, method, request_json)
-        .or_else(|| try_dispatch_sheet_format_query(doc, source_part, method, request_json))
+        .or_else(|| try_dispatch_sheet_format_query(doc, models, method, request_json))
     {
         return reply;
     }
@@ -101,71 +102,67 @@ pub(crate) fn dispatch_query(
         return handle_list_retrievable(doc, source_params, request_json);
     }
     match method {
-        METHOD_DRAWING_VIEWS_LIST => handle_list_views(doc, source_part),
-        METHOD_DRAWING_VIEWS_CURVES => handle_view_curves(doc, source_part, request_json),
-        METHOD_DRAWING_DIMENSIONS_LIST => handle_list_dimensions(doc),
+        METHOD_DRAWING_VIEWS_LIST => handle_list_views(doc, models),
+        METHOD_DRAWING_VIEWS_CURVES => handle_view_curves(doc, models, request_json),
+        METHOD_DRAWING_DIMENSIONS_LIST => handle_list_dimensions(doc, models),
         METHOD_DRAWING_DIMENSIONS_LIST_RETRIEVABLE => {
             handle_list_retrievable(doc, source_params, request_json)
         }
-        _ => crate::slices::wire_sheets::dispatch_read_only(doc, source_part, method),
+        _ => crate::slices::wire_sheets::dispatch_read_only(doc, models, method),
     }
 }
 
 /// Dispatch one canonical `drawing.*` wire request against a live [`DrawingDocument`].
 pub(crate) fn dispatch_wire(
     doc: &mut DrawingDocument,
-    source_part: Option<&EvaluatedPart>,
+    models: &DrawingModels<'_>,
     source_params: &[(String, oblikovati_foundation::Quantity)],
     method: &str,
     request_json: &str,
 ) -> Result<String, DomainError> {
     if DRAWING_COMMAND_METHODS.contains(&method) {
-        return dispatch_view_wire(doc, source_part, method, request_json);
+        return dispatch_view_wire(doc, models, method, request_json);
     }
     if SHEET_WIRE_METHODS.contains(&method) {
         return dispatch_sheet_wire(doc, method, request_json);
     }
-    if let Some(reply) =
-        try_dispatch_ext_wire(doc, source_part, source_params, method, request_json)
-    {
+    if let Some(reply) = try_dispatch_ext_wire(doc, models, source_params, method, request_json) {
         return reply;
     }
-    dispatch_style_or_annotation(doc, source_part, method, request_json)
+    dispatch_style_or_annotation(doc, models, method, request_json)
 }
 
 fn try_dispatch_ext_wire(
     doc: &mut DrawingDocument,
-    source_part: Option<&EvaluatedPart>,
+    models: &DrawingModels<'_>,
     source_params: &[(String, oblikovati_foundation::Quantity)],
     method: &str,
     request_json: &str,
 ) -> Option<Result<String, DomainError>> {
     try_dispatch_sheet_formats(doc, method, request_json)
-        .or_else(|| try_dispatch_views_ext(doc, source_part, method, request_json))
-        .or_else(|| try_dispatch_dimensions(doc, method, request_json))
-        .or_else(|| {
-            try_dispatch_dimensions_ext(doc, source_part, source_params, method, request_json)
-        })
+        .or_else(|| try_dispatch_views_ext(doc, models, method, request_json))
+        .or_else(|| try_dispatch_dimensions(doc, models, method, request_json))
+        .or_else(|| try_dispatch_dimensions_ext(doc, models, source_params, method, request_json))
         .or_else(|| try_dispatch_annotations_or_sketches(doc, method, request_json))
-        .or_else(|| try_dispatch_markup_annotations(doc, source_part, method, request_json))
+        .or_else(|| try_dispatch_markup_annotations(doc, models, method, request_json))
 }
 
 fn dispatch_view_wire(
     doc: &mut DrawingDocument,
-    source_part: Option<&EvaluatedPart>,
+    models: &DrawingModels<'_>,
     method: &str,
     json: &str,
 ) -> Result<String, DomainError> {
     match method {
         METHOD_DRAWING_SET_MODEL_REFERENCE => handle_set_model_ref(doc, json),
-        METHOD_DRAWING_VIEWS_ADD_BASE => handle_add_base_view(doc, source_part, json),
-        METHOD_DRAWING_VIEWS_ADD_PROJECTED => handle_add_projected(doc, source_part, json),
-        METHOD_DRAWING_VIEWS_ADD_SECTION => handle_add_section(doc, source_part, json),
-        METHOD_DRAWING_VIEWS_ADD_DETAIL => handle_add_detail(doc, source_part, json),
-        METHOD_DRAWING_VIEWS_LIST => handle_list_views(doc, source_part),
-        METHOD_DRAWING_VIEWS_DELETE => handle_delete_view(doc, source_part, json),
-        METHOD_DRAWING_VIEWS_ROTATE => handle_rotate_view(doc, source_part, json),
-        _ => handle_set_view_label(doc, source_part, json),
+        METHOD_DRAWING_VIEWS_ADD_BASE => handle_add_base_view(doc, models, json),
+        METHOD_DRAWING_VIEWS_ADD_PROJECTED => handle_add_projected(doc, models, json),
+        METHOD_DRAWING_VIEWS_ADD_SECTION => handle_add_section(doc, models, json),
+        METHOD_DRAWING_VIEWS_ADD_DETAIL => handle_add_detail(doc, models, json),
+        METHOD_DRAWING_VIEWS_LIST => handle_list_views(doc, models),
+        METHOD_DRAWING_VIEWS_DELETE => handle_delete_view(doc, models, json),
+        METHOD_DRAWING_VIEWS_ROTATE => handle_rotate_view(doc, models, json),
+        _ => handle_set_view_label(doc, models, json),
     }
 }
 
@@ -180,12 +177,12 @@ fn handle_set_model_ref(doc: &mut DrawingDocument, json: &str) -> Result<String,
 
 fn handle_add_base_view(
     doc: &mut DrawingDocument,
-    source_part: Option<&EvaluatedPart>,
+    models: &DrawingModels<'_>,
     json: &str,
 ) -> Result<String, DomainError> {
     let args: AddBaseViewArgs = decode_json(METHOD_DRAWING_VIEWS_ADD_BASE, json)?;
     let def = build_base_view_def(doc, &args)?;
-    let counts = project_counts(&def, source_part)?;
+    let counts = project_counts(&doc.sheets()[doc.active_sheet()].views, &def, models)?;
     doc.add_base_view_definition(doc.active_sheet(), def.clone())
         .map_err(|e| wire_err("addBase", e))?;
     encode_json(&ViewResult {
@@ -212,12 +209,24 @@ pub(super) fn next_view_name(doc: &DrawingDocument, requested: &str) -> String {
     if !requested.is_empty() {
         return requested.into();
     }
-    format!("VIEW:{}", doc.sheets()[doc.active_sheet()].views.len() + 1)
+    let views = &doc.sheets()[doc.active_sheet()].views;
+    // After a delete, the number of views can be the number of a view that is still there.
+    let mut number = views.len() + 1;
+    let is_used = |name: String| {
+        let mut names = views
+            .iter()
+            .flat_map(|view| view.overlays.iter().map(|it| &it.name).chain([&view.name]));
+        names.any(|used| *used == name)
+    };
+    while is_used(format!("VIEW:{number}")) {
+        number += 1;
+    }
+    format!("VIEW:{number}")
 }
 
 pub(super) fn handle_list_views(
     doc: &DrawingDocument,
-    source_part: Option<&EvaluatedPart>,
+    models: &DrawingModels<'_>,
 ) -> Result<String, DomainError> {
     let sheet = &doc.sheets()[doc.active_sheet()];
     if sheet.views.is_empty() {
@@ -225,25 +234,25 @@ pub(super) fn handle_list_views(
     }
     let mut views = Vec::with_capacity(sheet.views.len());
     for v in &sheet.views {
-        views.push(to_view_info(v, project_counts(v, source_part)?));
+        views.push(to_view_info(v, project_counts(&sheet.views, v, models)?));
     }
     encode_json(&ListDrawingViewsResult { views: Some(views) })
 }
 
 fn handle_delete_view(
     doc: &mut DrawingDocument,
-    source_part: Option<&EvaluatedPart>,
+    models: &DrawingModels<'_>,
     json: &str,
 ) -> Result<String, DomainError> {
     let args: DeleteViewArgs = decode_json(METHOD_DRAWING_VIEWS_DELETE, json)?;
     doc.remove_view(doc.active_sheet(), &args.name)
         .map_err(|e| wire_err("deleteView", e))?;
-    handle_list_views(doc, source_part)
+    handle_list_views(doc, models)
 }
 
 fn handle_rotate_view(
     doc: &mut DrawingDocument,
-    source_part: Option<&EvaluatedPart>,
+    models: &DrawingModels<'_>,
     json: &str,
 ) -> Result<String, DomainError> {
     let args: RotateViewArgs = decode_json(METHOD_DRAWING_VIEWS_ROTATE, json)?;
@@ -252,13 +261,16 @@ fn handle_rotate_view(
         .map_err(|e| wire_err("rotateView", e))?;
     let view = find_view(doc, sheet, &args.name)?;
     encode_json(&ViewResult {
-        view: to_view_info(view, project_counts(view, source_part)?),
+        view: to_view_info(
+            view,
+            project_counts(&doc.sheets()[doc.active_sheet()].views, view, models)?,
+        ),
     })
 }
 
 fn handle_set_view_label(
     doc: &mut DrawingDocument,
-    source_part: Option<&EvaluatedPart>,
+    models: &DrawingModels<'_>,
     json: &str,
 ) -> Result<String, DomainError> {
     let args: SetViewLabelArgs = decode_json(METHOD_DRAWING_VIEWS_SET_LABEL, json)?;
@@ -267,7 +279,10 @@ fn handle_set_view_label(
         .map_err(|e| wire_err("setLabel", e))?;
     let view = find_view(doc, sheet, &args.name)?;
     encode_json(&ViewResult {
-        view: to_view_info(view, project_counts(view, source_part)?),
+        view: to_view_info(
+            view,
+            project_counts(&doc.sheets()[doc.active_sheet()].views, view, models)?,
+        ),
     })
 }
 
@@ -299,7 +314,7 @@ pub(super) fn find_view<'a>(
         .ok_or_else(|| wire_err("view", format!("existing view {name:?}")))
 }
 
-fn parse_orientation(raw: &str) -> Result<BaseViewOrientation, DomainError> {
+pub(super) fn parse_orientation(raw: &str) -> Result<BaseViewOrientation, DomainError> {
     if raw.is_empty() {
         return Ok(BASE_VIEW_FRONT);
     }
@@ -310,7 +325,7 @@ fn parse_orientation(raw: &str) -> Result<BaseViewOrientation, DomainError> {
         .ok_or_else(|| wire_err("orientation", format!("canonical orientation, got {raw:?}")))
 }
 
-fn parse_style(raw: &str) -> Result<DrawingViewStyle, DomainError> {
+pub(super) fn parse_style(raw: &str) -> Result<DrawingViewStyle, DomainError> {
     if raw.is_empty() {
         return Ok(HIDDEN_LINE_VIEW_STYLE);
     }
@@ -322,17 +337,15 @@ fn parse_style(raw: &str) -> Result<DrawingViewStyle, DomainError> {
 }
 
 pub(super) fn project_counts(
+    views: &[DrawingBaseViewDefinition],
     view: &DrawingBaseViewDefinition,
-    source_part: Option<&EvaluatedPart>,
+    models: &DrawingModels<'_>,
 ) -> Result<[usize; 2], DomainError> {
     if view.draft_size_mm.is_some() {
         return Ok([4, 0]);
     }
-    let Some(part) = source_part else {
-        return Ok([0, 0]);
-    };
-    let projected = DrawingProjectionService::project_part(view, part)?;
-    Ok([projected.visible_count, projected.hidden_count])
+    let shown = models.project(views, view)?;
+    Ok(shown.map_or([0, 0], |shown| [shown.visible_count, shown.hidden_count]))
 }
 
 pub(super) fn to_view_info(
@@ -355,7 +368,29 @@ pub(super) fn to_view_info(
         ..DrawingViewInfo::default()
     };
     populate_view_display_and_alignment(&mut info, view);
+    populate_section(&mut info, view);
+    info.letter = letter(view).to_owned();
+    let breaks = view.breaks.iter().map(|own| own.name.clone());
+    info.break_names = (!view.breaks.is_empty()).then(|| breaks.collect());
     info
+}
+
+/// The letter of a section or a detail view on its parent and in its caption.
+fn letter(view: &DrawingBaseViewDefinition) -> &str {
+    let section = view.section.as_ref().map(|own| own.identifier.as_str());
+    let detail = view.detail.as_ref().map(|own| own.identifier.as_str());
+    section.or(detail).unwrap_or_default()
+}
+
+fn populate_section(info: &mut DrawingViewInfo, view: &DrawingBaseViewDefinition) {
+    let Some(section) = &view.section else {
+        return;
+    };
+    info.section_reverse = section.reversed;
+    info.section_type = view.section_type.clone().unwrap_or_default();
+    if section.depth_mode == SectionDepthMode::Distance {
+        info.section_depth_mm = section.depth_distance_mm;
+    }
 }
 
 fn populate_view_display_and_alignment(
@@ -364,10 +399,24 @@ fn populate_view_display_and_alignment(
 ) {
     info.crop_count = i64::from(view.crop.is_some());
     info.display_tangent_edges = view.display_tangent_edges;
-    info.aligned = view.aligned_to.is_some();
-    info.aligned_to = view.aligned_to.clone().unwrap_or_default();
+    // A projected view is in line with its parent until the user breaks the line.
+    let is_projected = view.kind == DRAWING_VIEW_PROJECTED;
+    let parent = view.parent_view.as_ref();
+    let parent = parent.filter(|_| is_projected && !view.alignment_broken);
+    let anchor = view.aligned_to.as_ref().or(parent);
+    info.aligned = anchor.is_some();
+    info.aligned_to = anchor.cloned().unwrap_or_default();
     info.alignment = view.alignment.clone().unwrap_or_default();
     info.justification = view.justification.clone().unwrap_or_default();
+    info.label = if view.show_label() {
+        view.label()
+    } else {
+        String::new()
+    };
+    [info.label_xmm, info.label_ymm] = view.label_position_mm();
+    info.show_label = view.show_label();
+    info.show_name = view.show_name();
+    info.show_scale = view.show_scale();
 }
 
 fn view_type_name(kind: DrawingViewType) -> &'static str {
@@ -384,14 +433,14 @@ fn view_type_name(kind: DrawingViewType) -> &'static str {
     .map_or("base", |(_, name)| name)
 }
 
-fn orientation_name(orientation: BaseViewOrientation) -> &'static str {
+pub(super) fn orientation_name(orientation: BaseViewOrientation) -> &'static str {
     ORIENTATIONS
         .iter()
         .find(|(_, k)| *k == orientation)
         .map_or("front", |(n, _)| *n)
 }
 
-fn style_name(style: DrawingViewStyle) -> &'static str {
+pub(super) fn style_name(style: DrawingViewStyle) -> &'static str {
     STYLES
         .iter()
         .find(|(_, k)| *k == style)

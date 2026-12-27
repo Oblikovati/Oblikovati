@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The origin planes, axes, and center point in the work feature lists (#4308).
 //!
-//! The lists give the origin frame first, then the user work features. An index of a user work
-//! feature is its feature ID. The origin items get negative indexes, which are never feature IDs,
-//! so a call that redefines or flips an origin plane is refused.
+//! The lists give the origin frame first, then the user work features. An index is the position in
+//! the list; `wire_index` refuses the position of an origin item for a change.
 
 use crate::{
     document::PartDocument,
@@ -26,9 +25,9 @@ pub(in crate::features) fn planes(doc: &PartDocument) -> Vec<WorkPlaneInfo> {
         (OriginItem::XyPlane, WORK_REF_XY_PLANE, SketchPlane::xy()),
     ]
     .into_iter()
-    .zip(1..)
+    .zip(0..)
     .map(|((item, reference, plane), place)| WorkPlaneInfo {
-        index: -place,
+        index: place,
         visible: doc.origin_visibility().is_visible(item),
         ..plane_info(item, reference, &plane)
     })
@@ -57,9 +56,9 @@ pub(in crate::features) fn axes() -> Vec<WorkAxisInfo> {
         (OriginItem::ZAxis, WORK_REF_Z_AXIS, [0.0, 0.0, 1.0]),
     ]
     .into_iter()
-    .zip(1..)
+    .zip(0..)
     .map(|((item, reference, direction), place)| WorkAxisInfo {
-        index: -place,
+        index: place,
         name: item.label().into(),
         ref_: reference.into(),
         kind: WORK_AXIS_LINE.0.into_owned(),
@@ -76,7 +75,7 @@ pub(in crate::features) fn axes() -> Vec<WorkAxisInfo> {
 pub(in crate::features) fn center_point(visibility: &OriginVisibility) -> WorkPointInfo {
     let item = OriginItem::CenterPoint;
     WorkPointInfo {
-        index: -1,
+        index: 0,
         name: item.label().into(),
         ref_: WORK_REF_CENTER.into(),
         position: Some(vec![0.0; 3]),

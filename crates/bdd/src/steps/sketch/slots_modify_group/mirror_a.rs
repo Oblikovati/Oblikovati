@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch `mirror` (mirror_a) Cucumber steps (#4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -17,8 +18,8 @@ fn when_drag_source_right_rim(world: &mut BddWorld) {
 }
 
 #[then("no visible size or position change is established")]
-fn then_no_size_or_position_change(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn then_no_size_or_position_change(_world: &mut BddWorld) {
+    expect::not_implemented("no visible size or position change is established");
 }
 
 #[when(
@@ -29,8 +30,8 @@ fn when_clear_and_drag_reflected_center(world: &mut BddWorld) {
 }
 
 #[then("no visible position change appears")]
-fn then_no_position_change(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn then_no_position_change(_world: &mut BddWorld) {
+    expect::not_implemented("no visible position change appears");
 }
 
 #[when("the user place a diameter dimension on the source circle")]
@@ -44,8 +45,8 @@ fn when_replace_value_with_80_and_accept(world: &mut BddWorld) {
 }
 
 #[then("both source and reflected circles enlarge")]
-fn then_both_circles_enlarge(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn then_both_circles_enlarge(_world: &mut BddWorld) {
+    expect::not_implemented("both source and reflected circles enlarge");
 }
 
 #[given("the recorded source diameter edit to 80 mm is accepted")]
@@ -60,17 +61,27 @@ fn when_measure_source_and_reflected_circles(world: &mut BddWorld) {
 
 #[then("each reports diameter 80.000, radius 40.000 and length 251.327 mm")]
 fn then_each_reports_80_40_251(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(
+        world,
+        &[
+            "diameter",
+            "80.000",
+            "radius",
+            "40.000",
+            "length",
+            "251.327 mm",
+        ],
+    );
 }
 
 #[then("the source center is (0.000, -129.560, -130.922) mm")]
 fn then_source_center_coords(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["0.000", "-129.560", "-130.922"]);
 }
 
 #[then("the reflected center is (0.000, -129.560, -338.229) mm")]
 fn then_reflected_center_coords(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["0.000", "-129.560", "-338.229"]);
 }
 
 #[when("the user measure the reference endpoints")]
@@ -79,13 +90,13 @@ fn when_measure_reference_endpoints(world: &mut BddWorld) {
 }
 
 #[then("each reports X 0.000 and Z -234.575 mm")]
-fn then_ref_endpoints_xz(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn then_ref_endpoints_xz(_world: &mut BddWorld) {
+    expect::not_implemented("each reports X 0.000 and Z -234.575 mm");
 }
 
 #[then("their Y values are -174.642 and -103.626 mm")]
-fn then_ref_endpoints_y(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn then_ref_endpoints_y(_world: &mut BddWorld) {
+    expect::not_implemented("their Y values are -174.642 and -103.626 mm");
 }
 
 #[given("the user places a 67.133 mm driving diameter dimension on the source circle")]
@@ -106,8 +117,8 @@ fn when_undo_diameter_without_measure(world: &mut BddWorld) {
 
 #[then("the dimension returns to 67.133 mm and both circles return to their smaller size")]
 #[then("the 67.133 annotation and smaller circle pair return")]
-fn then_returns_to_67_133(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn then_returns_to_67_133(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("the user redoes the edit")]
@@ -118,8 +129,8 @@ fn when_redo_once(world: &mut BddWorld) {
 
 #[then("the dimension returns to 80 mm and both circles enlarge")]
 #[then("the 80 annotation and larger circle pair return")]
-fn then_returns_to_80(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn then_returns_to_80(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[given(
@@ -142,8 +153,8 @@ fn when_close_measure_and_undo_once(world: &mut BddWorld) {
 }
 
 #[then("the 80 annotation remains in the settled frame")]
-fn then_80_annotation_remains(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn then_80_annotation_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the 80 annotation remains in the settled frame");
 }
 
 #[when("the user undo again")]

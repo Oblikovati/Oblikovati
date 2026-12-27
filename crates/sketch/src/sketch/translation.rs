@@ -15,6 +15,7 @@ impl Sketch2D {
         self.transform_entities(entities, SketchSelectionTransform::Move(vector))
     }
     /// Rotate each defining point and intrinsic frame about `center` by `radians` atomically.
+    /// The relations that fix the old direction go, because the rotation makes them false.
     /// Example: `let points = sketch.rotate_entities(&[line], [0.0, 0.0], 1.0)?;`.
     pub fn rotate_entities(
         &mut self,
@@ -42,6 +43,9 @@ impl Sketch2D {
             candidate.set_position(point.id, point.position)?;
         }
         candidate.transform_selected_frames(entities, &affine, transform)?;
+        if let SketchSelectionTransform::Rotate { radians, .. } = transform {
+            candidate.release_turned_relations(entities, &selected, radians);
+        }
         *self = candidate;
         Ok(selected)
     }

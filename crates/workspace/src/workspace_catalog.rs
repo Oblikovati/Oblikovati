@@ -5,7 +5,8 @@ use crate::update_slice::CheckForUpdatesSlice;
 use oblikovati_assembly::AssemblyCommandSlice;
 use oblikovati_assets::AssetCommandSlice;
 use oblikovati_command_core::{
-    CommandCatalog, CommandRepl, CommandSlice, InteractiveTool, KeyboardRouter, ToolLaunchMode,
+    CommandCatalog, CommandRepl, CommandSlice, InteractiveTool, KeyboardRouter, Keymap,
+    ToolLaunchMode,
 };
 use oblikovati_drawing::DrawingCommandSlice;
 use oblikovati_parameters::{ManageParametersSlice, ParameterSheet};
@@ -14,15 +15,30 @@ use oblikovati_sketch::{
     SketchConstraintKind, SketchConstraintSlice, SketchToolKind, SketchToolSlice,
 };
 
+/// The commands and the keys of all slices.
+pub(crate) struct CommandRuntime {
+    pub(crate) repl: CommandRepl,
+    pub(crate) router: KeyboardRouter,
+    pub(crate) keymap: Keymap,
+    /// Each refused registration. The other commands work, thus the user must see what is missing.
+    pub(crate) problems: Vec<String>,
+}
+
 /// Build a [`CommandRepl`] (with its [`CommandCatalog`]) and [`KeyboardRouter`] pre-populated
 /// with every vertical slice across Parameters, Assets, Sketch, Part, Assembly, and Drawing.
-pub(crate) fn build_command_runtime() -> (CommandRepl, KeyboardRouter) {
-    let mut catalog = CommandCatalog::new();
-    let mut router = KeyboardRouter::with_canonical_defaults();
-    register_all_slices(&mut catalog, &mut router);
-    let mut repl = CommandRepl::new(catalog);
+pub(crate) fn build_command_runtime() -> CommandRuntime {
+    let mut registry = SliceRegistry::default();
+    registry.register_all();
+    let keymap = Keymap::of_router(&registry.router);
+    let keymap = registry.accept("shortcut list", keymap).unwrap_or_default();
+    let mut repl = CommandRepl::new(registry.catalog);
     register_all_tool_factories(&mut repl);
-    (repl, router)
+    CommandRuntime {
+        repl,
+        router: registry.router,
+        keymap,
+        problems: registry.problems,
+    }
 }
 
 /// Start an [`InteractiveTool`] directly from any registered vertical slice matching `command_id`.
@@ -112,38 +128,57 @@ fn matches_slice<S: CommandSlice>(slice: &S, command_id: &str) -> bool {
         .is_some_and(|desc| desc.id.eq_ignore_ascii_case(command_id))
 }
 
-fn register_all_slices(catalog: &mut CommandCatalog, router: &mut KeyboardRouter) {
-    register_one(catalog, router, &ManageParametersSlice);
-    register_one(catalog, router, &CheckForUpdatesSlice);
-    for slice in AssetCommandSlice::all() {
-        register_one(catalog, router, &slice);
-    }
-    let _ = SketchToolSlice::register_slices(catalog);
-    let _ = SketchToolSlice::register_bindings(router);
-    for &kind in SketchConstraintKind::ALL {
-        register_one(catalog, router, &SketchConstraintSlice::new(kind));
-    }
-    let _ = PartFeatureSlice::register_slices(catalog);
-    let _ = PartFeatureSlice::register_bindings(router);
-    register_assembly_and_drawing(catalog, router);
+/// Registers the slices one by one, and keeps the reason of each refusal.
+struct SliceRegistry {
+    catalog: CommandCatalog,
+    router: KeyboardRouter,
+    problems: Vec<String>,
 }
 
-fn register_assembly_and_drawing(catalog: &mut CommandCatalog, router: &mut KeyboardRouter) {
-    for slice in AssemblyCommandSlice::all() {
-        register_one(catalog, router, &slice);
-    }
-    for slice in DrawingCommandSlice::all() {
-        register_one(catalog, router, &slice);
+impl Default for SliceRegistry {
+    fn default() -> Self {
+        Self {
+            catalog: CommandCatalog::new(),
+            router: KeyboardRouter::with_canonical_defaults(),
+            problems: Vec::new(),
+        }
     }
 }
 
-fn register_one<S: CommandSlice>(
-    catalog: &mut CommandCatalog,
-    router: &mut KeyboardRouter,
-    slice: &S,
-) {
-    let _ = catalog.register_slice(slice);
-    let _ = router.register_slice(slice);
+impl SliceRegistry {
+    fn register_all(&mut self) {
+        self.register(&ManageParametersSlice);
+        self.register(&CheckForUpdatesSlice);
+        self.register_each(AssetCommandSlice::all());
+        let sketch = SketchToolSlice::register_slices(&mut self.catalog);
+        self.accept("sketch commands", sketch);
+        let sketch = SketchToolSlice::register_bindings(&mut self.router);
+        self.accept("sketch keys", sketch);
+        let part = PartFeatureSlice::register_slices(&mut self.catalog);
+        self.accept("part commands", part);
+        let part = PartFeatureSlice::register_bindings(&mut self.router);
+        self.accept("part keys", part);
+        self.register_each(AssemblyCommandSlice::all());
+        self.register_each(DrawingCommandSlice::all());
+    }
+
+    fn register_each<S: CommandSlice>(&mut self, slices: impl IntoIterator<Item = S>) {
+        for slice in slices {
+            self.register(&slice);
+        }
+    }
+
+    fn register<S: CommandSlice>(&mut self, slice: &S) {
+        let command = self.catalog.register_slice(slice);
+        self.accept("command", command);
+        let keys = self.router.register_slice(slice);
+        self.accept("keys of a command", keys);
+    }
+
+    fn accept<T, E: std::fmt::Display>(&mut self, what: &str, done: Result<T, E>) -> Option<T> {
+        done.map_err(|cause| self.problems.push(format!("{what} not available: {cause}")))
+            .ok()
+    }
 }
 
 fn register_all_tool_factories(repl: &mut CommandRepl) {
@@ -175,3 +210,6 @@ fn register_slice_factory<S: CommandSlice + Copy + 'static>(repl: &mut CommandRe
         });
     }
 }
+
+#[cfg(test)]
+mod tests;

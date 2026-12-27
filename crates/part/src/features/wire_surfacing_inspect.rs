@@ -18,13 +18,12 @@ use oblikovati_api::wire::{
 };
 use oblikovati_foundation::DomainError;
 
-const VALID_SHADING_MODES: [&str; 7] = [
+const VALID_SHADING_MODES: [&str; 6] = [
     "off",
     "zebra",
     "isophotes",
     "gaussianCurvature",
     "meanCurvature",
-    "minRadius",
     "draft",
 ];
 
@@ -70,9 +69,30 @@ fn validate_shading_args(args: &DiagnosticShadingArgs) -> Result<&str, DomainErr
             format!("non-negative count, got {}", args.stripe_count),
         ));
     }
-    validate_optional_vec3(args.stripe_direction.as_deref(), "stripeDirection")?;
+    refuse_unused_shading_options(args)?;
     validate_optional_vec3(args.pull_direction.as_deref(), "pullDirection")?;
     Ok(mode)
+}
+
+/// The picture colors the whole part in one way, thus an option for less has no effect (#4423).
+fn refuse_unused_shading_options(args: &DiagnosticShadingArgs) -> Result<(), DomainError> {
+    let chosen = |keys: &Option<Vec<String>>| keys.as_ref().is_some_and(|keys| !keys.is_empty());
+    let unused = [
+        ("bodyKeys", chosen(&args.body_keys)),
+        ("faceKeys", chosen(&args.face_keys)),
+        ("stripeDirection", args.stripe_direction.is_some()),
+        ("minValue", args.min_value.is_some()),
+        ("maxValue", args.max_value.is_some()),
+    ];
+    let names: Vec<_> = unused.iter().filter(|(_, set)| *set).collect();
+    let names: Vec<_> = names.iter().map(|(name, _)| *name).collect();
+    if names.is_empty() {
+        return Ok(());
+    }
+    Err(wire_err(
+        "inspect.setDiagnosticShading",
+        format!("no {}: this version cannot show it", names.join(", ")),
+    ))
 }
 
 fn validate_optional_vec3(raw: Option<&[f64]>, label: &str) -> Result<(), DomainError> {

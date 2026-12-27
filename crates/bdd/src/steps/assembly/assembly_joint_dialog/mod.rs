@@ -2,9 +2,14 @@
 //! Black-box Cucumber steps for `features/assembly/assembly-joint-dialog` (#4302).
 
 mod a11y_cache;
+mod browser_entry;
+mod corner_clicks;
 mod joint_wire;
+mod limit_claims;
+mod limit_text;
 mod steps_browser;
 mod steps_given;
+mod steps_given_state;
 mod steps_then;
 mod steps_then_drive_modify;
 mod steps_then_viewport;
@@ -12,18 +17,18 @@ mod steps_when;
 mod steps_when_drive_modify;
 mod steps_when_extra;
 mod steps_when_origin_pick;
+mod view_memory;
 
 use a11y_cache::{
     assert_all_absent_cached as assert_all_widgets_absent, invalidate as invalidate_a11y_cache,
     wait_for_all_cached as wait_for_all_widgets, wait_for_one_cached as wait_for_widget_cached,
 };
-pub(super) use joint_wire::{
-    add_joint_wire, preview_joint_drive_wire, toggle_joint_flip_wire, update_joint_limits_wire,
-    update_joint_state_wire,
-};
+pub(super) use joint_wire::{add_joint_wire, update_joint_limits_wire, update_joint_state_wire};
 
 use crate::{
-    steps::assembly::helpers::{ensure_assembly_document, list_occurrences, wait_for_widget},
+    steps::assembly::helpers::{
+        ensure_assembly_document, list_occurrences, shown_center, wait_for_widget,
+    },
     world::BddWorld,
 };
 use oblikovati_api::{json::EmptyObject, wire::JointInfo};
@@ -70,11 +75,6 @@ fn joint_browser_row(
 }
 
 pub(super) fn latest_joint_name(world: &BddWorld) -> String {
-    if let Ok(nodes) = world.query_widgets()
-        && let Some((prefix, _)) = joint_browser_row(&nodes)
-    {
-        return prefix.to_owned();
-    }
     if let Some(j) = list_joints(world).pop() {
         return j.name;
     }
@@ -87,10 +87,7 @@ pub(super) fn latest_joint_name(world: &BddWorld) -> String {
 }
 
 pub(super) fn fast_click(world: &mut BddWorld, query: &str) {
-    let node = wait_for_widget_cached(world, query);
-    let center = node
-        .center()
-        .unwrap_or_else(|| panic!("accessible widget {query:?} has no bounds"));
+    let center = shown_center(world, query);
     invalidate_a11y_cache();
     world
         .click_at(center)
@@ -98,10 +95,7 @@ pub(super) fn fast_click(world: &mut BddWorld, query: &str) {
 }
 
 pub(super) fn fast_right_click(world: &mut BddWorld, query: &str) {
-    let node = wait_for_widget_cached(world, query);
-    let center = node
-        .center()
-        .unwrap_or_else(|| panic!("accessible widget {query:?} has no bounds"));
+    let center = shown_center(world, query);
     invalidate_a11y_cache();
     world
         .right_click_at(center)
@@ -125,10 +119,44 @@ pub(crate) fn type_into_center(world: &mut BddWorld, center: [i16; 2], field: &s
 }
 
 pub(crate) fn replace_field_text(world: &mut BddWorld, field: &str, text: &str) {
-    let center = wait_for_widget_cached(world, field)
-        .center()
-        .unwrap_or_else(|| panic!("accessible widget {field:?} has no bounds"));
+    // A button can have the name of the field, thus the button does not show that the field is
+    // ready (#4433).
+    focus_field(world, field);
+    let center = enabled_field_center(world, field);
     type_into_center(world, center, field, text);
+}
+
+/// A window that opens now can miss the first click, and then the keys open the command window.
+fn focus_field(world: &mut BddWorld, field: &str) {
+    for _ in 0..3 {
+        let center = enabled_field_center(world, field);
+        world.click_at(center).expect("click the field");
+        let has_focus = || {
+            let nodes = world.query_widgets().ok()?;
+            let mut fields = nodes.iter().filter(|node| node.focused);
+            fields
+                .any(|node| node.name.eq_ignore_ascii_case(field))
+                .then_some(())
+        };
+        if crate::wait::wait_for(std::time::Duration::from_secs(1), has_focus).is_some() {
+            return;
+        }
+    }
+}
+
+/// The keys for a disabled field would go to the command window.
+fn enabled_field_center(world: &BddWorld, field: &str) -> [i16; 2] {
+    let enabled = || {
+        invalidate_a11y_cache();
+        let nodes = world.query_widgets().ok()?;
+        let mut fields = nodes
+            .iter()
+            .filter(|node| ["text", "entry"].contains(&node.role.as_str()));
+        let own = fields.find(|node| node.name.eq_ignore_ascii_case(field) && node.enabled);
+        own?.center()
+    };
+    crate::wait::wait_for(super::component_copy_window::PATIENCE, enabled)
+        .unwrap_or_else(|| panic!("input field {field:?}: expected an enabled one, found none"))
 }
 
 pub(super) fn collapse_assembly_origin(world: &mut BddWorld) {
@@ -145,12 +173,9 @@ pub(super) fn collapse_assembly_origin(world: &mut BddWorld) {
 }
 
 pub(crate) fn expand_assembly_browser(world: &mut BddWorld) {
-    let root = world
-        .shell
-        .active_document_name
-        .clone()
-        .unwrap_or_else(|| ".oad".into());
-    fast_right_click(world, &root);
+    let root = super::assembly_root_context_menu::root_row_name(world);
+    invalidate_a11y_cache();
+    super::helpers::right_click_browser_row(world, &root);
     fast_click(world, "Expand All Children");
 }
 
@@ -162,15 +187,14 @@ pub(crate) fn ensure_relationships_visible_in_browser(world: &mut BddWorld, expe
         }
         std::thread::sleep(std::time::Duration::from_millis(40));
     }
-    fast_click(world, "Constrain");
-    wait_for_widget(world, "Place Constraint");
-    fast_click(world, "Cancel");
     wait_for_widget(world, expected);
 }
 
 pub(super) fn right_click_latest_joint(world: &mut BddWorld) {
     let nodes = a11y_cache::query_cached(world);
-    if let Some(pt) = joint_browser_row(&nodes).and_then(|(_, n)| n.center()) {
+    let row = joint_browser_row(&nodes).map(|(_, row)| row);
+    world.assembly.menu_joint = row.map(|row| row.name.trim().to_owned());
+    if let Some(pt) = row.and_then(|row| row.center()) {
         invalidate_a11y_cache();
         world.right_click_at(pt).expect("right-click joint");
         return;
@@ -185,13 +209,22 @@ pub(crate) fn create_joint_gui(
     gap: Option<f64>,
     custom_name: Option<&str>,
 ) -> String {
+    create_joint_at(world, pick_joint_yz_planes, (kind, gap, custom_name))
+}
+
+/// Create a joint in its window; `pick` selects the two origins.
+fn create_joint_at(
+    world: &mut BddWorld,
+    pick: fn(&mut BddWorld),
+    (kind, gap, custom_name): (&str, Option<f64>, Option<&str>),
+) -> String {
     ensure_assembly_document(world);
     expand_assembly_browser(world);
     open_place_joint(world);
     if !kind.eq_ignore_ascii_case("Automatic") {
         steps_when::select_joint_type_gui(world, kind);
     }
-    pick_joint_yz_planes(world);
+    pick(world);
     let ok_node = wait_for_ok_enabled(world);
     commit_joint_fields(world, ok_node, gap, custom_name);
     world.assembly.active_dialog = None;
@@ -203,12 +236,16 @@ pub(crate) fn create_joint_gui(
     label
 }
 
-/// Picks the movable then the grounded occurrence YZ plane in the browser.
 fn pick_joint_yz_planes(world: &mut BddWorld) {
+    pick_joint_planes(world, "YZ Plane");
+}
+
+/// Picks a plane of the movable occurrence, then the YZ plane of the grounded one, in the browser.
+fn pick_joint_planes(world: &mut BddWorld, movable: &str) {
     let occs = list_occurrences(world);
     let first = occs.get(1).or_else(|| occs.first()).expect("movable occ");
     let second = occs.first().expect("grounded occ");
-    let p1 = format!("YZ Plane ({})", first.name);
+    let p1 = format!("{movable} ({})", first.name);
     let p2 = format!("YZ Plane ({})", second.name);
     let planes = wait_for_all_widgets(world, &["Place Joint", &p1, &p2]);
     world
@@ -218,6 +255,15 @@ fn pick_joint_yz_planes(world: &mut BddWorld) {
     world
         .click_at(planes[2].center().expect("second plane center"))
         .expect("click second plane");
+    accept_second_joint(world);
+}
+
+/// A second joint between the same components needs an answer first.
+fn accept_second_joint(world: &mut BddWorld) {
+    if !list_joints(world).is_empty() {
+        let _ = wait_for_widget(world, "Joint Confirmation");
+        fast_click(world, "Yes");
+    }
 }
 
 /// Types the optional Gap and Name, then presses OK.
@@ -314,6 +360,7 @@ pub(super) fn open_place_joint(world: &mut BddWorld) {
     ensure_assembly_document(world);
     fast_click(world, "Joint");
     world.assembly.active_dialog = Some("Place Joint".into());
+    view_memory::remember_view(world, "Place Joint");
 }
 
 fn click_widgets_spaced(world: &mut BddWorld, nodes: &[crate::a11y::A11yNode]) {
@@ -342,7 +389,7 @@ pub(super) fn ensure_edit_joint_origins(world: &mut BddWorld) {
     invalidate_a11y_cache();
     show_joint_tab_if_hidden(world, &all);
     if crate::a11y::find_widget_by_name(&all, &p2).is_none() {
-        expand_browser_from_root(world, &all);
+        expand_assembly_browser(world);
     }
     click_joint_origins(world, &p1, &p2);
 }
@@ -363,20 +410,6 @@ fn show_joint_tab_if_hidden(world: &mut BddWorld, all: &[crate::a11y::A11yNode])
     }
 }
 
-/// Expands every browser child from the document root row, or the browser itself.
-fn expand_browser_from_root(world: &mut BddWorld, all: &[crate::a11y::A11yNode]) {
-    let root = world
-        .shell
-        .active_document_name
-        .clone()
-        .unwrap_or_else(|| ".oad".into());
-    let Some(pt) = crate::a11y::find_widget_by_name(all, &root).and_then(|n| n.center()) else {
-        return expand_assembly_browser(world);
-    };
-    world.right_click_at(pt).expect("right-click root");
-    fast_click(world, "Expand All Children");
-}
-
 /// Clicks Origin 1, the second YZ plane, Origin 2, then the first YZ plane.
 fn click_joint_origins(world: &mut BddWorld, p1: &str, p2: &str) {
     let found = wait_for_all_widgets(world, &["Origin 1", p2, "Origin 2", p1]);
@@ -394,6 +427,7 @@ pub(super) fn open_edit_joint(world: &mut BddWorld) {
     right_click_latest_joint(world);
     fast_click(world, "Edit");
     world.assembly.active_dialog = Some("Edit Joint".into());
+    view_memory::remember_view(world, "Edit Joint");
 }
 
 pub(super) fn open_drive_joint(world: &mut BddWorld) {
@@ -401,6 +435,7 @@ pub(super) fn open_drive_joint(world: &mut BddWorld) {
     right_click_latest_joint(world);
     fast_click(world, "Drive");
     world.assembly.active_dialog = Some("Drive Joint".into());
+    view_memory::remember_view(world, "Drive Joint");
 }
 
 pub(super) fn open_modify_joint(world: &mut BddWorld) {
@@ -408,6 +443,7 @@ pub(super) fn open_modify_joint(world: &mut BddWorld) {
     right_click_latest_joint(world);
     fast_click(world, "Modify");
     world.assembly.active_dialog = Some("Modify Joint".into());
+    view_memory::remember_view(world, "Modify Joint");
 }
 
 #[cfg(test)]

@@ -17,10 +17,12 @@ mod boundary_patch_evaluation;
 mod builders;
 mod checkpoints;
 mod circular_pattern_evaluation;
+mod circular_pattern_target;
 mod combine_evaluation;
 mod copy_object_evaluation;
 mod delete_face_evaluation;
 mod extend_surface_evaluation;
+mod failure_text;
 mod finish_evaluation;
 mod fit_mesh_face_evaluation;
 mod freeform_evaluation;
@@ -45,6 +47,8 @@ pub use evaluate::{PartBlendKind, PartFeatureEvaluation, PartFeatureFailure};
 pub use perf::FeaturePerfRecord;
 mod extrusion_pattern;
 mod pattern_tool_sources;
+mod pattern_trace;
+pub(crate) use pattern_trace::PatternTrace;
 mod prefix_replay;
 mod prism_multibody_replacement;
 mod prism_replacement;
@@ -66,6 +70,7 @@ mod simplify_evaluation;
 mod sketch_body_evaluation;
 mod sketch_driven_pattern_evaluation;
 mod sketch_recompute;
+mod source_file_evaluation;
 mod surface_trim_evaluation;
 mod surfacing_evaluation;
 mod thicken_offset_evaluation;
@@ -142,6 +147,7 @@ pub enum PartFeatureDefinition {
     PointAtReference(WorkPointReference),
     WorkPoint(Box<super::work_point::WorkPointDefinition>),
     AxisThroughPoints(WorkAxisPoints),
+    WorkAxis(Box<super::work_axis::WorkAxisConstruction>),
     Ucs(Box<super::ucs::UcsDefinition>),
 }
 impl PartFeatureDefinition {
@@ -195,7 +201,7 @@ impl PartFeatureDefinition {
             Self::CircularPattern(_) => "circular-pattern",
             Self::RectangularPattern(_) => "rectangular-pattern",
             Self::SketchDrivenPattern(_) => "sketch-driven-pattern",
-            Self::Axis(_) | Self::AxisThroughPoints(_) => "work-axis",
+            Self::Axis(_) | Self::AxisThroughPoints(_) | Self::WorkAxis(_) => "work-axis",
             Self::Point(_) | Self::PointAtReference(_) | Self::WorkPoint(_) => "work-point",
             Self::Ucs(_) => "ucs",
             _ => "work-plane",

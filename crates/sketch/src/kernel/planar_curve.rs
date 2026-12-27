@@ -97,6 +97,18 @@ pub fn intersect_planar_curves(
     })
 }
 
+/// Find where one curve crosses or touches itself. The two parameters of a point are different.
+/// Example: `let report = intersect_planar_curve_with_itself(&curve, options)?;`.
+pub fn intersect_planar_curve_with_itself(
+    curve: &PlanarCurveDefinition,
+    options: PlanarIntersectionOptions,
+) -> Result<PlanarIntersectionReport, PlanarCurveFailure> {
+    construct::require_options(options)?;
+    let built = construct::build_curve(curve);
+    let built = built.map_err(|failure| failure.with_input("curve", curve))?;
+    report::intersect_self(&built, options).map_err(|failure| failure.with_input("curve", curve))
+}
+
 // Names that only the tests use.
 #[cfg(test)]
 pub(crate) use closest::PlanarPickOrigin;

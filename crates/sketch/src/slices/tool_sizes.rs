@@ -8,10 +8,12 @@
 use super::{
     SketchToolKind,
     tool_fields::fields_for,
-    tool_recipe::{SketchToolRecipe, TYPED_LENGTH},
+    tool_recipe::{SketchToolRecipe, TANGENT_ARC, typed_parts},
+    tool_steps::aimed_share,
 };
 use crate::sketch::{PlacedShape, SketchEntityId, SketchPlacementBinding, SketchPlacementRecipe};
 use oblikovati_api::{types::*, wire::AddDimensionArgs};
+use oblikovati_foundation::Dimension;
 use std::collections::BTreeMap;
 
 /// The typed sizes of `shape`, as dimensions of the entities that it became.
@@ -22,12 +24,14 @@ pub(super) fn typed_sizes(
 ) -> Vec<AddDimensionArgs> {
     use SketchToolKind as K;
     if matches!(recipe.kind, K::Line | K::Centerline) {
-        return line_lengths(recipe, placed);
+        return line_sizes(recipe, placed);
     }
-    let sizes = ["primary", "secondary"].into_iter().filter_map(|id| {
-        let typed = typed(recipe, id)?;
-        size_of(recipe.kind, id, shape, placed, typed)
-    });
+    let sizes = ["primary", "angle", "secondary"]
+        .into_iter()
+        .filter_map(|id| {
+            let typed = typed(recipe, id)?;
+            size_of(recipe.kind, id, shape, placed, typed)
+        });
     sizes.collect()
 }
 
@@ -52,27 +56,38 @@ fn typed<'a>(recipe: &'a SketchToolRecipe, id: &str) -> Option<&'a str> {
         .iter()
         .find(|field| field.id == id)?;
     let text = recipe.text(id);
-    (field.dimension == oblikovati_foundation::Dimension::Length && text != field.default)
-        .then_some(text)
+    let is_size = matches!(field.dimension, Dimension::Length | Dimension::Angle);
+    (is_size && text != field.default).then_some(text)
 }
 
-fn line_lengths(recipe: &SketchToolRecipe, placed: &PlacedShape) -> Vec<AddDimensionArgs> {
-    let corners = placed.points.len();
-    let mut lengths = BTreeMap::new();
-    for (end, raw) in recipe.points.iter().enumerate().skip(1) {
-        if let Some((_, length)) = raw.split_once(TYPED_LENGTH) {
-            lengths.insert(end - 1, length);
-        }
+/// The typed length and the typed angle of each line.
+fn line_sizes(recipe: &SketchToolRecipe, placed: &PlacedShape) -> Vec<AddDimensionArgs> {
+    // The centers of the tangent arcs come after the corners of the chain.
+    let arcs = recipe.points.iter();
+    let arcs = arcs.filter(|end| end.starts_with(TANGENT_ARC)).count();
+    let corners = placed.points.len() - arcs;
+    let ends = recipe.points.iter().enumerate().skip(1);
+    let mut sizes: BTreeMap<usize, [Option<&str>; 2]> = ends
+        .map(|(end, raw)| (end - 1, typed_parts(raw).1))
+        .collect();
+    // A chain that returns to its start has fewer corners than picks, and ignores the last fields.
+    if corners == recipe.points.len() {
+        let last = sizes.entry(corners - 2).or_default();
+        *last = [
+            typed(recipe, "primary").or(last[0]),
+            typed(recipe, "angle").or(last[1]),
+        ];
     }
-    // A chain that returns to its start has fewer corners than picks, and ignores the last field.
-    if let Some(length) = typed(recipe, "primary").filter(|_| corners == recipe.points.len()) {
-        lengths.insert(corners - 2, length);
-    }
-    let of_line = |(line, length): (usize, &str)| {
+    let of_line = |(line, [length, angle]): (usize, [Option<&str>; 2])| {
         let ends = [placed.points[line], placed.points[(line + 1) % corners]];
-        dimension(&DIM_CONSTRAINT_DISTANCE, &ends, "aligned", length)
+        let length =
+            length.map(|typed| dimension(&DIM_CONSTRAINT_DISTANCE, &ends, "aligned", typed));
+        // One line has its angle from the horizontal axis of the sketch.
+        let along = [placed.members[line]];
+        let angle = angle.map(|typed| dimension(&DIM_CONSTRAINT_ANGLE, &along, "", typed));
+        length.into_iter().chain(angle)
     };
-    lengths.into_iter().map(of_line).collect()
+    sizes.into_iter().flat_map(of_line).collect()
 }
 
 fn size_of(
@@ -91,7 +106,13 @@ fn size_of(
             return Some(dimension(minor, &ellipse, "", typed));
         }
         (K::Ellipse, _) => "Major",
-        (K::MidpointLine, _) => "Length",
+        // The arc has no curve between its ends; the typed angle only gives the place of the end.
+        (K::ThreePointArc, "primary") => {
+            return bound_dimension(SketchPlacementBinding::Distance([1, 2]), placed, typed);
+        }
+        (K::ThreePointArc, "secondary") => "Radius",
+        (_, "angle") => "Angle",
+        (kind, "primary") if aimed_share(kind).is_some() => "Length",
         (K::Rectangle | K::CenterRectangle, "secondary") => "Height",
         _ => "Width",
     };
@@ -124,7 +145,9 @@ fn bound_dimension(
         B::Radius(member) => curve(&DIM_CONSTRAINT_RADIUS, member),
         B::Diameter(member) => curve(&DIM_CONSTRAINT_DIAMETER, member),
         B::EllipseRadius(member) => curve(&DIM_CONSTRAINT_ELLIPSE_RADIUS, member),
-        B::SteeringAngle | B::SteeringLength | B::ArcSweep(_) | B::LineAngle(_) => return None,
+        // One line has its angle from the horizontal axis of the sketch.
+        B::LineAngle(member) => curve(&DIM_CONSTRAINT_ANGLE, member),
+        B::SteeringAngle | B::SteeringLength | B::ArcSweep(_) => return None,
     })
 }
 

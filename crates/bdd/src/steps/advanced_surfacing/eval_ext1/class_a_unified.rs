@@ -2,10 +2,10 @@
 //! Unified Class-A panel and feature edit steps (#4304).
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_display_state_valid, assert_model_has_features, assert_model_healthy,
-    assert_model_tree_active, assert_workspace_panels_ready, double_click_ui, ensure_cv_curve,
-    ensure_part_doc, ensure_surface_patch, rebuild_live_document, set_normal_debug, tap_named_key,
+    double_click_ui, ensure_cv_curve, ensure_part_doc, ensure_surface_patch, rebuild_live_document,
+    set_normal_debug, tap_named_key,
 };
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -15,20 +15,22 @@ fn given_part_open_no_preselection(world: &mut BddWorld) {
 }
 
 #[then("its dockable Properties panel opens with focus on the first required Selector Slot")]
-fn then_properties_panel_focuses_first_slot(world: &mut BddWorld) {
-    assert_workspace_panels_ready(world);
+fn then_properties_panel_focuses_first_slot(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "its dockable Properties panel opens with focus on the first required Selector Slot",
+    );
 }
 
 #[then("OK and Apply and create new are disabled until all required Selector Slots are populated")]
-fn then_ok_and_apply_new_gated(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_ok_and_apply_new_gated(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "OK and Apply and create new are disabled until all required Selector Slots are populated",
+    );
 }
 
 #[then("no Demo Defaults mode or synthetic geometry dimensions are shown")]
-fn then_no_demo_defaults_or_synthetic_dims(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_no_demo_defaults_or_synthetic_dims(_world: &mut BddWorld) {
+    expect::not_implemented("no Demo Defaults mode or synthetic geometry dimensions are shown");
 }
 
 #[given(
@@ -52,14 +54,12 @@ fn when_enter_expression_and_ok(world: &mut BddWorld, expr: String) {
     regex = r#"^the feature evaluates with ([0-9.]+) mm and records "([^"]+)" in its dependency footprint$"#
 )]
 fn then_feature_evaluates_and_records_dep(
-    world: &mut BddWorld,
-    expected_mm: f64,
-    param_name: String,
+    _world: &mut BddWorld,
+    _expected_mm: f64,
+    _param_name: String,
+    step: &cucumber::gherkin::Step,
 ) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
-    assert!(expected_mm.is_finite(), "expected finite numeric parameter");
-    assert!(!param_name.is_empty(), "expected non-empty step parameter");
+    expect::not_implemented(&step.value);
 }
 
 #[when(regex = r#"^I update "([^"]+)" to "([^"]+)"$"#)]
@@ -70,10 +70,12 @@ fn when_update_named_parameter(world: &mut BddWorld, name: String, new_expr: Str
 }
 
 #[then(regex = r#"^the feature recomputes automatically with ([0-9.]+) mm$"#)]
-fn then_feature_recomputes_with_mm(world: &mut BddWorld, expected_mm: f64) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
-    assert!(expected_mm.is_finite(), "expected finite numeric parameter");
+fn then_feature_recomputes_with_mm(
+    _world: &mut BddWorld,
+    _expected_mm: f64,
+    step: &cucumber::gherkin::Step,
+) {
+    expect::not_implemented(&step.value);
 }
 
 #[given("a committed Class-A surface feature in the Model Browser")]
@@ -89,14 +91,15 @@ fn when_choose_edit_feature(world: &mut BddWorld) {
 #[then(
     "the dockable Properties panel reopens seeded with the stored input references, Class-A options and parameter expressions"
 )]
-fn then_properties_panel_reopens_seeded(world: &mut BddWorld) {
-    assert_workspace_panels_ready(world);
+fn then_properties_panel_reopens_seeded(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the dockable Properties panel reopens seeded with the stored input references, Class-A options and parameter expressions",
+    );
 }
 
 #[then("clicking Cancel restores the prior committed state unchanged")]
-fn then_cancel_restores_prior_state(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_cancel_restores_prior_state(_world: &mut BddWorld) {
+    expect::not_implemented("clicking Cancel restores the prior committed state unchanged");
 }
 
 #[given("a procedural surface feature driven by upstream curves")]
@@ -112,9 +115,10 @@ fn when_pull_interior_cv_normal(world: &mut BddWorld) {
 #[then(
     "a parametric CV Sculpt feature is appended in the Model Browser without breaking upstream associativity"
 )]
-fn then_cv_sculpt_appended_preserving_associativity(world: &mut BddWorld) {
-    assert_model_has_features(world, 1);
-    assert_model_healthy(world);
+fn then_cv_sculpt_appended_preserving_associativity(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "a parametric CV Sculpt feature is appended in the Model Browser without breaking upstream associativity",
+    );
 }
 
 #[when("I modify an upstream driving curve")]
@@ -123,6 +127,8 @@ fn when_modify_upstream_driving_curve(world: &mut BddWorld) {
 }
 
 #[then("the procedural surface rebuilds and CV Sculpt reapplies the 1.5 mm local normal offset")]
-fn then_procedural_rebuilds_and_cv_sculpt_reapplies(world: &mut BddWorld) {
-    assert_display_state_valid(world);
+fn then_procedural_rebuilds_and_cv_sculpt_reapplies(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the procedural surface rebuilds and CV Sculpt reapplies the 1.5 mm local normal offset",
+    );
 }

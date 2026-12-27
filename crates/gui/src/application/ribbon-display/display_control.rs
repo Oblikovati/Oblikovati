@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
+use crate::accessible_controls::AccessibleControls;
 use crate::icons::{GuiRibbonIcons, IconGlyph, IconSize};
 
 pub(crate) const DENSITY_CONTROL_WIDTH: f32 = 52.;
+const DISPLAY_OPTIONS: &str = "Ribbon Display Options";
+/// The room for the longest row with its mark, from the right edge of the ribbon.
+const MENU_WIDTH: f32 = 180.;
 const DENSITY_BUTTON_SIZE: [f32; 2] = [24., 22.];
 
 impl RibbonDisplayState {
@@ -35,7 +39,7 @@ impl RibbonDisplayState {
             self.advance();
         }
         if ui.is_item_hovered() {
-            ui.tooltip_text(self.control_tooltip());
+            ui.tip_text(self.control_tooltip());
         }
         ui.same_line_with_spacing(0., 0.);
         self.display_menu_button(ui, tips, open_menu);
@@ -47,7 +51,9 @@ impl RibbonDisplayState {
         tips: &crate::ribbon_key_tips::RibbonKeyTips,
         open_menu: bool,
     ) {
+        let name = crate::declarative::accessible_values::name_hidden_caption(DISPLAY_OPTIONS);
         let clicked = crate::widget_abi::button(ui, "##ribbon-display-menu", [20., 22.]);
+        drop(name);
         let [left, top] = ui.item_rect_min();
         let [right, bottom] = ui.item_rect_max();
         let center = [(left + right) / 2., (top + bottom) / 2.];
@@ -61,7 +67,7 @@ impl RibbonDisplayState {
             .filled(true)
             .build();
         if ui.is_item_hovered() {
-            ui.tooltip_text("Ribbon Display Options");
+            ui.tip_text(DISPLAY_OPTIONS);
         }
         let activate = self.menu_press.button(ui, (), clicked);
         if tips.tabs() && tips.matching("X3") {
@@ -72,7 +78,10 @@ impl RibbonDisplayState {
         }
         self.keep_temporary_on_click =
             ui.is_item_hovered() && ui.is_mouse_clicked(imgui::MouseButton::Left);
-        if let Some(_menu) = ui.begin_popup("##ribbon-display-menu") {
+        // The menu is below the tabs, thus the panel selector beside this button stays free.
+        let edge = ui.window_pos()[0] + ui.window_size()[0];
+        crate::widget_abi::next_window_position(ui, [edge - MENU_WIDTH, bottom + 6.]);
+        if let Some(_menu) = ui.popup_menu("##ribbon-display-menu") {
             self.menu(ui);
         } else {
             self.display_menu_cursor = None;

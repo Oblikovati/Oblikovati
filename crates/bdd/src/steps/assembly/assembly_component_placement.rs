@@ -1,10 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for `features/assembly/assembly-component-placement` (#4302).
 
+use super::{
+    assembly_constraint_dialog::type_into_widget, occurrence_selection::empty_viewport_point,
+};
 use crate::{
-    steps::assembly::helpers::{
-        assert_widget_absent, capture_assembly_frame, click_widget_live, ensure_assembly_document,
-        list_occurrences, record_wire, refresh_assembly_state, wait_for_widget,
+    steps::{
+        assembly::helpers::{
+            capture_assembly_frame, click_widget_live, ensure_assembly_document, find_occ,
+            list_occurrences, record_wire, refresh_assembly_state, wait_for_field, wait_for_widget,
+        },
+        expect,
     },
     world::BddWorld,
 };
@@ -13,15 +19,6 @@ use oblikovati_api::wire::CreateDocumentArgs;
 
 const LAYOUT_COMPONENT_FIXTURE: &str =
     "fixtures/cad/component-placement-native/LayoutComponent.opd";
-
-fn viewport_bounds(world: &BddWorld) -> [i16; 4] {
-    world
-        .shell
-        .os_window
-        .as_ref()
-        .expect("expected live OS window bounds")
-        .bounds
-}
 
 fn viewport_center(world: &BddWorld) -> [i16; 2] {
     let [wx, wy, ww, wh] = world
@@ -40,14 +37,10 @@ fn viewport_center(world: &BddWorld) -> [i16; 2] {
     ]
 }
 
-fn ensure_layout_occurrence_present(world: &mut BddWorld) {
-    ensure_assembly_document(world);
-    let occs = list_occurrences(world);
-    assert!(
-        occs.iter().any(|o| o.name == "LayoutComponent:1"),
-        "expected LayoutComponent:1 listed in assembly occurrences, got {:?}",
-        occs
-    );
+fn staged_layout_component(world: &mut BddWorld) -> std::path::PathBuf {
+    world
+        .copy_pinned_fixture(LAYOUT_COMPONENT_FIXTURE)
+        .expect("stage LayoutComponent.opd fixture")
 }
 
 /// Creates an empty "Assembly1" over the wire and tracks it as the active document;
@@ -97,36 +90,26 @@ fn layout_component_fixture_available(world: &mut BddWorld) {
 fn choose_place_on_assemble_ribbon(world: &mut BddWorld) {
     ensure_assembly_document(world);
     click_widget_live(world, "Place");
-    wait_for_widget(world, "Place Component");
-    world.assembly.active_dialog = Some("Place Component".into());
 }
 
 #[then("the \"Place Component\" file chooser opens")]
 fn place_component_file_chooser_opens(world: &mut BddWorld) {
-    wait_for_widget(world, "Place Component");
+    expect::panel_open(world, &["Place Component"], true);
 }
 
 #[when("the user navigates to the \"component-placement-native\" fixture folder")]
 fn navigate_to_component_placement_folder(world: &mut BddWorld) {
-    wait_for_widget(world, "Place Component");
-    let staged = world
-        .copy_pinned_fixture(LAYOUT_COMPONENT_FIXTURE)
-        .expect("stage LayoutComponent.opd fixture");
-    assert!(staged.is_file(), "expected staged fixture at {staged:?}");
+    let staged = staged_layout_component(world);
+    let folder = staged.parent().expect("the folder of the staged fixture");
+    type_into_widget(world, "Look in", &folder.to_string_lossy());
+    world.tap_key("Return").expect("go to the fixture folder");
+    let _ = wait_for_widget(world, "LayoutComponent.opd");
 }
 
 #[when("selects \"LayoutComponent.opd\"")]
 fn select_layout_component_file(world: &mut BddWorld) {
-    wait_for_widget(world, "Place Component");
-    let staged = world
-        .copy_pinned_fixture(LAYOUT_COMPONENT_FIXTURE)
-        .expect("stage LayoutComponent.opd fixture");
-    click_widget_live(world, "File name");
-    std::thread::sleep(std::time::Duration::from_millis(80));
-    world
-        .type_text(&staged.to_string_lossy())
-        .expect("type LayoutComponent.opd path");
-    std::thread::sleep(std::time::Duration::from_millis(150));
+    click_widget_live(world, "LayoutComponent.opd");
+    wait_for_field(world, "File name", "LayoutComponent.opd");
 }
 
 #[when("selects \"LayoutComponent.opd\" in the \"Place Component\" file chooser")]
@@ -138,40 +121,46 @@ fn select_layout_component_in_place_chooser(world: &mut BddWorld) {
 
 #[then("the component preview is shown in the file chooser")]
 fn component_preview_shown_in_file_chooser(world: &mut BddWorld) {
-    wait_for_widget(world, "Place Component");
+    let _ = wait_for_widget(world, "Component preview");
     capture_assembly_frame(world, "assembly-placement-file-preview");
 }
 
 #[then("Model State is \"[Primary]\"")]
 fn model_state_is_primary(world: &mut BddWorld) {
-    wait_for_widget(world, "[Primary]");
+    expect::text_shown(world, &["Model State: [Primary]"]);
 }
 
 #[then("Design View is \"Last Active\"")]
 fn design_view_is_last_active(world: &mut BddWorld) {
-    wait_for_widget(world, "Last Active");
+    expect::text_shown(world, &["Design View: Last Active"]);
 }
 
 #[then("Associative is unchecked")]
 fn associative_is_unchecked(world: &mut BddWorld) {
-    wait_for_widget(world, "Associative");
+    expect::widget_checked(world, &["Associative"], false);
 }
 
 #[when("chooses Open")]
 fn chooses_open_in_place_dialog(world: &mut BddWorld) {
-    world.tap_key("Return").expect("confirm Place Component");
-    world.assembly.active_dialog = None;
+    click_widget_live(world, "Open");
+    expect::panel_open(world, &["Place Component"], false);
 }
 
 #[then("a placement preview appears in the assembly viewport")]
 fn placement_preview_appears_in_viewport(world: &mut BddWorld) {
-    assert_widget_absent(world, "Place Component");
+    let center = viewport_center(world);
+    world.hover_at(center).expect("move over the viewport");
+    expect::status(world, &["Click to place LayoutComponent"]);
+    assert!(
+        list_occurrences(world).is_empty(),
+        "the preview must not change the assembly"
+    );
     capture_assembly_frame(world, "assembly-placement-preview");
 }
 
 #[then("the Place Component command remains active")]
 fn place_component_command_remains_active(world: &mut BddWorld) {
-    wait_for_widget(world, "Place");
+    expect::status(world, &["Click to place LayoutComponent"]);
 }
 
 #[when("the user clicks once in the viewport")]
@@ -195,25 +184,20 @@ fn click_once_in_assembly_viewport(world: &mut BddWorld) {
 #[then("one occurrence named \"LayoutComponent:1\" is listed in the assembly browser")]
 fn one_occurrence_named_layout_component_1(world: &mut BddWorld) {
     let occs = list_occurrences(world);
-    assert_eq!(occs.len(), 1, "expected 1 occurrence, got {}", occs.len());
-    assert_eq!(occs[0].name, "LayoutComponent:1");
-    wait_for_widget(world, "LayoutComponent:1");
+    let names: Vec<_> = occs.iter().map(|it| it.name.as_str()).collect();
+    assert_eq!(names, ["LayoutComponent:1"]);
+    expect::browser_rows(world, &["LayoutComponent:1"], true);
 }
 
 #[then("the component geometry is visible in the viewport")]
 fn component_geometry_visible_in_viewport(world: &mut BddWorld) {
-    ensure_layout_occurrence_present(world);
+    assert!(find_occ(world, "LayoutComponent:1").visible);
     capture_assembly_frame(world, "assembly-placement-visible");
 }
 
 #[then("the Place Component command remains active for another placement")]
 fn place_component_remains_active_for_repeat(world: &mut BddWorld) {
-    let occs = list_occurrences(world);
-    assert!(
-        !occs.is_empty(),
-        "expected at least one placed occurrence during repeat placement"
-    );
-    wait_for_widget(world, "Place");
+    expect::status(world, &["Click to place LayoutComponent"]);
 }
 
 #[when("the user right-clicks in the viewport during repeat placement")]
@@ -222,23 +206,30 @@ fn right_click_during_repeat_placement(world: &mut BddWorld) {
     world
         .right_click_at(center)
         .expect("right-click viewport during repeat placement");
-    wait_for_widget(world, "Home View");
 }
 
 #[then("the viewport context menu lists Home View, Previous View, and How To")]
 fn placement_context_menu_lists_items(world: &mut BddWorld) {
-    for label in ["Home View", "Previous View", "How To"] {
-        wait_for_widget(world, label);
-    }
+    expect::text_shown(world, &["Home View", "Previous View", "How To"]);
+    expect::text_absent(world, &["Help Topics"]);
 }
 
 #[then(
     "the in-canvas placement controls show Cancel, OK, 90-degree rotation controls for X, Y, and Z, Use iMates, and Place Grounded at Origin"
 )]
 fn in_canvas_placement_controls_shown(world: &mut BddWorld) {
-    for label in ["Cancel", "OK", "Use iMates", "Place Grounded at Origin"] {
-        wait_for_widget(world, label);
-    }
+    expect::text_shown(
+        world,
+        &[
+            "Cancel",
+            "OK",
+            "Rotate X 90",
+            "Rotate Y 90",
+            "Rotate Z 90",
+            "Use iMates",
+            "Place Grounded at Origin",
+        ],
+    );
 }
 
 #[when("the user clicks Cancel in the in-canvas placement controls")]
@@ -248,77 +239,69 @@ fn click_cancel_in_placement_controls(world: &mut BddWorld) {
 
 #[then("the pending repeat placement ends")]
 fn pending_repeat_placement_ends(world: &mut BddWorld) {
-    assert_widget_absent(world, "Place Grounded at Origin");
+    expect::text_absent(world, &["Place Grounded at Origin"]);
 }
 
 #[then("\"LayoutComponent:1\" remains listed and visible")]
 #[then("the occurrence remains listed and visible")]
 fn layout_component_1_remains_listed_and_visible(world: &mut BddWorld) {
-    ensure_layout_occurrence_present(world);
+    assert!(find_occ(world, "LayoutComponent:1").visible);
+    assert_eq!(list_occurrences(world).len(), 1, "expected one component");
+    expect::browser_rows(world, &["LayoutComponent:1"], true);
     capture_assembly_frame(world, "assembly-placement-remains");
 }
 
 #[then("the command status returns to Ready")]
 fn command_status_returns_to_ready(world: &mut BddWorld) {
-    wait_for_widget(world, "Ready");
+    expect::status(world, &["Ready"]);
 }
 
 #[when("the user clicks empty viewport space outside the occurrence")]
 fn click_empty_viewport_space(world: &mut BddWorld) {
-    let bounds = viewport_bounds(world);
-    world
-        .click_at([bounds[0].saturating_add(24), bounds[1].saturating_add(24)])
-        .expect("click empty viewport space");
-    world.assembly.selected_occurrence = None;
+    let beside = empty_viewport_point(world);
+    world.click_at(beside).expect("click empty viewport space");
 }
 
 #[then("its appearance returns to neutral shading")]
 fn occurrence_returns_to_neutral_shading(world: &mut BddWorld) {
-    assert!(
-        world.assembly.selected_occurrence.is_none(),
-        "expected occurrence selection cleared to return to neutral shading"
-    );
+    // The outline of a component comes only from the selection.
+    expect::status(world, &["Ready"]);
     capture_assembly_frame(world, "assembly-placement-neutral");
 }
 
 #[when("the user right-clicks in the viewport")]
 fn right_click_in_viewport_neutral(world: &mut BddWorld) {
-    let [wx, wy, ww, wh] = viewport_bounds(world);
+    let beside = empty_viewport_point(world);
     world
-        .right_click_at([
-            wx.saturating_add(ww.saturating_sub(220)),
-            wy.saturating_add(wh.saturating_sub(80)),
-        ])
+        .right_click_at(beside)
         .expect("right-click viewport outside placement preview");
-    wait_for_widget(world, "Home View");
 }
 
 #[then("the viewport context menu opens")]
 fn viewport_context_menu_opens(world: &mut BddWorld) {
-    wait_for_widget(world, "Home View");
+    expect::text_shown(world, &["Home View"]);
 }
 
 #[then("the context menu includes Home View, Previous View, and Help Topics")]
 fn context_menu_includes_home_previous_help(world: &mut BddWorld) {
-    for label in ["Home View", "Previous View", "Help Topics"] {
-        wait_for_widget(world, label);
-    }
+    expect::text_shown(world, &["Home View", "Previous View", "Help Topics"]);
 }
 
 #[then(
     "the marking menu offers Place Component, Measure, Constraint, Undo, Pattern Component, Free Rotate, Free Move, and Create Component"
 )]
 fn marking_menu_offers_assembly_commands(world: &mut BddWorld) {
-    for label in [
-        "Place Component",
-        "Measure",
-        "Constraint",
-        "Undo",
-        "Pattern Component",
-        "Free Rotate",
-        "Free Move",
-        "Create Component",
-    ] {
-        wait_for_widget(world, label);
-    }
+    expect::text_shown(
+        world,
+        &[
+            "Place Component",
+            "Measure",
+            "Constraint",
+            "Undo",
+            "Pattern Component",
+            "Free Rotate",
+            "Free Move",
+            "Create Component",
+        ],
+    );
 }

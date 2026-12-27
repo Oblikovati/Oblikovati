@@ -23,7 +23,7 @@ fn thin_revolve_open_l_boss_and_closed_cut_and_invalid_thickness() {
                 ..Default::default()
             })
             .expect("sketch");
-        for (a, b) in [([10.0, 0.0], [20.0, 0.0]), ([20.0, 0.0], [20.0, 15.0])] {
+        for (a, b) in [([1.0, 0.0], [2.0, 0.0]), ([2.0, 0.0], [2.0, 1.5])] {
             client
                 .sketch()
                 .add_entity(&AddSketchEntityArgs {
@@ -39,7 +39,7 @@ fn thin_revolve_open_l_boss_and_closed_cut_and_invalid_thickness() {
             .add_entity(&AddSketchEntityArgs {
                 sketch_index: sk.sketch_index,
                 kind: "line".into(),
-                points: Some(vec![Some(vec![0.0, 0.0]), Some(vec![0.0, 50.0])]),
+                points: Some(vec![Some(vec![0.0, 0.0]), Some(vec![0.0, 5.0])]),
                 construction: true,
                 ..Default::default()
             })
@@ -100,7 +100,7 @@ fn thin_revolve_open_l_boss_and_closed_cut_and_invalid_thickness() {
             .add_entity(&AddSketchEntityArgs {
                 sketch_index: sk1.sketch_index,
                 kind: "rectangle".into(),
-                points: Some(vec![Some(vec![0.0, -5.0]), Some(vec![30.0, 15.0])]),
+                points: Some(vec![Some(vec![0.0, -0.5]), Some(vec![3.0, 1.5])]),
                 ..Default::default()
             })
             .expect("base rect");
@@ -109,7 +109,7 @@ fn thin_revolve_open_l_boss_and_closed_cut_and_invalid_thickness() {
             .add_entity(&AddSketchEntityArgs {
                 sketch_index: sk1.sketch_index,
                 kind: "line".into(),
-                points: Some(vec![Some(vec![0.0, -10.0]), Some(vec![0.0, 20.0])]),
+                points: Some(vec![Some(vec![0.0, -1.0]), Some(vec![0.0, 2.0])]),
                 construction: true,
                 ..Default::default()
             })
@@ -141,7 +141,7 @@ fn thin_revolve_open_l_boss_and_closed_cut_and_invalid_thickness() {
             .add_entity(&AddSketchEntityArgs {
                 sketch_index: sk2.sketch_index,
                 kind: "rectangle".into(),
-                points: Some(vec![Some(vec![10.0, 0.0]), Some(vec![20.0, 10.0])]),
+                points: Some(vec![Some(vec![1.0, 0.0]), Some(vec![2.0, 1.0])]),
                 ..Default::default()
             })
             .expect("cut rect");
@@ -150,7 +150,7 @@ fn thin_revolve_open_l_boss_and_closed_cut_and_invalid_thickness() {
             .add_entity(&AddSketchEntityArgs {
                 sketch_index: sk2.sketch_index,
                 kind: "line".into(),
-                points: Some(vec![Some(vec![0.0, -10.0]), Some(vec![0.0, 20.0])]),
+                points: Some(vec![Some(vec![0.0, -1.0]), Some(vec![0.0, 2.0])]),
                 construction: true,
                 ..Default::default()
             })
@@ -213,9 +213,9 @@ fn thin_sweep_closed_circle_arc_open_profile_cut_and_invalid_thickness() {
                     sketch_index: path.sketch_index,
                     kind: "arc".into(),
                     points: Some(vec![
-                        Some(vec![40.0, 0.0]),
+                        Some(vec![4.0, 0.0]),
                         Some(vec![0.0, 0.0]),
-                        Some(vec![40.0, 40.0]),
+                        Some(vec![4.0, 4.0]),
                     ]),
                     ..Default::default()
                 })
@@ -271,7 +271,7 @@ fn thin_sweep_closed_circle_arc_open_profile_cut_and_invalid_thickness() {
                     ..Default::default()
                 })
                 .expect("profile sketch");
-            for (a, b) in [([0.0, 0.0], [20.0, 0.0]), ([20.0, 0.0], [20.0, 15.0])] {
+            for (a, b) in [([0.0, 0.0], [2.0, 0.0]), ([2.0, 0.0], [2.0, 1.5])] {
                 client
                     .sketch()
                     .add_entity(&AddSketchEntityArgs {
@@ -294,7 +294,7 @@ fn thin_sweep_closed_circle_arc_open_profile_cut_and_invalid_thickness() {
                 .add_entity(&AddSketchEntityArgs {
                     sketch_index: path.sketch_index,
                     kind: "line".into(),
-                    points: Some(vec![Some(vec![0.0, 0.0]), Some(vec![0.0, 30.0])]),
+                    points: Some(vec![Some(vec![0.0, 0.0]), Some(vec![0.0, 3.0])]),
                     ..Default::default()
                 })
                 .expect("path line");
@@ -354,7 +354,7 @@ fn thin_sweep_closed_circle_arc_open_profile_cut_and_invalid_thickness() {
                 .add_entity(&AddSketchEntityArgs {
                     sketch_index: path.sketch_index,
                     kind: "line".into(),
-                    points: Some(vec![Some(vec![0.0, 0.0]), Some(vec![0.0, 20.0])]),
+                    points: Some(vec![Some(vec![0.0, 0.0]), Some(vec![0.0, 2.0])]),
                     ..Default::default()
                 })
                 .expect("path line");

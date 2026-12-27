@@ -139,7 +139,7 @@ impl FindDialog {
         self.criterion_row(ui);
         self.add_row(ui);
         self.criteria_list(ui);
-        ui.text_disabled(format!("Search in: {LOCATION}"));
+        ui.muted_text(format!("Search in: {LOCATION}"));
         ui.separator();
         self.buttons(ui, state, browser, still_open, actions);
     }
@@ -156,7 +156,7 @@ impl FindDialog {
         let joins_on_line = case_on_line
             && find_width + case_width + joins_width + 3. * style.item_spacing[0] <= available;
         ui.set_next_item_width(CONTROL_WIDTH);
-        if let Some(_list) = ui.begin_combo("Find##object", self.object.label()) {
+        if let Some(_list) = ui.drop_list("Find##object", self.object.label()).open() {
             for (object, label) in FindObject::ALL {
                 if ui
                     .choice_row_config(label)
@@ -190,7 +190,7 @@ impl FindDialog {
         let condition_width = combo_width(ui, conditions_of(self.pending.property));
         let together = criteria_fit_on_one_line(ui, property_width, condition_width);
         ui.set_next_item_width(property_width);
-        if let Some(_list) = ui.begin_combo("Property", self.pending.property) {
+        if let Some(_list) = ui.drop_list("Property", self.pending.property).open() {
             for property in self.object.properties() {
                 let chosen = *property == self.pending.property;
                 if ui.choice_row_config(property).selected(chosen).build() && !chosen {
@@ -204,7 +204,7 @@ impl FindDialog {
             ui.same_line();
         }
         ui.set_next_item_width(condition_width);
-        if let Some(_list) = ui.begin_combo("Condition", self.pending.condition) {
+        if let Some(_list) = ui.drop_list("Condition", self.pending.condition).open() {
             for condition in conditions_of(self.pending.property) {
                 let chosen = *condition == self.pending.condition;
                 if ui.choice_row_config(condition).selected(chosen).build() {
@@ -218,9 +218,10 @@ impl FindDialog {
         ui.set_next_item_width(CONTROL_WIDTH);
         let Some(choices) = value_choices_of(self.pending.property) else {
             ui.input_text("Value", &mut self.pending.value).build();
+            ui.tell_field("Value", &self.pending.value);
             return;
         };
-        if let Some(_list) = ui.begin_combo("Value", &self.pending.value) {
+        if let Some(_list) = ui.drop_list("Value", &self.pending.value).open() {
             for choice in choices {
                 let chosen = *choice == self.pending.value;
                 if ui.choice_row_config(choice).selected(chosen).build() {

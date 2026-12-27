@@ -2,6 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `viewport_orientation_02` (#4307).
 
 use super::common::*;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -12,23 +13,23 @@ fn when_behaviour_confirm_options(world: &mut BddWorld) {
 }
 
 #[then("the compass is visible around the orientation control")]
-fn then_behaviour_compass_visible(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_behaviour_compass_visible(_world: &mut BddWorld) {
+    expect::not_implemented("the compass is visible around the orientation control");
 }
 
 #[then("its north indicator appears to the right of the Top face")]
-fn then_behaviour_north_right(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_behaviour_north_right(_world: &mut BddWorld) {
+    expect::not_implemented("its north indicator appears to the right of the Top face");
 }
 
 #[then("the block remains in Top view")]
 fn then_behaviour_block_stays_top(world: &mut BddWorld) {
-    assert_camera_valid(world);
+    expect::standard_view(world, "top");
 }
 
 #[then("the compass is enabled and the north angle is 90 degrees")]
-fn then_behaviour_ninety_shown(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_behaviour_ninety_shown(_world: &mut BddWorld) {
+    expect::not_implemented("the compass is enabled and the north angle is 90 degrees");
 }
 
 #[when("I change the north angle to 0 degrees and confirm")]
@@ -38,8 +39,8 @@ fn when_behaviour_change_to_zero(world: &mut BddWorld) {
 }
 
 #[then("the compass north indicator appears above the Top face")]
-fn then_behaviour_north_above(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_behaviour_north_above(_world: &mut BddWorld) {
+    expect::not_implemented("the compass north indicator appears above the Top face");
 }
 
 #[when("I disable the compass in the orientation control options and confirm")]
@@ -49,8 +50,8 @@ fn when_behaviour_disable_compass(world: &mut BddWorld) {
 }
 
 #[then("the compass is hidden and the block remains visible")]
-fn then_behaviour_compass_hidden(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_behaviour_compass_hidden(_world: &mut BddWorld) {
+    expect::not_implemented("the compass is hidden and the block remains visible");
 }
 
 #[given("fit to view on orientation change is enabled")]
@@ -79,8 +80,8 @@ fn when_behaviour_change_to_top(world: &mut BddWorld) {
 }
 
 #[then("the whole block is visible within the viewport")]
-fn then_behaviour_whole_visible(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_behaviour_whole_visible(_world: &mut BddWorld) {
+    expect::not_implemented("the whole block is visible within the viewport");
 }
 
 #[when("I disable fit to view on orientation change in the orientation control options")]
@@ -92,8 +93,8 @@ fn when_behaviour_toggle_fit(world: &mut BddWorld) {
 }
 
 #[then("the block remains magnified beyond the viewport")]
-fn then_behaviour_stays_magnified(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_behaviour_stays_magnified(_world: &mut BddWorld) {
+    expect::not_implemented("the block remains magnified beyond the viewport");
 }
 
 #[given("a rectangular block is active in the MCAD Software in upright Front view")]
@@ -115,19 +116,20 @@ fn when_behaviour_enable_upright(world: &mut BddWorld) {
 }
 
 #[then("the Front view and its label rotate by a quarter turn in the screen plane")]
-fn then_behaviour_turned_with_upright(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_behaviour_turned_with_upright(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the Front view and its label rotate by a quarter turn in the screen plane",
+    );
 }
 
 #[then("the rectangular block remains visible")]
-fn then_behaviour_block_visible(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_behaviour_block_visible(_world: &mut BddWorld) {
+    expect::not_implemented("the rectangular block remains visible");
 }
 
 #[then("keep model upright is checked")]
-fn then_behaviour_upright_checked(world: &mut BddWorld) {
-    assert_camera_valid(world);
-    assert_bodies_readable(world);
+fn then_behaviour_upright_checked(_world: &mut BddWorld) {
+    expect::not_implemented("keep model upright is checked");
 }
 
 #[when("I clear keep model upright and confirm the options")]
@@ -150,18 +152,18 @@ fn when_behaviour_to_bottom_right(world: &mut BddWorld) {
 
 #[then("the orientation control appears near the lower-right viewport corner")]
 #[then("the navigation bar appears above it on the right")]
-fn then_behaviour_lower_right(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_behaviour_lower_right(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the part view remains visible")]
-fn then_behaviour_view_remains(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_behaviour_view_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the part view remains visible");
 }
 
 #[then("the position is Bottom Right")]
-fn then_behaviour_position_shown(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_behaviour_position_shown(_world: &mut BddWorld) {
+    expect::not_implemented("the position is Bottom Right");
 }
 
 #[when("I set the position to Bottom Left and confirm")]
@@ -172,8 +174,8 @@ fn when_behaviour_to_bottom_left(world: &mut BddWorld) {
 
 #[then("the orientation control appears near the lower-left viewport corner")]
 #[then("the navigation bar appears above it on the left")]
-fn then_behaviour_lower_left(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_behaviour_lower_left(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("I restore the position to Top Right and confirm")]
@@ -190,7 +192,7 @@ fn given_behaviour_nothing_selected(world: &mut BddWorld) {
 
 #[then("Lock to Current Selection is unavailable")]
 fn then_behaviour_lock_off(world: &mut BddWorld) {
-    assert_camera_valid(world);
+    expect::widget_enabled(world, &["Lock to Current Selection"], false);
 }
 
 #[when("I close the menu and select a visible face of the block")]
@@ -201,7 +203,7 @@ fn when_behaviour_select_a_face(world: &mut BddWorld) {
 
 #[then("Lock to Current Selection is available")]
 fn then_behaviour_lock_on(world: &mut BddWorld) {
-    assert_camera_valid(world);
+    expect::widget_enabled(world, &["Lock to Current Selection"], true);
 }
 
 #[when("I choose Lock to Current Selection")]
@@ -213,16 +215,16 @@ fn when_behaviour_choose_lock(world: &mut BddWorld) {
 }
 
 #[then("a lock indicator appears beside the orientation control")]
-fn then_behaviour_lock_shown(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_behaviour_lock_shown(_world: &mut BddWorld) {
+    expect::not_implemented("a lock indicator appears beside the orientation control");
 }
 
 #[then("Lock to Current Selection is checked")]
 fn then_behaviour_lock_checked(world: &mut BddWorld) {
-    assert_camera_valid(world);
+    expect::widget_checked(world, &["Lock to Current Selection"], true);
 }
 
 #[then("the lock indicator disappears")]
-fn then_behaviour_lock_gone(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_behaviour_lock_gone(_world: &mut BddWorld) {
+    expect::not_implemented("the lock indicator disappears");
 }

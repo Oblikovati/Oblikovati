@@ -62,6 +62,7 @@ fn constraints() -> Vec<PlanarConstraint> {
             lines: [entity(10), entity(11)],
             parameter: 92,
             turn: AngleTurn::Clockwise,
+            supplement: true,
         },
         PlanarConstraint::ThreePointAngle {
             vertex: entity(2),

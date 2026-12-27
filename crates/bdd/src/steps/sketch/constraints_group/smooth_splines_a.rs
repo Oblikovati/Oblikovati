@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch `smooth` (smooth_splines_a) Cucumber steps (#4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -27,8 +28,8 @@ fn inspect_idle_smooth_tooltip(world: &mut BddWorld) {
 }
 
 #[then("its label is \"Smooth (G2)\"")]
-fn tooltip_label_is_smooth_g2(world: &mut BddWorld) {
-    common::verify_constraints_min(world, 1);
+fn tooltip_label_is_smooth_g2(_world: &mut BddWorld) {
+    expect::not_implemented("its label is \"Smooth (G2)\"");
 }
 
 #[when("the user invoke that icon and select the lower straight line")]
@@ -42,8 +43,8 @@ fn escape_before_second_curve(world: &mut BddWorld) {
 }
 
 #[then("the sketch returns to Ready without visible geometry movement")]
-fn ready_without_movement(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn ready_without_movement(_world: &mut BddWorld) {
+    expect::not_implemented("the sketch returns to Ready without visible geometry movement");
 }
 
 #[given("two adjacent three-point interpolation splines exist")]
@@ -57,14 +58,13 @@ fn junction_has_different_initial_directions(world: &mut BddWorld) {
 }
 
 #[given(regex = r"^the sketch shows (\d+) dimensions needed$")]
-fn sketch_shows_dimensions_needed_given(world: &mut BddWorld, count: usize) {
-    assert!(count > 0, "expected positive DOF seed, got {count}");
-    common::ensure_active_sketch(world);
+fn sketch_shows_dimensions_needed_given(world: &mut BddWorld, count: i64) {
+    expect::dimensions_needed(world, count);
 }
 
 #[then(regex = r"^the sketch shows (\d+) dimensions needed$")]
-fn sketch_shows_dimensions_needed_then(world: &mut BddWorld, count: usize) {
-    common::verify_dof_within_bound(world, count);
+fn sketch_shows_dimensions_needed_then(world: &mut BddWorld, count: i64) {
+    expect::dimensions_needed(world, count);
 }
 
 #[when("the user invoke the identified Smooth icon in the current ribbon layout")]
@@ -78,18 +78,20 @@ fn select_first_spline_near_junction_then_adjacent(world: &mut BddWorld) {
 }
 
 #[then("the first spline reshapes and the command requests the first curve again")]
-fn first_spline_reshapes_and_requests_first(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn first_spline_reshapes_and_requests_first(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the first spline reshapes and the command requests the first curve again",
+    );
 }
 
 #[then("the original first-spline shape returns")]
-fn original_first_spline_returns(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn original_first_spline_returns(_world: &mut BddWorld) {
+    expect::not_implemented("the original first-spline shape returns");
 }
 
 #[then("the reshaped result returns")]
-fn reshaped_result_returns(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn reshaped_result_returns(_world: &mut BddWorld) {
+    expect::not_implemented("the reshaped result returns");
 }
 
 #[given("the user applies Smooth to the first spline followed by the second in this session")]
@@ -111,10 +113,10 @@ fn invoke_smooth_same_pair(world: &mut BddWorld) {
 
 #[then("Create Constraint reports \"Failed to create constraint\"")]
 fn create_constraint_reports_failed(world: &mut BddWorld) {
-    common::verify_constraints_min(world, 1);
+    expect::text_shown(world, &["Failed to create constraint"]);
 }
 
 #[then("Cancel is available and no Prompts control is visible")]
-fn cancel_available_no_prompts(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn cancel_available_no_prompts(_world: &mut BddWorld) {
+    expect::not_implemented("Cancel is available and no Prompts control is visible");
 }

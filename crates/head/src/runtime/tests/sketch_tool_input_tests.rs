@@ -10,7 +10,7 @@ use oblikovati_viewport::{ViewportEvent, ViewportInput, ViewportModifiers, Viewp
 use oblikovati_workspace::MemoryDocumentFiles;
 use serde_json::{Value, json};
 
-pub(super) type Runtime = DesktopRuntime<MemoryDocumentFiles>;
+pub(in crate::runtime) type Runtime = DesktopRuntime<MemoryDocumentFiles>;
 /// The window is wide, thus an open panel at the left does not cover the sketch.
 const EXTENT: [u32; 2] = [1920, 800];
 
@@ -49,7 +49,7 @@ pub(super) fn click(rt: &mut Runtime, at: [f64; 2]) {
     frame(rt);
 }
 
-fn hover(rt: &mut Runtime, at: [f64; 2]) {
+pub(super) fn hover(rt: &mut Runtime, at: [f64; 2]) {
     let position = pixel(rt, at);
     let modifiers = ViewportModifiers::default();
     let motion = ViewportInput::Motion {
@@ -60,7 +60,7 @@ fn hover(rt: &mut Runtime, at: [f64; 2]) {
     frame(rt);
 }
 
-pub(super) fn press(rt: &mut Runtime, keys: &[ViewportPhysicalKey]) {
+pub(in crate::runtime) fn press(rt: &mut Runtime, keys: &[ViewportPhysicalKey]) {
     for &key in keys {
         for pressed in [true, false] {
             rt.push_viewport_event(ViewportEvent::Input(ViewportInput::PhysicalKey {
@@ -82,7 +82,7 @@ pub(super) fn entities(rt: &mut Runtime, kind: &str) -> Vec<Value> {
     rows
 }
 
-fn active_tool(rt: &Runtime) -> Option<String> {
+pub(super) fn active_tool(rt: &Runtime) -> Option<String> {
     let tool = rt.workspace().repl().active_tool()?;
     Some(tool.command_id().to_owned())
 }
@@ -136,7 +136,7 @@ fn a_comma_is_the_decimal_sign_of_a_size_and_the_status_names_the_next_pick() {
     let mut rt = open_sketch();
     rt.start_command("Sketch.Line").expect("line tool");
     click(&mut rt, [0.0, 0.0]);
-    assert_eq!(rt.status_message(), "Specify the end of the line");
+    assert_eq!(rt.status_message(), "Select end of line");
     press(&mut rt, &[Alpha1, Alpha2, Comma, Alpha1]);
     assert_eq!(rt.status_message(), "Length: 12.1");
     hover(&mut rt, [3.0, 0.0]);
@@ -168,6 +168,19 @@ fn tab_goes_to_the_next_size_of_the_tool() {
     };
     assert_near(&json!(highest(0)), 3.0);
     assert_near(&json!(highest(1)), 2.0);
+}
+
+/// A sketch tool uses Enter for its own sizes, thus the panel must not end the tool (#4432).
+#[test]
+fn enter_in_a_panel_field_does_not_end_a_sketch_tool() {
+    use oblikovati_gui::{DeclarativeGuiEvent, PropertyPanelEvent};
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    rt.start_command("Sketch.Rectangle")
+        .expect("rectangle tool");
+    let confirm = DeclarativeGuiEvent::PropertyPanel(PropertyPanelEvent::Confirm);
+    rt.handle_gui_event(&confirm);
+    assert_eq!(active_tool(&rt).as_deref(), Some("Sketch.Rectangle"));
 }
 
 #[test]
@@ -280,6 +293,52 @@ fn a_selected_line_can_change_its_format_and_be_deleted() {
         "{}",
         rt.status_message()
     );
+}
+
+fn center_points(rt: &Runtime) -> usize {
+    let document = rt.workspace().active_document().unwrap();
+    let sketches = document.as_part().unwrap().document().sketches();
+    let geometry = sketches.sketches()[0].geometry();
+    let points = geometry.points().iter();
+    points
+        .filter(|point| geometry.is_center_point(point.id))
+        .count()
+}
+
+#[test]
+fn the_center_point_format_changes_the_selected_point_and_the_next_points() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    let toggle = GuiShellAction::ToggleCenterPointFormat;
+    rt.start_command("Sketch.Point").expect("point tool");
+    click(&mut rt, [1.0, 1.0]);
+    press(&mut rt, &[ViewportPhysicalKey::Escape]);
+    assert_eq!(center_points(&rt), 0);
+    click(&mut rt, [1.0, 1.0]);
+    rt.handle_shell_action(&toggle);
+    assert_eq!(center_points(&rt), 1, "{}", rt.status_message());
+    rt.handle_shell_action(&GuiShellAction::Undo);
+    assert_eq!(center_points(&rt), 0);
+    press(&mut rt, &[ViewportPhysicalKey::Escape]);
+    rt.handle_shell_action(&toggle);
+    assert!(rt.build_frame_commands().center_point_format);
+    rt.start_command("Sketch.Point").expect("point tool");
+    click(&mut rt, [-1.0, 1.0]);
+    assert_eq!(center_points(&rt), 1, "{}", rt.status_message());
+}
+
+#[test]
+fn a_selected_line_cannot_become_a_center_point() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    rt.start_command("Sketch.Line").expect("line tool");
+    click(&mut rt, [-2.0, 0.5]);
+    click(&mut rt, [2.0, 0.5]);
+    press(&mut rt, &[ViewportPhysicalKey::Escape]);
+    click(&mut rt, [1.0, 0.5]);
+    rt.handle_shell_action(&GuiShellAction::ToggleCenterPointFormat);
+    let status = rt.status_message();
+    assert!(status.contains("expected selected points"), "{status}");
 }
 
 #[test]

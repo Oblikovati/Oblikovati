@@ -5,8 +5,8 @@ use super::mock_tool::MockLineTool;
 use oblikovati_api::{types::SKETCH_ENVIRONMENT, wire::SubmitCommandLineArgs};
 use oblikovati_command_core::{
     CatalogState, CommandCatalog, CommandRepl, CommandSeverity, CustomViewId, InteractiveTool,
-    PanelControlSpec, PanelLifecycleActions, PanelPreset, PanelSection, PanelValue,
-    PropertyPanelSpec, SelectorKind, ToolPick, ToolStepOutcome,
+    PanelControlSpec, PanelLifecycleActions, PanelSection, PanelValue, PropertyPanelSpec,
+    SelectorKind, ToolPick, ToolStepOutcome,
 };
 use oblikovati_foundation::{Dimension, Quantity};
 
@@ -85,10 +85,6 @@ fn command_repl_drives_inline_tokens_relative_coords_repeat_escape_and_panel_spe
 
     let mut panel = PropertyPanelSpec::new("Create.Extrude", "Extrude");
     panel.actions = PanelLifecycleActions::default();
-    panel.presets.push(PanelPreset {
-        name: "Default".into(),
-        values: vec![("distance".into(), PanelValue::Expression("10 mm".into()))],
-    });
     panel.sections.push(PanelSection {
         id: "main".into(),
         title: "Shape".into(),

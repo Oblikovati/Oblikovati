@@ -177,7 +177,7 @@ impl GeometryProperties {
         if std::mem::take(&mut self.scale_warning_opening) {
             ui.open_popup(WARNING_TITLE);
         }
-        let Some(_modal) = ui.begin_modal_popup(WARNING_TITLE) else {
+        let Some(_modal) = ui.modal_dialog(WARNING_TITLE) else {
             return;
         };
         ui.plain_text(WARNING_MESSAGE);

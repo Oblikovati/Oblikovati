@@ -2,6 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `viewport_orientation_01` (#4307).
 
 use super::common::*;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -12,25 +13,27 @@ fn given_animation_enable_transitions(world: &mut BddWorld) {
 }
 
 #[then("the camera moves through visible intermediate orientations toward the Top view")]
-fn then_animation_camera_intermediates(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_animation_camera_intermediates(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the camera moves through visible intermediate orientations toward the Top view",
+    );
 }
 
 #[then("the model view and orientation control update consistently during the transition")]
-fn then_animation_control_tracks_camera(world: &mut BddWorld) {
-    assert_camera_valid(world);
-    assert_bodies_readable(world);
+fn then_animation_control_tracks_camera(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the model view and orientation control update consistently during the transition",
+    );
 }
 
 #[then("the camera settles with the block shown from the Top")]
-fn then_animation_animation_settles(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_animation_animation_settles(_world: &mut BddWorld) {
+    expect::not_implemented("the camera settles with the block shown from the Top");
 }
 
 #[then("the active document and model geometry remain unchanged")]
-fn then_animation_original_solid_unchanged(world: &mut BddWorld) {
-    assert_camera_valid(world);
-    assert_bodies_readable(world);
+fn then_animation_original_solid_unchanged(_world: &mut BddWorld) {
+    expect::not_implemented("the active document and model geometry remain unchanged");
 }
 
 #[given("the orientation control has 50 percent inactive opacity")]
@@ -46,8 +49,8 @@ fn when_appearance_expand_opacity(world: &mut BddWorld) {
 }
 
 #[then("the list offers 0, 25, 50, 75 and 100 percent")]
-fn then_appearance_opacity_rows(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_appearance_opacity_rows(_world: &mut BddWorld) {
+    expect::not_implemented("the list offers 0, 25, 50, 75 and 100 percent");
 }
 
 #[when("I choose 100 percent and confirm the options")]
@@ -65,8 +68,8 @@ fn when_appearance_pointer_away(world: &mut BddWorld) {
 }
 
 #[then("the inactive control appears more opaque than at 50 percent")]
-fn then_appearance_more_opaque(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_appearance_more_opaque(_world: &mut BddWorld) {
+    expect::not_implemented("the inactive control appears more opaque than at 50 percent");
 }
 
 #[when("I reopen the options, choose 50 percent and confirm")]
@@ -76,8 +79,8 @@ fn when_appearance_back_half(world: &mut BddWorld) {
 }
 
 #[then("the control returns to its earlier translucent appearance")]
-fn then_appearance_translucent_again(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_appearance_translucent_again(_world: &mut BddWorld) {
+    expect::not_implemented("the control returns to its earlier translucent appearance");
 }
 
 #[given("the block is displayed obliquely in Orthographic projection")]
@@ -98,13 +101,13 @@ fn when_appearance_open_control_menu(world: &mut BddWorld) {
 }
 
 #[then("Orthographic is marked as the current projection")]
-fn then_appearance_marks_orthographic(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_appearance_marks_orthographic(_world: &mut BddWorld) {
+    expect::not_implemented("Orthographic is marked as the current projection");
 }
 
 #[then("Perspective and Perspective with Ortho Faces are offered")]
 fn then_appearance_offers_perspective(world: &mut BddWorld) {
-    assert_camera_valid(world);
+    expect::text_shown(world, &["Perspective", "Perspective with Ortho Faces"]);
 }
 
 #[when("I choose Perspective")]
@@ -114,13 +117,15 @@ fn when_appearance_choose_perspective(world: &mut BddWorld) {
 }
 
 #[then("the block remains visible in an oblique view with a changed projection")]
-fn then_appearance_projection_changed(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_appearance_projection_changed(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the block remains visible in an oblique view with a changed projection",
+    );
 }
 
 #[then("Perspective is marked as the current projection")]
-fn then_appearance_marks_perspective(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_appearance_marks_perspective(_world: &mut BddWorld) {
+    expect::not_implemented("Perspective is marked as the current projection");
 }
 
 #[when("I choose Orthographic")]
@@ -130,8 +135,8 @@ fn when_appearance_choose_orthographic(world: &mut BddWorld) {
 }
 
 #[then("the block returns to its orthographic appearance")]
-fn then_appearance_orthographic_again(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_appearance_orthographic_again(_world: &mut BddWorld) {
+    expect::not_implemented("the block returns to its orthographic appearance");
 }
 
 #[when("I choose Perspective with Ortho Faces from the orientation control menu")]
@@ -147,18 +152,18 @@ fn when_appearance_select_top_face(world: &mut BddWorld) {
 }
 
 #[then("the block is displayed face-on from the top")]
-fn then_appearance_top_rectangle(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_appearance_top_rectangle(_world: &mut BddWorld) {
+    expect::not_implemented("the block is displayed face-on from the top");
 }
 
 #[then("Perspective with Ortho Faces is marked as the current mode")]
-fn then_appearance_marks_hybrid(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_appearance_marks_hybrid(_world: &mut BddWorld) {
+    expect::not_implemented("Perspective with Ortho Faces is marked as the current mode");
 }
 
 #[then("the same part remains active in the top view")]
-fn then_appearance_same_part_top(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_appearance_same_part_top(_world: &mut BddWorld) {
+    expect::not_implemented("the same part remains active in the top view");
 }
 
 #[given("a part is active in the MCAD Software with its Top view displayed")]
@@ -184,13 +189,15 @@ fn when_appearance_toggle_compass(world: &mut BddWorld) {
 #[then(
     "a compass with north, east, south and west indicators appears around the orientation control"
 )]
-fn then_appearance_compass_shown(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_appearance_compass_shown(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "a compass with north, east, south and west indicators appears around the orientation control",
+    );
 }
 
 #[then("the part remains in the Top view")]
 fn then_appearance_stays_top(world: &mut BddWorld) {
-    assert_camera_valid(world);
+    expect::standard_view(world, "top");
 }
 
 #[when("I reopen the orientation control options")]
@@ -200,18 +207,18 @@ fn when_appearance_reopen_options(world: &mut BddWorld) {
 }
 
 #[then("the compass option is checked and its north angle field is available")]
-fn then_appearance_compass_checked(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_appearance_compass_checked(_world: &mut BddWorld) {
+    expect::not_implemented("the compass option is checked and its north angle field is available");
 }
 
 #[then("the compass disappears")]
-fn then_appearance_compass_gone(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_appearance_compass_gone(_world: &mut BddWorld) {
+    expect::not_implemented("the compass disappears");
 }
 
 #[then("the orientation control and the same part remain visible")]
-fn then_appearance_control_and_part(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_appearance_control_and_part(_world: &mut BddWorld) {
+    expect::not_implemented("the orientation control and the same part remain visible");
 }
 
 #[given("a rectangular block is active in the MCAD Software in Top view")]

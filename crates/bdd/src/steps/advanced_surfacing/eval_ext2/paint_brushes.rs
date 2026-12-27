@@ -2,9 +2,9 @@
 //! Paint and brush tool steps (#4304).
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_bodies_present, assert_model_healthy, assert_model_tree_active,
-    assert_workspace_panels_ready, click_ui, create_studio_appearance, ensure_part_doc,
+    click_ui, create_studio_appearance, ensure_part_doc,
 };
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -46,15 +46,13 @@ fn when_hold_airbrush_still(world: &mut BddWorld) {
 }
 
 #[then("the area darkens with each pass and has soft edges")]
-fn then_airbrush_darkens_soft(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_airbrush_darkens_soft(_world: &mut BddWorld) {
+    expect::not_implemented("the area darkens with each pass and has soft edges");
 }
 
 #[then("the paint at that point becomes darker over time")]
-fn then_paint_darkens_over_time(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_paint_darkens_over_time(_world: &mut BddWorld) {
+    expect::not_implemented("the paint at that point becomes darker over time");
 }
 
 #[when(regex = r#"^I paint(?: a stroke)? with the brush at [Rr]adius (\d+)$"#)]
@@ -65,14 +63,13 @@ fn when_paint_brush_radius(world: &mut BddWorld, radius: usize) {
 }
 
 #[then("a solid stroke about 16 pixels wide is painted")]
-fn then_solid_stroke_16px(world: &mut BddWorld) {
-    assert_bodies_present(world, 1);
-    assert_model_healthy(world);
+fn then_solid_stroke_16px(_world: &mut BddWorld) {
+    expect::not_implemented("a solid stroke about 16 pixels wide is painted");
 }
 
 #[then("the stroke is 16 canvas pixels wide with a 1 pixel antialiased edge")]
-fn then_stroke_16px_antialiased(world: &mut BddWorld) {
-    assert_workspace_panels_ready(world);
+fn then_stroke_16px_antialiased(_world: &mut BddWorld) {
+    expect::not_implemented("the stroke is 16 canvas pixels wide with a 1 pixel antialiased edge");
 }
 
 #[when(
@@ -83,15 +80,13 @@ fn when_hard_eraser_pass(world: &mut BddWorld) {
 }
 
 #[then("that part of the stroke is completely removed")]
-fn then_hard_erased_removed(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_hard_erased_removed(_world: &mut BddWorld) {
+    expect::not_implemented("that part of the stroke is completely removed");
 }
 
 #[then("the erased pixels become transparent rather than a background colour")]
-fn then_erased_pixels_transparent(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_erased_pixels_transparent(_world: &mut BddWorld) {
+    expect::not_implemented("the erased pixels become transparent rather than a background colour");
 }
 
 #[when(regex = r#"^I pass the soft eraser over it(?: once)?$"#)]
@@ -100,15 +95,13 @@ fn when_soft_eraser_pass(world: &mut BddWorld) {
 }
 
 #[then("the stroke is partially faded rather than fully removed")]
-fn then_stroke_partially_faded(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_stroke_partially_faded(_world: &mut BddWorld) {
+    expect::not_implemented("the stroke is partially faded rather than fully removed");
 }
 
 #[then("the alpha there remains 0")]
-fn then_alpha_remains_zero(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_alpha_remains_zero(_world: &mut BddWorld) {
+    expect::not_implemented("the alpha there remains 0");
 }
 
 #[when("I drag a stroke with the pen")]
@@ -132,28 +125,26 @@ fn when_lmb_drag_pencil(world: &mut BddWorld) {
 }
 
 #[then("a solid blue hard-edged stroke is painted")]
-fn then_solid_blue_pen_stroke(world: &mut BddWorld) {
-    assert_bodies_present(world, 1);
-    assert_model_healthy(world);
+fn then_solid_blue_pen_stroke(_world: &mut BddWorld) {
+    expect::not_implemented("a solid blue hard-edged stroke is painted");
 }
 
 #[then("a vertical line along the canvas V axis is drawn")]
-fn then_vertical_line_v_axis(world: &mut BddWorld) {
-    assert_workspace_panels_ready(world);
+fn then_vertical_line_v_axis(_world: &mut BddWorld) {
+    expect::not_implemented("a vertical line along the canvas V axis is drawn");
 }
 
 #[then("a horizontal line along the canvas U axis is drawn")]
-fn then_horizontal_line_u_axis(world: &mut BddWorld) {
-    assert_workspace_panels_ready(world);
+fn then_horizontal_line_u_axis(_world: &mut BddWorld) {
+    expect::not_implemented("a horizontal line along the canvas U axis is drawn");
 }
 
 #[then("a thin grey freehand stroke is painted on the active canvas layer")]
-fn then_thin_grey_pencil_stroke(world: &mut BddWorld) {
-    assert_workspace_panels_ready(world);
+fn then_thin_grey_pencil_stroke(_world: &mut BddWorld) {
+    expect::not_implemented("a thin grey freehand stroke is painted on the active canvas layer");
 }
 
 #[then("a horizontal stroke and then a vertical stroke are painted")]
-fn then_horiz_then_vert_painted(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_horiz_then_vert_painted(_world: &mut BddWorld) {
+    expect::not_implemented("a horizontal stroke and then a vertical stroke are painted");
 }

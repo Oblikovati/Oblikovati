@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Work Plane creation and editing (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::{
@@ -28,8 +29,8 @@ fn choose_offset_and_select_top_face(world: &mut BddWorld) {
 }
 
 #[then("a distance field and plane preview appear")]
-fn distance_field_and_plane_preview_appear(world: &mut BddWorld) {
-    assert_widget_visible(world, "Work Plane");
+fn distance_field_and_plane_preview_appear(_world: &mut BddWorld) {
+    expect::not_implemented("a distance field and plane preview appear");
 }
 
 #[when("the user enters 5 mm and presses Enter")]

@@ -10,7 +10,7 @@ use crate::runtime::{
         dispatch_wire_request,
     },
 };
-use oblikovati_api::wire::{METHOD_SCRIPT_RUN, ViewportPickedEvent};
+use oblikovati_api::wire::{AddInsChangedEvent, METHOD_SCRIPT_RUN, ViewportPickedEvent};
 use oblikovati_viewport::ViewportWake;
 use oblikovati_workspace::NativeDocumentFiles;
 use std::{collections::BTreeMap, io::Write};
@@ -47,6 +47,13 @@ impl AutomationClients {
         }
     }
 
+    /// Tell each client which add-ins started or stopped (#4440).
+    pub(super) fn tell_all(&self, changes: &[AddInsChangedEvent]) {
+        if let Some(server) = &self.server {
+            server.publish_to_all(changes);
+        }
+    }
+
     /// Answer the queued requests of one frame.
     pub(super) fn answer(
         &mut self,
@@ -57,6 +64,8 @@ impl AutomationClients {
         let Some(server) = &self.server else {
             return;
         };
+        let left = server.take_left_graphics();
+        desktop.workspace_mut().forget_client_graphics(&left);
         for (number, answer) in addins.take_control_answers() {
             if let Some(pending) = self.waiting.remove(&number) {
                 let reply = decode_wire_reply(pending.request.id, answer);

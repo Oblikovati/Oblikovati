@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch Rectangular Pattern (part 6) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -11,8 +12,8 @@ fn then_closes_circle_continuous(world: &mut BddWorld) {
 }
 
 #[then("the browser pattern remains and Ready returns")]
-fn then_browser_and_ready(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn then_browser_and_ready(_world: &mut BddWorld) {
+    expect::not_implemented("the browser pattern remains and Ready returns");
 }
 
 #[when("the user open Edit Pattern and clear Associative")]
@@ -26,28 +27,29 @@ fn then_closes_and_pattern_disappears(world: &mut BddWorld) {
 }
 
 #[then("the sampled circles remain visible and Ready returns")]
-fn then_circles_remain_and_ready(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn then_circles_remain_and_ready(_world: &mut BddWorld) {
+    expect::not_implemented("the sampled circles remain visible and Ready returns");
 }
 
 #[then("the rectangular pattern browser entry returns and Ready returns")]
-fn then_pattern_entry_returns(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn then_pattern_entry_returns(_world: &mut BddWorld) {
+    expect::not_implemented("the rectangular pattern browser entry returns and Ready returns");
 }
 
 #[then("counts 4 and 2 and spacings 10 and 5 millimeters are retained")]
-fn then_4_2_10_5_retained(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn then_4_2_10_5_retained(_world: &mut BddWorld) {
+    expect::not_implemented("counts 4 and 2 and spacings 10 and 5 millimeters are retained");
 }
 
 #[then("Associative is checked and Fitted is unchecked")]
 fn then_assoc_checked_fitted_unchecked(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::widget_checked(world, &["Associative"], true);
+    expect::widget_checked(world, &["Fitted"], false);
 }
 
 #[then("the restored pattern remains")]
-fn then_restored_pattern_remains(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn then_restored_pattern_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the restored pattern remains");
 }
 
 #[given(
@@ -88,8 +90,8 @@ fn then_nonassoc_copy_right(world: &mut BddWorld) {
 }
 
 #[then("no spacing annotation is visible for this creation")]
-fn then_no_spacing_annotation(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn then_no_spacing_annotation(_world: &mut BddWorld) {
+    expect::not_implemented("no spacing annotation is visible for this creation");
 }
 
 #[given(
@@ -115,8 +117,8 @@ fn when_escape_ends_chain(world: &mut BddWorld) {
 }
 
 #[then("the dashed line and numeric annotations remain")]
-fn then_dashed_line_remains(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn then_dashed_line_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the dashed line and numeric annotations remain");
 }
 
 #[given(

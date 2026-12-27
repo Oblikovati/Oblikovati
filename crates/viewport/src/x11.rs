@@ -74,6 +74,8 @@ pub(crate) struct NativeWindow {
     capture: RefCell<Option<pixels::NativePixelReader>>,
     maximized: Cell<bool>,
     frame_cursor: Cell<u32>,
+    /// The last button press on the screen, where a drag of the window or an edge starts.
+    frame_press: Cell<[i32; 2]>,
     frame_extent: Cell<[i32; 2]>,
     state_atom: xlib::Atom,
     display_scale: dpi::DisplayScale,
@@ -124,6 +126,7 @@ impl NativeWindow {
             capture: RefCell::new(None),
             maximized: Cell::new(false),
             frame_cursor: Cell::new(0),
+            frame_press: Cell::new([0; 2]),
             frame_extent: Cell::new([width, height]),
             state_atom,
             display_scale,

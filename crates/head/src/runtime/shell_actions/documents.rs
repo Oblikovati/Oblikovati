@@ -12,8 +12,8 @@ use oblikovati_api::{
 };
 use oblikovati_foundation::DocumentId;
 use oblikovati_gui::{
-    GuiCommandBarAction, GuiDocumentTemplate, GuiInspectedFile, GuiPreviewImage, GuiShellAction,
-    GuiTemplateKind, GuiTemplateUnits,
+    GuiDocumentTemplate, GuiInspectedFile, GuiPreviewImage, GuiShellAction, GuiTemplateKind,
+    GuiTemplateUnits,
 };
 use oblikovati_workspace::DocumentFiles;
 use std::{path::Path, sync::Arc};
@@ -23,12 +23,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         match action {
             GuiShellAction::NewPart => self.create_from_template(&metric_part()),
             GuiShellAction::CreateDocument(template) => self.create_from_template(template),
+            GuiShellAction::CreateProjectTemplate(template) => {
+                self.create_from_project_template(template)
+            }
+            GuiShellAction::ReadProjectTemplates => {
+                self.read_template_catalog();
+                Ok(())
+            }
             GuiShellAction::Undo => self.start_command("Edit.Undo"),
             GuiShellAction::Redo => self.start_command("Edit.Redo"),
+            GuiShellAction::OpenDeferredDrawing(path) => self.open_deferred_drawing(path),
             GuiShellAction::NewDocumentWindow => self.open_document_window(),
             GuiShellAction::ActivateWindow(id) => self.activate_document_window(*id),
             GuiShellAction::CloseDocumentWindow(id) => self.close_document_window(*id),
-            GuiShellAction::CommandBar(action) => self.run_command_bar(action),
             GuiShellAction::DrawingSheet(action) => self.run_sheet_action(action),
             GuiShellAction::Recent(action) => self.change_recent_files(action),
             GuiShellAction::InspectFile(path) => {
@@ -71,7 +78,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         });
     }
 
-    fn open_document_folder(&self, id: u64) -> Result<(), String> {
+    pub(super) fn open_document_folder(&self, id: u64) -> Result<(), String> {
         let documents = self.workspace.documents();
         let document = documents.iter().find(|(known, _)| known.raw() == id);
         let file = document.and_then(|(_, document)| document.path());
@@ -83,7 +90,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn create_from_template(&mut self, template: &GuiDocumentTemplate) -> Result<(), String> {
-        let (type_, prefix) = document_kind(template.kind);
+        let (type_, prefix) = new_document_names(template.kind);
         let sheet_metal = template.kind == GuiTemplateKind::SheetMetal;
         let args = CreateDocumentArgs {
             type_: type_.into(),
@@ -110,21 +117,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// `Part1`, or the next number that no open document uses.
-    fn unused_name(&self, prefix: &str) -> String {
+    pub(in crate::runtime) fn unused_name(&self, prefix: &str) -> String {
         let open = self.workspace.documents();
         (1_u32..)
             .map(|number| format!("{prefix}{number}"))
             .find(|name| open.values().all(|doc| doc.display_name() != name))
             .unwrap_or_else(|| prefix.to_owned())
-    }
-
-    fn run_command_bar(&mut self, action: &GuiCommandBarAction) -> Result<(), String> {
-        match action {
-            GuiCommandBarAction::Submit(line) => self.start_command(line),
-            GuiCommandBarAction::SelectOption(option) => self.start_command(option),
-            GuiCommandBarAction::Cancel => self.start_command("Tool.Cancel"),
-            other => Err(unavailable(other)),
-        }
     }
 }
 
@@ -135,7 +133,10 @@ fn metric_part() -> GuiDocumentTemplate {
     }
 }
 
-fn document_kind(kind: GuiTemplateKind) -> (&'static str, &'static str) {
+/// The API type and the first part of the name of a new document: `("part", "Part")`.
+pub(in crate::runtime) fn new_document_names(
+    kind: GuiTemplateKind,
+) -> (&'static str, &'static str) {
     match kind {
         GuiTemplateKind::Part | GuiTemplateKind::SheetMetal => ("part", "Part"),
         GuiTemplateKind::Assembly => ("assembly", "Assembly"),

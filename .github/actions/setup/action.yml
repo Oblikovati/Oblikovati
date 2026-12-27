@@ -14,7 +14,7 @@ runs:
         cache: false
     - uses: dtolnay/rust-toolchain@e2a55d2ffb04f378e9626c28d38b36d230d1e12f
       with:
-        toolchain: 1.99.0
+        toolchain: 1.101.0
         components: rustfmt, clippy, llvm-tools-preview
     - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
       with:
@@ -60,7 +60,7 @@ runs:
         # These packages all come from Ubuntu. Runner-provided vendor feeds are unrelated.
         ubuntu_sources=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=-)
         packages=(libglfw3-dev libvulkan-dev libxkbcommon-dev pkg-config xvfb openbox x11-utils
-                  at-spi2-core gir1.2-atspi-2.0 python3-gi dbus-x11 ydotool
+                  at-spi2-core gir1.2-atspi-2.0 python3-gi dbus-x11 weston
                   mesa-vulkan-drivers vulkan-validationlayers glslc libfreetype6 fontconfig fonts-dejavu-core
                   rpm createrepo-c)
         if [ "$RUNNER_ARCH" = X64 ]; then

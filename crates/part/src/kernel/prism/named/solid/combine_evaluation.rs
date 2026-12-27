@@ -19,8 +19,9 @@ impl CertifiedNamedSolidEvaluator<'_> {
                     .for_feature(feature),
             )
         };
+        let kept_by = input.keep_toolbodies.then_some(feature);
         let candidate = base
-            .combine_candidate(self.history, self.document, tools, input.operation)
+            .combine_candidate(self.history, self.document, tools, kept_by, input.operation)
             .map_err(|decline| match decline {
                 BooleanFailure::UnchangedCut { faces, .. } => failure(
                     crate::kernel::EvaluationFailureKind::UnchangedCut,

@@ -12,14 +12,17 @@ use crate::{
     },
     features::{
         feature_args::{contract_args, positive_length, require_choice, require_unused},
-        selection::{BodySelection, EdgeSource, edge_selection, face_at, find_body_by_key},
+        selection::{
+            BodySelection, EdgeSource, edge_selection, face_at, find_body_by_key,
+            tangent_propagation,
+        },
         wire_helpers::{
             dto::decode_wire_ref, json_name, json_opt_angle_rad, json_opt_length_cm, wire_err,
         },
     },
 };
 use oblikovati_api::wire::featureargs::{self, Chamfer, GeomFaceSel};
-use oblikovati_foundation::DomainError;
+use oblikovati_foundation::{DomainError, LENGTH_TOLERANCE_CM};
 use serde_json::Value;
 
 /// Make a Chamfer from its contract arguments.
@@ -41,6 +44,7 @@ pub(crate) fn wire_add(
     };
     let picked = edge_selection(&part, &source, "chamfer")?;
     let mut options = mode_options(doc, &part, v, &args)?;
+    options.automatic_edge_chain = tangent_propagation(v, "chamfer")?;
     options.partial = partial_span(doc, &part, v, &picked)?;
     let def = ChamferDefinition::with_options(picked.body, picked.keys, distance, options);
     let def = def.map_err(|cause| wire_err("chamfer", cause))?;
@@ -131,7 +135,8 @@ fn partial_span(
     let length = length.resolve(doc.parameters());
     let length = length.map_err(|cause| wire_err("chamfer partialLength", cause))?;
     let edge = sole_edge_length(part, picked)?;
-    let rest = edge - start - length;
+    let rest = without_rounding(edge - start - length);
+    let start = without_rounding(start);
     if start < 0.0 || rest < 0.0 {
         let subject = format!("chamfer partialStart {start} cm and partialLength {length} cm");
         return Err(wire_err(subject, format!("a span of the {edge} cm edge")));
@@ -143,6 +148,14 @@ fn partial_span(
         to_end_cm: rest,
         driven: ChamferDrivenDimension::ToEnd,
     }))
+}
+
+/// A span that ends at the end of the edge has a rest of zero, not of a rounding error.
+fn without_rounding(rest: f64) -> f64 {
+    match rest.abs() <= LENGTH_TOLERANCE_CM {
+        true => 0.0,
+        false => rest,
+    }
 }
 
 fn sole_edge_length(part: &EvaluatedPart, picked: &BodySelection) -> Result<f64, DomainError> {

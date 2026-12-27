@@ -107,7 +107,7 @@ fn try_intersection_edge(
     let Some(inter) = spatial
         .intersection_curves()
         .iter()
-        .find(|c| c.id == member.curve)
+        .find(|c| c.id == member.curve && c.path.is_empty())
     else {
         return Ok(None);
     };
@@ -218,6 +218,9 @@ fn sample_derived_curve(
     }
     if let Some(proj) = spatial.projected_curves().iter().find(|c| c.id == id) {
         return require_min_samples(id, proj.projected_points.clone());
+    }
+    if let Some(crossing) = spatial.intersection_curves().iter().find(|c| c.id == id) {
+        return require_min_samples(id, crossing.path.clone());
     }
     if let Some(on_face) = spatial.curve_on_face(id) {
         let pts = spatial.curve_on_face_samples(on_face);

@@ -21,10 +21,33 @@ pub(super) fn start_xy_sketch(world: &mut BddWorld) {
     edit_sketch(world, made.sketch_index);
 }
 
-fn edit_sketch(world: &mut BddWorld, sketch_index: i64) {
+pub(crate) fn edit_sketch(world: &mut BddWorld, sketch_index: i64) {
     let client = world.client().expect("wire client");
     let done = client.sketch().edit(&SketchArgs { sketch_index });
     done.expect("sketch.edit");
+    let count = own_curves(world, sketch_index);
+    let before = [(EDITED, sketch_index as usize), (OWN_CURVES, count)];
+    let before = before.map(|(name, value)| (name.to_owned(), value));
+    world.sketch.counters.extend(before);
+}
+
+const EDITED: &str = "index of the edited sketch";
+const OWN_CURVES: &str = "own curves before the edit";
+
+/// The curves and points of the user; each new sketch also has the projected origin of the part.
+fn own_curves(world: &BddWorld, sketch_index: i64) -> usize {
+    let client = world.client().expect("wire client");
+    let listed = client.sketch().entities(&SketchArgs { sketch_index });
+    let entities = listed.expect("sketch.entities").entities;
+    let entities = entities.unwrap_or_default();
+    entities.iter().filter(|it| !it.reference).count()
+}
+
+/// The edited sketch has the curves that it had before; without an edit, the first one is empty.
+pub(crate) fn assert_sketch_unchanged(world: &BddWorld) {
+    let kept = |name| world.sketch.counters.get(name).copied().unwrap_or_default();
+    let now = own_curves(world, kept(EDITED) as i64);
+    assert_eq!(now, kept(OWN_CURVES), "own curves of the sketch");
 }
 
 fn assert_ribbon_tab(world: &BddWorld, name: &str) {
@@ -36,7 +59,7 @@ fn assert_ribbon_tab(world: &BddWorld, name: &str) {
 }
 
 /// The ribbon offers the sketch commands and the way out of the sketch.
-pub(super) fn assert_sketch_environment(world: &BddWorld) {
+pub(crate) fn assert_sketch_environment(world: &BddWorld) {
     assert_ribbon_tab(world, "Sketch");
     let _ = tabs::await_control(world, "button", "Finish Sketch");
 }

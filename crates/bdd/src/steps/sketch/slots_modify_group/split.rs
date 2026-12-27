@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch `split` (split) Cucumber steps (#4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -123,107 +124,114 @@ fn exit_split_and_measure_left_portion(world: &mut BddWorld) {
 }
 
 #[then("intersection markers appear and the overall line outline remains visible")]
-fn intersection_markers_appear_and_line_visible(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn intersection_markers_appear_and_line_visible(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "intersection markers appear and the overall line outline remains visible",
+    );
 }
 
 #[then("the command continues to request a curve to split")]
 #[then("the Split selection prompt remains active")]
-fn split_prompt_remains_active(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn split_prompt_remains_active(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("Split is checked and Cancel [ESC] is available")]
-fn split_checked_and_cancel_available(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn split_checked_and_cancel_available(_world: &mut BddWorld) {
+    expect::not_implemented("Split is checked and Cancel [ESC] is available");
 }
 
 #[then("Split continues to request a curve and no error dialog appears")]
-fn split_continues_without_error(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn split_continues_without_error(_world: &mut BddWorld) {
+    expect::not_implemented("Split continues to request a curve and no error dialog appears");
 }
 
 #[then("their lengths are 2.623 mm and 3.344 mm")]
 fn line_portions_measure_2_623_and_3_344(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+    expect::text_shown(world, &["2.623 mm", "3.344 mm"]);
 }
 
 #[then("their minimum distance is 0.000 mm and their angle is 0.00 degrees")]
 fn line_portions_distance_and_angle(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+    expect::text_shown(world, &["0.000 mm"]);
+    expect::text_shown(world, &["angle", "0.00"]);
 }
 
 #[then("one curve spans the former portions and measures 5.967 mm")]
-fn one_curve_measures_5_967(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn one_curve_measures_5_967(_world: &mut BddWorld) {
+    expect::not_implemented("one curve spans the former portions and measures 5.967 mm");
 }
 
 #[then("no visible shape change or error dialog appears")]
-fn no_shape_change_or_error(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn no_shape_change_or_error(_world: &mut BddWorld) {
+    expect::not_implemented("no visible shape change or error dialog appears");
 }
 
 #[then("the circle outline remains visible")]
-fn circle_outline_remains_visible(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn circle_outline_remains_visible(_world: &mut BddWorld) {
+    expect::not_implemented("the circle outline remains visible");
 }
 
 #[then("two intersection markers appear")]
-fn two_intersection_markers_appear(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn two_intersection_markers_appear(_world: &mut BddWorld) {
+    expect::not_implemented("two intersection markers appear");
 }
 
 #[then("the full circular outline remains visible")]
-fn full_circular_outline_remains_visible(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn full_circular_outline_remains_visible(_world: &mut BddWorld) {
+    expect::not_implemented("the full circular outline remains visible");
 }
 
 #[then("each curve has radius 2.553 mm, length 8.021 mm and sweep 180 degrees")]
-fn each_semicircle_measures_radius_length_sweep(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn each_semicircle_measures_radius_length_sweep(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "each curve has radius 2.553 mm, length 8.021 mm and sweep 180 degrees",
+    );
 }
 
 #[then("both centers are X 14.568 Y -4.085 Z 0.000 mm")]
-fn both_centers_match(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn both_centers_match(_world: &mut BddWorld) {
+    expect::not_implemented("both centers are X 14.568 Y -4.085 Z 0.000 mm");
 }
 
 #[then("one full-circle curve measures 16.043 mm and 360 degrees")]
-fn full_circle_measures_16_043_and_360(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn full_circle_measures_16_043_and_360(_world: &mut BddWorld) {
+    expect::not_implemented("one full-circle curve measures 16.043 mm and 360 degrees");
 }
 
 #[then("the upper semicircle highlights separately and measures 8.021 mm and 180 degrees")]
-fn upper_semicircle_measures_8_021_and_180(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn upper_semicircle_measures_8_021_and_180(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the upper semicircle highlights separately and measures 8.021 mm and 180 degrees",
+    );
 }
 
 #[then("its displayed radius and center match the full circle")]
-fn displayed_radius_and_center_match(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn displayed_radius_and_center_match(_world: &mut BddWorld) {
+    expect::not_implemented("its displayed radius and center match the full circle");
 }
 
 #[then("the entire semicircle highlights as one curve")]
-fn entire_semicircle_is_one_curve(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn entire_semicircle_is_one_curve(_world: &mut BddWorld) {
+    expect::not_implemented("the entire semicircle highlights as one curve");
 }
 
 #[then("Measure reports length 8.021 mm and sweep 180 degrees")]
 fn measure_reports_8_021_and_180(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["length", "8.021 mm", "sweep", "180"]);
 }
 
 #[then("an interior marker appears while the line outline remains visible")]
-fn interior_marker_appears_and_line_visible(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn interior_marker_appears_and_line_visible(_world: &mut BddWorld) {
+    expect::not_implemented("an interior marker appears while the line outline remains visible");
 }
 
 #[then("only that portion highlights and measures 103.602 mm")]
-fn left_portion_measures_103_602(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn left_portion_measures_103_602(_world: &mut BddWorld) {
+    expect::not_implemented("only that portion highlights and measures 103.602 mm");
 }
 
 #[then("the entire line highlights and measures 206.514 mm")]
-fn entire_line_measures_206_514(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn entire_line_measures_206_514(_world: &mut BddWorld) {
+    expect::not_implemented("the entire line highlights and measures 206.514 mm");
 }

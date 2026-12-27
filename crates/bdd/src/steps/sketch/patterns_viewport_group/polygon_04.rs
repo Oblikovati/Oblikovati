@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch Polygon (part 4) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -16,68 +17,73 @@ fn when_measure_upper_side(world: &mut BddWorld) {
 }
 
 #[then("the four-sided profile remains and Ready returns")]
-fn then_four_sided_remains_ready(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn then_four_sided_remains_ready(_world: &mut BddWorld) {
+    expect::not_implemented("the four-sided profile remains and Ready returns");
 }
 
 #[then("the curve length is 22.612 millimeters")]
 fn then_curve_length_22_612(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_shown(world, &["curve length", "22.612 mm"]);
 }
 
 #[then("minimum distance to the edge is 11.306 millimeters")]
 fn then_min_distance_11_306(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_shown(world, &["distance", "11.306 mm"]);
 }
 
 #[then("the point has global position X -79.636, Y 0.500, Z 9.477 millimeters")]
-fn then_point_global_position(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn then_point_global_position(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the point has global position X -79.636, Y 0.500, Z 9.477 millimeters",
+    );
 }
 
 #[then("Measure closes with the polygon retained")]
-fn then_measure_closes_retained(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn then_measure_closes_retained(_world: &mut BddWorld) {
+    expect::not_implemented("Measure closes with the polygon retained");
 }
 
 #[then("the four-sided profile has a vertex at the size point")]
-fn then_four_sided_vertex_at_size(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn then_four_sided_vertex_at_size(_world: &mut BddWorld) {
+    expect::not_implemented("the four-sided profile has a vertex at the size point");
 }
 
 #[then("edge length is 15.989 millimeters")]
 fn then_edge_length_15_989(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_shown(world, &["edge length", "15.989 mm"]);
 }
 
 #[then("minimum distance is 7.995 millimeters and maximum distance is 11.306 millimeters")]
 fn then_min_7_995_max_11_306(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_shown(world, &["distance", "7.995 mm"]);
+    expect::text_shown(world, &["distance", "11.306 mm"]);
 }
 
 #[then("the center's displayed global coordinates match the Circumscribed trial")]
-fn then_center_matches_circumscribed(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn then_center_matches_circumscribed(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the center's displayed global coordinates match the Circumscribed trial",
+    );
 }
 
 #[then("the Inscribed profile remains")]
-fn then_inscribed_remains(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn then_inscribed_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the Inscribed profile remains");
 }
 
 #[then("Length is 3.015 millimeters")]
 fn then_length_3_015(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_shown(world, &["Length", "3.015 mm"]);
 }
 
 #[then("this differs from the annotation value 3")]
-fn then_differs_from_3(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn then_differs_from_3(_world: &mut BddWorld) {
+    expect::not_implemented("this differs from the annotation value 3");
 }
 
 #[then("Ready returns with the resized polygon retained")]
-fn then_ready_resized_retained(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn then_ready_resized_retained(_world: &mut BddWorld) {
+    expect::not_implemented("Ready returns with the resized polygon retained");
 }
 
 #[given("the fixture center and size point are distinct, clear sketch positions")]

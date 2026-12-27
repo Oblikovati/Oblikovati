@@ -75,6 +75,7 @@ fn group_inputs_and_packet_shapes_are_checked_before_request_admission() {
 fn group_editors_retire_targets_for_deleted_parameters_and_closed_documents() {
     let mut editor = ParameterGroupEditor::default();
     let snapshot = GuiParameterSnapshot {
+        document_name: "Part1".into(),
         linked_tables: Vec::new(),
         link_sources: Vec::new(),
         groups: Vec::new(),
@@ -85,6 +86,7 @@ fn group_editors_retire_targets_for_deleted_parameters_and_closed_documents() {
     editor.synchronize(Some(&snapshot));
     assert!(editor.target.is_some());
     editor.synchronize(Some(&GuiParameterSnapshot {
+        document_name: "Part1".into(),
         linked_tables: Vec::new(),
         link_sources: Vec::new(),
         groups: Vec::new(),

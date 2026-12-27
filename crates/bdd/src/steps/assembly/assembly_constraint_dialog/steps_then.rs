@@ -70,7 +70,7 @@ fn then_dialog_closes_ready(world: &mut BddWorld) {
 
 #[then("the menu closes")]
 fn then_menu_closes(world: &mut BddWorld) {
-    assert_widgets_absent(world, &["Single Selection", "Multiselect"]);
+    crate::steps::expect::menu_open(world, false);
 }
 
 #[then("the Place Constraint dialog remains open")]

@@ -3,16 +3,20 @@
 
 use super::wire_helpers::{
     LINEAR_DIM_TEXT_MM, click_checkbox_live, click_edge_twice, confirm_drawing_view_and_wait,
-    double_click_until_dialog, pick_edge_screen, place_linear_dim_wire, select_combo_option,
-    view_center_screen,
+    double_click_until_dialog, pick_edge_screen, place_linear_dim_wire, view_center_screen,
 };
+use super::{EDITOR, open_tab, select_edge};
 use crate::steps::drawing::{
-    canvas_coords::select_file_in_open_dialog,
     helpers::{
-        click_menu_item_live, click_until_widget, click_widget_until_any_widget,
-        right_click_until_widget, sheet_mm_to_screen,
+        click_menu_item_live, click_until_widget, right_click_until_widget, sheet_mm_to_screen,
     },
     state_polling::poll_state,
+    view_ui::{provide_model, start_base_view_of},
+};
+use crate::steps::{
+    drawing::{helpers::click_dialog_button_live, panel_fields::choose_option},
+    expect,
+    shell::shared::click_control,
 };
 use crate::{
     steps::drawing::helpers::{
@@ -55,13 +59,12 @@ fn when_right_click_dim_open_options(world: &mut BddWorld) {
 
 #[then("Arrowheads Inside, 1st Arrowhead Inside and 2nd Arrowhead Inside are checked")]
 fn then_arrowheads_options_checked(world: &mut BddWorld) {
-    for item in [
+    let arrowheads = [
         "Arrowheads Inside",
         "1st Arrowhead Inside",
         "2nd Arrowhead Inside",
-    ] {
-        let _ = wait_for_widget(world, item);
-    }
+    ];
+    expect::widget_checked(world, &arrowheads, true);
 }
 
 #[then("Leader is available")]
@@ -84,10 +87,10 @@ fn then_arrowheads_moved_outside(world: &mut BddWorld) {
     "the user applies Limits/Fits - Linear notation, accepts the editor and sets the placed dimension precision to one decimal place"
 )]
 fn given_apply_fits_linear_and_one_decimal(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Precision and Tolerance");
-    select_combo_option(world, "Tolerance Method", "Limits/Fits - Linear");
-    let _ = click_widget_live(world, "OK");
-    assert_widget_absent(world, "Edit Dimension");
+    open_tab(world, "Precision and Tolerance", "Tolerance Method");
+    choose_option(world, "Tolerance Method", "Limits/Fits - Linear");
+    click_dialog_button_live(world, "OK");
+    expect::panel_open(world, &[EDITOR], false);
     let pos = sheet_mm_to_screen(world, LINEAR_DIM_TEXT_MM);
     right_click_until_widget(world, pos, "Precision");
     click_menu_item_live(world, "Precision");
@@ -151,15 +154,8 @@ fn given_place_horizontal_on_first_view(world: &mut BddWorld) {
 fn given_place_second_unrelated_view(world: &mut BddWorld) {
     ensure_drawing_document(world);
     let min_views = list_views(world).len().max(1) + 1;
-    let path = world
-        .copy_pinned_fixture(FILLET_FIXTURE)
-        .expect("copy fillet fixture")
-        .to_string_lossy()
-        .into_owned();
-    open_ribbon_tab(world, "Place Views");
-    let _ = click_widget_until_any_widget(world, "Base", &["Drawing View"]);
-    let _ = click_widget_until_any_widget(world, "Browse...", &["Open Model"]);
-    select_file_in_open_dialog(world, "Open Model", &path);
+    let model = provide_model(world, FILLET_FIXTURE);
+    start_base_view_of(world, &model);
     confirm_drawing_view_and_wait(world, min_views);
 }
 
@@ -265,7 +261,7 @@ fn then_first_arrowhead_previews_open(world: &mut BddWorld) {
 
 #[when("I confirm the palette")]
 fn when_confirm_arrowhead_palette(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "OK");
+    click_dialog_button_live(world, "OK");
 }
 
 #[then("the palette closes and the changed arrowhead remains on the dimension")]
@@ -277,7 +273,7 @@ fn then_palette_closes_arrowhead_persists(world: &mut BddWorld) {
 #[given("the user sets the first arrowhead to Open and confirms the palette")]
 fn given_set_first_arrowhead_open(world: &mut BddWorld) {
     when_edit_1st_arrowhead(world);
-    select_combo_option(world, "Style", "Open");
+    choose_option(world, "Style", "Open");
     when_confirm_arrowhead_palette(world);
 }
 
@@ -298,7 +294,7 @@ fn when_edit_2nd_arrowhead(world: &mut BddWorld) {
 
 #[when("I choose Circle in the Change Arrowhead palette")]
 fn when_choose_circle_arrowhead(world: &mut BddWorld) {
-    select_combo_option(world, "Style", "Circle");
+    choose_option(world, "Style", "Circle");
 }
 
 #[then("the second end previews a circle while the first remains Open")]
@@ -331,7 +327,7 @@ fn then_displayed_value_disabled(world: &mut BddWorld) {
 #[when("I check Override Displayed Value")]
 #[when("I clear Override Displayed Value")]
 fn when_toggle_override_displayed(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Override Displayed Value");
+    click_control(world, "Override Displayed Value");
 }
 
 #[then("the displayed-value field is enabled")]
@@ -343,7 +339,7 @@ fn then_displayed_value_enabled(world: &mut BddWorld) {
 
 #[then("the separate model value remains visible")]
 fn then_model_value_remains_visible(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Edit Dimension");
+    expect::panel_open(world, &[EDITOR], true);
 }
 
 #[given("General Dimension is active on a drawing view")]
@@ -351,12 +347,12 @@ fn then_model_value_remains_visible(world: &mut BddWorld) {
     "two view edges are selected for which the Dimension Type submenu offers Parallel and Linear Sum"
 )]
 fn given_two_edges_for_linear_sum(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "General Dimension");
+    expect::status(world, &["Select"]);
 }
 
 #[then("Parallel is checked")]
 fn then_parallel_checked(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Parallel");
+    expect::widget_checked(world, &["Parallel"], true);
 }
 
 #[when("I choose Linear Sum")]
@@ -410,21 +406,17 @@ fn given_disable_edit_and_start(world: &mut BddWorld) {
     );
     click_checkbox_live(world, "Edit dimension when created");
     let _ = click_widget_live(world, "Cancel");
-    assert_widget_absent(world, "Edit Dimension");
+    expect::panel_open(world, &[EDITOR], false);
     open_ribbon_tab(world, "Annotate");
     let _ = click_widget_live(world, "General Dimension");
-    let _ = wait_for_widget(world, "Select model or sketch geometry");
+    expect::status(world, &["Select model or sketch geometry"]);
 }
 
 #[given("the user chooses Rotated from Dimension Type and selects a horizontal view edge")]
 fn given_choose_rotated_and_horizontal(world: &mut BddWorld) {
     if world.find_widget("Select model or sketch geometry").is_ok() {
         let horiz = pick_edge_screen(world, "horizontal");
-        click_until_widget(
-            world,
-            horiz,
-            "Select additional geometry or a dimension location",
-        );
+        select_edge(world, horiz);
         let vert = pick_edge_screen(world, "vertical");
         click_edge_twice(world, vert);
     }
@@ -439,7 +431,7 @@ fn given_choose_rotated_and_horizontal(world: &mut BddWorld) {
 #[given("I have selected a horizontal view edge at the linear-geometry prompt")]
 #[given("automatic dimension editing is disabled")]
 fn given_rotated_ready(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "General Dimension");
+    expect::status(world, &["Select"]);
 }
 
 #[when("I select a vertical edge in the same view")]
@@ -469,5 +461,5 @@ fn then_horizontal_dim_displayed(world: &mut BddWorld) {
 
 #[then("no dimension editor opens")]
 fn then_no_dim_editor_opens(world: &mut BddWorld) {
-    assert_widget_absent(world, "Edit Dimension");
+    expect::panel_open(world, &[EDITOR], false);
 }

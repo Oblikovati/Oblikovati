@@ -129,6 +129,7 @@ fn invalid_tolerances_refuse_nonfinite_reversed_and_unsupported_values_before_su
 fn tolerance_open_validation_is_atomic_and_document_changes_retire_stale_targets() {
     let mut editor = ParameterToleranceEditor::default();
     let snapshot = GuiParameterSnapshot {
+        document_name: "Part1".into(),
         linked_tables: Vec::new(),
         link_sources: Vec::new(),
         groups: Vec::new(),
@@ -149,6 +150,7 @@ fn tolerance_open_validation_is_atomic_and_document_changes_retire_stale_targets
     editor.synchronize(Some(&snapshot));
     assert!(editor.target.is_some());
     editor.synchronize(Some(&GuiParameterSnapshot {
+        document_name: "Part1".into(),
         linked_tables: Vec::new(),
         link_sources: Vec::new(),
         groups: Vec::new(),

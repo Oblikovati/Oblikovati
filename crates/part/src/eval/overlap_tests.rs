@@ -6,12 +6,12 @@ use oblikovati_api::wire::{METHOD_BREP_CREATE_PRIMITIVE, METHOD_FEATURES_ADD};
 use oblikovati_foundation::DocumentId;
 use serde_json::{Value, json};
 
-const IDENTITY: [f64; 16] = [
+pub(super) const IDENTITY: [f64; 16] = [
     1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
 ];
 
 /// One block of 2 x 2 x 2 cm with a corner at the origin.
-fn block_part() -> EvaluatedPart {
+pub(super) fn block_part() -> EvaluatedPart {
     let mut doc = PartDocument::new(DocumentId::new(1).unwrap(), "Block");
     let mut eval = PartEvaluationService::new();
     let block = json!({"kind": "block", "min": [0, 0, 0], "max": [2, 2, 2]});
@@ -27,7 +27,7 @@ fn block_part() -> EvaluatedPart {
     eval.evaluate(&mut doc).unwrap()
 }
 
-fn translated(offset: [f64; 3]) -> [f64; 16] {
+pub(super) fn translated(offset: [f64; 3]) -> [f64; 16] {
     let mut pose = IDENTITY;
     [pose[3], pose[7], pose[11]] = offset;
     pose

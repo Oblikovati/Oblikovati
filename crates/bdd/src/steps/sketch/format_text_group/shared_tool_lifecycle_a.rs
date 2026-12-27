@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch `shared-tool-lifecycle` (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -61,46 +62,46 @@ fn start_and_place_center_point_arc(world: &mut BddWorld) {
 }
 
 #[then("the accepted straight segment is visible")]
-fn accepted_segment_is_visible(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn accepted_segment_is_visible(_world: &mut BddWorld) {
+    expect::not_implemented("the accepted straight segment is visible");
 }
 
 #[then("the accepted rectangle is visible")]
-fn accepted_rectangle_is_visible(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn accepted_rectangle_is_visible(_world: &mut BddWorld) {
+    expect::not_implemented("the accepted rectangle is visible");
 }
 
 #[then("the accepted rectangle remains visible")]
-fn accepted_rectangle_remains_visible(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn accepted_rectangle_remains_visible(_world: &mut BddWorld) {
+    expect::not_implemented("the accepted rectangle remains visible");
 }
 
 #[then("the accepted circle is visible")]
 fn accepted_circle_is_visible(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::sketch_has(world, "circle", 1);
 }
 
 #[then("the accepted circle remains visible")]
 fn accepted_circle_remains_visible(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::sketch_has(world, "circle", 1);
 }
 
 #[then("the accepted ellipse is visible")]
 fn accepted_ellipse_is_visible(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::sketch_has(world, "ellipse", 1);
 }
 
 #[then("the accepted ellipse remains visible")]
 fn accepted_ellipse_remains_visible(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::sketch_has(world, "ellipse", 1);
 }
 
 #[then("the accepted arc is visible")]
 fn accepted_arc_is_visible(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::sketch_has(world, "arc", 1);
 }
 
 #[then("the accepted arc remains visible")]
 fn accepted_arc_remains_visible(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::sketch_has(world, "arc", 1);
 }

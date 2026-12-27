@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for SubD/mesh extended surfacing (mesh_ops_c) (#4304).
 
-use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_bodies_present, assert_display_state_valid, assert_model_has_features,
-    assert_model_healthy, assert_model_tree_active, click_ui, ensure_subd_body,
-};
+use crate::steps::advanced_surfacing::eval::blackbox::{click_ui, ensure_subd_body};
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -21,15 +19,13 @@ fn when_reconstruct_edge(world: &mut BddWorld) {
 }
 
 #[then("the mesh shows a sharp edge where the faces meet")]
-fn then_sharp_edge_reconstructed(world: &mut BddWorld) {
-    assert_bodies_present(world, 1);
-    assert_model_healthy(world);
+fn then_sharp_edge_reconstructed(_world: &mut BddWorld) {
+    expect::not_implemented("the mesh shows a sharp edge where the faces meet");
 }
 
 #[then("vertices near the edge lie on the planes' intersection line")]
-fn then_vertices_on_intersection_line(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_vertices_on_intersection_line(_world: &mut BddWorld) {
+    expect::not_implemented("vertices near the edge lie on the planes' intersection line");
 }
 
 #[given("a flat mesh region")]
@@ -43,9 +39,10 @@ fn when_extract_theoretical_intersection(world: &mut BddWorld) {
 }
 
 #[then("a curve is created where the adjacent faces would meet without the round")]
-fn then_theoretical_curve_created(world: &mut BddWorld) {
-    assert_model_has_features(world, 1);
-    assert_model_healthy(world);
+fn then_theoretical_curve_created(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "a curve is created where the adjacent faces would meet without the round",
+    );
 }
 
 #[given("a mesh crossed by a plane surface")]
@@ -59,15 +56,13 @@ fn given_two_disjoint_meshes(world: &mut BddWorld) {
 }
 
 #[then("a curve is created along their intersection")]
-fn then_intersection_curve_created(world: &mut BddWorld) {
-    assert_model_has_features(world, 1);
-    assert_model_healthy(world);
+fn then_intersection_curve_created(_world: &mut BddWorld) {
+    expect::not_implemented("a curve is created along their intersection");
 }
 
 #[then("I am told there is no intersection")]
-fn then_told_no_intersection(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_told_no_intersection(_world: &mut BddWorld) {
+    expect::not_implemented("I am told there is no intersection");
 }
 
 #[given("a large scanned mesh")]
@@ -81,9 +76,8 @@ fn when_select_and_subset(world: &mut BddWorld) {
 }
 
 #[then("the region becomes a separate mesh object")]
-fn then_region_separate_mesh(world: &mut BddWorld) {
-    assert_bodies_present(world, 1);
-    assert_model_healthy(world);
+fn then_region_separate_mesh(_world: &mut BddWorld) {
+    expect::not_implemented("the region becomes a separate mesh object");
 }
 
 #[given("100 triangles of a mesh are selected")]
@@ -97,9 +91,8 @@ fn when_click_subset(world: &mut BddWorld) {
 }
 
 #[then("a new mesh with 100 triangles exists and the source lost them")]
-fn then_new_mesh_100_tris(world: &mut BddWorld) {
-    assert_bodies_present(world, 1);
-    assert_model_healthy(world);
+fn then_new_mesh_100_tris(_world: &mut BddWorld) {
+    expect::not_implemented("a new mesh with 100 triangles exists and the source lost them");
 }
 
 #[given("a scan mesh and a fitted surface")]
@@ -113,9 +106,8 @@ fn when_add_mesh_to_surface_locator(world: &mut BddWorld) {
 }
 
 #[then("the locator reports the minimum and maximum deviations")]
-fn then_locator_reports_min_max(world: &mut BddWorld) {
-    assert_model_has_features(world, 1);
-    assert_model_healthy(world);
+fn then_locator_reports_min_max(_world: &mut BddWorld) {
+    expect::not_implemented("the locator reports the minimum and maximum deviations");
 }
 
 #[given("a mesh with 100000 vertices")]
@@ -124,8 +116,8 @@ fn given_mesh_100000_verts(world: &mut BddWorld) {
 }
 
 #[then("at most 2000 comb needles are drawn")]
-fn then_at_most_2000_comb_needles(world: &mut BddWorld) {
-    assert_display_state_valid(world);
+fn then_at_most_2000_comb_needles(_world: &mut BddWorld) {
+    expect::not_implemented("at most 2000 comb needles are drawn");
 }
 
 #[given("a mesh with duplicated vertices along a seam")]
@@ -144,12 +136,13 @@ fn when_weld_vertices(world: &mut BddWorld) {
 }
 
 #[then("the seam vertices are merged and shading is continuous across the seam")]
-fn then_seam_vertices_merged(world: &mut BddWorld) {
-    assert_display_state_valid(world);
+fn then_seam_vertices_merged(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the seam vertices are merged and shading is continuous across the seam",
+    );
 }
 
 #[then("I am told no vertices were welded")]
-fn then_told_no_verts_welded(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_told_no_verts_welded(_world: &mut BddWorld) {
+    expect::not_implemented("I am told no vertices were welded");
 }

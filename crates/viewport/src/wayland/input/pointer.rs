@@ -19,7 +19,7 @@ impl PointerHandler for WindowState {
         events: &[PointerEvent],
     ) {
         let Some(seat) = pointer
-            .data::<PointerData>()
+            .data::<PointerData<()>>()
             .map(|pointer_state| pointer_state.seat())
         else {
             return;

@@ -179,7 +179,7 @@ fn resolve_curve_tool_ref(
     Ok((tool, collect_refs([c.geom_ref])))
 }
 
-fn plane_reference(
+pub(super) fn plane_reference(
     doc: &PartDocument,
     plane: ResolvedPlaneRef,
 ) -> Result<SurfacingGeometryRef, DomainError> {

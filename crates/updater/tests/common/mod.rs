@@ -21,12 +21,11 @@ pub const SECONDARY_SEED: [u8; 32] = [0x22; 32];
 pub const UNKNOWN_SEED: [u8; 32] = [0x33; 32];
 
 pub fn pubkey_hex(seed: &[u8; 32]) -> String {
-    SigningKey::from_bytes(seed)
-        .verifying_key()
-        .as_bytes()
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
+    lower_hex(SigningKey::from_bytes(seed).verifying_key().as_bytes())
+}
+
+fn lower_hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 pub fn sign_bytes(bytes: &[u8], seed: &[u8; 32]) -> String {
@@ -35,7 +34,7 @@ pub fn sign_bytes(bytes: &[u8], seed: &[u8; 32]) -> String {
 }
 
 pub fn sha256_hex(data: &[u8]) -> String {
-    format!("{:x}", Sha256::digest(data))
+    lower_hex(&Sha256::digest(data))
 }
 
 pub fn default_keys() -> PinnedKeys {

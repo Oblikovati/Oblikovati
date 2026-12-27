@@ -4,7 +4,7 @@
 use crate::{
     document::PartDocument,
     feature::{FeatureId, hole::HoleOriginPlane},
-    features::wire_helpers::wire_err,
+    features::{wire_helpers::wire_err, wire_index::WorkList},
 };
 use oblikovati_foundation::DomainError;
 
@@ -16,7 +16,7 @@ pub(crate) enum ResolvedPlaneRef {
 }
 
 /// Resolve an origin plane (`XY`/`XZ`/`YZ`, `origin/plane/...`) or custom work plane
-/// (`plane/<id>`, numeric work-plane id/index, or custom work-plane name).
+/// (`plane/<id>`, a wire index, or custom work-plane name).
 pub(crate) fn resolve_origin_or_work_plane(
     doc: &PartDocument,
     raw: &str,
@@ -33,20 +33,6 @@ pub(crate) fn resolve_origin_or_work_plane(
         format!("{subject} {trimmed:?}"),
         "origin plane (XY, XZ, YZ, origin/plane/...) or existing work plane (plane/<id>, index, or name)",
     ))
-}
-
-/// Resolve a numeric work-plane feature ID or 0-based work-plane index on `doc`.
-pub(crate) fn resolve_work_plane_id(
-    doc: &PartDocument,
-    index_or_id: u64,
-    subject: &str,
-) -> Result<FeatureId, DomainError> {
-    find_work_plane_by_number(doc, index_or_id).ok_or_else(|| {
-        wire_err(
-            format!("{subject} {index_or_id}"),
-            "existing work plane id or index",
-        )
-    })
 }
 
 /// The reference text of an origin plane.
@@ -68,14 +54,15 @@ fn parse_origin_plane_name(raw: &str) -> Option<HoleOriginPlane> {
 }
 
 fn find_work_plane_by_ref_or_name(doc: &PartDocument, trimmed: &str) -> Option<FeatureId> {
+    if let Ok(index) = trimmed.parse::<i64>() {
+        return WorkList::Planes.feature_at(doc, index).ok();
+    }
     let lower = trimmed.to_ascii_lowercase();
-    let numeric = lower
-        .strip_prefix("plane/")
-        .or_else(|| lower.strip_prefix("plane:"))
-        .or_else(|| lower.strip_prefix("workplane:"))
-        .unwrap_or(&lower);
-    if let Ok(num) = numeric.parse::<u64>() {
-        return find_work_plane_by_number(doc, num);
+    let prefixes = ["plane/", "plane:", "workplane:"];
+    let identity = prefixes.iter().find_map(|text| lower.strip_prefix(text));
+    if let Some(identity) = identity.and_then(|text| text.parse().ok()) {
+        let feature = doc.features().get(FeatureId(identity)).ok()?;
+        return (feature.definition().kind() == "work-plane").then(|| feature.id());
     }
     doc.features()
         .features()
@@ -84,17 +71,40 @@ fn find_work_plane_by_ref_or_name(doc: &PartDocument, trimmed: &str) -> Option<F
         .map(|f| f.id())
 }
 
-fn find_work_plane_by_number(doc: &PartDocument, num: u64) -> Option<FeatureId> {
-    if let Ok(feat) = doc.features().get(FeatureId(num))
-        && feat.definition().kind() == "work-plane"
-    {
-        return Some(feat.id());
+impl PartDocument {
+    /// The reference text of the work plane at a wire index, such as `origin/plane/xy` or `plane/7`.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// use oblikovati_part::PartDocument;
+    /// let id = DocumentId::new(1).unwrap();
+    /// let doc = PartDocument::new(id, "Part1");
+    /// assert_eq!(doc.work_plane_reference(2).unwrap(), "origin/plane/xy");
+    /// assert!(doc.work_plane_reference(3).is_err());
+    /// ```
+    pub fn work_plane_reference(&self, index: i64) -> Result<String, DomainError> {
+        Ok(match plane_at_index(self, index)? {
+            ResolvedPlaneRef::Origin(plane) => origin_plane_ref(plane).to_owned(),
+            ResolvedPlaneRef::WorkPlane(id) => format!("plane/{}", id.0),
+        })
     }
-    let idx = usize::try_from(num).ok()?;
-    doc.features()
-        .features()
-        .iter()
-        .filter(|f| f.definition().kind() == "work-plane")
-        .nth(idx)
-        .map(|f| f.id())
+}
+
+/// The plane at a wire index. The first three are the origin planes, in the order of the list.
+pub(crate) fn plane_at_index(
+    doc: &PartDocument,
+    index: i64,
+) -> Result<ResolvedPlaneRef, DomainError> {
+    let origin = [
+        HoleOriginPlane::Yz,
+        HoleOriginPlane::Xz,
+        HoleOriginPlane::Xy,
+    ];
+    let place = usize::try_from(index).ok();
+    if let Some(plane) = place.and_then(|place| origin.get(place)) {
+        return Ok(ResolvedPlaneRef::Origin(*plane));
+    }
+    let feature = WorkList::Planes.feature_at(doc, index)?;
+    Ok(ResolvedPlaneRef::WorkPlane(feature))
 }

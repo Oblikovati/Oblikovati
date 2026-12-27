@@ -141,7 +141,6 @@ fn a_running_line_command_leaves_sketch_commands_available_and_opens_no_transact
     let mut state = GuiCommandState {
         document: Some(1),
         authoring: GuiAuthoringContext::Sketch,
-        sketch_tool_keyboard: true,
         undo_label: Some("Previous".into()),
         ..Default::default()
     };

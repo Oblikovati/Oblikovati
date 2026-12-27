@@ -40,7 +40,13 @@ pub enum GuiNavigationMode {
     ZoomSelected,
 }
 impl GuiNavigationMode {
-    fn prompt(self) -> &'static str {
+    /// What the user can do while the command runs.
+    ///
+    /// # Example
+    /// ```
+    /// assert!(oblikovati_gui::GuiNavigationMode::Pan.prompt().starts_with("Pan: drag"));
+    /// ```
+    pub fn prompt(self) -> &'static str {
         match self {
             Self::Pan => "Pan: drag to pan the current view. Escape cancels.",
             Self::Zoom => "Zoom: drag to zoom in or out. Escape cancels.",
@@ -54,6 +60,8 @@ impl GuiNavigationMode {
 /// What the bar asks of the view or the status area.
 #[derive(Clone, Debug, PartialEq)]
 pub enum GuiViewCommand {
+    /// Start this command of the bar, as a click on its button does; `None` ends the running one.
+    Navigate(Option<GuiNavigationMode>),
     /// The status area reads this prompt, or Ready when there is none.
     Prompt(Option<&'static str>),
     Pan([i32; 2]),
@@ -188,7 +196,7 @@ impl NavigationBar {
         actions.push(GuiShellAction::ViewCommand(GuiViewCommand::Prompt(None)));
     }
     fn orbit_menu(&mut self, ui: &Ui, actions: &mut Vec<GuiShellAction>) {
-        let Some(_menu) = ui.begin_popup(ORBIT_MENU) else {
+        let Some(_menu) = ui.popup_menu(ORBIT_MENU) else {
             return;
         };
         for (label, action) in [
@@ -217,6 +225,25 @@ impl NavigationBar {
             }
         }
     }
+    /// Take the commands that a key or the Command Window asks of the bar.
+    pub(super) fn take_requests(&mut self, actions: &mut Vec<GuiShellAction>) {
+        let mut asked = Vec::new();
+        actions.retain(|action| match action {
+            GuiShellAction::ViewCommand(GuiViewCommand::Navigate(mode)) => {
+                asked.push(*mode);
+                false
+            }
+            _ => true,
+        });
+        for mode in asked {
+            match mode {
+                // The key repeats while the user holds it, and a restart would drop the drag.
+                Some(mode) if self.mode == Some(mode) => {}
+                Some(mode) => self.start(mode, actions),
+                None => self.end(actions),
+            }
+        }
+    }
     /// A frame must follow so the dialog opens without waiting for an event.
     pub(super) fn needs_frame(&self) -> bool {
         self.rotate_opening || self.wheel.needs_frame()
@@ -228,7 +255,7 @@ impl NavigationBar {
         extent: [u32; 2],
         actions: &mut Vec<GuiShellAction>,
     ) {
-        let Some(_menu) = ui.begin_popup(ZOOM_MENU) else {
+        let Some(_menu) = ui.popup_menu(ZOOM_MENU) else {
             return;
         };
         for action in ZoomAction::ALL {
@@ -310,7 +337,7 @@ impl NavigationBar {
         {
             ui.open_popup(REPEAT_MENU);
         }
-        let Some(_menu) = ui.begin_popup(REPEAT_MENU) else {
+        let Some(_menu) = ui.popup_menu(REPEAT_MENU) else {
             return;
         };
         if ui.menu_row("Repeat Navigation Wheel") {
@@ -385,7 +412,7 @@ impl NavigationBar {
         self.end(actions);
     }
     fn view_menu(&mut self, ui: &Ui, mode: GuiNavigationMode, actions: &mut Vec<GuiShellAction>) {
-        let Some(_menu) = ui.begin_popup(VIEW_MENU) else {
+        let Some(_menu) = ui.popup_menu(VIEW_MENU) else {
             return;
         };
         if ui.menu_row("Done") || ui.menu_row("OK") {

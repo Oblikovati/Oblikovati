@@ -4,6 +4,9 @@ use crate::accessible_controls::AccessibleControls;
 use imgui::Ui;
 use oblikovati_api::wire::BindingInfo;
 
+const CATEGORIES: [&str; 4] = ["All", "Application", "View", "Sketch"];
+const COMMAND_TYPES: [&str; 3] = ["All", "Built-in", "Command"];
+
 impl RibbonCustomization {
     pub(super) fn reset_keyboard(&mut self) {
         self.keyboard_draft = None;
@@ -17,7 +20,7 @@ impl RibbonCustomization {
     }
 
     pub(super) fn sync_keyboard(&mut self, commands: &crate::GuiCommandState) {
-        let Some(current) = &commands.keymap else {
+        let Some(current) = commands.keymap.as_deref() else {
             return;
         };
         let preferences = current.preferences();
@@ -72,23 +75,18 @@ impl RibbonCustomization {
         let mut default_aliases = draft.default_aliases();
         ui.plain_text("Keyboard shortcuts");
         ui.set_next_item_width(130.);
-        ui.combo_simple_string(
-            "Categories",
-            &mut self.keyboard_category,
-            &["All", "Application", "View", "Sketch"],
-        );
+        ui.drop_list("Categories", CATEGORIES[self.keyboard_category])
+            .choose(&mut self.keyboard_category, &CATEGORIES);
         ui.same_line();
         ui.set_next_item_width(130.);
-        ui.combo_simple_string(
-            "Command type",
-            &mut self.keyboard_kind,
-            &["All", "Built-in", "Command"],
-        );
+        ui.drop_list("Command type", COMMAND_TYPES[self.keyboard_kind])
+            .choose(&mut self.keyboard_kind, &COMMAND_TYPES);
         ui.set_next_item_width(260.);
         ui.input_text("Search commands", &mut self.keyboard_search)
             .build();
+        ui.tell_field("Search commands", &self.keyboard_search);
         ui.same_line();
-        if ui.small_button("Clear") {
+        if ui.small_push_button("Clear") {
             self.keyboard_search.clear();
         }
         ui.child_window("##keyboard-list")
@@ -142,7 +140,7 @@ impl RibbonCustomization {
             draft.enable_default_aliases(default_aliases);
             self.close_after_apply = false;
         }
-        if ui.button("Reset All Keys") {
+        if ui.push_button("Reset All Keys") {
             if let Some(draft) = &mut self.keyboard_draft {
                 draft.reset_all_chords();
             }
@@ -152,7 +150,7 @@ impl RibbonCustomization {
             self.close_after_apply = false;
         }
         ui.same_line();
-        if ui.button("Copy to Clipboard") {
+        if ui.push_button("Copy to Clipboard") {
             ui.set_clipboard_text(clipboard_table(&bindings));
         }
         self.keyboard_editor(ui);
@@ -162,25 +160,17 @@ impl RibbonCustomization {
             return;
         };
         ui.input_text("Shortcut", &mut self.keyboard_chord).build();
-        let alias_available = self
-            .keyboard_draft
-            .as_ref()
-            .is_some_and(|draft| draft.supports_sketch_alias(&id));
-        let disabled = ui.begin_disabled(!alias_available);
+        ui.tell_field("Shortcut", &self.keyboard_chord);
         ui.input_text("Alias", &mut self.keyboard_alias).build();
-        drop(disabled);
-        if alias_available {
-            ui.text_disabled("Aliases run when the sketch is ready.");
-        } else {
-            ui.text_disabled("An alias is not available for this action.");
-        }
-        if ui.button("Set binding") {
+        ui.tell_field("Alias", &self.keyboard_alias);
+        ui.muted_text("Type the alias in the Command Window to start the command.");
+        if ui.push_button("Set binding") {
             let result = self.stage_binding(&id);
             self.keyboard_error = result.err();
             self.close_after_apply = false;
         }
         ui.same_line();
-        if ui.button("Reset binding") {
+        if ui.push_button("Reset binding") {
             self.keyboard_error = self
                 .keyboard_draft
                 .as_mut()
@@ -200,9 +190,7 @@ impl RibbonCustomization {
         };
         let mut candidate = draft.clone();
         candidate.set_chord(id, &self.keyboard_chord)?;
-        if candidate.supports_sketch_alias(id) {
-            candidate.set_alias(id, &self.keyboard_alias)?;
-        }
+        candidate.set_alias(id, &self.keyboard_alias)?;
         *draft = candidate;
         Ok(())
     }
@@ -222,10 +210,7 @@ impl RibbonCustomization {
 fn category(binding: &BindingInfo) -> String {
     if binding.action_id.starts_with("view.") {
         "View".into()
-    } else if binding.action_id.starts_with("sketch-")
-        || binding.action_id.starts_with("constraint-")
-        || binding.action_id == "dimension"
-    {
+    } else if binding.action_id.starts_with("Sketch") {
         "Sketch".into()
     } else {
         "Application".into()
@@ -309,10 +294,13 @@ mod tests {
     }
     #[test]
     fn filters_and_clipboard_use_real_catalog_values() {
-        let bindings = oblikovati_command_core::Keymap::desktop_defaults().catalog();
+        let bindings = oblikovati_command_core::Keymap::desktop_defaults()
+            .unwrap()
+            .catalog();
         assert_eq!(filtered(&bindings, "home", 2, 1).len(), 1);
         assert!(filtered(&bindings, "home", 1, 1).is_empty());
-        assert_eq!(filtered(&bindings, "rectangle", 3, 2).len(), 4);
+        // F8 and F9 of a 2D sketch, and F8 and F9 of a 3D sketch (#4431).
+        assert_eq!(filtered(&bindings, "constraints", 3, 2).len(), 4);
         let table = clipboard_table(&bindings);
         assert!(table.contains("Ctrl+Z\tUndo\tbuiltin\tApplication"));
         let names: Vec<_> = table
@@ -330,11 +318,11 @@ mod tests {
     }
     #[test]
     fn binding_edits_are_staged_and_acknowledged_by_owner_state() {
-        let original = oblikovati_command_core::Keymap::desktop_defaults();
+        let original = oblikovati_command_core::Keymap::desktop_defaults().unwrap();
         let mut dialog = RibbonCustomization::default();
         dialog.open.set_open(true);
         let mut state = crate::GuiCommandState {
-            keymap: Some(original.clone()),
+            keymap: Some(original.clone().into()),
             ..Default::default()
         };
         dialog.sync_keyboard(&state);
@@ -342,10 +330,7 @@ mod tests {
         dialog.keyboard_alias = "undo".into();
         dialog.stage_binding("edit.undo").unwrap();
         assert!(dialog.keyboard_changed());
-        assert_eq!(
-            original.resolve_chord(&oblikovati_command_core::parse_chord("Ctrl+Z").unwrap()),
-            Some("edit.undo")
-        );
+        assert_eq!(original.catalog()[0].chord, "Ctrl+Z");
         let mut actions = Vec::new();
         assert!(dialog.submit_keyboard(&mut actions));
         let crate::GuiShellAction::SetKeymap(preferences) = &actions[0] else {
@@ -353,7 +338,7 @@ mod tests {
         };
         let mut applied = original;
         applied.restore_saved(&preferences.delta).unwrap();
-        state.keymap = Some(applied);
+        state.keymap = Some(applied.into());
         dialog.close_after_apply = true;
         dialog.sync_keyboard(&state);
         dialog.finish_apply();
@@ -361,8 +346,8 @@ mod tests {
         assert!(!dialog.open.is_open());
     }
     #[test]
-    fn shortcut_edit_preserves_a_saved_alias() {
-        let mut original = oblikovati_command_core::Keymap::desktop_defaults();
+    fn a_binding_edit_changes_the_shortcut_and_the_alias() {
+        let mut original = oblikovati_command_core::Keymap::desktop_defaults().unwrap();
         original.set_alias("view.pan", "move").unwrap();
         let mut dialog = RibbonCustomization {
             keyboard_draft: Some(original),
@@ -371,16 +356,15 @@ mod tests {
             ..Default::default()
         };
         dialog.stage_binding("view.pan").unwrap();
-        assert_eq!(
-            dialog.keyboard_draft.unwrap().resolve_alias("move"),
-            Some("view.pan")
-        );
+        let keymap = dialog.keyboard_draft.unwrap();
+        assert_eq!(keymap.command_of_alias("different"), Some("View.Pan"));
+        assert_eq!(keymap.command_of_alias("move"), None);
     }
     #[test]
     fn concurrent_keymap_change_refuses_to_submit_stale_draft() {
-        let original = oblikovati_command_core::Keymap::desktop_defaults();
+        let original = oblikovati_command_core::Keymap::desktop_defaults().unwrap();
         let mut state = crate::GuiCommandState {
-            keymap: Some(original.clone()),
+            keymap: Some(original.clone().into()),
             ..Default::default()
         };
         let mut dialog = RibbonCustomization::default();
@@ -390,7 +374,7 @@ mod tests {
         dialog.stage_binding("edit.undo").unwrap();
         let mut external = original;
         external.set_chord("edit.redo", "Ctrl+R").unwrap();
-        state.keymap = Some(external);
+        state.keymap = Some(external.into());
         dialog.sync_keyboard(&state);
         assert!(dialog.keyboard_conflict);
         let mut actions = Vec::new();

@@ -21,7 +21,8 @@ use crate::tests::harness::oblikovati_model::{
     sketch::{Sketch2D, SketchEntityId, SketchPlane},
 };
 use crate::tests::harness::oblikovati_persistence::package::DocumentPackage;
-use std::collections::BTreeMap;
+use crate::{document::DerivedSource, eval_source::PartEvalSource as _};
+use std::{collections::BTreeMap, sync::Arc};
 
 const DOC: &str = "11111111-2222-3333-4444-555555555555";
 const SOURCE_PATH: &str = "/virtual/Part7.opd";
@@ -90,6 +91,7 @@ fn box_part(x0: f64, x1: f64, y0: f64, y1: f64, height: f64) -> DocumentEditHist
         thin_feature: None,
         second_depth: None,
         taper: None,
+        second_taper: None,
         extent: None,
         cut_target: None,
         join_target: None,
@@ -127,6 +129,7 @@ fn recipe(scale: f64, mirror: bool, mirror_plane: DeriveMirrorPlane) -> DerivedP
         linked: true,
         model_state: "[Primary]".into(),
         design_view: "[Primary]".into(),
+        component: None,
     })
     .unwrap()
 }
@@ -137,7 +140,14 @@ fn derive_imports_scales_mirrors_and_reopens_v47() {
     // Source Part7: box [1..4] x [0..2] x [0..2], volume = 12.0, centroid X = 2.5
     let source_history = box_part(1.0, 4.0, 0.0, 2.0, 2.0);
     let mut sources = BTreeMap::new();
-    sources.insert(SOURCE_PATH.to_string(), source_history.snapshot().clone());
+    let source = DerivedSource {
+        document,
+        snapshot: source_history.snapshot().to_part_eval_snapshot(),
+        withheld: Default::default(),
+        sources: Default::default(),
+    };
+    sources.insert(SOURCE_PATH.to_string(), source);
+    let sources = Arc::new(sources);
     // Target Part15 already has 1 base solid: [0..2] x [0..2] x [0..1]
     let target_base = box_part(0.0, 2.0, 0.0, 2.0, 1.0);
 

@@ -28,6 +28,7 @@ fn call_ok(caller: &dyn Caller, method: &str, args: Value) -> Value {
 }
 
 fn add_rect_mm(host: &dyn Caller, sid: i64, w: f64, h: f64) {
+    let (w, h) = (w / 10.0, h / 10.0);
     for [a, b] in [
         [[0.0, 0.0], [w, 0.0]],
         [[w, 0.0], [w, h]],
@@ -83,7 +84,7 @@ fn b1_workplane_authored_sketch_survives_update_without_wipe_or_undo_pollution()
         call_ok(
             &host,
             "sketch.addEntity",
-            json!({"sketchIndex": sk_wp, "kind": "circle", "points": [[10.0, 7.5]], "radius": "r0"}),
+            json!({"sketchIndex": sk_wp, "kind": "circle", "points": [[1.0, 0.75]], "radius": "r0"}),
         );
         call_ok(
             &host,

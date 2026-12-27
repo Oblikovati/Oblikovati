@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Icon-only controls for the viewport navigation bar.
 use super::*;
+use crate::accessible_controls::AccessibleControls;
 use crate::icons::{GuiRibbonIcons, IconGlyph};
 
 impl NavigationBar {
@@ -93,7 +94,7 @@ fn menu_button(ui: &Ui, id: &str, tooltip: &str) -> bool {
         .filled(true)
         .build();
     if ui.is_item_hovered() {
-        ui.tooltip_text(tooltip);
+        ui.tip_text(tooltip);
     }
     pressed
 }

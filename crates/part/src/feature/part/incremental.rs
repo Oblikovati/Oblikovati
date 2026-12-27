@@ -108,7 +108,11 @@ impl PartReplayCheckpoints<NamedSolid, EvaluationFailure> {
         )
     }
 
-    #[allow(clippy::arc_with_non_send_sync, clippy::too_many_arguments)]
+    #[allow(
+        clippy::arc_with_non_send_sync,
+        clippy::too_many_arguments,
+        reason = "each input has a different owner and lifetime, thus a struct is the same list"
+    )]
     fn replay_changed_range<E>(
         &self,
         source: &DocumentSnapshot,
@@ -187,7 +191,10 @@ impl PartReplayCheckpoints<NamedSolid, EvaluationFailure> {
         .map_err(map_prog)
     }
 
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "one step changes six states of the loop above, which the loop also uses alone"
+    )]
     fn process_evaluate_step<E>(
         &self,
         id: FeatureId,
@@ -438,6 +445,12 @@ fn apply_feature_delta<Body, Failure, E>(
         .carry_forward_delta(&prev_before.body_lineage, &prev_after.body_lineage);
     if let Some(deleted) = prev_after.deleted.get(&id) {
         target.deleted.insert(id, deleted.clone());
+    }
+    if let Some(trace) = prev_after.patterns.get(&id) {
+        target.patterns.insert(id, trace.clone());
+    }
+    if let Some(names) = prev_after.file_names.get(&id) {
+        target.file_names.insert(id, names.clone());
     }
     if let Some(perf) = prev_after.perf.get(&id) {
         target.perf.insert(id, *perf);

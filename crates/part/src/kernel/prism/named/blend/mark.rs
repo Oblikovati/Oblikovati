@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Eligibility queries, B-rep connected face chaining, and curve imprint overlays for Part Modify Mark (#3918).
 use super::NamedSolid;
-use crate::kernel::DisplayTriangle;
+use crate::kernel::{DisplayTriangle, prism::FaceLines};
 use crate::{
     feature::mark::{MarkType, ResolvedMark},
     history::DocumentEditHistory,
@@ -115,13 +115,13 @@ pub(crate) fn connected_face_chain_shapes(
 
 /// Project all sketch geometry sets onto target faces and generate crisp imprint ribbon triangles.
 pub(crate) fn build_mark_overlay_triangles(
-    target_faces: &[Shape],
+    target_faces: &[(&[u8], Shape)],
     input: &ResolvedMark,
-) -> Result<Vec<DisplayTriangle>, String> {
+) -> Result<Vec<FaceLines>, String> {
     if target_faces.is_empty() {
         return Err("mark target faces: expected at least one face on the solid body".into());
     }
-    let mut triangles = Vec::new();
+    let mut lines = vec![Vec::new(); target_faces.len()];
     for set in &input.geometry_sets {
         for polyline in &set.polylines_3d {
             if polyline.len() < 2 {
@@ -131,22 +131,25 @@ pub(crate) fn build_mark_overlay_triangles(
             let mut primary = Vec::with_capacity(dense.len());
             let mut opposite = Vec::new();
             for &point in &dense {
-                if let Some((hit, normal)) = closest_face_projection(point, target_faces)? {
-                    primary.push((hit, normal));
-                }
-                if set.mark_type == MarkType::MarkThrough
-                    && let Some((hit, normal)) = farthest_face_projection(point, target_faces)?
-                {
-                    opposite.push((hit, normal));
+                primary.extend(closest_face_projection(point, target_faces)?);
+                if set.mark_type == MarkType::MarkThrough {
+                    opposite.extend(farthest_face_projection(point, target_faces)?);
                 }
             }
-            append_ribbon_triangles(&primary, &mut triangles);
+            append_ribbon_triangles(&primary, &mut lines);
             if set.mark_type == MarkType::MarkThrough {
-                append_ribbon_triangles(&opposite, &mut triangles);
+                append_ribbon_triangles(&opposite, &mut lines);
             }
         }
     }
-    Ok(triangles)
+    let lines = target_faces.iter().zip(lines);
+    let lines = lines.filter(|(_, triangles)| !triangles.is_empty());
+    Ok(lines
+        .map(|((face, _), triangles)| FaceLines {
+            face: face.to_vec(),
+            triangles,
+        })
+        .collect())
 }
 
 fn extract_face_edges(face: &Shape) -> Result<Vec<Shape>, String> {
@@ -182,40 +185,49 @@ fn densify_polyline(points: &[[f64; 3]], max_step_cm: f64) -> Vec<[f64; 3]> {
     out
 }
 
-type SurfaceHit = ([f64; 3], [f64; 3]);
+/// The point on the face, the normal there, and the number of the face.
+type SurfaceHit = ([f64; 3], [f64; 3], usize);
 
-fn closest_face_projection(point: [f64; 3], faces: &[Shape]) -> Result<Option<SurfaceHit>, String> {
-    let mut best: Option<(f64, [f64; 3], [f64; 3])> = None;
-    for face in faces {
-        let Some((dist, projected)) = project_point_to_face(point, face)? else {
-            continue;
-        };
-        if best.is_none_or(|(d, _, _)| dist < d) {
-            let normal = face_normal_near(face).unwrap_or([0.0, 0.0, 1.0]);
-            best = Some((dist, projected, normal));
-        }
-    }
-    Ok(best.map(|(_, p, n)| (p, n)))
+fn closest_face_projection(
+    point: [f64; 3],
+    faces: &[(&[u8], Shape)],
+) -> Result<Option<SurfaceHit>, String> {
+    face_projection(point, faces, |distance, best| distance < best)
 }
 
 fn farthest_face_projection(
     point: [f64; 3],
-    faces: &[Shape],
+    faces: &[(&[u8], Shape)],
 ) -> Result<Option<SurfaceHit>, String> {
     if faces.len() < 2 {
         return Ok(None);
     }
-    let mut best: Option<(f64, [f64; 3], [f64; 3])> = None;
-    for face in faces {
-        let Some((dist, projected)) = project_point_to_face(point, face)? else {
+    face_projection(point, faces, |distance, best| distance > best)
+}
+
+/// The projection on the face that wins against all others.
+fn face_projection(
+    point: [f64; 3],
+    faces: &[(&[u8], Shape)],
+    wins: impl Fn(f64, f64) -> bool,
+) -> Result<Option<SurfaceHit>, String> {
+    let mut best: Option<(f64, [f64; 3], usize)> = None;
+    for (number, (_, face)) in faces.iter().enumerate() {
+        let Some((distance, projected)) = project_point_to_face(point, face)? else {
             continue;
         };
-        if best.is_none_or(|(d, _, _)| dist > d) {
-            let normal = face_normal_near(face).unwrap_or([0.0, 0.0, -1.0]);
-            best = Some((dist, projected, normal));
+        if best.is_none_or(|(found, _, _)| wins(distance, found)) {
+            best = Some((distance, projected, number));
         }
     }
-    Ok(best.map(|(_, p, n)| (p, n)))
+    let Some((_, projected, number)) = best else {
+        return Ok(None);
+    };
+    Ok(Some((
+        projected,
+        face_normal_near(&faces[number].1)?,
+        number,
+    )))
 }
 
 fn project_point_to_face(point: [f64; 3], face: &Shape) -> Result<Option<(f64, [f64; 3])>, String> {
@@ -242,10 +254,12 @@ fn face_normal_near(face: &Shape) -> Result<[f64; 3], String> {
     Ok(normalize3(n))
 }
 
-fn append_ribbon_triangles(samples: &[([f64; 3], [f64; 3])], out: &mut Vec<DisplayTriangle>) {
+/// A piece of a line belongs to the face at its start.
+fn append_ribbon_triangles(samples: &[SurfaceHit], faces: &mut [Vec<DisplayTriangle>]) {
     for pair in samples.windows(2) {
-        let (p0, n0) = pair[0];
-        let (p1, n1) = pair[1];
+        let (p0, n0, face) = pair[0];
+        let (p1, n1, _) = pair[1];
+        let out = &mut faces[face];
         let seg = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]];
         if dot3(seg, seg) <= crate::tolerances::SINGULARITY_TOL {
             continue;

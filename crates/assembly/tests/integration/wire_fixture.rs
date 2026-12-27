@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! An assembly document that the tests drive through its wire requests only.
 use oblikovati_api::{types::Matrix, wire::*};
-use oblikovati_assembly::{AssemblyCommandSlice, AssemblyDocument};
+use oblikovati_assembly::{AssemblyCommandSlice, AssemblyDocument, AssemblySources};
 use oblikovati_foundation::DocumentId;
+use oblikovati_part::EvaluatedPart;
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::json;
-use std::collections::BTreeMap;
+use std::sync::Arc;
 
 /// The identity of the assembly document in the workspace of the tests.
 pub const ASSEMBLY: u64 = 1;
@@ -47,8 +48,8 @@ pub fn assert_near(actual: [f64; 3], expected: [f64; 3]) {
 
 pub struct WireAssembly {
     pub document: AssemblyDocument,
-    /// The revision of each other open document.
-    pub sources: BTreeMap<u64, String>,
+    /// The revisions of the other open documents, and the evaluated components.
+    pub sources: AssemblySources,
 }
 
 impl WireAssembly {
@@ -64,27 +65,34 @@ impl WireAssembly {
                 .place_occurrence(name, "bolt.opd", placement)
                 .unwrap();
         }
-        let sources = BTreeMap::new();
+        let sources = AssemblySources {
+            document: ASSEMBLY,
+            ..AssemblySources::default()
+        };
         Self { document, sources }
     }
 
+    /// As [`Self::with_bolts`], and the component has the geometry of `part`.
+    pub fn with_part(part: Arc<EvaluatedPart>, positions: &[[f64; 3]]) -> Self {
+        let mut assembly = Self::with_bolts(positions);
+        assembly.sources.components.insert_part("bolt.opd", part);
+        assembly
+    }
+
     fn send(&mut self, method: &str, request: &impl Serialize) -> Result<String, String> {
-        let mut revisions = self.sources.clone();
         let own = format!("rev-{}", self.document.generation());
-        revisions.insert(ASSEMBLY, own);
+        self.sources.revisions.insert(ASSEMBLY, own);
         let request = serde_json::to_string(request).unwrap();
         let reply = match QUERIES.contains(&method) {
             true => AssemblyCommandSlice::dispatch_query_with_sources(
                 &self.document,
-                ASSEMBLY,
-                &revisions,
+                &self.sources,
                 method,
                 &request,
             ),
             false => AssemblyCommandSlice::dispatch_wire_with_sources(
                 &mut self.document,
-                ASSEMBLY,
-                &revisions,
+                &self.sources,
                 method,
                 &request,
             ),

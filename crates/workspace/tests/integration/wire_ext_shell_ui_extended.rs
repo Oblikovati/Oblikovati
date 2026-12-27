@@ -294,15 +294,18 @@ fn ui_commands_parallel_envs_and_interaction_round_trip_on_workspace_host() {
 
     // Context menu + custom commands + setState + search + execute + interaction.
     assert!(
-        host.call(METHOD_UI_SET_CONTEXT_MENU, br#"{"addIn":"","kind":"face"}"#)
-            .is_err()
+        host.call(
+            METHOD_UI_SET_CONTEXT_MENU,
+            br#"{"addin":"cam","kind":"face","items":[]}"#
+        )
+        .is_err()
     );
     let _: OKResult = call_json(
         &host,
         METHOD_UI_SET_CONTEXT_MENU,
         &SetContextMenuArgs {
             add_in: "cam".into(),
-            kind: "face".into(),
+            kind: "body".into(),
             items: Some(vec![ContextMenuItemSpec {
                 label: "Mill".into(),
                 command_id: "cam.mill".into(),
@@ -314,7 +317,7 @@ fn ui_commands_parallel_envs_and_interaction_round_trip_on_workspace_host() {
         METHOD_UI_SET_CONTEXT_MENU,
         &SetContextMenuArgs {
             add_in: "cam".into(),
-            kind: "face".into(),
+            kind: "body".into(),
             items: None,
         },
     );

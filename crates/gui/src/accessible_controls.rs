@@ -4,8 +4,14 @@
 //! A raw `Ui` control draws only pixels: nothing outside the window knows its name or state.
 
 use crate::GuiAccessibleRole as Role;
-use crate::accessibility::{record_last_item, record_last_item_checked};
-use imgui::{SelectableFlags, TabItemToken, Ui};
+use crate::accessibility::{record_input, record_last_item, record_last_item_checked};
+use crate::declarative::accessible_values::{
+    ShownValue, record_menu, record_modal, record_tip, record_value,
+};
+use crate::widget_abi::window_draw_clip;
+use imgui::{
+    ComboBoxFlags, ComboBoxToken, MenuToken, PopupToken, SelectableFlags, TabItemToken, Ui,
+};
 
 /// The accessible twins of the raw `Ui` controls; the source guard refuses the raw ones.
 pub(crate) trait AccessibleControls {
@@ -25,8 +31,38 @@ pub(crate) trait AccessibleControls {
     fn page_tab(&self, label: impl AsRef<str>) -> Option<TabItemToken<'_>>;
     /// Example: `ui.plain_text("Size: 12 bytes")`.
     fn plain_text(&self, text: impl AsRef<str>);
+    /// Text of low contrast, such as a hint; example: `ui.muted_text("No results")`.
+    fn muted_text(&self, text: impl AsRef<str>);
+    /// Example: `ui.colored_text(crate::theme::error_accent(ui), cause)`.
+    fn colored_text(&self, color: [f32; 4], text: impl AsRef<str>);
+    /// A dialog that stops the rest of the window; example: `let _dialog = ui.modal_dialog("Save As")?;`.
+    fn modal_dialog(&self, title: &str) -> Option<PopupToken<'_>>;
+    /// A menu at the pointer after `open_popup(id)`; example: `let _menu = ui.popup_menu("##row")?;`.
+    fn popup_menu(&self, id: impl AsRef<str>) -> Option<PopupToken<'_>>;
+    /// The menu of a right-click on the last item; example: `let _menu = ui.item_menu(None)?;`.
+    fn item_menu(&self, id: Option<&str>) -> Option<PopupToken<'_>>;
+    /// The text beside the pointer; example: `ui.tip_text("Finish the sketch")`.
+    fn tip_text(&self, text: impl AsRef<str>);
+    /// A menu row that opens more rows; example: `if let Some(_rows) = ui.sub_menu("Size") { … }`.
+    fn sub_menu(&self, label: impl AsRef<str>) -> Option<MenuToken<'_>>;
+    /// A menu row that can be unavailable; example: `ui.sub_menu_enabled("Save As", has_document)`.
+    fn sub_menu_enabled(&self, label: impl AsRef<str>, enabled: bool) -> Option<MenuToken<'_>>;
     /// Example: `ui.plain_text_wrapped("Save changes to Part1?")`.
     fn plain_text_wrapped(&self, text: impl AsRef<str>);
+    /// Example: `if ui.push_button("OK") { … }`.
+    fn push_button(&self, label: impl AsRef<str>) -> bool;
+    /// A button without frame padding; example: `ui.small_push_button("Clear")`.
+    fn small_push_button(&self, label: impl AsRef<str>) -> bool;
+    /// A button that shows a sign; example: `ui.sign_button("×##clear", "Clear search", [0.; 2])`.
+    fn sign_button(&self, label: impl AsRef<str>, name: &str, size: [f32; 2]) -> bool;
+    /// A sign button without frame padding; example: `ui.small_sign_button("x##close", "Close")`.
+    fn small_sign_button(&self, label: impl AsRef<str>, name: &str) -> bool;
+    /// A small button that stays pressed; example: `ui.small_toggle_button("Pin##area", pinned)`.
+    fn small_toggle_button(&self, label: impl AsRef<str>, on: bool) -> bool;
+    /// Example: `if let Some(_rows) = ui.drop_list("Environment", "Part").open() { … }`.
+    fn drop_list(&self, label: impl AsRef<str>, shown: impl AsRef<str>) -> DropList<'_>;
+    /// Tell the text of the field that was drawn last; example: `ui.tell_field("Name", &name)`.
+    fn tell_field(&self, name: &str, value: &str);
 }
 
 impl AccessibleControls for Ui {
@@ -70,6 +106,7 @@ impl AccessibleControls for Ui {
             selected: None,
             flags: SelectableFlags::empty(),
             size: [0., 0.],
+            role: Role::ListItem,
         }
     }
 
@@ -85,9 +122,177 @@ impl AccessibleControls for Ui {
         record_last_item(self, Role::StaticText, text.as_ref(), true);
     }
 
+    fn muted_text(&self, text: impl AsRef<str>) {
+        self.text_disabled(text.as_ref());
+        record_last_item(self, Role::StaticText, text.as_ref(), true);
+    }
+
+    fn colored_text(&self, color: [f32; 4], text: impl AsRef<str>) {
+        self.text_colored(color, text.as_ref());
+        record_last_item(self, Role::StaticText, text.as_ref(), true);
+    }
+
+    fn modal_dialog(&self, title: &str) -> Option<PopupToken<'_>> {
+        let dialog = self.begin_modal_popup(title)?;
+        record_modal(self, title);
+        Some(dialog)
+    }
+
+    fn popup_menu(&self, id: impl AsRef<str>) -> Option<PopupToken<'_>> {
+        let menu = self.begin_popup(id)?;
+        record_menu(self);
+        Some(menu)
+    }
+
+    fn item_menu(&self, id: Option<&str>) -> Option<PopupToken<'_>> {
+        let menu = match id {
+            Some(id) => self.begin_popup_context_with_label(id),
+            None => self.begin_popup_context_item(),
+        }?;
+        record_menu(self);
+        Some(menu)
+    }
+
+    fn tip_text(&self, text: impl AsRef<str>) {
+        self.tooltip_text(text.as_ref());
+        record_tip(self, text.as_ref());
+    }
+
+    fn sub_menu(&self, label: impl AsRef<str>) -> Option<MenuToken<'_>> {
+        self.sub_menu_enabled(label, true)
+    }
+
+    fn sub_menu_enabled(&self, label: impl AsRef<str>, enabled: bool) -> Option<MenuToken<'_>> {
+        let [x, y] = self.cursor_screen_pos();
+        let width = self.content_region_avail()[0].max(self.calc_text_size(label.as_ref())[0]);
+        let clip = window_draw_clip(self);
+        let menu = self.begin_menu_with_enabled(label.as_ref(), enabled);
+        // The last item of an open menu is its popup, thus the row gives the position.
+        let value = ShownValue {
+            role: Role::ListItem,
+            label: label.as_ref(),
+            value: "",
+            bounds: [x, y, x + width, y + self.text_line_height()],
+            clip,
+        };
+        record_value(self, value, enabled);
+        if menu.is_some() {
+            record_menu(self);
+        }
+        menu
+    }
+
     fn plain_text_wrapped(&self, text: impl AsRef<str>) {
         self.text_wrapped(text.as_ref());
         record_last_item(self, Role::StaticText, text.as_ref(), true);
+    }
+
+    fn push_button(&self, label: impl AsRef<str>) -> bool {
+        let clicked = self.button(label.as_ref());
+        record_last_item(self, Role::Button, label.as_ref(), true);
+        clicked
+    }
+
+    fn small_push_button(&self, label: impl AsRef<str>) -> bool {
+        let clicked = self.small_button(label.as_ref());
+        record_last_item(self, Role::Button, label.as_ref(), true);
+        clicked
+    }
+
+    fn small_toggle_button(&self, label: impl AsRef<str>, on: bool) -> bool {
+        let clicked = self.small_button(label.as_ref());
+        record_last_item_checked(self, Role::Button, label.as_ref(), true, Some(on));
+        clicked
+    }
+
+    fn sign_button(&self, label: impl AsRef<str>, name: &str, size: [f32; 2]) -> bool {
+        let clicked = self.button_with_size(label.as_ref(), size);
+        record_last_item(self, Role::Button, name, true);
+        clicked
+    }
+
+    fn small_sign_button(&self, label: impl AsRef<str>, name: &str) -> bool {
+        let clicked = self.small_button(label.as_ref());
+        record_last_item(self, Role::Button, name, true);
+        clicked
+    }
+
+    fn drop_list(&self, label: impl AsRef<str>, shown: impl AsRef<str>) -> DropList<'_> {
+        DropList {
+            ui: self,
+            label: label.as_ref().to_owned(),
+            name: label.as_ref().to_owned(),
+            shown: shown.as_ref().to_owned(),
+            flags: ComboBoxFlags::empty(),
+            enabled: true,
+        }
+    }
+
+    fn tell_field(&self, name: &str, value: &str) {
+        record_input(self, name, value, true);
+    }
+}
+
+/// A closed list that shows the chosen row, and opens to let a person choose a different one.
+#[must_use]
+pub(crate) struct DropList<'ui> {
+    ui: &'ui Ui,
+    label: String,
+    name: String,
+    shown: String,
+    flags: ComboBoxFlags,
+    enabled: bool,
+}
+
+impl<'ui> DropList<'ui> {
+    /// Tell that a disabled block has the list; the block itself is of the caller.
+    pub(crate) fn enabled(mut self, enabled: bool) -> Self {
+        self.enabled = enabled;
+        self
+    }
+
+    /// The name of a list whose label is hidden, or is a separate text.
+    pub(crate) fn name(mut self, name: impl AsRef<str>) -> Self {
+        self.name = name.as_ref().to_owned();
+        self
+    }
+
+    pub(crate) fn flags(mut self, flags: ComboBoxFlags) -> Self {
+        self.flags = flags;
+        self
+    }
+
+    pub(crate) fn open(self) -> Option<ComboBoxToken<'ui>> {
+        let [x, y] = self.ui.cursor_screen_pos();
+        let (width, height) = (self.ui.calc_item_width(), self.ui.frame_height());
+        let clip = window_draw_clip(self.ui);
+        let list = self
+            .ui
+            .begin_combo_with_flags(&self.label, &self.shown, self.flags);
+        // The last item of an open list is its popup, thus the frame gives the position.
+        let value = ShownValue {
+            role: Role::ListItem,
+            label: &self.name,
+            value: &self.shown,
+            bounds: [x, y, x + width, y + height],
+            clip,
+        };
+        record_value(self.ui, value, self.enabled);
+        list
+    }
+
+    /// Draw one row for each entry of `rows`; true when a person chose a different one.
+    pub(crate) fn choose(self, chosen: &mut usize, rows: &[impl AsRef<str>]) -> bool {
+        let (ui, before) = (self.ui, *chosen);
+        let Some(_list) = self.open() else {
+            return false;
+        };
+        for (index, row) in rows.iter().enumerate() {
+            if ui.choice_row_config(row).selected(index == before).build() {
+                *chosen = index;
+            }
+        }
+        *chosen != before
     }
 }
 
@@ -153,6 +358,7 @@ pub(crate) struct ChoiceRow<'ui> {
     selected: Option<bool>,
     flags: SelectableFlags,
     size: [f32; 2],
+    role: Role,
 }
 
 impl ChoiceRow<'_> {
@@ -177,12 +383,18 @@ impl ChoiceRow<'_> {
         self
     }
 
+    /// The row shows a page, as a tab in a column does.
+    pub(crate) fn tab_role(mut self) -> Self {
+        self.role = Role::Tab;
+        self
+    }
+
     pub(crate) fn build(self) -> bool {
         let row = self.ui.selectable_config(&self.label).flags(self.flags);
         let chosen = self.selected.unwrap_or(false);
         let clicked = row.selected(chosen).size(self.size).build();
         let enabled = !self.flags.contains(SelectableFlags::DISABLED);
-        record_last_item_checked(self.ui, Role::ListItem, &self.label, enabled, self.selected);
+        record_last_item_checked(self.ui, self.role, &self.label, enabled, self.selected);
         clicked
     }
 }

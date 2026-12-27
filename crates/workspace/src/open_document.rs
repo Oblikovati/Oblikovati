@@ -181,7 +181,14 @@ impl OpenDocument {
         }
     }
 
-    pub(crate) fn metadata(&self) -> &DocumentMetadata {
+    /// The type, the author, and the other facts of the document itself.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # let document: oblikovati_workspace::OpenDocument = todo!();
+    /// let sub_type = &document.metadata().sub_type;
+    /// ```
+    pub fn metadata(&self) -> &DocumentMetadata {
         match self {
             Self::Part(s) => s.document().base().metadata(),
             Self::Assembly(s) => s.document().base().metadata(),
@@ -203,6 +210,25 @@ impl OpenDocument {
         }
     }
 
+    /// Give a document that was made now its type, without an undo step.
+    pub(crate) fn declare_sub_type(&mut self, sub_type: &str) {
+        let sub_type = sub_type.to_owned();
+        match self {
+            Self::Part(s) => {
+                s.sync_derived_in_place(|d| d.base_mut().metadata_mut().sub_type = sub_type)
+            }
+            Self::Assembly(s) => {
+                s.sync_derived_in_place(|d| d.base_mut().metadata_mut().sub_type = sub_type)
+            }
+            Self::Drawing(s) => {
+                s.sync_derived_in_place(|d| d.base_mut().metadata_mut().sub_type = sub_type)
+            }
+            Self::Presentation(s) => {
+                s.sync_derived_in_place(|d| d.base_mut().metadata_mut().sub_type = sub_type)
+            }
+        }
+    }
+
     pub(crate) fn set_display_name(&mut self, name: String) {
         delegate_mut!(self, set_display_name, name)
     }
@@ -213,5 +239,13 @@ impl OpenDocument {
 
     pub(crate) fn redo_labels(&self) -> &[HistoryLabel] {
         delegate_ref!(self, redo_labels)
+    }
+
+    pub(crate) fn open_transaction_name(&self) -> Option<&str> {
+        delegate_ref!(self, open_transaction_name)
+    }
+
+    pub(crate) fn next_change(&self) -> u64 {
+        delegate_ref!(self, next_change)
     }
 }

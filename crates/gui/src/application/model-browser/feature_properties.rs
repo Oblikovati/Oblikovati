@@ -152,6 +152,7 @@ impl FeatureProperties {
                 .map(|row| row.name.clone())
                 .collect();
             ui.input_text("Name", &mut editing.name).build();
+            ui.tell_field("Name", &editing.name);
             suppress_group(ui, editing, &parameters);
             adaptive_group(ui, editing);
             appearance_row(ui, editing, browser);
@@ -181,7 +182,7 @@ fn suppress_group(ui: &Ui, editing: &mut Editing, parameters: &[String]) {
     let _muted = ui.begin_disabled(!editing.conditional);
     ui.set_next_item_width(CONTROL_WIDTH);
     let shown = parameters.get(editing.parameter).map_or("", String::as_str);
-    if let Some(_list) = ui.begin_combo("Parameter", shown) {
+    if let Some(_list) = ui.drop_list("Parameter", shown).open() {
         for (index, name) in parameters.iter().enumerate() {
             if list_row(ui, name, index == editing.parameter) {
                 editing.parameter = index;
@@ -189,7 +190,10 @@ fn suppress_group(ui: &Ui, editing: &mut Editing, parameters: &[String]) {
         }
     }
     ui.set_next_item_width(CONTROL_WIDTH);
-    if let Some(_list) = ui.begin_combo("Comparison", COMPARISONS[editing.comparison]) {
+    if let Some(_list) = ui
+        .drop_list("Comparison", COMPARISONS[editing.comparison])
+        .open()
+    {
         for (index, name) in COMPARISONS.iter().enumerate() {
             if list_row(ui, name, index == editing.comparison) {
                 editing.comparison = index;
@@ -198,6 +202,7 @@ fn suppress_group(ui: &Ui, editing: &mut Editing, parameters: &[String]) {
     }
     ui.set_next_item_width(CONTROL_WIDTH);
     ui.input_text("Value##suppress", &mut editing.value).build();
+    ui.tell_field("Value", &editing.value);
 }
 fn adaptive_group(ui: &Ui, editing: &mut Editing) {
     ui.plain_text("Adaptive");
@@ -212,7 +217,7 @@ fn adaptive_group(ui: &Ui, editing: &mut Editing) {
 fn appearance_row(ui: &Ui, editing: &mut Editing, browser: &GuiModelBrowser) {
     ui.set_next_item_width(CONTROL_WIDTH);
     let shown = editing.appearance.as_deref().unwrap_or(AS_BODY);
-    let Some(_list) = ui.begin_combo("Feature Appearance", shown) else {
+    let Some(_list) = ui.drop_list("Feature Appearance", shown).open() else {
         return;
     };
     if list_row(ui, AS_BODY, editing.appearance.is_none()) {

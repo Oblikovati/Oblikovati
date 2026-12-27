@@ -291,11 +291,12 @@ impl SpatialSketch {
         self.set_validated_curves_on_face(ext.curves_on_face)?;
         self.set_validated_included_curves(ext.included_curves)?;
         self.set_validated_intersection_curves(ext.intersection_curves)?;
+        self.set_validated_equation_curves(ext.equation_curves)?;
+        // A projection names a curve of the sketch, thus it comes after its sources.
         self.set_validated_projected_curves(ext.projected_curves)?;
         self.set_validated_projected_from_2d(ext.projected_from_2d)?;
         self.set_validated_planar_point_links(ext.planar_point_links)?;
-        self.set_validated_silhouette_curves(ext.silhouette_curves)?;
-        self.set_validated_equation_curves(ext.equation_curves)
+        self.set_validated_silhouette_curves(ext.silhouette_curves)
     }
 
     /// Move an existing spatial point to a new validated 3D position.

@@ -18,10 +18,7 @@ use cucumber as _;
 use oblikovati_api::{
     json::EmptyObject,
     types::{Point, SKETCH3_D_ENTITY_ARC, SKETCH3_D_ENTITY_LINE, Vector},
-    wire::{
-        BodyInfo, Constraint3DInfo, SearchCommandsArgs, SetCameraArgs, Sketch3DArgs,
-        Sketch3DEntityInfo,
-    },
+    wire::{BodyInfo, Constraint3DInfo, SetCameraArgs, Sketch3DArgs, Sketch3DEntityInfo},
 };
 
 pub(super) fn current_sketch3d(world: &BddWorld) -> i64 {
@@ -159,45 +156,34 @@ pub(super) fn assert_command_active(world: &BddWorld, expected: &str) {
     }
 }
 
-fn search_command_infos(world: &BddWorld, query: &str) -> Vec<oblikovati_api::wire::CommandInfo> {
-    let args = SearchCommandsArgs {
-        query: query.into(),
-    };
-    world
-        .client()
-        .expect("wire client")
-        .ui()
-        .search(&args)
-        .expect("ui.search")
-        .commands
-        .unwrap_or_default()
-}
-
 pub(super) fn search_commands(world: &mut BddWorld, query: &str) {
-    let hits = search_command_infos(world, query);
-    world.shell.last_search_hits = hits.into_iter().map(|c| c.display_name).collect();
+    super::command_search::search(world, query);
 }
 
-pub(super) fn assert_search_hit(world: &BddWorld, query: &str) {
-    let hits = search_command_infos(world, query);
-    assert!(
-        hits.iter().any(|c| c.display_name.contains(query)),
-        "expected {query:?} in command search hits, got {hits:?}"
+/// The points of a line come before a free point that the step made after it.
+pub(super) fn aim_and_click_last_point(world: &mut BddWorld) {
+    let sid = current_sketch3d(world);
+    let points = ids_of_kind(
+        world,
+        sid,
+        oblikovati_api::types::SKETCH3_D_ENTITY_POINT.0.as_ref(),
     );
+    let last = points
+        .len()
+        .checked_sub(1)
+        .expect("a point in the 3D sketch");
+    aim_and_click_nth_entity(world, "point", last);
 }
 
+/// The help below the pointer, which is on the button `query`, in small letters.
 pub(super) fn command_tooltip(world: &BddWorld, query: &str) -> String {
-    let hits = search_command_infos(world, query);
-    let needle = query.to_ascii_lowercase();
-    let hit = hits
-        .iter()
-        .find(|c| c.display_name.to_ascii_lowercase().contains(&needle))
-        .unwrap_or_else(|| panic!("expected {query:?} in command registry"));
-    format!(
-        "{} {} {}",
-        hit.tooltip_title, hit.tooltip, hit.tooltip_expanded
-    )
-    .to_ascii_lowercase()
+    let is_help = |node: &crate::a11y::A11yNode| node.name.contains('\n');
+    let help = crate::wait::wait_for(std::time::Duration::from_secs(3), || {
+        let nodes = world.query_widgets().expect("accessible widgets");
+        nodes.into_iter().find(is_help)
+    });
+    let help = help.unwrap_or_else(|| panic!("help of {query:?}: expected it below the pointer"));
+    help.name.to_ascii_lowercase()
 }
 
 pub(super) fn assert_tooltip_any(world: &BddWorld, query: &str, needles: &[&str]) {
@@ -206,6 +192,13 @@ pub(super) fn assert_tooltip_any(world: &BddWorld, query: &str, needles: &[&str]
         needles.iter().any(|n| tip.contains(n)),
         "expected tooltip for {query:?} to match one of {needles:?}, got {tip:?}"
     );
+}
+
+#[cucumber::then(regex = r#"^the tooltip is titled "(Parallel with [XYZ]+ (?:Axis|Plane))"$"#)]
+fn the_help_has_the_title(world: &mut BddWorld, title: String) {
+    let help = command_tooltip(world, &title);
+    let shown = help.lines().next().unwrap_or_default().to_owned();
+    assert_eq!(shown, title.to_ascii_lowercase(), "title of the help");
 }
 
 pub(super) fn assert_ui_contains(world: &BddWorld, needles: &[&str]) {
@@ -252,6 +245,7 @@ pub(super) fn set_camera_view(world: &mut BddWorld, eye: [f64; 3], target: [f64;
 pub(super) fn aim_and_click_3d_point(world: &mut BddWorld, target: [f64; 3]) {
     let eye = [target[0], target[1], target[2] + 15.0];
     set_camera_view(world, eye, target, "aim-3d-target");
+    super::pick_colour::note(world);
     super::shared_live::click_viewport_offset(world, 0, 0);
 }
 
@@ -280,7 +274,9 @@ fn entity_click_target(ent: &Sketch3DEntityInfo) -> Option<[f64; 3]> {
     let pts = ent.points.as_deref().unwrap_or(&[]);
     let first = pts.first().and_then(Option::as_deref);
     let second = pts.get(1).and_then(Option::as_deref);
+    let third = pts.get(2).and_then(Option::as_deref);
     match (first, second) {
+        (Some(center), Some(start)) if ent.kind == "arc" => middle_of_arc(center, start, third?),
         (Some(a), Some(b)) if ent.kind == "line" => Some([
             (a[0] + b[0]) * 0.5,
             (a[1] + b[1]) * 0.5,
@@ -290,6 +286,15 @@ fn entity_click_target(ent: &Sketch3DEntityInfo) -> Option<[f64; 3]> {
         (Some(p), None) => Some([p[0], p[1], p[2]]),
         _ => None,
     }
+}
+
+/// The place on the arc that is as far from its start as from its end.
+fn middle_of_arc(center: &[f64], start: &[f64], end: &[f64]) -> Option<[f64; 3]> {
+    let side = |axis: usize| (start[axis] + end[axis]) * 0.5 - center[axis];
+    let radius = (0..3).map(|axis| (start[axis] - center[axis]).powi(2));
+    let ratio = radius.sum::<f64>().sqrt() / side(0).hypot(side(1)).hypot(side(2));
+    let place = std::array::from_fn(|axis| center[axis] + ratio * side(axis));
+    ratio.is_finite().then_some(place)
 }
 
 pub(super) fn bodies_list(world: &BddWorld) -> Vec<BodyInfo> {
@@ -362,9 +367,11 @@ mod tests {
         assert_eq!(entity_click_target(&line), Some([1.0, 2.0, 3.0]));
         let arc = entity(
             "arc",
-            vec![vec![0.0; 3], vec![1.0, 1.0, 0.0], vec![2.0, 0.0, 0.0]],
+            // The interface gives the center, the start and the end.
+            vec![vec![0.0; 3], vec![5.0, 0.0, 0.0], vec![3.0, 4.0, 0.0]],
         );
-        assert_eq!(entity_click_target(&arc), Some([1.0, 1.0, 0.0]));
+        let [x, y, _] = entity_click_target(&arc).expect("arc place");
+        assert!((x - 2.0 * 5_f64.sqrt()).abs() < 1e-9 && (y - 5_f64.sqrt()).abs() < 1e-9);
         let point = entity("point", vec![vec![5.0, 6.0, 7.0]]);
         assert_eq!(entity_click_target(&point), Some([5.0, 6.0, 7.0]));
         assert_eq!(entity_click_target(&entity("point", vec![])), None);

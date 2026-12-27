@@ -28,6 +28,11 @@ fn live_inner_bottom_dock_preserves_model_browser_and_document_tabs_across_resto
         pid1,
         "expected fresh PID after process restart"
     );
+    // The window and the layout belong to the program that asked for them. The host does not show
+    // them before that program asks again: nobody gives them content or hears their events (#4411).
+    let left = proc2.client().dockable_windows().list().expect("list");
+    assert_eq!(left.windows.unwrap_or_default(), Vec::new());
+    dock_material_browser_inner_bottom(&proc2);
     verify_inner_bottom_dock_and_rows(&proc2, &doc_dir.path().join("after-restore.png"));
     proc2.shutdown();
 }

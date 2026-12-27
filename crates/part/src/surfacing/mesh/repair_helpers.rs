@@ -9,10 +9,11 @@ use super::{
 use crate::surfacing::primary_surfaces::{
     orthogonal_unit, vec_add, vec_cross, vec_dist, vec_dot, vec_normalize, vec_scale, vec_sub,
 };
-use std::collections::{HashMap, HashSet};
+use oblikovati_foundation::PlanarRegion;
+use std::collections::{BTreeMap, BTreeSet};
 
-pub(crate) fn count_undirected_edges(triangles: &[[usize; 3]]) -> HashMap<(usize, usize), usize> {
-    let mut counts = HashMap::new();
+pub(crate) fn count_undirected_edges(triangles: &[[usize; 3]]) -> BTreeMap<(usize, usize), usize> {
+    let mut counts = BTreeMap::new();
     for &[a, b, c] in triangles {
         for (u, v) in [(a, b), (b, c), (c, a)] {
             *counts.entry(canonical_edge(u, v)).or_insert(0) += 1;
@@ -50,8 +51,8 @@ pub(crate) fn build_vertex_neighbors(n: usize, triangles: &[[usize; 3]]) -> Vec<
 pub(crate) fn trace_boundary_loop(
     start: usize,
     first_next: usize,
-    next_map: &HashMap<usize, Vec<usize>>,
-    visited_edges: &mut HashSet<(usize, usize)>,
+    next_map: &BTreeMap<usize, Vec<usize>>,
+    visited_edges: &mut BTreeSet<(usize, usize)>,
 ) -> Option<Vec<usize>> {
     let mut loop_verts = vec![start];
     let mut curr = first_next;
@@ -73,62 +74,29 @@ pub(crate) fn trace_boundary_loop(
     (loop_verts.len() >= 3).then_some(loop_verts)
 }
 
+/// The triangles that close a loop, on the plane that fits it best. A loop that crosses itself on
+/// that plane has no flat patch.
 pub(crate) fn triangulate_boundary_loop(
     verts: &[[f64; 3]],
     loop_verts: &[usize],
-) -> Vec<[usize; 3]> {
-    if loop_verts.len() == 3 {
-        return vec![[loop_verts[0], loop_verts[1], loop_verts[2]]];
-    }
-    let Some((tx, ty)) = loop_projection_frame(verts, loop_verts) else {
-        return fan_triangulate(loop_verts);
-    };
+) -> Result<Vec<[usize; 3]>, String> {
+    let (tx, ty) = loop_projection_frame(verts, loop_verts).ok_or_else(|| {
+        format!(
+            "hole with {} border edges: expected a loop with an area",
+            loop_verts.len()
+        )
+    })?;
     let origin = verts[loop_verts[0]];
-    let proj: Vec<[f64; 2]> = loop_verts
-        .iter()
-        .map(|&vi| {
-            let d = vec_sub(verts[vi], origin);
-            [vec_dot(d, tx), vec_dot(d, ty)]
-        })
-        .collect();
-    let signed_area2: f64 = (0..proj.len())
-        .map(|i| {
-            let a = proj[i];
-            let b = proj[(i + 1) % proj.len()];
-            a[0] * b[1] - b[0] * a[1]
-        })
-        .sum();
-    let sign = if signed_area2 >= 0.0 { 1.0 } else { -1.0 };
-
-    let mut rem: Vec<usize> = (0..loop_verts.len()).collect();
-    let mut tris = Vec::with_capacity(loop_verts.len() - 2);
-    while rem.len() > 3 {
-        let m = rem.len();
-        let mut clipped = false;
-        for i in 0..m {
-            let (ia, ib, ic) = (rem[(i + m - 1) % m], rem[i], rem[(i + 1) % m]);
-            let (pa, pb, pc) = (proj[ia], proj[ib], proj[ic]);
-            if cross2(pa, pb, pc) * sign <= crate::tolerances::SINGULARITY_TOL {
-                continue;
-            }
-            let any_inside = rem.iter().copied().any(|k| {
-                k != ia && k != ib && k != ic && point_in_tri_2d(proj[k], pa, pb, pc, sign)
-            });
-            if !any_inside {
-                tris.push([loop_verts[ia], loop_verts[ib], loop_verts[ic]]);
-                rem.remove(i);
-                clipped = true;
-                break;
-            }
-        }
-        if !clipped {
-            return fan_triangulate(loop_verts);
-        }
-    }
-    if rem.len() == 3 {
-        tris.push([loop_verts[rem[0]], loop_verts[rem[1]], loop_verts[rem[2]]]);
-    }
-    tris
+    let flat = |vertex: &usize| {
+        let offset = vec_sub(verts[*vertex], origin);
+        [vec_dot(offset, tx), vec_dot(offset, ty)]
+    };
+    let patch = PlanarRegion::new(loop_verts.iter().map(flat).collect(), Vec::new());
+    let triangles = patch.triangles().map_err(|cause| cause.to_string())?;
+    Ok(triangles
+        .into_iter()
+        .map(|triangle| triangle.map(|at| loop_verts[at]))
+        .collect())
 }
 
 fn loop_projection_frame(verts: &[[f64; 3]], loop_verts: &[usize]) -> Option<([f64; 3], [f64; 3])> {
@@ -144,22 +112,6 @@ fn loop_projection_frame(verts: &[[f64; 3]], loop_verts: &[usize]) -> Option<([f
     let tx = orthogonal_unit(unit_n);
     let ty = vec_cross(unit_n, tx);
     Some((tx, ty))
-}
-
-fn fan_triangulate(loop_verts: &[usize]) -> Vec<[usize; 3]> {
-    (1..(loop_verts.len() - 1))
-        .map(|i| [loop_verts[0], loop_verts[i], loop_verts[i + 1]])
-        .collect()
-}
-
-fn cross2(a: [f64; 2], b: [f64; 2], c: [f64; 2]) -> f64 {
-    (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
-}
-
-fn point_in_tri_2d(p: [f64; 2], a: [f64; 2], b: [f64; 2], c: [f64; 2], sign: f64) -> bool {
-    cross2(a, b, p) * sign >= -crate::tolerances::SINGULARITY_TOL
-        && cross2(b, c, p) * sign >= -crate::tolerances::SINGULARITY_TOL
-        && cross2(c, a, p) * sign >= -crate::tolerances::SINGULARITY_TOL
 }
 
 pub(crate) fn find_best_collapsible_edge(
@@ -212,7 +164,7 @@ pub(crate) fn find_best_collapsible_edge(
 
 fn boundary_corner_flags(
     verts: &[[f64; 3]],
-    edge_counts: &HashMap<(usize, usize), usize>,
+    edge_counts: &BTreeMap<(usize, usize), usize>,
 ) -> Vec<bool> {
     let mut b_adj = vec![Vec::new(); verts.len()];
     for (&(u, v), &count) in edge_counts {
@@ -270,7 +222,7 @@ fn collapse_preserves_normals(
 }
 
 pub(crate) fn compact_mesh(verts: &[[f64; 3]], tris: &[Option<[usize; 3]>]) -> TriangleMesh {
-    let mut remap: HashMap<usize, usize> = HashMap::new();
+    let mut remap: BTreeMap<usize, usize> = BTreeMap::new();
     let mut out_verts = Vec::new();
     let mut out_tris = Vec::new();
     for &[a, b, c] in tris.iter().flatten() {

@@ -6,16 +6,14 @@ use super::DesktopRuntime;
 use oblikovati_api::wire::{
     METHOD_SKETCH_ADD_CONSTRAINT, METHOD_SKETCH_ADD_DIMENSION, METHOD_SKETCH_DRIVE_DIMENSION,
 };
-use oblikovati_command_core::PanelValue;
 use oblikovati_foundation::{ApplicationPrompt, PromptFrequency};
 use oblikovati_gui::{
-    GuiConstraintDialogKind, GuiConstraintDialogState, GuiDimensionAction, GuiShellAction,
+    GuiConstraintDialogKind, GuiConstraintDialogState, GuiNoticedDimension, GuiShellAction,
     GuiSketchConstraint,
 };
 use oblikovati_viewport::ViewportCapture;
 use oblikovati_workspace::DocumentFiles;
 
-const SKETCH_DIMENSION: &str = "Sketch.Dimension";
 const RELATION_METHODS: [&str; 3] = [
     METHOD_SKETCH_ADD_CONSTRAINT,
     METHOD_SKETCH_ADD_DIMENSION,
@@ -24,21 +22,48 @@ const RELATION_METHODS: [&str; 3] = [
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn try_prompt_modal_shell_action(&mut self, action: &GuiShellAction) -> bool {
+        if self.try_spatial_mark_action(action) {
+            return true;
+        }
         if let GuiShellAction::SetPromptFrequency { prompt, frequency } = action {
             self.apply_prompt_frequency_action(*prompt, *frequency);
             return true;
         }
         match action {
             GuiShellAction::SectionView(sv) => self.apply_section_view_shell_action(sv),
-            GuiShellAction::DismissConstraintDialog => self.frame.constraint_dialog = None,
+            GuiShellAction::DismissConstraintDialog => drop(self.dismiss_constraint_dialog()),
+            GuiShellAction::AnswerSuppression(accepted) => self.answer_suppression(*accepted),
+            GuiShellAction::CloseSheetNotice => self.frame.sheet_notice = None,
+            GuiShellAction::StyleEditor(it) => self.style_editor_action(it),
+            GuiShellAction::Table(it) => self.table_action(it),
+            GuiShellAction::CloseComponentProperties => self.frame.component_properties = None,
+            GuiShellAction::Appearance(it) => self.appearance_action(it),
+            GuiShellAction::Relationship(it) => self.relationship_action(it),
+            GuiShellAction::Motion(it) => self.motion_action(it),
+            GuiShellAction::Analysis(it) => self.analysis_action(*it),
+            GuiShellAction::Bill(it) => self.bill_action(it),
+            GuiShellAction::Pattern(it) => self.pattern_action(it),
+            GuiShellAction::CopyComponents(it) => self.copy_action(it),
+            GuiShellAction::SimplifyAssembly(it) => self.simplify_action(it),
+            GuiShellAction::Placement(it) => self.placement_action(it),
+            GuiShellAction::ComponentCreation(it) => self.component_creation_action(it),
             GuiShellAction::SketchMove(mv) => self.apply_sketch_move_shell_action(*mv),
             GuiShellAction::ConstrainSketch(c) => {
                 self.start_sketch_relation(constraint_command(*c))
             }
-            GuiShellAction::Dimension(d) => self.apply_gui_dimension_action(d),
             _ => return false,
         }
         true
+    }
+
+    /// The user read the cause in the notice, thus the status bar does not keep it. False when no
+    /// notice is open.
+    pub(super) fn dismiss_constraint_dialog(&mut self) -> bool {
+        let closed = self.frame.constraint_dialog.take().is_some();
+        if closed {
+            self.status_message = "Ready".into();
+        }
+        closed
     }
 
     pub(super) fn clear_sketch_operation_prompts(&mut self) {
@@ -89,39 +114,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame.prompt_preferences = self.frame.prompt_preferences.with(kind, frequency);
     }
 
-    fn apply_gui_dimension_action(&mut self, action: &GuiDimensionAction) {
-        match action {
-            GuiDimensionAction::Start | GuiDimensionAction::OpenProperties => {
-                self.start_sketch_relation(SKETCH_DIMENSION);
-            }
-            GuiDimensionAction::Apply {
-                expression, driven, ..
-            } => self.apply_gui_dimension_value(expression, *driven),
-            other => self.status_message = super::shell_actions::unavailable(other),
-        }
-    }
-
     /// Start a constraint tool. Each start can show its notice one time.
-    fn start_sketch_relation(&mut self, command: &str) {
+    pub(super) fn start_sketch_relation(&mut self, command: &str) {
         self.reset_constraint_once_prompts();
         self.run_command_or_status(command);
-    }
-
-    fn apply_gui_dimension_value(&mut self, expression: &str, driven: bool) {
-        if self.active_sketch_tool().as_deref() != Some(SKETCH_DIMENSION) {
-            self.status_message = format!(
-                "dimension value {expression:?}: expected an active Dimension tool with a selection"
-            );
-            return;
-        }
-        let values = [
-            ("value", PanelValue::Expression(expression.to_owned())),
-            ("driven", PanelValue::Toggle(driven)),
-        ];
-        for (field, value) in values {
-            self.workspace.edit_active_tool_field(field, value);
-        }
-        self.finish_sketch_tool(false);
     }
 
     /// Call the host, and show the notice when it refuses a constraint or a dimension.
@@ -145,7 +141,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             Some(GuiConstraintDialogKind::OverConstrained)
                 if self.workspace.has_refused_dimension() =>
             {
-                GuiConstraintDialogKind::OverConstrainedDimension
+                GuiConstraintDialogKind::OverConstrainedDimension(noticed_dimension(message))
+            }
+            Some(GuiConstraintDialogKind::AlreadyExists)
+                if message.contains("sketch dimension") =>
+            {
+                GuiConstraintDialogKind::DimensionExists(noticed_dimension(message))
             }
             Some(kind) => kind,
             None => return,
@@ -172,7 +173,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.should_suppress_prompt(ApplicationPrompt::OverConstrainedSketch)
             }
             GuiConstraintDialogKind::FixedOrReference
-            | GuiConstraintDialogKind::OverConstrainedDimension
+            | GuiConstraintDialogKind::OverConstrainedDimension(_)
+            | GuiConstraintDialogKind::DimensionExists(_)
+            | GuiConstraintDialogKind::DimensionStaysDriven
             | GuiConstraintDialogKind::FailedToCreate => false,
         };
         if !suppressed {
@@ -279,7 +282,36 @@ fn constraint_command(constraint: GuiSketchConstraint) -> &'static str {
     }
 }
 
-fn constraint_dialog_kind_for_error(message: &str) -> Option<GuiConstraintDialogKind> {
+/// The constraint whose mark the cursor shows; only these two tools have a mark.
+pub(super) fn constraint_at_cursor(command: &str) -> Option<GuiSketchConstraint> {
+    match command {
+        "Sketch.Horizontal" => Some(GuiSketchConstraint::Horizontal),
+        "Sketch.Vertical" => Some(GuiSketchConstraint::Vertical),
+        _ => None,
+    }
+}
+
+/// The refusal names the wire kind of the dimension, for example `sketch dimension "radius"`.
+fn noticed_dimension(refusal: &str) -> GuiNoticedDimension {
+    let kind = refusal
+        .split("sketch dimension \"")
+        .nth(1)
+        .unwrap_or_default();
+    match kind
+        .split('"')
+        .next()
+        .unwrap_or_default()
+        .to_ascii_lowercase()
+    {
+        kind if kind.contains("radius") => GuiNoticedDimension::Radial,
+        kind if kind.contains("diameter") => GuiNoticedDimension::Diameter,
+        kind if kind == "arclength" => GuiNoticedDimension::ArcLength,
+        kind if kind.contains("angle") => GuiNoticedDimension::Angular,
+        _ => GuiNoticedDimension::Linear,
+    }
+}
+
+pub(super) fn constraint_dialog_kind_for_error(message: &str) -> Option<GuiConstraintDialogKind> {
     let lower = message.to_ascii_lowercase();
     if lower.contains("already exists")
         || (lower.contains("duplicate") && lower.contains("constraint"))

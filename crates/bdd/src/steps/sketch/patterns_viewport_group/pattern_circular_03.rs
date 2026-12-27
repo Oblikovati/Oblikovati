@@ -2,12 +2,13 @@
 //! Black-box Cucumber steps for 2D Sketch Circular Pattern (part 3) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the unbounded and bounded line appearances are restored in turn")]
-fn unbounded_and_bounded_restored(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn unbounded_and_bounded_restored(_world: &mut BddWorld) {
+    expect::not_implemented("the unbounded and bounded line appearances are restored in turn");
 }
 
 #[given(
@@ -54,13 +55,15 @@ fn retain_assoc_fitted_and_reverse(world: &mut BddWorld) {
 }
 
 #[then("three additional construction-style circles and a 180-degree annotation appear")]
-fn three_construction_circles_and_annotation(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn three_construction_circles_and_annotation(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "three additional construction-style circles and a 180-degree annotation appear",
+    );
 }
 
 #[then("the browser contains a circular pattern entry")]
-fn browser_has_circular_pattern(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn browser_has_circular_pattern(_world: &mut BddWorld) {
+    expect::not_implemented("the browser contains a circular pattern entry");
 }
 
 #[when("the user select the sketch origin as Axis center")]
@@ -69,8 +72,10 @@ fn select_origin_as_axis(world: &mut BddWorld) {
 }
 
 #[then("count 6, angle 360 degrees and OK become available with distributed previews")]
-fn count_6_angle_360_ok_available(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn count_6_angle_360_ok_available(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "count 6, angle 360 degrees and OK become available with distributed previews",
+    );
 }
 
 #[when("the user replace count with zero")]
@@ -79,13 +84,16 @@ fn replace_count_with_zero(world: &mut BddWorld) {
 }
 
 #[then("the count is red and additional previews disappear")]
-fn count_red_previews_gone(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn count_red_previews_gone(_world: &mut BddWorld) {
+    expect::not_implemented("the count is red and additional previews disappear");
 }
 
 #[then("a modal reports The expression evaluates out of the expected range")]
 fn modal_reports_out_of_range(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_shown(
+        world,
+        &["The expression evaluates out of the expected range"],
+    );
 }
 
 #[when("the user dismiss it and enter 4 in the selected count field")]
@@ -94,8 +102,8 @@ fn dismiss_and_enter_4(world: &mut BddWorld) {
 }
 
 #[then("a valid preview returns without reselecting the seed or center")]
-fn valid_preview_returns_without_reselecting(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn valid_preview_returns_without_reselecting(_world: &mut BddWorld) {
+    expect::not_implemented("a valid preview returns without reselecting the seed or center");
 }
 
 #[given(
@@ -116,8 +124,8 @@ fn choose_edit_pattern(world: &mut BddWorld) {
 }
 
 #[then("its retained count and angle are displayed")]
-fn retained_count_and_angle_displayed(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn retained_count_and_angle_displayed(_world: &mut BddWorld) {
+    expect::not_implemented("its retained count and angle are displayed");
 }
 
 #[when("the user reverse its direction and click Cancel")]
@@ -126,11 +134,11 @@ fn reverse_and_cancel(world: &mut BddWorld) {
 }
 
 #[then("its committed direction and four-circle distribution are restored")]
-fn committed_direction_restored(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn committed_direction_restored(_world: &mut BddWorld) {
+    expect::not_implemented("its committed direction and four-circle distribution are restored");
 }
 
 #[then("its browser entry remains")]
-fn browser_entry_remains(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn browser_entry_remains(_world: &mut BddWorld) {
+    expect::not_implemented("its browser entry remains");
 }

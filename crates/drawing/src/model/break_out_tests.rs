@@ -44,6 +44,8 @@ fn add_edit_and_remove_break_out_round_trips() {
                 depth_mode: DrawingBreakOutDepthMode::ThroughPart,
                 depth_mm: 0.0,
                 depth_point_mm: None,
+                depth_view: None,
+                depth_sketch: None,
                 target_part: Some("VIEW1".into()),
                 section_all_parts: false,
                 components_within_section_cut: false,
@@ -52,18 +54,13 @@ fn add_edit_and_remove_break_out_round_trips() {
         .unwrap();
     assert_eq!(name, "Break Out1");
     assert_eq!(doc.sheets()[0].views[0].break_outs.len(), 1);
-    doc.edit_view_break_out(
-        0,
-        "VIEW1",
-        &name,
-        DrawingBreakOutEdit {
-            depth_mode: Some(DrawingBreakOutDepthMode::FromPoint),
-            depth_mm: Some(5.0),
-            depth_point_mm: Some(Some([2.0, 3.0])),
-            ..Default::default()
-        },
-    )
-    .unwrap();
+    let changed = DrawingBreakOutSpec {
+        depth_mode: DrawingBreakOutDepthMode::FromPoint,
+        depth_mm: 5.0,
+        depth_point_mm: Some([2.0, 3.0]),
+        ..doc.sheets()[0].views[0].break_outs[0].clone()
+    };
+    doc.replace_view_break_out(0, "VIEW1", changed).unwrap();
     let edited = &doc.sheets()[0].views[0].break_outs[0];
     assert_eq!(edited.depth_mode, DrawingBreakOutDepthMode::FromPoint);
     assert_eq!(edited.depth_mm, 5.0);

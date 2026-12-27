@@ -1,179 +1,184 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Edit, scale, reorientation, label, format-text, and context-menu steps for `base-view.feature`.
+//! The change of a placed base view: its style, its scale, and its orientation.
 
-use super::{
-    add_base_view_wire, add_projected_below_wire, find_base_view, find_projected_views,
-    open_base_view_dialog_with_source, open_base_view_for_edit, set_view_label_visible_wire,
-};
+use super::{assert_child_row, base, child, edit_base, model_path};
 use crate::{
-    steps::drawing::{
-        canvas_coords::try_dismiss_node_with_escape,
-        drawing_view_shared::view_center_screen,
-        helpers::{
-            assert_widget_absent, capture_drawing_frame, click_widget_live, list_views,
-            refresh_drawing_state, wait_for_widget,
+    steps::{
+        drawing::{
+            frame_probe::assert_filled,
+            helpers::click_dialog_button_live,
+            panel_fields::{choose_option, enter_text},
+            view_ui::{
+                PREVIEW, VIEW_PANEL, cancel_view_panel, click_button_of, confirm_view_panel,
+                place_base_view, start_base_view_of, view_on_screen, wait_for_marks,
+            },
         },
+        expect,
     },
+    wait::wait_for,
     world::BddWorld,
 };
 use cucumber::{given, then, when};
+use std::time::Duration;
+
+const FAR_SCALE: &str = "1:100";
+/// The change from 1:100 to 1:4.
+const GROWTH: f64 = 25.0;
+const PREVIEW_TIME: Duration = Duration::from_secs(4);
 
 #[given(
     "the user places a Front base view and an aligned projected view below it, then confirms both"
 )]
-fn place_base_and_projected_and_confirm(world: &mut BddWorld) {
-    super::dismiss_stale_base_modals(world);
-    let base = add_base_view_wire(world, "VIEW:1", "front", "hiddenLine", 1.0, 120.0, 120.0);
-    add_projected_below_wire(world, &base);
+fn place_base_and_projected(world: &mut BddWorld) {
+    place_base_view(world, "1:1", true);
 }
 
 #[given("a base view with a projected child is placed on a sheet")]
 #[given("a front base view has a projected child")]
 fn verify_base_with_projected_child(world: &mut BddWorld) {
-    if list_views(world).len() < 2 {
-        place_base_and_projected_and_confirm(world);
-    }
-    let _ = find_base_view(world);
-    assert!(!find_projected_views(world).is_empty());
+    assert_eq!(base(world).orientation, "front");
+    assert_eq!(child(world).base_view, base(world).name);
 }
 
 #[when("I double-click the base view")]
 fn double_click_base_view(world: &mut BddWorld) {
-    open_base_view_for_edit(world);
+    edit_base(world);
 }
 
 #[then("the Drawing View form reopens with its source, identifier and scale")]
-fn verify_form_reopened_with_details(world: &mut BddWorld) {
-    super::steps::verify_form_shows_source(world);
-    super::steps::verify_form_identifier_and_scale(world);
+fn verify_form_reopened(world: &mut BddWorld) {
+    let base = base(world);
+    expect::panel_open(world, &[VIEW_PANEL], true);
+    expect::field_value(world, "File", &model_path(world));
+    expect::field_value(world, "View Identifier", &base.name);
+    expect::field_value(world, "Scale", "1:1");
 }
 
 #[then("the source file control is disabled")]
 fn verify_source_file_disabled(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Drawing View");
-    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(world, "File", false);
+    expect::field_enabled(world, "File", false);
 }
 
 #[when("I select the shaded view style and confirm")]
 fn select_shaded_style_and_confirm(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Shaded");
-    let _ = click_widget_live(world, "OK");
-    assert_widget_absent(world, "Drawing View");
-    refresh_drawing_state(world);
+    choose_option(world, "Style", "Shaded");
+    confirm_view_panel(world);
 }
 
 #[then("the base and projected views are displayed shaded")]
 fn verify_views_shaded(world: &mut BddWorld) {
-    let base = find_base_view(world);
-    assert!(
-        base.style.eq_ignore_ascii_case("shaded"),
-        "expected shaded base view, got {:?}",
-        base.style
-    );
-    let projected = find_projected_views(world);
-    assert!(!projected.is_empty());
-    assert!(projected.iter().all(|v| {
-        v.style.eq_ignore_ascii_case("shaded") || v.style.eq_ignore_ascii_case("fromBase")
-    }));
+    for view in [base(world), child(world)] {
+        let place = view_on_screen(world, &view.name);
+        assert_filled(world, &view.name, place);
+    }
 }
 
 #[given(
     "the user sets scale to 1:100, places a Front base view and an aligned projected view below it, and confirms both"
 )]
-fn set_scale_1_100_place_both_and_confirm(world: &mut BddWorld) {
-    super::dismiss_stale_base_modals(world);
-    let base = add_base_view_wire(world, "VIEW:1", "front", "hiddenLine", 0.01, 120.0, 120.0);
-    add_projected_below_wire(world, &base);
+fn place_both_at_1_100(world: &mut BddWorld) {
+    place_base_view(world, FAR_SCALE, true);
 }
 
 #[given(
     "the user starts Base View, selects that model, sets scale to 1:100, and places a Front base view and an aligned projected view"
 )]
-fn start_select_1_100_place_both(world: &mut BddWorld) {
-    open_base_view_dialog_with_source(world);
-    try_dismiss_node_with_escape(world, "dialog", "Drawing View");
-    set_scale_1_100_place_both_and_confirm(world);
+fn start_and_place_both_at_1_100(world: &mut BddWorld) {
+    let model = model_path(world);
+    start_base_view_of(world, &model);
+    place_base_view(world, FAR_SCALE, true);
 }
 
 #[given("a base view at scale 1 to 100 has a projected child")]
 fn verify_base_at_1_100(world: &mut BddWorld) {
-    if list_views(world).len() < 2 {
-        set_scale_1_100_place_both_and_confirm(world);
-    }
-    let base = find_base_view(world);
-    assert!((base.scale - 0.01).abs() < 1e-6, "expected 1:100 scale");
+    assert_far_scale(world);
+    assert_eq!(child(world).base_view, base(world).name);
+}
+
+fn assert_far_scale(world: &BddWorld) {
+    // tol:test — the scale comes from a division of decimal numbers.
+    let scale = base(world).scale;
+    assert!((scale - 0.01).abs() < 1e-9, "scale {scale}: expected 0.01");
 }
 
 #[when("I edit the base view and select scale 1 to 4")]
 fn edit_base_view_select_1_4(world: &mut BddWorld) {
-    open_base_view_for_edit(world);
-    let _ = click_widget_live(world, "Scale");
-    let _ = click_widget_live(world, "1:4");
+    edit_base(world);
+    enter_text(world, "Scale", "1:4");
 }
 
 #[then("the base view preview becomes larger")]
 fn verify_preview_larger(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Drawing View");
-    capture_drawing_frame(world, "drawing-base-view-scale-1-4-preview");
+    // The drawing keeps the small view until OK.
+    let small = f64::from(view_on_screen(world, &base(world).name)[2].max(1));
+    let mut width = 0.0;
+    let grown = wait_for(PREVIEW_TIME, || {
+        width = f64::from(wait_for_marks(world, PREVIEW, 1)[0][2]);
+        (width > 0.5 * GROWTH * small).then_some(())
+    });
+    assert!(
+        grown.is_some(),
+        "width {width}: expected near {GROWTH} x {small}"
+    );
 }
 
 #[then("the template title-block scale displays 1 to 4")]
 fn verify_title_block_1_4(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Drawing View");
-    capture_drawing_frame(world, "drawing-base-view-title-block-1-4");
+    expect::text_shown(world, &["Scale 1:4 Sheet"]);
 }
 
 #[when("I cancel the edit")]
 fn cancel_edit(world: &mut BddWorld) {
-    super::click_last_widget(world, "Cancel");
-    assert_widget_absent(world, "Drawing View");
-    refresh_drawing_state(world);
+    cancel_view_panel(world);
 }
 
 #[then("the base view returns to its previous size")]
 fn verify_base_returns_to_previous_size(world: &mut BddWorld) {
-    let base = find_base_view(world);
-    assert!((base.scale - 0.01).abs() < 1e-6, "expected restored 1:100");
+    wait_for_marks(world, PREVIEW, 0);
+    assert_far_scale(world);
 }
 
 #[then("the title-block scale returns to 1 to 100")]
 fn verify_title_block_1_100(world: &mut BddWorld) {
-    let base = find_base_view(world);
-    assert!((base.scale - 0.01).abs() < 1e-6, "expected 1:100 scale");
+    expect::text_shown(world, &["Scale 1:100 Sheet"]);
 }
 
 #[then("the projected child remains attached to the base view")]
 fn verify_projected_remains_attached(world: &mut BddWorld) {
-    super::steps::verify_browser_nested_projected_view(world);
+    assert_child_row(world);
 }
 
 #[when("I edit the base view and select Top on the orientation control")]
 fn edit_base_view_select_top(world: &mut BddWorld) {
-    open_base_view_for_edit(world);
-    let orient = click_widget_live(world, "Orientation");
-    std::thread::sleep(std::time::Duration::from_millis(120));
-    let b = orient.bounds.expect("Orientation combo bounds");
-    let top_item = [b[0].saturating_add(40), b[1].saturating_add(b[3] + 38)];
-    world
-        .click_at(top_item)
-        .unwrap_or_else(|e| panic!("select Top orientation at {top_item:?}: {e}"));
+    edit_base(world);
+    wait_for_marks(world, PREVIEW, 1);
+    choose_option(world, "Orientation", "Top");
 }
 
 #[then("the base view preview changes to the top projection")]
 fn verify_preview_top_projection(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Drawing View");
-    capture_drawing_frame(world, "drawing-base-view-top-preview");
+    let front = view_on_screen(world, &base(world).name);
+    let changed = wait_for(PREVIEW_TIME, || {
+        let top = wait_for_marks(world, PREVIEW, 1)[0];
+        (top[2..] != front[2..]).then_some(top)
+    });
+    assert!(
+        changed.is_some(),
+        "preview: expected a size other than {front:?}"
+    );
+    assert_eq!(base(world).orientation, "front", "no change before OK");
 }
 
 #[when("I confirm the edit")]
 fn confirm_edit(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "OK");
-    refresh_drawing_state(world);
+    click_dialog_button_live(world, "OK");
 }
 
 #[then("a warning identifies the projected child as a dependent view to update")]
 fn verify_dependent_warning(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Dependent Views");
+    expect::panel_open(world, &["Dependent Views"], true);
+    expect::text_shown(world, &[&child(world).name]);
+    assert_eq!(base(world).orientation, "front", "the software waits");
 }
 
 #[when("I acknowledge the warning")]
@@ -182,137 +187,15 @@ fn acknowledge_dependent_warning(world: &mut BddWorld) {
     if !crate::steps::assembly::shared_dialog::active_document_is_drawing(world) {
         return crate::steps::assembly::shared_dialog::acknowledge_assembly_notice(world);
     }
-    super::click_last_widget(world, "OK");
-    assert_widget_absent(world, "Dependent Views");
-    assert_widget_absent(world, "Drawing View");
-    refresh_drawing_state(world);
+    click_button_of(world, "Dependent Views", "OK");
+    expect::panel_open(world, &["Dependent Views", VIEW_PANEL], false);
 }
 
 #[then("the base view and its projected child are updated")]
 fn verify_reoriented_base_and_child(world: &mut BddWorld) {
-    assert_widget_absent(world, "Dependent Views");
-    let base = find_base_view(world);
-    assert!(base.orientation.eq_ignore_ascii_case("top"));
-    assert!(!find_projected_views(world).is_empty());
-}
-
-#[given("the user places a Front base view on the sheet and confirms it")]
-fn place_front_base_and_confirm(world: &mut BddWorld) {
-    super::dismiss_stale_base_modals(world);
-    let base = add_base_view_wire(world, "VIEW:1", "front", "hiddenLine", 1.0, 120.0, 120.0);
-    set_view_label_visible_wire(world, &base, false);
-}
-
-#[given("the user leaves the base-view label hidden")]
-#[given("a base view has no visible label")]
-fn verify_base_label_hidden(world: &mut BddWorld) {
-    let base = find_base_view(world);
-    assert!(!base.show_label, "expected base view label hidden");
-}
-
-#[when("I edit the base view and enable its label using the visibility control")]
-fn edit_base_enable_label(world: &mut BddWorld) {
-    open_base_view_for_edit(world);
-    let _ = click_widget_live(world, "Toggle Label Visibility");
-}
-
-#[then("the label below the base view shows its identifier and scale")]
-fn verify_visible_base_label(world: &mut BddWorld) {
-    let base = find_base_view(world);
-    assert!(base.show_label, "expected visible base view label");
-    assert!(!base.name.is_empty());
-}
-
-#[given("the user edits the base view, enables its label and confirms the change")]
-fn edit_enable_label_and_confirm(world: &mut BddWorld) {
-    let base = find_base_view(world);
-    set_view_label_visible_wire(world, &base.name, true);
-}
-
-#[given("a base view has a visible label")]
-fn verify_has_visible_label(world: &mut BddWorld) {
-    verify_visible_base_label(world);
-}
-
-#[when("I edit the base view and open its label formatting control")]
-fn edit_base_open_format_text(world: &mut BddWorld) {
-    open_base_view_for_edit(world);
-    let _ = click_widget_live(world, "Edit View Label");
-    let _ = wait_for_widget(world, "Format Text");
-}
-
-#[then("the Format Text dialog shows view identifier and scale placeholders")]
-fn verify_format_text_placeholders(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Format Text");
-    let _ = wait_for_widget(world, "Format Text Body");
-}
-
-#[then("it offers text formatting and property controls")]
-fn verify_format_text_controls(world: &mut BddWorld) {
-    for label in [
-        "Font",
-        "Size",
-        "Bold",
-        "Italic",
-        "Property",
-        "Add Parameter",
-    ] {
-        let _ = wait_for_widget(world, label);
-    }
-}
-
-#[when("I cancel the Format Text dialog")]
-fn cancel_format_text(world: &mut BddWorld) {
-    super::click_last_widget(world, "Cancel");
-    assert_widget_absent(world, "Format Text");
-}
-
-#[then("I return to the Drawing View form")]
-fn verify_returned_to_drawing_view(world: &mut BddWorld) {
-    assert_widget_absent(world, "Format Text");
-    let _ = wait_for_widget(world, "Drawing View");
-}
-
-#[given("a base view is placed on a drawing sheet")]
-fn verify_single_base_placed(world: &mut BddWorld) {
-    if list_views(world).is_empty() {
-        place_front_base_and_confirm(world);
-    }
-    let _ = find_base_view(world);
-}
-
-#[when("I secondary-click the base view")]
-fn secondary_click_base_view(world: &mut BddWorld) {
-    let base = find_base_view(world);
-    world.drawing.selected_view = Some(base.name.clone());
-    let pt = view_center_screen(world, &base);
-    world
-        .right_click_at(pt)
-        .unwrap_or_else(|e| panic!("right-click base view {} at {pt:?}: {e}", base.name));
-}
-
-#[then("its browser entry is selected")]
-fn verify_browser_entry_selected(world: &mut BddWorld) {
-    let base = find_base_view(world);
-    let _ = wait_for_widget(world, &base.name);
-}
-
-#[then("a marking menu offers projected, section, detail, auxiliary and edit view commands")]
-fn verify_marking_menu_commands(world: &mut BddWorld) {
-    for label in [
-        "Projected View",
-        "Section View",
-        "Detail View",
-        "Auxiliary View",
-        "Edit View",
-    ] {
-        let _ = wait_for_widget(world, label);
-    }
-}
-
-#[then("a context menu offers alignment, rotation and view label commands")]
-fn verify_context_menu_commands(world: &mut BddWorld) {
-    for label in ["Alignment", "Rotate", "Show View Label", "Edit View Label"] {
-        let _ = wait_for_widget(world, label);
-    }
+    let (base, child) = (base(world), child(world));
+    assert_eq!(base.orientation, "top");
+    // Below a top view is a side of the model, not its top and not its bottom.
+    let side = child.orientation.as_str();
+    assert!(["front", "back"].contains(&side), "child: {side:?}");
 }

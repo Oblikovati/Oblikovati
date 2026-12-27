@@ -98,6 +98,7 @@ pub(super) fn runtime_with_gui_policy(
     (
         ViewportRuntime {
             state: Rc::new(RuntimeState {
+                edge_layers: Default::default(),
                 driver,
                 #[cfg(target_os = "linux")]
                 linux: None,

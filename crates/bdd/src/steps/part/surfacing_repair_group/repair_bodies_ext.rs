@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Solid-Model / Part `repair-bodies` Cucumber step bindings (part 2) (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::{assert_body_count_at_least, select_refs},
@@ -14,8 +15,8 @@ use crate::{
 use cucumber::{given, then, when};
 
 #[then("a direction arrow appears and Apply becomes enabled")]
-fn direction_arrow_and_apply_enabled(world: &mut BddWorld) {
-    assert_widget_visible(world, "Apply");
+fn direction_arrow_and_apply_enabled(_world: &mut BddWorld) {
+    expect::not_implemented("a direction arrow appears and Apply becomes enabled");
 }
 
 #[when("the user chooses the second selection-mode icon")]

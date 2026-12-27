@@ -3,8 +3,8 @@
 
 mod panel;
 mod wire_add;
-use crate::feature::chamfer_options::ChamferMode;
-use crate::features::panel_values::{choice_value, edge_values, length_value};
+use crate::feature::chamfer_options::{ChamferMode, ChamferPartialSpec};
+use crate::features::panel_values::{choice_value, edge_values, face_values, length_value};
 pub(crate) use wire_add::wire_add;
 
 use crate::{
@@ -14,6 +14,7 @@ use crate::{
         chamfer::ChamferDefinition, part::PartFeatureDefinition, work_geometry::DatumLength,
     },
     features::{
+        field::{EDGE_SELECT_MODES, choice, quantity, size, toggle},
         spec::{
             FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
             expr_val, panel_map,
@@ -28,16 +29,19 @@ use oblikovati_api::{
         METHOD_FEATURES_GET,
     },
 };
-use oblikovati_command_core::{SelectorKind, WireEndpoint};
+use oblikovati_command_core::{PanelValue, SelectorKind, WireEndpoint};
 use oblikovati_foundation::{Dimension, DomainError};
 use oblikovati_parameters::ParameterSheet;
-pub(crate) use panel::panel_request;
+pub(crate) use panel::{driven_note, panel_request};
 
 const WIRE: &[WireEndpoint] = &[
     WireEndpoint::host_command(METHOD_FEATURES_ADD, "Add a Chamfer feature"),
     WireEndpoint::host_command(METHOD_FEATURES_EDIT, "Edit a Chamfer feature"),
     WireEndpoint::host_query(METHOD_FEATURES_GET, "Inspect a Chamfer feature"),
 ];
+
+/// The length of the one selected edge, or zero. The panel does not show this field.
+pub(crate) const EDGE_LENGTH: &str = "edge_length";
 
 const FIELDS: &[FieldBlueprint] = &[
     FieldBlueprint::Selector {
@@ -60,11 +64,24 @@ const FIELDS: &[FieldBlueprint] = &[
         default_selected: "EqualDistance",
         radio: false,
     },
+    // The face that has the first distance; a chamfer with two sizes must know it.
+    FieldBlueprint::Selector {
+        id: "reference_face",
+        label: "Reference Face",
+        kind: SelectorKind::Face,
+        min_count: 0,
+        max_count: Some(1),
+    },
     FieldBlueprint::Quantity {
         id: "distance2",
         label: "Second Distance",
         dimension: Dimension::Length,
         default_expr: "2 mm",
+    },
+    FieldBlueprint::Button {
+        id: "swap",
+        label: "Swap Distances",
+        press: panel::swap_distances,
     },
     FieldBlueprint::Quantity {
         id: "angle",
@@ -72,6 +89,30 @@ const FIELDS: &[FieldBlueprint] = &[
         dimension: Dimension::Angle,
         default_expr: "45 deg",
     },
+    toggle("partial", "Partial", false),
+    quantity(
+        "partial_start",
+        "Distance to Start",
+        Dimension::Length,
+        "0 mm",
+    ),
+    size(
+        "partial_length",
+        "Partial Length",
+        Dimension::Length,
+        "10 mm",
+    ),
+    quantity("partial_end", "Distance to End", Dimension::Length, "0 mm"),
+    choice(
+        "partial_driven",
+        "Set Driven Dimension",
+        &["To Start", "Chamfer", "To End"],
+        "To End",
+    ),
+    // The workspace measures the selected edge, because the panel cannot see the model.
+    quantity(EDGE_LENGTH, "Edge Length", Dimension::Length, "0 mm"),
+    choice("select", "Selection Mode", EDGE_SELECT_MODES, "Edge"),
+    toggle("chain", "Automatic Edge Chain", true),
 ];
 
 const SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
@@ -119,12 +160,35 @@ fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanel
         ChamferMode::DistanceAndAngle => "DistanceAndAngle",
     };
     let second = r.options.distance2.as_ref().unwrap_or(&r.distance);
-    panel_map([
+    let face = face_values(r.options.reference_face.as_slice());
+    let mut values = panel_map([
+        ("chain", PanelValue::Toggle(r.options.automatic_edge_chain)),
         ("edges", edge_values(&r.edges)),
         ("distance", length_value(&r.distance, doc)),
         ("mode", choice_value(mode)),
+        ("reference_face", face),
         ("distance2", length_value(second, doc)),
         ("angle", expr_val(r.options.angle_deg, "deg")),
+    ]);
+    values.extend(partial_values(r.options.partial.as_ref()));
+    values
+}
+
+fn partial_values(partial: Option<&ChamferPartialSpec>) -> InitialPanelValues {
+    let [start, length, end, edge] = partial.map_or([0.0, 1.0, 0.0, 0.0], |span| {
+        [
+            span.to_start_cm,
+            span.chamfer_length_cm,
+            span.to_end_cm,
+            span.edge_length_cm,
+        ]
+    });
+    panel_map([
+        ("partial", PanelValue::Toggle(partial.is_some())),
+        ("partial_start", expr_val(start, "cm")),
+        ("partial_length", expr_val(length, "cm")),
+        ("partial_end", expr_val(end, "cm")),
+        (EDGE_LENGTH, expr_val(edge, "cm")),
     ])
 }
 

@@ -43,13 +43,16 @@ fn check_workspace_pins_accepts_synced_tree_and_rejects_drift_and_inline_pins() 
     assert!(sync::check_workspace_pins(tree.root()).is_err());
 
     seed_pin_tree(&tree);
-    let drifted_kernel = read_text(&tree.root().join("Cargo.toml"))
-        .unwrap()
-        .replace("version = \"=0.9.2\"", "version = \"=0.9.0\"");
+    let manifest = read_text(&tree.root().join("Cargo.toml")).unwrap();
+    let mut lines = manifest.lines();
+    let vulkan = lines.find(|line| line.starts_with("martensite-vulkan"));
+    let vulkan = vulkan.unwrap();
+    let pinned = vulkan.rsplit('"').nth(1).unwrap();
+    let drifted_kernel = manifest.replace(vulkan, &vulkan.replace(pinned, "=0.0.1"));
     tree.put("Cargo.toml", &drifted_kernel);
     let err_k = sync::check_workspace_pins(tree.root()).unwrap_err();
     assert!(
-        err_k.contains("martensite-vulkan") && err_k.contains("=0.9.2"),
+        err_k.contains("martensite-vulkan") && err_k.contains(pinned),
         "{err_k}"
     );
 }
@@ -117,10 +120,7 @@ fn deps_check_runs_offline_audit_online_attestation_and_deny_when_present() {
         "source_workspace": {"archive": format!("martensite-{kern_ver}-source-workspace.tar.gz"), "revision": kern_rev, "sha256": "c".repeat(64), "verification": "offline-production-libraries-all-features-and-external-consumer"},
         "packages": pkgs.iter().map(|n| serde_json::json!({"name": n, "version": "0.1.0"})).collect::<Vec<_>>()
     }).to_string();
-    let digest = format!(
-        "sha256:{:x}",
-        <sha2::Sha256 as sha2::Digest>::digest(catalog.as_bytes())
-    );
+    let digest = format!("sha256:{}", crate::digest_text::sha256_hex(&catalog));
     let meta = serde_json::json!({"draft": false, "prerelease": false, "assets": [
         {"name": format!("martensite-{kern_ver}-packages.json"), "digest": digest},
         {"name": format!("martensite-{kern_ver}-source-workspace.tar.gz"), "digest": format!("sha256:{}", "c".repeat(64))}

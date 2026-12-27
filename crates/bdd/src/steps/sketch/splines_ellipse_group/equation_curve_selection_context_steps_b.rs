@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch Equation curve steps (selection_context_steps part b, #4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -35,13 +36,13 @@ fn click_parallel_glyph(world: &mut BddWorld) {
     "the equation curve still appears blue while the relation's sides are highlighted and its glyphs appear red"
 )]
 #[then("the equation curve remains blue")]
-fn verify_parallel_relation_visual_state(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn verify_parallel_relation_visual_state(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the relation marking menu offers Hide")]
 fn verify_relation_menu_hide(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["Hide"]);
 }
 
 #[when("the user presses Escape to dismiss the menu")]
@@ -56,8 +57,8 @@ fn click_equation_curve_body(world: &mut BddWorld) {
 }
 
 #[then("the rectangle's relation highlights clear")]
-fn verify_relation_highlights_clear(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn verify_relation_highlights_clear(_world: &mut BddWorld) {
+    expect::not_implemented("the rectangle's relation highlights clear");
 }
 
 #[when("the user clicks the dimension annotation without a modifier")]
@@ -67,13 +68,13 @@ fn click_dimension_annotation(world: &mut BddWorld) {
 }
 
 #[then("the equation curve returns to its unselected color")]
-fn verify_eq_unselected(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn verify_eq_unselected(_world: &mut BddWorld) {
+    expect::not_implemented("the equation curve returns to its unselected color");
 }
 
 #[then("the dimension annotation appears blue")]
-fn verify_dim_selected(world: &mut BddWorld) {
-    common::verify_dimensions_queried(world);
+fn verify_dim_selected(_world: &mut BddWorld) {
+    expect::not_implemented("the dimension annotation appears blue");
 }
 
 #[when("the user selects the curve and chooses Construction from its marking menu")]
@@ -82,8 +83,8 @@ fn select_curve_toggle_construction(world: &mut BddWorld) {
 }
 
 #[then("the equation curve changes to construction format without moving")]
-fn verify_curve_is_construction(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn verify_curve_is_construction(_world: &mut BddWorld) {
+    expect::not_implemented("the equation curve changes to construction format without moving");
 }
 
 #[when("the user clicks empty sketch space and then clicks the construction curve body")]
@@ -100,6 +101,8 @@ fn set_construction_and_clear_selection(world: &mut BddWorld) {
 #[then(
     "the point is the only selected object and the pick cue identifies Point in the active sketch"
 )]
-fn verify_point_selected_and_cue(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn verify_point_selected_and_cue(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the point is the only selected object and the pick cue identifies Point in the active sketch",
+    );
 }

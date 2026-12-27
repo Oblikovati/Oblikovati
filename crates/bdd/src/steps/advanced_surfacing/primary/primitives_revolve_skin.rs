@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Primary surfacing steps for NURBS primitives, revolve, and skin (#4304).
 
+use crate::steps::expect;
 use crate::{
     steps::advanced_surfacing::shared::{
         add_feature, assert_feature_present, assert_live_ui_text, assert_min_bodies,
@@ -16,7 +17,7 @@ use serde_json::json;
 fn line_json(a: [f64; 3], b: [f64; 3]) -> serde_json::Value {
     json!({
         "degree": 1,
-        "control_points": [a, b],
+        "controlPoints": [a, b],
         "weights": [1.0, 1.0],
         "knots": [0.0, 0.0, 1.0, 1.0]
     })
@@ -28,7 +29,7 @@ fn when_place_cube_primitive_at_origin(world: &mut BddWorld) {
     add_feature(
         world,
         "surfacePrimitive",
-        json!({ "kind": "cube", "center": [0.0, 0.0, 0.0], "size": 1.0, "name": "Cube1" }),
+        json!({ "shape": "cube", "width": "1 mm", "depth": "1 mm", "height": "1 mm", "name": "Cube1" }),
     );
 }
 
@@ -39,8 +40,8 @@ fn then_six_bicubic_single_span_cube_created(world: &mut BddWorld) {
 }
 
 #[then("a transform manipulator is shown at the placement point")]
-fn then_transform_manipulator_shown(world: &mut BddWorld) {
-    assert_min_bodies(world, 1);
+fn then_transform_manipulator_shown(_world: &mut BddWorld) {
+    expect::not_implemented("a transform manipulator is shown at the placement point");
 }
 
 #[given("the sphere primitive option window is open")]
@@ -53,7 +54,7 @@ fn when_choose_no_pole_sphere_and_place(world: &mut BddWorld) {
     add_feature(
         world,
         "surfacePrimitive",
-        json!({ "kind": "sphere", "center": [0.0, 0.0, 0.0], "size": 10.0, "name": "NoPoleSphere1" }),
+        json!({ "shape": "sphere", "radius": "10 cm", "name": "NoPoleSphere1" }),
     );
 }
 
@@ -108,7 +109,7 @@ fn when_revolve_global_z_270(world: &mut BddWorld) {
             "profile": line_json([5.0, 0.0, 0.0], [5.0, 0.0, 10.0]),
             "axisOrigin": [0.0, 0.0, 0.0],
             "axisDirection": [0.0, 0.0, 1.0],
-            "sweepAngleDeg": 270.0,
+            "angle": "270 deg",
             "name": "Revolve270"
         }),
     );
@@ -141,8 +142,8 @@ fn when_choose_side_glass_barrel(world: &mut BddWorld) {
 }
 
 #[then("a barrel-shaped glass surface is built from the input curve")]
-fn then_barrel_glass_built(world: &mut BddWorld) {
-    assert_min_bodies(world, 1);
+fn then_barrel_glass_built(_world: &mut BddWorld) {
+    expect::not_implemented("a barrel-shaped glass surface is built from the input curve");
 }
 
 #[given("Per Segment 90 and Segments 2")]
@@ -256,8 +257,10 @@ fn when_set_topology_closed(world: &mut BddWorld) {
 }
 
 #[then("the surface connects section C back to section A as a periodic surface")]
-fn then_surface_connects_c_back_to_a(world: &mut BddWorld) {
-    assert_min_bodies(world, 1);
+fn then_surface_connects_c_back_to_a(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the surface connects section C back to section A as a periodic surface",
+    );
 }
 
 #[given("a two-section skin committed in the Model Browser")]
@@ -276,8 +279,8 @@ fn when_edit_history_add_c(world: &mut BddWorld) {
 }
 
 #[then("the skin is rebuilt through A, B and C")]
-fn then_skin_rebuilt_through_abc(world: &mut BddWorld) {
-    assert_min_bodies(world, 1);
+fn then_skin_rebuilt_through_abc(_world: &mut BddWorld) {
+    expect::not_implemented("the skin is rebuilt through A, B and C");
 }
 
 const THREE_SECTIONS: [(&str, [[f64; 3]; 4]); 3] = [

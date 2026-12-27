@@ -76,6 +76,12 @@ const CATEGORICAL_STOPS: [[f32; 3]; 6] = [
     [0.549, 0.337, 0.294],
 ];
 
+/// The color of the series `index` in a chart. After the last color the first one comes again.
+pub(crate) fn categorical_color(index: usize) -> [f32; 4] {
+    let [r, g, b] = CATEGORICAL_STOPS[index % CATEGORICAL_STOPS.len()];
+    [r, g, b, 1.]
+}
+
 /// Sample one of the six built-in perceptual colormaps at normalized `t` in `[0.0, 1.0]`.
 /// Example: `let rgba = sample_builtin_colormap(COLORMAP_VIRIDIS, 0.5)?;`.
 pub fn sample_builtin_colormap(name: &str, t: f32) -> Option<[f32; 4]> {

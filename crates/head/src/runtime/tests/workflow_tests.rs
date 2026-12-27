@@ -168,10 +168,11 @@ fn b2_bidirectional_tool_sync_between_property_panel_and_command_window() {
             .command_id,
         "Create.Extrude"
     );
+    let sketch = rt.workspace().sketch_at_wire_index(0).unwrap();
     rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(
         PropertyPanelEvent::FieldChanged {
             field_id: "profiles".into(),
-            value: PanelValue::Selection(vec!["sketch:0".into()]),
+            value: PanelValue::Selection(vec![format!("sketch:{sketch}")]),
         },
     ));
     rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(
@@ -319,7 +320,7 @@ fn runtime_updater_wires_real_service_blocks_dirty_restart_and_runs_pkexec() {
     let _lease = crate::test_context::acquire();
     let calls = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
     let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.0016900.1.0").unwrap();
-    rt.set_updater(crate::runtime::updater_test_fakes::build_test_updater(
+    rt.set_updater(crate::runtime::test_updater_fakes::build_test_updater(
         false,
         calls.clone(),
     ));
@@ -388,7 +389,7 @@ fn runtime_updater_wires_real_service_blocks_dirty_restart_and_runs_pkexec() {
     drop(rt);
     let pkg_calls = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
     let mut rt_pkg = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.0016900.1.0").unwrap();
-    rt_pkg.set_updater(crate::runtime::updater_test_fakes::build_test_updater(
+    rt_pkg.set_updater(crate::runtime::test_updater_fakes::build_test_updater(
         true,
         pkg_calls.clone(),
     ));

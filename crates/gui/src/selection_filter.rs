@@ -79,17 +79,17 @@ fn draw_filter(ui: &Ui, filter: Option<&GuiSelectionFilter>, actions: &mut Vec<G
         ui.plain_text("No active part");
         return;
     };
-    if ui.button("Reset") {
+    if ui.push_button("Reset") {
         actions.push(GuiShellAction::ResetSelectionFilter);
     }
     for (index, entry) in filter.entries.iter().enumerate() {
         draw_entry(ui, entry, index, filter.entries.len(), actions);
     }
-    if ui.button("Select All") {
+    if ui.push_button("Select All") {
         set_all(filter, true, actions);
     }
     ui.same_line();
-    if ui.button("Deselect All") {
+    if ui.push_button("Deselect All") {
         set_all(filter, false, actions);
     }
 }
@@ -109,9 +109,9 @@ fn draw_entry(
         });
     }
     ui.same_line();
-    let up = ui.small_button(format!("Up##selection-{index}"));
+    let up = ui.small_push_button(format!("Up##selection-{index}"));
     ui.same_line();
-    let down = ui.small_button(format!("Down##selection-{index}"));
+    let down = ui.small_push_button(format!("Down##selection-{index}"));
     if let Some(to) = moved_index(index, count, up, down) {
         actions.push(GuiShellAction::MoveSelectionKind { from: index, to });
     }

@@ -3,8 +3,15 @@
 //!
 //! A caller names an entity by its reference key, or by its geometry when it cannot know the
 //! key (`GeomFaceSel`, `GeomEdgeSel`). All entities of one feature are on one body.
-use super::wire_helpers::{dto::decode_wire_refs, dto::vec3_from, wire_err};
-use crate::{eval::EvaluatedPart, kernel::NamedSolid};
+use super::wire_helpers::{
+    dto::{decode_wire_ref, decode_wire_refs, vec3_from},
+    wire_err,
+};
+use crate::{
+    document::PartDocument,
+    eval::{EvaluatedPart, PartEvaluationService},
+    kernel::NamedSolid,
+};
 use oblikovati_api::wire::featureargs::{GeomEdgeSel, GeomFaceSel};
 use oblikovati_foundation::DomainError;
 use serde_json::Value;
@@ -78,7 +85,7 @@ pub(crate) fn edge_selection(
     }
 }
 
-fn tangent_propagation(args: &Value, subject: &str) -> Result<bool, DomainError> {
+pub(crate) fn tangent_propagation(args: &Value, subject: &str) -> Result<bool, DomainError> {
     let raw = args.get("tangentPropagation").unwrap_or(&Value::Null);
     match raw {
         Value::Null => Ok(true),
@@ -185,6 +192,28 @@ pub(crate) fn find_body_by_key<'a>(
         }
     }
     Err(wire_err(label, "a body that is in the part now"))
+}
+
+/// Read a list of body references; each one must be a body of the part now.
+pub(crate) fn body_key_list(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    args: &Value,
+    subject: &str,
+    key: &str,
+) -> Result<Vec<Vec<u8>>, DomainError> {
+    let subject = format!("{subject} {key}");
+    let raw = args.get(key).cloned().unwrap_or_default();
+    let refs: Option<Vec<String>> =
+        serde_json::from_value(raw).map_err(|cause| wire_err(&subject, cause))?;
+    let refs = refs.unwrap_or_default();
+    let keys = refs.iter().map(|text| decode_wire_ref(text, &subject));
+    let keys: Vec<_> = keys.collect::<Result<_, _>>()?;
+    let part = eval.evaluate(doc)?;
+    for body in &keys {
+        find_body_by_key(&part, body, &subject)?;
+    }
+    Ok(keys)
 }
 
 /// Read an optional direction and make its length 1.

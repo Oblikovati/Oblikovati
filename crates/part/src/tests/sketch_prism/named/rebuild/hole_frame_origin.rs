@@ -135,9 +135,12 @@ fn attach_to_edge(candidate: &mut DocumentSnapshot, sketch: DocumentSketchId, ke
         .unwrap();
     candidate
         .sketches
-        .set_frame_edit_origin(
+        .change_frame(
             sketch,
-            SketchFrameOrigin::Topology(SketchFrameTopologyOrigin::new(key).unwrap()),
+            Some(SketchFrameOrigin::Topology(
+                SketchFrameTopologyOrigin::new(key).unwrap(),
+            )),
+            None,
         )
         .unwrap();
     candidate.refresh_prism_reads().unwrap();

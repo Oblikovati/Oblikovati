@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch Interpolation spline steps (editing part a, #4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -13,8 +14,8 @@ fn right_click_spline_side(world: &mut BddWorld) {
 }
 
 #[then("Close Spline is available and unchecked")]
-fn close_spline_available_unchecked(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn close_spline_available_unchecked(_world: &mut BddWorld) {
+    expect::not_implemented("Close Spline is available and unchecked");
 }
 
 #[when("the user chooses Close Spline")]
@@ -30,25 +31,25 @@ fn loop_spline_is_closed(world: &mut BddWorld) {
 
 #[then("the visible curve profile changes")]
 #[then("the reshaped profile returns")]
-fn curve_profile_closed(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn curve_profile_closed(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("Close Spline is checked")]
 #[then("Close Spline remains checked")]
 #[then("Close Spline remains checked in the parent menu")]
 fn close_spline_is_checked(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::widget_checked(world, &["Close Spline"], true);
 }
 
 #[then("the menu closes with the reshaped result retained at Ready")]
-fn menu_closes_reshaped_ready(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn menu_closes_reshaped_ready(_world: &mut BddWorld) {
+    expect::not_implemented("the menu closes with the reshaped result retained at Ready");
 }
 
 #[then("76 dimensions needed remains displayed")]
-fn dof_76_remains(world: &mut BddWorld) {
-    common::verify_dof_queried(world, None);
+fn dof_76_remains(_world: &mut BddWorld) {
+    expect::not_implemented("76 dimensions needed remains displayed");
 }
 
 #[when("the user presses Ctrl+Z and inspect its side context menu")]
@@ -57,8 +58,8 @@ fn undo_and_inspect_side_menu(world: &mut BddWorld) {
 }
 
 #[then("the earlier rounded profile returns and Close Spline is unchecked")]
-fn earlier_open_profile_unchecked(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn earlier_open_profile_unchecked(_world: &mut BddWorld) {
+    expect::not_implemented("the earlier rounded profile returns and Close Spline is unchecked");
 }
 
 #[when("the user dismisses the menu and press Ctrl+Y")]
@@ -67,8 +68,8 @@ fn dismiss_menu_and_redo(world: &mut BddWorld) {
 }
 
 #[then("the menu closes with Ready and 76 dimensions needed displayed")]
-fn menu_closes_ready_76(world: &mut BddWorld) {
-    common::verify_dof_queried(world, None);
+fn menu_closes_ready_76(_world: &mut BddWorld) {
+    expect::not_implemented("the menu closes with Ready and 76 dimensions needed displayed");
 }
 
 #[when("the user opens its context menu and Fit Method")]
@@ -94,14 +95,20 @@ fn choose_standard_fit(world: &mut BddWorld) {
 }
 
 #[given("Standard is checked in the Fit Method submenu")]
-#[then("Standard is checked in this fixture")]
 fn standard_is_checked(world: &mut BddWorld) {
     common::verify_sketch_status_ready(world);
 }
 
+#[then("Standard is checked in this fixture")]
+fn standard_is_checked_2(_world: &mut BddWorld) {
+    expect::not_implemented("Standard is checked in this fixture");
+}
+
 #[then("Standard, a second fit method and Minimum Energy are offered in that order")]
-fn fit_methods_in_order(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn fit_methods_in_order(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "Standard, a second fit method and Minimum Energy are offered in that order",
+    );
 }
 
 #[given(
@@ -134,6 +141,6 @@ fn open_fit_and_choose_min_energy(world: &mut BddWorld) {
 #[then("the curve visibly reshapes and Ready returns")]
 #[then("the menus close and the curve visibly reshapes")]
 #[then("the menus close and the spline visibly reshapes")]
-fn curve_reshapes_and_ready(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn curve_reshapes_and_ready(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }

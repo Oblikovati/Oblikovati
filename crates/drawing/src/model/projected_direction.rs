@@ -29,6 +29,18 @@ impl ProjectedDirection {
         })
     }
 
+    /// The name that `parse` reads and that the drawing keeps.
+    /// Example: `ProjectedDirection::Above.name()`.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Above => "above",
+            Self::Below => "below",
+            Self::Left => "left",
+            Self::Right => "right",
+            Self::Diagonal => "iso",
+        }
+    }
+
     /// Infer the dominant projection direction from a base center to a child center in sheet mm.
     pub fn from_offset(base: [f64; 2], child: [f64; 2]) -> Self {
         let [dx, dy] = [child[0] - base[0], child[1] - base[1]];

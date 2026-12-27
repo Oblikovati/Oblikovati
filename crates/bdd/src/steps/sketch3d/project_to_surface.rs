@@ -5,6 +5,7 @@ use super::constraint_ops::{
     active_sketch3d, add_line3d, assert_status_contains, assert_ui_contains, bodies_list,
     create_named_sketch3d, entities3d, first_entity_of_kind, ids_of_kind, start_tool,
 };
+use crate::steps::expect;
 use crate::{steps::shell::capture_and_verify_vulkan_frame, world::BddWorld};
 use cucumber::{given, then, when};
 use oblikovati_api::{
@@ -78,8 +79,8 @@ fn then_three_output_choices_displayed(world: &mut BddWorld) {
 #[then("a blue axis line appears across the solid with yellow endpoint markers")]
 #[then("green direction arrows appear along the axis")]
 #[then("the face, curve, and direction are represented in the viewport")]
-fn then_project_to_surface_visual_state(world: &mut BddWorld) {
-    capture_and_verify_vulkan_frame(world, "project-to-surface-visual");
+fn then_project_to_surface_visual_state(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("a Help control is displayed at the lower-left of the dialog")]

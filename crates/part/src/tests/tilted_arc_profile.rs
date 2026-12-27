@@ -3,7 +3,7 @@
 //! (Cut positive/negative, Join, New Solid) and contextual join-pair refusal diagnostics.
 use crate::tests::harness::oblikovati_martensite::{
     CertifiedNamedSolidEvaluator, PrismResolution, PrismResolutionPolicy,
-    certified_sketch_region_measures, certified_sketch_regions_with_policy,
+    certified_sketch_region_properties, certified_sketch_regions_with_policy,
     retain_certified_profile_prism,
 };
 use crate::tests::harness::oblikovati_model::{
@@ -183,12 +183,9 @@ fn build_part_with_cylinder(
         sketch: DocumentSketchId(1),
         selection: cyl_selection,
         additional_outputs: Vec::new(),
-        displacement: [
-            DatumLength::Constant(0.0),
-            DatumLength::Constant(0.0),
-            DatumLength::Constant(cylinder_height_cm),
-        ],
+        displacement: [0.0, 0.0, cylinder_height_cm].map(DatumLength::Constant),
         taper: None,
+        second_taper: None,
         reversed_normal: false,
         centered_normal: false,
         flip_side_to_cut: false,
@@ -218,7 +215,7 @@ fn build_part_with_cylinder(
     .unwrap();
     assert_eq!(boundaries.len(), 1, "expected 1 closed profile");
     let measures =
-        certified_sketch_region_measures(history.snapshot(), DocumentSketchId(2), prism_policy())
+        certified_sketch_region_properties(history.snapshot(), DocumentSketchId(2), prism_policy())
             .unwrap();
     let area = measures[0].area;
     assert!(
@@ -297,12 +294,9 @@ fn add_extrude(
         sketch,
         selection,
         additional_outputs: Vec::new(),
-        displacement: [
-            DatumLength::Constant(0.0),
-            DatumLength::Constant(0.0),
-            DatumLength::Constant(depth_cm),
-        ],
+        displacement: [0.0, 0.0, depth_cm].map(DatumLength::Constant),
         taper: None,
+        second_taper: None,
         reversed_normal,
         centered_normal: false,
         flip_side_to_cut: false,

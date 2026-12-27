@@ -36,7 +36,7 @@ fn collects_full_doctor_report_and_formats_text_and_json() {
         Ok("{\"hits\":42}\n".into()),
         Ok("fs 10 1 8388608 1% /\n".into()),
         Ok(".githooks\n".into()),
-        Ok("rustc 1.99.0 (hash)\n".into()),
+        Ok("rustc 1.101.0 (hash)\n".into()),
         Ok("cargo-nextest 0.9.100\n".into()),
         Ok("kache 2.0.0\n".into()),
         Ok("1.7.7\n".into()),

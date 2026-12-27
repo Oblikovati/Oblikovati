@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::{
     DrawingAnnotationDefinition, DrawingBaseViewDefinition, DrawingDimensionStyle,
-    DrawingSheetFormat, DrawingSheetSketch, spelling,
+    DrawingSheetFormat, DrawingSheetSketch, dimension_style::DrawingLinearUnit, spelling,
 };
 use oblikovati_api::types::{
     BorderLabelMode, DraftingStandard, SheetOrientation, SheetSize, TitleBlockLocation,
@@ -23,6 +23,9 @@ pub struct DrawingRecipe {
     pub sheet_formats: Vec<DrawingSheetFormat>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub dimension_styles: Vec<DrawingDimensionStyle>,
+    /// The unit of the lengths that the drawing shows; `None` is the unit of the standard.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub length_unit: Option<DrawingLinearUnit>,
 }
 /// One owned sheet definition; view definitions do not claim an evaluated projection.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

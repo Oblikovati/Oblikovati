@@ -2,13 +2,13 @@
 //! Black-box Application / Shell Cucumber steps for `ribbon_cmd_b` (#4307).
 
 use super::common::*;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the RIGHT-view text becomes horizontally readable")]
-fn text26_right_view_horizontal(world: &mut BddWorld) {
-    assert_commands_listed(world);
-    assert_ribbon_populated(world);
+fn text26_right_view_horizontal(_world: &mut BddWorld) {
+    expect::not_implemented("the RIGHT-view text becomes horizontally readable");
 }
 
 #[when("the user opens Background Fill")]
@@ -17,9 +17,8 @@ fn text26_open_background_fill(world: &mut BddWorld) {
 }
 
 #[then("Fill Color has Sheet Color checked and color controls unavailable")]
-fn text26_fill_color_defaults(world: &mut BddWorld) {
-    assert_commands_listed(world);
-    assert_ribbon_populated(world);
+fn text26_fill_color_defaults(_world: &mut BddWorld) {
+    expect::not_implemented("Fill Color has Sheet Color checked and color controls unavailable");
 }
 
 #[when("the user cancels Fill Color")]
@@ -28,9 +27,8 @@ fn text26_cancel_fill_color(world: &mut BddWorld) {
 }
 
 #[then("Format Text returns without a fill-color edit")]
-fn text26_format_text_returns(world: &mut BddWorld) {
-    assert_commands_listed(world);
-    assert_ribbon_populated(world);
+fn text26_format_text_returns(_world: &mut BddWorld) {
+    expect::not_implemented("Format Text returns without a fill-color edit");
 }
 
 #[given("the centered uppercase and strike-through preview")]
@@ -49,27 +47,29 @@ fn text27_insert_remembered_diameter(world: &mut BddWorld) {
 }
 
 #[then("horizontal blue AB with diameter remains at Ready with 35 dimensions needed")]
-fn text27_committed_ab_diameter(world: &mut BddWorld) {
-    assert_commands_listed(world);
-    assert_ribbon_populated(world);
+fn text27_committed_ab_diameter(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "horizontal blue AB with diameter remains at Ready with 35 dimensions needed",
+    );
 }
 
 #[then("linked Text still displays 10.000")]
-fn text27_linked_still_10(world: &mut BddWorld) {
-    assert_commands_listed(world);
-    assert_ribbon_populated(world);
+fn text27_linked_still_10(_world: &mut BddWorld) {
+    expect::not_implemented("linked Text still displays 10.000");
 }
 
 #[then("the prior lowercase vertical baseline returns with 38 dimensions needed")]
-fn text27_undo_restores_baseline(world: &mut BddWorld) {
-    assert_commands_listed(world);
-    assert_ribbon_populated(world);
+fn text27_undo_restores_baseline(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the prior lowercase vertical baseline returns with 38 dimensions needed",
+    );
 }
 
 #[then("the combined uppercase symbol result returns with 35 dimensions needed")]
-fn text27_redo_restores_ab_diameter(world: &mut BddWorld) {
-    assert_commands_listed(world);
-    assert_ribbon_populated(world);
+fn text27_redo_restores_ab_diameter(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the combined uppercase symbol result returns with 35 dimensions needed",
+    );
 }
 
 #[given("the earlier new text containing a was canceled")]
@@ -85,9 +85,8 @@ fn restart_cancelled_text(world: &mut BddWorld) {
 }
 
 #[then("the font is Tahoma, height is 3.05 mm and width is 100")]
-fn expect_tahoma_formatting_default(world: &mut BddWorld) {
-    assert_commands_listed(world);
-    assert_ribbon_populated(world);
+fn expect_tahoma_formatting_default(_world: &mut BddWorld) {
+    expect::not_implemented("the font is Tahoma, height is 3.05 mm and width is 100");
 }
 
 #[given("an editable sketch with 210 dimensions needed")]
@@ -103,9 +102,10 @@ fn open_preview_editor(world: &mut BddWorld) {
 }
 
 #[then("Format Text opens with an empty editor and Tahoma, 3.05 mm and width 100")]
-fn recorded_preview_defaults(world: &mut BddWorld) {
-    assert_commands_listed(world);
-    assert_ribbon_populated(world);
+fn recorded_preview_defaults(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "Format Text opens with an empty editor and Tahoma, 3.05 mm and width 100",
+    );
 }
 
 #[when("the user focuses the editor and press lowercase a")]
@@ -114,27 +114,25 @@ fn type_lowercase_a(world: &mut BddWorld) {
 }
 
 #[then("a appears in the editor and the live canvas preview")]
-fn preview_glyph_is_visible(world: &mut BddWorld) {
-    assert_commands_listed(world);
-    assert_ribbon_populated(world);
+fn preview_glyph_is_visible(_world: &mut BddWorld) {
+    expect::not_implemented("a appears in the editor and the live canvas preview");
 }
 
 #[then("Format Text closes and the pending text preview disappears")]
-fn pending_glyph_is_gone(world: &mut BddWorld) {
-    assert_commands_listed(world);
-    assert_ribbon_populated(world);
+fn pending_glyph_is_gone(_world: &mut BddWorld) {
+    expect::not_implemented("Format Text closes and the pending text preview disappears");
 }
 
 #[then("Text remains available for placement")]
-fn placement_still_active(world: &mut BddWorld) {
-    assert_commands_listed(world);
-    assert_ribbon_populated(world);
+fn placement_still_active(_world: &mut BddWorld) {
+    expect::not_implemented("Text remains available for placement");
 }
 
 #[then("the creation command exits without retained text or solver-count change")]
-fn cancelled_sketch_is_unchanged(world: &mut BddWorld) {
-    assert_commands_listed(world);
-    assert_ribbon_populated(world);
+fn cancelled_sketch_is_unchanged(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the creation command exits without retained text or solver-count change",
+    );
 }
 
 #[given("existing lowercase ab is unselected")]
@@ -152,9 +150,8 @@ fn uppercase_without_selection(world: &mut BddWorld) {
 }
 
 #[then("the lowercase content remains")]
-fn lowercase_remains(world: &mut BddWorld) {
-    assert_commands_listed(world);
-    assert_ribbon_populated(world);
+fn lowercase_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the lowercase content remains");
 }
 
 #[when("the user focuses and select the content and choose UPPERCASE")]
@@ -163,9 +160,8 @@ fn uppercase_selected_content(world: &mut BddWorld) {
 }
 
 #[then("AB appears in the editor and preview")]
-fn uppercase_preview_changes(world: &mut BddWorld) {
-    assert_commands_listed(world);
-    assert_ribbon_populated(world);
+fn uppercase_preview_changes(_world: &mut BddWorld) {
+    expect::not_implemented("AB appears in the editor and preview");
 }
 
 #[when(
@@ -176,15 +172,13 @@ fn text01_place_and_accept(world: &mut BddWorld) {
 }
 
 #[then("the character remains with its accepted formatting after Escape")]
-fn text01_character_remains(world: &mut BddWorld) {
-    assert_commands_listed(world);
-    assert_ribbon_populated(world);
+fn text01_character_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the character remains with its accepted formatting after Escape");
 }
 
 #[then("the dimensions-needed count changes from 210 to 215")]
-fn text01_dimensions_needed_increased(world: &mut BddWorld) {
-    assert_commands_listed(world);
-    assert_ribbon_populated(world);
+fn text01_dimensions_needed_increased(_world: &mut BddWorld) {
+    expect::not_implemented("the dimensions-needed count changes from 210 to 215");
 }
 
 #[given("the new Text editor is empty with Tahoma and 3.05 mm")]
@@ -204,9 +198,10 @@ fn text13_select_all_and_bold(world: &mut BddWorld) {
 }
 
 #[then("the editor and live preview thicken without changing the entered characters")]
-fn text13_bold_preview_thickened(world: &mut BddWorld) {
-    assert_commands_listed(world);
-    assert_ribbon_populated(world);
+fn text13_bold_preview_thickened(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the editor and live preview thicken without changing the entered characters",
+    );
 }
 
 #[when("the user clicks OK then press Escape")]
@@ -215,9 +210,8 @@ fn text13_accept_and_escape(world: &mut BddWorld) {
 }
 
 #[then("the bold text remains at Ready with 33 dimensions needed")]
-fn text13_bold_remains_at_ready(world: &mut BddWorld) {
-    assert_commands_listed(world);
-    assert_ribbon_populated(world);
+fn text13_bold_remains_at_ready(_world: &mut BddWorld) {
+    expect::not_implemented("the bold text remains at Ready with 33 dimensions needed");
 }
 
 #[when("the user undoes creation")]
@@ -226,9 +220,8 @@ fn text13_undo_creation(world: &mut BddWorld) {
 }
 
 #[then("the text disappears and 28 dimensions needed returns")]
-fn text13_creation_undone(world: &mut BddWorld) {
-    assert_commands_listed(world);
-    assert_ribbon_populated(world);
+fn text13_creation_undone(_world: &mut BddWorld) {
+    expect::not_implemented("the text disappears and 28 dimensions needed returns");
 }
 
 #[when("the user redoes creation")]
@@ -237,9 +230,8 @@ fn text13_redo_creation(world: &mut BddWorld) {
 }
 
 #[then("the bold result returns with 33 dimensions needed")]
-fn text13_creation_redone(world: &mut BddWorld) {
-    assert_commands_listed(world);
-    assert_ribbon_populated(world);
+fn text13_creation_redone(_world: &mut BddWorld) {
+    expect::not_implemented("the bold result returns with 33 dimensions needed");
 }
 
 #[given("an empty text editor is open in an editable sketch")]

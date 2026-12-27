@@ -28,6 +28,24 @@ pub(crate) fn wait_for_drawn_label(world: &BddWorld, text: &str) -> Vec<String> 
     labels
 }
 
+/// The middle of the first drawn label whose text `is_wanted`, in pixels of the window.
+pub(crate) fn wait_for_label_middle(
+    world: &BddWorld,
+    desc: &str,
+    is_wanted: impl Fn(&str) -> bool,
+) -> [i16; 2] {
+    let read = |world: &BddWorld| world.query_widgets().unwrap_or_default();
+    let middle_of = |nodes: &[A11yNode]| {
+        let mut labels = nodes.iter().filter(|node| node.role == "label");
+        let label = labels.find(|node| is_wanted(node.name.trim()))?;
+        let [x, y, width, height] = label.bounds?;
+        Some([x + width / 2, y + height / 2])
+    };
+    let nodes = poll_state(world, read, |nodes| middle_of(nodes).is_some());
+    let labels = label_names(&nodes);
+    middle_of(&nodes).unwrap_or_else(|| panic!("expected {desc}, got labels {labels:?}"))
+}
+
 fn label_rects(nodes: &[A11yNode]) -> Vec<(&str, i16, i16)> {
     nodes
         .iter()

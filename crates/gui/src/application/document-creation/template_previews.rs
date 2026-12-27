@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Draw chooser sheet thumbnails from authored page settings and layout positions.
 use super::TemplateChoice;
-use super::workspaces::{LINE_COLOR as INK, SHEET_COLOR as PAPER};
 use crate::accessible_controls::AccessibleControls;
 use crate::declarative::view_models::drawing::{
     GuiDrawingAnnotationDefinition as DrawingAnnotationDefinition,
@@ -12,6 +11,9 @@ use oblikovati_api::types::{
     BOTTOM_LEFT_TITLE_BLOCK, TOP_LEFT_TITLE_BLOCK, TOP_RIGHT_TITLE_BLOCK, TitleBlockLocation,
 };
 use std::sync::LazyLock;
+
+const PAPER: [f32; 4] = [248. / 255., 249. / 255., 251. / 255., 1.];
+const INK: [f32; 4] = [0.1, 0.1, 0.12, 1.];
 #[cfg(test)]
 #[path = "template_previews_tests.rs"]
 mod template_previews_tests;
@@ -27,34 +29,49 @@ pub struct GuiTemplateSheet {
 }
 
 impl GuiTemplateSheet {
+    /// Keep what a thumbnail shows: positions are millimeters from the corner of the sheet.
+    ///
+    /// ```
+    /// let border = true;
+    /// let _sheet = oblikovati_gui::GuiTemplateSheet::new([420., 297.], border, None, &[[210., 148.]], &[]);
+    /// ```
+    pub fn new(
+        size: [f64; 2],
+        border: bool,
+        title_block: Option<TitleBlockLocation>,
+        views: &[[f64; 2]],
+        tables: &[[f64; 2]],
+    ) -> Self {
+        let anchor = |at: &[f64; 2]| {
+            [at[0] / size[0], at[1] / size[1]]
+                .map(|part| (part.clamp(0., 1.) * 1000.).round() as u16)
+        };
+        Self {
+            dimensions: size.map(|side| ((side * 1000.).round() as u32).max(1)),
+            border,
+            title_block,
+            views: views.iter().map(anchor).collect(),
+            tables: tables.iter().map(anchor).collect(),
+        }
+    }
+
     /// Capture thumbnail data from a validated drawing sheet.
     /// Example: `GuiTemplateSheet::from_recipe(&drawing.sheets()[drawing.active_sheet()])`.
     pub fn from_recipe(sheet: &DrawingSheetRecipe) -> Option<Self> {
-        let dimensions = sheet.dimensions_mm().ok()?;
-        let anchor = |x, y| {
-            [x / dimensions[0], y / dimensions[1]]
-                .map(|part: f64| (part.clamp(0., 1.) * 1000.).round() as u16)
-        };
-        Some(Self {
-            dimensions: dimensions.map(|side| ((side * 1000.).round() as u32).max(1)),
-            border: sheet.border,
-            title_block: (!sheet.title_block.is_empty()).then_some(sheet.title_block_at),
-            views: sheet
-                .views
-                .iter()
-                .map(|view| anchor(view.center_x_mm, view.center_y_mm))
-                .collect(),
-            tables: sheet
-                .annotations
-                .iter()
-                .filter_map(|annotation| match annotation {
-                    DrawingAnnotationDefinition::GeneralTable(table) => {
-                        Some(anchor(table.origin_mm[0], table.origin_mm[1]))
-                    }
-                    DrawingAnnotationDefinition::Other(_) => None,
-                })
-                .collect(),
-        })
+        let views = sheet.views.iter();
+        let views: Vec<_> = views
+            .map(|view| [view.center_x_mm, view.center_y_mm])
+            .collect();
+        let tables = sheet.annotations.iter();
+        let tables: Vec<_> = tables
+            .filter_map(|annotation| match annotation {
+                DrawingAnnotationDefinition::GeneralTable(table) => Some(table.origin_mm),
+                DrawingAnnotationDefinition::Other(_) => None,
+            })
+            .collect();
+        let title_block = (!sheet.title_block.is_empty()).then_some(sheet.title_block_at);
+        let size = sheet.dimensions_mm().ok()?;
+        Some(Self::new(size, sheet.border, title_block, &views, &tables))
     }
 }
 
@@ -79,7 +96,7 @@ pub(super) fn show(ui: &Ui, template: &TemplateChoice, accepted: &mut bool) {
     draw_thumbnail(ui, sheet, "Assembly Layout", true);
     drop(disabled);
     if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
-        ui.tooltip_text(NO_LAYOUT);
+        ui.tip_text(NO_LAYOUT);
     }
 }
 

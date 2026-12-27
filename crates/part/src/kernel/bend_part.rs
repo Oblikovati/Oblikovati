@@ -48,9 +48,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
         .map_err(|msg| failure(EvaluationFailureKind::InvalidReference, msg))?
         .inherit_splits_from(body);
         let result = NamedSolid::Derived(Box::new(topology));
-        self.verify_result_lineage(body, &result)
-            .map_err(PartFeatureFailure::BodyReference)?;
-        Ok(result)
+        self.verify_and_return(body, result)
     }
 }
 

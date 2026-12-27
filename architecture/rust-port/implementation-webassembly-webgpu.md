@@ -25,7 +25,7 @@ Design record: [ADR-0043](../decisions/ADR-0043-webassembly-webgpu-target.md).
   (`WebDesktopHost`) on `wasm32`, wired `WebCadRuntime` to `WebDesktopHost`, and
   replaced the custom HTML chrome with a pure full-viewport `<canvas>` host (`web/`).
 - **Build tooling and CI (`tools/build/`, `.github/workflows/`):** Added
-  `tools/build/wasm-toolchain.toml` (`nightly-2026-09-25`), `cargo xtask wasm-check`,
+  `tools/build/wasm-toolchain.toml` (`nightly-2026-12-24`), `cargo xtask wasm-check`,
   `cargo xtask wasm-build`, `cargo xtask wasm-package`, `Makefile` targets, and a
   `wasm` check job in `.github/workflows/ci.yml`.
 - **Independent deployment (`deploy/web/`, `.github/workflows/web-deploy.yml`):**

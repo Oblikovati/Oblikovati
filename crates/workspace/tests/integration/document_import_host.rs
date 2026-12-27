@@ -12,12 +12,12 @@ use oblikovati_workspace::{Workspace, WorkspaceHost};
 use serde_json::json;
 use std::path::PathBuf;
 
-fn scratch_file(name: &str) -> PathBuf {
+pub(crate) fn scratch_file(name: &str) -> PathBuf {
     std::env::temp_dir().join(format!("oblikovati_import_{}_{name}", std::process::id()))
 }
 
 /// Write a 2 x 2 x 2 cm block to `path`.
-fn export_block(path: &std::path::Path, format: &str) {
+pub(crate) fn export_block(path: &std::path::Path, format: &str) {
     let mut ws = Workspace::new(NativeDocumentFiles);
     let mut guids = SeqGuids::default();
     let host = WorkspaceHost::new(&mut ws, &mut guids, "0.171.0");
@@ -31,7 +31,7 @@ fn imported_block_keeps_its_volume_and_undo_removes_it() {
     for format in ["step", "stl"] {
         let path = scratch_file(&format!("block.{format}"));
         export_block(&path, format);
-        let mut ws = Workspace::new(MemoryDocumentFiles::default());
+        let mut ws = Workspace::new(NativeDocumentFiles);
         let mut guids = SeqGuids::default();
         let host = WorkspaceHost::new(&mut ws, &mut guids, "0.171.0");
         create_document(&host, "part", "Target");
@@ -41,14 +41,8 @@ fn imported_block_keeps_its_volume_and_undo_removes_it() {
         assert_eq!(reply["bodyCount"], 1, "{format}: {reply}");
         let size = call(&host, METHOD_MODEL_PHYSICAL_PROPERTIES, json!({}));
         let volume = size["volume"].as_f64().unwrap();
-        // The STL reader gives loose facets, and the reply says so; only STEP gives a solid.
-        let (solid, expected) = if format == "step" {
-            (true, 8.0)
-        } else {
-            (false, 0.0)
-        };
-        assert_eq!(reply["solid"], solid, "{format}: {reply}");
-        assert!((volume - expected).abs() < 1e-6, "{format}: {size}");
+        assert_eq!(reply["solid"], true, "{format}: {reply}");
+        assert!((volume - 8.0).abs() < 1e-6, "{format}: {size}");
         call(&host, METHOD_TRANSACTION_UNDO, json!({}));
         let bodies = call(&host, METHOD_BODY_LIST, json!({}))["bodies"].clone();
         assert_eq!(bodies.as_array().map_or(0, Vec::len), 0, "{format}");
@@ -56,8 +50,24 @@ fn imported_block_keeps_its_volume_and_undo_removes_it() {
 }
 
 #[test]
+fn the_file_comes_from_the_files_of_the_workspace() {
+    let path = scratch_file("in-memory.step");
+    export_block(&path, "step");
+    let mut files = MemoryDocumentFiles::default();
+    files.insert(&path, std::fs::read(&path).unwrap()).unwrap();
+    std::fs::remove_file(&path).unwrap();
+    let mut ws = Workspace::new(files);
+    let mut guids = SeqGuids::default();
+    let host = WorkspaceHost::new(&mut ws, &mut guids, "0.171.0");
+    create_document(&host, "part", "Target");
+    let args = json!({"path": path, "format": "step"});
+    let reply = call(&host, METHOD_DOCUMENTS_IMPORT, args);
+    assert_eq!(reply["bodyCount"], 1, "{reply}");
+}
+
+#[test]
 fn a_refused_import_leaves_the_part_without_a_new_feature() {
-    let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    let mut ws = Workspace::new(NativeDocumentFiles);
     let mut guids = SeqGuids::default();
     let host = WorkspaceHost::new(&mut ws, &mut guids, "0.171.0");
     create_document(&host, "part", "Target");

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Additional DrawingDocument view operations for extended wire API parity.
 use super::{DrawingBaseViewDefinition, DrawingDocument, DrawingError, break_view::view_index};
-use oblikovati_api::types::DRAWING_VIEW_DRAFT;
+use oblikovati_api::types::{DRAWING_VIEW_DRAFT, DRAWING_VIEW_PROJECTED};
 
 impl DrawingDocument {
     /// Append an authored derived or draft view definition to a sheet.
@@ -32,6 +32,23 @@ impl DrawingDocument {
         Ok(())
     }
 
+    /// Let a view and the views that come from it show `reference` in place of the own model of the
+    /// drawing. The drawing has no second name for its own model.
+    /// Example: `drawing.set_view_model(0, "VIEW1", "bracket.opd")?`.
+    pub fn set_view_model(
+        &mut self,
+        sheet: usize,
+        name: &str,
+        reference: &str,
+    ) -> Result<(), DrawingError> {
+        super::validation::require_model_reference(reference)?;
+        let named = (reference != self.model_reference()).then(|| reference.to_owned());
+        let target = self.sheet_mut(sheet)?;
+        let index = view_index(target, name)?;
+        target.views[index].model_reference = named.filter(|name| !name.is_empty());
+        Ok(())
+    }
+
     /// Toggle whether smooth tangent edges are displayed on a named view.
     pub fn set_view_display_tangent_edges(
         &mut self,
@@ -54,44 +71,70 @@ impl DrawingDocument {
         alignment: &str,
         justification: Option<&str>,
     ) -> Result<(), DrawingError> {
-        let target = self.sheet_mut(sheet)?;
-        let index = view_index(target, name)?;
         if anchor.is_empty() {
-            target.views[index].aligned_to = None;
-            target.views[index].alignment = None;
-            target.views[index].alignment_broken = true;
-            if let Some(just) = justification {
-                target.views[index].justification = Some(just.to_owned());
-            }
-            return Ok(());
+            return self.free_view(sheet, name, justification);
         }
         if anchor == name {
             return Err(DrawingError(format!(
                 "drawing: cannot align view {name:?} to itself"
             )));
         }
-        let anchor_index = view_index(target, anchor)?;
-        let anchor_x = target.views[anchor_index].center_x_mm;
-        let anchor_y = target.views[anchor_index].center_y_mm;
-        match alignment {
-            "horizontal" => target.views[index].center_y_mm = anchor_y,
-            "vertical" => target.views[index].center_x_mm = anchor_x,
-            "inPosition" => {
-                target.views[index].center_x_mm = anchor_x;
-                target.views[index].center_y_mm = anchor_y;
-            }
-            _ => {
-                return Err(DrawingError(format!(
-                    "drawing: unknown alignment {alignment:?} (want horizontal|vertical|inPosition)"
-                )));
-            }
-        }
-        target.views[index].aligned_to = Some(anchor.to_owned());
-        target.views[index].alignment = Some(alignment.to_owned());
-        target.views[index].alignment_broken = false;
+        let target = self.sheet_mut(sheet)?;
+        let index = view_index(target, name)?;
+        let anchor_view = &target.views[view_index(target, anchor)?];
+        let middle = [anchor_view.center_x_mm, anchor_view.center_y_mm];
+        let view = &mut target.views[index];
+        move_in_line(view, middle, alignment)?;
+        let comes_back = view.kind == DRAWING_VIEW_PROJECTED && view.alignment_broken;
+        view.aligned_to = Some(anchor.to_owned());
+        view.alignment = Some(alignment.to_owned());
+        view.alignment_broken = false;
         if let Some(just) = justification {
-            target.views[index].justification = Some(just.to_owned());
+            view.justification = Some(just.to_owned());
+        }
+        if comes_back {
+            self.set_projected_view_alignment(sheet, name, false, "", Some(anchor))?;
         }
         Ok(())
     }
+
+    fn free_view(
+        &mut self,
+        sheet: usize,
+        name: &str,
+        justification: Option<&str>,
+    ) -> Result<(), DrawingError> {
+        let target = self.sheet_mut(sheet)?;
+        let index = view_index(target, name)?;
+        let view = &mut target.views[index];
+        view.aligned_to = None;
+        view.alignment = None;
+        view.alignment_broken = true;
+        if let Some(just) = justification {
+            view.justification = Some(just.to_owned());
+        }
+        if view.kind == DRAWING_VIEW_PROJECTED {
+            // Away from its parent, a projected view needs a caption that names its direction.
+            self.set_projected_view_alignment(sheet, name, true, "", None)?;
+        }
+        Ok(())
+    }
+}
+
+fn move_in_line(
+    view: &mut DrawingBaseViewDefinition,
+    [x, y]: [f64; 2],
+    alignment: &str,
+) -> Result<(), DrawingError> {
+    match alignment {
+        "horizontal" => view.center_y_mm = y,
+        "vertical" => view.center_x_mm = x,
+        "inPosition" => [view.center_x_mm, view.center_y_mm] = [x, y],
+        _ => {
+            return Err(DrawingError(format!(
+                "drawing: unknown alignment {alignment:?} (want horizontal|vertical|inPosition)"
+            )));
+        }
+    }
+    Ok(())
 }

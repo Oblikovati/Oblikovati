@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Additional ribbon commands stay anchored to their panel and can be pinned.
 use super::*;
+use crate::accessible_controls::AccessibleControls;
 #[path = "ribbon_panel_additional/bend_notice.rs"]
 mod bend_notice;
 #[path = "ribbon_panel_additional/commands.rs"]
@@ -8,16 +9,17 @@ mod commands;
 pub(super) use commands::tool_options;
 #[path = "ribbon_panel_additional/hidden_strip.rs"]
 mod hidden_strip;
+use crate::declarative::ribbon::additional_placement as placement;
 #[path = "ribbon_panel_additional/temporary_tab.rs"]
 mod temporary_tab;
-const ADDITIONAL_WIDTH: f32 = 230.;
-const ADDITIONAL_HEIGHT: f32 = 130.;
+const ADDITIONAL_SIZE: [f32; 2] = [230., 130.];
 const VIEWPORT_MARGIN: f32 = 8.;
 
 #[derive(Default)]
 pub(crate) struct PanelExpansions {
     open: BTreeMap<(RibbonTab, RibbonPanel), Expansion>,
     document: Option<u64>,
+    authoring: crate::GuiAuthoringContext,
     mode: Option<RibbonDisplay>,
     titles_visible: Option<bool>,
     last_ribbon_bottom: f32,
@@ -43,6 +45,12 @@ impl PanelExpansions {
         if self.document != document {
             self.clear();
             self.document = document;
+        }
+    }
+    /// The commands of a sketch have no function after the sketch is finished (#4429).
+    pub(super) fn use_authoring(&mut self, authoring: crate::GuiAuthoringContext) {
+        if std::mem::replace(&mut self.authoring, authoring) != authoring {
+            self.close_unpinned();
         }
     }
     pub(super) fn use_mode(&mut self, mode: RibbonDisplay) {
@@ -117,7 +125,10 @@ pub(super) fn trigger(
     let _bg = ui.push_style_color(imgui::StyleColor::Button, [0.; 4]);
     let _border = ui.push_style_var(imgui::StyleVar::FrameBorderSize(0.));
     let _ink = ui.push_style_color(imgui::StyleColor::Text, crate::theme::text_muted(ui));
-    let clicked = ui.small_button("▼##additional-commands");
+    let clicked = ui.small_sign_button(
+        "▼##additional-commands",
+        &format!("More {} commands", panel.label()),
+    );
     let arrow_bounds = [ui.item_rect_min(), ui.item_rect_max()];
     let trigger = [
         [
@@ -150,7 +161,7 @@ pub(super) fn trigger(
         expansion.trigger = trigger;
     }
     if ui.is_item_hovered() && !layout.additional.open.contains_key(&key) {
-        ui.tooltip_text("Additional commands");
+        ui.tip_text("Additional commands");
     }
 }
 pub(super) fn draw(
@@ -182,11 +193,15 @@ pub(super) fn draw(
             .owners
             .workspace
             .document_area(context.ui.io().display_size, context.ribbon_bottom);
-        if draw_window(context, key, area, expansion, display, preserve_tab_press) {
+        let panel = layout.command_panel;
+        let kept = preserve_tab_press;
+        if draw_window(context, key, area, expansion, display, kept, panel) {
             layout.additional.open.remove(&key);
             closed = true;
         }
     }
+    // This frame still shows the closed window, and no other event asks for the next frame.
+    layout.pending_layout |= closed;
     closed
 }
 fn draw_window(
@@ -196,6 +211,7 @@ fn draw_window(
     expansion: &mut Expansion,
     display: &mut RibbonDisplayState,
     preserve_tab_press: bool,
+    command_panel: placement::PanelBounds,
 ) -> bool {
     let ui = context.ui;
     let scale = context.owners.icons.layout_factor();
@@ -205,9 +221,11 @@ fn draw_window(
     let right = viewport_width.max(1.);
     let appearance = context.owners.icons.appearance;
     let command_rows = appearance == crate::ribbon_command_layout::RibbonAppearance::Normal
-        || matches!(panel, RibbonPanel::ToolOptions | RibbonPanel::Format);
+        || panel == RibbonPanel::ToolOptions;
+    let normal_size = commands::normal_expansion_size(ui, panel, context.owners.customization);
+    let [normal_width, normal_height] = normal_size.unwrap_or(ADDITIONAL_SIZE);
     let preferred_width = if command_rows {
-        ADDITIONAL_WIDTH
+        normal_width
     } else {
         let count = if panel == RibbonPanel::UserCommands {
             context.owners.customization.expanded_command_count(tab)
@@ -226,13 +244,13 @@ fn draw_window(
         };
     let top = anchor_top.min((viewport_height - 1.).max(0.));
     let preferred_height = if command_rows {
-        commands::normal_expansion_height(ui, panel, context.owners.customization)
-            .unwrap_or(ADDITIONAL_HEIGHT)
+        normal_height
     } else {
         appearance.command_height() + 50.
     };
     let height = (preferred_height * scale).min((viewport_height - top).max(1.));
     let x = expansion.anchor[0].clamp(left, (right - width).max(left));
+    let x = placement::beside_command_panel([x, top], [width, height], right, command_panel);
     expansion.bounds = [[x, top], [x + width, top + height]];
     crate::widget_abi::window_geometry(ui, [x, top], [width, height], imgui::Condition::Always);
     let mut close = false;
@@ -249,8 +267,8 @@ fn draw_window(
         .collapsible(false)
         .focused(focus)
         .build(|| {
+            tell_window(ui, panel, "additional commands");
             close |= expansion.bend_notice.draw(ui);
-            let format_popup_active = false;
             if panel == RibbonPanel::UserCommands {
                 let right = context.owners.customization.draw_panel(
                     ui,
@@ -264,8 +282,6 @@ fn draw_window(
                 close |= !context.owners.customization.has_expanded(tab);
             } else if panel == RibbonPanel::ToolOptions {
                 close |= commands::options_flyout(ui, display, context.owners.icons);
-            } else if panel == RibbonPanel::Format {
-                let _ = format_popup_active;
             } else {
                 let before = context.actions.len();
                 commands::draw(context, tab, panel, display, &mut expansion.bend_notice);
@@ -287,7 +303,7 @@ fn draw_window(
                         ui.style_color(imgui::StyleColor::ButtonActive),
                     )
                 });
-                let clicked = ui.small_button("   Pin##additional-pin");
+                let clicked = ui.small_toggle_button("   Pin##additional-pin", expansion.pinned);
                 draw_pin(ui);
                 if clicked {
                     expansion.pinned = !expansion.pinned;
@@ -295,7 +311,7 @@ fn draw_window(
                 drop(active);
                 ui.same_line();
             }
-            let title_clicked = ui.small_button(panel.label());
+            let title_clicked = ui.small_push_button(panel.label());
             if ui.is_item_hovered() && ui.is_mouse_clicked(imgui::MouseButton::Right) {
                 display.request_expansion_context(tab, panel);
             }
@@ -304,11 +320,11 @@ fn draw_window(
             }
             if !expansion.pinned
                 && !expansion.bend_notice.active()
-                && !format_popup_active
                 && !preserve_tab_press
                 && ui.is_mouse_clicked(imgui::MouseButton::Left)
-                && !inside_window(ui)
+                && !press_is_in_window(ui)
                 && !inside(ui.io().mouse_pos, expansion.trigger)
+                && !over_command_row(context, display)
                 && !(panel == RibbonPanel::ToolOptions && context.options_menu_hovered)
                 && !display.context_contains(ui.io().mouse_pos)
                 && !display.selector_open
@@ -335,6 +351,11 @@ fn draw_window(
         });
     close
 }
+/// The window has no title bar, thus a screen reader needs its name (#4404).
+fn tell_window(ui: &Ui, panel: RibbonPanel, content: &str) {
+    let name = format!("{} {content}", panel.label());
+    crate::accessibility::record_current_window(ui, crate::GuiAccessibleRole::Toolbar, &name);
+}
 fn expansion_window(ui: &Ui, panel: RibbonPanel) -> imgui::Window<'_, '_, String> {
     // The hidden title strip is another presentation of the same transient ribbon window.
     ui.window(format!("##ribbon-additional-{panel:?}"))
@@ -359,6 +380,25 @@ fn draw_pin(ui: &Ui) {
         draw.add_line(point(from[0], from[1]), point(to[0], to[1]), ink)
             .build();
     }
+}
+/// A command of the ribbon can start while the additional commands stay open (#4429).
+fn over_command_row(context: &PanelDrawContext<'_>, display: &RibbonDisplayState) -> bool {
+    use crate::application::ribbon_display::RibbonPlacement;
+    if display.placement != RibbonPlacement::Top || display.mode != RibbonDisplay::Full {
+        return false;
+    }
+    let icons = context.owners.icons;
+    let height = icons.appearance.full_row_height() * icons.layout_factor();
+    let y = context.ui.io().mouse_pos[1];
+    (context.ribbon_bottom - height..context.ribbon_bottom).contains(&y)
+}
+/// A dialog can lie over the area, thus its buttons are not in the area. A menu of the area can
+/// also lie over it, and its rows belong to the area.
+fn press_is_in_window(ui: &Ui) -> bool {
+    let on_top = imgui::WindowHoveredFlags::ROOT_AND_CHILD_WINDOWS
+        | imgui::WindowHoveredFlags::ALLOW_WHEN_BLOCKED_BY_ACTIVE_ITEM;
+    inside_window(ui)
+        && (crate::widget_abi::any_popup_open(ui) || ui.is_window_hovered_with_flags(on_top))
 }
 fn inside_window(ui: &Ui) -> bool {
     let position = ui.window_pos();

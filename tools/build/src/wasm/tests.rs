@@ -9,9 +9,9 @@ fn parses_pinned_channel_and_rejects_missing_channel() {
     let tree = FixtureTree::new();
     tree.put(
         WASM_TOOLCHAIN_PATH,
-        "[toolchain]\nchannel = \"nightly-2026-09-25\"\n",
+        "[toolchain]\nchannel = \"nightly-2026-12-24\"\n",
     );
-    assert_eq!(pinned_channel(tree.root()).unwrap(), "nightly-2026-09-25");
+    assert_eq!(pinned_channel(tree.root()).unwrap(), "nightly-2026-12-24");
 
     tree.put(WASM_TOOLCHAIN_PATH, "[toolchain]\nprofile = \"minimal\"\n");
     assert!(pinned_channel(tree.root()).is_err());
@@ -22,7 +22,7 @@ fn wasm_check_and_build_invoke_expected_commands() {
     let tree = FixtureTree::new();
     tree.put(
         WASM_TOOLCHAIN_PATH,
-        "[toolchain]\nchannel = \"nightly-2026-09-25\"\n",
+        "[toolchain]\nchannel = \"nightly-2026-12-24\"\n",
     );
     let runner = FakeRunner::default();
     runner
@@ -33,7 +33,7 @@ fn wasm_check_and_build_invoke_expected_commands() {
     build(tree.root(), &runner).unwrap();
     let calls = runner.calls.borrow();
     assert_eq!(calls.len(), 3);
-    assert!(calls[0].join(" ").contains("+nightly-2026-09-25"));
+    assert!(calls[0].join(" ").contains("+nightly-2026-12-24"));
     assert!(calls[0].join(" ").contains("--exclude oblikovati-build"));
     assert!(calls[1].join(" ").contains("-p oblikovati-web"));
     assert!(calls[2].join(" ").contains("wasm-bindgen"));
@@ -44,7 +44,7 @@ fn wasm_package_stages_assets_and_creates_archive() {
     let tree = FixtureTree::new();
     tree.put(
         WASM_TOOLCHAIN_PATH,
-        "[toolchain]\nchannel = \"nightly-2026-09-25\"\n",
+        "[toolchain]\nchannel = \"nightly-2026-12-24\"\n",
     );
     tree.put("release.toml", include_str!("../../../../release.toml"));
     tree.put("LICENSE", "GPL-2.0-only\n");
@@ -112,13 +112,13 @@ fn wasm_tools_resolves_all_platforms_skips_installed_and_installs_missing() {
         Err("missing".into()),
         Ok(String::new()),
     ]);
-    tools::ensure_nightly_toolchain(tree.root(), &r_install, "nightly-2026-09-25").unwrap();
+    tools::ensure_nightly_toolchain(tree.root(), &r_install, "nightly-2026-12-24").unwrap();
     tools::ensure_wasm_bindgen(tree.root(), &r_install).unwrap();
     let calls = r_install.calls.borrow();
     assert!(
         calls
             .iter()
-            .any(|c| c.contains(&"nightly-2026-09-25".into()) && c.contains(&"rust-src".into()))
+            .any(|c| c.contains(&"nightly-2026-12-24".into()) && c.contains(&"rust-src".into()))
     );
     assert!(
         calls
@@ -129,7 +129,7 @@ fn wasm_tools_resolves_all_platforms_skips_installed_and_installs_missing() {
 
     tree.put(
         WASM_TOOLCHAIN_PATH,
-        "[toolchain]\nchannel = \"nightly-2026-09-25\"\n",
+        "[toolchain]\nchannel = \"nightly-2026-12-24\"\n",
     );
     let (host_dir, _, _) =
         tools::wasi_sdk_asset(std::env::consts::OS, std::env::consts::ARCH).unwrap();

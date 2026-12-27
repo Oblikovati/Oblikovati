@@ -131,9 +131,12 @@ impl PartDocument {
             .get(id)
             .map(|p| p.source.clone())
             .unwrap_or_default();
-        self.parameters
+        let mut changed = self.parameters.clone();
+        changed
             .set_expression(id, expression)
             .map_err(|e| validation_err("parameter expression", e))?;
+        self.require_dimension_values(&changed)?;
+        self.parameters = changed;
         model_states::record_parameter_edit(&mut self.extras.model_states, id, &prev, expression)?;
         let pid = ParameterId::new(id)?;
         self.on_parameters_changed(&[pid])?;
@@ -160,6 +163,7 @@ impl PartDocument {
         &mut self,
         sheet: oblikovati_parameters::ParameterSheet,
     ) -> Result<(), DomainError> {
+        self.require_dimension_values(&sheet)?;
         self.parameters = sheet;
         self.on_parameters_changed(&[])?;
         Ok(())

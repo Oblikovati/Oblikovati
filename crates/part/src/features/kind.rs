@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The kinds of Part features and datums that have a vertical slice.
-use super::registry::{self, datum_kind_from_def, solid_kind_from_def, spec_for};
-use super::surfacing_slices;
+use super::registry::{datum_kind_from_def, solid_kind_from_def, spec_for};
+use super::{surfacing_slices, wire_kinds};
 use crate::feature::part::PartFeatureDefinition;
 use serde::{Deserialize, Serialize};
 
@@ -40,6 +40,12 @@ pub enum PartFeatureKind {
     WorkAxisThroughPoints,
     WorkPointCoordinates,
     WorkPointAtReference,
+    WorkPlaneMidplane,
+    WorkPlaneTangent,
+    WorkPlaneTwoEdges,
+    WorkPlaneNormalToEdge,
+    WorkAxisFromGeometry,
+    WorkPointIntersection,
     BoundaryPatch,
     RuledSurface,
     NetworkSurface,
@@ -68,10 +74,36 @@ pub enum PartFeatureKind {
     Emboss,
     Rib,
     Unwrap,
+    Thread,
+    Slot,
+    Finish,
+    Mark,
+    BendPart,
+    SketchDrivenPattern,
+    Ucs,
+    IMate,
+    Simplify,
+    RepairBodies,
+    FitMeshFace,
+    CopyObject,
+    DerivedPart,
+    FreeformCylinder,
+    FreeformSphere,
+    FreeformTorus,
+    RailSurface,
+    SquareSurface,
+    RevolvedSurface,
+    SurfacePrimitive,
+    EditCurve,
+    KeypointCurve,
+    UntrimSurface,
+    EditMesh,
+    FreeformFace,
+    FreeformConvert,
 }
 
 impl PartFeatureKind {
-    /// Complete ordered catalog of all 60 Part feature, Datum, and Surfacing constructor variants.
+    /// Complete ordered catalog of all Part feature, Datum, and Surfacing constructor variants.
     pub const ALL: &'static [Self] = &[
         Self::Extrude,
         Self::Revolve,
@@ -105,6 +137,12 @@ impl PartFeatureKind {
         Self::WorkAxisThroughPoints,
         Self::WorkPointCoordinates,
         Self::WorkPointAtReference,
+        Self::WorkPlaneMidplane,
+        Self::WorkPlaneTangent,
+        Self::WorkPlaneTwoEdges,
+        Self::WorkPlaneNormalToEdge,
+        Self::WorkAxisFromGeometry,
+        Self::WorkPointIntersection,
         Self::BoundaryPatch,
         Self::RuledSurface,
         Self::NetworkSurface,
@@ -133,6 +171,32 @@ impl PartFeatureKind {
         Self::Emboss,
         Self::Rib,
         Self::Unwrap,
+        Self::Thread,
+        Self::Slot,
+        Self::Finish,
+        Self::Mark,
+        Self::BendPart,
+        Self::SketchDrivenPattern,
+        Self::Ucs,
+        Self::IMate,
+        Self::Simplify,
+        Self::RepairBodies,
+        Self::FitMeshFace,
+        Self::CopyObject,
+        Self::DerivedPart,
+        Self::FreeformCylinder,
+        Self::FreeformSphere,
+        Self::FreeformTorus,
+        Self::RailSurface,
+        Self::SquareSurface,
+        Self::RevolvedSurface,
+        Self::SurfacePrimitive,
+        Self::EditCurve,
+        Self::KeypointCurve,
+        Self::UntrimSurface,
+        Self::EditMesh,
+        Self::FreeformFace,
+        Self::FreeformConvert,
     ];
 
     /// Resolve the canonical command ID (e.g. `"Create.Extrude"`, `"WorkPlane.Offset"`).
@@ -158,7 +222,7 @@ impl PartFeatureKind {
     /// assert_eq!(PartFeatureKind::BoundaryPatch.wire_kind(), "boundaryPatch");
     /// ```
     pub const fn wire_kind(self) -> &'static str {
-        registry::wire_kind_for(self)
+        wire_kinds::wire_kind_for(self)
     }
 
     /// Return `true` when `self` is a datum or body-delete slice rather than a `features.add` kind.
@@ -184,6 +248,12 @@ impl PartFeatureKind {
                 | Self::WorkAxisThroughPoints
                 | Self::WorkPointCoordinates
                 | Self::WorkPointAtReference
+                | Self::WorkPlaneMidplane
+                | Self::WorkPlaneTangent
+                | Self::WorkPlaneTwoEdges
+                | Self::WorkPlaneNormalToEdge
+                | Self::WorkAxisFromGeometry
+                | Self::WorkPointIntersection
         )
     }
 

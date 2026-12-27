@@ -101,7 +101,7 @@ fn axis_kind(axis: SpatialAxis) -> Geometric3DConstraintKind {
 pub(super) fn add(
     sketches: &mut DocumentSketches,
     ids: &mut RecipeIdAllocator,
-    host: &SpatialHostContext,
+    host: &SpatialHostGeometry,
     request: AddSketch3DConstraintArgs,
 ) -> Result<Vec<u8>, Error> {
     let mut recipe = spatial_at(sketches, request.sketch_index)?.recipe();
@@ -120,7 +120,7 @@ pub(super) fn add(
 fn add_constraint_to_recipe(
     recipe: &mut SpatialSketchRecipe,
     ids: &mut RecipeIdAllocator,
-    host: &SpatialHostContext,
+    host: &SpatialHostGeometry,
     request: &AddSketch3DConstraintArgs,
 ) -> Result<(), Error> {
     let refs = request.entities.as_deref().unwrap_or(&[]);
@@ -160,7 +160,7 @@ fn push_on_face(
     id: SketchEntityId,
     refs: &[u64],
     face_ref: &str,
-    host: &SpatialHostContext,
+    host: &SpatialHostGeometry,
 ) -> Result<(), Error> {
     let pt_id = SketchEntityId(require_one(GEO3_D_ON_FACE.0.as_ref(), refs)?);
     let plane = host_context::resolve_plane_frame(face_ref, host)?;

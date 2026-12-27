@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch Polygon (part 5) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -118,17 +119,17 @@ fn when_choose_radial_cancel(world: &mut BddWorld) {
 }
 
 #[then("a six-sided profile appears and the center prompt returns")]
-fn then_six_sided_and_center_prompt(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn then_six_sided_and_center_prompt(_world: &mut BddWorld) {
+    expect::not_implemented("a six-sided profile appears and the center prompt returns");
 }
 
 #[then("a six-sided closed profile appears")]
 #[then("a six-sided profile is visible")]
-fn then_six_sided_visible(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn then_six_sided_visible(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the profile remains and Ready returns")]
-fn then_profile_remains_ready(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn then_profile_remains_ready(_world: &mut BddWorld) {
+    expect::not_implemented("the profile remains and Ready returns");
 }

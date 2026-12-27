@@ -8,6 +8,7 @@ use oblikovati_workspace::Workspace;
 use std::path::Path;
 
 const VERSION: &str = "0.171.0";
+const SAVED: &str = "/parts/picture.opd";
 
 /// One open document with the source of its file identities.
 struct Bench {
@@ -17,7 +18,7 @@ struct Bench {
 }
 
 fn saved_picture(bench: &mut Bench) -> Option<SavedPicture> {
-    let path = Path::new("/parts/picture.opd");
+    let path = Path::new(SAVED);
     let saved = bench
         .ws
         .save_document_as(bench.id, path, VERSION, &mut bench.guids);
@@ -56,6 +57,12 @@ fn a_save_writes_the_kept_picture_for_each_document_kind() {
             .unwrap();
         let saved = saved_picture(&mut bench);
         assert_eq!(saved, Some(SavedPicture { extent, rgb }), "{kind:?}");
+        bench.ws.close_document(bench.id, true).unwrap();
+        let path = Path::new(SAVED);
+        let opened = bench.ws.open_document(path, VERSION, &mut bench.guids);
+        bench.id = opened.unwrap_or_else(|cause| panic!("open {kind:?}: {cause}"));
+        // A save without a new picture keeps the picture of the file.
+        assert_eq!(saved_picture(&mut bench), saved, "{kind:?}");
     }
 }
 

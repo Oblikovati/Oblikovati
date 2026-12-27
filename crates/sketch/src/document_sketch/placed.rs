@@ -1,0 +1,67 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! A new placed sketch, and its identity, name, and geometry.
+use super::{DocumentSketchId, PlacedSketch, SketchDrafting, SketchLineStyle, SketchPlacement};
+use crate::sketch::{Sketch2D, SketchError};
+use oblikovati_parameters::ParameterCollection;
+use oblikovati_solve::diagnostics::ConstraintStructure;
+
+impl PlacedSketch {
+    pub(super) fn new(
+        id: DocumentSketchId,
+        name: &str,
+        placement: SketchPlacement,
+        geometry: Sketch2D,
+    ) -> Self {
+        Self {
+            id,
+            name: name.into(),
+            visible: true,
+            constraints_shown: false,
+            degrees_of_freedom_shown: false,
+            hidden_constraint_glyphs: Default::default(),
+            line_style: SketchLineStyle::default(),
+            placement,
+            orientation: None,
+            frame_edit: None,
+            point_projections: Vec::new(),
+            geometry_projections: Vec::new(),
+            block_instances: Vec::new(),
+            images: Vec::new(),
+            drafting: SketchDrafting::default(),
+            geometry,
+            evaluation: None,
+        }
+    }
+    /// Inspect the saved local sketch ID; example: `sketch.id()`.
+    pub fn id(&self) -> DocumentSketchId {
+        self.id
+    }
+    /// Inspect the authored name; example: `sketch.name()`.
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+    /// Inspect the immutable geometry owner; example: `sketch.geometry().points()`.
+    pub fn geometry(&self) -> &Sketch2D {
+        &self.geometry
+    }
+    /// Count the free directions of `geometry` with the references of this sketch: a projected
+    /// point, such as the origin, belongs to its source and cannot move.
+    pub(crate) fn structure_of(
+        &self,
+        geometry: &Sketch2D,
+        parameters: &ParameterCollection<u64>,
+        rank_tolerance: f64,
+    ) -> Result<ConstraintStructure, SketchError> {
+        let anchors = self.point_projections.iter();
+        let anchors = anchors.map(|projection| geometry.point(projection.anchor).copied());
+        let anchors = anchors.collect::<Result<Vec<_>, _>>()?;
+        geometry.analyze_with_grounded_points(parameters, &anchors, rank_tolerance)
+    }
+    /// A copy with other geometry, for a preview that the document does not keep.
+    pub(crate) fn with_geometry(&self, geometry: Sketch2D) -> Self {
+        Self {
+            geometry,
+            ..self.clone()
+        }
+    }
+}

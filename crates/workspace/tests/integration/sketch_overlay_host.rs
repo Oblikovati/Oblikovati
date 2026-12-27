@@ -57,7 +57,7 @@ fn curves(batch: &SketchRenderBatch) -> Vec<Vec<[f64; 3]>> {
 fn a_planar_sketch_is_drawn_on_its_plane_in_centimetres() {
     let batch = strokes(|host| {
         let sketch = sketch_on(host, "xz");
-        add_line(host, sketch, [[0.0, 0.0], [30.0, 20.0]], false);
+        add_line(host, sketch, [[0.0, 0.0], [3.0, 2.0]], false);
     });
     assert!(batch.declines.is_empty(), "{:?}", batch.declines);
     let curves = curves(&batch);
@@ -74,7 +74,7 @@ fn a_planar_sketch_is_drawn_on_its_plane_in_centimetres() {
 fn a_construction_line_has_its_own_colour_and_dashes() {
     let batch = strokes(|host| {
         let sketch = sketch_on(host, "xy");
-        add_line(host, sketch, [[0.0, 0.0], [30.0, 0.0]], true);
+        add_line(host, sketch, [[0.0, 0.0], [3.0, 0.0]], true);
     });
     let expected = SketchOverlayPalette::dark_default().construction;
     let styles = batch.items.iter().filter_map(|item| match &item.primitive {
@@ -91,7 +91,7 @@ fn a_construction_line_has_its_own_colour_and_dashes() {
 fn a_hidden_sketch_has_no_strokes() {
     let batch = strokes(|host| {
         let sketch = sketch_on(host, "xy");
-        add_line(host, sketch, [[0.0, 0.0], [30.0, 0.0]], false);
+        add_line(host, sketch, [[0.0, 0.0], [3.0, 0.0]], false);
         let hide = json!({"sketchIndex": sketch, "property": "visible", "value": "false"});
         call(host, METHOD_SKETCH_SET_PROPERTY, hide);
     });
@@ -103,7 +103,7 @@ fn a_sketch_around_a_cylinder_is_drawn_on_the_cylinder() {
     let batch = strokes(|host| {
         let (face, ..) = super::wrapped_cylinder_host::create_cylinder_part(host);
         let sketch = sketch_on(host, &format!("wrapped:{face}@0.0"));
-        add_line(host, sketch, [[0.0, 50.0], [100.0, 50.0]], false);
+        add_line(host, sketch, [[0.0, 5.0], [10.0, 5.0]], false);
     });
     assert!(batch.declines.is_empty(), "{:?}", batch.declines);
     let curves = curves(&batch);
@@ -143,7 +143,7 @@ fn an_arc_follows_the_direction_of_the_request() {
             let sketch = sketch_on(host, "xy");
             let arc = json!({
                 "sketchIndex": sketch, "kind": "arc", "ccw": ccw,
-                "points": [[0, 0], [10, 0], [0, 10]]
+                "points": [[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]]
             });
             call(host, METHOD_SKETCH_ADD_ENTITY, arc);
         });

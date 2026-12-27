@@ -2,9 +2,9 @@
 //! Selection filter and visibility picking black-box steps (#4304).
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_model_healthy, assert_model_tree_active, assert_selection_count, click_ui,
-    ensure_cv_curve, ensure_part_doc, ensure_surface_patch,
+    assert_selection_count, click_ui, ensure_cv_curve, ensure_part_doc, ensure_surface_patch,
 };
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -124,11 +124,13 @@ fn then_only_that_surface_not_group(world: &mut BddWorld) {
 }
 
 #[then(regex = r#"^a chooser lists "([^"]+)" and "([^"]+)"$"#)]
-fn then_chooser_lists_two(world: &mut BddWorld, a: String, b: String) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
-    assert!(!a.is_empty(), "expected non-empty step parameter");
-    assert!(!b.is_empty(), "expected non-empty step parameter");
+fn then_chooser_lists_two(
+    _world: &mut BddWorld,
+    _a: String,
+    _b: String,
+    step: &cucumber::gherkin::Step,
+) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("only the front surface is picked")]
@@ -148,9 +150,8 @@ fn then_referenced_surface_picked(world: &mut BddWorld) {
 }
 
 #[then("the edit is refused")]
-fn then_edit_refused(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_edit_refused(_world: &mut BddWorld) {
+    expect::not_implemented("the edit is refused");
 }
 
 #[then("the locator is picked and can be deleted")]

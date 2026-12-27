@@ -12,7 +12,6 @@ use oblikovati_api::{
 use oblikovati_command_core::{
     CatalogState, CommandAvailability, CommandCatalog, CommandDescriptor, CommandError,
     CommandSlice, FeatureSlice, KeyboardRouter, MarkingMenus, Surface, ToolLaunchMode,
-    validate_command_id,
 };
 use oblikovati_foundation::{DocumentKind, FeatureId};
 
@@ -176,7 +175,11 @@ fn command_catalog_serves_search_list_create_set_state_execute_and_slices() {
         .unwrap();
     assert_eq!(created.id, "Addin.ExportBom");
     assert!(matches!(
-        validate_command_id("badid"),
+        catalog.create_addin_command(&CreateCommandArgs {
+            id: "badid".into(),
+            display_name: "Bad".into(),
+            ..CreateCommandArgs::default()
+        }),
         Err(CommandError::InvalidId { .. })
     ));
     assert!(matches!(
@@ -249,6 +252,25 @@ fn smooth_g2_commands_are_searchable_in_canonical_catalog() {
         .collect();
     assert!(ids.iter().any(|id| id == "Sketch.Smooth"), "got {ids:?}");
     assert!(ids.iter().any(|id| id == "Sketch3D.Smooth"), "got {ids:?}");
+}
+
+#[test]
+fn a_search_with_two_words_finds_the_names_that_have_both() {
+    let mut catalog = CommandCatalog::with_canonical_defaults();
+    for (id, name) in [
+        ("Sketch3D.ParallelXZ", "XZ Parallel"),
+        ("Sketch3D.ParallelY", "Y Parallel"),
+        ("Sketch3D.ParallelX", "X Parallel"),
+    ] {
+        let command = CommandDescriptor::builtin(id, name);
+        catalog.register(command).expect("new command");
+    }
+    let query = "X Parallel".into();
+    let found = catalog.search(&SearchCommandsArgs { query }).commands;
+    let ids: Vec<String> = found.into_iter().flatten().map(|item| item.id).collect();
+    assert_eq!(ids[0], "Sketch3D.ParallelX", "{ids:?}");
+    assert!(ids.iter().any(|id| id == "Sketch3D.ParallelXZ"), "{ids:?}");
+    assert!(!ids.iter().any(|id| id == "Sketch3D.ParallelY"), "{ids:?}");
 }
 
 fn catalog_state(has_active_document: bool, kind: Option<DocumentKind>) -> CatalogState {

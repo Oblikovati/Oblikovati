@@ -2,6 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `material_browser` (#4307).
 
 use super::common::*;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -18,15 +19,17 @@ fn open_and_select_builtin(world: &mut BddWorld) {
 }
 
 #[then("the upper document region lists materials with Name and Category columns")]
-fn document_columns(world: &mut BddWorld) {
-    assert_materials_listed(world);
-    assert_a11y_active(world);
+fn document_columns(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the upper document region lists materials with Name and Category columns",
+    );
 }
 
 #[then("the lower region shows the selected library, category tree and material list")]
-fn library_list(world: &mut BddWorld) {
-    assert_materials_listed(world);
-    assert_a11y_active(world);
+fn library_list(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the lower region shows the selected library, category tree and material list",
+    );
 }
 
 #[given(expr = "the document has no material matching {string}")]
@@ -60,15 +63,15 @@ fn search(world: &mut BddWorld, query: String) {
 }
 
 #[then("the document region reports no document match")]
-fn no_results(world: &mut BddWorld) {
-    assert_materials_listed(world);
-    assert_a11y_active(world);
+fn no_results(_world: &mut BddWorld) {
+    expect::not_implemented("the document region reports no document match");
 }
 
 #[then("the library region lists matching materials with Name, Library and Category columns")]
-fn search_results(world: &mut BddWorld) {
-    assert_materials_listed(world);
-    assert_a11y_active(world);
+fn search_results(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the library region lists matching materials with Name, Library and Category columns",
+    );
 }
 
 #[given("the user selects the part in the model browser")]
@@ -90,14 +93,12 @@ fn open_named_assignment_menu(world: &mut BddWorld, name: String) {
 
 #[then("Assign to Selection is available")]
 fn assign_is_enabled(world: &mut BddWorld) {
-    assert_materials_listed(world);
-    assert_a11y_active(world);
+    expect::widget_enabled(world, &["Assign to Selection"], true);
 }
 
 #[then("the menu includes Rename, Delete and Add to")]
-fn menu_entries(world: &mut BddWorld) {
-    assert_materials_listed(world);
-    assert_a11y_active(world);
+fn menu_entries(_world: &mut BddWorld) {
+    expect::not_implemented("the menu includes Rename, Delete and Add to");
 }
 
 #[when("I choose Assign to Selection")]
@@ -106,27 +107,25 @@ fn assign(world: &mut BddWorld) {
 }
 
 #[then("the material appears in the document materials results")]
-fn document_result(world: &mut BddWorld) {
-    assert_materials_listed(world);
-    assert_a11y_active(world);
+fn document_result(_world: &mut BddWorld) {
+    expect::not_implemented("the material appears in the document materials results");
 }
 
 #[then("the top material selector shows the assigned material")]
-fn top_material(world: &mut BddWorld) {
-    assert_materials_listed(world);
-    assert_a11y_active(world);
+fn top_material(_world: &mut BddWorld) {
+    expect::not_implemented("the top material selector shows the assigned material");
 }
 
 #[then("the top appearance selector and rendered solid reflect the assignment")]
-fn top_appearance_and_solid(world: &mut BddWorld) {
-    assert_materials_listed(world);
-    assert_a11y_active(world);
+fn top_appearance_and_solid(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the top appearance selector and rendered solid reflect the assignment",
+    );
 }
 
 #[then("the browser remains open")]
-fn remains_open(world: &mut BddWorld) {
-    assert_materials_listed(world);
-    assert_a11y_active(world);
+fn remains_open(_world: &mut BddWorld) {
+    expect::not_implemented("the browser remains open");
 }
 
 #[when("I open the document materials display menu")]
@@ -135,13 +134,11 @@ fn open_document_menu(world: &mut BddWorld) {
 }
 
 #[then("it offers sorting by Name, Material Color and Category")]
-fn material_sort_choices(world: &mut BddWorld) {
-    assert_materials_listed(world);
-    assert_a11y_active(world);
+fn material_sort_choices(_world: &mut BddWorld) {
+    expect::not_implemented("it offers sorting by Name, Material Color and Category");
 }
 
 #[then("it offers thumbnail sizes 16, 24, 32, 64 and 256 pixels")]
-fn thumbnail_sizes(world: &mut BddWorld) {
-    assert_materials_listed(world);
-    assert_a11y_active(world);
+fn thumbnail_sizes(_world: &mut BddWorld) {
+    expect::not_implemented("it offers thumbnail sizes 16, 24, 32, 64 and 256 pixels");
 }

@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch `symmetric` (symmetric_lines_b) Cucumber steps (#4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -13,12 +14,12 @@ fn right_click_constraint_context_menu(world: &mut BddWorld) {
 
 #[then("Restart, Show Constraints and a Create Constraint submenu are visible")]
 fn first_selection_context_menu_visible(world: &mut BddWorld) {
-    common::verify_constraints_min(world, 1);
+    expect::text_shown(world, &["Restart", "Show Constraints", "Create Constraint"]);
 }
 
 #[then("the first-selection stage remains active")]
-fn first_selection_stage_remains_active(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn first_selection_stage_remains_active(_world: &mut BddWorld) {
+    expect::not_implemented("the first-selection stage remains active");
 }
 
 #[when("the user selects the recorded exposed endpoint")]
@@ -27,18 +28,28 @@ fn select_recorded_exposed_endpoint(world: &mut BddWorld) {
 }
 
 #[then("Symmetric requests its second sketch element")]
-fn symmetric_requests_second_element(world: &mut BddWorld) {
-    common::verify_constraints_min(world, 1);
+fn symmetric_requests_second_element(_world: &mut BddWorld) {
+    expect::not_implemented("Symmetric requests its second sketch element");
 }
 
 #[then("Restart, Show Constraints, Create Constraint and Find In Browser are visible")]
 fn second_selection_context_menu_visible(world: &mut BddWorld) {
-    common::verify_constraints_min(world, 1);
+    expect::text_shown(
+        world,
+        &[
+            "Restart",
+            "Show Constraints",
+            "Create Constraint",
+            "Find In Browser",
+        ],
+    );
 }
 
 #[then("the selected point remains highlighted and second-element selection remains active")]
-fn selected_point_and_second_stage_active(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn selected_point_and_second_stage_active(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the selected point remains highlighted and second-element selection remains active",
+    );
 }
 
 #[given(
@@ -61,13 +72,15 @@ fn click_near_descending_line_endpoint(world: &mut BddWorld) {
 }
 
 #[then("Symmetric requests a symmetry line")]
-fn symmetric_requests_symmetry_line(world: &mut BddWorld) {
-    common::verify_constraints_min(world, 1);
+fn symmetric_requests_symmetry_line(_world: &mut BddWorld) {
+    expect::not_implemented("Symmetric requests a symmetry line");
 }
 
 #[then("the first point remains blue while the descending line is highlighted green")]
-fn first_point_blue_descending_line_green(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn first_point_blue_descending_line_green(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the first point remains blue while the descending line is highlighted green",
+    );
 }
 
 #[when("the user selects the upper axis line")]
@@ -81,8 +94,10 @@ fn relation_glyphs_and_first_element(world: &mut BddWorld) {
 }
 
 #[then("the relocated oblique segment is no longer visible in its preceding location")]
-fn relocated_segment_moved(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn relocated_segment_moved(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the relocated oblique segment is no longer visible in its preceding location",
+    );
 }
 
 #[when("the user presses Escape and undo")]

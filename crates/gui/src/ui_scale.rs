@@ -14,11 +14,11 @@ const INTER_SEMIBOLD: &[u8] = include_bytes!("../assets/fonts/Inter-SemiBold.ttf
 const NUMERIC_FACE: &[u8] = include_bytes!("../assets/fonts/JetBrainsMono-Medium.ttf");
 const CHROME_GLYPH_RANGES: &[u32] = &[
     0x0020, 0x007E, // Basic Latin
-    0x00B0, 0x00B1, // degree °, plus-minus ±
-    0x00D7, 0x00D8, // multiply ×, diameter Ø
+    0x00A0, 0x00FF, // Latin-1 Supplement (·, °, ±, ×, Ø, accented letters)
     0x03B8, 0x03B8, // Greek small letter theta θ
     0x03C6, 0x03C6, // Greek small letter phi φ
     0x2013, 0x2014, // en-dash, em-dash
+    0x2018, 0x201D, // curly quotes ‘ ’ “ ”
     0x2022, 0x2022, // bullet •
     0x2026, 0x2026, // ellipsis …
     0x2039, 0x203A, // single angle quotes ‹ ›
@@ -26,23 +26,25 @@ const CHROME_GLYPH_RANGES: &[u32] = &[
     0x2212, 0x2212, // minus −
     0x22EE, 0x22EE, // vertical ellipsis ⋮
     0x2300, 0x2300, // diameter ⌀
-    0x25B4, 0x25B4, // small up triangle ▴
-    0x25B8, 0x25B8, // small right triangle ▸
-    0x25BC, 0x25BC, // down triangle ▼
-    0x25BE, 0x25BE, // small down triangle ▾
-    0x2713, 0x2713, // check mark ✓
+    0x25A0, 0x25FF, // geometric shapes (■, □, ▴, ▸, ▼, ▾, ●, ○, ◆)
+    0x26A0, 0x26A1, // warning ⚠, high voltage ⚡
+    0x2713, 0x2718, // check/cross marks ✓ ✔ ✕ ✖ ✗ ✘
     0,
 ];
 pub(crate) fn font_raster_scale(request: &GuiFrameRequest) -> Result<f32, String> {
     let scale = request.layout_scale().into_iter().fold(0., f32::max);
-    let pixels = DEFAULT_FONT_PIXELS * scale;
-    if !pixels.is_finite() || pixels <= 0. || pixels > MAX_FONT_PIXELS {
-        return Err(format!(
-            "GUI font size {pixels} pixels for layout scale {:?}: expected finite size in (0, {MAX_FONT_PIXELS}]",
-            request.layout_scale()
-        ));
-    }
+    check_font_pixels(scale)?;
     Ok(scale)
+}
+/// Refuse a scale that gives no usable font; example: `check_font_pixels(1.5)?`.
+pub(crate) fn check_font_pixels(scale: f32) -> Result<(), String> {
+    let pixels = DEFAULT_FONT_PIXELS * scale;
+    if pixels.is_finite() && pixels > 0. && pixels <= MAX_FONT_PIXELS {
+        return Ok(());
+    }
+    Err(format!(
+        "GUI font size {pixels} pixels for layout scale {scale}: expected finite size in (0, {MAX_FONT_PIXELS}]"
+    ))
 }
 pub(crate) fn rebuild_font_atlas(context: &mut Context, scale: f32) -> GuiAtlas {
     context.fonts().clear();
@@ -65,9 +67,9 @@ fn chrome_font_config(size_pixels: f32, glyph_ranges: FontGlyphRanges) -> FontCo
 }
 const UI_SYMBOL_FALLBACK_RANGES: &[u32] = &[
     0x22EE, 0x22EE, // vertical ellipsis ⋮
-    0x25B4, 0x25B4, // small up triangle ▴
-    0x25B8, 0x25B8, // small right triangle ▸
-    0x25BE, 0x25BE, // small down triangle ▾
+    0x25A0, 0x25FF, // geometric shapes (●, ○, ▴, ▸, ▾, ◆)
+    0x26A0, 0x26A1, // warning ⚠
+    0x2713, 0x2718, // check/cross marks ✓ ✕ ✗
     0,
 ];
 fn ui_symbol_fallback(size_pixels: f32) -> FontSource<'static> {
@@ -249,13 +251,6 @@ impl GuiScalePreferences {
     pub(crate) fn request(&mut self) {
         self.open.set_open(true);
     }
-    pub(crate) fn request_document(&mut self, _document: u64) {}
-    pub(crate) fn acknowledge_document_units(
-        &mut self,
-        _document: u64,
-        _result: Result<(), String>,
-    ) {
-    }
     pub(crate) fn validate_constraint_settings(
         &self,
         _action: &GuiShellAction,
@@ -287,8 +282,7 @@ impl GuiScalePreferences {
         let mut open = self.open.is_open();
         let mut close_requested = false;
         let escape = Self::dockable_window(ui, "Application Options", &mut open)
-            .scroll_bar(false)
-            .scrollable(false)
+            .without_scroll()
             .build(|| {
                 let body = crate::widget_abi::child_region(
                     ui,
@@ -303,7 +297,7 @@ impl GuiScalePreferences {
                         ui.plain_text("UI");
                     }
                     ui.separator();
-                    ui.text_colored(crate::theme::text_secondary(ui), "Text size");
+                    ui.colored_text(crate::theme::text_secondary(ui), "Text size");
                     scale_choices(
                         ui,
                         options,

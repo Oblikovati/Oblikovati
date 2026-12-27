@@ -48,4 +48,6 @@ pub struct GuiFrameOutput {
     pub activity: GuiFrameActivity,
     /// The unobstructed document area in framebuffer pixels, if it has positive size.
     pub document_area: Option<[u32; 4]>,
+    /// The document windows that share the document area; empty while one window fills it.
+    pub window_tiles: Vec<crate::GuiWindowTile>,
 }

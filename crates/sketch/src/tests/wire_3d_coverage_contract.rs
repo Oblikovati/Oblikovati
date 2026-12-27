@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Tier-2 wire contract tests for 3D `Sketch3D` dispatch surfaces.
 
-use crate::{DocumentSketches, Sketch3D, SketchEntityId};
+use crate::{DocumentSketches, Sketch3D, SketchEntityId, SpatialHostGeometry};
 use oblikovati_api::wire::*;
 use oblikovati_foundation::{RecipeIdAllocator, UnitsOfMeasure};
 use oblikovati_parameters::ParameterSheet;
@@ -292,26 +292,16 @@ fn assert_spatial_host_curves(e: &mut WireEnv3D, l0: u64, sp: u64, hx: u64) {
 }
 
 fn dispatch_host_includes(e: &mut WireEnv3D) -> Vec<u8> {
-    let bodies = [(
-        "B1".into(),
-        vec![(
-            b"f0".to_vec(),
-            [0.0, 0.0, 1.0],
-            vec![[[0.0, 0.0, 1.0], [2.0, 0.0, 1.0]]],
-        )],
-    )];
-    let planes = [(
-        vec!["WP1".into()],
-        2_usize,
-        [
-            [0.0, 0.0, 2.0],
-            [1.0, 0.0, 0.0],
-            [0.0, 1.0, 0.0],
-            [0.0, 0.0, 1.0],
-        ],
-    )];
-    let pts = [(vec!["WPT1".into()], [5.0, 6.0, 7.0])];
-    let segs = [(vec!["WAX1".into()], [[0.0, 0.0, 0.0], [0.0, 0.0, 4.0]])];
+    let mut host = SpatialHostGeometry::default();
+    let frame = [
+        [0.0, 0.0, 2.0],
+        [1.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0],
+        [0.0, 0.0, 1.0],
+    ];
+    host.add_plane(vec!["WP1".into()], 2, frame);
+    host.add_point(vec!["WPT1".into()], [5.0, 6.0, 7.0]);
+    host.add_segment(vec!["WAX1".into()], [[0.0; 3], [0.0, 0.0, 4.0]]);
     let inc_raw = serde_json::to_vec(
         &json!({"sketchIndex": 0, "refs": ["WPT1", "WAX1", "origin/axis/y", "edge:0", "vertex:0", "missing"]}),
     )
@@ -320,7 +310,7 @@ fn dispatch_host_includes(e: &mut WireEnv3D) -> Vec<u8> {
         &mut e.sk,
         &e.params,
         &mut e.ids,
-        (&bodies, &planes, &pts, &segs),
+        &host,
         METHOD_SKETCH3_D_INCLUDE,
         &inc_raw,
     )

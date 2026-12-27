@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Work Axis split button and constructor dropdown menu in 3D Model > Work Features (#3918).
+use crate::accessible_controls::AccessibleControls;
 use crate::{
     GuiCommandState, GuiShellAction,
     icons::{GuiRibbonIcons, IconGlyph, IconSize},
@@ -44,7 +45,7 @@ fn draw_variants_popup(
     icons: &GuiRibbonIcons,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let Some(_popup) = ui.begin_popup("##axis-variant-menu") else {
+    let Some(_popup) = ui.popup_menu("##axis-variant-menu") else {
         return;
     };
     let _button_color =

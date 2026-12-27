@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Retain authored sketch text independently of its derived glyph outlines.
+use super::text_font::with_saved_font;
 use super::{Sketch2D, SketchEntityId, SketchError, SketchRecipe, SketchTextParameterBinding};
 use oblikovati_api::types::{
     Color, SKETCH_TEXT_FIELD_MODEL_PARAMETER, SketchTextField, SketchTextFraction,
@@ -68,6 +69,28 @@ pub struct SketchText2D {
     pub parameter_bindings: Vec<SketchTextParameterBinding>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub geometry_path: Option<super::SketchGeometryTextLayout>,
+    /// The font file of the text; the recipe has it in `font_files`.
+    #[serde(skip)]
+    pub font: Option<super::SketchTextFont>,
+    /// Only in a recipe: the identity of the file in `font_files`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) font_file: Option<String>,
+}
+
+impl SketchText2D {
+    /// A text with a literal style and the fonts of the computer.
+    /// Example: `sketch.add_text(SketchText2D::new(id, anchor, style))?`.
+    pub fn new(id: SketchEntityId, anchor: SketchEntityId, style: SketchTextStyle) -> Self {
+        Self {
+            id,
+            anchor,
+            style,
+            parameter_bindings: Vec::new(),
+            geometry_path: None,
+            font: None,
+            font_file: None,
+        }
+    }
 }
 
 impl Sketch2D {
@@ -131,6 +154,9 @@ impl Sketch2D {
                 ))
             })?;
         normalize_bound_text_style(&mut style, &parameter_bindings)?;
+        if text.style.family != style.family {
+            text.font = None;
+        }
         text.style = style;
         text.parameter_bindings = parameter_bindings;
         Ok(())
@@ -154,7 +180,7 @@ impl Sketch2D {
             (v, None) if v > LINKED_TEXT_RECIPE_VERSION => Ok(()),
             (v, Some(texts)) if v > LINKED_TEXT_RECIPE_VERSION => texts
                 .iter()
-                .try_for_each(|text| self.add_text(text.clone())),
+                .try_for_each(|text| self.add_text(with_saved_font(text, recipe)?)),
             (TEXT_RECIPE_VERSION | LINKED_TEXT_RECIPE_VERSION, Some(texts))
                 if !texts.is_empty()
                     && texts.iter().any(has_text_fields)
@@ -162,7 +188,7 @@ impl Sketch2D {
             {
                 texts
                     .iter()
-                    .try_for_each(|text| self.add_text(text.clone()))
+                    .try_for_each(|text| self.add_text(with_saved_font(text, recipe)?))
             }
             (version, texts) => Err(SketchError::Definition(format!(
                 "text recipe {texts:?} in version {version}: expected literal text in version {TEXT_RECIPE_VERSION}, linked text in version {LINKED_TEXT_RECIPE_VERSION}, or no text list in earlier versions"

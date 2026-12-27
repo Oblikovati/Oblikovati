@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch `slot-center-point-arc` (slot_center_point_arc_a) Cucumber steps (#4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -19,19 +20,19 @@ fn open_measure_select_outer_inner(world: &mut BddWorld) {
 }
 
 #[then("both sweeps are 90.00 degrees with matching displayed centers")]
-fn both_sweeps_90_matching_centers(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn both_sweeps_90_matching_centers(_world: &mut BddWorld) {
+    expect::not_implemented("both sweeps are 90.00 degrees with matching displayed centers");
 }
 
 #[then("both displayed centers are (0, 5.079, 9.113) mm")]
 #[then("both displayed centers are (0,5.079,9.113) mm")]
-fn both_centers_0_5_079_9_113(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn both_centers_0_5_079_9_113(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("Maximum Distance is 5.831 mm")]
 fn max_dist_5_831(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["Maximum Distance", "5.831 mm"]);
 }
 
 #[given(
@@ -52,8 +53,8 @@ fn press_escape_reopen_width_dim(world: &mut BddWorld) {
 }
 
 #[then("Edit Dimension shows retained 2 mm")]
-fn edit_dimension_shows_retained_2_mm(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn edit_dimension_shows_retained_2_mm(_world: &mut BddWorld) {
+    expect::not_implemented("Edit Dimension shows retained 2 mm");
 }
 
 #[given("its width dimension is open with retained 2 mm")]
@@ -62,18 +63,18 @@ fn width_dim_open_retained_2(world: &mut BddWorld) {
 }
 
 #[then("the curved band and caps visibly widen")]
-fn curved_band_and_caps_widen(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn curved_band_and_caps_widen(_world: &mut BddWorld) {
+    expect::not_implemented("the curved band and caps visibly widen");
 }
 
 #[then("Ready reports 51 dimensions needed")]
 fn ready_reports_51_dof(world: &mut BddWorld) {
-    common::verify_dof_queried(world, None);
+    expect::dimensions_needed(world, 51);
 }
 
 #[then("width 3 and radius 4 and sweep 90 annotations remain")]
-fn width_3_radius_4_sweep_90_remain(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn width_3_radius_4_sweep_90_remain(_world: &mut BddWorld) {
+    expect::not_implemented("width 3 and radius 4 and sweep 90 annotations remain");
 }
 
 #[given(
@@ -90,17 +91,27 @@ fn earlier_center_and_sweep_recorded(world: &mut BddWorld) {
 
 #[then("Center Distance is 0.000 mm and Minimum Distance is 3.000 mm")]
 fn min_dist_3_center_dist_0(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(
+        world,
+        &[
+            "Center Distance",
+            "0.000 mm",
+            "Minimum Distance",
+            "3.000 mm",
+        ],
+    );
 }
 
 #[then("both retain the earlier displayed common center and sweep 90.00 degrees")]
-fn retain_common_center_and_sweep_90(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn retain_common_center_and_sweep_90(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "both retain the earlier displayed common center and sweep 90.00 degrees",
+    );
 }
 
 #[then("Maximum Distance is 6.042 mm")]
 fn max_dist_6_042(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["Maximum Distance", "6.042 mm"]);
 }
 
 #[given(
@@ -128,16 +139,17 @@ fn type_1_2_0_separately_enter(world: &mut BddWorld) {
 }
 
 #[then("the editor closes and the annotation reads 120.00")]
-fn editor_closes_annotation_120(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn editor_closes_annotation_120(_world: &mut BddWorld) {
+    expect::not_implemented("the editor closes and the annotation reads 120.00");
 }
 
 #[then("the curved band extends")]
-fn curved_band_extends(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn curved_band_extends(_world: &mut BddWorld) {
+    expect::not_implemented("the curved band extends");
 }
 
 #[then("the status is Ready with 51 dimensions needed")]
 fn status_ready_51_dof(world: &mut BddWorld) {
-    common::verify_dof_queried(world, None);
+    expect::status(world, &["Ready"]);
+    expect::dimensions_needed(world, 51);
 }

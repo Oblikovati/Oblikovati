@@ -4,6 +4,7 @@
 //! Every plate is symmetric about the mirror plane and every feature is on one side of it. Thus a
 //! correct mirror gives a body that is symmetric again, which the `then` steps can measure.
 
+use crate::mm_point;
 use crate::{
     steps::part::{
         patterns_work_group::ops::{
@@ -160,7 +161,7 @@ fn rect_sketch(world: &BddWorld, plane: &CreateSketchArgs, [x0, y0, x1, y1]: Rec
         let line = AddSketchEntityArgs {
             sketch_index: sketch,
             kind: "line".into(),
-            points: Some(vec![Some(start.to_vec()), Some(end.to_vec())]),
+            points: Some(vec![mm_point(*start), mm_point(end)]),
             ..Default::default()
         };
         let added = client.sketch().add_entity(&line);

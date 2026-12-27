@@ -1,13 +1,37 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Exhaustive Drawing `FeatureSlice` / `CommandSlice` registry and `drawing.*` wire entrypoint.
 
+mod baseline;
+mod baseline_set;
+mod followed_dimensions;
+#[cfg(test)]
+mod followed_dimensions_tests;
+mod followed_ordinates;
+mod item_tools;
+mod moved_dimension;
+mod ordinate;
+mod panel_commit;
+mod panel_rules;
+mod panel_tools;
+mod section_line_sketch;
+mod sheet_drawing;
+mod sheet_model;
+mod sheet_paper;
 mod spec;
 mod spec_table;
+mod spec_table_annotations;
 mod spec_table_views;
+mod spec_view_fields;
+mod style_editor;
+mod table_tools;
 mod tool;
+mod view_panel;
+mod view_sketches;
 mod wire;
 mod wire_annotations_ext;
 mod wire_annotations_markup;
+mod wire_arc_length;
+mod wire_custom_table;
 mod wire_derived_views;
 mod wire_dimensions;
 mod wire_dimensions_ext;
@@ -17,15 +41,23 @@ mod wire_dimensions_fmt;
 mod wire_dxf;
 #[cfg(test)]
 mod wire_dxf_tests;
+mod wire_edge_picks;
+mod wire_ordinates;
+mod wire_radial_dimensions;
+mod wire_sheet_edit;
 mod wire_sheet_formats;
 mod wire_sheets;
+mod wire_view_curves;
 mod wire_view_geom;
 #[cfg(test)]
 mod wire_view_geom_tests;
 mod wire_views_ext;
 
+pub use baseline::BaselineLayout;
+pub use sheet_model::DrawingSheetModel;
 pub use wire::DRAWING_COMMAND_METHODS;
 
+use crate::models::DrawingModels;
 use crate::{
     model::{DrawingDocument, DrawingRecipe},
     projection::{DrawingProjectionService, ProjectedDrawingView},
@@ -34,7 +66,7 @@ use oblikovati_command_core::{
     BindableOperation, CommandBarGrammar, CommandDescriptor, CommandSlice, FeatureSlice,
     InteractiveTool, PropertyPanelSpec, RecipeCodec, Surface, ToolLaunchMode, WireEndpoint,
 };
-use oblikovati_foundation::{DomainError, FeatureId};
+use oblikovati_foundation::{DomainError, FeatureId, SheetScene};
 use oblikovati_part::EvaluatedPart;
 use spec::{build_bindings, build_descriptor, build_grammar, build_panel, drawing_recipe_codec};
 use spec_table::spec_for;
@@ -58,6 +90,10 @@ pub enum DrawingCommandKind {
     AddNote,
     AddCenterline,
     SetStandard,
+    LeaderText,
+    GeneralTable,
+    GeneralDimension,
+    CreateSheetFormat,
 }
 
 impl DrawingCommandKind {
@@ -77,6 +113,10 @@ impl DrawingCommandKind {
         Self::AddNote,
         Self::AddCenterline,
         Self::SetStandard,
+        Self::LeaderText,
+        Self::GeneralTable,
+        Self::GeneralDimension,
+        Self::CreateSheetFormat,
     ];
 
     /// Return the canonical command identifier for this drawing command slice.
@@ -211,29 +251,90 @@ impl DrawingCommandSlice {
         method: &str,
         request_json: &str,
     ) -> Result<String, DomainError> {
-        wire::dispatch_wire(doc, source_part, &[], method, request_json)
+        wire::dispatch_wire(
+            doc,
+            &DrawingModels::of_part(source_part),
+            &[],
+            method,
+            request_json,
+        )
     }
 
-    /// Dispatch a `drawing.*` wire request with source-part retrievable parameters `(name, value_mm)`.
+    /// Dispatch a `drawing.*` wire request with the open models and the retrievable parameters.
     ///
     /// # Example
     /// ```no_run
-    /// use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument};
+    /// use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument, DrawingModels};
     /// fn run(doc: &mut DrawingDocument) {
     ///     let params = vec![("d0".to_owned(), oblikovati_foundation::Quantity { value: 4.0, dimension: oblikovati_foundation::Dimension::Length })];
     ///     let _ = DrawingCommandSlice::dispatch_wire_with_params(
-    ///         doc, None, &params, "drawingDimensions.retrieve", r#"{"viewName":"Front"}"#,
+    ///         doc, &DrawingModels::default(), &params, "drawingDimensions.retrieve", r#"{"viewName":"Front"}"#,
     ///     );
     /// }
     /// ```
     pub fn dispatch_wire_with_params(
         doc: &mut DrawingDocument,
-        source_part: Option<&EvaluatedPart>,
+        models: &DrawingModels<'_>,
         source_params: &[(String, oblikovati_foundation::Quantity)],
         method: &str,
         request_json: &str,
     ) -> Result<String, DomainError> {
-        wire::dispatch_wire(doc, source_part, source_params, method, request_json)
+        wire::dispatch_wire(doc, models, source_params, method, request_json)
+    }
+
+    /// Put the item of a finished panel on the active sheet. `source` is the text of the file
+    /// that the panel names. The reply tells the user what changed.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::{CommandSlice, Surface, ToolLaunchMode, ToolPick};
+    /// use oblikovati_drawing::{DrawingCommandKind, DrawingCommandSlice, DrawingDocument};
+    /// let slice = DrawingCommandSlice::new(DrawingCommandKind::GeneralTable);
+    /// let Surface::Provided(mut tool) = slice.start_tool(ToolLaunchMode::Create) else { return };
+    /// tool.on_viewport_pick(ToolPick::Point2D([80.0, 220.0]));
+    /// let mut drawing = DrawingDocument::new();
+    /// DrawingCommandSlice::commit_panel(&mut drawing, tool.as_ref(), None).unwrap();
+    /// assert_eq!(drawing.sheets()[0].annotations.len(), 1);
+    /// ```
+    pub fn commit_panel(
+        doc: &mut DrawingDocument,
+        tool: &dyn InteractiveTool,
+        source: Option<&str>,
+    ) -> Result<String, DomainError> {
+        panel_commit::commit_panel(doc, tool, source)
+    }
+
+    /// All that the active sheet shows now, in sheet millimetres.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument, DrawingSheetModel};
+    /// let model = DrawingSheetModel::default();
+    /// let scene = DrawingCommandSlice::sheet_scene(&DrawingDocument::new(), &model).unwrap();
+    /// assert_eq!(scene.size_mm, [420.0, 297.0]);
+    /// ```
+    pub fn sheet_scene(
+        doc: &DrawingDocument,
+        model: &DrawingSheetModel<'_>,
+    ) -> Result<SheetScene, DomainError> {
+        sheet_drawing::sheet_scene(doc, model)
+    }
+
+    /// Answer `drawing.exportDXF`: write the active sheet, as the display shows it, to a file.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument, DrawingSheetModel};
+    /// let (drawing, model) = (DrawingDocument::new(), DrawingSheetModel::default());
+    /// let refused = DrawingCommandSlice::export_dxf(&drawing, &model, r#"{"path": ""}"#);
+    /// assert!(refused.is_err());
+    /// ```
+    pub fn export_dxf(
+        doc: &DrawingDocument,
+        model: &DrawingSheetModel<'_>,
+        request_json: &str,
+    ) -> Result<String, DomainError> {
+        wire_sheet_formats::export_dxf(doc, model, request_json)
     }
 
     /// Dispatch a read-only `drawing.*` wire query without mutating the document.
@@ -251,29 +352,35 @@ impl DrawingCommandSlice {
         method: &str,
         request_json: &str,
     ) -> Result<String, DomainError> {
-        wire::dispatch_query(doc, source_part, &[], method, request_json)
+        wire::dispatch_query(
+            doc,
+            &DrawingModels::of_part(source_part),
+            &[],
+            method,
+            request_json,
+        )
     }
 
-    /// Dispatch a read-only `drawing.*` query with typed source-part parameters `(name, Quantity)`.
+    /// Dispatch a read-only `drawing.*` query with the open models and the retrievable parameters.
     ///
     /// # Example
     /// ```no_run
-    /// use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument};
+    /// use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument, DrawingModels};
     /// fn query(doc: &DrawingDocument) {
     ///     let params = vec![("d0".to_owned(), oblikovati_foundation::Quantity { value: 4.0, dimension: oblikovati_foundation::Dimension::Length })];
     ///     let _ = DrawingCommandSlice::dispatch_query_with_params(
-    ///         doc, None, &params, "drawingDimensions.listRetrievable", r#"{"viewName":"Front"}"#,
+    ///         doc, &DrawingModels::default(), &params, "drawingDimensions.listRetrievable", r#"{"viewName":"Front"}"#,
     ///     );
     /// }
     /// ```
     pub fn dispatch_query_with_params(
         doc: &DrawingDocument,
-        source_part: Option<&EvaluatedPart>,
+        models: &DrawingModels<'_>,
         source_params: &[(String, oblikovati_foundation::Quantity)],
         method: &str,
         request_json: &str,
     ) -> Result<String, DomainError> {
-        wire::dispatch_query(doc, source_part, source_params, method, request_json)
+        wire::dispatch_query(doc, models, source_params, method, request_json)
     }
 }
 
@@ -342,6 +449,6 @@ fn evaluate_drawing_slice(
     active
         .views
         .iter()
-        .map(|view| DrawingProjectionService::project_part(view, part))
+        .map(|view| DrawingProjectionService::project_part_on_sheet(&active.views, view, part))
         .collect()
 }

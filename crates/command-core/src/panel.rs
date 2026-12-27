@@ -2,7 +2,7 @@
 //! Declarative headless `PropertyPanelSpec` rendered by `oblikovati-gui` and driven by tools/tests.
 
 use oblikovati_foundation::{Defect, Diagnostic, Dimension, Quantity, Severity};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Registration key for a specialized custom panel editor (for example Rich Text).
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -20,6 +20,10 @@ pub enum SelectorKind {
     SketchEntity,
     WorkPlane,
     AnyEntity,
+    /// Where a feature starts or ends: a face, a work plane, or a point.
+    Boundary,
+    /// A copy that the pattern in the panel makes.
+    Occurrence,
 }
 
 /// Typed value written into a property panel control by the UI, tool, or headless test.
@@ -103,6 +107,50 @@ pub enum PanelControlSpec {
         label: String,
         view_id: CustomViewId,
     },
+    /// A push button. A click gives its field the value [`PanelValue::Toggle`] with `true`.
+    Button {
+        id: String,
+        label: String,
+        enabled: bool,
+    },
+    /// A text that only informs the user; the panel gives no value for it.
+    Note { id: String, text: String },
+    /// Rows of fields with one title for each column. A row action gives the field with the
+    /// identity of the row the value [`PanelValue::Choice`] with the name of the action.
+    Table {
+        id: String,
+        columns: Vec<String>,
+        rows: Vec<(String, Vec<PanelControlSpec>)>,
+        row_actions: Vec<String>,
+    },
+}
+
+impl PanelControlSpec {
+    /// The identity of the field that this control changes.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::PanelControlSpec;
+    /// let grounded = PanelControlSpec::Toggle {
+    ///     id: "grounded".into(),
+    ///     label: "Grounded".into(),
+    ///     checked: false,
+    /// };
+    /// assert_eq!(grounded.id(), "grounded");
+    /// ```
+    pub fn id(&self) -> &str {
+        match self {
+            Self::Selector { id, .. }
+            | Self::QuantityInput { id, .. }
+            | Self::EnumChoice { id, .. }
+            | Self::Toggle { id, .. }
+            | Self::TextInput { id, .. }
+            | Self::CustomView { id, .. }
+            | Self::Button { id, .. }
+            | Self::Note { id, .. }
+            | Self::Table { id, .. } => id,
+        }
+    }
 }
 
 /// Named grouping of controls within a [`PropertyPanelSpec`].
@@ -114,19 +162,18 @@ pub struct PanelSection {
     pub controls: Vec<PanelControlSpec>,
 }
 
-/// Saved preset values applicable to a property panel.
-#[derive(Clone, Debug, PartialEq)]
-pub struct PanelPreset {
-    pub name: String,
-    pub values: Vec<(String, PanelValue)>,
-}
-
 /// Lifecycle action availability (`Apply`, `OK`, `Cancel`) on a property panel.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PanelLifecycleActions {
     pub can_apply: bool,
     pub can_ok: bool,
     pub can_cancel: bool,
+    /// The text of the button that takes the values and closes the panel: "Close" as long as the
+    /// user changed nothing in a panel of settings.
+    pub ok_label: &'static str,
+    /// The text of the button that closes the panel: "Done" after an Apply, because nothing is
+    /// then left to cancel.
+    pub cancel_label: &'static str,
 }
 
 impl Default for PanelLifecycleActions {
@@ -135,6 +182,8 @@ impl Default for PanelLifecycleActions {
             can_apply: true,
             can_ok: true,
             can_cancel: true,
+            ok_label: "OK",
+            cancel_label: "Cancel",
         }
     }
 }
@@ -145,22 +194,78 @@ pub struct PropertyPanelSpec {
     pub command_id: String,
     pub title: String,
     pub sections: Vec<PanelSection>,
-    pub presets: Vec<PanelPreset>,
+    /// Each section is a page behind a tab, and the panel shows one page.
+    pub has_pages: bool,
     pub actions: PanelLifecycleActions,
     pub diagnostics: Vec<Diagnostic>,
+    /// Fields that the user sees but cannot change now, because another field gives their value.
+    pub disabled_fields: BTreeSet<String>,
+    /// Fields whose value the command cannot use; the user sees them in red.
+    pub refused_fields: BTreeSet<String>,
+    /// The tables have room in a window of the usual size. A larger window would hide the model
+    /// that the user must click for the other fields.
+    pub has_small_tables: bool,
+    /// Fields with a typed size that the pointer does not change; the panel shows a lock there.
+    pub locked_fields: BTreeSet<String>,
+    /// The values that empty fields have now, such as a size that follows the pointer.
+    pub live_values: BTreeMap<String, String>,
+    /// The parameters of the document that a quantity field can name: name, dimension, and value.
+    pub parameters: Vec<(String, Dimension, String)>,
+    /// Choice fields that the user wants as a list, and not as a row of icons.
+    pub list_fields: BTreeSet<String>,
 }
 
 impl PropertyPanelSpec {
+    /// The diagnostic code of a selector that has too few items.
+    pub const MISSING_SELECTION: &'static str = "P001";
+
     /// Construct an empty property panel specification for one command.
     pub fn new(command_id: impl Into<String>, title: impl Into<String>) -> Self {
         Self {
             command_id: command_id.into(),
             title: title.into(),
             sections: Vec::new(),
-            presets: Vec::new(),
+            has_pages: false,
             actions: PanelLifecycleActions::default(),
             diagnostics: Vec::new(),
+            disabled_fields: BTreeSet::new(),
+            refused_fields: BTreeSet::new(),
+            has_small_tables: false,
+            locked_fields: BTreeSet::new(),
+            live_values: BTreeMap::new(),
+            parameters: Vec::new(),
+            list_fields: BTreeSet::new(),
         }
+    }
+
+    /// Let the user change the field `id`, or only see it.
+    ///
+    /// # Example
+    /// ```
+    /// let mut panel = oblikovati_command_core::PropertyPanelSpec::new("Drawing.AddSheet", "Sheet");
+    /// panel.set_enabled("height", false);
+    /// assert!(panel.disabled_fields.contains("height"));
+    /// ```
+    pub fn set_enabled(&mut self, id: &str, enabled: bool) {
+        if enabled {
+            self.disabled_fields.remove(id);
+        } else {
+            self.disabled_fields.insert(id.to_owned());
+        }
+    }
+
+    /// Give the reason why the command cannot use the value of the field `id`.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::{Diagnostic, Severity};
+    /// let mut panel = oblikovati_command_core::PropertyPanelSpec::new("Create.Revolve", "Revolve");
+    /// panel.refuse_field("angle", Diagnostic::new(Severity::Error, "P006", "Out of Range"));
+    /// assert!(panel.refused_fields.contains("angle") && !panel.is_valid());
+    /// ```
+    pub fn refuse_field(&mut self, id: &str, reason: Diagnostic) {
+        self.refused_fields.insert(id.to_owned());
+        self.diagnostics.push(reason);
     }
 
     /// Validate selector counts, required text fields, and selected enum variants.
@@ -239,7 +344,12 @@ fn validate_selector(
     let actual = selected.to_string();
     if selected < min_count {
         let exp = format!("at least {min_count} selection(s)");
-        out.push(panel_error("P001", id, &actual, &exp));
+        out.push(panel_error(
+            PropertyPanelSpec::MISSING_SELECTION,
+            id,
+            &actual,
+            &exp,
+        ));
     }
     if let Some(max) = max_count
         && selected > max

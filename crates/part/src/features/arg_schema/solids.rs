@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The arguments of the solid features, as the contract and this host read them (#4215, #4308).
-use super::{ArgTable, NO_ARGS};
+use super::{super::pattern_args::HOST_OPTIONS, ArgTable, NO_ARGS};
 
 pub(crate) const EXTRUDE: ArgTable = ArgTable {
     integer: &["sketchIndex", "profileIndex", "bodyFeature"],
@@ -8,6 +8,7 @@ pub(crate) const EXTRUDE: ArgTable = ArgTable {
         "distance",
         "secondDistance",
         "taper",
+        "secondTaper",
         "toFace",
         "fromFace",
         "distance2",
@@ -223,7 +224,7 @@ pub(crate) const PATTERN_RECTANGULAR: ArgTable = ArgTable {
     ],
     boolean: &["midPlaneX", "midPlaneY"],
     list: &["sourceFeatures", "stepX", "stepY", "suppressedElements"],
-    object: &["boundary"],
+    object: &["boundary", HOST_OPTIONS],
     ..NO_ARGS
 };
 
@@ -244,7 +245,7 @@ pub(crate) const PATTERN_CIRCULAR: ArgTable = ArgTable {
         "axisDir",
         "suppressedElements",
     ],
-    object: &["boundary"],
+    object: &["boundary", HOST_OPTIONS],
     ..NO_ARGS
 };
 
@@ -264,6 +265,7 @@ pub(crate) const MIRROR: ArgTable = ArgTable {
         ("mode", &["features", "body"]),
         ("operation", &["newBody", "join"]),
     ],
+    object: &[HOST_OPTIONS],
     ..NO_ARGS
 };
 
@@ -311,7 +313,7 @@ pub(crate) const CHAMFER: ArgTable = ArgTable {
 };
 
 pub(crate) const DRAFT: ArgTable = ArgTable {
-    text: &["angle", "neutralPlane"],
+    text: &["angle", "neutralPlane", "partingPlane"],
     list: &["faceRefs", "pullDirection", "facesGeom"],
     ..NO_ARGS
 };
@@ -341,7 +343,7 @@ pub(crate) const HOLE: ArgTable = ArgTable {
         "toFace",
         "fromFace",
     ],
-    boolean: &["leftHanded", "placementFlipped"],
+    boolean: &["leftHanded", "fullDepth", "extendStart", "placementFlipped"],
     list: &["center", "centerExpr"],
     object: &[
         "placementFaceGeom",
@@ -369,7 +371,10 @@ pub(crate) const HOLE: ArgTable = ArgTable {
 pub(crate) const SHELL: ArgTable = ArgTable {
     text: &["thickness"],
     list: &["faceRefs", "facesGeom", "faceThicknesses"],
-    choice: &[("direction", &["inside", "outside", "both"])],
+    choice: &[
+        ("direction", &["inside", "outside", "both"]),
+        (crate::features::shell::SHELL_TYPE, &["sharp", "rounded"]),
+    ],
     ..NO_ARGS
 };
 

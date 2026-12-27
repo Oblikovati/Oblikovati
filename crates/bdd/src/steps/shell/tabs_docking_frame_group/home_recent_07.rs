@@ -2,6 +2,8 @@
 //! Home and recent documents black-box Cucumber steps (part 7 of 10) (#4307).
 
 use super::ops;
+use crate::steps::expect;
+use crate::steps::shell::gestures;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -41,32 +43,28 @@ fn when_sort_and_rows_open_actions_6(world: &mut BddWorld) {
 }
 
 #[then("the menu offers Open and opens with options")]
-fn then_sort_and_rows_menu_open(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Open", "Menu"], "then_sort_and_rows_menu_open");
+fn then_sort_and_rows_menu_open(_world: &mut BddWorld) {
+    expect::not_implemented("the menu offers Open and opens with options");
 }
 
 #[then("the menu offers Open and Open with options")]
-fn then_sort_and_rows_menu_open_2(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Open", "Menu"], "then_sort_and_rows_menu_open_2");
+fn then_sort_and_rows_menu_open_2(_world: &mut BddWorld) {
+    expect::not_implemented("the menu offers Open and Open with options");
 }
 
 #[then("the menu offers Remove from Recent")]
 fn then_sort_and_rows_menu_remove(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Recent", "Menu"], "then_sort_and_rows_menu_remove");
+    expect::text_shown(world, &["Remove from Recent"]);
 }
 
 #[then("the menu offers commands to open or explore the containing folder")]
-fn then_sort_and_rows_menu_folder(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Open", "Menu"], "then_sort_and_rows_menu_folder");
+fn then_sort_and_rows_menu_folder(_world: &mut BddWorld) {
+    expect::not_implemented("the menu offers commands to open or explore the containing folder");
 }
 
 #[then("the menu offers document properties")]
-fn then_sort_and_rows_menu_properties(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Menu", "Properties"],
-        "then_sort_and_rows_menu_properties",
-    );
+fn then_sort_and_rows_menu_properties(_world: &mut BddWorld) {
+    expect::not_implemented("the menu offers document properties");
 }
 
 #[given("a recent-document checkbox is selected")]
@@ -86,7 +84,7 @@ fn given_sort_and_rows_one_checked_3(world: &mut BddWorld) {
 
 #[then("the menu offers Open Selected and Remove Selected")]
 fn then_sort_and_rows_menu_selected(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Open", "Menu"], "then_sort_and_rows_menu_selected");
+    expect::text_shown(world, &["Open Selected", "Remove Selected"]);
 }
 
 #[when("the user checks a second recent-document row")]
@@ -100,78 +98,58 @@ fn when_sort_and_rows_check_second_2(world: &mut BddWorld) {
 }
 
 #[then("both rows are checked and highlighted")]
-fn then_sort_and_rows_both_checked(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["rows", "checked", "highlighted"],
-        "then_sort_and_rows_both_checked",
-    );
+fn then_sort_and_rows_both_checked(_world: &mut BddWorld) {
+    expect::not_implemented("both rows are checked and highlighted");
 }
 
 #[then("both parts' rows are checked and highlighted")]
-fn then_sort_and_rows_both_checked_2(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["parts", "rows", "checked"],
-        "then_sort_and_rows_both_checked_2",
-    );
+fn then_sort_and_rows_both_checked_2(_world: &mut BddWorld) {
+    expect::not_implemented("both parts' rows are checked and highlighted");
 }
 
 #[then("Open Selected and Remove Selected appear above the list")]
-fn then_sort_and_rows_selected_shown(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Open", "List"],
-        "then_sort_and_rows_selected_shown",
-    );
+fn then_sort_and_rows_selected_shown(_world: &mut BddWorld) {
+    expect::not_implemented("Open Selected and Remove Selected appear above the list");
 }
 
 #[then("the selected-item actions remain visible")]
-fn then_sort_and_rows_selected_shown_2(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["selected-item", "actions", "remain"],
-        "then_sort_and_rows_selected_shown_2",
-    );
+fn then_sort_and_rows_selected_shown_2(_world: &mut BddWorld) {
+    expect::not_implemented("the selected-item actions remain visible");
 }
 
 #[then("Open Selected and Remove Selected are displayed")]
 fn then_sort_and_rows_selected_shown_3(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Open"], "then_sort_and_rows_selected_shown_3");
+    expect::text_shown(world, &["Open Selected", "Remove Selected"]);
 }
 
 #[then("Open Selected and Remove Selected remain displayed")]
 fn then_sort_and_rows_selected_shown_4(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Open"], "then_sort_and_rows_selected_shown_4");
+    expect::text_shown(world, &["Open Selected", "Remove Selected"]);
 }
 
 #[when("the user clears the second row's checkbox")]
 fn when_sort_and_rows_clear_second(world: &mut BddWorld) {
-    ops::click_control(world, "clears");
+    gestures::check_recent_row(world, 1, false);
 }
 
 #[when("I clear the second row's checkbox")]
 fn when_sort_and_rows_clear_second_2(world: &mut BddWorld) {
-    ops::click_control(world, "clear");
+    gestures::check_recent_row(world, 1, false);
 }
 
 #[then("the first row remains checked")]
-fn then_sort_and_rows_first_checked(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["first", "checked"],
-        "then_sort_and_rows_first_checked",
-    );
+fn then_sort_and_rows_first_checked(_world: &mut BddWorld) {
+    expect::not_implemented("the first row remains checked");
 }
 
 #[when("the user clears the first row's checkbox")]
 fn when_sort_and_rows_clear_first(world: &mut BddWorld) {
-    ops::click_control(world, "clears");
+    gestures::check_recent_row(world, 0, false);
 }
 
 #[when("I clear the first row's checkbox")]
 fn when_sort_and_rows_clear_first_2(world: &mut BddWorld) {
-    ops::click_control(world, "clear");
+    gestures::check_recent_row(world, 0, false);
 }
 
 #[then("no recent-document rows are checked")]

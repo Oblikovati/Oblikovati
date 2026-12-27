@@ -47,19 +47,21 @@ fn point_on(
 }
 
 /// Add the relation. One that says nothing new is left out, because it would over-constrain the
-/// sketch.
+/// sketch; then the result is `None`.
 pub(super) fn add_unless_repeated(
     sketch: &mut Sketch2D,
     relation: PlanarConstraint,
     parameters: &ParameterSheet,
     ids: &mut RecipeIdAllocator,
-) -> Result<(), SketchError> {
+) -> Result<Option<SketchConstraintId>, SketchError> {
     let mut candidate = sketch.clone();
-    candidate.add_constraint(new_relation_id(ids)?, relation)?;
-    if redundant(&candidate, parameters)? <= redundant(sketch, parameters)? {
-        *sketch = candidate;
+    let id = new_relation_id(ids)?;
+    candidate.add_constraint(id, relation)?;
+    if redundant(&candidate, parameters)? > redundant(sketch, parameters)? {
+        return Ok(None);
     }
-    Ok(())
+    *sketch = candidate;
+    Ok(Some(id))
 }
 
 pub(super) fn new_relation_id(

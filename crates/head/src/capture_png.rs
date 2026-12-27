@@ -35,6 +35,9 @@ fn encode_window_png(capture: &ViewportCapture) -> Result<Vec<u8>, String> {
     encoder.set_color(png::ColorType::Rgba);
     encoder.set_depth(png::BitDepth::Eight);
     encoder.set_source_srgb(png::SrgbRenderingIntent::Perceptual);
+    // The settings of png 0.17. The bytes of a file must not change with the package.
+    encoder.set_deflate_compression(png::DeflateCompression::FdeflateUltraFast);
+    encoder.set_filter(png::Filter::Sub);
     let mut writer = encoder.write_header().map_err(png_encoding_error)?;
     writer
         .write_image_data(&capture.rgba)

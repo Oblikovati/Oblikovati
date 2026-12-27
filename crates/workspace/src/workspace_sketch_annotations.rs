@@ -2,8 +2,11 @@
 
 //! Dimension labels and marks of the sketches in the active part (#4308).
 
-use crate::{types::WorkspaceError, workspace::Workspace};
-use oblikovati_command_core::SketchAnnotation;
+use crate::{
+    types::WorkspaceError, workspace::Workspace, workspace_sketch_commit::preview_dimension,
+    workspace_sketch_selection::DIMENSION_TOOL,
+};
+use oblikovati_command_core::{SketchAnnotation, SketchDimensionLabel};
 use oblikovati_foundation::DomainError;
 use oblikovati_part::PartDocument;
 use oblikovati_sketch::DocumentSketchId;
@@ -23,14 +26,30 @@ impl<F: DocumentFiles> Workspace<F> {
         let Some(id) = self.active_document_id() else {
             return Ok(Vec::new());
         };
-        if self.state.require_document(id)?.as_part().is_none() {
+        let sketches = self.state.sketches_of(id);
+        if sketches.is_none_or(|sketches| sketches.sketches().is_empty()) {
             return Ok(Vec::new());
         }
-        let evaluated = self.evaluate_part(id)?;
-        let part = self.state.require_document(id)?.as_part();
-        Ok(part.map_or_else(Vec::new, |part| {
-            evaluated.sketch_annotations(part.document())
-        }))
+        self.state
+            .read_sketch_owner(id, |evaluated, part| Ok(evaluated.sketch_annotations(part)))
+    }
+
+    /// The label that the running Dimension tool shows at `place` before the click there. The
+    /// positions are on the plane of the open sketch, in centimeters. `None` when the selected
+    /// entities do not make a dimension yet.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(ws.dimension_preview([0.0, 0.0]).is_none());
+    /// ```
+    pub fn dimension_preview(&self, place: [f64; 2]) -> Option<SketchDimensionLabel> {
+        let tool = self.state.repl.active_tool()?;
+        let tool = (tool.command_id() == DIMENSION_TOOL).then_some(tool)?;
+        let (document, sketch) = self.open_sketch()?;
+        let part = self.state.require_part(document).ok()?.document();
+        preview_dimension(part, sketch, (tool.commit_values(), place)).ok()
     }
 
     /// Change the visibility of the relation marks (`Sketch.ShowConstraints`) or of the freedom
@@ -61,8 +80,8 @@ impl<F: DocumentFiles> Workspace<F> {
         })?;
         let edit = self
             .state
-            .edit_part(document, label, |part| toggle(part, sketch));
-        Ok(Some(edit?.0))
+            .edit_sketch_owner(document, label, |part| toggle(part, sketch));
+        edit.map(Some)
     }
 
     /// Whether the open sketch shows its relation marks and its freedom marks.
@@ -76,13 +95,7 @@ impl<F: DocumentFiles> Workspace<F> {
     pub fn sketch_marks_shown(&self) -> [bool; 2] {
         let open = self.open_sketch();
         let shown = open.and_then(|(document, sketch)| {
-            let part = self
-                .state
-                .require_document(document)
-                .ok()?
-                .as_part()?
-                .document();
-            let placed = part.sketches().get(sketch).ok()?;
+            let placed = self.state.sketches_of(document)?.get(sketch).ok()?;
             Some([
                 placed.constraints_shown(),
                 placed.degrees_of_freedom_shown(),

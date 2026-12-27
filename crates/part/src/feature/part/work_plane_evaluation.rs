@@ -9,7 +9,7 @@ use crate::kernel::{EvaluationFailure, NamedSolid, PartKernelEvaluator};
 use crate::{
     feature::{
         FeatureId,
-        work_axis::WorkAxisLine,
+        work_axis::{WorkAxisConstruction, WorkAxisLine},
         work_geometry::{WorkGeometryError, WorkGeometryEvaluation},
         work_plane::{
             WorkPlaneExtendedDefinition, WorkPlaneExtendedResolver, WorkPlaneFaceReference,
@@ -38,19 +38,42 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         feature
             .validate_plane_metadata()
             .map_err(|cause| PartFeatureFailure::Metadata(Box::new(cause)))?;
-        let resolver = PartWorkPlaneResolver {
+        let plane = definition
+            .evaluate(
+                &snapshot.parameters,
+                &self.work_geometry_resolver(snapshot, backend),
+            )
+            .map_err(|cause| PartFeatureFailure::Datum(Box::new(cause)))?;
+        self.datums
+            .insert_evaluated_plane(id, feature, plane)
+            .map_err(|cause| PartFeatureFailure::Datum(Box::new(cause)))
+    }
+
+    pub(super) fn evaluate_work_axis(
+        &mut self,
+        snapshot: &DocumentSnapshot,
+        backend: &PartKernelEvaluator<'_>,
+        id: FeatureId,
+        definition: &WorkAxisConstruction,
+    ) -> Result<(), PartFeatureFailure<EvaluationFailure>> {
+        let axis = definition.evaluate(&self.work_geometry_resolver(snapshot, backend));
+        let axis = axis.map_err(|cause| PartFeatureFailure::Datum(Box::new(cause)))?;
+        self.datums.insert_evaluated_axis(id, axis);
+        Ok(())
+    }
+
+    fn work_geometry_resolver<'a>(
+        &'a self,
+        snapshot: &'a DocumentSnapshot,
+        backend: &'a PartKernelEvaluator<'a>,
+    ) -> PartWorkPlaneResolver<'a> {
+        PartWorkPlaneResolver {
             snapshot,
             datums: &self.datums,
             bodies: &self.bodies,
             lineage: &self.body_lineage,
             backend,
-        };
-        let plane = definition
-            .evaluate(&snapshot.parameters, &resolver)
-            .map_err(|cause| PartFeatureFailure::Datum(Box::new(cause)))?;
-        self.datums
-            .insert_evaluated_plane(id, feature, plane)
-            .map_err(|cause| PartFeatureFailure::Datum(Box::new(cause)))
+        }
     }
 }
 
@@ -96,6 +119,22 @@ impl WorkPlaneExtendedResolver for PartWorkPlaneResolver<'_> {
         })
     }
 
+    fn edge_axis(&self, edge: &WorkPlaneTopologyRef) -> Result<WorkAxisLine, WorkGeometryError> {
+        resolve_body_entity(self, edge.source(), edge.key(), |body| {
+            self.backend.resolve_edge_axis(body, edge.key())
+        })
+    }
+
+    fn revolved_face_axis(
+        &self,
+        surface: &WorkPlaneSurfaceReference,
+    ) -> Result<WorkAxisLine, WorkGeometryError> {
+        resolve_body_entity(self, surface.face.source(), surface.face.key(), |body| {
+            self.backend
+                .resolve_revolved_face_axis(body, surface.face.key())
+        })
+    }
+
     fn torus_midplane(
         &self,
         surface: &WorkPlaneSurfaceReference,
@@ -136,6 +175,17 @@ impl WorkPlaneExtendedResolver for PartWorkPlaneResolver<'_> {
         resolve_body_entity(self, surface.face.source(), surface.face.key(), |body| {
             self.backend
                 .resolve_tangent_plane_parallel(body, surface.face.key(), plane)
+        })
+    }
+
+    fn edge_normal_plane(
+        &self,
+        edge: &WorkPlaneTopologyRef,
+        point: [f64; 3],
+    ) -> Result<SketchPlane, WorkGeometryError> {
+        resolve_body_entity(self, edge.source(), edge.key(), |body| {
+            self.backend
+                .resolve_edge_normal_plane(body, edge.key(), point)
         })
     }
 

@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch Cucumber steps for `sketch/auto-dimension` part 1 (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -113,15 +114,15 @@ fn when_press_escape(world: &mut BddWorld) {
 #[then("Dimensions and Constraints are checked")]
 #[then("Dimensions and Constraints are both checked")]
 fn then_both_checked(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+    expect::widget_checked(world, &["Dimensions", "Constraints"], true);
 }
 
 #[then("Dimensions is checked and Constraints is cleared")]
-fn then_dimensions_only(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn then_dimensions_only(_world: &mut BddWorld) {
+    expect::not_implemented("Dimensions is checked and Constraints is cleared");
 }
 
 #[then("Dimensions is cleared and Constraints is checked")]
-fn then_constraints_only(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn then_constraints_only(_world: &mut BddWorld) {
+    expect::not_implemented("Dimensions is cleared and Constraints is checked");
 }

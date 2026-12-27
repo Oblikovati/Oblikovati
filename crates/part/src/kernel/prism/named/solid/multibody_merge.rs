@@ -165,7 +165,13 @@ impl CertifiedNamedSolidEvaluator<'_> {
         tools: &[&NamedSolid],
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
         let candidate = base
-            .combine_candidate(self.history, self.document, tools, CombineOperation::Join)
+            .combine_candidate(
+                self.history,
+                self.document,
+                tools,
+                None,
+                CombineOperation::Join,
+            )
             .map_err(|err| prism_failure(feature, format!("multi-profile union: {err:?}")))?;
         let named = candidate
             .name_topology(self.history, self.document, feature)

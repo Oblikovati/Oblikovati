@@ -127,11 +127,7 @@ fn check_archguard(
     workspaces: &[Metadata],
     enforce_global_ratchets: bool,
 ) -> BuildResult<()> {
-    let ws = workspaces
-        .iter()
-        .find(|w| w.workspace_root == root)
-        .or_else(|| workspaces.first())
-        .ok_or_else(|| format!("{}: expected at least one Cargo workspace", root.display()))?;
+    let ws = archguard::root_workspace(root, workspaces)?;
     archguard::check_workspace(root, ws, enforce_global_ratchets)
 }
 

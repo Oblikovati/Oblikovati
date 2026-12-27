@@ -44,29 +44,30 @@ pub(crate) struct NativeWindow {
     style: u32,
     pub window: Handle<AspectNeutralWindow>,
 }
+/// The `HWND` that a setup gets before the window is visible.
+pub type WindowHandle = isize;
 const STYLE: u32 = WS_POPUP | WS_THICKFRAME | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX;
 
 impl NativeWindow {
-    pub fn create(title: &str, extent: [u32; 2], system_frame: bool) -> Result<Self, String> {
+    /// Create a hidden window, give it to `setup`, and then show it.
+    pub fn create_with_setup(
+        title: &str,
+        extent: [u32; 2],
+        system_frame: bool,
+        setup: impl FnOnce(WindowHandle),
+    ) -> Result<Self, String> {
         let style = if system_frame {
             WS_OVERLAPPEDWINDOW
         } else {
             STYLE
         };
-        Self::create_with_style(title, extent, style, |_| {})
-    }
-    pub fn create_with_setup(
-        title: &str,
-        extent: [u32; 2],
-        setup: impl FnOnce(isize),
-    ) -> Result<Self, String> {
-        Self::create_with_style(title, extent, STYLE, setup)
+        Self::create_with_style(title, extent, style, setup)
     }
     fn create_with_style(
         title: &str,
         extent: [u32; 2],
         style: u32,
-        setup: impl FnOnce(isize),
+        setup: impl FnOnce(WindowHandle),
     ) -> Result<Self, String> {
         // This must happen before creating the first top-level window. A host may
         // already have selected an awareness context, in which case Windows
@@ -461,13 +462,19 @@ mod setup_tests {
 
     #[test]
     fn native_setup_runs_before_the_window_is_visible() {
-        let visited = Cell::new(false);
-        let native = NativeWindow::create_with_setup("setup visibility", [640, 480], |handle| {
-            assert_eq!(unsafe { IsWindowVisible(handle as HWND) }, 0);
-            visited.set(true);
-        })
-        .expect("create a native test window");
-        assert!(visited.get());
-        assert_ne!(unsafe { IsWindowVisible(native.hwnd) }, 0);
+        for system_frame in [false, true] {
+            let visited = Cell::new(false);
+            let hidden = |handle| {
+                assert_eq!(unsafe { IsWindowVisible(handle as HWND) }, 0);
+                visited.set(true);
+            };
+            let extent = [640, 480];
+            let native =
+                NativeWindow::create_with_setup("setup visibility", extent, system_frame, hidden)
+                    .expect("create a native test window");
+            assert!(visited.get());
+            assert_ne!(unsafe { IsWindowVisible(native.hwnd) }, 0);
+            assert_eq!(native.style == WS_OVERLAPPEDWINDOW, system_frame);
+        }
     }
 }

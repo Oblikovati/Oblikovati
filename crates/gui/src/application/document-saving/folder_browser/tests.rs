@@ -252,6 +252,7 @@ fn file_name_field_records_accessible_text_input_widget() {
     let ui = ctx.frame();
     let mut name = String::from("part.opd");
     ui.window("Open")
+        .size([400.0, 200.0], imgui::Condition::Always)
         .build(|| file_name_field_focused(ui, &mut name, true));
     let widgets = finish_frame_capture(guard, [1.0, 1.0]);
     let field = widgets

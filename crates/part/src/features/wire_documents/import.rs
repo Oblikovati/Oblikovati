@@ -2,6 +2,7 @@
 //! `documents.import`: add the bodies of an exchange file to the part as an Imported Model feature.
 
 use crate::features::{
+    PartFeatureSlice,
     source_files::import::{self, MILLIMETRES_TO_CENTIMETRES},
     wire_ext::{decode_json, encode_json},
     wire_helpers::wire_err,
@@ -15,9 +16,7 @@ use crate::{
         part::PartFeatureDefinition,
     },
 };
-use oblikovati_api::wire::{
-    BodyListResult, ImportRequest, ImportResponse, METHOD_BODY_LIST, METHOD_DOCUMENTS_IMPORT,
-};
+use oblikovati_api::wire::{ImportRequest, ImportResponse, METHOD_DOCUMENTS_IMPORT};
 use oblikovati_foundation::DomainError;
 use std::path::Path;
 
@@ -26,10 +25,11 @@ pub(in crate::features) fn handle_import(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
     json: &str,
+    file: Vec<u8>,
 ) -> Result<String, DomainError> {
     let args: ImportRequest = decode_json(METHOD_DOCUMENTS_IMPORT, json)?;
     let before = body_count(doc, eval)?;
-    let definition = imported_definition(&args)?;
+    let definition = imported_definition(&args, file)?;
     let name = format!("Import{}", doc.features().features().len() + 1);
     let id = doc.append_feature(
         &name,
@@ -42,12 +42,21 @@ pub(in crate::features) fn handle_import(
     encode_json(&reply?)
 }
 
-fn imported_definition(args: &ImportRequest) -> Result<ImportedModelDefinition, DomainError> {
+fn imported_definition(
+    args: &ImportRequest,
+    file: Vec<u8>,
+) -> Result<ImportedModelDefinition, DomainError> {
     let path = args.path.trim();
     let file_kind = imported_file_kind(&args.format)?;
     let source_name = Path::new(path).file_name().unwrap_or_default();
     let source_name = source_name.to_string_lossy().into_owned();
-    import::definition(path, source_name, file_kind, MILLIMETRES_TO_CENTIMETRES)
+    import::definition(
+        path,
+        source_name,
+        Some(file.into()),
+        file_kind,
+        MILLIMETRES_TO_CENTIMETRES,
+    )
 }
 
 fn imported_file_kind(format: &str) -> Result<ImportedFileKind, DomainError> {
@@ -72,6 +81,7 @@ fn import_reply(
     }
     let bodies = listed_bodies(doc, eval)?;
     let added = bodies.get(before..).unwrap_or_default();
+    // The solids are the first bodies of the feature.
     let Some(first) = added.first() else {
         return Err(import_err(
             "the file contains no body: expected one or more",
@@ -80,7 +90,17 @@ fn import_reply(
     Ok(ImportResponse {
         body_count: added.len() as i64,
         solid: *first,
-        warnings: None,
+        warnings: mixed_bodies(added).map(|warning| vec![warning]),
+    })
+}
+
+/// `solid` tells only about the first body, thus the user must know about the surfaces after it.
+/// In a file of solids, a surface is often a solid that its author did not close.
+fn mixed_bodies(is_solid: &[bool]) -> Option<String> {
+    let solids = is_solid.iter().filter(|solid| **solid).count();
+    let surfaces = is_solid.len() - solids;
+    (solids > 0 && surfaces > 0).then(|| {
+        format!("the file has {solids} solid(s) and {surfaces} surface body(ies): a surface has no volume")
     })
 }
 
@@ -96,9 +116,8 @@ fn listed_bodies(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
 ) -> Result<Vec<bool>, DomainError> {
-    let raw = crate::features::wire_ext::dispatch_extended(doc, eval, METHOD_BODY_LIST, "{}")?;
-    let list: BodyListResult = decode_json(METHOD_BODY_LIST, &raw)?;
-    let bodies = list.bodies.unwrap_or_default();
+    let evaluated = eval.evaluate(doc)?;
+    let bodies = PartFeatureSlice::body_rows(doc, &evaluated)?;
     Ok(bodies.iter().map(|body| body.solid).collect())
 }
 

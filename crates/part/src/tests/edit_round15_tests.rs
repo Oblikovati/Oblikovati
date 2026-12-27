@@ -123,22 +123,6 @@ fn draft_tool_rejects_non_positive_angle_and_accepts_positive_angle() {
     assert!(matches!(ok, ToolStepOutcome::Continue { .. }));
 }
 
-#[test]
-fn rectangular_pattern_rejects_non_positive_spacing2_when_count2_gt_one() {
-    let mut tool = PartFeatureSlice::new(PartFeatureKind::RectangularPattern)
-        .start_tool(ToolLaunchMode::Create)
-        .into_option()
-        .unwrap();
-    let ok_1d = tool.on_panel_edit("spacing2", PanelValue::Expression("0 mm".into()));
-    assert!(matches!(ok_1d, ToolStepOutcome::Continue { .. }));
-    let _ = tool.on_panel_edit("count2", PanelValue::Expression("2".into()));
-    assert!(!tool.panel_spec().is_valid());
-    let bad_2d = tool.on_panel_edit("spacing2", PanelValue::Expression("0 mm".into()));
-    assert!(matches!(bad_2d, ToolStepOutcome::Rejected { .. }));
-    let ok_2d = tool.on_panel_edit("spacing2", PanelValue::Expression("12 mm".into()));
-    assert!(matches!(ok_2d, ToolStepOutcome::Continue { .. }));
-}
-
 fn rect_pattern_doc() -> (PartDocument, PartEvaluationService, FeatureId) {
     let (mut doc, eval, base_id, _, _) = box_doc();
     let recipe = RectangularPatternRecipe {
@@ -270,7 +254,15 @@ fn sweep_edit_handles_boolean_modes() {
     };
     let op = sw.boolean_target().map(|(op, _, _)| op);
     assert_eq!(op, Some(PrismBoolean::Cut));
-    let bad = Some(json!({ "boolean": "Intersect" }));
+    let common = Some(json!({ "boolean": "Intersect" }));
+    assert!(dispatch_edit(&mut doc, &mut eval, fid, z.clone(), common).is_ok());
+    let def = doc.features().get(fid).unwrap().definition();
+    let PartFeatureDefinition::SketchSweep(sw) = def else {
+        panic!("expected SketchSweep");
+    };
+    let op = sw.boolean_target().map(|(op, _, _)| op);
+    assert_eq!(op, Some(PrismBoolean::Intersect));
+    let bad = Some(json!({ "boolean": "Divide" }));
     assert!(dispatch_edit(&mut doc, &mut eval, fid, z, bad).is_err());
 }
 

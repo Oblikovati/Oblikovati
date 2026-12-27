@@ -7,7 +7,7 @@ use crate::{
 };
 use std::collections::BTreeMap;
 /// Permanent per-sketch next ordinals; names start at d0 and never rewind with recipe state.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct SketchDimensionNameReservations {
     next_ordinals: BTreeMap<u64, u64>,
 }

@@ -2,6 +2,7 @@
 //! Evaluation helpers for `MeshSurface` operations: faceted STL B-Rep body construction
 //! and Mesh-to-NURBS surface fitting honoring `MeshFeatureOptions` (#4258, #4261).
 
+use super::eval_mesh_edit::edited_mesh;
 use super::eval_primitives::body_only_err;
 use super::{MeshFeatureOptions, SurfacingMeshKind};
 use crate::feature::non_parametric_base::{
@@ -9,9 +10,7 @@ use crate::feature::non_parametric_base::{
     BrepLumpModel, BrepShellModel, BrepSurfaceModel, BrepVertexModel,
 };
 use crate::surfacing::mesh::{
-    TriangleMesh, canonical_edge, decimate_mesh_shortest_edge,
-    fill_planar_boundary_holes_with_max_size, fit_nurbs_patch_to_points, mesh_offset,
-    taubin_smooth_mesh, weld_duplicate_vertices,
+    TriangleMesh, canonical_edge, fit_nurbs_patch_to_points, weld_duplicate_vertices,
 };
 use crate::surfacing::primary_surfaces::{
     NurbsSurfacePatch, PrimarySurfaceError, vec_cross, vec_dist, vec_dot, vec_norm, vec_normalize,
@@ -247,7 +246,7 @@ pub(super) fn eval_mesh_surface(
         SurfacingMeshKind::FitNurbsFromMesh => {
             eval_mesh_fit_nurbs(mesh, iterations, factor, mesh_options)
         }
-        other => eval_mesh_edit_kind(other, mesh, iterations, factor),
+        other => fit_edited_mesh(other, mesh, iterations, factor),
     }
 }
 
@@ -262,21 +261,30 @@ fn eval_nurbs_to_mesh_patch(
     body_only_err("MeshSurface(NurbsToMesh) produces a faceted B-Rep body")
 }
 
-fn eval_mesh_edit_kind(
+/// A mesh edit without mesh options makes one smooth surface; files of older versions have them.
+fn fit_edited_mesh(
     kind: SurfacingMeshKind,
     mesh: &TriangleMesh,
     iterations: u32,
     factor: f64,
 ) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
-    match kind {
-        SurfacingMeshKind::MeshSmooth => eval_mesh_smooth(mesh, iterations, factor),
-        SurfacingMeshKind::MeshReduce => eval_mesh_reduce(mesh, iterations),
-        SurfacingMeshKind::MeshHoleFill => eval_mesh_hole_fill(mesh, iterations, factor),
-        SurfacingMeshKind::MeshOffset => eval_mesh_offset(mesh, factor),
-        SurfacingMeshKind::NurbsToMesh | SurfacingMeshKind::FitNurbsFromMesh => {
-            body_only_err("unexpected non-edit mesh kind")
-        }
-    }
+    let edited = edited_mesh(kind, mesh, iterations, factor)?;
+    let degree = match kind {
+        SurfacingMeshKind::MeshReduce => 2,
+        _ => 3,
+    };
+    fit_mesh_patch(&edited, degree, degree, None)
+}
+
+/// The faceted body of an edited mesh.
+pub(super) fn eval_edited_mesh_body(
+    kind: SurfacingMeshKind,
+    mesh: &TriangleMesh,
+    iterations: u32,
+    factor: f64,
+) -> Result<BrepBodyModel, String> {
+    let edited = edited_mesh(kind, mesh, iterations, factor);
+    eval_faceted_mesh_body(&edited.map_err(|cause| cause.to_string())?, false)
 }
 
 fn validate_mesh_surface(mesh: &TriangleMesh, factor: f64) -> Result<(), PrimarySurfaceError> {
@@ -288,62 +296,6 @@ fn validate_mesh_surface(mesh: &TriangleMesh, factor: f64) -> Result<(), Primary
         ));
     }
     Ok(())
-}
-
-fn eval_mesh_smooth(
-    mesh: &TriangleMesh,
-    iterations: u32,
-    factor: f64,
-) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
-    let iters = (iterations as usize).max(1);
-    let lambda = if factor > 0.0 && factor < 1.0 {
-        factor
-    } else {
-        0.5
-    };
-    let smoothed = taubin_smooth_mesh(mesh, lambda, -(lambda + 0.03), iters, true)
-        .map_err(|e| PrimarySurfaceError::InvalidInput(e.to_string()))?;
-    fit_mesh_patch(&smoothed, 3, 3, None)
-}
-
-fn eval_mesh_reduce(
-    mesh: &TriangleMesh,
-    iterations: u32,
-) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
-    let target = (iterations as usize).max(4);
-    let reduced = decimate_mesh_shortest_edge(mesh, target)
-        .map_err(|e| PrimarySurfaceError::InvalidInput(e.to_string()))?;
-    fit_mesh_patch(&reduced, 2, 2, None)
-}
-
-fn eval_mesh_hole_fill(
-    mesh: &TriangleMesh,
-    iterations: u32,
-    factor: f64,
-) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
-    let max_edges = if iterations == 0 {
-        usize::MAX
-    } else {
-        iterations as usize
-    };
-    let filled = fill_planar_boundary_holes_with_max_size(mesh, max_edges)
-        .map_err(|e| PrimarySurfaceError::InvalidInput(e.to_string()))?;
-    let final_mesh = match factor.round() as i32 {
-        1 => taubin_smooth_mesh(&filled.mesh, 0.35, -0.38, 2, true),
-        2 => taubin_smooth_mesh(&filled.mesh, 0.5, -0.53, 5, true),
-        _ => Ok(filled.mesh),
-    }
-    .map_err(|e| PrimarySurfaceError::InvalidInput(e.to_string()))?;
-    fit_mesh_patch(&final_mesh, 3, 3, None)
-}
-
-fn eval_mesh_offset(
-    mesh: &TriangleMesh,
-    factor: f64,
-) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
-    let offset =
-        mesh_offset(mesh, factor).map_err(|e| PrimarySurfaceError::InvalidInput(e.to_string()))?;
-    fit_mesh_patch(&offset, 3, 3, None)
 }
 
 fn eval_mesh_fit_nurbs(

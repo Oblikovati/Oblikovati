@@ -222,7 +222,7 @@ pub fn resolve_work_plane_ref<S: crate::eval_source::PartEvalSource + ?Sized>(
     Ok((plane.recipe().origin, plane.normal()))
 }
 
-fn feature_prefix_slice(
+pub(super) fn feature_prefix_slice(
     snapshot: &DocumentSnapshot,
     before_feature: Option<FeatureId>,
 ) -> &[AuthoredFeature<WorkGeometryDefinition>] {
@@ -248,7 +248,7 @@ fn find_feature_index(
     slice.iter().position(|f| f.name() == name)
 }
 
-fn follow_surfacing_chain(
+pub(super) fn follow_surfacing_chain(
     slice: &[AuthoredFeature<WorkGeometryDefinition>],
     start_idx: usize,
 ) -> Option<(

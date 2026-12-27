@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch Rectangular Pattern (part 8) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -28,7 +29,7 @@ fn when_reopen_p4(world: &mut BddWorld) {
 
 #[then("count is 2 ul and distance is 10,000 mm")]
 fn then_p4_2_10(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_shown(world, &["count", "2 ul", "distance", "10.000 mm"]);
 }
 
 #[given(
@@ -49,8 +50,8 @@ fn when_replace_count_2_5(world: &mut BddWorld) {
 }
 
 #[then("the count remains black and the three-circle preview widens")]
-fn then_preview_widens(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn then_preview_widens(_world: &mut BddWorld) {
+    expect::not_implemented("the count remains black and the three-circle preview widens");
 }
 
 #[then(
@@ -67,13 +68,13 @@ fn when_reopen_latest_pattern(world: &mut BddWorld) {
 
 #[then("count 2,5 ul and distance 100.000 mm remain shown")]
 #[then("count 2,5 ul and distance 100.000 mm are retained")]
-fn then_2_5_ul_and_100_shown(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn then_2_5_ul_and_100_shown(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the wider edit preview returns")]
-fn then_wider_edit_preview_returns(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn then_wider_edit_preview_returns(_world: &mut BddWorld) {
+    expect::not_implemented("the wider edit preview returns");
 }
 
 #[given(
@@ -94,8 +95,8 @@ fn when_count_neg_2(world: &mut BddWorld) {
 }
 
 #[then("the count is red and additional preview circles disappear")]
-fn then_count_red_preview_gone(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn then_count_red_preview_gone(_world: &mut BddWorld) {
+    expect::not_implemented("the count is red and additional preview circles disappear");
 }
 
 #[when("the modal is dismissed and selected count replaced by 3")]
@@ -104,8 +105,10 @@ fn when_dismiss_and_count_3(world: &mut BddWorld) {
 }
 
 #[then("the three-circle preview returns without reselecting the seed or direction")]
-fn then_three_circle_preview_returns(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn then_three_circle_preview_returns(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the three-circle preview returns without reselecting the seed or direction",
+    );
 }
 
 #[given(
@@ -127,8 +130,8 @@ fn when_distance_neg_10_ok(world: &mut BddWorld) {
 
 #[then("the field is red and an out-of-range modal appears")]
 #[then("the same out-of-range modal appears")]
-fn then_out_of_range_modal(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn then_out_of_range_modal(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("that modal is dismissed and Fitted cleared")]

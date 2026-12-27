@@ -208,6 +208,7 @@ fn ci_native_requires_pinned_scenarios_and_forwards_partition() {
     let calls = runner.calls.borrow();
     let envs = runner.envs.borrow();
     assert!(!calls[0].contains(&"--exclude".to_owned()));
+    assert!(!calls[0].contains(&"-E".to_owned()));
     assert!(calls[0].contains(&"--partition=hash:2/4".to_owned()));
     assert_eq!(envs[0], vec![("OBK_BDD_REQUIRE_PINNED".into(), "1".into())]);
 }

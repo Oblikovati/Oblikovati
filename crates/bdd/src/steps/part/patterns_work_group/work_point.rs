@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Work Point creation (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::{create_work_point, select_refs, work_point_count},
         shared::{
-            assert_text_visible, assert_widget_visible, click_part_widget, execute_part_command,
-            open_part_fixture, tap_part_key,
+            assert_text_visible, click_part_widget, execute_part_command, open_part_fixture,
+            tap_part_key,
         },
     },
     world::BddWorld,
@@ -52,8 +53,8 @@ fn choose_grounded_point_and_select_vertex(world: &mut BddWorld) {
 }
 
 #[then("coordinates, a move triad and accepts and cancels controls appear")]
-fn grounded_coordinates_triad_and_controls_appear(world: &mut BddWorld) {
-    assert_widget_visible(world, "Work Point");
+fn grounded_coordinates_triad_and_controls_appear(_world: &mut BddWorld) {
+    expect::not_implemented("coordinates, a move triad and accepts and cancels controls appear");
 }
 
 #[when("the user accepts the initial position")]

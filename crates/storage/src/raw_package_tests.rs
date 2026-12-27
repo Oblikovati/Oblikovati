@@ -2,10 +2,13 @@
 
 use crate::{
     AtomicFiles, DocumentPackageCodec, MemoryDocumentFiles, NativeAtomicFiles, NativeDocumentFiles,
-    NativePackageReader, NativeProjectFileProbe, OLE_COMPOUND_FILE_MAGIC, PackageCodecError,
-    PackageFileReader, ProjectFileProbe, ProjectLookupError, RawDocumentPackage, StorageError,
-    create_file, is_ole_compound_file, probe_corliss_streams, read_stream_file,
-    reject_ambiguous_merge_keys, reject_ambiguous_merge_value, replace_file, write_stream_file,
+    NativePackageReader, NativeProjectFileProbe, PackageCodecError, PackageFileReader,
+    ProjectFileProbe, ProjectLookupError, RawDocumentPackage, StorageError, create_file,
+    is_ole_compound_file, probe_corliss_streams, read_stream_file, reject_ambiguous_merge_keys,
+    replace_file, write_stream_file,
+};
+use crate::{
+    corliss_framing::OLE_COMPOUND_FILE_MAGIC, yaml_write_guard::reject_ambiguous_merge_value,
 };
 use oblikovati_foundation::{
     Document, DocumentBase, DocumentId, DocumentKind, DomainError, ParameterId,

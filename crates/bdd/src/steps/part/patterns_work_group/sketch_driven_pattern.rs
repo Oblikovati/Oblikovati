@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Sketch Driven Pattern (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::{
@@ -52,8 +53,8 @@ fn user_selects_emboss1(world: &mut BddWorld) {
 }
 
 #[then("two additional occurrences are previewed at the sketch points")]
-fn two_additional_occurrences_previewed(world: &mut BddWorld) {
-    assert_widget_visible(world, "Sketch Driven Pattern");
+fn two_additional_occurrences_previewed(_world: &mut BddWorld) {
+    expect::not_implemented("two additional occurrences are previewed at the sketch points");
 }
 
 #[when("the user accepts the first orientation")]

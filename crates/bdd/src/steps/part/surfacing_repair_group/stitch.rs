@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Solid-Model / Part `stitch` Cucumber step bindings (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::{
@@ -36,7 +37,7 @@ fn hide_original_solid(world: &mut BddWorld) {
 
 #[given("Stitch is open without selected surfaces")]
 fn stitch_open_without_selected_surfaces(world: &mut BddWorld) {
-    execute_part_command(world, "Part.Stitch");
+    execute_part_command(world, "Surface.Stitch");
     assert_widget_visible(world, "Stitch");
 }
 
@@ -63,7 +64,7 @@ fn count_is_two_and_apply_available(world: &mut BddWorld) {
 
 #[given("the user opens Stitch and its Analyze tab")]
 fn open_stitch_and_analyze_tab(world: &mut BddWorld) {
-    execute_part_command(world, "Part.Stitch");
+    execute_part_command(world, "Surface.Stitch");
     click_part_widget(world, "Analyze");
 }
 
@@ -94,7 +95,7 @@ fn hide_rounded_body(world: &mut BddWorld) {
     "the user opens Stitch and selects the two coaxial surfaces centered at X = -100 mm, spanning Z = 0 to 10 mm and Z = 10 to 20 mm"
 )]
 fn open_stitch_and_select_coaxial_surfaces(world: &mut BddWorld) {
-    execute_part_command(world, "Part.Stitch");
+    execute_part_command(world, "Surface.Stitch");
     select_refs(world, &["surface/0", "surface/1"]);
 }
 
@@ -111,8 +112,8 @@ fn stitch_surface1_and_srf4_appear(world: &mut BddWorld) {
 
 #[then("remaining free edges are listed")]
 #[then("the remaining free-edge list is populated.")]
-fn remaining_free_edges_are_listed(world: &mut BddWorld) {
-    assert_widget_visible(world, "Stitch");
+fn remaining_free_edges_are_listed(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[given(

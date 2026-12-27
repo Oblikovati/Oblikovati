@@ -89,7 +89,7 @@ fn a_tool_that_needs_more_points_shows_a_guide_line() {
 #[test]
 fn the_entity_at_the_cursor_is_marked_with_and_without_a_tool() {
     let mut bench = SketchBench::open();
-    bench.add("line", json!({"points": [[0.0, 0.0], [40.0, 0.0]]}));
+    bench.add("line", json!({"points": [[0.0, 0.0], [4.0, 0.0]]}));
     let line = [0.0, 0.0, 4.0, 0.0];
     assert_bounds(hover(&bench, [2.0, 0.05])[1], line);
     assert_eq!(hover(&bench, [2.0, 1.0]), [None, None]);
@@ -100,8 +100,8 @@ fn the_entity_at_the_cursor_is_marked_with_and_without_a_tool() {
 #[test]
 fn a_fillet_shows_its_arc_and_keeps_the_first_line_marked() {
     let mut bench = SketchBench::open();
-    bench.add("line", json!({"points": [[0.0, 0.0], [40.0, 0.0]]}));
-    bench.add("line", json!({"points": [[0.0, 0.0], [0.0, 40.0]]}));
+    bench.add("line", json!({"points": [[0.0, 0.0], [4.0, 0.0]]}));
+    bench.add("line", json!({"points": [[0.0, 0.0], [0.0, 4.0]]}));
     start(&mut bench, "Sketch.Fillet");
     let radius = PanelValue::Expression("10 mm".into());
     bench.workspace.edit_active_tool_field("primary", radius);

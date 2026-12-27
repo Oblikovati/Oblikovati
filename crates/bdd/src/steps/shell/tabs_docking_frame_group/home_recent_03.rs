@@ -2,16 +2,13 @@
 //! Home and recent documents black-box Cucumber steps (part 3 of 10) (#4307).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the matching portion of each displayed name is highlighted")]
-fn then_names_and_cards_portion_lit(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["matching", "portion", "each"],
-        "then_names_and_cards_portion_lit",
-    );
+fn then_names_and_cards_portion_lit(_world: &mut BddWorld) {
+    expect::not_implemented("the matching portion of each displayed name is highlighted");
 }
 
 #[given(regex = r#"^a search for "part2" displays several matching part rows in List View$"#)]
@@ -25,8 +22,8 @@ fn given_names_and_cards_others_do_not_match(world: &mut BddWorld) {
 }
 
 #[then("all displayed search-result rows are checked and highlighted")]
-fn then_names_and_cards_results_checked(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Search"], "then_names_and_cards_results_checked");
+fn then_names_and_cards_results_checked(_world: &mut BddWorld) {
+    expect::not_implemented("all displayed search-result rows are checked and highlighted");
 }
 
 #[when("the user clears the search field and activates Search")]
@@ -40,21 +37,13 @@ fn when_names_and_cards_clear_and_search_2(world: &mut BddWorld) {
 }
 
 #[then("the visible previously selected matching rows remain checked")]
-fn then_names_and_cards_matches_checked(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["previously", "selected", "matching"],
-        "then_names_and_cards_matches_checked",
-    );
+fn then_names_and_cards_matches_checked(_world: &mut BddWorld) {
+    expect::not_implemented("the visible previously selected matching rows remain checked");
 }
 
 #[then("the visible nonmatching rows are unchecked")]
-fn then_names_and_cards_nonmatching_clear(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["nonmatching", "rows", "unchecked"],
-        "then_names_and_cards_nonmatching_clear",
-    );
+fn then_names_and_cards_nonmatching_clear(_world: &mut BddWorld) {
+    expect::not_implemented("the visible nonmatching rows are unchecked");
 }
 
 #[given("the user searches for \"Part26\" and then searches for \"part2\"")]
@@ -83,12 +72,8 @@ fn given_names_and_cards_clear_search_field(world: &mut BddWorld) {
 }
 
 #[then(regex = r#"^Search History displays "part2" above "Part26"$"#)]
-fn then_names_and_cards_history_order_then(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Search"],
-        "then_names_and_cards_history_order_then",
-    );
+fn then_names_and_cards_history_order_then(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[given("recent documents are displayed in Grid View")]
@@ -160,29 +145,17 @@ fn when_open_options_and_metadata_choose_open_options_2(world: &mut BddWorld) {
 
 #[then("a File Open Options dialog is displayed")]
 fn then_open_options_and_metadata_options_shown(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Open"],
-        "then_open_options_and_metadata_options_shown",
-    );
+    expect::text_shown(world, &["File Open Options"]);
 }
 
 #[then("Model State shows the primary state")]
-fn then_open_options_and_metadata_primary_state(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Model", "State", "primary"],
-        "then_open_options_and_metadata_primary_state",
-    );
+fn then_open_options_and_metadata_primary_state(_world: &mut BddWorld) {
+    expect::not_implemented("Model State shows the primary state");
 }
 
 #[then("Design View shows Last Active")]
 fn then_open_options_and_metadata_last_active(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Design", "View", "Last"],
-        "then_open_options_and_metadata_last_active",
-    );
+    expect::text_shown(world, &["Last Active"]);
 }
 
 #[when("I open the Design View list")]
@@ -196,12 +169,8 @@ fn when_open_options_and_metadata_open_view_list_2(world: &mut BddWorld) {
 }
 
 #[then("the list includes the primary view and the Front view")]
-fn then_open_options_and_metadata_view_list_rows(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["List"],
-        "then_open_options_and_metadata_view_list_rows",
-    );
+fn then_open_options_and_metadata_view_list_rows(_world: &mut BddWorld) {
+    expect::not_implemented("the list includes the primary view and the Front view");
 }
 
 #[when("the user chooses Front")]
@@ -216,9 +185,5 @@ fn when_open_options_and_metadata_choose_front_2(world: &mut BddWorld) {
 
 #[then("Design View shows Front")]
 fn then_open_options_and_metadata_shows_front(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Design", "View", "Front"],
-        "then_open_options_and_metadata_shows_front",
-    );
+    expect::text_shown(world, &["Front"]);
 }

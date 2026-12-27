@@ -4,22 +4,38 @@
 use super::{SketchToolKind, tool_meta::meta_for, tool_recipe::SketchToolRecipe};
 
 const NEXT_LINE: &[&str] = &[
-    "Specify the end of the line",
-    "Specify the next point, or press Enter to finish",
+    "Select end of line",
+    "Select end of line, or press Enter to finish",
 ];
 const NEXT_SPLINE: &[&str] = &[
     "Specify the next spline point",
     "Specify the next spline point, or press Enter to finish",
 ];
-const ARC_THROUGH: &[&str] = &["Specify the end of the arc", "Specify a point on the arc"];
-const ARC_ABOUT: &[&str] = &["Specify the start of the arc", "Specify the end of the arc"];
+const ARC_THROUGH: &[&str] = &["Select end of arc", "Select point on arc"];
+const ARC_ABOUT: &[&str] = &["Select start point", "Select end point"];
+/// The center arc of a slot, and then the side of the slot.
+const SLOT_THROUGH: &[&str] = &[
+    "Select end of center arc",
+    "Select point on center arc",
+    "Select point on slot",
+];
+const SLOT_ABOUT: &[&str] = &[
+    "Select start point of center arc",
+    "Select end point of center arc",
+    "Select point on slot",
+];
 const MOVE_STEPS: &[&str] = &["Specify the base point", "Specify the destination"];
 const MORE_GEOMETRY: &[&str] = &["Select more geometry, or press Enter to finish"];
 
 /// The text for the next pick of the tool. The picks that the tool has give the step, thus the
 /// text is also correct after the user removes a pick.
 pub(super) fn next_prompt(recipe: &SketchToolRecipe) -> &'static str {
-    let done = recipe.entities.len() + recipe.points.len();
+    // The segments of a line chain are in the sketch, and only their corners are here.
+    let segments = match recipe.points.is_empty() {
+        true => 0,
+        false => recipe.chain.len().saturating_sub(1),
+    };
+    let done = recipe.entities.len() + recipe.points.len() + segments;
     let later = later_prompts(recipe.kind);
     match (done, later) {
         (0, _) | (_, []) => meta_for(recipe.kind).prompt,
@@ -31,27 +47,26 @@ fn later_prompts(kind: SketchToolKind) -> &'static [&'static str] {
     use SketchToolKind as K;
     match kind {
         K::Line => NEXT_LINE,
-        K::MidpointLine | K::Centerline => &["Specify the end of the line"],
-        K::Rectangle => &["Specify the opposite corner"],
-        K::CenterRectangle => &["Specify a corner of the rectangle"],
-        K::ThreePointRectangle => &["Specify the second corner", "Specify the height"],
-        K::ThreePointCenterRectangle => &["Specify the end of the first axis", "Specify the width"],
-        K::Circle => &["Specify a point on the circle, or type the radius"],
+        K::MidpointLine | K::Centerline => &["Select end of line"],
+        K::Rectangle => &["Select opposite corner"],
+        K::CenterRectangle => &["Select corner"],
+        K::ThreePointRectangle => &["Select second corner", "Select third corner"],
+        K::ThreePointCenterRectangle => &["Select second point", "Select third point"],
+        K::Circle => &["Select point on circle"],
         K::ThreePointCircle => &[
-            "Specify the second point on the circle",
-            "Specify the third point on the circle",
+            "Select second point on circle",
+            "Select third point on circle",
         ],
-        K::ThreePointArc | K::ArcSlot => ARC_THROUGH,
-        K::CenterPointArc | K::SlotCenterPointArc => ARC_ABOUT,
-        K::TangentArc => &["Specify the end of the arc"],
-        K::Ellipse => &[
-            "Specify the end of the first axis",
-            "Specify a point on the ellipse",
-        ],
-        K::Polygon => &["Specify a point on the polygon, or type the radius"],
-        K::StraightSlot => &["Specify the second slot arc center"],
-        K::SlotOverall => &["Specify the overall slot end point"],
-        K::SlotCenterPoint => &["Specify the center of a slot arc"],
+        K::ThreePointArc => ARC_THROUGH,
+        K::CenterPointArc => ARC_ABOUT,
+        K::ArcSlot => SLOT_THROUGH,
+        K::SlotCenterPointArc => SLOT_ABOUT,
+        K::TangentArc => &["Select end of arc"],
+        K::Ellipse => &["Select first axis point", "Select point on ellipse"],
+        K::Polygon => &["Select point on polygon"],
+        K::StraightSlot => &["Select end center point", "Select point on slot"],
+        K::SlotOverall => &["Select end point", "Select point on slot"],
+        K::SlotCenterPoint => &["Select second point", "Select point on slot"],
         K::Spline | K::SplineControlVertex => NEXT_SPLINE,
         _ => later_modify_prompts(kind),
     }
@@ -60,13 +75,15 @@ fn later_prompts(kind: SketchToolKind) -> &'static [&'static str] {
 fn later_modify_prompts(kind: SketchToolKind) -> &'static [&'static str] {
     use SketchToolKind as K;
     match kind {
-        K::Fillet | K::Chamfer | K::BridgeCurve => &["Select the second curve"],
-        K::TangentCircle => &["Select the second curve", "Select the third curve"],
+        K::Fillet | K::Chamfer | K::BridgeCurve => &["Select second curve"],
+        K::TangentCircle => &["Select second line", "Select third line"],
         K::Move | K::Copy | K::Stretch => MOVE_STEPS,
         K::Rotate => &["Specify the rotation center"],
         K::Scale => &["Specify the base point"],
         K::Mirror => &["Select the mirror line", "Press Enter to finish"],
-        K::Offset | K::ProjectGeometry | K::Construction | K::CreateBlock => MORE_GEOMETRY,
+        K::Offset | K::ProjectGeometry | K::Construction | K::CreateBlock | K::Format => {
+            MORE_GEOMETRY
+        }
         _ => &[],
     }
 }

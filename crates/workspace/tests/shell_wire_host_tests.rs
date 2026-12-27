@@ -6,8 +6,8 @@
 use oblikovati_api::{
     client::Client,
     types::{
-        BASE_ENVIRONMENT, LAYOUT_TWO_H, SKETCH_ENVIRONMENT, STARTUP_EMPTY_WORKSPACE,
-        SketchSettings, Variant, VariantValue,
+        BASE_ENVIRONMENT, LAYOUT_SINGLE, OVERRIDE_DISPLAY_MODE_SOURCE, SKETCH_ENVIRONMENT,
+        STARTUP_EMPTY_WORKSPACE, SketchSettings, Variant, VariantValue, WIREFRAME_RENDERING,
     },
     wire::*,
 };
@@ -145,15 +145,14 @@ fn interaction_state_reports_the_active_tool_and_the_open_transaction() {
 fn shell_prefs_hud_and_display_options_round_trip() {
     with_shell_client(|client| {
         let mut hud = client.application().hud_options().unwrap();
-        assert!(hud.enabled);
-        hud.enabled = false;
-        assert!(!client.application().set_hud_options(&hud).unwrap().enabled);
+        hud.create_dimensions_on_value_input = !hud.create_dimensions_on_value_input;
+        assert_eq!(client.application().set_hud_options(&hud).unwrap(), hud);
         // The sketch options are the only store of these values.
         assert_eq!(client.application().hud_options().unwrap(), hud);
 
         let mut disp = client.display().options().unwrap();
-        disp.use_ray_tracing = true;
-        assert!(client.display().set_options(&disp).unwrap().use_ray_tracing);
+        disp.new_window_display_mode = WIREFRAME_RENDERING;
+        assert_eq!(client.display().set_options(&disp).unwrap(), disp);
     });
 }
 
@@ -316,7 +315,7 @@ fn shell_views_activate_set_layout_and_close() {
         add_iso_copy_view(client, document);
         let view = ActivateViewArgs { document, index: 1 };
         client.views().activate(&view).unwrap();
-        let layout = LAYOUT_TWO_H;
+        let layout = LAYOUT_SINGLE;
         let set = SetLayoutArgs { document, layout };
         assert_eq!(client.views().set_layout(&set).unwrap().layout, layout);
         let close = CloseViewArgs { document, index: 1 };
@@ -409,10 +408,11 @@ fn shell_document_display_settings_round_trip() {
             document: document.clone(),
         };
         let mut settings = client.display().settings(&get).unwrap();
-        settings.display_silhouettes = true;
+        settings.display_mode_source = OVERRIDE_DISPLAY_MODE_SOURCE;
+        settings.new_window_display_mode = WIREFRAME_RENDERING;
         let set = SetDisplaySettingsArgs { document, settings };
         let updated = client.display().set_settings(&set).unwrap();
-        assert!(updated.display_silhouettes);
+        assert_eq!(updated.new_window_display_mode, WIREFRAME_RENDERING);
     });
 }
 

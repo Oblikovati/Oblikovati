@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Enrich planar-region certification declines with authored sketch entity IDs and positions.
+use super::bounding_curves::{BoundingCurves, bounding_curves};
 use super::*;
 use crate::sketch::SketchEntityId;
 use martensite_tkbo::profile_extrusion::{
@@ -18,8 +19,27 @@ const COMPOSITE_PROOF_VERSION: PlanarProofVersion = PlanarProofVersion::Geometri
     max_total_subintervals: COMPOSITE_MAX_SUBINTERVALS,
 };
 
-/// Build planar regions using the scoped-line or geometric-composite V6 proof route.
+/// Build planar regions. Open chains bound nothing, so the closed profiles stay without them.
 pub(crate) fn build_planar_regions_raw(
+    profile: &SketchProfile,
+    resolution: Resolution,
+) -> PlanarRegionWorkResult {
+    let result = certify_planar_regions(profile, resolution);
+    let open = |failure: &PlanarRegionWorkFailure| {
+        matches!(failure.decline().cause, DeclineCause::OpenProfile { .. })
+    };
+    if !result.as_ref().is_err_and(open) {
+        return result;
+    }
+    // The decline names the gap; it stays the answer when no closed profile is left.
+    match bounding_curves(profile) {
+        Ok(BoundingCurves::Some(closed)) => certify_planar_regions(&closed, resolution),
+        _ => result,
+    }
+}
+
+/// Certify the regions with the scoped-line or geometric-composite V6 proof route.
+fn certify_planar_regions(
     profile: &SketchProfile,
     resolution: Resolution,
 ) -> PlanarRegionWorkResult {
