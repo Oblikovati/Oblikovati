@@ -7,6 +7,7 @@ use crate::steps::advanced_surfacing::assertions::{
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_model_healthy, assert_model_tree_active, click_ui, ensure_part_doc,
 };
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -22,8 +23,7 @@ fn when_open_app_manager(world: &mut BddWorld) {
 
 #[then("the add-on is listed with update and remove actions")]
 fn then_addon_listed_with_actions(world: &mut BddWorld) {
-    assert_option_groups_min(world, 1);
-    assert_open_documents_min(world, 1);
+    expect::text_shown(world, &["Update", "Remove"]);
 }
 
 #[given("an installed add-on whose max host version is below the current version")]
@@ -33,8 +33,7 @@ fn given_incompatible_addon(world: &mut BddWorld) {
 
 #[then("its row is greyed and Enabled is unchecked")]
 fn then_addon_row_greyed_disabled(world: &mut BddWorld) {
-    assert_option_groups_min(world, 1);
-    assert_open_documents_min(world, 1);
+    expect::widget_checked(world, &["Enabled"], false);
 }
 
 #[given("an import that produced warnings")]
@@ -49,8 +48,8 @@ fn when_open_error_log(world: &mut BddWorld) {
 
 #[then("the warnings are listed")]
 fn then_warnings_listed(world: &mut BddWorld) {
-    assert_option_groups_min(world, 1);
-    assert_open_documents_min(world, 1);
+    expect::panel_open(world, &["Error Log"], true);
+    expect::text_shown(world, &["Warning"]);
 }
 
 #[given(regex = r"^the log contains (\d+) errors and (\d+) warnings$")]
@@ -107,9 +106,8 @@ fn when_import_presets_keep_both(world: &mut BddWorld) {
 }
 
 #[then(regex = r#"^presets "([^"]+)" and "([^"]+)" exist$"#)]
-fn then_both_presets_exist(world: &mut BddWorld, _first: String, _second: String) {
-    assert_option_groups_min(world, 1);
-    assert_open_documents_min(world, 1);
+fn then_both_presets_exist(world: &mut BddWorld, first: String, second: String) {
+    expect::text_shown(world, &[first.as_str(), second.as_str()]);
 }
 
 #[given("an installed plug-in that is not loaded")]
@@ -140,6 +138,5 @@ fn when_tick_loaded(world: &mut BddWorld) {
 
 #[then("it stays unloaded and Info reports the ABI mismatch")]
 fn then_plugin_stays_unloaded_abi_mismatch(world: &mut BddWorld) {
-    assert_option_groups_min(world, 1);
-    assert_open_documents_min(world, 1);
+    expect::text_shown(world, &["ABI"]);
 }

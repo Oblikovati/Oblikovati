@@ -9,6 +9,7 @@ use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_accessible_text_contains, assert_selection_count, click_ui, ensure_cv_curve,
     ensure_part_doc, ensure_subd_body, set_viewport_orientation, tap_named_key,
 };
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 use oblikovati_api::types::DEFAULT_VIEW_ORIENTATION;
@@ -155,7 +156,6 @@ fn then_camera_added_independent(world: &mut BddWorld) {
 }
 
 #[then(regex = r#"^it is named "([^"]+)"$"#)]
-fn then_camera_named(world: &mut BddWorld, _expected_name: String) {
-    assert_surface_health_and_bodies(world, 0);
-    assert_camera_pose_valid(world);
+fn then_camera_named(world: &mut BddWorld, expected_name: String) {
+    expect::browser_rows(world, &[expected_name.as_str()], true);
 }

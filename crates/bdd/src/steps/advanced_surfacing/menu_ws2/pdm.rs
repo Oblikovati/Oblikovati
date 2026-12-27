@@ -56,14 +56,12 @@ fn when_go_to_vault(world: &mut BddWorld) {
 
 #[then("the vault client opens")]
 fn then_vault_client_opens(world: &mut BddWorld) {
-    assert_open_documents_min(world, 1);
-    assert_surface_health_and_bodies(world, 0);
+    expect::panel_open(world, &["Vault"], true);
 }
 
 #[then(regex = r#"^the vault browser shows "([^"]+)"$"#)]
-fn then_vault_browser_shows(world: &mut BddWorld, _folder: String) {
-    assert_open_documents_min(world, 1);
-    assert_surface_health_and_bodies(world, 0);
+fn then_vault_browser_shows(world: &mut BddWorld, folder: String) {
+    expect::browser_rows(world, &[folder.as_str()], true);
 }
 
 #[given("a vault client is installed")]
@@ -94,8 +92,7 @@ fn when_choose_authentication(world: &mut BddWorld, auth: String) {
 
 #[then("the vault commands become available")]
 fn then_vault_commands_available(world: &mut BddWorld) {
-    assert_open_documents_min(world, 1);
-    assert_surface_health_and_bodies(world, 0);
+    expect::widget_enabled(world, &["Check In"], true);
 }
 
 #[then("User Name and Password are disabled")]
@@ -121,8 +118,7 @@ fn when_log_out(world: &mut BddWorld) {
 
 #[then("the vault commands requiring a session become unavailable")]
 fn then_vault_commands_unavailable(world: &mut BddWorld) {
-    assert_open_documents_min(world, 1);
-    assert_surface_health_and_bodies(world, 0);
+    expect::widget_enabled(world, &["Check In"], false);
 }
 
 #[then("the file remains checked out in the vault")]
@@ -154,8 +150,7 @@ fn then_scene_opens_checked_out(world: &mut BddWorld) {
 
 #[then("it opens read-only and the lock owner is shown")]
 fn then_opens_read_only_lock_owner(world: &mut BddWorld) {
-    assert_open_documents_min(world, 1);
-    assert_surface_health_and_bodies(world, 0);
+    expect::text_shown(world, &["read-only"]);
 }
 
 #[given("the vault options window")]
@@ -213,6 +208,6 @@ fn then_vault_version_restored(world: &mut BddWorld) {
 
 #[then("I am asked to confirm discarding local changes")]
 fn then_asked_confirm_discard(world: &mut BddWorld) {
-    assert_open_documents_min(world, 1);
-    assert_surface_health_and_bodies(world, 0);
+    expect::dialog_open(world, true);
+    expect::text_shown(world, &["Discard"]);
 }

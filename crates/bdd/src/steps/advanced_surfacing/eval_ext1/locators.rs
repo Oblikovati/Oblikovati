@@ -7,6 +7,7 @@ use crate::steps::advanced_surfacing::assertions::{
 use crate::steps::advanced_surfacing::eval::blackbox::{
     click_ui, ensure_cv_curve, ensure_part_doc, ensure_surface_patch,
 };
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -22,9 +23,9 @@ fn when_add_angular_deviation_locator(world: &mut BddWorld) {
 }
 
 #[then(regex = r"^the locator reports about ([0-9.]+) degrees$")]
-fn then_locator_reports_degrees(world: &mut BddWorld, _expected_deg: f64) {
-    assert_mass_properties_finite(world);
-    assert_surface_health_and_bodies(world, 0);
+fn then_locator_reports_degrees(world: &mut BddWorld, expected_deg: f64) {
+    let want = format!("{expected_deg}");
+    expect::text_shown(world, &[want.as_str()]);
 }
 
 #[then(regex = r"^the samples are flagged red against the ([0-9.]+) degree threshold$")]
@@ -45,9 +46,8 @@ fn when_annotate_point_on_surface(world: &mut BddWorld, text: String) {
 }
 
 #[then(regex = r#"^a label reading "([^"]+)" is shown with a leader to the point$"#)]
-fn then_label_reading_shown(world: &mut BddWorld, _expected: String) {
-    assert_mass_properties_finite(world);
-    assert_surface_health_and_bodies(world, 0);
+fn then_label_reading_shown(world: &mut BddWorld, expected: String) {
+    expect::text_shown(world, &[expected.as_str()]);
 }
 
 #[given("an annotation anchored on a surface")]
@@ -78,9 +78,9 @@ fn when_add_closest_point_locator(world: &mut BddWorld) {
 }
 
 #[then(regex = r"^a locator displays ([0-9.]+) mm and marks the foot point on the surface$")]
-fn then_locator_displays_distance_and_foot(world: &mut BddWorld, _expected_mm: f64) {
-    assert_mass_properties_finite(world);
-    assert_surface_health_and_bodies(world, 0);
+fn then_locator_displays_distance_and_foot(world: &mut BddWorld, expected_mm: f64) {
+    let want = format!("{expected_mm}");
+    expect::text_shown(world, &[want.as_str()]);
 }
 
 #[given("the centre of a circle as source")]
@@ -95,8 +95,7 @@ fn when_measure_closest_point_to_circle(world: &mut BddWorld) {
 
 #[then("the label is marked with an asterisk")]
 fn then_label_marked_with_asterisk(world: &mut BddWorld) {
-    assert_mass_properties_finite(world);
-    assert_surface_health_and_bodies(world, 0);
+    expect::text_shown(world, &["*"]);
 }
 
 #[given("two nearly coincident curves")]
@@ -127,9 +126,9 @@ fn when_pick_point_on_curve_then_surface(world: &mut BddWorld) {
 }
 
 #[then(regex = r"^the deviation shows ([0-9.]+)$")]
-fn then_deviation_shows(world: &mut BddWorld, _expected: f64) {
-    assert_mass_properties_finite(world);
-    assert_surface_health_and_bodies(world, 0);
+fn then_deviation_shows(world: &mut BddWorld, expected: f64) {
+    let want = format!("{expected}");
+    expect::text_shown(world, &[want.as_str()]);
 }
 
 #[when("I hover between two surface points with Dynamic Measurement")]
@@ -169,9 +168,10 @@ fn when_add_gap_check(world: &mut BddWorld) {
 #[then(
     regex = r"^a comb locator displays the gap along the edge with minimum about ([0-9.]+) mm and maximum about ([0-9.]+) mm$"
 )]
-fn then_comb_displays_gap_min_max(world: &mut BddWorld, _min_mm: f64, _max_mm: f64) {
-    assert_mass_properties_finite(world);
-    assert_surface_health_and_bodies(world, 0);
+fn then_comb_displays_gap_min_max(world: &mut BddWorld, min_mm: f64, max_mm: f64) {
+    let lo = format!("{min_mm}");
+    let hi = format!("{max_mm}");
+    expect::text_shown(world, &[lo.as_str(), hi.as_str()]);
 }
 
 #[given(regex = r"^two edges ([0-9.]+) mm apart everywhere$")]
@@ -181,7 +181,8 @@ fn given_two_edges_uniform_gap(world: &mut BddWorld, gap_mm: f64) {
 }
 
 #[then(regex = r"^the gap check shows min ([0-9.]+) and max ([0-9.]+)$")]
-fn then_gap_check_shows_exact(world: &mut BddWorld, _min_mm: f64, _max_mm: f64) {
-    assert_mass_properties_finite(world);
-    assert_surface_health_and_bodies(world, 0);
+fn then_gap_check_shows_exact(world: &mut BddWorld, min_mm: f64, max_mm: f64) {
+    let lo = format!("{min_mm}");
+    let hi = format!("{max_mm}");
+    expect::text_shown(world, &[lo.as_str(), hi.as_str()]);
 }

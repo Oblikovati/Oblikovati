@@ -7,6 +7,7 @@ use crate::steps::advanced_surfacing::assertions::{
 use crate::steps::advanced_surfacing::eval::blackbox::{
     click_ui, create_studio_appearance, ensure_cv_curve, ensure_part_doc, tap_named_key,
 };
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -21,9 +22,9 @@ fn when_choose_delete_active(world: &mut BddWorld) {
 }
 
 #[then(regex = r#"^a confirmation asks "([^"]+)"$"#)]
-fn then_confirmation_asks(world: &mut BddWorld, _expected: String) {
-    assert_open_documents_min(world, 1);
-    assert_surface_health_and_bodies(world, 0);
+fn then_confirmation_asks(world: &mut BddWorld, expected: String) {
+    expect::dialog_open(world, true);
+    expect::text_shown(world, &[expected.as_str()]);
 }
 
 #[then("confirming removes the five curves")]
@@ -43,9 +44,8 @@ fn when_delete_one_curve_and_confirm(world: &mut BddWorld) {
 }
 
 #[then(regex = r#"^the surface remains and is marked "([^"]+)"$"#)]
-fn then_surface_remains_marked(world: &mut BddWorld, _status: String) {
-    assert_open_documents_min(world, 1);
-    assert_surface_health_and_bodies(world, 0);
+fn then_surface_remains_marked(world: &mut BddWorld, status: String) {
+    expect::text_shown(world, &[status.as_str()]);
 }
 
 #[when("I delete its translation channels")]

@@ -8,6 +8,7 @@ use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_model_has_features, assert_model_healthy, click_ui, ensure_cv_curve,
     ensure_surface_patch, type_ui_text,
 };
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -223,6 +224,5 @@ fn given_side1_free_3d_curve(world: &mut BddWorld) {
 
 #[then("Surface Flow is unavailable for side 1")]
 fn then_surface_flow_unavailable(world: &mut BddWorld) {
-    assert_surface_health_and_bodies(world, 0);
-    assert_camera_pose_valid(world);
+    expect::widget_enabled(world, &["Surface Flow"], false);
 }

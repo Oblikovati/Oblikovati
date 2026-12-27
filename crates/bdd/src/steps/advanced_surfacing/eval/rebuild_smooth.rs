@@ -8,6 +8,7 @@ use crate::steps::advanced_surfacing::eval::blackbox::{
     ensure_part_doc, ensure_surface_patch, ensure_undoable_surface_edit, rebuild_live_document,
     set_viewport_orientation, undo_live_transaction,
 };
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 use oblikovati_api::types::DEFAULT_VIEW_ORIENTATION;
@@ -59,7 +60,10 @@ fn when_rebuild_a_surface(world: &mut BddWorld) {
 
 #[then("a Max Deviation value of at most 0.01 mm is shown")]
 fn then_max_deviation_at_most_001_mm(world: &mut BddWorld) {
-    assert_surface_health_and_bodies(world, 0);
+    assert!(
+        expect::number_in_field(world, "Max Deviation") <= 0.01,
+        "expected Max Deviation <= 0.01 mm"
+    );
 }
 
 #[given("Smooth is active with Fixed Edges on and Check Deviation on")]

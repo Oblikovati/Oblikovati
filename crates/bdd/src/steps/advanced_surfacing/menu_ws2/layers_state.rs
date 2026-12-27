@@ -207,8 +207,7 @@ fn then_surfaces_return_previous_layers(world: &mut BddWorld) {
 
 #[then("the surface goes to the Default Layer")]
 fn then_surface_goes_to_default(world: &mut BddWorld) {
-    assert_open_documents_min(world, 1);
-    assert_surface_health_and_bodies(world, 0);
+    assert_collections_state(world, 1, Some("Default"));
 }
 
 #[given(regex = r#"^layer "([^"]+)" is visible$"#)]

@@ -470,3 +470,8 @@ pub(crate) fn assert_interaction_or_status_active(world: &BddWorld) {
         "expected active command/tool or status, got state={state:?} status={status:?}"
     );
 }
+
+pub(crate) use super::domain_checks::{
+    assert_active_tool_running, assert_mass_properties_approx, assert_multiple_documents_open,
+    assert_no_bodies,
+};

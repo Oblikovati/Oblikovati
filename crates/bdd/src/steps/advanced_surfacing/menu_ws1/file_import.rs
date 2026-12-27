@@ -2,12 +2,13 @@
 //! Black-box Cucumber steps for `advanced_surfacing_menu_ws1/steps_file_import.rs` (#4304).
 
 use crate::steps::advanced_surfacing::assertions::{
-    assert_camera_pose_valid, assert_open_documents_min,
+    assert_camera_pose_valid, assert_freeform_cage_min_faces, assert_open_documents_min,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_model_healthy, assert_model_tree_active, click_ui, create_studio_appearance,
     ensure_part_doc, ensure_subd_body, tap_named_key,
 };
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -169,8 +170,7 @@ fn when_in_file_import_reference(world: &mut BddWorld, src: String, dst: String)
 
 #[then("the import is refused as circular")]
 fn then_import_refused_as_circular(world: &mut BddWorld) {
-    assert_open_documents_min(world, 1);
-    assert_camera_pose_valid(world);
+    expect::text_shown(world, &["circular"]);
 }
 
 #[given("a subdivision control mesh file in OBJ format")]
@@ -185,8 +185,7 @@ fn when_import_obj_as_subdiv_body(world: &mut BddWorld) {
 
 #[then("a subdivision body with that control cage is created")]
 fn then_subdiv_body_with_cage_created(world: &mut BddWorld) {
-    assert_open_documents_min(world, 1);
-    assert_camera_pose_valid(world);
+    assert_freeform_cage_min_faces(world, 1);
 }
 
 #[given("a USD mesh with one creased edge")]

@@ -8,6 +8,7 @@ use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_documents_open, click_ui, ensure_cv_curve, ensure_part_doc, ensure_subd_body,
     ensure_surface_patch,
 };
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -35,8 +36,7 @@ fn given_open_surfaces_with_gap(world: &mut BddWorld, gap_mm: f64) {
 
 #[then("I am warned the shell is open and open edges are highlighted")]
 fn then_warned_open_shell_edges_highlighted(world: &mut BddWorld) {
-    assert_open_documents_min(world, 1);
-    assert_camera_pose_valid(world);
+    expect::text_shown(world, &["open"]);
 }
 
 #[when("I export it as sliced contours")]

@@ -2,7 +2,7 @@
 //! Black-box Cucumber steps for SubD/mesh extended surfacing (subd_ops_a_2) (#4304).
 
 use crate::steps::advanced_surfacing::assertions::{
-    assert_camera_pose_valid, assert_surface_health_and_bodies,
+    assert_bodies_finite, assert_camera_pose_valid, assert_surface_health_and_bodies,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
     click_ui, ensure_part_doc, ensure_subd_body, ensure_surface_patch, tap_named_key,
@@ -124,8 +124,7 @@ fn when_extract_as_separate_body(world: &mut BddWorld) {
 
 #[then("a new body contains the four faces and they are removed from the original")]
 fn then_extracted_four_faces(world: &mut BddWorld) {
-    assert_surface_health_and_bodies(world, 0);
-    assert_camera_pose_valid(world);
+    assert_bodies_finite(world, 2);
 }
 
 #[given("two disconnected face groups are picked")]
@@ -140,6 +139,5 @@ fn when_extract_islands(world: &mut BddWorld) {
 
 #[then("two new bodies are created")]
 fn then_two_new_bodies_created(world: &mut BddWorld) {
-    assert_surface_health_and_bodies(world, 0);
-    assert_camera_pose_valid(world);
+    assert_bodies_finite(world, 3);
 }

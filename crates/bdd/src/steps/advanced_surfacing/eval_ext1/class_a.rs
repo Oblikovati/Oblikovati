@@ -8,6 +8,7 @@ use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_bodies_present, assert_model_has_features, assert_model_healthy, click_ui,
     ensure_cv_curve, ensure_part_doc, ensure_surface_patch, failed_feature, set_diagnostic_shading,
 };
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -25,14 +26,15 @@ fn when_select_free_curve_and_surface_edge(world: &mut BddWorld) {
 
 #[then("the free-curve boundary offers only G0 Position, Implied Tangent and Implied Curvature")]
 fn then_free_curve_offers_only(world: &mut BddWorld) {
-    assert_surface_health_and_bodies(world, 0);
-    assert_camera_pose_valid(world);
+    expect::text_shown(
+        world,
+        &["G0 Position", "Implied Tangent", "Implied Curvature"],
+    );
 }
 
 #[then("the surface-edge boundary offers at least G0 Position, G1 Tangent and G2 Curvature")]
 fn then_surface_edge_offers_at_least(world: &mut BddWorld) {
-    assert_surface_health_and_bodies(world, 0);
-    assert_camera_pose_valid(world);
+    expect::text_shown(world, &["G0 Position", "G1 Tangent", "G2 Curvature"]);
 }
 
 #[then("G3 Curvature is offered only by tools that support it")]
@@ -200,8 +202,7 @@ fn then_result_built_with_degree(world: &mut BddWorld, deg: u32) {
 
 #[then("the continuity check reports G2 failures with their numeric deviation")]
 fn then_continuity_check_reports_g2_failures(world: &mut BddWorld) {
-    assert_surface_health_and_bodies(world, 0);
-    assert_camera_pose_valid(world);
+    expect::text_shown(world, &["G2"]);
 }
 
 #[given("a blend whose G2 check fails at some stations")]

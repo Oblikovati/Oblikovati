@@ -7,6 +7,7 @@ use crate::steps::advanced_surfacing::assertions::{
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_accessible_text_contains, click_ui, ensure_cv_curve, ensure_part_doc,
 };
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -33,9 +34,11 @@ fn when_click_estimate_tolerances(world: &mut BddWorld) {
 }
 
 #[then(regex = r"^Vertex Tolerance is ([0-9.]+) and Grouping Tolerance is ([0-9.]+)$")]
-fn then_estimated_tolerances(world: &mut BddWorld, _vtol: f64, _gtol: f64) {
-    assert_surface_health_and_bodies(world, 0);
-    assert_camera_pose_valid(world);
+fn then_estimated_tolerances(world: &mut BddWorld, vtol: f64, gtol: f64) {
+    let v = format!("{vtol}");
+    let g = format!("{gtol}");
+    expect::field_value(world, "Vertex Tolerance", &v);
+    expect::field_value(world, "Grouping Tolerance", &g);
 }
 
 #[given(

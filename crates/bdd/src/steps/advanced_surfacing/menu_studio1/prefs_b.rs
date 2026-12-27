@@ -2,12 +2,13 @@
 //! Black-box Cucumber steps for surfacing studio menus (prefs_b) (#4304).
 
 use crate::steps::advanced_surfacing::assertions::{
-    assert_open_documents_min, assert_option_groups_min,
+    assert_active_tool_running, assert_open_documents_min, assert_option_groups_min,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_selection_count, click_ui, ensure_cv_curve, ensure_part_doc, ensure_subd_body,
     rebuild_live_document,
 };
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -23,15 +24,14 @@ fn when_add_tool_to_marking_menu(world: &mut BddWorld, tool: String) {
 }
 
 #[then(regex = r"^the pop-up menu offers (\w+)$")]
-fn then_popup_menu_offers_tool(world: &mut BddWorld, _tool: String) {
-    assert_option_groups_min(world, 1);
-    assert_open_documents_min(world, 1);
+fn then_popup_menu_offers_tool(world: &mut BddWorld, tool: String) {
+    expect::menu_open(world, true);
+    expect::text_shown(world, &[tool.as_str()]);
 }
 
 #[then("the Default set becomes active")]
 fn then_default_set_becomes_active(world: &mut BddWorld) {
-    assert_option_groups_min(world, 1);
-    assert_open_documents_min(world, 1);
+    expect::widget_checked(world, &["Default"], true);
 }
 
 #[given("long menus")]
@@ -62,8 +62,7 @@ fn when_press_the_hotkey(world: &mut BddWorld) {
 
 #[then("the tool starts")]
 fn then_the_tool_starts(world: &mut BddWorld) {
-    assert_option_groups_min(world, 1);
-    assert_open_documents_min(world, 1);
+    assert_active_tool_running(world, None);
 }
 
 #[given("history updates continuously while dragging")]
@@ -172,8 +171,7 @@ fn when_switch_to_subdivision_workspace(world: &mut BddWorld) {
 
 #[then("palettes and shelves for subdivision modeling are shown")]
 fn then_subdivision_palettes_shown(world: &mut BddWorld) {
-    assert_option_groups_min(world, 1);
-    assert_open_documents_min(world, 1);
+    expect::text_shown(world, &["Subdivision"]);
 }
 
 #[when("I save the workspace")]
@@ -183,6 +181,6 @@ fn when_save_workspace(world: &mut BddWorld) {
 
 #[then("I am asked for a new name")]
 fn then_asked_for_new_name(world: &mut BddWorld) {
-    assert_option_groups_min(world, 1);
-    assert_open_documents_min(world, 1);
+    expect::dialog_open(world, true);
+    expect::text_shown(world, &["Name"]);
 }

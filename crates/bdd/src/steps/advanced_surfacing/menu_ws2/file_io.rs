@@ -2,12 +2,14 @@
 //! Black-box Cucumber steps for `advanced_surfacing_menu_ws2/steps_file_io.rs` (#4304).
 
 use crate::steps::advanced_surfacing::assertions::{
+    assert_collections_state, assert_multiple_documents_open, assert_no_bodies,
     assert_open_documents_min, assert_surface_health_and_bodies,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
     click_ui, ensure_part_doc, ensure_surface_patch, ensure_undoable_surface_edit,
     undo_live_transaction,
 };
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -44,15 +46,13 @@ fn then_import_geometry_added(world: &mut BddWorld) {
 }
 
 #[then(regex = r#"^the imported layer is named "([^"]+)"$"#)]
-fn then_imported_layer_named(world: &mut BddWorld, _expected: String) {
-    assert_open_documents_min(world, 1);
-    assert_surface_health_and_bodies(world, 0);
+fn then_imported_layer_named(world: &mut BddWorld, expected: String) {
+    assert_collections_state(world, 1, Some(&expected));
 }
 
 #[then("all 40 surfaces are removed")]
 fn then_all_40_surfaces_removed(world: &mut BddWorld) {
-    assert_open_documents_min(world, 1);
-    assert_surface_health_and_bodies(world, 0);
+    assert_no_bodies(world);
 }
 
 #[given(regex = r#"^a scene saved as "([^"]+)"$"#)]
@@ -112,16 +112,16 @@ fn when_file_new_keep_stage(world: &mut BddWorld) {
 
 #[then("I am offered the choice to save, discard or cancel before the new scene starts")]
 fn then_save_discard_cancel_prompt(world: &mut BddWorld) {
-    assert_open_documents_min(world, 1);
-    assert_surface_health_and_bodies(world, 0);
+    expect::dialog_open(world, true);
+    expect::text_shown(world, &["Save", "Discard", "Cancel"]);
 }
 
 #[then(
     "a new empty stage is created and the previous stage remains available as a separate stage tab"
 )]
 fn then_new_stage_created_and_prev_kept(world: &mut BddWorld) {
-    assert_open_documents_min(world, 1);
-    assert_surface_health_and_bodies(world, 0);
+    assert_multiple_documents_open(world, 2);
+    assert_no_bodies(world);
 }
 
 #[then("a blank scene opens without a delete/keep prompt")]
