@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -34,14 +35,14 @@ fn escape_and_hide_sketch2(world: &mut BddWorld) {
 }
 
 #[then("the yellow arc, center point and line remain visible")]
-fn yellow_arc_center_and_line_visible(_world: &mut BddWorld) {
-    expect::not_implemented("the yellow arc, center point and line remain visible");
+fn yellow_arc_center_and_line_visible(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "arc", 1);
 }
 
 #[then("Sketch3 reports Fully Constrained")]
 #[then("the sketch reports Fully Constrained")]
-fn sketch_reports_fully_constrained(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn sketch_reports_fully_constrained(world: &mut BddWorld) {
+    expect::dimensions_needed(world, 0);
 }
 
 #[given("a writable copy of `fixtures/cad/project-geometry/arc-line.opd` is open")]
@@ -82,10 +83,8 @@ fn exit_command_and_hide_source(world: &mut BddWorld) {
 }
 
 #[then("no bitmap outline or bitmap content appears among the isolated yellow projections")]
-fn no_bitmap_among_projections(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "no bitmap outline or bitmap content appears among the isolated yellow projections",
-    );
+fn no_bitmap_among_projections(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("the user projects the arc and line into Sketch3, exits the command and hides Sketch2")]

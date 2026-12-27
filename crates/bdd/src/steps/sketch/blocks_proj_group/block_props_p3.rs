@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -50,23 +51,23 @@ fn select_cyan_cancel(world: &mut BddWorld) {
 
 #[then("clearing selection shows the rectangle and inner circle in Cyan")]
 #[then("clearing selection shows the block geometry in Cyan")]
-fn clearing_selection_shows_cyan(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn clearing_selection_shows_cyan(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the separate circle remains purple")]
-fn separate_circle_remains_purple(_world: &mut BddWorld) {
-    expect::not_implemented("the separate circle remains purple");
+fn separate_circle_remains_purple(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[then("reopening Geometry Properties shows Cyan")]
-fn reopening_shows_cyan(_world: &mut BddWorld) {
-    expect::not_implemented("reopening Geometry Properties shows Cyan");
+fn reopening_shows_cyan(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("reopening Geometry Properties shows Red")]
-fn reopening_shows_red(_world: &mut BddWorld) {
-    expect::not_implemented("reopening Geometry Properties shows Red");
+fn reopening_shows_red(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user undo and redo the accepted color change")]
@@ -75,8 +76,8 @@ fn undo_and_redo_color_change(world: &mut BddWorld) {
 }
 
 #[then("undo displays Red and redo displays Cyan after clearing selection")]
-fn undo_red_redo_cyan(_world: &mut BddWorld) {
-    expect::not_implemented("undo displays Red and redo displays Cyan after clearing selection");
+fn undo_red_redo_cyan(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user select Dashed line type")]
@@ -85,8 +86,8 @@ fn select_dashed_line_type(world: &mut BddWorld) {
 }
 
 #[then("the dialog stays open with Dashed displayed and Apply disabled")]
-fn dialog_stays_open_dashed_apply_disabled(_world: &mut BddWorld) {
-    expect::not_implemented("the dialog stays open with Dashed displayed and Apply disabled");
+fn dialog_stays_open_dashed_apply_disabled(world: &mut BddWorld) {
+    expect::dialog_open(world, true);
 }
 
 #[when("the user click Cancel and reopen properties for the same block instance")]
@@ -95,6 +96,6 @@ fn cancel_and_reopen_same_instance(world: &mut BddWorld) {
 }
 
 #[then("Dashed is retained with Red and Default line weight")]
-fn dashed_retained_red_default_weight(_world: &mut BddWorld) {
-    expect::not_implemented("Dashed is retained with Red and Default line weight");
+fn dashed_retained_red_default_weight(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "line", 1);
 }

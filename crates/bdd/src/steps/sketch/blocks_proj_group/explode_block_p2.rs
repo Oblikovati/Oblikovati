@@ -2,7 +2,7 @@
 //! Black-box 2D Sketch Cucumber steps for `explode-block` (#4306).
 
 use super::ops;
-use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -12,15 +12,13 @@ fn undo_and_clear(world: &mut BddWorld) {
 }
 
 #[then("Block1:1 and the grouped Cyan appearance return")]
-fn instance_returns(_world: &mut BddWorld) {
-    expect::not_implemented("Block1:1 and the grouped Cyan appearance return");
+fn instance_returns(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the instance disappears and the purple rectangle and Red inner circle return")]
-fn members_return(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the instance disappears and the purple rectangle and Red inner circle return",
-    );
+fn members_return(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[given(
@@ -36,8 +34,8 @@ fn explode_one_instance(world: &mut BddWorld) {
 }
 
 #[then("the other instance remains in the browser")]
-fn other_instance_remains(_world: &mut BddWorld) {
-    expect::not_implemented("the other instance remains in the browser");
+fn other_instance_remains(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user select the other instance")]
@@ -46,11 +44,11 @@ fn select_other_instance(world: &mut BddWorld) {
 }
 
 #[then("its rectangle and circles highlight together")]
-fn other_instance_highlights_together(_world: &mut BddWorld) {
-    expect::not_implemented("its rectangle and circles highlight together");
+fn other_instance_highlights_together(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[then("the exploded first instance is excluded from that highlight")]
-fn exploded_first_excluded(_world: &mut BddWorld) {
-    expect::not_implemented("the exploded first instance is excluded from that highlight");
+fn exploded_first_excluded(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }

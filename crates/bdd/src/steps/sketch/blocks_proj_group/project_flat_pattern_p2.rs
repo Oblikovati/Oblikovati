@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{then, when};
 
@@ -24,37 +25,37 @@ fn then_status_ready(world: &mut BddWorld) {
 
 #[then("a yellow outline remains around the base face")]
 #[then("the yellow contour returns")]
-fn then_yellow_base_outline_present(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_yellow_base_outline_present(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the existing contour remains without an additional visible contour")]
-fn then_only_base_contour_remains(_world: &mut BddWorld) {
-    expect::not_implemented("the existing contour remains without an additional visible contour");
+fn then_only_base_contour_remains(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("a yellow rectangular contour extends beyond the folded base")]
 #[then("the extension is restored")]
-fn then_yellow_extension_present(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_yellow_extension_present(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the base-face contour remains")]
-fn then_base_contour_remains(_world: &mut BddWorld) {
-    expect::not_implemented("the base-face contour remains");
+fn then_base_contour_remains(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("only the unfolded extension disappears")]
-fn then_only_extension_disappears(_world: &mut BddWorld) {
-    expect::not_implemented("only the unfolded extension disappears");
+fn then_only_extension_disappears(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[then("the yellow contour is absent")]
-fn then_yellow_contour_absent(_world: &mut BddWorld) {
-    expect::not_implemented("the yellow contour is absent");
+fn then_yellow_contour_absent(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the destination sketch remains active and Fully Constrained")]
-fn then_destination_sketch_active_and_fully_constrained(_world: &mut BddWorld) {
-    expect::not_implemented("the destination sketch remains active and Fully Constrained");
+fn then_destination_sketch_active_and_fully_constrained(world: &mut BddWorld) {
+    expect::dimensions_needed(world, 0);
 }

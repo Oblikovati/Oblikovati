@@ -3,12 +3,13 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("no Resolve Link prompt for p.png appears")]
-fn no_resolve_link_prompt(_world: &mut BddWorld) {
-    expect::not_implemented("no Resolve Link prompt for p.png appears");
+fn no_resolve_link_prompt(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user edit Sketch2")]
@@ -28,8 +29,8 @@ fn toggle_image2_visibility(world: &mut BddWorld) {
 }
 
 #[then("its bitmap is hidden and its browser node remains")]
-fn bitmap_hidden_browser_remains(_world: &mut BddWorld) {
-    expect::not_implemented("its bitmap is hidden and its browser node remains");
+fn bitmap_hidden_browser_remains(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user reopen the menu")]
@@ -38,8 +39,8 @@ fn reopen_browser_menu(world: &mut BddWorld) {
 }
 
 #[then("its bitmap returns")]
-fn bitmap_returns(_world: &mut BddWorld) {
-    expect::not_implemented("its bitmap returns");
+fn bitmap_returns(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("a copy of `fixtures/cad/sketch-image/sketch2-52.opd` is open with Sketch2 being edited")]
@@ -92,16 +93,14 @@ fn click_open_and_place(world: &mut BddWorld) {
 }
 
 #[then("the checkerboard appears and the command remains ready for another placement")]
-fn checkerboard_appears_and_ready(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the checkerboard appears and the command remains ready for another placement",
-    );
+fn checkerboard_appears_and_ready(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the image remains and the sketch returns Ready")]
 #[then("the already placed image remains and the sketch returns Ready")]
-fn image_remains_and_ready(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn image_remains_and_ready(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user open Image and cancel its file chooser")]

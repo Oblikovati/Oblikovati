@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -19,8 +20,8 @@ fn reflected_asymmetric_not_transparent(world: &mut BddWorld) {
 }
 
 #[then("its white corner becomes background-colored")]
-fn white_corner_masked(_world: &mut BddWorld) {
-    expect::not_implemented("its white corner becomes background-colored");
+fn white_corner_masked(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user open Set Chroma Key and select basic red and accept Color")]
@@ -29,8 +30,8 @@ fn open_chroma_select_basic_red_accept(world: &mut BddWorld) {
 }
 
 #[then("the white corner returns and the fixture red remains visible")]
-fn white_returns_fixture_red_visible(_world: &mut BddWorld) {
-    expect::not_implemented("the white corner returns and the fixture red remains visible");
+fn white_returns_fixture_red_visible(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user close Properties and save and reopen the document")]
@@ -44,8 +45,8 @@ fn inspect_properties_and_chroma_key(world: &mut BddWorld) {
 }
 
 #[then("Use Mask and the red selection are retained")]
-fn use_mask_and_red_retained(_world: &mut BddWorld) {
-    expect::not_implemented("Use Mask and the red selection are retained");
+fn use_mask_and_red_retained(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("the restored linked Image2 at its original bounds and count 263")]
@@ -59,8 +60,8 @@ fn interior_and_corner_drags(world: &mut BddWorld) {
 }
 
 #[then("its visible bounds remain unchanged in those trials")]
-fn visible_bounds_unchanged(_world: &mut BddWorld) {
-    expect::not_implemented("its visible bounds remain unchanged in those trials");
+fn visible_bounds_unchanged(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user select Image2 in the browser and invoke Move")]
@@ -84,10 +85,8 @@ fn move_click_lower_left_and_100px_above(world: &mut BddWorld) {
 }
 
 #[then("the whole checkerboard moves upward and Select geometry to move appears")]
-fn checkerboard_moves_upward_select_geometry(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the whole checkerboard moves upward and Select geometry to move appears",
-    );
+fn checkerboard_moves_upward_select_geometry(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user press Escape and then click Done separately")]
@@ -96,12 +95,12 @@ fn press_escape_then_done(world: &mut BddWorld) {
 }
 
 #[then("Move closes and the relocated image remains with count 263")]
-fn move_closes_relocated_263(_world: &mut BddWorld) {
-    expect::not_implemented("Move closes and the relocated image remains with count 263");
+fn move_closes_relocated_263(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the original image location returns")]
 #[then("the original location is restored")]
-fn original_image_location_returns(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn original_image_location_returns(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }

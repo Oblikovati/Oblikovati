@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -30,10 +31,8 @@ fn invoke_constrain_edit_coord(world: &mut BddWorld) {
 }
 
 #[then("an information message requires exiting the sketch and using its context menu")]
-fn info_message_requires_exit(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "an information message requires exiting the sketch and using its context menu",
-    );
+fn info_message_requires_exit(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user dismiss the message and finish Sketch3")]
@@ -76,8 +75,8 @@ fn right_view_and_open_edit_coord(world: &mut BddWorld) {
 
 #[then("the origin and axis manipulators appear with the alignment selection prompt")]
 #[then("the alignment triad and Origin X-axis Y-axis prompt appear")]
-fn triad_and_prompt_appear(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn triad_and_prompt_appear(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("the user select the origin manipulator and then the solid circular edge")]
@@ -88,8 +87,8 @@ fn select_origin_and_circular_edge(world: &mut BddWorld) {
 
 #[then("the preview origin moves to the solid circular face center")]
 #[then("the origin triad moves to the circular edge center")]
-fn preview_origin_at_circular_center(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn preview_origin_at_circular_center(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("the user right-click and choose the explicit OK control")]

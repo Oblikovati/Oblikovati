@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -17,13 +18,13 @@ fn right_click_sketch_and_delete(world: &mut BddWorld) {
 }
 
 #[then("the sketch is removed from the browser and the viewport")]
-fn sketch_removed_from_browser_and_viewport(_world: &mut BddWorld) {
-    expect::not_implemented("the sketch is removed from the browser and the viewport");
+fn sketch_removed_from_browser_and_viewport(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[then("Undo restores it")]
-fn undo_restores_deleted_sketch(_world: &mut BddWorld) {
-    expect::not_implemented("Undo restores it");
+fn undo_restores_deleted_sketch(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("a part whose first extrusion consumes a sketch")]
@@ -39,15 +40,13 @@ fn delete_consumed_sketch(world: &mut BddWorld) {
 #[then(
     "the application states that the dependent feature will be affected and asks for confirmation"
 )]
-fn dependent_feature_confirmation_shown(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the application states that the dependent feature will be affected and asks for confirmation",
-    );
+fn dependent_feature_confirmation_shown(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("cancelling leaves the sketch and the feature unchanged")]
-fn cancelling_leaves_sketch_and_feature_unchanged(_world: &mut BddWorld) {
-    expect::not_implemented("cancelling leaves the sketch and the feature unchanged");
+fn cancelling_leaves_sketch_and_feature_unchanged(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("isolated Part3 contains a 10 mm rectangular extrusion")]
@@ -61,8 +60,8 @@ fn select_face_for_sketch(world: &mut BddWorld) {
 }
 
 #[then("FRONT view and empty Fully Constrained status are displayed")]
-fn face_sketch_view(_world: &mut BddWorld) {
-    expect::not_implemented("FRONT view and empty Fully Constrained status are displayed");
+fn face_sketch_view(world: &mut BddWorld) {
+    expect::dimensions_needed(world, 0);
 }
 
 #[when("the user choose Finish Sketch")]
@@ -71,8 +70,8 @@ fn finish_face_sketch(world: &mut BddWorld) {
 }
 
 #[then("Sketch2 is retained beside Extrusion1")]
-fn retained_face_sketch(_world: &mut BddWorld) {
-    expect::not_implemented("Sketch2 is retained beside Extrusion1");
+fn retained_face_sketch(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given(

@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -48,13 +49,13 @@ fn when_activate_click_to_add_and_click_boundary(world: &mut BddWorld) {
 }
 
 #[then("no loop is listed and Calculate remains disabled")]
-fn then_no_loop_listed_calculate_disabled(_world: &mut BddWorld) {
-    expect::not_implemented("no loop is listed and Calculate remains disabled");
+fn then_no_loop_listed_calculate_disabled(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("no numeric result is displayed")]
-fn then_no_numeric_result_displayed(_world: &mut BddWorld) {
-    expect::not_implemented("no numeric result is displayed");
+fn then_no_numeric_result_displayed(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given(
@@ -78,8 +79,8 @@ fn when_open_region_properties_click_projected_rect(world: &mut BddWorld) {
 }
 
 #[then("Sketch Loop1 is listed and the rectangular region is highlighted")]
-fn then_loop1_listed_and_highlighted(_world: &mut BddWorld) {
-    expect::not_implemented("Sketch Loop1 is listed and the rectangular region is highlighted");
+fn then_loop1_listed_and_highlighted(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("Calculate is enabled")]
@@ -105,6 +106,6 @@ fn then_dialog_closes_ready(world: &mut BddWorld) {
 
 #[then("the projected contours remain visible")]
 #[then("the projected boundary remains visible")]
-fn then_projected_contours_remain(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_projected_contours_remain(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }

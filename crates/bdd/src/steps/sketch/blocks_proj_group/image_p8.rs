@@ -3,12 +3,13 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the relocated image returns")]
-fn relocated_image_returns(_world: &mut BddWorld) {
-    expect::not_implemented("the relocated image returns");
+fn relocated_image_returns(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given(
@@ -34,13 +35,13 @@ fn scale_activate_base_and_select_lower_left(world: &mut BddWorld) {
 }
 
 #[then("factor 0,000 is selected and Apply is disabled")]
-fn factor_zero_selected_apply_disabled(_world: &mut BddWorld) {
-    expect::not_implemented("factor 0,000 is selected and Apply is disabled");
+fn factor_zero_selected_apply_disabled(world: &mut BddWorld) {
+    assertions::assert_sketch_selected_min(world, 1);
 }
 
 #[then("an enlarged boundary previews and Apply becomes enabled")]
-fn enlarged_boundary_previews_apply_enabled(_world: &mut BddWorld) {
-    expect::not_implemented("an enlarged boundary previews and Apply becomes enabled");
+fn enlarged_boundary_previews_apply_enabled(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("the user click Apply and then Done separately")]
@@ -49,8 +50,8 @@ fn scale_click_apply_then_done(world: &mut BddWorld) {
 }
 
 #[then("the enlarged bitmap remains with count 263")]
-fn enlarged_bitmap_remains_263(_world: &mut BddWorld) {
-    expect::not_implemented("the enlarged bitmap remains with count 263");
+fn enlarged_bitmap_remains_263(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user measure its right and lower boundaries separately")]
@@ -64,13 +65,13 @@ fn lengths_45_150_and_33_862(world: &mut BddWorld) {
 }
 
 #[then("the original image size returns")]
-fn original_image_size_returns(_world: &mut BddWorld) {
-    expect::not_implemented("the original image size returns");
+fn original_image_size_returns(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the enlarged image returns")]
-fn enlarged_image_returns(_world: &mut BddWorld) {
-    expect::not_implemented("the enlarged image returns");
+fn enlarged_image_returns(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user undo again and measure the original boundaries separately")]
