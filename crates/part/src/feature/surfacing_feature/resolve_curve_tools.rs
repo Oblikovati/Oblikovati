@@ -96,10 +96,7 @@ fn curve_in_space(
     patch: &NurbsSurfacePatch,
 ) -> Result<NurbsCurve3D, String> {
     let (start, end) = on_surface.domain();
-    let at = |r: f64| {
-        let [u, v] = on_surface.eval(start + r * (end - start));
-        patch.eval(u, v)
-    };
+    let at = |r: f64| surface_point(on_surface, patch, start + r * (end - start));
     let mut distance = f64::INFINITY;
     for count in SAMPLES {
         let (fitted, gap) = fit_curve_samples(count, &at)?;
@@ -111,6 +108,11 @@ fn curve_in_space(
     Err(format!(
         "projected curve is {distance:e} cm away from surface (tol {PROJECTION_FIT_TOL:e})"
     ))
+}
+
+fn surface_point(on_surface: &CurveOnSurface2D, patch: &NurbsSurfacePatch, t: f64) -> [f64; 3] {
+    let [u, v] = on_surface.eval(t);
+    patch.eval(u, v)
 }
 
 fn fit_curve_samples(

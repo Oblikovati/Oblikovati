@@ -133,7 +133,13 @@ impl SurfacingGeometryRef {
             *sketch_id = sketch_id.or_else(|| find_sketch_id_by_name(&part, sketch));
             return;
         }
-        let (name, fid) = match self {
+        if let Some((name, fid)) = self.feature_name_and_id_mut() {
+            *fid = fid.or_else(|| find_feature_id_by_name(&part, name));
+        }
+    }
+
+    fn feature_name_and_id_mut(&mut self) -> Option<(&str, &mut Option<FeatureId>)> {
+        match self {
             Self::ModelEdge {
                 feature,
                 feature_id,
@@ -147,10 +153,9 @@ impl SurfacingGeometryRef {
             | Self::WorkPlane {
                 plane: feature,
                 feature_id,
-            } => (feature.as_str(), feature_id),
-            Self::SketchCurve { .. } => return,
-        };
-        *fid = fid.or_else(|| find_feature_id_by_name(&part, name));
+            } => Some((feature.as_str(), feature_id)),
+            Self::SketchCurve { .. } => None,
+        }
     }
 }
 

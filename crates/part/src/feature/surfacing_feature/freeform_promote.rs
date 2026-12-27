@@ -38,29 +38,44 @@ pub fn freeform_to_subd_cage<S: crate::eval_source::PartEvalSource + ?Sized>(
 }
 
 fn primitive_local_cage(
-    snapshot: &PartEvalSnapshot,
+    snap: &PartEvalSnapshot,
     prim: &FreeformPrimitive,
 ) -> Result<(SketchPlane, [f64; 2], SubdCage), String> {
+    use FreeformPrimitive as P;
     match prim {
-        FreeformPrimitive::Box(s) => box_local_cage(snapshot, s),
-        FreeformPrimitive::Sphere(s) => sphere_local_cage(
-            snapshot,
-            &s.plane,
-            s.center_cm,
-            s.radius_cm,
-            (s.longitude / 4).max(2) as usize,
-        ),
-        FreeformPrimitive::Quadball(s) => sphere_local_cage(
-            snapshot,
-            &s.plane,
-            s.center_cm,
-            s.radius_cm,
-            (s.faces as usize).max(2),
-        ),
-        FreeformPrimitive::Cylinder(s) => cylinder_local_cage(snapshot, s),
-        FreeformPrimitive::Torus(s) => torus_local_cage(snapshot, s),
-        FreeformPrimitive::Plane(s) => plane_local_cage(snapshot, s),
+        P::Box(s) => box_local_cage(snap, s),
+        P::Sphere(s) => sphere_spec_cage(snap, s),
+        P::Quadball(s) => quadball_spec_cage(snap, s),
+        P::Cylinder(s) => cylinder_local_cage(snap, s),
+        P::Torus(s) => torus_local_cage(snap, s),
+        P::Plane(s) => plane_local_cage(snap, s),
     }
+}
+
+fn sphere_spec_cage(
+    snap: &PartEvalSnapshot,
+    s: &crate::feature::freeform::FreeformSphereSpec,
+) -> Result<(SketchPlane, [f64; 2], SubdCage), String> {
+    sphere_local_cage(
+        snap,
+        &s.plane,
+        s.center_cm,
+        s.radius_cm,
+        (s.longitude / 4).max(2) as usize,
+    )
+}
+
+fn quadball_spec_cage(
+    snap: &PartEvalSnapshot,
+    s: &crate::feature::freeform::FreeformQuadballSpec,
+) -> Result<(SketchPlane, [f64; 2], SubdCage), String> {
+    sphere_local_cage(
+        snap,
+        &s.plane,
+        s.center_cm,
+        s.radius_cm,
+        (s.faces as usize).max(2),
+    )
 }
 
 fn sphere_local_cage(

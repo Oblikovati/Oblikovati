@@ -175,22 +175,14 @@ impl WorkGeometryEvaluation {
             },
         )
     }
-    pub(crate) fn evaluate_entry_with_topology<F, T>(
+    pub(crate) fn evaluate_entry_with_topology<F: FaceResolverFn, T: TopologyOriginFn>(
         &mut self,
         sequence: &FeatureSequence<WorkPlaneDefinition>,
         id: FeatureId,
         parameters: &ParameterCollection<u64>,
         resolve_face: &F,
         resolve_topology: &T,
-    ) -> Result<(), WorkPlaneError>
-    where
-        F: Fn(
-            &crate::feature::work_plane::WorkPlaneFaceReference,
-        ) -> Result<crate::sketch::SketchPlane, WorkPlaneError>,
-        T: Fn(
-            &crate::document_sketch::SketchFrameTopologyOrigin,
-        ) -> Result<[f64; 3], WorkPlaneError>,
-    {
+    ) -> Result<(), WorkPlaneError> {
         let feature = lookup_datum_feature(sequence, id)?;
         let resolver = face::DatumTopologyResolver {
             datums: self,
@@ -203,6 +195,31 @@ impl WorkGeometryEvaluation {
             .insert(id, datum.with_plane_orientation(feature)?);
         Ok(())
     }
+}
+
+pub(crate) trait FaceResolverFn:
+    Fn(
+    &crate::feature::work_plane::WorkPlaneFaceReference,
+) -> Result<crate::sketch::SketchPlane, WorkPlaneError>
+{
+}
+
+impl<
+    F: Fn(
+        &crate::feature::work_plane::WorkPlaneFaceReference,
+    ) -> Result<crate::sketch::SketchPlane, WorkPlaneError>,
+> FaceResolverFn for F
+{
+}
+
+pub(crate) trait TopologyOriginFn:
+    Fn(&crate::document_sketch::SketchFrameTopologyOrigin) -> Result<[f64; 3], WorkPlaneError>
+{
+}
+
+impl<T: Fn(&crate::document_sketch::SketchFrameTopologyOrigin) -> Result<[f64; 3], WorkPlaneError>>
+    TopologyOriginFn for T
+{
 }
 
 fn lookup_datum_feature(

@@ -261,25 +261,27 @@ pub(super) fn follow_surfacing_chain(
     slice: &[AuthoredFeature<WorkGeometryDefinition>],
     start_idx: usize,
 ) -> Option<SurfacingChainHit<'_>> {
-    let initial = &slice[start_idx];
-    let mut current_rec = initial;
-    let mut current_def = match initial.definition() {
-        WorkGeometryDefinition::Surfacing(def) => Some(def.as_ref()),
-        _ => None,
-    };
-    let (root_id, root_name) = (initial.id(), initial.name());
+    let init = &slice[start_idx];
+    let mut cur_rec = init;
+    let mut cur_def = surfacing_def(init);
+    let (root_id, root_name) = (init.id(), init.name());
     for later in &slice[(start_idx + 1)..] {
-        if let WorkGeometryDefinition::Surfacing(def) = later.definition()
-            && targets_chain(
-                def,
-                (current_rec.id(), root_id),
-                (current_rec.name(), root_name),
-            )
+        if let Some(def) = surfacing_def(later)
+            && targets_chain(def, (cur_rec.id(), root_id), (cur_rec.name(), root_name))
         {
-            (current_rec, current_def) = (later, Some(def.as_ref()));
+            (cur_rec, cur_def) = (later, Some(def));
         }
     }
-    current_def.map(|def| (current_rec, def))
+    cur_def.map(|def| (cur_rec, def))
+}
+
+fn surfacing_def(
+    feature: &AuthoredFeature<WorkGeometryDefinition>,
+) -> Option<&super::SurfacingFeatureDefinition> {
+    match feature.definition() {
+        WorkGeometryDefinition::Surfacing(def) => Some(def.as_ref()),
+        _ => None,
+    }
 }
 
 fn targets_chain(

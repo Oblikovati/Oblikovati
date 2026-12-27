@@ -46,21 +46,27 @@ fn resolve_prism_sketch_plane<'a>(
     def: &SketchPrismDefinition,
     name: &str,
 ) -> Result<(&'a crate::document_sketch::PlacedSketch, SketchPlane), String> {
-    let eval = snapshot
-        .work_geometry
-        .evaluate_work_geometry(&snapshot.parameters)
-        .ok();
+    let eval = eval_datums_opt(snapshot);
     let placed = snapshot
         .sketches
         .get(def.sketch())
         .map_err(|e| format!("prism {name:?}: {e}"))?;
+    let res = eval
+        .as_ref()
+        .map(|e| e as &dyn crate::document_sketch::SketchPlaneResolver);
     let plane = placed
-        .plane(
-            eval.as_ref()
-                .map(|e| e as &dyn crate::document_sketch::SketchPlaneResolver),
-        )
+        .plane(res)
         .map_err(|e| format!("prism {name:?} plane: {e}"))?;
     Ok((placed, plane))
+}
+
+fn eval_datums_opt(
+    snapshot: &DocumentSnapshot,
+) -> Option<crate::feature::work_geometry::WorkGeometryEvaluation> {
+    snapshot
+        .work_geometry
+        .evaluate_work_geometry(&snapshot.parameters)
+        .ok()
 }
 
 fn prism_displacement_3d(

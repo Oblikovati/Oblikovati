@@ -135,18 +135,23 @@ fn mesh_from_surfacing(
     let op = def
         .resolve_with_snapshot(snapshot, Some(fid))
         .unwrap_or_else(|_| def.operation().clone());
-    match op {
-        super::SurfacingOperation::MeshSurface {
-            kind,
-            mesh,
-            iterations,
-            factor,
-        } if def.mesh_options().is_some() && is_in_place_mesh(kind) => {
-            edited_mesh(kind, &mesh, iterations, factor).ok()
-        }
-        super::SurfacingOperation::MeshSurface { mesh, .. } => Some(mesh),
-        _ => None,
+    mesh_from_op(op, def.mesh_options().is_some())
+}
+
+fn mesh_from_op(op: super::SurfacingOperation, has_opts: bool) -> Option<TriangleMesh> {
+    let super::SurfacingOperation::MeshSurface {
+        kind,
+        mesh,
+        iterations,
+        factor,
+    } = op
+    else {
+        return None;
+    };
+    if has_opts && is_in_place_mesh(kind) {
+        return edited_mesh(kind, &mesh, iterations, factor).ok();
     }
+    Some(mesh)
 }
 
 fn find_upstream_mesh(

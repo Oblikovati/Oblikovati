@@ -203,16 +203,11 @@ impl SurfacingOperation {
     fn try_eval_trim_or_untrim_body(&self) -> Option<Result<BrepBodyModel, String>> {
         match self {
             Self::TrimSurface {
-                base_surface,
-                base_body,
+                base_surface: s,
+                base_body: b,
                 tool,
                 keep,
-            } => Some(eval_trim_body(
-                base_surface,
-                base_body.as_deref(),
-                tool,
-                *keep,
-            )),
+            } => Some(eval_trim_body(s, b.as_deref(), tool, *keep)),
             Self::UntrimSurface {
                 body,
                 face_index,

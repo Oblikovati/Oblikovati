@@ -205,20 +205,19 @@ fn promote_stitch_face(
 ) -> Result<(NurbsSurfacePatch, Option<BrepBodyModel>), String> {
     let mut cursor = 0usize;
     for &src_id in def.surface_sources() {
-        let first = resolve_surface_body_ref_before(
-            snapshot,
-            &surface_body_ref_by_id(src_id, 0),
-            before_feature,
-        )?;
+        let r = surface_body_ref_by_id(src_id, 0);
+        let first = resolve_surface_body_ref_before(snapshot, &r, before_feature)?;
         let count = first.1.as_ref().map_or(1, |b| b.faces.len().max(1));
         if face_index < cursor + count {
             return stitch_local_face(snapshot, src_id, face_index - cursor, first, before_feature);
         }
         cursor += count;
     }
-    Err(format!(
-        "stitch {name:?}: face_index {face_index} out of range 0..{cursor}"
-    ))
+    Err(stitch_oob_err(name, face_index, cursor))
+}
+
+fn stitch_oob_err(name: &str, face_index: usize, count: usize) -> String {
+    format!("stitch {name:?}: face_index {face_index} out of range 0..{count}")
 }
 
 fn stitch_local_face(

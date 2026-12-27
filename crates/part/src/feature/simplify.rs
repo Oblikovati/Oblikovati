@@ -179,7 +179,7 @@ impl Default for SimplifyFeatureRemoval {
 }
 
 /// Persisted Part Simplify recipe (Part program version 86, source version 76).
-#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SimplifyRecipe {
     pub version: u32,
@@ -227,20 +227,16 @@ impl SimplifyRecipe {
             version: 1,
             preset,
             body_mode: SimplifyBodyMode::Exclude,
-            selected_bodies: Vec::new(),
             exclude_by_size,
             max_diagonal_cm,
             envelope_mode,
-            envelope_type: SimplifyEnvelopeType::OrthogonalBoundingBox,
-            envelope_bodies: Vec::new(),
             remove_holes: SimplifyFeatureRemoval::new(m, 1.0),
             remove_fillets: SimplifyFeatureRemoval::new(m, 0.5),
             remove_chamfers: SimplifyFeatureRemoval::new(m, 0.5),
             remove_pockets: SimplifyFeatureRemoval::new(m, 1.0),
             remove_embosses: SimplifyFeatureRemoval::new(m, 1.0),
             remove_tunnels: m,
-            fill_internal_voids: false,
-            remove_internal_bodies: false,
+            ..Self::default()
         }
     }
 }

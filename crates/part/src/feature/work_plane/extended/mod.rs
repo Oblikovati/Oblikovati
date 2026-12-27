@@ -289,6 +289,14 @@ impl WorkPlaneExtendedDefinition {
             Self::TwoCoplanarEdges { first, second } => {
                 keys.extend(first.read_key().into_iter().chain(second.read_key()));
             }
+            Self::NormalToEdgeAtPoint { edge, point } => push_key_pair(
+                keys,
+                FeatureReadKey::Feature(edge.source()),
+                point.read_key(),
+            ),
+            Self::NormalToCurveAtPoint { sketch, .. } => {
+                keys.push(FeatureReadKey::Sketch(sketch.0))
+            }
             _ => {}
         }
     }
@@ -297,23 +305,13 @@ impl WorkPlaneExtendedDefinition {
         match self {
             Self::MidplaneOfTorus { surface } => keys.push(surface.read_key()),
             Self::TangentThroughEdge { surface, edge } => {
-                keys.push(surface.read_key());
-                keys.extend(edge.read_key());
+                push_key_pair(keys, surface.read_key(), edge.read_key())
             }
             Self::TangentThroughPoint { surface, point } => {
-                keys.push(surface.read_key());
-                keys.extend(point.read_key());
+                push_key_pair(keys, surface.read_key(), point.read_key())
             }
             Self::TangentParallelToPlane { surface, plane } => {
-                keys.push(surface.read_key());
-                keys.extend(plane_key(plane));
-            }
-            Self::NormalToEdgeAtPoint { edge, point } => {
-                keys.push(FeatureReadKey::Feature(edge.source()));
-                keys.extend(point.read_key());
-            }
-            Self::NormalToCurveAtPoint { sketch, .. } => {
-                keys.push(FeatureReadKey::Sketch(sketch.0))
+                push_key_pair(keys, surface.read_key(), plane_key(plane))
             }
             _ => {}
         }
@@ -359,4 +357,13 @@ impl WorkPlaneExtendedDefinition {
             _ => self == other,
         }
     }
+}
+
+fn push_key_pair(
+    keys: &mut Vec<FeatureReadKey>,
+    first: FeatureReadKey,
+    second: Option<FeatureReadKey>,
+) {
+    keys.push(first);
+    keys.extend(second);
 }

@@ -164,9 +164,8 @@ fn sync_square_edges_from_options(
         return Ok(());
     };
     let mut refreshed = [false; 4];
-    for (idx, side) in ALL_SIDES.into_iter().enumerate() {
-        refreshed[idx] =
-            sync_one_square_side(square_edge_mut(c0, c1, d0, d1, side), opts, side, ctx)?;
+    for (i, s) in ALL_SIDES.into_iter().enumerate() {
+        refreshed[i] = sync_one_square_side(square_edge_mut(c0, c1, d0, d1, s), opts, s, ctx)?;
     }
     if is_two_edge_replay(opts, refreshed, closers_synthetic) {
         regenerate_two_edge_closers(c0, c1, d0, d1);

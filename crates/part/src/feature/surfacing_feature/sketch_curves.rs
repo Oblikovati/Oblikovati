@@ -43,26 +43,36 @@ fn entity_curve(
     id: SketchEntityId,
 ) -> Result<Option<NurbsCurve3D>, String> {
     if let Ok(line) = geom.line(id) {
-        let (a, b) = (
-            point_3d(geom, plane, line.endpoints[0])?,
-            point_3d(geom, plane, line.endpoints[1])?,
-        );
-        return Ok(Some(NurbsCurve3D::line(a, b)));
+        return line2d_to_nurbs(geom, plane, line.endpoints).map(Some);
     }
     if let Ok(arc) = geom.arc(id) {
-        return arc2d_to_nurbs(
-            geom,
-            plane,
-            (arc.center, arc.start, arc.end),
-            arc.counter_clockwise,
-        );
+        let pts = (arc.center, arc.start, arc.end);
+        return arc2d_to_nurbs(geom, plane, pts, arc.counter_clockwise);
     }
     if let Ok(circle) = geom.circle(id) {
-        let c = point_3d(geom, plane, circle.center)?;
-        return exact_rational_circle_3d(c, plane.normal(), plane.recipe().x_axis, circle.radius)
-            .map(Some);
+        return circle2d_to_nurbs(geom, plane, circle.center, circle.radius).map(Some);
     }
     spline2d_to_nurbs(geom, plane, id)
+}
+
+fn line2d_to_nurbs(
+    geom: &Sketch2D,
+    plane: SketchPlane,
+    endpoints: [SketchEntityId; 2],
+) -> Result<NurbsCurve3D, String> {
+    let a = point_3d(geom, plane, endpoints[0])?;
+    let b = point_3d(geom, plane, endpoints[1])?;
+    Ok(NurbsCurve3D::line(a, b))
+}
+
+fn circle2d_to_nurbs(
+    geom: &Sketch2D,
+    plane: SketchPlane,
+    center: SketchEntityId,
+    radius: f64,
+) -> Result<NurbsCurve3D, String> {
+    let c = point_3d(geom, plane, center)?;
+    exact_rational_circle_3d(c, plane.normal(), plane.recipe().x_axis, radius)
 }
 
 fn point_3d(geom: &Sketch2D, plane: SketchPlane, id: SketchEntityId) -> Result<[f64; 3], String> {
@@ -204,19 +214,29 @@ fn build_arc_cvs(
     let (mut cvs, mut weights) = (vec![arc_point(center, frame, radius, 0.0)], vec![1.0]);
     for s in 0..segs {
         let (a0, a1) = ((s as f64) * d_theta, ((s + 1) as f64) * d_theta);
-        let tan = vec3::add(
-            vec3::scale(frame.0, -a0.sin()),
-            vec3::scale(frame.1, a0.cos()),
-        );
-        cvs.push(vec3::add(
-            arc_point(center, frame, radius, a0),
-            vec3::scale(tan, radius * half.tan()),
-        ));
+        cvs.push(arc_mid_cv(center, frame, radius, a0, half));
         weights.push(half.cos());
         cvs.push(arc_point(center, frame, radius, a1));
         weights.push(1.0);
     }
     (cvs, weights)
+}
+
+fn arc_mid_cv(
+    center: [f64; 3],
+    frame: ([f64; 3], [f64; 3]),
+    radius: f64,
+    a0: f64,
+    half: f64,
+) -> [f64; 3] {
+    let tan = vec3::add(
+        vec3::scale(frame.0, -a0.sin()),
+        vec3::scale(frame.1, a0.cos()),
+    );
+    vec3::add(
+        arc_point(center, frame, radius, a0),
+        vec3::scale(tan, radius * half.tan()),
+    )
 }
 
 fn arc_point(center: [f64; 3], (ux, uy): ([f64; 3], [f64; 3]), radius: f64, a: f64) -> [f64; 3] {
@@ -261,19 +281,31 @@ pub(crate) fn exact_rational_circle_3d(
     if !radius.is_finite() || radius <= crate::tolerances::DIRECTION_TOL {
         return Err(format!("circle radius {radius}: expected positive"));
     }
-    let (ux, uy) = orthonormal_frame(normal, x_axis, "circle")?;
-    let pts: Vec<_> = CIRCLE_OFFSETS
-        .into_iter()
-        .map(|(dx, dy)| {
-            vec3::add(
-                center,
-                vec3::add(vec3::scale(ux, radius * dx), vec3::scale(uy, radius * dy)),
-            )
-        })
-        .collect();
+    let frame = orthonormal_frame(normal, x_axis, "circle")?;
+    let pts = circle_cv_points(center, frame, radius);
     let w = FRAC_1_SQRT_2;
     let weights = vec![1.0, w, 1.0, w, 1.0, w, 1.0, w, 1.0];
     NurbsCurve3D::from_explicit(2, pts, Some(weights), CIRCLE_KNOTS.to_vec())
+}
+
+fn circle_cv_points(
+    center: [f64; 3],
+    (ux, uy): ([f64; 3], [f64; 3]),
+    radius: f64,
+) -> Vec<[f64; 3]> {
+    CIRCLE_OFFSETS
+        .into_iter()
+        .map(|(dx, dy)| {
+            let offset = vec3::add(vec3::scale(ux, radius * dx), vec3::scale(uy, radius * dy));
+            vec3::add(center, offset)
+        })
+        .collect()
+}
+
+fn point_2d(geom: &Sketch2D, id: SketchEntityId) -> Result<[f64; 2], String> {
+    geom.point(id)
+        .map(|p| p.position)
+        .map_err(|e| e.to_string())
 }
 
 fn arc2d_to_nurbs(
@@ -282,21 +314,24 @@ fn arc2d_to_nurbs(
     (cid, sid, eid): (SketchEntityId, SketchEntityId, SketchEntityId),
     ccw: bool,
 ) -> Result<Option<NurbsCurve3D>, String> {
-    let pt = |id| {
-        geom.point(id)
-            .map(|p| p.position)
-            .map_err(|e| e.to_string())
-    };
-    let (c, s, e) = (pt(cid)?, pt(sid)?, pt(eid)?);
+    let (c, s, e) = (
+        point_2d(geom, cid)?,
+        point_2d(geom, sid)?,
+        point_2d(geom, eid)?,
+    );
     let r = (s[0] - c[0]).hypot(s[1] - c[1]);
     if r <= crate::tolerances::DIRECTION_TOL {
         return Ok(None);
     }
     let (c3, s3) = (to_3d(plane, c), to_3d(plane, s));
-    let x = vec3::normalize(vec3::sub(s3, c3), crate::tolerances::SINGULARITY_TOL)
-        .ok_or_else(|| "2D arc start coincides with center".to_string())?;
+    let x = arc_start_axis(c3, s3)?;
     let sweep = arc_signed_sweep(c, s, e, ccw);
     exact_rational_arc_3d(c3, plane.normal(), x, r, sweep).map(Some)
+}
+
+fn arc_start_axis(c3: [f64; 3], s3: [f64; 3]) -> Result<[f64; 3], String> {
+    vec3::normalize(vec3::sub(s3, c3), crate::tolerances::SINGULARITY_TOL)
+        .ok_or_else(|| "2D arc start coincides with center".to_string())
 }
 
 fn arc_signed_sweep(c: [f64; 2], s: [f64; 2], e: [f64; 2], ccw: bool) -> f64 {

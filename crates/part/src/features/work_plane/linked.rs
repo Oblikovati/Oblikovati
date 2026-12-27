@@ -284,34 +284,29 @@ fn described_round(plane: &Plane) -> (String, SelectorRefs) {
 
 fn round_plane_parts(plane: &Plane) -> Option<RoundParts<'_>> {
     match plane {
-        Plane::MidplaneOfTorus { surface } => {
-            Some((WORK_PLANE_TORUS_MID_PLANE.0.as_ref(), None, surface))
-        }
-        Plane::TangentParallelToPlane { surface, plane } => Some(tangent_part(
-            &WORK_PLANE_PLANE_AND_TANGENT.0,
-            ("planes", format_plane_ref(plane)),
-            surface,
-        )),
-        Plane::TangentThroughEdge { surface, edge } => Some(tangent_part(
-            &WORK_PLANE_LINE_AND_TANGENT.0,
-            line_selection(edge),
-            surface,
-        )),
-        Plane::TangentThroughPoint { surface, point } => Some(tangent_part(
-            &WORK_PLANE_POINT_AND_TANGENT.0,
-            ("point", vertex_text(point)),
-            surface,
-        )),
-        _ => None,
+        Plane::MidplaneOfTorus { surface } => Some((&WORK_PLANE_TORUS_MID_PLANE.0, None, surface)),
+        _ => tangent_plane_parts(plane),
     }
 }
 
-fn tangent_part<'a>(
-    kind: &'static str,
-    other: (&'static str, String),
-    surface: &'a crate::feature::work_plane::WorkPlaneSurfaceReference,
-) -> RoundParts<'a> {
-    (kind, Some(other), surface)
+fn tangent_plane_parts(plane: &Plane) -> Option<RoundParts<'_>> {
+    let (k, other, surface) = match plane {
+        Plane::TangentParallelToPlane { surface, plane } => (
+            &WORK_PLANE_PLANE_AND_TANGENT,
+            ("planes", format_plane_ref(plane)),
+            surface,
+        ),
+        Plane::TangentThroughEdge { surface, edge } => {
+            (&WORK_PLANE_LINE_AND_TANGENT, line_selection(edge), surface)
+        }
+        Plane::TangentThroughPoint { surface, point } => (
+            &WORK_PLANE_POINT_AND_TANGENT,
+            ("point", vertex_text(point)),
+            surface,
+        ),
+        _ => return None,
+    };
+    Some((&k.0, Some(other), surface))
 }
 
 pub(super) fn slots(definition: &PartFeatureDefinition) -> Vec<String> {

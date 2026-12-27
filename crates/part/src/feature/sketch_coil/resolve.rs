@@ -67,14 +67,13 @@ impl SketchCoilDefinition {
         let sizing = self.resolve_coil_sizing(&snapshot.parameters)?;
         let taper = resolve_coil_taper(self.taper, sizing.2, &snapshot.parameters)?;
         let ends = self.resolve_coil_ends(&snapshot.parameters)?;
-        Ok(self.build_resolved_coil(sketch, axis, sizing, (taper, ends)))
+        Ok(self.build_resolved_coil(sketch, (axis, sizing), (taper, ends)))
     }
 
     fn build_resolved_coil<'a>(
         &'a self,
         sketch: ResolvedDocumentSketch<'a>,
-        (axis_origin, axis_direction): CoilAxis,
-        (pitch, revolutions, spiral): CoilSizing,
+        ((axis_origin, axis_direction), (pitch, revolutions, spiral)): (CoilAxis, CoilSizing),
         (taper, (start_end, end_end)): (f64, CoilEnds),
     ) -> ResolvedSketchCoil<'a> {
         ResolvedSketchCoil {

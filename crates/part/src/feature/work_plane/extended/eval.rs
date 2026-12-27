@@ -145,51 +145,56 @@ impl WorkPlaneExtendedDefinition {
     /// Evaluate exact analytic construction plane; example: `definition.evaluate(&params, &resolver)?`.
     pub fn evaluate(
         &self,
-        parameters: &ParameterCollection<u64>,
-        resolver: &impl WorkPlaneExtendedResolver,
+        params: &ParameterCollection<u64>,
+        r: &impl WorkPlaneExtendedResolver,
     ) -> Result<SketchPlane, WorkPlaneError> {
         match self {
-            Self::MidplaneTwoPlanes { first, second } => eval_midplane(first, second, resolver),
-            Self::ThreePoints { points } => eval_three_points(points, resolver),
+            Self::MidplaneTwoPlanes { first, second } => eval_midplane(first, second, r),
+            Self::ThreePoints { points } => eval_three_points(points, r),
             Self::ParallelThroughPoint { base, point } => {
-                eval_parallel_through_point(base, point, resolver)
+                eval_parallel_through_point(base, point, r)
             }
-            Self::NormalToAxisThroughPoint { axis, point } => {
-                eval_normal_to_axis(axis, point, resolver)
-            }
+            Self::NormalToAxisThroughPoint { axis, point } => eval_normal_to_axis(axis, point, r),
             Self::AngleToPlaneAroundEdge { base, edge, angle } => {
-                eval_angle_around_edge(base, edge, *angle, parameters, resolver)
+                eval_angle_around_edge(base, edge, *angle, params, r)
             }
-            Self::TwoCoplanarEdges { first, second } => {
-                eval_coplanar_edges(first, second, resolver)
-            }
-            _ => self.evaluate_topology_plane(resolver),
+            Self::TwoCoplanarEdges { first, second } => eval_coplanar_edges(first, second, r),
+            _ => self.evaluate_topology_plane(r),
         }
     }
 
     fn evaluate_topology_plane(
         &self,
-        resolver: &impl WorkPlaneExtendedResolver,
+        r: &impl WorkPlaneExtendedResolver,
     ) -> Result<SketchPlane, WorkPlaneError> {
         match self {
-            Self::MidplaneOfTorus { surface } => resolver.torus_midplane(surface),
-            Self::TangentThroughEdge { surface, edge } => {
-                resolver.tangent_through_edge(surface, edge.resolve(resolver)?)
-            }
-            Self::TangentThroughPoint { surface, point } => {
-                resolver.tangent_through_point(surface, point.resolve(resolver)?)
-            }
-            Self::TangentParallelToPlane { surface, plane } => {
-                resolver.tangent_parallel_to_plane(surface, plane.clone().frame(resolver)?)
-            }
+            Self::MidplaneOfTorus { surface } => r.torus_midplane(surface),
             Self::NormalToEdgeAtPoint { edge, point } => {
-                resolver.edge_normal_plane(edge, point.resolve(resolver)?)
+                r.edge_normal_plane(edge, point.resolve(r)?)
             }
             Self::NormalToCurveAtPoint {
                 sketch,
                 curve,
                 at_end,
-            } => resolver.spatial_curve_normal_plane(*sketch, *curve, *at_end),
+            } => r.spatial_curve_normal_plane(*sketch, *curve, *at_end),
+            _ => self.evaluate_tangent_plane(r),
+        }
+    }
+
+    fn evaluate_tangent_plane(
+        &self,
+        r: &impl WorkPlaneExtendedResolver,
+    ) -> Result<SketchPlane, WorkPlaneError> {
+        match self {
+            Self::TangentThroughEdge { surface, edge } => {
+                r.tangent_through_edge(surface, edge.resolve(r)?)
+            }
+            Self::TangentThroughPoint { surface, point } => {
+                r.tangent_through_point(surface, point.resolve(r)?)
+            }
+            Self::TangentParallelToPlane { surface, plane } => {
+                r.tangent_parallel_to_plane(surface, plane.clone().frame(r)?)
+            }
             _ => unreachable!(),
         }
     }
