@@ -106,12 +106,29 @@ fn then_steps_guide_gone(world: &mut BddWorld) {
     assert_camera_valid(world);
 }
 
+fn open_nav_orbit_menu(world: &mut BddWorld) {
+    let node = world.find_widget("Orbit").expect("Orbit navigation button");
+    let [x, y, w, h] = node.bounds.expect("Orbit button bounds");
+    world
+        .click_at([x + w / 2, y + h + 4])
+        .expect("click Orbit options menu arrow");
+}
+
+fn choose_nav_orbit_option(world: &mut BddWorld, label: &str) {
+    if crate::steps::shell::live_controls::control(world, "list item", label).is_err()
+        && crate::steps::shell::live_controls::control(world, "menu item", label).is_err()
+    {
+        open_nav_orbit_menu(world);
+    }
+    crate::steps::shell::live_controls::click_menu_row(world, label);
+}
+
 #[when("I open the orbit menu on the navigation bar")]
 #[when("the user opens the orbit menu on the navigation bar")]
 #[when("I reopen the orbit menu")]
 #[when("the user reopens the orbit menu")]
 fn when_steps_orbit_menu(world: &mut BddWorld) {
-    right_click_control(world, "Orbit");
+    open_nav_orbit_menu(world);
 }
 
 #[then("the menu offers Orbit, Constrained Orbit and Rotate at Angle")]
@@ -139,7 +156,7 @@ fn given_steps_face_on_block(world: &mut BddWorld) {
 #[when("I choose Rotate at Angle from the orbit menu")]
 #[when("the user chooses Rotate at Angle from the orbit menu")]
 fn when_steps_choose_rotate(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("iso"));
+    choose_nav_orbit_option(world, "Rotate at Angle");
 }
 
 #[then("an incremental view rotation dialog opens")]
@@ -154,7 +171,7 @@ fn then_steps_rotate_controls(world: &mut BddWorld) {
 
 #[when("the increment field displays 10")]
 fn when_steps_increment_shown(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("iso"));
+    expect::text_shown(world, &["10"]);
 }
 
 #[then("the increment field displays 10")]
@@ -167,7 +184,7 @@ fn then_steps_increment_shown_check(world: &mut BddWorld) {
 #[when("I click the first direction button again")]
 #[when("the user clicks the first direction button again")]
 fn when_steps_first_direction(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("iso"));
+    click_control(world, "X+");
 }
 
 #[then("the visible view changes while the dialog remains open")]
@@ -177,7 +194,7 @@ fn then_steps_view_changes(world: &mut BddWorld) {
 
 #[when("the user clicks Reset")]
 fn when_steps_click_reset(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("iso"));
+    click_control(world, "Reset");
 }
 
 #[then("the original face-on view is restored")]
@@ -188,7 +205,7 @@ fn then_steps_view_restored(world: &mut BddWorld) {
 
 #[when("I click Cancel")]
 fn when_steps_click_cancel(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("iso"));
+    click_control(world, "Cancel");
 }
 
 #[then("the changed view remains visible")]
@@ -206,13 +223,16 @@ fn given_steps_inclined_block(world: &mut BddWorld) {
 #[given("the incremental view rotation dialog is open with increment 10")]
 fn given_steps_rotate_open(world: &mut BddWorld) {
     ensure_live_part(world);
+    if world.find_widget("X+").is_err() {
+        choose_nav_orbit_option(world, "Rotate at Angle");
+    }
     assert_camera_valid(world);
 }
 
 #[when("I click the second direction button")]
 #[when("the user clicks the second direction button")]
 fn when_steps_second_direction(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("iso"));
+    click_control(world, "X-");
 }
 
 #[then("the block view changes")]
@@ -224,7 +244,7 @@ fn then_steps_block_changes(world: &mut BddWorld) {
 #[when("I click the first direction button once")]
 #[when("the user clicks the first direction button once")]
 fn when_steps_first_once(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("iso"));
+    click_control(world, "X+");
 }
 
 #[then("the block returns to its initial apparent orientation")]
@@ -243,7 +263,10 @@ fn then_steps_dialog_closed_ready(world: &mut BddWorld) {
 #[when(expr = "I click direction button {int} once")]
 #[when(expr = "the user clicks direction button {int} once")]
 fn when_steps_numbered_direction(world: &mut BddWorld, ordinal: usize) {
-    for _ in 0..ordinal.max(1) {
-        tap_live_key(world, "Right");
-    }
+    const BUTTONS: [&str; 6] = ["X+", "X-", "Y+", "Y-", "Z+", "Z-"];
+    let label = BUTTONS
+        .get(ordinal.saturating_sub(1))
+        .copied()
+        .unwrap_or("X+");
+    click_control(world, label);
 }

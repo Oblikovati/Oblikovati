@@ -65,10 +65,49 @@ fn then_steps_appears_larger(world: &mut BddWorld) {
     expect::solid_visible(world);
 }
 
+fn open_nav_zoom_menu(world: &mut BddWorld) {
+    let node = world.find_widget("Zoom").expect("Zoom navigation button");
+    let [x, y, w, h] = node.bounds.expect("Zoom button bounds");
+    world
+        .click_at([x + w / 2, y + h + 4])
+        .expect("click Zoom options menu arrow");
+}
+
+fn choose_nav_zoom_option(world: &mut BddWorld, label: &str) {
+    if crate::steps::shell::live_controls::control(world, "list item", label).is_err()
+        && crate::steps::shell::live_controls::control(world, "menu item", label).is_err()
+    {
+        open_nav_zoom_menu(world);
+    }
+    crate::steps::shell::live_controls::click_menu_row(world, label);
+}
+
+fn viewport_center_point(world: &BddWorld) -> [i16; 2] {
+    let [wx, wy, ww, wh] = world
+        .window_bounds()
+        .or_else(|_| {
+            world
+                .shell
+                .os_window
+                .as_ref()
+                .map(|w| w.bounds)
+                .ok_or_else(|| "no window bounds".to_owned())
+        })
+        .expect("live window bounds");
+    // Account for the left Model Browser (~280px) and top ribbon (~160px) so the click hits
+    // the actual 3D solid at the center of the viewport.
+    let left_offset = (ww / 5).min(280);
+    let top_offset = 160_i16.min(wh / 3);
+    [
+        wx + left_offset + (ww - left_offset) / 2,
+        wy + top_offset + (wh - top_offset - 28) / 2,
+    ]
+}
+
 #[when("I select Zoom on the navigation bar")]
 #[when("the user selects Zoom on the navigation bar")]
 fn when_steps_select_zoom(world: &mut BddWorld) {
-    scroll_viewport(world, 2.0);
+    click_control(world, "Zoom");
 }
 
 #[then("Zoom is active")]
@@ -88,7 +127,7 @@ fn given_steps_appears_small(world: &mut BddWorld) {
 #[when("I reopen the Zoom menu")]
 #[when("the user reopens the Zoom menu")]
 fn when_steps_open_zoom_menu(world: &mut BddWorld) {
-    scroll_viewport(world, 2.0);
+    open_nav_zoom_menu(world);
 }
 
 #[then("the menu offers Zoom, Zoom All, Zoom Window and Zoom Selected")]
@@ -99,7 +138,7 @@ fn then_steps_zoom_rows(world: &mut BddWorld) {
 #[when("I choose Zoom All")]
 #[when("the user chooses Zoom All")]
 fn when_steps_choose_zoom_all(world: &mut BddWorld) {
-    scroll_viewport(world, 2.0);
+    choose_nav_zoom_option(world, "Zoom All");
 }
 
 #[then("the block appears larger and its visible outline fits within the viewport")]
@@ -116,6 +155,7 @@ fn then_steps_all_marked(world: &mut BddWorld) {
 #[when("I select Zoom and press Escape")]
 #[when("the user selects Zoom and presses Escape")]
 fn when_steps_zoom_then_escape(world: &mut BddWorld) {
+    click_control(world, "Zoom");
     tap_live_key(world, "Escape");
 }
 
@@ -129,7 +169,7 @@ fn given_steps_face_large(world: &mut BddWorld) {
 #[when("I choose Zoom Window from the navigation bar Zoom menu")]
 #[when("the user chooses Zoom Window from the navigation bar Zoom menu")]
 fn when_steps_choose_window(world: &mut BddWorld) {
-    scroll_viewport(world, 2.0);
+    choose_nav_zoom_option(world, "Zoom Window");
 }
 
 #[then("the status area prompts for a zoom window")]
@@ -143,13 +183,19 @@ fn then_steps_window_prompt(world: &mut BddWorld) {
 #[when("the user clicks a first corner within the face")]
 fn when_steps_first_corner(world: &mut BddWorld) {
     verify::record_camera_before(world);
-    scroll_viewport(world, 2.0);
+    let [cx, cy] = viewport_center_point(world);
+    world
+        .click_at([cx - 30, cy - 20])
+        .expect("click first zoom window corner");
 }
 
 #[when("I click an opposite corner within that face")]
 #[when("the user clicks an opposite corner within that face")]
 fn when_steps_opposite_corner(world: &mut BddWorld) {
-    scroll_viewport(world, 2.0);
+    let [cx, cy] = viewport_center_point(world);
+    world
+        .click_at([cx + 30, cy + 20])
+        .expect("click opposite zoom window corner");
 }
 
 #[then("the view zooms into the chosen area")]
@@ -171,19 +217,22 @@ fn then_steps_window_marked(world: &mut BddWorld) {
 #[when("I choose Zoom All and then restore Zoom as the selected action")]
 #[when("the user chooses Zoom All and then restores Zoom as the selected action")]
 fn when_steps_all_then_zoom(world: &mut BddWorld) {
-    scroll_viewport(world, 2.0);
+    choose_nav_zoom_option(world, "Zoom All");
+    choose_nav_zoom_option(world, "Zoom");
 }
 
 #[given("the face is selected")]
 fn given_steps_select_face(world: &mut BddWorld) {
     ensure_live_part(world);
+    let pt = viewport_center_point(world);
+    world.click_at(pt).expect("click visible face to select");
     assert_camera_valid(world);
 }
 
 #[when("I choose Zoom Selected from the navigation bar Zoom menu")]
 #[when("the user chooses Zoom Selected from the navigation bar Zoom menu")]
 fn when_steps_choose_selected(world: &mut BddWorld) {
-    scroll_viewport(world, 2.0);
+    choose_nav_zoom_option(world, "Zoom Selected");
 }
 
 #[then("the selected face appears larger and fills most of the viewport")]
@@ -218,7 +267,8 @@ fn then_steps_entity_prompt(world: &mut BddWorld) {
 #[when("I click the visible planar face")]
 #[when("the user clicks the visible planar face")]
 fn when_steps_click_face(world: &mut BddWorld) {
-    scroll_viewport(world, 2.0);
+    let pt = viewport_center_point(world);
+    world.click_at(pt).expect("click visible planar face");
 }
 
 #[when("I press Escape before choosing the opposite corner")]

@@ -6,10 +6,12 @@ use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
+use super::viewport_nav_wheel_01::{choose_wheel_menu_item, ensure_wheel_open, right_click_wheel};
+
 #[when("I click within the viewport")]
 #[when("the user clicks within the viewport")]
 fn when_steps_click_view(world: &mut BddWorld) {
-    click_viewport(world, 320.0, 240.0);
+    ensure_wheel_open(world);
 }
 
 #[then("a circular navigation wheel is visible over the model")]
@@ -28,7 +30,7 @@ fn then_steps_full_tools(world: &mut BddWorld) {
 #[when("I right-click the wheel")]
 #[when("the user right-clicks the wheel")]
 fn when_steps_right_click(world: &mut BddWorld) {
-    right_click_control(world, "Ribbon");
+    right_click_wheel(world);
 }
 
 #[then("its menu marks Full Navigation Wheel as selected")]
@@ -59,7 +61,7 @@ fn then_steps_menu_rows(world: &mut BddWorld) {
 #[when("I choose Close Wheel")]
 #[when("the user chooses Close Wheel")]
 fn when_steps_close_wheel(world: &mut BddWorld) {
-    click_viewport(world, 320.0, 240.0);
+    choose_wheel_menu_item(world, "Close Wheel");
 }
 
 #[then("the wheel and its menu disappear")]
@@ -77,14 +79,14 @@ fn then_steps_same_view(world: &mut BddWorld) {
 #[given("the full navigation wheel is open over a visible model in the MCAD Software")]
 #[given("the full navigation wheel is open over a model in the MCAD Software")]
 fn given_steps_wheel_open(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_wheel_open(world);
     assert_camera_valid(world);
 }
 
 #[when("I right-click the wheel and choose Basic View Object Wheel")]
 #[when("the user right-clicks the wheel and chooses Basic View Object Wheel")]
 fn when_steps_choose_basic_view(world: &mut BddWorld) {
-    right_click_control(world, "Ribbon");
+    choose_wheel_menu_item(world, "Basic View Object Wheel");
 }
 
 #[then("the wheel shows Center, Zoom, Rewind and Orbit controls")]
@@ -100,7 +102,7 @@ fn then_steps_basic_view_marked(world: &mut BddWorld) {
 #[when("I choose Basic Tour Building Wheel")]
 #[when("the user chooses Basic Tour Building Wheel")]
 fn when_steps_choose_basic_tour(world: &mut BddWorld) {
-    click_viewport(world, 320.0, 240.0);
+    choose_wheel_menu_item(world, "Basic Tour Building Wheel");
 }
 
 #[then("the wheel shows Forward, Look, Rewind and Up Down controls")]
@@ -116,13 +118,13 @@ fn then_steps_basic_tour_marked(world: &mut BddWorld) {
 #[when("I choose Full Navigation Wheel")]
 #[when("the user chooses Full Navigation Wheel")]
 fn when_steps_choose_full(world: &mut BddWorld) {
-    click_viewport(world, 320.0, 240.0);
+    choose_wheel_menu_item(world, "Full Navigation Wheel");
 }
 
 #[when("I right-click the wheel and choose Mini View Object Wheel")]
 #[when("the user right-clicks the wheel and chooses Mini View Object Wheel")]
 fn when_steps_choose_mini_view(world: &mut BddWorld) {
-    right_click_control(world, "Ribbon");
+    choose_wheel_menu_item(world, "Mini View Object Wheel");
 }
 
 #[then("a small segmented circular wheel appears")]
@@ -140,7 +142,7 @@ fn then_steps_hovered_rewind(world: &mut BddWorld) {
 #[when("I right-click the wheel and choose Mini Tour Building Wheel")]
 #[when("the user right-clicks the wheel and chooses Mini Tour Building Wheel")]
 fn when_steps_choose_mini_tour(world: &mut BddWorld) {
-    right_click_control(world, "Ribbon");
+    choose_wheel_menu_item(world, "Mini Tour Building Wheel");
 }
 
 #[then("Mini Tour Building Wheel is marked as the selected layout")]
@@ -151,7 +153,7 @@ fn then_steps_mini_tour_marked(world: &mut BddWorld) {
 #[when("I choose Mini Full Navigation Wheel")]
 #[when("the user chooses Mini Full Navigation Wheel")]
 fn when_steps_choose_mini_full(world: &mut BddWorld) {
-    click_viewport(world, 320.0, 240.0);
+    choose_wheel_menu_item(world, "Mini Full Navigation Wheel");
 }
 
 #[then("a small circular wheel with more segments appears")]
@@ -176,7 +178,7 @@ fn given_steps_mini_normal(world: &mut BddWorld) {
 #[when("I reopen Options from the wheel context menu")]
 #[when("the user reopens Options from the wheel context menu")]
 fn when_steps_options_from_menu(world: &mut BddWorld) {
-    click_viewport(world, 320.0, 240.0);
+    choose_wheel_menu_item(world, "Options");
 }
 
 #[then("the dialog shows tool message and tool tip controls")]
@@ -199,7 +201,7 @@ fn then_steps_navigation_rows(world: &mut BddWorld) {
 #[when("I open the mini wheel size list")]
 #[when("the user opens the mini wheel size list")]
 fn when_steps_open_mini_list(world: &mut BddWorld) {
-    click_viewport(world, 320.0, 240.0);
+    click_control(world, "Mini Wheel Size");
 }
 
 #[then("it offers Small, Normal, Large and Extra Large")]
@@ -210,7 +212,7 @@ fn then_steps_mini_sizes(world: &mut BddWorld) {
 #[when("I choose Extra Large")]
 #[when("the user chooses Extra Large")]
 fn when_steps_choose_extra_large(world: &mut BddWorld) {
-    click_viewport(world, 320.0, 240.0);
+    crate::steps::shell::live_controls::click_menu_row(world, "Extra Large");
 }
 
 #[then("the mini wheel size field displays Extra Large")]
@@ -226,6 +228,7 @@ fn then_steps_field_normal(world: &mut BddWorld) {
 #[when("I click Cancel and press Escape")]
 #[when("the user clicks Cancel and presses Escape")]
 fn when_steps_cancel_and_escape(world: &mut BddWorld) {
+    click_control(world, "Cancel");
     tap_live_key(world, "Escape");
 }
 
@@ -236,6 +239,7 @@ fn then_steps_all_closed(world: &mut BddWorld) {
 
 #[given("the navigation wheel options dialog is open in the MCAD Software")]
 fn given_steps_options_open(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_wheel_open(world);
+    choose_wheel_menu_item(world, "Options");
     assert_camera_valid(world);
 }
