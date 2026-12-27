@@ -95,14 +95,31 @@ pub(crate) fn collect_part_face_meshes_with_assets(
         let Ok(fid) = FeatureId::new(body.0.0) else {
             continue;
         };
-        let bref = slots
-            .iter()
-            .position(|&s| s == body)
-            .and_then(|i| assignment_ref(&keys[i]));
+        let (bref, col) = body_color_lookup(part, &slots, &keys, body);
         let meshes = evaluated.display_body(body, display_mesh_options())?;
-        push_body_faces((part, libraries), (fid, bref.as_ref()), meshes, &mut out);
+        let ctx = (fid, bref.as_ref(), col);
+        push_body_faces((part, libraries), ctx, meshes, &mut out);
     }
     Ok(out)
+}
+
+fn body_color_lookup(
+    part: &PartDocument,
+    slots: &[(oblikovati_foundation::DatumFeatureId, u32)],
+    keys: &[Vec<u8>],
+    body: (oblikovati_foundation::DatumFeatureId, u32),
+) -> (
+    Option<oblikovati_assets::AssignmentReference>,
+    Option<[f32; 4]>,
+) {
+    let raw = slots.iter().position(|&s| s == body).map(|i| &keys[i]);
+    let bref = raw.and_then(|k| assignment_ref(k));
+    let col = raw.and_then(|k| part.collection_color_for_body(&hex_bytes(k)));
+    (bref, col)
+}
+
+fn hex_bytes(raw: &[u8]) -> String {
+    raw.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 /// Resolve a body's uniform display color when the part has no per-face appearance overrides.
@@ -120,18 +137,25 @@ fn uniform_body_color(
     (!has_face_overrides).then(|| resolve_face_color(part, libs?, body_ref?, None))
 }
 
+type BodyColorContext<'a> = (
+    FeatureId,
+    Option<&'a oblikovati_assets::AssignmentReference>,
+    Option<[f32; 4]>,
+);
+
 fn push_body_faces(
     (part, libs): (&PartDocument, Option<AssetLibs<'_>>),
-    (feature_id, body_ref): (FeatureId, Option<&oblikovati_assets::AssignmentReference>),
+    (feature_id, body_ref, col_color): BodyColorContext<'_>,
     meshes: impl IntoIterator<Item = (oblikovati_part::NamedFaceMesh, Option<[f32; 4]>)>,
     out: &mut Vec<WorkspaceFaceMesh>,
 ) {
     let uniform = uniform_body_color(part, libs, body_ref);
     for (mesh, color) in meshes {
         let is_overlay = mesh.key.is_empty();
+        let fallback = (!is_overlay).then_some(col_color).flatten();
         let color = match uniform {
-            Some(body) => color.or_else(|| (!is_overlay).then_some(body).flatten()),
-            None => face_display_color(part, libs, body_ref, &mesh.key, color),
+            Some(body) => color.or(body.filter(|_| !is_overlay)).or(fallback),
+            None => face_display_color(part, libs, body_ref, &mesh.key, color).or(fallback),
         };
         out.push(workspace_face_mesh(feature_id, color, is_overlay, mesh));
     }

@@ -154,6 +154,71 @@ impl PartDocument {
         &self.extras.collections
     }
 
+    /// Return whether a body identified by `key` is visible in the active design view and collections.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// use oblikovati_part::PartDocument;
+    /// let doc = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// assert!(doc.body_shown_in_active_view("body:0"));
+    /// ```
+    pub fn body_shown_in_active_view(&self, key: &str) -> bool {
+        if !self.body_visible(key) {
+            return false;
+        }
+        let active = self.design_views().active();
+        if active.is_some_and(|v| {
+            v.hidden_body_keys()
+                .iter()
+                .any(|k| k.eq_ignore_ascii_case(key))
+        }) {
+            return false;
+        }
+        !self.hidden_by_collection(key, active)
+    }
+
+    fn hidden_by_collection(
+        &self,
+        key: &str,
+        active: Option<&crate::design_view::PartDesignView>,
+    ) -> bool {
+        self.collections().iter().any(|col| {
+            let has_body = col
+                .body_keys
+                .as_deref()
+                .is_some_and(|keys| keys.iter().any(|k| k.eq_ignore_ascii_case(key)));
+            if !has_body {
+                return false;
+            }
+            !col.visible || active.is_some_and(|v| v.hidden_collection_ids().contains(&col.id))
+        })
+    }
+
+    /// Return the RGBA display color of the collection owning `key`, if any.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// use oblikovati_part::PartDocument;
+    /// let doc = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// assert!(doc.collection_color_for_body("deadbeef").is_none());
+    /// ```
+    pub fn collection_color_for_body(&self, key: &str) -> Option<[f32; 4]> {
+        let col = self.collections().iter().find(|c| {
+            c.body_keys
+                .as_deref()
+                .is_some_and(|keys| keys.iter().any(|k| k.eq_ignore_ascii_case(key)))
+        })?;
+        let c = col.color.as_deref()?;
+        Some([
+            f32::from(c.r) / 255.0,
+            f32::from(c.g) / 255.0,
+            f32::from(c.b) / 255.0,
+            1.0,
+        ])
+    }
+
     /// Allocate the next unique collection id (`c1`, `c2`, ...).
     pub(crate) fn allocate_collection_id(&mut self) -> String {
         self.extras.next_collection_id += 1;
