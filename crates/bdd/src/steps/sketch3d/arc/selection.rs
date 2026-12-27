@@ -9,7 +9,7 @@ use super::live::{
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
-use oblikovati_api::types::SKETCH3_D_ENTITY_ARC;
+use oblikovati_api::types::{GEO3_D_PARALLEL_TO_X_AXIS, SKETCH3_D_ENTITY_ARC};
 
 #[given("the user creates a three-point arc in open space and ends arc placement")]
 fn create_open_space_arc_and_end(world: &mut BddWorld) {
@@ -208,7 +208,14 @@ fn arc_body_hovered_green(world: &mut BddWorld) {
 fn open_prepared_spatial_arc_fixture(world: &mut BddWorld, with_constrained_line: bool) {
     open_fixture_and_enter_sketch3d(world, "fixtures/cad/blank-metric-part.opd");
     if with_constrained_line {
-        add_line_mm(world, [-40.0, -20.0, 0.0], [-10.0, -20.0, 0.0], false);
+        let line = add_line_mm(world, [-40.0, -20.0, 0.0], [-10.0, -20.0, 0.0], false);
+        let sid = super::live::sketch_index(world);
+        crate::steps::sketch3d::shared_live::add_constraint_3d_live(
+            world,
+            sid,
+            GEO3_D_PARALLEL_TO_X_AXIS.0.as_ref(),
+            vec![line.entity_id],
+        );
     }
     add_arc_mm(world, [20.0, 0.0, 0.0], [10.0, 0.0, 0.0], [30.0, 0.0, 0.0]);
     record_entity_baseline(world);
