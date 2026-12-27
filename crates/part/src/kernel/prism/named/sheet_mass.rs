@@ -20,4 +20,21 @@ impl NamedSolid {
             _ => self.physical_properties(history, document, key),
         }
     }
+
+    /// The integrals of this body in an assembly: a surface body without a volume has an area only.
+    /// Example: `body.assembly_integrals(scope, document, key)?`.
+    pub fn assembly_integrals(
+        &self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        key: &[u8],
+    ) -> Result<AnalyticBodyProperties, String> {
+        let enclosed = self.physical_properties(history, document, key);
+        match self {
+            Self::Derived(body) if enclosed.is_err() && body.is_surface() => {
+                body.open_surface_properties(history, document, key)
+            }
+            _ => enclosed,
+        }
+    }
 }
