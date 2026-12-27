@@ -289,19 +289,25 @@ impl DrawingBaseViewDefinition {
         let mut view = self;
         // A loop of parents ends after as many steps as the sheet has views.
         for _ in 0..=views.len() {
-            let own = view
-                .model_reference
-                .as_deref()
-                .or(view.source_model.as_deref());
-            if let Some(reference) = own.filter(|name| !name.is_empty()) {
+            if let Some(reference) = view.own_model_reference() {
                 return reference;
             }
-            let parent = view.parent_view.as_deref();
-            let parent = parent.and_then(|name| views.iter().find(|one| one.name == name));
-            let Some(parent) = parent else { break };
+            let Some(parent) = view.parent_in(views) else {
+                break;
+            };
             view = parent;
         }
         default_reference
+    }
+    fn own_model_reference(&self) -> Option<&str> {
+        self.model_reference
+            .as_deref()
+            .or(self.source_model.as_deref())
+            .filter(|name| !name.is_empty())
+    }
+    fn parent_in<'a>(&self, views: &'a [Self]) -> Option<&'a Self> {
+        let name = self.parent_view.as_deref()?;
+        views.iter().find(|v| v.name == name)
     }
     /// Resolve `FROM_BASE_VIEW_STYLE` against the sheet's views.
     pub fn resolved_style(&self, views: &[Self]) -> DrawingViewStyle {
@@ -359,19 +365,8 @@ impl DrawingBaseViewDefinition {
         Ok(())
     }
     fn require_view_options(&self) -> Result<(), DrawingError> {
-        if !matches!(
-            self.kind,
-            DRAWING_VIEW_BASE
-                | DRAWING_VIEW_PROJECTED
-                | DRAWING_VIEW_AUXILIARY
-                | DRAWING_VIEW_SECTION
-                | DRAWING_VIEW_DETAIL
-                | DRAWING_VIEW_BREAK
-                | DRAWING_VIEW_SLICE
-                | DRAWING_VIEW_BREAKOUT
-                | DRAWING_VIEW_DRAFT
-                | DRAWING_VIEW_OVERLAY
-        ) || spelling::base_orientation::name(&self.orientation).is_none()
+        if !is_supported_view_kind(self.kind)
+            || spelling::base_orientation::name(&self.orientation).is_none()
             || spelling::view_style::name(&self.style).is_none()
         {
             return Err(DrawingError(format!(
@@ -379,32 +374,39 @@ impl DrawingBaseViewDefinition {
                 self.name, self.kind, self.orientation, self.style
             )));
         }
+        self.require_child_spec()
+    }
+    fn require_child_spec(&self) -> Result<(), DrawingError> {
         if self.kind == DRAWING_VIEW_DETAIL {
-            let Some(detail) = self.detail.as_ref() else {
-                return Err(DrawingError(format!(
-                    "detail view {:?}: expected detail fence specification",
-                    self.name
-                )));
-            };
-            detail.validate()?;
+            let msg = format!(
+                "detail view {:?}: expected detail fence specification",
+                self.name
+            );
+            self.detail.as_ref().ok_or(DrawingError(msg))?.validate()?;
         }
         if self.kind == DRAWING_VIEW_SECTION {
-            let Some(section) = self.section.as_ref() else {
-                return Err(DrawingError(format!(
-                    "section view {:?}: expected section cutting-line specification",
-                    self.name
-                )));
-            };
-            section.validate()?;
+            let msg = format!(
+                "section view {:?}: expected section cutting-line specification",
+                self.name
+            );
+            self.section.as_ref().ok_or(DrawingError(msg))?.validate()?;
         }
         Ok(())
     }
     fn require_view_measurements(&self) -> Result<(), DrawingError> {
-        if !self.scale.is_finite()
-            || self.scale <= 0.
-            || !self.center_x_mm.is_finite()
-            || !self.center_y_mm.is_finite()
-        {
+        self.require_finite_pose()?;
+        self.breaks
+            .iter()
+            .try_for_each(DrawingBreakSpec::validate)?;
+        break_out::validate_break_outs(&self.break_outs)?;
+        slice_view::validate_slices(&self.slices)?;
+        overlay_view::validate_overlays(&self.overlays)?;
+        crop_view::validate_crop_and_sketches(self.crop.as_ref(), &self.sketches)
+    }
+    fn require_finite_pose(&self) -> Result<(), DrawingError> {
+        let valid_scale = self.scale.is_finite() && self.scale > 0.;
+        let valid_center = self.center_x_mm.is_finite() && self.center_y_mm.is_finite();
+        if !valid_scale || !valid_center {
             return Err(DrawingError(format!(
                 "view {:?} scale {}, center [{}, {}]: expected positive finite scale and finite sheet coordinates",
                 self.name, self.scale, self.center_x_mm, self.center_y_mm
@@ -416,14 +418,23 @@ impl DrawingBaseViewDefinition {
                 self.name, self.rotation_deg
             )));
         }
-        for brk in &self.breaks {
-            brk.validate()?;
-        }
-        break_out::validate_break_outs(&self.break_outs)?;
-        slice_view::validate_slices(&self.slices)?;
-        overlay_view::validate_overlays(&self.overlays)?;
-        crop_view::validate_crop_and_sketches(self.crop.as_ref(), &self.sketches)
+        Ok(())
     }
+}
+fn is_supported_view_kind(kind: DrawingViewType) -> bool {
+    matches!(
+        kind,
+        DRAWING_VIEW_BASE
+            | DRAWING_VIEW_PROJECTED
+            | DRAWING_VIEW_AUXILIARY
+            | DRAWING_VIEW_SECTION
+            | DRAWING_VIEW_DETAIL
+            | DRAWING_VIEW_BREAK
+            | DRAWING_VIEW_SLICE
+            | DRAWING_VIEW_BREAKOUT
+            | DRAWING_VIEW_DRAFT
+            | DRAWING_VIEW_OVERLAY
+    )
 }
 fn unit_scale() -> f64 {
     1.

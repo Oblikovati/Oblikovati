@@ -116,14 +116,19 @@ impl DrawingTextNoteDefinition {
                 self.name
             )));
         }
+        self.validate_height_and_box()
+    }
+
+    fn validate_height_and_box(&self) -> Result<(), DrawingError> {
         if height_mm(&self.text_height_label).is_none() {
             return Err(DrawingError(format!(
                 "text note {:?}: expected a height such as \"3.50 mm\", got {:?}",
                 self.name, self.text_height_label
             )));
         }
-        if let Some(corner) = self.box_corner_mm
-            && corner.iter().any(|v| !v.is_finite())
+        if self
+            .box_corner_mm
+            .is_some_and(|c| c.iter().any(|v| !v.is_finite()))
         {
             return Err(DrawingError(format!(
                 "text note {:?}: expected finite box corner coordinates",
@@ -200,30 +205,39 @@ pub fn resolve_sheet_tokens(raw: &str, drawing: &DrawingDocument, sheet: usize) 
 /// and after that place keep their style, and new characters take the style before them.
 /// Example: a bold run `"A"` and a plain run `"BC"` with the text `"ABXC"` give `"A"` and `"BXC"`.
 pub fn sync_runs_with_text(runs: &[DrawingTextStyleRun], text: &str) -> Vec<DrawingTextStyleRun> {
-    let old: Vec<(char, &DrawingTextStyleRun)> = runs
+    let old: Vec<_> = runs
         .iter()
-        .flat_map(|run| run.text.chars().map(move |letter| (letter, run)))
+        .flat_map(|r| r.text.chars().map(move |c| (c, r)))
         .collect();
     let new: Vec<char> = text.chars().collect();
-    let shorter = old.len().min(new.len());
-    let same = |pair: &(&(char, &DrawingTextStyleRun), &char)| pair.0.0 == *pair.1;
-    let prefix = old.iter().zip(&new).take_while(same).count();
-    let ends = old.iter().rev().zip(new.iter().rev());
-    let suffix = ends.take(shorter - prefix).take_while(same).count();
+    let (prefix, suffix) = common_affix_lengths(&old, &new);
     let removed = old.len() - prefix - suffix;
     let mut styled = Vec::new();
-    for (index, letter) in new.iter().enumerate() {
+    for (index, &letter) in new.iter().enumerate() {
         let source = match index {
-            index if index < prefix => index,
-            index if index + suffix >= new.len() => index + old.len() - new.len(),
+            i if i < prefix => i,
+            i if i + suffix >= new.len() => i + old.len() - new.len(),
             // A replaced part takes the style of the text that it replaces.
             _ if removed > 0 => prefix,
             _ => prefix.saturating_sub(1),
         };
-        let style = old.get(source).map(|(_, run)| *run);
-        push_styled(&mut styled, *letter, style);
+        push_styled(&mut styled, letter, old.get(source).map(|(_, run)| *run));
     }
     styled
+}
+
+fn common_affix_lengths(old: &[(char, &DrawingTextStyleRun)], new: &[char]) -> (usize, usize) {
+    let shorter = old.len().min(new.len());
+    let same = |pair: &(&(char, &DrawingTextStyleRun), &char)| pair.0.0 == *pair.1;
+    let prefix = old.iter().zip(new).take_while(same).count();
+    let suffix = old
+        .iter()
+        .rev()
+        .zip(new.iter().rev())
+        .take(shorter - prefix)
+        .take_while(same)
+        .count();
+    (prefix, suffix)
 }
 
 fn push_styled(
@@ -335,9 +349,7 @@ impl DrawingDocument {
         let slot = sheet_recipe
             .annotations
             .iter_mut()
-            .find(|ann| {
-                matches!(ann, DrawingAnnotationDefinition::TextNote(existing) if existing.name == target)
-            })
+            .find(|a| matches!(a, DrawingAnnotationDefinition::TextNote(e) if e.name == target))
             .ok_or_else(|| {
                 DrawingError(format!(
                     "text note {target:?}: expected existing text note annotation"

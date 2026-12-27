@@ -175,6 +175,25 @@ impl DrawingOrdinateDimension {
     }
 }
 
+fn find_ordinate_origin_mut<'a>(
+    annotations: &'a mut [DrawingAnnotationDefinition],
+    origin_name: &str,
+) -> Result<&'a mut DrawingOrdinateOrigin, DrawingError> {
+    annotations
+        .iter_mut()
+        .find_map(|ann| match ann {
+            DrawingAnnotationDefinition::OrdinateOrigin(o) if o.name == origin_name => {
+                Some(o.as_mut())
+            }
+            _ => None,
+        })
+        .ok_or_else(|| {
+            DrawingError(format!(
+                "ordinate origin {origin_name:?}: expected an existing origin on sheet"
+            ))
+        })
+}
+
 impl DrawingDocument {
     /// Return all ordinate origin indicators placed on a sheet.
     pub fn ordinate_origins_on_sheet(&self, sheet_index: usize) -> Vec<&DrawingOrdinateOrigin> {
@@ -261,18 +280,7 @@ impl DrawingDocument {
         visible: bool,
     ) -> Result<(), DrawingError> {
         let sheet = sheet_mut(self, sheet_index)?;
-        let slot = sheet
-            .annotations
-            .iter_mut()
-            .find_map(|ann| match ann {
-                DrawingAnnotationDefinition::OrdinateOrigin(o) if o.name == origin_name => Some(o),
-                _ => None,
-            })
-            .ok_or_else(|| {
-                DrawingError(format!(
-                    "ordinate origin {origin_name:?}: expected an existing origin on sheet"
-                ))
-            })?;
+        let slot = find_ordinate_origin_mut(&mut sheet.annotations, origin_name)?;
         slot.indicator_visible = visible;
         Ok(())
     }

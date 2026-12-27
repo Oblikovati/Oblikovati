@@ -172,31 +172,29 @@ impl DrawingDocument {
     /// Append a checked sheet and activate it; example: `drawing.add_sheet(DrawingSheetRecipe::a3_landscape("Second"))?`.
     pub fn add_sheet(&mut self, sheet: DrawingSheetRecipe) -> Result<(), DrawingError> {
         validate_sheet(&sheet)?;
-        if sheet
+        self.ensure_sheet_can_be_added(&sheet)?;
+        self.recipe.sheets.push(sheet);
+        self.recipe.active_sheet = self.recipe.sheets.len() - 1;
+        self.base.mark_dirty();
+        Ok(())
+    }
+    fn ensure_sheet_can_be_added(&self, sheet: &DrawingSheetRecipe) -> Result<(), DrawingError> {
+        let needs_model = sheet
             .annotations
             .iter()
-            .any(DrawingAnnotationDefinition::requires_model)
-            && self.recipe.model_reference.is_empty()
-        {
+            .any(DrawingAnnotationDefinition::requires_model);
+        if needs_model && self.recipe.model_reference.is_empty() {
             return Err(DrawingError(format!(
                 "sheet {:?} annotations: expected a referenced model",
                 sheet.name
             )));
         }
-        if self
-            .recipe
-            .sheets
-            .iter()
-            .any(|existing| existing.name == sheet.name)
-        {
+        if self.recipe.sheets.iter().any(|s| s.name == sheet.name) {
             return Err(DrawingError(format!(
                 "sheet {:?}: expected a unique sheet name",
                 sheet.name
             )));
         }
-        self.recipe.sheets.push(sheet);
-        self.recipe.active_sheet = self.recipe.sheets.len() - 1;
-        self.base.mark_dirty();
         Ok(())
     }
     /// Register or replace a reusable format. Example: `drawing.define_sheet_format(format)?`.
@@ -314,89 +312,7 @@ impl DrawingDocument {
         let standard = self.recipe.standard;
         let target = self.sheet_mut(sheet)?;
         let index = view_index(target, name)?;
-        let mut updated = target.views[index].clone();
-        let old_name = updated.name.clone();
-        let old_orientation = updated.orientation;
-        let base_center = [updated.center_x_mm, updated.center_y_mm];
-        if let Some(next_name) = edit.name
-            && !next_name.trim().is_empty()
-        {
-            if let Some(detail) = updated.detail.as_mut() {
-                detail.identifier = next_name.trim().into();
-            } else if let Some(section) = updated.section.as_mut() {
-                section.identifier = next_name.trim().into();
-            } else if next_name != old_name {
-                if target
-                    .views
-                    .iter()
-                    .any(|candidate| candidate.name == next_name)
-                {
-                    return Err(DrawingError(format!(
-                        "view {next_name:?}: expected a unique name within sheet {sheet}"
-                    )));
-                }
-                updated.name = next_name.into();
-            }
-        }
-        if let Some(orientation) = edit.orientation {
-            updated.orientation = orientation;
-        }
-        if let Some(scale) = edit.scale {
-            updated.scale = scale;
-        }
-        if let Some(linked) = edit.scale_from_base
-            && let Some(parent_name) = updated.parent_view.as_deref()
-        {
-            updated.independent_scale = !linked;
-            if let Some(detail) = updated.detail.as_mut() {
-                detail.scale_from_base = linked;
-            }
-            if let Some(section) = updated.section.as_mut() {
-                section.scale_from_base = linked;
-            }
-            if linked && let Some(parent) = target.views.iter().find(|v| v.name == parent_name) {
-                updated.scale = parent.scale;
-            }
-        }
-        if let Some(style) = edit.style {
-            updated.style = style;
-        }
-        if edit.show_label.is_some() || edit.label_text.is_some() {
-            updated.set_label(super::DrawingViewLabelEdit {
-                text: edit.label_text,
-                show_label: edit.show_label,
-                ..Default::default()
-            })?;
-        }
-        updated.validate()?;
-        let new_name = updated.name.clone();
-        let new_orientation = updated.orientation;
-        let new_scale = updated.scale;
-        target.views[index] = updated;
-        for child in &mut target.views {
-            if child.parent_view.as_deref() != Some(old_name.as_str()) {
-                continue;
-            }
-            child.parent_view = Some(new_name.clone());
-            if child.scale_from_base() {
-                child.scale = new_scale;
-            }
-            if new_orientation != old_orientation {
-                if child.detail.is_some() {
-                    child.orientation = new_orientation;
-                } else if child.kind == oblikovati_api::types::DRAWING_VIEW_PROJECTED
-                    && !child.independent_orientation
-                {
-                    let direction = super::ProjectedDirection::from_offset(
-                        base_center,
-                        [child.center_x_mm, child.center_y_mm],
-                    );
-                    child.orientation =
-                        super::projected_orientation(new_orientation, direction, standard);
-                }
-            }
-        }
-        Ok(())
+        super::view_api_ops::commit_base_view_edit(sheet, target, index, edit, standard)
     }
     /// Update fence/cutout properties of an existing detail view on one sheet.
     pub fn edit_detail_properties(
@@ -407,30 +323,10 @@ impl DrawingDocument {
     ) -> Result<(), DrawingError> {
         let target = self.sheet_mut(sheet)?;
         let index = view_index(target, name)?;
-        let Some(existing) = target.views[index].detail.clone() else {
-            return Err(DrawingError(format!(
-                "drawing view {name:?}: expected a detail view"
-            )));
-        };
-        let mut next = existing;
-        if let Some(shape) = edit.fence_shape {
-            next.fence_shape = shape;
-        }
-        if let Some(cutout) = edit.cutout_shape {
-            next.cutout_shape = cutout;
-        }
-        if let Some(extents) = edit.fence_extents_mm {
-            next.fence_extents_mm = extents;
-        }
-        if let Some(attach) = edit.attach_fence {
-            next.attach_fence = attach;
-        }
-        if let Some(full) = edit.full_boundary {
-            next.full_boundary = full;
-        }
-        if let Some(conn) = edit.connection_line {
-            next.connection_line = conn;
-        }
+        let mut next = target.views[index].detail.clone().ok_or_else(|| {
+            DrawingError(format!("drawing view {name:?}: expected a detail view"))
+        })?;
+        apply_detail_edit(&mut next, edit);
         target.views[index].detail = Some(next.normalized()?);
         Ok(())
     }
@@ -468,6 +364,18 @@ impl DrawingDocument {
         Ok(target)
     }
 }
+fn apply_detail_edit(
+    next: &mut super::DrawingDetailSpec,
+    edit: super::DrawingDetailPropertiesEdit,
+) {
+    next.fence_shape = edit.fence_shape.unwrap_or(next.fence_shape);
+    next.cutout_shape = edit.cutout_shape.unwrap_or(next.cutout_shape);
+    next.fence_extents_mm = edit.fence_extents_mm.unwrap_or(next.fence_extents_mm);
+    next.attach_fence = edit.attach_fence.unwrap_or(next.attach_fence);
+    next.full_boundary = edit.full_boundary.unwrap_or(next.full_boundary);
+    next.connection_line = edit.connection_line.unwrap_or(next.connection_line);
+}
+
 pub(super) use super::break_view::view_index;
 #[cfg(test)]
 #[path = "auxiliary_tests.rs"]

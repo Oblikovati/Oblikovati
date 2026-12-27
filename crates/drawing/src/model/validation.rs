@@ -22,26 +22,34 @@ pub(super) fn validate_drawing(recipe: &DrawingRecipe) -> Result<(), DrawingErro
     validate_header(recipe)?;
     let mut names = BTreeSet::new();
     for sheet in &recipe.sheets {
-        validate_sheet(sheet)?;
-        if sheet
-            .annotations
-            .iter()
-            .any(super::DrawingAnnotationDefinition::requires_model)
-            && recipe.model_reference.is_empty()
-        {
-            return Err(DrawingError(format!(
-                "sheet {:?} annotations: expected a referenced model",
-                sheet.name
-            )));
-        }
-        if !names.insert(&sheet.name) {
-            return Err(DrawingError(format!(
-                "sheet {:?}: expected a unique sheet name",
-                sheet.name
-            )));
-        }
+        validate_sheet_in_drawing(sheet, &recipe.model_reference, &mut names)?;
     }
     validate_formats(recipe)
+}
+
+fn validate_sheet_in_drawing<'a>(
+    sheet: &'a DrawingSheetRecipe,
+    model_reference: &str,
+    names: &mut BTreeSet<&'a str>,
+) -> Result<(), DrawingError> {
+    validate_sheet(sheet)?;
+    let needs_model = sheet
+        .annotations
+        .iter()
+        .any(super::DrawingAnnotationDefinition::requires_model);
+    if needs_model && model_reference.is_empty() {
+        return Err(DrawingError(format!(
+            "sheet {:?} annotations: expected a referenced model",
+            sheet.name
+        )));
+    }
+    if !names.insert(&sheet.name) {
+        return Err(DrawingError(format!(
+            "sheet {:?}: expected a unique sheet name",
+            sheet.name
+        )));
+    }
+    Ok(())
 }
 
 fn validate_formats(recipe: &DrawingRecipe) -> Result<(), DrawingError> {
@@ -77,33 +85,34 @@ pub(super) fn validate_sheet(sheet: &DrawingSheetRecipe) -> Result<(), DrawingEr
     require_label("sheet name", &sheet.name)?;
     sheet.dimensions_mm()?;
     validate_sheet_format(sheet)?;
+    validate_unique_items(&sheet.views, "view", |v| v.name.as_str(), |v| v.validate())?;
+    validate_unique_items(
+        &sheet.annotations,
+        "annotation",
+        |a| a.name(),
+        |a| a.validate(),
+    )?;
+    validate_unique_items(
+        &sheet.sketches,
+        "drawing sketch",
+        |s| s.name.as_str(),
+        |s| s.validate(),
+    )
+}
+
+fn validate_unique_items<'a, T>(
+    items: &'a [T],
+    kind: &str,
+    name_of: impl Fn(&'a T) -> &'a str,
+    validate: impl Fn(&T) -> Result<(), DrawingError>,
+) -> Result<(), DrawingError> {
     let mut names = BTreeSet::new();
-    for view in &sheet.views {
-        view.validate()?;
-        if !names.insert(&view.name) {
+    for item in items {
+        validate(item)?;
+        let name = name_of(item);
+        if !names.insert(name) {
             return Err(DrawingError(format!(
-                "view {:?}: expected a unique name within its sheet",
-                view.name
-            )));
-        }
-    }
-    let mut annotation_names = BTreeSet::new();
-    for annotation in &sheet.annotations {
-        annotation.validate()?;
-        if !annotation_names.insert(annotation.name()) {
-            return Err(DrawingError(format!(
-                "annotation {:?}: expected a unique name within its sheet",
-                annotation.name()
-            )));
-        }
-    }
-    let mut sketch_names = BTreeSet::new();
-    for sketch in &sheet.sketches {
-        sketch.validate()?;
-        if !sketch_names.insert(&sketch.name) {
-            return Err(DrawingError(format!(
-                "drawing sketch {:?}: expected a unique name within its sheet",
-                sketch.name
+                "{kind} {name:?}: expected a unique name within its sheet"
             )));
         }
     }

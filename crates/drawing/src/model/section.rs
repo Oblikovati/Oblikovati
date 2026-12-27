@@ -133,26 +133,7 @@ impl DrawingSectionSpec {
 
     pub(super) fn validate(&self) -> Result<(), DrawingError> {
         require_label("section identifier", &self.identifier)?;
-        if self.line_points_mm.len() < 2
-            || !self
-                .line_points_mm
-                .iter()
-                .all(|p| p[0].is_finite() && p[1].is_finite())
-        {
-            return Err(DrawingError(format!(
-                "section {:?} cutting line: expected at least two finite vertices",
-                self.identifier
-            )));
-        }
-        let is_short = |leg: &[[f64; 2]]| {
-            (leg[1][0] - leg[0][0]).hypot(leg[1][1] - leg[0][1]) <= crate::tolerances::GEOM_EPS
-        };
-        if let Some(leg) = self.line_points_mm.windows(2).find(|leg| is_short(leg)) {
-            return Err(DrawingError(format!(
-                "section {:?} cutting line at {:?}: expected a leg with a length",
-                self.identifier, leg[0]
-            )));
-        }
+        self.validate_cutting_line()?;
         if !self.depth_distance_mm.is_finite() || self.depth_distance_mm <= 0. {
             return Err(DrawingError(format!(
                 "section {:?} depth distance {}: expected positive finite distance",
@@ -162,48 +143,76 @@ impl DrawingSectionSpec {
         Ok(())
     }
 
+    fn validate_cutting_line(&self) -> Result<(), DrawingError> {
+        let finite = self
+            .line_points_mm
+            .iter()
+            .all(|p| p[0].is_finite() && p[1].is_finite());
+        if self.line_points_mm.len() < 2 || !finite {
+            return Err(DrawingError(format!(
+                "section {:?} cutting line: expected at least two finite vertices",
+                self.identifier
+            )));
+        }
+        if let Some(leg) = self.line_points_mm.windows(2).find(|l| leg_too_short(l)) {
+            return Err(DrawingError(format!(
+                "section {:?} cutting line at {:?}: expected a leg with a length",
+                self.identifier, leg[0]
+            )));
+        }
+        Ok(())
+    }
+
     /// Apply partial property updates to this section specification.
     pub fn apply_edit(&mut self, edit: DrawingSectionPropertiesEdit) -> Result<(), DrawingError> {
-        if let Some(reversed) = edit.reversed {
-            self.reversed = reversed;
-        }
-        if let Some(show) = edit.show_entire_line {
-            self.show_entire_line = show;
-        }
-        if let Some(depth_mode) = edit.depth_mode {
-            self.depth_mode = depth_mode;
-        }
-        if let Some(dist) = edit.depth_distance_mm {
-            self.depth_distance_mm = dist;
-        }
-        if let Some(include_slice) = edit.include_slice {
-            self.include_slice = include_slice;
-        }
-        if let Some(slice_whole) = edit.slice_whole_part {
-            self.slice_whole_part = slice_whole;
-        }
-        if let Some(method) = edit.method {
-            self.method = method;
-        }
-        if let Some(cut_edges) = edit.cut_edges {
-            self.cut_edges = cut_edges;
-        }
-        if let Some(proj) = edit.view_projection {
-            self.view_projection = proj;
-        }
-        if let Some(arrow) = edit.first_arrowhead {
-            self.first_arrowhead = arrow;
-        }
-        if let Some(arrow) = edit.second_arrowhead {
-            self.second_arrowhead = arrow;
-        }
-        if let Some(points) = edit.line_points_mm {
-            self.line_points_mm = points;
-        }
+        self.apply_section_flags(&edit);
+        self.apply_section_style(edit);
         if !self.include_slice {
             self.slice_whole_part = false;
         }
         self.validate()
+    }
+
+    fn apply_section_flags(&mut self, edit: &DrawingSectionPropertiesEdit) {
+        if let Some(v) = edit.reversed {
+            self.reversed = v;
+        }
+        if let Some(v) = edit.show_entire_line {
+            self.show_entire_line = v;
+        }
+        if let Some(v) = edit.depth_mode {
+            self.depth_mode = v;
+        }
+        if let Some(v) = edit.depth_distance_mm {
+            self.depth_distance_mm = v;
+        }
+        if let Some(v) = edit.include_slice {
+            self.include_slice = v;
+        }
+        if let Some(v) = edit.slice_whole_part {
+            self.slice_whole_part = v;
+        }
+    }
+
+    fn apply_section_style(&mut self, edit: DrawingSectionPropertiesEdit) {
+        if let Some(v) = edit.method {
+            self.method = v;
+        }
+        if let Some(v) = edit.cut_edges {
+            self.cut_edges = v;
+        }
+        if let Some(v) = edit.view_projection {
+            self.view_projection = v;
+        }
+        if let Some(v) = edit.first_arrowhead {
+            self.first_arrowhead = v;
+        }
+        if let Some(v) = edit.second_arrowhead {
+            self.second_arrowhead = v;
+        }
+        if let Some(v) = edit.line_points_mm {
+            self.line_points_mm = v;
+        }
     }
 
     /// Unit direction of the first leg of the cutting line. The view looks across this leg.
@@ -253,24 +262,43 @@ impl DrawingDocument {
     ) -> Result<(), DrawingError> {
         let target = self.sheet_mut(sheet)?;
         let index = view_index(target, name)?;
-        let Some(mut next) = target.views[index].section.clone() else {
-            return Err(DrawingError(format!(
-                "drawing view {name:?}: expected a section view"
-            )));
-        };
         let ends_at_line = edit.ends_at_line;
-        next.apply_edit(edit)?;
-        let parent = target.views[index].parent_view.as_deref().unwrap_or("");
-        let parent = &target.views[view_index(target, parent)?];
+        let next = updated_section_spec(&target.views[index], name, edit)?;
+        let parent_name = target.views[index].parent_view.as_deref().unwrap_or("");
+        let parent = &target.views[view_index(target, parent_name)?];
         let frame = section_frame_from_cutting_line(parent, &next)?;
-        if let Some(is_half) = ends_at_line {
-            let name = if is_half { HALF_SECTION } else { "none" };
-            target.views[index].section_type = Some(name.into());
-        }
-        target.views[index].auxiliary_frame = Some(frame);
-        target.views[index].section = Some(next);
+        store_section_update(&mut target.views[index], next, frame, ends_at_line);
         Ok(())
     }
+}
+
+fn leg_too_short(leg: &[[f64; 2]]) -> bool {
+    (leg[1][0] - leg[0][0]).hypot(leg[1][1] - leg[0][1]) <= crate::tolerances::GEOM_EPS
+}
+
+fn updated_section_spec(
+    view: &DrawingBaseViewDefinition,
+    name: &str,
+    edit: DrawingSectionPropertiesEdit,
+) -> Result<DrawingSectionSpec, DrawingError> {
+    let mut next = view
+        .section
+        .clone()
+        .ok_or_else(|| DrawingError(format!("drawing view {name:?}: expected a section view")))?;
+    next.apply_edit(edit)?;
+    Ok(next)
+}
+
+fn store_section_update(
+    view: &mut DrawingBaseViewDefinition,
+    next: DrawingSectionSpec,
+    frame: AuxiliaryProjectionFrame,
+    ends_at_line: Option<bool>,
+) {
+    if let Some(is_half) = ends_at_line {
+        view.section_type = Some(if is_half { HALF_SECTION } else { "none" }.into());
+    }
+    (view.auxiliary_frame, view.section) = (Some(frame), Some(next));
 }
 
 /// Derive the 3D viewing frame for a section view from its parent orientation and cutting line.
@@ -302,20 +330,31 @@ impl DrawingBaseViewDefinition {
         let spec = section.normalized()?;
         let frame = section_frame_from_cutting_line(parent, &spec)?;
         let mut view = Self::new(name, parent.orientation, scale, center)?;
-        view.kind = DRAWING_VIEW_SECTION;
-        view.style = style;
-        view.parent_view = Some(parent.name.clone());
-        view.auxiliary_frame = Some(frame);
-        view.independent_scale = !spec.scale_from_base;
-        view.section = Some(spec);
-        view.source_model.clone_from(&parent.source_model);
-        view.set_label(super::DrawingViewLabelEdit {
-            show_label: Some(true),
-            ..Default::default()
-        })?;
+        configure_section_view(&mut view, parent, style, frame, spec)?;
         view.validate()?;
         Ok(view)
     }
+}
+
+fn configure_section_view(
+    view: &mut DrawingBaseViewDefinition,
+    parent: &DrawingBaseViewDefinition,
+    style: DrawingViewStyle,
+    frame: AuxiliaryProjectionFrame,
+    spec: DrawingSectionSpec,
+) -> Result<(), DrawingError> {
+    view.kind = DRAWING_VIEW_SECTION;
+    view.style = style;
+    view.parent_view = Some(parent.name.clone());
+    view.auxiliary_frame = Some(frame);
+    view.independent_scale = !spec.scale_from_base;
+    view.section = Some(spec);
+    view.source_model.clone_from(&parent.source_model);
+    let edit = super::DrawingViewLabelEdit {
+        show_label: Some(true),
+        ..Default::default()
+    };
+    view.set_label(edit)
 }
 
 #[cfg(test)]

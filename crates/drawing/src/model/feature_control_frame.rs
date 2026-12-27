@@ -59,14 +59,11 @@ pub(super) fn frame_presentation(
     } else {
         ""
     };
-    let mut labels = vec![symbol.into(), tolerance.into()];
-    labels.extend_from_slice(datums);
-    let mut widths = vec![text_width(symbol).max(8.), text_width(tolerance).max(8.)];
-    widths.extend(
-        datums
-            .iter()
-            .map(|datum| 6. + datum.chars().count().saturating_sub(1) as f64 * 2.4),
-    );
+    let labels: Vec<String> = [symbol.into(), tolerance.into()]
+        .into_iter()
+        .chain(datums.iter().cloned())
+        .collect();
+    let widths = frame_column_widths(symbol, tolerance, datums);
     let mut frame = grid_table([x, y], &widths, &labels, std::iter::empty());
     frame.lines.extend(
         glyph
@@ -74,6 +71,16 @@ pub(super) fn frame_presentation(
             .map(|[start, end]| DrawingTableLine { start, end }),
     );
     frame
+}
+
+fn frame_column_widths(symbol: &str, tolerance: &str, datums: &[String]) -> Vec<f64> {
+    let mut widths = vec![text_width(symbol).max(8.), text_width(tolerance).max(8.)];
+    widths.extend(
+        datums
+            .iter()
+            .map(|d| 6. + d.chars().count().saturating_sub(1) as f64 * 2.4),
+    );
+    widths
 }
 
 fn text_width(text: &str) -> f64 {

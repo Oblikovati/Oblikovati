@@ -117,24 +117,31 @@ impl ScallopEdge {
     ) {
         let count = scallops(self.length);
         let step = self.length / count;
-        // Below a screen pixel the bumps are indistinguishable. A straight edge also bounds
-        // the rendering cost when viewing unusually large sheets.
+        // Below a screen pixel the bumps are indistinguishable.
         if step < mm_per_pixel {
             segments.push([self.start, self.end]);
             return;
         }
-        let projection = |coordinate| self.direction * (coordinate - self.start[self.axis]);
-        let a = projection(0.);
-        let b = projection(sheet_length);
+        let (first, end) = self.visible_scallop_range(sheet_length, step, count);
+        for scallop in first..end {
+            self.append_scallop(segments, scallop, step);
+        }
+    }
+
+    fn visible_scallop_range(&self, sheet_length: f64, step: f64, count: f64) -> (usize, usize) {
+        let proj = |coord| self.direction * (coord - self.start[self.axis]);
+        let (a, b) = (proj(0.), proj(sheet_length));
         let first = (a.min(b) / step).floor().clamp(0., count) as usize;
         let end = (a.max(b) / step).ceil().clamp(0., count) as usize;
-        for scallop in first..end {
-            let mut from = self.point(scallop, step, 0);
-            for index in 1..=SEGMENTS_PER_SCALLOP {
-                let to = self.point(scallop, step, index);
-                segments.push([from, to]);
-                from = to;
-            }
+        (first, end)
+    }
+
+    fn append_scallop(&self, segments: &mut Vec<[[f64; 2]; 2]>, scallop: usize, step: f64) {
+        let mut from = self.point(scallop, step, 0);
+        for index in 1..=SEGMENTS_PER_SCALLOP {
+            let to = self.point(scallop, step, index);
+            segments.push([from, to]);
+            from = to;
         }
     }
 
