@@ -15,12 +15,19 @@ use oblikovati_workspace::{DesignProject, DocumentFiles, WorkspaceHost};
 use serde::Serialize;
 use std::sync::Arc;
 
+type PanelSpec<'a> = Option<&'a PropertyPanelSpec>;
+type PanelResult = Result<String, String>;
+
 impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn dispatch_shell_panel_apply(
         &mut self,
         kind: ShellPanelKind,
-        spec: Option<&PropertyPanelSpec>,
-    ) -> Result<String, String> {
+        spec: PanelSpec<'_>,
+    ) -> PanelResult {
+        self.apply_panel(kind, spec)
+    }
+
+    fn apply_panel(&mut self, kind: ShellPanelKind, spec: PanelSpec<'_>) -> PanelResult {
         use ShellPanelKind as K;
         match kind {
             K::HomeNewDocument => self.apply_home_new_document(spec),
@@ -30,17 +37,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             K::RibbonCustomization => Ok(self.apply_ribbon_customization(spec)),
             K::KeyboardMarkingMenu => self.apply_keyboard_marking_menu(spec),
             K::ThemeColorScheme => self.apply_theme_color_scheme(spec),
-            other => self.dispatch_secondary_shell_panel_apply(other, spec),
-        }
-    }
-
-    fn dispatch_secondary_shell_panel_apply(
-        &mut self,
-        kind: ShellPanelKind,
-        spec: Option<&PropertyPanelSpec>,
-    ) -> Result<String, String> {
-        use ShellPanelKind as K;
-        match kind {
             K::MaterialAppearanceBrowser => self.apply_material_browser(spec),
             K::ModelStateTable => self.apply_model_state_table(spec),
             K::CommandSearch => self.apply_command_search(spec),
@@ -48,7 +44,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             K::AttachPointCloud => self.attach_typed_scan(spec),
             K::SketchOptions => self.apply_sketch_options(spec),
             K::ImportBodies => self.import_typed_file(spec),
-            _ => unreachable!("handled by dispatch_shell_panel_apply"),
         }
     }
 

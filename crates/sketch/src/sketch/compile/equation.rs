@@ -8,42 +8,109 @@ use super::{
 };
 use crate::parameter::ParameterCollection;
 
+macro_rules! dispatch_equation {
+    ($sketch:expr, $constraint:expr, $parameters:expr) => {{
+        use super::super::{
+            axis_operand::SketchAxisOperand, line_residual, smooth, symmetric_residual,
+            tangent_distance_compile,
+        };
+        use PlanarConstraint as C;
+        use PlanarEquation as E;
+        let (sketch, c, p) = ($sketch, $constraint, $parameters);
+        match c.relation {
+            C::Coincident { .. } | C::Concentric { .. } => Ok(E::Coincident),
+            C::PointOnCircularCurve { .. } => Ok(E::PointOnCircle),
+            C::LineTangent { curve, side, .. } => Ok(line_tangent_equation(sketch, curve, side)),
+            C::CircularTangent { contact, .. } => Ok(E::CircleTangent(contact)),
+            C::TangentDistance { .. } => tangent_distance_compile::prepare_distance(sketch, c, p),
+            C::EqualRadius { .. } => Ok(E::EqualRadius),
+            C::PointOnLine { line, .. } => point_on_line_equation(sketch, c, line),
+            C::OffsetSplineDistance {
+                parameter,
+                side,
+                signed,
+                ..
+            } => spline_offset_equation(c, parameter, p, side, signed),
+            C::Diameter { parameter, .. } => diameter_radius(c, parameter, p).map(positive_scalar),
+            C::Radius { parameter, .. }
+            | C::EllipseRadius { parameter, .. }
+            | C::EllipseMinorRadius { parameter, .. } => {
+                positive_length_target(c, parameter, p, "radius").map(positive_scalar)
+            }
+            C::Offset {
+                parameter,
+                side,
+                linear_diameter,
+                ..
+            } => offset_target(c, parameter, p, linear_diameter)
+                .map(|target| E::Offset { target, side }),
+            C::CircleOffset {
+                parameter, inward, ..
+            } => positive_length_target(c, parameter, p, "circle offset")
+                .map(|target| E::CircleOffset { target, inward }),
+            C::CornerSetback { parameter, .. } => {
+                positive_length_target(c, parameter, p, "corner setback")
+                    .map(|target| E::CornerSetback { target })
+            }
+            C::Distance {
+                measure, parameter, ..
+            } => length_target(c, parameter, p).map(|target| E::Distance { measure, target }),
+            C::ArcLength { arc, parameter } => Ok(E::ArcLength {
+                target: positive_length_target(c, parameter, p, "arc length")?,
+                counter_clockwise: sketch.arc(arc)?.counter_clockwise,
+            }),
+            C::ArcSweep { arc, parameter } => Ok(E::ArcSweep {
+                target: line_angle_target(c, parameter, p)?,
+                counter_clockwise: sketch.arc(arc)?.counter_clockwise,
+            }),
+            C::Horizontal { .. } | C::LineHorizontal { .. } => Ok(E::Coordinate(1)),
+            C::Vertical { .. } | C::LineVertical { .. } => Ok(E::Coordinate(0)),
+            C::EllipseAxisAlignment {
+                major_axis,
+                vertical,
+                ..
+            } => Ok(E::AxisAlignment {
+                quarter_turn: major_axis == vertical,
+            }),
+            C::Fix { position, .. } => Ok(E::Fix(position)),
+            C::FixCircle { center, radius, .. } => Ok(E::FixCircle { center, radius }),
+            C::Ground { ref points } => {
+                Ok(E::Ground(points.iter().map(|pt| pt.position).collect()))
+            }
+            C::ArcMidpoint { arc, .. } => Ok(E::ArcMidpoint(sketch.arc(arc)?.counter_clockwise)),
+            C::Midpoint { .. } => Ok(E::Midpoint),
+            C::Angle {
+                parameter, turn, ..
+            }
+            | C::ThreePointAngle {
+                parameter, turn, ..
+            } => angle_target(c, parameter, p).map(|target| E::Angle { target, turn }),
+            C::LineAngle { parameter, .. } | C::PointAngle { parameter, .. } => {
+                line_angle_target(c, parameter, p).map(|target| E::LineAngle { target })
+            }
+            C::AxisCollinear { axes } => Ok(E::AxisCollinear {
+                layouts: axes.map(SketchAxisOperand::layout),
+            }),
+            C::AxisRelation {
+                axes,
+                perpendicular,
+            } => Ok(E::AxisRelation {
+                layouts: axes.map(SketchAxisOperand::layout),
+                perpendicular,
+            }),
+            C::Lines { lines, relation } => line_residual::line_equation(sketch, lines, relation),
+            C::Symmetric { elements, .. } => symmetric_residual::equation_for(sketch, elements),
+            C::Smooth { curves } => smooth::equation_for(sketch, curves),
+        }
+    }};
+}
+
 pub(super) fn equation(
     sketch: &Sketch2D,
     constraint: &SketchConstraint,
     parameters: &ParameterCollection<u64>,
 ) -> Result<PlanarEquation, SketchError> {
-    if let Some(eq) = contact_or_relation_equation(sketch, constraint, parameters)? {
-        return Ok(eq);
-    }
-    if let Some(eq) = dimensional_equation(sketch, constraint, parameters)? {
-        return Ok(eq);
-    }
-    if let Some(eq) = alignment_or_anchor_equation(sketch, constraint)? {
-        return Ok(eq);
-    }
-    angle_or_axis_equation(sketch, constraint, parameters)
-}
-
-fn contact_or_relation_equation(
-    sketch: &Sketch2D,
-    constraint: &SketchConstraint,
-    parameters: &ParameterCollection<u64>,
-) -> Result<Option<PlanarEquation>, SketchError> {
-    use PlanarConstraint as C;
-    use PlanarEquation as E;
-    Ok(Some(match constraint.relation {
-        C::Coincident { .. } | C::Concentric { .. } => E::Coincident,
-        C::PointOnCircularCurve { .. } => E::PointOnCircle,
-        C::LineTangent { curve, side, .. } => line_tangent_equation(sketch, curve, side),
-        C::CircularTangent { contact, .. } => E::CircleTangent(contact),
-        C::TangentDistance { .. } => super::super::tangent_distance_compile::prepare_distance(
-            sketch, constraint, parameters,
-        )?,
-        C::EqualRadius { .. } => E::EqualRadius,
-        C::PointOnLine { line, .. } => point_on_line_equation(sketch, constraint, line)?,
-        _ => return Ok(None),
-    }))
+    dispatch_equation!(sketch, constraint, parameters)
 }
 
 fn line_tangent_equation(
@@ -69,56 +136,6 @@ fn point_on_line_equation(
         }),
         None => Ok(PlanarEquation::PointOnLine),
     }
-}
-
-fn dimensional_equation(
-    sketch: &Sketch2D,
-    constraint: &SketchConstraint,
-    parameters: &ParameterCollection<u64>,
-) -> Result<Option<PlanarEquation>, SketchError> {
-    if let Some(eq) = scalar_length_equation(constraint, parameters)? {
-        return Ok(Some(eq));
-    }
-    if let Some(eq) = offset_equation(constraint, parameters)? {
-        return Ok(Some(eq));
-    }
-    if let Some(eq) = distance_or_setback_equation(constraint, parameters)? {
-        return Ok(Some(eq));
-    }
-    arc_dimensional_equation(sketch, constraint, parameters)
-}
-
-fn scalar_length_equation(
-    constraint: &SketchConstraint,
-    parameters: &ParameterCollection<u64>,
-) -> Result<Option<PlanarEquation>, SketchError> {
-    if let PlanarConstraint::OffsetSplineDistance {
-        parameter,
-        side,
-        signed,
-        ..
-    } = constraint.relation
-    {
-        return spline_offset_equation(constraint, parameter, parameters, side, signed).map(Some);
-    }
-    positive_radius_equation(constraint, parameters)
-}
-
-fn positive_radius_equation(
-    constraint: &SketchConstraint,
-    parameters: &ParameterCollection<u64>,
-) -> Result<Option<PlanarEquation>, SketchError> {
-    use PlanarConstraint as C;
-    let target = match constraint.relation {
-        C::Diameter { parameter, .. } => diameter_radius(constraint, parameter, parameters)?,
-        C::Radius { parameter, .. }
-        | C::EllipseRadius { parameter, .. }
-        | C::EllipseMinorRadius { parameter, .. } => {
-            positive_length_target(constraint, parameter, parameters, "radius")?
-        }
-        _ => return Ok(None),
-    };
-    Ok(Some(positive_scalar(target)))
 }
 
 fn positive_scalar(target: f64) -> PlanarEquation {
@@ -147,186 +164,4 @@ fn spline_offset_equation(
         side
     });
     Ok(PlanarEquation::ScalarLength { target, domain })
-}
-
-fn offset_equation(
-    constraint: &SketchConstraint,
-    parameters: &ParameterCollection<u64>,
-) -> Result<Option<PlanarEquation>, SketchError> {
-    if let PlanarConstraint::Offset {
-        parameter,
-        side,
-        linear_diameter,
-        ..
-    } = constraint.relation
-    {
-        let target = offset_target(constraint, parameter, parameters, linear_diameter)?;
-        return Ok(Some(PlanarEquation::Offset { target, side }));
-    }
-    circle_offset_equation(constraint, parameters)
-}
-
-fn circle_offset_equation(
-    constraint: &SketchConstraint,
-    parameters: &ParameterCollection<u64>,
-) -> Result<Option<PlanarEquation>, SketchError> {
-    let PlanarConstraint::CircleOffset {
-        parameter, inward, ..
-    } = constraint.relation
-    else {
-        return Ok(None);
-    };
-    let target = positive_length_target(constraint, parameter, parameters, "circle offset")?;
-    Ok(Some(PlanarEquation::CircleOffset { target, inward }))
-}
-
-fn distance_or_setback_equation(
-    constraint: &SketchConstraint,
-    parameters: &ParameterCollection<u64>,
-) -> Result<Option<PlanarEquation>, SketchError> {
-    use PlanarConstraint as C;
-    Ok(Some(match constraint.relation {
-        C::CornerSetback { parameter, .. } => PlanarEquation::CornerSetback {
-            target: positive_length_target(constraint, parameter, parameters, "corner setback")?,
-        },
-        C::Distance {
-            measure, parameter, ..
-        } => PlanarEquation::Distance {
-            measure,
-            target: length_target(constraint, parameter, parameters)?,
-        },
-        _ => return Ok(None),
-    }))
-}
-
-fn arc_dimensional_equation(
-    sketch: &Sketch2D,
-    constraint: &SketchConstraint,
-    parameters: &ParameterCollection<u64>,
-) -> Result<Option<PlanarEquation>, SketchError> {
-    use PlanarConstraint as C;
-    Ok(Some(match constraint.relation {
-        C::ArcLength { arc, parameter } => PlanarEquation::ArcLength {
-            target: positive_length_target(constraint, parameter, parameters, "arc length")?,
-            counter_clockwise: sketch.arc(arc)?.counter_clockwise,
-        },
-        C::ArcSweep { arc, parameter } => PlanarEquation::ArcSweep {
-            target: line_angle_target(constraint, parameter, parameters)?,
-            counter_clockwise: sketch.arc(arc)?.counter_clockwise,
-        },
-        _ => return Ok(None),
-    }))
-}
-
-fn alignment_or_anchor_equation(
-    sketch: &Sketch2D,
-    constraint: &SketchConstraint,
-) -> Result<Option<PlanarEquation>, SketchError> {
-    if let Some(eq) = alignment_equation(constraint) {
-        return Ok(Some(eq));
-    }
-    anchor_or_midpoint_equation(sketch, constraint)
-}
-
-fn alignment_equation(constraint: &SketchConstraint) -> Option<PlanarEquation> {
-    use PlanarConstraint as C;
-    use PlanarEquation as E;
-    Some(match constraint.relation {
-        C::Horizontal { .. } | C::LineHorizontal { .. } => E::Coordinate(1),
-        C::Vertical { .. } | C::LineVertical { .. } => E::Coordinate(0),
-        C::EllipseAxisAlignment {
-            major_axis,
-            vertical,
-            ..
-        } => E::AxisAlignment {
-            quarter_turn: major_axis == vertical,
-        },
-        _ => return None,
-    })
-}
-
-fn anchor_or_midpoint_equation(
-    sketch: &Sketch2D,
-    constraint: &SketchConstraint,
-) -> Result<Option<PlanarEquation>, SketchError> {
-    use PlanarConstraint as C;
-    use PlanarEquation as E;
-    Ok(Some(match constraint.relation {
-        C::Fix { position, .. } => E::Fix(position),
-        C::FixCircle { center, radius, .. } => E::FixCircle { center, radius },
-        C::Ground { ref points } => E::Ground(points.iter().map(|p| p.position).collect()),
-        C::ArcMidpoint { arc, .. } => E::ArcMidpoint(sketch.arc(arc)?.counter_clockwise),
-        C::Midpoint { .. } => E::Midpoint,
-        _ => return Ok(None),
-    }))
-}
-
-fn angle_or_axis_equation(
-    sketch: &Sketch2D,
-    constraint: &SketchConstraint,
-    parameters: &ParameterCollection<u64>,
-) -> Result<PlanarEquation, SketchError> {
-    if let Some(eq) = angle_equation(constraint, parameters)? {
-        return Ok(eq);
-    }
-    if let Some(eq) = axis_equation(constraint) {
-        return Ok(eq);
-    }
-    compound_equation(sketch, constraint)
-}
-
-fn angle_equation(
-    constraint: &SketchConstraint,
-    parameters: &ParameterCollection<u64>,
-) -> Result<Option<PlanarEquation>, SketchError> {
-    use PlanarConstraint as C;
-    match constraint.relation {
-        C::Angle {
-            parameter, turn, ..
-        }
-        | C::ThreePointAngle {
-            parameter, turn, ..
-        } => angle_target(constraint, parameter, parameters)
-            .map(|target| Some(PlanarEquation::Angle { target, turn })),
-        C::LineAngle { parameter, .. } | C::PointAngle { parameter, .. } => {
-            line_angle_target(constraint, parameter, parameters)
-                .map(|target| Some(PlanarEquation::LineAngle { target }))
-        }
-        _ => Ok(None),
-    }
-}
-
-fn axis_equation(constraint: &SketchConstraint) -> Option<PlanarEquation> {
-    use super::super::axis_operand::SketchAxisOperand;
-    use PlanarConstraint as C;
-    Some(match constraint.relation {
-        C::AxisCollinear { axes } => PlanarEquation::AxisCollinear {
-            layouts: axes.map(SketchAxisOperand::layout),
-        },
-        C::AxisRelation {
-            axes,
-            perpendicular,
-        } => PlanarEquation::AxisRelation {
-            layouts: axes.map(SketchAxisOperand::layout),
-            perpendicular,
-        },
-        _ => return None,
-    })
-}
-
-fn compound_equation(
-    sketch: &Sketch2D,
-    constraint: &SketchConstraint,
-) -> Result<PlanarEquation, SketchError> {
-    use PlanarConstraint as C;
-    match constraint.relation {
-        C::Lines { lines, relation } => {
-            super::super::line_residual::line_equation(sketch, lines, relation)
-        }
-        C::Symmetric { elements, .. } => {
-            super::super::symmetric_residual::equation_for(sketch, elements)
-        }
-        C::Smooth { curves } => super::super::smooth::equation_for(sketch, curves),
-        _ => unreachable!("all PlanarConstraint variants handled"),
-    }
 }

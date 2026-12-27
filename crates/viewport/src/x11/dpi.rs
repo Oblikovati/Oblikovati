@@ -113,6 +113,7 @@ impl DisplayScale {
         api: &xlib::Xlib,
         display: *mut xlib::Display,
     ) -> Option<f32> {
+        // SAFETY: the selection atom was interned on the live display.
         let owner = unsafe { (api.XGetSelectionOwner)(display, self.settings_selection) };
         let previous = self.settings_owner.replace(owner);
         if owner == 0 {
@@ -148,14 +149,12 @@ fn read_property<T>(
     read: impl FnOnce(&[u8]) -> Option<T>,
 ) -> Option<T> {
     let raw = fetch_raw_property(api, display, window, property, expected_type)?;
-    let valid = raw.status == i32::from(xlib::Success)
-        && raw.kind == expected_type
-        && raw.format == 8
-        && raw.remaining == 0;
-    // SAFETY: Xlib returned count bytes for this 8-bit property and allocated data.
-    let result = valid
+    // SAFETY: Xlib returned count bytes for this 8-bit property.
+    let result = raw
+        .is_valid_bytes(expected_type)
         .then(|| read(unsafe { slice::from_raw_parts(raw.data, raw.count) }))
         .flatten();
+    // SAFETY: XGetWindowProperty allocated this non-null result.
     unsafe { (api.XFree)(raw.data.cast()) };
     result
 }
@@ -179,6 +178,13 @@ impl RawProperty {
             remaining: 0,
             data: ptr::null_mut(),
         }
+    }
+
+    fn is_valid_bytes(&self, expected_type: xlib::Atom) -> bool {
+        self.status == i32::from(xlib::Success)
+            && self.kind == expected_type
+            && self.format == 8
+            && self.remaining == 0
     }
 }
 

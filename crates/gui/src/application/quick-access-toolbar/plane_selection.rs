@@ -151,9 +151,8 @@ impl PlaneSelection {
     ) {
         if ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
             self.active = false;
-        } else if let Some((point, origin_plane)) = chosen {
+        } else if let (Some((point, origin_plane)), Some(document)) = (chosen, state.document) {
             let pixel = [(point[0] * scale[0]) as i32, (point[1] * scale[1]) as i32];
-            let document = state.document.unwrap();
             actions.push(GuiShellAction::StartSketchAt {
                 document,
                 pixel,

@@ -19,102 +19,70 @@ impl Drop for SketchStructure {
     }
 }
 
+macro_rules! dispatch_primitive {
+    ($viewer:expr, $primitive:expr) => {{
+        use SketchRenderPrimitive as P;
+        let viewer = $viewer;
+        match $primitive {
+            P::Point2D {
+                plane,
+                position,
+                style,
+                color,
+                transient,
+            } => point(
+                viewer,
+                plane_frame(plane)?,
+                *position,
+                glyph(*style),
+                color,
+                *transient,
+            ),
+            P::Point3D {
+                position,
+                style,
+                color,
+                transient,
+            } => point_3d(viewer, *position, glyph(*style), color, *transient),
+            P::Paths2D {
+                plane,
+                paths,
+                color,
+                line_style,
+                width,
+                transient,
+            } => curve_paths_styled(
+                viewer,
+                plane_frame(plane)?,
+                paths,
+                color,
+                line_kind(*line_style),
+                *width,
+                *transient,
+            ),
+            P::Paths3D {
+                paths,
+                color,
+                line_style,
+                width,
+                transient,
+            } => curve_paths_3d_styled(
+                viewer,
+                paths,
+                color,
+                line_kind(*line_style),
+                *width,
+                *transient,
+            ),
+        }
+    }};
+}
+
 pub(super) fn build_primitive(
     viewer: &V3dViewer,
     primitive: &SketchRenderPrimitive,
 ) -> Result<SketchStructure, String> {
-    match primitive {
-        SketchRenderPrimitive::Point2D { .. } | SketchRenderPrimitive::Point3D { .. } => {
-            build_point_primitive(viewer, primitive)
-        }
-        SketchRenderPrimitive::Paths2D { .. } | SketchRenderPrimitive::Paths3D { .. } => {
-            build_paths_primitive(viewer, primitive)
-        }
-    }
-}
-
-fn build_point_primitive(
-    viewer: &V3dViewer,
-    primitive: &SketchRenderPrimitive,
-) -> Result<SketchStructure, String> {
-    use SketchRenderPrimitive as P;
-    match primitive {
-        P::Point2D { .. } => build_point_2d(viewer, primitive),
-        P::Point3D {
-            position,
-            style,
-            color,
-            transient,
-        } => point_3d(viewer, *position, glyph(*style), color, *transient),
-        _ => unreachable!(),
-    }
-}
-
-fn build_point_2d(
-    viewer: &V3dViewer,
-    p: &SketchRenderPrimitive,
-) -> Result<SketchStructure, String> {
-    let SketchRenderPrimitive::Point2D {
-        plane,
-        position,
-        style,
-        color,
-        transient,
-    } = p
-    else {
-        unreachable!()
-    };
-    let frame = plane_frame(plane)?;
-    point(viewer, frame, *position, glyph(*style), color, *transient)
-}
-
-fn build_paths_primitive(
-    viewer: &V3dViewer,
-    primitive: &SketchRenderPrimitive,
-) -> Result<SketchStructure, String> {
-    use SketchRenderPrimitive as P;
-    match primitive {
-        P::Paths2D { .. } => build_paths_2d(viewer, primitive),
-        P::Paths3D { .. } => build_paths_3d(viewer, primitive),
-        _ => unreachable!(),
-    }
-}
-
-fn build_paths_2d(
-    viewer: &V3dViewer,
-    p: &SketchRenderPrimitive,
-) -> Result<SketchStructure, String> {
-    let SketchRenderPrimitive::Paths2D {
-        plane,
-        paths,
-        color,
-        line_style,
-        width,
-        transient,
-    } = p
-    else {
-        unreachable!()
-    };
-    let (frame, kind) = (plane_frame(plane)?, line_kind(*line_style));
-    curve_paths_styled(viewer, frame, paths, color, kind, *width, *transient)
-}
-
-fn build_paths_3d(
-    viewer: &V3dViewer,
-    p: &SketchRenderPrimitive,
-) -> Result<SketchStructure, String> {
-    let SketchRenderPrimitive::Paths3D {
-        paths,
-        color,
-        line_style,
-        width,
-        transient,
-    } = p
-    else {
-        unreachable!()
-    };
-    let kind = line_kind(*line_style);
-    curve_paths_3d_styled(viewer, paths, color, kind, *width, *transient)
+    dispatch_primitive!(viewer, primitive)
 }
 
 fn plane_frame(plane: &SketchRenderPlane) -> Result<ViewportPlaneFrame, String> {
