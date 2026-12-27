@@ -32,7 +32,7 @@ pub fn install_cached_icon_bank(bytes: &[u8]) -> bool {
 /// Orchestrator-worker owner for the full Oblikovati desktop UI running on WebAssembly + WebGPU.
 #[wasm_bindgen]
 pub struct WebCadRuntime {
-    host: WebDesktopHost,
+    pub(crate) host: WebDesktopHost,
     pool: Option<WebWorkerPool>,
 }
 

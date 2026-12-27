@@ -59,3 +59,67 @@ body {
 .boot-message.error {
   color: #ff9c9c;
 }
+
+#page-bar {
+  position: fixed;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(60px, env(safe-area-inset-bottom));
+  display: flex;
+  gap: 6px;
+}
+
+#page-bar button,
+#file-panel button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid #353c47;
+  border-radius: 6px;
+  background: #252a32;
+  color: #e6ebf2;
+  font: inherit;
+  font-size: 14px;
+}
+
+#file-panel {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(640px, 92vw);
+  max-height: 70vh;
+  overflow: auto;
+  padding: 16px;
+  border: 1px solid #353c47;
+  border-radius: 6px;
+  background: #252a32;
+  color: #e6ebf2;
+  font-size: 14px;
+}
+
+#file-panel[hidden] {
+  display: none;
+}
+
+#file-panel > div,
+#file-panel li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+#file-panel ul {
+  margin: 0;
+  padding: 0;
+}
+
+#file-panel li span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.bad,
+#page-bar .bad {
+  color: #ff9c9c;
+}

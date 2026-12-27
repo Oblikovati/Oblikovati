@@ -77,7 +77,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let facts = NameFacts {
             assembly: assembly.stem(),
             project: self.workspace.project().name().to_owned(),
-            date: oblikovati_gui::utc_date(std::time::SystemTime::now()),
+            date: oblikovati_gui::utc_date(oblikovati_foundation::system_time_now()),
         };
         found.rows.push(assembly);
         for row in &window.rows {

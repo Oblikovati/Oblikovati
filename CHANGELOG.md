@@ -4,6 +4,7 @@
 
 ### Added
 
+- The browser application keeps saved documents after a reload, and its `Files` list adds files and folders, opens them, copies them out, and deletes them (#4476)
 - **Part features.** Added panels for Derive, iMate, Simplify, Repair Bodies, Copy Object, Freeform Cylinder, Sphere, Torus and Face, Convert to Freeform, and the curve, primitive, untrim, and mesh surface tools. Made work features from the geometry of a part. Raised and engraved the letters of a sketch text with Emboss, permitted more than two closed profiles in a loft, moved flat faces with Move Face, and added a parting plane to drafts. Made the member table of an iPart editable and usable. Accepted a work plane as the mirror plane of a derived part (#4424)
 - **Part panels.** Showed the result of a panel in the view before OK. Added a direction, a second distance or angle, and an end and a taper for each side to Extrude and Revolve. Added a variable radius and selection by loop, feature, or solid to Fillet. Added a partial chamfer, a reference face, and a swap of the distances to Chamfer. Completed the options of Thicken, Sweep, and Emboss. Added presets for settings, kept the link of an expression, and marked in red a value that a command cannot use (#4425, #4432)
 - **Sketch.** Added the commands Precise Input with a triad and all coordinate modes, Format, Sketch Doctor, Region Properties, Create Block, Dimension Properties, Dimension Display, curvature combs, and Measure. Drew tangent arcs with the Line tool. Accepted a typed length, angle, and width in each step of a tool. Placed a dimension by a click, and used the place of its text to select what it measures. Added a style for each character of a text, and parameters in a text (#4426, #4430)
@@ -354,6 +355,7 @@ Model tree reads reuse current part results and refresh them after edits. (#4079
 
 ### Fixed
 
+- Corrected the browser application, which stopped at the start, at a document from a path, and at the update check (#4474)
 - Kept the body solid after a fillet or a chamfer (#4379). Made the face keys, the facets, and the normals of a body agree (#4418, #4419). Gave each body its own keys after Combine with kept tools (#4414). Accepted cylinders, cones, spheres, tori, and the results of Booleans in base features (#4388, #4413)
 - Closed the loops of a plane section (#4416), and kept the holes of the body open in a section cap (#4400). Made drawing curves and sketch silhouettes from the exact B-rep, not from facets (#4397)
 - Imported STL files that have a point with more than 16 edges, and binary files with an empty header (#4417, #4420). Stopped an import with many flat triangles from blocking the window (#4410)
