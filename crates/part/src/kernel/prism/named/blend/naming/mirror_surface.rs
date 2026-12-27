@@ -22,13 +22,7 @@ pub(super) fn build_mirror_join_surface_topology(
         spec.output_index,
     )?;
     let (orig, orig_ent) = copy_body_with_sources(input.body, &input.source, "mirror surface")?;
-    let req = ReflectionRequest {
-        spec,
-        label: "mirror surface input",
-        role: "mirror-entity",
-        marker: &active,
-    };
-    let (refl, refl_ent) = reflect_body_with_provenance(input.body, &input.source, &req)?;
+    let (refl, refl_ent) = reflect_mirror_surface(&input, spec, &active)?;
     let combined = combine_surface_shells(&orig, &refl)?;
     let entries = collect_joined_surface_entries(
         &input.source_bodies,
@@ -38,6 +32,20 @@ pub(super) fn build_mirror_join_surface_topology(
         refl_ent,
     );
     finalize_joined_surface(input, spec, active, combined, entries)
+}
+
+fn reflect_mirror_surface(
+    input: &BlendInputTopology<'_>,
+    spec: MirrorTopologySpec<'_>,
+    active: &[u8],
+) -> Result<(Shape, NamedShapeList), String> {
+    let req = ReflectionRequest {
+        spec,
+        label: "mirror surface input",
+        role: "mirror-entity",
+        marker: active,
+    };
+    reflect_body_with_provenance(input.body, &input.source, &req)
 }
 
 pub(super) fn ensure_surface_shell(reflected: Shape) -> Result<Shape, String> {

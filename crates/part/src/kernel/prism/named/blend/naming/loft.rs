@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::{
-    section_body::{bind_section_body, incident_names, name_open_shell_edges},
+    section_body::{SectionBodyTarget, bind_section_body, incident_names, name_open_shell_edges},
     *,
 };
 use crate::kernel::loft::LoftTopology;
@@ -16,69 +16,103 @@ impl BlendNamedTopology {
         feature: FeatureId,
         [first, last]: [SketchLoftSection; 2],
         center_line: Option<SketchLoftCenterLine>,
-        candidate: crate::kernel::loft::LoftCandidate,
+        cand: crate::kernel::loft::LoftCandidate,
     ) -> Result<Self, String> {
-        let first = [first.sketch.0, first.circle.0];
-        let last = [last.sketch.0, last.circle.0];
-        let mut sources = vec![first[0], first[1], last[0], last[1]];
-        if let Some(path) = center_line {
-            sources.extend([path.sketch.0, path.line.0]);
-        }
-        let name = |kind, role: &str, ids: &[u64]| {
-            SemanticReferenceName::new(document, feature.0, kind, "loft", role, ids)?.encode()
-        };
-        let body = name(4, "body", &sources)?;
-        let (faces, edges) = match candidate.history {
-            LoftTopology::Solid {
-                caps: [start, end],
-                wall,
-            } => {
-                let faces = vec![
-                    (name(1, "start", &first)?, start),
-                    (name(1, "end", &last)?, end),
-                    (name(1, "side", &sources)?, wall),
-                ];
-                let edges = incident_names(
-                    document,
-                    feature,
-                    &candidate.shape,
-                    ShapeEnum::Edge,
-                    2,
-                    &faces,
-                )?;
-                (faces, edges)
-            }
-            LoftTopology::Surface {
-                trims: [start, end],
-                wall,
-            } => {
-                let faces = vec![(name(1, "side", &sources)?, wall)];
-                let trims = [
-                    (name(2, "start", &first)?, start),
-                    (name(2, "end", &last)?, end),
-                ];
-                let edges = name_open_shell_edges(&candidate.shape, trims, &|kind, role| {
-                    name(kind, role, &sources)
-                })?;
-                (faces, edges)
-            }
-        };
-        let vertices = incident_names(
-            document,
-            feature,
-            &candidate.shape,
-            ShapeEnum::Vertex,
-            3,
-            &edges,
+        let (first, last) = (
+            [first.sketch.0, first.circle.0],
+            [last.sketch.0, last.circle.0],
+        );
+        let sources = loft_source_ids(first, last, center_line);
+        let body = loft_name(document, feature, 4, "body", &sources)?;
+        let entries = loft_subentities(
+            (document, feature),
+            (first, last, &sources),
+            &cand.shape,
+            cand.history,
         )?;
-        bind_section_body(
+        let target = SectionBodyTarget {
             history,
             document,
+            feature,
             body,
-            candidate.shape,
-            candidate.resolution,
-            Some(candidate.achieved),
-            faces.into_iter().chain(edges).chain(vertices).collect(),
-        )
+            shape: cand.shape,
+            resolution: cand.resolution,
+            achieved: Some(cand.achieved),
+        };
+        bind_section_body(target, entries)
     }
 }
+
+fn loft_subentities(
+    (doc, feat): (DocumentGuid, FeatureId),
+    (first, last, sources): ([u64; 2], [u64; 2], &[u64]),
+    shape: &Shape,
+    topo: LoftTopology,
+) -> Result<NamedPairs, String> {
+    let (faces, edges) = match topo {
+        LoftTopology::Solid { caps, wall } => {
+            loft_solid_faces_edges((doc, feat), (first, last, sources), shape, caps, wall)?
+        }
+        LoftTopology::Surface { trims, wall } => {
+            loft_surface_faces_edges((doc, feat), (first, last, sources), shape, trims, wall)?
+        }
+    };
+    let verts = incident_names(doc, feat, shape, ShapeEnum::Vertex, 3, &edges)?;
+    Ok(faces.into_iter().chain(edges).chain(verts).collect())
+}
+
+fn loft_solid_faces_edges(
+    (doc, feat): (DocumentGuid, FeatureId),
+    (first, last, sources): ([u64; 2], [u64; 2], &[u64]),
+    shape: &Shape,
+    [start, end]: [Shape; 2],
+    wall: Shape,
+) -> Result<(NamedPairs, NamedPairs), String> {
+    let faces = vec![
+        (loft_name(doc, feat, 1, "start", &first)?, start),
+        (loft_name(doc, feat, 1, "end", &last)?, end),
+        (loft_name(doc, feat, 1, "side", sources)?, wall),
+    ];
+    let edges = incident_names(doc, feat, shape, ShapeEnum::Edge, 2, &faces)?;
+    Ok((faces, edges))
+}
+
+fn loft_surface_faces_edges(
+    (doc, feat): (DocumentGuid, FeatureId),
+    (first, last, sources): ([u64; 2], [u64; 2], &[u64]),
+    shape: &Shape,
+    [start, end]: [Shape; 2],
+    wall: Shape,
+) -> Result<(NamedPairs, NamedPairs), String> {
+    let faces = vec![(loft_name(doc, feat, 1, "side", sources)?, wall)];
+    let trims = [
+        (loft_name(doc, feat, 2, "start", &first)?, start),
+        (loft_name(doc, feat, 2, "end", &last)?, end),
+    ];
+    let edges = name_open_shell_edges(shape, trims, &|k, r| loft_name(doc, feat, k, r, sources))?;
+    Ok((faces, edges))
+}
+
+fn loft_source_ids(
+    first: [u64; 2],
+    last: [u64; 2],
+    center_line: Option<SketchLoftCenterLine>,
+) -> Vec<u64> {
+    let mut sources = vec![first[0], first[1], last[0], last[1]];
+    if let Some(path) = center_line {
+        sources.extend([path.sketch.0, path.line.0]);
+    }
+    sources
+}
+
+fn loft_name(
+    document: DocumentGuid,
+    feature: FeatureId,
+    kind: u32,
+    role: &str,
+    ids: &[u64],
+) -> Result<Vec<u8>, String> {
+    SemanticReferenceName::new(document, feature.0, kind, "loft", role, ids)?.encode()
+}
+
+type NamedPairs = Vec<(Vec<u8>, Shape)>;

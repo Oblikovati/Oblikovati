@@ -16,17 +16,14 @@ impl BlendCandidate {
         if !self.allow_split || solids.len() <= 1 {
             return self
                 .name_topology(history, document, feature)
-                .map(|named| vec![named]);
+                .map(|n| vec![n]);
         }
         self.require_current_scope(history, document, feature)?;
         let names = self.result_names(document, feature)?;
-        let sorted = sort_split_solids(solids)?;
-        sorted
+        sort_split_solids(solids)?
             .into_iter()
             .enumerate()
-            .map(|(index, lump)| {
-                self.bind_boolean_lump(history, document, feature, index, lump, &names)
-            })
+            .map(|(i, lump)| self.bind_boolean_lump(history, document, feature, i, lump, &names))
             .collect()
     }
 
@@ -56,10 +53,21 @@ impl BlendCandidate {
     ) -> Result<BlendNamedTopology, String> {
         let body = encode_split_body_key(document, feature, index, &self.body_parent)?;
         let entries = partition_lump_entries(&solid, &body, &names.entries)?;
+        let (deleted, splits) = self.lump_history(&solid, &entries, &names.splits)?;
+        let (bindings, live) = self.verify_lump_bindings(history, document, entries)?;
+        Ok(self.build_lump_topology(body, (solid, props), (live, deleted, splits), bindings))
+    }
+
+    fn lump_history(
+        &self,
+        solid: &Shape,
+        entries: &[(Vec<u8>, Shape)],
+        all_splits: &SplitTopologyNames,
+    ) -> Result<(Vec<Vec<u8>>, SplitTopologyNames), String> {
         let live_keys: Vec<Vec<u8>> = entries.iter().map(|(k, _)| k.clone()).collect();
-        let lump_splits = filter_lump_splits(&names.splits, &live_keys);
+        let lump_splits = filter_lump_splits(all_splits, &live_keys);
         let deleted = history_index::deleted_inputs_for(
-            &solid,
+            solid,
             &self.history,
             &self.inherited_deleted,
             &live_keys,
@@ -67,8 +75,7 @@ impl BlendCandidate {
         )?;
         let mut splits = self.inherited_splits.clone();
         splits.extend(lump_splits);
-        let (bindings, live) = self.verify_lump_bindings(history, document, entries)?;
-        Ok(self.build_lump_topology(body, (solid, props), live, deleted, splits, bindings))
+        Ok((deleted, splits))
     }
 
     fn verify_lump_bindings(
@@ -91,29 +98,18 @@ impl BlendCandidate {
         &self,
         body: Vec<u8>,
         (solid, props): (Shape, crate::kernel::ReleaseProbeProperties),
-        live: Vec<Vec<u8>>,
-        deleted: Vec<Vec<u8>>,
-        splits: SplitTopologyNames,
+        (live, deleted, splits): (Vec<Vec<u8>>, Vec<Vec<u8>>, SplitTopologyNames),
         bindings: ExactReferenceBindings<Shape>,
     ) -> BlendNamedTopology {
+        let mut data = super::section_body::empty_blend_data(solid, body);
+        data.resolution = self.resolution;
+        data.achieved_tolerance = self.achieved_tolerance;
+        data.live = live;
+        data.deleted = deleted;
+        data.splits = splits;
+        data.cached_properties = Some(props);
         BlendNamedTopology {
-            data: std::sync::Arc::new(BlendNamedData {
-                resolution: self.resolution,
-                achieved_tolerance: self.achieved_tolerance,
-                live,
-                deleted,
-                splits,
-                active_body: body.clone(),
-                primary_body: body,
-                shape: solid,
-                thread_overlays: Vec::new(),
-                mark_overlays: Vec::new(),
-                finish_face_colors: BTreeMap::new(),
-                cached_properties: Some(props),
-                cached_face_volumes: None,
-                cached_body_properties: std::sync::Arc::new(std::sync::OnceLock::new()),
-                cached_topology_summary: std::sync::Arc::new(std::sync::OnceLock::new()),
-            }),
+            data: std::sync::Arc::new(data),
             bindings,
         }
     }

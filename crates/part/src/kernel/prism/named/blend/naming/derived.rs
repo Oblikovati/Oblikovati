@@ -96,19 +96,13 @@ impl BlendNamedTopology {
         shape: Shape,
         resolution: Option<PrismResolution>,
     ) -> Result<Self, String> {
-        let body = derived_body_key(document, feature, tag, ordinal)?;
-        Self::from_derived_with_bodies(DerivedNamingSpec {
+        let spec = new_derived_spec(
             history,
-            document,
-            feature,
-            tag,
-            ordinal,
-            primary_body: body.clone(),
-            active_body: body,
-            deleted: Vec::new(),
+            (document, feature, tag, ordinal),
             shape,
             resolution,
-        })
+        )?;
+        Self::from_derived_with_bodies(spec)
     }
 
     pub(crate) fn from_derived(
@@ -283,19 +277,8 @@ impl BlendNamedTopology {
         shape: Shape,
         resolution: Option<PrismResolution>,
     ) -> Result<Self, String> {
-        let body = derived_body_key(document, feature, tag, 1)?;
-        Self::from_tagged_shell_with_bodies(DerivedNamingSpec {
-            history,
-            document,
-            feature,
-            tag,
-            ordinal: 1,
-            primary_body: body.clone(),
-            active_body: body,
-            deleted: Vec::new(),
-            shape,
-            resolution,
-        })
+        let spec = new_derived_spec(history, (document, feature, tag, 1), shape, resolution)?;
+        Self::from_tagged_shell_with_bodies(spec)
     }
 
     pub(super) fn from_tagged_shell_with_bodies(
@@ -305,6 +288,27 @@ impl BlendNamedTopology {
         let edges = tag_derived_entities(&spec, spec.tag, ShapeEnum::Edge)?;
         Self::finalize_derived_with_edges(spec, faces, edges)
     }
+}
+
+fn new_derived_spec<'a>(
+    history: &'a DocumentEditHistory,
+    (document, feature, tag, ordinal): (DocumentGuid, FeatureId, &'a str, u64),
+    shape: Shape,
+    resolution: Option<PrismResolution>,
+) -> Result<DerivedNamingSpec<'a>, String> {
+    let body = derived_body_key(document, feature, tag, ordinal)?;
+    Ok(DerivedNamingSpec {
+        history,
+        document,
+        feature,
+        tag,
+        ordinal,
+        primary_body: body.clone(),
+        active_body: body,
+        deleted: Vec::new(),
+        shape,
+        resolution,
+    })
 }
 
 pub(super) fn derived_body_key(

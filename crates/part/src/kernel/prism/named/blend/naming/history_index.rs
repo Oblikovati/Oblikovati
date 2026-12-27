@@ -14,26 +14,39 @@ pub(super) struct HistoryIndex<'a> {
 
 impl<'a> HistoryIndex<'a> {
     pub(super) fn build(history: &'a [BlendHistoryRecord]) -> Result<Self, String> {
-        let mut index = Self {
+        let mut index = Self::empty(history);
+        for (record_idx, record) in history.iter().enumerate() {
+            index.index_record(record_idx, record)?;
+        }
+        Ok(index)
+    }
+
+    fn empty(history: &'a [BlendHistoryRecord]) -> Self {
+        Self {
             history,
             shapes: IndexedMapOfShape::default(),
             retained: Vec::new(),
             generated: Vec::new(),
             contributors: Vec::new(),
-        };
-        for (record_idx, record) in history.iter().enumerate() {
-            let source_kind = ReferenceEnvelope::decode(&record.name)
-                .map_err(|cause| cause.to_string())?
-                .kind;
-            index.insert_retained(&record.source, source_kind, record_idx);
-            for shape in &record.modified {
-                index.insert_retained(shape, source_kind, record_idx);
-            }
-            for shape in &record.generated {
-                index.insert_generated(shape, record_idx);
-            }
         }
-        Ok(index)
+    }
+
+    fn index_record(
+        &mut self,
+        record_idx: usize,
+        record: &BlendHistoryRecord,
+    ) -> Result<(), String> {
+        let source_kind = ReferenceEnvelope::decode(&record.name)
+            .map_err(|cause| cause.to_string())?
+            .kind;
+        self.insert_retained(&record.source, source_kind, record_idx);
+        for shape in &record.modified {
+            self.insert_retained(shape, source_kind, record_idx);
+        }
+        for shape in &record.generated {
+            self.insert_generated(shape, record_idx);
+        }
+        Ok(())
     }
 
     fn slot(&mut self, shape: &Shape) -> usize {
@@ -78,48 +91,26 @@ impl<'a> HistoryIndex<'a> {
         if raw == 0 {
             return Ok(None);
         }
-        let slot = raw - 1;
-        let mut retained: Vec<&BlendHistoryRecord> = self.retained[slot]
+        let (retained, generated) = self.slot_records(raw - 1, kind);
+        if generated.is_empty() && retained.len() > 1 {
+            if let Some(name) = resolve_multi_retained(&retained, kind, document, feature)? {
+                return Ok(Some(name));
+            }
+        }
+        resolve_direct_outcome(retained, generated, kind, document, feature)
+    }
+
+    fn slot_records(&self, slot: usize, kind: u32) -> (Vec<&BlendHistoryRecord>, Vec<Vec<u8>>) {
+        let retained = self.retained[slot]
             .iter()
-            .filter(|(source_kind, _)| *source_kind == kind)
+            .filter(|(sk, _)| *sk == kind)
             .map(|(_, idx)| &self.history[*idx])
             .collect();
-        let generated: Vec<Vec<u8>> = self.generated[slot]
+        let generated = self.generated[slot]
             .iter()
             .map(|idx| self.history[*idx].name.clone())
             .collect();
-        if generated.is_empty() && retained.len() > 1 {
-            let mut persistent = retained.iter().filter(|record| !record.transient);
-            if let (Some(target), None) = (persistent.next(), persistent.next()) {
-                return Ok(Some(target.name.clone()));
-            }
-            if retained.iter().all(|record| record.transient) {
-                let mut parents: Vec<Vec<u8>> =
-                    retained.iter().map(|record| record.name.clone()).collect();
-                parents.sort();
-                parents.dedup();
-                if parents.len() == 1 {
-                    return Ok(parents.pop());
-                }
-                return DerivedReferenceName::new(document, feature.0, kind, "merged", &parents)?
-                    .encode()
-                    .map(Some);
-            }
-        }
-        match (retained.len(), generated.is_empty()) {
-            (1, true) => Ok(retained.pop().map(|record| record.name.clone())),
-            (0, false) => {
-                DerivedReferenceName::new(document, feature.0, kind, "generated", &generated)?
-                    .encode()
-                    .map(Some)
-            }
-            (0, true) => Ok(None),
-            _ => Err(format!(
-                "blend result kind {kind}, retained {}, generated {}: expected one unambiguous history",
-                retained.len(),
-                generated.len()
-            )),
-        }
+        (retained, generated)
     }
 
     pub(super) fn contributing_names(&self, entity: &Shape, out: &mut BTreeSet<Vec<u8>>) {
@@ -200,29 +191,78 @@ pub(super) fn deleted_inputs_for(
     let mut deleted: BTreeSet<_> = inherited_deleted.iter().cloned().collect();
     let mut result_shapes: Option<ResultShapeSet> = None;
     for record in history {
-        if record.transient {
+        if record.transient || live.contains(&record.name) || splits.contains_key(&record.name) {
             continue;
         }
-        if live.contains(&record.name) || splits.contains_key(&record.name) {
-            continue;
-        }
-        if !record.deleted {
-            let present = match result_shapes.as_ref() {
-                Some(set) => set,
-                None => result_shapes.insert(ResultShapeSet::build(shape)?),
-            };
-            if present.contains_record(record) {
-                return Err(format!(
-                    "blend input {}: expected a preserved name, a split, or kernel deletion",
-                    super::super::diagnostics::format_shape_label(
-                        None,
-                        &record.name,
-                        &record.source
-                    )
-                ));
-            }
-        }
+        verify_input_deleted(shape, record, &mut result_shapes)?;
         deleted.insert(record.name.clone());
     }
     Ok(deleted.into_iter().collect())
+}
+
+fn verify_input_deleted(
+    shape: &Shape,
+    record: &BlendHistoryRecord,
+    result_shapes: &mut Option<ResultShapeSet>,
+) -> Result<(), String> {
+    if record.deleted {
+        return Ok(());
+    }
+    let present = match result_shapes.as_ref() {
+        Some(set) => set,
+        None => result_shapes.insert(ResultShapeSet::build(shape)?),
+    };
+    if present.contains_record(record) {
+        let lbl = super::super::diagnostics::format_shape_label(None, &record.name, &record.source);
+        return Err(format!(
+            "blend input {lbl}: expected a preserved name, a split, or kernel deletion"
+        ));
+    }
+    Ok(())
+}
+
+fn resolve_multi_retained(
+    retained: &[&BlendHistoryRecord],
+    kind: u32,
+    document: DocumentGuid,
+    feature: FeatureId,
+) -> Result<Option<Vec<u8>>, String> {
+    let mut persistent = retained.iter().filter(|r| !r.transient);
+    if let (Some(target), None) = (persistent.next(), persistent.next()) {
+        return Ok(Some(target.name.clone()));
+    }
+    if !retained.iter().all(|r| r.transient) {
+        return Ok(None);
+    }
+    let mut parents: Vec<Vec<u8>> = retained.iter().map(|r| r.name.clone()).collect();
+    parents.sort();
+    parents.dedup();
+    if parents.len() == 1 {
+        return Ok(parents.pop());
+    }
+    DerivedReferenceName::new(document, feature.0, kind, "merged", &parents)?
+        .encode()
+        .map(Some)
+}
+
+fn resolve_direct_outcome(
+    mut retained: Vec<&BlendHistoryRecord>,
+    generated: Vec<Vec<u8>>,
+    kind: u32,
+    document: DocumentGuid,
+    feature: FeatureId,
+) -> Result<Option<Vec<u8>>, String> {
+    match (retained.len(), generated.is_empty()) {
+        (1, true) => Ok(retained.pop().map(|r| r.name.clone())),
+        (0, false) => {
+            DerivedReferenceName::new(document, feature.0, kind, "generated", &generated)?
+                .encode()
+                .map(Some)
+        }
+        (0, true) => Ok(None),
+        (r, _) => Err(format!(
+            "blend result kind {kind}, retained {r}, generated {}: expected one unambiguous history",
+            generated.len()
+        )),
+    }
 }

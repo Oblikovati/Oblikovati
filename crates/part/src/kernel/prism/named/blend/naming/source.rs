@@ -13,21 +13,7 @@ impl BlendNamedTopology {
         history: &DocumentEditHistory,
         document: DocumentGuid,
     ) -> Result<NamedInputSources, String> {
-        let mut body_keys = Vec::new();
-        let mut entities = Vec::new();
-        for key in self.bindings.encoded_keys(history, document)? {
-            let kind = ReferenceEnvelope::decode(key)
-                .map_err(|cause| cause.to_string())?
-                .kind;
-            if kind == 4 {
-                body_keys.push(key.to_vec());
-                continue;
-            }
-            entities.push((
-                key.to_vec(),
-                self.bindings.bind(history, document, key, kind)?.clone(),
-            ));
-        }
+        let (body_keys, entities) = self.partition_source_keys(history, document)?;
         let first = body_keys
             .first()
             .ok_or("derived result: expected a named body")?;
@@ -37,5 +23,25 @@ impl BlendNamedTopology {
             entities,
             body_keys,
         })
+    }
+
+    fn partition_source_keys(
+        &self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+    ) -> Result<(Vec<Vec<u8>>, Vec<(Vec<u8>, Shape)>), String> {
+        let (mut body_keys, mut entities) = (Vec::new(), Vec::new());
+        for key in self.bindings.encoded_keys(history, document)? {
+            let kind = ReferenceEnvelope::decode(key)
+                .map_err(|c| c.to_string())?
+                .kind;
+            if kind == 4 {
+                body_keys.push(key.to_vec());
+            } else {
+                let shape = self.bindings.bind(history, document, key, kind)?.clone();
+                entities.push((key.to_vec(), shape));
+            }
+        }
+        Ok((body_keys, entities))
     }
 }

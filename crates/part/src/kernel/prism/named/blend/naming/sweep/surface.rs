@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Bind the trims of a single periodic profile independently of shell traversal order.
-use super::super::section_body::{bind_named_faces_and_edges_section_body, name_open_shell_edges};
+use super::super::section_body::{
+    SectionBodyTarget, bind_named_faces_and_edges_section_body, name_open_shell_edges,
+};
 use super::*;
 use crate::kernel::sweep::SurfaceSweepCandidate;
 
@@ -10,31 +12,42 @@ impl BlendNamedTopology {
         document: DocumentGuid,
         feature: FeatureId,
         sketches: [u64; 2],
-        candidate: SurfaceSweepCandidate,
+        cand: SurfaceSweepCandidate,
     ) -> Result<Self, String> {
-        let [(SweepFaceRole::Side { profile, path }, face)] = candidate.faces() else {
+        let [(SweepFaceRole::Side { profile, path }, face)] = cand.faces() else {
             return Err("named surface Sweep requires a single swept face".into());
         };
         let sources = [sketches[0], sketches[1], profile.0, path.0];
-        let name = |kind: u32, role: &str| {
-            SemanticReferenceName::new(document, feature.0, kind, "surface-sweep", role, &sources)?
-                .encode()
-        };
-        let faces = vec![(name(1, "side")?, face.clone())];
-        let trims = named_trims(candidate.trims(), &name)?;
-        let edges = name_open_shell_edges(candidate.shell(), trims, &name)?;
-        bind_named_faces_and_edges_section_body(
+        let (body, faces, edges) = surface_sweep_entries(document, feature, &sources, face, &cand)?;
+        let target = SectionBodyTarget {
             history,
             document,
             feature,
-            name(4, "body")?,
-            candidate.shell().clone(),
-            candidate.resolution,
-            Some(candidate.achieved_tolerance()),
-            faces,
-            edges,
-        )
+            body,
+            shape: cand.shell().clone(),
+            resolution: cand.resolution,
+            achieved: Some(cand.achieved_tolerance()),
+        };
+        bind_named_faces_and_edges_section_body(target, faces, edges)
     }
+}
+
+type SweepEntries = (Vec<u8>, Vec<(Vec<u8>, Shape)>, Vec<(Vec<u8>, Shape)>);
+
+fn surface_sweep_entries(
+    doc: DocumentGuid,
+    feat: FeatureId,
+    sources: &[u64; 4],
+    face: &Shape,
+    cand: &SurfaceSweepCandidate,
+) -> Result<SweepEntries, String> {
+    let name = |kind: u32, role: &str| {
+        SemanticReferenceName::new(doc, feat.0, kind, "surface-sweep", role, sources)?.encode()
+    };
+    let faces = vec![(name(1, "side")?, face.clone())];
+    let trims = named_trims(cand.trims(), &name)?;
+    let edges = name_open_shell_edges(cand.shell(), trims, &name)?;
+    Ok((name(4, "body")?, faces, edges))
 }
 
 fn named_trims(
