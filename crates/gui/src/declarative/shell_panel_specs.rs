@@ -13,32 +13,35 @@ pub(super) fn build_shell_panel_spec(kind: ShellPanelKind) -> PropertyPanelSpec 
 }
 
 fn sections_for_kind(kind: ShellPanelKind) -> Vec<PanelSection> {
+    use ShellPanelKind as K;
     match kind {
-        ShellPanelKind::HomeNewDocument => home_new_document_sections(),
-        ShellPanelKind::Projects => projects_sections(),
-        // The host puts the settings of the active document in the panel when it opens.
-        ShellPanelKind::DocumentSettings => {
-            super::document_settings_panel::document_settings_pages(&Default::default())
-        }
-        ShellPanelKind::ApplicationOptions => application_options_sections(),
-        // The host puts the current values in the panel when it opens.
-        ShellPanelKind::SketchOptions => super::sketch_options_panel::sketch_options_sections(
-            &oblikovati_command_core::SketchApplicationOptions::default(),
-            None,
-        ),
-        ShellPanelKind::RibbonCustomization => ribbon_customization_sections(),
-        ShellPanelKind::KeyboardMarkingMenu => keyboard_marking_menu_sections(),
-        ShellPanelKind::ThemeColorScheme => theme_color_scheme_sections(),
-        // The host puts the assets of the active part in the panel when it opens.
-        ShellPanelKind::MaterialAppearanceBrowser => {
-            super::asset_panel::asset_panel_sections(None, &Default::default(), "")
-        }
-        ShellPanelKind::ModelStateTable => model_state_table_sections(),
-        ShellPanelKind::CommandSearch => command_search_sections(),
-        ShellPanelKind::AttachPointCloud => attach_point_cloud_sections(),
-        ShellPanelKind::ImportBodies => import_sections(),
-        ShellPanelKind::WindowLayoutDocking => window_layout_docking_sections(),
+        K::HomeNewDocument => home_new_document_sections(),
+        K::Projects => projects_sections(),
+        K::DocumentSettings => document_settings_default_sections(),
+        K::ApplicationOptions => application_options_sections(),
+        K::SketchOptions => sketch_options_default_sections(),
+        K::RibbonCustomization => ribbon_customization_sections(),
+        K::KeyboardMarkingMenu => keyboard_marking_menu_sections(),
+        K::ThemeColorScheme => theme_color_scheme_sections(),
+        K::MaterialAppearanceBrowser => asset_panel_default_sections(),
+        K::ModelStateTable => model_state_table_sections(),
+        K::CommandSearch => command_search_sections(),
+        K::AttachPointCloud => attach_point_cloud_sections(),
+        K::ImportBodies => import_sections(),
+        K::WindowLayoutDocking => window_layout_docking_sections(),
     }
+}
+
+fn document_settings_default_sections() -> Vec<PanelSection> {
+    super::document_settings_panel::document_settings_pages(&Default::default())
+}
+
+fn sketch_options_default_sections() -> Vec<PanelSection> {
+    super::sketch_options_panel::sketch_options_sections(&Default::default(), None)
+}
+
+fn asset_panel_default_sections() -> Vec<PanelSection> {
+    super::asset_panel::asset_panel_sections(None, &Default::default(), "")
 }
 
 fn section(id: &str, title: &str, controls: Vec<PanelControlSpec>) -> PanelSection {

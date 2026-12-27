@@ -116,13 +116,14 @@ impl FrameStage<'_> {
         self.draw_owner_panels(front, &view.dimension_positions, &start.keys)?;
         let cancelled_pick = self.settle_actions();
         let dialogs = self.draw_dialogs();
-        let mut declarative_events = std::mem::take(&mut self.declarative_events);
-        declarative_events.extend(self.draw_surfaces(front, context));
+        let mut events = std::mem::take(&mut self.declarative_events);
+        events.extend(self.draw_surfaces(front, context));
         let docks_changed = self.dock_lifecycle.reconcile_native_tabs(self.ui)?;
+        let flags = (cancelled_pick, dialogs, docks_changed);
         Ok(build_drawn_frame(
             (earlier, shell, view),
-            (self.actions, declarative_events),
-            (cancelled_pick, dialogs, docks_changed),
+            (self.actions, events),
+            flags,
         ))
     }
 

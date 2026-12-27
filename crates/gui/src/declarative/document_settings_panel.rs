@@ -95,21 +95,15 @@ pub fn document_settings_pages(settings: &GuiDocumentSettings) -> Vec<PanelSecti
     let sketch = settings.sketch.as_ref().map(document_sketch_controls);
     let tolerance = settings.tolerances.as_ref().map(tolerance_controls);
     let recompute = toggle(RECOMPUTE, "Auto Recompute Downstream", settings.recompute);
+    let bill = or_note(None, "bill of materials");
+    let tol_controls = or_note(tolerance, "tolerance");
     vec![
         section("standard", "Standard", standard_controls(settings)),
         section("units", "Units", unit_controls(&settings.units)),
         section("sketch", "Sketch", or_note(sketch, "sketch")),
         section("modeling", "Modeling", vec![recompute]),
-        section(
-            "bill",
-            "Bill of Materials",
-            or_note(None, "bill of materials"),
-        ),
-        section(
-            "tolerance",
-            "Default Tolerance",
-            or_note(tolerance, "tolerance"),
-        ),
+        section("bill", "Bill of Materials", bill),
+        section("tolerance", "Default Tolerance", tol_controls),
     ]
 }
 

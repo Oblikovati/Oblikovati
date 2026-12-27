@@ -443,18 +443,13 @@ impl GuiFrameEngine {
         status: Option<&str>,
         ctx: &DeclarativeFrameContext<'_>,
         active_document: Option<(u64, DocumentType)>,
-        (open_documents, document_storage): (
+        (docs, storage): (
             Vec<DocumentInfo>,
             std::collections::BTreeMap<u64, crate::GuiDocumentStorage>,
         ),
     ) -> Result<GuiFrameOutput, String> {
-        let sketch_active = self.declarative.active_panels.sketch3d.is_some();
-        let commands = self.build_workspace_commands(
-            active_document,
-            open_documents,
-            document_storage,
-            sketch_active,
-        );
+        let sketch = self.declarative.active_panels.sketch3d.is_some();
+        let commands = self.build_workspace_commands(active_document, docs, storage, sketch);
         self.frame_with_declarative_commands(timing, events, status, ctx, commands)
     }
 }

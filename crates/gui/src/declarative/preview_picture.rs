@@ -47,21 +47,19 @@ pub(crate) fn draw_preview_cells(
     size: [f32; 2],
 ) {
     let [src_w, src_h] = image.extent;
-    if src_w == 0 || src_h == 0 || image.rgb.len() < (src_w as usize).saturating_mul(src_h as usize)
-    {
+    let pixels = (src_w as usize).saturating_mul(src_h as usize);
+    if src_w == 0 || src_h == 0 || image.rgb.len() < pixels {
         return;
     }
     let grid @ [cols, rows] = preview_draw_grid(src_w, src_h);
     let cell = (size[0] / cols as f32).min(size[1] / rows as f32);
     let list = ui.get_window_draw_list();
-    for row in 0..rows {
-        for col in 0..cols {
-            let pos = [origin[0] + col as f32 * cell, origin[1] + row as f32 * cell];
-            let rgba = sample_preview_rgba(image, col, row, grid);
-            list.add_rect(pos, [pos[0] + cell, pos[1] + cell], rgba)
-                .filled(true)
-                .build();
-        }
+    for (row, col) in (0..rows).flat_map(|r| (0..cols).map(move |c| (r, c))) {
+        let pos = [origin[0] + col as f32 * cell, origin[1] + row as f32 * cell];
+        let rgba = sample_preview_rgba(image, col, row, grid);
+        list.add_rect(pos, [pos[0] + cell, pos[1] + cell], rgba)
+            .filled(true)
+            .build();
     }
 }
 

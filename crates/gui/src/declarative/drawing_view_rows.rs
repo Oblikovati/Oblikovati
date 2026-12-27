@@ -147,11 +147,7 @@ impl DrawingViewRows<'_> {
         let right = self.ui.is_item_hovered() && self.ui.is_mouse_released(MouseButton::Right);
         if self.is_chosen() || right {
             browser.select_drawing_item(&item.view, &item.name);
-            self.act_on(item, actions, |drawing, view, item| Sheet::SelectItem {
-                drawing,
-                view,
-                item,
-            });
+            self.select_item(item, actions);
         }
         if right {
             self.ui.open_popup(menu);
@@ -159,6 +155,14 @@ impl DrawingViewRows<'_> {
         if self.is_double_clicked() && WITH_EDITOR.contains(&item.kind) {
             self.edit_item(item, actions);
         }
+    }
+
+    fn select_item(&self, item: &SheetItem, actions: &mut Actions) {
+        self.act_on(item, actions, |drawing, view, item| Sheet::SelectItem {
+            drawing,
+            view,
+            item,
+        });
     }
 
     fn act_on(
@@ -193,12 +197,16 @@ impl DrawingViewRows<'_> {
             self.crop_rows(item, actions);
         }
         if menu_item(self.ui, "Delete") {
-            self.act_on(item, actions, |d, v, i| Sheet::DeleteItem {
-                drawing: d,
-                view: v,
-                item: i,
-            });
+            self.delete_item(item, actions);
         }
+    }
+
+    fn delete_item(&self, item: &SheetItem, actions: &mut Actions) {
+        self.act_on(item, actions, |drawing, view, item| Sheet::DeleteItem {
+            drawing,
+            view,
+            item,
+        });
     }
 
     fn crop_rows(&self, item: &SheetItem, actions: &mut Actions) {

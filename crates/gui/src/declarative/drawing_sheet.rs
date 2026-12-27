@@ -244,17 +244,27 @@ impl SheetView {
         if under_pointer {
             self.navigate(ui, (area, scene.size_mm), moves_of(tool));
         }
+        let shown = self.shown_sheet(area, drawing, scene, tool);
+        shown.paint(ui, self.follow_drawn_box(ui, &shown));
+        if under_pointer {
+            self.report_pointer(ui, &shown, actions);
+        }
+    }
+
+    fn shown_sheet<'a>(
+        &self,
+        area: WorkspaceArea,
+        drawing: u64,
+        scene: &'a SheetScene,
+        tool: Option<&'a GuiSheetTool>,
+    ) -> ShownSheet<'a> {
         let placement = self.placement(area, scene.size_mm);
-        let shown = ShownSheet {
+        ShownSheet {
             drawing,
             scene,
             area,
             placement,
             tool,
-        };
-        shown.paint(ui, self.follow_drawn_box(ui, &shown));
-        if under_pointer {
-            self.report_pointer(ui, &shown, actions);
         }
     }
 
@@ -300,17 +310,21 @@ impl SheetView {
         let pointer = ui.io().mouse_pos;
         let moved = std::mem::replace(&mut self.pointer, pointer) != pointer;
         if moved && shown.tool.is_some_and(|tool| tool.follows_pointer) {
-            actions.push(GuiShellAction::PointAtSheet(
-                shown.drawing,
-                shown.placement.to_sheet(pointer),
-            ));
+            let pt = shown.placement.to_sheet(pointer);
+            actions.push(GuiShellAction::PointAtSheet(shown.drawing, pt));
         }
+        self.report_pointer_clicks(ui, shown, actions);
+    }
+
+    fn report_pointer_clicks(
+        &mut self,
+        ui: &Ui,
+        shown: &ShownSheet<'_>,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
         if shown.draws_box() {
-            actions.extend(
-                self.drawn_box
-                    .take(ui, shown.pick(ui))
-                    .map(GuiShellAction::PickSheet),
-            );
+            let pick = self.drawn_box.take(ui, shown.pick(ui));
+            actions.extend(pick.map(GuiShellAction::PickSheet));
         } else if shown.drag().is_none() && ui.is_mouse_clicked(MouseButton::Left) {
             actions.push(GuiShellAction::PickSheet(shown.pick_with_text(ui)));
         }

@@ -206,11 +206,12 @@ impl Sketch3DPanelInteraction {
             .or_default();
         push_capped_pick(slot, (point, entity.to_owned()), max_count);
         self.picks.push((point, entity.to_owned()));
+        let pick_count = self.picks.len();
         Some(Sketch3DViewportAction::Pick {
             kind,
             entity: entity.to_owned(),
             point,
-            pick_count: self.picks.len(),
+            pick_count,
         })
     }
 

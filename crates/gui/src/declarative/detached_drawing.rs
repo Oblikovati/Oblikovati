@@ -109,8 +109,8 @@ impl GuiDetachedDrawing {
         events: &[GuiInputEvent],
     ) -> Result<GuiDetachedDrawingFrame, String> {
         prepare(context, (window, scale), state, events);
-        let (size, mut actions, told) =
-            (context.io().display_size, Vec::new(), begin_frame_capture());
+        let (size, mut actions) = (context.io().display_size, Vec::new());
+        let told = begin_frame_capture();
         let properties = self.draw_ui(context, size, (state, row), &mut actions);
         let accessible_widgets = finish_frame_capture(told, [scale; 2]);
         let draws = context.render();
@@ -149,17 +149,14 @@ impl GuiDetachedDrawing {
             let _tab = ui.page_tab(&row.name);
             self.menu.popup(ui, state, row, actions);
         }
-        let area = WorkspaceArea {
-            left: 0.,
-            top: ui.cursor_screen_pos()[1],
-            right: size[0],
-            bottom: size[1],
-        };
+        let area = sheet_area(ui, size);
         let mut on_sheet = Vec::new();
         self.sheet_view
             .show(ui, (area, row.id), state, &mut on_sheet);
-        let clicked = ui.is_window_hovered() && ui.is_mouse_clicked(imgui::MouseButton::Left);
-        if clicked && state.document != Some(row.id) {
+        if ui.is_window_hovered()
+            && ui.is_mouse_clicked(imgui::MouseButton::Left)
+            && state.document != Some(row.id)
+        {
             on_sheet = vec![GuiShellAction::ActivateDocument(ActivateDocumentArgs {
                 id: row.id,
             })];
@@ -173,6 +170,15 @@ impl Drop for GuiDetachedDrawing {
         let _restore = RestorePrimaryContext::park();
         // imgui-rs 0.12 ends the current frame when any context drops.
         drop(self.context.take());
+    }
+}
+
+fn sheet_area(ui: &Ui, size: [f32; 2]) -> WorkspaceArea {
+    WorkspaceArea {
+        left: 0.,
+        top: ui.cursor_screen_pos()[1],
+        right: size[0],
+        bottom: size[1],
     }
 }
 

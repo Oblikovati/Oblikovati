@@ -48,16 +48,11 @@ impl DeclarativeCustomize {
         raw_chord: &str,
         events: &mut Vec<DeclarativeGuiEvent>,
     ) -> bool {
-        let trimmed = raw_chord.trim();
-        let chord = if trimmed.is_empty() {
-            None
-        } else {
-            match ShortcutChord::parse(trimmed) {
-                Ok(c) => Some(c),
-                Err(err) => {
-                    self.rebind_error = Some(err.to_string());
-                    return false;
-                }
+        let chord = match parse_optional_chord(raw_chord) {
+            Ok(chord) => chord,
+            Err(err) => {
+                self.rebind_error = Some(err);
+                return false;
             }
         };
         self.rebind_error = None;
@@ -145,6 +140,16 @@ impl DeclarativeCustomize {
         );
         (entered, draft.clone())
     }
+}
+
+fn parse_optional_chord(raw_chord: &str) -> Result<Option<ShortcutChord>, String> {
+    let trimmed = raw_chord.trim();
+    if trimmed.is_empty() {
+        return Ok(None);
+    }
+    ShortcutChord::parse(trimmed)
+        .map(Some)
+        .map_err(|err| err.to_string())
 }
 
 fn draw_qat_pin_button(
