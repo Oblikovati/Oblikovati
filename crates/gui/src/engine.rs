@@ -88,14 +88,8 @@ pub(crate) struct EngineFrameState {
     _test_context_lease: crate::context_lease::ContextLease,
 }
 
-impl Default for EngineFrameState {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
 impl EngineFrameState {
-    fn new() -> Self {
+    fn new(#[cfg(test)] _test_context_lease: crate::context_lease::ContextLease) -> Self {
         Self {
             selector_context_gesture: false,
             pending_extrusion_shortcut: false,
@@ -109,7 +103,7 @@ impl EngineFrameState {
             workspaces: Default::default(),
             modifiers_held: Default::default(),
             #[cfg(test)]
-            _test_context_lease: crate::context_lease::acquire(),
+            _test_context_lease,
         }
     }
 }
@@ -174,16 +168,23 @@ impl GuiFrameEngine {
     }
     /// Create the GUI owner on its UI thread without automatic file I/O; example: `GuiFrameEngine::new()?`.
     pub fn new() -> Result<Self, String> {
+        #[cfg(test)]
+        let lease = crate::context_lease::acquire();
         let mut context = create_owner_context()?;
         let atlas = configure_owner_context(&mut context)?;
         let resources = crate::GuiTextureResources::new(atlas.clone(), [])?;
         let icons = crate::icons::GuiIconCache::new(atlas.clone())?;
         let parameter_editor = crate::parameters::GuiParameterEditor::new()?;
-        let mut engine = Self::assemble((context, atlas, resources, icons, parameter_editor));
+        let frame_state = EngineFrameState::new(
+            #[cfg(test)]
+            lease,
+        );
+        let init = (context, atlas, resources, icons, parameter_editor);
+        let mut engine = Self::assemble(init, frame_state);
         dock_registration::register(&mut engine)?;
         Ok(engine)
     }
-    fn assemble(init: EngineInit) -> Self {
+    fn assemble(init: EngineInit, frame_state: EngineFrameState) -> Self {
         Self {
             context: init.0,
             atlas: init.1,
@@ -199,7 +200,7 @@ impl GuiFrameEngine {
             known_document_type: None,
             declarative: crate::declarative::EngineDeclarativeDocks::for_engine(),
             panels: Default::default(),
-            frame_state: Default::default(),
+            frame_state,
         }
     }
     /// Apply semantic chrome colours on the GUI thread; example: `engine.apply_theme(library.active())`.
