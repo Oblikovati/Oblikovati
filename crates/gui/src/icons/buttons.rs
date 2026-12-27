@@ -92,6 +92,27 @@ impl GuiRibbonIcons {
         }
         pressed
     }
+    pub(crate) fn navigation_toggle_button(
+        &self,
+        ui: &Ui,
+        label: &str,
+        glyph: IconGlyph,
+        size: [f32; 2],
+        checked: bool,
+    ) -> bool {
+        let pressed = self.cell_button(ui, label, glyph, size, false);
+        crate::accessibility::record_last_item_checked(
+            ui,
+            crate::GuiAccessibleRole::Button,
+            label,
+            true,
+            Some(checked),
+        );
+        if ui.is_item_hovered() {
+            ui.tip_text(label);
+        }
+        pressed
+    }
     pub(crate) fn layout_factor(&self) -> f32 {
         self.logical
             .iter()

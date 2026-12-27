@@ -86,10 +86,22 @@ impl NavigationBar {
         glyph: IconGlyph,
         mode: GuiNavigationMode,
     ) -> bool {
+        let is_active = is_mode_active(self.mode, mode);
         let active = ui.style_color(StyleColor::ButtonActive);
-        let _lit =
-            (self.mode == Some(mode)).then(|| ui.push_style_color(StyleColor::Button, active));
-        icons.navigation_button(ui, label, glyph, BUTTON)
+        let _lit = is_active.then(|| ui.push_style_color(StyleColor::Button, active));
+        icons.navigation_toggle_button(ui, label, glyph, BUTTON, is_active)
+    }
+}
+
+fn is_mode_active(current: Option<GuiNavigationMode>, button: GuiNavigationMode) -> bool {
+    match (current, button) {
+        (Some(cur), btn) if cur == btn => true,
+        (
+            Some(GuiNavigationMode::ZoomWindow | GuiNavigationMode::ZoomSelected),
+            GuiNavigationMode::Zoom,
+        ) => true,
+        (Some(GuiNavigationMode::ConstrainedOrbit), GuiNavigationMode::Orbit) => true,
+        _ => false,
     }
 }
 
