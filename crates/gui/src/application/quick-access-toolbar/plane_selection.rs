@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Choosing an origin plane to sketch on: Start 2D Sketch, or Extrude with nothing to extrude.
+#[path = "plane_draw.rs"]
+mod plane_draw;
 #[path = "plane_label.rs"]
 mod plane_label;
 use crate::application::document_creation::workspaces::WorkspaceArea;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::{MouseButton, MouseCursor, Ui};
+use plane_draw::draw_planes;
 use plane_label::PlaneLabel;
 
 /// Canonical RGB colors for the three origin axes (`X` = Red, `Y` = Green, `Z` = Blue).
@@ -129,30 +132,58 @@ impl PlaneSelection {
         if !self.active {
             return;
         }
-        let planes: Vec<PickerPlane> = state
-            .origin_planes
-            .iter()
-            .map(|plane| PickerPlane::projected(ui, plane, scale, area, state))
-            .collect();
+        let planes = project_planes(ui, state, scale, area);
         let (hovered, chosen) = plane_interaction_over_workspace(ui, &planes, area);
         if hovered.is_some() {
             ui.set_mouse_cursor(Some(MouseCursor::Hand));
         }
-        draw_planes(ui, &planes, hovered, scale, area, state);
+        draw_planes(ui, &planes, hovered, (scale, area), state);
+        self.finish_plane_choice(ui, state, scale, chosen, actions);
+    }
+
+    fn finish_plane_choice(
+        &mut self,
+        ui: &Ui,
+        state: &GuiCommandState,
+        scale: [f32; 2],
+        chosen: Option<PlaneClick>,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
         if ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
             self.active = false;
-            return;
-        }
-        if let Some((point, origin_plane)) = chosen {
+        } else if let Some((point, origin_plane)) = chosen {
+            let pixel = [(point[0] * scale[0]) as i32, (point[1] * scale[1]) as i32];
+            let document = state.document.unwrap();
             actions.push(GuiShellAction::StartSketchAt {
-                document: state.document.unwrap(),
-                pixel: [(point[0] * scale[0]) as i32, (point[1] * scale[1]) as i32],
+                document,
+                pixel,
                 origin_plane,
             });
         }
     }
 }
+
+fn project_planes(
+    ui: &Ui,
+    state: &GuiCommandState,
+    scale: [f32; 2],
+    area: WorkspaceArea,
+) -> Vec<PickerPlane> {
+    state
+        .origin_planes
+        .iter()
+        .map(|p| PickerPlane::projected(ui, p, scale, area, state))
+        .collect()
+}
 type PlaneClick = ([f32; 2], Option<GuiOriginPlaneKind>);
+
+const PLANE_WINDOW_FLAGS: imgui::WindowFlags = imgui::WindowFlags::from_bits_truncate(
+    imgui::WindowFlags::NO_DECORATION.bits()
+        | imgui::WindowFlags::NO_BACKGROUND.bits()
+        | imgui::WindowFlags::NO_MOVE.bits()
+        | imgui::WindowFlags::NO_SAVED_SETTINGS.bits()
+        | imgui::WindowFlags::NO_BRING_TO_FRONT_ON_FOCUS.bits(),
+);
 
 /// A clear window over the document area owns hover and clicks so the view never reads them.
 fn plane_interaction_over_workspace(
@@ -160,37 +191,33 @@ fn plane_interaction_over_workspace(
     planes: &[PickerPlane],
     area: WorkspaceArea,
 ) -> (Option<GuiOriginPlaneKind>, Option<PlaneClick>) {
-    crate::widget_abi::window_geometry(
-        ui,
-        [area.left, area.top],
-        [area.right - area.left, area.bottom - area.top],
-        imgui::Condition::Always,
-    );
+    let size = [area.right - area.left, area.bottom - area.top];
+    crate::widget_abi::window_geometry(ui, [area.left, area.top], size, imgui::Condition::Always);
     ui.window("##plane-selection")
-        .flags(
-            imgui::WindowFlags::NO_DECORATION
-                | imgui::WindowFlags::NO_BACKGROUND
-                | imgui::WindowFlags::NO_MOVE
-                | imgui::WindowFlags::NO_SAVED_SETTINGS
-                | imgui::WindowFlags::NO_BRING_TO_FRONT_ON_FOCUS,
-        )
-        .build(|| {
-            if !ui.is_window_hovered() {
-                return (None, None);
-            }
-            let pointer = ui.io().mouse_pos;
-            let hovered = chosen_plane(planes, pointer);
-            let clicked = ui
-                .is_mouse_clicked(MouseButton::Left)
-                .then_some((pointer, hovered));
-            (hovered, clicked)
-        })
+        .flags(PLANE_WINDOW_FLAGS)
+        .build(|| plane_window_hit(ui, planes))
         .unwrap_or((None, None))
 }
-struct PickerPlane {
-    corners: [[f32; 2]; 4],
-    kind: GuiOriginPlaneKind,
-    label: Option<PlaneLabel>,
+
+fn plane_window_hit(
+    ui: &Ui,
+    planes: &[PickerPlane],
+) -> (Option<GuiOriginPlaneKind>, Option<PlaneClick>) {
+    if !ui.is_window_hovered() {
+        return (None, None);
+    }
+    let ptr = ui.io().mouse_pos;
+    let hovered = chosen_plane(planes, ptr);
+    let clicked = ui
+        .is_mouse_clicked(MouseButton::Left)
+        .then_some((ptr, hovered));
+    (hovered, clicked)
+}
+
+pub(super) struct PickerPlane {
+    pub(super) corners: [[f32; 2]; 4],
+    pub(super) kind: GuiOriginPlaneKind,
+    pub(super) label: Option<PlaneLabel>,
 }
 
 impl PickerPlane {
@@ -203,14 +230,10 @@ impl PickerPlane {
     ) -> Self {
         let corners = plane
             .picker_corners
-            .map(|corner| [corner[0] as f32 / scale[0], corner[1] as f32 / scale[1]]);
-        let facing = state.view_axes.map_or(1., |axes| match plane.kind {
-            GuiOriginPlaneKind::Xy => axes.toward[2],
-            GuiOriginPlaneKind::Xz => axes.toward[1],
-            GuiOriginPlaneKind::Yz => axes.toward[0],
-        });
-        let [width, height] = ui.calc_text_size(plane.kind.label());
-        let label = PlaneLabel::place(corners, [width + 8., height + 4.], facing, area);
+            .map(|c| [c[0] as f32 / scale[0], c[1] as f32 / scale[1]]);
+        let facing = plane_facing(plane.kind, state.view_axes);
+        let [w, h] = ui.calc_text_size(plane.kind.label());
+        let label = PlaneLabel::place(corners, [w + 8., h + 4.], facing, area);
         Self {
             corners,
             kind: plane.kind,
@@ -219,195 +242,12 @@ impl PickerPlane {
     }
 }
 
-fn draw_planes(
-    ui: &Ui,
-    planes: &[PickerPlane],
-    hovered: Option<GuiOriginPlaneKind>,
-    scale: [f32; 2],
-    workspace: WorkspaceArea,
-    state: &GuiCommandState,
-) {
-    // The background list clips at the viewport perimeter and also runs beneath the HUD.
-    let draw = ui.get_background_draw_list();
-    let surface = ui.style_color(imgui::StyleColor::WindowBg);
-    let light = surface[0] > 0.5;
-    let backdrop = reference_backdrop(state, surface);
-    let source = [
-        (workspace.left + workspace.right) / 2.,
-        (workspace.top + workspace.bottom) / 2.,
-    ];
-    let logical = |pixel: [i32; 2]| [pixel[0] as f32 / scale[0], pixel[1] as f32 / scale[1]];
-    draw.with_clip_rect(
-        [workspace.left, workspace.top],
-        [workspace.right, workspace.bottom],
-        || {
-            // Draw non-hovered planes first, then the hovered plane on top so its highlight pops.
-            for pass_hovered in [false, true] {
-                for plane in planes {
-                    let is_hovered = hovered == Some(plane.kind);
-                    if is_hovered != pass_hovered {
-                        continue;
-                    }
-                    let [fill, edge] =
-                        plane_style(plane.kind, light, is_hovered, hovered.is_some(), backdrop);
-                    let thickness = if is_hovered { 3.0 } else { 1.5 };
-                    draw_quad(&draw, plane.corners, fill, edge, thickness);
-                }
-            }
-            for axis in &state.origin_axes {
-                if let Some([r, g, b]) = origin_axis_rgb(axis.label) {
-                    draw.add_line(
-                        logical(axis.ends[0]),
-                        logical(axis.ends[1]),
-                        [r, g, b, 0.90],
-                    )
-                    .thickness(1.75)
-                    .build();
-                }
-            }
-            for plane in planes {
-                if let Some(label) = &plane.label {
-                    let is_hovered = hovered == Some(plane.kind);
-                    let border = is_hovered.then(|| {
-                        let [r, g, b] = plane.kind.tint_rgb();
-                        [r, g, b, 1.0]
-                    });
-                    draw_label(ui, &draw, source, plane.kind.label(), label, border);
-                }
-            }
-        },
-    );
-}
-
-fn reference_backdrop(state: &GuiCommandState, [r, g, b, _]: [f32; 4]) -> [f32; 3] {
-    use oblikovati_viewport::ViewportBackground;
-    match state
-        .color_scheme
-        .as_ref()
-        .map(|scheme| scheme.background())
-    {
-        Some(ViewportBackground::Solid(rgb)) => rgb.map(|channel| f32::from(channel) / 255.),
-        Some(ViewportBackground::VerticalGradient { top, bottom }) => {
-            std::array::from_fn(|axis| (f32::from(top[axis]) + f32::from(bottom[axis])) / 510.)
-        }
-        None => [r, g, b],
-    }
-}
-
-fn display_fill_alpha([r, g, b, opacity]: [f32; 4], backdrop: [f32; 3]) -> f32 {
-    use crate::color_scheme_state::linear_channel;
-    // The design opacity is authored in display RGB. Calibrate its dominant
-    // channel against the backdrop before the renderer blends in linear light.
-    let Some((base, ink)) = backdrop
-        .into_iter()
-        .zip([r, g, b])
-        .max_by(|(a, b), (c, d)| (b - a).abs().total_cmp(&(d - c).abs()))
-    else {
-        return opacity;
-    };
-    let range = linear_channel(ink) - linear_channel(base);
-    if range.abs() < f32::EPSILON {
-        return opacity;
-    }
-    let display_mix = base + (ink - base) * opacity;
-    ((linear_channel(display_mix) - linear_channel(base)) / range).clamp(0., 1.)
-}
-
-fn draw_label(
-    ui: &Ui,
-    draw: &imgui::DrawListMut<'_>,
-    source: [f32; 2],
-    text: &str,
-    label: &PlaneLabel,
-    highlight_border: Option<[f32; 4]>,
-) {
-    let mut backing = ui.style_color(imgui::StyleColor::PopupBg);
-    let opacity = if highlight_border.is_some() {
-        1.0
-    } else {
-        label.opacity
-    };
-    backing[3] = opacity;
-    let footprint = label.footprint();
-    draw.add_polyline(footprint.to_vec(), backing)
-        .filled(true)
-        .build();
-    if let Some(border) = highlight_border {
-        draw.add_polyline(
-            [
-                footprint[0],
-                footprint[1],
-                footprint[2],
-                footprint[3],
-                footprint[0],
-            ]
-            .to_vec(),
-            border,
-        )
-        .thickness(1.5)
-        .build();
-    }
-    let mut ink = ui.style_color(imgui::StyleColor::Text);
-    ink[3] *= opacity;
-    crate::widget_abi::projected_background_text(ui, draw, source, ink, text, |point| {
-        label.point(point)
-    });
-}
-
-fn plane_style(
-    kind: GuiOriginPlaneKind,
-    light: bool,
-    is_hovered: bool,
-    any_hovered: bool,
-    backdrop: [f32; 3],
-) -> [[f32; 4]; 2] {
-    let [r, g, b] = kind.tint_rgb();
-    let base_opacity = if is_hovered {
-        if light { 0.30 } else { 0.34 }
-    } else if any_hovered {
-        if light { 0.08 } else { 0.10 }
-    } else if light {
-        0.12
-    } else {
-        0.14
-    };
-    let fill_alpha = display_fill_alpha([r, g, b, base_opacity], backdrop);
-    let fill = [r, g, b, fill_alpha];
-    let edge = if is_hovered {
-        [
-            r + (1. - r) * 0.35,
-            g + (1. - g) * 0.35,
-            b + (1. - b) * 0.35,
-            1.0,
-        ]
-    } else if any_hovered {
-        [r, g, b, 0.55]
-    } else {
-        [r, g, b, 0.92]
-    };
-    [fill, edge]
-}
-
-fn draw_quad(
-    draw: &imgui::DrawListMut<'_>,
-    mut corners: [[f32; 2]; 4],
-    fill: [f32; 4],
-    edge: [f32; 4],
-    thickness: f32,
-) {
-    // The antialias fringe assumes clockwise winding in screen coordinates.
-    if signed_edge(corners[0], corners[1], corners[2]) < 0. {
-        corners.reverse();
-    }
-    draw.add_polyline(corners.to_vec(), fill)
-        .filled(true)
-        .build();
-    draw.add_polyline(
-        [corners[0], corners[1], corners[2], corners[3], corners[0]].to_vec(),
-        edge,
-    )
-    .thickness(thickness)
-    .build();
+fn plane_facing(kind: GuiOriginPlaneKind, axes: Option<crate::GuiViewAxes>) -> f32 {
+    axes.map_or(1., |a| match kind {
+        GuiOriginPlaneKind::Xy => a.toward[2],
+        GuiOriginPlaneKind::Xz => a.toward[1],
+        GuiOriginPlaneKind::Yz => a.toward[0],
+    })
 }
 /// Prefer the rendered label among overlaps, then pick the most face-on surface.
 fn chosen_plane(planes: &[PickerPlane], pointer: [f32; 2]) -> Option<GuiOriginPlaneKind> {
