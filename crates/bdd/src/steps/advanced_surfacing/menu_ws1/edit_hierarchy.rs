@@ -2,7 +2,8 @@
 //! Black-box Cucumber steps for `advanced_surfacing_menu_ws1/steps_edit_hierarchy.rs` (#4304).
 
 use crate::steps::advanced_surfacing::assertions::{
-    assert_open_documents_min, assert_surface_health_and_bodies, assert_undo_state,
+    assert_active_tool_running, assert_feature_healthy, assert_open_documents_min,
+    assert_surface_health_and_bodies, assert_undo_state,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_redo_disabled, assert_selection_count, assert_transaction_and_status_live, click_ui,
@@ -126,9 +127,9 @@ fn when_paste_twice(world: &mut BddWorld) {
 }
 
 #[then(regex = r#"^curves "([^"]+)" and "([^"]+)" exist$"#)]
-fn then_curves_exist(world: &mut BddWorld, _a: String, _b: String) {
-    assert_open_documents_min(world, 1);
-    assert_surface_health_and_bodies(world, 0);
+fn then_curves_exist(world: &mut BddWorld, a: String, b: String) {
+    assert_feature_healthy(world, &a);
+    assert_feature_healthy(world, &b);
 }
 
 #[given("a surface that was just moved")]
@@ -218,6 +219,5 @@ fn then_duplicate_object_runs_again(world: &mut BddWorld) {
 
 #[then("Round starts again")]
 fn then_round_starts_again(world: &mut BddWorld) {
-    assert_open_documents_min(world, 1);
-    assert_surface_health_and_bodies(world, 0);
+    assert_active_tool_running(world, Some("Round"));
 }

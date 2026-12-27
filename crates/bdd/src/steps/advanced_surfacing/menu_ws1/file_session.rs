@@ -163,6 +163,5 @@ fn given_view_no_markup_strokes(world: &mut BddWorld) {
 
 #[then("I am told there is nothing to export")]
 fn then_told_nothing_to_export(world: &mut BddWorld) {
-    assert_open_documents_min(world, 1);
-    assert_camera_pose_valid(world);
+    expect::text_shown(world, &["nothing to export"]);
 }

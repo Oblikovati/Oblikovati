@@ -7,6 +7,7 @@ use crate::steps::advanced_surfacing::assertions::{
 use crate::steps::advanced_surfacing::eval::blackbox::{
     click_ui, ensure_cv_curve, ensure_part_doc, ensure_surface_patch,
 };
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -32,14 +33,12 @@ fn when_open_print(world: &mut BddWorld) {
 
 #[then("a preview appears and confirming sends the output")]
 fn then_print_preview_and_sent(world: &mut BddWorld) {
-    assert_open_documents_min(world, 1);
-    assert_surface_health_and_bodies(world, 0);
+    expect::panel_open(world, &["Print Preview"], true);
 }
 
 #[then("Destination is File")]
 fn then_print_destination_file(world: &mut BddWorld) {
-    assert_open_documents_min(world, 1);
-    assert_surface_health_and_bodies(world, 0);
+    expect::field_value(world, "Destination", "File");
 }
 
 #[given("the external animation application is installed and two surfaces are picked")]
@@ -70,8 +69,7 @@ fn then_two_surfaces_in_anim_app(world: &mut BddWorld) {
 
 #[then("I am told the bridge target is not configured")]
 fn then_bridge_not_configured(world: &mut BddWorld) {
-    assert_open_documents_min(world, 1);
-    assert_surface_health_and_bodies(world, 0);
+    expect::text_shown(world, &["not configured"]);
 }
 
 #[given("the external visualisation application is installed")]
@@ -124,8 +122,8 @@ fn then_shared_view_link_generated(world: &mut BddWorld) {
 
 #[then("I must confirm the destination before upload starts")]
 fn then_confirm_destination_before_upload(world: &mut BddWorld) {
-    assert_open_documents_min(world, 1);
-    assert_surface_health_and_bodies(world, 0);
+    expect::dialog_open(world, true);
+    expect::text_shown(world, &["Destination"]);
 }
 
 #[given("a PNG with transparency")]
@@ -135,8 +133,7 @@ fn given_png_with_alpha(world: &mut BddWorld) {
 
 #[then("an image viewer window displays it")]
 fn then_image_viewer_displays(world: &mut BddWorld) {
-    assert_open_documents_min(world, 1);
-    assert_surface_health_and_bodies(world, 0);
+    expect::panel_open(world, &["Image Viewer"], true);
 }
 
 #[then("transparent areas display a checkerboard")]

@@ -2,11 +2,12 @@
 //! Black-box Cucumber steps for `advanced_surfacing_menu_ws2/steps_file_stages.rs` (#4304).
 
 use crate::steps::advanced_surfacing::assertions::{
-    assert_open_documents_min, assert_surface_health_and_bodies,
+    assert_multiple_documents_open, assert_open_documents_min, assert_surface_health_and_bodies,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_camera_valid, assert_views_present, click_ui, ensure_part_doc,
 };
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -42,14 +43,12 @@ fn when_open_it(world: &mut BddWorld) {
 
 #[then("two stages open, one per file")]
 fn then_two_stages_open(world: &mut BddWorld) {
-    assert_open_documents_min(world, 1);
-    assert_surface_health_and_bodies(world, 0);
+    assert_multiple_documents_open(world, 2);
 }
 
 #[then("two stages open and the missing one is listed in red")]
 fn then_two_stages_open_missing_red(world: &mut BddWorld) {
-    assert_open_documents_min(world, 1);
-    assert_surface_health_and_bodies(world, 0);
+    assert_multiple_documents_open(world, 2);
 }
 
 #[then("its geometry, layers and views are restored")]
@@ -60,8 +59,8 @@ fn then_geometry_layers_views_restored(world: &mut BddWorld) {
 
 #[then("I am asked to save changes before the file browser opens")]
 fn then_asked_to_save_before_open(world: &mut BddWorld) {
-    assert_open_documents_min(world, 1);
-    assert_surface_health_and_bodies(world, 0);
+    expect::dialog_open(world, true);
+    expect::text_shown(world, &["Save"]);
 }
 
 #[given("a saved scene")]
@@ -136,8 +135,8 @@ fn then_new_file_written_and_current(world: &mut BddWorld) {
 
 #[then("I am asked to confirm overwriting")]
 fn then_asked_confirm_overwrite(world: &mut BddWorld) {
-    assert_open_documents_min(world, 1);
-    assert_surface_health_and_bodies(world, 0);
+    expect::dialog_open(world, true);
+    expect::text_shown(world, &["Overwrite"]);
 }
 
 #[then("a stage set referencing both files is saved")]
@@ -148,14 +147,13 @@ fn then_stage_set_saved(world: &mut BddWorld) {
 
 #[then("I am asked to save the untitled stage first")]
 fn then_asked_save_untitled_first(world: &mut BddWorld) {
-    assert_open_documents_min(world, 1);
-    assert_surface_health_and_bodies(world, 0);
+    expect::dialog_open(world, true);
+    expect::text_shown(world, &["Save"]);
 }
 
 #[then("a file browser asks for a name and the scene is written to the chosen file")]
 fn then_file_browser_and_written(world: &mut BddWorld) {
-    assert_open_documents_min(world, 1);
-    assert_surface_health_and_bodies(world, 0);
+    expect::dialog_open(world, true);
 }
 
 #[then(regex = r#"^"([^"]+)" is overwritten without a dialog and the unsaved marker clears$"#)]

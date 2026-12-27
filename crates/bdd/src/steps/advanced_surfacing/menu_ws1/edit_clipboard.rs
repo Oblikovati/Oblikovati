@@ -8,6 +8,7 @@ use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_live_symmetry, assert_selection_count, click_ui, ensure_cv_curve, ensure_part_doc,
     ensure_surface_patch, set_live_symmetry,
 };
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -34,8 +35,7 @@ fn when_open_edit_menu(world: &mut BddWorld) {
 
 #[then("Copy is disabled and the clipboard still holds the curve")]
 fn then_copy_disabled_clipboard_kept(world: &mut BddWorld) {
-    assert_open_documents_min(world, 1);
-    assert_surface_health_and_bodies(world, 0);
+    expect::widget_enabled(world, &["Copy"], false);
 }
 
 #[given("three picked surfaces")]
@@ -63,8 +63,7 @@ fn given_set_named_exists(world: &mut BddWorld, name: String) {
 
 #[then("the name is refused and the prompt asks again")]
 fn then_name_refused_prompt_asks_again(world: &mut BddWorld) {
-    assert_open_documents_min(world, 1);
-    assert_surface_health_and_bodies(world, 0);
+    expect::dialog_open(world, true);
 }
 
 #[when("I cut it")]
