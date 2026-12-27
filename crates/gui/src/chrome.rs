@@ -12,17 +12,23 @@ pub(crate) const APPLICATION_BAR_TRAILING_RESERVED: f32 = 150.;
 pub(crate) fn application_bar_height(icons: &crate::icons::GuiRibbonIcons) -> f32 {
     APPLICATION_BAR_HEIGHT.max(icons.cell([24., 24.])[1] + 8.)
 }
+#[path = "chrome/band_rows.rs"]
+mod band_rows;
 #[path = "chrome/document_title.rs"]
 mod document_title;
+#[path = "chrome/key_tips_apply.rs"]
+mod key_tips_apply;
 #[path = "chrome/model_click.rs"]
 mod model_click;
 #[path = "chrome/side.rs"]
 mod side;
 #[path = "chrome/tab_click.rs"]
 mod tab_click;
-use model_click::process_ribbon_key_tips;
 #[path = "chrome/tab_overflow.rs"]
 mod tab_overflow;
+use band_rows::ribbon_contents;
+use key_tips_apply::apply_key_tip;
+use model_click::process_ribbon_key_tips;
 use side::{reserve_ribbon_margins, side_ribbon};
 use tab_overflow::tab_row_height;
 pub(crate) struct RibbonDrawOwners<'a> {
@@ -48,103 +54,193 @@ pub(crate) fn ribbon_band(
     actions: &mut Vec<GuiShellAction>,
 ) -> f32 {
     owners.ribbon.display.appearance = owners.ribbon.customization.appearance();
-    let width = request.extent[0] as f32 / request.layout_scale()[0];
-    let home_document = request.commands.document.filter(|_| owners.home_active);
-    let home_commands = home_document.map(|_| GuiCommandState {
-        ui_scale: request.commands.ui_scale,
-        transaction_open: request.commands.transaction_open,
+    let home_doc = request.commands.document.filter(|_| owners.home_active);
+    let home_cmds = home_doc.map(|_| home_ribbon_commands(&request.commands));
+    let commands = home_cmds.as_ref().unwrap_or(&request.commands);
+    let mut frame = owners.ribbon.prepare_workspace(commands, home_doc);
+    let height = compute_band_height(ui, &owners);
+    let open = run_key_tips(
+        ui,
+        request,
+        commands,
+        &mut owners,
+        (&mut frame, height),
+        actions,
+    );
+    finish_ribbon_band(
+        ui,
+        request,
+        commands,
+        &mut owners,
+        &frame,
+        (height, open),
+        actions,
+    )
+}
+
+fn finish_ribbon_band(
+    ui: &Ui,
+    request: &GuiFrameRequest,
+    commands: &GuiCommandState,
+    owners: &mut RibbonDrawOwners<'_>,
+    frame: &RibbonFrame,
+    (height, open_menu): (f32, bool),
+    actions: &mut Vec<GuiShellAction>,
+) -> f32 {
+    let [width, total_h] = logical_extent(request);
+    draw_band_window(
+        ui,
+        request,
+        commands,
+        owners,
+        frame,
+        (width, height, open_menu),
+        actions,
+    );
+    side_ribbon(
+        ui,
+        request,
+        owners,
+        frame,
+        [width, total_h, height],
+        actions,
+    );
+    reserve_ribbon_margins(owners, width);
+    finish_below_ribbon(ui, request, owners, (width, height), actions)
+}
+
+fn home_ribbon_commands(commands: &GuiCommandState) -> GuiCommandState {
+    GuiCommandState {
+        ui_scale: commands.ui_scale,
+        transaction_open: commands.transaction_open,
         ..Default::default()
-    });
-    let commands = home_commands.as_ref().unwrap_or(&request.commands);
-    let height_total = request.extent[1] as f32 / request.layout_scale()[1];
-    let mut frame = owners.ribbon.prepare_workspace(commands, home_document);
-    let placement = owners.ribbon.display.placement;
+    }
+}
+
+fn logical_extent(request: &GuiFrameRequest) -> [f32; 2] {
+    let scale = request.layout_scale();
+    [
+        request.extent[0] as f32 / scale[0],
+        request.extent[1] as f32 / scale[1],
+    ]
+}
+
+fn compute_band_height(ui: &Ui, owners: &RibbonDrawOwners<'_>) -> f32 {
+    let display = &owners.ribbon.display;
     // A moved ribbon leaves only the menu, quick access and status in the top band.
-    let bar_height = application_bar_height(owners.icons);
-    let tabs_height = tab_row_height(ui);
-    let mode = if placement == RibbonPlacement::Top {
-        owners.ribbon.display.mode
+    let bar_h = application_bar_height(owners.icons);
+    let tabs_h = tab_row_height(ui);
+    let mode = if display.placement == RibbonPlacement::Top {
+        display.mode
     } else {
         RibbonDisplay::Tabs
     };
-    let height = if mode == RibbonDisplay::Full {
-        bar_height
-            + 1.
-            + tabs_height
-            + owners.ribbon.display.appearance.full_row_height() * owners.icons.layout_factor()
+    if mode == RibbonDisplay::Full {
+        bar_h + 1. + tabs_h + display.appearance.full_row_height() * owners.icons.layout_factor()
     } else {
-        bar_height - APPLICATION_BAR_HEIGHT + tabs_height - 24. + mode.band_height()
-    };
+        bar_h - APPLICATION_BAR_HEIGHT + tabs_h - 24. + mode.band_height()
+    }
+}
+
+fn run_key_tips(
+    ui: &Ui,
+    request: &GuiFrameRequest,
+    commands: &GuiCommandState,
+    owners: &mut RibbonDrawOwners<'_>,
+    (frame, height): (&mut RibbonFrame, f32),
+    actions: &mut Vec<GuiShellAction>,
+) -> bool {
     owners.ribbon.display.temporary_escape_consumed = false;
+    let (blocked, grouped) = key_tip_flags(ui, &owners.ribbon.display);
+    owners
+        .ribbon
+        .tips
+        .set_tools_face_mode(tools_face_mode(owners, request));
+    let action = process_ribbon_key_tips(ui, request, owners, frame, blocked, grouped, height);
+    apply_key_tip(action, owners, commands, frame, actions)
+}
+
+fn key_tip_flags(
+    ui: &Ui,
+    d: &crate::application::ribbon_display::RibbonDisplayState,
+) -> (bool, bool) {
     let blocked = ui.io().want_text_input
         || ui.io().key_ctrl
         || ui.io().key_super
         || crate::widget_abi::any_popup_open(ui);
-    let grouped = owners.ribbon.display.placement != RibbonPlacement::Top
+    let grouped = d.placement != RibbonPlacement::Top
         || matches!(
-            owners.ribbon.display.mode,
+            d.mode,
             RibbonDisplay::PanelButtons | RibbonDisplay::PanelTitles
         );
-    owners.ribbon.tips.set_tools_face_mode(
-        owners.ribbon.active == crate::ribbon::RibbonTab::Tools
-            && owners.ribbon.display.mode == RibbonDisplay::Full
-            && owners.ribbon.display.placement == RibbonPlacement::Top
-            && !owners.home_active
-            && !owners.ribbon.display.hidden_panels.contains(&(
-                crate::ribbon::RibbonTab::Tools,
-                crate::ribbon_panels::RibbonPanel::ToolOptions,
-            ))
-            && request.commands.selected_face_count == 1,
+    (blocked, grouped)
+}
+
+fn tools_face_mode(owners: &RibbonDrawOwners<'_>, request: &GuiFrameRequest) -> bool {
+    let r = &owners.ribbon;
+    let tool_opts = (
+        crate::ribbon::RibbonTab::Tools,
+        crate::ribbon_panels::RibbonPanel::ToolOptions,
     );
-    let action =
-        process_ribbon_key_tips(ui, request, &mut owners, &frame, blocked, grouped, height);
-    let open_menu = apply_key_tip(action, &mut owners, commands, &mut frame, actions);
+    r.active == crate::ribbon::RibbonTab::Tools
+        && r.display.mode == RibbonDisplay::Full
+        && r.display.placement == RibbonPlacement::Top
+        && !owners.home_active
+        && !r.display.hidden_panels.contains(&tool_opts)
+        && request.commands.selected_face_count == 1
+}
+
+fn draw_band_window(
+    ui: &Ui,
+    request: &GuiFrameRequest,
+    commands: &GuiCommandState,
+    owners: &mut RibbonDrawOwners<'_>,
+    frame: &RibbonFrame,
+    (width, height, open_menu): (f32, f32, bool),
+    actions: &mut Vec<GuiShellAction>,
+) {
     owners.quick_access.command_took_right_click = false;
-    if let Some(_band) = begin_ribbon_band(ui, width, height) {
-        crate::accessibility::record_current_window(
-            ui,
-            crate::GuiAccessibleRole::Toolbar,
-            band_name(owners.ribbon.display.placement),
-        );
-        ribbon_contents(
-            ui,
-            request,
-            commands,
-            &mut owners,
-            &frame,
-            open_menu,
-            actions,
-        );
-        if !owners.quick_access.command_took_right_click {
-            tab_click::request_context_menu_when_clicked(ui, owners.ribbon);
-        }
-        let tab = owners.ribbon.active;
-        let panels = crate::ribbon_panels::panels_for_placement(
-            tab,
-            commands,
-            &owners.ribbon.customization,
-            owners.ribbon.display.placement,
-        );
-        owners.ribbon.display.context_menu(
-            ui,
-            tab,
-            &panels,
-            crate::ribbon_panels::supports_custom_panel(tab, commands),
-            &mut owners.ribbon.customization,
-            (commands, owners.quick_access),
-        );
-        owners.ribbon.apply_context_actions(tab);
-        owners.ribbon.reset_confirmation(ui, commands);
+    let Some(_band) = begin_ribbon_band(ui, width, height) else {
+        return;
+    };
+    let name = band_name(owners.ribbon.display.placement);
+    crate::accessibility::record_current_window(ui, crate::GuiAccessibleRole::Toolbar, name);
+    ribbon_contents(ui, request, commands, owners, (frame, open_menu), actions);
+    finish_band_menus(ui, commands, owners);
+}
+
+fn finish_band_menus(ui: &Ui, commands: &GuiCommandState, owners: &mut RibbonDrawOwners<'_>) {
+    if !owners.quick_access.command_took_right_click {
+        tab_click::request_context_menu_when_clicked(ui, owners.ribbon);
     }
-    side_ribbon(
-        ui,
-        request,
-        &mut owners,
-        &frame,
-        [width, height_total, height],
-        actions,
+    let (tab, place) = (owners.ribbon.active, owners.ribbon.display.placement);
+    let panels = crate::ribbon_panels::panels_for_placement(
+        tab,
+        commands,
+        &owners.ribbon.customization,
+        place,
     );
-    reserve_ribbon_margins(&mut owners, width);
+    let custom = crate::ribbon_panels::supports_custom_panel(tab, commands);
+    let qa = &mut *owners.quick_access;
+    owners.ribbon.display.context_menu(
+        ui,
+        tab,
+        &panels,
+        custom,
+        &mut owners.ribbon.customization,
+        (commands, qa),
+    );
+    owners.ribbon.apply_context_actions(tab);
+    owners.ribbon.reset_confirmation(ui, commands);
+}
+
+fn finish_below_ribbon(
+    ui: &Ui,
+    request: &GuiFrameRequest,
+    owners: &mut RibbonDrawOwners<'_>,
+    (width, height): (f32, f32),
+    actions: &mut Vec<GuiShellAction>,
+) -> f32 {
     if !owners.quick_access.below_ribbon {
         return height;
     }
@@ -168,94 +264,6 @@ fn band_name(placement: RibbonPlacement) -> &'static str {
     }
 }
 
-fn apply_key_tip(
-    action: Option<crate::ribbon_key_tips::KeyTipAction>,
-    owners: &mut RibbonDrawOwners<'_>,
-    state: &GuiCommandState,
-    frame: &mut RibbonFrame,
-    actions: &mut Vec<GuiShellAction>,
-) -> bool {
-    use crate::ribbon_key_tips::KeyTipAction;
-    match action {
-        Some(KeyTipAction::SelectTab(tab)) => {
-            owners.ribbon.select_tab(tab);
-            frame.select = Some(tab);
-            if owners.ribbon.display.mode == RibbonDisplay::Tabs {
-                owners
-                    .ribbon
-                    .display
-                    .open_temporary(TemporaryPanel::WholeTab);
-            }
-        }
-        Some(KeyTipAction::CycleDisplay) => owners.ribbon.display.advance_from_tab(),
-        Some(KeyTipAction::OpenDisplayMenu) => return true,
-        Some(KeyTipAction::OpenFileMenu) => owners.files.request_menu(),
-        Some(KeyTipAction::ApplicationOptions) => {
-            if state.ui_scale.is_some() {
-                owners.preferences.request();
-            }
-        }
-        Some(KeyTipAction::DocumentSettings) => {
-            if !state.transaction_open && state.document.is_some() && state.document_units.is_some()
-            {
-                actions.push(crate::ShellPanelKind::DocumentSettings.open_action());
-            }
-        }
-        Some(KeyTipAction::OpenAdditional(panel)) => {
-            let tab = owners.ribbon.active;
-            if !owners.home_active && !owners.ribbon.display.hidden_panels.contains(&(tab, panel)) {
-                owners.ribbon.panels.request_additional(tab, panel);
-            }
-        }
-        Some(KeyTipAction::OpenGroup(panel)) => {
-            if !owners.home_active
-                && !owners
-                    .ribbon
-                    .display
-                    .hidden_panels
-                    .contains(&(owners.ribbon.active, panel))
-                && crate::ribbon_panels::panels_for(owners.ribbon.active, state).contains(&panel)
-            {
-                owners.ribbon.display.request_keyboard_group(panel);
-            }
-        }
-        Some(KeyTipAction::QuickAccess(index)) => {
-            owners
-                .quick_access
-                .activate_tip(index, owners.catalog, state, actions)
-        }
-        Some(KeyTipAction::StartSketch) => {
-            let action = GuiShellAction::ChooseSketchPlane;
-            if !owners.home_active && action.enabled(state) {
-                owners.ribbon.display.temporary = None;
-                actions.push(action);
-            }
-        }
-        Some(KeyTipAction::Extrude)
-            if !owners.home_active
-                && crate::application::quick_access_toolbar::extrude_can_start(state) =>
-        {
-            owners.ribbon.display.temporary = None;
-            actions.push(GuiShellAction::OpenExtrude);
-        }
-        Some(KeyTipAction::MoveBody) => {
-            let action = GuiShellAction::OpenMoveBody;
-            if !owners.home_active && action.enabled(state) {
-                owners.ribbon.panels.close_unpinned_additional();
-                actions.push(action);
-            }
-        }
-        Some(KeyTipAction::Hole) => {
-            let action = GuiShellAction::Command("Modify.Hole");
-            if !owners.home_active && action.enabled(state) {
-                owners.ribbon.display.temporary = None;
-                actions.push(action);
-            }
-        }
-        Some(KeyTipAction::Extrude) | None => {}
-    }
-    false
-}
 fn begin_ribbon_band(ui: &Ui, width: f32, height: f32) -> Option<imgui::WindowToken<'_>> {
     // #3798: chrome owns a fixed band; wheel input must never move its commands.
     crate::widget_abi::window_geometry(ui, [0., 0.], [width, height], Condition::Always);
@@ -271,156 +279,7 @@ fn begin_ribbon_band(ui: &Ui, width: f32, height: f32) -> Option<imgui::WindowTo
         .scrollable(false)
         .begin()
 }
-fn ribbon_contents(
-    ui: &Ui,
-    request: &GuiFrameRequest,
-    commands: &GuiCommandState,
-    owners: &mut RibbonDrawOwners<'_>,
-    frame: &RibbonFrame,
-    open_display_menu: bool,
-    actions: &mut Vec<GuiShellAction>,
-) {
-    application_controls_row(ui, request, owners, actions);
-    let tab_top = application_bar_height(owners.icons) + 1.;
-    let row_height = tab_row_height(ui);
-    crate::widget_abi::cursor_position(ui, [0., tab_top]);
-    ribbon_menu_row(ui, request, owners, actions);
-    if owners.ribbon.display.placement == RibbonPlacement::Top {
-        ui.same_line();
-        tab_overflow::draw(ui, owners.ribbon, frame);
-        let control = [
-            ui.window_size()[0] - tab_overflow::RIBBON_CONTROL_WIDTH,
-            tab_top + (row_height - 22.) * 0.5,
-        ];
-        let display = &mut owners.ribbon.display;
-        display.control(
-            ui,
-            control,
-            owners.icons,
-            &owners.ribbon.tips,
-            open_display_menu,
-        );
-        // #3856: adopt selector changes before the row takes its visibility snapshot.
-        let panels = crate::ribbon_panels::available_panels(
-            owners.ribbon.active,
-            commands,
-            &owners.ribbon.customization,
-        );
-        let center = tab_top + row_height * 0.5;
-        display.panel_selector(ui, owners.ribbon.active, commands, &panels, center);
-        ribbon_panel_row(ui, commands, owners, actions, tab_top + row_height);
-    }
-    crate::theme_editor::panel(
-        ui,
-        request.commands.theme.as_ref(),
-        owners.theme_editor,
-        actions,
-    );
-}
-fn application_controls_row(
-    ui: &Ui,
-    request: &GuiFrameRequest,
-    owners: &mut RibbonDrawOwners<'_>,
-    actions: &mut Vec<GuiShellAction>,
-) {
-    crate::widget_abi::cursor_position(ui, [10., 4.]);
-    let width = (ui.window_size()[0] - APPLICATION_BAR_TRAILING_RESERVED - 10.).max(1.);
-    let _padding = crate::widget_abi::window_padding(ui, [0., 0.]);
-    let height = application_bar_height(owners.icons);
-    let region = crate::widget_abi::child_region(
-        ui,
-        "##application-bar-controls",
-        [width, height - 4.],
-        0.,
-        WindowFlags::NO_SCROLLBAR | WindowFlags::NO_SCROLL_WITH_MOUSE,
-    );
-    if !region.visible {
-        return;
-    }
-    owners
-        .icons
-        .brand_mark(ui, !owners.quick_access.below_ribbon);
-    if !owners.quick_access.below_ribbon {
-        owners.quick_access.row(
-            ui,
-            owners.icons,
-            owners.catalog,
-            &request.commands,
-            actions,
-            &owners.ribbon.tips,
-        );
-    }
-    document_title::draw(ui, &request.commands, owners.home_active, height);
-    owners.command_search.draw_in_app_bar(
-        ui,
-        owners.icons,
-        owners.catalog,
-        owners.router,
-        owners.declarative_events,
-    );
-}
-fn ribbon_menu_row(
-    ui: &Ui,
-    request: &GuiFrameRequest,
-    owners: &mut RibbonDrawOwners<'_>,
-    actions: &mut Vec<GuiShellAction>,
-) {
-    let style = ui.clone_style();
-    let width = (ui.calc_text_size("File")[0]
-        + style.frame_padding[0] * 2.
-        + style.item_spacing[0]
-        + style.window_padding[0] * 2.)
-        .max(40.);
-    let height = tab_row_height(ui);
-    let _padding = crate::widget_abi::frame_padding(ui, tab_overflow::tab_item_padding(ui));
-    let region = crate::widget_abi::child_region(
-        ui,
-        "##ribbon-menu-row",
-        [width, height],
-        0.,
-        WindowFlags::MENU_BAR,
-    );
-    if region.visible {
-        ui.menu_bar(|| {
-            owners.files.menu(
-                ui,
-                &request.commands,
-                actions,
-                owners.ribbon.tips.tabs(),
-                owners.icons,
-            );
-        });
-    }
-}
-fn ribbon_panel_row(
-    ui: &Ui,
-    commands: &GuiCommandState,
-    owners: &mut RibbonDrawOwners<'_>,
-    actions: &mut Vec<GuiShellAction>,
-    top: f32,
-) {
-    crate::widget_abi::cursor_position(ui, [8., top]);
-    let ribbon = &mut *owners.ribbon;
-    let mut icons = owners.icons.clone();
-    icons.appearance = ribbon.display.appearance;
-    let create_group_tip = ribbon.tips.create_group_tip(ribbon.display.mode);
-    side::with_ribbon_panel_owners(
-        owners,
-        &icons,
-        create_group_tip,
-        |active, panel_owners, panels, display| {
-            crate::ribbon_panels::draw_panels(
-                ui,
-                active,
-                commands,
-                panel_owners,
-                panels,
-                display,
-                actions,
-            );
-        },
-    );
-}
+
 pub(crate) fn command_button(
     ui: &Ui,
     label: &str,
@@ -433,6 +292,7 @@ pub(crate) fn command_button(
         crate::widget_abi::button(ui, label, size)
     });
 }
+
 pub(crate) fn command_control(
     ui: &Ui,
     label: &str,
@@ -446,6 +306,17 @@ pub(crate) fn command_control(
     let clicked = draw();
     crate::accessibility::record_last_item(ui, crate::GuiAccessibleRole::Button, label, enabled);
     drop(disabled);
+    finish_command_control(ui, label, action, state, clicked, actions);
+}
+
+fn finish_command_control(
+    ui: &Ui,
+    label: &str,
+    action: GuiShellAction,
+    state: &GuiCommandState,
+    clicked: bool,
+    actions: &mut Vec<GuiShellAction>,
+) {
     crate::declarative::disabled_reason::explain(ui, &action, state);
     if ui.is_item_hovered()
         && let Some(next) = action.next_label(state)

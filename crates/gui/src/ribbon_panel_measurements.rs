@@ -103,7 +103,7 @@ fn measure_panel_list(
 ) {
     crate::accessibility::without_capture(|| {
         for &panel in new {
-            let (width, _) = draw_expanded(context, tab, panel, [0.; 2], layout, None);
+            let (width, _) = draw_expanded(context, (tab, panel), [0.; 2], layout, None);
             layout.widths.insert((tab, panel), width);
         }
     });

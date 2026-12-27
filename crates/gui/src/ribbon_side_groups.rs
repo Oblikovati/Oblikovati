@@ -96,7 +96,7 @@ fn draw_side_group(
 ) {
     let ui = context.ui;
     if panel == RibbonPanel::Exit {
-        draw_expanded(context, tab, panel, ui.cursor_pos(), layout, None);
+        draw_expanded(context, (tab, panel), ui.cursor_pos(), layout, None);
         return;
     }
     if is_inline_floating_sketch(display.placement, tab, panel) {
