@@ -40,6 +40,7 @@ pub(crate) fn check_crate_hygiene(
     violations: &mut Vec<String>,
 ) -> BuildResult<()> {
     check_package_specific_hygiene(package, summary, violations)?;
+    check_no_test_support_feature(package, violations)?;
     if rule.enforces_bc_strict() {
         check_unused_crate_deps_lint(package, violations)?;
     }
@@ -98,6 +99,26 @@ fn require_live_dep(
 
 fn check_gui_hygiene(package: &Package, summary: &CrateAstSummary, violations: &mut Vec<String>) {
     require_live_dep(package, summary, "imgui", "imgui", violations);
+}
+
+fn check_no_test_support_feature(
+    package: &Package,
+    violations: &mut Vec<String>,
+) -> BuildResult<()> {
+    let manifest: toml::Value = toml::from_str(&read_text(&package.manifest_path)?)
+        .map_err(|error| format!("{}: {error}", package.manifest_path.display()))?;
+    let has_feature = manifest
+        .get("features")
+        .and_then(toml::Value::as_table)
+        .is_some_and(|features| features.contains_key("test-support"));
+    if has_feature {
+        violations.push(format!(
+            "Hygiene: {} ({}) must not declare a `test-support` Cargo feature",
+            package.name,
+            package.manifest_path.display()
+        ));
+    }
+    Ok(())
 }
 
 fn check_unused_crate_deps_lint(

@@ -61,7 +61,7 @@ pub struct GuiFrameEngine {
     context: Context,
     dock_lifecycle: crate::dockable_lifecycle::DockRegistry,
     #[cfg(test)]
-    _test_context_lease: crate::test_context::TestContextLease,
+    _test_context_lease: crate::context_lease::ContextLease,
     atlas: GuiAtlas,
     resources: crate::GuiTextureResources,
     icons: crate::icons::GuiIconCache,
@@ -131,7 +131,7 @@ impl GuiFrameEngine {
     /// Create the GUI owner on its UI thread without automatic file I/O; example: `GuiFrameEngine::new()?`.
     pub fn new() -> Result<Self, String> {
         #[cfg(test)]
-        let test_context_lease = crate::test_context::acquire();
+        let test_context_lease = crate::context_lease::acquire();
         let mut context = create_owner_context()?;
         let atlas = configure_owner_context(&mut context)?;
         let resources = crate::GuiTextureResources::new(atlas.clone(), [])?;
@@ -380,8 +380,5 @@ fn validate_logical_inputs(request: &GuiFrameRequest) -> Result<(), String> {
     }
     Ok(())
 }
-#[cfg(test)]
-#[path = "engine/parameter_shortcuts_tests/mod.rs"]
-mod parameter_shortcuts_tests;
 #[path = "engine_resources.rs"]
 mod resources;

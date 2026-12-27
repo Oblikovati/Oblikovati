@@ -11,7 +11,7 @@ use crate::{
             use_legacy_bridge_target,
         },
         dag::NotApplicableEntry,
-        facade::check_facade_file,
+        facade::{check_facade_file, check_no_pub_test_mods},
         function_limits::{FunctionCensus, is_test_function},
         rules::CrateRule,
     },
@@ -70,10 +70,15 @@ fn check_bc_facade(
     summary: &mut CrateAstSummary,
 ) -> BuildResult<()> {
     let lib_rs = src_dir.join("lib.rs");
-    if rule.enforces_bc_strict() && lib_rs.is_file() {
-        let issues = check_facade_file(crate_name, &lib_rs, rule.max_facade_items)?;
-        summary.violations.extend(issues);
+    if !lib_rs.is_file() {
+        return Ok(());
     }
+    let issues = if rule.enforces_bc_strict() {
+        check_facade_file(crate_name, &lib_rs, rule.max_facade_items)?
+    } else {
+        check_no_pub_test_mods(crate_name, &lib_rs)?
+    };
+    summary.violations.extend(issues);
     Ok(())
 }
 

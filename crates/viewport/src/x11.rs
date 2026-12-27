@@ -393,7 +393,8 @@ pub(crate) fn validate_title(title: &str) -> Result<(), String> {
 #[cfg(test)]
 mod capture_tests;
 #[cfg(test)]
-pub(crate) use crate::test_private_x11 as private_server;
+#[path = "x11/private_server_tests.rs"]
+pub(crate) mod private_server;
 #[cfg(test)]
 mod tests;
 

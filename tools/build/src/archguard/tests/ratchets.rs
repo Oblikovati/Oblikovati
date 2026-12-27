@@ -311,6 +311,64 @@ fn retired_legacy_crates_ratchet_blocks_reintroduction() {
 }
 
 #[test]
+fn test_support_feature_in_manifest_is_rejected() {
+    let tree = FixtureTree::new();
+    empty_allowlist(&tree);
+    tree.put("crates/addin-host/src/lib.rs", "");
+    let pkg = make_pkg(
+        &tree,
+        "oblikovati-addin-host",
+        "crates/addin-host",
+        vec![],
+        "[package]\nname = \"oblikovati-addin-host\"\n[features]\ntest-support = []\n",
+    );
+    let err = check_workspace(tree.root(), &single_pkg_workspace(&tree, pkg), false).unwrap_err();
+    assert!(err.contains("test-support"), "{err}");
+}
+
+#[test]
+fn pub_mod_test_backdoors_in_lib_rs_are_rejected() {
+    for snippet in [
+        "#[doc(hidden)]\npub mod test_fixture;\n",
+        "#[cfg(test)]\npub mod test_context;\n",
+    ] {
+        let tree = FixtureTree::new();
+        empty_allowlist(&tree);
+        tree.put("crates/addin-host/src/lib.rs", snippet);
+        let pkg = make_pkg(
+            &tree,
+            "oblikovati-addin-host",
+            "crates/addin-host",
+            vec![],
+            "[package]\nname = \"oblikovati-addin-host\"\n",
+        );
+        let err =
+            check_workspace(tree.root(), &single_pkg_workspace(&tree, pkg), false).unwrap_err();
+        assert!(err.contains("white-box `pub mod test_"), "{snippet}: {err}");
+    }
+
+    let ok_tree = FixtureTree::new();
+    empty_allowlist(&ok_tree);
+    ok_tree.put(
+        "crates/addin-host/src/lib.rs",
+        "#[cfg(test)]\npub(crate) mod test_context;\n",
+    );
+    let ok_pkg = make_pkg(
+        &ok_tree,
+        "oblikovati-addin-host",
+        "crates/addin-host",
+        vec![],
+        "[package]\nname = \"oblikovati-addin-host\"\n",
+    );
+    check_workspace(
+        ok_tree.root(),
+        &single_pkg_workspace(&ok_tree, ok_pkg),
+        false,
+    )
+    .unwrap();
+}
+
+#[test]
 fn live_repository_passes_hardened_archguard_with_all_ratchets() {
     let repo_root = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../..")

@@ -2915,7 +2915,6 @@ name = "oblikovati-addin-host"
 version = "0.1.0"
 dependencies = [
  "libc",
- "oblikovati-addin-host",
  "oblikovati-api",
  "oblikovati-foundation",
  "oblikovati-storage",
@@ -3092,7 +3091,6 @@ dependencies = [
  "oblikovati-api",
  "oblikovati-command-core",
  "oblikovati-foundation",
- "oblikovati-gui",
  "oblikovati-viewport",
  "resvg",
  "rustix",
@@ -3117,7 +3115,6 @@ dependencies = [
  "oblikovati-command-core",
  "oblikovati-foundation",
  "oblikovati-gui",
- "oblikovati-head",
  "oblikovati-script",
  "oblikovati-viewport",
  "oblikovati-workspace",
@@ -3294,7 +3291,6 @@ dependencies = [
  "oblikovati-api",
  "oblikovati-command-core",
  "oblikovati-foundation",
- "oblikovati-viewport",
  "rustix",
  "smithay-client-toolkit",
  "wayland-client",

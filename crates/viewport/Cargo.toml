@@ -45,12 +45,6 @@ x11rb = "=0.14.0"
 libc = "=0.2.192"
 rustix = { version = "=1.1.7", features = ["event", "fs", "pipe"] }
 
-[features]
-test-support = []
-
-[dev-dependencies]
-oblikovati-viewport = { path = ".", features = ["test-support"] }
-
 [lints.rust]
 unsafe_code = "deny"
 [lints.clippy]
