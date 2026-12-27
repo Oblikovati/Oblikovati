@@ -43,39 +43,10 @@ impl SurfacingTransform {
     pub fn validate(self) -> Result<(), String> {
         match self {
             Self::Translate { delta } => require_finite3(delta, "translate delta"),
-            Self::RotateAxis { axis, angle_rad } => {
-                require_finite3(axis, "rotate axis")?;
-                if !angle_rad.is_finite() {
-                    return Err(format!("rotate angle {angle_rad}: expected finite radians"));
-                }
-                vec3::normalize(axis, EPS)
-                    .map(|_| ())
-                    .ok_or_else(|| format!("rotate axis {axis:?}: must be non-zero"))
-            }
-            Self::UniformScale { factor } => {
-                if !factor.is_finite() || factor.abs() <= EPS {
-                    return Err(format!(
-                        "uniform scale {factor}: expected finite non-zero factor"
-                    ));
-                }
-                Ok(())
-            }
-            Self::NonProportionalScale { factors } => {
-                require_finite3(factors, "non-proportional scale")?;
-                if factors.iter().any(|f| f.abs() <= EPS) {
-                    return Err(format!(
-                        "non-proportional scale {factors:?}: all factors must be non-zero"
-                    ));
-                }
-                Ok(())
-            }
-            Self::MirrorPlane { origin, normal } => {
-                require_finite3(origin, "mirror plane origin")?;
-                require_finite3(normal, "mirror plane normal")?;
-                vec3::normalize(normal, EPS)
-                    .map(|_| ())
-                    .ok_or_else(|| format!("mirror plane normal {normal:?}: must be non-zero"))
-            }
+            Self::RotateAxis { axis, angle_rad } => validate_rotate(axis, angle_rad),
+            Self::UniformScale { factor } => validate_uniform_scale(factor),
+            Self::NonProportionalScale { factors } => validate_non_prop_scale(factors),
+            Self::MirrorPlane { origin, normal } => validate_mirror_plane(origin, normal),
         }
     }
 
@@ -86,28 +57,13 @@ impl SurfacingTransform {
         require_finite3(point, "point")?;
         Ok(match self {
             Self::Translate { delta } => vec3::add(point, delta),
-            Self::RotateAxis { axis, angle_rad } => {
-                let unit = vec3::normalize(axis, EPS).unwrap_or([0.0, 0.0, 1.0]);
-                let rel = vec3::sub(point, pivot.origin);
-                vec3::add(pivot.origin, rodrigues_rotate(rel, unit, angle_rad))
-            }
-            Self::UniformScale { factor } => {
-                let rel = vec3::sub(point, pivot.origin);
-                vec3::add(pivot.origin, vec3::scale(rel, factor))
-            }
-            Self::NonProportionalScale { factors } => {
-                let local = pivot.world_to_local(point);
-                pivot.local_to_world([
-                    local[0] * factors[0],
-                    local[1] * factors[1],
-                    local[2] * factors[2],
-                ])
-            }
-            Self::MirrorPlane { origin, normal } => {
-                let unit = vec3::normalize(normal, EPS).unwrap_or([0.0, 1.0, 0.0]);
-                let signed = vec3::dot(vec3::sub(point, origin), unit);
-                vec3::sub(point, vec3::scale(unit, 2.0 * signed))
-            }
+            Self::RotateAxis { axis, angle_rad } => apply_rotate(pivot, point, axis, angle_rad),
+            Self::UniformScale { factor } => vec3::add(
+                pivot.origin,
+                vec3::scale(vec3::sub(point, pivot.origin), factor),
+            ),
+            Self::NonProportionalScale { factors } => apply_non_prop_scale(pivot, point, factors),
+            Self::MirrorPlane { origin, normal } => apply_mirror_plane(point, origin, normal),
         })
     }
 
@@ -173,13 +129,7 @@ pub fn transform_brep_body(
     transform.validate()?;
     let mut out = body.clone();
     for vertex in &mut out.vertices {
-        if vertex.position.len() == 3 {
-            let p = transform.apply_point(
-                pivot,
-                [vertex.position[0], vertex.position[1], vertex.position[2]],
-            )?;
-            vertex.position = p.to_vec();
-        }
+        transform_vec3_slice(&mut vertex.position, pivot, transform)?;
     }
     for edge in &mut out.edges {
         transform_brep_curve(&mut edge.curve, pivot, transform)?;
@@ -188,6 +138,32 @@ pub fn transform_brep_body(
         transform_brep_face(face, pivot, transform)?;
     }
     Ok(out)
+}
+
+fn transform_vec3_slice(
+    coords: &mut [f64],
+    pivot: &ObjectPivot,
+    transform: SurfacingTransform,
+) -> Result<(), String> {
+    if coords.len() == 3 {
+        let p = transform.apply_point(pivot, [coords[0], coords[1], coords[2]])?;
+        coords.copy_from_slice(&p);
+    }
+    Ok(())
+}
+
+fn transform_unit_dir_slice(
+    coords: &mut [f64],
+    pivot: &ObjectPivot,
+    transform: SurfacingTransform,
+) -> Result<(), String> {
+    if coords.len() == 3 {
+        let v = transform.apply_vector(pivot, [coords[0], coords[1], coords[2]])?;
+        if let Some(unit) = vec3::normalize(v, EPS) {
+            coords.copy_from_slice(&unit);
+        }
+    }
+    Ok(())
 }
 
 fn transform_brep_curve(
@@ -199,36 +175,31 @@ fn transform_brep_curve(
         curve.bspline = Some(transform_bspline_curve(bs, pivot, transform)?);
         return Ok(());
     }
-    if let Some(pts) = &mut curve.points {
-        for chunk in pts.as_chunks_mut::<3>().0 {
-            let p = transform.apply_point(pivot, *chunk)?;
-            *chunk = p;
-        }
+    transform_curve_points(curve.points.as_deref_mut(), pivot, transform)?;
+    if let Some(center) = &mut curve.center {
+        transform_vec3_slice(center, pivot, transform)?;
     }
-    if let Some(center) = &mut curve.center
-        && center.len() == 3
-    {
-        let c = transform.apply_point(pivot, [center[0], center[1], center[2]])?;
-        center.copy_from_slice(&c);
+    if let Some(normal) = &mut curve.normal {
+        transform_unit_dir_slice(normal, pivot, transform)?;
     }
-    if let Some(normal) = &mut curve.normal
-        && normal.len() == 3
-    {
-        let n = transform.apply_vector(pivot, [normal[0], normal[1], normal[2]])?;
-        if let Some(unit) = vec3::normalize(n, EPS) {
-            normal.copy_from_slice(&unit);
-        }
-    }
-    if let Some(ref_dir) = &mut curve.ref_dir
-        && ref_dir.len() == 3
-    {
-        let r = transform.apply_vector(pivot, [ref_dir[0], ref_dir[1], ref_dir[2]])?;
-        if let Some(unit) = vec3::normalize(r, EPS) {
-            ref_dir.copy_from_slice(&unit);
-        }
+    if let Some(ref_dir) = &mut curve.ref_dir {
+        transform_unit_dir_slice(ref_dir, pivot, transform)?;
     }
     if let SurfacingTransform::UniformScale { factor } = transform {
         curve.radius *= factor.abs();
+    }
+    Ok(())
+}
+
+fn transform_curve_points(
+    points: Option<&mut [f64]>,
+    pivot: &ObjectPivot,
+    transform: SurfacingTransform,
+) -> Result<(), String> {
+    if let Some(pts) = points {
+        for chunk in pts.as_chunks_mut::<3>().0 {
+            *chunk = transform.apply_point(pivot, *chunk)?;
+        }
     }
     Ok(())
 }
@@ -242,15 +213,7 @@ fn transform_brep_face(
         let u_bounds = knot_bounds(&bs.knots_u);
         face.surface.bspline = Some(transform_bspline_surface(bs, pivot, transform)?);
         if transform.is_reflection() {
-            if let Some((u_min, u_max)) = u_bounds {
-                remap_face_uv_for_reversed_u(face, u_min, u_max);
-            }
-            for lp in &mut face.loops {
-                lp.uses.reverse();
-                for edge_use in &mut lp.uses {
-                    edge_use.opposed = !edge_use.opposed;
-                }
-            }
+            reflect_bspline_face_trims(face, u_bounds);
         }
         return Ok(());
     }
@@ -261,26 +224,89 @@ fn transform_brep_face(
     Ok(())
 }
 
+fn reflect_bspline_face_trims(face: &mut BrepFaceModel, u_bounds: Option<(f64, f64)>) {
+    if let Some((u_min, u_max)) = u_bounds {
+        remap_face_uv_for_reversed_u(face, u_min, u_max);
+    }
+    for lp in &mut face.loops {
+        lp.uses.reverse();
+        for edge_use in &mut lp.uses {
+            edge_use.opposed = !edge_use.opposed;
+        }
+    }
+}
+
+fn validate_rotate(axis: [f64; 3], angle_rad: f64) -> Result<(), String> {
+    require_finite3(axis, "rotate axis")?;
+    if !angle_rad.is_finite() {
+        return Err(format!("rotate angle {angle_rad}: expected finite radians"));
+    }
+    vec3::normalize(axis, EPS)
+        .map(|_| ())
+        .ok_or_else(|| format!("rotate axis {axis:?}: must be non-zero"))
+}
+
+fn validate_uniform_scale(factor: f64) -> Result<(), String> {
+    if !factor.is_finite() || factor.abs() <= EPS {
+        return Err(format!(
+            "uniform scale {factor}: expected finite non-zero factor"
+        ));
+    }
+    Ok(())
+}
+
+fn validate_non_prop_scale(factors: [f64; 3]) -> Result<(), String> {
+    require_finite3(factors, "non-proportional scale")?;
+    if factors.iter().any(|f| f.abs() <= EPS) {
+        return Err(format!(
+            "non-proportional scale {factors:?}: all factors must be non-zero"
+        ));
+    }
+    Ok(())
+}
+
+fn validate_mirror_plane(origin: [f64; 3], normal: [f64; 3]) -> Result<(), String> {
+    require_finite3(origin, "mirror plane origin")?;
+    require_finite3(normal, "mirror plane normal")?;
+    vec3::normalize(normal, EPS)
+        .map(|_| ())
+        .ok_or_else(|| format!("mirror plane normal {normal:?}: must be non-zero"))
+}
+
+fn apply_rotate(pivot: &ObjectPivot, point: [f64; 3], axis: [f64; 3], angle_rad: f64) -> [f64; 3] {
+    let unit = vec3::normalize(axis, EPS).unwrap_or([0.0, 0.0, 1.0]);
+    let rel = vec3::sub(point, pivot.origin);
+    vec3::add(pivot.origin, rodrigues_rotate(rel, unit, angle_rad))
+}
+
+fn apply_non_prop_scale(pivot: &ObjectPivot, point: [f64; 3], factors: [f64; 3]) -> [f64; 3] {
+    let local = pivot.world_to_local(point);
+    pivot.local_to_world([
+        local[0] * factors[0],
+        local[1] * factors[1],
+        local[2] * factors[2],
+    ])
+}
+
+fn apply_mirror_plane(point: [f64; 3], origin: [f64; 3], normal: [f64; 3]) -> [f64; 3] {
+    let unit = vec3::normalize(normal, EPS).unwrap_or([0.0, 1.0, 0.0]);
+    let signed = vec3::dot(vec3::sub(point, origin), unit);
+    vec3::sub(point, vec3::scale(unit, 2.0 * signed))
+}
+
 fn transform_analytic_surface(
     surface: &mut BrepSurfaceModel,
     pivot: &ObjectPivot,
     transform: SurfacingTransform,
 ) -> Result<(), String> {
-    if let Some(origin) = &mut surface.origin
-        && origin.len() == 3
-    {
-        let o = transform.apply_point(pivot, [origin[0], origin[1], origin[2]])?;
-        origin.copy_from_slice(&o);
+    if let Some(origin) = &mut surface.origin {
+        transform_vec3_slice(origin, pivot, transform)?;
     }
-    for vec_field in [&mut surface.normal, &mut surface.axis] {
-        if let Some(dir) = vec_field
-            && dir.len() == 3
-        {
-            let v = transform.apply_vector(pivot, [dir[0], dir[1], dir[2]])?;
-            if let Some(unit) = vec3::normalize(v, EPS) {
-                dir.copy_from_slice(&unit);
-            }
-        }
+    for dir in [&mut surface.normal, &mut surface.axis]
+        .into_iter()
+        .flatten()
+    {
+        transform_unit_dir_slice(dir, pivot, transform)?;
     }
     if let SurfacingTransform::UniformScale { factor } = transform {
         let s = factor.abs();
@@ -292,6 +318,16 @@ fn transform_analytic_surface(
 }
 
 fn reverse_bspline_surface_u(surf: &mut BsplineSurfaceModel) -> Result<(), String> {
+    let (pu, pv) = validate_bspline_grid_dims(surf)?;
+    swap_surface_u_rows(surf, pu, pv);
+    if let Some((u_min, u_max)) = knot_bounds(&surf.knots_u) {
+        let sum = u_min + u_max;
+        surf.knots_u = surf.knots_u.iter().rev().map(|&k| sum - k).collect();
+    }
+    Ok(())
+}
+
+fn validate_bspline_grid_dims(surf: &BsplineSurfaceModel) -> Result<(usize, usize), String> {
     if surf.poles_u < 2 || surf.poles_v < 2 {
         return Err(format!(
             "reverse U: surface poles ({}, {}) must be >= 2x2",
@@ -301,12 +337,14 @@ fn reverse_bspline_surface_u(surf: &mut BsplineSurfaceModel) -> Result<(), Strin
     let (pu, pv) = (surf.poles_u as usize, surf.poles_v as usize);
     if surf.poles.len() != pu.saturating_mul(pv) {
         return Err(format!(
-            "reverse U: pole count {} does not match {}x{}",
-            surf.poles.len(),
-            pu,
-            pv
+            "reverse U: pole count {} does not match {pu}x{pv}",
+            surf.poles.len()
         ));
     }
+    Ok((pu, pv))
+}
+
+fn swap_surface_u_rows(surf: &mut BsplineSurfaceModel, pu: usize, pv: usize) {
     for u in 0..(pu / 2) {
         let opp = pu - 1 - u;
         for v in 0..pv {
@@ -318,11 +356,6 @@ fn reverse_bspline_surface_u(surf: &mut BsplineSurfaceModel) -> Result<(), Strin
             }
         }
     }
-    if let Some((u_min, u_max)) = knot_bounds(&surf.knots_u) {
-        let sum = u_min + u_max;
-        surf.knots_u = surf.knots_u.iter().rev().map(|&k| sum - k).collect();
-    }
-    Ok(())
 }
 
 fn remap_face_uv_for_reversed_u(face: &mut BrepFaceModel, u_min: f64, u_max: f64) {

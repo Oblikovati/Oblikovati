@@ -41,13 +41,21 @@ pub(crate) fn build_rational_arc(
         return Err(format!("arc sweep {sweep} must lie in (0, 2*pi]"));
     }
     let n_segs = (sweep / FRAC_PI_2).ceil().clamp(1.0, 4.0) as usize;
-    let seg_angle = sweep / n_segs as f64;
-    let half_angle = 0.5 * seg_angle;
-    let w_mid = half_angle.cos();
-    let shoulder_r = radius / w_mid;
+    let (poles, weights) = rational_arc_poles(center, u_hat, v_hat, radius, sweep, n_segs);
+    let knots = rational_arc_knots(n_segs);
+    NurbsCurve3D::from_explicit(2, poles, Some(weights), knots)
+}
 
-    let mut poles = Vec::with_capacity(2 * n_segs + 1);
-    let mut weights = Vec::with_capacity(2 * n_segs + 1);
+fn rational_arc_poles(
+    center: [f64; 3],
+    u_hat: [f64; 3],
+    v_hat: [f64; 3],
+    radius: f64,
+    sweep: f64,
+    n_segs: usize,
+) -> (Vec<[f64; 3]>, Vec<f64>) {
+    let seg_angle = sweep / n_segs as f64;
+    let w_mid = (0.5 * seg_angle).cos();
     let circle_pt = |ang: f64, r: f64| {
         vec3::add(
             center,
@@ -57,32 +65,30 @@ pub(crate) fn build_rational_arc(
             ),
         )
     };
-
-    poles.push(circle_pt(0.0, radius));
-    weights.push(1.0);
+    let mut poles = vec![circle_pt(0.0, radius)];
+    let mut weights = vec![1.0];
     for seg in 0..n_segs {
-        let a_mid = (seg as f64 + 0.5) * seg_angle;
-        let a_end = (seg + 1) as f64 * seg_angle;
-        poles.push(circle_pt(a_mid, shoulder_r));
+        poles.push(circle_pt((seg as f64 + 0.5) * seg_angle, radius / w_mid));
         weights.push(w_mid);
-        let end_pt = if seg + 1 == n_segs && (sweep - TAU).abs() <= GEOM_EPS {
+        let closed = seg + 1 == n_segs && (sweep - TAU).abs() <= GEOM_EPS;
+        poles.push(if closed {
             poles[0]
         } else {
-            circle_pt(a_end, radius)
-        };
-        poles.push(end_pt);
+            circle_pt((seg + 1) as f64 * seg_angle, radius)
+        });
         weights.push(1.0);
     }
+    (poles, weights)
+}
 
-    let mut knots = Vec::with_capacity(2 * n_segs + 4);
-    knots.extend([0.0, 0.0, 0.0]);
+fn rational_arc_knots(n_segs: usize) -> Vec<f64> {
+    let mut knots = vec![0.0, 0.0, 0.0];
     for seg in 1..n_segs {
         let k = seg as f64 / n_segs as f64;
-        knots.push(k);
-        knots.push(k);
+        knots.extend([k, k]);
     }
     knots.extend([1.0, 1.0, 1.0]);
-    NurbsCurve3D::from_explicit(2, poles, Some(weights), knots)
+    knots
 }
 
 // tol:relative — largest ratio of the second to the first principal variance of points on one line.
@@ -100,20 +106,19 @@ pub(crate) fn plane_through(points: &[[f64; 3]]) -> Result<([f64; 3], [f64; 3]),
             points.len()
         ));
     }
-    let normal = least_axis(evals, evecs);
-    let [x, y, z] = normal;
-    let backward = [z, y, x]
+    Ok((centroid, canonical_normal_sign(least_axis(evals, evecs))))
+}
+
+fn canonical_normal_sign(normal: [f64; 3]) -> [f64; 3] {
+    let backward = [normal[2], normal[1], normal[0]]
         .iter()
-        .find(|cell| **cell != 0.0)
-        .is_some_and(|cell| *cell < 0.0);
-    Ok((
-        centroid,
-        if backward {
-            vec3::scale(normal, -1.0)
-        } else {
-            normal
-        },
-    ))
+        .find(|c| **c != 0.0)
+        .is_some_and(|c| *c < 0.0);
+    if backward {
+        vec3::scale(normal, -1.0)
+    } else {
+        normal
+    }
 }
 
 /// Compute centroid and best-fit PCA plane normal via 3x3 symmetric Jacobi eigendecomposition.
@@ -140,11 +145,15 @@ fn principal_axes(points: &[[f64; 3]]) -> Result<PrincipalAxes, String> {
         return Err("cannot compute best-fit plane of empty point set".into());
     }
     let inv_n = 1.0 / points.len() as f64;
-    let mut centroid = [0.0; 3];
-    for &p in points {
-        centroid = vec3::add(centroid, vec3::scale(p, inv_n));
-    }
+    let centroid = points
+        .iter()
+        .fold([0.0; 3], |acc, &p| vec3::add(acc, vec3::scale(p, inv_n)));
+    let cov = covariance_3x3(points, centroid);
+    let (evals, evecs) = jacobi_eigen_3x3(cov);
+    Ok((centroid, evals, evecs))
+}
 
+fn covariance_3x3(points: &[[f64; 3]], centroid: [f64; 3]) -> [[f64; 3]; 3] {
     let mut cov = [[0.0_f64; 3]; 3];
     for &p in points {
         let d = vec3::sub(p, centroid);
@@ -154,9 +163,7 @@ fn principal_axes(points: &[[f64; 3]]) -> Result<PrincipalAxes, String> {
             }
         }
     }
-
-    let (evals, evecs) = jacobi_eigen_3x3(cov);
-    Ok((centroid, evals, evecs))
+    cov
 }
 
 /// Symmetric 3x3 Jacobi eigendecomposition returning `(eigenvalues, eigenvectors_as_columns)`.
