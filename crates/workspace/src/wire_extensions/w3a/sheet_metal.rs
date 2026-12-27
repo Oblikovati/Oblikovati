@@ -81,36 +81,38 @@ impl SheetMetalRuleState {
     }
 
     pub(super) fn to_wire(&self, params: &ParameterSheet) -> SheetMetalStyleInfo {
-        let fmt_len = |cm: f64| {
-            let units = params.units();
-            let v = units.to_preferred(Quantity::new(cm, Dimension::Length));
-            let u = units.preferred_name(Dimension::Length);
-            format!("{v:.4} {u}")
-                .trim_end_matches('0')
-                .trim_end_matches('.')
-                .to_string()
-                .replace("  ", " ")
-        };
+        let len = |cm| format_sheet_length(params, cm);
         SheetMetalStyleInfo {
             name: self.name.clone(),
             thickness: self.thickness_expr.clone(),
             bend_radius: self.bend_radius_expr.clone(),
             relief_shape: self.relief_shape.clone(),
-            relief_width: fmt_len(self.relief_width_cm),
-            relief_depth: fmt_len(self.relief_depth_cm),
-            mind_gap: fmt_len(self.minimum_gap_cm),
+            relief_width: len(self.relief_width_cm),
+            relief_depth: len(self.relief_depth_cm),
+            mind_gap: len(self.minimum_gap_cm),
             unfold_method: self.unfold_method.clone(),
             k_factor: self.k_factor,
             bend_allowance: self.bend_allowance(HALF_PI, None),
             corner_relief_shape: self.corner_relief_shape.clone(),
-            corner_relief_size: fmt_len(self.corner_relief_size_cm),
+            corner_relief_size: len(self.corner_relief_size_cm),
             corner_relief_placement: self.corner_relief_placement.clone(),
             three_bend_relief_shape: self.three_bend_relief_shape.clone(),
-            three_bend_relief_size: fmt_len(self.three_bend_relief_size_cm),
+            three_bend_relief_size: len(self.three_bend_relief_size_cm),
             bend_transition: self.bend_transition.clone(),
-            bend_transition_arc_radius: fmt_len(self.bend_transition_arc_radius_cm),
+            bend_transition_arc_radius: len(self.bend_transition_arc_radius_cm),
         }
     }
+}
+
+fn format_sheet_length(params: &ParameterSheet, cm: f64) -> String {
+    let units = params.units();
+    let v = units.to_preferred(Quantity::new(cm, Dimension::Length));
+    let u = units.preferred_name(Dimension::Length);
+    format!("{v:.4} {u}")
+        .trim_end_matches('0')
+        .trim_end_matches('.')
+        .to_string()
+        .replace("  ", " ")
 }
 
 pub(crate) fn dispatch(
@@ -122,16 +124,8 @@ pub(crate) fn dispatch(
     let (doc_id, params) = files.active_sheet_metal_part()?;
     let rule = rules.entry(doc_id).or_default();
     match method {
-        METHOD_SHEET_METAL_GET_STYLE => crate::host::encode_wire_reply(&SheetMetalStyleResult {
-            style: rule.to_wire(params),
-        }),
-        METHOD_SHEET_METAL_SET_STYLE => {
-            let args: SetSheetMetalStyleArgs = crate::host::decode_wire_arguments(method, request)?;
-            apply_style_edits(params, rule, args)?;
-            crate::host::encode_wire_reply(&SheetMetalStyleResult {
-                style: rule.to_wire(params),
-            })
-        }
+        METHOD_SHEET_METAL_GET_STYLE => style_reply(params, rule),
+        METHOD_SHEET_METAL_SET_STYLE => set_style(params, rule, method, request),
         METHOD_SHEET_METAL_BEND_ALLOWANCE => {
             let args: BendAllowanceArgs = crate::host::decode_wire_arguments(method, request)?;
             bend_allowance(params, rule, args)
@@ -139,6 +133,23 @@ pub(crate) fn dispatch(
         METHOD_SHEET_METAL_BENDS => bends_result(),
         _ => Err(Error(format!("sheetMetal: unsupported method {method:?}"))),
     }
+}
+
+fn style_reply(params: &ParameterSheet, rule: &SheetMetalRuleState) -> Result<Vec<u8>, Error> {
+    crate::host::encode_wire_reply(&SheetMetalStyleResult {
+        style: rule.to_wire(params),
+    })
+}
+
+fn set_style(
+    params: &ParameterSheet,
+    rule: &mut SheetMetalRuleState,
+    method: &str,
+    request: &[u8],
+) -> Result<Vec<u8>, Error> {
+    let args: SetSheetMetalStyleArgs = crate::host::decode_wire_arguments(method, request)?;
+    apply_style_edits(params, rule, args)?;
+    style_reply(params, rule)
 }
 
 fn resolve_qty(params: &ParameterSheet, expr: &str, dim: Dimension) -> Result<f64, Error> {
@@ -160,128 +171,171 @@ fn resolve_qty(params: &ParameterSheet, expr: &str, dim: Dimension) -> Result<f6
     Ok(quantity.value)
 }
 
+fn set_length_if_present(params: &ParameterSheet, expr: &str, slot: &mut f64) -> Result<(), Error> {
+    if !expr.trim().is_empty() {
+        *slot = resolve_qty(params, expr, Dimension::Length)?;
+    }
+    Ok(())
+}
+
+fn set_enum_if_present(
+    field: &str,
+    raw: &str,
+    allowed: &[&str],
+    slot: &mut String,
+) -> Result<(), Error> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Ok(());
+    }
+    if !allowed.contains(&trimmed) {
+        let joined = allowed.join("|");
+        return Err(Error(format!(
+            "sheetMetal {field} {trimmed:?}: want {joined}"
+        )));
+    }
+    *slot = trimmed.into();
+    Ok(())
+}
+
+fn apply_thickness_and_radius(
+    params: &ParameterSheet,
+    rule: &mut SheetMetalRuleState,
+    args: &SetSheetMetalStyleArgs,
+) -> Result<(), Error> {
+    apply_thickness(params, rule, &args.thickness)?;
+    apply_bend_radius(params, rule, &args.bend_radius)
+}
+
+fn apply_thickness(
+    params: &ParameterSheet,
+    rule: &mut SheetMetalRuleState,
+    raw: &str,
+) -> Result<(), Error> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Ok(());
+    }
+    let v = resolve_qty(params, raw, Dimension::Length)?;
+    if v <= 0.0 {
+        return Err(Error(format!(
+            "sheetMetal thickness {raw:?}: must be positive"
+        )));
+    }
+    rule.thickness_cm = v;
+    rule.thickness_expr = trimmed.into();
+    Ok(())
+}
+
+fn apply_bend_radius(
+    params: &ParameterSheet,
+    rule: &mut SheetMetalRuleState,
+    raw: &str,
+) -> Result<(), Error> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Ok(());
+    }
+    let v = resolve_qty(params, raw, Dimension::Length)?;
+    if v < 0.0 {
+        return Err(Error(format!(
+            "sheetMetal bendRadius {raw:?}: must be non-negative"
+        )));
+    }
+    rule.bend_radius_cm = v;
+    rule.bend_radius_expr = trimmed.into();
+    Ok(())
+}
+
 fn apply_style_edits(
     params: &ParameterSheet,
     rule: &mut SheetMetalRuleState,
     args: SetSheetMetalStyleArgs,
 ) -> Result<(), Error> {
-    if !args.thickness.trim().is_empty() {
-        let v = resolve_qty(params, &args.thickness, Dimension::Length)?;
-        if v <= 0.0 {
-            return Err(Error(format!(
-                "sheetMetal thickness {:?}: must be positive",
-                args.thickness
-            )));
-        }
-        rule.thickness_cm = v;
-        rule.thickness_expr = args.thickness.trim().into();
-    }
-    if !args.bend_radius.trim().is_empty() {
-        let v = resolve_qty(params, &args.bend_radius, Dimension::Length)?;
-        if v < 0.0 {
-            return Err(Error(format!(
-                "sheetMetal bendRadius {:?}: must be non-negative",
-                args.bend_radius
-            )));
-        }
-        rule.bend_radius_cm = v;
-        rule.bend_radius_expr = args.bend_radius.trim().into();
-    }
-    if !args.relief_shape.trim().is_empty() {
-        match args.relief_shape.trim() {
-            "round" | "straight" | "tear" => rule.relief_shape = args.relief_shape.trim().into(),
-            other => {
-                return Err(Error(format!(
-                    "sheetMetal reliefShape {other:?}: want round|straight|tear"
-                )));
-            }
-        }
-    }
-    if !args.relief_width.trim().is_empty() {
-        rule.relief_width_cm = resolve_qty(params, &args.relief_width, Dimension::Length)?;
-    }
-    if !args.relief_depth.trim().is_empty() {
-        rule.relief_depth_cm = resolve_qty(params, &args.relief_depth, Dimension::Length)?;
-    }
-    if !args.minimum_gap.trim().is_empty() {
-        rule.minimum_gap_cm = resolve_qty(params, &args.minimum_gap, Dimension::Length)?;
-    }
+    apply_thickness_and_radius(params, rule, &args)?;
+    set_enum_if_present(
+        "reliefShape",
+        &args.relief_shape,
+        &["round", "straight", "tear"],
+        &mut rule.relief_shape,
+    )?;
+    set_length_if_present(params, &args.relief_width, &mut rule.relief_width_cm)?;
+    set_length_if_present(params, &args.relief_depth, &mut rule.relief_depth_cm)?;
+    set_length_if_present(params, &args.minimum_gap, &mut rule.minimum_gap_cm)?;
     apply_corner_and_transition_edits(params, rule, &args)?;
     apply_unfold_edits(rule, &args)
 }
+
+const CORNER_SHAPES: &[&str] = &[
+    "trimToBend",
+    "round",
+    "square",
+    "tear",
+    "fullRound",
+    "roundWithRadius",
+    "intersection",
+];
+const CORNER_PLACEMENTS: &[&str] = &["bendTangent", "bendIntersection", "alongBend"];
+const BEND_TRANSITIONS: &[&str] = &["none", "intersection", "straightLine", "arc", "trimToBend"];
 
 fn apply_corner_and_transition_edits(
     params: &ParameterSheet,
     rule: &mut SheetMetalRuleState,
     args: &SetSheetMetalStyleArgs,
 ) -> Result<(), Error> {
-    let valid_corner = |s: &str| {
-        matches!(
-            s,
-            "trimToBend"
-                | "round"
-                | "square"
-                | "tear"
-                | "fullRound"
-                | "roundWithRadius"
-                | "intersection"
-        )
-    };
-    if !args.corner_relief_shape.trim().is_empty() {
-        let s = args.corner_relief_shape.trim();
-        if !valid_corner(s) {
-            return Err(Error(format!(
-                "sheetMetal cornerReliefShape {s:?}: want trimToBend|round|square|tear|fullRound|roundWithRadius|intersection"
-            )));
-        }
-        rule.corner_relief_shape = s.into();
-    }
-    if !args.three_bend_relief_shape.trim().is_empty() {
-        let s = args.three_bend_relief_shape.trim();
-        if !valid_corner(s) {
-            return Err(Error(format!(
-                "sheetMetal threeBendReliefShape {s:?}: want trimToBend|round|square|tear|fullRound|roundWithRadius|intersection"
-            )));
-        }
-        rule.three_bend_relief_shape = s.into();
-    }
-    if !args.corner_relief_placement.trim().is_empty() {
-        match args.corner_relief_placement.trim() {
-            "bendTangent" | "bendIntersection" | "alongBend" => {
-                rule.corner_relief_placement = args.corner_relief_placement.trim().into();
-            }
-            other => {
-                return Err(Error(format!(
-                    "sheetMetal cornerReliefPlacement {other:?}: want bendTangent|bendIntersection|alongBend"
-                )));
-            }
-        }
-    }
-    if !args.corner_relief_size.trim().is_empty() {
-        rule.corner_relief_size_cm =
-            resolve_qty(params, &args.corner_relief_size, Dimension::Length)?;
-    }
-    if !args.three_bend_relief_size.trim().is_empty() {
-        rule.three_bend_relief_size_cm =
-            resolve_qty(params, &args.three_bend_relief_size, Dimension::Length)?;
-    }
-    if !args.bend_transition.trim().is_empty() {
-        match args.bend_transition.trim() {
-            "none" | "intersection" | "straightLine" | "arc" | "trimToBend" => {
-                rule.bend_transition = args.bend_transition.trim().into();
-            }
-            other => {
-                return Err(Error(format!(
-                    "sheetMetal bendTransition {other:?}: want none|intersection|straightLine|arc|trimToBend"
-                )));
-            }
-        }
-    }
-    if !args.bend_transition_arc_radius.trim().is_empty() {
-        rule.bend_transition_arc_radius_cm =
-            resolve_qty(params, &args.bend_transition_arc_radius, Dimension::Length)?;
-    }
-    Ok(())
+    apply_corner_relief_edits(params, rule, args)?;
+    apply_transition_edits(params, rule, args)
+}
+
+fn apply_corner_relief_edits(
+    params: &ParameterSheet,
+    rule: &mut SheetMetalRuleState,
+    args: &SetSheetMetalStyleArgs,
+) -> Result<(), Error> {
+    let s = &args.corner_relief_shape;
+    set_enum_if_present(
+        "cornerReliefShape",
+        s,
+        CORNER_SHAPES,
+        &mut rule.corner_relief_shape,
+    )?;
+    let s3 = &args.three_bend_relief_shape;
+    set_enum_if_present(
+        "threeBendReliefShape",
+        s3,
+        CORNER_SHAPES,
+        &mut rule.three_bend_relief_shape,
+    )?;
+    let p = &args.corner_relief_placement;
+    set_enum_if_present(
+        "cornerReliefPlacement",
+        p,
+        CORNER_PLACEMENTS,
+        &mut rule.corner_relief_placement,
+    )?;
+    set_length_if_present(
+        params,
+        &args.corner_relief_size,
+        &mut rule.corner_relief_size_cm,
+    )
+}
+
+fn apply_transition_edits(
+    params: &ParameterSheet,
+    rule: &mut SheetMetalRuleState,
+    args: &SetSheetMetalStyleArgs,
+) -> Result<(), Error> {
+    let s3 = &args.three_bend_relief_size;
+    set_length_if_present(params, s3, &mut rule.three_bend_relief_size_cm)?;
+    let bt = &args.bend_transition;
+    set_enum_if_present(
+        "bendTransition",
+        bt,
+        BEND_TRANSITIONS,
+        &mut rule.bend_transition,
+    )?;
+    let r = &args.bend_transition_arc_radius;
+    set_length_if_present(params, r, &mut rule.bend_transition_arc_radius_cm)
 }
 
 fn apply_unfold_edits(
@@ -298,16 +352,19 @@ fn apply_unfold_edits(
         )));
     }
     if args.k_factor != 0.0 {
-        if !args.k_factor.is_finite() || args.k_factor < 0.0 || args.k_factor > 1.0 {
-            return Err(Error(format!(
-                "sheetMetal kFactor {}: expected value in [0, 1]",
-                args.k_factor
-            )));
-        }
-        rule.k_factor = args.k_factor;
+        rule.k_factor = validate_k_factor(args.k_factor)?;
     }
     rule.unfold_method = "kFactor".into();
     Ok(())
+}
+
+fn validate_k_factor(k: f64) -> Result<f64, Error> {
+    if !k.is_finite() || !(0.0..=1.0).contains(&k) {
+        return Err(Error(format!(
+            "sheetMetal kFactor {k}: expected value in [0, 1]"
+        )));
+    }
+    Ok(k)
 }
 
 fn bend_allowance(

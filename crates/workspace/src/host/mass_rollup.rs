@@ -45,23 +45,28 @@ pub(super) fn assembly_mass_properties(
 ) -> Result<MassPropertiesResult, Error> {
     let overrides = args.overrides.as_deref().unwrap_or_default();
     overrides.iter().try_for_each(validate_override)?;
-    let machined = super::assembly_features::machined_parts(ws, id);
+    let machined = super::assembly_features::machined_parts(ws, id)
+        .map_err(|cause| Error(cause.to_string()))?;
     let mut rollup = Rollup {
-        machined: machined.map_err(|cause| Error(cause.to_string()))?,
+        machined,
         ws,
         args,
         masses: MassRollup::default(),
         used_overrides: BTreeSet::new(),
     };
     rollup.visit_assembly(id, None)?;
-    let used = rollup.used_overrides;
+    verify_overrides_used(overrides, &rollup.used_overrides)?;
+    rollup.masses.result().map_err(Error)
+}
+
+fn verify_overrides_used(overrides: &[MassOverride], used: &BTreeSet<usize>) -> Result<(), Error> {
     if let Some(index) = (0..overrides.len()).find(|index| !used.contains(index)) {
         return Err(Error(format!(
             "mass override {:?}: expected the ID path or name path of one active occurrence, such as \"2\" or \"2/1\"",
             overrides[index].occurrence_key
         )));
     }
-    rollup.masses.result().map_err(Error)
+    Ok(())
 }
 
 fn validate_override(item: &MassOverride) -> Result<(), Error> {
@@ -97,28 +102,16 @@ impl Rollup<'_> {
         let local = row.placement().map_err(Error)?.cells;
         let own = self.occurrence_density(assembly, row.session_id)?;
         let id = row.session_id.to_string();
-        let Some(parent) = at else {
-            return Ok(Placement {
+        match at {
+            None => Ok(Placement {
                 id_path: id,
                 name_path: row.name.clone(),
                 world: local,
                 density: own,
                 depth: 1,
-            });
-        };
-        if parent.depth >= MAX_ROLLUP_DEPTH {
-            return Err(Error(format!(
-                "occurrence {:?} depth {}: expected at most {MAX_ROLLUP_DEPTH} levels without a cycle",
-                parent.name_path, parent.depth
-            )));
+            }),
+            Some(parent) => child_placement(parent, &row.name, &id, local, own),
         }
-        Ok(Placement {
-            id_path: format!("{}/{id}", parent.id_path),
-            name_path: format!("{}/{}", parent.name_path, row.name),
-            world: oblikovati_assembly::compose_placements(&parent.world, &local),
-            density: parent.density.or(own),
-            depth: parent.depth + 1,
-        })
     }
 
     fn occurrence_density(&self, assembly: DocumentId, row: u64) -> Result<Option<f64>, Error> {
@@ -142,47 +135,46 @@ impl Rollup<'_> {
             let added = self.masses.add_override(&lump, &place.world);
             return added.map_err(|e| occurrence_error(place, &e));
         }
-        // A virtual component has no geometry, so only an override can give it mass.
         let Some(reference) = row.component_reference() else {
             return Ok(());
         };
-        let source = self.ws.dependencies.source_of(assembly, reference);
-        let source = source.ok_or_else(|| {
-            Error(format!(
-                "occurrence {:?} component {reference:?}: expected a fully loaded component",
-                place.name_path
-            ))
-        })?;
-        let document = self.ws.document(source);
-        if document.is_some_and(|doc| doc.as_assembly().is_some()) {
+        let source = resolve_source(self.ws, assembly, reference, place)?;
+        if self
+            .ws
+            .document(source)
+            .is_some_and(|d| d.as_assembly().is_some())
+        {
             return self.visit_assembly(source, Some(place));
         }
         self.push_part(source, place)
     }
 
     fn push_part(&mut self, part: DocumentId, place: &Placement) -> Result<(), Error> {
-        let requested = self.args.density_g_cm3;
-        let density = match place.density.filter(|_| requested == 0.0) {
-            Some(density) => density,
-            None => part_density(self.ws, part, requested)?,
-        };
-        let evaluated = match self.machined.get(&place.id_path) {
-            Some(machined) => Arc::clone(machined),
-            None => {
-                let evaluated = self.ws.evaluate_part(part);
-                evaluated.map_err(|e| Error(e.to_string()))?
-            }
-        };
+        let density = resolve_part_density(self.ws, part, place, self.args.density_g_cm3)?;
+        let evaluated = self.evaluated_part_for(part, place)?;
         let integrals = evaluated
             .combined_mass_integrals(self.args.shell_thickness_cm)
             .map_err(|e| Error(e.to_string()))?;
         match integrals {
-            Some(props) => {
-                let added = self.masses.add_body(&props, density, &place.world);
-                added.map_err(|e| occurrence_error(place, &e))
-            }
+            Some(props) => self
+                .masses
+                .add_body(&props, density, &place.world)
+                .map_err(|e| occurrence_error(place, &e)),
             None => Ok(()),
         }
+    }
+
+    fn evaluated_part_for(
+        &mut self,
+        part: DocumentId,
+        place: &Placement,
+    ) -> Result<Arc<EvaluatedPart>, Error> {
+        if let Some(machined) = self.machined.get(&place.id_path) {
+            return Ok(Arc::clone(machined));
+        }
+        self.ws
+            .evaluate_part(part)
+            .map_err(|e| Error(e.to_string()))
     }
 
     /// Return the override of this occurrence, in the frame of its component.
@@ -201,6 +193,56 @@ impl Rollup<'_> {
             )));
         }
         Ok(Some(item.clone()))
+    }
+}
+
+fn child_placement(
+    parent: &Placement,
+    name: &str,
+    id: &str,
+    local: [f64; 16],
+    own: Option<f64>,
+) -> Result<Placement, Error> {
+    if parent.depth >= MAX_ROLLUP_DEPTH {
+        return Err(Error(format!(
+            "occurrence {:?} depth {}: expected at most {MAX_ROLLUP_DEPTH} levels without a cycle",
+            parent.name_path, parent.depth
+        )));
+    }
+    Ok(Placement {
+        id_path: format!("{}/{id}", parent.id_path),
+        name_path: format!("{}/{name}", parent.name_path),
+        world: oblikovati_assembly::compose_placements(&parent.world, &local),
+        density: parent.density.or(own),
+        depth: parent.depth + 1,
+    })
+}
+
+fn resolve_source(
+    ws: &WorkspaceState,
+    assembly: DocumentId,
+    reference: &str,
+    place: &Placement,
+) -> Result<DocumentId, Error> {
+    ws.dependencies
+        .source_of(assembly, reference)
+        .ok_or_else(|| {
+            Error(format!(
+                "occurrence {:?} component {reference:?}: expected a fully loaded component",
+                place.name_path
+            ))
+        })
+}
+
+fn resolve_part_density(
+    ws: &WorkspaceState,
+    part: DocumentId,
+    place: &Placement,
+    requested: f64,
+) -> Result<f64, Error> {
+    match place.density.filter(|_| requested == 0.0) {
+        Some(density) => Ok(density),
+        None => part_density(ws, part, requested),
     }
 }
 

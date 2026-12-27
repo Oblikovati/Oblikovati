@@ -47,16 +47,19 @@ pub(super) fn try_dispatch<F: DocumentFiles>(
     if method == METHOD_APPLICATION_API_VERSION {
         return Some(api_version());
     }
-    if let Some(reply) = super::updater::try_dispatch(&mut ws.state, version, method, request) {
-        return Some(reply);
-    }
-    if method.starts_with("documents.") {
-        return try_document(ws, guids, version, method, request);
-    }
-    if method.starts_with("transaction.") {
-        return super::transactions::try_transaction(&mut ws.state, method, request);
-    }
-    None
+    super::updater::try_dispatch(&mut ws.state, version, method, request)
+        .or_else(|| {
+            method
+                .starts_with("documents.")
+                .then(|| try_document(ws, guids, version, method, request))
+                .flatten()
+        })
+        .or_else(|| {
+            method
+                .starts_with("transaction.")
+                .then(|| super::transactions::try_transaction(&mut ws.state, method, request))
+                .flatten()
+        })
 }
 
 fn api_version() -> Result<Vec<u8>, Error> {
@@ -119,11 +122,12 @@ fn doc_create(
     };
     let id = ws
         .create_document(kind, name, version, guids)
-        .map_err(|e| Error(e.to_string()))?;
-    if !args.sub_type.trim().is_empty() {
+        .map_err(ws_err)?;
+    let sub = args.sub_type.trim();
+    if !sub.is_empty() {
         ws.require_document_mut(id)
-            .map_err(|cause| Error(cause.to_string()))?
-            .declare_sub_type(args.sub_type.trim());
+            .map_err(ws_err)?
+            .declare_sub_type(sub);
     }
     encode_wire_reply(&document_info(ws, id)?)
 }
@@ -136,21 +140,15 @@ fn doc_open<F: DocumentFiles>(
 ) -> Result<Vec<u8>, Error> {
     let args: OpenDocumentArgs = decode_wire_arguments(METHOD_DOCUMENTS_OPEN, request)?;
     if args.defer_content {
-        // The caller expects a document that does not read or update its sources.
         return Err(Error(format!(
-            "documents.open {:?}, deferContent true: expected false, because this version \
-             always reads the content",
+            "documents.open {:?}, deferContent true: expected false, because this version always reads the content",
             args.full_document_name
         )));
     }
+    let path = Path::new(&args.full_document_name);
     let id = ws
-        .open_document_with_options(
-            Path::new(&args.full_document_name),
-            args.express,
-            version,
-            guids,
-        )
-        .map_err(|e| Error(e.to_string()))?;
+        .open_document_with_options(path, args.express, version, guids)
+        .map_err(ws_err)?;
     encode_wire_reply(&document_info(&ws.state, id)?)
 }
 
@@ -229,16 +227,15 @@ fn close_one_document<F: DocumentFiles>(
     id: DocumentId,
     force: bool,
 ) -> Result<Vec<SaveWarning>, Error> {
+    let Some(doc) = ws.state.document(id) else {
+        return Ok(Vec::new());
+    };
     let mut warnings = Vec::new();
-    if ws.state.document(id).is_none() {
-        // A component closed together with the last assembly that used it.
-        return Ok(warnings);
-    }
-    let dirty = ws.state.document(id).is_some_and(OpenDocument::is_dirty);
-    if !force && dirty {
+    if !force && doc.is_dirty() {
         let saved = ws.save_document(id, version, guids).map_err(ws_err)?;
+        let raw = id.raw();
         warnings.extend(saved.into_iter().map(|w| SaveWarning {
-            document: id.raw(),
+            document: raw,
             code: w.code,
             detail: w.detail,
         }));

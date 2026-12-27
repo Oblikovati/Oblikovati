@@ -250,15 +250,14 @@ pub(super) fn check_new_window(
     if display_mode_name(mode).is_none() {
         return Err(refused_display_mode(method, mode));
     }
-    let projections = [
-        ORTHOGRAPHIC_PROJECTION,
-        PERSPECTIVE_PROJECTION,
-        PERSPECTIVE_WITH_ORTHO_FACES_PROJECTION,
-    ];
-    if projections.contains(&projection) {
+    if is_valid_projection(projection) {
         return Ok(());
     }
-    let known = projections.map(|one| one.0);
+    let known = [
+        ORTHOGRAPHIC_PROJECTION.0,
+        PERSPECTIVE_PROJECTION.0,
+        PERSPECTIVE_WITH_ORTHO_FACES_PROJECTION.0,
+    ];
     Err(Error(format!(
         "{method}: newWindowProjection {}: expected one of {known:?}",
         projection.0
@@ -340,8 +339,8 @@ fn is_valid_projection(proj: ProjectionTypeEnum) -> bool {
         || proj == PERSPECTIVE_WITH_ORTHO_FACES_PROJECTION
 }
 
-fn validate_camera(args: &SetCameraArgs) -> Result<(), Error> {
-    let vals = [
+fn camera_scalars(args: &SetCameraArgs) -> [f64; 10] {
+    [
         args.eye.x,
         args.eye.y,
         args.eye.z,
@@ -352,8 +351,11 @@ fn validate_camera(args: &SetCameraArgs) -> Result<(), Error> {
         args.up.y,
         args.up.z,
         args.fov,
-    ];
-    if vals.iter().any(|v| !v.is_finite()) {
+    ]
+}
+
+fn validate_camera(args: &SetCameraArgs) -> Result<(), Error> {
+    if camera_scalars(args).iter().any(|v| !v.is_finite()) {
         return Err(Error("view.setCamera: non-finite camera component".into()));
     }
     if args.fov <= 0.0 || args.fov >= std::f64::consts::PI {
@@ -372,24 +374,29 @@ fn validate_camera(args: &SetCameraArgs) -> Result<(), Error> {
     Ok(())
 }
 
+fn cross_norm_sq(a: [f64; 3], b: [f64; 3]) -> f64 {
+    let cx = a[1] * b[2] - a[2] * b[1];
+    let cy = a[2] * b[0] - a[0] * b[2];
+    let cz = a[0] * b[1] - a[1] * b[0];
+    cx * cx + cy * cy + cz * cz
+}
+
 fn validate_camera_basis(args: &SetCameraArgs) -> Result<(), Error> {
-    let (dx, dy, dz) = (
+    let dir = [
         args.target.x - args.eye.x,
         args.target.y - args.eye.y,
         args.target.z - args.eye.z,
-    );
-    let dist_sq = dx * dx + dy * dy + dz * dz;
+    ];
+    let dist_sq = dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2];
     if dist_sq < CAMERA_VECTOR_SQ_TOL {
         return Err(Error("view.setCamera: eye and target coincide".into()));
     }
-    let up_sq = args.up.x * args.up.x + args.up.y * args.up.y + args.up.z * args.up.z;
+    let up = [args.up.x, args.up.y, args.up.z];
+    let up_sq = up[0] * up[0] + up[1] * up[1] + up[2] * up[2];
     if up_sq < CAMERA_VECTOR_SQ_TOL {
         return Err(Error("view.setCamera: up vector is zero".into()));
     }
-    let cx = dy * args.up.z - dz * args.up.y;
-    let cy = dz * args.up.x - dx * args.up.z;
-    let cz = dx * args.up.y - dy * args.up.x;
-    if cx * cx + cy * cy + cz * cz <= CAMERA_VECTOR_SQ_TOL * dist_sq * up_sq {
+    if cross_norm_sq(dir, up) <= CAMERA_VECTOR_SQ_TOL * dist_sq * up_sq {
         return Err(Error(
             "view.setCamera: up vector is parallel to the view direction".into(),
         ));
@@ -401,29 +408,10 @@ fn orientation_frame(
     orientation: ViewOrientationTypeEnum,
     current: &CameraView,
 ) -> Option<CameraView> {
-    let d = 10.0;
-    let (eye, up) = match orientation {
-        x if x == FRONT_VIEW_ORIENTATION => ((0.0, 0.0, d), (0.0, 1.0, 0.0)),
-        x if x == BACK_VIEW_ORIENTATION => ((0.0, 0.0, -d), (0.0, 1.0, 0.0)),
-        x if x == RIGHT_VIEW_ORIENTATION => ((d, 0.0, 0.0), (0.0, 1.0, 0.0)),
-        x if x == LEFT_VIEW_ORIENTATION => ((-d, 0.0, 0.0), (0.0, 1.0, 0.0)),
-        x if x == TOP_VIEW_ORIENTATION => ((0.0, d, 0.0), (0.0, 0.0, -1.0)),
-        x if x == BOTTOM_VIEW_ORIENTATION => ((0.0, -d, 0.0), (0.0, 0.0, 1.0)),
-        x if x == ISO_TOP_RIGHT_VIEW_ORIENTATION || x == DEFAULT_VIEW_ORIENTATION => {
-            ((d, d, d), (0.0, 1.0, 0.0))
-        }
-        x if x == ISO_TOP_LEFT_VIEW_ORIENTATION => ((-d, d, d), (0.0, 1.0, 0.0)),
-        x if x == ISO_BOTTOM_RIGHT_VIEW_ORIENTATION => ((d, -d, d), (0.0, 1.0, 0.0)),
-        x if x == ISO_BOTTOM_LEFT_VIEW_ORIENTATION => ((-d, -d, d), (0.0, 1.0, 0.0)),
-        x if x == CURRENT_VIEW_ORIENTATION
-            || x == ARBITRARY_VIEW_ORIENTATION
-            || x == SAVED_CAMERA_VIEW_ORIENTATION =>
-        {
-            return Some(current.clone());
-        }
-        x if is_flat_orientation(x) => ((0.0, 0.0, d), (0.0, 1.0, 0.0)),
-        _ => return None,
-    };
+    if is_unchanged_orientation(orientation) {
+        return Some(current.clone());
+    }
+    let (eye, up) = orientation_eye_up(orientation)?;
     Some(CameraView {
         eye: Point {
             x: eye.0,
@@ -442,6 +430,34 @@ fn orientation_frame(
         },
         fov: current.fov,
         projection: current.projection,
+    })
+}
+
+fn is_unchanged_orientation(x: ViewOrientationTypeEnum) -> bool {
+    x == CURRENT_VIEW_ORIENTATION
+        || x == ARBITRARY_VIEW_ORIENTATION
+        || x == SAVED_CAMERA_VIEW_ORIENTATION
+}
+
+fn orientation_eye_up(
+    orientation: ViewOrientationTypeEnum,
+) -> Option<((f64, f64, f64), (f64, f64, f64))> {
+    let d = 10.0;
+    let y_up = (0.0, 1.0, 0.0);
+    Some(match orientation {
+        x if x == FRONT_VIEW_ORIENTATION || is_flat_orientation(x) => ((0.0, 0.0, d), y_up),
+        x if x == BACK_VIEW_ORIENTATION => ((0.0, 0.0, -d), y_up),
+        x if x == RIGHT_VIEW_ORIENTATION => ((d, 0.0, 0.0), y_up),
+        x if x == LEFT_VIEW_ORIENTATION => ((-d, 0.0, 0.0), y_up),
+        x if x == TOP_VIEW_ORIENTATION => ((0.0, d, 0.0), (0.0, 0.0, -1.0)),
+        x if x == BOTTOM_VIEW_ORIENTATION => ((0.0, -d, 0.0), (0.0, 0.0, 1.0)),
+        x if x == ISO_TOP_RIGHT_VIEW_ORIENTATION || x == DEFAULT_VIEW_ORIENTATION => {
+            ((d, d, d), y_up)
+        }
+        x if x == ISO_TOP_LEFT_VIEW_ORIENTATION => ((-d, d, d), y_up),
+        x if x == ISO_BOTTOM_RIGHT_VIEW_ORIENTATION => ((d, -d, d), y_up),
+        x if x == ISO_BOTTOM_LEFT_VIEW_ORIENTATION => ((-d, -d, d), y_up),
+        _ => return None,
     })
 }
 
