@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Files of certified shapes. STEP and IGES carry the exact B-rep; STL, OBJ, PLY, and 3MF are
 //! tessellated.
-use super::{checked_shape::kernel_parallel_enabled, kernel_messages::report_only_warnings};
+use super::{
+    checked_shape::kernel_parallel_enabled,
+    kernel_messages::{prepare_step_transfer, report_only_warnings},
+};
 use exchange_document::exchange_document;
 use martensite_tkbrep::{
     brep::BRepTool,
@@ -147,7 +150,7 @@ fn encode_exact(
 }
 
 fn encode_step(document: &Handle<TDocStdDocument>, schema: StepSchema) -> Result<Vec<u8>, String> {
-    report_only_warnings();
+    prepare_step_transfer()?;
     let text = |cause: Failure| format!("STEP export: {cause}");
     let parameters = DeStepParameters {
         write_schema: match schema {
