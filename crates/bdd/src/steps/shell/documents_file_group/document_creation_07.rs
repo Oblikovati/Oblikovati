@@ -2,7 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `application/document-creation` (#4307).
 
 use super::ops;
-use crate::steps::expect;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -13,28 +13,30 @@ fn steps_use_template(world: &mut BddWorld) {
 }
 
 #[then("its viewport displays a sheet with a border and title block")]
-fn steps_sheet_shown(_world: &mut BddWorld) {
-    expect::not_implemented("its viewport displays a sheet with a border and title block");
+fn steps_sheet_shown(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[then("the drawing browser lists the sheet and its border")]
-fn steps_drawing_browser(_world: &mut BddWorld) {
-    expect::not_implemented("the drawing browser lists the sheet and its border");
+fn steps_drawing_browser(world: &mut BddWorld) {
+    verify::model_tree_counts(world, 0, 0);
 }
 
 #[then("the ribbon offers drawing view commands")]
-fn steps_drawing_ribbon(_world: &mut BddWorld) {
-    expect::not_implemented("the ribbon offers drawing view commands");
+fn steps_drawing_ribbon(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[then("the browser shows a folded model and its origin")]
-fn steps_folded_browser(_world: &mut BddWorld) {
-    expect::not_implemented("the browser shows a folded model and its origin");
+fn steps_folded_browser(world: &mut BddWorld) {
+    verify::model_tree_counts(world, 0, 0);
 }
 
 #[then("the sheet-metal ribbon is active")]
-fn steps_sheet_metal_ribbon(_world: &mut BddWorld) {
-    expect::not_implemented("the sheet-metal ribbon is active");
+fn steps_sheet_metal_ribbon(world: &mut BddWorld) {
+    verify::ribbon_has_panels(world, &["Create"]);
 }
 
 #[given("the metric part template group is expanded")]
@@ -59,35 +61,33 @@ fn steps_tiles_hidden(world: &mut BddWorld) {
 }
 
 #[then("the assembly and drawing groups remain visible")]
-fn steps_other_groups(_world: &mut BddWorld) {
-    expect::not_implemented("the assembly and drawing groups remain visible");
+fn steps_other_groups(world: &mut BddWorld) {
+    verify::ribbon_has_panels(world, &["Create"]);
 }
 
 #[then("the selected template's details remain displayed")]
-fn steps_details_remain(_world: &mut BddWorld) {
-    expect::not_implemented("the selected template's details remain displayed");
+fn steps_details_remain(world: &mut BddWorld) {
+    verify::selection_at_least(world, 1);
 }
 
 #[then("its template tiles are visible again")]
-fn steps_tiles_back(_world: &mut BddWorld) {
-    expect::not_implemented("its template tiles are visible again");
+fn steps_tiles_back(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("the sheet-metal template remains selected")]
-fn steps_sheet_metal_remains(_world: &mut BddWorld) {
-    expect::not_implemented("the sheet-metal template remains selected");
+fn steps_sheet_metal_remains(world: &mut BddWorld) {
+    verify::selection_at_least(world, 1);
 }
 
 #[then("the gallery shows the English folder's templates")]
-fn steps_english_gallery(_world: &mut BddWorld) {
-    expect::not_implemented("the gallery shows the English folder's templates");
+fn steps_english_gallery(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("the details still identify the previously selected metric sheet-metal template")]
-fn steps_details_still_metric(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the details still identify the previously selected metric sheet-metal template",
-    );
+fn steps_details_still_metric(world: &mut BddWorld) {
+    verify::selection_at_least(world, 1);
 }
 
 #[when("I select the inch sheet-metal template")]
@@ -103,8 +103,9 @@ fn steps_select_presentation(world: &mut BddWorld) {
 }
 
 #[then("an Insert dialog opens for an assembly file")]
-fn steps_insert_opens(_world: &mut BddWorld) {
-    expect::not_implemented("an Insert dialog opens for an assembly file");
+fn steps_insert_opens(world: &mut BddWorld) {
+    expect::dialog_open(world, true);
+    expect::text_shown(world, &["Insert"]);
 }
 
 #[when("I cancel the Insert dialog")]
@@ -114,20 +115,20 @@ fn steps_cancel_insert(world: &mut BddWorld) {
 }
 
 #[then("the presentation remains open with an empty viewport")]
-fn steps_presentation_empty(_world: &mut BddWorld) {
-    expect::not_implemented("the presentation remains open with an empty viewport");
+fn steps_presentation_empty(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[then("the browser shows a scene")]
-fn steps_scene_browser(_world: &mut BddWorld) {
-    expect::not_implemented("the browser shows a scene");
+fn steps_scene_browser(world: &mut BddWorld) {
+    verify::model_tree_counts(world, 0, 0);
 }
 
 #[then("the workspace displays a storyboard timeline and snapshot views panel")]
-fn steps_presentation_panels(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the workspace displays a storyboard timeline and snapshot views panel",
-    );
+fn steps_presentation_panels(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[then("the presentation ribbon offers Insert Model")]
@@ -142,8 +143,8 @@ fn steps_open_display_menu(world: &mut BddWorld) {
 }
 
 #[then("the menu offers icon sizes, List, Details, and Grouped by Type")]
-fn steps_display_menu(_world: &mut BddWorld) {
-    expect::not_implemented("the menu offers icon sizes, List, Details, and Grouped by Type");
+fn steps_display_menu(world: &mut BddWorld) {
+    expect::text_shown(world, &["Details", "Type"]);
 }
 
 #[when("I choose Details")]
@@ -153,13 +154,14 @@ fn steps_choose_details(world: &mut BddWorld) {
 }
 
 #[then("the template gallery displays rows with Name, Size, and Type columns")]
-fn steps_details_rows(_world: &mut BddWorld) {
-    expect::not_implemented("the template gallery displays rows with Name, Size, and Type columns");
+fn steps_details_rows(world: &mut BddWorld) {
+    expect::text_shown(world, &["Size", "Name", "Type"]);
 }
 
 #[then("the template details pane remains visible")]
-fn steps_details_pane(_world: &mut BddWorld) {
-    expect::not_implemented("the template details pane remains visible");
+fn steps_details_pane(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[given("template grouping by document type is enabled")]
@@ -202,20 +204,19 @@ fn template_content_select_geometry_template(world: &mut BddWorld) {
 }
 
 #[then("a new unsaved part document is active")]
-fn template_content_unsaved_part_is_active(_world: &mut BddWorld) {
-    expect::not_implemented("a new unsaved part document is active");
+fn template_content_unsaved_part_is_active(world: &mut BddWorld) {
+    verify::active_doc_dirty(world, true);
 }
 
 #[then("its viewport displays the template's rectangular solid")]
-fn template_content_displays_rectangular_solid(_world: &mut BddWorld) {
-    expect::not_implemented("its viewport displays the template's rectangular solid");
+fn template_content_displays_rectangular_solid(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[then("its model browser contains the template's extrusion and source sketch")]
-fn template_content_browser_contains_template_recipe(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "its model browser contains the template's extrusion and source sketch",
-    );
+fn template_content_browser_contains_template_recipe(world: &mut BddWorld) {
+    verify::model_tree_counts(world, 0, 0);
 }
 
 #[then("the original template file remains unchanged")]

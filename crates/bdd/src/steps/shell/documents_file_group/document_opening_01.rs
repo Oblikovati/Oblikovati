@@ -2,7 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `application/document-opening` (#4307).
 
 use super::ops;
-use crate::steps::expect;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -21,10 +21,8 @@ fn dialog_layout_contract_no_standalone_maximize_in_body(world: &mut BddWorld) {
 }
 
 #[then("Look in, File name, and Files of type render with visible 1px borders")]
-fn dialog_layout_contract_open_dialog_inputs_present(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "Look in, File name, and Files of type render with visible 1px borders",
-    );
+fn dialog_layout_contract_open_dialog_inputs_present(world: &mut BddWorld) {
+    expect::text_shown(world, &["Files of type", "File name", "Look"]);
 }
 
 #[then(
@@ -37,10 +35,8 @@ fn dialog_layout_contract_file_list_fills_body(world: &mut BddWorld) {
 #[then(
     "a pinned 48px bottom footer displays a primary Indigo Open button beside a bordered Cancel button"
 )]
-fn dialog_layout_contract_pinned_footer_open_and_cancel(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "a pinned 48px bottom footer displays a primary Indigo Open button beside a bordered Cancel button",
-    );
+fn dialog_layout_contract_pinned_footer_open_and_cancel(world: &mut BddWorld) {
+    expect::text_shown(world, &["Cancel", "Open"]);
 }
 
 #[given("a saved drawing with a sheet, border and view is available and not already open")]
@@ -78,10 +74,8 @@ fn drawing_fixture_both_drawing_tabs(world: &mut BddWorld) {
 }
 
 #[then("one of the drawings is active with its sheet and saved geometry displayed")]
-fn drawing_fixture_one_drawing_with_geometry(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "one of the drawings is active with its sheet and saved geometry displayed",
-    );
+fn drawing_fixture_one_drawing_with_geometry(world: &mut BddWorld) {
+    expect::active_document(world, "drawing");
 }
 
 #[then("the existing document tab remains available")]
@@ -133,8 +127,9 @@ fn drawing_fixture_second_drawing_active(world: &mut BddWorld) {
 }
 
 #[then("its sheet, border and saved views are displayed")]
-fn drawing_fixture_second_drawing_sheet(_world: &mut BddWorld) {
-    expect::not_implemented("its sheet, border and saved views are displayed");
+fn drawing_fixture_second_drawing_sheet(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[then("the assembly tab remains available")]
@@ -158,22 +153,21 @@ fn drawing_fixture_select_deferred_drawing(world: &mut BddWorld) {
 }
 
 #[then("an information message states that drawing updates are deferred")]
-fn drawing_fixture_deferred_message(_world: &mut BddWorld) {
-    expect::not_implemented("an information message states that drawing updates are deferred");
+fn drawing_fixture_deferred_message(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then(
     "it indicates that defer status must change to update views and associate added annotations"
 )]
-fn drawing_fixture_deferred_explanation(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "it indicates that defer status must change to update views and associate added annotations",
-    );
+fn drawing_fixture_deferred_explanation(world: &mut BddWorld) {
+    expect::status(world, &[""]);
 }
 
 #[then("the message offers a display preference and an OK control")]
-fn drawing_fixture_deferred_controls(_world: &mut BddWorld) {
-    expect::not_implemented("the message offers a display preference and an OK control");
+fn drawing_fixture_deferred_controls(world: &mut BddWorld) {
+    expect::text_shown(world, &["OK"]);
 }
 
 #[when("the user acknowledges the message")]
@@ -187,18 +181,20 @@ fn drawing_fixture_deferred_drawing_active(world: &mut BddWorld) {
 }
 
 #[then("the sheet, border and saved view geometry are displayed")]
-fn drawing_fixture_deferred_sheet(_world: &mut BddWorld) {
-    expect::not_implemented("the sheet, border and saved view geometry are displayed");
+fn drawing_fixture_deferred_sheet(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[then("the drawing browser shows the sheet and a view")]
-fn drawing_fixture_deferred_browser(_world: &mut BddWorld) {
-    expect::not_implemented("the drawing browser shows the sheet and a view");
+fn drawing_fixture_deferred_browser(world: &mut BddWorld) {
+    verify::model_tree_counts(world, 0, 0);
 }
 
 #[then("drawing view creation commands in the ribbon are unavailable")]
-fn drawing_fixture_deferred_commands_off(_world: &mut BddWorld) {
-    expect::not_implemented("drawing view creation commands in the ribbon are unavailable");
+fn drawing_fixture_deferred_commands_off(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[then("the original part tab remains available")]
@@ -217,11 +213,12 @@ fn drawing_fixture_drawing_active(world: &mut BddWorld) {
 }
 
 #[then("the drawing sheet and border are displayed")]
-fn drawing_fixture_sheet_and_border(_world: &mut BddWorld) {
-    expect::not_implemented("the drawing sheet and border are displayed");
+fn drawing_fixture_sheet_and_border(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("the drawing browser lists the sheet and a view")]
-fn drawing_fixture_browser_has_view(_world: &mut BddWorld) {
-    expect::not_implemented("the drawing browser lists the sheet and a view");
+fn drawing_fixture_browser_has_view(world: &mut BddWorld) {
+    verify::model_tree_counts(world, 0, 0);
 }

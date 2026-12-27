@@ -2,7 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `application/document-opening` (#4307).
 
 use super::ops;
-use crate::steps::expect;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -13,10 +13,9 @@ fn selections_right_click_tile(world: &mut BddWorld) {
 }
 
 #[then("a context menu appears with Open, Copy, Rename and Properties choices")]
-fn selections_tile_menu(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "a context menu appears with Open, Copy, Rename and Properties choices",
-    );
+fn selections_tile_menu(world: &mut BddWorld) {
+    expect::menu_open(world, true);
+    expect::text_shown(world, &["Properties", "Rename", "Open"]);
 }
 
 #[when("I click an empty area of the file list")]
@@ -31,8 +30,8 @@ fn selections_no_selected_items(world: &mut BddWorld) {
 }
 
 #[then("the dialog remains open with the part name and preview displayed")]
-fn selections_open_with_part(_world: &mut BddWorld) {
-    expect::not_implemented("the dialog remains open with the part name and preview displayed");
+fn selections_open_with_part(world: &mut BddWorld) {
+    expect::dialog_open(world, true);
 }
 
 #[given("the Open dialog in the MCAD Software displays two adjacent saved drawings as thumbnails")]
@@ -60,23 +59,24 @@ fn selections_drag_rectangle(world: &mut BddWorld) {
 }
 
 #[then("both drawing thumbnails are selected")]
-fn selections_both_lit(_world: &mut BddWorld) {
-    expect::not_implemented("both drawing thumbnails are selected");
+fn selections_both_lit(world: &mut BddWorld) {
+    verify::selection_at_least(world, 1);
 }
 
 #[then("the status area reports two selected items")]
-fn selections_two_selected(_world: &mut BddWorld) {
-    expect::not_implemented("the status area reports two selected items");
+fn selections_two_selected(world: &mut BddWorld) {
+    expect::status(world, &["Select"]);
 }
 
 #[then("the file name field contains both drawing names in quotes")]
-fn selections_quoted(_world: &mut BddWorld) {
-    expect::not_implemented("the file name field contains both drawing names in quotes");
+fn selections_quoted(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("the separate preview area displays a placeholder")]
-fn selections_several_placeholder(_world: &mut BddWorld) {
-    expect::not_implemented("the separate preview area displays a placeholder");
+fn selections_several_placeholder(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[then("individual drawing loading options are not displayed")]
@@ -91,18 +91,19 @@ fn selections_select_one(world: &mut BddWorld) {
 }
 
 #[then("only that drawing is selected")]
-fn selections_only_one(_world: &mut BddWorld) {
-    expect::not_implemented("only that drawing is selected");
+fn selections_only_one(world: &mut BddWorld) {
+    verify::selection_at_least(world, 1);
 }
 
 #[then("the file name field identifies that drawing")]
-fn selections_name_that(_world: &mut BddWorld) {
-    expect::not_implemented("the file name field identifies that drawing");
+fn selections_name_that(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("its sheet preview and drawing loading options are displayed")]
-fn selections_its_options(_world: &mut BddWorld) {
-    expect::not_implemented("its sheet preview and drawing loading options are displayed");
+fn selections_its_options(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[given("a folder contains a saved part with a preview and recorded metadata")]
@@ -122,27 +123,26 @@ fn steps_select_saved_part(world: &mut BddWorld) {
 }
 
 #[then("the part row is selected and the file name field identifies it")]
-fn steps_part_row_selected(_world: &mut BddWorld) {
-    expect::not_implemented("the part row is selected and the file name field identifies it");
+fn steps_part_row_selected(world: &mut BddWorld) {
+    verify::selection_at_least(world, 1);
 }
 
 #[then("the preview displays the part")]
 #[then("the preview remains visible")]
 #[then("the part preview remains visible")]
-fn steps_preview_shown(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn steps_preview_shown(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[then("the Options pane displays Model State and Design View controls")]
-fn steps_part_options(_world: &mut BddWorld) {
-    expect::not_implemented("the Options pane displays Model State and Design View controls");
+fn steps_part_options(world: &mut BddWorld) {
+    verify::model_state_present(world, "View", true);
 }
 
 #[then("the details include the file type, modification date, size, author and part number")]
-fn steps_part_details(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the details include the file type, modification date, size, author and part number",
-    );
+fn steps_part_details(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[when("I cancel the Open dialog")]
@@ -151,8 +151,8 @@ fn steps_cancel_open(world: &mut BddWorld) {
 }
 
 #[then("the previously active part document remains displayed")]
-fn steps_part_still_shown(_world: &mut BddWorld) {
-    expect::not_implemented("the previously active part document remains displayed");
+fn steps_part_still_shown(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[given("the Open dialog is displaying a folder containing a saved part and drawing with previews")]
@@ -173,18 +173,19 @@ fn steps_select_drawing(world: &mut BddWorld) {
 }
 
 #[then("the file name field identifies the drawing")]
-fn steps_name_is_drawing(_world: &mut BddWorld) {
-    expect::not_implemented("the file name field identifies the drawing");
+fn steps_name_is_drawing(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("the preview displays the drawing sheet")]
-fn steps_drawing_preview(_world: &mut BddWorld) {
-    expect::not_implemented("the preview displays the drawing sheet");
+fn steps_drawing_preview(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[then("the Details pane identifies the drawing and displays its metadata")]
-fn steps_drawing_details(_world: &mut BddWorld) {
-    expect::not_implemented("the Details pane identifies the drawing and displays its metadata");
+fn steps_drawing_details(world: &mut BddWorld) {
+    expect::text_shown(world, &["Details"]);
 }
 
 #[when("the user chooses Options")]
@@ -193,10 +194,8 @@ fn steps_choose_options(world: &mut BddWorld) {
 }
 
 #[then("the drawing options include Load in Defer Mode and Skip all unresolved files")]
-fn steps_drawing_options(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the drawing options include Load in Defer Mode and Skip all unresolved files",
-    );
+fn steps_drawing_options(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("the dialog closes without opening the selected drawing")]

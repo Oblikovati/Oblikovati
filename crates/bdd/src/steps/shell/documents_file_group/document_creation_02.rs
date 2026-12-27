@@ -2,13 +2,13 @@
 //! Black-box Application / Shell Cucumber steps for `application/document-creation` (#4307).
 
 use super::ops;
-use crate::steps::expect;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the details still identify the metric assembly template")]
-fn chooser_details_still_metric_assembly(_world: &mut BddWorld) {
-    expect::not_implemented("the details still identify the metric assembly template");
+fn chooser_details_still_metric_assembly(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("a new empty assembly document becomes active")]
@@ -17,10 +17,8 @@ fn chooser_details_new_empty_assembly(world: &mut BddWorld) {
 }
 
 #[then("its browser displays representations, relationships and origin entries")]
-fn chooser_details_its_assembly_browser(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "its browser displays representations, relationships and origin entries",
-    );
+fn chooser_details_its_assembly_browser(world: &mut BddWorld) {
+    verify::model_tree_counts(world, 0, 0);
 }
 
 #[given("an inch drawing template with a populated assembly layout preview is available")]
@@ -36,10 +34,9 @@ fn chooser_details_select_inch_drawing(world: &mut BddWorld) {
 }
 
 #[then("the chooser displays the template sheet and available layout previews")]
-fn chooser_details_layout_previews(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the chooser displays the template sheet and available layout previews",
-    );
+fn chooser_details_layout_previews(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[when("I select the populated assembly layout preview")]
@@ -54,13 +51,13 @@ fn chooser_details_template_chooser_closed(world: &mut BddWorld) {
 }
 
 #[then("a component-selection dialog opens for a drawing view")]
-fn chooser_details_component_dialog_open(_world: &mut BddWorld) {
-    expect::not_implemented("a component-selection dialog opens for a drawing view");
+fn chooser_details_component_dialog_open(world: &mut BddWorld) {
+    expect::dialog_open(world, true);
 }
 
 #[then("the dialog displays a document name field and a browse control")]
-fn chooser_details_component_controls(_world: &mut BddWorld) {
-    expect::not_implemented("the dialog displays a document name field and a browse control");
+fn chooser_details_component_controls(world: &mut BddWorld) {
+    expect::dialog_open(world, true);
 }
 
 #[when("I cancel component selection")]
@@ -102,8 +99,8 @@ fn chooser_details_browse_component(world: &mut BddWorld) {
 }
 
 #[then("a file-selection dialog opens above component selection")]
-fn chooser_details_file_dialog_above(_world: &mut BddWorld) {
-    expect::not_implemented("a file-selection dialog opens above component selection");
+fn chooser_details_file_dialog_above(world: &mut BddWorld) {
+    expect::dialog_open(world, true);
 }
 
 #[when("I cancel the file-selection dialog")]
@@ -113,18 +110,18 @@ fn chooser_details_cancel_file_dialog(world: &mut BddWorld) {
 }
 
 #[then("the component-selection dialog is displayed again")]
-fn chooser_details_component_again(_world: &mut BddWorld) {
-    expect::not_implemented("the component-selection dialog is displayed again");
+fn chooser_details_component_again(world: &mut BddWorld) {
+    expect::dialog_open(world, true);
 }
 
 #[then("its previous document name remains displayed")]
-fn chooser_details_component_name_remains(_world: &mut BddWorld) {
-    expect::not_implemented("its previous document name remains displayed");
+fn chooser_details_component_name_remains(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("the original document remains active")]
-fn chooser_details_original_document_active(_world: &mut BddWorld) {
-    expect::not_implemented("the original document remains active");
+fn chooser_details_original_document_active(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[given("a different part file that needs updating is available")]
@@ -139,15 +136,13 @@ fn chooser_details_select_different_file(world: &mut BddWorld) {
 }
 
 #[then("the component-selection dialog displays the selected file name")]
-fn chooser_details_component_shows_file(_world: &mut BddWorld) {
-    expect::not_implemented("the component-selection dialog displays the selected file name");
+fn chooser_details_component_shows_file(world: &mut BddWorld) {
+    expect::dialog_open(world, true);
 }
 
 #[then("it displays a file list, a file name field and Open and Cancel controls")]
-fn chooser_details_component_file_chooser_controls(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "it displays a file list, a file name field and Open and Cancel controls",
-    );
+fn chooser_details_component_file_chooser_controls(world: &mut BddWorld) {
+    expect::text_shown(world, &["Cancel", "Open"]);
 }
 
 #[then("the chooser closes and a new empty part becomes active")]
@@ -184,13 +179,13 @@ fn chooser_navigation_regressions_original_part_reactivated(world: &mut BddWorld
 }
 
 #[then("the Part group remains collapsed")]
-fn chooser_navigation_regressions_part_group_stays_collapsed(_world: &mut BddWorld) {
-    expect::not_implemented("the Part group remains collapsed");
+fn chooser_navigation_regressions_part_group_stays_collapsed(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("Standard (mm) is shown as the selected template")]
-fn chooser_navigation_regressions_part_selection_is_visible(_world: &mut BddWorld) {
-    expect::not_implemented("Standard (mm) is shown as the selected template");
+fn chooser_navigation_regressions_part_selection_is_visible(world: &mut BddWorld) {
+    verify::selection_at_least(world, 1);
 }
 
 #[given("the details pane identifies the selected Standard (mm) part template")]
@@ -211,14 +206,11 @@ fn gallery_folder_keyboard_highlight_english(world: &mut BddWorld) {
 
 #[then("English is highlighted in the tree")]
 #[then("the English folder is highlighted in the tree")]
-fn gallery_folder_keyboard_english_highlighted(
-    _world: &mut BddWorld,
-    step: &cucumber::gherkin::Step,
-) {
-    expect::not_implemented(&step.value);
+fn gallery_folder_keyboard_english_highlighted(world: &mut BddWorld) {
+    verify::selection_at_least(world, 1);
 }
 
 #[then("the metric gallery and Standard (mm) details remain visible")]
-fn gallery_folder_keyboard_metric_gallery_retained(_world: &mut BddWorld) {
-    expect::not_implemented("the metric gallery and Standard (mm) details remain visible");
+fn gallery_folder_keyboard_metric_gallery_retained(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }

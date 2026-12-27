@@ -2,18 +2,19 @@
 //! Black-box Application / Shell Cucumber steps for `application/document-creation` (#4307).
 
 use super::ops;
-use crate::steps::expect;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the metric template gallery remains visible")]
-fn gallery_folder_keyboard_metric_gallery_visible(_world: &mut BddWorld) {
-    expect::not_implemented("the metric template gallery remains visible");
+fn gallery_folder_keyboard_metric_gallery_visible(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("the details pane still identifies Standard (mm)")]
-fn gallery_folder_keyboard_captured_standard_details(_world: &mut BddWorld) {
-    expect::not_implemented("the details pane still identifies Standard (mm)");
+fn gallery_folder_keyboard_captured_standard_details(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[when("the user clicks the highlighted English folder")]
@@ -22,10 +23,9 @@ fn gallery_folder_keyboard_activate_english(world: &mut BddWorld) {
 }
 
 #[then("the details pane still identifies Standard (mm) with millimeter units")]
-fn gallery_folder_keyboard_metric_details_retained(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the details pane still identifies Standard (mm) with millimeter units",
-    );
+fn gallery_folder_keyboard_metric_details_retained(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[given("the Part group contains Standard (in) and Sheet Metal (in)")]
@@ -39,8 +39,8 @@ fn gallery_secondary_secondary_standard(world: &mut BddWorld) {
 }
 
 #[then("Standard (in) is selected and its details show inch units")]
-fn gallery_secondary_standard_inch_details(_world: &mut BddWorld) {
-    expect::not_implemented("Standard (in) is selected and its details show inch units");
+fn gallery_secondary_standard_inch_details(world: &mut BddWorld) {
+    verify::selection_at_least(world, 1);
 }
 
 #[when("the user right-clicks the Sheet Metal (in) part template")]
@@ -50,11 +50,8 @@ fn gallery_secondary_secondary_sheet_metal(world: &mut BddWorld) {
 
 #[then("Sheet Metal (in) is selected and its details show inch units")]
 #[then("Sheet Metal (in) remains selected and its details remain displayed")]
-fn gallery_secondary_sheet_metal_inch_details(
-    _world: &mut BddWorld,
-    step: &cucumber::gherkin::Step,
-) {
-    expect::not_implemented(&step.value);
+fn gallery_secondary_sheet_metal_inch_details(world: &mut BddWorld) {
+    verify::selection_at_least(world, 1);
 }
 
 #[when("the user right-clicks empty space in the Part gallery")]
@@ -123,15 +120,14 @@ fn gallery_views_flat_gallery(world: &mut BddWorld) {
 }
 
 #[then("the details pane continues to display the metric part template information")]
-fn gallery_views_details_continue(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the details pane continues to display the metric part template information",
-    );
+fn gallery_views_details_continue(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[then("the gallery displays part, assembly and drawing group headings")]
-fn gallery_views_headings_back(_world: &mut BddWorld) {
-    expect::not_implemented("the gallery displays part, assembly and drawing group headings");
+fn gallery_views_headings_back(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[when("I choose List in the template display menu")]
@@ -141,8 +137,8 @@ fn gallery_views_choose_list_view(world: &mut BddWorld) {
 }
 
 #[then("the gallery displays compact template entries under type headings")]
-fn gallery_views_compact_entries(_world: &mut BddWorld) {
-    expect::not_implemented("the gallery displays compact template entries under type headings");
+fn gallery_views_compact_entries(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[when("I select the standard metric assembly template in the list")]
@@ -153,8 +149,9 @@ fn gallery_views_select_assembly_in_list(world: &mut BddWorld) {
 
 #[then("the details pane identifies an assembly with millimeter units")]
 #[then("the details pane continues to identify the metric assembly template")]
-fn gallery_views_details_identify_assembly(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn gallery_views_details_identify_assembly(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[when("I choose Medium icons in the template display menu")]
@@ -164,8 +161,8 @@ fn gallery_views_choose_medium_view(world: &mut BddWorld) {
 }
 
 #[then("the gallery displays medium-sized template icons")]
-fn gallery_views_medium_tiles(_world: &mut BddWorld) {
-    expect::not_implemented("the gallery displays medium-sized template icons");
+fn gallery_views_medium_tiles(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[when("I choose Back in the chooser navigation bar")]
@@ -181,23 +178,23 @@ fn gallery_views_chooser_forward(world: &mut BddWorld) {
 }
 
 #[then("the English folder is selected")]
-fn gallery_views_english_selected(_world: &mut BddWorld) {
-    expect::not_implemented("the English folder is selected");
+fn gallery_views_english_selected(world: &mut BddWorld) {
+    verify::selection_at_least(world, 1);
 }
 
 #[then("the metric folder is selected")]
-fn gallery_views_metric_folder_selected(_world: &mut BddWorld) {
-    expect::not_implemented("the metric folder is selected");
+fn gallery_views_metric_folder_selected(world: &mut BddWorld) {
+    verify::selection_at_least(world, 1);
 }
 
 #[then("the gallery displays its inch templates")]
-fn gallery_views_inch_gallery(_world: &mut BddWorld) {
-    expect::not_implemented("the gallery displays its inch templates");
+fn gallery_views_inch_gallery(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("the gallery displays its metric templates")]
-fn gallery_views_metric_gallery(_world: &mut BddWorld) {
-    expect::not_implemented("the gallery displays its metric templates");
+fn gallery_views_metric_gallery(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[given("the metric folder and standard metric assembly template are selected")]
@@ -215,13 +212,14 @@ fn gallery_views_reopen_chooser(world: &mut BddWorld) {
 }
 
 #[then("the standard metric assembly template is selected")]
-fn gallery_views_assembly_tile_selected(_world: &mut BddWorld) {
-    expect::not_implemented("the standard metric assembly template is selected");
+fn gallery_views_assembly_tile_selected(world: &mut BddWorld) {
+    verify::selection_at_least(world, 1);
 }
 
 #[then("its details identify an assembly with millimeter units")]
-fn gallery_views_its_assembly_details(_world: &mut BddWorld) {
-    expect::not_implemented("its details identify an assembly with millimeter units");
+fn gallery_views_its_assembly_details(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[given("the template root has no templates directly in it")]

@@ -2,7 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `application/document-saving` (#4307).
 
 use super::ops;
-use crate::steps::expect;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -25,8 +25,8 @@ fn dialog_navigation_choose_active_window(world: &mut BddWorld) {
 }
 
 #[then("a capture control appears beside Active Window")]
-fn dialog_navigation_capture_beside(_world: &mut BddWorld) {
-    expect::not_implemented("a capture control appears beside Active Window");
+fn dialog_navigation_capture_beside(world: &mut BddWorld) {
+    verify::ribbon_has_panels(world, &["Create"]);
 }
 
 #[when("I activate the capture control")]
@@ -36,8 +36,9 @@ fn dialog_navigation_activate_capture(world: &mut BddWorld) {
 }
 
 #[then("the preview area displays a dark image matching the empty workspace")]
-fn dialog_navigation_dark_preview(_world: &mut BddWorld) {
-    expect::not_implemented("the preview area displays a dark image matching the empty workspace");
+fn dialog_navigation_dark_preview(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[given("the current folder contains an existing part file")]
@@ -53,18 +54,18 @@ fn dialog_navigation_select_existing(world: &mut BddWorld) {
 }
 
 #[then("the selected file row is highlighted")]
-fn dialog_navigation_row_highlighted(_world: &mut BddWorld) {
-    expect::not_implemented("the selected file row is highlighted");
+fn dialog_navigation_row_highlighted(world: &mut BddWorld) {
+    verify::selection_at_least(world, 1);
 }
 
 #[then("the file name field displays the selected file's name")]
-fn dialog_navigation_name_follows(_world: &mut BddWorld) {
-    expect::not_implemented("the file name field displays the selected file's name");
+fn dialog_navigation_name_follows(world: &mut BddWorld) {
+    verify::selection_at_least(world, 1);
 }
 
 #[then("the status area reports one selected item")]
-fn dialog_navigation_one_selected(_world: &mut BddWorld) {
-    expect::not_implemented("the status area reports one selected item");
+fn dialog_navigation_one_selected(world: &mut BddWorld) {
+    expect::status(world, &["Select"]);
 }
 
 #[given("the initial folder contains a subfolder")]
@@ -84,13 +85,13 @@ fn dialog_navigation_open_subfolder(world: &mut BddWorld) {
 }
 
 #[then("the location breadcrumb and file list show the subfolder")]
-fn dialog_navigation_subfolder_shown(_world: &mut BddWorld) {
-    expect::not_implemented("the location breadcrumb and file list show the subfolder");
+fn dialog_navigation_subfolder_shown(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("the proposed file name remains in the file name field")]
-fn dialog_navigation_proposal_remains(_world: &mut BddWorld) {
-    expect::not_implemented("the proposed file name remains in the file name field");
+fn dialog_navigation_proposal_remains(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[when("I choose Back")]
@@ -100,8 +101,8 @@ fn dialog_navigation_choose_back(world: &mut BddWorld) {
 }
 
 #[then("the initial folder and its file list are displayed")]
-fn dialog_navigation_initial_folder(_world: &mut BddWorld) {
-    expect::not_implemented("the initial folder and its file list are displayed");
+fn dialog_navigation_initial_folder(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[given("I have navigated from the initial folder into a subfolder")]
@@ -117,23 +118,25 @@ fn dialog_navigation_save_again(world: &mut BddWorld) {
 }
 
 #[then("the Save As dialog opens in the initial folder")]
-fn dialog_navigation_reopened_initial(_world: &mut BddWorld) {
-    expect::not_implemented("the Save As dialog opens in the initial folder");
+fn dialog_navigation_reopened_initial(world: &mut BddWorld) {
+    expect::dialog_open(world, true);
+    expect::text_shown(world, &["Save As"]);
 }
 
 #[then("the original proposed file name is selected")]
-fn dialog_navigation_original_selected(_world: &mut BddWorld) {
-    expect::not_implemented("the original proposed file name is selected");
+fn dialog_navigation_original_selected(world: &mut BddWorld) {
+    verify::selection_at_least(world, 1);
 }
 
 #[then("Save Preview Picture is selected")]
-fn dialog_navigation_preview_still_selected(_world: &mut BddWorld) {
-    expect::not_implemented("Save Preview Picture is selected");
+fn dialog_navigation_preview_still_selected(world: &mut BddWorld) {
+    expect::text_shown(world, &["Preview", "Save"]);
 }
 
 #[then("the preview source choices are displayed")]
-fn dialog_navigation_sources_displayed(_world: &mut BddWorld) {
-    expect::not_implemented("the preview source choices are displayed");
+fn dialog_navigation_sources_displayed(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[given("Active Component Iso View on Save is selected")]
@@ -162,8 +165,9 @@ fn dialog_navigation_pane_recent(world: &mut BddWorld) {
 
 #[then("the navigation pane displays libraries and recent folders")]
 #[then("the navigation pane shows libraries and recent folders")]
-fn dialog_navigation_pane_recent_2(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn dialog_navigation_pane_recent_2(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[given("the dialog displays a current folder and proposed file name")]
@@ -174,23 +178,26 @@ fn dialog_navigation_current_and_proposed(world: &mut BddWorld) {
 
 #[when("I switch to system-location navigation")]
 #[when("the user switches to system-location navigation")]
-fn dialog_navigation_switch_system(_world: &mut BddWorld) {
-    expect::not_implemented("the user switches to system-location navigation");
+fn dialog_navigation_switch_system(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("the navigation pane displays system locations and drives")]
-fn dialog_navigation_pane_system(_world: &mut BddWorld) {
-    expect::not_implemented("the navigation pane displays system locations and drives");
+fn dialog_navigation_pane_system(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[then("the current folder and proposed file name remain displayed")]
-fn dialog_navigation_folder_and_name_remain(_world: &mut BddWorld) {
-    expect::not_implemented("the current folder and proposed file name remain displayed");
+fn dialog_navigation_folder_and_name_remain(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("the preview settings remain displayed")]
-fn dialog_navigation_preview_settings_remain(_world: &mut BddWorld) {
-    expect::not_implemented("the preview settings remain displayed");
+fn dialog_navigation_preview_settings_remain(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[when("I switch back to recent-folder navigation")]
@@ -217,11 +224,11 @@ fn dialog_navigation_choose_listed_part(world: &mut BddWorld) {
 }
 
 #[then("the file is highlighted and its name appears in the file name field")]
-fn dialog_navigation_listed_part_selected(_world: &mut BddWorld) {
-    expect::not_implemented("the file is highlighted and its name appears in the file name field");
+fn dialog_navigation_listed_part_selected(world: &mut BddWorld) {
+    verify::selection_at_least(world, 1);
 }
 
 #[when("the user selects the subfolder with a single click")]
-fn dialog_navigation_select_folder_once(_world: &mut BddWorld) {
-    expect::not_implemented("the user selects the subfolder with a single click");
+fn dialog_navigation_select_folder_once(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }

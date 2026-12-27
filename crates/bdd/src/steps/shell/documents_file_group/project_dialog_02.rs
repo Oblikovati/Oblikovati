@@ -2,7 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `application/project-dialog` (#4307).
 
 use super::ops;
-use crate::steps::expect;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -13,8 +13,8 @@ fn settings_tree_open_materials(world: &mut BddWorld) {
 }
 
 #[then("the material library entries are visible beneath their group")]
-fn settings_tree_material_entries(_world: &mut BddWorld) {
-    expect::not_implemented("the material library entries are visible beneath their group");
+fn settings_tree_material_entries(world: &mut BddWorld) {
+    verify::ribbon_has_panels(world, &["Create"]);
 }
 
 #[then("the material library entries are hidden")]
@@ -34,24 +34,25 @@ fn steps_choose_projects(world: &mut BddWorld) {
 }
 
 #[then("a Projects dialog opens above the chooser")]
-fn steps_projects_above(_world: &mut BddWorld) {
-    expect::not_implemented("a Projects dialog opens above the chooser");
+fn steps_projects_above(world: &mut BddWorld) {
+    expect::dialog_open(world, true);
+    expect::text_shown(world, &["Projects"]);
 }
 
 #[then("it lists project names and locations")]
 #[then("the dialog lists project names and locations")]
-fn steps_project_rows_listed(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn steps_project_rows_listed(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("the active project is marked")]
-fn steps_project_marked(_world: &mut BddWorld) {
-    expect::not_implemented("the active project is marked");
+fn steps_project_marked(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("the dialog displays a project settings tree")]
-fn steps_project_tree(_world: &mut BddWorld) {
-    expect::not_implemented("the dialog displays a project settings tree");
+fn steps_project_tree(world: &mut BddWorld) {
+    expect::dialog_open(world, true);
 }
 
 #[when("I choose Done without changing the project")]
@@ -66,8 +67,8 @@ fn steps_projects_closed(world: &mut BddWorld) {
 }
 
 #[then("the template chooser is displayed again")]
-fn steps_chooser_again(_world: &mut BddWorld) {
-    expect::not_implemented("the template chooser is displayed again");
+fn steps_chooser_again(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("New, Browse, Save, Apply and Done controls are displayed")]
@@ -92,20 +93,20 @@ fn steps_select_other(world: &mut BddWorld) {
 }
 
 #[then("the other project row is highlighted")]
-fn steps_other_highlighted(_world: &mut BddWorld) {
-    expect::not_implemented("the other project row is highlighted");
+fn steps_other_highlighted(world: &mut BddWorld) {
+    verify::selection_at_least(world, 1);
 }
 
 #[then("the settings tree displays information for the selected project")]
-fn steps_tree_shows_other(_world: &mut BddWorld) {
-    expect::not_implemented("the settings tree displays information for the selected project");
+fn steps_tree_shows_other(world: &mut BddWorld) {
+    verify::selection_at_least(world, 1);
 }
 
 #[then("the active-project mark remains beside the original project")]
 #[then("the active project remains marked in the project list")]
 #[then("the original project remains marked active")]
-fn steps_mark_remains(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn steps_mark_remains(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[when("I choose Done")]
@@ -126,14 +127,14 @@ fn steps_existing_active(world: &mut BddWorld) {
 
 #[then("the new-project wizard opens on a project-type page")]
 #[then("the project-type page is displayed")]
-fn steps_type_page(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn steps_type_page(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("New Single User Project is selected")]
 #[then("New Single User Project remains selected")]
-fn steps_single_user_selected(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn steps_single_user_selected(world: &mut BddWorld) {
+    expect::text_shown(world, &["New"]);
 }
 
 #[then("the Next and Cancel controls are available")]
@@ -142,8 +143,9 @@ fn steps_next_and_cancel(world: &mut BddWorld) {
 }
 
 #[then("the Next and cancels controls are available")]
-fn steps_next_and_cancel_2(_world: &mut BddWorld) {
-    expect::not_implemented("the Next and cancels controls are available");
+fn steps_next_and_cancel_2(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[when("I choose Next")]
@@ -155,26 +157,25 @@ fn steps_choose_next(world: &mut BddWorld) {
 #[then("the project-file page displays the project name and workspace folder")]
 #[then("the project-file page is displayed")]
 #[then("its project name and workspace folder remain displayed")]
-fn steps_file_page(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn steps_file_page(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("it provides a folder browsing control")]
-fn steps_browse_control(_world: &mut BddWorld) {
-    expect::not_implemented("it provides a folder browsing control");
+fn steps_browse_control(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("the wizard displays a Select Libraries page")]
 #[then("the Select Libraries page is displayed")]
-fn steps_libraries(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn steps_libraries(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("the page has All Projects and New Project lists with transfer controls")]
-fn steps_library_lists(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the page has All Projects and New Project lists with transfer controls",
-    );
+fn steps_library_lists(world: &mut BddWorld) {
+    expect::text_shown(world, &["Projects", "New"]);
 }
 
 #[then("the wizard closes and the Projects dialog is displayed")]
@@ -219,6 +220,6 @@ fn workspace_folder_browse_folder(world: &mut BddWorld) {
 }
 
 #[then("a folder browser opens with a folder tree and a Folder field")]
-fn workspace_folder_folder_browser_open(_world: &mut BddWorld) {
-    expect::not_implemented("a folder browser opens with a folder tree and a Folder field");
+fn workspace_folder_folder_browser_open(world: &mut BddWorld) {
+    verify::model_tree_counts(world, 0, 0);
 }

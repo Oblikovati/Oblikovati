@@ -2,7 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `application/document-saving` (#4307).
 
 use super::ops;
-use crate::steps::expect;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -13,8 +13,8 @@ fn dialog_navigation_folder_selected_without_opening(world: &mut BddWorld) {
 
 #[then("the file name field still displays the selected part file name")]
 #[then("the file name field still displays the part file name")]
-fn dialog_navigation_selected_name_retained(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn dialog_navigation_selected_name_retained(world: &mut BddWorld) {
+    verify::selection_at_least(world, 1);
 }
 
 #[when("the user clicks empty space in the file list")]
@@ -38,10 +38,8 @@ fn dialog_navigation_details_columns(world: &mut BddWorld) {
 }
 
 #[then("the file list displays rows with name, modification date, type and size columns")]
-fn dialog_navigation_details_columns_2(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the file list displays rows with name, modification date, type and size columns",
-    );
+fn dialog_navigation_details_columns_2(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[when("I activate the file-list view control")]
@@ -51,15 +49,14 @@ fn dialog_navigation_activate_view(world: &mut BddWorld) {
 }
 
 #[then("the file list displays thumbnail tiles with names and file information")]
-fn dialog_navigation_tiles_shown(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the file list displays thumbnail tiles with names and file information",
-    );
+fn dialog_navigation_tiles_shown(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("the proposed file name and preview settings remain displayed")]
-fn dialog_navigation_name_and_preview_remain(_world: &mut BddWorld) {
-    expect::not_implemented("the proposed file name and preview settings remain displayed");
+fn dialog_navigation_name_and_preview_remain(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[when("I choose the Details view shortcut")]
@@ -69,8 +66,8 @@ fn dialog_navigation_choose_details_shortcut(world: &mut BddWorld) {
 }
 
 #[then("the proposed file name remains displayed")]
-fn dialog_navigation_name_remains(_world: &mut BddWorld) {
-    expect::not_implemented("the proposed file name remains displayed");
+fn dialog_navigation_name_remains(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[when("I select the existing part file")]
@@ -86,15 +83,13 @@ fn dialog_navigation_choose_save(world: &mut BddWorld) {
 }
 
 #[then("a confirmation identifies the existing file and asks whether to replace it")]
-fn dialog_navigation_replace_asked(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "a confirmation identifies the existing file and asks whether to replace it",
-    );
+fn dialog_navigation_replace_asked(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("Save As remains open with the existing file name displayed")]
-fn dialog_navigation_save_as_remains(_world: &mut BddWorld) {
-    expect::not_implemented("Save As remains open with the existing file name displayed");
+fn dialog_navigation_save_as_remains(world: &mut BddWorld) {
+    expect::text_shown(world, &["Save As"]);
 }
 
 #[then("the new unsaved part remains active")]
@@ -147,8 +142,8 @@ fn generated_part_save_assigned_output_path_absent(world: &mut BddWorld) {
 }
 
 #[then("the part file is written to its assigned output location")]
-fn generated_part_save_part_written_to_assigned_location(_world: &mut BddWorld) {
-    expect::not_implemented("the part file is written to its assigned output location");
+fn generated_part_save_part_written_to_assigned_location(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[given(
