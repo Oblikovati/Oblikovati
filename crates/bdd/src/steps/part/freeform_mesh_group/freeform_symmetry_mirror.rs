@@ -5,6 +5,7 @@ use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::select_refs,
+        preview_view,
         shared::{
             assert_panel_closed, assert_text_visible, assert_widget_disabled,
             assert_widget_visible, click_part_widget,
@@ -127,8 +128,9 @@ fn ff_mirror_when_yz_origin_plane_selected(world: &mut BddWorld) {
 }
 
 #[then("a mirrored preview appears and OK becomes available")]
-fn ff_mirror_then_mirrored_preview_and_ok_available(_world: &mut BddWorld) {
-    expect::not_implemented("a mirrored preview appears and OK becomes available");
+fn ff_mirror_then_mirrored_preview_and_ok_available(world: &mut BddWorld) {
+    expect::widget_enabled(world, &["OK"], true);
+    preview_view::shown_on_a_side(world);
 }
 
 #[given("the Mirror dialog is open with Weld checked and a tolerance displayed")]

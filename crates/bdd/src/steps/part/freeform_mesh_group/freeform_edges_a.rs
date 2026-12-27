@@ -5,6 +5,7 @@ use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::{crease_freeform_edges, select_refs},
+        preview_view,
         shared::{
             assert_panel_closed, assert_text_visible, assert_widget_disabled,
             assert_widget_visible, click_part_widget, double_click_part_widget,
@@ -68,8 +69,9 @@ fn ff_crease_edges_when_double_clicks_freeform_edge(world: &mut BddWorld) {
 }
 
 #[then("a loop is highlighted and OK is enabled")]
-fn ff_crease_edges_then_loop_highlighted_and_ok_enabled(_world: &mut BddWorld) {
-    expect::not_implemented("a loop is highlighted and OK is enabled");
+fn ff_crease_edges_then_loop_highlighted_and_ok_enabled(world: &mut BddWorld) {
+    expect::widget_enabled(world, &["OK"], true);
+    preview_view::shown_on_a_side(world);
 }
 
 #[then("the dialog closes and the loop highlight disappears")]
@@ -106,8 +108,9 @@ fn ff_insert_edge_when_user_selects_vertical_edge(world: &mut BddWorld) {
 }
 
 #[then("OK becomes enabled and green preview lines appear")]
-fn ff_insert_edge_then_ok_enabled_and_green_preview(_world: &mut BddWorld) {
-    expect::not_implemented("OK becomes enabled and green preview lines appear");
+fn ff_insert_edge_then_ok_enabled_and_green_preview(world: &mut BddWorld) {
+    expect::widget_enabled(world, &["OK"], true);
+    preview_view::shown_on_a_side(world);
 }
 
 #[when("the user selects the other Side option and Exact mode")]

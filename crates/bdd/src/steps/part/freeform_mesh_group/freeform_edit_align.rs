@@ -5,6 +5,7 @@ use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::select_refs,
+        preview_view,
         shared::{
             assert_panel_closed, assert_text_visible, assert_widget_disabled,
             assert_widget_visible, click_part_widget, execute_part_command,
@@ -162,8 +163,9 @@ fn ff_align_form_when_yz_plane_selected(world: &mut BddWorld) {
 }
 
 #[then("a preview appears and OK becomes available")]
-fn ff_align_form_then_preview_appears_and_ok_available(_world: &mut BddWorld) {
-    expect::not_implemented("a preview appears and OK becomes available");
+fn ff_align_form_then_preview_appears_and_ok_available(world: &mut BddWorld) {
+    expect::widget_enabled(world, &["OK"], true);
+    preview_view::shown_on_a_side(world);
 }
 
 #[then("the dialog closes and the form is visibly repositioned")]

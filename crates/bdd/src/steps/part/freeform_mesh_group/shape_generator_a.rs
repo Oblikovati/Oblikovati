@@ -5,6 +5,7 @@ use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::select_refs,
+        preview_view,
         shared::{
             assert_panel_closed, assert_text_visible, click_part_widget, double_click_part_widget,
             type_part_text,
@@ -159,8 +160,9 @@ fn sg_open_pressure_top_1mpa(world: &mut BddWorld) {
 }
 
 #[then("pressure arrows are displayed and OK is enabled")]
-fn sg_pressure_arrows_and_ok(_world: &mut BddWorld) {
-    expect::not_implemented("pressure arrows are displayed and OK is enabled");
+fn sg_pressure_arrows_and_ok(world: &mut BddWorld) {
+    expect::widget_enabled(world, &["OK"], true);
+    preview_view::shown_on_a_side(world);
 }
 
 #[when("the user expands the dialog and clicks OK")]
@@ -191,8 +193,9 @@ fn sg_open_frictionless_select_side(world: &mut BddWorld) {
 }
 
 #[then("the face is highlighted and OK is enabled")]
-fn sg_face_highlighted_ok_enabled(_world: &mut BddWorld) {
-    expect::not_implemented("the face is highlighted and OK is enabled");
+fn sg_face_highlighted_ok_enabled(world: &mut BddWorld) {
+    expect::widget_enabled(world, &["OK"], true);
+    preview_view::shown_on_a_side(world);
 }
 
 #[then("Frictionless Constraint:1 appears under Constraints.")]

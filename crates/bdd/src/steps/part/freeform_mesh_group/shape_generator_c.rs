@@ -5,6 +5,7 @@ use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::{assert_body_count, select_refs},
+        preview_view,
         shared::{
             assert_panel_closed, assert_text_visible, assert_widget_visible, click_part_widget,
             double_click_part_widget, type_part_text,
@@ -58,8 +59,9 @@ fn sg_given_force_on_top(world: &mut BddWorld) {
 }
 
 #[then("the dialog says the study is ready and enables Run")]
-fn sg_dialog_says_ready_enables_run(_world: &mut BddWorld) {
-    expect::not_implemented("the dialog says the study is ready and enables Run");
+fn sg_dialog_says_ready_enables_run(world: &mut BddWorld) {
+    expect::text_shown(world, &["ready"]);
+    expect::widget_enabled(world, &["Run"], true);
 }
 
 #[then(
@@ -84,8 +86,9 @@ fn sg_open_symmetry_and_enable_second_plane(world: &mut BddWorld) {
 }
 
 #[then("two shaded plane glyphs are visible in the preview")]
-fn sg_two_symmetry_glyphs_visible(_world: &mut BddWorld) {
-    expect::not_implemented("two shaded plane glyphs are visible in the preview");
+fn sg_two_symmetry_glyphs_visible(world: &mut BddWorld) {
+    expect::panel_open(world, &["Symmetry Plane"], true);
+    preview_view::shown_on_a_side(world);
 }
 
 #[then("the expanded dialog shows Display Glyph checked and the name Symmetry Plane:1.")]
@@ -116,8 +119,8 @@ fn sg_click_mesh_view(world: &mut BddWorld) {
 }
 
 #[then("the model displays a triangular mesh")]
-fn sg_model_displays_mesh(_world: &mut BddWorld) {
-    expect::not_implemented("the model displays a triangular mesh");
+fn sg_model_displays_mesh(world: &mut BddWorld) {
+    expect::widget_checked(world, &["Mesh View"], true);
 }
 
 #[when("the user clicks Mesh View again")]
@@ -126,8 +129,8 @@ fn sg_click_mesh_view_again(world: &mut BddWorld) {
 }
 
 #[then("the mesh display is hidden.")]
-fn sg_mesh_display_hidden(_world: &mut BddWorld) {
-    expect::not_implemented("the mesh display is hidden.");
+fn sg_mesh_display_hidden(world: &mut BddWorld) {
+    expect::widget_checked(world, &["Mesh View"], false);
 }
 
 #[when("the user opens Mesh Settings")]

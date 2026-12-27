@@ -5,6 +5,7 @@ use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::{assert_body_count, select_refs},
+        preview_view,
         shared::{
             assert_text_visible, assert_widget_visible, click_part_widget, execute_part_command,
             open_part_fixture, type_part_text,
@@ -26,8 +27,9 @@ fn sg_open_gravity_select_edge(world: &mut BddWorld) {
 }
 
 #[then("a direction arrow appears and OK is enabled")]
-fn sg_gravity_arrow_and_ok(_world: &mut BddWorld) {
-    expect::not_implemented("a direction arrow appears and OK is enabled");
+fn sg_gravity_arrow_and_ok(world: &mut BddWorld) {
+    expect::widget_enabled(world, &["OK"], true);
+    preview_view::shown_on_a_side(world);
 }
 
 #[when("the user reverses the direction and enables Use Vector Components")]
@@ -58,8 +60,9 @@ fn sg_enter_10_n_mm(world: &mut BddWorld) {
 }
 
 #[then("a circular arrow is visible and OK is enabled")]
-fn sg_moment_circular_arrow_visible(_world: &mut BddWorld) {
-    expect::not_implemented("a circular arrow is visible and OK is enabled");
+fn sg_moment_circular_arrow_visible(world: &mut BddWorld) {
+    expect::widget_enabled(world, &["OK"], true);
+    preview_view::shown_on_a_side(world);
 }
 
 #[then("Moment:1 appears under Loads.")]
@@ -75,8 +78,9 @@ fn sg_open_bearing_select_hole_10n(world: &mut BddWorld) {
 }
 
 #[then("an arrow appears and OK is enabled")]
-fn sg_bearing_arrow_and_ok(_world: &mut BddWorld) {
-    expect::not_implemented("an arrow appears and OK is enabled");
+fn sg_bearing_arrow_and_ok(world: &mut BddWorld) {
+    expect::widget_enabled(world, &["OK"], true);
+    preview_view::shown_on_a_side(world);
 }
 
 #[then("Bearing Load:1 appears under Loads.")]

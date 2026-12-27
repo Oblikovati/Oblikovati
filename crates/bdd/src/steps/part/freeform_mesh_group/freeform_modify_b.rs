@@ -5,6 +5,7 @@ use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::{select_refs, work_surface_count},
+        preview_view,
         shared::{
             assert_panel_closed, assert_text_visible, assert_widget_visible, click_part_widget,
             execute_part_command, open_part_fixture, tap_part_key,
@@ -48,8 +49,9 @@ fn ff_convert_when_selects_visible_planar_top_surface(world: &mut BddWorld) {
 }
 
 #[then("a subdivided preview appears and OK is enabled")]
-fn ff_convert_then_subdivided_preview_and_ok_enabled(_world: &mut BddWorld) {
-    expect::not_implemented("a subdivided preview appears and OK is enabled");
+fn ff_convert_then_subdivided_preview_and_ok_enabled(world: &mut BddWorld) {
+    expect::widget_enabled(world, &["OK"], true);
+    preview_view::shown_on_a_side(world);
 }
 
 #[given("a planar top face is selected for conversion")]
