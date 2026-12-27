@@ -3,8 +3,8 @@
 //! section planes (#4428).
 
 use crate::{
-    types::WorkspaceError, workspace::Workspace, workspace_face_mesh::WorkspaceFaceMesh,
-    workspace_state::WorkspaceState,
+    component_colors::PartPictures, types::WorkspaceError, workspace::Workspace,
+    workspace_face_mesh::WorkspaceFaceMesh, workspace_state::WorkspaceState,
 };
 use oblikovati_api::types::SectionPlane;
 use oblikovati_assembly::{
@@ -38,7 +38,8 @@ impl<F: DocumentFiles> Workspace<F> {
 }
 
 impl WorkspaceState {
-    /// One mesh for each visible component, because each component has its own appearance.
+    /// One mesh for each color of each visible component. The active design view gives a component
+    /// one appearance; without it, a component has the appearances of its part.
     pub(crate) fn component_meshes(
         &self,
         id: DocumentId,
@@ -54,14 +55,13 @@ impl WorkspaceState {
         {
             return component_mesh(evaluated.world_display_triangles(options)?, None);
         }
-        let mut meshes = Vec::new();
+        let (mut meshes, mut pictures) = (Vec::new(), PartPictures::default());
         let is_shown =
             |it: &&EvaluatedOccurrence| !it.hidden && !self.veiled.has(id, &it.occurrence_path);
         for placed in evaluated.occurrences().iter().filter(is_shown) {
-            let triangles = placed.triangles_placed_at(&placed.world_transform, options)?;
             let component = placed.occurrence_path.first();
             let color = component.and_then(|component| self.component_color(assembly, *component));
-            meshes.extend(component_mesh(triangles, color)?);
+            meshes.extend(pictures.placed(self, id, placed, (color, options))?);
         }
         Ok(meshes)
     }
@@ -83,7 +83,7 @@ impl WorkspaceState {
     }
 }
 
-fn component_mesh(
+pub(crate) fn component_mesh(
     triangles: Vec<[[f64; 3]; 3]>,
     color: Option<[f32; 4]>,
 ) -> Result<Vec<WorkspaceFaceMesh>, WorkspaceError> {

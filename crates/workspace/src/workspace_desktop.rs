@@ -14,8 +14,10 @@ use crate::{
     workspace_catalog::start_slice_tool,
     workspace_state::WorkspaceState,
 };
+pub(crate) use helpers::{
+    AssetLibs, body_color_triangles, collect_part_face_meshes, display_mesh_options,
+};
 use helpers::{collect_part_browser_items, non_part_browser_items};
-pub(crate) use helpers::{collect_part_face_meshes, display_mesh_options};
 use oblikovati_api::{
     types::{DisplayModeEnum, Environment},
     wire::{CommandInfo, CommandLineResult, SearchCommandsArgs, SubmitCommandLineArgs},
