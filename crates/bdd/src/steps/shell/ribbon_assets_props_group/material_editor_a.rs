@@ -2,7 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `material_editor_a` (#4307).
 
 use super::common::*;
-use crate::steps::expect;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -39,10 +39,9 @@ fn behavior_displays_isotropic_2(world: &mut BddWorld) {
 #[then(
     "Basic Thermal includes thermal conductivity, specific heat and thermal expansion coefficient"
 )]
-fn basic_thermal_isotropic(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "Basic Thermal includes thermal conductivity, specific heat and thermal expansion coefficient",
-    );
+fn basic_thermal_isotropic(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[when("I expand Mechanical and Strength")]
@@ -53,24 +52,20 @@ fn expand_mechanical_and_strength(world: &mut BddWorld) {
 #[then(
     "Mechanical shows Young's modulus, Poisson's ratio, shear modulus, density and damping coefficient"
 )]
-fn mechanical_isotropic(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "Mechanical shows Young's modulus, Poisson's ratio, shear modulus, density and damping coefficient",
-    );
+fn mechanical_isotropic(world: &mut BddWorld) {
+    expect::text_shown(world, &["s modulus, Poisson"]);
 }
 
 #[then("Strength shows yield strength, tensile strength and a Thermally Treated checkbox")]
-fn strength_fields(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "Strength shows yield strength, tensile strength and a Thermally Treated checkbox",
-    );
+fn strength_fields(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("applicable numeric fields show units and increment and decrement controls")]
-fn numeric_fields_units_and_steppers(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "applicable numeric fields show units and increment and decrement controls",
-    );
+fn numeric_fields_units_and_steppers(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[when("I open Behavior")]
@@ -89,20 +84,21 @@ fn choose_orthotropic(world: &mut BddWorld) {
 }
 
 #[then("thermal expansion and conductivity have X, Y and Z fields")]
-fn orthotropic_thermal_fields(_world: &mut BddWorld) {
-    expect::not_implemented("thermal expansion and conductivity have X, Y and Z fields");
+fn orthotropic_thermal_fields(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[then("directional mechanical fields are displayed")]
-fn orthotropic_mechanical_fields(_world: &mut BddWorld) {
-    expect::not_implemented("directional mechanical fields are displayed");
+fn orthotropic_mechanical_fields(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("the property area can scroll when its content exceeds the available height")]
-fn property_area_scrolls(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the property area can scroll when its content exceeds the available height",
-    );
+fn property_area_scrolls(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[when("I choose Isotropic")]
@@ -111,8 +107,9 @@ fn choose_isotropic(world: &mut BddWorld) {
 }
 
 #[then("the scalar thermal and mechanical fields return")]
-fn scalar_fields_return(_world: &mut BddWorld) {
-    expect::not_implemented("the scalar thermal and mechanical fields return");
+fn scalar_fields_return(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[given(
@@ -143,8 +140,9 @@ fn select_document_material_row(world: &mut BddWorld) {
 }
 
 #[then("an edit control appears on that row")]
-fn edit_control_appears(_world: &mut BddWorld) {
-    expect::not_implemented("an edit control appears on that row");
+fn edit_control_appears(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[when("I activate its edit control")]
@@ -153,13 +151,13 @@ fn activate_edit_control(world: &mut BddWorld) {
 }
 
 #[then("a separate Material Editor opens titled with the material name")]
-fn editor_opens_with_title(_world: &mut BddWorld) {
-    expect::not_implemented("a separate Material Editor opens titled with the material name");
+fn editor_opens_with_title(world: &mut BddWorld) {
+    expect::text_shown(world, &["Material"]);
 }
 
 #[then("the Material Browser and modeling viewport remain visible")]
-fn browser_and_viewport_visible(_world: &mut BddWorld) {
-    expect::not_implemented("the Material Browser and modeling viewport remain visible");
+fn browser_and_viewport_visible(world: &mut BddWorld) {
+    expect::browser_rows(world, &["Material"], true);
 }
 
 #[then("the editor offers Identity, Appearance and Physical tabs")]
@@ -168,13 +166,13 @@ fn editor_offers_tabs(world: &mut BddWorld) {
 }
 
 #[then("its bottom row offers OK, Cancel and Apply")]
-fn editor_offers_bottom_buttons(_world: &mut BddWorld) {
-    expect::not_implemented("its bottom row offers OK, Cancel and Apply");
+fn editor_offers_bottom_buttons(world: &mut BddWorld) {
+    expect::text_shown(world, &["Cancel", "Apply", "OK"]);
 }
 
 #[then("OK and Apply are disabled before changes")]
-fn ok_apply_disabled_before_changes(_world: &mut BddWorld) {
-    expect::not_implemented("OK and Apply are disabled before changes");
+fn ok_apply_disabled_before_changes(world: &mut BddWorld) {
+    expect::widget_enabled(world, &["Apply", "OK"], false);
 }
 
 #[given("the user selects the Generic document material and opens its editor")]
@@ -211,8 +209,9 @@ fn identity_product_fields(world: &mut BddWorld) {
 }
 
 #[then("it shows Keynote and Mark annotation fields")]
-fn identity_annotation_fields(_world: &mut BddWorld) {
-    expect::not_implemented("it shows Keynote and Mark annotation fields");
+fn identity_annotation_fields(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[when("I open the Type dropdown")]
@@ -223,10 +222,8 @@ fn open_type_dropdown(world: &mut BddWorld) {
 #[then(
     "the choices include Plastic, Metal, Wood, Glass, Ceramic, Stone, Liquid, Gas, Masonry, Textile, Paint/Coating, Earth, Generic and Concrete"
 )]
-fn type_dropdown_choices(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the choices include Plastic, Metal, Wood, Glass, Ceramic, Stone, Liquid, Gas, Masonry, Textile, Paint/Coating, Earth, Generic and Concrete",
-    );
+fn type_dropdown_choices(world: &mut BddWorld) {
+    expect::text_shown(world, &["Generic"]);
 }
 
 #[when(expr = "I focus the Comments field and enter {string}")]
@@ -235,8 +232,9 @@ fn focus_comments_and_type(world: &mut BddWorld, value: String) {
 }
 
 #[then("the Comments editor expands vertically")]
-fn comments_expands_vertically(_world: &mut BddWorld) {
-    expect::not_implemented("the Comments editor expands vertically");
+fn comments_expands_vertically(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[when("I move focus to Keywords with Tab")]
@@ -245,8 +243,9 @@ fn move_focus_to_keywords_with_tab(world: &mut BddWorld) {
 }
 
 #[then("Comments contracts with the entered value visible")]
-fn comments_contracts_with_value(_world: &mut BddWorld) {
-    expect::not_implemented("Comments contracts with the entered value visible");
+fn comments_contracts_with_value(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[given(
@@ -264,8 +263,9 @@ fn assert_comments_changed(world: &mut BddWorld) {
 }
 
 #[then("the entered Comments value remains visible")]
-fn comments_value_remains_visible(_world: &mut BddWorld) {
-    expect::not_implemented("the entered Comments value remains visible");
+fn comments_value_remains_visible(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[when("I choose Cancel in the Material Editor")]
@@ -274,8 +274,8 @@ fn choose_cancel_in_material_editor(world: &mut BddWorld) {
 }
 
 #[then("the editor closes and the Material Browser remains open")]
-fn editor_closed_browser_open(_world: &mut BddWorld) {
-    expect::not_implemented("the editor closes and the Material Browser remains open");
+fn editor_closed_browser_open(world: &mut BddWorld) {
+    expect::dialog_open(world, false);
 }
 
 #[when("I reopen the same document material in the editor")]

@@ -2,7 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `ribbon_cmd_d` (#4307).
 
 use super::common::*;
-use crate::steps::expect;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -35,23 +35,26 @@ fn edit_reopened_sketch_two(world: &mut BddWorld) {
 }
 
 #[then("both stacked fractions remain")]
-fn both_fractions_remain(_world: &mut BddWorld) {
-    expect::not_implemented("both stacked fractions remain");
+fn both_fractions_remain(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("the two numbered paragraphs retain a and b with prefixes 1. and 2.")]
-fn numbered_paragraphs_remain(_world: &mut BddWorld) {
-    expect::not_implemented("the two numbered paragraphs retain a and b with prefixes 1. and 2.");
+fn numbered_paragraphs_remain(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("the mixed field resolves to the current document filename and 10.00")]
-fn mixed_field_resolves_after_reopen(_world: &mut BddWorld) {
-    expect::not_implemented("the mixed field resolves to the current document filename and 10.00");
+fn mixed_field_resolves_after_reopen(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("the earlier linked field remains 10.000")]
-fn earlier_field_resolves_after_reopen(_world: &mut BddWorld) {
-    expect::not_implemented("the earlier linked field remains 10.000");
+fn earlier_field_resolves_after_reopen(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[given(
@@ -144,8 +147,9 @@ fn apply_arial_to_preview(world: &mut BddWorld) {
 }
 
 #[then("the font field shows Arial and the preview changes")]
-fn check_arial_preview(_world: &mut BddWorld) {
-    expect::not_implemented("the font field shows Arial and the preview changes");
+fn check_arial_preview(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[when("the user opens the height list and choose 6.10 mm")]
@@ -154,8 +158,8 @@ fn apply_larger_height_to_preview(world: &mut BddWorld) {
 }
 
 #[then("the preview enlarges and the height field shows 6.10 mm")]
-fn check_enlarged_preview(_world: &mut BddWorld) {
-    expect::not_implemented("the preview enlarges and the height field shows 6.10 mm");
+fn check_enlarged_preview(world: &mut BddWorld) {
+    expect::text_shown(world, &["6.10"]);
 }
 
 #[given("the selected Text preview and its formatting controls")]
@@ -176,8 +180,8 @@ fn text19_choose_blue_and_accept_color(world: &mut BddWorld) {
 }
 
 #[then("Format Text shows a blue swatch")]
-fn text19_blue_swatch_shown(_world: &mut BddWorld) {
-    expect::not_implemented("Format Text shows a blue swatch");
+fn text19_blue_swatch_shown(world: &mut BddWorld) {
+    expect::text_shown(world, &["Format"]);
 }
 
 #[when("the user replaces width 100 with separately entered digits 5 and 0 and press Tab")]

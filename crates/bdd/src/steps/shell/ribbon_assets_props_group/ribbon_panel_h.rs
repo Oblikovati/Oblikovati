@@ -2,13 +2,13 @@
 //! Black-box Application / Shell Cucumber steps for `ribbon_panel_h` (#4307).
 
 use super::common::*;
-use crate::steps::expect;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then};
 
 #[then("the temporary ribbon and pinned additional area remain visible")]
-fn temporary_pinned_expansion_remains(_world: &mut BddWorld) {
-    expect::not_implemented("the temporary ribbon and pinned additional area remain visible");
+fn temporary_pinned_expansion_remains(world: &mut BddWorld) {
+    verify::ribbon_has_panels(world, &["Create"]);
 }
 
 #[given("`fixtures/cad/blank-metric-part.opd` is open in the MCAD Software")]

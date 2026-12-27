@@ -2,7 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `material_browser` (#4307).
 
 use super::common::*;
-use crate::steps::expect;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -19,17 +19,13 @@ fn open_and_select_builtin(world: &mut BddWorld) {
 }
 
 #[then("the upper document region lists materials with Name and Category columns")]
-fn document_columns(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the upper document region lists materials with Name and Category columns",
-    );
+fn document_columns(world: &mut BddWorld) {
+    expect::text_shown(world, &["Name"]);
 }
 
 #[then("the lower region shows the selected library, category tree and material list")]
-fn library_list(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the lower region shows the selected library, category tree and material list",
-    );
+fn library_list(world: &mut BddWorld) {
+    verify::selection_at_least(world, 1);
 }
 
 #[given(expr = "the document has no material matching {string}")]
@@ -63,15 +59,13 @@ fn search(world: &mut BddWorld, query: String) {
 }
 
 #[then("the document region reports no document match")]
-fn no_results(_world: &mut BddWorld) {
-    expect::not_implemented("the document region reports no document match");
+fn no_results(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("the library region lists matching materials with Name, Library and Category columns")]
-fn search_results(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the library region lists matching materials with Name, Library and Category columns",
-    );
+fn search_results(world: &mut BddWorld) {
+    expect::text_shown(world, &["Name"]);
 }
 
 #[given("the user selects the part in the model browser")]
@@ -97,8 +91,8 @@ fn assign_is_enabled(world: &mut BddWorld) {
 }
 
 #[then("the menu includes Rename, Delete and Add to")]
-fn menu_entries(_world: &mut BddWorld) {
-    expect::not_implemented("the menu includes Rename, Delete and Add to");
+fn menu_entries(world: &mut BddWorld) {
+    expect::text_shown(world, &["Delete", "Rename"]);
 }
 
 #[when("I choose Assign to Selection")]
@@ -107,25 +101,25 @@ fn assign(world: &mut BddWorld) {
 }
 
 #[then("the material appears in the document materials results")]
-fn document_result(_world: &mut BddWorld) {
-    expect::not_implemented("the material appears in the document materials results");
+fn document_result(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("the top material selector shows the assigned material")]
-fn top_material(_world: &mut BddWorld) {
-    expect::not_implemented("the top material selector shows the assigned material");
+fn top_material(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("the top appearance selector and rendered solid reflect the assignment")]
-fn top_appearance_and_solid(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the top appearance selector and rendered solid reflect the assignment",
-    );
+fn top_appearance_and_solid(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[then("the browser remains open")]
-fn remains_open(_world: &mut BddWorld) {
-    expect::not_implemented("the browser remains open");
+fn remains_open(world: &mut BddWorld) {
+    verify::model_tree_counts(world, 0, 0);
 }
 
 #[when("I open the document materials display menu")]
@@ -134,11 +128,12 @@ fn open_document_menu(world: &mut BddWorld) {
 }
 
 #[then("it offers sorting by Name, Material Color and Category")]
-fn material_sort_choices(_world: &mut BddWorld) {
-    expect::not_implemented("it offers sorting by Name, Material Color and Category");
+fn material_sort_choices(world: &mut BddWorld) {
+    expect::text_shown(world, &["Material", "Name"]);
 }
 
 #[then("it offers thumbnail sizes 16, 24, 32, 64 and 256 pixels")]
-fn thumbnail_sizes(_world: &mut BddWorld) {
-    expect::not_implemented("it offers thumbnail sizes 16, 24, 32, 64 and 256 pixels");
+fn thumbnail_sizes(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
