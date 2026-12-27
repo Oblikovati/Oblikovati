@@ -74,25 +74,30 @@ fn build(viewer: &V3dViewer, graphic: &ViewportGraphic) -> Result<SketchStructur
         structure.0.set_z_layer(GRAPHIC3D_ZLAYER_ID_TOPMOST);
     }
     let group = structure.0.new_group().map_err(|cause| cause.to_string())?;
-    match &graphic.shape {
-        Shape::Triangles(all) => add_triangles(&group, all, graphic.priority)?,
+    populate_group(&group, &graphic.shape, graphic.priority)?;
+    Ok(structure)
+}
+
+fn populate_group(
+    group: &Handle<dyn Graphic3dGroup>,
+    shape: &Shape,
+    priority: i64,
+) -> Result<(), String> {
+    match shape {
+        Shape::Triangles(all) => add_triangles(group, all, priority),
         Shape::Lines {
             segments,
             pattern,
             width,
-        } => add_lines(&group, segments, (*pattern, *width), graphic.priority)?,
-        Shape::Points { points, mark, size } => marks::add_points(&group, points, *mark, *size)?,
+        } => add_lines(group, segments, (*pattern, *width), priority),
+        Shape::Points { points, mark, size } => marks::add_points(group, points, *mark, *size),
         Shape::Label {
             at,
             text,
             size,
             boxed,
-        } => {
-            let boxed = f32::from(u8::from(*boxed));
-            add_label(&group, at, text, [*size as f32, boxed])?;
-        }
+        } => add_label(group, at, text, [*size as f32, f32::from(u8::from(*boxed))]),
     }
-    Ok(structure)
 }
 
 fn add_triangles(
@@ -153,13 +158,23 @@ fn add_label(
     label: &str,
     [size, boxed]: [f32; 2],
 ) -> Result<(), String> {
-    let display = if boxed > 0. {
+    group.set_group_primitives_aspect(&label_style(at.color, boxed > 0.)?.cast());
+    let text = Handle::new(Graphic3dText::new(size));
+    text.set_text_str(label);
+    let [x, y, z] = at.at;
+    text.set_position(&Point3::new(x, y, z));
+    group.add_text(&text, true);
+    Ok(())
+}
+
+fn label_style(color: [f32; 4], boxed: bool) -> Result<Handle<Graphic3dAspectText3d>, String> {
+    let display = if boxed {
         AspectTypeOfDisplayText::Subtitle
     } else {
         AspectTypeOfDisplayText::Normal
     };
     let style = Handle::new(Graphic3dAspectText3d::new(
-        *linear(at.color)?.rgb(),
+        *linear(color)?.rgb(),
         Some(LABEL_FONT),
         1.,
         0.,
@@ -167,11 +182,5 @@ fn add_label(
         display,
     ));
     style.set_edge_color(Color::named(NamedColor::GRAY10));
-    group.set_group_primitives_aspect(&style.cast());
-    let text = Handle::new(Graphic3dText::new(size));
-    text.set_text_str(label);
-    let [x, y, z] = at.at;
-    text.set_position(&Point3::new(x, y, z));
-    group.add_text(&text, true);
-    Ok(())
+    Ok(style)
 }

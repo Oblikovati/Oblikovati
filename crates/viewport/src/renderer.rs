@@ -67,7 +67,22 @@ impl RenderView {
             .ok_or("viewport creation: expected a non-null kernel view")?
             .view()
             .cast();
-        let mut result = Self {
+        let mut result = Self::empty(viewer, view, renderer, edge_layers);
+        result.configure(window)?;
+        result
+            .solid
+            .lights
+            .replace(&result.viewer, &result.solid.look.lights)?;
+        result.camera(ViewportCamera::default(), extent)?;
+        Ok(result)
+    }
+    fn empty(
+        viewer: Handle<V3dViewer>,
+        view: Handle<dyn V3dViewSource>,
+        renderer: Handle<Graphic3dRenderView>,
+        edge_layers: SharedEdgeLayers,
+    ) -> Self {
+        Self {
             viewer,
             view,
             renderer,
@@ -84,12 +99,7 @@ impl RenderView {
             sketches: Default::default(),
             spatial_preview: None,
             sketch_hover: Default::default(),
-        };
-        result.configure(window)?;
-        let first = &mut result.solid;
-        first.lights.replace(&result.viewer, &first.look.lights)?;
-        result.camera(ViewportCamera::default(), extent)?;
-        Ok(result)
+        }
     }
     fn configure(&self, window: &Handle<dyn AspectWindow>) -> Result<(), String> {
         self.view

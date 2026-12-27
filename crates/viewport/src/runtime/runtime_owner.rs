@@ -177,7 +177,16 @@ impl ViewportRuntime {
         let layers = self.state.edge_layers.clone();
         let render = RenderView::new(&self.state.driver, &target.window(), extent, layers)?;
         self.state.next_view.set(next);
-        Ok(Viewport {
+        Ok(self.new_viewport(id, render, target, extent))
+    }
+    fn new_viewport(
+        &self,
+        id: u64,
+        render: RenderView,
+        target: ViewTarget,
+        extent: [u32; 2],
+    ) -> Viewport {
+        Viewport {
             render: Some(render),
             target: Some(target),
             _runtime: self.state.clone(),
@@ -194,7 +203,7 @@ impl ViewportRuntime {
             projection_cache: RefCell::new(projection_cache::ProjectionCache::default()),
             #[cfg(target_os = "linux")]
             preview_rgb: Default::default(),
-        })
+        }
     }
     /// Name the selected device; example: `runtime.device_name()` for diagnostics.
     pub fn device_name(&self) -> String {

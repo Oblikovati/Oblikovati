@@ -43,15 +43,9 @@ impl Viewport {
         on: bool,
         per_triangle: bool,
     ) -> Result<(), String> {
-        if on
-            && !per_triangle
-            && scene.is_some_and(|scene| {
-                scene
-                    .triangles
-                    .iter()
-                    .any(|triangle| triangle.face_index.is_none())
-            })
-        {
+        let missing_faces =
+            scene.is_some_and(|s| s.triangles.iter().any(|t| t.face_index.is_none()));
+        if on && !per_triangle && missing_faces {
             return Err("viewport face colors require a mesh with B-rep face indices; use triangle colors or load the live model".into());
         }
         let debug = MeshDebug {
