@@ -110,18 +110,18 @@ impl Sketch2D {
     pub fn insert_equation_curve(
         &mut self,
         variant: &str,
-        exprs: (&str, &str),
-        range: [f64; 2],
+        (x_expr, y_expr): (&str, &str),
+        [t0, t1]: [f64; 2],
         construction: bool,
         parameters: &ParameterCollection<u64>,
         alloc: impl FnMut() -> Result<SketchEntityId, SketchError>,
     ) -> Result<(SketchEntityId, Vec<SketchEntityId>), SketchError> {
         let spec = EquationCurveInsertSpec {
             variant,
-            x_expr: exprs.0,
-            y_expr: exprs.1,
-            t0: range[0],
-            t1: range[1],
+            x_expr,
+            y_expr,
+            t0,
+            t1,
             construction,
         };
         let input = build_equation_input(spec)?;
@@ -141,7 +141,7 @@ impl Sketch2D {
             self.equation_endpoints(&eval.samples, eval.closed, &mut alloc)?;
         let id = alloc()?;
         let ordinal = self.next_equation_curve_ordinal();
-        let curve = build_equation_curve(id, ordinal, input, endpoints, eval.samples);
+        let curve = build_equation_curve((id, ordinal), input, (endpoints, eval.samples));
         self.add_equation_curve(curve)?;
         if construction {
             self.set_curve_construction(&[id], true)?;

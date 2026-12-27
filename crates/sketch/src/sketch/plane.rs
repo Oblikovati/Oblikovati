@@ -102,12 +102,13 @@ impl SketchPlane {
         require_unit(y_axis, options.unit_deviation)?;
         require_perpendicular(x_axis, y_axis, options.angular_deviation)?;
         let normal = frame_normal(x_axis, y_axis)?;
+        let recipe = SketchPlaneRecipe {
+            origin,
+            x_axis,
+            y_axis,
+        };
         Ok(Self {
-            recipe: SketchPlaneRecipe {
-                origin,
-                x_axis,
-                y_axis,
-            },
+            recipe,
             options,
             normal,
         })

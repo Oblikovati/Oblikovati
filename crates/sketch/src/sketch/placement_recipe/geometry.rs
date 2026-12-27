@@ -56,16 +56,25 @@ impl SketchPlacementGeometry {
             } => ellipse_primitive(points, center, major_axis, radii, construction),
             Self::Path(path) => path.primitive(points, construction, centerline),
             Self::Circle { center, radius } => {
-                let center = SketchPointInput::Owned(indexed_entity(points, center)?);
-                Ok(SketchPrimitiveCreation::Circle {
-                    center,
-                    radius,
-                    construction,
-                })
+                circle_primitive(points, center, radius, construction)
             }
             Self::Point(_) => unreachable!("points handled in primitive"),
         }
     }
+}
+
+fn circle_primitive(
+    points: &[SketchEntityId],
+    center: usize,
+    radius: f64,
+    construction: bool,
+) -> Result<SketchPrimitiveCreation, SketchError> {
+    let center = SketchPointInput::Owned(indexed_entity(points, center)?);
+    Ok(SketchPrimitiveCreation::Circle {
+        center,
+        radius,
+        construction,
+    })
 }
 
 fn ellipse_primitive(

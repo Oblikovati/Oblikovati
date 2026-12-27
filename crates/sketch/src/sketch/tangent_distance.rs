@@ -41,14 +41,14 @@ impl Sketch2D {
                 constraint: id,
                 cause,
             })?;
-        let relation = PlanarConstraint::TangentDistance {
+        let rel = PlanarConstraint::TangentDistance {
             line,
             curve,
             parameter,
             options,
             contact,
         };
-        self.add_constraint(id, relation)
+        self.add_constraint(id, rel)
     }
 }
 fn select_contact(

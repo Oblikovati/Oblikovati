@@ -32,11 +32,9 @@ pub(super) fn validate_equation_eval(
 }
 
 pub(super) fn build_equation_curve(
-    id: SketchEntityId,
-    ordinal: u64,
+    (id, ordinal): (SketchEntityId, u64),
     input: SketchEquationCurveInput,
-    endpoints: Option<[SketchEntityId; 2]>,
-    samples: Vec<[f64; 2]>,
+    (endpoints, samples): (Option<[SketchEntityId; 2]>, Vec<[f64; 2]>),
 ) -> SketchEquationCurve2D {
     SketchEquationCurve2D {
         id,

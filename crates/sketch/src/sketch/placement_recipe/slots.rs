@@ -91,11 +91,11 @@ impl SketchPlacementRecipe {
         second_point: [f64; 2],
         point_on_slot: [f64; 2],
     ) -> Result<Self, SketchError> {
-        let opposite = [
+        let opp = [
             2.0 * center[0] - second_point[0],
             2.0 * center[1] - second_point[1],
         ];
-        let width = slot_width_from_point([opposite, second_point], point_on_slot)?;
+        let width = slot_width_from_point([opp, second_point], point_on_slot)?;
         let mut layout = SketchSlotPlacement::SlotCenter([center, second_point]).layout(width)?;
         layout.points.push(center);
         let extra = [
@@ -200,21 +200,31 @@ impl ArcSlotFrame {
         let (radius, end_on_radius) = normalized_arc_end(center, endpoints)?;
         let inner = validated_arc_slot_inner_radius(radius, width)?;
         let start = endpoints[0];
-        let from_dir = unit_ray(center, start, radius);
-        let to_dir = unit_ray(center, end_on_radius, radius);
         let (start_angle, sweep) = arc_angles(center, start, end_on_radius, ccw);
-        Ok(Self {
+        Ok(Self::from_parts(
+            (center, start, end_on_radius),
+            (radius, width, inner),
+            (start_angle, sweep),
+        ))
+    }
+
+    fn from_parts(
+        (center, start, end_on_radius): ([f64; 2], [f64; 2], [f64; 2]),
+        (radius, width, inner): (f64, f64, f64),
+        (start_angle, sweep): (f64, f64),
+    ) -> Self {
+        Self {
             center,
             start,
             end_on_radius,
-            from_dir,
-            to_dir,
+            from_dir: unit_ray(center, start, radius),
+            to_dir: unit_ray(center, end_on_radius, radius),
             radius,
             width,
             inner,
             start_angle,
             sweep,
-        })
+        }
     }
 }
 

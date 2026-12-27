@@ -70,9 +70,9 @@ fn pinned_tangent_distance(
         1.0 + target / radius
     };
     let lean = require_retained_lean(constraint, contact)?;
-    let angle = shared_angle(constraint, ratio, lean)?;
+    let target = shared_angle(constraint, ratio, lean)?;
     Ok(PlanarEquation::PinnedTangentDistance {
-        target: angle,
+        target,
         at_b,
         side: contact.side,
     })

@@ -88,9 +88,9 @@ impl Sketch2D {
             })?;
         let old = self.rectangular_patterns[position].clone();
         if old.definition.seed != definition.seed {
+            let (got, want) = (&definition.seed, &old.definition.seed);
             return Err(pattern_def_err(format!(
-                "rectangular pattern {id:?} seed {:?}: expected unchanged seed {:?}",
-                definition.seed, old.definition.seed
+                "rectangular pattern {id:?} seed {got:?}: expected unchanged seed {want:?}"
             )));
         }
         Ok((position, old))

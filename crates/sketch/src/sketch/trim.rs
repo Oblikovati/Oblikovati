@@ -82,19 +82,20 @@ impl Sketch2D {
         edit: SketchTrimEdit,
         reserve: &mut impl FnMut() -> Result<SketchEntityId, RecipeIdError>,
     ) -> Result<SketchTrimReport, SketchEntityEditError> {
+        use SketchTrimEdit as E;
         match edit {
-            SketchTrimEdit::CircleToArc {
+            E::CircleToArc {
                 circle,
                 start,
                 end,
-                counter_clockwise: ccw,
-            } => self.apply_circle_to_arc(source, circle, [start, end], ccw, reserve),
-            SketchTrimEdit::ShortenArc {
+                counter_clockwise,
+            } => self.apply_circle_to_arc(source, circle, [start, end], counter_clockwise, reserve),
+            E::ShortenArc {
                 arc,
                 replace_start,
                 position,
             } => self.apply_shorten_arc(arc, replace_start, position, reserve),
-            SketchTrimEdit::SplitRemoveArc { arc, gap } => {
+            E::SplitRemoveArc { arc, gap } => {
                 self.apply_split_remove_arc(source, arc, gap, reserve)
             }
             _ => unreachable!("line trims handled in dispatch_trim_edit"),
