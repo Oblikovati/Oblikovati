@@ -40,15 +40,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if !self.draws_section_line() {
             return false;
         }
-        let tool = self.workspace.repl().active_tool();
-        let values = tool.map(|tool| tool.commit_values()).unwrap_or_default();
+        let values = self
+            .workspace
+            .repl()
+            .active_tool()
+            .map(|t| t.commit_values())
+            .unwrap_or_default();
         if ends_of(&values).is_none() {
             return false;
         }
-        let reach = super::REACH_PX * click.mm_per_pixel;
-        let scene = self.active_sheet();
-        let near = scene.and_then(|scene| pick::find(&scene, Need::Point, click.sheet_mm, reach));
-        let at = near.map_or(click.sheet_mm, |pick| pick.at);
+        let at = self.snapped_section_point(click);
         let mut bends = bends_of(&values);
         bends.push(at);
         let text: Vec<_> = bends.iter().map(|[x, y]| format!("{x},{y}")).collect();
@@ -56,6 +57,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.status_message = reason;
         }
         true
+    }
+
+    fn snapped_section_point(&self, click: &GuiSheetPick) -> Point {
+        let reach = super::REACH_PX * click.mm_per_pixel;
+        let near = self
+            .active_sheet()
+            .and_then(|s| pick::find(&s, Need::Point, click.sheet_mm, reach));
+        near.map_or(click.sheet_mm, |p| p.at)
     }
 
     /// Continue ends the line and opens the panel with a preview beside the parent; `false` when
@@ -131,15 +140,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn change_section(&mut self, action: &Sheet) -> Result<(), WorkspaceError> {
         self.dismiss_all_domain_panels(true);
         let panel = match action {
-            Sheet::ReverseSection { view, .. } => {
-                self.workspace.reverse_section(view)?;
-                self.status_message = format!("Reversed section {view}");
-                return Ok(());
-            }
+            Sheet::ReverseSection { view, .. } => return self.reverse_section_view(view),
             Sheet::ShowSectionLine { view, entire, .. } => {
-                self.workspace.show_section_line(view, *entire)?;
-                self.status_message = format!("Changed the line of section {view}");
-                return Ok(());
+                return self.toggle_section_line(view, *entire);
             }
             Sheet::EditSectionLine { view, .. } => return self.open_section_line(view),
             Sheet::EditSection { view, .. } => self.workspace.edit_section_in_repl(view)?,
@@ -151,6 +154,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         self.status_message.clone_from(&panel.title);
         self.shell.open_property_panel(panel);
+        Ok(())
+    }
+
+    fn reverse_section_view(&mut self, view: &str) -> Result<(), WorkspaceError> {
+        self.workspace.reverse_section(view)?;
+        self.status_message = format!("Reversed section {view}");
+        Ok(())
+    }
+
+    fn toggle_section_line(&mut self, view: &str, entire: bool) -> Result<(), WorkspaceError> {
+        self.workspace.show_section_line(view, entire)?;
+        self.status_message = format!("Changed the line of section {view}");
         Ok(())
     }
 }
@@ -203,37 +218,44 @@ fn beside([a, b]: [Point; 2], [low, high]: [Point; 2]) -> Option<Point> {
 }
 
 fn line_rows(drawing: u64, view: &str, is_entire: bool) -> Vec<Row> {
-    let row = |label: &str, action: &dyn Fn(String) -> Sheet| {
-        let action = action(view.to_owned());
-        Row::new(label, GuiShellAction::DrawingSheet(action))
-    };
-    let edit = |view| Sheet::EditSectionLine { drawing, view };
-    let reverse = |view| Sheet::ReverseSection { drawing, view };
-    let properties = |view| Sheet::EditSection { drawing, view };
-    let entire = |view| Sheet::ShowSectionLine {
+    let row = |label: &str, action: Sheet| Row::new(label, GuiShellAction::DrawingSheet(action));
+    let v = || view.to_owned();
+    let entire = Sheet::ShowSectionLine {
         drawing,
-        view,
+        view: v(),
         entire: !is_entire,
     };
     vec![
-        row("Edit", &edit),
-        row("Reverse Direction", &reverse),
-        row("Edit Section Properties", &properties),
+        row("Edit", Sheet::EditSectionLine { drawing, view: v() }),
+        row(
+            "Reverse Direction",
+            Sheet::ReverseSection { drawing, view: v() },
+        ),
+        row(
+            "Edit Section Properties",
+            Sheet::EditSection { drawing, view: v() },
+        ),
         Row {
             checked: is_entire,
-            ..row("Show Entire Line", &entire)
+            ..row("Show Entire Line", entire)
         },
-        row("Edit 1st Arrowhead", &edit_arrow(drawing, true)),
-        row("Edit 2nd Arrowhead", &edit_arrow(drawing, false)),
+        row(
+            "Edit 1st Arrowhead",
+            Sheet::EditSectionArrow {
+                drawing,
+                view: v(),
+                is_first: true,
+            },
+        ),
+        row(
+            "Edit 2nd Arrowhead",
+            Sheet::EditSectionArrow {
+                drawing,
+                view: v(),
+                is_first: false,
+            },
+        ),
     ]
-}
-
-fn edit_arrow(drawing: u64, is_first: bool) -> impl Fn(String) -> Sheet {
-    move |view| Sheet::EditSectionArrow {
-        drawing,
-        view,
-        is_first,
-    }
 }
 
 #[cfg(test)]

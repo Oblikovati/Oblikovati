@@ -107,16 +107,7 @@ impl AutomationTcpServer {
         addr: &str,
         wake: Option<oblikovati_viewport::ViewportWake>,
     ) -> Result<Self, String> {
-        let listener = TcpListener::bind(addr)
-            .map_err(|e| format!("automation listen {addr:?}: bind failed: {e}"))?;
-        let local_addr = listener
-            .local_addr()
-            .map_err(|e| format!("automation listen {addr:?}: local_addr failed: {e}"))?;
-        if !local_addr.ip().is_loopback() {
-            return Err(format!(
-                "automation listen {addr:?}: expected loopback address, got {local_addr}"
-            ));
-        }
+        let (listener, local_addr) = bind_loopback_listener(addr)?;
         let (tx, rx) = mpsc::channel();
         let open_clients = OpenClients::default();
         let door = ClientDoor {
@@ -179,6 +170,20 @@ impl AutomationTcpServer {
         }
         batch
     }
+}
+
+fn bind_loopback_listener(addr: &str) -> Result<(TcpListener, SocketAddr), String> {
+    let listener = TcpListener::bind(addr)
+        .map_err(|e| format!("automation listen {addr:?}: bind failed: {e}"))?;
+    let local_addr = listener
+        .local_addr()
+        .map_err(|e| format!("automation listen {addr:?}: local_addr failed: {e}"))?;
+    if !local_addr.ip().is_loopback() {
+        return Err(format!(
+            "automation listen {addr:?}: expected loopback address, got {local_addr}"
+        ));
+    }
+    Ok((listener, local_addr))
 }
 
 fn spawn_accept_thread(listener: TcpListener, door: ClientDoor) -> Result<(), String> {

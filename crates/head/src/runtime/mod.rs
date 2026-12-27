@@ -329,6 +329,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn apply_frame_output(&mut self, output: &GuiFrameOutput) {
+        self.record_frame_capture_state(output);
+        self.dispatch_frame_output_events(output);
+        self.sync_display_options();
+        self.save_changed_options();
+        self.workspace.set_status_text(&self.status_message);
+    }
+
+    fn record_frame_capture_state(&mut self, output: &GuiFrameOutput) {
         self.frame.want_text_input = output.capture.text;
         self.frame.popup_open = output.capture.popup;
         self.frame.browser_has_arrows = output.capture.arrows;
@@ -341,13 +349,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame.marks.shown.clone_from(&output.sketch_marks);
         self.frame.close_prompt.clone_from(&output.close_prompt);
         self.frame.frames_rendered = self.frame.frames_rendered.saturating_add(1);
+    }
+
+    fn dispatch_frame_output_events(&mut self, output: &GuiFrameOutput) {
         for event in &output.declarative_events {
             self.handle_gui_event(event);
         }
         for action in &output.actions {
             match action {
-                oblikovati_gui::GuiShellAction::OpenDocument(request) => {
-                    self.show_and_open(request.clone())
+                oblikovati_gui::GuiShellAction::OpenDocument(req) => {
+                    self.show_and_open(req.clone())
                 }
                 _ => self.handle_shell_action(action),
             }
@@ -355,9 +366,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         for action in &output.parameter_actions {
             self.handle_parameter_action(action);
         }
-        self.sync_display_options();
-        self.save_changed_options();
-        self.workspace.set_status_text(&self.status_message);
     }
 
     /// Dispatch any canonical wire method via [`DisplayHost`] (complete [`WorkspaceHost`] + viewport methods).
@@ -378,21 +386,38 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame.wire_calls += 1;
         let before = self.status_message.clone();
         self.workspace.set_status_text(&before);
-        if let Some(reply) = self.try_pick_wire(method, request) {
+        if let Some(reply) = self.try_intercept_wire(method, request) {
             return reply;
         }
-        if method == oblikovati_api::wire::METHOD_COMMAND_LINE_SUBMIT {
-            return self.dispatch_wire_command_line_submit(request);
-        }
-        let reply = if method == oblikovati_api::wire::METHOD_COMMANDS_EXECUTE {
-            self.dispatch_wire_command_execute(request, capture)?
-        } else {
-            self.call_display_host_checked(method, request, capture)?
-        };
+        let reply = self.call_wire_backend(method, request, capture)?;
         self.follow_sketch_edit(method, &reply);
         self.sync_camera_from_workspace();
         self.adopt_workspace_status(&before);
         Ok(reply)
+    }
+
+    fn try_intercept_wire(
+        &mut self,
+        method: &str,
+        request: &[u8],
+    ) -> Option<Result<Vec<u8>, oblikovati_api::Error>> {
+        if let Some(reply) = self.try_pick_wire(method, request) {
+            return Some(reply);
+        }
+        (method == oblikovati_api::wire::METHOD_COMMAND_LINE_SUBMIT)
+            .then(|| self.dispatch_wire_command_line_submit(request))
+    }
+
+    fn call_wire_backend(
+        &mut self,
+        method: &str,
+        request: &[u8],
+        capture: &mut dyn FnMut() -> Result<ViewportCapture, String>,
+    ) -> Result<Vec<u8>, oblikovati_api::Error> {
+        if method == oblikovati_api::wire::METHOD_COMMANDS_EXECUTE {
+            return self.dispatch_wire_command_execute(request, capture);
+        }
+        self.call_display_host_checked(method, request, capture)
     }
 
     /// Show a new text of the workspace. Without one, a message of the window itself stays, for

@@ -88,14 +88,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             Action::OpenTexture(slot) => session.texture = Some(slot.clone()),
             Action::CloseTexture => session.texture = None,
             Action::CancelPicture => session.wish = None,
-            Action::ChoosePicture(slot) => {
-                let slot = slot.clone();
-                let opens_texture = slot != "image";
-                session.wish = Some(PictureWish {
-                    slot,
-                    opens_texture,
-                });
-            }
+            Action::ChoosePicture(slot) => session.choose_picture(slot),
             Action::Close | Action::Cancel => self.end_appearance_edit(),
             other => return self.change_appearance(other),
         }
@@ -117,9 +110,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             Action::Change { slot, field, value } => {
                 self.change_surface(slot.as_deref(), field, value.clone())
             }
-            Action::SetInformation(information) => {
-                let edit = self.workspace.appearance_edit_mut()?;
-                edit.set_information(information.clone());
+            Action::SetInformation(info) => {
+                self.workspace
+                    .appearance_edit_mut()?
+                    .set_information(info.clone());
                 Ok(())
             }
             Action::PickPicture(name, picture) => self.pick_picture(name, picture),
@@ -258,6 +252,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 }
 
 impl AppearanceSession {
+    fn choose_picture(&mut self, slot: &str) {
+        self.wish = Some(PictureWish {
+            slot: slot.to_owned(),
+            opens_texture: slot != "image",
+        });
+    }
+
     fn begin(&mut self, id: &str, scene: PreviewScene) {
         self.selected = id.to_owned();
         self.scene = scene;
@@ -274,24 +275,32 @@ impl AppearanceSession {
     }
 
     fn windows<F: DocumentFiles>(&self, workspace: &Workspace<F>) -> Option<GuiAppearanceWindows> {
-        let edit = workspace.appearance_edit().map(|(_, edit)| edit);
-        let edit = edit.filter(|_| !self.is_parked || self.waiting.is_some());
+        let edit = workspace
+            .appearance_edit()
+            .map(|(_, e)| e)
+            .filter(|_| !self.is_parked || self.waiting.is_some());
         if !self.has_browser && edit.is_none() {
             return None;
         }
         let question = self.waiting.as_ref().and(edit);
         let editor = edit.filter(|_| !self.is_parked);
-        let kinds = Workspace::<F>::appearance_kinds();
         Some(GuiAppearanceWindows {
-            kinds: kinds.into_iter().map(str::to_owned).collect(),
-            browser: self.has_browser.then(|| GuiAppearanceBrowser {
-                document: self.rows.clone(),
-                library: self.library.clone(),
-                selected: self.selected.clone(),
-            }),
-            editor: editor.map(|edit| self.editor(edit)),
-            question: question.map_or(String::new(), |edit| edit.information().name.clone()),
+            kinds: Workspace::<F>::appearance_kinds()
+                .into_iter()
+                .map(str::to_owned)
+                .collect(),
+            browser: self.browser_window(),
+            editor: editor.map(|e| self.editor(e)),
+            question: question.map_or(String::new(), |e| e.information().name.clone()),
             refusal: self.refusal.clone(),
+        })
+    }
+
+    fn browser_window(&self) -> Option<GuiAppearanceBrowser> {
+        self.has_browser.then(|| GuiAppearanceBrowser {
+            document: self.rows.clone(),
+            library: self.library.clone(),
+            selected: self.selected.clone(),
         })
     }
 

@@ -78,24 +78,14 @@ impl DocumentProjection {
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Read the active document again if it changed since the last frame.
     pub(super) fn refresh_document_projection(&mut self) {
-        let key = self
-            .workspace
-            .active_document()
-            .map(|document| ProjectionKey {
-                document: document.id(),
-                generation: document.generation(),
-                name: document.display_name().to_owned(),
-                wire_calls: self.frame.wire_calls,
-            });
+        let key = self.current_projection_key();
         if self.frame.projection.key == key {
             return;
         }
         let mut issues = Vec::new();
-        let mut projection = key
-            .as_ref()
-            .map_or_else(DocumentProjection::default, |key| {
-                self.read_projection(key, &mut issues)
-            });
+        let mut projection = key.as_ref().map_or_else(DocumentProjection::default, |k| {
+            self.read_projection(k, &mut issues)
+        });
         projection.key = key;
         self.frame.projection = projection;
         self.refresh_component_properties();
@@ -105,31 +95,45 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
+    fn current_projection_key(&self) -> Option<ProjectionKey> {
+        self.workspace
+            .active_document()
+            .map(|document| ProjectionKey {
+                document: document.id(),
+                generation: document.generation(),
+                name: document.display_name().to_owned(),
+                wire_calls: self.frame.wire_calls,
+            })
+    }
+
     fn read_projection(
         &mut self,
         key: &ProjectionKey,
         issues: &mut Vec<String>,
     ) -> DocumentProjection {
         let units = self.query(METHOD_DOCUMENTS_GET_UNITS, issues);
-        let parameters: Option<ListParametersResult> = self.query(METHOD_PARAMETERS_LIST, issues);
-        let properties: Option<ListPropertiesResult> =
-            self.query(METHOD_DOCUMENTS_LIST_PROPERTIES, issues);
-        let sketch_settings: Option<SketchSettingsResult> = self
-            .is_active_part()
-            .then(|| self.query(METHOD_DOCUMENT_GET_SKETCH_SETTINGS, issues))
-            .flatten();
+        let params = self.query::<ListParametersResult>(METHOD_PARAMETERS_LIST, issues);
+        let props = self.query::<ListPropertiesResult>(METHOD_DOCUMENTS_LIST_PROPERTIES, issues);
         let mut components = Vec::new();
         DocumentProjection {
             key: None,
             browser: self.read_browser(key, &mut components, issues),
             units,
-            parameters: parameters.and_then(|r| r.parameters).unwrap_or_default(),
-            properties: properties.and_then(|r| r.properties).unwrap_or_default(),
-            sketch_settings: sketch_settings.map(|reply| reply.settings),
+            parameters: params.and_then(|r| r.parameters).unwrap_or_default(),
+            properties: props.and_then(|r| r.properties).unwrap_or_default(),
+            sketch_settings: self.read_part_sketch_settings(issues),
             history: self.query(METHOD_TRANSACTION_HISTORY, issues),
             components,
             drawing: self.read_drawing(issues),
         }
+    }
+
+    fn read_part_sketch_settings(&mut self, issues: &mut Vec<String>) -> Option<SketchSettings> {
+        let reply: Option<SketchSettingsResult> = self
+            .is_active_part()
+            .then(|| self.query(METHOD_DOCUMENT_GET_SKETCH_SETTINGS, issues))
+            .flatten();
+        reply.map(|r| r.settings)
     }
 
     fn read_browser(
@@ -140,43 +144,63 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ) -> Option<GuiModelBrowser> {
         let document = self.workspace.active_document()?;
         let kind = document.kind();
-        let mut browser = GuiModelBrowser {
+        let mut browser = self.base_model_browser(key, document);
+        match kind {
+            DocumentKind::Part => self.read_part_rows(&mut browser, issues),
+            DocumentKind::Assembly => {
+                self.read_assembly_rows(key, &mut browser, components, issues)
+            }
+            DocumentKind::Drawing | DocumentKind::Presentation => {}
+        }
+        Some(browser)
+    }
+
+    fn base_model_browser(&self, key: &ProjectionKey, document: &OpenDocument) -> GuiModelBrowser {
+        let kind = document.kind();
+        GuiModelBrowser {
             name: key.name.clone(),
             edited_in: self.edited_levels(),
             kind: browser_kind(kind, is_sheet_metal(document)),
             document_guid: Some(document.guid()),
             has_origin: matches!(kind, DocumentKind::Part | DocumentKind::Assembly),
-            path: document
-                .path()
-                .map(|path| path.to_string_lossy().into_owned()),
+            path: document.path().map(|p| p.to_string_lossy().into_owned()),
             features: browser_rows::features(&self.frame.browser_rows),
             ..GuiModelBrowser::default()
-        };
-        match kind {
-            DocumentKind::Part => self.read_part_rows(&mut browser, issues),
-            DocumentKind::Assembly => {
-                let placed: Option<OccurrencesResult> =
-                    self.query(METHOD_ASSEMBLY_OCCURRENCES, issues);
-                *components = browser_rows::component_items(key, placed.as_ref());
-                let relationships = self.read_relationships();
-                browser.component_patterns = self.read_patterns(components);
-                browser.occurrences = browser_rows::occurrences(key, placed, &relationships);
-                let structures = self.workspace.component_structures();
-                let documents = self.workspace.component_documents();
-                browser_rows::show_facts(&mut browser.occurrences, structures, documents);
-                self.show_component_problems(&mut browser.occurrences);
-                browser.assembly_relationships =
-                    relationships.into_iter().map(|(row, _)| row).collect();
-                browser.features = self.read_work_features(issues);
-                browser.sketches = self.read_sketch_rows(&[], issues);
-                let features = self.assembly_feature_rows();
-                browser.assembly_features = features
-                    .map_err(|issue| issues.push(issue))
-                    .unwrap_or_default();
-            }
-            DocumentKind::Drawing | DocumentKind::Presentation => {}
         }
-        Some(browser)
+    }
+
+    fn read_assembly_rows(
+        &mut self,
+        key: &ProjectionKey,
+        browser: &mut GuiModelBrowser,
+        components: &mut Vec<(String, GuiOccurrencePath)>,
+        issues: &mut Vec<String>,
+    ) {
+        let placed: Option<OccurrencesResult> = self.query(METHOD_ASSEMBLY_OCCURRENCES, issues);
+        *components = browser_rows::component_items(key, placed.as_ref());
+        let relationships = self.read_relationships();
+        browser.component_patterns = self.read_patterns(components);
+        browser.occurrences = browser_rows::occurrences(key, placed, &relationships);
+        self.populate_assembly_browser_facts(browser, relationships, issues);
+    }
+
+    fn populate_assembly_browser_facts(
+        &mut self,
+        browser: &mut GuiModelBrowser,
+        relationships: Vec<browser_rows::Relationship>,
+        issues: &mut Vec<String>,
+    ) {
+        let structures = self.workspace.component_structures();
+        let documents = self.workspace.component_documents();
+        browser_rows::show_facts(&mut browser.occurrences, structures, documents);
+        self.show_component_problems(&mut browser.occurrences);
+        browser.assembly_relationships = relationships.into_iter().map(|(row, _)| row).collect();
+        browser.features = self.read_work_features(issues);
+        browser.sketches = self.read_sketch_rows(&[], issues);
+        browser.assembly_features = self
+            .assembly_feature_rows()
+            .map_err(|e| issues.push(e))
+            .unwrap_or_default();
     }
 
     /// The row keeps the problem, and the status bar tells a new one (#4428).
@@ -216,29 +240,28 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         &self,
         components: &[(String, GuiOccurrencePath)],
     ) -> Vec<GuiComponentPattern> {
-        let place = |occurrence: u64| {
-            let item = format!("occurrence/{occurrence}");
-            components.iter().position(|(own, _)| *own == item)
-        };
-        let records = self.workspace.pattern_records().into_iter();
-        let rows = records.map(|record| {
-            let elements = record.elements.iter().filter_map(|element| {
-                let own = element.occurrences.iter();
-                Some(GuiPatternElement {
-                    index: element.index,
-                    occurrences: own.map(|own| place(*own)).collect::<Option<_>>()?,
-                    suppressed: element.suppressed,
-                    independent: element.independent,
-                })
-            });
-            GuiComponentPattern {
+        self.workspace
+            .pattern_records()
+            .into_iter()
+            .map(|record| GuiComponentPattern {
                 id: record.id,
-                elements: elements.collect(),
+                elements: record
+                    .elements
+                    .iter()
+                    .filter_map(|el| {
+                        let occs = pattern_element_places(components, &el.occurrences)?;
+                        Some(GuiPatternElement {
+                            index: el.index,
+                            occurrences: occs,
+                            suppressed: el.suppressed,
+                            independent: el.independent,
+                        })
+                    })
+                    .collect(),
                 name: record.name,
                 lost: record.lost,
-            }
-        });
-        rows.collect()
+            })
+            .collect()
     }
 
     fn read_part_rows(&mut self, browser: &mut GuiModelBrowser, issues: &mut Vec<String>) {
@@ -366,6 +389,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let document = self.workspace.active_document();
         document.is_some_and(|document| document.kind() == kind)
     }
+}
+
+fn pattern_element_places(
+    components: &[(String, GuiOccurrencePath)],
+    occurrences: &[u64],
+) -> Option<Vec<usize>> {
+    occurrences
+        .iter()
+        .map(|id| {
+            let item = format!("occurrence/{id}");
+            components.iter().position(|(own, _)| *own == item)
+        })
+        .collect()
 }
 
 fn apply_history(commands: &mut GuiCommandState, history: &TransactionHistory) {

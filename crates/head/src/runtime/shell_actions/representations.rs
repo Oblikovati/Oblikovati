@@ -42,27 +42,32 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// An active view shows the model from its saved camera, or from its standard side.
     fn show_design_view(&mut self, id: u64) -> Result<(), String> {
         let method = METHOD_PART_DESIGN_VIEWS_ACTIVATE;
-        let request = WireRequest::new(method, &PartDesignViewRef { id })?;
-        let reply = self.request_reply(&request)?;
+        let reply = self.request_reply(&WireRequest::new(method, &PartDesignViewRef { id })?)?;
         let reply: PartDesignViewResult = serde_json::from_slice(&reply)
             .map_err(|cause| format!("{method} reply: expected its API result: {cause}"))?;
         self.sync_display_from_workspace()?;
-        if let Some(camera) = reply.view.camera {
+        self.apply_design_view_camera(reply.view.camera, reply.view.standard_orientation)
+    }
+
+    fn apply_design_view_camera(
+        &mut self,
+        camera: Option<Box<PartDesignViewCamera>>,
+        orientation: ViewOrientationTypeEnum,
+    ) -> Result<(), String> {
+        if let Some(camera) = camera {
             self.remember_view();
             self.show_saved_camera(&camera);
             return Ok(());
         }
-        let orientation = reply.view.standard_orientation;
-        if orientation == ViewOrientationTypeEnum::default() {
-            return Ok(());
+        if orientation != ViewOrientationTypeEnum::default() {
+            self.remember_view();
+            let args = SetOrientationArgs {
+                orientation,
+                ..Default::default()
+            };
+            self.run_request(&WireRequest::new(METHOD_VIEW_SET_ORIENTATION, &args)?)?;
+            self.sync_camera_from_workspace();
         }
-        self.remember_view();
-        let args = SetOrientationArgs {
-            orientation,
-            ..Default::default()
-        };
-        self.run_request(&WireRequest::new(METHOD_VIEW_SET_ORIENTATION, &args)?)?;
-        self.sync_camera_from_workspace();
         Ok(())
     }
 
@@ -89,19 +94,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 }
 
+fn point_from(c: [f64; 3]) -> Point {
+    Point {
+        x: c[0],
+        y: c[1],
+        z: c[2],
+    }
+}
+
 fn saved_camera(camera: &ViewportCamera) -> PartDesignViewCamera {
-    let ([ex, ey, ez], [tx, ty, tz], [ux, uy, uz]) = (camera.eye, camera.target, camera.up);
+    let [ux, uy, uz] = camera.up;
+    let projection = if camera.perspective {
+        PERSPECTIVE_PROJECTION
+    } else {
+        ORTHOGRAPHIC_PROJECTION
+    };
     PartDesignViewCamera {
-        eye: Point {
-            x: ex,
-            y: ey,
-            z: ez,
-        },
-        target: Point {
-            x: tx,
-            y: ty,
-            z: tz,
-        },
+        eye: point_from(camera.eye),
+        target: point_from(camera.target),
         up: Vector {
             x: ux,
             y: uy,
@@ -110,61 +120,62 @@ fn saved_camera(camera: &ViewportCamera) -> PartDesignViewCamera {
         scale: camera.scale,
         near: camera.near,
         far: camera.far,
-        projection: if camera.perspective {
-            PERSPECTIVE_PROJECTION
-        } else {
-            ORTHOGRAPHIC_PROJECTION
-        },
+        projection,
     }
 }
 
 fn design_view_request(choice: &GuiBrowserChoice) -> Option<Result<WireRequest, String>> {
+    use GuiBrowserChoice as C;
     Some(match choice {
-        GuiBrowserChoice::CopyPartView(source_id) => WireRequest::new(
-            METHOD_PART_DESIGN_VIEWS_COPY,
-            &CopyPartDesignViewArgs {
-                source_id: *source_id,
-                ..Default::default()
-            },
-        ),
-        GuiBrowserChoice::RenamePartView { id, name } => WireRequest::new(
-            METHOD_PART_DESIGN_VIEWS_RENAME,
-            &RenamePartDesignViewArgs {
-                id: *id,
-                name: name.clone(),
-            },
-        ),
-        GuiBrowserChoice::LockPartView { id, locked } => WireRequest::new(
-            METHOD_PART_DESIGN_VIEWS_SET_OPTIONS,
-            &SetPartDesignViewOptionsArgs {
-                id: *id,
-                locked: Some(Box::new(*locked)),
-                ..Default::default()
-            },
-        ),
+        C::CopyPartView(source_id) => copy_view_req(*source_id),
+        C::RenamePartView { id, name } => rename_view_req(*id, name),
+        C::LockPartView { id, locked } => lock_view_req(*id, *locked),
         _ => return None,
     })
+}
+
+fn copy_view_req(source_id: u64) -> Result<WireRequest, String> {
+    WireRequest::new(
+        METHOD_PART_DESIGN_VIEWS_COPY,
+        &CopyPartDesignViewArgs {
+            source_id,
+            ..Default::default()
+        },
+    )
+}
+
+fn rename_view_req(id: u64, name: &str) -> Result<WireRequest, String> {
+    WireRequest::new(
+        METHOD_PART_DESIGN_VIEWS_RENAME,
+        &RenamePartDesignViewArgs {
+            id,
+            name: name.to_owned(),
+        },
+    )
+}
+
+fn lock_view_req(id: u64, locked: bool) -> Result<WireRequest, String> {
+    let args = SetPartDesignViewOptionsArgs {
+        id,
+        locked: Some(Box::new(locked)),
+        ..Default::default()
+    };
+    WireRequest::new(METHOD_PART_DESIGN_VIEWS_SET_OPTIONS, &args)
 }
 
 pub(super) fn model_state_request(
     choice: &GuiBrowserChoice,
 ) -> Option<Result<WireRequest, String>> {
+    use GuiBrowserChoice as C;
+    let state_args = |id, name| ModelStateNameArgs { id, name };
     Some(match choice {
-        GuiBrowserChoice::CopyModelState(id) => WireRequest::new(
-            METHOD_MODEL_STATES_COPY,
-            &ModelStateNameArgs {
-                id: *id,
-                ..Default::default()
-            },
-        ),
-        GuiBrowserChoice::RenameModelState { id, name } => WireRequest::new(
-            METHOD_MODEL_STATES_RENAME,
-            &ModelStateNameArgs {
-                id: *id,
-                name: name.clone(),
-            },
-        ),
-        GuiBrowserChoice::ActivateModelState(id) => {
+        C::CopyModelState(id) => {
+            WireRequest::new(METHOD_MODEL_STATES_COPY, &state_args(*id, String::new()))
+        }
+        C::RenameModelState { id, name } => {
+            WireRequest::new(METHOD_MODEL_STATES_RENAME, &state_args(*id, name.clone()))
+        }
+        C::ActivateModelState(id) => {
             WireRequest::new(METHOD_MODEL_STATES_ACTIVATE, &RepRef { id: *id })
         }
         _ => return None,

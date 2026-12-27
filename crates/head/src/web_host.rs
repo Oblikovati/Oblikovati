@@ -43,12 +43,7 @@ impl WebDesktopHost {
         _validate_webgpu: bool,
     ) -> Result<Self, String> {
         let files = MemoryDocumentFiles::default();
-        let version = oblikovati_cli::BuildIdentity::parse(oblikovati_cli::BUILD_MANIFEST)
-            .map(|id| id.version)
-            .unwrap_or_else(|_| "0.1.0".into());
-        let mut desktop = DesktopRuntime::new(files.clone(), version)?;
-        desktop.set_window_chrome(GuiWindowChrome::Browser);
-        desktop.set_auto_update_check(false);
+        let desktop = init_web_desktop(files.clone())?;
         let resources = desktop.shell().resources().clone();
         let compiler = GuiFrameCompiler::with_resources(&resources)?;
         let mut host = Self {
@@ -89,23 +84,24 @@ impl WebDesktopHost {
         let output = self
             .desktop
             .step_frame(extent, scale, WEB_FRAME_DT_SECONDS)?;
+        self.sync_web_resources()?;
+        upload_viewport_state(&mut self.view, &mut self.desktop, &mut self.last_title)?;
+        self.view.submit_gui_frame(&self.compiler, &output.draws)?;
+        let _ = self.view.present()?;
+        let wake_after_ms = output.activity.needs_frame().then_some(0);
+        Ok(WebStepOutcome {
+            wake_after_ms,
+            closed: self.desktop.exit_requested(),
+        })
+    }
+
+    fn sync_web_resources(&mut self) -> Result<(), String> {
         let next_res = self.desktop.shell().resources();
         if &self.resources != next_res {
             self.compiler = self.compiler.with_updated_resources(next_res)?;
             self.resources = next_res.clone();
         }
-        upload_viewport_state(&mut self.view, &mut self.desktop, &mut self.last_title)?;
-        self.view.submit_gui_frame(&self.compiler, &output.draws)?;
-        let _ = self.view.present()?;
-        let wake_after_ms = if output.activity.needs_frame() {
-            Some(0)
-        } else {
-            None
-        };
-        Ok(WebStepOutcome {
-            wake_after_ms,
-            closed: self.desktop.exit_requested(),
-        })
+        Ok(())
     }
 
     /// Advance the desktop runtime/GUI/viewport frame loop until settled (up to `MAX_SETTLE_TICKS`).
@@ -122,21 +118,7 @@ impl WebDesktopHost {
 
     /// Stage an uploaded `.opd` file into virtual `/web/` storage and open it in the desktop UI.
     pub fn open_uploaded_document(&mut self, name: &str, bytes: &[u8]) -> Result<(), String> {
-        let sanitized: String = name
-            .chars()
-            .map(|c| {
-                if c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_') {
-                    c
-                } else {
-                    '_'
-                }
-            })
-            .collect();
-        let file_name = if sanitized.is_empty() {
-            "Uploaded.opd".to_string()
-        } else {
-            sanitized
-        };
+        let file_name = sanitize_upload_name(name);
         let virtual_path = PathBuf::from(format!("/web/{file_name}"));
         let stored_path = self
             .files
@@ -211,6 +193,36 @@ impl WebDesktopHost {
             .map_err(|cause| cause.to_string())?;
         let _ = self.step()?;
         Ok(reply)
+    }
+}
+
+fn init_web_desktop(
+    files: MemoryDocumentFiles,
+) -> Result<DesktopRuntime<MemoryDocumentFiles>, String> {
+    let version = oblikovati_cli::BuildIdentity::parse(oblikovati_cli::BUILD_MANIFEST)
+        .map(|id| id.version)
+        .unwrap_or_else(|_| "0.1.0".into());
+    let mut desktop = DesktopRuntime::new(files, version)?;
+    desktop.set_window_chrome(GuiWindowChrome::Browser);
+    desktop.set_auto_update_check(false);
+    Ok(desktop)
+}
+
+fn sanitize_upload_name(name: &str) -> String {
+    let sanitized: String = name
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_') {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    if sanitized.is_empty() {
+        "Uploaded.opd".to_string()
+    } else {
+        sanitized
     }
 }
 

@@ -65,26 +65,40 @@ pub(super) fn parameters(record: &RelationshipRecord) -> Vec<Parameter> {
     let Some((caption, unit, _)) = draft.kind.value() else {
         return Vec::new();
     };
-    let own = |value, limits| Parameter {
+    match record {
+        RelationshipRecord::Constraint { info, .. } => {
+            vec![constraint_parameter(caption, unit, info)]
+        }
+        RelationshipRecord::Joint { info, .. } => {
+            let has_gap = draft.kind != GuiConstraintKind::Joint(GuiJointKind::Ball);
+            let gap = has_gap.then(|| Parameter {
+                caption,
+                unit,
+                slot: 0,
+                value: info.gap,
+                limits: [None; 2],
+            });
+            gap.into_iter().chain(motions(draft.kind, info)).collect()
+        }
+    }
+}
+
+fn constraint_parameter(
+    caption: &'static str,
+    unit: &'static str,
+    info: &oblikovati_api::wire::AssemblyConstraintInfo,
+) -> Parameter {
+    let limits = info.limits.as_deref().cloned().unwrap_or_default();
+    let bounds = [
+        limits.has_min.then_some(limits.min),
+        limits.has_max.then_some(limits.max),
+    ];
+    Parameter {
         caption,
         unit,
         slot: 0,
-        value,
-        limits,
-    };
-    match record {
-        RelationshipRecord::Constraint { info, .. } => {
-            let limits = info.limits.as_deref().cloned().unwrap_or_default();
-            let minimum = limits.has_min.then_some(limits.min);
-            let maximum = limits.has_max.then_some(limits.max);
-            vec![own(info.value, [minimum, maximum])]
-        }
-        RelationshipRecord::Joint { info, .. } => {
-            // The origins of a ball joint are always together, thus it has no gap.
-            let has_gap = draft.kind != GuiConstraintKind::Joint(GuiJointKind::Ball);
-            let gap = has_gap.then(|| own(info.gap, [None; 2]));
-            gap.into_iter().chain(motions(draft.kind, info)).collect()
-        }
+        value: info.value,
+        limits: bounds,
     }
 }
 
@@ -96,23 +110,24 @@ fn motions(
         GuiConstraintKind::Joint(kind) => kind.motions(),
         _ => (false, false),
     };
-    let [turn, slide] = saved_limits(info);
+    let [turn_lim, slide_lim] = saved_limits(info);
     let turn = Parameter {
         caption: "Angular",
         unit: "deg",
         slot: 2,
         value: info.angular_position,
-        limits: turn,
+        limits: turn_lim,
     };
     let slide = Parameter {
         caption: "Linear",
         unit: "mm",
         slot: 1,
         value: info.linear_position,
-        limits: slide,
+        limits: slide_lim,
     };
-    let motions = [turns.then_some(turn), slides.then_some(slide)];
-    motions.into_iter().flatten()
+    [turns.then_some(turn), slides.then_some(slide)]
+        .into_iter()
+        .flatten()
 }
 
 pub(super) fn has_motion(record: &RelationshipRecord) -> bool {
@@ -235,20 +250,25 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         (window.change, window.wrong) = (None, None);
         window.refusal.clear();
-        match self.modified_values(&window) {
-            Ok(values) => {
-                let wanted = change(window.key, &values);
-                match self.try_motion(window.assembly, wanted, false) {
-                    Ok(solved) => {
-                        window.change = Some(solved.change);
-                        window.show_values(&values, solved.frame);
-                    }
-                    Err(reason) => window.refusal = reason,
-                }
-            }
-            Err((index, reason)) => (window.wrong, window.refusal) = (Some(index), reason),
-        }
+        self.evaluate_modify_window(&mut window);
         self.frame.motion.modify = Some(window);
+    }
+
+    fn evaluate_modify_window(&mut self, window: &mut Modify) {
+        let values = match self.modified_values(window) {
+            Ok(values) => values,
+            Err((index, reason)) => {
+                (window.wrong, window.refusal) = (Some(index), reason);
+                return;
+            }
+        };
+        match self.try_motion(window.assembly, change(window.key, &values), false) {
+            Ok(solved) => {
+                window.change = Some(solved.change);
+                window.show_values(&values, solved.frame);
+            }
+            Err(reason) => window.refusal = reason,
+        }
     }
 
     /// Only the changed values, because an unused motion of a joint has no position. The solver

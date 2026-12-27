@@ -22,35 +22,41 @@ const RELATION_METHODS: [&str; 3] = [
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn try_prompt_modal_shell_action(&mut self, action: &GuiShellAction) -> bool {
-        if self.try_spatial_mark_action(action) {
+        if self.try_spatial_mark_action(action) || self.try_assembly_modal_action(action) {
             return true;
         }
-        if let GuiShellAction::SetPromptFrequency { prompt, frequency } = action {
-            self.apply_prompt_frequency_action(*prompt, *frequency);
-            return true;
-        }
+        use GuiShellAction as A;
         match action {
-            GuiShellAction::SectionView(sv) => self.apply_section_view_shell_action(sv),
-            GuiShellAction::DismissConstraintDialog => drop(self.dismiss_constraint_dialog()),
-            GuiShellAction::AnswerSuppression(accepted) => self.answer_suppression(*accepted),
-            GuiShellAction::CloseSheetNotice => self.frame.sheet_notice = None,
-            GuiShellAction::StyleEditor(it) => self.style_editor_action(it),
-            GuiShellAction::Table(it) => self.table_action(it),
-            GuiShellAction::CloseComponentProperties => self.frame.component_properties = None,
-            GuiShellAction::Appearance(it) => self.appearance_action(it),
-            GuiShellAction::Relationship(it) => self.relationship_action(it),
-            GuiShellAction::Motion(it) => self.motion_action(it),
-            GuiShellAction::Analysis(it) => self.analysis_action(*it),
-            GuiShellAction::Bill(it) => self.bill_action(it),
-            GuiShellAction::Pattern(it) => self.pattern_action(it),
-            GuiShellAction::CopyComponents(it) => self.copy_action(it),
-            GuiShellAction::SimplifyAssembly(it) => self.simplify_action(it),
-            GuiShellAction::Placement(it) => self.placement_action(it),
-            GuiShellAction::ComponentCreation(it) => self.component_creation_action(it),
-            GuiShellAction::SketchMove(mv) => self.apply_sketch_move_shell_action(*mv),
-            GuiShellAction::ConstrainSketch(c) => {
-                self.start_sketch_relation(constraint_command(*c))
+            A::SetPromptFrequency { prompt, frequency } => {
+                self.apply_prompt_frequency_action(*prompt, *frequency)
             }
+            A::SectionView(sv) => self.apply_section_view_shell_action(sv),
+            A::DismissConstraintDialog => drop(self.dismiss_constraint_dialog()),
+            A::AnswerSuppression(accepted) => self.answer_suppression(*accepted),
+            A::CloseSheetNotice => self.frame.sheet_notice = None,
+            A::StyleEditor(it) => self.style_editor_action(it),
+            A::Table(it) => self.table_action(it),
+            A::CloseComponentProperties => self.frame.component_properties = None,
+            A::Appearance(it) => self.appearance_action(it),
+            A::SketchMove(mv) => self.apply_sketch_move_shell_action(*mv),
+            A::ConstrainSketch(c) => self.start_sketch_relation(constraint_command(*c)),
+            _ => return false,
+        }
+        true
+    }
+
+    fn try_assembly_modal_action(&mut self, action: &GuiShellAction) -> bool {
+        use GuiShellAction as A;
+        match action {
+            A::Relationship(it) => self.relationship_action(it),
+            A::Motion(it) => self.motion_action(it),
+            A::Analysis(it) => self.analysis_action(*it),
+            A::Bill(it) => self.bill_action(it),
+            A::Pattern(it) => self.pattern_action(it),
+            A::CopyComponents(it) => self.copy_action(it),
+            A::SimplifyAssembly(it) => self.simplify_action(it),
+            A::Placement(it) => self.placement_action(it),
+            A::ComponentCreation(it) => self.component_creation_action(it),
             _ => return false,
         }
         true
@@ -222,46 +228,32 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if !res.prompt.is_empty() {
             self.status_message = res.prompt.clone();
         }
-        if self.workspace.repl().active_tool().is_none()
-            && !res.awaiting
-            && repl_committed_part_feature(prev_cmd, line)
-        {
+        let no_tool = self.workspace.repl().active_tool().is_none() && !res.awaiting;
+        if no_tool && repl_committed_part_feature(prev_cmd, line) {
             self.clear_active_sketch_for_part_feature();
         }
     }
 }
 
 pub(super) fn is_sketch_command_id(command_id: &str) -> bool {
-    if command_id.starts_with("Sketch.") {
-        return true;
-    }
-    command_id.starts_with("Sketch3D.")
+    command_id.starts_with("Sketch.") || command_id.starts_with("Sketch3D.")
 }
+
+const PART_FEATURE_REPL_WORDS: &[&str] = &[
+    "EXTRUDE", "REVOLVE", "LOFT", "SWEEP", "FILLET", "CHAMFER", "HOLE", "SHELL", "DRAFT", "RIB",
+    "COIL", "EMBOSS", "THICKEN", "SPLIT", "COMBINE", "MIRROR",
+];
 
 fn repl_committed_part_feature(prev_cmd: Option<&str>, line: &str) -> bool {
     if let Some(cmd) = prev_cmd {
         return !is_sketch_command_id(cmd);
     }
-    let word = line.split_whitespace().next().unwrap_or_default();
-    matches!(
-        word.to_ascii_uppercase().as_str(),
-        "EXTRUDE"
-            | "REVOLVE"
-            | "LOFT"
-            | "SWEEP"
-            | "FILLET"
-            | "CHAMFER"
-            | "HOLE"
-            | "SHELL"
-            | "DRAFT"
-            | "RIB"
-            | "COIL"
-            | "EMBOSS"
-            | "THICKEN"
-            | "SPLIT"
-            | "COMBINE"
-            | "MIRROR"
-    )
+    let word = line
+        .split_whitespace()
+        .next()
+        .unwrap_or_default()
+        .to_ascii_uppercase();
+    PART_FEATURE_REPL_WORDS.contains(&word.as_str())
 }
 
 /// The tool of a constraint button.
