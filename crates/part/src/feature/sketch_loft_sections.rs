@@ -138,32 +138,50 @@ impl SketchLoftDefinition {
                 .resolve(snapshot, datums)
                 .map(|circles| ResolvedLoft::Circles(Box::new(circles)));
         };
-        let section = |profile: &SketchLoftProfile| {
-            let sketch = snapshot
-                .require_converged_sketch_with_datums(profile.sketch, datums)
-                .map_err(|cause| cause.to_string())?;
-            let boundary = profile.boundary.clone();
-            Ok::<_, String>(ResolvedLoftProfile { sketch, boundary })
-        };
-        let rail = |rail: &SketchLoftRail| {
-            let sketch = snapshot
-                .require_converged_sketch_with_datums(rail.sketch, datums)
-                .map_err(|cause| cause.to_string())?;
-            Ok::<_, String>(ResolvedLoftRail {
-                sketch,
-                curve: rail.curve,
-            })
-        };
-        let rails = self
-            .recipe()
-            .rails
-            .iter()
-            .map(rail)
-            .collect::<Result<Vec<_>, _>>()?;
+        let sections = resolve_profiles(profiles, snapshot, datums)?;
+        let rails = resolve_rails(&self.recipe().rails, snapshot, datums)?;
         Ok(ResolvedLoft::Profiles(ResolvedProfileLoft {
-            sections: profiles.iter().map(section).collect::<Result<_, _>>()?,
+            sections,
             rails,
             output: self.recipe().output,
         }))
     }
+}
+
+fn resolve_profiles<'a>(
+    profiles: &[SketchLoftProfile],
+    snapshot: &'a DocumentSnapshot,
+    datums: &WorkGeometryEvaluation,
+) -> Result<Vec<ResolvedLoftProfile<'a>>, String> {
+    profiles
+        .iter()
+        .map(|profile| {
+            let sketch = snapshot
+                .require_converged_sketch_with_datums(profile.sketch, datums)
+                .map_err(|cause| cause.to_string())?;
+            Ok(ResolvedLoftProfile {
+                sketch,
+                boundary: profile.boundary.clone(),
+            })
+        })
+        .collect()
+}
+
+fn resolve_rails<'a>(
+    rails: &[SketchLoftRail],
+    snapshot: &'a DocumentSnapshot,
+    datums: &WorkGeometryEvaluation,
+) -> Result<Vec<ResolvedLoftRail<'a>>, String> {
+    rails
+        .iter()
+        .map(|rail| {
+            let sketch = snapshot
+                .require_converged_sketch_with_datums(rail.sketch, datums)
+                .map_err(|cause| cause.to_string())?;
+            Ok(ResolvedLoftRail {
+                sketch,
+                curve: rail.curve,
+            })
+        })
+        .collect()
 }

@@ -164,14 +164,10 @@ fn a_fillet_corner_setback_applies_to_three_edges_meeting_at_a_corner() {
             })
         })
         .expect("corner vertex at (1, 0, 2)");
-    let edges: Vec<Vec<u8>> = [
-        [1.0, 0.0, 1.0],
-        [1.5, 0.0, 2.0],
-        [1.0, 0.5, 2.0],
-    ]
-    .into_iter()
-    .map(|pt| super::wire_helpers::dto::decode_wire_ref(&part.edge(pt), "edge").unwrap())
-    .collect();
+    let edges: Vec<Vec<u8>> = [[1.0, 0.0, 1.0], [1.5, 0.0, 2.0], [1.0, 0.5, 2.0]]
+        .into_iter()
+        .map(|pt| super::wire_helpers::dto::decode_wire_ref(&part.edge(pt), "edge").unwrap())
+        .collect();
     let options = FilletOptions {
         mode: FilletMode::CornerSetback,
         corner_setback: Some(FilletCornerSetback {
@@ -181,15 +177,14 @@ fn a_fillet_corner_setback_applies_to_three_edges_meeting_at_a_corner() {
         }),
         ..FilletOptions::default()
     };
-    let def = FilletDefinition::new_with_options(
-        body_key,
-        edges,
-        DatumLength::Constant(0.1),
-        options,
-    )
-    .unwrap();
+    let def =
+        FilletDefinition::new_with_options(body_key, edges, DatumLength::Constant(0.1), options)
+            .unwrap();
     part.doc
-        .append_feature("SetbackFillet", PartFeatureDefinition::Fillet(Box::new(def)))
+        .append_feature(
+            "SetbackFillet",
+            PartFeatureDefinition::Fillet(Box::new(def)),
+        )
         .unwrap();
     assert!(part.volume() < 2.0 && part.volume() > 1.9);
 }

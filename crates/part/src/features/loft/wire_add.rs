@@ -90,14 +90,20 @@ fn sections(
     v: &Value,
     has_rails: bool,
 ) -> Result<SketchLoftSections, DomainError> {
-    let items = v["sections"].as_array().map(Vec::as_slice);
-    let items = items.unwrap_or_default();
+    let items = v["sections"]
+        .as_array()
+        .map(Vec::as_slice)
+        .unwrap_or_default();
     if items.len() < 2 {
-        let subject = format!("loft with {} sections", items.len());
-        return Err(wire_err(subject, "two sections or more"));
+        return Err(wire_err(
+            format!("loft with {} sections", items.len()),
+            "two sections or more",
+        ));
     }
-    let profiles = items.iter().map(|item| profile(doc, item));
-    let profiles = profiles.collect::<Result<Vec<_>, _>>()?;
+    let profiles: Vec<_> = items
+        .iter()
+        .map(|item| profile(doc, item))
+        .collect::<Result<_, _>>()?;
     if !has_rails
         && let [first, last] = profiles.as_slice()
         && let (Some(first), Some(last)) = (circle_of(doc, first), circle_of(doc, last))
@@ -194,26 +200,30 @@ fn center_line(doc: &PartDocument, rail: &LoftRail) -> Result<SketchLoftCenterLi
 }
 
 fn guide_rail(doc: &PartDocument, rail: &LoftRail) -> Result<SketchLoftRail, DomainError> {
-    let refuse = || {
-        let (sketch, path) = (rail.path_sketch_index, rail.path_index);
-        let subject = format!("loft rail sketch {sketch}, path {path}");
-        wire_err(subject, "one sketch curve")
-    };
+    let err = || rail_err(rail);
     if rail.points.as_ref().is_some_and(|pts| !pts.is_empty()) {
         return Err(wire_err("loft rail points", "a path of a sketch"));
     }
-    let sketch = u64::try_from(rail.path_sketch_index).map_err(|_| refuse())?;
-    let sketch = sketch_at_index(doc, sketch)?;
-    let placed = doc.sketches().get(sketch).map_err(|_| refuse())?;
-    let path = usize::try_from(rail.path_index).map_err(|_| refuse())?;
+    let idx = u64::try_from(rail.path_sketch_index).map_err(|_| err())?;
+    let sketch = sketch_at_index(doc, idx)?;
+    let placed = doc.sketches().get(sketch).map_err(|_| err())?;
+    let path = usize::try_from(rail.path_index).map_err(|_| err())?;
     let paths = planar_sweep_paths(placed.geometry());
     let [only] = paths.get(path).map(Vec::as_slice).unwrap_or_default() else {
-        return Err(refuse());
+        return Err(err());
     };
     Ok(SketchLoftRail {
         sketch,
         curve: only.curve,
     })
+}
+
+fn rail_err(rail: &LoftRail) -> DomainError {
+    let subject = format!(
+        "loft rail sketch {}, path {}",
+        rail.path_sketch_index, rail.path_index
+    );
+    wire_err(subject, "one sketch curve")
 }
 
 /// The contract keeps the area at both ends, so only a stop between them has an effect.

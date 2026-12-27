@@ -103,7 +103,10 @@ fn guided_solid_loft(
     let solid = build_guided_solid(sections, rails, tolerance)?;
     require_body_kind(&solid, true)?;
     crate::kernel::checked_shape::require_geometry(&solid, "guided loft result")?;
-    let planes = [profiles[0].sketch.plane, profiles[profiles.len() - 1].sketch.plane];
+    let planes = [
+        profiles[0].sketch.plane,
+        profiles[profiles.len() - 1].sketch.plane,
+    ];
     let (caps, wall) = split_guided_faces(&solid, sections[0].sketch, planes, tolerance.max(1e-3))?;
     verify_faces(&solid, &sources(&caps, &wall))?;
     Ok(SolidLoft { solid, caps, wall })
@@ -114,11 +117,7 @@ fn build_guided_solid(
     rails: &[ResolvedLoftRail<'_>],
     tolerance: f64,
 ) -> Result<Shape, EvaluationFailure> {
-    let stations: Vec<_> = sections
-        .iter()
-        .enumerate()
-        .map(|(i, s)| LoftSectionStation::new(format!("s{i}"), s.path.wire.clone()))
-        .collect();
+    let stations = guided_stations(sections);
     let native_rails = rails
         .iter()
         .enumerate()
@@ -134,18 +133,24 @@ fn build_guided_solid(
     Ok(built.solid().clone().into_shape())
 }
 
-fn native_rail(index: usize, rail: &ResolvedLoftRail<'_>) -> Result<LoftGuideRail, EvaluationFailure> {
+fn guided_stations(sections: &[NativeSection]) -> Vec<LoftSectionStation> {
+    sections
+        .iter()
+        .enumerate()
+        .map(|(i, s)| LoftSectionStation::new(format!("s{i}"), s.path.wire.clone()))
+        .collect()
+}
+
+fn native_rail(
+    index: usize,
+    rail: &ResolvedLoftRail<'_>,
+) -> Result<LoftGuideRail, EvaluationFailure> {
     let sketch = rail.sketch.sketch.id();
-    let source = crate::history::ResolvedDocumentSketch {
-        sketch: rail.sketch.sketch,
-        plane: rail.sketch.plane,
-        verification: rail.sketch.verification,
-    };
     let member = [SketchDirectedCurve {
         curve: rail.curve,
         reversed: false,
     }];
-    let path = build_path(source, &member)
+    let path = build_path(rail_source(rail), &member)
         .map_err(|cause| cause.for_sketch(sketch, format!("loft rail {sketch:?}")))?;
     let [(_, edge)] = path.edges.as_slice() else {
         let text = format!("loft rail {sketch:?}: expected a single guide curve");
@@ -154,33 +159,71 @@ fn native_rail(index: usize, rail: &ResolvedLoftRail<'_>) -> Result<LoftGuideRai
     Ok(LoftGuideRail::new(format!("r{index}"), edge.clone()))
 }
 
+fn rail_source<'a>(rail: &ResolvedLoftRail<'a>) -> crate::history::ResolvedDocumentSketch<'a> {
+    crate::history::ResolvedDocumentSketch {
+        sketch: rail.sketch.sketch,
+        plane: rail.sketch.plane,
+        verification: rail.sketch.verification,
+    }
+}
+
+type GuidedFaces = ([Shape; 2], Vec<(Vec<u64>, Shape)>);
+
 fn split_guided_faces(
     solid: &Shape,
     first_sketch: u64,
     planes: [SketchPlane; 2],
     tol: f64,
-) -> Result<([Shape; 2], Vec<(Vec<u64>, Shape)>), EvaluationFailure> {
-    let mut explorer = Explorer::new(solid, ShapeEnum::Face, ShapeEnum::Shape)
-        .map_err(|cause| native(Phase::History, "guided loft faces", cause))?;
+) -> Result<GuidedFaces, EvaluationFailure> {
+    let faces = collect_solid_faces(solid)?;
     let (mut start, mut end, mut wall) = (None, None, Vec::new());
-    while explorer.more() {
-        let face = explorer.current().clone();
-        explorer
-            .next()
-            .map_err(|cause| native(Phase::History, "next guided loft face", cause))?;
-        if start.is_none() && face_on_plane(&face, planes[0], tol) {
-            start = Some(face);
-        } else if end.is_none() && face_on_plane(&face, planes[1], tol) {
-            end = Some(face);
-        } else {
-            wall.push((vec![first_sketch, (wall.len() + 1) as u64], face));
-        }
+    for face in faces {
+        classify_guided_face(
+            face,
+            first_sketch,
+            planes,
+            tol,
+            &mut start,
+            &mut end,
+            &mut wall,
+        );
     }
     let (Some(start), Some(end)) = (start, end) else {
         let text = "guided loft result: expected start and end cap faces".into();
         return Err(Phase::History.refused(Kind::IncompleteHistory, Entity::Body, text));
     };
     Ok(([start, end], wall))
+}
+
+fn collect_solid_faces(solid: &Shape) -> Result<Vec<Shape>, EvaluationFailure> {
+    let mut explorer = Explorer::new(solid, ShapeEnum::Face, ShapeEnum::Shape)
+        .map_err(|cause| native(Phase::History, "guided loft faces", cause))?;
+    let mut faces = Vec::new();
+    while explorer.more() {
+        faces.push(explorer.current().clone());
+        explorer
+            .next()
+            .map_err(|cause| native(Phase::History, "next guided loft face", cause))?;
+    }
+    Ok(faces)
+}
+
+fn classify_guided_face(
+    face: Shape,
+    first_sketch: u64,
+    planes: [SketchPlane; 2],
+    tol: f64,
+    start: &mut Option<Shape>,
+    end: &mut Option<Shape>,
+    wall: &mut Vec<(Vec<u64>, Shape)>,
+) {
+    if start.is_none() && face_on_plane(&face, planes[0], tol) {
+        *start = Some(face);
+    } else if end.is_none() && face_on_plane(&face, planes[1], tol) {
+        *end = Some(face);
+    } else {
+        wall.push((vec![first_sketch, (wall.len() + 1) as u64], face));
+    }
 }
 
 fn face_on_plane(face: &Shape, plane: SketchPlane, tol: f64) -> bool {

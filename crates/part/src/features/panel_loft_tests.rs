@@ -169,9 +169,15 @@ fn a_guided_loft_follows_its_rail_from_the_panel_and_reopens() {
     )
     .unwrap();
     let mut rail_sketch = Sketch2D::default();
-    rail_sketch.add_point(SketchEntityId(500), [1.0, 2.0]).unwrap();
-    rail_sketch.add_point(SketchEntityId(501), [1.0, 0.0]).unwrap();
-    rail_sketch.add_point(SketchEntityId(502), [1.0, 4.0]).unwrap();
+    rail_sketch
+        .add_point(SketchEntityId(500), [1.0, 2.0])
+        .unwrap();
+    rail_sketch
+        .add_point(SketchEntityId(501), [1.0, 0.0])
+        .unwrap();
+    rail_sketch
+        .add_point(SketchEntityId(502), [1.0, 4.0])
+        .unwrap();
     rail_sketch
         .add_arc(
             SketchEntityId(503),
@@ -187,7 +193,10 @@ fn a_guided_loft_follows_its_rail_from_the_panel_and_reopens() {
     let rail_pick = format!("sketch:{}/entity/503", rail_id.0);
     part.panel(Kind::Loft, &[sections, ("rails", selected([&rail_pick]))]);
     let vol = part.volume();
-    assert!(vol > 16.5, "expected bulging guided loft volume > 16.5, got {vol}");
+    assert!(
+        vol > 16.5,
+        "expected bulging guided loft volume > 16.5, got {vol}"
+    );
     let Definition::SketchLoft(loft) = part.last() else {
         panic!("expected a loft");
     };

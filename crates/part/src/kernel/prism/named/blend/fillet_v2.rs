@@ -113,24 +113,28 @@ fn set_vertex_setbacks(
     vertex: &martensite_tkbrep::topods::Vertex,
     distances: &[f64],
 ) -> Result<(), String> {
-    let mut applied = 0usize;
-    for ic in 1..=maker.nb_contours() {
-        let touches = maker.first_vertex(ic).is_ok_and(|v| v.is_same(vertex))
-            || maker.last_vertex(ic).is_ok_and(|v| v.is_same(vertex));
-        if !touches {
-            continue;
-        }
-        let dist = distances.get(applied).or_else(|| distances.first()).copied();
-        let dist = dist.ok_or_else(|| "fillet corner setback: expected a setback distance".to_string())?;
+    let touching: Vec<i32> = (1..=maker.nb_contours())
+        .filter(|&ic| contour_touches(maker, ic, vertex))
+        .collect();
+    for (applied, ic) in touching.iter().copied().enumerate() {
+        let dist = distances.get(applied).or_else(|| distances.first());
+        let dist = *dist.ok_or("fillet corner setback: expected a setback distance")?;
         maker
             .set_setback(ic, vertex, dist)
-            .map_err(|cause| cause.to_string())?;
-        applied += 1;
+            .map_err(|e| e.to_string())?;
     }
-    if applied == 0 {
-        return Err("fillet corner setback: expected a vertex ending a filleted edge".into());
-    }
-    Ok(())
+    (!touching.is_empty())
+        .then_some(())
+        .ok_or_else(|| "fillet corner setback: expected a vertex ending a filleted edge".into())
+}
+
+fn contour_touches(
+    maker: &BRepFilletAPIMakeFillet,
+    ic: i32,
+    vertex: &martensite_tkbrep::topods::Vertex,
+) -> bool {
+    maker.first_vertex(ic).is_ok_and(|v| v.is_same(vertex))
+        || maker.last_vertex(ic).is_ok_and(|v| v.is_same(vertex))
 }
 
 fn finalize_fillet_v2(

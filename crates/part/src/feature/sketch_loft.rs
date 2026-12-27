@@ -356,17 +356,16 @@ impl SketchLoftDefinition {
             return Ok(self);
         }
         if self.0.center_line.is_some() || self.0.placed.is_some() || self.0.takeoff.is_some() {
-            return Err(
-                "Loft guide rails cannot be combined with a center line, placed section, or takeoff.".into(),
-            );
+            return Err("Loft rails cannot combine with center line, placed, or takeoff.".into());
         }
-        let section_sketches = self.0.sections.sketches();
-        for rail in &rails {
-            if rail.sketch.0 == 0 || rail.curve.0 == 0 || section_sketches.contains(&rail.sketch) {
-                return Err(format!(
-                    "Loft guide rail {rail:?}: expected a named curve in a separate sketch"
-                ));
-            }
+        let used = self.0.sections.sketches();
+        if let Some(bad) = rails
+            .iter()
+            .find(|r| r.sketch.0 == 0 || r.curve.0 == 0 || used.contains(&r.sketch))
+        {
+            return Err(format!(
+                "Loft guide rail {bad:?}: expected a separate sketch"
+            ));
         }
         self.0.rails = rails;
         Ok(self)

@@ -91,7 +91,11 @@ fn the_fillet_panel_builds_conic_and_g2_sections() {
     assert!(conic_vol < 2.0 && part.volume() < 2.0);
     assert!((conic_vol - part.volume()).abs() > 1e-4);
     let id = part.doc.features().features().last().unwrap().id();
-    let edited = [("section".to_owned(), chosen("Conic")), ("rho".to_owned(), typed("0.3"))].into();
+    let edited = [
+        ("section".to_owned(), chosen("Conic")),
+        ("rho".to_owned(), typed("0.3")),
+    ]
+    .into();
     assert_eq!(
         super::PartFeatureSlice::edit_from_panel(&mut part.doc, &mut part.eval, id, &edited),
         Ok(true)

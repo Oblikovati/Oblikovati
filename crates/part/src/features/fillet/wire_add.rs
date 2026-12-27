@@ -36,10 +36,7 @@ pub(crate) fn wire_add(
     v: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let args: Fillet = contract_args(v, featureargs::KIND_FILLET)?;
-    let face_form = ["faceRefsA", "faceRefsB", "width"];
-    require_unused(v, &face_form, "fillet")?;
-    require_choice(v, "cornerType", "miter", "fillet")?;
-    require_choice(v, "concaveStrategy", "outward", "fillet")?;
+    check_fillet_options(v)?;
     let (continuity, conic_rho) = cross_section(v)?;
     let mut shape = match args.edge_sets.as_deref().unwrap_or_default() {
         [] => one_radius(doc, eval, v, &args)?,
@@ -48,10 +45,18 @@ pub(crate) fn wire_add(
     shape.options.continuity = continuity;
     shape.options.conic_rho = conic_rho;
     let BodySelection { body, keys } = shape.picked;
-    let def = FilletDefinition::new_with_options(body, keys, shape.radius, shape.options);
-    let def = def.map_err(|cause| wire_err("fillet", cause))?;
-    let name = json_name(v, "Fillet");
-    Ok((name, PartFeatureDefinition::Fillet(Box::new(def))))
+    let def = FilletDefinition::new_with_options(body, keys, shape.radius, shape.options)
+        .map_err(|cause| wire_err("fillet", cause))?;
+    Ok((
+        json_name(v, "Fillet"),
+        PartFeatureDefinition::Fillet(Box::new(def)),
+    ))
+}
+
+fn check_fillet_options(v: &Value) -> Result<(), DomainError> {
+    require_unused(v, &["faceRefsA", "faceRefsB", "width"], "fillet")?;
+    require_choice(v, "cornerType", "miter", "fillet")?;
+    require_choice(v, "concaveStrategy", "outward", "fillet")
 }
 
 fn cross_section(v: &Value) -> Result<(FilletContinuity, Option<f64>), DomainError> {
@@ -78,7 +83,9 @@ fn conic_rho(v: &Value) -> Result<f64, DomainError> {
     if raw.is_null() {
         return Ok(0.5);
     }
-    let rho = raw.as_f64().filter(|r| r.is_finite() && *r > 0.0 && *r < 1.0);
+    let rho = raw
+        .as_f64()
+        .filter(|r| r.is_finite() && *r > 0.0 && *r < 1.0);
     rho.ok_or_else(|| wire_err(format!("fillet rho {raw}"), "a number between 0 and 1"))
 }
 
