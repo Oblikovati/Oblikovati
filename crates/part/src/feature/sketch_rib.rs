@@ -123,62 +123,77 @@ impl SketchRibDefinition {
         })
     }
 
+    /// Return a clone of the underlying sketch rib recipe.
     pub fn recipe(&self) -> SketchRibRecipe {
         self.recipe.clone()
     }
 
+    /// Return the driving sketch identifier.
     pub fn sketch(&self) -> DocumentSketchId {
         self.recipe.sketch
     }
 
+    /// Return the sketch entity identifiers forming the rib profile.
     pub fn profile_curves(&self) -> &[SketchEntityId] {
         &self.recipe.profile_curves
     }
 
+    /// Return the rib wall thickness.
     pub fn thickness(&self) -> DatumLength {
         self.recipe.thickness
     }
 
+    /// Return the finite rib depth, or `None` when extending to next.
     pub fn depth(&self) -> Option<DatumLength> {
         self.recipe.depth
     }
 
+    /// Return whether the rib extends to the next target-body surface.
     pub fn to_next(&self) -> bool {
         self.recipe.to_next
     }
 
+    /// Return the rib extrusion direction mode (parallel or normal to the sketch plane).
     pub fn direction(&self) -> RibDirection {
         self.recipe.direction
     }
 
+    /// Return whether the rib extrusion direction is flipped.
     pub fn flip_direction(&self) -> bool {
         self.recipe.flip_direction
     }
 
+    /// Return which side of the profile curves is thickened.
     pub fn thicken_side(&self) -> RibThickenSide {
         self.recipe.thicken_side
     }
 
+    /// Return whether open profile ends are automatically extended to the target body.
     pub fn extend_profile(&self) -> bool {
         self.recipe.extend_profile
     }
 
+    /// Return the rib draft angle.
     pub fn draft(&self) -> DatumAngle {
         self.recipe.draft
     }
 
+    /// Return the reference plane where rib thickness is measured.
     pub fn thickness_plane(&self) -> RibThicknessPlane {
         self.recipe.thickness_plane
     }
 
+    /// Return the encoded target body reference and its producing feature identifier.
     pub fn target_body(&self) -> (&[u8], FeatureId) {
         (&self.recipe.target_body, self.target_feature)
     }
 
+    /// Return whether `other` has an identical rib recipe.
     pub fn same_recipe(&self, other: &Self) -> bool {
         self.recipe == other.recipe
     }
 
+    /// Return the direct parameter and target-body read footprint for this rib.
     pub fn source_reads(&self) -> FeatureReadFootprint {
         let mut keys = vec![FeatureReadKey::Feature(self.target_feature)];
         if let Some(param) = self.recipe.thickness.parameter() {
@@ -193,6 +208,7 @@ impl SketchRibDefinition {
         FeatureReadFootprint::new(keys, false)
     }
 
+    /// Return the combined sketch, parameter, and target-body read footprint for this rib.
     pub fn reads<S: crate::eval_source::PartEvalSource + ?Sized>(
         &self,
         snapshot: &S,
@@ -211,6 +227,7 @@ impl SketchRibDefinition {
         ))
     }
 
+    /// Resolve the sketch and scalar parameters for rib feature replay.
     pub fn resolve_for_replay<'a>(
         &'a self,
         snapshot: &'a DocumentSnapshot,

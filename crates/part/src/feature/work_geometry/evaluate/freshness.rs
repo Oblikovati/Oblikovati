@@ -39,6 +39,7 @@ impl WorkGeometryEvaluation {
     pub(crate) fn has_part_source_for(&self, source: &Arc<DocumentSnapshot>) -> bool {
         matches!(&self.source_evidence, Some(EvaluationSource::Part { output, .. }) if Arc::ptr_eq(output, source))
     }
+    /// Verify that this datum evaluation was produced from the current snapshot inputs for `sketch`.
     pub fn require_frame_source(
         &self,
         snapshot: &DocumentSnapshot,
@@ -65,6 +66,7 @@ impl WorkGeometryEvaluation {
         }
         Ok(())
     }
+    /// Verify that this datum evaluation was produced from the current snapshot model inputs.
     pub fn require_model_source(&self, snapshot: &DocumentSnapshot) -> Result<(), SketchError> {
         let current = match &self.source_evidence {
             Some(EvaluationSource::Datum {

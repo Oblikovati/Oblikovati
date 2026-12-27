@@ -195,56 +195,69 @@ impl ImportedModelDefinition {
         })
     }
 
+    /// Return a clone of the underlying imported-model recipe.
     pub fn recipe(&self) -> ImportedModelRecipe {
         self.recipe.clone()
     }
 
+    /// Return the source file path of the imported model.
     pub fn source_path(&self) -> &str {
         &self.recipe.source_path
     }
 
+    /// Return the display name of the imported source model.
     pub fn source_name(&self) -> &str {
         &self.recipe.source_name
     }
 
+    /// Return the imported file format kind.
     pub fn file_kind(&self) -> ImportedFileKind {
         self.recipe.file_kind
     }
 
+    /// Return the import mode (reference or convert).
     pub fn import_mode(&self) -> ImportMode {
         self.recipe.import_mode
     }
 
+    /// Return the names of imported bodies.
     pub fn body_names(&self) -> &[String] {
         &self.recipe.body_names
     }
 
+    /// Return whether the associative source link is suppressed.
     pub fn link_suppressed(&self) -> bool {
         self.recipe.link_suppressed
     }
 
+    /// Return whether the associative source link has been permanently broken.
     pub fn link_broken(&self) -> bool {
         self.recipe.link_broken
     }
 
+    /// Return the unit scale factor applied during import.
     pub fn unit_scale(&self) -> f64 {
         self.recipe.unit_scale
     }
 
+    /// Return the STL-specific import options, if present.
     pub fn stl_options(&self) -> Option<&StlImportOptions> {
         self.recipe.stl_options.as_ref()
     }
 
+    /// Return the STEP-specific import options, if present.
     pub fn step_options(&self) -> Option<&StepImportOptions> {
         self.recipe.step_options.as_ref()
     }
 
+    /// Return a copy of this definition with `link_suppressed` set to `suppressed`.
     pub fn with_link_suppressed(&self, suppressed: bool) -> Self {
         let mut recipe = self.recipe.clone();
         recipe.link_suppressed = suppressed;
         Self { recipe }
     }
 
+    /// Return a copy of this definition with its associative link broken.
     pub fn with_link_broken(&self) -> Self {
         let mut recipe = self.recipe.clone();
         recipe.link_broken = true;
@@ -252,14 +265,17 @@ impl ImportedModelDefinition {
         Self { recipe }
     }
 
+    /// Return whether `other` has an identical imported-model recipe.
     pub fn same_recipe(&self, other: &Self) -> bool {
         self.recipe == other.recipe
     }
 
+    /// Return the feature read footprint for this imported-model definition.
     pub fn source_reads(&self) -> FeatureReadFootprint {
         FeatureReadFootprint::default()
     }
 
+    /// Resolve this imported-model definition into kernel inputs.
     pub fn resolve(&self) -> ResolvedImportedModel {
         ResolvedImportedModel {
             source_path: self.recipe.source_path.clone(),

@@ -193,22 +193,27 @@ impl SlotDefinition {
         })
     }
 
+    /// Return a clone of the underlying slot recipe.
     pub fn recipe(&self) -> SlotRecipe {
         self.recipe.clone()
     }
 
+    /// Return the encoded target body reference.
     pub fn body(&self) -> &[u8] {
         &self.recipe.body
     }
 
+    /// Return the encoded placement face reference.
     pub fn face(&self) -> &[u8] {
         &self.recipe.face
     }
 
+    /// Return the producing feature identifier of the target body.
     pub fn body_source(&self) -> FeatureId {
         self.body_source
     }
 
+    /// Return the feature and parameter read footprint for this slot definition.
     pub fn reads(&self) -> FeatureReadFootprint {
         let mut keys = BTreeSet::new();
         keys.insert(FeatureReadKey::Feature(self.body_source));
@@ -250,6 +255,7 @@ impl SlotDefinition {
         FeatureReadFootprint::new(keys, false)
     }
 
+    /// Resolve all slot dimensions, placement, extent, and seat options against `parameters`.
     pub fn resolve(&self, parameters: &ParameterCollection<u64>) -> Result<ResolvedSlot, String> {
         let length = positive(self.recipe.length, parameters, "length")?;
         let width = positive(self.recipe.width, parameters, "width")?;

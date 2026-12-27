@@ -45,6 +45,7 @@ pub struct CoilEndTreatment {
 }
 
 impl CoilEndTreatment {
+    /// Return whether `other` has identical flat and transition angle recipes.
     pub fn same_recipe(self, other: Self) -> bool {
         self.flat_angle.same_recipe(other.flat_angle)
             && self.transition_angle.same_recipe(other.transition_angle)
@@ -217,54 +218,67 @@ impl SketchCoilDefinition {
         }
     }
 
+    /// Return the driving sketch identifier.
     pub fn sketch(&self) -> DocumentSketchId {
         self.sketch
     }
 
+    /// Return the selected sketch profile loops for the coil cross-section.
     pub fn selection(&self) -> &SketchPrismSelection {
         &self.selection
     }
 
+    /// Return the coil revolution axis source.
     pub fn axis(&self) -> CoilAxisSource {
         self.axis
     }
 
+    /// Return whether the coil revolution axis direction is reversed.
     pub fn axis_reversed(&self) -> bool {
         self.axis_reversed
     }
 
+    /// Return the coil sizing method (pitch/revolution, revolution/height, pitch/height, or spiral).
     pub fn method(&self) -> CoilMethod {
         self.method
     }
 
+    /// Return the coil pitch length, if specified by the sizing method.
     pub fn pitch(&self) -> Option<DatumLength> {
         self.pitch
     }
 
+    /// Return the coil revolution count, if specified by the sizing method.
     pub fn revolutions(&self) -> Option<f64> {
         self.revolutions
     }
 
+    /// Return the coil total height, if specified by the sizing method.
     pub fn height(&self) -> Option<DatumLength> {
         self.height
     }
 
+    /// Return the coil taper angle.
     pub fn taper(&self) -> DatumAngle {
         self.taper
     }
 
+    /// Return the coil winding handedness (left-handed or right-handed).
     pub fn handedness(&self) -> CoilHandedness {
         self.handedness
     }
 
+    /// Return the optional end treatment applied at the coil start.
     pub fn start_end(&self) -> Option<CoilEndTreatment> {
         self.start_end
     }
 
+    /// Return the optional end treatment applied at the coil end.
     pub fn end_end(&self) -> Option<CoilEndTreatment> {
         self.end_end
     }
 
+    /// Return the optional Boolean operation, target body reference, and source feature identifier.
     pub fn boolean_target(&self) -> Option<(PrismBoolean, &[u8], FeatureId)> {
         self.boolean_target
             .as_ref()

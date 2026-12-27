@@ -66,42 +66,52 @@ impl SketchDecalDefinition {
         })
     }
 
+    /// Return a clone of the underlying sketch decal recipe.
     pub fn recipe(&self) -> SketchDecalRecipe {
         self.recipe.clone()
     }
 
+    /// Return the driving sketch identifier.
     pub fn sketch(&self) -> DocumentSketchId {
         self.recipe.sketch
     }
 
+    /// Return the sketch image entity identifier.
     pub fn image(&self) -> SketchEntityId {
         self.recipe.image
     }
 
+    /// Return the encoded target face reference.
     pub fn target_face(&self) -> &[u8] {
         &self.recipe.target_face
     }
 
+    /// Return the encoded target body reference and its producing feature identifier.
     pub fn target_body(&self) -> (&[u8], FeatureId) {
         (&self.recipe.target_body, self.target_feature)
     }
 
+    /// Return whether the decal chains across tangent adjacent faces.
     pub fn chain_faces(&self) -> bool {
         self.recipe.chain_faces
     }
 
+    /// Return whether the decal wraps onto curved target faces.
     pub fn wrap_to_face(&self) -> bool {
         self.recipe.wrap_to_face
     }
 
+    /// Return whether `other` has an identical decal recipe.
     pub fn same_recipe(&self, other: &Self) -> bool {
         self.recipe == other.recipe
     }
 
+    /// Return the direct feature read footprint for this decal definition.
     pub fn source_reads(&self) -> FeatureReadFootprint {
         FeatureReadFootprint::new(vec![FeatureReadKey::Feature(self.target_feature)], false)
     }
 
+    /// Return the combined sketch and target-body read footprint for this decal.
     pub fn reads<S: crate::eval_source::PartEvalSource + ?Sized>(
         &self,
         snapshot: &S,
@@ -120,6 +130,7 @@ impl SketchDecalDefinition {
         ))
     }
 
+    /// Resolve the driving sketch and image entity for feature replay.
     pub fn resolve_for_replay<'a>(
         &'a self,
         snapshot: &'a DocumentSnapshot,
