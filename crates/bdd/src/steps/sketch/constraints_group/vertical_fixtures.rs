@@ -37,6 +37,7 @@ fn rectangle_result_remains(world: &mut BddWorld) {
 #[given("the independent oblique line has been fixed")]
 fn verify_fixed_oblique_line_vertical(world: &mut BddWorld) {
     common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
+    common::apply_constraint(world, "fix", 1);
 }
 
 #[when("Vertical selects its interior")]
