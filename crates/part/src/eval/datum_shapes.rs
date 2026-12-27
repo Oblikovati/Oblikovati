@@ -53,29 +53,9 @@ impl EvaluatedPart {
         let datums = self.evaluation().datum_evaluation();
         let reach = self.model_corners(part);
         let mut shapes = origin_shapes(part, &snapshot, reach);
-        let shown = |id| {
-            let feature = snapshot.work_geometry.get(id);
-            feature.is_ok_and(|feature| feature.is_visible())
-        };
-        for (id, frame) in datums.planes() {
-            let feature = snapshot.work_geometry.get(id).ok();
-            let settings = feature.map(|feature| feature.plane_display_settings().clone());
-            let corners = plane_corners(&snapshot, frame, &settings.unwrap_or_default());
-            shapes.extend(corners.map(|it| (format!("plane/{}", id.0), shown(id), it)));
-        }
-        for (id, line) in datums.axes() {
-            let ends = axis_ends(line.origin(), line.direction(), reach);
-            shapes.push((format!("axis/{}", id.0), shown(id), ends));
-        }
-        let points = datums.points();
-        shapes.extend(points.map(|(id, at)| (format!("point/{}", id.0), shown(id), vec![at])));
-        for (id, frame) in datums.ucs_frames() {
-            let is_shown = shown(id) && ucs_is_visible(&snapshot, id);
-            let parts = ucs_shapes(&snapshot, frame).into_iter();
-            shapes.extend(
-                parts.map(|(part, it)| (format!("{UCS_REFERENCE}{}/{part}", id.0), is_shown, it)),
-            );
-        }
+        append_work_plane_shapes(&snapshot, &datums, &mut shapes);
+        append_work_axis_point_shapes(&snapshot, &datums, reach, &mut shapes);
+        append_ucs_datum_shapes(&snapshot, &datums, &mut shapes);
         shapes
     }
 
@@ -194,4 +174,62 @@ fn axis_ends(origin: [f64; 3], direction: [f64; 3], model: Option<[[f64; 3]; 2]>
     [start, end]
         .map(|at| std::array::from_fn(|i| origin[i] + direction[i] * at))
         .to_vec()
+}
+
+fn datum_is_shown(snapshot: &PartEvalSnapshot, id: FeatureId) -> bool {
+    snapshot
+        .work_geometry
+        .get(id)
+        .is_ok_and(|feature| feature.is_visible())
+}
+
+fn append_work_plane_shapes(
+    snapshot: &PartEvalSnapshot,
+    datums: &crate::feature::work_geometry::WorkGeometryEvaluation,
+    shapes: &mut Vec<DatumShape>,
+) {
+    for (id, frame) in datums.planes() {
+        let settings = snapshot
+            .work_geometry
+            .get(id)
+            .ok()
+            .map(|feature| feature.plane_display_settings().clone())
+            .unwrap_or_default();
+        let corners = plane_corners(snapshot, frame, &settings);
+        let visible = datum_is_shown(snapshot, id);
+        shapes.extend(corners.map(|it| (format!("plane/{}", id.0), visible, it)));
+    }
+}
+
+fn append_work_axis_point_shapes(
+    snapshot: &PartEvalSnapshot,
+    datums: &crate::feature::work_geometry::WorkGeometryEvaluation,
+    reach: Option<[[f64; 3]; 2]>,
+    shapes: &mut Vec<DatumShape>,
+) {
+    for (id, line) in datums.axes() {
+        let ends = axis_ends(line.origin(), line.direction(), reach);
+        shapes.push((format!("axis/{}", id.0), datum_is_shown(snapshot, id), ends));
+    }
+    shapes.extend(datums.points().map(|(id, at)| {
+        (
+            format!("point/{}", id.0),
+            datum_is_shown(snapshot, id),
+            vec![at],
+        )
+    }));
+}
+
+fn append_ucs_datum_shapes(
+    snapshot: &PartEvalSnapshot,
+    datums: &crate::feature::work_geometry::WorkGeometryEvaluation,
+    shapes: &mut Vec<DatumShape>,
+) {
+    for (id, frame) in datums.ucs_frames() {
+        let is_shown = datum_is_shown(snapshot, id) && ucs_is_visible(snapshot, id);
+        let parts = ucs_shapes(snapshot, frame).into_iter();
+        shapes.extend(
+            parts.map(|(part, it)| (format!("{UCS_REFERENCE}{}/{part}", id.0), is_shown, it)),
+        );
+    }
 }

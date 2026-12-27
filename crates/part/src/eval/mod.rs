@@ -228,13 +228,22 @@ impl PartEvaluationService {
         doc.adopt_solved_sketches(solved_sketches);
         self.total_feature_evaluations += kernel_evals;
         let result = self.build_result(doc, &checkpoints, evaluated_features);
+        self.publish_evaluation(doc, checkpoints, &result);
+        Ok(result)
+    }
+
+    fn publish_evaluation(
+        &mut self,
+        doc: &PartDocument,
+        checkpoints: PartReplayCheckpoints<NamedSolid, EvaluationFailure>,
+        result: &EvaluatedPart,
+    ) {
         self.checkpoints = Some(checkpoints);
         self.published_revision = Some(doc.revision().clone());
         self.published_sources = Some(Arc::clone(doc.derived_sources()));
         self.published_result = Some(result.clone());
         self.facet_cache.clear();
         self.stroke_cache.clear();
-        Ok(result)
     }
 
     /// Preview a candidate edit by reusing clean prefix checkpoints WITHOUT mutating the

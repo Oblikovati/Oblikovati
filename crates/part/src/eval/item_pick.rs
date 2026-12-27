@@ -224,30 +224,42 @@ impl EvaluatedPart {
     }
 
     fn edge_hit(&self, sight: &Sight<'_>) -> Result<Option<EdgeHit>, DomainError> {
-        let (scope, guid) = (self.scope(), self.document_guid());
-        // The pick radius at the far side of the model, thus no edge at the border is lost.
+        let widest = self.widest_pick_radius(sight)?;
+        let mut nearest: Option<(f64, EdgeHit)> = None;
+        let bodies = self.evaluation().ordered_bodies();
+        for body in bodies.filter(|body| self.is_shown(sight.part, body)) {
+            self.collect_body_edge_hits(body, sight, widest, &mut nearest)?;
+        }
+        Ok(nearest.map(|(_, item)| item))
+    }
+
+    fn widest_pick_radius(&self, sight: &Sight<'_>) -> Result<f64, DomainError> {
         let reaches = self
             .vertices(sight.part)?
             .into_iter()
             .map(|at| sight.measure(at).0);
-        let widest = sight.radius(reaches.fold(0.0, f64::max));
-        let mut nearest: Option<(f64, EdgeHit)> = None;
-        let bodies = self.evaluation().ordered_bodies();
-        for body in bodies.filter(|body| self.is_shown(sight.part, body)) {
-            // The hits are in the order of their distance from the eye.
-            let hits = body.edge_hits_on_ray(scope, guid, sight.line, widest);
-            for hit in hits.map_err(|cause| eval_err("pick_edge", cause))? {
-                let closer = nearest
-                    .as_ref()
-                    .is_none_or(|(best, _)| hit.distance < *best);
-                let near = hit.distance <= sight.radius(hit.reach);
-                if near && closer && self.is_seen(sight, hit.point)? {
-                    let edge = format!("edge:{}", hex_key(&hit.key));
-                    nearest = Some((hit.distance, (edge, hit.point)));
-                }
+        Ok(sight.radius(reaches.fold(0.0, f64::max)))
+    }
+
+    fn collect_body_edge_hits(
+        &self,
+        body: &NamedSolid,
+        sight: &Sight<'_>,
+        widest: f64,
+        nearest: &mut Option<(f64, EdgeHit)>,
+    ) -> Result<(), DomainError> {
+        let hits = body.edge_hits_on_ray(self.scope(), self.document_guid(), sight.line, widest);
+        for hit in hits.map_err(|cause| eval_err("pick_edge", cause))? {
+            let closer = nearest
+                .as_ref()
+                .is_none_or(|(best, _)| hit.distance < *best);
+            let near = hit.distance <= sight.radius(hit.reach);
+            if near && closer && self.is_seen(sight, hit.point)? {
+                let edge = format!("edge:{}", hex_key(&hit.key));
+                *nearest = Some((hit.distance, (edge, hit.point)));
             }
         }
-        Ok(nearest.map(|(_, item)| item))
+        Ok(())
     }
 
     /// True when no surface is in front of `point`. The line goes through the point itself,
@@ -272,6 +284,16 @@ impl EvaluatedPart {
         if let Some(point) = self.work_point_item(sight) {
             return Ok(Some(point));
         }
+        let points = self.candidate_pick_points(snapshot, sight)?;
+        let nearest = self.nearest_seen_point(sight, points)?;
+        Ok(nearest.map(crate::features::panel_input::point_text))
+    }
+
+    fn candidate_pick_points(
+        &self,
+        snapshot: &PartEvalSnapshot,
+        sight: &Sight<'_>,
+    ) -> Result<Vec<[f64; 3]>, DomainError> {
         let mut points = self.vertices(sight.part)?;
         for sketch in self.seen_sketches(snapshot, sight) {
             let radius = sight.radius(sketch.reach);
@@ -279,6 +301,14 @@ impl EvaluatedPart {
                 SketchKernelService::pick_nearest_of(sketch.geometry, sketch.at, radius, false);
             points.extend(near.map(|found| in_space(sketch.plane, found.position)));
         }
+        Ok(points)
+    }
+
+    fn nearest_seen_point(
+        &self,
+        sight: &Sight<'_>,
+        points: Vec<[f64; 3]>,
+    ) -> Result<Option<[f64; 3]>, DomainError> {
         let mut nearest: Option<(f64, [f64; 3])> = None;
         for point in points {
             let (reach, distance) = sight.measure(point);
@@ -287,7 +317,7 @@ impl EvaluatedPart {
                 nearest = Some((distance, point));
             }
         }
-        Ok(nearest.map(|(_, point)| crate::features::panel_input::point_text(point)))
+        Ok(nearest.map(|(_, point)| point))
     }
 
     pub(super) fn vertices(&self, part: &PartDocument) -> Result<Vec<[f64; 3]>, DomainError> {
@@ -355,16 +385,8 @@ impl EvaluatedPart {
     ) -> Result<Option<String>, DomainError> {
         let datums = self.evaluation().datum_evaluation();
         for sketch in self.seen_sketches(snapshot, sight) {
-            let solved = snapshot.require_converged_resolved_sketch_with_datums(sketch.id, &datums);
-            // A sketch without a solution has no profile; its own health tells the user why.
-            let Ok(solved) = solved else { continue };
-            let found = pick_sketch_region_index(solved, default_part_policy(), sight.line);
-            if let Some(index) = found.map_err(|cause| eval_err("pick_profile", cause))? {
-                return Ok(Some(format!("sketch:{}/profile/{index}", sketch.id.0)));
-            }
-            let text = SketchKernelService::text_at(sketch.geometry, sketch.at);
-            if let Some(text) = text {
-                return Ok(Some(text_item(sketch.id, text)));
+            if let Some(hit) = profile_or_text_hit(snapshot, &datums, sight, &sketch)? {
+                return Ok(Some(hit));
             }
         }
         Ok(None)
@@ -394,33 +416,66 @@ impl EvaluatedPart {
         sight: &Sight<'_>,
     ) -> Vec<SeenSketch<'a>> {
         let datums = self.evaluation().datum_evaluation();
-        let [origin, direction] = sight.line;
-        let see = |sketch: &'a oblikovati_sketch::PlacedSketch| {
-            let planar = sketch.visible() && !sketch.is_wrapped_cylinder();
-            let plane = planar
-                .then(|| snapshot.resolve_sketch_plane_with_replay_datums(sketch.id(), &datums))?
-                .ok()?;
-            let cosine = SKETCH_PROJECTION_MIN_NORMAL_COSINE;
-            let at = sketch_projection(plane, origin, direction, cosine).ok()??;
-            let (reach, _) = sight.measure(in_space(plane, at));
-            let (id, geometry) = (sketch.id(), sketch.geometry());
-            sight.shows(reach).then_some(SeenSketch {
-                id,
-                geometry,
-                plane,
-                at,
-                reach,
-            })
-        };
         let mut seen: Vec<_> = snapshot
             .sketches
             .sketches()
             .iter()
-            .filter_map(see)
+            .filter_map(|sketch| project_seen_sketch(snapshot, &datums, sight, sketch))
             .collect();
         seen.sort_by(|a, b| a.reach.total_cmp(&b.reach).then(a.id.cmp(&b.id)));
         seen
     }
+}
+
+fn profile_or_text_hit(
+    snapshot: &PartEvalSnapshot,
+    datums: &crate::feature::work_geometry::WorkGeometryEvaluation,
+    sight: &Sight<'_>,
+    sketch: &SeenSketch<'_>,
+) -> Result<Option<String>, DomainError> {
+    let Ok(solved) = snapshot.require_converged_resolved_sketch_with_datums(sketch.id, datums)
+    else {
+        return Ok(None);
+    };
+    if let Some(index) = pick_sketch_region_index(solved, default_part_policy(), sight.line)
+        .map_err(|cause| eval_err("pick_profile", cause))?
+    {
+        return Ok(Some(format!("sketch:{}/profile/{index}", sketch.id.0)));
+    }
+    Ok(SketchKernelService::text_at(sketch.geometry, sketch.at)
+        .map(|text| text_item(sketch.id, text)))
+}
+
+fn project_seen_sketch<'a>(
+    snapshot: &'a PartEvalSnapshot,
+    datums: &crate::feature::work_geometry::WorkGeometryEvaluation,
+    sight: &Sight<'_>,
+    sketch: &'a oblikovati_sketch::PlacedSketch,
+) -> Option<SeenSketch<'a>> {
+    let plane = visible_planar_sketch_plane(snapshot, datums, sketch)?;
+    let [origin, dir] = sight.line;
+    let cos = SKETCH_PROJECTION_MIN_NORMAL_COSINE;
+    let at = sketch_projection(plane, origin, dir, cos).ok()??;
+    let (reach, _) = sight.measure(in_space(plane, at));
+    let (id, geometry) = (sketch.id(), sketch.geometry());
+    sight.shows(reach).then_some(SeenSketch {
+        id,
+        geometry,
+        plane,
+        at,
+        reach,
+    })
+}
+
+fn visible_planar_sketch_plane(
+    snapshot: &PartEvalSnapshot,
+    datums: &crate::feature::work_geometry::WorkGeometryEvaluation,
+    sketch: &oblikovati_sketch::PlacedSketch,
+) -> Option<SketchPlane> {
+    let planar = sketch.visible() && !sketch.is_wrapped_cylinder();
+    planar
+        .then(|| snapshot.resolve_sketch_plane_with_replay_datums(sketch.id(), datums))?
+        .ok()
 }
 
 fn in_space(plane: SketchPlane, [x, y]: [f64; 2]) -> [f64; 3] {

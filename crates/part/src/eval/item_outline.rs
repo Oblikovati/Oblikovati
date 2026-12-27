@@ -34,27 +34,30 @@ impl EvaluatedPart {
         if let Some(shape) = self.datum_outline(part, item) {
             return Ok(shape);
         }
-        if let Some(id) = item.strip_prefix("entity:") {
-            return spatial_curve_lines(part, id);
-        }
-        if let Some(id) = item.strip_prefix("point:") {
-            return spatial_point_cross(part, id);
-        }
-        if let Some(lines) = spatial_sketch_lines(part, item) {
+        if let Some(lines) = spatial_item_outline(part, item)? {
             return Ok(lines);
         }
-        match selected_item(part, self, item)? {
+        self.selected_item_outline(part, item, selected_item(part, self, item)?)
+    }
+
+    fn selected_item_outline(
+        &self,
+        part: &PartDocument,
+        item: &str,
+        selected: SelectedItem,
+    ) -> Result<Segments, DomainError> {
+        match selected {
             SelectedItem::Point(at) => Ok(vec![[at, at]]),
-            SelectedItem::Edge(key) => self.first_of_body(item, |body| self.edge_lines(body, &key)),
-            SelectedItem::Face(key) => self.first_of_body(item, |body| self.face_lines(body, &key)),
-            SelectedItem::Body(key) => self.first_of_body(item, |body| self.body_lines(body, &key)),
-            SelectedItem::Sketch(sketch) => self.sketch_lines(part, sketch, |it| {
+            SelectedItem::Edge(key) => self.first_of_body(item, |b| self.edge_lines(b, &key)),
+            SelectedItem::Face(key) => self.first_of_body(item, |b| self.face_lines(b, &key)),
+            SelectedItem::Body(key) => self.first_of_body(item, |b| self.body_lines(b, &key)),
+            SelectedItem::Sketch(s) => self.sketch_lines(part, s, |it| {
                 SketchKernelService::sample_curves(it, DEFLECTION)
             }),
-            SelectedItem::Curve(sketch, curve) => self.sketch_lines(part, sketch, |it| {
-                SketchKernelService::sample_entity(it, curve, DEFLECTION)
+            SelectedItem::Curve(s, c) => self.sketch_lines(part, s, |it| {
+                SketchKernelService::sample_entity(it, c, DEFLECTION)
             }),
-            SelectedItem::Profile(sketch, index) => self.profile_lines(part, sketch, index),
+            SelectedItem::Profile(s, i) => self.profile_lines(part, s, i),
         }
     }
 
@@ -156,6 +159,16 @@ fn spatial_sketch_lines(part: &PartDocument, item: &str) -> Option<Segments> {
     let paths = part.sketches().spatial_sketch_paths(DocumentSketchId(id))?;
     let lines = paths.iter().flat_map(|path| path.array_windows().copied());
     Some(lines.collect())
+}
+
+fn spatial_item_outline(part: &PartDocument, item: &str) -> Result<Option<Segments>, DomainError> {
+    if let Some(id) = item.strip_prefix("entity:") {
+        return spatial_curve_lines(part, id).map(Some);
+    }
+    if let Some(id) = item.strip_prefix("point:") {
+        return spatial_point_cross(part, id).map(Some);
+    }
+    Ok(spatial_sketch_lines(part, item))
 }
 
 fn spatial_curve_lines(part: &PartDocument, id: &str) -> Result<Segments, DomainError> {

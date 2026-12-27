@@ -38,27 +38,33 @@ impl EvaluatedPart {
         kind: &str,
         number: &str,
     ) -> Result<ReferenceShape, DomainError> {
-        let id = number
-            .parse()
-            .map(DatumFeatureId)
-            .map_err(|cause| not_found(entity, &cause.to_string()))?;
+        let id = parse_datum_id(entity, number)?;
         let found = match kind {
-            "plane" => self.datum_plane(id).map(|plane| {
-                let recipe = plane.recipe();
-                ReferenceShape::Plane {
-                    at: recipe.origin,
-                    normal: plane.normal(),
-                    across: recipe.x_axis,
-                }
-            }),
-            "axis" => self.datum_axis(id).map(|line| ReferenceShape::Line {
-                at: line.origin(),
-                along: line.direction(),
+            "plane" => self.datum_plane(id).map(plane_reference_shape),
+            "axis" => self.datum_axis(id).map(|l| ReferenceShape::Line {
+                at: l.origin(),
+                along: l.direction(),
             }),
             "point" => self.datum_point(id).map(|at| ReferenceShape::Point { at }),
             _ => return Err(not_found(entity, "unknown kind of work feature")),
         };
         found.map_err(|cause| not_found(entity, &cause.to_string()))
+    }
+}
+
+fn parse_datum_id(entity: &str, number: &str) -> Result<DatumFeatureId, DomainError> {
+    number
+        .parse()
+        .map(DatumFeatureId)
+        .map_err(|cause| not_found(entity, &cause.to_string()))
+}
+
+fn plane_reference_shape(plane: crate::sketch::SketchPlane) -> ReferenceShape {
+    let recipe = plane.recipe();
+    ReferenceShape::Plane {
+        at: recipe.origin,
+        normal: plane.normal(),
+        across: recipe.x_axis,
     }
 }
 

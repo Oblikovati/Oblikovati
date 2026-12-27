@@ -38,38 +38,64 @@ impl ExportFormat {
         options: &BTreeMap<String, String>,
     ) -> Result<Self, DomainError> {
         let limits = facet_limits(resolution)?;
-        let pick = |key, choices: &[&str]| option_index(format, options, key, choices);
-        if format == FORMAT_STEP.0 {
-            let schemas = [StepSchema::Ap214, StepSchema::Ap203, StepSchema::Ap242];
-            let schema = schemas[pick("schema", &["ap214", "ap203", "ap242"])?];
-            return Ok(Self::Step { schema });
-        }
-        if format == FORMAT_IGES.0 {
-            let solids = pick("representation", &["solids", "surfaces"])? == 0;
-            return Ok(Self::Iges { solids });
-        }
-        if format == FORMAT_STL.0 {
-            let ascii = pick("encoding", &["binary", "ascii"])? == 1;
-            return Ok(Self::Stl { ascii, limits });
-        }
-        if format == FORMAT_GLTF.0 {
-            let binary = pick("encoding", &["json", "binary"])? == 1;
-            return Ok(Self::Gltf { binary, limits });
+        if let Some(parsed) = parse_format_with_options(format, limits, options)? {
+            return Ok(parsed);
         }
         if let Some(name) = options.keys().next() {
-            let subject = format!("{format} export option {name:?}");
-            return Err(eval_err(subject, "no options"));
+            return Err(eval_err(
+                format!("{format} export option {name:?}"),
+                "no options",
+            ));
         }
-        match format {
-            _ if format == FORMAT_OBJ.0 => Ok(Self::Obj { limits }),
-            _ if format == FORMAT_PLY.0 => Ok(Self::Ply { limits }),
-            _ if format == FORMAT3_MF.0 => Ok(Self::ThreeMf { limits }),
-            "glb" => Ok(Self::Gltf {
-                binary: true,
-                limits,
-            }),
-            _ => Err(eval_err(format!("export format {format:?}"), FORMATS)),
-        }
+        parse_optionless_format(format, limits)
+    }
+}
+
+fn parse_format_with_options(
+    format: &str,
+    limits: FacetLimits,
+    options: &BTreeMap<String, String>,
+) -> Result<Option<ExportFormat>, DomainError> {
+    let pick = |key, choices: &[&str]| option_index(format, options, key, choices);
+    if format == FORMAT_STEP.0 {
+        let schemas = [StepSchema::Ap214, StepSchema::Ap203, StepSchema::Ap242];
+        let schema = schemas[pick("schema", &["ap214", "ap203", "ap242"])?];
+        return Ok(Some(ExportFormat::Step { schema }));
+    }
+    if format == FORMAT_IGES.0 {
+        let solids = pick("representation", &["solids", "surfaces"])? == 0;
+        return Ok(Some(ExportFormat::Iges { solids }));
+    }
+    parse_mesh_format_with_options(format, limits, options)
+}
+
+fn parse_mesh_format_with_options(
+    format: &str,
+    limits: FacetLimits,
+    options: &BTreeMap<String, String>,
+) -> Result<Option<ExportFormat>, DomainError> {
+    let pick = |key, choices: &[&str]| option_index(format, options, key, choices);
+    if format == FORMAT_STL.0 {
+        let ascii = pick("encoding", &["binary", "ascii"])? == 1;
+        return Ok(Some(ExportFormat::Stl { ascii, limits }));
+    }
+    if format == FORMAT_GLTF.0 {
+        let binary = pick("encoding", &["json", "binary"])? == 1;
+        return Ok(Some(ExportFormat::Gltf { binary, limits }));
+    }
+    Ok(None)
+}
+
+fn parse_optionless_format(format: &str, limits: FacetLimits) -> Result<ExportFormat, DomainError> {
+    match format {
+        _ if format == FORMAT_OBJ.0 => Ok(ExportFormat::Obj { limits }),
+        _ if format == FORMAT_PLY.0 => Ok(ExportFormat::Ply { limits }),
+        _ if format == FORMAT3_MF.0 => Ok(ExportFormat::ThreeMf { limits }),
+        "glb" => Ok(ExportFormat::Gltf {
+            binary: true,
+            limits,
+        }),
+        _ => Err(eval_err(format!("export format {format:?}"), FORMATS)),
     }
 }
 
@@ -102,6 +128,20 @@ struct PlacedModel<'a> {
 }
 
 impl<'a> PlacedModel<'a> {
+    fn collect(placed: &[PlacedPart<'a>]) -> Result<Self, DomainError> {
+        let mut found = Self::default();
+        for item in placed {
+            found.add(*item)?;
+        }
+        if found.placements.is_empty() {
+            return Err(eval_err(
+                "export assembly without bodies",
+                "at least one body",
+            ));
+        }
+        Ok(found)
+    }
+
     fn add(&mut self, (path, pose, part): PlacedPart<'a>) -> Result<(), DomainError> {
         if part.evaluation().ordered_bodies().next().is_none() {
             let warning = format!("component {:?} has no bodies", path.join("/"));
@@ -157,26 +197,24 @@ fn option_index(
 }
 
 fn facet_limits(resolution: &str) -> Result<FacetLimits, DomainError> {
-    let presets = [
-        (RESOLUTION_LOW, 0.2, 30.0),
-        (RESOLUTION_MEDIUM, 0.05, 10.0),
-        (RESOLUTION_HIGH, 0.0125, 5.0),
-    ];
     let wanted = if resolution.is_empty() {
         RESOLUTION_MEDIUM.0
     } else {
         resolution.into()
     };
-    let preset = presets.iter().find(|(name, ..)| name.0 == wanted);
-    preset
-        .map(|&(_, chord_mm, angle_degrees)| FacetLimits {
-            chord_mm,
-            angle_degrees,
-        })
-        .ok_or_else(|| {
+    let (chord_mm, angle_degrees) = match wanted {
+        r if r == RESOLUTION_LOW.0 => (0.2, 30.0),
+        r if r == RESOLUTION_MEDIUM.0 => (0.05, 10.0),
+        r if r == RESOLUTION_HIGH.0 => (0.0125, 5.0),
+        _ => {
             let subject = format!("export resolution {resolution:?}");
-            eval_err(subject, "low, medium, high, or empty")
-        })
+            return Err(eval_err(subject, "low, medium, high, or empty"));
+        }
+    };
+    Ok(FacetLimits {
+        chord_mm,
+        angle_degrees,
+    })
 }
 
 impl EvaluatedPart {
@@ -229,14 +267,7 @@ impl EvaluatedPart {
     ) -> Result<(Vec<u8>, ExportResponse), DomainError> {
         let format = requested_format(request)?;
         refuse_body_keys(request)?;
-        let mut found = PlacedModel::default();
-        for placed in placed {
-            found.add(*placed)?;
-        }
-        if found.placements.is_empty() {
-            let expected = "at least one body";
-            return Err(eval_err("export assembly without bodies", expected));
-        }
+        let found = PlacedModel::collect(placed)?;
         let model = ExportModel {
             product,
             parts: found.parts,
@@ -284,17 +315,25 @@ impl EvaluatedPart {
                 bodies.push(body);
             }
         }
-        if let Some(key) = missing.first() {
-            return Err(eval_err(
-                format!("export body key {key:?}"),
-                "a key from body.list",
-            ));
-        }
-        if bodies.is_empty() {
-            return Err(eval_err("export part without bodies", "at least one body"));
-        }
+        validate_selected_bodies(&bodies, &missing)?;
         Ok(bodies)
     }
+}
+
+fn validate_selected_bodies(
+    bodies: &[&NamedSolid],
+    missing: &BTreeSet<&str>,
+) -> Result<(), DomainError> {
+    if let Some(key) = missing.first() {
+        return Err(eval_err(
+            format!("export body key {key:?}"),
+            "a key from body.list",
+        ));
+    }
+    if bodies.is_empty() {
+        return Err(eval_err("export part without bodies", "at least one body"));
+    }
+    Ok(())
 }
 
 fn refuse_body_keys(request: &ExportRequest) -> Result<(), DomainError> {
