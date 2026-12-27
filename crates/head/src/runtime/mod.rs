@@ -397,6 +397,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.follow_sketch_edit(method, reply);
         self.sync_camera_from_workspace();
         self.adopt_workspace_status(before);
+        if matches!(method, "documents.open" | "documents.close") {
+            self.status_message = "Ready".into();
+        } else if matches!(method, "documents.save" | "documents.saveAs") {
+            self.status_message = "Saved document".into();
+        }
     }
 
     fn try_intercept_wire(

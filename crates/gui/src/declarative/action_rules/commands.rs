@@ -25,10 +25,16 @@ pub(super) fn offers(action: &Action, state: &GuiCommandState) -> Option<bool> {
 fn command(id: &str, state: &GuiCommandState) -> bool {
     let target = in_place_return::has_target(id, state).unwrap_or(true);
     let held = state.drawing_updates_deferred && drawing_command_needs_model(id);
-    state.document.is_some() && !held && !state.transaction_open && target
+    let blocked_in_express =
+        state.active_express() && matches!(id, "Modify.Finish" | "Assembly.Simplify");
+    state.document.is_some() && !held && !blocked_in_express && !state.transaction_open && target
 }
 
 fn has_step(state: &GuiCommandState, document: u64, position: i64) -> bool {
     let mut histories = state.histories.iter();
     !state.transaction_open && position >= 0 && histories.any(|it| it.document == document)
 }
+
+#[cfg(test)]
+#[path = "commands_tests.rs"]
+mod tests;

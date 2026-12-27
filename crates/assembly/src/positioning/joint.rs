@@ -216,11 +216,13 @@ impl JointModel {
         }
     }
 
-    /// The bound that `value` violates, if there is one. A joint that the user put past a limit can
-    /// stay there, but it does not go farther: only new limits bring it back.
+    /// The bound that `value` violates, if there is one. A joint that the user put past a single
+    /// limit can stay there, but it does not go farther; a closed interval `[low, high]` always
+    /// clamps `value`.
     pub(crate) fn violated_bound(&self, variable: JointVariable, value: f64) -> Option<f64> {
         let (mut low, mut high) = bounds(self.row.limits.as_deref()?, variable);
-        if !self.has_new_limits.contains(&variable) {
+        let is_closed = low.is_some() && high.is_some();
+        if !self.has_new_limits.contains(&variable) && !is_closed {
             let rest = self.rest(variable);
             low = low.map(|bound| bound.min(rest));
             high = high.map(|bound| bound.max(rest));
@@ -259,3 +261,7 @@ pub(crate) fn bounds(limits: &JointLimits, variable: JointVariable) -> (Option<f
         ends => ends,
     }
 }
+
+#[cfg(test)]
+#[path = "joint_tests.rs"]
+mod tests;

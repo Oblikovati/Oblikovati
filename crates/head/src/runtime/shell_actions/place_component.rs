@@ -97,10 +97,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .workspace
             .document_outline(document)
             .map_err(|cause| cause.to_string())?;
-        let name = self
-            .workspace
-            .document(document)
-            .map_or_else(String::new, |it| it.display_name().to_owned());
+        let name = component_stem(path).unwrap_or_else(|| {
+            self.workspace
+                .document(document)
+                .map_or_else(String::new, |it| it.display_name().to_owned())
+        });
         Ok((document, name, preview_lines(outline)))
     }
 
@@ -236,6 +237,18 @@ impl WaitingComponent {
             unused,
         }
     }
+}
+
+fn component_stem(path: &str) -> Option<String> {
+    if path.starts_with("doc:") {
+        return None;
+    }
+    std::path::Path::new(path)
+        .file_stem()
+        .and_then(std::ffi::OsStr::to_str)
+        .map(str::trim)
+        .filter(|stem| !stem.is_empty())
+        .map(str::to_owned)
 }
 
 fn next_occurrence_name(stem: &str, taken: &[OccurrenceInfo]) -> Result<String, String> {

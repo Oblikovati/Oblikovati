@@ -4,7 +4,7 @@
 
 use crate::{
     document::AssemblyDocument,
-    positioning::{HEALTHY, collides_after},
+    positioning::{HEALTHY, JointVariable, bounds, collides_after},
     slices::{
         AssemblyCommandSlice, AssemblySources,
         joint_definition::{
@@ -308,7 +308,24 @@ fn store_position(
     let Some([linear, angular]) = request.joint_position else {
         return Ok(());
     };
+    let linear = clamp_closed_limit(request.joint_limits.as_ref(), JointVariable::Linear, linear);
+    let angular = clamp_closed_limit(
+        request.joint_limits.as_ref(),
+        JointVariable::Angular,
+        angular,
+    );
     move_joint(doc, sources, key, [None, Some(linear), Some(angular)]).map(drop)
+}
+
+fn clamp_closed_limit(
+    limits: Option<&oblikovati_api::wire::JointLimits>,
+    variable: JointVariable,
+    value: f64,
+) -> f64 {
+    match limits.map(|limits| bounds(limits, variable)) {
+        Some((Some(low), Some(high))) => value.clamp(low, high),
+        _ => value,
+    }
 }
 
 fn command(

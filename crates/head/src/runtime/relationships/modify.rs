@@ -174,9 +174,36 @@ pub(in crate::runtime) struct Modify {
     refusal: String,
     wrong: Option<usize>,
     pub(super) manipulator: Manipulator,
+    /// The last accepted manipulator before the user cleared a field to type a new value.
+    rollback: Option<(usize, Manipulator)>,
 }
 
 impl Modify {
+    fn open(
+        assembly: DocumentId,
+        key: RelationshipKey,
+        name: String,
+        fields: Vec<(Parameter, String)>,
+    ) -> Self {
+        Self {
+            assembly,
+            key,
+            name,
+            fields,
+            change: None,
+            refusal: String::new(),
+            wrong: None,
+            manipulator: Manipulator::default(),
+            rollback: None,
+        }
+    }
+
+    fn restore_manipulator(&mut self) {
+        if let Some((_, saved)) = &self.rollback {
+            self.manipulator = saved.clone();
+        }
+    }
+
     /// The view shows the last values that the joint can have; `values` has only the changed ones.
     fn show_values(&mut self, values: &[(Parameter, f64)], frame: Option<JointFrame>) {
         let new = |own: &Parameter| {
@@ -222,29 +249,36 @@ impl Modify {
 impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn open_modify(&mut self, key: RelationshipKey) -> Result<(), String> {
         let record = self.relationship_record(key)?;
-        let assembly = self.workspace.active_document_id();
-        let fields = parameters(&record).into_iter();
-        let fields = fields.map(|own| (own, value_text(own.value, own.unit)));
-        self.frame.relationship = None;
-        self.frame.motion.drive = None;
-        self.frame.motion.modify = Some(Modify {
-            assembly: assembly.ok_or("Modify: expected an open assembly, got none")?,
+        let assembly = self
+            .workspace
+            .active_document_id()
+            .ok_or("Modify: expected an open assembly, got none")?;
+        let fields = parameters(&record)
+            .into_iter()
+            .map(|own| (own, value_text(own.value, own.unit)))
+            .collect();
+        (self.frame.relationship, self.frame.motion.drive) = (None, None);
+        self.frame.motion.modify = Some(Modify::open(
+            assembly,
             key,
-            name: saved_draft(&record)?.name,
-            fields: fields.collect(),
-            change: None,
-            refusal: String::new(),
-            wrong: None,
-            manipulator: Manipulator::default(),
-        });
+            saved_draft(&record)?.name,
+            fields,
+        ));
         self.solve_modify();
         Ok(())
     }
 
     pub(super) fn change_modify_field(&mut self, index: usize, text: &str) {
-        let window = self.frame.motion.modify.as_mut();
-        if let Some(field) = window.and_then(|window| window.fields.get_mut(index)) {
-            text.clone_into(&mut field.1);
+        if let Some(window) = self.frame.motion.modify.as_mut() {
+            if window.rollback.as_ref().is_some_and(|(at, _)| *at != index) {
+                window.rollback = None;
+            }
+            if text.trim().is_empty() && window.change.is_some() {
+                window.rollback = Some((index, window.manipulator.clone()));
+            }
+            if let Some(field) = window.fields.get_mut(index) {
+                text.clone_into(&mut field.1);
+            }
         }
         self.solve_modify();
     }
@@ -264,7 +298,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             Ok(values) => values,
             Err((index, reason)) => {
                 (window.wrong, window.refusal) = (Some(index), reason);
-                return;
+                return window.restore_manipulator();
             }
         };
         match self.try_motion(window.assembly, change(window.key, &values), false) {
@@ -272,7 +306,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 window.change = Some(solved.change);
                 window.show_values(&values, solved.frame);
             }
-            Err(reason) => window.refusal = reason,
+            Err(reason) => {
+                window.refusal = reason;
+                window.restore_manipulator();
+            }
         }
     }
 
