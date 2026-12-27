@@ -18,6 +18,7 @@ const CONSTRAIN_ENTRIES: &[(&str, &str)] = &[
     ("XY Parallel", "Sketch3D.ParallelXY"),
     ("YZ Parallel", "Sketch3D.ParallelYZ"),
     ("XZ Parallel", "Sketch3D.ParallelXZ"),
+    ("On Face", "Sketch3D.OnFace"),
     ("Show Constraints", "Sketch3D.ShowConstraints"),
     ("Constraint Visibility", "Sketch3D.ConstraintVisibility"),
 ];

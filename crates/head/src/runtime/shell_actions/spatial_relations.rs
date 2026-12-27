@@ -5,10 +5,11 @@
 use crate::runtime::{DesktopRuntime, model_selection::ClickMode};
 use oblikovati_api::{
     types::{
-        GEO3_D_COINCIDENT, GEO3_D_COLLINEAR, GEO3_D_EQUAL, GEO3_D_GROUND, GEO3_D_PARALLEL,
-        GEO3_D_PARALLEL_TO_X_AXIS, GEO3_D_PARALLEL_TO_XY_PLANE, GEO3_D_PARALLEL_TO_XZ_PLANE,
-        GEO3_D_PARALLEL_TO_Y_AXIS, GEO3_D_PARALLEL_TO_YZ_PLANE, GEO3_D_PARALLEL_TO_Z_AXIS,
-        GEO3_D_PERPENDICULAR, GEO3_D_TANGENT, Geometric3DConstraintKind,
+        GEO3_D_COINCIDENT, GEO3_D_COLLINEAR, GEO3_D_EQUAL, GEO3_D_GROUND, GEO3_D_ON_FACE,
+        GEO3_D_PARALLEL, GEO3_D_PARALLEL_TO_X_AXIS, GEO3_D_PARALLEL_TO_XY_PLANE,
+        GEO3_D_PARALLEL_TO_XZ_PLANE, GEO3_D_PARALLEL_TO_Y_AXIS, GEO3_D_PARALLEL_TO_YZ_PLANE,
+        GEO3_D_PARALLEL_TO_Z_AXIS, GEO3_D_PERPENDICULAR, GEO3_D_TANGENT,
+        Geometric3DConstraintKind,
     },
     wire::{AddSketch3DConstraintArgs, METHOD_SKETCH3_D_ADD_CONSTRAINT},
 };
@@ -25,6 +26,7 @@ enum Takes {
     Curve,
     Line,
     LineOrArc,
+    FaceOrPlane,
 }
 
 type Input = (&'static str, Takes);
@@ -65,7 +67,7 @@ const fn relation(
     }
 }
 
-static RELATIONS: [SpatialRelation; 13] = [
+static RELATIONS: [SpatialRelation; 14] = [
     relation(
         "Sketch3D.Coincident",
         "Coincident",
@@ -135,6 +137,15 @@ static RELATIONS: [SpatialRelation; 13] = [
         GEO3_D_PARALLEL_TO_XZ_PLANE,
         PLANE_INPUT,
     ),
+    relation(
+        "Sketch3D.OnFace",
+        "On Face",
+        GEO3_D_ON_FACE,
+        &[
+            ("Select point, line, arc or spline", Takes::PointOrCurve),
+            ("Select plane or select face for points", Takes::FaceOrPlane),
+        ],
+    ),
 ];
 
 /// The running command and the items that it has.
@@ -143,6 +154,7 @@ pub(in crate::runtime) struct SpatialRelationTool {
     /// A command ends when its sketch is not the open one.
     sketch: (DocumentId, DocumentSketchId),
     picks: Vec<(u64, bool)>,
+    face_ref: Option<String>,
 }
 
 impl SpatialRelationTool {
@@ -177,6 +189,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             relation,
             sketch,
             picks: Vec::new(),
+            face_ref: None,
         });
         self.show_relation_prompt();
         Ok(true)
@@ -246,10 +259,40 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         else {
             return Ok(());
         };
+        if takes == Takes::FaceOrPlane {
+            return self.pick_face_for_relation(prompt, position);
+        }
         let pick = self
             .relation_item(takes, position)?
             .ok_or_else(|| format!("{prompt}: nothing suitable at this point"))?;
         self.record_relation_pick(position, prompt, pick)
+    }
+
+    fn pick_face_for_relation(&mut self, prompt: &str, position: [i32; 2]) -> Result<(), String> {
+        let face_ref = self
+            .spatial_face_or_plane_at(position)?
+            .ok_or_else(|| format!("{prompt}: nothing suitable at this point"))?;
+        if let Some(tool) = self.frame.spatial_relation.as_mut() {
+            tool.face_ref = Some(face_ref);
+        }
+        self.apply_relation()?;
+        self.show_relation_prompt();
+        Ok(())
+    }
+
+    fn spatial_face_or_plane_at(&mut self, position: [i32; 2]) -> Result<Option<String>, String> {
+        let ((ray, spans), aperture) = self.pick_sight(position)?;
+        let line = [ray.origin, ray.direction];
+        for kind in [SelectorKind::Face, SelectorKind::WorkPlane] {
+            let found = self
+                .workspace
+                .pick_spatial_item(kind, line, &spans, aperture)
+                .map_err(|cause| cause.to_string())?;
+            if let Some((item, _)) = found {
+                return Ok(Some(item));
+            }
+        }
+        Ok(None)
     }
 
     fn record_relation_pick(
@@ -337,6 +380,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 Takes::PointOrCurve | Takes::Curve => true,
                 Takes::Line => is_line(),
                 Takes::LineOrArc => is_line() || is_arc(),
+                Takes::FaceOrPlane => false,
             }
         })
     }
@@ -348,13 +392,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         let (relation, entities) = (tool.relation, tool.ordered_ids());
         let has_point = tool.picks.iter().any(|(_, is_point)| *is_point);
+        let face_ref = tool.face_ref.take().unwrap_or_default();
         tool.picks.clear();
         if relation.kind == GEO3_D_COINCIDENT && !has_point {
             return Err("Coincident: expected a point as one of the two items".into());
         }
+        let needs_host = !face_ref.is_empty();
         self.workspace
-            .commit_sketch3d_batch(relation.title, false, |sid| {
-                encode_spatial_constraint(sid, &relation.kind, entities)
+            .commit_sketch3d_batch(relation.title, needs_host, |sid| {
+                encode_spatial_constraint(sid, &relation.kind, entities, face_ref)
             })
             .map_err(|cause| format!("{}: {cause}", relation.title))?;
         self.sync_display_from_workspace().map(drop)
@@ -377,11 +423,13 @@ fn encode_spatial_constraint(
     sketch_index: i64,
     kind: &Geometric3DConstraintKind,
     entities: Vec<u64>,
+    face_ref: String,
 ) -> Result<Vec<(String, Vec<u8>)>, WorkspaceError> {
     let args = AddSketch3DConstraintArgs {
         sketch_index,
         kind: kind.0.to_string(),
         entities: Some(entities),
+        face_ref,
         ..Default::default()
     };
     let payload =

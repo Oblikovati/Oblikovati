@@ -177,3 +177,23 @@ fn escape_from_tangent_keeps_the_picked_spline_selected() {
     assert!(rt.end_spatial_relation() && rt.relation_items().is_none());
     assert_eq!(rt.selected_model_items(), picked);
 }
+
+#[test]
+fn on_face_constrains_a_3d_point_onto_a_solid_face_in_one_undo_step() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_with_lines();
+    start(&mut rt, "Sketch3D.OnFace");
+    assert_eq!(rt.status_message(), "Select point, line, arc or spline");
+    click_at(&mut rt, [3.5, 0.5]);
+    assert_eq!(
+        rt.status_message(),
+        "Select plane or select face for points"
+    );
+    click_at(&mut rt, [1.0, 0.5]);
+    assert_eq!(rt.status_message(), "Select point, line, arc or spline");
+    let found = relations(&mut rt);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0]["kind"], "onFace", "{found:?}");
+    rt.start_command("Edit.Undo").expect("undo");
+    assert!(relations(&mut rt).is_empty(), "one undo step");
+}

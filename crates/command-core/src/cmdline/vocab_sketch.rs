@@ -478,6 +478,7 @@ pub(super) const SKETCH_3D_COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("Sketch3D.ParallelXY", "PARALLELXY3D", &["XYPARALLEL3D"], CommandCategory::Sketch3D, CommandContext::Sketch3D, "Constrain selected 3D geometry parallel to the XY plane.", "PARALLELXY3D (curve)"),
     CommandSpec::new("Sketch3D.ParallelYZ", "PARALLELYZ3D", &["YZPARALLEL3D"], CommandCategory::Sketch3D, CommandContext::Sketch3D, "Constrain selected 3D geometry parallel to the YZ plane.", "PARALLELYZ3D (curve)"),
     CommandSpec::new("Sketch3D.ParallelXZ", "PARALLELXZ3D", &["XZPARALLEL3D"], CommandCategory::Sketch3D, CommandContext::Sketch3D, "Constrain selected 3D geometry parallel to the XZ plane.", "PARALLELXZ3D (curve)"),
+    CommandSpec::new("Sketch3D.OnFace", "ONFACE3D", &[], CommandCategory::Sketch3D, CommandContext::Sketch3D, "Constrain a 3D sketch point onto a model face or work plane.", "ONFACE3D (point) (face)"),
     CommandSpec::new("Sketch3D.ShowConstraints", "SHOWCONSTRAINTS3D", &[], CommandCategory::Sketch3D, CommandContext::Sketch3D, "Show constraints on a selected 3D sketch curve or point.", "SHOWCONSTRAINTS3D (entity)"),
     CommandSpec::new("Sketch3D.ShowAllConstraints", "SHOWALLCONSTRAINTS3D", &[], CommandCategory::Sketch3D, CommandContext::Sketch3D, "Show all 3D sketch constraint symbols.", "SHOWALLCONSTRAINTS3D"),
     CommandSpec::new("Sketch3D.HideAllConstraints", "HIDEALLCONSTRAINTS3D", &[], CommandCategory::Sketch3D, CommandContext::Sketch3D, "Hide all 3D sketch constraint symbols.", "HIDEALLCONSTRAINTS3D"),

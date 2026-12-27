@@ -131,6 +131,7 @@ const DISPLAY_NAME_OVERRIDES: &[(&str, &str)] = &[
     ("Sketch3D.ParallelXY", "XY Parallel"),
     ("Sketch3D.ParallelYZ", "YZ Parallel"),
     ("Sketch3D.ParallelXZ", "XZ Parallel"),
+    ("Sketch3D.OnFace", "On Face"),
     ("Sketch3D.ShowConstraints", "Show Constraints"),
     ("Sketch3D.ShowAllConstraints", "Show All Constraints"),
     ("Sketch3D.HideAllConstraints", "Hide All Constraints"),
