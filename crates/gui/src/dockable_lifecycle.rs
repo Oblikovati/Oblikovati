@@ -117,7 +117,12 @@ impl DockRegistry {
                 "dockable window {title:?}: expected one registration per owner"
             ));
         }
-        self.windows.push(new_registry_entry::<T>(title, state));
+        self.windows.push(new_registry_entry(
+            title,
+            state,
+            #[cfg(test)]
+            std::any::type_name::<T>(),
+        ));
         Ok(())
     }
 
@@ -290,16 +295,17 @@ fn close_if_pending_or_dropped(
     false
 }
 
-fn new_registry_entry<T: 'static>(
+fn new_registry_entry(
     title: std::ffi::CString,
     state: Rc<DockStateValue>,
+    #[cfg(test)] owner_type: &'static str,
 ) -> DockRegistryEntry {
     DockRegistryEntry {
         title,
         state,
         was_open: false,
         #[cfg(test)]
-        owner_type: std::any::type_name::<T>(),
+        owner_type,
     }
 }
 

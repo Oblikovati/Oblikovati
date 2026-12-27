@@ -125,7 +125,9 @@ fn draw_editor_contents(
     buttons(ui, draft, asked);
 }
 
-const TOOLBAR_DIALOGS: [(&str, fn(&Table) -> Dialog); 3] = [
+type ToolbarDialogEntry = (&'static str, fn(&Table) -> Dialog);
+
+const TOOLBAR_DIALOGS: [ToolbarDialogEntry; 3] = [
     ("Table Layout", Dialog::layout),
     ("Column Chooser", Dialog::columns),
     ("Sort", Dialog::sort),

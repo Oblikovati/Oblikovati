@@ -214,10 +214,10 @@ fn plane_window_hit(
     (hovered, clicked)
 }
 
-pub(super) struct PickerPlane {
-    pub(super) corners: [[f32; 2]; 4],
-    pub(super) kind: GuiOriginPlaneKind,
-    pub(super) label: Option<PlaneLabel>,
+struct PickerPlane {
+    corners: [[f32; 2]; 4],
+    kind: GuiOriginPlaneKind,
+    label: Option<PlaneLabel>,
 }
 
 impl PickerPlane {

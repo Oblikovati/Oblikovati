@@ -126,7 +126,7 @@ impl FrameStage<'_> {
         &mut self,
         front: WorkspaceArea,
         context: Option<&crate::DeclarativeFrameContext<'_>>,
-    ) -> Result<(Vec<crate::DeclarativeGuiEvent>, (bool, (bool, bool), bool)), String> {
+    ) -> Result<(Vec<crate::DeclarativeGuiEvent>, FinishFlags), String> {
         let cancelled_pick = self.settle_actions();
         let dialogs = self.draw_dialogs();
         let mut events = std::mem::take(&mut self.declarative_events);
@@ -176,3 +176,5 @@ fn build_drawn_frame(
         area: shell.areas.front,
     }
 }
+
+type FinishFlags = (bool, (bool, bool), bool);
