@@ -51,19 +51,30 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if after.display != before.display {
             let args = SetDisplaySettingsArgs {
                 settings: after.display.clone(),
-                ..SetDisplaySettingsArgs::default()
+                ..Default::default()
             };
             self.call_workspace_json(METHOD_DOCUMENT_SET_DISPLAY_SETTINGS, &args)?;
         }
         self.write_document_settings(document, &before, &after)?;
-        let options = &mut self.workspace.preferences_mut().options;
-        options.auto_recompute_downstream = after.recompute;
+        self.apply_non_undo_settings(&before, &after);
+        Ok(format!(
+            "Applied Document Settings ({}/{})",
+            after.units.length_unit, after.units.angle_unit
+        ))
+    }
+
+    fn apply_non_undo_settings(
+        &mut self,
+        before: &GuiDocumentSettings,
+        after: &GuiDocumentSettings,
+    ) {
+        self.workspace
+            .preferences_mut()
+            .options
+            .auto_recompute_downstream = after.recompute;
         if after.defer_updates != before.defer_updates {
             self.set_drawing_defers_updates(after.defer_updates == Some(true));
         }
-        let units = &after.units;
-        let (length, angle) = (&units.length_unit, &units.angle_unit);
-        Ok(format!("Applied Document Settings ({length}/{angle})"))
     }
 
     /// The settings that the file keeps change in one undo step.
@@ -80,20 +91,31 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Ok(());
         }
         self.in_one_step("Document Settings", |rt| {
-            if let Some(units) = units {
-                rt.call_workspace_json(METHOD_DOCUMENTS_SET_UNITS, &unit_changes(units))?;
-            }
-            if let Some(settings) = sketch.cloned() {
-                let document = document.raw();
-                let args = SetSketchSettingsArgs { document, settings };
-                rt.call_workspace_json(METHOD_DOCUMENT_SET_SKETCH_SETTINGS, &args)?;
-            }
-            if let Some(settings) = tolerances {
-                let args = tolerance_changes(settings);
-                rt.call_workspace_json(METHOD_PARAMETERS_SET_SETTINGS, &args)?;
-            }
-            Ok(())
+            rt.commit_settings_step(document, units, sketch, tolerances)
         })
+    }
+
+    fn commit_settings_step(
+        &mut self,
+        document: DocumentId,
+        units: Option<&DocumentUnitsInfo>,
+        sketch: Option<&oblikovati_api::types::SketchSettings>,
+        tolerances: Option<&ParameterSettingsInfo>,
+    ) -> Result<(), String> {
+        if let Some(units) = units {
+            self.call_workspace_json(METHOD_DOCUMENTS_SET_UNITS, &unit_changes(units))?;
+        }
+        if let Some(settings) = sketch.cloned() {
+            let args = SetSketchSettingsArgs {
+                document: document.raw(),
+                settings,
+            };
+            self.call_workspace_json(METHOD_DOCUMENT_SET_SKETCH_SETTINGS, &args)?;
+        }
+        if let Some(settings) = tolerances {
+            self.call_workspace_json(METHOD_PARAMETERS_SET_SETTINGS, &tolerance_changes(settings))?;
+        }
+        Ok(())
     }
 
     fn settings_document(&self) -> Result<DocumentId, String> {
@@ -104,14 +126,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn document_settings(&mut self) -> Result<GuiDocumentSettings, String> {
         self.settings_document()?;
         let nothing = EmptyObject::default();
-        let modes: ListDisplayModesResult =
-            self.read_reply(METHOD_VIEW_LIST_DISPLAY_MODES, &nothing)?;
-        let modes = modes.modes.unwrap_or_default().into_iter();
-        let display = GetDisplaySettingsArgs::default();
+        let display_modes = self.read_display_mode_list()?;
         let defer_updates = self.drawing_defers_updates();
+        let tolerances = match defer_updates {
+            Some(_) => None,
+            None => Some(self.read_reply(METHOD_PARAMETERS_GET_SETTINGS, &nothing)?),
+        };
         Ok(GuiDocumentSettings {
-            display: self.read_reply(METHOD_DOCUMENT_GET_DISPLAY_SETTINGS, &display)?,
-            display_modes: modes.map(|it| (it.name, it.mode)).collect(),
+            display: self.read_reply(
+                METHOD_DOCUMENT_GET_DISPLAY_SETTINGS,
+                &GetDisplaySettingsArgs::default(),
+            )?,
+            display_modes,
             units: self.read_reply(METHOD_DOCUMENTS_GET_UNITS, &nothing)?,
             sketch: self.active_sketch_settings(),
             recompute: self
@@ -119,13 +145,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 .preferences()
                 .options
                 .auto_recompute_downstream,
-            // A drawing has no parameters, thus the request for their settings fails.
-            tolerances: match defer_updates {
-                Some(_) => None,
-                None => Some(self.read_reply(METHOD_PARAMETERS_GET_SETTINGS, &nothing)?),
-            },
+            tolerances,
             defer_updates,
         })
+    }
+
+    fn read_display_mode_list(
+        &mut self,
+    ) -> Result<Vec<(String, oblikovati_api::types::DisplayModeEnum)>, String> {
+        let modes: ListDisplayModesResult =
+            self.read_reply(METHOD_VIEW_LIST_DISPLAY_MODES, &EmptyObject::default())?;
+        Ok(modes
+            .modes
+            .unwrap_or_default()
+            .into_iter()
+            .map(|it| (it.name, it.mode))
+            .collect())
     }
 }
 
