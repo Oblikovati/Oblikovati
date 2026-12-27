@@ -48,34 +48,31 @@ pub(crate) fn boehm_insert_once(
     pw: &[[f64; 4]],
     u: f64,
 ) -> (Vec<f64>, Vec<[f64; 4]>) {
-    let n = pw.len();
-    let k = find_span(n - 1, degree, u, knots);
+    let k = find_span(pw.len() - 1, degree, u, knots);
     let mut new_knots = Vec::with_capacity(knots.len() + 1);
     new_knots.extend_from_slice(&knots[..=k]);
     new_knots.push(u);
     new_knots.extend_from_slice(&knots[(k + 1)..]);
-
-    let mut new_pw = Vec::with_capacity(n + 1);
-    for i in 0..=n {
-        if i <= k - degree {
-            new_pw.push(pw[i]);
-        } else if i > k {
-            new_pw.push(pw[i - 1]);
-        } else {
-            let denom = knots[i + degree] - knots[i];
-            let alpha = if denom.abs() > crate::tolerances::MACHINE_GUARD_TOL {
-                (u - knots[i]) / denom
-            } else {
-                0.0
-            };
-            let mut pt = [0.0; 4];
-            for c in 0..4 {
-                pt[c] = (1.0 - alpha) * pw[i - 1][c] + alpha * pw[i][c];
-            }
-            new_pw.push(pt);
-        }
-    }
+    let new_pw = (0..=pw.len())
+        .map(|i| boehm_pole(i, k, degree, u, knots, pw))
+        .collect();
     (new_knots, new_pw)
+}
+
+fn boehm_pole(i: usize, k: usize, deg: usize, u: f64, knots: &[f64], pw: &[[f64; 4]]) -> [f64; 4] {
+    if i <= k - deg {
+        return pw[i];
+    }
+    if i > k {
+        return pw[i - 1];
+    }
+    let denom = knots[i + deg] - knots[i];
+    let alpha = if denom.abs() > crate::tolerances::MACHINE_GUARD_TOL {
+        (u - knots[i]) / denom
+    } else {
+        0.0
+    };
+    [0, 1, 2, 3].map(|c| (1.0 - alpha) * pw[i - 1][c] + alpha * pw[i][c])
 }
 
 pub(crate) fn elevate_bezier_4d(bez: &[[f64; 4]], p: usize, delta: usize) -> Vec<[f64; 4]> {
@@ -141,49 +138,55 @@ pub(crate) fn sample_curve_params_at_arc_fractions(
     curve: &NurbsCurve3D,
     fracs: &[f64],
 ) -> Vec<f64> {
+    let (ts, cum) = arc_length_table(curve, (fracs.len() * 8).max(128));
     let (t0, t1) = curve.domain();
-    let table_steps = (fracs.len() * 8).max(128);
-    let dt = (t1 - t0) / table_steps as f64;
-    let mut ts = Vec::with_capacity(table_steps + 1);
-    let mut cum = Vec::with_capacity(table_steps + 1);
-    ts.push(t0);
-    cum.push(0.0);
-    for i in 0..table_steps {
-        let a = t0 + i as f64 * dt;
-        let b = a + dt;
-        let seg = curve.arc_length_between(a, b, 1);
-        ts.push(b);
-        cum.push(cum[i] + seg);
-    }
-    let total_len = *cum.last().unwrap_or(&0.0);
-
+    let total = *cum.last().unwrap_or(&0.0);
     fracs
         .iter()
-        .map(|&f| {
-            let fc = f.clamp(0.0, 1.0);
-            if fc <= 0.0 || total_len <= GEOM_EPS {
-                return t0;
-            }
-            if fc >= 1.0 {
-                return t1;
-            }
-            let target = total_len * fc;
-            let idx = cum.partition_point(|&s| s < target).clamp(1, cum.len() - 1);
-            let mut lo = ts[idx - 1];
-            let mut hi = ts[idx];
-            let base = cum[idx - 1];
-            for _ in 0..24 {
-                let mid = 0.5 * (lo + hi);
-                let s = base + curve.arc_length_between(ts[idx - 1], mid, 1);
-                if s < target {
-                    lo = mid;
-                } else {
-                    hi = mid;
-                }
-            }
-            0.5 * (lo + hi)
-        })
+        .map(|&f| invert_arc_fraction(curve, (&ts, &cum), (t0, t1, total), f.clamp(0.0, 1.0)))
         .collect()
+}
+
+fn arc_length_table(curve: &NurbsCurve3D, steps: usize) -> (Vec<f64>, Vec<f64>) {
+    let (t0, t1) = curve.domain();
+    let dt = (t1 - t0) / steps as f64;
+    let (mut ts, mut cum) = (vec![t0], vec![0.0]);
+    for i in 0..steps {
+        let a = t0 + i as f64 * dt;
+        ts.push(a + dt);
+        cum.push(cum[i] + curve.arc_length_between(a, a + dt, 1));
+    }
+    (ts, cum)
+}
+
+fn invert_arc_fraction(
+    curve: &NurbsCurve3D,
+    (ts, cum): (&[f64], &[f64]),
+    (t0, t1, total): (f64, f64, f64),
+    fc: f64,
+) -> f64 {
+    if fc <= 0.0 || total <= GEOM_EPS {
+        return t0;
+    }
+    if fc >= 1.0 {
+        return t1;
+    }
+    let target = total * fc;
+    let idx = cum.partition_point(|&s| s < target).clamp(1, cum.len() - 1);
+    bisect_arc_interval(curve, ts[idx - 1], ts[idx], target - cum[idx - 1])
+}
+
+fn bisect_arc_interval(curve: &NurbsCurve3D, t_start: f64, mut hi: f64, rem: f64) -> f64 {
+    let mut lo = t_start;
+    for _ in 0..24 {
+        let mid = 0.5 * (lo + hi);
+        if curve.arc_length_between(t_start, mid, 1) < rem {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    0.5 * (lo + hi)
 }
 
 pub(crate) fn closest_point_distance(curve: &NurbsCurve3D, target: [f64; 3], t_init: f64) -> f64 {
@@ -193,19 +196,16 @@ pub(crate) fn closest_point_distance(curve: &NurbsCurve3D, target: [f64; 3], t_i
     for _ in 0..6 {
         let d = curve.derivatives(t, 2);
         let diff = vec3::sub(d[0], target);
-        let fp = vec3::dot(diff, d[1]);
         let fpp = vec3::norm_sq(d[1]) + vec3::dot(diff, d[2]);
         if fpp.abs() <= GEOM_EPS {
             break;
         }
-        let t_next = (t - fp / fpp).clamp(t0, t1);
+        let t_next = (t - vec3::dot(diff, d[1]) / fpp).clamp(t0, t1);
         let next_d = vec3::dist(curve.eval(t_next), target);
-        if next_d < best_d {
-            best_d = next_d;
-            t = t_next;
-        } else {
+        if next_d >= best_d {
             break;
         }
+        (best_d, t) = (next_d, t_next);
     }
     best_d
 }

@@ -20,20 +20,12 @@ pub(super) fn is_polygon_strictly_inside(inner: &[[f64; 2]], outer: &[[f64; 2]])
     {
         return false;
     }
-    let ni = inner.len();
-    let no = outer.len();
-    for i in 0..ni {
-        let a0 = inner[i];
-        let a1 = inner[(i + 1) % ni];
-        for j in 0..no {
-            let b0 = outer[j];
-            let b1 = outer[(j + 1) % no];
-            if segment_intersection_params(a0, a1, b0, b1).is_some() {
-                return false;
-            }
-        }
-    }
-    true
+    !(0..inner.len()).any(|i| {
+        let (a0, a1) = (inner[i], inner[(i + 1) % inner.len()]);
+        (0..outer.len()).any(|j| {
+            segment_intersection_params(a0, a1, outer[j], outer[(j + 1) % outer.len()]).is_some()
+        })
+    })
 }
 
 /// Subtract a CCW `notch_ccw` polygon from a CCW `outer_ccw` polygon (e.g. a boundary-touching
@@ -47,34 +39,38 @@ pub(super) fn subtract_notch_from_outer(
     }
     let outer_split = split_polygon_against(outer_ccw, notch_ccw);
     let notch_split = split_polygon_against(notch_ccw, outer_ccw);
+    let mut edges = collect_outer_non_notch_edges(&outer_split, notch_ccw);
+    append_reversed_interior_notch_edges(&notch_split, outer_ccw, &mut edges);
+    trace_ccw_loops(&edges)
+}
 
-    let mut edges: Vec<([f64; 2], [f64; 2])> = Vec::new();
-
-    // 1. Keep edges of `outer_split` not covered by `notch_ccw`.
-    let no = outer_split.len();
-    for i in 0..no {
-        let a = outer_split[i];
-        let b = outer_split[(i + 1) % no];
+fn collect_outer_non_notch_edges(
+    outer_split: &[[f64; 2]],
+    notch_ccw: &[[f64; 2]],
+) -> Vec<([f64; 2], [f64; 2])> {
+    let mut edges = Vec::new();
+    for i in 0..outer_split.len() {
+        let (a, b) = (outer_split[i], outer_split[(i + 1) % outer_split.len()]);
         if hypot2(a, b) <= SNAP_TOL {
             continue;
         }
         let mid = [0.5 * (a[0] + b[0]), 0.5 * (a[1] + b[1])];
-        if let Some(same_dir) =
-            boundary_edge_same_direction(mid, [b[0] - a[0], b[1] - a[1]], notch_ccw)
-        {
-            if !same_dir {
-                edges.push((a, b));
-            }
-        } else if !point_in_polygon(mid, notch_ccw) {
+        let keep = boundary_edge_same_direction(mid, [b[0] - a[0], b[1] - a[1]], notch_ccw)
+            .map_or_else(|| !point_in_polygon(mid, notch_ccw), |same| !same);
+        if keep {
             edges.push((a, b));
         }
     }
+    edges
+}
 
-    // 2. Keep interior edges of `notch_split` in reversed direction (detour around the notch).
-    let nn = notch_split.len();
-    for i in 0..nn {
-        let c = notch_split[i];
-        let d = notch_split[(i + 1) % nn];
+fn append_reversed_interior_notch_edges(
+    notch_split: &[[f64; 2]],
+    outer_ccw: &[[f64; 2]],
+    edges: &mut Vec<([f64; 2], [f64; 2])>,
+) {
+    for i in 0..notch_split.len() {
+        let (c, d) = (notch_split[i], notch_split[(i + 1) % notch_split.len()]);
         if hypot2(c, d) <= SNAP_TOL {
             continue;
         }
@@ -83,46 +79,45 @@ pub(super) fn subtract_notch_from_outer(
             edges.push((d, c));
         }
     }
-
-    trace_ccw_loops(&edges)
 }
 
 fn split_polygon_against(subject: &[[f64; 2]], other: &[[f64; 2]]) -> Vec<[f64; 2]> {
-    let ns = subject.len();
-    let no = other.len();
-    let mut out = Vec::with_capacity(ns + no);
-    for i in 0..ns {
-        let a0 = subject[i];
-        let a1 = subject[(i + 1) % ns];
-        let mut ts = vec![0.0_f64];
-        for &v in other {
-            if let Some(t) = point_on_segment_param(v, a0, a1)
-                && t > crate::tolerances::DIRECTION_TOL
-                && t < 1.0 - crate::tolerances::DIRECTION_TOL
-            {
-                ts.push(t);
-            }
-        }
-        for j in 0..no {
-            let b0 = other[j];
-            let b1 = other[(j + 1) % no];
-            if let Some((t, _u)) = segment_intersection_params(a0, a1, b0, b1)
-                && t > crate::tolerances::DIRECTION_TOL
-                && t < 1.0 - crate::tolerances::DIRECTION_TOL
-            {
-                ts.push(t);
-            }
-        }
-        ts.sort_by(f64::total_cmp);
-        for t in ts {
-            let pt = [a0[0] + t * (a1[0] - a0[0]), a0[1] + t * (a1[1] - a0[1])];
-            push_dedup(&mut out, pt);
+    let mut out = Vec::with_capacity(subject.len() + other.len());
+    for i in 0..subject.len() {
+        let (a0, a1) = (subject[i], subject[(i + 1) % subject.len()]);
+        for t in edge_split_params(a0, a1, other) {
+            push_dedup(
+                &mut out,
+                [a0[0] + t * (a1[0] - a0[0]), a0[1] + t * (a1[1] - a0[1])],
+            );
         }
     }
     if out.len() >= 2 && hypot2(out[0], *out.last().expect("non-empty")) <= DEDUP_TOL {
         out.pop();
     }
     out
+}
+
+fn edge_split_params(a0: [f64; 2], a1: [f64; 2], other: &[[f64; 2]]) -> Vec<f64> {
+    let tol = crate::tolerances::DIRECTION_TOL;
+    let inside = |t: f64| t > tol && t < 1.0 - tol;
+    let mut ts = vec![0.0_f64];
+    ts.extend(
+        other
+            .iter()
+            .filter_map(|&v| point_on_segment_param(v, a0, a1))
+            .filter(|&t| inside(t)),
+    );
+    ts.extend(
+        (0..other.len())
+            .filter_map(|j| {
+                segment_intersection_params(a0, a1, other[j], other[(j + 1) % other.len()])
+            })
+            .map(|(t, _)| t)
+            .filter(|&t| inside(t)),
+    );
+    ts.sort_by(f64::total_cmp);
+    ts
 }
 
 fn point_on_segment_param(p: [f64; 2], a: [f64; 2], b: [f64; 2]) -> Option<f64> {
@@ -182,92 +177,96 @@ fn segment_intersection_params(
     let diff = [b0[0] - a0[0], b0[1] - a0[1]];
     let t = (diff[0] * db[1] - diff[1] * db[0]) / denom;
     let u = (diff[0] * da[1] - diff[1] * da[0]) / denom;
-    if (-crate::tolerances::CONFUSION_TOL..=1.0 + crate::tolerances::CONFUSION_TOL).contains(&t)
-        && (-crate::tolerances::CONFUSION_TOL..=1.0 + crate::tolerances::CONFUSION_TOL).contains(&u)
-    {
-        Some((t.clamp(0.0, 1.0), u.clamp(0.0, 1.0)))
-    } else {
-        None
-    }
+    let r = -crate::tolerances::CONFUSION_TOL..=1.0 + crate::tolerances::CONFUSION_TOL;
+    (r.contains(&t) && r.contains(&u)).then_some((t.clamp(0.0, 1.0), u.clamp(0.0, 1.0)))
 }
 
 fn trace_ccw_loops(edges: &[([f64; 2], [f64; 2])]) -> Vec<Vec<[f64; 2]>> {
     if edges.is_empty() {
         return Vec::new();
     }
-    let mut verts: Vec<[f64; 2]> = Vec::new();
-    let mut intern = |pt: [f64; 2]| -> usize {
-        if let Some(idx) = verts.iter().position(|&v| hypot2(v, pt) <= SNAP_TOL) {
-            idx
-        } else {
-            let idx = verts.len();
-            verts.push(pt);
-            idx
+    let (verts, dir_edges, adj) = build_directed_edge_graph(edges);
+    let mut used = vec![false; dir_edges.len()];
+    let mut loops = Vec::new();
+    for start_e in 0..dir_edges.len() {
+        if !used[start_e]
+            && let Some(poly) = trace_single_ccw_loop(start_e, &verts, &dir_edges, &adj, &mut used)
+        {
+            loops.push(poly);
         }
-    };
+    }
+    loops
+}
 
-    let mut dir_edges: Vec<(usize, usize)> = Vec::with_capacity(edges.len());
+fn build_directed_edge_graph(
+    edges: &[([f64; 2], [f64; 2])],
+) -> (Vec<[f64; 2]>, Vec<(usize, usize)>, Vec<Vec<usize>>) {
+    let mut verts: Vec<[f64; 2]> = Vec::new();
+    let mut dir_edges = Vec::with_capacity(edges.len());
     for &(a, b) in edges {
-        let u = intern(a);
-        let v = intern(b);
+        let u = intern_vertex(&mut verts, a);
+        let v = intern_vertex(&mut verts, b);
         if u != v {
             dir_edges.push((u, v));
         }
     }
-
-    let mut adj: Vec<Vec<usize>> = vec![Vec::new(); verts.len()];
+    let mut adj = vec![Vec::new(); verts.len()];
     for (e_idx, &(u, _)) in dir_edges.iter().enumerate() {
         adj[u].push(e_idx);
     }
+    (verts, dir_edges, adj)
+}
 
-    let mut used = vec![false; dir_edges.len()];
-    let mut loops = Vec::new();
-    let max_steps = dir_edges.len() + 1;
-
-    for start_e in 0..dir_edges.len() {
-        if used[start_e] {
-            continue;
-        }
-        let start_v = dir_edges[start_e].0;
-        let mut curr_e = start_e;
-        let mut poly: Vec<[f64; 2]> = Vec::new();
-
-        for _ in 0..max_steps {
-            used[curr_e] = true;
-            let (u, v) = dir_edges[curr_e];
-            push_dedup(&mut poly, verts[u]);
-            let in_dir = [verts[v][0] - verts[u][0], verts[v][1] - verts[u][1]];
-
-            let next = adj[v]
-                .iter()
-                .copied()
-                .filter(|&e| !used[e])
-                .max_by(|&e1, &e2| {
-                    let a1 = turn_angle_ccw(in_dir, verts[v], verts[dir_edges[e1].1]);
-                    let a2 = turn_angle_ccw(in_dir, verts[v], verts[dir_edges[e2].1]);
-                    a1.total_cmp(&a2)
-                });
-
-            if v == start_v && next.is_none() {
-                break;
-            }
-            if let Some(ne) = next {
-                // At a pinch vertex where we returned to start_v, continue into the detour if available.
-                curr_e = ne;
-            } else {
-                break;
-            }
-        }
-
-        if poly.len() >= 2 && hypot2(poly[0], *poly.last().expect("non-empty")) <= DEDUP_TOL {
-            poly.pop();
-        }
-        if poly.len() >= 3 && signed_area_2d(&poly) > AREA_TOL {
-            loops.push(poly);
-        }
+fn intern_vertex(verts: &mut Vec<[f64; 2]>, pt: [f64; 2]) -> usize {
+    if let Some(idx) = verts.iter().position(|&v| hypot2(v, pt) <= SNAP_TOL) {
+        return idx;
     }
+    verts.push(pt);
+    verts.len() - 1
+}
 
-    loops
+fn trace_single_ccw_loop(
+    start_e: usize,
+    verts: &[[f64; 2]],
+    dir_edges: &[(usize, usize)],
+    adj: &[Vec<usize>],
+    used: &mut [bool],
+) -> Option<Vec<[f64; 2]>> {
+    let (mut curr_e, mut poly) = (start_e, Vec::new());
+    for _ in 0..=dir_edges.len() {
+        used[curr_e] = true;
+        let (u, v) = dir_edges[curr_e];
+        push_dedup(&mut poly, verts[u]);
+        let Some(ne) = pick_next_ccw_edge(verts, dir_edges, adj, used, (u, v)) else {
+            break;
+        };
+        curr_e = ne;
+    }
+    if poly.len() >= 2 && hypot2(poly[0], *poly.last().expect("non-empty")) <= DEDUP_TOL {
+        poly.pop();
+    }
+    (poly.len() >= 3 && signed_area_2d(&poly) > AREA_TOL).then_some(poly)
+}
+
+fn pick_next_ccw_edge(
+    verts: &[[f64; 2]],
+    dir_edges: &[(usize, usize)],
+    adj: &[Vec<usize>],
+    used: &[bool],
+    (u, v): (usize, usize),
+) -> Option<usize> {
+    let in_dir = [verts[v][0] - verts[u][0], verts[v][1] - verts[u][1]];
+    adj[v]
+        .iter()
+        .copied()
+        .filter(|&e| !used[e])
+        .max_by(|&e1, &e2| {
+            turn_angle_ccw(in_dir, verts[v], verts[dir_edges[e1].1]).total_cmp(&turn_angle_ccw(
+                in_dir,
+                verts[v],
+                verts[dir_edges[e2].1],
+            ))
+        })
 }
 
 fn turn_angle_ccw(in_dir: [f64; 2], v: [f64; 2], next_pt: [f64; 2]) -> f64 {

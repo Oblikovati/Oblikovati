@@ -8,133 +8,167 @@ use std::collections::BTreeMap;
 /// Decimate a large triangle mesh toward `target_triangles` using Rossignac-Borrel uniform
 /// spatial vertex clustering, preserving surface shape by placing each clustered vertex at the
 /// centroid of its cell's original vertices.
-pub(crate) fn decimate_mesh_spatial_clustering(
-    mesh: &TriangleMesh,
-    target_triangles: usize,
-) -> TriangleMesh {
-    let orig_tris = mesh.triangles.len();
-    if orig_tris <= target_triangles || target_triangles == 0 {
+pub(crate) fn decimate_mesh_spatial_clustering(mesh: &TriangleMesh, target: usize) -> TriangleMesh {
+    let area = mesh.surface_area();
+    if mesh.triangles.len() <= target
+        || target == 0
+        || area <= crate::tolerances::SQUARED_LENGTH_TOL
+    {
         return mesh.clone();
     }
     let Some((lo, hi)) = mesh.bounding_box() else {
         return mesh.clone();
     };
-    let area = mesh.surface_area();
-    if area <= crate::tolerances::SQUARED_LENGTH_TOL {
-        return mesh.clone();
-    }
-
-    // For a triangulated 2D manifold in 3D, each occupied grid cell of edge h covers ~h^2 area
-    // and yields ~2 triangles, so h ≈ sqrt(2 * area / target_triangles).
-    let mut cell = (2.0 * area / (target_triangles as f64))
+    let cell = (2.0 * area / (target as f64))
         .sqrt()
         .max(crate::tolerances::DIRECTION_TOL);
-    let mut best = cluster_pass(mesh, lo, hi, cell);
+    let best = cluster_pass(mesh, lo, hi, cell);
+    refine_cluster_pass(mesh, (lo, hi), cell, target, best)
+}
 
-    // One quick refinement pass if the triangle count deviated by more than 12% from target.
+fn refine_cluster_pass(
+    mesh: &TriangleMesh,
+    (lo, hi): ([f64; 3], [f64; 3]),
+    cell: f64,
+    target: usize,
+    best: TriangleMesh,
+) -> TriangleMesh {
     let actual = best.triangles.len();
-    if actual > 0 {
-        let ratio = (actual as f64) / (target_triangles as f64);
-        if !(0.88..=1.12).contains(&ratio) {
-            cell *= ratio.sqrt();
-            let refined = cluster_pass(mesh, lo, hi, cell);
-            if !refined.triangles.is_empty()
-                && refined.triangles.len().abs_diff(target_triangles)
-                    < best.triangles.len().abs_diff(target_triangles)
-            {
-                best = refined;
-            }
-        }
+    let ratio = (actual as f64) / (target as f64);
+    if actual == 0 || (0.88..=1.12).contains(&ratio) {
+        return best;
     }
-    best
+    let refined = cluster_pass(mesh, lo, hi, cell * ratio.sqrt());
+    let better = !refined.triangles.is_empty()
+        && refined.triangles.len().abs_diff(target) < actual.abs_diff(target);
+    if better { refined } else { best }
 }
 
 fn cluster_pass(mesh: &TriangleMesh, lo: [f64; 3], hi: [f64; 3], cell: f64) -> TriangleMesh {
     let inv = 1.0 / cell;
-    let nx = (((hi[0] - lo[0]) * inv).floor() as usize) + 1;
-    let ny = (((hi[1] - lo[1]) * inv).floor() as usize) + 1;
-    let nz = (((hi[2] - lo[2]) * inv).floor() as usize) + 1;
-    let total_cells = (nx as u128)
-        .saturating_mul(ny as u128)
-        .saturating_mul(nz as u128);
-
-    let v_count = mesh.vertices.len();
-    let mut remap = vec![0usize; v_count];
-    let mut sums: Vec<[f64; 3]> = Vec::new();
-    let mut counts: Vec<u32> = Vec::new();
-
-    if total_cells <= 8_000_000 {
-        let mut grid = vec![u32::MAX; total_cells as usize];
-        let stride_y = nx;
-        let stride_z = nx * ny;
-        for (vi, &p) in mesh.vertices.iter().enumerate() {
-            let ix = (((p[0] - lo[0]) * inv).floor() as usize).min(nx - 1);
-            let iy = (((p[1] - lo[1]) * inv).floor() as usize).min(ny - 1);
-            let iz = (((p[2] - lo[2]) * inv).floor() as usize).min(nz - 1);
-            let flat = ix + iy * stride_y + iz * stride_z;
-            let rep = if grid[flat] == u32::MAX {
-                let id = sums.len();
-                grid[flat] = id as u32;
-                sums.push(p);
-                counts.push(1);
-                id
-            } else {
-                let id = grid[flat] as usize;
-                sums[id][0] += p[0];
-                sums[id][1] += p[1];
-                sums[id][2] += p[2];
-                counts[id] += 1;
-                id
-            };
-            remap[vi] = rep;
-        }
+    let dims = [0, 1, 2].map(|a| (((hi[a] - lo[a]) * inv).floor() as usize) + 1);
+    let total = (dims[0] as u128)
+        .saturating_mul(dims[1] as u128)
+        .saturating_mul(dims[2] as u128);
+    let (remap, sums, counts) = if total <= 8_000_000 {
+        cluster_dense(&mesh.vertices, lo, inv, dims, total as usize)
     } else {
-        let mut grid: BTreeMap<(i64, i64, i64), usize> = BTreeMap::new();
-        for (vi, &p) in mesh.vertices.iter().enumerate() {
-            let key = (
-                ((p[0] - lo[0]) * inv).floor() as i64,
-                ((p[1] - lo[1]) * inv).floor() as i64,
-                ((p[2] - lo[2]) * inv).floor() as i64,
-            );
-            let rep = match grid.get(&key) {
-                Some(&id) => {
-                    sums[id][0] += p[0];
-                    sums[id][1] += p[1];
-                    sums[id][2] += p[2];
-                    counts[id] += 1;
-                    id
-                }
-                None => {
-                    let id = sums.len();
-                    grid.insert(key, id);
-                    sums.push(p);
-                    counts.push(1);
-                    id
-                }
-            };
-            remap[vi] = rep;
-        }
-    }
+        cluster_sparse(&mesh.vertices, lo, inv)
+    };
+    assemble_clustered_mesh(&mesh.triangles, &remap, sums, counts)
+}
 
-    let vertices: Vec<[f64; 3]> = sums
+fn assemble_clustered_mesh(
+    orig_tris: &[[usize; 3]],
+    remap: &[usize],
+    sums: Vec<[f64; 3]>,
+    counts: Vec<u32>,
+) -> TriangleMesh {
+    let vertices = sums
         .into_iter()
         .zip(counts)
         .map(|(s, c)| {
-            let inv_c = 1.0 / (c as f64);
-            [s[0] * inv_c, s[1] * inv_c, s[2] * inv_c]
+            let k = 1.0 / (c as f64);
+            [s[0] * k, s[1] * k, s[2] * k]
         })
         .collect();
-
-    let mut triangles = Vec::with_capacity(mesh.triangles.len() / 4);
-    for &[a, b, c] in &mesh.triangles {
-        let (ra, rb, rc) = (remap[a], remap[b], remap[c]);
-        if ra != rb && rb != rc && rc != ra {
-            triangles.push([ra, rb, rc]);
-        }
-    }
-
+    let triangles = remap_triangles(orig_tris, remap);
     TriangleMesh {
         vertices,
         triangles,
     }
+}
+
+fn remap_triangles(orig_tris: &[[usize; 3]], remap: &[usize]) -> Vec<[usize; 3]> {
+    orig_tris
+        .iter()
+        .filter_map(|&[a, b, c]| {
+            let (ra, rb, rc) = (remap[a], remap[b], remap[c]);
+            (ra != rb && rb != rc && rc != ra).then_some([ra, rb, rc])
+        })
+        .collect()
+}
+
+fn cluster_dense(
+    verts: &[[f64; 3]],
+    lo: [f64; 3],
+    inv: f64,
+    [nx, ny, nz]: [usize; 3],
+    total: usize,
+) -> (Vec<usize>, Vec<[f64; 3]>, Vec<u32>) {
+    let mut grid = vec![u32::MAX; total];
+    let (mut remap, mut sums, mut counts) = (vec![0; verts.len()], Vec::new(), Vec::new());
+    for (vi, &p) in verts.iter().enumerate() {
+        let [ix, iy, iz] =
+            [0, 1, 2].map(|a| (((p[a] - lo[a]) * inv).floor() as usize).min([nx, ny, nz][a] - 1));
+        remap[vi] = assign_dense_slot(
+            &mut grid[ix + iy * nx + iz * nx * ny],
+            p,
+            &mut sums,
+            &mut counts,
+        );
+    }
+    (remap, sums, counts)
+}
+
+fn assign_dense_slot(
+    slot: &mut u32,
+    p: [f64; 3],
+    sums: &mut Vec<[f64; 3]>,
+    counts: &mut Vec<u32>,
+) -> usize {
+    if *slot == u32::MAX {
+        let id = sums.len();
+        *slot = id as u32;
+        sums.push(p);
+        counts.push(1);
+        id
+    } else {
+        let id = *slot as usize;
+        add_to_cluster(&mut sums[id], &mut counts[id], p);
+        id
+    }
+}
+
+fn cluster_sparse(
+    verts: &[[f64; 3]],
+    lo: [f64; 3],
+    inv: f64,
+) -> (Vec<usize>, Vec<[f64; 3]>, Vec<u32>) {
+    let (mut grid, mut remap, mut sums, mut counts) = (
+        BTreeMap::new(),
+        vec![0; verts.len()],
+        Vec::new(),
+        Vec::new(),
+    );
+    for (vi, &p) in verts.iter().enumerate() {
+        let k = [0, 1, 2].map(|a| ((p[a] - lo[a]) * inv).floor() as i64);
+        remap[vi] = assign_sparse_slot(&mut grid, (k[0], k[1], k[2]), p, &mut sums, &mut counts);
+    }
+    (remap, sums, counts)
+}
+
+fn assign_sparse_slot(
+    grid: &mut BTreeMap<(i64, i64, i64), usize>,
+    key: (i64, i64, i64),
+    p: [f64; 3],
+    sums: &mut Vec<[f64; 3]>,
+    counts: &mut Vec<u32>,
+) -> usize {
+    if let Some(&id) = grid.get(&key) {
+        add_to_cluster(&mut sums[id], &mut counts[id], p);
+        return id;
+    }
+    let id = sums.len();
+    grid.insert(key, id);
+    sums.push(p);
+    counts.push(1);
+    id
+}
+
+fn add_to_cluster(sum: &mut [f64; 3], count: &mut u32, p: [f64; 3]) {
+    sum[0] += p[0];
+    sum[1] += p[1];
+    sum[2] += p[2];
+    *count += 1;
 }
