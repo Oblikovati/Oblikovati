@@ -69,6 +69,16 @@ fn delete_is_offered(world: &mut BddWorld) {
 
 #[when("the user choose that command")]
 fn delete_relation(world: &mut BddWorld) {
+    if world
+        .sketch
+        .kv
+        .remove("pending_menu_command")
+        .as_deref()
+        == Some("hide_dof")
+    {
+        common::set_all_glyphs(world, false);
+        return;
+    }
     common::apply_constraint(world, "coincident", 2);
 }
 

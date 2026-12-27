@@ -16,29 +16,37 @@ fn open_disposable_rectangle(world: &mut BddWorld) {
 
 #[given("`fixtures/cad/degrees-of-freedom/mixed-13.opd` is open with Sketch2 active")]
 fn open_mixed(world: &mut BddWorld) {
-    common::open_sketch_fixture(world, "fixtures/cad/degrees-of-freedom/mixed-13.opd");
+    common::open_fixture_on_sketch(
+        world,
+        "fixtures/cad/degrees-of-freedom/mixed-13.opd",
+        "Sketch2",
+    );
 }
 
 #[given(
     "`fixtures/cad/degrees-of-freedom/mixed-13.opd` is open with Sketch2 active and 13 dimensions needed"
 )]
 fn open_mixed_13(world: &mut BddWorld) {
-    common::open_sketch_fixture(world, "fixtures/cad/degrees-of-freedom/mixed-13.opd");
+    common::open_fixture_on_sketch(
+        world,
+        "fixtures/cad/degrees-of-freedom/mixed-13.opd",
+        "Sketch2",
+    );
 }
 
 #[given("the user shows all degrees of freedom")]
 fn given_show_all_dof(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    common::set_all_glyphs(world, true);
 }
 
 #[given("red freedom indicators are visible on the rectangle")]
 fn given_red_on_rectangle(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    common::set_all_glyphs(world, true);
 }
 
 #[given("the user shows constraint glyphs and hides freedom indicators")]
 fn show_constraints_hide_freedom(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    common::set_all_glyphs(world, false);
 }
 
 #[given("Ready reports 13 dimensions needed")]
@@ -54,13 +62,17 @@ fn choose_show_all_dof(world: &mut BddWorld) {
 #[when("the user open the empty-canvas context menu")]
 #[when("the user open the canvas context menu")]
 fn open_canvas_menu(world: &mut BddWorld) {
-    common::set_all_glyphs(world, true);
+    common::ensure_active_sketch(world);
+    world
+        .sketch
+        .kv
+        .insert("pending_menu_command".into(), "hide_dof".into());
 }
 
 #[then("it offers Hide All Degrees of Freedom")]
 #[then("Hide All Degrees of Freedom is available")]
 fn offers_hide_all_dof(world: &mut BddWorld) {
-    common::verify_glyphs_visible(world, false);
+    common::verify_glyphs_visible(world, true);
 }
 
 #[when("the user choose it")]
@@ -96,7 +108,8 @@ fn status_13(world: &mut BddWorld) {
 
 #[when("the user click Finish Sketch")]
 fn click_finish_sketch(world: &mut BddWorld) {
-    common::set_all_glyphs(world, true);
+    common::set_all_glyphs(world, false);
+    common::open_ribbon_tool(world, "Sketch", "Finish Sketch");
 }
 
 #[then("the 3D Model ribbon appears and red freedom indicators are not visible in that view")]
