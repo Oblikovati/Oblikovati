@@ -104,6 +104,51 @@ fn the_fillet_panel_builds_conic_and_g2_sections() {
 }
 
 #[test]
+fn the_fillet_panel_builds_and_edits_corner_setback() {
+    let mut part = box_part();
+    let eval = part.eval.evaluate(&mut part.doc).unwrap();
+    let body = eval.evaluation().ordered_bodies().next().unwrap();
+    let (scope, guid) = (eval.scope(), eval.document_guid());
+    let corner = body
+        .subentity_reference_keys(scope, guid)
+        .unwrap()
+        .into_iter()
+        .find(|k| {
+            body.resolve_topology_point(scope, guid, k).is_ok_and(|p| {
+                (p[0] - 1.0).abs() < 1e-4 && p[1].abs() < 1e-4 && (p[2] - 2.0).abs() < 1e-4
+            })
+        })
+        .expect("corner vertex at (1, 0, 2)");
+    let vertex = format!("vertex:{}", crate::kernel::body_queries::hex_key(&corner));
+    let edges: Vec<String> = [[1.0, 0.0, 1.0], [1.5, 0.0, 2.0], [1.0, 0.5, 2.0]]
+        .into_iter()
+        .map(|pt| format!("edge:{}", part.edge(pt)))
+        .collect();
+    let values = [
+        (
+            "edges",
+            selected([edges[0].as_str(), edges[1].as_str(), edges[2].as_str()]),
+        ),
+        ("radius", typed("1 mm")),
+        ("type", chosen("Corner Setback")),
+        ("setback_vertex", selected([&vertex])),
+        ("setback_minimal", OFF),
+        ("setback_distance", typed("2.5 mm")),
+        ("chain", OFF),
+    ];
+    part.panel(Kind::Fillet, &values);
+    let vol_explicit = part.volume();
+    assert!(vol_explicit < 2.0 && vol_explicit > 1.9);
+    let id = part.doc.features().features().last().unwrap().id();
+    let edited = [("setback_distance".to_owned(), typed("2 mm"))].into();
+    assert_eq!(
+        super::PartFeatureSlice::edit_from_panel(&mut part.doc, &mut part.eval, id, &edited),
+        Ok(true)
+    );
+    assert!(part.volume() < 2.0 && part.volume() > 1.9);
+}
+
+#[test]
 fn the_chamfer_panel_uses_the_values_of_its_mode() {
     let edge = |part: &mut Fixture| ("edges", selected([&vertical(part)]));
     let cases = [

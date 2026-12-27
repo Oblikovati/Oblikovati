@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Make the `features.add` request of the Fillet panel.
-use super::{ARC, CONIC, G2, VARIABLE};
+use super::{ARC, CONIC, G2, SETBACK, VARIABLE};
 use crate::features::{
     list_field::RowSpec,
-    panel_input::{PanelInput, PanelRequest},
+    panel_input::{PanelInput, PanelRequest, VertexOrPoint},
 };
 use oblikovati_api::wire::featureargs;
 use oblikovati_foundation::{Dimension, DomainError};
@@ -33,20 +33,51 @@ fn middle_of_largest_gap(rows: &[Vec<String>]) -> Vec<String> {
     vec![(start + gap / 2.0).to_string(), radius.to_owned()]
 }
 
+const OPTIONAL_FIELDS: &[&str] = &[
+    "radius",
+    "positions",
+    "chain",
+    "select",
+    "rho",
+    "setback_vertex",
+    "setback_minimal",
+    "setback_distance",
+];
+
 pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let edges = input.edges("edges")?;
-    let mut args = match input.choice("type")? == VARIABLE {
-        true => json!({ "edgeSets": [radius_along(input, &edges)?] }),
-        false => json!({
+    let kind = input.choice("type")?;
+    let mut args = match kind.as_str() {
+        VARIABLE => json!({ "edgeSets": [radius_along(input, &edges)?] }),
+        _ => json!({
             "edgeRefs": edges,
             "radius": input.expression("radius")?,
             "tangentPropagation": input.toggle("chain")?,
         }),
     };
+    if kind == SETBACK {
+        add_setback_args(input, &mut args)?;
+    }
     add_section_args(input, &mut args)?;
-    // The selection mode has an effect on the clicks only; the edges are its result.
-    input.not_applicable(&["radius", "positions", "chain", "select", "rho"]);
+    input.not_applicable(OPTIONAL_FIELDS);
     Ok(PanelRequest::feature(featureargs::KIND_FILLET, args))
+}
+
+fn add_setback_args(input: &mut PanelInput<'_>, args: &mut Value) -> Result<(), DomainError> {
+    let Some(VertexOrPoint::Vertex(vertex)) = input.vertex_or_point("setback_vertex")? else {
+        return Err(input.refuse("setback_vertex", "a vertex shared by filleted edges"));
+    };
+    let minimal = input.toggle("setback_minimal")?;
+    let distances = match minimal {
+        true => Vec::new(),
+        false => vec![input.expression("setback_distance")?],
+    };
+    args["cornerSetback"] = json!({
+        "vertexRef": vertex,
+        "minimal": minimal,
+        "distances": distances,
+    });
+    Ok(())
 }
 
 fn add_section_args(input: &mut PanelInput<'_>, args: &mut Value) -> Result<(), DomainError> {

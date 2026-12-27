@@ -190,6 +190,92 @@ fn a_fillet_corner_setback_applies_to_three_edges_meeting_at_a_corner() {
 }
 
 #[test]
+fn a_face_fillet_rounds_shared_edges_by_radius_and_by_chord_width() {
+    let mut by_radius = box_part();
+    let face_a = by_radius
+        .face([1.0, 0.5, 1.0], [-1.0, 0.0, 0.0])
+        .strip_prefix("face:")
+        .unwrap()
+        .to_owned();
+    let face_b = by_radius
+        .face([1.5, 0.0, 1.0], [0.0, -1.0, 0.0])
+        .strip_prefix("face:")
+        .unwrap()
+        .to_owned();
+    by_radius.add(
+        "fillet",
+        json!({
+            "faceRefsA": [face_a],
+            "faceRefsB": [face_b],
+            "radius": "2 mm",
+            "tangentPropagation": false,
+        }),
+    );
+    let expected = 2.0 - 2.0 * (1.0 - std::f64::consts::FRAC_PI_4) * 0.04;
+    by_radius.assert_volume(expected);
+
+    let mut by_width = box_part();
+    let fa = by_width
+        .face([1.0, 0.5, 1.0], [-1.0, 0.0, 0.0])
+        .strip_prefix("face:")
+        .unwrap()
+        .to_owned();
+    let fb = by_width
+        .face([1.5, 0.0, 1.0], [0.0, -1.0, 0.0])
+        .strip_prefix("face:")
+        .unwrap()
+        .to_owned();
+    let width_mm = 2.0 * std::f64::consts::SQRT_2;
+    by_width.add(
+        "fillet",
+        json!({
+            "faceRefsA": [fa],
+            "faceRefsB": [fb],
+            "width": format!("{width_mm} mm"),
+            "tangentPropagation": false,
+        }),
+    );
+    by_width.assert_volume(expected);
+}
+
+#[test]
+fn a_fillet_wire_corner_setback_builds_from_vertex_and_distances() {
+    let mut part = box_part();
+    let eval = part.eval.evaluate(&mut part.doc).unwrap();
+    let body = eval.evaluation().ordered_bodies().next().unwrap();
+    let (scope, guid) = (eval.scope(), eval.document_guid());
+    let corner = body
+        .subentity_reference_keys(scope, guid)
+        .unwrap()
+        .into_iter()
+        .find(|k| {
+            body.resolve_topology_point(scope, guid, k).is_ok_and(|p| {
+                (p[0] - 1.0).abs() < 1e-4 && p[1].abs() < 1e-4 && (p[2] - 2.0).abs() < 1e-4
+            })
+        })
+        .expect("corner vertex at (1, 0, 2)");
+    let vertex_hex = crate::kernel::body_queries::hex_key(&corner);
+    let edges: Vec<String> = [[1.0, 0.0, 1.0], [1.5, 0.0, 2.0], [1.0, 0.5, 2.0]]
+        .into_iter()
+        .map(|pt| part.edge(pt))
+        .collect();
+    part.add(
+        "fillet",
+        json!({
+            "edgeRefs": edges,
+            "radius": "1 mm",
+            "tangentPropagation": false,
+            "cornerSetback": {
+                "vertexRef": vertex_hex,
+                "minimal": false,
+                "distances": ["2.5 mm"],
+            },
+        }),
+    );
+    assert!(part.volume() < 2.0 && part.volume() > 1.9);
+}
+
+#[test]
 fn a_chamfer_measures_the_first_distance_on_the_reference_face() {
     let left = json!({ "centroid": [1.0, 0.5, 1.0], "normal": [-1.0, 0.0, 0.0] });
     let mut part = box_part();

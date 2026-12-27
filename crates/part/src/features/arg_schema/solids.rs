@@ -282,6 +282,7 @@ pub(crate) const FILLET: ArgTable = ArgTable {
         "faceRefs",
         "facesGeom",
     ],
+    object: &["cornerSetback"],
     choice: &[
         ("cornerType", &["miter"]),
         ("crossSection", &["arc", "conic", "g2"]),

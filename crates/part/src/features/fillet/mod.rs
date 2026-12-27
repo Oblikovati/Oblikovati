@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Vertical `FeatureSlice` for `Modify.Fillet` (alias `"F"`, shortcut `"Shift+F"`).
 
+mod face_fillet;
 mod panel;
 mod wire_add;
 use crate::features::{
-    field::{EDGE_SELECT_MODES, choice, toggle},
+    field::{EDGE_SELECT_MODES, choice, picks, toggle},
     panel_values::{choice_value, edge_values, length_value, value_text},
 };
+use crate::kernel::body_queries::hex_key;
 pub(crate) use wire_add::wire_add;
 
 use crate::{
@@ -47,6 +49,8 @@ const WIRE: &[WireEndpoint] = &[
 const CONSTANT: &str = "Constant";
 /// The radius changes along one edge, from position 0 to position 1.
 const VARIABLE: &str = "Variable";
+/// Corner setback at a shared vertex of 3+ filleted edges.
+pub(super) const SETBACK: &str = "Corner Setback";
 pub(super) const ARC: &str = "Arc";
 pub(super) const CONIC: &str = "Conic";
 pub(super) const G2: &str = "G2";
@@ -65,7 +69,7 @@ const FIELDS: &[FieldBlueprint] = &[
         dimension: Dimension::Length,
         default_expr: "2 mm",
     },
-    choice("type", "Type", &[CONSTANT, VARIABLE], CONSTANT),
+    choice("type", "Type", &[CONSTANT, VARIABLE, SETBACK], CONSTANT),
     choice("section", "Cross Section", &[ARC, CONIC, G2], ARC),
     FieldBlueprint::PositiveQuantity {
         id: "rho",
@@ -76,6 +80,20 @@ const FIELDS: &[FieldBlueprint] = &[
     FieldBlueprint::Rows {
         id: "positions",
         spec: &POSITIONS,
+    },
+    picks(
+        "setback_vertex",
+        "Setback Vertex",
+        SelectorKind::Vertex,
+        0,
+        Some(1),
+    ),
+    toggle("setback_minimal", "Minimal", false),
+    FieldBlueprint::PositiveQuantity {
+        id: "setback_distance",
+        label: "Setback Distance",
+        dimension: Dimension::Length,
+        default_expr: "2 mm",
     },
     choice("select", "Selection Mode", EDGE_SELECT_MODES, "Edge"),
     toggle("chain", "Automatic Edge Chain", true),
@@ -123,9 +141,11 @@ fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanel
     let kind = match (
         r.options.variable_points.is_empty(),
         r.options.edge_sets.is_empty(),
+        r.options.corner_setback.is_some(),
     ) {
-        (true, true) => CONSTANT,
-        (false, true) => VARIABLE,
+        (true, true, true) => SETBACK,
+        (true, true, false) => CONSTANT,
+        (false, true, false) => VARIABLE,
         _ => return InitialPanelValues::new(),
     };
     hydrate_fillet_values(&r, kind, doc)
@@ -169,6 +189,22 @@ fn add_fillet_extras(
             "positions".into(),
             shown_positions(&r.options.variable_points, doc),
         );
+    }
+    if let Some(sb) = &r.options.corner_setback {
+        hydrate_setback(values, sb, doc);
+    }
+}
+
+fn hydrate_setback(
+    values: &mut InitialPanelValues,
+    sb: &crate::feature::fillet_options::FilletCornerSetback,
+    doc: &PartDocument,
+) {
+    let vertex = format!("vertex:{}", hex_key(&sb.vertex));
+    values.insert("setback_vertex".into(), PanelValue::Selection(vec![vertex]));
+    values.insert("setback_minimal".into(), PanelValue::Toggle(sb.minimal));
+    if let Some(dist) = sb.distances.first() {
+        values.insert("setback_distance".into(), length_value(dist, doc));
     }
 }
 
