@@ -72,25 +72,20 @@ impl RibbonCustomization {
         &mut self,
         ui: &Ui,
         (tab, expanded): (crate::ribbon::RibbonTab, Option<bool>),
-        (state, icons): (&GuiCommandState, &crate::icons::GuiRibbonIcons),
+        ctx: (&GuiCommandState, &crate::icons::GuiRibbonIcons),
         actions: &mut Vec<GuiShellAction>,
     ) -> bool {
         let entries = self.draft.applied(tab).to_vec();
         let (mut right_clicked, origin) = (false, ui.cursor_pos());
-        let normal = icons.appearance == crate::ribbon_command_layout::RibbonAppearance::Normal;
-        let visible = entries
+        let normal = ctx.1.appearance == crate::ribbon_command_layout::RibbonAppearance::Normal;
+        for (count, (index, entry)) in entries
             .iter()
             .enumerate()
-            .filter(|(_, e)| expanded.is_none_or(|shown| e.expanded == shown));
-        for (count, (index, entry)) in visible.enumerate() {
-            let slot = EntrySlot {
-                tab,
-                index,
-                count,
-                origin,
-                normal,
-            };
-            right_clicked |= self.draw_panel_entry(ui, slot, entry, (state, icons), actions);
+            .filter(|(_, e)| expanded.is_none_or(|shown| e.expanded == shown))
+            .enumerate()
+        {
+            let slot = EntrySlot::new(tab, index, count, origin, normal);
+            right_clicked |= self.draw_panel_entry(ui, slot, entry, ctx, actions);
         }
         right_clicked
     }
@@ -100,22 +95,17 @@ impl RibbonCustomization {
         ui: &Ui,
         slot: EntrySlot,
         entry: &Entry,
-        (state, icons): (&GuiCommandState, &GuiRibbonIcons),
+        ctx: (&GuiCommandState, &GuiRibbonIcons),
         actions: &mut Vec<GuiShellAction>,
     ) -> bool {
-        position_entry(ui, icons, slot.origin, slot.count, slot.normal);
+        position_entry(ui, ctx.1, slot.origin, slot.count, slot.normal);
         let _id = ui.push_id(format!("custom-command-{}", slot.index));
         let label = command_label(entry, slot.normal);
         let _name =
             crate::declarative::accessible_values::name_hidden_caption(entry.command.label());
-        let size = entry_size(entry, icons, slot.count, slot.normal);
-        self.draw_entry_command(
-            ui,
-            entry.command,
-            (label, size, slot.normal),
-            (state, icons),
-            actions,
-        );
+        let size = entry_size(entry, ctx.1, slot.count, slot.normal);
+        let spec = (entry.command, label, size, slot.normal);
+        self.draw_entry_command(ui, spec, ctx, actions);
         entry.command != Command::Separator
             && self.command_menu(ui, slot.tab, entry.command, entry.expanded)
     }
@@ -123,23 +113,33 @@ impl RibbonCustomization {
     fn draw_entry_command(
         &mut self,
         ui: &Ui,
-        command: Command,
-        (label, size, normal): (&str, [f32; 2], bool),
-        (state, icons): (&GuiCommandState, &GuiRibbonIcons),
+        (cmd, label, size, normal): (Command, &str, [f32; 2], bool),
+        ctx: (&GuiCommandState, &GuiRibbonIcons),
         actions: &mut Vec<GuiShellAction>,
     ) {
-        if let Some(action) = shell_action_for_command(command) {
-            return icons.command_button(ui, label, action, state, size, actions);
+        if let Some(action) = shell_action_for_command(cmd) {
+            return ctx
+                .1
+                .command_button(ui, label, action, ctx.0, size, actions);
         }
-        match command {
-            Command::Sketches => sketch_visibility(ui, (label, size), (state, icons), actions),
+        match cmd {
+            Command::Sketches => sketch_visibility(ui, (label, size), ctx, actions),
             Command::CancelSketch => draw_cancel_sketch(ui, label, size),
-            Command::Zoom(z) if zoom_button(ui, (label, size), (state, icons), z) => {
-                self.pending_zoom = Some(z)
-            }
-            Command::Zoom(_) => {}
+            Command::Zoom(z) => self.draw_zoom_command(ui, (label, size), ctx, z),
             Command::Separator => separator(ui, if normal { [8., 58.] } else { size }),
-            _ => draw_unavailable_command(ui, command, label, size, icons),
+            _ => draw_unavailable_command(ui, cmd, label, size, ctx.1),
+        }
+    }
+
+    fn draw_zoom_command(
+        &mut self,
+        ui: &Ui,
+        layout: (&str, [f32; 2]),
+        ctx: (&GuiCommandState, &GuiRibbonIcons),
+        zoom: ZoomAction,
+    ) {
+        if zoom_button(ui, layout, ctx, zoom) {
+            self.pending_zoom = Some(zoom);
         }
     }
 
@@ -155,18 +155,28 @@ impl RibbonCustomization {
             ui.open_popup("##custom-command-context");
         }
         if let Some(_popup) = ui.popup_menu("##custom-command-context") {
-            let label = if exp {
-                "Move to Main Panel"
-            } else {
-                "Move to Expanded Panel"
-            };
-            if ui.menu_row(label)
-                && let Err(error) = self.relocate_command(tab, cmd, !exp)
-            {
-                (self.command_error, self.command_error_opening) = (Some(error), true);
-            }
+            self.command_menu_items(ui, tab, cmd, exp);
         }
         right
+    }
+
+    fn command_menu_items(
+        &mut self,
+        ui: &Ui,
+        tab: crate::ribbon::RibbonTab,
+        cmd: Command,
+        exp: bool,
+    ) {
+        let label = if exp {
+            "Move to Main Panel"
+        } else {
+            "Move to Expanded Panel"
+        };
+        if ui.menu_row(label)
+            && let Err(err) = self.relocate_command(tab, cmd, !exp)
+        {
+            (self.command_error, self.command_error_opening) = (Some(err), true);
+        }
     }
 }
 
@@ -176,6 +186,24 @@ struct EntrySlot {
     count: usize,
     origin: [f32; 2],
     normal: bool,
+}
+
+impl EntrySlot {
+    fn new(
+        tab: crate::ribbon::RibbonTab,
+        index: usize,
+        count: usize,
+        origin: [f32; 2],
+        normal: bool,
+    ) -> Self {
+        Self {
+            tab,
+            index,
+            count,
+            origin,
+            normal,
+        }
+    }
 }
 
 fn entry_size(entry: &Entry, icons: &GuiRibbonIcons, count: usize, normal: bool) -> [f32; 2] {
@@ -308,16 +336,22 @@ fn sketch_visibility(
     let disabled = ui.begin_disabled(sketches.is_empty() || state.transaction_open);
     let pressed = icons.button(ui, label, IconGlyph::CreateSketch, size);
     drop(disabled);
-    let Some(document) = state.document.filter(|_| pressed) else {
-        return;
-    };
+    if let Some(document) = state.document.filter(|_| pressed) {
+        push_sketch_visibility(document, sketches, actions);
+    }
+}
+
+fn push_sketch_visibility(
+    document: u64,
+    sketches: &[crate::GuiBrowserSketch],
+    actions: &mut Vec<GuiShellAction>,
+) {
     let visible = !sketches.iter().any(|row| row.visible);
     for row in sketches {
-        let act = GuiShellAction::SetSketchVisibility {
+        actions.push(GuiShellAction::SetSketchVisibility {
             document,
             sketch: row.id,
             visible,
-        };
-        actions.push(act);
+        });
     }
 }
