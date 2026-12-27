@@ -18,7 +18,7 @@ pub fn toolbar_images() -> Vec<ToolbarImage> {
         .expect("expected a live GUI context")
         .DisplayFramebufferScale;
     let brand = icon_texture(|glyph, _| glyph == "BrandMark");
-    let search = crate::test_drawn_windows::window_geometry("##quick-access-below")
+    let search = crate::drawn_windows::window_geometry("##quick-access-below")
         .is_none()
         .then(|| icon_texture(|glyph, _| glyph == "Find"))
         .flatten();
@@ -58,9 +58,7 @@ pub fn toolbar_images() -> Vec<ToolbarImage> {
 }
 
 fn on_toolbar(center: [f32; 2]) -> bool {
-    if let Some((position, size)) =
-        crate::test_drawn_windows::window_geometry("##quick-access-below")
-    {
+    if let Some((position, size)) = crate::drawn_windows::window_geometry("##quick-access-below") {
         return (0..2).all(|axis| {
             center[axis] >= position[axis] && center[axis] < position[axis] + size[axis]
         });
@@ -100,7 +98,7 @@ pub fn standard_icon(label: &str) -> Option<ToolbarImage> {
 }
 
 fn icon_texture(matches: impl Fn(&str, &str) -> bool) -> Option<usize> {
-    include_str!("icons/catalog.rs")
+    include_str!("../../../src/icons/catalog.rs")
         .lines()
         .filter_map(|line| line.trim().split_once(" => \""))
         .position(|(glyph, asset)| matches(glyph, asset.trim_end_matches([',', '"'])))

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Test owners serialize access to Dear ImGui's process-global current context.
+//! Serialize access to Dear ImGui's process-global current context (`GImGui`).
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::{Mutex, MutexGuard};
@@ -10,14 +10,14 @@ thread_local! {
     static LEASE: RefCell<Option<MutexGuard<'static, ()>>> = const { RefCell::new(None) };
 }
 
-/// Hold the test-only process-wide context lease, allowing nested checks on one thread.
-pub struct TestContextLease {
+/// Hold the process-wide context lease, allowing nested re-entry on one thread.
+pub(crate) struct ContextLease {
     _thread_bound: std::marker::PhantomData<Rc<()>>,
 }
 
-/// Acquire the test context lease before observing or creating the native context.
-/// Example: `let _lease = crate::test_context::acquire();`.
-pub fn acquire() -> TestContextLease {
+/// Acquire the context lease before observing or creating the native context.
+/// Example: `let _lease = crate::context_lease::acquire();`.
+pub(crate) fn acquire() -> ContextLease {
     DEPTH.with(|depth| {
         if depth.get() == 0 {
             let guard = CONTEXT_LOCK
@@ -27,12 +27,12 @@ pub fn acquire() -> TestContextLease {
         }
         depth.set(depth.get() + 1);
     });
-    TestContextLease {
+    ContextLease {
         _thread_bound: std::marker::PhantomData,
     }
 }
 
-impl Drop for TestContextLease {
+impl Drop for ContextLease {
     fn drop(&mut self) {
         DEPTH.with(|depth| {
             let remaining = depth.get() - 1;

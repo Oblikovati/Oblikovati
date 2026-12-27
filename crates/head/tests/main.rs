@@ -2,7 +2,9 @@
 #[cfg(target_os = "linux")]
 #[allow(dead_code)]
 #[path = "../../addin-host/tests/common/workflow_compiler/mod.rs"]
-mod compiler;
+mod workflow_compiler;
+#[cfg(target_os = "linux")]
+use workflow_compiler as compiler;
 
 #[cfg(target_os = "linux")]
 mod addin_startup;

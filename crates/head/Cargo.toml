@@ -18,11 +18,6 @@ unsafe_code = "deny"
 [lints.clippy]
 all = "warn"
 
-[features]
-test-support = [
-    "oblikovati-gui/test-support",
-]
-
 [dependencies]
 png = "=0.18.1"
 tempfile = "=3.27.0"
@@ -49,11 +44,6 @@ path = "src/main.rs"
 [[test]]
 name = "integration"
 path = "tests/main.rs"
-
-[dev-dependencies]
-oblikovati-gui = { path = "../gui", features = ["test-support"] }
-oblikovati-head = { path = ".", features = ["test-support"] }
-tempfile = "=3.27.0"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 accesskit_unix = "=0.24.2"

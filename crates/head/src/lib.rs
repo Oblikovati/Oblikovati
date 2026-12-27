@@ -19,7 +19,7 @@ pub mod web_host;
     test,
     any(target_os = "linux", target_os = "windows", target_os = "macos")
 ))]
-pub(crate) use oblikovati_gui::test_context_lease as test_context;
+pub(crate) mod test_context;
 
 pub use arguments::{HeadCommand, HeadOptions, HeadSummary, parse_arguments};
 #[cfg(any(unix, windows, target_arch = "wasm32"))]

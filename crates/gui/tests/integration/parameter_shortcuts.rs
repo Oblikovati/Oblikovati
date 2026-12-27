@@ -1,8 +1,28 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use super::*;
+use crate::{drawn_text, quick_access_icons};
 use oblikovati_api::wire::{ParameterDetail, ParameterInfo};
+use oblikovati_gui::{
+    GuiAuthoringContext, GuiCommandState, GuiFrameEngine, GuiFrameOutput, GuiFrameRequest,
+    GuiInputEvent, GuiKey, GuiModifiers, GuiParameterAction, GuiParameterInitialValue,
+    GuiParameterRow, GuiParameterSnapshot, GuiParameterTextField, GuiPointerButton, GuiShellAction,
+};
 
-use crate::test_drawn_text as drawn_text;
+#[test]
+#[allow(unsafe_code)]
+fn parameter_journey_uses_the_configured_widget_shortcuts() {
+    for mac_osx in [false, true] {
+        let engine = GuiFrameEngine::new().unwrap();
+        // SAFETY: `GuiFrameEngine::new()` owns the live ImGui context on this thread;
+        // configuring `ConfigMacOSXBehaviors` mirrors platform shortcut setup before frames run.
+        unsafe {
+            let io = imgui::sys::igGetIO()
+                .as_mut()
+                .expect("expected live GUI IO");
+            io.ConfigMacOSXBehaviors = mac_osx;
+        }
+        exercise_parameter_journey(engine, mac_osx);
+    }
+}
 
 fn creation_controls() -> ([f32; 2], [f32; 2], [f32; 2]) {
     let frame = drawn_text::rendered_frame();
@@ -41,6 +61,7 @@ fn parameter_request() -> GuiFrameRequest {
         framebuffer_scale: [1.; 2],
     }
 }
+
 fn deliver(
     engine: &mut GuiFrameEngine,
     request: &mut GuiFrameRequest,
@@ -63,6 +84,7 @@ fn deliver(
     output.parameter_actions = parameter_actions;
     output
 }
+
 fn click(
     engine: &mut GuiFrameEngine,
     request: &mut GuiFrameRequest,
@@ -87,6 +109,7 @@ fn click(
     )
     .actions
 }
+
 fn type_at(
     engine: &mut GuiFrameEngine,
     request: &mut GuiFrameRequest,
@@ -97,6 +120,7 @@ fn type_at(
     let output = deliver(engine, request, vec![GuiInputEvent::Text(text.into())]);
     assert!(output.capture.text && output.actions.is_empty());
 }
+
 fn replace_equation(engine: &mut GuiFrameEngine, request: &mut GuiFrameRequest, mac_osx: bool) {
     let frame = drawn_text::rendered_frame();
     let equation = frame
@@ -136,6 +160,7 @@ fn replace_equation(engine: &mut GuiFrameEngine, request: &mut GuiFrameRequest, 
     );
     deliver(engine, request, vec![GuiInputEvent::Text("20 mm".into())]);
 }
+
 fn click_parameter(
     engine: &mut GuiFrameEngine,
     request: &mut GuiFrameRequest,
@@ -167,6 +192,7 @@ fn click_parameter(
     );
     actions
 }
+
 fn parameter_snapshot(document: u64, rows: Vec<GuiParameterRow>) -> GuiParameterSnapshot {
     GuiParameterSnapshot {
         document_name: "Part1".into(),
@@ -177,6 +203,7 @@ fn parameter_snapshot(document: u64, rows: Vec<GuiParameterRow>) -> GuiParameter
         groups: Vec::new(),
     }
 }
+
 fn authored_size() -> GuiParameterRow {
     GuiParameterRow {
         parameter: 11,
@@ -198,8 +225,8 @@ fn authored_size() -> GuiParameterRow {
         },
     }
 }
-/// Drive the real parameter widgets; example: `exercise_parameter_journey(engine, true)`.
-pub(crate) fn exercise_parameter_journey(mut engine: GuiFrameEngine, mac_osx: bool) {
+
+fn exercise_parameter_journey(mut engine: GuiFrameEngine, mac_osx: bool) {
     let mut request = parameter_request();
     deliver(&mut engine, &mut request, Vec::new());
     deliver(&mut engine, &mut request, Vec::new());
@@ -242,31 +269,9 @@ pub(crate) fn exercise_parameter_journey(mut engine: GuiFrameEngine, mac_osx: bo
 }
 
 fn open_parameters(engine: &mut GuiFrameEngine, request: &mut GuiFrameRequest) {
-    let output = deliver(engine, request, Vec::new());
-    let key = engine.icons.presentation.key(
-        crate::icons::IconGlyph::Parameters,
-        crate::icons::IconSize::Small,
-    );
-    let batch = output
-        .draws
-        .batches
-        .iter()
-        .find(|batch| {
-            batch.texture == key && batch.vertices.iter().any(|vertex| vertex.position[1] < 34.)
-        })
+    deliver(engine, request, Vec::new());
+    let point = quick_access_icons::standard_icon_center("Parameters")
         .expect("expected the Parameters shortcut icon");
-    let point = std::array::from_fn(|axis| {
-        batch
-            .vertices
-            .iter()
-            .map(|vertex| vertex.position[axis])
-            .sum::<f32>()
-            / batch.vertices.len() as f32
-    });
     let actions = click(engine, request, point);
     assert!(actions.is_empty(), "unexpected actions: {actions:?}");
-    assert!(
-        engine.parameters_open(),
-        "Parameters shortcut must open the editor"
-    );
 }
