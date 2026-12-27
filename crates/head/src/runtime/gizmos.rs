@@ -93,22 +93,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn step_gizmo(&mut self, step: Step, pointer: DragContext, scale: &PixelScale) -> bool {
-        let size = |at| scale.at(at);
         let dragging = self.frame.gizmo_pointer.is_some();
         match step {
-            Step::Press => {
-                let taken = self.workspace.press_gizmo(&pointer, &size);
-                self.frame.gizmo_pointer = taken.then_some(pointer);
-                taken
-            }
-            Step::Move if dragging => {
-                let moved = self.workspace.drag_gizmo(&pointer, false);
-                // The add-in can remove its gizmo during the drag.
-                self.frame.gizmo_pointer = moved.then_some(pointer);
-                true
-            }
+            Step::Press => self.press_gizmo_at(pointer, scale),
+            Step::Move if dragging => self.drag_gizmo_to(pointer),
             Step::Move => {
-                self.workspace.hover_gizmo(&pointer, &size);
+                self.workspace.hover_gizmo(&pointer, &|at| scale.at(at));
                 false
             }
             Step::Release => {
@@ -117,6 +107,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 dragging
             }
         }
+    }
+
+    fn press_gizmo_at(&mut self, pointer: DragContext, scale: &PixelScale) -> bool {
+        let taken = self.workspace.press_gizmo(&pointer, &|at| scale.at(at));
+        self.frame.gizmo_pointer = taken.then_some(pointer);
+        taken
+    }
+
+    fn drag_gizmo_to(&mut self, pointer: DragContext) -> bool {
+        let moved = self.workspace.drag_gizmo(&pointer, false);
+        // The add-in can remove its gizmo during the drag.
+        self.frame.gizmo_pointer = moved.then_some(pointer);
+        true
     }
 
     /// The window can lose the release of the button, thus the drag ends at its last place.

@@ -99,6 +99,11 @@ fn ui_accessible_node(entry: &UiAccessibleNode) -> Node {
     if x1 > x0 && y1 > y0 {
         node.set_bounds(Rect::new(x0, y0, x1, y1));
     }
+    apply_node_state(&mut node, entry);
+    node
+}
+
+fn apply_node_state(node: &mut Node, entry: &UiAccessibleNode) {
     if !entry.enabled {
         node.set_disabled();
     }
@@ -111,5 +116,4 @@ fn ui_accessible_node(entry: &UiAccessibleNode) -> Node {
             node.set_selected(checked);
         }
     }
-    node
 }

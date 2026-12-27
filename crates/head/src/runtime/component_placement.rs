@@ -26,22 +26,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         template: &GuiComponentTemplate,
         folder: &str,
     ) -> Result<Option<PathBuf>, String> {
-        if folder.trim().is_empty() {
+        let folder = folder.trim();
+        if folder.is_empty() {
             return Ok(None);
         }
-        let extension = match template.kind {
-            GuiTemplateKind::Assembly => "oad",
-            _ => "opd",
+        let ext = if template.kind == GuiTemplateKind::Assembly {
+            "oad"
+        } else {
+            "opd"
         };
-        let file = Path::new(folder.trim()).join(format!("{name}.{extension}"));
-        if self
+        let file = Path::new(folder).join(format!("{name}.{ext}"));
+        let exists = self
             .workspace
             .has_file(&file)
-            .map_err(|cause| cause.to_string())?
-        {
-            let file = file.display();
+            .map_err(|cause| cause.to_string())?;
+        if exists {
             return Err(format!(
-                "{file}: expected a new file name, but this file exists"
+                "{}: expected a new file name, but this file exists",
+                file.display()
             ));
         }
         Ok(Some(file))

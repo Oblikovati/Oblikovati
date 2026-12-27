@@ -172,16 +172,31 @@ impl DrawingWindow {
 
     fn step(&mut self, state: &GuiCommandState, delta_seconds: f32) -> Result<WindowInput, String> {
         let events = self.take_events()?;
-        let mut input = WindowInput {
-            closed: events.contains(&ViewportEvent::CloseRequested),
-            ..WindowInput::default()
-        };
-        if input.closed || !self.view.is_presentable() {
-            return Ok(input);
+        let closed = events.contains(&ViewportEvent::CloseRequested);
+        if closed || !self.view.is_presentable() {
+            return Ok(WindowInput {
+                closed,
+                ..WindowInput::default()
+            });
         }
         if events.iter().any(damages_picture) {
             self.shown = None;
         }
+        let actions = self.render_drawing_frame(state, delta_seconds, &events)?;
+        let keys = events.into_iter().filter(is_key).collect();
+        Ok(WindowInput {
+            closed: false,
+            actions,
+            keys,
+        })
+    }
+
+    fn render_drawing_frame(
+        &mut self,
+        state: &GuiCommandState,
+        delta_seconds: f32,
+        events: &[ViewportEvent],
+    ) -> Result<Vec<GuiShellAction>, String> {
         let window = GuiDrawingWindowFrame {
             extent: self.view.drawable_extent()?,
             backing_scale: self.view.backing_scale(),
@@ -192,10 +207,8 @@ impl DrawingWindow {
         let semantics = window_semantics(&self.title, &frame.accessible_widgets);
         let active = state.document == Some(self.document);
         update_accessibility(&mut self.accessibility, &self.view, semantics, active)?;
-        input.actions = frame.actions;
-        input.keys = events.into_iter().filter(is_key).collect();
         self.present(frame.draws)?;
-        Ok(input)
+        Ok(frame.actions)
     }
 
     fn take_events(&mut self) -> Result<Vec<ViewportEvent>, String> {

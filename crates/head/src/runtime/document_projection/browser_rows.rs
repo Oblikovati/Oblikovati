@@ -229,21 +229,19 @@ fn level(
     placed
         .into_iter()
         .enumerate()
-        .map(|(ordinal, info)| {
+        .map(|(ordinal, mut info)| {
             let mut path = owner.clone();
             path.push((key.document.raw(), key.generation, ordinal));
-            occurrence(key, path, info)
+            let children = level(key, &path, info.children.take().unwrap_or_default());
+            occurrence(path, info, children)
         })
         .collect()
 }
 
-fn occurrence(
-    key: &ProjectionKey,
-    path: GuiOccurrencePath,
-    info: OccurrenceInfo,
-) -> GuiBrowserOccurrence {
-    let children = level(key, &path, info.children.unwrap_or_default());
-    GuiBrowserOccurrence {
+type Row = GuiBrowserOccurrence;
+
+fn occurrence(path: GuiOccurrencePath, info: OccurrenceInfo, children: Vec<Row>) -> Row {
+    Row {
         path,
         component: component_name(&info.name).to_owned(),
         name: info.name,

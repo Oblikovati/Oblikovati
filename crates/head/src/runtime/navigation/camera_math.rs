@@ -188,16 +188,8 @@ pub(super) fn oriented(camera: &CameraState, command: GuiOrientCommand) -> Camer
     let negated = |value: Vector| value.map(|part| -part);
     let (toward, up) = match command {
         GuiOrientCommand::Face(face) => face_view(face),
-        GuiOrientCommand::Corner { right: r, up: u } => {
-            let across = if r { right } else { negated(right) };
-            let over = if u { up } else { negated(up) };
-            let sum = std::array::from_fn(|axis| toward[axis] + across[axis] + over[axis]);
-            (unit(sum).unwrap_or(toward), up)
-        }
-        GuiOrientCommand::Bevel(normal) => {
-            let direction = unit(normal.map(|axis| f64::from(axis.signum())));
-            (direction.unwrap_or(toward), [0.0, 1.0, 0.0])
-        }
+        GuiOrientCommand::Corner { right: r, up: u } => corner_view(&frame, r, u),
+        GuiOrientCommand::Bevel(normal) => bevel_view(toward, normal),
         GuiOrientCommand::Step(GuiViewStep::Right) => (right, up),
         GuiOrientCommand::Step(GuiViewStep::Left) => (negated(right), up),
         GuiOrientCommand::Step(GuiViewStep::Up) => (up, negated(toward)),
@@ -206,6 +198,22 @@ pub(super) fn oriented(camera: &CameraState, command: GuiOrientCommand) -> Camer
         GuiOrientCommand::Roll { clockwise: false } => (toward, right),
     };
     looking(camera, &frame, toward, up)
+}
+
+fn corner_view(frame: &ViewFrame, right: bool, up: bool) -> (Vector, Vector) {
+    let across = if right {
+        frame.right
+    } else {
+        frame.right.map(|v| -v)
+    };
+    let over = if up { frame.up } else { frame.up.map(|v| -v) };
+    let sum = std::array::from_fn(|axis| frame.toward[axis] + across[axis] + over[axis]);
+    (unit(sum).unwrap_or(frame.toward), frame.up)
+}
+
+fn bevel_view(toward: Vector, normal: [i8; 3]) -> (Vector, Vector) {
+    let direction = unit(normal.map(|axis| f64::from(axis.signum())));
+    (direction.unwrap_or(toward), [0.0, 1.0, 0.0])
 }
 
 /// Top and Bottom keep Front on the side nearest to the viewer.
@@ -231,31 +239,48 @@ pub(super) fn framed(
     let [low, high] = projected_bounds(&frame, points)?;
     let [left, top, right, bottom] = area.map(f64::from);
     let [width, height] = [right - left, bottom - top];
-    let size = [high[0] - low[0], high[1] - low[1]];
-    let pixel = (size[0] / width.max(1.0)).max(size[1] / height.max(1.0)) / fill;
-    let depth = high[2] - low[2];
+    let pixel =
+        ((high[0] - low[0]) / width.max(1.0)).max((high[1] - low[1]) / height.max(1.0)) / fill;
     let factor = (pixel / units_per_pixel(camera, extent)).max(MIN_DIRECTION_LENGTH);
-    let centre = [0, 1, 2].map(|axis| (low[axis] + high[axis]) / 2.0);
-    let target = std::array::from_fn(|axis| {
-        frame.right[axis] * centre[0] + frame.up[axis] * centre[1] + frame.toward[axis] * centre[2]
-    });
+    let target = framed_target(&frame, low, high);
     // A single point has no size: keep the scale and only centre it.
     let distance = if pixel > 0.0 {
         frame.distance * factor
     } else {
-        frame.distance.max(depth)
+        frame.distance.max(high[2] - low[2])
     };
     let centred = CameraState {
         eye: along(target, frame.toward, distance),
         target,
         ..camera.clone()
     };
+    Some(recenter_in_area(
+        &centred,
+        &frame,
+        [left, top, width, height],
+        extent,
+    ))
+}
+
+fn framed_target(frame: &ViewFrame, low: Vector, high: Vector) -> Vector {
+    let centre = [0, 1, 2].map(|axis| (low[axis] + high[axis]) / 2.0);
+    std::array::from_fn(|axis| {
+        frame.right[axis] * centre[0] + frame.up[axis] * centre[1] + frame.toward[axis] * centre[2]
+    })
+}
+
+fn recenter_in_area(
+    centred: &CameraState,
+    frame: &ViewFrame,
+    [left, top, width, height]: [f64; 4],
+    extent: [u32; 2],
+) -> CameraState {
     let middle = [
         left + width / 2.0 - f64::from(extent[0]) / 2.0,
         top + height / 2.0 - f64::from(extent[1]) / 2.0,
     ];
-    let shift = frame.pixels_to_model(middle, units_per_pixel(&centred, extent));
-    Some(translated(&centred, shift.map(|part| -part)))
+    let shift = frame.pixels_to_model(middle, units_per_pixel(centred, extent));
+    translated(centred, shift.map(|part| -part))
 }
 
 /// Bounds of the points along right, up, and toward; `None` without a finite point.

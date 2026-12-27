@@ -23,18 +23,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let made: ImportResponse = serde_json::from_slice(&reply)
             .map_err(|cause| format!("{METHOD_DOCUMENTS_IMPORT} reply: {cause}"))?;
         self.sync_display_after_panel("Import")?;
-        let warnings = made.warnings.unwrap_or_default();
-        let notes: String = warnings.iter().map(|note| format!("; {note}")).collect();
-        let bodies = if made.body_count == 1 {
-            "body"
-        } else {
-            "bodies"
-        };
-        Ok(format!(
-            "Imported {} {bodies} from {path}{notes}",
-            made.body_count
-        ))
+        Ok(import_summary(path, &made))
     }
+}
+
+fn import_summary(path: &str, made: &ImportResponse) -> String {
+    let warnings = made.warnings.as_deref().unwrap_or_default();
+    let notes: String = warnings.iter().map(|note| format!("; {note}")).collect();
+    let bodies = if made.body_count == 1 {
+        "body"
+    } else {
+        "bodies"
+    };
+    format!("Imported {} {bodies} from {path}{notes}", made.body_count)
 }
 
 fn format_of(path: &str) -> Result<&'static str, String> {
