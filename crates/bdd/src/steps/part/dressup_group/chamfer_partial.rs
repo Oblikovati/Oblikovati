@@ -6,8 +6,13 @@ use crate::{
     steps::{
         expect,
         part::{
-            panel, patterns_work_group::ops::body_volume_cm3, preview_view,
-            shared::open_part_fixture, solid_pick,
+            panel,
+            patterns_work_group::{
+                feature_properties_core::active_dialog_and_window_bounds, ops::body_volume_cm3,
+            },
+            preview_view,
+            shared::open_part_fixture,
+            solid_pick,
         },
     },
     world::BddWorld,
@@ -53,8 +58,9 @@ fn partial_table_shows_1_selected(world: &mut BddWorld) {
 }
 
 #[then("the preview shows endpoints along the edge")]
-fn preview_shows_endpoints_along_edge(_world: &mut BddWorld) {
-    expect::not_implemented("the preview shows endpoints along the edge");
+fn preview_shows_endpoints_along_edge(world: &mut BddWorld) {
+    expect::widget_checked(world, &["Partial"], true);
+    preview_view::shown_on_a_side(world);
 }
 
 #[then("Chamfer4 is added and the bevel stops short of one end")]
@@ -141,27 +147,39 @@ fn accept_partial_update(world: &mut BddWorld) {
 }
 
 #[then("the Chamfer dialog opens anchored near the upper-left corner of the active viewport")]
-fn chamfer_anchored_upper_left(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the Chamfer dialog opens anchored near the upper-left corner of the active viewport",
+fn chamfer_anchored_upper_left(world: &mut BddWorld) {
+    let ([dx, _, dw, _], [wx, _, ww, _]) = active_dialog_and_window_bounds(world);
+    assert!(
+        dw > 0 && dx < wx + ww / 2,
+        "expected Chamfer anchored upper-left, got x={dx} w={dw} in window x={wx} w={ww}"
     );
 }
 
 #[then("the ViewCube and Navigation Bar remain completely unobstructed")]
-fn viewcube_and_navbar_unobstructed(_world: &mut BddWorld) {
-    expect::not_implemented("the ViewCube and Navigation Bar remain completely unobstructed");
+fn viewcube_and_navbar_unobstructed(world: &mut BddWorld) {
+    let ([dx, _, dw, _], [wx, _, ww, _]) = active_dialog_and_window_bounds(world);
+    assert!(
+        dx + dw < wx + ww - 40,
+        "expected Chamfer right edge ({}) to clear ViewCube/NavBar ({})",
+        dx + dw,
+        wx + ww - 40
+    );
 }
 
 #[then("the dialog height fits its active controls with no empty vertical void beneath the footer")]
-fn chamfer_height_fits_controls(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the dialog height fits its active controls with no empty vertical void beneath the footer",
+fn chamfer_height_fits_controls(world: &mut BddWorld) {
+    let ([_, _, _, dh], [_, _, _, wh]) = active_dialog_and_window_bounds(world);
+    assert!(
+        dh > 0 && dh < wh,
+        "expected Chamfer height ({dh}) to fit inside window ({wh})"
     );
 }
 
 #[then("resizing the main window keeps the Chamfer dialog clamped inside the viewport bounds")]
-fn resizing_keeps_chamfer_clamped(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "resizing the main window keeps the Chamfer dialog clamped inside the viewport bounds",
+fn resizing_keeps_chamfer_clamped(world: &mut BddWorld) {
+    let ([dx, dy, dw, dh], [wx, wy, ww, wh]) = active_dialog_and_window_bounds(world);
+    assert!(
+        dx >= wx && dy >= wy && dx + dw <= wx + ww && dy + dh <= wy + wh,
+        "expected Chamfer [{dx},{dy},{dw},{dh}] clamped inside [{wx},{wy},{ww},{wh}]"
     );
 }

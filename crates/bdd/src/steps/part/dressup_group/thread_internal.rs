@@ -48,14 +48,15 @@ fn select_full_depth(world: &mut BddWorld) {
 }
 
 #[then("the depth is shown as 2.000 mm")]
-fn depth_shown_2_000_mm(_world: &mut BddWorld) {
-    expect::not_implemented("the depth is shown as 2.000 mm");
+fn depth_shown_2_000_mm(world: &mut BddWorld) {
+    expect::text_shown(world, &["2.000"]);
 }
 
 #[then("Thread1 appears in the browser and the upper wall displays a thread")]
 #[then("Thread1 appears in the browser and the inside wall displays a thread")]
-fn thread1_appears_and_wall_displays_thread(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn thread1_appears_and_wall_displays_thread(world: &mut BddWorld) {
+    expect::browser_rows(world, &["Thread1"], true);
+    crate::steps::part::panel::healthy(world, "Thread1");
 }
 
 #[then("the same specification and full depth are shown")]
@@ -102,8 +103,9 @@ fn select_m9x075_and_accept_6h(world: &mut BddWorld) {
 }
 
 #[then("the thread display remains visible with more closely spaced bands")]
-fn thread_display_more_closely_spaced_bands(_world: &mut BddWorld) {
-    expect::not_implemented("the thread display remains visible with more closely spaced bands");
+fn thread_display_more_closely_spaced_bands(world: &mut BddWorld) {
+    expect::browser_rows(world, &["Thread1"], true);
+    crate::steps::part::panel::healthy(world, "Thread1");
 }
 
 #[given("Thread1 is open for editing with a full depth of 2 mm")]

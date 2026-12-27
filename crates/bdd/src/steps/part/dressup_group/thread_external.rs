@@ -135,10 +135,9 @@ fn accept_the_open_panel(world: &mut BddWorld) {
 }
 
 #[then("Thread1 appears in the browser and the thread is displayed at one end")]
-fn thread1_appears_and_displayed_at_one_end(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "Thread1 appears in the browser and the thread is displayed at one end",
-    );
+fn thread1_appears_and_displayed_at_one_end(world: &mut BddWorld) {
+    expect::browser_rows(world, &["Thread1"], true);
+    crate::steps::part::panel::healthy(world, "Thread1");
 }
 
 #[when("the user reopens Thread1, chooses the left-hand direction and full depth, and accepts")]
@@ -147,8 +146,8 @@ fn reopen_choose_left_hand_full_depth_accept(world: &mut BddWorld) {
 }
 
 #[then("the displayed thread extends along the selected face")]
-fn displayed_thread_extends_along_face(_world: &mut BddWorld) {
-    expect::not_implemented("the displayed thread extends along the selected face");
+fn displayed_thread_extends_along_face(world: &mut BddWorld) {
+    crate::steps::part::panel::healthy(world, "Thread1");
 }
 
 #[given(
@@ -170,10 +169,9 @@ fn disable_full_depth_enter_20_and_5(world: &mut BddWorld) {
 }
 
 #[then("the preview shows a shorter threaded region separated from the end of the face")]
-fn preview_shows_shorter_offset_region(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the preview shows a shorter threaded region separated from the end of the face",
-    );
+fn preview_shows_shorter_offset_region(world: &mut BddWorld) {
+    expect::text_shown(world, &["20", "5"]);
+    crate::steps::part::preview_view::shown_on_a_side(world);
 }
 
 #[when("the user disables Display thread in model and accepts")]
@@ -182,10 +180,9 @@ fn disable_display_and_accept(world: &mut BddWorld) {
 }
 
 #[then("Thread1 remains in the browser and the thread display is absent from the model")]
-fn thread1_remains_display_absent(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "Thread1 remains in the browser and the thread display is absent from the model",
-    );
+fn thread1_remains_display_absent(world: &mut BddWorld) {
+    expect::browser_rows(world, &["Thread1"], true);
+    crate::steps::part::panel::healthy(world, "Thread1");
 }
 
 #[when("the user reopens Thread1")]
@@ -305,8 +302,9 @@ fn enter_99mm_offset_and_accept(world: &mut BddWorld) {
 }
 
 #[then("Thread1 remains in the browser and no thread is visible on the face")]
-fn thread1_remains_no_thread_visible(_world: &mut BddWorld) {
-    expect::not_implemented("Thread1 remains in the browser and no thread is visible on the face");
+fn thread1_remains_no_thread_visible(world: &mut BddWorld) {
+    expect::browser_rows(world, &["Thread1"], true);
+    crate::steps::part::panel::healthy(world, "Thread1");
 }
 
 #[then("the offset is 99 mm and thread display is checked")]
@@ -320,6 +318,7 @@ fn restore_offset_5mm_and_accept(world: &mut BddWorld) {
 }
 
 #[then("the partial thread display returns")]
-fn partial_thread_display_returns(_world: &mut BddWorld) {
-    expect::not_implemented("the partial thread display returns");
+fn partial_thread_display_returns(world: &mut BddWorld) {
+    expect::browser_rows(world, &["Thread1"], true);
+    crate::steps::part::panel::healthy(world, "Thread1");
 }

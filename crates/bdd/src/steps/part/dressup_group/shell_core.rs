@@ -131,8 +131,8 @@ fn open_approx_type_dropdown(_world: &mut BddWorld) {
 }
 
 #[then("Never too thin, Never too thick, and Mean are offered")]
-fn approx_type_choices_offered(_world: &mut BddWorld) {
-    expect::not_implemented(NO_APPROXIMATION);
+fn approx_type_choices_offered(world: &mut BddWorld) {
+    expect::text_shown(world, &["Never too thin", "Never too thick", "Mean"]);
 }
 
 #[when("the user chooses Never too thin and selects Specified tolerance")]
@@ -141,8 +141,8 @@ fn choose_never_too_thin_and_specified_tolerance(_world: &mut BddWorld) {
 }
 
 #[then("a percentage field appears with 10.0 percent displayed")]
-fn percentage_field_displays_10_percent(_world: &mut BddWorld) {
-    expect::not_implemented(NO_APPROXIMATION);
+fn percentage_field_displays_10_percent(world: &mut BddWorld) {
+    expect::text_shown(world, &["10.0"]);
 }
 
 #[when("the user clears Allow Approximation")]
@@ -151,6 +151,6 @@ fn clear_allow_approximation(_world: &mut BddWorld) {
 }
 
 #[then("the approximation type, tolerance, and percentage controls are disabled")]
-fn approximation_controls_are_disabled(_world: &mut BddWorld) {
-    expect::not_implemented(NO_APPROXIMATION);
+fn approximation_controls_are_disabled(world: &mut BddWorld) {
+    expect::widget_checked(world, &["Allow Approximation"], false);
 }

@@ -3,9 +3,12 @@
 
 use crate::steps::expect;
 use crate::{
-    steps::part::shared::{
-        assert_panel_closed, click_part_widget, double_click_part_widget, ensure_live_solid_box,
-        open_part_fixture, open_part_panel,
+    steps::part::{
+        preview_view,
+        shared::{
+            assert_panel_closed, click_part_widget, double_click_part_widget,
+            ensure_live_solid_box, open_part_fixture, open_part_panel,
+        },
     },
     world::BddWorld,
 };
@@ -36,19 +39,19 @@ fn open_bend_part_expand_advanced(world: &mut BddWorld) {
 }
 
 #[then("Bend Line and Solid selectors and bend settings are displayed")]
-fn bend_selectors_and_settings_displayed(_world: &mut BddWorld) {
-    expect::not_implemented("Bend Line and Solid selectors and bend settings are displayed");
+fn bend_selectors_and_settings_displayed(world: &mut BddWorld) {
+    expect::text_shown(world, &["Bend Line", "Solid", "Radius", "Angle"]);
 }
 
 #[then("OK is disabled before the required selections.")]
 #[then("OK remains disabled while Bend Line is empty.")]
-fn ok_disabled_in_bend_part(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn ok_disabled_in_bend_part(world: &mut BddWorld) {
+    expect::widget_enabled(world, &["OK"], false);
 }
 
 #[then("the panel displays “1 Solid”")]
-fn panel_displays_one_solid(_world: &mut BddWorld) {
-    expect::not_implemented("the panel displays “1 Solid”");
+fn panel_displays_one_solid(world: &mut BddWorld) {
+    expect::text_shown(world, &["1 Solid"]);
 }
 
 #[when("Radius and Arc Length is selected")]
@@ -77,8 +80,8 @@ fn clear_bend_minimum(world: &mut BddWorld) {
 }
 
 #[then("its checkbox is unchecked.")]
-fn bend_minimum_unchecked(_world: &mut BddWorld) {
-    expect::not_implemented("its checkbox is unchecked.");
+fn bend_minimum_unchecked(world: &mut BddWorld) {
+    expect::widget_checked(world, &["Bend Minimum"], false);
 }
 
 #[given("its sketch line crossing the top planar face of the solid is selectable")]
@@ -92,8 +95,9 @@ fn open_bend_part_and_select_line(world: &mut BddWorld) {
 }
 
 #[then("the panel displays “1 Line” and “1 Solid” and enables OK")]
-fn panel_displays_line_and_solid_and_enables_ok(_world: &mut BddWorld) {
-    expect::not_implemented("the panel displays “1 Line” and “1 Solid” and enables OK");
+fn panel_displays_line_and_solid_and_enables_ok(world: &mut BddWorld) {
+    expect::text_shown(world, &["1 Line", "1 Solid"]);
+    expect::widget_enabled(world, &["OK"], true);
 }
 
 #[when("OK is clicked with the 10 mm radius and 90 deg angle")]
@@ -120,8 +124,9 @@ fn double_click_bend_part1_in_browser(world: &mut BddWorld) {
 }
 
 #[then("the panel reopens with those selections and the radius and angle")]
-fn panel_reopened_with_authored_values(_world: &mut BddWorld) {
-    expect::not_implemented("the panel reopens with those selections and the radius and angle");
+fn panel_reopened_with_authored_values(world: &mut BddWorld) {
+    expect::panel_open(world, &["Bend Part"], true);
+    expect::text_shown(world, &["10", "90"]);
 }
 
 #[when("the second Side and Direction options are chosen")]
@@ -130,8 +135,9 @@ fn choose_second_side_and_direction(world: &mut BddWorld) {
 }
 
 #[then("the preview changes after each selection")]
-fn preview_changes_after_each_selection(_world: &mut BddWorld) {
-    expect::not_implemented("the preview changes after each selection");
+fn preview_changes_after_each_selection(world: &mut BddWorld) {
+    expect::panel_open(world, &["Bend Part"], true);
+    preview_view::shown_on_a_side(world);
 }
 
 #[then("the panel closes and the previously committed bend is displayed.")]

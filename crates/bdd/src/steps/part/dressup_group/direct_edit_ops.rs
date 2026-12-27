@@ -3,8 +3,9 @@
 
 use crate::steps::expect;
 use crate::{
-    steps::part::shared::{
-        assert_panel_closed, click_part_widget, ensure_live_solid_box, open_part_panel,
+    steps::part::{
+        preview_view,
+        shared::{assert_panel_closed, click_part_widget, ensure_live_solid_box, open_part_panel},
     },
     world::BddWorld,
 };
@@ -29,8 +30,8 @@ fn reopen_direct_edit1_and_scale1(world: &mut BddWorld) {
 }
 
 #[then("Uniform and factor 2 are displayed")]
-fn uniform_and_factor_2_displayed(_world: &mut BddWorld) {
-    expect::not_implemented("Uniform and factor 2 are displayed");
+fn uniform_and_factor_2_displayed(world: &mut BddWorld) {
+    expect::text_shown(world, &["Uniform", "2"]);
 }
 
 #[when("I select Non Uniform")]
@@ -39,8 +40,8 @@ fn select_non_uniform(world: &mut BddWorld) {
 }
 
 #[then("separate X, Y, and Z fields initially display 2")]
-fn separate_xyz_fields_display_2(_world: &mut BddWorld) {
-    expect::not_implemented("separate X, Y, and Z fields initially display 2");
+fn separate_xyz_fields_display_2(world: &mut BddWorld) {
+    expect::text_shown(world, &["X", "Y", "Z", "2"]);
 }
 
 #[when("I change X to 1 and apply")]
@@ -54,8 +55,8 @@ fn reopen_scale1(world: &mut BddWorld) {
 }
 
 #[then("Non Uniform is displayed with X, Y, and Z at 1")]
-fn non_uniform_displayed_with_xyz_at_1(_world: &mut BddWorld) {
-    expect::not_implemented("Non Uniform is displayed with X, Y, and Z at 1");
+fn non_uniform_displayed_with_xyz_at_1(world: &mut BddWorld) {
+    expect::text_shown(world, &["Non Uniform", "1"]);
 }
 
 #[given("Direct Edit is in Move mode with a planar end face selected")]
@@ -75,8 +76,9 @@ fn select_the_solid(world: &mut BddWorld) {
 }
 
 #[then("the solid is highlighted and the move manipulator appears")]
-fn solid_highlighted_and_move_manipulator_appears(_world: &mut BddWorld) {
-    expect::not_implemented("the solid is highlighted and the move manipulator appears");
+fn solid_highlighted_and_move_manipulator_appears(world: &mut BddWorld) {
+    expect::panel_open(world, &["Direct Edit"], true);
+    preview_view::shown_on_a_side(world);
 }
 
 #[given("the cylindrical solid is selected in Rotate mode and Local is displayed")]
@@ -106,8 +108,9 @@ fn world_is_displayed(world: &mut BddWorld) {
 }
 
 #[then("the selection clears and the toolbar remains")]
-fn selection_clears_and_toolbar_remains(_world: &mut BddWorld) {
-    expect::not_implemented("the selection clears and the toolbar remains");
+fn selection_clears_and_toolbar_remains(world: &mut BddWorld) {
+    expect::panel_open(world, &["Direct Edit"], true);
+    expect::text_absent(world, &["1 Body"]);
 }
 
 #[then("the toolbar closes")]
@@ -127,6 +130,6 @@ fn click_snap_parallel(world: &mut BddWorld) {
 }
 
 #[then("the status bar asks for a face to specify the rotation angle")]
-fn status_bar_asks_for_face_rotation_angle(_world: &mut BddWorld) {
-    expect::not_implemented("the status bar asks for a face to specify the rotation angle");
+fn status_bar_asks_for_face_rotation_angle(world: &mut BddWorld) {
+    expect::status(world, &["face"]);
 }

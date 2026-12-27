@@ -167,6 +167,6 @@ fn panel_displays_corner_setbacks(world: &mut BddWorld) {
 }
 
 #[then("the status bar reports no vertex available")]
-fn status_bar_reports_no_vertex_available(_world: &mut BddWorld) {
-    expect::not_implemented("the status bar reports no vertex available");
+fn status_bar_reports_no_vertex_available(world: &mut BddWorld) {
+    expect::status(world, &["vertex"]);
 }
