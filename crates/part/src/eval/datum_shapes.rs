@@ -79,17 +79,16 @@ impl EvaluatedPart {
         shapes
     }
 
-    /// The box around the vertices of the shown bodies.
+    /// Axis-aligned box around the shown bodies via O(N) kernel bounding-box accumulation (#4410).
     fn model_corners(&self, part: &PartDocument) -> Option<[[f64; 3]; 2]> {
-        // Without the vertices of a sick body the axes get their default length.
-        let mut points = self.vertices(part).ok()?.into_iter();
-        let first = points.next()?;
-        Some(points.fold([first, first], |[low, high], point| {
-            [
-                std::array::from_fn(|i| low[i].min(point[i])),
-                std::array::from_fn(|i| high[i].max(point[i])),
-            ]
-        }))
+        let (scope, guid) = (self.scope(), self.document_guid());
+        let shapes: Vec<_> = self
+            .evaluation()
+            .ordered_bodies()
+            .filter(|body| self.is_shown(part, body))
+            .filter_map(|body| body.native_shape(scope, guid).ok())
+            .collect();
+        crate::kernel::overlap::shapes_bounds(&shapes)
     }
 }
 

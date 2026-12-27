@@ -226,6 +226,12 @@ fn edge_midpoint(shape: &Shape) -> Result<[f64; 3], EvaluationFailure> {
     Ok(point)
 }
 pub(super) fn representative(shape: &Shape, entity: &str) -> Result<[f64; 3], EvaluationFailure> {
+    if let Ok(vertex) = martensite_tkbrep::topods::vertex(shape) {
+        let point = martensite_tkbrep::brep::BRepTool::pnt(&vertex).map_err(|cause| {
+            Phase::Measurement.native(Entity::Body, format!("extrusion {entity:?} vertex"), cause)
+        })?;
+        return check_finite_representative([point.x(), point.y(), point.z()], entity);
+    }
     let mut bounds = BoundingBox3::default();
     BRepBndLib::add_optimal(shape, &mut bounds, false, false).map_err(|cause| {
         Phase::Measurement.native(
@@ -238,7 +244,13 @@ pub(super) fn representative(shape: &Shape, entity: &str) -> Result<[f64; 3], Ev
         Some(center) => [center.x(), center.y(), center.z()],
         None => degenerate_vertex_point(shape, entity)?,
     };
-    let point = center;
+    check_finite_representative(center, entity)
+}
+
+fn check_finite_representative(
+    point: [f64; 3],
+    entity: &str,
+) -> Result<[f64; 3], EvaluationFailure> {
     if point.iter().any(|value| !value.is_finite()) {
         return Err(Phase::Measurement.refused(
             Kind::InvalidResult,

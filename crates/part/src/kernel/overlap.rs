@@ -120,3 +120,23 @@ pub(crate) fn bounds(shape: &Shape) -> Result<BoundingBox3, String> {
     BRepBndLib::add(shape, &mut bounds, false).map_err(|cause| format!("body bounds: {cause}"))?;
     Ok(bounds)
 }
+
+/// Axis-aligned `[min, max]` corners enclosing `shapes` in O(N) via `BRepBndLib::add` (#4410).
+/// Returns `None` when no shape contributes finite bounds.
+pub(crate) fn shapes_bounds(shapes: &[&Shape]) -> Option<[[f64; 3]; 2]> {
+    let mut box3 = BoundingBox3::default();
+    let mut any = false;
+    for shape in shapes {
+        if BRepBndLib::add(shape, &mut box3, false).is_ok() {
+            any = true;
+        }
+    }
+    if !any {
+        return None;
+    }
+    let limits = box3.get().ok()?;
+    limits.iter().all(|v| v.is_finite()).then_some([
+        [limits[0], limits[1], limits[2]],
+        [limits[3], limits[4], limits[5]],
+    ])
+}
