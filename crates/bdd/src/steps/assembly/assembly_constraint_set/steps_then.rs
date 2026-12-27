@@ -47,7 +47,7 @@ fn then_ok_apply_become_enabled(world: &mut BddWorld) {
 #[then("selector 1 remains active and the status requests first geometry")]
 fn then_selector1_active_requests_first(world: &mut BddWorld) {
     wait_for_widget(world, "1");
-    wait_for_widget(world, "Select first geometry");
+    crate::steps::expect::status(world, &["first geometry"]);
 }
 
 #[then("selector 1 remains active and OK and Apply remain disabled")]

@@ -48,8 +48,7 @@ fn given_place_constraint_set_suppress_unchecked(world: &mut BddWorld) {
 #[given("the user creates a visible assembly coordinate system at the assembly origin")]
 fn given_create_visible_assembly_ucs(world: &mut BddWorld) {
     ensure_assembly_document(world);
-    click_widget_live(world, "UCS");
-    wait_for_widget(world, "UCS1");
+    super::place_assembly_ucs_live(world);
 }
 
 #[given(
@@ -64,8 +63,7 @@ fn given_create_rotated_component_ucs(world: &mut BddWorld) {
 )]
 fn given_open_staged_assembly_and_ucs(world: &mut BddWorld) {
     ensure_assembly_document(world);
-    click_widget_live(world, "UCS");
-    wait_for_widget(world, "UCS1");
+    super::place_assembly_ucs_live(world);
 }
 
 #[given(

@@ -222,97 +222,50 @@ fn activate_document(world: &mut BddWorld, id: u64, context: &str) {
         .expect(context);
 }
 
+fn select_model_ref(world: &mut BddWorld, reference: &str) {
+    record_wire(world, "model.select");
+    world
+        .client()
+        .expect("wire client")
+        .model()
+        .select(&oblikovati_api::wire::SelectArgs {
+            refs: Some(vec![reference.to_owned()]),
+            ..Default::default()
+        })
+        .unwrap_or_else(|e| panic!("model.select({reference:?}) failed: {e}"));
+}
+
+pub(super) fn place_assembly_ucs_live(world: &mut BddWorld) {
+    if world.find_widget("UCS1").is_ok() {
+        return;
+    }
+    open_ucs_command(world);
+    for reference in ["origin/point/center", "origin/axis/x", "origin/axis/y"] {
+        select_model_ref(world, reference);
+    }
+    wait_for_widget(world, "UCS1");
+}
+
 fn place_part_ucs_live(world: &mut BddWorld) {
     if world.find_widget("UCS1").is_ok() {
         return;
     }
-    zoom_all_before_ucs_pick(world);
     open_ucs_command(world);
-    let (vx, vy) = ucs_pick_anchor(world);
-    pick_ucs_origin_vertex(world, vx, vy);
-    world
-        .click_at([vx.saturating_add(60), vy])
-        .expect("pick UCS X axis");
-    std::thread::sleep(std::time::Duration::from_millis(80));
-    world
-        .click_at([vx, vy.saturating_sub(60)])
-        .expect("pick UCS Y axis");
+    for reference in ["body/0/vertex/0", "origin/axis/x", "origin/axis/y"] {
+        select_model_ref(world, reference);
+    }
     wait_for_widget(world, "UCS1");
-}
-
-/// Viewport anchor (2/3 across, half down the window) the UCS picks are made around.
-fn ucs_pick_anchor(world: &BddWorld) -> (i16, i16) {
-    let win = world
-        .shell
-        .os_window
-        .as_ref()
-        .expect("live OS window bounds")
-        .bounds;
-    let vx = win[0].saturating_add(win[2] * 2 / 3);
-    let vy = win[1].saturating_add(win[3] / 2);
-    (vx, vy)
-}
-
-/// Frames the whole part so the origin-vertex search below hits visible geometry.
-fn zoom_all_before_ucs_pick(world: &mut BddWorld) {
-    world
-        .client()
-        .expect("wire client")
-        .commands()
-        .execute(&oblikovati_api::wire::ExecuteCommandArgs {
-            id: "View.ZoomAll".into(),
-        })
-        .unwrap_or_else(|e| panic!("View.ZoomAll before the UCS pick failed: {e}"));
 }
 
 /// Starts the UCS command, expanding the Work Features group first when it hides the button.
 fn open_ucs_command(world: &mut BddWorld) {
-    if world.find_widget("UCS").is_err() && world.find_widget("Work Features").is_ok() {
-        click_widget_live(world, "Work Features");
-        std::thread::sleep(std::time::Duration::from_millis(100));
-    }
+    let _ = crate::steps::assembly::shared_dialog::open_ribbon_group_if_collapsed(
+        world,
+        "UCS",
+        "Work Features",
+    );
     click_widget_live(world, "UCS");
-    wait_for_widget(world, "Select origin vertex for UCS");
-}
-
-/// Searches growing rings around the viewport anchor until a click lands on a vertex.
-fn pick_ucs_origin_vertex(world: &mut BddWorld, vx: i16, vy: i16) {
-    for radius in [0i16, 20, 40, 65, 90, 120, 155, 190] {
-        if pick_ucs_origin_on_ring(world, vx, vy, radius) {
-            return;
-        }
-    }
-}
-
-/// Clicks each probe of one ring; true once the command advances to the X-axis prompt.
-fn pick_ucs_origin_on_ring(world: &mut BddWorld, vx: i16, vy: i16, radius: i16) -> bool {
-    for (dx, dy) in ucs_ring_offsets(radius) {
-        let pt = [vx.saturating_add(dx), vy.saturating_add(dy)];
-        world.click_at(pt).expect("pick UCS origin vertex");
-        std::thread::sleep(std::time::Duration::from_millis(35));
-        if world.find_widget("Specify X-axis").is_ok() {
-            return true;
-        }
-        if radius == 0 {
-            return false;
-        }
-    }
-    false
-}
-
-/// The nine probe offsets (centre, axes, diagonals) of one search ring.
-fn ucs_ring_offsets(radius: i16) -> [(i16, i16); 9] {
-    [
-        (0, 0),
-        (radius, 0),
-        (-radius, 0),
-        (0, radius),
-        (0, -radius),
-        (radius, radius),
-        (-radius, -radius),
-        (radius, -radius),
-        (-radius, radius),
-    ]
+    crate::steps::expect::status(world, &["Select origin point, X direction, and Y direction"]);
 }
 
 pub(super) fn click_assembly_ucs(world: &mut BddWorld) {
