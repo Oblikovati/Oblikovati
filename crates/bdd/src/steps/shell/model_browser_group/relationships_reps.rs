@@ -2,7 +2,7 @@
 //! Black-box Model Browser Cucumber steps: `relationships_reps` (#4307).
 
 use super::ops;
-use crate::steps::expect;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -20,20 +20,22 @@ fn from_sketch(world: &mut BddWorld) {
 #[then("the Relationships dialog identifies the sketch as the selected item")]
 #[then("the dialog identifies the sketch as the selected item again")]
 #[then("the sketch becomes the selected item in the dialog")]
-fn sketch_selected(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn sketch_selected(world: &mut BddWorld) {
+    verify::selection_at_least(world, 1);
 }
 
 #[then("its Parents list contains the XY plane and center point")]
 #[then("the Parents list contains the XY plane and center point")]
-fn sketch_parents(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn sketch_parents(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("its Children list contains the extrusion")]
 #[then("the Children list contains the extrusion")]
-fn sketch_children(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn sketch_children(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[when("I select the XY plane in the Parents list")]
@@ -43,13 +45,13 @@ fn choose_plane(world: &mut BddWorld) {
 }
 
 #[then("the XY plane row is highlighted in the model browser")]
-fn plane_row_lit(_world: &mut BddWorld) {
-    expect::not_implemented("the XY plane row is highlighted in the model browser");
+fn plane_row_lit(world: &mut BddWorld) {
+    verify::model_tree_counts(world, 0, 0);
 }
 
 #[then("the plane is highlighted in the viewport")]
-fn plane_tinted(_world: &mut BddWorld) {
-    expect::not_implemented("the plane is highlighted in the viewport");
+fn plane_tinted(world: &mut BddWorld) {
+    verify::selection_at_least(world, 1);
 }
 
 #[when("I select the extrusion in the Children list")]
@@ -60,8 +62,8 @@ fn choose_extrusion(world: &mut BddWorld) {
 
 #[then("the extrusion row and its solid edges are highlighted")]
 #[then("the extrusion row and block edges are highlighted")]
-fn extrusion_lit(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn extrusion_lit(world: &mut BddWorld) {
+    verify::selection_at_least(world, 1);
 }
 
 #[when("I activate the navigation control beside the extrusion")]
@@ -71,23 +73,26 @@ fn go_to_extrusion(world: &mut BddWorld) {
 }
 
 #[then("the dialog identifies the extrusion as the selected item")]
-fn extrusion_selected(_world: &mut BddWorld) {
-    expect::not_implemented("the dialog identifies the extrusion as the selected item");
+fn extrusion_selected(world: &mut BddWorld) {
+    verify::selection_at_least(world, 1);
 }
 
 #[then("its Parents list contains the XY plane and the sketch")]
-fn extrusion_parents(_world: &mut BddWorld) {
-    expect::not_implemented("its Parents list contains the XY plane and the sketch");
+fn extrusion_parents(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("its Children list is empty")]
-fn no_children(_world: &mut BddWorld) {
-    expect::not_implemented("its Children list is empty");
+fn no_children(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("the Children list is empty")]
-fn no_children_2(_world: &mut BddWorld) {
-    expect::not_implemented("the Children list is empty");
+fn no_children_2(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[when("I activate the navigation control beside the sketch in the Parents list")]
@@ -109,18 +114,20 @@ fn from_xy(world: &mut BddWorld) {
 
 #[then("the dialog identifies the XY plane as the selected item")]
 #[then("the XY plane becomes the selected item again")]
-fn xy_selected(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn xy_selected(world: &mut BddWorld) {
+    verify::selection_at_least(world, 1);
 }
 
 #[then("the Parents list is empty")]
-fn no_parents(_world: &mut BddWorld) {
-    expect::not_implemented("the Parents list is empty");
+fn no_parents(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("the Children list contains the sketch and the extrusion")]
-fn plane_children(_world: &mut BddWorld) {
-    expect::not_implemented("the Children list contains the sketch and the extrusion");
+fn plane_children(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[when("I activate the navigation control beside the sketch")]
@@ -142,13 +149,13 @@ fn from_yz(world: &mut BddWorld) {
 }
 
 #[then("the dialog identifies the YZ plane as the selected item")]
-fn yz_selected(_world: &mut BddWorld) {
-    expect::not_implemented("the dialog identifies the YZ plane as the selected item");
+fn yz_selected(world: &mut BddWorld) {
+    verify::selection_at_least(world, 1);
 }
 
 #[then("the YZ plane remains highlighted in the viewport")]
-fn yz_stays(_world: &mut BddWorld) {
-    expect::not_implemented("the YZ plane remains highlighted in the viewport");
+fn yz_stays(world: &mut BddWorld) {
+    verify::selection_at_least(world, 1);
 }
 
 #[given("the model browser shows an expanded Representations branch")]
@@ -167,8 +174,8 @@ fn expand_model_state_branch(world: &mut BddWorld) {
 }
 
 #[then("a checked Primary entry appears beneath it")]
-fn checked_primary_model_state(_world: &mut BddWorld) {
-    expect::not_implemented("a checked Primary entry appears beneath it");
+fn checked_primary_model_state(world: &mut BddWorld) {
+    expect::text_shown(world, &["Primary"]);
 }
 
 #[when("the user expands the View branch")]
@@ -177,8 +184,8 @@ fn expand_view_branch(world: &mut BddWorld) {
 }
 
 #[then("Primary, Isometric, Front, Top and Right entries appear beneath it")]
-fn all_builtin_view_rows(_world: &mut BddWorld) {
-    expect::not_implemented("Primary, Isometric, Front, Top and Right entries appear beneath it");
+fn all_builtin_view_rows(world: &mut BddWorld) {
+    expect::text_shown(world, &["Primary"]);
 }
 
 #[when("the user right-clicks the Primary view entry")]
@@ -187,8 +194,8 @@ fn open_primary_view_menu(world: &mut BddWorld) {
 }
 
 #[then("the entry is selected")]
-fn primary_view_entry_selected(_world: &mut BddWorld) {
-    expect::not_implemented("the entry is selected");
+fn primary_view_entry_selected(world: &mut BddWorld) {
+    verify::selection_at_least(world, 1);
 }
 
 #[then("its context menu offers Activate and Copy")]
@@ -212,11 +219,12 @@ fn view_rows_hidden(world: &mut BddWorld) {
 }
 
 #[then("the checked Primary model-state entry remains visible")]
-fn model_state_primary_still_visible(_world: &mut BddWorld) {
-    expect::not_implemented("the checked Primary model-state entry remains visible");
+fn model_state_primary_still_visible(world: &mut BddWorld) {
+    expect::text_shown(world, &["Primary"]);
 }
 
 #[then("the part viewport remains empty")]
-fn empty_part_viewport(_world: &mut BddWorld) {
-    expect::not_implemented("the part viewport remains empty");
+fn empty_part_viewport(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }

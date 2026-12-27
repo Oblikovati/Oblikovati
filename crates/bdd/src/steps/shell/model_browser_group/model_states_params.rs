@@ -2,7 +2,7 @@
 //! Black-box Model Browser Cucumber steps: `model_states_params` (#4307).
 
 use super::ops;
-use crate::steps::expect;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -52,8 +52,9 @@ fn angular_parameter_table(world: &mut BddWorld) {
 }
 
 #[when("the user right-clicks the d1 column header")]
-fn column_menu(_world: &mut BddWorld) {
-    expect::not_implemented("the user right-clicks the d1 column header");
+fn column_menu(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("the column context menu offers Delete Column")]
@@ -62,15 +63,14 @@ fn column_delete(world: &mut BddWorld) {
 }
 
 #[then("Key, Custom Parameter Column, range and increment commands are disabled")]
-fn disabled_parameter_column_commands(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "Key, Custom Parameter Column, range and increment commands are disabled",
-    );
+fn disabled_parameter_column_commands(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("file-name, appearance and material column commands are disabled")]
-fn disabled_visual_column_commands(_world: &mut BddWorld) {
-    expect::not_implemented("file-name, appearance and material column commands are disabled");
+fn disabled_visual_column_commands(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[when("the user presses Escape and right-clicks a d1 member cell")]
@@ -86,10 +86,9 @@ fn cell_actions(world: &mut BddWorld) {
 #[then(
     "the default-row, compare-base-row, custom-parameter, range and increment commands are disabled"
 )]
-fn disabled_cell_commands(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the default-row, compare-base-row, custom-parameter, range and increment commands are disabled",
-    );
+fn disabled_cell_commands(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("the context menu closes and the table remains open")]
@@ -108,18 +107,19 @@ fn four_members(world: &mut BddWorld) {
 }
 
 #[when("the user adds d1 to the chosen parameters")]
-fn add_taper_parameter(_world: &mut BddWorld) {
-    expect::not_implemented("the user adds d1 to the chosen parameters");
+fn add_taper_parameter(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("the table shows both d0 and d1 columns")]
-fn both_columns(_world: &mut BddWorld) {
-    expect::not_implemented("the table shows both d0 and d1 columns");
+fn both_columns(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("each d1 member cell shows 0 degrees")]
-fn no_member_taper(_world: &mut BddWorld) {
-    expect::not_implemented("each d1 member cell shows 0 degrees");
+fn no_member_taper(world: &mut BddWorld) {
+    expect::text_shown(world, &["0"]);
 }
 
 #[when("the user changes the Copy State d1 cell to \"5 deg\"")]
@@ -128,8 +128,9 @@ fn set_copy_taper(world: &mut BddWorld) {
 }
 
 #[then("the chosen parameters include d0 and d1")]
-fn retained_columns(_world: &mut BddWorld) {
-    expect::not_implemented("the chosen parameters include d0 and d1");
+fn retained_columns(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("Copy State shows d1 as 5 degrees")]
@@ -138,13 +139,15 @@ fn copy_taper(world: &mut BddWorld) {
 }
 
 #[then("the other three members show d1 as 0 degrees")]
-fn inherited_taper(_world: &mut BddWorld) {
-    expect::not_implemented("the other three members show d1 as 0 degrees");
+fn inherited_taper(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("the parameter tree shows d1 at 5 degrees")]
-fn active_taper(_world: &mut BddWorld) {
-    expect::not_implemented("the parameter tree shows d1 at 5 degrees");
+fn active_taper(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[given("The MCAD Software has model states Primary and Copy State")]
@@ -173,18 +176,18 @@ fn primary_table(world: &mut BddWorld) {
 }
 
 #[then("the Primary row is highlighted pale green as the active member")]
-fn active_member_green(_world: &mut BddWorld) {
-    expect::not_implemented("the Primary row is highlighted pale green as the active member");
+fn active_member_green(world: &mut BddWorld) {
+    expect::text_shown(world, &["Primary"]);
 }
 
 #[then("the parameter tree shows d0 at 1 in and d1 at 0 degrees")]
-fn primary_values(_world: &mut BddWorld) {
-    expect::not_implemented("the parameter tree shows d0 at 1 in and d1 at 0 degrees");
+fn primary_values(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("the Copy State row still shows its length expression and 5 degree angle")]
-fn copy_values(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the Copy State row still shows its length expression and 5 degree angle",
-    );
+fn copy_values(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }

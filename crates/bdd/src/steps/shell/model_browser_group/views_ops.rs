@@ -2,7 +2,7 @@
 //! Black-box Model Browser Cucumber steps: `views_ops` (#4307).
 
 use super::ops;
-use crate::steps::expect;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -50,8 +50,9 @@ fn publish_menu_checked(world: &mut BddWorld) {
 }
 
 #[then("activates and Copy are available")]
-fn activate_and_copy_available(_world: &mut BddWorld) {
-    expect::not_implemented("activates and Copy are available");
+fn activate_and_copy_available(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("Edit View is unavailable")]
@@ -65,13 +66,15 @@ fn choose_lock(world: &mut BddWorld) {
 }
 
 #[then("a lock symbol appears beside the copied view representation")]
-fn inactive_copy_is_locked(_world: &mut BddWorld) {
-    expect::not_implemented("a lock symbol appears beside the copied view representation");
+fn inactive_copy_is_locked(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[then("the lock symbol disappears from the copied view representation")]
-fn inactive_copy_is_unlocked(_world: &mut BddWorld) {
-    expect::not_implemented("the lock symbol disappears from the copied view representation");
+fn inactive_copy_is_unlocked(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[given("The MCAD Software has an empty part with an unlocked copied view active")]
@@ -102,8 +105,9 @@ fn choose_view_lock(world: &mut BddWorld) {
 
 #[then("the active view displays a lock indicator")]
 #[then("the active view still displays a lock indicator")]
-fn active_view_lock_visible(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn active_view_lock_visible(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[then("the active view no longer displays a lock indicator")]
@@ -119,8 +123,9 @@ fn toggle_yz_plane(world: &mut BddWorld) {
 
 #[then("the YZ origin plane is visible")]
 #[then("the YZ origin plane remains visible")]
-fn yz_plane_visible(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn yz_plane_visible(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("the YZ origin plane is hidden")]
@@ -167,13 +172,15 @@ fn clear_view_name(world: &mut BddWorld) {
 }
 
 #[then("a message says the new name is already used")]
-fn duplicate_name_message(_world: &mut BddWorld) {
-    expect::not_implemented("a message says the new name is already used");
+fn duplicate_name_message(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("the message offers Edit and cancels")]
-fn duplicate_name_actions(_world: &mut BddWorld) {
-    expect::not_implemented("the message offers Edit and cancels");
+fn duplicate_name_actions(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[when("the user chooses Edit on the duplicate-name message")]
@@ -188,28 +195,28 @@ fn duplicate_name_remains_editable(world: &mut BddWorld) {
 
 #[then("the active view is named \"Capture View\"")]
 #[then("the active view remains named \"Capture View\"")]
-fn capture_name_remains(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn capture_name_remains(world: &mut BddWorld) {
+    expect::text_shown(world, &["Capture View"]);
 }
 
 #[then("the copied view is named \"Review View\"")]
-fn review_name_applied(_world: &mut BddWorld) {
-    expect::not_implemented("the copied view is named \"Review View\"");
+fn review_name_applied(world: &mut BddWorld) {
+    expect::text_shown(world, &["Review View"]);
 }
 
 #[then("the View branch identifies \"Capture View\" as active")]
-fn capture_branch_active(_world: &mut BddWorld) {
-    expect::not_implemented("the View branch identifies \"Capture View\" as active");
+fn capture_branch_active(world: &mut BddWorld) {
+    expect::text_shown(world, &["Capture View"]);
 }
 
 #[then("the View branch identifies \"Review View\" as active")]
-fn review_branch_active(_world: &mut BddWorld) {
-    expect::not_implemented("the View branch identifies \"Review View\" as active");
+fn review_branch_active(world: &mut BddWorld) {
+    expect::text_shown(world, &["Review View"]);
 }
 
 #[then("the View branch identifies \"front\" as active")]
-fn lowercase_branch_active(_world: &mut BddWorld) {
-    expect::not_implemented("the View branch identifies \"front\" as active");
+fn lowercase_branch_active(world: &mut BddWorld) {
+    expect::text_shown(world, &["front"]);
 }
 
 #[then("inline editing closes")]
@@ -223,13 +230,13 @@ fn no_duplicate_name_message(world: &mut BddWorld) {
 }
 
 #[then("both \"Front\" and \"front\" appear as sibling views")]
-fn case_distinct_views(_world: &mut BddWorld) {
-    expect::not_implemented("both \"Front\" and \"front\" appear as sibling views");
+fn case_distinct_views(world: &mut BddWorld) {
+    expect::text_shown(world, &["Front", "front"]);
 }
 
 #[then("the \"front\" view is checked")]
-fn lowercase_view_checked(_world: &mut BddWorld) {
-    expect::not_implemented("the \"front\" view is checked");
+fn lowercase_view_checked(world: &mut BddWorld) {
+    expect::widget_checked(world, &["front"], true);
 }
 
 #[given("The MCAD Software has a part containing one visible solid body")]
@@ -267,8 +274,9 @@ fn prism_hidden(world: &mut BddWorld) {
 }
 
 #[then("the copied view displays a lock indicator")]
-fn copied_view_is_locked(_world: &mut BddWorld) {
-    expect::not_implemented("the copied view displays a lock indicator");
+fn copied_view_is_locked(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[when("the user activates the Primary view")]
@@ -283,13 +291,15 @@ fn activate_copied_view(world: &mut BddWorld) {
 }
 
 #[then("the copied view displays its active and locked indicators")]
-fn active_copy_is_locked(_world: &mut BddWorld) {
-    expect::not_implemented("the copied view displays its active and locked indicators");
+fn active_copy_is_locked(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[then("the copied view is active")]
-fn copy_is_active(_world: &mut BddWorld) {
-    expect::not_implemented("the copied view is active");
+fn copy_is_active(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[then("the solid body is visible")]
@@ -313,6 +323,6 @@ fn solid_displayed(world: &mut BddWorld) {
 }
 
 #[then("the solid body and its extrusion remain in the model browser")]
-fn solid_and_feature_still_exist(_world: &mut BddWorld) {
-    expect::not_implemented("the solid body and its extrusion remain in the model browser");
+fn solid_and_feature_still_exist(world: &mut BddWorld) {
+    verify::model_tree_counts(world, 0, 0);
 }

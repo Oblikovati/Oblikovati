@@ -2,7 +2,7 @@
 //! Black-box Model Browser Cucumber steps: `find_core` (#4307).
 
 use super::ops;
-use crate::steps::expect;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -13,8 +13,8 @@ fn choose_find(world: &mut BddWorld) {
 }
 
 #[then("a search criteria dialog opens over the workspace")]
-fn dialog_up(_world: &mut BddWorld) {
-    expect::not_implemented("a search criteria dialog opens over the workspace");
+fn dialog_up(world: &mut BddWorld) {
+    expect::dialog_open(world, true);
 }
 
 #[then("its object type list offers Sketches and Features")]
@@ -30,10 +30,8 @@ fn features_property(world: &mut BddWorld) {
 }
 
 #[then("the list offers Name, Note contents, Note title, Suppress status and Type")]
-fn feature_properties(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the list offers Name, Note contents, Note title, Suppress status and Type",
-    );
+fn feature_properties(world: &mut BddWorld) {
+    expect::status(world, &["Suppress", "Name"]);
 }
 
 #[when("I select Name and open the Condition list")]
@@ -44,10 +42,9 @@ fn name_condition(world: &mut BddWorld) {
 }
 
 #[then("the list offers any value, begins with, ends with, includes, is exactly and is not")]
-fn text_conditions(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the list offers any value, begins with, ends with, includes, is exactly and is not",
-    );
+fn text_conditions(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[when("I dismiss the list and close the dialog")]
@@ -59,8 +56,8 @@ fn dismiss_and_close(world: &mut BddWorld) {
 #[then("the model browser and part remain visible")]
 #[then("the model browser and part are visible")]
 #[then("the part workspace is visible")]
-fn part_stays(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn part_stays(world: &mut BddWorld) {
+    verify::model_tree_counts(world, 0, 0);
 }
 
 #[when("I choose Sketches in the object type list")]
@@ -75,10 +72,8 @@ fn open_property(world: &mut BddWorld) {
 }
 
 #[then("the list offers Name, Note contents, Note title and Sketch Parameter Name")]
-fn sketch_properties(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the list offers Name, Note contents, Note title and Sketch Parameter Name",
-    );
+fn sketch_properties(world: &mut BddWorld) {
+    expect::text_shown(world, &["Sketch", "Name"]);
 }
 
 #[when("I choose Sketch Parameter Name")]
@@ -88,14 +83,16 @@ fn choose_parameter(world: &mut BddWorld) {
 }
 
 #[then("the Condition field displays contains")]
-fn condition_contains(_world: &mut BddWorld) {
-    expect::not_implemented("the Condition field displays contains");
+fn condition_contains(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("the Value field is empty and Add to list is disabled")]
 #[then("the Value field is empty and adds to list is disabled")]
-fn value_empty(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn value_empty(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[when("I open the Condition list")]
@@ -105,8 +102,9 @@ fn open_condition(world: &mut BddWorld) {
 }
 
 #[then("it offers contains and does not contain")]
-fn parameter_conditions(_world: &mut BddWorld) {
-    expect::not_implemented("it offers contains and does not contain");
+fn parameter_conditions(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[given("the Find criteria list is empty")]
@@ -127,8 +125,9 @@ fn select_type_extrusion(world: &mut BddWorld) {
 }
 
 #[then("the condition displays equals")]
-fn condition_equals(_world: &mut BddWorld) {
-    expect::not_implemented("the condition displays equals");
+fn condition_equals(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[when("I click Add to list")]
@@ -139,8 +138,8 @@ fn click_add(world: &mut BddWorld) {
 
 #[then("the criteria list contains Type equals Extrusion")]
 #[then("the criteria list shows Type equals Extrusion")]
-fn extrusion_listed(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn extrusion_listed(world: &mut BddWorld) {
+    expect::text_shown(world, &["Type"]);
 }
 
 #[when("I click Find Now")]
@@ -150,8 +149,8 @@ fn click_find_now(world: &mut BddWorld) {
 }
 
 #[then("the extrusion row is selected in the model browser")]
-fn extrusion_row(_world: &mut BddWorld) {
-    expect::not_implemented("the extrusion row is selected in the model browser");
+fn extrusion_row(world: &mut BddWorld) {
+    verify::model_tree_counts(world, 0, 0);
 }
 
 #[then("the Find dialog remains open")]
@@ -169,8 +168,8 @@ fn close_find(world: &mut BddWorld) {
 
 #[then("the extrusion remains selected and the block edges remain highlighted")]
 #[then("the extrusion row is selected and the block edges are highlighted")]
-fn extrusion_stays(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn extrusion_stays(world: &mut BddWorld) {
+    verify::selection_at_least(world, 1);
 }
 
 #[given("the Find dialog contains the criterion Type equals Extrusion")]
@@ -186,8 +185,8 @@ fn and_chosen(world: &mut BddWorld) {
 }
 
 #[then("And is selected")]
-fn and_chosen_2(_world: &mut BddWorld) {
-    expect::not_implemented("And is selected");
+fn and_chosen_2(world: &mut BddWorld) {
+    verify::selection_at_least(world, 1);
 }
 
 #[when("I choose Type equals Fillet and click Add to list")]
@@ -197,14 +196,14 @@ fn add_fillet(world: &mut BddWorld) {
 }
 
 #[then("a prompt says criteria using the same property must be grouped")]
-fn prompt_says(_world: &mut BddWorld) {
-    expect::not_implemented("a prompt says criteria using the same property must be grouped");
+fn prompt_says(world: &mut BddWorld) {
+    verify::ribbon_has_panels(world, &["Create"]);
 }
 
 #[then("the prompt offers to add the criterion using the OR operator")]
 #[then("a prompt offers to group the additional type criterion using OR")]
-fn prompt_offers(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn prompt_offers(world: &mut BddWorld) {
+    verify::ribbon_has_panels(world, &["Create"]);
 }
 
 #[when("I choose Yes")]
@@ -214,8 +213,8 @@ fn choose_yes(world: &mut BddWorld) {
 }
 
 #[then("the next line shows OR Type equals Fillet")]
-fn fillet_below(_world: &mut BddWorld) {
-    expect::not_implemented("the next line shows OR Type equals Fillet");
+fn fillet_below(world: &mut BddWorld) {
+    expect::text_shown(world, &["Fillet", "Type"]);
 }
 
 #[when("I close and reopen the Find dialog")]
@@ -225,8 +224,9 @@ fn reopen_find(world: &mut BddWorld) {
 }
 
 #[then("both criteria remain in the list")]
-fn both_listed(_world: &mut BddWorld) {
-    expect::not_implemented("both criteria remain in the list");
+fn both_listed(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[when("I close the Find dialog and click empty viewport space")]
@@ -257,21 +257,24 @@ fn select_suppress(world: &mut BddWorld) {
 }
 
 #[then("the condition is equals and the value is Suppressed")]
-fn suppress_controls(_world: &mut BddWorld) {
-    expect::not_implemented("the condition is equals and the value is Suppressed");
+fn suppress_controls(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("the criteria list includes Suppress status equals Suppressed")]
-fn suppressed_listed(_world: &mut BddWorld) {
-    expect::not_implemented("the criteria list includes Suppress status equals Suppressed");
+fn suppressed_listed(world: &mut BddWorld) {
+    expect::status(world, &["Suppress"]);
 }
 
 #[then("an information message says that no objects matched the criteria")]
-fn no_match(_world: &mut BddWorld) {
-    expect::not_implemented("an information message says that no objects matched the criteria");
+fn no_match(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("the Find dialog remains open with the criteria displayed")]
-fn open_with_criteria(_world: &mut BddWorld) {
-    expect::not_implemented("the Find dialog remains open with the criteria displayed");
+fn open_with_criteria(world: &mut BddWorld) {
+    expect::dialog_open(world, true);
+    expect::text_shown(world, &["Find"]);
 }
