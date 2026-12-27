@@ -21,18 +21,17 @@ impl BuildIdentity {
                 "build identity {identity:?}: expected format 1 or 2 and a nonempty version"
             ));
         }
-        if identity.application_commit != "unknown"
-            && (identity.application_commit.len() != 40
-                || !identity
-                    .application_commit
-                    .bytes()
-                    .all(|byte| byte.is_ascii_hexdigit()))
-        {
-            return Err(format!(
-                "build commit {:?}: expected a 40-digit SHA or unknown for a development build",
-                identity.application_commit
-            ));
-        }
+        validate_commit(&identity.application_commit)?;
         Ok(identity)
     }
+}
+
+fn validate_commit(commit: &str) -> Result<(), String> {
+    let valid_sha = commit.len() == 40 && commit.bytes().all(|byte| byte.is_ascii_hexdigit());
+    if commit != "unknown" && !valid_sha {
+        return Err(format!(
+            "build commit {commit:?}: expected a 40-digit SHA or unknown for a development build"
+        ));
+    }
+    Ok(())
 }

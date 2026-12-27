@@ -83,20 +83,25 @@ pub fn rollback_from_backup(
     cmd: &dyn CommandExecutor,
 ) -> Result<(), UpdaterError> {
     if origin.is_package_managed() {
+        let badge = origin.badge_label();
         return Err(UpdaterError::RollbackFailed(format!(
-            "origin {:?}: use your OS package manager to downgrade",
-            origin.badge_label()
+            "origin {badge:?}: use your OS package manager to downgrade"
         )));
     }
     match origin {
-        InstallOrigin::WindowsMsiPerUser => {
-            rollback_windows_msi(active_path, backup_path, true, cmd)
-        }
-        InstallOrigin::WindowsMsiPerMachine => {
-            rollback_windows_msi(active_path, backup_path, false, cmd)
-        }
+        InstallOrigin::WindowsMsiPerUser => rollback_msi(active_path, backup_path, true, cmd),
+        InstallOrigin::WindowsMsiPerMachine => rollback_msi(active_path, backup_path, false, cmd),
         _ => restore_swapped_path(active_path, backup_path, fs),
     }
+}
+
+fn rollback_msi(
+    active: &Path,
+    backup: &Path,
+    per_user: bool,
+    cmd: &dyn CommandExecutor,
+) -> Result<(), UpdaterError> {
+    rollback_windows_msi(active, backup, per_user, cmd)
 }
 
 fn apply_macos_app_bundle(
