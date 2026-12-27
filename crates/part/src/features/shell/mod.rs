@@ -116,16 +116,19 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
     panel_request,
 };
 
+fn shell_direction_label(dir: ShellDirection) -> &'static str {
+    match dir {
+        ShellDirection::Inside => "Inside",
+        ShellDirection::Outside => "Outside",
+        ShellDirection::Both => "Both",
+    }
+}
+
 fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
     let PartFeatureDefinition::Shell(d) = def else {
         return InitialPanelValues::new();
     };
     let r = d.recipe();
-    let direction = match r.direction {
-        ShellDirection::Inside => "Inside",
-        ShellDirection::Outside => "Outside",
-        ShellDirection::Both => "Both",
-    };
     let corners = match r.options.shell_type {
         ShellType::Sharp => "Sharp",
         ShellType::Rounded => "Rounded",
@@ -133,7 +136,10 @@ fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanel
     let mut values = panel_map([
         ("remove_faces", face_values(&r.openings)),
         ("thickness", length_value(&r.thickness, doc)),
-        ("direction", choice_value(direction)),
+        (
+            "direction",
+            choice_value(shell_direction_label(r.direction)),
+        ),
         ("shell_type", choice_value(corners)),
     ]);
     values.extend(override_values(&r.face_thicknesses, doc));

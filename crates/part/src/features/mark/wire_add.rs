@@ -67,25 +67,23 @@ fn geometry_set(doc: &PartDocument, v: &Value) -> Result<MarkGeometrySet, Domain
     })
 }
 
+fn drawn_entities(sketch: &Sketch2D) -> Vec<SketchEntityId> {
+    sketch
+        .entity_ids()
+        .iter()
+        .copied()
+        .filter(|id| sketch.point(*id).is_err() && !sketch.is_construction(*id).unwrap_or(true))
+        .collect()
+}
+
 /// The curves of `entities`, or all curves of the sketch that are not construction geometry.
 fn marked_curves(v: &Value, sketch: &Sketch2D) -> Result<Vec<SketchEntityId>, DomainError> {
     let raw = v.get("entities").cloned().unwrap_or_default();
     let given: Option<Vec<u64>> =
         serde_json::from_value(raw).map_err(|cause| wire_err("mark entities", cause))?;
-    let is_drawn = |id: &SketchEntityId| {
-        sketch.point(*id).is_err() && !sketch.is_construction(*id).unwrap_or(true)
-    };
-    let drawn = || {
-        sketch
-            .entity_ids()
-            .iter()
-            .copied()
-            .filter(is_drawn)
-            .collect()
-    };
     let curves: Vec<_> = match given {
         Some(given) => given.into_iter().map(SketchEntityId).collect(),
-        None => drawn(),
+        None => drawn_entities(sketch),
     };
     let expected = "lines, circles, or arcs of the sketch; the engine has no other marks";
     match curves.iter().find(|id| !can_mark(sketch, **id)) {
@@ -97,6 +95,21 @@ fn marked_curves(v: &Value, sketch: &Sketch2D) -> Result<Vec<SketchEntityId>, Do
 
 fn can_mark(sketch: &Sketch2D, id: SketchEntityId) -> bool {
     sketch.line(id).is_ok() || sketch.circle(id).is_ok() || sketch.arc(id).is_ok()
+}
+
+fn wrap_target_faces(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    v: &Value,
+) -> Result<Vec<Vec<u8>>, DomainError> {
+    let raw = v.get("faceRefs").cloned().unwrap_or_default();
+    let refs: Option<Vec<String>> =
+        serde_json::from_value(raw).map_err(|cause| wire_err("mark faceRefs", cause))?;
+    let keys = decode_wire_refs(refs.as_deref(), "faceRefs")?;
+    let part = eval.evaluate(doc)?;
+    let picked = face_selection(&part, keys, None, "mark faceRefs")?;
+    require_planar(&part, &picked.body, &picked.keys)?;
+    Ok(picked.keys)
 }
 
 /// A wrap needs its faces; a projection finds the closest face by itself.
@@ -114,14 +127,7 @@ fn target_faces(
         require_unused(v, &["faceRefs"], KIND_MARK)?;
         return Ok((method, Vec::new()));
     }
-    let raw = v.get("faceRefs").cloned().unwrap_or_default();
-    let refs: Option<Vec<String>> =
-        serde_json::from_value(raw).map_err(|cause| wire_err("mark faceRefs", cause))?;
-    let keys = decode_wire_refs(refs.as_deref(), "faceRefs")?;
-    let part = eval.evaluate(doc)?;
-    let picked = face_selection(&part, keys, None, "mark faceRefs")?;
-    require_planar(&part, &picked.body, &picked.keys)?;
-    Ok((method, picked.keys))
+    Ok((method, wrap_target_faces(doc, eval, v)?))
 }
 
 /// The engine puts the curves on a face by projection. That is a wrap only on a planar face.

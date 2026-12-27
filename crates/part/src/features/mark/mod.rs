@@ -31,25 +31,30 @@ pub(crate) const SPEC: PartSliceSpec = modify_slice_spec(ModifySliceConfig {
     panel_request: panel::panel_request,
 });
 
+fn mark_curve_tags(mark: &crate::feature::mark::MarkDefinition) -> Vec<String> {
+    mark.geometry_sets()
+        .iter()
+        .flat_map(|set| {
+            set.curves
+                .iter()
+                .map(move |c| format!("sketch:{}/entity/{}", set.sketch.0, c.0))
+        })
+        .collect()
+}
+
 /// The panel shows a mark that has one sketch; an edit refuses a mark with more of them.
 fn hydrate_edit(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelValues {
     let PartFeatureDefinition::Mark(mark) = def else {
         return InitialPanelValues::new();
     };
-    let sets = mark.geometry_sets().iter();
-    let curves = sets.flat_map(|set| {
-        let tag = |curve: &crate::sketch::SketchEntityId| {
-            format!("sketch:{}/entity/{}", set.sketch.0, curve.0)
-        };
-        set.curves.iter().map(tag)
-    });
-    let kind = mark.geometry_sets().first().map(|set| set.mark_type);
+    let kind = mark
+        .geometry_sets()
+        .first()
+        .map(|set| set.mark_type)
+        .unwrap_or_default();
     panel_map([
-        ("curves", sel_val(curves.collect())),
-        (
-            "type",
-            choice_value(MarkType::label(kind.unwrap_or_default())),
-        ),
+        ("curves", sel_val(mark_curve_tags(mark))),
+        ("type", choice_value(MarkType::label(kind))),
         ("method", choice_value(MarkMethod::label(mark.method()))),
         ("faces", face_values(mark.faces())),
         ("body", body_values([mark.body()])),

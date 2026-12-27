@@ -138,6 +138,22 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
     panel_request,
 };
 
+fn revolve_angles(
+    r: &crate::feature::sketch_revolve::SketchRevolveRecipe,
+    doc: &PartDocument,
+) -> (PanelValue, PanelValue) {
+    let angle = if r.full {
+        expr_val(360.0, "deg")
+    } else {
+        angle_value(&r.angle, doc)
+    };
+    let second = r
+        .second_angle
+        .as_ref()
+        .map_or_else(|| expr_val(45.0, "deg"), |a| angle_value(a, doc));
+    (angle, second)
+}
+
 fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
     let PartFeatureDefinition::SketchRevolve(d) = def else {
         return InitialPanelValues::new();
@@ -147,12 +163,7 @@ fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanel
     let axis = r
         .axis
         .map(|line| format!("sketch:{}/entity/{}", r.sketch.0, line.0));
-    let angle = match r.full {
-        true => expr_val(360.0, "deg"),
-        false => angle_value(&r.angle, doc),
-    };
-    let second = r.second_angle.as_ref();
-    let second = second.map_or_else(|| expr_val(45.0, "deg"), |angle| angle_value(angle, doc));
+    let (angle, second) = revolve_angles(&r, doc);
     let operation = r.boolean_target.as_ref().map(|target| target.operation);
     panel_map([
         ("profile", sel_val(profile.into_iter().collect())),

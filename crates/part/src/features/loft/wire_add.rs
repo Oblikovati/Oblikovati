@@ -109,10 +109,8 @@ fn sections(
         .map(Vec::as_slice)
         .unwrap_or_default();
     if items.len() < 2 {
-        return Err(wire_err(
-            format!("loft with {} sections", items.len()),
-            "two sections or more",
-        ));
+        let msg = format!("loft with {} sections", items.len());
+        return Err(wire_err(msg, "two sections or more"));
     }
     let profiles: Vec<_> = items
         .iter()

@@ -41,6 +41,14 @@ fn step(
     Ok(along(direction, if is_reversed { -length } else { length }))
 }
 
+fn grid_steps(input: &mut PanelInput<'_>) -> Result<([f64; 3], [f64; 3]), DomainError> {
+    let first = input.axis_or("direction1", "origin/axis/x")?.direction;
+    let second = input.axis_or("direction2", "origin/axis/y")?.direction;
+    let step_x = step(input, first, ["count1", "spacing1", "reverse1"])?;
+    let step_y = step(input, second, ["count2", "spacing2", "reverse2"])?;
+    Ok((step_x, step_y))
+}
+
 pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let (mut options, mid_plane) = options::from_panel(input)?;
     // The contract has one distribution for both directions.
@@ -48,19 +56,12 @@ pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
     if is_fitted {
         options.distribution = Default::default();
     }
-    let counts = [input.count("count1")?, input.count("count2")?];
-    let first = input.axis_or("direction1", "origin/axis/x")?.direction;
-    let second = input.axis_or("direction2", "origin/axis/y")?.direction;
-    let step_x = step(input, first, ["count1", "spacing1", "reverse1"])?;
-    let step_y = step(input, second, ["count2", "spacing2", "reverse2"])?;
+    let (step_x, step_y) = grid_steps(input)?;
     let args = json!({
         "sourceFeatures": input.source_features("sources")?,
-        "countX": counts[0],
-        "countY": counts[1],
-        "stepX": step_x,
-        "stepY": step_y,
-        "midPlaneX": mid_plane[0],
-        "midPlaneY": mid_plane[1],
+        "countX": input.count("count1")?, "countY": input.count("count2")?,
+        "stepX": step_x, "stepY": step_y,
+        "midPlaneX": mid_plane[0], "midPlaneY": mid_plane[1],
         "spacingType": if is_fitted { "fitted" } else { "spacing" },
         HOST_OPTIONS: options,
     });

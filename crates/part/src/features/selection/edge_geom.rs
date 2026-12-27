@@ -36,6 +36,20 @@ pub(crate) fn edges_at(
         .collect()
 }
 
+fn parse_edge_query(
+    sel: &featureargs::GeomEdgeSel,
+    label: &str,
+    subject: &str,
+) -> Result<([f64; 3], [f64; 3]), DomainError> {
+    let refuse = |expected: &str| wire_err(subject.to_owned(), expected);
+    let midpoint = sel.midpoint.as_deref().filter(|at| !at.is_empty());
+    let midpoint = midpoint.ok_or_else(|| refuse("a midpoint [x, y, z]"))?;
+    let midpoint = vec3_from(Some(midpoint), [0.0; 3]).map_err(|_| refuse("three coordinates"))?;
+    let direction = parse_opt_unit_vec(sel.direction.as_deref(), label)?
+        .ok_or_else(|| refuse("a direction [x, y, z]"))?;
+    Ok((midpoint, direction))
+}
+
 fn edge_at(
     measured: &[MeasuredEdge],
     sel: &featureargs::GeomEdgeSel,
@@ -45,19 +59,17 @@ fn edge_at(
         "{label} midpoint {:?} cm, direction {:?}",
         sel.midpoint, sel.direction
     );
-    let refuse = |expected: &str| wire_err(subject.clone(), expected);
-    let midpoint = sel.midpoint.as_deref().filter(|at| !at.is_empty());
-    let midpoint = midpoint.ok_or_else(|| refuse("a midpoint [x, y, z]"))?;
-    let midpoint = vec3_from(Some(midpoint), [0.0; 3]).map_err(|_| refuse("three coordinates"))?;
-    let direction = parse_opt_unit_vec(sel.direction.as_deref(), label)?;
-    let direction = direction.ok_or_else(|| refuse("a direction [x, y, z]"))?;
+    let (midpoint, direction) = parse_edge_query(sel, label, &subject)?;
     let found: Vec<&MeasuredEdge> = measured
         .iter()
-        .filter(|edge| edge.agrees(midpoint, direction))
+        .filter(|e| e.agrees(midpoint, direction))
         .collect();
     match found.as_slice() {
         [only] => Ok(only.key.clone()),
-        _ => Err(refuse(&format!("1 matching edge, found {}", found.len()))),
+        _ => Err(wire_err(
+            subject,
+            format!("1 matching edge, found {}", found.len()),
+        )),
     }
 }
 
