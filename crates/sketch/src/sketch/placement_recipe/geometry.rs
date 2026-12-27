@@ -35,34 +35,66 @@ impl SketchPlacementGeometry {
                 "placement geometry {self:?}, centerline {centerline}: expected a line for an axis role"
             )));
         }
-        let primitive = match self {
-            Self::Point(index) => {
-                if construction {
-                    return Err(SketchError::Definition(format!(
-                        "placement point {index}, construction {construction}: expected false because points have no curve role"
-                    )));
-                }
-                return Ok(PlacementPrimitive::Point(indexed_entity(points, index)?));
-            }
+        if let Self::Point(index) = self {
+            return resolve_point_primitive(points, index, construction);
+        }
+        self.curve_primitive(points, construction, centerline)
+            .map(PlacementPrimitive::Curve)
+    }
+
+    fn curve_primitive(
+        self,
+        points: &[SketchEntityId],
+        construction: bool,
+        centerline: bool,
+    ) -> Result<SketchPrimitiveCreation, SketchError> {
+        match self {
             Self::Ellipse {
                 center,
                 major_axis,
                 radii,
-            } => Ok(SketchPrimitiveCreation::Ellipse {
-                center: SketchPointInput::Owned(indexed_entity(points, center)?),
-                major_axis,
-                radii,
-                construction,
-            }),
+            } => ellipse_primitive(points, center, major_axis, radii, construction),
             Self::Path(path) => path.primitive(points, construction, centerline),
-            Self::Circle { center, radius } => Ok(SketchPrimitiveCreation::Circle {
-                center: SketchPointInput::Owned(indexed_entity(points, center)?),
-                radius,
-                construction,
-            }),
-        }?;
-        Ok(PlacementPrimitive::Curve(primitive))
+            Self::Circle { center, radius } => {
+                let center = SketchPointInput::Owned(indexed_entity(points, center)?);
+                Ok(SketchPrimitiveCreation::Circle {
+                    center,
+                    radius,
+                    construction,
+                })
+            }
+            Self::Point(_) => unreachable!("points handled in primitive"),
+        }
     }
+}
+
+fn ellipse_primitive(
+    points: &[SketchEntityId],
+    center: usize,
+    major_axis: [f64; 2],
+    radii: [f64; 2],
+    construction: bool,
+) -> Result<SketchPrimitiveCreation, SketchError> {
+    let center = SketchPointInput::Owned(indexed_entity(points, center)?);
+    Ok(SketchPrimitiveCreation::Ellipse {
+        center,
+        major_axis,
+        radii,
+        construction,
+    })
+}
+
+fn resolve_point_primitive(
+    points: &[SketchEntityId],
+    index: usize,
+    construction: bool,
+) -> Result<PlacementPrimitive, SketchError> {
+    if construction {
+        return Err(SketchError::Definition(format!(
+            "placement point {index}, construction {construction}: expected false because points have no curve role"
+        )));
+    }
+    Ok(PlacementPrimitive::Point(indexed_entity(points, index)?))
 }
 
 pub(super) fn chain_members(count: usize, closed: bool) -> Vec<super::SketchPlacementMember> {

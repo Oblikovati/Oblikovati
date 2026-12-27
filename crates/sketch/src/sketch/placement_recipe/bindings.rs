@@ -25,50 +25,77 @@ impl SketchPlacementRelation {
         points: &[SketchEntityId],
         members: &[SketchEntityId],
     ) -> Result<SketchGeometricConstraintCreation, SketchError> {
-        let member = |index| indexed_entity(members, index);
-        use SketchGeometricConstraintCreation::Relation;
-        Ok(match self {
-            Self::LineHorizontal(line) => Relation(PlanarConstraint::LineHorizontal {
-                line: member(line)?,
-            }),
-            Self::LineVertical(line) => Relation(PlanarConstraint::LineVertical {
-                line: member(line)?,
-            }),
-            Self::Parallel([a, b]) => Relation(PlanarConstraint::Lines {
-                lines: [member(a)?, member(b)?],
-                relation: crate::sketch::LineRelation::Parallel,
-            }),
-            Self::Perpendicular([a, b]) => Relation(PlanarConstraint::Lines {
-                lines: [member(a)?, member(b)?],
-                relation: crate::sketch::LineRelation::Perpendicular,
-            }),
-            Self::EqualLength([a, b]) => Relation(PlanarConstraint::Lines {
-                lines: [member(a)?, member(b)?],
-                relation: crate::sketch::LineRelation::EqualLength,
-            }),
-            Self::PointOnCircle { point, circle } => {
-                Relation(PlanarConstraint::PointOnCircularCurve {
-                    point: indexed_entity(points, point)?,
-                    curve: member(circle)?,
+        use crate::sketch::LineRelation as LR;
+        match self {
+            Self::LineHorizontal(l) => resolve_line_axis(members, l, false),
+            Self::LineVertical(l) => resolve_line_axis(members, l, true),
+            Self::Parallel(pair) => resolve_line_pair(members, pair, LR::Parallel),
+            Self::Perpendicular(pair) => resolve_line_pair(members, pair, LR::Perpendicular),
+            Self::EqualLength(pair) => resolve_line_pair(members, pair, LR::EqualLength),
+            Self::LineTangent { line, curve } => {
+                Ok(SketchGeometricConstraintCreation::LineTangent {
+                    line: indexed_entity(members, line)?,
+                    curve: indexed_entity(members, curve)?,
                 })
             }
-            Self::Midpoint { point, line } => Relation(PlanarConstraint::Midpoint {
-                point: indexed_entity(points, point)?,
-                line: member(line)?,
-            }),
-            Self::ArcMidpoint { point, arc } => Relation(PlanarConstraint::ArcMidpoint {
-                point: indexed_entity(points, point)?,
-                arc: member(arc)?,
-            }),
-            Self::LineTangent { line, curve } => SketchGeometricConstraintCreation::LineTangent {
-                line: member(line)?,
-                curve: member(curve)?,
-            },
-            Self::CircularTangent([a, b]) => SketchGeometricConstraintCreation::CircularTangent {
-                curves: [member(a)?, member(b)?],
-            },
-        })
+            Self::CircularTangent([a, b]) => {
+                Ok(SketchGeometricConstraintCreation::CircularTangent {
+                    curves: [indexed_entity(members, a)?, indexed_entity(members, b)?],
+                })
+            }
+            other => resolve_point_on_curve(other, points, members),
+        }
     }
+}
+
+fn resolve_line_axis(
+    members: &[SketchEntityId],
+    index: usize,
+    vertical: bool,
+) -> Result<SketchGeometricConstraintCreation, SketchError> {
+    let line = indexed_entity(members, index)?;
+    let rel = if vertical {
+        PlanarConstraint::LineVertical { line }
+    } else {
+        PlanarConstraint::LineHorizontal { line }
+    };
+    Ok(SketchGeometricConstraintCreation::Relation(rel))
+}
+
+fn resolve_line_pair(
+    members: &[SketchEntityId],
+    [a, b]: [usize; 2],
+    relation: crate::sketch::LineRelation,
+) -> Result<SketchGeometricConstraintCreation, SketchError> {
+    let lines = [indexed_entity(members, a)?, indexed_entity(members, b)?];
+    Ok(SketchGeometricConstraintCreation::Relation(
+        PlanarConstraint::Lines { lines, relation },
+    ))
+}
+
+fn resolve_point_on_curve(
+    rel: SketchPlacementRelation,
+    points: &[SketchEntityId],
+    members: &[SketchEntityId],
+) -> Result<SketchGeometricConstraintCreation, SketchError> {
+    let relation = match rel {
+        SketchPlacementRelation::PointOnCircle { point, circle } => {
+            PlanarConstraint::PointOnCircularCurve {
+                point: indexed_entity(points, point)?,
+                curve: indexed_entity(members, circle)?,
+            }
+        }
+        SketchPlacementRelation::Midpoint { point, line } => PlanarConstraint::Midpoint {
+            point: indexed_entity(points, point)?,
+            line: indexed_entity(members, line)?,
+        },
+        SketchPlacementRelation::ArcMidpoint { point, arc } => PlanarConstraint::ArcMidpoint {
+            point: indexed_entity(points, point)?,
+            arc: indexed_entity(members, arc)?,
+        },
+        _ => unreachable!("non-point-on-curve relations handled in resolve"),
+    };
+    Ok(SketchGeometricConstraintCreation::Relation(relation))
 }
 /// Field operands use local points/members; steering inputs change placement without a live dimension.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

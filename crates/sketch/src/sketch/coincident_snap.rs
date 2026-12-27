@@ -32,54 +32,60 @@ impl Sketch2D {
         if self.points.len() < 2 || self.constraints.is_empty() {
             return;
         }
-        let mut parents: BTreeMap<SketchEntityId, SketchEntityId> = self
-            .points
-            .iter()
-            .map(|point| (point.id, point.id))
-            .collect();
-        let mut has_coincident = false;
-        for constraint in &self.constraints {
-            if let PlanarConstraint::Coincident { points: [a, b] } = constraint.relation
-                && parents.contains_key(&a)
-                && parents.contains_key(&b)
-            {
-                let first = find_root(&parents, a);
-                let second = find_root(&parents, b);
-                if first != second {
-                    parents.insert(first.max(second), first.min(second));
-                    has_coincident = true;
-                }
-            }
-        }
-        if !has_coincident {
+        let Some(parents) = self.coincident_parent_map() else {
             return;
-        }
-        let mut root_positions: BTreeMap<SketchEntityId, [f64; 2]> = BTreeMap::new();
-        for point in &self.points {
-            if find_root(&parents, point.id) == point.id {
-                root_positions.insert(point.id, point.position);
-            }
-        }
+        };
+        let roots = collect_root_positions(&self.points, &parents);
         for point in &mut self.points {
             let root = find_root(&parents, point.id);
-            if root == point.id {
-                continue;
-            }
-            let Some(&root_pos) = root_positions.get(&root) else {
-                continue;
-            };
-            let gap = (point.position[0] - root_pos[0]).hypot(point.position[1] - root_pos[1]);
-            let scale = root_pos[0]
-                .abs()
-                .max(root_pos[1].abs())
-                .max(point.position[0].abs())
-                .max(point.position[1].abs())
-                .max(1.0);
-            if gap.is_finite() && gap <= COINCIDENT_SNAP_RELATIVE_TOLERANCE * scale {
+            if root != point.id
+                && let Some(&root_pos) = roots.get(&root)
+                && within_snap_tolerance(point.position, root_pos)
+            {
                 point.position = root_pos;
             }
         }
     }
+
+    fn coincident_parent_map(&self) -> Option<BTreeMap<SketchEntityId, SketchEntityId>> {
+        let mut parents: BTreeMap<_, _> = self.points.iter().map(|p| (p.id, p.id)).collect();
+        let mut joined = false;
+        for c in &self.constraints {
+            if let PlanarConstraint::Coincident { points: [a, b] } = c.relation
+                && parents.contains_key(&a)
+                && parents.contains_key(&b)
+            {
+                let (first, second) = (find_root(&parents, a), find_root(&parents, b));
+                if first != second {
+                    parents.insert(first.max(second), first.min(second));
+                    joined = true;
+                }
+            }
+        }
+        joined.then_some(parents)
+    }
+}
+
+fn collect_root_positions(
+    points: &[super::SketchPoint2D],
+    parents: &BTreeMap<SketchEntityId, SketchEntityId>,
+) -> BTreeMap<SketchEntityId, [f64; 2]> {
+    points
+        .iter()
+        .filter(|p| find_root(parents, p.id) == p.id)
+        .map(|p| (p.id, p.position))
+        .collect()
+}
+
+fn within_snap_tolerance(pos: [f64; 2], root_pos: [f64; 2]) -> bool {
+    let gap = (pos[0] - root_pos[0]).hypot(pos[1] - root_pos[1]);
+    let scale = root_pos[0]
+        .abs()
+        .max(root_pos[1].abs())
+        .max(pos[0].abs())
+        .max(pos[1].abs())
+        .max(1.0);
+    gap.is_finite() && gap <= COINCIDENT_SNAP_RELATIVE_TOLERANCE * scale
 }
 
 fn find_root(

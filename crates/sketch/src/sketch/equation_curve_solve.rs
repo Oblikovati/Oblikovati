@@ -8,43 +8,60 @@ pub(super) fn append_equation_curve_sources(
     prepared: &mut super::compile::PreparedSketch,
 ) -> Result<(), SketchError> {
     for curve in &sketch.equation_curves {
-        let Some([start, end]) = curve.endpoints else {
-            continue;
-        };
-        let p0 = sketch.point(start)?.position;
-        let p1 = sketch.point(end)?.position;
-        let chord = (p1[0] - p0[0]).hypot(p1[1] - p0[1]);
-        let dist_vars = sketch
-            .point_variables(&[start, end])
-            .into_iter()
-            .map(|v| sketch.variable_column(v))
-            .collect::<Result<Vec<_>, _>>()?;
-        prepared.sources.push(PreparedConstraint {
-            equation: PlanarEquation::Distance {
-                measure: DistanceMeasure::Aligned,
-                target: chord,
-            },
-            projection: None,
-            variables: dist_vars,
-        });
-        prepared
-            .origins
-            .push(SketchRelationId::EquationCurve(curve.id));
-        if p0[0].hypot(p0[1]) <= crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
-            let start_vars = sketch
-                .point_variables(&[start])
-                .into_iter()
-                .map(|v| sketch.variable_column(v))
-                .collect::<Result<Vec<_>, _>>()?;
-            prepared.sources.push(PreparedConstraint {
-                equation: PlanarEquation::Fix(p0),
-                projection: None,
-                variables: start_vars,
-            });
-            prepared
-                .origins
-                .push(SketchRelationId::EquationCurve(curve.id));
+        if let Some(ends) = curve.endpoints {
+            append_one_equation_curve(sketch, curve.id, ends, prepared)?;
         }
     }
     Ok(())
+}
+
+fn append_one_equation_curve(
+    sketch: &Sketch2D,
+    curve_id: super::SketchEntityId,
+    [start, end]: [super::SketchEntityId; 2],
+    prepared: &mut super::compile::PreparedSketch,
+) -> Result<(), SketchError> {
+    let (p0, p1) = (sketch.point(start)?.position, sketch.point(end)?.position);
+    let target = (p1[0] - p0[0]).hypot(p1[1] - p0[1]);
+    let eq = PlanarEquation::Distance {
+        measure: DistanceMeasure::Aligned,
+        target,
+    };
+    push_point_equation(sketch, curve_id, &[start, end], eq, prepared)?;
+    if p0[0].hypot(p0[1]) <= crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
+        let fix = PlanarEquation::Fix(p0);
+        push_point_equation(sketch, curve_id, &[start], fix, prepared)?;
+    }
+    Ok(())
+}
+
+fn push_point_equation(
+    sketch: &Sketch2D,
+    curve_id: super::SketchEntityId,
+    points: &[super::SketchEntityId],
+    equation: PlanarEquation,
+    prepared: &mut super::compile::PreparedSketch,
+) -> Result<(), SketchError> {
+    let variables = point_columns(sketch, points)?;
+    let source = PreparedConstraint {
+        equation,
+        projection: None,
+        variables,
+    };
+    prepared.sources.push(source);
+    prepared
+        .origins
+        .push(SketchRelationId::EquationCurve(curve_id));
+    Ok(())
+}
+
+fn point_columns(
+    sketch: &Sketch2D,
+    points: &[super::SketchEntityId],
+) -> Result<Vec<usize>, SketchError> {
+    sketch
+        .point_variables(points)
+        .into_iter()
+        .map(|v| sketch.variable_column(v))
+        .collect()
 }

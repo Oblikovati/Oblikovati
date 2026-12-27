@@ -16,47 +16,80 @@ pub(super) fn corner_tangent_source(
             "owned tangent {constraint:?}: expected its curve to own the relation"
         )));
     }
-    let corner = sketch
+    let corner = find_owned_virtual_corner(sketch, constraint, *owner, line)?;
+    build_corner_tangent_constraint(sketch, *owner, line, curve, side, corner).map(Some)
+}
+
+fn find_owned_virtual_corner(
+    sketch: &Sketch2D,
+    constraint: &SketchConstraint,
+    owner: SketchEntityId,
+    line: SketchEntityId,
+) -> Result<SketchEntityId, SketchError> {
+    sketch
         .constraints
         .iter()
-        .find_map(|row| {
-            if sketch.owned_relations.get(&row.id) != Some(owner) {
-                return None;
-            }
-            match row.relation {
-                PlanarConstraint::PointOnLine {
-                    point,
-                    line: source,
-                } if source == line => Some(point),
-                _ => None,
-            }
-        })
+        .find_map(|row| owned_corner_point(sketch, row, owner, line))
         .ok_or_else(|| {
             SketchError::Definition(format!(
                 "owned tangent {constraint:?}: expected a corresponding virtual corner"
             ))
-        })?;
-    let line_points = sketch.line(line)?.endpoints;
-    let first = corner_trimmed_first(sketch, line, *owner)?;
-    let (trim, far) = if first {
-        (line_points[0], line_points[1])
-    } else {
-        (line_points[1], line_points[0])
-    };
+        })
+}
+
+fn owned_corner_point(
+    sketch: &Sketch2D,
+    row: &SketchConstraint,
+    owner: SketchEntityId,
+    line: SketchEntityId,
+) -> Option<SketchEntityId> {
+    if sketch.owned_relations.get(&row.id) != Some(&owner) {
+        return None;
+    }
+    match row.relation {
+        PlanarConstraint::PointOnLine { point, line: src } if src == line => Some(point),
+        _ => None,
+    }
+}
+
+fn build_corner_tangent_constraint(
+    sketch: &Sketch2D,
+    owner: SketchEntityId,
+    line: SketchEntityId,
+    curve: SketchEntityId,
+    side: super::super::LineContactSide,
+    corner: SketchEntityId,
+) -> Result<PreparedConstraint, SketchError> {
+    let first = corner_trimmed_first(sketch, line, owner)?;
+    let (trim, far) = ordered_line_endpoints(sketch, line, first)?;
     let center = sketch.arc(curve)?.center;
-    let variables = sketch
-        .point_variables(&[corner, far, trim, center])
-        .into_iter()
-        .map(|variable| sketch.variable_column(variable))
-        .collect::<Result<_, _>>()?;
-    Ok(Some(PreparedConstraint {
-        equation: PlanarEquation::CornerTangent {
-            side,
-            trimmed_first: first,
-        },
+    let variables = point_columns(sketch, &[corner, far, trim, center])?;
+    let equation = PlanarEquation::CornerTangent {
+        side,
+        trimmed_first: first,
+    };
+    Ok(PreparedConstraint {
+        equation,
         projection: None,
         variables,
-    }))
+    })
+}
+
+fn ordered_line_endpoints(
+    sketch: &Sketch2D,
+    line: SketchEntityId,
+    first: bool,
+) -> Result<(SketchEntityId, SketchEntityId), SketchError> {
+    let [a, b] = sketch.line(line)?.endpoints;
+    Ok(if first { (a, b) } else { (b, a) })
+}
+
+fn point_columns(sketch: &Sketch2D, points: &[SketchEntityId]) -> Result<Vec<usize>, SketchError> {
+    sketch
+        .point_variables(points)
+        .into_iter()
+        .map(|v| sketch.variable_column(v))
+        .collect()
 }
 pub(super) fn corner_trimmed_first(
     sketch: &Sketch2D,

@@ -10,6 +10,20 @@ pub(super) fn propagate(
     targets: &CoordinateTargets,
     grounded: &BTreeSet<usize>,
 ) -> Result<Vec<(usize, f64)>, SketchError> {
+    let (points, parents) = build_coincident_groups(sketch)?;
+    let groups = merge_group_targets(&points, &parents, anchors, targets)?;
+    Ok(collect_propagated_constants(
+        points.len(),
+        &parents,
+        &groups,
+        targets,
+        grounded,
+    ))
+}
+
+type CoincidentGroups = (BTreeMap<SketchEntityId, usize>, Vec<usize>);
+
+fn build_coincident_groups(sketch: &Sketch2D) -> Result<CoincidentGroups, SketchError> {
     let points: BTreeMap<_, _> = sketch
         .points()
         .iter()
@@ -18,38 +32,50 @@ pub(super) fn propagate(
         .collect();
     let mut parents: Vec<usize> = (0..points.len()).collect();
     for constraint in sketch.constraints() {
-        if let PlanarConstraint::Coincident {
-            points: [first, second],
-        } = constraint.relation
-        {
-            join(&points, &mut parents, first, second)?;
+        if let PlanarConstraint::Coincident { points: [a, b] } = constraint.relation {
+            join(&points, &mut parents, a, b)?;
         }
     }
+    Ok((points, parents))
+}
+
+fn merge_group_targets(
+    points: &BTreeMap<SketchEntityId, usize>,
+    parents: &[usize],
+    anchors: &[SketchPoint2D],
+    targets: &CoordinateTargets,
+) -> Result<BTreeMap<(usize, usize), Option<f64>>, SketchError> {
     let mut groups: BTreeMap<(usize, usize), Option<f64>> = BTreeMap::new();
     for (&column, &value) in targets {
-        merge_target(&mut groups, (root(&parents, column / 2), column % 2), value);
+        merge_target(&mut groups, (root(parents, column / 2), column % 2), value);
     }
     for anchor in anchors {
-        let point = point_index(&points, anchor.id)?;
-        for (axis, coordinate) in anchor.position.into_iter().enumerate() {
-            merge_target(&mut groups, (root(&parents, point), axis), Some(coordinate));
+        let point = point_index(points, anchor.id)?;
+        for (axis, coord) in anchor.position.into_iter().enumerate() {
+            merge_target(&mut groups, (root(parents, point), axis), Some(coord));
         }
     }
-    let mut result = Vec::new();
-    for column in 0..points.len() * 2 {
-        if grounded.contains(&column) {
-            continue;
-        }
-        let target = groups
-            .get(&(root(&parents, column / 2), column % 2))
-            .copied()
-            .flatten()
-            .or_else(|| targets.get(&column).copied().flatten());
-        if let Some(value) = target {
-            result.push((column, value));
-        }
-    }
-    Ok(result)
+    Ok(groups)
+}
+
+fn collect_propagated_constants(
+    point_count: usize,
+    parents: &[usize],
+    groups: &BTreeMap<(usize, usize), Option<f64>>,
+    targets: &CoordinateTargets,
+    grounded: &BTreeSet<usize>,
+) -> Vec<(usize, f64)> {
+    (0..point_count * 2)
+        .filter(|col| !grounded.contains(col))
+        .filter_map(|col| {
+            let val = groups
+                .get(&(root(parents, col / 2), col % 2))
+                .copied()
+                .flatten()
+                .or_else(|| targets.get(&col).copied().flatten())?;
+            Some((col, val))
+        })
+        .collect()
 }
 fn join(
     points: &BTreeMap<SketchEntityId, usize>,
