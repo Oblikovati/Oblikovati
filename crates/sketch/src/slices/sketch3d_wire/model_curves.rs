@@ -81,14 +81,7 @@ fn push_projection(
     request: &AddSketch3DSurfaceCurveArgs,
     projected_points: Vec<Vec3>,
 ) -> Result<SketchEntityId, Error> {
-    let output_mode = match request.projection_type.as_str() {
-        "alongVector" => SpatialProjectOutputMode::AlongVector,
-        "wrap" => SpatialProjectOutputMode::WrapToSurface,
-        _ => SpatialProjectOutputMode::ClosestPoint,
-    };
-    let along = request.project_direction.as_deref().unwrap_or_default();
-    let along = <Vec3>::try_from(along).unwrap_or([0.0, 0.0, 1.0]);
-    let is_along = output_mode == SpatialProjectOutputMode::AlongVector;
+    let (output_mode, direction) = projection_mode_and_dir(request);
     let id = alloc_entity_id(ids)?;
     let ordinal = next_ordinal(recipe.projected_curves.iter().map(|c| c.ordinal));
     recipe.projected_curves.push(SpatialSketchProjectedCurve {
@@ -97,10 +90,28 @@ fn push_projection(
         face: None,
         source_line: SketchEntityId(request.source_entity_id),
         output_mode,
-        direction: is_along.then(|| nearest_axis_dir(along)),
+        direction,
         projected_points,
     });
     Ok(id)
+}
+
+fn projection_mode_and_dir(
+    request: &AddSketch3DSurfaceCurveArgs,
+) -> (
+    SpatialProjectOutputMode,
+    Option<crate::spatial_sketch::SpatialProjectDirection>,
+) {
+    let output_mode = match request.projection_type.as_str() {
+        "alongVector" => SpatialProjectOutputMode::AlongVector,
+        "wrap" => SpatialProjectOutputMode::WrapToSurface,
+        _ => SpatialProjectOutputMode::ClosestPoint,
+    };
+    let along = request.project_direction.as_deref().unwrap_or_default();
+    let along = <Vec3>::try_from(along).unwrap_or([0.0, 0.0, 1.0]);
+    let dir =
+        (output_mode == SpatialProjectOutputMode::AlongVector).then(|| nearest_axis_dir(along));
+    (output_mode, dir)
 }
 
 fn push_on_face(
@@ -110,13 +121,7 @@ fn push_on_face(
     face_index: usize,
     path: Vec<Vec3>,
 ) -> Result<SketchEntityId, Error> {
-    // The path has the same number of spans between two `[u, v]` pairs of the request.
-    let pairs = request.uv.as_deref().unwrap_or_default().len() / 2;
-    let spans = pairs.saturating_sub(1).max(1);
-    let step = path.len().saturating_sub(1) / spans;
-    let fits = path.iter().step_by(step.max(1));
-    let fits = fits.map(|at| push_new_point(recipe, ids, *at));
-    let fit_points = fits.collect::<Result<_, _>>()?;
+    let fit_points = push_on_face_fits(recipe, ids, request, &path)?;
     let id = alloc_entity_id(ids)?;
     let ordinal = next_ordinal(recipe.curves_on_face.iter().map(|c| c.ordinal));
     recipe.curves_on_face.push(SpatialSketchCurveOnFace {
@@ -130,6 +135,22 @@ fn push_on_face(
         path,
     });
     Ok(id)
+}
+
+fn push_on_face_fits(
+    recipe: &mut SpatialSketchRecipe,
+    ids: &mut RecipeIdAllocator,
+    request: &AddSketch3DSurfaceCurveArgs,
+    path: &[Vec3],
+) -> Result<Vec<SketchEntityId>, Error> {
+    // The path has the same number of spans between two `[u, v]` pairs of the request.
+    let pairs = request.uv.as_deref().unwrap_or_default().len() / 2;
+    let spans = pairs.saturating_sub(1).max(1);
+    let step = (path.len().saturating_sub(1) / spans).max(1);
+    path.iter()
+        .step_by(step)
+        .map(|at| push_new_point(recipe, ids, *at))
+        .collect()
 }
 
 /// Include a curved edge: a round edge as an exact circle or arc, another edge as its path.
@@ -182,11 +203,7 @@ fn push_arc(
 ) -> Result<u64, Error> {
     let radius = distance(start, center);
     let sweep_radians = counterclockwise_angle(normal, center, [start, end]);
-    let [center, start, end] = [
-        push_new_point(recipe, ids, center)?,
-        push_new_point(recipe, ids, start)?,
-        push_new_point(recipe, ids, end)?,
-    ];
+    let [center, start, end] = push_point_triple(recipe, ids, [center, start, end])?;
     let id = alloc_entity_id(ids)?;
     recipe.arcs.push(SpatialSketchArc {
         id,
@@ -199,6 +216,18 @@ fn push_arc(
         construction: true,
     });
     Ok(id.0)
+}
+
+fn push_point_triple(
+    recipe: &mut SpatialSketchRecipe,
+    ids: &mut RecipeIdAllocator,
+    [a, b, c]: [Vec3; 3],
+) -> Result<[SketchEntityId; 3], Error> {
+    Ok([
+        push_new_point(recipe, ids, a)?,
+        push_new_point(recipe, ids, b)?,
+        push_new_point(recipe, ids, c)?,
+    ])
 }
 
 fn push_sampled_edge(

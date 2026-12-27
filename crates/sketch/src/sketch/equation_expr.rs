@@ -49,10 +49,12 @@ pub enum EquationExprStatus {
 }
 
 impl EquationExprStatus {
+    /// Return whether the equation expression parsed and type-checked cleanly.
     pub fn is_valid(&self) -> bool {
         matches!(self, Self::Valid { .. })
     }
 
+    /// Return the unit mismatch diagnostic message when status is `UnitError`.
     pub fn unit_error_message(&self) -> Option<&str> {
         match self {
             Self::UnitError { message, .. } => Some(message.as_str()),
@@ -84,45 +86,63 @@ pub fn analyze_equation_expr(
         Ok(ast) => ast,
         Err(err) => return EquationExprStatus::SyntaxError(err),
     };
+    match check_node(&ast, var, parameters) {
+        Ok(check) => resolve_analyzed_units(field, &ast, check, expected, parameters),
+        Err(err) => EquationExprStatus::SyntaxError(err),
+    }
+}
+
+fn resolve_analyzed_units(
+    field: &str,
+    ast: &ExprNode,
+    check: CheckInfo,
+    expected: ExpectedEquationUnit,
+    parameters: &ParameterCollection<u64>,
+) -> EquationExprStatus {
     let len_unit = parameters.units().preferred_name(Dimension::Length);
     let ang_unit = parameters.units().preferred_name(Dimension::Angle);
-    let mut check = match check_node(&ast, var, parameters) {
-        Ok(c) => c,
-        Err(err) => return EquationExprStatus::SyntaxError(err),
-    };
     let target = expected.powers();
-    // Apply Inventor's implicit denominator length rule: e.g. `x*x / 1` -> `x * x / 1 mm`.
-    if check.powers != target
-        && let Some(rewritten) = try_implicit_div_unit(&ast, check.powers, target, len_unit)
+    if let Some(with_units) = implicit_unit_rewrite(ast, check.powers, expected, len_unit, ang_unit)
     {
-        return EquationExprStatus::Valid {
-            depends_on_var: check.depends_on_var,
-            with_units: rewritten,
-        };
-    }
-    // Dimensionless expressions (e.g. `5`, `t`, `90*t`) adopt the expected output unit.
-    if check.powers == (0, 0) && target != (0, 0) {
-        let with_units = format_with_implicit_unit(&ast, expected, len_unit, ang_unit);
         return EquationExprStatus::Valid {
             depends_on_var: check.depends_on_var,
             with_units,
         };
     }
     if check.powers != target {
+        let message = format!(
+            "{field} contains unit errors. Expected units are {}.",
+            expected.label()
+        );
         return EquationExprStatus::UnitError {
             field: field.to_owned(),
             expected,
-            message: format!(
-                "{field} contains unit errors. Expected units are {}.",
-                expected.label()
-            ),
+            message,
         };
     }
-    check.formatted = format_node(&ast);
     EquationExprStatus::Valid {
         depends_on_var: check.depends_on_var,
-        with_units: check.formatted,
+        with_units: format_node(ast),
     }
+}
+
+fn implicit_unit_rewrite(
+    ast: &ExprNode,
+    actual: (i8, i8),
+    expected: ExpectedEquationUnit,
+    len_unit: &str,
+    ang_unit: &str,
+) -> Option<String> {
+    let target = expected.powers();
+    // Apply Inventor's implicit denominator length rule: e.g. `x*x / 1` -> `x * x / 1 mm`.
+    if actual != target
+        && let Some(rewritten) = try_implicit_div_unit(ast, actual, target, len_unit)
+    {
+        return Some(rewritten);
+    }
+    // Dimensionless expressions (e.g. `5`, `t`, `90*t`) adopt the expected output unit.
+    (actual == (0, 0) && target != (0, 0))
+        .then(|| format_with_implicit_unit(ast, expected, len_unit, ang_unit))
 }
 
 /// Evaluate a validated equation expression at `var_value` (in preferred units: `mm`, `deg`, or `ul`).
@@ -170,16 +190,15 @@ pub fn eval_bound_expr(
     }
     let len_unit = parameters.units().preferred_name(Dimension::Length);
     let value = eval_node(&ast, spec, 0.0, parameters, len_unit)?;
-    if !value.is_finite() {
-        return Err(format!("non-finite bound {src:?}"));
-    }
-    Ok(value)
+    value
+        .is_finite()
+        .then_some(value)
+        .ok_or_else(|| format!("non-finite bound {src:?}"))
 }
 
 struct CheckInfo {
     powers: (i8, i8),
     depends_on_var: bool,
-    formatted: String,
 }
 
 fn check_node(
@@ -188,95 +207,123 @@ fn check_node(
     parameters: &ParameterCollection<u64>,
 ) -> Result<CheckInfo, String> {
     match node {
-        ExprNode::Number { raw, unit, .. } => Ok(CheckInfo {
+        ExprNode::Number { unit, .. } => Ok(CheckInfo {
             powers: unit.map_or((0, 0), ExplicitUnit::powers),
             depends_on_var: false,
-            formatted: raw.clone(),
         }),
-        ExprNode::Var(name) => {
-            if !var.name.is_empty() && name.eq_ignore_ascii_case(var.name) {
-                return Ok(CheckInfo {
-                    powers: var.unit.powers(),
-                    depends_on_var: true,
-                    formatted: name.clone(),
-                });
-            }
-            if name.eq_ignore_ascii_case("pi") || name.eq_ignore_ascii_case("e") {
-                return Ok(CheckInfo {
-                    powers: (0, 0),
-                    depends_on_var: false,
-                    formatted: name.clone(),
-                });
-            }
-            if let Some(id) = parameters.find(name)
-                && let Ok(qty) = parameters.model_value(id)
-            {
-                let powers = match qty.dimension {
-                    Dimension::Length => (1, 0),
-                    Dimension::Angle => (0, 1),
-                    _ => (0, 0),
-                };
-                return Ok(CheckInfo {
-                    powers,
-                    depends_on_var: false,
-                    formatted: name.clone(),
-                });
-            }
-            Err(format!("unknown identifier {name:?}"))
-        }
+        ExprNode::Var(name) => check_var_node(name, var, parameters),
         ExprNode::Unary { rhs, .. } => check_node(rhs, var, parameters),
-        ExprNode::Binary { op, lhs, rhs } => {
-            let l = check_node(lhs, var, parameters)?;
-            let r = check_node(rhs, var, parameters)?;
-            let powers = match *op {
-                '*' => (l.powers.0 + r.powers.0, l.powers.1 + r.powers.1),
-                '/' => (l.powers.0 - r.powers.0, l.powers.1 - r.powers.1),
-                '+' | '-' => {
-                    if l.powers == r.powers {
-                        l.powers
-                    } else if l.powers == (0, 0) {
-                        r.powers
-                    } else if r.powers == (0, 0) {
-                        l.powers
-                    } else {
-                        // Unit mismatch in addition/subtraction -> force non-matching powers.
-                        (99, 99)
-                    }
-                }
-                '^' => {
-                    if let ExprNode::Number { value, .. } = rhs.as_ref() {
-                        let exp = value.round() as i8;
-                        (
-                            l.powers.0.saturating_mul(exp),
-                            l.powers.1.saturating_mul(exp),
-                        )
-                    } else {
-                        l.powers
-                    }
-                }
-                _ => (0, 0),
-            };
-            Ok(CheckInfo {
-                powers,
-                depends_on_var: l.depends_on_var || r.depends_on_var,
-                formatted: String::new(),
-            })
-        }
-        ExprNode::Call { name, arg } => {
-            let a = check_node(arg, var, parameters)?;
-            let powers = match name.as_str() {
-                "abs" => a.powers,
-                "sqrt" => (a.powers.0 / 2, a.powers.1 / 2),
-                "asin" | "acos" | "atan" => (0, 1),
-                _ => (0, 0),
-            };
-            Ok(CheckInfo {
-                powers,
-                depends_on_var: a.depends_on_var,
-                formatted: String::new(),
-            })
-        }
+        ExprNode::Binary { op, lhs, rhs } => check_binary_node(*op, lhs, rhs, var, parameters),
+        ExprNode::Call { name, arg } => check_call_node(name, arg, var, parameters),
     }
+}
+
+fn check_var_node(
+    name: &str,
+    var: EquationVarSpec,
+    parameters: &ParameterCollection<u64>,
+) -> Result<CheckInfo, String> {
+    if !var.name.is_empty() && name.eq_ignore_ascii_case(var.name) {
+        return Ok(CheckInfo {
+            powers: var.unit.powers(),
+            depends_on_var: true,
+        });
+    }
+    if name.eq_ignore_ascii_case("pi") || name.eq_ignore_ascii_case("e") {
+        return Ok(CheckInfo {
+            powers: (0, 0),
+            depends_on_var: false,
+        });
+    }
+    let powers = parameter_unit_powers(name, parameters)?;
+    Ok(CheckInfo {
+        powers,
+        depends_on_var: false,
+    })
+}
+
+fn parameter_unit_powers(
+    name: &str,
+    parameters: &ParameterCollection<u64>,
+) -> Result<(i8, i8), String> {
+    let id = parameters
+        .find(name)
+        .ok_or_else(|| format!("unknown identifier {name:?}"))?;
+    let qty = parameters
+        .model_value(id)
+        .map_err(|_| format!("unknown identifier {name:?}"))?;
+    Ok(match qty.dimension {
+        Dimension::Length => (1, 0),
+        Dimension::Angle => (0, 1),
+        _ => (0, 0),
+    })
+}
+
+fn check_binary_node(
+    op: char,
+    lhs: &ExprNode,
+    rhs: &ExprNode,
+    var: EquationVarSpec,
+    parameters: &ParameterCollection<u64>,
+) -> Result<CheckInfo, String> {
+    let (l, r) = (
+        check_node(lhs, var, parameters)?,
+        check_node(rhs, var, parameters)?,
+    );
+    let powers = binary_powers(op, l.powers, r.powers, rhs);
+    Ok(CheckInfo {
+        powers,
+        depends_on_var: l.depends_on_var || r.depends_on_var,
+    })
+}
+
+fn binary_powers(op: char, l: (i8, i8), r: (i8, i8), rhs: &ExprNode) -> (i8, i8) {
+    match op {
+        '*' => (l.0 + r.0, l.1 + r.1),
+        '/' => (l.0 - r.0, l.1 - r.1),
+        '+' | '-' => add_powers(l, r),
+        '^' => pow_powers(l, rhs),
+        _ => (0, 0),
+    }
+}
+
+fn add_powers(l: (i8, i8), r: (i8, i8)) -> (i8, i8) {
+    if l == r || r == (0, 0) {
+        l
+    } else if l == (0, 0) {
+        r
+    } else {
+        // Unit mismatch in addition/subtraction -> force non-matching powers.
+        (99, 99)
+    }
+}
+
+fn pow_powers(base: (i8, i8), rhs: &ExprNode) -> (i8, i8) {
+    if let ExprNode::Number { value, .. } = rhs {
+        let exp = value.round() as i8;
+        (base.0.saturating_mul(exp), base.1.saturating_mul(exp))
+    } else {
+        base
+    }
+}
+
+fn check_call_node(
+    name: &str,
+    arg: &ExprNode,
+    var: EquationVarSpec,
+    parameters: &ParameterCollection<u64>,
+) -> Result<CheckInfo, String> {
+    let a = check_node(arg, var, parameters)?;
+    let powers = match name {
+        "abs" => a.powers,
+        "sqrt" => (a.powers.0 / 2, a.powers.1 / 2),
+        "asin" | "acos" | "atan" => (0, 1),
+        _ => (0, 0),
+    };
+    Ok(CheckInfo {
+        powers,
+        depends_on_var: a.depends_on_var,
+    })
 }
 
 fn try_implicit_div_unit(
@@ -313,22 +360,19 @@ fn format_with_implicit_unit(
             raw, unit: None, ..
         } => format!("{raw} {unit}"),
         ExprNode::Var(name) => format!("1 {unit} * {name}"),
-        ExprNode::Binary { op: '*', lhs, rhs } => {
-            if let ExprNode::Number {
-                raw, unit: None, ..
-            } = lhs.as_ref()
-            {
-                let r = format_node(rhs);
-                return format!("{raw} {unit} * {r}");
-            }
-            let base = format_node(ast);
-            format!("{base} * 1 {unit}")
-        }
-        _ => {
-            let base = format_node(ast);
-            format!("{base} {unit}")
-        }
+        ExprNode::Binary { op: '*', lhs, rhs } => format_mul_with_unit(ast, lhs, rhs, unit),
+        _ => format!("{} {unit}", format_node(ast)),
     }
+}
+
+fn format_mul_with_unit(ast: &ExprNode, lhs: &ExprNode, rhs: &ExprNode, unit: &str) -> String {
+    if let ExprNode::Number {
+        raw, unit: None, ..
+    } = lhs
+    {
+        return format!("{raw} {unit} * {}", format_node(rhs));
+    }
+    format!("{} * 1 {unit}", format_node(ast))
 }
 
 fn format_node(node: &ExprNode) -> String {
@@ -353,68 +397,68 @@ fn eval_node(
     parameters: &ParameterCollection<u64>,
     len_unit: &str,
 ) -> Result<f64, String> {
+    let eval = |n| eval_node(n, var, var_value, parameters, len_unit);
     match node {
         ExprNode::Number { value, unit, .. } => {
             Ok(unit.map_or(*value, |u| u.to_preferred(*value, len_unit)))
         }
-        ExprNode::Var(name) => {
-            if !var.name.is_empty() && name.eq_ignore_ascii_case(var.name) {
-                return Ok(var_value);
-            }
-            if name.eq_ignore_ascii_case("pi") {
-                return Ok(std::f64::consts::PI);
-            }
-            if name.eq_ignore_ascii_case("e") {
-                return Ok(std::f64::consts::E);
-            }
-            if let Some(id) = parameters.find(name)
-                && let Ok(qty) = parameters.model_value(id)
-            {
-                return Ok(parameters.units().to_preferred(qty));
-            }
-            Err(format!("unknown identifier {name:?}"))
-        }
-        ExprNode::Unary { op, rhs } => {
-            let v = eval_node(rhs, var, var_value, parameters, len_unit)?;
-            Ok(if *op == '-' { -v } else { v })
-        }
-        ExprNode::Binary { op, lhs, rhs } => {
-            let l = eval_node(lhs, var, var_value, parameters, len_unit)?;
-            let r = eval_node(rhs, var, var_value, parameters, len_unit)?;
-            match *op {
-                '+' => Ok(l + r),
-                '-' => Ok(l - r),
-                '*' => Ok(l * r),
-                '/' => {
-                    if r.abs() < crate::tolerances::SINGULARITY_TOL {
-                        Err("division by zero".to_owned())
-                    } else {
-                        Ok(l / r)
-                    }
-                }
-                '^' => Ok(l.powf(r)),
-                _ => Err(format!("unknown operator {op}")),
-            }
-        }
-        ExprNode::Call { name, arg } => {
-            let v = eval_node(arg, var, var_value, parameters, len_unit)?;
-            match name.as_str() {
-                "sin" => Ok(v.to_radians().sin()),
-                "cos" => Ok(v.to_radians().cos()),
-                "tan" => Ok(v.to_radians().tan()),
-                "asin" => Ok(v.asin().to_degrees()),
-                "acos" => Ok(v.acos().to_degrees()),
-                "atan" => Ok(v.atan().to_degrees()),
-                "sinh" => Ok(v.sinh()),
-                "cosh" => Ok(v.cosh()),
-                "tanh" => Ok(v.tanh()),
-                "sqrt" => Ok(v.sqrt()),
-                "abs" => Ok(v.abs()),
-                "exp" => Ok(v.exp()),
-                "ln" => Ok(v.ln()),
-                "log" => Ok(v.log10()),
-                _ => Err(format!("unknown function {name:?}")),
-            }
-        }
+        ExprNode::Var(name) => eval_var(name, var, var_value, parameters),
+        ExprNode::Unary { op, rhs } => Ok(if *op == '-' { -eval(rhs)? } else { eval(rhs)? }),
+        ExprNode::Binary { op, lhs, rhs } => eval_binary(*op, eval(lhs)?, eval(rhs)?),
+        ExprNode::Call { name, arg } => eval_call(name, eval(arg)?),
+    }
+}
+
+fn eval_var(
+    name: &str,
+    var: EquationVarSpec,
+    var_value: f64,
+    parameters: &ParameterCollection<u64>,
+) -> Result<f64, String> {
+    if !var.name.is_empty() && name.eq_ignore_ascii_case(var.name) {
+        return Ok(var_value);
+    }
+    if name.eq_ignore_ascii_case("pi") {
+        return Ok(std::f64::consts::PI);
+    }
+    if name.eq_ignore_ascii_case("e") {
+        return Ok(std::f64::consts::E);
+    }
+    parameters
+        .find(name)
+        .and_then(|id| parameters.model_value(id).ok())
+        .map(|qty| parameters.units().to_preferred(qty))
+        .ok_or_else(|| format!("unknown identifier {name:?}"))
+}
+
+fn eval_binary(op: char, l: f64, r: f64) -> Result<f64, String> {
+    match op {
+        '+' => Ok(l + r),
+        '-' => Ok(l - r),
+        '*' => Ok(l * r),
+        '/' if r.abs() < crate::tolerances::SINGULARITY_TOL => Err("division by zero".to_owned()),
+        '/' => Ok(l / r),
+        '^' => Ok(l.powf(r)),
+        _ => Err(format!("unknown operator {op}")),
+    }
+}
+
+fn eval_call(name: &str, v: f64) -> Result<f64, String> {
+    match name {
+        "sin" => Ok(v.to_radians().sin()),
+        "cos" => Ok(v.to_radians().cos()),
+        "tan" => Ok(v.to_radians().tan()),
+        "asin" => Ok(v.asin().to_degrees()),
+        "acos" => Ok(v.acos().to_degrees()),
+        "atan" => Ok(v.atan().to_degrees()),
+        "sinh" => Ok(v.sinh()),
+        "cosh" => Ok(v.cosh()),
+        "tanh" => Ok(v.tanh()),
+        "sqrt" => Ok(v.sqrt()),
+        "abs" => Ok(v.abs()),
+        "exp" => Ok(v.exp()),
+        "ln" => Ok(v.ln()),
+        "log" => Ok(v.log10()),
+        _ => Err(format!("unknown function {name:?}")),
     }
 }

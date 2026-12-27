@@ -105,21 +105,18 @@ impl SketchImageOrientation {
         src_w: usize,
         src_h: usize,
     ) -> (usize, usize) {
-        let (out_w, _out_h) = self.output_dimensions(src_w, src_h);
+        let (out_w, _) = self.output_dimensions(src_w, src_h);
         let rx = if self.flip_horizontal {
             out_w.saturating_sub(1).saturating_sub(dx)
         } else {
             dx
         };
-        let ry = dy;
+        let (mx, my) = (src_w.saturating_sub(1), src_h.saturating_sub(1));
         match self.quarter_turns_ccw % 4 {
-            0 => (rx, ry),
-            1 => (src_w.saturating_sub(1).saturating_sub(ry), rx),
-            2 => (
-                src_w.saturating_sub(1).saturating_sub(rx),
-                src_h.saturating_sub(1).saturating_sub(ry),
-            ),
-            _ => (ry, src_h.saturating_sub(1).saturating_sub(rx)),
+            0 => (rx, dy),
+            1 => (mx.saturating_sub(dy), rx),
+            2 => (mx.saturating_sub(rx), my.saturating_sub(dy)),
+            _ => (dy, my.saturating_sub(rx)),
         }
     }
 }
@@ -220,6 +217,11 @@ impl SketchImage {
 
     /// Validate image reference, coordinates, dimensions, rotation, and opacity.
     pub fn validate(&self) -> Result<(), SketchError> {
+        self.validate_identity()?;
+        self.validate_geometry()
+    }
+
+    fn validate_identity(&self) -> Result<(), SketchError> {
         if self.id.0 == 0 {
             return Err(SketchError::Definition(
                 "sketch image ID 0: expected a nonzero entity identity".into(),
@@ -230,6 +232,10 @@ impl SketchImage {
                 "sketch image reference: expected a non-empty path without NUL".into(),
             ));
         }
+        Ok(())
+    }
+
+    fn validate_geometry(&self) -> Result<(), SketchError> {
         if !self.anchor[0].is_finite() || !self.anchor[1].is_finite() {
             return Err(SketchError::Definition(
                 "sketch image anchor: expected finite coordinates".into(),
@@ -296,13 +302,14 @@ impl DocumentSketches {
             )));
         }
         let index = self.index(sketch)?;
+        let target = &mut self.sketches[index];
         if image.ordinal == 0 {
-            image.ordinal = self.sketches[index].next_image_ordinal();
+            image.ordinal = target.next_image_ordinal();
         }
         if image.name.trim().is_empty() {
             image.name = format!("Image{}", image.ordinal);
         }
-        self.sketches[index].images.push(image);
+        target.images.push(image);
         Ok(())
     }
 

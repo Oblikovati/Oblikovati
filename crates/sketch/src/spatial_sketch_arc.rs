@@ -260,10 +260,12 @@ fn normalize(v: [f64; 3]) -> Option<[f64; 3]> {
 }
 
 impl super::SpatialSketch {
+    /// Look up a 3D sketch arc by its entity identity.
     pub fn arc(&self, id: SketchEntityId) -> Option<&SpatialSketchArc> {
         self.arcs.iter().find(|arc| arc.id == id)
     }
 
+    /// Resolve the center, start, and end 3D point coordinates of `arc`.
     pub fn arc_points(&self, arc: &SpatialSketchArc) -> Option<([f64; 3], [f64; 3], [f64; 3])> {
         let c = self.point(arc.center)?.position;
         let s = self.point(arc.start)?.position;

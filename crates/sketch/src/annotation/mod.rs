@@ -59,9 +59,8 @@ impl DocumentSketches {
         parameters: &ParameterSheet,
         resolve: impl Fn(&PlacedSketch) -> Result<ResolvedFrame, String>,
     ) -> Vec<SketchAnnotation> {
-        let visible = self.sketches().iter().filter(|sketch| sketch.visible());
         let mut annotations = Vec::new();
-        for sketch in visible {
+        for sketch in self.sketches().iter().filter(|sketch| sketch.visible()) {
             match resolve(sketch) {
                 Ok(frame) => SketchAnnotator {
                     sketch,
@@ -107,28 +106,29 @@ impl SketchAnnotator<'_> {
         id: SketchConstraintId,
         parameter: u64,
     ) -> Result<SketchAnnotation, String> {
-        let geometry = self.sketch.geometry();
         let at = self.label_position(id)?;
-        let line = measurement_line(geometry, id, at);
-        let bend = line.iter().flat_map(|shape| &shape.bend);
+        let mut label = self.build_dimension_label(id, at)?;
+        self.write_text(id, parameter, &mut label)?;
+        Ok(SketchAnnotation::Dimension(Box::new(label)))
+    }
+
+    fn build_dimension_label(
+        &self,
+        id: SketchConstraintId,
+        at: [f64; 2],
+    ) -> Result<SketchDimensionLabel, String> {
+        let shape = measurement_line(self.sketch.geometry(), id, at);
         let to_model = |[a, b]: [[f64; 2]; 2]| Ok::<_, String>([self.model(a)?, self.model(b)?]);
-        let mut label = SketchDimensionLabel {
+        let bend = shape.iter().flat_map(|s| &s.bend);
+        Ok(SketchDimensionLabel {
             sketch: self.sketch.id().0,
             constraint: id.0,
             at: self.model(at)?,
-            line: line
-                .as_ref()
-                .map(|shape| to_model(shape.line))
-                .transpose()?,
-            bend: bend.map(|at| self.model(*at)).collect::<Result<_, _>>()?,
-            witnesses: line
-                .and_then(|shape| shape.witnesses)
-                .map(to_model)
-                .transpose()?,
+            line: shape.as_ref().map(|s| to_model(s.line)).transpose()?,
+            bend: bend.map(|p| self.model(*p)).collect::<Result<_, _>>()?,
+            witnesses: shape.and_then(|s| s.witnesses).map(to_model).transpose()?,
             ..Default::default()
-        };
-        self.write_text(id, parameter, &mut label)?;
-        Ok(SketchAnnotation::Dimension(Box::new(label)))
+        })
     }
 
     /// The position that the user selected, else a position near the measured geometry.
@@ -147,42 +147,96 @@ impl SketchAnnotator<'_> {
         parameter: u64,
         label: &mut SketchDimensionLabel,
     ) -> Result<(), String> {
-        let geometry = self.sketch.geometry();
-        let measured = geometry.measure_dimension(id).map_err(|e| e.to_string())?;
-        let driven = geometry.dimension_is_reference(id);
-        let state = self.parameters.get(parameter);
-        let state = state.ok_or_else(|| format!("parameter {parameter}: expected a sheet row"))?;
-        let expression = self
-            .parameters
-            .scalar_editor_expression(parameter, measured.dimension)
-            .unwrap_or_else(|_| state.source.clone());
-        let drivers = self.parameters.drivers(parameter);
+        let measured = self
+            .sketch
+            .geometry()
+            .measure_dimension(id)
+            .map_err(|e| e.to_string())?;
+        let state = self.parameter_state(parameter)?;
+        let expression = self.editor_expression(parameter, state, measured);
+        let has_drivers = !self.parameter_drivers(parameter)?.is_empty();
+        label.driven = self.dimension_is_reference(id)?;
         let reading = DimensionReading {
             parameters: self.parameters,
             state,
             measured,
             expression: &expression,
-            has_drivers: !drivers.map_err(|e| e.to_string())?.is_empty(),
+            has_drivers,
         };
-        label.driven = driven.map_err(|e| e.to_string())?;
+        self.apply_reading_text(id, &reading, label)
+    }
+
+    fn parameter_state(
+        &self,
+        parameter: u64,
+    ) -> Result<&oblikovati_parameters::ParameterState<u64>, String> {
+        self.parameters
+            .get(parameter)
+            .ok_or_else(|| format!("parameter {parameter}: expected a sheet row"))
+    }
+
+    fn dimension_is_reference(&self, id: SketchConstraintId) -> Result<bool, String> {
+        self.sketch
+            .geometry()
+            .dimension_is_reference(id)
+            .map_err(|e| e.to_string())
+    }
+
+    fn parameter_drivers(&self, parameter: u64) -> Result<Vec<u64>, String> {
+        self.parameters
+            .drivers(parameter)
+            .map_err(|e| e.to_string())
+    }
+
+    fn editor_expression(
+        &self,
+        parameter: u64,
+        state: &oblikovati_parameters::ParameterState<u64>,
+        measured: crate::quantity::Quantity,
+    ) -> String {
+        self.parameters
+            .scalar_editor_expression(parameter, measured.dimension)
+            .unwrap_or_else(|_| state.source.clone())
+    }
+
+    fn apply_reading_text(
+        &self,
+        id: SketchConstraintId,
+        reading: &DimensionReading<'_>,
+        label: &mut SketchDimensionLabel,
+    ) -> Result<(), String> {
         let DimensionText { text, basic_box } = reading.text(label.driven)?;
-        label.text = if self.is_linear_diameter(id) {
+        label.text = self.prefixed_dimension_text(id, text);
+        label.basic_box = basic_box;
+        label.unit = reading.unit();
+        label.parameter = reading.state.name.clone();
+        // The parameter of a driven dimension keeps its old source, thus only the size is true.
+        label.expression =
+            self.label_expression(label.driven, reading.measured, reading.expression)?;
+        Ok(())
+    }
+
+    fn prefixed_dimension_text(&self, id: SketchConstraintId, text: String) -> String {
+        if self.is_linear_diameter(id) {
             format!("{DIAMETER_SIGN}{text}")
         } else {
             text
-        };
-        label.basic_box = basic_box;
-        label.unit = reading.unit();
-        // The parameter of a driven dimension keeps its old source, thus only the size is true.
-        let expression = if label.driven {
-            let shown = self.parameters.units().format_display(measured);
-            shown.map_err(|cause| cause.to_string())?
-        } else {
-            expression
-        };
-        label.parameter = state.name.clone();
-        label.expression = expression;
-        Ok(())
+        }
+    }
+
+    fn label_expression(
+        &self,
+        driven: bool,
+        measured: crate::quantity::Quantity,
+        expression: &str,
+    ) -> Result<String, String> {
+        if !driven {
+            return Ok(expression.to_owned());
+        }
+        self.parameters
+            .units()
+            .format_display(measured)
+            .map_err(|e| e.to_string())
     }
 
     fn is_linear_diameter(&self, id: SketchConstraintId) -> bool {
@@ -238,24 +292,35 @@ impl SketchAnnotator<'_> {
     fn collect_freedoms(&self, annotations: &mut Vec<SketchAnnotation>) {
         let geometry = self.sketch.geometry();
         let marks = geometry.freedom_indicators(self.parameters, &self.frame.1, Default::default());
-        let marks = match marks {
-            Ok(marks) => marks,
+        match marks {
+            Ok(marks) => annotations.extend(
+                marks
+                    .into_iter()
+                    .filter_map(|m| self.freedom_mark(m.position, &m.axes, m.kind)),
+            ),
             Err(cause) => {
-                annotations.push(declined(self.sketch, format!("freedom marks: {cause}")));
-                return;
+                annotations.push(declined(self.sketch, format!("freedom marks: {cause}")))
             }
-        };
-        annotations.extend(marks.into_iter().filter_map(|mark| {
-            let [x, y] = mark.position;
-            let tips = mark.axes.iter();
-            let tips = tips.filter_map(|[dx, dy]| self.model([x + dx, y + dy]).ok());
-            Some(SketchAnnotation::Freedom {
-                sketch: self.sketch.id().0,
-                at: self.model(mark.position).ok()?,
-                tips: tips.collect(),
-                rotation: mark.kind == FreedomIndicatorKind::Rotation,
-            })
-        }));
+        }
+    }
+
+    fn freedom_mark(
+        &self,
+        position: [f64; 2],
+        axes: &[[f64; 2]],
+        kind: FreedomIndicatorKind,
+    ) -> Option<SketchAnnotation> {
+        let [x, y] = position;
+        let tips = axes
+            .iter()
+            .filter_map(|[dx, dy]| self.model([x + dx, y + dy]).ok())
+            .collect();
+        Some(SketchAnnotation::Freedom {
+            sketch: self.sketch.id().0,
+            at: self.model(position).ok()?,
+            tips,
+            rotation: kind == FreedomIndicatorKind::Rotation,
+        })
     }
 
     fn model(&self, point: [f64; 2]) -> Result<[f64; 3], String> {

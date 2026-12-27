@@ -121,6 +121,7 @@ impl SketchFrameEditDefinition {
         }
         Ok(())
     }
+    /// Return whether this frame edit depends on any external datum or topology references.
     pub fn requires_datums(&self) -> bool {
         !self.read_keys().is_empty()
     }

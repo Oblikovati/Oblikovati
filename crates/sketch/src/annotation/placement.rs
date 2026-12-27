@@ -16,12 +16,13 @@ const ROUND_PART: f64 = 1.4;
 
 /// A position beside the measured geometry; no result for geometry that has no position.
 pub(super) fn default_position(sketch: &Sketch2D, id: SketchConstraintId) -> Option<Point> {
+    let mut rows = sketch.constraints().iter();
+    let relation = &rows.find(|row| row.id == id)?.relation;
+    default_linear_position(sketch, relation).or_else(|| default_curve_position(sketch, relation))
+}
+
+fn default_linear_position(sketch: &Sketch2D, relation: &PlanarConstraint) -> Option<Point> {
     use PlanarConstraint as R;
-    let relation = &sketch
-        .constraints()
-        .iter()
-        .find(|row| row.id == id)?
-        .relation;
     match relation {
         R::Distance {
             points: [a, b],
@@ -29,10 +30,6 @@ pub(super) fn default_position(sketch: &Sketch2D, id: SketchConstraintId) -> Opt
             ..
         } => beside([point_at(sketch, *a)?, point_at(sketch, *b)?], *measure),
         R::Offset { point, line, .. } => middle_of(sketch, [*point, *line]),
-        R::Radius { curve, .. }
-        | R::Diameter { curve, .. }
-        | R::ArcLength { arc: curve, .. }
-        | R::ArcSweep { arc: curve, .. } => outside_round(sketch, *curve),
         R::Angle {
             lines, supplement, ..
         } => in_angle(sketch, *lines, *supplement),
@@ -40,7 +37,18 @@ pub(super) fn default_position(sketch: &Sketch2D, id: SketchConstraintId) -> Opt
             middle_of(sketch, *points)
         }
         R::TangentDistance { line, curve, .. } => middle_of(sketch, [*line, *curve]),
-        R::CircleOffset { source, .. } => outside_round(sketch, *source),
+        _ => None,
+    }
+}
+
+fn default_curve_position(sketch: &Sketch2D, relation: &PlanarConstraint) -> Option<Point> {
+    use PlanarConstraint as R;
+    match relation {
+        R::Radius { curve, .. }
+        | R::Diameter { curve, .. }
+        | R::ArcLength { arc: curve, .. }
+        | R::ArcSweep { arc: curve, .. }
+        | R::CircleOffset { source: curve, .. } => outside_round(sketch, *curve),
         R::CornerSetback { points, .. } => point_at(sketch, points[0]),
         R::LineAngle { line: owner, .. }
         | R::EllipseRadius { ellipse: owner, .. }
@@ -77,6 +85,14 @@ fn in_angle(sketch: &Sketch2D, lines: [SketchEntityId; 2], supplement: bool) -> 
     if (place.signs[0] * place.signs[1] < 0.0) == supplement {
         return Some(middle);
     }
+    bisect_angle_sector(first, place, supplement)
+}
+
+fn bisect_angle_sector(
+    first: [Point; 2],
+    place: super::dimension_line::Sector,
+    supplement: bool,
+) -> Option<Point> {
     let [u, v] = place.directions;
     let half = between(first, 0.5);
     let arm = [half[0] - place.corner[0], half[1] - place.corner[1]];

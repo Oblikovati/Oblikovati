@@ -176,6 +176,7 @@ impl Sketch2D {
             .map(|variable| self.variable_column(variable))
             .collect()
     }
+    /// Register an existing unowned constraint as structurally owned by `owner`.
     pub fn own_relation(
         &mut self,
         owner: SketchEntityId,
@@ -281,6 +282,7 @@ impl Sketch2D {
         Ok(first_position == second_position
             || self.coincidence_path(first, second, &std::collections::BTreeSet::new()))
     }
+    /// Return whether `first` and `second` are connected by surviving coincident constraints.
     pub fn coincidence_path(
         &self,
         first: SketchEntityId,

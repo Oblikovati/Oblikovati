@@ -138,6 +138,7 @@ impl Sketch2D {
         self.set_bound_text_style(id, style, parameter_bindings)
     }
 
+    /// Update the style and parameter bindings of an existing sketch text entity.
     pub fn set_bound_text_style(
         &mut self,
         id: SketchEntityId,

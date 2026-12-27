@@ -12,6 +12,7 @@ impl CopyIdentities {
                 .collect(),
         )
     }
+    /// Reserve fresh target entity identities for every source entity in `sources`.
     pub fn reserve(
         target: &Sketch2D,
         sources: &[SketchEntityId],
@@ -20,9 +21,11 @@ impl CopyIdentities {
         let copies = target.reserve_edit_identities(sources.len(), reserve)?;
         Ok(Self(sources.iter().copied().zip(copies).collect()))
     }
+    /// Look up the reserved copy identity corresponding to `source`.
     pub fn get(&self, source: SketchEntityId) -> Result<SketchEntityId, SketchError> {
         self.0.get(&source).copied().ok_or_else(|| SketchError::Definition(format!("copy source {source:?}: expected a reserved identity in the complete copy footprint")))
     }
+    /// Map each source identity in `sources` to a `(source, copy)` pair.
     pub fn relations(
         &self,
         sources: &[SketchEntityId],
@@ -32,6 +35,7 @@ impl CopyIdentities {
             .map(|source| self.get(*source).map(|copy| (*source, copy)))
             .collect()
     }
+    /// Resolve a two-point source array to its reserved copy identities.
     pub fn pair(&self, points: [SketchEntityId; 2]) -> Result<[SketchEntityId; 2], SketchError> {
         Ok([self.get(points[0])?, self.get(points[1])?])
     }

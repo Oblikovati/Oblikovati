@@ -8,6 +8,7 @@ pub(super) struct IntervalDual {
     pub gradient: Vec<Enclosure>,
 }
 impl IntervalDual {
+    /// Construct a constant interval dual number with a zero gradient of length `count`.
     pub fn constant(value: Enclosure, count: usize) -> Result<Self, String> {
         let zero = Enclosure::new([0.0, 0.0])?;
         Ok(Self {
@@ -15,6 +16,7 @@ impl IntervalDual {
             gradient: vec![zero; count],
         })
     }
+    /// Construct a variable interval dual number with a unit derivative at `index`.
     pub fn variable(value: Enclosure, index: usize, count: usize) -> Result<Self, String> {
         let zero = Enclosure::new([0.0, 0.0])?;
         let one = Enclosure::new([1.0, 1.0])?;

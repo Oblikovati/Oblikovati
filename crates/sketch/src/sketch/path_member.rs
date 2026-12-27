@@ -12,6 +12,7 @@ pub enum SketchPathMember {
 }
 
 impl SketchPathMember {
+    /// Convert this path member into a primitive creation request referencing `points`.
     pub fn primitive(
         self,
         points: &[SketchEntityId],
@@ -38,6 +39,7 @@ impl SketchPathMember {
         })
     }
 }
+/// Resolve `index` in `ids`, returning a definition error when out of bounds.
 pub fn indexed_entity(ids: &[SketchEntityId], index: usize) -> Result<SketchEntityId, SketchError> {
     ids.get(index).copied().ok_or_else(|| {
         SketchError::Definition(format!(

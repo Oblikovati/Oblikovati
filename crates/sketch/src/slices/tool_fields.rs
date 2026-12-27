@@ -112,61 +112,82 @@ const AIMED_ARC_FIELDS: &[ToolField] = &[
     length("secondary", "Radius", ""),
 ];
 
+const RECT_FIELDS: &[ToolField] = &[
+    length("primary", "Width", ""),
+    length("secondary", "Height", ""),
+];
+const CIRCLE_FIELDS: &[ToolField] = &[length("primary", "Radius", "")];
+const ELLIPSE_FIELDS: &[ToolField] = &[
+    length("primary", "Major radius", ""),
+    length("secondary", "Minor radius", ""),
+];
+const POLYGON_FIELDS: &[ToolField] = &[
+    number("sides", "Sides", "6"),
+    length("primary", "Radius", ""),
+];
+const ARC_SLOT_FIELDS: &[ToolField] = &[length("secondary", "Width", "")];
+const TEXT_FIELDS: &[ToolField] = &[
+    text("text", "Text", "Label"),
+    length("primary", "Height", "3.5 mm"),
+    choice("text_style", "Style", TEXT_STYLES),
+];
+const EQUATION_FIELDS: &[ToolField] = &[
+    text("text", "x(t); y(t)", "10 mm * t; 5 mm * sin(t)"),
+    number("primary", "t min", "0"),
+    number("secondary", "t max", "1"),
+];
+const FILLET_FIELDS: &[ToolField] = &[length("primary", "Radius", "2 mm")];
+const CHAMFER_FIELDS: &[ToolField] = &[
+    length("primary", "Distance", "2 mm"),
+    length("secondary", "Second distance", ""),
+];
+const OFFSET_FIELDS: &[ToolField] = &[length("primary", "Distance", "2 mm")];
+const ROTATE_FIELDS: &[ToolField] = &[angle("primary", "Angle", "90 deg")];
+const SCALE_FIELDS: &[ToolField] = &[number("primary", "Factor", "2")];
+const RECT_PATTERN_FIELDS: &[ToolField] = &[
+    number("sides", "Columns", "2"),
+    length("primary", "Column spacing", "10 mm"),
+    number("rows", "Rows", "1"),
+    length("secondary", "Row spacing", "10 mm"),
+];
+const CIRC_PATTERN_FIELDS: &[ToolField] = &[
+    number("sides", "Count", "6"),
+    angle("primary", "Angle", "360 deg"),
+];
+const BLOCK_NAME_FIELDS: &[ToolField] = &[text("text", "Block Name", "Block1")];
+const FORMAT_FIELDS: &[ToolField] = &[
+    choice("lineType", "Line type", LINE_TYPES),
+    length("weight", "Line weight", ""),
+    text("color", "Color (#RRGGBB or Default)", ""),
+];
+const REGION_FIELDS: &[ToolField] = &[number("profile", "Profile", "0")];
+const DOCTOR_FIELDS: &[ToolField] = &[choice("check", "Check", SKETCH_CHECKS)];
+const FRAME_FIELDS: &[ToolField] = &[
+    number("sketch", "Sketch", ""),
+    text("origin", "Origin (x,y,z or a point)", ""),
+    text("axis", "Axis reference", ""),
+    choice("frameAxis", "Sketch axis", &["X", "Y"]),
+    choice("direction", "Direction", &["Forward", "Reverse"]),
+];
+
 /// The typed inputs of `kind`, in the order in which the command line fills them.
 pub(crate) fn fields_for(kind: SketchToolKind) -> &'static [ToolField] {
     use SketchToolKind as K;
     match kind {
         K::Line | K::MidpointLine => AIMED_FIELDS,
-        K::Rectangle | K::CenterRectangle => {
-            const {
-                &[
-                    length("primary", "Width", ""),
-                    length("secondary", "Height", ""),
-                ]
-            }
-        }
-        K::Circle => const { &[length("primary", "Radius", "")] },
-        K::Ellipse => {
-            const {
-                &[
-                    length("primary", "Major radius", ""),
-                    length("secondary", "Minor radius", ""),
-                ]
-            }
-        }
-        K::Polygon => {
-            const {
-                &[
-                    number("sides", "Sides", "6"),
-                    length("primary", "Radius", ""),
-                ]
-            }
-        }
+        K::Rectangle | K::CenterRectangle => RECT_FIELDS,
+        K::Circle => CIRCLE_FIELDS,
+        K::Ellipse => ELLIPSE_FIELDS,
+        K::Polygon => POLYGON_FIELDS,
         K::ThreePointRectangle
         | K::ThreePointCenterRectangle
         | K::StraightSlot
         | K::SlotOverall
         | K::SlotCenterPoint => AIMED_WIDTH_FIELDS,
         K::ThreePointArc => AIMED_ARC_FIELDS,
-        K::ArcSlot | K::SlotCenterPointArc => const { &[length("secondary", "Width", "")] },
-        K::Text => {
-            const {
-                &[
-                    text("text", "Text", "Label"),
-                    length("primary", "Height", "3.5 mm"),
-                    choice("text_style", "Style", TEXT_STYLES),
-                ]
-            }
-        }
-        K::EquationCurve => {
-            const {
-                &[
-                    text("text", "x(t); y(t)", "10 mm * t; 5 mm * sin(t)"),
-                    number("primary", "t min", "0"),
-                    number("secondary", "t max", "1"),
-                ]
-            }
-        }
+        K::ArcSlot | K::SlotCenterPointArc => ARC_SLOT_FIELDS,
+        K::Text => TEXT_FIELDS,
+        K::EquationCurve => EQUATION_FIELDS,
         _ => modify_fields(kind),
     }
 }
@@ -174,37 +195,14 @@ pub(crate) fn fields_for(kind: SketchToolKind) -> &'static [ToolField] {
 fn modify_fields(kind: SketchToolKind) -> &'static [ToolField] {
     use SketchToolKind as K;
     match kind {
-        K::Fillet => const { &[length("primary", "Radius", "2 mm")] },
-        K::Chamfer => {
-            const {
-                &[
-                    length("primary", "Distance", "2 mm"),
-                    length("secondary", "Second distance", ""),
-                ]
-            }
-        }
-        K::Offset => const { &[length("primary", "Distance", "2 mm")] },
-        K::Rotate => const { &[angle("primary", "Angle", "90 deg")] },
-        K::Scale => const { &[number("primary", "Factor", "2")] },
-        K::RectangularPattern => {
-            const {
-                &[
-                    number("sides", "Columns", "2"),
-                    length("primary", "Column spacing", "10 mm"),
-                    number("rows", "Rows", "1"),
-                    length("secondary", "Row spacing", "10 mm"),
-                ]
-            }
-        }
-        K::CircularPattern => {
-            const {
-                &[
-                    number("sides", "Count", "6"),
-                    angle("primary", "Angle", "360 deg"),
-                ]
-            }
-        }
-        K::CreateBlock | K::PlaceBlock => const { &[text("text", "Block Name", "Block1")] },
+        K::Fillet => FILLET_FIELDS,
+        K::Chamfer => CHAMFER_FIELDS,
+        K::Offset => OFFSET_FIELDS,
+        K::Rotate => ROTATE_FIELDS,
+        K::Scale => SCALE_FIELDS,
+        K::RectangularPattern => RECT_PATTERN_FIELDS,
+        K::CircularPattern => CIRC_PATTERN_FIELDS,
+        K::CreateBlock | K::PlaceBlock => BLOCK_NAME_FIELDS,
         _ => inspect_fields(kind),
     }
 }
@@ -213,28 +211,10 @@ fn modify_fields(kind: SketchToolKind) -> &'static [ToolField] {
 fn inspect_fields(kind: SketchToolKind) -> &'static [ToolField] {
     use SketchToolKind as K;
     match kind {
-        K::Format => {
-            const {
-                &[
-                    choice("lineType", "Line type", LINE_TYPES),
-                    length("weight", "Line weight", ""),
-                    text("color", "Color (#RRGGBB or Default)", ""),
-                ]
-            }
-        }
-        K::RegionProperties => const { &[number("profile", "Profile", "0")] },
-        K::Doctor => const { &[choice("check", "Check", SKETCH_CHECKS)] },
-        K::EditCoordinateSystem => {
-            const {
-                &[
-                    number("sketch", "Sketch", ""),
-                    text("origin", "Origin (x,y,z or a point)", ""),
-                    text("axis", "Axis reference", ""),
-                    choice("frameAxis", "Sketch axis", &["X", "Y"]),
-                    choice("direction", "Direction", &["Forward", "Reverse"]),
-                ]
-            }
-        }
+        K::Format => FORMAT_FIELDS,
+        K::RegionProperties => REGION_FIELDS,
+        K::Doctor => DOCTOR_FIELDS,
+        K::EditCoordinateSystem => FRAME_FIELDS,
         _ => &[],
     }
 }

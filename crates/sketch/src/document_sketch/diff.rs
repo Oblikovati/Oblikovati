@@ -12,47 +12,42 @@ impl DocumentSketches {
             return None;
         }
         let mut changed = BTreeSet::new();
-        let old_planar: BTreeMap<u64, &PlacedSketch> =
-            self.sketches.iter().map(|s| (s.id.0, s)).collect();
-        let new_planar: BTreeMap<u64, &PlacedSketch> =
-            other.sketches.iter().map(|s| (s.id.0, s)).collect();
-        for (&id, old) in &old_planar {
-            match new_planar.get(&id) {
-                Some(new) if same_placed_evaluated_state(old, new) => {}
-                _ => {
-                    changed.insert(id);
-                }
-            }
-        }
-        for &id in new_planar.keys() {
-            if !old_planar.contains_key(&id) {
-                changed.insert(id);
-            }
-        }
-        let old_spatial: BTreeMap<u64, _> = self
-            .spatial_sketches
-            .iter()
-            .map(|s| (s.id().0, s))
-            .collect();
-        let new_spatial: BTreeMap<u64, _> = other
-            .spatial_sketches
-            .iter()
-            .map(|s| (s.id().0, s))
-            .collect();
-        for (&id, old) in &old_spatial {
-            match new_spatial.get(&id) {
-                Some(new) if old.same_recipe(new) => {}
-                _ => {
-                    changed.insert(id);
-                }
-            }
-        }
-        for &id in new_spatial.keys() {
-            if !old_spatial.contains_key(&id) {
-                changed.insert(id);
-            }
-        }
+        collect_changed_ids(
+            &self.sketches,
+            &other.sketches,
+            |s| s.id.0,
+            same_placed_evaluated_state,
+            &mut changed,
+        );
+        collect_changed_ids(
+            &self.spatial_sketches,
+            &other.spatial_sketches,
+            |s| s.id().0,
+            crate::spatial_sketch::SpatialSketch::same_recipe,
+            &mut changed,
+        );
         Some(changed)
+    }
+}
+
+fn collect_changed_ids<T>(
+    old_items: &[T],
+    new_items: &[T],
+    id_of: impl Fn(&T) -> u64,
+    same: impl Fn(&T, &T) -> bool,
+    changed: &mut BTreeSet<u64>,
+) {
+    let old_map: BTreeMap<u64, &T> = old_items.iter().map(|s| (id_of(s), s)).collect();
+    let new_map: BTreeMap<u64, &T> = new_items.iter().map(|s| (id_of(s), s)).collect();
+    for (&id, old) in &old_map {
+        if !new_map.get(&id).is_some_and(|new| same(old, new)) {
+            changed.insert(id);
+        }
+    }
+    for &id in new_map.keys() {
+        if !old_map.contains_key(&id) {
+            changed.insert(id);
+        }
     }
 }
 

@@ -52,6 +52,13 @@ fn append_basic_constraints(
     for c in sketch.fix_constraints() {
         push_c(out, GEO3_D_GROUND, vec![c.entity.0])?;
     }
+    append_colinear_and_equal(sketch, out)
+}
+
+fn append_colinear_and_equal(
+    sketch: &SpatialSketch,
+    out: &mut Vec<Constraint3DInfo>,
+) -> Result<(), Error> {
     for c in sketch.colinear_constraints() {
         push_c(out, GEO3_D_COLLINEAR, vec![c.first_line.0, c.second_line.0])?;
     }
@@ -75,6 +82,13 @@ fn append_pair_constraints(
             vec![c.first_line.0, c.second_line.0],
         )?;
     }
+    append_surface_and_spline_constraints(sketch, out)
+}
+
+fn append_surface_and_spline_constraints(
+    sketch: &SpatialSketch,
+    out: &mut Vec<Constraint3DInfo>,
+) -> Result<(), Error> {
     for c in sketch.tangent_constraints() {
         push_c(out, GEO3_D_TANGENT, vec![c.spline.0, c.connected_curve.0])?;
     }
@@ -168,14 +182,13 @@ fn push_on_face(
         pt.position =
             project_point_onto_plane(pt.position, plane.origin, plane.normal).map_err(Error)?;
     }
-    recipe
-        .on_face_constraints
-        .push(SpatialSketchOnFaceConstraint {
-            id,
-            point: pt_id,
-            face_index: plane.face_index,
-            hidden: false,
-        });
+    let c = SpatialSketchOnFaceConstraint {
+        id,
+        point: pt_id,
+        face_index: plane.face_index,
+        hidden: false,
+    };
+    recipe.on_face_constraints.push(c);
     Ok(())
 }
 
@@ -185,23 +198,18 @@ fn add_basic_constraint(
     kind: &str,
     refs: &[u64],
 ) -> Result<bool, Error> {
-    if kind == GEO3_D_COINCIDENT.0.as_ref() {
-        push_coincident(recipe, id, require_two(kind, refs)?);
-        return Ok(true);
+    match kind {
+        k if k == GEO3_D_COINCIDENT.0.as_ref() => {
+            push_coincident(recipe, id, require_two(kind, refs)?)
+        }
+        k if k == GEO3_D_GROUND.0.as_ref() => push_fix(recipe, id, require_one(kind, refs)?),
+        k if k == GEO3_D_COLLINEAR.0.as_ref() => {
+            push_colinear(recipe, id, require_two(kind, refs)?)
+        }
+        k if k == GEO3_D_EQUAL.0.as_ref() => push_equal(recipe, id, require_two(kind, refs)?),
+        _ => return Ok(false),
     }
-    if kind == GEO3_D_GROUND.0.as_ref() {
-        push_fix(recipe, id, require_one(kind, refs)?);
-        return Ok(true);
-    }
-    if kind == GEO3_D_COLLINEAR.0.as_ref() {
-        push_colinear(recipe, id, require_two(kind, refs)?);
-        return Ok(true);
-    }
-    if kind == GEO3_D_EQUAL.0.as_ref() {
-        push_equal(recipe, id, require_two(kind, refs)?);
-        return Ok(true);
-    }
-    Ok(false)
+    Ok(true)
 }
 
 fn push_coincident(recipe: &mut SpatialSketchRecipe, id: SketchEntityId, [a, b]: [u64; 2]) {
@@ -250,21 +258,18 @@ fn add_pair_constraint(
 ) -> Result<(), Error> {
     if kind == GEO3_D_PARALLEL.0.as_ref() {
         push_parallel(recipe, id, require_two(kind, refs)?);
-        return Ok(());
-    }
-    if kind == GEO3_D_PERPENDICULAR.0.as_ref() {
+    } else if kind == GEO3_D_PERPENDICULAR.0.as_ref() {
         push_perpendicular(recipe, id, require_two(kind, refs)?);
-        return Ok(());
-    }
-    if kind == GEO3_D_TANGENT.0.as_ref() {
+    } else if kind == GEO3_D_TANGENT.0.as_ref() {
         return push_spline_relation(recipe, id, require_two(kind, refs)?, false);
-    }
-    if kind == GEO3_D_SMOOTH.0.as_ref() {
+    } else if kind == GEO3_D_SMOOTH.0.as_ref() {
         return push_spline_relation(recipe, id, require_two(kind, refs)?, true);
+    } else {
+        return Err(Error(format!(
+            "sketch3d.addConstraint: unsupported kind {kind:?} (expected coincident|ground|collinear|equal|parallel|perpendicular|tangent|smooth|onFace|parallelTo*)"
+        )));
     }
-    Err(Error(format!(
-        "sketch3d.addConstraint: unsupported kind {kind:?} (expected coincident|ground|collinear|equal|parallel|perpendicular|tangent|smooth|onFace|parallelTo*)"
-    )))
+    Ok(())
 }
 
 fn push_parallel(recipe: &mut SpatialSketchRecipe, id: SketchEntityId, [a, b]: [u64; 2]) {

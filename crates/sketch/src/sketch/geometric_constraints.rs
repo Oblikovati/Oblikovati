@@ -45,6 +45,7 @@ impl Sketch2D {
         self.geometric_constraints()
             .position(|row| row.id.0 != id && shape(row).as_ref() == Some(&own))
     }
+    /// Return the zero-based index of an owned geometric constraint by its identity.
     pub fn geometric_constraint_index(&self, id: SketchConstraintId) -> Result<usize, SketchError> {
         self.geometric_constraints().position(|constraint| constraint.id == id).ok_or_else(|| {
             SketchError::Definition(format!("sketch constraint {id:?}: expected an owned geometric relation for geometric enumeration"))

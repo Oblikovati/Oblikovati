@@ -1,40 +1,32 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Dotted control polygon segments and vertex markers for planar control-vertex splines (#4308).
 
+use super::display::SketchDrawCtx;
 use super::types::{
-    SketchLineStyle, SketchOverlayPalette, SketchPointStyle, SketchRenderBatch, SketchRenderItem,
-    SketchRenderPrimitive, ViewportSketchDisplay, ViewportSketchSelection,
+    SketchLineStyle, SketchPointStyle, SketchRenderItem, SketchRenderPrimitive,
+    ViewportSketchDisplay,
 };
 use crate::sketch::{SketchSpline2D, SketchSplineKind};
+use oblikovati_api::types::Rgba;
 
-pub(super) fn append_spline_polygons(
-    batch: &mut SketchRenderBatch,
-    sketch: &ViewportSketchDisplay,
-    palette: &SketchOverlayPalette,
-    selected: &ViewportSketchSelection,
-) {
-    for spline in sketch.geometry.splines() {
+pub(super) fn append_spline_polygons(ctx: &mut SketchDrawCtx<'_>) {
+    for spline in ctx.sketch.geometry.splines() {
         if spline.kind() != SketchSplineKind::Control {
             continue;
         }
-        if selected
+        if ctx
+            .selected
             .hidden_spline_polygons
-            .contains(&(sketch.sketch, spline.id()))
+            .contains(&(ctx.sketch.sketch, spline.id()))
         {
             continue;
         }
-        append_control_polygon(batch, sketch, spline, palette, selected);
-        append_control_vertices(batch, sketch, spline, palette, selected);
+        append_control_polygon(ctx, spline);
+        append_control_vertices(ctx, spline);
     }
 }
 
-fn append_control_polygon(
-    batch: &mut SketchRenderBatch,
-    sketch: &ViewportSketchDisplay,
-    spline: &SketchSpline2D,
-    palette: &SketchOverlayPalette,
-    selected: &ViewportSketchSelection,
-) {
+fn append_control_polygon(ctx: &mut SketchDrawCtx<'_>, spline: &SketchSpline2D) {
     let points = spline.points();
     if points.len() < 2 {
         return;
@@ -45,63 +37,89 @@ fn append_control_polygon(
         points.len() - 1
     };
     for seg_idx in 0..seg_count {
-        let (Ok(a), Ok(b)) = (
-            sketch.geometry.point(points[seg_idx]),
-            sketch.geometry.point(points[(seg_idx + 1) % points.len()]),
-        ) else {
-            continue;
-        };
-        let is_selected =
-            selected
-                .spline_polygon_segments
-                .contains(&(sketch.sketch, spline.id(), seg_idx));
-        let color = if is_selected {
-            &palette.selected
-        } else {
-            &palette.construction
-        };
-        batch.items.push(SketchRenderItem {
-            entity_key: None,
-            is_text: false,
-            primitive: SketchRenderPrimitive::Paths2D {
-                plane: sketch.plane.into(),
-                paths: vec![vec![a.position, b.position]],
-                color: color.clone(),
-                line_style: SketchLineStyle::Dot,
-                width: 1.0,
-                transient: true,
-            },
-        });
+        append_polygon_segment(ctx, spline, points, seg_idx);
     }
 }
 
-fn append_control_vertices(
-    batch: &mut SketchRenderBatch,
-    sketch: &ViewportSketchDisplay,
+fn append_polygon_segment(
+    ctx: &mut SketchDrawCtx<'_>,
     spline: &SketchSpline2D,
-    palette: &SketchOverlayPalette,
-    selected: &ViewportSketchSelection,
+    points: &[crate::sketch::SketchEntityId],
+    seg_idx: usize,
 ) {
+    let (Ok(a), Ok(b)) = (
+        ctx.sketch.geometry.point(points[seg_idx]),
+        ctx.sketch
+            .geometry
+            .point(points[(seg_idx + 1) % points.len()]),
+    ) else {
+        return;
+    };
+    let key = (ctx.sketch.sketch, spline.id(), seg_idx);
+    let color = if ctx.selected.spline_polygon_segments.contains(&key) {
+        &ctx.palette.selected
+    } else {
+        &ctx.palette.construction
+    };
+    ctx.batch.items.push(polygon_segment_item(
+        ctx.sketch, a.position, b.position, color,
+    ));
+}
+
+fn polygon_segment_item(
+    sketch: &ViewportSketchDisplay,
+    a: [f64; 2],
+    b: [f64; 2],
+    color: &Rgba,
+) -> SketchRenderItem {
+    SketchRenderItem {
+        entity_key: None,
+        is_text: false,
+        primitive: SketchRenderPrimitive::Paths2D {
+            plane: sketch.plane.into(),
+            paths: vec![vec![a, b]],
+            color: color.clone(),
+            line_style: SketchLineStyle::Dot,
+            width: 1.0,
+            transient: true,
+        },
+    }
+}
+
+fn append_control_vertices(ctx: &mut SketchDrawCtx<'_>, spline: &SketchSpline2D) {
     for &point_id in spline.points() {
-        let Ok(point) = sketch.geometry.point(point_id) else {
+        let Ok(point) = ctx.sketch.geometry.point(point_id) else {
             continue;
         };
-        let is_selected = selected.entities.contains(&(sketch.sketch, point_id));
-        let color = if is_selected {
-            &palette.selected
+        let selected = ctx
+            .selected
+            .entities
+            .contains(&(ctx.sketch.sketch, point_id));
+        let color = if selected {
+            &ctx.palette.selected
         } else {
-            &palette.geometry
+            &ctx.palette.geometry
         };
-        batch.items.push(SketchRenderItem {
-            entity_key: None,
-            is_text: false,
-            primitive: SketchRenderPrimitive::Point2D {
-                plane: sketch.plane.into(),
-                position: point.position,
-                style: SketchPointStyle::Dot,
-                color: color.clone(),
-                transient: true,
-            },
-        });
+        ctx.batch
+            .items
+            .push(control_vertex_item(ctx.sketch, point.position, color));
+    }
+}
+
+fn control_vertex_item(
+    sketch: &ViewportSketchDisplay,
+    position: [f64; 2],
+    color: &Rgba,
+) -> SketchRenderItem {
+    SketchRenderItem {
+        entity_key: None,
+        is_text: false,
+        primitive: SketchRenderPrimitive::Point2D {
+            plane: sketch.plane.into(),
+            position,
+            style: SketchPointStyle::Dot,
+            color: color.clone(),
+            transient: true,
+        },
     }
 }

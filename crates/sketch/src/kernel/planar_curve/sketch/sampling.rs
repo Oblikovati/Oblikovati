@@ -44,6 +44,7 @@ fn require_sampling_capacity(
     };
     require_round_sampling_capacity(radius, options.deflection, options.maximum_curve_points)
 }
+/// Verify that sampling a circular or elliptical curve stays within the native sample point limit.
 pub fn require_round_sampling_capacity(
     radius: f64,
     deflection: f64,

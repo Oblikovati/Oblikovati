@@ -17,6 +17,43 @@ const MAX_DECIMALS: i64 = 8;
 /// A parameter that never got a tolerance.
 const NO_TOLERANCE: ToleranceType = ToleranceType(0);
 
+fn format_explicit_tolerance(
+    tolerance: &Tolerance,
+    base: String,
+    band: ToleranceBand,
+    with_band: bool,
+) -> String {
+    match tolerance.type_ {
+        TOLERANCE_MAX => format!("{base} MAX"),
+        TOLERANCE_MIN => format!("{base} MIN"),
+        TOLERANCE_SYMMETRIC if with_band => format!("{base} \u{00B1} {}", band.half),
+        TOLERANCE_DEVIATION if with_band => format!("{base} {}", band.deviation),
+        TOLERANCE_LIMITS_STACKED => format!("{} / {}", band.largest, band.smallest),
+        TOLERANCE_LIMIT_LINEAR => format!("{} - {}", band.smallest, band.largest),
+        _ => format_fit_tolerance(tolerance, base, band),
+    }
+}
+
+fn format_fit_tolerance(tolerance: &Tolerance, base: String, band: ToleranceBand) -> String {
+    match tolerance.type_ {
+        TOLERANCE_LIMITS_FITS_STACKED | TOLERANCE_LIMITS_FITS_LINEAR => {
+            format!("{base} {}", fit_class(tolerance))
+        }
+        TOLERANCE_LIMITS_FITS_SHOW_TOLERANCE => {
+            format!("{base} {} {}", fit_class(tolerance), band.deviation)
+        }
+        TOLERANCE_LIMITS_FITS_SHOW_SIZE => {
+            format!(
+                "{base} {} {} / {}",
+                fit_class(tolerance),
+                band.largest,
+                band.smallest
+            )
+        }
+        _ => base,
+    }
+}
+
 /// What the window writes, and if the text has the frame of a basic dimension.
 #[derive(Debug, PartialEq)]
 pub(super) struct DimensionText {
@@ -90,61 +127,58 @@ impl DimensionReading<'_> {
         let tolerance = &self.state.tolerance;
         let nominal = self.state.current_value().unwrap_or(self.measured);
         let base = self.number(self.displayed(nominal.value));
+        if tolerance.type_ == TOLERANCE_BASIC {
+            return DimensionText {
+                text: base,
+                basic_box: true,
+            };
+        }
         let band = ToleranceBand::of(self, tolerance, nominal);
         let with_band = self.display_mode() == DIMENSION_DISPLAY_TOLERANCE;
-        let text = match tolerance.type_ {
-            TOLERANCE_BASIC => {
-                return DimensionText {
-                    text: base,
-                    basic_box: true,
-                };
-            }
-            TOLERANCE_MAX => format!("{base} MAX"),
-            TOLERANCE_MIN => format!("{base} MIN"),
-            TOLERANCE_SYMMETRIC if with_band => format!("{base} \u{00B1} {}", band.half),
-            TOLERANCE_DEVIATION if with_band => format!("{base} {}", band.deviation),
-            TOLERANCE_LIMITS_STACKED => format!("{} / {}", band.largest, band.smallest),
-            TOLERANCE_LIMIT_LINEAR => format!("{} - {}", band.smallest, band.largest),
-            TOLERANCE_LIMITS_FITS_STACKED | TOLERANCE_LIMITS_FITS_LINEAR => {
-                format!("{base} {}", fit_class(tolerance))
-            }
-            TOLERANCE_LIMITS_FITS_SHOW_TOLERANCE => {
-                format!("{base} {} {}", fit_class(tolerance), band.deviation)
-            }
-            TOLERANCE_LIMITS_FITS_SHOW_SIZE => {
-                let (large, small) = (band.largest, band.smallest);
-                format!("{base} {} {large} / {small}", fit_class(tolerance))
-            }
+        plain(self.format_tolerance_body(tolerance, base, band, with_band))
+    }
+
+    fn format_tolerance_body(
+        &self,
+        tolerance: &Tolerance,
+        base: String,
+        band: ToleranceBand,
+        with_band: bool,
+    ) -> String {
+        match tolerance.type_ {
             TOLERANCE_DEFAULT | NO_TOLERANCE if with_band => {
                 self.with_formula_sign(self.with_standard_tolerance(base))
             }
             TOLERANCE_DEFAULT | NO_TOLERANCE => self.with_formula_sign(base),
-            _ => base,
-        };
-        plain(text)
+            _ => format_explicit_tolerance(tolerance, base, band, with_band),
+        }
     }
 
     fn with_standard_tolerance(&self, base: String) -> String {
+        let Some(row) = self.standard_tolerance_row() else {
+            return base;
+        };
+        let size = row
+            .split_whitespace()
+            .next()
+            .and_then(|s| s.parse::<f64>().ok());
+        format!(
+            "{base} \u{00B1} {}",
+            size.map_or(row.clone(), |s| self.number(s))
+        )
+    }
+
+    fn standard_tolerance_row(&self) -> Option<String> {
         let settings = self.parameters.settings();
         if !settings.use_standard_tolerances {
-            return base;
+            return None;
         }
         let rows = if self.is_angle() {
             &settings.angular_standard_tolerance
         } else {
             &settings.linear_standard_tolerance
         };
-        let decimals = self.decimals() as i64;
-        let Some(row) = ParameterVocabulary::standard_tolerance_for_precision(rows, decimals)
-        else {
-            return base;
-        };
-        let size = row.split_whitespace().next();
-        let size = size.and_then(|number| number.parse::<f64>().ok());
-        format!(
-            "{base} \u{00B1} {}",
-            size.map_or(row.clone(), |size| self.number(size))
-        )
+        ParameterVocabulary::standard_tolerance_for_precision(rows, self.decimals() as i64)
     }
 
     /// The sign tells the user that the value follows another parameter. A calculation with

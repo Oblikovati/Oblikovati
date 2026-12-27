@@ -50,12 +50,7 @@ fn updated_sketch_settings(
     settings: &SketchSettings,
 ) -> Result<Mapping, PackageCodecError> {
     require_finite_spacing(settings)?;
-    let mut section = package
-        .root()
-        .get("sketchSettings")
-        .and_then(Value::as_mapping)
-        .cloned()
-        .unwrap_or_default();
+    let mut section = existing_settings_mapping(package);
     for name in sketch_setting_names()? {
         section.remove(Value::String((*name).to_owned()));
     }
@@ -68,6 +63,15 @@ fn updated_sketch_settings(
             .clone(),
     );
     Ok(section)
+}
+
+fn existing_settings_mapping(package: &RawDocumentPackage) -> Mapping {
+    package
+        .root()
+        .get("sketchSettings")
+        .and_then(Value::as_mapping)
+        .cloned()
+        .unwrap_or_default()
 }
 
 fn require_finite_spacing(settings: &SketchSettings) -> Result<(), PackageCodecError> {

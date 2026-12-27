@@ -92,6 +92,7 @@ impl Sketch2D {
         let report = self.line_point_proposals(endpoints, &[], settings, policy, &candidates)?;
         self.complete_line_inference(report, settings, policy, &candidates)
     }
+    /// Infer placement constraints for a line between two owned points within `scope`.
     pub fn infer_owned_line_placement_scoped(
         &mut self,
         points: [SketchEntityId; 2],

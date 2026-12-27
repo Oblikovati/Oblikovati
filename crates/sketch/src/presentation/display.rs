@@ -10,16 +10,25 @@ use super::entity_style::{
 use super::spline_handles::append_spline_handles;
 use super::spline_polygon::append_spline_polygons;
 use super::types::{
-    SketchOverlayPalette, SketchPointStyle, SketchRenderBatch, SketchRenderDecline,
-    SketchRenderItem, SketchRenderPrimitive, ViewportSketchDisplay, ViewportSketchSelection,
+    SketchLineStyle, SketchOverlayPalette, SketchPointStyle, SketchRenderBatch,
+    SketchRenderDecline, SketchRenderItem, SketchRenderPrimitive, ViewportSketchDisplay,
+    ViewportSketchSelection,
 };
 use crate::document_sketch::DocumentSketchId;
 use crate::kernel::planar_curve::sketch::{
-    SketchDisplayEntity, SketchDisplayPrimitive, SketchSamplingOptionsV1, sample_sketch_display,
+    SketchDisplayEntity, SketchDisplayPrimitive, SketchDisplayReport, SketchSamplingOptionsV1,
+    sample_sketch_display,
 };
 use crate::sketch::{SketchEntityId, SketchPoint2D};
 use oblikovati_api::types::{Color, Rgba};
 use std::collections::BTreeSet;
+
+pub(super) struct SketchDrawCtx<'a> {
+    pub batch: &'a mut SketchRenderBatch,
+    pub sketch: &'a ViewportSketchDisplay,
+    pub palette: &'a SketchOverlayPalette,
+    pub selected: &'a ViewportSketchSelection,
+}
 
 /// Sample committed sketch layers into pure 2D/3D viewport strokes and local declines.
 ///
@@ -33,164 +42,154 @@ pub fn sample_display_batch(
     let selected = selection.normalized();
     let mut batch = SketchRenderBatch::default();
     for sketch in sketches {
-        append_sketch(&mut batch, sketch, deflection, palette, &selected)?;
+        let mut ctx = SketchDrawCtx {
+            batch: &mut batch,
+            sketch,
+            palette,
+            selected: &selected,
+        };
+        append_sketch(&mut ctx, deflection)?;
     }
     Ok(batch)
 }
 
-fn append_sketch(
-    batch: &mut SketchRenderBatch,
-    sketch: &ViewportSketchDisplay,
-    deflection: f64,
-    palette: &SketchOverlayPalette,
-    selected: &ViewportSketchSelection,
-) -> Result<(), String> {
-    batch.declines.extend(
-        sketch
-            .text_declines
-            .iter()
-            .map(|decline| display_decline(sketch, decline.entity, decline.cause.clone())),
-    );
-    let report = sample_sketch_display(
-        &sketch.geometry,
-        SketchSamplingOptionsV1 {
-            working_scale: sketch.working_scale,
-            deflection,
-            maximum_curve_points: 4096,
-        },
-    )?;
-    batch.declines.extend(
-        report
-            .declines
-            .into_iter()
-            .map(|decline| display_decline(sketch, decline.entity, decline.cause)),
-    );
-    let marked: BTreeSet<_> = report
-        .center_markers
-        .iter()
-        .map(|point| point.id)
-        .chain(report.entities.iter().map(|entity| entity.entity))
-        .collect();
-    for point in sketch
-        .geometry
-        .points()
-        .iter()
-        .filter(|point| {
-            !marked.contains(&point.id) && selected.entities.contains(&(sketch.sketch, point.id))
-        })
-        .copied()
-    {
-        append_marker(batch, sketch, point, palette, selected);
-    }
-    for point in report.center_markers {
-        append_marker(batch, sketch, point, palette, selected);
-    }
+fn append_sketch(ctx: &mut SketchDrawCtx<'_>, deflection: f64) -> Result<(), String> {
+    let report = sample_sketch_for_batch(ctx.batch, ctx.sketch, deflection)?;
+    append_sketch_markers(ctx, &report);
     for entity in report.entities {
-        let text = matches!(entity.primitive, SketchDisplayPrimitive::GlyphEdges(_))
-            .then_some((sketch.sketch, entity.entity));
-        append_entity_for(
-            batch,
-            sketch,
-            &entity,
-            entity.entity,
-            None,
-            None,
-            text,
-            palette,
-            selected,
-        );
+        let is_text = matches!(entity.primitive, SketchDisplayPrimitive::GlyphEdges(_));
+        append_entity_for(ctx, &entity, entity.entity, None, None, is_text);
     }
-    for block in &sketch.blocks {
-        append_block(batch, sketch, block, deflection, palette, selected);
+    for block in &ctx.sketch.blocks {
+        append_block(ctx, block, deflection);
     }
-    append_spline_handles(batch, sketch, palette, selected);
-    append_spline_polygons(batch, sketch, palette, selected);
-    append_curvature(batch, sketch, &palette.curvature);
+    append_spline_handles(ctx);
+    append_spline_polygons(ctx);
+    append_curvature(ctx.batch, ctx.sketch, &ctx.palette.curvature);
     Ok(())
 }
 
-fn append_marker(
+fn sample_sketch_for_batch(
     batch: &mut SketchRenderBatch,
     sketch: &ViewportSketchDisplay,
-    point: SketchPoint2D,
-    palette: &SketchOverlayPalette,
-    selected: &ViewportSketchSelection,
+    deflection: f64,
+) -> Result<SketchDisplayReport, String> {
+    let text_declines = sketch
+        .text_declines
+        .iter()
+        .map(|d| (d.entity, d.cause.clone()));
+    push_display_declines(batch, sketch, text_declines);
+    let options = SketchSamplingOptionsV1 {
+        working_scale: sketch.working_scale,
+        deflection,
+        maximum_curve_points: 4096,
+    };
+    let report = sample_sketch_display(&sketch.geometry, options)?;
+    let report_declines = report.declines.iter().map(|d| (d.entity, d.cause.clone()));
+    push_display_declines(batch, sketch, report_declines);
+    Ok(report)
+}
+
+fn push_display_declines(
+    batch: &mut SketchRenderBatch,
+    sketch: &ViewportSketchDisplay,
+    declines: impl IntoIterator<Item = (SketchEntityId, String)>,
 ) {
+    for (entity, cause) in declines {
+        batch.declines.push(display_decline(sketch, entity, cause));
+    }
+}
+
+fn append_sketch_markers(ctx: &mut SketchDrawCtx<'_>, report: &SketchDisplayReport) {
+    let marked: BTreeSet<_> = report
+        .center_markers
+        .iter()
+        .map(|p| p.id)
+        .chain(report.entities.iter().map(|e| e.entity))
+        .collect();
+    let hidden = ctx.sketch.geometry.points().iter().copied().filter(|p| {
+        !marked.contains(&p.id) && ctx.selected.entities.contains(&(ctx.sketch.sketch, p.id))
+    });
+    for point in hidden.chain(report.center_markers.iter().copied()) {
+        append_marker(ctx, point);
+    }
+}
+
+fn append_marker(ctx: &mut SketchDrawCtx<'_>, point: SketchPoint2D) {
     let entity = SketchDisplayEntity {
         entity: point.id,
         construction: false,
         centerline: false,
         primitive: SketchDisplayPrimitive::Point(point.position),
     };
-    append_entity_for(
-        batch,
-        sketch,
-        &entity,
-        entity.entity,
-        None,
-        None,
-        None,
-        palette,
-        selected,
-    );
+    append_entity_for(ctx, &entity, entity.entity, None, None, false);
 }
 
-#[allow(clippy::too_many_arguments)]
 pub(super) fn append_entity_for(
-    batch: &mut SketchRenderBatch,
-    sketch: &ViewportSketchDisplay,
+    ctx: &mut SketchDrawCtx<'_>,
     entity: &SketchDisplayEntity,
     identity: SketchEntityId,
     instance_color: Option<&Color>,
     block_override: Option<BlockLineOverride<'_>>,
-    text: Option<(DocumentSketchId, SketchEntityId)>,
-    palette: &SketchOverlayPalette,
-    selected: &ViewportSketchSelection,
+    is_text: bool,
 ) {
-    if matches!(&entity.primitive, SketchDisplayPrimitive::GlyphEdges(edges) if edges.is_empty()) {
+    if matches!(&entity.primitive, SketchDisplayPrimitive::GlyphEdges(e) if e.is_empty()) {
         return;
     }
-    let is_selected = selected.sketches.contains(&sketch.sketch)
-        || selected.entities.contains(&(sketch.sketch, identity))
-        || selected
-            .related_entities
-            .contains(&(sketch.sketch, identity));
-    let text_color = text
-        .and_then(|_| sketch.geometry.text(entity.entity).ok())
-        .map(|item| {
-            if item.geometry_path.is_some() {
-                Ok(geometry_text_color(&item.style))
-            } else {
-                sketch_text_color(&item.style)
-            }
-        })
-        .transpose();
-    let text_color = match text_color {
-        Ok(color) => color.flatten(),
+    let text_color = match resolve_entity_text_color(ctx.sketch, entity.entity, is_text) {
+        Ok(color) => color,
         Err(cause) => {
-            batch
+            return ctx
+                .batch
                 .declines
-                .push(display_decline(sketch, identity, cause));
-            return;
+                .push(display_decline(ctx.sketch, identity, cause));
         }
     };
-    let show_format = !selected.formats_hidden;
+    let is_selected = is_entity_selected(ctx.sketch.sketch, identity, ctx.selected);
+    let show_format = !ctx.selected.formats_hidden;
     let color = entity_color_for(
-        sketch,
+        ctx.sketch,
         entity.entity,
         is_selected,
-        text.is_some(),
+        is_text,
         instance_color.or(text_color),
-        palette,
+        ctx.palette,
         show_format,
     );
-    let primitive =
-        build_entity_primitive(sketch, entity, &color, show_format, block_override, false);
-    batch.items.push(SketchRenderItem {
-        entity_key: Some((sketch.sketch.0, identity.0)),
-        is_text: text.is_some(),
+    let primitive = build_entity_primitive(ctx.sketch, entity, &color, show_format, block_override);
+    ctx.batch.items.push(SketchRenderItem {
+        entity_key: Some((ctx.sketch.sketch.0, identity.0)),
+        is_text,
         primitive,
     });
+}
+
+fn is_entity_selected(
+    sketch: DocumentSketchId,
+    identity: SketchEntityId,
+    selected: &ViewportSketchSelection,
+) -> bool {
+    selected.sketches.contains(&sketch)
+        || selected.entities.contains(&(sketch, identity))
+        || selected.related_entities.contains(&(sketch, identity))
+}
+
+fn resolve_entity_text_color(
+    sketch: &ViewportSketchDisplay,
+    entity: SketchEntityId,
+    is_text: bool,
+) -> Result<Option<&Color>, String> {
+    if !is_text {
+        return Ok(None);
+    }
+    let Ok(item) = sketch.geometry.text(entity) else {
+        return Ok(None);
+    };
+    if item.geometry_path.is_some() {
+        Ok(geometry_text_color(&item.style))
+    } else {
+        sketch_text_color(&item.style)
+    }
 }
 
 fn build_entity_primitive(
@@ -199,80 +198,78 @@ fn build_entity_primitive(
     color: &Rgba,
     show_format: bool,
     block_override: Option<BlockLineOverride<'_>>,
-    transient: bool,
 ) -> SketchRenderPrimitive {
     let line_style = entity_line_style_with_override(sketch, entity, show_format, block_override);
     let width = entity_line_width_with_override(sketch, entity, show_format, block_override);
     match &entity.primitive {
-        SketchDisplayPrimitive::Point(point) => {
-            let cross = sketch.geometry.is_center_point(entity.entity)
-                || sketch.geometry.is_implicit_circular_center(entity.entity);
-            let style = if cross {
-                SketchPointStyle::Cross
-            } else {
-                SketchPointStyle::Dot
-            };
-            if let Some(cyl) = sketch.wrapped_cylinder {
-                SketchRenderPrimitive::Point3D {
-                    position: wrapped_display_point(cyl, *point),
-                    style,
-                    color: color.clone(),
-                    transient,
-                }
-            } else {
-                SketchRenderPrimitive::Point2D {
-                    plane: sketch.plane.into(),
-                    position: *point,
-                    style,
-                    color: color.clone(),
-                    transient,
-                }
-            }
-        }
-        SketchDisplayPrimitive::Curve(points) => {
-            if let Some(cyl) = sketch.wrapped_cylinder {
-                SketchRenderPrimitive::Paths3D {
-                    paths: vec![wrapped_display_polyline(cyl, points)],
-                    color: color.clone(),
-                    line_style,
-                    width,
-                    transient,
-                }
-            } else {
-                SketchRenderPrimitive::Paths2D {
-                    plane: sketch.plane.into(),
-                    paths: vec![points.clone()],
-                    color: color.clone(),
-                    line_style,
-                    width,
-                    transient,
-                }
-            }
+        SketchDisplayPrimitive::Point(p) => build_point_primitive(sketch, entity.entity, *p, color),
+        SketchDisplayPrimitive::Curve(pts) => {
+            build_paths_primitive(sketch, std::slice::from_ref(pts), color, line_style, width)
         }
         SketchDisplayPrimitive::GlyphEdges(edges) => {
-            if let Some(cyl) = sketch.wrapped_cylinder {
-                let paths = edges
-                    .iter()
-                    .map(|edge| wrapped_display_polyline(cyl, edge))
-                    .collect();
-                SketchRenderPrimitive::Paths3D {
-                    paths,
-                    color: color.clone(),
-                    line_style,
-                    width,
-                    transient,
-                }
-            } else {
-                SketchRenderPrimitive::Paths2D {
-                    plane: sketch.plane.into(),
-                    paths: edges.clone(),
-                    color: color.clone(),
-                    line_style,
-                    width,
-                    transient,
-                }
-            }
+            build_paths_primitive(sketch, edges, color, line_style, width)
         }
+    }
+}
+
+fn build_point_primitive(
+    sketch: &ViewportSketchDisplay,
+    entity: SketchEntityId,
+    point: [f64; 2],
+    color: &Rgba,
+) -> SketchRenderPrimitive {
+    let cross = sketch.geometry.is_center_point(entity)
+        || sketch.geometry.is_implicit_circular_center(entity);
+    let style = if cross {
+        SketchPointStyle::Cross
+    } else {
+        SketchPointStyle::Dot
+    };
+    let color = color.clone();
+    match sketch.wrapped_cylinder {
+        Some(cyl) => SketchRenderPrimitive::Point3D {
+            position: wrapped_display_point(cyl, point),
+            style,
+            color,
+            transient: false,
+        },
+        None => SketchRenderPrimitive::Point2D {
+            plane: sketch.plane.into(),
+            position: point,
+            style,
+            color,
+            transient: false,
+        },
+    }
+}
+
+fn build_paths_primitive(
+    sketch: &ViewportSketchDisplay,
+    paths: &[Vec<[f64; 2]>],
+    color: &Rgba,
+    line_style: SketchLineStyle,
+    width: f64,
+) -> SketchRenderPrimitive {
+    let color = color.clone();
+    match sketch.wrapped_cylinder {
+        Some(cyl) => SketchRenderPrimitive::Paths3D {
+            paths: paths
+                .iter()
+                .map(|p| wrapped_display_polyline(cyl, p))
+                .collect(),
+            color,
+            line_style,
+            width,
+            transient: false,
+        },
+        None => SketchRenderPrimitive::Paths2D {
+            plane: sketch.plane.into(),
+            paths: paths.to_vec(),
+            color,
+            line_style,
+            width,
+            transient: false,
+        },
     }
 }
 

@@ -78,6 +78,7 @@ impl SketchSolveOutcome {
             })
             .collect()
     }
+    /// Return whether the captured parameter dependency stamp still matches `parameters`.
     pub fn source_stamp_current(&self, parameters: &ParameterCollection<u64>) -> bool {
         self.parameter_stamp
             .as_ref()

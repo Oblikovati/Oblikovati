@@ -38,6 +38,7 @@ impl SketchInferenceFreeze {
             topology: source::FrozenTopology::capture(sketch),
         })
     }
+    /// Verify that all frozen source points still match their captured positions in `sketch`.
     pub fn validate_points(&self, sketch: &Sketch2D) -> Result<(), SketchTransientSolveError> {
         self.validate_structure(sketch)?;
         let indexed = super::point_index::PointIndex::new(sketch);

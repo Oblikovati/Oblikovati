@@ -147,6 +147,15 @@ pub(super) fn resolve_sketch_font(
     if font.is_valid() {
         return Ok(font);
     }
+    resolve_fallback_font(family, aspect, size)?
+        .ok_or_else(|| format!("sketch text font {primary:?}: expected an available font family"))
+}
+
+fn resolve_fallback_font(
+    family: &str,
+    aspect: FontFontAspect,
+    size: f64,
+) -> Result<Option<Font>, String> {
     let fallbacks: &[&str] =
         if family.eq_ignore_ascii_case("Tahoma") || family.eq_ignore_ascii_case("Arial") {
             &["Liberation Sans", "Noto Sans", "DejaVu Sans", "sans-serif"]
@@ -163,12 +172,10 @@ pub(super) fn resolve_sketch_font(
             FontStrictLevel::Any,
         );
         if candidate.is_valid() {
-            return Ok(candidate);
+            return Ok(Some(candidate));
         }
     }
-    Err(format!(
-        "sketch text font {primary:?}: expected an available font family"
-    ))
+    Ok(None)
 }
 
 fn glyph_width_factor(style: &SketchTextStyle) -> Result<f32, String> {
@@ -182,17 +189,33 @@ fn glyph_width_factor(style: &SketchTextStyle) -> Result<f32, String> {
 
 /// Runs go through the layout by pieces. A fraction has one style for all its characters.
 fn render_glyphs(style: &SketchTextStyle, size: f64, scale: f64) -> Result<TextDrawing, String> {
-    let spacing = style.line_spacing.as_deref();
-    SketchTextLineSpacing::validate(spacing).map_err(|error| error.to_string())?;
-    let spacing = spacing.filter(|choice| choice.mode != TEXT_LINE_SPACING_SINGLE);
+    let spacing = validated_line_spacing(style)?;
     let align = horizontal_alignment(&style.h_align.0)?;
     let runs = style.formatting_runs.as_deref().unwrap_or_default();
-    SketchTextRun::validate(Some(&style.content), runs).map_err(|error| error.to_string())?;
+    SketchTextRun::validate(Some(&style.content), runs).map_err(|e| e.to_string())?;
     if !runs.is_empty() && style.stacked_fractions.is_none() {
         let natural = sketch_font_as(style, FontFontAspect::Regular, size, 1.0)?.line_spacing();
         let advance = baseline_advance(spacing, natural, scale)?;
         return text_styled_layout::render(style, size, align, advance);
     }
+    render_uniform_drawing(style, size, scale, spacing, align)
+}
+
+fn validated_line_spacing(
+    style: &SketchTextStyle,
+) -> Result<Option<&SketchTextLineSpacing>, String> {
+    let spacing = style.line_spacing.as_deref();
+    SketchTextLineSpacing::validate(spacing).map_err(|e| e.to_string())?;
+    Ok(spacing.filter(|choice| choice.mode != TEXT_LINE_SPACING_SINGLE))
+}
+
+fn render_uniform_drawing(
+    style: &SketchTextStyle,
+    size: f64,
+    scale: f64,
+    spacing: Option<&SketchTextLineSpacing>,
+    align: AlignX,
+) -> Result<TextDrawing, String> {
     let width = glyph_width_factor(style)?;
     let font = sketch_font(style, size, width)?;
     let options = Options {
@@ -218,8 +241,7 @@ fn render_uniform(
     let text = native_string(&style.content)?;
     let fractions = style.stacked_fractions.as_deref().unwrap_or_default();
     if !fractions.is_empty() {
-        SketchTextFraction::validate(Some(&style.content), fractions)
-            .map_err(|error| error.to_string())?;
+        SketchTextFraction::validate(Some(&style.content), fractions).map_err(|e| e.to_string())?;
         return text_fraction_geometry::render(font, options, style, fractions, advance, width);
     }
     let natural = font.line_spacing();
@@ -233,8 +255,10 @@ fn render_uniform(
             options.vertical_alignment,
         )
         .ok_or("sketch text line spacing: expected a native glyph plan")?;
-    let spaced = text_baselines::set_baseline_advance(plan, natural, advance)?;
-    Ok(font.render_plan_with(&spaced, options))
+    Ok(font.render_plan_with(
+        &text_baselines::set_baseline_advance(plan, natural, advance)?,
+        options,
+    ))
 }
 
 /// A text with fractions has its lines below or through the full width.
@@ -244,11 +268,10 @@ fn fraction_rules(
     letters: &topods::Shape,
 ) -> Result<Vec<[[f64; 2]; 2]>, String> {
     let runs = style.formatting_runs.as_deref().unwrap_or_default();
-    let is_styled = |has: fn(&SketchTextRun) -> bool| runs.iter().any(has);
     let heights = [
-        (is_styled(|run| run.underline), font.underline_position()),
+        (runs.iter().any(|r| r.underline), font.underline_position()),
         (
-            is_styled(|run| run.strike_through),
+            runs.iter().any(|r| r.strike_through),
             font.strikeout_position(),
         ),
     ];
@@ -256,11 +279,13 @@ fn fraction_rules(
         return Ok(Vec::new());
     }
     let mut bounds = BoundingBox3::default();
-    BRepBndLib::add_optimal(letters, &mut bounds, false, false)
-        .map_err(|cause| cause.to_string())?;
-    let [low, _, _, high, _, _] = bounds.get().map_err(|cause| cause.to_string())?;
-    let drawn = heights.into_iter().filter(|(drawn, _)| *drawn);
-    Ok(drawn.map(|(_, y)| [[low, y], [high, y]]).collect())
+    BRepBndLib::add_optimal(letters, &mut bounds, false, false).map_err(|e| e.to_string())?;
+    let [low, _, _, high, _, _] = bounds.get().map_err(|e| e.to_string())?;
+    Ok(heights
+        .into_iter()
+        .filter(|(d, _)| *d)
+        .map(|(_, y)| [[low, y], [high, y]])
+        .collect())
 }
 
 /// The distance between two base lines.

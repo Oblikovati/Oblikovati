@@ -27,6 +27,7 @@ pub(super) fn require_options(
     }
     Ok(())
 }
+/// Construct a native planar curve handle from a `PlanarCurveDefinition`, applying bounds and offset.
 pub fn build_curve(input: &PlanarCurveDefinition) -> Result<CurveHandle, PlanarCurveFailure> {
     require_finite(&[input.left_offset])?;
     let basis = build_geometry(&input.geometry)?;

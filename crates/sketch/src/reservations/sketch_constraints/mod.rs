@@ -92,6 +92,7 @@ impl SketchConstraintReservations {
         Ok(())
     }
 }
+/// Validate that a sketch namespace ID is nonzero and within the allocator high-water mark.
 pub fn require_sketch_namespace(sketch: u64, mark: u64) -> Result<(), RecipeIdError> {
     if sketch == 0 {
         return Err(RecipeIdError::ZeroId);

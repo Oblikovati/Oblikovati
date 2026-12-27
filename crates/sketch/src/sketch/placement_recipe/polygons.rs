@@ -20,6 +20,7 @@ impl SketchPlacementRecipe {
     }
 }
 impl SketchPlacementRelation {
+    /// Yield radial point-on-circle and equal-length chord relations for a regular `sides`-gon.
     pub fn polygon(sides: usize) -> impl Iterator<Item = Self> {
         let radial = (0..sides).map(move |point| Self::PointOnCircle {
             point,

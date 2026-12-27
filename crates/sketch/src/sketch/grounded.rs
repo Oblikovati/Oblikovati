@@ -21,6 +21,7 @@ pub(super) struct GroundedSketch {
     layout: GroundedLayout,
 }
 impl GroundedSketch {
+    /// Build residual blocks referencing the grounded active variables.
     pub fn blocks(&self) -> Vec<ResidualBlock<'_>> {
         self.sources
             .iter()
@@ -31,6 +32,7 @@ impl GroundedSketch {
             })
             .collect()
     }
+    /// Collect per-constraint equation evidence rows mapped back to `sketch`.
     pub fn equation_evidence(
         &self,
         sketch: &Sketch2D,
@@ -43,24 +45,30 @@ impl GroundedSketch {
             })
             .collect()
     }
+    /// Return the mapping from original variable columns to active solver slot indices.
     pub fn active_slots(&self) -> Vec<Option<usize>> {
         self.layout.active_slots()
     }
+    /// Return the original variable column lists for each residual source.
     pub fn operand_columns(&self) -> Vec<Vec<usize>> {
         self.sources
             .iter()
             .map(|source| source.original.variables.clone())
             .collect()
     }
+    /// Extract active warm-start variable values from `sketch`.
     pub fn warm_start_values(&self, sketch: &Sketch2D) -> Vec<f64> {
         self.layout.active_values(&sketch.variable_values())
     }
+    /// Expand active freedom flags back into the full sketch variable layout.
     pub fn restore_freedoms(&self, values: &[bool]) -> Result<Vec<bool>, SketchError> {
         self.layout.restore_freedoms(values)
     }
+    /// Expand active solved scalar values back into the full sketch variable layout.
     pub fn restore(&self, values: &[f64]) -> Result<Vec<f64>, SketchError> {
         self.layout.restore(values)
     }
+    /// Resolve a variable column to its active preference slot and whether a grounded constant disagrees with `target`.
     pub fn preference_slot(&self, column: usize, target: f64) -> (Option<usize>, bool) {
         match self.layout.slot(column) {
             GroundedSlot::Active(index) => (Some(index), false),

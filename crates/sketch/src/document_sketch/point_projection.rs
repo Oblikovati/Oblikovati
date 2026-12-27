@@ -62,6 +62,7 @@ impl PlacedSketch {
             .collect()
     }
 
+    /// Resolve and validate projected anchor points for this sketch from the supplied inputs.
     pub fn projection_inputs(
         &self,
         inputs: &dyn SketchProjectionInputs,

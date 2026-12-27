@@ -16,14 +16,21 @@ pub(super) fn with_sketch_reservations(
         Some(&marks.constraints),
         Some(&marks.dimension_names),
     )?;
-    if restored.sketches.sketches().is_empty()
-        && restored.sketches.block_definitions().is_empty()
-        && previous.sketches.block_definitions().is_empty()
-        && marks == SketchReservationMarks::default()
-    {
+    if is_empty_unmarked(&restored, &previous, &marks) {
         return Ok(package.clone());
     }
     capture_sketches(package, stored_reservations(restored, marks))
+}
+
+fn is_empty_unmarked(
+    restored: &RestoredDocumentSketches,
+    previous: &RestoredDocumentSketches,
+    marks: &SketchReservationMarks,
+) -> bool {
+    restored.sketches.sketches().is_empty()
+        && restored.sketches.block_definitions().is_empty()
+        && previous.sketches.block_definitions().is_empty()
+        && *marks == SketchReservationMarks::default()
 }
 
 pub(super) fn initial_sketch_marks(
@@ -35,8 +42,7 @@ pub(super) fn initial_sketch_marks(
     let previous = restore_sketches(package)?;
     let mut constraints = previous.constraint_ids.marks();
     let mut dimension_names = previous.dimension_names.marks();
-    let live = SketchConstraintReservations::restore(sketches, sketch, None)
-        .map_err(sketch_codec_error)?;
+    let live = restore_constraint_marks(sketches, sketch, None)?;
     merge_local_marks(&mut constraints, live.marks());
     let live_names = restore_dimension_names(package, sketches, sketch, None)?;
     merge_local_marks(&mut dimension_names, live_names.marks());
@@ -54,10 +60,7 @@ pub(super) fn with_dimension_names(
 ) -> Result<RawDocumentPackage, PackageCodecError> {
     let mut restored = restore_sketches(package)?;
     let sketch = restored.sketch_ids.high_water();
-    let mut wanted = names.marks();
-    wanted.retain(|&owner, _| owner <= sketch);
-    let mut marks = restored.dimension_names.marks();
-    merge_local_marks(&mut marks, wanted);
+    let marks = merged_dimension_marks(&restored, names, sketch);
     if marks == restored.dimension_names.marks() {
         return Ok(package.clone());
     }
@@ -69,6 +72,18 @@ pub(super) fn with_dimension_names(
     };
     let sketches = std::mem::take(&mut restored.sketches);
     with_sketch_reservations(package, &sketches, marks)
+}
+
+fn merged_dimension_marks(
+    restored: &RestoredDocumentSketches,
+    names: &SketchDimensionNameReservations,
+    sketch: u64,
+) -> BTreeMap<u64, u64> {
+    let mut wanted = names.marks();
+    wanted.retain(|&owner, _| owner <= sketch);
+    let mut marks = restored.dimension_names.marks();
+    merge_local_marks(&mut marks, wanted);
+    marks
 }
 fn require_local_monotonicity(
     kind: &str,

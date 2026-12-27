@@ -65,6 +65,7 @@ impl SketchRectangularPatternLayout {
         }
         Ok(())
     }
+    /// Compute the 2D translation offset for the rectangular pattern occurrence at `index`.
     pub fn offset_for(&self, index: [u32; 2]) -> Result<[f64; 2], SketchError> {
         let factors = std::array::from_fn::<_, 2, _>(|axis| {
             axis_factor(

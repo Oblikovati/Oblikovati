@@ -25,6 +25,7 @@ pub(super) struct ParameterStamp {
     inputs: Vec<ParameterInputStamp>,
 }
 impl ParameterStamp {
+    /// Capture a dependency stamp for `roots` and their transitive parameter drivers.
     pub fn capture(parameters: &ParameterCollection<u64>, roots: &[u64]) -> Option<Self> {
         let mut seen = BTreeSet::new();
         let mut pending = roots.to_vec();
@@ -55,6 +56,7 @@ impl ParameterStamp {
             inputs,
         })
     }
+    /// Return whether the current parameter state for `roots` matches this captured stamp.
     pub fn matches(&self, parameters: &ParameterCollection<u64>, roots: &[u64]) -> bool {
         Self::capture(parameters, roots).as_ref() == Some(self)
     }

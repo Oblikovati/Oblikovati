@@ -36,22 +36,16 @@ impl DocumentSketches {
         visible: bool,
     ) -> Result<(), SketchError> {
         let index = self.index(id)?;
-        if !self.sketches[index]
-            .geometry
-            .has_geometric_relation(relation)
-        {
+        let sketch = &mut self.sketches[index];
+        if !sketch.geometry.has_geometric_relation(relation) {
             return Err(SketchError::Definition(format!(
                 "sketch constraint {relation:?}: expected a geometric relation for glyph visibility"
             )));
         }
         if visible {
-            self.sketches[index]
-                .hidden_constraint_glyphs
-                .remove(&relation);
+            sketch.hidden_constraint_glyphs.remove(&relation);
         } else {
-            self.sketches[index]
-                .hidden_constraint_glyphs
-                .insert(relation);
+            sketch.hidden_constraint_glyphs.insert(relation);
         }
         Ok(())
     }

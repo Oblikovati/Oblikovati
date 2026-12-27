@@ -16,6 +16,7 @@ pub(super) fn point(
         .map(|point| point.position)
         .map_err(|cause| SketchCurveFailure::model(entity, cause))
 }
+/// Resolve a sketch entity into its native planar curve representation within `limit`.
 pub fn resolve(
     sketch: &SketchReadIndex<'_>,
     entity: SketchEntityId,

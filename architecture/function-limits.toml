@@ -57,8 +57,8 @@ long = 0
 undocumented = 0
 
 [crates.oblikovati-sketch]
-long = 657
-undocumented = 80
+long = 571
+undocumented = 0
 
 [crates.oblikovati-solve]
 long = 0

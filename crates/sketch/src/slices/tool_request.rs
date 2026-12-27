@@ -58,34 +58,48 @@ pub(super) fn tool_request(
         K::Text => text(recipe, point(recipe, points, 0)?, sheet),
         K::EquationCurve => equation_curve(recipe, sheet),
         K::BridgeCurve => bridge_curve(recipe, entities),
-        K::Offset => {
-            let distance = format!("{} cm", recipe.value("primary", sheet)?);
-            Ok((
-                METHOD_SKETCH_OFFSET,
-                json!({"entities": ids, "distance": distance}),
-            ))
-        }
-        K::Move | K::Copy => {
-            let (from, to) = (point(recipe, points, 0)?, point(recipe, points, 1)?);
-            let vector = [to[0] - from[0], to[1] - from[1]];
-            let op = if recipe.kind == K::Move && !recipe.copy {
-                "move"
-            } else {
-                "copy"
-            };
-            transform(json!({"op": op, "entities": ids, "vector": vector}))
-        }
+        K::Offset => offset_request(recipe, &ids, sheet),
+        K::Move | K::Copy => move_or_copy(recipe, points, &ids),
         K::Mirror => mirror(recipe, &ids),
-        K::RegionProperties => {
-            let profile = recipe.count("profile", 0..=i64::MAX)?;
-            Ok((
-                METHOD_SKETCH_REGION_PROPERTIES,
-                json!({"profileIndex": profile}),
-            ))
-        }
+        K::RegionProperties => region_properties_request(recipe),
         K::EditCoordinateSystem => frame_request(recipe, sheet),
         _ => pattern_or_block(recipe, points, &ids, sheet),
     }
+}
+
+fn offset_request(
+    recipe: &SketchToolRecipe,
+    ids: &[u64],
+    sheet: &ParameterSheet,
+) -> Result<ToolRequest, DomainError> {
+    let distance = format!("{} cm", recipe.value("primary", sheet)?);
+    Ok((
+        METHOD_SKETCH_OFFSET,
+        json!({"entities": ids, "distance": distance}),
+    ))
+}
+
+fn move_or_copy(
+    recipe: &SketchToolRecipe,
+    points: &[ToolPoint],
+    ids: &[u64],
+) -> Result<ToolRequest, DomainError> {
+    let (from, to) = (point(recipe, points, 0)?, point(recipe, points, 1)?);
+    let vector = [to[0] - from[0], to[1] - from[1]];
+    let op = if recipe.kind == SketchToolKind::Move && !recipe.copy {
+        "move"
+    } else {
+        "copy"
+    };
+    transform(json!({"op": op, "entities": ids, "vector": vector}))
+}
+
+fn region_properties_request(recipe: &SketchToolRecipe) -> Result<ToolRequest, DomainError> {
+    let profile = recipe.count("profile", 0..=i64::MAX)?;
+    Ok((
+        METHOD_SKETCH_REGION_PROPERTIES,
+        json!({"profileIndex": profile}),
+    ))
 }
 
 fn pattern_or_block(
@@ -95,37 +109,45 @@ fn pattern_or_block(
     sheet: &ParameterSheet,
 ) -> Result<ToolRequest, DomainError> {
     use SketchToolKind as K;
-    let name = recipe.text("text");
     match recipe.kind {
         K::RectangularPattern => rectangular_pattern(recipe, ids, sheet),
-        K::CircularPattern => {
-            let angle = format!("{} rad", recipe.value("primary", sheet)?);
-            let (count, center) = (recipe.count("sides", 2..=1000)?, point(recipe, points, 0)?);
-            Ok((
-                METHOD_SKETCH_ADD_PATTERN,
-                json!({"kind": "circular", "entities": ids, "count": count, "angle": angle, "center": center}),
-            ))
-        }
+        K::CircularPattern => circular_pattern(recipe, points, ids, sheet),
         K::AutoDimension => Ok((METHOD_SKETCH_AUTO_DIMENSION, json!({}))),
         K::CreateBlock => Ok((
             METHOD_SKETCH_BLOCK_DEFINITION_CREATE,
-            json!({"name": name, "entityRefs": ids}),
+            json!({"name": recipe.text("text"), "entityRefs": ids}),
         )),
         K::PlaceBlock => Ok((
             METHOD_SKETCH_ADD_BLOCK_INSTANCE,
-            json!({"definition": name, "position": point(recipe, points, 0)?}),
+            json!({"definition": recipe.text("text"), "position": point(recipe, points, 0)?}),
         )),
-        K::ExplodeBlock => {
-            let instance = ids
-                .first()
-                .ok_or_else(|| recipe.refused("one selected block instance"))?;
-            Ok((
-                METHOD_SKETCH_EXPLODE_BLOCK_INSTANCE,
-                json!({"instanceId": instance}),
-            ))
-        }
+        K::ExplodeBlock => explode_block(recipe, ids),
         other => Err(recipe.refused(&format!("a tool with a contract method, got {other:?}"))),
     }
+}
+
+fn circular_pattern(
+    recipe: &SketchToolRecipe,
+    points: &[ToolPoint],
+    ids: &[u64],
+    sheet: &ParameterSheet,
+) -> Result<ToolRequest, DomainError> {
+    let angle = format!("{} rad", recipe.value("primary", sheet)?);
+    let (count, center) = (recipe.count("sides", 2..=1000)?, point(recipe, points, 0)?);
+    Ok((
+        METHOD_SKETCH_ADD_PATTERN,
+        json!({"kind": "circular", "entities": ids, "count": count, "angle": angle, "center": center}),
+    ))
+}
+
+fn explode_block(recipe: &SketchToolRecipe, ids: &[u64]) -> Result<ToolRequest, DomainError> {
+    let instance = ids
+        .first()
+        .ok_or_else(|| recipe.refused("one selected block instance"))?;
+    Ok((
+        METHOD_SKETCH_EXPLODE_BLOCK_INSTANCE,
+        json!({"instanceId": instance}),
+    ))
 }
 
 /// Projected geometry is outside the sketch, thus its references are keys and not entity IDs.

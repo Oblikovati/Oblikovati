@@ -82,6 +82,7 @@ impl Sketch2D {
         Ok(())
     }
 }
+/// Verify that a 2D sketch position contains finite coordinates.
 pub fn require_position(position: [f64; 2]) -> Result<(), SketchError> {
     if position.iter().any(|coordinate| !coordinate.is_finite()) {
         return Err(SketchError::Definition(format!(
