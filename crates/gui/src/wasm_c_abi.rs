@@ -72,19 +72,23 @@ pub unsafe extern "C" fn realloc(ptr: *mut u8, new_size: usize) -> *mut u8 {
         return unsafe { malloc(new_size) };
     }
     // SAFETY: `ptr` was returned by `malloc`/`calloc`/`realloc` at `base + HEADER_BYTES`.
+    unsafe { realloc_existing(ptr, new_size) }
+}
+
+unsafe fn realloc_existing(ptr: *mut u8, new_size: usize) -> *mut u8 {
+    let base = unsafe { ptr.sub(HEADER_BYTES) };
+    let old_size = unsafe { base.cast::<usize>().read() };
+    let (Some(old_layout), Some(new_total)) = (
+        allocation_layout(old_size),
+        new_size.checked_add(HEADER_BYTES),
+    ) else {
+        return std::ptr::null_mut();
+    };
+    let next = unsafe { std_realloc(base, old_layout, new_total) };
+    if next.is_null() {
+        return std::ptr::null_mut();
+    }
     unsafe {
-        let base = ptr.sub(HEADER_BYTES);
-        let old_size = base.cast::<usize>().read();
-        let Some(old_layout) = allocation_layout(old_size) else {
-            return std::ptr::null_mut();
-        };
-        let Some(new_total) = new_size.checked_add(HEADER_BYTES) else {
-            return std::ptr::null_mut();
-        };
-        let next = std_realloc(base, old_layout, new_total);
-        if next.is_null() {
-            return std::ptr::null_mut();
-        }
         next.cast::<usize>().write(new_size);
         next.add(HEADER_BYTES)
     }

@@ -32,11 +32,10 @@ pub(super) fn row_widths(
     let factor = context.owners.icons.layout_factor();
     let room = compact_room(tab, panels, layout, available, factor);
     let (minimum, count) = compact_row_minimum(context, panels, factor);
-    // Keep the scrollable ribbon when the groups would have too little room for captions.
     let caption_floor = count * (minimum + context.ui.calc_text_size("M...")[0]);
-    let normal_sum =
+    let sum =
         widths_without_exit(panels, |p| normal_group_width(context, tab, p, natural)).sum::<f32>();
-    if normal_sum <= room || room < caption_floor {
+    if sum <= room || room < caption_floor {
         return normal_row_widths(context, tab, panels, layout, available, natural);
     }
     (

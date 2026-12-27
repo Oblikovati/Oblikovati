@@ -19,14 +19,14 @@ pub(crate) fn draw_side_groups(
 ) {
     let shown = display.temporary;
     prepare_side_layout(layout, state, display, owners.home_active);
-    let mut context = side_draw_context(ui, state, owners, display, actions);
-    let panels = panels_for_placement(tab, state, context.owners.customization, display.placement);
+    let mut ctx = side_draw_context(ui, state, owners, display, actions);
+    let panels = panels_for_placement(tab, state, ctx.owners.customization, display.placement);
     for panel in panels {
         if !display.hidden_panels.contains(&(tab, panel)) {
-            draw_side_group(&mut context, tab, layout, display, panel_x, panel);
+            draw_side_group(&mut ctx, tab, layout, display, panel_x, panel);
         }
     }
-    finish_side_groups(&mut context, tab, layout, display, shown);
+    finish_side_groups(&mut ctx, tab, layout, display, shown);
 }
 
 fn prepare_side_layout(
@@ -96,18 +96,24 @@ fn draw_side_group(
 ) {
     let ui = context.ui;
     if panel == RibbonPanel::Exit {
-        // Sketch editing needs a direct way out in the vertical ribbon too (#3856).
         draw_expanded(context, tab, panel, ui.cursor_pos(), layout, None);
         return;
     }
-    let inline = display.placement == RibbonPlacement::Floating
-        && panel == RibbonPanel::Sketch
-        && tab == RibbonTab::Model;
-    if inline {
+    if is_inline_floating_sketch(display.placement, tab, panel) {
         context.content(panel, ui.cursor_pos());
     } else if side_group_pressed(context, display, panel) || display.take_keyboard_group(panel) {
         open_side_group(ui, display, panel, panel_x);
     }
+}
+
+fn is_inline_floating_sketch(
+    placement: RibbonPlacement,
+    tab: RibbonTab,
+    panel: RibbonPanel,
+) -> bool {
+    placement == RibbonPlacement::Floating
+        && panel == RibbonPanel::Sketch
+        && tab == RibbonTab::Model
 }
 
 fn open_side_group(

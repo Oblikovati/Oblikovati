@@ -34,13 +34,12 @@ impl RibbonPanelLayout {
     ) -> usize {
         let widths: Vec<f32> = panels
             .iter()
-            .map(|panel| self.panel_width(tab, *panel).unwrap_or(0.))
+            .map(|p| self.panel_width(tab, *p).unwrap_or(0.))
             .collect();
         let required = panels.iter().position(|panel| panel.stays_expanded());
         if required.is_some() {
-            return crate::ribbon_fit::expanded_panel_count_reserving(
-                &widths, 8., collapsed, available, required,
-            );
+            use crate::ribbon_fit::expanded_panel_count_reserving;
+            return expanded_panel_count_reserving(&widths, 8., collapsed, available, required);
         }
         expanded_count_unreserved(
             tab,
@@ -61,22 +60,17 @@ fn expanded_count_unreserved(
     (widths, collapsed, collapsed_widths): (&[f32], f32, &[f32]),
     available: f32,
 ) -> usize {
+    use crate::ribbon_fit::{expanded_panel_count, expanded_panel_count_with_collapsed};
     if tab == RibbonTab::Manage
         && let Some(insert) = panels.iter().position(|p| *p == RibbonPanel::ManageInsert)
     {
-        // Trailing groups can scroll offscreen instead of forcing Insert to collapse.
-        let fit = |w: &[f32]| crate::ribbon_fit::expanded_panel_count(w, 8., collapsed, available);
+        let fit = |w: &[f32]| expanded_panel_count(w, 8., collapsed, available);
         return fit(widths).max(fit(&widths[..=insert]));
     }
     if tab == RibbonTab::Model {
-        return crate::ribbon_fit::expanded_panel_count_with_collapsed(
-            widths,
-            collapsed_widths,
-            8.,
-            available,
-        );
+        return expanded_panel_count_with_collapsed(widths, collapsed_widths, 8., available);
     }
-    crate::ribbon_fit::expanded_panel_count(widths, 8., collapsed, available)
+    expanded_panel_count(widths, 8., collapsed, available)
 }
 
 /// Give each new panel its width before the row uses it. A panel without a width that is a small

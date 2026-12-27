@@ -22,14 +22,9 @@ pub(crate) fn prepare_frame_inputs(
     io.display_framebuffer_scale = scale;
     io.delta_time = request.delta_seconds;
     let mut keys = FrameKeys::default();
+    let cfg = (scale, retain_ribbon_appearance);
     for event in &request.events {
-        route_frame_event(
-            io,
-            event,
-            (scale, retain_ribbon_appearance),
-            held,
-            &mut keys,
-        );
+        route_frame_event(io, event, cfg, held, &mut keys);
     }
     keys
 }
@@ -41,14 +36,7 @@ fn route_frame_event(
     held: &mut crate::GuiModifiers,
     keys: &mut FrameKeys,
 ) {
-    if let crate::GuiInputEvent::Text(text) = event
-        && !io.want_text_input
-    {
-        keys.typed.push_str(text);
-    }
-    if let crate::GuiInputEvent::Modifiers(modifiers) = event {
-        *held = *modifiers;
-    }
+    record_text_and_modifiers(io, event, held, keys);
     // Dear ImGui would read Ctrl+Tab as its own window switcher; here it switches documents.
     if document_switch_key(event, held.control) {
         if matches!(event, crate::GuiInputEvent::Key { pressed: true, .. }) {
@@ -61,6 +49,22 @@ fn route_frame_event(
         return;
     }
     apply_input(io, event, scale);
+}
+
+fn record_text_and_modifiers(
+    io: &imgui::Io,
+    event: &crate::GuiInputEvent,
+    held: &mut crate::GuiModifiers,
+    keys: &mut FrameKeys,
+) {
+    if let crate::GuiInputEvent::Text(text) = event
+        && !io.want_text_input
+    {
+        keys.typed.push_str(text);
+    }
+    if let crate::GuiInputEvent::Modifiers(modifiers) = event {
+        *held = *modifiers;
+    }
 }
 
 fn is_escape_press(event: &crate::GuiInputEvent) -> bool {

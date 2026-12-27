@@ -45,18 +45,24 @@ fn transform_label(
 ) {
     let [width, height] = ui.calc_text_size(text);
     // SAFETY: the paired handles name a live draw list. Only this call's appended vertices change.
-    unsafe {
-        let first = (*raw).VtxBuffer.Size;
-        draw.add_text(
-            [source[0] - width / 2., source[1] - height / 2.],
-            color,
-            text,
-        );
-        for index in first..(*raw).VtxBuffer.Size {
-            let vertex = &mut *(*raw).VtxBuffer.Data.add(index as usize);
-            let point = project([vertex.pos.x - source[0], vertex.pos.y - source[1]]);
-            vertex.pos.x = point[0];
-            vertex.pos.y = point[1];
-        }
+    let first = unsafe { (*raw).VtxBuffer.Size };
+    draw.add_text(
+        [source[0] - width / 2., source[1] - height / 2.],
+        color,
+        text,
+    );
+    unsafe { project_vertices(raw, first, source, project) };
+}
+
+unsafe fn project_vertices(
+    raw: *mut sys::ImDrawList,
+    first: i32,
+    source: [f32; 2],
+    project: impl Fn([f32; 2]) -> [f32; 2],
+) {
+    for index in first..unsafe { (*raw).VtxBuffer.Size } {
+        let vertex = unsafe { &mut *(*raw).VtxBuffer.Data.add(index as usize) };
+        let point = project([vertex.pos.x - source[0], vertex.pos.y - source[1]]);
+        (vertex.pos.x, vertex.pos.y) = (point[0], point[1]);
     }
 }

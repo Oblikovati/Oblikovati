@@ -132,11 +132,8 @@ fn duplicate_controls(
     ui.same_line_with_spacing(0., 6.);
     let _disabled = ui.begin_disabled(!theme.creation_available());
     if crate::theme::secondary_button(ui, "Duplicate", [100., 24.]) {
-        let action = GuiShellAction::DuplicateTheme {
-            base: theme.active_name().into(),
-            name: editor.new_name.clone(),
-        };
-        actions.push(action);
+        let (base, name) = (theme.active_name().into(), editor.new_name.clone());
+        actions.push(GuiShellAction::DuplicateTheme { base, name });
     }
 }
 fn color_rows(ui: &Ui, theme: &GuiThemeState, actions: &mut Vec<GuiShellAction>) {

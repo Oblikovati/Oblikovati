@@ -67,23 +67,27 @@ impl SketchDeleteConfirmation {
         document: Option<u64>,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        let Some(pending) = self
-            .pending
-            .clone()
-            .filter(|p| Some(p.document) == document)
-        else {
-            (self.pending, self.popup_opened) = (None, false);
+        let Some(pending) = self.take_matching_pending(document) else {
             return;
         };
         if !std::mem::replace(&mut self.popup_opened, true) {
             ui.open_popup(DELETE_SKETCH_TITLE);
         }
-        let cfg = ui
-            .modal_popup_config(DELETE_SKETCH_TITLE)
-            .always_auto_resize(true);
-        if let Some(_modal) = cfg.begin_popup() {
+        let cfg = ui.modal_popup_config(DELETE_SKETCH_TITLE);
+        if let Some(_modal) = cfg.always_auto_resize(true).begin_popup() {
             self.draw_modal_body(ui, &pending, actions);
         }
+    }
+
+    fn take_matching_pending(&mut self, document: Option<u64>) -> Option<PendingSketchDelete> {
+        let pending = self
+            .pending
+            .clone()
+            .filter(|p| Some(p.document) == document);
+        if pending.is_none() {
+            (self.pending, self.popup_opened) = (None, false);
+        }
+        pending
     }
 
     fn draw_modal_body(
@@ -161,9 +165,7 @@ pub(crate) fn append_keyboard_delete(
         if !actions.contains(&sketch_action) {
             actions.push(sketch_action);
         }
-        return;
-    }
-    if !browser_delete_blocked(ui, state, home_active) {
+    } else if !browser_delete_blocked(ui, state, home_active) {
         delete_selected_browser_items(state, view, actions);
     }
 }
@@ -221,14 +223,7 @@ pub(crate) fn sketch_delete_menu(
     actions: &mut Vec<GuiShellAction>,
 ) {
     let doc = state.document.unwrap_or(0);
-    let choice = GuiBrowserChoice::DeleteItems {
-        sketches: vec![row.id],
-        features: Vec::new(),
-    };
-    let delete = GuiShellAction::BrowserChoice {
-        document: doc,
-        choice,
-    };
+    let delete = delete_sketch_action(doc, row.id);
     let ready = delete.dispatchable(state)
         && state.authoring != GuiAuthoringContext::Sketch
         && state.active_spatial_sketch.is_none();
@@ -238,14 +233,20 @@ pub(crate) fn sketch_delete_menu(
         view.test_delete_bounds = Some([ui.item_rect_min(), ui.item_rect_max()]);
     }
     if chosen {
-        dispatch_sketch_delete(doc, state, row, delete, view, actions);
+        dispatch_sketch_delete((doc, state, row), delete, view, actions);
     }
 }
 
+fn delete_sketch_action(document: u64, id: DocumentSketchId) -> GuiShellAction {
+    let choice = GuiBrowserChoice::DeleteItems {
+        sketches: vec![id],
+        features: Vec::new(),
+    };
+    GuiShellAction::BrowserChoice { document, choice }
+}
+
 fn dispatch_sketch_delete(
-    document: u64,
-    state: &GuiCommandState,
-    row: &GuiBrowserSketch,
+    (document, state, row): (u64, &GuiCommandState, &GuiBrowserSketch),
     delete: GuiShellAction,
     view: &mut BrowserView,
     actions: &mut Vec<GuiShellAction>,

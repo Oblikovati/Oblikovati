@@ -74,8 +74,6 @@ pub(crate) fn begin_table_with_sizing<'ui>(
             inner_width,
         )
     };
-    // `then_some` would make the token for a table that is not open too, and its end stops the
-    // application: each table outside of the visible part of a panel did this (#4432).
     opened.then(|| TableToken { _ui: ui })
 }
 
@@ -210,19 +208,21 @@ unsafe extern "C" fn multiline_callback<F: FnMut(&mut MultilineCallbackData)>(
     let event = unsafe { (*data).EventFlag as u32 };
     let user_data = unsafe { &mut *((*data).UserData.cast::<MultilineUserData<F>>()) };
     if event == sys::ImGuiInputTextFlags_CallbackResize {
-        let requested_size = unsafe { (*data).BufSize as usize };
-        let buffer = unsafe { &mut *user_data.buffer };
-        if requested_size > buffer.capacity() {
-            let additional = requested_size - buffer.len();
-            buffer.reserve(additional);
-            unsafe {
-                (*data).Buf = buffer.as_mut_ptr().cast::<c_char>();
-                (*data).BufDirty = true;
-            }
-        }
+        unsafe { resize_multiline_buffer(data, &mut *user_data.buffer) };
     } else if event == sys::ImGuiInputTextFlags_CallbackAlways {
         let mut view = MultilineCallbackData(data);
         (user_data.on_always)(&mut view);
     }
     0
+}
+
+unsafe fn resize_multiline_buffer(data: *mut sys::ImGuiInputTextCallbackData, buffer: &mut String) {
+    let requested_size = unsafe { (*data).BufSize as usize };
+    if requested_size > buffer.capacity() {
+        buffer.reserve(requested_size - buffer.len());
+        unsafe {
+            (*data).Buf = buffer.as_mut_ptr().cast::<c_char>();
+            (*data).BufDirty = true;
+        }
+    }
 }

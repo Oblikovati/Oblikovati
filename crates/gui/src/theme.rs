@@ -93,6 +93,12 @@ const CHROME_STYLE_BINDINGS: &[(ThemeToken, &[StyleColor])] = &[
 pub(crate) fn configure_chrome(style: &mut imgui::Style) -> Result<(), String> {
     let theme = oblikovati_command_core::ThemeDefinition::dark()?;
     apply_chrome_theme(&mut style.colors, theme.palette());
+    configure_chrome_spacing(style);
+    configure_chrome_rounding_and_borders(style);
+    Ok(())
+}
+
+fn configure_chrome_spacing(style: &mut imgui::Style) {
     style.window_padding = [10., 10.];
     style.frame_padding = [8., 5.];
     style.item_spacing = [8., 6.];
@@ -100,6 +106,11 @@ pub(crate) fn configure_chrome(style: &mut imgui::Style) -> Result<(), String> {
     style.cell_padding = [8., 5.];
     style.indent_spacing = 16.;
     style.scrollbar_size = 10.;
+    // Only the tab in front has the close mark (#4404).
+    style.tab_min_width_for_close_button = f32::MAX;
+}
+
+fn configure_chrome_rounding_and_borders(style: &mut imgui::Style) {
     style.scrollbar_rounding = 9.;
     style.grab_rounding = 4.;
     style.window_rounding = 6.;
@@ -107,13 +118,9 @@ pub(crate) fn configure_chrome(style: &mut imgui::Style) -> Result<(), String> {
     style.frame_rounding = 4.;
     style.popup_rounding = 6.;
     style.tab_rounding = 4.;
-    // The close mark of a short tab behind the front one covered its middle, thus a click that
-    // should show the panel closed it (#4404). Only the tab in front has the mark.
-    style.tab_min_width_for_close_button = f32::MAX;
     style.window_border_size = 1.;
     style.frame_border_size = 1.;
     style.popup_border_size = 1.;
-    Ok(())
 }
 
 pub(crate) fn is_high_contrast(ui: &imgui::Ui) -> bool {

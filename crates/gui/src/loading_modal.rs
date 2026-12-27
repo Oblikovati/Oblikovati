@@ -20,9 +20,14 @@ pub(crate) fn draw(ui: &imgui::Ui, request: &GuiFrameRequest) {
     let Some(loading) = request.commands.document_loading.as_ref() else {
         return;
     };
-    let [width, height] = ui.io().display_size;
-    let _backdrop_bg = ui.push_style_color(imgui::StyleColor::WindowBg, [0.0, 0.0, 0.0, 0.45]);
-    let _backdrop_border = ui.push_style_var(imgui::StyleVar::WindowBorderSize(0.0));
+    let size = ui.io().display_size;
+    draw_backdrop(ui, size);
+    draw_modal(ui, size, &loading.title());
+}
+
+fn draw_backdrop(ui: &imgui::Ui, [width, height]: [f32; 2]) {
+    let _bg = ui.push_style_color(imgui::StyleColor::WindowBg, [0.0, 0.0, 0.0, 0.45]);
+    let _border = ui.push_style_var(imgui::StyleVar::WindowBorderSize(0.0));
     ui.window("##document_loading_backdrop")
         .position([0.0, 0.0], imgui::Condition::Always)
         .size([width.max(1.0), height.max(1.0)], imgui::Condition::Always)
@@ -34,14 +39,12 @@ pub(crate) fn draw(ui: &imgui::Ui, request: &GuiFrameRequest) {
         .scrollable(false)
         .bring_to_front_on_focus(false)
         .build(|| {});
-    drop(_backdrop_border);
-    drop(_backdrop_bg);
+}
 
-    let title = loading.title();
+fn draw_modal(ui: &imgui::Ui, [width, height]: [f32; 2], title: &str) {
     let window_id = format!("{title}###document_loading_modal");
-    let center = [width * 0.5, height * 0.5];
     ui.window(&window_id)
-        .position(center, imgui::Condition::Always)
+        .position([width * 0.5, height * 0.5], imgui::Condition::Always)
         .position_pivot([0.5, 0.5])
         .resizable(false)
         .movable(false)
@@ -49,7 +52,7 @@ pub(crate) fn draw(ui: &imgui::Ui, request: &GuiFrameRequest) {
         .always_auto_resize(true)
         .focused(true)
         .build(|| {
-            ui.plain_text(&title);
+            ui.plain_text(title);
             ui.spacing();
             ui.muted_text("Reading the file...");
         });

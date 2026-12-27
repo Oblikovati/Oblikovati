@@ -51,26 +51,13 @@ impl GuiModelBrowser {
         row: &super::GuiBrowserRectangularPattern,
         unique: bool,
     ) -> Result<(), String> {
-        let valid_id = row.pattern.id.0 != 0
-            && row.ordinal != 0
-            && unique
-            && self.sketches.iter().any(|sketch| sketch.id == row.sketch);
-        if !valid_id {
+        let has_sketch = self.sketches.iter().any(|sketch| sketch.id == row.sketch);
+        if row.pattern.id.0 == 0 || row.ordinal == 0 || !unique || !has_sketch {
             return Err(format!(
                 "browser rectangular pattern {row:?}: expected a unique identity, positive ordinal and existing sketch"
             ));
         }
-        let bad_text = match &row.spacing {
-            Ok(values) => values.iter().any(|value| value.contains('\0')),
-            Err(cause) => cause.contains('\0'),
-        };
-        if bad_text {
-            return Err(format!(
-                "browser rectangular pattern {:?} spacing {:?}: expected text without NUL",
-                row.pattern.id, row.spacing
-            ));
-        }
-        Ok(())
+        validate_pattern_spacing(row)
     }
 
     fn validate_blocks(&self) -> Result<(), String> {
@@ -157,4 +144,18 @@ impl GuiBrowserSketch {
         }
         Ok(())
     }
+}
+
+fn validate_pattern_spacing(row: &super::GuiBrowserRectangularPattern) -> Result<(), String> {
+    let bad_text = match &row.spacing {
+        Ok(values) => values.iter().any(|value| value.contains('\0')),
+        Err(cause) => cause.contains('\0'),
+    };
+    if bad_text {
+        return Err(format!(
+            "browser rectangular pattern {:?} spacing {:?}: expected text without NUL",
+            row.pattern.id, row.spacing
+        ));
+    }
+    Ok(())
 }
