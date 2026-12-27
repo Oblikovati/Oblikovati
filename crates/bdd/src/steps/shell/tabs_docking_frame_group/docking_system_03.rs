@@ -221,7 +221,8 @@ fn then_steps_viewport_uses_freed_space(_world: &mut BddWorld) {
 
 #[when("the user opens the interface visibility menu")]
 fn when_steps_open_visibility_menu(world: &mut BddWorld) {
-    ops::click_control(world, "Menu");
+    ops::click_control(world, "View");
+    ops::click_control(world, "User Interface");
 }
 
 fn register_tabbed_right_browsers(world: &BddWorld) {

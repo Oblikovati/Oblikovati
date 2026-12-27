@@ -111,7 +111,7 @@ fn when_select_standard_part_template_again(world: &mut BddWorld) {
 
 #[when("I open the Template browser")]
 fn when_open_template_browser(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Browse Template");
+    let _ = click_widget_live(world, "Browse Templates");
     let _ = wait_for_widget(world, "Open Template");
 }
 

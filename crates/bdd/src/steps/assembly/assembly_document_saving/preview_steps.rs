@@ -154,7 +154,7 @@ fn user_selects_import_from_file(world: &mut BddWorld) {
 fn browse_control_beside_import(world: &mut BddWorld) {
     let _ = wait_for_widget_checked(world, "Import From File", true);
     assert!(
-        wait_for_widget(world, "Browse").enabled,
+        wait_for_widget(world, "Browse...").enabled,
         "expected image browse control beside Import From File"
     );
     capture_assembly_frame(world, "assembly-saving-browse-control");
@@ -162,7 +162,7 @@ fn browse_control_beside_import(world: &mut BddWorld) {
 
 #[when("the user opens the image-selection browse control")]
 fn open_image_browse_control(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Browse");
+    let _ = click_widget_live(world, "Browse...");
     capture_assembly_frame(world, "assembly-saving-image-picker");
 }
 

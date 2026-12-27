@@ -28,7 +28,7 @@ fn given_steps_adjacent_tabs_3(world: &mut BddWorld) {
 
 #[when("I press Control+Shift+Tab")]
 fn when_steps_control_shift_tab(world: &mut BddWorld) {
-    ops::click_control(world, "Tab");
+    ops::press_live_chord(world, &["Control", "Shift"], "Tab");
 }
 
 #[given("one part document is active")]

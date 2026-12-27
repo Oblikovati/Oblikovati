@@ -8,7 +8,9 @@ use cucumber::{given, then, when};
 
 #[when("the user dismisses the menu and remove the Extrude quick access icon")]
 fn when_steps_dismiss_and_remove(world: &mut BddWorld) {
-    ops::click_control(world, "Menu");
+    ops::tap_key(world, "Escape");
+    crate::steps::shell::gestures::open_quick_access_menu(world, "Extrude");
+    ops::click_control(world, "Remove from Quick Access Toolbar");
 }
 
 #[given("a part and an assembly are open in the MCAD Software")]
@@ -99,7 +101,9 @@ fn then_wireframe_icons_without_captions(world: &mut BddWorld) {
     regex = r"^the user hovers over the (New|Open|Save|Undo|Redo|Home|Projects|Update|Select|Material Browser|Materials|Appearance Browser|Parameters) icon until its tooltip appears$"
 )]
 fn when_wireframe_hover_icon(world: &mut BddWorld, command: String) {
-    ops::click_control(world, &command);
+    world
+        .hover_widget(&command)
+        .unwrap_or_else(|e| panic!("hover {command:?}: {e}"));
 }
 
 #[then(
@@ -121,7 +125,9 @@ fn then_wireframe_part_remains_without_dialog(world: &mut BddWorld) {
 
 #[when("the user moves the pointer to an empty area of the viewport")]
 fn when_wireframe_pointer_leaves(world: &mut BddWorld) {
-    ops::click_control(world, "Viewport");
+    world
+        .hover_at([640, 420])
+        .expect("move pointer to empty viewport");
 }
 
 #[then("the tooltip disappears")]

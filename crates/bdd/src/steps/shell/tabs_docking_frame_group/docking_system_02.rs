@@ -8,7 +8,7 @@ use cucumber::{given, then, when};
 
 #[when("the user selects Log and closes its dock tab")]
 fn when_dock_menu_steps_select_and_close_log(world: &mut BddWorld) {
-    ops::click_control(world, "Tab");
+    ops::click_control(world, "Log");
 }
 
 #[then("Log is removed from the tab bar")]

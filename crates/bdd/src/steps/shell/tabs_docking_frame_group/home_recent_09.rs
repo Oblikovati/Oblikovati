@@ -159,12 +159,12 @@ fn then_steps_history_includes_2(_world: &mut BddWorld) {
 
 #[when("the user selects Grid View")]
 fn when_steps_select_grid(world: &mut BddWorld) {
-    ops::click_control(world, "Grid");
+    ops::click_control(world, "Grid View");
 }
 
 #[when("I select Grid View")]
 fn when_steps_select_grid_2(world: &mut BddWorld) {
-    ops::click_control(world, "Grid");
+    ops::click_control(world, "Grid View");
 }
 
 #[when("the user switches to Grid View")]
@@ -174,7 +174,7 @@ fn when_steps_select_grid_3(world: &mut BddWorld) {
 
 #[when("I switch to Grid View")]
 fn when_steps_select_grid_4(world: &mut BddWorld) {
-    ops::click_control(world, "Grid");
+    ops::click_control(world, "Grid View");
 }
 
 #[then("recent documents appear as a grid of thumbnail cards")]

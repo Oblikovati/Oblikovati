@@ -10,7 +10,9 @@ use cucumber::{given, then, when};
     "the user narrows the main application window so the tab strip cannot fit all tab labels at full width"
 )]
 fn when_narrow_resize_narrow_populated_strip(world: &mut BddWorld) {
-    ops::click_control(world, "Tab");
+    world
+        .resize_window([620, 720])
+        .expect("narrow main window to trigger tab truncation");
 }
 
 #[then("the active document tab remains visible in the tab strip using middle truncation")]
@@ -59,7 +61,9 @@ fn given_saved_preview_quality_open_shared_part(world: &mut BddWorld) {
 
 #[when("the user hovers over that document's tab")]
 fn when_saved_preview_quality_hover_shared_tab(world: &mut BddWorld) {
-    ops::click_control(world, "Tab");
+    world
+        .hover_widget("Part1")
+        .expect("hover active document tab");
 }
 
 #[then("a smooth high-DPI thumbnail preview appears above the tab")]

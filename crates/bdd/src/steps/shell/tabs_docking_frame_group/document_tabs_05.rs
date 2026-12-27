@@ -13,12 +13,12 @@ fn given_home_and_previews_many_open(world: &mut BddWorld) {
 
 #[when("I click the left navigation arrow at the end of the tab strip")]
 fn when_home_and_previews_click_left_arrow(world: &mut BddWorld) {
-    ops::click_control(world, "Tab");
+    ops::click_control(world, "Earlier tabs");
 }
 
 #[when("the user clicks the left navigation arrow at the end of the tab strip")]
 fn when_home_and_previews_click_left_arrow_2(world: &mut BddWorld) {
-    ops::click_control(world, "Tab");
+    ops::click_control(world, "Earlier tabs");
 }
 
 #[then("earlier tabs, including Home, become visible")]

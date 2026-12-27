@@ -142,12 +142,12 @@ fn then_steps_offers_add(world: &mut BddWorld) {
 
 #[when("I choose Add to Quick Access Toolbar")]
 fn when_steps_choose_add(world: &mut BddWorld) {
-    ops::click_control(world, "Quick Access Toolbar");
+    ops::click_control(world, "Add to Quick Access Toolbar");
 }
 
 #[when("the user chooses Add to Quick Access Toolbar")]
 fn when_steps_choose_add_2(world: &mut BddWorld) {
-    ops::click_control(world, "Quick Access Toolbar");
+    ops::click_control(world, "Add to Quick Access Toolbar");
 }
 
 #[then("an Extrude icon appears on the quick access toolbar")]
@@ -187,10 +187,10 @@ fn then_steps_offers_remove(world: &mut BddWorld) {
 
 #[when("I choose Remove from Quick Access Toolbar")]
 fn when_steps_choose_remove(world: &mut BddWorld) {
-    ops::click_control(world, "Quick Access Toolbar");
+    ops::click_control(world, "Remove from Quick Access Toolbar");
 }
 
 #[when("the user chooses Remove from Quick Access Toolbar")]
 fn when_steps_choose_remove_2(world: &mut BddWorld) {
-    ops::click_control(world, "Quick Access Toolbar");
+    ops::click_control(world, "Remove from Quick Access Toolbar");
 }

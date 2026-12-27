@@ -126,12 +126,15 @@ fn press_search_close(world: &mut BddWorld) {
 
 #[when("I enable Show Extended Names from the browser display preferences")]
 fn enable_names(world: &mut BddWorld) {
-    ops::click_control(world, "Browser");
+    ops::click_control(world, "Model Browser menu");
+    ops::click_control(world, "Display Preferences");
+    ops::click_control(world, "Show Extended Names");
 }
 
 #[when("I reopen the browser display preferences")]
 fn reopen_preferences(world: &mut BddWorld) {
-    ops::click_control(world, "Browser");
+    ops::click_control(world, "Model Browser menu");
+    ops::click_control(world, "Display Preferences");
 }
 
 #[when("I choose Show Extended Names again")]
@@ -141,12 +144,14 @@ fn names_again(world: &mut BddWorld) {
 
 #[when("I open the model browser menu and choose Collapse All")]
 fn collapse_all(world: &mut BddWorld) {
-    ops::click_control(world, "Browser");
+    ops::click_control(world, "Model Browser menu");
+    ops::click_control(world, "Collapse All");
 }
 
 #[when("I open the model browser menu and choose Expand All")]
 fn expand_all(world: &mut BddWorld) {
-    ops::click_control(world, "Browser");
+    ops::click_control(world, "Model Browser menu");
+    ops::click_control(world, "Expand All");
 }
 
 #[then("the solid body and extrusion entries remain visible")]
