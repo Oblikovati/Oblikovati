@@ -140,27 +140,38 @@ impl ViewedBody {
     fn slope(&self, face: &Shape, edge: &Shape) -> Result<f64, String> {
         let face = topods::face(face).map_err(text)?;
         let edge = topods::edge(edge).map_err(text)?;
-        let trace = BRepTool::curve_on_face(&edge, &face).map_err(text)?;
-        let curve = trace
-            .pcurve
-            .get()
-            .ok_or("edge of an outline: expected a curve on its face")?;
-        let at = curve
-            .value(0.5 * (trace.first + trace.last))
-            .map_err(text)?;
-        let surface = BRepTool::surface(&face).map_err(text)?;
-        let frame = surface.d1(at.x(), at.y()).map_err(text)?;
-        let along = |way: Vector3| [way.x(), way.y(), way.z()];
-        let normal = cross(along(frame.d1u), along(frame.d1v));
+        let normal = face_normal_at_edge_midpoint(&face, &edge)?;
         let length = dot(normal, normal).sqrt();
-        // The tip of a cone has no normal, thus it does not decide the side.
         if length <= SINGULARITY_TOL {
             return Ok(0.0);
         }
-        let is_reversed = face.orientation() == Orientation::Reversed;
-        let sign = if is_reversed { -1.0 } else { 1.0 };
+        let sign = if face.orientation() == Orientation::Reversed {
+            -1.0
+        } else {
+            1.0
+        };
         Ok(sign * dot(normal, self.direction) / length)
     }
+}
+
+fn face_normal_at_edge_midpoint(
+    face: &martensite_tkbrep::topods::Face,
+    edge: &martensite_tkbrep::topods::Edge,
+) -> Result<[f64; 3], String> {
+    let trace = BRepTool::curve_on_face(edge, face).map_err(text)?;
+    let curve = trace
+        .pcurve
+        .get()
+        .ok_or("edge of an outline: expected a curve on its face")?;
+    let at = curve
+        .value(0.5 * (trace.first + trace.last))
+        .map_err(text)?;
+    let frame = BRepTool::surface(face)
+        .map_err(text)?
+        .d1(at.x(), at.y())
+        .map_err(text)?;
+    let along = |w: Vector3| [w.x(), w.y(), w.z()];
+    Ok(cross(along(frame.d1u), along(frame.d1v)))
 }
 
 fn facing(slope: f64) -> Facing {

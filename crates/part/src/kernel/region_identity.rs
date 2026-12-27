@@ -84,18 +84,14 @@ pub fn equivalent_region_boundary(
         return false;
     }
     let mut used = vec![false; expected.holes.len()];
-    for hole in &actual.holes {
-        let Some(index) = expected
+    actual.holes.iter().all(|hole| {
+        let found = expected
             .holes
             .iter()
             .enumerate()
-            .position(|(index, candidate)| !used[index] && same_loop(hole, candidate))
-        else {
-            return false;
-        };
-        used[index] = true;
-    }
-    true
+            .position(|(i, c)| !used[i] && same_loop(hole, c));
+        found.map(|i| used[i] = true).is_some()
+    })
 }
 
 fn same_loop(actual: &[SketchDirectedCurve], expected: &[SketchDirectedCurve]) -> bool {

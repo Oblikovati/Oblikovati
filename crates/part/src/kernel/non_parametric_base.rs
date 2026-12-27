@@ -8,9 +8,10 @@ use crate::feature::{
 };
 use crate::kernel::{
     BlendNamedTopology, CertifiedNamedSolidEvaluator, EvaluationFailure, EvaluationFailureKind,
-    NamedSolid,
+    NamedSolid, PrismResolution,
     transient_brep::{build_model_definition_shape, certify_shape},
 };
+use martensite_tkbrep::topods::Shape;
 
 impl CertifiedNamedSolidEvaluator<'_> {
     /// Evaluate a `NonParametricBaseFeature` into a certified Martensite `NamedSolid`.
@@ -19,30 +20,42 @@ impl CertifiedNamedSolidEvaluator<'_> {
         feature: FeatureId,
         mut input: ResolvedNonParametricBase,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        let failure = |kind, msg| {
-            crate::kernel::prism::named::solid::eval_helpers::prism_failure_kind(feature, kind, msg)
-        };
-        // An explicit surface output wins over a closed solid definition; its faces stay a shell.
+        let err = |msg| base_err(feature, msg);
         if input.output_type == NonParametricBaseOutputType::Surface {
             input.definition.solid = false;
         }
-        let (shape, _face_keys, has_faces) = build_model_definition_shape(&input.definition)
-            .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?;
-        certify_shape(&shape, "nonParametricBaseFeature")
-            .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?;
-        let resolution = self
-            .source_body_resolution(&shape)
-            .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?;
-        let topology = BlendNamedTopology::from_non_parametric_base(
+        let (shape, _, has_faces) = build_model_definition_shape(&input.definition).map_err(err)?;
+        certify_shape(&shape, "nonParametricBaseFeature").map_err(err)?;
+        let res = self.source_body_resolution(&shape).map_err(err)?;
+        self.build_base_topology(feature, input.output_type, has_faces, shape, res)
+    }
+
+    fn build_base_topology(
+        &mut self,
+        feature: FeatureId,
+        output_type: NonParametricBaseOutputType,
+        has_faces: bool,
+        shape: Shape,
+        res: Option<PrismResolution>,
+    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        let topo = BlendNamedTopology::from_non_parametric_base(
             self.history,
             self.document,
             feature,
-            input.output_type,
+            output_type,
             has_faces,
             shape,
-            resolution,
+            res,
         )
-        .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?;
-        Ok(NamedSolid::Derived(Box::new(topology)))
+        .map_err(|msg| base_err(feature, msg))?;
+        Ok(NamedSolid::Derived(Box::new(topo)))
     }
+}
+
+fn base_err(feature: FeatureId, msg: String) -> PartFeatureFailure<EvaluationFailure> {
+    crate::kernel::prism::named::solid::eval_helpers::prism_failure_kind(
+        feature,
+        EvaluationFailureKind::InvalidResult,
+        msg,
+    )
 }

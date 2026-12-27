@@ -99,17 +99,9 @@ fn side_uses(triangles: &[Corners]) -> SideUses {
 fn shell_members(triangles: &mut [Corners], uses: &SideUses) -> Option<Vec<Vec<usize>>> {
     let (mut turned, mut shells) = (vec![None; triangles.len()], Vec::new());
     for first in 0..triangles.len() {
-        if turned[first].is_some() {
-            continue;
+        if turned[first].is_none() {
+            shells.push(walk_shell_component(first, triangles, uses, &mut turned)?);
         }
-        turned[first] = Some(false);
-        let (mut members, mut next) = (vec![first], 0);
-        while let Some(&cur) = members.get(next) {
-            next += 1;
-            join_neighbors(cur, triangles, uses, (&mut turned, &mut members))?;
-        }
-        members.sort_unstable();
-        shells.push(members);
     }
     for (tri, turn) in triangles.iter_mut().zip(turned) {
         if turn == Some(true) {
@@ -119,11 +111,28 @@ fn shell_members(triangles: &mut [Corners], uses: &SideUses) -> Option<Vec<Vec<u
     Some(shells)
 }
 
+fn walk_shell_component(
+    first: usize,
+    triangles: &[Corners],
+    uses: &SideUses,
+    turned: &mut [Option<bool>],
+) -> Option<Vec<usize>> {
+    turned[first] = Some(false);
+    let (mut members, mut next) = (vec![first], 0);
+    while let Some(&cur) = members.get(next) {
+        next += 1;
+        join_neighbors(cur, triangles, uses, turned, &mut members)?;
+    }
+    members.sort_unstable();
+    Some(members)
+}
+
 fn join_neighbors(
     current: usize,
     triangles: &[Corners],
     uses: &SideUses,
-    (turned, members): (&mut [Option<bool>], &mut Vec<usize>),
+    turned: &mut [Option<bool>],
+    members: &mut Vec<usize>,
 ) -> Option<()> {
     for (side, rises) in sides(triangles[current]) {
         let Some([one, two]) = uses.get(&side).and_then(SideUse::pair) else {
@@ -131,13 +140,11 @@ fn join_neighbors(
         };
         let (other, other_rises) = if one.0 == current { two } else { one };
         let turn = turned[current]? ^ (rises == other_rises);
-        match turned[other] {
-            Some(known) if known != turn => return None,
-            Some(_) => {}
-            None => {
-                turned[other] = Some(turn);
-                members.push(other);
-            }
+        if turned[other].is_some_and(|known| known != turn) {
+            return None;
+        }
+        if turned[other].replace(turn).is_none() {
+            members.push(other);
         }
     }
     Some(())

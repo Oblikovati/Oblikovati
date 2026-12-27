@@ -53,24 +53,28 @@ pub(super) fn build_freeform_plane_face(
 
 pub(super) fn build_freeform_plane_shell(spec: &ResolvedFreeformPlane) -> Result<Shape, String> {
     let face = build_freeform_plane_face(spec, "freeform plane")?;
-    let mut shell = Shell::default();
-    let builder = BRepBuilder::default();
+    let (builder, mut shell) = (BRepBuilder::default(), Shell::default());
     builder.make_shell(&mut shell);
     let mut shape = shell.into_shape();
     builder
         .add(&mut shape, &face.into_shape())
-        .map_err(|cause| format!("freeform plane shell add: {cause}"))?;
-    let valid = BRepCheckAnalyzer::new(&shape, true, false, false)
-        .and_then(|analyzer| analyzer.is_valid())
-        .map_err(|cause| format!("freeform plane check: {cause}"))?;
+        .map_err(|c| format!("freeform plane shell add: {c}"))?;
+    verify_freeform_plane_shell(&shape)?;
+    Ok(shape)
+}
+
+fn verify_freeform_plane_shell(shape: &Shape) -> Result<(), String> {
+    let valid = BRepCheckAnalyzer::new(shape, true, false, false)
+        .and_then(|a| a.is_valid())
+        .map_err(|c| format!("freeform plane check: {c}"))?;
     if !valid {
         return Err("freeform plane surface: BRepCheckAnalyzer reported invalid topology".into());
     }
-    let area = crate::kernel::analytic_body::surface_integral(&shape)?;
+    let area = crate::kernel::analytic_body::surface_integral(shape)?;
     if !area.is_finite() || area <= crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
         return Err(format!(
             "freeform plane area {area}: expected positive finite surface area"
         ));
     }
-    Ok(shape)
+    Ok(())
 }

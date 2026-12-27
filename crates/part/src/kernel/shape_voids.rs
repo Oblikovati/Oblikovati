@@ -30,10 +30,13 @@ fn filled(shape: &Shape) -> Result<Shape, Failure> {
     if let [one] = full.as_slice() {
         return Ok(one.clone());
     }
-    let builder = BRepBuilder::default();
-    let mut group = Compound::default();
+    group_solids(&full)
+}
+
+fn group_solids(solids: &[Shape]) -> Result<Shape, Failure> {
+    let (builder, mut group) = (BRepBuilder::default(), Compound::default());
     builder.make_compound(&mut group);
-    for solid in &full {
+    for solid in solids {
         builder.add(&mut group, solid)?;
     }
     Ok(Shape::from(group))
