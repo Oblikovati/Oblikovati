@@ -13,13 +13,15 @@ use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
     feature::{
-        fillet::FilletDefinition, fillet_options::FilletVariablePoint, part::PartFeatureDefinition,
+        fillet::FilletDefinition,
+        fillet_options::{FilletContinuity, FilletVariablePoint},
+        part::PartFeatureDefinition,
         work_geometry::DatumLength,
     },
     features::{
         spec::{
             FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
-            panel_map,
+            expr_val, panel_map,
         },
         wire_helpers::{first_scalar_f64, scalar, wire_err},
     },
@@ -45,6 +47,9 @@ const WIRE: &[WireEndpoint] = &[
 const CONSTANT: &str = "Constant";
 /// The radius changes along one edge, from position 0 to position 1.
 const VARIABLE: &str = "Variable";
+pub(super) const ARC: &str = "Arc";
+pub(super) const CONIC: &str = "Conic";
+pub(super) const G2: &str = "G2";
 
 const FIELDS: &[FieldBlueprint] = &[
     FieldBlueprint::Selector {
@@ -61,6 +66,13 @@ const FIELDS: &[FieldBlueprint] = &[
         default_expr: "2 mm",
     },
     choice("type", "Type", &[CONSTANT, VARIABLE], CONSTANT),
+    choice("section", "Cross Section", &[ARC, CONIC, G2], ARC),
+    FieldBlueprint::PositiveQuantity {
+        id: "rho",
+        label: "Conic Rho",
+        dimension: Dimension::Unitless,
+        default_expr: "0.5",
+    },
     FieldBlueprint::Rows {
         id: "positions",
         spec: &POSITIONS,
@@ -116,12 +128,21 @@ fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanel
         _ => return InitialPanelValues::new(),
     };
     let chain = r.options.advanced.automatic_edge_chain;
+    let section = match (r.options.continuity, r.options.conic_rho) {
+        (FilletContinuity::SmoothG2, _) => G2,
+        (_, Some(_)) => CONIC,
+        _ => ARC,
+    };
     let mut values = panel_map([
         ("edges", edge_values(&r.edges)),
         ("radius", length_value(&r.radius, doc)),
         ("type", choice_value(kind)),
+        ("section", choice_value(section)),
         ("chain", PanelValue::Toggle(chain)),
     ]);
+    if let Some(rho) = r.options.conic_rho {
+        values.insert("rho".into(), expr_val(rho, ""));
+    }
     if !points.is_empty() {
         values.insert("positions".into(), shown_positions(points, doc));
     }

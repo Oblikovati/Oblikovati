@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Make the `features.add` request of the Fillet panel.
-use super::VARIABLE;
+use super::{ARC, CONIC, G2, VARIABLE};
 use crate::features::{
     list_field::RowSpec,
     panel_input::{PanelInput, PanelRequest},
@@ -35,7 +35,7 @@ fn middle_of_largest_gap(rows: &[Vec<String>]) -> Vec<String> {
 
 pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let edges = input.edges("edges")?;
-    let args = match input.choice("type")? == VARIABLE {
+    let mut args = match input.choice("type")? == VARIABLE {
         true => json!({ "edgeSets": [radius_along(input, &edges)?] }),
         false => json!({
             "edgeRefs": edges,
@@ -43,9 +43,22 @@ pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
             "tangentPropagation": input.toggle("chain")?,
         }),
     };
+    add_section_args(input, &mut args)?;
     // The selection mode has an effect on the clicks only; the edges are its result.
-    input.not_applicable(&["radius", "positions", "chain", "select"]);
+    input.not_applicable(&["radius", "positions", "chain", "select", "rho"]);
     Ok(PanelRequest::feature(featureargs::KIND_FILLET, args))
+}
+
+fn add_section_args(input: &mut PanelInput<'_>, args: &mut Value) -> Result<(), DomainError> {
+    let sections = [(ARC, "arc"), (CONIC, "conic"), (G2, "g2")];
+    let section = input.choice_as("section", &sections)?;
+    if section != "arc" {
+        args["crossSection"] = json!(section);
+    }
+    if section == "conic" {
+        args["rho"] = json!(input.number("rho")?);
+    }
+    Ok(())
 }
 
 fn radius_along(input: &mut PanelInput<'_>, edges: &[String]) -> Result<Value, DomainError> {

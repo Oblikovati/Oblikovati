@@ -69,6 +69,8 @@ pub struct FilletOptions {
     pub mode: FilletMode,
     #[serde(default)]
     pub continuity: FilletContinuity,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub conic_rho: Option<f64>,
     #[serde(default = "default_true")]
     pub smooth_radius_transition: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -90,6 +92,7 @@ impl Default for FilletOptions {
         Self {
             mode: FilletMode::Constant,
             continuity: FilletContinuity::Tangent,
+            conic_rho: None,
             smooth_radius_transition: true,
             edge_sets: Vec::new(),
             variable_points: Vec::new(),
@@ -105,6 +108,7 @@ pub struct ResolvedFillet {
     pub radius: f64,
     pub mode: FilletMode,
     pub continuity: FilletContinuity,
+    pub conic_rho: Option<f64>,
     pub smooth_radius_transition: bool,
     pub edge_sets: Vec<(Vec<Vec<u8>>, f64)>,
     pub variable_points: Vec<(f64, f64)>,
@@ -135,6 +139,7 @@ impl FilletOptions {
 
     /// Validate source lengths and ranges without resolving parameters.
     pub fn validate(&self) -> Result<(), String> {
+        self.validate_section()?;
         for set in &self.edge_sets {
             if set.edges.is_empty() {
                 return Err("fillet edge set: expected at least one edge".into());
@@ -195,12 +200,26 @@ impl FilletOptions {
             radius,
             mode: self.mode,
             continuity: self.continuity,
+            conic_rho: self.conic_rho,
             smooth_radius_transition: self.smooth_radius_transition,
             edge_sets,
             variable_points,
             corner_setback,
             advanced: self.advanced,
         })
+    }
+
+    fn validate_section(&self) -> Result<(), String> {
+        let Some(rho) = self.conic_rho else {
+            return Ok(());
+        };
+        if !rho.is_finite() || !(rho > 0.0 && rho < 1.0) {
+            return Err(format!("fillet conic rho {rho}: expected 0 < rho < 1"));
+        }
+        if self.continuity == FilletContinuity::SmoothG2 {
+            return Err("fillet: cannot combine SmoothG2 continuity with conic rho".into());
+        }
+        Ok(())
     }
 }
 
