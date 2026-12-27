@@ -265,6 +265,7 @@ fn click_empty_viewport_space(world: &mut BddWorld) {
 #[then("its appearance returns to neutral shading")]
 fn occurrence_returns_to_neutral_shading(world: &mut BddWorld) {
     // The outline of a component comes only from the selection.
+    expect::widget_checked(world, &["LayoutComponent:1"], false);
     expect::status(world, &["Ready"]);
     capture_assembly_frame(world, "assembly-placement-neutral");
 }

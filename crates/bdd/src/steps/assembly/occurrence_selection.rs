@@ -6,8 +6,8 @@ use crate::{
     steps::{
         assembly::helpers::{
             assert_widget_absent, capture_assembly_frame, click_widget_live,
-            ensure_assembly_document, find_occ, open_assembly_fixture, target_name,
-            wait_for_widget,
+            ensure_assembly_document, find_occ, list_occurrences, open_assembly_fixture,
+            target_name, wait_for_widget,
         },
         expect,
     },
@@ -193,6 +193,14 @@ fn user_clicks_empty_viewport_space(world: &mut BddWorld) {
 #[then("the component geometry returns to its neutral shading")]
 #[then("both occurrence geometries return to neutral shading")]
 fn occurrence_geometry_returns_to_neutral_shading(world: &mut BddWorld) {
+    let names: Vec<String> = list_occurrences(world)
+        .into_iter()
+        .map(|o| o.name)
+        .collect();
+    let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+    if !refs.is_empty() {
+        expect::widget_checked(world, &refs, false);
+    }
     expect::status(world, &["Ready"]);
     capture_assembly_frame(world, "occurrence-selection-neutral");
 }

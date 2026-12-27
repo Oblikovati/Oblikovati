@@ -99,7 +99,9 @@ fn then_no_geometry_in_viewport(world: &mut BddWorld) {
 
 #[then("the assembly remains active without requiring a placement click")]
 fn then_assembly_active_no_placement(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Ready");
+    expect::active_document(world, "assembly");
+    expect::dialog_absent(world, "Create In-Place Component");
+    expect::status(world, &["Ready"]);
 }
 
 #[then(

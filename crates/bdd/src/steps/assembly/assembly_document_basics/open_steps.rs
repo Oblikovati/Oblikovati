@@ -4,10 +4,13 @@
 
 use crate::{
     KEYSYM_CONTROL_L,
-    steps::assembly::helpers::{
-        assert_widget_absent, capture_assembly_frame, click_widget_live, ensure_assembly_document,
-        find_open_doc_id, list_occurrences, open_assembly_fixture, record_wire,
-        refresh_assembly_state, wait_for_widget,
+    steps::{
+        assembly::helpers::{
+            assert_camera_valid, assert_widget_absent, capture_assembly_frame, click_widget_live,
+            ensure_assembly_document, find_open_doc_id, list_occurrences, open_assembly_fixture,
+            record_wire, refresh_assembly_state, wait_for_widget,
+        },
+        expect,
     },
     world::BddWorld,
 };
@@ -197,10 +200,27 @@ fn representations_contains_expected_children(world: &mut BddWorld) {
     );
 }
 
+/// Assert that the tab with `name` is currently selected (`role == "tab" && checked`).
+pub(crate) fn assert_tab_active(world: &BddWorld, name: &str) {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+    while std::time::Instant::now() < deadline {
+        if let Ok(nodes) = world.query_widgets()
+            && nodes
+                .iter()
+                .any(|n| n.role == "tab" && n.name == name && n.checked)
+        {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    panic!("expected tab {name:?} to be active (checked)");
+}
+
 #[then("the Assemble ribbon tab is active")]
 fn assemble_ribbon_tab_active(world: &mut BddWorld) {
-    ensure_assembly_document(world);
-    wait_for_widget(world, "Assemble");
+    expect::active_document(world, "assembly");
+    assert_tab_active(world, "Assemble");
+    wait_for_widget(world, "Place");
 }
 
 #[then(
@@ -222,7 +242,8 @@ fn assemble_ribbon_shows_command_groups(world: &mut BddWorld) {
 
 #[then("the orientation control and axis triad are visible")]
 fn orientation_control_and_axis_triad_visible(world: &mut BddWorld) {
-    ensure_assembly_document(world);
+    expect::active_document(world, "assembly");
+    let _ = assert_camera_valid(world);
     capture_assembly_frame(world, "assembly-orientation-triad");
 }
 
@@ -262,7 +283,8 @@ fn select_home_from_tab_strip(world: &mut BddWorld) {
 
 #[then("the Home workspace shows its recent documents")]
 fn home_workspace_shows_recent_documents(world: &mut BddWorld) {
-    wait_for_widget(world, "Home");
+    assert_tab_active(world, "Home");
+    expect::text_shown(world, &["Recent"]);
 }
 
 #[then("\"single-occurrence.oad\" remains open in the document tab strip")]
@@ -278,7 +300,7 @@ fn single_occurrence_remains_open(world: &mut BddWorld) {
 
 #[then("the Home document tab remains active")]
 fn home_document_tab_remains_active(world: &mut BddWorld) {
-    wait_for_widget(world, "Home");
+    assert_tab_active(world, "Home");
 }
 
 #[when("the user presses Ctrl+O")]
@@ -293,7 +315,9 @@ fn press_ctrl_o(world: &mut BddWorld) {
 
 #[then("the Open dialog appears over the active assembly")]
 fn open_dialog_appears_over_assembly(world: &mut BddWorld) {
+    expect::active_document(world, "assembly");
     wait_for_widget(world, "Open");
+    wait_for_widget(world, "Cancel");
 }
 
 #[then("the dialog provides a filename field and Open and Cancel controls")]
