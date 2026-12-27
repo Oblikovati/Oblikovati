@@ -131,6 +131,42 @@ fn a_copy_refuses_a_template() {
     });
 }
 
+#[test]
+fn a_saved_copy_of_an_assembly_or_drawing_keeps_its_own_identity() {
+    on_host(|host| {
+        for (kind, ext) in [("assembly", "oam"), ("drawing", "odr")] {
+            let src_path = format!("/work/src_{kind}.{ext}");
+            let copy_path = format!("/work/copy_{kind}.{ext}");
+            let doc = create(host, kind, &format!("Source_{kind}"));
+            save_as(host, doc, &src_path);
+            let before = file(host, &kept_path(&src_path));
+
+            call(
+                host,
+                METHOD_DOCUMENTS_SAVE_COPY_AS,
+                json!({"document": doc, "targetFileName": copy_path}),
+            );
+            let after_copy = file(host, &kept_path(&src_path));
+            assert_eq!(after_copy["internalName"], before["internalName"], "{kind}");
+            assert_eq!(after_copy["revisionId"], before["revisionId"], "{kind}");
+            assert_eq!(after_copy["saveCounter"], before["saveCounter"], "{kind}");
+
+            reopen(host, &copy_path);
+            let copied = file(host, &kept_path(&copy_path));
+            assert_ne!(copied["internalName"], before["internalName"], "{kind}");
+            assert_ne!(copied["revisionId"], before["revisionId"], "{kind}");
+            assert_eq!(copied["saveCounter"], 1, "{kind}");
+
+            reopen(host, &src_path);
+            let reopened_src = file(host, &kept_path(&src_path));
+            assert_eq!(
+                reopened_src["internalName"], before["internalName"],
+                "{kind}"
+            );
+        }
+    });
+}
+
 fn place(host: &dyn Caller, name: &str, document: u64) {
     let cells: [f64; 16] = std::array::from_fn(|i| if i % 5 == 0 { 1.0 } else { 0.0 });
     let args = json!({"name": name, "document": document, "transform": cells});
