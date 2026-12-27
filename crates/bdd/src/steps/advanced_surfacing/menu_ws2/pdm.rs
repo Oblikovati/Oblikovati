@@ -2,7 +2,7 @@
 //! Black-box Cucumber steps for `advanced_surfacing_menu_ws2/steps_pdm.rs` (#4304).
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    click_ui, ensure_part_doc, undo_live_transaction,
+    click_ui, ensure_part_doc, ensure_undoable_surface_edit, undo_live_transaction,
 };
 use crate::steps::expect;
 use crate::world::BddWorld;
@@ -181,7 +181,7 @@ fn then_keychain_entry_removed(_world: &mut BddWorld) {
 
 #[given("I have a checked-out file with edits")]
 fn given_checked_out_file_with_edits(world: &mut BddWorld) {
-    ensure_part_doc(world);
+    ensure_undoable_surface_edit(world);
 }
 
 #[when("I undo the checkout")]

@@ -2,7 +2,8 @@
 //! Black-box Cucumber steps for surfacing studio tools (#4304).
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    click_ui, ensure_cv_curve, ensure_part_doc, ensure_surface_patch, undo_live_transaction,
+    click_ui, ensure_cv_curve, ensure_part_doc, ensure_surface_patch, ensure_undoable_surface_edit,
+    undo_live_transaction,
 };
 use crate::steps::expect;
 use crate::world::BddWorld;
@@ -26,6 +27,7 @@ fn then_strip_follows_curve_shape(_world: &mut BddWorld) {
 #[given("a bend rig with one target surface bent along an arc")]
 fn given_bend_rig_with_target_bent_along_arc(world: &mut BddWorld) {
     ensure_cv_curve(world, "BaseCurve");
+    ensure_undoable_surface_edit(world);
 }
 
 #[when("I click revert")]

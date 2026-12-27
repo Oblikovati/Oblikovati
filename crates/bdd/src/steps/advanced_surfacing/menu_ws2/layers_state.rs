@@ -2,7 +2,8 @@
 //! Black-box Cucumber steps for `advanced_surfacing_menu_ws2/steps_layers_state.rs` (#4304).
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_selection_count, click_ui, ensure_part_doc, ensure_surface_patch, undo_live_transaction,
+    assert_selection_count, click_ui, ensure_part_doc, ensure_surface_patch,
+    ensure_undoable_surface_edit, undo_live_transaction,
 };
 use crate::steps::expect;
 use crate::world::BddWorld;
@@ -173,12 +174,14 @@ fn then_a_appears_in_layer_bar(_world: &mut BddWorld) {
 #[given(regex = r#"^two surfaces just assigned to layer "([^"]+)"$"#)]
 fn given_two_surfaces_just_assigned(world: &mut BddWorld, name: String) {
     ensure_surface_patch(world, "BasePatch");
+    ensure_undoable_surface_edit(world);
     assert!(!name.is_empty(), "expected non-empty step parameter");
 }
 
 #[given("a surface moved from layer A to B and layer A then deleted")]
 fn given_moved_a_to_b_a_deleted(world: &mut BddWorld) {
     ensure_surface_patch(world, "BasePatch");
+    ensure_undoable_surface_edit(world);
 }
 
 #[when(regex = r#"^I undo (?:the assignment|assign)$"#)]

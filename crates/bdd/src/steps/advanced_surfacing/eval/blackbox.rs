@@ -388,6 +388,41 @@ pub(crate) fn create_studio_appearance(world: &mut BddWorld, name: &str) {
     assert_eq!(info.display_name, name);
 }
 
+/// Ensure the active Part document has at least one undoable transaction on its undo stack.
+pub(crate) fn ensure_undoable_surface_edit(world: &mut BddWorld) {
+    ensure_part_doc(world);
+    let state = world
+        .client()
+        .expect("wire client")
+        .transactions()
+        .state()
+        .expect("transactions.state");
+    if state.can_undo {
+        return;
+    }
+    let _ = shared::add_feature(
+        world,
+        featureargs::KIND_FREEFORM_PLANE,
+        json!({ "sizeX": "12 cm", "sizeY": "12 cm" }),
+    );
+}
+
+/// Ensure the active Part document has at least one undone transaction on its redo stack.
+pub(crate) fn ensure_redoable_surface_edit(world: &mut BddWorld) {
+    ensure_part_doc(world);
+    let state = world
+        .client()
+        .expect("wire client")
+        .transactions()
+        .state()
+        .expect("transactions.state");
+    if state.can_redo {
+        return;
+    }
+    ensure_undoable_surface_edit(world);
+    undo_live_transaction(world);
+}
+
 /// Undo the last live transaction via `transactions.undo`.
 pub(crate) fn undo_live_transaction(world: &mut BddWorld) {
     ensure_part_doc(world);

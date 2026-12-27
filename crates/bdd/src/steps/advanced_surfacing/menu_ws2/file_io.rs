@@ -2,7 +2,8 @@
 //! Black-box Cucumber steps for `advanced_surfacing_menu_ws2/steps_file_io.rs` (#4304).
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    click_ui, ensure_part_doc, ensure_surface_patch, undo_live_transaction,
+    click_ui, ensure_part_doc, ensure_surface_patch, ensure_undoable_surface_edit,
+    undo_live_transaction,
 };
 use crate::steps::expect;
 use crate::world::BddWorld;
@@ -21,6 +22,7 @@ fn given_duplicate_import_layer(world: &mut BddWorld, scene_layer: String, impor
 #[given("I import a STEP file with 40 surfaces")]
 fn given_import_step_40_surfaces(world: &mut BddWorld) {
     ensure_surface_patch(world, "BasePatch");
+    ensure_undoable_surface_edit(world);
 }
 
 #[when("I import the file")]
