@@ -14,7 +14,7 @@ use oblikovati_storage::DocumentFiles;
 
 impl<F: DocumentFiles> Workspace<F> {
     /// The labels and marks that a window writes near the sketches of the active part. A document
-    /// without 2D sketches has none.
+    /// without 2D or 3D sketches has none.
     ///
     /// # Example
     /// ```
@@ -27,7 +27,9 @@ impl<F: DocumentFiles> Workspace<F> {
             return Ok(Vec::new());
         };
         let sketches = self.state.sketches_of(id);
-        if sketches.is_none_or(|sketches| sketches.sketches().is_empty()) {
+        if sketches.is_none_or(|sketches| {
+            sketches.sketches().is_empty() && sketches.spatial_sketches().is_empty()
+        }) {
             return Ok(Vec::new());
         }
         self.state
