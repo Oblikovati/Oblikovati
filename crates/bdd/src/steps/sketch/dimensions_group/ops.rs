@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Shared black-box wire, OS-input, and AccessKit helpers for 2D Sketch dimension steps (#4306).
 
-use crate::world::BddWorld;
+use crate::{mm_point, world::BddWorld};
 use oblikovati_api::{
     types::OVER_CONSTRAINED_PROMPT,
-    wire::{AddDimensionArgs, GetSketchSettingsArgs, SetSketchSettingsArgs, SketchArgs},
+    wire::{
+        AddDimensionArgs, AddSketchEntityArgs, GetSketchSettingsArgs, SetSketchSettingsArgs,
+        SketchArgs,
+    },
 };
 
 pub(super) use super::super::shared::*;
@@ -18,7 +21,7 @@ pub(super) fn add_dimension(
     driven: bool,
 ) {
     let idx = ensure_active_sketch(world);
-    let entities = Some(collect_entity_ids(world, idx));
+    let entities = Some(resolve_dimension_targets(world, idx, kind));
     let args = build_add_dimension_args(idx, kind, orientation, expression, driven, entities);
     world
         .client()
@@ -26,6 +29,70 @@ pub(super) fn add_dimension(
         .dimension()
         .add(&args)
         .unwrap_or_else(|e| panic!("dimension.add({kind}) failed: {e}"));
+}
+
+fn resolve_dimension_targets(world: &mut BddWorld, idx: i64, kind: &str) -> Vec<u64> {
+    let entities = world
+        .client()
+        .expect("wire client")
+        .sketch()
+        .entities(&SketchArgs { sketch_index: idx })
+        .expect("sketch.entities")
+        .entities
+        .unwrap_or_default();
+    match kind {
+        "radius" | "diameter" => {
+            if let Some(id) = entities
+                .iter()
+                .rev()
+                .find(|e| matches!(e.kind.as_str(), "circle" | "arc"))
+                .map(|e| e.id)
+            {
+                return vec![id];
+            }
+            vec![seed_dimension_circle(world, idx)]
+        }
+        "angle" => {
+            let mut lines: Vec<u64> = entities
+                .iter()
+                .filter(|e| e.kind == "line")
+                .map(|e| e.id)
+                .collect();
+            while lines.len() < 2 {
+                let offset = lines.len() as f64 * 5.0;
+                lines.push(seed_line(world, [offset, 0.0], [offset + 4.0, 2.0]));
+            }
+            lines[lines.len() - 2..].to_vec()
+        }
+        _ => {
+            if let Some(id) = entities
+                .iter()
+                .rev()
+                .find(|e| e.kind == "line")
+                .map(|e| e.id)
+            {
+                return vec![id];
+            }
+            vec![seed_line(world, [0.0, 0.0], [20.0, 0.0])]
+        }
+    }
+}
+
+fn seed_dimension_circle(world: &mut BddWorld, idx: i64) -> u64 {
+    let reply = world
+        .client()
+        .expect("wire client")
+        .sketch()
+        .add_entity(&AddSketchEntityArgs {
+            sketch_index: idx,
+            kind: "circle".into(),
+            points: Some(vec![mm_point([10.0, 10.0])]),
+            radius: "5 mm".into(),
+            ..Default::default()
+        })
+        .expect("sketch.addEntity(circle)");
+    world.sketch.entity_count += 1;
+    reply.entity_id
 }
 
 fn build_add_dimension_args(

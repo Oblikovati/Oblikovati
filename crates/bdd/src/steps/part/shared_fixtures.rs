@@ -11,7 +11,10 @@ use crate::{
 };
 use oblikovati_api::{
     json::EmptyObject,
-    wire::{AddSketchEntityArgs, CreateDocumentArgs, CreateSketchArgs, ImportRequest},
+    wire::{
+        ActivateDocumentArgs, AddSketchEntityArgs, CreateDocumentArgs, CreateSketchArgs,
+        ImportRequest,
+    },
 };
 use serde_json::json;
 
@@ -19,7 +22,34 @@ use serde_json::json;
 pub(super) fn ensure_live_part(world: &mut BddWorld) {
     if world.process.is_none() {
         new_part(world);
+        return;
     }
+    let client = world.client().expect("wire client");
+    let open = client
+        .documents()
+        .list()
+        .expect("documents.list")
+        .documents
+        .unwrap_or_default();
+    if open
+        .iter()
+        .any(|doc| doc.active && doc.type_.eq_ignore_ascii_case("part"))
+    {
+        return;
+    }
+    if let Some(part) = open
+        .iter()
+        .find(|doc| doc.type_.eq_ignore_ascii_case("part"))
+    {
+        client
+            .documents()
+            .activate(&ActivateDocumentArgs { id: part.id })
+            .expect("documents.activate(part)");
+        world.shell.active_document_id = Some(part.id);
+        world.sketch.active_sketch_index = None;
+        return;
+    }
+    new_part(world);
 }
 
 /// Make an empty Part document the active document.
@@ -27,7 +57,7 @@ pub(super) fn new_part(world: &mut BddWorld) {
     if world.process.is_none() {
         world.launch_app(&[]).expect("launch live oblikovati");
     }
-    world
+    let created = world
         .client()
         .expect("wire client")
         .documents()
@@ -37,6 +67,8 @@ pub(super) fn new_part(world: &mut BddWorld) {
             ..Default::default()
         })
         .expect("documents.create(part)");
+    world.shell.active_document_id = Some(created.id);
+    world.sketch.active_sketch_index = None;
 }
 
 /// Open a pinned Part fixture in a live window and verify its model tree loads.

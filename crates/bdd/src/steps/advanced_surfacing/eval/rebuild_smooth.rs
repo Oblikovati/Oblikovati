@@ -2,8 +2,8 @@
 //! Rebuild and smooth surface steps (#4304).
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    ensure_part_doc, ensure_surface_patch, rebuild_live_document, set_viewport_orientation,
-    undo_live_transaction,
+    ensure_part_doc, ensure_surface_patch, ensure_undoable_surface_edit, rebuild_live_document,
+    set_viewport_orientation, undo_live_transaction,
 };
 use crate::steps::expect;
 use crate::world::BddWorld;
@@ -83,6 +83,7 @@ fn then_displayed_max_deviation_updates_each_step(_world: &mut BddWorld) {
 #[given("three smoothing steps were applied")]
 fn given_three_smoothing_steps_applied(world: &mut BddWorld) {
     ensure_surface_patch(world, "BasePatch");
+    ensure_undoable_surface_edit(world);
 }
 
 #[when("I set Undo to 0.5")]

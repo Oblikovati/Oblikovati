@@ -86,9 +86,36 @@ pub(crate) fn refresh_drawing_state(world: &mut BddWorld) {
     world.drawing.annotation_names = anns.iter().map(|a| a.name.clone()).collect();
 }
 
+/// Ensure a Drawing document is open and active, activating an existing Drawing or opening the
+/// blank drawing fixture when a non-Drawing document or Home state is active.
 pub(crate) fn ensure_drawing_document(world: &mut BddWorld) {
-    if world.process.is_some() && !world.drawing.sheet_names.is_empty() {
-        return;
+    if world.process.is_some() {
+        let open = world
+            .client()
+            .expect("wire client")
+            .documents()
+            .list()
+            .expect("documents.list")
+            .documents
+            .unwrap_or_default();
+        if open
+            .iter()
+            .any(|doc| doc.active && doc.type_.eq_ignore_ascii_case("drawing"))
+        {
+            if world.drawing.sheet_names.is_empty() {
+                refresh_drawing_state(world);
+            }
+            return;
+        }
+        if let Some(drawing) = open
+            .iter()
+            .find(|doc| doc.type_.eq_ignore_ascii_case("drawing"))
+        {
+            reactivate_drawing_wire(world, drawing.id);
+            world.shell.active_document_id = Some(drawing.id);
+            refresh_drawing_state(world);
+            return;
+        }
     }
     open_drawing_fixture(world, "fixtures/cad/blank-drawing.odd");
 }

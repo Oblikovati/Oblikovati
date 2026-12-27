@@ -3,8 +3,9 @@
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_redo_disabled, assert_selection_count, assert_transaction_and_status_live, click_ui,
-    ensure_cv_curve, ensure_part_doc, ensure_surface_patch, redo_live_transaction,
-    set_viewport_orientation, undo_live_transaction,
+    ensure_cv_curve, ensure_part_doc, ensure_redoable_surface_edit, ensure_surface_patch,
+    ensure_undoable_surface_edit, redo_live_transaction, set_viewport_orientation,
+    undo_live_transaction,
 };
 use crate::steps::expect;
 use crate::world::BddWorld;
@@ -134,6 +135,7 @@ fn then_curves_exist(
 #[given("a surface that was just moved")]
 fn given_surface_just_moved(world: &mut BddWorld) {
     ensure_surface_patch(world, "BasePatch");
+    ensure_undoable_surface_edit(world);
 }
 
 #[when("I undo")]
@@ -148,7 +150,7 @@ fn then_surface_returns_previous_pos(_world: &mut BddWorld) {
 
 #[given(regex = r#"^(?:a move that was just undone|I undid a move)$"#)]
 fn given_move_just_undone(world: &mut BddWorld) {
-    ensure_part_doc(world);
+    ensure_redoable_surface_edit(world);
 }
 
 #[when("I redo")]
@@ -173,7 +175,7 @@ fn then_redo_disabled(world: &mut BddWorld) {
 
 #[given(regex = r#"^(\d+) undo entries and Undo Depth (\d+)$"#)]
 fn given_undo_entries_and_depth(world: &mut BddWorld, entries: usize, depth: usize) {
-    ensure_part_doc(world);
+    ensure_undoable_surface_edit(world);
     world.sketch.counters.insert("undo_entries".into(), entries);
     world.sketch.counters.insert("undo_depth".into(), depth);
 }
