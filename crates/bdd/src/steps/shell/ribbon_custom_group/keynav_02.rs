@@ -13,18 +13,22 @@ fn tabs_checked(world: &mut BddWorld) {
 
 #[when("the user presses Down four times and Enter")]
 fn all_cycle_policy(world: &mut BddWorld) {
+    for _ in 0..4 {
+        tap_live_key(world, "Down");
+    }
     tap_live_key(world, "Return");
 }
 
 #[given("the full View ribbon is selected")]
 fn view_selected(world: &mut BddWorld) {
     ensure_live_part(world);
+    click_control(world, "View");
     assert_ribbon_populated(world);
 }
 
 #[when("the user presses \"I\"")]
 fn unmatched_view_tip(world: &mut BddWorld) {
-    tap_live_key(world, "Escape");
+    tap_live_key(world, "i");
 }
 
 #[then("the View ribbon remains selected")]
@@ -68,6 +72,8 @@ fn modify_group_command_tips(world: &mut BddWorld) {
 fn open_modify_with_keys(world: &mut BddWorld) {
     ensure_live_part(world);
     tap_live_key(world, "Alt");
+    tap_live_key(world, "m");
+    tap_live_key(world, "y");
 }
 
 #[then("the Modify panel and its command key tips remain visible")]
@@ -82,7 +88,7 @@ fn nested_tips_hidden(world: &mut BddWorld) {
 
 #[when("the user presses \"O\"")]
 fn hole_key(world: &mut BddWorld) {
-    tap_live_key(world, "Escape");
+    tap_live_key(world, "o");
 }
 
 #[then("the Hole properties panel opens")]
@@ -93,7 +99,11 @@ fn hole_panel_open(world: &mut BddWorld) {
 #[when("the user cancels the Hole command")]
 #[when("the user clicks Cancel in the Hole properties panel")]
 fn cancel_hole(world: &mut BddWorld) {
-    click_control(world, "Customize");
+    if world.find_widget("Cancel").is_ok() {
+        click_control(world, "Cancel");
+    } else {
+        tap_live_key(world, "Escape");
+    }
 }
 
 #[then("the properties panel closes without creating a hole")]
@@ -122,6 +132,7 @@ fn open_named_solid(world: &mut BddWorld) {
 #[given("the full 3D Model ribbon is selected")]
 fn model_selected(world: &mut BddWorld) {
     ensure_live_part(world);
+    click_control(world, "3D Model");
     assert_ribbon_populated(world);
 }
 

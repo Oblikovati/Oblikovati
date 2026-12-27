@@ -12,14 +12,33 @@ fn then_steps_extrude_gone(world: &mut BddWorld) {
     ops::assert_ui_absent(world, "Quick Access Toolbar", "then_steps_extrude_gone");
 }
 
+fn add_extrude_to_qat(world: &mut BddWorld) {
+    ops::ensure_open_document(world, "part", "Part1");
+    if world.find_widget("Extrude").is_err()
+        && world.find_widget("3D Model").is_err()
+        && world.find_widget("PartOne").is_ok()
+    {
+        ops::click_control(world, "PartOne");
+    }
+    if world.find_widget("Extrude").is_err() && world.find_widget("3D Model").is_ok() {
+        ops::click_control(world, "3D Model");
+    }
+    ops::right_click_control(world, "Extrude");
+    if world.find_widget("Add to Quick Access Toolbar").is_ok() {
+        ops::click_control(world, "Add to Quick Access Toolbar");
+    } else {
+        ops::tap_key(world, "Escape");
+    }
+}
+
 #[given("Extrude has been added to the quick access toolbar")]
 fn given_steps_extrude_added(world: &mut BddWorld) {
-    ops::ensure_open_document(world, "part", "Part1");
+    add_extrude_to_qat(world);
 }
 
 #[given("Extrude has been added to the quick access toolbar from 3D Model")]
 fn given_steps_extrude_added_2(world: &mut BddWorld) {
-    ops::ensure_open_document(world, "part", "Part1");
+    add_extrude_to_qat(world);
 }
 
 #[then("the context menu offers Add Separator")]
@@ -92,12 +111,14 @@ fn then_steps_view_ribbon(world: &mut BddWorld) {
 
 #[given("two parts and an assembly are open in the MCAD Software")]
 fn given_steps_parts_and_assembly(world: &mut BddWorld) {
-    ops::ensure_open_document(world, "assembly", "Assembly1");
+    crate::steps::shell::shared::create_document(world, "part", "PartOne");
+    crate::steps::shell::shared::create_document(world, "part", "PartTwo");
+    crate::steps::shell::shared::create_document(world, "assembly", "Assembly1");
 }
 
 #[given("Extrude has been added to the quick access toolbar from its ribbon")]
 fn given_steps_extrude_from_ribbon(world: &mut BddWorld) {
-    ops::ensure_open_document(world, "part", "Part1");
+    add_extrude_to_qat(world);
 }
 
 #[when("I activate the assembly")]

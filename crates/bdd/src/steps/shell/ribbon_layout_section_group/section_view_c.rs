@@ -16,7 +16,9 @@ fn plane_and_toolbar_remain_visible(world: &mut BddWorld) {
     "the user requests Half Section View again, chooses Yes to edit the section and selects Move"
 )]
 fn given_reopen_in_move_mode(world: &mut BddWorld) {
-    ensure_live_part(world);
+    choose_section_view_mode(world, "Half Section View");
+    click_control(world, "Yes");
+    click_control(world, "Move");
     assert_camera_valid(world);
 }
 
@@ -28,7 +30,7 @@ fn given_open_in_move_mode(world: &mut BddWorld) {
 
 #[when("I enter 5 mm in the offset field and leave the field")]
 fn enter_5mm_offset(world: &mut BddWorld) {
-    click_control(world, "Section View");
+    enter_section_value(world, "5 mm");
 }
 
 #[then("the section plane moves")]
@@ -48,7 +50,7 @@ fn offset_displays_5mm(world: &mut BddWorld) {
 
 #[when("I choose Rotate")]
 fn step_choose_rotate(world: &mut BddWorld) {
-    click_control(world, "Section View");
+    click_control(world, "Rotate");
 }
 
 #[then("an angular manipulator appears on the section plane")]
@@ -64,7 +66,7 @@ fn angle_displays_zero_deg(world: &mut BddWorld) {
 
 #[when("I enter 30 degrees and leave the field")]
 fn enter_30_degrees(world: &mut BddWorld) {
-    click_control(world, "Section View");
+    enter_section_value(world, "30");
 }
 
 #[then("the plane rotates and the clipped model preview updates")]
@@ -76,7 +78,13 @@ fn plane_rotates_and_preview_updates(world: &mut BddWorld) {
     "the user reopens it for editing, flips the section, sets a 5 mm offset and sets a 30 degree rotation"
 )]
 fn given_reopen_and_modify_all(world: &mut BddWorld) {
-    ensure_live_part(world);
+    choose_section_view_mode(world, "Half Section View");
+    click_control(world, "Yes");
+    click_control(world, "Flip");
+    click_control(world, "Move");
+    enter_section_value(world, "5 mm");
+    click_control(world, "Rotate");
+    enter_section_value(world, "30");
     assert_camera_valid(world);
 }
 
@@ -88,7 +96,7 @@ fn given_changed_flip_offset_rotation(world: &mut BddWorld) {
 
 #[when("I cancel the editing toolbar")]
 fn step_cancel_editing_toolbar(world: &mut BddWorld) {
-    click_control(world, "Section View");
+    click_control(world, "Cancel");
 }
 
 #[then("the toolbar and manipulation plane disappear")]

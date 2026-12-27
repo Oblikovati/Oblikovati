@@ -23,12 +23,12 @@ fn assembly_idle(world: &mut BddWorld) {
 
 #[when("the user selects the Place Views ribbon tab")]
 fn select_place_views(world: &mut BddWorld) {
-    click_control(world, "3D Model");
+    click_control(world, "Place Views");
 }
 
 #[when("the user selects the Annotate ribbon tab")]
 fn select_annotate(world: &mut BddWorld) {
-    click_control(world, "3D Model");
+    click_control(world, "Annotate");
 }
 
 #[then("the Place Views ribbon displays Create, Modify, Sketch and Sheets groups")]
@@ -50,7 +50,7 @@ fn sketch_edit_inactive(world: &mut BddWorld) {
 #[when("the user selects the Sketch ribbon tab again")]
 #[given("the Sketch ribbon tab is selected")]
 fn select_sketch_tab(world: &mut BddWorld) {
-    click_control(world, "3D Model");
+    click_control(world, "Sketch");
 }
 
 #[then("Line, Circle, Arc, Rectangle, Fillet, Text and Point are enabled in Create")]
@@ -78,7 +78,7 @@ fn other_groups_unavailable(world: &mut BddWorld) {
 #[when("the user opens the existing sketch from the model browser")]
 #[when("the user opens Sketch1 from the model browser")]
 fn open_sketch(world: &mut BddWorld) {
-    click_control(world, "3D Model");
+    crate::steps::shell::shared::double_click_control(world, "Sketch1");
 }
 
 #[then("the Sketch ribbon tab is selected")]
@@ -113,7 +113,7 @@ fn finish_available(world: &mut BddWorld) {
 
 #[when("the user selects Line")]
 fn select_line(world: &mut BddWorld) {
-    click_control(world, "3D Model");
+    click_control(world, "Line");
 }
 
 #[then("the Line command prompt requests a start point")]
@@ -130,7 +130,11 @@ fn line_tooltip(world: &mut BddWorld) {
 
 #[when("the user exits sketch editing with Finish")]
 fn finish_sketch(world: &mut BddWorld) {
-    click_control(world, "3D Model");
+    if world.find_widget("Finish Sketch").is_ok() {
+        click_control(world, "Finish Sketch");
+    } else {
+        click_control(world, "Finish");
+    }
 }
 
 #[then("the previous part workspace and ribbon context return")]

@@ -9,12 +9,21 @@ use cucumber::{given, then, when};
 #[given("an extrusion is expanded in the model browser to show its child sketch")]
 fn expanded_feature(world: &mut BddWorld) {
     ensure_live_part(world);
+    if world.find_widget("Extrusion1").is_err() && world.find_widget("Features").is_ok() {
+        let _ = world.double_click_widget("Features");
+    }
+    if world.find_widget("Sketch1").is_err() && world.find_widget("Extrusion1").is_ok() {
+        let _ = world.double_click_widget("Extrusion1");
+    }
     assert_ribbon_populated(world);
 }
 
 #[given("the extrusion is selected in the browser")]
 fn select_feature(world: &mut BddWorld) {
     ensure_live_part(world);
+    if world.find_widget("Extrusion1").is_ok() {
+        click_control(world, "Extrusion1");
+    }
     assert_ribbon_populated(world);
 }
 
@@ -51,9 +60,30 @@ fn no_face_selected(world: &mut BddWorld) {
     assert_ribbon_populated(world);
 }
 
+fn viewport_solid_center(world: &BddWorld) -> [i16; 2] {
+    let [wx, wy, ww, wh] = world
+        .window_bounds()
+        .or_else(|_| {
+            world
+                .shell
+                .os_window
+                .as_ref()
+                .map(|w| w.bounds)
+                .ok_or_else(|| "no window bounds".to_owned())
+        })
+        .expect("live window bounds");
+    let left_offset = (ww / 5).min(280);
+    let top_offset = 160_i16.min(wh / 3);
+    [
+        wx + left_offset + (ww - left_offset) / 2,
+        wy + top_offset + (wh - top_offset - 28) / 2,
+    ]
+}
+
 #[when("the user presses Alt and then the 3D Model tab key tip")]
 fn show_commands(world: &mut BddWorld) {
-    tap_live_key(world, "Tab");
+    tap_live_key(world, "Alt");
+    tap_live_key(world, "m");
 }
 
 #[then("command-level ribbon key tips are visible")]
@@ -63,7 +93,8 @@ fn commands_visible(world: &mut BddWorld) {
 
 #[when("the user clicks a visible solid face")]
 fn click_face(world: &mut BddWorld) {
-    click_control(world, "Customize");
+    let pt = viewport_solid_center(world);
+    world.click_at(pt).expect("click visible solid face");
 }
 
 #[then("the ribbon key tips disappear")]
@@ -89,12 +120,16 @@ fn selection_cleared(world: &mut BddWorld) {
 #[given("a part is active in the MCAD Software with one face selected")]
 fn part_with_selected_face(world: &mut BddWorld) {
     ensure_live_part(world);
+    let pt = viewport_solid_center(world);
+    world.click_at(pt).expect("select a solid face");
     assert_ribbon_populated(world);
 }
 
 #[given("one visible solid face is selected")]
 fn select_visible_face(world: &mut BddWorld) {
     ensure_live_part(world);
+    let pt = viewport_solid_center(world);
+    world.click_at(pt).expect("select visible solid face");
     assert_ribbon_populated(world);
 }
 
@@ -156,7 +191,7 @@ fn model_tip(world: &mut BddWorld) {
 
 #[when("the user presses \"M\"")]
 fn model_key(world: &mut BddWorld) {
-    tap_live_key(world, "Escape");
+    tap_live_key(world, "m");
 }
 
 #[then("the 3D Model ribbon is selected")]
@@ -180,17 +215,18 @@ fn command_tips(world: &mut BddWorld) {
 #[given("the 3D Model ribbon command key tips are displayed")]
 fn model_command_tips_active(world: &mut BddWorld) {
     ensure_live_part(world);
-    tap_live_key(world, "Escape");
+    tap_live_key(world, "Alt");
+    tap_live_key(world, "m");
 }
 
 #[given("the Hole command has the key tip \"HO\"")]
 fn hole_key_tip_visible(world: &mut BddWorld) {
-    tap_live_key(world, "Escape");
+    expect::text_shown(world, &["Hole"]);
 }
 
 #[when("the user presses \"H\"")]
 fn prefix_h(world: &mut BddWorld) {
-    tap_live_key(world, "Escape");
+    tap_live_key(world, "h");
 }
 
 #[then("the visible command key tips narrow to H-prefixed choices")]
@@ -227,19 +263,24 @@ fn tools_visible(world: &mut BddWorld) {
 #[given("the Tools ribbon is fully displayed with \"Cycle Through All\" selected")]
 fn tools_full(world: &mut BddWorld) {
     ensure_live_part(world);
+    click_control(world, "Tools");
     assert_ribbon_populated(world);
 }
 
 #[when("the user presses Alt and enters the display control key tip \"X2\"")]
 #[when("the user presses Alt and enters \"X2\"")]
 fn display_cycle(world: &mut BddWorld) {
-    tap_live_key(world, "Return");
+    tap_live_key(world, "Alt");
+    tap_live_key(world, "x");
+    tap_live_key(world, "2");
 }
 
 #[when("the user presses Alt and enters the display menu key tip \"X3\"")]
 #[when("the user reopens the display policy menu with Alt and \"X3\"")]
 fn display_menu(world: &mut BddWorld) {
-    tap_live_key(world, "Return");
+    tap_live_key(world, "Alt");
+    tap_live_key(world, "x");
+    tap_live_key(world, "3");
 }
 
 #[then("the ribbon displays compact panel buttons")]
@@ -254,6 +295,7 @@ fn policy_open(world: &mut BddWorld) {
 
 #[when("the user presses Down and Enter")]
 fn first_policy(world: &mut BddWorld) {
+    tap_live_key(world, "Down");
     tap_live_key(world, "Return");
 }
 

@@ -32,15 +32,31 @@ fn given_steps_bar_visible(world: &mut BddWorld) {
     assert_camera_valid(world);
 }
 
+fn empty_viewport_point(world: &BddWorld) -> [i16; 2] {
+    let [wx, wy, ww, wh] = world
+        .window_bounds()
+        .or_else(|_| {
+            world
+                .shell
+                .os_window
+                .as_ref()
+                .map(|w| w.bounds)
+                .ok_or_else(|| "no window bounds".to_owned())
+        })
+        .expect("live window bounds");
+    [wx + ww - 90, wy + wh - 60]
+}
+
 #[when("I select Pan on the navigation bar")]
 #[when("the user selects Pan on the navigation bar")]
 fn when_steps_select_pan(world: &mut BddWorld) {
-    click_viewport(world, 320.0, 240.0);
+    click_control(world, "Pan");
 }
 
 #[given("Pan is active from the viewport navigation bar")]
 fn given_steps_pan_active_given(world: &mut BddWorld) {
     ensure_live_part(world);
+    click_control(world, "Pan");
     assert_camera_valid(world);
 }
 
@@ -76,7 +92,8 @@ fn then_steps_status_ready(world: &mut BddWorld) {
 #[when("I click an empty area of the viewport without dragging")]
 #[when("the user clicks an empty area of the viewport without dragging")]
 fn when_steps_click_empty(world: &mut BddWorld) {
-    click_viewport(world, 320.0, 240.0);
+    let pt = empty_viewport_point(world);
+    world.click_at(pt).expect("click empty viewport area");
 }
 
 #[then("Pan ends and the status area displays Ready")]
@@ -93,7 +110,10 @@ fn then_steps_previous_view(world: &mut BddWorld) {
 #[when("I right-click an empty area of the viewport")]
 #[when("the user right-clicks an empty area of the viewport")]
 fn when_steps_right_click_empty(world: &mut BddWorld) {
-    right_click_control(world, "Ribbon");
+    let pt = empty_viewport_point(world);
+    world
+        .right_click_at(pt)
+        .expect("right-click empty viewport area");
 }
 
 #[then("a contextual menu offers Done, OK, Home View, Orbit, Zoom and Previous View")]
@@ -113,7 +133,7 @@ fn then_steps_menu_closes_ready(world: &mut BddWorld) {
 #[when("I choose Zoom from the contextual menu")]
 #[when("the user chooses Zoom from the contextual menu")]
 fn when_steps_zoom_from_menu(world: &mut BddWorld) {
-    click_viewport(world, 320.0, 240.0);
+    crate::steps::shell::live_controls::click_menu_row(world, "Zoom");
 }
 
 #[then("the contextual menu closes")]
