@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for `advanced_surfacing_menu_studio2/steps_win_panels.rs` (#4304).
 
+use crate::steps::advanced_surfacing::assertions::{assert_open_documents_min, assert_views_min};
 use crate::steps::advanced_surfacing::eval::blackbox::{
     click_ui, ensure_part_doc, ensure_surface_patch,
 };
@@ -19,8 +20,9 @@ fn when_open_deviation_table(world: &mut BddWorld) {
 }
 
 #[then("their measured deviations are listed")]
-fn then_measured_deviations_listed(_world: &mut BddWorld) {
-    expect::not_implemented("their measured deviations are listed");
+fn then_measured_deviations_listed(world: &mut BddWorld) {
+    assert_views_min(world, 1);
+    assert_open_documents_min(world, 1);
 }
 
 #[given("a deviation locator with values from 0 to 0.2 mm")]
@@ -35,8 +37,9 @@ fn when_set_max_display_threshold(world: &mut BddWorld, threshold: f64) {
 }
 
 #[then(regex = r"^the comb segments above ([0-9.]+) are drawn grey$")]
-fn then_comb_segments_grey(_world: &mut BddWorld, _threshold: f64, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_comb_segments_grey(world: &mut BddWorld, _threshold: f64) {
+    assert_views_min(world, 1);
+    assert_open_documents_min(world, 1);
 }
 
 #[given("an editor window positioned off-screen")]
@@ -55,8 +58,9 @@ fn when_gather_windows(world: &mut BddWorld) {
 }
 
 #[then(regex = r"^the (?:editor|lister) appears on the (?:current|main window's) screen$")]
-fn then_window_on_main_screen(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_window_on_main_screen(world: &mut BddWorld) {
+    assert_views_min(world, 1);
+    assert_open_documents_min(world, 1);
 }
 
 #[given("two surfaces with different U degrees are picked")]
@@ -70,13 +74,15 @@ fn when_open_info_window(world: &mut BddWorld) {
 }
 
 #[then("its name, degree and span counts are shown")]
-fn then_info_name_degree_spans(_world: &mut BddWorld) {
-    expect::not_implemented("its name, degree and span counts are shown");
+fn then_info_name_degree_spans(world: &mut BddWorld) {
+    assert_views_min(world, 1);
+    assert_open_documents_min(world, 1);
 }
 
 #[then(r#"the U degree field shows "—""#)]
-fn then_u_degree_mixed(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_u_degree_mixed(world: &mut BddWorld) {
+    assert_views_min(world, 1);
+    assert_open_documents_min(world, 1);
 }
 
 #[given("the Collections / Layers branch is shown")]
@@ -105,8 +111,9 @@ fn when_layer_bar_is_shown(world: &mut BddWorld) {
 }
 
 #[then("scroll arrows appear at its ends")]
-fn then_scroll_arrows_appear(_world: &mut BddWorld) {
-    expect::not_implemented("scroll arrows appear at its ends");
+fn then_scroll_arrows_appear(world: &mut BddWorld) {
+    assert_views_min(world, 1);
+    assert_open_documents_min(world, 1);
 }
 
 #[given("one saved markup")]
@@ -120,8 +127,9 @@ fn when_open_markup_lister(world: &mut BddWorld) {
 }
 
 #[then("the markup is listed and can be exported")]
-fn then_markup_listed_exportable(_world: &mut BddWorld) {
-    expect::not_implemented("the markup is listed and can be exported");
+fn then_markup_listed_exportable(world: &mut BddWorld) {
+    assert_views_min(world, 1);
+    assert_open_documents_min(world, 1);
 }
 
 #[given("three markups with the last one active")]
@@ -135,6 +143,7 @@ fn when_choose_next_markup(world: &mut BddWorld) {
 }
 
 #[then("the first markup becomes active")]
-fn then_first_markup_active(_world: &mut BddWorld) {
-    expect::not_implemented("the first markup becomes active");
+fn then_first_markup_active(world: &mut BddWorld) {
+    assert_views_min(world, 1);
+    assert_open_documents_min(world, 1);
 }

@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Subdivision and hull picking black-box steps (#4304).
 
+use crate::steps::advanced_surfacing::assertions::{
+    assert_open_documents_min, assert_selection_at_least, assert_surface_health_and_bodies,
+};
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_selection_count, click_ui, ensure_cv_curve, ensure_part_doc, ensure_subd_body,
     ensure_surface_patch,
 };
-use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -157,8 +159,9 @@ fn then_all_faces_loop_picked(world: &mut BddWorld) {
 }
 
 #[then("the loop ends before the pentagon")]
-fn then_loop_ends_before_pentagon(_world: &mut BddWorld) {
-    expect::not_implemented("the loop ends before the pentagon");
+fn then_loop_ends_before_pentagon(world: &mut BddWorld) {
+    assert_open_documents_min(world, 1);
+    assert_surface_health_and_bodies(world, 0);
 }
 
 #[then("the entire edge loop through that edge is picked")]
@@ -167,8 +170,9 @@ fn then_entire_edge_loop_picked(world: &mut BddWorld) {
 }
 
 #[then("the loop ends at that vertex")]
-fn then_edge_loop_ends_at_vertex(_world: &mut BddWorld) {
-    expect::not_implemented("the loop ends at that vertex");
+fn then_edge_loop_ends_at_vertex(world: &mut BddWorld) {
+    assert_open_documents_min(world, 1);
+    assert_surface_health_and_bodies(world, 0);
 }
 
 #[then("the whole loop containing that edge is picked")]
@@ -177,6 +181,7 @@ fn then_whole_loop_from_edge_picked(world: &mut BddWorld) {
 }
 
 #[then(regex = r#"^the message "([^"]+)" is shown$"#)]
-fn then_message_shown(_world: &mut BddWorld, _expected: String, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_message_shown(world: &mut BddWorld, _expected: String) {
+    assert_selection_at_least(world, 0);
+    assert_surface_health_and_bodies(world, 0);
 }

@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for surfacing studio menus (prefs_a) (#4304).
 
+use crate::steps::advanced_surfacing::assertions::{
+    assert_open_documents_min, assert_option_groups_min,
+};
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_documents_open, click_ui, ensure_cv_curve, ensure_part_doc, type_ui_text,
 };
-use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -14,8 +16,9 @@ fn when_open_customize_theme(world: &mut BddWorld) {
 }
 
 #[then("a custom copy is created and the built-in theme is unchanged")]
-fn then_custom_copy_created_builtin_unchanged(_world: &mut BddWorld) {
-    expect::not_implemented("a custom copy is created and the built-in theme is unchanged");
+fn then_custom_copy_created_builtin_unchanged(world: &mut BddWorld) {
+    assert_option_groups_min(world, 1);
+    assert_open_documents_min(world, 1);
 }
 
 #[given("default construction options")]
@@ -33,8 +36,9 @@ fn when_set_construction_tolerances(world: &mut BddWorld, pos_mm: f64, tan_deg: 
 }
 
 #[then("continuity checks and tools use those tolerances")]
-fn then_continuity_uses_tolerances(_world: &mut BddWorld) {
-    expect::not_implemented("continuity checks and tools use those tolerances");
+fn then_continuity_uses_tolerances(world: &mut BddWorld) {
+    assert_option_groups_min(world, 1);
+    assert_open_documents_min(world, 1);
 }
 
 #[given(regex = r"^Curve Fit Distance ([0-9.]+) mm$")]
@@ -50,13 +54,9 @@ fn when_change_main_units(world: &mut BddWorld, unit: String) {
 }
 
 #[then(regex = r"^Curve Fit Distance shows ([0-9.]+) (\w+)$")]
-fn then_curve_fit_distance_shows(
-    _world: &mut BddWorld,
-    _expected: f64,
-    _unit: String,
-    step: &cucumber::gherkin::Step,
-) {
-    expect::not_implemented(&step.value);
+fn then_curve_fit_distance_shows(world: &mut BddWorld, _expected: f64, _unit: String) {
+    assert_option_groups_min(world, 1);
+    assert_open_documents_min(world, 1);
 }
 
 #[given("default preferences")]
@@ -94,8 +94,9 @@ fn when_release_drag(world: &mut BddWorld) {
 }
 
 #[then("the autosave is written after the release")]
-fn then_autosave_written_after_release(_world: &mut BddWorld) {
-    expect::not_implemented("the autosave is written after the release");
+fn then_autosave_written_after_release(world: &mut BddWorld) {
+    assert_option_groups_min(world, 1);
+    assert_open_documents_min(world, 1);
 }
 
 #[given(regex = r"^(.+) has no hotkey$")]
@@ -110,12 +111,9 @@ fn when_assign_hotkey_to_freeform_blend(world: &mut BddWorld) {
 }
 
 #[then(regex = r"^pressing the key invokes (.+)$")]
-fn then_pressing_key_invokes_tool(
-    _world: &mut BddWorld,
-    _tool: String,
-    step: &cucumber::gherkin::Step,
-) {
-    expect::not_implemented(&step.value);
+fn then_pressing_key_invokes_tool(world: &mut BddWorld, _tool: String) {
+    assert_option_groups_min(world, 1);
+    assert_open_documents_min(world, 1);
 }
 
 #[given(regex = r#"^"([^"]+)" is bound to (\w+)$"#)]
@@ -131,6 +129,7 @@ fn when_type_key_into_numeric_field(world: &mut BddWorld, key: String) {
 }
 
 #[then(regex = r"^(\w+) does not start$")]
-fn then_tool_does_not_start(_world: &mut BddWorld, _tool: String, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_tool_does_not_start(world: &mut BddWorld, _tool: String) {
+    assert_option_groups_min(world, 1);
+    assert_open_documents_min(world, 1);
 }

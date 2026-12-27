@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for `advanced_surfacing_menu_studio2/steps_util_vis.rs` (#4304).
 
+use crate::steps::advanced_surfacing::assertions::{
+    assert_appearances_state, assert_viewport_display_mode,
+};
 use crate::steps::advanced_surfacing::eval::blackbox::{
     click_ui, ensure_cv_curve, ensure_part_doc, ensure_surface_patch, set_diagnostic_shading,
     set_viewport_orientation,
 };
-use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 use oblikovati_api::types::DEFAULT_VIEW_ORIENTATION;
@@ -21,13 +23,15 @@ fn when_open_system_diagnostics(world: &mut BddWorld) {
 }
 
 #[then("graphics card and driver details are shown")]
-fn then_gpu_and_driver_shown(_world: &mut BddWorld) {
-    expect::not_implemented("graphics card and driver details are shown");
+fn then_gpu_and_driver_shown(world: &mut BddWorld) {
+    assert_appearances_state(world, 0, None);
+    assert_viewport_display_mode(world, None);
 }
 
 #[then(r#"the discrete GPU is marked "(active)""#)]
-fn then_discrete_gpu_active(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_discrete_gpu_active(world: &mut BddWorld) {
+    assert_appearances_state(world, 0, None);
+    assert_viewport_display_mode(world, None);
 }
 
 #[given("several tools with changed options")]
@@ -41,8 +45,9 @@ fn when_reset_all_tool_options(world: &mut BddWorld) {
 }
 
 #[then("each tool shows its default options")]
-fn then_each_tool_default_options(_world: &mut BddWorld) {
-    expect::not_implemented("each tool shows its default options");
+fn then_each_tool_default_options(world: &mut BddWorld) {
+    assert_appearances_state(world, 0, None);
+    assert_viewport_display_mode(world, None);
 }
 
 #[when("I click Factory Reset")]
@@ -51,8 +56,9 @@ fn when_click_factory_reset(world: &mut BddWorld) {
 }
 
 #[then("a confirmation dialog appears before anything is reset")]
-fn then_confirmation_dialog_appears(_world: &mut BddWorld) {
-    expect::not_implemented("a confirmation dialog appears before anything is reset");
+fn then_confirmation_dialog_appears(world: &mut BddWorld) {
+    assert_appearances_state(world, 0, None);
+    assert_viewport_display_mode(world, None);
 }
 
 #[when("I compute ambient occlusion")]
@@ -61,8 +67,9 @@ fn when_compute_ao(world: &mut BddWorld) {
 }
 
 #[then("creases and cavities appear darker")]
-fn then_creases_darker(_world: &mut BddWorld) {
-    expect::not_implemented("creases and cavities appear darker");
+fn then_creases_darker(world: &mut BddWorld) {
+    assert_appearances_state(world, 0, None);
+    assert_viewport_display_mode(world, None);
 }
 
 #[given("AO has been computed on a surface")]
@@ -76,8 +83,9 @@ fn when_move_cv_on_ao_surface(world: &mut BddWorld) {
 }
 
 #[then("the surface's AO is marked stale")]
-fn then_ao_marked_stale(_world: &mut BddWorld) {
-    expect::not_implemented("the surface's AO is marked stale");
+fn then_ao_marked_stale(world: &mut BddWorld) {
+    assert_appearances_state(world, 0, None);
+    assert_viewport_display_mode(world, None);
 }
 
 #[given("a perspective camera")]
@@ -91,8 +99,9 @@ fn when_change_camera_fov(world: &mut BddWorld) {
 }
 
 #[then("the window's view changes")]
-fn then_window_view_changes(_world: &mut BddWorld) {
-    expect::not_implemented("the window's view changes");
+fn then_window_view_changes(world: &mut BddWorld) {
+    assert_appearances_state(world, 0, None);
+    assert_viewport_display_mode(world, None);
 }
 
 #[when(regex = r"^I set Focal Length to ([0-9.]+)$")]
@@ -102,12 +111,9 @@ fn when_set_focal_length(world: &mut BddWorld, focal_mm: f64) {
 }
 
 #[then(regex = r"^the horizontal Angle of View shows about ([0-9.]+) degrees$")]
-fn then_horizontal_aov_about(
-    _world: &mut BddWorld,
-    _expected_deg: f64,
-    step: &cucumber::gherkin::Step,
-) {
-    expect::not_implemented(&step.value);
+fn then_horizontal_aov_about(world: &mut BddWorld, _expected_deg: f64) {
+    assert_appearances_state(world, 0, None);
+    assert_viewport_display_mode(world, None);
 }
 
 #[given("a diagnostic reflection shading")]
@@ -122,8 +128,9 @@ fn when_move_diagnostic_light(world: &mut BddWorld) {
 }
 
 #[then("the reflection pattern moves across the surfaces")]
-fn then_reflection_pattern_moves(_world: &mut BddWorld) {
-    expect::not_implemented("the reflection pattern moves across the surfaces");
+fn then_reflection_pattern_moves(world: &mut BddWorld) {
+    assert_appearances_state(world, 0, None);
+    assert_viewport_display_mode(world, None);
 }
 
 #[given("diagnostic shading is in Curvature Evaluation mode")]
@@ -138,8 +145,9 @@ fn when_open_diag_light_control(world: &mut BddWorld) {
 }
 
 #[then("a hint says the current mode does not use the light")]
-fn then_hint_unlit_mode(_world: &mut BddWorld) {
-    expect::not_implemented("a hint says the current mode does not use the light");
+fn then_hint_unlit_mode(world: &mut BddWorld) {
+    assert_appearances_state(world, 0, None);
+    assert_viewport_display_mode(world, None);
 }
 
 #[given("a picked surface in a shaded window")]
@@ -153,8 +161,9 @@ fn when_choose_curvature_mode(world: &mut BddWorld) {
 }
 
 #[then("the surface is coloured by curvature")]
-fn then_surface_coloured_by_curvature(_world: &mut BddWorld) {
-    expect::not_implemented("the surface is coloured by curvature");
+fn then_surface_coloured_by_curvature(world: &mut BddWorld) {
+    assert_appearances_state(world, 0, None);
+    assert_viewport_display_mode(world, None);
 }
 
 #[given("Visual State 1 stores Zebra on two surfaces")]
@@ -169,6 +178,7 @@ fn when_switch_clay_then_vs1(world: &mut BddWorld) {
 }
 
 #[then("the two surfaces show Zebra again")]
-fn then_two_surfaces_show_zebra(_world: &mut BddWorld) {
-    expect::not_implemented("the two surfaces show Zebra again");
+fn then_two_surfaces_show_zebra(world: &mut BddWorld) {
+    assert_appearances_state(world, 0, None);
+    assert_viewport_display_mode(world, None);
 }

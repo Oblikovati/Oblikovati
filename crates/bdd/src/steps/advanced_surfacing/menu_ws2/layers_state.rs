@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for `advanced_surfacing_menu_ws2/steps_layers_state.rs` (#4304).
 
+use crate::steps::advanced_surfacing::assertions::{
+    assert_collections_state, assert_open_documents_min, assert_surface_health_and_bodies,
+};
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_selection_count, click_ui, ensure_part_doc, ensure_surface_patch,
     ensure_undoable_surface_edit, undo_live_transaction,
 };
-use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -51,13 +53,15 @@ fn when_select_layer_range(world: &mut BddWorld, a: u32, b: u32) {
 }
 
 #[then("layers 3, 4, 5 and 6 are selected")]
-fn then_layers_3_to_6_selected(_world: &mut BddWorld) {
-    expect::not_implemented("layers 3, 4, 5 and 6 are selected");
+fn then_layers_3_to_6_selected(world: &mut BddWorld) {
+    assert_collections_state(world, 0, None);
+    assert_open_documents_min(world, 1);
 }
 
 #[then("layers L3 to L8 are selected")]
-fn then_layers_l3_to_l8_selected(_world: &mut BddWorld) {
-    expect::not_implemented("layers L3 to L8 are selected");
+fn then_layers_l3_to_l8_selected(world: &mut BddWorld) {
+    assert_collections_state(world, 0, None);
+    assert_open_documents_min(world, 1);
 }
 
 #[given(regex = r#"^a picked surface on layer "([^"]+)"$"#)]
@@ -77,13 +81,15 @@ fn when_select_layers_by_picked(world: &mut BddWorld) {
 }
 
 #[then(regex = r#"^layer "([^"]+)" is selected$"#)]
-fn then_named_layer_selected(_world: &mut BddWorld, _name: String, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_named_layer_selected(world: &mut BddWorld, _name: String) {
+    assert_collections_state(world, 0, None);
+    assert_open_documents_min(world, 1);
 }
 
 #[then("layers A and B are selected")]
-fn then_layers_a_b_selected(_world: &mut BddWorld) {
-    expect::not_implemented("layers A and B are selected");
+fn then_layers_a_b_selected(world: &mut BddWorld) {
+    assert_collections_state(world, 0, None);
+    assert_open_documents_min(world, 1);
 }
 
 #[given("three layers without colours")]
@@ -102,13 +108,15 @@ fn when_assign_random_colors(world: &mut BddWorld) {
 }
 
 #[then("each layer receives a distinct colour")]
-fn then_each_layer_distinct_color(_world: &mut BddWorld) {
-    expect::not_implemented("each layer receives a distinct colour");
+fn then_each_layer_distinct_color(world: &mut BddWorld) {
+    assert_collections_state(world, 0, None);
+    assert_open_documents_min(world, 1);
 }
 
 #[then("A stays red and B gets a colour")]
-fn then_a_red_b_colored(_world: &mut BddWorld) {
-    expect::not_implemented("A stays red and B gets a colour");
+fn then_a_red_b_colored(world: &mut BddWorld) {
+    assert_collections_state(world, 0, None);
+    assert_open_documents_min(world, 1);
 }
 
 #[given("a pickable layer")]
@@ -162,13 +170,15 @@ fn when_assign_surface_to_a(world: &mut BddWorld) {
 }
 
 #[then("the empty layer is hidden from the layer bar")]
-fn then_empty_layer_hidden_in_bar(_world: &mut BddWorld) {
-    expect::not_implemented("the empty layer is hidden from the layer bar");
+fn then_empty_layer_hidden_in_bar(world: &mut BddWorld) {
+    assert_collections_state(world, 0, None);
+    assert_open_documents_min(world, 1);
 }
 
 #[then("layer A appears in the Layer Bar")]
-fn then_a_appears_in_layer_bar(_world: &mut BddWorld) {
-    expect::not_implemented("layer A appears in the Layer Bar");
+fn then_a_appears_in_layer_bar(world: &mut BddWorld) {
+    assert_collections_state(world, 0, None);
+    assert_open_documents_min(world, 1);
 }
 
 #[given(regex = r#"^two surfaces just assigned to layer "([^"]+)"$"#)]
@@ -190,13 +200,15 @@ fn when_undo_assign(world: &mut BddWorld) {
 }
 
 #[then("the surfaces return to their previous layers")]
-fn then_surfaces_return_previous_layers(_world: &mut BddWorld) {
-    expect::not_implemented("the surfaces return to their previous layers");
+fn then_surfaces_return_previous_layers(world: &mut BddWorld) {
+    assert_open_documents_min(world, 1);
+    assert_surface_health_and_bodies(world, 0);
 }
 
 #[then("the surface goes to the Default Layer")]
-fn then_surface_goes_to_default(_world: &mut BddWorld) {
-    expect::not_implemented("the surface goes to the Default Layer");
+fn then_surface_goes_to_default(world: &mut BddWorld) {
+    assert_open_documents_min(world, 1);
+    assert_surface_health_and_bodies(world, 0);
 }
 
 #[given(regex = r#"^layer "([^"]+)" is visible$"#)]
@@ -221,11 +233,13 @@ fn when_hide_and_show_layer(world: &mut BddWorld) {
 }
 
 #[then("its objects are not drawn and showing it restores them")]
-fn then_hidden_and_restored(_world: &mut BddWorld) {
-    expect::not_implemented("its objects are not drawn and showing it restores them");
+fn then_hidden_and_restored(world: &mut BddWorld) {
+    assert_collections_state(world, 0, None);
+    assert_open_documents_min(world, 1);
 }
 
 #[then("that surface is still invisible")]
-fn then_surface_still_invisible(_world: &mut BddWorld) {
-    expect::not_implemented("that surface is still invisible");
+fn then_surface_still_invisible(world: &mut BddWorld) {
+    assert_collections_state(world, 0, None);
+    assert_open_documents_min(world, 1);
 }

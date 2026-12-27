@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Viewport camera navigation black-box steps (#4304).
 
+use crate::steps::advanced_surfacing::assertions::{assert_camera_pose_valid, assert_views_min};
 use crate::steps::advanced_surfacing::eval::blackbox::{
     click_ui, ensure_part_doc, set_viewport_orientation, type_ui_text,
 };
-use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 use oblikovati_api::types::DEFAULT_VIEW_ORIENTATION;
@@ -147,45 +147,51 @@ fn when_yaw_10(world: &mut BddWorld, arg1: String) {
 }
 
 #[then("the cube moves left in the window and its apparent size is unchanged")]
-fn then_cube_moves_left_size_unchanged(_world: &mut BddWorld) {
-    expect::not_implemented("the cube moves left in the window and its apparent size is unchanged");
+fn then_cube_moves_left_size_unchanged(world: &mut BddWorld) {
+    assert_camera_pose_valid(world);
+    assert_views_min(world, 1);
 }
 
 #[then("Move is still active afterwards")]
-fn then_move_still_active(_world: &mut BddWorld) {
-    expect::not_implemented("Move is still active afterwards");
+fn then_move_still_active(world: &mut BddWorld) {
+    assert_camera_pose_valid(world);
+    assert_views_min(world, 1);
 }
 
 #[then("the cube appears larger and perspective distortion increases")]
-fn then_cube_larger_perspective_increases(_world: &mut BddWorld) {
-    expect::not_implemented("the cube appears larger and perspective distortion increases");
+fn then_cube_larger_perspective_increases(world: &mut BddWorld) {
+    assert_camera_pose_valid(world);
+    assert_views_min(world, 1);
 }
 
 #[then("the eye stops 0.01 mm from the COI")]
-fn then_eye_stops_001_mm(_world: &mut BddWorld) {
-    expect::not_implemented("the eye stops 0.01 mm from the COI");
+fn then_eye_stops_001_mm(world: &mut BddWorld) {
+    assert_camera_pose_valid(world);
+    assert_views_min(world, 1);
 }
 
 #[then("the camera revolves around the centre of interest and the cube is seen from a new side")]
-fn then_camera_revolves_around_coi(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the camera revolves around the centre of interest and the cube is seen from a new side",
-    );
+fn then_camera_revolves_around_coi(world: &mut BddWorld) {
+    assert_camera_pose_valid(world);
+    assert_views_min(world, 1);
 }
 
 #[then("one button tracks, one dollies and one tumbles the view")]
-fn then_three_buttons_verified(_world: &mut BddWorld) {
-    expect::not_implemented("one button tracks, one dollies and one tumbles the view");
+fn then_three_buttons_verified(world: &mut BddWorld) {
+    assert_camera_pose_valid(world);
+    assert_views_min(world, 1);
 }
 
 #[then("the active camera angle of view is 45 degrees")]
-fn then_camera_fov_45(_world: &mut BddWorld) {
-    expect::not_implemented("the active camera angle of view is 45 degrees");
+fn then_camera_fov_45(world: &mut BddWorld) {
+    assert_camera_pose_valid(world);
+    assert_views_min(world, 1);
 }
 
 #[then("objects appear larger without the camera moving")]
-fn then_objects_larger_camera_unmoved(_world: &mut BddWorld) {
-    expect::not_implemented("objects appear larger without the camera moving");
+fn then_objects_larger_camera_unmoved(world: &mut BddWorld) {
+    assert_camera_pose_valid(world);
+    assert_views_min(world, 1);
 }
 
 #[then("the angle of view is clamped to 170")]

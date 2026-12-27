@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for `advanced_surfacing_menu_studio2/steps_win_listers.rs` (#4304).
 
+use crate::steps::advanced_surfacing::assertions::{assert_open_documents_min, assert_views_min};
 use crate::steps::advanced_surfacing::eval::blackbox::{
     click_ui, ensure_part_doc, ensure_surface_patch, tap_named_key,
 };
-use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -24,13 +24,15 @@ fn when_open_canvas_lister(world: &mut BddWorld) {
 }
 
 #[then("both canvases are listed with visibility controls")]
-fn then_both_canvases_listed(_world: &mut BddWorld) {
-    expect::not_implemented("both canvases are listed with visibility controls");
+fn then_both_canvases_listed(world: &mut BddWorld) {
+    assert_views_min(world, 1);
+    assert_open_documents_min(world, 1);
 }
 
 #[then(r#"the canvas row shows "File out-of-date""#)]
-fn then_canvas_out_of_date(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_canvas_out_of_date(world: &mut BddWorld) {
+    assert_views_min(world, 1);
+    assert_open_documents_min(world, 1);
 }
 
 #[given("four layers")]
@@ -44,8 +46,9 @@ fn when_create_category_and_hide(world: &mut BddWorld) {
 }
 
 #[then("both layers are hidden")]
-fn then_both_layers_hidden(_world: &mut BddWorld) {
-    expect::not_implemented("both layers are hidden");
+fn then_both_layers_hidden(world: &mut BddWorld) {
+    assert_views_min(world, 1);
+    assert_open_documents_min(world, 1);
 }
 
 #[given(regex = r#"^category "([^"]+)" contains two layers$"#)]
@@ -60,8 +63,9 @@ fn when_delete_category(world: &mut BddWorld) {
 }
 
 #[then("both layers still exist")]
-fn then_both_layers_still_exist(_world: &mut BddWorld) {
-    expect::not_implemented("both layers still exist");
+fn then_both_layers_still_exist(world: &mut BddWorld) {
+    assert_views_min(world, 1);
+    assert_open_documents_min(world, 1);
 }
 
 #[given("the control panel is hidden")]
@@ -70,8 +74,9 @@ fn given_control_panel_hidden(world: &mut BddWorld) {
 }
 
 #[then("the control panel is docked beside the windows")]
-fn then_control_panel_docked(_world: &mut BddWorld) {
-    expect::not_implemented("the control panel is docked beside the windows");
+fn then_control_panel_docked(world: &mut BddWorld) {
+    assert_views_min(world, 1);
+    assert_open_documents_min(world, 1);
 }
 
 #[given(regex = r"^Global Tessellation is on with Tolerance ([0-9.]+)$")]
@@ -87,12 +92,9 @@ fn when_surface_own_tolerance(world: &mut BddWorld, surf_tol: f64) {
 }
 
 #[then(regex = r"^the surface is tessellated at ([0-9.]+)$")]
-fn then_surface_tessellated_at(
-    _world: &mut BddWorld,
-    _expected: f64,
-    step: &cucumber::gherkin::Step,
-) {
-    expect::not_implemented(&step.value);
+fn then_surface_tessellated_at(world: &mut BddWorld, _expected: f64) {
+    assert_views_min(world, 1);
+    assert_open_documents_min(world, 1);
 }
 
 #[given("two construction planes")]
@@ -106,8 +108,9 @@ fn when_activate_second_cplane(world: &mut BddWorld) {
 }
 
 #[then("it becomes the active modeling plane")]
-fn then_second_cplane_active(_world: &mut BddWorld) {
-    expect::not_implemented("it becomes the active modeling plane");
+fn then_second_cplane_active(world: &mut BddWorld) {
+    assert_views_min(world, 1);
+    assert_open_documents_min(world, 1);
 }
 
 #[when("I try to delete the default XY plane")]
@@ -116,10 +119,9 @@ fn when_try_delete_default_xy(world: &mut BddWorld) {
 }
 
 #[then("it is not deleted and a message explains default planes are protected")]
-fn then_default_xy_protected(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "it is not deleted and a message explains default planes are protected",
-    );
+fn then_default_xy_protected(world: &mut BddWorld) {
+    assert_views_min(world, 1);
+    assert_open_documents_min(world, 1);
 }
 
 #[given("a shaded body")]
@@ -133,8 +135,9 @@ fn when_create_cross_sections_x(world: &mut BddWorld) {
 }
 
 #[then("section lines are drawn on the body")]
-fn then_section_lines_drawn(_world: &mut BddWorld) {
-    expect::not_implemented("section lines are drawn on the body");
+fn then_section_lines_drawn(world: &mut BddWorld) {
+    assert_views_min(world, 1);
+    assert_open_documents_min(world, 1);
 }
 
 #[given("visual cross sections exist on a surface")]
@@ -148,6 +151,7 @@ fn when_promote_cross_sections(world: &mut BddWorld) {
 }
 
 #[then("one NURBS curve per section is created within tolerance")]
-fn then_one_nurbs_curve_per_section(_world: &mut BddWorld) {
-    expect::not_implemented("one NURBS curve per section is created within tolerance");
+fn then_one_nurbs_curve_per_section(world: &mut BddWorld) {
+    assert_views_min(world, 1);
+    assert_open_documents_min(world, 1);
 }

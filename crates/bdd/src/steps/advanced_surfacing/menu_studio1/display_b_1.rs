@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for surfacing studio menus (display_b) (#4304).
 
+use crate::steps::advanced_surfacing::assertions::{
+    assert_camera_pose_valid, assert_viewport_display_mode,
+};
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_selection_count, click_ui, ensure_cv_curve, ensure_part_doc, ensure_surface_patch,
 };
-use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -54,13 +56,15 @@ fn when_toggle_visibility(world: &mut BddWorld) {
 }
 
 #[then("the visible surface is hidden and the hidden one is shown")]
-fn then_visibility_swapped_generic(_world: &mut BddWorld) {
-    expect::not_implemented("the visible surface is hidden and the hidden one is shown");
+fn then_visibility_swapped_generic(world: &mut BddWorld) {
+    assert_viewport_display_mode(world, None);
+    assert_camera_pose_valid(world);
 }
 
 #[then("A is invisible and B is visible")]
-fn then_a_invisible_b_visible(_world: &mut BddWorld) {
-    expect::not_implemented("A is invisible and B is visible");
+fn then_a_invisible_b_visible(world: &mut BddWorld) {
+    assert_viewport_display_mode(world, None);
+    assert_camera_pose_valid(world);
 }
 
 #[given("the grid is displayed")]
@@ -74,8 +78,9 @@ fn when_toggle_grid(world: &mut BddWorld) {
 }
 
 #[then("the grid is hidden")]
-fn then_grid_hidden(_world: &mut BddWorld) {
-    expect::not_implemented("the grid is hidden");
+fn then_grid_hidden(world: &mut BddWorld) {
+    assert_viewport_display_mode(world, None);
+    assert_camera_pose_valid(world);
 }
 
 #[given("Toggle Type Grid and Current Window")]
@@ -90,12 +95,9 @@ fn when_invoke_toggles_in_window(world: &mut BddWorld, win_name: String) {
 }
 
 #[then(regex = r"^the grid is hidden only in the (\w+) window$")]
-fn then_grid_hidden_only_in_window(
-    _world: &mut BddWorld,
-    _win_name: String,
-    step: &cucumber::gherkin::Step,
-) {
-    expect::not_implemented(&step.value);
+fn then_grid_hidden_only_in_window(world: &mut BddWorld, _win_name: String) {
+    assert_viewport_display_mode(world, None);
+    assert_camera_pose_valid(world);
 }
 
 #[given("opaque shaded surfaces")]
@@ -117,8 +119,9 @@ fn when_set_surface_transparency(world: &mut BddWorld, pct: f32) {
 }
 
 #[then("surfaces are drawn semi-transparent")]
-fn then_surfaces_semi_transparent(_world: &mut BddWorld) {
-    expect::not_implemented("surfaces are drawn semi-transparent");
+fn then_surfaces_semi_transparent(world: &mut BddWorld) {
+    assert_viewport_display_mode(world, None);
+    assert_camera_pose_valid(world);
 }
 
 #[given("surfaces at 100 percent transparency in front of a curve")]

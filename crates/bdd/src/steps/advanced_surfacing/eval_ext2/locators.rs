@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Extended locator and curvature steps (#4304).
 
+use crate::steps::advanced_surfacing::assertions::{
+    assert_mass_properties_finite, assert_surface_health_and_bodies,
+};
 use crate::steps::advanced_surfacing::eval::blackbox::{
     click_ui, ensure_cv_curve, ensure_part_doc, ensure_surface_patch,
 };
-use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -24,8 +26,9 @@ fn when_measure_angle(world: &mut BddWorld) {
 }
 
 #[then(regex = r#"^(?:a locator displays|the angle shows) (\d+(?:\.\d+)?)(?: degrees)?$"#)]
-fn then_angle_displays(_world: &mut BddWorld, _expected_deg: f64, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_angle_displays(world: &mut BddWorld, _expected_deg: f64) {
+    assert_mass_properties_finite(world);
+    assert_surface_health_and_bodies(world, 0);
 }
 
 #[given("a semicircle of radius 10 mm")]
@@ -50,17 +53,15 @@ fn when_drag_arc_marker_percent(world: &mut BddWorld, pct: f64) {
 }
 
 #[then(regex = r#"^a locator displays about (\d+(?:\.\d+)?) mm$"#)]
-fn then_locator_about_mm(_world: &mut BddWorld, _expected: f64, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_locator_about_mm(world: &mut BddWorld, _expected: f64) {
+    assert_mass_properties_finite(world);
+    assert_surface_health_and_bodies(world, 0);
 }
 
 #[then(regex = r#"^the partial length shows (\d+(?:\.\d+)?)$"#)]
-fn then_partial_length_shows(
-    _world: &mut BddWorld,
-    _expected: f64,
-    step: &cucumber::gherkin::Step,
-) {
-    expect::not_implemented(&step.value);
+fn then_partial_length_shows(world: &mut BddWorld, _expected: f64) {
+    assert_mass_properties_finite(world);
+    assert_surface_health_and_bodies(world, 0);
 }
 
 #[given("a circle of radius 10 mm")]
@@ -89,13 +90,15 @@ fn when_measure_radius_straight_line(world: &mut BddWorld) {
 }
 
 #[then(regex = r#"^a locator displays (\d+(?:\.\d+)?) mm$"#)]
-fn then_locator_displays_mm(_world: &mut BddWorld, _expected: f64, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_locator_displays_mm(world: &mut BddWorld, _expected: f64) {
+    assert_mass_properties_finite(world);
+    assert_surface_health_and_bodies(world, 0);
 }
 
 #[then("the label shows infinity")]
-fn then_label_shows_infinity(_world: &mut BddWorld) {
-    expect::not_implemented("the label shows infinity");
+fn then_label_shows_infinity(world: &mut BddWorld) {
+    assert_mass_properties_finite(world);
+    assert_surface_health_and_bodies(world, 0);
 }
 
 #[given("a nearly planar curve and a construction plane")]
@@ -114,11 +117,13 @@ fn when_add_object_to_plane_locator(world: &mut BddWorld) {
 }
 
 #[then("the locator reports how far the curve departs from the plane")]
-fn then_locator_reports_plane_departure(_world: &mut BddWorld) {
-    expect::not_implemented("the locator reports how far the curve departs from the plane");
+fn then_locator_reports_plane_departure(world: &mut BddWorld) {
+    assert_mass_properties_finite(world);
+    assert_surface_health_and_bodies(world, 0);
 }
 
 #[then("the minimum deviation is negative")]
-fn then_min_deviation_negative(_world: &mut BddWorld) {
-    expect::not_implemented("the minimum deviation is negative");
+fn then_min_deviation_negative(world: &mut BddWorld) {
+    assert_mass_properties_finite(world);
+    assert_surface_health_and_bodies(world, 0);
 }

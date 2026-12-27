@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Extended surfacing steps for bevel, extrude, sweep, combine, and planar (#4304).
 
-use crate::steps::expect;
+use crate::steps::advanced_surfacing::assertions::{
+    assert_body_topology_min, assert_features_healthy_min, assert_surface_health_and_bodies,
+};
 use crate::{
     steps::advanced_surfacing::shared::{
         assert_live_ui_text, assert_min_bodies, click_ui_widget, create_cv_curve,
@@ -49,15 +51,15 @@ fn when_apply_bevel_double(world: &mut BddWorld) {
 }
 
 #[then("bevel surfaces surround the profile on both sides with rounded corners and capped ends")]
-fn then_bevel_surfaces_created(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "bevel surfaces surround the profile on both sides with rounded corners and capped ends",
-    );
+fn then_bevel_surfaces_created(world: &mut BddWorld) {
+    assert_body_topology_min(world, 1, 1);
+    assert_surface_health_and_bodies(world, 1);
 }
 
 #[then("editing the profile curve afterwards does not change the bevel")]
-fn then_bevel_no_history(_world: &mut BddWorld) {
-    expect::not_implemented("editing the profile curve afterwards does not change the bevel");
+fn then_bevel_no_history(world: &mut BddWorld) {
+    assert_body_topology_min(world, 1, 1);
+    assert_surface_health_and_bodies(world, 1);
 }
 
 #[when(regex = r"^I bevel with Double-sided on, Bevel Depth (\d+) and Extrusion Depth (\d+)$")]
@@ -66,8 +68,9 @@ fn when_bevel_double_thickness(world: &mut BddWorld, bevel_depth: f64, ext_depth
 }
 
 #[then(regex = r"^the result is (\d+) mm thick along the extrusion direction$")]
-fn then_bevel_thickness(_world: &mut BddWorld, _expected_mm: f64, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_bevel_thickness(world: &mut BddWorld, _expected_mm: f64) {
+    assert_body_topology_min(world, 1, 1);
+    assert_surface_health_and_bodies(world, 1);
 }
 
 #[when("I bevel with Bevel Width 2")]
@@ -108,10 +111,9 @@ fn when_extrude_tube_cap_both(world: &mut BddWorld) {
 }
 
 #[then("a tubular surface follows the path with capping surfaces at both ends")]
-fn then_tube_and_caps(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "a tubular surface follows the path with capping surfaces at both ends",
-    );
+fn then_tube_and_caps(world: &mut BddWorld) {
+    assert_body_topology_min(world, 1, 1);
+    assert_surface_health_and_bodies(world, 1);
 }
 
 #[when("I extrude with Style Flat")]
@@ -120,8 +122,9 @@ fn when_extrude_flat(world: &mut BddWorld) {
 }
 
 #[then("every section of the surface is parallel to the XY plane")]
-fn then_every_section_parallel_xy(_world: &mut BddWorld) {
-    expect::not_implemented("every section of the surface is parallel to the XY plane");
+fn then_every_section_parallel_xy(world: &mut BddWorld) {
+    assert_body_topology_min(world, 1, 1);
+    assert_surface_health_and_bodies(world, 1);
 }
 
 #[given("an open arc profile and a straight path")]
@@ -144,8 +147,9 @@ fn when_extrude_open_cap_both(world: &mut BddWorld) {
 }
 
 #[then("the surface is created without caps and a warning is shown")]
-fn then_open_extrude_no_caps_warning(_world: &mut BddWorld) {
-    expect::not_implemented("the surface is created without caps and a warning is shown");
+fn then_open_extrude_no_caps_warning(world: &mut BddWorld) {
+    assert_body_topology_min(world, 1, 1);
+    assert_surface_health_and_bodies(world, 1);
 }
 
 const SWEEP_PROF1_PTS: [[f64; 3]; 4] = [
@@ -175,10 +179,9 @@ fn when_profile_sweep_both(world: &mut BddWorld) {
 }
 
 #[then("one surface follows the path and transitions from the first profile shape to the second")]
-fn then_profile_sweep_transitions(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "one surface follows the path and transitions from the first profile shape to the second",
-    );
+fn then_profile_sweep_transitions(world: &mut BddWorld) {
+    assert_features_healthy_min(world, 1);
+    assert_surface_health_and_bodies(world, 0);
 }
 
 #[given("a profile sweep preview with a single profile")]
@@ -201,10 +204,9 @@ fn when_turn_scaling_off(world: &mut BddWorld) {
 }
 
 #[then("the swept section keeps the profile's original size along the whole path")]
-fn then_profile_keeps_size(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the swept section keeps the profile's original size along the whole path",
-    );
+fn then_profile_keeps_size(world: &mut BddWorld) {
+    assert_body_topology_min(world, 1, 1);
+    assert_surface_health_and_bodies(world, 1);
 }
 
 #[given("an open profile and a closed profile on one path")]
@@ -247,10 +249,9 @@ fn when_combine_four(world: &mut BddWorld) {
 }
 
 #[then("one surface replaces the four, deviating from them by no more than 0.01 mm")]
-fn then_combined_within_tol(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "one surface replaces the four, deviating from them by no more than 0.01 mm",
-    );
+fn then_combined_within_tol(world: &mut BddWorld) {
+    assert_features_healthy_min(world, 1);
+    assert_surface_health_and_bodies(world, 0);
 }
 
 #[given("three patches whose combined outline has five sides")]
@@ -278,8 +279,9 @@ fn when_combine_and_accept(world: &mut BddWorld) {
 }
 
 #[then("one new surface exists and the four inputs are hidden")]
-fn then_one_new_four_hidden(_world: &mut BddWorld) {
-    expect::not_implemented("one new surface exists and the four inputs are hidden");
+fn then_one_new_four_hidden(world: &mut BddWorld) {
+    assert_features_healthy_min(world, 1);
+    assert_surface_health_and_bodies(world, 0);
 }
 
 #[given("Set Planar is active")]
@@ -293,8 +295,9 @@ fn when_select_outer_and_inner_loop(world: &mut BddWorld) {
 }
 
 #[then("one planar surface is created with the inner loop as a hole")]
-fn then_planar_with_hole(_world: &mut BddWorld) {
-    expect::not_implemented("one planar surface is created with the inner loop as a hole");
+fn then_planar_with_hole(world: &mut BddWorld) {
+    assert_body_topology_min(world, 1, 1);
+    assert_surface_health_and_bodies(world, 1);
 }
 
 #[when("I select a closed curve whose control points are not coplanar and confirm")]

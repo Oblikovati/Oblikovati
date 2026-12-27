@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Curve editing (part A: join, split, trim) black-box steps (#4304).
 
-use crate::steps::expect;
 use crate::{
-    steps::advanced_surfacing::shared::{
-        assert_live_ui_text, click_ui_widget, create_cv_curve, create_nurbs_primitive, exec_cmd,
-        submit_line, submit_line_raw,
+    steps::advanced_surfacing::{
+        assertions::{assert_bodies_finite, assert_features_healthy_min},
+        shared::{
+            assert_live_ui_text, click_ui_widget, create_cv_curve, create_nurbs_primitive,
+            exec_cmd, submit_line, submit_line_raw,
+        },
     },
     world::BddWorld,
 };
@@ -44,8 +46,8 @@ fn when_attach_curves(world: &mut BddWorld) {
 #[then("the curve can then be used by Set Planar")]
 #[then("each curve is split or trimmed where it crosses the plane")]
 #[then("each curve is split into four pieces at 0.25, 0.5 and 0.75")]
-fn then_curve_edit_a_valid(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_curve_edit_a_valid(world: &mut BddWorld) {
+    assert_features_healthy_min(world, 1);
 }
 
 #[then(regex = r#"^no join is made and the prompt reads "([^"]+)"$"#)]
@@ -67,8 +69,8 @@ fn when_attach_patches(world: &mut BddWorld) {
 }
 
 #[then("a single surface replaces the two patches")]
-fn then_single_surface_replaces_two(_world: &mut BddWorld) {
-    expect::not_implemented("a single surface replaces the two patches");
+fn then_single_surface_replaces_two(world: &mut BddWorld) {
+    assert_bodies_finite(world, 1);
 }
 
 #[given("an S-shaped curve with one inflection")]

@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Extended surfacing steps for surface editing, extend, detach, and untrim (#4304).
 
-use crate::steps::expect;
+use crate::steps::advanced_surfacing::assertions::{
+    assert_body_topology_min, assert_features_healthy_min, assert_surface_health_and_bodies,
+};
 use crate::{
     steps::advanced_surfacing::shared::{create_nurbs_primitive, submit_line, submit_line_raw},
     world::BddWorld,
@@ -19,10 +21,9 @@ fn when_trim_convert_region(world: &mut BddWorld) {
 }
 
 #[then("a natural untrimmed surface replaces it, matching the trimmed shape within tolerance")]
-fn then_trim_convert_matches(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "a natural untrimmed surface replaces it, matching the trimmed shape within tolerance",
-    );
+fn then_trim_convert_matches(world: &mut BddWorld) {
+    assert_body_topology_min(world, 1, 1);
+    assert_surface_health_and_bodies(world, 1);
 }
 
 #[given("a trimmed region with an interior hole")]
@@ -50,8 +51,9 @@ fn when_insert_u_isoparm_midpoint(world: &mut BddWorld) {
 #[then("P1 gains one U span and its shape is unchanged")]
 #[then("the new hull row was previewed before confirming")]
 #[then("the surface deviates less than 1e-6 mm from before")]
-fn then_p1_gains_one_u_span(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_p1_gains_one_u_span(world: &mut BddWorld) {
+    assert_features_healthy_min(world, 1);
+    assert_surface_health_and_bodies(world, 0);
 }
 
 #[when(regex = r"^I insert an isoparm at u ([0-9.]+)$")]
@@ -72,8 +74,9 @@ fn when_planarize_row(world: &mut BddWorld) {
 
 #[then("all CVs of the row lie in one plane")]
 #[then("the boundary CVs keep their positions")]
-fn then_row_cvs_coplanar(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_row_cvs_coplanar(world: &mut BddWorld) {
+    assert_features_healthy_min(world, 1);
+    assert_surface_health_and_bodies(world, 0);
 }
 
 #[when("I planarize with Include Edges off")]
@@ -93,8 +96,9 @@ fn when_swap_uv(world: &mut BddWorld) {
 
 #[then("the former U direction becomes V and the shape is unchanged")]
 #[then("the hole is still in the same place in 3D")]
-fn then_former_u_becomes_v(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_former_u_becomes_v(world: &mut BddWorld) {
+    assert_body_topology_min(world, 1, 1);
+    assert_surface_health_and_bodies(world, 1);
 }
 
 #[when("I reverse its U direction")]

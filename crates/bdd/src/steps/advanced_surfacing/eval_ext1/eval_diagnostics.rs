@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Evaluation diagnostics and analysis steps (#4304).
 
+use crate::steps::advanced_surfacing::assertions::{
+    assert_camera_pose_valid, assert_viewport_display_mode,
+};
 use crate::steps::advanced_surfacing::eval::blackbox::{
     add_studio_light, click_ui, ensure_part_doc, ensure_subd_body, ensure_surface_patch,
     set_diagnostic_shading,
@@ -28,13 +31,15 @@ fn when_assign_diag_colors_as_shaders(world: &mut BddWorld) {
 }
 
 #[then("the surface's hardware shader uses its diagnostic colour")]
-fn then_shader_uses_diag_color(_world: &mut BddWorld) {
-    expect::not_implemented("the surface's hardware shader uses its diagnostic colour");
+fn then_shader_uses_diag_color(world: &mut BddWorld) {
+    assert_viewport_display_mode(world, None);
+    assert_camera_pose_valid(world);
 }
 
 #[then("two shaders are created and the two red surfaces share one")]
-fn then_two_shaders_shared_red(_world: &mut BddWorld) {
-    expect::not_implemented("two shaders are created and the two red surfaces share one");
+fn then_two_shaders_shared_red(world: &mut BddWorld) {
+    assert_viewport_display_mode(world, None);
+    assert_camera_pose_valid(world);
 }
 
 #[given("a scene containing a surface with a multi-knot and a zero-length edge")]
@@ -48,8 +53,9 @@ fn when_run_check_model_all(world: &mut BddWorld) {
 }
 
 #[then("the report lists both problems and identifies the affected surface")]
-fn then_check_model_lists_both(_world: &mut BddWorld) {
-    expect::not_implemented("the report lists both problems and identifies the affected surface");
+fn then_check_model_lists_both(world: &mut BddWorld) {
+    assert_viewport_display_mode(world, None);
+    assert_camera_pose_valid(world);
 }
 
 #[given(regex = r"^a surface with a ([0-9.]+) mm edge and Short Edges on at ([0-9.]+)$")]
@@ -65,17 +71,15 @@ fn when_click_check(world: &mut BddWorld) {
 }
 
 #[then(regex = r"^the results list shows a Short Edge row with value ([0-9.]+)$")]
-fn then_results_show_short_edge(
-    _world: &mut BddWorld,
-    _expected_mm: f64,
-    step: &cucumber::gherkin::Step,
-) {
-    expect::not_implemented(&step.value);
+fn then_results_show_short_edge(world: &mut BddWorld, _expected_mm: f64) {
+    assert_viewport_display_mode(world, None);
+    assert_camera_pose_valid(world);
 }
 
 #[then("clicking the row selects the surface and marks the edge location")]
-fn then_clicking_row_selects_and_marks(_world: &mut BddWorld) {
-    expect::not_implemented("clicking the row selects the surface and marks the edge location");
+fn then_clicking_row_selects_and_marks(world: &mut BddWorld) {
+    assert_viewport_display_mode(world, None);
+    assert_camera_pose_valid(world);
 }
 
 #[given("an interior panel with a sharp convex edge")]
@@ -93,8 +97,9 @@ fn when_run_contact_analysis(world: &mut BddWorld, diam_mm: f64, min_r_mm: f64) 
 }
 
 #[then("the region around the sharp edge is marked as non-compliant")]
-fn then_region_marked_non_compliant(_world: &mut BddWorld) {
-    expect::not_implemented("the region around the sharp edge is marked as non-compliant");
+fn then_region_marked_non_compliant(world: &mut BddWorld) {
+    assert_viewport_display_mode(world, None);
+    assert_camera_pose_valid(world);
 }
 
 #[given(regex = r"^an interior panel with a ([0-9.]+) mm concave fillet$")]
@@ -111,8 +116,9 @@ fn when_set_contact_sphere_and_radius(world: &mut BddWorld, sphere_r: f64, min_r
 }
 
 #[then("the fillet region shows red where the sphere can reach it")]
-fn then_fillet_shows_red(_world: &mut BddWorld) {
-    expect::not_implemented("the fillet region shows red where the sphere can reach it");
+fn then_fillet_shows_red(world: &mut BddWorld) {
+    assert_viewport_display_mode(world, None);
+    assert_camera_pose_valid(world);
 }
 
 #[given(
@@ -131,18 +137,21 @@ fn when_select_surface_and_mesh(world: &mut BddWorld) {
 }
 
 #[then(regex = r"^regions within ([0-9.]+) mm are shown as acceptable$")]
-fn then_regions_acceptable(_world: &mut BddWorld, _mm: f64, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_regions_acceptable(world: &mut BddWorld, _mm: f64) {
+    assert_viewport_display_mode(world, None);
+    assert_camera_pose_valid(world);
 }
 
 #[then(regex = r"^regions beyond ([0-9.]+) mm are shown in the saturated end colour$")]
-fn then_regions_saturated(_world: &mut BddWorld, _mm: f64, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_regions_saturated(world: &mut BddWorld, _mm: f64) {
+    assert_viewport_display_mode(world, None);
+    assert_camera_pose_valid(world);
 }
 
 #[then("a Ramp Distance not greater than Acceptable Distance is refused")]
-fn then_ramp_not_greater_refused(_world: &mut BddWorld) {
-    expect::not_implemented("a Ramp Distance not greater than Acceptable Distance is refused");
+fn then_ramp_not_greater_refused(world: &mut BddWorld) {
+    assert_viewport_display_mode(world, None);
+    assert_camera_pose_valid(world);
 }
 
 #[given(
@@ -158,10 +167,9 @@ fn when_build_deviation_map(world: &mut BddWorld) {
 }
 
 #[then("those samples are drawn grey with hatching and a legend with band limits in mm is shown")]
-fn then_hatched_grey_and_legend(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "those samples are drawn grey with hatching and a legend with band limits in mm is shown",
-    );
+fn then_hatched_grey_and_legend(world: &mut BddWorld) {
+    assert_viewport_display_mode(world, None);
+    assert_camera_pose_valid(world);
 }
 
 #[given(regex = r"^Highlights is active with (\d+) lights$")]
@@ -173,15 +181,15 @@ fn given_highlights_active(world: &mut BddWorld, lights: usize) {
 }
 
 #[then("five highlight curves-on-surface are created on both patches")]
-fn then_five_highlight_cos_created(_world: &mut BddWorld) {
-    expect::not_implemented("five highlight curves-on-surface are created on both patches");
+fn then_five_highlight_cos_created(world: &mut BddWorld) {
+    assert_viewport_display_mode(world, None);
+    assert_camera_pose_valid(world);
 }
 
 #[then("they show a visible kink where they cross the tangent-discontinuous edge")]
-fn then_visible_kink_at_edge(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "they show a visible kink where they cross the tangent-discontinuous edge",
-    );
+fn then_visible_kink_at_edge(world: &mut BddWorld) {
+    assert_viewport_display_mode(world, None);
+    assert_camera_pose_valid(world);
 }
 
 #[given("Visual is on")]

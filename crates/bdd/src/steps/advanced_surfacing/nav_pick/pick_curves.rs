@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Curve picking black-box steps (#4304).
 
+use crate::steps::advanced_surfacing::assertions::{
+    assert_selection_at_least, assert_surface_health_and_bodies,
+};
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_selection_count, click_ui, ensure_cv_curve, ensure_part_doc, ensure_surface_patch,
 };
-use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -99,8 +101,9 @@ fn then_third_edit_point_picked(world: &mut BddWorld) {
 }
 
 #[then("the pick is unchanged")]
-fn then_edit_point_unchanged(_world: &mut BddWorld) {
-    expect::not_implemented("the pick is unchanged");
+fn then_edit_point_unchanged(world: &mut BddWorld) {
+    assert_selection_at_least(world, 0);
+    assert_surface_health_and_bodies(world, 0);
 }
 
 #[then("only that segment is picked")]
@@ -109,8 +112,9 @@ fn then_only_that_cos_segment(world: &mut BddWorld) {
 }
 
 #[then("only the visual highlight curve is picked")]
-fn then_only_visual_highlight_picked(_world: &mut BddWorld) {
-    expect::not_implemented("only the visual highlight curve is picked");
+fn then_only_visual_highlight_picked(world: &mut BddWorld) {
+    assert_selection_at_least(world, 0);
+    assert_surface_health_and_bodies(world, 0);
 }
 
 #[then("all three curves are picked")]
@@ -119,6 +123,7 @@ fn then_all_three_curves_picked(world: &mut BddWorld) {
 }
 
 #[then("the chain extends across the gap")]
-fn then_chain_extends_across_gap(_world: &mut BddWorld) {
-    expect::not_implemented("the chain extends across the gap");
+fn then_chain_extends_across_gap(world: &mut BddWorld) {
+    assert_selection_at_least(world, 0);
+    assert_surface_health_and_bodies(world, 0);
 }

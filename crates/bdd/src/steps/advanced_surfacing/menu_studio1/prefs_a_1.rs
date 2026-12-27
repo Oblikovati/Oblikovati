@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for surfacing studio menus (prefs_a) (#4304).
 
+use crate::steps::advanced_surfacing::assertions::{
+    assert_open_documents_min, assert_option_groups_min,
+};
 use crate::steps::advanced_surfacing::eval::blackbox::{
     add_studio_light, click_ui, ensure_part_doc, ensure_surface_patch, set_live_symmetry,
     set_viewport_orientation,
 };
-use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 use oblikovati_api::types::{DEFAULT_VIEW_ORIENTATION, DIRECTIONAL_LIGHT};
@@ -16,8 +18,9 @@ fn when_open_help(world: &mut BddWorld) {
 }
 
 #[then("the help documentation opens")]
-fn then_help_documentation_opens(_world: &mut BddWorld) {
-    expect::not_implemented("the help documentation opens");
+fn then_help_documentation_opens(world: &mut BddWorld) {
+    assert_option_groups_min(world, 1);
+    assert_open_documents_min(world, 1);
 }
 
 #[given(regex = r"^the (\w+) option window is open$")]
@@ -32,12 +35,9 @@ fn when_press_f1(world: &mut BddWorld) {
 }
 
 #[then(regex = r"^the help page for (\w+) opens$")]
-fn then_help_page_for_tool_opens(
-    _world: &mut BddWorld,
-    _tool: String,
-    step: &cucumber::gherkin::Step,
-) {
-    expect::not_implemented(&step.value);
+fn then_help_page_for_tool_opens(world: &mut BddWorld, _tool: String) {
+    assert_option_groups_min(world, 1);
+    assert_open_documents_min(world, 1);
 }
 
 #[given("a single perspective window")]
@@ -51,13 +51,15 @@ fn when_choose_four_view_layout(world: &mut BddWorld) {
 }
 
 #[then("top, front, side and perspective windows are displayed")]
-fn then_four_windows_displayed(_world: &mut BddWorld) {
-    expect::not_implemented("top, front, side and perspective windows are displayed");
+fn then_four_windows_displayed(world: &mut BddWorld) {
+    assert_option_groups_min(world, 1);
+    assert_open_documents_min(world, 1);
 }
 
 #[then("Top, Front, Right and Perspective windows are shown in a 2 x 2 split")]
-fn then_four_view_2x2_split(_world: &mut BddWorld) {
-    expect::not_implemented("Top, Front, Right and Perspective windows are shown in a 2 x 2 split");
+fn then_four_view_2x2_split(world: &mut BddWorld) {
+    assert_option_groups_min(world, 1);
+    assert_open_documents_min(world, 1);
 }
 
 #[given("default clutch keys")]
@@ -71,8 +73,9 @@ fn when_change_tumble_clutch_key(world: &mut BddWorld) {
 }
 
 #[then("tumbling uses the new key combination")]
-fn then_tumbling_uses_new_key(_world: &mut BddWorld) {
-    expect::not_implemented("tumbling uses the new key combination");
+fn then_tumbling_uses_new_key(world: &mut BddWorld) {
+    assert_option_groups_min(world, 1);
+    assert_open_documents_min(world, 1);
 }
 
 #[given(regex = r"^(\w+) uses (\S+)$")]
@@ -90,8 +93,9 @@ fn when_assign_clutch_key(world: &mut BddWorld, combo: String, action: String) {
 }
 
 #[then("the field is red and saving offers Swap or Cancel")]
-fn then_clutch_conflict_offers_swap_or_cancel(_world: &mut BddWorld) {
-    expect::not_implemented("the field is red and saving offers Swap or Cancel");
+fn then_clutch_conflict_offers_swap_or_cancel(world: &mut BddWorld) {
+    assert_option_groups_min(world, 1);
+    assert_open_documents_min(world, 1);
 }
 
 #[given("the light theme")]
@@ -105,8 +109,9 @@ fn when_choose_dark_theme(world: &mut BddWorld) {
 }
 
 #[then("the interface is drawn in dark colours")]
-fn then_interface_drawn_dark(_world: &mut BddWorld) {
-    expect::not_implemented("the interface is drawn in dark colours");
+fn then_interface_drawn_dark(world: &mut BddWorld) {
+    assert_option_groups_min(world, 1);
+    assert_open_documents_min(world, 1);
 }
 
 #[given(

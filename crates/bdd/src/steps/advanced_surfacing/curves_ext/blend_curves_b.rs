@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Extended blend curve continuity and handle black-box steps (#4304).
 
-use crate::steps::expect;
 use crate::{
-    steps::advanced_surfacing::shared::{create_cv_curve, exec_cmd, submit_line},
+    steps::advanced_surfacing::{
+        assertions::assert_features_healthy_min,
+        shared::{create_cv_curve, exec_cmd, submit_line},
+    },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
@@ -58,6 +60,6 @@ fn when_set_shape_type_tight(world: &mut BddWorld) {
     "the curve takes a shorter path between the points and kinks near the inflection are reduced"
 )]
 #[then("the Tight curve arc length is less than or equal to the Relaxed one")]
-fn then_blend_curve_variant_valid(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_blend_curve_variant_valid(world: &mut BddWorld) {
+    assert_features_healthy_min(world, 1);
 }

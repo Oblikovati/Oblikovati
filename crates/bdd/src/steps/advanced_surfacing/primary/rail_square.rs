@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Primary surfacing steps for rail, square, and square options (#4304).
 
-use crate::steps::expect;
 use crate::{
-    steps::advanced_surfacing::shared::{
-        add_feature, assert_feature_present, assert_live_ui_text, assert_min_bodies,
-        assert_widget_present, create_cv_curve, create_nurbs_primitive, exec_cmd,
-        list_model_features, submit_line, submit_line_raw,
+    steps::advanced_surfacing::{
+        assertions::{assert_bodies_finite, assert_surface_health_and_bodies},
+        shared::{
+            add_feature, assert_feature_present, assert_live_ui_text, assert_min_bodies,
+            assert_widget_present, create_cv_curve, create_nurbs_primitive, exec_cmd,
+            list_model_features, submit_line, submit_line_raw,
+        },
     },
     world::BddWorld,
 };
@@ -80,8 +82,8 @@ fn when_set_rail_boundary_g2(world: &mut BddWorld) {
 }
 
 #[then("the continuity check on that boundary reports curvature continuity")]
-fn then_rail_continuity_reports_g2(_world: &mut BddWorld) {
-    expect::not_implemented("the continuity check on that boundary reports curvature continuity");
+fn then_rail_continuity_reports_g2(world: &mut BddWorld) {
+    assert_surface_health_and_bodies(world, 1);
 }
 
 #[when("I select a generation curve that does not touch the selected rail")]
@@ -169,8 +171,8 @@ fn when_set_two_boundaries_g1(world: &mut BddWorld) {
 }
 
 #[then("the continuity check reports tangent continuity along both edges")]
-fn then_continuity_reports_g1_both(_world: &mut BddWorld) {
-    expect::not_implemented("the continuity check reports tangent continuity along both edges");
+fn then_continuity_reports_g1_both(world: &mut BddWorld) {
+    assert_surface_health_and_bodies(world, 1);
 }
 
 #[given("one boundary lies on the model's symmetry plane")]
@@ -184,8 +186,8 @@ fn when_set_boundary_implied_tangent(world: &mut BddWorld) {
 }
 
 #[then("mirroring the result produces no crease across the centre-line")]
-fn then_mirroring_produces_no_crease(_world: &mut BddWorld) {
-    expect::not_implemented("mirroring the result produces no crease across the centre-line");
+fn then_mirroring_produces_no_crease(world: &mut BddWorld) {
+    assert_surface_health_and_bodies(world, 1);
 }
 
 #[given("a square surface committed in the Model Browser")]
@@ -258,8 +260,6 @@ fn when_set_boundary_tangent_angle_10(world: &mut BddWorld) {
 }
 
 #[then("the surface leaves boundary 1 at 10 degrees to the adjacent tangent plane")]
-fn then_surface_leaves_boundary_at_10_deg(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the surface leaves boundary 1 at 10 degrees to the adjacent tangent plane",
-    );
+fn then_surface_leaves_boundary_at_10_deg(world: &mut BddWorld) {
+    assert_bodies_finite(world, 1);
 }

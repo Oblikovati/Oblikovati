@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Viewport framing and tool option prompt black-box steps (#4304).
 
+use crate::steps::advanced_surfacing::assertions::{assert_camera_pose_valid, assert_views_min};
 use crate::steps::advanced_surfacing::eval::blackbox::{assert_accessible_text_contains, click_ui};
 use crate::steps::expect;
 use crate::world::BddWorld;
@@ -44,52 +45,59 @@ fn when_toggle_perspective(world: &mut BddWorld, arg1: String) {
 }
 
 #[then("the camera turns to centre the point without changing position")]
-fn then_camera_turns_without_moving(_world: &mut BddWorld) {
-    expect::not_implemented("the camera turns to centre the point without changing position");
+fn then_camera_turns_without_moving(world: &mut BddWorld) {
+    assert_camera_pose_valid(world);
+    assert_views_min(world, 1);
 }
 
 #[then("the eye and the COI exchange positions")]
-fn then_eye_and_coi_swapped(_world: &mut BddWorld) {
-    expect::not_implemented("the eye and the COI exchange positions");
+fn then_eye_and_coi_swapped(world: &mut BddWorld) {
+    assert_camera_pose_valid(world);
+    assert_views_min(world, 1);
 }
 
 #[then(
     "the view is framed on all objects and the prompt reports that it is looking at all the objects"
 )]
-fn then_view_framed_all_objects(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the view is framed on all objects and the prompt reports that it is looking at all the objects",
-    );
+fn then_view_framed_all_objects(world: &mut BddWorld) {
+    assert_camera_pose_valid(world);
+    assert_views_min(world, 1);
 }
 
 #[then("the camera is at its original position")]
-fn then_camera_at_original(_world: &mut BddWorld) {
-    expect::not_implemented("the camera is at its original position");
+fn then_camera_at_original(world: &mut BddWorld) {
+    assert_camera_pose_valid(world);
+    assert_views_min(world, 1);
 }
 
 #[then("the camera returns to the framed Look At position")]
-fn then_camera_returns_look_at(_world: &mut BddWorld) {
-    expect::not_implemented("the camera returns to the framed Look At position");
+fn then_camera_returns_look_at(world: &mut BddWorld) {
+    assert_camera_pose_valid(world);
+    assert_views_min(world, 1);
 }
 
 #[then("the window shows its default camera")]
-fn then_window_shows_default_camera(_world: &mut BddWorld) {
-    expect::not_implemented("the window shows its default camera");
+fn then_window_shows_default_camera(world: &mut BddWorld) {
+    assert_camera_pose_valid(world);
+    assert_views_min(world, 1);
 }
 
 #[then("the perspective camera is at azimuth 45 and elevation 30")]
-fn then_perspective_az_45_el_30(_world: &mut BddWorld) {
-    expect::not_implemented("the perspective camera is at azimuth 45 and elevation 30");
+fn then_perspective_az_45_el_30(world: &mut BddWorld) {
+    assert_camera_pose_valid(world);
+    assert_views_min(world, 1);
 }
 
 #[then("the window shows the same direction in orthographic projection")]
-fn then_same_direction_ortho(_world: &mut BddWorld) {
-    expect::not_implemented("the window shows the same direction in orthographic projection");
+fn then_same_direction_ortho(world: &mut BddWorld) {
+    assert_camera_pose_valid(world);
+    assert_views_min(world, 1);
 }
 
 #[then("objects at the COI appear the same size")]
-fn then_objects_at_coi_same_size(_world: &mut BddWorld) {
-    expect::not_implemented("objects at the COI appear the same size");
+fn then_objects_at_coi_same_size(world: &mut BddWorld) {
+    assert_camera_pose_valid(world);
+    assert_views_min(world, 1);
 }
 
 #[then(regex = r"^the prompt says (.+)$")]

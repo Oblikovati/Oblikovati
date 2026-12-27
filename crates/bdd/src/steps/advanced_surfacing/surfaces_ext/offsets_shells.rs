@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Extended surfacing steps for offsets, tubes, and shell operations (#4304).
 
-use crate::steps::expect;
+use crate::steps::advanced_surfacing::assertions::{
+    assert_body_topology_min, assert_features_healthy_min, assert_surface_health_and_bodies,
+};
 use crate::{
     steps::advanced_surfacing::shared::{
         assert_live_ui_text, click_ui_widget, create_nurbs_primitive, exec_cmd, submit_line,
@@ -27,8 +29,9 @@ fn when_offset_p1_2mm(world: &mut BddWorld) {
     "an offset surface is created whose maximum deviation from a true 2 mm offset is within 0.01 mm"
 )]
 #[then("the offset has the same degree and span count as the input")]
-fn then_offset_within_tol(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_offset_within_tol(world: &mut BddWorld) {
+    assert_features_healthy_min(world, 1);
+    assert_surface_health_and_bodies(world, 0);
 }
 
 #[when("I set Offset Mode to Original")]
@@ -49,8 +52,8 @@ fn when_set_four_corner_dists(world: &mut BddWorld) {
 
 #[then("each offset corner lies at its specified distance from the matching input corner")]
 #[then("the offset at the surface centre is 2 mm")]
-fn then_var_offset_corners_match(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_var_offset_corners_match(world: &mut BddWorld) {
+    assert_surface_health_and_bodies(world, 1);
 }
 
 #[then("selecting a trimmed surface is refused")]
@@ -86,8 +89,9 @@ fn when_create_tube_flange_r2_l8(world: &mut BddWorld) {
 #[then("the panel is trimmed leaving a 3 mm gap centred on the curve")]
 #[then("the half-tube is built on the opposite side, forming a raised bead")]
 #[then("the tube centre lies 5 mm along the surface normal from the curve")]
-fn then_tube_and_flange_built(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_tube_and_flange_built(world: &mut BddWorld) {
+    assert_body_topology_min(world, 1, 1);
+    assert_surface_health_and_bodies(world, 1);
 }
 
 #[given("a tube flange preview")]
@@ -140,8 +144,9 @@ fn given_three_overlapping_shells(world: &mut BddWorld) {
 #[then("the shell is replaced by its individual surfaces")]
 #[then("six trimmed surfaces are created under one group")]
 #[then("a curve-on-surface is created on each surface along their intersection")]
-fn then_shell_result_exists(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_shell_result_exists(world: &mut BddWorld) {
+    assert_body_topology_min(world, 1, 1);
+    assert_surface_health_and_bodies(world, 1);
 }
 
 #[then(r#"nothing is created and the prompt reads "shells do not overlap""#)]

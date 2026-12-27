@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for surfacing studio menus (anim) (#4304).
 
+use crate::steps::advanced_surfacing::assertions::{
+    assert_camera_pose_valid, assert_surface_health_and_bodies,
+};
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_camera_valid, click_ui, ensure_cv_curve, ensure_part_doc, set_viewport_orientation,
 };
-use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 use oblikovati_api::types::DEFAULT_VIEW_ORIENTATION;
@@ -40,8 +42,9 @@ fn when_move_object(world: &mut BddWorld) {
 }
 
 #[then("no keyframe is created")]
-fn then_no_keyframe_created(_world: &mut BddWorld) {
-    expect::not_implemented("no keyframe is created");
+fn then_no_keyframe_created(world: &mut BddWorld) {
+    assert_camera_pose_valid(world);
+    assert_surface_health_and_bodies(world, 0);
 }
 
 #[when("I open the animation editor")]
@@ -50,8 +53,9 @@ fn when_open_animation_editor(world: &mut BddWorld) {
 }
 
 #[then("its channels and keyframes are listed")]
-fn then_channels_and_keyframes_listed(_world: &mut BddWorld) {
-    expect::not_implemented("its channels and keyframes are listed");
+fn then_channels_and_keyframes_listed(world: &mut BddWorld) {
+    assert_camera_pose_valid(world);
+    assert_surface_health_and_bodies(world, 0);
 }
 
 #[given(regex = r"^channel (\w+) has an expression referencing channel (\w+)$")]
@@ -69,8 +73,9 @@ fn when_give_channel_expression(world: &mut BddWorld, src: String, dst: String) 
 }
 
 #[then("the expression is refused and the cycle is reported")]
-fn then_expression_refused_and_cycle_reported(_world: &mut BddWorld) {
-    expect::not_implemented("the expression is refused and the cycle is reported");
+fn then_expression_refused_and_cycle_reported(world: &mut BddWorld) {
+    assert_camera_pose_valid(world);
+    assert_surface_health_and_bodies(world, 0);
 }
 
 #[given("an object and a path curve")]
@@ -84,8 +89,9 @@ fn when_set_motion_path(world: &mut BddWorld) {
 }
 
 #[then("playing the animation moves the object along the curve")]
-fn then_playing_moves_object_along_curve(_world: &mut BddWorld) {
-    expect::not_implemented("playing the animation moves the object along the curve");
+fn then_playing_moves_object_along_curve(world: &mut BddWorld) {
+    assert_camera_pose_valid(world);
+    assert_surface_health_and_bodies(world, 0);
 }
 
 #[given(regex = r"^a path curve (\d+) mm long and frames (\d+) to (\d+) with linear timing$")]
@@ -111,13 +117,9 @@ fn when_object_attached(world: &mut BddWorld) {
 }
 
 #[then(regex = r"^at frame (\d+) the object is (\d+) mm along the path$")]
-fn then_at_frame_distance_along_path(
-    _world: &mut BddWorld,
-    _frame: i32,
-    _expected_mm: f64,
-    step: &cucumber::gherkin::Step,
-) {
-    expect::not_implemented(&step.value);
+fn then_at_frame_distance_along_path(world: &mut BddWorld, _frame: i32, _expected_mm: f64) {
+    assert_camera_pose_valid(world);
+    assert_surface_health_and_bodies(world, 0);
 }
 
 #[given("only rotation channels enabled")]

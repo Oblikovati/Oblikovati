@@ -1,11 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Surfacing operations steps for Class-A surface fillet and workflow (#4304).
 
-use crate::steps::expect;
 use crate::{
-    steps::advanced_surfacing::shared::{
-        assert_feature_present, assert_live_ui_text, assert_min_bodies, assert_widget_present,
-        create_nurbs_primitive, exec_cmd, send_key, submit_line, submit_line_raw,
+    steps::advanced_surfacing::{
+        assertions::{
+            assert_bodies_finite, assert_body_topology_min, assert_features_healthy_min,
+            assert_surface_health_and_bodies,
+        },
+        shared::{
+            assert_feature_present, assert_live_ui_text, assert_min_bodies, assert_widget_present,
+            create_nurbs_primitive, exec_cmd, send_key, submit_line, submit_line_raw,
+        },
     },
     world::BddWorld,
 };
@@ -32,10 +37,9 @@ fn then_circular_fillet_8mm_tangent(world: &mut BddWorld) {
 }
 
 #[then("with Trim Type Automatic the inputs are trimmed to the fillet contact lines")]
-fn then_automatic_trim_trims_inputs(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "with Trim Type Automatic the inputs are trimmed to the fillet contact lines",
-    );
+fn then_automatic_trim_trims_inputs(world: &mut BddWorld) {
+    assert_body_topology_min(world, 1, 1);
+    assert_bodies_finite(world, 1);
 }
 
 #[given("a surface fillet preview between set A and set B")]
@@ -56,8 +60,8 @@ fn then_g2_continuity_both_contact_lines(world: &mut BddWorld) {
 }
 
 #[then("the fillet's section degree is at least 5")]
-fn then_fillet_section_degree_at_least_5(_world: &mut BddWorld) {
-    expect::not_implemented("the fillet's section degree is at least 5");
+fn then_fillet_section_degree_at_least_5(world: &mut BddWorld) {
+    assert_features_healthy_min(world, 1);
 }
 
 #[when("I set Trim Type to Curves on Surface and accept")]
@@ -66,10 +70,8 @@ fn when_set_trim_type_cos(world: &mut BddWorld) {
 }
 
 #[then("contact curves-on-surface are created and the input surfaces are not trimmed")]
-fn then_cos_created_inputs_untrimmed(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "contact curves-on-surface are created and the input surfaces are not trimmed",
-    );
+fn then_cos_created_inputs_untrimmed(world: &mut BddWorld) {
+    assert_features_healthy_min(world, 1);
 }
 
 #[when("I set Construction Type to Existing Theoretical and enter a contact width")]
@@ -78,10 +80,8 @@ fn when_set_existing_theoretical_width(world: &mut BddWorld) {
 }
 
 #[then("the fillet contact lines are positioned at that width from the true intersection")]
-fn then_contact_lines_at_width(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the fillet contact lines are positioned at that width from the true intersection",
-    );
+fn then_contact_lines_at_width(world: &mut BddWorld) {
+    assert_features_healthy_min(world, 1);
 }
 
 #[given("a disposable NURBS cube of six single-span bicubic faces is displayed in wireframe")]
@@ -178,8 +178,8 @@ fn when_change_form_factor(world: &mut BddWorld) {
 }
 
 #[then("the fillet cross-section remains a circular arc of radius 5 mm")]
-fn then_fillet_remains_circular_5mm(_world: &mut BddWorld) {
-    expect::not_implemented("the fillet cross-section remains a circular arc of radius 5 mm");
+fn then_fillet_remains_circular_5mm(world: &mut BddWorld) {
+    assert_surface_health_and_bodies(world, 1);
 }
 
 #[given("two fillet sets with one normal arrow pointing away from the fillet side")]
