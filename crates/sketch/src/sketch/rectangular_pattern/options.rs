@@ -47,6 +47,7 @@ pub struct SketchRectangularPatternOptions {
 }
 
 impl SketchRectangularPatternOptions {
+    /// Return whether all rectangular pattern options match their default values.
     pub fn is_default(&self) -> bool {
         *self == Self::default()
     }

@@ -25,6 +25,7 @@ pub enum SketchGeometricConstraintCreation {
     },
 }
 impl SketchGeometricConstraintCreation {
+    /// Validate that the geometric constraint relation and its operands are valid for `geometry`.
     pub fn validate(&self, geometry: &Sketch2D) -> Result<(), SketchError> {
         if let Self::Relation(relation) = self {
             require_direct_relation(relation)?;
@@ -64,6 +65,7 @@ impl SketchGeometricConstraintCreation {
         })
     }
 
+    /// Append the geometric constraint with identity `id` into `geometry`.
     pub fn append(
         &self,
         geometry: &mut Sketch2D,

@@ -142,6 +142,7 @@ impl PlacedSketch {
     }
 }
 impl DocumentSketches {
+    /// Remove the selected placed block instances from a sketch and return their removed IDs.
     pub fn remove_block_instances(
         &mut self,
         sketch: DocumentSketchId,

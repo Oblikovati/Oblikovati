@@ -2,6 +2,7 @@
 use super::*;
 use crate::sketch::{AngleTurn, LineContactSide, TangentDistanceContact, TangentLean};
 impl SketchDimensionalConstraintCreation {
+    /// Validate that the dimensional constraint operands are owned by `geometry`.
     pub fn validate(&self, geometry: &Sketch2D) -> Result<(), SketchError> {
         let relation = match self {
             Self::Measured(input) => input.relation(0),

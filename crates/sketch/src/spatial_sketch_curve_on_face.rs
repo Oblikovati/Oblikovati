@@ -191,12 +191,15 @@ impl SpatialSketch {
         Ok(self)
     }
 
+    /// Return all length annotations owned by this 3D sketch.
     pub fn length_annotations(&self) -> &[super::SpatialSketchLengthAnnotation] {
         &self.length_annotations
     }
+    /// Return all radius annotations owned by this 3D sketch.
     pub fn radius_annotations(&self) -> &[super::SpatialSketchRadiusAnnotation] {
         &self.radius_annotations
     }
+    /// Look up a helical curve in this 3D sketch by its entity identity.
     pub fn helix(&self, id: SketchEntityId) -> Option<&super::SpatialSketchHelix> {
         self.helices.iter().find(|helix| helix.id == id)
     }
@@ -249,6 +252,7 @@ impl SpatialSketch {
             .ok_or_else(|| format!("missing helix {id:?}"))?
             .endpoint(at_end)
     }
+    /// Return whether this 3D sketch is currently visible.
     pub fn visible(&self) -> bool {
         self.visible
     }

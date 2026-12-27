@@ -2,6 +2,7 @@
 use super::{Sketch2D, SketchEntityId, SketchError, SketchRecipe};
 use std::collections::BTreeSet;
 impl Sketch2D {
+    /// Promote a hidden defining point to a visible standalone sketch point in entity order.
     pub fn expose_defining_point(&mut self, id: SketchEntityId) -> Result<(), SketchError> {
         self.point(id)?;
         if !self.defining_points.remove(&id) {

@@ -37,6 +37,7 @@ impl Sketch2D {
             && same_constraints(&self.constraints, &other.constraints)
     }
 }
+/// Compare two fixed-length float arrays for exact bit-for-bit equality.
 pub fn same_components<const N: usize>(first: [f64; N], second: [f64; N]) -> bool {
     first
         .into_iter()

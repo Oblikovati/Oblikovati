@@ -141,6 +141,7 @@ impl DocumentSketches {
         (outcome.candidate, outcome.report.cancelled)
     }
 
+    /// Solve document sketches matching `scope` with cooperative cancellation and projection inputs.
     pub fn solve_scope(
         &self,
         parameters: &ParameterCollection<u64>,

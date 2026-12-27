@@ -113,6 +113,7 @@ pub(super) struct PreparedConstraint {
     pub variables: Vec<usize>,
 }
 impl PreparedConstraint {
+    /// Return the number of scalar residual equations emitted by this prepared constraint.
     pub fn equations(&self) -> usize {
         match self.equation {
             PlanarEquation::Ground(ref positions) => positions.len() * 2,

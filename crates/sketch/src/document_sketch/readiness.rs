@@ -30,6 +30,7 @@ impl PlacedSketch {
     ) -> Result<&SketchSolveDiagnostics, SketchReadinessError> {
         self.require_health(self.health(parameters))
     }
+    /// Require that the sketch is fully constrained under both parameters and projection inputs.
     pub fn require_fully_constrained_with_projection_inputs(
         &self,
         parameters: &ParameterCollection<u64>,
@@ -37,6 +38,7 @@ impl PlacedSketch {
     ) -> Result<&SketchSolveDiagnostics, SketchReadinessError> {
         self.require_health(self.health_with_projection_inputs(parameters, projections))
     }
+    /// Require that the sketch converged under both parameters and projection inputs.
     pub fn require_converged_with_projection_inputs(
         &self,
         parameters: &ParameterCollection<u64>,

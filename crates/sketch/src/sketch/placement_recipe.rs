@@ -46,6 +46,7 @@ pub struct SketchPlacementField {
     pub binding: SketchPlacementBinding,
 }
 impl SketchPlacementRecipe {
+    /// Validate that all recipe points, field witnesses, and field values are finite.
     pub fn validate(&self) -> Result<(), SketchError> {
         for point in &self.points {
             require_position(*point)?;

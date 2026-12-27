@@ -70,6 +70,7 @@ impl PlacedSketch {
         }
         PlacedSketchHealth::Current(&stamp.evaluation)
     }
+    /// Evaluate sketch health against both parameter values and resolved projection inputs.
     pub fn health_with_projection_inputs<'a>(
         &'a self,
         parameters: &ParameterCollection<u64>,

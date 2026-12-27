@@ -115,6 +115,7 @@ impl DocumentSketches {
         let geometry = self.get(sketch)?.geometry().capture_selection(entities)?;
         self.define_block_geometry(name, geometry)
     }
+    /// Define a block from local sketch geometry with default metadata.
     pub fn define_block_geometry(
         &mut self,
         name: &str,
@@ -122,6 +123,7 @@ impl DocumentSketches {
     ) -> Result<usize, SketchError> {
         self.define_block_geometry_with_metadata(name, String::new(), false, geometry, false)
     }
+    /// Define a block from local sketch geometry and explicit metadata fields.
     pub fn define_block_geometry_with_metadata(
         &mut self,
         name: &str,

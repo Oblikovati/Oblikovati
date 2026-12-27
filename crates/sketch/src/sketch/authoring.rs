@@ -43,6 +43,7 @@ pub enum SketchPrimitiveCreation {
     },
 }
 impl SketchPrimitiveCreation {
+    /// Return the defining point inputs required to create this sketch primitive.
     pub fn defining_points(&self) -> Vec<SketchPointInput> {
         match self {
             Self::Line { endpoints, .. } => endpoints.to_vec(),
@@ -53,6 +54,7 @@ impl SketchPrimitiveCreation {
             Self::Spline { points, .. } => points.clone(),
         }
     }
+    /// Validate defining points and curve-specific parameters against `geometry`.
     pub fn validate(&self, geometry: &Sketch2D) -> Result<(), SketchError> {
         self.validate_defining_points(geometry)?;
         self.validate_curve_inputs()
@@ -83,6 +85,7 @@ impl SketchPrimitiveCreation {
         }
         Ok(())
     }
+    /// Append the created curve entity and its construction/centerline flags to `geometry`.
     pub fn append_curve(
         &self,
         geometry: &mut Sketch2D,

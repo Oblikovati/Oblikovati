@@ -19,6 +19,7 @@ pub enum SketchPlacementRelation {
     CircularTangent([usize; 2]),
 }
 impl SketchPlacementRelation {
+    /// Resolve indexed recipe references into a concrete geometric constraint creation request.
     pub fn resolve(
         self,
         points: &[SketchEntityId],

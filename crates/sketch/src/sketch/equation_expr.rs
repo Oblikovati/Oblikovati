@@ -49,10 +49,12 @@ pub enum EquationExprStatus {
 }
 
 impl EquationExprStatus {
+    /// Return whether the equation expression parsed and type-checked cleanly.
     pub fn is_valid(&self) -> bool {
         matches!(self, Self::Valid { .. })
     }
 
+    /// Return the unit mismatch diagnostic message when status is `UnitError`.
     pub fn unit_error_message(&self) -> Option<&str> {
         match self {
             Self::UnitError { message, .. } => Some(message.as_str()),

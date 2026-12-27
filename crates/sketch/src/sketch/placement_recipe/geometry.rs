@@ -23,6 +23,7 @@ pub enum PlacementPrimitive {
     Curve(SketchPrimitiveCreation),
 }
 impl SketchPlacementGeometry {
+    /// Resolve this placement geometry entry into a point or curve primitive creation request.
     pub fn primitive(
         self,
         points: &[SketchEntityId],

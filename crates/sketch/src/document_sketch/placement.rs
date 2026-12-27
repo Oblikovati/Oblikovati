@@ -201,6 +201,7 @@ impl PlacedSketch {
         );
         FeatureReadFootprint::new(keys, false)
     }
+    /// Collect feature read keys referenced by the sketch placement, orientation, and frame edit.
     pub fn placement_read_keys(&self) -> Vec<FeatureReadKey> {
         let mut keys = Vec::new();
         match &self.placement {

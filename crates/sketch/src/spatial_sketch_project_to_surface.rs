@@ -54,6 +54,7 @@ pub struct SpatialProjectFacePlane {
 }
 
 impl SpatialProjectFacePlane {
+    /// Compare two target face plane recipes for exact bit-level equality.
     pub fn same_recipe(&self, other: &Self) -> bool {
         self.face_index == other.face_index
             && same_vec3(self.origin, other.origin)
