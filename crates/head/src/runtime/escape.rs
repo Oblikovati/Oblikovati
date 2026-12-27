@@ -59,6 +59,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.cancel_label_drag()
             || self.end_measure()
             || self.end_spatial_relation()
+            || self.end_spatial_edit()
             || self.close_spatial_pick_list()
             || self.end_spatial_marks()
     }

@@ -256,15 +256,7 @@ fn smooth_g2_commands_are_searchable_in_canonical_catalog() {
 
 #[test]
 fn a_search_with_two_words_finds_the_names_that_have_both() {
-    let mut catalog = CommandCatalog::with_canonical_defaults();
-    for (id, name) in [
-        ("Sketch3D.ParallelXZ", "XZ Parallel"),
-        ("Sketch3D.ParallelY", "Y Parallel"),
-        ("Sketch3D.ParallelX", "X Parallel"),
-    ] {
-        let command = CommandDescriptor::builtin(id, name);
-        catalog.register(command).expect("new command");
-    }
+    let catalog = CommandCatalog::with_canonical_defaults();
     let query = "X Parallel".into();
     let found = catalog.search(&SearchCommandsArgs { query }).commands;
     let ids: Vec<String> = found.into_iter().flatten().map(|item| item.id).collect();

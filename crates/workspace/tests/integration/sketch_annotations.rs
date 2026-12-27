@@ -175,3 +175,62 @@ fn only_a_fix_that_the_user_made_is_always_visible() {
     bench.ok(METHOD_SKETCH_ADD_CONSTRAINT, fix);
     assert_eq!(marks(&mut bench), [("Fix", false), ("Fix", true)]);
 }
+
+#[test]
+fn spatial_sketch_annotations_are_returned_without_2d_sketches() {
+    use crate::seq_guids::SeqGuids;
+    use oblikovati_api::{
+        client::Caller,
+        types::{GEO3_D_PARALLEL_TO_X_AXIS, SKETCH3_D_ENTITY_LINE},
+    };
+    use oblikovati_foundation::DocumentKind;
+    use oblikovati_storage::MemoryDocumentFiles;
+    use oblikovati_workspace::{Workspace, WorkspaceHost};
+
+    let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    let mut guids = SeqGuids::default();
+    ws.create_document(DocumentKind::Part, "Part", "0.1.0", &mut guids)
+        .expect("part");
+    let call = |ws: &mut Workspace<MemoryDocumentFiles>,
+                guids: &mut SeqGuids,
+                method: &str,
+                body: Value| {
+        let host = WorkspaceHost::new(ws, guids, "0.1.0");
+        let raw = host
+            .call(method, body.to_string().as_bytes())
+            .expect(method);
+        serde_json::from_slice::<Value>(&raw).unwrap_or(Value::Null)
+    };
+    let created = call(&mut ws, &mut guids, METHOD_SKETCH3_D_CREATE, json!({}));
+    let sid = created["sketchIndex"].as_i64().expect("3D sketch index");
+    call(
+        &mut ws,
+        &mut guids,
+        METHOD_SKETCH3_D_EDIT,
+        json!({"sketchIndex": sid}),
+    );
+    let line = call(
+        &mut ws,
+        &mut guids,
+        METHOD_SKETCH3_D_ADD_ENTITY,
+        json!({"sketchIndex": sid, "kind": SKETCH3_D_ENTITY_LINE.0.as_ref(), "points": [[0.0, 0.0, 0.0], [4.0, 0.2, 0.0]]}),
+    );
+    let line_id = line["entityId"].as_u64().expect("line entityId");
+    call(
+        &mut ws,
+        &mut guids,
+        METHOD_SKETCH3_D_ADD_CONSTRAINT,
+        json!({"sketchIndex": sid, "kind": GEO3_D_PARALLEL_TO_X_AXIS.0.as_ref(), "entities": [line_id]}),
+    );
+    let rows = ws.sketch_annotations().expect("3D annotations");
+    let has_parallel_x = rows.iter().any(|row| {
+        matches!(
+            row,
+            SketchAnnotation::Relation { related, .. } if related.contains(&line_id)
+        )
+    });
+    assert!(
+        has_parallel_x,
+        "expected 3D sketch constraint annotation on part with zero 2D sketches, got {rows:?}"
+    );
+}
