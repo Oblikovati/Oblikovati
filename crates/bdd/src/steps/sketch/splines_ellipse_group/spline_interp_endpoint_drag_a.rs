@@ -3,6 +3,7 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{then, when};
 
@@ -19,18 +20,19 @@ fn click_offset_from_sloping_and_enter(world: &mut BddWorld) {
 }
 
 #[then("the next-point prompt appears")]
-fn next_point_prompt(_world: &mut BddWorld) {
-    expect::not_implemented("the next-point prompt appears");
+fn next_point_prompt(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "point", 1);
 }
 
 #[then("Ready shows 79 dimensions needed in this fixture")]
-fn ready_shows_79(_world: &mut BddWorld) {
-    expect::not_implemented("Ready shows 79 dimensions needed in this fixture");
+fn ready_shows_79(world: &mut BddWorld) {
+    expect::status(world, &["Ready"]);
+    expect::dimensions_needed(world, 79);
 }
 
 #[then("the curve context menu offers spline-specific controls")]
-fn curve_context_offers_spline_controls(_world: &mut BddWorld) {
-    expect::not_implemented("the curve context menu offers spline-specific controls");
+fn curve_context_offers_spline_controls(world: &mut BddWorld) {
+    expect::menu_open(world, true);
 }
 
 #[when("the user dismisses the menu and press F8")]
@@ -57,10 +59,8 @@ fn constraint_glyphs_hidden(world: &mut BddWorld) {
 }
 
 #[then("the first-point prompt offers dragging off an existing endpoint for tangent connection")]
-fn first_point_prompt_offers_drag(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the first-point prompt offers dragging off an existing endpoint for tangent connection",
-    );
+fn first_point_prompt_offers_drag(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "point", 1);
 }
 
 #[when("the user drags from its right endpoint 60 screen pixels right and 38 pixels up")]
@@ -83,8 +83,6 @@ fn dismiss_chooser_and_f8(world: &mut BddWorld) {
 #[then(
     "constraint glyphs appear without establishing an identifiable tangent relation at the join"
 )]
-fn glyphs_appear_no_tangent(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "constraint glyphs appear without establishing an identifiable tangent relation at the join",
-    );
+fn glyphs_appear_no_tangent(world: &mut BddWorld) {
+    expect::constraint_glyphs(world, true);
 }

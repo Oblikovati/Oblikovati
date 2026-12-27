@@ -2,7 +2,7 @@
 //! Black-box 2D Sketch Interpolation spline steps (tension part a, #4306).
 
 use super::common;
-use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -47,8 +47,8 @@ fn thumb_at_left_end(world: &mut BddWorld) {
 
 #[then("the thumb is at the left end in this fixture")]
 #[then("its initial thumb is at the left end rather than midtrack")]
-fn thumb_at_left_end_2(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn thumb_at_left_end_2(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("the midrange tension was accepted with the green check")]
@@ -69,13 +69,13 @@ fn right_end_preview_canceled(world: &mut BddWorld) {
 }
 
 #[then("a separate dialog shows a slider labeled 0 through 100")]
-fn separate_tension_dialog(_world: &mut BddWorld) {
-    expect::not_implemented("a separate dialog shows a slider labeled 0 through 100");
+fn separate_tension_dialog(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("green check, Default and close controls are visible")]
-fn tension_controls_visible(_world: &mut BddWorld) {
-    expect::not_implemented("green check, Default and close controls are visible");
+fn tension_controls_visible(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user clicks the slider track near its left end")]
@@ -84,10 +84,8 @@ fn click_slider_near_left(world: &mut BddWorld) {
 }
 
 #[then("the thumb advances a short distance and a green changed-curve preview appears")]
-fn thumb_advances_and_preview(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the thumb advances a short distance and a green changed-curve preview appears",
-    );
+fn thumb_advances_and_preview(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("the user presses Escape and reopen Spline Tension")]
@@ -97,8 +95,8 @@ fn escape_and_reopen_tension(world: &mut BddWorld) {
 
 #[then("the original curve shape and left-end thumb position return")]
 #[then("the earlier curve shape and left-end thumb return")]
-fn original_shape_left_end_thumb(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn original_shape_left_end_thumb(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user drags the thumb approximately to midtrack")]

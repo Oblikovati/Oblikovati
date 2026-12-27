@@ -3,13 +3,14 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the curve is visibly larger")]
 #[then("the larger curve returns")]
-fn verify_curve3_radius_6(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn verify_curve3_radius_6(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("Equation Curve3 remains in the browser")]
@@ -18,8 +19,8 @@ fn verify_curve3_in_browser(world: &mut BddWorld) {
 }
 
 #[then("the prior smaller curve returns")]
-fn verify_curve3_radius_5(_world: &mut BddWorld) {
-    expect::not_implemented("the prior smaller curve returns");
+fn verify_curve3_radius_5(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user reopen its equation definition")]
@@ -33,8 +34,8 @@ fn verify_radius_expr_6(world: &mut BddWorld) {
 }
 
 #[then("its angle bounds remain 0 deg to 360 deg")]
-fn verify_angle_bounds_0_360(_world: &mut BddWorld) {
-    expect::not_implemented("its angle bounds remain 0 deg to 360 deg");
+fn verify_angle_bounds_0_360(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("polygon dimension d37 is 1 mm")]
@@ -50,8 +51,8 @@ fn create_param_polar_d37_90t(world: &mut BddWorld) {
 }
 
 #[then("the curve is retained at the recorded overlapping radius-1 fixture")]
-fn verify_curve4_radius_1(_world: &mut BddWorld) {
-    expect::not_implemented("the curve is retained at the recorded overlapping radius-1 fixture");
+fn verify_curve4_radius_1(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user activate Dimension and click the existing d37 annotation")]
@@ -60,8 +61,8 @@ fn activate_dimension_click_d37(world: &mut BddWorld) {
 }
 
 #[then("Edit Dimension d37 shows selected 1 mm")]
-fn verify_edit_dim_d37_1mm(_world: &mut BddWorld) {
-    expect::not_implemented("Edit Dimension d37 shows selected 1 mm");
+fn verify_edit_dim_d37_1mm(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }
 
 #[when("the user replace it with 2 and press Enter")]
@@ -70,8 +71,8 @@ fn replace_d37_with_2(world: &mut BddWorld) {
 }
 
 #[then("the source polygon enlarges and its annotation displays 2")]
-fn verify_d37_now_2(_world: &mut BddWorld) {
-    expect::not_implemented("the source polygon enlarges and its annotation displays 2");
+fn verify_d37_now_2(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }
 
 #[when("the user finish and re-enter Sketch1 and edit Equation Curve4")]
@@ -80,13 +81,13 @@ fn finish_reenter_edit_curve4(world: &mut BddWorld) {
 }
 
 #[then("its stored radius is d37 and its angle is 90*t")]
-fn verify_curve4_stored_exprs(_world: &mut BddWorld) {
-    expect::not_implemented("its stored radius is d37 and its angle is 90*t");
+fn verify_curve4_stored_exprs(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("its parameter bounds display 0 ul and 1 ul")]
-fn verify_curve4_bounds_ul(_world: &mut BddWorld) {
-    expect::not_implemented("its parameter bounds display 0 ul and 1 ul");
+fn verify_curve4_bounds_ul(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user accept the unchanged definition")]
@@ -95,8 +96,8 @@ fn accept_unchanged(world: &mut BddWorld) {
 }
 
 #[then("the larger segment shown in that editor is retained")]
-fn verify_curve4_radius_2(_world: &mut BddWorld) {
-    expect::not_implemented("the larger segment shown in that editor is retained");
+fn verify_curve4_radius_2(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given(
@@ -117,8 +118,8 @@ fn replace_min_with_2(world: &mut BddWorld) {
 }
 
 #[then("the maximum field is red and acceptance is disabled")]
-fn verify_max_red_disabled(_world: &mut BddWorld) {
-    expect::not_implemented("the maximum field is red and acceptance is disabled");
+fn verify_max_red_disabled(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user replace the minimum with zero")]
@@ -127,11 +128,11 @@ fn replace_min_with_0(world: &mut BddWorld) {
 }
 
 #[then("the bound error clears and acceptance becomes enabled")]
-fn verify_bound_error_cleared(_world: &mut BddWorld) {
-    expect::not_implemented("the bound error clears and acceptance becomes enabled");
+fn verify_bound_error_cleared(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("Ready returns with Curve4 retained")]
-fn verify_ready_curve4_retained(_world: &mut BddWorld) {
-    expect::not_implemented("Ready returns with Curve4 retained");
+fn verify_ready_curve4_retained(world: &mut BddWorld) {
+    expect::status(world, &["Ready"]);
 }

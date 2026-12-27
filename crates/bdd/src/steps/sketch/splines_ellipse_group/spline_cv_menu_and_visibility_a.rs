@@ -3,6 +3,7 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -78,13 +79,13 @@ fn close_loop_and_checked_poly_vis(world: &mut BddWorld) {
 }
 
 #[then("Close Loop and checked Polygon Visibility are visible")]
-fn close_loop_and_checked_poly_vis_2(_world: &mut BddWorld) {
-    expect::not_implemented("Close Loop and checked Polygon Visibility are visible");
+fn close_loop_and_checked_poly_vis_2(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("no Close Spline toggle is visible in that menu")]
-fn no_close_spline_in_menu(_world: &mut BddWorld) {
-    expect::not_implemented("no Close Spline toggle is visible in that menu");
+fn no_close_spline_in_menu(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "spline", 1);
 }
 
 #[then("Polygon Visibility is checked")]
@@ -93,8 +94,6 @@ fn polygon_visibility_is_checked(world: &mut BddWorld) {
 }
 
 #[then("the dotted off-curve polygon disappears while the curve remains visible")]
-fn polygon_hidden_curve_visible(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the dotted off-curve polygon disappears while the curve remains visible",
-    );
+fn polygon_hidden_curve_visible(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }

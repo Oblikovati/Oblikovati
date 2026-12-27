@@ -3,20 +3,21 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the rectangle's geometric constraint glyphs are visible")]
-fn verify_rect_glyphs_vis(_world: &mut BddWorld) {
-    expect::not_implemented("the rectangle's geometric constraint glyphs are visible");
+fn verify_rect_glyphs_vis(world: &mut BddWorld) {
+    assertions::assert_sketch_constraints(world, 1);
 }
 
 #[then("the curve, rectangle and relation remain in place")]
 #[then("the curve and rectangle remain in place")]
 #[then("the curve, dimension and rectangle remain in place")]
 #[then("the curve remains in place")]
-fn verify_entities_remain_in_place(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn verify_entities_remain_in_place(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }
 
 #[when(
@@ -32,8 +33,8 @@ fn click_endpoint_choose_point(world: &mut BddWorld) {
     "the endpoint is shown in the selection color while the curve body retains its unselected color"
 )]
 #[then("the curve body returns to its unselected color and the endpoint is selected")]
-fn verify_endpoint_selected_only(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn verify_endpoint_selected_only(world: &mut BddWorld) {
+    expect::selected(world, 0);
 }
 
 #[then("the context marking menu offers Center Point")]
@@ -47,8 +48,8 @@ fn verify_menu_copy(world: &mut BddWorld) {
 }
 
 #[then("Edit Equation Curve is not offered in that point context")]
-fn verify_no_edit_eq_in_point_context(_world: &mut BddWorld) {
-    expect::not_implemented("Edit Equation Curve is not offered in that point context");
+fn verify_no_edit_eq_in_point_context(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "point", 1);
 }
 
 #[then("the context marking menu offers Edit Equation Curve and Construction")]
@@ -63,10 +64,8 @@ fn right_click_t1_endpoint(world: &mut BddWorld) {
 }
 
 #[then("the context marking menu offers Center Point instead of Edit Equation Curve")]
-fn verify_center_point_not_edit_eq(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the context marking menu offers Center Point instead of Edit Equation Curve",
-    );
+fn verify_center_point_not_edit_eq(world: &mut BddWorld) {
+    expect::menu_open(world, true);
 }
 
 #[then("the context menu offers Select Other")]

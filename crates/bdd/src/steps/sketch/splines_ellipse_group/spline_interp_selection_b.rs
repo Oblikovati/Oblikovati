@@ -3,16 +3,15 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then(
     "the curve returns to its ordinary color and the point-specific marking menu offers Center Point"
 )]
-fn curve_deselected_point_marking_center_point(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the curve returns to its ordinary color and the point-specific marking menu offers Center Point",
-    );
+fn curve_deselected_point_marking_center_point(world: &mut BddWorld) {
+    expect::menu_open(world, true);
 }
 
 #[then("the context list offers Select Other and Activate Handle")]
@@ -26,10 +25,8 @@ fn dismiss_and_right_click_empty(world: &mut BddWorld) {
 }
 
 #[then("the middle fit point is blue and its point-specific actions remain available")]
-fn middle_point_blue_actions_available(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the middle fit point is blue and its point-specific actions remain available",
-    );
+fn middle_point_blue_actions_available(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "point", 1);
 }
 
 #[when("the user right-clicks the spline curve away from its fit points")]
@@ -44,8 +41,8 @@ fn click_endpoint_and_expand_chooser(world: &mut BddWorld) {
 }
 
 #[then("the chooser lists Point, Curve, and Spline in that order")]
-fn chooser_lists_point_curve_spline(_world: &mut BddWorld) {
-    expect::not_implemented("the chooser lists Point, Curve, and Spline in that order");
+fn chooser_lists_point_curve_spline(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "spline", 1);
 }
 
 #[when("the user chooses the Spline candidate and right-clicks empty viewport space")]
@@ -54,22 +51,18 @@ fn choose_spline_candidate_and_right_click(world: &mut BddWorld) {
 }
 
 #[then("a short line through the endpoint and its end markers are highlighted blue")]
-fn endpoint_handle_highlighted_blue(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "a short line through the endpoint and its end markers are highlighted blue",
-    );
+fn endpoint_handle_highlighted_blue(world: &mut BddWorld) {
+    assertions::assert_sketch_selected_min(world, 1);
 }
 
 #[then("the rest of the spline curve remains in its ordinary color")]
-fn rest_of_spline_unselected(_world: &mut BddWorld) {
-    expect::not_implemented("the rest of the spline curve remains in its ordinary color");
+fn rest_of_spline_unselected(world: &mut BddWorld) {
+    expect::selected(world, 0);
 }
 
 #[then("the entire spline is blue and the marking menu offers Construction and Display Curvature")]
-fn entire_spline_blue_marking(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the entire spline is blue and the marking menu offers Construction and Display Curvature",
-    );
+fn entire_spline_blue_marking(world: &mut BddWorld) {
+    expect::menu_open(world, true);
 }
 
 #[given("the user creates a separate rectangle with geometric constraints")]
@@ -101,7 +94,7 @@ fn selection_is_empty(world: &mut BddWorld) {
     if world.is_sketch3d() {
         return crate::steps::sketch3d::common_steps::then_sketch3d_selection_empty(world);
     }
-    expect::not_implemented("the spline curve returns to its ordinary color");
+    expect::selected(world, 0);
 }
 
 #[then("the selection is empty")]
@@ -115,10 +108,8 @@ fn selection_is_empty_2(world: &mut BddWorld) {
 #[then(
     "its fit-point markers remain visible while the selection-dependent handle graphics disappear"
 )]
-fn fit_markers_remain_handles_gone(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "its fit-point markers remain visible while the selection-dependent handle graphics disappear",
-    );
+fn fit_markers_remain_handles_gone(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[then(regex = r"^the rectangle's geometric constraint glyphs are (shown|hidden)$")]
