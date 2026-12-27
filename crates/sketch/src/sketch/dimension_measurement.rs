@@ -102,23 +102,30 @@ fn linear_measurement(
     match relation {
         Distance { measure, .. } => super::residual::distance(variables, *measure),
         CornerSetback { .. } => super::corner_setback::measure(variables),
-        OffsetSplineDistance { signed: true, .. } => Ok(variables[0].clone()),
+        OffsetSplineDistance { signed: true, .. }
+        | Radius { .. }
+        | EllipseRadius { .. }
+        | EllipseMinorRadius { .. } => Ok(variables[0].clone()),
         OffsetSplineDistance { .. } => Ok(variables[0].abs()?),
         CircleOffset { inward, .. } => circle_offset_measure(variables, *inward),
-        Radius { .. } | EllipseRadius { .. } | EllipseMinorRadius { .. } => {
-            Ok(variables[0].clone())
-        }
         Diameter { .. } => Ok(variables[0].scaled(2.0)?),
         Offset {
             linear_diameter, ..
-        } => diameter_value(
-            super::line_residual::signed_offset(variables, 2, 0)?.abs()?,
-            *linear_diameter,
-        ),
+        } => offset_measure(variables, *linear_diameter),
         _ => Err(ResidualError::Domain(format!(
             "measurement relation {relation:?}: expected a dimensional relation"
         ))),
     }
+}
+
+fn offset_measure(
+    variables: &[DualNumber],
+    linear_diameter: bool,
+) -> Result<DualNumber, ResidualError> {
+    diameter_value(
+        super::line_residual::signed_offset(variables, 2, 0)?.abs()?,
+        linear_diameter,
+    )
 }
 
 fn circle_offset_measure(

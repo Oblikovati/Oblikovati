@@ -41,10 +41,9 @@ impl Sketch2D {
                 line,
                 end,
                 position,
-            } => {
-                self.replace_line_endpoint(line, end, position, reserve)?;
-                Ok(())
-            }
+            } => self
+                .replace_line_endpoint(line, end, position, reserve)
+                .map(|_| ()),
             SketchExtendEdit::ExtendArc {
                 arc,
                 replace_start,

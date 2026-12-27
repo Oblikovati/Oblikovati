@@ -37,8 +37,8 @@ pub(super) fn operand_angle(
             Ok(variables[0].shifted(shift)?)
         }
         AxisLayout::Line => {
-            let dir = super::residual::point(variables, 2)?
-                .minus(&super::residual::point(variables, 0)?)?;
+            let p0 = super::residual::point(variables, 0)?;
+            let dir = super::residual::point(variables, 2)?.minus(&p0)?;
             let unit = super::line_residual::unit_direction(&dir)?;
             Ok(unit.components()[1].atan2(&unit.components()[0])?)
         }

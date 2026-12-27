@@ -38,18 +38,18 @@ impl SketchGeometricConstraintCreation {
         geometry: &Sketch2D,
     ) -> Result<PlanarConstraint, SketchError> {
         // These temporary records validate ownership only; append selects and retains the real seed branch.
-        Ok(match self {
-            Self::Relation(relation) => relation.clone(),
-            Self::Ground { entity } => capture_entity_ground(geometry, *entity)?,
-            Self::Fix { point } => capture_fix_point(geometry, *point)?,
-            Self::FixCircle { circle } => capture_fix_circle(geometry, *circle)?,
+        Ok(match *self {
+            Self::Relation(ref relation) => relation.clone(),
+            Self::Ground { entity } => capture_entity_ground(geometry, entity)?,
+            Self::Fix { point } => capture_fix_point(geometry, point)?,
+            Self::FixCircle { circle } => capture_fix_circle(geometry, circle)?,
             Self::LineTangent { line, curve } => PlanarConstraint::LineTangent {
-                line: *line,
-                curve: *curve,
+                line,
+                curve,
                 side: LineContactSide::Left,
             },
             Self::CircularTangent { curves } => PlanarConstraint::CircularTangent {
-                curves: *curves,
+                curves,
                 contact: CircleContact::External,
             },
         })

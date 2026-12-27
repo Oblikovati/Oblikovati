@@ -100,10 +100,8 @@ fn resolve_analyzed_units(
     parameters: &ParameterCollection<u64>,
 ) -> EquationExprStatus {
     let units = parameters.units();
-    let (len, ang) = (
-        units.preferred_name(Dimension::Length),
-        units.preferred_name(Dimension::Angle),
-    );
+    let len = units.preferred_name(Dimension::Length);
+    let ang = units.preferred_name(Dimension::Angle);
     if let Some(with_units) = implicit_unit_rewrite(ast, check.powers, expected, len, ang) {
         return EquationExprStatus::Valid {
             depends_on_var: check.depends_on_var,
@@ -111,18 +109,22 @@ fn resolve_analyzed_units(
         };
     }
     if check.powers != expected.powers() {
-        return EquationExprStatus::UnitError {
-            field: field.to_owned(),
-            expected,
-            message: format!(
-                "{field} contains unit errors. Expected units are {}.",
-                expected.label()
-            ),
-        };
+        return unit_error_status(field, expected);
     }
     EquationExprStatus::Valid {
         depends_on_var: check.depends_on_var,
         with_units: format_node(ast),
+    }
+}
+
+fn unit_error_status(field: &str, expected: ExpectedEquationUnit) -> EquationExprStatus {
+    EquationExprStatus::UnitError {
+        field: field.to_owned(),
+        expected,
+        message: format!(
+            "{field} contains unit errors. Expected units are {}.",
+            expected.label()
+        ),
     }
 }
 
@@ -416,17 +418,24 @@ fn eval_var(
     if !var.name.is_empty() && name.eq_ignore_ascii_case(var.name) {
         return Ok(var_value);
     }
-    if name.eq_ignore_ascii_case("pi") {
-        return Ok(std::f64::consts::PI);
-    }
-    if name.eq_ignore_ascii_case("e") {
-        return Ok(std::f64::consts::E);
+    if let Some(constant) = builtin_constant(name) {
+        return Ok(constant);
     }
     parameters
         .find(name)
         .and_then(|id| parameters.model_value(id).ok())
         .map(|qty| parameters.units().to_preferred(qty))
         .ok_or_else(|| format!("unknown identifier {name:?}"))
+}
+
+fn builtin_constant(name: &str) -> Option<f64> {
+    if name.eq_ignore_ascii_case("pi") {
+        Some(std::f64::consts::PI)
+    } else if name.eq_ignore_ascii_case("e") {
+        Some(std::f64::consts::E)
+    } else {
+        None
+    }
 }
 
 fn eval_binary(op: char, l: f64, r: f64) -> Result<f64, String> {
