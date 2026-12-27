@@ -3,7 +3,10 @@
 
 use super::common;
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
+use crate::steps::sketch::{
+    assertions, measure_tool,
+    pick::{self, Target},
+};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -23,7 +26,7 @@ fn open_long_line_right_fixture(world: &mut BddWorld) {
 
 #[given("a fixed point marks the line interior 2.623 mm from its left endpoint")]
 fn verify_fixed_point_marks_line_interior(world: &mut BddWorld) {
-    common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
+    common::ensure_active_sketch(world);
 }
 
 #[given("the circle has radius 2.553 mm and center X 14.568 Y -4.085 Z 0.000 mm")]
@@ -112,6 +115,18 @@ fn invoke_split_and_select_semicircle_midpoint(world: &mut BddWorld) {
 #[when("the user presses Escape and measures the upper-left curved edge")]
 fn escape_and_measure_upper_left_arc(world: &mut BddWorld) {
     common::tap_key_step(world, "Escape");
+    pick::look_at_sketch(world);
+    let arc = common::active_sketch_entities(world)
+        .into_iter()
+        .find(|e| e.kind == "arc")
+        .expect("expected an arc in the active sketch");
+    let pts = common::entity_points_cm(&arc);
+    let center = pts[0];
+    let pt = [
+        center[0] - arc.radius * std::f64::consts::FRAC_1_SQRT_2,
+        center[1] + arc.radius * std::f64::consts::FRAC_1_SQRT_2,
+    ];
+    measure_tool::select(world, &[Target::At(pt)]);
 }
 
 #[when("the user invokes Split and targets its right endpoint")]
@@ -142,7 +157,7 @@ fn split_checked_and_cancel_available(world: &mut BddWorld) {
 
 #[then("Split continues to request a curve and no error dialog appears")]
 fn split_continues_without_error(world: &mut BddWorld) {
-    expect::dialog_open(world, false);
+    expect::no_dialog_except(world, &["Split"]);
 }
 
 #[then("their lengths are 2.623 mm and 3.344 mm")]

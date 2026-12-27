@@ -3,7 +3,10 @@
 
 use super::common;
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
+use crate::steps::sketch::{
+    assertions, measure_tool,
+    pick::{self, Target},
+};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -16,14 +19,14 @@ fn open_named_extend_fixture(world: &mut BddWorld, folder: String, name: String)
 
 #[given("the horizontal line measures 8.511 mm before extension")]
 fn horizontal_line_measures_8_511(world: &mut BddWorld) {
-    common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
+    common::ensure_active_sketch(world);
 }
 
 #[given(
     "the fixture contains an isolated 206.514 mm line and a diagonal crossing its continuation"
 )]
 fn fixture_has_diagonal_and_line(world: &mut BddWorld) {
-    common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
+    common::ensure_active_sketch(world);
 }
 
 #[when("Extend is invoked and the horizontal segment is selected near its right endpoint")]
@@ -31,6 +34,9 @@ fn fixture_has_diagonal_and_line(world: &mut BddWorld) {
 #[when("Extend is invoked and the line is extended to the nearer boundary")]
 fn invoke_extend_and_select_right_end(world: &mut BddWorld) {
     common::invoke_tool(world, "Sketch.Extend");
+    pick::look_at_sketch(world);
+    let pt = common::horizontal_line_point(world, 0.85);
+    pick::click(world, Target::At(pt));
 }
 
 #[when("Extend is invoked and the isolated line is selected near each endpoint in turn")]
@@ -51,19 +57,31 @@ fn choose_cancel_from_extend_menu(world: &mut BddWorld) {
 #[when("Measure is opened and the line is selected")]
 #[when("the line is measured")]
 fn open_measure_and_select_line(world: &mut BddWorld) {
-    common::invoke_tool(world, "Sketch.Extend");
+    common::tap_key_step(world, "Escape");
+    pick::look_at_sketch(world);
+    let pt = common::horizontal_line_point(world, 0.5);
+    measure_tool::select(world, &[Target::At(pt)]);
 }
 
 #[when(
     "Measure is closed, Extend is invoked again, and the line is selected near its new endpoint"
 )]
 fn close_measure_invoke_extend_again(world: &mut BddWorld) {
+    if !measure_tool::rows(world).is_empty() {
+        measure_tool::close(world);
+    }
     common::invoke_tool(world, "Sketch.Extend");
+    pick::look_at_sketch(world);
+    let pt = common::horizontal_line_point(world, 0.85);
+    pick::click(world, Target::At(pt));
 }
 
 #[when("Escape is pressed and the line is measured")]
 fn escape_and_measure_line(world: &mut BddWorld) {
     common::tap_key_step(world, "Escape");
+    pick::look_at_sketch(world);
+    let pt = common::horizontal_line_point(world, 0.5);
+    measure_tool::select(world, &[Target::At(pt)]);
 }
 
 #[when("Escape is pressed to commit the first extension")]
@@ -74,10 +92,16 @@ fn escape_to_commit_first_extension(world: &mut BddWorld) {
 #[when("Extend is invoked again and the line is extended to the farther boundary")]
 fn invoke_extend_again_to_farther(world: &mut BddWorld) {
     common::invoke_tool(world, "Sketch.Extend");
+    pick::look_at_sketch(world);
+    let pt = common::horizontal_line_point(world, 0.85);
+    pick::click(world, Target::At(pt));
 }
 
 #[when("Measure is closed and Undo is performed once")]
 fn close_measure_and_undo_once(world: &mut BddWorld) {
+    if !measure_tool::rows(world).is_empty() {
+        measure_tool::close(world);
+    }
     common::undo_step(world);
 }
 
@@ -95,6 +119,9 @@ fn redo_once(world: &mut BddWorld) {
 #[when("Redo is performed again and the line is measured")]
 fn redo_again_and_measure(world: &mut BddWorld) {
     common::redo_step(world);
+    pick::look_at_sketch(world);
+    let pt = common::horizontal_line_point(world, 0.5);
+    measure_tool::select(world, &[Target::At(pt)]);
 }
 
 #[when("Extend is invoked and the closed circle is selected")]
@@ -104,12 +131,17 @@ fn invoke_extend_and_select_circle(world: &mut BddWorld) {
 
 #[when("the open arc is selected near its forward endpoint")]
 fn select_open_arc_forward_end(world: &mut BddWorld) {
-    common::invoke_tool(world, "Sketch.Extend");
+    pick::look_at_sketch(world);
+    let pt = common::first_arc_point(world, 0.85);
+    pick::click(world, Target::At(pt));
 }
 
 #[when("Measure is opened and the arc is selected")]
 fn open_measure_and_select_arc(world: &mut BddWorld) {
-    common::invoke_tool(world, "Sketch.Extend");
+    common::tap_key_step(world, "Escape");
+    pick::look_at_sketch(world);
+    let pt = common::first_arc_point(world, 0.5);
+    measure_tool::select(world, &[Target::At(pt)]);
 }
 
 #[when("Measure is closed, the extension is undone, and the arc is measured again")]
