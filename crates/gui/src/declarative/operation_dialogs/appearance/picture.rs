@@ -34,6 +34,23 @@ pub(super) fn slot(
     is_file: bool,
     kinds: &[String],
 ) {
+    let name = draw_thumbnail(pen, shown);
+    pen.ui.same_line();
+    pen.ui.plain_text(name);
+    pen.ui.same_line();
+    if pen
+        .ui
+        .sign_button("v##menu", &format!("{} Menu", pen.name), [0.; 2])
+    {
+        pen.ui.open_popup(MENU);
+    }
+    menu(pen, shown.map(|(name, _)| name.as_str()), is_file, kinds);
+}
+
+fn draw_thumbnail<'a>(
+    pen: &mut FieldPen<'_>,
+    shown: Option<&'a (String, SurfacePicture)>,
+) -> &'a str {
     let ui = pen.ui;
     let origin = ui.cursor_screen_pos();
     let name = shown.map_or(NO_IMAGE, |(name, _)| name);
@@ -43,22 +60,22 @@ pub(super) fn slot(
         cells(ui, picture, origin, THUMBNAIL);
     }
     if is_pressed && shown.is_some() {
-        let id = pen.field.id.clone();
-        pen.asked.push(FormRequest::EditTexture(id));
+        pen.asked
+            .push(FormRequest::EditTexture(pen.field.id.clone()));
     }
-    ui.same_line();
-    ui.plain_text(name);
-    ui.same_line();
-    if ui.sign_button("v##menu", &format!("{} Menu", pen.name), [0.; 2]) {
-        ui.open_popup(MENU);
-    }
-    menu(pen, shown.map(|(name, _)| name.as_str()), is_file, kinds);
+    name
 }
 
 fn menu(pen: &mut FieldPen<'_>, shown: Option<&str>, is_file: bool, kinds: &[String]) {
     let Some(_menu) = pen.ui.popup_menu(MENU) else {
         return;
     };
+    draw_menu_kinds(pen, kinds);
+    pen.ui.separator();
+    draw_menu_edit_rows(pen, shown, is_file);
+}
+
+fn draw_menu_kinds(pen: &mut FieldPen<'_>, kinds: &[String]) {
     let id = &pen.field.id;
     if pen.ui.menu_row("Image") {
         pen.asked.push(FormRequest::ChoosePicture(id.clone()));
@@ -69,7 +86,10 @@ fn menu(pen: &mut FieldPen<'_>, shown: Option<&str>, is_file: bool, kinds: &[Str
             pen.asked.push(FormRequest::Change(id.clone(), value));
         }
     }
-    pen.ui.separator();
+}
+
+fn draw_menu_edit_rows(pen: &mut FieldPen<'_>, shown: Option<&str>, is_file: bool) {
+    let id = &pen.field.id;
     let subject = shown.filter(|_| !is_file).unwrap_or("Image");
     let row = |verb: &str| pen.ui.menu_row_config(format!("{verb} {subject}"));
     if row("Edit").enabled(shown.is_some()).build() {

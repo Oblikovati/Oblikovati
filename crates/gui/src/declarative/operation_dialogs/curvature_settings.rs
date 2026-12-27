@@ -50,18 +50,26 @@ impl CurvatureSettingsUi {
             ui.open_popup(TITLE);
         }
         let staged = self.staged.get_or_insert(applied);
-        let Some(_dialog) = ui.modal_dialog(TITLE) else {
-            return;
-        };
-        let before = *staged;
-        draw_slider(ui, "Density", &mut staged.density);
-        draw_slider(ui, "Height", &mut staged.height);
-        if *staged != before {
-            actions.push(change(GuiCurvatureChange::Preview(*staged)));
+        if let Some(_dialog) = ui.modal_dialog(TITLE) {
+            draw_curvature_body(ui, staged, applied, actions);
         }
-        ui.separator();
-        draw_answers(ui, (*staged, applied), actions);
     }
+}
+
+fn draw_curvature_body(
+    ui: &Ui,
+    staged: &mut CurvatureCombLook,
+    applied: CurvatureCombLook,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let before = *staged;
+    draw_slider(ui, "Density", &mut staged.density);
+    draw_slider(ui, "Height", &mut staged.height);
+    if *staged != before {
+        actions.push(change(GuiCurvatureChange::Preview(*staged)));
+    }
+    ui.separator();
+    draw_answers(ui, (*staged, applied), actions);
 }
 
 /// The track has no number, because its ends have no unit.
@@ -82,7 +90,21 @@ fn draw_answers(
     (staged, applied): (CurvatureCombLook, CurvatureCombLook),
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let unchanged = ui.begin_disabled(staged == applied);
+    draw_accept_buttons(ui, staged, staged == applied, actions);
+    ui.same_line();
+    if ui.push_button("Cancel") {
+        ui.close_current_popup();
+        actions.push(change(GuiCurvatureChange::Cancel));
+    }
+}
+
+fn draw_accept_buttons(
+    ui: &Ui,
+    staged: CurvatureCombLook,
+    unchanged: bool,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let _disabled = ui.begin_disabled(unchanged);
     if ui.push_button("OK") {
         ui.close_current_popup();
         actions.push(change(GuiCurvatureChange::Accept(staged)));
@@ -90,12 +112,6 @@ fn draw_answers(
     ui.same_line();
     if ui.push_button("Apply") {
         actions.push(change(GuiCurvatureChange::Apply(staged)));
-    }
-    drop(unchanged);
-    ui.same_line();
-    if ui.push_button("Cancel") {
-        ui.close_current_popup();
-        actions.push(change(GuiCurvatureChange::Cancel));
     }
 }
 

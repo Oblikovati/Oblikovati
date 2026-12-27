@@ -49,19 +49,20 @@ impl CopyWindowUi {
             return;
         };
         let title = window.kind.title();
-        let size = match window.draft.names_files {
-            true => NAMES_SIZE,
-            false => STATUS_SIZE,
+        let size = if window.draft.names_files {
+            NAMES_SIZE
+        } else {
+            STATUS_SIZE
         };
         let caption = retitled(title, DOCK);
         Self::fit_dockable(ui, &caption, POSITION, size);
-        let mut asked = Vec::new();
-        let mut open = true;
-        let shell = Self::dockable_window(ui, &caption, &mut open).sized_for(&self.size, size);
-        shell.build(|| {
-            crate::accessibility::record_dialog(ui, title);
-            asked = contents(ui, window);
-        });
+        let (mut asked, mut open) = (Vec::new(), true);
+        Self::dockable_window(ui, &caption, &mut open)
+            .sized_for(&self.size, size)
+            .build(|| {
+                crate::accessibility::record_dialog(ui, title);
+                asked = contents(ui, window);
+            });
         if !open {
             asked.push(GuiCopyAction::Close);
         }
@@ -94,6 +95,19 @@ fn footer(
     if !window.refusal.is_empty() {
         ui.plain_text_wrapped(&window.refusal);
     }
+    footer_step_buttons(ui, window, draft, asked);
+    ui.same_line();
+    if button(ui, "Cancel", true) {
+        asked.push(GuiCopyAction::Close);
+    }
+}
+
+fn footer_step_buttons(
+    ui: &Ui,
+    window: &GuiCopyWindow,
+    draft: &mut GuiCopyDraft,
+    asked: &mut Vec<GuiCopyAction>,
+) {
     if window.draft.names_files {
         if button(ui, "Return to Selection", true) {
             draft.names_files = false;
@@ -104,9 +118,5 @@ fn footer(
         }
     } else if button(ui, "Next", window.can_continue) {
         draft.names_files = true;
-    }
-    ui.same_line();
-    if button(ui, "Cancel", true) {
-        asked.push(GuiCopyAction::Close);
     }
 }

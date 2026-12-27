@@ -55,13 +55,14 @@ impl TemplateChooser {
         if !self.view.is_icon_view() {
             return 0.;
         }
-        let gap = ui.clone_style().item_spacing[0];
-        let groups = self.tile_groups();
-        let widest = groups
+        let style = ui.clone_style();
+        let gap = style.item_spacing[0];
+        let widest = self
+            .tile_groups()
             .iter()
             .map(|kinds| self.group_width(ui, icons, &self.catalog(state, kinds), gap))
             .fold(0., f32::max);
-        widest + ui.clone_style().indent_spacing + gap
+        widest + style.indent_spacing + gap
     }
     fn tile_groups(&self) -> Vec<Vec<GuiTemplateKind>> {
         if self.ungrouped {
@@ -114,10 +115,12 @@ impl TemplateChooser {
         } else {
             IconSize::Small
         };
-        let mut icon = icons.logical[style.index()];
-        if self.view == TemplateView::ExtraLargeIcons {
-            icon = icon.map(|edge| edge * 1.4);
-        }
+        let scale = if self.view == TemplateView::ExtraLargeIcons {
+            1.4
+        } else {
+            1.
+        };
+        let icon = icons.logical[style.index()].map(|edge| edge * scale);
         crate::widget_abi::IconButtonPresentation {
             texture: icons.key(document_glyph(kind), style),
             size: [width, self.view.tile_size(icons.layout_factor())[1]],
