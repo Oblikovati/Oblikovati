@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use super::{WorkPlaneFeatureRecipe, WorkPlaneProgramRecipe, WorkPlaneProgramRecipeError};
+use super::{PartFeatureProgramRecipe, PartFeatureProgramRecipeError, WorkPlaneFeatureRecipe};
 
 pub(super) const MAX_PROGRAM_VERSION: u32 = 100;
 
@@ -12,10 +12,10 @@ pub(super) fn program_recipe_version(features: &[WorkPlaneFeatureRecipe]) -> u32
     definitions.max(metadata_program_version(features))
 }
 pub(super) fn validate_program_version(
-    recipe: &WorkPlaneProgramRecipe,
-) -> Result<(), WorkPlaneProgramRecipeError> {
+    recipe: &PartFeatureProgramRecipe,
+) -> Result<(), PartFeatureProgramRecipeError> {
     if !matches!(recipe.version, 1..=MAX_PROGRAM_VERSION) {
-        return Err(WorkPlaneProgramRecipeError::Version(recipe.version));
+        return Err(PartFeatureProgramRecipeError::Version(recipe.version));
     }
     validate_definition_versions(recipe)?;
     validate_visibility_version(recipe)?;
@@ -25,17 +25,19 @@ pub(super) fn validate_program_version(
     if recipe.version == 1
         && let Some(feature) = recipe.features.iter().find(|feature| feature.construction)
     {
-        return Err(WorkPlaneProgramRecipeError::LegacyConstruction(feature.id));
+        return Err(PartFeatureProgramRecipeError::LegacyConstruction(
+            feature.id,
+        ));
     }
     Ok(())
 }
 fn validate_definition_versions(
-    recipe: &WorkPlaneProgramRecipe,
-) -> Result<(), WorkPlaneProgramRecipeError> {
+    recipe: &PartFeatureProgramRecipe,
+) -> Result<(), PartFeatureProgramRecipeError> {
     for feature in &recipe.features {
         let minimum = feature.definition.definition.minimum_program_version();
         if recipe.version < minimum {
-            return Err(WorkPlaneProgramRecipeError::LegacyDefinition {
+            return Err(PartFeatureProgramRecipeError::LegacyDefinition {
                 feature: feature.id,
                 minimum,
             });
@@ -64,15 +66,15 @@ fn metadata_program_version(features: &[WorkPlaneFeatureRecipe]) -> u32 {
     1
 }
 fn validate_orientation_version(
-    recipe: &WorkPlaneProgramRecipe,
-) -> Result<(), WorkPlaneProgramRecipeError> {
+    recipe: &PartFeatureProgramRecipe,
+) -> Result<(), PartFeatureProgramRecipeError> {
     if recipe.version < 8
         && let Some(feature) = recipe
             .features
             .iter()
             .find(|feature| feature.normal_flipped)
     {
-        return Err(WorkPlaneProgramRecipeError::LegacyDefinition {
+        return Err(PartFeatureProgramRecipeError::LegacyDefinition {
             feature: feature.id,
             minimum: 8,
         });
@@ -80,26 +82,26 @@ fn validate_orientation_version(
     Ok(())
 }
 fn validate_visibility_version(
-    recipe: &WorkPlaneProgramRecipe,
-) -> Result<(), WorkPlaneProgramRecipeError> {
+    recipe: &PartFeatureProgramRecipe,
+) -> Result<(), PartFeatureProgramRecipeError> {
     if recipe.version < 5
         && let Some(feature) = recipe.features.iter().find(|feature| !feature.visible)
     {
-        return Err(WorkPlaneProgramRecipeError::LegacyVisibility(feature.id));
+        return Err(PartFeatureProgramRecipeError::LegacyVisibility(feature.id));
     }
     Ok(())
 }
 
 fn validate_ownership_version(
-    recipe: &WorkPlaneProgramRecipe,
-) -> Result<(), WorkPlaneProgramRecipeError> {
+    recipe: &PartFeatureProgramRecipe,
+) -> Result<(), PartFeatureProgramRecipeError> {
     if recipe.version < 7
         && let Some(feature) = recipe
             .features
             .iter()
             .find(|feature| !feature.owned_scalars.is_empty())
     {
-        return Err(WorkPlaneProgramRecipeError::LegacyDefinition {
+        return Err(PartFeatureProgramRecipeError::LegacyDefinition {
             feature: feature.id,
             minimum: 7,
         });
@@ -108,15 +110,15 @@ fn validate_ownership_version(
 }
 
 fn validate_display_version(
-    recipe: &WorkPlaneProgramRecipe,
-) -> Result<(), WorkPlaneProgramRecipeError> {
+    recipe: &PartFeatureProgramRecipe,
+) -> Result<(), PartFeatureProgramRecipeError> {
     if recipe.version < 9
         && let Some(feature) = recipe
             .features
             .iter()
             .find(|feature| !feature.plane_display.is_default())
     {
-        return Err(WorkPlaneProgramRecipeError::LegacyDefinition {
+        return Err(PartFeatureProgramRecipeError::LegacyDefinition {
             feature: feature.id,
             minimum: 9,
         });

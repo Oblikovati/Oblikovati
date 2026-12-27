@@ -250,14 +250,14 @@ fn handle_work_feature_delete(
         ));
     }
     let id = resolve_user_datum_ref(doc, &args.ref_)?;
-    let removed = delete_datum_with_policy(doc, id, &args.ref_, args.retain_dependents)?;
+    let removed = delete_feature_with_policy(doc, id, &args.ref_, args.retain_dependents)?;
     let _ = eval.evaluate(doc)?;
     encode_json(&DeleteWorkFeatureResult {
         deleted: Some(removed),
     })
 }
 
-fn delete_datum_with_policy(
+fn delete_feature_with_policy(
     doc: &mut PartDocument,
     root: FeatureId,
     root_ref: &str,

@@ -9,7 +9,7 @@ use std::fmt::{Display, Formatter};
 
 /// A rejected collection cannot replace live feature state.
 #[derive(Clone, Debug, PartialEq)]
-pub enum WorkPlaneProgramRecipeError {
+pub enum PartFeatureProgramRecipeError {
     Version(u32),
     LegacyConstruction(FeatureId),
     LegacyVisibility(FeatureId),
@@ -20,7 +20,7 @@ pub enum WorkPlaneProgramRecipeError {
     Reads(FeatureReplayError),
 }
 
-impl Display for WorkPlaneProgramRecipeError {
+impl Display for PartFeatureProgramRecipeError {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::LegacyDefinition { feature, minimum } => write!(
@@ -42,7 +42,7 @@ impl Display for WorkPlaneProgramRecipeError {
     }
 }
 
-impl std::error::Error for WorkPlaneProgramRecipeError {
+impl std::error::Error for PartFeatureProgramRecipeError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Version(_)

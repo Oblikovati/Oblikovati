@@ -28,7 +28,7 @@ fn construction_recipes_use_version_two_and_round_trip_stable_identity() {
     assert_eq!(recipe.version, 2);
     assert!(recipe.features[1].construction);
     let encoded = serde_json::to_string(&recipe).unwrap();
-    let decoded: WorkPlaneProgramRecipe = serde_json::from_str(&encoded).unwrap();
+    let decoded: PartFeatureProgramRecipe = serde_json::from_str(&encoded).unwrap();
     let restored = FeatureSequence::from_work_plane_recipe(&decoded).unwrap();
     assert!(sequence.same_work_plane_recipe(&restored));
     assert_eq!(restored.work_plane_recipe().unwrap(), recipe);
@@ -39,7 +39,7 @@ fn ordinary_version_one_recipes_keep_their_bytes_and_omit_the_new_flag() {
     let mut sequence = authored_program();
     let original = serde_json::to_string(&sequence.work_plane_recipe().unwrap()).unwrap();
     assert!(!original.contains("\"construction\""));
-    let decoded: WorkPlaneProgramRecipe = serde_json::from_str(&original).unwrap();
+    let decoded: PartFeatureProgramRecipe = serde_json::from_str(&original).unwrap();
     assert_eq!(decoded.version, 1);
     assert!(decoded.features.iter().all(|feature| !feature.construction));
     sequence
@@ -61,7 +61,7 @@ fn construction_true_in_a_legacy_recipe_is_a_named_decline() {
     let error = FeatureSequence::from_work_plane_recipe(&recipe).unwrap_err();
     assert_eq!(
         error,
-        WorkPlaneProgramRecipeError::LegacyConstruction(FeatureId(1))
+        PartFeatureProgramRecipeError::LegacyConstruction(FeatureId(1))
     );
     let message = error.to_string();
     assert!(message.contains("work plane 1"));

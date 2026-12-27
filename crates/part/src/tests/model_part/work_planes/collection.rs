@@ -117,14 +117,14 @@ fn duplicate_and_forward_ids_cannot_restore_over_a_valid_recipe() {
     let mut duplicate = sequence.work_plane_recipe().unwrap();
     duplicate.features[1].id = FeatureId(1);
     let error = FeatureSequence::from_work_plane_recipe(&duplicate).unwrap_err();
-    assert!(matches!(error, WorkPlaneProgramRecipeError::Sequence(_)));
+    assert!(matches!(error, PartFeatureProgramRecipeError::Sequence(_)));
     assert!(error.source().is_some());
     assert!(error.to_string().contains("expected an unused ID"));
     let mut forward = sequence.work_plane_recipe().unwrap();
     forward.features.swap(0, 1);
     assert!(matches!(
         FeatureSequence::from_work_plane_recipe(&forward),
-        Err(WorkPlaneProgramRecipeError::Sequence(_))
+        Err(PartFeatureProgramRecipeError::Sequence(_))
     ));
     assert!(sequence.same_work_plane_recipe(&restored(&sequence)));
 }
@@ -135,7 +135,7 @@ fn versions_and_invalid_definitions_are_named_restore_failures() {
     for version in [0, 101] {
         recipe.version = version;
         let error = FeatureSequence::from_work_plane_recipe(&recipe).unwrap_err();
-        assert_eq!(error, WorkPlaneProgramRecipeError::Version(version));
+        assert_eq!(error, PartFeatureProgramRecipeError::Version(version));
         assert_eq!(
             error.to_string(),
             format!("work plane program version {version}: expected 1 through 100")
@@ -145,7 +145,7 @@ fn versions_and_invalid_definitions_are_named_restore_failures() {
     recipe.version = 1;
     recipe.features[0].definition.version = 2;
     let error = FeatureSequence::from_work_plane_recipe(&recipe).unwrap_err();
-    assert!(matches!(error, WorkPlaneProgramRecipeError::Plane(_)));
+    assert!(matches!(error, PartFeatureProgramRecipeError::Plane(_)));
     assert!(error.source().is_some());
     assert!(error.to_string().contains("recipe version 2: expected 1"));
 }
@@ -170,12 +170,12 @@ fn missing_declared_reads_are_refused_on_restore_and_export() {
     let mut recipe = authored_program().work_plane_recipe().unwrap();
     recipe.features[0].definition_reads = FeatureReadFootprint::default();
     let error = FeatureSequence::from_work_plane_recipe(&recipe).unwrap_err();
-    assert!(matches!(error, WorkPlaneProgramRecipeError::Reads(_)));
+    assert!(matches!(error, PartFeatureProgramRecipeError::Reads(_)));
     assert!(error.to_string().contains("missing reads [Parameter(1)]"));
     assert!(error.source().is_some());
     assert!(matches!(
         undeclared_program().work_plane_recipe(),
-        Err(WorkPlaneProgramRecipeError::Reads(_))
+        Err(PartFeatureProgramRecipeError::Reads(_))
     ));
 }
 
@@ -192,11 +192,11 @@ fn invalid_constant_definitions_cannot_be_exported() {
     );
     assert!(matches!(
         sequence.work_plane_recipe(),
-        Err(WorkPlaneProgramRecipeError::Plane(_))
+        Err(PartFeatureProgramRecipeError::Plane(_))
     ));
 }
 
-fn invalid_category(category: &str) -> WorkPlaneProgramRecipeError {
+fn invalid_category(category: &str) -> PartFeatureProgramRecipeError {
     let mut recipe = authored_program().work_plane_recipe().unwrap();
     recipe.features[2].condition.as_mut().unwrap().category = category.into();
     FeatureSequence::from_work_plane_recipe(&recipe).unwrap_err()
@@ -207,7 +207,7 @@ fn condition_categories_are_canonical_and_numeric() {
     let error = invalid_category("mm");
     assert!(matches!(
         error,
-        WorkPlaneProgramRecipeError::Condition(FeatureSuppressionError::Category { .. })
+        PartFeatureProgramRecipeError::Condition(FeatureSuppressionError::Category { .. })
     ));
     assert!(
         error
@@ -222,7 +222,7 @@ fn known_nonnumeric_condition_categories_cannot_restore() {
     let error = invalid_category("boolean");
     assert!(matches!(
         error,
-        WorkPlaneProgramRecipeError::Condition(FeatureSuppressionError::Threshold { .. })
+        PartFeatureProgramRecipeError::Condition(FeatureSuppressionError::Threshold { .. })
     ));
     assert!(
         error
@@ -237,7 +237,7 @@ fn malformed_numeric_conditions_are_refused() {
     recipe.features[2].condition.as_mut().unwrap().threshold = f64::NAN;
     assert!(matches!(
         FeatureSequence::from_work_plane_recipe(&recipe),
-        Err(WorkPlaneProgramRecipeError::Condition(
+        Err(PartFeatureProgramRecipeError::Condition(
             FeatureSuppressionError::Threshold { .. }
         ))
     ));
@@ -259,7 +259,7 @@ fn all_recipe_levels_refuse_unknown_fields() {
             .unwrap()
             .insert("extra".into(), true.into());
         assert!(
-            serde_json::from_value::<WorkPlaneProgramRecipe>(json).is_err(),
+            serde_json::from_value::<PartFeatureProgramRecipe>(json).is_err(),
             "pointer={pointer}"
         );
     }
@@ -270,10 +270,10 @@ fn unknown_comparisons_and_read_keys_are_refused() {
     let recipe = authored_program().work_plane_recipe().unwrap();
     let mut json = serde_json::to_value(&recipe).unwrap();
     json["features"][2]["condition"]["comparison"] = "Unsupported".into();
-    assert!(serde_json::from_value::<WorkPlaneProgramRecipe>(json).is_err());
+    assert!(serde_json::from_value::<PartFeatureProgramRecipe>(json).is_err());
     let mut json = serde_json::to_value(&recipe).unwrap();
     json["features"][0]["definition_reads"]["keys"] = serde_json::json!([{"Unsupported": 1}]);
-    assert!(serde_json::from_value::<WorkPlaneProgramRecipe>(json).is_err());
+    assert!(serde_json::from_value::<PartFeatureProgramRecipe>(json).is_err());
 }
 
 #[test]

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-use crate::feature::work_plane::{WorkPlaneDefinition, WorkPlaneProgramRecipe};
+use crate::feature::work_plane::{PartFeatureProgramRecipe, WorkPlaneDefinition};
 use crate::feature::{AuthoredFeature, FeatureSequence};
 use crate::identity::{DocumentGuid, SemanticReferenceName};
 
@@ -82,7 +82,7 @@ fn stitch_validates_inputs_and_round_trips_v74_v64() {
         def.reads(),
     ))
     .unwrap();
-    let program: WorkPlaneProgramRecipe = seq.part_recipe().unwrap();
+    let program: PartFeatureProgramRecipe = seq.part_recipe().unwrap();
     assert_eq!(program.version, 74);
     let restored_seq = FeatureSequence::from_part_recipe(&program).unwrap();
     assert_eq!(restored_seq.features().len(), 3);
