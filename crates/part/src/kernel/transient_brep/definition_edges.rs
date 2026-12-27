@@ -64,20 +64,30 @@ fn assemble_bounded_edge(bounded: &BoundedCurve, ends: [&Vertex; 2]) -> Result<E
     builder
         .make_edge_with_curve(&mut edge, &bounded.curve, CONFUSION_TOL)
         .map_err(failed)?;
+    attach_edge_ends(&builder, &mut edge, bounded, ends)?;
+    builder
+        .range(&edge, bounded.first, bounded.last, false)
+        .map_err(failed)?;
+    Ok(edge)
+}
+
+fn attach_edge_ends(
+    builder: &BRepBuilder,
+    edge: &mut Edge,
+    bounded: &BoundedCurve,
+    ends: [&Vertex; 2],
+) -> Result<(), String> {
     let bounds = [
         (bounded.first, Orientation::Forward),
         (bounded.last, Orientation::Reversed),
     ];
     for (vertex, (param, orient)) in ends.into_iter().zip(bounds) {
-        cover_curve_end(&builder, vertex, &bounded.curve, param)?;
+        cover_curve_end(builder, vertex, &bounded.curve, param)?;
         builder
-            .add(&mut edge, &vertex.oriented(orient))
-            .map_err(failed)?;
+            .add(edge, &vertex.oriented(orient))
+            .map_err(|c| c.to_string())?;
     }
-    builder
-        .range(&edge, bounded.first, bounded.last, false)
-        .map_err(failed)?;
-    Ok(edge)
+    Ok(())
 }
 
 /// Raise the vertex tolerance to the measured gap, or refuse a gap that is not a tolerance.

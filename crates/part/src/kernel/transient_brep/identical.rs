@@ -26,7 +26,7 @@ impl TransientBrepRegistry {
             .iter()
             .map(|&h| BodySignature::compute(self.shape(h)?))
             .collect::<Result<Vec<_>, _>>()?;
-        let groups = group_signatures(&signatures, tol, match_topology, match_reflection);
+        let groups = group_signatures(&signatures, (tol, match_topology, match_reflection));
         Ok(BrepIdenticalBodiesResult {
             groups: (!groups.is_empty()).then_some(groups),
         })
@@ -43,22 +43,15 @@ fn effective_tolerance(tolerance: f64) -> f64 {
 
 fn group_signatures(
     signatures: &[BodySignature],
-    tol: f64,
-    match_topology: bool,
-    match_reflection: bool,
+    opts: (f64, bool, bool),
 ) -> Vec<Option<Vec<i64>>> {
     let mut assigned = vec![false; signatures.len()];
     let mut groups = Vec::new();
-    let opts = (tol, match_topology, match_reflection);
     for i in 0..signatures.len() {
         if !assigned[i] {
             assigned[i] = true;
-            groups.push(Some(collect_matching_group(
-                signatures,
-                &mut assigned,
-                i,
-                opts,
-            )));
+            let group = collect_matching_group(signatures, &mut assigned, i, opts);
+            groups.push(Some(group));
         }
     }
     groups

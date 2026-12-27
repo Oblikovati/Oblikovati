@@ -62,6 +62,14 @@ pub(super) fn inertia_integrals(properties: &GProps) -> Result<[[f64; 3]; 3], St
 pub(super) fn principal_integrals(
     properties: &GProps,
 ) -> Result<([f64; 3], [[f64; 3]; 3]), String> {
+    let pairs = sorted_principal_pairs(properties)?;
+    Ok((
+        std::array::from_fn(|i| pairs[i].1),
+        std::array::from_fn(|i| pairs[i].0),
+    ))
+}
+
+fn sorted_principal_pairs(properties: &GProps) -> Result<Vec<([f64; 3], f64)>, String> {
     let p = properties
         .principal_properties()
         .map_err(|c| c.to_string())?;
@@ -77,10 +85,7 @@ pub(super) fn principal_integrals(
         .zip([x, y, z])
         .collect();
     pairs.sort_by(cmp_principal_pair);
-    Ok((
-        std::array::from_fn(|i| pairs[i].1),
-        std::array::from_fn(|i| pairs[i].0),
-    ))
+    Ok(pairs)
 }
 
 fn cmp_principal_pair(a: &([f64; 3], f64), b: &([f64; 3], f64)) -> std::cmp::Ordering {
@@ -257,15 +262,20 @@ pub fn compose_body_properties(
     }
     let (mut total, mut area) = (body_as_gprops(first), first.area);
     for (i, item) in rest.iter().enumerate() {
-        total.add(&body_as_gprops(item), 1.0).map_err(|c| {
-            format!(
-                "part body {}: expected composable analytic integrals: {c}",
-                i + 1
-            )
-        })?;
+        add_body_gprops(&mut total, item, i + 1)?;
         area += item.area;
     }
     completed_integrals(&total, area).map(Some)
+}
+
+fn add_body_gprops(
+    total: &mut GProps,
+    item: &AnalyticBodyProperties,
+    index: usize,
+) -> Result<(), String> {
+    total
+        .add(&body_as_gprops(item), 1.0)
+        .map_err(|c| format!("part body {index}: expected composable analytic integrals: {c}"))
 }
 
 fn body_as_gprops(item: &AnalyticBodyProperties) -> GProps {

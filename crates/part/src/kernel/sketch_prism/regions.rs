@@ -61,30 +61,37 @@ fn line_uses(
     sketch: &crate::sketch::Sketch2D,
     curves: &[SketchRegionCurveUse],
 ) -> Result<Vec<SketchDirectedCurve>, EvaluationFailure> {
-    let index = sketch.read_index();
     curves
         .iter()
-        .map(|curve| {
-            let geometry = index
-                .entity(curve.curve)
-                .map_err(|cause| Phase::Input.sketch(Entity::SketchEntity(curve.curve.0), cause))?;
-            if !matches!(geometry, crate::sketch::OwnedSketchGeometry::Line(_)) {
-                return Err(Phase::Input.refused(
-                    Kind::Unsupported,
-                    Entity::SketchEntity(curve.curve.0),
-                    format!(
-                        "region curve {:?}: expected a line for the stored prism recipe",
-                        curve.curve
-                    ),
-                ));
-            }
-            boundary::require_boundary_line(sketch, curve.curve)?;
-            Ok(SketchDirectedCurve {
-                curve: curve.curve,
-                reversed: curve.reversed,
-            })
-        })
+        .map(|curve| line_use(sketch, *curve))
         .collect()
+}
+
+fn line_use(
+    sketch: &crate::sketch::Sketch2D,
+    curve: SketchRegionCurveUse,
+) -> Result<SketchDirectedCurve, EvaluationFailure> {
+    require_line_entity(sketch, curve.curve)?;
+    boundary::require_boundary_line(sketch, curve.curve)?;
+    Ok(SketchDirectedCurve {
+        curve: curve.curve,
+        reversed: curve.reversed,
+    })
+}
+
+fn require_line_entity(
+    sketch: &crate::sketch::Sketch2D,
+    id: SketchEntityId,
+) -> Result<(), EvaluationFailure> {
+    let geometry = sketch
+        .read_index()
+        .entity(id)
+        .map_err(|cause| Phase::Input.sketch(Entity::SketchEntity(id.0), cause))?;
+    if !matches!(geometry, crate::sketch::OwnedSketchGeometry::Line(_)) {
+        let msg = format!("region curve {id:?}: expected a line for the stored prism recipe");
+        return Err(Phase::Input.refused(Kind::Unsupported, Entity::SketchEntity(id.0), msg));
+    }
+    Ok(())
 }
 /// Resolve a current converged sketch to all bounded analytic regions.
 /// Example: `certified_sketch_regions(&document, sketch_id, resolution)?` before choosing a profile.
@@ -169,11 +176,7 @@ fn pick_region<T>(
     [origin, direction]: [[f64; 3]; 2],
     project: impl FnMut(usize, &PlanarRegion) -> T,
 ) -> Result<Option<T>, EvaluationFailure> {
-    let failed = |c| Phase::Profile.refused(Kind::InvalidInput, Entity::Body, c);
-    let min_cos = crate::kernel::SKETCH_PROJECTION_MIN_NORMAL_COSINE;
-    let Some(pt) = crate::kernel::sketch_projection(sketch.plane, origin, direction, min_cos)
-        .map_err(failed)?
-    else {
+    let Some(pt) = project_sketch_point(sketch.plane, origin, direction)? else {
         return Ok(None);
     };
     let flat = ResolvedDocumentSketch {
@@ -187,6 +190,16 @@ fn pick_region<T>(
     classify_region_list(&regions, Point3::new(pt[0], pt[1], 0.0), tol, project)
 }
 
+fn project_sketch_point(
+    plane: crate::sketch::SketchPlane,
+    origin: [f64; 3],
+    direction: [f64; 3],
+) -> Result<Option<[f64; 2]>, EvaluationFailure> {
+    let min_cos = crate::kernel::SKETCH_PROJECTION_MIN_NORMAL_COSINE;
+    crate::kernel::sketch_projection(plane, origin, direction, min_cos)
+        .map_err(|c| Phase::Profile.refused(Kind::InvalidInput, Entity::Body, c))
+}
+
 pub(super) fn classify_region_list<T>(
     regions: &super::intersecting::ResolvedRegionList,
     point: Point3,
@@ -195,12 +208,7 @@ pub(super) fn classify_region_list<T>(
 ) -> Result<Option<T>, EvaluationFailure> {
     let mut hit = None;
     for (i, region) in regions.iter_regions().into_iter().enumerate() {
-        let cls =
-            BRepClassFaceClassifier::with_face_point3d(region.face(), &point, tol, false, tol)
-                .map_err(|c| {
-                    Phase::Profile.native(Entity::Body, "classify sketch profile".into(), c)
-                })?;
-        if matches!(cls.state(), State::In | State::On) {
+        if face_contains_point(region.face(), &point, tol)? {
             if hit.is_some() {
                 return Ok(None);
             }
@@ -210,35 +218,53 @@ pub(super) fn classify_region_list<T>(
     Ok(hit)
 }
 
+fn face_contains_point(
+    face: &martensite_tkbrep::topods::Face,
+    point: &Point3,
+    tol: f64,
+) -> Result<bool, EvaluationFailure> {
+    let cls = BRepClassFaceClassifier::with_face_point3d(face, point, tol, false, tol)
+        .map_err(|c| Phase::Profile.native(Entity::Body, "classify sketch profile".into(), c))?;
+    Ok(matches!(cls.state(), State::In | State::On))
+}
+
 pub(super) fn resolve_sketch<'a>(
     document: &'a DocumentSnapshot,
     sketch_id: DocumentSketchId,
     datums: Option<&WorkGeometryEvaluation>,
 ) -> Result<ResolvedDocumentSketch<'a>, EvaluationFailure> {
-    let err = |cause: String| {
-        Phase::Input
-            .refused(Kind::InvalidInput, Entity::Body, cause)
-            .with_sketch_identity(sketch_id)
-    };
     if document
         .sketches
         .get(sketch_id)
         .is_ok_and(|s| s.is_wrapped_cylinder())
     {
-        let (sketch, verification) = document
-            .require_converged_wrapped_sketch(sketch_id)
-            .map_err(|c| err(c.to_string()))?;
-        return Ok(ResolvedDocumentSketch {
-            sketch,
-            plane: crate::sketch::SketchPlane::xy(),
-            verification,
-        });
+        return resolve_wrapped_sketch(document, sketch_id);
     }
     match datums {
         Some(d) => document.require_converged_resolved_sketch_with_datums(sketch_id, d),
         None => document.require_converged_resolved_sketch(sketch_id),
     }
-    .map_err(|c| err(c.to_string()))
+    .map_err(|c| sketch_input_err(sketch_id, c.to_string()))
+}
+
+fn resolve_wrapped_sketch<'a>(
+    document: &'a DocumentSnapshot,
+    sketch_id: DocumentSketchId,
+) -> Result<ResolvedDocumentSketch<'a>, EvaluationFailure> {
+    let (sketch, verification) = document
+        .require_converged_wrapped_sketch(sketch_id)
+        .map_err(|c| sketch_input_err(sketch_id, c.to_string()))?;
+    Ok(ResolvedDocumentSketch {
+        sketch,
+        plane: crate::sketch::SketchPlane::xy(),
+        verification,
+    })
+}
+
+fn sketch_input_err(sketch_id: DocumentSketchId, cause: String) -> EvaluationFailure {
+    Phase::Input
+        .refused(Kind::InvalidInput, Entity::Body, cause)
+        .with_sketch_identity(sketch_id)
 }
 
 pub(super) fn with_prepared_profile<T>(
@@ -250,20 +276,34 @@ pub(super) fn with_prepared_profile<T>(
     ) -> Result<T, EvaluationFailure>,
 ) -> Result<Option<T>, EvaluationFailure> {
     let sketch_id = sketch.sketch.id();
-    let policy = policy.validate().map_err(|c| {
-        Phase::Input
-            .refused(Kind::InvalidInput, Entity::Body, c)
-            .with_sketch_identity(sketch_id)
-    })?;
+    let Some((profile, res)) = prepare_profile(&sketch, policy)? else {
+        return Ok(None);
+    };
+    build(&profile, res)
+        .map(Some)
+        .map_err(|c| c.with_sketch_identity(sketch_id))
+}
+
+type PreparedProfile = (
+    martensite_tkbo::profile_extrusion::SketchProfile,
+    martensite_tkbo::profile_extrusion::Resolution,
+);
+
+fn prepare_profile(
+    sketch: &ResolvedDocumentSketch<'_>,
+    policy: crate::kernel::PrismResolutionPolicy,
+) -> Result<Option<PreparedProfile>, EvaluationFailure> {
+    let sketch_id = sketch.sketch.id();
+    let policy = policy
+        .validate()
+        .map_err(|c| sketch_input_err(sketch_id, c))?;
     let (profile, _) = input::profile(sketch.sketch.geometry(), sketch.plane)
         .map_err(|c| c.with_sketch_identity(sketch_id))?;
     if profile.curves.is_empty() {
         return Ok(None);
     }
-    let res = policy.for_sketch(&sketch)?;
-    build(&profile, res.kernel())
-        .map(Some)
-        .map_err(|c| c.with_sketch_identity(sketch_id))
+    let res = policy.for_sketch(sketch)?;
+    Ok(Some((profile, res.kernel())))
 }
 
 pub(crate) fn resolved_region_list(

@@ -15,27 +15,21 @@ use martensite_tktopalgo::brep_builder_api::{
 };
 
 pub(super) fn build_chamfer_seed_wedges(
-    history: &DocumentEditHistory,
-    document: DocumentGuid,
+    h: &DocumentEditHistory,
+    d: DocumentGuid,
     body: &NamedSolid,
-    chamfer_source: FeatureId,
-    distance: f64,
+    src: FeatureId,
+    dist: f64,
 ) -> Result<Vec<Shape>, String> {
-    let keys = body.face_reference_keys(history, document)?;
     let mut wedges = Vec::new();
-    for key in &keys {
-        if let Some(w) =
-            try_chamfer_face_wedge((history, document), body, chamfer_source, key, distance)?
-        {
+    for key in body.face_reference_keys(h, d)? {
+        if let Some(w) = try_chamfer_face_wedge((h, d), body, src, &key, dist)? {
             wedges.push(w);
         }
     }
-    if wedges.is_empty() {
-        return Err(format!(
-            "chamfer pattern source {chamfer_source:?}: expected at least one planar chamfer face"
-        ));
-    }
-    Ok(wedges)
+    (!wedges.is_empty()).then_some(wedges).ok_or_else(|| {
+        format!("chamfer pattern source {src:?}: expected at least one planar chamfer face")
+    })
 }
 
 fn try_chamfer_face_wedge(
@@ -63,68 +57,96 @@ fn wedge_from_chamfer_face(
     verts: &[[f64; 3]],
     distance: f64,
 ) -> Result<Shape, String> {
-    let frame = plane.recipe();
-    let origin = frame.origin;
-    let x_axis = frame.x_axis;
-    let y_axis = frame.y_axis;
-    let normal = plane.normal();
+    let f = plane.recipe();
+    let ((u0, u1), (v0, v1)) = chamfer_uv_bounds(f.origin, f.x_axis, f.y_axis, verts);
+    let (du, dv) = (u1 - u0, v1 - v0);
+    if du <= crate::tolerances::CONFUSION_TOL || dv <= crate::tolerances::CONFUSION_TOL {
+        return Err("chamfer pattern: degenerate chamfer face bounds".into());
+    }
+    let center = chamfer_center(
+        f.origin,
+        (f.x_axis, 0.5 * (u0 + u1)),
+        (f.y_axis, 0.5 * (v0 + v1)),
+    );
+    let axes = order_chamfer_axes(f.x_axis, du, f.y_axis, dv);
+    extrude_chamfer_wedge((center, plane.normal()), axes, distance)
+}
+
+fn chamfer_center(
+    origin: [f64; 3],
+    (x, mu): ([f64; 3], f64),
+    (y, mv): ([f64; 3], f64),
+) -> [f64; 3] {
+    add3(origin, add3(scale3(x, mu), scale3(y, mv)))
+}
+
+fn order_chamfer_axes(
+    x: [f64; 3],
+    du: f64,
+    y: [f64; 3],
+    dv: f64,
+) -> ([f64; 3], f64, [f64; 3], f64) {
+    if du >= dv {
+        (x, du, y, dv)
+    } else {
+        (y, dv, x, du)
+    }
+}
+
+fn chamfer_uv_bounds(
+    origin: [f64; 3],
+    x_axis: [f64; 3],
+    y_axis: [f64; 3],
+    verts: &[[f64; 3]],
+) -> ((f64, f64), (f64, f64)) {
     let (mut u_min, mut u_max) = (f64::INFINITY, f64::NEG_INFINITY);
     let (mut v_min, mut v_max) = (f64::INFINITY, f64::NEG_INFINITY);
     for pt in verts {
         let rel = sub3(*pt, origin);
-        let u = dot3(rel, x_axis);
-        let v = dot3(rel, y_axis);
-        u_min = u_min.min(u);
-        u_max = u_max.max(u);
-        v_min = v_min.min(v);
-        v_max = v_max.max(v);
+        let (u, v) = (dot3(rel, x_axis), dot3(rel, y_axis));
+        (u_min, u_max) = (u_min.min(u), u_max.max(u));
+        (v_min, v_max) = (v_min.min(v), v_max.max(v));
     }
-    let u_span = u_max - u_min;
-    let v_span = v_max - v_min;
-    if u_span <= crate::tolerances::CONFUSION_TOL || v_span <= crate::tolerances::CONFUSION_TOL {
-        return Err("chamfer pattern: degenerate chamfer face bounds".into());
-    }
-    let center = add3(
-        origin,
-        add3(
-            scale3(x_axis, 0.5 * (u_min + u_max)),
-            scale3(y_axis, 0.5 * (v_min + v_max)),
-        ),
-    );
-    let (long_axis, long_span, short_axis, short_span) = if u_span >= v_span {
-        (x_axis, u_span, y_axis, v_span)
-    } else {
-        (y_axis, v_span, x_axis, u_span)
-    };
-    let half_w = 0.5 * short_span;
+    ((u_min, u_max), (v_min, v_max))
+}
+
+fn extrude_chamfer_wedge(
+    (center, normal): ([f64; 3], [f64; 3]),
+    (long_ax, long_sp, short_ax, short_sp): ([f64; 3], f64, [f64; 3], f64),
+    dist: f64,
+) -> Result<Shape, String> {
     let eps = 1.0e-3_f64
-        .min(distance * 0.1)
+        .min(dist * 0.1)
         .max(crate::tolerances::COARSE_SOLVER_TOL);
-    let start_center = add3(center, scale3(long_axis, -(0.5 * long_span + eps)));
-    let q0 = add3(start_center, scale3(short_axis, -(half_w + eps)));
-    let q1 = add3(start_center, scale3(short_axis, half_w + eps));
-    let q2 = add3(start_center, scale3(normal, half_w + eps));
+    let hw = 0.5 * short_sp + eps;
+    let start = add3(center, scale3(long_ax, -(0.5 * long_sp + eps)));
+    let face = make_triangle_face([
+        add3(start, scale3(short_ax, -hw)),
+        add3(start, scale3(short_ax, hw)),
+        add3(start, scale3(normal, hw)),
+    ])?;
+    extrude_face_along(&face, long_ax, long_sp + 2.0 * eps)
+}
+
+fn extrude_face_along(face: &Shape, axis: [f64; 3], len: f64) -> Result<Shape, String> {
+    let vec = Vector3::new(axis[0] * len, axis[1] * len, axis[2] * len);
+    let mut p = BRepPrimAPIMakePrism::new(face, vec, false, true).map_err(|c| c.to_string())?;
+    Ok(p.shape().map_err(|c| c.to_string())?.clone())
+}
+
+fn make_triangle_face(pts: [[f64; 3]; 3]) -> Result<Shape, String> {
     let mut poly = BRepBuilderAPIMakePolygon::new();
-    for pt in [q0, q1, q2] {
+    for pt in pts {
         poly.add_point(Point3::new(pt[0], pt[1], pt[2]))
             .map_err(|cause| cause.to_string())?;
     }
     poly.close().map_err(|cause| cause.to_string())?;
     let wire = poly.wire().map_err(|cause| cause.to_string())?;
-    let face: Shape = BRepBuilderAPIMakeFace::from_wire(&wire, true)
+    Ok(BRepBuilderAPIMakeFace::from_wire(&wire, true)
         .map_err(|cause| cause.to_string())?
         .face()
         .map_err(|cause| cause.to_string())?
-        .into();
-    let extrude_len = long_span + 2.0 * eps;
-    let vec = Vector3::new(
-        long_axis[0] * extrude_len,
-        long_axis[1] * extrude_len,
-        long_axis[2] * extrude_len,
-    );
-    let mut prism =
-        BRepPrimAPIMakePrism::new(&face, vec, false, true).map_err(|cause| cause.to_string())?;
-    Ok(prism.shape().map_err(|cause| cause.to_string())?.clone())
+        .into())
 }
 
 pub(super) fn transform_shape_to_tool(

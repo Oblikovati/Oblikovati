@@ -60,22 +60,12 @@ impl NamedSolid {
         let (ray, dir) = segment_edge(segment)?;
         let mut hits = Vec::new();
         for key in self.subentity_reference_keys(history, document)? {
-            if ReferenceEnvelope::decode(&key)
-                .map_err(|c| c.to_string())?
-                .kind
-                != 2
-            {
-                continue;
+            if is_edge_reference(&key)? {
+                let edge = self.native_edge(history, document, &key)?;
+                hits.push(edge_distance(edge, &ray, &key, segment[0], dir)?);
             }
-            let edge = self.native_edge(history, document, &key)?;
-            hits.push(edge_distance(edge, &ray, &key, segment[0], dir)?);
         }
-        hits.sort_by(|a, b| {
-            a.reach
-                .total_cmp(&b.reach)
-                .then(a.distance.total_cmp(&b.distance))
-                .then(a.key.cmp(&b.key))
-        });
+        hits.sort_by(compare_edge_hits);
         Ok(hits)
     }
 
@@ -95,6 +85,20 @@ impl NamedSolid {
             Self::Derived(body) => body.native_edge(history, document, key),
         }
     }
+}
+
+fn is_edge_reference(key: &[u8]) -> Result<bool, String> {
+    Ok(ReferenceEnvelope::decode(key)
+        .map_err(|c| c.to_string())?
+        .kind
+        == 2)
+}
+
+fn compare_edge_hits(a: &NamedEdgeHit, b: &NamedEdgeHit) -> std::cmp::Ordering {
+    a.reach
+        .total_cmp(&b.reach)
+        .then(a.distance.total_cmp(&b.distance))
+        .then(a.key.cmp(&b.key))
 }
 
 fn ray_end(

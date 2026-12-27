@@ -92,18 +92,27 @@ impl PartKernelEvaluator<'_> {
         slots
             .into_iter()
             .zip(bodies)
-            .map(|(slot, body)| {
-                self.name_certified_prism(
-                    PrismOutputName {
-                        feature,
-                        sketch,
-                        slot,
-                    },
-                    body,
-                    res,
-                )
-            })
+            .map(|(slot, b)| self.name_prism_slot(feature, sketch, slot, b, res))
             .collect()
+    }
+
+    fn name_prism_slot(
+        &self,
+        feature: FeatureId,
+        sketch: crate::document_sketch::DocumentSketchId,
+        slot: u32,
+        body: crate::kernel::CertifiedPrismSnapshot,
+        resolution: PrismResolution,
+    ) -> Result<NamedPrismSnapshot, EvaluationFailure> {
+        self.name_certified_prism(
+            PrismOutputName {
+                feature,
+                sketch,
+                slot,
+            },
+            body,
+            resolution,
+        )
     }
 
     fn attach_verified_prism(
@@ -121,24 +130,19 @@ impl PartKernelEvaluator<'_> {
 
     fn name_certified_prism(
         &self,
-        output: PrismOutputName,
-        result: crate::kernel::CertifiedPrismSnapshot,
+        out: PrismOutputName,
+        res: crate::kernel::CertifiedPrismSnapshot,
         resolution: PrismResolution,
     ) -> Result<NamedPrismSnapshot, EvaluationFailure> {
         let mut named = self
-            .attach_verified_prism(output, result.body)
-            .map_err(|e| e.for_feature(output.feature))?;
-        self.bind_certified_subentities(
-            &mut named,
-            output,
-            &result.subentities,
-            result.subentity_shapes,
-        )?;
+            .attach_verified_prism(out, res.body)
+            .map_err(|e| e.for_feature(out.feature))?;
+        self.bind_certified_subentities(&mut named, out, &res.subentities, res.subentity_shapes)?;
         named.certification = Some(CertifiedPrismEvidence {
             resolution,
-            achieved_tolerance: result.achieved_tolerance,
-            subentities: result.subentities,
-            vertex_sources: result.vertex_sources,
+            achieved_tolerance: res.achieved_tolerance,
+            subentities: res.subentities,
+            vertex_sources: res.vertex_sources,
         });
         Ok(named)
     }

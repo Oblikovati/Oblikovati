@@ -46,16 +46,19 @@ pub(super) fn build_delete_face_candidate(
     validate_delete_face_inputs(&input.source, request.faces)?;
     let (body, sources) = input.copy_body_and_sources("delete face input")?;
     let targets = selected_face_shapes(&sources, request.faces)?;
-
-    let (shape, records) = if request.heal_remaining_faces {
-        delete_faces_with_heal(&body, &sources, &targets)?
-    } else {
-        delete_faces_to_open_shell(&body, &sources, &targets)?
+    let (shape, records) = match request.heal_remaining_faces {
+        true => delete_faces_with_heal(&body, &sources, &targets)?,
+        false => delete_faces_to_open_shell(&body, &sources, &targets)?,
     };
+    validate_deleted_shape(&shape)?;
+    let achieved = delete_face_tolerance(&body, &shape, input.resolution)?;
+    Ok(input.into_candidate(history, document, shape, records, achieved))
+}
 
-    crate::kernel::checked_shape::require_geometry(&shape, "delete face")
+fn validate_deleted_shape(shape: &Shape) -> Result<(), String> {
+    crate::kernel::checked_shape::require_geometry(shape, "delete face")
         .map_err(|cause| format!("Create DelFace feature failed: {cause}"))?;
-    let valid = BRepCheckAnalyzer::new(&shape, true, false, false)
+    let valid = BRepCheckAnalyzer::new(shape, true, false, false)
         .and_then(|analyzer| analyzer.is_valid())
         .map_err(|cause| format!("Create DelFace feature failed: BRep check error ({cause})"))?;
     if !valid {
@@ -63,18 +66,23 @@ pub(super) fn build_delete_face_candidate(
             "Create DelFace feature failed: resulting topology failed BRep validation".into(),
         );
     }
-    let achieved = if input.resolution.is_some() {
-        Some(super::tolerances::check_budget(
-            &body,
-            &shape,
-            input.resolution,
-            "delete face",
-        )?)
-    } else {
-        None
-    };
+    Ok(())
+}
 
-    Ok(input.into_candidate(history, document, shape, records, achieved))
+fn delete_face_tolerance(
+    body: &Shape,
+    shape: &Shape,
+    resolution: Option<PrismResolution>,
+) -> Result<Option<PrismAchievedTolerance>, String> {
+    if resolution.is_none() {
+        return Ok(None);
+    }
+    Ok(Some(super::tolerances::check_budget(
+        body,
+        shape,
+        resolution,
+        "delete face",
+    )?))
 }
 
 fn delete_faces_to_open_shell(
@@ -134,6 +142,16 @@ fn delete_faces_with_heal(
         );
     }
     let before_faces = collect_shapes(body, ShapeEnum::Face)?.len();
+    let (mut algo, shape) = run_defeaturing(body, targets)?;
+    let live = verify_healed_deletion(&mut algo, &shape, targets, before_faces)?;
+    let records = collect_healed_history(&mut algo, sources, &live)?;
+    Ok((shape, records))
+}
+
+fn run_defeaturing(
+    body: &Shape,
+    targets: &[Shape],
+) -> Result<(BRepAlgoAPIDefeaturing, Shape), String> {
     let mut algo = BRepAlgoAPIDefeaturing::new();
     algo.set_shape(body);
     for face in targets {
@@ -146,72 +164,113 @@ fn delete_faces_with_heal(
             "Create DelFace feature failed: unable to heal remaining faces around selection".into(),
         );
     }
-    let raw_shape = algo.shape().clone();
+    let shape = unwrap_healed_solid(algo.shape().clone())?;
+    Ok((algo, shape))
+}
+
+fn unwrap_healed_solid(raw_shape: Shape) -> Result<Shape, String> {
     if raw_shape.is_null() {
         return Err("Create DelFace feature failed: healed result shape is empty".into());
     }
     let solids = collect_shapes(&raw_shape, ShapeEnum::Solid)?;
-    let shape = if solids.len() == 1 {
+    Ok(if solids.len() == 1 {
         solids[0].clone()
     } else {
         raw_shape
-    };
-    let after_faces = collect_shapes(&shape, ShapeEnum::Face)?.len();
-    let live = collect_entity_map(&shape)?;
-    for face in targets {
-        let deleted = algo.is_deleted(face).unwrap_or(false);
-        if !deleted || live.contains(face) {
-            return Err(
-                "Create DelFace feature failed: remaining faces cannot be extended to heal the deleted face"
-                    .into(),
-            );
-        }
+    })
+}
+
+const ERR_HEAL_UNABLE: &str =
+    "Create DelFace feature failed: remaining faces cannot be extended to heal the deleted face";
+const ERR_HEAL_NOT_REDUCED: &str =
+    "Create DelFace feature failed: healed face deletion did not reduce the solid cleanly";
+
+fn verify_healed_deletion(
+    algo: &mut BRepAlgoAPIDefeaturing,
+    shape: &Shape,
+    targets: &[Shape],
+    before_faces: usize,
+) -> Result<MapOfShape, String> {
+    let after_faces = collect_shapes(shape, ShapeEnum::Face)?.len();
+    let live = collect_entity_map(shape)?;
+    if targets
+        .iter()
+        .any(|f| !algo.is_deleted(f).unwrap_or(false) || live.contains(f))
+    {
+        return Err(ERR_HEAL_UNABLE.into());
     }
     if after_faces >= before_faces || after_faces == 0 {
-        return Err(
-            "Create DelFace feature failed: healed face deletion did not reduce the solid cleanly"
-                .into(),
-        );
+        return Err(ERR_HEAL_NOT_REDUCED.into());
     }
-    let mut records = Vec::with_capacity(sources.len());
-    let mut retained_by_kind = MapOfShape::default();
-    for (name, source) in sources {
-        let modified = algo
-            .modified(source)
-            .map_err(|cause| format!("delete face modified history: {cause}"))?;
-        let generated = algo
-            .generated(source)
-            .map_err(|cause| format!("delete face generated history: {cause}"))?;
-        let kernel_deleted = algo
-            .is_deleted(source)
-            .map_err(|cause| format!("delete face deleted history: {cause}"))?;
-        if live.contains(source) {
-            let _ = retained_by_kind.add(source.clone());
-        }
-        for image in &modified {
-            if live.contains(image) {
-                let _ = retained_by_kind.add(image.clone());
-            }
-        }
-        let deleted = kernel_deleted
-            || (modified.is_empty() && generated.is_empty() && !live.contains(source));
-        records.push(BlendHistoryRecord {
-            name: name.clone(),
-            source: source.clone(),
-            generated,
-            modified,
-            deleted,
-            transient: false,
-        });
-    }
-    // Avoid dual retained+generated ownership when defeaturing both modifies an input edge/vertex
-    // and reports it as generated by an extended adjacent face.
+    Ok(live)
+}
+
+fn collect_healed_history(
+    algo: &mut BRepAlgoAPIDefeaturing,
+    sources: &[(Vec<u8>, Shape)],
+    live: &MapOfShape,
+) -> Result<Vec<BlendHistoryRecord>, String> {
+    let mut retained = MapOfShape::default();
+    let mut records = sources
+        .iter()
+        .map(|(n, s)| healed_history_record(algo, (n, s), live, &mut retained))
+        .collect::<Result<Vec<_>, _>>()?;
     for record in &mut records {
-        record
-            .generated
-            .retain(|child| !retained_by_kind.contains(child));
+        record.generated.retain(|child| !retained.contains(child));
     }
-    Ok((shape, records))
+    Ok(records)
+}
+
+fn healed_history_record(
+    algo: &mut BRepAlgoAPIDefeaturing,
+    (name, source): (&[u8], &Shape),
+    live: &MapOfShape,
+    retained: &mut MapOfShape,
+) -> Result<BlendHistoryRecord, String> {
+    let (modified, generated, kernel_deleted) = query_defeaturing_history(algo, source)?;
+    record_retained_shapes(source, &modified, live, retained);
+    let deleted =
+        kernel_deleted || (modified.is_empty() && generated.is_empty() && !live.contains(source));
+    Ok(BlendHistoryRecord {
+        name: name.to_vec(),
+        source: source.clone(),
+        generated,
+        modified,
+        deleted,
+        transient: false,
+    })
+}
+
+fn query_defeaturing_history(
+    algo: &mut BRepAlgoAPIDefeaturing,
+    source: &Shape,
+) -> Result<(Vec<Shape>, Vec<Shape>, bool), String> {
+    let modified = algo
+        .modified(source)
+        .map_err(|c| format!("delete face modified history: {c}"))?;
+    let generated = algo
+        .generated(source)
+        .map_err(|c| format!("delete face generated history: {c}"))?;
+    let deleted = algo
+        .is_deleted(source)
+        .map_err(|c| format!("delete face deleted history: {c}"))?;
+    Ok((modified, generated, deleted))
+}
+
+fn record_retained_shapes(
+    source: &Shape,
+    modified: &[Shape],
+    live: &MapOfShape,
+    retained: &mut MapOfShape,
+) {
+    if live.contains(source) {
+        let _ = retained.add(source.clone());
+    }
+    for image in modified {
+        if live.contains(image) {
+            let _ = retained.add(image.clone());
+        }
+    }
 }
 
 fn collect_shapes(shape: &Shape, kind: ShapeEnum) -> Result<Vec<Shape>, String> {

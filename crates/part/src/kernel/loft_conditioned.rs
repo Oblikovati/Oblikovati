@@ -19,29 +19,56 @@ pub(super) fn build(
     resolution: PrismResolution,
 ) -> Result<LoftCandidate, EvaluationFailure> {
     let axis = axis_for_sections(first, last, separation, resolution.weld)?;
-    let radial = first.x_direction;
+    let poles = meridian_poles(first, last, axis, condition, separation);
+    let meridian = build_meridian_edge(&poles)?;
+    let (mut revolved, wall, shape) = revolve_meridian(&meridian, first.center, axis)?;
+    let achieved = validate_conditioned_shell(&shape, &wall, resolution)?;
+    let trims = conditioned_surface_trims(&mut revolved, &meridian, &shape)?;
+    Ok(LoftCandidate {
+        shape,
+        history: LoftTopology::Surface { trims, wall },
+        resolution,
+        achieved,
+    })
+}
+
+fn meridian_poles(
+    first: &ResolvedLoftCircle,
+    last: &ResolvedLoftCircle,
+    axis: [f64; 3],
+    condition: LoftTakeoffCondition,
+    separation: f64,
+) -> [Point3; 4] {
     let (sin, cos) = condition.angle_degrees.to_radians().sin_cos();
     let handle = condition.weight * separation / 3.;
-    let section = |radius: f64, height: f64| {
-        let [x, y, z] =
-            std::array::from_fn(|i| first.center[i] + radial[i] * radius + axis[i] * height);
-        Point3::new(x, y, z)
-    };
-    let poles = [
-        section(first.radius, 0.),
-        section(first.radius + handle * cos, handle * sin),
-        section((first.radius + 2. * last.radius) / 3., 2. * separation / 3.),
-        section(last.radius, separation),
-    ];
-    let make_meridian = || -> Result<Edge, Failure> {
-        let poles = Array1::from_shared(&poles, 1);
+    let pt = |r: f64, h: f64| meridian_point(first.center, first.x_direction, axis, r, h);
+    [
+        pt(first.radius, 0.),
+        pt(first.radius + handle * cos, handle * sin),
+        pt((first.radius + 2. * last.radius) / 3., 2. * separation / 3.),
+        pt(last.radius, separation),
+    ]
+}
+
+fn meridian_point(c: [f64; 3], radial: [f64; 3], axis: [f64; 3], r: f64, h: f64) -> Point3 {
+    let [x, y, z] = std::array::from_fn(|i| c[i] + radial[i] * r + axis[i] * h);
+    Point3::new(x, y, z)
+}
+
+fn build_meridian_edge(poles: &[Point3; 4]) -> Result<Edge, EvaluationFailure> {
+    let make = || -> Result<Edge, Failure> {
+        let poles = Array1::from_shared(poles, 1);
         let curve: Handle<dyn GeomCurve> = Handle::new(GeomBezierCurve::new(&poles)?).into_upcast();
         BRepBuilderAPIMakeEdge::from_curve(&curve)?.edge()
     };
-    let meridian =
-        make_meridian().map_err(|cause| native(Phase::Profile, "tangent meridian", cause))?;
-    let [x, y, z] = first.center;
-    let [dx, dy, dz] = axis;
+    make().map_err(|cause| native(Phase::Profile, "tangent meridian", cause))
+}
+
+fn revolve_meridian(
+    meridian: &Edge,
+    [x, y, z]: [f64; 3],
+    [dx, dy, dz]: [f64; 3],
+) -> Result<(BRepPrimAPIMakeRevol, Shape, Shape), EvaluationFailure> {
     let direction = Direction3::new(dx, dy, dz)
         .map_err(|cause| native(Phase::Profile, "section axis", cause))?;
     let axis = Axis1::new(Point3::new(x, y, z), direction);
@@ -53,32 +80,39 @@ pub(super) fn build(
         .map_err(|cause| native(Phase::Loft, "conditioned wall", cause))?;
     let shape =
         one_face_shell(&wall).map_err(|cause| native(Phase::Loft, "conditioned shell", cause))?;
-    require_body_kind(&shape, false)?;
-    crate::kernel::checked_shape::require_geometry(&shape, "conditioned Loft result")?;
+    Ok((revolved, wall, shape))
+}
+
+fn validate_conditioned_shell(
+    shape: &Shape,
+    wall: &Shape,
+    resolution: PrismResolution,
+) -> Result<PrismAchievedTolerance, EvaluationFailure> {
+    require_body_kind(shape, false)?;
+    crate::kernel::checked_shape::require_geometry(shape, "conditioned Loft result")?;
     let achieved = crate::kernel::checked_shape::measured_tolerances(
-        &shape,
+        shape,
         resolution.maximum_tolerance,
         "loft",
     )?;
-    verify_faces(&shape, &[&wall])?;
+    verify_faces(shape, &[wall])?;
+    Ok(achieved)
+}
+
+fn conditioned_surface_trims(
+    revolved: &mut BRepPrimAPIMakeRevol,
+    meridian: &Edge,
+    shape: &Shape,
+) -> Result<[Shape; 2], EvaluationFailure> {
     let [first, last] = [
-        topexp::first_vertex(&meridian, true),
-        topexp::last_vertex(&meridian, true),
+        topexp::first_vertex(meridian, true),
+        topexp::last_vertex(meridian, true),
     ];
-    let trims = surface_trims(
-        &shape,
-        [
-            generated_trim(&mut revolved, first.as_ref())?,
-            generated_trim(&mut revolved, last.as_ref())?,
-        ]
-        .each_ref(),
-    )?;
-    Ok(LoftCandidate {
-        shape,
-        history: LoftTopology::Surface { trims, wall },
-        resolution,
-        achieved,
-    })
+    let trims = [
+        generated_trim(revolved, first.as_ref())?,
+        generated_trim(revolved, last.as_ref())?,
+    ];
+    surface_trims(shape, trims.each_ref())
 }
 
 fn axis_for_sections(

@@ -27,15 +27,8 @@ impl BlendNamedTopology {
         let faces = name_revolve_faces(document, feature, sketch_id, "revolve", cand.faces)?;
         require_unique(&faces)?;
         let edges = revolve_edges(document, feature, sketch_id, &cand.shape, &faces)?;
-        let target = SectionBodyTarget {
-            history,
-            document,
-            feature,
-            body,
-            shape: cand.shape,
-            resolution: cand.resolution,
-            achieved,
-        };
+        let ctx = (history, document, feature);
+        let target = SectionBodyTarget::new(ctx, body, cand.shape, cand.resolution, achieved);
         bind_named_faces_and_edges_section_body(target, faces, edges)
     }
 
@@ -52,17 +45,10 @@ impl BlendNamedTopology {
             name_revolve_faces(document, feature, sketch_id, "surface-revolve", cand.faces)?;
         require_unique(&faces)?;
         let trims = (cand.start_trim.as_ref(), cand.end_trim.as_ref());
-        let edges =
-            name_surface_revolve_edges((document, feature, sketch_id), &cand.shell, &faces, trims)?;
-        let target = SectionBodyTarget {
-            history,
-            document,
-            feature,
-            body,
-            shape: cand.shell,
-            resolution: cand.resolution,
-            achieved,
-        };
+        let ids = (document, feature, sketch_id);
+        let edges = name_surface_revolve_edges(ids, &cand.shell, &faces, trims)?;
+        let ctx = (history, document, feature);
+        let target = SectionBodyTarget::new(ctx, body, cand.shell, cand.resolution, achieved);
         bind_named_faces_and_edges_section_body(target, faces, edges)
     }
 }
@@ -247,8 +233,22 @@ fn name_periodic_torus_seams(
     if all_edges.len() != 2 {
         return Ok(None);
     }
-    let mut named = Vec::with_capacity(2);
-    for edge in all_edges {
+    let Some(named) = name_torus_seam_edges(document, feature, sketch_id, all_edges, axis)? else {
+        return Ok(None);
+    };
+    require_unique(&named)?;
+    Ok(Some(named))
+}
+
+fn name_torus_seam_edges(
+    document: DocumentGuid,
+    feature: FeatureId,
+    sketch_id: u64,
+    edges: Vec<Shape>,
+    axis: [f64; 3],
+) -> Result<Option<NamedShapeList>, String> {
+    let mut named = Vec::with_capacity(edges.len());
+    for edge in edges {
         let Some(role) = torus_seam_role(&edge, axis)? else {
             return Ok(None);
         };
@@ -257,7 +257,6 @@ fn name_periodic_torus_seams(
                 .encode()?;
         named.push((key, edge));
     }
-    require_unique(&named)?;
     Ok(Some(named))
 }
 

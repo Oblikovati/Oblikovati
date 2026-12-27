@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Clamp inward-tapered extrusions that collapse to a cone or pyramid apex before the depth (#4236).
+mod mapping;
+
 use super::taper::TaperedPrism;
 use super::*;
 use martensite_tkbrep::{
-    brep::BRepTool,
     brep_adaptor::BRepAdaptorSurface,
     topexp,
     topods::{self, Shape},
@@ -21,77 +22,115 @@ use martensite_tktopalgo::brep_builder_api::{BRepBuilderAPIMakeShape, BRepBuilde
 /// Tolerance (in cm) for deciding that an inward taper closes the profile at or before the depth.
 const APEX_TOL: f64 = 1e-6;
 
+#[derive(Clone, Copy)]
+struct ApexContext {
+    origin: [f64; 3],
+    dir: [f64; 3],
+    depth: f64,
+    tan_angle: f64,
+}
+
 pub(super) fn try_build_apex_clamped(
     plane: SketchPlane,
     vector: Vector3,
     radians: f64,
     faces: &[(PrismFaceRole, Shape)],
-    subentity_history: Option<&mut PrismSubentityHistory>,
+    history: Option<&mut PrismSubentityHistory>,
 ) -> Result<Option<TaperedPrism>, EvaluationFailure> {
-    if radians >= 0.0 {
+    let Some(ctx) = apex_context(plane, vector, radians) else {
         return Ok(None);
+    };
+    let Some(start_face) = single_wire_start_face(faces)? else {
+        return Ok(None);
+    };
+    let sides = collect_side_faces(faces);
+    match sides.as_slice() {
+        [(id, side)] => try_build_cone_apex(plane, ctx, *id, side, history),
+        s if s.len() >= 3 => try_build_pyramid_apex(ctx, start_face, s, history),
+        _ => Ok(None),
+    }
+}
+
+fn apex_context(plane: SketchPlane, vector: Vector3, radians: f64) -> Option<ApexContext> {
+    if radians >= 0.0 {
+        return None;
     }
     let depth = vector.magnitude();
     let tan_angle = (-radians).tan();
     if !depth.is_finite() || depth <= APEX_TOL || !tan_angle.is_finite() || tan_angle <= 0.0 {
-        return Ok(None);
+        return None;
     }
-    let start_face = faces
-        .iter()
-        .find(|(role, _)| *role == PrismFaceRole::Start)
-        .map(|(_, shape)| shape);
-    let Some(start_face) = start_face else {
+    Some(ApexContext {
+        origin: plane.recipe().origin,
+        dir: [vector.x() / depth, vector.y() / depth, vector.z() / depth],
+        depth,
+        tan_angle,
+    })
+}
+
+fn single_wire_start_face(
+    faces: &[(PrismFaceRole, Shape)],
+) -> Result<Option<&Shape>, EvaluationFailure> {
+    let Some((_, start_face)) = faces.iter().find(|(role, _)| *role == PrismFaceRole::Start) else {
         return Ok(None);
     };
-    if face_wire_count(start_face)? != 1 {
-        return Ok(None);
-    }
-    let dir = [vector.x() / depth, vector.y() / depth, vector.z() / depth];
-    let origin = plane.recipe().origin;
-    let sides: Vec<(u64, &Shape)> = faces
+    Ok((face_wire_count(start_face)? == 1).then_some(start_face))
+}
+
+fn collect_side_faces(faces: &[(PrismFaceRole, Shape)]) -> Vec<(u64, &Shape)> {
+    faces
         .iter()
         .filter_map(|(role, shape)| match role {
             PrismFaceRole::ProfileEdge(id) => Some((*id, shape)),
             _ => None,
         })
-        .collect();
-    if let [(curve_id, side_shape)] = sides.as_slice() {
-        return try_build_cone_apex(
-            plane,
-            origin,
-            dir,
-            depth,
-            tan_angle,
-            *curve_id,
-            side_shape,
-            subentity_history,
-        );
-    }
-    if sides.len() >= 3 {
-        return try_build_pyramid_apex(
-            origin,
-            dir,
-            depth,
-            tan_angle,
-            start_face,
-            &sides,
-            subentity_history,
-        );
-    }
-    Ok(None)
+        .collect()
 }
 
-#[allow(clippy::too_many_arguments)]
 fn try_build_cone_apex(
     plane: SketchPlane,
-    origin: [f64; 3],
-    dir: [f64; 3],
-    depth: f64,
-    tan_angle: f64,
+    ctx: ApexContext,
     curve_id: u64,
-    side_shape: &Shape,
-    subentity_history: Option<&mut PrismSubentityHistory>,
+    side: &Shape,
+    history: Option<&mut PrismSubentityHistory>,
 ) -> Result<Option<TaperedPrism>, EvaluationFailure> {
+    let Some((r, h, center)) = cone_apex_params(ctx, side)? else {
+        return Ok(None);
+    };
+    let axes = build_cone_axes(center, ctx.dir, plane.recipe().x_axis)?;
+    let (shape, faces) = build_cone_solid(axes, r, h, curve_id)?;
+    let subentities =
+        map_optional_subentities(&shape, ctx, h, add(center, scale(ctx.dir, h)), history)?;
+    Ok(Some(TaperedPrism {
+        shape,
+        faces,
+        subentities,
+    }))
+}
+
+fn cone_apex_params(
+    ctx: ApexContext,
+    side_shape: &Shape,
+) -> Result<Option<(f64, f64, [f64; 3])>, EvaluationFailure> {
+    let Some(cyl) = side_cylinder(side_shape)? else {
+        return Ok(None);
+    };
+    let (radius, h_apex) = (cyl.radius(), cyl.radius() / ctx.tan_angle);
+    if !radius.is_finite() || radius <= APEX_TOL || h_apex > ctx.depth + APEX_TOL {
+        return Ok(None);
+    }
+    let loc = cyl.axis().location();
+    let cyl_loc = [loc.x(), loc.y(), loc.z()];
+    let center = sub(
+        cyl_loc,
+        scale(ctx.dir, dot(sub(cyl_loc, ctx.origin), ctx.dir)),
+    );
+    Ok(Some((radius, h_apex, center)))
+}
+
+fn side_cylinder(
+    side_shape: &Shape,
+) -> Result<Option<martensite_tkmath::gp::Cylinder3>, EvaluationFailure> {
     let face =
         topods::face(side_shape).map_err(|cause| native_err("cone taper side face", cause))?;
     let adaptor = BRepAdaptorSurface::with_face(&face, false)
@@ -99,94 +138,111 @@ fn try_build_cone_apex(
     if !matches!(adaptor.get_type(), Ok(SurfaceType::Cylinder)) {
         return Ok(None);
     }
-    let cyl = adaptor
+    adaptor
         .cylinder()
-        .map_err(|cause| native_err("cone taper cylinder", cause))?;
-    let radius = cyl.radius();
-    let h_apex = radius / tan_angle;
-    if !radius.is_finite() || radius <= APEX_TOL || h_apex > depth + APEX_TOL {
-        return Ok(None);
-    }
-    let loc = cyl.axis().location();
-    let cyl_loc = [loc.x(), loc.y(), loc.z()];
-    let along = dot(sub(cyl_loc, origin), dir);
-    let center = sub(cyl_loc, scale(dir, along));
-    let x_dir = orthogonal_x(plane.recipe().x_axis, dir);
-    let axes = Axis2::with_x_direction(
+        .map(Some)
+        .map_err(|cause| native_err("cone taper cylinder", cause))
+}
+
+fn build_cone_axes(
+    center: [f64; 3],
+    dir: [f64; 3],
+    x_axis: [f64; 3],
+) -> Result<Axis2, EvaluationFailure> {
+    let x_dir = orthogonal_x(x_axis, dir);
+    Axis2::with_x_direction(
         Point3::new(center[0], center[1], center[2]),
         Direction3::new(dir[0], dir[1], dir[2])
             .map_err(|cause| native_err("cone taper axis", cause))?,
         Direction3::new(x_dir[0], x_dir[1], x_dir[2])
             .map_err(|cause| native_err("cone taper x-axis", cause))?,
     )
-    .map_err(|cause| native_err("cone taper frame", cause))?;
+    .map_err(|cause| native_err("cone taper frame", cause))
+}
+
+fn build_cone_solid(
+    axes: Axis2,
+    radius: f64,
+    h_apex: f64,
+    curve_id: u64,
+) -> Result<(Shape, Vec<(PrismFaceRole, Shape)>), EvaluationFailure> {
     let mut maker = BRepPrimAPIMakeCone::with_axes(axes, radius, 0.0, h_apex)
-        .map_err(|cause| native_err("cone taper primitive", cause))?;
+        .map_err(|c| native_err("cone taper primitive", c))?;
     let shape = maker
         .shape()
         .cloned()
-        .map_err(|cause| native_err("cone taper shape", cause))?;
+        .map_err(|c| native_err("cone taper shape", c))?;
     crate::kernel::checked_shape::require_geometry(&shape, "tapered cone apex")?;
-    let cone = maker.cone();
-    let bottom: Shape = cone
+    Ok((shape, cone_faces(maker.cone(), curve_id)?))
+}
+
+fn cone_faces(
+    cone: &mut martensite_tkprim::brep_prim::BRepPrimCone,
+    curve_id: u64,
+) -> Result<Vec<(PrismFaceRole, Shape)>, EvaluationFailure> {
+    let bottom = cone
         .bottom_face()
-        .map_err(|cause| native_err("cone taper bottom face", cause))?
+        .map_err(|c| native_err("cone taper bottom face", c))?
         .as_ref()
         .clone();
-    let lateral: Shape = cone
+    let lateral = cone
         .lateral_face()
-        .map_err(|cause| native_err("cone taper lateral face", cause))?
+        .map_err(|c| native_err("cone taper lateral face", c))?
         .as_ref()
         .clone();
-    let apex = add(center, scale(dir, h_apex));
-    let subentities = match subentity_history {
-        Some(history) => map_apex_subentities(&shape, origin, dir, h_apex, apex, history)?,
-        None => Vec::new(),
+    Ok(vec![
+        (PrismFaceRole::Start, bottom),
+        (PrismFaceRole::ProfileEdge(curve_id), lateral),
+    ])
+}
+
+fn try_build_pyramid_apex(
+    ctx: ApexContext,
+    start: &Shape,
+    sides: &[(u64, &Shape)],
+    history: Option<&mut PrismSubentityHistory>,
+) -> Result<Option<TaperedPrism>, EvaluationFailure> {
+    let Some((h, apex)) = pyramid_apex_point(ctx, start, sides)? else {
+        return Ok(None);
     };
+    let Some(shape) = build_pyramid_loft(start, apex)? else {
+        return Ok(None);
+    };
+    let faces = mapping::match_pyramid_faces(&shape, ctx.origin, ctx.dir, sides)?;
+    let subentities = map_optional_subentities(&shape, ctx, h, apex, history)?;
     Ok(Some(TaperedPrism {
         shape,
-        faces: vec![
-            (PrismFaceRole::Start, bottom),
-            (PrismFaceRole::ProfileEdge(curve_id), lateral),
-        ],
+        faces,
         subentities,
     }))
 }
 
-fn try_build_pyramid_apex(
-    origin: [f64; 3],
-    dir: [f64; 3],
-    depth: f64,
-    tan_angle: f64,
-    start_face: &Shape,
+fn pyramid_apex_point(
+    ctx: ApexContext,
+    start: &Shape,
     sides: &[(u64, &Shape)],
-    subentity_history: Option<&mut PrismSubentityHistory>,
-) -> Result<Option<TaperedPrism>, EvaluationFailure> {
+) -> Result<Option<(f64, [f64; 3])>, EvaluationFailure> {
     let (_, centroid, _) = report::face_measurement(
-        start_face,
+        start,
         Entity::Face(PrismFaceRole::Start),
         "pyramid taper start face",
     )?;
+    let Some(h) = pyramid_apex_height(ctx, centroid, sides)? else {
+        return Ok(None);
+    };
+    Ok(Some((h, add(centroid, scale(ctx.dir, h)))))
+}
+
+fn pyramid_apex_height(
+    ctx: ApexContext,
+    centroid: [f64; 3],
+    sides: &[(u64, &Shape)],
+) -> Result<Option<f64>, EvaluationFailure> {
     let mut distances = Vec::with_capacity(sides.len());
     for (_, side_shape) in sides {
-        let face = topods::face(side_shape)
-            .map_err(|cause| native_err("pyramid taper side face", cause))?;
-        let adaptor = BRepAdaptorSurface::with_face(&face, false)
-            .map_err(|cause| native_err("pyramid taper surface adaptor", cause))?;
-        if !matches!(adaptor.get_type(), Ok(SurfaceType::Plane)) {
+        let Some(d) = side_plane_distance(side_shape, centroid)? else {
             return Ok(None);
-        }
-        let plane = adaptor
-            .plane()
-            .map_err(|cause| native_err("pyramid taper side plane", cause))?;
-        let p = plane.location();
-        let n = plane.axis().direction();
-        let p_arr = [p.x(), p.y(), p.z()];
-        let n_arr = [n.x(), n.y(), n.z()];
-        let d = dot(sub(p_arr, centroid), n_arr).abs();
-        if !d.is_finite() || d <= APEX_TOL {
-            return Ok(None);
-        }
+        };
         distances.push(d);
     }
     let min_d = distances.iter().copied().fold(f64::INFINITY, f64::min);
@@ -194,212 +250,78 @@ fn try_build_pyramid_apex(
     if (max_d - min_d) > 1e-3 * max_d.max(crate::tolerances::GEOMETRIC_COINCIDENCE_TOL) {
         return Ok(None);
     }
-    let r_in = 0.5 * (min_d + max_d);
-    let h_apex = r_in / tan_angle;
-    if h_apex > depth + APEX_TOL {
+    let h_apex = 0.5 * (min_d + max_d) / ctx.tan_angle;
+    Ok((h_apex <= ctx.depth + APEX_TOL).then_some(h_apex))
+}
+
+fn side_plane_distance(
+    side_shape: &Shape,
+    centroid: [f64; 3],
+) -> Result<Option<f64>, EvaluationFailure> {
+    let face =
+        topods::face(side_shape).map_err(|cause| native_err("pyramid taper side face", cause))?;
+    let adaptor = BRepAdaptorSurface::with_face(&face, false)
+        .map_err(|cause| native_err("pyramid taper surface adaptor", cause))?;
+    if !matches!(adaptor.get_type(), Ok(SurfaceType::Plane)) {
         return Ok(None);
     }
-    let apex = add(centroid, scale(dir, h_apex));
-    let mut wires = IndexedMapOfShape::default();
-    topexp::map_shapes_of_type(start_face, ShapeEnum::Wire, &mut wires)
-        .map_err(|cause| native_err("pyramid taper start wire", cause))?;
-    let wire_shape = wires
-        .find_key(1)
-        .map_err(|cause| native_err("pyramid taper wire lookup", cause))?;
-    let start_wire =
-        topods::wire(wire_shape).map_err(|cause| native_err("pyramid taper wire cast", cause))?;
-    let vtx_maker = BRepBuilderAPIMakeVertex::new(Point3::new(apex[0], apex[1], apex[2]))
-        .map_err(|cause| native_err("pyramid taper apex vertex", cause))?;
-    let apex_vertex = vtx_maker
-        .vertex()
-        .map_err(|cause| native_err("pyramid taper apex vertex read", cause))?;
+    let plane = adaptor
+        .plane()
+        .map_err(|cause| native_err("pyramid taper side plane", cause))?;
+    let (p, n) = (plane.location(), plane.axis().direction());
+    let d = dot(sub([p.x(), p.y(), p.z()], centroid), [n.x(), n.y(), n.z()]).abs();
+    Ok((d.is_finite() && d > APEX_TOL).then_some(d))
+}
+
+fn build_pyramid_loft(start: &Shape, apex: [f64; 3]) -> Result<Option<Shape>, EvaluationFailure> {
+    let (wire, vtx) = (first_face_wire(start)?, make_apex_vertex(apex)?);
     let mut loft =
         BRepOffsetAPIThruSections::new(true, true, crate::tolerances::GEOMETRIC_COINCIDENCE_TOL);
-    loft.add_wire(&start_wire);
-    loft.add_vertex(&apex_vertex)
-        .map_err(|cause| native_err("pyramid taper add apex", cause))?;
+    loft.add_wire(&wire);
+    loft.add_vertex(&vtx)
+        .map_err(|c| native_err("pyramid taper add apex", c))?;
     loft.build(&Default::default())
-        .map_err(|cause| native_err("pyramid taper build", cause))?;
+        .map_err(|c| native_err("pyramid taper build", c))?;
     if !loft.is_done() {
         return Ok(None);
     }
     let shape = loft
         .shape()
         .cloned()
-        .map_err(|cause| native_err("pyramid taper shape", cause))?;
+        .map_err(|c| native_err("pyramid taper shape", c))?;
     crate::kernel::checked_shape::require_geometry(&shape, "tapered pyramid apex")?;
-    let mapped_faces = match_pyramid_faces(&shape, origin, dir, sides)?;
-    let subentities = match subentity_history {
-        Some(history) => map_apex_subentities(&shape, origin, dir, h_apex, apex, history)?,
-        None => Vec::new(),
-    };
-    Ok(Some(TaperedPrism {
-        shape,
-        faces: mapped_faces,
-        subentities,
-    }))
+    Ok(Some(shape))
 }
 
-fn match_pyramid_faces(
-    shape: &Shape,
-    origin: [f64; 3],
-    dir: [f64; 3],
-    sides: &[(u64, &Shape)],
-) -> Result<Vec<(PrismFaceRole, Shape)>, EvaluationFailure> {
-    let mut face_map = IndexedMapOfShape::default();
-    topexp::map_shapes_of_type(shape, ShapeEnum::Face, &mut face_map)
-        .map_err(|cause| native_err("pyramid taper faces", cause))?;
-    let mut side_centroids = Vec::with_capacity(sides.len());
-    for (curve_id, side_shape) in sides {
-        let (_, c, _) = report::face_measurement(
-            side_shape,
-            Entity::Face(PrismFaceRole::ProfileEdge(*curve_id)),
-            "pyramid source side",
-        )?;
-        side_centroids.push((*curve_id, c));
-    }
-    let mut result = Vec::with_capacity(face_map.extent());
-    let mut used = vec![false; side_centroids.len()];
-    for idx in 1..=face_map.extent() {
-        let f = face_map
-            .find_key(idx)
-            .map_err(|cause| native_err("pyramid face lookup", cause))?
-            .clone();
-        let (_, c, _) = report::face_measurement(&f, Entity::Body, "pyramid face centroid")?;
-        if dot(sub(c, origin), dir).abs() < 1e-4 {
-            result.push((PrismFaceRole::Start, f));
-            continue;
-        }
-        let c_proj = sub(c, scale(dir, dot(sub(c, origin), dir)));
-        let best = side_centroids
-            .iter()
-            .enumerate()
-            .filter(|(i, _)| !used[*i])
-            .min_by(|(_, (_, a)), (_, (_, b))| {
-                let da = dist_sq(c_proj, sub(*a, scale(dir, dot(sub(*a, origin), dir))));
-                let db = dist_sq(c_proj, sub(*b, scale(dir, dot(sub(*b, origin), dir))));
-                da.total_cmp(&db)
-            });
-        let Some((best_idx, (curve_id, _))) = best else {
-            return Err(Phase::History.refused(
-                Kind::IncompleteHistory,
-                Entity::Body,
-                "pyramid taper: unmatched lateral face".into(),
-            ));
-        };
-        used[best_idx] = true;
-        result.push((PrismFaceRole::ProfileEdge(*curve_id), f));
-    }
-    Ok(result)
+fn first_face_wire(face: &Shape) -> Result<topods::Wire, EvaluationFailure> {
+    let mut wires = IndexedMapOfShape::default();
+    topexp::map_shapes_of_type(face, ShapeEnum::Wire, &mut wires)
+        .map_err(|cause| native_err("pyramid taper start wire", cause))?;
+    let wire_shape = wires
+        .find_key(1)
+        .map_err(|cause| native_err("pyramid taper wire lookup", cause))?;
+    topods::wire(wire_shape).map_err(|cause| native_err("pyramid taper wire cast", cause))
 }
 
-fn map_apex_subentities(
+fn make_apex_vertex(apex: [f64; 3]) -> Result<topods::Vertex, EvaluationFailure> {
+    let vtx_maker = BRepBuilderAPIMakeVertex::new(Point3::new(apex[0], apex[1], apex[2]))
+        .map_err(|cause| native_err("pyramid taper apex vertex", cause))?;
+    vtx_maker
+        .vertex()
+        .map_err(|cause| native_err("pyramid taper apex vertex read", cause))
+}
+
+fn map_optional_subentities(
     shape: &Shape,
-    origin: [f64; 3],
-    dir: [f64; 3],
+    ctx: ApexContext,
     h_apex: f64,
     apex: [f64; 3],
-    history: &mut PrismSubentityHistory,
+    history: Option<&mut PrismSubentityHistory>,
 ) -> Result<Vec<Shape>, EvaluationFailure> {
-    let edges = collect_shapes(shape, ShapeEnum::Edge)?;
-    let vertices = collect_shapes(shape, ShapeEnum::Vertex)?;
-    let mut start_edges = Vec::new();
-    let mut end_edges = Vec::new();
-    let mut lateral_edges = Vec::new();
-    let plane_tol = 1e-3 * h_apex.max(1e-4);
-    for edge_shape in edges {
-        let edge =
-            topods::edge(&edge_shape).map_err(|cause| native_err("apex subentity edge", cause))?;
-        if BRepTool::degenerated(&edge).unwrap_or(false) {
-            end_edges.push((edge_shape, apex));
-        } else {
-            let pt = super::provenance::representative(&edge_shape, "apex edge")?;
-            if dot(sub(pt, origin), dir).abs() < plane_tol {
-                start_edges.push((edge_shape, pt));
-            } else {
-                lateral_edges.push((edge_shape, pt));
-            }
-        }
+    match history {
+        Some(h) => mapping::map_apex_subentities(shape, ctx, h_apex, apex, h),
+        None => Ok(Vec::new()),
     }
-    let mut start_vtxs = Vec::new();
-    let mut apex_vtx = None;
-    for vtx_shape in vertices {
-        let pt = vertex_point(&vtx_shape)?;
-        if dot(sub(pt, origin), dir) < h_apex * 0.5 {
-            start_vtxs.push((vtx_shape, pt));
-        } else {
-            apex_vtx = Some((vtx_shape, apex));
-        }
-    }
-    let mut kept_edges = Vec::new();
-    let mut shapes = Vec::new();
-    for mut rec in std::mem::take(&mut history.edges) {
-        let pool = match rec.role {
-            PrismSubentityRole::StartEdge => Some(&mut start_edges),
-            PrismSubentityRole::EndEdge => Some(&mut end_edges),
-            PrismSubentityRole::LateralEdge => Some(&mut lateral_edges),
-            _ => None,
-        };
-        if let Some(pool) = pool
-            && let Some((s, pt)) = take_nearest(pool, rec.point, origin, dir)
-        {
-            rec.point = pt;
-            kept_edges.push(rec);
-            shapes.push(s);
-        }
-    }
-    history.edges = kept_edges;
-    let mut kept_vertices = Vec::new();
-    for mut rec in std::mem::take(&mut history.vertices) {
-        let matched = match rec.role {
-            PrismSubentityRole::StartVertex => {
-                take_nearest(&mut start_vtxs, rec.point, origin, dir)
-            }
-            PrismSubentityRole::EndVertex => apex_vtx.take(),
-            _ => None,
-        };
-        if let Some((s, pt)) = matched {
-            rec.point = pt;
-            kept_vertices.push(rec);
-            shapes.push(s);
-        }
-    }
-    history.vertices = kept_vertices;
-    Ok(shapes)
-}
-
-fn take_nearest(
-    pool: &mut Vec<(Shape, [f64; 3])>,
-    target: [f64; 3],
-    origin: [f64; 3],
-    dir: [f64; 3],
-) -> Option<(Shape, [f64; 3])> {
-    let target_proj = sub(target, scale(dir, dot(sub(target, origin), dir)));
-    let idx = pool
-        .iter()
-        .enumerate()
-        .min_by(|(_, (_, a)), (_, (_, b))| {
-            let da = dist_sq(target_proj, sub(*a, scale(dir, dot(sub(*a, origin), dir))));
-            let db = dist_sq(target_proj, sub(*b, scale(dir, dot(sub(*b, origin), dir))));
-            da.total_cmp(&db)
-        })?
-        .0;
-    Some(pool.swap_remove(idx))
-}
-
-fn collect_shapes(shape: &Shape, kind: ShapeEnum) -> Result<Vec<Shape>, EvaluationFailure> {
-    let mut map = IndexedMapOfShape::default();
-    topexp::map_shapes_of_type(shape, kind, &mut map)
-        .map_err(|cause| native_err("apex topology map", cause))?;
-    let mut out = Vec::with_capacity(map.extent());
-    for i in 1..=map.extent() {
-        out.push(
-            map.find_key(i)
-                .map_err(|cause| native_err("apex topology member", cause))?
-                .clone(),
-        );
-    }
-    Ok(out)
 }
 
 fn face_wire_count(face: &Shape) -> Result<usize, EvaluationFailure> {
@@ -407,12 +329,6 @@ fn face_wire_count(face: &Shape) -> Result<usize, EvaluationFailure> {
     topexp::map_shapes_of_type(face, ShapeEnum::Wire, &mut wires)
         .map_err(|cause| native_err("taper start wires", cause))?;
     Ok(wires.extent())
-}
-
-fn vertex_point(shape: &Shape) -> Result<[f64; 3], EvaluationFailure> {
-    let v = topods::vertex(shape).map_err(|cause| native_err("apex vertex cast", cause))?;
-    let p = BRepTool::pnt(&v).map_err(|cause| native_err("apex vertex point", cause))?;
-    Ok([p.x(), p.y(), p.z()])
 }
 
 fn orthogonal_x(x_axis: [f64; 3], dir: [f64; 3]) -> [f64; 3] {

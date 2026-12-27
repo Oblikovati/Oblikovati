@@ -32,22 +32,23 @@ impl BlendNamedTopology {
         let achieved = Some(cand.achieved_tolerance());
         let body = SemanticReferenceName::new(document, feature.0, 4, "sweep", "body", &sources)?
             .encode()?;
-        let faces = cand
-            .faces
-            .into_iter()
-            .map(|(role, shape)| Ok((sweep_face_name(document, feature, sources, role)?, shape)))
-            .collect::<Result<Vec<_>, String>>()?;
-        let target = SectionBodyTarget {
-            history,
-            document,
-            feature,
-            body,
-            shape: cand.shape,
-            resolution: cand.resolution,
-            achieved,
-        };
+        let faces = name_sweep_faces(document, feature, sources, cand.faces)?;
+        let ctx = (history, document, feature);
+        let target = SectionBodyTarget::new(ctx, body, cand.shape, cand.resolution, achieved);
         bind_named_faces_section_body(target, faces)
     }
+}
+
+fn name_sweep_faces(
+    document: DocumentGuid,
+    feature: FeatureId,
+    sources: [u64; 2],
+    source_faces: Vec<(SweepFaceRole, Shape)>,
+) -> Result<Vec<(Vec<u8>, Shape)>, String> {
+    source_faces
+        .into_iter()
+        .map(|(role, shape)| Ok((sweep_face_name(document, feature, sources, role)?, shape)))
+        .collect()
 }
 
 fn sweep_face_name(

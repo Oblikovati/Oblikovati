@@ -195,26 +195,39 @@ impl CertifiedNamedSolidEvaluator<'_> {
 
     pub(super) fn evaluate_named_mirror_feature(
         &mut self,
-        feature: FeatureId,
-        body: &NamedSolid,
+        f: FeatureId,
+        b: &NamedSolid,
         input: ResolvedMirrorFeature<'_>,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
         use ResolvedMirrorFeatureKind as K;
         let (p, m) = (input.plane, input.compute_method);
         match input.target {
             K::Emboss { source, emboss } => {
-                self.evaluate_mirror_emboss(feature, body, source, emboss, p, m)
+                self.evaluate_mirror_emboss(f, b, source, emboss, (p, m))
             }
+            K::Surfacing { source } => self.evaluate_mirror_surfacing(f, b, source, p),
+            other => self.evaluate_mirror_dressup(f, b, other, p, m),
+        }
+    }
+
+    fn evaluate_mirror_dressup(
+        &mut self,
+        f: FeatureId,
+        b: &NamedSolid,
+        target: ResolvedMirrorFeatureKind<'_>,
+        p: ResolvedMirrorPlane,
+        m: MirrorComputeMethod,
+    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        use ResolvedMirrorFeatureKind as K;
+        match target {
             K::Chamfer { source, chamfer } => {
-                self.evaluate_mirror_chamfer(feature, body, source, &chamfer, p, m)
+                self.evaluate_mirror_chamfer(f, b, source, &chamfer, p, m)
             }
             K::Fillet { source, fillet } => {
-                self.evaluate_mirror_fillet(feature, body, source, &fillet, p, m)
+                self.evaluate_mirror_fillet(f, b, source, &fillet, p, m)
             }
-            K::Draft { source, draft } => {
-                self.evaluate_mirror_draft(feature, body, source, &draft, p, m)
-            }
-            K::Surfacing { source } => self.evaluate_mirror_surfacing(feature, body, source, p),
+            K::Draft { source, draft } => self.evaluate_mirror_draft(f, b, source, &draft, p, m),
+            _ => unreachable!(),
         }
     }
 
@@ -235,44 +248,36 @@ impl CertifiedNamedSolidEvaluator<'_> {
         body: &NamedSolid,
         source: FeatureId,
         emboss: crate::feature::sketch_emboss::ResolvedSketchEmboss<'_>,
-        plane: ResolvedMirrorPlane,
-        compute_method: MirrorComputeMethod,
+        (plane, method): (ResolvedMirrorPlane, MirrorComputeMethod),
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        let failure = |cause: String| mirror_failure(feature, cause);
-        if compute_method == MirrorComputeMethod::Adjust {
-            return Err(failure(ADJUST_FAILURE_MSG.into()));
+        if method == MirrorComputeMethod::Adjust {
+            return Err(mirror_failure(feature, ADJUST_FAILURE_MSG.into()));
         }
-        let (body_parent, seed, operation) =
+        let (parent, seed, op) =
             self.evaluate_emboss_seed(feature, body, source, emboss, ADJUST_FAILURE_MSG)?;
-        let marker = SemanticReferenceName::new(
-            self.document,
-            feature.0,
-            4,
-            "mirror",
-            "occurrence",
-            &[source.0, 1],
-        )
-        .and_then(|name| name.encode())
-        .map_err(failure)?;
-        let tool = seed
-            .transformed_boolean_tool(
-                self.history,
-                self.document,
-                crate::kernel::RigidMotion::Reflection {
-                    origin: plane.origin,
-                    normal: plane.normal,
-                },
-                &marker,
-            )
-            .map_err(failure)?;
-        self.apply_boolean_pattern_tools(
-            feature,
-            body,
-            &body_parent,
-            vec![tool],
-            operation,
-            "mirror emboss",
-        )
+        let tool = self.mirror_emboss_tool(feature, source, &seed, plane)?;
+        self.apply_boolean_pattern_tools(feature, body, &parent, vec![tool], op, "mirror emboss")
+    }
+
+    fn mirror_emboss_tool(
+        &self,
+        feature: FeatureId,
+        source: FeatureId,
+        seed: &NamedPrismSnapshot,
+        plane: ResolvedMirrorPlane,
+    ) -> Result<blend::extrusion_boolean::BooleanTool, PartFeatureFailure<EvaluationFailure>> {
+        let fail = |cause: String| mirror_failure(feature, cause);
+        let ids = [source.0, 1];
+        let marker =
+            SemanticReferenceName::new(self.document, feature.0, 4, "mirror", "occurrence", &ids)
+                .and_then(|n| n.encode())
+                .map_err(fail)?;
+        let motion = crate::kernel::RigidMotion::Reflection {
+            origin: plane.origin,
+            normal: plane.normal,
+        };
+        seed.transformed_boolean_tool(self.history, self.document, motion, &marker)
+            .map_err(fail)
     }
 
     fn evaluate_mirror_chamfer(

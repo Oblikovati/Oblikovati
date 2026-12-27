@@ -57,15 +57,9 @@ impl BlendNamedTopology {
         if cand.output != SketchLoftOutput::Solid {
             faces.truncate(faces.len() - 2);
         }
-        let target = SectionBodyTarget {
-            history,
-            document,
-            feature,
-            body,
-            shape: cand.shape,
-            resolution: cand.resolution,
-            achieved: Some(cand.achieved),
-        };
+        let ctx = (history, document, feature);
+        let target =
+            SectionBodyTarget::new(ctx, body, cand.shape, cand.resolution, Some(cand.achieved));
         bind_named_faces_and_edges_section_body(target, faces, edges)
     }
 }

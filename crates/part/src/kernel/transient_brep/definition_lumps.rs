@@ -67,14 +67,14 @@ fn lump_pieces(
         .collect::<Result<Vec<_>, _>>()?;
     let mut pieces = shell_pieces(solid, &sewn)?;
     for wire in &lump.wires {
-        let picked: Vec<_> = wire
-            .edges
-            .iter()
-            .map(|&i| edges[i as usize].clone())
-            .collect();
-        pieces.push(free_wire("definition free wire", &picked)?);
+        pieces.push(free_wire_for_indices(&wire.edges, edges)?);
     }
     Ok(pieces)
+}
+
+fn free_wire_for_indices(indices: &[i32], edges: &[Edge]) -> Result<Shape, String> {
+    let picked: Vec<_> = indices.iter().map(|&i| edges[i as usize].clone()).collect();
+    free_wire("definition free wire", &picked)
 }
 
 fn sew_shell_faces(indices: &[i32], faces: &[Face]) -> Result<Shape, String> {

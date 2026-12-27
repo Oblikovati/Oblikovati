@@ -57,25 +57,27 @@ pub(crate) fn evaluate(
     input: ResolvedSketchPrism<'_>,
     resolution: Resolution,
 ) -> Result<crate::kernel::CertifiedPrismSnapshot, EvaluationFailure> {
-    if !input.additional_outputs.is_empty() {
-        let msg = "single-body extrusion: expected one output".into();
-        return Err(Phase::Input.refused(Kind::InvalidInput, Entity::Body, msg));
-    }
+    require_single_output(input.additional_outputs.is_empty())?;
     let plane = input.sweep_start;
     let (profile, sources) = super::regions::input::profile(input.sketch.sketch.geometry(), plane)?;
     let (profile, selection) =
         resolve_thin_selection(&profile, input.selection, input.thin_feature, resolution)?;
     let vector = crate::kernel::prism::placement::model_displacement(plane, input.displacement)?;
     let taper = crate::kernel::prism::PrismTaper::new(plane, vector, input.taper_radians);
+    let disp = [vector.x(), vector.y(), vector.z()];
     let mut result = crate::kernel::prism::retain_certified_tapered_prism(
-        &profile,
-        &selection,
-        [vector.x(), vector.y(), vector.z()],
-        resolution,
-        taper,
+        &profile, &selection, disp, resolution, taper,
     )?;
     result.vertex_sources = sources;
     Ok(result)
+}
+
+fn require_single_output(is_single: bool) -> Result<(), EvaluationFailure> {
+    if is_single {
+        return Ok(());
+    }
+    let msg = "single-body extrusion: expected one output".into();
+    Err(Phase::Input.refused(Kind::InvalidInput, Entity::Body, msg))
 }
 
 fn resolve_thin_selection(
@@ -111,51 +113,66 @@ pub(crate) fn evaluate_feature_outputs(
     let failure =
         |cause: EvaluationFailure| cause.with_sketch_identity(sketch).for_feature(feature);
     let resolution = policy.for_sketch(&input.sketch).map_err(failure)?;
+    let bodies = evaluate_outputs_with_resolution(&input, resolution.kernel()).map_err(failure)?;
+    Ok((bodies, resolution))
+}
+
+fn evaluate_outputs_with_resolution(
+    input: &ResolvedSketchPrism<'_>,
+    resolution: Resolution,
+) -> Result<Vec<crate::kernel::CertifiedPrismSnapshot>, EvaluationFailure> {
     let plane = input.sweep_start;
-    let (profile, sources) =
-        super::regions::input::profile(input.sketch.sketch.geometry(), plane).map_err(failure)?;
-    let vector = crate::kernel::prism::placement::model_displacement(plane, input.displacement)
-        .map_err(failure)?;
+    let (profile, sources) = super::regions::input::profile(input.sketch.sketch.geometry(), plane)?;
+    let vector = crate::kernel::prism::placement::model_displacement(plane, input.displacement)?;
     let taper = crate::kernel::prism::PrismTaper::new(plane, vector, input.taper_radians);
-    if let Some(thin) = input.thin_feature {
-        let mut bodies = Vec::with_capacity(1 + input.additional_outputs.len());
-        for sel in std::iter::once(input.selection)
-            .chain(input.additional_outputs.iter().map(|o| &o.selection))
-        {
-            let (thin_prof, thin_sel) =
-                super::thin_profile::build_thin_profile(&profile, sel, thin, resolution.kernel())
-                    .map_err(failure)?;
-            let mut body = crate::kernel::prism::retain_certified_tapered_prism(
-                &thin_prof,
-                &thin_sel,
-                [vector.x(), vector.y(), vector.z()],
-                resolution.kernel(),
-                taper,
-            )
-            .map_err(failure)?;
-            body.vertex_sources = sources.clone();
-            bodies.push(body);
-        }
-        return Ok((bodies, resolution));
+    let disp = [vector.x(), vector.y(), vector.z()];
+    let mut bodies = match input.thin_feature {
+        Some(thin) => evaluate_thin_outputs(&profile, input, thin, disp, resolution, taper)?,
+        None => evaluate_solid_outputs(&profile, input, disp, resolution, taper)?,
+    };
+    for body in &mut bodies {
+        body.vertex_sources = sources.clone();
     }
+    Ok(bodies)
+}
+
+fn evaluate_thin_outputs(
+    profile: &martensite_tkbo::profile_extrusion::SketchProfile,
+    input: &ResolvedSketchPrism<'_>,
+    thin: crate::feature::thin_feature::ResolvedThinFeature,
+    disp: [f64; 3],
+    resolution: Resolution,
+    taper: Option<crate::kernel::prism::PrismTaper>,
+) -> Result<Vec<crate::kernel::CertifiedPrismSnapshot>, EvaluationFailure> {
+    let selections = std::iter::once(input.selection)
+        .chain(input.additional_outputs.iter().map(|o| &o.selection));
+    let mut bodies = Vec::with_capacity(1 + input.additional_outputs.len());
+    for sel in selections {
+        let (thin_prof, thin_sel) =
+            super::thin_profile::build_thin_profile(profile, sel, thin, resolution)?;
+        bodies.push(crate::kernel::prism::retain_certified_tapered_prism(
+            &thin_prof, &thin_sel, disp, resolution, taper,
+        )?);
+    }
+    Ok(bodies)
+}
+
+fn evaluate_solid_outputs(
+    profile: &martensite_tkbo::profile_extrusion::SketchProfile,
+    input: &ResolvedSketchPrism<'_>,
+    disp: [f64; 3],
+    resolution: Resolution,
+    taper: Option<crate::kernel::prism::PrismTaper>,
+) -> Result<Vec<crate::kernel::CertifiedPrismSnapshot>, EvaluationFailure> {
     let selections = std::iter::once(input.selection).chain(
         input
             .additional_outputs
             .iter()
             .map(|output| &output.selection),
     );
-    let mut bodies = crate::kernel::prism::retain_certified_tapered_prisms(
-        &profile,
-        selections,
-        [vector.x(), vector.y(), vector.z()],
-        resolution.kernel(),
-        taper,
+    crate::kernel::prism::retain_certified_tapered_prisms(
+        profile, selections, disp, resolution, taper,
     )
-    .map_err(failure)?;
-    for body in &mut bodies {
-        body.vertex_sources = sources.clone();
-    }
-    Ok((bodies, resolution))
 }
 
 pub(super) fn profile_line(

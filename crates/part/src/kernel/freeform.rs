@@ -46,69 +46,79 @@ impl CertifiedNamedSolidEvaluator<'_> {
         feature: FeatureId,
         input: ResolvedFreeform,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        let failure = |kind, msg| {
-            crate::kernel::prism::named::solid::eval_helpers::prism_failure_kind(feature, kind, msg)
-        };
         if input.primitives.is_empty() {
-            return Err(failure(
+            let msg = "freeform primitives []: expected at least one primitive".into();
+            return Err(freeform_failure(
+                feature,
                 EvaluationFailureKind::InvalidReference,
-                "freeform primitives []: expected at least one primitive".into(),
+                msg,
             ));
         }
-        let mut shapes = Vec::with_capacity(input.primitives.len());
-        for (idx, primitive) in input.primitives.iter().enumerate() {
-            let thicken_op = input.thickens.iter().rev().find(|op| op.body_index == idx);
-            let built = match primitive {
-                ResolvedFreeformPrimitive::Box(spec) => build_rounded_freeform_box(spec)
-                    .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?,
-                ResolvedFreeformPrimitive::Sphere(spec) => build_freeform_sphere(spec)
-                    .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?,
-                ResolvedFreeformPrimitive::Cylinder(spec) => {
-                    cylinder::build_freeform_cylinder(spec)
-                        .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?
-                }
-                ResolvedFreeformPrimitive::Torus(spec) => build_freeform_torus(spec)
-                    .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?,
-                ResolvedFreeformPrimitive::Quadball(spec) => build_freeform_quadball(spec)
-                    .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?,
-                ResolvedFreeformPrimitive::Plane(spec) => match thicken_op {
-                    Some(op) => thicken::build_thickened_plane_solid(spec, op)
-                        .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?,
-                    None => plane::build_freeform_plane_shell(spec)
-                        .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?,
-                },
-            };
-            shapes.push(built);
-        }
-        let shape = combine_freeform_shapes(shapes)
-            .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?;
-        let resolution = self
+        let shape = build_freeform_primitives(&input)
+            .and_then(combine_freeform_shapes)
+            .map_err(|m| freeform_failure(feature, EvaluationFailureKind::InvalidResult, m))?;
+        self.wrap_freeform_solid(feature, shape)
+    }
+
+    fn wrap_freeform_solid(
+        &mut self,
+        feature: FeatureId,
+        shape: Shape,
+    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        let res = self
             .source_body_resolution(&shape)
-            .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?;
-        let topology = BlendNamedTopology::from_freeform_solid(
+            .map_err(|m| freeform_failure(feature, EvaluationFailureKind::InvalidResult, m))?;
+        let topo = BlendNamedTopology::from_freeform_solid(
             self.history,
             self.document,
             feature,
             shape,
-            resolution,
+            res,
         )
-        .map_err(|msg| failure(EvaluationFailureKind::InvalidReference, msg))?;
-        Ok(NamedSolid::Derived(Box::new(topology)))
+        .map_err(|m| freeform_failure(feature, EvaluationFailureKind::InvalidReference, m))?;
+        Ok(NamedSolid::Derived(Box::new(topo)))
+    }
+}
+
+fn freeform_failure(
+    feature: FeatureId,
+    kind: EvaluationFailureKind,
+    msg: String,
+) -> PartFeatureFailure<EvaluationFailure> {
+    crate::kernel::prism::named::solid::eval_helpers::prism_failure_kind(feature, kind, msg)
+}
+
+fn build_freeform_primitives(input: &ResolvedFreeform) -> Result<Vec<Shape>, String> {
+    input
+        .primitives
+        .iter()
+        .enumerate()
+        .map(|(idx, primitive)| {
+            let thicken_op = input.thickens.iter().rev().find(|op| op.body_index == idx);
+            build_freeform_primitive(primitive, thicken_op)
+        })
+        .collect()
+}
+
+fn build_freeform_primitive(
+    primitive: &ResolvedFreeformPrimitive,
+    thicken_op: Option<&crate::feature::freeform::ResolvedFreeformThicken>,
+) -> Result<Shape, String> {
+    match primitive {
+        ResolvedFreeformPrimitive::Box(spec) => build_rounded_freeform_box(spec),
+        ResolvedFreeformPrimitive::Sphere(spec) => build_freeform_sphere(spec),
+        ResolvedFreeformPrimitive::Cylinder(spec) => cylinder::build_freeform_cylinder(spec),
+        ResolvedFreeformPrimitive::Torus(spec) => build_freeform_torus(spec),
+        ResolvedFreeformPrimitive::Quadball(spec) => build_freeform_quadball(spec),
+        ResolvedFreeformPrimitive::Plane(spec) => match thicken_op {
+            Some(op) => thicken::build_thickened_plane_solid(spec, op),
+            None => plane::build_freeform_plane_shell(spec),
+        },
     }
 }
 
 fn build_rounded_freeform_box(spec: &ResolvedFreeformBox) -> Result<Shape, String> {
-    let (hx, hy) = (spec.length_cm * 0.5, spec.width_cm * 0.5);
-    let (z0, z1) = match spec.direction {
-        FreeformBoxDirection::OneSide => (0.0, spec.height_cm),
-        FreeformBoxDirection::Symmetric => (-spec.height_cm * 0.5, spec.height_cm * 0.5),
-    };
-    let raw_box =
-        BRepPrimAPIMakeBox::from_points(Point3::new(-hx, -hy, z0), Point3::new(hx, hy, z1))
-            .map_err(|c| format!("freeform box primitive: {c}"))?
-            .shape()
-            .map_err(|c| format!("freeform box shape: {c}"))?
-            .clone();
+    let raw_box = make_raw_freeform_box(spec)?;
     let min_dim = spec
         .length_cm
         .min(spec.width_cm)
@@ -119,6 +129,21 @@ fn build_rounded_freeform_box(spec: &ResolvedFreeformBox) -> Result<Shape, Strin
     let oriented = orient_to_plane(&rounded, &spec.plane, spec.center_cm)?;
     validate_freeform_solid(&oriented, "freeform box")?;
     Ok(oriented)
+}
+
+fn make_raw_freeform_box(spec: &ResolvedFreeformBox) -> Result<Shape, String> {
+    let (hx, hy) = (spec.length_cm * 0.5, spec.width_cm * 0.5);
+    let (z0, z1) = match spec.direction {
+        FreeformBoxDirection::OneSide => (0.0, spec.height_cm),
+        FreeformBoxDirection::Symmetric => (-spec.height_cm * 0.5, spec.height_cm * 0.5),
+    };
+    Ok(
+        BRepPrimAPIMakeBox::from_points(Point3::new(-hx, -hy, z0), Point3::new(hx, hy, z1))
+            .map_err(|c| format!("freeform box primitive: {c}"))?
+            .shape()
+            .map_err(|c| format!("freeform box shape: {c}"))?
+            .clone(),
+    )
 }
 
 fn build_freeform_sphere(spec: &ResolvedFreeformSphere) -> Result<Shape, String> {
@@ -197,30 +222,7 @@ pub(super) fn orient_to_plane(
     plane: &SketchPlane,
     center_cm: [f64; 2],
 ) -> Result<Shape, String> {
-    let recipe = plane.recipe();
-    let origin = recipe.origin;
-    let x = recipe.x_axis;
-    let y = recipe.y_axis;
-    let n = plane.normal();
-    let center = [
-        origin[0] + x[0] * center_cm[0] + y[0] * center_cm[1],
-        origin[1] + x[1] * center_cm[0] + y[1] * center_cm[1],
-        origin[2] + x[2] * center_cm[0] + y[2] * center_cm[1],
-    ];
-    let from = Axis3::new(
-        Point3::new(0.0, 0.0, 0.0),
-        Direction3::new(0.0, 0.0, 1.0).map_err(|cause| format!("world z dir: {cause}"))?,
-        Direction3::new(1.0, 0.0, 0.0).map_err(|cause| format!("world x dir: {cause}"))?,
-    )
-    .map_err(|cause| format!("world ax3: {cause}"))?;
-    let to = Axis3::new(
-        Point3::new(center[0], center[1], center[2]),
-        Direction3::new(n[0], n[1], n[2]).map_err(|cause| format!("plane normal dir: {cause}"))?,
-        Direction3::new(x[0], x[1], x[2]).map_err(|cause| format!("plane x dir: {cause}"))?,
-    )
-    .map_err(|cause| format!("plane ax3: {cause}"))?;
-    let mut trsf = Transform3::default();
-    trsf.set_displacement(from, to);
+    let trsf = plane_displacement(plane, center_cm)?;
     let mut moved = BRepBuilderAPITransform::with_shape(shape, trsf, true, false)
         .map_err(|cause| format!("freeform transform: {cause}"))?;
     moved
@@ -230,6 +232,31 @@ pub(super) fn orient_to_plane(
         .shape()
         .map_err(|cause| format!("freeform transform shape: {cause}"))?
         .clone())
+}
+
+fn plane_displacement(plane: &SketchPlane, center_cm: [f64; 2]) -> Result<Transform3, String> {
+    let from = Axis3::new(
+        Point3::new(0.0, 0.0, 0.0),
+        Direction3::new(0.0, 0.0, 1.0).map_err(|cause| format!("world z dir: {cause}"))?,
+        Direction3::new(1.0, 0.0, 0.0).map_err(|cause| format!("world x dir: {cause}"))?,
+    )
+    .map_err(|cause| format!("world ax3: {cause}"))?;
+    let to = plane_target_axis(plane, center_cm)?;
+    let mut trsf = Transform3::default();
+    trsf.set_displacement(from, to);
+    Ok(trsf)
+}
+
+fn plane_target_axis(plane: &SketchPlane, center_cm: [f64; 2]) -> Result<Axis3, String> {
+    let recipe = plane.recipe();
+    let (origin, x, y, n) = (recipe.origin, recipe.x_axis, recipe.y_axis, plane.normal());
+    let center = [0, 1, 2].map(|i| origin[i] + x[i] * center_cm[0] + y[i] * center_cm[1]);
+    Axis3::new(
+        Point3::new(center[0], center[1], center[2]),
+        Direction3::new(n[0], n[1], n[2]).map_err(|cause| format!("plane normal dir: {cause}"))?,
+        Direction3::new(x[0], x[1], x[2]).map_err(|cause| format!("plane x dir: {cause}"))?,
+    )
+    .map_err(|cause| format!("plane ax3: {cause}"))
 }
 
 pub(super) fn validate_freeform_solid(shape: &Shape, label: &str) -> Result<(), String> {

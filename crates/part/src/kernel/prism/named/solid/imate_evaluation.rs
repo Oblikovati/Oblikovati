@@ -11,14 +11,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
         body: &NamedSolid,
         input: ResolvedIMate,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        if input.entity.is_empty() {
-            return Err(imate_failure(
-                feature,
-                "iMate entity: expected a selected geometry reference".into(),
-            ));
-        }
-        body.native_face(self.history, self.document, &input.entity)
-            .map_err(|c| imate_failure(feature, format!("missing iMate face: {c}")))?;
+        self.verify_imate_entity(feature, body, &input.entity)?;
         let cand = body
             .rigid_candidate(
                 self.history,
@@ -31,6 +24,23 @@ impl CertifiedNamedSolidEvaluator<'_> {
             .map_err(|m| imate_failure(feature, m))?;
         inherit_display(&mut named, body);
         self.verify_and_return(body, NamedSolid::Derived(Box::new(named)))
+    }
+
+    fn verify_imate_entity(
+        &self,
+        feature: FeatureId,
+        body: &NamedSolid,
+        entity: &[u8],
+    ) -> Result<(), PartFeatureFailure<EvaluationFailure>> {
+        if entity.is_empty() {
+            return Err(imate_failure(
+                feature,
+                "iMate entity: expected a selected geometry reference".into(),
+            ));
+        }
+        body.native_face(self.history, self.document, entity)
+            .map_err(|c| imate_failure(feature, format!("missing iMate face: {c}")))?;
+        Ok(())
     }
 }
 

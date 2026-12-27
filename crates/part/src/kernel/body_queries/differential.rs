@@ -2,7 +2,10 @@
 //! Differential curve and surface evaluation: `body.edgeEvaluate` and `body.faceEvaluate`
 //! `curvature` / `secondDerivatives` modes (G2, #4249).
 
-use super::require_finite_point;
+use super::differential_helpers::{
+    clamped_surface_bounds, coarse_curve_projection, eval_edge_mode, eval_face_diff_mode,
+    golden_section_curve_projection,
+};
 use crate::kernel::NamedSolid;
 use crate::{
     history::DocumentEditHistory,
@@ -12,12 +15,9 @@ use crate::{
 use martensite_tkbrep::{
     brep::BRepTool,
     brep_adaptor::{BRepAdaptorCurve, BRepAdaptorSurface},
-    topods,
+    topods::{self, Shape},
 };
-use martensite_tkg3d::{
-    adaptor3d::{Adaptor3dCurve, Adaptor3dSurface},
-    top_abs::Orientation,
-};
+use martensite_tkg3d::{adaptor3d::Adaptor3dCurve, top_abs::Orientation};
 
 /// Edge evaluation modes matching `Oblikovati.API` `wire.EdgeEval*`.
 pub const EDGE_EVAL_POINT: &str = "point";
@@ -73,8 +73,6 @@ pub struct BodyEdgeEvaluateOutput {
     pub param_range: [f64; 2],
 }
 
-const DOMAIN_CLAMP: f64 = 1e6;
-
 impl NamedSolid {
     /// Integrate the exact length in centimeters of the edge named by wire `edge_key`
     /// (`BRepGProp::linear_properties`, not a sampled polyline).
@@ -100,100 +98,14 @@ impl NamedSolid {
         inputs: &[f64],
     ) -> Result<BodyEdgeEvaluateOutput, String> {
         let edge_shape = self.resolve_edge_by_wire_key(history, document, edge_key)?;
-        let edge = topods::edge(edge_shape).map_err(|cause| cause.to_string())?;
-        if BRepTool::degenerated(&edge).unwrap_or(false) {
-            return Err("cannot evaluate a degenerated edge".into());
-        }
-        let curve = BRepAdaptorCurve::with_edge(&edge).map_err(|cause| cause.to_string())?;
-        let t0 = curve.first_parameter().map_err(|cause| cause.to_string())?;
-        let t1 = curve.last_parameter().map_err(|cause| cause.to_string())?;
-        let effective = if mode.trim().is_empty() {
-            EDGE_EVAL_POINT
-        } else {
-            mode.trim()
+        let (curve, t0, t1) = edge_curve_and_range(edge_shape)?;
+        let effective = match mode.trim() {
+            "" => EDGE_EVAL_POINT,
+            other => other,
         };
         let midpoint = [0.5 * (t0 + t1)];
         let param_inputs = if inputs.is_empty() { &midpoint } else { inputs };
-
-        let mut points = Vec::new();
-        let mut tangents = Vec::new();
-        let mut second_derivatives = Vec::new();
-        let mut curvatures = Vec::new();
-        let mut curvature_normals = Vec::new();
-        let mut params = Vec::new();
-
-        match effective {
-            EDGE_EVAL_POINT => {
-                for &t in param_inputs {
-                    require_finite_scalar(t, "parameter")?;
-                    let p = curve
-                        .value(t)
-                        .map_err(|cause| format!("edgeEvaluate point: {cause}"))?;
-                    points.extend_from_slice(&[p.x(), p.y(), p.z()]);
-                }
-            }
-            EDGE_EVAL_TANGENT => {
-                for &t in param_inputs {
-                    require_finite_scalar(t, "parameter")?;
-                    let (p, d1) = curve
-                        .d1(t)
-                        .map_err(|cause| format!("edgeEvaluate tangent: {cause}"))?;
-                    points.extend_from_slice(&[p.x(), p.y(), p.z()]);
-                    tangents.extend_from_slice(&[d1.x(), d1.y(), d1.z()]);
-                }
-            }
-            EDGE_EVAL_SECOND_DERIVATIVE => {
-                for &t in param_inputs {
-                    require_finite_scalar(t, "parameter")?;
-                    let (p, d1, d2) = curve
-                        .d2(t)
-                        .map_err(|cause| format!("edgeEvaluate secondDerivative: {cause}"))?;
-                    points.extend_from_slice(&[p.x(), p.y(), p.z()]);
-                    tangents.extend_from_slice(&[d1.x(), d1.y(), d1.z()]);
-                    second_derivatives.extend_from_slice(&[d2.x(), d2.y(), d2.z()]);
-                }
-            }
-            EDGE_EVAL_CURVATURE => {
-                for &t in param_inputs {
-                    require_finite_scalar(t, "parameter")?;
-                    let (p, d1, d2) = curve
-                        .d2(t)
-                        .map_err(|cause| format!("edgeEvaluate curvature: {cause}"))?;
-                    let t_vec = [d1.x(), d1.y(), d1.z()];
-                    let d2_vec = [d2.x(), d2.y(), d2.z()];
-                    let (kappa, normal) = curve_curvature_and_normal(t_vec, d2_vec);
-                    points.extend_from_slice(&[p.x(), p.y(), p.z()]);
-                    tangents.extend_from_slice(&t_vec);
-                    curvatures.push(kappa);
-                    curvature_normals.extend_from_slice(&normal);
-                }
-            }
-            EDGE_EVAL_CLOSEST_POINT => {
-                for &target in inputs.as_chunks::<3>().0 {
-                    require_finite_point(target, "input point")?;
-                    let (t, pt) = project_point_on_curve(&curve, target, t0, t1)?;
-                    points.extend_from_slice(&pt);
-                    params.push(t);
-                }
-            }
-            other => {
-                return Err(format!(
-                    "unknown edge-evaluate mode {other:?} (want {EDGE_EVAL_POINT:?}, \
-                     {EDGE_EVAL_TANGENT:?}, {EDGE_EVAL_SECOND_DERIVATIVE:?}, \
-                     {EDGE_EVAL_CURVATURE:?} or {EDGE_EVAL_CLOSEST_POINT:?})"
-                ));
-            }
-        }
-
-        Ok(BodyEdgeEvaluateOutput {
-            points: (!points.is_empty()).then_some(points),
-            tangents: (!tangents.is_empty()).then_some(tangents),
-            second_derivatives: (!second_derivatives.is_empty()).then_some(second_derivatives),
-            curvatures: (!curvatures.is_empty()).then_some(curvatures),
-            curvature_normals: (!curvature_normals.is_empty()).then_some(curvature_normals),
-            params: (!params.is_empty()).then_some(params),
-            param_range: [t0, t1],
-        })
+        eval_edge_mode(&curve, effective, param_inputs, inputs, [t0, t1])
     }
 
     /// Evaluate `curvature` or `secondDerivatives` on one face addressed by its reference key.
@@ -209,70 +121,10 @@ impl NamedSolid {
         let face = topods::face(&face_shape).map_err(|cause| cause.to_string())?;
         let surf = BRepAdaptorSurface::with_face(&face, true).map_err(|cause| cause.to_string())?;
         let reversed = face_shape.orientation() == Orientation::Reversed;
-        let u_min = clamp_domain(surf.first_u_parameter().map_err(|c| c.to_string())?);
-        let u_max = clamp_domain(surf.last_u_parameter().map_err(|c| c.to_string())?);
-        let v_min = clamp_domain(surf.first_v_parameter().map_err(|c| c.to_string())?);
-        let v_max = clamp_domain(surf.last_v_parameter().map_err(|c| c.to_string())?);
-
-        let midpoint = [0.5 * (u_min + u_max), 0.5 * (v_min + v_max)];
+        let bounds = clamped_surface_bounds(&surf)?;
+        let midpoint = [0.5 * (bounds[0] + bounds[1]), 0.5 * (bounds[2] + bounds[3])];
         let param_inputs = if inputs.is_empty() { &midpoint } else { inputs };
-
-        let mut points = Vec::new();
-        let mut normals = Vec::new();
-        let mut u_tangents = Vec::new();
-        let mut v_tangents = Vec::new();
-        let mut curvature = Vec::new();
-        let mut second_derivatives = Vec::new();
-
-        match mode {
-            FACE_EVAL_CURVATURE => {
-                for pair in param_inputs.as_chunks::<2>().0 {
-                    let d2 = surf
-                        .d2(pair[0], pair[1])
-                        .map_err(|cause| format!("faceEvaluate curvature: {cause}"))?;
-                    let du = [d2.d1u.x(), d2.d1u.y(), d2.d1u.z()];
-                    let dv = [d2.d1v.x(), d2.d1v.y(), d2.d1v.z()];
-                    let duu = [d2.d2u.x(), d2.d2u.y(), d2.d2u.z()];
-                    let duv = [d2.d2uv.x(), d2.d2uv.y(), d2.d2uv.z()];
-                    let dvv = [d2.d2v.x(), d2.d2v.y(), d2.d2v.z()];
-                    let normal = oriented_unit_normal(du, dv, reversed);
-                    let sample = compute_surface_curvature(du, dv, duu, duv, dvv, normal);
-                    points.extend_from_slice(&[d2.point.x(), d2.point.y(), d2.point.z()]);
-                    normals.extend_from_slice(&normal);
-                    curvature.push(sample);
-                }
-            }
-            FACE_EVAL_SECOND_DERIVATIVES => {
-                for pair in param_inputs.as_chunks::<2>().0 {
-                    let d2 = surf
-                        .d2(pair[0], pair[1])
-                        .map_err(|cause| format!("faceEvaluate secondDerivatives: {cause}"))?;
-                    points.extend_from_slice(&[d2.point.x(), d2.point.y(), d2.point.z()]);
-                    u_tangents.extend_from_slice(&[d2.d1u.x(), d2.d1u.y(), d2.d1u.z()]);
-                    v_tangents.extend_from_slice(&[d2.d1v.x(), d2.d1v.y(), d2.d1v.z()]);
-                    second_derivatives.push(FaceSecondDerivativeSample {
-                        duu: [d2.d2u.x(), d2.d2u.y(), d2.d2u.z()],
-                        duv: [d2.d2uv.x(), d2.d2uv.y(), d2.d2uv.z()],
-                        dvv: [d2.d2v.x(), d2.d2v.y(), d2.d2v.z()],
-                    });
-                }
-            }
-            other => {
-                return Err(format!(
-                    "unknown differential face-evaluate mode {other:?} (want {FACE_EVAL_CURVATURE:?} or {FACE_EVAL_SECOND_DERIVATIVES:?})"
-                ));
-            }
-        }
-
-        Ok(FaceDifferentialOutput {
-            points: (!points.is_empty()).then_some(points),
-            normals: (!normals.is_empty()).then_some(normals),
-            u_tangents: (!u_tangents.is_empty()).then_some(u_tangents),
-            v_tangents: (!v_tangents.is_empty()).then_some(v_tangents),
-            curvature: (!curvature.is_empty()).then_some(curvature),
-            second_derivatives: (!second_derivatives.is_empty()).then_some(second_derivatives),
-            param_range: vec![u_min, v_min, u_max, v_max],
-        })
+        eval_face_diff_mode(&surf, reversed, mode, param_inputs, bounds)
     }
 }
 
@@ -303,45 +155,65 @@ pub fn compute_surface_curvature(
     dvv: [f64; 3],
     normal: [f64; 3],
 ) -> FaceCurvatureSample {
-    let e = dot3(du, du);
-    let f = dot3(du, dv);
-    let g = dot3(dv, dv);
+    let (e, f, g) = (dot3(du, du), dot3(du, dv), dot3(dv, dv));
     let det1 = e * g - f * f;
-    let fallback_dir1 = normalize_or(du, [1.0, 0.0, 0.0]);
-    let fallback_dir2 = normalize_or(cross3(normal, fallback_dir1), [0.0, 1.0, 0.0]);
+    let frame = SurfaceFrame::new(du, dv, normal);
     if !det1.is_finite() || det1 <= crate::tolerances::SQUARED_SOLVER_TOL {
-        return FaceCurvatureSample {
-            k1: 0.0,
-            k2: 0.0,
-            dir1: fallback_dir1,
-            dir2: fallback_dir2,
-            gaussian: 0.0,
-            mean: 0.0,
-        };
+        return zero_curvature_sample(frame.fallback.0, frame.fallback.1);
     }
-    let l = dot3(duu, normal);
-    let m = dot3(duv, normal);
-    let n = dot3(dvv, normal);
+    let second = [dot3(duu, normal), dot3(duv, normal), dot3(dvv, normal)];
+    shape_operator_curvature([e, f, g, det1], second, &frame)
+}
 
-    let s11 = (g * l - f * m) / det1;
-    let s12 = (g * m - f * n) / det1;
-    let s21 = (-f * l + e * m) / det1;
-    let s22 = (-f * m + e * n) / det1;
+struct SurfaceFrame {
+    du: [f64; 3],
+    dv: [f64; 3],
+    normal: [f64; 3],
+    fallback: ([f64; 3], [f64; 3]),
+}
 
-    let gaussian = (l * n - m * m) / det1;
-    let mean = 0.5 * (s11 + s22);
+impl SurfaceFrame {
+    fn new(du: [f64; 3], dv: [f64; 3], normal: [f64; 3]) -> Self {
+        let dir1 = normalize_or(du, [1.0, 0.0, 0.0]);
+        let dir2 = normalize_or(cross3(normal, dir1), [0.0, 1.0, 0.0]);
+        Self {
+            du,
+            dv,
+            normal,
+            fallback: (dir1, dir2),
+        }
+    }
+}
+
+fn zero_curvature_sample(dir1: [f64; 3], dir2: [f64; 3]) -> FaceCurvatureSample {
+    FaceCurvatureSample {
+        k1: 0.0,
+        k2: 0.0,
+        dir1,
+        dir2,
+        gaussian: 0.0,
+        mean: 0.0,
+    }
+}
+
+fn shape_operator_matrix([e, f, g, det1]: [f64; 4], [l, m, n]: [f64; 3]) -> [[f64; 2]; 2] {
+    [
+        [(g * l - f * m) / det1, (g * m - f * n) / det1],
+        [(-f * l + e * m) / det1, (-f * m + e * n) / det1],
+    ]
+}
+
+fn shape_operator_curvature(
+    first: [f64; 4],
+    [l, m, n]: [f64; 3],
+    frame: &SurfaceFrame,
+) -> FaceCurvatureSample {
+    let shape_op = shape_operator_matrix(first, [l, m, n]);
+    let gaussian = (l * n - m * m) / first[3];
+    let mean = 0.5 * (shape_op[0][0] + shape_op[1][1]);
     let disc = (mean * mean - gaussian).max(0.0).sqrt();
-    let k1 = mean + disc;
-    let k2 = mean - disc;
-
-    let (dir1, dir2) = if (k1 - k2).abs() <= crate::tolerances::SOLVER_RELATIVE_TOL {
-        (fallback_dir1, fallback_dir2)
-    } else {
-        let d1 = principal_direction_3d([[s11, s12], [s21, s22]], k1, du, dv, fallback_dir1);
-        let d2 = normalize_or(cross3(normal, d1), fallback_dir2);
-        (d1, d2)
-    };
-
+    let (k1, k2) = (mean + disc, mean - disc);
+    let (dir1, dir2) = principal_directions(shape_op, k1, k2, frame);
     FaceCurvatureSample {
         k1,
         k2,
@@ -349,6 +221,21 @@ pub fn compute_surface_curvature(
         dir2,
         gaussian,
         mean,
+    }
+}
+
+fn principal_directions(
+    shape_op: [[f64; 2]; 2],
+    k1: f64,
+    k2: f64,
+    frame: &SurfaceFrame,
+) -> ([f64; 3], [f64; 3]) {
+    if (k1 - k2).abs() <= crate::tolerances::SOLVER_RELATIVE_TOL {
+        frame.fallback
+    } else {
+        let d1 = principal_direction_3d(shape_op, k1, frame.du, frame.dv, frame.fallback.0);
+        let d2 = normalize_or(cross3(frame.normal, d1), frame.fallback.1);
+        (d1, d2)
     }
 }
 
@@ -376,55 +263,26 @@ pub(crate) fn project_point_on_curve(
     t1: f64,
 ) -> Result<(f64, [f64; 3]), String> {
     const SAMPLES: usize = 64;
-    let mut best_t = t0;
-    let mut best_d2 = f64::INFINITY;
-    for i in 0..=SAMPLES {
-        let t = t0 + (t1 - t0) * (i as f64 / SAMPLES as f64);
-        if let Ok(p) = curve.value(t) {
-            let d2 = dist2([p.x(), p.y(), p.z()], target);
-            if d2 < best_d2 {
-                best_d2 = d2;
-                best_t = t;
-            }
-        }
-    }
+    let best_t = coarse_curve_projection(curve, target, t0, t1, SAMPLES);
     let step = (t1 - t0) / SAMPLES as f64;
-    let mut lo = (best_t - step).max(t0);
-    let mut hi = (best_t + step).min(t1);
-    let phi = 0.5 * (5.0_f64.sqrt() - 1.0);
-    for _ in 0..32 {
-        if (hi - lo).abs() <= crate::tolerances::SUB_PARAMETRIC_TOL {
-            break;
-        }
-        let c = hi - phi * (hi - lo);
-        let d = lo + phi * (hi - lo);
-        let dc = curve
-            .value(c)
-            .map(|p| dist2([p.x(), p.y(), p.z()], target))
-            .unwrap_or(f64::INFINITY);
-        let dd = curve
-            .value(d)
-            .map(|p| dist2([p.x(), p.y(), p.z()], target))
-            .unwrap_or(f64::INFINITY);
-        if dc < dd {
-            hi = d;
-        } else {
-            lo = c;
-        }
-    }
-    let t = 0.5 * (lo + hi);
+    let t = golden_section_curve_projection(
+        curve,
+        target,
+        [(best_t - step).max(t0), (best_t + step).min(t1)],
+    );
     let p = curve.value(t).map_err(|cause| cause.to_string())?;
     Ok((t, [p.x(), p.y(), p.z()]))
 }
 
-fn oriented_unit_normal(du: [f64; 3], dv: [f64; 3], reversed: bool) -> [f64; 3] {
-    let n = cross3(du, dv);
-    let len = dot3(n, n).sqrt();
-    if !len.is_finite() || len <= crate::tolerances::SINGULARITY_TOL {
-        return [0.0, 0.0, if reversed { -1.0 } else { 1.0 }];
+fn edge_curve_and_range(edge_shape: &Shape) -> Result<(BRepAdaptorCurve, f64, f64), String> {
+    let edge = topods::edge(edge_shape).map_err(|cause| cause.to_string())?;
+    if BRepTool::degenerated(&edge).unwrap_or(false) {
+        return Err("cannot evaluate a degenerated edge".into());
     }
-    let sign = if reversed { -1.0 } else { 1.0 };
-    [sign * n[0] / len, sign * n[1] / len, sign * n[2] / len]
+    let curve = BRepAdaptorCurve::with_edge(&edge).map_err(|cause| cause.to_string())?;
+    let t0 = curve.first_parameter().map_err(|cause| cause.to_string())?;
+    let t1 = curve.last_parameter().map_err(|cause| cause.to_string())?;
+    Ok((curve, t0, t1))
 }
 
 fn normalize_or(v: [f64; 3], fallback: [f64; 3]) -> [f64; 3] {
@@ -434,30 +292,4 @@ fn normalize_or(v: [f64; 3], fallback: [f64; 3]) -> [f64; 3] {
     } else {
         [v[0] / len, v[1] / len, v[2] / len]
     }
-}
-
-fn clamp_domain(v: f64) -> f64 {
-    if !v.is_finite() {
-        if v.is_sign_negative() {
-            -DOMAIN_CLAMP
-        } else {
-            DOMAIN_CLAMP
-        }
-    } else {
-        v.clamp(-DOMAIN_CLAMP, DOMAIN_CLAMP)
-    }
-}
-
-fn require_finite_scalar(v: f64, label: &str) -> Result<(), String> {
-    if !v.is_finite() {
-        return Err(format!("{label} {v}: expected a finite number"));
-    }
-    Ok(())
-}
-
-fn dist2(a: [f64; 3], b: [f64; 3]) -> f64 {
-    let dx = a[0] - b[0];
-    let dy = a[1] - b[1];
-    let dz = a[2] - b[2];
-    dx * dx + dy * dy + dz * dz
 }

@@ -5,6 +5,7 @@ use super::{
     hole_evaluation::analytic_bounds, *,
 };
 use crate::{
+    document_sketch::DocumentSketchId,
     feature::sketch_prism::{
         PrismBoolean, ResolvedSketchPrism, SketchPrismDirection, SketchPrismSelection,
         SurfaceExtrudeBound, SurfaceExtrudeBounds,
@@ -12,6 +13,24 @@ use crate::{
     sketch::SketchPlane,
 };
 use martensite_tkbrep::topods::Shape;
+
+type TrimmedPrismResult =
+    Result<(Shape, Option<crate::kernel::PrismResolution>), PartFeatureFailure<EvaluationFailure>>;
+type TrimmedBatchResult = Result<
+    (Vec<Shape>, Option<crate::kernel::PrismResolution>),
+    PartFeatureFailure<EvaluationFailure>,
+>;
+
+#[derive(Clone, Copy)]
+struct SurfaceExtrudeCtx {
+    origin: [f64; 3],
+    normal: [f64; 3],
+    z_min: f64,
+    z_max: f64,
+    margin: f64,
+    plane_half_size: f64,
+    is_cut: bool,
+}
 
 impl CertifiedNamedSolidEvaluator<'_> {
     pub(super) fn evaluate_named_prism_to_surface(
@@ -21,322 +40,202 @@ impl CertifiedNamedSolidEvaluator<'_> {
         input: ResolvedSketchPrism<'_>,
         bounds: SurfaceExtrudeBounds<'_, NamedSolid>,
     ) -> Result<Vec<NamedSolid>, PartFeatureFailure<EvaluationFailure>> {
-        let fail = |message: String| prism_refusal(feature, message);
-        let sketch_id = input.sketch.sketch.id();
-        let sketch_plane = input.sketch.plane;
-        let origin = sketch_plane.recipe().origin;
-        let normal = sketch_plane.normal();
-        let is_cut = matches!(target, Some((_, PrismBoolean::Cut)));
+        let ctx = self.surface_extrude_ctx(feature, input.sketch.plane, &bounds, target)?;
+        let (trimmed, res) = self.trim_all_profiles(feature, &input, &bounds, ctx)?;
+        let tools = self.maybe_invert_flip_cut(feature, &input, target, ctx, trimmed)?;
+        let sk = input.sketch.sketch.id();
+        match target {
+            None => self.finalize_standalone_surface_extrude((feature, sk), tools, res),
+            Some((b, k)) => {
+                self.finalize_boolean_surface_extrude((feature, sk), (b, k), tools, res)
+            }
+        }
+    }
 
+    fn surface_extrude_ctx(
+        &self,
+        f: FeatureId,
+        plane: SketchPlane,
+        bounds: &SurfaceExtrudeBounds<'_, NamedSolid>,
+        target: Option<(&NamedSolid, PrismBoolean)>,
+    ) -> Result<SurfaceExtrudeCtx, PartFeatureFailure<EvaluationFailure>> {
+        let (origin, normal) = (plane.recipe().origin, plane.normal());
         let (z_min, z_max) =
-            collect_bound_z_range(self.history, self.document, origin, normal, &bounds, target)
-                .map_err(fail)?;
-        let span_extent = (z_max - z_min).abs().max(z_max.abs()).max(z_min.abs());
-        let margin = (span_extent * 0.5).max(5.0);
-        let plane_half_size = (span_extent * 4.0).max(100.0);
+            collect_bound_z_range(self.history, self.document, origin, normal, bounds, target)
+                .map_err(|m| prism_refusal(f, m))?;
+        Ok(build_extrude_ctx(
+            origin,
+            normal,
+            (z_min, z_max),
+            matches!(target, Some((_, PrismBoolean::Cut))),
+        ))
+    }
 
-        let selections: Vec<&SketchPrismSelection> = std::iter::once(input.selection)
+    fn trim_all_profiles(
+        &mut self,
+        feature: FeatureId,
+        input: &ResolvedSketchPrism<'_>,
+        bounds: &SurfaceExtrudeBounds<'_, NamedSolid>,
+        ctx: SurfaceExtrudeCtx,
+    ) -> TrimmedBatchResult {
+        let sels: Vec<_> = std::iter::once(input.selection)
             .chain(input.additional_outputs.iter().map(|out| &out.selection))
             .collect();
-
-        let mut trimmed_solids = Vec::with_capacity(selections.len());
-        let mut resolution = None;
-        for selection in selections {
-            let (solid, res) = if bounds.directional {
-                self.trim_directional_profile(
-                    feature,
-                    &input,
-                    selection,
-                    &bounds,
-                    origin,
-                    normal,
-                    z_min,
-                    z_max,
-                    margin,
-                    plane_half_size,
-                    is_cut,
-                )?
-            } else {
-                self.trim_legacy_profile(
-                    feature,
-                    &input,
-                    selection,
-                    &bounds,
-                    origin,
-                    normal,
-                    z_min,
-                    z_max,
-                    margin,
-                    plane_half_size,
-                )?
-            };
-            validate_trimmed_solid(&solid).map_err(fail)?;
-            if resolution.is_none() {
-                resolution = res;
-            }
-            trimmed_solids.push(solid);
+        let (mut trimmed, mut resolution) = (Vec::with_capacity(sels.len()), None);
+        for sel in sels {
+            let (solid, res) = self.trim_one_profile(feature, input, sel, bounds, ctx)?;
+            resolution = resolution.or(res);
+            trimmed.push(solid);
         }
-
-        let final_tools: Vec<Shape> = if input.flip_side_to_cut {
-            let Some((body, PrismBoolean::Cut)) = target else {
-                return Err(fail(
-                    "extrude flip side to cut: expected operation Cut".into(),
-                ));
-            };
-            let body_shape = body
-                .native_shape(self.history, self.document)
-                .map_err(fail)?;
-            let (mut s_lo, mut s_hi) = (f64::INFINITY, f64::NEG_INFINITY);
-            for solid in &trimmed_solids {
-                let [lo, hi] = project_box_on_axis(
-                    analytic_bounds(solid, "flip side cut tool").map_err(fail)?,
-                    origin,
-                    normal,
-                );
-                s_lo = s_lo.min(lo);
-                s_hi = s_hi.max(hi);
-            }
-            vec![
-                build_flip_side_cut_shape(body_shape, sketch_plane, s_lo, s_hi, &trimmed_solids)
-                    .map_err(fail)?,
-            ]
-        } else {
-            trimmed_solids
-        };
-
-        match target {
-            None => {
-                let mut combined = final_tools.into_iter();
-                let mut solid = combined.next().ok_or_else(|| {
-                    fail("extrude to surface: expected at least one solid".into())
-                })?;
-                for extra in combined {
-                    solid = fuse_shapes(&solid, &extra).map_err(fail)?;
-                }
-                let (body_key, named_tool_faces) = name_solid_faces(
-                    self.document,
-                    feature,
-                    sketch_id,
-                    "surface-extrude-face",
-                    &solid,
-                )
-                .map_err(fail)?;
-                let candidate = blend::BlendCandidate::standalone(
-                    resolution,
-                    solid,
-                    &named_tool_faces,
-                    body_key,
-                    self.document,
-                    self.history.evaluation_scope(),
-                );
-                let named = candidate
-                    .name_topology(self.history, self.document, feature)
-                    .map_err(fail)?;
-                Ok(vec![NamedSolid::Derived(Box::new(named))])
-            }
-            Some((body, kind)) => {
-                let mut tools = Vec::with_capacity(final_tools.len());
-                for (idx, solid) in final_tools.into_iter().enumerate() {
-                    let prefix = format!("surface-extrude-p{}-face", idx + 1);
-                    let (_, sources) =
-                        name_solid_faces(self.document, feature, sketch_id, &prefix, &solid)
-                            .map_err(fail)?;
-                    tools.push(BooleanTool {
-                        shape: solid,
-                        sources,
-                        resolution,
-                    });
-                }
-                let candidate = body
-                    .extrusion_boolean_tools(self.history, self.document, tools, kind)
-                    .map_err(fail)?;
-                self.finalize_boolean_candidate(feature, body, candidate, None, fail)
-            }
-        }
+        Ok((trimmed, resolution))
     }
 
-    #[allow(clippy::too_many_arguments)]
+    fn trim_one_profile<'a>(
+        &mut self,
+        feature: FeatureId,
+        input: &ResolvedSketchPrism<'a>,
+        sel: &'a SketchPrismSelection,
+        bounds: &SurfaceExtrudeBounds<'_, NamedSolid>,
+        ctx: SurfaceExtrudeCtx,
+    ) -> TrimmedPrismResult {
+        let (solid, res) = if bounds.directional {
+            self.trim_directional_profile(feature, input, sel, bounds, ctx)?
+        } else {
+            self.trim_legacy_profile(feature, input, sel, bounds, ctx)?
+        };
+        validate_trimmed_solid(&solid).map_err(|m| prism_refusal(feature, m))?;
+        Ok((solid, res))
+    }
+
+    fn maybe_invert_flip_cut(
+        &self,
+        f: FeatureId,
+        input: &ResolvedSketchPrism<'_>,
+        target: Option<(&NamedSolid, PrismBoolean)>,
+        ctx: SurfaceExtrudeCtx,
+        trimmed: Vec<Shape>,
+    ) -> Result<Vec<Shape>, PartFeatureFailure<EvaluationFailure>> {
+        if !input.flip_side_to_cut {
+            return Ok(trimmed);
+        }
+        let Some((body, PrismBoolean::Cut)) = target else {
+            return Err(prism_refusal(
+                f,
+                "extrude flip side to cut: expected operation Cut".into(),
+            ));
+        };
+        self.invert_flip_cut_tools(f, body, input.sketch.plane, ctx, &trimmed)
+    }
+
+    fn invert_flip_cut_tools(
+        &self,
+        f: FeatureId,
+        body: &NamedSolid,
+        plane: SketchPlane,
+        ctx: SurfaceExtrudeCtx,
+        trimmed: &[Shape],
+    ) -> Result<Vec<Shape>, PartFeatureFailure<EvaluationFailure>> {
+        let fail = |m: String| prism_refusal(f, m);
+        let s = body
+            .native_shape(self.history, self.document)
+            .map_err(fail)?;
+        let (lo, hi) = combined_z_range(trimmed, ctx.origin, ctx.normal).map_err(fail)?;
+        Ok(vec![
+            build_flip_side_cut_shape(s, plane, lo, hi, trimmed).map_err(fail)?,
+        ])
+    }
+
+    fn finalize_standalone_surface_extrude(
+        &self,
+        (feature, sk): (FeatureId, DocumentSketchId),
+        tools: Vec<Shape>,
+        res: Option<crate::kernel::PrismResolution>,
+    ) -> Result<Vec<NamedSolid>, PartFeatureFailure<EvaluationFailure>> {
+        let fail = |m: String| prism_refusal(feature, m);
+        let solid = fuse_all_solids(tools).map_err(fail)?;
+        let (key, faces) =
+            name_solid_faces(self.document, feature, sk, "surface-extrude-face", &solid)
+                .map_err(fail)?;
+        let scope = self.history.evaluation_scope();
+        let cand = blend::BlendCandidate::standalone(res, solid, &faces, key, self.document, scope);
+        let named = cand
+            .name_topology(self.history, self.document, feature)
+            .map_err(fail)?;
+        Ok(vec![NamedSolid::Derived(Box::new(named))])
+    }
+
+    fn finalize_boolean_surface_extrude(
+        &self,
+        (f, sk): (FeatureId, DocumentSketchId),
+        (body, kind): (&NamedSolid, PrismBoolean),
+        final_tools: Vec<Shape>,
+        res: Option<crate::kernel::PrismResolution>,
+    ) -> Result<Vec<NamedSolid>, PartFeatureFailure<EvaluationFailure>> {
+        let fail = |m: String| prism_refusal(f, m);
+        let tools =
+            name_boolean_surface_tools(self.document, f, sk, final_tools, res).map_err(fail)?;
+        let cand = body
+            .extrusion_boolean_tools(self.history, self.document, tools, kind)
+            .map_err(fail)?;
+        self.finalize_boolean_candidate(f, body, cand, None, fail)
+    }
+
     fn trim_directional_profile<'a>(
         &mut self,
-        feature: FeatureId,
+        f: FeatureId,
         input: &ResolvedSketchPrism<'a>,
-        selection: &'a SketchPrismSelection,
+        sel: &'a SketchPrismSelection,
         bounds: &SurfaceExtrudeBounds<'_, NamedSolid>,
-        origin: [f64; 3],
-        normal: [f64; 3],
-        z_min: f64,
-        z_max: f64,
-        margin: f64,
-        plane_half_size: f64,
-        is_cut: bool,
-    ) -> Result<
-        (Shape, Option<crate::kernel::PrismResolution>),
-        PartFeatureFailure<EvaluationFailure>,
-    > {
-        let fail = |message: String| prism_refusal(feature, message);
-        let sign1 = if bounds.direction == SketchPrismDirection::Negative {
-            -1.0
-        } else {
-            1.0
-        };
-        let bound1 = bounds
-            .to
-            .as_ref()
-            .ok_or_else(|| fail("directional extrude: missing primary bound".into()))?;
-        let (solid1, res1) = self.build_one_direction(
-            feature,
-            input,
-            selection,
-            bound1,
-            origin,
-            normal,
-            sign1,
-            z_min,
-            z_max,
-            margin,
-            plane_half_size,
-            is_cut,
-        )?;
-        let Some(bound2) = bounds.from.as_ref() else {
+        ctx: SurfaceExtrudeCtx,
+    ) -> TrimmedPrismResult {
+        let s1 = direction_sign(bounds.direction);
+        let b1 = bounds.to.as_ref().ok_or_else(|| missing_primary_bound(f))?;
+        let (solid1, res1) = self.build_one_direction(f, input, sel, b1, (s1, ctx))?;
+        let Some(b2) = bounds.from.as_ref() else {
             return Ok((solid1, res1));
         };
-        let other = input.one_side(selection, input.second_taper_radians);
-        let (solid2, res2) = self.build_one_direction(
-            feature,
-            &other,
-            selection,
-            bound2,
-            origin,
-            normal,
-            -sign1,
-            z_min,
-            z_max,
-            margin,
-            plane_half_size,
-            is_cut,
-        )?;
-        let combined = fuse_shapes(&solid1, &solid2).map_err(fail)?;
-        Ok((combined, res1.or(res2)))
+        let other = input.one_side(sel, input.second_taper_radians);
+        let (solid2, res2) = self.build_one_direction(f, &other, sel, b2, (-s1, ctx))?;
+        let fused = fuse_shapes(&solid1, &solid2).map_err(|m| prism_refusal(f, m))?;
+        Ok((fused, res1.or(res2)))
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn build_one_direction<'a>(
         &mut self,
-        feature: FeatureId,
+        f: FeatureId,
         input: &ResolvedSketchPrism<'a>,
-        selection: &'a SketchPrismSelection,
+        sel: &'a SketchPrismSelection,
         bound: &SurfaceExtrudeBound<'_, NamedSolid>,
-        origin: [f64; 3],
-        normal: [f64; 3],
-        sign: f64,
-        z_min: f64,
-        z_max: f64,
-        margin: f64,
-        plane_half_size: f64,
-        is_cut: bool,
-    ) -> Result<
-        (Shape, Option<crate::kernel::PrismResolution>),
-        PartFeatureFailure<EvaluationFailure>,
-    > {
-        let fail = |message: String| prism_refusal(feature, message);
-        let [b_lo, b_hi] =
-            bound_z_interval(self.history, self.document, origin, normal, bound).map_err(fail)?;
-        let effective_sign = if sign > 0.0 && b_hi < -1e-4 {
-            -1.0
-        } else if sign < 0.0 && b_lo > 1e-4 {
-            1.0
-        } else {
-            sign
-        };
-        let (ext_lo, ext_hi) = if effective_sign > 0.0 {
-            (0.0, z_max.max(b_hi).max(0.0) + margin)
-        } else {
-            (z_min.min(b_lo).min(0.0) - margin, 0.0)
-        };
-        let (over_shape, res) = self.build_over_prism(
-            feature,
-            input,
-            selection,
-            input.sketch.plane,
-            ext_lo,
-            ext_hi,
-        )?;
-        let trimmed = trim_directional_half(
-            self.history,
-            self.document,
-            &over_shape,
-            bound,
-            origin,
-            normal,
-            ext_lo,
-            ext_hi,
-            plane_half_size,
-            is_cut,
-        )
-        .map_err(fail)?;
+        (sign, ctx): (f64, SurfaceExtrudeCtx),
+    ) -> TrimmedPrismResult {
+        let (h, d) = (self.history, self.document);
+        let [lo, hi] = bound_z_interval(h, d, ctx.origin, ctx.normal, bound)
+            .map_err(|m| prism_refusal(f, m))?;
+        let span = directional_over_span(sign, (lo, hi), ctx);
+        let (over, res) = self.build_over_prism(f, input, sel, input.sketch.plane, span)?;
+        let (ax, fl) = ((ctx.origin, ctx.normal), (ctx.plane_half_size, ctx.is_cut));
+        let trimmed = trim_directional_half((h, d), &over, bound, ax, span, fl)
+            .map_err(|m| prism_refusal(f, m))?;
         Ok((trimmed, res))
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn trim_legacy_profile<'a>(
         &mut self,
-        feature: FeatureId,
+        f: FeatureId,
         input: &ResolvedSketchPrism<'a>,
-        selection: &'a SketchPrismSelection,
+        sel: &'a SketchPrismSelection,
         bounds: &SurfaceExtrudeBounds<'_, NamedSolid>,
-        origin: [f64; 3],
-        normal: [f64; 3],
-        z_min: f64,
-        z_max: f64,
-        margin: f64,
-        plane_half_size: f64,
-    ) -> Result<
-        (Shape, Option<crate::kernel::PrismResolution>),
-        PartFeatureFailure<EvaluationFailure>,
-    > {
-        let fail = |message: String| prism_refusal(feature, message);
+        ctx: SurfaceExtrudeCtx,
+    ) -> TrimmedPrismResult {
+        let fail = |m: String| prism_refusal(f, m);
         let is_from_to = bounds.from.is_some() && bounds.to.is_some();
-        let (ext_lo, ext_hi) = if is_from_to {
-            (z_min.min(0.0) - margin, z_max.max(0.0) + margin)
-        } else if z_min >= -1e-4 && z_max > 1e-4 {
-            (0.0, z_max + margin)
-        } else if (z_max <= 1e-4 && z_min < -1e-4)
-            || bounds.direction == SketchPrismDirection::Negative
-        {
-            (z_min - margin, 0.0)
-        } else {
-            (0.0, z_max + margin)
-        };
-        let (over_shape, res) = self.build_over_prism(
-            feature,
-            input,
-            selection,
-            input.sketch.plane,
-            ext_lo,
-            ext_hi,
-        )?;
-        let mut tool_shapes = Vec::new();
-        if let Some(from) = &bounds.from {
-            tool_shapes.push(
-                build_bound_tool(self.history, self.document, from, plane_half_size)
-                    .map_err(fail)?,
-            );
-        }
-        if let Some(to) = &bounds.to {
-            tool_shapes.push(
-                build_bound_tool(self.history, self.document, to, plane_half_size).map_err(fail)?,
-            );
-        }
-        let trimmed = split_legacy_solid(
-            &over_shape,
-            &tool_shapes,
-            origin,
-            normal,
-            ext_lo,
-            ext_hi,
-            is_from_to,
-        )
-        .map_err(fail)?;
+        let (lo, hi) = legacy_over_span(bounds.direction, is_from_to, ctx);
+        let (over, res) = self.build_over_prism(f, input, sel, input.sketch.plane, (lo, hi))?;
+        let tools =
+            collect_legacy_bound_tools(self.history, self.document, bounds, ctx.plane_half_size)
+                .map_err(fail)?;
+        let trimmed = split_legacy_solid(&over, &tools, ctx.origin, ctx.normal, lo, hi, is_from_to)
+            .map_err(fail)?;
         Ok((trimmed, res))
     }
 
@@ -346,20 +245,146 @@ impl CertifiedNamedSolidEvaluator<'_> {
         input: &ResolvedSketchPrism<'a>,
         selection: &'a SketchPrismSelection,
         sketch_plane: SketchPlane,
-        ext_lo: f64,
-        ext_hi: f64,
-    ) -> Result<
-        (Shape, Option<crate::kernel::PrismResolution>),
-        PartFeatureFailure<EvaluationFailure>,
-    > {
-        let over_input =
-            over_prism_input(feature, input, selection, sketch_plane, (ext_lo, ext_hi))?;
+        ext: (f64, f64),
+    ) -> TrimmedPrismResult {
+        let over_input = over_prism_input(feature, input, selection, sketch_plane, ext)?;
         let policy = self.require_policy("extrude to surface")?;
         let over_prism = self
             .evaluate_certified_prism(feature, policy, over_input)
             .map_err(PartFeatureFailure::Kernel)?;
         let resolution = over_prism.certification.as_ref().map(|e| e.resolution);
         Ok((over_prism.snapshot.shape, resolution))
+    }
+}
+
+fn direction_sign(dir: SketchPrismDirection) -> f64 {
+    if dir == SketchPrismDirection::Negative {
+        -1.0
+    } else {
+        1.0
+    }
+}
+
+fn missing_primary_bound(f: FeatureId) -> PartFeatureFailure<EvaluationFailure> {
+    prism_refusal(f, "directional extrude: missing primary bound".into())
+}
+
+fn build_extrude_ctx(
+    origin: [f64; 3],
+    normal: [f64; 3],
+    (z_min, z_max): (f64, f64),
+    is_cut: bool,
+) -> SurfaceExtrudeCtx {
+    let span = (z_max - z_min).abs().max(z_max.abs()).max(z_min.abs());
+    SurfaceExtrudeCtx {
+        origin,
+        normal,
+        z_min,
+        z_max,
+        margin: (span * 0.5).max(5.0),
+        plane_half_size: (span * 4.0).max(100.0),
+        is_cut,
+    }
+}
+
+fn name_boolean_surface_tools(
+    doc: DocumentGuid,
+    f: FeatureId,
+    sk: DocumentSketchId,
+    final_tools: Vec<Shape>,
+    resolution: Option<crate::kernel::PrismResolution>,
+) -> Result<Vec<BooleanTool>, String> {
+    let mut out = Vec::with_capacity(final_tools.len());
+    for (i, shape) in final_tools.into_iter().enumerate() {
+        let tag = format!("surface-extrude-p{}-face", i + 1);
+        let (_, sources) = name_solid_faces(doc, f, sk, &tag, &shape)?;
+        out.push(BooleanTool {
+            shape,
+            sources,
+            resolution,
+        });
+    }
+    Ok(out)
+}
+
+fn collect_legacy_bound_tools(
+    history: &DocumentEditHistory,
+    document: DocumentGuid,
+    bounds: &SurfaceExtrudeBounds<'_, NamedSolid>,
+    plane_half_size: f64,
+) -> Result<Vec<Shape>, String> {
+    [&bounds.from, &bounds.to]
+        .into_iter()
+        .flatten()
+        .map(|b| build_bound_tool(history, document, b, plane_half_size))
+        .collect()
+}
+
+fn combined_z_range(
+    solids: &[Shape],
+    origin: [f64; 3],
+    normal: [f64; 3],
+) -> Result<(f64, f64), String> {
+    let (mut s_lo, mut s_hi) = (f64::INFINITY, f64::NEG_INFINITY);
+    for solid in solids {
+        let [lo, hi] = project_box_on_axis(
+            analytic_bounds(solid, "flip side cut tool")?,
+            origin,
+            normal,
+        );
+        (s_lo, s_hi) = (s_lo.min(lo), s_hi.max(hi));
+    }
+    Ok((s_lo, s_hi))
+}
+
+fn fuse_all_solids(tools: Vec<Shape>) -> Result<Shape, String> {
+    let mut iter = tools.into_iter();
+    let mut solid = iter
+        .next()
+        .ok_or("extrude to surface: expected at least one solid")?;
+    for extra in iter {
+        solid = fuse_shapes(&solid, &extra)?;
+    }
+    Ok(solid)
+}
+
+fn directional_over_span(
+    sign: f64,
+    (b_lo, b_hi): (f64, f64),
+    ctx: SurfaceExtrudeCtx,
+) -> (f64, f64) {
+    let effective_sign = if sign > 0.0 && b_hi < -1e-4 {
+        -1.0
+    } else if sign < 0.0 && b_lo > 1e-4 {
+        1.0
+    } else {
+        sign
+    };
+    if effective_sign > 0.0 {
+        (0.0, ctx.z_max.max(b_hi).max(0.0) + ctx.margin)
+    } else {
+        (ctx.z_min.min(b_lo).min(0.0) - ctx.margin, 0.0)
+    }
+}
+
+fn legacy_over_span(
+    direction: SketchPrismDirection,
+    is_from_to: bool,
+    ctx: SurfaceExtrudeCtx,
+) -> (f64, f64) {
+    if is_from_to {
+        (
+            ctx.z_min.min(0.0) - ctx.margin,
+            ctx.z_max.max(0.0) + ctx.margin,
+        )
+    } else if ctx.z_min >= -1e-4 && ctx.z_max > 1e-4 {
+        (0.0, ctx.z_max + ctx.margin)
+    } else if (ctx.z_max <= 1e-4 && ctx.z_min < -1e-4)
+        || direction == SketchPrismDirection::Negative
+    {
+        (ctx.z_min - ctx.margin, 0.0)
+    } else {
+        (0.0, ctx.z_max + ctx.margin)
     }
 }
 

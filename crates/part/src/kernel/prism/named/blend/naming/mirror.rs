@@ -167,20 +167,14 @@ fn build_reflected_topology(
     let keys = mirror_body_keys(solid, spec, kind)?;
     let (shape, faces) = reflect_and_name_faces(solid, spec, kind, &keys.active_body)?;
     require_unique(&faces)?;
-    let edges = incident_names(
-        spec.document,
-        spec.feature,
-        &shape,
-        ShapeEnum::Edge,
-        2,
-        &faces,
-    )?;
+    let (doc, feat) = (spec.document, spec.feature);
+    let edges = incident_names(doc, feat, &shape, ShapeEnum::Edge, 2, &faces)?;
     let naming = reflected_naming_spec(solid, spec, kind, keys, shape);
-    let topology = BlendNamedTopology::finalize_derived_with_edges(naming, faces, edges)?;
+    let topo = BlendNamedTopology::finalize_derived_with_edges(naming, faces, edges)?;
     Ok(if kind.preserves_body() {
-        topology.inherit_splits_from(solid)
+        topo.inherit_splits_from(solid)
     } else {
-        topology
+        topo
     })
 }
 
@@ -212,21 +206,29 @@ fn reflect_and_name_faces(
     body_tag: &[u8],
 ) -> Result<ShapeWithSources, String> {
     let (source_shape, source_faces) = named_source_faces(solid, spec.history, spec.document)?;
+    let req = face_reflection_request(spec, kind, body_tag);
+    let (raw, faces) = reflect_body_with_provenance(&source_shape, &source_faces, &req)?;
+    let result_shape = finalize_reflected_shape(raw, kind.is_surface())?;
+    verify_face_coverage(&result_shape, &faces)?;
+    Ok((result_shape, faces))
+}
+
+fn face_reflection_request<'a>(
+    spec: MirrorTopologySpec<'a>,
+    kind: MirrorOutputKind,
+    marker: &'a [u8],
+) -> ReflectionRequest<'a> {
     let label = if kind.is_surface() {
         "mirror surface input"
     } else {
         "mirror solid input"
     };
-    let req = ReflectionRequest {
+    ReflectionRequest {
         spec,
         label,
         role: "mirror-face",
-        marker: body_tag,
-    };
-    let (raw, faces) = reflect_body_with_provenance(&source_shape, &source_faces, &req)?;
-    let result_shape = finalize_reflected_shape(raw, kind.is_surface())?;
-    verify_face_coverage(&result_shape, &faces)?;
-    Ok((result_shape, faces))
+        marker,
+    }
 }
 
 fn finalize_reflected_shape(raw: Shape, is_surface: bool) -> Result<Shape, String> {

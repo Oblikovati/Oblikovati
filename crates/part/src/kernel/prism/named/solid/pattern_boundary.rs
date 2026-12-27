@@ -109,23 +109,24 @@ fn filter_fitting_occurrences(
 fn boundary_area_from_plane(
     plane: crate::sketch::SketchPlane,
     corners: &[[f64; 3]],
-    boundary: &ResolvedPatternBoundary,
+    b: &ResolvedPatternBoundary,
 ) -> Result<BoundaryArea, String> {
-    let origin = plane.recipe().origin;
+    let (origin, normal) = (plane.recipe().origin, plane.normal());
     let axes = [plane.recipe().x_axis, plane.recipe().y_axis];
-    let ranges = axes.map(|ax| {
-        let [lo, hi] = range_along(corners, origin, ax);
-        [lo + boundary.offset_cm, hi - boundary.offset_cm]
-    });
+    let ranges = axes.map(|ax| inset_range(range_along(corners, origin, ax), b.offset_cm));
     if ranges.iter().any(|[lo, hi]| lo > hi) {
-        return Err(boundary.failure("boundary offset exceeds boundary face extent"));
+        return Err(b.failure("boundary offset exceeds boundary face extent"));
     }
     Ok(BoundaryArea {
         origin,
         axes,
-        normal: plane.normal(),
+        normal,
         ranges,
     })
+}
+
+fn inset_range([lo, hi]: [f64; 2], offset: f64) -> [f64; 2] {
+    [lo + offset, hi - offset]
 }
 
 impl CertifiedNamedSolidEvaluator<'_> {

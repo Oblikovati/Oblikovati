@@ -19,100 +19,148 @@ use crate::{
 const OCCURRENCE_FAILURE: &str =
     "Edit circular pattern failed: one or more feature occurrences failed to execute.";
 
+type CircularEmbossCtx = (FeatureId, CircularPatternOrientation, Option<[f64; 3]>);
+
 impl CertifiedNamedSolidEvaluator<'_> {
     pub(super) fn evaluate_named_circular_pattern_feature(
         &mut self,
-        feature: FeatureId,
+        f: FeatureId,
         body: &NamedSolid,
         input: ResolvedCircularPatternFeature<'_>,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
         if input.occurrences.is_empty() {
-            return self.preserve_body_identity(feature, body);
+            return self.preserve_body_identity(f, body);
         }
-        match input.target {
-            ResolvedCircularPatternFeatureKind::Emboss { source, emboss } => self
-                .evaluate_circular_emboss(
-                    feature,
-                    body,
-                    source,
-                    emboss,
-                    input.orientation,
-                    input.base_point,
-                    &input.occurrences,
-                ),
-            ResolvedCircularPatternFeatureKind::Fillet {
-                source,
-                fillet,
-                edges,
-            } => {
-                let size = fillet.radius;
-                let source = BlendSource {
-                    feature: source,
-                    size,
-                    edges,
-                };
-                self.evaluate_fillet_pattern(feature, body, source, fillet, &input.occurrences)
+        let occ = &input.occurrences;
+        let ctx = (input.orientation, input.base_point);
+        self.dispatch_circular_target(f, body, input.target, ctx, occ)
+    }
+
+    fn dispatch_circular_target(
+        &mut self,
+        f: FeatureId,
+        body: &NamedSolid,
+        target: ResolvedCircularPatternFeatureKind<'_>,
+        (orient, base): (CircularPatternOrientation, Option<[f64; 3]>),
+        occ: &[ExtrusionPatternOccurrence],
+    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        use ResolvedCircularPatternFeatureKind as K;
+        match target {
+            K::Emboss { source, emboss } => {
+                self.evaluate_circular_emboss(f, body, emboss, (source, orient, base), occ)
             }
-            ResolvedCircularPatternFeatureKind::Chamfer {
-                source,
-                chamfer,
-                edges,
-            } => {
-                let size = chamfer.distance;
-                let source = BlendSource {
-                    feature: source,
-                    size,
-                    edges,
-                };
-                self.evaluate_chamfer_pattern(feature, body, source, chamfer, &input.occurrences)
-            }
+            K::Fillet { .. } => self.dispatch_circular_fillet(f, body, target, occ),
+            K::Chamfer { .. } => self.dispatch_circular_chamfer(f, body, target, occ),
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
+    fn dispatch_circular_fillet(
+        &mut self,
+        f: FeatureId,
+        body: &NamedSolid,
+        target: ResolvedCircularPatternFeatureKind<'_>,
+        occ: &[ExtrusionPatternOccurrence],
+    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        let ResolvedCircularPatternFeatureKind::Fillet {
+            source,
+            fillet,
+            edges,
+        } = target
+        else {
+            unreachable!()
+        };
+        let s = blend_src(source, fillet.radius, edges);
+        self.evaluate_fillet_pattern(f, body, s, fillet, occ)
+    }
+
+    fn dispatch_circular_chamfer(
+        &mut self,
+        f: FeatureId,
+        body: &NamedSolid,
+        target: ResolvedCircularPatternFeatureKind<'_>,
+        occ: &[ExtrusionPatternOccurrence],
+    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        let ResolvedCircularPatternFeatureKind::Chamfer {
+            source,
+            chamfer,
+            edges,
+        } = target
+        else {
+            unreachable!()
+        };
+        let s = blend_src(source, chamfer.distance, edges);
+        self.evaluate_chamfer_pattern(f, body, s, chamfer, occ)
+    }
+
     fn evaluate_circular_emboss(
         &mut self,
-        feature: FeatureId,
+        f: FeatureId,
         body: &NamedSolid,
-        source: FeatureId,
         emboss: ResolvedSketchEmboss<'_>,
-        orientation: CircularPatternOrientation,
-        base_point: Option<[f64; 3]>,
-        occurrences: &[ExtrusionPatternOccurrence],
+        (src, orient, base): CircularEmbossCtx,
+        occ: &[ExtrusionPatternOccurrence],
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        let failure = |cause: String| prism_refusal(feature, cause);
-        let seed_anchor = base_point.unwrap_or(emboss.sketch.plane.recipe().origin);
-        let (body_parent, seed, operation) =
-            self.evaluate_emboss_seed(feature, body, source, emboss, OCCURRENCE_FAILURE)?;
-        let mut tools = Vec::with_capacity(occurrences.len());
-        for (idx, occurrence) in occurrences.iter().enumerate() {
-            let marker = SemanticReferenceName::new(
-                self.document,
-                feature.0,
-                4,
-                "circular-pattern",
-                "occurrence",
-                &[source.0, (idx + 1) as u64],
-            )
-            .and_then(|name| name.encode())
-            .map_err(failure)?;
-            let motion = match orientation {
-                CircularPatternOrientation::Fixed => occurrence.motion.without_turn(seed_anchor),
-                CircularPatternOrientation::Rotational => occurrence.motion,
-            };
-            let motion = super::move_body_evaluation::to_rigid_motion(&motion);
-            let tool = seed
-                .transformed_boolean_tool(self.history, self.document, motion, &marker)
-                .map_err(|cause| failure(format!("occurrence {}: {cause}", idx + 1)))?;
-            tools.push(tool);
-        }
-        self.apply_boolean_pattern_tools(
-            feature,
-            body,
-            &body_parent,
-            tools,
-            operation,
-            "circular pattern emboss",
-        )
+        let anchor = base.unwrap_or(emboss.sketch.plane.recipe().origin);
+        let (par, seed, op) =
+            self.evaluate_emboss_seed(f, body, src, emboss, OCCURRENCE_FAILURE)?;
+        let tools = self.build_circular_emboss_tools((f, src), &seed, (orient, anchor), occ)?;
+        self.apply_boolean_pattern_tools(f, body, &par, tools, op, "circular pattern emboss")
     }
+
+    fn build_circular_emboss_tools(
+        &self,
+        ids: (FeatureId, FeatureId),
+        seed: &NamedPrismSnapshot,
+        orient: (CircularPatternOrientation, [f64; 3]),
+        occ: &[ExtrusionPatternOccurrence],
+    ) -> Result<Vec<blend::extrusion_boolean::BooleanTool>, PartFeatureFailure<EvaluationFailure>>
+    {
+        occ.iter()
+            .enumerate()
+            .map(|(i, o)| self.circular_emboss_tool(ids, seed, orient, (i, o)))
+            .collect()
+    }
+
+    fn circular_emboss_tool(
+        &self,
+        (f, src): (FeatureId, FeatureId),
+        seed: &NamedPrismSnapshot,
+        (orient, anchor): (CircularPatternOrientation, [f64; 3]),
+        (idx, occ): (usize, &ExtrusionPatternOccurrence),
+    ) -> Result<blend::extrusion_boolean::BooleanTool, PartFeatureFailure<EvaluationFailure>> {
+        let fail = |c: String| prism_refusal(f, c);
+        let marker = circular_marker(self.document, f, src, idx).map_err(fail)?;
+        let raw = match orient {
+            CircularPatternOrientation::Fixed => occ.motion.without_turn(anchor),
+            CircularPatternOrientation::Rotational => occ.motion,
+        };
+        let motion = super::move_body_evaluation::to_rigid_motion(&raw);
+        seed.transformed_boolean_tool(self.history, self.document, motion, &marker)
+            .map_err(|c| fail(format!("occurrence {}: {c}", idx + 1)))
+    }
+}
+
+fn blend_src(feature: FeatureId, size: f64, edges: usize) -> BlendSource {
+    BlendSource {
+        feature,
+        size,
+        edges,
+    }
+}
+
+fn circular_marker(
+    doc: DocumentGuid,
+    f: FeatureId,
+    src: FeatureId,
+    idx: usize,
+) -> Result<Vec<u8>, String> {
+    SemanticReferenceName::new(
+        doc,
+        f.0,
+        4,
+        "circular-pattern",
+        "occurrence",
+        &[src.0, (idx + 1) as u64],
+    )
+    .and_then(|n| n.encode())
 }

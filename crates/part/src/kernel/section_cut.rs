@@ -307,24 +307,31 @@ fn window_prism(
     window: PlanarWindow,
     [bottom, height]: [f64; 2],
 ) -> Result<Shape, String> {
-    let axes = |[x, y]: [f64; 2]| {
-        axes_at(
-            model_point(frame, [x, y, bottom]),
-            frame.normal,
-            frame.x_direction,
-        )
-    };
     match window {
         PlanarWindow::Rectangle { min, max } => {
-            solid_box(axes(min)?, [max[0] - min[0], max[1] - min[1], height])
+            let axes = window_axes(frame, min, bottom)?;
+            solid_box(axes, [max[0] - min[0], max[1] - min[1], height])
         }
         PlanarWindow::Disc { center, radius } => {
-            BRepPrimAPIMakeCylinder::with_axes(axes(center)?, radius, height)
+            let axes = window_axes(frame, center, bottom)?;
+            BRepPrimAPIMakeCylinder::with_axes(axes, radius, height)
                 .shape()
                 .cloned()
                 .map_err(|cause| format!("break-out of radius {radius} cm: {cause}"))
         }
     }
+}
+
+fn window_axes(
+    frame: DrawingProjectionFrame,
+    [x, y]: [f64; 2],
+    bottom: f64,
+) -> Result<Axis2, String> {
+    axes_at(
+        model_point(frame, [x, y, bottom]),
+        frame.normal,
+        frame.x_direction,
+    )
 }
 
 fn solid_box(axes: Axis2, [x, y, z]: [f64; 3]) -> Result<Shape, String> {

@@ -82,30 +82,43 @@ impl CertifiedNamedSolidEvaluator<'_> {
 
     fn build_loft_topology(
         &self,
-        feature: FeatureId,
+        f: FeatureId,
         input: ResolvedLoft<'_>,
         policy: PrismResolutionPolicy,
     ) -> Result<Result<BlendNamedTopology, String>, PartFeatureFailure<EvaluationFailure>> {
-        let err = |e: EvaluationFailure| PartFeatureFailure::Kernel(e.for_feature(feature));
-        let (h, d) = (self.history, self.document);
         match input {
-            ResolvedLoft::Circles(i) => {
-                let cand = crate::kernel::loft::build_loft(&i, policy).map_err(err)?;
-                let secs = i.sections.map(|s| s.source);
-                Ok(BlendNamedTopology::from_loft(
-                    h,
-                    d,
-                    feature,
-                    secs,
-                    i.center_line.map(|p| p.source),
-                    cand,
+            ResolvedLoft::Circles(i) => self.build_circle_loft_topology(f, i, policy),
+            ResolvedLoft::Profiles(i) => {
+                let c = crate::kernel::loft::build_profile_loft(&i, policy)
+                    .map_err(|e| PartFeatureFailure::Kernel(e.for_feature(f)))?;
+                Ok(BlendNamedTopology::from_profile_loft(
+                    self.history,
+                    self.document,
+                    f,
+                    c,
                 ))
             }
-            ResolvedLoft::Profiles(i) => {
-                let cand = crate::kernel::loft::build_profile_loft(&i, policy).map_err(err)?;
-                Ok(BlendNamedTopology::from_profile_loft(h, d, feature, cand))
-            }
         }
+    }
+
+    fn build_circle_loft_topology(
+        &self,
+        f: FeatureId,
+        i: Box<crate::feature::sketch_loft::ResolvedSketchLoft>,
+        policy: PrismResolutionPolicy,
+    ) -> Result<Result<BlendNamedTopology, String>, PartFeatureFailure<EvaluationFailure>> {
+        let c = crate::kernel::loft::build_loft(&i, policy)
+            .map_err(|e| PartFeatureFailure::Kernel(e.for_feature(f)))?;
+        let s = i.sections.map(|x| x.source);
+        let cl = i.center_line.map(|p| p.source);
+        Ok(BlendNamedTopology::from_loft(
+            self.history,
+            self.document,
+            f,
+            s,
+            cl,
+            c,
+        ))
     }
 
     pub(super) fn evaluate_named_revolve(

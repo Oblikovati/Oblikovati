@@ -137,18 +137,31 @@ fn add_circle_cap_edges(
     while exp.more() {
         let edge =
             topods::edge(exp.current()).map_err(|c| format!("freeform cylinder edge cast: {c}"))?;
-        if let Ok(curve) = BRepAdaptorCurve::with_edge(&edge)
-            && matches!(curve.get_type(), Ok(CurveType::Circle))
-        {
-            fillet
-                .add_with_radius(radius, &edge)
-                .map_err(|c| format!("freeform cylinder fillet edge: {c}"))?;
-            added += 1;
-        }
+        added += usize::from(try_add_circle_edge(fillet, &edge, radius)?);
         exp.next()
             .map_err(|c| format!("freeform cylinder edge next: {c}"))?;
     }
     Ok(added)
+}
+
+fn try_add_circle_edge(
+    fillet: &mut BRepFilletAPIMakeFillet,
+    edge: &martensite_tkbrep::topods::Edge,
+    radius: f64,
+) -> Result<bool, String> {
+    if !is_circle_edge(edge) {
+        return Ok(false);
+    }
+    fillet
+        .add_with_radius(radius, edge)
+        .map_err(|c| format!("freeform cylinder fillet edge: {c}"))?;
+    Ok(true)
+}
+
+fn is_circle_edge(edge: &martensite_tkbrep::topods::Edge) -> bool {
+    BRepAdaptorCurve::with_edge(edge)
+        .ok()
+        .is_some_and(|curve| matches!(curve.get_type(), Ok(CurveType::Circle)))
 }
 
 fn validate_freeform_surface(shape: &Shape) -> Result<(), String> {

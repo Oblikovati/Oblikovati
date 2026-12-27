@@ -217,11 +217,7 @@ fn build_arc_2d(
     pts: (SketchEntityId, SketchEntityId, SketchEntityId),
     ccw: bool,
 ) -> Result<Handle<dyn Geom2dCurve>, EvaluationFailure> {
-    let (c, s, e) = (
-        pt2(sketch, id, pts.0)?,
-        pt2(sketch, id, pts.1)?,
-        pt2(sketch, id, pts.2)?,
-    );
+    let (c, s, e) = resolve_arc_points(sketch, id, pts)?;
     let err = |cause: Failure| path_input(id, cause.to_string());
     let (sx, sy) = (s[0] - c[0], s[1] - c[1]);
     let dir = Direction2::new(sx, sy).map_err(err)?;
@@ -231,6 +227,20 @@ fn build_arc_2d(
     let h: Handle<dyn Geom2dCurve> = Handle::new(circ).cast();
     let sweep = arc_sweep_angle([sx, sy], [e[0] - c[0], e[1] - c[1]], ccw);
     Ok(Handle::new(Geom2dTrimmedCurve::new(&h, 0.0, sweep, true, false).map_err(err)?).cast())
+}
+
+type Arc2DPoints = ([f64; 2], [f64; 2], [f64; 2]);
+
+fn resolve_arc_points(
+    sketch: &Sketch2D,
+    id: SketchEntityId,
+    pts: (SketchEntityId, SketchEntityId, SketchEntityId),
+) -> Result<Arc2DPoints, EvaluationFailure> {
+    Ok((
+        pt2(sketch, id, pts.0)?,
+        pt2(sketch, id, pts.1)?,
+        pt2(sketch, id, pts.2)?,
+    ))
 }
 
 fn arc_sweep_angle(start_vec: [f64; 2], end_vec: [f64; 2], ccw: bool) -> f64 {

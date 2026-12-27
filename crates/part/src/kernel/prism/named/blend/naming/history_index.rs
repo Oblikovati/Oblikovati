@@ -235,6 +235,15 @@ fn resolve_multi_retained(
     if !retained.iter().all(|r| r.transient) {
         return Ok(None);
     }
+    merged_transient_name(retained, kind, document, feature)
+}
+
+fn merged_transient_name(
+    retained: &[&BlendHistoryRecord],
+    kind: u32,
+    document: DocumentGuid,
+    feature: FeatureId,
+) -> Result<Option<Vec<u8>>, String> {
     let mut parents: Vec<Vec<u8>> = retained.iter().map(|r| r.name.clone()).collect();
     parents.sort();
     parents.dedup();

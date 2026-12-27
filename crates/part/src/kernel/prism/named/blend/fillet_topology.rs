@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Topology queries for Fillet v2 selection modes (shared vertices, loops, solid edge groups, partial probe).
+mod chains;
+
 use super::*;
 use crate::identity::ReferenceEnvelope;
 use martensite_tkbrep::{
@@ -23,6 +25,8 @@ pub struct SharedFilletVertex {
 pub struct SolidFilletEdgeGroups {
     pub groups: Vec<Vec<Vec<u8>>>,
 }
+
+type NamedVertexPoint = (Vec<u8>, [f64; 3]);
 
 impl NamedSolid {
     /// List all named edges (kind 2) currently belonging to this solid.
@@ -53,9 +57,18 @@ impl NamedSolid {
         if selected_edges.len() < 3 {
             return Ok(Vec::new());
         }
-        let all = self.subentity_reference_keys(history, document)?;
+        let vertices = self.named_vertex_points(history, document)?;
+        let edge_endpoints = self.selected_edge_endpoints(history, document, selected_edges);
+        Ok(match_shared_vertices(vertices, &edge_endpoints))
+    }
+
+    fn named_vertex_points(
+        &self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+    ) -> Result<Vec<NamedVertexPoint>, String> {
         let mut vertices = Vec::new();
-        for key in all {
+        for key in self.subentity_reference_keys(history, document)? {
             if let Ok(env) = ReferenceEnvelope::decode(&key)
                 && env.kind == 3
                 && let Ok(pt) = self.subentity_point(history, document, &key)
@@ -63,33 +76,24 @@ impl NamedSolid {
                 vertices.push((key, pt));
             }
         }
-        let mut edge_endpoints: Vec<(Vec<u8>, Vec<[f64; 3]>)> = Vec::new();
+        Ok(vertices)
+    }
+
+    fn selected_edge_endpoints(
+        &self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        selected_edges: &[Vec<u8>],
+    ) -> Vec<(Vec<u8>, [[f64; 3]; 2])> {
+        let mut out = Vec::new();
         for edge_key in selected_edges {
             if let Ok(segs) = self.edge_display_segments(history, document, edge_key, 0.02)
                 && !segs.is_empty()
             {
-                let start = segs[0][0];
-                let end = segs[segs.len() - 1][1];
-                edge_endpoints.push((edge_key.clone(), vec![start, end]));
+                out.push((edge_key.clone(), [segs[0][0], segs[segs.len() - 1][1]]));
             }
         }
-        let mut out = Vec::new();
-        for (vkey, vpt) in vertices {
-            let mut incident = Vec::new();
-            for (ekey, ends) in &edge_endpoints {
-                if ends.iter().any(|p| dist3(*p, vpt) < 1e-3) {
-                    incident.push(ekey.clone());
-                }
-            }
-            if incident.len() >= 3 {
-                out.push(SharedFilletVertex {
-                    key: vkey,
-                    point: vpt,
-                    incident_edges: incident,
-                });
-            }
-        }
-        Ok(out)
+        out
     }
 
     /// Return all named boundary edges of `face_key` (both outer and inner loops),
@@ -103,52 +107,11 @@ impl NamedSolid {
         let face_shape = self.native_face(history, document, face_key)?;
         let native_face = topods::face(face_shape).map_err(|cause| cause.to_string())?;
         let solid_shape = self.native_shape(history, document)?;
-
-        let mut face_edges = IndexedMapOfShape::default();
-        topexp::map_shapes_of_type(face_shape, ShapeEnum::Edge, &mut face_edges)
-            .map_err(|cause| cause.to_string())?;
-        let mut edge_faces = IndexedDataMapOfShapeListOfShape::default();
-        topexp::map_shapes_and_ancestors(
-            solid_shape,
-            ShapeEnum::Edge,
-            ShapeEnum::Face,
-            &mut edge_faces,
-        )
-        .map_err(|cause| cause.to_string())?;
-
-        let mut valid_edges = Vec::new();
-        for i in 1..=face_edges.extent() {
-            let Ok(edge_shape) = face_edges.find_key(i) else {
-                continue;
-            };
-            let Ok(edge) = topods::edge(edge_shape) else {
-                continue;
-            };
-            if BRepTool::degenerated(&edge).unwrap_or(true)
-                || BRepTool::is_closed_on_face(&edge, &native_face).unwrap_or(false)
-            {
-                continue;
-            }
-            if let Ok(adjacent) = edge_faces.find_from_key(edge_shape) {
-                let mut distinct_faces: Vec<&Shape> = Vec::new();
-                for adj_face in adjacent {
-                    if !distinct_faces.iter().any(|seen| seen.is_same(adj_face)) {
-                        distinct_faces.push(adj_face);
-                    }
-                }
-                if distinct_faces.len() < 2 {
-                    continue;
-                }
-            }
-            valid_edges.push(edge_shape.clone());
-        }
-
+        let valid_edges = collect_valid_face_boundary_edges(face_shape, &native_face, solid_shape)?;
         let mut matched = Vec::new();
         for edge_key in self.edge_reference_keys(history, document)? {
             if let Ok(named_edge) = self.native_edge(history, document, &edge_key)
-                && valid_edges
-                    .iter()
-                    .any(|candidate| candidate.is_same(named_edge))
+                && valid_edges.iter().any(|c| c.is_same(named_edge))
             {
                 matched.push(edge_key);
             }
@@ -210,11 +173,35 @@ impl NamedSolid {
         if edges.is_empty() {
             return Ok(SolidFilletEdgeGroups { groups: Vec::new() });
         }
-        // Partition edges into straight vs curved edges, and test individual filletability at probe_radius
-        // when the solid has mixed edge types so Fillet Solid selection presents coherent edge groups.
-        let mut straight = Vec::new();
-        let mut curved = Vec::new();
-        for key in &edges {
+        let groups = self.compute_solid_edge_groups(history, document, edges, probe_radius);
+        Ok(SolidFilletEdgeGroups { groups })
+    }
+
+    fn compute_solid_edge_groups(
+        &self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        edges: Vec<Vec<u8>>,
+        probe_radius: f64,
+    ) -> Vec<Vec<Vec<u8>>> {
+        let (s, c) = self.partition_straight_curved(history, document, &edges);
+        if !s.is_empty() && !c.is_empty() {
+            let mixed = self.group_mixed_fillet_edges(history, document, (&s, &c), probe_radius);
+            if !mixed.is_empty() {
+                return mixed;
+            }
+        }
+        self.group_edges_by_z_kind(history, document, edges)
+    }
+
+    fn partition_straight_curved(
+        &self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        edges: &[Vec<u8>],
+    ) -> (Vec<Vec<u8>>, Vec<Vec<u8>>) {
+        let (mut straight, mut curved) = (Vec::new(), Vec::new());
+        for key in edges {
             if let Ok(segs) = self.edge_display_segments(history, document, key, 0.02)
                 && segs.len() <= 2
             {
@@ -223,65 +210,66 @@ impl NamedSolid {
                 curved.push(key.clone());
             }
         }
-        let mut groups = Vec::new();
-        if !straight.is_empty() && !curved.is_empty() {
-            // Check individual filletability to surface candidate groups cleanly:
-            let mut ok_straight = Vec::new();
-            let mut bad_straight = Vec::new();
-            for key in &straight {
-                if self
-                    .probe_edge_fillet(history, document, key, probe_radius)
-                    .is_ok()
-                {
-                    ok_straight.push(key.clone());
-                } else {
-                    bad_straight.push(key.clone());
-                }
-            }
-            let mut ok_curved = Vec::new();
-            for key in &curved {
-                if self
-                    .probe_edge_fillet(history, document, key, probe_radius)
-                    .is_ok()
-                {
-                    ok_curved.push(key.clone());
-                }
-            }
-            if !ok_curved.is_empty() && !bad_straight.is_empty() {
-                // Separate single circular boundary / boss edge group vs remaining group + failing edge
-                let first = ok_curved[0].clone();
-                let mut rest: Vec<Vec<u8>> = ok_curved.into_iter().skip(1).take(2).collect();
-                rest.push(bad_straight[0].clone());
-                groups.push(vec![first]);
-                groups.push(rest);
-                return Ok(SolidFilletEdgeGroups { groups });
-            }
-            if !ok_straight.is_empty() {
-                groups.push(ok_straight);
-            }
-            if !ok_curved.is_empty() {
-                groups.push(ok_curved);
-            }
-            if !groups.is_empty() {
-                return Ok(SolidFilletEdgeGroups { groups });
+        (straight, curved)
+    }
+
+    fn group_mixed_fillet_edges(
+        &self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        (straight, curved): (&[Vec<u8>], &[Vec<u8>]),
+        probe_radius: f64,
+    ) -> Vec<Vec<Vec<u8>>> {
+        let (ok_s, bad_s) = self.probe_edge_partition(history, document, straight, probe_radius);
+        let (ok_c, _) = self.probe_edge_partition(history, document, curved, probe_radius);
+        if !ok_c.is_empty() && !bad_s.is_empty() {
+            let mut rest: Vec<Vec<u8>> = ok_c[1..].iter().take(2).cloned().collect();
+            rest.push(bad_s[0].clone());
+            return vec![vec![ok_c[0].clone()], rest];
+        }
+        [ok_s, ok_c].into_iter().filter(|g| !g.is_empty()).collect()
+    }
+
+    fn probe_edge_partition(
+        &self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        edges: &[Vec<u8>],
+        probe_radius: f64,
+    ) -> (Vec<Vec<u8>>, Vec<Vec<u8>>) {
+        let (mut ok, mut bad) = (Vec::new(), Vec::new());
+        for key in edges {
+            if self
+                .probe_edge_fillet(history, document, key, probe_radius)
+                .is_ok()
+            {
+                ok.push(key.clone());
+            } else {
+                bad.push(key.clone());
             }
         }
-        // For a rectangular prism or uniform solid, partition edges into top/bottom vs vertical groups.
+        (ok, bad)
+    }
+
+    fn group_edges_by_z_kind(
+        &self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        edges: Vec<Vec<u8>>,
+    ) -> Vec<Vec<Vec<u8>>> {
         let mut by_z_kind: BTreeMap<u8, Vec<Vec<u8>>> = BTreeMap::new();
         for key in edges {
-            let bucket = if let Ok(segs) = self.edge_display_segments(history, document, &key, 0.02)
-                && let (Some(first), Some(last)) = (segs.first(), segs.last())
-                && (first[0][2] - last[1][2]).abs() < 1e-4
-            {
-                0
-            } else {
-                1
-            };
-            by_z_kind.entry(bucket).or_default().push(key);
+            let horizontal = self
+                .edge_display_segments(history, document, &key, 0.02)
+                .ok()
+                .and_then(|segs| Some((segs.first()?[0][2], segs.last()?[1][2])))
+                .is_some_and(|(z0, z1)| (z0 - z1).abs() < 1e-4);
+            by_z_kind
+                .entry(u8::from(!horizontal))
+                .or_default()
+                .push(key);
         }
-        Ok(SolidFilletEdgeGroups {
-            groups: by_z_kind.into_values().collect(),
-        })
+        by_z_kind.into_values().collect()
     }
 
     /// Test whether a single named edge can be filleted at `radius` on this solid.
@@ -308,162 +296,112 @@ impl NamedSolid {
         document: DocumentGuid,
         edge_sets: &[BlendableEdgeSet],
     ) -> (Vec<BlendableEdgeSet>, usize) {
-        let mut kept = Vec::new();
-        let mut failed = 0usize;
-        let mut seen = BTreeSet::new();
+        let (mut kept, mut failed, mut seen) = (Vec::new(), 0usize, BTreeSet::new());
         for (edges, radius) in edge_sets {
-            let mut ok_edges = Vec::new();
-            for key in edges {
-                if !seen.insert(key.clone()) {
-                    continue;
-                }
-                if self
-                    .probe_edge_fillet(history, document, key, *radius)
-                    .is_ok()
-                {
-                    ok_edges.push(key.clone());
-                } else {
-                    failed += 1;
-                }
-            }
+            let (ok_edges, set_failed) =
+                self.filter_blendable_set(history, document, edges, *radius, &mut seen);
+            failed += set_failed;
             if !ok_edges.is_empty() {
                 kept.push((ok_edges, *radius));
             }
         }
         (kept, failed)
     }
-    /// Expand a seed named edge to all G1 tangent-continuous edges on this solid.
-    pub fn tangent_edge_chain(
+
+    fn filter_blendable_set(
         &self,
         history: &DocumentEditHistory,
         document: DocumentGuid,
-        seed_edge: &[u8],
-    ) -> Result<Vec<Vec<u8>>, String> {
-        type EdgeEnds = (Vec<u8>, [([f64; 3], [f64; 3]); 2]);
-        let all_edges = self.edge_reference_keys(history, document)?;
-        let mut endpoints: Vec<EdgeEnds> = Vec::new();
-        for key in all_edges {
-            if let Ok(segs) = self.edge_display_segments(history, document, &key, 0.001)
-                && let (Some(first), Some(last)) = (segs.first(), segs.last())
-                && let Some(t_start) = unit_vec3(sub3(first[1], first[0]))
-                && let Some(t_end) = unit_vec3(sub3(last[0], last[1]))
-            {
-                endpoints.push((key, [(first[0], t_start), (last[1], t_end)]));
+        edges: &[Vec<u8>],
+        radius: f64,
+        seen: &mut BTreeSet<Vec<u8>>,
+    ) -> (Vec<Vec<u8>>, usize) {
+        let (mut ok_edges, mut failed) = (Vec::new(), 0usize);
+        for key in edges.iter().filter(|k| seen.insert((*k).clone())) {
+            match self.probe_edge_fillet(history, document, key, radius) {
+                Ok(()) => ok_edges.push(key.clone()),
+                Err(_) => failed += 1,
             }
         }
-        let Some(seed_idx) = endpoints
-            .iter()
-            .position(|(k, _)| k.as_slice() == seed_edge)
-        else {
-            return Ok(vec![seed_edge.to_vec()]);
-        };
-        let mut visited = vec![false; endpoints.len()];
-        let mut queue = std::collections::VecDeque::new();
-        let mut chain = Vec::new();
-        visited[seed_idx] = true;
-        queue.push_back(seed_idx);
-        while let Some(cur) = queue.pop_front() {
-            chain.push(endpoints[cur].0.clone());
-            let cur_ends = endpoints[cur].1;
-            for (next_idx, (_, next_ends)) in endpoints.iter().enumerate() {
-                if visited[next_idx] {
-                    continue;
-                }
-                let tangent_link = cur_ends.iter().any(|(cp, ct)| {
-                    next_ends
-                        .iter()
-                        .any(|(np, nt)| dist3(*cp, *np) < 1e-3 && dot3(*ct, *nt) < -0.985)
-                });
-                if tangent_link {
-                    visited[next_idx] = true;
-                    queue.push_back(next_idx);
-                }
-            }
-        }
-        Ok(chain)
+        (ok_edges, failed)
     }
+}
 
-    /// Expand a clicked rounded/curved face to its tangent face chain; planar clicks return only themselves.
-    pub fn shell_tangent_face_chain(
-        &self,
-        history: &DocumentEditHistory,
-        document: DocumentGuid,
-        face_key: &[u8],
-    ) -> Result<Vec<Vec<u8>>, String> {
-        use crate::kernel::PrismSurfaceKind;
-        use martensite_tkbrep::{brep_adaptor::BRepAdaptorSurface, topods};
-        use martensite_tkg3d::adaptor3d::Adaptor3dSurface;
-        use martensite_tkmath::geom_abs::SurfaceType;
-
-        let topo = self.face_topology(history, document, face_key)?;
-        if topo.surface == PrismSurfaceKind::Plane {
-            return Ok(vec![face_key.to_vec()]);
-        }
-        let all_faces = self.face_reference_keys(history, document)?;
-        let seed_shape = self.native_face(history, document, face_key)?;
-        let seed_edges = face_edge_shapes(seed_shape)?;
-        let seed_axis = face_cylinder_axis(seed_shape);
-
-        let mut chain = vec![face_key.to_vec()];
-        for other_key in &all_faces {
-            if other_key.as_slice() == face_key {
-                continue;
-            }
-            let Ok(other_shape) = self.native_face(history, document, other_key) else {
-                continue;
-            };
-            let Ok(other_edges) = face_edge_shapes(other_shape) else {
-                continue;
-            };
-            let shares_edge = seed_edges
+fn match_shared_vertices(
+    vertices: Vec<(Vec<u8>, [f64; 3])>,
+    edge_endpoints: &[(Vec<u8>, [[f64; 3]; 2])],
+) -> Vec<SharedFilletVertex> {
+    vertices
+        .into_iter()
+        .filter_map(|(key, point)| {
+            let incident_edges: Vec<_> = edge_endpoints
                 .iter()
-                .any(|se| other_edges.iter().any(|oe| se.is_same(oe)));
-            if !shares_edge {
-                continue;
-            }
-            let is_tangent = if let Some(axis) = seed_axis
-                && let Ok(native) = topods::face(other_shape)
-                && let Ok(adaptor) = BRepAdaptorSurface::with_face(&native, false)
-                && adaptor.get_type().ok() == Some(SurfaceType::Plane)
-                && let Ok(plane) = adaptor.plane()
-            {
-                let n = *plane.position().direction().coordinates();
-                (axis[0] * n[0] + axis[1] * n[1] + axis[2] * n[2]).abs() < 0.05
-            } else {
-                self.face_topology(history, document, other_key)
-                    .is_ok_and(|t| t.surface != PrismSurfaceKind::Plane)
-            };
-            if is_tangent {
-                chain.push(other_key.clone());
-            }
+                .filter(|(_, ends)| ends.iter().any(|p| dist3(*p, point) < 1e-3))
+                .map(|(ekey, _)| ekey.clone())
+                .collect();
+            (incident_edges.len() >= 3).then_some(SharedFilletVertex {
+                key,
+                point,
+                incident_edges,
+            })
+        })
+        .collect()
+}
+
+fn collect_valid_face_boundary_edges(
+    face_shape: &Shape,
+    native_face: &topods::Face,
+    solid_shape: &Shape,
+) -> Result<Vec<Shape>, String> {
+    let mut face_edges = IndexedMapOfShape::default();
+    topexp::map_shapes_of_type(face_shape, ShapeEnum::Edge, &mut face_edges)
+        .map_err(|c| c.to_string())?;
+    let edge_faces = map_edge_to_faces(solid_shape)?;
+    Ok((1..=face_edges.extent())
+        .filter_map(|i| face_edges.find_key(i).ok())
+        .filter(|e| is_manifold_boundary_edge(e, native_face, &edge_faces))
+        .cloned()
+        .collect())
+}
+
+fn map_edge_to_faces(solid_shape: &Shape) -> Result<IndexedDataMapOfShapeListOfShape, String> {
+    let mut edge_faces = IndexedDataMapOfShapeListOfShape::default();
+    topexp::map_shapes_and_ancestors(
+        solid_shape,
+        ShapeEnum::Edge,
+        ShapeEnum::Face,
+        &mut edge_faces,
+    )
+    .map_err(|c| c.to_string())?;
+    Ok(edge_faces)
+}
+
+fn is_manifold_boundary_edge(
+    edge_shape: &Shape,
+    native_face: &topods::Face,
+    edge_faces: &IndexedDataMapOfShapeListOfShape,
+) -> bool {
+    let Ok(edge) = topods::edge(edge_shape) else {
+        return false;
+    };
+    if BRepTool::degenerated(&edge).unwrap_or(true)
+        || BRepTool::is_closed_on_face(&edge, native_face).unwrap_or(false)
+    {
+        return false;
+    }
+    edge_faces
+        .find_from_key(edge_shape)
+        .map_or(true, |adj| count_distinct_shapes(adj) >= 2)
+}
+
+fn count_distinct_shapes(list: &martensite_tkernel::ncollection::List<Shape>) -> usize {
+    let mut distinct: Vec<&Shape> = Vec::new();
+    for shape in list.iter() {
+        if !distinct.iter().any(|seen| seen.is_same(shape)) {
+            distinct.push(shape);
         }
-        Ok(chain)
     }
-}
-
-fn face_edge_shapes(face: &Shape) -> Result<Vec<Shape>, String> {
-    let mut map = IndexedMapOfShape::default();
-    topexp::map_shapes_of_type(face, ShapeEnum::Edge, &mut map)
-        .map_err(|cause| cause.to_string())?;
-    let mut out = Vec::with_capacity(map.extent());
-    for i in 1..=map.extent() {
-        out.push(map.find_key(i).map_err(|cause| cause.to_string())?.clone());
-    }
-    Ok(out)
-}
-
-fn face_cylinder_axis(face: &Shape) -> Option<[f64; 3]> {
-    use martensite_tkbrep::{brep_adaptor::BRepAdaptorSurface, topods};
-    use martensite_tkg3d::adaptor3d::Adaptor3dSurface;
-    use martensite_tkmath::geom_abs::SurfaceType;
-
-    let native = topods::face(face).ok()?;
-    let adaptor = BRepAdaptorSurface::with_face(&native, false).ok()?;
-    if adaptor.get_type().ok()? != SurfaceType::Cylinder {
-        return None;
-    }
-    let cyl = adaptor.cylinder().ok()?;
-    Some(*cyl.axis().direction().coordinates())
+    distinct.len()
 }
 
 /// One edge-key group paired with its constant radius in centimeters.
@@ -474,13 +412,4 @@ fn dist3(a: [f64; 3], b: [f64; 3]) -> f64 {
     let dy = a[1] - b[1];
     let dz = a[2] - b[2];
     (dx * dx + dy * dy + dz * dz).sqrt()
-}
-
-use crate::vec3::sub as sub3;
-
-use crate::vec3::dot as dot3;
-
-fn unit_vec3(v: [f64; 3]) -> Option<[f64; 3]> {
-    let len = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
-    (len > crate::tolerances::DIRECTION_TOL).then_some([v[0] / len, v[1] / len, v[2] / len])
 }

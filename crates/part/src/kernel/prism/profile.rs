@@ -35,19 +35,24 @@ fn append_profile_holes(
     edges: &mut Vec<(u64, Edge)>,
 ) -> Result<(), EvaluationFailure> {
     for hole in holes {
-        let (wire, inner_edges) = build_loop(hole, plane)?;
-        maker.add(&wire).map_err(|cause| {
-            Phase::Profile.native(
-                Entity::Edges(hole.edge_keys()),
-                format!(
-                    "prism inner loop {:?}: expected accepted wire",
-                    hole.edge_keys()
-                ),
-                cause,
-            )
-        })?;
-        edges.extend(inner_edges);
+        append_profile_hole(maker, hole, plane, edges)?;
     }
+    Ok(())
+}
+
+fn append_profile_hole(
+    maker: &mut BRepBuilderAPIMakeFace,
+    hole: &PrismProbeLoop,
+    plane: SketchPlane,
+    edges: &mut Vec<(u64, Edge)>,
+) -> Result<(), EvaluationFailure> {
+    let (wire, inner_edges) = build_loop(hole, plane)?;
+    maker.add(&wire).map_err(|cause| {
+        let keys = hole.edge_keys();
+        let msg = format!("prism inner loop {keys:?}: expected accepted wire");
+        Phase::Profile.native(Entity::Edges(keys), msg, cause)
+    })?;
+    edges.extend(inner_edges);
     Ok(())
 }
 fn completed_profile_face(maker: &BRepBuilderAPIMakeFace) -> Result<Face, EvaluationFailure> {
@@ -195,9 +200,13 @@ fn append_edge(
     edges: &mut Vec<(u64, Edge)>,
 ) -> Result<(), EvaluationFailure> {
     if !maker.added() || maker.edge().is_null() {
-        return Err(Phase::Profile.refused(Kind::InvalidGeometry, Entity::Edge(key), format!(
+        return Err(Phase::Profile.refused(
+            Kind::InvalidGeometry,
+            Entity::Edge(key),
+            format!(
             "prism edge {key}: expected a distinct constructed segment; kernel collapsed the input"
-        )));
+        ),
+        ));
     }
     edges.push((key, maker.edge().clone()));
     Ok(())

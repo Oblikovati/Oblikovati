@@ -35,27 +35,7 @@ impl NamedPrismSnapshot {
         lineage: &PrismSubentityHistory,
         shapes: Vec<Shape>,
     ) -> Result<(), String> {
-        let records: Vec<_> = lineage.edges.iter().chain(&lineage.vertices).collect();
-        if records.len() != shapes.len() {
-            return Err(format!(
-                "prism subentity records={}, shapes={}: expected one copied shape per record",
-                records.len(),
-                shapes.len()
-            ));
-        }
-        let entries = records
-            .into_iter()
-            .zip(shapes)
-            .map(|(record, shape)| {
-                Ok((
-                    subentity_key(document, output, record)?,
-                    BoundSubentity {
-                        provenance: record.clone(),
-                        shape,
-                    },
-                ))
-            })
-            .collect::<Result<Vec<_>, String>>()?;
+        let entries = build_subentity_entries(document, output, lineage, shapes)?;
         let expected: Vec<_> = entries
             .iter()
             .map(|(key, entity)| (key.clone(), entity.shape.clone()))
@@ -135,6 +115,41 @@ fn subentity_key(
     let n = if out.slot == 0 { 2 } else { 3 };
     let tag = format!("{role}-{stag}");
     SemanticReferenceName::new(doc, out.feature.0, kind, "sketch-prism", &tag, &srcs[..n])?.encode()
+}
+
+fn build_subentity_entries(
+    doc: DocumentGuid,
+    out: PrismOutputName,
+    lineage: &PrismSubentityHistory,
+    shapes: Vec<Shape>,
+) -> Result<Vec<(Vec<u8>, BoundSubentity)>, String> {
+    let records: Vec<_> = lineage.edges.iter().chain(&lineage.vertices).collect();
+    if records.len() != shapes.len() {
+        let (r, s) = (records.len(), shapes.len());
+        return Err(format!(
+            "prism subentity records={r}, shapes={s}: expected one copied shape per record"
+        ));
+    }
+    records
+        .into_iter()
+        .zip(shapes)
+        .map(|(rec, s)| subentity_entry(doc, out, rec, s))
+        .collect()
+}
+
+fn subentity_entry(
+    document: DocumentGuid,
+    output: PrismOutputName,
+    rec: &PrismSubentityProvenance,
+    shape: Shape,
+) -> Result<(Vec<u8>, BoundSubentity), String> {
+    Ok((
+        subentity_key(document, output, rec)?,
+        BoundSubentity {
+            provenance: rec.clone(),
+            shape,
+        },
+    ))
 }
 
 fn subentity_kind_and_role(role: PrismSubentityRole) -> (u32, &'static str) {

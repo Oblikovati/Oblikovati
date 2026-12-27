@@ -11,13 +11,9 @@ impl CertifiedNamedSolidEvaluator<'_> {
         surfaces: &[&NamedSolid],
         input: ResolvedSculpt,
     ) -> Result<Option<NamedSolid>, PartFeatureFailure<EvaluationFailure>> {
+        let (h, d) = (self.history, self.document);
         let result = super::super::blend::sculpt::evaluate_sculpt_result(
-            target,
-            surfaces,
-            self.history,
-            self.document,
-            feature,
-            &input,
+            target, surfaces, h, d, feature, &input,
         )
         .map_err(|m| sculpt_failure(feature, m))?;
         if let (Some(before), Some(after)) = (target, result.as_ref()) {

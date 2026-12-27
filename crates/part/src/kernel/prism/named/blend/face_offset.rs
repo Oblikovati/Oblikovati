@@ -71,8 +71,7 @@ fn offset_faces(
     Ok((moved, tracked))
 }
 
-fn run_offset(solid: &Shape, offsets: &[(&Shape, f64)]) -> Result<BRepOffsetMakeOffset, String> {
-    let text = |cause: martensite_tkernel::standard::Failure| cause.to_string();
+fn init_offset_maker(solid: &Shape) -> BRepOffsetMakeOffset {
     let mut maker = BRepOffsetMakeOffset::new();
     let options = MakeOffsetOptions {
         intersection: true,
@@ -85,6 +84,12 @@ fn run_offset(solid: &Shape, offsets: &[(&Shape, f64)]) -> Result<BRepOffsetMake
         crate::tolerances::GEOMETRIC_COINCIDENCE_TOL,
         options,
     );
+    maker
+}
+
+fn run_offset(solid: &Shape, offsets: &[(&Shape, f64)]) -> Result<BRepOffsetMakeOffset, String> {
+    let text = |cause: martensite_tkernel::standard::Failure| cause.to_string();
+    let mut maker = init_offset_maker(solid);
     for (face, along) in offsets {
         maker.set_offset_on_face(&topods::face(face).map_err(text)?, *along);
     }

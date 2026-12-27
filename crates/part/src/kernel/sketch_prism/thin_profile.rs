@@ -94,19 +94,51 @@ fn build_thin_circle(
     (d_neg, d_pos): (f64, f64),
     resolution: Resolution,
 ) -> Result<(SketchProfile, SketchPrismSelection), EvaluationFailure> {
-    let (r_out, r_in) = (radius + d_pos, radius + d_neg);
-    if r_in <= resolution.weld {
+    let r_in = checked_circle_inner_radius(radius, d_neg, resolution.weld)?;
+    let (out_id, in_id) = thin_circle_ids(parent)?;
+    let curves = thin_circle_curves(out_id, in_id, center, radius + d_pos, r_in);
+    let thin_profile = SketchProfile {
+        plane: source.plane,
+        vertices: vec![],
+        curves,
+    };
+    Ok((thin_profile, circle_selection(out_id, in_id)))
+}
+
+fn checked_circle_inner_radius(
+    radius: f64,
+    d_neg: f64,
+    weld: f64,
+) -> Result<f64, EvaluationFailure> {
+    let r_in = radius + d_neg;
+    if r_in <= weld {
+        let inward = -d_neg;
         return Err(input_err(format!(
-            "thin feature inward offset {}: exceeds circle radius {radius}",
-            -d_neg
+            "thin feature inward offset {inward}: exceeds circle radius {radius}"
         )));
     }
+    Ok(r_in)
+}
+
+fn thin_circle_ids(
+    parent: ProfileCurveId,
+) -> Result<(ProfileCurveId, ProfileCurveId), EvaluationFailure> {
     let out_id = derived_curve_id(parent, ThinCurveRole::OuterOffset, 0);
     let in_id = derived_curve_id(parent, ThinCurveRole::InnerOffset, 0);
     if out_id == in_id {
         return Err(collision_err("curve", out_id.0));
     }
-    let curves = vec![
+    Ok((out_id, in_id))
+}
+
+fn thin_circle_curves(
+    out_id: ProfileCurveId,
+    in_id: ProfileCurveId,
+    center: [f64; 2],
+    r_out: f64,
+    r_in: f64,
+) -> Vec<ProfileCurve> {
+    vec![
         ProfileCurve::Circle {
             id: out_id,
             center,
@@ -117,13 +149,7 @@ fn build_thin_circle(
             center,
             radius: r_in,
         },
-    ];
-    let thin_profile = SketchProfile {
-        plane: source.plane,
-        vertices: vec![],
-        curves,
-    };
-    Ok((thin_profile, circle_selection(out_id, in_id)))
+    ]
 }
 
 fn circle_selection(out_id: ProfileCurveId, in_id: ProfileCurveId) -> SketchPrismSelection {

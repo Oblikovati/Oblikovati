@@ -73,11 +73,8 @@ pub(in crate::kernel::prism::named) fn evaluate_stitch_result(
     }
     let res = surfaces.first().and_then(|s| body_resolution(s));
     let shapes = collect_input_shapes(surfaces, history, document)?;
-    let (stitched, _) = stitch_shapes(
-        &shapes,
-        input.maximum_tolerance_cm,
-        input.maintain_as_surface,
-    )?;
+    let (tol, keep_srf) = (input.maximum_tolerance_cm, input.maintain_as_surface);
+    let (stitched, _) = stitch_shapes(&shapes, tol, keep_srf)?;
     wrap_stitched_shape(history, document, feature, stitched, res)
 }
 
@@ -348,14 +345,7 @@ fn nearest_other_free_edge_gap_mm(
 }
 
 fn is_near_tangent_pair(edge: &Edge, faces: &martensite_tkernel::ncollection::List<Shape>) -> bool {
-    let mut unique = IndexedMapOfShape::default();
-    for shape in faces.iter() {
-        unique.add(shape.clone());
-    }
-    let (Ok(f1), Ok(f2)) = (
-        unique.find_key(1).and_then(face),
-        unique.find_key(2).and_then(face),
-    ) else {
+    let Some((f1, f2)) = first_two_unique_faces(faces) else {
         return false;
     };
     let (Some(n1), Some(n2)) = (face_mid_normal(edge, &f1), face_mid_normal(edge, &f2)) else {
@@ -367,6 +357,22 @@ fn is_near_tangent_pair(edge: &Edge, faces: &martensite_tkernel::ncollection::Li
         .acos()
         .to_degrees();
     deg > 0.1 && deg <= 15.0
+}
+
+fn first_two_unique_faces(
+    faces: &martensite_tkernel::ncollection::List<Shape>,
+) -> Option<(
+    martensite_tkbrep::topods::Face,
+    martensite_tkbrep::topods::Face,
+)> {
+    let mut unique = IndexedMapOfShape::default();
+    for shape in faces.iter() {
+        unique.add(shape.clone());
+    }
+    Some((
+        unique.find_key(1).and_then(face).ok()?,
+        unique.find_key(2).and_then(face).ok()?,
+    ))
 }
 
 fn face_mid_normal(edge: &Edge, face: &martensite_tkbrep::topods::Face) -> Option<[f64; 3]> {

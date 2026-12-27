@@ -19,18 +19,25 @@ pub(super) fn intersect_pair(
         (Seg2D::Arc { center, radius, .. }, Seg2D::Line { .. }) => {
             intersect_line_circle(next, *center, *radius, prev, next, orig_turn, res)
         }
-        (
-            Seg2D::Arc {
-                center: c1,
-                radius: r1,
-                ..
-            },
-            Seg2D::Arc {
-                center: c2,
-                radius: r2,
-                ..
-            },
-        ) => intersect_circles([(*c1, *r1), (*c2, *r2)], prev, next, orig_turn, res),
+        (Seg2D::Arc { .. }, Seg2D::Arc { .. }) => intersect_arc_pair(prev, next, orig_turn, res),
+        _ => None,
+    }
+}
+
+fn intersect_arc_pair(
+    prev: &Seg2D,
+    next: &Seg2D,
+    orig_turn: Option<f64>,
+    res: Resolution,
+) -> Option<[f64; 2]> {
+    let c1 = arc_circle(prev)?;
+    let c2 = arc_circle(next)?;
+    intersect_circles([c1, c2], prev, next, orig_turn, res)
+}
+
+fn arc_circle(seg: &Seg2D) -> Option<([f64; 2], f64)> {
+    match seg {
+        Seg2D::Arc { center, radius, .. } => Some((*center, *radius)),
         _ => None,
     }
 }

@@ -32,44 +32,78 @@ impl CertifiedNamedSolidEvaluator<'_> {
         body: &NamedSolid,
         input: ResolvedFitMeshFace,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        let failure = |kind, msg| {
-            crate::kernel::prism::named::solid::eval_helpers::prism_failure_kind(feature, kind, msg)
-        };
-        let mut facets = Vec::with_capacity(input.facets.len());
-        for key in &input.facets {
-            let face = body
-                .native_face(self.history, self.document, key)
-                .map_err(|msg| failure(EvaluationFailureKind::InvalidReference, msg))?;
-            facets.push(
-                extract_facet_geometry(face)
-                    .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?,
-            );
-        }
+        let facets = self.extract_selected_facets(feature, body, &input.facets)?;
         let shell = build_fitted_surface_shell(&facets, input.face_type, input.tolerance_cm)
-            .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?;
-        let resolution = self
+            .map_err(|m| fit_mesh_failure(feature, EvaluationFailureKind::InvalidResult, m))?;
+        let topo = self.build_fit_mesh_topology(feature, shell)?;
+        let result = NamedSolid::Derived(Box::new(topo));
+        self.verify_fit_mesh_area(feature, &result)?;
+        Ok(result)
+    }
+
+    fn build_fit_mesh_topology(
+        &mut self,
+        feature: FeatureId,
+        shell: Shape,
+    ) -> Result<BlendNamedTopology, PartFeatureFailure<EvaluationFailure>> {
+        let res = self
             .source_body_resolution(&shell)
-            .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?;
-        let topology = BlendNamedTopology::from_fit_mesh_face_shell(
+            .map_err(|m| fit_mesh_failure(feature, EvaluationFailureKind::InvalidResult, m))?;
+        BlendNamedTopology::from_fit_mesh_face_shell(
             self.history,
             self.document,
             feature,
             shell,
-            resolution,
+            res,
         )
-        .map_err(|msg| failure(EvaluationFailureKind::InvalidReference, msg))?;
-        let result = NamedSolid::Derived(Box::new(topology));
+        .map_err(|m| fit_mesh_failure(feature, EvaluationFailureKind::InvalidReference, m))
+    }
+
+    fn extract_selected_facets(
+        &self,
+        feature: FeatureId,
+        body: &NamedSolid,
+        keys: &[Vec<u8>],
+    ) -> Result<Vec<FacetGeometry>, PartFeatureFailure<EvaluationFailure>> {
+        let mut facets = Vec::with_capacity(keys.len());
+        for key in keys {
+            let face = body
+                .native_face(self.history, self.document, key)
+                .map_err(|m| {
+                    fit_mesh_failure(feature, EvaluationFailureKind::InvalidReference, m)
+                })?;
+            let facet = extract_facet_geometry(face)
+                .map_err(|m| fit_mesh_failure(feature, EvaluationFailureKind::InvalidResult, m))?;
+            facets.push(facet);
+        }
+        Ok(facets)
+    }
+
+    fn verify_fit_mesh_area(
+        &self,
+        feature: FeatureId,
+        result: &NamedSolid,
+    ) -> Result<(), PartFeatureFailure<EvaluationFailure>> {
         let area = result
             .surface_area_mm2(self.history, self.document)
-            .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?;
+            .map_err(|msg| fit_mesh_failure(feature, EvaluationFailureKind::InvalidResult, msg))?;
         if !area.is_finite() || area <= crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
-            return Err(failure(
+            return Err(fit_mesh_failure(
+                feature,
                 EvaluationFailureKind::InvalidResult,
                 format!("fit mesh face area {area:.6} mm^2: expected a positive-area surface"),
             ));
         }
-        Ok(result)
+        Ok(())
     }
+}
+
+fn fit_mesh_failure(
+    feature: FeatureId,
+    kind: EvaluationFailureKind,
+    msg: String,
+) -> PartFeatureFailure<EvaluationFailure> {
+    crate::kernel::prism::named::solid::eval_helpers::prism_failure_kind(feature, kind, msg)
 }
 
 impl NamedSolid {
@@ -84,57 +118,95 @@ impl NamedSolid {
         tolerance_cm: f64,
     ) -> Result<Vec<Vec<u8>>, String> {
         let keys = self.face_reference_keys(history, document)?;
-        let Some(seed_idx) = keys.iter().position(|k| k.as_slice() == seed_facet) else {
-            return Err("fit mesh face: seed facet does not belong to target mesh body".into());
-        };
+        let seed_idx = seed_facet_index(&keys, seed_facet)?;
         if brush_size <= 1 || keys.len() <= 1 {
             return Ok(vec![keys[seed_idx].clone()]);
         }
-        let facets: Vec<FacetGeometry> = keys
-            .iter()
-            .map(|k| {
-                let face = self.native_face(history, document, k)?;
-                extract_facet_geometry(face)
-            })
-            .collect::<Result<_, _>>()?;
-        let seed = &facets[seed_idx];
-        let seed_span = facet_diameter(&seed.vertices).max(0.2);
-        let brush_radius = seed_span * (brush_size as f64 / 6.0);
-        let plane_tol = tolerance_cm.max(1.0e-4);
-
-        let mut visited = BTreeSet::new();
-        let mut order = Vec::new();
-        let mut queue = VecDeque::new();
-        visited.insert(seed_idx);
-        order.push(seed_idx);
-        queue.push_back(seed_idx);
-        while let Some(curr) = queue.pop_front() {
-            for (other_idx, other) in facets.iter().enumerate() {
-                if visited.contains(&other_idx) {
-                    continue;
-                }
-                if !shares_mesh_vertex(&facets[curr].vertices, &other.vertices) {
-                    continue;
-                }
-                let centroid_dist = dist3(seed.centroid, other.centroid);
-                if centroid_dist > brush_radius {
-                    continue;
-                }
-                let dot = dot3(seed.normal, other.normal).abs();
-                let plane_dev = other
-                    .vertices
-                    .iter()
-                    .map(|p| dot3(sub3(*p, seed.centroid), seed.normal).abs())
-                    .fold(0.0_f64, f64::max);
-                if dot >= COPLANAR_NORMAL_COS && plane_dev <= plane_tol {
-                    visited.insert(other_idx);
-                    order.push(other_idx);
-                    queue.push_back(other_idx);
-                }
-            }
-        }
+        let facets = self.extract_all_facets(history, document, &keys)?;
+        let radius =
+            facet_diameter(&facets[seed_idx].vertices).max(0.2) * (brush_size as f64 / 6.0);
+        let order = bfs_coplanar_facets(&facets, seed_idx, radius, tolerance_cm.max(1.0e-4));
         Ok(order.into_iter().map(|i| keys[i].clone()).collect())
     }
+
+    fn extract_all_facets(
+        &self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        keys: &[Vec<u8>],
+    ) -> Result<Vec<FacetGeometry>, String> {
+        keys.iter()
+            .map(|k| extract_facet_geometry(self.native_face(history, document, k)?))
+            .collect()
+    }
+}
+
+fn seed_facet_index(keys: &[Vec<u8>], seed_facet: &[u8]) -> Result<usize, String> {
+    keys.iter()
+        .position(|k| k.as_slice() == seed_facet)
+        .ok_or_else(|| "fit mesh face: seed facet does not belong to target mesh body".into())
+}
+
+fn bfs_coplanar_facets(
+    facets: &[FacetGeometry],
+    seed_idx: usize,
+    brush_radius: f64,
+    plane_tol: f64,
+) -> Vec<usize> {
+    let mut visited = BTreeSet::from([seed_idx]);
+    let mut order = vec![seed_idx];
+    let mut queue = VecDeque::from([seed_idx]);
+    while let Some(curr) = queue.pop_front() {
+        for idx in 0..facets.len() {
+            if !visited.contains(&idx)
+                && should_expand_facet(facets, seed_idx, curr, idx, brush_radius, plane_tol)
+            {
+                record_visited_facet(idx, &mut visited, &mut order, &mut queue);
+            }
+        }
+    }
+    order
+}
+
+fn record_visited_facet(
+    idx: usize,
+    visited: &mut BTreeSet<usize>,
+    order: &mut Vec<usize>,
+    queue: &mut VecDeque<usize>,
+) {
+    visited.insert(idx);
+    order.push(idx);
+    queue.push_back(idx);
+}
+
+fn should_expand_facet(
+    facets: &[FacetGeometry],
+    seed_idx: usize,
+    curr: usize,
+    idx: usize,
+    brush_radius: f64,
+    plane_tol: f64,
+) -> bool {
+    shares_mesh_vertex(&facets[curr].vertices, &facets[idx].vertices)
+        && is_coplanar_within_brush(&facets[seed_idx], &facets[idx], brush_radius, plane_tol)
+}
+
+fn is_coplanar_within_brush(
+    seed: &FacetGeometry,
+    other: &FacetGeometry,
+    brush_radius: f64,
+    plane_tol: f64,
+) -> bool {
+    if dist3(seed.centroid, other.centroid) > brush_radius {
+        return false;
+    }
+    let dot = dot3(seed.normal, other.normal).abs();
+    let plane_dev = other
+        .vertices
+        .iter()
+        .map(|p| dot3(sub3(*p, seed.centroid), seed.normal).abs())
+        .fold(0.0_f64, f64::max);
+    dot >= COPLANAR_NORMAL_COS && plane_dev <= plane_tol
 }
 
 fn extract_facet_geometry(face: &Shape) -> Result<FacetGeometry, String> {

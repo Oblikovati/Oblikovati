@@ -60,6 +60,19 @@ pub(crate) fn edge_path(edge: &Shape) -> Result<EdgeCurve, String> {
 pub(crate) fn joined_edge_paths(edges: &[Shape]) -> Result<Vec<EdgeCurve>, String> {
     let curves = edges.iter().map(edge_path).collect::<Result<Vec<_>, _>>()?;
     let (round, mut found): (Vec<_>, Vec<_>) = curves.into_iter().partition(|it| it.0.is_some());
+    for (circle, paths) in group_round_paths(round)? {
+        found.extend(
+            joined(paths)
+                .into_iter()
+                .map(|path| (Some(turned_with(circle, &path)), path)),
+        );
+    }
+    Ok(found)
+}
+
+type RoundGroup = ([Vec3; 2], Vec<Path>);
+
+fn group_round_paths(round: Vec<EdgeCurve>) -> Result<Vec<RoundGroup>, String> {
     let mut circles: Vec<([Vec3; 2], Vec<Path>)> = Vec::new();
     for (circle, path) in round {
         let circle = circle.ok_or("a round edge: expected its center and its normal")?;
@@ -72,14 +85,7 @@ pub(crate) fn joined_edge_paths(edges: &[Shape]) -> Result<Vec<EdgeCurve>, Strin
             circles.push((circle, vec![path]));
         }
     }
-    for (circle, paths) in circles {
-        found.extend(
-            joined(paths)
-                .into_iter()
-                .map(|path| (Some(turned_with(circle, &path)), path)),
-        );
-    }
-    Ok(found)
+    Ok(circles)
 }
 
 fn is_same_circle((a, on_a): (&[Vec3; 2], &Path), (b, on_b): (&[Vec3; 2], &Path)) -> bool {

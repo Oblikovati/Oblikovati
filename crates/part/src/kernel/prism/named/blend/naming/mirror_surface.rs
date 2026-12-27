@@ -15,12 +15,7 @@ pub(super) fn build_mirror_join_surface_topology(
     input: BlendInputTopology<'_>,
     spec: MirrorTopologySpec<'_>,
 ) -> Result<BlendNamedTopology, String> {
-    let active = derived_body_key(
-        spec.document,
-        spec.feature,
-        "mirror-surface",
-        spec.output_index,
-    )?;
+    let active = mirror_surface_body_key(spec)?;
     let (orig, orig_ent) = copy_body_with_sources(input.body, &input.source, "mirror surface")?;
     let (refl, refl_ent) = reflect_mirror_surface(&input, spec, &active)?;
     let combined = combine_surface_shells(&orig, &refl)?;
@@ -32,6 +27,15 @@ pub(super) fn build_mirror_join_surface_topology(
         refl_ent,
     );
     finalize_joined_surface(input, spec, active, combined, entries)
+}
+
+fn mirror_surface_body_key(spec: MirrorTopologySpec<'_>) -> Result<Vec<u8>, String> {
+    derived_body_key(
+        spec.document,
+        spec.feature,
+        "mirror-surface",
+        spec.output_index,
+    )
 }
 
 fn reflect_mirror_surface(

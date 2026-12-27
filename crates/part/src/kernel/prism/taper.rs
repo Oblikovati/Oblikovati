@@ -35,16 +35,25 @@ impl PrismTaper {
         subentities: &[Shape],
         subentity_history: Option<&mut PrismSubentityHistory>,
     ) -> Result<TaperedPrism, EvaluationFailure> {
-        let clamped = super::taper_apex::try_build_apex_clamped(
+        let apex = super::taper_apex::try_build_apex_clamped(
             self.plane,
             self.vector,
             self.radians,
             faces,
             subentity_history,
         )?;
-        if let Some(clamped) = clamped {
+        if let Some(clamped) = apex {
             return Ok(clamped);
         }
+        self.apply_draft(shape, faces, subentities)
+    }
+
+    fn apply_draft(
+        self,
+        shape: &Shape,
+        faces: &[(PrismFaceRole, Shape)],
+        subentities: &[Shape],
+    ) -> Result<TaperedPrism, EvaluationFailure> {
         let ctx = format!(
             "distance {:.4} mm, taper {:.4} deg",
             self.vector.magnitude() * 10.0,
@@ -69,26 +78,31 @@ impl PrismTaper {
         self,
         shape: &Shape,
         faces: &[(PrismFaceRole, Shape)],
-        direction: Direction3,
+        dir: Direction3,
         neutral: &Plane3,
         ctx: &str,
     ) -> Result<BRepOffsetAPIDraftAngle, EvaluationFailure> {
         let mut draft = BRepOffsetAPIDraftAngle::with_shape(shape)
             .map_err(|c| native(Phase::Prism, Entity::Body, "initialize taper", c))?;
-        for (role, side) in faces {
-            if matches!(role, PrismFaceRole::ProfileEdge(_)) {
-                add_taper_side(
-                    &mut draft,
-                    (*role, side),
-                    (direction, -self.radians),
-                    neutral,
-                    ctx,
-                )?;
-            }
-        }
+        add_all_taper_sides(&mut draft, faces, (dir, -self.radians), neutral, ctx)?;
         finish_draft_build(&mut draft, ctx)?;
         Ok(draft)
     }
+}
+
+fn add_all_taper_sides(
+    draft: &mut BRepOffsetAPIDraftAngle,
+    faces: &[(PrismFaceRole, Shape)],
+    dir_angle: (Direction3, f64),
+    neutral: &Plane3,
+    ctx: &str,
+) -> Result<(), EvaluationFailure> {
+    for (role, side) in faces {
+        if matches!(role, PrismFaceRole::ProfileEdge(_)) {
+            add_taper_side(draft, (*role, side), dir_angle, neutral, ctx)?;
+        }
+    }
+    Ok(())
 }
 
 fn finish_draft_build(
@@ -115,23 +129,15 @@ fn add_taper_side(
     let ent = Entity::Face(role);
     let face =
         topods::face(side).map_err(|c| native(Phase::Prism, ent.clone(), "taper side face", c))?;
+    let add_msg = format!("add taper face ({ctx})");
     draft
         .add(&face, direction, angle, neutral, true)
-        .map_err(|c| {
-            native(
-                Phase::Prism,
-                ent.clone(),
-                &format!("add taper face ({ctx})"),
-                c,
-            )
-        })?;
-    if !draft
+        .map_err(|c| native(Phase::Prism, ent.clone(), &add_msg, c))?;
+    let done = draft
         .add_done()
-        .map_err(|c| native(Phase::Prism, ent.clone(), "check taper face", c))?
-    {
-        return Err(draft_decline(draft, ent, ctx));
-    }
-    Ok(())
+        .map_err(|c| native(Phase::Prism, ent.clone(), "check taper face", c))?;
+    done.then_some(())
+        .ok_or_else(|| draft_decline(draft, ent, ctx))
 }
 
 fn extract_verified_taper_shape(

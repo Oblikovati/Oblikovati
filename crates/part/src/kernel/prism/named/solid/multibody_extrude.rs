@@ -103,28 +103,22 @@ impl CertifiedNamedSolidEvaluator<'_> {
 
     fn select_intersected_candidates(
         &self,
-        feature: FeatureId,
-        candidates: &[&NamedSolid],
+        f: FeatureId,
+        cands: &[&NamedSolid],
         tools: &[BooleanTool],
         kind: PrismBoolean,
     ) -> Result<Vec<usize>, PartFeatureFailure<EvaluationFailure>> {
-        let tool_bbox = combined_tool_bbox(tools).map_err(|m| prism_failure(feature, m))?;
+        let bbox = combined_tool_bbox(tools).map_err(|m| prism_failure(f, m))?;
         let mut matched = Vec::new();
-        for (idx, body) in candidates.iter().enumerate() {
-            if self
-                .candidate_matches_prism_scope(body, tool_bbox, tools, kind)
-                .map_err(|m| prism_failure(feature, m))?
-            {
-                matched.push(idx);
+        for (i, body) in cands.iter().enumerate() {
+            let hit = self.candidate_matches_prism_scope(body, bbox, tools, kind);
+            if hit.map_err(|m| prism_failure(f, m))? {
+                matched.push(i);
             }
         }
-        if matched.is_empty() {
-            return Err(prism_failure(
-                feature,
-                auto_scope_empty_msg(kind, candidates.len()),
-            ));
-        }
-        Ok(matched)
+        (!matched.is_empty())
+            .then_some(matched)
+            .ok_or_else(|| prism_failure(f, auto_scope_empty_msg(kind, cands.len())))
     }
 
     fn candidate_matches_prism_scope(

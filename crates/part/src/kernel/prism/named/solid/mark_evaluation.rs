@@ -45,64 +45,94 @@ impl NamedSolid {
 impl CertifiedNamedSolidEvaluator<'_> {
     pub(super) fn evaluate_named_mark(
         &mut self,
-        feature: FeatureId,
+        f: FeatureId,
         body: &NamedSolid,
         input: ResolvedMark,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        self.require_mark_solid_volume(f, body)?;
+        let keys = self.resolve_mark_face_keys(f, body, &input)?;
+        let overlays = self.compute_mark_overlays(f, body, &keys, &input)?;
+        let motion = [RigidMotion::Translation([0.0; 3])];
+        let cand = body
+            .rigid_candidate(self.history, self.document, &motion)
+            .map_err(|m| mark_failure(f, m))?;
+        let mut named = cand
+            .name_topology(self.history, self.document, f)
+            .map_err(|m| mark_failure(f, m))?;
+        apply_mark_overlays(&mut named, body, overlays);
+        self.verify_and_return(body, NamedSolid::Derived(Box::new(named)))
+    }
+
+    fn require_mark_solid_volume(
+        &self,
+        f: FeatureId,
+        body: &NamedSolid,
+    ) -> Result<(), PartFeatureFailure<EvaluationFailure>> {
         if body.is_surface() {
-            return Err(mark_failure(
-                feature,
-                "Mark failed. The selected component has no volume.".into(),
-            ));
+            return Err(no_volume_mark_failure(f));
         }
-        let volume = body
+        let vol = body
             .volume(self.history, self.document)
-            .map_err(|cause| mark_failure(feature, cause))?;
-        if !volume.is_finite() || volume <= MIN_SOLID_VOLUME_CM3 {
-            return Err(mark_failure(
-                feature,
-                "Mark failed. The selected component has no volume.".into(),
-            ));
+            .map_err(|c| mark_failure(f, c))?;
+        if !vol.is_finite() || vol <= MIN_SOLID_VOLUME_CM3 {
+            return Err(no_volume_mark_failure(f));
         }
-        let face_keys = match input.method {
-            MarkMethod::WrapToFace => {
-                if input.faces.is_empty() {
-                    return Err(mark_failure(
-                        feature,
-                        "mark wrap faces: expected at least one selected face".into(),
-                    ));
-                }
-                input.faces.clone()
-            }
+        Ok(())
+    }
+
+    fn resolve_mark_face_keys(
+        &self,
+        feature: FeatureId,
+        body: &NamedSolid,
+        input: &ResolvedMark,
+    ) -> Result<Vec<Vec<u8>>, PartFeatureFailure<EvaluationFailure>> {
+        match input.method {
+            MarkMethod::WrapToFace if input.faces.is_empty() => Err(mark_failure(
+                feature,
+                "mark wrap faces: expected at least one selected face".into(),
+            )),
+            MarkMethod::WrapToFace => Ok(input.faces.clone()),
             MarkMethod::ProjectToClosestFace => body
                 .face_reference_keys(self.history, self.document)
-                .map_err(PartFeatureFailure::BodyReference)?,
-        };
+                .map_err(PartFeatureFailure::BodyReference),
+        }
+    }
+
+    fn compute_mark_overlays(
+        &self,
+        feature: FeatureId,
+        body: &NamedSolid,
+        face_keys: &[Vec<u8>],
+        input: &ResolvedMark,
+    ) -> Result<Vec<crate::kernel::prism::mesh::FaceLines>, PartFeatureFailure<EvaluationFailure>>
+    {
         let mut target_faces = Vec::with_capacity(face_keys.len());
-        for key in &face_keys {
+        for key in face_keys {
             let face = body
                 .native_face(self.history, self.document, key)
                 .map_err(PartFeatureFailure::BodyReference)?;
             target_faces.push((key.as_slice(), face.clone()));
         }
-        let overlays = build_mark_overlay_triangles(&target_faces, &input)
-            .map_err(|message| mark_failure(feature, message))?;
-        let candidate = body
-            .rigid_candidate(
-                self.history,
-                self.document,
-                &[RigidMotion::Translation([0.0, 0.0, 0.0])],
-            )
-            .map_err(|message| mark_failure(feature, message))?;
-        let mut named = candidate
-            .name_topology(self.history, self.document, feature)
-            .map_err(|message| mark_failure(feature, message))?;
-        inherit_display(&mut named, body);
-        let mut combined_marks = body.mark_overlays().to_vec();
-        combined_marks.extend(overlays);
-        named.set_mark_overlays(combined_marks);
-        self.verify_and_return(body, NamedSolid::Derived(Box::new(named)))
+        build_mark_overlay_triangles(&target_faces, input).map_err(|m| mark_failure(feature, m))
     }
+}
+
+fn apply_mark_overlays(
+    named: &mut BlendNamedTopology,
+    body: &NamedSolid,
+    overlays: Vec<crate::kernel::prism::mesh::FaceLines>,
+) {
+    inherit_display(named, body);
+    let mut combined_marks = body.mark_overlays().to_vec();
+    combined_marks.extend(overlays);
+    named.set_mark_overlays(combined_marks);
+}
+
+fn no_volume_mark_failure(feature: FeatureId) -> PartFeatureFailure<EvaluationFailure> {
+    mark_failure(
+        feature,
+        "Mark failed. The selected component has no volume.".into(),
+    )
 }
 
 fn mark_failure(feature: FeatureId, message: String) -> PartFeatureFailure<EvaluationFailure> {

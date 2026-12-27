@@ -229,9 +229,7 @@ fn verify_subentity_kind(
     typed: &[(&Shape, martensite_tkg3d::top_abs::ShapeEnum)],
     kind: martensite_tkg3d::top_abs::ShapeEnum,
 ) -> Result<(), EvaluationFailure> {
-    let mut census = martensite_tkbrep::toptools::IndexedMapOfShape::default();
-    martensite_tkbrep::topexp::map_shapes_of_type(shape, kind, &mut census)
-        .map_err(|c| Phase::Copy.native(Entity::Body, "copied prism topology".into(), c))?;
+    let census = map_subentity_census(shape, kind)?;
     let matching: Vec<_> = typed
         .iter()
         .filter_map(|&(e, k)| (k == kind).then_some(e))
@@ -244,6 +242,16 @@ fn verify_subentity_kind(
         ));
     }
     verify_unique_census_matches(&census, &matching, kind)
+}
+
+fn map_subentity_census(
+    shape: &Shape,
+    kind: martensite_tkg3d::top_abs::ShapeEnum,
+) -> Result<martensite_tkbrep::toptools::IndexedMapOfShape, EvaluationFailure> {
+    let mut census = martensite_tkbrep::toptools::IndexedMapOfShape::default();
+    martensite_tkbrep::topexp::map_shapes_of_type(shape, kind, &mut census)
+        .map_err(|c| Phase::Copy.native(Entity::Body, "copied prism topology".into(), c))?;
+    Ok(census)
 }
 
 fn subentity_count_mismatch(
@@ -335,16 +343,9 @@ fn ray_intersects_face_bounds(
     face: &Shape,
     line: &Line3,
 ) -> Result<bool, martensite_tkernel::standard::Failure> {
-    use martensite_tkmath::bnd::BoundingBox3;
-    use martensite_tktopalgo::brep_bnd_lib::BRepBndLib;
-    let mut bounds = BoundingBox3::default();
-    BRepBndLib::add_close(face, &mut bounds)?;
-    if bounds.is_void() {
+    let Some((min, max)) = padded_face_aabb(face)? else {
         return Ok(false);
-    }
-    let (lim, pad) = (bounds.limits(), (PICK_TOLERANCE * 100.0).max(1e-4));
-    let min = [lim.x_min - pad, lim.y_min - pad, lim.z_min - pad];
-    let max = [lim.x_max + pad, lim.y_max + pad, lim.z_max + pad];
+    };
     let (l, d) = (line.location(), line.direction());
     Ok(ray_hits_aabb(
         [l.x(), l.y(), l.z()],
@@ -352,6 +353,24 @@ fn ray_intersects_face_bounds(
         min,
         max,
     ))
+}
+
+type FaceAabb = ([f64; 3], [f64; 3]);
+
+fn padded_face_aabb(
+    face: &Shape,
+) -> Result<Option<FaceAabb>, martensite_tkernel::standard::Failure> {
+    use martensite_tkmath::bnd::BoundingBox3;
+    use martensite_tktopalgo::brep_bnd_lib::BRepBndLib;
+    let mut bounds = BoundingBox3::default();
+    BRepBndLib::add_close(face, &mut bounds)?;
+    if bounds.is_void() {
+        return Ok(None);
+    }
+    let (lim, pad) = (bounds.limits(), (PICK_TOLERANCE * 100.0).max(1e-4));
+    let min = [lim.x_min - pad, lim.y_min - pad, lim.z_min - pad];
+    let max = [lim.x_max + pad, lim.y_max + pad, lim.z_max + pad];
+    Ok(Some((min, max)))
 }
 
 fn ray_hits_aabb(origin: [f64; 3], d: [f64; 3], min: [f64; 3], max: [f64; 3]) -> bool {

@@ -13,11 +13,7 @@ use martensite_tkbo::brep_algo_api::{BRepAlgoAPICommon, BRepAlgoAPICut, BRepAlgo
 use martensite_tkbrep::topods::Shape;
 use martensite_tkg3d::top_abs::ShapeEnum;
 use martensite_tkgeombase::gprop::GProps;
-use martensite_tkmath::gp::{Axis2, Direction3, Point3, Transform3};
-use martensite_tkprim::brep_prim_api::{
-    BRepPrimAPIMakeBox, BRepPrimAPIMakeCone, BRepPrimAPIMakeCylinder, BRepPrimAPIMakeOneAxis,
-    BRepPrimAPIMakeSphere, BRepPrimAPIMakeTorus,
-};
+use martensite_tkmath::gp::Transform3;
 use martensite_tktopalgo::{
     brep_builder_api::{BRepBuilderAPIMakeShape, BRepBuilderAPITransform},
     brep_gprop::BRepGProp,
@@ -37,6 +33,7 @@ mod nurbs;
 #[cfg(test)]
 mod nurbs_tests;
 mod ops;
+mod primitives;
 mod recorded_trim;
 mod shell_nesting;
 pub(super) use shell_nesting::nest_solids;
@@ -95,7 +92,7 @@ impl TransientBrepRegistry {
         &mut self,
         args: &CreatePrimitiveArgs,
     ) -> Result<BrepHandleResult, String> {
-        let shape = build_primitive(args)?;
+        let shape = primitives::build_primitive(args)?;
         self.adopt(shape)
     }
 
@@ -121,23 +118,7 @@ impl TransientBrepRegistry {
 
     /// Apply a 4x4 row-major rigid/uniform-scale transform to a transient body in place.
     pub fn transform(&mut self, handle: i64, matrix: &[f64]) -> Result<BrepHandleResult, String> {
-        if matrix.len() != 16 {
-            return Err(format!(
-                "transform needs 16 row-major cells, got {}",
-                matrix.len()
-            ));
-        }
-        if matrix.iter().any(|v| !v.is_finite()) {
-            return Err("transform matrix: expected 16 finite values".into());
-        }
-        let mut trsf = Transform3::default();
-        trsf.set_values([
-            [matrix[0], matrix[1], matrix[2], matrix[3]],
-            [matrix[4], matrix[5], matrix[6], matrix[7]],
-            [matrix[8], matrix[9], matrix[10], matrix[11]],
-        ])
-        .map_err(|cause| format!("brep transform matrix: {cause}"))?;
-
+        let trsf = parse_transform_matrix(matrix)?;
         let entry = self.entry(handle)?.clone();
         let mut op = BRepBuilderAPITransform::with_shape(&entry.shape, trsf, true, false)
             .map_err(|cause| format!("brep transform: {cause}"))?;
@@ -191,40 +172,8 @@ impl TransientBrepRegistry {
         tool_shape: &Shape,
         operation: &str,
     ) -> Result<BrepHandleResult, String> {
-        let blank_shape = self
-            .bodies
-            .get(&blank_handle)
-            .ok_or_else(|| {
-                format!(
-                    "no transient body with handle {blank_handle} (the blank must be transient)"
-                )
-            })?
-            .shape
-            .clone();
-
-        let result_shape = match operation {
-            "union" => {
-                let op = BRepAlgoAPIFuse::from_shapes(&blank_shape, tool_shape)
-                    .map_err(|cause| format!("brep boolean union: {cause}"))?;
-                op.shape().to_shape()
-            }
-            "difference" => {
-                let op = BRepAlgoAPICut::from_shapes(&blank_shape, tool_shape)
-                    .map_err(|cause| format!("brep boolean difference: {cause}"))?;
-                op.shape().to_shape()
-            }
-            "intersect" => {
-                let op = BRepAlgoAPICommon::from_shapes(&blank_shape, tool_shape)
-                    .map_err(|cause| format!("brep boolean intersect: {cause}"))?;
-                op.shape().to_shape()
-            }
-            other => {
-                return Err(format!(
-                    "unknown boolean operation {other:?} (want union, difference or intersect)"
-                ));
-            }
-        };
-
+        let blank_shape = self.blank_shape_for_boolean(blank_handle)?;
+        let result_shape = run_boolean_op(&blank_shape, tool_shape, operation)?;
         let stats = brep_stats(&result_shape)?;
         let face_keys = default_face_keys(&result_shape)?;
         self.replace_entry(blank_handle, result_shape, face_keys)?;
@@ -232,6 +181,17 @@ impl TransientBrepRegistry {
             handle: blank_handle,
             stats,
         })
+    }
+
+    fn blank_shape_for_boolean(&self, blank_handle: i64) -> Result<Shape, String> {
+        self.bodies
+            .get(&blank_handle)
+            .map(|entry| entry.shape.clone())
+            .ok_or_else(|| {
+                format!(
+                    "no transient body with handle {blank_handle} (the blank must be transient)"
+                )
+            })
     }
 
     pub(crate) fn adopt(&mut self, shape: Shape) -> Result<BrepHandleResult, String> {
@@ -285,20 +245,14 @@ impl TransientBrepRegistry {
         definition: Option<BrepBodyModel>,
     ) -> Result<BrepHandleResult, String> {
         let stats = brep_stats(&shape)?;
-        let handle = if self.next_handle <= 0 {
-            1
-        } else {
-            self.next_handle
-        };
+        let handle = self.next_handle.max(1);
         self.next_handle = handle + 1;
-        self.bodies.insert(
-            handle,
-            TransientBodyEntry {
-                shape,
-                face_keys,
-                definition,
-            },
-        );
+        let entry = TransientBodyEntry {
+            shape,
+            face_keys,
+            definition,
+        };
+        self.bodies.insert(handle, entry);
         Ok(BrepHandleResult { handle, stats })
     }
 
@@ -339,138 +293,69 @@ fn default_face_keys(shape: &Shape) -> Result<Vec<String>, String> {
 }
 
 pub(crate) fn brep_stats(shape: &Shape) -> Result<BrepBodyStats, String> {
-    let solids = count_unique_shapes(shape, ShapeEnum::Solid, ShapeEnum::Shape)?;
-    let faces = count_unique_shapes(shape, ShapeEnum::Face, ShapeEnum::Shape)?;
-    let edges = count_unique_shapes(shape, ShapeEnum::Edge, ShapeEnum::Shape)?;
-    let vertices = count_unique_shapes(shape, ShapeEnum::Vertex, ShapeEnum::Shape)?;
-    let shells = count_unique_shapes(shape, ShapeEnum::Shell, ShapeEnum::Shape)?;
-    let wires = count_unique_shapes(shape, ShapeEnum::Wire, ShapeEnum::Face)?;
-    let solid = solids > 0;
-    let volume = if solid {
-        let mut props = GProps::new();
-        if BRepGProp::volume_properties(shape, &mut props, true, false, false).is_ok() {
-            let mass = props.mass();
-            if mass.is_finite() { mass.abs() } else { 0.0 }
-        } else {
-            0.0
-        }
-    } else {
-        0.0
-    };
+    let solid = count_unique_shapes(shape, ShapeEnum::Solid, ShapeEnum::Shape)? > 0;
+    let faces = count_unique_shapes(shape, ShapeEnum::Face, ShapeEnum::Shape)? as i64;
+    let edges = count_unique_shapes(shape, ShapeEnum::Edge, ShapeEnum::Shape)? as i64;
+    let vertices = count_unique_shapes(shape, ShapeEnum::Vertex, ShapeEnum::Shape)? as i64;
+    let shells = count_unique_shapes(shape, ShapeEnum::Shell, ShapeEnum::Shape)? as i64;
+    let wires = count_unique_shapes(shape, ShapeEnum::Wire, ShapeEnum::Face)? as i64;
+    let volume = if solid { shape_volume(shape) } else { 0.0 };
     Ok(BrepBodyStats {
         solid,
-        faces: faces as i64,
-        edges: edges as i64,
-        vertices: vertices as i64,
-        shells: shells as i64,
-        wires: wires as i64,
+        faces,
+        edges,
+        vertices,
+        shells,
+        wires,
         volume,
     })
 }
 
-fn build_primitive(args: &CreatePrimitiveArgs) -> Result<Shape, String> {
-    match args.kind.as_str() {
-        "block" => build_block(args),
-        "cylinderCone" => build_cylinder_cone(args),
-        "sphere" => build_sphere(args),
-        "torus" => build_torus(args),
+fn shape_volume(shape: &Shape) -> f64 {
+    let mut props = GProps::new();
+    if BRepGProp::volume_properties(shape, &mut props, true, false, false).is_ok() {
+        let mass = props.mass();
+        if mass.is_finite() { mass.abs() } else { 0.0 }
+    } else {
+        0.0
+    }
+}
+
+fn parse_transform_matrix(matrix: &[f64]) -> Result<Transform3, String> {
+    if matrix.len() != 16 {
+        return Err(format!(
+            "transform needs 16 row-major cells, got {}",
+            matrix.len()
+        ));
+    }
+    if matrix.iter().any(|v| !v.is_finite()) {
+        return Err("transform matrix: expected 16 finite values".into());
+    }
+    let mut trsf = Transform3::default();
+    trsf.set_values([
+        [matrix[0], matrix[1], matrix[2], matrix[3]],
+        [matrix[4], matrix[5], matrix[6], matrix[7]],
+        [matrix[8], matrix[9], matrix[10], matrix[11]],
+    ])
+    .map_err(|cause| format!("brep transform matrix: {cause}"))?;
+    Ok(trsf)
+}
+
+fn run_boolean_op(blank: &Shape, tool: &Shape, operation: &str) -> Result<Shape, String> {
+    match operation {
+        "union" => BRepAlgoAPIFuse::from_shapes(blank, tool)
+            .map(|op| op.shape().to_shape())
+            .map_err(|cause| format!("brep boolean union: {cause}")),
+        "difference" => BRepAlgoAPICut::from_shapes(blank, tool)
+            .map(|op| op.shape().to_shape())
+            .map_err(|cause| format!("brep boolean difference: {cause}")),
+        "intersect" => BRepAlgoAPICommon::from_shapes(blank, tool)
+            .map(|op| op.shape().to_shape())
+            .map_err(|cause| format!("brep boolean intersect: {cause}")),
         other => Err(format!(
-            "unknown primitive kind {other:?} (want block, cylinderCone, sphere or torus)"
+            "unknown boolean operation {other:?} (want union, difference or intersect)"
         )),
     }
-}
-
-fn build_block(args: &CreatePrimitiveArgs) -> Result<Shape, String> {
-    let min = xyz_arg(args.min.as_deref(), "min")?;
-    let max = xyz_arg(args.max.as_deref(), "max")?;
-    let mut maker = BRepPrimAPIMakeBox::from_points(
-        Point3::new(min[0], min[1], min[2]),
-        Point3::new(max[0], max[1], max[2]),
-    )
-    .map_err(|cause| format!("brep block: {cause}"))?;
-    maker
-        .solid()
-        .map(Shape::from)
-        .map_err(|cause| format!("brep block solid: {cause}"))
-}
-
-fn build_cylinder_cone(args: &CreatePrimitiveArgs) -> Result<Shape, String> {
-    let bottom = xyz_arg(args.bottom.as_deref(), "bottom")?;
-    let top = xyz_arg(args.top.as_deref(), "top")?;
-    let dx = top[0] - bottom[0];
-    let dy = top[1] - bottom[1];
-    let dz = top[2] - bottom[2];
-    let height = (dx * dx + dy * dy + dz * dz).sqrt();
-    if !height.is_finite() || height <= crate::tolerances::SINGULARITY_TOL {
-        return Err("brep cylinderCone: bottom and top must be distinct points".into());
-    }
-    let dir =
-        Direction3::new(dx, dy, dz).map_err(|cause| format!("brep cylinderCone axis: {cause}"))?;
-    let axes = Axis2::new(Point3::new(bottom[0], bottom[1], bottom[2]), dir)
-        .map_err(|cause| format!("brep cylinderCone frame: {cause}"))?;
-    let r1 = args.bottom_radius;
-    let r2 = args.top_radius;
-    if !r1.is_finite() || !r2.is_finite() || r1 < 0.0 || r2 < 0.0 || (r1 == 0.0 && r2 == 0.0) {
-        return Err(format!(
-            "brep cylinderCone radii ({r1}, {r2}): expected non-negative radii with at least one positive"
-        ));
-    }
-    if (r1 - r2).abs() <= crate::tolerances::SINGULARITY_TOL {
-        let mut maker = BRepPrimAPIMakeCylinder::with_axes(axes, r1, height);
-        maker
-            .solid()
-            .map(Shape::from)
-            .map_err(|cause| format!("brep cylinder solid: {cause}"))
-    } else {
-        let mut maker = BRepPrimAPIMakeCone::with_axes(axes, r1, r2, height)
-            .map_err(|cause| format!("brep cone: {cause}"))?;
-        maker
-            .solid()
-            .map(Shape::from)
-            .map_err(|cause| format!("brep cone solid: {cause}"))
-    }
-}
-
-fn build_sphere(args: &CreatePrimitiveArgs) -> Result<Shape, String> {
-    let center = xyz_arg(args.center.as_deref(), "center")?;
-    if !args.radius.is_finite() || args.radius <= 0.0 {
-        return Err(format!(
-            "brep sphere radius {}: expected finite positive radius",
-            args.radius
-        ));
-    }
-    let mut maker =
-        BRepPrimAPIMakeSphere::at_center(Point3::new(center[0], center[1], center[2]), args.radius)
-            .map_err(|cause| format!("brep sphere: {cause}"))?;
-    maker
-        .solid()
-        .map(Shape::from)
-        .map_err(|cause| format!("brep sphere solid: {cause}"))
-}
-
-fn build_torus(args: &CreatePrimitiveArgs) -> Result<Shape, String> {
-    let center = xyz_arg(args.center.as_deref(), "center")?;
-    let axis = xyz_arg(args.axis.as_deref(), "axis")?;
-    let dir = Direction3::new(axis[0], axis[1], axis[2])
-        .map_err(|cause| format!("brep torus axis: {cause}"))?;
-    let axes = Axis2::new(Point3::new(center[0], center[1], center[2]), dir)
-        .map_err(|cause| format!("brep torus frame: {cause}"))?;
-    if !args.major_radius.is_finite()
-        || !args.minor_radius.is_finite()
-        || args.major_radius <= 0.0
-        || args.minor_radius <= 0.0
-    {
-        return Err(format!(
-            "brep torus radii ({}, {}): expected finite positive major and minor radii",
-            args.major_radius, args.minor_radius
-        ));
-    }
-    let mut maker = BRepPrimAPIMakeTorus::with_axes(axes, args.major_radius, args.minor_radius)
-        .map_err(|cause| format!("brep torus: {cause}"))?;
-    maker
-        .solid()
-        .map(Shape::from)
-        .map_err(|cause| format!("brep torus solid: {cause}"))
 }
 
 pub(crate) fn xyz_arg(values: Option<&[f64]>, label: &str) -> Result<[f64; 3], String> {

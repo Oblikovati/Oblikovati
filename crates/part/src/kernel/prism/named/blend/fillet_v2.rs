@@ -51,17 +51,33 @@ fn build_fillet_v2_candidate(
     validate_inputs(edges, resolved.radius)?;
     validate_selected_edges(&input.source, edges)?;
     let (shape, copied) = input.copy_body_and_sources("fillet v2 input")?;
-    let (result_shape, history_records) = construct_fillet_v2(&shape, &copied, edges, resolved)?;
-    let achieved = diagnostics::check_blend_tolerance_budget(
-        &shape,
-        &result_shape,
+    let (result_shape, records) = construct_fillet_v2(&shape, &copied, edges, resolved)?;
+    let achieved = check_fillet_v2_tolerance(
+        (&shape, &result_shape),
         input.resolution,
-        &copied,
-        edges,
-        "fillet",
+        (&copied, edges),
         resolved.radius,
     )?;
-    Ok(input.into_candidate(history, document, result_shape, history_records, achieved))
+    Ok(input.into_candidate(history, document, result_shape, records, achieved))
+}
+
+type SourcesAndEdges<'a> = (&'a [(Vec<u8>, Shape)], &'a [Vec<u8>]);
+
+fn check_fillet_v2_tolerance(
+    (shape, result_shape): (&Shape, &Shape),
+    resolution: Option<PrismResolution>,
+    (copied, edges): SourcesAndEdges<'_>,
+    radius: f64,
+) -> Result<Option<PrismAchievedTolerance>, String> {
+    diagnostics::check_blend_tolerance_budget(
+        shape,
+        result_shape,
+        resolution,
+        copied,
+        edges,
+        "fillet",
+        radius,
+    )
 }
 
 fn section_law(resolved: &ResolvedFillet) -> Result<SectionLaw, String> {
@@ -157,58 +173,70 @@ fn construct_fillet_v2(
     let mut maker = BRepFilletAPIMakeFillet::new(body, FilletShape::Rational)
         .map_err(|cause| cause.to_string())?;
     maker.set_continuity(Continuity::C1, 1.0e-2);
-
     if resolved.mode == FilletMode::Variable && resolved.variable_points.len() >= 2 {
-        let mut pts = resolved.variable_points.clone();
-        pts.sort_by(|a, b| a.0.total_cmp(&b.0));
-        let pairs: Vec<Point2> = pts.iter().map(|&(u, r)| Point2::new(u, r)).collect();
-        for key in edges {
-            let shape = named_edge_source(sources, key)?;
-            let label = diagnostics::format_source_key_label(key, sources);
-            let edge = martensite_tkbrep::topods::edge(shape).map_err(|cause| cause.to_string())?;
-            let added = maker.add_with_pairs(&pairs, &edge);
-            // One mean radius here would make a different part without a message (#4308).
-            added.map_err(|cause| {
-                format!("fillet {label}, radii {pairs:?}: expected a variable radius that fits the edge: {cause}")
-            })?;
-        }
+        add_variable_fillet_edges(&mut maker, sources, edges, &resolved.variable_points)?;
         return finalize_fillet_v2(&mut maker, sources, edges, resolved);
     }
-
     if !resolved.edge_sets.is_empty() {
-        let mut all_edges = Vec::new();
-        for (set_edges, set_radius) in &resolved.edge_sets {
-            for key in set_edges {
-                let shape = named_edge_source(sources, key)?;
-                let label = diagnostics::format_source_key_label(key, sources);
-                let edge =
-                    martensite_tkbrep::topods::edge(shape).map_err(|cause| cause.to_string())?;
-                maker.add_with_radius(*set_radius, &edge).map_err(|cause| {
-                    format!(
-                        "fillet {label}, radius {:.2} mm: expected an admissible fillet: {cause}",
-                        set_radius * 10.0
-                    )
-                })?;
-                all_edges.push(key.clone());
-            }
-        }
+        let all_edges = add_edge_set_fillets(&mut maker, sources, &resolved.edge_sets)?;
         return finalize_fillet_v2(&mut maker, sources, &all_edges, resolved);
     }
+    add_constant_fillet_edges(&mut maker, sources, edges, resolved.radius)?;
+    finalize_fillet_v2(&mut maker, sources, edges, resolved)
+}
 
+fn add_variable_fillet_edges(
+    maker: &mut BRepFilletAPIMakeFillet,
+    sources: &[(Vec<u8>, Shape)],
+    edges: &[Vec<u8>],
+    variable_points: &[(f64, f64)],
+) -> Result<(), String> {
+    let mut pts = variable_points.to_vec();
+    pts.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let pairs: Vec<Point2> = pts.iter().map(|&(u, r)| Point2::new(u, r)).collect();
     for key in edges {
         let shape = named_edge_source(sources, key)?;
         let label = diagnostics::format_source_key_label(key, sources);
         let edge = martensite_tkbrep::topods::edge(shape).map_err(|cause| cause.to_string())?;
-        maker
-            .add_with_radius(resolved.radius, &edge)
-            .map_err(|cause| {
-                format!(
-                    "fillet {label}, radius {:.2} mm: expected an admissible fillet: {cause}",
-                    resolved.radius * 10.0
-                )
-            })?;
+        // One mean radius here would make a different part without a message (#4308).
+        maker.add_with_pairs(&pairs, &edge).map_err(|cause| {
+            format!("fillet {label}, radii {pairs:?}: expected a variable radius that fits the edge: {cause}")
+        })?;
     }
-    finalize_fillet_v2(&mut maker, sources, edges, resolved)
+    Ok(())
+}
+
+fn add_edge_set_fillets(
+    maker: &mut BRepFilletAPIMakeFillet,
+    sources: &[(Vec<u8>, Shape)],
+    edge_sets: &[(Vec<Vec<u8>>, f64)],
+) -> Result<Vec<Vec<u8>>, String> {
+    let mut all_edges = Vec::new();
+    for (set_edges, set_radius) in edge_sets {
+        add_constant_fillet_edges(maker, sources, set_edges, *set_radius)?;
+        all_edges.extend(set_edges.iter().cloned());
+    }
+    Ok(all_edges)
+}
+
+fn add_constant_fillet_edges(
+    maker: &mut BRepFilletAPIMakeFillet,
+    sources: &[(Vec<u8>, Shape)],
+    edges: &[Vec<u8>],
+    radius: f64,
+) -> Result<(), String> {
+    for key in edges {
+        let shape = named_edge_source(sources, key)?;
+        let label = diagnostics::format_source_key_label(key, sources);
+        let edge = martensite_tkbrep::topods::edge(shape).map_err(|cause| cause.to_string())?;
+        maker.add_with_radius(radius, &edge).map_err(|cause| {
+            format!(
+                "fillet {label}, radius {:.2} mm: expected an admissible fillet: {cause}",
+                radius * 10.0
+            )
+        })?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]

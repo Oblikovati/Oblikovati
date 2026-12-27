@@ -44,11 +44,7 @@ fn certify_planar_regions(
     resolution: Resolution,
 ) -> PlanarRegionWorkResult {
     let limit = PlanarProofWorkLimit::CurrentDefault;
-    if profile
-        .curves
-        .iter()
-        .all(|c| matches!(c, ProfileCurve::Line { .. }))
-    {
+    if is_line_only_profile(profile) {
         return build_planar_line_regions_with_work_and_cancel(profile, resolution, limit, || {
             false
         });
@@ -60,6 +56,13 @@ fn certify_planar_regions(
         COMPOSITE_PROOF_VERSION,
         || false,
     )
+}
+
+fn is_line_only_profile(profile: &SketchProfile) -> bool {
+    profile
+        .curves
+        .iter()
+        .all(|c| matches!(c, ProfileCurve::Line { .. }))
 }
 
 /// Build planar regions and enrich unavailable-join or open-profile declines with sketch
@@ -93,13 +96,7 @@ fn decline_pair_detail(
 ) -> Option<(SketchEntityId, SketchEntityId, String)> {
     match cause {
         DeclineCause::IncompleteCertification { reason } => {
-            let (curves, pos) = resolve_unavailable_pair(profile, root, reason)?;
-            let [a, b] = curves.map(|id| SketchEntityId(id.0));
-            Some((
-                a,
-                b,
-                format_pair_message("join pair unavailable", a, b, pos),
-            ))
+            unavailable_pair_detail(profile, root, reason)
         }
         DeclineCause::OpenProfile { vertex, .. } => {
             let (a, b, pos) = resolve_open_gap(profile, *vertex)?;
@@ -107,6 +104,20 @@ fn decline_pair_detail(
         }
         _ => None,
     }
+}
+
+fn unavailable_pair_detail(
+    profile: &SketchProfile,
+    root: Option<[ProfileCurveId; 2]>,
+    reason: &str,
+) -> Option<(SketchEntityId, SketchEntityId, String)> {
+    let (curves, pos) = resolve_unavailable_pair(profile, root, reason)?;
+    let [a, b] = curves.map(|id| SketchEntityId(id.0));
+    Some((
+        a,
+        b,
+        format_pair_message("join pair unavailable", a, b, pos),
+    ))
 }
 
 fn format_pair_message(
@@ -202,17 +213,21 @@ fn arc_piece_count(
     let (Some(&a), Some(&b)) = (vertices.get(&start), vertices.get(&end)) else {
         return 1;
     };
+    let sweep = arc_sweep(a, b, center, sense);
+    (sweep / FRAC_PI_2).ceil().max(1.0) as usize
+}
+
+fn arc_sweep(a: [f64; 2], b: [f64; 2], center: [f64; 2], sense: ArcSense) -> f64 {
     let ang = |p: [f64; 2]| (p[1] - center[1]).atan2(p[0] - center[0]);
     let raw = match sense {
         ArcSense::CounterClockwise => (ang(b) - ang(a)).rem_euclid(TAU),
         ArcSense::Clockwise => (ang(a) - ang(b)).rem_euclid(TAU),
     };
-    let sweep = if raw <= crate::tolerances::SINGULARITY_TOL {
+    if raw <= crate::tolerances::SINGULARITY_TOL {
         TAU
     } else {
         raw
-    };
-    (sweep / FRAC_PI_2).ceil().max(1.0) as usize
+    }
 }
 
 fn resolve_open_gap(

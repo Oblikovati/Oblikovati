@@ -75,14 +75,7 @@ impl NamedSolid {
         let Ok(shape) = self.named_face_shape(history, doc, key) else {
             return Ok(None);
         };
-        let Some((dist, on_face)) = project_point_to_face(pt, &shape)? else {
-            return Ok(None);
-        };
-        let Some(fnorm) = (dist <= tol)
-            .then(|| surface_outward_normal(&shape, on_face))
-            .transpose()?
-            .flatten()
-        else {
+        let Some((dist, on_face, fnorm)) = curved_face_projection(&shape, pt, tol)? else {
             return Ok(None);
         };
         let dot = dot3(fnorm, unit_normal);
@@ -156,6 +149,22 @@ pub(super) fn project_point_to_face(
     Ok(Some((dist, [p.x(), p.y(), p.z()])))
 }
 
+type CurvedFaceHit = (f64, [f64; 3], [f64; 3]);
+
+fn curved_face_projection(
+    shape: &Shape,
+    pt: [f64; 3],
+    tol: f64,
+) -> Result<Option<CurvedFaceHit>, String> {
+    let Some((dist, on_face)) = project_point_to_face(pt, shape)? else {
+        return Ok(None);
+    };
+    if dist > tol {
+        return Ok(None);
+    }
+    Ok(surface_outward_normal(shape, on_face)?.map(|fnorm| (dist, on_face, fnorm)))
+}
+
 fn surface_outward_normal(
     face_shape: &Shape,
     on_face: [f64; 3],
@@ -174,16 +183,18 @@ fn surface_outward_normal(
         [d1.d1u.x(), d1.d1u.y(), d1.d1u.z()],
         [d1.d1v.x(), d1.d1v.y(), d1.d1v.z()],
     );
+    Ok(oriented_unit_normal(n, face_shape.orientation()))
+}
+
+fn oriented_unit_normal(n: [f64; 3], orientation: Orientation) -> Option<[f64; 3]> {
     let len = dot3(n, n).sqrt();
-    let sign = if face_shape.orientation() == Orientation::Reversed {
+    let sign = if orientation == Orientation::Reversed {
         -1.0
     } else {
         1.0
     };
-    Ok(
-        (len.is_finite() && len > crate::tolerances::SINGULARITY_TOL)
-            .then(|| [sign * n[0] / len, sign * n[1] / len, sign * n[2] / len]),
-    )
+    (len.is_finite() && len > crate::tolerances::SINGULARITY_TOL)
+        .then(|| [sign * n[0] / len, sign * n[1] / len, sign * n[2] / len])
 }
 
 fn surface_uv_bounds(surf: &BRepAdaptorSurface) -> Result<[f64; 4], String> {
@@ -241,18 +252,16 @@ fn gauss_newton_uv_step(
     target: [f64; 3],
 ) -> Option<(f64, f64)> {
     let d1 = surf.d1(u, v).ok()?;
-    let r = [
-        d1.point.x() - target[0],
-        d1.point.y() - target[1],
-        d1.point.z() - target[2],
-    ];
+    let r = sub3([d1.point.x(), d1.point.y(), d1.point.z()], target);
     if dot3(r, r) < crate::tolerances::SQUARED_LENGTH_TOL {
         return None;
     }
-    let (du, dv) = (
-        [d1.d1u.x(), d1.d1u.y(), d1.d1u.z()],
-        [d1.d1v.x(), d1.d1v.y(), d1.d1v.z()],
-    );
+    let du = [d1.d1u.x(), d1.d1u.y(), d1.d1u.z()];
+    let dv = [d1.d1v.x(), d1.d1v.y(), d1.d1v.z()];
+    solve_2x2_normal_equations(du, dv, r)
+}
+
+fn solve_2x2_normal_equations(du: [f64; 3], dv: [f64; 3], r: [f64; 3]) -> Option<(f64, f64)> {
     let (a11, a12, a22) = (dot3(du, du), dot3(du, dv), dot3(dv, dv));
     let det = a11 * a22 - a12 * a12;
     if det.abs() < crate::tolerances::SQUARED_LENGTH_TOL {

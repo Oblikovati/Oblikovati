@@ -31,17 +31,21 @@ pub(crate) fn curve_parameters(
 
 fn sample_curve_parameters(
     curve: &BRepAdaptorCurve,
-    range: [f64; 2],
+    [u0, u1]: [f64; 2],
     deflection: f64,
 ) -> Result<Vec<f64>, String> {
     let sampling = QuasiUniformDeflection::with_range(
         curve as &dyn Adaptor3dCurve,
         deflection,
-        range[0],
-        range[1],
+        u0,
+        u1,
         geom_abs::Shape::C1,
     )
     .map_err(|c| format!("drawing curve display sampling: {c}"))?;
+    collect_sampling_parameters(&sampling)
+}
+
+fn collect_sampling_parameters(sampling: &QuasiUniformDeflection) -> Result<Vec<f64>, String> {
     let count = sampling.nb_points().map_err(|c| c.to_string())?;
     if !(2..=MAXIMUM_CURVE_POINTS as i32).contains(&count) {
         return Err(format!(

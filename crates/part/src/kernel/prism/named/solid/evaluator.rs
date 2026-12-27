@@ -214,19 +214,14 @@ impl PartKernelEvaluator<'_> {
         if input.neutral.is_some() {
             return self.evaluate_two_sided_tapered_prism_outputs(feature, input);
         }
-        let Some(policy) = self.resolution else {
-            return Err(PartFeatureFailure::Unsupported(
-                "extrusion outputs: expected an explicit model resolution policy".into(),
-            ));
-        };
-        self.evaluate_certified_prism_outputs(feature, policy, input)
-            .map(|bodies| {
-                bodies
-                    .into_iter()
-                    .map(|body| NamedSolid::Prism(Box::new(body)))
-                    .collect()
-            })
-            .map_err(PartFeatureFailure::Kernel)
+        let policy = self.require_policy("extrusion outputs")?;
+        let bodies = self
+            .evaluate_certified_prism_outputs(feature, policy, input)
+            .map_err(PartFeatureFailure::Kernel)?;
+        Ok(bodies
+            .into_iter()
+            .map(|b| NamedSolid::Prism(Box::new(b)))
+            .collect())
     }
     pub(crate) fn evaluate_prism(
         &mut self,

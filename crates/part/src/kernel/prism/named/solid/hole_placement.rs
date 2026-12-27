@@ -51,23 +51,31 @@ fn require_on_face(
     frame: &crate::sketch::SketchPlane,
     tolerance: f64,
 ) -> Result<(), String> {
+    require_on_face_plane(point, frame, tolerance)?;
+    require_face_interior(face, point, tolerance)
+}
+
+fn require_on_face_plane(
+    point: [f64; 3],
+    frame: &crate::sketch::SketchPlane,
+    tolerance: f64,
+) -> Result<(), String> {
     if point.iter().any(|value| !value.is_finite()) {
         return Err(format!(
             "hole position {point:?}: expected finite coordinates"
         ));
     }
-    let origin = frame.recipe().origin;
-    let distance: f64 = point
-        .into_iter()
-        .zip(origin)
-        .zip(frame.normal())
-        .map(|((value, base), normal)| (value - base) * normal)
-        .sum();
+    let (origin, normal) = (frame.recipe().origin, frame.normal());
+    let distance: f64 = (0..3).map(|i| (point[i] - origin[i]) * normal[i]).sum();
     if distance.abs() > tolerance {
         return Err(format!(
             "hole position {point:?}, plane distance {distance}: expected a point on the face within {tolerance}"
         ));
     }
+    Ok(())
+}
+
+fn require_face_interior(face: &Shape, point: [f64; 3], tolerance: f64) -> Result<(), String> {
     let face =
         topods::face(face).map_err(|cause| format!("hole face: expected a valid face: {cause}"))?;
     let point3 = Point3::new(point[0], point[1], point[2]);
