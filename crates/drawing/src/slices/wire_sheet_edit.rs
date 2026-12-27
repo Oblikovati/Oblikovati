@@ -32,14 +32,11 @@ fn changed_sheet(
     let paper = changed_paper(now, args)?;
     let keeps_paper = [paper.width_mm, paper.height_mm] == [now.width_mm, now.height_mm]
         && paper.size == now.size;
-    let name = args.name.as_deref().unwrap_or(&now.name).clone();
-    let size_preset = if keeps_paper {
-        now.size_preset.clone()
-    } else {
-        String::new()
-    };
+    let size_preset = keeps_paper
+        .then(|| now.size_preset.clone())
+        .unwrap_or_default();
     Ok(DrawingSheetEdit {
-        name,
+        name: args.name.as_deref().unwrap_or(&now.name).to_owned(),
         size: paper.size,
         size_preset,
         orientation: paper.orientation,

@@ -152,26 +152,30 @@ fn build_section_spec(
 /// The view shows the cuts in one plane, thus each segment is a cut along the first one or a step
 /// across it.
 fn check_stepped_line(points: &[[f64; 2]]) -> Result<(), DomainError> {
-    let refused = |expected: &str| {
-        Err(wire_err(
-            "sectionPoints",
-            format!("{expected}, got {points:?}"),
-        ))
-    };
     let sides: Vec<[f64; 2]> = points
         .windows(2)
         .map(|s| [0, 1].map(|k| s[1][k] - s[0][k]))
         .collect();
     let Some(first) = sides.first().copied() else {
-        return refused("two or more points");
+        return stepped_line_err("two or more points", points);
     };
     if !sides.iter().all(|s| s[0].hypot(s[1]) > GEOM_EPS) {
-        return refused("finite points that are apart");
+        return stepped_line_err("finite points that are apart", points);
     }
     if !sides.iter().all(|s| is_parallel_or_square(first, *s)) {
-        return refused("each segment parallel or at a right angle to the first one");
+        return stepped_line_err(
+            "each segment parallel or at a right angle to the first one",
+            points,
+        );
     }
     Ok(())
+}
+
+fn stepped_line_err(expected: &str, points: &[[f64; 2]]) -> Result<(), DomainError> {
+    Err(wire_err(
+        "sectionPoints",
+        format!("{expected}, got {points:?}"),
+    ))
 }
 
 fn is_parallel_or_square(first: [f64; 2], side: [f64; 2]) -> bool {

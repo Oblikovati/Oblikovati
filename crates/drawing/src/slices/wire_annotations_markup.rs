@@ -350,13 +350,7 @@ fn handle_add_bend_note(
     json: &str,
 ) -> Result<String, DomainError> {
     let args: AddBendNoteArgs = decode_json(METHOD_DRAWING_ANNOTATIONS_ADD_BEND_NOTE, json)?;
-    if args.bend_edge.is_empty() {
-        let msg = format!(
-            "non-empty bend edge key (bendEdge), got {:?}",
-            args.bend_edge
-        );
-        return Err(wire_err("addBendNote", msg));
-    }
+    require_bend_edge(&args.bend_edge)?;
     let (view, geom) = view_geometry(doc, models, &args.view_name)?;
     let (pos, tag) = derive_bend_callout(&view, &geom, &args.bend_edge)?;
     let key = (
@@ -365,6 +359,14 @@ fn handle_add_bend_note(
     );
     let m = placed_markup(key, &view.name, pos, tag, 2);
     store_markup(doc, "addBendNote", m)
+}
+
+fn require_bend_edge(bend_edge: &str) -> Result<(), DomainError> {
+    if bend_edge.is_empty() {
+        let msg = format!("non-empty bend edge key (bendEdge), got {bend_edge:?}");
+        return Err(wire_err("addBendNote", msg));
+    }
+    Ok(())
 }
 
 fn derive_bend_callout(

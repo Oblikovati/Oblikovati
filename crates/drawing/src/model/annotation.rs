@@ -377,9 +377,12 @@ impl DrawingAnnotationDefinition {
     fn validate_content(&self) -> Result<(), DrawingError> {
         match self {
             Self::Centerlines { view_name, .. } => require_label("centerline view name", view_name),
-            Self::SurfaceTexture {
-                roughness, removal, ..
-            } => super::surface_texture::validate_texture(roughness, *removal),
+            Self::FeatureControlFrame {
+                characteristic,
+                tolerance,
+                datums,
+                ..
+            } => super::feature_control_frame::validate_frame(*characteristic, tolerance, datums),
             Self::DatumFeature { letter, .. } => require_label("datum letter", letter),
             Self::PartsList { .. } => Ok(()),
             Self::Note { text, .. } => require_label("note text", text),
@@ -392,12 +395,9 @@ impl DrawingAnnotationDefinition {
 
     fn validate_symbol_or_structured(&self) -> Result<(), DrawingError> {
         match self {
-            Self::FeatureControlFrame {
-                characteristic,
-                tolerance,
-                datums,
-                ..
-            } => super::feature_control_frame::validate_frame(*characteristic, tolerance, datums),
+            Self::SurfaceTexture {
+                roughness, removal, ..
+            } => super::surface_texture::validate_texture(roughness, *removal),
             Self::RevisionCloud {
                 x_mm,
                 y_mm,

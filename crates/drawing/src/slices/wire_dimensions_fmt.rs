@@ -23,21 +23,28 @@ pub(super) fn to_dim_info(
     dim: &DrawingDimensionDefinition,
 ) -> DrawingDimensionInfo {
     let style = doc.resolve_dimension_style(dim.style_name.as_deref());
-    let kind_str = wire_kind_str(dim);
-    let mut info = DrawingDimensionInfo {
+    let mut info = base_dim_info(dim, wire_kind_str(dim), &style);
+    populate_dim_style_fields(&mut info, dim);
+    info
+}
+
+fn base_dim_info(
+    dim: &DrawingDimensionDefinition,
+    kind_str: &str,
+    style: &crate::model::DrawingDimensionStyle,
+) -> DrawingDimensionInfo {
+    DrawingDimensionInfo {
         name: dim.name.clone(),
         type_: kind_str.into(),
         view_name: dim.view_name.clone(),
         value_mm: dim.model_value_mm,
         value_deg: dim.value_deg,
-        text: dim.format_wire_text(kind_str, &style),
+        text: dim.format_wire_text(kind_str, style),
         curve_count: dim_curve_count(kind_str),
+        retrieved: dim.retrieved_from.is_some(),
+        retrieved_from: dim.retrieved_from.clone().unwrap_or_default(),
         ..DrawingDimensionInfo::default()
-    };
-    info.retrieved = dim.retrieved_from.is_some();
-    info.retrieved_from = dim.retrieved_from.clone().unwrap_or_default();
-    populate_dim_style_fields(&mut info, dim);
-    info
+    }
 }
 
 fn dim_curve_count(kind_str: &str) -> i64 {

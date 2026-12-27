@@ -141,12 +141,9 @@ pub(super) fn set_paper(
     let orient = orientation.to_ascii_lowercase();
     let paper = DrawingSheetRecipe::with_paper(&edit.name, &api_size(size), &orient, sides)
         .map_err(|cause| refusal(cause.to_string()))?;
-    let has_label = paper.size == SHEET_SIZE_CUSTOM && size != CUSTOM_MM;
-    edit.size_preset = if has_label {
-        size.to_owned()
-    } else {
-        String::new()
-    };
+    edit.size_preset = (paper.size == SHEET_SIZE_CUSTOM && size != CUSTOM_MM)
+        .then(|| size.to_owned())
+        .unwrap_or_default();
     (edit.size, edit.orientation) = (paper.size, paper.orientation);
     [edit.width_mm, edit.height_mm] = [paper.width_mm, paper.height_mm];
     Ok(())

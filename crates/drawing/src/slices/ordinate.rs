@@ -147,15 +147,12 @@ impl DrawingCommandSlice {
         name: &str,
         row: &str,
     ) -> Result<(), DomainError> {
-        let missing = || wire_err(ORDINATES, format!("an ordinate dimension, got {name:?}"));
-        let own = ordinate(doc, name).ok_or_else(missing)?.clone();
+        let own = ordinate(doc, name)
+            .ok_or_else(|| missing_ordinate_err(name))?
+            .clone();
         let sheet = doc.active_sheet();
         if row == HIDE_ORIGIN {
-            let origin = origin_of(doc, &own).ok_or_else(missing)?;
-            let (origin, show) = (origin.name.clone(), !origin.indicator_visible);
-            return doc
-                .set_ordinate_origin_visibility(sheet, &origin, show)
-                .map_err(|e| wire_err(ORDINATES, e));
+            return toggle_origin_visibility(doc, sheet, &own, name);
         }
         let mut members = members_with(doc, &own);
         for member in &mut members {
@@ -186,6 +183,22 @@ impl DrawingCommandSlice {
         };
         Some((layout, origin_of(doc, own)?.origin_mm))
     }
+}
+
+fn missing_ordinate_err(name: &str) -> DomainError {
+    wire_err(ORDINATES, format!("an ordinate dimension, got {name:?}"))
+}
+
+fn toggle_origin_visibility(
+    doc: &mut DrawingDocument,
+    sheet: usize,
+    own: &DrawingOrdinateDimension,
+    name: &str,
+) -> Result<(), DomainError> {
+    let origin = origin_of(doc, own).ok_or_else(|| missing_ordinate_err(name))?;
+    let (origin_name, show) = (origin.name.clone(), !origin.indicator_visible);
+    doc.set_ordinate_origin_visibility(sheet, &origin_name, show)
+        .map_err(|e| wire_err(ORDINATES, e))
 }
 
 /// The menu can hide the origin of a new set. A set that is there keeps its own origin.
@@ -310,21 +323,33 @@ fn new_targets(
 ) -> Result<Vec<[f64; 2]>, DomainError> {
     let along = usize::from(layout.vertical);
     let joined = layout.joins.iter().filter_map(|name| ordinate(doc, name));
-    let mut taken: Vec<f64> = joined.map(|own| own.target_mm[along]).collect();
-    let origin = taken.is_empty().then_some(origin);
-    let mut targets = Vec::new();
-    for point in origin.into_iter().chain(points.iter().copied()) {
-        let is_new = |other: &f64| (other - point[along]).abs() > NO_LENGTH_MM;
-        if taken.iter().all(is_new) {
-            taken.push(point[along]);
-            targets.push(point);
-        }
-    }
+    let taken: Vec<f64> = joined.map(|own| own.target_mm[along]).collect();
+    let targets = unique_targets(taken, origin, points, along);
     if targets.is_empty() {
         let expected = "at least one point with a coordinate that has no label";
         return Err(wire_err(ORDINATES, expected));
     }
     Ok(targets)
+}
+
+fn unique_targets(
+    mut taken: Vec<f64>,
+    origin: [f64; 2],
+    points: &[[f64; 2]],
+    along: usize,
+) -> Vec<[f64; 2]> {
+    let first = taken.is_empty().then_some(origin);
+    let mut targets = Vec::new();
+    for point in first.into_iter().chain(points.iter().copied()) {
+        if taken
+            .iter()
+            .all(|other| (other - point[along]).abs() > NO_LENGTH_MM)
+        {
+            taken.push(point[along]);
+            targets.push(point);
+        }
+    }
+    targets
 }
 
 /// The name of the origin of a view at a point; a new one when the view has none there.
@@ -334,21 +359,23 @@ fn origin_at(
     (at, on): OnEdge,
 ) -> Result<String, DomainError> {
     let sheet = doc.active_sheet();
-    let is_here = |o: &&DrawingOrdinateOrigin| {
-        o.view_name == view
-            && (o.origin_mm[0] - at[0]).hypot(o.origin_mm[1] - at[1]) <= NO_LENGTH_MM
-    };
-    if let Some(found) = doc
-        .ordinate_origins_on_sheet(sheet)
-        .into_iter()
-        .find(is_here)
-    {
-        return Ok(found.name.clone());
+    if let Some(name) = find_origin_at(doc, sheet, view, at) {
+        return Ok(name);
     }
     let mut origin = DrawingOrdinateOrigin::new("", view, at);
     origin.on = on;
     doc.add_ordinate_origin(sheet, origin)
         .map_err(|cause| wire_err(ORDINATES, cause))
+}
+
+fn find_origin_at(doc: &DrawingDocument, sheet: usize, view: &str, at: [f64; 2]) -> Option<String> {
+    doc.ordinate_origins_on_sheet(sheet)
+        .into_iter()
+        .find(|o| {
+            o.view_name == view
+                && (o.origin_mm[0] - at[0]).hypot(o.origin_mm[1] - at[1]) <= NO_LENGTH_MM
+        })
+        .map(|o| o.name.clone())
 }
 
 fn first_member(

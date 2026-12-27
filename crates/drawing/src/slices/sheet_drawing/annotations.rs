@@ -99,14 +99,20 @@ fn revision_symbol(
         lines(pen, INK, &cloud.visible_segments(size, CLOUD_STEP_MM));
         centred(pen, cloud.label_center_mm(), cloud.tag);
     }
-    if let DrawingAnnotationDefinition::RevisionTag {
-        x_mm,
-        y_mm,
-        revision,
-        ..
-    } = annotation
-    {
-        draw_revision_tag(pen, [*x_mm, *y_mm], revision);
+    if let Some((pos, rev)) = revision_tag_fields(annotation) {
+        draw_revision_tag(pen, pos, rev);
+    }
+}
+
+fn revision_tag_fields(annotation: &DrawingAnnotationDefinition) -> Option<([f64; 2], &str)> {
+    match annotation {
+        DrawingAnnotationDefinition::RevisionTag {
+            x_mm,
+            y_mm,
+            revision,
+            ..
+        } => Some(([*x_mm, *y_mm], revision)),
+        _ => None,
     }
 }
 

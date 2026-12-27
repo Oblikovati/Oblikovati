@@ -35,6 +35,31 @@ pub(crate) struct ModelEdges<'a> {
     edges: Vec<(String, PlanarCurve)>,
 }
 
+fn project_named_edges(
+    model_view: &DrawingBaseViewDefinition,
+    view: &DrawingBaseViewDefinition,
+    parts: &[PlacedPart<'_>],
+) -> Result<Vec<(String, PlanarCurve)>, DomainError> {
+    let placed: Vec<_> = parts.iter().map(|one| (one.part, one.place)).collect();
+    let center = model_view.model_center(EvaluatedPart::transformed_bounds_center(&placed)?);
+    let frame = projection_of(frame_of(model_view)?, center);
+    let deflection = crate::DISPLAY_MESH.chord_error / view.scale / 10.0;
+    let raw = EvaluatedPart::named_edge_curves(&placed, frame, deflection)?;
+    Ok(raw
+        .into_iter()
+        .map(|(i, key, curve)| (parts[i].edge_name(key), curve))
+        .collect())
+}
+
+fn arc_within_reach(own: SheetArc, drawn: SheetArc) -> bool {
+    let gaps = [
+        distance(own.center_mm, drawn.center_mm),
+        (own.radius_mm - drawn.radius_mm).abs(),
+        (own.sweep_rad - drawn.sweep_rad).abs() * own.radius_mm,
+    ];
+    gaps.iter().all(|gap| *gap <= ANCHOR_REACH_MM)
+}
+
 impl<'a> ModelEdges<'a> {
     pub(crate) fn of_view(
         views: &'a [DrawingBaseViewDefinition],
@@ -50,15 +75,7 @@ impl<'a> ModelEdges<'a> {
         if model_view.draft_size_mm.is_some() {
             return Ok(shown);
         }
-        let placed: Vec<_> = parts.iter().map(|one| (one.part, one.place)).collect();
-        let center = model_view.model_center(EvaluatedPart::transformed_bounds_center(&placed)?);
-        let frame = projection_of(frame_of(model_view)?, center);
-        let deflection = crate::DISPLAY_MESH.chord_error / view.scale / 10.0;
-        let raw = EvaluatedPart::named_edge_curves(&placed, frame, deflection)?;
-        let edges = raw
-            .into_iter()
-            .map(|(i, key, curve)| (parts[i].edge_name(key), curve))
-            .collect();
+        let edges = project_named_edges(model_view, view, parts)?;
         Ok(Self { edges, ..shown })
     }
 
@@ -266,15 +283,9 @@ impl<'a> ModelEdges<'a> {
             return None;
         };
         let own = self.sheet_arc(*arc)?;
-        let gaps = [
-            distance(own.center_mm, drawn.center_mm),
-            (own.radius_mm - drawn.radius_mm).abs(),
-            (own.sweep_rad - drawn.sweep_rad).abs() * own.radius_mm,
-        ];
         let own_middle = self.place(arc.point_at(arc.start + 0.5 * arc.sweep))?;
         let is_there = arc.is_closed() || distance(own_middle, middle) <= ANCHOR_REACH_MM;
-        (is_there && gaps.iter().all(|gap| *gap <= ANCHOR_REACH_MM))
-            .then(|| anchor(key, DrawingEdgeSpot::Center))
+        (is_there && arc_within_reach(own, drawn)).then(|| anchor(key, DrawingEdgeSpot::Center))
     }
 
     /// The circular edge with its centre and one more point at these sheet positions.

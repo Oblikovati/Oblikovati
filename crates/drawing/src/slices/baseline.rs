@@ -69,17 +69,28 @@ impl DrawingCommandSlice {
             line_mm,
             ..layout.clone()
         };
-        let target = DimensionTarget::find(doc, models, &layout.view)?;
-        let mut members = members(&target, &layout, origin, points);
-        if members.is_empty() {
-            return Err(wire_err(
-                "baseline dimensions",
-                "at least one point away from the origin",
-            ));
-        }
+        let mut members = collect_baseline_members(doc, models, &layout, origin, points)?;
         store_baseline_members(doc, models, sheet, &set, &mut members)?;
         Ok(members.into_iter().map(|m| m.name).collect())
     }
+}
+
+fn collect_baseline_members(
+    doc: &DrawingDocument,
+    models: &DrawingModels<'_>,
+    layout: &BaselineLayout,
+    origin: [f64; 2],
+    points: &[[f64; 2]],
+) -> Result<Vec<DrawingDimensionDefinition>, DomainError> {
+    let target = DimensionTarget::find(doc, models, &layout.view)?;
+    let found = members(&target, layout, origin, points);
+    if found.is_empty() {
+        return Err(wire_err(
+            "baseline dimensions",
+            "at least one point away from the origin",
+        ));
+    }
+    Ok(found)
 }
 
 fn store_baseline_members(
@@ -105,21 +116,22 @@ fn continued(
 ) -> Result<(Option<String>, [f64; 2]), DomainError> {
     let sheet = doc.active_sheet();
     let Some(first) = layout.joins.first() else {
-        return Ok((
-            layout.is_set.then(|| doc.next_baseline_set_id(sheet)),
-            layout.line_mm,
-        ));
+        let set = layout.is_set.then(|| doc.next_baseline_set_id(sheet));
+        return Ok((set, layout.line_mm));
     };
     let across = usize::from(!layout.vertical);
-    let last = farthest_joined(doc, sheet, layout, origin, across).ok_or_else(|| {
-        wire_err(
-            "baseline dimensions",
-            format!("the dimension {first:?} on the sheet"),
-        )
-    })?;
+    let last = farthest_joined(doc, sheet, layout, origin, across)
+        .ok_or_else(|| missing_joined_err(first))?;
     let mut line_mm = last.text_position_mm;
     line_mm[across] += STEP_MM * (line_mm[across] - origin[across]).signum();
     Ok((last.baseline_set_id.clone(), line_mm))
+}
+
+fn missing_joined_err(first: &str) -> DomainError {
+    wire_err(
+        "baseline dimensions",
+        format!("the dimension {first:?} on the sheet"),
+    )
 }
 
 fn farthest_joined<'a>(

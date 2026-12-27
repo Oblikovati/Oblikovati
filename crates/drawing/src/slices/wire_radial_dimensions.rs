@@ -73,15 +73,7 @@ fn named_circle(
 /// The nearest circle of the model or of a sketch on the view.
 fn circle_at(target: &DimensionTarget<'_>, pick: [f64; 2]) -> Result<PickedCircle, DomainError> {
     let geometry = extract_view_geometry(target.views, target.view, target.models)?;
-    let cmp = |a: &super::wire_view_geom::ViewArc, b: &super::wire_view_geom::ViewArc| {
-        a.distance_to_point(pick)
-            .total_cmp(&b.distance_to_point(pick))
-    };
-    let arc = geometry
-        .arcs
-        .iter()
-        .copied()
-        .min_by(cmp)
+    let arc = nearest_circle_arc(&geometry.arcs, pick)
         .ok_or_else(|| missing_circle_err(&target.view.name, pick))?;
     let on_arc = point_on(arc.center_mm, arc.radius_mm, pick);
     let edge = target
@@ -92,6 +84,16 @@ fn circle_at(target: &DimensionTarget<'_>, pick: [f64; 2]) -> Result<PickedCircl
         center_mm: arc.center_mm,
         radius_mm: arc.radius_mm,
         edge,
+    })
+}
+
+fn nearest_circle_arc(
+    arcs: &[super::wire_view_geom::ViewArc],
+    pick: [f64; 2],
+) -> Option<super::wire_view_geom::ViewArc> {
+    arcs.iter().copied().min_by(|a, b| {
+        a.distance_to_point(pick)
+            .total_cmp(&b.distance_to_point(pick))
     })
 }
 

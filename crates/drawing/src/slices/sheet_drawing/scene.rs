@@ -75,9 +75,8 @@ fn populate_sheet_scene(
     draw_parts_lists(scene, sheet, model);
     draw_dimensions(scene, doc, index, &model.models);
     add_ordinates(scene, doc, index, lost);
-    scene
-        .defects
-        .extend(sheet.annotations.iter().filter_map(|a| refusal(a, model)));
+    let defects = sheet.annotations.iter().filter_map(|a| refusal(a, model));
+    scene.defects.extend(defects);
 }
 
 const EDGE_OF_DIMENSION: &str = "an edge of the model for the dimension";
@@ -108,20 +107,28 @@ fn draw_dimensions(
     models: &DrawingModels<'_>,
 ) {
     for now in followed_dimensions(doc, sheet, models) {
-        let ink = if now.lost.is_some() {
-            SheetInk::Lost
-        } else {
-            SheetInk::Dimension
-        };
-        draw_dimension(scene, doc, &now.dimension, ink);
-        let name = &now.dimension.name;
-        scene
-            .dimensions
-            .push((name.clone(), now.dimension.text_position_mm));
-        scene
-            .defects
-            .extend(now.lost.map(|cause| lost_dimension(name, &cause)));
+        record_followed_dimension(scene, doc, now);
     }
+}
+
+fn record_followed_dimension(
+    scene: &mut SheetScene,
+    doc: &DrawingDocument,
+    now: crate::slices::followed_dimensions::FollowedDimension,
+) {
+    let ink = if now.lost.is_some() {
+        SheetInk::Lost
+    } else {
+        SheetInk::Dimension
+    };
+    draw_dimension(scene, doc, &now.dimension, ink);
+    let name = &now.dimension.name;
+    scene
+        .dimensions
+        .push((name.clone(), now.dimension.text_position_mm));
+    scene
+        .defects
+        .extend(now.lost.map(|cause| lost_dimension(name, &cause)));
 }
 
 fn draw_views(

@@ -69,7 +69,7 @@ fn draw_view_callouts(
 fn draw_view_arrow(
     pen: &mut dyn SheetPen,
     [parent, view]: [&DrawingBaseViewDefinition; 2],
-    [min, max]: [Point; 2],
+    bounds: [Point; 2],
 ) {
     let Some(letter) = view
         .alignment_callout
@@ -81,7 +81,10 @@ fn draw_view_arrow(
     let Ok(Some(side)) = side_of_viewer(parent, view) else {
         return;
     };
-    let tip = arrow_tip(parent, [min, max], side);
+    draw_arrow_with_letter(pen, arrow_tip(parent, bounds, side), side, letter);
+}
+
+fn draw_arrow_with_letter(pen: &mut dyn SheetPen, tip: Point, side: Point, letter: &str) {
     let end = moved(tip, side, ARROW_MM);
     pen.line(SheetInk::Annotation, end, tip);
     closed_arrow(pen, SheetInk::Annotation, tip, end);
