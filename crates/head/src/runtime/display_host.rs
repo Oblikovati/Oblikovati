@@ -313,7 +313,10 @@ fn named_physical_key(raw: &str) -> Option<ViewportPhysicalKey> {
 
 fn capture_path(value: &str, kind: &str) -> Result<PathBuf, Error> {
     if value.is_empty() {
-        return Ok(std::env::temp_dir().join(format!("oblikovati-{kind}.png")));
+        let folder = crate::temporary_folder::temporary_folder().ok_or_else(|| {
+            Error("viewport capture: not available in a browser, which has no folder for temporary files".into())
+        })?;
+        return Ok(folder.join(format!("oblikovati-{kind}.png")));
     }
     if value.ends_with(".png") {
         return Ok(PathBuf::from(value));

@@ -5,9 +5,8 @@ use oblikovati_cli::{
     resolve_feed_urls, resolve_native_sig_policy, resolve_pinned_keys,
     updater::{
         ApplyOutcome, Clock, CommandExecutor, FileSystem, HttpTransport, NativeSignatureVerifier,
-        OriginProbe, OsCommandExecutor, OsFileSystem, OsSignatureVerifier, SystemClock,
-        SystemHttpTransport, UpdateChannel, UpdatePhase, UpdateService, UpdateServiceConfig,
-        UpdateStatus,
+        OriginProbe, OsCommandExecutor, OsFileSystem, OsSignatureVerifier, SystemHttpTransport,
+        UpdateChannel, UpdatePhase, UpdateService, UpdateServiceConfig, UpdateStatus,
     },
 };
 use oblikovati_gui::SoftwareUpdateSnapshot;
@@ -43,7 +42,7 @@ impl RuntimeUpdater {
             config,
             Box::new(OsFileSystem),
             Box::new(SystemHttpTransport),
-            Box::new(SystemClock),
+            Box::new(PortableClock),
             Box::new(OsCommandExecutor),
             None,
         )
@@ -429,11 +428,26 @@ fn channel_for_version(version: &str) -> UpdateChannel {
     }
 }
 
+/// `SystemClock` of the updater panics in a browser.
+struct PortableClock;
+
+impl Clock for PortableClock {
+    fn now_unix(&self) -> u64 {
+        oblikovati_foundation::system_time_now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |since| since.as_secs())
+    }
+}
+
+/// A browser has no folder for temporary files and installs no update, thus its path stays relative.
 fn resolve_staging_dir() -> PathBuf {
     std::env::var_os("OBLIKOVATI_UPDATE_STAGING_DIR")
         .filter(|v| !v.is_empty())
         .map(PathBuf::from)
-        .unwrap_or_else(|| std::env::temp_dir().join("oblikovati-updates"))
+        .unwrap_or_else(|| {
+            let folder = crate::temporary_folder::temporary_folder().unwrap_or_default();
+            folder.join("oblikovati-updates")
+        })
 }
 
 fn project_snapshot(

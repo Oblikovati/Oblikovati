@@ -12,6 +12,8 @@ mod assembly_producer;
 mod capture_png;
 #[cfg(any(unix, windows, target_arch = "wasm32"))]
 pub mod runtime;
+#[cfg(any(unix, windows, target_arch = "wasm32"))]
+mod temporary_folder;
 #[cfg(target_arch = "wasm32")]
 pub mod web_host;
 

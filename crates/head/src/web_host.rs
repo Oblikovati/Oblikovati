@@ -96,7 +96,7 @@ impl WebDesktopHost {
         }
         upload_viewport_state(&mut self.view, &mut self.desktop, &mut self.last_title)?;
         self.view.submit_gui_frame(&self.compiler, &output.draws)?;
-        let _ = self.view.present()?;
+        let _ = self.view.present_frame()?;
         let wake_after_ms = if output.activity.needs_frame() {
             Some(0)
         } else {
