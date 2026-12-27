@@ -88,19 +88,29 @@ fn convert_point(
 ) -> Result<PlanarIntersectionPoint, PlanarCurveFailure> {
     let position = native.value();
     let parameters = [native.param_on_first(), native.param_on_second()];
-    let residuals = [
-        residual(curves[0], parameters[0], position, limit)?,
-        residual(curves[1], parameters[1], position, limit)?,
+    let residuals = point_residuals(curves, parameters, position, limit)?;
+    let transitions = [
+        transition::convert(native.transition_of_first())?,
+        transition::convert(native.transition_of_second())?,
     ];
     Ok(PlanarIntersectionPoint {
         position: [position.x(), position.y()],
         parameters,
         residuals,
-        transitions: [
-            transition::convert(native.transition_of_first())?,
-            transition::convert(native.transition_of_second())?,
-        ],
+        transitions,
     })
+}
+
+fn point_residuals(
+    curves: [&CurveHandle; 2],
+    parameters: [f64; 2],
+    position: Point2,
+    limit: f64,
+) -> Result<[f64; 2], PlanarCurveFailure> {
+    Ok([
+        residual(curves[0], parameters[0], position, limit)?,
+        residual(curves[1], parameters[1], position, limit)?,
+    ])
 }
 fn residual(
     curve: &CurveHandle,
@@ -139,16 +149,14 @@ fn convert_overlap(
     curves: [&CurveHandle; 2],
     limit: f64,
 ) -> Result<PlanarOverlap, PlanarCurveFailure> {
-    let first = if native.has_first_point() {
-        Some(convert_point(native.first_point()?, curves, limit)?)
-    } else {
-        None
-    };
-    let last = if native.has_last_point() {
-        Some(convert_point(native.last_point()?, curves, limit)?)
-    } else {
-        None
-    };
+    let first = native
+        .has_first_point()
+        .then(|| convert_point(native.first_point()?, curves, limit))
+        .transpose()?;
+    let last = native
+        .has_last_point()
+        .then(|| convert_point(native.last_point()?, curves, limit))
+        .transpose()?;
     Ok(PlanarOverlap {
         first,
         last,

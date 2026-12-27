@@ -118,22 +118,23 @@ fn verify_seed(
     bound: f64,
 ) -> Result<(), PlanarCurveFailure> {
     for (i, distance) in distances.into_iter().enumerate() {
-        verify_endpoint(
-            frame,
-            seed.endpoints[i],
-            frame.directions[i],
-            distance,
-            bound,
-        )?;
-        if let (Some((center, _)), Some(radius)) = (seed.arc, radius) {
-            verify_tangent(
-                seed.endpoints[i],
-                center,
-                frame.directions[i],
-                radius,
-                bound,
-            )?;
-        }
+        verify_seed_side(frame, seed, i, distance, radius, bound)?;
+    }
+    Ok(())
+}
+
+fn verify_seed_side(
+    frame: &CornerFrame,
+    seed: SketchCornerSeed,
+    i: usize,
+    distance: f64,
+    radius: Option<f64>,
+    bound: f64,
+) -> Result<(), PlanarCurveFailure> {
+    let (ep, dir) = (seed.endpoints[i], frame.directions[i]);
+    verify_endpoint(frame, ep, dir, distance, bound)?;
+    if let (Some((center, _)), Some(radius)) = (seed.arc, radius) {
+        verify_tangent(ep, center, dir, radius, bound)?;
     }
     Ok(())
 }

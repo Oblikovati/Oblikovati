@@ -64,16 +64,8 @@ fn station(
     tangent: [f64; 2],
     acceleration: [f64; 2],
 ) -> Result<PlanarCurvatureStation, PlanarCurveFailure> {
-    let speed = tangent[0].hypot(tangent[1]);
-    if !speed.is_finite() || speed == 0. {
-        return Err(PlanarCurveFailure::result(format!(
-            "curvature speed {speed} at {parameter}: expected finite nonzero speed"
-        )));
-    }
-    let normal = [-tangent[1] / speed, tangent[0] / speed];
-    let signed =
-        (normal[0] * (acceleration[0] / speed) + normal[1] * (acceleration[1] / speed)) / speed;
-    let curvature = normal.map(|component| component * signed);
+    let speed = positive_speed(tangent, parameter)?;
+    let curvature = curvature_vector(tangent, acceleration, speed);
     if !position.into_iter().chain(curvature).all(f64::is_finite) {
         return Err(PlanarCurveFailure::result(format!(
             "curvature station {parameter} at {position:?}, vector {curvature:?}: expected finite coordinates"
@@ -83,6 +75,23 @@ fn station(
         position,
         curvature,
     })
+}
+
+fn positive_speed(tangent: [f64; 2], parameter: f64) -> Result<f64, PlanarCurveFailure> {
+    let speed = tangent[0].hypot(tangent[1]);
+    if !speed.is_finite() || speed == 0. {
+        return Err(PlanarCurveFailure::result(format!(
+            "curvature speed {speed} at {parameter}: expected finite nonzero speed"
+        )));
+    }
+    Ok(speed)
+}
+
+fn curvature_vector(tangent: [f64; 2], acceleration: [f64; 2], speed: f64) -> [f64; 2] {
+    let normal = [-tangent[1] / speed, tangent[0] / speed];
+    let signed =
+        (normal[0] * (acceleration[0] / speed) + normal[1] * (acceleration[1] / speed)) / speed;
+    normal.map(|component| component * signed)
 }
 
 #[cfg(test)]

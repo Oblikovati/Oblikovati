@@ -47,19 +47,26 @@ fn plan_line_extend(
     };
     let extend_last = frame.project(pick) >= frame.length * 0.5;
     let hits = line_support_hits(sketch, line.id, options)?;
-    let Some(t) = best_line_extend_t(&frame, hits, extend_last) else {
-        return Ok(None);
-    };
+    let t = best_line_extend_t(&frame, hits, extend_last);
+    Ok(t.map(|t| line_extend_edit(line.id, &frame, t, extend_last)))
+}
+
+fn line_extend_edit(
+    line: SketchEntityId,
+    frame: &LineFrame,
+    t: f64,
+    extend_last: bool,
+) -> SketchExtendEdit {
     let end = if extend_last {
         SketchLineEnd::Last
     } else {
         SketchLineEnd::First
     };
-    Ok(Some(SketchExtendEdit::ExtendLine {
-        line: line.id,
+    SketchExtendEdit::ExtendLine {
+        line,
         end,
         position: frame.point_at(t),
-    }))
+    }
 }
 
 fn line_support_hits(
@@ -102,17 +109,23 @@ fn plan_arc_extend(
     }
     let replace_start = extend_arc_start(&frame, pick);
     let hits = arc_support_hits(sketch, arc.id, &frame, options)?;
-    let Some(delta) = best_arc_extend_delta(&frame, arc.counter_clockwise, hits, replace_start)
-    else {
-        return Ok(None);
-    };
-    let new_angle = arc_extended_angle(&frame, replace_start, delta);
+    let delta = best_arc_extend_delta(&frame, arc.counter_clockwise, hits, replace_start);
+    Ok(delta.map(|d| arc_extend_edit(arc.id, &frame, replace_start, d)))
+}
+
+fn arc_extend_edit(
+    arc: SketchEntityId,
+    frame: &ArcFrame,
+    replace_start: bool,
+    delta: f64,
+) -> SketchExtendEdit {
+    let new_angle = arc_extended_angle(frame, replace_start, delta);
     let position = circle_point_at(frame.center, frame.radius, new_angle);
-    Ok(Some(SketchExtendEdit::ExtendArc {
-        arc: arc.id,
+    SketchExtendEdit::ExtendArc {
+        arc,
         replace_start,
         position,
-    }))
+    }
 }
 
 fn extend_arc_start(frame: &ArcFrame, pick: [f64; 2]) -> bool {

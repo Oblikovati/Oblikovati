@@ -58,6 +58,14 @@ pub fn sample_sketch_text(
         shift,
         rotation: style.rotation,
     };
+    place_drawing_paths(drawing, placement, options)
+}
+
+fn place_drawing_paths(
+    drawing: TextDrawing,
+    placement: TextPlacement,
+    options: SketchSamplingOptionsV1,
+) -> Result<Vec<Vec<[f64; 2]>>, String> {
     let mut paths = sample_glyph_edges(&drawing.letters, placement, options)?;
     for rule in drawing.rules {
         paths.push(place_samples(rule.to_vec(), placement)?);
@@ -78,13 +86,8 @@ fn working_em(style: &SketchTextStyle, anchor: [f64; 2], scale: f64) -> Result<f
         style.font_size
     };
     let size = em / scale;
-    let ok = scale > 0.
-        && scale.is_finite()
-        && size > 0.
-        && size.is_finite()
-        && style.rotation.is_finite()
-        && anchor.iter().all(|v| v.is_finite());
-    if ok {
+    let valid = scale > 0. && scale.is_finite() && size > 0. && size.is_finite();
+    if valid && style.rotation.is_finite() && anchor.iter().all(|v| v.is_finite()) {
         return Ok(size);
     }
     Err(format!(
@@ -227,10 +230,8 @@ fn render_uniform_drawing(
     };
     let advance = baseline_advance(spacing, font.line_spacing(), scale)?;
     let letters = render_uniform(&font, &options, style, advance, width)?;
-    Ok(TextDrawing {
-        rules: fraction_rules(style, &font, &letters)?,
-        letters,
-    })
+    let rules = fraction_rules(style, &font, &letters)?;
+    Ok(TextDrawing { rules, letters })
 }
 
 fn render_uniform(
@@ -259,12 +260,9 @@ fn render_plain_uniform(
     if advance == natural {
         return Ok(font.render_text_with(&text, options));
     }
+    let (h, v) = (options.horizontal_alignment, options.vertical_alignment);
     let plan = font
-        .plan_text(
-            &text,
-            options.horizontal_alignment,
-            options.vertical_alignment,
-        )
+        .plan_text(&text, h, v)
         .ok_or("sketch text line spacing: expected a native glyph plan")?;
     let adjusted = text_baselines::set_baseline_advance(plan, natural, advance)?;
     Ok(font.render_plan_with(&adjusted, options))
@@ -276,14 +274,7 @@ fn fraction_rules(
     font: &Font,
     letters: &topods::Shape,
 ) -> Result<Vec<[[f64; 2]; 2]>, String> {
-    let runs = style.formatting_runs.as_deref().unwrap_or_default();
-    let heights = [
-        (runs.iter().any(|r| r.underline), font.underline_position()),
-        (
-            runs.iter().any(|r| r.strike_through),
-            font.strikeout_position(),
-        ),
-    ];
+    let heights = fraction_rule_heights(style, font);
     if !heights.iter().any(|(drawn, _)| *drawn) {
         return Ok(Vec::new());
     }
@@ -293,6 +284,17 @@ fn fraction_rules(
         .filter(|(d, _)| *d)
         .map(|(_, y)| [[low, y], [high, y]])
         .collect())
+}
+
+fn fraction_rule_heights(style: &SketchTextStyle, font: &Font) -> [(bool, f64); 2] {
+    let runs = style.formatting_runs.as_deref().unwrap_or_default();
+    [
+        (runs.iter().any(|r| r.underline), font.underline_position()),
+        (
+            runs.iter().any(|r| r.strike_through),
+            font.strikeout_position(),
+        ),
+    ]
 }
 
 fn shape_x_span(shape: &topods::Shape) -> Result<(f64, f64), String> {

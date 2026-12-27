@@ -59,24 +59,41 @@ fn conic_measure(
     geometry: &PlanarGeometry,
     bounds: Option<[f64; 2]>,
 ) -> Option<SketchConicMeasure> {
-    use oblikovati_api::types::{
-        CIRCLE_CURVE2D, CIRCULAR_ARC_CURVE2D, ELLIPSE_FULL_CURVE2D, ELLIPTICAL_ARC_CURVE2D,
-    };
-    let (frame, radii, full, trimmed) = match geometry {
-        PlanarGeometry::Circle { frame, radius } => {
-            (frame, [*radius; 2], CIRCLE_CURVE2D, CIRCULAR_ARC_CURVE2D)
-        }
-        PlanarGeometry::Ellipse { frame, radii } => {
-            (frame, *radii, ELLIPSE_FULL_CURVE2D, ELLIPTICAL_ARC_CURVE2D)
-        }
-        _ => return None,
-    };
+    let (center, radii, full, trimmed) = conic_parts(geometry)?;
     Some(SketchConicMeasure {
         curve_type: if bounds.is_some() { trimmed } else { full },
-        center: frame.center,
+        center,
         radii,
         sweep: bounds.map_or(std::f64::consts::TAU, |[first, last]| last - first),
     })
+}
+
+type ConicParts = (
+    [f64; 2],
+    [f64; 2],
+    oblikovati_api::types::Curve2dType,
+    oblikovati_api::types::Curve2dType,
+);
+
+fn conic_parts(geometry: &PlanarGeometry) -> Option<ConicParts> {
+    use oblikovati_api::types::{
+        CIRCLE_CURVE2D, CIRCULAR_ARC_CURVE2D, ELLIPSE_FULL_CURVE2D, ELLIPTICAL_ARC_CURVE2D,
+    };
+    match geometry {
+        PlanarGeometry::Circle { frame, radius } => Some((
+            frame.center,
+            [*radius; 2],
+            CIRCLE_CURVE2D,
+            CIRCULAR_ARC_CURVE2D,
+        )),
+        PlanarGeometry::Ellipse { frame, radii } => Some((
+            frame.center,
+            *radii,
+            ELLIPSE_FULL_CURVE2D,
+            ELLIPTICAL_ARC_CURVE2D,
+        )),
+        _ => None,
+    }
 }
 
 /// The exact definition of one authored curve; example: for a kernel edge built from it.

@@ -191,24 +191,34 @@ impl ArcFrame {
         let center = sketch_point_pos(sketch, arc.id, arc.center)?;
         let start_pos = sketch_point_pos(sketch, arc.id, arc.start)?;
         let end_pos = sketch_point_pos(sketch, arc.id, arc.end)?;
+        Ok(Self::from_points(
+            center,
+            start_pos,
+            end_pos,
+            arc.counter_clockwise,
+        ))
+    }
+
+    fn from_points(
+        center: [f64; 2],
+        start_pos: [f64; 2],
+        end_pos: [f64; 2],
+        counter_clockwise: bool,
+    ) -> Option<Self> {
         let radius = (start_pos[0] - center[0]).hypot(start_pos[1] - center[1]);
         if radius <= PARAM_TOLERANCE {
-            return Ok(None);
+            return None;
         }
-        let (start_angle, end_angle) = (
-            normalized_angle(center, start_pos),
-            normalized_angle(center, end_pos),
-        );
-        let span = sweep_delta(start_angle, end_angle, arc.counter_clockwise);
-        let ccw = arc.counter_clockwise;
-        Ok((span > ANGLE_TOLERANCE).then_some(Self {
+        let (start_angle, end_angle, span) =
+            arc_sweep(center, start_pos, end_pos, counter_clockwise);
+        (span > ANGLE_TOLERANCE).then_some(Self {
             center,
             radius,
             start_angle,
             end_angle,
             span,
-            counter_clockwise: ccw,
-        }))
+            counter_clockwise,
+        })
     }
 
     pub(super) fn tau(&self, point: [f64; 2]) -> f64 {
@@ -324,4 +334,14 @@ pub(super) fn bracket_cyclic(angles: &[f64], pick: f64) -> (f64, f64) {
     let last = angles[angles.len() - 1];
     let first = angles[0];
     (last, first)
+}
+
+fn arc_sweep(center: [f64; 2], start: [f64; 2], end: [f64; 2], ccw: bool) -> (f64, f64, f64) {
+    let start_angle = normalized_angle(center, start);
+    let end_angle = normalized_angle(center, end);
+    (
+        start_angle,
+        end_angle,
+        sweep_delta(start_angle, end_angle, ccw),
+    )
 }

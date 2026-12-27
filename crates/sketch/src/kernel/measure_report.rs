@@ -297,21 +297,24 @@ fn lines_angle(sketch: &Sketch2D, lines: [SketchEntityId; 2]) -> Result<Option<f
     if let Some(angle) = dimension_angle(sketch, lines)? {
         return Ok(Some(angle));
     }
-    let at = |id| {
-        sketch
-            .point(id)
-            .map(|p| p.position)
-            .map_err(|e| e.to_string())
-    };
     if let Some([c, a, b]) = corner(sketch, first, second)? {
-        let c = at(c)?;
-        return Ok(Some(angle_between(ray(c, at(a)?), ray(c, at(b)?))));
+        let c = point_pos(sketch, c)?;
+        return Ok(Some(angle_between(
+            ray(c, point_pos(sketch, a)?),
+            ray(c, point_pos(sketch, b)?),
+        )));
     }
-    let angle = angle_between(
-        ray(at(first[0])?, at(first[1])?),
-        ray(at(second[0])?, at(second[1])?),
-    );
+    let r1 = ray(point_pos(sketch, first[0])?, point_pos(sketch, first[1])?);
+    let r2 = ray(point_pos(sketch, second[0])?, point_pos(sketch, second[1])?);
+    let angle = angle_between(r1, r2);
     Ok(Some(angle.min(std::f64::consts::PI - angle)))
+}
+
+fn point_pos(sketch: &Sketch2D, id: SketchEntityId) -> Result<[f64; 2], String> {
+    sketch
+        .point(id)
+        .map(|p| p.position)
+        .map_err(|e| e.to_string())
 }
 
 fn dimension_angle(sketch: &Sketch2D, wanted: [SketchEntityId; 2]) -> Result<Option<f64>, String> {

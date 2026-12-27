@@ -32,6 +32,16 @@ pub(super) fn stationary(
             "native planar pick extrema",
         ));
     }
+    collect_stationary_extrema(curve, query, span, &extrema, options)
+}
+
+fn collect_stationary_extrema(
+    curve: &Geom2dAdaptorCurve,
+    query: Point2,
+    span: [f64; 2],
+    extrema: &ExtPC2d,
+    options: PlanarPickOptionsV1,
+) -> Result<Vec<PlanarPickPoint>, PlanarCurveFailure> {
     let mut points = Vec::new();
     for index in 1..=extrema.nb_ext()? {
         if extrema.is_min(index)? {
@@ -79,13 +89,19 @@ fn checked_native_witness(
         PlanarPickOrigin::Stationary,
     )?;
     let pt = Point2::new(result.position[0], result.position[1]);
-    result.position_residual = native.value().distance(pt);
-    require_residual(
-        result.position_residual,
-        options.maximum_position_residual,
-        "position",
-    )?;
+    result.position_residual =
+        checked_pos_residual(native.value(), pt, options.maximum_position_residual)?;
     Ok(result)
+}
+
+fn checked_pos_residual(
+    native: &Point2,
+    actual: Point2,
+    limit: f64,
+) -> Result<f64, PlanarCurveFailure> {
+    let residual = native.distance(actual);
+    require_residual(residual, limit, "position")?;
+    Ok(residual)
 }
 fn require_span_parameter(parameter: f64, span: [f64; 2]) -> Result<(), PlanarCurveFailure> {
     if !parameter.is_finite() || parameter < span[0] || parameter > span[1] {
@@ -118,11 +134,7 @@ fn witness(
 ) -> Result<PlanarPickPoint, PlanarCurveFailure> {
     let position = [point.x(), point.y()];
     let distance = (point.x() - query.x()).hypot(point.y() - query.y());
-    if !parameter.is_finite() || !distance.is_finite() || position.iter().any(|v| !v.is_finite()) {
-        return Err(PlanarCurveFailure::result(format!(
-            "pick witness {parameter}/{position:?}/{distance}: expected finite native parameter, coordinates and working distance"
-        )));
-    }
+    require_finite_witness(parameter, position, distance)?;
     Ok(PlanarPickPoint {
         parameter,
         position,
@@ -131,6 +143,19 @@ fn witness(
         stationarity_residual: None,
         origin,
     })
+}
+
+fn require_finite_witness(
+    parameter: f64,
+    position: [f64; 2],
+    distance: f64,
+) -> Result<(), PlanarCurveFailure> {
+    if !parameter.is_finite() || !distance.is_finite() || position.iter().any(|v| !v.is_finite()) {
+        return Err(PlanarCurveFailure::result(format!(
+            "pick witness {parameter}/{position:?}/{distance}: expected finite native parameter, coordinates and working distance"
+        )));
+    }
+    Ok(())
 }
 fn require_residual(value: f64, limit: f64, role: &str) -> Result<(), PlanarCurveFailure> {
     if !value.is_finite() || value > limit {
