@@ -83,20 +83,38 @@ impl PreciseInputUi {
             return;
         }
         draw_triad(ui, request);
+        self.draw_window(ui, was_shown, icons, actions);
+    }
+
+    fn draw_window(
+        &mut self,
+        ui: &Ui,
+        was_shown: bool,
+        icons: &GuiRibbonIcons,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
         let _alpha = ui.push_style_var(StyleVar::Alpha(self.options.alpha()));
         Self::fit_dockable(ui, WINDOW, POSITION, SIZE);
         if !was_shown {
             self.start(ui);
         }
         let mut open = true;
-        Self::dockable_window(ui, WINDOW, &mut open).build(|| {
-            self.mode_controls(ui, icons);
-            self.value_fields(ui, actions);
-            self.triad_controls(ui, actions);
-        });
+        Self::dockable_window(ui, WINDOW, &mut open)
+            .build(|| self.draw_window_body(ui, icons, actions));
         if !open {
             self.wanted.set(false);
         }
+    }
+
+    fn draw_window_body(
+        &mut self,
+        ui: &Ui,
+        icons: &GuiRibbonIcons,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
+        self.mode_controls(ui, icons);
+        self.value_fields(ui, actions);
+        self.triad_controls(ui, actions);
     }
 
     fn start(&mut self, ui: &Ui) {
@@ -108,24 +126,39 @@ impl PreciseInputUi {
     }
 
     fn mode_controls(&mut self, ui: &Ui, icons: &GuiRibbonIcons) {
-        let shown = REFERENCE_ROWS.iter().find(|row| row.1 == self.from_triad);
-        let shown = shown.map_or("Relative", |row| row.0);
-        let glyph = match self.from_triad {
-            true => IconGlyph::WorkCoordinateSystem,
-            false => IconGlyph::WorkPoint,
+        self.draw_reference_menu(ui, icons);
+        ui.same_line();
+        self.draw_coordinate_mode(ui);
+    }
+
+    fn draw_reference_menu(&mut self, ui: &Ui, icons: &GuiRibbonIcons) {
+        let shown = if self.from_triad {
+            "Relative"
+        } else {
+            "Absolute"
+        };
+        let glyph = if self.from_triad {
+            IconGlyph::WorkCoordinateSystem
+        } else {
+            IconGlyph::WorkPoint
         };
         if icons.compact_button(ui, &format!("{shown} reference"), glyph) {
             ui.open_popup(REFERENCES);
         }
-        if let Some(_menu) = ui.popup_menu(REFERENCES) {
-            for (name, from_triad) in REFERENCE_ROWS {
-                let row = ui.menu_row_config(name);
-                if row.selected(from_triad == self.from_triad).build() {
-                    self.from_triad = from_triad;
-                }
+        let Some(_menu) = ui.popup_menu(REFERENCES) else {
+            return;
+        };
+        for (name, from_triad) in REFERENCE_ROWS {
+            let row = ui
+                .menu_row_config(name)
+                .selected(from_triad == self.from_triad);
+            if row.build() {
+                self.from_triad = from_triad;
             }
         }
-        ui.same_line();
+    }
+
+    fn draw_coordinate_mode(&mut self, ui: &Ui) {
         let mut chosen = Coordinates::ALL
             .iter()
             .position(|row| row.0 == self.coordinates)
@@ -139,22 +172,12 @@ impl PreciseInputUi {
 
     /// Enter in a field gives the position. A value that is not a number stays, in red.
     fn value_fields(&mut self, ui: &Ui, actions: &mut Vec<GuiShellAction>) {
-        let mut submitted = false;
         if std::mem::take(&mut self.focus) {
             ui.set_keyboard_focus_here();
         }
+        let mut submitted = false;
         for (label, value) in self.coordinates.labels().into_iter().zip(&mut self.values) {
-            let wrong = !value.trim().is_empty() && number(value).is_none();
-            let color = wrong
-                .then(|| ui.push_style_color(StyleColor::Text, crate::theme::error_accent(ui)));
-            ui.set_next_item_width(FIELD_WIDTH);
-            let field = ui.input_text(format!("##precise-{label}"), &mut *value);
-            submitted |= field.enter_returns_true(true).build();
-            crate::accessibility::record_input(ui, label, value, true);
-            drop(color);
-            ui.same_line();
-            ui.plain_text(label);
-            ui.same_line();
+            submitted |= draw_coordinate_field(ui, label, value);
         }
         let point = self.point();
         let disabled = ui.begin_disabled(point.is_none());
@@ -200,6 +223,21 @@ impl PreciseInputUi {
 /// A screen reader gets a small area beside the center, thus the center takes the clicks.
 const TELL_OFFSET: f32 = 10.;
 
+fn draw_coordinate_field(ui: &Ui, label: &str, value: &mut String) -> bool {
+    let wrong = !value.trim().is_empty() && number(value).is_none();
+    let color =
+        wrong.then(|| ui.push_style_color(StyleColor::Text, crate::theme::error_accent(ui)));
+    ui.set_next_item_width(FIELD_WIDTH);
+    let field = ui.input_text(format!("##precise-{label}"), value);
+    let submitted = field.enter_returns_true(true).build();
+    crate::accessibility::record_input(ui, label, value, true);
+    drop(color);
+    ui.same_line();
+    ui.plain_text(label);
+    ui.same_line();
+    submitted
+}
+
 /// The axes from which the typed values start.
 fn draw_triad(ui: &Ui, request: &GuiFrameRequest) {
     let Some(GuiSketchTriad { center, ends }) = request.commands.sketch_triad else {
@@ -207,23 +245,16 @@ fn draw_triad(ui: &Ui, request: &GuiFrameRequest) {
     };
     let scale = request.layout_scale();
     let place = |pixel: [i32; 2]| [0, 1].map(|axis| pixel[axis] as f32 / scale[axis]);
-    let list = ui.get_background_draw_list();
     let from = place(center);
-    for (end, color) in ends
-        .into_iter()
-        .zip([[0.9, 0.2, 0.2, 1.], [0.2, 0.8, 0.2, 1.]])
-    {
+    let list = ui.get_background_draw_list();
+    let colors = [[0.9, 0.2, 0.2, 1.], [0.2, 0.8, 0.2, 1.]];
+    for (end, color) in ends.into_iter().zip(colors) {
         list.add_line(from, place(end), color)
             .thickness(2.5)
             .build();
     }
     let [x, y] = from.map(|at| at + TELL_OFFSET);
+    let bounds = [x, y, x + 1., y + 1.];
     let role = crate::GuiAccessibleRole::StaticText;
-    crate::accessibility::record_widget(
-        role,
-        "Coordinate triad",
-        [x, y, x + 1., y + 1.],
-        true,
-        false,
-    );
+    crate::accessibility::record_widget(role, "Coordinate triad", bounds, true, false);
 }

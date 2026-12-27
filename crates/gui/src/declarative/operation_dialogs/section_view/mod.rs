@@ -37,35 +37,14 @@ impl SectionViewUi {
         let disabled = ui.begin_disabled(state.document.is_none() || state.transaction_open);
         if icons.button(ui, "Section View", IconGlyph::SectionView, size) {
             ui.open_popup(MENU_POPUP);
-            crate::widget_abi::next_window_position(
-                ui,
-                [ui.item_rect_min()[0], ui.item_rect_max()[1]],
-            );
+            let pos = [ui.item_rect_min()[0], ui.item_rect_max()[1]];
+            crate::widget_abi::next_window_position(ui, pos);
         }
         drop(disabled);
         let Some(_popup) = ui.popup_menu(MENU_POPUP) else {
             return false;
         };
-        for mode in [
-            GuiSectionViewMode::Quarter,
-            GuiSectionViewMode::Half,
-            GuiSectionViewMode::ThreeQuarter,
-        ] {
-            if ui.menu_row(mode.label()) {
-                actions.push(GuiShellAction::SectionView(
-                    GuiSectionViewAction::RequestMode(mode),
-                ));
-            }
-        }
-        ui.separator();
-        let can_delete = state.section_view.active_section.is_some();
-        if ui
-            .menu_row_config("Delete Section View")
-            .enabled(can_delete)
-            .build()
-        {
-            actions.push(GuiShellAction::SectionView(GuiSectionViewAction::Delete));
-        }
+        draw_section_menu_items(ui, state, actions);
         true
     }
 
@@ -77,19 +56,18 @@ impl SectionViewUi {
         actions: &mut Vec<GuiShellAction>,
     ) {
         draw_existing_prompt(ui, commands, &mut self.prompt_open, actions);
-        let Some(session) = commands.section_view.session.as_ref() else {
+        let session = commands.section_view.session.as_ref().filter(|s| {
+            matches!(
+                s.stage,
+                GuiSectionStage::EditPlane1 | GuiSectionStage::EditTwoPlanes
+            )
+        });
+        let Some(session) = session else {
             self.synced_key = None;
             return;
         };
-        if matches!(
-            session.stage,
-            GuiSectionStage::EditPlane1 | GuiSectionStage::EditTwoPlanes
-        ) {
-            draw_rotate_manipulator(ui, session);
-            self.draw_toolbar(ui, session, actions);
-        } else {
-            self.synced_key = None;
-        }
+        draw_rotate_manipulator(ui, session);
+        self.draw_toolbar(ui, session, actions);
     }
 
     fn draw_toolbar(
@@ -99,34 +77,12 @@ impl SectionViewUi {
         actions: &mut Vec<GuiShellAction>,
     ) {
         self.sync_value_text(session);
-        let scale = ui.io().display_framebuffer_scale;
-        let sx = if scale[0] > 0.0 { scale[0] } else { 1.0 };
-        let sy = if scale[1] > 0.0 { scale[1] } else { 1.0 };
-        let default_pos = session.toolbar_anchor.map_or_else(
-            || {
-                let size = ui.io().display_size;
-                [(size[0] * 0.5 - 160.0).max(16.0), 170.0]
-            },
-            |[x, y]| {
-                [
-                    (x as f32 / sx - 140.0).max(16.0),
-                    (y as f32 / sy + 24.0).max(150.0),
-                ]
-            },
-        );
-        let flags = WindowFlags::NO_TITLE_BAR
-            | WindowFlags::NO_RESIZE
-            | WindowFlags::NO_SAVED_SETTINGS
-            | WindowFlags::NO_COLLAPSE;
-        let size = if session.stage == GuiSectionStage::EditTwoPlanes {
-            [450.0, 70.0]
-        } else {
-            [420.0, 42.0]
-        };
+        let two = session.stage == GuiSectionStage::EditTwoPlanes;
+        let size = if two { [450.0, 70.0] } else { [420.0, 42.0] };
         ui.window(TOOLBAR_WINDOW)
-            .position(default_pos, Condition::Appearing)
+            .position(toolbar_default_pos(ui, session), Condition::Appearing)
             .size(size, Condition::Always)
-            .flags(flags)
+            .flags(toolbar_flags())
             .build(|| {
                 draw_controls_row(ui, session, &mut self.value_text, actions);
                 draw_plane_selector_row(ui, session, actions);
@@ -153,6 +109,63 @@ impl SectionViewUi {
     }
 }
 
+fn toolbar_flags() -> WindowFlags {
+    WindowFlags::NO_TITLE_BAR
+        | WindowFlags::NO_RESIZE
+        | WindowFlags::NO_SAVED_SETTINGS
+        | WindowFlags::NO_COLLAPSE
+}
+
+fn draw_section_menu_items(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
+    use GuiSectionViewMode as M;
+    for mode in [M::Quarter, M::Half, M::ThreeQuarter] {
+        if ui.menu_row(mode.label()) {
+            let act = GuiSectionViewAction::RequestMode(mode);
+            actions.push(GuiShellAction::SectionView(act));
+        }
+    }
+    ui.separator();
+    let can_delete = state.section_view.active_section.is_some();
+    let del = ui
+        .menu_row_config("Delete Section View")
+        .enabled(can_delete);
+    if del.build() {
+        actions.push(GuiShellAction::SectionView(GuiSectionViewAction::Delete));
+    }
+}
+
+fn framebuffer_scale(ui: &Ui) -> [f32; 2] {
+    let scale = ui.io().display_framebuffer_scale;
+    [
+        if scale[0] > 0.0 { scale[0] } else { 1.0 },
+        if scale[1] > 0.0 { scale[1] } else { 1.0 },
+    ]
+}
+
+fn toolbar_default_pos(ui: &Ui, session: &GuiSectionViewSession) -> [f32; 2] {
+    let [sx, sy] = framebuffer_scale(ui);
+    session.toolbar_anchor.map_or_else(
+        || {
+            let size = ui.io().display_size;
+            [(size[0] * 0.5 - 160.0).max(16.0), 170.0]
+        },
+        |[x, y]| {
+            [
+                (x as f32 / sx - 140.0).max(16.0),
+                (y as f32 / sy + 24.0).max(150.0),
+            ]
+        },
+    )
+}
+
+fn push_active_button(ui: &Ui, label: &str, active: bool) -> bool {
+    let _style = active.then(|| {
+        let color = ui.style_color(imgui::StyleColor::ButtonActive);
+        ui.push_style_color(imgui::StyleColor::Button, color)
+    });
+    ui.push_button(label)
+}
+
 fn draw_plane_selector_row(
     ui: &Ui,
     session: &GuiSectionViewSession,
@@ -165,29 +178,27 @@ fn draw_plane_selector_row(
         if idx > 0 {
             ui.same_line();
         }
-        let active = session.active_plane == idx;
-        let style = active.then(|| {
-            ui.push_style_color(
-                imgui::StyleColor::Button,
-                ui.style_color(imgui::StyleColor::ButtonActive),
-            )
-        });
-        if ui.push_button(label) {
-            actions.push(GuiShellAction::SectionView(
-                GuiSectionViewAction::SelectPlane(idx),
-            ));
+        if push_active_button(ui, label, session.active_plane == idx) {
+            let act = GuiSectionViewAction::SelectPlane(idx);
+            actions.push(GuiShellAction::SectionView(act));
         }
-        drop(style);
     }
+    draw_two_plane_mode_toggle(ui, session.mode, actions);
+}
+
+fn draw_two_plane_mode_toggle(
+    ui: &Ui,
+    mode: GuiSectionViewMode,
+    actions: &mut Vec<GuiShellAction>,
+) {
     ui.same_line();
-    let other_mode = match session.mode {
+    let other = match mode {
         GuiSectionViewMode::Quarter => GuiSectionViewMode::ThreeQuarter,
         _ => GuiSectionViewMode::Quarter,
     };
-    if ui.push_button(other_mode.label()) {
-        actions.push(GuiShellAction::SectionView(
-            GuiSectionViewAction::SwitchTwoPlaneMode(other_mode),
-        ));
+    if ui.push_button(other.label()) {
+        let act = GuiSectionViewAction::SwitchTwoPlaneMode(other);
+        actions.push(GuiShellAction::SectionView(act));
     }
 }
 
@@ -200,51 +211,53 @@ fn draw_controls_row(
     if ui.push_button("Flip") {
         actions.push(GuiShellAction::SectionView(GuiSectionViewAction::Flip));
     }
-    ui.same_line();
-    let move_active = session.manipulation == GuiSectionManipulationMode::Move;
-    let move_style = move_active.then(|| {
-        ui.push_style_color(
-            imgui::StyleColor::Button,
-            ui.style_color(imgui::StyleColor::ButtonActive),
-        )
-    });
-    if ui.push_button("Move") {
-        actions.push(GuiShellAction::SectionView(
-            GuiSectionViewAction::SetManipulationMode(GuiSectionManipulationMode::Move),
-        ));
+    draw_manipulation_buttons(ui, session, actions);
+    draw_section_value_input(ui, session, value_text, actions);
+    draw_section_confirm_buttons(ui, session, actions);
+}
+
+fn draw_manipulation_buttons(
+    ui: &Ui,
+    session: &GuiSectionViewSession,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    for (label, mode) in [
+        ("Move", GuiSectionManipulationMode::Move),
+        ("Rotate", GuiSectionManipulationMode::Rotate),
+    ] {
+        ui.same_line();
+        if push_active_button(ui, label, session.manipulation == mode) {
+            let act = GuiSectionViewAction::SetManipulationMode(mode);
+            actions.push(GuiShellAction::SectionView(act));
+        }
     }
-    drop(move_style);
-    ui.same_line();
-    let rot_active = session.manipulation == GuiSectionManipulationMode::Rotate;
-    let rot_style = rot_active.then(|| {
-        ui.push_style_color(
-            imgui::StyleColor::Button,
-            ui.style_color(imgui::StyleColor::ButtonActive),
-        )
-    });
-    if ui.push_button("Rotate") {
-        actions.push(GuiShellAction::SectionView(
-            GuiSectionViewAction::SetManipulationMode(GuiSectionManipulationMode::Rotate),
-        ));
-    }
-    drop(rot_style);
+}
+
+fn draw_section_value_input(
+    ui: &Ui,
+    session: &GuiSectionViewSession,
+    value_text: &mut String,
+    actions: &mut Vec<GuiShellAction>,
+) {
     ui.same_line();
     ui.set_next_item_width(96.0);
-    let submitted = ui
-        .input_text("##section-value", value_text)
-        .enter_returns_true(true)
-        .build();
+    let input = ui.input_text("##section-value", value_text);
+    let committed = input.enter_returns_true(true).build() || ui.is_item_deactivated_after_edit();
     crate::accessibility::record_input(ui, "Section value", value_text, true);
-    let deactivated = ui.is_item_deactivated_after_edit();
-    if (submitted || deactivated)
-        && let Some(parsed) = parse_numeric_value(value_text)
-    {
+    if committed && let Some(parsed) = parse_numeric_value(value_text) {
         let action = match session.manipulation {
             GuiSectionManipulationMode::Move => GuiSectionViewAction::SetOffsetMm(parsed),
             GuiSectionManipulationMode::Rotate => GuiSectionViewAction::SetAngleDeg(parsed),
         };
         actions.push(GuiShellAction::SectionView(action));
     }
+}
+
+fn draw_section_confirm_buttons(
+    ui: &Ui,
+    session: &GuiSectionViewSession,
+    actions: &mut Vec<GuiShellAction>,
+) {
     ui.same_line();
     if session.stage == GuiSectionStage::EditPlane1 && session.mode.plane_count() == 2 {
         if ui.push_button("Next >") {
@@ -273,13 +286,15 @@ fn draw_existing_prompt(
         ui.open_popup(EXISTING_PROMPT_TITLE);
         *prompt_open = true;
     }
-    let Some(_modal) = ui
+    let modal = ui
         .modal_popup_config(EXISTING_PROMPT_TITLE)
-        .always_auto_resize(true)
-        .begin_popup()
-    else {
-        return;
-    };
+        .always_auto_resize(true);
+    if let Some(_modal) = modal.begin_popup() {
+        draw_existing_prompt_body(ui, state, actions);
+    }
+}
+
+fn draw_existing_prompt_body(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
     ui.plain_text("A section view already exists in the active Design View.");
     ui.plain_text("Do you want to edit the existing section view?");
     ui.spacing();
@@ -289,25 +304,23 @@ fn draw_existing_prompt(
         ApplicationPrompt::ExistingSectionView,
     ));
     ui.spacing();
-    if ui.push_button("Yes") {
-        ui.close_current_popup();
-        actions.push(GuiShellAction::SectionView(
-            GuiSectionViewAction::PromptEditExisting,
-        ));
-    }
-    ui.same_line();
-    if ui.push_button("No") {
-        ui.close_current_popup();
-        actions.push(GuiShellAction::SectionView(
-            GuiSectionViewAction::PromptReplaceExisting,
-        ));
-    }
-    ui.same_line();
-    if ui.push_button("Cancel") {
-        ui.close_current_popup();
-        actions.push(GuiShellAction::SectionView(
-            GuiSectionViewAction::PromptCancel,
-        ));
+    draw_existing_prompt_buttons(ui, actions);
+}
+
+fn draw_existing_prompt_buttons(ui: &Ui, actions: &mut Vec<GuiShellAction>) {
+    let choices = [
+        ("Yes", GuiSectionViewAction::PromptEditExisting),
+        ("No", GuiSectionViewAction::PromptReplaceExisting),
+        ("Cancel", GuiSectionViewAction::PromptCancel),
+    ];
+    for (idx, (label, act)) in choices.into_iter().enumerate() {
+        if idx > 0 {
+            ui.same_line();
+        }
+        if ui.push_button(label) {
+            ui.close_current_popup();
+            actions.push(GuiShellAction::SectionView(act));
+        }
     }
 }
 
@@ -315,11 +328,9 @@ fn draw_rotate_manipulator(ui: &Ui, session: &GuiSectionViewSession) {
     if session.manipulation != GuiSectionManipulationMode::Rotate || session.rotate_ring.len() < 3 {
         return;
     }
-    let scale = ui.io().display_framebuffer_scale;
-    let sx = if scale[0] > 0.0 { scale[0] } else { 1.0 };
-    let sy = if scale[1] > 0.0 { scale[1] } else { 1.0 };
+    let [sx, sy] = framebuffer_scale(ui);
     let list = ui.get_background_draw_list();
-    let pts: Vec<[f32; 2]> = session
+    let pts: Vec<_> = session
         .rotate_ring
         .iter()
         .map(|&[x, y]| [x as f32 / sx, y as f32 / sy])

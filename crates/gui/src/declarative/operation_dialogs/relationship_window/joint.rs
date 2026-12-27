@@ -112,6 +112,17 @@ fn has_origins(draft: &GuiConstraintDraft) -> bool {
 }
 
 fn origins(ui: &Ui, draft: &mut GuiConstraintDraft) {
+    draw_origin_buttons(ui, draft);
+    alignment(ui, draft);
+    selected_names(ui, draft);
+    for (index, side) in draft.joint.alignment.iter().enumerate() {
+        if let Some(side) = side {
+            ui.plain_text(format!("Align {}: {}", index + 1, side.label));
+        }
+    }
+}
+
+fn draw_origin_buttons(ui: &Ui, draft: &mut GuiConstraintDraft) {
     ui.plain_text("Connect");
     for (index, label) in ["Origin 1", "Origin 2"].into_iter().enumerate() {
         ui.same_line();
@@ -126,13 +137,6 @@ fn origins(ui: &Ui, draft: &mut GuiConstraintDraft) {
     if toggle(ui, "Flip Connect", draft.joint.flip, has_origins(draft)) {
         draft.joint.flip = !draft.joint.flip;
     }
-    alignment(ui, draft);
-    selected_names(ui, draft);
-    for (index, side) in draft.joint.alignment.iter().enumerate() {
-        if let Some(side) = side {
-            ui.plain_text(format!("Align {}: {}", index + 1, side.label));
-        }
-    }
 }
 
 /// The direction of each origin about the axis of the joint. A second click on a button with a
@@ -144,12 +148,8 @@ fn alignment(ui: &Ui, draft: &mut GuiConstraintDraft) {
     for (index, label) in ["Align 1", "Align 2"].into_iter().enumerate() {
         ui.same_line();
         let is_active = joint.aligning == Some(index);
-        if toggle(
-            ui,
-            label,
-            is_active || joint.alignment[index].is_some(),
-            has_origins,
-        ) {
+        let on = is_active || joint.alignment[index].is_some();
+        if toggle(ui, label, on, has_origins) {
             let removed = joint.alignment[index].take().is_some();
             joint.aligning = (!removed && !is_active).then_some(index);
         }
@@ -170,11 +170,15 @@ fn field(ui: &Ui, caption: &str, enabled: bool, value: &mut String) {
 }
 
 fn range(ui: &Ui, rows: &MotionRows, enabled: bool, range: &mut GuiJointRange) {
-    let motion = rows.caption;
-    let _id = ui.push_id(motion);
-    ui.plain_text(motion);
+    let _id = ui.push_id(rows.caption);
+    ui.plain_text(rows.caption);
     let _disabled = ui.begin_disabled(!enabled);
     end(ui, rows, (0, enabled), range);
+    draw_current_range(ui, rows, enabled, range);
+    end(ui, rows, (1, enabled), range);
+}
+
+fn draw_current_range(ui: &Ui, rows: &MotionRows, enabled: bool, range: &mut GuiJointRange) {
     if range.current.is_empty() {
         rows.zero.clone_into(&mut range.current);
     }
@@ -182,21 +186,16 @@ fn range(ui: &Ui, rows: &MotionRows, enabled: bool, range: &mut GuiJointRange) {
     ui.same_line_with_pos(FIELD_COLUMN);
     ui.set_next_item_width(-1.);
     ui.input_text("##current", &mut range.current).build();
-    record_input(
-        ui,
-        &format!("{motion} Current (i)"),
-        &range.current,
-        enabled,
-    );
+    let label = format!("{} Current (i)", rows.caption);
+    record_input(ui, &label, &range.current, enabled);
     if ui.is_item_hovered() {
         ui.tip_text("The position of the joint between Start and End");
     }
-    end(ui, rows, (1, enabled), range);
 }
 
 /// A check box with the value of one end of the motion.
 fn end(ui: &Ui, rows: &MotionRows, (index, has_motion): (usize, bool), range: &mut GuiJointRange) {
-    let (motion, caption) = (rows.caption, ["Start", "End"][index]);
+    let caption = ["Start", "End"][index];
     let mut is_on = range.end_mut(index).is_some();
     if ui.check_row(caption, &mut is_on) {
         range.switch(index, is_on, rows.zero);
@@ -204,12 +203,24 @@ fn end(ui: &Ui, rows: &MotionRows, (index, has_motion): (usize, bool), range: &m
             range.switch(1 - index, is_on, rows.zero);
         }
     }
+    draw_end_value(ui, rows, (index, has_motion), caption, range);
+}
+
+fn draw_end_value(
+    ui: &Ui,
+    rows: &MotionRows,
+    (index, has_motion): (usize, bool),
+    caption: &str,
+    range: &mut GuiJointRange,
+) {
     ui.same_line_with_pos(FIELD_COLUMN);
     ui.set_next_item_width(-1.);
-    let kept = match range.kept[index].as_str() {
-        "" => rows.zero.to_owned(),
-        kept => kept.to_owned(),
+    let kept = if range.kept[index].is_empty() {
+        rows.zero
+    } else {
+        &range.kept[index]
     };
+    let kept = kept.to_owned();
     let value = range.end_mut(index);
     let is_active = has_motion && value.is_some();
     let _disabled = ui.begin_disabled(!is_active);
@@ -217,7 +228,7 @@ fn end(ui: &Ui, rows: &MotionRows, (index, has_motion): (usize, bool), range: &m
     let changed = ui
         .input_text(format!("##{caption}-value"), &mut text)
         .build();
-    record_input(ui, &format!("{motion} {caption}"), &text, is_active);
+    record_input(ui, &format!("{} {caption}", rows.caption), &text, is_active);
     if changed && is_active {
         *value = Some(text);
     }
