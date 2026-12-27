@@ -135,17 +135,26 @@ pub(super) fn write_boundary_row(
     depth: usize,
     row_cvs: &[[f64; 3]],
 ) {
-    let (nu, nv) = (cv_grid.len(), cv_grid[0].len());
+    let dims = (cv_grid.len(), cv_grid[0].len());
     for (idx, &p) in row_cvs.iter().enumerate() {
-        let (iu, iv) = match edge {
-            SurfaceBoundaryEdge::UMin => (depth, idx),
-            SurfaceBoundaryEdge::UMax => (nu - 1 - depth, idx),
-            SurfaceBoundaryEdge::VMin => (idx, depth),
-            SurfaceBoundaryEdge::VMax => (idx, nv - 1 - depth),
-        };
+        let (iu, iv) = edge_grid_index(edge, dims, depth, idx);
         cv_grid[iu][iv] = p;
         if let Some(ref mut wg) = weights {
             wg[iu][iv] = 1.0;
         }
+    }
+}
+
+fn edge_grid_index(
+    edge: SurfaceBoundaryEdge,
+    (nu, nv): (usize, usize),
+    depth: usize,
+    idx: usize,
+) -> (usize, usize) {
+    match edge {
+        SurfaceBoundaryEdge::UMin => (depth, idx),
+        SurfaceBoundaryEdge::UMax => (nu - 1 - depth, idx),
+        SurfaceBoundaryEdge::VMin => (idx, depth),
+        SurfaceBoundaryEdge::VMax => (idx, nv - 1 - depth),
     }
 }

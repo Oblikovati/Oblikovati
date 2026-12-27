@@ -115,14 +115,28 @@ fn init_fillet_wedge(
         seed_param(pair.0, hit.0, sign.0, off),
         seed_param(pair.1, hit.1, sign.1, off),
     );
-    let w = FilletWedge {
-        keep_left,
-        sign,
-        n_wedge,
-        basis,
-        radius,
-    };
-    Ok((w, seed))
+    Ok((
+        FilletWedge::new(keep_left, sign, n_wedge, basis, radius),
+        seed,
+    ))
+}
+
+impl FilletWedge {
+    fn new(
+        keep_left: (bool, bool),
+        sign: (f64, f64),
+        n_wedge: [f64; 3],
+        basis: ([f64; 3], [f64; 3]),
+        radius: f64,
+    ) -> Self {
+        Self {
+            keep_left,
+            sign,
+            n_wedge,
+            basis,
+            radius,
+        }
+    }
 }
 
 fn wedge_sides(
@@ -154,21 +168,22 @@ fn wedge_normal_and_offset(
     (sa, sb): (f64, f64),
     r: f64,
 ) -> Result<([f64; 3], f64), String> {
-    let d_a0 = vec3::scale(
-        a.unit_tangent(u).ok_or("degenerate tangent on curve_a")?,
-        sa,
-    );
-    let d_b0 = vec3::scale(
-        b.unit_tangent(v).ok_or("degenerate tangent on curve_b")?,
-        sb,
-    );
+    let d_a0 = scaled_tangent(a, u, sa, "curve_a")?;
+    let d_b0 = scaled_tangent(b, v, sb, "curve_b")?;
     let cross_ab = vec3::cross(d_a0, d_b0);
     let sin_t = vec3::norm(cross_ab);
     if sin_t <= crate::tolerances::DIRECTION_TOL {
         return Err("cannot fillet collinear or tangent curves".into());
     }
-    let theta = vec3::dot(d_a0, d_b0).clamp(-1.0, 1.0).acos();
-    Ok((vec3::scale(cross_ab, 1.0 / sin_t), r / (0.5 * theta).tan()))
+    let off = r / (0.5 * vec3::dot(d_a0, d_b0).clamp(-1.0, 1.0).acos()).tan();
+    Ok((vec3::scale(cross_ab, 1.0 / sin_t), off))
+}
+
+fn scaled_tangent(c: &NurbsCurve3D, t: f64, sign: f64, name: &str) -> Result<[f64; 3], String> {
+    let tan = c
+        .unit_tangent(t)
+        .ok_or_else(|| format!("degenerate tangent on {name}"))?;
+    Ok(vec3::scale(tan, sign))
 }
 
 fn offset_center(

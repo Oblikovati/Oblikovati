@@ -57,168 +57,201 @@ pub fn rebuild_surface_with_options(
     non_rational: bool,
     max_deviation: Option<f64>,
 ) -> Result<SurfaceRebuildResult, String> {
-    if let Some(tol) = max_deviation
-        && (!tol.is_finite() || tol < 0.0)
-    {
+    if let Some(tol) = max_deviation.filter(|t| !t.is_finite() || *t < 0.0) {
         return Err(format!("max_deviation ({tol}) must be finite and >= 0"));
     }
-    let mut u_spans = target_u_spans;
-    let mut v_spans = target_v_spans;
-    let mut result = rebuild_surface_once(
-        patch,
-        target_u_deg,
-        target_v_deg,
-        u_spans,
-        v_spans,
-        non_rational,
-    )?;
-    if let Some(tol) = max_deviation
-        && tol > 0.0
-    {
-        for _ in 0..5 {
-            if result.max_deviation <= tol || (u_spans >= 32 && v_spans >= 32) {
-                break;
-            }
-            u_spans = (u_spans * 2).min(32);
-            v_spans = (v_spans * 2).min(32);
-            result = rebuild_surface_once(
-                patch,
-                target_u_deg,
-                target_v_deg,
-                u_spans,
-                v_spans,
-                non_rational,
-            )?;
+    let degs = (target_u_deg, target_v_deg);
+    let spans = (target_u_spans, target_v_spans);
+    let res = rebuild_surface_once(patch, degs, spans, non_rational)?;
+    match max_deviation.filter(|&t| t > 0.0) {
+        Some(tol) => refine_rebuild_spans(patch, degs, spans, non_rational, res, tol),
+        None => Ok(res),
+    }
+}
+
+fn refine_rebuild_spans(
+    patch: &NurbsSurfacePatch,
+    degs: (usize, usize),
+    (mut u_spans, mut v_spans): (usize, usize),
+    non_rational: bool,
+    mut result: SurfaceRebuildResult,
+    tol: f64,
+) -> Result<SurfaceRebuildResult, String> {
+    for _ in 0..5 {
+        if result.max_deviation <= tol || (u_spans >= 32 && v_spans >= 32) {
+            break;
         }
+        (u_spans, v_spans) = ((u_spans * 2).min(32), (v_spans * 2).min(32));
+        result = rebuild_surface_once(patch, degs, (u_spans, v_spans), non_rational)?;
     }
     Ok(result)
 }
 
 fn rebuild_surface_once(
     patch: &NurbsSurfacePatch,
-    target_u_deg: usize,
-    target_v_deg: usize,
-    target_u_spans: usize,
-    target_v_spans: usize,
+    degs: (usize, usize),
+    spans: (usize, usize),
     non_rational: bool,
 ) -> Result<SurfaceRebuildResult, String> {
-    if !(MIN_DEGREE..=MAX_DEGREE).contains(&target_u_deg) {
-        return Err(format!(
-            "target_u_deg {target_u_deg} outside supported range {MIN_DEGREE}..={MAX_DEGREE}"
-        ));
-    }
-    if !(MIN_DEGREE..=MAX_DEGREE).contains(&target_v_deg) {
-        return Err(format!(
-            "target_v_deg {target_v_deg} outside supported range {MIN_DEGREE}..={MAX_DEGREE}"
-        ));
-    }
-    if !(MIN_SPANS..=MAX_SPANS).contains(&target_u_spans)
-        || !(MIN_SPANS..=MAX_SPANS).contains(&target_v_spans)
-    {
-        return Err(format!(
-            "span count ({target_u_spans}, {target_v_spans}) must be between {MIN_SPANS} and {MAX_SPANS}"
-        ));
-    }
-
-    let nu = target_u_deg + target_u_spans;
-    let nv = target_v_deg + target_v_spans;
-    let u_knots = clamped_uniform_knots(nu, target_u_deg);
-    let v_knots = clamped_uniform_knots(nv, target_v_deg);
-    let u_params = greville_abscissae(nu, target_u_deg, &u_knots);
-    let v_params = greville_abscissae(nv, target_v_deg, &v_knots);
-
-    let (u0, u1) = patch.u_domain();
-    let (v0, v1) = patch.v_domain();
-
-    // Sample original surface at Greville grid mapped to the original domain.
-    let mut samples = vec![vec![[0.0; 3]; nv]; nu];
-    for (iu, &un) in u_params.iter().enumerate() {
-        let u_orig = u0 + un * (u1 - u0);
-        for (iv, &vn) in v_params.iter().enumerate() {
-            let v_orig = v0 + vn * (v1 - v0);
-            samples[iu][iv] = patch.eval(u_orig, v_orig);
-        }
-    }
-
-    // Pass 1: solve along V for each U row.
-    let mv = collocation_matrix(&v_params, target_v_deg, &v_knots);
-    let mut inter = Vec::with_capacity(nu);
-    for row in samples {
-        inter.push(solve_linear_system_3d(mv.clone(), row)?);
-    }
-
-    // Pass 2: solve along U for each V column.
-    let mu = collocation_matrix(&u_params, target_u_deg, &u_knots);
-    let mut cv_grid = vec![vec![[0.0; 3]; nv]; nu];
-    for iv in 0..nv {
-        let col_rhs: Vec<[f64; 3]> = (0..nu).map(|iu| inter[iu][iv]).collect();
-        let col_sol = solve_linear_system_3d(mu.clone(), col_rhs)?;
-        for (iu, pt) in col_sol.into_iter().enumerate() {
-            cv_grid[iu][iv] = pt;
-        }
-    }
-
-    let weights = if !non_rational {
-        patch.weights.as_ref().map(|orig_w| {
-            let onu = orig_w.len();
-            let onv = orig_w[0].len();
-            (0..nu)
-                .map(|iu| {
-                    let fu = if nu > 1 {
-                        iu as f64 / (nu - 1) as f64
-                    } else {
-                        0.0
-                    };
-                    let siu = ((fu * (onu - 1) as f64).round() as usize).min(onu - 1);
-                    (0..nv)
-                        .map(|iv| {
-                            let fv = if nv > 1 {
-                                iv as f64 / (nv - 1) as f64
-                            } else {
-                                0.0
-                            };
-                            let siv = ((fv * (onv - 1) as f64).round() as usize).min(onv - 1);
-                            orig_w[siu][siv].max(crate::tolerances::GEOMETRIC_COINCIDENCE_TOL)
-                        })
-                        .collect()
-                })
-                .collect()
-        })
-    } else {
-        None
-    };
-
-    let rebuilt = NurbsSurfacePatch::new(
-        target_u_deg,
-        target_v_deg,
-        u_knots,
-        v_knots,
-        cv_grid,
-        weights,
-    )
-    .map_err(|e| e.to_string())?;
-
-    // Measure max Euclidean deviation on a dense check grid.
-    let cu = (target_u_spans * 4 + 1).max(17);
-    let cv = (target_v_spans * 4 + 1).max(17);
-    let mut max_deviation = 0.0_f64;
-    for iu in 0..cu {
-        let un = iu as f64 / (cu - 1) as f64;
-        let u_orig = u0 + un * (u1 - u0);
-        for iv in 0..cv {
-            let vn = iv as f64 / (cv - 1) as f64;
-            let v_orig = v0 + vn * (v1 - v0);
-            let d = vec3::dist(patch.eval(u_orig, v_orig), rebuilt.eval(un, vn));
-            if d > max_deviation {
-                max_deviation = d;
-            }
-        }
-    }
-
+    validate_rebuild_params(degs, spans)?;
+    let rebuilt = build_rebuilt_patch(patch, degs, spans, non_rational)?;
+    let max_deviation = measure_rebuild_deviation(patch, &rebuilt, spans);
     Ok(SurfaceRebuildResult {
         patch: rebuilt,
         max_deviation,
     })
+}
+
+fn build_rebuilt_patch(
+    patch: &NurbsSurfacePatch,
+    degs: (usize, usize),
+    spans: (usize, usize),
+    non_rational: bool,
+) -> Result<NurbsSurfacePatch, String> {
+    let (nu, nv) = (degs.0 + spans.0, degs.1 + spans.1);
+    let uk = clamped_uniform_knots(nu, degs.0);
+    let vk = clamped_uniform_knots(nv, degs.1);
+    let up = greville_abscissae(nu, degs.0, &uk);
+    let vp = greville_abscissae(nv, degs.1, &vk);
+    let samples = sample_greville_grid(patch, &up, &vp);
+    let cv_grid = solve_tensor_grid_3d((&up, &vp), degs, (&uk, &vk), samples)?;
+    let w = resample_optional_weights(patch, (nu, nv), non_rational);
+    NurbsSurfacePatch::new(degs.0, degs.1, uk, vk, cv_grid, w).map_err(|e| e.to_string())
+}
+
+fn resample_optional_weights(
+    patch: &NurbsSurfacePatch,
+    (nu, nv): (usize, usize),
+    non_rational: bool,
+) -> Option<Vec<Vec<f64>>> {
+    (!non_rational)
+        .then(|| {
+            patch
+                .weights
+                .as_ref()
+                .map(|w| resample_weight_grid(w, nu, nv))
+        })
+        .flatten()
+}
+
+fn validate_rebuild_params(
+    (u_deg, v_deg): (usize, usize),
+    (u_spans, v_spans): (usize, usize),
+) -> Result<(), String> {
+    for (label, deg) in [("target_u_deg", u_deg), ("target_v_deg", v_deg)] {
+        if !(MIN_DEGREE..=MAX_DEGREE).contains(&deg) {
+            return Err(format!(
+                "{label} {deg} outside supported range {MIN_DEGREE}..={MAX_DEGREE}"
+            ));
+        }
+    }
+    if !(MIN_SPANS..=MAX_SPANS).contains(&u_spans) || !(MIN_SPANS..=MAX_SPANS).contains(&v_spans) {
+        return Err(format!(
+            "span count ({u_spans}, {v_spans}) must be between {MIN_SPANS} and {MAX_SPANS}"
+        ));
+    }
+    Ok(())
+}
+
+fn sample_greville_grid(
+    patch: &NurbsSurfacePatch,
+    u_params: &[f64],
+    v_params: &[f64],
+) -> Vec<Vec<[f64; 3]>> {
+    let ((u0, u1), (v0, v1)) = (patch.u_domain(), patch.v_domain());
+    u_params
+        .iter()
+        .map(|&un| {
+            let u_orig = u0 + un * (u1 - u0);
+            v_params
+                .iter()
+                .map(|&vn| patch.eval(u_orig, v0 + vn * (v1 - v0)))
+                .collect()
+        })
+        .collect()
+}
+
+fn solve_tensor_grid_3d(
+    (up, vp): (&[f64], &[f64]),
+    (u_deg, v_deg): (usize, usize),
+    (uk, vk): (&[f64], &[f64]),
+    samples: Vec<Vec<[f64; 3]>>,
+) -> Result<Vec<Vec<[f64; 3]>>, String> {
+    let mv = collocation_matrix(vp, v_deg, vk);
+    let inter: Vec<_> = samples
+        .into_iter()
+        .map(|r| solve_linear_system_3d(mv.clone(), r))
+        .collect::<Result<_, _>>()?;
+    solve_u_columns(up, u_deg, uk, &inter)
+}
+
+fn solve_u_columns(
+    up: &[f64],
+    u_deg: usize,
+    uk: &[f64],
+    inter: &[Vec<[f64; 3]>],
+) -> Result<Vec<Vec<[f64; 3]>>, String> {
+    let (nu, nv) = (up.len(), inter[0].len());
+    let mu = collocation_matrix(up, u_deg, uk);
+    let mut cv_grid = vec![vec![[0.0; 3]; nv]; nu];
+    for iv in 0..nv {
+        let col: Vec<_> = (0..nu).map(|iu| inter[iu][iv]).collect();
+        for (iu, pt) in solve_linear_system_3d(mu.clone(), col)?
+            .into_iter()
+            .enumerate()
+        {
+            cv_grid[iu][iv] = pt;
+        }
+    }
+    Ok(cv_grid)
+}
+
+fn resample_weight_grid(orig_w: &[Vec<f64>], nu: usize, nv: usize) -> Vec<Vec<f64>> {
+    let (onu, onv) = (orig_w.len(), orig_w[0].len());
+    let idx = |i: usize, n: usize, on: usize| -> usize {
+        ((if n > 1 {
+            i as f64 / (n - 1) as f64
+        } else {
+            0.0
+        } * (on - 1) as f64)
+            .round() as usize)
+            .min(on - 1)
+    };
+    let tol = crate::tolerances::GEOMETRIC_COINCIDENCE_TOL;
+    (0..nu)
+        .map(|iu| {
+            (0..nv)
+                .map(|iv| orig_w[idx(iu, nu, onu)][idx(iv, nv, onv)].max(tol))
+                .collect()
+        })
+        .collect()
+}
+
+fn measure_rebuild_deviation(
+    orig: &NurbsSurfacePatch,
+    rebuilt: &NurbsSurfacePatch,
+    (u_spans, v_spans): (usize, usize),
+) -> f64 {
+    let ((u0, u1), (v0, v1)) = (orig.u_domain(), orig.v_domain());
+    let (cu, cv) = ((u_spans * 4 + 1).max(17), (v_spans * 4 + 1).max(17));
+    let mut max_dev = 0.0_f64;
+    for iu in 0..cu {
+        let un = iu as f64 / (cu - 1) as f64;
+        for iv in 0..cv {
+            let vn = iv as f64 / (cv - 1) as f64;
+            let p = orig.eval(u0 + un * (u1 - u0), v0 + vn * (v1 - v0));
+            max_dev = max_dev.max(vec3::dist(p, rebuilt.eval(un, vn)));
+        }
+    }
+    max_dev
+}
+
+struct FairConfig {
+    factor: f64,
+    lock_boundary: bool,
+    smooth_u: bool,
+    smooth_v: bool,
+    edge_influence: f64,
 }
 
 /// Fair (smooth) `patch` with per-direction `smooth_u` / `smooth_v` toggles and
@@ -232,92 +265,116 @@ pub fn fair_surface_with_options(
     smooth_v: bool,
     edge_influence: f64,
 ) -> Result<NurbsSurfacePatch, String> {
-    if !smoothing_factor.is_finite() || smoothing_factor <= 0.0 || smoothing_factor > 1.0 {
-        return Err(format!(
-            "smoothing_factor ({smoothing_factor}) must be finite and in (0.0, 1.0]"
-        ));
-    }
-    if !(MIN_FAIR_ITERATIONS..=MAX_FAIR_ITERATIONS).contains(&iterations) {
-        return Err(format!(
-            "iterations ({iterations}) must be between {MIN_FAIR_ITERATIONS} and {MAX_FAIR_ITERATIONS}"
-        ));
-    }
-    if !edge_influence.is_finite() || !(0.0..=1.0).contains(&edge_influence) {
-        return Err(format!(
-            "edge_influence ({edge_influence}) must be finite and in [0.0, 1.0]"
-        ));
-    }
+    validate_fair_options(smoothing_factor, iterations, edge_influence)?;
     if !smooth_u && !smooth_v {
         return Ok(patch.clone());
     }
+    let dirs = (smooth_u, smooth_v);
+    let cfg = FairConfig::new(smoothing_factor, lock_boundary, dirs, edge_influence);
+    fair_surface_grid(patch, iterations, &cfg)
+}
 
-    let nu = patch.poles_u();
-    let nv = patch.poles_v();
+fn fair_surface_grid(
+    patch: &NurbsSurfacePatch,
+    iterations: usize,
+    cfg: &FairConfig,
+) -> Result<NurbsSurfacePatch, String> {
     let mut cur = patch.cv_grid.clone();
-
     for _ in 0..iterations {
-        let prev = cur.clone();
-        for iu in 0..nu {
-            let on_u_bdy = iu == 0 || iu == nu - 1;
-            for iv in 0..nv {
-                let on_v_bdy = iv == 0 || iv == nv - 1;
-                if on_u_bdy && on_v_bdy {
-                    continue;
-                }
-                if (on_u_bdy || on_v_bdy) && lock_boundary {
-                    continue;
-                }
-                let (avg, eff_factor) = if on_u_bdy {
-                    if !smooth_v {
-                        continue;
-                    }
-                    (
-                        vec3::scale(vec3::add(prev[iu][iv - 1], prev[iu][iv + 1]), 0.5),
-                        smoothing_factor * edge_influence,
-                    )
-                } else if on_v_bdy {
-                    if !smooth_u {
-                        continue;
-                    }
-                    (
-                        vec3::scale(vec3::add(prev[iu - 1][iv], prev[iu + 1][iv]), 0.5),
-                        smoothing_factor * edge_influence,
-                    )
-                } else {
-                    let avg = match (smooth_u, smooth_v) {
-                        (true, true) => {
-                            let su = vec3::add(prev[iu - 1][iv], prev[iu + 1][iv]);
-                            let sv = vec3::add(prev[iu][iv - 1], prev[iu][iv + 1]);
-                            vec3::scale(vec3::add(su, sv), 0.25)
-                        }
-                        (true, false) => {
-                            vec3::scale(vec3::add(prev[iu - 1][iv], prev[iu + 1][iv]), 0.5)
-                        }
-                        (false, true) => {
-                            vec3::scale(vec3::add(prev[iu][iv - 1], prev[iu][iv + 1]), 0.5)
-                        }
-                        (false, false) => continue,
-                    };
-                    let adj_bdy = iu == 1 || iu + 2 == nu || iv == 1 || iv + 2 == nv;
-                    let factor = if adj_bdy {
-                        smoothing_factor * edge_influence
-                    } else {
-                        smoothing_factor
-                    };
-                    (avg, factor)
-                };
-                cur[iu][iv] = vec3::lerp(prev[iu][iv], avg, eff_factor);
+        cur = fair_iteration(&cur, cfg);
+    }
+    let (uk, vk, w) = (
+        patch.u_knots.clone(),
+        patch.v_knots.clone(),
+        patch.weights.clone(),
+    );
+    NurbsSurfacePatch::new(patch.u_degree, patch.v_degree, uk, vk, cur, w)
+        .map_err(|e| e.to_string())
+}
+
+impl FairConfig {
+    fn new(
+        factor: f64,
+        lock_boundary: bool,
+        (smooth_u, smooth_v): (bool, bool),
+        edge_influence: f64,
+    ) -> Self {
+        Self {
+            factor,
+            lock_boundary,
+            smooth_u,
+            smooth_v,
+            edge_influence,
+        }
+    }
+}
+
+fn validate_fair_options(factor: f64, iters: usize, edge_inf: f64) -> Result<(), String> {
+    if !factor.is_finite() || factor <= 0.0 || factor > 1.0 {
+        return Err(format!(
+            "smoothing_factor ({factor}) must be finite and in (0.0, 1.0]"
+        ));
+    }
+    if !(MIN_FAIR_ITERATIONS..=MAX_FAIR_ITERATIONS).contains(&iters) {
+        return Err(format!(
+            "iterations ({iters}) must be between {MIN_FAIR_ITERATIONS} and {MAX_FAIR_ITERATIONS}"
+        ));
+    }
+    if !edge_inf.is_finite() || !(0.0..=1.0).contains(&edge_inf) {
+        return Err(format!(
+            "edge_influence ({edge_inf}) must be finite and in [0.0, 1.0]"
+        ));
+    }
+    Ok(())
+}
+
+fn fair_iteration(prev: &[Vec<[f64; 3]>], cfg: &FairConfig) -> Vec<Vec<[f64; 3]>> {
+    let (nu, nv) = (prev.len(), prev[0].len());
+    let mut next = prev.to_vec();
+    for iu in 0..nu {
+        for iv in 0..nv {
+            if let Some((avg, eff)) = fair_cv_target(prev, (iu, iv), (nu, nv), cfg) {
+                next[iu][iv] = vec3::lerp(prev[iu][iv], avg, eff);
             }
         }
     }
+    next
+}
 
-    NurbsSurfacePatch::new(
-        patch.u_degree,
-        patch.v_degree,
-        patch.u_knots.clone(),
-        patch.v_knots.clone(),
-        cur,
-        patch.weights.clone(),
-    )
-    .map_err(|e| e.to_string())
+fn fair_cv_target(
+    prev: &[Vec<[f64; 3]>],
+    (iu, iv): (usize, usize),
+    (nu, nv): (usize, usize),
+    cfg: &FairConfig,
+) -> Option<([f64; 3], f64)> {
+    let (on_u, on_v) = (iu == 0 || iu == nu - 1, iv == 0 || iv == nv - 1);
+    if (on_u && on_v) || ((on_u || on_v) && cfg.lock_boundary) {
+        return None;
+    }
+    let ef = cfg.factor * cfg.edge_influence;
+    let avg = match (on_u, on_v) {
+        (true, _) if cfg.smooth_v => vec3::lerp(prev[iu][iv - 1], prev[iu][iv + 1], 0.5),
+        (_, true) if cfg.smooth_u => vec3::lerp(prev[iu - 1][iv], prev[iu + 1][iv], 0.5),
+        (false, false) => return fair_interior_target(prev, (iu, iv), (nu, nv), cfg),
+        _ => return None,
+    };
+    Some((avg, ef))
+}
+
+fn fair_interior_target(
+    prev: &[Vec<[f64; 3]>],
+    (iu, iv): (usize, usize),
+    (nu, nv): (usize, usize),
+    cfg: &FairConfig,
+) -> Option<([f64; 3], f64)> {
+    let u_mid = vec3::lerp(prev[iu - 1][iv], prev[iu + 1][iv], 0.5);
+    let v_mid = vec3::lerp(prev[iu][iv - 1], prev[iu][iv + 1], 0.5);
+    let avg = match (cfg.smooth_u, cfg.smooth_v) {
+        (true, true) => vec3::lerp(u_mid, v_mid, 0.5),
+        (true, false) => u_mid,
+        (false, true) => v_mid,
+        (false, false) => return None,
+    };
+    let adj = iu == 1 || iu + 2 == nu || iv == 1 || iv + 2 == nv;
+    Some((avg, cfg.factor * if adj { cfg.edge_influence } else { 1.0 }))
 }
