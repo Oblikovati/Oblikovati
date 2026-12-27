@@ -140,19 +140,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return false;
         }
         self.status_message = match self.point_or_curve_at(position) {
-            Ok(Some(item)) => {
-                let found = self.relations_of_item(item);
-                let count = found.len();
-                let marks = &mut self.frame.spatial_marks;
-                marks.hidden.retain(|id| !found.contains(id));
-                marks.shown.extend(&found);
-                marks.explained = found;
-                format!("{count} constraints")
-            }
+            Ok(Some(item)) => self.explain_item_marks(position, item),
             Ok(None) => format!("{CHOOSE_PROMPT}: nothing suitable at this point"),
             Err(cause) => cause,
         };
         true
+    }
+
+    fn explain_item_marks(&mut self, position: [i32; 2], item: u64) -> String {
+        let found = self.relations_of_item(item);
+        let count = found.len();
+        let marks = &mut self.frame.spatial_marks;
+        marks.hidden.retain(|id| !found.contains(id));
+        marks.shown.extend(&found);
+        marks.explained = found.clone();
+        self.note_explained_marks(position, &found);
+        format!("{count} constraints")
     }
 
     pub(in crate::runtime) fn relations_of_item(&self, item: u64) -> BTreeSet<u64> {
@@ -227,6 +230,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     pub(in crate::runtime) fn selected_spatial_mark(&self) -> Option<u64> {
         self.frame.spatial_marks.selected
+    }
+
+    pub(in crate::runtime) fn is_spatial_mark_focused(&self, constraint: u64) -> bool {
+        self.frame.spatial_marks.has_focus(constraint)
     }
 
     /// Run a row of the menu or the dialog in a 3D sketch; false for each other action.

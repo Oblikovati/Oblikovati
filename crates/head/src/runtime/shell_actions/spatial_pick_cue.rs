@@ -91,6 +91,28 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         });
     }
 
+    /// The cue names the constraints that Show Constraints found at `pixel`.
+    pub(in crate::runtime) fn note_explained_marks(
+        &mut self,
+        pixel: [i32; 2],
+        marks: &std::collections::BTreeSet<u64>,
+    ) {
+        let items: Vec<_> = marks
+            .iter()
+            .map(|&id| (SpatialItem::Mark(id), "Constraint".to_owned()))
+            .collect();
+        self.frame.spatial_pick = (!items.is_empty())
+            .then(|| self.document_state())
+            .flatten()
+            .map(|state| SpatialPick {
+                state,
+                pixel,
+                items,
+                active: 0,
+                list_open: false,
+            });
+    }
+
     fn spatial_items_at(&mut self, pixel: [i32; 2]) -> Result<Vec<(SpatialItem, String)>, String> {
         let sketch = self.spatial_sketch_name();
         let point = self.own_spatial_item(SelectorKind::Vertex, "point:", pixel)?;
@@ -119,7 +141,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn is_chosen(&self, item: &SpatialItem) -> bool {
         match item {
-            SpatialItem::Mark(id) => self.selected_spatial_mark() == Some(*id),
+            SpatialItem::Mark(id) => self.is_spatial_mark_focused(*id),
             SpatialItem::Entity(item) => match self.relation_items() {
                 Some(items) => items.contains(item),
                 None => self.selected_model_items().contains(item),

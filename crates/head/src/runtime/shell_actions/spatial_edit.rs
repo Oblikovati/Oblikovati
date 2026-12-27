@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Trim and Extend canvas commands for the open 3D sketch (#4431).
 
-use crate::runtime::DesktopRuntime;
+use crate::runtime::{DesktopRuntime, model_selection::ClickMode};
 use oblikovati_command_core::SelectorKind;
 use oblikovati_foundation::{DocumentId, DocumentSketchId};
 use oblikovati_viewport::{ViewportButton, ViewportEvent, ViewportInput};
@@ -60,6 +60,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.frame.spatial_edit.take().is_none() {
             return false;
         }
+        self.frame.spatial_pick = None;
+        self.clear_model_items();
         self.status_message = "Ready".into();
         true
     }
@@ -96,10 +98,25 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             SpatialEditKind::Extend => self.workspace.extend_spatial_line(line_id, point),
         }
         .map_err(|cause| format!("{}: {cause}", kind.title()))?;
-        if changed {
-            self.sync_display_from_workspace()?;
-        }
+        self.finish_spatial_edit_click(kind, position, line_id, changed)?;
         self.status_message = kind.prompt().into();
+        Ok(())
+    }
+
+    fn finish_spatial_edit_click(
+        &mut self,
+        kind: SpatialEditKind,
+        position: [i32; 2],
+        line_id: u64,
+        changed: bool,
+    ) -> Result<(), String> {
+        if changed {
+            self.frame.spatial_pick = None;
+            self.sync_display_from_workspace()?;
+        } else if kind == SpatialEditKind::Extend {
+            self.click_model_item(format!("entity:{line_id}"), ClickMode::Replace);
+            self.note_relation_pick(position, (line_id, false));
+        }
         Ok(())
     }
 
