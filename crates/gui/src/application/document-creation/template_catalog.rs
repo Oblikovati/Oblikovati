@@ -86,28 +86,31 @@ impl TemplateChooser {
             .iter()
             .find(|project| project.active)
             .map(|project| project.location.as_str());
-        if self.project_context_seen
-            && (self.active_project_location.as_deref() != current
-                || self.project_template_revision != state.project_template_revision)
-        {
-            self.selected = None;
-            // The desktop can render Home before the startup project is loaded.
-            if self.active_project_location.is_some() {
-                self.remembered_project_template = None;
-            }
-            self.sheet_accepted = false;
-            self.create_requested = false;
-            self.folder = TemplateFolder::default();
-            self.folders_behind.clear();
-            self.folders_ahead.clear();
-            self.clear_gallery_navigation();
-            self.reveal_project_folder(state);
+        let changed = self.active_project_location.as_deref() != current
+            || self.project_template_revision != state.project_template_revision;
+        if self.project_context_seen && changed {
+            self.reset_project_selection(state);
         }
         self.project_context_seen = true;
         self.project_template_revision = state.project_template_revision;
         if self.active_project_location.as_deref() != current {
             self.active_project_location = current.map(str::to_owned);
         }
+    }
+
+    fn reset_project_selection(&mut self, state: &GuiCommandState) {
+        self.selected = None;
+        // The desktop can render Home before the startup project is loaded.
+        if self.active_project_location.is_some() {
+            self.remembered_project_template = None;
+        }
+        self.sheet_accepted = false;
+        self.create_requested = false;
+        self.folder = TemplateFolder::default();
+        self.folders_behind.clear();
+        self.folders_ahead.clear();
+        self.clear_gallery_navigation();
+        self.reveal_project_folder(state);
     }
 
     pub(crate) fn remember_project_template(&mut self, path: Option<std::path::PathBuf>) {
@@ -168,17 +171,23 @@ impl TemplateChooser {
                 TemplateFolder::Root => Vec::new(),
             };
         }
-        let mut entries: Vec<_> = state
+        let mut entries = self.project_catalog_entries(state, kinds);
+        sort_templates(&mut entries, self.sort, |e| (e.title(), e.bytes(state)));
+        entries
+    }
+
+    fn project_catalog_entries(
+        &self,
+        state: &GuiCommandState,
+        kinds: &[GuiTemplateKind],
+    ) -> Vec<TemplateChoice> {
+        state
             .project_templates
             .iter()
-            .filter(|entry| entry.folder == self.folder && kinds.contains(&entry.kind))
+            .filter(|e| e.folder == self.folder && kinds.contains(&e.kind))
             .cloned()
             .map(TemplateChoice::Project)
-            .collect();
-        sort_templates(&mut entries, self.sort, |entry| {
-            (entry.title(), entry.bytes(state))
-        });
-        entries
+            .collect()
     }
 }
 

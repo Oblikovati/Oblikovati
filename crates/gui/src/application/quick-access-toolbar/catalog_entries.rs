@@ -72,8 +72,8 @@ pub(super) fn draw_pinned_command(
         muted_button(ui, label);
         return false;
     };
-    let enabled = !state.transaction_open && desc.is_enabled_for(&catalog.catalog_state());
-    if draw_pinned_button(ui, icons, display_caption(label, desc), &desc.id, enabled) {
+    let on = !state.transaction_open && desc.is_enabled_for(&catalog.catalog_state());
+    if draw_pinned_button(ui, icons, display_caption(label, desc), &desc.id, on) {
         actions.push(pinned_action(desc));
     }
     false
@@ -107,9 +107,7 @@ pub(super) fn activate_pinned_tip(
     };
     let desc = resolve_catalog_command(catalog, label);
     if is_extrude(label, desc) {
-        if extrude_can_start(state) {
-            actions.push(GuiShellAction::OpenExtrude);
-        }
+        actions.extend(extrude_can_start(state).then_some(GuiShellAction::OpenExtrude));
     } else if let Some(desc) = desc
         && !state.transaction_open
         && desc.is_enabled_for(&catalog.catalog_state())

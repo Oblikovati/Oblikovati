@@ -53,13 +53,8 @@ fn capture_elements(
 ) -> Result<GuiBatch, String> {
     let texture = resources.binding(params.texture_id.id())?;
     let span = command_index_span(params.idx_offset, count, list.idx_buffer().len())?;
-    let selected = &list.idx_buffer()[span];
-    let (vertices, indices) = compact_vertices(
-        (list.vtx_buffer(), selected),
-        params.vtx_offset,
-        frame,
-        remapping,
-    )?;
+    let pair = (list.vtx_buffer(), &list.idx_buffer()[span]);
+    let (vertices, indices) = compact_vertices(pair, params.vtx_offset, frame, remapping)?;
     let clip_rect = scaled_clip(params.clip_rect, frame);
     Ok(GuiBatch {
         texture,

@@ -73,25 +73,26 @@ impl<'a> SheetPainter<'a> {
             let [lower, upper] = mark.bounds_mm;
             let min = self.place.to_window([lower[0], upper[1]]);
             let max = self.place.to_window([upper[0], lower[1]]);
-            match mark.shape {
-                GuiSheetMarkShape::Boundary => {
-                    self.list.add_rect(min, max, MARK).thickness(1.5).build();
-                }
-                GuiSheetMarkShape::NameOnly => {}
-                GuiSheetMarkShape::Text => {
-                    let color = colour(SheetInk::Dimension);
-                    self.list.add_text(
-                        [min[0], max[1] - self.ui.text_line_height()],
-                        color,
-                        &mark.name,
-                    );
-                }
-                GuiSheetMarkShape::Direction(towards) => {
-                    let [tip, a, b] = triangle(min, max, towards);
-                    self.list.add_triangle(tip, a, b, MARK).filled(true).build();
-                }
-            }
+            self.paint_mark_shape(mark, min, max);
             record_line(&mark.name, min, max);
+        }
+    }
+
+    fn paint_mark_shape(&self, mark: &GuiSheetMark, min: [f32; 2], max: [f32; 2]) {
+        match mark.shape {
+            GuiSheetMarkShape::Boundary => {
+                self.list.add_rect(min, max, MARK).thickness(1.5).build();
+            }
+            GuiSheetMarkShape::NameOnly => {}
+            GuiSheetMarkShape::Text => {
+                let pos = [min[0], max[1] - self.ui.text_line_height()];
+                self.list
+                    .add_text(pos, colour(SheetInk::Dimension), &mark.name);
+            }
+            GuiSheetMarkShape::Direction(towards) => {
+                let [tip, a, b] = triangle(min, max, towards);
+                self.list.add_triangle(tip, a, b, MARK).filled(true).build();
+            }
         }
     }
 
@@ -199,21 +200,26 @@ pub(super) fn dashes(points: &[[f32; 2]], [dash, space]: [f32; 2]) -> Vec<[[f32;
     let mut drawn = Vec::new();
     let mut phase = 0.;
     for pair in points.windows(2) {
-        let [start, end] = [pair[0], pair[1]];
-        let length = (end[0] - start[0]).hypot(end[1] - start[1]);
-        let at = |distance: f32| {
-            let part = distance / length;
-            [0, 1].map(|axis| start[axis] + (end[axis] - start[axis]) * part)
-        };
-        let mut from = -phase;
-        while from < length {
-            let to = (from + dash).min(length);
-            if to > 0. {
-                drawn.push([at(from.max(0.)), at(to)]);
-            }
-            from += period;
-        }
-        phase = (phase + length) % period;
+        phase = push_segment_dashes([pair[0], pair[1]], (dash, period), phase, &mut drawn);
     }
     drawn
+}
+
+fn push_segment_dashes(
+    [start, end]: [[f32; 2]; 2],
+    (dash, period): (f32, f32),
+    phase: f32,
+    drawn: &mut Vec<[[f32; 2]; 2]>,
+) -> f32 {
+    let length = (end[0] - start[0]).hypot(end[1] - start[1]);
+    let at = |d: f32| [0, 1].map(|a| start[a] + (end[a] - start[a]) * (d / length));
+    let mut from = -phase;
+    while from < length {
+        let to = (from + dash).min(length);
+        if to > 0. {
+            drawn.push([at(from.max(0.)), at(to)]);
+        }
+        from += period;
+    }
+    (phase + length) % period
 }

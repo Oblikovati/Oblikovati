@@ -165,18 +165,20 @@ impl WindowSwitcher {
         if std::mem::take(&mut self.opening) {
             ui.open_popup(SELECT_WINDOW);
         }
-        let Some(_dialog) = ui.modal_dialog(SELECT_WINDOW) else {
-            return;
-        };
-        self.document_list(ui, state);
+        if let Some(_dialog) = ui.modal_dialog(SELECT_WINDOW) {
+            self.document_list(ui, state);
+            self.panel_buttons(ui, actions);
+        }
+    }
+    fn panel_buttons(&self, ui: &Ui, actions: &mut Vec<GuiShellAction>) {
         if crate::widget_abi::button(ui, "OK", [80., 0.]) {
             actions.extend(self.selected.map(activate));
             ui.close_current_popup();
         }
         ui.same_line();
-        let cancelled = crate::widget_abi::button(ui, "Cancel", [80., 0.])
-            || ui.is_key_pressed(imgui::Key::Escape);
-        if cancelled {
+        if crate::widget_abi::button(ui, "Cancel", [80., 0.])
+            || ui.is_key_pressed(imgui::Key::Escape)
+        {
             ui.close_current_popup();
         }
     }
@@ -250,6 +252,15 @@ impl TabMenu {
         if ui.menu_row("Close All") {
             actions.extend(tab_closes(state, None));
         }
+        self.save_and_properties(ui, state, row, actions);
+    }
+    fn save_and_properties(
+        &mut self,
+        ui: &Ui,
+        state: &GuiCommandState,
+        row: &DocumentInfo,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
         if ui.menu_row_config("Save").shortcut("Ctrl+S").build() {
             actions.extend((state.document != Some(row.id)).then(|| activate(row.id)));
             actions.push(GuiShellAction::Save);
@@ -277,11 +288,8 @@ pub(crate) fn document_keys(
     if crate::widget_abi::any_popup_open(ui) {
         return;
     }
-    if ui.io().key_ctrl
-        && ui.is_key_pressed(imgui::Key::W)
-        && !state.transaction_open
-        && !home_active
-    {
+    let close_w = ui.io().key_ctrl && ui.is_key_pressed(imgui::Key::W);
+    if close_w && !state.transaction_open && !home_active {
         actions.extend(state.document.map(close));
     }
     close_window_key(ui, home_active, state, actions);
@@ -322,16 +330,7 @@ fn neighbor_tab(
     home_active: bool,
 ) -> Option<GuiShellAction> {
     let rows = windows::tab_rows(state);
-    if rows.is_empty() {
-        return None;
-    }
-    let active = if home_active {
-        0
-    } else {
-        rows.iter()
-            .position(|tab| windows::is_active_window(state, tab))?
-            + 1
-    };
+    let active = active_strip_position(state, &rows, home_active)?;
     let tabs = rows.len() + 1;
     let offset = match step {
         DocumentStep::Next => 1,
@@ -344,6 +343,21 @@ fn neighbor_tab(
             windows::activation(state, tab).unwrap_or_else(|| activate(tab.row.id))
         }
     })
+}
+fn active_strip_position(
+    state: &GuiCommandState,
+    rows: &[windows::TabRow<'_>],
+    home_active: bool,
+) -> Option<usize> {
+    if rows.is_empty() {
+        return None;
+    }
+    if home_active {
+        return Some(0);
+    }
+    rows.iter()
+        .position(|tab| windows::is_active_window(state, tab))
+        .map(|pos| pos + 1)
 }
 #[cfg(test)]
 mod tests;

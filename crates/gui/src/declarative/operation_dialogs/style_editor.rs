@@ -84,8 +84,7 @@ impl StyleEditorUi {
             return;
         };
         Self::fit_dockable(ui, WINDOW, POSITION, SIZE);
-        let mut open = true;
-        let mut asked = Vec::new();
+        let (mut open, mut asked) = (true, Vec::new());
         Self::dockable_window(ui, WINDOW, &mut open).build(|| {
             crate::accessibility::record_dialog(ui, WINDOW);
             self.contents(ui, shown, &mut asked);
@@ -142,18 +141,26 @@ impl StyleEditorUi {
             ui.open_popup(NEW_STYLE);
             (suggested.clone(), true)
         });
-        let Some(_modal) = ui.modal_dialog(NEW_STYLE) else {
-            return;
-        };
-        input(ui, "Name", name, true);
-        crate::accessibility::checkbox(ui, "Add to standard", in_standard, true);
-        let accepted = button(ui, "OK", !name.trim().is_empty());
-        ui.same_line();
-        if button(ui, "Cancel", true) || ui.is_key_pressed_no_repeat(Key::Escape) {
-            asked.push(GuiStyleEditorAction::CancelName);
-        } else if accepted {
-            asked.push(GuiStyleEditorAction::Create(name.clone(), *in_standard));
+        if let Some(_modal) = ui.modal_dialog(NEW_STYLE) {
+            draw_new_style_body(ui, name, in_standard, asked);
         }
+    }
+}
+
+fn draw_new_style_body(
+    ui: &Ui,
+    name: &mut String,
+    in_standard: &mut bool,
+    asked: &mut Vec<GuiStyleEditorAction>,
+) {
+    input(ui, "Name", name, true);
+    crate::accessibility::checkbox(ui, "Add to standard", in_standard, true);
+    let accepted = button(ui, "OK", !name.trim().is_empty());
+    ui.same_line();
+    if button(ui, "Cancel", true) || ui.is_key_pressed_no_repeat(Key::Escape) {
+        asked.push(GuiStyleEditorAction::CancelName);
+    } else if accepted {
+        asked.push(GuiStyleEditorAction::Create(name.clone(), *in_standard));
     }
 }
 
