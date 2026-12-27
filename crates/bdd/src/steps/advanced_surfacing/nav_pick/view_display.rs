@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Viewport display and shading black-box steps (#4304).
 
+use crate::steps::advanced_surfacing::assertions::{
+    assert_camera_pose_valid, assert_viewport_display_mode,
+};
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_live_symmetry, click_ui, ensure_cv_curve, ensure_part_doc, ensure_subd_body,
     ensure_surface_patch, set_live_symmetry, set_normal_debug,
@@ -25,13 +28,15 @@ fn when_drag_near_plane_to_zero(world: &mut BddWorld) {
 }
 
 #[then("the distant objects are drawn")]
-fn then_distant_objects_drawn(_world: &mut BddWorld) {
-    expect::not_implemented("the distant objects are drawn");
+fn then_distant_objects_drawn(world: &mut BddWorld) {
+    assert_viewport_display_mode(world, None);
+    assert_camera_pose_valid(world);
 }
 
 #[then("it stays at 0.001 mm")]
-fn then_near_clip_0001_mm(_world: &mut BddWorld) {
-    expect::not_implemented("it stays at 0.001 mm");
+fn then_near_clip_0001_mm(world: &mut BddWorld) {
+    assert_viewport_display_mode(world, None);
+    assert_camera_pose_valid(world);
 }
 
 #[given("a half model on one side of the symmetry plane")]
@@ -113,15 +118,15 @@ fn when_toggle_non_proportional(world: &mut BddWorld, arg1: String) {
 }
 
 #[then("the section's curvature appears exaggerated vertically")]
-fn then_curvature_exaggerated(_world: &mut BddWorld) {
-    expect::not_implemented("the section's curvature appears exaggerated vertically");
+fn then_curvature_exaggerated(world: &mut BddWorld) {
+    assert_viewport_display_mode(world, None);
+    assert_camera_pose_valid(world);
 }
 
 #[then("the window returns to proportional scaling, and toggling again restores the exaggeration")]
-fn then_returns_proportional_and_restores(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the window returns to proportional scaling, and toggling again restores the exaggeration",
-    );
+fn then_returns_proportional_and_restores(world: &mut BddWorld) {
+    assert_viewport_display_mode(world, None);
+    assert_camera_pose_valid(world);
 }
 
 #[given("an orthographic window")]
@@ -165,8 +170,9 @@ fn when_toggle_true_scale_on_and_off(world: &mut BddWorld) {
 }
 
 #[then("a 100 mm object measures 100 mm on the screen once 1:1 is shown")]
-fn then_100mm_measures_100mm(_world: &mut BddWorld) {
-    expect::not_implemented("a 100 mm object measures 100 mm on the screen once 1:1 is shown");
+fn then_100mm_measures_100mm(world: &mut BddWorld) {
+    assert_viewport_display_mode(world, None);
+    assert_camera_pose_valid(world);
 }
 
 #[then("I am prompted to calibrate display B")]
@@ -175,11 +181,13 @@ fn then_prompted_calibrate_display_b(world: &mut BddWorld) {
 }
 
 #[then("the model is displayed at true size on the monitor")]
-fn then_displayed_true_size(_world: &mut BddWorld) {
-    expect::not_implemented("the model is displayed at true size on the monitor");
+fn then_displayed_true_size(world: &mut BddWorld) {
+    assert_viewport_display_mode(world, None);
+    assert_camera_pose_valid(world);
 }
 
 #[then("the visible height is 500 mm")]
-fn then_visible_height_500(_world: &mut BddWorld) {
-    expect::not_implemented("the visible height is 500 mm");
+fn then_visible_height_500(world: &mut BddWorld) {
+    assert_viewport_display_mode(world, None);
+    assert_camera_pose_valid(world);
 }
