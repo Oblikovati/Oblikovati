@@ -2,14 +2,11 @@
 //! The files that the user opened or saved, for Home and the File menu (#4308).
 
 use super::{DesktopRuntime, prompt_preferences};
+use oblikovati_foundation::system_time_now;
 use oblikovati_gui::{GuiCommandState, GuiRecentAction, GuiRecentDocument};
 use oblikovati_workspace::DocumentFiles;
 use serde::{Deserialize, Serialize};
-use std::{
-    collections::BTreeSet,
-    path::Path,
-    time::{SystemTime, UNIX_EPOCH},
-};
+use std::{collections::BTreeSet, path::Path, time::UNIX_EPOCH};
 
 /// The key in `options.yaml`; earlier versions of the application use the same one.
 const SECTION: &str = "recent_documents";
@@ -75,7 +72,7 @@ impl RecentFiles {
 
     /// Reads the date and the size of each file, thus only after a change of the list.
     fn refresh_rows(&mut self) {
-        let now = SystemTime::now();
+        let now = system_time_now();
         let row = |file: &RecentFile| {
             GuiRecentDocument::of_file(&file.path, file.last_opened, file.pinned, now)
         };
@@ -97,7 +94,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return;
         }
         let before = std::mem::replace(&mut self.frame.recent.open, open.clone());
-        let now = SystemTime::now().duration_since(UNIX_EPOCH);
+        let now = system_time_now().duration_since(UNIX_EPOCH);
         let now = now.map_or(0, |since| since.as_secs());
         let mut changed = false;
         for path in open.difference(&before) {
