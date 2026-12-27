@@ -131,10 +131,12 @@ fn build_uv_imprints(
     uv_curves
         .iter()
         .enumerate()
-        .map(|(i, c)| {
-            uv_edges::imprint_uv_curve(face, c).map_err(|e| format!("uvCurves[{i}]: {e}"))
-        })
+        .map(|(i, c)| imprint_indexed_uv(face, i, c))
         .collect()
+}
+
+fn imprint_indexed_uv(face: &Shape, i: usize, c: &UvSplitCurve) -> Result<Imprint, String> {
+    uv_edges::imprint_uv_curve(face, c).map_err(|e| format!("uvCurves[{i}]: {e}"))
 }
 
 fn imprint_tool(

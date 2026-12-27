@@ -1,28 +1,19 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Certified sketch profile picking (atomic region vs. closed authored loop) and fill meshing.
 use super::intersecting::ResolvedRegionList;
+pub(super) use super::profile_pick_interior::analytic_interior_point;
+use super::profile_pick_interior::{find_closed_loop, subset_profile};
 use super::regions::{classify_region_list, input, resolved_region_list};
 use super::*;
 use crate::{history::ResolvedDocumentSketch, sketch::SketchEntityId};
 use martensite_tkbo::profile_extrusion::{
-    PlanarRegion, ProfileCurve, ProfileCurveId, ProfileVertexId, SketchProfile,
-    build_planar_regions,
+    PlanarRegion, PlanarRegionSet, ProfileCurveId, build_planar_regions,
 };
-use martensite_tkbrep::{
-    brep_adaptor::BRepAdaptorCurve,
-    topexp,
-    topods::{Face, edge},
-    toptools::IndexedMapOfShape,
-};
-use martensite_tkg3d::{
-    adaptor3d::Adaptor3dCurve,
-    top_abs::{ShapeEnum, State},
-};
-use martensite_tkgeombase::gprop::GProps;
+use martensite_tkbrep::topods::Face;
+use martensite_tkg3d::top_abs::State;
 use martensite_tkmath::gp::Point3;
-use martensite_tktopalgo::{brep_class::BRepClassFaceClassifier, brep_gprop::BRepGProp};
+use martensite_tktopalgo::brep_class::BRepClassFaceClassifier;
 use oblikovati_sketch::SketchKernelService;
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 /// Result of hovering or clicking a sketch during feature profile selection.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -63,6 +54,33 @@ pub fn pick_sketch_profile(
     Ok(pick_profile_with_regions(sketch, policy, ray, perimeter_tolerance)?.map(|(t, _)| t))
 }
 
+struct PickContext<'a> {
+    geometry: &'a crate::sketch::Sketch2D,
+    plane: crate::sketch::SketchPlane,
+    point_2d: [f64; 2],
+    point_3d: Point3,
+    perimeter_tolerance: f64,
+    resolution: crate::kernel::PrismResolution,
+}
+
+impl<'a> PickContext<'a> {
+    fn new(
+        sketch: &ResolvedDocumentSketch<'a>,
+        (point_2d, point_3d): ([f64; 2], Point3),
+        perimeter_tolerance: f64,
+        resolution: crate::kernel::PrismResolution,
+    ) -> Self {
+        Self {
+            geometry: sketch.sketch.geometry(),
+            plane: sketch.plane,
+            point_2d,
+            point_3d,
+            perimeter_tolerance,
+            resolution,
+        }
+    }
+}
+
 fn pick_profile_with_regions(
     sketch: ResolvedDocumentSketch<'_>,
     policy: crate::kernel::PrismResolutionPolicy,
@@ -70,49 +88,51 @@ fn pick_profile_with_regions(
     perimeter_tolerance: f64,
 ) -> Result<Option<(SketchProfilePickTarget, std::sync::Arc<ResolvedRegionList>)>, EvaluationFailure>
 {
-    let failed = |cause| Phase::Profile.refused(Kind::InvalidInput, Entity::Body, cause);
-    let Some(point_2d) = crate::kernel::sketch_projection(
-        sketch.plane,
-        origin,
-        direction,
-        crate::kernel::SKETCH_PROJECTION_MIN_NORMAL_COSINE,
-    )
-    .map_err(failed)?
-    else {
+    let Some(pts) = project_ray_to_sketch(sketch.plane, origin, direction)? else {
         return Ok(None);
     };
-    let [x, y, z] = sketch
-        .plane
-        .to_model(point_2d)
-        .map_err(|cause| failed(cause.to_string()))?;
     let resolution = policy.for_sketch(&sketch)?;
-    let geometry = sketch.sketch.geometry();
-    let plane = sketch.plane;
+    let ctx = PickContext::new(&sketch, pts, perimeter_tolerance, resolution);
     let Some(all_regions) = resolved_region_list(sketch, policy)? else {
         return Ok(None);
     };
-    let target = if perimeter_tolerance.is_finite() && perimeter_tolerance > 0. {
-        pick_perimeter_loop(
-            geometry,
-            plane,
-            point_2d,
-            perimeter_tolerance,
-            resolution,
-            &all_regions,
-        )?
-    } else {
-        None
+    Ok(resolve_pick_target(&ctx, &all_regions)?.map(|hit| (hit, all_regions)))
+}
+
+fn project_ray_to_sketch(
+    plane: crate::sketch::SketchPlane,
+    origin: [f64; 3],
+    direction: [f64; 3],
+) -> Result<Option<([f64; 2], Point3)>, EvaluationFailure> {
+    let failed = |cause| Phase::Profile.refused(Kind::InvalidInput, Entity::Body, cause);
+    let min_cos = crate::kernel::SKETCH_PROJECTION_MIN_NORMAL_COSINE;
+    let Some(point_2d) =
+        crate::kernel::sketch_projection(plane, origin, direction, min_cos).map_err(failed)?
+    else {
+        return Ok(None);
     };
-    let target = match target {
-        Some(hit) => Some(hit),
-        None => classify_region_list(
-            &all_regions,
-            Point3::new(x, y, z),
-            resolution.weld,
-            |index, _| SketchProfilePickTarget::Region { index },
-        )?,
-    };
-    Ok(target.map(|hit| (hit, all_regions)))
+    let [x, y, z] = plane
+        .to_model(point_2d)
+        .map_err(|cause| failed(cause.to_string()))?;
+    Ok(Some((point_2d, Point3::new(x, y, z))))
+}
+
+fn resolve_pick_target(
+    ctx: &PickContext<'_>,
+    all_regions: &ResolvedRegionList,
+) -> Result<Option<SketchProfilePickTarget>, EvaluationFailure> {
+    if ctx.perimeter_tolerance.is_finite()
+        && ctx.perimeter_tolerance > 0.
+        && let Some(hit) = pick_perimeter_loop(ctx, all_regions)?
+    {
+        return Ok(Some(hit));
+    }
+    classify_region_list(
+        all_regions,
+        ctx.point_3d,
+        ctx.resolution.weld,
+        |index, _| SketchProfilePickTarget::Region { index },
+    )
 }
 
 /// Triangulate the selected certified sketch regions for viewport prehighlight display.
@@ -143,37 +163,73 @@ fn triangulate_region_list(
 ) -> Result<Vec<crate::kernel::prism::DisplayTriangle>, EvaluationFailure> {
     let mut triangles = Vec::new();
     for &index in region_indices {
-        let Some(region) = regions.region(index) else {
-            return Err(Phase::Profile.refused(
-                Kind::InvalidInput,
-                Entity::Body,
-                format!(
-                    "sketch profile region index {index}: expected index in 0..{}",
-                    regions.len()
-                ),
-            ));
-        };
-        let shape = region.face().clone().into_shape();
-        let faces = crate::kernel::prism::mesh::body_face_display_triangles(&shape, options)
-            .map_err(|cause| Phase::Profile.refused(Kind::InvalidInput, Entity::Body, cause))?;
-        for face in faces {
-            triangles.extend(face);
-        }
+        extend_region_triangles(regions, index, options, &mut triangles)?;
     }
     Ok(triangles)
 }
 
+fn extend_region_triangles(
+    regions: &ResolvedRegionList,
+    index: usize,
+    options: crate::kernel::PrismMeshOptions,
+    triangles: &mut Vec<crate::kernel::prism::DisplayTriangle>,
+) -> Result<(), EvaluationFailure> {
+    let region = regions.region(index).ok_or_else(|| {
+        let len = regions.len();
+        let msg = format!("sketch profile region index {index}: expected index in 0..{len}");
+        Phase::Profile.refused(Kind::InvalidInput, Entity::Body, msg)
+    })?;
+    let shape = region.face().clone().into_shape();
+    let faces = crate::kernel::prism::mesh::body_face_display_triangles(&shape, options)
+        .map_err(|cause| Phase::Profile.refused(Kind::InvalidInput, Entity::Body, cause))?;
+    triangles.extend(faces.into_iter().flatten());
+    Ok(())
+}
+
 fn pick_perimeter_loop(
-    geometry: &crate::sketch::Sketch2D,
-    plane: crate::sketch::SketchPlane,
-    point_2d: [f64; 2],
-    perimeter_tolerance: f64,
-    resolution: crate::kernel::PrismResolution,
+    ctx: &PickContext<'_>,
     all_regions: &ResolvedRegionList,
 ) -> Result<Option<SketchProfilePickTarget>, EvaluationFailure> {
-    let Some(curve_id) = nearest_profile_curve(geometry, point_2d, perimeter_tolerance)? else {
+    let Some(curve_id) =
+        nearest_profile_curve(ctx.geometry, ctx.point_2d, ctx.perimeter_tolerance)?
+    else {
         return Ok(None);
     };
+    let Some((loop_curves, loop_regions)) =
+        build_closed_loop_regions(ctx.geometry, ctx.plane, curve_id, ctx.resolution)?
+    else {
+        return Ok(None);
+    };
+    let Some(loop_region) = loop_regions.regions().first() else {
+        return Ok(None);
+    };
+    loop_target_from_face(loop_curves, loop_region.face(), ctx, all_regions)
+}
+
+fn loop_target_from_face(
+    loop_curves: Vec<ProfileCurveId>,
+    loop_face: &Face,
+    ctx: &PickContext<'_>,
+    all_regions: &ResolvedRegionList,
+) -> Result<Option<SketchProfilePickTarget>, EvaluationFailure> {
+    let normal = ctx.plane.normal();
+    let regions = enclosed_region_indices(all_regions, loop_face, normal, ctx.resolution.weld)?;
+    if regions.is_empty() {
+        return Ok(None);
+    }
+    let curves = loop_curves
+        .into_iter()
+        .map(|id| SketchEntityId(id.0))
+        .collect();
+    Ok(Some(SketchProfilePickTarget::Loop { curves, regions }))
+}
+
+fn build_closed_loop_regions(
+    geometry: &crate::sketch::Sketch2D,
+    plane: crate::sketch::SketchPlane,
+    curve_id: SketchEntityId,
+    resolution: crate::kernel::PrismResolution,
+) -> Result<Option<(Vec<ProfileCurveId>, PlanarRegionSet)>, EvaluationFailure> {
     let (profile, _) = input::profile(geometry, plane)?;
     let Some(loop_curves) = find_closed_loop(&profile.curves, ProfileCurveId(curve_id.0)) else {
         return Ok(None);
@@ -182,26 +238,22 @@ fn pick_perimeter_loop(
     let Ok(loop_regions) = build_planar_regions(&loop_profile, resolution.kernel()) else {
         return Ok(None);
     };
-    let Some(loop_region) = loop_regions.regions().first() else {
-        return Ok(None);
-    };
-    let normal = plane.normal();
+    Ok(Some((loop_curves, loop_regions)))
+}
+
+fn enclosed_region_indices(
+    all_regions: &ResolvedRegionList,
+    loop_face: &Face,
+    normal: [f64; 3],
+    weld: f64,
+) -> Result<Vec<usize>, EvaluationFailure> {
     let mut enclosed = Vec::new();
     for (index, atomic) in all_regions.iter_regions().into_iter().enumerate() {
-        if region_enclosed_by_face(atomic, loop_region.face(), normal, resolution.weld)? {
+        if region_enclosed_by_face(atomic, loop_face, normal, weld)? {
             enclosed.push(index);
         }
     }
-    if enclosed.is_empty() {
-        return Ok(None);
-    }
-    Ok(Some(SketchProfilePickTarget::Loop {
-        curves: loop_curves
-            .into_iter()
-            .map(|id| SketchEntityId(id.0))
-            .collect(),
-        regions: enclosed,
-    }))
+    Ok(enclosed)
 }
 
 fn nearest_profile_curve(
@@ -225,115 +277,6 @@ fn nearest_profile_curve(
     Ok(best.map(|(id, _)| id))
 }
 
-fn find_closed_loop(
-    curves: &[ProfileCurve],
-    target: ProfileCurveId,
-) -> Option<Vec<ProfileCurveId>> {
-    let target_curve = curves.iter().find(|curve| curve_id(curve) == target)?;
-    let Some((start, end)) = curve_endpoints(target_curve) else {
-        return Some(vec![target]);
-    };
-    if start == end {
-        return Some(vec![target]);
-    }
-    let mut adj: BTreeMap<ProfileVertexId, Vec<(ProfileVertexId, ProfileCurveId)>> =
-        BTreeMap::new();
-    for curve in curves {
-        let id = curve_id(curve);
-        if id == target {
-            continue;
-        }
-        if let Some((u, v)) = curve_endpoints(curve) {
-            adj.entry(u).or_default().push((v, id));
-            adj.entry(v).or_default().push((u, id));
-        }
-    }
-    let mut parent: BTreeMap<ProfileVertexId, (ProfileVertexId, ProfileCurveId)> = BTreeMap::new();
-    let mut visited = BTreeSet::from([end]);
-    let mut queue = VecDeque::from([end]);
-    while let Some(node) = queue.pop_front() {
-        if node == start {
-            break;
-        }
-        if let Some(neighbors) = adj.get(&node) {
-            for &(next, edge_id) in neighbors {
-                if visited.insert(next) {
-                    parent.insert(next, (node, edge_id));
-                    queue.push_back(next);
-                }
-            }
-        }
-    }
-    if !parent.contains_key(&start) {
-        return None;
-    }
-    let mut loop_ids = vec![target];
-    let mut cursor = start;
-    while cursor != end {
-        let &(prev, edge_id) = parent.get(&cursor)?;
-        loop_ids.push(edge_id);
-        cursor = prev;
-    }
-    Some(loop_ids)
-}
-
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "#4308: the parity check decides the command that needs it"
-    )
-)]
-fn curve_id(curve: &ProfileCurve) -> ProfileCurveId {
-    match curve {
-        ProfileCurve::Line { id, .. }
-        | ProfileCurve::Circle { id, .. }
-        | ProfileCurve::Arc { id, .. }
-        | ProfileCurve::Ellipse { id, .. }
-        | ProfileCurve::EllipticArc { id, .. }
-        | ProfileCurve::Spline { id, .. } => *id,
-    }
-}
-
-fn curve_endpoints(curve: &ProfileCurve) -> Option<(ProfileVertexId, ProfileVertexId)> {
-    match curve {
-        ProfileCurve::Line { start, end, .. }
-        | ProfileCurve::Arc { start, end, .. }
-        | ProfileCurve::EllipticArc { start, end, .. } => Some((*start, *end)),
-        ProfileCurve::Circle { .. }
-        | ProfileCurve::Ellipse { .. }
-        | ProfileCurve::Spline { .. } => None,
-    }
-}
-
-fn subset_profile(profile: &SketchProfile, ids: &[ProfileCurveId]) -> SketchProfile {
-    let keep: BTreeSet<ProfileCurveId> = ids.iter().copied().collect();
-    let curves: Vec<ProfileCurve> = profile
-        .curves
-        .iter()
-        .filter(|curve| keep.contains(&curve_id(curve)))
-        .cloned()
-        .collect();
-    let mut used_vertices = BTreeSet::new();
-    for curve in &curves {
-        if let Some((start, end)) = curve_endpoints(curve) {
-            used_vertices.insert(start);
-            used_vertices.insert(end);
-        }
-    }
-    let vertices = profile
-        .vertices
-        .iter()
-        .filter(|vertex| used_vertices.contains(&vertex.id))
-        .cloned()
-        .collect();
-    SketchProfile {
-        plane: profile.plane,
-        vertices,
-        curves,
-    }
-}
-
 fn region_enclosed_by_face(
     atomic: &PlanarRegion,
     loop_face: &Face,
@@ -349,94 +292,6 @@ fn region_enclosed_by_face(
     .map_err(|cause| {
         Phase::Profile.native(Entity::Body, "classify region in loop".into(), cause)
     })?;
-    Ok(classifier.state() == State::In)
-}
-
-pub(super) fn analytic_interior_point(
-    face: &Face,
-    normal: [f64; 3],
-    tolerance: f64,
-) -> Result<Option<Point3>, EvaluationFailure> {
-    let mut props = GProps::default();
-    if BRepGProp::surface_properties(face.as_ref(), &mut props, false, false).is_ok() {
-        let center = props.centre_of_mass();
-        if point_strictly_inside_face(face, &center, tolerance)? {
-            return Ok(Some(center));
-        }
-    }
-    let mut edges = IndexedMapOfShape::default();
-    topexp::map_shapes_of_type(face.as_ref(), ShapeEnum::Edge, &mut edges).map_err(|cause| {
-        Phase::Profile.native(Entity::Body, "map region boundary edges".into(), cause)
-    })?;
-    for index in 1..=edges.extent() {
-        let Ok(shape) = edges.find_key(index) else {
-            continue;
-        };
-        let Ok(native_edge) = edge(shape) else {
-            continue;
-        };
-        let Ok(curve) = BRepAdaptorCurve::with_edge(&native_edge) else {
-            continue;
-        };
-        let (Ok(first), Ok(last)) = (curve.first_parameter(), curve.last_parameter()) else {
-            continue;
-        };
-        let span = last - first;
-        if !span.is_finite() || span.abs() <= crate::tolerances::SINGULARITY_TOL {
-            continue;
-        }
-        let mid_u = 0.5 * (first + last);
-        let du = (span * 1e-4).clamp(crate::tolerances::CONFUSION_TOL, 1e-2);
-        let (Ok(mid), Ok(a), Ok(b)) = (
-            curve.value(mid_u),
-            curve.value((mid_u - du).max(first)),
-            curve.value((mid_u + du).min(last)),
-        ) else {
-            continue;
-        };
-        let tan = [b.x() - a.x(), b.y() - a.y(), b.z() - a.z()];
-        let perp = [
-            normal[1] * tan[2] - normal[2] * tan[1],
-            normal[2] * tan[0] - normal[0] * tan[2],
-            normal[0] * tan[1] - normal[1] * tan[0],
-        ];
-        let len = (perp[0] * perp[0] + perp[1] * perp[1] + perp[2] * perp[2]).sqrt();
-        if !len.is_finite() || len <= crate::tolerances::SINGULARITY_TOL {
-            continue;
-        }
-        let unit = [perp[0] / len, perp[1] / len, perp[2] / len];
-        for step in [
-            1e-2,
-            1e-3,
-            1e-4,
-            crate::tolerances::COARSE_SOLVER_TOL,
-            crate::tolerances::GEOMETRIC_COINCIDENCE_TOL,
-        ] {
-            for sign in [1., -1.] {
-                let candidate = Point3::new(
-                    mid.x() + sign * step * unit[0],
-                    mid.y() + sign * step * unit[1],
-                    mid.z() + sign * step * unit[2],
-                );
-                if point_strictly_inside_face(face, &candidate, tolerance)? {
-                    return Ok(Some(candidate));
-                }
-            }
-        }
-    }
-    Ok(None)
-}
-
-fn point_strictly_inside_face(
-    face: &Face,
-    point: &Point3,
-    tolerance: f64,
-) -> Result<bool, EvaluationFailure> {
-    let classifier =
-        BRepClassFaceClassifier::with_face_point3d(face, point, tolerance, false, tolerance)
-            .map_err(|cause| {
-                Phase::Profile.native(Entity::Body, "classify interior point".into(), cause)
-            })?;
     Ok(classifier.state() == State::In)
 }
 

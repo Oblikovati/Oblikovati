@@ -2,12 +2,14 @@
 mod boundary;
 mod bounding_curves;
 pub(crate) mod intersecting;
+mod intersecting_arrange;
 mod intersecting_cells;
 mod open_chains;
 mod prefetch;
 pub(crate) mod profile_decline;
 mod profile_offset;
 mod profile_pick;
+mod profile_pick_interior;
 mod region_cache;
 mod region_outline;
 mod region_point;
@@ -19,6 +21,7 @@ pub(crate) mod thin_profile;
 mod thin_profile_emit;
 mod thin_profile_geom;
 mod thin_profile_intersect;
+mod thin_profile_offset;
 mod thin_profile_spline;
 pub use open_chains::discover_open_sketch_chains;
 #[cfg(test)]
@@ -98,25 +101,33 @@ pub(crate) fn evaluate_resolved_prism(
     resolved: crate::feature::sketch_prism::ResolvedSketchPrism<'_>,
 ) -> Result<PrismProbeSnapshot, EvaluationFailure> {
     let sketch_id = resolved.sketch.sketch.id();
-    if !resolved.additional_outputs.is_empty() {
-        return Err(Phase::Input
-            .refused(
-                Kind::InvalidInput,
-                Entity::Body,
-                "single-body extrusion: expected one output".into(),
-            )
-            .with_sketch_identity(sketch_id));
-    }
+    require_single_output(resolved.additional_outputs.is_empty(), sketch_id)?;
     let native = selected_definition(
         resolved.sketch.sketch.geometry(),
         resolved.selection,
         resolved.displacement,
     )
-    .map_err(|error| error.for_sketch(sketch_id, format!("document sketch {:?}", sketch_id)))?;
+    .map_err(|error| error.for_sketch(sketch_id, format!("document sketch {sketch_id:?}")))?;
     crate::kernel::prism::build_prism(&native, resolved.sweep_start, resolved.taper_radians)
         .map_err(|error| {
-            error.for_sketch(sketch_id, format!("document sketch {:?} prism", sketch_id))
+            error.for_sketch(sketch_id, format!("document sketch {sketch_id:?} prism"))
         })
+}
+
+fn require_single_output(
+    is_single: bool,
+    sketch_id: DocumentSketchId,
+) -> Result<(), EvaluationFailure> {
+    if is_single {
+        return Ok(());
+    }
+    Err(Phase::Input
+        .refused(
+            Kind::InvalidInput,
+            Entity::Body,
+            "single-body extrusion: expected one output".into(),
+        )
+        .with_sketch_identity(sketch_id))
 }
 
 fn selected_definition(

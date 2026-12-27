@@ -55,9 +55,7 @@ pub(super) fn reverse_spline(
     knots: Vec<f64>,
 ) -> Seg2D {
     poles.reverse();
-    if let Some(ws) = weights.as_mut() {
-        ws.reverse();
-    }
+    weights.iter_mut().for_each(|ws| ws.reverse());
     Seg2D::Spline {
         start: end,
         end: start,
@@ -169,24 +167,28 @@ fn build_geom2d_bspline(
     let deg = i32::try_from(degree).map_err(|_| format!("spline degree {degree}: out of range"))?;
     let mut pts: Vec<Point2> = poles.iter().map(|p| Point2::new(p[0], p[1])).collect();
     let (mut uk, mut mults) = compress_knots(knots)?;
-    let (pa, ka, ma) = (
-        Array1::from_slice(&mut pts),
-        Array1::from_slice(&mut uk),
-        Array1::from_slice(&mut mults),
-    );
-    let curve = match weights {
-        Some(ws) => Geom2dBSplineCurve::with_weights(
-            &pa,
-            &Array1::from_slice(&mut ws.to_vec()),
-            &ka,
-            &ma,
-            deg,
-            false,
-        ),
-        None => Geom2dBSplineCurve::new(&pa, &ka, &ma, deg, false),
-    }
-    .map_err(err_str)?;
+    let pa = Array1::from_slice(&mut pts);
+    let ka = Array1::from_slice(&mut uk);
+    let ma = Array1::from_slice(&mut mults);
+    let curve = bspline_from_arrays(&pa, weights, &ka, &ma, deg)?;
     Ok(Handle::new(curve))
+}
+
+fn bspline_from_arrays(
+    pa: &Array1<Point2>,
+    weights: Option<&[f64]>,
+    ka: &Array1<f64>,
+    ma: &Array1<i32>,
+    deg: i32,
+) -> Result<Geom2dBSplineCurve, String> {
+    match weights {
+        Some(ws) => {
+            let mut ws = ws.to_vec();
+            Geom2dBSplineCurve::with_weights(pa, &Array1::from_slice(&mut ws), ka, ma, deg, false)
+        }
+        None => Geom2dBSplineCurve::new(pa, ka, ma, deg, false),
+    }
+    .map_err(err_str)
 }
 
 fn compress_knots(knots: &[f64]) -> Result<(Vec<f64>, Vec<i32>), String> {

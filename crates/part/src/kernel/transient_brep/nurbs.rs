@@ -85,6 +85,15 @@ fn validate_knot_counts(
     if periodic {
         return validate_periodic_knots(mults, pole_count, label);
     }
+    validate_non_periodic_knots(knot_len, degree, pole_count, label)
+}
+
+fn validate_non_periodic_knots(
+    knot_len: usize,
+    degree: usize,
+    pole_count: usize,
+    label: &str,
+) -> Result<(), String> {
     if pole_count < degree + 1 {
         let min = degree + 1;
         return Err(format!(
@@ -188,6 +197,18 @@ fn compress_surface_knots(def: &BsplineSurfaceModel, label: &str) -> Result<Surf
 }
 
 fn validate_surface_poles(def: &BsplineSurfaceModel, label: &str) -> Result<usize, String> {
+    let expected = validate_surface_pole_counts(def, label)?;
+    let all_finite = def
+        .poles
+        .iter()
+        .all(|p| p.x.is_finite() && p.y.is_finite() && p.z.is_finite());
+    if !all_finite {
+        return Err(format!("{label}: all poles must have finite coordinates"));
+    }
+    Ok(expected)
+}
+
+fn validate_surface_pole_counts(def: &BsplineSurfaceModel, label: &str) -> Result<usize, String> {
     if def.poles_u < 2 || def.poles_v < 2 {
         return Err(format!(
             "{label}: polesU ({}) and polesV ({}) must be >= 2",
@@ -200,13 +221,6 @@ fn validate_surface_poles(def: &BsplineSurfaceModel, label: &str) -> Result<usiz
         return Err(format!(
             "{label}: expected {expected} poles (polesU * polesV), got {got}"
         ));
-    }
-    if def
-        .poles
-        .iter()
-        .any(|p| !p.x.is_finite() || !p.y.is_finite() || !p.z.is_finite())
-    {
-        return Err(format!("{label}: all poles must have finite coordinates"));
     }
     Ok(expected)
 }
@@ -279,25 +293,16 @@ fn build_native_bspline_surface(
 ) -> Result<GeomBSplineSurface, String> {
     let (uk_a, um_a) = (Array1::from_shared(uk, 1), Array1::from_shared(um, 1));
     let (vk_a, vm_a) = (Array1::from_shared(vk, 1), Array1::from_shared(vm, 1));
-    let (deg, per) = (
-        (def.degree_u, def.degree_v),
-        (def.periodic_u, def.periodic_v),
-    );
-    let result = match &def.weights {
+    let deg = (def.degree_u, def.degree_v);
+    let per = (def.periodic_u, def.periodic_v);
+    let res = match &def.weights {
         None => GeomBSplineSurface::new(poles, (&uk_a, &um_a), (&vk_a, &vm_a), deg, per),
         Some(w) => {
-            let weights = build_weight_grid(def, w)?;
-            GeomBSplineSurface::with_weights(
-                poles,
-                &weights,
-                (&uk_a, &um_a),
-                (&vk_a, &vm_a),
-                deg,
-                per,
-            )
+            let wts = build_weight_grid(def, w)?;
+            GeomBSplineSurface::with_weights(poles, &wts, (&uk_a, &um_a), (&vk_a, &vm_a), deg, per)
         }
     };
-    result.map_err(|cause| format!("bspline surface construction: {cause}"))
+    res.map_err(|cause| format!("bspline surface construction: {cause}"))
 }
 
 /// Construct a Martensite `GeomBSplineCurve` handle from an explicit 3D NURBS recipe.
@@ -327,23 +332,15 @@ fn make_bspline_curve_3d(
     mults: &[i32],
     def: &BsplineCurveModel,
 ) -> Result<GeomBSplineCurve, String> {
-    let (p, k, m) = (
-        Array1::from_shared(pts, 1),
-        Array1::from_shared(knots, 1),
-        Array1::from_shared(mults, 1),
-    );
-    match &def.weights {
-        None => GeomBSplineCurve::new(&p, &k, &m, def.degree, def.periodic),
-        Some(w) => GeomBSplineCurve::with_weights(
-            &p,
-            &Array1::from_shared(w, 1),
-            &k,
-            &m,
-            def.degree,
-            def.periodic,
-        ),
-    }
-    .map_err(|cause| format!("bspline curve construction: {cause}"))
+    let p = Array1::from_shared(pts, 1);
+    let k = Array1::from_shared(knots, 1);
+    let m = Array1::from_shared(mults, 1);
+    let (deg, per) = (def.degree, def.periodic);
+    let res = match &def.weights {
+        None => GeomBSplineCurve::new(&p, &k, &m, deg, per),
+        Some(w) => GeomBSplineCurve::with_weights(&p, &Array1::from_shared(w, 1), &k, &m, deg, per),
+    };
+    res.map_err(|cause| format!("bspline curve construction: {cause}"))
 }
 
 /// Construct a Martensite `Geom2dBSplineCurve` handle from an explicit 2D UV pcurve recipe.
@@ -369,23 +366,17 @@ fn make_bspline_curve_2d(
     mults: &[i32],
     def: &BsplineCurve2dModel,
 ) -> Result<Geom2dBSplineCurve, String> {
-    let (p, k, m) = (
-        Array1::from_shared(pts, 1),
-        Array1::from_shared(knots, 1),
-        Array1::from_shared(mults, 1),
-    );
-    match &def.weights {
-        None => Geom2dBSplineCurve::new(&p, &k, &m, def.degree, def.periodic),
-        Some(w) => Geom2dBSplineCurve::with_weights(
-            &p,
-            &Array1::from_shared(w, 1),
-            &k,
-            &m,
-            def.degree,
-            def.periodic,
-        ),
-    }
-    .map_err(|cause| format!("bspline pcurve construction: {cause}"))
+    let p = Array1::from_shared(pts, 1);
+    let k = Array1::from_shared(knots, 1);
+    let m = Array1::from_shared(mults, 1);
+    let (deg, per) = (def.degree, def.periodic);
+    let res = match &def.weights {
+        None => Geom2dBSplineCurve::new(&p, &k, &m, deg, per),
+        Some(w) => {
+            Geom2dBSplineCurve::with_weights(&p, &Array1::from_shared(w, 1), &k, &m, deg, per)
+        }
+    };
+    res.map_err(|cause| format!("bspline pcurve construction: {cause}"))
 }
 
 /// Wrap a 3D NURBS curve into a topological `Edge` and certify it.

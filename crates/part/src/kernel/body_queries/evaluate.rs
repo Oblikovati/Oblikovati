@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Batched face evaluation, convexity edges, and transient-key binding (#4217).
-use super::{collect_unique_shapes, hex_key, require_finite_point};
+use super::evaluate_helpers::{
+    clamped_surface_bounds, eval_d1, eval_face_mode, oriented_unit_normal, project_point_on_surface,
+};
+use super::{collect_unique_shapes, hex_key};
 use crate::kernel::NamedSolid;
 use crate::{
     history::DocumentEditHistory,
@@ -15,14 +18,10 @@ use martensite_tkg3d::{
     adaptor3d::{Adaptor3dCurve, Adaptor3dSurface},
     top_abs::{Orientation, ShapeEnum},
 };
-use martensite_tkmath::gp::Point3;
 use oblikovati_api::wire::{
-    BindTransientKeyResult, ConvexityEdgesResult, FACE_EVAL_CLOSEST_POINT,
-    FACE_EVAL_NORMAL_AT_PARAM, FACE_EVAL_POINT_AT_PARAM, FACE_EVAL_TANGENTS, FaceEvaluateResult,
+    BindTransientKeyResult, ConvexityEdgesResult, FACE_EVAL_POINT_AT_PARAM, FaceEvaluateResult,
     TopologyRef,
 };
-
-const DOMAIN_CLAMP: f64 = 1e6;
 
 /// Disjoint 1-based transient key offsets for a body's entities.
 pub(crate) struct TransientKeyOffsets {
@@ -39,12 +38,10 @@ pub(crate) fn transient_key_offsets(
 ) -> Result<TransientKeyOffsets, String> {
     let faces = solid.face_keys_in_body_order(history, document)?.len() as u64;
     let keys = solid.subentity_reference_keys(history, document)?;
-    let kinds = |k| {
-        keys.iter()
-            .filter(|b| ReferenceEnvelope::decode(b).is_ok_and(|e| e.kind == k))
-            .count() as u64
-    };
-    let (edges, vertices) = (kinds(2), kinds(3));
+    let (edges, vertices) = (
+        count_subentity_kind(&keys, 2),
+        count_subentity_kind(&keys, 3),
+    );
     let shape = solid.native_shape(history, document)?;
     let shells = collect_unique_shapes(shape, ShapeEnum::Shell, ShapeEnum::Shape)?.len() as u64;
     Ok(TransientKeyOffsets {
@@ -53,6 +50,12 @@ pub(crate) fn transient_key_offsets(
         shell_base: faces + edges + vertices,
         wire_base: faces + edges + vertices + shells,
     })
+}
+
+fn count_subentity_kind(keys: &[Vec<u8>], kind: u32) -> u64 {
+    keys.iter()
+        .filter(|b| ReferenceEnvelope::decode(b).is_ok_and(|e| e.kind == kind))
+        .count() as u64
 }
 
 impl NamedSolid {
@@ -83,86 +86,15 @@ impl NamedSolid {
         inputs: &[f64],
     ) -> Result<FaceEvaluateResult, String> {
         let face_shape = self.resolve_face_by_wire_key(history, document, face_key)?;
-        let face = topods::face(&face_shape).map_err(|cause| cause.to_string())?;
-        let surf = BRepAdaptorSurface::with_face(&face, true).map_err(|cause| cause.to_string())?;
-        let reversed = face_shape.orientation() == Orientation::Reversed;
-        let u_min = clamp_domain(
-            surf.first_u_parameter()
-                .map_err(|cause| cause.to_string())?,
-        );
-        let u_max = clamp_domain(surf.last_u_parameter().map_err(|cause| cause.to_string())?);
-        let v_min = clamp_domain(
-            surf.first_v_parameter()
-                .map_err(|cause| cause.to_string())?,
-        );
-        let v_max = clamp_domain(surf.last_v_parameter().map_err(|cause| cause.to_string())?);
-
-        let mut points = Vec::new();
-        let mut normals = Vec::new();
-        let mut u_tangents = Vec::new();
-        let mut v_tangents = Vec::new();
-        let mut uvs = Vec::new();
-
-        let effective_mode = if mode.trim().is_empty() {
+        let (surf, reversed, bounds) = face_surface_and_bounds(&face_shape)?;
+        let effective = if mode.trim().is_empty() {
             FACE_EVAL_POINT_AT_PARAM
         } else {
             mode
         };
-        let midpoint = [0.5 * (u_min + u_max), 0.5 * (v_min + v_max)];
-        let param_inputs: &[f64] = if inputs.is_empty() { &midpoint } else { inputs };
-
-        match effective_mode {
-            FACE_EVAL_POINT_AT_PARAM => {
-                for pair in param_inputs.as_chunks::<2>().0 {
-                    let pt = surf
-                        .value(pair[0], pair[1])
-                        .map_err(|cause| format!("faceEvaluate pointAtParam: {cause}"))?;
-                    points.extend_from_slice(&[pt.x(), pt.y(), pt.z()]);
-                }
-            }
-            FACE_EVAL_NORMAL_AT_PARAM => {
-                for pair in param_inputs.as_chunks::<2>().0 {
-                    let (pt, du, dv) = eval_d1(&surf, pair[0], pair[1])?;
-                    let n = oriented_unit_normal(du, dv, reversed);
-                    points.extend_from_slice(&pt);
-                    normals.extend_from_slice(&n);
-                }
-            }
-            FACE_EVAL_TANGENTS => {
-                for pair in param_inputs.as_chunks::<2>().0 {
-                    let (pt, du, dv) = eval_d1(&surf, pair[0], pair[1])?;
-                    points.extend_from_slice(&pt);
-                    u_tangents.extend_from_slice(&du);
-                    v_tangents.extend_from_slice(&dv);
-                }
-            }
-            FACE_EVAL_CLOSEST_POINT => {
-                for &target in inputs.as_chunks::<3>().0 {
-                    require_finite_point(target, "input point")?;
-                    let (u, v, pt) =
-                        project_point_on_surface(&surf, target, [u_min, u_max, v_min, v_max])?;
-                    points.extend_from_slice(&pt);
-                    uvs.extend_from_slice(&[u, v]);
-                }
-            }
-            other => {
-                return Err(format!(
-                    "unknown face-evaluate mode {other:?} (want {FACE_EVAL_POINT_AT_PARAM:?}, \
-                     {FACE_EVAL_NORMAL_AT_PARAM:?}, {FACE_EVAL_TANGENTS:?} or {FACE_EVAL_CLOSEST_POINT:?})"
-                ));
-            }
-        }
-
-        Ok(FaceEvaluateResult {
-            points: (!points.is_empty()).then_some(points),
-            normals: (!normals.is_empty()).then_some(normals),
-            u_tangents: (!u_tangents.is_empty()).then_some(u_tangents),
-            v_tangents: (!v_tangents.is_empty()).then_some(v_tangents),
-            u_vs: (!uvs.is_empty()).then_some(uvs),
-            curvature: None,
-            second_derivatives: None,
-            param_range: Some(vec![u_min, v_min, u_max, v_max]),
-        })
+        let midpoint = [0.5 * (bounds[0] + bounds[1]), 0.5 * (bounds[2] + bounds[3])];
+        let param_inputs = if inputs.is_empty() { &midpoint } else { inputs };
+        eval_face_mode(&surf, reversed, effective, param_inputs, inputs, bounds)
     }
 
     /// Classify edges of this body into convex, concave, or tangentially connected sets.
@@ -172,57 +104,50 @@ impl NamedSolid {
         document: DocumentGuid,
         collection: &str,
     ) -> Result<ConvexityEdgesResult, String> {
-        let wanted = match collection {
-            "allConvex" => EdgeConvexityKind::Convex,
-            "allConcave" => EdgeConvexityKind::Concave,
-            "tangentiallyConnected" => EdgeConvexityKind::Tangent,
-            other => {
-                return Err(format!(
-                    "unknown edge collection {other:?} (want allConvex, allConcave or tangentiallyConnected)"
-                ));
-            }
+        let wanted = parse_convexity_collection(collection)?;
+        let (faces, edge_sets) = collect_face_edge_sets(self.native_shape(history, document)?)?;
+        let ctx = ConvexityCtx {
+            history,
+            document,
+            wanted,
+            faces: &faces,
+            edge_sets: &edge_sets,
         };
-        let shape = self.native_shape(history, document)?;
-        let faces = collect_unique_shapes(shape, ShapeEnum::Face, ShapeEnum::Shape)?;
-        let face_edge_sets: Vec<Vec<Shape>> = faces
-            .iter()
-            .map(|f| collect_unique_shapes(f, ShapeEnum::Edge, ShapeEnum::Shape))
-            .collect::<Result<_, _>>()?;
-
-        let mut matched = Vec::new();
-        for key in self.subentity_reference_keys(history, document)? {
-            let env = ReferenceEnvelope::decode(&key).map_err(|cause| cause.to_string())?;
-            if env.kind != 2 {
-                continue;
-            }
-            let edge_shape = self.native_edge(history, document, &key)?;
-            let mut adjacent = Vec::new();
-            for (fi, f_edges) in face_edge_sets.iter().enumerate() {
-                if f_edges.iter().any(|e| e.is_same(edge_shape)) {
-                    adjacent.push(&faces[fi]);
-                    if adjacent.len() == 2 {
-                        break;
-                    }
-                }
-            }
-            if adjacent.len() != 2 {
-                continue;
-            }
-            let Some((mid, kind)) = classify_edge_convexity(edge_shape, adjacent[0], adjacent[1])?
-            else {
-                continue;
-            };
-            if kind == wanted {
-                matched.push(TopologyRef {
-                    key: hex_key(&key),
-                    point: Some(mid.to_vec()),
-                    kind: String::new(),
-                });
-            }
-        }
+        let matched = self.collect_matching_convexity_edges(&ctx)?;
         Ok(ConvexityEdgesResult {
             edges: (!matched.is_empty()).then_some(matched),
         })
+    }
+
+    fn collect_matching_convexity_edges(
+        &self,
+        ctx: &ConvexityCtx<'_>,
+    ) -> Result<Vec<TopologyRef>, String> {
+        let mut matched = Vec::new();
+        for key in self.subentity_reference_keys(ctx.history, ctx.document)? {
+            if let Some(item) = self.match_convexity_edge(ctx, &key)? {
+                matched.push(item);
+            }
+        }
+        Ok(matched)
+    }
+
+    fn match_convexity_edge(
+        &self,
+        ctx: &ConvexityCtx<'_>,
+        key: &[u8],
+    ) -> Result<Option<TopologyRef>, String> {
+        if !is_edge_subentity_key(key)? {
+            return Ok(None);
+        }
+        let edge = self.native_edge(ctx.history, ctx.document, key)?;
+        let Some((f1, f2)) = two_adjacent_faces(edge, ctx.faces, ctx.edge_sets) else {
+            return Ok(None);
+        };
+        let Some((mid, kind)) = classify_edge_convexity(edge, f1, f2)? else {
+            return Ok(None);
+        };
+        Ok((kind == ctx.wanted).then(|| topology_ref(key, mid)))
     }
 
     /// Resolve a 1-based transient key back to its entity kind and persistent reference key.
@@ -233,76 +158,113 @@ impl NamedSolid {
         transient_key: u64,
     ) -> Result<BindTransientKeyResult, String> {
         if transient_key == 0 {
-            return Ok(BindTransientKeyResult {
-                found: false,
-                kind: String::new(),
-                key: String::new(),
-            });
+            return Ok(not_found_transient_key());
         }
         let face_keys = self.face_keys_in_body_order(history, document)?;
+        if let Some(key) = face_keys.get(transient_key.wrapping_sub(1) as usize) {
+            return Ok(found_transient_key("face", hex_key(key)));
+        }
         let f_len = face_keys.len() as u64;
-        if transient_key <= f_len {
-            return Ok(BindTransientKeyResult {
-                found: true,
-                kind: "face".into(),
-                key: hex_key(&face_keys[(transient_key - 1) as usize]),
-            });
+        let (sub_hit, v_end) = self.bind_subentity_key(history, document, transient_key, f_len)?;
+        match sub_hit {
+            Some(hit) => Ok(hit),
+            None => self.bind_shell_or_wire_key(history, document, transient_key, v_end),
         }
-        let mut edge_keys = Vec::new();
-        let mut vertex_keys = Vec::new();
-        for key in self.subentity_reference_keys(history, document)? {
-            if let Ok(env) = ReferenceEnvelope::decode(&key) {
-                if env.kind == 2 {
-                    edge_keys.push(key);
-                } else if env.kind == 3 {
-                    vertex_keys.push(key);
-                }
-            }
+    }
+
+    fn bind_subentity_key(
+        &self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        tk: u64,
+        f_len: u64,
+    ) -> Result<(Option<BindTransientKeyResult>, u64), String> {
+        let (edges, verts) =
+            partition_subentity_keys(self.subentity_reference_keys(history, document)?);
+        let e_end = f_len + edges.len() as u64;
+        if let Some(hit) = bind_key_slice("edge", &edges, tk, f_len) {
+            return Ok((Some(hit), e_end));
         }
-        let e_end = f_len + edge_keys.len() as u64;
-        if transient_key <= e_end {
-            return Ok(BindTransientKeyResult {
-                found: true,
-                kind: "edge".into(),
-                key: hex_key(&edge_keys[(transient_key - f_len - 1) as usize]),
-            });
-        }
-        let v_end = e_end + vertex_keys.len() as u64;
-        if transient_key <= v_end {
-            return Ok(BindTransientKeyResult {
-                found: true,
-                kind: "vertex".into(),
-                key: hex_key(&vertex_keys[(transient_key - e_end - 1) as usize]),
-            });
-        }
+        let v_end = e_end + verts.len() as u64;
+        Ok((bind_key_slice("vertex", &verts, tk, e_end), v_end))
+    }
+
+    fn bind_shell_or_wire_key(
+        &self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        tk: u64,
+        v_end: u64,
+    ) -> Result<BindTransientKeyResult, String> {
         let shape = self.native_shape(history, document)?;
         let body_key = hex_key(self.body_reference_key(history, document)?);
-        let shells = collect_unique_shapes(shape, ShapeEnum::Shell, ShapeEnum::Shape)?;
-        let s_end = v_end + shells.len() as u64;
-        if transient_key <= s_end {
-            let idx = (transient_key - v_end - 1) as usize;
-            return Ok(BindTransientKeyResult {
-                found: true,
-                kind: "shell".into(),
-                key: format!("{body_key}:shell:{idx}"),
-            });
+        let s_count =
+            collect_unique_shapes(shape, ShapeEnum::Shell, ShapeEnum::Shape)?.len() as u64;
+        if let Some(hit) = bind_indexed_entity(&body_key, "shell", tk, v_end, s_count) {
+            return Ok(hit);
         }
-        let wires = collect_unique_shapes(shape, ShapeEnum::Wire, ShapeEnum::Face)?;
-        let w_end = s_end + wires.len() as u64;
-        if transient_key <= w_end {
-            let idx = (transient_key - s_end - 1) as usize;
-            return Ok(BindTransientKeyResult {
-                found: true,
-                kind: "wire".into(),
-                key: format!("{body_key}:wire:{idx}"),
-            });
-        }
-        Ok(BindTransientKeyResult {
-            found: false,
-            kind: String::new(),
-            key: String::new(),
-        })
+        let w_count = collect_unique_shapes(shape, ShapeEnum::Wire, ShapeEnum::Face)?.len() as u64;
+        Ok(
+            bind_indexed_entity(&body_key, "wire", tk, v_end + s_count, w_count)
+                .unwrap_or_else(not_found_transient_key),
+        )
     }
+}
+
+struct ConvexityCtx<'a> {
+    history: &'a DocumentEditHistory,
+    document: DocumentGuid,
+    wanted: EdgeConvexityKind,
+    faces: &'a [Shape],
+    edge_sets: &'a [Vec<Shape>],
+}
+
+fn face_surface_and_bounds(
+    face_shape: &Shape,
+) -> Result<(BRepAdaptorSurface, bool, [f64; 4]), String> {
+    let face = topods::face(face_shape).map_err(|c| c.to_string())?;
+    let surf = BRepAdaptorSurface::with_face(&face, true).map_err(|c| c.to_string())?;
+    let reversed = face_shape.orientation() == Orientation::Reversed;
+    let bounds = clamped_surface_bounds(&surf)?;
+    Ok((surf, reversed, bounds))
+}
+
+fn is_edge_subentity_key(key: &[u8]) -> Result<bool, String> {
+    Ok(ReferenceEnvelope::decode(key)
+        .map_err(|c| c.to_string())?
+        .kind
+        == 2)
+}
+
+fn topology_ref(key: &[u8], mid: [f64; 3]) -> TopologyRef {
+    TopologyRef {
+        key: hex_key(key),
+        point: Some(mid.to_vec()),
+        kind: String::new(),
+    }
+}
+
+fn bind_key_slice(
+    kind: &str,
+    keys: &[Vec<u8>],
+    tk: u64,
+    base: u64,
+) -> Option<BindTransientKeyResult> {
+    (tk <= base + keys.len() as u64)
+        .then(|| found_transient_key(kind, hex_key(&keys[(tk - base - 1) as usize])))
+}
+
+fn bind_indexed_entity(
+    body_key: &str,
+    kind: &str,
+    tk: u64,
+    base: u64,
+    count: u64,
+) -> Option<BindTransientKeyResult> {
+    (tk <= base + count).then(|| {
+        let idx = (tk - base - 1) as usize;
+        found_transient_key(kind, format!("{body_key}:{kind}:{idx}"))
+    })
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -310,6 +272,69 @@ enum EdgeConvexityKind {
     Convex,
     Concave,
     Tangent,
+}
+
+fn parse_convexity_collection(collection: &str) -> Result<EdgeConvexityKind, String> {
+    match collection {
+        "allConvex" => Ok(EdgeConvexityKind::Convex),
+        "allConcave" => Ok(EdgeConvexityKind::Concave),
+        "tangentiallyConnected" => Ok(EdgeConvexityKind::Tangent),
+        other => Err(format!(
+            "unknown edge collection {other:?} (want allConvex, allConcave or tangentiallyConnected)"
+        )),
+    }
+}
+
+fn collect_face_edge_sets(shape: &Shape) -> Result<(Vec<Shape>, Vec<Vec<Shape>>), String> {
+    let faces = collect_unique_shapes(shape, ShapeEnum::Face, ShapeEnum::Shape)?;
+    let face_edge_sets = faces
+        .iter()
+        .map(|f| collect_unique_shapes(f, ShapeEnum::Edge, ShapeEnum::Shape))
+        .collect::<Result<_, _>>()?;
+    Ok((faces, face_edge_sets))
+}
+
+fn two_adjacent_faces<'a>(
+    edge_shape: &Shape,
+    faces: &'a [Shape],
+    face_edge_sets: &[Vec<Shape>],
+) -> Option<(&'a Shape, &'a Shape)> {
+    let mut iter = face_edge_sets
+        .iter()
+        .enumerate()
+        .filter(|(_, edges)| edges.iter().any(|e| e.is_same(edge_shape)))
+        .map(|(fi, _)| &faces[fi]);
+    Some((iter.next()?, iter.next()?))
+}
+
+fn partition_subentity_keys(keys: Vec<Vec<u8>>) -> (Vec<Vec<u8>>, Vec<Vec<u8>>) {
+    let (mut edges, mut vertices) = (Vec::new(), Vec::new());
+    for key in keys {
+        if let Ok(env) = ReferenceEnvelope::decode(&key) {
+            if env.kind == 2 {
+                edges.push(key);
+            } else if env.kind == 3 {
+                vertices.push(key);
+            }
+        }
+    }
+    (edges, vertices)
+}
+
+fn found_transient_key(kind: &str, key: String) -> BindTransientKeyResult {
+    BindTransientKeyResult {
+        found: true,
+        kind: kind.into(),
+        key,
+    }
+}
+
+fn not_found_transient_key() -> BindTransientKeyResult {
+    BindTransientKeyResult {
+        found: false,
+        kind: String::new(),
+        key: String::new(),
+    }
 }
 
 fn classify_edge_convexity(
@@ -326,15 +351,18 @@ fn classify_edge_convexity(
         return Ok(Some((mid, EdgeConvexityKind::Tangent)));
     }
     let side = (c2[0] - mid[0]) * n1[0] + (c2[1] - mid[1]) * n1[1] + (c2[2] - mid[2]) * n1[2];
+    Ok(Some((mid, convexity_from_side(side))))
+}
+
+fn convexity_from_side(side: f64) -> EdgeConvexityKind {
     let tol = crate::tolerances::CONFUSION_TOL;
-    let kind = if side < -tol {
+    if side < -tol {
         EdgeConvexityKind::Convex
     } else if side > tol {
         EdgeConvexityKind::Concave
     } else {
         EdgeConvexityKind::Tangent
-    };
-    Ok(Some((mid, kind)))
+    }
 }
 
 fn edge_midpoint(edge_shape: &Shape) -> Result<Option<[f64; 3]>, String> {
@@ -355,116 +383,12 @@ fn face_normal_and_centroid_near(
 ) -> Result<([f64; 3], [f64; 3]), String> {
     let face = topods::face(face_shape).map_err(|c| c.to_string())?;
     let surf = BRepAdaptorSurface::with_face(&face, true).map_err(|c| c.to_string())?;
-    let u0 = clamp_domain(surf.first_u_parameter().map_err(|c| c.to_string())?);
-    let u1 = clamp_domain(surf.last_u_parameter().map_err(|c| c.to_string())?);
-    let v0 = clamp_domain(surf.first_v_parameter().map_err(|c| c.to_string())?);
-    let v1 = clamp_domain(surf.last_v_parameter().map_err(|c| c.to_string())?);
-    let (u, v, _) = project_point_on_surface(&surf, ref_pt, [u0, u1, v0, v1])?;
+    let bounds = clamped_surface_bounds(&surf)?;
+    let (u, v, _) = project_point_on_surface(&surf, ref_pt, bounds)?;
     let (_, du, dv) = eval_d1(&surf, u, v)?;
     let n = oriented_unit_normal(du, dv, face_shape.orientation() == Orientation::Reversed);
     let c_pt = surf
-        .value(0.5 * (u0 + u1), 0.5 * (v0 + v1))
+        .value(0.5 * (bounds[0] + bounds[1]), 0.5 * (bounds[2] + bounds[3]))
         .map_err(|c| c.to_string())?;
     Ok((n, [c_pt.x(), c_pt.y(), c_pt.z()]))
 }
-
-type SurfaceD1 = ([f64; 3], [f64; 3], [f64; 3]);
-
-fn eval_d1(surf: &BRepAdaptorSurface, u: f64, v: f64) -> Result<SurfaceD1, String> {
-    let d1 = surf
-        .d1(u, v)
-        .map_err(|cause| format!("surface d1({u}, {v}): {cause}"))?;
-    Ok((
-        [d1.point.x(), d1.point.y(), d1.point.z()],
-        [d1.d1u.x(), d1.d1u.y(), d1.d1u.z()],
-        [d1.d1v.x(), d1.d1v.y(), d1.d1v.z()],
-    ))
-}
-
-fn oriented_unit_normal(du: [f64; 3], dv: [f64; 3], reversed: bool) -> [f64; 3] {
-    let nx = du[1] * dv[2] - du[2] * dv[1];
-    let ny = du[2] * dv[0] - du[0] * dv[2];
-    let nz = du[0] * dv[1] - du[1] * dv[0];
-    let len = (nx * nx + ny * ny + nz * nz).sqrt();
-    if !len.is_finite() || len <= crate::tolerances::SINGULARITY_TOL {
-        return [0.0, 0.0, if reversed { -1.0 } else { 1.0 }];
-    }
-    let sign = if reversed { -1.0 } else { 1.0 };
-    [sign * nx / len, sign * ny / len, sign * nz / len]
-}
-
-fn project_point_on_surface(
-    surf: &BRepAdaptorSurface,
-    target: [f64; 3],
-    bounds: [f64; 4],
-) -> Result<(f64, f64, [f64; 3]), String> {
-    let [u0, u1, v0, v1] = bounds;
-    let mut best_u = 0.5 * (u0 + u1);
-    let mut best_v = 0.5 * (v0 + v1);
-    let mut best_d2 = f64::INFINITY;
-    let steps = 8_usize;
-    for iu in 0..=steps {
-        let u = u0 + (u1 - u0) * (iu as f64 / steps as f64);
-        for iv in 0..=steps {
-            let v = v0 + (v1 - v0) * (iv as f64 / steps as f64);
-            if let Ok(p) = surf.value(u, v) {
-                let d2 = dist2([p.x(), p.y(), p.z()], target);
-                if d2 < best_d2 {
-                    best_d2 = d2;
-                    best_u = u;
-                    best_v = v;
-                }
-            }
-        }
-    }
-    let (mut u, mut v) = (best_u, best_v);
-    for _ in 0..16 {
-        let Ok((p, du, dv)) = eval_d1(surf, u, v) else {
-            break;
-        };
-        let r = [p[0] - target[0], p[1] - target[1], p[2] - target[2]];
-        let a00 = dot3(du, du);
-        let a01 = dot3(du, dv);
-        let a11 = dot3(dv, dv);
-        let b0 = -dot3(r, du);
-        let b1 = -dot3(r, dv);
-        let det = a00 * a11 - a01 * a01;
-        if det.abs() <= crate::tolerances::SQUARED_SOLVER_TOL {
-            break;
-        }
-        let step_u = (a11 * b0 - a01 * b1) / det;
-        let step_v = (a00 * b1 - a01 * b0) / det;
-        let nu = (u + step_u).clamp(u0, u1);
-        let nv = (v + step_v).clamp(v0, v1);
-        if (nu - u).abs() + (nv - v).abs() < crate::tolerances::STRICT_GEOMETRIC_TOL {
-            u = nu;
-            v = nv;
-            break;
-        }
-        u = nu;
-        v = nv;
-    }
-    let pt: Point3 = surf.value(u, v).map_err(|cause| cause.to_string())?;
-    Ok((u, v, [pt.x(), pt.y(), pt.z()]))
-}
-
-fn clamp_domain(v: f64) -> f64 {
-    if !v.is_finite() {
-        if v.is_sign_negative() {
-            -DOMAIN_CLAMP
-        } else {
-            DOMAIN_CLAMP
-        }
-    } else {
-        v.clamp(-DOMAIN_CLAMP, DOMAIN_CLAMP)
-    }
-}
-
-fn dist2(a: [f64; 3], b: [f64; 3]) -> f64 {
-    let dx = a[0] - b[0];
-    let dy = a[1] - b[1];
-    let dz = a[2] - b[2];
-    dx * dx + dy * dy + dz * dz
-}
-
-use crate::vec3::dot as dot3;

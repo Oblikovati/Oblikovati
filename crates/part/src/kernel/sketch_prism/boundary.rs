@@ -12,21 +12,8 @@ pub(super) fn selected_loop(
     geometry: &Sketch2D,
     curves: &[SketchDirectedCurve],
 ) -> Result<PrismProbeLoop, EvaluationFailure> {
-    if let [directed] = curves
-        && let OwnedSketchGeometry::Circle(circle) = geometry
-            .read_index()
-            .entity(directed.curve)
-            .map_err(|error| Phase::Input.sketch(Entity::SketchEntity(directed.curve.0), error))?
-    {
-        require_boundary_curve(geometry, circle.id)?;
-        let center = geometry
-            .point(circle.center)
-            .map_err(|error| Phase::Input.sketch(Entity::SketchEntity(circle.center.0), error))?;
-        return Ok(PrismProbeLoop::circle(
-            circle.id.0,
-            center.position,
-            circle.radius,
-        ));
+    if let Some(circle) = try_selected_circle(geometry, curves)? {
+        return Ok(circle);
     }
     let resolved = curves
         .iter()
@@ -37,6 +24,40 @@ pub(super) fn selected_loop(
         resolved.iter().map(|edge| edge.line.0).collect(),
         resolved.iter().map(|edge| edge.position).collect(),
     ))
+}
+
+fn try_selected_circle(
+    geometry: &Sketch2D,
+    curves: &[SketchDirectedCurve],
+) -> Result<Option<PrismProbeLoop>, EvaluationFailure> {
+    let [directed] = curves else { return Ok(None) };
+    let entity = geometry
+        .read_index()
+        .entity(directed.curve)
+        .map_err(|e| sketch_err(directed.curve, e))?;
+    match entity {
+        OwnedSketchGeometry::Circle(c) => {
+            Ok(Some(circle_loop(geometry, c.id, c.center, c.radius)?))
+        }
+        _ => Ok(None),
+    }
+}
+
+fn circle_loop(
+    geometry: &Sketch2D,
+    id: SketchEntityId,
+    center_id: SketchEntityId,
+    radius: f64,
+) -> Result<PrismProbeLoop, EvaluationFailure> {
+    require_boundary_curve(geometry, id)?;
+    let center = geometry
+        .point(center_id)
+        .map_err(|e| sketch_err(center_id, e))?;
+    Ok(PrismProbeLoop::circle(id.0, center.position, radius))
+}
+
+fn sketch_err(id: SketchEntityId, error: crate::sketch::SketchError) -> EvaluationFailure {
+    Phase::Input.sketch(Entity::SketchEntity(id.0), error)
 }
 fn resolve_endpoints(
     geometry: &Sketch2D,

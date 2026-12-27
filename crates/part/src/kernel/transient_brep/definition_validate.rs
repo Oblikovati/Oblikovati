@@ -93,20 +93,21 @@ fn validate_face_loops(
     issues: &mut Vec<BrepDefinitionIssue>,
 ) {
     for (li, lp) in f.loops.iter().enumerate() {
-        if lp.uses.is_empty() {
-            issues.push(issue(
-                format!("faces[{i}].loops[{li}]"),
-                "loop must have at least one edge use",
-            ));
-        }
-        for (ui, u) in lp.uses.iter().enumerate() {
-            validate_edge_use(
-                u,
-                &format!("faces[{i}].loops[{li}].uses[{ui}]"),
-                ecount,
-                issues,
-            );
-        }
+        validate_loop_uses(&format!("faces[{i}].loops[{li}]"), &lp.uses, ecount, issues);
+    }
+}
+
+fn validate_loop_uses(
+    path: &str,
+    uses: &[crate::feature::non_parametric_base::BrepEdgeUseModel],
+    ecount: usize,
+    issues: &mut Vec<BrepDefinitionIssue>,
+) {
+    if uses.is_empty() {
+        issues.push(issue(path, "loop must have at least one edge use"));
+    }
+    for (ui, u) in uses.iter().enumerate() {
+        validate_edge_use(u, &format!("{path}.uses[{ui}]"), ecount, issues);
     }
 }
 
