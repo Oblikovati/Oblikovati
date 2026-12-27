@@ -227,3 +227,62 @@ fn slot_polygon_and_ellipse_tools_preserve_parameter_expressions() {
         ]
     );
 }
+
+#[test]
+fn spline_tool_persists_fit_method_and_evaluates_distinct_curves() {
+    use oblikovati_api::types::{SPLINE_FIT_CHORD, SPLINE_FIT_SMOOTH, SPLINE_FIT_SWEET};
+    use oblikovati_sketch::SketchKernelService;
+
+    let Surface::Provided(panel) = SketchToolSlice::new(K::Spline).ui_panel_spec() else {
+        panic!("Sketch.Spline should provide a panel spec");
+    };
+    assert!(
+        panel
+            .sections
+            .iter()
+            .flat_map(|s| &s.controls)
+            .any(|c| c.id() == "fitMethod"),
+        "Sketch.Spline panel should expose fitMethod control"
+    );
+
+    let pts = &["0,0", "1 cm,0", "5 cm,4 cm", "6 cm,0"];
+    let mut sampled = Vec::new();
+    for (name, expected_method) in [
+        ("smooth", SPLINE_FIT_SMOOTH),
+        ("chord", SPLINE_FIT_CHORD),
+        ("sweet", SPLINE_FIT_SWEET),
+    ] {
+        let mut bench = Bench::default();
+        let input = values(pts, &[], &[("fitMethod", name)]);
+        let id = SketchEntityId(bench.run(K::Spline, &input).unwrap()[0]);
+        let rows = bench
+            .sketch
+            .inspect_entities(&bench.sheet, &[], Default::default())
+            .unwrap();
+        let inspected = rows.iter().find(|r| r.id == id).expect("spline inspection");
+        assert_eq!(inspected.fit_method, Some(expected_method));
+        let curves = SketchKernelService::sample_curves(&bench.sketch, 0.01).unwrap();
+        sampled.push((name, curves[0].clone()));
+    }
+    let max_diff = |a: &[[f64; 2]], b: &[[f64; 2]]| -> f64 {
+        a.iter()
+            .map(|p| {
+                b.iter()
+                    .map(|q| (p[0] - q[0]).hypot(p[1] - q[1]))
+                    .fold(f64::INFINITY, f64::min)
+            })
+            .fold(0.0_f64, f64::max)
+    };
+    assert!(
+        max_diff(&sampled[0].1, &sampled[1].1) > 1.0e-3,
+        "smooth and chord fit methods must produce distinct geometry"
+    );
+    assert!(
+        max_diff(&sampled[1].1, &sampled[2].1) > 1.0e-3,
+        "chord and sweet fit methods must produce distinct geometry"
+    );
+    assert!(
+        max_diff(&sampled[0].1, &sampled[2].1) > 1.0e-3,
+        "smooth and sweet fit methods must produce distinct geometry"
+    );
+}

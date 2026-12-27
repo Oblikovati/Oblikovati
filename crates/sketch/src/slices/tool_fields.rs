@@ -136,6 +136,8 @@ const EQUATION_FIELDS: &[ToolField] = &[
     number("primary", "t min", "0"),
     number("secondary", "t max", "1"),
 ];
+const SPLINE_FIT_METHODS: &[&str] = &["smooth", "chord", "sweet"];
+const SPLINE_FIELDS: &[ToolField] = &[choice("fitMethod", "Fit method", SPLINE_FIT_METHODS)];
 const FILLET_FIELDS: &[ToolField] = &[length("primary", "Radius", "2 mm")];
 const CHAMFER_FIELDS: &[ToolField] = &[
     length("primary", "Distance", "2 mm"),
@@ -213,6 +215,7 @@ fn inspect_fields(kind: SketchToolKind) -> &'static [ToolField] {
     use SketchToolKind as K;
     match kind {
         K::Format => FORMAT_FIELDS,
+        K::Spline => SPLINE_FIELDS,
         K::RegionProperties => REGION_FIELDS,
         K::Doctor => DOCTOR_FIELDS,
         K::EditCoordinateSystem => FRAME_FIELDS,
