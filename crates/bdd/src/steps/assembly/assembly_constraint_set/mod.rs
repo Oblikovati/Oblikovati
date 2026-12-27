@@ -265,7 +265,10 @@ fn open_ucs_command(world: &mut BddWorld) {
         "Work Features",
     );
     click_widget_live(world, "UCS");
-    crate::steps::expect::status(world, &["Select origin point, X direction, and Y direction"]);
+    crate::steps::expect::status(
+        world,
+        &["Select origin point, X direction, and Y direction"],
+    );
 }
 
 pub(super) fn click_assembly_ucs(world: &mut BddWorld) {

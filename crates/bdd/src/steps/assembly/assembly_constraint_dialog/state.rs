@@ -68,7 +68,9 @@ pub(super) fn assert_accessible_contains(world: &BddWorld, needle: &str) {
             return;
         }
         if std::time::Instant::now() >= deadline {
-            panic!("expected accessible UI or status bar to contain {needle:?}, got status={status:?} ui:\n{text}");
+            panic!(
+                "expected accessible UI or status bar to contain {needle:?}, got status={status:?} ui:\n{text}"
+            );
         }
         std::thread::sleep(std::time::Duration::from_millis(20));
     }

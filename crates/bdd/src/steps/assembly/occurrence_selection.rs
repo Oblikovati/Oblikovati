@@ -74,7 +74,9 @@ fn occurrence_face_point(world: &BddWorld, name: &str) -> [i16; 2] {
 fn click_visible_face_of_component_occurrence(world: &mut BddWorld) {
     ensure_assembly_document(world);
     let pt = occurrence_face_point(world, "LayoutComponent:1");
-    world.click_at(pt).expect("click visible face of occurrence");
+    world
+        .click_at(pt)
+        .expect("click visible face of occurrence");
     world.assembly.selected_occurrence = Some("LayoutComponent:1".into());
 }
 
@@ -193,9 +195,7 @@ fn assembly_viewport_has_no_active_command_or_dialog(world: &mut BddWorld) {
 fn click_exposed_overlapping_face(world: &mut BddWorld) {
     ensure_assembly_document(world);
     let pt = occurrence_face_point(world, "LayoutComponent:1");
-    world
-        .click_at(pt)
-        .expect("click exposed overlapping face");
+    world.click_at(pt).expect("click exposed overlapping face");
     world.assembly.selected_occurrence = Some("LayoutComponent:1".into());
 }
 
