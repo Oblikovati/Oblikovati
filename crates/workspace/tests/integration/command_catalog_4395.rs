@@ -28,6 +28,7 @@ const ISSUE_4395_CANONICAL_IDS: &[&str] = &[
     "Modify.CopyObject",
     "Create.Import",
     "Manage.ExportObjects",
+    "Manage.ShapeGenerator",
     "Part.FitMeshFace",
     "Surface.Stitch",
     // Freeform (5)
@@ -50,9 +51,11 @@ const ISSUE_4395_CANONICAL_IDS: &[&str] = &[
 
 /// Commands explicitly refused in this version (`command_names::UNAVAILABLE_COMMANDS`).
 const EXPLICITLY_UNAVAILABLE_BDD_COMMANDS: &[&str] = &[
+    "Create.Decal",
     "Manage.ExtractIFeature",
     "Manage.InsertIFeature",
-    "Part.ShapeGenerator",
+    "Surface.CenterPivot",
+    "Surface.LocalAxes",
 ];
 
 const COMMAND_FAMILIES: &[&str] = &[
@@ -154,6 +157,7 @@ fn newly_registered_part_and_shell_commands_execute_via_workspace_host() {
     for id in [
         "Manage.CreateIPart",
         "Manage.ExportObjects",
+        "Manage.ShapeGenerator",
         "Create.Import",
         "Inspect.Measure",
         "Shell.MaterialAppearanceBrowser",
@@ -185,10 +189,78 @@ fn every_bdd_step_command_id_is_in_live_catalog_or_explicitly_unavailable() {
     let missing: Vec<&str> = bdd_ids
         .iter()
         .map(String::as_str)
-        .filter(|id| !catalog_ids.contains(id) && !EXPLICITLY_UNAVAILABLE_BDD_COMMANDS.contains(id))
+        .filter(|id| {
+            !catalog_ids.contains(id)
+                && ws.catalog().resolve_id_or_alias(id).is_none()
+                && !EXPLICITLY_UNAVAILABLE_BDD_COMMANDS.contains(id)
+        })
         .collect();
     assert!(
         missing.is_empty(),
         "BDD step command IDs missing from live CommandCatalog (#4395): {missing:?}"
     );
+}
+
+#[test]
+fn shape_generator_is_registered_enabled_in_part_and_resolvable_by_alias() {
+    let (mut ws, mut guids, _) = part_workspace("Part");
+    let desc = ws
+        .catalog()
+        .resolve_id_or_alias("Part.ShapeGenerator")
+        .expect("Part.ShapeGenerator alias must resolve");
+    assert_eq!(desc.id, "Manage.ShapeGenerator");
+    assert!(
+        desc.is_enabled_for(&ws.catalog().catalog_state()),
+        "Manage.ShapeGenerator must be enabled in a Part document"
+    );
+
+    let host = oblikovati_workspace::WorkspaceHost::new(&mut ws, &mut guids, "test");
+    let raw = host
+        .call(METHOD_COMMANDS_LIST, b"{}")
+        .expect("commands.list");
+    let listed: Value = serde_json::from_slice(&raw).expect("decode list");
+    let entry = listed["commands"]
+        .as_array()
+        .expect("commands array")
+        .iter()
+        .find(|c| c["id"] == "Manage.ShapeGenerator")
+        .expect("Manage.ShapeGenerator in commands.list");
+    assert_eq!(entry["enabled"], json!(true));
+}
+
+#[test]
+fn unimplemented_vocabulary_commands_are_not_enabled_or_silently_executed() {
+    let (mut ws, mut guids, _) = part_workspace("Part");
+    let host = oblikovati_workspace::WorkspaceHost::new(&mut ws, &mut guids, "test");
+    let listed: Value = serde_json::from_slice(
+        &host
+            .call(METHOD_COMMANDS_LIST, b"{}")
+            .expect("commands.list"),
+    )
+    .expect("decode list");
+    let commands = listed["commands"].as_array().expect("commands array");
+
+    for id in [
+        "Create.Decal",
+        "Surface.CenterPivot",
+        "Surface.LocalAxes",
+        "View.Realistic",
+        "SheetMetal.Flange",
+        "Mold.CoreCavity",
+    ] {
+        assert!(
+            !commands
+                .iter()
+                .any(|c| c["id"] == id && c["enabled"] == json!(true)),
+            "unimplemented command {id:?} must not appear enabled in commands.list"
+        );
+        let req = serde_json::to_vec(&json!({ "id": id })).expect("encode execute");
+        let err = host
+            .call(METHOD_COMMANDS_EXECUTE, &req)
+            .expect_err(&format!("unimplemented command {id:?} must not return ok"));
+        assert!(
+            err.to_string().contains(id),
+            "expected error naming {id:?}, got {err}"
+        );
+    }
 }

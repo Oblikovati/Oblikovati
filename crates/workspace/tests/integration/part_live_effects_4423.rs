@@ -283,3 +283,73 @@ fn symmetry_set_mirrors_live_faces_and_clears_when_disabled() {
     );
     assert!(min_y(&mut ws) >= 0.99);
 }
+
+#[test]
+fn symmetry_set_mirrors_live_faces_across_custom_work_plane_ref_and_name() {
+    let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    let mut guids = SeqGuids::default();
+    let (plane_ref_id, plane_name, plane_index) = {
+        let host = WorkspaceHost::new(&mut ws, &mut guids, "0.172.0");
+        call(
+            &host,
+            METHOD_DOCUMENTS_CREATE,
+            json!({"type": "part", "name": "SymCustomPlane"}),
+        );
+        let cube = json!({"kind": "block", "min": [0, 0, 0], "max": [2, 2, 2]});
+        let handle = call(&host, METHOD_BREP_CREATE_PRIMITIVE, cube)["handle"].clone();
+        call(
+            &host,
+            METHOD_FEATURES_ADD,
+            json!({"kind": "nonParametricBaseFeature", "args": {"bodyHandle": handle}}),
+        );
+        let created = call(
+            &host,
+            METHOD_WORK_PLANES_CREATE,
+            json!({
+                "kind": oblikovati_api::types::WORK_PLANE_OFFSET.0,
+                "refs": ["origin/plane/xy"],
+                "offset": "5 cm",
+            }),
+        );
+        let plane_ref = created["ref"].as_str().expect("work plane ref").to_owned();
+        let feature_id: u64 = plane_ref
+            .strip_prefix("plane/")
+            .expect("plane/<id> ref")
+            .parse()
+            .expect("numeric plane id");
+        call(
+            &host,
+            METHOD_FEATURES_RENAME,
+            json!({"id": feature_id, "name": "Work Plane1"}),
+        );
+        let index = created["index"].as_i64().expect("work plane index");
+        (plane_ref, "Work Plane1".to_owned(), index)
+    };
+    assert!(plane_ref_id.starts_with("plane/"), "{plane_ref_id}");
+    assert_eq!(plane_name, "Work Plane1");
+
+    let baseline = ws.active_display_snapshot().unwrap().unwrap().faces.len();
+    assert!(baseline > 0);
+    assert!(max_z(&mut ws) <= 2.01);
+
+    for plane_ref in [plane_ref_id, plane_name, plane_index.to_string()] {
+        {
+            let host = WorkspaceHost::new(&mut ws, &mut guids, "0.172.0");
+            call(
+                &host,
+                METHOD_SYMMETRY_SET,
+                json!({"enabled": true, "workPlaneRef": plane_ref, "showZebra": false}),
+            );
+        }
+        let mirrored = ws.active_display_snapshot().unwrap().unwrap().faces.len();
+        assert_eq!(
+            mirrored,
+            baseline * 2,
+            "expected mirrored faces for {plane_ref:?}"
+        );
+        assert!(
+            max_z(&mut ws) >= 9.99,
+            "expected mirrored faces across z = 5 plane at z = 10 for {plane_ref:?}"
+        );
+    }
+}

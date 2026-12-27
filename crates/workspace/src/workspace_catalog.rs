@@ -160,7 +160,8 @@ impl SliceRegistry {
         self.accept("part keys", part);
         self.register_each(AssemblyCommandSlice::all());
         self.register_each(DrawingCommandSlice::all());
-        self.catalog.seed_missing_defaults();
+        self.catalog
+            .seed_missing_defaults_matching(|id| !UNIMPLEMENTED_VOCABULARY_COMMANDS.contains(&id));
     }
 
     fn register_each<S: CommandSlice>(&mut self, slices: impl IntoIterator<Item = S>) {
@@ -211,6 +212,92 @@ fn register_slice_factory<S: CommandSlice + Copy + 'static>(repl: &mut CommandRe
         });
     }
 }
+
+/// `CommandVocabulary` entries that do not yet have a live handler in this version.
+/// They remain in the Command Manual vocabulary, but are excluded from the live `Workspace`
+/// catalog so they are not advertised as enabled or executed as silent no-ops (#4395).
+const UNIMPLEMENTED_VOCABULARY_COMMANDS: &[&str] = &[
+    "Assembly.CaptureLOD",
+    "Assembly.CapturePosition",
+    "Assembly.CaptureView",
+    "Assembly.ContactEnable",
+    "Assembly.ContactSet",
+    "Assembly.Custom",
+    "Assembly.Drive",
+    "Assembly.GripSnap",
+    "Assembly.Interference",
+    "Assembly.NewModelState",
+    "Assembly.RotateRotate",
+    "Assembly.RotateTranslate",
+    "Assembly.Symmetry",
+    "Assembly.Transitional",
+    "Assembly.TranslateTranslate",
+    "Create.Decal",
+    "Create.Grill",
+    "Drawing.DeleteSheet",
+    "Drawing.DraftingStandard",
+    "Drawing.ExportDXF",
+    "Drawing.ModelReference",
+    "GetStarted.NewSheetMetalPart",
+    "Help.CommandManual",
+    "Manage.Derive",
+    "Manage.ScriptConsole",
+    "Manage.Shrinkwrap",
+    "Mesh.Place",
+    "Modify.Boss",
+    "Modify.CircularPattern",
+    "Modify.FaceOffset",
+    "Modify.Hull",
+    "Modify.Mirror",
+    "Modify.MoveFace",
+    "Modify.RectangularPattern",
+    "Mold.CoreCavity",
+    "SheetMetal.Bend",
+    "SheetMetal.ContourFlange",
+    "SheetMetal.ContourRoll",
+    "SheetMetal.Convert",
+    "SheetMetal.Corner",
+    "SheetMetal.CornerSeam",
+    "SheetMetal.CosmeticBend",
+    "SheetMetal.CreateFlatPattern",
+    "SheetMetal.Cut",
+    "SheetMetal.Face",
+    "SheetMetal.Flange",
+    "SheetMetal.Fold",
+    "SheetMetal.Hem",
+    "SheetMetal.Lip",
+    "SheetMetal.LoftedFlange",
+    "SheetMetal.Punch",
+    "SheetMetal.Refold",
+    "SheetMetal.Rip",
+    "SheetMetal.Style",
+    "Surface.BendDeform",
+    "Surface.CenterPivot",
+    "Surface.ConstructionPlane",
+    "Surface.LatticeFfd",
+    "Surface.LocalAxes",
+    "Surface.MidSurface",
+    "Surface.Primitive.Cone",
+    "Surface.Primitive.Cube",
+    "Surface.Primitive.Cylinder",
+    "Surface.Primitive.Plane",
+    "Surface.StretchDeform",
+    "Surface.SubD",
+    "Surface.TaperDeform",
+    "Surface.ToggleConstructionPlane",
+    "Surface.TwistDeform",
+    "View.Illustration",
+    "View.Monochrome",
+    "View.NamedViews",
+    "View.Realistic",
+    "View.Shaded",
+    "View.ShadedWithEdges",
+    "View.TechnicalIllustration",
+    "View.ViewCube",
+    "View.Watercolor",
+    "View.Wireframe",
+    "WorkPlane.ThreePoints",
+];
 
 #[cfg(test)]
 mod tests;

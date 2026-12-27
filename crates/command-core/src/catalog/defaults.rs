@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Seed `CommandCatalog` directly from `CommandVocabulary` plus `CreateCommandArgs` conversion.
 
-use super::{CommandAvailability, CommandDescriptor};
+use super::{CommandAvailability, CommandCatalog, CommandDescriptor};
 use crate::cmdline::{CommandContext, CommandSpec, CommandVocabulary};
 use oblikovati_api::{
     types::{
@@ -20,7 +20,52 @@ const SINGLE_LETTER_ALIASES: &[(&str, &str)] = &[
     ("edit.undo", "U"),
 ];
 
-pub(super) fn canonical_default_descriptors() -> Vec<CommandDescriptor> {
+impl CommandCatalog {
+    /// Construct a catalog seeded directly from [`crate::CommandVocabulary`].
+    pub fn with_canonical_defaults() -> Self {
+        let mut catalog = Self::new();
+        catalog.seed_missing_defaults();
+        catalog
+    }
+
+    /// Seed any [`crate::CommandVocabulary`] default descriptor whose ID is not yet registered.
+    ///
+    /// Vertical slices registered beforehand keep their domain-owned descriptors; vocabulary
+    /// commands without a dedicated slice become discoverable and executable in the live catalog.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::CommandCatalog;
+    /// let mut catalog = CommandCatalog::new();
+    /// catalog.seed_missing_defaults();
+    /// assert!(catalog.get("View.ZoomAll").is_some());
+    /// ```
+    pub fn seed_missing_defaults(&mut self) {
+        self.seed_missing_defaults_matching(|_| true);
+    }
+
+    /// Seed [`crate::CommandVocabulary`] default descriptors matching `predicate` whose ID is not
+    /// yet registered.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::CommandCatalog;
+    /// let mut catalog = CommandCatalog::new();
+    /// catalog.seed_missing_defaults_matching(|id| id == "View.ZoomAll");
+    /// assert!(catalog.get("View.ZoomAll").is_some());
+    /// assert!(catalog.get("Create.Decal").is_none());
+    /// ```
+    pub fn seed_missing_defaults_matching(&mut self, predicate: impl Fn(&str) -> bool) {
+        for desc in canonical_default_descriptors() {
+            if predicate(&desc.id) && !self.entries.contains_key(&desc.id) {
+                self.register(desc)
+                    .expect("CommandVocabulary entries are unique and valid");
+            }
+        }
+    }
+}
+
+fn canonical_default_descriptors() -> Vec<CommandDescriptor> {
     CommandVocabulary::default_vocabulary()
         .entries()
         .iter()

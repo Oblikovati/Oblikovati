@@ -5,7 +5,7 @@
 mod defaults;
 
 use crate::slice::CommandSlice;
-use defaults::{canonical_default_descriptors, descriptor_from_create_args};
+use defaults::descriptor_from_create_args;
 use oblikovati_api::{
     types::{
         BASE_ENVIRONMENT, BUTTON_CONTROL, ButtonStyle, CommandPlacement, ControlKind, Environment,
@@ -245,34 +245,6 @@ impl CommandCatalog {
     /// Construct an empty command catalog.
     pub fn new() -> Self {
         Self::default()
-    }
-
-    /// Construct a catalog seeded directly from [`crate::CommandVocabulary`].
-    pub fn with_canonical_defaults() -> Self {
-        let mut catalog = Self::new();
-        catalog.seed_missing_defaults();
-        catalog
-    }
-
-    /// Seed any [`crate::CommandVocabulary`] default descriptor whose ID is not yet registered.
-    ///
-    /// Vertical slices registered beforehand keep their domain-owned descriptors; vocabulary
-    /// commands without a dedicated slice become discoverable and executable in the live catalog.
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_command_core::CommandCatalog;
-    /// let mut catalog = CommandCatalog::new();
-    /// catalog.seed_missing_defaults();
-    /// assert!(catalog.get("View.ZoomAll").is_some());
-    /// ```
-    pub fn seed_missing_defaults(&mut self) {
-        for desc in canonical_default_descriptors() {
-            if !self.entries.contains_key(&desc.id) {
-                self.register(desc)
-                    .expect("CommandVocabulary entries are unique and valid");
-            }
-        }
     }
 
     /// Return the current catalog enablement state.
