@@ -364,20 +364,18 @@ pub(super) fn occurrence_name(
     source: FeatureId,
     occurrence: ExtrusionPatternOccurrence,
 ) -> Result<Vec<u8>, String> {
-    let [column, row] = occurrence
+    let [col, row] = occurrence
         .offset
-        .map(|offset| (offset + i64::from(u32::MAX) + 1) as u64);
-    SemanticReferenceName::new(
-        document,
-        feature.0,
-        4,
-        match occurrence.motion {
-            ResolvedBodyMotion::Translation(_) => "rectangular-pattern",
-            ResolvedBodyMotion::Rotation { .. } => "circular-pattern",
-            ResolvedBodyMotion::Reflection { .. } => "mirror",
-        },
-        "occurrence",
-        &[source.0, column, row],
-    )?
-    .encode()
+        .map(|o| (o + i64::from(u32::MAX) + 1) as u64);
+    let kind = pattern_motion_kind(occurrence.motion);
+    let ids = [source.0, col, row];
+    SemanticReferenceName::new(document, feature.0, 4, kind, "occurrence", &ids)?.encode()
+}
+
+fn pattern_motion_kind(motion: ResolvedBodyMotion) -> &'static str {
+    match motion {
+        ResolvedBodyMotion::Translation(_) => "rectangular-pattern",
+        ResolvedBodyMotion::Rotation { .. } => "circular-pattern",
+        ResolvedBodyMotion::Reflection { .. } => "mirror",
+    }
 }

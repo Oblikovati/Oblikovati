@@ -46,36 +46,15 @@ impl CertifiedNamedSolidEvaluator<'_> {
         body: &NamedSolid,
         input: ResolvedSketchDrivenPattern<'_>,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        let failure = |cause: String| prism_refusal(feature, cause);
-        if input.points.is_empty() {
-            return Err(failure(
-                "sketch driven pattern: expected at least one target point".into(),
-            ));
-        }
-        if input.compute_method == SketchDrivenPatternComputeMethod::Optimized
-            && input.orientation == SketchDrivenPatternOrientation::ReferenceFace
-        {
-            return Err(failure(OPTIMIZED_FAILURE_MSG.into()));
-        }
-
+        validate_sketch_driven_input(feature, &input)?;
+        let pts = (&input.points[..], input.base_point);
         match input.target {
-            ResolvedSketchDrivenPatternKind::Emboss { source, emboss } => self
-                .evaluate_sketch_driven_emboss(
-                    feature,
-                    body,
-                    source,
-                    emboss,
-                    &input.points,
-                    input.base_point,
-                ),
-            ResolvedSketchDrivenPatternKind::Prisms { sources } => self
-                .evaluate_sketch_driven_prisms(
-                    feature,
-                    body,
-                    &sources,
-                    &input.points,
-                    input.base_point,
-                ),
+            ResolvedSketchDrivenPatternKind::Emboss { source, emboss } => {
+                self.evaluate_sketch_driven_emboss(feature, body, source, emboss, pts)
+            }
+            ResolvedSketchDrivenPatternKind::Prisms { sources } => {
+                self.evaluate_sketch_driven_prisms(feature, body, &sources, pts.0, pts.1)
+            }
         }
     }
 
@@ -132,17 +111,16 @@ impl CertifiedNamedSolidEvaluator<'_> {
         body: &NamedSolid,
         source: FeatureId,
         emboss: crate::feature::sketch_emboss::ResolvedSketchEmboss<'_>,
-        points: &[[f64; 3]],
-        explicit_base: Option<[f64; 3]>,
+        (points, explicit_base): (&[[f64; 3]], Option<[f64; 3]>),
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        let sketch_plane = emboss.sketch.plane;
-        let (body_parent, seed, operation) =
+        let plane = emboss.sketch.plane;
+        let (parent, seed, op) =
             self.evaluate_emboss_seed(feature, body, source, emboss, OPTIMIZED_FAILURE_MSG)?;
         let mut tools = Vec::with_capacity(points.len());
         self.append_translated_pattern_tools(
             (feature, source),
             &seed,
-            sketch_plane,
+            plane,
             points,
             explicit_base,
             &mut tools,
@@ -150,9 +128,9 @@ impl CertifiedNamedSolidEvaluator<'_> {
         self.apply_boolean_pattern_tools(
             feature,
             body,
-            &body_parent,
+            &parent,
             tools,
-            operation,
+            op,
             "sketch driven pattern emboss",
         )
     }
@@ -343,6 +321,24 @@ fn start_sketch_prism_batch<'a>(
         tools: Vec::new(),
         operation: first.operation,
     })
+}
+
+fn validate_sketch_driven_input(
+    feature: FeatureId,
+    input: &ResolvedSketchDrivenPattern<'_>,
+) -> Result<(), PartFeatureFailure<EvaluationFailure>> {
+    if input.points.is_empty() {
+        return Err(prism_refusal(
+            feature,
+            "sketch driven pattern: expected at least one target point".into(),
+        ));
+    }
+    if input.compute_method == SketchDrivenPatternComputeMethod::Optimized
+        && input.orientation == SketchDrivenPatternOrientation::ReferenceFace
+    {
+        return Err(prism_refusal(feature, OPTIMIZED_FAILURE_MSG.into()));
+    }
+    Ok(())
 }
 
 fn translation_from(base: [f64; 3], pt: [f64; 3]) -> ResolvedBodyMotion {

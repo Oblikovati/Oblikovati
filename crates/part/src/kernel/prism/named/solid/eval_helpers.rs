@@ -65,19 +65,26 @@ impl CertifiedNamedSolidEvaluator<'_> {
             .name_boolean_topologies(self.history, self.document, feature)
             .map_err(fail)?;
         if named.len() == 1 {
-            let mut single = named.remove(0);
-            if let Some(props) = properties {
-                single.set_cached_properties(props);
-            }
-            return self
-                .verify_and_return(body, NamedSolid::Derived(Box::new(single)))
-                .map(|s| vec![s]);
+            return self.finalize_single_boolean(body, named.remove(0), properties);
         }
         named
             .into_iter()
             .map(|t| self.keep_display(body, NamedSolid::Derived(Box::new(t))))
             .collect::<Result<_, _>>()
             .map_err(PartFeatureFailure::BodyReference)
+    }
+
+    fn finalize_single_boolean(
+        &self,
+        body: &NamedSolid,
+        mut single: BlendNamedTopology,
+        properties: Option<crate::kernel::ReleaseProbeProperties>,
+    ) -> Result<Vec<NamedSolid>, PartFeatureFailure<EvaluationFailure>> {
+        if let Some(props) = properties {
+            single.set_cached_properties(props);
+        }
+        self.verify_and_return(body, NamedSolid::Derived(Box::new(single)))
+            .map(|s| vec![s])
     }
 
     pub(super) fn finalize_candidate_with_ref_error(
@@ -116,16 +123,13 @@ impl CertifiedNamedSolidEvaluator<'_> {
         plane_error: &str,
     ) -> Result<(Vec<u8>, NamedPrismSnapshot, PrismBoolean), PartFeatureFailure<EvaluationFailure>>
     {
-        let failure = |cause: String| prism_refusal(feature, cause);
-        emboss.require_one_profile().map_err(failure)?;
-        let (depth, op) = resolve_emboss_depth_and_op(&emboss, plane_error).map_err(failure)?;
-        let parent = body
-            .body_reference_key(self.history, self.document)
-            .map_err(PartFeatureFailure::BodyReference)?
-            .to_vec();
+        let fail = |cause: String| prism_refusal(feature, cause);
+        emboss.require_one_profile().map_err(fail)?;
+        let (depth, op) = resolve_emboss_depth_and_op(&emboss, plane_error).map_err(fail)?;
+        let parent = self.body_parent_key(body)?;
         let policy = self
             .resolution
-            .ok_or_else(|| failure("expected certified prism replay".into()))?;
+            .ok_or_else(|| fail("expected certified prism replay".into()))?;
         let seed = self
             .evaluate_certified_prism(source, policy, emboss.prism(depth))
             .map_err(|c| PartFeatureFailure::Kernel(c.for_feature(feature)))?;

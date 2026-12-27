@@ -74,18 +74,18 @@ impl CertifiedNamedSolidEvaluator<'_> {
     ) -> Result<BooleanTool, PartFeatureFailure<EvaluationFailure>> {
         let fail = |c| pattern_failure(feature, c);
         let marker = occurrence_name(self.document, feature, source_id, occ).map_err(fail)?;
-        let mut motions = Vec::with_capacity(pre_motions.len() + 1);
-        motions.extend_from_slice(pre_motions);
+        let mut motions = pre_motions.to_vec();
         motions.push(occ.motion);
-        transform_shape_with_motions_to_tool(
-            self.document,
-            feature,
-            seed_shape,
-            &motions,
-            &marker,
-            source_idx,
-            resolution,
-        )
-        .map_err(fail)
+        let ctx = (self.document, feature, source_idx, resolution);
+        transform_motions_tool(ctx, seed_shape, &motions, &marker).map_err(fail)
     }
+}
+
+fn transform_motions_tool(
+    (doc, feature, idx, res): (DocumentGuid, FeatureId, usize, Option<PrismResolution>),
+    seed: &Shape,
+    motions: &[crate::feature::move_body::ResolvedBodyMotion],
+    marker: &[u8],
+) -> Result<BooleanTool, String> {
+    transform_shape_with_motions_to_tool(doc, feature, seed, motions, marker, idx, res)
 }

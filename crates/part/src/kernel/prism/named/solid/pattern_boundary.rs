@@ -68,17 +68,12 @@ impl CertifiedNamedSolidEvaluator<'_> {
     ) -> Result<Vec<ExtrusionPatternOccurrence>, String> {
         let area = self.boundary_area(body, boundary)?;
         let pts = self.tested_points(body, sources, boundary)?;
-        let kept: Vec<_> = occurrences
-            .iter()
-            .filter(|occ| occurrence_fits_boundary(&area, &pts, occ, boundary.needs_contact))
-            .copied()
-            .collect();
+        let kept = filter_fitting_occurrences(&area, &pts, occurrences, boundary.needs_contact);
         if kept.is_empty() && !occurrences.is_empty() {
-            let msg = format!(
+            return Err(boundary.failure(&format!(
                 "no occurrences satisfy the selected boundary: expected the points {pts:?} inside {:?} after a motion",
                 area.ranges
-            );
-            return Err(boundary.failure(&msg));
+            )));
         }
         Ok(kept)
     }
@@ -94,23 +89,46 @@ impl CertifiedNamedSolidEvaluator<'_> {
         if corners.is_empty() {
             return Err(boundary.failure("expected a boundary face with vertices"));
         }
-        let origin = plane.recipe().origin;
-        let axes = [plane.recipe().x_axis, plane.recipe().y_axis];
-        let ranges = axes.map(|ax| {
-            let [lo, hi] = range_along(&corners, origin, ax);
-            [lo + boundary.offset_cm, hi - boundary.offset_cm]
-        });
-        if ranges.iter().any(|[lo, hi]| lo > hi) {
-            return Err(boundary.failure("boundary offset exceeds boundary face extent"));
-        }
-        Ok(BoundaryArea {
-            origin,
-            axes,
-            normal: plane.normal(),
-            ranges,
-        })
+        boundary_area_from_plane(plane, &corners, boundary)
     }
+}
 
+fn filter_fitting_occurrences(
+    area: &BoundaryArea,
+    pts: &[[f64; 3]],
+    occurrences: &[ExtrusionPatternOccurrence],
+    needs_contact: bool,
+) -> Vec<ExtrusionPatternOccurrence> {
+    occurrences
+        .iter()
+        .filter(|occ| occurrence_fits_boundary(area, pts, occ, needs_contact))
+        .copied()
+        .collect()
+}
+
+fn boundary_area_from_plane(
+    plane: crate::sketch::SketchPlane,
+    corners: &[[f64; 3]],
+    boundary: &ResolvedPatternBoundary,
+) -> Result<BoundaryArea, String> {
+    let origin = plane.recipe().origin;
+    let axes = [plane.recipe().x_axis, plane.recipe().y_axis];
+    let ranges = axes.map(|ax| {
+        let [lo, hi] = range_along(corners, origin, ax);
+        [lo + boundary.offset_cm, hi - boundary.offset_cm]
+    });
+    if ranges.iter().any(|[lo, hi]| lo > hi) {
+        return Err(boundary.failure("boundary offset exceeds boundary face extent"));
+    }
+    Ok(BoundaryArea {
+        origin,
+        axes,
+        normal: plane.normal(),
+        ranges,
+    })
+}
+
+impl CertifiedNamedSolidEvaluator<'_> {
     fn tested_points(
         &self,
         body: &NamedSolid,

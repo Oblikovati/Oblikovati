@@ -102,13 +102,22 @@ impl CertifiedNamedSolidEvaluator<'_> {
         profiles: &ProfileSolids,
     ) -> Result<Vec<BooleanTool>, String> {
         let body = body.native_shape(self.history, self.document)?;
-        let depth = input.displacement[2];
-        let [low, high] = [depth.min(0.0), depth.max(0.0)];
-        let shape =
-            build_flip_side_cut_shape(body, input.sweep_start, low, high, &profiles.shapes)?;
-        let sketch = input.sketch.sketch.id();
-        let role = "symmetric-taper-flip-cut-face";
-        let (_, sources) = name_solid_faces(self.document, feature, sketch, role, &shape)?;
+        let d = input.displacement[2];
+        let shape = build_flip_side_cut_shape(
+            body,
+            input.sweep_start,
+            d.min(0.0),
+            d.max(0.0),
+            &profiles.shapes,
+        )?;
+        let sk = input.sketch.sketch.id();
+        let (_, sources) = name_solid_faces(
+            self.document,
+            feature,
+            sk,
+            "symmetric-taper-flip-cut-face",
+            &shape,
+        )?;
         Ok(vec![BooleanTool {
             shape,
             sources,
@@ -144,21 +153,39 @@ impl CertifiedNamedSolidEvaluator<'_> {
         input: &ResolvedSketchPrism<'a>,
         selection: &'a SketchPrismSelection,
     ) -> Result<(Shape, Option<PrismResolution>), EvaluationFailure> {
-        let refused = |phase, message| refusal(feature, input, phase, message);
-        let [front, back] = side_depths(input);
-        let plane = shift_plane(input.sweep_start, -back)
-            .map_err(|message| refused(Phase::Placement, message))?;
-        let mut build = |depth, taper| {
-            let mut side = input.one_side(selection, taper);
-            side.sweep_start = plane;
-            side.displacement = [0.0, 0.0, depth];
-            let side = self.build_tapered_side(feature, side);
-            side.map_err(|cause| refused(Phase::Prism, cause.to_string()))
-        };
-        let front = build(front, input.taper_radians)?;
-        let back = build(back, input.second_taper_radians)?;
-        let joined = join_sides(feature, input, [&front, &back])?;
-        Ok((joined, front.2))
+        let [front_d, back_d] = side_depths(input);
+        let plane = shift_plane(input.sweep_start, -back_d)
+            .map_err(|m| refusal(feature, input, Phase::Placement, m))?;
+        let front = self.build_one_tapered_side(
+            feature,
+            input,
+            selection,
+            plane,
+            (front_d, input.taper_radians),
+        )?;
+        let back = self.build_one_tapered_side(
+            feature,
+            input,
+            selection,
+            plane,
+            (back_d, input.second_taper_radians),
+        )?;
+        Ok((join_sides(feature, input, [&front, &back])?, front.2))
+    }
+
+    fn build_one_tapered_side<'a>(
+        &mut self,
+        feature: FeatureId,
+        input: &ResolvedSketchPrism<'a>,
+        selection: &'a SketchPrismSelection,
+        plane: SketchPlane,
+        (depth, taper): (f64, f64),
+    ) -> Result<TaperedSide, EvaluationFailure> {
+        let mut side = input.one_side(selection, taper);
+        side.sweep_start = plane;
+        side.displacement = [0.0, 0.0, depth];
+        self.build_tapered_side(feature, side)
+            .map_err(|cause| refusal(feature, input, Phase::Prism, cause.to_string()))
     }
 
     fn build_tapered_side(

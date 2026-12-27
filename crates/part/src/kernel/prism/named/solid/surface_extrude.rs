@@ -352,32 +352,36 @@ impl CertifiedNamedSolidEvaluator<'_> {
         (Shape, Option<crate::kernel::PrismResolution>),
         PartFeatureFailure<EvaluationFailure>,
     > {
-        let fail = |message: String| prism_refusal(feature, message);
-        let (sweep_start, dz) = if input.taper_radians != 0.0 && ext_lo < 0.0 && ext_hi == 0.0 {
-            (sketch_plane, ext_lo)
-        } else {
-            (
-                shift_plane(sketch_plane, ext_lo).map_err(fail)?,
-                ext_hi - ext_lo,
-            )
-        };
-        let mut over_input = input.one_side(selection, input.taper_radians);
-        over_input.sweep_start = sweep_start;
-        over_input.displacement = [0.0, 0.0, dz];
-        let policy = self.resolution.ok_or_else(|| {
-            PartFeatureFailure::Unsupported(
-                "extrude to surface: expected certified prism replay".into(),
-            )
-        })?;
+        let over_input =
+            over_prism_input(feature, input, selection, sketch_plane, (ext_lo, ext_hi))?;
+        let policy = self.require_policy("extrude to surface")?;
         let over_prism = self
             .evaluate_certified_prism(feature, policy, over_input)
             .map_err(PartFeatureFailure::Kernel)?;
-        let resolution = over_prism
-            .certification
-            .as_ref()
-            .map(|evidence| evidence.resolution);
+        let resolution = over_prism.certification.as_ref().map(|e| e.resolution);
         Ok((over_prism.snapshot.shape, resolution))
     }
+}
+
+fn over_prism_input<'a>(
+    feature: FeatureId,
+    input: &ResolvedSketchPrism<'a>,
+    selection: &'a SketchPrismSelection,
+    sketch_plane: SketchPlane,
+    (ext_lo, ext_hi): (f64, f64),
+) -> Result<ResolvedSketchPrism<'a>, PartFeatureFailure<EvaluationFailure>> {
+    let (sweep_start, dz) = if input.taper_radians != 0.0 && ext_lo < 0.0 && ext_hi == 0.0 {
+        (sketch_plane, ext_lo)
+    } else {
+        (
+            shift_plane(sketch_plane, ext_lo).map_err(|m| prism_refusal(feature, m))?,
+            ext_hi - ext_lo,
+        )
+    };
+    let mut over_input = input.one_side(selection, input.taper_radians);
+    over_input.sweep_start = sweep_start;
+    over_input.displacement = [0.0, 0.0, dz];
+    Ok(over_input)
 }
 
 fn split_legacy_solid(
@@ -392,17 +396,20 @@ fn split_legacy_solid(
     if !is_from_to {
         return split_keep_near_sketch(over_prism, tool_shapes, origin, normal, ext_lo, ext_hi);
     }
-    let cap_tol = 1e-2;
     split_and_select_solid(over_prism, tool_shapes, origin, normal, |s_lo, s_hi| {
-        if (s_lo - ext_lo).abs() < cap_tol || (s_hi - ext_hi).abs() < cap_tol {
-            return None;
-        }
-        let mid = 0.5 * (s_lo + s_hi);
-        let contains_sketch = if s_lo <= cap_tol && s_hi >= -cap_tol {
-            0.0
-        } else {
-            1.0
-        };
-        Some((contains_sketch, mid.abs()))
+        from_to_split_score(s_lo, s_hi, ext_lo, ext_hi)
     })
+}
+
+fn from_to_split_score(s_lo: f64, s_hi: f64, ext_lo: f64, ext_hi: f64) -> Option<(f64, f64)> {
+    const CAP_TOL: f64 = 1e-2;
+    if (s_lo - ext_lo).abs() < CAP_TOL || (s_hi - ext_hi).abs() < CAP_TOL {
+        return None;
+    }
+    let contains_sketch = if s_lo <= CAP_TOL && s_hi >= -CAP_TOL {
+        0.0
+    } else {
+        1.0
+    };
+    Some((contains_sketch, (0.5 * (s_lo + s_hi)).abs()))
 }

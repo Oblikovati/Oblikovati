@@ -59,21 +59,30 @@ impl CertifiedNamedSolidEvaluator<'_> {
     ) -> Result<Vec<Vec<u8>>, String> {
         let mut all = Vec::new();
         for (i, occ) in occurrences.iter().enumerate() {
-            let place = |pt| occ.motion.moved(pt);
-            let found = find_moved_blend_edges(body, self.history, self.document, source, &place)?;
-            if found.len() < source.edges {
-                let (n, got, want) = (i + 2, found.len(), source.edges);
-                return Err(format!(
-                    "pattern occurrence {n}: found {got} edges for the blend; expected {want}"
-                ));
-            }
-            for key in found {
-                if !all.contains(&key) {
-                    all.push(key);
-                }
-            }
+            let mut found = self.occurrence_blend_edges(body, source, *occ, i + 2)?;
+            found.retain(|k| !all.contains(k));
+            all.extend(found);
         }
         Ok(all)
+    }
+
+    fn occurrence_blend_edges(
+        &self,
+        body: &NamedSolid,
+        source: BlendSource,
+        occ: ExtrusionPatternOccurrence,
+        number: usize,
+    ) -> Result<Vec<Vec<u8>>, String> {
+        let found = find_moved_blend_edges(body, self.history, self.document, source, &|pt| {
+            occ.motion.moved(pt)
+        })?;
+        if found.len() < source.edges {
+            let (got, want) = (found.len(), source.edges);
+            return Err(format!(
+                "pattern occurrence {number}: found {got} edges for the blend; expected {want}"
+            ));
+        }
+        Ok(found)
     }
 }
 
@@ -89,18 +98,25 @@ pub(super) fn find_moved_blend_edges(
     let faces = body.face_reference_keys(history, document)?;
     let mut matched = Vec::new();
     for face in faces.iter().filter(|k| is_named_by(source.feature, k)) {
-        let Ok(center) = body.face_bounds_center(history, document, face) else {
-            continue;
-        };
-        let target = place(center);
-        if dist(center, target) > source.size * 1.5
-            && let Some(key) = nearest_edge(&middles, target, source.size)
+        if let Ok(center) = body.face_bounds_center(history, document, face)
+            && let Some(key) = moved_edge_for_center(center, place(center), &middles, source.size)
             && !matched.contains(key)
         {
             matched.push(key.clone());
         }
     }
     Ok(matched)
+}
+
+fn moved_edge_for_center<'a>(
+    center: [f64; 3],
+    target: [f64; 3],
+    middles: &'a [EdgeMiddle],
+    size: f64,
+) -> Option<&'a Vec<u8>> {
+    (dist(center, target) > size * 1.5)
+        .then(|| nearest_edge(middles, target, size))
+        .flatten()
 }
 
 fn is_named_by(feature: FeatureId, key: &[u8]) -> bool {

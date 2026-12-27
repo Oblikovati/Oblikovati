@@ -78,14 +78,9 @@ impl CertifiedNamedSolidEvaluator<'_> {
         let tool = tool
             .sweep_boolean_tool(self.history, self.document)
             .map_err(|msg| sweep_fail(feature, Kind::InvalidResult, msg))?;
+        let label = format!("sweep {operation}");
         let candidate = body
-            .boolean_tools(
-                self.history,
-                self.document,
-                vec![tool],
-                operation,
-                &format!("sweep {operation}"),
-            )
+            .boolean_tools(self.history, self.document, vec![tool], operation, &label)
             .map_err(|decline| sweep_boolean_decline(feature, decline))?;
         self.finalize_boolean_candidate(feature, body, candidate, None, |msg| {
             sweep_fail(feature, Kind::InvalidResult, msg)

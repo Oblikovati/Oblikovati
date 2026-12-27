@@ -69,15 +69,18 @@ impl CertifiedNamedSolidEvaluator<'_> {
         idx: usize,
         (occ, parent): (&[ExtrusionPatternOccurrence], &[u8]),
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        use PatternFeatureSource as S;
         match source {
-            S::Prism(s) => self.apply_single_prism_pattern(feature, current, &s, occ, parent),
-            S::Tool(s) => self.apply_tool_source_pattern(feature, current, *s, idx, occ, parent),
-            S::Chamfer {
+            PatternFeatureSource::Prism(s) => {
+                self.apply_single_prism_pattern(feature, current, &s, occ, parent)
+            }
+            PatternFeatureSource::Tool(s) => {
+                self.apply_tool_source_pattern(feature, current, *s, idx, occ, parent)
+            }
+            PatternFeatureSource::Chamfer {
                 source: id,
                 distance,
             } => self.apply_chamfer_pattern(feature, current, id, distance, occ, parent),
-            S::SolidBody { source: id } => {
+            PatternFeatureSource::SolidBody { source: id } => {
                 self.apply_solid_body_pattern(feature, current, id, occ, parent)
             }
         }
@@ -190,19 +193,32 @@ impl CertifiedNamedSolidEvaluator<'_> {
         let mut tools = Vec::new();
         for &occ in occurrences {
             let m = occurrence_name(self.document, feature, chamfer_source, occ)?;
-            for (i, w) in wedges.iter().enumerate() {
-                tools.push(transform_shape_to_tool(
-                    self.document,
-                    feature,
-                    w,
-                    &occ.motion,
-                    &m,
-                    i,
-                    res,
-                )?);
-            }
+            self.append_wedge_tools(feature, &wedges, &occ.motion, &m, res, &mut tools)?;
         }
         Ok(tools)
+    }
+
+    fn append_wedge_tools(
+        &self,
+        feature: FeatureId,
+        wedges: &[Shape],
+        motion: &crate::feature::move_body::ResolvedBodyMotion,
+        marker: &[u8],
+        res: Option<PrismResolution>,
+        tools: &mut Vec<BooleanTool>,
+    ) -> Result<(), String> {
+        for (i, w) in wedges.iter().enumerate() {
+            tools.push(transform_shape_to_tool(
+                self.document,
+                feature,
+                w,
+                motion,
+                marker,
+                i,
+                res,
+            )?);
+        }
+        Ok(())
     }
 
     fn apply_solid_body_pattern(
