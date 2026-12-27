@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Solid-Model primitives & shape-feature Cucumber steps (#4305).
 
+mod bridge_coil_sweep;
 mod coil_a;
 mod coil_b;
 mod decal;

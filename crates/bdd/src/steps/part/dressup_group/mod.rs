@@ -2,6 +2,7 @@
 //! Black-box Solid-Model / Part dress-up and modify Cucumber steps (#4305).
 
 mod bend_part;
+mod bridge_multibody_hole;
 mod chamfer_bridge;
 mod chamfer_core;
 mod chamfer_partial;
