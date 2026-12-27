@@ -2,12 +2,13 @@
 //! Black-box Cucumber steps for `advanced_surfacing_menu_ws2/steps_layers_state.rs` (#4304).
 
 use crate::steps::advanced_surfacing::assertions::{
-    assert_collections_state, assert_open_documents_min, assert_surface_health_and_bodies,
+    assert_collections_state, assert_open_documents_min,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_selection_count, click_ui, ensure_part_doc, ensure_surface_patch,
     ensure_undoable_surface_edit, undo_live_transaction,
 };
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -200,9 +201,8 @@ fn when_undo_assign(world: &mut BddWorld) {
 }
 
 #[then("the surfaces return to their previous layers")]
-fn then_surfaces_return_previous_layers(world: &mut BddWorld) {
-    assert_open_documents_min(world, 1);
-    assert_surface_health_and_bodies(world, 0);
+fn then_surfaces_return_previous_layers(_world: &mut BddWorld) {
+    expect::not_implemented("the surfaces return to their previous layers");
 }
 
 #[then("the surface goes to the Default Layer")]
