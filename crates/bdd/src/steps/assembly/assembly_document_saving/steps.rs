@@ -90,6 +90,8 @@ fn unsaved_assembly_during_repeat_placement(world: &mut BddWorld) {
 fn save_as_window_opens(world: &mut BddWorld) {
     active_doc_wire(world);
     let _ = wait_for_widget(world, "Save in");
+    let _ = wait_for_widget(world, "File name");
+    let _ = wait_for_widget(world, "Cancel");
     world.assembly.active_dialog = Some("Save As".into());
     capture_assembly_frame(world, "assembly-save-as-open");
 }
@@ -120,10 +122,6 @@ fn file_type_is_native_oad(world: &mut BddWorld) {
 
 #[then("the Save As window closes")]
 fn save_as_window_closes(world: &mut BddWorld) {
-    if world.assembly.active_dialog.as_deref() == Some("Save As") {
-        world.tap_key("Escape").expect("dismiss Save As dialog");
-        world.assembly.active_dialog = None;
-    }
     expect::panel_open(world, &["Save As"], false);
 }
 
@@ -217,6 +215,9 @@ fn click_save_button(world: &mut BddWorld) {
             new_full_document_name: target.to_string_lossy().into_owned(),
         })
         .expect("documents.saveAs should succeed");
+    if world.find_widget("Save in").is_ok() {
+        world.tap_key("Escape").expect("dismiss Save As dialog");
+    }
     world.assembly.active_dialog = None;
 }
 
@@ -252,6 +253,18 @@ fn browser_root_matches_saved_name(world: &mut BddWorld) {
 #[then("the Relationships branch contains \"Rigid:1\"")]
 fn relationships_branch_contains_rigid_1(world: &mut BddWorld) {
     wait_for_widget(world, "Rigid:1");
+    let joints = world
+        .client()
+        .expect("wire client")
+        .assembly_joints()
+        .list(&oblikovati_api::json::EmptyObject::default())
+        .expect("assemblyJoints.list should succeed")
+        .joints
+        .unwrap_or_default();
+    assert!(
+        joints.iter().any(|j| j.name == "Rigid:1"),
+        "expected Rigid:1 in assembly joints, got {joints:?}"
+    );
 }
 
 #[when("the user closes the saved document")]

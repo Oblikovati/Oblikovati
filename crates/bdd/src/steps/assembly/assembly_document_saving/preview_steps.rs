@@ -63,7 +63,14 @@ fn user_cancels_file_picker(world: &mut BddWorld) {
 #[then("the preview shows the assembly component")]
 fn preview_shows_assembly_component(world: &mut BddWorld) {
     active_doc_wire(world);
-    let _ = wait_for_widget(world, "Save Preview Picture");
+    assert!(
+        wait_for_widget(world, "Save Preview Picture").checked,
+        "expected Save Preview Picture to be checked when showing component preview"
+    );
+    assert!(
+        !crate::steps::assembly::helpers::list_occurrences(world).is_empty(),
+        "expected at least one assembly occurrence for preview"
+    );
     capture_assembly_frame(world, "assembly-saving-preview");
 }
 
@@ -169,6 +176,7 @@ fn open_image_browse_control(world: &mut BddWorld) {
 #[then("an image file picker opens")]
 fn image_file_picker_opens(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Open");
+    let _ = wait_for_widget(world, "Cancel");
     capture_assembly_frame(world, "assembly-saving-image-picker-open");
 }
 
@@ -205,6 +213,15 @@ fn open_file_picker_for_reopened_assembly(world: &mut BddWorld) {
 #[then("the saved assembly file has a shaded component thumbnail in the file picker")]
 fn saved_assembly_has_shaded_thumbnail(world: &mut BddWorld) {
     wait_for_widget(world, "Open");
+    wait_for_widget(world, "Cancel");
+    let saved = super::saved_assembly_path(world);
+    let len = std::fs::metadata(&saved)
+        .unwrap_or_else(|e| panic!("saved assembly file missing at {saved:?}: {e}"))
+        .len();
+    assert!(
+        len > 0,
+        "expected non-empty saved assembly file at {saved:?}"
+    );
     capture_assembly_frame(world, "assembly-saving-thumbnail");
 }
 
