@@ -140,7 +140,7 @@ pub(super) fn envelope_is_shown(world: &mut BddWorld, expected: bool) {
 }
 
 /// The place on the screen of a point of the model, in cm.
-fn pixel_of(world: &BddWorld, at: [f64; 3]) -> [i16; 2] {
+pub(super) fn pixel_of(world: &BddWorld, at: [f64; 3]) -> [i16; 2] {
     let window = world.shell.os_window.as_ref();
     let window = window.expect("a live window").bounds;
     let camera = world.client().expect("wire client").view().camera();
