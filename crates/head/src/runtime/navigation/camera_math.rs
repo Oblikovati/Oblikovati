@@ -182,22 +182,26 @@ pub(super) fn oriented(camera: &CameraState, command: GuiOrientCommand) -> Camer
     let Some(frame) = ViewFrame::of(camera) else {
         return camera.clone();
     };
+    let (toward, up) = oriented_axes(&frame, command);
+    looking(camera, &frame, toward, up)
+}
+
+fn oriented_axes(frame: &ViewFrame, command: GuiOrientCommand) -> (Vector, Vector) {
     let ViewFrame {
         right, up, toward, ..
-    } = frame;
-    let negated = |value: Vector| value.map(|part| -part);
-    let (toward, up) = match command {
+    } = *frame;
+    let neg = |v: Vector| v.map(|part| -part);
+    match command {
         GuiOrientCommand::Face(face) => face_view(face),
-        GuiOrientCommand::Corner { right: r, up: u } => corner_view(&frame, r, u),
+        GuiOrientCommand::Corner { right: r, up: u } => corner_view(frame, r, u),
         GuiOrientCommand::Bevel(normal) => bevel_view(toward, normal),
         GuiOrientCommand::Step(GuiViewStep::Right) => (right, up),
-        GuiOrientCommand::Step(GuiViewStep::Left) => (negated(right), up),
-        GuiOrientCommand::Step(GuiViewStep::Up) => (up, negated(toward)),
-        GuiOrientCommand::Step(GuiViewStep::Down) => (negated(up), toward),
-        GuiOrientCommand::Roll { clockwise: true } => (toward, negated(right)),
+        GuiOrientCommand::Step(GuiViewStep::Left) => (neg(right), up),
+        GuiOrientCommand::Step(GuiViewStep::Up) => (up, neg(toward)),
+        GuiOrientCommand::Step(GuiViewStep::Down) => (neg(up), toward),
+        GuiOrientCommand::Roll { clockwise: true } => (toward, neg(right)),
         GuiOrientCommand::Roll { clockwise: false } => (toward, right),
-    };
-    looking(camera, &frame, toward, up)
+    }
 }
 
 fn corner_view(frame: &ViewFrame, right: bool, up: bool) -> (Vector, Vector) {

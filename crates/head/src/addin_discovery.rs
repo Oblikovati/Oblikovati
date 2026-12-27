@@ -51,12 +51,11 @@ pub(crate) fn discover_addins(
             ));
         }
     };
-    let mut paths = Vec::new();
-    for entry in entries {
-        if !entry.directory && shared_library_name(&entry.name) {
-            paths.push(directory.join(entry.name));
-        }
-    }
+    let mut paths: Vec<PathBuf> = entries
+        .into_iter()
+        .filter(|e| !e.directory && shared_library_name(&e.name))
+        .map(|e| directory.join(e.name))
+        .collect();
     paths.sort();
     Ok(paths)
 }

@@ -240,26 +240,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// Each component pattern with the places of its components in the list of the assembly.
-    fn read_patterns(
-        &self,
-        components: &[(String, GuiOccurrencePath)],
-    ) -> Vec<GuiComponentPattern> {
-        let mut out = Vec::new();
-        for r in self.workspace.pattern_records() {
-            let elements = r
-                .elements
-                .iter()
-                .filter_map(|e| {
-                    pattern_element(
-                        components,
-                        &e.occurrences,
-                        (e.index, e.suppressed, e.independent),
-                    )
-                })
-                .collect();
-            out.push(gui_pattern(r.id, r.name, r.lost, elements));
-        }
-        out
+    fn read_patterns(&self, comps: &[(String, GuiOccurrencePath)]) -> Vec<GuiComponentPattern> {
+        self.workspace
+            .pattern_records()
+            .into_iter()
+            .map(|r| {
+                let elements = r
+                    .elements
+                    .iter()
+                    .filter_map(|e| {
+                        let meta = (e.index, e.suppressed, e.independent);
+                        pattern_element(comps, &e.occurrences, meta)
+                    })
+                    .collect();
+                gui_pattern(r.id, r.name, r.lost, elements)
+            })
+            .collect()
     }
 
     fn read_part_rows(&mut self, browser: &mut GuiModelBrowser, issues: &mut Vec<String>) {

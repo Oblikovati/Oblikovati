@@ -22,13 +22,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             ],
             None => self.item_relation_rows(),
         };
-        rows.push(row(
-            "3D Transform",
-            GuiShellAction::RunCommand(TRANSFORM.into()),
-        ));
         let marks = GuiShellAction::SetSketchConstraintMarks;
-        rows.push(row("Show All Constraints", marks(true)));
-        rows.push(row("Hide All Constraints", marks(false)));
+        rows.extend([
+            row("3D Transform", GuiShellAction::RunCommand(TRANSFORM.into())),
+            row("Show All Constraints", marks(true)),
+            row("Hide All Constraints", marks(false)),
+        ]);
         rows
     }
 

@@ -30,12 +30,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         use GuiShellAction as A;
         match action {
-            A::SetPromptFrequency { prompt, frequency } => {
-                self.apply_prompt_frequency_action(*prompt, *frequency)
-            }
+            A::SetPromptFrequency {
+                prompt: p,
+                frequency: f,
+            } => self.apply_prompt_frequency_action(*p, *f),
             A::SectionView(sv) => self.apply_section_view_shell_action(sv),
             A::DismissConstraintDialog => drop(self.dismiss_constraint_dialog()),
-            A::AnswerSuppression(accepted) => self.answer_suppression(*accepted),
+            A::AnswerSuppression(ok) => self.answer_suppression(*ok),
             A::SketchMove(mv) => self.apply_sketch_move_shell_action(*mv),
             A::ConstrainSketch(c) => self.start_sketch_relation(constraint_command(*c)),
             _ => return false,

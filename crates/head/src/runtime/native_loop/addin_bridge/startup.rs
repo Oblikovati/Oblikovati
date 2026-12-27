@@ -79,11 +79,7 @@ impl StartupQueue {
             (Phase::Activating, Ok(NativeCompletion::Finished)) => self.phase = Phase::Waiting,
             // The only control after the startup is the delivery of an event.
             (Phase::Ready, Ok(NativeCompletion::Finished)) => {}
-            (phase, Ok(completion)) => {
-                return Err(format!(
-                    "add-in startup {phase:?}, {completion:?}: expected load, activation, or event"
-                ));
-            }
+            (phase, Ok(c)) => return Err(format!("add-in startup {phase:?}, {c:?}: unexpected")),
         }
         Ok(())
     }

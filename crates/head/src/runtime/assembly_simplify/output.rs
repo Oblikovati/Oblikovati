@@ -181,23 +181,15 @@ fn removed_details(window: &SimplifyWindow) -> Vec<Value> {
     removed.collect()
 }
 
-fn derive_args(
-    window: &SimplifyWindow,
-    part: &SourcePart,
-    removed: &[Value],
-) -> Result<Value, String> {
+fn derive_args(w: &SimplifyWindow, part: &SourcePart, removed: &[Value]) -> Result<Value, String> {
     let file = part
         .file
         .as_ref()
         .ok_or_else(|| format!("{}: expected a saved part", part.name))?;
-    let assembly = window
-        .file
-        .file_name()
-        .unwrap_or_default()
-        .to_string_lossy();
+    let assembly = w.file.file_name().unwrap_or_default().to_string_lossy();
     let component = json!({
-        "assembly": window.file, "occurrence": part.name, "placement": part.placement,
-        "removed": removed, "fill_voids": window.draft.fill_voids,
+        "assembly": w.file, "occurrence": part.name, "placement": part.placement,
+        "removed": removed, "fill_voids": w.draft.fill_voids,
     });
     let name = format!("{assembly}: {}", part.name);
     Ok(json!({ "sourcePath": file, "name": name, "component": component }))

@@ -157,17 +157,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             ..Default::default()
         };
         let req = serde_json::to_vec(&args)
-            .map_err(|err| format!("start_sketch_on_plane {plane:?}: encode error: {err}"))?;
+            .map_err(|e| format!("start_sketch_on_plane {plane:?}: encode error: {e}"))?;
         let mut no_cap = || Err("start_sketch_on_plane: viewport capture unavailable".to_owned());
+        let method = oblikovati_api::wire::METHOD_SKETCH_CREATE;
         let reply = self
-            .dispatch_wire(
-                oblikovati_api::wire::METHOD_SKETCH_CREATE,
-                &req,
-                &mut no_cap,
-            )
-            .map_err(|err| err.0)?;
+            .dispatch_wire(method, &req, &mut no_cap)
+            .map_err(|e| e.0)?;
         serde_json::from_slice(&reply)
-            .map_err(|err| format!("start_sketch_on_plane {plane:?}: decode error: {err}"))
+            .map_err(|e| format!("start_sketch_on_plane {plane:?}: decode error: {e}"))
     }
 }
 

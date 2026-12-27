@@ -112,15 +112,11 @@ fn renumber_copies(
     copies
         .into_iter()
         .map(|(source, file, name)| {
-            let id = before
-                .iter()
-                .position(|id| *id == source)
-                .and_then(|index| after.get(index).copied())
-                .ok_or_else(|| {
-                    WorkspaceError::Invalid(format!(
-                        "component {source}: expected the component in the new assembly"
-                    ))
-                })?;
+            let idx = before.iter().position(|id| *id == source);
+            let id = idx.and_then(|i| after.get(i).copied()).ok_or_else(|| {
+                let msg = format!("component {source}: expected the component in the new assembly");
+                WorkspaceError::Invalid(msg)
+            })?;
             Ok((id, file, name))
         })
         .collect()

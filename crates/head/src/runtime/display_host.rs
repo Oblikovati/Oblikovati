@@ -273,11 +273,8 @@ fn push_key_events<S: DisplaySurface>(
         push_physical_key(surface, key, modifiers);
         return Ok(());
     }
-    if !modifiers.control
-        && !modifiers.alt
-        && raw_key.chars().count() == 1
-        && let Some(ch) = raw_key.chars().next().filter(|c| !c.is_control())
-    {
+    let plain = !modifiers.control && !modifiers.alt && raw_key.chars().count() == 1;
+    if plain && let Some(ch) = raw_key.chars().next().filter(|c| !c.is_control()) {
         surface.push_event(ViewportEvent::Input(ViewportInput::Text(ch)));
         return Ok(());
     }

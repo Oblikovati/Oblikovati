@@ -65,21 +65,23 @@ impl CopyWindow {
     }
 
     fn shown(&self, assembly: String) -> GuiCopyWindow {
+        let plane = self
+            .plane
+            .as_ref()
+            .map_or_else(String::new, |(n, _)| n.clone());
+        let files = self
+            .outputs
+            .rows
+            .iter()
+            .map(outputs::Output::shown)
+            .collect();
         GuiCopyWindow {
             kind: self.kind,
             draft: self.draft.clone(),
             assembly,
             components: self.rows.iter().map(CopyRow::shown).collect(),
-            plane: self
-                .plane
-                .as_ref()
-                .map_or_else(String::new, |(n, _)| n.clone()),
-            files: self
-                .outputs
-                .rows
-                .iter()
-                .map(outputs::Output::shown)
-                .collect(),
+            plane,
+            files,
             can_increment: self.outputs.can_increment,
             can_continue: self.can_continue(),
             refusal: self.outputs.refusal.clone(),
