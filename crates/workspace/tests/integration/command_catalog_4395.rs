@@ -240,22 +240,28 @@ fn shape_generator_is_registered_enabled_in_part_and_resolvable_by_alias() {
 fn part_4424_commands_are_in_vocabulary_catalog_and_resolve_aliases() {
     let vocab = oblikovati_command_core::CommandVocabulary::default_vocabulary();
     let (ws, _, _) = part_workspace("Part");
-    for (id, alias) in [
-        ("Part.Simplify", "SIMPLIFY"),
-        ("Part.RepairBodies", "REPAIRBODIES"),
-        ("Manage.IMate", "Part.CreateIMate"),
-        ("Create.Decal", "DECAL"),
-        ("Freeform.AlignForm", "ALIGNFORM"),
-        ("Inspect.CurvatureComb", "Surface.CurvatureComb"),
+    for (id, vocab_word, catalog_alias) in [
+        ("Part.Simplify", "SIMPLIFY", "SMPL"),
+        ("Part.RepairBodies", "REPAIRBODIES", "RPR"),
+        ("Manage.IMate", "Part.CreateIMate", "IMT"),
+        ("Create.Decal", "DECAL", "DEC"),
+        ("Freeform.AlignForm", "ALIGNFORM", "Part.AlignForm"),
+        (
+            "Inspect.CurvatureComb",
+            "CURVATURECOMB",
+            "Surface.CurvatureComb",
+        ),
     ] {
-        assert!(
-            vocab.by_action_id(id).is_some(),
-            "{id:?} must be registered in CommandVocabulary"
-        );
+        let entry = vocab
+            .resolve(vocab_word)
+            .unwrap_or_else(|| panic!("{vocab_word:?} must resolve in CommandVocabulary"));
+        assert_eq!(entry.action_id, id);
         let desc = ws
             .catalog()
-            .resolve_id_or_alias(alias)
-            .unwrap_or_else(|| panic!("alias {alias:?} must resolve in live CommandCatalog"));
+            .resolve_id_or_alias(catalog_alias)
+            .unwrap_or_else(|| {
+                panic!("alias {catalog_alias:?} must resolve in live CommandCatalog")
+            });
         assert_eq!(desc.id, id);
         assert!(
             desc.is_enabled_for(&ws.catalog().catalog_state()),
