@@ -133,6 +133,14 @@ fn shown_tool(edited: &SurfacingFeatureDefinition) -> &'static str {
     }
 }
 
+fn shown_fair_sizes(smoothing_factor: f64, iterations: usize, lock: bool) -> InitialPanelValues {
+    panel_map([
+        ("smoothing", number(smoothing_factor)),
+        ("iterations", number(iterations as f64)),
+        ("lockEnds", PanelValue::Toggle(lock)),
+    ])
+}
+
 fn shown_sizes(recipe: Option<&CurveEditRecipe>) -> InitialPanelValues {
     match recipe {
         Some(CurveEditRecipe::Rebuild { degree, spans }) => panel_map([
@@ -143,11 +151,7 @@ fn shown_sizes(recipe: Option<&CurveEditRecipe>) -> InitialPanelValues {
             smoothing_factor,
             iterations,
             lock_end_tangents,
-        }) => panel_map([
-            ("smoothing", number(*smoothing_factor)),
-            ("iterations", number(*iterations as f64)),
-            ("lockEnds", PanelValue::Toggle(*lock_end_tangents)),
-        ]),
+        }) => shown_fair_sizes(*smoothing_factor, *iterations, *lock_end_tangents),
         Some(CurveEditRecipe::Offset { distance }) => {
             panel_map([("distance", expr_val(*distance, "cm"))])
         }

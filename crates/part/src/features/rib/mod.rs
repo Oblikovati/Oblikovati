@@ -55,34 +55,47 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
     panel_request,
 };
 
+fn rib_direction_label(dir: RibDirection) -> &'static str {
+    match dir {
+        RibDirection::ParallelToSketchPlane => "ParallelToSketchPlane",
+        RibDirection::NormalToSketchPlane => "NormalToSketchPlane",
+    }
+}
+
+fn rib_side_label(side: RibThickenSide) -> &'static str {
+    match side {
+        RibThickenSide::Symmetric => "Symmetric",
+        RibThickenSide::Side1 => "Side1",
+        RibThickenSide::Side2 => "Side2",
+    }
+}
+
 fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
     let PartFeatureDefinition::SketchRib(rib) = def else {
         return InitialPanelValues::new();
     };
     let sketch = rib.sketch().0;
-    let curves = rib.profile_curves().iter();
-    let curves = curves.map(|curve| format!("sketch:{sketch}/entity/{}", curve.0));
-    let direction = match rib.direction() {
-        RibDirection::ParallelToSketchPlane => "ParallelToSketchPlane",
-        RibDirection::NormalToSketchPlane => "NormalToSketchPlane",
-    };
-    let side = match rib.thicken_side() {
-        RibThickenSide::Symmetric => "Symmetric",
-        RibThickenSide::Side1 => "Side1",
-        RibThickenSide::Side2 => "Side2",
-    };
+    let curves = rib
+        .profile_curves()
+        .iter()
+        .map(|c| format!("sketch:{sketch}/entity/{}", c.0));
     let extent = if rib.to_next() { "ToNext" } else { "Distance" };
     let mut values = panel_map([
         ("profile", sel_val(curves.collect())),
         ("thickness", length_value(&rib.thickness(), doc)),
-        ("side", choice_value(side)),
-        ("direction", choice_value(direction)),
+        ("side", choice_value(rib_side_label(rib.thicken_side()))),
+        (
+            "direction",
+            choice_value(rib_direction_label(rib.direction())),
+        ),
         ("flip", PanelValue::Toggle(rib.flip_direction())),
         ("extent", choice_value(extent)),
         ("extend_profile", PanelValue::Toggle(rib.extend_profile())),
     ]);
-    let depth = rib.depth().map(|depth| length_value(&depth, doc));
-    values.extend(depth.map(|depth| ("depth".to_owned(), depth)));
+    values.extend(
+        rib.depth()
+            .map(|d| ("depth".to_owned(), length_value(&d, doc))),
+    );
     values
 }
 

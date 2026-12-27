@@ -117,6 +117,65 @@ pub struct ResolvedMark {
     pub direction: MarkDirection,
 }
 
+fn validate_mark_curves(index: usize, curves: &[SketchEntityId]) -> Result<(), String> {
+    if curves.is_empty() {
+        return Err(format!(
+            "mark geometry set {index}: expected at least one sketch curve"
+        ));
+    }
+    let mut unique = BTreeSet::new();
+    for curve in curves {
+        if curve.0 == 0 || !unique.insert(*curve) {
+            return Err(format!(
+                "mark geometry set {index} curve {curve:?}: expected unique nonzero curve id"
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn validate_mark_geometry_set(index: usize, set: &MarkGeometrySet) -> Result<(), String> {
+    if set.sketch.0 == 0 {
+        let sk = set.sketch;
+        return Err(format!(
+            "mark geometry set {index} sketch {sk:?}: expected nonzero sketch id"
+        ));
+    }
+    validate_mark_curves(index, &set.curves)
+}
+
+fn validate_mark_faces(
+    method: MarkMethod,
+    faces: &[Vec<u8>],
+    document: oblikovati_foundation::DocumentGuid,
+) -> Result<Vec<FeatureId>, String> {
+    if method == MarkMethod::WrapToFace && faces.is_empty() {
+        return Err("mark wrap faces: expected at least one target face for Wrap to Face".into());
+    }
+    let mut seen = BTreeSet::new();
+    faces
+        .iter()
+        .map(|face| validate_one_mark_face(face, document, &mut seen))
+        .collect()
+}
+
+fn validate_one_mark_face<'a>(
+    face: &'a [u8],
+    document: oblikovati_foundation::DocumentGuid,
+    seen: &mut BTreeSet<&'a [u8]>,
+) -> Result<FeatureId, String> {
+    let (face_doc, face_source) = reference_identity(face, 1, "mark face")?;
+    if face_doc != document {
+        return Err(format!(
+            "mark face document {face_doc:?}: expected body document {document:?}"
+        ));
+    }
+    if !seen.insert(face) {
+        return Err("mark faces: expected unique face reference keys".into());
+    }
+    Ok(face_source)
+}
+
 impl MarkDefinition {
     /// Validate and construct a Mark definition from its serialized recipe.
     /// Example: `MarkDefinition::from_recipe(recipe)?`.
@@ -131,46 +190,12 @@ impl MarkDefinition {
         if recipe.geometry_sets.is_empty() {
             return Err("mark geometry sets: expected at least one geometry set".into());
         }
-        for (index, set) in recipe.geometry_sets.iter().enumerate() {
-            if set.sketch.0 == 0 {
-                return Err(format!(
-                    "mark geometry set {index} sketch {:?}: expected nonzero sketch id",
-                    set.sketch
-                ));
-            }
-            if set.curves.is_empty() {
-                return Err(format!(
-                    "mark geometry set {index}: expected at least one sketch curve"
-                ));
-            }
-            let mut unique = BTreeSet::new();
-            for curve in &set.curves {
-                if curve.0 == 0 || !unique.insert(*curve) {
-                    return Err(format!(
-                        "mark geometry set {index} curve {curve:?}: expected unique nonzero curve id"
-                    ));
-                }
-            }
-        }
-        if recipe.method == MarkMethod::WrapToFace && recipe.faces.is_empty() {
-            return Err(
-                "mark wrap faces: expected at least one target face for Wrap to Face".into(),
-            );
-        }
-        let mut face_sources = Vec::with_capacity(recipe.faces.len());
-        let mut seen_faces = BTreeSet::new();
-        for face in &recipe.faces {
-            let (face_doc, face_source) = reference_identity(face, 1, "mark face")?;
-            if face_doc != document {
-                return Err(format!(
-                    "mark face document {face_doc:?}: expected body document {document:?}"
-                ));
-            }
-            if !seen_faces.insert(face.as_slice()) {
-                return Err("mark faces: expected unique face reference keys".into());
-            }
-            face_sources.push(face_source);
-        }
+        recipe
+            .geometry_sets
+            .iter()
+            .enumerate()
+            .try_for_each(|(i, s)| validate_mark_geometry_set(i, s))?;
+        let face_sources = validate_mark_faces(recipe.method, &recipe.faces, document)?;
         Ok(Self {
             recipe,
             body_source,
@@ -224,18 +249,18 @@ impl MarkDefinition {
         snapshot: &S,
     ) -> Result<FeatureReadFootprint, String> {
         let part = snapshot.to_part_eval_snapshot();
-        let snapshot = &part;
-        let mut keys = BTreeSet::new();
+        let mut keys = BTreeSet::from([FeatureReadKey::Feature(self.body_source)]);
+        keys.extend(
+            self.face_sources
+                .iter()
+                .map(|&s| FeatureReadKey::Feature(s)),
+        );
         let mut unattributed = false;
-        keys.insert(FeatureReadKey::Feature(self.body_source));
-        for &source in &self.face_sources {
-            keys.insert(FeatureReadKey::Feature(source));
-        }
         for set in &self.recipe.geometry_sets {
-            let sketch = snapshot
+            let sketch = part
                 .sketches
                 .get(set.sketch)
-                .map_err(|cause| format!("mark sketch {:?}: {cause}", set.sketch))?;
+                .map_err(|c| format!("mark sketch {:?}: {c}", set.sketch))?;
             keys.extend(sketch.read_footprint().keys().iter().copied());
             unattributed |= sketch.read_footprint().has_unattributed_reads();
         }
@@ -249,28 +274,38 @@ impl MarkDefinition {
         snapshot: &DocumentSnapshot,
         datums: &WorkGeometryEvaluation,
     ) -> Result<ResolvedMark, String> {
-        let mut resolved_sets = Vec::with_capacity(self.recipe.geometry_sets.len());
-        for set in &self.recipe.geometry_sets {
-            let sketch = snapshot
-                .require_converged_sketch_with_datums(set.sketch, datums)
-                .map_err(|cause| format!("mark sketch {}: {cause}", set.sketch.0))?;
-            let polylines_3d =
-                sample_sketch_curves_3d(sketch.sketch.geometry(), sketch.plane, &set.curves)?;
-            resolved_sets.push(ResolvedMarkGeometrySet {
-                mark_type: set.mark_type,
-                plane: sketch.plane,
-                polylines_3d,
-            });
-        }
+        let geometry_sets = self
+            .recipe
+            .geometry_sets
+            .iter()
+            .map(|set| resolve_mark_set(set, snapshot, datums))
+            .collect::<Result<Vec<_>, _>>()?;
         Ok(ResolvedMark {
             body: self.recipe.body.clone(),
-            geometry_sets: resolved_sets,
+            geometry_sets,
             method: self.recipe.method,
             faces: self.recipe.faces.clone(),
             automatic_face_chain: self.recipe.automatic_face_chain,
             direction: self.recipe.direction,
         })
     }
+}
+
+fn resolve_mark_set(
+    set: &MarkGeometrySet,
+    snapshot: &DocumentSnapshot,
+    datums: &WorkGeometryEvaluation,
+) -> Result<ResolvedMarkGeometrySet, String> {
+    let sketch = snapshot
+        .require_converged_sketch_with_datums(set.sketch, datums)
+        .map_err(|cause| format!("mark sketch {}: {cause}", set.sketch.0))?;
+    let polylines_3d =
+        sample_sketch_curves_3d(sketch.sketch.geometry(), sketch.plane, &set.curves)?;
+    Ok(ResolvedMarkGeometrySet {
+        mark_type: set.mark_type,
+        plane: sketch.plane,
+        polylines_3d,
+    })
 }
 
 fn sample_sketch_curves_3d(
@@ -290,70 +325,84 @@ fn sample_sketch_curves_3d(
     Ok(polylines)
 }
 
-fn sample_one_curve_2d(
-    geometry: &Sketch2D,
-    curve_id: SketchEntityId,
-) -> Result<Vec<[f64; 2]>, String> {
-    if let Ok(line) = geometry.line(curve_id) {
-        let a = geometry
-            .point(line.endpoints[0])
-            .map_err(|cause| format!("mark line {curve_id:?}: {cause}"))?;
-        let b = geometry
-            .point(line.endpoints[1])
-            .map_err(|cause| format!("mark line {curve_id:?}: {cause}"))?;
-        return Ok(vec![a.position, b.position]);
-    }
-    if let Ok(circle) = geometry.circle(curve_id) {
-        let center = geometry
-            .point(circle.center)
-            .map_err(|cause| format!("mark circle {curve_id:?}: {cause}"))?
-            .position;
-        let steps = 32usize;
-        let mut pts = Vec::with_capacity(steps + 1);
-        for i in 0..=steps {
+fn sample_circle_2d(center: [f64; 2], radius: f64) -> Vec<[f64; 2]> {
+    let steps = 32usize;
+    (0..=steps)
+        .map(|i| {
             let theta = (i as f64 / steps as f64) * std::f64::consts::TAU;
-            pts.push([
-                center[0] + circle.radius * theta.cos(),
-                center[1] + circle.radius * theta.sin(),
-            ]);
-        }
-        return Ok(pts);
+            [
+                center[0] + radius * theta.cos(),
+                center[1] + radius * theta.sin(),
+            ]
+        })
+        .collect()
+}
+
+fn sample_arc_points(center: [f64; 2], start: [f64; 2], end: [f64; 2], ccw: bool) -> Vec<[f64; 2]> {
+    let radius = (start[0] - center[0])
+        .hypot(start[1] - center[1])
+        .max(crate::tolerances::DIRECTION_TOL);
+    let a0 = (start[1] - center[1]).atan2(start[0] - center[0]);
+    let mut a1 = (end[1] - center[1]).atan2(end[0] - center[0]);
+    if ccw && a1 <= a0 {
+        a1 += std::f64::consts::TAU;
+    } else if !ccw && a1 >= a0 {
+        a1 -= std::f64::consts::TAU;
     }
-    if let Ok(arc) = geometry.arc(curve_id) {
-        let center = geometry
-            .point(arc.center)
-            .map_err(|cause| format!("mark arc {curve_id:?}: {cause}"))?
-            .position;
-        let start = geometry
-            .point(arc.start)
-            .map_err(|cause| format!("mark arc {curve_id:?}: {cause}"))?
-            .position;
-        let end = geometry
-            .point(arc.end)
-            .map_err(|cause| format!("mark arc {curve_id:?}: {cause}"))?
-            .position;
-        let radius = ((start[0] - center[0]).hypot(start[1] - center[1]))
-            .max(crate::tolerances::DIRECTION_TOL);
-        let a0 = (start[1] - center[1]).atan2(start[0] - center[0]);
-        let mut a1 = (end[1] - center[1]).atan2(end[0] - center[0]);
-        if arc.counter_clockwise {
-            if a1 <= a0 {
-                a1 += std::f64::consts::TAU;
-            }
-        } else if a1 >= a0 {
-            a1 -= std::f64::consts::TAU;
-        }
-        let steps = 20usize;
-        let mut pts = Vec::with_capacity(steps + 1);
-        for i in 0..=steps {
-            let t = i as f64 / steps as f64;
-            let a = a0 + (a1 - a0) * t;
-            pts.push([center[0] + radius * a.cos(), center[1] + radius * a.sin()]);
-        }
-        return Ok(pts);
+    (0..=20)
+        .map(|i| {
+            let a = a0 + (a1 - a0) * (i as f64 / 20.0);
+            [center[0] + radius * a.cos(), center[1] + radius * a.sin()]
+        })
+        .collect()
+}
+
+fn sample_arc_2d(geometry: &Sketch2D, id: SketchEntityId) -> Result<Vec<[f64; 2]>, String> {
+    let arc = geometry
+        .arc(id)
+        .map_err(|c| format!("mark arc {id:?}: {c}"))?;
+    let pt = |pid| {
+        geometry
+            .point(pid)
+            .map(|p| p.position)
+            .map_err(|c| format!("mark arc {id:?}: {c}"))
+    };
+    Ok(sample_arc_points(
+        pt(arc.center)?,
+        pt(arc.start)?,
+        pt(arc.end)?,
+        arc.counter_clockwise,
+    ))
+}
+
+fn sample_line_2d(geometry: &Sketch2D, id: SketchEntityId) -> Result<Vec<[f64; 2]>, String> {
+    let line = geometry
+        .line(id)
+        .map_err(|c| format!("mark line {id:?}: {c}"))?;
+    let a = geometry
+        .point(line.endpoints[0])
+        .map_err(|c| format!("mark line {id:?}: {c}"))?;
+    let b = geometry
+        .point(line.endpoints[1])
+        .map_err(|c| format!("mark line {id:?}: {c}"))?;
+    Ok(vec![a.position, b.position])
+}
+
+fn sample_one_curve_2d(geometry: &Sketch2D, id: SketchEntityId) -> Result<Vec<[f64; 2]>, String> {
+    if geometry.line(id).is_ok() {
+        return sample_line_2d(geometry, id);
+    }
+    if let Ok(circle) = geometry.circle(id) {
+        let c = geometry
+            .point(circle.center)
+            .map_err(|e| format!("mark circle {id:?}: {e}"))?;
+        return Ok(sample_circle_2d(c.position, circle.radius));
+    }
+    if geometry.arc(id).is_ok() {
+        return sample_arc_2d(geometry, id);
     }
     Err(format!(
-        "mark curve {curve_id:?}: expected a line, circle, or arc in the selected sketch"
+        "mark curve {id:?}: expected a line, circle, or arc in the selected sketch"
     ))
 }
 

@@ -39,10 +39,23 @@ impl WorkAxisConstruction {
         &self,
         resolver: &impl WorkPlaneExtendedResolver,
     ) -> Result<WorkAxisLine, WorkGeometryError> {
-        let line = match self {
-            Self::TwoPlanes([first, second]) => WorkAxisLine::plane_intersection(
-                first.clone().frame(resolver)?,
-                second.clone().frame(resolver)?,
+        match self {
+            Self::Edge(edge) => resolver.edge_axis(edge),
+            Self::RevolvedFace(face) => resolver.revolved_face_axis(face),
+            _ => self
+                .evaluate_geometric(resolver)
+                .and_then(|r| r.map_err(WorkGeometryError::Axis)),
+        }
+    }
+
+    fn evaluate_geometric(
+        &self,
+        resolver: &impl WorkPlaneExtendedResolver,
+    ) -> Result<Result<WorkAxisLine, super::WorkAxisError>, WorkGeometryError> {
+        Ok(match self {
+            Self::TwoPlanes([a, b]) => WorkAxisLine::plane_intersection(
+                a.clone().frame(resolver)?,
+                b.clone().frame(resolver)?,
             ),
             Self::NormalToPlane { plane, point } => WorkAxisLine::normal_to_plane_through_point(
                 plane.clone().frame(resolver)?,
@@ -52,10 +65,8 @@ impl WorkAxisConstruction {
                 line.resolve(resolver)?,
                 point.resolve(resolver)?,
             ),
-            Self::Edge(edge) => return resolver.edge_axis(edge),
-            Self::RevolvedFace(face) => return resolver.revolved_face_axis(face),
-        };
-        line.map_err(WorkGeometryError::Axis)
+            Self::Edge(_) | Self::RevolvedFace(_) => unreachable!(),
+        })
     }
 
     /// Calculate a line that needs no body; example: `construction.evaluate_plain(&resolver)?`.

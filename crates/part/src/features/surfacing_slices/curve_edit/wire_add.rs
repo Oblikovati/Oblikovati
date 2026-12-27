@@ -42,34 +42,43 @@ pub(crate) const EDIT_CURVE_ARGS: ArgTable = ArgTable {
     ..NO_ARGS
 };
 
-/// Make a curve from a selected curve; `operation` names how.
-pub(crate) fn add_edited_curve(
+fn resolve_curve_refs(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
-    args: &Value,
-) -> AddedFeature {
-    let kind = KIND_EDIT_CURVE;
-    let source = SourceArgs { args, kind };
-    let tool = named_tool(source)?;
-    source.only(tool.args)?;
+    source: SourceArgs<'_>,
+    tool: &CurveTool,
+) -> Result<(crate::surfacing::NurbsCurve3D, SurfacingInputRefs), DomainError> {
     let mut refs = place_references(doc, eval, source, tool)?;
-    let mut curves = CurveInputs::new(doc, eval, args, kind);
+    let mut curves = CurveInputs::new(doc, eval, source.args, source.kind);
     let curve = curves.curve("curve")?;
     if tool.args.contains(&"second") {
         curves.curve("second")?;
     }
     refs.sketch_curve_refs = curves.references()?.sketch_curve_refs;
     if refs.sketch_curve_refs.is_empty() {
-        let expected = "a reference to a curve of the part";
-        return Err(wire_err(source.label("curve"), expected));
+        let msg = "a reference to a curve of the part";
+        return Err(wire_err(source.label("curve"), msg));
     }
-    let (curve_kind, recipe) = recipe(doc, source, tool)?;
-    let operation = SurfacingOperation::Curve3D {
-        kind: curve_kind,
-        curve,
+    Ok((curve, refs))
+}
+
+/// Make a curve from a selected curve; `operation` names how.
+pub(crate) fn add_edited_curve(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    args: &Value,
+) -> AddedFeature {
+    let source = SourceArgs {
+        args,
+        kind: KIND_EDIT_CURVE,
     };
-    let options = SurfacingEvalOptions::default();
-    finalize_from_sources(doc, kind, operation, refs, (recipe, options))
+    let tool = named_tool(source)?;
+    source.only(tool.args)?;
+    let (curve, refs) = resolve_curve_refs(doc, eval, source, tool)?;
+    let (kind, recipe) = recipe(doc, source, tool)?;
+    let op = SurfacingOperation::Curve3D { kind, curve };
+    let opts = (recipe, SurfacingEvalOptions::default());
+    finalize_from_sources(doc, KIND_EDIT_CURVE, op, refs, opts)
 }
 
 /// The surface and the plane that the tool uses.
@@ -99,33 +108,38 @@ fn named_tool(source: SourceArgs<'_>) -> Result<&'static CurveTool, DomainError>
 
 type Recipe = (SurfacingCurveKind, Option<CurveEditRecipe>);
 
+fn offset_recipe(doc: &PartDocument, source: SourceArgs<'_>) -> Result<Recipe, DomainError> {
+    source.required("plane")?;
+    let distance = source.length(doc, "distance")?;
+    Ok((
+        SurfacingCurveKind::OffsetCurve,
+        Some(CurveEditRecipe::Offset { distance }),
+    ))
+}
+
+fn fillet_recipe(doc: &PartDocument, source: SourceArgs<'_>) -> Result<Recipe, DomainError> {
+    let radius = source.length(doc, "radius")?;
+    Ok((
+        SurfacingCurveKind::CurveFillet,
+        Some(CurveEditRecipe::Fillet { radius }),
+    ))
+}
+
 fn recipe(
     doc: &PartDocument,
     source: SourceArgs<'_>,
     tool: &CurveTool,
 ) -> Result<Recipe, DomainError> {
     use SurfacingCurveKind as Kind;
+    let project = CurveEditRecipe::Project { direction: None };
     Ok(match tool.name {
         "reverse" => (Kind::ReverseCurve, None),
         "rebuild" => (Kind::RebuildCurve, Some(rebuild(source)?)),
         "fair" => (Kind::FairCurve, Some(fair(source)?)),
         "planarize" => (Kind::PlanarizeCurve, Some(BEST_FIT)),
-        "offset" => {
-            source.required("plane")?;
-            let distance = source.length(doc, "distance")?;
-            (
-                Kind::OffsetCurve,
-                Some(CurveEditRecipe::Offset { distance }),
-            )
-        }
-        "fillet" => {
-            let radius = source.length(doc, "radius")?;
-            (Kind::CurveFillet, Some(CurveEditRecipe::Fillet { radius }))
-        }
-        _ => {
-            let project = CurveEditRecipe::Project { direction: None };
-            (Kind::ProjectedCurve, Some(project))
-        }
+        "offset" => return offset_recipe(doc, source),
+        "fillet" => return fillet_recipe(doc, source),
+        _ => (Kind::ProjectedCurve, Some(project)),
     })
 }
 

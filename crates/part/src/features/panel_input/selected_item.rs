@@ -24,6 +24,22 @@ pub(crate) enum SelectedItem {
     Profile(DocumentSketchId, usize),
 }
 
+fn try_topology_item(
+    input: &PanelInput<'_>,
+    item: &str,
+) -> Result<Option<SelectedItem>, DomainError> {
+    for (kind, make) in [
+        ("face", SelectedItem::Face as fn(Vec<u8>) -> SelectedItem),
+        ("edge", SelectedItem::Edge),
+    ] {
+        if item.starts_with(&format!("{kind}:")) || item.contains(&format!("/{kind}/")) {
+            let key = input.entity_key(FIELD, item, kind)?;
+            return decode_wire_ref(&key, FIELD).map(make).map(Some);
+        }
+    }
+    Ok(None)
+}
+
 /// Read a selection item. Work planes, axes, and points are not here, because their reference
 /// is already their name.
 pub(crate) fn selected_item(
@@ -39,14 +55,8 @@ pub(crate) fn selected_item(
     if item.contains(',') {
         return input.point(FIELD, item).map(SelectedItem::Point);
     }
-    for (kind, make) in [
-        ("face", SelectedItem::Face as fn(Vec<u8>) -> SelectedItem),
-        ("edge", SelectedItem::Edge),
-    ] {
-        if item.starts_with(&format!("{kind}:")) || item.contains(&format!("/{kind}/")) {
-            let key = input.entity_key(FIELD, item, kind)?;
-            return decode_wire_ref(&key, FIELD).map(make);
-        }
+    if let Some(topo) = try_topology_item(&input, item)? {
+        return Ok(topo);
     }
     resolve_body_selector(part, item, FIELD).map(SelectedItem::Body)
 }

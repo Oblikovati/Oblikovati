@@ -89,31 +89,38 @@ fn shown_thread(thread: &HoleThreadSpec, kind: HoleKind) -> InitialPanelValues {
     ])
 }
 
+fn seat_pair(
+    kind: &'static str,
+    diameter: PanelValue,
+    size: (&'static str, PanelValue),
+) -> InitialPanelValues {
+    panel_map([
+        ("seat", choice_value(kind)),
+        ("seat_diameter", diameter),
+        size,
+    ])
+}
+
 pub(crate) fn seat(seat: &HoleSeat, doc: &PartDocument) -> InitialPanelValues {
-    let (kind, diameter, size) = match seat {
-        HoleSeat::None => return panel_map([("seat", choice_value("None"))]),
-        HoleSeat::Counterbore { diameter, depth } => (
+    match seat {
+        HoleSeat::None => panel_map([("seat", choice_value("None"))]),
+        HoleSeat::Counterbore { diameter, depth } => seat_pair(
             "Counterbore",
-            diameter,
+            length_value(diameter, doc),
             ("seat_depth", length_value(depth, doc)),
         ),
-        HoleSeat::Spotface { diameter, depth } => (
+        HoleSeat::Spotface { diameter, depth } => seat_pair(
             "Spotface",
-            diameter,
+            length_value(diameter, doc),
             ("seat_depth", length_value(depth, doc)),
         ),
         HoleSeat::Countersink {
             diameter,
             angle_deg,
-        } => (
+        } => seat_pair(
             "Countersink",
-            diameter,
+            length_value(diameter, doc),
             ("seat_angle", expr_val(*angle_deg, "deg")),
         ),
-    };
-    panel_map([
-        ("seat", choice_value(kind)),
-        ("seat_diameter", length_value(diameter, doc)),
-        size,
-    ])
+    }
 }

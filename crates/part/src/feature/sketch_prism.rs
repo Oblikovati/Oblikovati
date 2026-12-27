@@ -90,7 +90,14 @@ impl SketchPrismDefinition {
         selection: SketchPrismSelection,
         displacement: [DatumLength; 3],
     ) -> Result<Self, SketchPrismError> {
-        let definition = Self {
+        let definition = Self::empty((sketch, selection, displacement));
+        validation::validate_sources(&definition).map_err(|cause| definition.decline(cause))?;
+        Ok(definition)
+    }
+
+    fn empty(args: (DocumentSketchId, SketchPrismSelection, [DatumLength; 3])) -> Self {
+        let (sketch, selection, displacement) = args;
+        Self {
             sketch,
             selection,
             additional_outputs: Vec::new(),
@@ -105,9 +112,7 @@ impl SketchPrismDefinition {
             auto_boolean: None,
             flip_side_to_cut: false,
             thin_feature: None,
-        };
-        validation::validate_sources(&definition).map_err(|cause| definition.decline(cause))?;
-        Ok(definition)
+        }
     }
     /// Inspect the stable source sketch identity for owner incidence queries.
     ///
@@ -358,33 +363,33 @@ impl SketchPrismDefinition {
     /// # fn eq(a: &SketchPrismDefinition, b: &SketchPrismDefinition) -> bool { a.same_recipe(b) }
     /// ```
     pub fn same_recipe(&self, other: &Self) -> bool {
+        let same_extent = matches!((&self.extent, &other.extent), (None, None))
+            || matches!((&self.extent, &other.extent), (Some(a), Some(b)) if a.same_recipe(b));
         self.sketch == other.sketch
             && self.selection == other.selection
             && self.additional_outputs == other.additional_outputs
             && self.direction == other.direction
-            && match (&self.extent, &other.extent) {
-                (None, None) => true,
-                (Some(a), Some(b)) => a.same_recipe(b),
-                _ => false,
-            }
+            && same_extent
             && self.boolean_target == other.boolean_target
             && self.additional_boolean_targets == other.additional_boolean_targets
             && self.auto_boolean == other.auto_boolean
             && self.flip_side_to_cut == other.flip_side_to_cut
             && self.thin_feature == other.thin_feature
-            && [self.taper, self.second_taper]
-                .into_iter()
-                .zip([other.taper, other.second_taper])
-                .all(|pair| match pair {
-                    (None, None) => true,
-                    (Some(a), Some(b)) => a.same_recipe(b),
-                    _ => false,
-                })
-            && match (self.second_depth, other.second_depth) {
-                (None, None) => true,
-                (Some(a), Some(b)) => a.same_recipe(b),
-                _ => false,
-            }
+            && self.same_scalars(other)
+    }
+
+    fn same_scalars(&self, other: &Self) -> bool {
+        let same_angle = |a: Option<DatumAngle>, b: Option<DatumAngle>| {
+            matches!((a, b), (None, None))
+                || matches!((a, b), (Some(x), Some(y)) if x.same_recipe(y))
+        };
+        let same_len = |a: Option<DatumLength>, b: Option<DatumLength>| {
+            matches!((a, b), (None, None))
+                || matches!((a, b), (Some(x), Some(y)) if x.same_recipe(y))
+        };
+        same_angle(self.taper, other.taper)
+            && same_angle(self.second_taper, other.second_taper)
+            && same_len(self.second_depth, other.second_depth)
             && self
                 .displacement
                 .into_iter()

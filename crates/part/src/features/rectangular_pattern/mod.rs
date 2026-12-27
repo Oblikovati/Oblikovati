@@ -186,16 +186,17 @@ fn rectangular_recipe(
         occurrence_count(args.count_x, "countX", 2)?,
         occurrence_count(args.count_y, "countY", 1)?,
     ];
+    let steps = [
+        grid_step(args.step_x, "stepX", counts[0])?,
+        grid_step(args.step_y, "stepY", counts[1])?,
+    ];
     Ok(RectangularPatternRecipe {
         version: 1,
         sources,
         counts,
         fitted: is_fitted(&placement.spacing_type)?,
         suppressed: suppressed_elements(placement)?,
-        steps: [
-            grid_step(args.step_x, "stepX", counts[0])?,
-            grid_step(args.step_y, "stepY", counts[1])?,
-        ],
+        steps,
         mid_plane: [args.mid_plane_x, args.mid_plane_y],
         options: Default::default(),
     })

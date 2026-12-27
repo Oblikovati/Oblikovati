@@ -108,25 +108,22 @@ impl WorkPointDefinition {
     }
 
     fn collect_read_keys(&self, keys: &mut Vec<FeatureReadKey>) {
+        use WorkPointConstruction as C;
         match &self.construction {
-            WorkPointConstruction::OnVertex(o) | WorkPointConstruction::LoopCenter(o) => {
-                keys.push(FeatureReadKey::Feature(o.source()));
-            }
-            WorkPointConstruction::Grounded(c) => {
-                keys.extend(
-                    c.iter()
-                        .filter_map(|l| l.parameter().map(FeatureReadKey::Parameter)),
-                );
-            }
-            WorkPointConstruction::TwoLines { first, second } => {
+            C::OnVertex(o) | C::LoopCenter(o) => keys.push(FeatureReadKey::Feature(o.source())),
+            C::Grounded(c) => keys.extend(
+                c.iter()
+                    .filter_map(|l| l.parameter().map(FeatureReadKey::Parameter)),
+            ),
+            C::TwoLines { first, second } => {
                 push_axis_key(keys, *first);
                 push_axis_key(keys, *second);
             }
-            WorkPointConstruction::PlaneAndLine { plane, line } => {
+            C::PlaneAndLine { plane, line } => {
                 keys.extend(plane_key(plane));
                 push_axis_key(keys, *line);
             }
-            WorkPointConstruction::ThreePlanes(p) => keys.extend(p.iter().filter_map(plane_key)),
+            C::ThreePlanes(p) => keys.extend(p.iter().filter_map(plane_key)),
         }
     }
 

@@ -18,6 +18,18 @@ use oblikovati_api::wire::featureargs::{
 use oblikovati_foundation::DomainError;
 use serde_json::Value;
 
+fn parse_base_output(
+    raw: &str,
+    body_solid: bool,
+    keep_current: Option<NonParametricBaseOutputType>,
+) -> Result<NonParametricBaseOutputType, DomainError> {
+    match raw.trim() {
+        "" => Ok(keep_current
+            .unwrap_or_else(|| NonParametricBaseOutputType::default_for_solid(body_solid))),
+        text => NonParametricBaseOutputType::parse(text).map_err(base_err),
+    }
+}
+
 /// Parse `features.add` for `kind = "nonParametricBaseFeature"`.
 pub(crate) fn wire_add_non_parametric(
     doc: &PartDocument,
@@ -27,18 +39,34 @@ pub(crate) fn wire_add_non_parametric(
     let input = decode_args(p)?;
     let body = resolve_body(&input, eval)?
         .ok_or_else(|| base_err("bodyHandle or definition, got neither"))?;
-    let output = match input.output_type.trim() {
-        "" => NonParametricBaseOutputType::default_for_solid(body.solid),
-        text => NonParametricBaseOutputType::parse(text).map_err(base_err)?,
-    };
+    let output = parse_base_output(&input.output_type, body.solid, None)?;
     let lineage = BaseFeatureLineage {
         client_id: input.client_id.trim().to_owned(),
         client_feature_id: input.client_feature_id.trim().to_owned(),
         driving_parameters: parameter_ids(doc, input.driving_parameters.as_deref())?,
     };
     require_owned(&lineage)?;
-    let name = feature_name(doc, input.name);
-    Ok((name, build(body, output, lineage)?))
+    Ok((feature_name(doc, input.name), build(body, output, lineage)?))
+}
+
+fn updated_base_lineage(
+    doc: &PartDocument,
+    current: &NonParametricBaseDefinition,
+    input: &NonParametricBaseFeature,
+    has_driving: bool,
+) -> Result<BaseFeatureLineage, DomainError> {
+    let mut lineage = current.lineage().clone();
+    keep_identity("clientId", &mut lineage.client_id, &input.client_id)?;
+    keep_identity(
+        "clientFeatureId",
+        &mut lineage.client_feature_id,
+        &input.client_feature_id,
+    )?;
+    if has_driving {
+        lineage.driving_parameters = parameter_ids(doc, input.driving_parameters.as_deref())?;
+    }
+    require_owned(&lineage)?;
+    Ok(lineage)
 }
 
 /// Apply the `args` merge patch of `features.edit` to a base feature.
@@ -51,28 +79,19 @@ pub(crate) fn edit_non_parametric(
     current: &NonParametricBaseDefinition,
     patch: &Value,
 ) -> Result<PartFeatureDefinition, DomainError> {
-    let given = |field: &str| patch.get(field).is_some();
-    if given("name") {
+    if patch.get("name").is_some() {
         return Err(base_err("no name in an edit; use features.rename"));
     }
     let input = decode_args(patch)?;
-    let mut lineage = current.lineage().clone();
-    keep_identity("clientId", &mut lineage.client_id, &input.client_id)?;
-    keep_identity(
-        "clientFeatureId",
-        &mut lineage.client_feature_id,
-        &input.client_feature_id,
+    let lineage = updated_base_lineage(
+        doc,
+        current,
+        &input,
+        patch.get("drivingParameters").is_some(),
     )?;
-    if given("drivingParameters") {
-        lineage.driving_parameters = parameter_ids(doc, input.driving_parameters.as_deref())?;
-    }
-    require_owned(&lineage)?;
     let body = resolve_body(&input, eval)?.unwrap_or_else(|| current.body_definition().clone());
-    let output = match input.output_type.trim() {
-        "" if body.solid == current.body_definition().solid => current.output_type(),
-        "" => NonParametricBaseOutputType::default_for_solid(body.solid),
-        text => NonParametricBaseOutputType::parse(text).map_err(base_err)?,
-    };
+    let keep = (body.solid == current.body_definition().solid).then(|| current.output_type());
+    let output = parse_base_output(&input.output_type, body.solid, keep)?;
     build(body, output, lineage)
 }
 

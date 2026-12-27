@@ -150,7 +150,13 @@ pub enum PartFeatureDefinition {
 impl PartFeatureDefinition {
     /// Return the stable feature vocabulary reported by diagnostics; example: `definition.kind() == "extrude"`.
     pub fn kind(&self) -> &'static str {
-        match self {
+        self.sketch_or_body_kind()
+            .or_else(|| self.surface_or_pattern_kind())
+            .unwrap_or_else(|| self.datum_kind())
+    }
+
+    fn sketch_or_body_kind(&self) -> Option<&'static str> {
+        Some(match self {
             Self::SketchPrism(_) => "extrude",
             Self::SketchCoil(_) => "coil",
             Self::SketchEmboss(_) => "emboss",
@@ -165,6 +171,12 @@ impl PartFeatureDefinition {
             Self::DeleteBody(_) => "delete-body",
             Self::Chamfer(_) => "chamfer",
             Self::Fillet(_) => "fillet",
+            _ => return None,
+        })
+    }
+
+    fn surface_or_pattern_kind(&self) -> Option<&'static str> {
+        Some(match self {
             Self::Hole(_) => "hole",
             Self::Slot(_) => "slot",
             Self::Combine(_) => "combine",
@@ -178,6 +190,12 @@ impl PartFeatureDefinition {
             Self::Stitch(_) => "stitch",
             Self::Sculpt(_) => "sculpt",
             Self::Split(_) => "split",
+            _ => return self.surface_and_dressup_kind(),
+        })
+    }
+
+    fn surface_and_dressup_kind(&self) -> Option<&'static str> {
+        Some(match self {
             Self::SurfaceTrim(_) => "surface-trim",
             Self::Mark(_) => "mark",
             Self::Finish(_) => "finish",
@@ -190,6 +208,12 @@ impl PartFeatureDefinition {
             Self::Freeform(_) => "freeform",
             Self::NonParametricBase(_) => "non-parametric-base",
             Self::Surfacing(_) => "surfacing",
+            _ => return self.extra_body_kind(),
+        })
+    }
+
+    fn extra_body_kind(&self) -> Option<&'static str> {
+        Some(match self {
             Self::RepairBodies(_) => "repair-bodies",
             Self::Simplify(_) => "simplify",
             Self::MoveBody(_) => "move-body",
@@ -198,6 +222,12 @@ impl PartFeatureDefinition {
             Self::CircularPattern(_) => "circular-pattern",
             Self::RectangularPattern(_) => "rectangular-pattern",
             Self::SketchDrivenPattern(_) => "sketch-driven-pattern",
+            _ => return None,
+        })
+    }
+
+    fn datum_kind(&self) -> &'static str {
+        match self {
             Self::Axis(_) | Self::AxisThroughPoints(_) | Self::WorkAxis(_) => "work-axis",
             Self::Point(_) | Self::PointAtReference(_) | Self::WorkPoint(_) => "work-point",
             Self::Ucs(_) => "ucs",
@@ -207,56 +237,7 @@ impl PartFeatureDefinition {
 
     /// True when this feature must carry plain plane metadata instead of datum-plane flags.
     pub fn requires_plain_plane_metadata(&self) -> bool {
-        matches!(
-            self,
-            Self::SketchPrism(_)
-                | Self::SketchSweep(_)
-                | Self::SketchLoft(_)
-                | Self::SketchRevolve(_)
-                | Self::SketchCoil(_)
-                | Self::SketchEmboss(_)
-                | Self::SketchRib(_)
-                | Self::SketchDecal(_)
-                | Self::DerivedPart(_)
-                | Self::ImportedModel(_)
-                | Self::Unwrap(_)
-                | Self::DeleteBody(_)
-                | Self::Fillet(_)
-                | Self::Chamfer(_)
-                | Self::Hole(_)
-                | Self::Slot(_)
-                | Self::Combine(_)
-                | Self::CopyObject(_)
-                | Self::DirectEdit(_)
-                | Self::Draft(_)
-                | Self::Thread(_)
-                | Self::DeleteFace(_)
-                | Self::ReplaceFace(_)
-                | Self::ThickenOffset(_)
-                | Self::Stitch(_)
-                | Self::Sculpt(_)
-                | Self::Split(_)
-                | Self::SurfaceTrim(_)
-                | Self::Mark(_)
-                | Self::Finish(_)
-                | Self::IMate(_)
-                | Self::ExtendSurface(_)
-                | Self::BoundaryPatch(_)
-                | Self::RuledSurface(_)
-                | Self::FitMeshFace(_)
-                | Self::BendPart(_)
-                | Self::Freeform(_)
-                | Self::NonParametricBase(_)
-                | Self::Surfacing(_)
-                | Self::RepairBodies(_)
-                | Self::Simplify(_)
-                | Self::Shell(_)
-                | Self::MoveBody(_)
-                | Self::Mirror(_)
-                | Self::CircularPattern(_)
-                | Self::RectangularPattern(_)
-                | Self::SketchDrivenPattern(_)
-        )
+        self.sketch_or_body_kind().is_some() || self.surface_or_pattern_kind().is_some()
     }
 }
 impl super::AuthoredFeature<PartFeatureDefinition> {

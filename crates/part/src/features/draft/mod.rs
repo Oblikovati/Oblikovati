@@ -111,14 +111,9 @@ pub(crate) fn wire_add(
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let args: featureargs::Draft = deserialize_dto(v, featureargs::KIND_DRAFT)?;
     let evaluated = eval.evaluate(doc)?;
-    let picked = face_selection(
-        &evaluated,
-        decode_wire_refs(args.face_refs.as_deref(), "faceRefs")?,
-        args.faces_geom.as_deref(),
-        "draft",
-    )?;
-    let (body, faces) = (picked.body, picked.keys);
-    let recipe = build_draft_recipe(doc, &evaluated, (body, faces), &args, v)?;
+    let refs = decode_wire_refs(args.face_refs.as_deref(), "faceRefs")?;
+    let picked = face_selection(&evaluated, refs, args.faces_geom.as_deref(), "draft")?;
+    let recipe = build_draft_recipe(doc, &evaluated, (picked.body, picked.keys), &args, v)?;
     let def = DraftDefinition::from_recipe(recipe).map_err(|e| wire_err("draft", e))?;
     Ok((
         json_name(v, "Draft"),

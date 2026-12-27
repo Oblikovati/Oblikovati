@@ -96,73 +96,11 @@ impl DraftDefinition {
                 recipe.version
             ));
         }
-        let (document, body_source) = reference_identity(&recipe.body, 4, "draft body")?;
-        let uses_fixed_neutral_plane = recipe.pull_direction.is_empty()
-            && recipe.mode == DraftMode::FixedPlane
-            && matches!(
-                recipe.parting_tool,
-                Some(DraftPartingTool::OriginPlane(_) | DraftPartingTool::WorkPlane(_))
-            );
-        let pull_source = if uses_fixed_neutral_plane {
-            None
-        } else {
-            let (pull_doc, pull_source) =
-                reference_identity(&recipe.pull_direction, 1, "draft pull direction")?;
-            if pull_doc != document {
-                return Err(format!(
-                    "draft pull direction document {pull_doc:?}: expected body document {document:?}"
-                ));
-            }
-            Some(pull_source)
-        };
-        if recipe.faces.is_empty() {
-            return Err("draft faces: expected at least one face to draft".into());
-        }
-        let mut unique_faces = BTreeSet::new();
-        let mut face_sources = Vec::with_capacity(recipe.faces.len());
-        for face in &recipe.faces {
-            if !unique_faces.insert(face) {
-                return Err("draft faces: expected unique face references".into());
-            }
-            if !recipe.pull_direction.is_empty() && face == &recipe.pull_direction {
-                return Err(
-                    "draft faces: pull direction face cannot also be selected as a drafted face"
-                        .into(),
-                );
-            }
-            let (face_doc, face_source) = reference_identity(face, 1, "draft face")?;
-            if face_doc != document {
-                return Err(format!(
-                    "draft face document {face_doc:?}: expected body document {document:?}"
-                ));
-            }
-            face_sources.push(face_source);
-        }
-        let parting_source = match (&recipe.mode, &recipe.parting_tool) {
-            (DraftMode::PartingTool, None) => {
-                return Err(
-                    "draft parting tool: expected an origin plane, work plane, or face in Parting Tool mode".into(),
-                );
-            }
-            (_, Some(DraftPartingTool::OriginPlane(_))) => None,
-            (_, Some(DraftPartingTool::WorkPlane(id))) => {
-                if id.0 == 0 {
-                    return Err("draft parting work plane: expected nonzero feature id".into());
-                }
-                Some(*id)
-            }
-            (_, Some(DraftPartingTool::Face(face))) => {
-                let (part_doc, part_source) =
-                    reference_identity(face, 1, "draft parting tool face")?;
-                if part_doc != document {
-                    return Err(format!(
-                        "draft parting face document {part_doc:?}: expected body document {document:?}"
-                    ));
-                }
-                Some(part_source)
-            }
-            (_, None) => None,
-        };
+        let (doc, body_source) = reference_identity(&recipe.body, 4, "draft body")?;
+        let pull_source = validate_draft_pull(&recipe, doc)?;
+        let face_sources = validate_draft_faces(&recipe.faces, &recipe.pull_direction, doc)?;
+        let parting_source =
+            validate_draft_parting(&recipe.mode, recipe.parting_tool.as_ref(), doc)?;
         validate_angle_deg(recipe.angle_deg)?;
         Ok(Self {
             recipe,
@@ -229,6 +167,101 @@ impl DraftDefinition {
             tangent_propagation: self.recipe.tangent_propagation,
             has_shell_feature: false,
         })
+    }
+}
+
+fn uses_fixed_neutral(recipe: &DraftRecipe) -> bool {
+    recipe.pull_direction.is_empty()
+        && recipe.mode == DraftMode::FixedPlane
+        && matches!(
+            recipe.parting_tool,
+            Some(DraftPartingTool::OriginPlane(_) | DraftPartingTool::WorkPlane(_))
+        )
+}
+
+fn validate_draft_pull(
+    recipe: &DraftRecipe,
+    document: oblikovati_foundation::DocumentGuid,
+) -> Result<Option<FeatureId>, String> {
+    if uses_fixed_neutral(recipe) {
+        return Ok(None);
+    }
+    let (pull_doc, pull_source) =
+        reference_identity(&recipe.pull_direction, 1, "draft pull direction")?;
+    if pull_doc != document {
+        return Err(format!(
+            "draft pull direction document {pull_doc:?}: expected body document {document:?}"
+        ));
+    }
+    Ok(Some(pull_source))
+}
+
+fn validate_one_draft_face<'a>(
+    face: &'a Vec<u8>,
+    pull: &[u8],
+    doc: oblikovati_foundation::DocumentGuid,
+    unique: &mut BTreeSet<&'a Vec<u8>>,
+) -> Result<FeatureId, String> {
+    if !unique.insert(face) {
+        return Err("draft faces: expected unique face references".into());
+    }
+    if !pull.is_empty() && face.as_slice() == pull {
+        return Err(
+            "draft faces: pull direction face cannot also be selected as a drafted face".into(),
+        );
+    }
+    let (face_doc, source) = reference_identity(face, 1, "draft face")?;
+    if face_doc != doc {
+        return Err(format!(
+            "draft face document {face_doc:?}: expected body document {doc:?}"
+        ));
+    }
+    Ok(source)
+}
+
+fn validate_draft_faces(
+    faces: &[Vec<u8>],
+    pull_direction: &[u8],
+    document: oblikovati_foundation::DocumentGuid,
+) -> Result<Vec<FeatureId>, String> {
+    if faces.is_empty() {
+        return Err("draft faces: expected at least one face to draft".into());
+    }
+    let mut unique = BTreeSet::new();
+    faces
+        .iter()
+        .map(|f| validate_one_draft_face(f, pull_direction, document, &mut unique))
+        .collect()
+}
+
+fn validate_parting_face(
+    face: &[u8],
+    document: oblikovati_foundation::DocumentGuid,
+) -> Result<Option<FeatureId>, String> {
+    let (part_doc, source) = reference_identity(face, 1, "draft parting tool face")?;
+    if part_doc != document {
+        return Err(format!(
+            "draft parting face document {part_doc:?}: expected body document {document:?}"
+        ));
+    }
+    Ok(Some(source))
+}
+
+fn validate_draft_parting(
+    mode: &DraftMode,
+    tool: Option<&DraftPartingTool>,
+    document: oblikovati_foundation::DocumentGuid,
+) -> Result<Option<FeatureId>, String> {
+    match (mode, tool) {
+        (DraftMode::PartingTool, None) => {
+            Err("draft parting tool: expected an origin plane, work plane, or face in Parting Tool mode".into())
+        }
+        (_, Some(DraftPartingTool::WorkPlane(id))) if id.0 == 0 => {
+            Err("draft parting work plane: expected nonzero feature id".into())
+        }
+        (_, Some(DraftPartingTool::WorkPlane(id))) => Ok(Some(*id)),
+        (_, Some(DraftPartingTool::Face(face))) => validate_parting_face(face, document),
+        (_, None | Some(DraftPartingTool::OriginPlane(_))) => Ok(None),
     }
 }
 

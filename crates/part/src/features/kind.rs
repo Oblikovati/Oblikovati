@@ -234,26 +234,33 @@ impl PartFeatureKind {
     /// assert!(!PartFeatureKind::BoundaryPatch.is_datum());
     /// ```
     pub const fn is_datum(self) -> bool {
+        self.is_work_plane()
+            || matches!(
+                self,
+                Self::DeleteBody
+                    | Self::WorkAxisLine
+                    | Self::WorkAxisThroughPoints
+                    | Self::WorkAxisFromGeometry
+                    | Self::WorkPointCoordinates
+                    | Self::WorkPointAtReference
+                    | Self::WorkPointIntersection
+            )
+    }
+
+    const fn is_work_plane(self) -> bool {
         matches!(
             self,
-            Self::DeleteBody
-                | Self::WorkPlaneOffset
+            Self::WorkPlaneOffset
                 | Self::WorkPlaneParallelThroughPoint
                 | Self::WorkPlaneThroughThreePoints
                 | Self::WorkPlaneLineThroughPoint
                 | Self::WorkPlaneNormalToAxis
                 | Self::WorkPlaneAtAngleAboutAxis
                 | Self::WorkPlaneThroughTwoAxes
-                | Self::WorkAxisLine
-                | Self::WorkAxisThroughPoints
-                | Self::WorkPointCoordinates
-                | Self::WorkPointAtReference
                 | Self::WorkPlaneMidplane
                 | Self::WorkPlaneTangent
                 | Self::WorkPlaneTwoEdges
                 | Self::WorkPlaneNormalToEdge
-                | Self::WorkAxisFromGeometry
-                | Self::WorkPointIntersection
         )
     }
 

@@ -36,11 +36,8 @@ pub(crate) fn face_selection(
     subject: &str,
 ) -> Result<BodySelection, DomainError> {
     for (index, selector) in geometry.unwrap_or_default().iter().enumerate() {
-        faces.push(face_at(
-            ev,
-            selector,
-            &format!("{subject} facesGeom[{index}]"),
-        )?);
+        let label = format!("{subject} facesGeom[{index}]");
+        faces.push(face_at(ev, selector, &label)?);
     }
     if faces.is_empty() {
         return Err(wire_err(
@@ -60,12 +57,11 @@ pub(crate) struct EdgeSource<'a> {
     pub(crate) args: &'a Value,
 }
 
-/// Select edges directly, or as the boundary of faces.
-pub(crate) fn edge_selection(
+fn collect_edge_keys(
     ev: &EvaluatedPart,
     source: &EdgeSource<'_>,
     subject: &str,
-) -> Result<BodySelection, DomainError> {
+) -> Result<Vec<Vec<u8>>, DomainError> {
     let mut edges = decode_wire_refs(source.refs, "edgeRefs")?;
     edges.extend(edge_geom::edges_at(
         ev,
@@ -74,11 +70,19 @@ pub(crate) fn edge_selection(
     )?);
     edges.extend(edges_of_faces(ev, source.args, subject)?);
     if edges.is_empty() {
-        return Err(wire_err(
-            subject,
-            "at least one item in edgeRefs, edgesGeom, faceRefs, or facesGeom",
-        ));
+        let msg = "at least one item in edgeRefs, edgesGeom, faceRefs, or facesGeom";
+        return Err(wire_err(subject, msg));
     }
+    Ok(edges)
+}
+
+/// Select edges directly, or as the boundary of faces.
+pub(crate) fn edge_selection(
+    ev: &EvaluatedPart,
+    source: &EdgeSource<'_>,
+    subject: &str,
+) -> Result<BodySelection, DomainError> {
+    let edges = collect_edge_keys(ev, source, subject)?;
     let picked = on_one_body(ev, edges, &format!("{subject} edges"))?;
     if tangent_propagation(source.args, subject)? {
         with_tangent_edges(ev, picked, subject)

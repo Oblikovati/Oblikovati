@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Read the `features.add` arguments of Surface Primitive.
-use super::{super::source_args::SourceArgs, KIND_PRIMITIVE, SHAPES};
+use super::{super::source_args::SourceArgs, KIND_PRIMITIVE, PrimitiveShape, SHAPES};
 use crate::{
     feature::surfacing_feature::{SurfacingInputRefs, SurfacingOperation as Op},
     features::{
@@ -40,28 +40,42 @@ pub(crate) const PRIMITIVE_ARGS: ArgTable = ArgTable {
     ..NO_ARGS
 };
 
-/// Make a primitive. The position is the center; for a cylinder and a cone it is that of the base.
-pub(crate) fn add_primitive(
-    doc: &mut PartDocument,
-    _: &mut PartEvaluationService,
-    args: &Value,
-) -> AddedFeature {
-    let kind = KIND_PRIMITIVE;
-    let source = SourceArgs { args, kind };
+fn named_shape(source: SourceArgs<'_>) -> Result<&'static PrimitiveShape, DomainError> {
     let given = source.required("shape")?;
     let names = SHAPES.each_ref().map(|shape| shape.name);
     let shape = SHAPES.iter().find(|shape| shape.name == given);
     let label = format!("{} {given:?}", source.label("shape"));
-    let shape = shape.ok_or_else(|| wire_err(label, format!("one of {names:?}")))?;
-    source.only(&[shape.args, &["shape", "position"]].concat())?;
+    shape.ok_or_else(|| wire_err(label, format!("one of {names:?}")))
+}
+
+fn primitive_operation(
+    doc: &PartDocument,
+    source: SourceArgs<'_>,
+    name: &str,
+) -> Result<Op, DomainError> {
     let inputs = Inputs {
         doc,
         source,
         position: source.vector("position")?.unwrap_or_default(),
         axis: unit_axis(source)?,
     };
-    let operation = inputs.operation(shape.name)?;
-    finalize_with_refs(doc, kind, operation, SurfacingInputRefs::default())
+    inputs.operation(name)
+}
+
+/// Make a primitive. The position is the center; for a cylinder and a cone it is that of the base.
+pub(crate) fn add_primitive(
+    doc: &mut PartDocument,
+    _: &mut PartEvaluationService,
+    args: &Value,
+) -> AddedFeature {
+    let source = SourceArgs {
+        args,
+        kind: KIND_PRIMITIVE,
+    };
+    let shape = named_shape(source)?;
+    source.only(&[shape.args, &["shape", "position"]].concat())?;
+    let op = primitive_operation(doc, source, shape.name)?;
+    finalize_with_refs(doc, KIND_PRIMITIVE, op, SurfacingInputRefs::default())
 }
 
 fn unit_axis(source: SourceArgs<'_>) -> Result<[f64; 3], DomainError> {

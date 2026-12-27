@@ -197,19 +197,23 @@ fn ruled_from_edges(
     ))
 }
 
-fn build_ruled_surface_recipe(
-    target_body: Vec<u8>,
-    edges: Vec<Vec<u8>>,
-    spec: &RuledSpec,
-) -> RuledSurfaceRecipe {
-    let (ruled_type, vector) = match spec.ruling {
+fn ruling_type_and_vector(ruling: Ruling) -> (RuledSurfaceType, Option<RuledSurfaceVector>) {
+    match ruling {
         Ruling::Normal => (RuledSurfaceType::Normal, None),
         Ruling::Tangent => (RuledSurfaceType::Tangent, None),
         Ruling::Along(d) => (
             RuledSurfaceType::Sweep,
             Some(RuledSurfaceVector::Direction(d)),
         ),
-    };
+    }
+}
+
+fn build_ruled_surface_recipe(
+    target_body: Vec<u8>,
+    edges: Vec<Vec<u8>>,
+    spec: &RuledSpec,
+) -> RuledSurfaceRecipe {
+    let (ruled_type, vector) = ruling_type_and_vector(spec.ruling);
     RuledSurfaceRecipe {
         version: 1,
         target_body,
@@ -223,25 +227,31 @@ fn build_ruled_surface_recipe(
     }
 }
 
+fn body_owns_all_edges(
+    body: &crate::kernel::NamedSolid,
+    part: &crate::eval::EvaluatedPart,
+    keys: &[String],
+) -> Result<bool, DomainError> {
+    let own = body
+        .edge_reference_keys(part.scope(), part.document_guid())
+        .map_err(|c| wire_err(KIND_RULED_SURFACE, c))?;
+    let own_hex: Vec<String> = own.iter().map(|k| hex_key(k)).collect();
+    Ok(keys
+        .iter()
+        .all(|k| own_hex.iter().any(|o| o.eq_ignore_ascii_case(k))))
+}
+
 fn body_with_edges(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
     keys: &[String],
 ) -> Result<Vec<u8>, DomainError> {
     let part = eval.evaluate(doc)?;
-    let (scope, guid) = (part.scope(), part.document_guid());
     for body in part.evaluation().ordered_bodies() {
-        let own = body
-            .edge_reference_keys(scope, guid)
-            .map_err(|c| wire_err(KIND_RULED_SURFACE, c))?;
-        let own_hex: Vec<String> = own.iter().map(|k| hex_key(k)).collect();
-        if keys
-            .iter()
-            .all(|k| own_hex.iter().any(|o| o.eq_ignore_ascii_case(k)))
-        {
+        if body_owns_all_edges(body, &part, keys)? {
             return body
-                .body_reference_key(scope, guid)
-                .map(|k| k.to_vec())
+                .body_reference_key(part.scope(), part.document_guid())
+                .map(<[u8]>::to_vec)
                 .map_err(|c| wire_err(KIND_RULED_SURFACE, c));
         }
     }

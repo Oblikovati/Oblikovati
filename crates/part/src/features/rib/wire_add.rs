@@ -27,17 +27,14 @@ use serde_json::Value;
 
 const SUBJECT: &str = "rib";
 
-/// Make a Rib that joins the only solid body of the part.
-pub(crate) fn wire_add(
+fn build_rib_recipe(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
     v: &Value,
-) -> AddedFeature {
-    let _: Rib = contract_args(v, featureargs::KIND_RIB)?;
-    require_choice(v, "operation", "join", SUBJECT)?;
+) -> Result<SketchRibRecipe, DomainError> {
     let sketch = sketch_at_index(doc, index_arg(v, "sketchIndex")?)?;
     let depth = rib_depth(doc, v)?;
-    let recipe = SketchRibRecipe {
+    Ok(SketchRibRecipe {
         version: 1,
         sketch,
         profile_curves: vec![profile_line(doc, sketch, v)?],
@@ -51,9 +48,19 @@ pub(crate) fn wire_add(
         draft: tilt_angle(doc, v, "draft", SUBJECT)?,
         thickness_plane: thickness_plane(v)?,
         target_body: sole_solid_key(doc, eval, SUBJECT)?,
-    };
-    let rib =
-        SketchRibDefinition::from_recipe(&recipe).map_err(|cause| wire_err(SUBJECT, cause))?;
+    })
+}
+
+/// Make a Rib that joins the only solid body of the part.
+pub(crate) fn wire_add(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    v: &Value,
+) -> AddedFeature {
+    let _: Rib = contract_args(v, featureargs::KIND_RIB)?;
+    require_choice(v, "operation", "join", SUBJECT)?;
+    let recipe = build_rib_recipe(doc, eval, v)?;
+    let rib = SketchRibDefinition::from_recipe(&recipe).map_err(|c| wire_err(SUBJECT, c))?;
     Ok((
         json_name(v, "Rib"),
         PartFeatureDefinition::SketchRib(Box::new(rib)),

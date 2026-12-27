@@ -82,6 +82,14 @@ fn parse_keep_side(raw: &str) -> Result<SplitKeepSide, DomainError> {
     }
 }
 
+fn split_keep_label(side: SplitKeepSide) -> &'static str {
+    match side {
+        SplitKeepSide::Both => "Both",
+        SplitKeepSide::SideA => "SideA",
+        SplitKeepSide::SideB => "SideB",
+    }
+}
+
 fn hydrate_edit(def: &PartFeatureDefinition, _doc: &PartDocument) -> InitialPanelValues {
     let PartFeatureDefinition::Split(d) = def else {
         return InitialPanelValues::new();
@@ -91,16 +99,14 @@ fn hydrate_edit(def: &PartFeatureDefinition, _doc: &PartDocument) -> InitialPane
         SplitMode::Faces => "SplitFace",
         SplitMode::Solid => "SplitSolid",
     };
-    let keep = match r.keep_side {
-        SplitKeepSide::Both => "Both",
-        SplitKeepSide::SideA => "SideA",
-        SplitKeepSide::SideB => "SideB",
-    };
     panel_map([
         ("target", sel_val(target_tags(&r.target))),
         ("tool", sel_val(vec![tool_tag(&r.tool)])),
         ("mode", PanelValue::Choice(mode.into())),
-        ("keep_side", PanelValue::Choice(keep.into())),
+        (
+            "keep_side",
+            PanelValue::Choice(split_keep_label(r.keep_side).into()),
+        ),
     ])
 }
 

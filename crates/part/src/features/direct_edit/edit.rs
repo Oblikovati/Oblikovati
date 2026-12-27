@@ -51,13 +51,26 @@ fn apply_direct_edit_patch(
         .as_deref()
         .unwrap_or_default()
         .iter()
-        .find(|e| e.index == 0);
+        .find(|e| e.index == 0)
+        .map(|e| e.value.as_str());
+    apply_direct_edit_fields(doc, eval, recipe, body, number, req, args)
+}
+
+fn apply_direct_edit_fields(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    recipe: &mut crate::feature::direct_edit::DirectEditRecipe,
+    body: Option<&str>,
+    number: Option<&str>,
+    req: &EditFeatureArgs,
+    args: &Value,
+) -> Result<(), DomainError> {
     if body.is_none() && number.is_none() {
         let msg = format!("{SUBJECT} scalars={:?} args={args}", req.scalars);
         return Err(wire_err(msg, "scalar 0 or a body argument"));
     }
-    if let Some(n) = number {
-        set_number(&mut first.kind, &n.value, evaluate(doc, &n.value)?)?;
+    if let Some(text) = number {
+        set_number(&mut recipe.operations[0].kind, text, evaluate(doc, text)?)?;
     }
     if let Some(b) = body {
         recipe.body = resolve_body_selector(&eval.evaluate(doc)?, b, "body")?;
@@ -91,14 +104,7 @@ fn evaluate(doc: &PartDocument, text: &str) -> Result<Quantity, DomainError> {
     }
 }
 
-/// A number without a unit is a length in cm, or an angle in degrees.
-fn set_number(
-    kind: &mut DirectEditOperationKind,
-    text: &str,
-    qty: Quantity,
-) -> Result<(), DomainError> {
-    let mode = kind.mode().label();
-    let err = |exp: &str| Err(wire_err(format!("{SUBJECT} {mode} scalar {text:?}"), exp));
+fn try_set_number(kind: &mut DirectEditOperationKind, qty: Quantity) -> bool {
     let (v, dim, plain) = (
         qty.value,
         qty.dimension,
@@ -116,9 +122,22 @@ fn set_number(
         DirectEditOperationKind::Rotate { angle_deg, .. } if plain || dim == Dimension::Angle => {
             *angle_deg = if plain { v } else { v.to_degrees() };
         }
-        _ => return err(expected_scalar_kind(kind)),
+        _ => return false,
     }
-    Ok(())
+    true
+}
+
+/// A number without a unit is a length in cm, or an angle in degrees.
+fn set_number(
+    kind: &mut DirectEditOperationKind,
+    text: &str,
+    qty: Quantity,
+) -> Result<(), DomainError> {
+    if try_set_number(kind, qty) {
+        return Ok(());
+    }
+    let subj = format!("{SUBJECT} {} scalar {text:?}", kind.mode().label());
+    Err(wire_err(subj, expected_scalar_kind(kind)))
 }
 
 fn expected_scalar_kind(kind: &DirectEditOperationKind) -> &'static str {

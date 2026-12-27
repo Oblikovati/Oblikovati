@@ -373,69 +373,70 @@ impl SurfacingMeshKind {
 }
 
 impl super::SurfacingOperation {
-    /// Default Model Browser feature name prefix (e.g. `Skin1`, `SurfaceFillet1`, `SubdSurface1`).
-    pub fn default_feature_prefix(&self) -> &'static str {
-        match self {
-            Self::Skin { .. } => "Skin",
-            Self::Network { .. } => "NetworkSurface",
-            Self::Rail { .. } => "Rail",
-            Self::Square { .. } => "Square",
-            Self::Revolve { .. } => "Revolve",
+    fn primary_labels(&self) -> Option<(&'static str, &'static str)> {
+        Some(match self {
+            Self::Skin { .. } => ("Skin", "Skin"),
+            Self::Network { .. } => ("NetworkSurface", "Network Surface"),
+            Self::Rail { .. } => ("Rail", "Rail"),
+            Self::Square { .. } => ("Square", "Square"),
+            Self::Revolve { .. } => ("Revolve", "Surface Revolve"),
             Self::PrimitivePlane { .. }
             | Self::PrimitiveCylinder { .. }
             | Self::PrimitiveSphere { .. }
             | Self::PrimitiveCone { .. }
             | Self::PrimitiveTorus { .. }
-            | Self::PrimitiveCube { .. } => "SurfacePrimitive",
-            Self::SetPlanar { .. } => "SetPlanar",
-            Self::SurfaceOffset { .. } => "SurfaceOffset",
-            Self::FreeformBlend { .. } => "FreeformBlend",
-            Self::Flange { .. } => "Flange",
-            Self::SurfaceFillet { .. } => "SurfaceFillet",
-            Self::TrimSurface { .. } => "TrimSurface",
-            Self::UntrimSurface { .. } => "UntrimSurface",
-            Self::ExtendSurface { .. } => "ExtendSurface",
-            Self::AlignSurface { .. } => "AlignSurface",
-            Self::RebuildSurface { .. } => "RebuildSurface",
-            Self::FairSurface { .. } => "FairSurface",
-            Self::SubdSurface { .. } => "SubdSurface",
-            Self::Curve3D { kind, .. } => kind.default_feature_prefix(),
-            Self::DeformSurface { kind, .. } => kind.default_feature_prefix(),
-            Self::MeshSurface { kind, .. } => kind.default_feature_prefix(),
-            Self::CvSculpt { .. } => "CvSculpt",
+            | Self::PrimitiveCube { .. } => ("SurfacePrimitive", "Surface Primitive"),
+            Self::SetPlanar { .. } => ("SetPlanar", "Set Planar"),
+            Self::SurfaceOffset { .. } => ("SurfaceOffset", "Surface Offset"),
+            Self::FreeformBlend { .. } => ("FreeformBlend", "Freeform Blend"),
+            _ => return None,
+        })
+    }
+
+    fn delegated_labels(&self) -> Option<(&'static str, &'static str)> {
+        match self {
+            Self::Curve3D { kind, .. } => {
+                Some((kind.default_feature_prefix(), kind.browser_kind_name()))
+            }
+            Self::DeformSurface { kind, .. } => {
+                Some((kind.default_feature_prefix(), kind.browser_kind_name()))
+            }
+            Self::MeshSurface { kind, .. } => {
+                Some((kind.default_feature_prefix(), kind.browser_kind_name()))
+            }
+            _ => None,
         }
+    }
+
+    fn secondary_labels(&self) -> (&'static str, &'static str) {
+        if let Some(pair) = self.delegated_labels() {
+            return pair;
+        }
+        match self {
+            Self::Flange { .. } => ("Flange", "Flange"),
+            Self::SurfaceFillet { .. } => ("SurfaceFillet", "Surface Fillet"),
+            Self::TrimSurface { .. } => ("TrimSurface", "Trim Surface"),
+            Self::UntrimSurface { .. } => ("UntrimSurface", "Untrim Surface"),
+            Self::ExtendSurface { .. } => ("ExtendSurface", "Extend Surface"),
+            Self::AlignSurface { .. } => ("AlignSurface", "Align Surface"),
+            Self::RebuildSurface { .. } => ("RebuildSurface", "Rebuild Surface"),
+            Self::FairSurface { .. } => ("FairSurface", "Fair Surface"),
+            Self::SubdSurface { .. } => ("SubdSurface", "SubD Surface"),
+            _ => ("CvSculpt", "CV Sculpt"),
+        }
+    }
+
+    /// Default Model Browser feature name prefix (e.g. `Skin1`, `SurfaceFillet1`, `SubdSurface1`).
+    pub fn default_feature_prefix(&self) -> &'static str {
+        self.primary_labels()
+            .unwrap_or_else(|| self.secondary_labels())
+            .0
     }
 
     /// Model Browser display kind label for this surfacing operation.
     pub fn browser_kind_name(&self) -> &'static str {
-        match self {
-            Self::Skin { .. } => "Skin",
-            Self::Network { .. } => "Network Surface",
-            Self::Rail { .. } => "Rail",
-            Self::Square { .. } => "Square",
-            Self::Revolve { .. } => "Surface Revolve",
-            Self::PrimitivePlane { .. }
-            | Self::PrimitiveCylinder { .. }
-            | Self::PrimitiveSphere { .. }
-            | Self::PrimitiveCone { .. }
-            | Self::PrimitiveTorus { .. }
-            | Self::PrimitiveCube { .. } => "Surface Primitive",
-            Self::SetPlanar { .. } => "Set Planar",
-            Self::SurfaceOffset { .. } => "Surface Offset",
-            Self::FreeformBlend { .. } => "Freeform Blend",
-            Self::Flange { .. } => "Flange",
-            Self::SurfaceFillet { .. } => "Surface Fillet",
-            Self::TrimSurface { .. } => "Trim Surface",
-            Self::UntrimSurface { .. } => "Untrim Surface",
-            Self::ExtendSurface { .. } => "Extend Surface",
-            Self::AlignSurface { .. } => "Align Surface",
-            Self::RebuildSurface { .. } => "Rebuild Surface",
-            Self::FairSurface { .. } => "Fair Surface",
-            Self::SubdSurface { .. } => "SubD Surface",
-            Self::Curve3D { kind, .. } => kind.browser_kind_name(),
-            Self::DeformSurface { kind, .. } => kind.browser_kind_name(),
-            Self::MeshSurface { kind, .. } => kind.browser_kind_name(),
-            Self::CvSculpt { .. } => "CV Sculpt",
-        }
+        self.primary_labels()
+            .unwrap_or_else(|| self.secondary_labels())
+            .1
     }
 }

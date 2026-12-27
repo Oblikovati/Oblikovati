@@ -60,22 +60,22 @@ fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanel
     let PartFeatureDefinition::Slot(slot) = def else {
         return InitialPanelValues::new();
     };
-    let recipe = slot.recipe();
-    let shape = match recipe.shape {
+    let r = slot.recipe();
+    let shape = match r.shape {
         SlotShape::Rounded => "Rounded",
         SlotShape::Rectangular => "Rectangular",
     };
     let mut values = panel_map([
-        ("placement", face_values(std::slice::from_ref(&recipe.face))),
+        ("placement", face_values(std::slice::from_ref(&r.face))),
         ("shape", choice_value(shape)),
-        ("length", length_value(&recipe.length, doc)),
-        ("width", length_value(&recipe.width, doc)),
-        ("rotation", expr_val(recipe.rotation_deg, "deg")),
-        ("flip", PanelValue::Toggle(recipe.direction_flipped)),
-        ("extend_start", PanelValue::Toggle(recipe.extend_start)),
+        ("length", length_value(&r.length, doc)),
+        ("width", length_value(&r.width, doc)),
+        ("rotation", expr_val(r.rotation_deg, "deg")),
+        ("flip", PanelValue::Toggle(r.direction_flipped)),
+        ("extend_start", PanelValue::Toggle(r.extend_start)),
     ]);
-    values.extend(extent_values(&recipe.extent, doc));
-    values.extend(seat_values(&seat_as_of_hole(&recipe.seat), doc));
+    values.extend(extent_values(&r.extent, doc));
+    values.extend(seat_values(&seat_as_of_hole(&r.seat), doc));
     values
 }
 

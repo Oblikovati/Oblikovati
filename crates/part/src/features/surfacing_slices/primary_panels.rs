@@ -5,7 +5,10 @@ use super::{
     primary_values::RULINGS,
 };
 use crate::{
-    feature::{part::PartFeatureDefinition, surfacing_feature::SurfacingOperation},
+    feature::{
+        part::PartFeatureDefinition,
+        surfacing_feature::{SurfacingFeatureDefinition, SurfacingOperation},
+    },
     features::{
         panel_input::{PanelInput, PanelRequest},
         spec::prelude::*,
@@ -110,18 +113,22 @@ pub(super) const FIT_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
     ],
 }];
 
-pub(super) fn boundary_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
-    let mut args = match input.sketch_profile("edges")? {
+fn boundary_edges_args(input: &mut PanelInput<'_>) -> Result<Value, DomainError> {
+    match input.sketch_profile("edges")? {
         Some(profile) if profile.get("curve").is_some() => {
-            return Err(input.refuse("edges", "edges, or a closed profile of a sketch"));
+            Err(input.refuse("edges", "edges, or a closed profile of a sketch"))
         }
-        Some(profile) => profile,
-        None => json!({
+        Some(profile) => Ok(profile),
+        None => Ok(json!({
             "sketchIndex": 0,
             "profileIndex": 0,
             "edgeLoopRefs": input.edges("edges")?,
-        }),
-    };
+        })),
+    }
+}
+
+pub(super) fn boundary_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
+    let mut args = boundary_edges_args(input)?;
     let rails = match input.picks("guideRails")?.is_empty() {
         true => Vec::new(),
         false => input.edges("guideRails")?,
@@ -178,30 +185,29 @@ pub(super) fn fit_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, Do
     Ok(PanelRequest::feature(KIND_FIT_SURFACE, args))
 }
 
+fn fit_source_token(surface: &SurfacingFeatureDefinition) -> Vec<String> {
+    surface
+        .input_refs()
+        .body_refs
+        .first()
+        .and_then(|source| source.bound_feature_id())
+        .map(|id| format!("body:{}", id.0))
+        .into_iter()
+        .collect()
+}
+
 pub(super) fn hydrate_fit(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelValues {
     let PartFeatureDefinition::Surfacing(surface) = def else {
         return InitialPanelValues::new();
     };
-    let spans = surface
-        .mesh_options()
-        .and_then(|options| options.target_spans);
+    let spans = surface.mesh_options().and_then(|o| o.target_spans);
     let (Some(SurfacingOperation::MeshSurface { iterations, .. }), Some([nu, nv])) =
         (operation(def), spans)
     else {
         return InitialPanelValues::new();
     };
-    let source = surface.input_refs().body_refs.first();
-    let source = source.and_then(|source| source.bound_feature_id());
     panel_map([
-        (
-            "body",
-            sel_val(
-                source
-                    .map(|id| format!("body:{}", id.0))
-                    .into_iter()
-                    .collect(),
-            ),
-        ),
+        ("body", sel_val(fit_source_token(surface))),
         ("degree", number(f64::from(*iterations))),
         ("nu", number(nu as f64)),
         ("nv", number(nv as f64)),

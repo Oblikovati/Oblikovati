@@ -57,28 +57,31 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
     panel_request,
 };
 
+fn emboss_mode_label(kind: EmbossType) -> &'static str {
+    match kind {
+        EmbossType::EmbossFromFace => "EmbossFromFace",
+        EmbossType::EngraveFromFace => "EngraveFromFace",
+        EmbossType::EmbossEngraveFromPlane => panel::FROM_PLANE,
+    }
+}
+
 fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
     let PartFeatureDefinition::SketchEmboss(emboss) = def else {
         return InitialPanelValues::new();
     };
-    let recipe = emboss.recipe();
-    let profile = match recipe.text {
-        Some(text) => Some(format!("sketch:{}/entity/{}", recipe.sketch.0, text.0)),
-        None => profile_tag(doc, recipe.sketch, &recipe.selection),
-    };
-    let mode = match recipe.emboss_type {
-        EmbossType::EmbossFromFace => "EmbossFromFace",
-        EmbossType::EngraveFromFace => "EngraveFromFace",
-        EmbossType::EmbossEngraveFromPlane => panel::FROM_PLANE,
+    let r = emboss.recipe();
+    let profile = match r.text {
+        Some(text) => Some(format!("sketch:{}/entity/{}", r.sketch.0, text.0)),
+        None => profile_tag(doc, r.sketch, &r.selection),
     };
     panel_map([
         ("profile", sel_val(profile.into_iter().collect())),
-        ("depth", length_value(&recipe.depth, doc)),
-        ("mode", choice_value(mode)),
-        ("flip", PanelValue::Toggle(recipe.direction_reversed)),
-        ("taper", angle_value(&recipe.taper, doc)),
-        ("wrap", PanelValue::Toggle(recipe.wrap_to_face)),
-        ("wrap_face", face_values(recipe.wrap_face.as_slice())),
+        ("depth", length_value(&r.depth, doc)),
+        ("mode", choice_value(emboss_mode_label(r.emboss_type))),
+        ("flip", PanelValue::Toggle(r.direction_reversed)),
+        ("taper", angle_value(&r.taper, doc)),
+        ("wrap", PanelValue::Toggle(r.wrap_to_face)),
+        ("wrap_face", face_values(r.wrap_face.as_slice())),
     ])
 }
 

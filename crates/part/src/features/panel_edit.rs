@@ -53,8 +53,21 @@ impl PartFeatureSlice {
         if merged == shown {
             return body_name::store(doc, eval, (command, id), &named);
         }
-        slice.require_complete(doc, eval, id, &shown)?;
-        let (copy, changed) = slice.rebuild(doc, eval, id, &merged)?;
+        slice.apply_panel_replacement(doc, eval, id, &shown, &merged)?;
+        body_name::store(doc, eval, (command, id), &named)?;
+        Ok(true)
+    }
+
+    fn apply_panel_replacement(
+        &self,
+        doc: &mut PartDocument,
+        eval: &mut PartEvaluationService,
+        id: FeatureId,
+        shown: &InitialPanelValues,
+        merged: &InitialPanelValues,
+    ) -> Result<(), DomainError> {
+        self.require_complete(doc, eval, id, shown)?;
+        let (copy, changed) = self.rebuild(doc, eval, id, merged)?;
         let before = definition(doc, id)?.clone();
         let added = adopt_parameters(doc, &copy, &changed)?;
         doc.replace_feature(id, changed)?;
@@ -63,8 +76,7 @@ impl PartFeatureSlice {
             remove_parameters(doc, &added)?;
             return Err(cause);
         }
-        body_name::store(doc, eval, (command, id), &named)?;
-        Ok(true)
+        Ok(())
     }
 
     /// Refuse a feature that is not the same after its panel values make it again.
@@ -133,6 +145,20 @@ pub(crate) fn shown_values(
     Ok((PartFeatureSlice::new(kind), shown))
 }
 
+fn format_cm_in_units(text: &str, units: &UnitsOfMeasure) -> Option<String> {
+    let length = text.strip_suffix(" cm")?.parse().ok()?;
+    units
+        .format_precise(Quantity::new(length, Dimension::Length))
+        .ok()
+}
+
+fn is_list_field(field: &FieldBlueprint) -> bool {
+    matches!(
+        field,
+        FieldBlueprint::Rows { .. } | FieldBlueprint::Steps { .. }
+    )
+}
+
 /// The features keep their lengths in centimeters. The user reads them in the unit of the part, as
 /// the panel of a new feature shows them.
 fn use_document_lengths(
@@ -140,24 +166,15 @@ fn use_document_lengths(
     shown: &mut InitialPanelValues,
     units: &UnitsOfMeasure,
 ) {
-    let in_document_unit = |text: &str| {
-        let length = text.strip_suffix(" cm")?.parse().ok()?;
-        let length = Quantity::new(length, Dimension::Length);
-        units.format_precise(length).ok()
-    };
+    let convert = |text: &str| format_cm_in_units(text, units);
     for value in shown.values_mut() {
         if let PanelValue::Expression(text) = value {
-            *text = in_document_unit(text).unwrap_or_else(|| text.clone());
+            *text = convert(text).unwrap_or_else(|| text.clone());
         }
     }
-    let fields = spec_for(kind).sections.iter().flat_map(|it| it.fields);
-    for field in fields {
-        let is_list = matches!(
-            field,
-            FieldBlueprint::Rows { .. } | FieldBlueprint::Steps { .. }
-        );
-        if let Some(value) = shown.get_mut(field.id()).filter(|_| is_list) {
-            change_sizes(value, &in_document_unit);
+    for field in spec_for(kind).sections.iter().flat_map(|it| it.fields) {
+        if let Some(value) = shown.get_mut(field.id()).filter(|_| is_list_field(field)) {
+            change_sizes(value, &convert);
         }
     }
 }

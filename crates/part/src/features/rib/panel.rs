@@ -38,35 +38,32 @@ pub(super) const SECTIONS: &[SectionBlueprint] = &[open_section(
     ],
 )];
 
+const RIB_SIDES: &[(&str, &str)] = &[
+    ("Symmetric", "symmetric"),
+    ("Side1", "side1"),
+    ("Side2", "side2"),
+];
+const RIB_DIRECTIONS: &[(&str, &str)] = &[
+    ("ParallelToSketchPlane", "parallelToSketchPlane"),
+    ("NormalToSketchPlane", "normalToSketchPlane"),
+];
+
 pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let (sketch, line) = profile_line(input)?;
-    let sides = [
-        ("Symmetric", "symmetric"),
-        ("Side1", "side1"),
-        ("Side2", "side2"),
-    ];
-    let directions = [
-        ("ParallelToSketchPlane", "parallelToSketchPlane"),
-        ("NormalToSketchPlane", "normalToSketchPlane"),
-    ];
     let to_next = input.choice("extent")? == "ToNext";
-    let depth = match to_next {
-        true => {
-            input.not_applicable(&["depth"]);
-            None
-        }
-        false => Some(input.expression("depth")?),
+    let depth = if to_next {
+        input.not_applicable(&["depth"]);
+        None
+    } else {
+        Some(input.expression("depth")?)
     };
     let args = json!({
-        "sketchIndex": sketch.index,
-        "profileIndex": line,
+        "sketchIndex": sketch.index, "profileIndex": line,
         "thickness": input.expression("thickness")?,
-        "thickenSide": input.choice_as("side", &sides)?,
-        "direction": input.choice_as("direction", &directions)?,
-        "flipDirection": input.toggle("flip")?,
-        "toNext": to_next,
-        "depth": depth,
-        "extendProfile": input.toggle("extend_profile")?,
+        "thickenSide": input.choice_as("side", RIB_SIDES)?,
+        "direction": input.choice_as("direction", RIB_DIRECTIONS)?,
+        "flipDirection": input.toggle("flip")?, "toNext": to_next,
+        "depth": depth, "extendProfile": input.toggle("extend_profile")?,
     });
     Ok(PanelRequest::feature(featureargs::KIND_RIB, args))
 }

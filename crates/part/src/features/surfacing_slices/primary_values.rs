@@ -5,7 +5,10 @@ use crate::{
     feature::{
         part::PartFeatureDefinition,
         ruled_surface::{RuledSurfaceDefinition, RuledSurfaceType},
-        surfacing_feature::{SurfacingFeatureDefinition, SurfacingGeometryRef, SurfacingOperation},
+        surfacing_feature::{
+            SquareBoundaryOptions, SurfacingFeatureDefinition, SurfacingGeometryRef,
+            SurfacingOperation,
+        },
     },
     features::{
         panel_values::axis_values, spec::prelude::*,
@@ -61,34 +64,48 @@ pub(super) fn hydrate_boundary(
     }
 }
 
-/// Edges with different conditions show nothing, and the edit then refuses the feature.
-fn boundary_of_edges(surface: &SurfacingFeatureDefinition) -> InitialPanelValues {
+fn uniform_boundary_condition(options: &SquareBoundaryOptions) -> Option<(ContinuityOrder, f64)> {
+    let at = |index: usize| {
+        options
+            .constraints
+            .get(index)
+            .map_or((ContinuityOrder::G0Position, 1.0), |c| {
+                (c.continuity, c.tangent_scale)
+            })
+    };
+    let first = at(0);
+    let same = (0..options.constraints.len()).all(|index| at(index) == first);
+    same.then_some(first)
+}
+
+fn boundary_edge_refs(
+    surface: &SurfacingFeatureDefinition,
+    rail_count: usize,
+) -> Vec<SurfacingGeometryRef> {
     let refs = surface.input_refs();
     let all = [refs.sketch_curve_refs.as_slice(), refs.body_refs.as_slice()].concat();
-    let options = surface.boundary_options().cloned().unwrap_or_default();
-    let rails = &options.guide_rail_refs;
-    let mut edges = all[..all.len().saturating_sub(rails.len())].to_vec();
+    let mut edges = all[..all.len().saturating_sub(rail_count)].to_vec();
     edges.dedup();
+    edges
+}
+
+/// Edges with different conditions show nothing, and the edit then refuses the feature.
+fn boundary_of_edges(surface: &SurfacingFeatureDefinition) -> InitialPanelValues {
+    let options = surface.boundary_options().cloned().unwrap_or_default();
+    let Some((continuity, weight)) = uniform_boundary_condition(&options) else {
+        return InitialPanelValues::new();
+    };
+    let edges = boundary_edge_refs(surface, options.guide_rail_refs.len());
     let crown = match surface.operation() {
         SurfacingOperation::Square { crown, .. } => *crown,
         _ => 0.0,
     };
-    let condition = |index: usize| {
-        let constraint = options.constraints.get(index);
-        constraint.map_or((ContinuityOrder::G0Position, 1.0), |constraint| {
-            (constraint.continuity, constraint.tangent_scale)
-        })
-    };
-    let first = condition(0);
-    if (0..options.constraints.len()).any(|index| condition(index) != first) {
-        return InitialPanelValues::new();
-    }
     panel_map([
         ("edges", shown_list(&edges)),
-        ("condition", shown_continuity(first.0)),
-        ("weight", number(first.1)),
+        ("condition", shown_continuity(continuity)),
+        ("weight", number(weight)),
         ("crown", expr_val(crown, "cm")),
-        ("guideRails", shown_list(rails)),
+        ("guideRails", shown_list(&options.guide_rail_refs)),
     ])
 }
 
@@ -148,29 +165,38 @@ fn ruled_of_side(surface: &SurfacingFeatureDefinition) -> InitialPanelValues {
     ])
 }
 
-/// The wall keeps its line, not the ruling type; a line on an axis is a sweep.
-fn ruled_of_sketch(surface: &SurfacingFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
-    let SurfacingOperation::Rail {
-        rail_1, crown: 0.0, ..
-    } = surface.operation()
-    else {
-        return InitialPanelValues::new();
-    };
-    let [start, .., end] = rail_1.control_points.as_slice() else {
-        return InitialPanelValues::new();
-    };
-    let step = vec3::sub(*end, *start);
+fn sweep_direction_and_flip(step: [f64; 3]) -> (PanelValue, bool) {
     let forward = axis_values([0.0; 3], step);
     let flip = matches!(&forward, PanelValue::Selection(axes) if axes.is_empty());
     let direction = match flip {
         true => axis_values([0.0; 3], vec3::scale(step, -1.0)),
         false => forward,
     };
+    (direction, flip)
+}
+
+fn rail_sweep_step(surface: &SurfacingFeatureDefinition) -> Option<[f64; 3]> {
+    let SurfacingOperation::Rail {
+        rail_1, crown: 0.0, ..
+    } = surface.operation()
+    else {
+        return None;
+    };
+    let [start, .., end] = rail_1.control_points.as_slice() else {
+        return None;
+    };
+    Some(vec3::sub(*end, *start))
+}
+
+/// The wall keeps its line, not the ruling type; a line on an axis is a sweep.
+fn ruled_of_sketch(surface: &SurfacingFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
+    let Some(step) = rail_sweep_step(surface) else {
+        return InitialPanelValues::new();
+    };
+    let (direction, flip) = sweep_direction_and_flip(step);
+    let edges = sel_val(sketch_item(surface, doc).into_iter().collect());
     panel_map([
-        (
-            "edges",
-            sel_val(sketch_item(surface, doc).into_iter().collect()),
-        ),
+        ("edges", edges),
         ("type", shown_choice(RULINGS, "sweep")),
         ("distance", expr_val(vec3::norm(step), "cm")),
         ("direction", direction),

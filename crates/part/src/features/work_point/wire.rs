@@ -92,8 +92,10 @@ pub(crate) fn edit_coordinates(
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
     let PartFeatureDefinition::Point(coords) = def else {
-        let msg = format!("Point definition, got {:?}", def.kind());
-        return Err(wire_err("edit workPoint", msg));
+        return Err(wire_err(
+            "edit workPoint",
+            format!("Point definition, got {:?}", def.kind()),
+        ));
     };
     if let Some(args) = req.args.0.as_ref().filter(|v| !v.is_null()) {
         reject_unsupported_choice(

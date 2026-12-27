@@ -146,15 +146,24 @@ pub(crate) fn resolve_body_selector(
         return resolve_feature_body_key(evaluated, rest, trimmed, field);
     }
     if let Some(rest) = trimmed.strip_prefix("body/") {
-        let idx = rest
-            .parse::<i64>()
-            .map_err(|_| wire_err(field, format!("body/<index>, got {trimmed:?}")))?;
-        return body_key_in_evaluated(evaluated, idx, field);
+        return resolve_indexed_body_key(evaluated, rest, trimmed, field);
     }
     if let Ok(idx) = trimmed.parse::<i64>() {
         return body_key_in_evaluated(evaluated, idx, field);
     }
     decode_wire_ref(trimmed, field)
+}
+
+fn resolve_indexed_body_key(
+    evaluated: &EvaluatedPart,
+    rest: &str,
+    raw: &str,
+    field: &str,
+) -> Result<Vec<u8>, DomainError> {
+    let idx = rest
+        .parse::<i64>()
+        .map_err(|_| wire_err(field, format!("body/<index>, got {raw:?}")))?;
+    body_key_in_evaluated(evaluated, idx, field)
 }
 
 fn resolve_feature_body_key(
@@ -274,20 +283,28 @@ pub(crate) fn last_solid_body_key(
         .map_err(|e| wire_err(field, e))
 }
 
+fn body_owns_face(
+    body: &crate::kernel::NamedSolid,
+    evaluated: &EvaluatedPart,
+    face_key: &[u8],
+    field: &str,
+) -> Result<bool, DomainError> {
+    let keys = body
+        .face_reference_keys(evaluated.scope(), evaluated.document_guid())
+        .map_err(|e| wire_err(field, e))?;
+    Ok(keys.iter().any(|k| k.as_slice() == face_key))
+}
+
 /// Resolve the body reference key that owns `face_key` in `evaluated`.
 pub(crate) fn owner_body_for_face(
     evaluated: &EvaluatedPart,
     face_key: &[u8],
     field: &str,
 ) -> Result<Vec<u8>, DomainError> {
-    let (scope, guid) = (evaluated.scope(), evaluated.document_guid());
     for body in evaluated.evaluation().ordered_bodies() {
-        let keys = body
-            .face_reference_keys(scope, guid)
-            .map_err(|e| wire_err(field, e))?;
-        if keys.iter().any(|k| k.as_slice() == face_key) {
+        if body_owns_face(body, evaluated, face_key, field)? {
             return body
-                .body_reference_key(scope, guid)
+                .body_reference_key(evaluated.scope(), evaluated.document_guid())
                 .map(<[u8]>::to_vec)
                 .map_err(|e| wire_err(field, e));
         }
@@ -373,6 +390,15 @@ pub(crate) fn resolve_open_or_closed_profile(
     if !allow_open {
         return Err(missing_closed_profile_err(regions, idx));
     }
+    resolve_open_sketch_chain(doc, sk, idx, exclude)
+}
+
+fn resolve_open_sketch_chain(
+    doc: &PartDocument,
+    sk: oblikovati_sketch::DocumentSketchId,
+    idx: usize,
+    exclude: Option<crate::sketch::SketchEntityId>,
+) -> Result<crate::feature::sketch_prism::SketchPrismSelection, DomainError> {
     let placed = doc
         .sketches()
         .get(sk)

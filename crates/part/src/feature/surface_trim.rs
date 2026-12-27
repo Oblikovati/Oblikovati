@@ -79,6 +79,39 @@ pub struct ResolvedSurfaceTrim {
     pub remove_side: SurfaceTrimSide,
 }
 
+type TrimToolSources = (Option<FeatureId>, Option<FeatureId>, Option<FeatureId>);
+
+fn validate_trim_surface_face(
+    body: &[u8],
+    face: &[u8],
+    document: oblikovati_foundation::DocumentGuid,
+) -> Result<TrimToolSources, String> {
+    let (body_doc, body_src) = reference_identity(body, 4, "surface trim tool body")?;
+    let (face_doc, face_src) = reference_identity(face, 1, "surface trim tool face")?;
+    if body_doc != document || face_doc != document {
+        return Err(format!(
+            "surface trim tool document ({body_doc:?}, {face_doc:?}): expected target document {document:?}"
+        ));
+    }
+    Ok((None, Some(body_src), Some(face_src)))
+}
+
+fn validate_trim_tool(
+    tool: &SurfaceTrimTool,
+    document: oblikovati_foundation::DocumentGuid,
+) -> Result<TrimToolSources, String> {
+    match tool {
+        SurfaceTrimTool::OriginPlane(_) => Ok((None, None, None)),
+        SurfaceTrimTool::WorkPlane(id) if id.0 == 0 => {
+            Err("surface trim tool work plane: expected nonzero feature id".into())
+        }
+        SurfaceTrimTool::WorkPlane(id) => Ok((Some(*id), None, None)),
+        SurfaceTrimTool::SurfaceFace { body, face } => {
+            validate_trim_surface_face(body, face, document)
+        }
+    }
+}
+
 impl SurfaceTrimDefinition {
     /// Validate and construct a Surface Trim definition from its serialized recipe.
     /// Example: `SurfaceTrimDefinition::from_recipe(recipe)?`.
@@ -89,29 +122,10 @@ impl SurfaceTrimDefinition {
                 recipe.version
             ));
         }
-        let (document, body_source) =
+        let (doc, body_source) =
             reference_identity(&recipe.target_body, 4, "surface trim target body")?;
-        let (tool_plane_source, tool_body_source, tool_face_source) = match &recipe.tool {
-            SurfaceTrimTool::OriginPlane(_) => (None, None, None),
-            SurfaceTrimTool::WorkPlane(id) => {
-                if id.0 == 0 {
-                    return Err("surface trim tool work plane: expected nonzero feature id".into());
-                }
-                (Some(*id), None, None)
-            }
-            SurfaceTrimTool::SurfaceFace { body, face } => {
-                let (tool_body_doc, tool_body_source) =
-                    reference_identity(body, 4, "surface trim tool body")?;
-                let (tool_face_doc, tool_face_source) =
-                    reference_identity(face, 1, "surface trim tool face")?;
-                if tool_body_doc != document || tool_face_doc != document {
-                    return Err(format!(
-                        "surface trim tool document ({tool_body_doc:?}, {tool_face_doc:?}): expected target document {document:?}"
-                    ));
-                }
-                (None, Some(tool_body_source), Some(tool_face_source))
-            }
-        };
+        let (tool_plane_source, tool_body_source, tool_face_source) =
+            validate_trim_tool(&recipe.tool, doc)?;
         Ok(Self {
             recipe,
             body_source,

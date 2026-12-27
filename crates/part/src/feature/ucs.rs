@@ -99,6 +99,19 @@ pub struct UcsDefinition {
     visible: bool,
 }
 
+type OrthoAxes = ([f64; 3], [f64; 3], [f64; 3]);
+
+fn orthonormalize_axes(x_dir: [f64; 3], y_dir: [f64; 3]) -> Result<OrthoAxes, String> {
+    require_finite("x_dir", x_dir)?;
+    require_finite("y_dir", y_dir)?;
+    let x = normalize("x_dir", x_dir)?;
+    let proj = dot(y_dir, x);
+    let y_ortho = [0, 1, 2].map(|i| y_dir[i] - proj * x[i]);
+    let y = normalize("y_dir (orthogonal to x_dir)", y_ortho)?;
+    let z = normalize("z_dir", cross(x, y))?;
+    Ok((x, y, z))
+}
+
 impl UcsDefinition {
     /// Validate and orthonormalize a right-handed UCS definition.
     /// Example: `UcsDefinition::new([0.; 3], [1., 0., 0.], [0., 1., 0.], None, true)?`.
@@ -110,22 +123,12 @@ impl UcsDefinition {
         visible: bool,
     ) -> Result<Self, String> {
         require_finite("origin", origin)?;
-        require_finite("x_dir", x_dir)?;
-        require_finite("y_dir", y_dir)?;
-        let x = normalize("x_dir", x_dir)?;
-        let proj = dot(y_dir, x);
-        let y_ortho = [
-            y_dir[0] - proj * x[0],
-            y_dir[1] - proj * x[1],
-            y_dir[2] - proj * x[2],
-        ];
-        let y = normalize("y_dir (orthogonal to x_dir)", y_ortho)?;
-        let z = normalize("z_dir", cross(x, y))?;
+        let (x_dir, y_dir, z_dir) = orthonormalize_axes(x_dir, y_dir)?;
         Ok(Self {
             origin,
-            x_dir: x,
-            y_dir: y,
-            z_dir: z,
+            x_dir,
+            y_dir,
+            z_dir,
             vertex_ref,
             visible,
         })

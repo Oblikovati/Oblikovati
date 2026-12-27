@@ -36,15 +36,19 @@ pub(super) fn request(input: &mut PanelInput<'_>) -> Result<PanelRequest, Domain
     Ok(PanelRequest::feature(KIND_KEYPOINT_CURVE, args))
 }
 
+fn shape_name_and_points(shape: &KeypointShape) -> (&'static str, Vec<[f64; 3]>) {
+    match *shape {
+        KeypointShape::Line { start, end } => ("line", vec![start, end]),
+        KeypointShape::Arc { start, middle, end } => ("arc", vec![start, middle, end]),
+        KeypointShape::Circle { center, .. } => ("circle", vec![center]),
+    }
+}
+
 pub(super) fn show(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelValues {
     let Some(shape) = keypoint_shape(def) else {
         return InitialPanelValues::new();
     };
-    let (name, points) = match shape {
-        KeypointShape::Line { start, end } => ("line", vec![start, end]),
-        KeypointShape::Arc { start, middle, end } => ("arc", vec![start, middle, end]),
-        KeypointShape::Circle { center, .. } => ("circle", vec![center]),
-    };
+    let (name, points) = shape_name_and_points(&shape);
     let points = points.into_iter().map(point_text).collect();
     let mut shown = panel_map([
         ("shape", shown_choice(SHAPES, name)),

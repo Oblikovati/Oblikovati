@@ -105,19 +105,15 @@ pub(super) fn finalize_surfacing_def(
     curve_recipe: Option<CurveEditRecipe>,
     eval_options: SurfacingEvalOptions,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
-    let prefix = op.default_feature_prefix();
-    let snap = doc.to_eval_snapshot();
+    let prefix = op.default_feature_prefix().to_owned();
     let mut def = SurfacingFeatureDefinition::new_with_eval_options(op, input_refs, eval_options)
         .map_err(|e| wire_err(kind, e))?
-        .with_bound_ids(&snap)
+        .with_bound_ids(&doc.to_eval_snapshot())
         .with_tool(kind);
     if let Some(recipe) = curve_recipe {
         def = def.with_curve_edit_recipe(recipe);
     }
-    Ok((
-        prefix.to_owned(),
-        PartFeatureDefinition::Surfacing(Box::new(def)),
-    ))
+    Ok((prefix, PartFeatureDefinition::Surfacing(Box::new(def))))
 }
 
 /// Collect optional geometry refs into a `Vec<SurfacingGeometryRef>`.

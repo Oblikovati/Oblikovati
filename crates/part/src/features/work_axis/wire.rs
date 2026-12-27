@@ -98,10 +98,8 @@ pub(crate) fn edit_line(
     let dir_arg = parse_line_direction_arg(req, line.direction())?;
     let (origin, changed) = updated_vec3(line.origin(), req);
     if !changed && dir_arg.is_none() {
-        return Err(wire_err(
-            "edit workAxis",
-            "origin scalar 0..=2 or axis_direction (X|Y|Z|Custom)",
-        ));
+        let msg = "origin scalar 0..=2 or axis_direction (X|Y|Z|Custom)";
+        return Err(wire_err("edit workAxis", msg));
     }
     WorkAxisLine::new(origin, dir_arg.unwrap_or_else(|| line.direction()))
         .map(PartFeatureDefinition::Axis)

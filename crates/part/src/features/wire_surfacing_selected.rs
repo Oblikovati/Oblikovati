@@ -25,6 +25,21 @@ pub(super) fn resolve_latest_surface_input(
     Ok(last.remove(0))
 }
 
+fn parse_unique_surface_keys(
+    keys: &serde_json::Value,
+    count: usize,
+    label: &str,
+) -> Result<Vec<String>, DomainError> {
+    let subject = format!("{label} surfaceKeys {keys}");
+    let keys: Vec<String> =
+        serde_json::from_value(keys.clone()).map_err(|cause| wire_err(&subject, cause))?;
+    let is_repeated = (1..keys.len()).any(|index| keys[..index].contains(&keys[index]));
+    if keys.len() != count || is_repeated {
+        return Err(wire_err(subject, format!("{count} different surfaces")));
+    }
+    Ok(keys)
+}
+
 /// The surfaces that `surfaceKeys` selects, or the newest `count` surfaces of the part.
 ///
 /// The contract has no selection for these kinds, so the key is an addition of this host.
@@ -38,15 +53,8 @@ pub(super) fn selected_surfaces(
     let Some(keys) = args.get("surfaceKeys").filter(|keys| !keys.is_null()) else {
         return resolve_last_n_surfaces(doc, eval, count, label);
     };
-    let subject = format!("{label} surfaceKeys {keys}");
-    let keys: Vec<String> =
-        serde_json::from_value(keys.clone()).map_err(|cause| wire_err(&subject, cause))?;
-    let is_repeated = (1..keys.len()).any(|index| keys[..index].contains(&keys[index]));
-    if keys.len() != count || is_repeated {
-        return Err(wire_err(subject, format!("{count} different surfaces")));
-    }
-    let surfaces = keys.iter();
-    surfaces
+    parse_unique_surface_keys(keys, count, label)?
+        .iter()
         .map(|key| resolve_canonical_surface(doc, eval, 0, key, "", label))
         .collect()
 }

@@ -10,7 +10,7 @@ use crate::features::{
     panel_input::{PanelInput, point_text},
     panel_values::{choice_value, length_value},
     shown_fields::missing_selection,
-    spec::{FieldBlueprint, InitialPanelValues, expr_val, sel_val},
+    spec::{FieldBlueprint, InitialPanelValues, expr_val, panel_map, sel_val},
     wire_helpers::dto::format_plane_ref,
 };
 use oblikovati_command_core::{PanelValue, SelectorKind};
@@ -247,35 +247,67 @@ fn target(input: &mut PanelInput<'_>, side: &Side) -> Result<Map<String, Value>,
     ]))
 }
 
+fn shown_extent(
+    extent: &SketchPrismExtent,
+    depth: PanelValue,
+    doc: &PartDocument,
+) -> InitialPanelValues {
+    match extent {
+        SketchPrismExtent::DistanceFromPlane { from } => shown_from_distance(from, depth),
+        SketchPrismExtent::ToFace { to } => shown_face(&FIRST, to),
+        SketchPrismExtent::FromTo { from, to } => shown_from_to(from, to),
+        SketchPrismExtent::Directional { first, second } => {
+            shown_directional(first, second.as_ref(), doc)
+        }
+        SketchPrismExtent::ThroughAll { .. } => {
+            panel_map([("extent", choice_value("Through All"))])
+        }
+    }
+}
+
+fn shown_from_distance(
+    from: &crate::feature::work_plane::WorkPlaneReference,
+    depth: PanelValue,
+) -> InitialPanelValues {
+    let mut values = shown_start(from);
+    values.insert("distance".into(), depth);
+    values
+}
+
+fn shown_from_to(
+    from: &crate::feature::work_plane::WorkPlaneReference,
+    to: &crate::feature::work_plane::WorkPlaneReference,
+) -> InitialPanelValues {
+    let mut values = shown_start(from);
+    values.extend(shown_face(&FIRST, to));
+    values
+}
+
+fn shown_directional(
+    first: &ExtrudeEndCondition,
+    second: Option<&ExtrudeEndCondition>,
+    doc: &PartDocument,
+) -> InitialPanelValues {
+    let mut values = shown_side(&FIRST, first, doc);
+    if let Some(end) = second {
+        values.extend(shown_side(&SECOND, end, doc));
+    }
+    values
+}
+
 /// The panel values for the start and the ends of an existing extrusion.
 ///
 /// A form that the panel does not have becomes the nearest choice; the edit then finds a different
 /// feature and refuses.
 pub(super) fn shown(recipe: &SketchPrismRecipe, doc: &PartDocument) -> InitialPanelValues {
     let depth = length_value(&recipe.displacement[2], doc);
-    let mut values = InitialPanelValues::new();
-    match &recipe.extent {
-        None => _ = values.insert("distance".into(), depth),
-        Some(SketchPrismExtent::DistanceFromPlane { from }) => {
-            values = shown_start(from);
-            values.insert("distance".into(), depth);
-        }
-        Some(SketchPrismExtent::ToFace { to }) => values = shown_face(&FIRST, to),
-        Some(SketchPrismExtent::FromTo { from, to }) => {
-            values = shown_start(from);
-            values.extend(shown_face(&FIRST, to));
-        }
-        Some(SketchPrismExtent::Directional { first, second }) => {
-            values = shown_side(&FIRST, first, doc);
-            let second = second.as_ref().map(|end| shown_side(&SECOND, end, doc));
-            values.extend(second.unwrap_or_default());
-        }
-        Some(SketchPrismExtent::ThroughAll { .. }) => {
-            values.insert("extent".into(), choice_value("Through All"));
-        }
+    let mut values = match &recipe.extent {
+        None => panel_map([("distance", depth)]),
+        Some(extent) => shown_extent(extent, depth, doc),
+    };
+    if let Some(second) = recipe.second_depth.as_ref() {
+        values.insert("distance2".into(), length_value(second, doc));
     }
-    let second = recipe.second_depth.as_ref();
-    values.extend(second.map(|depth| ("distance2".into(), length_value(depth, doc))));
     values
 }
 
@@ -317,34 +349,41 @@ fn shown_face(
     ])
 }
 
+fn shown_offset_side(
+    side: &Side,
+    target: &crate::feature::work_plane::WorkPlaneReference,
+    offset: &crate::feature::work_geometry::DatumLength,
+    reverse_offset: bool,
+    doc: &PartDocument,
+) -> InitialPanelValues {
+    let mut values = shown_face(side, target);
+    values.insert(side.extent.into(), choice_value("Offset From Face"));
+    values.extend(shown_offset(offset, reverse_offset, doc));
+    values
+}
+
 fn shown_side(side: &Side, end: &ExtrudeEndCondition, doc: &PartDocument) -> InitialPanelValues {
-    let named = |name| (side.extent.into(), choice_value(name));
-    let mut values = InitialPanelValues::new();
+    let named = |name| (side.extent, choice_value(name));
     match end {
-        ExtrudeEndCondition::Blind { distance } => {
-            let distance = (side.distance.into(), length_value(distance, doc));
-            values.extend([named("Distance"), distance]);
-        }
-        ExtrudeEndCondition::UpToNext => values.extend([named("To Next")]),
-        ExtrudeEndCondition::UpToSurface { target } => values = shown_face(side, target),
+        ExtrudeEndCondition::Blind { distance } => panel_map([
+            named("Distance"),
+            (side.distance, length_value(distance, doc)),
+        ]),
+        ExtrudeEndCondition::UpToNext => panel_map([named("To Next")]),
+        ExtrudeEndCondition::UpToSurface { target } => shown_face(side, target),
         ExtrudeEndCondition::UpToVertex { point } => {
-            let point = (side.face.into(), sel_val(vec![point_text(*point)]));
-            values.extend([named("To Face"), point]);
+            let pick = sel_val(vec![point_text(*point)]);
+            panel_map([named("To Face"), (side.face, pick)])
         }
         ExtrudeEndCondition::OffsetFromSurface {
             target,
             offset,
             reverse_offset,
-        } => {
-            values = shown_face(side, target);
-            values.extend([named("Offset From Face")]);
-            values.extend(shown_offset(offset, *reverse_offset, doc));
-        }
+        } => shown_offset_side(side, target, offset, *reverse_offset, doc),
         ExtrudeEndCondition::ThroughAll | ExtrudeEndCondition::UpToBody { .. } => {
-            values.extend([named("Through All")]);
+            panel_map([named("Through All")])
         }
     }
-    values
 }
 
 /// Exchange the distances, the ends, and the tapers of the two sides.

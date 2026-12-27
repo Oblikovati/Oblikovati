@@ -103,24 +103,32 @@ fn compute_method(input: &mut PanelInput<'_>) -> Result<Method, DomainError> {
     found.ok_or_else(|| input.refuse("creation_method", "Optimized, Identical, or Adjust"))
 }
 
+fn irregular_row_members(
+    row: &mut PanelInput<'_>,
+) -> Result<Vec<CircularPatternIrregularMember>, DomainError> {
+    let angle = row.expression("member_angle")?;
+    let angle = row.evaluate("member_angle", &angle)?;
+    if angle.dimension != Dimension::Angle {
+        return Err(row.refuse("member_angle", "an angle, for example 60 deg"));
+    }
+    row.occurrences("members")?
+        .into_iter()
+        .map(|number| {
+            let refused = |_| wire_err(format!("occurrence {number:?}"), "a whole number");
+            Ok(CircularPatternIrregularMember {
+                member_index: number.parse().map_err(refused)?,
+                angle_radians: angle.value,
+            })
+        })
+        .collect()
+}
+
 fn irregular_members(
     input: &mut PanelInput<'_>,
 ) -> Result<Vec<CircularPatternIrregularMember>, DomainError> {
     let mut members = Vec::new();
     for row in input.steps("irregular", &IRREGULAR) {
-        let mut row = input.with_values(&row);
-        let angle = row.expression("member_angle")?;
-        let angle = row.evaluate("member_angle", &angle)?;
-        if angle.dimension != Dimension::Angle {
-            return Err(row.refuse("member_angle", "an angle, for example 60 deg"));
-        }
-        for number in row.occurrences("members")? {
-            let refused = |_| wire_err(format!("occurrence {number:?}"), "a whole number");
-            members.push(CircularPatternIrregularMember {
-                member_index: number.parse().map_err(refused)?,
-                angle_radians: angle.value,
-            });
-        }
+        members.extend(irregular_row_members(&mut input.with_values(&row))?);
     }
     Ok(members)
 }

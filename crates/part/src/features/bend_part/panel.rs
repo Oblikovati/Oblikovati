@@ -29,6 +29,24 @@ pub(super) const SECTIONS: &[SectionBlueprint] = &[open_section(
     ],
 )];
 
+fn fill_bend_sizes(
+    method: &str,
+    input: &mut PanelInput<'_>,
+    args: &mut serde_json::Value,
+) -> Result<(), DomainError> {
+    if method != "arcLengthAndAngle" {
+        args["radius"] = json!(input.expression("radius")?);
+    }
+    if method != "radiusAndArcLength" {
+        args["angle"] = json!(input.expression("angle")?);
+    }
+    if method != "radiusAndAngle" {
+        args["arcLength"] = json!(input.expression("arc_length")?);
+    }
+    input.not_applicable(&["radius", "angle", "arc_length"]);
+    Ok(())
+}
+
 pub(super) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let (sketch, line) = bend_line(input)?;
     let methods = [
@@ -43,16 +61,7 @@ pub(super) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
         "bendType": method,
         "flip": input.toggle("flip")?,
     });
-    if method != "arcLengthAndAngle" {
-        args["radius"] = json!(input.expression("radius")?);
-    }
-    if method != "radiusAndArcLength" {
-        args["angle"] = json!(input.expression("angle")?);
-    }
-    if method != "radiusAndAngle" {
-        args["arcLength"] = json!(input.expression("arc_length")?);
-    }
-    input.not_applicable(&["radius", "angle", "arc_length"]);
+    fill_bend_sizes(method, input, &mut args)?;
     Ok(PanelRequest::feature(featureargs::KIND_BEND_PART, args))
 }
 

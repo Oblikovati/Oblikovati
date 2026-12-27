@@ -1,69 +1,38 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
 use std::collections::BTreeSet;
-pub(super) fn validate_sources(definition: &SketchPrismDefinition) -> Result<(), SketchPrismCause> {
-    if definition.sketch.0 == 0 {
-        return Err(SketchPrismCause::Definition(format!(
-            "sketch {:?}: expected a nonzero source identity",
-            definition.sketch
-        )));
-    }
-    validate_selection(&definition.selection)?;
-    let from_plane = matches!(
-        definition.extent,
-        Some(SketchPrismExtent::DistanceFromPlane { .. })
-    );
-    let directional = matches!(
-        definition.extent,
-        Some(SketchPrismExtent::Directional { .. })
-    );
-    let through_all = matches!(
-        definition.extent,
-        Some(SketchPrismExtent::ThroughAll { .. })
-    );
-    let plane_bounds_only = definition.extent.is_some() && !from_plane && !directional;
-    if from_plane && definition.displacement[..2] != [DatumLength::Constant(0.); 2] {
-        return Err(SketchPrismCause::Definition(
-            "prism start plane: expected a sweep normal to the profile".into(),
-        ));
-    }
+fn validate_tapers(
+    definition: &SketchPrismDefinition,
+    plane_bounds_only: bool,
+    through_all: bool,
+) -> Result<(), SketchPrismCause> {
     if definition.second_taper.is_some() && !definition.has_second_side() {
-        return Err(SketchPrismCause::Definition(format!(
+        let msg = format!(
             "Extrude Taper B with direction {:?}: expected a distance or an end for each side.",
             definition.direction
-        )));
+        );
+        return Err(SketchPrismCause::Definition(msg));
     }
-    for source in [definition.taper, definition.second_taper] {
-        let Some(source) = source else {
-            continue;
-        };
-        if (plane_bounds_only && !through_all)
-            || definition.displacement[..2] != [DatumLength::Constant(0.); 2]
-        {
-            return Err(SketchPrismCause::Definition(
-                "Extrude Taper A requires a depth normal to the sketch.".into(),
-            ));
+    let non_normal = definition.displacement[..2] != [DatumLength::Constant(0.); 2];
+    for source in [definition.taper, definition.second_taper]
+        .into_iter()
+        .flatten()
+    {
+        if (plane_bounds_only && !through_all) || non_normal {
+            let msg = "Extrude Taper A requires a depth normal to the sketch.".into();
+            return Err(SketchPrismCause::Definition(msg));
         }
         validate_taper_source(source)?;
     }
-    if let Some(SketchPrismExtent::Directional { first, second }) = &definition.extent {
-        return validate_directional_extent(definition, first, second.as_ref());
-    }
-    if plane_bounds_only {
-        return validate_plane_extent(definition);
-    }
-    for (axis, source) in definition.displacement.into_iter().enumerate() {
-        validate_scalar_source(source, axis)?;
-    }
-    if let DatumLength::Constant(normal) = definition.displacement[2] {
-        definition.validate_normal_source(normal)?;
-    }
+    Ok(())
+}
+
+fn validate_second_depth(definition: &SketchPrismDefinition) -> Result<(), SketchPrismCause> {
     if (definition.direction == SketchPrismDirection::Asymmetric)
         != definition.second_depth.is_some()
     {
-        return Err(SketchPrismCause::Definition(
-            "asymmetric prism: expected Distance B only for a two-sided sweep".into(),
-        ));
+        let msg = "asymmetric prism: expected Distance B only for a two-sided sweep".into();
+        return Err(SketchPrismCause::Definition(msg));
     }
     if let Some(depth) = definition.second_depth {
         validate_scalar_source(depth, 3)?;
@@ -72,6 +41,52 @@ pub(super) fn validate_sources(definition: &SketchPrismDefinition) -> Result<(),
         }
     }
     Ok(())
+}
+
+fn validate_distance_sources(definition: &SketchPrismDefinition) -> Result<(), SketchPrismCause> {
+    for (axis, source) in definition.displacement.into_iter().enumerate() {
+        validate_scalar_source(source, axis)?;
+    }
+    if let DatumLength::Constant(normal) = definition.displacement[2] {
+        definition.validate_normal_source(normal)?;
+    }
+    validate_second_depth(definition)
+}
+
+fn extent_flags(extent: Option<&SketchPrismExtent>) -> (bool, bool, bool, bool) {
+    let from_plane = matches!(extent, Some(SketchPrismExtent::DistanceFromPlane { .. }));
+    let directional = matches!(extent, Some(SketchPrismExtent::Directional { .. }));
+    let through_all = matches!(extent, Some(SketchPrismExtent::ThroughAll { .. }));
+    (
+        from_plane,
+        directional,
+        through_all,
+        extent.is_some() && !from_plane && !directional,
+    )
+}
+
+pub(super) fn validate_sources(definition: &SketchPrismDefinition) -> Result<(), SketchPrismCause> {
+    if definition.sketch.0 == 0 {
+        let msg = format!(
+            "sketch {:?}: expected a nonzero source identity",
+            definition.sketch
+        );
+        return Err(SketchPrismCause::Definition(msg));
+    }
+    validate_selection(&definition.selection)?;
+    let (from_plane, _, through_all, plane_bounds_only) = extent_flags(definition.extent.as_ref());
+    if from_plane && definition.displacement[..2] != [DatumLength::Constant(0.); 2] {
+        let msg = "prism start plane: expected a sweep normal to the profile".into();
+        return Err(SketchPrismCause::Definition(msg));
+    }
+    validate_tapers(definition, plane_bounds_only, through_all)?;
+    match &definition.extent {
+        Some(SketchPrismExtent::Directional { first, second }) => {
+            validate_directional_extent(definition, first, second.as_ref())
+        }
+        _ if plane_bounds_only => validate_plane_extent(definition),
+        _ => validate_distance_sources(definition),
+    }
 }
 fn validate_taper_source(source: DatumAngle) -> Result<(), SketchPrismCause> {
     source

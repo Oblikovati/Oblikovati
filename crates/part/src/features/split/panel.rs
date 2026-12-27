@@ -5,19 +5,12 @@ use oblikovati_api::wire::featureargs;
 use oblikovati_foundation::DomainError;
 use serde_json::{Value, json};
 
-pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
-    let mut args = cutting_tool(input)?;
-    let modes = [("SplitSolid", "splitSolid"), ("SplitFace", "splitFace")];
-    let mode = input.choice_as("mode", &modes)?;
-    let sides = [
-        ("Both", "both"),
-        ("SideA", "positive"),
-        ("SideB", "negative"),
-    ];
-    let keep = input.choice_as("keep_side", &sides)?;
-    if mode == "splitFace" && keep != "both" {
-        return Err(input.refuse("keep_side", "Both for SplitFace, which removes no material"));
-    }
+fn build_split_request(
+    input: &mut PanelInput<'_>,
+    mut args: Value,
+    mode: &str,
+    keep: &str,
+) -> Result<PanelRequest, DomainError> {
     match input.body_or_faces("target")? {
         TargetPick::Faces(_) if mode != "splitFace" => {
             Err(input.refuse("target", "a body for SplitSolid"))
@@ -33,6 +26,26 @@ pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
             Ok(PanelRequest::feature(featureargs::KIND_SPLIT_SOLID, args))
         }
     }
+}
+
+pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
+    let args = cutting_tool(input)?;
+    let mode = input.choice_as(
+        "mode",
+        &[("SplitSolid", "splitSolid"), ("SplitFace", "splitFace")],
+    )?;
+    let keep = input.choice_as(
+        "keep_side",
+        &[
+            ("Both", "both"),
+            ("SideA", "positive"),
+            ("SideB", "negative"),
+        ],
+    )?;
+    if mode == "splitFace" && keep != "both" {
+        return Err(input.refuse("keep_side", "Both for SplitFace, which removes no material"));
+    }
+    build_split_request(input, args, mode, keep)
 }
 
 fn cutting_tool(input: &mut PanelInput<'_>) -> Result<Value, DomainError> {

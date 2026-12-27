@@ -57,7 +57,6 @@ fn build_bend_recipe(
     let sketch = sketch_at_index(doc, index_arg(v, "sketchIndex")?)?;
     let method = named_arg(v, "bendType", METHODS, SUBJECT)?;
     let [radius_cm, angle_rad, arc_length_cm] = sizes(doc, v, method)?;
-    let direction = bend_direction(v)?;
     Ok(BendPartRecipe {
         version: 1,
         body: sole_solid_key(doc, eval, SUBJECT)?,
@@ -68,7 +67,7 @@ fn build_bend_recipe(
         angle_rad,
         arc_length_cm,
         side: BendSide::default(),
-        direction,
+        direction: bend_direction(v)?,
         bend_minimum: true,
     })
 }

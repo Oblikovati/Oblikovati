@@ -189,20 +189,12 @@ impl SketchSweepDefinition {
         path_sketch: DocumentSketchId,
         path: Vec<SketchDirectedCurve>,
     ) -> Result<Self, SketchSweepError> {
-        Self::from_recipe(SketchSweepRecipe {
-            version: VERSION,
+        Self::from_recipe(default_sweep_recipe(
             profile_sketch,
             profile,
             path_sketch,
             path,
-            taper: None,
-            twist: None,
-            orientation: SketchSweepOrientation::FollowPath,
-            join_target: None,
-            boolean_target: None,
-            surface: false,
-            thin_feature: None,
-        })
+        ))
     }
 
     /// Follow the sweep path with the provided angular taper driver.
@@ -382,6 +374,44 @@ impl SketchSweepDefinition {
     }
 }
 
+fn default_sweep_recipe(
+    profile_sketch: DocumentSketchId,
+    profile: SketchPrismSelection,
+    path_sketch: DocumentSketchId,
+    path: Vec<SketchDirectedCurve>,
+) -> SketchSweepRecipe {
+    SketchSweepRecipe {
+        version: VERSION,
+        profile_sketch,
+        profile,
+        path_sketch,
+        path,
+        taper: None,
+        twist: None,
+        orientation: SketchSweepOrientation::FollowPath,
+        join_target: None,
+        boolean_target: None,
+        surface: false,
+        thin_feature: None,
+    }
+}
+
+fn validate_optional_thin(
+    surface: bool,
+    thin: Option<ThinFeatureSpec>,
+) -> Result<(), SketchSweepError> {
+    let Some(thin) = thin else {
+        return Ok(());
+    };
+    if surface {
+        return Err(SketchSweepError::Definition(
+            "surface Sweep: expected no thin_feature on a surface output".into(),
+        ));
+    }
+    thin.validate_sources()
+        .map_err(|cause| SketchSweepError::Definition(format!("sweep thin: {cause}")))
+}
+
 fn validate_optional_drivers(recipe: &SketchSweepRecipe) -> Result<(), SketchSweepError> {
     if let Some(taper) = recipe.taper {
         taper.validate_source().map_err(taper_error)?;
@@ -392,16 +422,7 @@ fn validate_optional_drivers(recipe: &SketchSweepRecipe) -> Result<(), SketchSwe
     if let Some(twist) = recipe.twist {
         twist.validate_source().map_err(twist_error)?;
     }
-    if let Some(thin) = recipe.thin_feature {
-        if recipe.surface {
-            return Err(SketchSweepError::Definition(
-                "surface Sweep: expected no thin_feature on a surface output".into(),
-            ));
-        }
-        thin.validate_sources()
-            .map_err(|cause| SketchSweepError::Definition(format!("sweep thin: {cause}")))?;
-    }
-    Ok(())
+    validate_optional_thin(recipe.surface, recipe.thin_feature)
 }
 
 fn recipe_version(recipe: &SketchSweepRecipe) -> Result<u32, SketchSweepError> {

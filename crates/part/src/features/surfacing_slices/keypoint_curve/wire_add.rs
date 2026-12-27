@@ -39,29 +39,38 @@ pub(crate) fn add_keypoint_curve(
     finalize_with_curve_recipe(doc, kind, operation, SurfacingInputRefs::default(), recipe)
 }
 
-fn shape(doc: &PartDocument, source: SourceArgs<'_>) -> Result<KeypointShape, DomainError> {
-    let name = source.choice("shape", SHAPES)?;
+fn keypoint_points(source: SourceArgs<'_>) -> Result<(String, Vec<[f64; 3]>), DomainError> {
     let given = source.args.get("points").cloned().unwrap_or_default();
     let label = format!("{} {given}", source.label("points"));
-    let points: Vec<[f64; 3]> =
-        serde_json::from_value(given).map_err(|cause| wire_err(&label, cause))?;
+    let points = serde_json::from_value(given).map_err(|cause| wire_err(&label, cause))?;
+    Ok((label, points))
+}
+
+fn circle_shape(
+    doc: &PartDocument,
+    source: SourceArgs<'_>,
+    center: [f64; 3],
+) -> Result<KeypointShape, DomainError> {
+    Ok(KeypointShape::Circle {
+        center,
+        normal: source.vector("axis")?.unwrap_or([0.0, 0.0, 1.0]),
+        radius: source.length(doc, "radius")?,
+    })
+}
+
+fn shape(doc: &PartDocument, source: SourceArgs<'_>) -> Result<KeypointShape, DomainError> {
+    let name = source.choice("shape", SHAPES)?;
+    let (label, points) = keypoint_points(source)?;
+    let only = || source.only(&["shape", "points"]);
     match (name, points.as_slice()) {
-        ("line", &[start, end]) => {
-            source.only(&["shape", "points"])?;
-            Ok(KeypointShape::Line { start, end })
-        }
+        ("line", &[start, end]) => only().map(|()| KeypointShape::Line { start, end }),
         ("arc", &[start, middle, end]) => {
-            source.only(&["shape", "points"])?;
-            Ok(KeypointShape::Arc { start, middle, end })
+            only().map(|()| KeypointShape::Arc { start, middle, end })
         }
-        ("circle", &[center]) => Ok(KeypointShape::Circle {
-            center,
-            normal: source.vector("axis")?.unwrap_or([0.0, 0.0, 1.0]),
-            radius: source.length(doc, "radius")?,
-        }),
-        _ => Err(wire_err(
-            label,
-            "two points for a line, three for an arc, or the center of a circle",
-        )),
+        ("circle", &[center]) => circle_shape(doc, source, center),
+        _ => {
+            let msg = "two points for a line, three for an arc, or the center of a circle";
+            Err(wire_err(label, msg))
+        }
     }
 }

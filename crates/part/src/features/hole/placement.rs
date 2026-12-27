@@ -141,6 +141,28 @@ fn stop_face(part: &EvaluatedPart, text: &str, subject: &str) -> Result<Vec<u8>,
     Ok(found.keys.remove(0))
 }
 
+fn counter_seat(
+    doc: &PartDocument,
+    v: &Value,
+    subject: &str,
+    is_spotface: bool,
+) -> Result<HoleSeat, DomainError> {
+    let diameter = positive_length(doc, v, "counterDiameter", subject)?;
+    let depth = positive_length(doc, v, "counterDepth", subject)?;
+    Ok(if is_spotface {
+        HoleSeat::Spotface { diameter, depth }
+    } else {
+        HoleSeat::Counterbore { diameter, depth }
+    })
+}
+
+fn countersink_seat(doc: &PartDocument, v: &Value, subject: &str) -> Result<HoleSeat, DomainError> {
+    Ok(HoleSeat::Countersink {
+        diameter: positive_length(doc, v, "sinkDiameter", subject)?,
+        angle_deg: sink_angle(doc, v, subject)?,
+    })
+}
+
 /// The recess at the start of the tool.
 pub(crate) fn seat(
     doc: &PartDocument,
@@ -149,25 +171,12 @@ pub(crate) fn seat(
     subject: &str,
 ) -> Result<HoleSeat, DomainError> {
     let kind = args.type_.trim();
-    require_unused(
-        v,
-        unused_by_seat(kind, subject)?,
-        &format!("{subject} {kind}:"),
-    )?;
-    let size = |key: &str| positive_length(doc, v, key, subject);
+    let label = format!("{subject} {kind}:");
+    require_unused(v, unused_by_seat(kind, subject)?, &label)?;
     match kind {
-        "counterbore" => Ok(HoleSeat::Counterbore {
-            diameter: size("counterDiameter")?,
-            depth: size("counterDepth")?,
-        }),
-        "spotface" => Ok(HoleSeat::Spotface {
-            diameter: size("counterDiameter")?,
-            depth: size("counterDepth")?,
-        }),
-        "countersink" => Ok(HoleSeat::Countersink {
-            diameter: size("sinkDiameter")?,
-            angle_deg: sink_angle(doc, v, subject)?,
-        }),
+        "counterbore" => counter_seat(doc, v, subject, false),
+        "spotface" => counter_seat(doc, v, subject, true),
+        "countersink" => countersink_seat(doc, v, subject),
         _ => Ok(HoleSeat::None),
     }
 }

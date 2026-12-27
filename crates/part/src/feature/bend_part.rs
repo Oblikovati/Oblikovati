@@ -169,18 +169,8 @@ impl BendPartDefinition {
             ));
         }
         let (_, body_source) = reference_identity(&recipe.body, 4, "bend part body")?;
-        if recipe.sketch.0 == 0 || recipe.line_entity.0 == 0 {
-            return Err(format!(
-                "bend part sketch {:?}, line {:?}: expected nonzero sketch and line entity ids",
-                recipe.sketch, recipe.line_entity
-            ));
-        }
-        let (radius_cm, angle_rad, arc_length_cm) = resolve_parameters(
-            recipe.method,
-            recipe.radius_cm,
-            recipe.angle_rad,
-            recipe.arc_length_cm,
-        )?;
+        validate_bend_sketch(recipe.sketch, recipe.line_entity)?;
+        let (radius_cm, angle_rad, arc_length_cm) = resolve_parameters(&recipe)?;
         Ok(Self {
             recipe,
             body_source,
@@ -283,29 +273,31 @@ fn require_angle(value: f64) -> Result<f64, String> {
     Ok(value)
 }
 
-fn resolve_parameters(
-    method: BendMethod,
-    radius_cm: f64,
-    angle_rad: f64,
-    arc_length_cm: f64,
-) -> Result<(f64, f64, f64), String> {
-    match method {
+fn validate_bend_sketch(sketch: DocumentSketchId, line: SketchEntityId) -> Result<(), String> {
+    if sketch.0 == 0 || line.0 == 0 {
+        return Err(format!(
+            "bend part sketch {sketch:?}, line {line:?}: expected nonzero sketch and line entity ids"
+        ));
+    }
+    Ok(())
+}
+
+fn resolve_parameters(recipe: &BendPartRecipe) -> Result<(f64, f64, f64), String> {
+    match recipe.method {
         BendMethod::RadiusAndAngle => {
-            let r = require_positive(radius_cm, "radius_cm")?;
-            let a = require_angle(angle_rad)?;
+            let r = require_positive(recipe.radius_cm, "radius_cm")?;
+            let a = require_angle(recipe.angle_rad)?;
             Ok((r, a, r * a))
         }
         BendMethod::RadiusAndArcLength => {
-            let r = require_positive(radius_cm, "radius_cm")?;
-            let s = require_positive(arc_length_cm, "arc_length_cm")?;
-            let a = require_angle(s / r)?;
-            Ok((r, a, s))
+            let r = require_positive(recipe.radius_cm, "radius_cm")?;
+            let s = require_positive(recipe.arc_length_cm, "arc_length_cm")?;
+            Ok((r, require_angle(s / r)?, s))
         }
         BendMethod::ArcLengthAndAngle => {
-            let s = require_positive(arc_length_cm, "arc_length_cm")?;
-            let a = require_angle(angle_rad)?;
-            let r = require_positive(s / a, "derived radius_cm")?;
-            Ok((r, a, s))
+            let s = require_positive(recipe.arc_length_cm, "arc_length_cm")?;
+            let a = require_angle(recipe.angle_rad)?;
+            Ok((require_positive(s / a, "derived radius_cm")?, a, s))
         }
     }
 }

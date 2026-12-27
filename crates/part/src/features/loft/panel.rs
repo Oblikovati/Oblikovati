@@ -88,23 +88,23 @@ pub(super) const CONDITIONS: &[FieldBlueprint] = &[
     },
 ];
 
-pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
-    let mut args = json!({
-        "sections": sections(input)?,
-        "operation": input.choice_as("output", &[("Solid", "new"), ("Surface", "surface")])?,
-    });
+fn fill_loft_guides(input: &mut PanelInput<'_>, args: &mut Value) -> Result<(), DomainError> {
     if !input.picks("rails")?.is_empty() {
         let rails: Vec<Value> = input
             .sweep_paths("rails")?
             .into_iter()
-            .map(|(sketch, path)| json!({ "pathSketchIndex": sketch.index, "pathIndex": path }))
+            .map(|(sk, path)| json!({ "pathSketchIndex": sk.index, "pathIndex": path }))
             .collect();
         args["rails"] = json!(rails);
     }
     if !input.picks("centerline")?.is_empty() {
-        let (sketch, path) = input.sweep_path("centerline")?;
-        args["centerline"] = json!({ "pathSketchIndex": sketch.index, "pathIndex": path });
+        let (sk, path) = input.sweep_path("centerline")?;
+        args["centerline"] = json!({ "pathSketchIndex": sk.index, "pathIndex": path });
     }
+    Ok(())
+}
+
+fn fill_loft_modifiers(input: &mut PanelInput<'_>, args: &mut Value) -> Result<(), DomainError> {
     if input.choice("start")? == "Angle" {
         args["first"] = json!({
             "condition": "angle",
@@ -113,12 +113,20 @@ pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
         });
     }
     if input.toggle("placed")? {
-        let stop = [
-            input.number("placed_position")?,
-            input.number("placed_scale")?,
-        ];
-        args["areaGraph"] = json!([{ "t": stop[0], "scale": stop[1] }]);
+        let pos = input.number("placed_position")?;
+        let scale = input.number("placed_scale")?;
+        args["areaGraph"] = json!([{ "t": pos, "scale": scale }]);
     }
+    Ok(())
+}
+
+pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
+    let mut args = json!({
+        "sections": sections(input)?,
+        "operation": input.choice_as("output", &[("Solid", "new"), ("Surface", "surface")])?,
+    });
+    fill_loft_guides(input, &mut args)?;
+    fill_loft_modifiers(input, &mut args)?;
     input.not_applicable(&[
         "takeoff_angle",
         "takeoff_weight",
@@ -140,25 +148,7 @@ fn sections(input: &mut PanelInput<'_>) -> Result<Vec<Value>, DomainError> {
     picks.iter().map(section).collect()
 }
 
-/// The values that show the inputs of an existing loft.
-pub(super) fn shown_values(recipe: &SketchLoftRecipe, doc: &PartDocument) -> InitialPanelValues {
-    let rails = recipe
-        .rails
-        .iter()
-        .map(|rail| format!("sketch:{}/entity/{}", rail.sketch.0, rail.curve.0));
-    let line = recipe.center_line.iter();
-    let line = line.map(|line| format!("sketch:{}/entity/{}", line.sketch.0, line.line.0));
-    let output = match recipe.output {
-        SketchLoftOutput::Solid => "Solid",
-        SketchLoftOutput::Surface => "Surface",
-    };
-    let mut values = panel_map([
-        ("sections", sel_val(section_tags(&recipe.sections, doc))),
-        ("rails", sel_val(rails.collect())),
-        ("centerline", sel_val(line.collect())),
-        ("output", choice_value(output)),
-        ("placed", PanelValue::Toggle(recipe.placed.is_some())),
-    ]);
+fn extend_loft_modifiers(values: &mut InitialPanelValues, recipe: &SketchLoftRecipe) {
     if let Some(takeoff) = &recipe.takeoff {
         values.extend(panel_map([
             ("start", choice_value("Angle")),
@@ -172,6 +162,30 @@ pub(super) fn shown_values(recipe: &SketchLoftRecipe, doc: &PartDocument) -> Ini
             ("placed_scale", expr_val(placed.area_scale, "")),
         ]));
     }
+}
+
+/// The values that show the inputs of an existing loft.
+pub(super) fn shown_values(recipe: &SketchLoftRecipe, doc: &PartDocument) -> InitialPanelValues {
+    let rails = recipe
+        .rails
+        .iter()
+        .map(|r| format!("sketch:{}/entity/{}", r.sketch.0, r.curve.0));
+    let line = recipe
+        .center_line
+        .iter()
+        .map(|l| format!("sketch:{}/entity/{}", l.sketch.0, l.line.0));
+    let output = match recipe.output {
+        SketchLoftOutput::Solid => "Solid",
+        SketchLoftOutput::Surface => "Surface",
+    };
+    let mut values = panel_map([
+        ("sections", sel_val(section_tags(&recipe.sections, doc))),
+        ("rails", sel_val(rails.collect())),
+        ("centerline", sel_val(line.collect())),
+        ("output", choice_value(output)),
+        ("placed", PanelValue::Toggle(recipe.placed.is_some())),
+    ]);
+    extend_loft_modifiers(&mut values, recipe);
     values
 }
 

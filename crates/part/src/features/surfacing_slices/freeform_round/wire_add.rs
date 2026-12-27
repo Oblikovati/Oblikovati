@@ -71,29 +71,36 @@ impl Cage<'_> {
     }
 }
 
-/// Make a cylinder about the origin of the plane, along its normal.
-pub(crate) fn add_cylinder(
-    doc: &mut PartDocument,
-    _: &mut PartEvaluationService,
-    args: &Value,
-) -> AddedFeature {
-    let kind = KIND_CYLINDER;
-    let cage = Cage { doc, args, kind };
+fn cylinder_spec(cage: &Cage<'_>) -> Result<FreeformCylinderSpec, DomainError> {
     let default = FreeformCylinderSpec::default();
-    let direction = match flag_arg(args, "symmetric", kind)? {
+    let direction = match flag_arg(cage.args, "symmetric", cage.kind)? {
         true => FreeformCylinderDirection::Symmetric,
         false => FreeformCylinderDirection::OneSide,
     };
-    let spec = FreeformCylinderSpec {
+    Ok(FreeformCylinderSpec {
         plane: cage.plane()?,
         radius_cm: cage.length("radius")?,
         height_cm: cage.length("height")?,
         diameter_faces: cage.faces("facesAround", default.diameter_faces)?,
         height_faces: cage.faces("facesAlong", default.height_faces)?,
         direction,
-        capped: flag_arg(args, "capped", kind)?,
+        capped: flag_arg(cage.args, "capped", cage.kind)?,
         ..default
+    })
+}
+
+/// Make a cylinder about the origin of the plane, along its normal.
+pub(crate) fn add_cylinder(
+    doc: &mut PartDocument,
+    _: &mut PartEvaluationService,
+    args: &Value,
+) -> AddedFeature {
+    let cage = Cage {
+        doc,
+        args,
+        kind: KIND_CYLINDER,
     };
+    let spec = cylinder_spec(&cage)?;
     cage.feature(
         "FreeformCylinder",
         FreeformDefinition::from_cylinder(spec, true),

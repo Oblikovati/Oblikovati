@@ -108,6 +108,17 @@ fn parse_side(name: &str) -> Option<SurfaceBoundaryEdge> {
     SIDES.into_iter().find(is_same)
 }
 
+fn find_edge_owner<'a>(
+    part: &'a EvaluatedPart,
+    key: &str,
+    label: &str,
+) -> Result<(FeatureId, &'a NamedSolid, usize), DomainError> {
+    part.evaluation()
+        .ordered_body_slots()
+        .find_map(|((owner, _), solid)| edge_number(solid, part, key).map(|n| (owner, solid, n)))
+        .ok_or_else(|| wire_err(format!("{label} {key:?}"), "an existing surface or edge"))
+}
+
 fn side_of_edge(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
@@ -115,13 +126,7 @@ fn side_of_edge(
     label: &str,
 ) -> Result<ExtendTarget, DomainError> {
     let part = eval.evaluate(doc)?;
-    let slots = part.evaluation().ordered_body_slots();
-    let mut owners = slots.filter_map(|((owner, _), solid)| {
-        edge_number(solid, &part, key).map(|number| (owner, solid, number))
-    });
-    let (owner, solid, edge_index) = owners
-        .next()
-        .ok_or_else(|| wire_err(format!("{label} {key:?}"), "an existing surface or edge"))?;
+    let (owner, solid, edge_index) = find_edge_owner(&part, key, label)?;
     let points = edge_points(solid, &part, key, label)?;
     let surface = resolve_canonical_surface(doc, eval, owner.0, "", "", label)?;
     let side = natural_side(&surface.patch, points).ok_or_else(|| {
@@ -146,19 +151,30 @@ fn edge_of_side(
         .geom_ref
         .as_ref()
         .and_then(SurfacingGeometryRef::bound_feature_id);
-    let mut slots = part.evaluation().ordered_body_slots();
-    let Some(((owner, _), solid)) = slots.find(|((id, _), _)| Some(*id) == owner) else {
+    let Some(((owner, _), solid)) = part
+        .evaluation()
+        .ordered_body_slots()
+        .find(|((id, _), _)| Some(*id) == owner)
+    else {
         return Ok(None);
     };
-    let keys = solid.edge_reference_keys(part.scope(), part.document_guid());
-    let keys = keys.map_err(|cause| wire_err(KIND_EXTEND, cause))?;
+    matching_side_edge(doc, &part, solid, owner, &surface.patch, side)
+}
+
+fn matching_side_edge(
+    doc: &PartDocument,
+    part: &EvaluatedPart,
+    solid: &NamedSolid,
+    owner: FeatureId,
+    patch: &NurbsSurfacePatch,
+    side: SurfaceBoundaryEdge,
+) -> Result<Option<SurfacingGeometryRef>, DomainError> {
+    let keys = solid
+        .edge_reference_keys(part.scope(), part.document_guid())
+        .map_err(|cause| wire_err(KIND_EXTEND, cause))?;
     for (index, raw) in keys.iter().enumerate() {
         let key = hex_key(raw);
-        if natural_side(
-            &surface.patch,
-            edge_points(solid, &part, &key, KIND_EXTEND)?,
-        ) == Some(side)
-        {
+        if natural_side(patch, edge_points(solid, part, &key, KIND_EXTEND)?) == Some(side) {
             return edge_reference(doc, owner, index, &key).map(Some);
         }
     }
@@ -189,6 +205,24 @@ fn edge_number(solid: &NamedSolid, part: &EvaluatedPart, key: &str) -> Option<us
         .position(|raw| hex_key(raw).eq_ignore_ascii_case(key))
 }
 
+fn eval_edge_points_at(
+    solid: &NamedSolid,
+    part: &EvaluatedPart,
+    key: &str,
+    label: &str,
+    params: &[f64],
+) -> Result<crate::kernel::BodyEdgeEvaluateOutput, DomainError> {
+    solid
+        .body_edge_evaluate(
+            part.scope(),
+            part.document_guid(),
+            key,
+            EDGE_EVAL_POINT,
+            params,
+        )
+        .map_err(|cause| wire_err(format!("{label} {key:?}"), cause))
+}
+
 /// The start, middle, and end of an edge.
 fn edge_points(
     solid: &NamedSolid,
@@ -196,18 +230,9 @@ fn edge_points(
     key: &str,
     label: &str,
 ) -> Result<[[f64; 3]; 3], DomainError> {
-    let points_at = |parameters: &[f64]| {
-        let found = solid.body_edge_evaluate(
-            part.scope(),
-            part.document_guid(),
-            key,
-            EDGE_EVAL_POINT,
-            parameters,
-        );
-        found.map_err(|cause| wire_err(format!("{label} {key:?}"), cause))
-    };
-    let [start, end] = points_at(&[])?.param_range;
-    let points = points_at(&[start, 0.5 * (start + end), end])?
+    let [start, end] = eval_edge_points_at(solid, part, key, label, &[])?.param_range;
+    let params = [start, 0.5 * (start + end), end];
+    let points = eval_edge_points_at(solid, part, key, label, &params)?
         .points
         .unwrap_or_default();
     match points.as_slice() {

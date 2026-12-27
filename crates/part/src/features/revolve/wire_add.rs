@@ -24,6 +24,24 @@ const ANGLE_TOLERANCE: f64 = crate::tolerances::DIRECTION_TOL;
 
 type Built = Result<SketchRevolveDefinition, DomainError>;
 
+fn build_revolve_def(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    v: &Value,
+    args: &Revolve,
+) -> Built {
+    let axis = axis_line(args)?;
+    let target = body_operation_target(doc, eval, v, "revolve")?;
+    let profile = profile_args(doc, v, axis)?;
+    let sweep = RevolveSweep::read(doc, v, args)?;
+    let def = SketchRevolveDefinition::new(profile.sketch, profile.selection, sweep.angle)
+        .map_err(refused)?;
+    let def = with_axis(sweep.apply(def)?, axis)?;
+    with_output(def, v, target)?
+        .with_thin_feature(profile.thin)
+        .map_err(refused)
+}
+
 /// Make a Revolve from its contract arguments and the optional `surface` output flag.
 pub(crate) fn wire_add(
     doc: &mut PartDocument,
@@ -32,22 +50,16 @@ pub(crate) fn wire_add(
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let args: Revolve = contract_args(v, featureargs::KIND_REVOLVE)?;
     require_angle_extent(&args)?;
-    let axis = axis_line(&args)?;
-    let target = body_operation_target(doc, eval, v, "revolve")?;
-    let profile = profile_args(doc, v, axis)?;
-    let sweep = RevolveSweep::read(doc, v, &args)?;
-    let def = SketchRevolveDefinition::new(profile.sketch, profile.selection, sweep.angle);
-    let def = def.map_err(refused)?;
-    let def = with_axis(sweep.apply(def)?, axis)?;
-    let def = with_output(def, v, target)?;
-    let def = def.with_thin_feature(profile.thin).map_err(refused)?;
+    let def = build_revolve_def(doc, eval, v, &args)?;
     let base = if def.is_surface() {
         "RevolutionSrf"
     } else {
         "Revolution"
     };
-    let name = json_name(v, base);
-    Ok((name, PartFeatureDefinition::SketchRevolve(Box::new(def))))
+    Ok((
+        json_name(v, base),
+        PartFeatureDefinition::SketchRevolve(Box::new(def)),
+    ))
 }
 
 fn refused(cause: SketchRevolveError) -> DomainError {

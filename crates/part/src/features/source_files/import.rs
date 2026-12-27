@@ -155,6 +155,14 @@ fn file_kind(args: &Value, path: &str) -> Result<ImportedFileKind, DomainError> 
     }
 }
 
+fn explicit_unit_scale(scale: &Value) -> Result<f64, DomainError> {
+    let refusal = || wire_err(format!("import unitScale {scale}"), "a positive number");
+    scale
+        .as_f64()
+        .filter(|factor| *factor > 0.0)
+        .ok_or_else(refusal)
+}
+
 /// The factor from a number in the file to centimetres.
 fn unit_scale(
     doc: &PartDocument,
@@ -162,16 +170,13 @@ fn unit_scale(
     kind: ImportedFileKind,
 ) -> Result<f64, DomainError> {
     let is_step = kind == ImportedFileKind::Step;
-    let units = &args["stlUnits"];
-    let scale = &args["unitScale"];
+    let (units, scale) = (&args["stlUnits"], &args["unitScale"]);
     if !units.is_null() && (is_step || !scale.is_null()) {
         let expected = "no stlUnits for a STEP file or together with unitScale";
         return Err(wire_err(format!("import stlUnits {units}"), expected));
     }
     if !scale.is_null() {
-        let refusal = || wire_err(format!("import unitScale {scale}"), "a positive number");
-        let positive = scale.as_f64().filter(|factor| *factor > 0.0);
-        return positive.ok_or_else(refusal);
+        return explicit_unit_scale(scale);
     }
     if is_step {
         return Ok(MILLIMETRES_TO_CENTIMETRES);

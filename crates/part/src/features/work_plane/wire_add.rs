@@ -229,6 +229,20 @@ fn slot_refs(plane: &PartFeatureDefinition) -> Vec<String> {
     }
 }
 
+fn angle_from_slots(
+    d: &WorkPlaneLineAngle,
+    line: &str,
+    base: &str,
+) -> Result<PartFeatureDefinition, DomainError> {
+    Ok(PartFeatureDefinition::AtAngleAboutAxis(
+        WorkPlaneLineAngle {
+            line: axis_ref(line)?,
+            base: plane_ref(base)?,
+            angle: d.angle,
+        },
+    ))
+}
+
 fn from_slots(
     current: &PartFeatureDefinition,
     refs: &[String],
@@ -239,14 +253,7 @@ fn from_slots(
             base: plane_ref(base)?,
             distance: *distance,
         }),
-        (Def::AtAngleAboutAxis(d), [line, base]) => {
-            let (line, base, angle) = (axis_ref(line)?, plane_ref(base)?, d.angle);
-            Ok(Def::AtAngleAboutAxis(WorkPlaneLineAngle {
-                line,
-                base,
-                angle,
-            }))
-        }
+        (Def::AtAngleAboutAxis(d), [line, base]) => angle_from_slots(d, line, base),
         (Def::ParallelThroughPoint(_), _) => parse_parallel(refs),
         (Def::ThroughThreePoints(_), _) => parse_three_points(refs),
         (Def::LineThroughPoint(_), _) => parse_line_point(refs, false),

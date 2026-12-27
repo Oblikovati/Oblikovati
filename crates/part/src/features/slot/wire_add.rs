@@ -73,10 +73,11 @@ fn recipe(
     tool: &Hole,
 ) -> Result<SlotRecipe, DomainError> {
     let mut place = placement_face(part, tool, KIND_SLOT)?;
-    Ok(SlotRecipe {
+    let (body, face) = (place.body, place.keys.remove(0));
+    let mut r = SlotRecipe {
         version: 1,
-        body: place.body,
-        face: place.keys.remove(0),
+        body,
+        face,
         position: position(doc, tool, KIND_SLOT)?,
         shape: named_arg(v, "shape", SHAPES, KIND_SLOT)?,
         length: positive_length(doc, v, "length", KIND_SLOT)?,
@@ -91,7 +92,9 @@ fn recipe(
         extend_start: flag_arg(v, "extendStart", KIND_SLOT)?,
         imate: false,
         fastener: None,
-    })
+    };
+    let _ = &mut r;
+    Ok(r)
 }
 
 /// The length includes the two round ends, so it cannot be less than the width.

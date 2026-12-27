@@ -53,6 +53,23 @@ struct FeaturePerfListResult {
     features: Vec<FeaturePerfEntry>,
 }
 
+fn find_perf_feature<'a>(
+    features: &'a [PartFeature],
+    args: &FeaturePerfArgs,
+) -> Result<&'a PartFeature, DomainError> {
+    let wanted = |feature: &&PartFeature| match args.id {
+        Some(id) => feature.id().0 == id,
+        None => args.name.as_deref() == Some(feature.name()),
+    };
+    features.iter().find(wanted).ok_or_else(|| {
+        let detail = format!(
+            "id={:?}, name={:?}: expected an existing feature",
+            args.id, args.name
+        );
+        wire_err(METHOD_FEATURES_PERF, detail)
+    })
+}
+
 /// One feature when the request has an `id` or a `name`; else all features.
 pub(super) fn handle_perf(
     doc: &mut PartDocument,
@@ -68,18 +85,7 @@ pub(super) fn handle_perf(
         let features = features.iter().map(entry).collect();
         return encode_json(&FeaturePerfListResult { features });
     }
-    let wanted = |feature: &&PartFeature| match args.id {
-        Some(id) => feature.id().0 == id,
-        None => args.name.as_deref() == Some(feature.name()),
-    };
-    let found = features.iter().find(wanted).ok_or_else(|| {
-        let detail = format!(
-            "id={:?}, name={:?}: expected an existing feature",
-            args.id, args.name
-        );
-        wire_err(METHOD_FEATURES_PERF, detail)
-    })?;
-    encode_json(&entry(found))
+    encode_json(&entry(find_perf_feature(features, &args)?))
 }
 
 fn perf_entry(feature: &PartFeature, record: Option<&FeaturePerfRecord>) -> FeaturePerfEntry {

@@ -66,30 +66,18 @@ impl SketchPrismDefinition {
     }
 
     fn reject_unsupported_wrapped_options(&self) -> Result<(), SketchPrismError> {
-        let checks = [
-            (
-                self.taper.is_some() || self.second_taper.is_some(),
-                "wrapped cylinder extrusion taper: taper is not supported on cylindrical normal extrusions",
-            ),
-            (
-                self.extent.is_some(),
-                "wrapped cylinder extrusion extent: only Distance extent is supported on wrapped cylindrical sketches",
-            ),
-            (
-                self.flip_side_to_cut,
-                "wrapped cylinder extrusion flip_side_to_cut: not supported on wrapped cylindrical sketches",
-            ),
-            (
-                self.second_depth.is_some(),
-                "wrapped cylinder extrusion second_depth: asymmetric depth is not supported on wrapped cylindrical sketches",
-            ),
-        ];
-        for (unsupported, msg) in checks {
-            if unsupported {
-                return Err(self.decline(SketchPrismCause::Definition(msg.into())));
-            }
-        }
-        Ok(())
+        let msg = if self.taper.is_some() || self.second_taper.is_some() {
+            "wrapped cylinder extrusion taper: taper is not supported on cylindrical normal extrusions"
+        } else if self.extent.is_some() {
+            "wrapped cylinder extrusion extent: only Distance extent is supported on wrapped cylindrical sketches"
+        } else if self.flip_side_to_cut {
+            "wrapped cylinder extrusion flip_side_to_cut: not supported on wrapped cylindrical sketches"
+        } else if self.second_depth.is_some() {
+            "wrapped cylinder extrusion second_depth: asymmetric depth is not supported on wrapped cylindrical sketches"
+        } else {
+            return Ok(());
+        };
+        Err(self.decline(SketchPrismCause::Definition(msg.into())))
     }
 
     fn wrapped_cylinder_kind(&self) -> Result<WrappedCylinderExtrudeKind, SketchPrismError> {

@@ -55,38 +55,21 @@ impl Default for FreeformTorusSpec {
 impl FreeformTorusSpec {
     /// Validate radii, face counts, and center coordinates; example: `spec.validate()?`.
     pub fn validate(&self) -> Result<(), String> {
-        for (name, value) in [
-            ("center_x", self.center_cm[0]),
-            ("center_y", self.center_cm[1]),
-        ] {
-            if !value.is_finite() {
-                return Err(format!("freeform torus {name} {value}: expected finite cm"));
-            }
-        }
-        for (name, value) in [("radius", self.radius_cm), ("ring", self.ring_cm)] {
-            if !value.is_finite() || value <= crate::tolerances::COARSE_SOLVER_TOL {
-                return Err(format!(
-                    "freeform torus {name} {value}: expected finite positive cm > 1e-5"
-                ));
-            }
-        }
+        super::validate_center("torus", self.center_cm)?;
+        let dims = [("radius", self.radius_cm), ("ring", self.ring_cm)];
+        super::validate_positive_dims("torus", &dims)?;
         if self.radius_cm <= self.ring_cm + crate::tolerances::COARSE_SOLVER_TOL {
-            return Err(format!(
+            let msg = format!(
                 "freeform torus radius {} <= ring {}: expected major radius strictly greater than ring radius",
                 self.radius_cm, self.ring_cm
-            ));
+            );
+            return Err(msg);
         }
-        for (name, faces) in [
+        let counts = [
             ("radius_faces", self.radius_faces),
             ("ring_faces", self.ring_faces),
-        ] {
-            if !(MIN_TORUS_FACES..=MAX_TORUS_FACES).contains(&faces) {
-                return Err(format!(
-                    "freeform torus {name} {faces}: expected {MIN_TORUS_FACES}..={MAX_TORUS_FACES}"
-                ));
-            }
-        }
-        Ok(())
+        ];
+        super::validate_face_counts("torus", &counts, MIN_TORUS_FACES..=MAX_TORUS_FACES)
     }
 }
 

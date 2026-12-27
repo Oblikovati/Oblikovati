@@ -14,6 +14,41 @@ use crate::surfacing::{
 };
 use crate::{tolerances::SPATIAL_CLOSURE_TOL_CM, vec3};
 
+fn eval_four_sided_network(
+    c0: &NurbsCurve3D,
+    c1: &NurbsCurve3D,
+    d0: &NurbsCurve3D,
+    d1: &NurbsCurve3D,
+    crown: f64,
+) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
+    let square = SurfacingOperation::Square {
+        c0: c0.clone(),
+        c1: c1.clone(),
+        d0: d0.clone(),
+        d1: d1.clone(),
+        crown,
+        boundary_continuity: None,
+    };
+    square.build_patch_with_options(&SurfacingEvalOptions::default())
+}
+
+fn eval_skinned_network(
+    u_curves: &[NurbsCurve3D],
+    v_curves: &[NurbsCurve3D],
+    crown: f64,
+) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
+    let sections =
+        network_sections(u_curves, v_curves).map_err(PrimarySurfaceError::InvalidInput)?;
+    if crown == 0.0 {
+        return skin_surface(&sections);
+    }
+    let options = SkinOptions {
+        crown: SkinCrownMode::Absolute(crown),
+        ..Default::default()
+    };
+    skin_surface_with_options(&sections, &options)
+}
+
 pub(super) fn eval_network(
     op: &SurfacingOperation,
 ) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
@@ -25,28 +60,10 @@ pub(super) fn eval_network(
     else {
         return unexpected_variant_err("network");
     };
-    // Four boundary curves have an exact Coons patch; a sampled grid is only near to it.
     if let ([c0, c1], [d0, d1]) = (u_curves.as_slice(), v_curves.as_slice()) {
-        let square = SurfacingOperation::Square {
-            c0: c0.clone(),
-            c1: c1.clone(),
-            d0: d0.clone(),
-            d1: d1.clone(),
-            crown: *crown,
-            boundary_continuity: None,
-        };
-        return square.build_patch_with_options(&SurfacingEvalOptions::default());
+        return eval_four_sided_network(c0, c1, d0, d1, *crown);
     }
-    let sections =
-        network_sections(u_curves, v_curves).map_err(PrimarySurfaceError::InvalidInput)?;
-    if *crown == 0.0 {
-        return skin_surface(&sections);
-    }
-    let options = SkinOptions {
-        crown: SkinCrownMode::Absolute(*crown),
-        ..Default::default()
-    };
-    skin_surface_with_options(&sections, &options)
+    eval_skinned_network(u_curves, v_curves, *crown)
 }
 
 /// The references are the U curves, and then the V curves.

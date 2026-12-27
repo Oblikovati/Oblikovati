@@ -207,13 +207,10 @@ fn handle_convert_to_nurbs(
         .replace
         .then(|| find_feature_body_key(doc, eval, FeatureId(args.id)))
         .flatten();
-    let npb = PartFeatureDefinition::NonParametricBase(Box::new(build_converted_nurbs_def(
-        doc, &def, args.id,
-    )?));
-    let new_fid = doc.append_feature(
-        &converted_feature_name(doc, &src_detail.feature_info.name, &args.name),
-        npb,
-    )?;
+    let converted = build_converted_nurbs_def(doc, &def, args.id)?;
+    let npb = PartFeatureDefinition::NonParametricBase(Box::new(converted));
+    let name = converted_feature_name(doc, &src_detail.feature_info.name, &args.name);
+    let new_fid = doc.append_feature(&name, npb)?;
     if args.replace {
         doc.set_suppressed(FeatureId(args.id), true)?;
     }

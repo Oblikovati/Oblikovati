@@ -22,31 +22,42 @@ pub(crate) const ARGS: ArgTable = ArgTable {
     ..NO_ARGS
 };
 
-/// Fit one surface to the selected facets, or to the flat area around one selected facet.
-pub(crate) fn wire_add(
+fn fit_tolerance_cm(doc: &PartDocument, v: &Value) -> Result<f64, DomainError> {
+    let tolerance = positive_length(doc, v, "tolerance", KIND_FIT_MESH_FACE)?;
+    tolerance
+        .resolve(doc.parameters())
+        .map_err(|cause| wire_err(format!("{KIND_FIT_MESH_FACE} tolerance"), cause))
+}
+
+fn build_fit_recipe(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
     v: &Value,
-) -> AddedFeature {
-    let subject = KIND_FIT_MESH_FACE;
-    let tolerance = positive_length(doc, v, "tolerance", subject)?;
-    let tolerance_cm = tolerance
-        .resolve(doc.parameters())
-        .map_err(|cause| wire_err(format!("{subject} tolerance"), cause))?;
+) -> Result<FitMeshFaceRecipe, DomainError> {
+    let tolerance_cm = fit_tolerance_cm(doc, v)?;
     let brush_size = brush_size(v)?;
     let BodySelection { body, keys } = facets(doc, eval, v, (brush_size, tolerance_cm))?;
-    let recipe = FitMeshFaceRecipe {
+    Ok(FitMeshFaceRecipe {
         version: 1,
         target_body: body,
         facets: keys,
         face_type: selected_type(v)?,
         brush_size,
         tolerance_cm,
-    };
-    let fit = FitMeshFaceDefinition::from_recipe(recipe);
-    let fit = fit.map_err(|cause| wire_err(subject, cause))?;
-    let definition = PartFeatureDefinition::FitMeshFace(Box::new(fit));
-    Ok((json_name(v, "Surface"), definition))
+    })
+}
+
+/// Fit one surface to the selected facets, or to the flat area around one selected facet.
+pub(crate) fn wire_add(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    v: &Value,
+) -> AddedFeature {
+    let recipe = build_fit_recipe(doc, eval, v)?;
+    let fit = FitMeshFaceDefinition::from_recipe(recipe)
+        .map_err(|cause| wire_err(KIND_FIT_MESH_FACE, cause))?;
+    let def = PartFeatureDefinition::FitMeshFace(Box::new(fit));
+    Ok((json_name(v, "Surface"), def))
 }
 
 fn selected_type(v: &Value) -> Result<FitMeshFaceType, DomainError> {

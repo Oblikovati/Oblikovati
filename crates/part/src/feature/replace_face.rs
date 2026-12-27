@@ -52,65 +52,10 @@ impl ReplaceFaceDefinition {
             ));
         }
         let (document, body_source) = reference_identity(&recipe.body, 4, "replace face body")?;
-        if recipe.existing_faces.is_empty() {
-            return Err(
-                "replace face existing_faces: expected at least one existing face to replace"
-                    .into(),
-            );
-        }
-        if recipe.new_faces.is_empty() {
-            return Err(
-                "replace face new_faces: expected at least one replacement face or surface".into(),
-            );
-        }
-        let mut unique_existing = BTreeSet::new();
-        let mut existing_face_sources = Vec::with_capacity(recipe.existing_faces.len());
-        for face in &recipe.existing_faces {
-            if !unique_existing.insert(face.as_slice()) {
-                return Err(
-                    "replace face existing_faces: expected unique existing face references".into(),
-                );
-            }
-            let (face_doc, face_source) = reference_identity(face, 1, "replace face existing")?;
-            if face_doc != document {
-                return Err(format!(
-                    "replace face existing face document {face_doc:?}: expected body document {document:?}"
-                ));
-            }
-            existing_face_sources.push(face_source);
-        }
-        let mut unique_new = BTreeSet::new();
-        let mut new_face_body_sources = Vec::with_capacity(recipe.new_faces.len());
-        let mut new_face_sources = Vec::with_capacity(recipe.new_faces.len());
-        for target in &recipe.new_faces {
-            if !unique_new.insert(target.face.as_slice()) {
-                return Err(
-                    "replace face new_faces: expected unique replacement face references".into(),
-                );
-            }
-            if unique_existing.contains(target.face.as_slice()) {
-                return Err(
-                    "replace face new_faces: replacement face must differ from existing faces"
-                        .into(),
-                );
-            }
-            let (new_body_doc, new_body_source) =
-                reference_identity(&target.body, 4, "replace face new body")?;
-            if new_body_doc != document {
-                return Err(format!(
-                    "replace face new body document {new_body_doc:?}: expected body document {document:?}"
-                ));
-            }
-            let (new_face_doc, new_face_source) =
-                reference_identity(&target.face, 1, "replace face new")?;
-            if new_face_doc != document {
-                return Err(format!(
-                    "replace face new face document {new_face_doc:?}: expected body document {document:?}"
-                ));
-            }
-            new_face_body_sources.push(new_body_source);
-            new_face_sources.push(new_face_source);
-        }
+        let (unique_existing, existing_face_sources) =
+            validate_existing_faces(&recipe.existing_faces, document)?;
+        let (new_face_body_sources, new_face_sources) =
+            validate_new_faces(&recipe.new_faces, &unique_existing, document)?;
         Ok(Self {
             recipe,
             body_source,
@@ -174,27 +119,112 @@ impl ReplaceFaceDefinition {
     /// Resolve validated Replace Face parameters for kernel evaluation; example: `definition.resolve()?`.
     pub fn resolve(&self) -> Result<ResolvedReplaceFace, String> {
         if self.recipe.existing_faces.is_empty() {
-            return Err(
-                "replace face existing_faces: expected at least one existing face to replace"
-                    .into(),
-            );
+            return Err(ERR_EMPTY_EXISTING.into());
         }
         if self.recipe.new_faces.is_empty() {
-            return Err(
-                "replace face new_faces: expected at least one replacement face or surface".into(),
-            );
+            return Err(ERR_EMPTY_NEW.into());
         }
+        let new_faces = self
+            .recipe
+            .new_faces
+            .iter()
+            .map(|t| t.face.clone())
+            .collect();
         Ok(ResolvedReplaceFace {
             existing_faces: self.recipe.existing_faces.clone(),
-            new_faces: self
-                .recipe
-                .new_faces
-                .iter()
-                .map(|target| target.face.clone())
-                .collect(),
+            new_faces,
             automatic_face_chain: self.recipe.automatic_face_chain,
         })
     }
+}
+
+const ERR_EMPTY_EXISTING: &str =
+    "replace face existing_faces: expected at least one existing face to replace";
+const ERR_EMPTY_NEW: &str =
+    "replace face new_faces: expected at least one replacement face or surface";
+
+fn validate_one_existing_face<'a>(
+    face: &'a [u8],
+    document: oblikovati_foundation::DocumentGuid,
+    unique: &mut BTreeSet<&'a [u8]>,
+) -> Result<FeatureId, String> {
+    if !unique.insert(face) {
+        return Err("replace face existing_faces: expected unique existing face references".into());
+    }
+    let (doc, source) = reference_identity(face, 1, "replace face existing")?;
+    if doc != document {
+        return Err(format!(
+            "replace face existing face document {doc:?}: expected body document {document:?}"
+        ));
+    }
+    Ok(source)
+}
+
+fn validate_existing_faces(
+    faces: &[Vec<u8>],
+    document: oblikovati_foundation::DocumentGuid,
+) -> Result<(BTreeSet<&[u8]>, Vec<FeatureId>), String> {
+    if faces.is_empty() {
+        return Err(
+            "replace face existing_faces: expected at least one existing face to replace".into(),
+        );
+    }
+    let mut unique = BTreeSet::new();
+    let sources = faces
+        .iter()
+        .map(|f| validate_one_existing_face(f, document, &mut unique))
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok((unique, sources))
+}
+
+fn check_same_doc(
+    key: &[u8],
+    kind: u32,
+    ctx: &str,
+    document: oblikovati_foundation::DocumentGuid,
+) -> Result<FeatureId, String> {
+    let (doc, src) = reference_identity(key, kind, ctx)?;
+    if doc != document {
+        return Err(format!(
+            "{ctx} document {doc:?}: expected body document {document:?}"
+        ));
+    }
+    Ok(src)
+}
+
+fn validate_one_new_face<'a>(
+    target: &'a ReplaceFaceTarget,
+    unique_existing: &BTreeSet<&[u8]>,
+    unique_new: &mut BTreeSet<&'a [u8]>,
+    document: oblikovati_foundation::DocumentGuid,
+) -> Result<(FeatureId, FeatureId), String> {
+    if !unique_new.insert(target.face.as_slice()) {
+        return Err("replace face new_faces: expected unique replacement face references".into());
+    }
+    if unique_existing.contains(target.face.as_slice()) {
+        return Err(
+            "replace face new_faces: replacement face must differ from existing faces".into(),
+        );
+    }
+    let bsrc = check_same_doc(&target.body, 4, "replace face new body", document)?;
+    let fsrc = check_same_doc(&target.face, 1, "replace face new", document)?;
+    Ok((bsrc, fsrc))
+}
+
+fn validate_new_faces(
+    targets: &[ReplaceFaceTarget],
+    unique_existing: &BTreeSet<&[u8]>,
+    doc: oblikovati_foundation::DocumentGuid,
+) -> Result<(Vec<FeatureId>, Vec<FeatureId>), String> {
+    if targets.is_empty() {
+        return Err(ERR_EMPTY_NEW.into());
+    }
+    let mut unique_new = BTreeSet::new();
+    let pairs: Vec<_> = targets
+        .iter()
+        .map(|t| validate_one_new_face(t, unique_existing, &mut unique_new, doc))
+        .collect::<Result<_, _>>()?;
+    Ok(pairs.into_iter().unzip())
 }
 
 #[cfg(test)]

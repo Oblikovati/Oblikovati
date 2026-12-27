@@ -193,6 +193,21 @@ fn apply_loft_surface_arg(recipe: &mut SketchLoftRecipe, v: &Value) -> bool {
     true
 }
 
+fn apply_centerless_loft_scalars(
+    recipe: &mut SketchLoftRecipe,
+    first: Option<f64>,
+    position: Option<f64>,
+) -> Result<bool, DomainError> {
+    if let Some(position) = position {
+        let subject = format!("edit loft position {position} without center line");
+        return Err(wire_err(subject, "a loft with a center line"));
+    }
+    match first {
+        Some(weight) => apply_surface_takeoff(recipe, weight),
+        None => Ok(false),
+    }
+}
+
 /// The first number is the area factor on a center line, or the takeoff weight of a surface.
 fn apply_loft_scalars(
     recipe: &mut SketchLoftRecipe,
@@ -201,21 +216,13 @@ fn apply_loft_scalars(
     let first = strict_loft_scalar(req, 0, "scalar 0")?;
     let position = strict_loft_scalar(req, 1, "scalar 1")?;
     if recipe.center_line.is_none() {
-        if let Some(position) = position {
-            let subject = format!("edit loft position {position} without center line");
-            return Err(wire_err(subject, "a loft with a center line"));
-        }
-        return match first {
-            Some(weight) => apply_surface_takeoff(recipe, weight),
-            None => Ok(false),
-        };
+        return apply_centerless_loft_scalars(recipe, first, position);
     }
     let Some(scale) = first else {
         return Ok(false);
     };
-    let current = recipe.placed.map_or(0.5, |placed| placed.position);
-    let position = position.unwrap_or(current);
-    recipe.placed = Some(SketchLoftPlacedSection::new(position, scale).map_err(loft_err)?);
+    let pos = position.unwrap_or_else(|| recipe.placed.map_or(0.5, |p| p.position));
+    recipe.placed = Some(SketchLoftPlacedSection::new(pos, scale).map_err(loft_err)?);
     Ok(true)
 }
 

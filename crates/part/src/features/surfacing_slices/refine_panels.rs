@@ -11,7 +11,8 @@ use crate::{
         spec::prelude::*,
     },
     surfacing::{
-        align_rebuild::AlignModifyMode,
+        ContinuityOrder,
+        align_rebuild::{AlignModifyMode, AlignSurfaceOptions},
         fillets_blends::{FilletTrimType, SurfaceFilletMode},
     },
 };
@@ -237,12 +238,27 @@ pub(super) fn hydrate_align(def: &PartFeatureDefinition, _: &PartDocument) -> In
     else {
         return InitialPanelValues::new();
     };
-    let opt = options.unwrap_or_default();
+    align_panel_values(
+        def,
+        master_edge,
+        slave_edge,
+        *continuity,
+        options.unwrap_or_default(),
+    )
+}
+
+fn align_panel_values(
+    def: &PartFeatureDefinition,
+    master_edge: &impl std::fmt::Debug,
+    slave_edge: &impl std::fmt::Debug,
+    continuity: ContinuityOrder,
+    opt: AlignSurfaceOptions,
+) -> InitialPanelValues {
     panel_map([
         ("surfaces", shown_surfaces(def)),
         ("masterEdge", choice_value(&format!("{master_edge:?}"))),
         ("slaveEdge", choice_value(&format!("{slave_edge:?}"))),
-        ("continuity", shown_continuity(*continuity)),
+        ("continuity", shown_continuity(continuity)),
         ("modifyMode", choice_value(align_modify_label(opt.modify))),
         ("tangentScale", number(opt.tangent_scale)),
         ("curvatureScale", number(opt.curvature_scale)),
@@ -270,13 +286,27 @@ pub(super) fn hydrate_rebuild(def: &PartFeatureDefinition, _: &PartDocument) -> 
     else {
         return InitialPanelValues::new();
     };
+    rebuild_panel_values(
+        def,
+        (*u_degree, *v_degree, *u_spans, *v_spans),
+        *non_rational,
+        *max_deviation,
+    )
+}
+
+fn rebuild_panel_values(
+    def: &PartFeatureDefinition,
+    (u_deg, v_deg, u_spans, v_spans): (usize, usize, usize, usize),
+    non_rational: bool,
+    max_deviation: Option<f64>,
+) -> InitialPanelValues {
     panel_map([
         ("surfaces", shown_surfaces(def)),
-        ("degreeU", number(*u_degree as f64)),
-        ("degreeV", number(*v_degree as f64)),
-        ("spansU", number(*u_spans as f64)),
-        ("spansV", number(*v_spans as f64)),
-        ("nonRational", PanelValue::Toggle(*non_rational)),
+        ("degreeU", number(u_deg as f64)),
+        ("degreeV", number(v_deg as f64)),
+        ("spansU", number(u_spans as f64)),
+        ("spansV", number(v_spans as f64)),
+        ("nonRational", PanelValue::Toggle(non_rational)),
         ("maxDeviation", expr_val(max_deviation.unwrap_or(0.0), "cm")),
     ])
 }
@@ -294,13 +324,25 @@ pub(super) fn hydrate_fair(def: &PartFeatureDefinition, _: &PartDocument) -> Ini
     else {
         return InitialPanelValues::new();
     };
+    fair_panel_values(
+        def,
+        (*smoothing_factor, *iterations, *edge_influence),
+        (*lock_boundary, *smooth_u, *smooth_v),
+    )
+}
+
+fn fair_panel_values(
+    def: &PartFeatureDefinition,
+    (smoothing_factor, iterations, edge_influence): (f64, usize, f64),
+    (lock_boundary, smooth_u, smooth_v): (bool, bool, bool),
+) -> InitialPanelValues {
     panel_map([
         ("surfaces", shown_surfaces(def)),
-        ("smoothingFactor", number(*smoothing_factor)),
-        ("iterations", number(*iterations as f64)),
-        ("lockBoundary", PanelValue::Toggle(*lock_boundary)),
-        ("smoothU", PanelValue::Toggle(*smooth_u)),
-        ("smoothV", PanelValue::Toggle(*smooth_v)),
-        ("edgeInfluence", number(*edge_influence)),
+        ("smoothingFactor", number(smoothing_factor)),
+        ("iterations", number(iterations as f64)),
+        ("lockBoundary", PanelValue::Toggle(lock_boundary)),
+        ("smoothU", PanelValue::Toggle(smooth_u)),
+        ("smoothV", PanelValue::Toggle(smooth_v)),
+        ("edgeInfluence", number(edge_influence)),
     ])
 }

@@ -51,6 +51,20 @@ fn selected_surface(
     resolve_canonical_surface(doc, eval, 0, key, "", &source.label("surface"))
 }
 
+fn untrim_operation(
+    surface: ResolvedSurfaceInput,
+    source: SourceArgs<'_>,
+    last_only: bool,
+) -> Result<SurfacingOperation, DomainError> {
+    let (body, face_index) = trimmed_face(surface)
+        .ok_or_else(|| wire_err(source.label("surface"), "a trimmed NURBS surface"))?;
+    Ok(SurfacingOperation::UntrimSurface {
+        body: Box::new(body),
+        face_index,
+        last_only,
+    })
+}
+
 /// Remove all trims, or the newest trim, of the selected face.
 pub(crate) fn add_untrim(
     doc: &mut PartDocument,
@@ -64,20 +78,9 @@ pub(crate) fn add_untrim(
     let last_only = source.text("stages").is_some() && source.choice("stages", STAGES)? == "last";
     let surface = selected_surface(doc, eval, source)?;
     let refs = single_body_refs(surface.geom_ref.clone());
-    let (body, face_index) = trimmed_face(surface)
-        .ok_or_else(|| wire_err(source.label("surface"), "a trimmed NURBS surface"))?;
-    let op = SurfacingOperation::UntrimSurface {
-        body: Box::new(body),
-        face_index,
-        last_only,
-    };
-    finalize_from_sources(
-        doc,
-        KIND_UNTRIM,
-        op,
-        refs,
-        (None, SurfacingEvalOptions::default()),
-    )
+    let op = untrim_operation(surface, source, last_only)?;
+    let opts = (None, SurfacingEvalOptions::default());
+    finalize_from_sources(doc, KIND_UNTRIM, op, refs, opts)
 }
 
 /// The body and the place of the selected face, when the face has a trim.
@@ -103,20 +106,14 @@ pub(crate) fn add_edited_mesh(
     };
     let (kind, iterations, factor) = mesh_settings(doc, source)?;
     let (surface, mesh) = resolve_mesh_target(doc, eval, source)?;
-    let operation = SurfacingOperation::MeshSurface {
+    let op = SurfacingOperation::MeshSurface {
         kind,
         mesh,
         iterations,
         factor,
     };
     let refs = single_body_refs(Some(surface));
-    finalize_with_mesh_options(
-        doc,
-        KIND_EDIT_MESH,
-        operation,
-        refs,
-        MeshFeatureOptions::default(),
-    )
+    finalize_with_mesh_options(doc, KIND_EDIT_MESH, op, refs, MeshFeatureOptions::default())
 }
 
 fn resolve_mesh_target(
@@ -137,35 +134,49 @@ fn resolve_mesh_target(
 
 type MeshSettings = (SurfacingMeshKind, u32, f64);
 
+fn only_mesh_keys(source: SourceArgs<'_>, used: &[&str]) -> Result<(), DomainError> {
+    source.only(&[&["surface", "operation"], used].concat())
+}
+
+fn smooth_settings(source: SourceArgs<'_>) -> Result<MeshSettings, DomainError> {
+    only_mesh_keys(source, &["passes", "strength"])?;
+    Ok((
+        SurfacingMeshKind::MeshSmooth,
+        count(source, "passes", 3)?,
+        strength(source)?,
+    ))
+}
+
+fn reduce_settings(source: SourceArgs<'_>) -> Result<MeshSettings, DomainError> {
+    only_mesh_keys(source, &["triangles"])?;
+    Ok((
+        SurfacingMeshKind::MeshReduce,
+        count(source, "triangles", 100)?,
+        0.0,
+    ))
+}
+
+fn offset_settings(
+    doc: &PartDocument,
+    source: SourceArgs<'_>,
+) -> Result<MeshSettings, DomainError> {
+    only_mesh_keys(source, &["distance"])?;
+    Ok((
+        SurfacingMeshKind::MeshOffset,
+        0,
+        source.length(doc, "distance")?,
+    ))
+}
+
 fn mesh_settings(doc: &PartDocument, source: SourceArgs<'_>) -> Result<MeshSettings, DomainError> {
-    let only = |used: &[&str]| source.only(&[&["surface", "operation"], used].concat());
     match source.choice("operation", MESH_TOOLS)? {
-        "smooth" => {
-            only(&["passes", "strength"])?;
-            Ok((
-                SurfacingMeshKind::MeshSmooth,
-                count(source, "passes", 3)?,
-                strength(source)?,
-            ))
+        "smooth" => smooth_settings(source),
+        "reduce" => reduce_settings(source),
+        "offset" => offset_settings(doc, source),
+        "fillHoles" => {
+            only_mesh_keys(source, &[]).map(|()| (SurfacingMeshKind::MeshHoleFill, 0, 0.0))
         }
-        "reduce" => {
-            only(&["triangles"])?;
-            Ok((
-                SurfacingMeshKind::MeshReduce,
-                count(source, "triangles", 100)?,
-                0.0,
-            ))
-        }
-        "offset" => {
-            only(&["distance"])?;
-            Ok((
-                SurfacingMeshKind::MeshOffset,
-                0,
-                source.length(doc, "distance")?,
-            ))
-        }
-        "fillHoles" => only(&[]).map(|()| (SurfacingMeshKind::MeshHoleFill, 0, 0.0)),
-        _ => only(&[]).map(|()| (SurfacingMeshKind::NurbsToMesh, 0, 0.0)),
+        _ => only_mesh_keys(source, &[]).map(|()| (SurfacingMeshKind::NurbsToMesh, 0, 0.0)),
     }
 }
 

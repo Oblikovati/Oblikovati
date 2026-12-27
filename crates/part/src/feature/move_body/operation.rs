@@ -2,6 +2,21 @@
 //! Validate and resolve each ordered body motion (#4097).
 use super::*;
 
+fn validate_rotation(
+    origin: [DatumLength; 3],
+    direction: [f64; 3],
+    angle: DatumAngle,
+) -> Result<(), String> {
+    validate_direction(direction)?;
+    validate_lengths(&origin)?;
+    if angle.parameter_id() == Some(0) {
+        return Err("move angle parameter 0: expected a nonzero id".into());
+    }
+    angle
+        .validate_source()
+        .map_err(|error| format!("move angle {angle:?}: expected finite radians: {error}"))
+}
+
 pub(super) fn validate(operation: MoveBodyOperation) -> Result<(), String> {
     match operation {
         MoveBodyOperation::Translation(point) => validate_lengths(&point),
@@ -16,16 +31,7 @@ pub(super) fn validate(operation: MoveBodyOperation) -> Result<(), String> {
             origin,
             direction,
             angle,
-        } => {
-            validate_direction(direction)?;
-            validate_lengths(&origin)?;
-            if angle.parameter_id() == Some(0) {
-                return Err("move angle parameter 0: expected a nonzero id".into());
-            }
-            angle
-                .validate_source()
-                .map_err(|error| format!("move angle {angle:?}: expected finite radians: {error}"))
-        }
+        } => validate_rotation(origin, direction, angle),
     }
 }
 fn validate_lengths(lengths: &[DatumLength]) -> Result<(), String> {
@@ -62,6 +68,22 @@ pub(super) fn parameters(operation: MoveBodyOperation) -> Vec<u64> {
     }
     result
 }
+fn resolve_along_ray(
+    direction: [f64; 3],
+    distance: DatumLength,
+    parameters: &ParameterCollection<u64>,
+) -> Result<ResolvedBodyMotion, String> {
+    let vector = direction_unit(direction);
+    let distance = length(distance, parameters)?;
+    let translation = vector.map(|value| value * distance);
+    if translation.iter().any(|value| !value.is_finite()) {
+        return Err(format!(
+            "move direction {direction:?}, distance {distance}: expected finite translation"
+        ));
+    }
+    Ok(ResolvedBodyMotion::Translation(translation))
+}
+
 pub(super) fn resolve(
     operation: MoveBodyOperation,
     parameters: &ParameterCollection<u64>,
@@ -73,17 +95,7 @@ pub(super) fn resolve(
         MoveBodyOperation::AlongRay {
             direction,
             distance,
-        } => {
-            let vector = direction_unit(direction);
-            let distance = length(distance, parameters)?;
-            let translation = vector.map(|value| value * distance);
-            if translation.iter().any(|value| !value.is_finite()) {
-                return Err(format!(
-                    "move direction {direction:?}, distance {distance}: expected finite translation"
-                ));
-            }
-            Ok(ResolvedBodyMotion::Translation(translation))
-        }
+        } => resolve_along_ray(direction, distance, parameters),
         MoveBodyOperation::Rotation {
             origin,
             direction,
@@ -91,9 +103,9 @@ pub(super) fn resolve(
         } => Ok(ResolvedBodyMotion::Rotation {
             origin: resolve_point(origin, parameters)?,
             direction: direction_unit(direction),
-            radians: angle.resolve(parameters).map_err(|error| {
-                format!("move angle {angle:?}: expected finite radians: {error}")
-            })?,
+            radians: angle
+                .resolve(parameters)
+                .map_err(|e| format!("move angle {angle:?}: expected finite radians: {e}"))?,
         }),
     }
 }
@@ -123,27 +135,26 @@ fn direction_unit(direction: [f64; 3]) -> [f64; 3] {
     scaled.map(|value| value / magnitude)
 }
 pub(super) fn same(a: MoveBodyOperation, b: MoveBodyOperation) -> bool {
+    use MoveBodyOperation as Op;
     match (a, b) {
-        (MoveBodyOperation::Translation(a), MoveBodyOperation::Translation(b)) => {
-            same_lengths(a, b)
-        }
+        (Op::Translation(a), Op::Translation(b)) => same_lengths(a, b),
         (
-            MoveBodyOperation::AlongRay {
+            Op::AlongRay {
                 direction: a,
                 distance: x,
             },
-            MoveBodyOperation::AlongRay {
+            Op::AlongRay {
                 direction: b,
                 distance: y,
             },
         ) => same_numbers(a, b) && x.same_recipe(y),
         (
-            MoveBodyOperation::Rotation {
+            Op::Rotation {
                 origin: a,
                 direction: x,
                 angle: r,
             },
-            MoveBodyOperation::Rotation {
+            Op::Rotation {
                 origin: b,
                 direction: y,
                 angle: s,

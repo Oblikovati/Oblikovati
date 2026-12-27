@@ -18,19 +18,17 @@ use oblikovati_api::wire::featureargs::{self, Shell};
 use oblikovati_foundation::DomainError;
 use serde_json::Value;
 
-/// Make a Shell from its contract arguments.
-pub(crate) fn wire_add(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
+fn build_shell_def(
+    doc: &PartDocument,
+    part: &crate::EvaluatedPart,
+    args: &Shell,
     v: &Value,
-) -> Result<(String, PartFeatureDefinition), DomainError> {
-    let args: Shell = contract_args(v, featureargs::KIND_SHELL)?;
+) -> Result<ShellDefinition, DomainError> {
     let thickness = positive_length(doc, v, "thickness", "shell")?;
-    let part = eval.evaluate(doc)?;
     let raw = decode_wire_refs(args.face_refs.as_deref(), "faceRefs")?;
-    let removed = face_selection(&part, raw, args.faces_geom.as_deref(), "shell")?;
-    let walls = face_thicknesses(doc, &part, v, &removed)?;
-    let def = ShellDefinition::new_with_options(
+    let removed = face_selection(part, raw, args.faces_geom.as_deref(), "shell")?;
+    let walls = face_thicknesses(doc, part, v, &removed)?;
+    ShellDefinition::new_with_options(
         removed.body,
         removed.keys,
         thickness,
@@ -38,7 +36,18 @@ pub(crate) fn wire_add(
         walls,
         shell_options(v)?,
     )
-    .map_err(|cause| wire_err("shell", cause))?;
+    .map_err(|cause| wire_err("shell", cause))
+}
+
+/// Make a Shell from its contract arguments.
+pub(crate) fn wire_add(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    v: &Value,
+) -> Result<(String, PartFeatureDefinition), DomainError> {
+    let args: Shell = contract_args(v, featureargs::KIND_SHELL)?;
+    let part = eval.evaluate(doc)?;
+    let def = build_shell_def(doc, &part, &args, v)?;
     Ok((
         json_name(v, "Shell"),
         PartFeatureDefinition::Shell(Box::new(def)),

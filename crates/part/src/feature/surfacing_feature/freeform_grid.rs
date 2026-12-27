@@ -57,12 +57,8 @@ fn require_four_corners(points: &[[f64; 3]], columns: usize) -> Result<(), Strin
     }
 }
 
-/// Solve `p[i-1] + 4 p[i] + p[i+1] = 6 q[i]` for the points between the fixed ends.
-fn go_through_points(line: &mut [[f64; 3]]) {
+fn forward_sweep(line: &mut [[f64; 3]]) -> Vec<f64> {
     let last = line.len() - 1;
-    if last < 2 {
-        return;
-    }
     let mut factors = vec![0.0; line.len()];
     for i in 1..last {
         let pivot = 4.0 - factors[i - 1];
@@ -75,6 +71,16 @@ fn go_through_points(line: &mut [[f64; 3]]) {
         }
         factors[i] = if i + 1 == last { 0.0 } else { 1.0 / pivot };
     }
+    factors
+}
+
+/// Solve `p[i-1] + 4 p[i] + p[i+1] = 6 q[i]` for the points between the fixed ends.
+fn go_through_points(line: &mut [[f64; 3]]) {
+    let last = line.len() - 1;
+    if last < 2 {
+        return;
+    }
+    let factors = forward_sweep(line);
     for i in (1..last).rev() {
         let after = line[i + 1];
         for a in 0..3 {

@@ -354,12 +354,18 @@ pub(super) fn convert_base_edit(
     if let (PartFeatureDefinition::NonParametricBase(npb), Some(patch)) = (current, patch) {
         return edit_non_parametric(doc, eval, npb, patch);
     }
-    let raw = first_scalar_f64(req)?;
+    convert_base_scalar_edit(current, first_scalar_f64(req)?)
+}
+
+fn convert_base_scalar_edit(
+    current: &PartFeatureDefinition,
+    raw: f64,
+) -> Result<PartFeatureDefinition, DomainError> {
     match current {
-        PartFeatureDefinition::NonParametricBase(npb) => edit_base_output(
-            npb,
-            parse_bounded_int(raw, 0, 2, "convertToBaseFeature.outputType")?,
-        ),
+        PartFeatureDefinition::NonParametricBase(npb) => {
+            let output = parse_bounded_int(raw, 0, 2, "convertToBaseFeature.outputType")?;
+            edit_base_output(npb, output)
+        }
         PartFeatureDefinition::Surfacing(s) => edit_subd_levels(s, raw),
         _ => Err(wire_err(
             "convertToBaseFeature.edit",

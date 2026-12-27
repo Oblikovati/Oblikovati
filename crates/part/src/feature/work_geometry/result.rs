@@ -36,20 +36,15 @@ impl WorkGeometryResult {
         parameters: &ParameterCollection<u64>,
         current: &impl crate::feature::work_plane::WorkPlaneResolver,
     ) -> Result<Self, WorkGeometryError> {
+        use WorkGeometryDefinition as D;
         match definition {
-            WorkGeometryDefinition::Axis(axis) => Ok(Self::Axis(axis)),
-            WorkGeometryDefinition::PointAtReference(reference) => {
-                reference.position(current).map(Self::Point)
-            }
-            WorkGeometryDefinition::Point(coordinates) => {
-                resolve_position(coordinates, parameters).map(Self::Point)
-            }
-            WorkGeometryDefinition::WorkPoint(definition) => {
-                definition.evaluate(parameters, current).map(Self::Point)
-            }
-            WorkGeometryDefinition::AxisThroughPoints(points) => axis_between(points, current),
-            WorkGeometryDefinition::WorkAxis(axis) => axis.evaluate_plain(current).map(Self::Axis),
-            WorkGeometryDefinition::Ucs(definition) => Ok(Self::Ucs(definition.resolved())),
+            D::Axis(axis) => Ok(Self::Axis(axis)),
+            D::PointAtReference(r) => r.position(current).map(Self::Point),
+            D::Point(coords) => resolve_position(coords, parameters).map(Self::Point),
+            D::WorkPoint(d) => d.evaluate(parameters, current).map(Self::Point),
+            D::AxisThroughPoints(pts) => axis_between(pts, current),
+            D::WorkAxis(axis) => axis.evaluate_plain(current).map(Self::Axis),
+            D::Ucs(d) => Ok(Self::Ucs(d.resolved())),
             plane => plane.evaluate(parameters, current).map(Self::Plane),
         }
     }

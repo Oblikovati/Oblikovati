@@ -9,7 +9,10 @@ use crate::{
         panel_input::{PanelInput, PanelRequest, point_text},
         spec::prelude::*,
     },
-    surfacing::{KnotSpacing, blend_curve::CurveEnd, tool_contract::ContinuityOrder},
+    surfacing::{
+        KnotSpacing, blend_curve::CurveEnd, blend_curve_attach::BlendBetweenCurvesOptions,
+        tool_contract::ContinuityOrder,
+    },
 };
 use oblikovati_api::wire::featureargs::{KIND_BLEND_CURVE, KIND_CV_CURVE, KIND_EDIT_POINT_CURVE};
 use serde_json::{Value, json};
@@ -134,32 +137,42 @@ fn surfacing(def: &PartFeatureDefinition) -> Option<&SurfacingFeatureDefinition>
     }
 }
 
-pub(super) fn hydrate_curve(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelValues {
-    let recipe = surfacing(def).and_then(|curve| curve.curve_edit_recipe());
-    let Some(CurveEditRecipe::Snapped {
-        base_points,
-        degree,
-        spacing,
-        progressive_degree,
-        ..
-    }) = recipe
-    else {
-        return InitialPanelValues::new();
-    };
-    let spacing = match spacing {
+fn knot_spacing_label(spacing: KnotSpacing) -> &'static str {
+    match spacing {
         KnotSpacing::Chord => "Chord",
         KnotSpacing::Centripetal => "Centripetal",
         KnotSpacing::Uniform => "Uniform",
-    };
+    }
+}
+
+fn snapped_panel_values(
+    base_points: &[[f64; 3]],
+    degree: usize,
+    spacing: KnotSpacing,
+    progressive_degree: bool,
+) -> InitialPanelValues {
+    let points = base_points.iter().map(|point| point_text(*point)).collect();
+    let param = choice_value(knot_spacing_label(spacing));
     panel_map([
-        (
-            "points",
-            sel_val(base_points.iter().map(|point| point_text(*point)).collect()),
-        ),
-        ("degree", number(*degree as f64)),
-        ("parametrization", choice_value(spacing)),
-        ("progressiveDegree", PanelValue::Toggle(*progressive_degree)),
+        ("points", sel_val(points)),
+        ("degree", number(degree as f64)),
+        ("parametrization", param),
+        ("progressiveDegree", PanelValue::Toggle(progressive_degree)),
     ])
+}
+
+pub(super) fn hydrate_curve(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelValues {
+    let recipe = surfacing(def).and_then(|curve| curve.curve_edit_recipe());
+    match recipe {
+        Some(CurveEditRecipe::Snapped {
+            base_points,
+            degree,
+            spacing,
+            progressive_degree,
+            ..
+        }) => snapped_panel_values(base_points, *degree, *spacing, *progressive_degree),
+        _ => InitialPanelValues::new(),
+    }
 }
 
 fn shown_end(end: Option<CurveEnd>) -> PanelValue {
@@ -171,6 +184,33 @@ fn shown_end(end: Option<CurveEnd>) -> PanelValue {
     shown_choice(ENDS, name)
 }
 
+fn blend_continuity(own: Option<ContinuityOrder>, fallback: Option<ContinuityOrder>) -> PanelValue {
+    shown_continuity(own.or(fallback).unwrap_or(ContinuityOrder::G1Tangent))
+}
+
+fn blend_scale(own: Option<f64>, fallback: Option<f64>) -> PanelValue {
+    number(own.or(fallback).unwrap_or(1.0))
+}
+
+fn blend_panel_values(
+    curves: PanelValue,
+    options: &BlendBetweenCurvesOptions,
+) -> InitialPanelValues {
+    let cont_a = blend_continuity(options.start_continuity, options.continuity);
+    let cont_b = blend_continuity(options.end_continuity, options.continuity);
+    panel_map([
+        ("curves", curves),
+        ("continuityA", cont_a),
+        ("continuityB", cont_b),
+        ("atA", shown_end(options.end_a)),
+        ("atB", shown_end(options.end_b)),
+        ("scaleA", blend_scale(options.start_scale, options.scale)),
+        ("scaleB", blend_scale(options.end_scale, options.scale)),
+        ("flipA", PanelValue::Toggle(options.flip_start)),
+        ("flipB", PanelValue::Toggle(options.flip_end)),
+    ])
+}
+
 pub(super) fn hydrate_blend(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelValues {
     let Some(curve) = surfacing(def) else {
         return InitialPanelValues::new();
@@ -179,25 +219,8 @@ pub(super) fn hydrate_blend(def: &PartFeatureDefinition, _: &PartDocument) -> In
         return InitialPanelValues::new();
     };
     let curves = curve.input_refs().sketch_curve_refs.iter();
-    let order = |own: Option<ContinuityOrder>| {
-        shown_continuity(
-            own.or(options.continuity)
-                .unwrap_or(ContinuityOrder::G1Tangent),
-        )
-    };
-    let scale = |own: Option<f64>| number(own.or(options.scale).unwrap_or(1.0));
-    panel_map([
-        (
-            "curves",
-            sel_val(curves.filter_map(shown_reference).collect()),
-        ),
-        ("continuityA", order(options.start_continuity)),
-        ("continuityB", order(options.end_continuity)),
-        ("atA", shown_end(options.end_a)),
-        ("atB", shown_end(options.end_b)),
-        ("scaleA", scale(options.start_scale)),
-        ("scaleB", scale(options.end_scale)),
-        ("flipA", PanelValue::Toggle(options.flip_start)),
-        ("flipB", PanelValue::Toggle(options.flip_end)),
-    ])
+    blend_panel_values(
+        sel_val(curves.filter_map(shown_reference).collect()),
+        options,
+    )
 }

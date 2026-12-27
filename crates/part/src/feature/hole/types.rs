@@ -232,37 +232,49 @@ impl HoleOptions {
         match self.seat {
             HoleSeat::None => Ok(ResolvedHoleSeat::None),
             HoleSeat::Counterbore { diameter, depth } => {
-                let d = super::positive_length(diameter, parameters, "seat diameter")?;
-                let h = super::positive_length(depth, parameters, "seat depth")?;
-                require_seat_wider(d, bore_diameter)?;
-                Ok(ResolvedHoleSeat::Counterbore {
-                    diameter: d,
-                    depth: h,
-                })
+                let (diameter, depth) =
+                    resolve_recess(diameter, depth, parameters, bore_diameter, "seat")?;
+                Ok(ResolvedHoleSeat::Counterbore { diameter, depth })
             }
             HoleSeat::Spotface { diameter, depth } => {
-                let d = super::positive_length(diameter, parameters, "spotface diameter")?;
-                let h = super::positive_length(depth, parameters, "spotface depth")?;
-                require_seat_wider(d, bore_diameter)?;
-                Ok(ResolvedHoleSeat::Spotface {
-                    diameter: d,
-                    depth: h,
-                })
+                let (diameter, depth) =
+                    resolve_recess(diameter, depth, parameters, bore_diameter, "spotface")?;
+                Ok(ResolvedHoleSeat::Spotface { diameter, depth })
             }
             HoleSeat::Countersink {
                 diameter,
                 angle_deg,
-            } => {
-                let d = super::positive_length(diameter, parameters, "countersink diameter")?;
-                require_seat_wider(d, bore_diameter)?;
-                validate_angle(angle_deg, "countersink angle")?;
-                Ok(ResolvedHoleSeat::Countersink {
-                    diameter: d,
-                    angle_deg,
-                })
-            }
+            } => resolve_countersink(diameter, angle_deg, parameters, bore_diameter),
         }
     }
+}
+
+fn resolve_recess(
+    diameter: DatumLength,
+    depth: DatumLength,
+    parameters: &ParameterCollection<u64>,
+    bore_diameter: f64,
+    label: &str,
+) -> Result<(f64, f64), String> {
+    let d = super::positive_length(diameter, parameters, &format!("{label} diameter"))?;
+    let h = super::positive_length(depth, parameters, &format!("{label} depth"))?;
+    require_seat_wider(d, bore_diameter)?;
+    Ok((d, h))
+}
+
+fn resolve_countersink(
+    diameter: DatumLength,
+    angle_deg: f64,
+    parameters: &ParameterCollection<u64>,
+    bore_diameter: f64,
+) -> Result<ResolvedHoleSeat, String> {
+    let diameter = super::positive_length(diameter, parameters, "countersink diameter")?;
+    require_seat_wider(diameter, bore_diameter)?;
+    validate_angle(angle_deg, "countersink angle")?;
+    Ok(ResolvedHoleSeat::Countersink {
+        diameter,
+        angle_deg,
+    })
 }
 
 fn validate_seat(seat: HoleSeat, bore: DatumLength) -> Result<(), String> {
@@ -314,34 +326,35 @@ fn validate_angle(angle_deg: f64, label: &str) -> Result<(), String> {
 }
 
 fn same_seat(first: HoleSeat, second: HoleSeat) -> bool {
+    use HoleSeat as S;
     match (first, second) {
-        (HoleSeat::None, HoleSeat::None) => true,
+        (S::None, S::None) => true,
         (
-            HoleSeat::Counterbore {
+            S::Counterbore {
                 diameter: d1,
                 depth: h1,
             },
-            HoleSeat::Counterbore {
+            S::Counterbore {
                 diameter: d2,
                 depth: h2,
             },
         )
         | (
-            HoleSeat::Spotface {
+            S::Spotface {
                 diameter: d1,
                 depth: h1,
             },
-            HoleSeat::Spotface {
+            S::Spotface {
                 diameter: d2,
                 depth: h2,
             },
         ) => d1.same_recipe(d2) && h1.same_recipe(h2),
         (
-            HoleSeat::Countersink {
+            S::Countersink {
                 diameter: d1,
                 angle_deg: a1,
             },
-            HoleSeat::Countersink {
+            S::Countersink {
                 diameter: d2,
                 angle_deg: a2,
             },

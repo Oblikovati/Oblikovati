@@ -59,38 +59,59 @@ fn motion_steps(
         .collect()
 }
 
+fn required_vector(
+    given: Option<Vec<f64>>,
+    subject: &str,
+    key: &str,
+) -> Result<[f64; 3], DomainError> {
+    let label = format!("{subject} {key}");
+    vector_arg(given, &label)?.ok_or_else(|| wire_err(label, "three components"))
+}
+
+fn along_ray_step(
+    doc: &PartDocument,
+    raw: &Value,
+    step: MoveBodyOp,
+    subject: &str,
+) -> Result<MoveBodyOperation, DomainError> {
+    require_unused(raw, &["x", "y", "z", "point", "angle"], subject)?;
+    let distance = datum_length(doc, raw, "dist")?
+        .ok_or_else(|| wire_err(format!("{subject} dist"), "a value"))?;
+    Ok(MoveBodyOperation::AlongRay {
+        direction: required_vector(step.dir, subject, "dir")?,
+        distance,
+    })
+}
+
+fn rotate_about_line_step(
+    doc: &PartDocument,
+    raw: &Value,
+    step: MoveBodyOp,
+    subject: &str,
+) -> Result<MoveBodyOperation, DomainError> {
+    require_unused(raw, &["x", "y", "z", "dist"], subject)?;
+    let angle = datum_angle(doc, raw, "angle")?
+        .ok_or_else(|| wire_err(format!("{subject} angle"), "a value"))?;
+    Ok(MoveBodyOperation::Rotation {
+        origin: required_vector(step.point, subject, "point")?.map(DatumLength::Constant),
+        direction: required_vector(step.dir, subject, "dir")?,
+        angle,
+    })
+}
+
 fn motion_step(
     doc: &PartDocument,
     raw: &Value,
     step: MoveBodyOp,
     subject: &str,
 ) -> Result<MoveBodyOperation, DomainError> {
-    let vector = |given, key: &str| {
-        let subject = format!("{subject} {key}");
-        let vector = vector_arg(given, &subject)?;
-        vector.ok_or_else(|| wire_err(subject, "three components"))
-    };
-    let missing = |key: &str| wire_err(format!("{subject} {key}"), "a value");
     match step.type_.as_str() {
         "freeDrag" => {
             require_unused(raw, &["dir", "dist", "point", "angle"], subject)?;
             free_drag(doc, raw)
         }
-        "alongRay" => {
-            require_unused(raw, &["x", "y", "z", "point", "angle"], subject)?;
-            Ok(MoveBodyOperation::AlongRay {
-                direction: vector(step.dir, "dir")?,
-                distance: datum_length(doc, raw, "dist")?.ok_or_else(|| missing("dist"))?,
-            })
-        }
-        "rotateAboutLine" => {
-            require_unused(raw, &["x", "y", "z", "dist"], subject)?;
-            Ok(MoveBodyOperation::Rotation {
-                origin: vector(step.point, "point")?.map(DatumLength::Constant),
-                direction: vector(step.dir, "dir")?,
-                angle: datum_angle(doc, raw, "angle")?.ok_or_else(|| missing("angle"))?,
-            })
-        }
+        "alongRay" => along_ray_step(doc, raw, step, subject),
+        "rotateAboutLine" => rotate_about_line_step(doc, raw, step, subject),
         other => Err(wire_err(
             format!("{subject} type {other:?}"),
             "freeDrag, alongRay, or rotateAboutLine",

@@ -61,7 +61,7 @@ fn add_section_args(input: &mut PanelInput<'_>, args: &mut Value) -> Result<(), 
     Ok(())
 }
 
-fn radius_along(input: &mut PanelInput<'_>, edges: &[String]) -> Result<Value, DomainError> {
+fn sorted_radius_points(input: &mut PanelInput<'_>) -> Result<Vec<(f64, String)>, DomainError> {
     let mut points = Vec::new();
     for row in input.rows("positions", &POSITIONS) {
         let [position, radius] = row.as_slice() else {
@@ -70,19 +70,20 @@ fn radius_along(input: &mut PanelInput<'_>, edges: &[String]) -> Result<Value, D
         points.push((input.evaluate("positions", position)?.value, radius.clone()));
     }
     points.sort_by(|a, b| a.0.total_cmp(&b.0));
+    Ok(points)
+}
+
+fn radius_along(input: &mut PanelInput<'_>, edges: &[String]) -> Result<Value, DomainError> {
+    let points = sorted_radius_points(input)?;
     let [(first, start), middle @ .., (last, end)] = points.as_slice() else {
         return Err(input.refuse("positions", "two or more positions"));
     };
     if *first != 0.0 || *last != 1.0 {
         return Err(input.refuse("positions", "a radius at position 0 and at position 1"));
     }
-    let middle = middle
+    let middle: Vec<_> = middle
         .iter()
-        .map(|(t, radius)| json!({ "t": t, "radius": radius }));
-    Ok(json!({
-        "edgeRefs": edges,
-        "startRadius": start,
-        "radiusPoints": middle.collect::<Vec<_>>(),
-        "endRadius": end,
-    }))
+        .map(|(t, r)| json!({ "t": t, "radius": r }))
+        .collect();
+    Ok(json!({ "edgeRefs": edges, "startRadius": start, "radiusPoints": middle, "endRadius": end }))
 }

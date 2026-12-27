@@ -101,6 +101,14 @@ pub(crate) fn wire_add(
     ))
 }
 
+fn require_unused_imate_sizes(v: &Value, active: &str) -> Result<(), DomainError> {
+    let others: Vec<_> = ["offset", "angle", "ratio"]
+        .into_iter()
+        .filter(|k| *k != active)
+        .collect();
+    require_unused(v, &others, KIND_IMATE)
+}
+
 /// A recipe with the one size of the relation and with its limits.
 fn sized_recipe(
     doc: &PartDocument,
@@ -108,11 +116,7 @@ fn sized_recipe(
     relation: Relation,
 ) -> Result<IMateRecipe, DomainError> {
     let size = relation.size();
-    let others: Vec<_> = ["offset", "angle", "ratio"]
-        .into_iter()
-        .filter(|k| *k != size)
-        .collect();
-    require_unused(v, &others, KIND_IMATE)?;
+    require_unused_imate_sizes(v, size)?;
     let [value, maximum, minimum] = [
         sized_text(doc, v, size, size)?,
         sized_text(doc, v, "maximum", size)?,

@@ -41,16 +41,17 @@ enum StoredOperation {
 }
 impl From<MoveBodyOperation> for StoredOperation {
     fn from(value: MoveBodyOperation) -> Self {
+        use MoveBodyOperation as Op;
         match value {
-            MoveBodyOperation::Translation(v) => Self::Translation(v.map(Into::into)),
-            MoveBodyOperation::AlongRay {
+            Op::Translation(v) => Self::Translation(v.map(Into::into)),
+            Op::AlongRay {
                 direction,
                 distance,
             } => Self::AlongRay {
                 direction,
                 distance: distance.into(),
             },
-            MoveBodyOperation::Rotation {
+            Op::Rotation {
                 origin,
                 direction,
                 angle,
@@ -64,12 +65,13 @@ impl From<MoveBodyOperation> for StoredOperation {
 }
 impl StoredOperation {
     fn restore(self) -> Result<MoveBodyOperation, String> {
+        use MoveBodyOperation as Op;
         match self {
-            Self::Translation(v) => Ok(MoveBodyOperation::Translation(v.map(Into::into))),
+            Self::Translation(v) => Ok(Op::Translation(v.map(Into::into))),
             Self::AlongRay {
                 direction,
                 distance,
-            } => Ok(MoveBodyOperation::AlongRay {
+            } => Ok(Op::AlongRay {
                 direction,
                 distance: distance.into(),
             }),
@@ -77,7 +79,7 @@ impl StoredOperation {
                 origin,
                 direction,
                 angle,
-            } => Ok(MoveBodyOperation::Rotation {
+            } => Ok(Op::Rotation {
                 origin: origin.map(Into::into),
                 direction,
                 angle: restore_angle(angle)?,

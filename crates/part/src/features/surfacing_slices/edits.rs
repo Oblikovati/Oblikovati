@@ -238,16 +238,10 @@ fn edit_ruled_surfacing(
     rebuild_surfacing(s, op, "ruledSurface.edit")
 }
 
-pub(super) fn network_scalars(
-    def: &PartFeatureDefinition,
-    _: &ParameterSheet,
-) -> Vec<FeatureScalar> {
-    let PartFeatureDefinition::Surfacing(s) = def else {
-        return Vec::new();
-    };
-    let val = match s.operation() {
+fn network_scalar_value(op: &SurfacingOperation) -> f64 {
+    match op {
         SurfacingOperation::Skin { options, .. } => match options.as_ref().map(|o| o.crown) {
-            Some(SkinCrownMode::Absolute(v)) | Some(SkinCrownMode::Proportional(v)) => v,
+            Some(SkinCrownMode::Absolute(v) | SkinCrownMode::Proportional(v)) => v,
             _ => 0.0,
         },
         SurfacingOperation::Network { crown, .. } => *crown,
@@ -256,8 +250,22 @@ pub(super) fn network_scalars(
         SurfacingOperation::PrimitiveCylinder { radius, .. }
         | SurfacingOperation::PrimitiveSphere { radius, .. } => *radius,
         _ => 0.0,
+    }
+}
+
+pub(super) fn network_scalars(
+    def: &PartFeatureDefinition,
+    _: &ParameterSheet,
+) -> Vec<FeatureScalar> {
+    let PartFeatureDefinition::Surfacing(s) = def else {
+        return Vec::new();
     };
-    vec![scalar(0, "Crown", "cm", val)]
+    vec![scalar(
+        0,
+        "Crown",
+        "cm",
+        network_scalar_value(s.operation()),
+    )]
 }
 
 pub(super) fn network_edit(

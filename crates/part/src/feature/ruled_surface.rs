@@ -128,6 +128,82 @@ pub struct ResolvedRuledSurface {
     pub vector_edge: Option<Vec<u8>>,
 }
 
+fn validate_one_ruled_edge<'a>(
+    edge: &'a [u8],
+    document: oblikovati_foundation::DocumentGuid,
+    seen: &mut BTreeSet<&'a [u8]>,
+) -> Result<(), String> {
+    let (edge_doc, _) = reference_identity(edge, 2, "ruled surface edge")?;
+    if edge_doc != document {
+        return Err(format!(
+            "ruled surface edge document {edge_doc:?}: expected body document {document:?}"
+        ));
+    }
+    if !seen.insert(edge) {
+        return Err(format!(
+            "ruled surface edge {edge:?}: expected distinct selected edges"
+        ));
+    }
+    Ok(())
+}
+
+fn validate_ruled_edges(
+    edges: &[Vec<u8>],
+    document: oblikovati_foundation::DocumentGuid,
+) -> Result<(), String> {
+    if edges.is_empty() {
+        return Err("ruled surface edges []: expected at least one selected edge".into());
+    }
+    let mut seen = BTreeSet::new();
+    edges
+        .iter()
+        .try_for_each(|e| validate_one_ruled_edge(e, document, &mut seen))
+}
+
+fn validate_ruled_scalars(distance: f64, angle_deg: f64) -> Result<(), String> {
+    if !distance.is_finite() || distance <= 0.0 {
+        return Err(format!(
+            "ruled surface distance {distance}: expected a finite positive distance"
+        ));
+    }
+    if !angle_deg.is_finite() || !(-180.0..=180.0).contains(&angle_deg) {
+        return Err(format!(
+            "ruled surface angle {angle_deg}: expected a finite angle in [-180, 180] degrees"
+        ));
+    }
+    Ok(())
+}
+
+fn validate_vector_edge(
+    body: &[u8],
+    edge: &[u8],
+    document: oblikovati_foundation::DocumentGuid,
+) -> Result<Option<FeatureId>, String> {
+    let (vec_doc, vec_source) = reference_identity(body, 4, "ruled surface vector body")?;
+    let (edge_doc, _) = reference_identity(edge, 2, "ruled surface vector edge")?;
+    if vec_doc != document || edge_doc != document {
+        return Err(format!(
+            "ruled surface vector document ({vec_doc:?}, {edge_doc:?}): expected {document:?}"
+        ));
+    }
+    Ok(Some(vec_source))
+}
+
+fn validate_ruled_vector(
+    ruled_type: RuledSurfaceType,
+    vector: Option<&RuledSurfaceVector>,
+    document: oblikovati_foundation::DocumentGuid,
+) -> Result<Option<FeatureId>, String> {
+    match vector {
+        None if ruled_type == RuledSurfaceType::Sweep => {
+            Err("ruled surface vector None: expected a direction vector for Sweep mode".into())
+        }
+        Some(RuledSurfaceVector::WorkAxis(id)) => Ok(Some(*id)),
+        Some(RuledSurfaceVector::Edge { body, edge }) => validate_vector_edge(body, edge, document),
+        _ => Ok(None),
+    }
+}
+
 impl RuledSurfaceDefinition {
     /// Validate and construct a Ruled Surface definition from its serialized recipe.
     /// Example: `RuledSurfaceDefinition::from_recipe(recipe)?`.
@@ -138,57 +214,10 @@ impl RuledSurfaceDefinition {
                 recipe.version
             ));
         }
-        let (document, body_source) =
-            reference_identity(&recipe.target_body, 4, "ruled surface body")?;
-        if recipe.edges.is_empty() {
-            return Err("ruled surface edges []: expected at least one selected edge".into());
-        }
-        let mut seen = BTreeSet::new();
-        for edge in &recipe.edges {
-            let (edge_doc, _) = reference_identity(edge, 2, "ruled surface edge")?;
-            if edge_doc != document {
-                return Err(format!(
-                    "ruled surface edge document {edge_doc:?}: expected body document {document:?}"
-                ));
-            }
-            if !seen.insert(edge.as_slice()) {
-                return Err(format!(
-                    "ruled surface edge {edge:?}: expected distinct selected edges"
-                ));
-            }
-        }
-        if !recipe.distance.is_finite() || recipe.distance <= 0.0 {
-            return Err(format!(
-                "ruled surface distance {}: expected a finite positive distance",
-                recipe.distance
-            ));
-        }
-        if !recipe.angle_deg.is_finite() || !(-180.0..=180.0).contains(&recipe.angle_deg) {
-            return Err(format!(
-                "ruled surface angle {}: expected a finite angle in [-180, 180] degrees",
-                recipe.angle_deg
-            ));
-        }
-        let vector_source = match &recipe.vector {
-            None if recipe.ruled_type == RuledSurfaceType::Sweep => {
-                return Err(
-                    "ruled surface vector None: expected a direction vector for Sweep mode".into(),
-                );
-            }
-            Some(RuledSurfaceVector::WorkAxis(id)) => Some(*id),
-            Some(RuledSurfaceVector::Edge { body, edge }) => {
-                let (vec_doc, vec_source) =
-                    reference_identity(body, 4, "ruled surface vector body")?;
-                let (edge_doc, _) = reference_identity(edge, 2, "ruled surface vector edge")?;
-                if vec_doc != document || edge_doc != document {
-                    return Err(format!(
-                        "ruled surface vector document ({vec_doc:?}, {edge_doc:?}): expected {document:?}"
-                    ));
-                }
-                Some(vec_source)
-            }
-            _ => None,
-        };
+        let (doc, body_source) = reference_identity(&recipe.target_body, 4, "ruled surface body")?;
+        validate_ruled_edges(&recipe.edges, doc)?;
+        validate_ruled_scalars(recipe.distance, recipe.angle_deg)?;
+        let vector_source = validate_ruled_vector(recipe.ruled_type, recipe.vector.as_ref(), doc)?;
         Ok(Self {
             recipe,
             body_source,

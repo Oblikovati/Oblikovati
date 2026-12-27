@@ -109,6 +109,19 @@ impl<'a> SourceArgs<'a> {
     }
 }
 
+fn resolve_surfacing_source(
+    doc: &PartDocument,
+    kind: &str,
+    source: (String, PartFeatureDefinition),
+) -> Result<SurfacingOperation, DomainError> {
+    let (_, PartFeatureDefinition::Surfacing(source)) = source else {
+        return Err(wire_err(kind, "a surfacing feature"));
+    };
+    source
+        .resolve_with_snapshot(&doc.to_eval_snapshot(), doc.first_rolled_back())
+        .map_err(|cause| wire_err(kind, cause))
+}
+
 /// Make the feature with the geometry that its sources have now.
 ///
 /// `operation` holds the sources; the recompute path makes the result from them. Thus a new
@@ -116,22 +129,11 @@ impl<'a> SourceArgs<'a> {
 pub(super) fn finalize_from_sources(
     doc: &PartDocument,
     kind: &str,
-    operation: SurfacingOperation,
+    op: SurfacingOperation,
     refs: SurfacingInputRefs,
-    (recipe, options): (Option<CurveEditRecipe>, SurfacingEvalOptions),
+    (recipe, opts): (Option<CurveEditRecipe>, SurfacingEvalOptions),
 ) -> AddedFeature {
-    let source = finalize_surfacing_def(
-        doc,
-        kind,
-        operation,
-        refs.clone(),
-        recipe.clone(),
-        options.clone(),
-    )?;
-    let (_, PartFeatureDefinition::Surfacing(source)) = source else {
-        return Err(wire_err(kind, "a surfacing feature"));
-    };
-    let made = source.resolve_with_snapshot(&doc.to_eval_snapshot(), doc.first_rolled_back());
-    let made = made.map_err(|cause| wire_err(kind, cause))?;
-    finalize_surfacing_def(doc, kind, made, refs, recipe, options)
+    let src = finalize_surfacing_def(doc, kind, op, refs.clone(), recipe.clone(), opts.clone())?;
+    let made = resolve_surfacing_source(doc, kind, src)?;
+    finalize_surfacing_def(doc, kind, made, refs, recipe, opts)
 }

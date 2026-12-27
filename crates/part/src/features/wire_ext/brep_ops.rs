@@ -110,27 +110,32 @@ fn handle_brep_stitch(
     encode_json(&reply)
 }
 
+fn to_uv_split_curves(args: &mut BrepSplitFacesArgs) -> Vec<UvSplitCurve> {
+    args.uv_curves
+        .take()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|curve| UvSplitCurve {
+            points: curve.points.unwrap_or_default(),
+            associative_id: curve.associative_id,
+        })
+        .collect()
+}
+
 fn handle_brep_split_faces(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
     json: &str,
 ) -> Result<String, DomainError> {
-    let args: BrepSplitFacesArgs = decode_json(METHOD_BREP_SPLIT_FACES, json)?;
+    let mut args: BrepSplitFacesArgs = decode_json(METHOD_BREP_SPLIT_FACES, json)?;
     let target = resolve_operand(doc, eval, &args.target)
         .map_err(|e| wire_err(METHOD_BREP_SPLIT_FACES, format!("target: {e}")))?;
-    let tool_refs = args.tool_bodies.unwrap_or_default();
+    let tool_refs = args.tool_bodies.take().unwrap_or_default();
+    let tools = resolve_operands(doc, eval, METHOD_BREP_SPLIT_FACES, "toolBodies", &tool_refs)?;
     let spec = FaceSplitSpec {
-        face_keys: args.face_keys.unwrap_or_default(),
-        uv_curves: args
-            .uv_curves
-            .unwrap_or_default()
-            .into_iter()
-            .map(|curve| UvSplitCurve {
-                points: curve.points.unwrap_or_default(),
-                associative_id: curve.associative_id,
-            })
-            .collect(),
-        tools: resolve_operands(doc, eval, METHOD_BREP_SPLIT_FACES, "toolBodies", &tool_refs)?,
+        face_keys: args.face_keys.take().unwrap_or_default(),
+        uv_curves: to_uv_split_curves(&mut args),
+        tools,
         keep_parent_keys: args.preserve_associative_i_ds,
     };
     let reply = eval

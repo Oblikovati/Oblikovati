@@ -275,20 +275,16 @@ fn strict_positive_scalar(
     idx: i64,
     field: &str,
 ) -> Result<Option<f64>, DomainError> {
-    let Some(scalars) = req.scalars.as_deref() else {
+    let entry = req
+        .scalars
+        .as_deref()
+        .and_then(|s| s.iter().find(|e| e.index == idx));
+    let Some(entry) = entry else {
         return Ok(None);
     };
-    let Some(entry) = scalars.iter().find(|e| e.index == idx) else {
-        return Ok(None);
-    };
-    let err = || {
-        wire_err(
-            format!("edit hole {field} {:?}", entry.value),
-            "finite positive number",
-        )
-    };
+    let msg = format!("edit hole {field} {:?}", entry.value);
     parse_leading_f64(&entry.value)
         .filter(|v| *v > 0.0)
         .map(Some)
-        .ok_or_else(err)
+        .ok_or_else(|| wire_err(msg, "finite positive number"))
 }

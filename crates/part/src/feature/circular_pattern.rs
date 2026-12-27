@@ -313,27 +313,23 @@ fn validate_extents(extents: Option<&CircularPatternExtents>) -> Result<Option<F
         return Ok(None);
     };
     if !ext.offset_cm.is_finite() {
+        let off = ext.offset_cm;
         return Err(format!(
-            "circular pattern extents offset {}: expected a finite length",
-            ext.offset_cm
+            "circular pattern extents offset {off}: expected a finite length"
         ));
     }
     validate_optional_point(ext.occurrence_base, "occurrence_base")?;
-    let source = match &ext.boundary_face {
-        Some(face_key) => {
-            let (_, source) = reference_identity(face_key, 1, "circular pattern boundary face")?;
-            if ext.inclusion == CircularPatternInclusion::BasePoint && ext.occurrence_base.is_none()
-            {
-                return Err(
-                    "circular pattern extents: Base Point inclusion requires an occurrence base point"
-                        .into(),
-                );
-            }
-            Some(source)
-        }
-        None => None,
+    let Some(face_key) = &ext.boundary_face else {
+        return Ok(None);
     };
-    Ok(source)
+    let (_, source) = reference_identity(face_key, 1, "circular pattern boundary face")?;
+    if ext.inclusion == CircularPatternInclusion::BasePoint && ext.occurrence_base.is_none() {
+        return Err(
+            "circular pattern extents: Base Point inclusion requires an occurrence base point"
+                .into(),
+        );
+    }
+    Ok(Some(source))
 }
 
 fn same_irregular(
@@ -408,11 +404,8 @@ fn occurrence_angle_at(
     overrides: &BTreeMap<u32, f64>,
     index: u32,
 ) -> Result<Option<(u32, i64, f64)>, String> {
-    if index == seed {
-        return Ok(None);
-    }
     let member = index + u32::from(index < seed);
-    if recipe.suppressed.contains(&u64::from(member)) {
+    if index == seed || recipe.suppressed.contains(&u64::from(member)) {
         return Ok(None);
     }
     let offset = i64::from(index) - i64::from(seed);

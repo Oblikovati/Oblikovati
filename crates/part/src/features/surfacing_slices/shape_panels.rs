@@ -93,12 +93,27 @@ pub(super) fn sculpt_request(input: &mut PanelInput<'_>) -> Result<PanelRequest,
     Ok(PanelRequest::feature(KIND_CV_SCULPT, args))
 }
 
+fn deform_lattice_counts(mode: &str, input: &mut PanelInput<'_>) -> Result<[u32; 3], DomainError> {
+    if mode != "lattice" {
+        input.not_applicable(&["latticeU", "latticeV", "latticeW"]);
+        return Ok([0, 0, 0]);
+    }
+    Ok([
+        input.count("latticeU")?,
+        input.count("latticeV")?,
+        input.count("latticeW")?,
+    ])
+}
+
 pub(super) fn deform_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let mode = input.choice_as("mode", MODES)?;
     let axis = input.choice("axis")?;
-    let axis = AXES.iter().position(|name| *name == axis);
-    let axis = axis.ok_or_else(|| input.refuse("axis", "X, Y, or Z"))?;
-    let mut args = json!({
+    let axis = AXES
+        .iter()
+        .position(|name| *name == axis)
+        .ok_or_else(|| input.refuse("axis", "X, Y, or Z"))?;
+    let counts = deform_lattice_counts(mode, input)?;
+    let args = json!({
         "targetBodyKey": target(input)?,
         "mode": mode,
         "axis": DIRECTIONS[axis],
@@ -106,19 +121,8 @@ pub(super) fn deform_request(input: &mut PanelInput<'_>) -> Result<PanelRequest,
         "magnitude": input.expression("magnitude")?,
         "rangeMin": input.expression("rangeMin")?,
         "rangeMax": input.expression("rangeMax")?,
-        "latticeCounts": [0, 0, 0],
+        "latticeCounts": counts,
     });
-    match mode {
-        "lattice" => {
-            let counts = [
-                input.count("latticeU")?,
-                input.count("latticeV")?,
-                input.count("latticeW")?,
-            ];
-            args["latticeCounts"] = json!(counts);
-        }
-        _ => input.not_applicable(&["latticeU", "latticeV", "latticeW"]),
-    }
     Ok(PanelRequest::feature(KIND_DEFORM, args))
 }
 
@@ -140,45 +144,61 @@ pub(super) fn hydrate_sculpt(def: &PartFeatureDefinition, _: &PartDocument) -> I
     ])
 }
 
-pub(super) fn hydrate_deform(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelValues {
-    let Some(SurfacingOperation::DeformSurface {
-        kind,
-        magnitude,
-        axis,
-        axis_origin,
-        range_min,
-        range_max,
-        lattice_counts,
-        ..
-    }) = operation(def)
-    else {
-        return InitialPanelValues::new();
-    };
-    let mode = match kind {
+fn deform_mode_name(kind: SurfacingDeformKind) -> &'static str {
+    match kind {
         SurfacingDeformKind::Bend => "bend",
         SurfacingDeformKind::Twist => "twist",
         SurfacingDeformKind::Taper => "taper",
         SurfacingDeformKind::Stretch => "stretch",
         SurfacingDeformKind::LatticeFfd => "lattice",
-    };
-    let axis = AXES.get(usize::from(*axis)).copied().unwrap_or_default();
-    let mut shown = panel_map([
-        ("surfaces", shown_surfaces(def)),
-        ("mode", shown_choice(MODES, mode)),
-        ("magnitude", number(*magnitude)),
-        ("axis", choice_value(axis)),
-        (
-            "axisOrigin",
-            sel_val(axis_origin.map(point_text).into_iter().collect()),
-        ),
-        ("rangeMin", number(*range_min)),
-        ("rangeMax", number(*range_max)),
-    ]);
-    if let Some([u, v, w]) = lattice_counts {
-        let counts = [("latticeU", u), ("latticeV", v), ("latticeW", w)];
-        shown.extend(panel_map(
-            counts.map(|(id, count)| (id, number(*count as f64))),
-        ));
     }
-    shown
+}
+
+fn deform_panel_values(
+    def: &PartFeatureDefinition,
+    kind: SurfacingDeformKind,
+    axis: u8,
+    axis_origin: Option<[f64; 3]>,
+    (magnitude, range_min, range_max): (f64, f64, f64),
+) -> InitialPanelValues {
+    let axis = AXES.get(usize::from(axis)).copied().unwrap_or_default();
+    let origin = sel_val(axis_origin.map(point_text).into_iter().collect());
+    panel_map([
+        ("surfaces", shown_surfaces(def)),
+        ("mode", shown_choice(MODES, deform_mode_name(kind))),
+        ("magnitude", number(magnitude)),
+        ("axis", choice_value(axis)),
+        ("axisOrigin", origin),
+        ("rangeMin", number(range_min)),
+        ("rangeMax", number(range_max)),
+    ])
+}
+
+fn extend_lattice_counts(shown: &mut InitialPanelValues, counts: Option<[usize; 3]>) {
+    let Some([u, v, w]) = counts else {
+        return;
+    };
+    let entries = [("latticeU", u), ("latticeV", v), ("latticeW", w)];
+    shown.extend(panel_map(entries.map(|(id, c)| (id, number(c as f64)))));
+}
+
+pub(super) fn hydrate_deform(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelValues {
+    match operation(def) {
+        Some(SurfacingOperation::DeformSurface {
+            kind,
+            magnitude,
+            axis,
+            axis_origin,
+            range_min,
+            range_max,
+            lattice_counts,
+            ..
+        }) => {
+            let range = (*magnitude, *range_min, *range_max);
+            let mut shown = deform_panel_values(def, *kind, *axis, *axis_origin, range);
+            extend_lattice_counts(&mut shown, *lattice_counts);
+            shown
+        }
+        _ => InitialPanelValues::new(),
+    }
 }
