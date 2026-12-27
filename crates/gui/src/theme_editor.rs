@@ -52,32 +52,39 @@ pub(crate) fn panel(
         editor.open.set_open(true);
     }
     let Some(theme) = theme.filter(|_| editor.open.is_open()) else {
-        editor.open.set_open(false);
-        return;
+        return editor.open.set_open(false);
     };
     popup_geometry(ui);
     let _border = crate::theme::property_window_border(ui);
-    let mut open = true;
-    let mut close = false;
-    GuiThemeEditor::dockable_window(ui, THEME_EDITOR_POPUP, &mut open).build(|| {
-        crate::theme::floating_property_shadow(ui);
-        {
-            let _title = crate::ui_scale::dialog_title_font(ui);
-            ui.plain_text(format!("Theme: {}", theme.active_name()));
-        }
-        close = editor_actions(ui, theme, actions)
-            || ui.is_window_focused() && ui.is_key_pressed_no_repeat(imgui::Key::Escape);
-        duplicate_controls(ui, theme, editor, actions);
-        ui.colored_text(
-            crate::theme::text_secondary(ui),
-            "Edits preview immediately. Save keeps them after restart.",
-        );
-        if !theme.editable() {
-            ui.colored_text(crate::theme::text_muted(ui), "Built-in theme is read-only.");
-        }
-        color_rows(ui, theme, actions);
-    });
+    let (mut open, mut close) = (true, false);
+    GuiThemeEditor::dockable_window(ui, THEME_EDITOR_POPUP, &mut open)
+        .build(|| close = draw_editor_body(ui, theme, editor, actions));
     editor.open.set_open(open && !close);
+}
+
+fn draw_editor_body(
+    ui: &Ui,
+    theme: &GuiThemeState,
+    editor: &mut GuiThemeEditor,
+    actions: &mut Vec<GuiShellAction>,
+) -> bool {
+    crate::theme::floating_property_shadow(ui);
+    draw_theme_title(ui, theme.active_name());
+    let close = editor_actions(ui, theme, actions)
+        || ui.is_window_focused() && ui.is_key_pressed_no_repeat(imgui::Key::Escape);
+    duplicate_controls(ui, theme, editor, actions);
+    let note = "Edits preview immediately. Save keeps them after restart.";
+    ui.colored_text(crate::theme::text_secondary(ui), note);
+    if !theme.editable() {
+        ui.colored_text(crate::theme::text_muted(ui), "Built-in theme is read-only.");
+    }
+    color_rows(ui, theme, actions);
+    close
+}
+
+fn draw_theme_title(ui: &Ui, name: &str) {
+    let _title = crate::ui_scale::dialog_title_font(ui);
+    ui.plain_text(format!("Theme: {name}"));
 }
 fn popup_geometry(ui: &Ui) {
     let [width, height] = ui.io().display_size;
@@ -125,10 +132,11 @@ fn duplicate_controls(
     ui.same_line_with_spacing(0., 6.);
     let _disabled = ui.begin_disabled(!theme.creation_available());
     if crate::theme::secondary_button(ui, "Duplicate", [100., 24.]) {
-        actions.push(GuiShellAction::DuplicateTheme {
+        let action = GuiShellAction::DuplicateTheme {
             base: theme.active_name().into(),
             name: editor.new_name.clone(),
-        });
+        };
+        actions.push(action);
     }
 }
 fn color_rows(ui: &Ui, theme: &GuiThemeState, actions: &mut Vec<GuiShellAction>) {
@@ -142,15 +150,16 @@ fn color_rows(ui: &Ui, theme: &GuiThemeState, actions: &mut Vec<GuiShellAction>)
     let mut group = "";
     for row in THEME_COLOR_ROWS {
         if row.group != group {
-            ui.separator();
-            {
-                let _semi = crate::ui_scale::ui_semibold_font(ui);
-                ui.plain_text(row.group);
-            }
+            draw_color_group_header(ui, row.group);
             group = row.group;
         }
         color_row(ui, theme, row, actions);
     }
+}
+fn draw_color_group_header(ui: &Ui, group: &str) {
+    ui.separator();
+    let _semi = crate::ui_scale::ui_semibold_font(ui);
+    ui.plain_text(group);
 }
 fn color_row(
     ui: &Ui,

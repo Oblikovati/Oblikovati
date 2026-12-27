@@ -30,82 +30,109 @@ pub(crate) fn draw(
         return (None, browser_window_controls());
     }
     let width = request.extent[0] as f32 / request.layout_scale()[0];
+    let (action, mut controls) = draw_controls_window(
+        ui,
+        request,
+        (width, bar_height),
+        actions,
+        interaction,
+        focus,
+    );
+    interaction.popup_press.finish_frame(ui);
+    scale_control_bounds(&mut controls.bounds, request.layout_scale());
+    let gesture = || bar_gesture(ui, width, bar_height, &mut interaction.drag_armed);
+    let out = crate::GuiWindowControls {
+        bounds: controls.bounds,
+        focused: controls.focused,
+    };
+    (action.or_else(gesture), out)
+}
+
+fn draw_controls_window(
+    ui: &Ui,
+    request: &GuiFrameRequest,
+    (width, bar_height): (f32, f32),
+    actions: &mut Vec<GuiShellAction>,
+    interaction: &mut FrameInteraction,
+    focus: Option<usize>,
+) -> (Option<GuiWindowAction>, ControlResults) {
     let mut action = None;
     let mut controls = ControlResults::default();
+    let origin = [width - CONTROL_WIDTH * 3., 0.];
     crate::widget_abi::window_geometry(
         ui,
-        [width - CONTROL_WIDTH * 3., 0.],
+        origin,
         [CONTROL_WIDTH * 3., bar_height],
         Condition::Always,
     );
     let _padding = ui.push_style_var(imgui::StyleVar::WindowPadding([0., 0.]));
     let _spacing = ui.push_style_var(imgui::StyleVar::ItemSpacing([0., 0.]));
+    controls_window(ui, focus.is_some()).build(|| {
+        action = draw_control_buttons(
+            ui,
+            request.commands.window_maximized,
+            bar_height,
+            actions,
+            &mut controls,
+            interaction,
+            focus,
+        );
+    });
+    (action, controls)
+}
+
+fn controls_window(ui: &Ui, focused: bool) -> imgui::Window<'_, '_, &'static str> {
     ui.window("##application-window-controls")
-        .focused(focus.is_some())
+        .focused(focused)
         .title_bar(false)
         .movable(false)
         .resizable(false)
         .collapsible(false)
         .scroll_bar(false)
         .scrollable(false)
-        .build(|| {
-            if focus == Some(0) {
-                ui.set_keyboard_focus_here();
-            }
-            if control(
-                ui,
-                "###window-minimize",
-                "Minimize",
-                bar_height,
-                0,
-                &mut controls,
-                interaction,
-            ) {
-                action = Some(GuiWindowAction::Minimize);
-            }
+}
+
+fn draw_control_buttons(
+    ui: &Ui,
+    maximized: bool,
+    bar_height: f32,
+    actions: &mut Vec<GuiShellAction>,
+    controls: &mut ControlResults,
+    interaction: &mut FrameInteraction,
+    focus: Option<usize>,
+) -> Option<GuiWindowAction> {
+    let mut action = None;
+    let max_title = if maximized { "Restore" } else { "Maximize" };
+    let items = [
+        (0, "###window-minimize", "Minimize"),
+        (1, "###window-maximize", max_title),
+        (2, "###window-close", "Close"),
+    ];
+    for (idx, id, title) in items {
+        if idx > 0 {
             ui.same_line();
-            let (symbol, title) = if request.commands.window_maximized {
-                ("###window-maximize", "Restore")
-            } else {
-                ("###window-maximize", "Maximize")
-            };
-            if focus == Some(1) {
-                ui.set_keyboard_focus_here();
+        }
+        if focus == Some(idx) {
+            ui.set_keyboard_focus_here();
+        }
+        if control(ui, (id, title), bar_height, idx, controls, interaction) {
+            match idx {
+                0 => action = Some(GuiWindowAction::Minimize),
+                1 => action = Some(GuiWindowAction::ToggleMaximize),
+                _ => actions.push(GuiShellAction::Exit),
             }
-            if control(ui, symbol, title, bar_height, 1, &mut controls, interaction) {
-                action = Some(GuiWindowAction::ToggleMaximize);
-            }
-            ui.same_line();
-            if focus == Some(2) {
-                ui.set_keyboard_focus_here();
-            }
-            if control(
-                ui,
-                "###window-close",
-                "Close",
-                bar_height,
-                2,
-                &mut controls,
-                interaction,
-            ) {
-                actions.push(GuiShellAction::Exit);
-            }
-        });
-    interaction.popup_press.finish_frame(ui);
-    let scale = request.layout_scale();
-    for bounds in &mut controls.bounds {
-        for axis in 0..2 {
-            bounds[axis] *= scale[axis];
-            bounds[axis + 2] *= scale[axis];
         }
     }
-    (
-        action.or_else(|| bar_gesture(ui, width, bar_height, &mut interaction.drag_armed)),
-        crate::GuiWindowControls {
-            bounds: controls.bounds,
-            focused: controls.focused,
-        },
-    )
+    action
+}
+
+fn scale_control_bounds(bounds: &mut [[f32; 4]; 3], scale: [f32; 2]) {
+    for rect in bounds {
+        for axis in 0..2 {
+            rect[axis] *= scale[axis];
+            rect[axis + 2] *= scale[axis];
+        }
+    }
 }
 /// A browser tab cannot be minimized, maximized, closed, or moved by the page, so the
 /// application draws no frame controls and exposes none to keyboard focus.
@@ -117,8 +144,7 @@ fn browser_window_controls() -> crate::GuiWindowControls {
 }
 fn control(
     ui: &Ui,
-    label: &str,
-    accessible: &str,
+    (label, accessible): (&str, &str),
     bar_height: f32,
     index: usize,
     controls: &mut ControlResults,
@@ -126,78 +152,61 @@ fn control(
 ) -> bool {
     let _flat = ui.push_style_color(imgui::StyleColor::Button, [0.; 4]);
     let close = index == 2;
-    let _danger = close.then(|| {
-        ui.push_style_color(
-            imgui::StyleColor::ButtonHovered,
-            [225. / 255., 29. / 255., 72. / 255., 1.],
-        )
-    });
-    let _pressed = close.then(|| {
-        ui.push_style_color(
-            imgui::StyleColor::ButtonActive,
-            [190. / 255., 18. / 255., 60. / 255., 1.],
-        )
-    });
-    let clicked = crate::widget_abi::button(ui, label, [CONTROL_WIDTH, bar_height]);
-    let through_popup = interaction.popup_press.released(ui, index);
-    let clicked = clicked || through_popup;
-    let clicked = clicked || crate::accessibility::focused_activation(ui);
+    let hover = [225. / 255., 29. / 255., 72. / 255., 1.];
+    let active = [190. / 255., 18. / 255., 60. / 255., 1.];
+    let _danger = close.then(|| ui.push_style_color(imgui::StyleColor::ButtonHovered, hover));
+    let _pressed = close.then(|| ui.push_style_color(imgui::StyleColor::ButtonActive, active));
+    let clicked = crate::widget_abi::button(ui, label, [CONTROL_WIDTH, bar_height])
+        || interaction.popup_press.released(ui, index)
+        || crate::accessibility::focused_activation(ui);
     record_control(ui, index, &mut controls.bounds, &mut controls.focused);
     draw_icon(ui, accessible);
     if ui.is_item_hovered() {
-        let [x, y] = ui.item_rect_min();
-        // The controls touch the viewport edge; leave room for the full tooltip (#4063).
-        let text = ui.calc_text_size(accessible);
-        crate::widget_abi::window_geometry(
-            ui,
-            [(x - text[0] - 16.).max(0.), y + bar_height],
-            [text[0] + 16., text[1] + 12.],
-            Condition::Always,
-        );
-        ui.tooltip(|| {
-            ui.indent_by(4.);
-            ui.plain_text(accessible);
-        });
+        draw_control_tooltip(ui, accessible, bar_height);
     }
     clicked
 }
+
+fn draw_control_tooltip(ui: &Ui, accessible: &str, bar_height: f32) {
+    let [x, y] = ui.item_rect_min();
+    // The controls touch the viewport edge; leave room for the full tooltip (#4063).
+    let text = ui.calc_text_size(accessible);
+    crate::widget_abi::window_geometry(
+        ui,
+        [(x - text[0] - 16.).max(0.), y + bar_height],
+        [text[0] + 16., text[1] + 12.],
+        Condition::Always,
+    );
+    ui.tooltip(|| {
+        ui.indent_by(4.);
+        ui.plain_text(accessible);
+    });
+}
 fn draw_icon(ui: &Ui, kind: &str) {
-    let min = ui.item_rect_min();
-    let max = ui.item_rect_max();
+    let (min, max) = (ui.item_rect_min(), ui.item_rect_max());
     let center = [(min[0] + max[0]) / 2., (min[1] + max[1]) / 2.];
-    let draw = ui.get_window_draw_list();
     let color = if kind == "Close" && (ui.is_item_hovered() || ui.is_item_active()) {
         [1.; 4]
     } else {
         ui.style_color(imgui::StyleColor::Text)
     };
-    let point = |x: f32, y: f32| [center[0] + x, center[1] + y];
+    draw_icon_strokes(&ui.get_window_draw_list(), kind, center, color);
+}
+
+fn draw_icon_strokes(draw: &imgui::DrawListMut<'_>, kind: &str, center: [f32; 2], color: [f32; 4]) {
+    let pt = |x: f32, y: f32| [center[0] + x, center[1] + y];
+    let line = |a, b| draw.add_line(a, b, color).thickness(1.5).build();
+    let rect = |a, b| draw.add_rect(a, b, color).thickness(1.5).build();
     match kind {
-        "Minimize" => {
-            draw.add_line(point(-6., 4.), point(6., 4.), color)
-                .thickness(1.5)
-                .build();
-        }
-        "Maximize" => {
-            draw.add_rect(point(-6., -5.), point(6., 5.), color)
-                .thickness(1.5)
-                .build();
-        }
+        "Minimize" => line(pt(-6., 4.), pt(6., 4.)),
+        "Maximize" => rect(pt(-6., -5.), pt(6., 5.)),
         "Restore" => {
-            draw.add_rect(point(-4., -6.), point(6., 3.), color)
-                .thickness(1.5)
-                .build();
-            draw.add_rect(point(-6., -3.), point(4., 6.), color)
-                .thickness(1.5)
-                .build();
+            rect(pt(-4., -6.), pt(6., 3.));
+            rect(pt(-6., -3.), pt(4., 6.));
         }
         "Close" => {
-            draw.add_line(point(-5., -5.), point(5., 5.), color)
-                .thickness(1.5)
-                .build();
-            draw.add_line(point(5., -5.), point(-5., 5.), color)
-                .thickness(1.5)
-                .build();
+            line(pt(-5., -5.), pt(5., 5.));
+            line(pt(5., -5.), pt(-5., 5.));
         }
         _ => unreachable!("window control {kind}: expected a known control"),
     }
@@ -208,14 +217,8 @@ fn bar_gesture(
     bar_height: f32,
     drag_armed: &mut bool,
 ) -> Option<GuiWindowAction> {
-    let [x, y] = ui.io().mouse_pos;
     if ui.is_mouse_clicked(MouseButton::Left) {
-        *drag_armed = y >= 0.
-            && y < bar_height
-            && x >= 0.
-            && x < width - CONTROL_WIDTH * 3.
-            && !ui.is_any_item_hovered()
-            && !ui.is_any_item_active();
+        *drag_armed = bar_drag_eligible(ui, width, bar_height);
     }
     if !ui.is_mouse_down(MouseButton::Left) {
         *drag_armed = false;
@@ -234,6 +237,16 @@ fn bar_gesture(
         *drag_armed = false;
     }
     action
+}
+
+fn bar_drag_eligible(ui: &Ui, width: f32, bar_height: f32) -> bool {
+    let [x, y] = ui.io().mouse_pos;
+    y >= 0.
+        && y < bar_height
+        && x >= 0.
+        && x < width - CONTROL_WIDTH * 3.
+        && !ui.is_any_item_hovered()
+        && !ui.is_any_item_active()
 }
 
 fn record_control(ui: &Ui, index: usize, bounds: &mut [[f32; 4]; 3], focused: &mut Option<usize>) {

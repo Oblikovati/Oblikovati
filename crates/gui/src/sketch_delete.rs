@@ -67,59 +67,73 @@ impl SketchDeleteConfirmation {
         document: Option<u64>,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        let Some(pending) = self.pending.clone() else {
-            self.popup_opened = false;
-            return;
-        };
-        if Some(pending.document) != document {
-            self.pending = None;
-            self.popup_opened = false;
-            return;
-        }
-        if !self.popup_opened {
-            ui.open_popup(DELETE_SKETCH_TITLE);
-            self.popup_opened = true;
-        }
-        let Some(_modal) = ui
-            .modal_popup_config(DELETE_SKETCH_TITLE)
-            .always_auto_resize(true)
-            .begin_popup()
+        let Some(pending) = self
+            .pending
+            .clone()
+            .filter(|p| Some(p.document) == document)
         else {
+            (self.pending, self.popup_opened) = (None, false);
             return;
         };
-        crate::declarative::accessible_values::record_modal(ui, DELETE_SKETCH_TITLE);
-        let sketches_label = pending.sketch_names.join(", ");
-        let features_label = pending.dependent_feature_names.join(", ");
-        ui.colored_text(WARNING_COLOR, "!");
-        ui.same_line();
-        ui.plain_text(format!(
-            "Deleting {sketches_label} will affect dependent feature(s): {features_label}."
-        ));
-        ui.spacing();
-        ui.plain_text("Delete the sketch and its dependent feature(s)?");
-        ui.separator();
+        if !std::mem::replace(&mut self.popup_opened, true) {
+            ui.open_popup(DELETE_SKETCH_TITLE);
+        }
+        let cfg = ui
+            .modal_popup_config(DELETE_SKETCH_TITLE)
+            .always_auto_resize(true);
+        if let Some(_modal) = cfg.begin_popup() {
+            self.draw_modal_body(ui, &pending, actions);
+        }
+    }
+
+    fn draw_modal_body(
+        &mut self,
+        ui: &imgui::Ui,
+        pending: &PendingSketchDelete,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
+        draw_delete_warning_text(ui, pending);
         let confirm = crate::widget_abi::button(ui, "OK", [80.0, 0.0]);
         ui.same_line();
         let cancel = crate::widget_abi::button(ui, "Cancel", [80.0, 0.0])
             || ui.is_key_pressed_no_repeat(imgui::Key::Escape);
         if confirm {
-            if let Some(done) = self.pending.take() {
-                actions.push(GuiShellAction::BrowserChoice {
-                    document: done.document,
-                    choice: GuiBrowserChoice::DeleteItems {
-                        sketches: done.sketches,
-                        features: done.features,
-                    },
-                });
-            }
-            self.popup_opened = false;
-            ui.close_current_popup();
+            self.confirm_delete(ui, actions);
         } else if cancel {
             self.pending = None;
             self.popup_opened = false;
             ui.close_current_popup();
         }
     }
+
+    fn confirm_delete(&mut self, ui: &imgui::Ui, actions: &mut Vec<GuiShellAction>) {
+        if let Some(done) = self.pending.take() {
+            let choice = GuiBrowserChoice::DeleteItems {
+                sketches: done.sketches,
+                features: done.features,
+            };
+            actions.push(GuiShellAction::BrowserChoice {
+                document: done.document,
+                choice,
+            });
+        }
+        self.popup_opened = false;
+        ui.close_current_popup();
+    }
+}
+
+fn draw_delete_warning_text(ui: &imgui::Ui, pending: &PendingSketchDelete) {
+    crate::declarative::accessible_values::record_modal(ui, DELETE_SKETCH_TITLE);
+    let sketches = pending.sketch_names.join(", ");
+    let features = pending.dependent_feature_names.join(", ");
+    ui.colored_text(WARNING_COLOR, "!");
+    ui.same_line();
+    ui.plain_text(format!(
+        "Deleting {sketches} will affect dependent feature(s): {features}."
+    ));
+    ui.spacing();
+    ui.plain_text("Delete the sketch and its dependent feature(s)?");
+    ui.separator();
 }
 
 pub(crate) fn key(
@@ -139,12 +153,7 @@ pub(crate) fn append_keyboard_delete(
     view: &mut BrowserView,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    if !ui.is_key_pressed_no_repeat(imgui::Key::Delete)
-        || ui.io().want_text_input
-        || ui.is_any_item_active()
-        // The key deletes a row of a tolerance table there, and not the selected dimension.
-        || state.dimension_properties.is_some()
-    {
+    if !delete_key_ready(ui, state) {
         return;
     }
     let sketch_action = GuiShellAction::DeleteSketchSelection;
@@ -154,33 +163,51 @@ pub(crate) fn append_keyboard_delete(
         }
         return;
     }
-    if home_active
+    if !browser_delete_blocked(ui, state, home_active) {
+        delete_selected_browser_items(state, view, actions);
+    }
+}
+
+fn delete_key_ready(ui: &imgui::Ui, state: &GuiCommandState) -> bool {
+    ui.is_key_pressed_no_repeat(imgui::Key::Delete)
+        && !ui.io().want_text_input
+        && !ui.is_any_item_active()
+        // The key deletes a row of a tolerance table there, and not the selected dimension.
+        && state.dimension_properties.is_none()
+}
+
+fn browser_delete_blocked(ui: &imgui::Ui, state: &GuiCommandState, home_active: bool) -> bool {
+    home_active
         || state.authoring == GuiAuthoringContext::Sketch
         || state.active_spatial_sketch.is_some()
         || crate::widget_abi::any_popup_open(ui)
-    {
-        return;
-    }
-    let (Some(document), Some(browser)) = (state.document, state.browser.as_ref()) else {
-        return;
-    };
-    let sketches = browser.selected_sketches.clone();
+}
+
+fn selected_delete_targets(browser: &GuiModelBrowser) -> (Vec<DocumentSketchId>, Vec<FeatureId>) {
     let mut features = browser.selected_features.clone();
     if features.is_empty()
         && let Some(feature) = browser.selected_feature
     {
         features.push(feature);
     }
-    if sketches.is_empty() && features.is_empty() {
+    (browser.selected_sketches.clone(), features)
+}
+
+fn delete_selected_browser_items(
+    state: &GuiCommandState,
+    view: &mut BrowserView,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let (Some(document), Some(browser)) = (state.document, state.browser.as_ref()) else {
         return;
-    }
-    if request_consumed_confirmation(document, browser, &sketches, &features, view) {
-        return;
-    }
-    let action = GuiShellAction::BrowserChoice {
-        document,
-        choice: GuiBrowserChoice::DeleteItems { sketches, features },
     };
+    let (sketches, features) = selected_delete_targets(browser);
+    let empty = sketches.is_empty() && features.is_empty();
+    if empty || request_consumed_confirmation(document, browser, &sketches, &features, view) {
+        return;
+    }
+    let choice = GuiBrowserChoice::DeleteItems { sketches, features };
+    let action = GuiShellAction::BrowserChoice { document, choice };
     if action.dispatchable(state) && !actions.contains(&action) {
         actions.push(action);
     }
@@ -193,42 +220,50 @@ pub(crate) fn sketch_delete_menu(
     view: &mut BrowserView,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let document = state.document.unwrap_or(0);
-    let delete = GuiShellAction::BrowserChoice {
-        document,
-        choice: GuiBrowserChoice::DeleteItems {
-            sketches: vec![row.id],
-            features: Vec::new(),
-        },
+    let doc = state.document.unwrap_or(0);
+    let choice = GuiBrowserChoice::DeleteItems {
+        sketches: vec![row.id],
+        features: Vec::new(),
     };
-    let enabled = delete.dispatchable(state)
+    let delete = GuiShellAction::BrowserChoice {
+        document: doc,
+        choice,
+    };
+    let ready = delete.dispatchable(state)
         && state.authoring != GuiAuthoringContext::Sketch
         && state.active_spatial_sketch.is_none();
-    let chosen = ui.menu_row_config("Delete").enabled(enabled).build();
+    let chosen = ui.menu_row_config("Delete").enabled(ready).build();
     #[cfg(test)]
     {
         view.test_delete_bounds = Some([ui.item_rect_min(), ui.item_rect_max()]);
     }
-    if !chosen {
-        return;
+    if chosen {
+        dispatch_sketch_delete(doc, state, row, delete, view, actions);
     }
-    if let Some(consumer_id) = row.consumed_by {
-        let feature_name = state
-            .browser
-            .as_ref()
-            .and_then(|browser| browser.features.iter().find(|f| f.id == consumer_id))
-            .map(|feature| feature.name.clone())
-            .unwrap_or_else(|| "dependent feature".into());
-        view.sketch_delete.request(
-            document,
-            vec![row.id],
-            vec![consumer_id],
-            vec![row.name.clone()],
-            vec![feature_name],
-        );
-    } else {
-        actions.push(delete);
-    }
+}
+
+fn dispatch_sketch_delete(
+    document: u64,
+    state: &GuiCommandState,
+    row: &GuiBrowserSketch,
+    delete: GuiShellAction,
+    view: &mut BrowserView,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let Some(consumer) = row.consumed_by else {
+        return actions.push(delete);
+    };
+    let name = state.browser.as_ref().map_or_else(
+        || "dependent feature".into(),
+        |b| feature_display_name(b, consumer),
+    );
+    view.sketch_delete.request(
+        document,
+        vec![row.id],
+        vec![consumer],
+        vec![row.name.clone()],
+        vec![name],
+    );
 }
 
 fn request_consumed_confirmation(
@@ -238,37 +273,41 @@ fn request_consumed_confirmation(
     features: &[FeatureId],
     view: &mut BrowserView,
 ) -> bool {
-    let mut all_features = features.to_vec();
-    let mut sketch_names = Vec::new();
-    let mut dependent_names = Vec::new();
-    for &sketch_id in sketches {
-        let Some(sketch) = browser.sketches.iter().find(|s| s.id == sketch_id) else {
-            continue;
-        };
-        let Some(consumer_id) = sketch.consumed_by else {
-            continue;
-        };
-        if !all_features.contains(&consumer_id) {
-            all_features.push(consumer_id);
-            sketch_names.push(sketch.name.clone());
-            let name = browser
-                .features
-                .iter()
-                .find(|f| f.id == consumer_id)
-                .map(|f| f.name.clone())
-                .unwrap_or_else(|| "dependent feature".into());
-            dependent_names.push(name);
-        }
-    }
-    if dependent_names.is_empty() {
+    let (all, names, deps) = collect_consumed_dependents(browser, sketches, features);
+    if deps.is_empty() {
         return false;
     }
-    view.sketch_delete.request(
-        document,
-        sketches.to_vec(),
-        all_features,
-        sketch_names,
-        dependent_names,
-    );
+    view.sketch_delete
+        .request(document, sketches.to_vec(), all, names, deps);
     true
+}
+
+fn collect_consumed_dependents(
+    browser: &GuiModelBrowser,
+    sketches: &[DocumentSketchId],
+    features: &[FeatureId],
+) -> (Vec<FeatureId>, Vec<String>, Vec<String>) {
+    let (mut all, mut names, mut deps) = (features.to_vec(), Vec::new(), Vec::new());
+    for sketch in sketches
+        .iter()
+        .filter_map(|id| browser.sketches.iter().find(|s| s.id == *id))
+    {
+        if let Some(id) = sketch.consumed_by
+            && !all.contains(&id)
+        {
+            all.push(id);
+            names.push(sketch.name.clone());
+            deps.push(feature_display_name(browser, id));
+        }
+    }
+    (all, names, deps)
+}
+
+fn feature_display_name(browser: &GuiModelBrowser, id: FeatureId) -> String {
+    browser
+        .features
+        .iter()
+        .find(|f| f.id == id)
+        .map(|f| f.name.clone())
+        .unwrap_or_else(|| "dependent feature".into())
 }

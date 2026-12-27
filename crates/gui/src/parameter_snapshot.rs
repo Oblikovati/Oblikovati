@@ -100,6 +100,13 @@ impl GuiParameterSnapshot {
         if self.document == 0 {
             return Err("GUI parameter document 0: expected an active document identity".into());
         }
+        let identities = self.validate_rows()?;
+        validate_linked_tables(&self.linked_tables)
+            .and_then(|()| validate_link_sources(&self.link_sources, self.document))
+            .and_then(|()| validate_groups(&self.groups, &identities))
+    }
+
+    fn validate_rows(&self) -> Result<BTreeSet<u64>, String> {
         let mut identities = BTreeSet::new();
         for row in &self.rows {
             if !identities.insert(row.parameter) {
@@ -110,9 +117,7 @@ impl GuiParameterSnapshot {
             }
             validate_parameter_row(row)?;
         }
-        validate_linked_tables(&self.linked_tables)
-            .and_then(|()| validate_link_sources(&self.link_sources, self.document))
-            .and_then(|()| validate_groups(&self.groups, &identities))
+        Ok(identities)
     }
 }
 fn validate_groups(groups: &[GuiParameterGroup], parameters: &BTreeSet<u64>) -> Result<(), String> {
@@ -128,19 +133,18 @@ fn validate_group_header<'a>(
     group: &'a GuiParameterGroup,
     keys: &mut BTreeSet<&'a String>,
 ) -> Result<(), String> {
-    if group.key.is_empty() || group.key.contains('\0') || !keys.insert(&group.key) {
+    let key = &group.key;
+    if key.is_empty() || key.contains('\0') || !keys.insert(key) {
         return Err(format!(
-            "GUI parameter group {:?}: expected a unique nonempty NUL-free key",
-            group.key
+            "GUI parameter group {key:?}: expected a unique nonempty NUL-free key"
         ));
     }
-    let bad_text = group.display_name.is_empty()
+    let bad = group.display_name.is_empty()
         || group.display_name.contains('\0')
         || group.client_id.contains('\0');
-    if bad_text {
+    if bad {
         return Err(format!(
-            "GUI parameter group {:?}: expected a nonempty NUL-free display name and NUL-free client ID",
-            group.key
+            "GUI parameter group {key:?}: expected a nonempty NUL-free display name and NUL-free client ID"
         ));
     }
     Ok(())
@@ -176,10 +180,10 @@ fn validate_link_source_header(
     target: u64,
     docs: &mut BTreeSet<u64>,
 ) -> Result<(), String> {
-    if src.document == 0 || src.document == target || !docs.insert(src.document) {
+    let doc = src.document;
+    if doc == 0 || doc == target || !docs.insert(doc) {
         return Err(format!(
-            "GUI link source document {}: expected a unique non-target identity",
-            src.document
+            "GUI link source document {doc}: expected a unique non-target identity"
         ));
     }
     let bad = src.source_document.is_empty()
@@ -187,8 +191,7 @@ fn validate_link_source_header(
         || src.display_name.contains('\0');
     if bad {
         return Err(format!(
-            "GUI link source document {}: expected nonempty NUL-free names",
-            src.document
+            "GUI link source document {doc}: expected nonempty NUL-free names"
         ));
     }
     Ok(())
@@ -234,12 +237,15 @@ fn validate_row_strings(row: &GuiParameterRow) -> Result<(), String> {
         .flatten()
         .map(|n| ("dependent parameter", n.as_str()));
     for (field, text) in display_fields(row).into_iter().chain(consumers).chain(deps) {
-        if let Some(offset) = text.as_bytes().iter().position(|byte| *byte == 0) {
-            return Err(format!(
-                "GUI parameter {}, field {field}, NUL at byte {offset}: expected display-safe text",
-                row.parameter
-            ));
-        }
+        validate_display_text(row.parameter, field, text)?;
+    }
+    Ok(())
+}
+fn validate_display_text(parameter: u64, field: &str, text: &str) -> Result<(), String> {
+    if let Some(offset) = text.as_bytes().iter().position(|byte| *byte == 0) {
+        return Err(format!(
+            "GUI parameter {parameter}, field {field}, NUL at byte {offset}: expected display-safe text"
+        ));
     }
     Ok(())
 }

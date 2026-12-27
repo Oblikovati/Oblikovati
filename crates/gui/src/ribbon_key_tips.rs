@@ -88,18 +88,26 @@ impl RibbonKeyTips {
         self.consumed = false;
         let mut action = None;
         for event in events {
-            let Some(key) = self.input_key(event, text_focused) else {
-                continue;
-            };
-            self.expected_text = None;
-            if let Some(selected) = self.key(key, tabs, grouped) {
+            if let Some(selected) = self.process_event(event, tabs, text_focused, grouped) {
                 action = Some(selected);
-            }
-            if self.consumed {
-                self.expected_text = key_character(key);
             }
         }
         action
+    }
+    fn process_event(
+        &mut self,
+        event: &GuiInputEvent,
+        tabs: &[RibbonTab],
+        text_focused: bool,
+        grouped: bool,
+    ) -> Option<KeyTipAction> {
+        let key = self.input_key(event, text_focused)?;
+        self.expected_text = None;
+        let selected = self.key(key, tabs, grouped);
+        if self.consumed {
+            self.expected_text = key_character(key);
+        }
+        selected
     }
     fn input_key(&mut self, event: &GuiInputEvent, text_focused: bool) -> Option<GuiKey> {
         match event {
@@ -108,47 +116,34 @@ impl RibbonKeyTips {
                 None
             }
             GuiInputEvent::PointerButton { pressed: true, .. } => {
-                if std::mem::take(&mut self.defer_pointer) {
-                    return None;
+                if !std::mem::take(&mut self.defer_pointer) {
+                    self.dismiss();
                 }
-                self.dismiss();
                 None
             }
             GuiInputEvent::Text(text) => {
-                let expected = self.expected_text.take();
-                if expected
-                    .is_some_and(|character| text.eq_ignore_ascii_case(&character.to_string()))
-                {
-                    self.consumed = true;
-                }
+                self.consume_expected_text(text);
                 None
             }
             GuiInputEvent::Key { key, pressed: true } if !text_focused => Some(*key),
             _ => None,
         }
     }
+    fn consume_expected_text(&mut self, text: &str) {
+        let expected = self.expected_text.take();
+        if expected.is_some_and(|ch| text.eq_ignore_ascii_case(&ch.to_string())) {
+            self.consumed = true;
+        }
+    }
     fn key(&mut self, key: GuiKey, tabs: &[RibbonTab], grouped: bool) -> Option<KeyTipAction> {
         if matches!(key, GuiKey::LeftAlt | GuiKey::RightAlt) {
-            self.consumed = true;
-            if self.active() {
-                self.dismiss();
-            } else {
-                self.level = Level::Tabs;
-            }
-            return None;
+            return self.toggle_alt();
         }
         if !self.active() {
             return None;
         }
         if key == GuiKey::Escape {
-            self.consumed = true;
-            if self.commands() && !self.prefix.is_empty() {
-                self.level = Level::Tabs;
-                self.prefix.clear();
-            } else if self.tabs() && !self.tools_face_mode {
-                self.dismiss();
-            }
-            return None;
+            return self.handle_escape();
         }
         let character = key_character(key)?;
         self.consumed = true;
@@ -157,20 +152,31 @@ impl RibbonKeyTips {
         }
         self.command_key(character, grouped)
     }
+    fn toggle_alt(&mut self) -> Option<KeyTipAction> {
+        self.consumed = true;
+        if self.active() {
+            self.dismiss();
+        } else {
+            self.level = Level::Tabs;
+        }
+        None
+    }
+    fn handle_escape(&mut self) -> Option<KeyTipAction> {
+        self.consumed = true;
+        if self.commands() && !self.prefix.is_empty() {
+            self.level = Level::Tabs;
+            self.prefix.clear();
+        } else if self.tabs() && !self.tools_face_mode {
+            self.dismiss();
+        }
+        None
+    }
     fn tab_key(&mut self, character: char, tabs: &[RibbonTab]) -> Option<KeyTipAction> {
         if self.tools_face_mode && (self.prefix == "O" || character == 'O') {
             return self.tools_option_key(character);
         }
         if self.prefix == "X" {
-            let action = match character {
-                '2' => Some(KeyTipAction::CycleDisplay),
-                '3' => Some(KeyTipAction::OpenDisplayMenu),
-                _ => None,
-            };
-            if action.is_some() {
-                self.dismiss();
-            }
-            return action;
+            return self.display_prefix_key(character);
         }
         if character == 'F' && self.prefix.is_empty() {
             self.dismiss();
@@ -180,7 +186,21 @@ impl RibbonKeyTips {
             self.prefix.push(character);
             return None;
         }
-        if let Some(number) = character.to_digit(10).filter(|number| *number > 0) {
+        self.select_quick_or_tab(character, tabs)
+    }
+    fn display_prefix_key(&mut self, character: char) -> Option<KeyTipAction> {
+        let action = match character {
+            '2' => Some(KeyTipAction::CycleDisplay),
+            '3' => Some(KeyTipAction::OpenDisplayMenu),
+            _ => None,
+        };
+        if action.is_some() {
+            self.dismiss();
+        }
+        action
+    }
+    fn select_quick_or_tab(&mut self, character: char, tabs: &[RibbonTab]) -> Option<KeyTipAction> {
+        if let Some(number) = character.to_digit(10).filter(|n| *n > 0) {
             self.dismiss();
             return Some(KeyTipAction::QuickAccess(number as usize - 1));
         }
@@ -209,30 +229,21 @@ impl RibbonKeyTips {
         action
     }
     fn command_key(&mut self, character: char, grouped: bool) -> Option<KeyTipAction> {
+        use crate::ribbon_panels::RibbonPanel;
         if !grouped && self.sketch_commands() && character == 'D' && self.prefix.is_empty() {
-            return Some(KeyTipAction::OpenAdditional(
-                crate::ribbon_panels::RibbonPanel::Create,
-            ));
+            return Some(KeyTipAction::OpenAdditional(RibbonPanel::Create));
         }
         if self.command_tab != Some(RibbonTab::Model) {
             return None;
         }
-        if grouped && self.prefix.is_empty() {
-            let panel = match character {
-                'Y' => Some(crate::ribbon_panels::RibbonPanel::PartModify),
-                'K' => Some(crate::ribbon_panels::RibbonPanel::Sketch),
-                'C' => Some(crate::ribbon_panels::RibbonPanel::PartCreate),
-                _ => None,
-            };
-            if let Some(panel) = panel {
-                return Some(KeyTipAction::OpenGroup(panel));
-            }
+        if self.prefix.is_empty()
+            && let Some(action) = model_panel_action(character, grouped)
+        {
+            return Some(action);
         }
-        if !grouped && self.prefix.is_empty() && character == 'Y' {
-            return Some(KeyTipAction::OpenAdditional(
-                crate::ribbon_panels::RibbonPanel::PartModify,
-            ));
-        }
+        self.model_command_tip(character)
+    }
+    fn model_command_tip(&mut self, character: char) -> Option<KeyTipAction> {
         let candidate = format!("{}{character}", self.prefix);
         let action = match candidate.as_str() {
             "SK" => Some(KeyTipAction::StartSketch),
@@ -247,12 +258,24 @@ impl RibbonKeyTips {
         }
         if ["HO", "SK", "EX", "OD"]
             .iter()
-            .any(|tip| tip.starts_with(&candidate))
+            .any(|t| t.starts_with(&candidate))
         {
             self.prefix = candidate;
         }
         None
     }
+}
+fn model_panel_action(character: char, grouped: bool) -> Option<KeyTipAction> {
+    use crate::ribbon_panels::RibbonPanel;
+    if grouped {
+        return match character {
+            'Y' => Some(KeyTipAction::OpenGroup(RibbonPanel::PartModify)),
+            'K' => Some(KeyTipAction::OpenGroup(RibbonPanel::Sketch)),
+            'C' => Some(KeyTipAction::OpenGroup(RibbonPanel::PartCreate)),
+            _ => None,
+        };
+    }
+    (character == 'Y').then_some(KeyTipAction::OpenAdditional(RibbonPanel::PartModify))
 }
 pub(crate) fn tab_tip(tab: RibbonTab) -> char {
     match tab {
@@ -273,47 +296,46 @@ pub(crate) fn tab_tip(tab: RibbonTab) -> char {
         RibbonTab::View => 'V',
     }
 }
+const KEY_LETTERS: [(GuiKey, char); 36] = [
+    (GuiKey::A, 'A'),
+    (GuiKey::B, 'B'),
+    (GuiKey::C, 'C'),
+    (GuiKey::D, 'D'),
+    (GuiKey::E, 'E'),
+    (GuiKey::F, 'F'),
+    (GuiKey::G, 'G'),
+    (GuiKey::H, 'H'),
+    (GuiKey::I, 'I'),
+    (GuiKey::J, 'J'),
+    (GuiKey::K, 'K'),
+    (GuiKey::L, 'L'),
+    (GuiKey::M, 'M'),
+    (GuiKey::N, 'N'),
+    (GuiKey::O, 'O'),
+    (GuiKey::P, 'P'),
+    (GuiKey::Q, 'Q'),
+    (GuiKey::R, 'R'),
+    (GuiKey::S, 'S'),
+    (GuiKey::T, 'T'),
+    (GuiKey::U, 'U'),
+    (GuiKey::V, 'V'),
+    (GuiKey::W, 'W'),
+    (GuiKey::X, 'X'),
+    (GuiKey::Y, 'Y'),
+    (GuiKey::Z, 'Z'),
+    (GuiKey::Alpha0, '0'),
+    (GuiKey::Alpha1, '1'),
+    (GuiKey::Alpha2, '2'),
+    (GuiKey::Alpha3, '3'),
+    (GuiKey::Alpha4, '4'),
+    (GuiKey::Alpha5, '5'),
+    (GuiKey::Alpha6, '6'),
+    (GuiKey::Alpha7, '7'),
+    (GuiKey::Alpha8, '8'),
+    (GuiKey::Alpha9, '9'),
+];
 fn key_character(key: GuiKey) -> Option<char> {
-    use GuiKey::*;
-    const LETTERS: [(GuiKey, char); 36] = [
-        (A, 'A'),
-        (B, 'B'),
-        (C, 'C'),
-        (D, 'D'),
-        (E, 'E'),
-        (F, 'F'),
-        (G, 'G'),
-        (H, 'H'),
-        (I, 'I'),
-        (J, 'J'),
-        (K, 'K'),
-        (L, 'L'),
-        (M, 'M'),
-        (N, 'N'),
-        (O, 'O'),
-        (P, 'P'),
-        (Q, 'Q'),
-        (R, 'R'),
-        (S, 'S'),
-        (T, 'T'),
-        (U, 'U'),
-        (V, 'V'),
-        (W, 'W'),
-        (X, 'X'),
-        (Y, 'Y'),
-        (Z, 'Z'),
-        (Alpha0, '0'),
-        (Alpha1, '1'),
-        (Alpha2, '2'),
-        (Alpha3, '3'),
-        (Alpha4, '4'),
-        (Alpha5, '5'),
-        (Alpha6, '6'),
-        (Alpha7, '7'),
-        (Alpha8, '8'),
-        (Alpha9, '9'),
-    ];
-    LETTERS
+    KEY_LETTERS
         .iter()
         .find_map(|(known, value)| (*known == key).then_some(*value))
 }

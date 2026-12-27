@@ -17,8 +17,25 @@ pub(crate) fn draw_side_groups(
     panel_x: (f32, bool),
     actions: &mut Vec<GuiShellAction>,
 ) {
-    layout.pending_layout = false;
     let shown = display.temporary;
+    prepare_side_layout(layout, state, display, owners.home_active);
+    let mut context = side_draw_context(ui, state, owners, display, actions);
+    let panels = panels_for_placement(tab, state, context.owners.customization, display.placement);
+    for panel in panels {
+        if !display.hidden_panels.contains(&(tab, panel)) {
+            draw_side_group(&mut context, tab, layout, display, panel_x, panel);
+        }
+    }
+    finish_side_groups(&mut context, tab, layout, display, shown);
+}
+
+fn prepare_side_layout(
+    layout: &mut RibbonPanelLayout,
+    state: &GuiCommandState,
+    display: &mut RibbonDisplayState,
+    home_active: bool,
+) {
+    layout.pending_layout = false;
     layout.use_appearance(display.appearance);
     layout.additional.use_document(state.document);
     layout.additional.use_authoring(state.authoring);
@@ -26,10 +43,19 @@ pub(crate) fn draw_side_groups(
     layout
         .additional
         .use_title_visibility(display.show_panel_titles);
-    if display.take_docking_selection() || owners.home_active {
+    if display.take_docking_selection() || home_active {
         layout.additional.clear();
     }
-    let mut context = PanelDrawContext {
+}
+
+fn side_draw_context<'a>(
+    ui: &'a Ui,
+    state: &'a GuiCommandState,
+    owners: RibbonPanelOwners<'a>,
+    display: &RibbonDisplayState,
+    actions: &'a mut Vec<GuiShellAction>,
+) -> PanelDrawContext<'a> {
+    PanelDrawContext {
         ui,
         state,
         hidden: display.hidden_panels.clone(),
@@ -40,22 +66,26 @@ pub(crate) fn draw_side_groups(
         ribbon_bottom: ui.window_pos()[1] + ui.window_size()[1],
         owners,
         actions,
-    };
-    let panels = panels_for_placement(tab, state, context.owners.customization, display.placement);
-    for panel in panels {
-        if !display.hidden_panels.contains(&(tab, panel)) {
-            draw_side_group(&mut context, tab, layout, display, panel_x, panel);
-        }
     }
+}
+
+fn finish_side_groups(
+    context: &mut PanelDrawContext<'_>,
+    tab: RibbonTab,
+    layout: &mut RibbonPanelLayout,
+    display: &mut RibbonDisplayState,
+    shown: Option<TemporaryPanel>,
+) {
     let temporary_open = display.temporary.is_some();
-    temporary_panel(&mut context, tab, layout, display);
+    temporary_panel(context, tab, layout, display);
     if !temporary_open && layout.additional.has_open() {
         context.ribbon_bottom = layout.additional.last_ribbon_bottom();
-        additional::draw(&mut context, tab, layout, display);
+        additional::draw(context, tab, layout, display);
     }
     // The button of the open panel is lit only in the next frame.
     layout.pending_layout |= display.temporary != shown;
 }
+
 fn draw_side_group(
     context: &mut PanelDrawContext<'_>,
     tab: RibbonTab,
@@ -65,26 +95,33 @@ fn draw_side_group(
     panel: RibbonPanel,
 ) {
     let ui = context.ui;
-    let floating = display.placement == RibbonPlacement::Floating;
     if panel == RibbonPanel::Exit {
         // Sketch editing needs a direct way out in the vertical ribbon too (#3856).
         draw_expanded(context, tab, panel, ui.cursor_pos(), layout, None);
         return;
     }
-    let pressed = if floating && panel == RibbonPanel::Sketch && tab == RibbonTab::Model {
+    let inline = display.placement == RibbonPlacement::Floating
+        && panel == RibbonPanel::Sketch
+        && tab == RibbonTab::Model;
+    if inline {
         context.content(panel, ui.cursor_pos());
-        false
-    } else {
-        side_group_pressed(context, display, panel)
-    };
-    if pressed || display.take_keyboard_group(panel) {
-        display.open_temporary(TemporaryPanel::Group(panel));
-        display.side_anchor = Some(SideAnchor {
-            x: panel_x.0,
-            y: ui.item_rect_min()[1],
-            ends_at_x: panel_x.1,
-        });
+    } else if side_group_pressed(context, display, panel) || display.take_keyboard_group(panel) {
+        open_side_group(ui, display, panel, panel_x);
     }
+}
+
+fn open_side_group(
+    ui: &Ui,
+    display: &mut RibbonDisplayState,
+    panel: RibbonPanel,
+    (x, ends_at_x): (f32, bool),
+) {
+    display.open_temporary(TemporaryPanel::Group(panel));
+    display.side_anchor = Some(SideAnchor {
+        x,
+        y: ui.item_rect_min()[1],
+        ends_at_x,
+    });
 }
 
 fn side_group_pressed(
@@ -98,17 +135,19 @@ fn side_group_pressed(
     let _lit = open.then(|| ui.push_style_color(imgui::StyleColor::Button, lit));
     let _hovered = open.then(|| ui.push_style_color(imgui::StyleColor::ButtonHovered, lit));
     let _disabled = ui.begin_disabled(group_is_unavailable(panel));
-    let size = if display.placement == RibbonPlacement::Floating {
+    let clicked = crate::widget_abi::button(ui, panel.label(), side_group_size(ui, display));
+    let role = crate::GuiAccessibleRole::Button;
+    crate::accessibility::record_last_item_checked(ui, role, &panel_name(panel), true, Some(open));
+    group_key_tip(ui, panel, &context.owners);
+    clicked
+}
+
+fn side_group_size(ui: &Ui, display: &RibbonDisplayState) -> [f32; 2] {
+    if display.placement == RibbonPlacement::Floating {
         [ui.content_region_avail()[0].max(112.), 42.]
     } else {
         [112., 48.]
-    };
-    let clicked = crate::widget_abi::button(ui, panel.label(), size);
-    let role = crate::GuiAccessibleRole::Button;
-    let name = panel_name(panel);
-    crate::accessibility::record_last_item_checked(ui, role, &name, true, Some(open));
-    group_key_tip(ui, panel, &context.owners);
-    clicked
+    }
 }
 
 fn group_is_unavailable(panel: RibbonPanel) -> bool {

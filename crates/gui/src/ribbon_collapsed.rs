@@ -30,20 +30,36 @@ pub(super) fn row_widths(
     natural: f32,
 ) -> (Vec<f32>, usize) {
     let factor = context.owners.icons.layout_factor();
-    let normal = |panel| normal_group_width(context, tab, panel, natural);
     let room = compact_room(tab, panels, layout, available, factor);
     let (minimum, count) = compact_row_minimum(context, panels, factor);
     // Keep the scrollable ribbon when the groups would have too little room for captions.
     let caption_floor = count * (minimum + context.ui.calc_text_size("M...")[0]);
-    if widths_without_exit(panels, normal).sum::<f32>() <= room || room < caption_floor {
-        let normal_widths: Vec<f32> = panels.iter().copied().map(normal).collect();
-        let expanded = layout.expanded_count(tab, panels, natural, &normal_widths, available);
-        return (normal_widths, expanded);
+    let normal_sum =
+        widths_without_exit(panels, |p| normal_group_width(context, tab, p, natural)).sum::<f32>();
+    if normal_sum <= room || room < caption_floor {
+        return normal_row_widths(context, tab, panels, layout, available, natural);
     }
     (
         compressed_group_widths(context, panels, room, minimum, count),
         0,
     )
+}
+
+fn normal_row_widths(
+    context: &PanelDrawContext<'_>,
+    tab: RibbonTab,
+    panels: &[RibbonPanel],
+    layout: &RibbonPanelLayout,
+    available: f32,
+    natural: f32,
+) -> (Vec<f32>, usize) {
+    let widths: Vec<f32> = panels
+        .iter()
+        .copied()
+        .map(|p| normal_group_width(context, tab, p, natural))
+        .collect();
+    let expanded = layout.expanded_count(tab, panels, natural, &widths, available);
+    (widths, expanded)
 }
 
 fn normal_group_width(
@@ -160,154 +176,179 @@ pub(super) fn collapsed_button(
     let ui = context.ui;
     let lit = ui.style_color(imgui::StyleColor::ButtonActive);
     let _lit = open.then(|| ui.push_style_color(imgui::StyleColor::Button, lit));
-    let icons = context.owners.icons;
-    let cap = if tab == RibbonTab::Sketch { 52. } else { 58. };
-    let height = (icons.appearance.command_height() - 2.).clamp(18., cap);
-    let stacked = height >= 42.;
-    let size = [width, icons.cell([0., height])[1]];
-    let glyph = compact_group_icon(panel);
-    let room = if stacked { 16. } else { 34. };
-    let caption = crate::application::home_recent_documents::recent_rows::fit_recent_cell(
-        panel.label(),
-        width - room,
-        |text| ui.calc_text_size(text)[0],
-    );
-    let clicked = crate::widget_abi::icon_button(
-        ui,
-        &format!("{caption}#{identity}"),
-        crate::widget_abi::IconButtonPresentation {
-            texture: icons.key(glyph, crate::icons::IconSize::Large),
-            size,
-            icon: icons.cell([if stacked { 24. } else { 14. }; 2]),
-            large: stacked,
-            show_caption: true,
-        },
-    );
+    let (caption, stacked, pres) = collapsed_presentation(context, tab, panel, width);
+    let clicked = crate::widget_abi::icon_button(ui, &format!("{caption}#{identity}"), pres);
     let role = crate::GuiAccessibleRole::Button;
     crate::accessibility::record_last_item_checked(ui, role, &panel_name(panel), true, Some(open));
     draw_disclosure(ui, &caption, stacked);
     clicked
 }
 
+fn collapsed_presentation(
+    context: &PanelDrawContext<'_>,
+    tab: RibbonTab,
+    panel: RibbonPanel,
+    width: f32,
+) -> (String, bool, crate::widget_abi::IconButtonPresentation) {
+    let (ui, icons) = (context.ui, context.owners.icons);
+    let cap = if tab == RibbonTab::Sketch { 52. } else { 58. };
+    let height = (icons.appearance.command_height() - 2.).clamp(18., cap);
+    let stacked = height >= 42.;
+    let caption = fit_collapsed_caption(ui, panel, width, stacked);
+    let pres = crate::widget_abi::IconButtonPresentation {
+        texture: icons.key(compact_group_icon(panel), crate::icons::IconSize::Large),
+        size: [width, icons.cell([0., height])[1]],
+        icon: icons.cell([if stacked { 24. } else { 14. }; 2]),
+        large: stacked,
+        show_caption: true,
+    };
+    (caption, stacked, pres)
+}
+
+fn fit_collapsed_caption(ui: &Ui, panel: RibbonPanel, width: f32, stacked: bool) -> String {
+    let room = if stacked { 16. } else { 34. };
+    crate::application::home_recent_documents::recent_rows::fit_recent_cell(
+        panel.label(),
+        width - room,
+        |text| ui.calc_text_size(text)[0],
+    )
+    .into_owned()
+}
+
 fn draw_disclosure(ui: &Ui, label: &str, stacked: bool) {
-    let [left, top] = ui.item_rect_min();
-    let [right, bottom] = ui.item_rect_max();
-    let [label_width, label_height] = ui.calc_text_size(label);
-    let x = if stacked {
-        ((left + right + label_width) * 0.5 + 5.).min(right - 4.)
-    } else {
-        right - 5.
-    };
-    let y = if stacked {
-        bottom - label_height * 0.5 - 4.
-    } else {
-        (top + bottom) * 0.5 - 2.
-    };
+    let [x, y] = disclosure_origin(ui, label, stacked);
+    let color = ui.style_color(imgui::StyleColor::Text);
     ui.get_window_draw_list()
-        .add_triangle(
-            [x - 3., y],
-            [x + 3., y],
-            [x, y + 4.],
-            ui.style_color(imgui::StyleColor::Text),
-        )
+        .add_triangle([x - 3., y], [x + 3., y], [x, y + 4.], color)
         .filled(true)
         .build();
 }
-fn compact_group_icon(panel: RibbonPanel) -> crate::icons::IconGlyph {
-    use crate::icons::IconGlyph;
-    match panel {
-        RibbonPanel::Launch => IconGlyph::NewPart,
-        RibbonPanel::Create
-        | RibbonPanel::Sketch
-        | RibbonPanel::DrawingSketch
-        | RibbonPanel::Sketch3DDraw => IconGlyph::CreateSketch,
-        RibbonPanel::Exit
-        | RibbonPanel::FreeformExit
-        | RibbonPanel::RepairExit
-        | RibbonPanel::AnalysisExit
-        | RibbonPanel::InPlaceReturn
-        | RibbonPanel::Sketch3DExit => IconGlyph::FinishSketch,
-        RibbonPanel::RepairTools | RibbonPanel::RepairModify => IconGlyph::RepairBodies,
-        RibbonPanel::Constrain | RibbonPanel::Sketch3DConstrain => IconGlyph::Coincident,
-        RibbonPanel::Layout => IconGlyph::CreateBlock,
-        RibbonPanel::Modify | RibbonPanel::Sketch3DModify | RibbonPanel::PresentationModel => {
-            IconGlyph::Move
-        }
-        RibbonPanel::SketchPattern | RibbonPanel::PartPattern | RibbonPanel::Sketch3DPattern => {
-            IconGlyph::RectangularPattern
-        }
-        RibbonPanel::Insert => IconGlyph::InsertImage,
-        RibbonPanel::Sketch3DInsert => IconGlyph::Point,
-        RibbonPanel::ManageUpdate => IconGlyph::Update,
-        RibbonPanel::ManageDocument => IconGlyph::Preferences,
-        RibbonPanel::ManageStyles => IconGlyph::AppearanceBrowser,
-        RibbonPanel::ManageInsert | RibbonPanel::ManageContentCenter => IconGlyph::InsertModel,
-        RibbonPanel::ManagePointCloud => IconGlyph::Point,
-        RibbonPanel::ManageLayout => IconGlyph::NewAssembly,
-        RibbonPanel::ManageAuthor => IconGlyph::NewPart,
-        RibbonPanel::ManageRules => IconGlyph::Parameters,
-        RibbonPanel::Format | RibbonPanel::Sketch3DFormat => IconGlyph::Construction,
-        RibbonPanel::Parameters => IconGlyph::Parameters,
-        RibbonPanel::ToolOptions => IconGlyph::Preferences,
-        RibbonPanel::ToolAssets => IconGlyph::Materials,
-        RibbonPanel::ToolMeasure | RibbonPanel::PartExplore => IconGlyph::Measure,
-        RibbonPanel::ToolFind => IconGlyph::Find,
-        RibbonPanel::ToolClipboard => IconGlyph::Copy,
-        RibbonPanel::ToolTutorials => IconGlyph::TemplateDocument,
-        RibbonPanel::ToolTeamWeb => IconGlyph::TeamWeb,
-        RibbonPanel::Navigate => IconGlyph::Home,
-        RibbonPanel::Appearance => IconGlyph::AppearanceBrowser,
-        RibbonPanel::Visibility => IconGlyph::SketchVisibility,
-        RibbonPanel::InspectAnalysis => IconGlyph::SurfaceAnalysis,
-        RibbonPanel::Windows => IconGlyph::SwitchWindow,
-        RibbonPanel::Component => IconGlyph::PlaceComponent,
-        RibbonPanel::AssemblePosition => IconGlyph::Move,
-        RibbonPanel::AssembleRelationships => IconGlyph::ConstraintScope,
-        RibbonPanel::AssembleManage => IconGlyph::BillOfMaterials,
-        RibbonPanel::AssemblyPattern => IconGlyph::Mirror,
-        RibbonPanel::AssembleFeatures => IconGlyph::Extrude,
-        RibbonPanel::AssembleWorkFeatures => IconGlyph::WorkPlane,
-        RibbonPanel::AssembleAppearance => IconGlyph::Finish,
-        RibbonPanel::AssembleSimplification => IconGlyph::Simplify,
-        RibbonPanel::SheetMetalTools => IconGlyph::SheetFlange,
-        RibbonPanel::DrawingViews => IconGlyph::DrawingBase,
-        RibbonPanel::DrawingModify => IconGlyph::DrawingBreak,
-        RibbonPanel::DrawingSheets => IconGlyph::DrawingSheet,
-        RibbonPanel::AnnotateDimension
-        | RibbonPanel::PartToleranceAnalysis
-        | RibbonPanel::PartSimulation => IconGlyph::Dimension,
-        RibbonPanel::AnnotateText | RibbonPanel::PartNotes | RibbonPanel::PartGeneralAnnotation => {
-            IconGlyph::Annotation
-        }
-        RibbonPanel::AnnotateSymbols
-        | RibbonPanel::PartGeometricAnnotation
-        | RibbonPanel::PartSurface => IconGlyph::DrawingSurface,
-        RibbonPanel::AnnotateTable => IconGlyph::DrawingGeneralTable,
-        RibbonPanel::PartCreate => IconGlyph::Extrude,
-        RibbonPanel::PartPrimitives => IconGlyph::CreateBlock,
-        RibbonPanel::PartModify => IconGlyph::Fillet,
-        RibbonPanel::PartWorkFeatures => IconGlyph::WorkPlane,
-        RibbonPanel::PartSimplification => IconGlyph::Simplify,
-        RibbonPanel::PartShapeGenerator
-        | RibbonPanel::AnalysisManage
-        | RibbonPanel::AnalysisGeometry
-        | RibbonPanel::AnalysisConstraints
-        | RibbonPanel::AnalysisLoads
-        | RibbonPanel::AnalysisMesh
-        | RibbonPanel::AnalysisGenerate
-        | RibbonPanel::AnalysisResult => IconGlyph::ShapeGenerator,
-        RibbonPanel::PartFreeform | RibbonPanel::FreeformCreate => IconGlyph::FreeformBox,
-        RibbonPanel::AdvancedSurfacing(panel) => panel.collapsed_icon(),
-        RibbonPanel::FreeformEdit => IconGlyph::FreeformEditForm,
-        RibbonPanel::FreeformModify => IconGlyph::FreeformCreaseEdges,
-        RibbonPanel::FreeformTools => IconGlyph::FreeformToggleSmooth,
-        RibbonPanel::PartPlastic => IconGlyph::Shell,
-        RibbonPanel::PartHarness => IconGlyph::WorkAxis,
-        RibbonPanel::PartFactory => IconGlyph::NewAssembly,
-        RibbonPanel::PartConvert => IconGlyph::Import,
-        RibbonPanel::PartPrint => IconGlyph::Print,
-        RibbonPanel::UserCommands | RibbonPanel::PartAnnotationManage => IconGlyph::Customize,
+
+fn disclosure_origin(ui: &Ui, label: &str, stacked: bool) -> [f32; 2] {
+    let ([left, top], [right, bottom]) = (ui.item_rect_min(), ui.item_rect_max());
+    let [label_width, label_height] = ui.calc_text_size(label);
+    if stacked {
+        [
+            ((left + right + label_width) * 0.5 + 5.).min(right - 4.),
+            bottom - label_height * 0.5 - 4.,
+        ]
+    } else {
+        [right - 5., (top + bottom) * 0.5 - 2.]
     }
+}
+
+const COMPACT_GROUP_ICONS: &[(RibbonPanel, crate::icons::IconGlyph)] = {
+    use crate::icons::IconGlyph as G;
+    use RibbonPanel as P;
+    &[
+        (P::Launch, G::NewPart),
+        (P::Create, G::CreateSketch),
+        (P::Sketch, G::CreateSketch),
+        (P::DrawingSketch, G::CreateSketch),
+        (P::Sketch3DDraw, G::CreateSketch),
+        (P::Exit, G::FinishSketch),
+        (P::FreeformExit, G::FinishSketch),
+        (P::RepairExit, G::FinishSketch),
+        (P::AnalysisExit, G::FinishSketch),
+        (P::InPlaceReturn, G::FinishSketch),
+        (P::Sketch3DExit, G::FinishSketch),
+        (P::RepairTools, G::RepairBodies),
+        (P::RepairModify, G::RepairBodies),
+        (P::Constrain, G::Coincident),
+        (P::Sketch3DConstrain, G::Coincident),
+        (P::Layout, G::CreateBlock),
+        (P::Modify, G::Move),
+        (P::Sketch3DModify, G::Move),
+        (P::PresentationModel, G::Move),
+        (P::SketchPattern, G::RectangularPattern),
+        (P::PartPattern, G::RectangularPattern),
+        (P::Sketch3DPattern, G::RectangularPattern),
+        (P::Insert, G::InsertImage),
+        (P::Sketch3DInsert, G::Point),
+        (P::ManageUpdate, G::Update),
+        (P::ManageDocument, G::Preferences),
+        (P::ManageStyles, G::AppearanceBrowser),
+        (P::ManageInsert, G::InsertModel),
+        (P::ManageContentCenter, G::InsertModel),
+        (P::ManagePointCloud, G::Point),
+        (P::ManageLayout, G::NewAssembly),
+        (P::ManageAuthor, G::NewPart),
+        (P::ManageRules, G::Parameters),
+        (P::Format, G::Construction),
+        (P::Sketch3DFormat, G::Construction),
+        (P::Parameters, G::Parameters),
+        (P::ToolOptions, G::Preferences),
+        (P::ToolAssets, G::Materials),
+        (P::ToolMeasure, G::Measure),
+        (P::PartExplore, G::Measure),
+        (P::ToolFind, G::Find),
+        (P::ToolClipboard, G::Copy),
+        (P::ToolTutorials, G::TemplateDocument),
+        (P::ToolTeamWeb, G::TeamWeb),
+        (P::Navigate, G::Home),
+        (P::Appearance, G::AppearanceBrowser),
+        (P::Visibility, G::SketchVisibility),
+        (P::InspectAnalysis, G::SurfaceAnalysis),
+        (P::Windows, G::SwitchWindow),
+        (P::Component, G::PlaceComponent),
+        (P::AssemblePosition, G::Move),
+        (P::AssembleRelationships, G::ConstraintScope),
+        (P::AssembleManage, G::BillOfMaterials),
+        (P::AssemblyPattern, G::Mirror),
+        (P::AssembleFeatures, G::Extrude),
+        (P::AssembleWorkFeatures, G::WorkPlane),
+        (P::AssembleAppearance, G::Finish),
+        (P::AssembleSimplification, G::Simplify),
+        (P::SheetMetalTools, G::SheetFlange),
+        (P::DrawingViews, G::DrawingBase),
+        (P::DrawingModify, G::DrawingBreak),
+        (P::DrawingSheets, G::DrawingSheet),
+        (P::AnnotateDimension, G::Dimension),
+        (P::PartToleranceAnalysis, G::Dimension),
+        (P::PartSimulation, G::Dimension),
+        (P::AnnotateText, G::Annotation),
+        (P::PartNotes, G::Annotation),
+        (P::PartGeneralAnnotation, G::Annotation),
+        (P::AnnotateSymbols, G::DrawingSurface),
+        (P::PartGeometricAnnotation, G::DrawingSurface),
+        (P::PartSurface, G::DrawingSurface),
+        (P::AnnotateTable, G::DrawingGeneralTable),
+        (P::PartCreate, G::Extrude),
+        (P::PartPrimitives, G::CreateBlock),
+        (P::PartModify, G::Fillet),
+        (P::PartWorkFeatures, G::WorkPlane),
+        (P::PartSimplification, G::Simplify),
+        (P::PartShapeGenerator, G::ShapeGenerator),
+        (P::AnalysisManage, G::ShapeGenerator),
+        (P::AnalysisGeometry, G::ShapeGenerator),
+        (P::AnalysisConstraints, G::ShapeGenerator),
+        (P::AnalysisLoads, G::ShapeGenerator),
+        (P::AnalysisMesh, G::ShapeGenerator),
+        (P::AnalysisGenerate, G::ShapeGenerator),
+        (P::AnalysisResult, G::ShapeGenerator),
+        (P::PartFreeform, G::FreeformBox),
+        (P::FreeformCreate, G::FreeformBox),
+        (P::FreeformEdit, G::FreeformEditForm),
+        (P::FreeformModify, G::FreeformCreaseEdges),
+        (P::FreeformTools, G::FreeformToggleSmooth),
+        (P::PartPlastic, G::Shell),
+        (P::PartHarness, G::WorkAxis),
+        (P::PartFactory, G::NewAssembly),
+        (P::PartConvert, G::Import),
+        (P::PartPrint, G::Print),
+        (P::UserCommands, G::Customize),
+        (P::PartAnnotationManage, G::Customize),
+    ]
+};
+
+fn compact_group_icon(panel: RibbonPanel) -> crate::icons::IconGlyph {
+    if let RibbonPanel::AdvancedSurfacing(surf) = panel {
+        return surf.collapsed_icon();
+    }
+    COMPACT_GROUP_ICONS
+        .iter()
+        .find_map(|&(kind, glyph)| (kind == panel).then_some(glyph))
+        .unwrap_or(crate::icons::IconGlyph::Customize)
 }
 
 /// The line between two panels.
