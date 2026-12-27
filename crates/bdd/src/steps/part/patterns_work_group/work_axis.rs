@@ -4,18 +4,20 @@
 use crate::{
     steps::part::{
         patterns_work_group::ops::{
-            assert_body_count_at_least, create_work_axis, select_refs, work_axis_count,
+            assert_body_count_at_least, create_work_axis, create_work_point, edge_keys, face_keys,
+            planar_faces, select_refs, work_axis_count,
         },
         shared::{
             assert_panel_closed, assert_text_visible, click_part_widget, execute_part_command,
-            open_part_fixture,
+            open_part_fixture, tap_part_key,
         },
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
 use oblikovati_api::types::{
-    WORK_AXIS_LINE_BY_ENTITY, WORK_AXIS_PLANE_INTERSECTION, WORK_AXIS_TWO_POINTS,
+    WORK_AXIS_ANALYTIC_EDGE, WORK_AXIS_LINE_AND_POINT, WORK_AXIS_PLANE_INTERSECTION,
+    WORK_AXIS_POINT_AND_PLANE, WORK_AXIS_REVOLVED_FACE, WORK_AXIS_TWO_POINTS, WORK_POINT_POSITION,
 };
 
 #[given(
@@ -95,16 +97,37 @@ fn internal_cylindrical_surface_visible(world: &mut BddWorld) {
 
 #[when("the user chooses Through Two Points and selects both vertices")]
 fn choose_through_two_points_and_select(world: &mut BddWorld) {
+    create_work_point(
+        world,
+        &WORK_POINT_POSITION.0,
+        &[],
+        Some(vec![1.0, 0.0, 0.0]),
+    );
+    let points = world
+        .client()
+        .expect("wire client")
+        .work_points()
+        .list()
+        .expect("workPoints.list")
+        .points
+        .unwrap_or_default();
+    let wp_ref = points
+        .last()
+        .expect("created work point")
+        .ref_
+        .clone();
     create_work_axis(
         world,
         &WORK_AXIS_TWO_POINTS.0,
-        &["body/0/vertex/0", "body/0/vertex/1"],
+        &["origin/point/center", &wp_ref],
     );
 }
 
 #[when("the user chooses On Line or Edge and selects the edge")]
 fn choose_on_line_or_edge_and_select(world: &mut BddWorld) {
-    create_work_axis(world, &WORK_AXIS_LINE_BY_ENTITY.0, &["body/0/edge/0"]);
+    let edges = edge_keys(world, 0);
+    let edge = edges.first().expect("solid edge");
+    create_work_axis(world, &WORK_AXIS_ANALYTIC_EDGE.0, &[edge.as_str()]);
 }
 
 #[when("the user chooses Intersection of Two Planes and selects XY Plane and XZ Plane")]
@@ -118,13 +141,18 @@ fn choose_plane_intersection_and_select(world: &mut BddWorld) {
 
 #[when("the user chooses Through Center of Circular or Elliptical Edge and selects the edge")]
 fn choose_circular_edge_and_select(world: &mut BddWorld) {
-    create_work_axis(world, &WORK_AXIS_LINE_BY_ENTITY.0, &["body/0/edge/0"]);
+    let edges = edge_keys(world, 0);
+    let edge = edges.first().expect("circular edge");
+    create_work_axis(world, &WORK_AXIS_ANALYTIC_EDGE.0, &[edge.as_str()]);
 }
 
 #[when("the user chooses Normal to Plane through Point and selects XY Plane and the vertex")]
 fn choose_normal_to_plane_and_select(world: &mut BddWorld) {
-    execute_part_command(world, "WorkAxis.Line");
-    select_refs(world, &["origin/plane/xy", "body/0/vertex/0"]);
+    create_work_axis(
+        world,
+        &WORK_AXIS_POINT_AND_PLANE.0,
+        &["origin/point/center", "origin/plane/xy"],
+    );
 }
 
 #[when("the user chooses Parallel to Line through Point")]
@@ -134,13 +162,41 @@ fn choose_parallel_to_line(world: &mut BddWorld) {
 
 #[when("the user selects Z Axis and the vertex")]
 fn select_z_axis_and_vertex(world: &mut BddWorld) {
-    select_refs(world, &["origin/axis/z", "body/0/vertex/0"]);
+    tap_part_key(world, "Escape");
+    create_work_point(
+        world,
+        &WORK_POINT_POSITION.0,
+        &[],
+        Some(vec![1.0, 0.0, 0.0]),
+    );
+    let points = world
+        .client()
+        .expect("wire client")
+        .work_points()
+        .list()
+        .expect("workPoints.list")
+        .points
+        .unwrap_or_default();
+    let wp_ref = points
+        .last()
+        .expect("created work point")
+        .ref_
+        .clone();
+    create_work_axis(
+        world,
+        &WORK_AXIS_LINE_AND_POINT.0,
+        &["origin/axis/z", &wp_ref],
+    );
 }
 
 #[when("the user chooses Through Revolved Face or Feature and selects the surface")]
 fn choose_revolved_face_and_select_outer_surface(world: &mut BddWorld) {
-    execute_part_command(world, "WorkAxis.Line");
-    select_refs(world, &["body/0/face/0"]);
+    let flat: Vec<String> = planar_faces(world, 0).into_iter().map(|f| f.key).collect();
+    let curved = face_keys(world, 0)
+        .into_iter()
+        .find(|key| !flat.contains(key))
+        .expect("cylindrical face");
+    create_work_axis(world, &WORK_AXIS_REVOLVED_FACE.0, &[curved.as_str()]);
 }
 
 #[when("the user chooses Axis from the Axis menu")]

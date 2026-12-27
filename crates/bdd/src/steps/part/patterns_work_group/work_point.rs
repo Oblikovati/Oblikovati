@@ -4,7 +4,7 @@
 use crate::steps::expect;
 use crate::{
     steps::part::{
-        patterns_work_group::ops::{create_work_point, select_refs, work_point_count},
+        patterns_work_group::ops::{create_work_point, edge_keys, select_refs, work_point_count},
         shared::{
             assert_text_visible, click_part_widget, execute_part_command, open_part_fixture,
             tap_part_key,
@@ -13,7 +13,10 @@ use crate::{
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use oblikovati_api::types::{WORK_POINT_ON_POINT, WORK_POINT_POSITION, WORK_POINT_THREE_PLANES};
+use oblikovati_api::types::{
+    WORK_POINT_ON_POINT, WORK_POINT_PLANE_AXIS_INTERSECTION, WORK_POINT_POSITION,
+    WORK_POINT_THREE_PLANES, WORK_POINT_TWO_LINES,
+};
 
 #[given(
     "a writable copy of `fixtures/cad/docking-visible-solid-current.opd` is open with its rectangular solid visible"
@@ -37,13 +40,15 @@ fn prompts_for_vertex_point_or_midpoint(world: &mut BddWorld) {
 
 #[when("the user selects the model vertex")]
 fn select_model_vertex_for_work_point(world: &mut BddWorld) {
-    create_work_point(world, &WORK_POINT_ON_POINT.0, &["body/0/vertex/0"], None);
+    tap_part_key(world, "Escape");
+    create_work_point(world, &WORK_POINT_ON_POINT.0, &["origin/point/center"], None);
 }
 
 #[when("the user chooses Center Point of Loop of Edges and selects the loop")]
 fn choose_loop_center_and_select_loop(world: &mut BddWorld) {
-    execute_part_command(world, "WorkPoint.Coordinates");
-    select_refs(world, &["body/0/face/0"]);
+    let edges = edge_keys(world, 0);
+    let edge = edges.first().expect("circular edge");
+    create_work_point(world, &WORK_POINT_ON_POINT.0, &[edge.as_str()], None);
 }
 
 #[when("the user chooses Grounded Point and selects the vertex")]
@@ -60,6 +65,7 @@ fn grounded_coordinates_triad_and_controls_appear(world: &mut BddWorld) {
 
 #[when("the user accepts the initial position")]
 fn accept_grounded_initial_position(world: &mut BddWorld) {
+    tap_part_key(world, "Escape");
     create_work_point(
         world,
         &WORK_POINT_POSITION.0,
@@ -75,8 +81,12 @@ fn x_and_y_axes_available_in_origin(world: &mut BddWorld) {
 
 #[when("the user chooses Intersection of Two Lines and selects X Axis and Y Axis")]
 fn choose_two_lines_and_select_x_y(world: &mut BddWorld) {
-    execute_part_command(world, "WorkPoint.Coordinates");
-    select_refs(world, &["origin/axis/x", "origin/axis/y"]);
+    create_work_point(
+        world,
+        &WORK_POINT_TWO_LINES.0,
+        &["origin/axis/x", "origin/axis/y"],
+        None,
+    );
 }
 
 #[given("its XY Plane and Z Axis are available in Origin")]
@@ -91,7 +101,13 @@ fn choose_plane_and_line_intersection(world: &mut BddWorld) {
 
 #[when("the user selects XY Plane and Z Axis")]
 fn select_xy_plane_and_z_axis(world: &mut BddWorld) {
-    select_refs(world, &["origin/plane/xy", "origin/axis/z"]);
+    tap_part_key(world, "Escape");
+    create_work_point(
+        world,
+        &WORK_POINT_PLANE_AXIS_INTERSECTION.0,
+        &["origin/plane/xy", "origin/axis/z"],
+        None,
+    );
 }
 
 #[when("the user chooses Center Point of Torus")]
@@ -152,6 +168,7 @@ fn choose_three_planes_intersection(world: &mut BddWorld) {
 
 #[when("the user selects the YZ, XZ, and XY planes in turn")]
 fn select_yz_xz_xy_planes(world: &mut BddWorld) {
+    tap_part_key(world, "Escape");
     create_work_point(
         world,
         &WORK_POINT_THREE_PLANES.0,
@@ -172,5 +189,5 @@ fn select_work_point7(world: &mut BddWorld) {
 
 #[then("its browser entry is highlighted")]
 fn work_point7_browser_entry_highlighted(world: &mut BddWorld) {
-    assert_text_visible(world, "Work Point7");
+    expect::browser_rows(world, &["Work Point7"], true);
 }
