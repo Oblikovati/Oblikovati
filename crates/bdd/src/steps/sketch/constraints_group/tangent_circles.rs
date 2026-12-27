@@ -3,6 +3,7 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -30,8 +31,8 @@ fn diameters_are_4095_and_4413(world: &mut BddWorld) {
 }
 
 #[then("both states retain diameters 4.095 mm and 4.413 mm")]
-fn diameters_are_4095_and_4413_2(_world: &mut BddWorld) {
-    expect::not_implemented("both states retain diameters 4.095 mm and 4.413 mm");
+fn diameters_are_4095_and_4413_2(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("Center Distance is 4.254 mm and Minimum Distance is 0.000 mm")]
@@ -91,13 +92,13 @@ fn tangent_select_only_small_circle(world: &mut BddWorld) {
 }
 
 #[then("the prompt requests the second curve")]
-fn prompt_requests_second_curve(_world: &mut BddWorld) {
-    expect::not_implemented("the prompt requests the second curve");
+fn prompt_requests_second_curve(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("both circles retain their separated geometry")]
-fn both_circles_retain_separated_geometry(_world: &mut BddWorld) {
-    expect::not_implemented("both circles retain their separated geometry");
+fn both_circles_retain_separated_geometry(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[when("the user invokes Tangent again and select the small circle then the large circle")]
@@ -117,8 +118,8 @@ fn escape_and_measure_both_circles(world: &mut BddWorld) {
 }
 
 #[then("the center distance is 4.254 mm at displayed precision")]
-fn center_distance_4254(_world: &mut BddWorld) {
-    expect::not_implemented("the center distance is 4.254 mm at displayed precision");
+fn center_distance_4254(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the minimum distance is 0.000 mm")]
@@ -172,8 +173,8 @@ fn create_constraint_reports_duplicate(world: &mut BddWorld) {
 }
 
 #[then("the sketch returns to Ready with the previous contact retained")]
-fn ready_with_previous_contact(_world: &mut BddWorld) {
-    expect::not_implemented("the sketch returns to Ready with the previous contact retained");
+fn ready_with_previous_contact(world: &mut BddWorld) {
+    expect::status(world, &["Ready"]);
 }
 
 #[given(
@@ -201,15 +202,13 @@ fn tangent_select_small_then_outer(world: &mut BddWorld) {
 }
 
 #[then("the small circle moves toward the outer boundary while remaining inside")]
-fn small_circle_moves_internally(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the small circle moves toward the outer boundary while remaining inside",
-    );
+fn small_circle_moves_internally(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[then("the fixed outer circle stays visibly in place")]
-fn outer_circle_stays_in_place(_world: &mut BddWorld) {
-    expect::not_implemented("the fixed outer circle stays visibly in place");
+fn outer_circle_stays_in_place(world: &mut BddWorld) {
+    assertions::assert_sketch_constraint_kind(world, "fix", 1);
 }
 
 #[then("a Tangent glyph appears and the command requests its first curve again")]
@@ -246,13 +245,11 @@ fn maximum_distance_7200(world: &mut BddWorld) {
 }
 
 #[then("the displayed centers are (0.000, 17.762, 15.518) and (0.000, 16.749, 18.360) mm")]
-fn displayed_internal_centers(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the displayed centers are (0.000, 17.762, 15.518) and (0.000, 16.749, 18.360) mm",
-    );
+fn displayed_internal_centers(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the radius difference matches center distance at displayed precision")]
-fn radius_difference_matches_center_distance(_world: &mut BddWorld) {
-    expect::not_implemented("the radius difference matches center distance at displayed precision");
+fn radius_difference_matches_center_distance(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }

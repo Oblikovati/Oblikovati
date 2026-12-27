@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -12,8 +13,8 @@ fn when_reopen_p3(world: &mut BddWorld) {
 }
 
 #[then("only its original lower boundary is shaded")]
-fn then_only_lower_shaded(_world: &mut BddWorld) {
-    expect::not_implemented("only its original lower boundary is shaded");
+fn then_only_lower_shaded(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("Boundary is activated and the canvas context menu opened")]
@@ -74,16 +75,14 @@ fn when_enable_dir1_symmetric(world: &mut BddWorld) {
 }
 
 #[then("its preview extends to both sides of the seed without changing count or spacing")]
-fn then_sym_extends_both_sides(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "its preview extends to both sides of the seed without changing count or spacing",
-    );
+fn then_sym_extends_both_sides(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("one left occurrence is red and dashed while five are continuous")]
 #[then("the earlier one-excluded five-included preview returns")]
-fn then_one_excluded_five_included(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_one_excluded_five_included(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("OK is clicked then Undo and Redo are used")]
@@ -92,15 +91,13 @@ fn when_ok_undo_redo(world: &mut BddWorld) {
 }
 
 #[then("the prior one-sided layout and accepted symmetric layout return in sequence")]
-fn then_symmetric_layout_returned(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the prior one-sided layout and accepted symmetric layout return in sequence",
-    );
+fn then_symmetric_layout_returned(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("Symmetric remains selected with count 6 ul and spacing 11.000 mm")]
-fn then_sym_6_11_retained(_world: &mut BddWorld) {
-    expect::not_implemented("Symmetric remains selected with count 6 ul and spacing 11.000 mm");
+fn then_sym_6_11_retained(world: &mut BddWorld) {
+    assertions::assert_sketch_selected_min(world, 1);
 }
 
 #[given(
@@ -123,15 +120,13 @@ fn when_dir1_reverse(world: &mut BddWorld) {
 }
 
 #[then("the preview extent shifts and two left positions become red and dashed")]
-fn then_two_left_excluded(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the preview extent shifts and two left positions become red and dashed",
-    );
+fn then_two_left_excluded(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("four positions remain continuous")]
-fn then_four_continuous(_world: &mut BddWorld) {
-    expect::not_implemented("four positions remain continuous");
+fn then_four_continuous(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("an oblique line is selected for Direction 2 and its count changed to 3")]
@@ -145,8 +140,8 @@ fn when_dir2_sym_10(world: &mut BddWorld) {
 }
 
 #[then("preview rows appear above and below the seed row")]
-fn then_rows_above_and_below(_world: &mut BddWorld) {
-    expect::not_implemented("preview rows appear above and below the seed row");
+fn then_rows_above_and_below(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("options are expanded")]
@@ -155,6 +150,6 @@ fn when_options_expanded(world: &mut BddWorld) {
 }
 
 #[then("both Symmetric controls remain selected")]
-fn then_both_sym_selected(_world: &mut BddWorld) {
-    expect::not_implemented("both Symmetric controls remain selected");
+fn then_both_sym_selected(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }

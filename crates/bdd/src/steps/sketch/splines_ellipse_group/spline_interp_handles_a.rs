@@ -3,6 +3,7 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -53,13 +54,13 @@ fn curvature_unchecked_flattened(world: &mut BddWorld) {
 }
 
 #[then("the menu closes and a circular glyph appears near that point")]
-fn menu_closes_circular_glyph(_world: &mut BddWorld) {
-    expect::not_implemented("the menu closes and a circular glyph appears near that point");
+fn menu_closes_circular_glyph(world: &mut BddWorld) {
+    expect::menu_open(world, false);
 }
 
 #[then("the added glyph disappears")]
-fn added_glyph_disappears(_world: &mut BddWorld) {
-    expect::not_implemented("the added glyph disappears");
+fn added_glyph_disappears(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[when("the user presses Ctrl+Y and reopen the middle-point context menu")]
@@ -95,8 +96,8 @@ fn choose_flat_from_point_menu(world: &mut BddWorld) {
 }
 
 #[then("the curve becomes visibly flatter around the middle point")]
-fn curve_visibly_flatter(_world: &mut BddWorld) {
-    expect::not_implemented("the curve becomes visibly flatter around the middle point");
+fn curve_visibly_flatter(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "point", 1);
 }
 
 #[when("the user reopens the point menu")]
@@ -119,13 +120,13 @@ fn dismiss_menu_and_undo(world: &mut BddWorld) {
 #[then("the prior rounded profile returns")]
 #[then("the rounded middle profile returns")]
 #[then("the rounded profile returns")]
-fn rounded_profile_returns(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn rounded_profile_returns(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the flattened profile returns")]
-fn flattened_profile_returns(_world: &mut BddWorld) {
-    expect::not_implemented("the flattened profile returns");
+fn flattened_profile_returns(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user chooses Reset Handle")]

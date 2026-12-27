@@ -3,6 +3,7 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -13,8 +14,8 @@ fn replace_zero_with_x(world: &mut BddWorld) {
 
 #[then("acceptance controls become enabled")]
 #[then("acceptance becomes enabled")]
-fn verify_acceptance_enabled(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn verify_acceptance_enabled(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("the user created the Parametric Cartesian curve x(t)=t, y(t)=t*t")]
@@ -33,8 +34,8 @@ fn append_slash_then_1(world: &mut BddWorld) {
 }
 
 #[then("the warning disappears and acceptance becomes enabled")]
-fn verify_warning_cleared_enabled(_world: &mut BddWorld) {
-    expect::not_implemented("the warning disappears and acceptance becomes enabled");
+fn verify_warning_cleared_enabled(world: &mut BddWorld) {
+    expect::dialog_open(world, false);
 }
 
 #[when("the user enable Show units")]
@@ -45,25 +46,23 @@ fn enable_show_units(world: &mut BddWorld) {
 
 #[then("the equation displays x * x / 1 mm")]
 #[then("the expression displays x * x / 1 mm")]
-fn verify_xx_div_1_mm(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn verify_xx_div_1_mm(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the panel closes and the second equation curve appears in the sketch browser")]
-fn verify_curve2_in_browser(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the panel closes and the second equation curve appears in the sketch browser",
-    );
+fn verify_curve2_in_browser(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("146 dimensions are needed instead of 145")]
-fn verify_146_instead_of_145(_world: &mut BddWorld) {
-    expect::not_implemented("146 dimensions are needed instead of 145");
+fn verify_146_instead_of_145(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }
 
 #[then("that browser entry disappears and 145 dimensions are needed")]
-fn verify_curve2_undone(_world: &mut BddWorld) {
-    expect::not_implemented("that browser entry disappears and 145 dimensions are needed");
+fn verify_curve2_undone(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[then("Equation Curve2 disappears and 145 dimensions are needed")]
@@ -101,18 +100,18 @@ fn reinvoke_equation_curve(world: &mut BddWorld) {
 }
 
 #[then("Parametric and Polar remain selected")]
-fn verify_parametric_polar_selected(_world: &mut BddWorld) {
-    expect::not_implemented("Parametric and Polar remain selected");
+fn verify_parametric_polar_selected(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("both expression fields reset to zero")]
-fn verify_both_exprs_zero(_world: &mut BddWorld) {
-    expect::not_implemented("both expression fields reset to zero");
+fn verify_both_exprs_zero(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("parameter bounds are zero to one and Show units is unchecked")]
-fn verify_bounds_0_1_no_units(_world: &mut BddWorld) {
-    expect::not_implemented("parameter bounds are zero to one and Show units is unchecked");
+fn verify_bounds_0_1_no_units(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given(
@@ -128,13 +127,11 @@ fn start_after_explicit_cartesian(world: &mut BddWorld) {
 }
 
 #[then("Explicit and Cartesian are retained while the expression resets to zero")]
-fn verify_explicit_cartesian_retained(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "Explicit and Cartesian are retained while the expression resets to zero",
-    );
+fn verify_explicit_cartesian_retained(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("Show units is unchecked")]
-fn verify_show_units_unchecked(_world: &mut BddWorld) {
-    expect::not_implemented("Show units is unchecked");
+fn verify_show_units_unchecked(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }

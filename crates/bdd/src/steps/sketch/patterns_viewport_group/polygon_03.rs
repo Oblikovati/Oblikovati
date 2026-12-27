@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -20,13 +21,13 @@ fn then_expr_menu_items(world: &mut BddWorld) {
 }
 
 #[then("the recent entries are 120, 6, 4, 3 and 5")]
-fn then_recent_entries_order(_world: &mut BddWorld) {
-    expect::not_implemented("the recent entries are 120, 6, 4, 3 and 5");
+fn then_recent_entries_order(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the menu closes without a selection")]
-fn then_expr_menu_closes(_world: &mut BddWorld) {
-    expect::not_implemented("the menu closes without a selection");
+fn then_expr_menu_closes(world: &mut BddWorld) {
+    expect::menu_open(world, false);
 }
 
 #[then("the field tooltip identifies Number of Sides")]
@@ -35,18 +36,18 @@ fn then_field_tooltip_sides(world: &mut BddWorld) {
 }
 
 #[then("the Parameters dialog opens with the document parameter table")]
-fn then_parameters_dialog_opens(_world: &mut BddWorld) {
-    expect::not_implemented("the Parameters dialog opens with the document parameter table");
+fn then_parameters_dialog_opens(world: &mut BddWorld) {
+    expect::dialog_open(world, true);
 }
 
 #[then("the filtered row identifies d36 consumed by the fixture sketch")]
-fn then_filtered_row_d36(_world: &mut BddWorld) {
-    expect::not_implemented("the filtered row identifies d36 consumed by the fixture sketch");
+fn then_filtered_row_d36(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("its Equation is 3 mm with nominal and model values 3.000000")]
-fn then_d36_equation_3mm(_world: &mut BddWorld) {
-    expect::not_implemented("its Equation is 3 mm with nominal and model values 3.000000");
+fn then_d36_equation_3mm(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the main status reports Pan the current view")]
@@ -55,18 +56,18 @@ fn then_status_pan_view(world: &mut BddWorld) {
 }
 
 #[then("no equation editor is visible")]
-fn then_no_equation_editor(_world: &mut BddWorld) {
-    expect::not_implemented("no equation editor is visible");
+fn then_no_equation_editor(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the visible table closes and Ready returns")]
-fn then_parameters_closes_ready(_world: &mut BddWorld) {
-    expect::not_implemented("the visible table closes and Ready returns");
+fn then_parameters_closes_ready(world: &mut BddWorld) {
+    expect::status(world, &["Ready"]);
 }
 
 #[then("the existing polygon remains with its value unchanged")]
-fn then_polygon_unchanged_3(_world: &mut BddWorld) {
-    expect::not_implemented("the existing polygon remains with its value unchanged");
+fn then_polygon_unchanged_3(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given(

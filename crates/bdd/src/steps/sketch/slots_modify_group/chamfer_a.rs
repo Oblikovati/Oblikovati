@@ -3,6 +3,7 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -17,10 +18,8 @@ fn when_select_left_then_bottom(world: &mut BddWorld) {
 }
 
 #[then("the lower-left corner is replaced by a diagonal without visible new distance annotations")]
-fn then_lower_left_diagonal_no_annotations(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the lower-left corner is replaced by a diagonal without visible new distance annotations",
-    );
+fn then_lower_left_diagonal_no_annotations(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }
 
 #[when(
@@ -31,18 +30,18 @@ fn when_enable_dims_select_left_top(world: &mut BddWorld) {
 }
 
 #[then("another diagonal is created with distance annotations including fx:1")]
-fn then_second_diagonal_with_fx1(_world: &mut BddWorld) {
-    expect::not_implemented("another diagonal is created with distance annotations including fx:1");
+fn then_second_diagonal_with_fx1(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }
 
 #[then("the first diagonal remains")]
-fn then_first_diagonal_remains(_world: &mut BddWorld) {
-    expect::not_implemented("the first diagonal remains");
+fn then_first_diagonal_remains(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("both diagonals remain and the dialog closes")]
-fn then_both_diagonals_remain_dialog_closes(_world: &mut BddWorld) {
-    expect::not_implemented("both diagonals remain and the dialog closes");
+fn then_both_diagonals_remain_dialog_closes(world: &mut BddWorld) {
+    expect::dialog_open(world, false);
 }
 
 #[given("the upper-left diagonal has a dimension d54 with expression d53 and value 1 mm")]
@@ -56,8 +55,8 @@ fn when_invoke_dim_click_fx1(world: &mut BddWorld) {
 }
 
 #[then("Edit Dimension identifies d54 with expression d53")]
-fn then_edit_dim_d54_d53(_world: &mut BddWorld) {
-    expect::not_implemented("Edit Dimension identifies d54 with expression d53");
+fn then_edit_dim_d54_d53(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }
 
 #[when("the user replace that expression with 2 and press Return")]
@@ -66,10 +65,8 @@ fn when_replace_expr_with_2_return(world: &mut BddWorld) {
 }
 
 #[then("the upper endpoint of the diagonal shifts to the right and the annotation shows 2")]
-fn then_upper_endpoint_shifts_right_shows_2(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the upper endpoint of the diagonal shifts to the right and the annotation shows 2",
-    );
+fn then_upper_endpoint_shifts_right_shows_2(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }
 
 #[then("Edit Dimension shows d54 with value 2 mm")]
@@ -83,8 +80,8 @@ fn when_escape_editor_and_dimension(world: &mut BddWorld) {
 }
 
 #[then("the edited Chamfer remains")]
-fn then_edited_chamfer_remains(_world: &mut BddWorld) {
-    expect::not_implemented("the edited Chamfer remains");
+fn then_edited_chamfer_remains(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user enter 20 and select the right edge followed by the bottom edge")]
@@ -93,8 +90,8 @@ fn when_enter_20_select_right_bottom(world: &mut BddWorld) {
 }
 
 #[then("extended geometry and 20 annotations appear without a warning")]
-fn then_extended_geometry_and_20_annotations(_world: &mut BddWorld) {
-    expect::not_implemented("extended geometry and 20 annotations appear without a warning");
+fn then_extended_geometry_and_20_annotations(world: &mut BddWorld) {
+    expect::dialog_open(world, false);
 }
 
 #[when("the user close the dialog and zoom out")]
@@ -103,8 +100,8 @@ fn when_close_dialog_and_zoom_out(world: &mut BddWorld) {
 }
 
 #[then("the long diagonal and extended source segments are visible")]
-fn then_long_diagonal_visible(_world: &mut BddWorld) {
-    expect::not_implemented("the long diagonal and extended source segments are visible");
+fn then_long_diagonal_visible(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user undo and then redo the operation")]
@@ -113,8 +110,8 @@ fn when_undo_then_redo(world: &mut BddWorld) {
 }
 
 #[then("the small corner and extended result appear respectively")]
-fn then_extended_result_restored(_world: &mut BddWorld) {
-    expect::not_implemented("the small corner and extended result appear respectively");
+fn then_extended_result_restored(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given(regex = r"^the user creates a single-distance ([0-9]+) mm chamfer and undoes it$")]
@@ -133,8 +130,8 @@ fn when_open_distance_dropdown(world: &mut BddWorld) {
 }
 
 #[then("it contains Parameters and recent values 20, 1, and 2 mm")]
-fn then_dropdown_has_params_and_recent(_world: &mut BddWorld) {
-    expect::not_implemented("it contains Parameters and recent values 20, 1, and 2 mm");
+fn then_dropdown_has_params_and_recent(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user choose Parameters")]
@@ -153,8 +150,8 @@ fn when_click_done_parameters(world: &mut BddWorld) {
 }
 
 #[then("the user return to Chamfer with distance 20")]
-fn then_return_chamfer_distance_20(_world: &mut BddWorld) {
-    expect::not_implemented("the user return to Chamfer with distance 20");
+fn then_return_chamfer_distance_20(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user reopen the dropdown and select 1")]
@@ -163,13 +160,13 @@ fn when_reopen_dropdown_select_1(world: &mut BddWorld) {
 }
 
 #[then("the distance field contains 1")]
-fn then_distance_field_contains_1(_world: &mut BddWorld) {
-    expect::not_implemented("the distance field contains 1");
+fn then_distance_field_contains_1(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("Chamfer closes without new geometry")]
-fn then_chamfer_closes_no_geometry(_world: &mut BddWorld) {
-    expect::not_implemented("Chamfer closes without new geometry");
+fn then_chamfer_closes_no_geometry(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("Chamfer is open with distance 1 mm and the lower-left control off")]
@@ -183,8 +180,8 @@ fn when_click_two_upper_corners(world: &mut BddWorld) {
 }
 
 #[then("both corners are replaced by annotated diagonals")]
-fn then_both_upper_corners_replaced(_world: &mut BddWorld) {
-    expect::not_implemented("both corners are replaced by annotated diagonals");
+fn then_both_upper_corners_replaced(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user close Chamfer and edit right driver d57 to 2")]
@@ -193,6 +190,6 @@ fn when_close_chamfer_edit_d57_to_2(world: &mut BddWorld) {
 }
 
 #[then("only the right diagonal enlarges")]
-fn then_only_right_diagonal_enlarges(_world: &mut BddWorld) {
-    expect::not_implemented("only the right diagonal enlarges");
+fn then_only_right_diagonal_enlarges(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }

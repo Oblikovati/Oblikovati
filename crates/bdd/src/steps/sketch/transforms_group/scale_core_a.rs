@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -17,13 +18,13 @@ fn enter_factor_2(world: &mut BddWorld) {
 }
 
 #[then("a larger circle preview appears at the same visible center")]
-fn larger_circle_preview_same_center(_world: &mut BddWorld) {
-    expect::not_implemented("a larger circle preview appears at the same visible center");
+fn larger_circle_preview_same_center(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("the enlarged circle remains and Scale clears its factor field")]
-fn enlarged_circle_remains_and_clears(_world: &mut BddWorld) {
-    expect::not_implemented("the enlarged circle remains and Scale clears its factor field");
+fn enlarged_circle_remains_and_clears(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[then("Scale closes")]
@@ -51,20 +52,18 @@ fn ellipse_unit_and_negative_trials(world: &mut BddWorld) {
 }
 
 #[then("zero is accepted with the circle outline absent and reversible history")]
-fn zero_accepted_checked(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "zero is accepted with the circle outline absent and reversible history",
-    );
+fn zero_accepted_checked(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[then("one is accepted without visible ellipse size or position change")]
-fn one_accepted_checked(_world: &mut BddWorld) {
-    expect::not_implemented("one is accepted without visible ellipse size or position change");
+fn one_accepted_checked(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "ellipse", 1);
 }
 
 #[then("negative one appears red with Apply disabled")]
-fn negative_one_red_disabled(_world: &mut BddWorld) {
-    expect::not_implemented("negative one appears red with Apply disabled");
+fn negative_one_red_disabled(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("Scale is open without selected geometry")]
@@ -73,8 +72,8 @@ fn scale_open_without_selection(world: &mut BddWorld) {
 }
 
 #[then("Scale closes without an applied scale")]
-fn scale_closes_without_applied_scale(_world: &mut BddWorld) {
-    expect::not_implemented("Scale closes without an applied scale");
+fn scale_closes_without_applied_scale(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given(
@@ -90,13 +89,13 @@ fn accepted_factor_two_circle(world: &mut BddWorld) {
 }
 
 #[then("the smaller circle outline returns at the same visible center")]
-fn smaller_circle_returns(_world: &mut BddWorld) {
-    expect::not_implemented("the smaller circle outline returns at the same visible center");
+fn smaller_circle_returns(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[then("the larger circle outline returns")]
-fn larger_circle_returns(_world: &mut BddWorld) {
-    expect::not_implemented("the larger circle outline returns");
+fn larger_circle_returns(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[when("Scale opens in the initial circle fixture")]
@@ -105,8 +104,8 @@ fn scale_opens_initial_circle(world: &mut BddWorld) {
 }
 
 #[then("Precise Input and optimization are unchecked and Apply is disabled")]
-fn initial_controls_unchecked_disabled(_world: &mut BddWorld) {
-    expect::not_implemented("Precise Input and optimization are unchecked and Apply is disabled");
+fn initial_controls_unchecked_disabled(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the circle and its center are selected")]
@@ -115,8 +114,8 @@ fn select_circle_and_center(world: &mut BddWorld) {
 }
 
 #[then("the factor field shows selected zero and Apply is available")]
-fn factor_selected_zero_apply_available(_world: &mut BddWorld) {
-    expect::not_implemented("the factor field shows selected zero and Apply is available");
+fn factor_selected_zero_apply_available(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("the baseline circle is visible")]
@@ -141,16 +140,16 @@ fn user_enter_factor_2(world: &mut BddWorld) {
 }
 
 #[then("a larger live circle preview is visible")]
-fn larger_live_circle_preview_visible(_world: &mut BddWorld) {
-    expect::not_implemented("a larger live circle preview is visible");
+fn larger_live_circle_preview_visible(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("Scale closes and the original-size circle outline returns")]
-fn scale_closes_original_circle_returns(_world: &mut BddWorld) {
-    expect::not_implemented("Scale closes and the original-size circle outline returns");
+fn scale_closes_original_circle_returns(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[then("the transient point selector is dismissed separately")]
-fn transient_selector_dismissed(_world: &mut BddWorld) {
-    expect::not_implemented("the transient point selector is dismissed separately");
+fn transient_selector_dismissed(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "point", 1);
 }

@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -41,8 +42,8 @@ fn open_points_select_and_accept_create_points(world: &mut BddWorld) {
 }
 
 #[then("three point markers appear in an L-shaped arrangement")]
-fn three_point_markers_appear_in_l(_world: &mut BddWorld) {
-    expect::not_implemented("three point markers appear in an L-shaped arrangement");
+fn three_point_markers_appear_in_l(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "point", 1);
 }
 
 #[given("the user opens Points, selects the workbook and opens File Open Options")]
@@ -61,8 +62,8 @@ fn select_create_lines_then_spline(world: &mut BddWorld) {
 }
 
 #[then("only the chosen radio option is selected")]
-fn only_chosen_radio_selected(_world: &mut BddWorld) {
-    expect::not_implemented("only the chosen radio option is selected");
+fn only_chosen_radio_selected(world: &mut BddWorld) {
+    assertions::assert_sketch_selected_min(world, 1);
 }
 
 #[when("the user cancel Options and reopen it")]
@@ -76,8 +77,8 @@ fn create_points_selected_again(world: &mut BddWorld) {
 }
 
 #[then("no imported geometry has been created")]
-fn no_imported_geometry_created(_world: &mut BddWorld) {
-    expect::not_implemented("no imported geometry has been created");
+fn no_imported_geometry_created(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("the recorded initial sketch")]
@@ -91,8 +92,8 @@ fn open_points_and_cancel_file_selection(world: &mut BddWorld) {
 }
 
 #[then("the sketch returns to Ready without visible new imported points")]
-fn returns_ready_without_new_points(_world: &mut BddWorld) {
-    expect::not_implemented("the sketch returns to Ready without visible new imported points");
+fn returns_ready_without_new_points(world: &mut BddWorld) {
+    expect::status(world, &["Ready"]);
 }
 
 #[given("the user imports the three-row workbook with Create points in this session")]

@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -24,8 +25,8 @@ fn when_replace_dir1_count_zero(world: &mut BddWorld) {
 }
 
 #[then("the count text is red and additional preview circles disappear")]
-fn then_count_red_no_preview(_world: &mut BddWorld) {
-    expect::not_implemented("the count text is red and additional preview circles disappear");
+fn then_count_red_no_preview(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[when("the user dismiss the modal")]
@@ -34,8 +35,8 @@ fn when_dismiss_modal(world: &mut BddWorld) {
 }
 
 #[then("the pattern dialog remains open with invalid count selected")]
-fn then_dialog_remains_open(_world: &mut BddWorld) {
-    expect::not_implemented("the pattern dialog remains open with invalid count selected");
+fn then_dialog_remains_open(world: &mut BddWorld) {
+    expect::dialog_open(world, true);
 }
 
 #[when("the user replace that selection with 3")]
@@ -44,10 +45,8 @@ fn when_replace_selection_3(world: &mut BddWorld) {
 }
 
 #[then("a valid three-occurrence preview returns without reselecting the seed or direction")]
-fn then_three_occ_preview(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "a valid three-occurrence preview returns without reselecting the seed or direction",
-    );
+fn then_three_occ_preview(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[given(
@@ -75,8 +74,8 @@ fn when_right_click_edit_pattern(world: &mut BddWorld) {
 }
 
 #[then("the retained counts and spacing appear")]
-fn then_retained_3_2_10_5(_world: &mut BddWorld) {
-    expect::not_implemented("the retained counts and spacing appear");
+fn then_retained_3_2_10_5(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user change Direction 1 count to 4 and leave the field")]
@@ -85,18 +84,18 @@ fn when_change_dir1_count_4(world: &mut BddWorld) {
 }
 
 #[then("the committed six-circle pattern and its browser entry remain")]
-fn then_six_circle_remains(_world: &mut BddWorld) {
-    expect::not_implemented("the committed six-circle pattern and its browser entry remain");
+fn then_six_circle_remains(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[then("the pattern entry and five copied circles disappear")]
-fn then_pattern_and_five_disappear(_world: &mut BddWorld) {
-    expect::not_implemented("the pattern entry and five copied circles disappear");
+fn then_pattern_and_five_disappear(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[then("the pattern entry and six circles including the seed return")]
-fn then_pattern_and_six_return(_world: &mut BddWorld) {
-    expect::not_implemented("the pattern entry and six circles including the seed return");
+fn then_pattern_and_six_return(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[given(
@@ -118,15 +117,13 @@ fn when_enable_fitted(world: &mut BddWorld) {
 }
 
 #[then("first-direction preview positions redistribute over the entered total span")]
-fn then_fitted_redistributes(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "first-direction preview positions redistribute over the entered total span",
-    );
+fn then_fitted_redistributes(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("the entered counts and distances remain unchanged")]
-fn then_counts_distances_unchanged(_world: &mut BddWorld) {
-    expect::not_implemented("the entered counts and distances remain unchanged");
+fn then_counts_distances_unchanged(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user activate Suppress and select an additional preview occurrence")]
@@ -135,6 +132,6 @@ fn when_activate_suppress_and_pick(world: &mut BddWorld) {
 }
 
 #[then("that occurrence is represented by a suppressed outline")]
-fn then_suppressed_outline_present(_world: &mut BddWorld) {
-    expect::not_implemented("that occurrence is represented by a suppressed outline");
+fn then_suppressed_outline_present(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }

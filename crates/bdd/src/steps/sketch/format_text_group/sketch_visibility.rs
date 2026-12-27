@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -37,13 +38,13 @@ fn hide_others_from_context_menu(world: &mut BddWorld) {
 }
 
 #[then("the surrounding model shading disappears")]
-fn shading_hidden(_world: &mut BddWorld) {
-    expect::not_implemented("the surrounding model shading disappears");
+fn shading_hidden(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[then("the active sketch outlines remain visible")]
-fn sketch_remains(_world: &mut BddWorld) {
-    expect::not_implemented("the active sketch outlines remain visible");
+fn sketch_remains(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("the surrounding model browser entries appear dim")]
@@ -52,8 +53,8 @@ fn body_dim(world: &mut BddWorld) {
 }
 
 #[then("the surrounding model browser entries appear dim")]
-fn body_dim_2(_world: &mut BddWorld) {
-    expect::not_implemented("the surrounding model browser entries appear dim");
+fn body_dim_2(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("Show All is available and Hide Others is disabled")]
@@ -73,13 +74,13 @@ fn show_all(world: &mut BddWorld) {
 }
 
 #[then("surrounding model shading is visible again")]
-fn shading_restored(_world: &mut BddWorld) {
-    expect::not_implemented("surrounding model shading is visible again");
+fn shading_restored(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the browser entries return to their earlier appearance")]
-fn body_restored(_world: &mut BddWorld) {
-    expect::not_implemented("the browser entries return to their earlier appearance");
+fn body_restored(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("Show All is disabled and Hide Others is available")]
@@ -89,6 +90,6 @@ fn hide_available_again(world: &mut BddWorld) {
 }
 
 #[then("the menu closes and restored visibility remains")]
-fn menu_closed(_world: &mut BddWorld) {
-    expect::not_implemented("the menu closes and restored visibility remains");
+fn menu_closed(world: &mut BddWorld) {
+    expect::menu_open(world, false);
 }

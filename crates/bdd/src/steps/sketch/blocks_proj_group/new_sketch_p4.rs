@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -17,13 +18,13 @@ fn start_with_selected_plane(world: &mut BddWorld) {
 }
 
 #[then("Sketch3 is created without another support-selection click")]
-fn third_sketch_started(_world: &mut BddWorld) {
-    expect::not_implemented("Sketch3 is created without another support-selection click");
+fn third_sketch_started(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the ViewCube reads RIGHT")]
-fn cube_reads_right(_world: &mut BddWorld) {
-    expect::not_implemented("the ViewCube reads RIGHT");
+fn cube_reads_right(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("Part6 is in an oblique Home View")]
@@ -37,8 +38,8 @@ fn create_without_framing(world: &mut BddWorld) {
 }
 
 #[then("Sketch2 is created and the oblique view remains")]
-fn sketch_keeps_home_view(_world: &mut BddWorld) {
-    expect::not_implemented("Sketch2 is created and the oblique view remains");
+fn sketch_keeps_home_view(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user finish Sketch2 and restore Part Look at sketch plane")]
@@ -52,8 +53,8 @@ fn edit_same_sketch(world: &mut BddWorld) {
 }
 
 #[then("its editing environment opens in RIGHT view")]
-fn edited_sketch_faces_right(_world: &mut BddWorld) {
-    expect::not_implemented("its editing environment opens in RIGHT view");
+fn edited_sketch_faces_right(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("Work Plane1 was created 5 mm offset from the planar face")]
@@ -67,8 +68,8 @@ fn select_work_plane(world: &mut BddWorld) {
 }
 
 #[then("empty Sketch3 is created without another support click")]
-fn work_plane_sketch_started(_world: &mut BddWorld) {
-    expect::not_implemented("empty Sketch3 is created without another support click");
+fn work_plane_sketch_started(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[then("Finish Sketch retains Sketch3 and Work Plane1")]

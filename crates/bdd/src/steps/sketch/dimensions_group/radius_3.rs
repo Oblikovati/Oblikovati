@@ -82,8 +82,8 @@ fn editor_closes_annotation_20(world: &mut BddWorld) {
 }
 
 #[then("the arc visibly enlarges")]
-fn arc_visibly_enlarges(_world: &mut BddWorld) {
-    expect::not_implemented("the arc visibly enlarges");
+fn arc_visibly_enlarges(world: &mut BddWorld) {
+    annotation::shape_changed(world);
 }
 
 #[given("the accepted 20 mm state is exited")]

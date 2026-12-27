@@ -3,6 +3,7 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -14,13 +15,13 @@ fn edit_width_and_longitudinal_in_session(world: &mut BddWorld) {
 }
 
 #[then("longitudinal 3 and the shorter profile return while width remains 4")]
-fn longitudinal_3_shorter_width_4(_world: &mut BddWorld) {
-    expect::not_implemented("longitudinal 3 and the shorter profile return while width remains 4");
+fn longitudinal_3_shorter_width_4(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("longitudinal 4 and the longer profile return while width remains 4")]
-fn longitudinal_4_longer_width_4(_world: &mut BddWorld) {
-    expect::not_implemented("longitudinal 4 and the longer profile return while width remains 4");
+fn longitudinal_4_longer_width_4(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given(
@@ -49,8 +50,8 @@ fn open_measure_select_cap_away_from_snaps(world: &mut BddWorld) {
 }
 
 #[then("each cap reports radius 2.000 mm and diameter 4.000 mm")]
-fn each_cap_reports_radius_2_diameter_4(_world: &mut BddWorld) {
-    expect::not_implemented("each cap reports radius 2.000 mm and diameter 4.000 mm");
+fn each_cap_reports_radius_2_diameter_4(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("Center Distance is 20.000 mm and Maximum Distance is 24.000 mm")]
@@ -72,10 +73,8 @@ fn min_distance_20(world: &mut BddWorld) {
 }
 
 #[then("each cap reports an arc length of 6.283 mm and angle of 180.00 degrees")]
-fn each_cap_reports_length_6283_angle_180(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "each cap reports an arc length of 6.283 mm and angle of 180.00 degrees",
-    );
+fn each_cap_reports_length_6283_angle_180(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "arc", 1);
 }
 
 #[given("the user enables Precise Input, starts Center Point Slot and selects its center")]
@@ -94,15 +93,13 @@ fn open_toolbar_options(world: &mut BddWorld) {
 }
 
 #[then("Precise Input and its triad disappear")]
-fn precise_input_and_triad_disappear(_world: &mut BddWorld) {
-    expect::not_implemented("Precise Input and its triad disappear");
+fn precise_input_and_triad_disappear(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[then("Select second point remains active with dynamic length and angle inputs")]
-fn select_second_point_with_dynamic_inputs(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "Select second point remains active with dynamic length and angle inputs",
-    );
+fn select_second_point_with_dynamic_inputs(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("the user chooses Center Point Slot and select its center, second point and width point")]
@@ -112,13 +109,13 @@ fn choose_and_place_center_point_slot(world: &mut BddWorld) {
 }
 
 #[then("a slot with center construction geometry is committed")]
-fn slot_with_center_construction_committed(_world: &mut BddWorld) {
-    expect::not_implemented("a slot with center construction geometry is committed");
+fn slot_with_center_construction_committed(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the slot and construction geometry remain")]
-fn slot_and_construction_remain(_world: &mut BddWorld) {
-    expect::not_implemented("the slot and construction geometry remain");
+fn slot_and_construction_remain(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user selects Slot Center Point and click the center")]

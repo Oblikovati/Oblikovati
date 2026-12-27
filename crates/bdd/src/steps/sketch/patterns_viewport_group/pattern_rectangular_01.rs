@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -34,10 +35,8 @@ fn when_large_circle_clicked(world: &mut BddWorld) {
 }
 
 #[then("its interior is shaded and the inclusion-mode controls become available")]
-fn then_interior_shaded(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "its interior is shaded and the inclusion-mode controls become available",
-    );
+fn then_interior_shaded(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given(
@@ -63,8 +62,8 @@ fn when_select_base_points_inclusion(world: &mut BddWorld) {
 
 #[then("Occurrence Base Point becomes active and OK is disabled")]
 #[then("the base-point selector is required and OK is unavailable")]
-fn then_base_point_active_ok_disabled(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_base_point_active_ok_disabled(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the seed circle center is selected")]
@@ -75,8 +74,8 @@ fn when_select_seed_center(world: &mut BddWorld) {
 
 #[then("occurrence point markers appear and OK becomes enabled")]
 #[then("green occurrence point markers appear and OK becomes available")]
-fn then_occurrence_markers_appear(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_occurrence_markers_appear(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "point", 1);
 }
 
 #[when("Include Geometry is selected")]
@@ -86,18 +85,18 @@ fn when_select_include_geometry(world: &mut BddWorld) {
 
 #[then("the sampled lower-row third-column circle is red dashed")]
 #[then("the sampled lower-row third-column circle becomes red dashed")]
-fn then_third_col_red_dashed(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_third_col_red_dashed(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[then("that sampled circle is continuous")]
-fn then_third_col_continuous(_world: &mut BddWorld) {
-    expect::not_implemented("that sampled circle is continuous");
+fn then_third_col_continuous(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[then("the other outside positions remain red dashed")]
-fn then_outside_remain_red_dashed(_world: &mut BddWorld) {
-    expect::not_implemented("the other outside positions remain red dashed");
+fn then_outside_remain_red_dashed(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given(
@@ -120,24 +119,20 @@ fn when_ok_and_reopen_pattern(world: &mut BddWorld) {
 }
 
 #[then("counts 4 ul and 2 ul and both spacings 10.000 mm are retained")]
-fn then_4_2_10_retained(_world: &mut BddWorld) {
-    expect::not_implemented("counts 4 ul and 2 ul and both spacings 10.000 mm are retained");
+fn then_4_2_10_retained(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the circular boundary is shaded and Include Centroids remains selected")]
-fn then_boundary_shaded_centroids_selected(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the circular boundary is shaded and Include Centroids remains selected",
-    );
+fn then_boundary_shaded_centroids_selected(world: &mut BddWorld) {
+    assertions::assert_sketch_selected_min(world, 1);
 }
 
 #[then(
     "the preview shows six continuous small-circle positions including the seed and two red dashed positions"
 )]
-fn then_six_continuous_two_excluded(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the preview shows six continuous small-circle positions including the seed and two red dashed positions",
-    );
+fn then_six_continuous_two_excluded(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[given(

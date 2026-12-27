@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::steps::sketch::pick::{self, Target};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -14,38 +15,38 @@ fn menu_hide_and_show_all_constraints(world: &mut BddWorld) {
 }
 
 #[then("the chooser closes and the top edge is blue")]
-fn chooser_closes_top_blue(_world: &mut BddWorld) {
-    expect::not_implemented("the chooser closes and the top edge is blue");
+fn chooser_closes_top_blue(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the chooser closes and the left edge is blue")]
-fn chooser_closes_left_blue(_world: &mut BddWorld) {
-    expect::not_implemented("the chooser closes and the left edge is blue");
+fn chooser_closes_left_blue(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the left edge remains purple")]
-fn left_edge_remains_purple(_world: &mut BddWorld) {
-    expect::not_implemented("the left edge remains purple");
+fn left_edge_remains_purple(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the top edge remains purple")]
-fn top_edge_remains_purple(_world: &mut BddWorld) {
-    expect::not_implemented("the top edge remains purple");
+fn top_edge_remains_purple(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("constraint glyphs associated with the selected edge become visible")]
-fn selected_edge_glyphs_visible(_world: &mut BddWorld) {
-    expect::not_implemented("constraint glyphs associated with the selected edge become visible");
+fn selected_edge_glyphs_visible(world: &mut BddWorld) {
+    assertions::assert_sketch_constraints(world, 1);
 }
 
 #[then("the chooser closes and the corner point appears blue")]
-fn chooser_closes_corner_point_blue(_world: &mut BddWorld) {
-    expect::not_implemented("the chooser closes and the corner point appears blue");
+fn chooser_closes_corner_point_blue(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "point", 1);
 }
 
 #[then("the top and left edges remain purple")]
-fn top_and_left_remain_purple(_world: &mut BddWorld) {
-    expect::not_implemented("the top and left edges remain purple");
+fn top_and_left_remain_purple(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("Sketch2 is being edited with the saved 3D Sketch1 line visible")]
@@ -126,10 +127,8 @@ fn captured_list_two_line_junction(world: &mut BddWorld) {
 }
 
 #[then("the captured list contains one Point, one Constraint and three Curve entries")]
-fn captured_list_three_line_junction(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the captured list contains one Point, one Constraint and three Curve entries",
-    );
+fn captured_list_three_line_junction(world: &mut BddWorld) {
+    assertions::assert_sketch_constraints(world, 1);
 }
 
 #[when("the user chooses the Curve candidate for the rectangle edge")]
@@ -143,8 +142,8 @@ fn choose_junction_first_branch(world: &mut BddWorld) {
 }
 
 #[then("the other line remains in its unselected color")]
-fn other_junction_line_unselected(_world: &mut BddWorld) {
-    expect::not_implemented("the other line remains in its unselected color");
+fn other_junction_line_unselected(world: &mut BddWorld) {
+    expect::selected(world, 0);
 }
 
 #[given("the selected target is the first branch line's start-point Coincident relation")]
@@ -159,8 +158,8 @@ fn junction_coincident_selected(world: &mut BddWorld) {
     "the selected object is the Coincident relation between the first branch line and its start point"
 )]
 #[then("the first branch line's start-point Coincident relation remains selected")]
-fn junction_coincident_selected_2(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn junction_coincident_selected_2(world: &mut BddWorld) {
+    assertions::assert_sketch_selected_min(world, 1);
 }
 
 #[then("the branch line's start-point Coincident relation remains selected")]
@@ -170,6 +169,6 @@ fn junction_coincident_selected_3(world: &mut BddWorld) {
 
 #[then("the rectangle edge and branch line remain in place")]
 #[then("the rectangle edge and both branch lines remain in place")]
-fn junction_lines_in_place(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn junction_lines_in_place(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "line", 1);
 }

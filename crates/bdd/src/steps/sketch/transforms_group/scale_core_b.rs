@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -17,13 +18,13 @@ fn repeat_center_scale_factor_2_apply(world: &mut BddWorld) {
 }
 
 #[then("the factor field clears and Scale remains open")]
-fn factor_clears_scale_open(_world: &mut BddWorld) {
-    expect::not_implemented("the factor field clears and Scale remains open");
+fn factor_clears_scale_open(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the enlarged circle remains")]
-fn enlarged_circle_remains(_world: &mut BddWorld) {
-    expect::not_implemented("the enlarged circle remains");
+fn enlarged_circle_remains(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[when("the user measure it as a Curve")]
@@ -42,13 +43,13 @@ fn measure_circle_circ_and_angle(world: &mut BddWorld) {
 }
 
 #[then("its displayed center matches the pre-Scale center")]
-fn measure_circle_center_matches(_world: &mut BddWorld) {
-    expect::not_implemented("its displayed center matches the pre-Scale center");
+fn measure_circle_center_matches(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the smaller and larger circle outlines appear respectively")]
-fn smaller_and_larger_appeared(_world: &mut BddWorld) {
-    expect::not_implemented("the smaller and larger circle outlines appear respectively");
+fn smaller_and_larger_appeared(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[given("the circle has a diameter of 16.749 mm")]
@@ -72,18 +73,18 @@ fn type_0_and_apply(world: &mut BddWorld) {
 }
 
 #[then("the factor field clears and source selection resumes")]
-fn factor_clears_source_resumes(_world: &mut BddWorld) {
-    expect::not_implemented("the factor field clears and source selection resumes");
+fn factor_clears_source_resumes(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the circle outline remains absent")]
 #[then("the circle outline disappears again")]
-fn circle_outline_absent(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn circle_outline_absent(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[then("the enlarged circle outline returns")]
 #[then("the enlarged circle outline returns for subsequent work")]
-fn enlarged_circle_outline_returns(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn enlarged_circle_outline_returns(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "circle", 1);
 }

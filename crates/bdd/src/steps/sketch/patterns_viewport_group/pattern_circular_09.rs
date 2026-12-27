@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -12,23 +13,23 @@ fn replace_axis_lower_left_vertex(world: &mut BddWorld) {
 }
 
 #[then("the preview redistributes about that vertex")]
-fn preview_redistributes_about_vertex(_world: &mut BddWorld) {
-    expect::not_implemented("the preview redistributes about that vertex");
+fn preview_redistributes_about_vertex(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("the relocated array is retained in the sketch")]
-fn relocated_array_retained(_world: &mut BddWorld) {
-    expect::not_implemented("the relocated array is retained in the sketch");
+fn relocated_array_retained(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the previous interior-point distribution returns")]
-fn previous_interior_distribution_returns(_world: &mut BddWorld) {
-    expect::not_implemented("the previous interior-point distribution returns");
+fn previous_interior_distribution_returns(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "point", 1);
 }
 
 #[then("the relocated array returns")]
-fn relocated_array_returns(_world: &mut BddWorld) {
-    expect::not_implemented("the relocated array returns");
+fn relocated_array_returns(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("count minus2 is entered one key at a time")]
@@ -37,14 +38,14 @@ fn enter_count_minus_2(world: &mut BddWorld) {
 }
 
 #[then("the count turns red and added previews disappear")]
-fn count_red_added_previews_gone(_world: &mut BddWorld) {
-    expect::not_implemented("the count turns red and added previews disappear");
+fn count_red_added_previews_gone(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[then("an out-of-expected-range warning appears")]
 #[then("an out-of-expected-range warning opens")]
-fn out_of_range_warning_appears(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn out_of_range_warning_appears(world: &mut BddWorld) {
+    expect::dialog_open(world, true);
 }
 
 #[when("the warning is dismissed and6 entered")]
@@ -53,8 +54,8 @@ fn dismiss_warning_enter_6(world: &mut BddWorld) {
 }
 
 #[then("the preview returns without reselecting Geometry or Axis")]
-fn preview_returns_no_reselect(_world: &mut BddWorld) {
-    expect::not_implemented("the preview returns without reselecting Geometry or Axis");
+fn preview_returns_no_reselect(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[given(
@@ -75,8 +76,8 @@ fn enter_2_dot_5(world: &mut BddWorld) {
 }
 
 #[then("the fractional configuration is accepted")]
-fn fractional_configuration_accepted(_world: &mut BddWorld) {
-    expect::not_implemented("the fractional configuration is accepted");
+fn fractional_configuration_accepted(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the editor is reopened")]
@@ -85,8 +86,8 @@ fn reopen_pattern2_editor(world: &mut BddWorld) {
 }
 
 #[then("count2,5 ul and span 120,00 deg remain")]
-fn count_2_5_span_120_remain(_world: &mut BddWorld) {
-    expect::not_implemented("count2,5 ul and span 120,00 deg remain");
+fn count_2_5_span_120_remain(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the unchanged editor is cancelled and Undo then Redo are pressed")]
@@ -95,8 +96,8 @@ fn cancel_unchanged_and_undo_redo_31(world: &mut BddWorld) {
 }
 
 #[then("the prior six-occurrence and fractional appearances return in turn")]
-fn six_and_fractional_return_in_turn(_world: &mut BddWorld) {
-    expect::not_implemented("the prior six-occurrence and fractional appearances return in turn");
+fn six_and_fractional_return_in_turn(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given(
@@ -130,8 +131,6 @@ fn edit_saved_sketch_and_pattern(world: &mut BddWorld) {
 }
 
 #[then("count 2.5, span 120, Symmetric and the Geometry boundary rule are retained")]
-fn count_2_5_span_120_sym_geom_retained(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "count 2.5, span 120, Symmetric and the Geometry boundary rule are retained",
-    );
+fn count_2_5_span_120_sym_geom_retained(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }

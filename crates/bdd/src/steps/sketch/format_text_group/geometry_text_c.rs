@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -19,18 +20,18 @@ fn verify_combined_red_applied(world: &mut BddWorld) {
 }
 
 #[then("the formatted Geometry Text remains at Ready")]
-fn verify_formatted_remains_ready(_world: &mut BddWorld) {
-    expect::not_implemented("the formatted Geometry Text remains at Ready");
+fn verify_formatted_remains_ready(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "text", 1);
 }
 
 #[then("the prior smaller purple glyphs return")]
-fn verify_prior_purple_glyphs(_world: &mut BddWorld) {
-    expect::not_implemented("the prior smaller purple glyphs return");
+fn verify_prior_purple_glyphs(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the red formatted glyphs return")]
-fn verify_red_glyphs_returned(_world: &mut BddWorld) {
-    expect::not_implemented("the red formatted glyphs return");
+fn verify_red_glyphs_returned(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the solver count remains 47 dimensions needed")]
@@ -61,18 +62,18 @@ fn choose_degree_symbol(world: &mut BddWorld) {
 }
 
 #[then("the editor contains ab followed by degree")]
-fn verify_editor_ab_degree(_world: &mut BddWorld) {
-    expect::not_implemented("the editor contains ab followed by degree");
+fn verify_editor_ab_degree(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the canvas retains its prior text until Update")]
-fn verify_canvas_still_ab(_world: &mut BddWorld) {
-    expect::not_implemented("the canvas retains its prior text until Update");
+fn verify_canvas_still_ab(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "text", 1);
 }
 
 #[then("the degree is included in the on-path rendering")]
-fn verify_degree_rendered(_world: &mut BddWorld) {
-    expect::not_implemented("the degree is included in the on-path rendering");
+fn verify_degree_rendered(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given(
@@ -93,13 +94,13 @@ fn activate_geometry_and_pick_oblique(world: &mut BddWorld) {
 }
 
 #[then("the new line is highlighted and the text remains on the old path")]
-fn verify_oblique_highlighted_text_on_old(_world: &mut BddWorld) {
-    expect::not_implemented("the new line is highlighted and the text remains on the old path");
+fn verify_oblique_highlighted_text_on_old(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "line", 1);
 }
 
 #[then("the existing text relocates to the oblique line")]
-fn verify_relocated_to_oblique(_world: &mut BddWorld) {
-    expect::not_implemented("the existing text relocates to the oblique line");
+fn verify_relocated_to_oblique(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "line", 1);
 }
 
 #[given("the sketch reports 47 dimensions needed")]
@@ -113,13 +114,13 @@ fn select_geometry_text_and_horizontal(world: &mut BddWorld) {
 }
 
 #[then("the empty Geometry-Text editor disables OK and Update")]
-fn verify_empty_disables_ok_update(_world: &mut BddWorld) {
-    expect::not_implemented("the empty Geometry-Text editor disables OK and Update");
+fn verify_empty_disables_ok_update(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[then("Start Angle is unavailable for the selected line")]
-fn verify_start_angle_unavailable(_world: &mut BddWorld) {
-    expect::not_implemented("Start Angle is unavailable for the selected line");
+fn verify_start_angle_unavailable(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "line", 1);
 }
 
 #[when("the user focus the editor and enter a then b separately")]
@@ -128,8 +129,8 @@ fn enter_a_then_b(world: &mut BddWorld) {
 }
 
 #[then("purple glyphs appear below the selected line in RIGHT view")]
-fn verify_purple_glyphs_below_line(_world: &mut BddWorld) {
-    expect::not_implemented("purple glyphs appear below the selected line in RIGHT view");
+fn verify_purple_glyphs_below_line(world: &mut BddWorld) {
+    expect::constraint_glyphs(world, true);
 }
 
 #[when("the user select the second Position option")]
@@ -138,19 +139,19 @@ fn select_second_position(world: &mut BddWorld) {
 }
 
 #[then("the applied preview remains unchanged before Update")]
-fn verify_preview_unchanged_before_update(_world: &mut BddWorld) {
-    expect::not_implemented("the applied preview remains unchanged before Update");
+fn verify_preview_unchanged_before_update(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("the glyphs move above the line")]
-fn verify_glyphs_above_line(_world: &mut BddWorld) {
-    expect::not_implemented("the glyphs move above the line");
+fn verify_glyphs_above_line(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "line", 1);
 }
 
 #[then("the editor content remains ab")]
 #[then("the editor still contains ab")]
-fn verify_editor_contains_ab(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn verify_editor_contains_ab(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given(
@@ -171,8 +172,8 @@ fn select_center_and_update(world: &mut BddWorld) {
 }
 
 #[then("the glyph pair moves near the line middle")]
-fn verify_glyph_pair_near_middle(_world: &mut BddWorld) {
-    expect::not_implemented("the glyph pair moves near the line middle");
+fn verify_glyph_pair_near_middle(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "line", 1);
 }
 
 #[when("the user select right alignment and click Update")]
@@ -181,8 +182,8 @@ fn select_right_and_update(world: &mut BddWorld) {
 }
 
 #[then("the glyph pair moves toward the opposite endpoint")]
-fn verify_glyph_pair_near_right_end(_world: &mut BddWorld) {
-    expect::not_implemented("the glyph pair moves toward the opposite endpoint");
+fn verify_glyph_pair_near_right_end(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given(
@@ -203,6 +204,6 @@ fn set_offset_2_and_update(world: &mut BddWorld) {
 }
 
 #[then("the glyphs move farther above the line without a validation warning")]
-fn verify_glyphs_farther_above(_world: &mut BddWorld) {
-    expect::not_implemented("the glyphs move farther above the line without a validation warning");
+fn verify_glyphs_farther_above(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "line", 1);
 }

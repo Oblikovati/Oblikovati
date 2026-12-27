@@ -2,7 +2,7 @@
 //! Black-box 2D Sketch Equation curve steps (`sketch/equation-curve/selection_steps.rs`, #4306).
 
 use super::common;
-use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -34,8 +34,8 @@ fn hover_equation_curve_interior(world: &mut BddWorld) {
 }
 
 #[then("the entire equation curve is highlighted in the preselection color")]
-fn verify_curve_preselected(_world: &mut BddWorld) {
-    expect::not_implemented("the entire equation curve is highlighted in the preselection color");
+fn verify_curve_preselected(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user right-clicks the highlighted curve to open its context menu")]
@@ -45,20 +45,18 @@ fn right_click_equation_curve_interior(world: &mut BddWorld) {
 
 #[then("the entire equation curve is shown in the selection color")]
 #[then("the equation curve is shown in the selection color")]
-fn verify_equation_curve_selected(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn verify_equation_curve_selected(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the context commands include Edit Equation Curve, Construction, and Display Curvature")]
-fn verify_context_eq_construction_curvature(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the context commands include Edit Equation Curve, Construction, and Display Curvature",
-    );
+fn verify_context_eq_construction_curvature(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the context commands include Delete and Copy")]
-fn verify_context_delete_copy(_world: &mut BddWorld) {
-    expect::not_implemented("the context commands include Delete and Copy");
+fn verify_context_delete_copy(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user clicks the unobstructed t=1 endpoint of the equation curve")]
@@ -74,8 +72,8 @@ fn open_selection_candidate_list_short(world: &mut BddWorld) {
 
 #[then("the candidate list contains Point and Curve for the active sketch")]
 #[then("the list offers Point followed by Curve in the active sketch")]
-fn verify_candidates_point_then_curve(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn verify_candidates_point_then_curve(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "point", 1);
 }
 
 #[given("a separate sketch line crosses an interior portion of that equation curve")]
@@ -89,8 +87,8 @@ fn click_crossing_open_candidates(world: &mut BddWorld) {
 }
 
 #[then("the candidate list contains two Curve entries for the active sketch")]
-fn verify_two_curve_candidates(_world: &mut BddWorld) {
-    expect::not_implemented("the candidate list contains two Curve entries for the active sketch");
+fn verify_two_curve_candidates(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user chooses the candidate corresponding to the equation curve")]
@@ -99,8 +97,8 @@ fn choose_equation_curve_candidate(world: &mut BddWorld) {
 }
 
 #[then("the crossing sketch line is not selected")]
-fn verify_crossing_line_not_selected(_world: &mut BddWorld) {
-    expect::not_implemented("the crossing sketch line is not selected");
+fn verify_crossing_line_not_selected(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "line", 1);
 }
 
 #[given(

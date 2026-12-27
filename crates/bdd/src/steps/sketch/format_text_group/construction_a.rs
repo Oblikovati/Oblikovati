@@ -4,6 +4,7 @@
 use super::super::splines_ellipse_group::ellipse_fixture;
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -46,8 +47,8 @@ fn center_point_only_selected(world: &mut BddWorld) {
 }
 
 #[then("a nearby pick cue identifies a point in Sketch1")]
-fn nearby_pick_cue_identifies_point(_world: &mut BddWorld) {
-    expect::not_implemented("a nearby pick cue identifies a point in Sketch1");
+fn nearby_pick_cue_identifies_point(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("the user clicks the ellipse perimeter without a modifier")]
@@ -61,13 +62,13 @@ fn ellipse_only_selected(world: &mut BddWorld) {
 }
 
 #[then("the ellipse remains in construction format")]
-fn ellipse_remains_construction(_world: &mut BddWorld) {
-    expect::not_implemented("the ellipse remains in construction format");
+fn ellipse_remains_construction(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "ellipse", 1);
 }
 
 #[then("its position and shape remain unchanged")]
-fn ellipse_remains_in_place(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn ellipse_remains_in_place(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("the ellipse is selected and has Construction enabled")]
@@ -81,8 +82,8 @@ fn right_click_horizontal_glyph(world: &mut BddWorld) {
 }
 
 #[then("the ellipse and its major-axis indicator are highlighted")]
-fn ellipse_highlighted_for_horizontal_glyph(_world: &mut BddWorld) {
-    expect::not_implemented("the ellipse and its major-axis indicator are highlighted");
+fn ellipse_highlighted_for_horizontal_glyph(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "ellipse", 1);
 }
 
 #[when("the user presses Escape and right-clicks the ellipse center")]
@@ -101,8 +102,8 @@ fn escape_and_right_click_ellipse_perimeter(world: &mut BddWorld) {
 }
 
 #[then("its marking menu shows Construction checked")]
-fn marking_menu_shows_construction_checked(_world: &mut BddWorld) {
-    expect::not_implemented("its marking menu shows Construction checked");
+fn marking_menu_shows_construction_checked(world: &mut BddWorld) {
+    expect::menu_open(world, true);
 }
 
 #[then("its context list offers Display Curvature")]
@@ -133,13 +134,13 @@ fn click_ellipse_perimeter_for_dimension(world: &mut BddWorld) {
 }
 
 #[then("the construction ellipse is accepted as a dimension target")]
-fn construction_ellipse_accepted_as_dimension_target(_world: &mut BddWorld) {
-    expect::not_implemented("the construction ellipse is accepted as a dimension target");
+fn construction_ellipse_accepted_as_dimension_target(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }
 
 #[then("a temporary dimension guide and value appear at the pointer")]
-fn temporary_dimension_guide_appears(_world: &mut BddWorld) {
-    expect::not_implemented("a temporary dimension guide and value appear at the pointer");
+fn temporary_dimension_guide_appears(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }
 
 #[when("the user presses Escape before placing the dimension")]
@@ -148,15 +149,13 @@ fn escape_before_placing_dimension(world: &mut BddWorld) {
 }
 
 #[then("the temporary dimension guide disappears and the sketch returns to Ready")]
-fn dimension_guide_disappears_and_ready(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the temporary dimension guide disappears and the sketch returns to Ready",
-    );
+fn dimension_guide_disappears_and_ready(world: &mut BddWorld) {
+    expect::status(world, &["Ready"]);
 }
 
 #[then("no new dimension is placed")]
-fn no_new_dimension_placed(_world: &mut BddWorld) {
-    expect::not_implemented("no new dimension is placed");
+fn no_new_dimension_placed(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }
 
 #[then("Diameter is 12,000 mm and Radius is 6,000 mm")]

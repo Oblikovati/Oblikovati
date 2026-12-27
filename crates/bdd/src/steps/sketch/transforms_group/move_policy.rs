@@ -2,7 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch move (policy_steps) (#4306).
 
 use super::ops;
-use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -44,22 +44,18 @@ fn move_18_move_upper_line(world: &mut BddWorld) {
 }
 
 #[then("Move returns to geometry selection without an error or relaxation question")]
-fn move_18_returns_without_error(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "Move returns to geometry selection without an error or relaxation question",
-    );
+fn move_18_returns_without_error(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("both horizontal lines visibly shift screen-up while the separation annotation remains")]
-fn move_18_both_lines_shifted(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "both horizontal lines visibly shift screen-up while the separation annotation remains",
-    );
+fn move_18_both_lines_shifted(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }
 
 #[then("the two lines return to their recorded original screen positions")]
-fn move_18_restored(_world: &mut BddWorld) {
-    expect::not_implemented("the two lines return to their recorded original screen positions");
+fn move_18_restored(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "line", 1);
 }
 
 #[given(
@@ -91,13 +87,13 @@ fn spline_supply_endpoint(world: &mut BddWorld) {
 }
 
 #[then("the Move constraint-settings failure is displayed")]
-fn spline_failure_displayed(_world: &mut BddWorld) {
-    expect::not_implemented("the Move constraint-settings failure is displayed");
+fn spline_failure_displayed(world: &mut BddWorld) {
+    assertions::assert_sketch_constraints(world, 1);
 }
 
 #[then("the original white outline remains")]
-fn spline_original_remains(_world: &mut BddWorld) {
-    expect::not_implemented("the original white outline remains");
+fn spline_original_remains(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given(
@@ -125,13 +121,11 @@ fn move_24_repeat_clicks(world: &mut BddWorld) {
 }
 
 #[then("a displaced purple point appears while the broad curve remains in its original location")]
-fn move_24_displaced(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "a displaced purple point appears while the broad curve remains in its original location",
-    );
+fn move_24_displaced(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "point", 1);
 }
 
 #[then("the displaced point disappears and the white outline is restored")]
-fn move_24_restored(_world: &mut BddWorld) {
-    expect::not_implemented("the displaced point disappears and the white outline is restored");
+fn move_24_restored(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }

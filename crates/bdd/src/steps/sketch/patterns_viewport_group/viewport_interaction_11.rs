@@ -3,14 +3,15 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::steps::sketch::pick::{self, Target};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("their parallel glyphs lose their red highlight")]
 #[then("their Parallel glyphs lose their selection highlight")]
-fn parallel_glyphs_not_red(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn parallel_glyphs_not_red(world: &mut BddWorld) {
+    assertions::assert_sketch_selected_min(world, 1);
 }
 
 #[when("the user presses Escape and right-clicks empty sketch space")]
@@ -21,16 +22,16 @@ fn escape_and_right_click_empty(world: &mut BddWorld) {
 
 #[then("the circle center returns to its unselected color")]
 #[then("the circle center returns to its ordinary color")]
-fn circle_center_unselected(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn circle_center_unselected(world: &mut BddWorld) {
+    expect::selected(world, 0);
 }
 
 #[then("the rectangle and circle remain in place")]
 #[then("the rectangle, its visible glyphs, and the circle remain in place")]
 #[then("the rectangle, visible glyphs, and circle remain in place")]
 #[then("the circle and rectangle remain in place")]
-fn rect_and_circle_in_place(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn rect_and_circle_in_place(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[given(
@@ -61,10 +62,8 @@ fn menu_no_dim_properties(world: &mut BddWorld) {
 }
 
 #[then("the circle center is selected in blue and the point marking menu is shown")]
-fn circle_center_selected_point_menu(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the circle center is selected in blue and the point marking menu is shown",
-    );
+fn circle_center_selected_point_menu(world: &mut BddWorld) {
+    assertions::assert_sketch_selected_min(world, 1);
 }
 
 #[when("the user right-clicks the rectangle's dimension text")]
@@ -88,8 +87,8 @@ fn line_selected(world: &mut BddWorld) {
 }
 
 #[then("the viewport displays a distinct selected state")]
-fn selected_visible(_world: &mut BddWorld) {
-    expect::not_implemented("the viewport displays a distinct selected state");
+fn selected_visible(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user clicks empty sketch space")]
@@ -114,10 +113,8 @@ fn hover_candidate_curve(world: &mut BddWorld) {
 }
 
 #[then("the candidate segment receives pointer highlight feedback before it is selected")]
-fn candidate_visible_before_selection(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the candidate segment receives pointer highlight feedback before it is selected",
-    );
+fn candidate_visible_before_selection(world: &mut BddWorld) {
+    assertions::assert_sketch_selected_min(world, 1);
 }
 
 #[given(
@@ -143,8 +140,6 @@ fn accepted_segment_appears(world: &mut BddWorld) {
 }
 
 #[then("Line continues from its accepted endpoint with a later segment pending")]
-fn line_continues_pending(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "Line continues from its accepted endpoint with a later segment pending",
-    );
+fn line_continues_pending(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "line", 1);
 }

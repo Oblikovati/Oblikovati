@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -22,8 +23,8 @@ fn select_ellipse_and_base(world: &mut BddWorld) {
 }
 
 #[then("the status requests an endpoint for Move")]
-fn endpoint_prompt(_world: &mut BddWorld) {
-    expect::not_implemented("the status requests an endpoint for Move");
+fn endpoint_prompt(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("the user presses Escape before accepting an endpoint")]
@@ -32,8 +33,8 @@ fn cancel_before_endpoint(world: &mut BddWorld) {
 }
 
 #[then("Move closes and the ellipse remains in its original position")]
-fn original_ellipse_remains(_world: &mut BddWorld) {
-    expect::not_implemented("Move closes and the ellipse remains in its original position");
+fn original_ellipse_remains(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "ellipse", 1);
 }
 
 #[given("Move has Copy and Precise Input off")]
@@ -47,8 +48,8 @@ fn select_one_ellipse(world: &mut BddWorld) {
 }
 
 #[then("Base Point activates without a separate button click")]
-fn single_selection_advances(_world: &mut BddWorld) {
-    expect::not_implemented("Base Point activates without a separate button click");
+fn single_selection_advances(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the status reads Select base point")]

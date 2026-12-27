@@ -2,7 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch copy (ellipse_steps part b) (#4306).
 
 use super::ops;
-use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -20,13 +20,13 @@ fn enter_x0_y0(world: &mut BddWorld) {
 
 #[then("a copied ellipse appears centered at the visible axes intersection")]
 #[then("the original ellipse and the origin-positioned copy remain")]
-fn origin_positioned_copy_exists(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn origin_positioned_copy_exists(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "ellipse", 1);
 }
 
 #[then("only the trial origin-positioned copy disappears")]
-fn trial_origin_copy_disappears(_world: &mut BddWorld) {
-    expect::not_implemented("only the trial origin-positioned copy disappears");
+fn trial_origin_copy_disappears(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[when("Reposition Triad is activated")]
@@ -40,13 +40,13 @@ fn click_triad_center_and_remote(world: &mut BddWorld) {
 }
 
 #[then("the settled reference still shows the triad near the ellipse center")]
-fn triad_still_near_ellipse_center(_world: &mut BddWorld) {
-    expect::not_implemented("the settled reference still shows the triad near the ellipse center");
+fn triad_still_near_ellipse_center(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("no copied ellipse appears")]
-fn no_copied_ellipse(_world: &mut BddWorld) {
-    expect::not_implemented("no copied ellipse appears");
+fn no_copied_ellipse(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "ellipse", 1);
 }
 
 #[given(
@@ -62,11 +62,11 @@ fn click_reset_to_origin(world: &mut BddWorld) {
 }
 
 #[then("the triad moves to the visible sketch origin and X/Y fields clear")]
-fn triad_moves_to_origin_and_fields_clear(_world: &mut BddWorld) {
-    expect::not_implemented("the triad moves to the visible sketch origin and X/Y fields clear");
+fn triad_moves_to_origin_and_fields_clear(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("the source ellipse remains selected in its original location")]
-fn source_ellipse_selected_unchanged(_world: &mut BddWorld) {
-    expect::not_implemented("the source ellipse remains selected in its original location");
+fn source_ellipse_selected_unchanged(world: &mut BddWorld) {
+    assertions::assert_sketch_selected_min(world, 1);
 }

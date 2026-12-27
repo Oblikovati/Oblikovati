@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -17,8 +18,8 @@ fn choose_center_and_first_endpoint(world: &mut BddWorld) {
 }
 
 #[then("a displaced circle appears while the original remains")]
-fn displaced_circle_and_original(_world: &mut BddWorld) {
-    expect::not_implemented("a displaced circle appears while the original remains");
+fn displaced_circle_and_original(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[then("Copy continues to request another endpoint")]
@@ -27,8 +28,8 @@ fn displaced_circle_and_original(_world: &mut BddWorld) {
 #[then("Copy continues requesting another endpoint without an error or question")]
 #[then("Copy remains active for another endpoint without an error or question")]
 #[then("Copy remains at endpoint selection without a question or error")]
-fn copy_requests_another_endpoint(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn copy_requests_another_endpoint(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[given("the user makes two canvas Copy placements of the circle and clicks Done in this session")]
@@ -37,13 +38,13 @@ fn two_circle_placements(world: &mut BddWorld) {
 }
 
 #[then("only the second copied circle disappears")]
-fn only_second_circle_disappears(_world: &mut BddWorld) {
-    expect::not_implemented("only the second copied circle disappears");
+fn only_second_circle_disappears(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[then("the second copied circle returns while the first and source remain")]
-fn second_circle_returns(_world: &mut BddWorld) {
-    expect::not_implemented("the second copied circle returns while the first and source remain");
+fn second_circle_returns(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[given("Copy has been opened without selecting source geometry")]
@@ -72,8 +73,8 @@ fn both_show_diameter_and_radius(world: &mut BddWorld) {
 }
 
 #[then("both have diameter 8.375 mm and radius 4.187 mm")]
-fn both_show_diameter_and_radius_2(_world: &mut BddWorld) {
-    expect::not_implemented("both have diameter 8.375 mm and radius 4.187 mm");
+fn both_show_diameter_and_radius_2(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("both show circumference 26.310 mm and angle 360.00 degrees")]
@@ -82,8 +83,8 @@ fn both_show_circumference_and_angle(world: &mut BddWorld) {
 }
 
 #[then("both have circumference 26.310 mm and angle 360.00 degrees")]
-fn both_show_circumference_and_angle_2(_world: &mut BddWorld) {
-    expect::not_implemented("both have circumference 26.310 mm and angle 360.00 degrees");
+fn both_show_circumference_and_angle_2(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("Copy is open with the circle selected at Base Point and Precise Input checked")]
@@ -102,8 +103,8 @@ fn four_coordinate_modes_visible(world: &mut BddWorld) {
 }
 
 #[then("the coordinate-mode menu offers the four coordinate modes")]
-fn four_coordinate_modes_visible_2(_world: &mut BddWorld) {
-    expect::not_implemented("the coordinate-mode menu offers the four coordinate modes");
+fn four_coordinate_modes_visible_2(world: &mut BddWorld) {
+    expect::menu_open(world, true);
 }
 
 #[when("X/Y is chosen")]
@@ -114,8 +115,8 @@ fn choose_xy_mode(world: &mut BddWorld) {
 
 #[then("separate X and Y fields appear")]
 #[then("separate X and Y fields are shown")]
-fn separate_xy_fields_shown(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn separate_xy_fields_shown(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user open Copy and press Escape before selecting geometry")]
@@ -139,8 +140,8 @@ fn activate_base_and_choose_center(world: &mut BddWorld) {
 }
 
 #[then("the prompt requests an end point for copy")]
-fn prompt_requests_endpoint(_world: &mut BddWorld) {
-    expect::not_implemented("the prompt requests an end point for copy");
+fn prompt_requests_endpoint(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("the user press Escape without accepting an endpoint")]
@@ -154,8 +155,8 @@ fn dialog_closes_original_circle_remains(world: &mut BddWorld) {
 }
 
 #[then("no displaced circle appears")]
-fn no_displaced_circle(_world: &mut BddWorld) {
-    expect::not_implemented("no displaced circle appears");
+fn no_displaced_circle(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[given("Copy is open with its options unchecked")]

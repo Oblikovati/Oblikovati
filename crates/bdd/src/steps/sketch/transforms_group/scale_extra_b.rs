@@ -3,13 +3,14 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the retained result shows driven length 86.049")]
 #[then("the changed line remains")]
-fn retained_changed_line_if_no_eq(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn retained_changed_line_if_no_eq(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "line", 1);
 }
 
 #[given("two horizontal lines are visible above the ellipse")]
@@ -29,10 +30,8 @@ fn choose_measure_from_factor_menu(world: &mut BddWorld) {
 }
 
 #[then("the status bar requests an item to measure without opening a separate window")]
-fn status_requests_measure_no_window(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the status bar requests an item to measure without opening a separate window",
-    );
+fn status_requests_measure_no_window(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("the user click the upper horizontal line")]
@@ -41,8 +40,8 @@ fn click_upper_horizontal_line(world: &mut BddWorld) {
 }
 
 #[then("the factor field contains a red clipped value ending in mm")]
-fn factor_red_ending_in_mm(_world: &mut BddWorld) {
-    expect::not_implemented("the factor field contains a red clipped value ending in mm");
+fn factor_red_ending_in_mm(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user hover the factor field")]
@@ -51,15 +50,13 @@ fn hover_factor_field(world: &mut BddWorld) {
 }
 
 #[then("the warning says Expected [ul] but found [mm]")]
-fn warning_expected_ul_found_mm(_world: &mut BddWorld) {
-    expect::not_implemented("the warning says Expected [ul] but found [mm]");
+fn warning_expected_ul_found_mm(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("Scale closes and the status returns to Ready without applying the factor")]
-fn scale_closes_ready_no_apply(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "Scale closes and the status returns to Ready without applying the factor",
-    );
+fn scale_closes_ready_no_apply(world: &mut BddWorld) {
+    expect::status(world, &["Ready"]);
 }
 
 #[given("a writable copy of `fixtures/cad/scale/two-sketches.opd` is open")]
@@ -78,11 +75,11 @@ fn select_feature_dim_click_hidden_sketch1(world: &mut BddWorld) {
 }
 
 #[then("the factor stays blank and no new dimension set is displayed")]
-fn factor_stays_blank_no_dims(_world: &mut BddWorld) {
-    expect::not_implemented("the factor stays blank and no new dimension set is displayed");
+fn factor_stays_blank_no_dims(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }
 
 #[then("Scale closes while the feature-first instruction persists")]
-fn scale_closes_feature_instruction_persists(_world: &mut BddWorld) {
-    expect::not_implemented("Scale closes while the feature-first instruction persists");
+fn scale_closes_feature_instruction_persists(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }

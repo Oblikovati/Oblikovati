@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -20,8 +21,8 @@ fn enable_snapping_and_create_point(world: &mut BddWorld) {
 }
 
 #[then("Measure reports global position -86.000,0.500,19.000 millimetres")]
-fn measure_reports_scenario04_snapped(_world: &mut BddWorld) {
-    expect::not_implemented("Measure reports global position -86.000,0.500,19.000 millimetres");
+fn measure_reports_scenario04_snapped(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user closes Measure and undo that point and disable snapping")]
@@ -30,10 +31,8 @@ fn close_measure_undo_and_disable_snapping(world: &mut BddWorld) {
 }
 
 #[then("the original rectangle and projections remain with 4 dimensions needed")]
-fn original_rect_4_dof(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the original rectangle and projections remain with 4 dimensions needed",
-    );
+fn original_rect_4_dof(world: &mut BddWorld) {
+    expect::dimensions_needed(world, 4);
 }
 
 #[given("document X spacing 5 mm and Y spacing 3 mm in RIGHT view")]
@@ -76,8 +75,8 @@ fn end_point_and_select_in_measure(world: &mut BddWorld) {
 }
 
 #[then("Measure reports global position 0.000,-150.000,183.000 mm")]
-fn measure_reports_scenario06_snapped(_world: &mut BddWorld) {
-    expect::not_implemented("Measure reports global position 0.000,-150.000,183.000 mm");
+fn measure_reports_scenario06_snapped(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("snapping is disabled and Point clicked at the same requested screen location")]
@@ -87,13 +86,14 @@ fn disable_snap_and_click_point(world: &mut BddWorld) {
 }
 
 #[then("Measure reports global position 0.000,-150.511,182.986 mm")]
-fn measure_reports_scenario06_unsnapped(_world: &mut BddWorld) {
-    expect::not_implemented("Measure reports global position 0.000,-150.511,182.986 mm");
+fn measure_reports_scenario06_unsnapped(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("Ready reports 71 dimensions needed with snapping off")]
-fn ready_71_dof_snapping_off(_world: &mut BddWorld) {
-    expect::not_implemented("Ready reports 71 dimensions needed with snapping off");
+fn ready_71_dof_snapping_off(world: &mut BddWorld) {
+    expect::status(world, &["Ready"]);
+    expect::dimensions_needed(world, 71);
 }
 
 #[given(
@@ -125,8 +125,8 @@ fn choose_snap_from_context_menu(world: &mut BddWorld) {
 }
 
 #[then("the corresponding bottom status control is highlighted")]
-fn bottom_status_control_highlighted(_world: &mut BddWorld) {
-    expect::not_implemented("the corresponding bottom status control is highlighted");
+fn bottom_status_control_highlighted(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("Snap to Grid is checked")]

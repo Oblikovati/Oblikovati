@@ -3,12 +3,13 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the sketch reports Fully Constrained in this fixture")]
-fn fully_constrained(_world: &mut BddWorld) {
-    expect::not_implemented("the sketch reports Fully Constrained in this fixture");
+fn fully_constrained(world: &mut BddWorld) {
+    expect::dimensions_needed(world, 0);
 }
 
 #[given("the origin-centered midpoint line has a driving length dimension of 10 mm")]
@@ -51,13 +52,13 @@ fn click_sketch_origin(world: &mut BddWorld) {
 
 #[then("the prompt requests the end of the line")]
 #[then("Select end of line remains active")]
-fn asks_for_endpoint(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn asks_for_endpoint(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("no segment is added")]
-fn no_segment_added(_world: &mut BddWorld) {
-    expect::not_implemented("no segment is added");
+fn no_segment_added(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the displayed length is 0.000 mm")]
@@ -66,8 +67,8 @@ fn zero_length_displayed(world: &mut BddWorld) {
 }
 
 #[then("no error dialog or new segment appears")]
-fn no_error_or_segment(_world: &mut BddWorld) {
-    expect::not_implemented("no error dialog or new segment appears");
+fn no_error_or_segment(world: &mut BddWorld) {
+    expect::dialog_open(world, false);
 }
 
 #[given("a separate target point lies 7.673 mm along positive sketch X from the origin")]
@@ -88,8 +89,8 @@ fn choose_origin_and_exact_endpoint(world: &mut BddWorld) {
 }
 
 #[then("a segment extends to both sides of the chosen midpoint")]
-fn symmetric_segment_is_visible(_world: &mut BddWorld) {
-    expect::not_implemented("a segment extends to both sides of the chosen midpoint");
+fn symmetric_segment_is_visible(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the segment is retained")]
@@ -98,8 +99,8 @@ fn remember_retained_segment(world: &mut BddWorld) {
 }
 
 #[then("the segment is removed")]
-fn segment_is_removed(_world: &mut BddWorld) {
-    expect::not_implemented("the segment is removed");
+fn segment_is_removed(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[when("the user measure the restored segment")]

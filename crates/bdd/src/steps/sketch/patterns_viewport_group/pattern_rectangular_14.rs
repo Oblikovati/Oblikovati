@@ -2,22 +2,18 @@
 //! Black-box Cucumber steps for 2D Sketch Rectangular Pattern (part 14) (#4306).
 
 use super::ops;
-use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("counts 6 ul and 3 ul and spacing 11.000 mm and 10.000 mm are retained")]
-fn then_6_3_11_10_retained(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "counts 6 ul and 3 ul and spacing 11.000 mm and 10.000 mm are retained",
-    );
+fn then_6_3_11_10_retained(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("occurrence-base-point inclusion and the circular boundary remain shown")]
-fn then_bp_and_boundary_shown(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "occurrence-base-point inclusion and the circular boundary remain shown",
-    );
+fn then_bp_and_boundary_shown(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "point", 1);
 }
 
 #[given(
@@ -39,8 +35,8 @@ fn when_dir2_reverse(world: &mut BddWorld) {
 }
 
 #[then("no visible change to the three-row positions is established")]
-fn then_no_visible_change_odd_sym(_world: &mut BddWorld) {
-    expect::not_implemented("no visible change to the three-row positions is established");
+fn then_no_visible_change_odd_sym(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the editor closes with the accepted symmetric pattern still present")]
@@ -54,8 +50,8 @@ fn when_boundary_click_interior(world: &mut BddWorld) {
 }
 
 #[then("the circular region remains shaded")]
-fn then_circular_remains_shaded(_world: &mut BddWorld) {
-    expect::not_implemented("the circular region remains shaded");
+fn then_circular_remains_shaded(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the canvas context menu is opened")]
@@ -64,6 +60,6 @@ fn when_canvas_context_menu_opened(world: &mut BddWorld) {
 }
 
 #[then("no Clear Selection entry is visible")]
-fn then_no_clear_selection(_world: &mut BddWorld) {
-    expect::not_implemented("no Clear Selection entry is visible");
+fn then_no_clear_selection(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }

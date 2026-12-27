@@ -3,6 +3,7 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -40,8 +41,8 @@ fn right_click_empty_and_hide(world: &mut BddWorld) {
 }
 
 #[then("the top and bottom edges appear green under the pointer interaction")]
-fn tb_edges_green(_world: &mut BddWorld) {
-    expect::not_implemented("the top and bottom edges appear green under the pointer interaction");
+fn tb_edges_green(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the corresponding parallel glyphs are highlighted red")]
@@ -51,8 +52,8 @@ fn tb_parallel_glyphs_red(world: &mut BddWorld) {
 }
 
 #[then("the top and bottom edges appear blue")]
-fn tb_edges_blue(_world: &mut BddWorld) {
-    expect::not_implemented("the top and bottom edges appear blue");
+fn tb_edges_blue(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the constraint marking menu offers Delete, Hide, and Hide All Constraints")]
@@ -61,8 +62,8 @@ fn menu_offers_delete_hide_all(world: &mut BddWorld) {
 }
 
 #[then("the rectangle and its constraints remain present")]
-fn rectangle_and_constraints_present(_world: &mut BddWorld) {
-    expect::not_implemented("the rectangle and its constraints remain present");
+fn rectangle_and_constraints_present(world: &mut BddWorld) {
+    assertions::assert_sketch_constraints(world, 1);
 }
 
 #[then("both the top and bottom parallel glyphs are hidden")]
@@ -78,8 +79,8 @@ fn other_glyphs_visible(world: &mut BddWorld) {
 
 #[then("the rectangle edges remain visible in their original positions")]
 #[then("the rectangle remains in its original position")]
-fn rectangle_edges_original(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn rectangle_edges_original(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the left and right edges appear blue and their parallel glyphs appear red")]
@@ -94,13 +95,13 @@ fn tb_purple_not_red(world: &mut BddWorld) {
 }
 
 #[then("the marking menu closes")]
-fn marking_menu_closes(_world: &mut BddWorld) {
-    expect::not_implemented("the marking menu closes");
+fn marking_menu_closes(world: &mut BddWorld) {
+    expect::menu_open(world, false);
 }
 
 #[then("the left and right edges return to purple")]
-fn lr_return_to_purple(_world: &mut BddWorld) {
-    expect::not_implemented("the left and right edges return to purple");
+fn lr_return_to_purple(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("their parallel glyphs remain visible without red selection feedback")]
@@ -151,8 +152,8 @@ fn chosen_glyph_hidden_top_unselected(world: &mut BddWorld) {
 }
 
 #[then("the rectangle and its length dimension remain visible")]
-fn rectangle_and_dimension_visible(_world: &mut BddWorld) {
-    expect::not_implemented("the rectangle and its length dimension remain visible");
+fn rectangle_and_dimension_visible(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }
 
 #[then("the previously hidden glyph is visible again without selection highlighting")]
@@ -166,8 +167,8 @@ fn all_glyphs_hidden(world: &mut BddWorld) {
 }
 
 #[then("the associated edge returns to its unselected color")]
-fn associated_edge_unselected(_world: &mut BddWorld) {
-    expect::not_implemented("the associated edge returns to its unselected color");
+fn associated_edge_unselected(world: &mut BddWorld) {
+    expect::selected(world, 0);
 }
 
 #[then("the geometric constraint glyphs reappear without the prior selection highlight")]

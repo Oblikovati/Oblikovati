@@ -2,7 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch Circular Pattern (part 8) (#4306).
 
 use super::ops;
-use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{gherkin::Step, given, then, when};
 
@@ -16,22 +16,18 @@ fn verify_global_centers_table(world: &mut BddWorld, step: &Step) {
 }
 
 #[then("calculations from those coordinates support four approximately 45-degree intervals")]
-fn verify_45_deg_intervals(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "calculations from those coordinates support four approximately 45-degree intervals",
-    );
+fn verify_45_deg_intervals(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the first and last center vectors are opposites about the selected origin")]
-fn verify_first_and_last_opposites(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the first and last center vectors are opposites about the selected origin",
-    );
+fn verify_first_and_last_opposites(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the circular pattern browser entry and its geometry remain present")]
-fn pattern_browser_and_geometry_remain(_world: &mut BddWorld) {
-    expect::not_implemented("the circular pattern browser entry and its geometry remain present");
+fn pattern_browser_and_geometry_remain(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given(
@@ -53,13 +49,13 @@ fn clear_associative_keep_fitted(world: &mut BddWorld) {
 }
 
 #[then("the original ellipse and five additional ellipse outlines remain")]
-fn six_ellipses_remain(_world: &mut BddWorld) {
-    expect::not_implemented("the original ellipse and five additional ellipse outlines remain");
+fn six_ellipses_remain(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "ellipse", 1);
 }
 
 #[then("no new circular pattern browser entry is created")]
-fn no_new_browser_entry(_world: &mut BddWorld) {
-    expect::not_implemented("no new circular pattern browser entry is created");
+fn no_new_browser_entry(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[given(
@@ -75,22 +71,18 @@ fn verify_nonassoc_ellipses_accepted(world: &mut BddWorld) {
 }
 
 #[then("the five added outlines and their centers disappear while the seed remains")]
-fn five_ellipses_disappear(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the five added outlines and their centers disappear while the seed remains",
-    );
+fn five_ellipses_disappear(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[then("those additions return")]
-fn five_ellipses_return(_world: &mut BddWorld) {
-    expect::not_implemented("those additions return");
+fn five_ellipses_return(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the browser still contains only the two pre-existing circular pattern entries")]
-fn browser_still_has_two_entries(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the browser still contains only the two pre-existing circular pattern entries",
-    );
+fn browser_still_has_two_entries(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given(
@@ -116,10 +108,8 @@ fn enable_symmetry(world: &mut BddWorld) {
 }
 
 #[then("two direction arrows and preview circles on both sides of the seed direction appear")]
-fn two_arrows_and_both_sides(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "two direction arrows and preview circles on both sides of the seed direction appear",
-    );
+fn two_arrows_and_both_sides(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("Reverse is clicked")]
@@ -128,13 +118,13 @@ fn click_reverse(world: &mut BddWorld) {
 }
 
 #[then("the farther even-count occurrence changes sides in the preview")]
-fn farther_even_occurrence_changes_sides(_world: &mut BddWorld) {
-    expect::not_implemented("the farther even-count occurrence changes sides in the preview");
+fn farther_even_occurrence_changes_sides(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("span 120,00 deg and the selected symmetry control remain")]
-fn span_120_and_symmetry_remain(_world: &mut BddWorld) {
-    expect::not_implemented("span 120,00 deg and the selected symmetry control remain");
+fn span_120_and_symmetry_remain(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given(

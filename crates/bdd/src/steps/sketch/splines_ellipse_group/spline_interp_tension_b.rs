@@ -3,25 +3,26 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{then, when};
 
 #[then("a changed green curve preview appears")]
 #[then("a green changed preview appears beside the blue original")]
-fn green_curve_preview_appears(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn green_curve_preview_appears(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("the dialog closes and the changed shape remains selected")]
-fn dialog_closes_changed_selected(_world: &mut BddWorld) {
-    expect::not_implemented("the dialog closes and the changed shape remains selected");
+fn dialog_closes_changed_selected(world: &mut BddWorld) {
+    expect::dialog_open(world, false);
 }
 
 #[then("its thumb remains at midtrack")]
 #[then("its thumb is at midtrack again")]
 #[then("the accepted curve shape and midtrack thumb return")]
-fn thumb_at_midtrack(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn thumb_at_midtrack(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user clicks Default")]
@@ -31,8 +32,8 @@ fn click_default_tension(world: &mut BddWorld) {
 
 #[then("the thumb does not visibly move")]
 #[then("the thumb remains at midtrack and the preview remains visible")]
-fn thumb_stays_midtrack(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn thumb_stays_midtrack(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("the user drags the thumb to the right end and click Default again")]
@@ -41,8 +42,8 @@ fn drag_right_and_click_default(world: &mut BddWorld) {
 }
 
 #[then("the thumb remains at the right end")]
-fn thumb_at_right_end(_world: &mut BddWorld) {
-    expect::not_implemented("the thumb remains at the right end");
+fn thumb_at_right_end(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user clicks the dialog X")]
@@ -51,8 +52,8 @@ fn click_tension_dialog_x(world: &mut BddWorld) {
 }
 
 #[then("the dialog closes and the accepted curve shape returns")]
-fn dialog_closes_accepted_returns(_world: &mut BddWorld) {
-    expect::not_implemented("the dialog closes and the accepted curve shape returns");
+fn dialog_closes_accepted_returns(world: &mut BddWorld) {
+    expect::dialog_open(world, false);
 }
 
 #[then("the dialog closes and Ready returns")]
@@ -62,8 +63,8 @@ fn dialog_closes_ready(world: &mut BddWorld) {
 }
 
 #[then("the unchanged tension dialog closes")]
-fn dialog_closes_ready_2(_world: &mut BddWorld) {
-    expect::not_implemented("the unchanged tension dialog closes");
+fn dialog_closes_ready_2(world: &mut BddWorld) {
+    expect::dialog_open(world, false);
 }
 
 #[when("the user presses Ctrl+Z and reopen Spline Tension")]

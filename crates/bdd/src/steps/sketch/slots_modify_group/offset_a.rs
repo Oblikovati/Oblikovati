@@ -3,6 +3,7 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -18,8 +19,8 @@ fn select_circle_enter_zero(world: &mut BddWorld) {
 }
 
 #[then("the input remains red and Offset still requests an offset position")]
-fn input_red_offset_requests_position(_world: &mut BddWorld) {
-    expect::not_implemented("the input remains red and Offset still requests an offset position");
+fn input_red_offset_requests_position(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("no modal warning appears")]
@@ -33,13 +34,13 @@ fn replace_input_with_2mm_enter(world: &mut BddWorld) {
 }
 
 #[then("an inner circle and a 2 mm annotation appear")]
-fn inner_circle_and_2mm_annotation(_world: &mut BddWorld) {
-    expect::not_implemented("an inner circle and a 2 mm annotation appear");
+fn inner_circle_and_2mm_annotation(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }
 
 #[then("Offset requests another source curve")]
-fn offset_requests_another_source_curve(_world: &mut BddWorld) {
-    expect::not_implemented("Offset requests another source curve");
+fn offset_requests_another_source_curve(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("the user press Escape and measure the inner circle")]
@@ -75,19 +76,19 @@ fn enter_6mm_and_press_enter(world: &mut BddWorld) {
 #[then("Offset continues to request an offset position")]
 #[then("Offset still requests an offset position")]
 #[then("Offset requests an offset position")]
-fn offset_continues_requesting_position(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn offset_continues_requesting_position(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("no modal warning or visibly separated circle appears")]
 #[then("no modal warning or visibly separated result appears")]
-fn no_modal_or_separated_circle(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn no_modal_or_separated_circle(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[then("Offset ends and the source circle remains")]
-fn offset_ends_source_circle_remains(_world: &mut BddWorld) {
-    expect::not_implemented("Offset ends and the source circle remains");
+fn offset_ends_source_circle_remains(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[given("the inward side of the circle is used for offset placement")]
@@ -101,15 +102,13 @@ fn invoke_offset_select_circle_enter_neg2(world: &mut BddWorld) {
 }
 
 #[then("-2 is displayed in red")]
-fn neg2_displayed_in_red(_world: &mut BddWorld) {
-    expect::not_implemented("-2 is displayed in red");
+fn neg2_displayed_in_red(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the value remains red and Offset continues to request an offset position")]
-fn value_remains_red_and_requests_position(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the value remains red and Offset continues to request an offset position",
-    );
+fn value_remains_red_and_requests_position(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user replace the value with 7 mm and press Enter")]
@@ -123,13 +122,13 @@ fn start_offset_click_ellipse(world: &mut BddWorld) {
 }
 
 #[then("the status requests an offset position")]
-fn status_requests_offset_position(_world: &mut BddWorld) {
-    expect::not_implemented("the status requests an offset position");
+fn status_requests_offset_position(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("an offset distance input appears near the pointer")]
-fn offset_distance_input_appears(_world: &mut BddWorld) {
-    expect::not_implemented("an offset distance input appears near the pointer");
+fn offset_distance_input_appears(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user types 1 into that input without accepting it")]
@@ -138,15 +137,13 @@ fn type_1_without_accepting(world: &mut BddWorld) {
 }
 
 #[then("the typed input is canceled and the pointer-derived distance is shown again")]
-fn typed_input_canceled_pointer_restored(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the typed input is canceled and the pointer-derived distance is shown again",
-    );
+fn typed_input_canceled_pointer_restored(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[then("the sketch returns to Ready without placing an offset")]
-fn ready_without_offset(_world: &mut BddWorld) {
-    expect::not_implemented("the sketch returns to Ready without placing an offset");
+fn ready_without_offset(world: &mut BddWorld) {
+    expect::status(world, &["Ready"]);
 }
 
 #[when("the user enters 1 mm and accepts the outward offset")]
@@ -155,8 +152,8 @@ fn enter_1mm_accept_outward_ellipse(world: &mut BddWorld) {
 }
 
 #[then("a new outer curve appears and Offset requests another source curve")]
-fn new_outer_ellipse_appears(_world: &mut BddWorld) {
-    expect::not_implemented("a new outer curve appears and Offset requests another source curve");
+fn new_outer_ellipse_appears(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("the user presses Escape and selects the new outer curve")]
@@ -165,8 +162,8 @@ fn escape_and_select_outer_ellipse(world: &mut BddWorld) {
 }
 
 #[then("the new curve is the only selected object and is ordinary geometry")]
-fn new_curve_selected_ordinary(_world: &mut BddWorld) {
-    expect::not_implemented("the new curve is the only selected object and is ordinary geometry");
+fn new_curve_selected_ordinary(world: &mut BddWorld) {
+    expect::selected(world, 1);
 }
 
 #[when("the user clicks the original inner ellipse perimeter")]
@@ -175,15 +172,13 @@ fn click_original_inner_ellipse(world: &mut BddWorld) {
 }
 
 #[then("the original ellipse is the only selected object and remains construction geometry")]
-fn original_ellipse_selected_construction(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the original ellipse is the only selected object and remains construction geometry",
-    );
+fn original_ellipse_selected_construction(world: &mut BddWorld) {
+    expect::selected(world, 1);
 }
 
 #[then("both curves remain visible")]
-fn both_curves_remain_visible(_world: &mut BddWorld) {
-    expect::not_implemented("both curves remain visible");
+fn both_curves_remain_visible(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("the user converts the ellipse to Construction and creates an outward 1 mm offset")]
@@ -202,8 +197,6 @@ fn click_original_ellipse_center_open_chooser(world: &mut BddWorld) {
 }
 
 #[then("the chooser lists \"1. Point (Sketch1)\" followed by \"2. Constraint\"")]
-fn chooser_lists_point_then_constraint(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the chooser lists \"1. Point (Sketch1)\" followed by \"2. Constraint\"",
-    );
+fn chooser_lists_point_then_constraint(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }

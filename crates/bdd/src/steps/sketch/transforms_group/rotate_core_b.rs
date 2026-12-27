@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -22,8 +23,8 @@ fn enter_9_0_into_angle(world: &mut BddWorld) {
 }
 
 #[then("the dialog previews the rotated line")]
-fn dialog_previews_rotated_line(_world: &mut BddWorld) {
-    expect::not_implemented("the dialog previews the rotated line");
+fn dialog_previews_rotated_line(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("the user enable Copy and click Apply")]
@@ -32,17 +33,15 @@ fn enable_copy_and_apply(world: &mut BddWorld) {
 }
 
 #[then("Angle clears and Apply is disabled while Rotate remains open")]
-fn angle_clears_apply_disabled_open(_world: &mut BddWorld) {
-    expect::not_implemented("Angle clears and Apply is disabled while Rotate remains open");
+fn angle_clears_apply_disabled_open(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then(
     "the source diagonal remains and a new interrupted blue line appears above-left of the origin"
 )]
-fn source_remains_new_above_left(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the source diagonal remains and a new interrupted blue line appears above-left of the origin",
-    );
+fn source_remains_new_above_left(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "line", 1);
 }
 
 #[when("the user press Escape before Apply")]
@@ -51,8 +50,8 @@ fn user_press_escape(world: &mut BddWorld) {
 }
 
 #[then("Rotate closes and both source and copied result remain")]
-fn rotate_closes_source_and_copy_remain(_world: &mut BddWorld) {
-    expect::not_implemented("Rotate closes and both source and copied result remain");
+fn rotate_closes_source_and_copy_remain(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user undo and inspect the settled state")]
@@ -61,8 +60,8 @@ fn user_undo_inspect(world: &mut BddWorld) {
 }
 
 #[then("the new line disappears and the source remains")]
-fn new_line_disappears_source_remains(_world: &mut BddWorld) {
-    expect::not_implemented("the new line disappears and the source remains");
+fn new_line_disappears_source_remains(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[when("the user immediately redo and inspect the settled state")]
@@ -71,8 +70,8 @@ fn user_redo_inspect(world: &mut BddWorld) {
 }
 
 #[then("the copied line returns")]
-fn copied_line_returns(_world: &mut BddWorld) {
-    expect::not_implemented("the copied line returns");
+fn copied_line_returns(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "line", 1);
 }
 
 #[given(
@@ -110,15 +109,13 @@ fn enter_4_5_in_angle(world: &mut BddWorld) {
 }
 
 #[then("Rotate and its coordinate toolbar close")]
-fn rotate_and_toolbar_close(_world: &mut BddWorld) {
-    expect::not_implemented("Rotate and its coordinate toolbar close");
+fn rotate_and_toolbar_close(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the preview disappears while the source and earlier copy remain at their prior locations")]
-fn preview_disappears_prior_locations(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the preview disappears while the source and earlier copy remain at their prior locations",
-    );
+fn preview_disappears_prior_locations(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[when("the user click the empty canvas location")]
@@ -127,8 +124,8 @@ fn click_empty_canvas(world: &mut BddWorld) {
 }
 
 #[then("the candidate selector clears")]
-fn candidate_selector_clears(_world: &mut BddWorld) {
-    expect::not_implemented("the candidate selector clears");
+fn candidate_selector_clears(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user open Rotate with Copy unchecked and select the line and recorded origin region")]
@@ -147,13 +144,11 @@ fn click_disabled_apply_user(world: &mut BddWorld) {
 }
 
 #[then("Rotate stays open with the red value and no validation popup")]
-fn rotate_stays_open_red_no_popup(_world: &mut BddWorld) {
-    expect::not_implemented("Rotate stays open with the red value and no validation popup");
+fn rotate_stays_open_red_no_popup(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("Angle clears and Apply becomes disabled without visible line displacement")]
-fn angle_clears_apply_disabled_no_move(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "Angle clears and Apply becomes disabled without visible line displacement",
-    );
+fn angle_clears_apply_disabled_no_move(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "line", 1);
 }

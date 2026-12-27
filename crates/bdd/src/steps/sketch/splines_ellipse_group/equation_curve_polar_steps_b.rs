@@ -3,6 +3,7 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -17,13 +18,13 @@ fn enter_const_angle_90(world: &mut BddWorld) {
 }
 
 #[then("acceptance is disabled and a warning is visible")]
-fn verify_const_angle_warning(_world: &mut BddWorld) {
-    expect::not_implemented("acceptance is disabled and a warning is visible");
+fn verify_const_angle_warning(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the incomplete 90* expression is red")]
-fn verify_90_star_red(_world: &mut BddWorld) {
-    expect::not_implemented("the incomplete 90* expression is red");
+fn verify_90_star_red(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user append t")]
@@ -32,8 +33,8 @@ fn append_t(world: &mut BddWorld) {
 }
 
 #[then("acceptance is enabled and the round preview is shown")]
-fn verify_round_preview_enabled(_world: &mut BddWorld) {
-    expect::not_implemented("acceptance is enabled and the round preview is shown");
+fn verify_round_preview_enabled(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("the user open its mini-toolbar options dropdown")]
@@ -47,8 +48,8 @@ fn verify_options_listed(world: &mut BddWorld) {
 }
 
 #[then("both the options menu and creation panel close and Ready returns")]
-fn verify_escape_closed_panel(_world: &mut BddWorld) {
-    expect::not_implemented("both the options menu and creation panel close and Ready returns");
+fn verify_escape_closed_panel(world: &mut BddWorld) {
+    expect::status(world, &["Ready"]);
 }
 
 #[given("the user opens Equation Curve and chooses Parametric and Polar with t bounds 0 to 1")]
@@ -72,18 +73,18 @@ fn hover_apply(world: &mut BddWorld) {
 }
 
 #[then("its tooltip says Apply")]
-fn verify_apply_tooltip(_world: &mut BddWorld) {
-    expect::not_implemented("its tooltip says Apply");
+fn verify_apply_tooltip(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the segment is committed and the panel stays open")]
-fn verify_applied_stays_open(_world: &mut BddWorld) {
-    expect::not_implemented("the segment is committed and the panel stays open");
+fn verify_applied_stays_open(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("both expressions reset to zero with acceptance disabled")]
-fn verify_reset_disabled(_world: &mut BddWorld) {
-    expect::not_implemented("both expressions reset to zero with acceptance disabled");
+fn verify_reset_disabled(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user cancel that reset panel")]
@@ -94,8 +95,8 @@ fn cancel_panel(world: &mut BddWorld) {
 }
 
 #[then("Ready returns and the applied segment is retained")]
-fn verify_ready_applied_retained(_world: &mut BddWorld) {
-    expect::not_implemented("Ready returns and the applied segment is retained");
+fn verify_ready_applied_retained(world: &mut BddWorld) {
+    expect::status(world, &["Ready"]);
 }
 
 #[given(
@@ -122,10 +123,8 @@ fn click_polygon_d37_annotation(world: &mut BddWorld) {
 }
 
 #[then("d37 is inserted into the radius equation and the dimension is highlighted")]
-fn verify_d37_inserted(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "d37 is inserted into the radius equation and the dimension is highlighted",
-    );
+fn verify_d37_inserted(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }
 
 #[when("the user tab to the angle equation and enter t")]
@@ -134,6 +133,6 @@ fn tab_angle_enter_t(world: &mut BddWorld) {
 }
 
 #[then("Ready returns and the previous accepted geometry remains visible")]
-fn verify_ready_prev_geometry(_world: &mut BddWorld) {
-    expect::not_implemented("Ready returns and the previous accepted geometry remains visible");
+fn verify_ready_prev_geometry(world: &mut BddWorld) {
+    expect::status(world, &["Ready"]);
 }

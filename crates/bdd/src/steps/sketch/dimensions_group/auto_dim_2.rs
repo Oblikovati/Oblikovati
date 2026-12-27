@@ -24,8 +24,8 @@ fn then_diameter_annotation_appears(world: &mut BddWorld, value: String) {
 }
 
 #[then("a green line dimension labelled 206.514 appears")]
-fn then_line_dimension_appears(_world: &mut BddWorld) {
-    expect::not_implemented("a green line dimension labelled 206.514 appears");
+fn then_line_dimension_appears(world: &mut BddWorld) {
+    ops::assert_dimension_matches(world, "206.514");
 }
 
 #[then("the dialog is closed and the annotation is removed")]
@@ -36,35 +36,47 @@ fn then_dialog_closed_and_annotation_removed(world: &mut BddWorld) {
 #[then("the line dimension disappears")]
 #[then("no dimension annotation appears")]
 #[then("the sketch has no diameter annotation")]
-fn then_no_dimension_annotation(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
-}
-
-#[then("the line dimension reappears")]
-fn then_line_dimension_reappears(_world: &mut BddWorld) {
-    expect::not_implemented("the line dimension reappears");
-}
-
-#[then("the circle has no diameter annotation and Dimensions Required returns to 3")]
-fn then_circle_no_diameter_dof_3(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the circle has no diameter annotation and Dimensions Required returns to 3",
+fn then_no_dimension_annotation(world: &mut BddWorld) {
+    assert_eq!(
+        ops::fetch_active_dimensions(world).len(),
+        0,
+        "expected no sketch dimensions"
     );
 }
 
+#[then("the line dimension reappears")]
+fn then_line_dimension_reappears(world: &mut BddWorld) {
+    crate::steps::sketch::assertions::assert_sketch_dimensions(world, 1);
+}
+
+#[then("the circle has no diameter annotation and Dimensions Required returns to 3")]
+fn then_circle_no_diameter_dof_3(world: &mut BddWorld) {
+    assert_eq!(
+        ops::fetch_active_dimensions(world).len(),
+        0,
+        "expected no diameter dimension"
+    );
+    expect::dimensions_needed(world, 3);
+}
+
 #[then("the circle remains visible without a dimension annotation")]
-fn then_circle_visible_without_annotation(_world: &mut BddWorld) {
-    expect::not_implemented("the circle remains visible without a dimension annotation");
+fn then_circle_visible_without_annotation(world: &mut BddWorld) {
+    expect::sketch_has(world, "circle", 1);
+    assert_eq!(
+        ops::fetch_active_dimensions(world).len(),
+        0,
+        "expected no dimension annotation"
+    );
 }
 
 #[then("the circle perimeter is highlighted blue")]
-fn then_circle_highlighted_blue(_world: &mut BddWorld) {
-    expect::not_implemented("the circle perimeter is highlighted blue");
+fn then_circle_highlighted_blue(world: &mut BddWorld) {
+    expect::selected(world, 1);
 }
 
 #[then("the circle highlight clears")]
-fn then_circle_highlight_clears(_world: &mut BddWorld) {
-    expect::not_implemented("the circle highlight clears");
+fn then_circle_highlight_clears(world: &mut BddWorld) {
+    expect::selected(world, 0);
 }
 
 #[then("the settled dialog shows a Curves selector")]
@@ -93,8 +105,8 @@ fn when_open_both_checked_and_apply(world: &mut BddWorld) {
 }
 
 #[then("the required count decreases to 0")]
-fn then_required_count_zero(_world: &mut BddWorld) {
-    expect::not_implemented("the required count decreases to 0");
+fn then_required_count_zero(world: &mut BddWorld) {
+    expect::dimensions_needed(world, 0);
 }
 
 #[then("the status reads Fully Constrained without reapplying")]
@@ -113,8 +125,11 @@ fn when_choose_remove_in_panel(world: &mut BddWorld) {
 }
 
 #[then("the created dimensions and constraints are removed and the needed count returns")]
-fn then_created_removed_and_needed_count_returns(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the created dimensions and constraints are removed and the needed count returns",
+fn then_created_removed_and_needed_count_returns(world: &mut BddWorld) {
+    assert_eq!(
+        ops::fetch_active_dimensions(world).len(),
+        0,
+        "expected auto-created dimensions removed"
     );
+    ops::verify_dof_queried(world, None);
 }

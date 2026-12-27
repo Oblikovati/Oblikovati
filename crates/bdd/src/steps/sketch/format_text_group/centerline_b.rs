@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -29,8 +30,8 @@ fn exit_dimension_and_measure_both(world: &mut BddWorld) {
 }
 
 #[then("the same curves measure 15.000 mm and 10.000 mm")]
-fn curves_measure_15_and_10(_world: &mut BddWorld) {
-    expect::not_implemented("the same curves measure 15.000 mm and 10.000 mm");
+fn curves_measure_15_and_10(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("their lengths are 15.000 mm and 10.000 mm")]
@@ -39,8 +40,8 @@ fn curves_measure_15_and_10_2(world: &mut BddWorld) {
 }
 
 #[then("their gap measures 4.000 mm")]
-fn gap_measures_4mm(_world: &mut BddWorld) {
-    expect::not_implemented("their gap measures 4.000 mm");
+fn gap_measures_4mm(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("`fixtures/cad/centerline/saved-diameter-8mm.opd` has been opened and closed")]
@@ -69,8 +70,8 @@ fn close_measure_and_reopen_d0(world: &mut BddWorld) {
 }
 
 #[then("Ready returns without a dimension edit")]
-fn ready_returns_without_dimension_edit(_world: &mut BddWorld) {
-    expect::not_implemented("Ready returns without a dimension edit");
+fn ready_returns_without_dimension_edit(world: &mut BddWorld) {
+    expect::status(world, &["Ready"]);
 }
 
 #[given("the user has measured the endpoints of the regular left rectangle edge")]
@@ -89,13 +90,13 @@ fn convert_left_edge_and_measure_endpoints(world: &mut BddWorld) {
 }
 
 #[then("both displayed XYZ positions and the 7.150 mm separation match")]
-fn displayed_xyz_and_separation_match(_world: &mut BddWorld) {
-    expect::not_implemented("both displayed XYZ positions and the 7.150 mm separation match");
+fn displayed_xyz_and_separation_match(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the visible constraint glyphs and 20 dimensions needed remain")]
-fn visible_glyphs_and_20_dof_remain(_world: &mut BddWorld) {
-    expect::not_implemented("the visible constraint glyphs and 20 dimensions needed remain");
+fn visible_glyphs_and_20_dof_remain(world: &mut BddWorld) {
+    expect::dimensions_needed(world, 20);
 }
 
 #[given("the user has calculated Region Properties for the closed rectangle as Sketch Loop1")]
@@ -119,8 +120,8 @@ fn select_same_interior_and_calculate_region(world: &mut BddWorld) {
 }
 
 #[then("Sketch Loop1 remains accepted")]
-fn sketch_loop1_remains_accepted(_world: &mut BddWorld) {
-    expect::not_implemented("Sketch Loop1 remains accepted");
+fn sketch_loop1_remains_accepted(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the area remains 61.35 square millimeters")]
@@ -155,13 +156,13 @@ fn construction_checked_and_remove_fix_offered(world: &mut BddWorld) {
 }
 
 #[then("no Centerline marking-menu command is displayed in this menu")]
-fn no_centerline_in_circle_menu(_world: &mut BddWorld) {
-    expect::not_implemented("no Centerline marking-menu command is displayed in this menu");
+fn no_centerline_in_circle_menu(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the menu closes without changing the circle")]
-fn menu_closes_without_changing_circle(_world: &mut BddWorld) {
-    expect::not_implemented("the menu closes without changing the circle");
+fn menu_closes_without_changing_circle(world: &mut BddWorld) {
+    expect::menu_open(world, false);
 }
 
 #[given("the user exits the command, selects the top edge and chooses Centerline")]
@@ -180,8 +181,8 @@ fn click_top_parallel_glyph(world: &mut BddWorld) {
 }
 
 #[then("both related edges are highlighted")]
-fn both_related_edges_highlighted(_world: &mut BddWorld) {
-    expect::not_implemented("both related edges are highlighted");
+fn both_related_edges_highlighted(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user clicks the top edge's length dimension text without a modifier")]

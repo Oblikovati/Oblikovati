@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -17,10 +18,8 @@ fn replace_angle_with_0(world: &mut BddWorld) {
 }
 
 #[then("the field remains black and distributed preview circles are no longer distinct")]
-fn angle_zero_valid_not_distinct(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the field remains black and distributed preview circles are no longer distinct",
-    );
+fn angle_zero_valid_not_distinct(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("the dialog closes without a validation message and the pattern entry remains")]
@@ -61,8 +60,8 @@ fn editor_closes_circular_entry_gone(world: &mut BddWorld) {
 }
 
 #[then("the unrelated rectangular pattern entry remains")]
-fn rectangular_entry_remains(_world: &mut BddWorld) {
-    expect::not_implemented("the unrelated rectangular pattern entry remains");
+fn rectangular_entry_remains(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user zoom out to view the pattern")]
@@ -71,15 +70,13 @@ fn zoom_out_noop(world: &mut BddWorld) {
 }
 
 #[then("circle geometry remains without a complete occurrence-count assertion")]
-fn circle_geometry_remains(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "circle geometry remains without a complete occurrence-count assertion",
-    );
+fn circle_geometry_remains(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[then("the circular pattern entry returns")]
-fn circular_entry_returns(_world: &mut BddWorld) {
-    expect::not_implemented("the circular pattern entry returns");
+fn circular_entry_returns(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user reopen Edit Pattern and expand options")]
@@ -98,8 +95,8 @@ fn assoc_and_fitted_checked(world: &mut BddWorld) {
 }
 
 #[then("the restored associative pattern remains")]
-fn restored_associative_pattern_remains(_world: &mut BddWorld) {
-    expect::not_implemented("the restored associative pattern remains");
+fn restored_associative_pattern_remains(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given(

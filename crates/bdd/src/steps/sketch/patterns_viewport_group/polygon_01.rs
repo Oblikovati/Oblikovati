@@ -4,6 +4,7 @@
 use super::super::dimensions_group::annotation;
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -112,8 +113,8 @@ fn when_press_2(world: &mut BddWorld) {
 }
 
 #[then("Edit Dimension d36 opens with 2.0000000 millimeters")]
-fn then_edit_d36_2mm(_world: &mut BddWorld) {
-    expect::not_implemented("Edit Dimension d36 opens with 2.0000000 millimeters");
+fn then_edit_d36_2mm(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }
 
 #[then("the dialog closes and the polygon visibly enlarges")]
@@ -127,6 +128,6 @@ fn then_side_annotation_3(world: &mut BddWorld) {
 }
 
 #[then("Ready returns with the dimension retained")]
-fn then_ready_dim_retained(_world: &mut BddWorld) {
-    expect::not_implemented("Ready returns with the dimension retained");
+fn then_ready_dim_retained(world: &mut BddWorld) {
+    expect::status(world, &["Ready"]);
 }

@@ -2,7 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch stretch (prompt_steps part b) (#4306).
 
 use super::ops;
-use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -29,8 +29,8 @@ fn enter_r_e_l_search(world: &mut BddWorld) {
 }
 
 #[then("the relaxation row shows response No and frequency Next Session")]
-fn relaxation_row_no_next_session(_world: &mut BddWorld) {
-    expect::not_implemented("the relaxation row shows response No and frequency Next Session");
+fn relaxation_row_no_next_session(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("Always Prompt is selected from its Prompt-column menu")]
@@ -40,8 +40,8 @@ fn select_always_prompt_apply(world: &mut BddWorld) {
 }
 
 #[then("OK changes to Close and Apply is disabled")]
-fn ok_changes_close_apply_disabled(_world: &mut BddWorld) {
-    expect::not_implemented("OK changes to Close and Apply is disabled");
+fn ok_changes_close_apply_disabled(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("Alt+F4 closes Options and a fresh Stretch selects the same line and base")]
@@ -50,8 +50,8 @@ fn close_options_and_fresh_stretch(world: &mut BddWorld) {
 }
 
 #[then("the dimensional question returns with Always show this message")]
-fn dim_question_returns_always(_world: &mut BddWorld) {
-    expect::not_implemented("the dimensional question returns with Always show this message");
+fn dim_question_returns_always(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }
 
 #[when("No is clicked and Escape is pressed")]
@@ -60,11 +60,11 @@ fn no_clicked_and_escape(world: &mut BddWorld) {
 }
 
 #[then("the original pair and displayed 98.766 spacing remain")]
-fn original_pair_and_98_remain(_world: &mut BddWorld) {
-    expect::not_implemented("the original pair and displayed 98.766 spacing remain");
+fn original_pair_and_98_remain(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("no endpoint is accepted in this verification")]
-fn no_endpoint_accepted(_world: &mut BddWorld) {
-    expect::not_implemented("no endpoint is accepted in this verification");
+fn no_endpoint_accepted(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }

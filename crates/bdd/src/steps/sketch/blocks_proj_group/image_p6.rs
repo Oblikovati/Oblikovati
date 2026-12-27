@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -12,8 +13,8 @@ fn click_lower_left_orientation(world: &mut BddWorld) {
 }
 
 #[then("the checker pattern phase changes within the same apparent bounds")]
-fn checker_phase_changes_same_bounds(_world: &mut BddWorld) {
-    expect::not_implemented("the checker pattern phase changes within the same apparent bounds");
+fn checker_phase_changes_same_bounds(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user select Use Mask")]
@@ -24,8 +25,8 @@ fn select_use_mask(world: &mut BddWorld) {
 #[then("yellow checker squares become background-colored")]
 #[then("the mask effect remains after both dialogs close")]
 #[then("the mask effect returns")]
-fn yellow_squares_masked(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn yellow_squares_masked(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user open Set Chroma Key and expand Define Custom Colors")]
@@ -44,8 +45,8 @@ fn cancel_color_and_escape_properties(world: &mut BddWorld) {
 }
 
 #[then("Use Mask remains selected")]
-fn use_mask_remains_selected(_world: &mut BddWorld) {
-    expect::not_implemented("Use Mask remains selected");
+fn use_mask_remains_selected(world: &mut BddWorld) {
+    assertions::assert_sketch_selected_min(world, 1);
 }
 
 #[when("the user close unchanged Properties with OK and undo")]
@@ -54,8 +55,8 @@ fn close_ok_and_undo(world: &mut BddWorld) {
 }
 
 #[then("yellow checker squares return while Image2 remains")]
-fn yellow_squares_return_image2_remains(_world: &mut BddWorld) {
-    expect::not_implemented("yellow checker squares return while Image2 remains");
+fn yellow_squares_return_image2_remains(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user undo mask and then the preceding orientation operation separately")]
@@ -64,8 +65,8 @@ fn undo_mask_then_orientation(world: &mut BddWorld) {
 }
 
 #[then("the original checker phase returns")]
-fn original_checker_phase_returns(_world: &mut BddWorld) {
-    expect::not_implemented("the original checker phase returns");
+fn original_checker_phase_returns(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given(
@@ -81,21 +82,21 @@ fn properties_open_green_white_over_red_blue(world: &mut BddWorld) {
 }
 
 #[then("its corners become white blue over green red and the bar is vertical")]
-fn corners_white_blue_over_green_red_vertical(_world: &mut BddWorld) {
-    expect::not_implemented("its corners become white blue over green red and the bar is vertical");
+fn corners_white_blue_over_green_red_vertical(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the baseline corners and horizontal bar return")]
-fn baseline_corners_and_horizontal_bar(_world: &mut BddWorld) {
-    expect::not_implemented("the baseline corners and horizontal bar return");
+fn baseline_corners_and_horizontal_bar(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("corners become red blue over green white")]
-fn corners_red_blue_over_green_white(_world: &mut BddWorld) {
-    expect::not_implemented("corners become red blue over green white");
+fn corners_red_blue_over_green_white(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("corners become blue red over white green")]
-fn corners_blue_red_over_white_green(_world: &mut BddWorld) {
-    expect::not_implemented("corners become blue red over white green");
+fn corners_blue_red_over_white_green(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }

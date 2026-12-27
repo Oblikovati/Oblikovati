@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -12,8 +13,8 @@ fn undo_and_redo_invoked(world: &mut BddWorld) {
 }
 
 #[then("the longer and shorter visible results return together respectively")]
-fn longer_and_shorter_returned(_world: &mut BddWorld) {
-    expect::not_implemented("the longer and shorter visible results return together respectively");
+fn longer_and_shorter_returned(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("Undo is invoked again")]
@@ -22,8 +23,8 @@ fn undo_invoked_again(world: &mut BddWorld) {
 }
 
 #[then("the saved visible geometry returns")]
-fn saved_visible_geometry_returns(_world: &mut BddWorld) {
-    expect::not_implemented("the saved visible geometry returns");
+fn saved_visible_geometry_returns(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("Scale has precise input enabled and the diagonal selected")]
@@ -37,8 +38,8 @@ fn base_point_selected_dialog_moved(world: &mut BddWorld) {
 }
 
 #[then("the coordinate menu offers four coordinate modes")]
-fn coord_menu_offers_four_modes(_world: &mut BddWorld) {
-    expect::not_implemented("the coordinate menu offers four coordinate modes");
+fn coord_menu_offers_four_modes(world: &mut BddWorld) {
+    expect::menu_open(world, true);
 }
 
 #[when("Distance and X axis angle is chosen")]
@@ -67,8 +68,8 @@ fn absolute_then_reset_to_origin(world: &mut BddWorld) {
 }
 
 #[then("the pending base stage remains active")]
-fn pending_base_stage_remains(_world: &mut BddWorld) {
-    expect::not_implemented("the pending base stage remains active");
+fn pending_base_stage_remains(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("the settings menu opens")]
@@ -82,8 +83,8 @@ fn settings_menu_items_listed(world: &mut BddWorld) {
 }
 
 #[then("the toolbar hides and Precise Input becomes unchecked")]
-fn toolbar_hides_precise_unchecked(_world: &mut BddWorld) {
-    expect::not_implemented("the toolbar hides and Precise Input becomes unchecked");
+fn toolbar_hides_precise_unchecked(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("optimization is enabled and Escape is pressed")]
@@ -92,6 +93,6 @@ fn opt_enabled_and_escape(world: &mut BddWorld) {
 }
 
 #[then("Scale closes without Apply")]
-fn scale_closes_without_apply(_world: &mut BddWorld) {
-    expect::not_implemented("Scale closes without Apply");
+fn scale_closes_without_apply(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }

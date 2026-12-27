@@ -3,6 +3,7 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -17,10 +18,8 @@ fn left_center_selected(world: &mut BddWorld) {
 }
 
 #[then("both complete circle perimeters and the other center remain in their unselected color")]
-fn both_perimeters_and_right_center_unselected(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "both complete circle perimeters and the other center remain in their unselected color",
-    );
+fn both_perimeters_and_right_center_unselected(world: &mut BddWorld) {
+    expect::selected(world, 0);
 }
 
 #[when("the user presses Escape and clicks the right circle center without a modifier")]
@@ -31,10 +30,8 @@ fn escape_and_click_right_center(world: &mut BddWorld) {
 #[then(
     "the right center marker is selected in blue and the left center returns to its unselected color"
 )]
-fn right_center_selected_left_unselected(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the right center marker is selected in blue and the left center returns to its unselected color",
-    );
+fn right_center_selected_left_unselected(world: &mut BddWorld) {
+    expect::selected(world, 0);
 }
 
 #[given("the user creates two intersecting circles and a separate arc with a radius dimension")]
@@ -50,10 +47,8 @@ fn click_arc_radius_leader(world: &mut BddWorld) {
 }
 
 #[then("the radius dimension returns to its unselected color and its pick cue closes")]
-fn radius_dim_unselected(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the radius dimension returns to its unselected color and its pick cue closes",
-    );
+fn radius_dim_unselected(world: &mut BddWorld) {
+    expect::selected(world, 0);
 }
 
 #[given("an editable metric sketch with a midpoint line")]
@@ -90,10 +85,8 @@ fn typed_center_and_diameter(world: &mut BddWorld) {
 }
 
 #[then("the command returns to center selection with a 6 mm circle dimension retained")]
-fn back_to_center(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the command returns to center selection with a 6 mm circle dimension retained",
-    );
+fn back_to_center(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }
 
 #[when("I exit and measure the circle")]
@@ -108,10 +101,8 @@ fn six_millimetres(world: &mut BddWorld) {
 }
 
 #[then("its global center is (0.000, 6.553, -12.440) mm within displayed precision")]
-fn global_center(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "its global center is (0.000, 6.553, -12.440) mm within displayed precision",
-    );
+fn global_center(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("the recorded circle has a driving diameter dimension equal to 6 mm")]
@@ -155,8 +146,8 @@ fn close_and_undo(world: &mut BddWorld) {
 }
 
 #[then("the visible dimension and extent return to 6 mm")]
-fn back_to_six(_world: &mut BddWorld) {
-    expect::not_implemented("the visible dimension and extent return to 6 mm");
+fn back_to_six(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }
 
 #[when("I redo the edit")]

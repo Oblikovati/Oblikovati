@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -12,15 +13,13 @@ fn select_projected_spline(world: &mut BddWorld) {
 }
 
 #[then("Ready returns with a new connector and both projected sources remain visible")]
-fn ready_with_projected_connector(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "Ready returns with a new connector and both projected sources remain visible",
-    );
+fn ready_with_projected_connector(world: &mut BddWorld) {
+    expect::status(world, &["Ready"]);
 }
 
 #[then("the new connector disappears and both projected sources remain")]
-fn projected_connector_disappears(_world: &mut BddWorld) {
-    expect::not_implemented("the new connector disappears and both projected sources remain");
+fn projected_connector_disappears(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[given(

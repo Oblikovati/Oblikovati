@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch Cucumber step modules covering all 94 `sketch/*` suites (#4306).
 
+pub(crate) mod assertions;
 mod live_dof;
 mod measure_tool;
 mod pick;

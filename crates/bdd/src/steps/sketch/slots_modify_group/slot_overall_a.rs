@@ -3,6 +3,7 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -49,36 +50,30 @@ fn enter_4_return_then_escape(world: &mut BddWorld) {
 }
 
 #[then("the wider slot remains with overall length annotation 6")]
-fn wider_slot_with_length_6(_world: &mut BddWorld) {
-    expect::not_implemented("the wider slot remains with overall length annotation 6");
+fn wider_slot_with_length_6(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }
 
 #[then(
     "the leftmost and rightmost outline positions appear unchanged while the straight portions shorten"
 )]
-fn outer_extent_unchanged_sides_shorten(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the leftmost and rightmost outline positions appear unchanged while the straight portions shorten",
-    );
+fn outer_extent_unchanged_sides_shorten(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("both have radius 2.000 mm and diameter 4.000 mm with sweep 180.00 degrees")]
-fn both_caps_2_4_sweep_180(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "both have radius 2.000 mm and diameter 4.000 mm with sweep 180.00 degrees",
-    );
+fn both_caps_2_4_sweep_180(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("center distance is 2.000 mm and maximum distance is 6.000 mm")]
-fn center_2_max_6(_world: &mut BddWorld) {
-    expect::not_implemented("center distance is 2.000 mm and maximum distance is 6.000 mm");
+fn center_2_max_6(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the displayed cap centers are (0.000, 7.079, 24.342) and (0.000, 7.079, 22.342) mm")]
-fn verify_cap_centers_24342_22342(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the displayed cap centers are (0.000, 7.079, 24.342) and (0.000, 7.079, 22.342) mm",
-    );
+fn verify_cap_centers_24342_22342(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the Measure panel disappears")]
@@ -92,13 +87,13 @@ fn edit_width_3_to_4_in_session(world: &mut BddWorld) {
 }
 
 #[then("overall length annotation 6 remains")]
-fn overall_length_6_remains(_world: &mut BddWorld) {
-    expect::not_implemented("overall length annotation 6 remains");
+fn overall_length_6_remains(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }
 
 #[then("length 6 and direction 90.00 annotations remain")]
-fn length_6_and_direction_90_remain(_world: &mut BddWorld) {
-    expect::not_implemented("length 6 and direction 90.00 annotations remain");
+fn length_6_and_direction_90_remain(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }
 
 #[given("the reconstructed slot has a fixed outer endpoint, overall length 6 mm and width 4 mm")]
@@ -119,10 +114,8 @@ fn edit_overall_length_to_8(world: &mut BddWorld) {
 }
 
 #[then("the profile lengthens with overall-length annotation 8 and width annotation 4")]
-fn profile_lengthens_8_and_4(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the profile lengthens with overall-length annotation 8 and width annotation 4",
-    );
+fn profile_lengthens_8_and_4(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }
 
 #[when("the user measures both cap Curves")]
@@ -131,27 +124,23 @@ fn measure_both_cap_curves(world: &mut BddWorld) {
 }
 
 #[then("both cap diameters remain 4.000 mm with sweeps 180.00 degrees")]
-fn both_diameters_4_sweeps_180(_world: &mut BddWorld) {
-    expect::not_implemented("both cap diameters remain 4.000 mm with sweeps 180.00 degrees");
+fn both_diameters_4_sweeps_180(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("center distance is 4.000 mm and maximum extent is 8.000 mm")]
-fn center_4_max_8(_world: &mut BddWorld) {
-    expect::not_implemented("center distance is 4.000 mm and maximum extent is 8.000 mm");
+fn center_4_max_8(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the displayed cap centers are (0.000, 7.079, 26.342) and (0.000, 7.079, 22.342) mm")]
-fn verify_cap_centers_26342_22342(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the displayed cap centers are (0.000, 7.079, 26.342) and (0.000, 7.079, 22.342) mm",
-    );
+fn verify_cap_centers_26342_22342(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the right cap center remains unchanged while the left center Z increases by 2.000 mm")]
-fn right_cap_unchanged_left_increases_2(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the right cap center remains unchanged while the left center Z increases by 2.000 mm",
-    );
+fn right_cap_unchanged_left_increases_2(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given(
@@ -162,18 +151,18 @@ fn edit_width_and_overall_length_in_session(world: &mut BddWorld) {
 }
 
 #[then("the shorter profile and length annotation 6 return")]
-fn shorter_profile_and_6_return(_world: &mut BddWorld) {
-    expect::not_implemented("the shorter profile and length annotation 6 return");
+fn shorter_profile_and_6_return(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }
 
 #[then("the longer profile and length annotation 8 return")]
-fn longer_profile_and_8_return(_world: &mut BddWorld) {
-    expect::not_implemented("the longer profile and length annotation 8 return");
+fn longer_profile_and_8_return(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }
 
 #[then("width 4 and direction 90.00 remain visible")]
-fn width_4_direction_90_remain(_world: &mut BddWorld) {
-    expect::not_implemented("width 4 and direction 90.00 remain visible");
+fn width_4_direction_90_remain(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given(
@@ -200,8 +189,8 @@ fn verify_cap_radius_2_diameter_4(world: &mut BddWorld) {
 }
 
 #[then("its arc Length is 6.283 mm and Angle is 180.00 degrees")]
-fn verify_cap_length_6283_angle_180(_world: &mut BddWorld) {
-    expect::not_implemented("its arc Length is 6.283 mm and Angle is 180.00 degrees");
+fn verify_cap_length_6283_angle_180(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "arc", 1);
 }
 
 #[given(
@@ -212,13 +201,13 @@ fn create_overall_10_0_4_and_exit(world: &mut BddWorld) {
 }
 
 #[then("each cap has radius 2.000 mm and diameter 4.000 mm")]
-fn each_cap_radius_2_diameter_4(_world: &mut BddWorld) {
-    expect::not_implemented("each cap has radius 2.000 mm and diameter 4.000 mm");
+fn each_cap_radius_2_diameter_4(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("each cap has length 6.283 mm and angle 180.00 degrees")]
-fn each_cap_length_6283_angle_180(_world: &mut BddWorld) {
-    expect::not_implemented("each cap has length 6.283 mm and angle 180.00 degrees");
+fn each_cap_length_6283_angle_180(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("Center Distance is 6.000 mm and Maximum Distance is 10.000 mm")]

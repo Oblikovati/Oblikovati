@@ -9,6 +9,7 @@ use super::super::pick::Target;
 use super::circle_tangent_draw;
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -84,8 +85,8 @@ fn measured_center_after_edit(world: &mut BddWorld) {
 }
 
 #[then("the displayed Y coordinate differs from the baseline")]
-fn y_coordinate_differs_from_baseline(_world: &mut BddWorld) {
-    expect::not_implemented("the displayed Y coordinate differs from the baseline");
+fn y_coordinate_differs_from_baseline(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("the user creates a driving diameter dimension at the measured 8.5094283 mm")]

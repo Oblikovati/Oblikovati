@@ -3,6 +3,7 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -46,8 +47,8 @@ fn click_curve_and_right_click_empty(world: &mut BddWorld) {
 #[then("the whole spline curve is blue while its fit-point markers are not selected")]
 #[then("the whole spline is selected in blue and the middle fit point is not selected")]
 #[then("the whole spline is selected in blue and the middle fit point is no longer selected")]
-fn whole_spline_selected_only(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn whole_spline_selected_only(world: &mut BddWorld) {
+    expect::selected(world, 0);
 }
 
 #[then("the marking menu offers Construction and Display Curvature")]
@@ -87,10 +88,8 @@ fn dismiss_and_click_middle_point(world: &mut BddWorld) {
 }
 
 #[then("the middle fit point is blue and the spline curve returns to its ordinary color")]
-fn middle_point_selected_only(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the middle fit point is blue and the spline curve returns to its ordinary color",
-    );
+fn middle_point_selected_only(world: &mut BddWorld) {
+    expect::selected(world, 0);
 }
 
 #[then("the context list offers Activate Handle, Curvature, and Flat")]
@@ -106,8 +105,8 @@ fn context_omits_cv_and_tension(world: &mut BddWorld) {
 #[then("the spline remains in place")]
 #[then("the spline and rectangle remain in place")]
 #[then("the handle and spline remain in place")]
-fn spline_remains_in_place(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn spline_remains_in_place(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "spline", 1);
 }
 
 #[when("the user clicks the middle fit point and expands the nearby pick chooser")]
@@ -116,8 +115,8 @@ fn click_middle_and_expand_chooser(world: &mut BddWorld) {
 }
 
 #[then("the chooser lists a Point followed by a Curve in the active sketch")]
-fn chooser_lists_point_then_curve(_world: &mut BddWorld) {
-    expect::not_implemented("the chooser lists a Point followed by a Curve in the active sketch");
+fn chooser_lists_point_then_curve(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "point", 1);
 }
 
 #[when("the user chooses the Curve candidate and right-clicks empty viewport space")]

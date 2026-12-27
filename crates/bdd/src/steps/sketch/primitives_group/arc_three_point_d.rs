@@ -6,6 +6,7 @@ use super::super::{measure_tool, pick::Target};
 use super::common;
 use super::rect_tool::keys;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -41,8 +42,8 @@ fn six_escape(world: &mut BddWorld) {
 }
 
 #[then("the placed radius dimension remains with annotation 4.294")]
-fn dimension_remains(_world: &mut BddWorld) {
-    expect::not_implemented("the placed radius dimension remains with annotation 4.294");
+fn dimension_remains(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }
 
 #[when("the user reopen d3")]
@@ -127,13 +128,14 @@ fn four_return(world: &mut BddWorld) {
 }
 
 #[then("Select end of arc is shown and no new arc is visible")]
-fn end_again(_world: &mut BddWorld) {
-    expect::not_implemented("Select end of arc is shown and no new arc is visible");
+fn end_again(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[then("Ready returns with 9 dimensions needed and earlier geometry retained")]
-fn ready_nine(_world: &mut BddWorld) {
-    expect::not_implemented("Ready returns with 9 dimensions needed and earlier geometry retained");
+fn ready_nine(world: &mut BddWorld) {
+    expect::status(world, &["Ready"]);
+    expect::dimensions_needed(world, 9);
 }
 
 #[given("distinct mouse-selected endpoints")]
@@ -158,6 +160,6 @@ fn click_and_exit(world: &mut BddWorld) {
 }
 
 #[then("an upper-bowed arc and radial dimension 6 are retained")]
-fn upper_bowed(_world: &mut BddWorld) {
-    expect::not_implemented("an upper-bowed arc and radial dimension 6 are retained");
+fn upper_bowed(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }

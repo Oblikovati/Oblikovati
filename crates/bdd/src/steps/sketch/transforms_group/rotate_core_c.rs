@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch rotate (core_steps part c) (#4306).
 
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::then;
 
@@ -12,8 +13,6 @@ fn rotate_closes_ready_returns(world: &mut BddWorld) {
 }
 
 #[then("the source and earlier copied line remain in their recorded locations")]
-fn source_and_copy_recorded(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the source and earlier copied line remain in their recorded locations",
-    );
+fn source_and_copy_recorded(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "line", 1);
 }

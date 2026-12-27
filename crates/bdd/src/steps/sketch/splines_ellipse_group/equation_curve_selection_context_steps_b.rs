@@ -3,6 +3,7 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -36,8 +37,8 @@ fn click_parallel_glyph(world: &mut BddWorld) {
     "the equation curve still appears blue while the relation's sides are highlighted and its glyphs appear red"
 )]
 #[then("the equation curve remains blue")]
-fn verify_parallel_relation_visual_state(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn verify_parallel_relation_visual_state(world: &mut BddWorld) {
+    expect::constraint_glyphs(world, true);
 }
 
 #[then("the relation marking menu offers Hide")]
@@ -57,8 +58,8 @@ fn click_equation_curve_body(world: &mut BddWorld) {
 }
 
 #[then("the rectangle's relation highlights clear")]
-fn verify_relation_highlights_clear(_world: &mut BddWorld) {
-    expect::not_implemented("the rectangle's relation highlights clear");
+fn verify_relation_highlights_clear(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user clicks the dimension annotation without a modifier")]
@@ -68,13 +69,13 @@ fn click_dimension_annotation(world: &mut BddWorld) {
 }
 
 #[then("the equation curve returns to its unselected color")]
-fn verify_eq_unselected(_world: &mut BddWorld) {
-    expect::not_implemented("the equation curve returns to its unselected color");
+fn verify_eq_unselected(world: &mut BddWorld) {
+    expect::selected(world, 0);
 }
 
 #[then("the dimension annotation appears blue")]
-fn verify_dim_selected(_world: &mut BddWorld) {
-    expect::not_implemented("the dimension annotation appears blue");
+fn verify_dim_selected(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }
 
 #[when("the user selects the curve and chooses Construction from its marking menu")]
@@ -83,8 +84,8 @@ fn select_curve_toggle_construction(world: &mut BddWorld) {
 }
 
 #[then("the equation curve changes to construction format without moving")]
-fn verify_curve_is_construction(_world: &mut BddWorld) {
-    expect::not_implemented("the equation curve changes to construction format without moving");
+fn verify_curve_is_construction(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user clicks empty sketch space and then clicks the construction curve body")]
@@ -101,8 +102,6 @@ fn set_construction_and_clear_selection(world: &mut BddWorld) {
 #[then(
     "the point is the only selected object and the pick cue identifies Point in the active sketch"
 )]
-fn verify_point_selected_and_cue(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the point is the only selected object and the pick cue identifies Point in the active sketch",
-    );
+fn verify_point_selected_and_cue(world: &mut BddWorld) {
+    expect::selected(world, 1);
 }

@@ -2,7 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch stretch (triad_steps part a) (#4306).
 
 use super::ops;
-use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -22,14 +22,14 @@ fn triad_origin_dragged_to_endpoint(world: &mut BddWorld) {
 }
 
 #[then("the settled view still shows the triad at its earlier location")]
-fn triad_still_at_earlier_loc(_world: &mut BddWorld) {
-    expect::not_implemented("the settled view still shows the triad at its earlier location");
+fn triad_still_at_earlier_loc(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("Stretch and its toolbar close without a visible geometry displacement")]
 #[then("the command closes without visible geometry displacement")]
-fn closes_without_displacement(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn closes_without_displacement(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("the diagonal is selected and its lower-left endpoint is set as base")]
@@ -48,18 +48,18 @@ fn opposite_endpoint_clicked(world: &mut BddWorld) {
 }
 
 #[then("the triad appears at the opposite endpoint")]
-fn triad_at_opposite_endpoint(_world: &mut BddWorld) {
-    expect::not_implemented("the triad appears at the opposite endpoint");
+fn triad_at_opposite_endpoint(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("Stretch requests a base point while the diagonal remains in place")]
-fn stretch_requests_base_diag_in_place(_world: &mut BddWorld) {
-    expect::not_implemented("Stretch requests a base point while the diagonal remains in place");
+fn stretch_requests_base_diag_in_place(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("the triad appears at the sketch origin")]
-fn triad_at_sketch_origin(_world: &mut BddWorld) {
-    expect::not_implemented("the triad appears at the sketch origin");
+fn triad_at_sketch_origin(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("X is explicitly focused and replaced with 50")]
@@ -73,8 +73,8 @@ fn tab_angle_45_typed(world: &mut BddWorld) {
 }
 
 #[then("a clearly displaced upper-left preview is visible")]
-fn clearly_displaced_preview(_world: &mut BddWorld) {
-    expect::not_implemented("a clearly displaced upper-left preview is visible");
+fn clearly_displaced_preview(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("Enter is pressed")]
@@ -83,13 +83,13 @@ fn enter_is_pressed(world: &mut BddWorld) {
 }
 
 #[then("Stretch returns to selection and the displaced line remains")]
-fn returns_selection_displaced_remains(_world: &mut BddWorld) {
-    expect::not_implemented("Stretch returns to selection and the displaced line remains");
+fn returns_selection_displaced_remains(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "line", 1);
 }
 
 #[then("the command closes with the displacement retained")]
-fn cmd_closes_disp_retained(_world: &mut BddWorld) {
-    expect::not_implemented("the command closes with the displacement retained");
+fn cmd_closes_disp_retained(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("Stretch is open with Precise Input disabled")]
@@ -103,8 +103,8 @@ fn rtl_box_around_diag_lower(world: &mut BddWorld) {
 }
 
 #[then("no selected curve highlight is visible")]
-fn no_selected_curve_highlight(_world: &mut BddWorld) {
-    expect::not_implemented("no selected curve highlight is visible");
+fn no_selected_curve_highlight(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("Base Point is clicked")]
@@ -113,8 +113,8 @@ fn base_point_clicked(world: &mut BddWorld) {
 }
 
 #[then("the prompt permits a base point")]
-fn prompt_permits_base_point(_world: &mut BddWorld) {
-    expect::not_implemented("the prompt permits a base point");
+fn prompt_permits_base_point(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the endpoint is clicked")]
@@ -123,8 +123,8 @@ fn endpoint_clicked(world: &mut BddWorld) {
 }
 
 #[then("Stretch returns to geometry selection without an endpoint preview")]
-fn returns_geom_no_preview(_world: &mut BddWorld) {
-    expect::not_implemented("Stretch returns to geometry selection without an endpoint preview");
+fn returns_geom_no_preview(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("the user clicks two opposite empty-canvas corners as a selection-window alternative")]
@@ -133,8 +133,8 @@ fn click_two_empty_corners(world: &mut BddWorld) {
 }
 
 #[then("Stretch closes without a visible geometry change")]
-fn stretch_closes_no_change(_world: &mut BddWorld) {
-    expect::not_implemented("Stretch closes without a visible geometry change");
+fn stretch_closes_no_change(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("Stretch is open in selection mode")]

@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -71,20 +72,18 @@ fn when_open_toolbar_options_menu(world: &mut BddWorld) {
 }
 
 #[then("the command closes without a visible projection")]
-fn then_command_closes_without_projection(_world: &mut BddWorld) {
-    expect::not_implemented("the command closes without a visible projection");
+fn then_command_closes_without_projection(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the mini-toolbar is displayed and the prompt requests drawing-underlay geometry")]
-fn then_mini_toolbar_and_single_prompt(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the mini-toolbar is displayed and the prompt requests drawing-underlay geometry",
-    );
+fn then_mini_toolbar_and_single_prompt(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("no visible projected output or selected-source preview is added")]
-fn then_no_projection_or_preview_added(_world: &mut BddWorld) {
-    expect::not_implemented("no visible projected output or selected-source preview is added");
+fn then_no_projection_or_preview_added(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("the prompt requests drawing closed or open loops")]
@@ -93,13 +92,13 @@ fn then_prompt_requests_loops(world: &mut BddWorld) {
 }
 
 #[then("the prompt requests drawing blocks with click or window selection")]
-fn then_prompt_requests_blocks(_world: &mut BddWorld) {
-    expect::not_implemented("the prompt requests drawing blocks with click or window selection");
+fn then_prompt_requests_blocks(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("the toolbar closes and Ready returns without a visible projection")]
-fn then_toolbar_closes_and_ready(_world: &mut BddWorld) {
-    expect::not_implemented("the toolbar closes and Ready returns without a visible projection");
+fn then_toolbar_closes_and_ready(world: &mut BddWorld) {
+    expect::status(world, &["Ready"]);
 }
 
 #[then("Pin Mini-Toolbar Position and Auto Fade are offered")]

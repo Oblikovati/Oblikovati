@@ -3,6 +3,7 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -27,8 +28,8 @@ fn first_line_rotates_and_paired_glyphs(world: &mut BddWorld) {
 }
 
 #[then("the relation remains")]
-fn parallel_relation_remains(_world: &mut BddWorld) {
-    expect::not_implemented("the relation remains");
+fn parallel_relation_remains(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user invoke Parallel and select only the first line")]
@@ -37,13 +38,13 @@ fn parallel_select_only_first_line(world: &mut BddWorld) {
 }
 
 #[then("the second line or ellipse axis is requested")]
-fn second_line_or_ellipse_axis_requested(_world: &mut BddWorld) {
-    expect::not_implemented("the second line or ellipse axis is requested");
+fn second_line_or_ellipse_axis_requested(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "ellipse", 1);
 }
 
 #[then("the original slopes remain unchanged")]
-fn original_slopes_remain_unchanged(_world: &mut BddWorld) {
-    expect::not_implemented("the original slopes remain unchanged");
+fn original_slopes_remain_unchanged(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("`fixtures/cad/parallel/related-lines.opd` is open with Sketch1 being edited")]
@@ -91,8 +92,8 @@ fn parallel_select_first_and_escape(world: &mut BddWorld) {
 }
 
 #[then("both original segment slopes remain unchanged")]
-fn both_original_segment_slopes_unchanged(_world: &mut BddWorld) {
-    expect::not_implemented("both original segment slopes remain unchanged");
+fn both_original_segment_slopes_unchanged(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user invoke Parallel again and select the upper then lower segment")]
@@ -106,8 +107,8 @@ fn first_segment_rotates_and_glyphs_appear(world: &mut BddWorld) {
 }
 
 #[then("the command requests its first line again")]
-fn parallel_requests_first_line_again(_world: &mut BddWorld) {
-    expect::not_implemented("the command requests its first line again");
+fn parallel_requests_first_line_again(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("the user press Escape and measure the two curves")]

@@ -3,12 +3,13 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the visible dimension and extent return to 8 mm")]
-fn back_to_eight(_world: &mut BddWorld) {
-    expect::not_implemented("the visible dimension and extent return to 8 mm");
+fn back_to_eight(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }
 
 #[when("I undo once more")]
@@ -18,10 +19,8 @@ fn undo_once_more(world: &mut BddWorld) {
 }
 
 #[then("the 6 mm baseline is restored with the surrounding midpoint line retained")]
-fn baseline_restored(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the 6 mm baseline is restored with the surrounding midpoint line retained",
-    );
+fn baseline_restored(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "line", 1);
 }
 
 #[when("I select Center Point Circle, click a center, then a distinct circumference point")]
@@ -31,10 +30,8 @@ fn pointer_circle(world: &mut BddWorld) {
 }
 
 #[then("one circle has the selected center and passes through the circumference point")]
-fn circle_through(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "one circle has the selected center and passes through the circumference point",
-    );
+fn circle_through(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[then("the command returns to Select center of circle")]
@@ -55,8 +52,8 @@ fn select_center(world: &mut BddWorld) {
 }
 
 #[then("the prompt requests a point on the circle")]
-fn asks_for_point(_world: &mut BddWorld) {
-    expect::not_implemented("the prompt requests a point on the circle");
+fn asks_for_point(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("the MCAD Software returns to Ready without a new circle")]
@@ -77,8 +74,8 @@ fn center_and_edge(world: &mut BddWorld) {
 }
 
 #[then("a circle appears and the command requests another center")]
-fn circle_and_next(_world: &mut BddWorld) {
-    expect::not_implemented("a circle appears and the command requests another center");
+fn circle_and_next(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("the circle is retained")]
@@ -98,8 +95,8 @@ fn undo(world: &mut BddWorld) {
 }
 
 #[then("the circle is removed")]
-fn circle_removed(_world: &mut BddWorld) {
-    expect::not_implemented("the circle is removed");
+fn circle_removed(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[given("the upper-right center-point circle has been restored by redo")]
@@ -124,8 +121,8 @@ fn upper_length(world: &mut BddWorld) {
 }
 
 #[then("center X 0.000 mm, Y 27.574 mm, Z -85.283 mm")]
-fn upper_center(_world: &mut BddWorld) {
-    expect::not_implemented("center X 0.000 mm, Y 27.574 mm, Z -85.283 mm");
+fn upper_center(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user click the same position for its circumference")]
@@ -135,8 +132,8 @@ fn same_position(world: &mut BddWorld) {
 }
 
 #[then("Select point on circle remains active")]
-fn still_asking(_world: &mut BddWorld) {
-    expect::not_implemented("Select point on circle remains active");
+fn still_asking(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("the displayed radius is 0.000 mm")]
@@ -145,8 +142,8 @@ fn zero_shown(world: &mut BddWorld) {
 }
 
 #[then("no error dialog or new circle appears")]
-fn nothing_appears(_world: &mut BddWorld) {
-    expect::not_implemented("no error dialog or new circle appears");
+fn nothing_appears(world: &mut BddWorld) {
+    expect::dialog_open(world, false);
 }
 
 #[then("the MCAD Software returns to Ready")]

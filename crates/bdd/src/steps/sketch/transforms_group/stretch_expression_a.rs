@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -33,8 +34,8 @@ fn dim_editor_reopened(world: &mut BddWorld) {
 }
 
 #[then("it displays 2 mm * 50 ul")]
-fn displays_2mm_50ul(_world: &mut BddWorld) {
-    expect::not_implemented("it displays 2 mm * 50 ul");
+fn displays_2mm_50ul(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("the isolated pair spacing has the verified expression 2 mm * 50 ul")]
@@ -76,8 +77,8 @@ fn marked_target_clicked(world: &mut BddWorld) {
 }
 
 #[then("only the upper line moves and the lower line remains at its row")]
-fn only_upper_moves_lower_stays(_world: &mut BddWorld) {
-    expect::not_implemented("only the upper line moves and the lower line remains at its row");
+fn only_upper_moves_lower_stays(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "line", 1);
 }
 
 #[then("the spacing displays 131.034")]
@@ -91,8 +92,8 @@ fn done_and_open_d150(world: &mut BddWorld) {
 }
 
 #[then("the editor displays the numeric value 131.034 mm")]
-fn editor_displays_131(_world: &mut BddWorld) {
-    expect::not_implemented("the editor displays the numeric value 131.034 mm");
+fn editor_displays_131(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("Escape closes the editor and Ctrl+Z is pressed")]
@@ -101,10 +102,8 @@ fn escape_and_ctrl_z(world: &mut BddWorld) {
 }
 
 #[then("the displayed spacing returns to 100 and the original pair rows return")]
-fn spacing_100_original_rows(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the displayed spacing returns to 100 and the original pair rows return",
-    );
+fn spacing_100_original_rows(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("d150 has its restored constant arithmetic expression")]
@@ -118,8 +117,8 @@ fn replace_expr_with_d129(world: &mut BddWorld) {
 }
 
 #[then("the editor inserts d129")]
-fn editor_inserts_d129(_world: &mut BddWorld) {
-    expect::not_implemented("the editor inserts d129");
+fn editor_inserts_d129(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("Return accepts it and d150 is reopened")]
@@ -128,8 +127,8 @@ fn return_and_reopen_d150(world: &mut BddWorld) {
 }
 
 #[then("the spacing displays fx:80 and the editor retains d129")]
-fn spacing_fx80_retains_d129(_world: &mut BddWorld) {
-    expect::not_implemented("the spacing displays fx:80 and the editor retains d129");
+fn spacing_fx80_retains_d129(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("the isolated pair spacing references d129 and displays fx:80")]

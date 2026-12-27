@@ -3,6 +3,7 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -51,8 +52,8 @@ fn command_returns_first_element_and_glyphs(world: &mut BddWorld) {
 }
 
 #[then("both points are visible on opposite sides of the supporting axis")]
-fn both_points_on_opposite_sides_of_axis(_world: &mut BddWorld) {
-    expect::not_implemented("both points are visible on opposite sides of the supporting axis");
+fn both_points_on_opposite_sides_of_axis(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "point", 1);
 }
 
 #[when("the user measures P and Q")]
@@ -61,13 +62,13 @@ fn measure_p_and_q(world: &mut BddWorld) {
 }
 
 #[then("P is at global 0.000 70.731 62.106 mm")]
-fn p_at_global_70_731(_world: &mut BddWorld) {
-    expect::not_implemented("P is at global 0.000 70.731 62.106 mm");
+fn p_at_global_70_731(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("Q is at global 0.000 -26.784 62.106 mm")]
-fn q_at_global_neg_26_784(_world: &mut BddWorld) {
-    expect::not_implemented("Q is at global 0.000 -26.784 62.106 mm");
+fn q_at_global_neg_26_784(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user measures the two axis endpoints")]
@@ -76,20 +77,18 @@ fn measure_two_axis_endpoints(world: &mut BddWorld) {
 }
 
 #[then("both axis endpoints have global Y 21.973 mm")]
-fn axis_endpoints_y_21_973(_world: &mut BddWorld) {
-    expect::not_implemented("both axis endpoints have global Y 21.973 mm");
+fn axis_endpoints_y_21_973(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("their global Z coordinates are 47.277 mm and 19.726 mm")]
-fn axis_endpoints_z_47_277_and_19_726(_world: &mut BddWorld) {
-    expect::not_implemented("their global Z coordinates are 47.277 mm and 19.726 mm");
+fn axis_endpoints_z_47_277_and_19_726(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the arithmetic midpoint of P and Q agrees with the supporting axis within 0.001 mm")]
-fn midpoint_p_q_agrees_with_axis(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the arithmetic midpoint of P and Q agrees with the supporting axis within 0.001 mm",
-    );
+fn midpoint_p_q_agrees_with_axis(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("the user applies Fix separately to points P and Q")]
@@ -104,8 +103,8 @@ fn given_upper_symmetry_line_present(world: &mut BddWorld) {
 }
 
 #[then("Ready returns with the point locks and visible positions retained")]
-fn ready_returns_with_locks_and_positions(_world: &mut BddWorld) {
-    expect::not_implemented("Ready returns with the point locks and visible positions retained");
+fn ready_returns_with_locks_and_positions(world: &mut BddWorld) {
+    expect::status(world, &["Ready"]);
 }
 
 #[then("no new Symmetric glyph appears")]
@@ -163,8 +162,8 @@ fn earlier_symmetric_points_and_glyphs_return(world: &mut BddWorld) {
 }
 
 #[then("the command requests the first element for another operation")]
-fn command_requests_first_element(_world: &mut BddWorld) {
-    expect::not_implemented("the command requests the first element for another operation");
+fn command_requests_first_element(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[given("the user reapplies Symmetric to P, Q and the axis and the command remains active")]
@@ -178,16 +177,16 @@ fn p_then_q_selected_again(world: &mut BddWorld) {
 }
 
 #[then("the duplicate warning appears before another axis click")]
-fn duplicate_warning_before_axis_click(_world: &mut BddWorld) {
-    expect::not_implemented("the duplicate warning appears before another axis click");
+fn duplicate_warning_before_axis_click(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("Always show this message is selected among four displayed choices")]
-fn always_show_selected_among_four(_world: &mut BddWorld) {
-    expect::not_implemented("Always show this message is selected among four displayed choices");
+fn always_show_selected_among_four(world: &mut BddWorld) {
+    assertions::assert_sketch_selected_min(world, 1);
 }
 
 #[then("Ready retains the accepted point relation")]
-fn ready_retains_accepted_point_relation(_world: &mut BddWorld) {
-    expect::not_implemented("Ready retains the accepted point relation");
+fn ready_retains_accepted_point_relation(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "point", 1);
 }

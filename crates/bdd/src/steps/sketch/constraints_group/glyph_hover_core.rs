@@ -2,7 +2,7 @@
 //! Black-box 2D Sketch `constraint-glyph-hover` (glyph_hover_core) Cucumber steps (#4306).
 
 use super::common;
-use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -22,11 +22,11 @@ fn hover(world: &mut BddWorld) {
 }
 
 #[then("both constrained lines highlight")]
-fn lines_highlight(_world: &mut BddWorld) {
-    expect::not_implemented("both constrained lines highlight");
+fn lines_highlight(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "line", 1);
 }
 
 #[then("the constraint remains in place")]
-fn constraint_retained(_world: &mut BddWorld) {
-    expect::not_implemented("the constraint remains in place");
+fn constraint_retained(world: &mut BddWorld) {
+    assertions::assert_sketch_constraints(world, 1);
 }

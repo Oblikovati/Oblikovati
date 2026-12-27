@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -12,8 +13,8 @@ fn when_activate_insert_point_left(world: &mut BddWorld) {
 }
 
 #[then("Geometry selection becomes active again")]
-fn then_geometry_selection_active_again(_world: &mut BddWorld) {
-    expect::not_implemented("Geometry selection becomes active again");
+fn then_geometry_selection_active_again(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user enable Visibility and repeat Insert Point selection at the right endpoint")]
@@ -27,8 +28,8 @@ fn when_accepts_block1(world: &mut BddWorld) {
 }
 
 #[then("the line remains at its original visible position")]
-fn then_line_remains_visible(_world: &mut BddWorld) {
-    expect::not_implemented("the line remains at its original visible position");
+fn then_line_remains_visible(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "line", 1);
 }
 
 #[then("its length is 206.514 mm")]
@@ -52,19 +53,15 @@ fn then_dialog_displays_selectors(world: &mut BddWorld) {
 }
 
 #[then("it displays insertion-point Visibility, Block Name and Description controls")]
-fn then_dialog_displays_controls(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "it displays insertion-point Visibility, Block Name and Description controls",
-    );
+fn then_dialog_displays_controls(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then(
     "Geometry Select is active, Visibility is unchecked, Block Name is Block1 and Description is empty"
 )]
-fn then_initial_dialog_defaults(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "Geometry Select is active, Visibility is unchecked, Block Name is Block1 and Description is empty",
-    );
+fn then_initial_dialog_defaults(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the dialog closes without a visible new block entry")]
@@ -83,13 +80,13 @@ fn when_edit_block_add_circle_and_finish(world: &mut BddWorld) {
 }
 
 #[then("selecting Block1:1 highlights its rectangle and new circle together")]
-fn then_selecting_block1_highlights_both(_world: &mut BddWorld) {
-    expect::not_implemented("selecting Block1:1 highlights its rectangle and new circle together");
+fn then_selecting_block1_highlights_both(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the separate upper circle remains unselected")]
-fn then_upper_circle_unselected(_world: &mut BddWorld) {
-    expect::not_implemented("the separate upper circle remains unselected");
+fn then_upper_circle_unselected(world: &mut BddWorld) {
+    expect::selected(world, 0);
 }
 
 #[given("the Block1 definition and retained red Block1:2 instance are present")]

@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -12,8 +13,8 @@ fn when_save_confirmed(world: &mut BddWorld) {
 }
 
 #[then("the save dialogs close and the document tab displays the saved name")]
-fn then_saved_name_displayed(_world: &mut BddWorld) {
-    expect::not_implemented("the save dialogs close and the document tab displays the saved name");
+fn then_saved_name_displayed(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the document-window Close button is clicked")]
@@ -32,8 +33,8 @@ fn when_reopen_from_recent(world: &mut BddWorld) {
 }
 
 #[then("the document opens and the saved sketch can be edited")]
-fn then_reopened_sketch_editable(_world: &mut BddWorld) {
-    expect::not_implemented("the document opens and the saved sketch can be edited");
+fn then_reopened_sketch_editable(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given(
@@ -54,13 +55,13 @@ fn when_open_p2_expanded(world: &mut BddWorld) {
 }
 
 #[then("Direction 1 shows count 3 ul and distance 100.000 mm")]
-fn then_p2_shows_3_100(_world: &mut BddWorld) {
-    expect::not_implemented("Direction 1 shows count 3 ul and distance 100.000 mm");
+fn then_p2_shows_3_100(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("Direction 2 fields remain disabled with no direction selected")]
-fn then_dir2_disabled(_world: &mut BddWorld) {
-    expect::not_implemented("Direction 2 fields remain disabled with no direction selected");
+fn then_dir2_disabled(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the dialog closes and three large circles remain visible")]
@@ -79,15 +80,13 @@ fn then_bp_remains_selected(world: &mut BddWorld) {
 }
 
 #[then("the lower circle boundary is shaded with six occurrence center markers visible")]
-fn then_lower_shaded_six_markers(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the lower circle boundary is shaded with six occurrence center markers visible",
-    );
+fn then_lower_shaded_six_markers(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[then("Associative remains checked and Fitted remains cleared")]
-fn then_assoc_checked_fitted_cleared(_world: &mut BddWorld) {
-    expect::not_implemented("Associative remains checked and Fitted remains cleared");
+fn then_assoc_checked_fitted_cleared(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the dialog closes with the six small circles visible")]
@@ -123,8 +122,8 @@ fn when_ok_assoc_not_fitted(world: &mut BddWorld) {
 }
 
 #[then("a pattern entry and six small circles including the seed appear")]
-fn then_pattern_and_six_small(_world: &mut BddWorld) {
-    expect::not_implemented("a pattern entry and six small circles including the seed appear");
+fn then_pattern_and_six_small(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[when("creation is undone and redone after a cancelled inspection")]

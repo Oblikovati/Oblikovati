@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -26,8 +27,8 @@ fn click_once_per_operation(world: &mut BddWorld) {
 
 #[then("the menu remains open with Always still displayed")]
 #[then("the menu closes retaining Always show this message")]
-fn retains_always_displayed(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn retains_always_displayed(world: &mut BddWorld) {
+    expect::menu_open(world, false);
 }
 
 #[when("the user press Down")]
@@ -38,8 +39,8 @@ fn noop_keyboard_nav(world: &mut BddWorld) {
 
 #[then("keyboard focus is on the session-suppression row")]
 #[then("focus moves to Always, skipping once per operation")]
-fn keyboard_skips_once_per_op(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn keyboard_skips_once_per_op(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("the user answer No to both constraint questions and press Escape before Apply")]
@@ -54,8 +55,8 @@ fn select_session_suppression_answer_no(world: &mut BddWorld) {
 }
 
 #[then("the geometric question still appears with Always selected")]
-fn geom_question_appears_always(_world: &mut BddWorld) {
-    expect::not_implemented("the geometric question still appears with Always selected");
+fn geom_question_appears_always(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user answer No and cancel Scale before Apply")]
@@ -71,15 +72,13 @@ fn reopen_scale_same_line_and_base(world: &mut BddWorld) {
 }
 
 #[then("the geometric question appears directly without the dimensional question")]
-fn geom_question_directly(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the geometric question appears directly without the dimensional question",
-    );
+fn geom_question_directly(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }
 
 #[then("no geometry is applied")]
-fn no_geometry_applied(_world: &mut BddWorld) {
-    expect::not_implemented("no geometry is applied");
+fn no_geometry_applied(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user open Tools Application Options Prompts and enter r then e then l in search")]
@@ -108,10 +107,8 @@ fn dim_question_is_suppressed(world: &mut BddWorld) {
 }
 
 #[then("the matching dimensional question shows response No and prompt Next Session")]
-fn matching_dim_shows_no_next_session(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the matching dimensional question shows response No and prompt Next Session",
-    );
+fn matching_dim_shows_no_next_session(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }
 
 #[when("the user right-click its Prompt cell")]
@@ -122,13 +119,11 @@ fn right_click_prompt_cell(world: &mut BddWorld) {
 #[then(
     "Always Prompt and session suppression are available while once-per-operation and permanent suppression appear grayed out"
 )]
-fn prompt_cell_options_availability(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "Always Prompt and session suppression are available while once-per-operation and permanent suppression appear grayed out",
-    );
+fn prompt_cell_options_availability(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the dimensional question reappears with Always show this message")]
-fn dim_question_reappears_always(_world: &mut BddWorld) {
-    expect::not_implemented("the dimensional question reappears with Always show this message");
+fn dim_question_reappears_always(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }

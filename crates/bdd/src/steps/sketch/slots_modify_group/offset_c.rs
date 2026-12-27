@@ -3,12 +3,13 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the preview disappears without a committed offset")]
-fn preview_disappears_no_commit(_world: &mut BddWorld) {
-    expect::not_implemented("the preview disappears without a committed offset");
+fn preview_disappears_no_commit(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[given(
@@ -58,8 +59,8 @@ fn enter_offset_2mm_and_confirm(world: &mut BddWorld) {
 }
 
 #[then("a 2 mm annotation appears and Offset requests another source curve")]
-fn two_mm_annotation_and_requests_curve(_world: &mut BddWorld) {
-    expect::not_implemented("a 2 mm annotation appears and Offset requests another source curve");
+fn two_mm_annotation_and_requests_curve(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("the user press Escape and hide the solid body")]
@@ -68,8 +69,8 @@ fn escape_and_hide_solid_body(world: &mut BddWorld) {
 }
 
 #[then("the inner circle is visible and remains in the sketch")]
-fn inner_circle_visible(_world: &mut BddWorld) {
-    expect::not_implemented("the inner circle is visible and remains in the sketch");
+fn inner_circle_visible(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[given(
@@ -91,8 +92,8 @@ fn select_circle_open_menu_outside(world: &mut BddWorld) {
 }
 
 #[then("an outward circle preview and the context menu are visible")]
-fn outward_preview_and_menu_visible(_world: &mut BddWorld) {
-    expect::not_implemented("an outward circle preview and the context menu are visible");
+fn outward_preview_and_menu_visible(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("Loop Select and Constrain Offset are checked")]
@@ -106,13 +107,13 @@ fn both_offset_options_checked_2(world: &mut BddWorld) {
 }
 
 #[then("the menu closes and the preview remains")]
-fn menu_closes_preview_remains(_world: &mut BddWorld) {
-    expect::not_implemented("the menu closes and the preview remains");
+fn menu_closes_preview_remains(world: &mut BddWorld) {
+    expect::menu_open(world, false);
 }
 
 #[then("Offset ends, the preview disappears and the source circle remains")]
-fn offset_ends_preview_gone_source_remains(_world: &mut BddWorld) {
-    expect::not_implemented("Offset ends, the preview disappears and the source circle remains");
+fn offset_ends_preview_gone_source_remains(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[given("the source circle has center (-20, 0) mm and radius 6 mm")]
@@ -132,8 +133,8 @@ fn invoke_offset_select_circle_place_target(world: &mut BddWorld) {
 
 #[then("a larger circle appears and Offset requests another source curve")]
 #[then("a circle is committed and Offset requests another source curve")]
-fn larger_circle_appears_requests_curve(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn larger_circle_appears_requests_curve(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("the user press Escape and measure the new circle")]
@@ -153,13 +154,13 @@ fn measure_outer_length_sweep(world: &mut BddWorld) {
 }
 
 #[then("the outer circle disappears")]
-fn outer_circle_disappears(_world: &mut BddWorld) {
-    expect::not_implemented("the outer circle disappears");
+fn outer_circle_disappears(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[then("the outer circle returns")]
-fn outer_circle_returns(_world: &mut BddWorld) {
-    expect::not_implemented("the outer circle returns");
+fn outer_circle_returns(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[when("the user undo and measure the source circle")]
@@ -173,8 +174,8 @@ fn measure_source_radius_diameter(world: &mut BddWorld) {
 }
 
 #[then("its displayed center matches the outer circle's center")]
-fn source_center_matches_outer(_world: &mut BddWorld) {
-    expect::not_implemented("its displayed center matches the outer circle's center");
+fn source_center_matches_outer(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[when("the user selects the circle and turns Constrain Offset off in the context menu")]

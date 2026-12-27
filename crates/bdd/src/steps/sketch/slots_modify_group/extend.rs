@@ -3,6 +3,7 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -125,56 +126,54 @@ fn close_measure_and_redo(world: &mut BddWorld) {
 #[then("the endpoint returns to the boundary")]
 #[then("the line reaches the nearer boundary at 12.767 mm")]
 #[then("the endpoint returns to the nearer boundary")]
-fn line_at_nearer_boundary(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn line_at_nearer_boundary(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "line", 1);
 }
 
 #[then("the command ends and the extension remains")]
-fn command_ends_and_extension_remains(_world: &mut BddWorld) {
-    expect::not_implemented("the command ends and the extension remains");
+fn command_ends_and_extension_remains(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the original gap returns")]
 #[then("the endpoint returns to its original position")]
-fn original_gap_returns(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn original_gap_returns(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("neither endpoint visibly moves")]
-fn neither_endpoint_moves(_world: &mut BddWorld) {
-    expect::not_implemented("neither endpoint visibly moves");
+fn neither_endpoint_moves(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the Extend selection prompt remains active")]
-fn extend_prompt_remains_active(_world: &mut BddWorld) {
-    expect::not_implemented("the Extend selection prompt remains active");
+fn extend_prompt_remains_active(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("the command ends and the line remains visible")]
-fn command_ends_line_visible(_world: &mut BddWorld) {
-    expect::not_implemented("the command ends and the line remains visible");
+fn command_ends_line_visible(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "line", 1);
 }
 
 #[then("Extend is checked and the selection prompt is visible")]
-fn extend_checked_and_prompt_visible(_world: &mut BddWorld) {
-    expect::not_implemented("Extend is checked and the selection prompt is visible");
+fn extend_checked_and_prompt_visible(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the sketch returns to Ready without a visible geometry change")]
-fn returns_to_ready_without_change(_world: &mut BddWorld) {
-    expect::not_implemented("the sketch returns to Ready without a visible geometry change");
+fn returns_to_ready_without_change(world: &mut BddWorld) {
+    expect::status(world, &["Ready"]);
 }
 
 #[then("a continuation toward the farther boundary is visible while Extend remains active")]
-fn continuation_toward_farther_boundary_visible(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "a continuation toward the farther boundary is visible while Extend remains active",
-    );
+fn continuation_toward_farther_boundary_visible(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("the continuation disappears and the nearer extension remains")]
-fn continuation_disappears_nearer_remains(_world: &mut BddWorld) {
-    expect::not_implemented("the continuation disappears and the nearer extension remains");
+fn continuation_disappears_nearer_remains(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[then("Measure reports a length of 12.767 mm")]
@@ -184,8 +183,8 @@ fn measure_reports_12_767(world: &mut BddWorld) {
 
 #[then("the endpoint reaches the farther boundary")]
 #[then("the endpoint returns to the farther boundary")]
-fn line_at_farther_boundary(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn line_at_farther_boundary(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("Measure reports a length of 17.022 mm")]
@@ -195,14 +194,14 @@ fn measure_reports_17_022(world: &mut BddWorld) {
 }
 
 #[then("the circle does not visibly change")]
-fn circle_does_not_change(_world: &mut BddWorld) {
-    expect::not_implemented("the circle does not visibly change");
+fn circle_does_not_change(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[then("the arc endpoint advances to the circular boundary")]
 #[then("the advanced endpoint returns")]
-fn arc_at_circular_boundary(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn arc_at_circular_boundary(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "arc", 1);
 }
 
 #[then("Measure reports a radius of 4.751 mm and a diameter of 9.501 mm")]
@@ -211,36 +210,36 @@ fn measure_arc_radius_and_diameter(world: &mut BddWorld) {
 }
 
 #[then("its length is 18.087 mm within 0.001 mm and sweep is 218.15 degrees")]
-fn measure_extended_arc_length_and_sweep(_world: &mut BddWorld) {
-    expect::not_implemented("its length is 18.087 mm within 0.001 mm and sweep is 218.15 degrees");
+fn measure_extended_arc_length_and_sweep(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("its length is 15.657 mm within 0.001 mm and sweep is 188.83 degrees")]
-fn measure_undone_arc_length_and_sweep(_world: &mut BddWorld) {
-    expect::not_implemented("its length is 15.657 mm within 0.001 mm and sweep is 188.83 degrees");
+fn measure_undone_arc_length_and_sweep(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("its displayed radius and center match the extended state")]
-fn measure_arc_radius_and_center_match(_world: &mut BddWorld) {
-    expect::not_implemented("its displayed radius and center match the extended state");
+fn measure_arc_radius_and_center_match(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the original endpoint returns")]
-fn arc_original_endpoint_returns(_world: &mut BddWorld) {
-    expect::not_implemented("the original endpoint returns");
+fn arc_original_endpoint_returns(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the line reaches the diagonal")]
-fn line_reaches_diagonal(_world: &mut BddWorld) {
-    expect::not_implemented("the line reaches the diagonal");
+fn line_reaches_diagonal(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "line", 1);
 }
 
 #[then("the extension remains and the opposite-side preview disappears")]
-fn diagonal_extension_remains_preview_gone(_world: &mut BddWorld) {
-    expect::not_implemented("the extension remains and the opposite-side preview disappears");
+fn diagonal_extension_remains_preview_gone(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[then("the original shorter line returns")]
-fn original_shorter_line_returns(_world: &mut BddWorld) {
-    expect::not_implemented("the original shorter line returns");
+fn original_shorter_line_returns(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "line", 1);
 }

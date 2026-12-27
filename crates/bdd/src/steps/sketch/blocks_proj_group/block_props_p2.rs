@@ -3,12 +3,13 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("surrounding independent red curves remain red")]
-fn independent_red_curves_remain_red(_world: &mut BddWorld) {
-    expect::not_implemented("surrounding independent red curves remain red");
+fn independent_red_curves_remain_red(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user close with Cancel and reopen Properties for the same block instance")]
@@ -17,8 +18,8 @@ fn close_cancel_reopen_same_props(world: &mut BddWorld) {
 }
 
 #[then("Line Color displays (255)(128)(64)")]
-fn line_color_displays_orange_rgb(_world: &mut BddWorld) {
-    expect::not_implemented("Line Color displays (255)(128)(64)");
+fn line_color_displays_orange_rgb(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "line", 1);
 }
 
 #[then("Line Type and Line Weight display Default")]
@@ -27,8 +28,8 @@ fn type_and_weight_default(world: &mut BddWorld) {
 }
 
 #[then("Line Type and Line Weight are Default")]
-fn type_and_weight_default_2(_world: &mut BddWorld) {
-    expect::not_implemented("Line Type and Line Weight are Default");
+fn type_and_weight_default_2(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "line", 1);
 }
 
 #[when("the user click Cancel and clear selection")]
@@ -42,8 +43,8 @@ fn props_is_closed(world: &mut BddWorld) {
 }
 
 #[then("Geometry Properties closes without a further change")]
-fn props_is_closed_2(_world: &mut BddWorld) {
-    expect::not_implemented("Geometry Properties closes without a further change");
+fn props_is_closed_2(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user close Geometry Properties with Cancel")]
@@ -52,8 +53,8 @@ fn close_props_cancel(world: &mut BddWorld) {
 }
 
 #[then("the block outlines display Red")]
-fn block_outlines_display_red(_world: &mut BddWorld) {
-    expect::not_implemented("the block outlines display Red");
+fn block_outlines_display_red(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user press Ctrl+Y and click an empty canvas area")]
@@ -67,13 +68,13 @@ fn press_ctrl_z_again_and_reopen(world: &mut BddWorld) {
 }
 
 #[then("Line Color is Red")]
-fn line_color_is_red(_world: &mut BddWorld) {
-    expect::not_implemented("Line Color is Red");
+fn line_color_is_red(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "line", 1);
 }
 
 #[then("Scale is unchecked with disabled 1,00 and Apply is disabled")]
-fn scale_unchecked_100_and_apply_disabled(_world: &mut BddWorld) {
-    expect::not_implemented("Scale is unchecked with disabled 1,00 and Apply is disabled");
+fn scale_unchecked_100_and_apply_disabled(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given(

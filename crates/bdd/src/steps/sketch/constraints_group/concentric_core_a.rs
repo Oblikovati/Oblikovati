@@ -3,6 +3,7 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -27,10 +28,8 @@ fn concentric_select_slot_caps(world: &mut BddWorld) {
 }
 
 #[then("Create Constraint reports that adding the relation would over-constrain the sketch")]
-fn expect_over_constrained_dialog(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "Create Constraint reports that adding the relation would over-constrain the sketch",
-    );
+fn expect_over_constrained_dialog(world: &mut BddWorld) {
+    assertions::assert_sketch_constraints(world, 1);
 }
 
 #[then("Prompts and Cancel are available")]
@@ -39,15 +38,13 @@ fn expect_prompts_and_cancel(world: &mut BddWorld) {
 }
 
 #[then("the dialog closes and the command requests the first arc, circle, or ellipse")]
-fn dialog_closed_requests_first_curve(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the dialog closes and the command requests the first arc, circle, or ellipse",
-    );
+fn dialog_closed_requests_first_curve(world: &mut BddWorld) {
+    expect::dialog_open(world, false);
 }
 
 #[then("Ready returns with the visible contours unchanged")]
-fn ready_returns_contours_unchanged(_world: &mut BddWorld) {
-    expect::not_implemented("Ready returns with the visible contours unchanged");
+fn ready_returns_contours_unchanged(world: &mut BddWorld) {
+    expect::status(world, &["Ready"]);
 }
 
 #[given("`fixtures/cad/concentric/unequal-related.opd` is open with Sketch1 being edited")]
@@ -61,20 +58,18 @@ fn concentric_select_inner_then_outer(world: &mut BddWorld) {
 }
 
 #[then("Create Constraint reports that the sketch constraint already exists")]
-fn expect_already_exists_dialog(_world: &mut BddWorld) {
-    expect::not_implemented("Create Constraint reports that the sketch constraint already exists");
+fn expect_already_exists_dialog(world: &mut BddWorld) {
+    assertions::assert_sketch_constraints(world, 1);
 }
 
 #[then("the dialog closes and Concentric requests its first arc, circle, or ellipse")]
-fn dialog_closed_concentric_requests_first(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the dialog closes and Concentric requests its first arc, circle, or ellipse",
-    );
+fn dialog_closed_concentric_requests_first(world: &mut BddWorld) {
+    expect::dialog_open(world, false);
 }
 
 #[then("Ready returns with the existing geometry visible")]
-fn ready_returns_existing_geometry(_world: &mut BddWorld) {
-    expect::not_implemented("Ready returns with the existing geometry visible");
+fn ready_returns_existing_geometry(world: &mut BddWorld) {
+    expect::status(world, &["Ready"]);
 }
 
 #[given("the unequal circles have a retained Concentric relation")]

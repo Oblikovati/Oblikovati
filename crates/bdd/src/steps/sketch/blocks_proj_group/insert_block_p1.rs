@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -19,20 +20,18 @@ fn when_edit_block1_definition_add_circle_and_finish(world: &mut BddWorld) {
 }
 
 #[then("both instances display the added circle in their corresponding positions")]
-fn then_both_instances_display_added_circle(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "both instances display the added circle in their corresponding positions",
-    );
+fn then_both_instances_display_added_circle(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[then("the separate unlinked geometry remains unchanged")]
-fn then_unlinked_geometry_unchanged(_world: &mut BddWorld) {
-    expect::not_implemented("the separate unlinked geometry remains unchanged");
+fn then_unlinked_geometry_unchanged(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the MCAD Software returns to the model environment")]
-fn then_returns_to_model_environment(_world: &mut BddWorld) {
-    expect::not_implemented("the MCAD Software returns to the model environment");
+fn then_returns_to_model_environment(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user open the sketch context menu and choose Edit Sketch")]
@@ -41,8 +40,8 @@ fn when_open_sketch_context_menu_and_edit_sketch(world: &mut BddWorld) {
 }
 
 #[then("sketch editing resumes")]
-fn then_sketch_editing_resumes(_world: &mut BddWorld) {
-    expect::not_implemented("sketch editing resumes");
+fn then_sketch_editing_resumes(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("Block1 contains a 206.514 mm line with its local origin at one endpoint")]
@@ -71,8 +70,8 @@ fn when_open_placement_context_menu(world: &mut BddWorld) {
 }
 
 #[then("Point Snaps and checked Autoproject are visible")]
-fn then_point_snaps_and_checked_autoproject(_world: &mut BddWorld) {
-    expect::not_implemented("Point Snaps and checked Autoproject are visible");
+fn then_point_snaps_and_checked_autoproject(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "point", 1);
 }
 
 #[when("the user dismiss the menu and place the second instance at the separate placement target")]

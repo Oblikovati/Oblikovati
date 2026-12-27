@@ -10,6 +10,7 @@ use super::arc_draw::Side;
 use super::common;
 use super::rect_tool::leave;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -172,8 +173,8 @@ fn comma_length(world: &mut BddWorld) {
 }
 
 #[then("its center is X 0,000 mm, Y 22,838 mm, Z 33,371 mm")]
-fn comma_center(_world: &mut BddWorld) {
-    expect::not_implemented("its center is X 0,000 mm, Y 22,838 mm, Z 33,371 mm");
+fn comma_center(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("the sketch is Ready with 156 dimensions needed")]

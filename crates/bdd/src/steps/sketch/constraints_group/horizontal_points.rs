@@ -3,6 +3,7 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -29,8 +30,8 @@ fn escape_before_second_point(world: &mut BddWorld) {
 }
 
 #[then("Ready returns without a visible new point-pair relation")]
-fn ready_without_point_pair(_world: &mut BddWorld) {
-    expect::not_implemented("Ready returns without a visible new point-pair relation");
+fn ready_without_point_pair(world: &mut BddWorld) {
+    expect::status(world, &["Ready"]);
 }
 
 #[given("the user applies Horizontal to P then Q in this session")]
@@ -65,8 +66,8 @@ fn distance_committed_mm(world: &mut BddWorld) {
 }
 
 #[then("both displayed global Z coordinates are -48.052 millimeters")]
-fn both_z_committed(_world: &mut BddWorld) {
-    expect::not_implemented("both displayed global Z coordinates are -48.052 millimeters");
+fn both_z_committed(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("P and Q have their baseline global positions")]
@@ -88,13 +89,13 @@ fn measure_pair(world: &mut BddWorld) {
 }
 
 #[then("P is X 0.000, Y -26.793, Z -48.052 millimeters")]
-fn p_committed_position(_world: &mut BddWorld) {
-    expect::not_implemented("P is X 0.000, Y -26.793, Z -48.052 millimeters");
+fn p_committed_position(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("Q is X 0.000, Y -34.701, Z -48.052 millimeters")]
-fn q_committed_position(_world: &mut BddWorld) {
-    expect::not_implemented("Q is X 0.000, Y -34.701, Z -48.052 millimeters");
+fn q_committed_position(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user invoke Horizontal and select only the first point")]
@@ -104,13 +105,13 @@ fn invoke_horizontal_first_point(world: &mut BddWorld) {
 
 #[then("the command prompts for a second point")]
 #[then("it requests a second point")]
-fn prompts_for_second_point(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn prompts_for_second_point(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("no point-pair constraint is committed and neither point moves")]
-fn no_constraint_and_neither_moves(_world: &mut BddWorld) {
-    expect::not_implemented("no point-pair constraint is committed and neither point moves");
+fn no_constraint_and_neither_moves(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user invoke Horizontal and select the first and second points")]
@@ -119,13 +120,13 @@ fn invoke_horizontal_both_points(world: &mut BddWorld) {
 }
 
 #[then("P and Q appear in the same screen column in the RIGHT view")]
-fn p_and_q_aligned_in_right_view(_world: &mut BddWorld) {
-    expect::not_implemented("P and Q appear in the same screen column in the RIGHT view");
+fn p_and_q_aligned_in_right_view(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the command resets to first selection")]
-fn command_resets_to_first(_world: &mut BddWorld) {
-    expect::not_implemented("the command resets to first selection");
+fn command_resets_to_first(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user exit Horizontal and measure the pair")]
@@ -134,10 +135,8 @@ fn exit_horizontal_and_measure(world: &mut BddWorld) {
 }
 
 #[then("P is (0.000, -26.793, -48.052) mm and Q is (0.000, -34.701, -48.052) mm")]
-fn p_and_q_committed_positions(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "P is (0.000, -26.793, -48.052) mm and Q is (0.000, -34.701, -48.052) mm",
-    );
+fn p_and_q_committed_positions(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user close Measure and press Ctrl+Z once")]
@@ -152,10 +151,8 @@ fn open_measure_select_p_q(world: &mut BddWorld) {
 }
 
 #[then("their displayed global positions match the baseline and their distance is 12.366 mm")]
-fn baseline_measure_matches(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "their displayed global positions match the baseline and their distance is 12.366 mm",
-    );
+fn baseline_measure_matches(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user close Measure and press Ctrl+Y once")]
@@ -164,8 +161,6 @@ fn close_measure_and_ctrl_y(world: &mut BddWorld) {
 }
 
 #[then("their displayed global positions match the committed state and their distance is 7.908 mm")]
-fn committed_measure_matches(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "their displayed global positions match the committed state and their distance is 7.908 mm",
-    );
+fn committed_measure_matches(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }

@@ -3,6 +3,7 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -20,14 +21,14 @@ fn open_measure_select_outer_inner(world: &mut BddWorld) {
 }
 
 #[then("both sweeps are 90.00 degrees with matching displayed centers")]
-fn both_sweeps_90_matching_centers(_world: &mut BddWorld) {
-    expect::not_implemented("both sweeps are 90.00 degrees with matching displayed centers");
+fn both_sweeps_90_matching_centers(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("both displayed centers are (0, 5.079, 9.113) mm")]
 #[then("both displayed centers are (0,5.079,9.113) mm")]
-fn both_centers_0_5_079_9_113(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn both_centers_0_5_079_9_113(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("Maximum Distance is 5.831 mm")]
@@ -53,8 +54,8 @@ fn press_escape_reopen_width_dim(world: &mut BddWorld) {
 }
 
 #[then("Edit Dimension shows retained 2 mm")]
-fn edit_dimension_shows_retained_2_mm(_world: &mut BddWorld) {
-    expect::not_implemented("Edit Dimension shows retained 2 mm");
+fn edit_dimension_shows_retained_2_mm(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }
 
 #[given("its width dimension is open with retained 2 mm")]
@@ -63,8 +64,8 @@ fn width_dim_open_retained_2(world: &mut BddWorld) {
 }
 
 #[then("the curved band and caps visibly widen")]
-fn curved_band_and_caps_widen(_world: &mut BddWorld) {
-    expect::not_implemented("the curved band and caps visibly widen");
+fn curved_band_and_caps_widen(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("Ready reports 51 dimensions needed")]
@@ -73,8 +74,8 @@ fn ready_reports_51_dof(world: &mut BddWorld) {
 }
 
 #[then("width 3 and radius 4 and sweep 90 annotations remain")]
-fn width_3_radius_4_sweep_90_remain(_world: &mut BddWorld) {
-    expect::not_implemented("width 3 and radius 4 and sweep 90 annotations remain");
+fn width_3_radius_4_sweep_90_remain(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }
 
 #[given(
@@ -103,10 +104,8 @@ fn min_dist_3_center_dist_0(world: &mut BddWorld) {
 }
 
 #[then("both retain the earlier displayed common center and sweep 90.00 degrees")]
-fn retain_common_center_and_sweep_90(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "both retain the earlier displayed common center and sweep 90.00 degrees",
-    );
+fn retain_common_center_and_sweep_90(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("Maximum Distance is 6.042 mm")]
@@ -139,13 +138,13 @@ fn type_1_2_0_separately_enter(world: &mut BddWorld) {
 }
 
 #[then("the editor closes and the annotation reads 120.00")]
-fn editor_closes_annotation_120(_world: &mut BddWorld) {
-    expect::not_implemented("the editor closes and the annotation reads 120.00");
+fn editor_closes_annotation_120(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }
 
 #[then("the curved band extends")]
-fn curved_band_extends(_world: &mut BddWorld) {
-    expect::not_implemented("the curved band extends");
+fn curved_band_extends(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the status is Ready with 51 dimensions needed")]

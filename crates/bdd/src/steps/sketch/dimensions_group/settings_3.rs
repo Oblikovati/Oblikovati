@@ -7,8 +7,8 @@ use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("Upper is -1 mm and Lower remains -2 mm without a diagnostic")]
-fn upper_minus1_lower_minus2_no_diag(_world: &mut BddWorld) {
-    expect::not_implemented("Upper is -1 mm and Lower remains -2 mm without a diagnostic");
+fn upper_minus1_lower_minus2_no_diag(world: &mut BddWorld) {
+    expect::text_shown(world, &["-1", "-2"]);
 }
 
 #[given("Upper -1 mm and Lower -2 mm with upper evaluated Value 11 mm")]
@@ -22,10 +22,8 @@ fn toggle_lower_plus2_and_apply(world: &mut BddWorld) {
 }
 
 #[then("the signs are retained and Apply becomes disabled without a diagnostic")]
-fn signs_retained_apply_disabled_no_diag(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the signs are retained and Apply becomes disabled without a diagnostic",
-    );
+fn signs_retained_apply_disabled_no_diag(world: &mut BddWorld) {
+    expect::widget_enabled(world, &["Apply"], false);
 }
 
 #[when("the user select the triangular evaluated-size button and Apply")]

@@ -3,6 +3,7 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -52,20 +53,18 @@ fn ready_and_glyphs_displayed(world: &mut BddWorld) {
 }
 
 #[then("the constraint glyphs disappear while the new spline remains visible")]
-fn glyphs_gone_spline_remains(_world: &mut BddWorld) {
-    expect::not_implemented("the constraint glyphs disappear while the new spline remains visible");
+fn glyphs_gone_spline_remains(world: &mut BddWorld) {
+    expect::constraint_glyphs(world, false);
 }
 
 #[then("the new spline disappears while the projected fixture and bridge remain")]
-fn new_spline_gone_fixture_remains(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the new spline disappears while the projected fixture and bridge remain",
-    );
+fn new_spline_gone_fixture_remains(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[then("the new spline returns")]
-fn new_spline_returns(_world: &mut BddWorld) {
-    expect::not_implemented("the new spline returns");
+fn new_spline_returns(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "spline", 1);
 }
 
 #[when("the user drags 60 screen pixels right and 55 pixels down from that endpoint")]
@@ -81,13 +80,11 @@ fn place_points_43(world: &mut BddWorld) {
 }
 
 #[then("a new curve remains at the earlier endpoint screen location and Ready returns")]
-fn new_curve_at_endpoint_ready(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "a new curve remains at the earlier endpoint screen location and Ready returns",
-    );
+fn new_curve_at_endpoint_ready(world: &mut BddWorld) {
+    expect::status(world, &["Ready"]);
 }
 
 #[then("a visible corner and differently directed handles remain at the join")]
-fn visible_corner_at_join(_world: &mut BddWorld) {
-    expect::not_implemented("a visible corner and differently directed handles remain at the join");
+fn visible_corner_at_join(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }

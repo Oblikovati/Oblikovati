@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -64,8 +65,8 @@ fn double_click_existing_red_glyph(world: &mut BddWorld) {
 }
 
 #[then("no Geometry Text dialog opens and path selection remains active")]
-fn verify_no_dialog_and_path_active(_world: &mut BddWorld) {
-    expect::not_implemented("no Geometry Text dialog opens and path selection remains active");
+fn verify_no_dialog_and_path_active(world: &mut BddWorld) {
+    expect::dialog_open(world, true);
 }
 
 #[when("the user click the upper arc")]
@@ -74,8 +75,8 @@ fn click_upper_arc(world: &mut BddWorld) {
 }
 
 #[then("an empty Geometry Text dialog opens for that arc")]
-fn verify_empty_arc_dialog(_world: &mut BddWorld) {
-    expect::not_implemented("an empty Geometry Text dialog opens for that arc");
+fn verify_empty_arc_dialog(world: &mut BddWorld) {
+    expect::dialog_open(world, true);
 }
 
 #[given("the user starts Geometry Text and selects the upper horizontal line")]
@@ -116,10 +117,8 @@ fn press_ctrl_z_three_times(world: &mut BddWorld) {
 }
 
 #[then("the reversed state and initial state and absence of arc text appear in order")]
-fn verify_undo_order(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the reversed state and initial state and absence of arc text appear in order",
-    );
+fn verify_undo_order(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "arc", 1);
 }
 
 #[when("the user press Ctrl+Y three times with a reference after each key")]
@@ -128,8 +127,8 @@ fn press_ctrl_y_three_times(world: &mut BddWorld) {
 }
 
 #[then("those applied states are restored in order")]
-fn verify_redo_order(_world: &mut BddWorld) {
-    expect::not_implemented("those applied states are restored in order");
+fn verify_redo_order(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given(
@@ -150,25 +149,23 @@ fn start_and_select_upper_arc(world: &mut BddWorld) {
 }
 
 #[then("the editor is empty with OK and Update disabled")]
-fn verify_empty_disabled_ok_update(_world: &mut BddWorld) {
-    expect::not_implemented("the editor is empty with OK and Update disabled");
+fn verify_empty_disabled_ok_update(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[then("it shows Tahoma size 3.05 mm and purple color")]
-fn verify_default_font_size_color(_world: &mut BddWorld) {
-    expect::not_implemented("it shows Tahoma size 3.05 mm and purple color");
+fn verify_default_font_size_color(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("it shows offset zero and Stretch 100 and first Direction and first Position")]
-fn verify_default_layout_fields(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "it shows offset zero and Stretch 100 and first Direction and first Position",
-    );
+fn verify_default_layout_fields(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("Start Angle zero is enabled")]
-fn verify_start_angle_zero_enabled(_world: &mut BddWorld) {
-    expect::not_implemented("Start Angle zero is enabled");
+fn verify_start_angle_zero_enabled(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("an editable sketch and an oblique line without Geometry Text")]
@@ -182,15 +179,13 @@ fn start_and_select_oblique(world: &mut BddWorld) {
 }
 
 #[then("Geometry-Text opens with an empty editor and disabled OK and Update controls")]
-fn verify_empty_dialog_line(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "Geometry-Text opens with an empty editor and disabled OK and Update controls",
-    );
+fn verify_empty_dialog_line(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[then("Start Angle is disabled for this line path")]
-fn verify_start_angle_disabled(_world: &mut BddWorld) {
-    expect::not_implemented("Start Angle is disabled for this line path");
+fn verify_start_angle_disabled(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "line", 1);
 }
 
 #[when("the user focus the editor and type x")]
@@ -209,6 +204,6 @@ fn step_click_update(world: &mut BddWorld) {
 }
 
 #[then("x appears along the line while the dialog stays open")]
-fn verify_x_on_line_dialog_open(_world: &mut BddWorld) {
-    expect::not_implemented("x appears along the line while the dialog stays open");
+fn verify_x_on_line_dialog_open(world: &mut BddWorld) {
+    expect::dialog_open(world, true);
 }

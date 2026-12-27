@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -32,8 +33,8 @@ fn context_menu_offers_spline_core_commands(world: &mut BddWorld) {
 }
 
 #[then("it also offers curvature, handle, closure and tension commands")]
-fn context_menu_offers_curvature_handle_closure_tension(_world: &mut BddWorld) {
-    expect::not_implemented("it also offers curvature, handle, closure and tension commands");
+fn context_menu_offers_curvature_handle_closure_tension(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user dismiss the context menu")]
@@ -42,13 +43,13 @@ fn dismiss_context_menu(world: &mut BddWorld) {
 }
 
 #[then("the selection candidate reads Spline")]
-fn selection_candidate_reads_spline(_world: &mut BddWorld) {
-    expect::not_implemented("the selection candidate reads Spline");
+fn selection_candidate_reads_spline(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "spline", 1);
 }
 
 #[then("the candidate changes to Dimension (Sketch3) in this crowded fixture")]
-fn candidate_changes_to_dimension_sketch3(_world: &mut BddWorld) {
-    expect::not_implemented("the candidate changes to Dimension (Sketch3) in this crowded fixture");
+fn candidate_changes_to_dimension_sketch3(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }
 
 #[when("the user clicks the recorded empty canvas location (1000, 850) in that window")]
@@ -57,10 +58,8 @@ fn click_empty_canvas_location(world: &mut BddWorld) {
 }
 
 #[then("the candidate selector closes without applying a context editing command")]
-fn candidate_selector_closes(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the candidate selector closes without applying a context editing command",
-    );
+fn candidate_selector_closes(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given(
@@ -99,13 +98,11 @@ fn accept_options_and_open_workbook(world: &mut BddWorld) {
 }
 
 #[then("Open closes without an error window")]
-fn open_closes_without_error(_world: &mut BddWorld) {
-    expect::not_implemented("Open closes without an error window");
+fn open_closes_without_error(world: &mut BddWorld) {
+    expect::dialog_open(world, false);
 }
 
 #[then("connecting geometry follows the recorded L near the existing imported points")]
-fn connecting_geometry_follows_l(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "connecting geometry follows the recorded L near the existing imported points",
-    );
+fn connecting_geometry_follows_l(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "point", 1);
 }

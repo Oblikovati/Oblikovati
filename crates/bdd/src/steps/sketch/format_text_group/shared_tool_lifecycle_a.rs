@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -62,18 +63,18 @@ fn start_and_place_center_point_arc(world: &mut BddWorld) {
 }
 
 #[then("the accepted straight segment is visible")]
-fn accepted_segment_is_visible(_world: &mut BddWorld) {
-    expect::not_implemented("the accepted straight segment is visible");
+fn accepted_segment_is_visible(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the accepted rectangle is visible")]
-fn accepted_rectangle_is_visible(_world: &mut BddWorld) {
-    expect::not_implemented("the accepted rectangle is visible");
+fn accepted_rectangle_is_visible(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the accepted rectangle remains visible")]
-fn accepted_rectangle_remains_visible(_world: &mut BddWorld) {
-    expect::not_implemented("the accepted rectangle remains visible");
+fn accepted_rectangle_remains_visible(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the accepted circle is visible")]

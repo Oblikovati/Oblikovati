@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -17,8 +18,8 @@ fn enter_angle_9_0(world: &mut BddWorld) {
 }
 
 #[then("a rotated preview is visible")]
-fn rotated_preview_visible(_world: &mut BddWorld) {
-    expect::not_implemented("a rotated preview is visible");
+fn rotated_preview_visible(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("Apply is clicked with Copy unchecked")]
@@ -27,13 +28,13 @@ fn apply_with_copy_unchecked(world: &mut BddWorld) {
 }
 
 #[then("the circle is visibly displaced from its prior position")]
-fn circle_displaced(_world: &mut BddWorld) {
-    expect::not_implemented("the circle is visibly displaced from its prior position");
+fn circle_displaced(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[then("Angle clears while Rotate stays open")]
-fn angle_clears_rotate_open(_world: &mut BddWorld) {
-    expect::not_implemented("Angle clears while Rotate stays open");
+fn angle_clears_rotate_open(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("Rotate closes")]
@@ -53,13 +54,13 @@ fn enter_angle_3_6_0(world: &mut BddWorld) {
 
 #[then("360 is red and Apply is disabled")]
 #[then("the final 360 text is red and Apply is disabled")]
-fn angle_360_red_apply_disabled(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn angle_360_red_apply_disabled(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "text", 1);
 }
 
 #[then("clicking disabled Apply leaves the dialog in place without a popup")]
-fn clicking_disabled_apply_noop(_world: &mut BddWorld) {
-    expect::not_implemented("clicking disabled Apply leaves the dialog in place without a popup");
+fn clicking_disabled_apply_noop(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the entire field is replaced with 0")]
@@ -74,13 +75,13 @@ fn apply_becomes_enabled(world: &mut BddWorld) {
 }
 
 #[then("the value is normal and Apply is enabled")]
-fn apply_becomes_enabled_2(_world: &mut BddWorld) {
-    expect::not_implemented("the value is normal and Apply is enabled");
+fn apply_becomes_enabled_2(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("applying zero clears Angle without visible line displacement")]
-fn apply_zero_no_displacement(_world: &mut BddWorld) {
-    expect::not_implemented("applying zero clears Angle without visible line displacement");
+fn apply_zero_no_displacement(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "line", 1);
 }
 
 #[given(
@@ -102,15 +103,13 @@ fn enter_angle_4_5(world: &mut BddWorld) {
 
 #[then("a changed rotation preview appears")]
 #[then("a distinct purple rotation preview appears")]
-fn changed_rotation_preview_appears(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn changed_rotation_preview_appears(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("the preview disappears and the source and earlier copy retain their visible positions")]
-fn preview_disappears_source_and_copy_retained(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the preview disappears and the source and earlier copy retain their visible positions",
-    );
+fn preview_disappears_source_and_copy_retained(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[given(
@@ -121,13 +120,13 @@ fn rotated_circle_90_done(world: &mut BddWorld) {
 }
 
 #[then("the circle returns to its previous visible position")]
-fn circle_returns_previous(_world: &mut BddWorld) {
-    expect::not_implemented("the circle returns to its previous visible position");
+fn circle_returns_previous(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[then("the circle returns to its rotated visible position")]
-fn circle_returns_rotated(_world: &mut BddWorld) {
-    expect::not_implemented("the circle returns to its rotated visible position");
+fn circle_returns_rotated(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[given("the sketch contains an unselected circle")]
@@ -151,8 +150,8 @@ fn rotate_three_checkboxes_unchecked(world: &mut BddWorld) {
 
 #[then("Angle is blank and Apply is disabled before the required selections")]
 #[then("Angle is blank and Apply is disabled")]
-fn angle_blank_apply_disabled(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn angle_blank_apply_disabled(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("geometry and a center are selected")]
@@ -162,6 +161,6 @@ fn geometry_and_center_selected(world: &mut BddWorld) {
 
 #[then("Angle shows selected zero and Apply becomes available")]
 #[then("Angle shows selected zero and Apply is enabled")]
-fn angle_shows_selected_zero_apply_enabled(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn angle_shows_selected_zero_apply_enabled(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }

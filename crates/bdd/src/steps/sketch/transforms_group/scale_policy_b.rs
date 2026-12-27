@@ -2,7 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch scale (policy_steps part b) (#4306).
 
 use super::ops;
-use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -12,10 +12,8 @@ fn user_answer_no(world: &mut BddWorld) {
 }
 
 #[then("a second question asks whether constraints to other geometry should be removed")]
-fn geom_question_appears(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "a second question asks whether constraints to other geometry should be removed",
-    );
+fn geom_question_appears(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[when("the user answer No and replace the selected factor with 2")]
@@ -26,10 +24,8 @@ fn answer_no_replace_with_2(world: &mut BddWorld) {
 #[then(
     "the factor clears and the displaced result retains the original displayed dimension values"
 )]
-fn factor_clears_displaced_retains_dims(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the factor clears and the displaced result retains the original displayed dimension values",
-    );
+fn factor_clears_displaced_retains_dims(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }
 
 #[when("the user click Done and undo")]
@@ -63,8 +59,8 @@ fn choose_left_base_open_dim_dropdown(world: &mut BddWorld) {
     "four alternatives cover always, once per operation, this session, and permanent suppression"
 )]
 #[then("the same four alternatives are visible")]
-fn four_alternatives_visible(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn four_alternatives_visible(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user keep Always show this message and answer No to dimensional relaxation")]

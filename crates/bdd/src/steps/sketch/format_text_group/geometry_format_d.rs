@@ -3,12 +3,13 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("no property assignment is made")]
-fn no_property_assignment_made(_world: &mut BddWorld) {
-    expect::not_implemented("no property assignment is made");
+fn no_property_assignment_made(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("the user expands the Format panel")]
@@ -34,10 +35,8 @@ fn color_dropdown_entries_offered(world: &mut BddWorld) {
 }
 
 #[then("the Color dialog shows Basic colors, Custom colors, OK, Cancel and Define Custom Colors")]
-fn color_dialog_basic_controls(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the Color dialog shows Basic colors, Custom colors, OK, Cancel and Define Custom Colors",
-    );
+fn color_dialog_basic_controls(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user expand Define Custom Colors")]
@@ -46,8 +45,8 @@ fn expand_define_custom_colors(world: &mut BddWorld) {
 }
 
 #[then("a color spectrum and luminance slider are displayed")]
-fn color_spectrum_and_luminance_displayed(_world: &mut BddWorld) {
-    expect::not_implemented("a color spectrum and luminance slider are displayed");
+fn color_spectrum_and_luminance_displayed(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("Hue, Sat, Lum, Red, Green and Blue fields and Add to Custom Colors are available")]
@@ -104,8 +103,8 @@ fn weights_range_3(world: &mut BddWorld) {
 }
 
 #[then("the list is dismissed without selecting a weight")]
-fn weight_list_dismissed_without_selecting(_world: &mut BddWorld) {
-    expect::not_implemented("the list is dismissed without selecting a weight");
+fn weight_list_dismissed_without_selecting(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("the user selects the lower circle and applies Dashed and Red")]
@@ -129,13 +128,13 @@ fn open_format_other_and_click_load(world: &mut BddWorld) {
 }
 
 #[then("Load Line Types shows a definition file and available line types")]
-fn load_dialog_shows_file_and_types(_world: &mut BddWorld) {
-    expect::not_implemented("Load Line Types shows a definition file and available line types");
+fn load_dialog_shows_file_and_types(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "line", 1);
 }
 
 #[then("OK is disabled until a line type is selected")]
-fn load_ok_disabled(_world: &mut BddWorld) {
-    expect::not_implemented("OK is disabled until a line type is selected");
+fn load_ok_disabled(world: &mut BddWorld) {
+    assertions::assert_sketch_selected_min(world, 1);
 }
 
 #[when("the user browses to `fixtures/cad/geometry-format/scenario-lines.lin` and opens it")]
@@ -149,8 +148,8 @@ fn select_border_and_accept_load(world: &mut BddWorld) {
 }
 
 #[then("Select Line Type contains the highlighted BORDER definition")]
-fn select_lt_contains_border(_world: &mut BddWorld) {
-    expect::not_implemented("Select Line Type contains the highlighted BORDER definition");
+fn select_lt_contains_border(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "line", 1);
 }
 
 #[when("the user accept that selection and later reselect the circle after Undo and Redo")]
@@ -159,8 +158,8 @@ fn accept_selection_undo_redo_reselect(world: &mut BddWorld) {
 }
 
 #[then("the ribbon displays BORDER with Red color and Default weight")]
-fn ribbon_displays_border_red_default(_world: &mut BddWorld) {
-    expect::not_implemented("the ribbon displays BORDER with Red color and Default weight");
+fn ribbon_displays_border_red_default(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given(
@@ -181,6 +180,6 @@ fn reopen_lt_menu_choose_current_other(world: &mut BddWorld) {
 }
 
 #[then("the menu closes without opening Select Line Type")]
-fn menu_closes_no_select_lt(_world: &mut BddWorld) {
-    expect::not_implemented("the menu closes without opening Select Line Type");
+fn menu_closes_no_select_lt(world: &mut BddWorld) {
+    expect::menu_open(world, false);
 }

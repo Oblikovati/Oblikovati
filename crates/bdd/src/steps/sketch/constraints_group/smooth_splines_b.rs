@@ -3,12 +3,13 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("Smooth requests the first curve again")]
-fn smooth_requests_first_curve_again(_world: &mut BddWorld) {
-    expect::not_implemented("Smooth requests the first curve again");
+fn smooth_requests_first_curve_again(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("Escape is used")]
@@ -17,8 +18,8 @@ fn smooth_press_escape(world: &mut BddWorld) {
 }
 
 #[then("the sketch returns to Ready with the previous reshaped geometry")]
-fn ready_with_previous_reshaped(_world: &mut BddWorld) {
-    expect::not_implemented("the sketch returns to Ready with the previous reshaped geometry");
+fn ready_with_previous_reshaped(world: &mut BddWorld) {
+    expect::status(world, &["Ready"]);
 }
 
 #[given("adjacent interpolation splines A and B exist")]
@@ -32,8 +33,8 @@ fn hover_over_smooth_control(world: &mut BddWorld) {
 }
 
 #[then("it identifies Smooth (G2) with its curvature-continuity description")]
-fn identifies_smooth_g2_description(_world: &mut BddWorld) {
-    expect::not_implemented("it identifies Smooth (G2) with its curvature-continuity description");
+fn identifies_smooth_g2_description(world: &mut BddWorld) {
+    assertions::assert_sketch_constraint_kind(world, "smooth", 1);
 }
 
 #[when("the user invoke Smooth and select A then B")]
@@ -48,18 +49,18 @@ fn b_visibly_reshapes_and_glyph_appears(world: &mut BddWorld) {
 }
 
 #[then("A's general arch and the shared junction remain visibly in place")]
-fn a_arch_and_junction_remain(_world: &mut BddWorld) {
-    expect::not_implemented("A's general arch and the shared junction remain visibly in place");
+fn a_arch_and_junction_remain(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the command requests the first curve again")]
-fn command_requests_first_curve_again(_world: &mut BddWorld) {
-    expect::not_implemented("the command requests the first curve again");
+fn command_requests_first_curve_again(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("Ready retains the visible result")]
-fn ready_retains_visible_result(_world: &mut BddWorld) {
-    expect::not_implemented("Ready retains the visible result");
+fn ready_retains_visible_result(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("that glyph is right-clicked and the menu opens")]

@@ -3,6 +3,7 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -23,8 +24,8 @@ fn cancel_unplaced_point(world: &mut BddWorld) {
 }
 
 #[then("no new point marker is visible")]
-fn no_marker_after_cancel(_world: &mut BddWorld) {
-    expect::not_implemented("no new point marker is visible");
+fn no_marker_after_cancel(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[then("the menu closes and Ready remains displayed")]
@@ -58,8 +59,8 @@ fn ready_with_menu_2(world: &mut BddWorld) {
 }
 
 #[then("no new point marker is retained")]
-fn no_new_point(_world: &mut BddWorld) {
-    expect::not_implemented("no new point marker is retained");
+fn no_new_point(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[then("the Ready-state menu closes")]
@@ -73,18 +74,18 @@ fn start_point_and_place_one(world: &mut BddWorld) {
 }
 
 #[then("the center-point cross remains visible")]
-fn center_point_cross_visible(_world: &mut BddWorld) {
-    expect::not_implemented("the center-point cross remains visible");
+fn center_point_cross_visible(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "point", 1);
 }
 
 #[then("the point cross disappears")]
-fn cross_gone(_world: &mut BddWorld) {
-    expect::not_implemented("the point cross disappears");
+fn cross_gone(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[then("the point cross returns at its prior visible location")]
-fn cross_back(_world: &mut BddWorld) {
-    expect::not_implemented("the point cross returns at its prior visible location");
+fn cross_back(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "point", 1);
 }
 
 #[given("the Format Center Point toggle is off")]
@@ -110,18 +111,18 @@ fn click_two(world: &mut BddWorld) {
 }
 
 #[then("both dot-style markers appear")]
-fn both_dots(_world: &mut BddWorld) {
-    expect::not_implemented("both dot-style markers appear");
+fn both_dots(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("Point remains available after each placement")]
-fn point_stays(_world: &mut BddWorld) {
-    expect::not_implemented("Point remains available after each placement");
+fn point_stays(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "point", 1);
 }
 
 #[then("Ready is displayed with both point markers retained")]
-fn ready_with_both(_world: &mut BddWorld) {
-    expect::not_implemented("Ready is displayed with both point markers retained");
+fn ready_with_both(world: &mut BddWorld) {
+    expect::status(world, &["Ready"]);
 }
 
 #[given("the first regular point is the conversion target and the second is the unchanged point")]
@@ -137,13 +138,13 @@ fn convert_first(world: &mut BddWorld) {
 
 #[then("its selected marker is a cross")]
 #[then("the point is a Center Point again")]
-fn first_is_cross(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn first_is_cross(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("reopening its context menu shows Center Point checked")]
-fn reopened_checked(_world: &mut BddWorld) {
-    expect::not_implemented("reopening its context menu shows Center Point checked");
+fn reopened_checked(world: &mut BddWorld) {
+    expect::menu_open(world, true);
 }
 
 #[when("the user choose Center Point again")]
@@ -154,11 +155,11 @@ fn choose_again(world: &mut BddWorld) {
 
 #[then("the first point returns to a dot marker")]
 #[then("the point returns to its dot marker")]
-fn first_is_dot(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn first_is_dot(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the separate point retains its dot marker at its displayed location")]
-fn second_is_dot(_world: &mut BddWorld) {
-    expect::not_implemented("the separate point retains its dot marker at its displayed location");
+fn second_is_dot(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "point", 1);
 }

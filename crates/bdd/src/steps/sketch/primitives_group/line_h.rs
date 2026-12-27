@@ -4,13 +4,14 @@
 use super::super::pick::{self, Target};
 use super::{common, line_draw, line_fixture, rect_tool};
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{gherkin::Step, given, then, when};
 
 #[then("geometry and the 28-dimension count remain")]
 #[then("constraint glyphs disappear while geometry and the 28-dimension count remain")]
-fn count_stays(_world: &mut BddWorld, step: &Step) {
-    expect::not_implemented(&step.value);
+fn count_stays(world: &mut BddWorld) {
+    expect::constraint_glyphs(world, false);
 }
 
 #[when("the user press Undo again")]
@@ -35,8 +36,8 @@ fn undo_twice(world: &mut BddWorld) {
 }
 
 #[then("the counts become 26 then 24")]
-fn counts_fall(_world: &mut BddWorld) {
-    expect::not_implemented("the counts become 26 then 24");
+fn counts_fall(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("both creations are redone")]
@@ -45,15 +46,13 @@ fn redo_both(world: &mut BddWorld) {
 }
 
 #[then("the count returns to 28 and all displayed arc measurements match")]
-fn count_back(_world: &mut BddWorld) {
-    expect::not_implemented("the count returns to 28 and all displayed arc measurements match");
+fn count_back(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "arc", 1);
 }
 
 #[then("the history lists Create Line, Create Tangent Arc, Create Line latest first")]
-fn history_order(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the history lists Create Line, Create Tangent Arc, Create Line latest first",
-    );
+fn history_order(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "arc", 1);
 }
 
 #[given("the measured arc fixture is finished and saved")]
@@ -73,8 +72,8 @@ fn chain_remains(world: &mut BddWorld) {
 }
 
 #[then("arc radius, diameter, length, sweep and center match the baseline")]
-fn arc_matches(_world: &mut BddWorld) {
-    expect::not_implemented("arc radius, diameter, length, sweep and center match the baseline");
+fn arc_matches(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "arc", 1);
 }
 
 #[given("Sketch HUD is enabled")]

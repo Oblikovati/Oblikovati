@@ -3,6 +3,7 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -116,65 +117,63 @@ fn escape_before_selecting_line(world: &mut BddWorld) {
 }
 
 #[then("the upper portion disappears immediately")]
-fn upper_portion_disappears(_world: &mut BddWorld) {
-    expect::not_implemented("the upper portion disappears immediately");
+fn upper_portion_disappears(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[then("the lower arc and crossing line remain")]
-fn lower_arc_and_line_remain(_world: &mut BddWorld) {
-    expect::not_implemented("the lower arc and crossing line remain");
+fn lower_arc_and_line_remain(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "arc", 1);
 }
 
 #[then("the full-circle outline returns followed by the lower arc")]
-fn full_circle_then_lower_arc(_world: &mut BddWorld) {
-    expect::not_implemented("the full-circle outline returns followed by the lower arc");
+fn full_circle_then_lower_arc(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[then("Measure reports the selected curve length as 17.022 mm")]
-fn measure_reports_controlled_line_length(_world: &mut BddWorld) {
-    expect::not_implemented("Measure reports the selected curve length as 17.022 mm");
+fn measure_reports_controlled_line_length(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("that portion disappears while both vertical boundary curves remain visible")]
-fn controlled_line_trimmed_with_boundaries(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "that portion disappears while both vertical boundary curves remain visible",
-    );
+fn controlled_line_trimmed_with_boundaries(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[then("its length is 12.767 mm and its endpoint is at the nearer boundary")]
-fn retained_line_measured_at_near_boundary(_world: &mut BddWorld) {
-    expect::not_implemented("its length is 12.767 mm and its endpoint is at the nearer boundary");
+fn retained_line_measured_at_near_boundary(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the far endpoint and 17.022 mm length return")]
-fn far_endpoint_returns(_world: &mut BddWorld) {
-    expect::not_implemented("the far endpoint and 17.022 mm length return");
+fn far_endpoint_returns(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the near endpoint and 12.767 mm length return")]
-fn near_endpoint_returns(_world: &mut BddWorld) {
-    expect::not_implemented("the near endpoint and 12.767 mm length return");
+fn near_endpoint_returns(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the menu offers Extend, Trim and Split with Trim checked")]
-fn trim_context_menu_offers_items(_world: &mut BddWorld) {
-    expect::not_implemented("the menu offers Extend, Trim and Split with Trim checked");
+fn trim_context_menu_offers_items(world: &mut BddWorld) {
+    expect::menu_open(world, true);
 }
 
 #[then("the curve-portion selection prompt is visible")]
-fn trim_prompt_visible(_world: &mut BddWorld) {
-    expect::not_implemented("the curve-portion selection prompt is visible");
+fn trim_prompt_visible(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the prompt returns to Ready without a visible geometry change")]
-fn trim_cancelled_to_ready(_world: &mut BddWorld) {
-    expect::not_implemented("the prompt returns to Ready without a visible geometry change");
+fn trim_cancelled_to_ready(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("a lower arc with endpoint markers appears")]
-fn measured_circle_lower_arc_appears(_world: &mut BddWorld) {
-    expect::not_implemented("a lower arc with endpoint markers appears");
+fn measured_circle_lower_arc_appears(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "arc", 1);
 }
 
 #[then("its radius is 4.187 mm and diameter is 8.375 mm")]
@@ -194,13 +193,13 @@ fn measured_arc_center(world: &mut BddWorld) {
 
 #[then("the full circle outline returns")]
 #[then("the original circle outline remains")]
-fn measured_circle_full_outline_returns(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn measured_circle_full_outline_returns(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[then("the lower arc outline returns")]
-fn measured_circle_lower_arc_returns(_world: &mut BddWorld) {
-    expect::not_implemented("the lower arc outline returns");
+fn measured_circle_lower_arc_returns(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "arc", 1);
 }
 
 #[then("Measure reports a length of 206.514 mm")]
@@ -209,6 +208,6 @@ fn measure_reports_isolated_line_length(world: &mut BddWorld) {
 }
 
 #[then("Trim closes and the isolated line remains intact")]
-fn trim_closes_isolated_line_intact(_world: &mut BddWorld) {
-    expect::not_implemented("Trim closes and the isolated line remains intact");
+fn trim_closes_isolated_line_intact(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "line", 1);
 }

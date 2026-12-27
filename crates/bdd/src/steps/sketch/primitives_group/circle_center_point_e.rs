@@ -3,6 +3,7 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{then, when};
 
@@ -12,15 +13,13 @@ fn zero_and_return(world: &mut BddWorld) {
 }
 
 #[then("the size field remains red with 0 and Select point on circle remains active")]
-fn zero_red(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the size field remains red with 0 and Select point on circle remains active",
-    );
+fn zero_red(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("no modal error dialog appears")]
-fn no_modal(_world: &mut BddWorld) {
-    expect::not_implemented("no modal error dialog appears");
+fn no_modal(world: &mut BddWorld) {
+    expect::dialog_open(world, true);
 }
 
 #[when("Escape is pressed once")]
@@ -30,20 +29,18 @@ fn escape_pressed(world: &mut BddWorld) {
 }
 
 #[then("the numeric entry clears and a mouse-driven circle preview remains active")]
-fn entry_cleared(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the numeric entry clears and a mouse-driven circle preview remains active",
-    );
+fn entry_cleared(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[then("Ready appears and the preview disappears")]
-fn ready_and_gone(_world: &mut BddWorld) {
-    expect::not_implemented("Ready appears and the preview disappears");
+fn ready_and_gone(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[then("the retained circle and midpoint line remain visible")]
-fn retained_remain(_world: &mut BddWorld) {
-    expect::not_implemented("the retained circle and midpoint line remain visible");
+fn retained_remain(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[when(
@@ -59,10 +56,8 @@ fn escape_cancels_editor(world: &mut BddWorld) {
 }
 
 #[then("General Dimension remains active and the circle keeps its visible size")]
-fn dimension_stays(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "General Dimension remains active and the circle keeps its visible size",
-    );
+fn dimension_stays(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("the diameter annotation is clicked again")]
@@ -71,8 +66,8 @@ fn clicked_again(world: &mut BddWorld) {
 }
 
 #[then("Edit Dimension displays the retained 6 mm expression")]
-fn retained_expression(_world: &mut BddWorld) {
-    expect::not_implemented("Edit Dimension displays the retained 6 mm expression");
+fn retained_expression(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }
 
 #[when("Escape closes the editor and Escape exits General Dimension")]

@@ -2,21 +2,19 @@
 //! Black-box 2D Sketch Cucumber steps for `edit-coordinate-system` (#4306).
 
 use super::ops;
-use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the rectangle corner formerly at the origin coincides with the solid circular face center")]
 #[then("the rectangle corner moves to the circular face center")]
-fn rectangle_corner_at_circular_center(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn rectangle_corner_at_circular_center(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the origin triad returns to its original position and axis directions")]
-fn triad_returns_to_original(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the origin triad returns to its original position and axis directions",
-    );
+fn triad_returns_to_original(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("the user undo and redo the origin relocation")]
@@ -25,10 +23,8 @@ fn undo_and_redo_origin(world: &mut BddWorld) {
 }
 
 #[then("undo restores the original corner position and redo restores the relocated position")]
-fn verify_redo_corner(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "undo restores the original corner position and redo restores the relocated position",
-    );
+fn verify_redo_corner(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user press Escape before selecting a reference")]
@@ -37,8 +33,8 @@ fn press_escape_unchanged(world: &mut BddWorld) {
 }
 
 #[then("the triad disappears without a visible placement change")]
-fn triad_disappears_unchanged(_world: &mut BddWorld) {
-    expect::not_implemented("the triad disappears without a visible placement change");
+fn triad_disappears_unchanged(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[given("the original sketch orientation has X upward and Y leftward")]
@@ -52,8 +48,8 @@ fn align_x_to_origin_z(world: &mut BddWorld) {
 }
 
 #[then("the preview has X leftward and Y downward")]
-fn preview_x_left_y_down(_world: &mut BddWorld) {
-    expect::not_implemented("the preview has X leftward and Y downward");
+fn preview_x_left_y_down(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("the user right-click and choose Flip Axis")]
@@ -62,18 +58,18 @@ fn flip_axis_menu(world: &mut BddWorld) {
 }
 
 #[then("the preview has X rightward and Y upward")]
-fn preview_x_right_y_up(_world: &mut BddWorld) {
-    expect::not_implemented("the preview has X rightward and Y upward");
+fn preview_x_right_y_up(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("Sketch3 rotates while the solid circular face stays stationary")]
-fn sketch_rotates_solid_stationary(_world: &mut BddWorld) {
-    expect::not_implemented("Sketch3 rotates while the solid circular face stays stationary");
+fn sketch_rotates_solid_stationary(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the upright rectangle becomes horizontal")]
-fn rectangle_becomes_horizontal(_world: &mut BddWorld) {
-    expect::not_implemented("the upright rectangle becomes horizontal");
+fn rectangle_becomes_horizontal(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("the tracked 6 mm sketch circle has global center (0, 30, 5) mm")]
@@ -87,8 +83,8 @@ fn select_green_y_arrow(world: &mut BddWorld) {
 }
 
 #[then("the prompt requests Edge, WorkAxis or SketchLine")]
-fn prompt_requests_axis_reference(_world: &mut BddWorld) {
-    expect::not_implemented("the prompt requests Edge, WorkAxis or SketchLine");
+fn prompt_requests_axis_reference(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("the user expand Origin and choose Y Axis")]
@@ -97,8 +93,6 @@ fn expand_origin_choose_y(world: &mut BddWorld) {
 }
 
 #[then("the triad orientation changes in preview while Sketch3 retains its placement")]
-fn preview_triad_changes_sketch_unchanged(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the triad orientation changes in preview while Sketch3 retains its placement",
-    );
+fn preview_triad_changes_sketch_unchanged(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }

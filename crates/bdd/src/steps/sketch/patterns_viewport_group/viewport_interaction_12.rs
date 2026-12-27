@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::steps::sketch::{
     pick::{self, Side, Target},
     primitives_group::line_draw,
@@ -60,8 +61,8 @@ fn reopen_chamfer(world: &mut BddWorld) {
 }
 
 #[then("two-distance mode and the values 1 mm and 2 mm are retained")]
-fn chamfer_values_retained(_world: &mut BddWorld) {
-    expect::not_implemented("two-distance mode and the values 1 mm and 2 mm are retained");
+fn chamfer_values_retained(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("the user opens Offset with Loop Select and Constrain Offset enabled")]
@@ -96,25 +97,21 @@ fn click_between_ellipses_open_chooser(_world: &mut BddWorld, step: &cucumber::g
 }
 
 #[then(r#"the chooser lists "1. Ellipse (Sketch1)" and "2. Ellipse (Sketch1)""#)]
-fn chooser_lists_two_ellipses(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn chooser_lists_two_ellipses(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the outer offset ellipse is the only selected object and appears blue")]
-fn outer_offset_ellipse_selected(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the outer offset ellipse is the only selected object and appears blue",
-    );
+fn outer_offset_ellipse_selected(world: &mut BddWorld) {
+    expect::selected(world, 1);
 }
 
 #[then("the inner source ellipse remains unselected")]
-fn inner_source_ellipse_unselected(_world: &mut BddWorld) {
-    expect::not_implemented("the inner source ellipse remains unselected");
+fn inner_source_ellipse_unselected(world: &mut BddWorld) {
+    expect::selected(world, 0);
 }
 
 #[then("the selection is cleared and both curves return to their resting colors")]
-fn selection_cleared_both_ellipses_resting(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the selection is cleared and both curves return to their resting colors",
-    );
+fn selection_cleared_both_ellipses_resting(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }

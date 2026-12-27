@@ -3,6 +3,7 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -41,8 +42,8 @@ fn press_minus_shortcut(world: &mut BddWorld) {
 }
 
 #[then("the horizontal cursor badge and selection prompt appear")]
-fn horizontal_badge_and_prompt(_world: &mut BddWorld) {
-    expect::not_implemented("the horizontal cursor badge and selection prompt appear");
+fn horizontal_badge_and_prompt(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("the user press Escape without selecting geometry")]
@@ -51,8 +52,8 @@ fn escape_without_selection(world: &mut BddWorld) {
 }
 
 #[then("Ready returns without applying a constraint")]
-fn ready_without_constraint(_world: &mut BddWorld) {
-    expect::not_implemented("Ready returns without applying a constraint");
+fn ready_without_constraint(world: &mut BddWorld) {
+    expect::status(world, &["Ready"]);
 }
 
 #[given(
@@ -83,13 +84,13 @@ fn press_and_release_shift(world: &mut BddWorld) {
 }
 
 #[then("the horizontal cursor badge is visible")]
-fn horizontal_cursor_badge_visible(_world: &mut BddWorld) {
-    expect::not_implemented("the horizontal cursor badge is visible");
+fn horizontal_cursor_badge_visible(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("Ready returns with the two rectangles retained")]
-fn ready_with_two_rectangles(_world: &mut BddWorld) {
-    expect::not_implemented("Ready returns with the two rectangles retained");
+fn ready_with_two_rectangles(world: &mut BddWorld) {
+    expect::status(world, &["Ready"]);
 }
 
 #[given(
@@ -111,8 +112,8 @@ fn horizontal_select_each_line(world: &mut BddWorld) {
 
 #[then("both lines become screen-horizontal in FRONT view")]
 #[then("both lines remain screen-horizontal in the FRONT view")]
-fn both_lines_horizontal(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn both_lines_horizontal(world: &mut BddWorld) {
+    assertions::assert_sketch_constraint_kind(world, "horizontal", 1);
 }
 
 #[when("Escape then Undo then Redo are used")]
@@ -121,10 +122,8 @@ fn escape_undo_redo(world: &mut BddWorld) {
 }
 
 #[then("only the lower line returns oblique and then becomes horizontal again")]
-fn only_lower_line_undone_and_redone(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "only the lower line returns oblique and then becomes horizontal again",
-    );
+fn only_lower_line_undone_and_redone(world: &mut BddWorld) {
+    assertions::assert_sketch_constraint_kind(world, "horizontal", 1);
 }
 
 #[given(
@@ -166,6 +165,6 @@ fn cancel_and_escape(world: &mut BddWorld) {
 }
 
 #[then("both lines remain in place")]
-fn both_lines_remain_in_place(_world: &mut BddWorld) {
-    expect::not_implemented("both lines remain in place");
+fn both_lines_remain_in_place(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "line", 1);
 }

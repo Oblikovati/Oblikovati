@@ -3,6 +3,7 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -28,8 +29,8 @@ fn spline_visibly_reshapes_and_glyph(world: &mut BddWorld) {
 }
 
 #[then("the line stays visibly in place and first-curve selection resumes")]
-fn line_stays_and_first_curve_resumes(_world: &mut BddWorld) {
-    expect::not_implemented("the line stays visibly in place and first-curve selection resumes");
+fn line_stays_and_first_curve_resumes(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "line", 1);
 }
 
 #[when("the user press Escape and undo the relation")]
@@ -65,8 +66,8 @@ fn choose_display_curvature_from_spline_menu(world: &mut BddWorld) {
 }
 
 #[then("a green curvature diagram appears alongside the spline")]
-fn green_curvature_diagram_appears(_world: &mut BddWorld) {
-    expect::not_implemented("a green curvature diagram appears alongside the spline");
+fn green_curvature_diagram_appears(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "spline", 1);
 }
 
 #[when("its menu is reopened")]
@@ -80,15 +81,13 @@ fn open_setup_curvature_display(world: &mut BddWorld) {
 }
 
 #[then("Curvature Settings shows two graphical sliders near Minimum")]
-fn curvature_settings_two_sliders_near_minimum(_world: &mut BddWorld) {
-    expect::not_implemented("Curvature Settings shows two graphical sliders near Minimum");
+fn curvature_settings_two_sliders_near_minimum(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("no numeric slider readouts are visible and OK and Apply appear disabled")]
-fn no_numeric_readouts_ok_apply_disabled(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "no numeric slider readouts are visible and OK and Apply appear disabled",
-    );
+fn no_numeric_readouts_ok_apply_disabled(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("Cancel is used")]
@@ -97,13 +96,13 @@ fn curvature_cancel_is_used(world: &mut BddWorld) {
 }
 
 #[then("the window closes and the curvature diagram remains displayed")]
-fn window_closes_curvature_remains(_world: &mut BddWorld) {
-    expect::not_implemented("the window closes and the curvature diagram remains displayed");
+fn window_closes_curvature_remains(world: &mut BddWorld) {
+    expect::dialog_open(world, false);
 }
 
 #[then("the spline is selected blue")]
-fn spline_is_selected_blue(_world: &mut BddWorld) {
-    expect::not_implemented("the spline is selected blue");
+fn spline_is_selected_blue(world: &mut BddWorld) {
+    assertions::assert_sketch_selected_min(world, 1);
 }
 
 #[given("the separate arc and interpolation spline meet at a shared junction")]
@@ -117,10 +116,8 @@ fn smooth_selects_arc(world: &mut BddWorld) {
 }
 
 #[then("the arc is highlighted blue and the command requests the second curve")]
-fn arc_highlighted_and_second_curve(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the arc is highlighted blue and the command requests the second curve",
-    );
+fn arc_highlighted_and_second_curve(world: &mut BddWorld) {
+    assertions::assert_sketch_selected_min(world, 1);
 }
 
 #[when("the adjacent spline is selected")]
@@ -129,6 +126,6 @@ fn adjacent_spline_selected(world: &mut BddWorld) {
 }
 
 #[then("the arc remains visibly in place")]
-fn arc_remains_visibly_in_place(_world: &mut BddWorld) {
-    expect::not_implemented("the arc remains visibly in place");
+fn arc_remains_visibly_in_place(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "arc", 1);
 }

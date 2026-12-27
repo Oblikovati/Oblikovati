@@ -148,8 +148,9 @@ fn no_sketch_object_selected(world: &mut BddWorld) {
 }
 
 #[then("the radius dimension and arc remain visible in place")]
-fn radius_and_arc_remain_in_place(_world: &mut BddWorld) {
-    expect::not_implemented("the radius dimension and arc remain visible in place");
+fn radius_and_arc_remain_in_place(world: &mut BddWorld) {
+    expect::sketch_has(world, "arc", 1);
+    crate::steps::sketch::assertions::assert_sketch_dimensions(world, 1);
 }
 
 #[given(

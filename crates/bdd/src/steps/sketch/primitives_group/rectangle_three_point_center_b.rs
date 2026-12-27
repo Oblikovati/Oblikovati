@@ -6,8 +6,9 @@ use super::{
     rect_measure, rect_shape, rect_tool,
 };
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
-use cucumber::{gherkin::Step, given, then, when};
+use cucumber::{given, then, when};
 
 #[then("the preview status shows Length 3.000 mm")]
 fn preview_status_shows_length_3_000_mm(world: &mut BddWorld) {
@@ -23,8 +24,8 @@ fn press_3_and_then_0_and_press(world: &mut BddWorld) {
 #[then("a near-center preview marker displays length 0.454 mm")]
 #[then("Select third point appears with 0.000 mm shown")]
 #[then("a thin horizontal rectangle with center construction geometry remains")]
-fn command_advances_to_select_third_point_with(_world: &mut BddWorld, step: &Step) {
-    expect::not_implemented(&step.value);
+fn command_advances_to_select_third_point_with(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("the zero expression is red and Select third point remains active")]

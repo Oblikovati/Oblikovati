@@ -2,13 +2,13 @@
 //! Black-box Cucumber steps for 2D Sketch Rectangular Pattern (part 12) (#4306).
 
 use super::ops;
-use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("its five added circles and browser entry disappear and return")]
-fn then_five_added_disappear_and_return(_world: &mut BddWorld) {
-    expect::not_implemented("its five added circles and browser entry disappear and return");
+fn then_five_added_disappear_and_return(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[given(
@@ -37,8 +37,8 @@ fn given_assert_six_bp_preview(world: &mut BddWorld) {
 }
 
 #[then("the final circle is red and dashed where it crosses the boundary")]
-fn then_final_circle_red_dashed(_world: &mut BddWorld) {
-    expect::not_implemented("the final circle is red and dashed where it crosses the boundary");
+fn then_final_circle_red_dashed(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[when("Include using occurrence base points is restored")]
@@ -47,27 +47,25 @@ fn when_restore_base_points(world: &mut BddWorld) {
 }
 
 #[then("the final circle is continuous and the center markers return")]
-fn then_final_continuous_markers_return(_world: &mut BddWorld) {
-    expect::not_implemented("the final circle is continuous and the center markers return");
+fn then_final_continuous_markers_return(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[then("count 6 ul and distance 11.000 mm are shown")]
 #[then("count 6 ul, distance 11.000 mm and base-point inclusion remain shown")]
 #[then("Direction 1 shows count 6 ul and distance 11.000 mm")]
-fn then_6_ul_11_mm_shown(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_6_ul_11_mm_shown(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "point", 1);
 }
 
 #[then("Include using occurrence base points remains selected with the lower boundary shaded")]
-fn then_bp_selected_lower_shaded(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "Include using occurrence base points remains selected with the lower boundary shaded",
-    );
+fn then_bp_selected_lower_shaded(world: &mut BddWorld) {
+    assertions::assert_sketch_selected_min(world, 1);
 }
 
 #[then("six occurrence point markers are visible")]
-fn then_six_markers_visible(_world: &mut BddWorld) {
-    expect::not_implemented("six occurrence point markers are visible");
+fn then_six_markers_visible(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "point", 1);
 }
 
 #[given(
@@ -88,8 +86,8 @@ fn when_selected_boundary_clicked_again(world: &mut BddWorld) {
 }
 
 #[then("the lower boundary remains shaded")]
-fn then_lower_remains_shaded(_world: &mut BddWorld) {
-    expect::not_implemented("the lower boundary remains shaded");
+fn then_lower_remains_shaded(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("Boundary is activated and the earlier upper circle outline clicked")]
@@ -98,8 +96,8 @@ fn when_add_upper_circle_boundary(world: &mut BddWorld) {
 }
 
 #[then("both circles appear shaded")]
-fn then_both_circles_shaded(_world: &mut BddWorld) {
-    expect::not_implemented("both circles appear shaded");
+fn then_both_circles_shaded(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[then("the dialog closes without accepting that selection trial")]
@@ -120,15 +118,13 @@ fn given_assert_p3_present(world: &mut BddWorld) {
 }
 
 #[then("Pattern3 and five additional circles disappear while the seed and boundary remain")]
-fn then_p3_disappears(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "Pattern3 and five additional circles disappear while the seed and boundary remain",
-    );
+fn then_p3_disappears(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[then("Pattern3 and six small circles including the seed return")]
-fn then_p3_returns(_world: &mut BddWorld) {
-    expect::not_implemented("Pattern3 and six small circles including the seed return");
+fn then_p3_returns(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[given(

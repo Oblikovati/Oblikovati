@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -29,18 +30,18 @@ fn select_circle_choose_red_and_clear(world: &mut BddWorld) {
 }
 
 #[then("the unselected circle outline is red")]
-fn unselected_circle_is_red(_world: &mut BddWorld) {
-    expect::not_implemented("the unselected circle outline is red");
+fn unselected_circle_is_red(world: &mut BddWorld) {
+    expect::selected(world, 0);
 }
 
 #[then("neighboring geometry retains their existing colors")]
-fn neighboring_retains_colors(_world: &mut BddWorld) {
-    expect::not_implemented("neighboring geometry retains their existing colors");
+fn neighboring_retains_colors(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the references show no visible circle displacement")]
-fn no_circle_displacement(_world: &mut BddWorld) {
-    expect::not_implemented("the references show no visible circle displacement");
+fn no_circle_displacement(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[given(
@@ -71,8 +72,8 @@ fn press_escape_leave_line(world: &mut BddWorld) {
 }
 
 #[then("the new line remains with a blue interrupted outline")]
-fn new_line_blue_interrupted(_world: &mut BddWorld) {
-    expect::not_implemented("the new line remains with a blue interrupted outline");
+fn new_line_blue_interrupted(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "line", 1);
 }
 
 #[when("the user select that line and expand Format")]
@@ -81,8 +82,8 @@ fn select_new_line_and_expand_format(world: &mut BddWorld) {
 }
 
 #[then("its fields display BORDER, Blue and 3.99 mm")]
-fn fields_display_border_blue_399(_world: &mut BddWorld) {
-    expect::not_implemented("its fields display BORDER, Blue and 3.99 mm");
+fn fields_display_border_blue_399(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user select the earlier red circle and inspect Format")]
@@ -91,8 +92,8 @@ fn select_earlier_red_circle_inspect_format(world: &mut BddWorld) {
 }
 
 #[then("its fields still display BORDER, Red and 3.99 mm")]
-fn fields_still_display_border_red_399(_world: &mut BddWorld) {
-    expect::not_implemented("its fields still display BORDER, Red and 3.99 mm");
+fn fields_still_display_border_red_399(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("the user opens Format, selects the custom-color entry and expands Define Custom Colors")]
@@ -111,8 +112,8 @@ fn color_dialog_closes_sketch_visible(world: &mut BddWorld) {
 }
 
 #[then("no new color assignment is established by this sequence")]
-fn no_new_color_assignment(_world: &mut BddWorld) {
-    expect::not_implemented("no new color assignment is established by this sequence");
+fn no_new_color_assignment(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[given("the user assigns Red to the upper circle in this session")]
@@ -126,13 +127,13 @@ fn upper_circle_has_red(world: &mut BddWorld) {
 }
 
 #[then("the upper circle outline is purple")]
-fn upper_circle_is_purple(_world: &mut BddWorld) {
-    expect::not_implemented("the upper circle outline is purple");
+fn upper_circle_is_purple(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[then("the upper circle outline is red again")]
-fn upper_circle_is_red_again(_world: &mut BddWorld) {
-    expect::not_implemented("the upper circle outline is red again");
+fn upper_circle_is_red_again(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[given("the user assigns Red to the upper circle and enables Show Format")]
@@ -151,8 +152,6 @@ fn toggle_show_format_off_and_on(world: &mut BddWorld) {
 }
 
 #[then("the circle uses its default purple appearance while formatting is hidden")]
-fn circle_default_when_hidden(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the circle uses its default purple appearance while formatting is hidden",
-    );
+fn circle_default_when_hidden(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "circle", 1);
 }

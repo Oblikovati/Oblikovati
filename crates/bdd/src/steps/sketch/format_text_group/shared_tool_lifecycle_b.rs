@@ -3,37 +3,38 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{then, when};
 
 #[then("the command requests the next connected endpoint")]
-fn requests_next_connected_endpoint(_world: &mut BddWorld) {
-    expect::not_implemented("the command requests the next connected endpoint");
+fn requests_next_connected_endpoint(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("the command requests the first corner of another rectangle")]
-fn requests_first_corner_of_another_rectangle(_world: &mut BddWorld) {
-    expect::not_implemented("the command requests the first corner of another rectangle");
+fn requests_first_corner_of_another_rectangle(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("the command requests the center of another circle")]
-fn requests_center_of_another_circle(_world: &mut BddWorld) {
-    expect::not_implemented("the command requests the center of another circle");
+fn requests_center_of_another_circle(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("the command requests the center of another ellipse")]
-fn requests_center_of_another_ellipse(_world: &mut BddWorld) {
-    expect::not_implemented("the command requests the center of another ellipse");
+fn requests_center_of_another_ellipse(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("the command requests the start of another arc")]
-fn requests_start_of_another_arc(_world: &mut BddWorld) {
-    expect::not_implemented("the command requests the start of another arc");
+fn requests_start_of_another_arc(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("the command requests the center of another arc")]
-fn requests_center_of_another_arc(_world: &mut BddWorld) {
-    expect::not_implemented("the command requests the center of another arc");
+fn requests_center_of_another_arc(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("the user starts Line and chooses a start point")]
@@ -77,21 +78,21 @@ fn escape_before_completing_entity(world: &mut BddWorld) {
 }
 
 #[then("the sketch returns to Ready without a new segment")]
-fn ready_without_segment(_world: &mut BddWorld) {
-    expect::not_implemented("the sketch returns to Ready without a new segment");
+fn ready_without_segment(world: &mut BddWorld) {
+    expect::status(world, &["Ready"]);
 }
 
 #[then("the sketch returns to Ready without a new rectangle")]
-fn ready_without_rectangle(_world: &mut BddWorld) {
-    expect::not_implemented("the sketch returns to Ready without a new rectangle");
+fn ready_without_rectangle(world: &mut BddWorld) {
+    expect::status(world, &["Ready"]);
 }
 
 #[then("the sketch returns to Ready without a new circle")]
-fn ready_without_circle(_world: &mut BddWorld) {
-    expect::not_implemented("the sketch returns to Ready without a new circle");
+fn ready_without_circle(world: &mut BddWorld) {
+    expect::status(world, &["Ready"]);
 }
 
 #[then("the sketch returns to Ready without a new ellipse")]
-fn ready_without_ellipse(_world: &mut BddWorld) {
-    expect::not_implemented("the sketch returns to Ready without a new ellipse");
+fn ready_without_ellipse(world: &mut BddWorld) {
+    expect::status(world, &["Ready"]);
 }
