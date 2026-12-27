@@ -29,6 +29,11 @@ pub(crate) struct SheetMetalRuleState {
     pub(super) minimum_gap_cm: f64,
     pub(super) unfold_method: String,
     pub(super) k_factor: f64,
+    pub(super) corners: SheetMetalCornerRule,
+}
+
+#[derive(Clone, Debug)]
+pub(super) struct SheetMetalCornerRule {
     pub(super) corner_relief_shape: String,
     pub(super) corner_relief_size_cm: f64,
     pub(super) corner_relief_placement: String,
@@ -36,6 +41,21 @@ pub(crate) struct SheetMetalRuleState {
     pub(super) three_bend_relief_size_cm: f64,
     pub(super) bend_transition: String,
     pub(super) bend_transition_arc_radius_cm: f64,
+}
+
+impl Default for SheetMetalCornerRule {
+    fn default() -> Self {
+        let t = 0.1; // 1 mm in cm
+        Self {
+            corner_relief_shape: "trimToBend".into(),
+            corner_relief_size_cm: 4.0 * t,
+            corner_relief_placement: "bendTangent".into(),
+            three_bend_relief_shape: "roundWithRadius".into(),
+            three_bend_relief_size_cm: t,
+            bend_transition: "none".into(),
+            bend_transition_arc_radius_cm: t,
+        }
+    }
 }
 
 impl Default for SheetMetalRuleState {
@@ -53,13 +73,7 @@ impl Default for SheetMetalRuleState {
             minimum_gap_cm: t,
             unfold_method: "kFactor".into(),
             k_factor: 0.44,
-            corner_relief_shape: "trimToBend".into(),
-            corner_relief_size_cm: 4.0 * t,
-            corner_relief_placement: "bendTangent".into(),
-            three_bend_relief_shape: "roundWithRadius".into(),
-            three_bend_relief_size_cm: t,
-            bend_transition: "none".into(),
-            bend_transition_arc_radius_cm: t,
+            corners: SheetMetalCornerRule::default(),
         }
     }
 }
@@ -82,7 +96,7 @@ impl SheetMetalRuleState {
 
     pub(super) fn to_wire(&self, params: &ParameterSheet) -> SheetMetalStyleInfo {
         let len = |cm| format_sheet_length(params, cm);
-        SheetMetalStyleInfo {
+        let mut info = SheetMetalStyleInfo {
             name: self.name.clone(),
             thickness: self.thickness_expr.clone(),
             bend_radius: self.bend_radius_expr.clone(),
@@ -93,14 +107,22 @@ impl SheetMetalRuleState {
             unfold_method: self.unfold_method.clone(),
             k_factor: self.k_factor,
             bend_allowance: self.bend_allowance(HALF_PI, None),
-            corner_relief_shape: self.corner_relief_shape.clone(),
-            corner_relief_size: len(self.corner_relief_size_cm),
-            corner_relief_placement: self.corner_relief_placement.clone(),
-            three_bend_relief_shape: self.three_bend_relief_shape.clone(),
-            three_bend_relief_size: len(self.three_bend_relief_size_cm),
-            bend_transition: self.bend_transition.clone(),
-            bend_transition_arc_radius: len(self.bend_transition_arc_radius_cm),
-        }
+            ..Default::default()
+        };
+        self.fill_corner_wire(&mut info, params);
+        info
+    }
+
+    fn fill_corner_wire(&self, info: &mut SheetMetalStyleInfo, params: &ParameterSheet) {
+        let len = |cm| format_sheet_length(params, cm);
+        let c = &self.corners;
+        info.corner_relief_shape = c.corner_relief_shape.clone();
+        info.corner_relief_size = len(c.corner_relief_size_cm);
+        info.corner_relief_placement = c.corner_relief_placement.clone();
+        info.three_bend_relief_shape = c.three_bend_relief_shape.clone();
+        info.three_bend_relief_size = len(c.three_bend_relief_size_cm);
+        info.bend_transition = c.bend_transition.clone();
+        info.bend_transition_arc_radius = len(c.bend_transition_arc_radius_cm);
     }
 }
 
@@ -292,31 +314,38 @@ fn apply_corner_relief_edits(
     rule: &mut SheetMetalRuleState,
     args: &SetSheetMetalStyleArgs,
 ) -> Result<(), Error> {
-    let s = &args.corner_relief_shape;
+    apply_corner_relief_shapes(rule, args)?;
+    let cp = &args.corner_relief_placement;
+    set_enum_if_present(
+        "cornerReliefPlacement",
+        cp,
+        CORNER_PLACEMENTS,
+        &mut rule.corners.corner_relief_placement,
+    )?;
+    set_length_if_present(
+        params,
+        &args.corner_relief_size,
+        &mut rule.corners.corner_relief_size_cm,
+    )
+}
+
+fn apply_corner_relief_shapes(
+    rule: &mut SheetMetalRuleState,
+    args: &SetSheetMetalStyleArgs,
+) -> Result<(), Error> {
+    let cs = &args.corner_relief_shape;
     set_enum_if_present(
         "cornerReliefShape",
-        s,
+        cs,
         CORNER_SHAPES,
-        &mut rule.corner_relief_shape,
+        &mut rule.corners.corner_relief_shape,
     )?;
     let s3 = &args.three_bend_relief_shape;
     set_enum_if_present(
         "threeBendReliefShape",
         s3,
         CORNER_SHAPES,
-        &mut rule.three_bend_relief_shape,
-    )?;
-    let p = &args.corner_relief_placement;
-    set_enum_if_present(
-        "cornerReliefPlacement",
-        p,
-        CORNER_PLACEMENTS,
-        &mut rule.corner_relief_placement,
-    )?;
-    set_length_if_present(
-        params,
-        &args.corner_relief_size,
-        &mut rule.corner_relief_size_cm,
+        &mut rule.corners.three_bend_relief_shape,
     )
 }
 
@@ -326,16 +355,16 @@ fn apply_transition_edits(
     args: &SetSheetMetalStyleArgs,
 ) -> Result<(), Error> {
     let s3 = &args.three_bend_relief_size;
-    set_length_if_present(params, s3, &mut rule.three_bend_relief_size_cm)?;
+    set_length_if_present(params, s3, &mut rule.corners.three_bend_relief_size_cm)?;
     let bt = &args.bend_transition;
     set_enum_if_present(
         "bendTransition",
         bt,
         BEND_TRANSITIONS,
-        &mut rule.bend_transition,
+        &mut rule.corners.bend_transition,
     )?;
     let r = &args.bend_transition_arc_radius;
-    set_length_if_present(params, r, &mut rule.bend_transition_arc_radius_cm)
+    set_length_if_present(params, r, &mut rule.corners.bend_transition_arc_radius_cm)
 }
 
 fn apply_unfold_edits(

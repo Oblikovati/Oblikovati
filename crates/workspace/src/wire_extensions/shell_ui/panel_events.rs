@@ -71,12 +71,14 @@ impl PanelStore {
             AddInPanelEvent::ReferenceRemoved { at, reference } => {
                 self.remove_reference(&at, &reference)
             }
-            AddInPanelEvent::ReferencesCleared { at } => {
-                self.change_references(BY_USER, (&at.panel, &at.control), Vec::new(), "remove")
-            }
+            AddInPanelEvent::ReferencesCleared { at } => self.clear_references(&at),
             AddInPanelEvent::WindowClosed { window } => self.set_visible(BY_USER, &window, false),
             other => self.answer_dialog(other),
         }
+    }
+
+    fn clear_references(&mut self, at: &AddInControlId) -> Result<(), Error> {
+        self.change_references(BY_USER, (&at.panel, &at.control), Vec::new(), "remove")
     }
 
     fn remove_reference(&mut self, at: &AddInControlId, reference: &str) -> Result<(), Error> {
@@ -241,10 +243,7 @@ impl PanelStore {
         let before = refs.len();
         append_accepted_refs(&mut refs, selected, &accepts);
         if refs.len() == before {
-            return Err(Error(format!(
-                "Select an object for the list first; it accepts {}.",
-                accepted_names(&accepts)
-            )));
+            return Err(no_accepted_selection(&accepts));
         }
         self.change_references(BY_USER, place, refs, "add")
     }
@@ -252,6 +251,13 @@ impl PanelStore {
     pub(super) fn tell(&mut self, event: impl serde::Serialize) {
         self.events.push(json!(event));
     }
+}
+
+fn no_accepted_selection(accepts: &[String]) -> Error {
+    let names = accepted_names(accepts);
+    Error(format!(
+        "Select an object for the list first; it accepts {names}."
+    ))
 }
 
 fn append_accepted_refs(refs: &mut Vec<String>, selected: &[SelectionItem], accepts: &[String]) {

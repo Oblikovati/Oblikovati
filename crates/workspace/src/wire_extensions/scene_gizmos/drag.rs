@@ -137,6 +137,26 @@ impl Gesture {
         Point { x, y, z }
     }
 
+    fn start(
+        grip: Grip,
+        motion: Motion,
+        origin: V,
+        sight: &Sight,
+        snap: f64,
+        points: Vec<V>,
+    ) -> Self {
+        Self {
+            grip,
+            taken: motion.place(origin, sight).unwrap_or(origin),
+            motion,
+            origin,
+            delta: shift([0.; 3]),
+            inference: INFERENCE_NONE,
+            snap,
+            points,
+        }
+    }
+
     fn event(&self, phase: &str, pointer: &DragContext) -> serde_json::Value {
         let [x, y, z] = self.taken;
         let context = DragContext {
@@ -146,23 +166,42 @@ impl Gesture {
         };
         let phase = phase.to_owned();
         match &self.grip {
-            Grip::Triad(segment) => json!(TriadDragEvent {
-                type_: EVENT_TRIAD_DRAG.into(),
-                phase,
-                segment: *segment,
-                move_type: move_type(*segment),
-                delta: self.delta,
-                context,
-            }),
-            Grip::Handle { group, handle } => json!(ManipulatorDragEvent {
-                type_: EVENT_MANIPULATOR_DRAG.into(),
-                gizmo: group.clone(),
-                handle: handle.clone(),
-                phase,
-                position: self.landed(),
-                context,
-            }),
+            Grip::Triad(segment) => self.triad_event(*segment, phase, context),
+            Grip::Handle { group, handle } => self.handle_event(group, handle, phase, context),
         }
+    }
+
+    fn triad_event(
+        &self,
+        segment: TriadSegment,
+        phase: String,
+        context: DragContext,
+    ) -> serde_json::Value {
+        json!(TriadDragEvent {
+            type_: EVENT_TRIAD_DRAG.into(),
+            phase,
+            segment,
+            move_type: move_type(segment),
+            delta: self.delta,
+            context,
+        })
+    }
+
+    fn handle_event(
+        &self,
+        group: &str,
+        handle: &str,
+        phase: String,
+        context: DragContext,
+    ) -> serde_json::Value {
+        json!(ManipulatorDragEvent {
+            type_: EVENT_MANIPULATOR_DRAG.into(),
+            gizmo: group.to_owned(),
+            handle: handle.to_owned(),
+            phase,
+            position: self.landed(),
+            context,
+        })
     }
 }
 
@@ -177,17 +216,8 @@ impl SceneGizmosState {
         let grip = self.grip_at(pointer, pixel)?;
         let sight = Sight::of(pointer);
         let (origin, motion) = self.motion_of(&grip, &sight);
-        let taken = motion.place(origin, &sight);
-        let gesture = Gesture {
-            grip,
-            motion,
-            origin,
-            taken: taken.unwrap_or(origin),
-            delta: shift([0.; 3]),
-            inference: INFERENCE_NONE,
-            snap: GRIP_PIXELS * pixel(origin),
-            points,
-        };
+        let snap = GRIP_PIXELS * pixel(origin);
+        let gesture = Gesture::start(grip, motion, origin, &sight, snap, points);
         let started = gesture.event("start", pointer);
         self.gesture = Some(gesture);
         Some(vec![started])
@@ -211,21 +241,26 @@ impl SceneGizmosState {
         // A free move stays in the plane that faces the viewer.
         let free = Motion::Plane(sight.direction);
         match grip {
-            Grip::Triad(segment) => {
-                let axes = axes(&self.triad);
-                let motion = match part_of(*segment) {
-                    Part::Origin => free,
-                    Part::Axis(axis) => Motion::Axis(axes[axis]),
-                    Part::Plane(normal) => Motion::Plane(axes[normal]),
-                    Part::Ring(axis) => Motion::Turn(axes[axis]),
-                };
-                (coordinates(&self.triad.position), motion)
-            }
+            Grip::Triad(segment) => (
+                coordinates(&self.triad.position),
+                self.triad_motion(*segment, free),
+            ),
             Grip::Handle { group, handle } => {
-                let handle = self.handle(group, handle);
-                let at = handle.map(|handle| coordinates(&handle.position));
+                let at = self
+                    .handle(group, handle)
+                    .map(|handle| coordinates(&handle.position));
                 (at.unwrap_or_default(), free)
             }
+        }
+    }
+
+    fn triad_motion(&self, segment: TriadSegment, free: Motion) -> Motion {
+        let axes = axes(&self.triad);
+        match part_of(segment) {
+            Part::Origin => free,
+            Part::Axis(axis) => Motion::Axis(axes[axis]),
+            Part::Plane(normal) => Motion::Plane(axes[normal]),
+            Part::Ring(axis) => Motion::Turn(axes[axis]),
         }
     }
 
