@@ -83,9 +83,41 @@ fn chooser_details_size_not_active(world: &mut BddWorld) {
     ops::ensure_app_running(world);
 }
 
+fn assert_part_template_sizes_ordered(world: &BddWorld, ascending: bool) {
+    let nodes = world.query_widgets().expect("query AccessKit widgets");
+    let header = if ascending { "Size ^" } else { "Size v" };
+    assert!(
+        nodes.iter().any(|n| n.name == header),
+        "expected {header:?} sort column header in chooser details view"
+    );
+    let sizes: Vec<u64> = nodes
+        .iter()
+        .skip_while(|n| !(n.role == "tree item" && n.name == "Part"))
+        .skip(1)
+        .take_while(|n| !(n.role == "tree item" && n.name == "Assembly"))
+        .filter_map(|n| n.name.strip_suffix(" B")?.parse::<u64>().ok())
+        .collect();
+    assert!(
+        sizes.len() >= 2,
+        "expected >= 2 visible part template sizes in chooser details view, got {sizes:?}"
+    );
+    let ordered = sizes.windows(2).all(|w| {
+        if ascending {
+            w[0] <= w[1]
+        } else {
+            w[0] >= w[1]
+        }
+    });
+    assert!(
+        ordered,
+        "expected part template sizes ordered {}, got {sizes:?}",
+        if ascending { "ascending" } else { "descending" }
+    );
+}
+
 #[then("the visible part templates are ordered by increasing file size")]
 fn chooser_details_ordered_increasing(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    assert_part_template_sizes_ordered(world, true);
 }
 
 #[given("Size is the active sort with visible part templates ordered by increasing file size")]
@@ -96,7 +128,7 @@ fn chooser_details_sorted_ascending(world: &mut BddWorld) {
 
 #[then("the visible part templates are ordered by decreasing file size")]
 fn chooser_details_ordered_decreasing(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    assert_part_template_sizes_ordered(world, false);
 }
 
 #[then("the standard metric part template details remain displayed")]
@@ -108,7 +140,15 @@ fn chooser_details_part_details_remain(world: &mut BddWorld) {
 
 #[then("the gallery remains grouped by template type")]
 fn chooser_details_still_grouped(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    let nodes = world.query_widgets().expect("query AccessKit widgets");
+    for group in ["Part", "Assembly", "Drawing", "Presentation"] {
+        assert!(
+            nodes
+                .iter()
+                .any(|n| n.role == "tree item" && n.name == group),
+            "expected template group tree item {group:?} in chooser gallery"
+        );
+    }
 }
 
 #[given("the visible part templates are sorted by decreasing file size")]

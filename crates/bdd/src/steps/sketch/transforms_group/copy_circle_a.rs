@@ -3,9 +3,28 @@
 
 use super::ops;
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
+use crate::steps::sketch::{assertions, shared::active_sketch_index};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
+use oblikovati_api::wire::SketchEntityInfo;
+
+fn active_circles(world: &BddWorld) -> Vec<SketchEntityInfo> {
+    let sid = active_sketch_index(world);
+    assertions::sketch_entities(world, sid)
+        .into_iter()
+        .filter(|e| e.kind == "circle")
+        .collect()
+}
+
+fn circle_center_cm(circle: &SketchEntityInfo) -> Option<[f64; 2]> {
+    circle
+        .points
+        .as_deref()?
+        .first()?
+        .as_deref()
+        .filter(|p| p.len() >= 2)
+        .map(|p| [p[0], p[1]])
+}
 
 #[given("Copy is open with the source circle selected and the recorded options unchecked")]
 fn copy_open_circle_selected(world: &mut BddWorld) {
@@ -19,7 +38,22 @@ fn choose_center_and_first_endpoint(world: &mut BddWorld) {
 
 #[then("a displaced circle appears while the original remains")]
 fn displaced_circle_and_original(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "circle", 1);
+    let circles = active_circles(world);
+    assert!(
+        circles.len() >= 2,
+        "expected >= 2 circles (original and displaced copy), got {}",
+        circles.len()
+    );
+    let centers: Vec<[f64; 2]> = circles.iter().filter_map(circle_center_cm).collect();
+    let displaced = centers.iter().enumerate().any(|(i, a)| {
+        centers[i + 1..]
+            .iter()
+            .any(|b| (a[0] - b[0]).hypot(a[1] - b[1]) > 1e-4)
+    });
+    assert!(
+        displaced,
+        "expected circles at distinct centers, got {centers:?}"
+    );
 }
 
 #[then("Copy continues to request another endpoint")]
@@ -74,7 +108,20 @@ fn both_show_diameter_and_radius(world: &mut BddWorld) {
 
 #[then("both have diameter 8.375 mm and radius 4.187 mm")]
 fn both_show_diameter_and_radius_2(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    let circles = active_circles(world);
+    assert!(
+        circles.len() >= 2,
+        "expected >= 2 circles, got {}",
+        circles.len()
+    );
+    for (idx, c) in circles.iter().take(2).enumerate() {
+        let radius_mm = c.radius * 10.0;
+        let diameter_mm = 2.0 * radius_mm;
+        assert!(
+            (radius_mm - 4.187).abs() <= 0.01 && (diameter_mm - 8.375).abs() <= 0.02,
+            "circle {idx}: expected radius ~4.187 mm and diameter ~8.375 mm, got r={radius_mm:.3} d={diameter_mm:.3}"
+        );
+    }
 }
 
 #[then("both show circumference 26.310 mm and angle 360.00 degrees")]
@@ -84,7 +131,19 @@ fn both_show_circumference_and_angle(world: &mut BddWorld) {
 
 #[then("both have circumference 26.310 mm and angle 360.00 degrees")]
 fn both_show_circumference_and_angle_2(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    let circles = active_circles(world);
+    assert!(
+        circles.len() >= 2,
+        "expected >= 2 full 360-degree circles, got {}",
+        circles.len()
+    );
+    for (idx, c) in circles.iter().take(2).enumerate() {
+        let circumference_mm = 2.0 * std::f64::consts::PI * c.radius * 10.0;
+        assert!(
+            (circumference_mm - 26.310).abs() <= 0.05,
+            "circle {idx}: expected circumference ~26.310 mm, got {circumference_mm:.3}"
+        );
+    }
 }
 
 #[given("Copy is open with the circle selected at Base Point and Precise Input checked")]
