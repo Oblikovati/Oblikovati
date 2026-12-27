@@ -13,7 +13,7 @@ fn open_ellipse_conflict(world: &mut BddWorld) {
 
 #[given("the fixed line is oblique and the ellipse major axis has a Horizontal relation")]
 fn verify_ellipse_conflict_fixture(world: &mut BddWorld) {
-    common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
+    common::ensure_fix_on_lines(world);
 }
 
 #[when("the user invoke Collinear and select the fixed line then the ellipse boundary")]
@@ -63,17 +63,21 @@ fn open_ellipse_related(world: &mut BddWorld) {
 
 #[given("the fixed line and ellipse major axis have a retained Collinear relation")]
 fn verify_retained_collinear_relation(world: &mut BddWorld) {
-    common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
+    common::ensure_active_sketch(world);
 }
 
 #[given("the ellipse major-axis Collinear relation and nearby Horizontal glyph are visible")]
 fn show_all_constraints_for_ellipse_related(world: &mut BddWorld) {
-    common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
+    common::set_all_glyphs(world, true);
 }
 
 #[when("the user right-click the isolated Collinear glyph on the fixed line")]
 fn right_click_isolated_collinear_glyph_on_fixed_line(world: &mut BddWorld) {
-    common::apply_constraint(world, "collinear", 2);
+    super::super::pick::click(
+        world,
+        super::super::dimensions_group::line_tool::curve(world, 0),
+    );
+    common::set_all_glyphs(world, true);
 }
 
 #[then("the fixed line and ellipse are highlighted blue")]
@@ -108,7 +112,7 @@ fn verify_collinear_glyphs_undo_redo(world: &mut BddWorld) {
 
 #[when("the user right-click the nearby Horizontal glyph and choose Delete")]
 fn right_click_nearby_horizontal_and_delete(world: &mut BddWorld) {
-    common::apply_constraint(world, "collinear", 2);
+    common::delete_last_constraint_kind(world, &["horizontal"]);
 }
 
 #[then("the Horizontal glyph disappears while the ellipse remains aligned")]

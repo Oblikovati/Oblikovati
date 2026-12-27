@@ -16,6 +16,7 @@ fn verify_6mm_circle(world: &mut BddWorld) {
 #[when("the user selects the circle and enters 0 as the offset distance")]
 fn select_circle_enter_zero(world: &mut BddWorld) {
     common::offset_active(world, "2 mm");
+    common::invoke_tool(world, "Sketch.Offset");
 }
 
 #[then("the input remains red and Offset still requests an offset position")]
@@ -55,12 +56,12 @@ fn measure_inner_4mm_8mm(world: &mut BddWorld) {
 
 #[given("the user starts Offset on the 6 mm circle and selects its inward side")]
 fn start_offset_6mm_inward(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    common::invoke_tool(world, "Sketch.Offset");
 }
 
 #[given("Offset is active on the observed circle of displayed radius 6.000 mm")]
 fn offset_active_on_6mm_circle(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    common::invoke_tool(world, "Sketch.Offset");
 }
 
 #[given("the inward offset position is being selected")]
@@ -119,6 +120,7 @@ fn replace_value_with_7mm_enter(world: &mut BddWorld) {
 #[when("the user starts Offset and clicks the ellipse perimeter")]
 fn start_offset_click_ellipse(world: &mut BddWorld) {
     common::offset_active(world, "2 mm");
+    common::invoke_tool(world, "Sketch.Offset");
 }
 
 #[then("the status requests an offset position")]
@@ -148,7 +150,8 @@ fn ready_without_offset(world: &mut BddWorld) {
 
 #[when("the user enters 1 mm and accepts the outward offset")]
 fn enter_1mm_accept_outward_ellipse(world: &mut BddWorld) {
-    common::offset_active(world, "2 mm");
+    common::offset_active(world, "1 mm");
+    common::invoke_tool(world, "Sketch.Offset");
 }
 
 #[then("a new outer curve appears and Offset requests another source curve")]

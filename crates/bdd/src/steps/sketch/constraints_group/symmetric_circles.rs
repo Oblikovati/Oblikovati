@@ -21,7 +21,7 @@ fn given_circles_have_equal(world: &mut BddWorld) {
 
 #[when("the user invokes the tooltip-identified Symmetric command and select the first circle")]
 fn invoke_symmetric_select_first_circle(world: &mut BddWorld) {
-    common::apply_constraint(world, "symmetric", 2);
+    common::invoke_tool(world, "Sketch.Symmetric");
 }
 
 #[then("the prompt requests the second sketch element")]
@@ -36,7 +36,7 @@ fn ready_without_circle_movement(world: &mut BddWorld) {
 
 #[when("the user invokes Symmetric again and select the first circle then the second circle")]
 fn invoke_symmetric_select_both_circles(world: &mut BddWorld) {
-    common::apply_constraint(world, "symmetric", 2);
+    common::invoke_tool(world, "Sketch.Symmetric");
 }
 
 #[then("the prompt requests a symmetry line")]

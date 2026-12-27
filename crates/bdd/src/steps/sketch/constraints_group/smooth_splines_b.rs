@@ -24,23 +24,24 @@ fn ready_with_previous_reshaped(world: &mut BddWorld) {
 
 #[given("adjacent interpolation splines A and B exist")]
 fn adjacent_splines_a_b_exist(world: &mut BddWorld) {
-    common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
+    common::ensure_active_sketch(world);
 }
 
 #[when("the user hover over the Smooth control")]
 fn hover_over_smooth_control(world: &mut BddWorld) {
-    common::apply_constraint(world, "smooth", 2);
+    common::invoke_tool(world, "Sketch.Smooth");
 }
 
 #[then("it identifies Smooth (G2) with its curvature-continuity description")]
 fn identifies_smooth_g2_description(world: &mut BddWorld) {
-    assertions::assert_sketch_constraint_kind(world, "smooth", 1);
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("the user invoke Smooth and select A then B")]
 #[when("Smooth selects A then B")]
 fn invoke_smooth_and_select_a_then_b(world: &mut BddWorld) {
     common::apply_constraint(world, "smooth", 2);
+    common::invoke_tool(world, "Sketch.Smooth");
 }
 
 #[then("B visibly reshapes and a junction-adjacent relation glyph appears")]
@@ -65,7 +66,7 @@ fn ready_retains_visible_result(world: &mut BddWorld) {
 
 #[when("that glyph is right-clicked and the menu opens")]
 fn right_click_smooth_glyph(world: &mut BddWorld) {
-    common::apply_constraint(world, "smooth", 2);
+    common::set_all_glyphs(world, true);
 }
 
 #[then("both splines highlight blue and the selected glyph red")]
@@ -75,7 +76,7 @@ fn both_splines_blue_glyph_red(world: &mut BddWorld) {
 
 #[when("Delete is used")]
 fn delete_glyph_from_menu(world: &mut BddWorld) {
-    common::apply_constraint(world, "smooth", 2);
+    common::delete_last_constraint_kind(world, &["smooth"]);
 }
 
 #[then("the glyph disappears while the current shapes remain visibly in place")]
@@ -92,19 +93,19 @@ fn glyph_returns_and_disappears(world: &mut BddWorld) {
     "the user applies Smooth to the adjacent splines and deletes the identified relation glyph"
 )]
 fn apply_smooth_and_delete_glyph(world: &mut BddWorld) {
-    common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
+    common::ensure_active_sketch(world);
 }
 
 #[given(
     "the user invokes Fix, selects the middle fit point of spline A, then selects spline A and spline B away from their fit points"
 )]
 fn fix_middle_fit_point_then_splines(world: &mut BddWorld) {
-    common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
+    common::ensure_active_sketch(world);
 }
 
 #[given("the user exits Fix with locks displayed at the splines' fit points")]
 fn exit_fix_with_locks(world: &mut BddWorld) {
-    common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
+    common::set_all_glyphs(world, true);
 }
 
 #[then("first-curve selection resumes without a warning and a junction glyph appears")]

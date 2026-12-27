@@ -14,11 +14,12 @@ fn verify_independent_ellipse_oblique(world: &mut BddWorld) {
 
 #[when("Vertical hovers near its first axis endpoint")]
 fn vertical_hovers_ellipse_axis(world: &mut BddWorld) {
-    common::apply_constraint(world, "vertical", 1);
+    common::invoke_tool(world, "Sketch.Vertical");
 }
 
 #[when("that preview is selected and Escape exits")]
 fn select_preview_and_escape(world: &mut BddWorld) {
+    common::apply_constraint(world, "vertical", 1);
     common::tap_key_step(world, "Escape");
 }
 

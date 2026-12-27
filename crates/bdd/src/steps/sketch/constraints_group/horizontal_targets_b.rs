@@ -14,7 +14,7 @@ fn duplicate_constraint_displayed(world: &mut BddWorld) {
 
 #[when("Prompts is expanded")]
 fn expand_prompts(world: &mut BddWorld) {
-    common::apply_constraint(world, "horizontal", 1);
+    common::ensure_active_sketch(world);
 }
 
 #[then("four warning-frequency choices are visible with Always show this message selected")]
@@ -56,7 +56,7 @@ fn glyph_context_highlights_line_and_glyph(world: &mut BddWorld) {
 
 #[when("Delete is selected")]
 fn select_delete_in_glyph_menu(world: &mut BddWorld) {
-    common::apply_constraint(world, "horizontal", 1);
+    common::delete_last_constraint_kind(world, &["horizontal", "vertical"]);
 }
 
 #[then("the glyph disappears while the line remains visibly in place")]

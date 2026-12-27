@@ -36,14 +36,17 @@ fn rectangle_result_remains(world: &mut BddWorld) {
 #[given("the independent oblique line is fixed")]
 #[given("the independent oblique line has been fixed")]
 fn verify_fixed_oblique_line_vertical(world: &mut BddWorld) {
-    common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
-    common::apply_constraint(world, "fix", 1);
+    common::ensure_fix_on_lines(world);
 }
 
 #[when("Vertical selects its interior")]
 #[when("Vertical selects its interior away from midpoint")]
 fn vertical_select_target_interior(world: &mut BddWorld) {
-    common::apply_constraint(world, "ground", 1);
+    common::invoke_tool(world, "Sketch.Vertical");
+    super::super::pick::click(
+        world,
+        super::super::dimensions_group::line_tool::curve(world, 0),
+    );
 }
 
 #[then("Create Constraint reports Cannot constrain or dimension reference or fixed geometry")]

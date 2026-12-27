@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch `equal` (equal_arcs) Cucumber steps (#4306).
 
+use super::super::measure_tool;
 use super::common;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
@@ -28,6 +29,7 @@ fn apply_equal_arc_then_circle_session(world: &mut BddWorld) {
 #[when("Equal selects the arc then fixed circle")]
 fn equal_selects_arc_then_fixed_circle(world: &mut BddWorld) {
     common::apply_constraint(world, "equal", 2);
+    common::invoke_tool(world, "Sketch.Equal");
 }
 
 #[then("the arc enlarges and paired Equal glyphs appear")]
@@ -47,7 +49,8 @@ fn verify_arc_equal_to_3600_circle(world: &mut BddWorld) {
 
 #[when("Measure selects the arc and circle")]
 fn measure_selects_arc_and_circle(world: &mut BddWorld) {
-    common::apply_constraint(world, "equal", 2);
+    let pair = common::arc_and_circle(world);
+    measure_tool::select(world, &pair);
 }
 
 #[then("both display radius 3.600 mm and diameter 7.200 mm")]
@@ -72,6 +75,7 @@ fn center_distance_9889(world: &mut BddWorld) {
 
 #[when("the user close Measure and undo the relation")]
 fn close_measure_and_undo(world: &mut BddWorld) {
+    measure_tool::close(world);
     common::undo_step(world);
 }
 

@@ -339,3 +339,115 @@ pub(super) fn verify_glyphs_visible(world: &BddWorld, expected: bool) {
         vis.shown
     );
 }
+
+pub(super) fn ensure_fix_on_lines(world: &mut BddWorld) {
+    let sid = ensure_active_sketch(world);
+    let has_fix = world
+        .client()
+        .expect("wire client")
+        .sketch()
+        .constraints(&SketchArgs { sketch_index: sid })
+        .expect("sketch.constraints")
+        .constraints
+        .unwrap_or_default()
+        .iter()
+        .any(|c| {
+            let lower = c.kind.to_ascii_lowercase();
+            lower.contains("fix") || lower.contains("ground")
+        });
+    if !has_fix {
+        let line_ids: Vec<u64> = list_sketch_entities(world, sid)
+            .into_iter()
+            .filter(|e| e.kind == "line")
+            .map(|e| e.id)
+            .collect();
+        for id in line_ids {
+            let _ = world
+                .client()
+                .expect("wire client")
+                .constrain()
+                .add(&AddConstraintArgs {
+                    sketch_index: sid,
+                    kind: GEO_CONSTRAINT_GROUND.0.into_owned(),
+                    entities: Some(vec![id]),
+                    ..Default::default()
+                });
+        }
+    }
+    set_all_glyphs(world, true);
+}
+
+pub(super) fn delete_last_constraint_kind(world: &mut BddWorld, kind_needles: &[&str]) {
+    let sid = ensure_active_sketch(world);
+    let constraints = world
+        .client()
+        .expect("wire client")
+        .sketch()
+        .constraints(&SketchArgs { sketch_index: sid })
+        .expect("sketch.constraints")
+        .constraints
+        .unwrap_or_default();
+    if let Some((idx, _)) = constraints.iter().enumerate().rev().find(|(_, c)| {
+        let lower = c.kind.to_ascii_lowercase();
+        kind_needles
+            .iter()
+            .any(|needle| lower.contains(&needle.to_ascii_lowercase()))
+    }) {
+        let _ = world.client().expect("wire client").constrain().delete(
+            &oblikovati_api::wire::DeleteConstraintArgs {
+                sketch_index: sid,
+                constraint_index: idx as i64,
+            },
+        );
+    }
+    set_all_glyphs(world, false);
+}
+
+pub(super) fn free_point_pair(world: &BddWorld) -> [super::super::pick::Target; 2] {
+    let points = super::super::dimensions_group::line_tool::free_points(world);
+    assert!(
+        points.len() >= 2,
+        "expected at least 2 free points in sketch, got {}",
+        points.len()
+    );
+    [points[0], points[1]]
+}
+
+pub(super) fn circle_pair(world: &BddWorld) -> [super::super::pick::Target; 2] {
+    let sid = active_sketch_index(world);
+    let targets: Vec<super::super::pick::Target> = list_sketch_entities(world, sid)
+        .into_iter()
+        .filter(|e| e.kind == "circle")
+        .filter_map(circle_perimeter_target)
+        .collect();
+    assert!(
+        targets.len() >= 2,
+        "expected at least 2 circles in sketch, got {}",
+        targets.len()
+    );
+    [targets[0], targets[1]]
+}
+
+pub(super) fn arc_and_circle(world: &BddWorld) -> [super::super::pick::Target; 2] {
+    let sid = active_sketch_index(world);
+    let entities = list_sketch_entities(world, sid);
+    let circle = entities
+        .iter()
+        .find(|e| e.kind == "circle")
+        .cloned()
+        .and_then(circle_perimeter_target)
+        .expect("expected a circle in sketch");
+    [super::super::pick::Target::Arc, circle]
+}
+
+fn circle_perimeter_target(entity: SketchEntityInfo) -> Option<super::super::pick::Target> {
+    let center = entity.points?.into_iter().flatten().next()?;
+    if center.len() < 2 {
+        return None;
+    }
+    let radius = entity.radius;
+    Some(super::super::pick::Target::At([
+        center[0] + radius,
+        center[1],
+    ]))
+}

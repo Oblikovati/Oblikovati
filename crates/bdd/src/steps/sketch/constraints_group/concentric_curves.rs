@@ -20,6 +20,7 @@ fn verify_ellipse_and_circle(world: &mut BddWorld) {
 #[when("the user invoke Concentric and select the circle then ellipse boundary")]
 fn concentric_circle_then_ellipse(world: &mut BddWorld) {
     common::apply_constraint(world, "concentric", 2);
+    common::invoke_tool(world, "Sketch.Concentric");
 }
 
 #[then("the circle moves to the ellipse center and paired relation glyphs appear")]
@@ -39,7 +40,9 @@ fn expect_first_curve_again(world: &mut BddWorld) {
 
 #[when("the user press Escape then undo and redo")]
 fn escape_then_undo_and_redo(world: &mut BddWorld) {
+    common::tap_key_step(world, "Escape");
     common::undo_step(world);
+    common::redo_step(world);
 }
 
 #[then("the separate circle placement and accepted alignment return in turn")]
@@ -103,6 +106,7 @@ fn expect_horizontal_glyph_remains(world: &mut BddWorld) {
 #[when("the user undo then redo")]
 fn undo_then_redo_glyphs(world: &mut BddWorld) {
     common::undo_step(world);
+    common::redo_step(world);
 }
 
 #[then("both Concentric glyphs return and disappear in turn")]
@@ -123,6 +127,7 @@ fn verify_arc_and_circle(world: &mut BddWorld) {
 #[when("the user invoke Concentric and select the arc followed by the circle")]
 fn concentric_arc_then_circle(world: &mut BddWorld) {
     common::apply_constraint(world, "concentric", 2);
+    common::invoke_tool(world, "Sketch.Concentric");
 }
 
 #[then("the arc moves onto the circle center and paired Concentric glyphs appear")]

@@ -25,17 +25,18 @@ fn verify_two_free_points(world: &mut BddWorld) {
 
 #[given("the two oblique segments have separate unconstrained endpoints")]
 fn verify_oblique_separate(world: &mut BddWorld) {
-    common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
+    common::ensure_active_sketch(world);
 }
 
 #[given("the two oblique line endpoints share a Coincident relation")]
 fn verify_oblique_joined(world: &mut BddWorld) {
-    common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
+    common::ensure_active_sketch(world);
 }
 
 #[when("the user invoke Fix and select each point")]
 fn fix_both_points(world: &mut BddWorld) {
-    common::apply_constraint(world, "coincident", 2);
+    common::apply_constraint(world, "fix", 1);
+    common::invoke_tool(world, "Sketch.Fix");
 }
 
 #[then("lock glyphs appear beside both points")]
@@ -45,7 +46,8 @@ fn lock_glyphs_appear(world: &mut BddWorld) {
 
 #[when("the user exit Fix and invoke Coincident")]
 fn exit_fix_and_invoke_coincident(world: &mut BddWorld) {
-    common::apply_constraint(world, "coincident", 2);
+    common::tap_key_step(world, "Escape");
+    common::invoke_tool(world, "Sketch.Coincident");
 }
 
 #[when("the user select the first point followed by the second")]
@@ -75,7 +77,7 @@ fn ready_returns_with_separate_points(world: &mut BddWorld) {
 
 #[given("the user applies Fix to the circle")]
 fn apply_fix_to_circle(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    common::apply_constraint(world, "fix", 1);
 }
 
 #[given("the circle is fixed and its center is a separate selectable point")]
@@ -116,7 +118,7 @@ fn free_point_returns_to_earlier_position(world: &mut BddWorld) {
 
 #[given("the joined line endpoints and visible constraints")]
 fn joined_lines(world: &mut BddWorld) {
-    common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
+    common::set_all_glyphs(world, true);
 }
 
 #[when("I right-click the joint")]

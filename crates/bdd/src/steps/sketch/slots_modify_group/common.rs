@@ -102,7 +102,7 @@ pub(super) fn seed_rectangle(world: &mut BddWorld, width: &str, height: &str) ->
 
 pub(super) fn offset_active(world: &mut BddWorld, distance: &str) {
     let sid = ensure_active_sketch(world);
-    let entity = first_or_seed_line(world, sid);
+    let entity = first_offsettable_or_seed_line(world, sid);
     world
         .client()
         .expect("wire client")
@@ -116,15 +116,39 @@ pub(super) fn offset_active(world: &mut BddWorld, distance: &str) {
         .expect("sketch.offset");
 }
 
-fn first_or_seed_line(world: &mut BddWorld, sid: i64) -> u64 {
+fn first_offsettable_or_seed_line(world: &mut BddWorld, sid: i64) -> u64 {
     let list = world
         .client()
         .expect("wire client")
         .sketch()
         .entities(&SketchArgs { sketch_index: sid })
         .expect("sketch.entities");
-    match list.entities.as_deref().and_then(|e| e.first()) {
-        Some(first) => first.id,
-        None => seed_line(world, [0.0, 0.0], [10.0, 0.0]),
+    let found = list
+        .entities
+        .as_deref()
+        .into_iter()
+        .flatten()
+        .find(|e| matches!(e.kind.as_str(), "line" | "circle" | "arc"))
+        .map(|e| e.id);
+    found.unwrap_or_else(|| seed_line(world, [0.0, 0.0], [10.0, 0.0]))
+}
+
+pub(super) fn add_first_circle_diameter_dimension(world: &mut BddWorld, value: &str) {
+    let sid = ensure_active_sketch(world);
+    let circle_id = active_sketch_entities(world)
+        .into_iter()
+        .find(|e| e.kind == "circle")
+        .map(|e| e.id);
+    if let Some(id) = circle_id {
+        let _ = world.client().expect("wire client").dimension().add(
+            &oblikovati_api::wire::AddDimensionArgs {
+                sketch_index: sid,
+                kind: "diameter".into(),
+                entities: Some(vec![id]),
+                expression: value.into(),
+                driven: false,
+                ..Default::default()
+            },
+        );
     }
 }

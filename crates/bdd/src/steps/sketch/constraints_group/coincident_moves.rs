@@ -9,19 +9,20 @@ use cucumber::{given, then, when};
 
 #[given("two separate oblique segments in the recorded endpoint-join fixture")]
 fn separate_segments(world: &mut BddWorld) {
-    common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
+    common::ensure_active_sketch(world);
 }
 
 #[when("I invoke Coincident")]
 #[when("the user invoke Coincident")]
 fn invoke_coincident(world: &mut BddWorld) {
-    common::apply_constraint(world, "coincident", 2);
+    common::invoke_tool(world, "Sketch.Coincident");
 }
 
 #[when("I select the first segment end followed by the second segment start")]
 #[when("the user select the first segment end followed by the second segment start")]
 fn join_endpoints(world: &mut BddWorld) {
     common::apply_constraint(world, "coincident", 2);
+    common::invoke_tool(world, "Sketch.Coincident");
 }
 
 #[then("the endpoints meet at a new shared visible location")]

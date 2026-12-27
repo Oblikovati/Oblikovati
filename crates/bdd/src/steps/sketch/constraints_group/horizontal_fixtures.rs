@@ -38,7 +38,7 @@ fn open_right_targets(world: &mut BddWorld) {
 
 #[when("the user press minus")]
 fn press_minus_shortcut(world: &mut BddWorld) {
-    common::apply_constraint(world, "ground", 1);
+    common::invoke_tool(world, "Sketch.Horizontal");
 }
 
 #[then("the horizontal cursor badge and selection prompt appear")]
@@ -65,12 +65,12 @@ fn open_two_rectangles(world: &mut BddWorld) {
 
 #[given("the user invokes Horizontal from the ribbon")]
 fn given_invoke_horizontal_ribbon(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    common::invoke_tool(world, "Sketch.Horizontal");
 }
 
 #[given("Horizontal has been invoked by the ribbon control")]
 fn verify_horizontal_active(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    common::invoke_tool(world, "Sketch.Horizontal");
 }
 
 #[given("its prompt mentions holding Shift to switch modes")]
@@ -80,7 +80,7 @@ fn prompt_mentions_shift(world: &mut BddWorld) {
 
 #[when("the user press and release Shift")]
 fn press_and_release_shift(world: &mut BddWorld) {
-    common::apply_constraint(world, "ground", 1);
+    common::invoke_tool(world, "Sketch.Horizontal");
 }
 
 #[then("the horizontal cursor badge is visible")]
@@ -118,7 +118,10 @@ fn both_lines_horizontal(world: &mut BddWorld) {
 
 #[when("Escape then Undo then Redo are used")]
 fn escape_undo_redo(world: &mut BddWorld) {
+    common::tap_key_step(world, "Escape");
     common::undo_step(world);
+    common::redo_step(world);
+    common::tap_key_step(world, "Escape");
 }
 
 #[then("only the lower line returns oblique and then becomes horizontal again")]

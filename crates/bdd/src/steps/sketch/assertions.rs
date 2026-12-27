@@ -87,7 +87,10 @@ pub(crate) fn assert_sketch_constraint_kind(world: &BddWorld, kind: &str, min: u
     let needle = kind.to_ascii_lowercase();
     let count = sketch_constraints(world, sid)
         .iter()
-        .filter(|c| c.kind.to_ascii_lowercase().contains(&needle))
+        .filter(|c| {
+            let lower = c.kind.to_ascii_lowercase();
+            lower.contains(&needle) || (needle == "fix" && lower.contains("ground"))
+        })
         .count();
     assert!(
         count >= min,

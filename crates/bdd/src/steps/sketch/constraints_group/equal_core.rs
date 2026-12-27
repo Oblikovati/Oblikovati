@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch `equal` (equal_core) Cucumber steps (#4306).
 
+use super::super::measure_tool;
 use super::common;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
@@ -29,17 +30,20 @@ fn rectangle_is_square_with_equal_glyphs(world: &mut BddWorld) {
 
 #[given("the user applies Fix separately to each independent oblique line")]
 fn fix_both_oblique_lines(world: &mut BddWorld) {
-    common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
+    common::ensure_fix_on_lines(world);
 }
 
 #[given("both lines retain Fix relations")]
 fn verify_both_lines_fixed(world: &mut BddWorld) {
-    common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
+    common::ensure_fix_on_lines(world);
 }
 
 #[when("the user invoke Equal and select upper then lower line interiors")]
 fn equal_select_upper_then_lower(world: &mut BddWorld) {
-    common::apply_constraint(world, "equal", 2);
+    common::invoke_tool(world, "Sketch.Equal");
+    let lines = super::super::dimensions_group::angle_tool::both_lines(world);
+    super::super::pick::click(world, lines[0]);
+    super::super::pick::click(world, lines[1]);
 }
 
 #[then("Equal requests its first line, circle or arc again")]
@@ -124,7 +128,7 @@ fn verify_circles_made_equal(world: &mut BddWorld) {
 
 #[when("the user press Control Z")]
 fn press_control_z(world: &mut BddWorld) {
-    common::apply_constraint(world, "equal", 2);
+    common::undo_step(world);
 }
 
 #[then("the first circle returns to its visibly smaller size")]
@@ -134,7 +138,7 @@ fn first_circle_returns_smaller(world: &mut BddWorld) {
 
 #[when("the user press Control Y")]
 fn press_control_y(world: &mut BddWorld) {
-    common::apply_constraint(world, "equal", 2);
+    common::redo_step(world);
 }
 
 #[then("it returns to the larger visible size")]
@@ -144,7 +148,8 @@ fn returns_to_larger_size(world: &mut BddWorld) {
 
 #[when("the user open Measure and select both circles")]
 fn open_measure_and_select_both_circles(world: &mut BddWorld) {
-    common::apply_constraint(world, "equal", 2);
+    let circles = common::circle_pair(world);
+    measure_tool::select(world, &circles);
 }
 
 #[then("each displays diameter 9.782 millimeters")]
@@ -207,6 +212,8 @@ fn first_circle_enlarges_with_paired_glyphs(world: &mut BddWorld) {
 #[when("the user press Escape, open Measure and select both circles")]
 fn escape_open_measure_select_both(world: &mut BddWorld) {
     common::tap_key_step(world, "Escape");
+    let circles = common::circle_pair(world);
+    measure_tool::select(world, &circles);
 }
 
 #[then("both curves display radius 4.891 mm and diameter 9.782 mm")]

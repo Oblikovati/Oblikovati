@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch `parallel` (parallel_core_b) Cucumber steps (#4306).
 
+use super::super::{dimensions_group::angle_tool, measure_tool, pick};
 use super::common;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
@@ -24,12 +25,13 @@ fn verify_both_lengths_remain_2(world: &mut BddWorld) {
 
 #[when("the user close Measure and undo Parallel once")]
 fn close_measure_and_undo_parallel(world: &mut BddWorld) {
+    measure_tool::close(world);
     common::undo_step(world);
 }
 
 #[when("the user reopen Measure and select the two curves")]
 fn reopen_measure_and_select_two_curves(world: &mut BddWorld) {
-    common::apply_constraint(world, "parallel", 2);
+    measure_tool::select(world, &angle_tool::both_lines(world));
 }
 
 #[then("Measure reports the original nonzero angle of 18.71 degrees")]
@@ -39,6 +41,7 @@ fn verify_original_nonzero_angle(world: &mut BddWorld) {
 
 #[when("the user close Measure and redo Parallel once")]
 fn close_measure_and_redo_parallel(world: &mut BddWorld) {
+    measure_tool::close(world);
     common::redo_step(world);
 }
 
@@ -49,7 +52,10 @@ fn verify_angle_zero_again(world: &mut BddWorld) {
 
 #[when("the user invoke Parallel and select both related segments again")]
 fn parallel_select_both_related_again(world: &mut BddWorld) {
-    common::apply_constraint(world, "parallel", 2);
+    common::invoke_tool(world, "Sketch.Parallel");
+    let lines = angle_tool::both_lines(world);
+    pick::click(world, lines[0]);
+    pick::click(world, lines[1]);
 }
 
 #[then("the Create Constraint dialog reports that the sketch constraint already exists")]
@@ -101,7 +107,7 @@ fn open_fixed_lines(world: &mut BddWorld) {
 
 #[given("both independent nonparallel lines have Fix relations")]
 fn verify_both_lines_fixed(world: &mut BddWorld) {
-    common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
+    common::ensure_fix_on_lines(world);
 }
 
 #[then("both selected lines are highlighted blue")]

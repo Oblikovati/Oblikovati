@@ -2,8 +2,8 @@
 //! Black-box 2D Sketch `perpendicular` (perpendicular_core) Cucumber steps (#4306).
 
 use super::super::{
-    dimensions_group::{angle_tool, round_tool},
-    measure_tool,
+    dimensions_group::{angle_tool, line_tool, round_tool},
+    measure_tool, pick,
 };
 use super::common;
 use crate::steps::expect;
@@ -18,12 +18,17 @@ fn open_related_lines(world: &mut BddWorld) {
 
 #[given("two free line segments are initially nonperpendicular")]
 fn verify_two_free_nonperpendicular_lines(world: &mut BddWorld) {
-    common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
+    common::ensure_active_sketch(world);
+    assertions::assert_sketch_kind(world, "line", 2);
 }
 
 #[when("the user invoke Perpendicular and select both line interiors")]
 fn invoke_perpendicular_select_both_interiors(world: &mut BddWorld) {
-    common::apply_constraint(world, "perpendicular", 2);
+    common::invoke_tool(world, "Sketch.Perpendicular");
+    let lines = angle_tool::both_lines(world);
+    pick::click(world, lines[0]);
+    pick::click(world, lines[1]);
+    common::set_all_glyphs(world, true);
 }
 
 #[then("the first line rotates and paired Perpendicular glyphs appear")]
@@ -33,7 +38,8 @@ fn first_line_rotates_and_paired_glyphs_appear(world: &mut BddWorld) {
 
 #[when("the user invoke Perpendicular and select only the upper line")]
 fn invoke_perpendicular_select_upper_only(world: &mut BddWorld) {
-    common::apply_constraint(world, "perpendicular", 2);
+    common::invoke_tool(world, "Sketch.Perpendicular");
+    pick::click(world, line_tool::curve(world, 0));
 }
 
 #[then("the selected upper line is highlighted blue")]
@@ -48,12 +54,12 @@ fn both_original_slopes_unchanged(world: &mut BddWorld) {
 
 #[given("the two lines have a retained Perpendicular relation")]
 fn verify_retained_perpendicular_relation(world: &mut BddWorld) {
-    common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
+    common::ensure_active_sketch(world);
 }
 
 #[when("the user move Measure aside and select both curves")]
 fn move_measure_aside_and_select_both(world: &mut BddWorld) {
-    common::apply_constraint(world, "perpendicular", 2);
+    measure_tool::select(world, &angle_tool::both_lines(world));
 }
 
 #[then("Measure reports an angle of 90.00 degrees and minimum distance of 48.240 mm")]
@@ -63,12 +69,19 @@ fn measure_reports_90_and_48_240(world: &mut BddWorld) {
 
 #[given("the user applies Parallel to the upper then lower line and exits the command")]
 fn apply_parallel_and_exit(world: &mut BddWorld) {
-    common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
+    common::invoke_tool(world, "Sketch.Parallel");
+    let lines = angle_tool::both_lines(world);
+    pick::click(world, lines[0]);
+    pick::click(world, lines[1]);
+    common::tap_key_step(world, "Escape");
 }
 
 #[when("the user invoke Perpendicular and select both segments")]
 fn invoke_perpendicular_select_both_segments(world: &mut BddWorld) {
-    common::apply_constraint(world, "perpendicular", 2);
+    common::invoke_tool(world, "Sketch.Perpendicular");
+    let lines = angle_tool::both_lines(world);
+    pick::click(world, lines[0]);
+    pick::click(world, lines[1]);
 }
 
 #[then("Create Constraint reports that the sketch would be over-constrained")]
@@ -99,6 +112,10 @@ fn independent_segment_slopes_return(world: &mut BddWorld) {
 
 #[when("the user invoke Perpendicular, select the first then second segment and press Escape")]
 fn invoke_perpendicular_select_segments_and_escape(world: &mut BddWorld) {
+    common::invoke_tool(world, "Sketch.Perpendicular");
+    let lines = angle_tool::both_lines(world);
+    pick::click(world, lines[0]);
+    pick::click(world, lines[1]);
     common::tap_key_step(world, "Escape");
 }
 
@@ -116,6 +133,7 @@ fn open_measure_select_both(world: &mut BddWorld) {
 
 #[when("the user close Measure and undo Perpendicular once")]
 fn close_measure_and_undo_perpendicular(world: &mut BddWorld) {
+    measure_tool::close(world);
     common::undo_step(world);
 }
 
@@ -126,6 +144,7 @@ fn measure_angle_18_71(world: &mut BddWorld) {
 
 #[when("the user close Measure and redo Perpendicular once")]
 fn close_measure_and_redo_perpendicular(world: &mut BddWorld) {
+    measure_tool::close(world);
     common::redo_step(world);
 }
 
@@ -136,12 +155,15 @@ fn measure_90_and_committed_placement_returns(world: &mut BddWorld) {
 
 #[given("both independent nonperpendicular lines have Fix relations")]
 fn verify_both_lines_have_fix(world: &mut BddWorld) {
-    common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
+    common::ensure_fix_on_lines(world);
 }
 
 #[when("the user invoke Perpendicular and select their visible interiors")]
 fn invoke_perpendicular_select_visible_interiors(world: &mut BddWorld) {
-    common::apply_constraint(world, "perpendicular", 2);
+    common::invoke_tool(world, "Sketch.Perpendicular");
+    let lines = angle_tool::both_lines(world);
+    pick::click(world, lines[0]);
+    pick::click(world, lines[1]);
 }
 
 #[then("Perpendicular requests its first line or ellipse axis again")]

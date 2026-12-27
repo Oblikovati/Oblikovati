@@ -56,6 +56,7 @@ fn applied_fix_constraint_remains(world: &mut BddWorld) {
 #[when("Fix selects the line interior")]
 fn fix_selects_line_interior(world: &mut BddWorld) {
     common::apply_constraint(world, "ground", 1);
+    common::invoke_tool(world, "Sketch.Fix");
 }
 
 #[then("a Tip dialog reports Sketch constraint already exists")]
@@ -166,6 +167,8 @@ fn create_constraint_reports_over_constrained(world: &mut BddWorld) {
 #[when("the warning is canceled and the circle center is selected")]
 fn cancel_warning_select_circle_center(world: &mut BddWorld) {
     common::tap_key_step(world, "Escape");
+    common::apply_constraint(world, "fix", 1);
+    common::invoke_tool(world, "Sketch.Fix");
 }
 
 #[then("a lock glyph appears at the center")]

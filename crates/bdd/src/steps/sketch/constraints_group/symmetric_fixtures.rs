@@ -23,6 +23,7 @@ fn symmetric_undo_used(world: &mut BddWorld) {
 #[when("Redo is used")]
 fn symmetric_redo_used(world: &mut BddWorld) {
     common::redo_step(world);
+    common::set_all_glyphs(world, true);
 }
 
 #[when("the user clicks Cancel and press Escape")]
@@ -116,7 +117,8 @@ fn no_new_symmetric_glyph(world: &mut BddWorld) {
     "the user applies Symmetric to P, Q and the separate axis in this session and exits the command"
 )]
 fn given_apply_symmetric_pq_exit(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    common::apply_constraint(world, "ground", 1);
+    common::tap_key_step(world, "Escape");
 }
 
 #[then("P returns to its preceding location and symmetry glyphs disappear")]

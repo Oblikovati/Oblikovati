@@ -16,7 +16,7 @@ fn separate_points(world: &mut BddWorld) {
 #[when("the user invoke Coincident and select the upper-left point")]
 #[when("the user invokes Coincident and selects the upper-left point")]
 fn first_pick(world: &mut BddWorld) {
-    common::apply_constraint(world, "coincident", 2);
+    common::invoke_tool(world, "Sketch.Coincident");
 }
 
 #[then("the prompt requests a second curve or point")]
@@ -28,6 +28,7 @@ fn second_prompt(world: &mut BddWorld) {
 #[when("the user selects the lower-right point")]
 fn second_pick(world: &mut BddWorld) {
     common::apply_constraint(world, "coincident", 2);
+    common::invoke_tool(world, "Sketch.Coincident");
 }
 
 #[then("it moves onto the first point and a coincidence marker appears there")]
@@ -63,12 +64,29 @@ fn points_separate(world: &mut BddWorld) {
 
 #[given("an arc from (10,0) to (0,10.000000001) about the origin in a sketch")]
 fn given_arc_offset_1e9(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    let sid = common::ensure_active_sketch(world);
+    world
+        .client()
+        .expect("wire client")
+        .sketch()
+        .add_entity(&oblikovati_api::wire::AddSketchEntityArgs {
+            sketch_index: sid,
+            kind: "arc".into(),
+            points: Some(vec![
+                crate::mm_point([0.0, 0.0]),
+                crate::mm_point([10.0, 0.0]),
+                crate::mm_point([0.0, 10.000_000_001]),
+            ]),
+            radius: "10 mm".into(),
+            ..Default::default()
+        })
+        .expect("sketch.addEntity(arc)");
 }
 
 #[when("a line is added from (0,10.000000001) to (-10,10.000000001) through the bridge")]
 fn when_line_offset_1e9(world: &mut BddWorld) {
-    common::apply_constraint(world, "coincident", 2);
+    common::seed_line(world, [0.0, 10.000_000_001], [-10.0, 10.000_000_001]);
+    common::solve_active(world);
 }
 
 #[then("the line is created with its start joined to the arc end")]
@@ -83,12 +101,12 @@ fn then_solve_does_not_stall(world: &mut BddWorld) {
 
 #[given("the sketch contains one free point and two overlapping collinear segments")]
 fn verify_overlap_fixture(world: &mut BddWorld) {
-    common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
+    common::ensure_active_sketch(world);
 }
 
 #[when("the user invoke Coincident and select only the point")]
 fn invoke_coincident_select_overlap_point(world: &mut BddWorld) {
-    common::apply_constraint(world, "coincident", 2);
+    common::invoke_tool(world, "Sketch.Coincident");
 }
 
 #[then("the command requests a second curve or point")]
@@ -114,6 +132,7 @@ fn point_on_supporting_line(world: &mut BddWorld) {
 
 #[when("the user press Escape then Ctrl+Z")]
 fn escape_then_undo(world: &mut BddWorld) {
+    common::tap_key_step(world, "Escape");
     common::undo_step(world);
 }
 
