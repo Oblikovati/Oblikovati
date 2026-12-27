@@ -65,11 +65,12 @@ impl DriveWindowUi {
         let caption = retitled(title, DRIVE);
         Self::fit_dockable(ui, &caption, POSITION, size);
         let mut open = true;
-        let shell = Self::dockable_window(ui, &caption, &mut open).sized_for(&self.size, size);
-        shell.build(|| {
-            crate::accessibility::record_dialog(ui, title);
-            content(ui, window, &mut inputs, asked);
-        });
+        Self::dockable_window(ui, &caption, &mut open)
+            .sized_for(&self.size, size)
+            .build(|| {
+                crate::accessibility::record_dialog(ui, title);
+                content(ui, window, &mut inputs, asked);
+            });
         if inputs != window.inputs {
             asked.insert(0, GuiMotionAction::Drive(Box::new(inputs)));
         }
@@ -85,15 +86,7 @@ fn content(
     inputs: &mut GuiDriveInputs,
     asked: &mut Vec<GuiMotionAction>,
 ) {
-    ui.plain_text(&window.name);
-    parameters(ui, window, inputs);
-    let _ = input(ui, "Start", &mut inputs.start);
-    let _ = input(ui, "End", &mut inputs.end);
-    let _ = input(ui, "Pause Delay", &mut inputs.pause);
-    // This version does not record a drive, thus the user cannot change this preference.
-    ui.disabled(true, || {
-        ui.check_row("Minimize dialog during recording", &mut true);
-    });
+    drive_range_inputs(ui, window, inputs);
     ui.plain_text(format!("Position: {}", window.position));
     transport(ui, window, asked);
     if inputs.expanded {
@@ -104,6 +97,18 @@ fn content(
     if button(ui, expander(window.is_joint, inputs.expanded), true) {
         inputs.expanded = !inputs.expanded;
     }
+}
+
+fn drive_range_inputs(ui: &Ui, window: &GuiDriveWindow, inputs: &mut GuiDriveInputs) {
+    ui.plain_text(&window.name);
+    parameters(ui, window, inputs);
+    let _ = input(ui, "Start", &mut inputs.start);
+    let _ = input(ui, "End", &mut inputs.end);
+    let _ = input(ui, "Pause Delay", &mut inputs.pause);
+    // This version does not record a drive, thus the user cannot change this preference.
+    ui.disabled(true, || {
+        ui.check_row("Minimize dialog during recording", &mut true);
+    });
 }
 
 const fn expander(is_joint: bool, expanded: bool) -> &'static str {
@@ -153,6 +158,11 @@ fn more(ui: &Ui, inputs: &mut GuiDriveInputs) {
         ui.check_row("Drive Adaptivity", &mut false);
     });
     ui.check_row("Collision Detection", &mut inputs.finds_collisions);
+    draw_increment_options(ui, inputs);
+    draw_repetition_options(ui, inputs);
+}
+
+fn draw_increment_options(ui: &Ui, inputs: &mut GuiDriveInputs) {
     ui.plain_text("Increment");
     if choice(ui, "Amount of value", !inputs.counts_steps) && inputs.counts_steps {
         (inputs.counts_steps, inputs.increment) = (false, "1.000".into());
@@ -161,6 +171,9 @@ fn more(ui: &Ui, inputs: &mut GuiDriveInputs) {
         (inputs.counts_steps, inputs.increment) = (true, "10".into());
     }
     let _ = input(ui, "Increment Value", &mut inputs.increment);
+}
+
+fn draw_repetition_options(ui: &Ui, inputs: &mut GuiDriveInputs) {
     ui.plain_text("Repetitions");
     if choice(ui, "Start/End", !inputs.returns) {
         inputs.returns = false;

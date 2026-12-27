@@ -12,7 +12,7 @@ use crate::{
 use imgui::{Condition, Ui};
 use oblikovati_api::{
     types::{DOCK_BOTTOM, DOCK_FLOATING, DOCK_LEFT, DOCK_RIGHT, DOCK_VIEWPORT_SPLIT, DockingState},
-    wire::{DockPlacementSpec, DockableWindowSpec, PanelFooterSpec},
+    wire::{DockableWindowSpec, PanelFooterSpec},
 };
 use oblikovati_command_core::AddInPanelEvent;
 use oblikovati_command_core::CommandCatalog;
@@ -93,18 +93,9 @@ impl AddInWindow {
         }
         let mut open = true;
         crate::widget_abi::window_size(ui, first_size(spec), Condition::FirstUseEver);
-        let window = Self::dockable_window(ui, window_title(spec), &mut open).focused(focused);
-        window.build(|| {
-            crate::accessibility::record_current_window(ui, Role::Dialog, &spec.title);
-            let mut pen = PanelPen {
-                ui,
-                panel: &spec.id,
-                width: ui.content_region_avail()[0],
-                drafts,
-                out,
-            };
-            draw_contents(&mut pen, spec, commands);
-        });
+        Self::dockable_window(ui, window_title(spec), &mut open)
+            .focused(focused)
+            .build(|| draw_window_body(ui, spec, commands, drafts, out));
         if !open {
             out.push(self.close(spec));
         }
@@ -123,27 +114,42 @@ fn neighbour(spec: &DockableWindowSpec) -> Option<&str> {
     (!anchor.is_empty()).then_some(anchor)
 }
 
+fn draw_window_body(
+    ui: &Ui,
+    spec: &DockableWindowSpec,
+    commands: Option<&CommandCatalog>,
+    drafts: &mut TextDrafts,
+    out: &mut Vec<DeclarativeGuiEvent>,
+) {
+    crate::accessibility::record_current_window(ui, Role::Dialog, &spec.title);
+    let mut pen = PanelPen {
+        ui,
+        panel: &spec.id,
+        width: ui.content_region_avail()[0],
+        drafts,
+        out,
+    };
+    draw_contents(&mut pen, spec, commands);
+}
+
+fn clamp_side(wanted: i64, least: i64, most: i64, other: f32) -> f32 {
+    let size = if wanted > 0 { wanted as f32 } else { other };
+    let most = if most > 0 { most as f32 } else { f32::MAX };
+    size.min(most).max(least as f32)
+}
+
 fn first_size(spec: &DockableWindowSpec) -> [f32; 2] {
-    let Some(placement) = spec.placement.as_deref() else {
+    let Some(p) = spec.placement.as_deref() else {
         return FIRST_SIZE;
     };
-    let DockPlacementSpec {
-        preferred_width,
-        preferred_height,
-        min_width,
-        min_height,
-        max_width,
-        max_height,
-        ..
-    } = placement;
-    let side = |wanted: i64, least: i64, most: i64, other: f32| {
-        let size = if wanted > 0 { wanted as f32 } else { other };
-        let most = if most > 0 { most as f32 } else { f32::MAX };
-        size.min(most).max(least as f32)
-    };
     [
-        side(*preferred_width, *min_width, *max_width, FIRST_SIZE[0]),
-        side(*preferred_height, *min_height, *max_height, FIRST_SIZE[1]),
+        clamp_side(p.preferred_width, p.min_width, p.max_width, FIRST_SIZE[0]),
+        clamp_side(
+            p.preferred_height,
+            p.min_height,
+            p.max_height,
+            FIRST_SIZE[1],
+        ),
     ]
 }
 
