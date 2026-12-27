@@ -43,11 +43,18 @@ fn values(
 }
 
 impl Bench {
-    fn run(&mut self, kind: K, values: &BTreeMap<String, PanelValue>) -> Result<Vec<u64>, String> {
+    fn run_with_dims(
+        &mut self,
+        kind: K,
+        values: &BTreeMap<String, PanelValue>,
+    ) -> Result<(Vec<u64>, Vec<oblikovati_api::wire::AddDimensionArgs>), String> {
         SketchToolSlice::new(kind)
             .edit_sketch(values, &mut self.sketch, &self.sheet, &mut self.ids, None)
-            .map(|(entities, _)| entities)
             .map_err(|cause| cause.to_string())
+    }
+
+    fn run(&mut self, kind: K, values: &BTreeMap<String, PanelValue>) -> Result<Vec<u64>, String> {
+        self.run_with_dims(kind, values).map(|(entities, _)| entities)
     }
 
     fn draw(&mut self, kind: K, points: &[&str]) -> Vec<u64> {
@@ -145,5 +152,78 @@ fn stretch_copy_preserves_original_entities_and_panel_exposes_copy_toggle() {
             .flat_map(|s| &s.controls)
             .any(|c| c.id() == "copy"),
         "Sketch.Stretch panel should expose Copy toggle"
+    );
+}
+
+#[test]
+fn slot_polygon_and_ellipse_tools_preserve_parameter_expressions() {
+    let mut bench = Bench::default();
+    let kind = oblikovati_api::types::MODEL_PARAM;
+    for (id, name, expr) in [
+        (901, "slot_len", "40 mm"),
+        (902, "slot_w", "10 mm"),
+        (903, "poly_r", "15 mm"),
+        (904, "maj_r", "30 mm"),
+        (905, "min_r", "12 mm"),
+    ] {
+        bench.sheet.insert_expression(id, name, kind, expr).unwrap();
+    }
+
+    let slot_in = values(
+        &["0,0", "1 cm,0", "0,1 cm"],
+        &[],
+        &[("primary", "slot_len"), ("secondary", "slot_w")],
+    );
+    let (_, slot_dims) = bench.run_with_dims(K::StraightSlot, &slot_in).unwrap();
+    let slot_exprs: Vec<(&str, &str)> = slot_dims
+        .iter()
+        .map(|d| (d.kind.as_str(), d.expression.as_str()))
+        .collect();
+    assert_eq!(
+        slot_exprs,
+        vec![("distance", "slot_len"), ("diameter", "slot_w")]
+    );
+
+    let arc_slot_in = values(
+        &["0,0", "4 cm,0", "0,4 cm"],
+        &[],
+        &[("secondary", "slot_w")],
+    );
+    let (_, arc_dims) = bench
+        .run_with_dims(K::SlotCenterPointArc, &arc_slot_in)
+        .unwrap();
+    assert_eq!(arc_dims.len(), 1);
+    assert_eq!(arc_dims[0].kind, "diameter");
+    assert_eq!(arc_dims[0].expression, "slot_w");
+
+    let poly_in = values(&["0,0"], &[], &[("sides", "6"), ("primary", "poly_r")]);
+    let (_, inscribed_dims) = bench.run_with_dims(K::Polygon, &poly_in).unwrap();
+    assert_eq!(inscribed_dims.len(), 1);
+    assert_eq!(inscribed_dims[0].kind, "radius");
+    assert_eq!(inscribed_dims[0].expression, "poly_r");
+
+    let mut circ_in = poly_in;
+    circ_in.insert("circumscribed".into(), PanelValue::Toggle(true));
+    let (_, circ_dims) = bench.run_with_dims(K::Polygon, &circ_in).unwrap();
+    assert_eq!(circ_dims.len(), 1);
+    assert_eq!(circ_dims[0].kind, "offsetDim");
+    assert_eq!(circ_dims[0].expression, "poly_r");
+
+    let ellipse_in = values(
+        &["0,0"],
+        &[],
+        &[("primary", "maj_r"), ("secondary", "min_r")],
+    );
+    let (_, ellipse_dims) = bench.run_with_dims(K::Ellipse, &ellipse_in).unwrap();
+    let ellipse_exprs: Vec<(&str, &str)> = ellipse_dims
+        .iter()
+        .map(|d| (d.kind.as_str(), d.expression.as_str()))
+        .collect();
+    assert_eq!(
+        ellipse_exprs,
+        vec![
+            ("ellipseRadius", "maj_r"),
+            ("ellipseMinorRadius", "min_r")
+        ]
     );
 }
