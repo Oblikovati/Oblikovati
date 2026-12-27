@@ -26,6 +26,18 @@ impl ComponentRows<'_> {
     }
 
     fn relationship(&self, row: &GuiBrowserRelationship, actions: &mut Vec<GuiShellAction>) {
+        self.draw_relationship_node(row);
+        if self.ui.is_item_hovered() && self.ui.is_mouse_double_clicked(MouseButton::Left) {
+            actions.push(self.relationship_action(row, GuiRelationshipChoice::Edit));
+        }
+        self.relationship_menu(row, actions);
+        if row.shown {
+            self.ui.same_line();
+            self.ui.plain_text("[V]");
+        }
+    }
+
+    fn draw_relationship_node(&self, row: &GuiBrowserRelationship) {
         let color = self.ui.style_color(StyleColor::TextDisabled);
         let muted = row.suppressed || !row.healthy;
         let style = muted.then(|| self.ui.push_style_color(StyleColor::Text, color));
@@ -39,14 +51,6 @@ impl ComponentRows<'_> {
             &value,
             !row.suppressed,
         );
-        if self.ui.is_item_hovered() && self.ui.is_mouse_double_clicked(MouseButton::Left) {
-            actions.push(self.relationship_action(row, GuiRelationshipChoice::Edit));
-        }
-        self.relationship_menu(row, actions);
-        if row.shown {
-            self.ui.same_line();
-            self.ui.plain_text("[V]");
-        }
     }
 
     fn relationship_menu(&self, row: &GuiBrowserRelationship, actions: &mut Vec<GuiShellAction>) {
@@ -117,15 +121,16 @@ fn change_entries(row: &GuiBrowserRelationship, can_change: bool) -> Vec<MenuEnt
     } else {
         "Repeat Constraint"
     };
+    let other_row = entry(
+        "Other Half",
+        other.is_some(),
+        OtherHalf(other.unwrap_or_default()),
+    );
     entries.extend([
         entry("Modify", can_change && row.moves, Modify),
         switch("Suppress", sup, can_change, Suppress(!sup)),
         switch("Visibility", shown, can_change, Show(!shown)),
-        entry(
-            "Other Half",
-            other.is_some(),
-            OtherHalf(other.unwrap_or_default()),
-        ),
+        other_row,
         entry(repeat, can_change, Repeat),
     ]);
     entries

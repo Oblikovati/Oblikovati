@@ -82,24 +82,29 @@ impl RibbonCustomization {
         mut store: Box<dyn GuiRibbonSettingsStore>,
     ) -> Result<(), String> {
         if let Some(bytes) = store.load()? {
-            if bytes.len() > settings_xml::MAX_SETTINGS_BYTES {
-                return Err(format!(
-                    "ribbon settings {} bytes: expected at most {} bytes",
-                    bytes.len(),
-                    settings_xml::MAX_SETTINGS_BYTES
-                ));
-            }
-            let document = settings_xml::decode(&bytes)?;
-            self.builtins.load(
-                document.expanded_builtins,
-                document.ungrouped_builtins,
-                document.large_builtins,
-            );
-            self.appearance = document.appearance;
-            self.staged_appearance = document.appearance;
-            self.draft.load_applied(document.commands);
+            self.load_settings_bytes(&bytes)?;
         }
         self.store = Some(store);
+        Ok(())
+    }
+
+    fn load_settings_bytes(&mut self, bytes: &[u8]) -> Result<(), String> {
+        if bytes.len() > settings_xml::MAX_SETTINGS_BYTES {
+            return Err(format!(
+                "ribbon settings {} bytes: expected at most {} bytes",
+                bytes.len(),
+                settings_xml::MAX_SETTINGS_BYTES
+            ));
+        }
+        let doc = settings_xml::decode(bytes)?;
+        self.builtins.load(
+            doc.expanded_builtins,
+            doc.ungrouped_builtins,
+            doc.large_builtins,
+        );
+        self.appearance = doc.appearance;
+        self.staged_appearance = doc.appearance;
+        self.draft.load_applied(doc.commands);
         Ok(())
     }
     pub(crate) fn appearance(&self) -> crate::ribbon_command_layout::RibbonAppearance {
@@ -184,16 +189,14 @@ impl RibbonCustomization {
         expanded: bool,
     ) -> Result<(), String> {
         let mut settings = self.applied_document();
-        let entry = settings
-            .commands
-            .get_mut(&tab)
-            .and_then(|rows| rows.iter_mut().find(|row| row.command == command))
-            .ok_or_else(|| {
-                format!(
-                    "ribbon command {:?}: expected an applied command",
-                    command.id()
-                )
-            })?;
+        let rows = settings.commands.get_mut(&tab);
+        let entry = rows.and_then(|r| r.iter_mut().find(|row| row.command == command));
+        let Some(entry) = entry else {
+            return Err(format!(
+                "ribbon command {:?}: expected an applied command",
+                command.id()
+            ));
+        };
         entry.expanded = expanded;
         Self::save_settings(&mut self.store, &settings)?;
         self.draft.relocate(tab, command, expanded);
@@ -236,22 +239,10 @@ impl RibbonCustomization {
         ungrouped: bool,
     ) -> Result<(), String> {
         let mut document = self.applied_document();
-        if ungrouped {
-            document.ungrouped_builtins.insert(id.to_owned());
-        } else {
-            document.ungrouped_builtins.remove(id);
-        }
+        set_flag(&mut document.ungrouped_builtins, id, ungrouped);
         Self::save_settings(&mut self.store, &document)?;
-        for groups in [
-            &mut self.builtins.ungrouped,
-            &mut self.builtins.staged_ungrouped,
-        ] {
-            if ungrouped {
-                groups.insert(id.to_owned());
-            } else {
-                groups.remove(id);
-            }
-        }
+        set_flag(&mut self.builtins.ungrouped, id, ungrouped);
+        set_flag(&mut self.builtins.staged_ungrouped, id, ungrouped);
         Ok(())
     }
     pub(crate) fn relocate_builtin(&mut self, id: &str, expanded: bool) -> Result<(), String> {
@@ -286,8 +277,7 @@ impl RibbonCustomization {
         self.draw_builtin_with_menu(
             ui,
             id,
-            expanded,
-            false,
+            (expanded, false),
             |_| draw(),
             || unavailable_shortcut(ui),
         )
@@ -301,7 +291,7 @@ impl RibbonCustomization {
         draw: impl FnOnce(),
         shortcut: impl FnOnce(),
     ) -> bool {
-        self.draw_builtin_with_menu(ui, id, false, false, |_| draw(), shortcut)
+        self.draw_builtin_with_menu(ui, id, (false, false), |_| draw(), shortcut)
     }
     pub(crate) fn builtin_group_draw(
         &mut self,
@@ -310,14 +300,13 @@ impl RibbonCustomization {
         expanded: bool,
         draw: impl FnOnce(bool),
     ) -> bool {
-        self.draw_builtin_with_menu(ui, id, expanded, true, draw, || unavailable_shortcut(ui))
+        self.draw_builtin_with_menu(ui, id, (expanded, true), draw, || unavailable_shortcut(ui))
     }
     fn draw_builtin_with_menu(
         &mut self,
         ui: &imgui::Ui,
         id: &str,
-        expanded: bool,
-        group: bool,
+        (expanded, group): (bool, bool),
         draw: impl FnOnce(bool),
         shortcut: impl FnOnce(),
     ) -> bool {
@@ -330,16 +319,11 @@ impl RibbonCustomization {
         } else {
             draw(false);
         }
-        let hovered = ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED);
-        let right = hovered
-            && (ui.is_mouse_clicked(imgui::MouseButton::Right)
-                || ui.is_mouse_released(imgui::MouseButton::Right));
-        if hovered && ui.is_mouse_released(imgui::MouseButton::Right) {
-            ui.open_popup("##builtin-command-context");
-        }
+        let right = open_builtin_context_menu(ui);
         self.builtin_menu(ui, id, expanded, group, shortcut);
         right
     }
+
     fn builtin_menu(
         &mut self,
         ui: &imgui::Ui,
@@ -351,6 +335,17 @@ impl RibbonCustomization {
         let Some(_menu) = ui.popup_menu("##builtin-command-context") else {
             return;
         };
+        self.builtin_relocate_item(ui, id, expanded);
+        if group {
+            self.builtin_group_item(ui, id);
+        }
+        if id == crate::declarative::ribbon::shell::ID && !expanded {
+            self.builtin_size_submenu(ui, id);
+        }
+        shortcut();
+    }
+
+    fn builtin_relocate_item(&mut self, ui: &imgui::Ui, id: &str, expanded: bool) {
         let label = if expanded {
             "Move to Main Panel"
         } else {
@@ -359,39 +354,54 @@ impl RibbonCustomization {
         if ui.menu_row(label)
             && let Err(error) = self.relocate_builtin(id, !expanded)
         {
-            self.command_error = Some(error);
-            self.command_error_opening = true;
+            self.report_command_error(error);
         }
-        if group {
-            let ungrouped = self.builtin_ungrouped(id);
-            let label = if ungrouped {
-                "Group Commands into Drop-Down Menu"
-            } else {
-                "Ungroup Commands from Drop-Down Menu"
-            };
-            if ui.menu_row(label)
-                && let Err(error) = self.set_builtin_ungrouped(id, !ungrouped)
+    }
+
+    fn builtin_group_item(&mut self, ui: &imgui::Ui, id: &str) {
+        let ungrouped = self.builtin_ungrouped(id);
+        let label = if ungrouped {
+            "Group Commands into Drop-Down Menu"
+        } else {
+            "Ungroup Commands from Drop-Down Menu"
+        };
+        if ui.menu_row(label)
+            && let Err(error) = self.set_builtin_ungrouped(id, !ungrouped)
+        {
+            self.report_command_error(error);
+        }
+    }
+
+    fn builtin_size_submenu(&mut self, ui: &imgui::Ui, id: &str) {
+        let Some(_size) = ui.sub_menu("Button Size") else {
+            return;
+        };
+        for (label, large) in [("Standard", false), ("Large", true)] {
+            let selected = self.builtin_large(id) == large;
+            if ui.menu_row_config(label).selected(selected).build()
+                && let Err(error) = self.set_builtin_large(id, large)
             {
                 self.report_command_error(error);
             }
         }
-        if id == crate::declarative::ribbon::shell::ID
-            && !expanded
-            && let Some(_size) = ui.sub_menu("Button Size")
-        {
-            for (label, large) in [("Standard", false), ("Large", true)] {
-                if ui
-                    .menu_row_config(label)
-                    .selected(self.builtin_large(id) == large)
-                    .build()
-                    && let Err(error) = self.set_builtin_large(id, large)
-                {
-                    self.report_command_error(error);
-                }
-            }
-        }
-        shortcut();
     }
+}
+
+fn set_flag(set: &mut BTreeSet<String>, id: &str, enabled: bool) {
+    if enabled {
+        set.insert(id.to_owned());
+    } else {
+        set.remove(id);
+    }
+}
+
+fn open_builtin_context_menu(ui: &imgui::Ui) -> bool {
+    let hovered = ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED);
+    let released = ui.is_mouse_released(imgui::MouseButton::Right);
+    if hovered && released {
+        ui.open_popup("##builtin-command-context");
+    }
+    hovered && (ui.is_mouse_clicked(imgui::MouseButton::Right) || released)
 }
 
 fn unavailable_shortcut(ui: &imgui::Ui) {

@@ -46,6 +46,16 @@ pub(crate) fn use_sheet_format(
     let Some((format, drawing)) = format_at(drawing, branch, row).zip(drawing_id) else {
         return;
     };
+    if sheet_format_chosen(ui, row) {
+        let action = crate::GuiDrawingSheetAction::NewSheet {
+            drawing,
+            format: Some(format.clone()),
+        };
+        actions.push(crate::GuiShellAction::DrawingSheet(action));
+    }
+}
+
+fn sheet_format_chosen(ui: &imgui::Ui, row: usize) -> bool {
     let is_hovered = ui.is_item_hovered();
     let mut is_chosen = is_hovered && ui.is_mouse_double_clicked(imgui::MouseButton::Left);
     let menu = format!("sheet-format-menu-{row}");
@@ -55,11 +65,7 @@ pub(crate) fn use_sheet_format(
     if let Some(_menu) = ui.popup_menu(&menu) {
         is_chosen |= crate::accessibility::menu_item(ui, "New Sheet");
     }
-    if is_chosen {
-        let format = Some(format.clone());
-        let action = crate::GuiDrawingSheetAction::NewSheet { drawing, format };
-        actions.push(crate::GuiShellAction::DrawingSheet(action));
-    }
+    is_chosen
 }
 
 fn sheet_rows(sheet: &DrawingSheetRecipe) -> Vec<String> {
@@ -131,30 +137,47 @@ pub(crate) fn title_block_row(
     selected: bool,
     view: &crate::application::workspace_layout::browser_view::BrowserView,
 ) -> bool {
-    let node = ui
-        .tree_node_config(format!("    {SHEET_TITLE_BLOCK}###sheet-title-block"))
-        .open_on_arrow(true)
-        .default_open(true)
-        .selected(selected);
-    let token = match expansion {
-        Some(open) => node.opened(open, imgui::Condition::Always).push(),
-        None => node.push(),
-    };
-    let role = crate::GuiAccessibleRole::TreeItem;
-    let state = Some(selected);
-    crate::accessibility::record_last_item_checked(ui, role, SHEET_TITLE_BLOCK, true, state);
-    super::browser_art::prefix(
-        ui,
-        view,
-        crate::icons::IconGlyph::Annotation,
-        super::browser_art::tree_label_anchor(ui),
-    );
+    let token = push_title_block_node(ui, expansion, selected);
+    decorate_title_block_row(ui, selected, view);
     let chosen = ui.is_item_clicked() && !ui.is_item_toggled_open();
     if token.is_some() {
         ui.plain_text(TITLE_BLOCK_FIELD);
         crate::accessibility::record_tree_item(ui, TITLE_BLOCK_FIELD, true);
     }
     chosen
+}
+
+fn decorate_title_block_row(
+    ui: &imgui::Ui,
+    selected: bool,
+    view: &crate::application::workspace_layout::browser_view::BrowserView,
+) {
+    let role = crate::GuiAccessibleRole::TreeItem;
+    crate::accessibility::record_last_item_checked(
+        ui,
+        role,
+        SHEET_TITLE_BLOCK,
+        true,
+        Some(selected),
+    );
+    let anchor = super::browser_art::tree_label_anchor(ui);
+    super::browser_art::prefix(ui, view, crate::icons::IconGlyph::Annotation, anchor);
+}
+
+fn push_title_block_node<'a>(
+    ui: &'a imgui::Ui,
+    expansion: Option<bool>,
+    selected: bool,
+) -> Option<imgui::TreeNodeToken<'a>> {
+    let node = ui
+        .tree_node_config(format!("    {SHEET_TITLE_BLOCK}###sheet-title-block"))
+        .open_on_arrow(true)
+        .default_open(true)
+        .selected(selected);
+    match expansion {
+        Some(open) => node.opened(open, imgui::Condition::Always).push(),
+        None => node.push(),
+    }
 }
 
 #[cfg(test)]

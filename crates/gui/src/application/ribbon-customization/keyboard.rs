@@ -41,59 +41,70 @@ impl RibbonCustomization {
     }
 
     pub(super) fn navigate_source(&mut self, ui: &Ui) -> bool {
-        if ui.io().key_ctrl || ui.io().key_alt || ui.io().key_super {
+        if has_modifier(ui) {
             return false;
         }
-        let next = if let Some(down) = pressed_page(ui) {
-            source_page(
-                &self.draft.available_commands(),
-                &self.visible_source,
-                self.draft.source,
-                down,
-            )
-        } else if let Some(navigation) = pressed_navigation(ui) {
-            navigate(
-                &self.draft.available_commands(),
-                self.draft.source,
-                navigation,
-            )
-            .map(|command| (command, Some(0.5)))
-        } else {
+        let Some(next) = self.next_source_target(ui) else {
             return false;
         };
-        let Some((command, scroll_ratio)) = next else {
-            return true;
-        };
-        self.draft.reset_source_selection(command);
-        self.source_scroll_ratio = scroll_ratio;
+        if let Some((command, scroll_ratio)) = next {
+            self.draft.reset_source_selection(command);
+            self.source_scroll_ratio = scroll_ratio;
+        }
         true
     }
 
+    fn next_source_target(&self, ui: &Ui) -> Option<Option<(Command, Option<f32>)>> {
+        if let Some(down) = pressed_page(ui) {
+            let cmds = self.draft.available_commands();
+            Some(source_page(
+                &cmds,
+                &self.visible_source,
+                self.draft.source,
+                down,
+            ))
+        } else {
+            let nav = pressed_navigation(ui)?;
+            let cmds = self.draft.available_commands();
+            Some(navigate(&cmds, self.draft.source, nav).map(|cmd| (cmd, Some(0.5))))
+        }
+    }
+
     pub(super) fn navigate_target(&mut self, ui: &Ui) -> bool {
-        if ui.io().key_ctrl || ui.io().key_alt || ui.io().key_super {
+        if has_modifier(ui) {
             return false;
         }
         let row_count = self.draft.rows().len();
-        let (down, count) = if ui.is_key_pressed_no_repeat(Key::Home) {
-            (false, row_count)
-        } else if ui.is_key_pressed_no_repeat(Key::End) {
-            (true, row_count)
-        } else if let Some(down) = pressed_page(ui) {
-            (down, self.visible_target_rows)
-        } else if ui.is_key_pressed_no_repeat(Key::DownArrow) {
-            (true, 1)
-        } else if ui.is_key_pressed_no_repeat(Key::UpArrow) {
-            (false, 1)
-        } else {
+        let Some((down, count)) = target_step(ui, row_count, self.visible_target_rows) else {
             return false;
         };
         if let Some(last) = row_count.checked_sub(1) {
             let current = self.draft.selected.unwrap_or(0);
-            let selected = page_row(current, last, count, down);
-            self.draft.reset_target_selection(selected);
+            self.draft
+                .reset_target_selection(page_row(current, last, count, down));
             self.scroll_target_to_selection = true;
         }
         true
+    }
+}
+
+fn has_modifier(ui: &Ui) -> bool {
+    let io = ui.io();
+    io.key_ctrl || io.key_alt || io.key_super
+}
+
+fn target_step(ui: &Ui, row_count: usize, visible: usize) -> Option<(bool, usize)> {
+    if ui.is_key_pressed_no_repeat(Key::Home) {
+        Some((false, row_count))
+    } else if ui.is_key_pressed_no_repeat(Key::End) {
+        Some((true, row_count))
+    } else if let Some(down) = pressed_page(ui) {
+        Some((down, visible))
+    } else if ui.is_key_pressed_no_repeat(Key::DownArrow) {
+        Some((true, 1))
+    } else {
+        ui.is_key_pressed_no_repeat(Key::UpArrow)
+            .then_some((false, 1))
     }
 }
 
@@ -146,36 +157,37 @@ fn pressed_navigation(ui: &Ui) -> Option<Navigation> {
         .or_else(|| pressed_initial(ui).map(Navigation::Initial))
 }
 
+const LETTER_KEYS: [(Key, char); 26] = [
+    (Key::A, 'a'),
+    (Key::B, 'b'),
+    (Key::C, 'c'),
+    (Key::D, 'd'),
+    (Key::E, 'e'),
+    (Key::F, 'f'),
+    (Key::G, 'g'),
+    (Key::H, 'h'),
+    (Key::I, 'i'),
+    (Key::J, 'j'),
+    (Key::K, 'k'),
+    (Key::L, 'l'),
+    (Key::M, 'm'),
+    (Key::N, 'n'),
+    (Key::O, 'o'),
+    (Key::P, 'p'),
+    (Key::Q, 'q'),
+    (Key::R, 'r'),
+    (Key::S, 's'),
+    (Key::T, 't'),
+    (Key::U, 'u'),
+    (Key::V, 'v'),
+    (Key::W, 'w'),
+    (Key::X, 'x'),
+    (Key::Y, 'y'),
+    (Key::Z, 'z'),
+];
+
 fn pressed_initial(ui: &Ui) -> Option<char> {
-    const LETTERS: [(Key, char); 26] = [
-        (Key::A, 'a'),
-        (Key::B, 'b'),
-        (Key::C, 'c'),
-        (Key::D, 'd'),
-        (Key::E, 'e'),
-        (Key::F, 'f'),
-        (Key::G, 'g'),
-        (Key::H, 'h'),
-        (Key::I, 'i'),
-        (Key::J, 'j'),
-        (Key::K, 'k'),
-        (Key::L, 'l'),
-        (Key::M, 'm'),
-        (Key::N, 'n'),
-        (Key::O, 'o'),
-        (Key::P, 'p'),
-        (Key::Q, 'q'),
-        (Key::R, 'r'),
-        (Key::S, 's'),
-        (Key::T, 't'),
-        (Key::U, 'u'),
-        (Key::V, 'v'),
-        (Key::W, 'w'),
-        (Key::X, 'x'),
-        (Key::Y, 'y'),
-        (Key::Z, 'z'),
-    ];
-    LETTERS
+    LETTER_KEYS
         .into_iter()
         .find_map(|(key, letter)| ui.is_key_pressed_no_repeat(key).then_some(letter))
 }
