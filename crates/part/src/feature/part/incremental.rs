@@ -53,6 +53,22 @@ struct LoopState<'a, 's, 'c, 'k> {
     backend: &'a mut PartKernelEvaluator<'k>,
 }
 
+impl<'a, 's, 'c, 'k> LoopState<'a, 's, 'c, 'k> {
+    fn new(
+        eval: &'a mut EvalState,
+        ctrl: &'a mut EvalCtrl<'s>,
+        working: &'a mut Cow<'c, DocumentSnapshot>,
+        backend: &'a mut PartKernelEvaluator<'k>,
+    ) -> Self {
+        Self {
+            eval,
+            ctrl,
+            working,
+            backend,
+        }
+    }
+}
+
 impl PartReplayCheckpoints<NamedSolid, EvaluationFailure> {
     /// Incrementally replay `candidate` reusing unchanged prefix checkpoints and independent features.
     /// Example: `previous.replay_incremental(&snapshot, &mut backend, options, || cancelled)?`.
@@ -145,11 +161,11 @@ impl PartReplayCheckpoints<NamedSolid, EvaluationFailure> {
         let mut ctrl = new_inc_controller(&seq, range, &eval, candidate, hooks.map_prog)?;
         let mut working = Cow::Borrowed(candidate);
         let seqs = loop_sequences(&prev, &seq, dirty.as_ref(), range.start);
-        let args = (&mut eval, &mut ctrl, &mut working, &mut *backend);
-        let count = self.run_loop_for_range(&seqs, args, &mut states, candidate, hooks)?;
-        finish_changed_range(
-            candidate, working, eval, ctrl, states, backend, hooks, count,
-        )
+        let mut loop_state = LoopState::new(&mut eval, &mut ctrl, &mut working, backend);
+        let count =
+            self.run_loop_for_range(&seqs, &mut loop_state, &mut states, candidate, hooks)?;
+        let out = ChangedRangeOutput::new(working, eval, ctrl, states, count);
+        finish_changed_range(candidate, out, backend, hooks)
     }
 
     #[allow(clippy::arc_with_non_send_sync)]
@@ -167,19 +183,13 @@ impl PartReplayCheckpoints<NamedSolid, EvaluationFailure> {
     fn run_loop_for_range<E, C: FnMut() -> bool, R: RebindFn<E>>(
         &self,
         seqs: &LoopSequences<'_>,
-        (eval, ctrl, working, backend): LoopMut<'_, '_, '_, '_>,
+        state: &mut LoopState<'_, '_, '_, '_>,
         states: &mut Vec<Arc<EvalState>>,
         candidate: &DocumentSnapshot,
         hooks: &mut IncrementalHooks<E, C, R>,
     ) -> Result<usize, E> {
         let snap_arc = Arc::new(candidate.clone());
-        let mut st = LoopState {
-            eval,
-            ctrl,
-            working,
-            backend,
-        };
-        self.run_incremental_loop(seqs, &mut st, states, &snap_arc, hooks)
+        self.run_incremental_loop(seqs, state, states, &snap_arc, hooks)
     }
 
     #[allow(clippy::arc_with_non_send_sync)]
@@ -237,13 +247,6 @@ impl PartReplayCheckpoints<NamedSolid, EvaluationFailure> {
     }
 }
 
-type LoopMut<'a, 's, 'c, 'k> = (
-    &'a mut EvalState,
-    &'a mut EvalCtrl<'s>,
-    &'a mut Cow<'c, DocumentSnapshot>,
-    &'a mut PartKernelEvaluator<'k>,
-);
-
 fn solve_dirty_sketch<E, C: FnMut() -> bool, R>(
     id: FeatureId,
     state: &mut LoopState<'_, '_, '_, '_>,
@@ -295,23 +298,49 @@ fn prepare_incremental_sequences<E>(
     Ok((prev, seq, dirty))
 }
 
-#[allow(clippy::too_many_arguments)]
+struct ChangedRangeOutput<'a, 'b> {
+    working: Cow<'a, DocumentSnapshot>,
+    eval: EvalState,
+    ctrl: EvalCtrl<'b>,
+    states: Vec<Arc<EvalState>>,
+    evaluated_features: usize,
+}
+
+impl<'a, 'b> ChangedRangeOutput<'a, 'b> {
+    fn new(
+        working: Cow<'a, DocumentSnapshot>,
+        eval: EvalState,
+        ctrl: EvalCtrl<'b>,
+        states: Vec<Arc<EvalState>>,
+        evaluated_features: usize,
+    ) -> Self {
+        Self {
+            working,
+            eval,
+            ctrl,
+            states,
+            evaluated_features,
+        }
+    }
+}
+
 fn finish_changed_range<E, C: FnMut() -> bool, R>(
     candidate: &DocumentSnapshot,
-    working: Cow<'_, DocumentSnapshot>,
-    mut eval: EvalState,
-    ctrl: EvalCtrl<'_>,
-    states: Vec<Arc<EvalState>>,
+    mut out: ChangedRangeOutput<'_, '_>,
     backend: &PartKernelEvaluator<'_>,
     hooks: &mut IncrementalHooks<E, C, R>,
-    count: usize,
 ) -> Result<IncReplay, E> {
-    eval.refresh_sketch_references(&working, backend);
-    eval.health = ctrl
+    out.eval.refresh_sketch_references(&out.working, backend);
+    out.eval.health = out
+        .ctrl
         .finish()
         .map_err(|e| (hooks.map_prog)(PartFeatureProgramError::Reads(e)))?;
-    let tail = (hooks.options, &mut hooks.cancelled, count);
-    finalize_incremental(candidate, working, eval, states, tail).map_err(hooks.map_prog)
+    let opts = FinalizeOptions {
+        solve_limits: hooks.options,
+        cancelled: &mut hooks.cancelled,
+        evaluated_features: out.evaluated_features,
+    };
+    finalize_incremental(candidate, out.working, out.eval, out.states, opts).map_err(hooks.map_prog)
 }
 
 fn new_inc_controller<'a, E>(
@@ -384,26 +413,40 @@ where
         .result()
         .try_map_bodies(|_, body| (hooks.rebind)(body))?;
     eval.refresh_sketch_references(candidate, backend);
-    let tail = (hooks.options, &mut hooks.cancelled, 0);
-    finalize_incremental(candidate, Cow::Borrowed(candidate), eval, states, tail)
+    let opts = FinalizeOptions::new(hooks.options, &mut hooks.cancelled, 0);
+    finalize_incremental(candidate, Cow::Borrowed(candidate), eval, states, opts)
         .map_err(hooks.map_prog)
 }
 
-type FinalizeTail<'a, F> = (
-    Option<crate::eval_source::SketchSolveLimits>,
-    &'a mut F,
-    usize,
-);
+struct FinalizeOptions<'a, F> {
+    solve_limits: Option<crate::eval_source::SketchSolveLimits>,
+    cancelled: &'a mut F,
+    evaluated_features: usize,
+}
+
+impl<'a, F> FinalizeOptions<'a, F> {
+    fn new(
+        solve_limits: Option<crate::eval_source::SketchSolveLimits>,
+        cancelled: &'a mut F,
+        evaluated_features: usize,
+    ) -> Self {
+        Self {
+            solve_limits,
+            cancelled,
+            evaluated_features,
+        }
+    }
+}
 
 fn finalize_incremental<Body: Clone, Failure: Clone, F: FnMut() -> bool>(
     candidate: &DocumentSnapshot,
     mut working: Cow<'_, DocumentSnapshot>,
     mut eval: PartFeatureEvaluation<Body, Failure>,
     mut states: Vec<Arc<PartFeatureEvaluation<Body, Failure>>>,
-    (options, cancelled, evaluated_features): FinalizeTail<'_, F>,
+    opts: FinalizeOptions<'_, F>,
 ) -> Result<IncrementalPartReplay<Body, Failure>, PartFeatureProgramError> {
-    if let Some(opts) = options {
-        solve_pending_incremental_sketches(&mut working, &eval, opts, cancelled)?;
+    if let Some(limits) = opts.solve_limits {
+        solve_pending_incremental_sketches(&mut working, &eval, limits, opts.cancelled)?;
     }
     bind_incremental_sources(candidate, &working, &mut eval);
     if let Some(last) = states.last_mut() {
@@ -412,7 +455,7 @@ fn finalize_incremental<Body: Clone, Failure: Clone, F: FnMut() -> bool>(
     Ok(IncrementalPartReplay {
         checkpoints: PartReplayCheckpoints { states },
         sketches: working.into_owned().sketches,
-        evaluated_features,
+        evaluated_features: opts.evaluated_features,
     })
 }
 

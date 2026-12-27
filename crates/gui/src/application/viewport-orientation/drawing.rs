@@ -50,29 +50,51 @@ pub(super) fn draw_control(
 ) {
     let bg = ui.style_color(StyleColor::WindowBg);
     let paint = cube_paint(bg);
-    draw_cube_geometry(ui, axes, layout, origin, faces, hit, &paint, opacity);
+    let params = CubeDrawParams::new(axes, layout, origin, faces, hit);
+    draw_cube_geometry(ui, &params, &paint, opacity);
     draw_cube_labels(ui, layout.half, faces, &paint, bg[0] > 0.5, opacity[0]);
 }
 
-#[allow(clippy::too_many_arguments)]
+struct CubeDrawParams<'a> {
+    axes: &'a GuiViewAxes,
+    layout: &'a GuiOrientationLayout,
+    origin: [f32; 2],
+    faces: &'a [ShownFace],
+    hit: Option<&'a hotspots::CubeHit>,
+}
+
+impl<'a> CubeDrawParams<'a> {
+    fn new(
+        axes: &'a GuiViewAxes,
+        layout: &'a GuiOrientationLayout,
+        origin: [f32; 2],
+        faces: &'a [ShownFace],
+        hit: Option<&'a hotspots::CubeHit>,
+    ) -> Self {
+        Self {
+            axes,
+            layout,
+            origin,
+            faces,
+            hit,
+        }
+    }
+}
+
 fn draw_cube_geometry(
     ui: &Ui,
-    axes: &GuiViewAxes,
-    layout: &GuiOrientationLayout,
-    origin: [f32; 2],
-    faces: &[ShownFace],
-    hit: Option<&hotspots::CubeHit>,
+    params: &CubeDrawParams<'_>,
     paint: &CubePaint,
     [alpha, chrome]: [f32; 2],
 ) {
     let list = ui.get_window_draw_list();
-    draw_contact_shadow(&list, faces, layout.half, alpha);
-    draw_cube_faces(&list, faces, paint, alpha);
-    if let Some(hit) = hit {
+    draw_contact_shadow(&list, params.faces, params.layout.half, alpha);
+    draw_cube_faces(&list, params.faces, paint, alpha);
+    if let Some(hit) = params.hit {
         draw_cube_hit(ui, &list, hit, chrome);
     }
     if chrome > 0. {
-        draw_cube_chrome(ui, &list, axes, layout, origin, chrome);
+        draw_cube_chrome(ui, &list, params.axes, params.layout, params.origin, chrome);
     }
 }
 
