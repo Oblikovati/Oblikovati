@@ -165,14 +165,12 @@ fn sync_square_edges_from_options(
     };
     let mut refreshed = [false; 4];
     for (idx, side) in ALL_SIDES.into_iter().enumerate() {
-        let target = square_edge_mut(c0, c1, d0, d1, side);
-        refreshed[idx] = sync_one_square_side(target, opts, side, ctx)?;
+        refreshed[idx] =
+            sync_one_square_side(square_edge_mut(c0, c1, d0, d1, side), opts, side, ctx)?;
     }
     if is_two_edge_replay(opts, refreshed, closers_synthetic) {
         regenerate_two_edge_closers(c0, c1, d0, d1);
-        return Ok(());
-    }
-    if is_three_edge_replay(opts, refreshed, c1) {
+    } else if is_three_edge_replay(opts, refreshed, c1) {
         regenerate_three_edge_apex(c1, d0, d1)?;
     }
     Ok(())

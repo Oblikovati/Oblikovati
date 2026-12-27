@@ -201,36 +201,25 @@ impl SurfacingOperation {
     }
 
     fn try_eval_trim_or_untrim_body(&self) -> Option<Result<BrepBodyModel, String>> {
-        if let Self::TrimSurface {
-            base_surface,
-            base_body,
-            tool,
-            keep,
-        } = self
-        {
-            return Some(eval_trim_body(
+        match self {
+            Self::TrimSurface {
+                base_surface,
+                base_body,
+                tool,
+                keep,
+            } => Some(eval_trim_body(
                 base_surface,
                 base_body.as_deref(),
                 tool,
                 *keep,
-            ));
+            )),
+            Self::UntrimSurface {
+                body,
+                face_index,
+                last_only,
+            } => Some(eval_untrim_body(body, *face_index, *last_only)),
+            _ => None,
         }
-        if let Self::UntrimSurface {
-            body,
-            face_index,
-            last_only,
-        } = self
-        {
-            let stages = if *last_only {
-                UntrimStages::Last
-            } else {
-                UntrimStages::All
-            };
-            return Some(
-                untrim_surface_stages(body, *face_index, stages).map_err(|e| e.to_string()),
-            );
-        }
-        None
     }
 
     fn try_eval_subd_body(&self) -> Option<Result<BrepBodyModel, String>> {
@@ -257,31 +246,50 @@ impl SurfacingOperation {
         &self,
         mesh_options: Option<MeshFeatureOptions>,
     ) -> Option<Result<BrepBodyModel, String>> {
-        if let Self::Curve3D { curve, .. } = self {
-            return Some(eval_curve_3d_body(curve));
-        }
-        let Self::MeshSurface {
-            kind,
-            mesh,
-            iterations,
-            factor,
-        } = self
-        else {
-            return None;
-        };
-        if *kind == SurfacingMeshKind::NurbsToMesh
-            && !is_legacy_gui_nurbs_to_mesh(mesh_options, *factor)
-        {
-            return Some(eval_faceted_mesh_body(
+        match self {
+            Self::Curve3D { curve, .. } => Some(eval_curve_3d_body(curve)),
+            Self::MeshSurface {
+                kind,
                 mesh,
-                mesh_options.is_some_and(|o| o.solid),
-            ));
+                iterations,
+                factor,
+            } => eval_mesh_surface_body(*kind, mesh, *iterations, *factor, mesh_options),
+            _ => None,
         }
-        if mesh_options.is_some() && is_in_place_mesh(*kind) {
-            return Some(eval_edited_mesh_body(*kind, mesh, *iterations, *factor));
-        }
-        None
     }
+}
+
+fn eval_untrim_body(
+    body: &BrepBodyModel,
+    face_index: usize,
+    last_only: bool,
+) -> Result<BrepBodyModel, String> {
+    let stages = if last_only {
+        UntrimStages::Last
+    } else {
+        UntrimStages::All
+    };
+    untrim_surface_stages(body, face_index, stages).map_err(|e| e.to_string())
+}
+
+fn eval_mesh_surface_body(
+    kind: SurfacingMeshKind,
+    mesh: &crate::surfacing::mesh::TriangleMesh,
+    iterations: u32,
+    factor: f64,
+    mesh_options: Option<MeshFeatureOptions>,
+) -> Option<Result<BrepBodyModel, String>> {
+    if kind == SurfacingMeshKind::NurbsToMesh && !is_legacy_gui_nurbs_to_mesh(mesh_options, factor)
+    {
+        return Some(eval_faceted_mesh_body(
+            mesh,
+            mesh_options.is_some_and(|o| o.solid),
+        ));
+    }
+    if mesh_options.is_some() && is_in_place_mesh(kind) {
+        return Some(eval_edited_mesh_body(kind, mesh, iterations, factor));
+    }
+    None
 }
 
 fn eval_secondary_patch_op(

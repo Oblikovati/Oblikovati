@@ -114,17 +114,16 @@ pub(super) fn refresh_subd_surface(
     let Some(r) = ctx.first_surf_ref() else {
         return Ok(());
     };
-    let cage = if let Some(CurveEditRecipe::FreeformGrid { faces: grid }) = ctx.curve_edit_recipe {
-        grid_cage(
-            &resolve_surface_body_ref_before(ctx.snapshot, r, ctx.self_id)?.0,
-            *grid,
-        )?
-    } else if let Some(cage) = find_upstream_subd_cage(ctx.snapshot, r, ctx.self_id)? {
-        cage
-    } else {
-        patch_to_quad_cage(&resolve_surface_body_ref_before(ctx.snapshot, r, ctx.self_id)?.0)?
-    };
-    (*vertices, *faces) = cage;
+    let resolve_patch =
+        || Ok::<_, String>(resolve_surface_body_ref_before(ctx.snapshot, r, ctx.self_id)?.0);
+    (*vertices, *faces) =
+        if let Some(CurveEditRecipe::FreeformGrid { faces: grid }) = ctx.curve_edit_recipe {
+            grid_cage(&resolve_patch()?, *grid)?
+        } else if let Some(cage) = find_upstream_subd_cage(ctx.snapshot, r, ctx.self_id)? {
+            cage
+        } else {
+            patch_to_quad_cage(&resolve_patch()?)?
+        };
     Ok(())
 }
 

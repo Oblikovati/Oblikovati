@@ -3,6 +3,7 @@
 //! (Milestone M49 Steps 2, 6B-1, 7B; #4251, #4252, #4253, #4254, #4257, #4261).
 
 pub mod analytic_promote;
+mod analytic_promote_sketch;
 mod curve_shapes;
 pub mod cv_sculpt;
 mod definition;

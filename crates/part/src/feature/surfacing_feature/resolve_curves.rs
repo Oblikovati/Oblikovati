@@ -39,20 +39,19 @@ pub(super) fn refresh_curve3d(
     curve: &mut NurbsCurve3D,
     ctx: &ResolveCtx<'_>,
 ) -> Result<(), String> {
+    use SurfacingCurveKind as K;
     match kind {
-        SurfacingCurveKind::SectionCurve => refresh_section_curve(curve, ctx),
-        SurfacingCurveKind::ReverseCurve => refresh_reversed_curve(curve, ctx),
-        SurfacingCurveKind::BlendCurve => refresh_blend_curve(curve, ctx),
-        SurfacingCurveKind::RebuildCurve => refresh_rebuilt_curve(curve, ctx),
-        SurfacingCurveKind::FairCurve => refresh_faired_curve(curve, ctx),
-        SurfacingCurveKind::PlanarizeCurve => refresh_planarized_curve(curve, ctx),
-        SurfacingCurveKind::CvCurve | SurfacingCurveKind::EditPointCurve => {
-            refresh_snapped_curve(curve, ctx)
-        }
-        SurfacingCurveKind::KeypointCurve => refresh_direct_curve(curve, ctx),
-        SurfacingCurveKind::OffsetCurve => refresh_offset_curve(curve, ctx),
-        SurfacingCurveKind::CurveFillet => refresh_curve_fillet(curve, ctx),
-        SurfacingCurveKind::ProjectedCurve => refresh_projected_curve(curve, ctx),
+        K::SectionCurve => refresh_section_curve(curve, ctx),
+        K::ReverseCurve => refresh_reversed_curve(curve, ctx),
+        K::BlendCurve => refresh_blend_curve(curve, ctx),
+        K::RebuildCurve => refresh_rebuilt_curve(curve, ctx),
+        K::FairCurve => refresh_faired_curve(curve, ctx),
+        K::PlanarizeCurve => refresh_planarized_curve(curve, ctx),
+        K::CvCurve | K::EditPointCurve => refresh_snapped_curve(curve, ctx),
+        K::KeypointCurve => refresh_direct_curve(curve, ctx),
+        K::OffsetCurve => refresh_offset_curve(curve, ctx),
+        K::CurveFillet => refresh_curve_fillet(curve, ctx),
+        K::ProjectedCurve => refresh_projected_curve(curve, ctx),
     }
 }
 
