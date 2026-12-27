@@ -36,10 +36,12 @@ pub fn set_planar(boundary: &NurbsCurve3D, planarity_tol: f64) -> Result<BrepBod
         .map_err(|e| format!("set_planar trim failed: {e}"))
 }
 
+type PlanarBoundaryFit = (Vec<[f64; 3]>, [f64; 3], [f64; 3]);
+
 fn validate_planar_boundary(
     boundary: &NurbsCurve3D,
     tol: f64,
-) -> Result<(Vec<[f64; 3]>, [f64; 3], [f64; 3]), String> {
+) -> Result<PlanarBoundaryFit, String> {
     if !tol.is_finite() || tol <= 0.0 {
         return Err(format!(
             "set_planar planarity_tol ({tol}) must be finite and > 0"

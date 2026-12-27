@@ -135,7 +135,9 @@ fn fit_contact_cos(
     Ok(cos)
 }
 
-fn fit_uv_bspline(uvs: &[[f64; 2]]) -> Result<(usize, Vec<f64>, Vec<[f64; 2]>), String> {
+type FittedUvBspline = (usize, Vec<f64>, Vec<[f64; 2]>);
+
+fn fit_uv_bspline(uvs: &[[f64; 2]]) -> Result<FittedUvBspline, String> {
     let n = uvs.len();
     let degree = (n - 1).min(3);
     let params: Vec<f64> = (0..n).map(|i| i as f64 / (n - 1) as f64).collect();

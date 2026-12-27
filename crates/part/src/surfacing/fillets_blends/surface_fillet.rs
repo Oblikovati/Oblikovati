@@ -369,9 +369,9 @@ fn build_low_order_section(
     NurbsCurve3D::from_explicit(2, vec![st.pa, q1, st.pb], w, clamped_bezier_knots(2))
 }
 
-fn station_section_frame(
-    st: &FilletStation,
-) -> Result<([f64; 3], f64, [f64; 3], [f64; 3]), String> {
+type StationSectionFrame = ([f64; 3], f64, [f64; 3], [f64; 3]);
+
+fn station_section_frame(st: &FilletStation) -> Result<StationSectionFrame, String> {
     let ra = vec3::normalize(vec3::sub(st.pa, st.center), GEOM_EPS).ok_or("degenerate radius A")?;
     let rb = vec3::normalize(vec3::sub(st.pb, st.center), GEOM_EPS).ok_or("degenerate radius B")?;
     let cos_half = (0.5 * vec3::dot(ra, rb).clamp(-1.0, 1.0).acos()).cos();

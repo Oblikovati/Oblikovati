@@ -64,8 +64,8 @@ fn ball_jacobian(prob: &BallProblem<'_>, x: [f64; 3]) -> Result<[[f64; 3]; 3], S
     let mut jac = [[0.0; 3]; 3];
     for col in 0..3 {
         let deriv = ball_jacobian_col(prob, x, col)?;
-        for row in 0..3 {
-            jac[row][col] = deriv[row];
+        for (row, jac_row) in jac.iter_mut().enumerate() {
+            jac_row[col] = deriv[row];
         }
     }
     Ok(jac)

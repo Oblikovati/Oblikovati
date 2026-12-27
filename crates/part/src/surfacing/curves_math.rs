@@ -162,8 +162,8 @@ fn compute_basis_deriv_col(
 ) {
     let (mut s1, mut s2) = (0usize, 1usize);
     a[0][0] = 1.0;
-    for k in 1..=order {
-        ders[k][r] = eval_basis_deriv_step(ndu, (degree, r, k), a, (s1, s2));
+    for (k, row) in ders.iter_mut().enumerate().take(order + 1).skip(1) {
+        row[r] = eval_basis_deriv_step(ndu, (degree, r, k), a, (s1, s2));
         std::mem::swap(&mut s1, &mut s2);
     }
 }

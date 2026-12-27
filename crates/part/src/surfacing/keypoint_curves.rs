@@ -35,11 +35,13 @@ pub fn keypoint_arc_three_point(
     build_rational_arc(center, u_hat, v_hat, radius, sweep)
 }
 
+type CircumcenterFrame = ([f64; 3], [f64; 3], [f64; 3], f64);
+
 fn circumcenter_frame(
     p0: [f64; 3],
     mid: [f64; 3],
     p1: [f64; 3],
-) -> Result<([f64; 3], [f64; 3], [f64; 3], f64), String> {
+) -> Result<CircumcenterFrame, String> {
     let (a, b) = (vec3::sub(mid, p0), vec3::sub(p1, p0));
     let n = vec3::cross(a, b);
     let n_sq = vec3::norm_sq(n);

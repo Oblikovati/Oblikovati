@@ -165,7 +165,7 @@ fn parse_obj_line(
     verts: &mut Vec<[f64; 3]>,
     tris: &mut Vec<[usize; 3]>,
 ) -> Result<(), MeshError> {
-    let mut parts = raw.trim().split_whitespace();
+    let mut parts = raw.split_whitespace();
     match parts.next() {
         Some("v") => verts.push(parse_obj_vertex(parts, line_no)?),
         Some("f") => {

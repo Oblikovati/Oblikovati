@@ -57,10 +57,9 @@ impl<'a> PatchPoints<'a> {
     }
 }
 
-fn build_quad_adjacency(
-    quads: &[[usize; 4]],
-    v_count: usize,
-) -> (BTreeMap<(usize, usize), Vec<usize>>, Vec<Vec<usize>>) {
+type QuadAdjacency = (BTreeMap<(usize, usize), Vec<usize>>, Vec<Vec<usize>>);
+
+fn build_quad_adjacency(quads: &[[usize; 4]], v_count: usize) -> QuadAdjacency {
     let mut edge_faces = BTreeMap::<_, Vec<usize>>::new();
     let mut vertex_faces = vec![Vec::new(); v_count];
     for (face, q) in quads.iter().enumerate() {
