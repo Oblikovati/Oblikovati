@@ -17,6 +17,8 @@ use oblikovati_api::{
 };
 use std::time::Duration;
 
+pub(crate) use crate::steps::live_checks::assert_camera_valid;
+
 /// The application takes about one typed character in a frame, and a software display shows ten
 /// frames in one second: a long name needs more than three seconds.
 const WIDGET_WAIT_TIMEOUT: Duration = Duration::from_secs(10);
@@ -393,25 +395,6 @@ pub(crate) fn sorted_occurrence_placements(world: &BddWorld) -> Vec<(u64, [f64; 
         .collect();
     placements.sort_by_key(|(id, _)| *id);
     placements
-}
-
-/// Verify the active viewport camera has finite coordinates and a non-zero view vector.
-pub(crate) fn assert_camera_valid(world: &BddWorld) -> oblikovati_api::wire::CameraView {
-    let camera = world
-        .client()
-        .expect("wire client")
-        .view()
-        .camera()
-        .expect("view.getCamera");
-    let dx = camera.eye.x - camera.target.x;
-    let dy = camera.eye.y - camera.target.y;
-    let dz = camera.eye.z - camera.target.z;
-    let dist_sq = dx * dx + dy * dy + dz * dz;
-    assert!(
-        dist_sq.is_finite() && dist_sq > 1e-12,
-        "expected valid non-degenerate camera, got {camera:?}"
-    );
-    camera
 }
 
 /// Record baseline occurrence placements and camera pose before a non-mutating UI action.
