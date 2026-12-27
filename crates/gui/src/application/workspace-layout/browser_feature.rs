@@ -1,27 +1,20 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! A feature's browser row: its label, its menu, and the outline of its solid over the view.
-use super::browser_view::{BrowserBranch, BrowserView, muted_menu_item};
-use crate::accessible_controls::AccessibleControls;
-use crate::application::model_browser::{browser_root::find_in_window, relationships::RelatedRow};
-use crate::declarative::addin_menu;
+use super::browser_view::{BrowserBranch, BrowserView};
 use crate::{
-    GuiBrowserChoice, GuiBrowserFeature, GuiCommandState, GuiFrameRequest, GuiModelBrowser,
-    GuiShellAction,
+    GuiBrowserChoice, GuiBrowserFeature, GuiCommandState, GuiModelBrowser, GuiShellAction,
 };
 use imgui::{Condition, MouseButton, TreeNodeFlags, Ui};
 #[path = "browser_feature_edit.rs"]
 pub(crate) mod edit;
-#[path = "face_toolbar_placement.rs"]
-mod face_toolbar_placement;
+#[path = "browser_feature_menus.rs"]
+mod menus;
 #[path = "browser_feature_states.rs"]
 mod states;
-const FEATURE_MENU: &str = "##feature-menu";
-const BODIES_MENU: &str = "##bodies-menu";
-const BODY_MENU: &str = "##body-menu";
-const SELECTION_TOOLBAR: &str = "##selection-toolbar";
-/// The window has no title bar, thus a screen reader needs its name (#4404).
-const SELECTION_TOOLBAR_NAME: &str = "Selection toolbar";
-const TOOLBAR_RISE: f32 = 40.;
+pub(crate) use menus::{bodies_menu, selection_toolbar};
+pub(super) const FEATURE_MENU: &str = "##feature-menu";
+pub(super) const BODIES_MENU: &str = "##bodies-menu";
+pub(super) const BODY_MENU: &str = "##body-menu";
 #[cfg(test)]
 fn feature_label(feature: &GuiBrowserFeature, extended_names: bool) -> String {
     let base = match (extended_names, feature.extended.as_deref()) {
@@ -34,6 +27,11 @@ fn feature_label(feature: &GuiBrowserFeature, extended_names: bool) -> String {
         base
     }
 }
+pub(super) struct FeatureCtx<'ui, 'a> {
+    pub(super) ui: &'ui Ui,
+    pub(super) state: &'a GuiCommandState,
+    pub(super) browser: &'a GuiModelBrowser,
+}
 /// Draw one feature row; a press on it, with either button, chooses the feature.
 /// The token holds the branch open for its children; example: the sketch it consumed.
 pub(crate) fn feature_row<'ui>(
@@ -45,160 +43,232 @@ pub(crate) fn feature_row<'ui>(
     view: &mut BrowserView,
     actions: &mut Vec<GuiShellAction>,
 ) -> Option<imgui::TreeNodeToken<'ui>> {
-    // The States control shares the full-width row; it must receive its own click (#4128).
-    let mut flags = TreeNodeFlags::OPEN_ON_ARROW
-        | TreeNodeFlags::SPAN_AVAIL_WIDTH
-        | TreeNodeFlags::ALLOW_ITEM_OVERLAP;
-    let is_selected = edit::is_feature_selected(browser, feature.id);
-    if is_selected {
-        flags |= TreeNodeFlags::SELECTED;
+    let ctx = FeatureCtx { ui, state, browser };
+    ctx.draw_feature_row(feature, expansion, view, actions)
+}
+impl<'ui> FeatureCtx<'ui, '_> {
+    fn draw_feature_row(
+        &self,
+        feature: &GuiBrowserFeature,
+        expansion: Option<bool>,
+        view: &mut BrowserView,
+        actions: &mut Vec<GuiShellAction>,
+    ) -> Option<imgui::TreeNodeToken<'ui>> {
+        let glyph = crate::browser::browser_art::feature_glyph(feature.kind);
+        let inset = if glyph.is_some() { "      " } else { "" };
+        let token = self.push_feature_node(feature, (inset, expansion), view);
+        draw_feature_decorations(self.ui, feature, glyph, inset, view);
+        self.handle_feature_row(feature, view, actions);
+        token
     }
-    let glyph = crate::browser::browser_art::feature_glyph(feature.kind);
-    let icon_inset = if glyph.is_some() { "      " } else { "" };
-    let display_name = match (view.show_extended_names, feature.extended.as_deref()) {
+    fn handle_feature_row(
+        &self,
+        feature: &GuiBrowserFeature,
+        view: &mut BrowserView,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
+        let hovered = self.ui.is_item_hovered();
+        view.note_feature_hover(hovered, feature);
+        let left = self.ui.item_rect_min()[0];
+        let ind = states::model_state_indicator(self.ui, self.browser, feature);
+        self.choose_on_press(feature, view, actions, (hovered && !ind, left));
+        menus::feature_menu(self, feature, view, actions);
+    }
+    fn push_feature_node(
+        &self,
+        feature: &GuiBrowserFeature,
+        (inset, exp): (&str, Option<bool>),
+        view: &mut BrowserView,
+    ) -> Option<imgui::TreeNodeToken<'ui>> {
+        let sel = edit::is_feature_selected(self.browser, feature.id);
+        let name = feature_display_name(feature, view.show_extended_names);
+        let opened = view.take_opened_branch(BrowserBranch::Feature(feature.id));
+        let hidden = self.browser.hidden_datums.contains(&feature.id);
+        let muted = (feature.suppressed || hidden).then(|| push_disabled_text(self.ui));
+        let label = format!("{inset}{name}");
+        let token = build_feature_node(self.ui, &label, feature, sel, (opened, exp));
+        record_tree_row(self.ui, &name, !feature.suppressed, sel);
+        drop(muted);
+        token
+    }
+    /// The arrow only folds the branch; the rest of the row chooses the feature.
+    fn choose_on_press(
+        &self,
+        feature: &GuiBrowserFeature,
+        view: &mut BrowserView,
+        actions: &mut Vec<GuiShellAction>,
+        (hovered, row_left): (bool, f32),
+    ) {
+        let asks_menu = hovered && self.ui.is_mouse_clicked(MouseButton::Right);
+        if asks_menu {
+            self.ui.open_popup(FEATURE_MENU);
+            // Dimensions a row asked for go away the next time its menu is asked for.
+            push_choice(
+                self.state,
+                GuiBrowserChoice::ShowFeatureDimensions(None),
+                actions,
+            );
+        }
+        let clicked = hovered
+            && self.ui.io().mouse_pos[0] > row_left + self.ui.frame_height()
+            && self.ui.is_mouse_clicked(MouseButton::Left);
+        self.apply_feature_press(feature, view, (clicked, asks_menu), actions);
+    }
+    fn apply_feature_press(
+        &self,
+        feature: &GuiBrowserFeature,
+        view: &mut BrowserView,
+        (clicked, asks_menu): (bool, bool),
+        actions: &mut Vec<GuiShellAction>,
+    ) {
+        if clicked || asks_menu {
+            view.selected_origin_row = None;
+            view.origin_folder_chosen = false;
+            let doc = self.state.document.unwrap_or(0);
+            actions.push(edit::feature_click_action(
+                self.ui, doc, feature.id, asks_menu,
+            ));
+        }
+        let dbl = clicked && self.ui.is_mouse_double_clicked(MouseButton::Left);
+        if dbl && GuiShellAction::OpenFeatureEdit(feature.id).enabled(self.state) {
+            actions.push(GuiShellAction::OpenFeatureEdit(feature.id));
+        }
+    }
+    fn push_body_node(
+        &self,
+        body: &crate::GuiBrowserBody,
+        expansion: Option<bool>,
+        view: &BrowserView,
+    ) -> Option<imgui::TreeNodeToken<'ui>> {
+        let sel = self.state.selected_body_keys.contains(&body.key);
+        let muted = (!body.visible).then(|| push_disabled_text(self.ui));
+        let token = build_body_node(self.ui, &body.name, sel, expansion);
+        record_tree_row(self.ui, &body.name, true, sel);
+        drop(muted);
+        let label = crate::browser::browser_art::tree_label_anchor(self.ui);
+        crate::browser::browser_art::prefix(self.ui, view, crate::icons::IconGlyph::NewPart, label);
+        token
+    }
+    fn handle_body_click(
+        &self,
+        body: &crate::GuiBrowserBody,
+        view: &mut BrowserView,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
+        let hovered = self.ui.is_item_hovered();
+        let asks_menu = hovered && self.ui.is_mouse_clicked(MouseButton::Right);
+        if asks_menu {
+            self.ui.open_popup(BODY_MENU);
+        }
+        if asks_menu || (hovered && self.ui.is_mouse_clicked(MouseButton::Left)) {
+            view.selected_origin_row = None;
+            let toggle = !asks_menu && (self.ui.io().key_ctrl || self.ui.io().key_shift);
+            push_choice(self.state, body_choice(body, toggle), actions);
+        }
+    }
+}
+fn body_choice(body: &crate::GuiBrowserBody, toggle: bool) -> GuiBrowserChoice {
+    GuiBrowserChoice::Body {
+        key: body.key.clone(),
+        feature: body.feature,
+        toggle,
+    }
+}
+fn record_tree_row(ui: &Ui, name: &str, enabled: bool, selected: bool) {
+    let role = crate::GuiAccessibleRole::TreeItem;
+    crate::accessibility::record_last_item_checked(ui, role, name, enabled, Some(selected));
+}
+pub(super) fn push_choice(
+    state: &GuiCommandState,
+    choice: GuiBrowserChoice,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    actions.push(GuiShellAction::BrowserChoice {
+        document: state.document.unwrap_or(0),
+        choice,
+    });
+}
+fn feature_display_name(feature: &GuiBrowserFeature, show_extended: bool) -> String {
+    match (show_extended, feature.extended.as_deref()) {
         (true, Some(ext)) => format!("{} ({ext})", feature.name),
         _ => feature.name.clone(),
-    };
+    }
+}
+fn build_feature_node<'ui>(
+    ui: &'ui Ui,
+    label: &str,
+    feature: &GuiBrowserFeature,
+    selected: bool,
+    (opened, expansion): (bool, Option<bool>),
+) -> Option<imgui::TreeNodeToken<'ui>> {
+    // The States control shares the full-width row; it must receive its own click (#4128).
+    let flags = feature_node_flags(selected);
     let node = ui
         .tree_node_config("feature-row")
-        .label::<String, String>(format!("{icon_inset}{display_name}"))
+        .label::<&str, &str>(label)
         .flags(flags)
         .default_open(feature.kind != "User Coordinate System");
-    let opened = view.take_opened_branch(BrowserBranch::Feature(feature.id));
-    let node = match (opened, expansion) {
-        (true, _) => node.opened(true, Condition::Always),
-        (false, Some(open)) => node.opened(open, Condition::Always),
-        (false, None) => node,
-    };
-    let hidden = browser.hidden_datums.contains(&feature.id);
-    let muted = (feature.suppressed || hidden).then(|| {
-        ui.push_style_color(
-            imgui::StyleColor::Text,
-            ui.style_color(imgui::StyleColor::TextDisabled),
-        )
-    });
-    let token = node.push();
-    crate::accessibility::record_last_item_checked(
-        ui,
-        crate::GuiAccessibleRole::TreeItem,
-        &display_name,
-        !feature.suppressed,
-        Some(is_selected),
-    );
-    drop(muted);
+    push_expanded_node(node, if opened { Some(true) } else { expansion })
+}
+fn feature_node_flags(selected: bool) -> TreeNodeFlags {
+    let base = TreeNodeFlags::OPEN_ON_ARROW
+        | TreeNodeFlags::SPAN_AVAIL_WIDTH
+        | TreeNodeFlags::ALLOW_ITEM_OVERLAP;
+    if selected {
+        base | TreeNodeFlags::SELECTED
+    } else {
+        base
+    }
+}
+fn build_body_node<'ui>(
+    ui: &'ui Ui,
+    name: &str,
+    selected: bool,
+    expansion: Option<bool>,
+) -> Option<imgui::TreeNodeToken<'ui>> {
+    let flags = TreeNodeFlags::OPEN_ON_ARROW
+        | TreeNodeFlags::SPAN_AVAIL_WIDTH
+        | if selected {
+            TreeNodeFlags::SELECTED
+        } else {
+            TreeNodeFlags::empty()
+        };
+    let node = ui
+        .tree_node_config(name)
+        .label::<String, String>(format!("      {name}"))
+        .flags(flags);
+    push_expanded_node(node, expansion)
+}
+fn push_expanded_node<'ui, T: AsRef<str>, L: AsRef<str>>(
+    node: imgui::TreeNode<'ui, T, L>,
+    expansion: Option<bool>,
+) -> Option<imgui::TreeNodeToken<'ui>> {
+    match expansion {
+        Some(open) => node.opened(open, Condition::Always).push(),
+        None => node.push(),
+    }
+}
+fn push_disabled_text(ui: &Ui) -> imgui::ColorStackToken<'_> {
+    ui.push_style_color(
+        imgui::StyleColor::Text,
+        ui.style_color(imgui::StyleColor::TextDisabled),
+    )
+}
+fn draw_feature_decorations(
+    ui: &Ui,
+    feature: &GuiBrowserFeature,
+    glyph: Option<crate::icons::IconGlyph>,
+    inset: &str,
+    view: &BrowserView,
+) {
     let label = crate::browser::browser_art::tree_label_anchor(ui);
     if let Some(glyph) = glyph {
         crate::browser::browser_art::prefix(ui, view, glyph, label);
     }
     if feature.suppressed {
-        crate::browser::browser_art::strike_feature_name(
-            ui,
-            &feature.name,
-            label[0] + ui.calc_text_size(icon_inset)[0],
-        );
+        let start = label[0] + ui.calc_text_size(inset)[0];
+        crate::browser::browser_art::strike_feature_name(ui, &feature.name, start);
     }
-    let row_hovered = ui.is_item_hovered();
-    view.note_feature_hover(row_hovered, feature);
-    let row_left = ui.item_rect_min()[0];
-    let indicator_hovered = states::model_state_indicator(ui, browser, feature);
-    choose_on_press(
-        ui,
-        state,
-        feature,
-        view,
-        actions,
-        row_hovered && !indicator_hovered,
-        row_left,
-    );
-    feature_menu(ui, state, browser, feature, view, actions);
-    token
-}
-/// The arrow only folds the branch; the rest of the row chooses the feature.
-fn choose_on_press(
-    ui: &Ui,
-    state: &GuiCommandState,
-    feature: &GuiBrowserFeature,
-    view: &mut BrowserView,
-    actions: &mut Vec<GuiShellAction>,
-    hovered: bool,
-    row_left: f32,
-) {
-    let asks_menu = hovered && ui.is_mouse_clicked(MouseButton::Right);
-    if asks_menu {
-        ui.open_popup(FEATURE_MENU);
-    }
-    let past_arrow = ui.io().mouse_pos[0] > row_left + ui.frame_height();
-    let clicked = hovered && past_arrow && ui.is_mouse_clicked(MouseButton::Left);
-    // Dimensions a row asked for go away the next time its menu is asked for.
-    if asks_menu {
-        actions.push(GuiShellAction::BrowserChoice {
-            document: state.document.unwrap_or(0),
-            choice: GuiBrowserChoice::ShowFeatureDimensions(None),
-        });
-    }
-    if clicked || asks_menu {
-        view.selected_origin_row = None;
-        view.origin_folder_chosen = false;
-        let document = state.document.unwrap_or(0);
-        actions.push(edit::feature_click_action(
-            ui, document, feature.id, asks_menu,
-        ));
-    }
-    if clicked
-        && ui.is_mouse_double_clicked(MouseButton::Left)
-        && GuiShellAction::OpenFeatureEdit(feature.id).enabled(state)
-    {
-        actions.push(GuiShellAction::OpenFeatureEdit(feature.id));
-    }
-}
-fn feature_menu(
-    ui: &Ui,
-    state: &GuiCommandState,
-    browser: &GuiModelBrowser,
-    feature: &GuiBrowserFeature,
-    view: &mut BrowserView,
-    actions: &mut Vec<GuiShellAction>,
-) {
-    let Some(_menu) = ui.popup_menu(FEATURE_MENU) else {
-        return;
-    };
-    edit_sketch_row(ui, state, browser, feature, actions);
-    let edit = GuiShellAction::OpenFeatureEdit(feature.id);
-    if ui
-        .menu_row_config("Edit Feature")
-        .enabled(edit.enabled(state))
-        .build()
-    {
-        actions.push(edit);
-    }
-    if ui.menu_row("Show Dimensions") {
-        actions.push(GuiShellAction::BrowserChoice {
-            document: state.document.unwrap_or(0),
-            choice: GuiBrowserChoice::ShowFeatureDimensions(Some(feature.id)),
-        });
-    }
-    ui.separator();
-    muted_menu_item(ui, "Copy");
-    edit::feature_delete_menu_item(ui, state, feature, actions);
-    muted_menu_item(ui, "Measure");
-    if ui.menu_row("Properties") {
-        view.feature_properties.request(feature);
-    }
-    edit::datum_visibility_menu_item(ui, state, browser, feature, actions);
-    ui.separator();
-    if ui.menu_row("Expand All Children") {
-        view.open_branch(BrowserBranch::Feature(feature.id));
-    }
-    // A feature's direct rows stay; only what sits below them folds, and nothing does yet.
-    ui.menu_row("Collapse All Children");
-    ui.separator();
-    if ui.menu_row("Relationships") {
-        view.relationships.request(RelatedRow::Feature(feature.id));
-    }
-    if ui.menu_row("Find in Window") {
-        find_in_window(view, ui, actions);
-    }
-    addin_menu::draw_feature_rows(ui, state, feature.kind, actions);
 }
 /// One solid's row; a press on it chooses the feature that made it, which outlines the solid.
 pub(crate) fn body_row<'ui>(
@@ -210,237 +280,22 @@ pub(crate) fn body_row<'ui>(
     view: &mut BrowserView,
     actions: &mut Vec<GuiShellAction>,
 ) -> Option<imgui::TreeNodeToken<'ui>> {
-    let mut flags = TreeNodeFlags::OPEN_ON_ARROW | TreeNodeFlags::SPAN_AVAIL_WIDTH;
-    let is_selected = state.selected_body_keys.contains(&body.key);
-    if is_selected {
-        flags |= TreeNodeFlags::SELECTED;
-    }
-    let node = ui
-        .tree_node_config(&body.name)
-        .label::<String, String>(format!("      {}", body.name))
-        .flags(flags);
-    let node = match expansion {
-        Some(open) => node.opened(open, Condition::Always),
-        None => node,
-    };
-    let muted = (!body.visible).then(|| {
-        ui.push_style_color(
-            imgui::StyleColor::Text,
-            ui.style_color(imgui::StyleColor::TextDisabled),
-        )
-    });
-    let token = node.push();
-    let role = crate::GuiAccessibleRole::TreeItem;
-    crate::accessibility::record_last_item_checked(ui, role, &body.name, true, Some(is_selected));
-    drop(muted);
-    let label = crate::browser::browser_art::tree_label_anchor(ui);
-    crate::browser::browser_art::prefix(ui, view, crate::icons::IconGlyph::NewPart, label);
-    let hovered = ui.is_item_hovered();
-    let asks_menu = hovered && ui.is_mouse_clicked(MouseButton::Right);
-    if asks_menu {
-        ui.open_popup(BODY_MENU);
-    }
-    let document = state.document.unwrap_or(0);
-    if asks_menu || (hovered && ui.is_mouse_clicked(MouseButton::Left)) {
-        view.selected_origin_row = None;
-        actions.push(GuiShellAction::BrowserChoice {
-            document,
-            choice: GuiBrowserChoice::Body {
-                key: body.key.clone(),
-                feature: body.feature,
-                toggle: !asks_menu && (ui.io().key_ctrl || ui.io().key_shift),
-            },
-        });
-    }
-    if let Some(_menu) = ui.popup_menu(BODY_MENU) {
-        if browser.has_solid(body.feature) && ui.menu_row("Properties") {
-            view.body_properties.request(body.feature);
-        }
-        if ui
-            .menu_row_config("Visibility")
-            .selected(body.visible)
-            .build()
-        {
-            actions.push(body_visibility(document, body, !body.visible));
-        }
-        addin_menu::draw_addin_rows(ui, state, "body", actions);
-    }
+    let ctx = FeatureCtx { ui, state, browser };
+    let token = ctx.push_body_node(body, expansion, view);
+    ctx.handle_body_click(body, view, actions);
+    menus::body_menu(&ctx, body, view, actions);
     token
 }
-fn body_visibility(document: u64, body: &crate::GuiBrowserBody, visible: bool) -> GuiShellAction {
-    GuiShellAction::BrowserChoice {
-        document,
-        choice: GuiBrowserChoice::BodyVisible {
-            key: body.key.clone(),
-            visible,
-        },
-    }
-}
-/// A right-click on the Solid Bodies row.
-pub(crate) fn bodies_menu(
-    ui: &Ui,
-    state: &GuiCommandState,
-    browser: &GuiModelBrowser,
-    view: &mut BrowserView,
-    actions: &mut Vec<GuiShellAction>,
-) {
-    if ui.is_item_hovered() && ui.is_mouse_clicked(MouseButton::Right) {
-        ui.open_popup(BODIES_MENU);
-    }
-    let Some(_menu) = ui.popup_menu(BODIES_MENU) else {
-        return;
+pub(super) fn body_visibility(
+    document: u64,
+    body: &crate::GuiBrowserBody,
+    visible: bool,
+) -> GuiShellAction {
+    let choice = GuiBrowserChoice::BodyVisible {
+        key: body.key.clone(),
+        visible,
     };
-    let all_visible = browser.bodies.iter().all(|body| body.visible);
-    if ui
-        .menu_row_config("Visibility")
-        .selected(all_visible)
-        .build()
-    {
-        let document = state.document.unwrap_or(0);
-        for body in &browser.bodies {
-            actions.push(body_visibility(document, body, !all_visible));
-        }
-    }
-    ui.separator();
-    if ui.menu_row("Expand All Children") {
-        view.set_bodies_expansion(true);
-    }
-    if ui.menu_row("Collapse All Children") {
-        view.set_bodies_expansion(false);
-    }
-}
-/// Edit Sketch opens the sketch the feature consumed, when there is one to open.
-fn edit_sketch_row(
-    ui: &Ui,
-    state: &GuiCommandState,
-    browser: &GuiModelBrowser,
-    feature: &GuiBrowserFeature,
-    actions: &mut Vec<GuiShellAction>,
-) {
-    let source = browser
-        .sketches
-        .iter()
-        .find(|row| row.consumed_by == Some(feature.id));
-    let chosen = ui
-        .menu_row_config("Edit Sketch")
-        .enabled(source.is_some())
-        .build();
-    if let (true, Some(source)) = (chosen, source) {
-        actions.push(GuiShellAction::EditSketch {
-            document: state.document.unwrap_or(0),
-            sketch: source.id,
-        });
-    }
-}
-/// A small bar over the chosen feature's solid, with what is most often done to it next.
-pub(crate) fn selection_toolbar(
-    ui: &Ui,
-    request: &GuiFrameRequest,
-    actions: &mut Vec<GuiShellAction>,
-) {
-    let commands = &request.commands;
-    if commands.selected_edge_count > 0 {
-        edge_selection_toolbar(ui, request, actions);
-        return;
-    }
-    if commands.model_face_chosen {
-        face_selection_toolbar(ui, request, actions);
-        return;
-    }
-    let browser = commands.browser.as_ref();
-    let chosen = browser.and_then(|browser| {
-        let feature = browser.selected_feature?;
-        browser.features.iter().find(|row| row.id == feature)
-    });
-    let (Some(browser), Some(feature)) = (browser, chosen) else {
-        return;
-    };
-    let Some(corner) = outline_corner(request) else {
-        return;
-    };
-    selection_toolbar_window(ui, corner, || {
-        edit_sketch_row_button(ui, commands, browser, feature, actions);
-        ui.same_line();
-        let edit = GuiShellAction::OpenFeatureEdit(feature.id);
-        let _muted = ui.begin_disabled(!edit.enabled(commands));
-        if crate::widget_abi::button(ui, "Edit Feature", [0.; 2]) && edit.enabled(commands) {
-            actions.push(edit);
-        }
-    });
-}
-fn edge_selection_toolbar(ui: &Ui, request: &GuiFrameRequest, actions: &mut Vec<GuiShellAction>) {
-    let Some(corner) = outline_corner(request) else {
-        return;
-    };
-    selection_toolbar_window(ui, corner, || {
-        let action = GuiShellAction::OpenFillet;
-        let disabled = ui.begin_disabled(!action.dispatchable(&request.commands));
-        if crate::widget_abi::button(ui, "Fillet", [0.; 2]) {
-            actions.push(action);
-        }
-        drop(disabled);
-    });
-}
-fn face_selection_toolbar(ui: &Ui, request: &GuiFrameRequest, actions: &mut Vec<GuiShellAction>) {
-    let placement = face_toolbar_placement::near_pick(ui, request)
-        .or_else(|| outline_corner(request).map(|[x, y]| ([x, y - TOOLBAR_RISE], [0.; 2])));
-    let Some((position, pivot)) = placement else {
-        return;
-    };
-    selection_toolbar_at(ui, position, pivot, || {
-        if crate::widget_abi::button(ui, face_toolbar_placement::ZOOM_LABEL, [0.; 2]) {
-            actions.push(GuiShellAction::ViewCommand(
-                crate::GuiViewCommand::ZoomSelected {
-                    extent: request.extent,
-                },
-            ));
-        }
-    });
-}
-fn selection_toolbar_window(ui: &Ui, corner: [f32; 2], draw: impl FnOnce()) {
-    selection_toolbar_at(ui, [corner[0], corner[1] - TOOLBAR_RISE], [0.; 2], draw);
-}
-fn selection_toolbar_at(ui: &Ui, position: [f32; 2], pivot: [f32; 2], draw: impl FnOnce()) {
-    crate::widget_abi::window_position_with_pivot(ui, position, pivot, Condition::Always);
-    ui.window(SELECTION_TOOLBAR)
-        .always_auto_resize(true)
-        .no_decoration()
-        .focus_on_appearing(false)
-        .save_settings(false)
-        .build(|| {
-            let role = crate::GuiAccessibleRole::Toolbar;
-            crate::accessibility::record_current_window(ui, role, SELECTION_TOOLBAR_NAME);
-            draw();
-        });
-}
-fn edit_sketch_row_button(
-    ui: &Ui,
-    state: &GuiCommandState,
-    browser: &GuiModelBrowser,
-    feature: &GuiBrowserFeature,
-    actions: &mut Vec<GuiShellAction>,
-) {
-    let source = browser
-        .sketches
-        .iter()
-        .find(|row| row.consumed_by == Some(feature.id));
-    let _muted = ui.begin_disabled(source.is_none());
-    if crate::widget_abi::button(ui, "Edit Sketch", [0.; 2])
-        && let Some(source) = source
-    {
-        actions.push(GuiShellAction::EditSketch {
-            document: state.document.unwrap_or(0),
-            sketch: source.id,
-        });
-    }
-}
-/// The top left of the outlines of the selected items, in layout units.
-fn outline_corner(request: &GuiFrameRequest) -> Option<[f32; 2]> {
-    let scale = request.layout_scale();
-    let corner = request.commands.selection_corner?;
-    Some(std::array::from_fn(|axis| {
-        corner[axis] as f32 / scale[axis]
-    }))
+    GuiShellAction::BrowserChoice { document, choice }
 }
 #[cfg(test)]
 #[path = "browser_feature/click_tests.rs"]
