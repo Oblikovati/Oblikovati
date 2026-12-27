@@ -68,7 +68,7 @@ pub(super) fn tool_request(
         K::Move | K::Copy => {
             let (from, to) = (point(recipe, points, 0)?, point(recipe, points, 1)?);
             let vector = [to[0] - from[0], to[1] - from[1]];
-            let op = if recipe.kind == K::Move {
+            let op = if recipe.kind == K::Move && !recipe.copy {
                 "move"
             } else {
                 "copy"

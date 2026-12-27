@@ -24,6 +24,7 @@ fn a_session_setting_keeps_the_history() {
     let before = history(&mut bench);
     let mut modes = bench.ok(METHOD_SKETCH_GET_FORMAT_MODES, json!({}));
     modes["modes"]["construction"] = json!(true);
+    modes["modes"]["suppressFormatOverrides"] = json!(true);
     let sketch = bench.sketch;
     let scope = json!({"sketchIndex": sketch, "scope": "selectedGeometry", "entities": [line]});
     let property = |name: &str| json!({"sketchIndex": sketch, "property": name, "value": "true"});
@@ -56,4 +57,25 @@ fn a_change_of_the_document_is_still_one_undo_step() {
     bench.ok(METHOD_TRANSACTION_UNDO, json!({}));
     let info = bench.ok(METHOD_SKETCH_GET, json!({"sketchIndex": sketch}));
     assert_ne!(info["name"], "Outline", "{before} {after}");
+}
+
+#[test]
+fn a_noop_3d_sketch_edit_or_property_keeps_the_history() {
+    let mut bench = SketchBench::open();
+    bench.ok(METHOD_SKETCH3_D_CREATE, json!({"name": "Guide3D"}));
+    bench.ok(METHOD_SKETCH3_D_EDIT, json!({"sketchIndex": 0}));
+    bench.ok(
+        METHOD_SKETCH3_D_ADD_ENTITY,
+        json!({"sketchIndex": 0, "kind": "line", "points": [[0, 0, 0], [1, 0, 0]]}),
+    );
+    bench.ok(METHOD_TRANSACTION_UNDO, json!({}));
+    let before = history(&mut bench);
+    let unchanged = json!({"sketchIndex": 0, "property": "name", "value": "Guide3D"});
+    for (method, body) in [
+        (METHOD_SKETCH3_D_EDIT, json!({"sketchIndex": 0})),
+        (METHOD_SKETCH3_D_SET_PROPERTY, unchanged),
+    ] {
+        bench.ok(method, body);
+        assert_eq!(history(&mut bench), before, "{method}");
+    }
 }

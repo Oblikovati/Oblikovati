@@ -3,6 +3,7 @@
 
 use super::{
     sketch::{active_part, active_part_id},
+    sketch_extra::same_document_state,
     sketch3d_face_curves::{CurvedFace, FaceCurveSolver},
     sketch3d_refs::{NamedItem, named_items},
 };
@@ -96,13 +97,27 @@ fn dispatch_command(
 ) -> Result<Vec<u8>, Error> {
     let id = active_part_id(ws)?;
     let mut ctx = build_host_context(ws, id, method);
-    let label = command_label(method);
-    let (reply, _) = ws
-        .edit_part(id, label, |doc| {
-            apply_sketch3d_command(doc, &mut ctx, method, request)
+    let mut staged = active_part(ws)?.clone();
+    let reply = apply_sketch3d_command(&mut staged, &mut ctx, method, request)
+        .map_err(|e| Error(e.to_string()))?;
+    if !same_sketch3d_state(active_part(ws)?, &staged) {
+        ws.edit_part(id, command_label(method), |doc| {
+            *doc = staged;
+            Ok(())
         })
         .map_err(|e| Error(e.to_string()))?;
+    }
     Ok(reply)
+}
+
+fn same_sketch3d_state(before: &PartDocument, after: &PartDocument) -> bool {
+    same_document_state(before, after)
+        && before
+            .sketches()
+            .spatial_sketches()
+            .iter()
+            .zip(after.sketches().spatial_sketches())
+            .all(|(a, b)| a.editing() == b.editing())
 }
 
 pub(crate) fn commit_sketch3d_batch<F>(

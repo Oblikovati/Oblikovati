@@ -134,3 +134,11 @@ fn rotate_and_scale_can_leave_the_selection_and_change_a_copy() {
     assert_lines(&run_on_line("SCALE", false, "3 0,0"), &[scaled]);
     assert_lines(&run_on_line("SCALE", true, "3 0,0"), &[source, scaled]);
 }
+
+#[test]
+fn move_can_leave_the_selection_and_shift_a_copy() {
+    let source = [[1.0, 0.0], [2.0, 0.0]];
+    let shifted = [[2.0, 0.0], [3.0, 0.0]];
+    assert_lines(&run_on_line("MOVE", false, "0,0 10,0"), &[shifted]);
+    assert_lines(&run_on_line("MOVE", true, "0,0 10,0"), &[source, shifted]);
+}
