@@ -34,15 +34,24 @@ pub(crate) fn status_bar(
     let flags = status_flags(update_badge.is_some());
     ui.window("##status-bar").flags(flags).build(|| {
         let prompt = resolve_status_prompt(request, home, alias, tool_prompt);
-        let mut prompt_right = draw_status_prompt(ui, &prompt);
-        if let Some(badge) = update_badge {
-            badge_clicked = draw_update_badge(ui, badge, &mut prompt_right);
-        }
-        if !home {
-            telemetry(ui, &request.commands, width, prompt_right);
-        }
+        badge_clicked = draw_status_contents(ui, request, home, (&prompt, update_badge), width);
     });
     badge_clicked
+}
+
+fn draw_status_contents(
+    ui: &Ui,
+    request: &GuiFrameRequest,
+    home: bool,
+    (prompt, update_badge): (&str, Option<&str>),
+    width: f32,
+) -> bool {
+    let mut prompt_right = draw_status_prompt(ui, prompt);
+    let clicked = update_badge.is_some_and(|b| draw_update_badge(ui, b, &mut prompt_right));
+    if !home {
+        telemetry(ui, &request.commands, width, prompt_right);
+    }
+    clicked
 }
 
 fn push_status_colors<'ui>(
@@ -113,25 +122,25 @@ fn telemetry(ui: &Ui, commands: &crate::GuiCommandState, width: f32, prompt_righ
     let snap = commands
         .active_sketch_plane
         .and(commands.sketch_options.as_ref());
-    let sel_tone = if commands.dimensions_needed == Some(0) {
-        CellTone::Success
-    } else {
-        CellTone::Normal
-    };
-    let snap_tone = if snap.is_some_and(|o| o.snap_to_grid) {
-        CellTone::Highlighted
-    } else {
-        CellTone::Normal
-    };
     let cells = [
         (coords.as_deref(), CellTone::Normal),
         (dof.as_deref(), CellTone::Normal),
-        (sel.as_deref(), sel_tone),
-        (snap.map(|_| "Snap to Grid"), snap_tone),
+        (
+            sel.as_deref(),
+            tone_if(commands.dimensions_needed == Some(0), CellTone::Success),
+        ),
+        (
+            snap.map(|_| "Snap to Grid"),
+            tone_if(snap.is_some_and(|o| o.snap_to_grid), CellTone::Highlighted),
+        ),
         (units.map(|u| u.length_unit.as_str()), CellTone::Normal),
         (zoom.as_deref(), CellTone::Normal),
     ];
     draw_telemetry(ui, cells, width - STATUS_RIGHT_INSET, prompt_right);
+}
+
+fn tone_if(active: bool, tone: CellTone) -> CellTone {
+    if active { tone } else { CellTone::Normal }
 }
 
 fn format_coordinates(
@@ -157,13 +166,8 @@ enum CellTone {
     Highlighted,
 }
 
-fn draw_telemetry(
-    ui: &Ui,
-    cells: [(Option<&str>, CellTone); 6],
-    trailing_edge: f32,
-    prompt_right: f32,
-) {
-    let mut right = trailing_edge;
+fn draw_telemetry(ui: &Ui, cells: [(Option<&str>, CellTone); 6], trailing: f32, prompt_right: f32) {
+    let mut right = trailing;
     let y = ((STATUS_BAR_HEIGHT - ui.current_font_size()) * 0.5).floor();
     for (cell, tone) in cells.into_iter().rev() {
         let Some(cell) = cell else { continue };
@@ -171,7 +175,7 @@ fn draw_telemetry(
         if left < prompt_right {
             continue;
         }
-        if right < trailing_edge {
+        if right < trailing {
             telemetry_separator(ui, right + CELL_GAP);
         }
         draw_telemetry_cell(ui, cell, tone, (left, right, y));

@@ -62,12 +62,7 @@ fn encode_document(
     let mut writer = EmitterConfig::new()
         .perform_indent(true)
         .create_writer(Vec::new());
-    let root = WriteEvent::start_element("ribbon-customization")
-        .attr("version", version)
-        .attr("appearance", settings.appearance.id());
-    writer
-        .write(root)
-        .map_err(|e| format!("XML root: expected writable settings: {e}"))?;
+    write_root_open(&mut writer, version, settings.appearance.id())?;
     encode_custom_panels(&mut writer, settings, interface.is_some())?;
     encode_builtins(&mut writer, settings)?;
     encode_interface_sections(&mut writer, interface)?;
@@ -75,6 +70,15 @@ fn encode_document(
         .write(WriteEvent::end_element())
         .map_err(|e| e.to_string())?;
     Ok(writer.into_inner())
+}
+
+fn write_root_open(writer: &mut XmlWriter, version: &str, appearance: &str) -> Result<(), String> {
+    let root = WriteEvent::start_element("ribbon-customization")
+        .attr("version", version)
+        .attr("appearance", appearance);
+    writer
+        .write(root)
+        .map_err(|e| format!("XML root: expected writable settings: {e}"))
 }
 
 fn encode_custom_panels(

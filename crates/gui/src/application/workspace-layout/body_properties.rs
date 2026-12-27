@@ -174,19 +174,11 @@ impl BodyPropertiesDialog {
         let Some(_list) = ui.drop_list("Body Appearance", preview).open() else {
             return;
         };
-        if ui
-            .choice_row_config(AS_PART)
-            .selected(chosen.is_empty())
-            .build()
-        {
+        if select_appearance(ui, AS_PART, chosen.is_empty()) {
             self.pending = Some(String::new());
         }
         for choice in &browser.appearances {
-            if ui
-                .choice_row_config(&choice.name)
-                .selected(choice.id == chosen)
-                .build()
-            {
+            if select_appearance(ui, &choice.name, choice.id == chosen) {
                 self.pending = Some(choice.id.clone());
             }
         }
@@ -244,6 +236,10 @@ fn muted_checkbox(ui: &Ui) {
     let _muted = ui.begin_disabled(true);
     let mut unchecked = false;
     ui.check_row("Clear All Overrides", &mut unchecked);
+}
+
+fn select_appearance(ui: &Ui, label: &str, selected: bool) -> bool {
+    ui.choice_row_config(label).selected(selected).build()
 }
 
 #[cfg(test)]

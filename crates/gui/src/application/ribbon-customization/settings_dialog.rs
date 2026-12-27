@@ -161,7 +161,16 @@ impl SettingsDialog {
         }
         center_dialog(ui, [760., 480.]);
         let _dialog = ui.modal_dialog(draft.mode.title())?;
-        match draw_dialog_fields(ui, &mut self.browser, draft) {
+        self.finish_dialog_frame(ui, snapshot, export)
+    }
+
+    fn finish_dialog_frame(
+        &mut self,
+        ui: &Ui,
+        snapshot: &SettingsDocument,
+        export: impl FnOnce() -> Sections,
+    ) -> Option<Result<SettingsDocument, String>> {
+        match draw_dialog_fields(ui, &mut self.browser, self.draft.as_mut()?) {
             Some(DialogEnd::Cancelled) => self.close_dialog(ui, None),
             Some(DialogEnd::Accepted) => self.submit_dialog(ui, snapshot, export),
             None => {
@@ -193,19 +202,34 @@ impl SettingsDialog {
             snapshot,
             sections.as_ref(),
         );
+        self.handle_submit_result(ui, res)
+    }
+
+    fn handle_submit_result(
+        &mut self,
+        ui: &Ui,
+        res: Result<Option<SettingsDocument>, SettingsError>,
+    ) -> Option<Result<SettingsDocument, String>> {
         match res {
             Ok(imported) => self.close_dialog(ui, imported.map(Ok)),
             Err(SettingsError::InvalidImport(err)) => self.close_dialog(ui, Some(Err(err))),
-            Err(SettingsError::Missing(p)) => {
-                (draft.missing, draft.warning_opening) = (Some(p), true);
-                missing_warning(ui, draft);
-                None
-            }
+            Err(SettingsError::Missing(p)) => self.show_missing_path(ui, p),
             Err(SettingsError::Other(err)) => {
-                draft.error = Some(err);
+                self.draft.as_mut()?.error = Some(err);
                 None
             }
         }
+    }
+
+    fn show_missing_path(
+        &mut self,
+        ui: &Ui,
+        path: String,
+    ) -> Option<Result<SettingsDocument, String>> {
+        let draft = self.draft.as_mut()?;
+        (draft.missing, draft.warning_opening) = (Some(path), true);
+        missing_warning(ui, draft);
+        None
     }
 }
 

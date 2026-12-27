@@ -272,10 +272,8 @@ fn draw_window(
             if panel == RibbonPanel::UserCommands {
                 let right = context.owners.customization.draw_panel(
                     ui,
-                    tab,
-                    Some(true),
-                    context.state,
-                    context.owners.icons,
+                    (tab, Some(true)),
+                    (context.state, context.owners.icons),
                     context.actions,
                 );
                 context.owners.quick_access.command_took_right_click |= right;

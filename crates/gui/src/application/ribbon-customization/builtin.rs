@@ -314,11 +314,7 @@ impl RibbonCustomization {
             return false;
         }
         let _command_id = ui.push_id(id);
-        if group {
-            ui.group(|| draw(self.builtin_ungrouped(id)))
-        } else {
-            draw(false)
-        };
+        draw_grouped(ui, group, || draw(group && self.builtin_ungrouped(id)));
         let right = open_builtin_context_menu(ui);
         self.builtin_menu(ui, id, expanded, group, shortcut);
         right
@@ -402,6 +398,14 @@ fn open_builtin_context_menu(ui: &imgui::Ui) -> bool {
         ui.open_popup("##builtin-command-context");
     }
     hovered && (ui.is_mouse_clicked(imgui::MouseButton::Right) || released)
+}
+
+fn draw_grouped(ui: &imgui::Ui, group: bool, draw: impl FnOnce()) {
+    if group {
+        ui.group(draw);
+    } else {
+        draw();
+    }
 }
 
 fn unavailable_shortcut(ui: &imgui::Ui) {

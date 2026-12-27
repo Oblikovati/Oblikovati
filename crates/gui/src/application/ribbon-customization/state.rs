@@ -380,10 +380,7 @@ impl Draft {
             return;
         };
         self.source_selection = SourceSelection::Range(next);
-        self.source_extra = (index.min(next)..=index.max(next))
-            .filter(|&i| i != index)
-            .map(|i| available[i])
-            .collect();
+        self.source_extra = range_excluding(&available, index, next);
     }
     /// Extends the target row range selection by `direction` steps.
     pub fn extend_target(&mut self, direction: isize) {
@@ -419,6 +416,13 @@ impl Draft {
             expanded: false,
         }
     }
+}
+
+fn range_excluding(available: &[Command], index: usize, next: usize) -> Vec<Command> {
+    (index.min(next)..=index.max(next))
+        .filter(|&i| i != index)
+        .map(|i| available[i])
+        .collect()
 }
 
 fn sort_name(command: Command) -> String {

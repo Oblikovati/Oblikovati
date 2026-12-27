@@ -15,17 +15,21 @@ pub(crate) fn draw(
     seed_asset_dock: bool,
 ) -> WorkspaceArea {
     use crate::{application::workspace_layout::WorkspaceLayout, dockable_window::Window};
-    let size = [
-        (outer.right - outer.left).max(1.),
-        (outer.bottom - outer.top).max(1.),
-    ];
+    let size = area_size(outer);
     let _padding = crate::widget_abi::window_padding(ui, [0., 0.]);
     crate::widget_abi::window_geometry(ui, [outer.left, outer.top], size, Condition::Always);
-    let mut host_open = true;
-    <WorkspaceLayout as Window>::window(ui, "##workspace-outer-host", &mut host_open)
+    let mut open = true;
+    <WorkspaceLayout as Window>::window(ui, "##workspace-outer-host", &mut open)
         .flags(host_flags())
         .build(|| draw_inner_workspace(ui, (outer, size), layout, (display, band), seed_asset_dock))
         .unwrap_or(outer)
+}
+
+fn area_size(area: WorkspaceArea) -> [f32; 2] {
+    [
+        (area.right - area.left).max(1.),
+        (area.bottom - area.top).max(1.),
+    ]
 }
 
 fn draw_inner_workspace(
@@ -62,11 +66,10 @@ fn draw_inner_child(ui: &Ui, outer: WorkspaceArea, ws: WorkspaceArea) -> Workspa
         .unwrap_or(ws)
 }
 
-fn contained_center(ws: WorkspaceArea, bounds: [f32; 4]) -> Option<WorkspaceArea> {
-    if !bounds.iter().all(|value| value.is_finite()) {
+fn contained_center(ws: WorkspaceArea, [l, t, r, b]: [f32; 4]) -> Option<WorkspaceArea> {
+    if ![l, t, r, b].iter().all(|v| v.is_finite()) {
         return None;
     }
-    let [l, t, r, b] = bounds;
     if l < ws.left - 1. || t < ws.top - 1. || r > ws.right + 1. || b > ws.bottom + 1. {
         return None;
     }

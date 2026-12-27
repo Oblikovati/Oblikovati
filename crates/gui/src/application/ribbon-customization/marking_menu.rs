@@ -61,14 +61,14 @@ impl RibbonCustomization {
         if self.marking_draft.is_none() || !self.marking_changed() {
             return self.reset_marking_state(menus, display);
         }
-        let same_draft =
-            self.marking_draft.as_ref() == Some(menus) && self.marking_display_draft == display;
-        if same_draft {
-            (
-                self.marking_base,
-                self.marking_display_base,
-                self.marking_conflict,
-            ) = (Some(menus.clone()), display, false);
+        self.reconcile_marking_conflict(menus, display);
+    }
+
+    fn reconcile_marking_conflict(&mut self, menus: &MarkingMenus, display: MarkingMenuDisplay) {
+        if self.marking_draft.as_ref() == Some(menus) && self.marking_display_draft == display {
+            self.marking_base = Some(menus.clone());
+            self.marking_display_base = display;
+            self.marking_conflict = false;
         } else {
             self.marking_conflict =
                 self.marking_base.as_ref() != Some(menus) || self.marking_display_base != display;
@@ -123,22 +123,15 @@ impl RibbonCustomization {
         };
         self.marking_selector_open |= marking_environment::selector(ui, env);
         self.marking_selector_open |= marking_environment::sub_environment_selector(ui, *env);
-        let original = menus.get(*env);
-        let mut menu = original.clone();
+        let mut menu = menus.get(*env);
+        let original = menu.clone();
         self.marking_selector_open |= draw_marking_groups(
             ui,
             &mut self.marking_search,
             &mut menu,
             crate::marking_commands(*env),
         );
-        if ui.push_button("Restore Default") {
-            menu = MarkingMenus::default().get(*env);
-        }
-        if menu != original {
-            menus
-                .set(menu)
-                .expect("the editor supplies unique marking-menu locations");
-        }
+        apply_marking_menu_edit(ui, menus, menu, &original);
         self.draw_marking_display_controls(ui);
     }
 
@@ -196,6 +189,22 @@ fn draw_marking_groups(
     open
 }
 
+fn apply_marking_menu_edit(
+    ui: &Ui,
+    menus: &mut MarkingMenus,
+    mut menu: MarkingMenuView,
+    original: &MarkingMenuView,
+) {
+    if ui.push_button("Restore Default") {
+        menu = MarkingMenus::default().get(original.environment);
+    }
+    if menu != *original {
+        menus
+            .set(menu)
+            .expect("the editor supplies unique marking-menu locations");
+    }
+}
+
 fn marking_selector<T: Copy + Eq>(
     ui: &Ui,
     label: &str,
@@ -230,10 +239,8 @@ fn slot_editor(
 ) {
     let preview = slot_preview(menu, slot, commands);
     ui.set_next_item_width(200.);
-    let Some(_combo) = ui
-        .drop_list(format!("{label}##marking-slot-{slot}"), preview)
-        .open()
-    else {
+    let id = format!("{label}##marking-slot-{slot}");
+    let Some(_combo) = ui.drop_list(id, preview).open() else {
         return;
     };
     if ui.choice_row("None") {

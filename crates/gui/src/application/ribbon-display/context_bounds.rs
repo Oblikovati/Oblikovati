@@ -72,10 +72,13 @@ impl RibbonDisplayState {
             toolbar.add_ribbon_command(state, label);
         }
         if move_body::menu_item(ui, TO_MAIN, true) {
-            match move_to_main(customization, label) {
-                Ok(()) => self.context_relocated = self.context_expansion,
-                Err(error) => customization.report_command_error(error),
-            }
+            self.relocate_expanded_to_main(customization, label);
+        }
+    }
+    fn relocate_expanded_to_main(&mut self, customization: &mut RibbonCustomization, label: &str) {
+        match move_to_main(customization, label) {
+            Ok(()) => self.context_relocated = self.context_expansion,
+            Err(error) => customization.report_command_error(error),
         }
     }
     pub(crate) fn expansion_context_escape(

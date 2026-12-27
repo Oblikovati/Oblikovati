@@ -105,11 +105,7 @@ impl RibbonDisplayState {
         (self.selector_open, self.selector_pointer_inside) = (true, ui.is_window_hovered());
         let (first_down, preserve) = self.selector_keyboard_state(ui);
         let skip = tab == RibbonTab::Tools && authoring == crate::GuiAuthoringContext::Part;
-        let items = panels
-            .iter()
-            .copied()
-            .filter(|p| !skip || *p != RibbonPanel::UserCommands);
-        for (idx, panel) in items.enumerate() {
+        for (idx, panel) in visible_selector_panels(panels, skip).enumerate() {
             self.draw_selector_choice(ui, tab, panel, (first_down && idx == 0, preserve));
         }
     }
@@ -173,6 +169,16 @@ impl RibbonDisplayState {
         let pressed = ui.is_item_hovered() && ui.is_mouse_clicked(imgui::MouseButton::Left);
         (activate || pressed, ui.is_item_hovered())
     }
+}
+
+fn visible_selector_panels(
+    panels: &[RibbonPanel],
+    skip_user: bool,
+) -> impl Iterator<Item = RibbonPanel> + '_ {
+    panels
+        .iter()
+        .copied()
+        .filter(move |p| !skip_user || *p != RibbonPanel::UserCommands)
 }
 
 fn selector_enter_pressed(ui: &Ui) -> bool {

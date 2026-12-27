@@ -71,10 +71,8 @@ impl RibbonCustomization {
     pub(crate) fn draw_panel(
         &mut self,
         ui: &Ui,
-        tab: crate::ribbon::RibbonTab,
-        expanded: Option<bool>,
-        state: &GuiCommandState,
-        icons: &crate::icons::GuiRibbonIcons,
+        (tab, expanded): (crate::ribbon::RibbonTab, Option<bool>),
+        (state, icons): (&GuiCommandState, &crate::icons::GuiRibbonIcons),
         actions: &mut Vec<GuiShellAction>,
     ) -> bool {
         let entries = self.draft.applied(tab).to_vec();
@@ -85,7 +83,13 @@ impl RibbonCustomization {
             .enumerate()
             .filter(|(_, e)| expanded.is_none_or(|shown| e.expanded == shown));
         for (count, (index, entry)) in visible.enumerate() {
-            let slot = (tab, index, count, origin, normal);
+            let slot = EntrySlot {
+                tab,
+                index,
+                count,
+                origin,
+                normal,
+            };
             right_clicked |= self.draw_panel_entry(ui, slot, entry, (state, icons), actions);
         }
         right_clicked
@@ -94,36 +98,26 @@ impl RibbonCustomization {
     fn draw_panel_entry(
         &mut self,
         ui: &Ui,
-        (tab, index, count, origin, normal): (
-            crate::ribbon::RibbonTab,
-            usize,
-            usize,
-            [f32; 2],
-            bool,
-        ),
+        slot: EntrySlot,
         entry: &Entry,
         (state, icons): (&GuiCommandState, &GuiRibbonIcons),
         actions: &mut Vec<GuiShellAction>,
     ) -> bool {
-        position_entry(ui, icons, origin, count, normal);
-        let _id = ui.push_id(format!("custom-command-{index}"));
-        let label = command_label(entry, normal);
+        position_entry(ui, icons, slot.origin, slot.count, slot.normal);
+        let _id = ui.push_id(format!("custom-command-{}", slot.index));
+        let label = command_label(entry, slot.normal);
         let _name =
             crate::declarative::accessible_values::name_hidden_caption(entry.command.label());
-        let size = if normal {
-            normal_size(entry)
-        } else {
-            icons.appearance.cell(count).1
-        };
+        let size = entry_size(entry, icons, slot.count, slot.normal);
         self.draw_entry_command(
             ui,
             entry.command,
-            (label, size, normal),
+            (label, size, slot.normal),
             (state, icons),
             actions,
         );
         entry.command != Command::Separator
-            && self.command_menu(ui, tab, entry.command, entry.expanded)
+            && self.command_menu(ui, slot.tab, entry.command, entry.expanded)
     }
 
     fn draw_entry_command(
@@ -141,7 +135,7 @@ impl RibbonCustomization {
             Command::Sketches => sketch_visibility(ui, (label, size), (state, icons), actions),
             Command::CancelSketch => draw_cancel_sketch(ui, label, size),
             Command::Zoom(z) if zoom_button(ui, (label, size), (state, icons), z) => {
-                self.pending_zoom = Some(z);
+                self.pending_zoom = Some(z)
             }
             Command::Zoom(_) => {}
             Command::Separator => separator(ui, if normal { [8., 58.] } else { size }),
@@ -156,8 +150,7 @@ impl RibbonCustomization {
         cmd: Command,
         exp: bool,
     ) -> bool {
-        let right = ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED)
-            && ui.is_mouse_clicked(imgui::MouseButton::Right);
+        let right = right_clicked_item(ui);
         if right {
             ui.open_popup("##custom-command-context");
         }
@@ -175,6 +168,27 @@ impl RibbonCustomization {
         }
         right
     }
+}
+
+struct EntrySlot {
+    tab: crate::ribbon::RibbonTab,
+    index: usize,
+    count: usize,
+    origin: [f32; 2],
+    normal: bool,
+}
+
+fn entry_size(entry: &Entry, icons: &GuiRibbonIcons, count: usize, normal: bool) -> [f32; 2] {
+    if normal {
+        normal_size(entry)
+    } else {
+        icons.appearance.cell(count).1
+    }
+}
+
+fn right_clicked_item(ui: &Ui) -> bool {
+    ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED)
+        && ui.is_mouse_clicked(imgui::MouseButton::Right)
 }
 
 fn entry_width(ui: &Ui, icons: &GuiRibbonIcons, entry: &Entry) -> f32 {
@@ -249,6 +263,13 @@ fn normal_size(entry: &Entry) -> [f32; 2] {
         (false, false) => [26., 26.],
     }
 }
+fn zoom_glyph(zoom: ZoomAction) -> IconGlyph {
+    match zoom {
+        ZoomAction::All => IconGlyph::ZoomAll,
+        ZoomAction::Window => IconGlyph::ZoomWindow,
+        ZoomAction::Zoom | ZoomAction::Selected => IconGlyph::Find,
+    }
+}
 fn zoom_button(
     ui: &Ui,
     (label, size): (&str, [f32; 2]),
@@ -260,12 +281,7 @@ fn zoom_button(
         crate::GuiAuthoringContext::Part | crate::GuiAuthoringContext::Sketch
     );
     let _disabled = ui.begin_disabled(!(state.view_axes.is_some() && part_or_sketch));
-    let glyph = match zoom {
-        ZoomAction::All => IconGlyph::ZoomAll,
-        ZoomAction::Window => IconGlyph::ZoomWindow,
-        ZoomAction::Zoom | ZoomAction::Selected => IconGlyph::Find,
-    };
-    let pressed = icons.button(ui, label, glyph, size);
+    let pressed = icons.button(ui, label, zoom_glyph(zoom), size);
     if label == "##icon-only" && ui.is_item_hovered() {
         ui.tip_text(zoom.label());
     }
@@ -290,17 +306,18 @@ fn sketch_visibility(
 ) {
     let sketches = state.browser.as_ref().map_or(&[][..], |b| &b.sketches);
     let disabled = ui.begin_disabled(sketches.is_empty() || state.transaction_open);
-    let pressed = icons.button(ui, label, crate::icons::IconGlyph::CreateSketch, size);
+    let pressed = icons.button(ui, label, IconGlyph::CreateSketch, size);
     drop(disabled);
     let Some(document) = state.document.filter(|_| pressed) else {
         return;
     };
     let visible = !sketches.iter().any(|row| row.visible);
     for row in sketches {
-        actions.push(GuiShellAction::SetSketchVisibility {
+        let act = GuiShellAction::SetSketchVisibility {
             document,
             sketch: row.id,
             visible,
-        });
+        };
+        actions.push(act);
     }
 }
