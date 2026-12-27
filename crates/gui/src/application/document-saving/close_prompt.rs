@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use crate::accessible_controls::AccessibleControls;
-use crate::declarative::prompt_frequency::frequency_list;
 use crate::{GuiAuthoringContext, GuiCommandState, GuiShellAction};
 use imgui::Ui;
 use oblikovati_api::wire::{CloseDocumentArgs, DocumentInfo};
+#[cfg(test)]
 use oblikovati_command_core::{ApplicationPrompt, PromptFrequency};
 
 use super::folder_browser::DialogEscape;
 #[path = "close_prompt/accessibility.rs"]
 mod accessibility;
+#[path = "close_prompt/prompts.rs"]
+mod prompts;
 
 const SAVE_CHANGES: &str = "Save changes";
 const EXIT_ENVIRONMENT: &str = "Exit environment";
@@ -134,8 +135,7 @@ impl ClosePrompt {
         }
         if let Some(id) = untouched_new_document(state) {
             actions.push(close(id, true));
-            self.exit_waiting = Some(id);
-            self.exit_advance = true;
+            (self.exit_waiting, self.exit_advance) = (Some(id), true);
             return Vec::new();
         }
         let complete = self.exit_progress;
@@ -198,7 +198,7 @@ impl ClosePrompt {
             match unforced_close(&action) {
                 // An exit-approved save must reach the owner, which refuses a dirty close (#4056).
                 Some(id) if self.exit_waiting == Some(id) => kept.push(action),
-                Some(id) => self.route(state, id, action, &mut kept, &mut outcome),
+                Some(id) => self.route(state, (id, action), &mut kept, &mut outcome),
                 None => kept.push(action),
             }
         }
@@ -216,8 +216,7 @@ impl ClosePrompt {
     fn route(
         &mut self,
         state: &GuiCommandState,
-        id: u64,
-        action: GuiShellAction,
+        (id, action): (u64, GuiShellAction),
         kept: &mut Vec<GuiShellAction>,
         outcome: &mut CloseOutcome,
     ) {
@@ -225,11 +224,11 @@ impl ClosePrompt {
             CloseRoute::Pass => kept.push(action),
             CloseRoute::Discard => kept.push(close(id, true)),
             CloseRoute::AskSaveChanges if state.prompts.save_changes.suppressed() => {
-                answer(state, id, CloseAnswer::Save, outcome);
+                answer(state, id, CloseAnswer::Save, outcome)
             }
             CloseRoute::AskSaveChanges => self.ask(id),
             CloseRoute::LeaveSketch if state.prompts.exit_environment.suppressed() => {
-                self.leave_sketch([id], outcome);
+                self.leave_sketch([id], outcome)
             }
             CloseRoute::LeaveSketch => self.ask_to_leave(id),
         }
@@ -270,139 +269,6 @@ impl ClosePrompt {
             self.exit_environment_prompt(ui, state, &mut outcome);
         }
         outcome
-    }
-    fn exit_environment_prompt(
-        &mut self,
-        ui: &Ui,
-        state: &GuiCommandState,
-        outcome: &mut CloseOutcome,
-    ) {
-        if std::mem::take(&mut self.opening_exit) {
-            ui.open_popup(EXIT_ENVIRONMENT);
-        }
-        let Some(_prompt) = ui.modal_dialog(EXIT_ENVIRONMENT) else {
-            return;
-        };
-        let message = if self.leaving_for_save {
-            "The current environment must be exited before saving."
-        } else {
-            "Exit the sketch environment and continue?"
-        };
-        self.begin_semantics(ui, EXIT_ENVIRONMENT, message.into());
-        ui.plain_text(message);
-        outcome.actions.extend(frequency_list(
-            ui,
-            state,
-            ApplicationPrompt::ExitEnvironment,
-        ));
-        let choice = self.accessible_choice.take();
-        let accepted = self.prompt_button(ui, "OK", crate::GuiClosePromptChoice::ContinueSketch)
-            || choice == Some(crate::GuiClosePromptChoice::ContinueSketch);
-        ui.same_line();
-        let cancelled = self.prompt_button(ui, "Cancel", crate::GuiClosePromptChoice::Cancel)
-            || choice == Some(crate::GuiClosePromptChoice::Cancel)
-            || self.escape.pressed(ui);
-        if accepted {
-            let held = std::mem::take(&mut self.leaving);
-            if std::mem::take(&mut self.leaving_for_save) {
-                outcome.actions.push(GuiShellAction::FinishSketch);
-                outcome.actions.push(GuiShellAction::Save);
-            } else {
-                self.leave_sketch(held, outcome);
-            }
-        } else if cancelled {
-            self.leaving.clear();
-            self.leaving_for_save = false;
-        }
-        if accepted || cancelled {
-            self.accessible_prompt = None;
-            ui.close_current_popup();
-        }
-    }
-    fn save_changes_prompt(
-        &mut self,
-        ui: &Ui,
-        state: &GuiCommandState,
-        outcome: &mut CloseOutcome,
-    ) {
-        let Some(&id) = self.asking.first() else {
-            return;
-        };
-        if std::mem::take(&mut self.opening_save) {
-            ui.open_popup(SAVE_CHANGES);
-        }
-        let Some(_prompt) = ui.modal_dialog(SAVE_CHANGES) else {
-            return;
-        };
-        let message = format!(
-            "Save changes to {} before closing?",
-            document_name(state, id)
-        );
-        self.begin_semantics(ui, SAVE_CHANGES, message.clone());
-        ui.plain_text(message);
-        self.show_shared_exit_documents(ui, state, id);
-        outcome
-            .actions
-            .extend(frequency_list(ui, state, ApplicationPrompt::SaveChanges));
-        if let Some(choice) = self.save_changes_buttons(ui) {
-            self.resolve(state, choice, outcome);
-            self.opening_save = !self.asking.is_empty();
-            self.accessible_prompt = None;
-            ui.close_current_popup();
-        }
-    }
-    fn show_shared_exit_documents(&self, ui: &Ui, state: &GuiCommandState, id: u64) {
-        if !self.application_exit || state.prompts.save_changes != PromptFrequency::OncePerOperation
-        {
-            return;
-        }
-        let others = other_edited_documents(state, Some(id));
-        if others.is_empty() {
-            return;
-        }
-        ui.plain_text("This answer also applies to:");
-        ui.child_window("##shared-exit-documents")
-            .size([360., 80.])
-            .border(true)
-            .build(|| {
-                for document in others {
-                    ui.plain_text(document_name(state, document));
-                }
-            });
-    }
-    /// Once per operation, one answer covers every waiting document; Cancel always ends the operation.
-    fn resolve(
-        &mut self,
-        state: &GuiCommandState,
-        choice: CloseAnswer,
-        outcome: &mut CloseOutcome,
-    ) {
-        if self.application_exit {
-            if choice == CloseAnswer::Keep {
-                self.cancel_application_exit();
-            } else {
-                self.remember_shared_exit_answer(state, choice);
-                self.exit_waiting = self.asking.first().copied();
-                self.exit_advance = true;
-            }
-        }
-        let shared = state.prompts.save_changes == PromptFrequency::OncePerOperation;
-        let count = if (shared && !self.application_exit) || choice == CloseAnswer::Keep {
-            self.asking.len()
-        } else {
-            1
-        };
-        for id in self.asking.drain(..count) {
-            answer(state, id, choice, outcome);
-        }
-    }
-    fn remember_shared_exit_answer(&mut self, state: &GuiCommandState, choice: CloseAnswer) {
-        if state.prompts.save_changes != PromptFrequency::OncePerOperation {
-            return;
-        }
-        let current = self.asking.first().copied();
-        let documents = other_edited_documents(state, current);
-        self.shared_exit_answer = Some((choice, documents));
     }
 }
 fn unforced_close(action: &GuiShellAction) -> Option<u64> {

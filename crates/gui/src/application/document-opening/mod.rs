@@ -1,25 +1,31 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The Open dialog: choose a file, look at it, and say how it should open.
 use crate::accessible_controls::AccessibleControls;
-use crate::application::document_saving::file_list::FileRequest;
+#[cfg(test)]
+use crate::application::document_saving::folder_browser::full_path;
 use crate::application::document_saving::folder_browser::{
-    BROWSER_COLUMN_WIDTH, DialogEnd, DialogEscape, FileTypeList, FolderBrowser, center_dialog,
-    dialog_button_clicks, file_name_field, file_type_field, full_path,
+    DialogEscape, FileTypeList, FolderBrowser, center_dialog,
 };
 use crate::application::file_system::{GuiFolders, NativeFolders};
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
-use oblikovati_api::wire::OpenDocumentArgs;
-use std::{path::Path, rc::Rc};
+use std::rc::Rc;
 
 #[path = "file_choices.rs"]
 mod file_choices;
 #[path = "file_properties.rs"]
 mod file_properties;
-use file_choices::{FileChoices, FileKind, quoted_names};
+#[path = "open_contents.rs"]
+mod open_contents;
+use file_choices::FileChoices;
+#[cfg(test)]
+use file_choices::quoted_names;
 pub(crate) use file_properties::FileInspections;
 use file_properties::FileProperties;
 pub use file_properties::GuiInspectedFile;
+use open_contents::{DialogOutcome, contents, maximize_button};
+#[cfg(test)]
+use open_contents::{in_opening_order, open_action};
 
 const TITLE: &str = "Open";
 const NO_PREVIEW: &str = "No preview image";
@@ -164,6 +170,16 @@ impl OpenDialog {
         actions: &mut Vec<GuiShellAction>,
     ) {
         self.follow_model_request(state);
+        self.check_ctrl_o(ui);
+        self.defer_message(ui, actions);
+        if self.properties.is_open() {
+            return self.show_properties(ui, state, actions);
+        }
+        if self.prepare_open_modal(ui) && ui.modal_dialog(TITLE).is_some() {
+            self.dialog_contents(ui, state, actions);
+        }
+    }
+    fn check_ctrl_o(&mut self, ui: &Ui) {
         if self.draft.is_none()
             && ui.io().key_ctrl
             && ui.is_key_pressed_no_repeat(imgui::Key::O)
@@ -171,25 +187,19 @@ impl OpenDialog {
         {
             self.request();
         }
-        self.defer_message(ui, actions);
-        if self.properties.is_open() {
-            self.show_properties(ui, state, actions);
-            return;
-        }
+    }
+    fn prepare_open_modal(&mut self, ui: &Ui) -> bool {
         let Some(draft) = &mut self.draft else {
-            return;
+            return false;
         };
         if std::mem::take(&mut draft.opening) {
             ui.open_popup(TITLE);
         }
         center_dialog(ui, DIALOG_SIZE);
-        if let Some((position, size)) = draft.geometry.take() {
-            crate::widget_abi::window_geometry(ui, position, size, imgui::Condition::Always);
+        if let Some((pos, size)) = draft.geometry.take() {
+            crate::widget_abi::window_geometry(ui, pos, size, imgui::Condition::Always);
         }
-        let Some(_dialog) = ui.modal_dialog(TITLE) else {
-            return;
-        };
-        self.dialog_contents(ui, state, actions);
+        true
     }
     fn dialog_contents(
         &mut self,
@@ -197,9 +207,7 @@ impl OpenDialog {
         state: &GuiCommandState,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        let Some(draft) = &mut self.draft else {
-            return;
-        };
+        let Some(draft) = &mut self.draft else { return };
         maximize_button(ui, draft);
         let opened = contents(
             ui,
@@ -217,6 +225,14 @@ impl OpenDialog {
             }
             return;
         };
+        self.finish_dialog_outcome(ui, end, actions);
+    }
+    fn finish_dialog_outcome(
+        &mut self,
+        ui: &Ui,
+        end: DialogOutcome,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
         self.properties.close();
         match end {
             DialogOutcome::Cancelled if self.chooses_model => {
@@ -232,9 +248,7 @@ impl OpenDialog {
         ui.close_current_popup();
     }
     fn defer_or_send(&mut self, defer: Option<GuiShellAction>, actions: &mut Vec<GuiShellAction>) {
-        let Some(action) = defer else {
-            return;
-        };
+        let Some(action) = defer else { return };
         if self.defer_message_off {
             actions.push(action);
         } else {
@@ -260,232 +274,6 @@ impl OpenDialog {
             ui.close_current_popup();
         }
     }
-}
-enum DialogOutcome {
-    Cancelled,
-    /// The dialog is done; `defer` is an open that waits for its message.
-    Opened {
-        name: String,
-        defer: Option<Box<GuiShellAction>>,
-    },
-}
-fn maximize_button(ui: &Ui, draft: &mut OpenDraft) {
-    let label = if draft.restored.is_some() {
-        "Restore"
-    } else {
-        "Maximize"
-    };
-    let width = ui.calc_text_size(label)[0] + 14.;
-    let right = ui.window_content_region_max()[0];
-    ui.set_cursor_pos([(right - width).max(0.), ui.cursor_pos()[1]]);
-    let _bg = ui.push_style_color(imgui::StyleColor::Button, [0.; 4]);
-    let _bw = ui.push_style_var(imgui::StyleVar::FrameBorderSize(0.));
-    let _ink = ui.push_style_color(imgui::StyleColor::Text, crate::theme::text_secondary(ui));
-    if crate::widget_abi::button(ui, label, [width, 22.]) {
-        draft.geometry = Some(draft.restored.take().unwrap_or_else(|| {
-            draft.restored = Some((ui.window_pos(), ui.window_size()));
-            ([0., 0.], ui.io().display_size)
-        }));
-    }
-}
-#[allow(clippy::too_many_arguments)]
-fn contents(
-    ui: &Ui,
-    state: &GuiCommandState,
-    browser: &mut FolderBrowser,
-    draft: &mut OpenDraft,
-    properties: &mut FileProperties,
-    actions: &mut Vec<GuiShellAction>,
-) -> Option<DialogOutcome> {
-    ui.columns(2, "open-layout", true);
-    ui.set_column_width(0, BROWSER_COLUMN_WIDTH);
-    if let Some(name) = browser.controls(ui, "Look in", draft.types.filter(draft.file_type)) {
-        if draft.name != name {
-            draft.choices = FileChoices::default();
-        }
-        draft.name = name;
-    }
-    if !browser.several_selected().is_empty() {
-        draft.name = quoted_names(browser.several_selected());
-    }
-    ui.next_column();
-    let path = full_path(&browser.folder, &draft.name);
-    inspect_selection(&path, draft, browser, properties);
-    draft.inspections.follow(state, browser);
-    let selected = draft.inspected.clone();
-    let filter = draft.types.filter(draft.file_type);
-    let wanted = selected
-        .into_iter()
-        .chain(browser.listed_for_pictures(filter));
-    draft.inspections.ask_next(wanted, actions);
-    preview(ui, &draft.inspections, browser, &path);
-    if browser.several_selected().is_empty() && browser.highlighted_folder().is_none() {
-        file_pane(ui, draft, properties, &path);
-    }
-    ui.columns(1, "open-layout-end", false);
-    ui.separator();
-    let entered = file_name_field(ui, &mut draft.name);
-    file_type_field(ui, &draft.types, &mut draft.file_type);
-    accept(ui, state, browser, draft, properties, entered, actions)
-}
-/// Read what the file holds once, on the frame a click selects it: a typed name is not a choice
-/// yet, and a frame loop must not touch the disk.
-fn inspect_selection(
-    path: &str,
-    draft: &mut OpenDraft,
-    browser: &FolderBrowser,
-    properties: &mut FileProperties,
-) {
-    let shown = browser.selected_file().map(|_| path);
-    if shown != draft.inspected.as_deref() {
-        draft.inspected = shown.map(str::to_owned);
-        if let Some(path) = shown {
-            properties.read_facts(path);
-        }
-    }
-}
-fn preview(ui: &Ui, inspections: &FileInspections, browser: &FolderBrowser, path: &str) {
-    ui.child_window("##open-preview")
-        .size([0., PREVIEW_HEIGHT])
-        .border(true)
-        .build(|| {
-            // A folder row and several files have no one picture to show.
-            let placeholder =
-                browser.highlighted_folder().is_some() || !browser.several_selected().is_empty();
-            match inspections.picture_of(path).filter(|_| !placeholder) {
-                Some(image) => crate::declarative::preview_picture::draw_preview_image(ui, image),
-                None => ui.muted_text(NO_PREVIEW),
-            }
-        });
-}
-fn file_pane(ui: &Ui, draft: &mut OpenDraft, properties: &mut FileProperties, path: &str) {
-    for (label, pane) in [
-        ("Options##open-pane", OpenPane::Options),
-        ("Details##open-pane", OpenPane::Details),
-    ] {
-        if crate::widget_abi::dialog_selectable(ui, label, draft.pane == pane) {
-            draft.pane = pane;
-        }
-    }
-    let inspected = draft.inspections.of(path);
-    match draft.pane {
-        OpenPane::Options => {
-            let views = inspected.map_or(&[][..], |file| file.design_views.as_slice());
-            draft.choices.panel(ui, FileKind::of(path), views);
-        }
-        OpenPane::Details => file_properties::details_rows(ui, properties, path, inspected),
-    }
-    if crate::widget_abi::button(ui, "Properties", [0.; 2]) {
-        properties.request(path);
-    }
-}
-fn accept(
-    ui: &Ui,
-    state: &GuiCommandState,
-    browser: &mut FolderBrowser,
-    draft: &mut OpenDraft,
-    properties: &mut FileProperties,
-    entered: bool,
-    actions: &mut Vec<GuiShellAction>,
-) -> Option<DialogOutcome> {
-    let several: Vec<String> = browser.several_selected().to_vec();
-    let requested = match browser.take_request() {
-        FileRequest::None => None,
-        FileRequest::Open(name) => Some(name),
-        FileRequest::Properties(name) => {
-            properties.request(&full_path(&browser.folder, &name));
-            None
-        }
-    };
-    if let Some(name) = requested {
-        return Some(open_one(browser, draft, name, actions));
-    }
-    let can_open = browser.highlighted_folder().is_some()
-        || !several.is_empty()
-        || (!draft.name.is_empty()
-            && open_action(
-                &full_path(&browser.folder, &draft.name),
-                false,
-                draft.choices.express_for(&draft.name),
-            )
-            .dispatchable(state));
-    let clicked = dialog_button_clicks(ui, "Open", can_open, entered);
-    let escaped = draft.escape.pressed(ui)
-        && ui.is_window_focused_with_flags(imgui::WindowFocusedFlags::CHILD_WINDOWS);
-    match clicked.or(escaped.then_some(DialogEnd::Cancelled))? {
-        DialogEnd::Cancelled => Some(DialogOutcome::Cancelled),
-        DialogEnd::Accepted => opened(browser, draft, &several, state, actions),
-    }
-}
-/// Open on a folder row enters it; the dialog stays, with the name it had.
-fn opened(
-    browser: &mut FolderBrowser,
-    draft: &OpenDraft,
-    several: &[String],
-    state: &GuiCommandState,
-    actions: &mut Vec<GuiShellAction>,
-) -> Option<DialogOutcome> {
-    if browser.enter_highlighted_folder() {
-        return None;
-    }
-    if several.is_empty() {
-        return Some(open_one(browser, draft, draft.name.clone(), actions));
-    }
-    for path in in_opening_order(browser, several, state) {
-        actions.push(open_action(&path, false, draft.choices.express_for(&path)));
-    }
-    Some(DialogOutcome::Opened {
-        name: several[0].clone(),
-        defer: None,
-    })
-}
-fn open_one(
-    browser: &FolderBrowser,
-    draft: &OpenDraft,
-    name: String,
-    actions: &mut Vec<GuiShellAction>,
-) -> DialogOutcome {
-    let deferred = draft.choices.defers() && FileKind::of(&name) == FileKind::Drawing;
-    let path = full_path(&browser.folder, &name);
-    let action = open_action(&path, deferred, draft.choices.express_for(&name));
-    if deferred {
-        return DialogOutcome::Opened {
-            name,
-            defer: Some(Box::new(action)),
-        };
-    }
-    actions.push(action);
-    DialogOutcome::Opened { name, defer: None }
-}
-/// What is open already comes first, so a newly opened file ends up in front.
-fn in_opening_order(
-    browser: &FolderBrowser,
-    names: &[String],
-    state: &GuiCommandState,
-) -> Vec<String> {
-    let mut paths: Vec<String> = names
-        .iter()
-        .map(|name| full_path(&browser.folder, name))
-        .collect();
-    let is_open = |path: &String| {
-        state
-            .document_storage
-            .values()
-            .any(|storage| storage.path.as_deref().map(Path::new) == Some(Path::new(path)))
-    };
-    paths.sort_by_key(|path| !is_open(path));
-    paths
-}
-fn open_action(path: &str, defer_content: bool, express: bool) -> GuiShellAction {
-    if defer_content {
-        return GuiShellAction::OpenDeferredDrawing(path.to_owned());
-    }
-    GuiShellAction::OpenDocument(OpenDocumentArgs {
-        full_document_name: path.to_string(),
-        visible: true,
-        defer_content: false,
-        express,
-    })
 }
 #[cfg(test)]
 mod tests;
