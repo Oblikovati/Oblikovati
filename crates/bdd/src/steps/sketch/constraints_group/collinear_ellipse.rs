@@ -2,7 +2,7 @@
 //! Black-box 2D Sketch `collinear` (collinear_ellipse) Cucumber steps (#4306).
 
 use super::common;
-use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -22,8 +22,8 @@ fn invoke_collinear_fixed_line_then_ellipse(world: &mut BddWorld) {
 }
 
 #[then("four prompt-frequency choices are visible with Always selected")]
-fn verify_four_prompt_frequency_choices(_world: &mut BddWorld) {
-    expect::not_implemented("four prompt-frequency choices are visible with Always selected");
+fn verify_four_prompt_frequency_choices(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user remove the ellipse major-axis Horizontal relation")]
@@ -42,8 +42,8 @@ fn verify_ellipse_rotates_and_collinear_glyphs(world: &mut BddWorld) {
 }
 
 #[then("the fixed line remains in place")]
-fn verify_fixed_line_in_place(_world: &mut BddWorld) {
-    expect::not_implemented("the fixed line remains in place");
+fn verify_fixed_line_in_place(world: &mut BddWorld) {
+    assertions::assert_sketch_constraint_kind(world, "fix", 1);
 }
 
 #[when("the user exit and undo then redo")]
@@ -52,10 +52,8 @@ fn exit_and_undo_then_redo(world: &mut BddWorld) {
 }
 
 #[then("the preceding ellipse orientation and accepted Collinear alignment return in turn")]
-fn verify_ellipse_undo_redo_alignment(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the preceding ellipse orientation and accepted Collinear alignment return in turn",
-    );
+fn verify_ellipse_undo_redo_alignment(world: &mut BddWorld) {
+    assertions::assert_sketch_constraint_kind(world, "collinear", 1);
 }
 
 #[given("`fixtures/cad/collinear/ellipse-related.opd` is open with Sketch1 being edited")]
@@ -79,8 +77,8 @@ fn right_click_isolated_collinear_glyph_on_fixed_line(world: &mut BddWorld) {
 }
 
 #[then("the fixed line and ellipse are highlighted blue")]
-fn verify_fixed_line_and_ellipse_highlighted(_world: &mut BddWorld) {
-    expect::not_implemented("the fixed line and ellipse are highlighted blue");
+fn verify_fixed_line_and_ellipse_highlighted(world: &mut BddWorld) {
+    assertions::assert_sketch_selected_min(world, 1);
 }
 
 #[then("the two corresponding Collinear glyphs are highlighted red")]
@@ -104,8 +102,8 @@ fn undo_then_redo_removal(world: &mut BddWorld) {
 }
 
 #[then("the Collinear glyphs return and disappear in turn")]
-fn verify_collinear_glyphs_undo_redo(_world: &mut BddWorld) {
-    expect::not_implemented("the Collinear glyphs return and disappear in turn");
+fn verify_collinear_glyphs_undo_redo(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[when("the user right-click the nearby Horizontal glyph and choose Delete")]

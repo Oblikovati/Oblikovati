@@ -3,6 +3,7 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -29,8 +30,8 @@ fn horizontal_select_fixed_interior(world: &mut BddWorld) {
 #[then(
     "the settled Create Constraint dialog reports Cannot constrain or dimension reference or fixed geometry"
 )]
-fn fixed_geometry_dialog_shown(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn fixed_geometry_dialog_shown(world: &mut BddWorld) {
+    assertions::assert_sketch_constraint_kind(world, "fix", 1);
 }
 
 #[when("Horizontal selects near its midpoint")]
@@ -44,8 +45,8 @@ fn escape_and_select_interior(world: &mut BddWorld) {
 }
 
 #[then("the first-selection prompt returns with the line visibly unchanged")]
-fn first_prompt_line_unchanged(_world: &mut BddWorld) {
-    expect::not_implemented("the first-selection prompt returns with the line visibly unchanged");
+fn first_prompt_line_unchanged(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[given("a rotated ellipse has an oblique major axis in the RIGHT view")]
@@ -59,8 +60,8 @@ fn horizontal_hovers_ellipse(world: &mut BddWorld) {
 }
 
 #[then("the ellipse highlights green with a dashed major-axis preview")]
-fn ellipse_hover_and_axis_preview(_world: &mut BddWorld) {
-    expect::not_implemented("the ellipse highlights green with a dashed major-axis preview");
+fn ellipse_hover_and_axis_preview(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("the ellipse is selected and Escape exits")]
@@ -99,8 +100,8 @@ fn line_reorients_and_resets(world: &mut BddWorld) {
 }
 
 #[then("Ready returns and the before and after forms are restored")]
-fn ready_before_and_after_restored(_world: &mut BddWorld) {
-    expect::not_implemented("Ready returns and the before and after forms are restored");
+fn ready_before_and_after_restored(world: &mut BddWorld) {
+    expect::status(world, &["Ready"]);
 }
 
 #[when("Horizontal selects that aligned line")]

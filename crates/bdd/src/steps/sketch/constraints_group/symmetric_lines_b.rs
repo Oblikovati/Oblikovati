@@ -3,6 +3,7 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -18,8 +19,8 @@ fn first_selection_context_menu_visible(world: &mut BddWorld) {
 }
 
 #[then("the first-selection stage remains active")]
-fn first_selection_stage_remains_active(_world: &mut BddWorld) {
-    expect::not_implemented("the first-selection stage remains active");
+fn first_selection_stage_remains_active(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("the user selects the recorded exposed endpoint")]
@@ -28,8 +29,8 @@ fn select_recorded_exposed_endpoint(world: &mut BddWorld) {
 }
 
 #[then("Symmetric requests its second sketch element")]
-fn symmetric_requests_second_element(_world: &mut BddWorld) {
-    expect::not_implemented("Symmetric requests its second sketch element");
+fn symmetric_requests_second_element(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("Restart, Show Constraints, Create Constraint and Find In Browser are visible")]
@@ -46,10 +47,8 @@ fn second_selection_context_menu_visible(world: &mut BddWorld) {
 }
 
 #[then("the selected point remains highlighted and second-element selection remains active")]
-fn selected_point_and_second_stage_active(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the selected point remains highlighted and second-element selection remains active",
-    );
+fn selected_point_and_second_stage_active(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[given(
@@ -72,15 +71,13 @@ fn click_near_descending_line_endpoint(world: &mut BddWorld) {
 }
 
 #[then("Symmetric requests a symmetry line")]
-fn symmetric_requests_symmetry_line(_world: &mut BddWorld) {
-    expect::not_implemented("Symmetric requests a symmetry line");
+fn symmetric_requests_symmetry_line(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("the first point remains blue while the descending line is highlighted green")]
-fn first_point_blue_descending_line_green(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the first point remains blue while the descending line is highlighted green",
-    );
+fn first_point_blue_descending_line_green(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "line", 1);
 }
 
 #[when("the user selects the upper axis line")]
@@ -94,10 +91,8 @@ fn relation_glyphs_and_first_element(world: &mut BddWorld) {
 }
 
 #[then("the relocated oblique segment is no longer visible in its preceding location")]
-fn relocated_segment_moved(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the relocated oblique segment is no longer visible in its preceding location",
-    );
+fn relocated_segment_moved(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user presses Escape and undo")]

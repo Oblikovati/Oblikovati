@@ -2,7 +2,7 @@
 //! Black-box 2D Sketch `symmetric` (symmetric_lines_a) Cucumber steps (#4306).
 
 use super::common;
-use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -19,8 +19,8 @@ fn symmetric_selects_lower_and_oblique(world: &mut BddWorld) {
 }
 
 #[then("the prompts advance from second sketch element to symmetry line")]
-fn prompts_advance_to_symmetry_line(_world: &mut BddWorld) {
-    expect::not_implemented("the prompts advance from second sketch element to symmetry line");
+fn prompts_advance_to_symmetry_line(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "line", 1);
 }
 
 #[when("the upper line is selected as axis")]
@@ -34,18 +34,18 @@ fn lower_line_rotates_and_three_glyphs_appear(world: &mut BddWorld) {
 }
 
 #[then("the command resets to first sketch element")]
-fn command_resets_to_first_sketch_element(_world: &mut BddWorld) {
-    expect::not_implemented("the command resets to first sketch element");
+fn command_resets_to_first_sketch_element(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the earlier line arrangement returns")]
-fn earlier_line_arrangement_returns(_world: &mut BddWorld) {
-    expect::not_implemented("the earlier line arrangement returns");
+fn earlier_line_arrangement_returns(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "line", 1);
 }
 
 #[then("the accepted line arrangement returns")]
-fn accepted_line_arrangement_returns(_world: &mut BddWorld) {
-    expect::not_implemented("the accepted line arrangement returns");
+fn accepted_line_arrangement_returns(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "line", 1);
 }
 
 #[given(

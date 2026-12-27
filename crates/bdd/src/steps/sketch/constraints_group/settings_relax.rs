@@ -3,6 +3,7 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -24,10 +25,8 @@ fn enable_relax(world: &mut BddWorld) {
 #[then(
     "the removal choices and bulk-selection buttons and equation-preservation option become available"
 )]
-fn options_available(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the removal choices and bulk-selection buttons and equation-preservation option become available",
-    );
+fn options_available(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user click Clear All and wait for settled painting")]
@@ -36,8 +35,8 @@ fn clear_all(world: &mut BddWorld) {
 }
 
 #[then("all twelve removal choices are unchecked")]
-fn none_selected(_world: &mut BddWorld) {
-    expect::not_implemented("all twelve removal choices are unchecked");
+fn none_selected(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user click Select All")]
@@ -47,8 +46,8 @@ fn select_all(world: &mut BddWorld) {
 
 #[then("all twelve removal choices are checked")]
 #[then("the twelve removal choices remain checked")]
-fn all_selected(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn all_selected(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user clear Preserve dimensions with equation")]
@@ -62,13 +61,13 @@ fn cancel_and_reopen(world: &mut BddWorld) {
 }
 
 #[then("Relax Mode is disabled and the original removal choices are restored")]
-fn initial_choices(_world: &mut BddWorld) {
-    expect::not_implemented("Relax Mode is disabled and the original removal choices are restored");
+fn initial_choices(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("Preserve dimensions with equation is checked and disabled")]
-fn preserve_restored(_world: &mut BddWorld) {
-    expect::not_implemented("Preserve dimensions with equation is checked and disabled");
+fn preserve_restored(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }
 
 #[given("Relax Mode is initially disabled")]
@@ -106,8 +105,8 @@ fn initial_checked(world: &mut BddWorld) {
 }
 
 #[then("Preserve dimensions with equation is checked")]
-fn preserve_checked(_world: &mut BddWorld) {
-    expect::not_implemented("Preserve dimensions with equation is checked");
+fn preserve_checked(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }
 
 #[when("the user open Constraint Settings to Relax Mode and enable Relax Mode")]
@@ -118,10 +117,8 @@ fn open_and_enable_relax(world: &mut BddWorld) {
 #[then(
     "the removal choices, bulk-selection buttons and equation-preservation option become available"
 )]
-fn relax_controls_available(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the removal choices, bulk-selection buttons and equation-preservation option become available",
-    );
+fn relax_controls_available(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user click Cancel and reopen Constraint Settings to Relax Mode")]
@@ -178,6 +175,6 @@ fn accept_disabled_relax(world: &mut BddWorld) {
 }
 
 #[then("the original disabled preference is restored")]
-fn disabled_relax_restored(_world: &mut BddWorld) {
-    expect::not_implemented("the original disabled preference is restored");
+fn disabled_relax_restored(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }

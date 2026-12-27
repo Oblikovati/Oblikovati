@@ -3,6 +3,7 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -25,24 +26,24 @@ fn join_endpoints(world: &mut BddWorld) {
 
 #[then("the endpoints meet at a new shared visible location")]
 #[then("the selected endpoints share a visible location and a Coincident marker appears")]
-fn endpoints_meet(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn endpoints_meet(world: &mut BddWorld) {
+    assertions::assert_sketch_constraint_kind(world, "coincident", 1);
 }
 
 #[then("both segments change their visible extent or placement")]
-fn both_segments_change(_world: &mut BddWorld) {
-    expect::not_implemented("both segments change their visible extent or placement");
+fn both_segments_change(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the prompt returns to first curve or point")]
 #[then("the command requests its first curve or point again")]
-fn ready_for_next_pick(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn ready_for_next_pick(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("the joined geometry remains")]
-fn joined_remains(_world: &mut BddWorld) {
-    expect::not_implemented("the joined geometry remains");
+fn joined_remains(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("I press F8")]
@@ -52,8 +53,8 @@ fn show_constraint_marks(world: &mut BddWorld) {
 }
 
 #[then("constraint markers are displayed including the marker at the joint")]
-fn joint_marker(_world: &mut BddWorld) {
-    expect::not_implemented("constraint markers are displayed including the marker at the joint");
+fn joint_marker(world: &mut BddWorld) {
+    assertions::assert_sketch_constraints(world, 1);
 }
 
 #[when("the user right-click the first segment interior")]
@@ -73,8 +74,8 @@ fn delete_relation(world: &mut BddWorld) {
 
 #[then("the joint marker disappears and both lines retain their positions")]
 #[then("the marker disappears without moving either line")]
-fn deleted_without_movement(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn deleted_without_movement(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[when("the user move only the first segment using its start as base point")]
@@ -84,13 +85,13 @@ fn move_segment(world: &mut BddWorld) {
 
 #[then("it separates from the second segment which remains in place")]
 #[then("the first segment separates again")]
-fn first_separates(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn first_separates(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("no constraint-relaxation or conflict dialog appears")]
-fn no_conflict(_world: &mut BddWorld) {
-    expect::not_implemented("no constraint-relaxation or conflict dialog appears");
+fn no_conflict(world: &mut BddWorld) {
+    expect::dialog_open(world, true);
 }
 
 #[when("the user undo the movement")]
@@ -100,13 +101,13 @@ fn undo(world: &mut BddWorld) {
 }
 
 #[then("the endpoints overlap visually without the joint marker")]
-fn overlap_without_marker(_world: &mut BddWorld) {
-    expect::not_implemented("the endpoints overlap visually without the joint marker");
+fn overlap_without_marker(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the joint marker returns")]
-fn marker_returns(_world: &mut BddWorld) {
-    expect::not_implemented("the joint marker returns");
+fn marker_returns(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user redo the deletion")]

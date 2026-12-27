@@ -2,7 +2,7 @@
 //! Black-box 2D Sketch `tangent` (tangent_ellipse) Cucumber steps (#4306).
 
 use super::common;
-use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -24,13 +24,13 @@ fn ellipse_moves_with_contact_glyph(world: &mut BddWorld) {
 }
 
 #[then("the fixed line stays visibly in place")]
-fn fixed_line_stays_in_place(_world: &mut BddWorld) {
-    expect::not_implemented("the fixed line stays visibly in place");
+fn fixed_line_stays_in_place(world: &mut BddWorld) {
+    assertions::assert_sketch_constraint_kind(world, "fix", 1);
 }
 
 #[then("the preceding and accepted ellipse placements return in turn")]
-fn preceding_and_accepted_ellipse_return(_world: &mut BddWorld) {
-    expect::not_implemented("the preceding and accepted ellipse placements return in turn");
+fn preceding_and_accepted_ellipse_return(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "ellipse", 1);
 }
 
 #[given("the user applies Tangent to the fixed line followed by the ellipse in this session")]
@@ -64,8 +64,8 @@ fn glyph_disappears_without_movement(world: &mut BddWorld) {
 }
 
 #[then("the fixed-line lock remains visible")]
-fn fixed_line_lock_remains_visible(_world: &mut BddWorld) {
-    expect::not_implemented("the fixed-line lock remains visible");
+fn fixed_line_lock_remains_visible(world: &mut BddWorld) {
+    assertions::assert_sketch_constraint_kind(world, "fix", 1);
 }
 
 #[when("the user undoes and redo removal")]

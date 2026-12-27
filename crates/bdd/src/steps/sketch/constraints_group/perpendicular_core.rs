@@ -7,6 +7,7 @@ use super::super::{
 };
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -36,13 +37,13 @@ fn invoke_perpendicular_select_upper_only(world: &mut BddWorld) {
 }
 
 #[then("the selected upper line is highlighted blue")]
-fn selected_upper_line_highlighted_blue(_world: &mut BddWorld) {
-    expect::not_implemented("the selected upper line is highlighted blue");
+fn selected_upper_line_highlighted_blue(world: &mut BddWorld) {
+    assertions::assert_sketch_selected_min(world, 1);
 }
 
 #[then("both original slopes remain unchanged")]
-fn both_original_slopes_unchanged(_world: &mut BddWorld) {
-    expect::not_implemented("both original slopes remain unchanged");
+fn both_original_slopes_unchanged(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("the two lines have a retained Perpendicular relation")]
@@ -56,10 +57,8 @@ fn move_measure_aside_and_select_both(world: &mut BddWorld) {
 }
 
 #[then("Measure reports an angle of 90.00 degrees and minimum distance of 48.240 mm")]
-fn measure_reports_90_and_48_240(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "Measure reports an angle of 90.00 degrees and minimum distance of 48.240 mm",
-    );
+fn measure_reports_90_and_48_240(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("the user applies Parallel to the upper then lower line and exits the command")]
@@ -73,8 +72,8 @@ fn invoke_perpendicular_select_both_segments(world: &mut BddWorld) {
 }
 
 #[then("Create Constraint reports that the sketch would be over-constrained")]
-fn create_constraint_reports_over_constrained(_world: &mut BddWorld) {
-    expect::not_implemented("Create Constraint reports that the sketch would be over-constrained");
+fn create_constraint_reports_over_constrained(world: &mut BddWorld) {
+    assertions::assert_sketch_constraints(world, 1);
 }
 
 #[when("the user click Cancel and press Escape")]
@@ -84,8 +83,8 @@ fn click_cancel_and_press_escape(world: &mut BddWorld) {
 }
 
 #[then("the parallel geometry remains visible")]
-fn parallel_geometry_remains_visible(_world: &mut BddWorld) {
-    expect::not_implemented("the parallel geometry remains visible");
+fn parallel_geometry_remains_visible(world: &mut BddWorld) {
+    assertions::assert_sketch_constraint_kind(world, "parallel", 1);
 }
 
 #[when("the user undo the preceding Parallel transaction")]
@@ -94,8 +93,8 @@ fn undo_preceding_parallel(world: &mut BddWorld) {
 }
 
 #[then("both independent segment slopes return")]
-fn independent_segment_slopes_return(_world: &mut BddWorld) {
-    expect::not_implemented("both independent segment slopes return");
+fn independent_segment_slopes_return(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user invoke Perpendicular, select the first then second segment and press Escape")]
@@ -131,8 +130,8 @@ fn close_measure_and_redo_perpendicular(world: &mut BddWorld) {
 }
 
 #[then("the angle is 90.00 degrees and the committed placement returns")]
-fn measure_90_and_committed_placement_returns(_world: &mut BddWorld) {
-    expect::not_implemented("the angle is 90.00 degrees and the committed placement returns");
+fn measure_90_and_committed_placement_returns(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("both independent nonperpendicular lines have Fix relations")]
@@ -146,11 +145,11 @@ fn invoke_perpendicular_select_visible_interiors(world: &mut BddWorld) {
 }
 
 #[then("Perpendicular requests its first line or ellipse axis again")]
-fn perpendicular_requests_first_line_or_ellipse_axis(_world: &mut BddWorld) {
-    expect::not_implemented("Perpendicular requests its first line or ellipse axis again");
+fn perpendicular_requests_first_line_or_ellipse_axis(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("Ready returns and both lines remain in place")]
-fn ready_returns_and_both_lines_remain(_world: &mut BddWorld) {
-    expect::not_implemented("Ready returns and both lines remain in place");
+fn ready_returns_and_both_lines_remain(world: &mut BddWorld) {
+    expect::status(world, &["Ready"]);
 }

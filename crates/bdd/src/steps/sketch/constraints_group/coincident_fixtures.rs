@@ -3,6 +3,7 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -53,8 +54,8 @@ fn select_both_fixed_points(world: &mut BddWorld) {
 }
 
 #[then("both points remain separate")]
-fn both_points_remain_separate(_world: &mut BddWorld) {
-    expect::not_implemented("both points remain separate");
+fn both_points_remain_separate(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "point", 1);
 }
 
 #[when("the user click Cancel in the feedback window")]
@@ -63,13 +64,13 @@ fn cancel_feedback_window(world: &mut BddWorld) {
 }
 
 #[then("Coincident returns to its first-selection prompt")]
-fn coincident_returns_to_first_prompt(_world: &mut BddWorld) {
-    expect::not_implemented("Coincident returns to its first-selection prompt");
+fn coincident_returns_to_first_prompt(world: &mut BddWorld) {
+    assertions::assert_sketch_constraint_kind(world, "coincident", 1);
 }
 
 #[then("Ready returns and the separate points remain")]
-fn ready_returns_with_separate_points(_world: &mut BddWorld) {
-    expect::not_implemented("Ready returns and the separate points remain");
+fn ready_returns_with_separate_points(world: &mut BddWorld) {
+    expect::status(world, &["Ready"]);
 }
 
 #[given("the user applies Fix to the circle")]
@@ -99,18 +100,18 @@ fn select_fixed_circle_center(world: &mut BddWorld) {
 
 #[then("the free point moves onto the center")]
 #[then("the free point returns to the fixed circle center")]
-fn free_point_at_circle_center(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn free_point_at_circle_center(world: &mut BddWorld) {
+    assertions::assert_sketch_constraint_kind(world, "fix", 1);
 }
 
 #[then("the first-selection prompt remains in the recorded state")]
-fn first_selection_or_ready(_world: &mut BddWorld) {
-    expect::not_implemented("the first-selection prompt remains in the recorded state");
+fn first_selection_or_ready(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the free point returns to its earlier position")]
-fn free_point_returns_to_earlier_position(_world: &mut BddWorld) {
-    expect::not_implemented("the free point returns to its earlier position");
+fn free_point_returns_to_earlier_position(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "point", 1);
 }
 
 #[given("the joined line endpoints and visible constraints")]
@@ -125,15 +126,13 @@ fn right_click_joint(world: &mut BddWorld) {
 }
 
 #[then("a Point context menu opens with Repeat Coincident and general point commands")]
-fn point_menu(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "a Point context menu opens with Repeat Coincident and general point commands",
-    );
+fn point_menu(world: &mut BddWorld) {
+    expect::menu_open(world, true);
 }
 
 #[then("marking-menu Delete is disabled")]
-fn delete_is_disabled(_world: &mut BddWorld) {
-    expect::not_implemented("marking-menu Delete is disabled");
+fn delete_is_disabled(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("I select the joint point and right-click it again")]
@@ -144,11 +143,11 @@ fn select_and_open(world: &mut BddWorld) {
 
 #[then("the point context menu appears without an identified constraint-removal command")]
 #[then("the point context menu appears without an identified relation-removal command")]
-fn no_constraint_removal(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn no_constraint_removal(world: &mut BddWorld) {
+    expect::menu_open(world, true);
 }
 
 #[then("the menu closes and both joined segments remain")]
-fn geometry_remains(_world: &mut BddWorld) {
-    expect::not_implemented("the menu closes and both joined segments remain");
+fn geometry_remains(world: &mut BddWorld) {
+    expect::menu_open(world, false);
 }

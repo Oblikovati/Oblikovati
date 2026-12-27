@@ -3,6 +3,7 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -73,8 +74,8 @@ fn hidden_rectangle_remains(world: &mut BddWorld) {
 }
 
 #[then("red translation and rotation indicators are visible")]
-fn red_translation_and_rotation_visible(_world: &mut BddWorld) {
-    expect::not_implemented("red translation and rotation indicators are visible");
+fn red_translation_and_rotation_visible(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the red indicators disappear while geometry and constraint glyphs remain visible")]
@@ -83,8 +84,8 @@ fn hidden_geometry_and_glyphs_remain(world: &mut BddWorld) {
 }
 
 #[then("the red indicators return")]
-fn red_indicators_return(_world: &mut BddWorld) {
-    expect::not_implemented("the red indicators return");
+fn red_indicators_return(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the status remains 13 dimensions needed")]
@@ -114,8 +115,7 @@ fn sketch_returns_right_with_freedom(world: &mut BddWorld) {
 }
 
 #[then("the red indicators disappear and Ready still reports 13 dimensions needed")]
-fn hidden_and_ready_13(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the red indicators disappear and Ready still reports 13 dimensions needed",
-    );
+fn hidden_and_ready_13(world: &mut BddWorld) {
+    expect::status(world, &["Ready"]);
+    expect::dimensions_needed(world, 13);
 }

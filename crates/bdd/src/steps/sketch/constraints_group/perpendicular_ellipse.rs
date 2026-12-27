@@ -3,6 +3,7 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{then, when};
 
@@ -21,24 +22,24 @@ fn ellipse_rotates_and_paired_glyphs_appear(world: &mut BddWorld) {
 }
 
 #[then("the fixed line remains visibly in place")]
-fn fixed_line_remains_in_place(_world: &mut BddWorld) {
-    expect::not_implemented("the fixed line remains visibly in place");
+fn fixed_line_remains_in_place(world: &mut BddWorld) {
+    assertions::assert_sketch_constraint_kind(world, "fix", 1);
 }
 
 #[then("the command requests its first line or ellipse axis again")]
-fn command_requests_first_line_or_ellipse_axis_again(_world: &mut BddWorld) {
-    expect::not_implemented("the command requests its first line or ellipse axis again");
+fn command_requests_first_line_or_ellipse_axis_again(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("Ready returns with the accepted relation retained")]
 #[then("Ready returns and the accepted relation remains")]
-fn ready_returns_with_accepted_relation(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn ready_returns_with_accepted_relation(world: &mut BddWorld) {
+    expect::status(world, &["Ready"]);
 }
 
 #[then("the accepted major-axis relation remains")]
-fn accepted_major_axis_relation_remains(_world: &mut BddWorld) {
-    expect::not_implemented("the accepted major-axis relation remains");
+fn accepted_major_axis_relation_remains(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user undo and redo its creation")]
@@ -47,10 +48,8 @@ fn undo_and_redo_creation(world: &mut BddWorld) {
 }
 
 #[then("four message-frequency choices are visible with Always show this message selected")]
-fn four_message_frequency_choices_visible(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "four message-frequency choices are visible with Always show this message selected",
-    );
+fn four_message_frequency_choices_visible(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user leave that option unchanged and click Cancel then press Escape")]

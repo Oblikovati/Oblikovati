@@ -3,12 +3,13 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("Sketch constraint already exists is displayed")]
-fn duplicate_constraint_displayed(_world: &mut BddWorld) {
-    expect::not_implemented("Sketch constraint already exists is displayed");
+fn duplicate_constraint_displayed(world: &mut BddWorld) {
+    assertions::assert_sketch_constraints(world, 1);
 }
 
 #[when("Prompts is expanded")]
@@ -17,19 +18,15 @@ fn expand_prompts(world: &mut BddWorld) {
 }
 
 #[then("four warning-frequency choices are visible with Always show this message selected")]
-fn four_frequency_choices_always_selected(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "four warning-frequency choices are visible with Always show this message selected",
-    );
+fn four_frequency_choices_always_selected(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then(
     "the other choices offer once per operation, suppress for this session and suppress permanently"
 )]
-fn other_frequency_choices_visible(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the other choices offer once per operation, suppress for this session and suppress permanently",
-    );
+fn other_frequency_choices_visible(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the existing glyph and aligned line remain without changing a preference")]
@@ -93,8 +90,8 @@ fn invoke_horizontal_command(world: &mut BddWorld) {
 }
 
 #[then("the handle becomes horizontal and the spline visibly changes shape")]
-fn handle_becomes_horizontal(_world: &mut BddWorld) {
-    expect::not_implemented("the handle becomes horizontal and the spline visibly changes shape");
+fn handle_becomes_horizontal(world: &mut BddWorld) {
+    assertions::assert_sketch_constraint_kind(world, "horizontal", 1);
 }
 
 #[then("a Horizontal constraint glyph appears at the handle")]

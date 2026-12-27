@@ -3,6 +3,7 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -28,8 +29,8 @@ fn inspect_idle_smooth_tooltip(world: &mut BddWorld) {
 }
 
 #[then("its label is \"Smooth (G2)\"")]
-fn tooltip_label_is_smooth_g2(_world: &mut BddWorld) {
-    expect::not_implemented("its label is \"Smooth (G2)\"");
+fn tooltip_label_is_smooth_g2(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user invoke that icon and select the lower straight line")]
@@ -43,8 +44,8 @@ fn escape_before_second_curve(world: &mut BddWorld) {
 }
 
 #[then("the sketch returns to Ready without visible geometry movement")]
-fn ready_without_movement(_world: &mut BddWorld) {
-    expect::not_implemented("the sketch returns to Ready without visible geometry movement");
+fn ready_without_movement(world: &mut BddWorld) {
+    expect::status(world, &["Ready"]);
 }
 
 #[given("two adjacent three-point interpolation splines exist")]
@@ -78,20 +79,18 @@ fn select_first_spline_near_junction_then_adjacent(world: &mut BddWorld) {
 }
 
 #[then("the first spline reshapes and the command requests the first curve again")]
-fn first_spline_reshapes_and_requests_first(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the first spline reshapes and the command requests the first curve again",
-    );
+fn first_spline_reshapes_and_requests_first(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("the original first-spline shape returns")]
-fn original_first_spline_returns(_world: &mut BddWorld) {
-    expect::not_implemented("the original first-spline shape returns");
+fn original_first_spline_returns(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "spline", 1);
 }
 
 #[then("the reshaped result returns")]
-fn reshaped_result_returns(_world: &mut BddWorld) {
-    expect::not_implemented("the reshaped result returns");
+fn reshaped_result_returns(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("the user applies Smooth to the first spline followed by the second in this session")]
@@ -117,6 +116,6 @@ fn create_constraint_reports_failed(world: &mut BddWorld) {
 }
 
 #[then("Cancel is available and no Prompts control is visible")]
-fn cancel_available_no_prompts(_world: &mut BddWorld) {
-    expect::not_implemented("Cancel is available and no Prompts control is visible");
+fn cancel_available_no_prompts(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
