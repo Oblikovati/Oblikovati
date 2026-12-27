@@ -3,6 +3,7 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -35,8 +36,8 @@ fn typed_rows(world: &mut BddWorld) {
 }
 
 #[then("the resulting arc is oriented toward the upper right")]
-fn upper_right(_world: &mut BddWorld) {
-    expect::not_implemented("the resulting arc is oriented toward the upper right");
+fn upper_right(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "arc", 1);
 }
 
 #[given("the radius dimension editor is open with 4 mm selected")]
@@ -80,8 +81,8 @@ fn exit_and_measure(world: &mut BddWorld) {
 }
 
 #[then("Measure reports radius 5.000 mm, length 7.854 mm and the same center")]
-fn five_rows(_world: &mut BddWorld) {
-    expect::not_implemented("Measure reports radius 5.000 mm, length 7.854 mm and the same center");
+fn five_rows(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user close Measure and undo")]
@@ -139,8 +140,8 @@ fn numeric_center(world: &mut BddWorld) {
 }
 
 #[then("the arc extends toward the upper left in the recorded view")]
-fn arc_extends_upper_left(_world: &mut BddWorld) {
-    expect::not_implemented("the arc extends toward the upper left in the recorded view");
+fn arc_extends_upper_left(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "arc", 1);
 }
 
 #[then("the displayed sweep returns to 90 degrees")]

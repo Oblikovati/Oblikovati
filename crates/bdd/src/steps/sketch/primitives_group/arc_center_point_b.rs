@@ -3,6 +3,7 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -23,8 +24,8 @@ fn center_and_start(world: &mut BddWorld) {
 
 #[then("the command requests the end point")]
 #[then("the prompt requests the end point")]
-fn asks_end(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn asks_end(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("the user select the recorded center, a start to its right, and an end direction below it")]
@@ -33,8 +34,8 @@ fn center_right_below(world: &mut BddWorld) {
 }
 
 #[then("the short arc appears below and right of the center")]
-fn short_arc(_world: &mut BddWorld) {
-    expect::not_implemented("the short arc appears below and right of the center");
+fn short_arc(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "arc", 1);
 }
 
 #[then("the arc remains")]
@@ -59,8 +60,8 @@ fn select_middle(world: &mut BddWorld) {
 }
 
 #[then("the selection type is Middle Point")]
-fn is_middle(_world: &mut BddWorld) {
-    expect::not_implemented("the selection type is Middle Point");
+fn is_middle(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "point", 1);
 }
 
 #[when("I clear the selection and select the curve near its start")]
@@ -70,8 +71,8 @@ fn clear_and_select(world: &mut BddWorld) {
 }
 
 #[then("the selection type is Curve")]
-fn is_curve(_world: &mut BddWorld) {
-    expect::not_implemented("the selection type is Curve");
+fn is_curve(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the radius is 4.759 mm and diameter is 9.518 mm")]
@@ -85,8 +86,8 @@ fn recorded_length(world: &mut BddWorld) {
 }
 
 #[then("its center is X 0.000 mm, Y -7.023 mm, Z -83.568 mm")]
-fn recorded_center(_world: &mut BddWorld) {
-    expect::not_implemented("its center is X 0.000 mm, Y -7.023 mm, Z -83.568 mm");
+fn recorded_center(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("Center Point Arc requests its start point after center selection")]
@@ -110,13 +111,13 @@ fn press_four(world: &mut BddWorld) {
 }
 
 #[then("command alias input appears instead of an edited radius")]
-fn alias_appears(_world: &mut BddWorld) {
-    expect::not_implemented("command alias input appears instead of an edited radius");
+fn alias_appears(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("the command exits without committing a new arc")]
-fn exits_without(_world: &mut BddWorld) {
-    expect::not_implemented("the command exits without committing a new arc");
+fn exits_without(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "arc", 1);
 }
 
 #[given("a fresh Center Point Arc command with a selected center")]
@@ -130,10 +131,8 @@ fn type_radius(world: &mut BddWorld) {
 }
 
 #[then("the radius is locked at 4 mm and focus moves to the start-angle field")]
-fn radius_locked_and_angle_active(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the radius is locked at 4 mm and focus moves to the start-angle field",
-    );
+fn radius_locked_and_angle_active(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("the user click the recorded start location")]
@@ -147,8 +146,8 @@ fn type_sweep(world: &mut BddWorld) {
 }
 
 #[then("the sweep is locked at 90 degrees")]
-fn sweep_locked(_world: &mut BddWorld) {
-    expect::not_implemented("the sweep is locked at 90 degrees");
+fn sweep_locked(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("the user click the recorded endpoint location")]

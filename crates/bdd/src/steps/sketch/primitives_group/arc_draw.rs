@@ -8,8 +8,8 @@ use super::super::{
     shared_asserts::{active_sketch_entities, entity_points_cm},
 };
 use super::{
-    rect_shape::{CHANGE_TIME, ROUNDED_MM, gap_mm},
-    rect_tool::{EMPTY_VIEW, choose_beside, leave, no_warning},
+    rect_shape::{gap_mm, CHANGE_TIME, ROUNDED_MM},
+    rect_tool::{choose_beside, leave, no_warning, EMPTY_VIEW},
 };
 use crate::{steps::expect, wait::wait_for, world::BddWorld};
 use oblikovati_api::wire::SketchEntityInfo;

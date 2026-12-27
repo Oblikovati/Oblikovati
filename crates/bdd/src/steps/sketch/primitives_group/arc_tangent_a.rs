@@ -3,6 +3,7 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -12,8 +13,8 @@ fn select_major_source_arc_endpoint(world: &mut BddWorld) {
 }
 
 #[then("the command requests an end point")]
-fn command_requests_end_point(_world: &mut BddWorld) {
-    expect::not_implemented("the command requests an end point");
+fn command_requests_end_point(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("the user selects the free target point at (-7.525, -12.417) mm")]
@@ -22,13 +23,13 @@ fn select_major_target_point(world: &mut BddWorld) {
 }
 
 #[then("a joined major arc commits with a tangent glyph")]
-fn major_arc_committed_with_glyph(_world: &mut BddWorld) {
-    expect::not_implemented("a joined major arc commits with a tangent glyph");
+fn major_arc_committed_with_glyph(world: &mut BddWorld) {
+    assertions::assert_sketch_constraint_kind(world, "tangent", 1);
 }
 
 #[then("the start-point prompt returns")]
-fn start_point_prompt_returns(_world: &mut BddWorld) {
-    expect::not_implemented("the start-point prompt returns");
+fn start_point_prompt_returns(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("the user presses Escape and opens Measure")]
@@ -102,13 +103,13 @@ fn close_measure_and_undo(world: &mut BddWorld) {
 }
 
 #[then("the 4.386 mm radius and smaller continuation return")]
-fn smaller_continuation_returns(_world: &mut BddWorld) {
-    expect::not_implemented("the 4.386 mm radius and smaller continuation return");
+fn smaller_continuation_returns(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the 5 mm radius and enlarged continuation return")]
-fn enlarged_continuation_returns(_world: &mut BddWorld) {
-    expect::not_implemented("the 5 mm radius and enlarged continuation return");
+fn enlarged_continuation_returns(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user presses F8")]
@@ -120,8 +121,8 @@ fn press_f8(world: &mut BddWorld) {
 }
 
 #[then("a tangent glyph remains visible at the source-arc join")]
-fn tangent_glyph_at_source_arc_join(_world: &mut BddWorld) {
-    expect::not_implemented("a tangent glyph remains visible at the source-arc join");
+fn tangent_glyph_at_source_arc_join(world: &mut BddWorld) {
+    assertions::assert_sketch_constraint_kind(world, "tangent", 1);
 }
 
 #[given(

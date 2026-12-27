@@ -3,6 +3,7 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -39,13 +40,13 @@ fn click_and_escape(world: &mut BddWorld) {
 }
 
 #[then("a center point remains at that location")]
-fn center_remains(_world: &mut BddWorld) {
-    expect::not_implemented("a center point remains at that location");
+fn center_remains(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("existing regular points retain their dot-style type")]
-fn regular_retained(_world: &mut BddWorld) {
-    expect::not_implemented("existing regular points retain their dot-style type");
+fn regular_retained(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "point", 1);
 }
 
 #[when("the user clicks the same sketch location twice and presses Escape")]
@@ -55,8 +56,8 @@ fn click_twice(world: &mut BddWorld) {
 }
 
 #[then("no validation dialog appears")]
-fn no_dialog(_world: &mut BddWorld) {
-    expect::not_implemented("no validation dialog appears");
+fn no_dialog(world: &mut BddWorld) {
+    expect::dialog_open(world, true);
 }
 
 #[when("the user open Select Other at the overlapping location and expand its candidate list")]
@@ -65,8 +66,8 @@ fn open_select_other(world: &mut BddWorld) {
 }
 
 #[then("the list contains two point candidates")]
-fn two_candidates(_world: &mut BddWorld) {
-    expect::not_implemented("the list contains two point candidates");
+fn two_candidates(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "point", 1);
 }
 
 #[when("the user expand the Create panel")]

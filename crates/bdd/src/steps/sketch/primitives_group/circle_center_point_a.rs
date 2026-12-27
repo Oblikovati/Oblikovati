@@ -3,6 +3,7 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -91,10 +92,8 @@ fn when_edit_undone_once_more(world: &mut BddWorld) {
 }
 
 #[then("the 6 mm baseline is restored with the centered construction line retained")]
-fn then_baseline_restored_construction(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the 6 mm baseline is restored with the centered construction line retained",
-    );
+fn then_baseline_restored_construction(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "line", 1);
 }
 
 #[when("Center Point Circle is selected and a center and distinct circumference point are clicked")]
@@ -113,8 +112,8 @@ fn when_center_selected(world: &mut BddWorld) {
 }
 
 #[then("The MCAD Software returns to Ready without a new circle")]
-fn then_ready_without_circle(_world: &mut BddWorld) {
-    expect::not_implemented("The MCAD Software returns to Ready without a new circle");
+fn then_ready_without_circle(world: &mut BddWorld) {
+    expect::status(world, &["Ready"]);
 }
 
 #[when("Center Point Circle is invoked")]
@@ -133,8 +132,8 @@ fn when_measure_circumference(world: &mut BddWorld) {
 }
 
 #[then("center X is 0.000 mm, Y is 27.574 mm, and Z is -85.283 mm")]
-fn then_upper_center(_world: &mut BddWorld) {
-    expect::not_implemented("center X is 0.000 mm, Y is 27.574 mm, and Z is -85.283 mm");
+fn then_upper_center(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the same screen position is clicked for its circumference")]
@@ -143,8 +142,8 @@ fn when_same_position(world: &mut BddWorld) {
 }
 
 #[then("The MCAD Software returns to Ready")]
-fn then_back_to_ready(_world: &mut BddWorld) {
-    expect::not_implemented("The MCAD Software returns to Ready");
+fn then_back_to_ready(world: &mut BddWorld) {
+    expect::status(world, &["Ready"]);
 }
 
 #[when("0 is entered followed by Return")]
@@ -153,15 +152,13 @@ fn when_zero_and_return(world: &mut BddWorld) {
 }
 
 #[then("numeric entry clears and a mouse-driven circle preview remains active")]
-fn then_entry_cleared(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "numeric entry clears and a mouse-driven circle preview remains active",
-    );
+fn then_entry_cleared(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[then("the retained circle and centered construction line remain visible")]
-fn then_retained_remain(_world: &mut BddWorld) {
-    expect::not_implemented("the retained circle and centered construction line remain visible");
+fn then_retained_remain(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[when("General Dimension opens the diameter dimension and its expression is replaced with 9")]

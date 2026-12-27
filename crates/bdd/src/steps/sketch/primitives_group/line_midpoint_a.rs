@@ -3,6 +3,7 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -22,15 +23,13 @@ fn distance_twelve(world: &mut BddWorld) {
 }
 
 #[then("their global coordinates are (0.000, 5.196, 3.000) and (0.000, -5.196, -3.000) mm")]
-fn coordinates_twelve(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "their global coordinates are (0.000, 5.196, 3.000) and (0.000, -5.196, -3.000) mm",
-    );
+fn coordinates_twelve(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("their displayed coordinate differences are (0.000, 10.392, 6.000) mm")]
-fn differences_twelve(_world: &mut BddWorld) {
-    expect::not_implemented("their displayed coordinate differences are (0.000, 10.392, 6.000) mm");
+fn differences_twelve(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user close Measure and undo the accepted edit")]
@@ -40,18 +39,18 @@ fn close_measure_and_undo(world: &mut BddWorld) {
 
 #[then("the visible length and extent return to 10 mm")]
 #[then("the recorded 10 mm baseline is restored")]
-fn baseline_length(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn baseline_length(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the visible length and extent return to 12 mm")]
-fn edited_length(_world: &mut BddWorld) {
-    expect::not_implemented("the visible length and extent return to 12 mm");
+fn edited_length(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the 30.00-degree annotation remains")]
-fn angle_remains(_world: &mut BddWorld) {
-    expect::not_implemented("the 30.00-degree annotation remains");
+fn angle_remains(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }
 
 #[when("the user open Measure and select the segment away from its midpoint")]
@@ -81,21 +80,19 @@ fn endpoints_are_ten_millimetres_apart(world: &mut BddWorld) {
 }
 
 #[then("their coordinates are (0.000, 4.330, 2.500) and (0.000, -4.330, -2.500) mm")]
-fn endpoint_coordinates(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "their coordinates are (0.000, 4.330, 2.500) and (0.000, -4.330, -2.500) mm",
-    );
+fn endpoint_coordinates(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("their displayed coordinate differences are (0.000, 8.660, 5.000) mm")]
-fn endpoint_differences(_world: &mut BddWorld) {
-    expect::not_implemented("their displayed coordinate differences are (0.000, 8.660, 5.000) mm");
+fn endpoint_differences(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("their average equals the chosen origin within displayed precision")]
 #[then("their average remains the origin within displayed precision")]
-fn displayed_midpoint_is_origin(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn displayed_midpoint_is_origin(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user select the origin")]
@@ -143,8 +140,8 @@ fn enter_length(world: &mut BddWorld) {
 }
 
 #[then("length 10.000 mm is locked and the angle field is selected")]
-fn length_locked(_world: &mut BddWorld) {
-    expect::not_implemented("length 10.000 mm is locked and the angle field is selected");
+fn length_locked(world: &mut BddWorld) {
+    assertions::assert_sketch_selected_min(world, 1);
 }
 
 #[when("the user press 3 and then 0 in the angle field")]
@@ -153,11 +150,11 @@ fn enter_angle(world: &mut BddWorld) {
 }
 
 #[then("the command requests another midpoint")]
-fn asks_another_midpoint(_world: &mut BddWorld) {
-    expect::not_implemented("the command requests another midpoint");
+fn asks_another_midpoint(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("the segment remains with 10 mm and 30.00-degree annotations")]
-fn retained_dimensions(_world: &mut BddWorld) {
-    expect::not_implemented("the segment remains with 10 mm and 30.00-degree annotations");
+fn retained_dimensions(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }

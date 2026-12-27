@@ -8,7 +8,7 @@ use super::super::{
     shared_asserts::{active_sketch_entities, entity_points_cm},
 };
 use super::{
-    rect_shape::{CHANGE_TIME, Ends, ROUNDED_MM, ends_of, gap_mm, lines},
+    rect_shape::{ends_of, gap_mm, lines, Ends, CHANGE_TIME, ROUNDED_MM},
     rect_tool::{choose_beside, no_warning},
 };
 use crate::{steps::expect, wait::wait_for, world::BddWorld};

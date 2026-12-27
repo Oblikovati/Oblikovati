@@ -11,7 +11,7 @@ use super::super::{
     },
     shared_asserts::active_sketch_entities,
 };
-use super::rect_shape::{CHANGE_TIME, lines, note_lines, note_shape};
+use super::rect_shape::{lines, note_lines, note_shape, CHANGE_TIME};
 use crate::{steps::expect, wait::wait_for, world::BddWorld};
 use cucumber::gherkin::Step;
 
