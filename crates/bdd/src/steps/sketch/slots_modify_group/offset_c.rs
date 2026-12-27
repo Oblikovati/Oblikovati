@@ -24,17 +24,15 @@ fn open_empty_xy(world: &mut BddWorld) {
 )]
 fn draw_circle_and_extrude(world: &mut BddWorld) {
     let sid = common::ensure_active_sketch(world);
-    let _ = world
-        .client()
-        .expect("wire client")
-        .sketch()
-        .add_entity(&oblikovati_api::wire::AddSketchEntityArgs {
+    let _ = world.client().expect("wire client").sketch().add_entity(
+        &oblikovati_api::wire::AddSketchEntityArgs {
             sketch_index: sid,
             kind: "circle".into(),
             points: Some(vec![crate::mm_point([0.0, 0.0])]),
             radius: "10 mm".into(),
             ..Default::default()
-        });
+        },
+    );
 }
 
 #[given("the user creates and finishes an empty Sketch2")]

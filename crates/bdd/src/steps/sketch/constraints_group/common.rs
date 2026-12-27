@@ -393,14 +393,12 @@ pub(super) fn delete_last_constraint_kind(world: &mut BddWorld, kind_needles: &[
             .iter()
             .any(|needle| lower.contains(&needle.to_ascii_lowercase()))
     }) {
-        let _ = world
-            .client()
-            .expect("wire client")
-            .constrain()
-            .delete(&oblikovati_api::wire::DeleteConstraintArgs {
+        let _ = world.client().expect("wire client").constrain().delete(
+            &oblikovati_api::wire::DeleteConstraintArgs {
                 sketch_index: sid,
                 constraint_index: idx as i64,
-            });
+            },
+        );
     }
     set_all_glyphs(world, false);
 }
