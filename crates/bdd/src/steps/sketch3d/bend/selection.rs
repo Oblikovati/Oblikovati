@@ -80,7 +80,11 @@ fn no_command_and_constraints_visibility(world: &mut BddWorld, visibility: Strin
 
 #[when("the user right-clicks an unobstructed interior portion of the rounded bend")]
 fn right_click_rounded_bend_body(world: &mut BddWorld) {
-    right_click_viewport(world, 35, 5);
+    crate::steps::sketch3d::constraint_ops::aim_and_right_click_nth_entity(
+        world,
+        SKETCH3_D_ENTITY_ARC.0.as_ref(),
+        0,
+    );
 }
 
 #[then("the rounded bend appears blue as the selected curve")]
@@ -118,7 +122,11 @@ fn context_list_copy_and_curvature(world: &mut BddWorld) {
 )]
 #[given("the user selects an adjoining straight segment")]
 fn click_adjoining_straight_segment(world: &mut BddWorld) {
-    click_viewport(world, -20, 0);
+    crate::steps::sketch3d::constraint_ops::aim_and_click_nth_entity(
+        world,
+        SKETCH3_D_ENTITY_LINE.0.as_ref(),
+        0,
+    );
 }
 
 #[then("the clicked straight segment appears blue")]
@@ -171,7 +179,8 @@ fn view_presents_bend_and_line_close(world: &mut BddWorld) {
 
 #[when("the user clicks near their visible junction and opens the candidate list")]
 fn click_near_junction_and_open_candidates(world: &mut BddWorld) {
-    click_viewport(world, 25, 0);
+    let (_, start, _) = crate::steps::sketch3d::constraint_ops::arc_points_3d(world, 0);
+    crate::steps::sketch3d::constraint_ops::aim_and_click_3d_point(world, start);
     click_control(world, "Show candidates");
 }
 
