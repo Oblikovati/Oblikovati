@@ -313,19 +313,30 @@ fn shown_regions_are_on(world: &mut BddWorld) {
     }
 }
 
-/// The product has no rules, thus the menu has no row for their log and their automation.
 #[then(
     "the menu lists the viewport orientation control, navigation bar, contextual command toolbar, status bar, document tabs, marking menu, model browser, rule log, rule automation and favorites"
 )]
-fn menu_lists_regions(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the menu lists the viewport orientation control, navigation bar, contextual command toolbar, status bar, document tabs, marking menu, model browser, rule log, rule automation and favorites",
+fn menu_lists_regions(world: &mut BddWorld) {
+    tree::expect_menu(
+        world,
+        &[
+            "ViewCube",
+            "Navigation Bar",
+            "Mini-Toolbar",
+            "Status Bar",
+            "Document Tabs",
+            "Marking Menu",
+            BROWSER_ROW,
+            "Rule Log",
+            "Rule Automation",
+            "Favorites",
+        ],
     );
 }
 
 #[then("the contextual command toolbar, rule log, rule automation and favorites are unchecked")]
-fn hidden_regions_are_off(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the contextual command toolbar, rule log, rule automation and favorites are unchecked",
-    );
+fn hidden_regions_are_off(world: &mut BddWorld) {
+    for row in ["Mini-Toolbar", "Rule Log", "Rule Automation", "Favorites"] {
+        expect_mark(world, row, false);
+    }
 }

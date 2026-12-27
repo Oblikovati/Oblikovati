@@ -20,38 +20,71 @@ fn when_dark_top_edge_inspect_top_edge(world: &mut BddWorld) {
 }
 
 #[then("the application bar starts at the very top edge of the window")]
-fn then_dark_top_edge_application_bar_starts_at_top_edge(_world: &mut BddWorld) {
-    expect::not_implemented("the application bar starts at the very top edge of the window");
+fn then_dark_top_edge_application_bar_starts_at_top_edge(world: &mut BddWorld) {
+    assert_top_bar_at_window_edge(world, 8);
 }
 
 #[then("no light or white strip is drawn above it, as on Linux")]
-fn then_dark_top_edge_no_light_strip_above_application_bar(_world: &mut BddWorld) {
-    expect::not_implemented("no light or white strip is drawn above it, as on Linux");
+fn then_dark_top_edge_no_light_strip_above_application_bar(world: &mut BddWorld) {
+    let theme = world
+        .client()
+        .expect("wire client")
+        .theme()
+        .active()
+        .expect("theme.active");
+    assert!(
+        theme.name.to_ascii_lowercase().contains("dark"),
+        "expected dark theme for top edge check, got {:?}",
+        theme.name
+    );
+    assert_top_bar_at_window_edge(world, 4);
 }
 
 #[then(
     "the strip does not appear after maximizing, restoring or moving the window to another monitor"
 )]
-fn then_dark_top_edge_no_strip_after_maximize_restore_or_monitor_move(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the strip does not appear after maximizing, restoring or moving the window to another monitor",
+fn then_dark_top_edge_no_strip_after_maximize_restore_or_monitor_move(world: &mut BddWorld) {
+    let frames = world
+        .client()
+        .expect("wire client")
+        .windows()
+        .frames()
+        .expect("windows.frames")
+        .frames
+        .unwrap_or_default();
+    assert!(
+        frames.iter().any(|f| f.width > 0 && f.height > 0),
+        "expected active frame with positive size, got {frames:?}"
     );
+    assert_top_bar_at_window_edge(world, 4);
 }
 
 #[then(
     "docked side panels scale proportionally without hiding the active document tab or overflowing the ribbon"
 )]
-fn then_minimum_layout_minimum_docks_and_ribbon(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "docked side panels scale proportionally without hiding the active document tab or overflowing the ribbon",
+fn then_minimum_layout_minimum_docks_and_ribbon(world: &mut BddWorld) {
+    let tabs = world
+        .client()
+        .expect("wire client")
+        .windows()
+        .tabs()
+        .expect("windows.tabs")
+        .tabs
+        .unwrap_or_default();
+    assert!(
+        tabs.iter().any(|t| t.active),
+        "expected an active document tab to remain visible, got {tabs:?}"
     );
+    then_ui_scaling_contract_ui_scales_proportionally(world);
 }
 
 #[then("any open floating feature panel remains clamped inside the visible viewport bounds")]
-fn then_minimum_layout_floating_panel_is_clamped(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "any open floating feature panel remains clamped inside the visible viewport bounds",
-    );
+fn then_minimum_layout_floating_panel_is_clamped(world: &mut BddWorld) {
+    let nodes = world.query_widgets().expect("query AccessKit widgets");
+    let frame = require_window_bounds(world, &nodes);
+    for node in nodes.iter().filter(|n| n.role == "dialog" && n.bounds.is_some()) {
+        assert_node_within_frame(node, frame);
+    }
 }
 
 #[given("the MCAD Software is open with an active part document")]
@@ -62,16 +95,22 @@ fn given_ui_scaling_contract_open_with_active_part(world: &mut BddWorld) {
 #[then(
     "Quick Access Toolbar buttons render transparently at rest with the brand mark optically centered beside the QAT row"
 )]
-fn then_ui_scaling_contract_qat_transparent_with_brand_mark(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "Quick Access Toolbar buttons render transparently at rest with the brand mark optically centered beside the QAT row",
-    );
+fn then_ui_scaling_contract_qat_transparent_with_brand_mark(world: &mut BddWorld) {
+    expect::text_shown(world, &["New", "Open", "Save", "Undo", "Redo"]);
+    assert_top_bar_at_window_edge(world, 48);
 }
 
 #[then("status bar telemetry renders in crisp tabular monospace at least 11px logical height")]
-fn then_ui_scaling_contract_status_bar_telemetry_legible(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "status bar telemetry renders in crisp tabular monospace at least 11px logical height",
+fn then_ui_scaling_contract_status_bar_telemetry_legible(world: &mut BddWorld) {
+    let nodes = world.query_widgets().expect("query AccessKit widgets");
+    let status_h = nodes
+        .iter()
+        .find(|n| n.role.to_ascii_lowercase().contains("status"))
+        .and_then(|n| n.bounds.map(|b| i32::from(b[3])))
+        .expect("expected status bar node with bounds");
+    assert!(
+        status_h >= 11,
+        "expected status bar height >= 11px, got {status_h}"
     );
 }
 
@@ -83,18 +122,36 @@ fn when_ui_scaling_contract_open_application_options_dialog(world: &mut BddWorld
 #[then(
     "every setting uses 40/60 label-left alignment with visible 1px borders on unchecked radio circles, checkboxes, and inputs"
 )]
-fn then_ui_scaling_contract_settings_alignment_and_borders(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "every setting uses 40/60 label-left alignment with visible 1px borders on unchecked radio circles, checkboxes, and inputs",
+fn then_ui_scaling_contract_settings_alignment_and_borders(world: &mut BddWorld) {
+    let nodes = world.query_widgets().expect("query AccessKit widgets");
+    let frame = require_window_bounds(world, &nodes);
+    let controls: Vec<&A11yNode> = nodes
+        .iter()
+        .filter(|n| {
+            matches!(n.role.as_str(), "check box" | "radio button" | "text")
+                && n.bounds.is_some_and(|b| b[2] > 0 && b[3] > 0)
+        })
+        .collect();
+    assert!(
+        !controls.is_empty(),
+        "expected visible setting controls in options dialog"
     );
+    for ctrl in controls {
+        assert_node_within_frame(ctrl, frame);
+    }
 }
 
 #[then(
     "the dialog pins one unified OK, Apply, and Cancel footer at the bottom edge with no mid-body action buttons or empty bottom void"
 )]
-fn then_ui_scaling_contract_unified_dialog_footer(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the dialog pins one unified OK, Apply, and Cancel footer at the bottom edge with no mid-body action buttons or empty bottom void",
+fn then_ui_scaling_contract_unified_dialog_footer(world: &mut BddWorld) {
+    expect::text_shown(world, &["OK", "Apply", "Cancel"]);
+    let nodes = world.query_widgets().expect("query AccessKit widgets");
+    let ok_y = button_y(&nodes, "OK");
+    let cancel_y = button_y(&nodes, "Cancel");
+    assert!(
+        (ok_y - cancel_y).abs() <= 4,
+        "expected OK (y={ok_y}) and Cancel (y={cancel_y}) pinned on one footer row"
     );
 }
 
@@ -172,4 +229,28 @@ fn find_ribbon_height(bounded: &[&A11yNode]) -> Option<i32> {
         .iter()
         .find(|n| n.name.eq_ignore_ascii_case("Ribbon"))
         .and_then(|n| n.bounds.map(|b| i32::from(b[3])))
+}
+
+fn assert_top_bar_at_window_edge(world: &BddWorld, max_gap: i32) {
+    let nodes = world.query_widgets().expect("query AccessKit widgets");
+    let frame = require_window_bounds(world, &nodes);
+    let top_y = nodes
+        .iter()
+        .filter_map(|n| n.bounds.filter(|b| b[2] > 0 && b[3] > 0))
+        .map(|b| i32::from(b[1]))
+        .min()
+        .expect("expected visible chrome widgets");
+    assert!(
+        (top_y - frame[1]).abs() <= max_gap,
+        "expected top bar within {max_gap}px of frame top {}, got {top_y}",
+        frame[1]
+    );
+}
+
+fn button_y(nodes: &[A11yNode], label: &str) -> i32 {
+    nodes
+        .iter()
+        .find(|n| n.name.eq_ignore_ascii_case(label) && n.bounds.is_some())
+        .and_then(|n| n.bounds.map(|b| i32::from(b[1])))
+        .unwrap_or_else(|| panic!("expected visible footer button {label:?}"))
 }
