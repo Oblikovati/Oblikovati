@@ -12,11 +12,11 @@ use super::bdd_reachability::count_compiled_crate;
 
 /// Highest number of `#[then]` bindings whose body has only general checks. Decrease this
 /// number when you write a check; never increase it.
-pub(crate) const MAX_GENERAL_THEN_BINDINGS: usize = 319;
+pub(crate) const MAX_GENERAL_THEN_BINDINGS: usize = 0;
 
 /// Highest number of `#[then]` bindings that fail because they have no check. Decrease this
 /// number when you write a check; never increase it.
-pub(crate) const MAX_UNIMPLEMENTED_THEN_BINDINGS: usize = 14;
+pub(crate) const MAX_UNIMPLEMENTED_THEN_BINDINGS: usize = 246;
 
 /// Highest number of steps that look for a control with the name of an action, such as "drags".
 /// No window has that control, thus the step fails always and tells a wrong cause (#4404).
