@@ -116,13 +116,21 @@ fn two_operands(
         (Shape::Line, Shape::Line) if *kind == DIM_CONSTRAINT_ANGLE => {
             line_angle_creation(sketch, ids, request)
         }
-        (Shape::Point, Shape::Line) if *kind == DIM_CONSTRAINT_OFFSET => {
-            let linear_diameter = request.linear_diameter;
-            seeded(Offset {
-                point_line: ids,
-                linear_diameter,
-            })
-        }
+        _ => two_mixed_operands(kind, [first, second], request),
+    }
+}
+
+fn two_mixed_operands(
+    kind: &DimensionConstraintKind,
+    [first, second]: [Operand; 2],
+    request: &AddDimensionArgs,
+) -> Option<Creation> {
+    let ids = [first.id, second.id];
+    match (first.shape, second.shape) {
+        (Shape::Point, Shape::Line) if *kind == DIM_CONSTRAINT_OFFSET => seeded(Offset {
+            point_line: ids,
+            linear_diameter: request.linear_diameter,
+        }),
         (Shape::Line, s) if s.is_circular() && *kind == DIM_CONSTRAINT_TANGENT_DISTANCE => {
             tangent_distance_creation(ids, request)
         }

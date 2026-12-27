@@ -355,20 +355,25 @@ pub(super) fn insert_spline(
     kind: SketchSplineKind,
 ) -> Result<Vec<u64>, Error> {
     if pts.len() < 2 {
-        let len = pts.len();
         return Err(Error(format!(
-            "spline points len {len}: expected at least 2 [x, y] points"
+            "spline points len {}: expected at least 2 [x, y] points",
+            pts.len()
         )));
     }
-    let pt_ids: Vec<_> = pts
-        .iter()
-        .map(|&p| add_def_point(ctx, dst, p))
-        .collect::<Result<_, _>>()?;
+    let pt_ids = add_def_points(ctx, dst, pts)?;
     let sid = alloc_entity(ctx.allocator)?;
     let spline =
         SketchSpline2D::new(sid, pt_ids, closed, kind).map_err(|e| Error(e.to_string()))?;
     dst.add_spline(spline).map_err(|e| Error(e.to_string()))?;
     Ok(vec![sid.0])
+}
+
+fn add_def_points(
+    ctx: &mut SketchWireContext<'_>,
+    dst: &mut Sketch2D,
+    pts: &[[f64; 2]],
+) -> Result<Vec<SketchEntityId>, Error> {
+    pts.iter().map(|&p| add_def_point(ctx, dst, p)).collect()
 }
 
 fn is_collinear_2d(pts: &[[f64; 2]]) -> bool {

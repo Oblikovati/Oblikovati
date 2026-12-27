@@ -37,11 +37,7 @@ impl DocumentSketches {
     ) -> Result<(), SketchError> {
         let index = self.index(id)?;
         let sketch = &mut self.sketches[index];
-        if !sketch.geometry.has_geometric_relation(relation) {
-            return Err(SketchError::Definition(format!(
-                "sketch constraint {relation:?}: expected a geometric relation for glyph visibility"
-            )));
-        }
+        require_geometric_glyph(&sketch.geometry, relation)?;
         let hidden = &mut sketch.glyph_display.hidden_constraint_glyphs;
         if visible {
             hidden.remove(&relation);
@@ -92,6 +88,18 @@ impl DocumentSketches {
         self.sketches[index].glyph_display.degrees_of_freedom_shown = shown;
         Ok(())
     }
+}
+
+fn require_geometric_glyph(
+    geometry: &crate::sketch::Sketch2D,
+    relation: crate::sketch::SketchConstraintId,
+) -> Result<(), SketchError> {
+    if !geometry.has_geometric_relation(relation) {
+        return Err(SketchError::Definition(format!(
+            "sketch constraint {relation:?}: expected a geometric relation for glyph visibility"
+        )));
+    }
+    Ok(())
 }
 
 /// Restore visibility after its geometric relation identities exist.

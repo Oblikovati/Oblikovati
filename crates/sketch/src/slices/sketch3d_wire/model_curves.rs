@@ -2,14 +2,14 @@
 //! Curves that the host reads from the curved faces and edges of the model (#4426).
 
 use super::{
-    host_context::SpatialEdgeCurve,
+    host_context::{ResolvedPlane, SpatialEdgeCurve},
     surface_curves::{commit_surface_curve, nearest_axis_dir, next_ordinal},
     *,
 };
 use crate::spatial_sketch::{
-    SpatialProjectOutputMode, SpatialSketchArc, SpatialSketchCircle, SpatialSketchCurveOnFace,
-    SpatialSketchIncludedCurve, SpatialSketchIntersectionCurve, SpatialSketchProjectedCurve,
-    SpatialSketchRecipe,
+    SpatialProjectDirection, SpatialProjectFacePlane, SpatialProjectOutputMode, SpatialSketchArc,
+    SpatialSketchCircle, SpatialSketchCurveOnFace, SpatialSketchIncludedCurve,
+    SpatialSketchIntersectionCurve, SpatialSketchProjectedCurve, SpatialSketchRecipe,
 };
 use crate::tolerances::GEOMETRIC_COINCIDENCE_TOL;
 
@@ -213,13 +213,24 @@ fn push_arc(
     [center, normal]: [Vec3; 2],
     [start, end]: [Vec3; 2],
 ) -> Result<u64, Error> {
-    let (radius, sweep_radians) = (
-        distance(start, center),
-        counterclockwise_angle(normal, center, [start, end]),
-    );
-    let [center, start, end] = push_point_triple(recipe, ids, [center, start, end])?;
+    let radius = distance(start, center);
+    let sweep = counterclockwise_angle(normal, center, [start, end]);
+    let pts = push_point_triple(recipe, ids, [center, start, end])?;
     let id = alloc_entity_id(ids)?;
-    recipe.arcs.push(SpatialSketchArc {
+    recipe
+        .arcs
+        .push(build_construction_arc(id, pts, normal, radius, sweep));
+    Ok(id.0)
+}
+
+fn build_construction_arc(
+    id: SketchEntityId,
+    [center, start, end]: [SketchEntityId; 3],
+    normal: Vec3,
+    radius: f64,
+    sweep_radians: f64,
+) -> SpatialSketchArc {
+    SpatialSketchArc {
         id,
         center,
         start,
@@ -228,8 +239,7 @@ fn push_arc(
         radius,
         sweep_radians,
         construction: true,
-    });
-    Ok(id.0)
+    }
 }
 
 fn push_point_triple(
@@ -292,4 +302,31 @@ fn counterclockwise_angle(normal: Vec3, center: Vec3, [start, end]: [Vec3; 2]) -
 fn distance(a: Vec3, b: Vec3) -> f64 {
     let gap: Vec3 = std::array::from_fn(|i| a[i] - b[i]);
     crate::vec3::dot(gap, gap).sqrt()
+}
+
+pub(super) fn build_projected_curve(
+    (id, ordinal, source_line): (SketchEntityId, u64, SketchEntityId),
+    frame: ResolvedPlane,
+    (output_mode, direction): (SpatialProjectOutputMode, Option<SpatialProjectDirection>),
+    projected_points: Vec<[f64; 3]>,
+) -> SpatialSketchProjectedCurve {
+    SpatialSketchProjectedCurve {
+        id,
+        ordinal,
+        face: Some(project_face_plane(frame)),
+        source_line,
+        output_mode,
+        direction,
+        projected_points,
+    }
+}
+
+fn project_face_plane(f: ResolvedPlane) -> SpatialProjectFacePlane {
+    SpatialProjectFacePlane {
+        face_index: f.face_index,
+        origin: f.origin,
+        x_axis: f.u_axis,
+        y_axis: f.v_axis,
+        normal: f.normal,
+    }
 }

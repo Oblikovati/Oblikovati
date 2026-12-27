@@ -44,25 +44,13 @@ impl EntityEmitter<'_> {
         coordinate_system: String,
     ) -> Result<(), Error> {
         let index = wire_count(self.out.len())?;
-        let pts =
-            (!points.is_empty()).then(|| points.into_iter().map(|p| Some(p.to_vec())).collect());
-        let moveable = if self.sketch.is_entity_fixed(id) {
-            "fixed"
-        } else {
-            "free"
-        };
         let key = format!("{}:sketch3d:{}:{}", self.doc_guid, self.sketch.id().0, id.0);
-        let info = Sketch3DEntityInfo {
-            index,
-            id: id.0,
-            kind: kind.0.into_owned(),
-            construction,
-            points: pts,
-            radius,
-            reference_key: key,
-            moveable_status: moveable.to_owned(),
-            coordinate_system,
-        };
+        let fixed = self.sketch.is_entity_fixed(id);
+        let info = build_entity_info(
+            (index, id.0, kind, construction, fixed),
+            (points, radius),
+            (key, coordinate_system),
+        );
         self.out.push(info);
         Ok(())
     }

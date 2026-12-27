@@ -227,6 +227,32 @@ fn dispatch_command_lifecycle(
     }
 }
 
+pub(super) fn build_entity_info(
+    (index, id, kind, construction, fixed): (
+        i64,
+        u64,
+        oblikovati_api::types::Sketch3DEntityKind,
+        bool,
+        bool,
+    ),
+    (points, radius): (Vec<[f64; 3]>, f64),
+    (reference_key, coordinate_system): (String, String),
+) -> Sketch3DEntityInfo {
+    let pts = (!points.is_empty()).then(|| points.into_iter().map(|p| Some(p.to_vec())).collect());
+    let moveable_status = if fixed { "fixed" } else { "free" }.to_owned();
+    Sketch3DEntityInfo {
+        index,
+        id,
+        kind: kind.0.into_owned(),
+        construction,
+        points: pts,
+        radius,
+        reference_key,
+        moveable_status,
+        coordinate_system,
+    }
+}
+
 fn dispatch_wire_query_ext(
     sketches: &DocumentSketches,
     doc_guid: &str,

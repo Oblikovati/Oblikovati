@@ -276,19 +276,20 @@ impl SketchToolRecipe {
         sheet: &ParameterSheet,
     ) -> Result<ToolPoint, DomainError> {
         if let Some(end) = raw.strip_prefix(TANGENT_ARC) {
-            let mut pt = self.resolve_point(end, before, sketch, sheet)?;
-            pt.ends_arc = true;
-            return Ok(pt);
+            return self
+                .resolve_point(end, before, sketch, sheet)
+                .map(|pt| ToolPoint {
+                    ends_arc: true,
+                    ..pt
+                });
         }
         let (toward, typed) = typed_parts(raw);
         if toward != raw {
             let picked = self.resolve_point(toward, before, sketch, sheet)?;
             return self.at_typed_sizes(picked, before, typed, sheet);
         }
-        match self.resolve_tagged_point(raw, sketch, sheet)? {
-            Some(pt) => Ok(pt),
-            None => self.resolve_plain_point(raw, before, sheet),
-        }
+        self.resolve_tagged_point(raw, sketch, sheet)?
+            .map_or_else(|| self.resolve_plain_point(raw, before, sheet), Ok)
     }
 
     fn resolve_tagged_point(

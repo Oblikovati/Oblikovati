@@ -265,18 +265,21 @@ fn axes(
         axis(first, uses_major_axis(&request.use_ellipse_one_major_axis))?,
         axis(second, uses_major_axis(&request.use_ellipse_two_major_axis))?,
     ];
+    axis_creation(kind, axes)
+}
+
+fn axis_creation(kind: &GeometricConstraintKind, axes: [SketchAxisOperand; 2]) -> Option<Creation> {
     if *kind == GEO_CONSTRAINT_COLLINEAR {
         return relation(AxisCollinear { axes });
     }
     let perpendicular = *kind == GEO_CONSTRAINT_PERPENDICULAR;
-    (perpendicular || *kind == GEO_CONSTRAINT_PARALLEL)
-        .then(|| {
-            relation(AxisRelation {
-                axes,
-                perpendicular,
-            })
-        })
-        .flatten()
+    if !perpendicular && *kind != GEO_CONSTRAINT_PARALLEL {
+        return None;
+    }
+    relation(AxisRelation {
+        axes,
+        perpendicular,
+    })
 }
 
 fn axis(operand: Operand, major_axis: bool) -> Option<SketchAxisOperand> {

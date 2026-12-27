@@ -204,14 +204,25 @@ fn text(
     let height = format!("{} cm", recipe.value("primary", sheet)?);
     let parsed = read_marks(content, recipe.text("text_style"), sheet);
     if parsed.content.is_empty() {
-        let msg = format!("characters between the style marks, got {content:?}");
-        return Err(recipe.refused(&msg));
+        return Err(recipe.refused(&format!(
+            "characters between the style marks, got {content:?}"
+        )));
     }
-    let args = json!({
+    Ok((
+        METHOD_SKETCH_ADD_TEXT,
+        text_request_args(anchor, height, parsed),
+    ))
+}
+
+fn text_request_args(
+    anchor: [f64; 2],
+    height: String,
+    parsed: super::text_markup::MarkedText,
+) -> serde_json::Value {
+    json!({
         "anchor": anchor, "text": parsed.content, "height": height,
         "formattingRuns": parsed.runs, "linkedFields": parsed.linked
-    });
-    Ok((METHOD_SKETCH_ADD_TEXT, args))
+    })
 }
 
 fn equation_curve(

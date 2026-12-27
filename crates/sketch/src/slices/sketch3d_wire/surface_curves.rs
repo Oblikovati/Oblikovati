@@ -9,9 +9,8 @@ use super::{
 };
 use crate::{
     spatial_sketch::{
-        SpatialProjectDirection, SpatialProjectFacePlane, SpatialProjectOutputMode,
-        SpatialSketchCurveOnFace, SpatialSketchIntersectionCurve, SpatialSketchLine,
-        SpatialSketchPoint, SpatialSketchProjectedCurve, SpatialSketchRecipe,
+        SpatialProjectDirection, SpatialProjectOutputMode, SpatialSketchCurveOnFace,
+        SpatialSketchIntersectionCurve, SpatialSketchLine, SpatialSketchPoint, SpatialSketchRecipe,
         intersect_planar_face_with_plane, project_point_onto_plane_along_vector,
     },
     tolerances::PARAMETRIC_TOL,
@@ -221,32 +220,19 @@ fn push_projected_curve(
     ids: &mut RecipeIdAllocator,
     frame: ResolvedPlane,
     source_line: SketchEntityId,
-    (output_mode, direction): (SpatialProjectOutputMode, Option<SpatialProjectDirection>),
+    mode: (SpatialProjectOutputMode, Option<SpatialProjectDirection>),
     projected_points: Vec<[f64; 3]>,
 ) -> Result<SketchEntityId, Error> {
     let id = alloc_entity_id(ids)?;
     let ordinal = next_ordinal(recipe.projected_curves.iter().map(|c| c.ordinal));
-    let face = Some(project_face_plane(frame));
-    recipe.projected_curves.push(SpatialSketchProjectedCurve {
-        id,
-        ordinal,
-        face,
-        source_line,
-        output_mode,
-        direction,
+    let curve = model_curves::build_projected_curve(
+        (id, ordinal, source_line),
+        frame,
+        mode,
         projected_points,
-    });
+    );
+    recipe.projected_curves.push(curve);
     Ok(id)
-}
-
-fn project_face_plane(frame: ResolvedPlane) -> SpatialProjectFacePlane {
-    SpatialProjectFacePlane {
-        face_index: frame.face_index,
-        origin: frame.origin,
-        x_axis: frame.u_axis,
-        y_axis: frame.v_axis,
-        normal: frame.normal,
-    }
 }
 
 fn single_face_ref<'a>(
