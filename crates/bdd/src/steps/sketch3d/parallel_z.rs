@@ -110,9 +110,13 @@ fn viewport_in_front_view(world: &mut BddWorld) {
 }
 
 #[when("the user clicks the isolated point-like projection of the constrained line")]
+fn click_parallel_z_line_projection(world: &mut BddWorld) {
+    super::constraint_ops::aim_and_click_nth_entity(world, SKETCH3_D_ENTITY_LINE.0.as_ref(), 0);
+}
+
 #[when("the user clicks the body of the arc")]
-fn click_parallel_z_viewport_target(world: &mut BddWorld) {
-    super::shared_live::click_viewport_offset(world, 0, 0);
+fn click_parallel_z_arc_body(world: &mut BddWorld) {
+    super::constraint_ops::aim_and_click_nth_entity(world, SKETCH3_D_ENTITY_ARC.0.as_ref(), 0);
 }
 
 #[then("a \"1. Constraint\" cue remains beside the point-like projection")]

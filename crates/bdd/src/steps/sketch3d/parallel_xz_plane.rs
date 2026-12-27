@@ -81,7 +81,7 @@ fn click_constrained_line(world: &mut BddWorld) {
         sid,
         GEO3_D_PARALLEL_TO_XZ_PLANE.0.as_ref()
     ));
-    super::shared_live::click_viewport_offset(world, 0, 0);
+    super::constraint_ops::aim_and_click_nth_entity(world, SKETCH3_D_ENTITY_LINE.0.as_ref(), 0);
 }
 
 #[then("a constraint glyph appears beside the line")]
