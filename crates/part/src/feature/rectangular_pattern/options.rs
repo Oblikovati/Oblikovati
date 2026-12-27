@@ -201,33 +201,37 @@ impl RectangularPatternOptions {
             for row in rows {
                 if !row.distance_cm.is_finite() || row.distance_cm <= 0.0 {
                     return Err(format!(
-                        "rectangular pattern direction {axis} irregular distance {}: expected a positive finite length",
+                        "rectangular pattern direction {axis} irregular distance {}: expected positive finite",
                         row.distance_cm
                     ));
                 }
             }
         }
         if let Some(boundary) = &self.boundary {
-            if boundary.face.is_empty() {
-                return Err("rectangular pattern boundary: expected a named boundary face".into());
-            }
-            if !boundary.offset_cm.is_finite() {
-                return Err(format!(
-                    "rectangular pattern boundary offset {}: expected a finite length",
-                    boundary.offset_cm
-                ));
-            }
-            if boundary.inclusion == PatternBoundaryInclusion::OccurrenceBase
-                && boundary.occurrence_base.is_none()
-            {
-                return Err(
-                    "rectangular pattern boundary: Occurrence Base inclusion requires a base point"
-                        .into(),
-                );
-            }
+            validate_pattern_boundary(boundary)?;
         }
         Ok(())
     }
+}
+
+fn validate_pattern_boundary(boundary: &PatternBoundaryOptions) -> Result<(), String> {
+    if boundary.face.is_empty() {
+        return Err("rectangular pattern boundary: expected a named boundary face".into());
+    }
+    if !boundary.offset_cm.is_finite() {
+        return Err(format!(
+            "rectangular pattern boundary offset {}: expected a finite length",
+            boundary.offset_cm
+        ));
+    }
+    if boundary.inclusion == PatternBoundaryInclusion::OccurrenceBase
+        && boundary.occurrence_base.is_none()
+    {
+        return Err(
+            "rectangular pattern boundary: Occurrence Base inclusion requires a base point".into(),
+        );
+    }
+    Ok(())
 }
 
 pub(super) fn normalize(v: [f64; 3]) -> Option<[f64; 3]> {

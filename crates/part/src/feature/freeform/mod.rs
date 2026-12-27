@@ -32,6 +32,7 @@ use super::{
 };
 use crate::sketch::SketchPlane;
 
+mod resolve;
 mod torus;
 pub use torus::{FreeformTorusSpec, ResolvedFreeformTorus};
 
@@ -292,114 +293,8 @@ impl FreeformDefinition {
         F: FnMut(&WorkPlaneReference) -> Result<SketchPlane, String>,
         G: FnMut(WorkAxisReference) -> Result<[f64; 3], String>,
     {
-        let mut primitives = Vec::with_capacity(self.recipe.primitives.len());
-        for primitive in &self.recipe.primitives {
-            match primitive {
-                FreeformPrimitive::Box(spec) => {
-                    let plane = resolve_plane(&spec.plane)?;
-                    primitives.push(ResolvedFreeformPrimitive::Box(ResolvedFreeformBox {
-                        plane,
-                        center_cm: spec.center_cm,
-                        length_cm: spec.length_cm,
-                        width_cm: spec.width_cm,
-                        height_cm: spec.height_cm,
-                        length_faces: spec.length_faces,
-                        width_faces: spec.width_faces,
-                        height_faces: spec.height_faces,
-                        direction: spec.direction,
-                        symmetry_length: spec.symmetry_length,
-                        symmetry_width: spec.symmetry_width,
-                        symmetry_height: spec.symmetry_height,
-                    }));
-                }
-                FreeformPrimitive::Sphere(spec) => {
-                    let plane = resolve_plane(&spec.plane)?;
-                    primitives.push(ResolvedFreeformPrimitive::Sphere(ResolvedFreeformSphere {
-                        plane,
-                        center_cm: spec.center_cm,
-                        radius_cm: spec.radius_cm,
-                        longitude: spec.longitude,
-                        latitude: spec.latitude,
-                        symmetry_x: spec.symmetry_x,
-                        symmetry_y: spec.symmetry_y,
-                        symmetry_z: spec.symmetry_z,
-                    }));
-                }
-                FreeformPrimitive::Quadball(spec) => {
-                    let plane = resolve_plane(&spec.plane)?;
-                    primitives.push(ResolvedFreeformPrimitive::Quadball(
-                        ResolvedFreeformQuadball {
-                            plane,
-                            center_cm: spec.center_cm,
-                            radius_cm: spec.radius_cm,
-                            faces: spec.faces,
-                            symmetry_x: spec.symmetry_x,
-                            symmetry_y: spec.symmetry_y,
-                            symmetry_z: spec.symmetry_z,
-                        },
-                    ));
-                }
-                FreeformPrimitive::Plane(spec) => {
-                    let plane = resolve_plane(&spec.plane)?;
-                    primitives.push(ResolvedFreeformPrimitive::Plane(ResolvedFreeformPlane {
-                        plane,
-                        center_cm: spec.center_cm,
-                        length_cm: spec.length_cm,
-                        width_cm: spec.width_cm,
-                        length_faces: spec.length_faces,
-                        width_faces: spec.width_faces,
-                        symmetry_length: spec.symmetry_length,
-                        symmetry_width: spec.symmetry_width,
-                    }));
-                }
-                FreeformPrimitive::Torus(spec) => {
-                    let plane = resolve_plane(&spec.plane)?;
-                    primitives.push(ResolvedFreeformPrimitive::Torus(ResolvedFreeformTorus {
-                        plane,
-                        center_cm: spec.center_cm,
-                        radius_cm: spec.radius_cm,
-                        ring_cm: spec.ring_cm,
-                        radius_faces: spec.radius_faces,
-                        ring_faces: spec.ring_faces,
-                        symmetry_x: spec.symmetry_x,
-                        symmetry_y: spec.symmetry_y,
-                        symmetry_z: spec.symmetry_z,
-                    }));
-                }
-                FreeformPrimitive::Cylinder(spec) => {
-                    let plane = resolve_plane(&spec.plane)?;
-                    primitives.push(ResolvedFreeformPrimitive::Cylinder(
-                        ResolvedFreeformCylinder {
-                            plane,
-                            center_cm: spec.center_cm,
-                            radius_cm: spec.radius_cm,
-                            height_cm: spec.height_cm,
-                            diameter_faces: spec.diameter_faces,
-                            height_faces: spec.height_faces,
-                            direction: spec.direction,
-                            capped: spec.capped,
-                            symmetry_x: spec.symmetry_x,
-                            symmetry_y: spec.symmetry_y,
-                            symmetry_z: spec.symmetry_z,
-                        },
-                    ));
-                }
-            }
-        }
-        let mut thickens = Vec::with_capacity(self.recipe.thickens.len());
-        for op in &self.recipe.thickens {
-            let axis_direction = match op.direction {
-                FreeformThickenDirection::Normal => None,
-                FreeformThickenDirection::Axis(axis_ref) => Some(resolve_axis(axis_ref)?),
-            };
-            thickens.push(ResolvedFreeformThicken {
-                body_index: op.body_index,
-                thicken_type: op.thicken_type,
-                thickness_cm: op.thickness_cm,
-                axis_direction,
-                reverse: op.reverse,
-            });
-        }
+        let primitives = resolve::resolve_primitives(&self.recipe.primitives, &mut resolve_plane)?;
+        let thickens = resolve::resolve_thickens(&self.recipe.thickens, &mut resolve_axis)?;
         Ok(ResolvedFreeform {
             primitives,
             thickens,

@@ -232,14 +232,10 @@ impl HoleOptions {
         match self.seat {
             HoleSeat::None => Ok(ResolvedHoleSeat::None),
             HoleSeat::Counterbore { diameter, depth } => {
-                let (diameter, depth) =
-                    resolve_recess(diameter, depth, parameters, bore_diameter, "seat")?;
-                Ok(ResolvedHoleSeat::Counterbore { diameter, depth })
+                resolve_recess_seat(diameter, depth, parameters, bore_diameter, false)
             }
             HoleSeat::Spotface { diameter, depth } => {
-                let (diameter, depth) =
-                    resolve_recess(diameter, depth, parameters, bore_diameter, "spotface")?;
-                Ok(ResolvedHoleSeat::Spotface { diameter, depth })
+                resolve_recess_seat(diameter, depth, parameters, bore_diameter, true)
             }
             HoleSeat::Countersink {
                 diameter,
@@ -247,6 +243,22 @@ impl HoleOptions {
             } => resolve_countersink(diameter, angle_deg, parameters, bore_diameter),
         }
     }
+}
+
+fn resolve_recess_seat(
+    diameter: DatumLength,
+    depth: DatumLength,
+    parameters: &ParameterCollection<u64>,
+    bore_diameter: f64,
+    spotface: bool,
+) -> Result<ResolvedHoleSeat, String> {
+    let label = if spotface { "spotface" } else { "seat" };
+    let (diameter, depth) = resolve_recess(diameter, depth, parameters, bore_diameter, label)?;
+    Ok(if spotface {
+        ResolvedHoleSeat::Spotface { diameter, depth }
+    } else {
+        ResolvedHoleSeat::Counterbore { diameter, depth }
+    })
 }
 
 fn resolve_recess(
@@ -278,12 +290,22 @@ fn resolve_countersink(
 }
 
 fn validate_seat(seat: HoleSeat, bore: DatumLength) -> Result<(), String> {
-    let seat_diameter = match seat {
-        HoleSeat::None => return Ok(()),
+    let Some(seat_diameter) = validate_seat_fields(seat)? else {
+        return Ok(());
+    };
+    if let (DatumLength::Constant(sd), DatumLength::Constant(bd)) = (seat_diameter, bore) {
+        require_seat_wider(sd, bd)?;
+    }
+    Ok(())
+}
+
+fn validate_seat_fields(seat: HoleSeat) -> Result<Option<DatumLength>, String> {
+    match seat {
+        HoleSeat::None => Ok(None),
         HoleSeat::Counterbore { diameter, depth } | HoleSeat::Spotface { diameter, depth } => {
             super::validate_positive_source(diameter, "seat diameter")?;
             super::validate_positive_source(depth, "seat depth")?;
-            diameter
+            Ok(Some(diameter))
         }
         HoleSeat::Countersink {
             diameter,
@@ -291,13 +313,9 @@ fn validate_seat(seat: HoleSeat, bore: DatumLength) -> Result<(), String> {
         } => {
             super::validate_positive_source(diameter, "countersink diameter")?;
             validate_angle(angle_deg, "countersink angle")?;
-            diameter
+            Ok(Some(diameter))
         }
-    };
-    if let (DatumLength::Constant(sd), DatumLength::Constant(bd)) = (seat_diameter, bore) {
-        require_seat_wider(sd, bd)?;
     }
-    Ok(())
 }
 
 fn require_seat_wider(seat_diameter: f64, bore_diameter: f64) -> Result<(), String> {
@@ -325,42 +343,35 @@ fn validate_angle(angle_deg: f64, label: &str) -> Result<(), String> {
     Ok(())
 }
 
-fn same_seat(first: HoleSeat, second: HoleSeat) -> bool {
-    use HoleSeat as S;
-    match (first, second) {
-        (S::None, S::None) => true,
-        (
-            S::Counterbore {
-                diameter: d1,
-                depth: h1,
-            },
-            S::Counterbore {
-                diameter: d2,
-                depth: h2,
-            },
-        )
-        | (
-            S::Spotface {
-                diameter: d1,
-                depth: h1,
-            },
-            S::Spotface {
-                diameter: d2,
-                depth: h2,
-            },
-        ) => d1.same_recipe(d2) && h1.same_recipe(h2),
-        (
-            S::Countersink {
-                diameter: d1,
-                angle_deg: a1,
-            },
-            S::Countersink {
-                diameter: d2,
-                angle_deg: a2,
-            },
-        ) => d1.same_recipe(d2) && a1.to_bits() == a2.to_bits(),
-        _ => false,
+fn seat_recess(seat: HoleSeat) -> Option<(bool, DatumLength, DatumLength)> {
+    match seat {
+        HoleSeat::Counterbore { diameter, depth } => Some((false, diameter, depth)),
+        HoleSeat::Spotface { diameter, depth } => Some((true, diameter, depth)),
+        _ => None,
     }
+}
+
+fn seat_countersink(seat: HoleSeat) -> Option<(DatumLength, f64)> {
+    match seat {
+        HoleSeat::Countersink {
+            diameter,
+            angle_deg,
+        } => Some((diameter, angle_deg)),
+        _ => None,
+    }
+}
+
+fn same_seat(first: HoleSeat, second: HoleSeat) -> bool {
+    if matches!((first, second), (HoleSeat::None, HoleSeat::None)) {
+        return true;
+    }
+    if let (Some((s1, d1, h1)), Some((s2, d2, h2))) = (seat_recess(first), seat_recess(second)) {
+        return s1 == s2 && d1.same_recipe(d2) && h1.same_recipe(h2);
+    }
+    if let (Some((d1, a1)), Some((d2, a2))) = (seat_countersink(first), seat_countersink(second)) {
+        return d1.same_recipe(d2) && a1.to_bits() == a2.to_bits();
+    }
+    false
 }
 
 fn same_drill_point(first: HoleDrillPoint, second: HoleDrillPoint) -> bool {

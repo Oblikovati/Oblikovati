@@ -368,25 +368,22 @@ fn convert_i32_slice(raw: Option<&[i64]>) -> Vec<i32> {
 }
 
 fn convert_lump(lump: &oblikovati_api::types::BrepLumpDef) -> BrepLumpModel {
-    let shells = lump
-        .shells
-        .as_deref()
-        .unwrap_or(&[])
-        .iter()
-        .map(|sh| BrepShellModel {
-            faces: convert_i32_slice(sh.faces.as_deref()),
-        })
-        .collect();
-    let wires = lump
-        .wires
-        .as_deref()
-        .unwrap_or(&[])
-        .iter()
-        .map(|w| BrepWireModel {
-            edges: convert_i32_slice(w.edges.as_deref()),
-        })
-        .collect();
-    BrepLumpModel { shells, wires }
+    let shells = lump.shells.as_deref().unwrap_or(&[]);
+    let wires = lump.wires.as_deref().unwrap_or(&[]);
+    BrepLumpModel {
+        shells: shells
+            .iter()
+            .map(|sh| BrepShellModel {
+                faces: convert_i32_slice(sh.faces.as_deref()),
+            })
+            .collect(),
+        wires: wires
+            .iter()
+            .map(|w| BrepWireModel {
+                edges: convert_i32_slice(w.edges.as_deref()),
+            })
+            .collect(),
+    }
 }
 
 impl From<&oblikovati_api::types::BrepBodyDefinition> for BrepBodyModel {

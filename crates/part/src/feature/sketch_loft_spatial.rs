@@ -83,12 +83,10 @@ pub(super) fn circle_in_part(
     let sid = spatial.id();
     let c = spatial
         .circle(section.circle)
-        .ok_or_else(|| format!("Loft section {section:?}: missing 3D circle in {sid:?}"))?;
-    if c.construction {
-        return Err(format!(
-            "Loft section {section:?}: expected a regular 3D circle"
-        ));
-    }
+        .filter(|c| !c.construction)
+        .ok_or_else(|| {
+            format!("Loft section {section:?}: expected a regular 3D circle in {sid:?}")
+        })?;
     Ok(ResolvedLoftCircle {
         source: section,
         center: c.center,
@@ -106,12 +104,10 @@ pub(super) fn path_in_part(
     let sid = spatial.id();
     let line = spatial
         .line(path.line)
-        .ok_or_else(|| format!("Loft center line {path:?}: missing 3D line in {sid:?}"))?;
-    if line.construction {
-        return Err(format!(
-            "Loft center line {path:?}: expected a regular 3D straight line"
-        ));
-    }
+        .filter(|l| !l.construction)
+        .ok_or_else(|| {
+            format!("Loft center line {path:?}: expected a regular 3D straight line in {sid:?}")
+        })?;
     let (a, b) = spatial
         .line_endpoints(line)
         .ok_or_else(|| format!("Loft center line {path:?}: missing 3D endpoints in {sid:?}"))?;

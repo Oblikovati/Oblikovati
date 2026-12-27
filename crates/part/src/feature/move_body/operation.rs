@@ -89,9 +89,9 @@ pub(super) fn resolve(
     parameters: &ParameterCollection<u64>,
 ) -> Result<ResolvedBodyMotion, String> {
     match operation {
-        MoveBodyOperation::Translation(point) => Ok(ResolvedBodyMotion::Translation(
-            resolve_point(point, parameters)?,
-        )),
+        MoveBodyOperation::Translation(pt) => Ok(ResolvedBodyMotion::Translation(resolve_point(
+            pt, parameters,
+        )?)),
         MoveBodyOperation::AlongRay {
             direction,
             distance,
@@ -100,14 +100,24 @@ pub(super) fn resolve(
             origin,
             direction,
             angle,
-        } => Ok(ResolvedBodyMotion::Rotation {
-            origin: resolve_point(origin, parameters)?,
-            direction: direction_unit(direction),
-            radians: angle
-                .resolve(parameters)
-                .map_err(|e| format!("move angle {angle:?}: expected finite radians: {e}"))?,
-        }),
+        } => resolve_rotation(origin, direction, angle, parameters),
     }
+}
+
+fn resolve_rotation(
+    origin: [DatumLength; 3],
+    direction: [f64; 3],
+    angle: DatumAngle,
+    parameters: &ParameterCollection<u64>,
+) -> Result<ResolvedBodyMotion, String> {
+    let radians = angle
+        .resolve(parameters)
+        .map_err(|e| format!("move angle {angle:?}: expected finite radians: {e}"))?;
+    Ok(ResolvedBodyMotion::Rotation {
+        origin: resolve_point(origin, parameters)?,
+        direction: direction_unit(direction),
+        radians,
+    })
 }
 fn length(value: DatumLength, parameters: &ParameterCollection<u64>) -> Result<f64, String> {
     value
@@ -138,30 +148,46 @@ pub(super) fn same(a: MoveBodyOperation, b: MoveBodyOperation) -> bool {
     use MoveBodyOperation as Op;
     match (a, b) {
         (Op::Translation(a), Op::Translation(b)) => same_lengths(a, b),
-        (
-            Op::AlongRay {
-                direction: a,
-                distance: x,
-            },
-            Op::AlongRay {
-                direction: b,
-                distance: y,
-            },
-        ) => same_numbers(a, b) && x.same_recipe(y),
-        (
-            Op::Rotation {
-                origin: a,
-                direction: x,
-                angle: r,
-            },
-            Op::Rotation {
-                origin: b,
-                direction: y,
-                angle: s,
-            },
-        ) => same_lengths(a, b) && same_numbers(x, y) && r.same_recipe(s),
+        (Op::AlongRay { .. }, Op::AlongRay { .. }) => same_along_ray(a, b),
+        (Op::Rotation { .. }, Op::Rotation { .. }) => same_rotation(a, b),
         _ => false,
     }
+}
+
+fn same_along_ray(a: MoveBodyOperation, b: MoveBodyOperation) -> bool {
+    let (
+        MoveBodyOperation::AlongRay {
+            direction: a,
+            distance: x,
+        },
+        MoveBodyOperation::AlongRay {
+            direction: b,
+            distance: y,
+        },
+    ) = (a, b)
+    else {
+        return false;
+    };
+    same_numbers(a, b) && x.same_recipe(y)
+}
+
+fn same_rotation(a: MoveBodyOperation, b: MoveBodyOperation) -> bool {
+    let (
+        MoveBodyOperation::Rotation {
+            origin: a,
+            direction: x,
+            angle: r,
+        },
+        MoveBodyOperation::Rotation {
+            origin: b,
+            direction: y,
+            angle: s,
+        },
+    ) = (a, b)
+    else {
+        return false;
+    };
+    same_lengths(a, b) && same_numbers(x, y) && r.same_recipe(s)
 }
 fn same_numbers(a: [f64; 3], b: [f64; 3]) -> bool {
     a.into_iter()

@@ -54,20 +54,28 @@ impl SketchPrismDefinition {
 
     /// Capture only authored inputs; example: `serde_json::to_string(&definition.recipe())?`.
     pub fn recipe(&self) -> SketchPrismRecipe {
+        let mut r = self.base_recipe();
         let target_key = |op| {
             self.boolean_target()
                 .filter(|t| t.operation() == op)
                 .map(|t| t.key().to_vec())
         };
-        let intersection_target = target_key(PrismBoolean::Intersect);
-        let additional_target_bodies: Vec<Vec<u8>> = self
+        r.cut_target = target_key(PrismBoolean::Cut);
+        r.join_target = target_key(PrismBoolean::Join);
+        r.intersection_target = target_key(PrismBoolean::Intersect);
+        r.additional_target_bodies = self
             .additional_boolean_targets
             .iter()
             .map(|t| t.key().to_vec())
             .collect();
-        let has_multibody = !additional_target_bodies.is_empty() || self.auto_boolean.is_some();
+        let has_multibody = !r.additional_target_bodies.is_empty() || self.auto_boolean.is_some();
+        r.version = self.recipe_version(r.intersection_target.is_some(), has_multibody);
+        r
+    }
+
+    fn base_recipe(&self) -> SketchPrismRecipe {
         SketchPrismRecipe {
-            version: self.recipe_version(intersection_target.is_some(), has_multibody),
+            version: 0,
             sketch: self.sketch,
             selection: self.selection.clone(),
             additional_outputs: self.additional_outputs.clone(),
@@ -78,10 +86,10 @@ impl SketchPrismDefinition {
             taper: self.taper,
             second_taper: self.second_taper,
             extent: self.extent.clone(),
-            cut_target: target_key(PrismBoolean::Cut),
-            join_target: target_key(PrismBoolean::Join),
-            intersection_target,
-            additional_target_bodies,
+            cut_target: None,
+            join_target: None,
+            intersection_target: None,
+            additional_target_bodies: Vec::new(),
             auto_boolean_operation: self.auto_boolean,
             flip_side_to_cut: self.flip_side_to_cut,
             thin_feature: self.thin_feature,
@@ -224,22 +232,13 @@ impl SketchPrismDefinition {
         second: Option<&ExtrudeEndCondition>,
     ) -> Result<Self, SketchPrismError> {
         if recipe.centered_normal || recipe.second_depth.is_some() {
-            return Err(SketchPrismError {
-                sketch: recipe.sketch,
-                cause: Box::new(SketchPrismCause::Definition(
-                    "directional prism recipe: expected directional end conditions alone".into(),
-                )),
-            });
+            return Err(directional_recipe_error(recipe.sketch));
         }
-        let direction = if recipe.reversed_normal {
-            SketchPrismDirection::Negative
-        } else {
-            SketchPrismDirection::Positive
-        };
+        let dir = directional_recipe_dir(recipe.reversed_normal);
         Self::directional(
             recipe.sketch,
             recipe.selection.clone(),
-            direction,
+            dir,
             first.clone(),
             second.cloned(),
         )
@@ -324,4 +323,21 @@ fn prism_recipe_version(inputs: &VersionedInputs<'_>) -> u32 {
     .into_iter()
     .find_map(|(flag, version)| flag.then_some(version))
     .unwrap_or(1)
+}
+
+fn directional_recipe_error(sketch: DocumentSketchId) -> SketchPrismError {
+    SketchPrismError {
+        sketch,
+        cause: Box::new(SketchPrismCause::Definition(
+            "directional prism recipe: expected directional end conditions alone".into(),
+        )),
+    }
+}
+
+fn directional_recipe_dir(reversed: bool) -> SketchPrismDirection {
+    if reversed {
+        SketchPrismDirection::Negative
+    } else {
+        SketchPrismDirection::Positive
+    }
 }

@@ -307,6 +307,13 @@ fn validate_operation_kind(kind: &DirectEditOperationKind) -> Result<(), String>
             "direct edit size offset {offset:?}: expected a finite offset"
         )),
         K::Size { .. } | K::Delete { .. } => Ok(()),
+        K::Scale { .. } | K::Rotate { .. } => validate_scale_or_rotate(kind),
+    }
+}
+
+fn validate_scale_or_rotate(kind: &DirectEditOperationKind) -> Result<(), String> {
+    use DirectEditOperationKind as K;
+    match kind {
         K::Scale {
             mode,
             uniform,
@@ -319,6 +326,7 @@ fn validate_operation_kind(kind: &DirectEditOperationKind) -> Result<(), String>
             angle_deg,
             ..
         } => validate_rotate_op(*origin, *axis, *angle_deg),
+        _ => Ok(()),
     }
 }
 
@@ -349,77 +357,66 @@ fn same_f64_3(a: [f64; 3], b: [f64; 3]) -> bool {
     same_f64(a[0], b[0]) && same_f64(a[1], b[1]) && same_f64(a[2], b[2])
 }
 
-fn same_move_or_scale(a: &DirectEditOperationKind, b: &DirectEditOperationKind) -> bool {
-    use DirectEditOperationKind as K;
-    match (a, b) {
-        (
-            K::Move {
-                filter: f1,
-                faces: fa1,
-                translation: t1,
-            },
-            K::Move {
-                filter: f2,
-                faces: fa2,
-                translation: t2,
-            },
-        ) => f1 == f2 && fa1 == fa2 && same_f64_3(*t1, *t2),
-        (
-            K::Scale {
-                mode: m1,
-                uniform: u1,
-                factors: f1,
-                base: b1,
-            },
-            K::Scale {
-                mode: m2,
-                uniform: u2,
-                factors: f2,
-                base: b2,
-            },
-        ) => m1 == m2 && same_f64(*u1, *u2) && same_f64_3(*f1, *f2) && b1 == b2,
-        _ => false,
+fn same_move_kind(a: &DirectEditOperationKind, b: &DirectEditOperationKind) -> bool {
+    use DirectEditOperationKind::Move as M;
+    matches!(
+        (a, b),
+        (M { filter: f1, faces: fa1, translation: t1 }, M { filter: f2, faces: fa2, translation: t2 })
+            if f1 == f2 && fa1 == fa2 && same_f64_3(*t1, *t2)
+    )
+}
+
+fn same_scale_kind(a: &DirectEditOperationKind, b: &DirectEditOperationKind) -> bool {
+    use DirectEditOperationKind::Scale as S;
+    matches!(
+        (a, b),
+        (S { mode: m1, uniform: u1, factors: f1, base: b1 }, S { mode: m2, uniform: u2, factors: f2, base: b2 })
+            if m1 == m2 && same_f64(*u1, *u2) && same_f64_3(*f1, *f2) && b1 == b2
+    )
+}
+
+type RotateParts<'a> = (
+    DirectEditSelectionFilter,
+    &'a [Vec<u8>],
+    DirectEditCoordinateMode,
+    [f64; 3],
+    [f64; 3],
+    f64,
+);
+
+fn rotate_parts(kind: &DirectEditOperationKind) -> Option<RotateParts<'_>> {
+    match kind {
+        DirectEditOperationKind::Rotate {
+            filter,
+            faces,
+            coordinate,
+            origin,
+            axis,
+            angle_deg,
+        } => Some((*filter, faces, *coordinate, *origin, *axis, *angle_deg)),
+        _ => None,
     }
 }
 
 fn same_rotate_kind(a: &DirectEditOperationKind, b: &DirectEditOperationKind) -> bool {
-    use DirectEditOperationKind::Rotate as R;
-    let R {
-        filter: f1,
-        faces: fa1,
-        coordinate: c1,
-        origin: o1,
-        axis: a1,
-        angle_deg: d1,
-    } = a
-    else {
-        return false;
-    };
-    let R {
-        filter: f2,
-        faces: fa2,
-        coordinate: c2,
-        origin: o2,
-        axis: a2,
-        angle_deg: d2,
-    } = b
+    let (Some((f1, fa1, c1, o1, a1, d1)), Some((f2, fa2, c2, o2, a2, d2))) =
+        (rotate_parts(a), rotate_parts(b))
     else {
         return false;
     };
     f1 == f2
         && fa1 == fa2
         && c1 == c2
-        && same_f64_3(*o1, *o2)
-        && same_f64_3(*a1, *a2)
-        && same_f64(*d1, *d2)
+        && same_f64_3(o1, o2)
+        && same_f64_3(a1, a2)
+        && same_f64(d1, d2)
 }
 
 fn same_operation_kind(a: &DirectEditOperationKind, b: &DirectEditOperationKind) -> bool {
     use DirectEditOperationKind as K;
     match (a, b) {
-        (K::Move { .. }, K::Move { .. }) | (K::Scale { .. }, K::Scale { .. }) => {
-            same_move_or_scale(a, b)
-        }
+        (K::Move { .. }, K::Move { .. }) => same_move_kind(a, b),
+        (K::Scale { .. }, K::Scale { .. }) => same_scale_kind(a, b),
         (
             K::Size {
                 faces: fa1,

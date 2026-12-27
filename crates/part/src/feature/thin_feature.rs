@@ -147,7 +147,7 @@ impl ThinFeatureSpec {
         wall_thickness: &str,
         thin_direction: &str,
         thin_thickness2: &str,
-        mut parse_length: F,
+        parse_length: F,
     ) -> Result<Option<Self>, String>
     where
         F: FnMut(&str, &str) -> Result<DatumLength, String>,
@@ -156,6 +156,18 @@ impl ThinFeatureSpec {
         if primary.is_empty() {
             return reject_orphan_thin_fields(thin_direction, thin_thickness2);
         }
+        Self::build_parsed(primary, thin_direction, thin_thickness2, parse_length)
+    }
+
+    fn build_parsed<F>(
+        primary: &str,
+        thin_direction: &str,
+        thin_thickness2: &str,
+        mut parse_length: F,
+    ) -> Result<Option<Self>, String>
+    where
+        F: FnMut(&str, &str) -> Result<DatumLength, String>,
+    {
         let spec = Self {
             thickness: parse_length("thinThickness", primary)?,
             direction: ThinFeatureDirection::parse(thin_direction)?,

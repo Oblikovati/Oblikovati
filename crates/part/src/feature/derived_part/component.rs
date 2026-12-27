@@ -153,22 +153,13 @@ fn detail_of(
     definition: &PartFeatureDefinition,
     source: &PartEvalSnapshot,
 ) -> Result<Option<Detail>, String> {
-    let params = &source.parameters;
-    let size = |length: DatumLength| length.resolve(params).map_err(|it| it.to_string());
+    let size = |len: DatumLength| len.resolve(&source.parameters).map_err(|it| it.to_string());
     Ok(Some(match definition {
-        PartFeatureDefinition::Hole(hole) => {
-            (DetailKind::Hole, Some(size(hole.recipe().diameter)?))
-        }
-        PartFeatureDefinition::Fillet(fillet) => (DetailKind::Fillet, Some(size(fillet.radius())?)),
-        PartFeatureDefinition::Chamfer(chamfer) => {
-            (DetailKind::Chamfer, Some(size(chamfer.distance())?))
-        }
-        PartFeatureDefinition::SketchEmboss(emboss) => {
-            (DetailKind::Emboss, Some(size(emboss.depth())?))
-        }
-        PartFeatureDefinition::SketchPrism(prism) if is_cut(prism) => {
-            prism_cut_detail(prism, size)?
-        }
+        PartFeatureDefinition::Hole(h) => (DetailKind::Hole, Some(size(h.recipe().diameter)?)),
+        PartFeatureDefinition::Fillet(f) => (DetailKind::Fillet, Some(size(f.radius())?)),
+        PartFeatureDefinition::Chamfer(c) => (DetailKind::Chamfer, Some(size(c.distance())?)),
+        PartFeatureDefinition::SketchEmboss(e) => (DetailKind::Emboss, Some(size(e.depth())?)),
+        PartFeatureDefinition::SketchPrism(p) if is_cut(p) => prism_cut_detail(p, size)?,
         _ => return Ok(None),
     }))
 }

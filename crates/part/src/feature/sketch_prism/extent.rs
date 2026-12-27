@@ -114,17 +114,14 @@ impl SketchPrismDefinition {
         direction: SketchPrismDirection,
         extent: SketchPrismExtent,
     ) -> Result<Self, SketchPrismError> {
-        let mut definition = Self::empty_for_extent(sketch, selection, direction);
+        let mut definition = Self::empty_for_extent((sketch, selection, direction));
         definition.extent = Some(extent);
         validation::validate_sources(&definition).map_err(|cause| definition.decline(cause))?;
         Ok(definition)
     }
 
-    fn empty_for_extent(
-        sketch: DocumentSketchId,
-        selection: SketchPrismSelection,
-        direction: SketchPrismDirection,
-    ) -> Self {
+    fn empty_for_extent(base: PrismExtentBase) -> Self {
+        let (sketch, selection, direction) = base;
         Self {
             sketch,
             selection,
@@ -143,6 +140,8 @@ impl SketchPrismDefinition {
         }
     }
 }
+
+type PrismExtentBase = (DocumentSketchId, SketchPrismSelection, SketchPrismDirection);
 
 impl SketchPrismExtent {
     /// Compare exact authored extent values, including signed zero on scalar fields.
