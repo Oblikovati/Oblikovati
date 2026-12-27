@@ -74,31 +74,34 @@ impl TryFrom<SavedPicture> for StoredPicture {
     type Error = String;
 
     fn try_from(saved: SavedPicture) -> Result<Self, String> {
-        let bytes = saved.pixels.as_bytes();
-        let digits: Option<Vec<u8>> = bytes
-            .iter()
-            .map(|digit| char::from(*digit).to_digit(16).map(|it| it as u8))
-            .collect();
-        let digits = digits.filter(|it| it.len() % 6 == 0).ok_or_else(|| {
-            format!(
-                "texture picture {:?}: expected 6 hexadecimal digits for each pixel",
-                saved.name
-            )
-        })?;
-        let rgb = digits
-            .as_chunks::<6>()
-            .0
-            .iter()
-            .map(|it| [it[0] * 16 + it[1], it[2] * 16 + it[3], it[4] * 16 + it[5]])
-            .collect();
+        let rgb = decode_hex_rgb(&saved.name, &saved.pixels)?;
         let pixels = SurfacePicture {
             extent: saved.extent,
             rgb: Arc::new(rgb),
         };
         check(&saved.name, &pixels)?;
-        let name = saved.name;
-        Ok(Self { name, pixels })
+        Ok(Self {
+            name: saved.name,
+            pixels,
+        })
     }
+}
+
+fn decode_hex_rgb(name: &str, pixels: &str) -> Result<Vec<[u8; 3]>, String> {
+    let digits: Option<Vec<u8>> = pixels
+        .as_bytes()
+        .iter()
+        .map(|digit| char::from(*digit).to_digit(16).map(|it| it as u8))
+        .collect();
+    let digits = digits.filter(|it| it.len() % 6 == 0).ok_or_else(|| {
+        format!("texture picture {name:?}: expected 6 hexadecimal digits for each pixel")
+    })?;
+    Ok(digits
+        .as_chunks::<6>()
+        .0
+        .iter()
+        .map(|it| [it[0] * 16 + it[1], it[2] * 16 + it[3], it[4] * 16 + it[5]])
+        .collect())
 }
 
 impl From<StoredPicture> for SavedPicture {
@@ -153,16 +156,7 @@ pub(super) fn paint_fine(extent: [u32; 2], color: impl Fn([f64; 2]) -> [f64; 3])
 
 /// A picture that the application supplies for a new appearance.
 pub(super) fn supplied(name: &str) -> Result<SurfaceTexture, String> {
-    let (kind, first, second) = match name {
-        "Oak.png" => ("Wood", [196, 142, 84], [138, 88, 46]),
-        "Granite.png" => ("Speckle", [92, 88, 86], [196, 190, 184]),
-        "Masonry.png" => ("Tiles", [176, 176, 176], [70, 70, 70]),
-        _ => {
-            return Err(format!(
-                "supplied picture {name:?}: expected Oak.png, Granite.png or Masonry.png"
-            ));
-        }
-    };
+    let (kind, first, second) = supplied_spec(name)?;
     let mut pattern = SurfaceTexture::computed(kind)?
         .with("color1", Stored::Color(first))
         .with("color2", Stored::Color(second));
@@ -171,8 +165,20 @@ pub(super) fn supplied(name: &str) -> Result<SurfaceTexture, String> {
     }
     let size = pattern.sample_size();
     let pixels = paint([STORED_SIDE; 2], |[u, v]| {
-        let color = pattern.color([size[0] * u, size[1] * v, 0.0], [1.0; 2]);
-        color.unwrap_or_default()
+        pattern
+            .color([size[0] * u, size[1] * v, 0.0], [1.0; 2])
+            .unwrap_or_default()
     });
     StoredPicture::new(name.into(), &pixels).map(SurfaceTexture::from_picture)
+}
+
+fn supplied_spec(name: &str) -> Result<(&'static str, [u8; 3], [u8; 3]), String> {
+    match name {
+        "Oak.png" => Ok(("Wood", [196, 142, 84], [138, 88, 46])),
+        "Granite.png" => Ok(("Speckle", [92, 88, 86], [196, 190, 184])),
+        "Masonry.png" => Ok(("Tiles", [176, 176, 176], [70, 70, 70])),
+        _ => Err(format!(
+            "supplied picture {name:?}: expected Oak.png, Granite.png or Masonry.png"
+        )),
+    }
 }

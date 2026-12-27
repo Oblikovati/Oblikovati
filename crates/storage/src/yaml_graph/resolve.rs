@@ -70,47 +70,80 @@ pub(super) fn resolve_root(
     }
 }
 
-fn resolve_node(
-    graph: &YamlGraph,
-    node_id: usize,
-    depth: usize,
-    state: &mut ResolveState,
-) -> Result<Value, PackageCodecError> {
+fn check_depth(depth: usize, state: &ResolveState) -> Result<(), PackageCodecError> {
     if depth > state.limits.max_depth {
         return Err(PackageCodecError(format!(
             "YAML input: nesting depth exceeds limit of {}",
             state.limits.max_depth
         )));
     }
-    state.count_node()?;
-    let node = graph
+    Ok(())
+}
+
+fn node_at(graph: &YamlGraph, node_id: usize) -> Result<&YamlNode, PackageCodecError> {
+    graph
         .nodes
         .get(node_id)
-        .ok_or_else(|| PackageCodecError("YAML input: internal invalid node reference".into()))?;
-    match node {
-        YamlNode::Alias { anchor_id, name } => {
-            let target = *graph.anchors.get(*anchor_id).ok_or_else(|| {
-                PackageCodecError(format!("YAML input: unknown anchor '*{name}'"))
-            })?;
-            state.enter_alias(*anchor_id, name)?;
-            let resolved = resolve_node(graph, target, depth + 1, state);
-            state.exit_alias();
-            resolved
-        }
+        .ok_or_else(|| PackageCodecError("YAML input: internal invalid node reference".into()))
+}
+
+fn anchor_target(
+    graph: &YamlGraph,
+    anchor_id: usize,
+    name: &str,
+) -> Result<usize, PackageCodecError> {
+    graph
+        .anchors
+        .get(anchor_id)
+        .copied()
+        .ok_or_else(|| PackageCodecError(format!("YAML input: unknown anchor '*{name}'")))
+}
+
+fn resolve_node(
+    graph: &YamlGraph,
+    node_id: usize,
+    depth: usize,
+    state: &mut ResolveState,
+) -> Result<Value, PackageCodecError> {
+    check_depth(depth, state)?;
+    state.count_node()?;
+    match node_at(graph, node_id)? {
+        YamlNode::Alias { anchor_id, name } => resolve_alias(graph, *anchor_id, name, depth, state),
         YamlNode::Scalar { value, style, tag } => scalar_to_value(value, *style, tag.as_deref()),
-        YamlNode::Sequence { items, tag } => {
-            let mut out = Vec::with_capacity(items.len());
-            for &item_id in items {
-                out.push(resolve_node(graph, item_id, depth + 1, state)?);
-            }
-            let seq = Value::Sequence(out);
-            wrap_collection_tag(seq, tag.as_deref(), is_seq_tag)
-        }
+        YamlNode::Sequence { items, tag } => resolve_sequence(graph, items, tag, depth, state),
         YamlNode::Mapping { entries, tag } => {
             let mapping = resolve_mapping(graph, entries, depth, state)?;
             wrap_collection_tag(Value::Mapping(mapping), tag.as_deref(), is_map_tag)
         }
     }
+}
+
+fn resolve_alias(
+    graph: &YamlGraph,
+    anchor_id: usize,
+    name: &str,
+    depth: usize,
+    state: &mut ResolveState,
+) -> Result<Value, PackageCodecError> {
+    let target = anchor_target(graph, anchor_id, name)?;
+    state.enter_alias(anchor_id, name)?;
+    let resolved = resolve_node(graph, target, depth + 1, state);
+    state.exit_alias();
+    resolved
+}
+
+fn resolve_sequence(
+    graph: &YamlGraph,
+    items: &[usize],
+    tag: &Option<String>,
+    depth: usize,
+    state: &mut ResolveState,
+) -> Result<Value, PackageCodecError> {
+    let mut out = Vec::with_capacity(items.len());
+    for &item_id in items {
+        out.push(resolve_node(graph, item_id, depth + 1, state)?);
+    }
+    wrap_collection_tag(Value::Sequence(out), tag.as_deref(), is_seq_tag)
 }
 
 fn wrap_collection_tag(
@@ -135,35 +168,62 @@ fn resolve_mapping(
     state: &mut ResolveState,
 ) -> Result<Mapping, PackageCodecError> {
     let mut result = Mapping::new();
-    let mut merge_target: Option<usize> = None;
-
+    let mut merge_target = None;
     for &(key_id, value_id) in entries {
         if is_node_merge_key(graph, key_id, depth + 1, state)? {
-            if merge_target.is_some() {
-                return Err(PackageCodecError(
-                    "YAML mapping: duplicate merge key '<<'".into(),
-                ));
-            }
-            merge_target = Some(value_id);
-            continue;
+            record_merge_target(&mut merge_target, value_id)?;
+        } else {
+            insert_mapping_entry(graph, &mut result, key_id, value_id, depth + 1, state)?;
         }
-        let key = resolve_node(graph, key_id, depth + 1, state)?;
-        if result.contains_key(&key) {
-            return Err(PackageCodecError(format!(
-                "YAML mapping: duplicate explicit key {key:?}"
-            )));
-        }
-        let value = resolve_node(graph, value_id, depth + 1, state)?;
-        result.insert(key, value);
     }
-
-    if let Some(target_id) = merge_target {
-        // Resolve the merge target first so nested merges inside it are expanded.
-        let resolved_target = resolve_node(graph, target_id, depth + 1, state)?;
-        apply_merge_target(&mut result, resolved_target)?;
-    }
-
+    apply_optional_merge(graph, &mut result, merge_target, depth + 1, state)?;
     Ok(result)
+}
+
+fn apply_optional_merge(
+    graph: &YamlGraph,
+    result: &mut Mapping,
+    merge_target: Option<usize>,
+    depth: usize,
+    state: &mut ResolveState,
+) -> Result<(), PackageCodecError> {
+    if let Some(target_id) = merge_target {
+        let resolved_target = resolve_node(graph, target_id, depth, state)?;
+        apply_merge_target(result, resolved_target)?;
+    }
+    Ok(())
+}
+
+fn record_merge_target(
+    merge_target: &mut Option<usize>,
+    value_id: usize,
+) -> Result<(), PackageCodecError> {
+    if merge_target.is_some() {
+        return Err(PackageCodecError(
+            "YAML mapping: duplicate merge key '<<'".into(),
+        ));
+    }
+    *merge_target = Some(value_id);
+    Ok(())
+}
+
+fn insert_mapping_entry(
+    graph: &YamlGraph,
+    result: &mut Mapping,
+    key_id: usize,
+    value_id: usize,
+    depth: usize,
+    state: &mut ResolveState,
+) -> Result<(), PackageCodecError> {
+    let key = resolve_node(graph, key_id, depth, state)?;
+    if result.contains_key(&key) {
+        return Err(PackageCodecError(format!(
+            "YAML mapping: duplicate explicit key {key:?}"
+        )));
+    }
+    let value = resolve_node(graph, value_id, depth, state)?;
+    result.insert(key, value);
+    Ok(())
 }
 
 fn is_node_merge_key(
@@ -172,21 +232,10 @@ fn is_node_merge_key(
     depth: usize,
     state: &mut ResolveState,
 ) -> Result<bool, PackageCodecError> {
-    if depth > state.limits.max_depth {
-        return Err(PackageCodecError(format!(
-            "YAML input: nesting depth exceeds limit of {}",
-            state.limits.max_depth
-        )));
-    }
-    let node = graph
-        .nodes
-        .get(node_id)
-        .ok_or_else(|| PackageCodecError("YAML input: internal invalid node reference".into()))?;
-    match node {
+    check_depth(depth, state)?;
+    match node_at(graph, node_id)? {
         YamlNode::Alias { anchor_id, name } => {
-            let target = *graph.anchors.get(*anchor_id).ok_or_else(|| {
-                PackageCodecError(format!("YAML input: unknown anchor '*{name}'"))
-            })?;
+            let target = anchor_target(graph, *anchor_id, name)?;
             state.enter_alias(*anchor_id, name)?;
             let is_merge = is_node_merge_key(graph, target, depth + 1, state);
             state.exit_alias();
@@ -202,23 +251,28 @@ fn apply_merge_target(result: &mut Mapping, target: Value) -> Result<(), Package
             merge_into(result, source);
             Ok(())
         }
-        Value::Sequence(sources) => {
-            for item in sources {
-                match item {
-                    Value::Mapping(source) => merge_into(result, source),
-                    other => {
-                        return Err(PackageCodecError(format!(
-                            "YAML merge key <<: expected mapping in merge sequence, got {other:?}"
-                        )));
-                    }
-                }
-            }
-            Ok(())
-        }
+        Value::Sequence(sources) => apply_merge_sequence(result, sources),
         other => Err(PackageCodecError(format!(
             "YAML merge key <<: expected mapping or sequence of mappings, got {other:?}"
         ))),
     }
+}
+
+fn apply_merge_sequence(
+    result: &mut Mapping,
+    sources: Vec<Value>,
+) -> Result<(), PackageCodecError> {
+    for item in sources {
+        match item {
+            Value::Mapping(source) => merge_into(result, source),
+            other => {
+                return Err(PackageCodecError(format!(
+                    "YAML merge key <<: expected mapping in merge sequence, got {other:?}"
+                )));
+            }
+        }
+    }
+    Ok(())
 }
 
 fn merge_into(result: &mut Mapping, source: Mapping) {

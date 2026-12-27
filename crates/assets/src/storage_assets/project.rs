@@ -22,14 +22,10 @@ pub fn load_project_asset_library(
         return Ok(ProjectAssetLibrary::default());
     };
     let appearance_path = directory.join("appearances.yaml");
-    let visuals = read_project_assets(&appearance_path, files)?;
     let material_path = directory.join("materials.yaml");
+    let visuals = read_project_assets(&appearance_path, files)?;
     let physicals = read_project_assets(&material_path, files)?;
-    if !visuals.materials.is_empty() || !physicals.appearances.is_empty() {
-        return Err(format!(
-            "project library {directory:?}: expected appearances only in appearances.yaml and materials only in materials.yaml"
-        ));
-    }
+    require_unmixed_project_files(directory, &visuals, &physicals)?;
     let appearances =
         crate::package_codec::decode_appearance_definitions(&visuals.appearances, ASSET_PROJECT)
             .map_err(|cause| format!("project asset file {appearance_path:?}: {cause}"))?;
@@ -37,6 +33,19 @@ pub fn load_project_asset_library(
         crate::package_codec::decode_material_definitions(&physicals.materials, ASSET_PROJECT)
             .map_err(|cause| format!("project asset file {material_path:?}: {cause}"))?;
     ProjectAssetLibrary::from_records(materials, appearances)
+}
+
+fn require_unmixed_project_files(
+    directory: &Path,
+    visuals: &ProjectAssetFile,
+    physicals: &ProjectAssetFile,
+) -> Result<(), String> {
+    if !visuals.materials.is_empty() || !physicals.appearances.is_empty() {
+        return Err(format!(
+            "project library {directory:?}: expected appearances only in appearances.yaml and materials only in materials.yaml"
+        ));
+    }
+    Ok(())
 }
 pub(super) fn read_project_assets(
     path: &Path,

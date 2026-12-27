@@ -47,11 +47,20 @@ impl Look {
     fn plain(definition: &SurfaceDefinition, values: &Values<'_>) -> Self {
         let surface = finish(definition.family.name, values);
         let fade = values.number("fade").unwrap_or(100.0) / 100.0;
-        let image = definition.active_texture("image").cloned();
+        let mut look = Self::from_finish(surface, values);
+        look.image = definition
+            .active_texture("image")
+            .cloned()
+            .map(|it| (it, fade));
+        look.cutout = definition.active_texture("cutouts.image").cloned();
+        look
+    }
+
+    fn from_finish(surface: super::finishes::Finish, values: &Values<'_>) -> Self {
         Self {
             color: surface.color.map(unit),
             filter: [1.0; 3],
-            image: image.map(|it| (it, fade)),
+            image: None,
             roughness: surface.roughness,
             metalness: surface.metalness,
             mirrored: mirrored(values, surface.mirrored),
@@ -59,7 +68,7 @@ impl Look {
             opacity_image: None,
             refraction: values.number("refraction").unwrap_or(1.5),
             glow: glow(values),
-            cutout: definition.active_texture("cutouts.image").cloned(),
+            cutout: None,
             bumps: Vec::new(),
             oblique_color: None,
             flecks: None,
@@ -101,14 +110,17 @@ impl Look {
 
     fn add_bumps(&mut self, definition: &SurfaceDefinition, values: &Values<'_>) {
         for slot in ["bump.image", "relief.image"] {
-            let amount = slot.replace("image", "amount");
-            let amount = bump_share(values, &amount);
+            let amount = bump_share(values, &slot.replace("image", "amount"));
             let texture = definition.active_texture(slot).cloned();
             self.bumps.extend(texture.map(|it| (it, amount)));
         }
         if values.is_on("bump") {
             self.bumps.extend(tooling(values));
         }
+        self.add_procedural_bumps(definition, values);
+    }
+
+    fn add_procedural_bumps(&mut self, definition: &SurfaceDefinition, values: &Values<'_>) {
         let has_grain = values.choice("relief.type") == Some("Based on Wood Grain");
         if has_grain && values.is_on("relief") {
             let grain = definition.active_texture("image").cloned();

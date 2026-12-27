@@ -19,6 +19,18 @@ struct LegacyAppearance {
     emissive: String,
     opacity: f32,
 }
+const OPENPBR_GROUPS: &[&str] = &[
+    "base",
+    "specular",
+    "transmission",
+    "subsurface",
+    "coat",
+    "fuzz",
+    "thinFilm",
+    "emission",
+    "geometry",
+];
+
 pub(super) fn decode_legacy_appearance(
     name: &str,
     record: Value,
@@ -30,20 +42,20 @@ pub(super) fn decode_legacy_appearance(
     })?;
     require_legacy_scalars(&legacy)?;
     let base = color::linear_hex_color(&legacy.albedo)?;
-    let emissive = if legacy.emissive.is_empty() {
+    let emission = decode_legacy_emission(&legacy.emissive)?;
+    Ok(migrated_record(legacy, source, base, emission))
+}
+
+fn decode_legacy_emission(hex: &str) -> Result<OpenPBREmission, String> {
+    let emissive = if hex.is_empty() {
         Color3::default()
     } else {
-        color::linear_hex_color(&legacy.emissive)?
+        color::linear_hex_color(hex)?
     };
-    let (luminance, emission_color) = color::emission_split(emissive);
-    Ok(migrated_record(
-        legacy,
-        source,
-        base,
-        luminance,
-        emission_color,
-    ))
+    let (luminance, color) = color::emission_split(emissive);
+    Ok(OpenPBREmission { luminance, color })
 }
+
 fn require_legacy_shape(name: &str, record: &Value) -> Result<(), String> {
     if record.get("source").is_some() {
         return Err(format!(
@@ -51,27 +63,17 @@ fn require_legacy_shape(name: &str, record: &Value) -> Result<(), String> {
             record.get("source")
         ));
     }
-    if record.get("albedo").is_none()
-        || [
-            "base",
-            "specular",
-            "transmission",
-            "subsurface",
-            "coat",
-            "fuzz",
-            "thinFilm",
-            "emission",
-            "geometry",
-        ]
+    let has_group = OPENPBR_GROUPS
         .iter()
-        .any(|group| record.get(*group).is_some())
-    {
+        .any(|group| record.get(*group).is_some());
+    if record.get("albedo").is_none() || has_group {
         return Err(format!(
             "appearance in {name:?} {record:?}: expected one complete legacy shape with albedo, without grouped OpenPBR fields"
         ));
     }
     Ok(())
 }
+
 fn require_legacy_scalars(legacy: &LegacyAppearance) -> Result<(), String> {
     for (field, value) in [
         ("metallic", legacy.metallic),
@@ -87,43 +89,52 @@ fn require_legacy_scalars(legacy: &LegacyAppearance) -> Result<(), String> {
     }
     Ok(())
 }
+
 fn migrated_record(
     legacy: LegacyAppearance,
     source: AssetSource,
     base: Color3,
-    luminance: f32,
-    emission_color: Color3,
+    emission: OpenPBREmission,
 ) -> AppearanceInfo {
     // M46-F04 / Go aa8297d1: keep every absent lobe at its complete zero off-state.
     AppearanceInfo {
         id: legacy.id,
         display_name: legacy.name,
         source: source.0.into_owned(),
-        base: OpenPBRBase {
-            weight: 1.,
-            color: base,
-            metalness: legacy.metallic,
-            ..Default::default()
+        base: migrated_base(base, legacy.metallic),
+        specular: migrated_specular(legacy.roughness),
+        emission,
+        geometry: migrated_geometry(legacy.opacity),
+        ..Default::default()
+    }
+}
+
+fn migrated_geometry(opacity: f32) -> OpenPBRGeometry {
+    OpenPBRGeometry {
+        opacity,
+        ..Default::default()
+    }
+}
+
+fn migrated_base(color: Color3, metalness: f32) -> OpenPBRBase {
+    OpenPBRBase {
+        weight: 1.,
+        color,
+        metalness,
+        ..Default::default()
+    }
+}
+
+fn migrated_specular(roughness: f32) -> OpenPBRSpecular {
+    OpenPBRSpecular {
+        weight: 1.,
+        color: Color3 {
+            r: 1.,
+            g: 1.,
+            b: 1.,
         },
-        specular: OpenPBRSpecular {
-            weight: 1.,
-            color: Color3 {
-                r: 1.,
-                g: 1.,
-                b: 1.,
-            },
-            roughness: legacy.roughness,
-            ior: 1.5,
-            ..Default::default()
-        },
-        emission: OpenPBREmission {
-            luminance,
-            color: emission_color,
-        },
-        geometry: OpenPBRGeometry {
-            opacity: legacy.opacity,
-            ..Default::default()
-        },
+        roughness,
+        ior: 1.5,
         ..Default::default()
     }
 }

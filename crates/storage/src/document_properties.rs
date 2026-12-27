@@ -47,24 +47,24 @@ pub fn write_document_properties(
     props: &DocumentProperties,
 ) -> Result<(), PackageCodecError> {
     let records = collect_property_records(props)?;
-    let mut model = root
-        .get("model")
-        .and_then(Value::as_mapping)
-        .cloned()
-        .unwrap_or_default();
+    let mut model = model_mapping(root);
     if records.is_empty() {
-        // The package still has the section of the file, and a removed property must not come back.
         if model.remove("properties").is_some() {
             root.insert("model".into(), Value::Mapping(model));
         }
         return Ok(());
     }
-    model.insert(
-        "properties".into(),
-        serde_yaml_ng::to_value(records).map_err(codec_err)?,
-    );
+    let encoded = serde_yaml_ng::to_value(records).map_err(codec_err)?;
+    model.insert("properties".into(), encoded);
     root.insert("model".into(), Value::Mapping(model));
     Ok(())
+}
+
+fn model_mapping(root: &Mapping) -> Mapping {
+    root.get("model")
+        .and_then(Value::as_mapping)
+        .cloned()
+        .unwrap_or_default()
 }
 
 fn collect_property_records(

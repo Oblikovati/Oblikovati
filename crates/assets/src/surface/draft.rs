@@ -30,24 +30,7 @@ impl AppearanceDraft {
     ///
     /// Example: `AppearanceDraft::open(document.assets(), "custom-default-metal")?`.
     pub fn open(assets: &DocumentAssets, id: &str) -> Result<Self, String> {
-        let asset = assets
-            .appearances()
-            .get(id)
-            .ok_or_else(|| format!("appearance {id:?}: expected an appearance of the document"))?;
-        let info = asset.info();
-        let metadata = assets.appearance_metadata(id).cloned().unwrap_or_default();
-        let definition = match metadata.surface {
-            Some(definition) => definition,
-            None => record::read(&info)?,
-        };
-        let settings = Settings {
-            information: SurfaceInformation {
-                name: info.display_name,
-                description: metadata.description,
-                keywords: metadata.keywords,
-            },
-            definition,
-        };
+        let settings = load_settings(assets, id)?;
         Ok(Self {
             id: id.into(),
             now: settings.clone(),
@@ -82,28 +65,49 @@ impl AppearanceDraft {
     }
 }
 
+fn load_settings(assets: &DocumentAssets, id: &str) -> Result<Settings, String> {
+    let asset = assets
+        .appearances()
+        .get(id)
+        .ok_or_else(|| format!("appearance {id:?}: expected an appearance of the document"))?;
+    let info = asset.info();
+    let metadata = assets.appearance_metadata(id).cloned().unwrap_or_default();
+    let definition = metadata.surface.map_or_else(|| record::read(&info), Ok)?;
+    Ok(Settings {
+        information: SurfaceInformation {
+            name: info.display_name,
+            description: metadata.description,
+            keywords: metadata.keywords,
+        },
+        definition,
+    })
+}
+
 fn store(
     assets: &mut DocumentAssets,
     mut info: AppearanceInfo,
     settings: &Settings,
 ) -> Result<(), String> {
-    let information = &settings.information;
-    if information.name.trim().is_empty() {
+    let info_meta = &settings.information;
+    if info_meta.name.trim().is_empty() {
         return Err(format!(
             "appearance name {:?}: expected some text",
-            information.name
+            info_meta.name
         ));
     }
     let id = info.id.clone();
-    info.display_name = information.name.clone();
+    info.display_name = info_meta.name.clone();
     record::write(&settings.definition, &mut info);
     assets.embed_appearance(&crate::assets::AppearanceAsset::from_info(info)?)?;
-    let metadata = AppearanceMetadata {
-        description: information.description.clone(),
-        keywords: information.keywords.clone(),
+    assets.set_appearance_metadata(&id, appearance_metadata(settings))
+}
+
+fn appearance_metadata(settings: &Settings) -> AppearanceMetadata {
+    AppearanceMetadata {
+        description: settings.information.description.clone(),
+        keywords: settings.information.keywords.clone(),
         surface: Some(settings.definition.clone()),
-    };
-    assets.set_appearance_metadata(&id, metadata)
+    }
 }
 
 /// Add an appearance with the first settings of `kind`, and give its identity.
@@ -137,7 +141,7 @@ fn add(
     definition: SurfaceDefinition,
 ) -> Result<String, String> {
     let name = free_name(assets, wanted);
-    let id = format!("custom-{}", crate::wire::asset_slug(&name));
+    let id = free_id(assets, &name);
     let settings = Settings {
         information: SurfaceInformation {
             name,
@@ -145,18 +149,25 @@ fn add(
         },
         definition,
     };
-    let id = free(
-        &id,
-        |it| assets.appearances().get(it).is_some(),
-        |id, it| format!("{id}-{it}"),
-    );
-    let info = AppearanceInfo {
-        id: id.clone(),
+    store(assets, new_document_info(id.clone()), &settings)?;
+    Ok(id)
+}
+
+fn new_document_info(id: String) -> AppearanceInfo {
+    AppearanceInfo {
+        id,
         source: oblikovati_api::types::ASSET_DOCUMENT.0.into_owned(),
         ..AppearanceInfo::default()
-    };
-    store(assets, info, &settings)?;
-    Ok(id)
+    }
+}
+
+fn free_id(assets: &DocumentAssets, name: &str) -> String {
+    let base_id = format!("custom-{}", crate::wire::asset_slug(name));
+    free(
+        &base_id,
+        |it| assets.appearances().get(it).is_some(),
+        |id, it| format!("{id}-{it}"),
+    )
 }
 
 /// `Default Ceramic`, then `Default Ceramic(1)`, then `Default Ceramic(2)`.

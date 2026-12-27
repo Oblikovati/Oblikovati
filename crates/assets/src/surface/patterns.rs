@@ -142,6 +142,16 @@ fn waves(values: &Values<'_>, spot: &Spot) -> f64 {
 fn one_wave(values: &Values<'_>, spot: &Spot, wave: i64) -> f64 {
     let seed = read(values, "seed");
     let random = |salt: f64| smooth([seed + 7.3 * wave as f64, salt, 0.5]);
+    let source = wave_source(values, &random);
+    let away: f64 = (0..3)
+        .map(|axis| (spot.solid[axis] - source[axis]).powi(2))
+        .sum();
+    let [shortest, longest] = ["shortest", "longest"].map(|id| INCH * read(values, id));
+    let length = shortest + (longest - shortest) * random(9.5);
+    (TAU * (away.sqrt() / length - read(values, "phase"))).sin()
+}
+
+fn wave_source(values: &Values<'_>, random: &impl Fn(f64) -> f64) -> [f64; 3] {
     let around = TAU * random(1.5);
     let rise = if values.choice("distribution") == Some("2D") {
         0.0
@@ -149,17 +159,11 @@ fn one_wave(values: &Values<'_>, spot: &Spot, wave: i64) -> f64 {
         PI * (random(5.5) - 0.5)
     };
     let radius = INCH * read(values, "radius");
-    let source = [
+    [
         radius * around.cos() * rise.cos(),
         radius * around.sin() * rise.cos(),
         radius * rise.sin(),
-    ];
-    let away: f64 = (0..3)
-        .map(|axis| (spot.solid[axis] - source[axis]).powi(2))
-        .sum();
-    let [shortest, longest] = ["shortest", "longest"].map(|id| INCH * read(values, id));
-    let length = shortest + (longest - shortest) * random(9.5);
-    (TAU * (away.sqrt() / length - read(values, "phase"))).sin()
+    ]
 }
 
 /// Rings around the length of a trunk that is parallel to the X axis.

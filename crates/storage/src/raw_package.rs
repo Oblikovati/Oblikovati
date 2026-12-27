@@ -50,6 +50,7 @@ impl PackageManifest {
 pub struct PackageCodecError(pub String);
 
 impl PackageCodecError {
+    /// Construct a new package codec error with a diagnostic message.
     pub fn new(message: impl Into<String>) -> Self {
         Self(message.into())
     }
@@ -162,18 +163,22 @@ impl RawDocumentPackage {
             .map_err(|err| PackageCodecError(format!("YAML encode: {err}")))
     }
 
+    /// Borrow the parsed package manifest.
     pub fn manifest(&self) -> &PackageManifest {
         &self.manifest
     }
 
+    /// Mutably borrow the parsed package manifest.
     pub fn manifest_mut(&mut self) -> &mut PackageManifest {
         &mut self.manifest
     }
 
+    /// Borrow the root YAML mapping of the package.
     pub fn root(&self) -> &Mapping {
         &self.root
     }
 
+    /// Mutably borrow the root YAML mapping of the package.
     pub fn root_mut(&mut self) -> &mut Mapping {
         &mut self.root
     }
