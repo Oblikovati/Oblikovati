@@ -72,7 +72,8 @@ fn open_form(world: &mut BddWorld) {
     click_at_mm(world, EMPTY_MM);
     start_view_command(world, "Detail");
     expect::status(world, &[PARENT]);
-    click_at_mm(world, [0.0, 0.0]);
+    // Click off-center so an immediate fence-center click at [0, 0] is never a double-click.
+    click_at_mm(world, [4.0, 0.0]);
     expect::panel_open(world, &[PANEL], true);
     expect::status(world, &[CENTER]);
 }

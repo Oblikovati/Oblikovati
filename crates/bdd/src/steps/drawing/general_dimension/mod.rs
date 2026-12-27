@@ -8,7 +8,8 @@ mod wire_helpers;
 
 use crate::steps::{
     drawing::{
-        helpers::click_dialog_button_live, panel_fields::choose_option, view_ui::wait_for_marks,
+        frame_probe::has_selected_ink, helpers::click_dialog_button_live,
+        panel_fields::choose_option, view_ui::wait_for_marks,
     },
     expect,
     shell::shared::click_control,
@@ -114,6 +115,16 @@ fn given_circular_edge_selected(world: &mut BddWorld) {
 
 #[then("the edge is highlighted")]
 fn then_edge_highlighted(world: &mut BddWorld) {
+    expect::status(
+        world,
+        &["Select additional geometry or a dimension location"],
+    );
+    let pos = pick_edge_screen(world, "curved");
+    let box_rect = [pos[0].saturating_sub(14), pos[1].saturating_sub(14), 28, 28];
+    assert!(
+        has_selected_ink(world, box_rect),
+        "expected highlighted circular edge ink near {pos:?}"
+    );
     capture_drawing_frame(world, "general-dim-edge-highlighted");
 }
 

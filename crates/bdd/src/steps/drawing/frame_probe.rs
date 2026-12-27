@@ -5,7 +5,7 @@ use crate::{
     a11y::A11yNode, input::InputChannelProvenance, steps::drawing::helpers::find_bounds,
     world::BddWorld,
 };
-use oblikovati_api::wire::CaptureViewportArgs;
+use oblikovati_api::wire::CaptureWindowArgs;
 use std::path::Path;
 
 const CONTRAST_THRESHOLD: i32 = 45;
@@ -198,17 +198,20 @@ pub(crate) fn capture_framebuffer(world: &mut BddWorld) -> RgbaImage {
     let dir = tempfile::tempdir().expect("frame probe tempdir");
     let path = dir.path().join("basic-frame-probe.png");
     world
-        .record_input("viewport.capture", InputChannelProvenance::PublicWireApi)
-        .expect("record viewport.capture provenance");
-    let args = CaptureViewportArgs {
+        .record_input(
+            "viewport.captureWindow",
+            InputChannelProvenance::PublicWireApi,
+        )
+        .expect("record viewport.captureWindow provenance");
+    let args = CaptureWindowArgs {
         path: path.to_string_lossy().into_owned(),
     };
     world
         .client()
         .expect("wire client")
         .view()
-        .capture(&args)
-        .expect("capture framebuffer for basic-frame check");
+        .capture_window(&args)
+        .expect("capture window framebuffer for frame probe");
     decode_png_rgba(&path)
 }
 

@@ -12,7 +12,7 @@ use super::bdd_reachability::count_compiled_crate;
 
 /// Highest number of `#[then]` bindings whose body has only general checks. Decrease this
 /// number when you write a check; never increase it.
-pub(crate) const MAX_GENERAL_THEN_BINDINGS: usize = 2;
+pub(crate) const MAX_GENERAL_THEN_BINDINGS: usize = 1;
 
 /// Highest number of `#[then]` bindings that fail because they have no check. Decrease this
 /// number when you write a check; never increase it.
