@@ -47,9 +47,10 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
     })
 }
 
-fn command_glyph(id: &str) -> Option<IconGlyph> {
+pub(crate) fn command_glyph(id: &str) -> Option<IconGlyph> {
     Some(match id {
         "Assembly.Return" => IconGlyph::FinishSketch,
+        "Create.Extrude" | "Part.Extrude" => IconGlyph::Extrude,
         "Create.Revolve" => IconGlyph::Revolve,
         "Create.Sweep" => IconGlyph::Sweep,
         "Create.Loft" => IconGlyph::Loft,
@@ -60,6 +61,10 @@ fn command_glyph(id: &str) -> Option<IconGlyph> {
         "Create.Decal" => IconGlyph::Decal,
         "Create.Import" => IconGlyph::Import,
         "Create.Unwrap" => IconGlyph::Unwrap,
+        "Modify.Fillet" | "Part.Fillet" => IconGlyph::Fillet,
+        "Modify.Chamfer" | "Part.Chamfer" => IconGlyph::Chamfer,
+        "Modify.Shell" | "Part.Shell" => IconGlyph::Shell,
+        "Modify.MoveBodies" | "Part.MoveBodies" => IconGlyph::Move,
         "Modify.Hole" => IconGlyph::Hole,
         "Modify.Slot" => IconGlyph::SlotCenterToCenter,
         "Modify.Combine" => IconGlyph::ExtrudeJoin,

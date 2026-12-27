@@ -109,7 +109,34 @@ impl RibbonTab {
             Self::View => "View",
         }
     }
+
+    pub(crate) fn from_label(label: &str) -> Option<Self> {
+        let needle = label.trim();
+        ALL_RIBBON_TABS
+            .into_iter()
+            .find(|tab| tab.label().eq_ignore_ascii_case(needle))
+    }
 }
+
+const ALL_RIBBON_TABS: [RibbonTab; 17] = [
+    RibbonTab::GetStarted,
+    RibbonTab::Model,
+    RibbonTab::SheetMetal,
+    RibbonTab::Assemble,
+    RibbonTab::PlaceViews,
+    RibbonTab::Annotate,
+    RibbonTab::Presentation,
+    RibbonTab::Sketch,
+    RibbonTab::Sketch3D,
+    RibbonTab::Inspect,
+    RibbonTab::Freeform,
+    RibbonTab::AdvancedSurfaces,
+    RibbonTab::Repair,
+    RibbonTab::Analysis,
+    RibbonTab::Tools,
+    RibbonTab::Manage,
+    RibbonTab::View,
+];
 #[derive(Default)]
 pub(crate) struct DocumentRibbon {
     previous: Option<(RibbonKey, bool, bool, bool, bool, bool, bool)>,

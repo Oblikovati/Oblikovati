@@ -269,7 +269,6 @@ fn engine_host_covers_update_triggers_customize_modal_and_mut_accessors() {
     let (catalog, router) = sample_catalog_and_router();
     let repl = CommandRepl::new(catalog.clone());
     let mut docks = EngineDeclarativeDocks::for_engine();
-    docks.customize_open = true;
     docks.model_browser.set_open(true);
     docks.property_panel.open(full_test_panel_spec());
 

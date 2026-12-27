@@ -23,7 +23,7 @@ pub(crate) use cache::{
 };
 pub(crate) use catalog::{IconGlyph, document_glyph};
 
-mod action_glyphs;
+pub(crate) mod action_glyphs;
 mod buttons;
 pub(crate) use action_glyphs::action_glyph;
 pub(crate) use buttons::FLYOUT_ROW_HEIGHT;

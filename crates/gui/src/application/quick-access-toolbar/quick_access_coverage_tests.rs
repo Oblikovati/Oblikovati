@@ -33,13 +33,14 @@ fn quick_access_toolbar_renders_all_toggled_standard_and_added_commands() {
     sel.added.push(AddedEntry::Command("Extrude".into()));
     assert!(sel.has_command("Extrude"));
 
+    let catalog = CommandCatalog::with_canonical_defaults();
     let mut actions = Vec::new();
     let tips = crate::ribbon_key_tips::RibbonKeyTips::default();
     for below in [false, true] {
         toolbar.below_ribbon = below;
         let ui = ctx.frame();
         ui.window("QAT Probe").build(|| {
-            toolbar.row(ui, &icons, &state, &mut actions, &tips);
+            toolbar.row(ui, &icons, &catalog, &state, &mut actions, &tips);
         });
         ctx.render();
     }

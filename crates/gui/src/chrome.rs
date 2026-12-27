@@ -12,6 +12,8 @@ pub(crate) const APPLICATION_BAR_TRAILING_RESERVED: f32 = 150.;
 pub(crate) fn application_bar_height(icons: &crate::icons::GuiRibbonIcons) -> f32 {
     APPLICATION_BAR_HEIGHT.max(icons.cell([24., 24.])[1] + 8.)
 }
+#[path = "chrome/document_title.rs"]
+mod document_title;
 #[path = "chrome/model_click.rs"]
 mod model_click;
 #[path = "chrome/side.rs"]
@@ -150,6 +152,7 @@ pub(crate) fn ribbon_band(
         ui,
         ([0., height], width),
         owners.icons,
+        owners.catalog,
         &request.commands,
         actions,
         &owners.ribbon.tips,
@@ -218,7 +221,9 @@ fn apply_key_tip(
             }
         }
         Some(KeyTipAction::QuickAccess(index)) => {
-            owners.quick_access.activate_tip(index, state, actions)
+            owners
+                .quick_access
+                .activate_tip(index, owners.catalog, state, actions)
         }
         Some(KeyTipAction::StartSketch) => {
             let action = GuiShellAction::ChooseSketchPlane;
@@ -340,12 +345,13 @@ fn application_controls_row(
         owners.quick_access.row(
             ui,
             owners.icons,
+            owners.catalog,
             &request.commands,
             actions,
             &owners.ribbon.tips,
         );
     }
-    application_document_context(ui, &request.commands, owners.home_active, height);
+    document_title::draw(ui, &request.commands, owners.home_active, height);
     owners.command_search.draw_in_app_bar(
         ui,
         owners.icons,
@@ -353,49 +359,6 @@ fn application_controls_row(
         owners.router,
         owners.declarative_events,
     );
-}
-fn application_document_context(ui: &Ui, state: &GuiCommandState, home: bool, height: f32) {
-    let title = if home && state.document.is_some() {
-        "Home — Oblikovati".to_owned()
-    } else {
-        state
-            .documents
-            .iter()
-            .find(|item| Some(item.id) == state.document)
-            .map_or_else(
-                || "Oblikovati".to_owned(),
-                |document| document_title(state, document),
-            )
-    };
-    let left = ui.item_rect_max()[0] + 12.;
-    let right = ui.window_pos()[0] + ui.window_size()[0] - 8.;
-    let screen_center = ui.io().display_size[0] / 2.;
-    let title = crate::application::home_recent_documents::recent_rows::fit_recent_cell(
-        &title,
-        right - left,
-        |text| ui.calc_text_size(text)[0],
-    );
-    let [width, text_height] = ui.calc_text_size(&title);
-    if right > left + width {
-        let x = (screen_center - width / 2.).clamp(left, right - width);
-        crate::widget_abi::literal_text(
-            ui,
-            [x, (height - text_height) / 2.],
-            ui.style_color(imgui::StyleColor::Text),
-            &title,
-        );
-    }
-}
-fn document_title(
-    state: &GuiCommandState,
-    document: &oblikovati_api::wire::DocumentInfo,
-) -> String {
-    let changed = if document.dirty { "* " } else { "" };
-    let model_state = state.document_model_states.get(&document.id);
-    match model_state {
-        Some(active) => format!("{changed}{} <{active}> — Oblikovati", document.name),
-        None => format!("{changed}{} — Oblikovati", document.name),
-    }
 }
 fn ribbon_menu_row(
     ui: &Ui,

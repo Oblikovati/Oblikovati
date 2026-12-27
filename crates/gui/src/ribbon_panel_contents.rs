@@ -386,7 +386,7 @@ fn part_create_controls(
     );
     owners
         .quick_access
-        .ribbon_command_menu(ui, "Revolve", false, state);
+        .ribbon_command_menu(ui, "Revolve", true, state);
     for (index, label, cmd) in [(2, "Sweep", "Create.Sweep"), (3, "Loft", "Create.Loft")] {
         let (position, size) = owners.icons.appearance.cell(index);
         owners.icons.cursor(ui, origin, position);
@@ -398,6 +398,9 @@ fn part_create_controls(
             size,
             actions,
         );
+        owners
+            .quick_access
+            .ribbon_command_menu(ui, label, true, state);
     }
 }
 /// Stays lit while the origin planes wait for a choice.

@@ -18,11 +18,12 @@ fn appearance_browser_key_tip_requires_an_active_part() {
     ] {
         toolbar.selection(&state).toggle(command);
     }
+    let catalog = CommandCatalog::with_canonical_defaults();
     let mut actions = Vec::new();
-    toolbar.activate_tip(8, &state, &mut actions);
+    toolbar.activate_tip(8, &catalog, &state, &mut actions);
     assert_eq!(actions, [crate::GuiAppearanceAction::OPEN]);
     state.authoring = crate::GuiAuthoringContext::Sketch;
-    toolbar.activate_tip(8, &state, &mut actions);
+    toolbar.activate_tip(8, &catalog, &state, &mut actions);
     assert_eq!(actions.len(), 1, "a sketch refuses the browser");
 }
 
@@ -35,13 +36,14 @@ fn material_key_tip_opens_only_for_an_idle_part() {
         authoring: crate::GuiAuthoringContext::Part,
         ..Default::default()
     };
+    let catalog = CommandCatalog::with_canonical_defaults();
     toolbar.selection(&state).toggle(StandardCommand::New);
     toolbar.selection(&state).toggle(StandardCommand::Open);
-    toolbar.activate_tip(8, &state, &mut Vec::new());
+    toolbar.activate_tip(8, &catalog, &state, &mut Vec::new());
     assert!(toolbar.open_materials);
     toolbar.open_materials = false;
     state.transaction_open = true;
-    toolbar.activate_tip(8, &state, &mut Vec::new());
+    toolbar.activate_tip(8, &catalog, &state, &mut Vec::new());
     assert!(!toolbar.open_materials);
 }
 
@@ -99,10 +101,11 @@ fn measure_is_optional_and_key_tip_uses_the_inspect_action() {
         authoring: crate::GuiAuthoringContext::Part,
         ..Default::default()
     };
+    let catalog = CommandCatalog::with_canonical_defaults();
     assert!(!toolbar.selection(&state).shows(StandardCommand::Measure));
     toolbar.selection(&state).toggle(StandardCommand::Measure);
     let mut actions = Vec::new();
-    toolbar.activate_tip(13, &state, &mut actions);
+    toolbar.activate_tip(13, &catalog, &state, &mut actions);
     assert!(matches!(
         actions.as_slice(),
         [GuiShellAction::Command("Inspect.Measure")]
@@ -118,13 +121,14 @@ fn return_is_optional_and_only_acts_while_sketch_editing() {
         authoring: crate::GuiAuthoringContext::Part,
         ..Default::default()
     };
+    let catalog = CommandCatalog::with_canonical_defaults();
     assert!(!toolbar.selection(&state).shows(StandardCommand::Return));
     toolbar.selection(&state).toggle(StandardCommand::Return);
     let mut actions = Vec::new();
-    toolbar.activate_tip(13, &state, &mut actions);
+    toolbar.activate_tip(13, &catalog, &state, &mut actions);
     assert!(actions.is_empty());
     state.authoring = crate::GuiAuthoringContext::Sketch;
-    toolbar.activate_tip(13, &state, &mut actions);
+    toolbar.activate_tip(13, &catalog, &state, &mut actions);
     assert_eq!(actions, [GuiShellAction::FinishSketch]);
 }
 
@@ -159,12 +163,13 @@ fn move_body_shortcut_is_unique_scoped_and_dispatches_when_available() {
         .into_iter()
         .filter(|command| selection.shows(*command))
         .count();
+    let catalog = CommandCatalog::with_canonical_defaults();
     let mut actions = Vec::new();
-    toolbar.activate_tip(index, &state, &mut actions);
+    toolbar.activate_tip(index, &catalog, &state, &mut actions);
     assert_eq!(actions, vec![GuiShellAction::OpenMoveBody]);
     state.transaction_open = true;
     actions.clear();
-    toolbar.activate_tip(index, &state, &mut actions);
+    toolbar.activate_tip(index, &catalog, &state, &mut actions);
     assert!(actions.is_empty());
     state.document_type = Some(oblikovati_api::types::DOCUMENT_DRAWING);
     assert!(!toolbar.has_ribbon_command(&state, "Move Bodies"));

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The customizable command row: which commands each document kind shows, and where the row sits.
+mod catalog_entries;
 mod clear_appearance;
 mod materials;
 mod standard_buttons;
@@ -12,6 +13,7 @@ mod selection;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::{MouseButton, Ui};
 use oblikovati_api::types::DocumentType;
+use oblikovati_command_core::CommandCatalog;
 use std::collections::BTreeMap;
 #[cfg(test)]
 #[path = "quick_access_coverage_tests.rs"]
@@ -92,11 +94,12 @@ impl QuickAccessToolbar {
     fn selection(&mut self, state: &GuiCommandState) -> &mut KindSelection {
         self.kinds.entry(state.document_type).or_default()
     }
-    /// Draw the row, then its control; example: `toolbar.row(ui, state, actions)`.
+    /// Draw the row, then its control; example: `toolbar.row(ui, icons, catalog, state, actions, tips)`.
     pub(crate) fn row(
         &mut self,
         ui: &Ui,
         icons: &crate::icons::GuiRibbonIcons,
+        catalog: &CommandCatalog,
         state: &GuiCommandState,
         actions: &mut Vec<GuiShellAction>,
         tips: &crate::ribbon_key_tips::RibbonKeyTips,
@@ -119,7 +122,7 @@ impl QuickAccessToolbar {
             .filter(|command| selection.shows(*command))
             .count();
         for entry in &selection.added {
-            self.added_entry(ui, icons, entry, state, actions);
+            self.added_entry(ui, icons, entry, catalog, state, actions);
             if matches!(entry, AddedEntry::Command(_)) {
                 added_index += 1;
                 let tip = added_index.to_string();
@@ -135,6 +138,7 @@ impl QuickAccessToolbar {
     pub(crate) fn activate_tip(
         &mut self,
         index: usize,
+        catalog: &CommandCatalog,
         state: &GuiCommandState,
         actions: &mut Vec<GuiShellAction>,
     ) {
@@ -144,7 +148,13 @@ impl QuickAccessToolbar {
             .filter(|command| selection.shows(*command))
             .collect();
         if index >= standard.len() {
-            self.activate_added_tip(&selection, index - standard.len(), state, actions);
+            catalog_entries::activate_pinned_tip(
+                &selection,
+                index - standard.len(),
+                catalog,
+                state,
+                actions,
+            );
             return;
         }
         let command = standard.get(index).copied();
@@ -206,30 +216,6 @@ impl QuickAccessToolbar {
             actions.push(action);
         }
     }
-    fn activate_added_tip(
-        &self,
-        selection: &KindSelection,
-        index: usize,
-        state: &GuiCommandState,
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        let label = selection
-            .added
-            .iter()
-            .filter_map(|entry| match entry {
-                AddedEntry::Command(label) => Some(label.as_str()),
-                AddedEntry::Separator => None,
-            })
-            .nth(index);
-        let action = match label {
-            Some(crate::declarative::ribbon::move_body::LABEL) => GuiShellAction::OpenMoveBody,
-            Some(crate::declarative::ribbon::shell::LABEL) => GuiShellAction::OpenShellFeature,
-            _ => return,
-        };
-        if action.dispatchable(state) {
-            actions.push(action);
-        }
-    }
     /// Right-click on Undo reads what it would undo, latest first.
     fn undo_history(
         &mut self,
@@ -261,6 +247,7 @@ impl QuickAccessToolbar {
         ui: &Ui,
         icons: &crate::icons::GuiRibbonIcons,
         entry: &AddedEntry,
+        catalog: &CommandCatalog,
         state: &GuiCommandState,
         actions: &mut Vec<GuiShellAction>,
     ) {
@@ -268,26 +255,8 @@ impl QuickAccessToolbar {
             separator(ui);
             return;
         };
-        if label == crate::declarative::ribbon::move_body::LABEL {
-            let action = GuiShellAction::OpenMoveBody;
-            let disabled = ui.begin_disabled(!action.dispatchable(state));
-            if ui.push_button(label) {
-                actions.push(action);
-            }
-            drop(disabled);
-        } else if label == crate::declarative::ribbon::shell::LABEL {
-            let action = GuiShellAction::OpenShellFeature;
-            let _disabled = ui.begin_disabled(!action.dispatchable(state));
-            if icons.compact_button(ui, label, crate::icons::IconGlyph::Shell) {
-                actions.push(action);
-            }
-        } else if label == EXTRUDE {
-            let _disabled = ui.begin_disabled(!extrude_can_start(state));
-            if icons.compact_button(ui, label, crate::icons::IconGlyph::Extrude) {
-                self.requests.open_extrude = true;
-            }
-        } else {
-            muted_button(ui, label);
+        if catalog_entries::draw_pinned_command(ui, icons, label, catalog, state, actions) {
+            self.requests.open_extrude = true;
         }
         let hovered = ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED);
         if hovered && ui.is_mouse_clicked(MouseButton::Right) {
@@ -353,6 +322,43 @@ impl QuickAccessToolbar {
             selection.added.push(AddedEntry::Command(label.to_owned()));
         }
     }
+    pub(crate) fn pin_for_document(
+        &mut self,
+        document_type: Option<DocumentType>,
+        command_id: &str,
+    ) -> bool {
+        let selection = self.kinds.entry(document_type).or_default();
+        if selection.has_command(command_id) {
+            return false;
+        }
+        selection
+            .added
+            .push(AddedEntry::Command(command_id.to_owned()));
+        true
+    }
+    pub(crate) fn unpin_for_document(
+        &mut self,
+        document_type: Option<DocumentType>,
+        command_id: &str,
+    ) -> bool {
+        let selection = self.kinds.entry(document_type).or_default();
+        let before = selection.added.len();
+        selection.remove_command(command_id);
+        selection.added.len() != before
+    }
+    pub(crate) fn pinned_entries(
+        &self,
+        document_type: Option<DocumentType>,
+        catalog: &CommandCatalog,
+    ) -> Vec<crate::declarative::QatEntry> {
+        let default = KindSelection::default();
+        let selection = self.kinds.get(&document_type).unwrap_or(&default);
+        let standard_count = STANDARD
+            .into_iter()
+            .filter(|cmd| selection.shows(*cmd))
+            .count();
+        catalog_entries::pinned_qat_entries(selection, standard_count, catalog)
+    }
     pub(crate) fn has_ribbon_command(&mut self, state: &GuiCommandState, label: &str) -> bool {
         self.selection(state).has_command(label)
     }
@@ -399,12 +405,13 @@ impl QuickAccessToolbar {
     pub(crate) fn below_height(&self, icons: &crate::icons::GuiRibbonIcons) -> f32 {
         BELOW_ROW_HEIGHT.max(icons.cell([24., 24.])[1] + 6.)
     }
-    /// Draw the row that takes its own band under the ribbon; example: `toolbar.band(ui, ...)`.
+    /// Draw the row that takes its own band under the ribbon; example: `toolbar.band_below(ui, ...)`.
     pub(crate) fn band_below(
         &mut self,
         ui: &Ui,
         bounds: ([f32; 2], f32),
         icons: &crate::icons::GuiRibbonIcons,
+        catalog: &CommandCatalog,
         state: &GuiCommandState,
         actions: &mut Vec<GuiShellAction>,
         tips: &crate::ribbon_key_tips::RibbonKeyTips,
@@ -423,7 +430,7 @@ impl QuickAccessToolbar {
                     | imgui::WindowFlags::NO_SAVED_SETTINGS
                     | imgui::WindowFlags::NO_FOCUS_ON_APPEARING,
             )
-            .build(|| self.row(ui, icons, state, actions, tips));
+            .build(|| self.row(ui, icons, catalog, state, actions, tips));
     }
 }
 pub(crate) const EXTRUDE: &str = "Extrude";
