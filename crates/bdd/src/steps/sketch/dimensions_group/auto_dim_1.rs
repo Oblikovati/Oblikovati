@@ -118,11 +118,13 @@ fn then_both_checked(world: &mut BddWorld) {
 }
 
 #[then("Dimensions is checked and Constraints is cleared")]
-fn then_dimensions_only(_world: &mut BddWorld) {
-    expect::not_implemented("Dimensions is checked and Constraints is cleared");
+fn then_dimensions_only(world: &mut BddWorld) {
+    expect::widget_checked(world, &["Dimensions"], true);
+    expect::widget_checked(world, &["Constraints"], false);
 }
 
 #[then("Dimensions is cleared and Constraints is checked")]
-fn then_constraints_only(_world: &mut BddWorld) {
-    expect::not_implemented("Dimensions is cleared and Constraints is checked");
+fn then_constraints_only(world: &mut BddWorld) {
+    expect::widget_checked(world, &["Dimensions"], false);
+    expect::widget_checked(world, &["Constraints"], true);
 }

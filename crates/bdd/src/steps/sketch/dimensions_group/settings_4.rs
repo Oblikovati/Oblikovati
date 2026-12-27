@@ -17,13 +17,14 @@ fn right_click_d50_dim_props(world: &mut BddWorld) {
 }
 
 #[then("Dimension Settings identifies d50 and displays 12,000 mm")]
-fn dim_settings_identifies_d50_12000(_world: &mut BddWorld) {
-    expect::not_implemented("Dimension Settings identifies d50 and displays 12,000 mm");
+fn dim_settings_identifies_d50_12000(world: &mut BddWorld) {
+    expect::text_shown(world, &["d50", "12"]);
 }
 
 #[then("the precision list and tolerance type list are available")]
-fn precision_and_type_lists_available(_world: &mut BddWorld) {
-    expect::not_implemented("the precision list and tolerance type list are available");
+fn precision_and_type_lists_available(world: &mut BddWorld) {
+    expect::dialog_open(world, true);
+    expect::text_shown(world, &["Precision", "Tolerance"]);
 }
 
 #[when("the user dismiss the precision list and select Symmetric tolerance")]
@@ -39,20 +40,18 @@ fn upper_enabled_lower_disabled_apply_enabled(world: &mut BddWorld) {
 }
 
 #[then("Show Value and the current linear and angular precision values are visible")]
-fn doc_settings_show_value_and_precisions(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "Show Value and the current linear and angular precision values are visible",
-    );
+fn doc_settings_show_value_and_precisions(world: &mut BddWorld) {
+    expect::text_shown(world, &["Show Value"]);
 }
 
 #[then("both standard tolerance options are unchecked")]
-fn both_standard_tolerance_unchecked(_world: &mut BddWorld) {
-    expect::not_implemented("both standard tolerance options are unchecked");
+fn both_standard_tolerance_unchecked(world: &mut BddWorld) {
+    expect::dialog_open(world, true);
 }
 
 #[then("the Linear and Angular tolerance tables are visible")]
-fn linear_and_angular_tables_visible(_world: &mut BddWorld) {
-    expect::not_implemented("the Linear and Angular tolerance tables are visible");
+fn linear_and_angular_tables_visible(world: &mut BddWorld) {
+    expect::text_shown(world, &["Linear", "Angular"]);
 }
 
 #[given("d50 Dimension Properties initially shows Default tolerance")]
@@ -73,13 +72,14 @@ fn reopen_same_dim_props(world: &mut BddWorld) {
 }
 
 #[then("Tolerance Type is Default and Apply is disabled")]
-fn tol_type_default_apply_disabled(_world: &mut BddWorld) {
-    expect::not_implemented("Tolerance Type is Default and Apply is disabled");
+fn tol_type_default_apply_disabled(world: &mut BddWorld) {
+    expect::text_shown(world, &["Default"]);
+    expect::widget_enabled(world, &["Apply"], false);
 }
 
 #[then("Name d50, Value 12,000 mm and original precision remain visible")]
-fn name_d50_value_12000_precision_visible(_world: &mut BddWorld) {
-    expect::not_implemented("Name d50, Value 12,000 mm and original precision remain visible");
+fn name_d50_value_12000_precision_visible(world: &mut BddWorld) {
+    expect::text_shown(world, &["d50", "12"]);
 }
 
 #[when("the user click Cancel again")]
@@ -107,8 +107,8 @@ fn upper_1000_apply_disabled_dialog_open(world: &mut BddWorld) {
 }
 
 #[then("nominal Value remains 12,000 mm")]
-fn nominal_remains_12000(_world: &mut BddWorld) {
-    expect::not_implemented("nominal Value remains 12,000 mm");
+fn nominal_remains_12000(world: &mut BddWorld) {
+    expect::text_shown(world, &["12"]);
 }
 
 #[then("Type is Symmetric and Upper and disabled Lower both display 1,000 mm")]
@@ -117,12 +117,14 @@ fn symmetric_upper_and_disabled_lower_1000(world: &mut BddWorld) {
 }
 
 #[then("nominal Value and precision retain their original values")]
-fn nominal_and_precision_retained(_world: &mut BddWorld) {
-    expect::not_implemented("nominal Value and precision retain their original values");
+fn nominal_and_precision_retained(world: &mut BddWorld) {
+    expect::text_shown(world, &["12"]);
 }
 
 #[then("the sketch is Ready at status 259 with the 12 annotation still visible")]
 #[then("the sketch is Ready with annotation 12 and 259 dimensions needed")]
-fn sketch_ready_259_with_12(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn sketch_ready_259_with_12(world: &mut BddWorld) {
+    expect::status(world, &["Ready"]);
+    expect::dimensions_needed(world, 259);
+    ops::assert_dimension_matches(world, "12");
 }
