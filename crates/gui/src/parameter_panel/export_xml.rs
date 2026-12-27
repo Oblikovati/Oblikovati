@@ -45,28 +45,38 @@ impl ParameterExportXml {
         let Some(_popup) = ui.modal_dialog(EXPORT_TITLE) else {
             return;
         };
+        self.draw_export_fields(ui);
+        self.draw_export_buttons(ui, actions);
+        self.draw_options_modal(ui);
+    }
+
+    fn draw_export_fields(&mut self, ui: &Ui) {
         ui.plain_text("File name:");
         ui.set_next_item_width(280.);
         ui.input_text("##export-xml-file", &mut self.filename)
             .build();
         ui.tell_field("File name", &self.filename);
-        let mode_label = if self.key_only {
+        let scope = if self.key_only {
             "Key Parameters Only"
         } else {
             "All Parameters"
         };
-        ui.plain_text(format!("Scope: {mode_label}"));
+        ui.plain_text(format!("Scope: {scope}"));
+    }
+
+    fn draw_export_buttons(&mut self, ui: &Ui, actions: &mut Vec<GuiParameterAction>) {
         if crate::widget_abi::button(ui, "Options...", [0., 0.]) {
-            self.draft_key_only = self.key_only;
-            self.options_requested = true;
+            (self.draft_key_only, self.options_requested) = (self.key_only, true);
         }
         ui.same_line();
         if crate::widget_abi::button(ui, "Save", [0., 0.]) && !self.filename.trim().is_empty() {
-            actions.push(GuiParameterAction::ExportXml {
+            let filename = self.filename.trim().to_owned();
+            let action = GuiParameterAction::ExportXml {
                 document: self.document,
-                filename: self.filename.trim().to_owned(),
+                filename,
                 key_only: self.key_only,
-            });
+            };
+            actions.push(action);
             ui.close_current_popup();
         }
         ui.same_line();
@@ -75,7 +85,6 @@ impl ParameterExportXml {
         {
             ui.close_current_popup();
         }
-        self.draw_options_modal(ui);
     }
 
     fn draw_options_modal(&mut self, ui: &Ui) {
@@ -86,12 +95,20 @@ impl ParameterExportXml {
             return;
         };
         ui.plain_text("Parameters to export:");
+        self.draw_options_radios(ui);
+        self.draw_options_buttons(ui);
+    }
+
+    fn draw_options_radios(&mut self, ui: &Ui) {
         if ui.radio_row("All Parameters", !self.draft_key_only) {
             self.draft_key_only = false;
         }
         if ui.radio_row("Key Parameters Only", self.draft_key_only) {
             self.draft_key_only = true;
         }
+    }
+
+    fn draw_options_buttons(&mut self, ui: &Ui) {
         if crate::widget_abi::button(ui, "OK", [0., 0.]) {
             self.key_only = self.draft_key_only;
             ui.close_current_popup();
@@ -107,8 +124,7 @@ impl ParameterExportXml {
 
 pub(super) fn draw_parameter_section(
     ui: &Ui,
-    title: &str,
-    section_kind: &str,
+    (title, section_kind): (&str, &str),
     snapshot: &GuiParameterSnapshot,
     filter: &str,
     drafts: &mut GuiParameterDrafts,
@@ -119,20 +135,36 @@ pub(super) fn draw_parameter_section(
     let rows: Vec<_> = snapshot
         .rows
         .iter()
-        .filter(|row| row_in_section(row, section_kind, filter))
+        .filter(|r| row_in_section(r, section_kind, filter))
         .collect();
     if rows.is_empty() {
-        ui.plain_text("(none)");
-        return;
+        return ui.plain_text("(none)");
     }
+    draw_parameter_table(ui, (title, snapshot.document), &rows, drafts, actions);
+}
+
+fn draw_parameter_table(
+    ui: &Ui,
+    (title, document): (&str, u64),
+    rows: &[&crate::GuiParameterRow],
+    drafts: &mut GuiParameterDrafts,
+    actions: &mut Vec<GuiParameterAction>,
+) {
     let height = ui.frame_height_with_spacing() * (rows.len().min(4) + 1) as f32;
     let flags =
         TableFlags::BORDERS | TableFlags::ROW_BG | TableFlags::SCROLL_Y | TableFlags::RESIZABLE;
-    let Some(_table) =
-        crate::widget_abi::begin_table_with_sizing(ui, title, 10, flags, [0., height], 0.)
-    else {
+    if crate::widget_abi::begin_table_with_sizing(ui, title, 10, flags, [0., height], 0.).is_none()
+    {
         return;
-    };
+    }
+    setup_parameter_columns(ui);
+    draw_headers(ui);
+    for row in rows {
+        super::rows::draw_parameter_row(ui, document, row, drafts, actions);
+    }
+}
+
+fn setup_parameter_columns(ui: &Ui) {
     for column in COLUMNS {
         if column == "Equation" {
             let mut setup = TableColumnSetup::new(column);
@@ -144,10 +176,6 @@ pub(super) fn draw_parameter_section(
         }
     }
     ui.table_setup_scroll_freeze(0, 1);
-    draw_headers(ui);
-    for row in rows {
-        super::rows::draw_parameter_row(ui, snapshot.document, row, drafts, actions);
-    }
 }
 
 /// The titles stay in view, and a screen reader can read them.
