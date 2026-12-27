@@ -35,14 +35,7 @@ impl SpatialSketchCircle {
     ) -> Result<Self, String> {
         let unit_normal = normalize3(normal)
             .ok_or_else(|| format!("spatial circle {id:?}: normal {normal:?} must be nonzero"))?;
-        let unit_x = match x_axis {
-            Some(raw_x) => orthonormalize_x_axis(unit_normal, raw_x).ok_or_else(|| {
-                format!(
-                    "spatial circle {id:?}: major_axis {raw_x:?} is degenerate or parallel to normal {unit_normal:?}"
-                )
-            })?,
-            None => orthogonal_axis(unit_normal),
-        };
+        let unit_x = resolve_circle_x_axis(id, unit_normal, x_axis)?;
         let circle = Self {
             id,
             center,
@@ -149,6 +142,13 @@ impl SpatialSketchProjectedFrom2d {
         line_ids: &BTreeSet<SketchEntityId>,
         point_ids: &BTreeSet<SketchEntityId>,
     ) -> Result<(), String> {
+        self.validate_header()?;
+        validate_linked_ids(self.id, "circle", &self.circle_ids, circle_ids)?;
+        validate_linked_ids(self.id, "line", &self.line_ids, line_ids)?;
+        validate_linked_ids(self.id, "point", &self.point_ids, point_ids)
+    }
+
+    fn validate_header(&self) -> Result<(), String> {
         if self.id.0 == 0 {
             return Err(format!(
                 "projected 2D sketch link {:?}: expected a nonzero identity",
@@ -166,30 +166,6 @@ impl SpatialSketchProjectedFrom2d {
                 "projected 2D sketch link {:?}: expected a non-empty source sketch name",
                 self.id
             ));
-        }
-        for id in &self.circle_ids {
-            if !circle_ids.contains(id) {
-                return Err(format!(
-                    "projected 2D sketch link {:?}: circle {id:?} not found in sketch",
-                    self.id
-                ));
-            }
-        }
-        for id in &self.line_ids {
-            if !line_ids.contains(id) {
-                return Err(format!(
-                    "projected 2D sketch link {:?}: line {id:?} not found in sketch",
-                    self.id
-                ));
-            }
-        }
-        for id in &self.point_ids {
-            if !point_ids.contains(id) {
-                return Err(format!(
-                    "projected 2D sketch link {:?}: point {id:?} not found in sketch",
-                    self.id
-                ));
-            }
         }
         Ok(())
     }
@@ -215,26 +191,14 @@ pub fn project_2d_circle_onto_plane(
     face: &SpatialProjectFacePlane,
     construction: bool,
 ) -> Result<SpatialSketchCircle, String> {
-    let projected_center =
-        project_point_onto_plane_along_vector(center_3d, face.origin, face.normal, source_normal)
-            .or_else(|| {
-                project_point_onto_plane_along_vector(
-                    center_3d,
-                    face.origin,
-                    face.normal,
-                    face.normal,
-                )
-            })
-            .ok_or_else(|| {
-                "project to 3D sketch: target face plane has degenerate normal".to_owned()
-            })?;
+    let center = project_center_onto_face(center_3d, source_normal, face)?;
     let normal = normalize3(face.normal)
         .ok_or_else(|| "project to 3D sketch: target face normal is zero".to_owned())?;
     let x_axis =
         orthonormalize_x_axis(normal, face.x_axis).unwrap_or_else(|| orthogonal_axis(normal));
     let circle = SpatialSketchCircle {
         id,
-        center: projected_center,
+        center,
         normal,
         x_axis,
         radius,
@@ -242,6 +206,18 @@ pub fn project_2d_circle_onto_plane(
     };
     circle.validate()?;
     Ok(circle)
+}
+
+fn project_center_onto_face(
+    center_3d: [f64; 3],
+    source_normal: [f64; 3],
+    face: &SpatialProjectFacePlane,
+) -> Result<[f64; 3], String> {
+    project_point_onto_plane_along_vector(center_3d, face.origin, face.normal, source_normal)
+        .or_else(|| {
+            project_point_onto_plane_along_vector(center_3d, face.origin, face.normal, face.normal)
+        })
+        .ok_or_else(|| "project to 3D sketch: target face plane has degenerate normal".to_owned())
 }
 
 impl SpatialSketch {
@@ -367,18 +343,49 @@ impl SpatialSketch {
 
 use crate::vec3::{cross as cross3, dot as dot3, norm as norm3};
 
+fn resolve_circle_x_axis(
+    id: SketchEntityId,
+    unit_normal: [f64; 3],
+    x_axis: Option<[f64; 3]>,
+) -> Result<[f64; 3], String> {
+    let Some(raw_x) = x_axis else {
+        return Ok(orthogonal_axis(unit_normal));
+    };
+    orthonormalize_x_axis(unit_normal, raw_x).ok_or_else(|| {
+        format!(
+            "spatial circle {id:?}: major_axis {raw_x:?} is degenerate or parallel to normal {unit_normal:?}"
+        )
+    })
+}
+
+fn validate_linked_ids(
+    owner: SketchEntityId,
+    kind: &str,
+    ids: &[SketchEntityId],
+    valid: &BTreeSet<SketchEntityId>,
+) -> Result<(), String> {
+    for id in ids {
+        if !valid.contains(id) {
+            return Err(format!(
+                "projected 2D sketch link {owner:?}: {kind} {id:?} not found in sketch"
+            ));
+        }
+    }
+    Ok(())
+}
+
 fn validate_circle_frame(
     id: SketchEntityId,
     center: [f64; 3],
     normal: [f64; 3],
     x_axis: [f64; 3],
 ) -> Result<(), String> {
-    let all_finite = center
+    if !center
         .iter()
         .chain(&normal)
         .chain(&x_axis)
-        .all(|v| v.is_finite());
-    if !all_finite {
+        .all(|v| v.is_finite())
+    {
         return Err(format!(
             "spatial circle {id:?}: center, normal, and x_axis must be finite"
         ));

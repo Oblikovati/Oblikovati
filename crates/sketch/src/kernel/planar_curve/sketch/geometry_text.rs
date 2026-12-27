@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Sample and pick path-bound Geometry Text along sketch lines and arcs.
+#[path = "geometry_text_place.rs"]
+mod place;
+use self::place::{ArcPath, place_on_arc, place_on_line};
 use super::{
     SketchSamplingOptionsV1, sampling,
     text_outline::{edge_samples, native_string, resolve_sketch_font},
 };
-use crate::sketch::{
-    GeometryTextDirection, GeometryTextPosition, SketchGeometryTextLayout, SketchReadIndex,
-    sketch_text_width_factor,
-};
+use crate::sketch::{SketchGeometryTextLayout, SketchReadIndex, sketch_text_width_factor};
 use martensite_tkbrep::{topexp::Explorer, topods};
 use martensite_tkg3d::top_abs::ShapeEnum;
 use martensite_tkmath::bnd::BoundingBox3;
@@ -19,7 +19,7 @@ use martensite_tkservice::{
 };
 use martensite_tktopalgo::brep_bnd_lib::BRepBndLib;
 use martensite_tkv3d::std_prs::StdPrsBRepFontTextOptions;
-use oblikovati_api::types::{SketchTextStyle, TEXT_ALIGN_CENTER, TEXT_ALIGN_RIGHT};
+use oblikovati_api::types::SketchTextStyle;
 use std::f64::consts::TAU;
 
 struct CharSample {
@@ -30,17 +30,8 @@ struct CharSample {
 }
 
 enum ResolvedPath {
-    Line {
-        p0: [f64; 2],
-        p1: [f64; 2],
-    },
-    Arc {
-        center: [f64; 2],
-        radius: f64,
-        start_angle: f64,
-        end_angle: f64,
-        sweep: f64,
-    },
+    Line { p0: [f64; 2], p1: [f64; 2] },
+    Arc(ArcPath),
 }
 
 /// Derive glyph edge polylines for Geometry Text placed along its referenced line or arc.
@@ -63,22 +54,7 @@ pub fn sample_geometry_text(
         ResolvedPath::Line { p0, p1 } => {
             place_on_line(&glyphs, style, layout, p0, p1, options.working_scale)
         }
-        ResolvedPath::Arc {
-            center,
-            radius,
-            start_angle,
-            end_angle,
-            sweep,
-        } => place_on_arc(
-            &glyphs,
-            layout,
-            center,
-            radius,
-            start_angle,
-            end_angle,
-            sweep,
-            options.working_scale,
-        ),
+        ResolvedPath::Arc(arc) => place_on_arc(&glyphs, layout, &arc, options.working_scale),
     }
 }
 
@@ -125,13 +101,13 @@ fn resolve_arc_path(
     let start_angle = (start[1] - center[1]).atan2(start[0] - center[0]);
     let end_angle = (end[1] - center[1]).atan2(end[0] - center[0]);
     let sweep = arc_path_sweep(start_angle, end_angle, arc.counter_clockwise);
-    Ok(ResolvedPath::Arc {
+    Ok(ResolvedPath::Arc(ArcPath {
         center,
         radius,
         start_angle,
         end_angle,
         sweep,
-    })
+    }))
 }
 
 fn arc_path_sweep(start_angle: f64, end_angle: f64, ccw: bool) -> f64 {
@@ -157,66 +133,101 @@ fn sample_characters(
     layout: &SketchGeometryTextLayout,
     options: SketchSamplingOptionsV1,
 ) -> Result<Vec<CharSample>, String> {
-    let width_factor = if layout.fit_to_path {
-        1.0
-    } else {
-        sketch_text_width_factor(layout.stretch_percent).ok_or_else(|| {
-            format!(
-                "geometry text stretch {:?}: expected positive percentage",
-                layout.stretch_percent
-            )
-        })?
-    };
-    let mut out = Vec::new();
-    for (idx, ch) in style.content.chars().enumerate() {
-        let idx_u32 = u32::try_from(idx).unwrap_or(u32::MAX);
-        let family = char_family(style, layout, idx_u32);
-        let height_cm = char_height_cm(style, layout, idx_u32);
-        let em = height_cm / options.working_scale;
-        if !em.is_finite() || em <= 0.0 {
-            return Err(format!(
-                "geometry text size {height_cm:?}: expected positive cm"
-            ));
-        }
-        if ch.is_whitespace() {
-            out.push(CharSample {
-                edges: Vec::new(),
-                width: em * 0.35 * f64::from(width_factor),
-                height: em,
-                em,
-            });
-            continue;
-        }
-        let (bold, italic, underline, strike) = char_flags(style, idx_u32);
-        let aspect = match (bold, italic) {
-            (false, false) => FontFontAspect::Regular,
-            (true, false) => FontFontAspect::Bold,
-            (false, true) => FontFontAspect::Italic,
-            (true, true) => FontFontAspect::BoldItalic,
-        };
-        let font = resolve_sketch_font(family, aspect, em)?;
-        if !font.set_width_scaling(width_factor) {
-            return Err(format!(
-                "geometry text stretch {}: native font declined width factor",
-                layout.stretch_percent
-            ));
-        }
-        let mut buf = [0u8; 4];
-        let text = native_string(ch.encode_utf8(&mut buf))?;
-        let text_opts = StdPrsBRepFontTextOptions {
-            horizontal_alignment: AlignX::Left,
-            vertical_alignment: AlignY::Topfirstline,
-            ..Default::default()
-        };
-        let shape = font.render_text_with(&text, &text_opts);
-        if shape.is_null() {
-            return Err(format!(
-                "geometry text glyph {ch:?} in font {family:?}: null shape"
-            ));
-        }
-        out.push(extract_char_sample(&shape, em, underline, strike, options)?);
+    let width_factor = resolve_width_factor(layout)?;
+    style
+        .content
+        .chars()
+        .enumerate()
+        .map(|(idx, ch)| sample_one_character(style, layout, idx, ch, width_factor, options))
+        .collect()
+}
+
+fn resolve_width_factor(layout: &SketchGeometryTextLayout) -> Result<f32, String> {
+    if layout.fit_to_path {
+        return Ok(1.0);
     }
-    Ok(out)
+    sketch_text_width_factor(layout.stretch_percent).ok_or_else(|| {
+        format!(
+            "geometry text stretch {:?}: expected positive percentage",
+            layout.stretch_percent
+        )
+    })
+}
+
+fn sample_one_character(
+    style: &SketchTextStyle,
+    layout: &SketchGeometryTextLayout,
+    idx: usize,
+    ch: char,
+    width_factor: f32,
+    options: SketchSamplingOptionsV1,
+) -> Result<CharSample, String> {
+    let idx_u32 = u32::try_from(idx).unwrap_or(u32::MAX);
+    let height_cm = char_height_cm(style, layout, idx_u32);
+    let em = height_cm / options.working_scale;
+    if !em.is_finite() || em <= 0.0 {
+        return Err(format!(
+            "geometry text size {height_cm:?}: expected positive cm"
+        ));
+    }
+    if ch.is_whitespace() {
+        return Ok(CharSample {
+            edges: Vec::new(),
+            width: em * 0.35 * f64::from(width_factor),
+            height: em,
+            em,
+        });
+    }
+    let (bold, italic, underline, strike) = char_flags(style, idx_u32);
+    let shape = render_glyph_shape(
+        char_family(style, layout, idx_u32),
+        ch,
+        em,
+        width_factor,
+        (bold, italic),
+        layout.stretch_percent,
+    )?;
+    extract_char_sample(&shape, em, underline, strike, options)
+}
+
+fn render_glyph_shape(
+    family: &str,
+    ch: char,
+    em: f64,
+    width_factor: f32,
+    (bold, italic): (bool, bool),
+    stretch_percent: f64,
+) -> Result<topods::Shape, String> {
+    let aspect = glyph_aspect(bold, italic);
+    let font = resolve_sketch_font(family, aspect, em)?;
+    if !font.set_width_scaling(width_factor) {
+        return Err(format!(
+            "geometry text stretch {stretch_percent}: native font declined width factor"
+        ));
+    }
+    let mut buf = [0u8; 4];
+    let text = native_string(ch.encode_utf8(&mut buf))?;
+    let text_opts = StdPrsBRepFontTextOptions {
+        horizontal_alignment: AlignX::Left,
+        vertical_alignment: AlignY::Topfirstline,
+        ..Default::default()
+    };
+    let shape = font.render_text_with(&text, &text_opts);
+    if shape.is_null() {
+        return Err(format!(
+            "geometry text glyph {ch:?} in font {family:?}: null shape"
+        ));
+    }
+    Ok(shape)
+}
+
+fn glyph_aspect(bold: bool, italic: bool) -> FontFontAspect {
+    match (bold, italic) {
+        (false, false) => FontFontAspect::Regular,
+        (true, false) => FontFontAspect::Bold,
+        (false, true) => FontFontAspect::Italic,
+        (true, true) => FontFontAspect::BoldItalic,
+    }
 }
 
 fn extract_char_sample(
@@ -231,18 +242,29 @@ fn extract_char_sample(
     let [min_x, min_y, _, max_x, max_y, _] = bounds.get().map_err(|e| e.to_string())?;
     let (width, height) = ((max_x - min_x).max(em * 0.2), (max_y - min_y).max(em * 0.2));
     let mut edges = collect_glyph_edges(shape, [min_x, min_y], options)?;
-    if underline {
-        edges.push(vec![[0.0, -em * 0.12], [width, -em * 0.12]]);
-    }
-    if strike {
-        edges.push(vec![[0.0, height * 0.5], [width, height * 0.5]]);
-    }
+    append_char_decorations(&mut edges, width, height, em, underline, strike);
     Ok(CharSample {
         edges,
         width,
         height,
         em,
     })
+}
+
+fn append_char_decorations(
+    edges: &mut Vec<Vec<[f64; 2]>>,
+    width: f64,
+    height: f64,
+    em: f64,
+    underline: bool,
+    strike: bool,
+) {
+    if underline {
+        edges.push(vec![[0.0, -em * 0.12], [width, -em * 0.12]]);
+    }
+    if strike {
+        edges.push(vec![[0.0, height * 0.5], [width, height * 0.5]]);
+    }
 }
 
 fn collect_glyph_edges(
@@ -263,177 +285,6 @@ fn collect_glyph_edges(
         Explorer::next(&mut explorer).map_err(|e| e.to_string())?;
     }
     Ok(edges)
-}
-
-fn place_on_line(
-    glyphs: &[CharSample],
-    style: &SketchTextStyle,
-    layout: &SketchGeometryTextLayout,
-    p0: [f64; 2],
-    p1: [f64; 2],
-    working_scale: f64,
-) -> Result<Vec<Vec<[f64; 2]>>, String> {
-    let dx = p1[0] - p0[0];
-    let dy = p1[1] - p0[1];
-    let len = dx.hypot(dy);
-    if !len.is_finite() || len <= crate::tolerances::DIRECTION_TOL {
-        return Err("geometry text line path has zero length".into());
-    }
-    let t = [dx / len, dy / len];
-    let n_left = [-t[1], t[0]];
-    let (origin, dir, up) = match layout.direction {
-        GeometryTextDirection::Forward => (p0, t, n_left),
-        GeometryTextDirection::Reverse => (p1, [-t[0], -t[1]], [-n_left[0], -n_left[1]]),
-    };
-    let offset_w = layout.offset_cm / working_scale;
-    let max_h = glyphs.iter().map(|g| g.height).fold(0.0_f64, f64::max);
-    let perp = match layout.position {
-        GeometryTextPosition::First => -(offset_w + max_h),
-        GeometryTextPosition::Second => offset_w,
-    };
-    let positions = horizontal_positions(glyphs, style, layout, len);
-    let mut paths = Vec::new();
-    for (glyph, s_start) in glyphs.iter().zip(positions) {
-        for edge in &glyph.edges {
-            let placed = edge
-                .iter()
-                .map(|&[lx, ly]| {
-                    let s = s_start + lx;
-                    let n = perp + ly;
-                    [
-                        origin[0] + s * dir[0] + n * up[0],
-                        origin[1] + s * dir[1] + n * up[1],
-                    ]
-                })
-                .collect();
-            paths.push(placed);
-        }
-    }
-    Ok(paths)
-}
-
-#[allow(clippy::too_many_arguments)]
-fn place_on_arc(
-    glyphs: &[CharSample],
-    layout: &SketchGeometryTextLayout,
-    center: [f64; 2],
-    radius: f64,
-    start_angle: f64,
-    end_angle: f64,
-    sweep: f64,
-    working_scale: f64,
-) -> Result<Vec<Vec<[f64; 2]>>, String> {
-    let arc_len = radius * sweep.abs();
-    let (a_base, step_sign) = match layout.direction {
-        GeometryTextDirection::Forward => (start_angle, sweep.signum()),
-        GeometryTextDirection::Reverse => (end_angle, -sweep.signum()),
-    };
-    let offset_w = layout.offset_cm / working_scale;
-    let r_base = match layout.position {
-        GeometryTextPosition::First => radius + offset_w,
-        GeometryTextPosition::Second => (radius - offset_w).max(0.05),
-    };
-    let positions = arc_positions(glyphs, layout, arc_len);
-    let mut paths = Vec::new();
-    for (glyph, s_start) in glyphs.iter().zip(positions) {
-        let s_mid = s_start + glyph.width * 0.5;
-        let theta = a_base + step_sign * (layout.start_angle_rad + s_mid / radius);
-        let (sin, cos) = theta.sin_cos();
-        let anchor = [center[0] + r_base * cos, center[1] + r_base * sin];
-        let dir = [-step_sign * sin, step_sign * cos];
-        let up = match layout.position {
-            GeometryTextPosition::First => [cos, sin],
-            GeometryTextPosition::Second => [-cos, -sin],
-        };
-        for edge in &glyph.edges {
-            let placed = edge
-                .iter()
-                .map(|&[lx, ly]| {
-                    let cx = lx - glyph.width * 0.5;
-                    [
-                        anchor[0] + cx * dir[0] + ly * up[0],
-                        anchor[1] + cx * dir[1] + ly * up[1],
-                    ]
-                })
-                .collect();
-            paths.push(placed);
-        }
-    }
-    Ok(paths)
-}
-
-fn horizontal_positions(
-    glyphs: &[CharSample],
-    style: &SketchTextStyle,
-    layout: &SketchGeometryTextLayout,
-    span: f64,
-) -> Vec<f64> {
-    if layout.fit_to_path && glyphs.len() > 1 {
-        let total_w: f64 = glyphs.iter().map(|g| g.width).sum();
-        let gap = ((span - total_w) / (glyphs.len() - 1) as f64).max(0.0);
-        let mut cursor = 0.0;
-        return glyphs
-            .iter()
-            .map(|g| {
-                let s = cursor;
-                cursor += g.width + gap;
-                s
-            })
-            .collect();
-    }
-    let scale = (layout.stretch_percent / 100.0).max(0.01);
-    let avg_em = glyphs.first().map_or(0.3, |g| g.em);
-    let gap = avg_em * 0.14 * scale;
-    let total_w: f64 =
-        glyphs.iter().map(|g| g.width).sum::<f64>() + gap * glyphs.len().saturating_sub(1) as f64;
-    let s0 = if style.h_align == TEXT_ALIGN_CENTER {
-        (span - total_w) * 0.5
-    } else if style.h_align == TEXT_ALIGN_RIGHT {
-        span - total_w
-    } else {
-        0.0
-    };
-    let mut cursor = s0;
-    glyphs
-        .iter()
-        .map(|g| {
-            let s = cursor;
-            cursor += g.width + gap;
-            s
-        })
-        .collect()
-}
-
-fn arc_positions(
-    glyphs: &[CharSample],
-    layout: &SketchGeometryTextLayout,
-    arc_len: f64,
-) -> Vec<f64> {
-    if layout.fit_to_path && glyphs.len() > 1 {
-        let total_w: f64 = glyphs.iter().map(|g| g.width).sum();
-        let gap = ((arc_len - total_w) / (glyphs.len() - 1) as f64).max(0.0);
-        let mut cursor = 0.0;
-        return glyphs
-            .iter()
-            .map(|g| {
-                let s = cursor;
-                cursor += g.width + gap;
-                s
-            })
-            .collect();
-    }
-    let scale = (layout.stretch_percent / 100.0).max(0.01);
-    let avg_em = glyphs.first().map_or(0.3, |g| g.em);
-    let gap = avg_em * 0.14 * scale;
-    let mut cursor = 0.0;
-    glyphs
-        .iter()
-        .map(|g| {
-            let s = cursor;
-            cursor += g.width + gap;
-            s
-        })
-        .collect()
 }
 
 fn char_family<'a>(

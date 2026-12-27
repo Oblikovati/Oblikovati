@@ -156,23 +156,22 @@ impl SpatialSketch {
             .splines
             .iter()
             .any(|s| !s.polygon_visible && s.interior_control_vertices().contains(&point_id));
-        if !is_hidden_interior {
-            return false;
-        }
-        let visible_elsewhere = self.splines.iter().any(|s| {
+        is_hidden_interior && !self.is_exposed_by_visible_geometry(point_id)
+    }
+
+    fn is_exposed_by_visible_geometry(&self, point_id: SketchEntityId) -> bool {
+        let on_spline = self.splines.iter().any(|s| {
             s.control_vertices.first() == Some(&point_id)
                 || s.control_vertices.last() == Some(&point_id)
                 || (s.polygon_visible && s.interior_control_vertices().contains(&point_id))
-        }) || self
-            .lines
-            .iter()
-            .any(|l| l.endpoints[0] == point_id || l.endpoints[1] == point_id)
+        });
+        on_spline
+            || self.lines.iter().any(|l| l.endpoints.contains(&point_id))
             || self
                 .arcs
                 .iter()
-                .any(|a| a.center == point_id || a.start == point_id || a.end == point_id)
-            || self.center_points.contains(&point_id);
-        !visible_elsewhere
+                .any(|a| [a.center, a.start, a.end].contains(&point_id))
+            || self.center_points.contains(&point_id)
     }
 }
 
@@ -203,17 +202,20 @@ pub fn sample_interpolation_spline(positions: &[[f64; 3]], segments: usize) -> V
     let per_span = (segments / spans).max(4);
     let mut out = Vec::with_capacity(spans * per_span + 1);
     for i in 0..spans {
-        let p0 = positions[i.saturating_sub(1)];
-        let p1 = positions[i];
-        let p2 = positions[i + 1];
-        let p3 = positions[(i + 2).min(n - 1)];
-        let start = usize::from(i > 0);
-        for s in start..=per_span {
-            let t = s as f64 / per_span as f64;
-            out.push(catmull_rom(p0, p1, p2, p3, t));
-        }
+        sample_catmull_span(positions, i, per_span, &mut out);
     }
     out
+}
+
+fn sample_catmull_span(positions: &[[f64; 3]], i: usize, per_span: usize, out: &mut Vec<[f64; 3]>) {
+    let (p0, p1) = (positions[i.saturating_sub(1)], positions[i]);
+    let (p2, p3) = (
+        positions[i + 1],
+        positions[(i + 2).min(positions.len() - 1)],
+    );
+    for s in usize::from(i > 0)..=per_span {
+        out.push(catmull_rom(p0, p1, p2, p3, s as f64 / per_span as f64));
+    }
 }
 
 pub(super) fn catmull_rom(
@@ -249,41 +251,37 @@ fn clamped_uniform_knots(n: usize, degree: usize) -> Vec<f64> {
 }
 
 fn evaluate_bspline(positions: &[[f64; 3]], degree: usize, knots: &[f64], t: f64) -> [f64; 3] {
-    let n = positions.len();
     if t <= 0.0 {
         return positions[0];
     }
     if t >= 1.0 {
-        return positions[n - 1];
+        return positions[positions.len() - 1];
     }
-    let mut span = degree;
-    for i in degree..n {
-        if t >= knots[i] && t < knots[i + 1] {
-            span = i;
-            break;
-        }
-    }
+    let span = find_knot_span(knots, positions.len(), degree, t);
     let mut d: Vec<[f64; 3]> = (0..=degree).map(|j| positions[span - degree + j]).collect();
     for r in 1..=degree {
-        for j in (r..=degree).rev() {
-            let left = knots[j + span - degree];
-            let right = knots[j + 1 + span - r];
-            let denom = right - left;
-            let alpha = if denom.abs() > crate::tolerances::PARAMETRIC_TOL {
-                (t - left) / denom
-            } else {
-                0.0
-            };
-            let prev = d[j - 1];
-            let curr = d[j];
-            d[j] = [
-                (1.0 - alpha) * prev[0] + alpha * curr[0],
-                (1.0 - alpha) * prev[1] + alpha * curr[1],
-                (1.0 - alpha) * prev[2] + alpha * curr[2],
-            ];
-        }
+        de_boor_step(&mut d, knots, span, degree, r, t);
     }
     d[degree]
+}
+
+fn find_knot_span(knots: &[f64], n: usize, degree: usize, t: f64) -> usize {
+    (degree..n)
+        .find(|&i| t >= knots[i] && t < knots[i + 1])
+        .unwrap_or(degree)
+}
+
+fn de_boor_step(d: &mut [[f64; 3]], knots: &[f64], span: usize, degree: usize, r: usize, t: f64) {
+    for j in (r..=degree).rev() {
+        let (left, right) = (knots[j + span - degree], knots[j + 1 + span - r]);
+        let denom = right - left;
+        let alpha = if denom.abs() > crate::tolerances::PARAMETRIC_TOL {
+            (t - left) / denom
+        } else {
+            0.0
+        };
+        d[j] = [0, 1, 2].map(|c| (1.0 - alpha) * d[j - 1][c] + alpha * d[j][c]);
+    }
 }
 
 fn validate_spline_handle(

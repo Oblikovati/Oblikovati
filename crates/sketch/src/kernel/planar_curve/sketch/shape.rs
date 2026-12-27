@@ -140,10 +140,7 @@ fn arc_span(
     radius: f64,
     end: [f64; 2],
 ) -> Result<f64, SketchCurveFailure> {
-    let circle = construct::native_circle(frame, radius)
-        .map_err(|c| SketchCurveFailure::curve(entity, c))?
-        .circ2d()
-        .map_err(|c| SketchCurveFailure::curve(entity, c.into()))?;
+    let circle = native_circle_2d(entity, frame, radius)?;
     let span = elclib::parameter(&circle, Point2::new(end[0], end[1]))
         .map_err(|c| SketchCurveFailure::curve(entity, c.into()))?;
     if !span.is_finite() || span <= 0.0 || span >= std::f64::consts::TAU {
@@ -155,6 +152,16 @@ fn arc_span(
         ));
     }
     Ok(span)
+}
+fn native_circle_2d(
+    entity: SketchEntityId,
+    frame: PlanarConicFrame,
+    radius: f64,
+) -> Result<martensite_tkmath::gp::Circle2, SketchCurveFailure> {
+    construct::native_circle(frame, radius)
+        .map_err(|c| SketchCurveFailure::curve(entity, c))?
+        .circ2d()
+        .map_err(|c| SketchCurveFailure::curve(entity, c.into()))
 }
 fn resolved(
     entity: SketchEntityId,

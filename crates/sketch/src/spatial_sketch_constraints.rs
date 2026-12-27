@@ -277,21 +277,30 @@ fn validate_coincident_constraints(
 ) -> Result<(), String> {
     for c in constraints {
         require_unique_id("spatial constraint", c.id, identities)?;
-        if !point_ids.contains(&c.point) {
-            return Err(format!(
-                "spatial constraint {:?} point {:?}: expected a point in the same sketch",
-                c.id, c.point
-            ));
-        }
-        let ok = line_ids.contains(&c.curve)
-            || (point_ids.contains(&c.curve) && c.curve != c.point)
-            || (c.external_sketch.is_some() && c.curve.0 != 0);
-        if !ok {
-            return Err(format!(
-                "spatial constraint {:?} target {:?}: expected a line, distinct point, or external sketch point",
-                c.id, c.curve
-            ));
-        }
+        validate_one_coincident(c, point_ids, line_ids)?;
+    }
+    Ok(())
+}
+
+fn validate_one_coincident(
+    c: &SpatialSketchCoincident,
+    point_ids: &BTreeSet<SketchEntityId>,
+    line_ids: &BTreeSet<SketchEntityId>,
+) -> Result<(), String> {
+    if !point_ids.contains(&c.point) {
+        return Err(format!(
+            "spatial constraint {:?} point {:?}: expected a point in the same sketch",
+            c.id, c.point
+        ));
+    }
+    let ok = line_ids.contains(&c.curve)
+        || (point_ids.contains(&c.curve) && c.curve != c.point)
+        || (c.external_sketch.is_some() && c.curve.0 != 0);
+    if !ok {
+        return Err(format!(
+            "spatial constraint {:?} target {:?}: expected a line, distinct point, or external sketch point",
+            c.id, c.curve
+        ));
     }
     Ok(())
 }
@@ -334,10 +343,10 @@ fn validate_fix_constraints(
 ) -> Result<(), String> {
     for fix in fix_constraints {
         require_unique_id("spatial fix constraint", fix.id, identities)?;
-        if !line_ids.contains(&fix.entity)
-            && !point_ids.contains(&fix.entity)
-            && !arc_ids.contains(&fix.entity)
-        {
+        let known = line_ids.contains(&fix.entity)
+            || point_ids.contains(&fix.entity)
+            || arc_ids.contains(&fix.entity);
+        if !known {
             return Err(format!(
                 "spatial fix constraint {:?} entity {:?}: expected a point, line, or arc in the same sketch",
                 fix.id, fix.entity
