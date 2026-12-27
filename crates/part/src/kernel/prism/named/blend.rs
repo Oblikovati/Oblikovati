@@ -2,11 +2,9 @@
 //! Detached blend construction and exact kernel history (#4045, #4046).
 use super::*;
 use crate::identity::ReferenceEnvelope;
-use martensite_tkfillet::{
-    brep_fillet_api::{BRepFilletAPIMakeChamfer, BRepFilletAPIMakeFillet},
-    chfi3d::FilletShape,
-};
-use martensite_tktopalgo::brep_builder_api::{BRepBuilderAPICopy, BRepBuilderAPIMakeShape};
+use martensite_tkfillet::brep_fillet_api::BRepFilletAPIMakeChamfer;
+use martensite_tktopalgo::brep_builder_api::BRepBuilderAPIMakeShape;
+mod blend_helpers;
 mod chamfer_v2;
 pub(super) mod combine;
 mod delete_face;
@@ -65,6 +63,10 @@ pub(super) use draft::DraftRequest;
 pub(super) use hole::{HoleRequest, build_hole_tool};
 pub(super) use slot::{SlotRequest, build_slot_tools};
 mod queries;
+use blend_helpers::{
+    build_candidate, build_standalone_candidate, copy_named_sources, history_record,
+    named_edge_source, validate_inputs, validate_selected_edges,
+};
 pub use naming::BlendNamedTopology;
 pub(crate) use naming::{MirrorTopologySpec, PreservedDerivedBody};
 type SplitTopologyNames = std::collections::BTreeMap<Vec<u8>, Vec<Vec<u8>>>;
@@ -105,32 +107,7 @@ impl BlendCandidate {
         document: DocumentGuid,
         scope: EvaluationScope,
     ) -> Self {
-        let history = named_faces
-            .iter()
-            .map(|(name, face)| BlendHistoryRecord {
-                name: name.clone(),
-                source: face.clone(),
-                generated: Vec::new(),
-                modified: Vec::new(),
-                deleted: false,
-                transient: false,
-            })
-            .collect();
-        Self {
-            resolution,
-            achieved_tolerance: None,
-            shape,
-            history,
-            source_bodies: vec![body_key.clone()],
-            body_parent: body_key.clone(),
-            primary_body: body_key,
-            inherited_deleted: Vec::new(),
-            inherited_splits: Default::default(),
-            document,
-            scope,
-            cached_properties: None,
-            allow_split: false,
-        }
+        build_standalone_candidate(resolution, shape, named_faces, body_key, document, scope)
     }
 
     pub(in crate::kernel::prism::named) fn with_body_parent(mut self, key: &[u8]) -> Self {
@@ -201,24 +178,8 @@ impl NamedPrismSnapshot {
         operation: BlendOperation,
     ) -> Result<BlendCandidate, String> {
         validate_inputs(edges, operation.distance())?;
-        let source = self.blend_sources(history, document)?;
-        let source_body = self.body_reference_key(history, document)?.to_vec();
-        build_candidate(
-            BlendInputTopology {
-                body: &self.snapshot.shape,
-                source,
-                source_bodies: vec![source_body.clone()],
-                body_parent: source_body.clone(),
-                primary_body: source_body,
-                inherited_deleted: Vec::new(),
-                inherited_splits: Default::default(),
-                resolution: self.certification.as_ref().map(|value| value.resolution),
-            },
-            history,
-            document,
-            edges,
-            operation,
-        )
+        let input = self.blend_input_topology(history, document)?;
+        build_candidate(input, history, document, edges, operation)
     }
 
     pub(in crate::kernel::prism::named) fn blend_sources(
@@ -239,15 +200,10 @@ impl NamedPrismSnapshot {
     ) -> Result<Vec<(Vec<u8>, Shape)>, String> {
         let mut sources = Vec::new();
         for key in self.bindings.encoded_keys(history, document)? {
-            let role = self.bindings.bind(
-                history,
-                document,
-                key,
-                ReferenceEnvelope::decode(key)
-                    .map_err(|e| e.to_string())?
-                    .kind,
-            )?;
-            if let Some(role) = role {
+            let kind = ReferenceEnvelope::decode(key)
+                .map_err(|e| e.to_string())?
+                .kind;
+            if let Some(role) = self.bindings.bind(history, document, key, kind)? {
                 sources.push((key.to_vec(), unique_face(&self.snapshot, *role)?.clone()));
             }
         }
@@ -259,25 +215,26 @@ impl NamedPrismSnapshot {
         history: &DocumentEditHistory,
         document: DocumentGuid,
     ) -> Result<Vec<(Vec<u8>, Shape)>, String> {
-        let mut sources = Vec::new();
-        let subentities = self
+        let sub = self
             .subentity_bindings
             .as_ref()
             .ok_or("blend input: expected certified named edges and vertices")?;
-        for key in subentities.encoded_keys(history, document)? {
-            let kind = ReferenceEnvelope::decode(key)
-                .map_err(|e| e.to_string())?
-                .kind;
+        let mut sources = Vec::new();
+        for key in sub.encoded_keys(history, document)? {
+            let kind = decode_reference_kind(key)?;
             sources.push((
                 key.to_vec(),
-                subentities
-                    .bind(history, document, key, kind)?
-                    .shape
-                    .clone(),
+                sub.bind(history, document, key, kind)?.shape.clone(),
             ));
         }
         Ok(sources)
     }
+}
+
+fn decode_reference_kind(key: &[u8]) -> Result<u32, String> {
+    Ok(ReferenceEnvelope::decode(key)
+        .map_err(|e| e.to_string())?
+        .kind)
 }
 
 struct BlendInputTopology<'a> {
@@ -303,193 +260,4 @@ impl BlendOperation {
             Self::Fillet(value) | Self::Chamfer(value) => value,
         }
     }
-}
-
-fn build_candidate(
-    input: BlendInputTopology<'_>,
-    history: &DocumentEditHistory,
-    document: DocumentGuid,
-    edges: &[Vec<u8>],
-    operation: BlendOperation,
-) -> Result<BlendCandidate, String> {
-    validate_inputs(edges, operation.distance())?;
-    validate_selected_edges(&input.source, edges)?;
-    let mut copier = crate::kernel::checked_shape::copy_shape(input.body, "blend input")
-        .map_err(|cause| cause.to_string())?;
-    let copied = copy_named_sources(&mut copier, input.source)?;
-    let source_shape = copier.shape().map_err(|cause| cause.to_string())?.clone();
-    let (shape, history_records) = construct_candidate(&source_shape, &copied, edges, operation)?;
-    let op_name = match operation {
-        BlendOperation::Fillet(_) => "fillet",
-        BlendOperation::Chamfer(_) => "chamfer",
-    };
-    let achieved = diagnostics::check_blend_tolerance_budget(
-        &source_shape,
-        &shape,
-        input.resolution,
-        &copied,
-        edges,
-        op_name,
-        operation.distance(),
-    )?;
-    Ok(BlendCandidate {
-        resolution: input.resolution,
-        achieved_tolerance: achieved,
-        shape,
-        history: history_records,
-        source_bodies: input.source_bodies,
-        body_parent: input.body_parent,
-        primary_body: input.primary_body,
-        inherited_deleted: input.inherited_deleted,
-        inherited_splits: input.inherited_splits,
-        document,
-        scope: history.evaluation_scope(),
-        cached_properties: None,
-        allow_split: false,
-    })
-}
-
-fn validate_inputs(edges: &[Vec<u8>], radius: f64) -> Result<(), String> {
-    let unique: std::collections::BTreeSet<_> = edges.iter().collect();
-    if edges.is_empty() || unique.len() != edges.len() || !radius.is_finite() || radius <= 0. {
-        return Err(format!(
-            "blend edges {}, unique {}, distance {radius}: expected unique nonempty edges and finite positive distance",
-            edges.len(),
-            unique.len()
-        ));
-    }
-    Ok(())
-}
-
-fn validate_selected_edges(sources: &[(Vec<u8>, Shape)], edges: &[Vec<u8>]) -> Result<(), String> {
-    for key in edges {
-        let shape = named_edge_source(sources, key)?;
-        let label = diagnostics::format_source_key_label(key, sources);
-        martensite_tkbrep::topods::edge(shape)
-            .map_err(|cause| format!("blend {label}: expected an edge: {cause}"))?;
-    }
-    Ok(())
-}
-
-fn named_edge_source<'a>(sources: &'a [(Vec<u8>, Shape)], key: &[u8]) -> Result<&'a Shape, String> {
-    sources
-        .iter()
-        .find(|(candidate, _)| candidate == key)
-        .map(|(_, shape)| shape)
-        .ok_or_else(|| {
-            format!(
-                "blend {}: expected a named edge in the source body",
-                diagnostics::format_key_summary(key)
-            )
-        })
-}
-
-fn copy_named_sources(
-    copier: &mut BRepBuilderAPICopy,
-    sources: Vec<(Vec<u8>, Shape)>,
-) -> Result<Vec<(Vec<u8>, Shape)>, String> {
-    sources
-        .into_iter()
-        .enumerate()
-        .map(|(idx, (key, shape))| {
-            let copies = copier.modified(&shape).map_err(|cause| cause.to_string())?;
-            if copies.len() != 1 {
-                let label = diagnostics::format_shape_label(Some(idx), &key, &shape);
-                return Err(format!(
-                    "blend input {label}, copies {}: expected one detached entity",
-                    copies.len()
-                ));
-            }
-            let copied = copies.first().cloned().ok_or_else(|| {
-                let label = diagnostics::format_shape_label(Some(idx), &key, &shape);
-                format!("blend input {label}: expected one detached entity")
-            })?;
-            Ok((key, copied))
-        })
-        .collect()
-}
-
-fn construct_candidate(
-    body: &Shape,
-    sources: &[(Vec<u8>, Shape)],
-    edges: &[Vec<u8>],
-    operation: BlendOperation,
-) -> Result<(Shape, Vec<BlendHistoryRecord>), String> {
-    match operation {
-        BlendOperation::Fillet(radius) => construct_fillet(body, sources, edges, radius),
-        BlendOperation::Chamfer(distance) => construct_chamfer(body, sources, edges, distance),
-    }
-}
-
-fn construct_fillet(
-    body: &Shape,
-    sources: &[(Vec<u8>, Shape)],
-    edges: &[Vec<u8>],
-    radius: f64,
-) -> Result<(Shape, Vec<BlendHistoryRecord>), String> {
-    let mut maker = BRepFilletAPIMakeFillet::new(body, FilletShape::Rational)
-        .map_err(|cause| cause.to_string())?;
-    for key in edges {
-        let shape = named_edge_source(sources, key)?;
-        let label = diagnostics::format_source_key_label(key, sources);
-        let edge = martensite_tkbrep::topods::edge(shape).map_err(|cause| cause.to_string())?;
-        maker.add_with_radius(radius, &edge).map_err(|cause| {
-            format!(
-                "fillet {label}, radius {:.2} mm: expected an admissible fillet: {cause}",
-                radius * 10.0
-            )
-        })?;
-    }
-    diagnostics::finish_fillet_blend(&mut maker, sources, edges, radius)
-}
-
-fn construct_chamfer(
-    body: &Shape,
-    sources: &[(Vec<u8>, Shape)],
-    edges: &[Vec<u8>],
-    distance: f64,
-) -> Result<(Shape, Vec<BlendHistoryRecord>), String> {
-    let mut maker = BRepFilletAPIMakeChamfer::new(body).map_err(|cause| cause.to_string())?;
-    for key in edges {
-        let shape = named_edge_source(sources, key)?;
-        let label = diagnostics::format_source_key_label(key, sources);
-        let edge = martensite_tkbrep::topods::edge(shape).map_err(|cause| cause.to_string())?;
-        maker.add_with_dist(distance, &edge).map_err(|cause| {
-            format!(
-                "chamfer {label}, distance {:.2} mm: expected an admissible chamfer: {cause}",
-                distance * 10.0
-            )
-        })?;
-    }
-    diagnostics::finish_chamfer_blend(&mut maker, sources, edges, distance)
-}
-
-fn history_record(
-    maker: &mut impl BRepBuilderAPIMakeShape,
-    name: &[u8],
-    source: &Shape,
-) -> Result<BlendHistoryRecord, String> {
-    let generated = maker
-        .generated(source)
-        .map_err(|cause| cause.to_string())?
-        .iter()
-        .cloned()
-        .collect();
-    let modified = maker
-        .modified(source)
-        .map_err(|cause| cause.to_string())?
-        .iter()
-        .cloned()
-        .collect();
-    let deleted = maker
-        .is_deleted(source)
-        .map_err(|cause| cause.to_string())?;
-    Ok(BlendHistoryRecord {
-        name: name.to_vec(),
-        source: source.clone(),
-        generated,
-        modified,
-        deleted,
-        transient: false,
-    })
 }

@@ -46,21 +46,41 @@ impl BlendInputTopology<'_> {
         records: Vec<BlendHistoryRecord>,
         achieved_tolerance: Option<PrismAchievedTolerance>,
     ) -> BlendCandidate {
-        BlendCandidate {
-            resolution: self.resolution,
-            achieved_tolerance,
-            shape,
-            history: records,
-            source_bodies: self.source_bodies,
-            body_parent: self.body_parent,
-            primary_body: self.primary_body,
-            inherited_deleted: self.inherited_deleted,
-            inherited_splits: self.inherited_splits,
+        let out = (
+            history.evaluation_scope(),
             document,
-            scope: history.evaluation_scope(),
-            cached_properties: None,
-            allow_split: false,
-        }
+            shape,
+            records,
+            achieved_tolerance,
+        );
+        build_blend_candidate(self, out)
+    }
+}
+
+type CandidateOutput = (
+    oblikovati_foundation::EvaluationScope,
+    DocumentGuid,
+    Shape,
+    Vec<BlendHistoryRecord>,
+    Option<PrismAchievedTolerance>,
+);
+
+fn build_blend_candidate(input: BlendInputTopology<'_>, out: CandidateOutput) -> BlendCandidate {
+    let (scope, document, shape, history, achieved_tolerance) = out;
+    BlendCandidate {
+        resolution: input.resolution,
+        achieved_tolerance,
+        shape,
+        history,
+        source_bodies: input.source_bodies,
+        body_parent: input.body_parent,
+        primary_body: input.primary_body,
+        inherited_deleted: input.inherited_deleted,
+        inherited_splits: input.inherited_splits,
+        document,
+        scope,
+        cached_properties: None,
+        allow_split: false,
     }
 }
 

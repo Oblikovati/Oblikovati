@@ -19,11 +19,6 @@ impl NamedSolid {
         kept_by: Option<FeatureId>,
         operation: CombineOperation,
     ) -> Result<BlendCandidate, BooleanFailure> {
-        if tools.is_empty() {
-            return Err(BooleanFailure::Refused(
-                "combine tools []: expected at least one solid tool body".into(),
-            ));
-        }
         let boolean_tools = collect_combine_tools(history, document, tools, kept_by)?;
         let label = format!("combine {operation}");
         self.boolean_tools(
@@ -42,15 +37,28 @@ fn collect_combine_tools(
     tools: &[&NamedSolid],
     kept_by: Option<FeatureId>,
 ) -> Result<Vec<BooleanTool>, BooleanFailure> {
-    let mut out = Vec::with_capacity(tools.len());
-    for tool in tools {
-        let mut boolean_tool = tool.combine_boolean_tool(history, document)?;
-        if let Some(feature) = kept_by {
-            rename_kept_tool(&mut boolean_tool.sources, document, feature)?;
-        }
-        out.push(boolean_tool);
+    if tools.is_empty() {
+        return Err(BooleanFailure::Refused(
+            "combine tools []: expected at least one solid tool body".into(),
+        ));
     }
-    Ok(out)
+    tools
+        .iter()
+        .map(|t| prepare_combine_tool(t, history, document, kept_by))
+        .collect()
+}
+
+fn prepare_combine_tool(
+    tool: &NamedSolid,
+    history: &DocumentEditHistory,
+    document: DocumentGuid,
+    kept_by: Option<FeatureId>,
+) -> Result<BooleanTool, BooleanFailure> {
+    let mut boolean_tool = tool.combine_boolean_tool(history, document)?;
+    if let Some(feature) = kept_by {
+        rename_kept_tool(&mut boolean_tool.sources, document, feature)?;
+    }
+    Ok(boolean_tool)
 }
 
 impl NamedSolid {
