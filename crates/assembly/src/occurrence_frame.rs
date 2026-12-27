@@ -58,11 +58,12 @@ impl EvaluatedOccurrence {
         placement: &[f64; 16],
         options: PrismMeshOptions,
     ) -> Result<Vec<[[f64; 3]; 3]>, DomainError> {
+        let reflected = is_reflected(placement);
         let mut shown = Vec::new();
         for body in self.part.live_body_slots() {
             let faces = self.part.tessellate_body(body, options)?;
             let triangles = faces.into_iter().flat_map(|face| face.triangles);
-            shown.extend(triangles.map(|it| it.map(|at| transform_point(placement, at))));
+            shown.extend(triangles.map(|tri| place_triangle(placement, tri, reflected)));
         }
         Ok(shown)
     }
@@ -110,6 +111,16 @@ pub(crate) fn solve(m: &[f64], right: [f64; 3]) -> [f64; 3] {
         replaced[i] = right;
         triple(replaced) / whole
     })
+}
+
+fn is_reflected(m: &[f64; 16]) -> bool {
+    let column = |i: usize| [m[i], m[4 + i], m[8 + i]];
+    triple([column(0), column(1), column(2)]) < 0.0
+}
+
+fn place_triangle(m: &[f64; 16], tri: [[f64; 3]; 3], reflected: bool) -> [[f64; 3]; 3] {
+    let [a, b, c] = tri.map(|at| transform_point(m, at));
+    if reflected { [a, c, b] } else { [a, b, c] }
 }
 
 fn triple([a, b, c]: [[f64; 3]; 3]) -> f64 {
