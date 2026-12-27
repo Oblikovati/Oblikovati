@@ -15,7 +15,7 @@ use cucumber::{given, then, when};
 
 #[given("Create iMate is displayed")]
 fn create_imate_is_displayed(world: &mut BddWorld) {
-    execute_part_command(world, "Part.CreateIMate");
+    execute_part_command(world, "Manage.IMate");
     assert_widget_visible(world, "Create iMate");
 }
 
@@ -38,7 +38,7 @@ fn imates_folder_contains_imate1(world: &mut BddWorld) {
 #[given("the user creates iMate:1 by selecting a planar side face in Create iMate and accepting")]
 fn user_creates_imate1(world: &mut BddWorld) {
     select_refs(world, &["body/0/face/1"]);
-    execute_part_command(world, "Part.CreateIMate");
+    execute_part_command(world, "Manage.IMate");
     click_part_widget(world, "OK");
 }
 
@@ -61,7 +61,7 @@ fn reopening_displays_2_mm(world: &mut BddWorld) {
 #[given("Create iMate is open with a planar side face selected")]
 fn create_imate_open_with_side_face(world: &mut BddWorld) {
     select_refs(world, &["body/0/face/1"]);
-    execute_part_command(world, "Part.CreateIMate");
+    execute_part_command(world, "Manage.IMate");
 }
 
 #[when("the dialog is expanded")]

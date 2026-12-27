@@ -34,7 +34,7 @@ fn create_fixture_loft(world: &mut BddWorld) {
 #[given("Loft1 is reopened for editing with its two sections and center line selected")]
 fn reopen_with_guide(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Loft", "Loft");
+    open_part_panel(world, "Create.Loft", "Loft");
 }
 
 #[when("the user selects placed-sections mode and clicks the center line near its midpoint")]
@@ -70,7 +70,7 @@ fn committed_section_survives_reopen(world: &mut BddWorld) {
 )]
 fn accept_midpoint_section(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Loft", "Loft");
+    open_part_panel(world, "Create.Loft", "Loft");
 }
 
 #[when("the user edits Loft1 and double-clicks the intermediate point in the preview")]
@@ -116,7 +116,7 @@ fn section_repositions_in_the_preview(_world: &mut BddWorld) {
 #[given("Loft1 is reopened for editing")]
 fn reopen_with_the_saved_placed_section(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Loft", "Loft");
+    open_part_panel(world, "Create.Loft", "Loft");
 }
 
 #[when("the user enables Closed Loop and accepts the edit")]

@@ -19,7 +19,7 @@ pub(super) fn select_block_and_tools(world: &mut BddWorld, tools: usize) {
 }
 
 pub(super) fn open_combine_with(world: &mut BddWorld, tools: usize) {
-    panel::open(world, "Part.Combine", "Combine");
+    panel::open(world, "Modify.Combine", "Combine");
     select_block_and_tools(world, tools);
 }
 
@@ -43,7 +43,7 @@ fn block_and_cylinder_available(world: &mut BddWorld) {
 #[given("the user opens Combine")]
 #[when("I open Combine")]
 fn open_combine(world: &mut BddWorld) {
-    panel::open(world, "Part.Combine", "Combine");
+    panel::open(world, "Modify.Combine", "Combine");
 }
 
 #[then("Basebody and Toolbodies require selections and OK is unavailable")]

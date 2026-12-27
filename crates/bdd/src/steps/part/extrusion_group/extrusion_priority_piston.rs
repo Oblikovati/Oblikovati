@@ -28,7 +28,7 @@ fn given_sketch_23mm_beyond_base(world: &mut BddWorld) {
 
 #[when("the user starts Extrude with that profile")]
 fn when_start_extrude_with_profile(world: &mut BddWorld) {
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    open_part_panel(world, "Create.Extrude", "Extrude");
 }
 
 #[when("the user chooses the offset-from-reference termination and selects the cylinder base face")]

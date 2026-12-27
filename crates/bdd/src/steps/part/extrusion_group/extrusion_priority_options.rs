@@ -18,7 +18,7 @@ fn given_part_with_two_bodies_and_sketch(world: &mut BddWorld) {
 
 #[when("the user starts Extrude and chooses the To body termination with the second body selected")]
 fn when_extrude_up_to_second_body(world: &mut BddWorld) {
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    open_part_panel(world, "Create.Extrude", "Extrude");
 }
 
 #[then("the preview ends on the surface of the selected body")]
@@ -64,7 +64,7 @@ fn given_sketch_three_closed_regions(world: &mut BddWorld) {
 
 #[when("the user starts Extrude and picks only the outer region and one inner region")]
 fn when_extrude_pick_outer_and_one_inner(world: &mut BddWorld) {
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    open_part_panel(world, "Create.Extrude", "Extrude");
 }
 
 #[then("Profiles shows 2 Profiles and the third region is not extruded")]
@@ -86,7 +86,7 @@ fn given_sketch_closed_profile_on_xy(world: &mut BddWorld) {
     "the user starts Extrude, sets Direction to Symmetric with a total distance of 19.4 mm, and enters a taper of 4 degrees"
 )]
 fn when_start_symmetric_tapered_extrude(world: &mut BddWorld) {
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    open_part_panel(world, "Create.Extrude", "Extrude");
 }
 
 #[then(

@@ -30,7 +30,7 @@ fn ff_sphere_given_freeform_is_being_edited(world: &mut BddWorld) {
 
 #[when("the user opens the Sphere command")]
 fn ff_sphere_when_opens_sphere_command(world: &mut BddWorld) {
-    execute_part_command(world, "Part.FreeformSphere");
+    execute_part_command(world, "Freeform.Sphere");
 }
 
 #[then("Radius is 50 mm")]
@@ -69,7 +69,7 @@ fn ff_sphere_then_sphere_preview_and_ok_enabled(
 
 #[given("a sphere preview is placed on XY Plane with Longitude and Latitude set to 4")]
 fn ff_sphere_given_sphere_preview_placed_lon4_lat4(world: &mut BddWorld) {
-    execute_part_command(world, "Part.FreeformSphere");
+    execute_part_command(world, "Freeform.Sphere");
     select_refs(world, &["origin/plane/xy"]);
 }
 
@@ -121,7 +121,7 @@ fn ff_sphere_given_generated_form_open_for_editing(world: &mut BddWorld) {
 
 #[when("the user starts Sphere, selects XZ Plane and specifies a center")]
 fn ff_sphere_when_starts_sphere_xz_and_center(world: &mut BddWorld) {
-    execute_part_command(world, "Part.FreeformSphere");
+    execute_part_command(world, "Freeform.Sphere");
     select_refs(world, &["origin/plane/xz"]);
 }
 

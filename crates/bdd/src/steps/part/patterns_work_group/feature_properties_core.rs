@@ -15,31 +15,31 @@ use crate::{
 use cucumber::{given, then, when};
 
 const MATRIX_COMMANDS: &[(&str, &str)] = &[
-    ("starts Extrude", "Part.Extrude"),
-    ("starts Revolve", "Part.Revolve"),
-    ("starts Sweep", "Part.Sweep"),
-    ("starts Coil", "Part.Coil"),
-    ("starts Unwrap", "Part.Unwrap"),
-    ("starts Slot", "Part.Slot"),
-    ("starts Fillet", "Part.Fillet"),
-    ("starts Chamfer", "Part.Chamfer"),
-    ("starts Thread", "Part.Thread"),
-    ("starts Combine", "Part.Combine"),
-    ("starts Thicken/Offset", "Part.ThickenOffset"),
-    ("starts Delete Face", "Part.DeleteFace"),
-    ("starts Mark", "Part.Mark"),
-    ("starts Finish", "Part.Finish"),
-    ("starts Circular Pattern", "Part.CircularPattern"),
-    ("starts Rectangular Pattern", "Part.RectangularPattern"),
-    ("starts Decal", "Part.Decal"),
-    ("starts Sketch Driven Pattern", "Part.SketchDrivenPattern"),
+    ("starts Extrude", "Create.Extrude"),
+    ("starts Revolve", "Create.Revolve"),
+    ("starts Sweep", "Create.Sweep"),
+    ("starts Coil", "Create.Coil"),
+    ("starts Unwrap", "Create.Unwrap"),
+    ("starts Slot", "Modify.Slot"),
+    ("starts Fillet", "Modify.Fillet"),
+    ("starts Chamfer", "Modify.Chamfer"),
+    ("starts Thread", "Modify.Thread"),
+    ("starts Combine", "Modify.Combine"),
+    ("starts Thicken/Offset", "Modify.ThickenOffset"),
+    ("starts Delete Face", "Modify.DeleteFace"),
+    ("starts Mark", "Modify.Mark"),
+    ("starts Finish", "Modify.Finish"),
+    ("starts Circular Pattern", "Pattern.Circular"),
+    ("starts Rectangular Pattern", "Pattern.Rectangular"),
+    ("starts Decal", "Create.Decal"),
+    ("starts Sketch Driven Pattern", "Pattern.SketchDriven"),
 ];
 
 fn command_id_for_entry(entry: &str) -> &'static str {
     MATRIX_COMMANDS
         .iter()
         .find(|(k, _)| *k == entry)
-        .map_or("Part.Extrude", |(_, v)| *v)
+        .map_or("Create.Extrude", |(_, v)| *v)
 }
 
 #[given(
@@ -109,7 +109,7 @@ fn viewport_visible_alongside_panel(_world: &mut BddWorld) {
 #[given("a feature Properties panel is floating over a part workspace")]
 fn floating_properties_panel_over_part(world: &mut BddWorld) {
     ensure_live_part(world);
-    execute_part_command(world, "Part.Extrude");
+    execute_part_command(world, "Create.Extrude");
     assert_widget_visible(world, "Extrude");
 }
 
@@ -120,7 +120,7 @@ fn dock_panel_beside_viewport_and_cancel(world: &mut BddWorld) {
 
 #[when("the user starts the same command again in that workspace")]
 fn restart_same_command(world: &mut BddWorld) {
-    execute_part_command(world, "Part.Extrude");
+    execute_part_command(world, "Create.Extrude");
 }
 
 #[then("Properties opens in its saved dock region")]
@@ -167,7 +167,7 @@ fn numeric_fields_display_consistent_units(world: &mut BddWorld) {
 
 #[given("Extrude Properties is open floating over the viewport")]
 fn extrude_floating_over_viewport(world: &mut BddWorld) {
-    execute_part_command(world, "Part.Extrude");
+    execute_part_command(world, "Create.Extrude");
     assert_widget_visible(world, "Extrude");
 }
 

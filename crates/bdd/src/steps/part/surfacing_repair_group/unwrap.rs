@@ -24,7 +24,7 @@ fn part_displayed_in_3d_model(world: &mut BddWorld) {
 
 #[when("Unwrap is opened")]
 fn unwrap_is_opened(world: &mut BddWorld) {
-    execute_part_command(world, "Part.Unwrap");
+    execute_part_command(world, "Create.Unwrap");
 }
 
 #[then("Faces is empty and OK is disabled")]
@@ -45,7 +45,7 @@ fn disposable_backtick_in_3d_model(world: &mut BddWorld, relative: String) {
 
 #[given("the user opens Unwrap with Auto Face Chain enabled")]
 fn user_opens_unwrap_with_chain(world: &mut BddWorld) {
-    execute_part_command(world, "Part.Unwrap");
+    execute_part_command(world, "Create.Unwrap");
     assert_widget_visible(world, "Unwrap");
 }
 
@@ -66,7 +66,7 @@ fn alignment_vertex_and_edge_controls_appear(world: &mut BddWorld) {
 
 #[given("Unwrap is open with Auto Face Chain disabled and the face selection cleared")]
 fn unwrap_open_chain_disabled_cleared(world: &mut BddWorld) {
-    execute_part_command(world, "Part.Unwrap");
+    execute_part_command(world, "Create.Unwrap");
     click_part_widget(world, "Auto Face Chain");
 }
 

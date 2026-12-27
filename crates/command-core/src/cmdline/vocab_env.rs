@@ -83,8 +83,11 @@ pub(super) const ENV_AND_APP_COMMANDS: &[CommandSpec] = &[
     // Manage
     CommandSpec::new("Manage.Parameters", "PARAMETERS", &[], CommandCategory::Manage, CommandContext::Global, "Open the Parameters manager.", "PARAMETERS"),
     CommandSpec::new("Manage.Derive", "DERIVE", &[], CommandCategory::Manage, CommandContext::Part, "Derive geometry from another part or assembly.", "DERIVE (file)"),
+    CommandSpec::new("Manage.CreateIPart", "CREATEIPART", &["IPART"], CommandCategory::Manage, CommandContext::Part, "Author an iPart factory member table.", "CREATEIPART"),
+    CommandSpec::new("Manage.ExportObjects", "EXPORTOBJECTS", &[], CommandCategory::Manage, CommandContext::Part, "Choose which objects of the part are exported to derived parts.", "EXPORTOBJECTS"),
     CommandSpec::new("Manage.Shrinkwrap", "SHRINKWRAP", &[], CommandCategory::Manage, CommandContext::Assembly, "Create a shrinkwrap substitute.", "SHRINKWRAP"),
     CommandSpec::new("Manage.ScriptConsole", "SCRIPT", &["RUNSCRIPT"], CommandCategory::Manage, CommandContext::Global, "Open the script console / run a script.", "SCRIPT"),
+    CommandSpec::new("Inspect.Measure", "MEASURE", &["DIST", "DISTANCE"], CommandCategory::Manage, CommandContext::Global, "Measure distance, angle, loop, or area in the active model.", "MEASURE"),
     // View & visual styles
     CommandSpec::new("View.ZoomAll", "ZOOM", &["ZOOMALL", "ZE"], CommandCategory::View, CommandContext::Global, "Zoom to fit all geometry.", "ZOOM"),
     CommandSpec::new("View.Home", "HOME", &["HOMEVIEW"], CommandCategory::View, CommandContext::Global, "Go to the home (isometric) view.", "HOME"),
@@ -117,6 +120,8 @@ pub(super) const ENV_AND_APP_COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("GetStarted.NewAssembly", "NEWASSEMBLY", &[], CommandCategory::Application, CommandContext::Global, "Create a new assembly document.", "NEWASSEMBLY"),
     CommandSpec::new("GetStarted.NewDrawing", "NEWDRAWING", &[], CommandCategory::Application, CommandContext::Global, "Create a new drawing document.", "NEWDRAWING"),
     CommandSpec::new("GetStarted.NewSheetMetalPart", "NEWSHEETMETAL", &[], CommandCategory::Application, CommandContext::Global, "Create a new sheet-metal part document.", "NEWSHEETMETAL"),
+    CommandSpec::new("Shell.MaterialAppearanceBrowser", "APPEARANCEBROWSER", &[], CommandCategory::Application, CommandContext::Global, "Open the Material and Appearance Browser panel.", "APPEARANCEBROWSER"),
+    CommandSpec::new("Shell.WindowLayoutDocking", "WINDOWLAYOUT", &[], CommandCategory::Application, CommandContext::Global, "Open the Window Layout and Docking panel.", "WINDOWLAYOUT"),
     CommandSpec::new("View.Close", "CLOSE", &[], CommandCategory::Application, CommandContext::Global, "Close the active document.", "CLOSE"),
     CommandSpec::new("Help.CommandManual", "HELP", &[], CommandCategory::Application, CommandContext::Global, "Show command reference or details for a command.", "HELP EXTRUDE"),
 ];

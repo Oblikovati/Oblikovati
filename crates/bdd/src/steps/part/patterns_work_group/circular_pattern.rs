@@ -19,7 +19,7 @@ use crate::{
 use cucumber::{given, then, when};
 
 pub(super) const PANEL: PatternPanel = PatternPanel {
-    command: "Part.CircularPattern",
+    command: "Pattern.Circular",
     title: "Circular Pattern",
 };
 const PATTERN: &str = "CircularPattern1";

@@ -139,18 +139,18 @@ fn diagram_shows_flat_end(world: &mut BddWorld) {
 #[given("a Part document with a visible solid is open")]
 fn part_with_visible_solid_open(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Hole", "Hole");
+    open_part_panel(world, "Modify.Hole", "Hole");
 }
 
 #[given("no saved floating dialog position overrides the default placement")]
 fn no_saved_floating_override(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Hole", "Hole");
+    open_part_panel(world, "Modify.Hole", "Hole");
 }
 
 #[when("the user starts Hole")]
 fn start_hole_command(world: &mut BddWorld) {
-    open_part_panel(world, "Part.Hole", "Hole");
+    open_part_panel(world, "Modify.Hole", "Hole");
 }
 
 #[then(

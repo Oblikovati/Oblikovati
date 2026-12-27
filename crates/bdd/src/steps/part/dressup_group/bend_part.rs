@@ -20,19 +20,19 @@ fn writable_copy_open_in_3d_model(world: &mut BddWorld, relative: String) {
 #[given("Bend Part is open")]
 #[given("the user opens Bend Part without selecting a bend line")]
 fn open_bend_part(world: &mut BddWorld) {
-    open_part_panel(world, "Part.BendPart", "Bend Part");
+    open_part_panel(world, "Modify.BendPart", "Bend Part");
 }
 
 #[given("Bend Part is open with the Solid selector active")]
 fn open_bend_part_solid_active(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.BendPart", "Bend Part");
+    open_part_panel(world, "Modify.BendPart", "Bend Part");
 }
 
 #[given("the user opens Bend Part and expands Advanced Properties")]
 fn open_bend_part_expand_advanced(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.BendPart", "Bend Part");
+    open_part_panel(world, "Modify.BendPart", "Bend Part");
 }
 
 #[then("Bend Line and Solid selectors and bend settings are displayed")]
@@ -111,7 +111,7 @@ fn bend_part_committed_with_changed_geometry(world: &mut BddWorld) {
 )]
 fn create_bend_part1_for_edit(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.BendPart", "Bend Part");
+    open_part_panel(world, "Modify.BendPart", "Bend Part");
 }
 
 #[when("it is double-clicked in the browser")]

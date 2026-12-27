@@ -47,7 +47,7 @@ fn saved_options_remain_unchecked(_world: &mut BddWorld) {
 #[given("Loft1 is open for editing in its default Rails mode")]
 fn starts_in_rails_mode(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Loft", "Loft");
+    open_part_panel(world, "Create.Loft", "Loft");
 }
 
 #[when("the second path mode is selected")]
@@ -110,7 +110,7 @@ fn create_loft_surface_for_edit(world: &mut BddWorld) {
 #[given("LoftSrf1 is open on Transition with Automatic Mapping enabled")]
 fn open_surface_transition(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Loft", "Loft");
+    open_part_panel(world, "Create.Loft", "Loft");
 }
 
 #[then("sets 1 and map-point rows for Sketch1 and Sketch2 are displayed")]

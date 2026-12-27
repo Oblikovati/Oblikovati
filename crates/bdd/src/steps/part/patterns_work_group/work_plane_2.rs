@@ -28,13 +28,13 @@ fn two_adjoining_edges_selectable(world: &mut BddWorld) {
 
 #[when("the user chooses Two Coplanar Edges and selects those edges")]
 fn choose_two_coplanar_edges_and_select(world: &mut BddWorld) {
-    execute_part_command(world, "Part.WorkPlane");
+    execute_part_command(world, "WorkPlane.Offset");
     select_refs(world, &["body/0/edge/0", "body/0/edge/1"]);
 }
 
 #[when("the user chooses Plane from the Plane menu")]
 fn choose_general_plane_from_menu(world: &mut BddWorld) {
-    execute_part_command(world, "Part.WorkPlane");
+    execute_part_command(world, "WorkPlane.Offset");
 }
 
 #[then("the MCAD Software asks me to define the work plane by selecting geometry")]
@@ -44,13 +44,13 @@ fn asks_to_define_plane_by_selecting_geometry(world: &mut BddWorld) {
 
 #[when("the user chooses Midplane of Torus")]
 fn choose_midplane_of_torus(world: &mut BddWorld) {
-    execute_part_command(world, "Part.WorkPlane");
+    execute_part_command(world, "WorkPlane.Offset");
     click_part_widget(world, "Midplane of Torus");
 }
 
 #[when("the user chooses Tangent to Surface through Edge")]
 fn choose_tangent_through_edge(world: &mut BddWorld) {
-    execute_part_command(world, "Part.WorkPlane");
+    execute_part_command(world, "WorkPlane.Offset");
     click_part_widget(world, "Tangent to Surface through Edge");
 }
 
@@ -62,7 +62,7 @@ fn prompts_to_select_surface_or_edge(world: &mut BddWorld) {
 #[when("the user cancels and chooses Tangent to Surface through Point")]
 fn cancel_and_choose_tangent_through_point(world: &mut BddWorld) {
     tap_part_key(world, "Escape");
-    execute_part_command(world, "Part.WorkPlane");
+    execute_part_command(world, "WorkPlane.Offset");
     click_part_widget(world, "Tangent to Surface through Point");
 }
 

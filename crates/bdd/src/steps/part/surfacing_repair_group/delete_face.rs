@@ -61,7 +61,7 @@ fn side_and_end(world: &BddWorld) -> [String; 2] {
 #[given("Delete Face is open with no face selected")]
 #[given("Delete Face is open on the cylindrical solid")]
 fn delete_face_open_empty(world: &mut BddWorld) {
-    panel::open(world, "Part.DeleteFace", TITLE);
+    panel::open(world, "Modify.DeleteFace", TITLE);
     assert_faces(world, 0);
 }
 

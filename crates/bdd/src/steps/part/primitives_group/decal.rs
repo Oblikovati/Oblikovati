@@ -54,7 +54,7 @@ fn user_inserts_decal_image(world: &mut BddWorld, relative: String) {
 #[given("Decal is open")]
 fn decal_is_open_given(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Decal", "Decal");
+    open_part_panel(world, "Create.Decal", "Decal");
 }
 
 #[then("the Image and Face selectors are empty and OK is disabled.")]
@@ -96,7 +96,7 @@ fn wrap_to_face_disabled(world: &mut BddWorld) {
 #[given("Decal is open with the fixture image and sloped face selected")]
 fn decal_open_with_image_and_face(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Decal", "Decal");
+    open_part_panel(world, "Create.Decal", "Decal");
 }
 
 #[given("Automatic Face Chain is enabled")]

@@ -45,7 +45,7 @@ fn loft_tip_is_dismissed(world: &mut BddWorld) {
 #[given("Loft is open and Sketch1 contains a visible circle and center point")]
 fn loft_is_open_on_the_parallel_circles(world: &mut BddWorld) {
     let _ = ensure_live_sketch_rect(world);
-    open_part_panel(world, "Part.Loft", "Loft");
+    open_part_panel(world, "Create.Loft", "Loft");
 }
 
 #[when("the center point and then the circle edge are clicked")]
@@ -95,7 +95,7 @@ fn committed_loft_owns_one_solid(world: &mut BddWorld) {
 #[given("the Loft Transition tab has Automatic Mapping selected")]
 fn transition_uses_automatic_mapping(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Loft", "Loft");
+    open_part_panel(world, "Create.Loft", "Loft");
 }
 
 #[when("Automatic Mapping is cleared")]

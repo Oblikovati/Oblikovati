@@ -24,7 +24,7 @@ fn rectangular_solid_has_top_face(world: &mut BddWorld) {
 
 #[when("the user chooses Offset from Plane and selects that face")]
 fn choose_offset_and_select_top_face(world: &mut BddWorld) {
-    execute_part_command(world, "Part.WorkPlane");
+    execute_part_command(world, "WorkPlane.Offset");
     select_refs(world, &["body/0/face/0"]);
 }
 
@@ -51,7 +51,7 @@ fn create_offset_work_plane_5mm(world: &mut BddWorld) {
 
 #[when("the user chooses Midplane between Two Planes")]
 fn choose_midplane_between_two_planes(world: &mut BddWorld) {
-    execute_part_command(world, "Part.WorkPlane");
+    execute_part_command(world, "WorkPlane.Offset");
 }
 
 #[when("the user selects the work plane and the planar face")]
@@ -74,7 +74,7 @@ fn second_work_plane_appears(world: &mut BddWorld) {
 
 #[given("the user chooses Offset from Plane")]
 fn given_choose_offset_from_plane(world: &mut BddWorld) {
-    execute_part_command(world, "Part.WorkPlane");
+    execute_part_command(world, "WorkPlane.Offset");
 }
 
 #[given("the command is waiting for a planar face")]
@@ -94,7 +94,7 @@ fn three_vertices_selectable(world: &mut BddWorld) {
 
 #[when("the user chooses Three Points and selects the three vertices")]
 fn choose_three_points_and_select_vertices(world: &mut BddWorld) {
-    execute_part_command(world, "Part.WorkPlane");
+    execute_part_command(world, "WorkPlane.Offset");
     select_refs(
         world,
         &["body/0/vertex/0", "body/0/vertex/1", "body/0/vertex/2"],
@@ -113,7 +113,7 @@ fn origin_plane_and_vertex_selectable(world: &mut BddWorld) {
 
 #[when("the user chooses Parallel to Plane through Point")]
 fn choose_parallel_to_plane_through_point(world: &mut BddWorld) {
-    execute_part_command(world, "Part.WorkPlane");
+    execute_part_command(world, "WorkPlane.Offset");
 }
 
 #[when("the user selects the origin plane and the vertex")]
@@ -128,7 +128,7 @@ fn origin_axis_and_vertex_selectable(world: &mut BddWorld) {
 
 #[when("the user chooses Normal to Axis through Point")]
 fn choose_normal_to_axis_through_point(world: &mut BddWorld) {
-    execute_part_command(world, "Part.WorkPlane");
+    execute_part_command(world, "WorkPlane.Offset");
 }
 
 #[when("the user selects the origin axis and the vertex")]
@@ -145,7 +145,7 @@ fn xy_plane_and_base_edge_available(world: &mut BddWorld) {
 
 #[when("the user chooses Angle to Plane around Edge and selects those references")]
 fn choose_angle_and_select_references(world: &mut BddWorld) {
-    execute_part_command(world, "Part.WorkPlane");
+    execute_part_command(world, "WorkPlane.Offset");
     select_refs(world, &["origin/plane/xy", "body/0/edge/0"]);
 }
 

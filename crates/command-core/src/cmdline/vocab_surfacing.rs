@@ -37,8 +37,10 @@ pub(super) const UNIFIED_SURFACING_COMMANDS: &[CommandSpec] = &[
     // Surface — Sculpt, Deform & Mesh
     CommandSpec::new("Surface.EditCvs", "EDITCVS", &["CVMOVE"], CommandCategory::Surface, CommandContext::Part, "Interactively sculpt control vertices of curves or surfaces.", "EDITCVS (surface)"),
     CommandSpec::new("Surface.LatticeFfd", "LATTICEFFD", &["FFD"], CommandCategory::Surface, CommandContext::Part, "Deform geometry using a free-form deformation lattice.", "LATTICEFFD (surface)"),
+    CommandSpec::new("Surface.DeformLattice", "DEFORMLATTICE", &[], CommandCategory::Surface, CommandContext::Part, "Deform geometry using a free-form deformation lattice.", "DEFORMLATTICE (surface)"),
     CommandSpec::new("Surface.BendDeform", "BENDDEFORM", &[], CommandCategory::Surface, CommandContext::Part, "Apply global bend deformation to surfaces or meshes.", "BENDDEFORM (surface)"),
     CommandSpec::new("Surface.TwistDeform", "TWISTDEFORM", &[], CommandCategory::Surface, CommandContext::Part, "Apply global twist deformation to surfaces or meshes.", "TWISTDEFORM (surface)"),
+    CommandSpec::new("Surface.DeformTwist", "DEFORMTWIST", &[], CommandCategory::Surface, CommandContext::Part, "Apply global twist deformation to surfaces or meshes.", "DEFORMTWIST (surface)"),
     CommandSpec::new("Surface.TaperDeform", "TAPERDEFORM", &[], CommandCategory::Surface, CommandContext::Part, "Apply global taper deformation to surfaces or meshes.", "TAPERDEFORM (surface)"),
     CommandSpec::new("Surface.StretchDeform", "STRETCHDEFORM", &[], CommandCategory::Surface, CommandContext::Part, "Apply global stretch deformation to surfaces or meshes.", "STRETCHDEFORM (surface)"),
     CommandSpec::new("Surface.NurbsToMesh", "NURBSTOMESH", &[], CommandCategory::Surface, CommandContext::Part, "Tessellate NURBS surfaces into a polygon mesh.", "NURBSTOMESH (surface)"),

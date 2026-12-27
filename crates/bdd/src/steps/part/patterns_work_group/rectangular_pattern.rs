@@ -21,7 +21,7 @@ use cucumber::{given, then, when};
 use oblikovati_api::types::FRONT_VIEW_ORIENTATION;
 
 pub(super) const PANEL: PatternPanel = PatternPanel {
-    command: "Part.RectangularPattern",
+    command: "Pattern.Rectangular",
     title: "Rectangular Pattern",
 };
 pub(super) const PATTERN: &str = "RectangularPattern1";

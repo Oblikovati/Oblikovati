@@ -27,7 +27,7 @@ fn open_fixture_in_3d_model(world: &mut BddWorld, relative: String) {
 #[given("Replace Face is open")]
 #[given("Replace Face is open without selections")]
 fn replace_face_is_opened(world: &mut BddWorld) {
-    execute_part_command(world, "Part.ReplaceFace");
+    execute_part_command(world, "Modify.ReplaceFace");
 }
 
 #[then("Existing Faces and New Faces selectors and Automatic Face Chain are displayed")]

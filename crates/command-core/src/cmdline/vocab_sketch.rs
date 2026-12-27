@@ -42,6 +42,15 @@ pub(super) const SKETCH_2D_COMMANDS: &[CommandSpec] = &[
         "ARC 0,0 5,5 10,0",
     ),
     CommandSpec::new(
+        "Sketch.ThreePointArc",
+        "THREEPOINTARC",
+        &["ARC3P"],
+        CommandCategory::Sketch2D,
+        CommandContext::Sketch2D,
+        "Draw an arc through three points.",
+        "THREEPOINTARC 0,0 5,5 10,0",
+    ),
+    CommandSpec::new(
         "Sketch.Rectangle",
         "RECTANG",
         &["RECTANGLE", "REC"],
@@ -94,6 +103,15 @@ pub(super) const SKETCH_2D_COMMANDS: &[CommandSpec] = &[
         CommandContext::Sketch2D,
         "Draw a straight slot by two centres and a width.",
         "SLOT 0,0 10,0 2",
+    ),
+    CommandSpec::new(
+        "Sketch.StraightSlot",
+        "STRAIGHTSLOT",
+        &[],
+        CommandCategory::Sketch2D,
+        CommandContext::Sketch2D,
+        "Draw a straight slot by two centres and a width.",
+        "STRAIGHTSLOT 0,0 10,0 2",
     ),
     CommandSpec::new(
         "Sketch.Text",

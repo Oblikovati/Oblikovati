@@ -21,7 +21,7 @@ fn rectangular_solid_has_selectable_vertex(world: &mut BddWorld) {
 
 #[when("the user starts UCS and selects the vertex")]
 fn start_ucs_and_select_vertex(world: &mut BddWorld) {
-    execute_part_command(world, "Part.Ucs");
+    execute_part_command(world, "Work.UCS");
     select_refs(world, &["body/0/vertex/0"]);
 }
 

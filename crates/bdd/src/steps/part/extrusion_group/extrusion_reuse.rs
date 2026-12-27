@@ -19,7 +19,7 @@ fn given_open_two_profile_sketch(world: &mut BddWorld) {
 #[given("the user opens Extrude with the rectangular profile selected and a valid preview")]
 fn given_rectangular_draft(world: &mut BddWorld) {
     let _ = ensure_live_sketch_rect(world);
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    open_part_panel(world, "Create.Extrude", "Extrude");
 }
 
 #[given("a part-feature draft uses one profile in a sketch with another eligible profile")]
@@ -80,12 +80,12 @@ fn then_circular_draft(_world: &mut BddWorld) {
 )]
 fn given_show_consumed_profile(world: &mut BddWorld) {
     open_part_fixture(world, "fixtures/cad/extrusion/extrusion-rect-20mm.opd");
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    open_part_panel(world, "Create.Extrude", "Extrude");
 }
 
 #[when("the user starts Extrude and selects its closed region")]
 fn when_select_consumed_profile(world: &mut BddWorld) {
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    open_part_panel(world, "Create.Extrude", "Extrude");
 }
 
 #[when("the user confirms a valid second extrusion from the region")]
@@ -167,7 +167,7 @@ fn then_two_rectangles_preview(_world: &mut BddWorld) {
 #[given("a copy of `fixtures/cad/revolve/revolve-profile.opd` is open with Sketch1 being edited")]
 fn given_open_profile_in_sketch_editor(world: &mut BddWorld) {
     open_part_fixture(world, "fixtures/cad/revolve/revolve-profile.opd");
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    open_part_panel(world, "Create.Extrude", "Extrude");
 }
 
 #[given("its rectangular profile has been selected by Extrude")]
@@ -178,7 +178,7 @@ fn given_extrude_waits_for_active_sketch(world: &mut BddWorld) {
 #[given("a feature Properties panel shows the accepted feature and its source sketch")]
 fn given_open_source_breadcrumb(world: &mut BddWorld) {
     let _ = ensure_live_sketch_rect(world);
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    open_part_panel(world, "Create.Extrude", "Extrude");
 }
 
 #[when("the user chooses the source sketch in the breadcrumb")]

@@ -14,13 +14,13 @@ use cucumber::{given, then, when};
 #[given("`fixtures/cad/body-properties-start.opd` is open in the part modeling workspace")]
 fn given_open_body_properties_start(world: &mut BddWorld) {
     open_part_fixture(world, "fixtures/cad/body-properties-start.opd");
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    open_part_panel(world, "Create.Extrude", "Extrude");
 }
 
 #[given("Bend Part is open with its Solid selector active")]
 fn given_open_bend_part_with_solid_active(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.BendPart", "Bend Part");
+    open_part_panel(world, "Modify.BendPart", "Bend Part");
 }
 
 #[when("the user clicks the solid body")]
@@ -43,7 +43,7 @@ fn then_bend_line_remains_unfilled(_world: &mut BddWorld) {
 #[given("`fixtures/cad/revolve/revolve-profile.opd` is open with its rectangular sketch visible")]
 fn given_open_revolve_profile_fixture(world: &mut BddWorld) {
     open_part_fixture(world, "fixtures/cad/revolve/revolve-profile.opd");
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    open_part_panel(world, "Create.Extrude", "Extrude");
 }
 
 #[given("a rectangular boundary contains four connected edges")]
@@ -74,13 +74,13 @@ fn given_open_solid_10_isometric(world: &mut BddWorld) {
 #[given("`fixtures/cad/new-sketch/solid-10.opd` is open with no face selected")]
 fn given_open_solid_10_isometric_2(world: &mut BddWorld) {
     open_part_fixture(world, "fixtures/cad/new-sketch/solid-10.opd");
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    open_part_panel(world, "Create.Extrude", "Extrude");
 }
 
 #[given("`fixtures/cad/new-sketch/solid-10.opd` is open with no edge selected")]
 fn given_open_solid_10_isometric_3(world: &mut BddWorld) {
     open_part_fixture(world, "fixtures/cad/new-sketch/solid-10.opd");
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    open_part_panel(world, "Create.Extrude", "Extrude");
 }
 
 #[given("`fixtures/cad/new-sketch/solid-10.opd` is displayed in an isometric view")]

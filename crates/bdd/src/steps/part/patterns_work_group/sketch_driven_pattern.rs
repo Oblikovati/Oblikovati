@@ -28,7 +28,7 @@ fn completed_sketch_contains_two_points(world: &mut BddWorld) {
 
 #[when("the user opens Sketch Driven Pattern")]
 fn user_opens_sketch_driven_pattern(world: &mut BddWorld) {
-    execute_part_command(world, "Part.SketchDrivenPattern");
+    execute_part_command(world, "Pattern.SketchDriven");
 }
 
 #[then("the Sketch Point selector displays 2 Points")]
@@ -43,7 +43,7 @@ fn ok_unavailable_until_feature_selected(world: &mut BddWorld) {
 
 #[given("the two-point sketch is selected in Sketch Driven Pattern")]
 fn two_point_sketch_selected_in_sdp(world: &mut BddWorld) {
-    execute_part_command(world, "Part.SketchDrivenPattern");
+    execute_part_command(world, "Pattern.SketchDriven");
     assert_widget_visible(world, "Sketch Driven Pattern");
 }
 
@@ -74,7 +74,7 @@ fn two_new_raised_occurrences_visible(world: &mut BddWorld) {
 
 #[given("Sketch Driven Pattern is open with Emboss1 and both sketch points selected")]
 fn sdp_open_with_emboss1_and_two_points(world: &mut BddWorld) {
-    execute_part_command(world, "Part.SketchDrivenPattern");
+    execute_part_command(world, "Pattern.SketchDriven");
     select_refs(world, &["feature/Emboss1"]);
     assert_widget_visible(world, "Sketch Driven Pattern");
 }

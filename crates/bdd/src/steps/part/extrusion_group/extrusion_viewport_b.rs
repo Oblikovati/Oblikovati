@@ -39,7 +39,7 @@ fn when_open_editor_2(world: &mut BddWorld) {
 #[given("the user opens the fixture extrusion for modification")]
 fn given_open_published_edit(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    open_part_panel(world, "Create.Extrude", "Extrude");
 }
 
 #[then("its current selection and parameters are displayed")]
@@ -60,7 +60,7 @@ fn when_change_published_distance(world: &mut BddWorld) {
 #[given("the user changes its distance from 8 mm to 6 mm and the changed preview is visible")]
 fn given_change_and_check_published_distance(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    open_part_panel(world, "Create.Extrude", "Extrude");
 }
 
 #[then("the preview reflects the pending modification")]
@@ -91,7 +91,7 @@ fn then_updated_result(_world: &mut BddWorld) {
 #[given("an existing solid feature is open for modification with a changed preview")]
 fn given_open_changed_preview(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    open_part_panel(world, "Create.Extrude", "Extrude");
 }
 
 #[when("the user cancels the modification")]
@@ -113,13 +113,13 @@ fn then_original_result(_world: &mut BddWorld) {
 #[given("the user opens Fillet with its edge selector empty")]
 fn given_open_fillet_empty(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    open_part_panel(world, "Create.Extrude", "Extrude");
 }
 
 #[given("the user opens Fillet with its edge selector empty and sets a 2 mm radius")]
 fn given_open_fillet_empty_with_2mm_radius(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    open_part_panel(world, "Create.Extrude", "Extrude");
 }
 
 #[given("the fixture's upper front edge is visible and eligible")]
@@ -150,13 +150,13 @@ fn then_selected_region_and_preview_highlighted(_world: &mut BddWorld) {
 #[given("the user opens Fillet, sets a 2 mm radius and selects the fixture's upper front edge")]
 fn given_open_fillet_set_radius_and_pick_edge(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    open_part_panel(world, "Create.Extrude", "Extrude");
 }
 
 #[given("Fillet displays a valid preview")]
 fn given_fillet_displays_valid_preview(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    open_part_panel(world, "Create.Extrude", "Extrude");
 }
 
 #[given("Part7 contains the rectangular source solid")]

@@ -120,7 +120,7 @@ fn ff_quadball_then_freeform_remains_open(world: &mut BddWorld) {
 
 #[when("the user opens the Torus command")]
 fn ff_torus_when_opens_torus_command(world: &mut BddWorld) {
-    execute_part_command(world, "Part.FreeformTorus");
+    execute_part_command(world, "Freeform.Torus");
 }
 
 #[then("Radius is 50 mm and Ring is 12 mm")]
@@ -151,7 +151,7 @@ fn ff_torus_then_torus_preview_appears_and_ok_enabled(
 
 #[given("a torus preview is placed on XY Plane with Faces values 8 and 4")]
 fn ff_torus_given_torus_preview_placed_xy_8_4(world: &mut BddWorld) {
-    execute_part_command(world, "Part.FreeformTorus");
+    execute_part_command(world, "Freeform.Torus");
     select_refs(world, &["origin/plane/xy"]);
 }
 
@@ -176,7 +176,7 @@ fn ff_torus_given_torus_form_created_and_finished(world: &mut BddWorld) {
 
 #[when("starts Torus, selects XZ Plane, and specifies a center")]
 fn ff_torus_when_starts_torus_xz_and_center(world: &mut BddWorld) {
-    execute_part_command(world, "Part.FreeformTorus");
+    execute_part_command(world, "Freeform.Torus");
     select_refs(world, &["origin/plane/xz"]);
 }
 
@@ -202,7 +202,7 @@ fn ff_face_given_opens_blank_metric_part_in_3d_model(world: &mut BddWorld) {
 #[given("the user opens Face in Create Freeform")]
 #[when("the user chooses Face in Create Freeform")]
 fn ff_face_open_face_command(world: &mut BddWorld) {
-    execute_part_command(world, "Part.FreeformFace");
+    execute_part_command(world, "Freeform.Face");
 }
 
 #[given("the Face dialog is open without a visibly created face")]

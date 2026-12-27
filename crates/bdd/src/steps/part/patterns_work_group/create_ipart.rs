@@ -51,7 +51,7 @@ pub(super) fn choose_option(world: &mut BddWorld, name: &str) {
 
 #[when("Create iPart is opened and Extrusion1 d0 is added with >>")]
 fn open_ipart_and_add_d0(world: &mut BddWorld) {
-    execute_part_command(world, "Part.CreateIPart");
+    execute_part_command(world, "Manage.CreateIPart");
     choose_option(world, "Extrusion1 d0");
     click_part_widget(world, ">>");
 }
@@ -63,7 +63,7 @@ fn table_has_d0_8mm(world: &mut BddWorld) {
 
 #[when("Create iPart is opened and the width parameter is added with >>")]
 fn open_ipart_and_add_width(world: &mut BddWorld) {
-    execute_part_command(world, "Part.CreateIPart");
+    execute_part_command(world, "Manage.CreateIPart");
     choose_option(world, "width");
     click_part_widget(world, ">>");
 }
@@ -76,7 +76,7 @@ fn table_has_width_40mm(world: &mut BddWorld) {
 
 #[given("the user opens Create iPart and adds Fillet1 from Suppression to the table")]
 fn open_ipart_and_add_fillet1_suppression(world: &mut BddWorld) {
-    execute_part_command(world, "Part.CreateIPart");
+    execute_part_command(world, "Manage.CreateIPart");
     choose_option(world, "Suppression");
     choose_option(world, "Fillet1");
     click_part_widget(world, ">>");
@@ -172,7 +172,7 @@ fn rounded_model_returns(world: &mut BddWorld) {
 
 #[given("the iPart Table is open")]
 fn ipart_table_is_open(world: &mut BddWorld) {
-    execute_part_command(world, "Part.CreateIPart");
+    execute_part_command(world, "Manage.CreateIPart");
     assert_widget_visible(world, "iPart Author");
 }
 

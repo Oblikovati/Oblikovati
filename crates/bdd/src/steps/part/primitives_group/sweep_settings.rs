@@ -24,7 +24,7 @@ fn optimization_defaults_unchecked(_world: &mut BddWorld) {
 #[given("Sweep1 is open for editing with a valid preview")]
 fn open_valid_sweep(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Sweep", "Sweep");
+    open_part_panel(world, "Create.Sweep", "Sweep");
 }
 
 #[when("Optimize for Single Selection is checked and OK is clicked")]
@@ -49,7 +49,7 @@ fn preset_name_is_available(world: &mut BddWorld) {
 )]
 fn edit_sweep_for_preset(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Sweep", "Sweep");
+    open_part_panel(world, "Create.Sweep", "Sweep");
 }
 
 #[when("the preset plus control is clicked")]
@@ -85,7 +85,7 @@ fn accept_45_degree_twist(world: &mut BddWorld) {
 #[given("Sweep1 is reopened for editing and the Twist expression menu contains 45")]
 fn show_recent_twist(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Sweep", "Sweep");
+    open_part_panel(world, "Create.Sweep", "Sweep");
 }
 
 #[when("45 is selected from the menu")]

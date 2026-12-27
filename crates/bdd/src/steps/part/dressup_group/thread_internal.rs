@@ -26,7 +26,7 @@ fn nine_mm_internal_wall_present(world: &mut BddWorld) {
 #[when("the user opens Thread and selects that wall")]
 #[when("the user opens Thread and selects the inside wall")]
 fn open_thread_and_select_9mm_wall(world: &mut BddWorld) {
-    open_part_panel(world, "Part.Thread", "Thread");
+    open_part_panel(world, "Modify.Thread", "Thread");
 }
 
 #[when("the user selects ANSI Metric M Profile, size 9, designation M9x1.25 and class 6H")]
@@ -78,7 +78,7 @@ fn create_full_depth_internal_m9(world: &mut BddWorld) {
 )]
 fn create_and_reopen_full_depth_internal_m9(world: &mut BddWorld) {
     let _ = ensure_live_sketch_rect(world);
-    open_part_panel(world, "Part.Thread", "Thread");
+    open_part_panel(world, "Modify.Thread", "Thread");
 }
 
 #[when("the user opens the designation list")]
@@ -88,7 +88,7 @@ fn open_designation_list(world: &mut BddWorld) {
 
 #[when("the user opens Thread1 and opens the designation list")]
 fn open_thread1_and_designation_list(world: &mut BddWorld) {
-    open_part_panel(world, "Part.Thread", "Thread");
+    open_part_panel(world, "Modify.Thread", "Thread");
 }
 
 #[then("M9x1.25, M9x1, M9x0.75 and M9x0.5 are offered")]
@@ -109,7 +109,7 @@ fn thread_display_more_closely_spaced_bands(_world: &mut BddWorld) {
 #[given("Thread1 is open for editing with a full depth of 2 mm")]
 fn thread1_open_full_depth_2mm(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Thread", "Thread");
+    open_part_panel(world, "Modify.Thread", "Thread");
 }
 
 #[when("the user turns off full depth")]

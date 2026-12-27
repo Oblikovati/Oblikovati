@@ -30,7 +30,7 @@ fn source_component_available(world: &mut BddWorld, fixture: String) {
 
 #[when("the user clicks Derive")]
 fn user_clicks_derive(world: &mut BddWorld) {
-    execute_part_command(world, "Part.Derive");
+    execute_part_command(world, "Create.Derive");
 }
 
 #[then("the MCAD Software opens a component file picker.")]
@@ -51,7 +51,7 @@ fn derived_part_dialog_opens_with_tree_and_preview(_world: &mut BddWorld) {
 #[given("the Derived Part dialog is open for the native source component")]
 #[given("the native source component is open in Derived Part")]
 fn derived_part_dialog_open(world: &mut BddWorld) {
-    execute_part_command(world, "Part.Derive");
+    execute_part_command(world, "Create.Derive");
     assert_widget_visible(world, "Derived Part");
 }
 

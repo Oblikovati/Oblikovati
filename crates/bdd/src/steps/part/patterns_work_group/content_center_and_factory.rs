@@ -72,7 +72,7 @@ fn returns_to_model(world: &mut BddWorld) {
     "the user creates an iPart factory with the default Member and Part Number columns and one member"
 )]
 fn create_default_single_member_ipart_factory(world: &mut BddWorld) {
-    execute_part_command(world, "Part.CreateIPart");
+    execute_part_command(world, "Manage.CreateIPart");
     click_part_widget(world, "OK");
 }
 

@@ -20,7 +20,7 @@ use cucumber::{given, then, when};
 #[given("Edit Feature is open for an existing extrusion")]
 fn given_existing_extrusion_editor(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    open_part_panel(world, "Create.Extrude", "Extrude");
 }
 
 #[given(
@@ -39,7 +39,7 @@ fn given_published_extrusion_editor_2(world: &mut BddWorld) {
 #[given("Edit Feature with Distance A 8 mm")]
 fn given_eight_millimetre_tolerance_target(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    open_part_panel(world, "Create.Extrude", "Extrude");
 }
 
 #[when("Tolerance is opened from its dropdown")]

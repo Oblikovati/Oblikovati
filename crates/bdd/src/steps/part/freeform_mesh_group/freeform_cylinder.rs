@@ -21,7 +21,7 @@ fn ff_cylinder_given_opens_blank_metric_part_in_3d_model(world: &mut BddWorld) {
 
 #[when("the user opens the Cylinder command")]
 fn ff_cylinder_when_opens_cylinder_command(world: &mut BddWorld) {
-    execute_part_command(world, "Part.FreeformCylinder");
+    execute_part_command(world, "Freeform.Cylinder");
 }
 
 #[then("Radius is 50 mm and Height is 50 mm")]
@@ -47,7 +47,7 @@ fn ff_cylinder_then_cylinder_preview_and_ok_available(_world: &mut BddWorld) {
 
 #[given("a cylinder preview is placed on XY Plane with Capped selected")]
 fn ff_cylinder_given_cylinder_preview_on_xy_capped(world: &mut BddWorld) {
-    execute_part_command(world, "Part.FreeformCylinder");
+    execute_part_command(world, "Freeform.Cylinder");
     select_refs(world, &["origin/plane/xy"]);
 }
 
@@ -109,7 +109,7 @@ fn ff_cylinder_when_opens_form_for_freeform_editing(world: &mut BddWorld) {
 
 #[when("starts Cylinder, chooses XZ Plane, and specifies a center")]
 fn ff_cylinder_when_starts_cylinder_xz_and_center(world: &mut BddWorld) {
-    execute_part_command(world, "Part.FreeformCylinder");
+    execute_part_command(world, "Freeform.Cylinder");
     select_refs(world, &["origin/plane/xz"]);
 }
 

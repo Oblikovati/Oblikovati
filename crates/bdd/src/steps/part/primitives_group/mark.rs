@@ -18,7 +18,7 @@ fn part_has_two_solid_bodies(world: &mut BddWorld) {
 
 #[when("the user opens Mark")]
 fn user_opens_mark(world: &mut BddWorld) {
-    open_part_panel(world, "Part.Mark", "Mark");
+    open_part_panel(world, "Modify.Mark", "Mark");
 }
 
 #[then(
@@ -33,13 +33,13 @@ fn displays_multi_body_mark_tip(_world: &mut BddWorld) {
 #[given("the single-solid part has a visible open-line sketch")]
 fn single_solid_has_visible_open_line_sketch(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Mark", "Mark");
+    open_part_panel(world, "Modify.Mark", "Mark");
 }
 
 #[given("Mark is open")]
 fn mark_is_open(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Mark", "Mark");
+    open_part_panel(world, "Modify.Mark", "Mark");
 }
 
 #[when("the user opens the geometry-set type list")]
@@ -70,7 +70,7 @@ fn candidate_prism_has_45_faces(world: &mut BddWorld) {
 #[given("the user opens Mark and selects the second Method option")]
 fn open_mark_and_select_second_method(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Mark", "Mark");
+    open_part_panel(world, "Modify.Mark", "Mark");
 }
 
 #[when("the user selects the planar face")]

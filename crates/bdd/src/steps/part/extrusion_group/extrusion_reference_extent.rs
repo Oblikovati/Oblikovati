@@ -22,7 +22,7 @@ fn given_numeric_preview(world: &mut BddWorld) {
 #[given("the numeric Distance A extrusion preview")]
 fn given_numeric_preview_2(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    open_part_panel(world, "Create.Extrude", "Extrude");
 }
 
 #[given(

@@ -15,7 +15,7 @@ use cucumber::{given, then, when};
 )]
 fn create_direct_edit1_scale1_factor_2(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.DirectEdit", "Direct Edit");
+    open_part_panel(world, "Modify.DirectEdit", "Direct Edit");
 }
 
 #[given("I close Direct Edit with Direct Edit1 and Scale1 retained")]
@@ -25,7 +25,7 @@ fn close_direct_edit_retaining_scale1(world: &mut BddWorld) {
 
 #[when("I reopen Direct Edit1 and then Scale1")]
 fn reopen_direct_edit1_and_scale1(world: &mut BddWorld) {
-    open_part_panel(world, "Part.DirectEdit", "Direct Edit");
+    open_part_panel(world, "Modify.DirectEdit", "Direct Edit");
 }
 
 #[then("Uniform and factor 2 are displayed")]
@@ -61,7 +61,7 @@ fn non_uniform_displayed_with_xyz_at_1(_world: &mut BddWorld) {
 #[given("Direct Edit is in Move mode with a planar end face selected")]
 fn direct_edit_move_with_face_selected(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.DirectEdit", "Direct Edit");
+    open_part_panel(world, "Modify.DirectEdit", "Direct Edit");
 }
 
 #[when("I open the selection menu and choose Solids")]
@@ -82,7 +82,7 @@ fn solid_highlighted_and_move_manipulator_appears(_world: &mut BddWorld) {
 #[given("the cylindrical solid is selected in Rotate mode and Local is displayed")]
 fn cylindrical_solid_selected_in_rotate_local(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.DirectEdit", "Direct Edit");
+    open_part_panel(world, "Modify.DirectEdit", "Direct Edit");
 }
 
 #[when("I open the coordinate menu")]
@@ -118,7 +118,7 @@ fn toolbar_closes(world: &mut BddWorld) {
 #[given("Direct Edit is in Rotate mode with a planar end face selected")]
 fn direct_edit_rotate_with_planar_face(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.DirectEdit", "Direct Edit");
+    open_part_panel(world, "Modify.DirectEdit", "Direct Edit");
 }
 
 #[when("I click Snap Parallel")]

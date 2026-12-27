@@ -151,7 +151,7 @@ fn top_face_circular_sketch_visible(world: &mut BddWorld) {
 #[given("the user opens Hole with center-point creation enabled")]
 fn open_hole_with_center_point(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Hole", "Hole");
+    open_part_panel(world, "Modify.Hole", "Hole");
 }
 
 #[when("the user clicks near the upper circular sketch")]

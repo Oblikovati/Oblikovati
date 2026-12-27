@@ -15,7 +15,7 @@ use cucumber::{given, then, when};
 
 #[when("the user opens Extrude, Revolution, Hole, or Chamfer")]
 fn open_unified_part_panels(world: &mut BddWorld) {
-    execute_part_command(world, "Part.Extrude");
+    execute_part_command(world, "Create.Extrude");
 }
 
 #[then(
@@ -85,7 +85,7 @@ fn finished_sketch_contains_two_rectangles(world: &mut BddWorld) {
 
 #[when("the user starts Extrude with no profiles selected")]
 fn start_extrude_with_no_profiles(world: &mut BddWorld) {
-    execute_part_command(world, "Part.Extrude");
+    execute_part_command(world, "Create.Extrude");
 }
 
 #[then("the Profiles selector requests profiles")]

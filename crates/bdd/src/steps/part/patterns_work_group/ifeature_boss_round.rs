@@ -16,7 +16,7 @@ use cucumber::{given, then, when};
 
 #[given("the Boss_round catalog item is available in command search")]
 fn boss_round_catalog_available_in_command_search(world: &mut BddWorld) {
-    execute_part_command(world, "Part.InsertIFeature");
+    execute_part_command(world, "Manage.InsertIFeature");
 }
 
 #[when("it is selected")]
@@ -44,7 +44,7 @@ fn sketch_plane_green_indicator_and_preview_appears(world: &mut BddWorld) {
 )]
 #[given("Boss_round is positioned on the 40 by 30 mm planar end face of that part")]
 fn open_boss_round_and_select_40x30_face(world: &mut BddWorld) {
-    execute_part_command(world, "Part.InsertIFeature");
+    execute_part_command(world, "Manage.InsertIFeature");
     select_refs(world, &["body/0/face/0"]);
 }
 

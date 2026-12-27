@@ -67,7 +67,7 @@ fn then_waiting_extrusion_shows_default_preview(world: &mut BddWorld) {
 #[given("Default direction with a selected profile")]
 fn given_selected_rectangle_preview(world: &mut BddWorld) {
     let _ = ensure_live_sketch_rect(world);
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    open_part_panel(world, "Create.Extrude", "Extrude");
     click_part_viewport_center(world);
 }
 
@@ -97,7 +97,7 @@ fn then_positive_distance_is_accepted(world: &mut BddWorld) {
 #[given("the uncommitted rectangle extrusion preview")]
 fn given_uncommitted_rectangle_preview(world: &mut BddWorld) {
     let _ = ensure_live_sketch_rect(world);
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    open_part_panel(world, "Create.Extrude", "Extrude");
 }
 
 #[when("Cancel is clicked")]
@@ -127,7 +127,7 @@ fn then_extrusion_reopens_for_sketch(world: &mut BddWorld) {
 #[given("Distance A 8 mm and zero taper")]
 fn given_eight_millimeter_preview(world: &mut BddWorld) {
     let _ = ensure_live_sketch_rect(world);
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    open_part_panel(world, "Create.Extrude", "Extrude");
     click_part_viewport_center(world);
     replace_part_field_text(world, "Distance", "8 mm");
 }
@@ -169,7 +169,7 @@ fn then_measure_two_extrusion_edges(world: &mut BddWorld) {
 #[given("a feature Properties panel has a valid preview in a disposable part")]
 fn given_start_extrusion(world: &mut BddWorld) {
     let _ = ensure_live_sketch_rect(world);
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    open_part_panel(world, "Create.Extrude", "Extrude");
     click_part_viewport_center(world);
 }
 

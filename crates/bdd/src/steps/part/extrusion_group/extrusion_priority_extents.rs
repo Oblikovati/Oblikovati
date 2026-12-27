@@ -25,7 +25,7 @@ fn given_sketch_midway_between_cylinders(world: &mut BddWorld) {
     "the user starts Extrude, sets Direction to Asymmetric, and chooses the To termination for both Distance A and Distance B"
 )]
 fn when_start_asymmetric_to_to(world: &mut BddWorld) {
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    open_part_panel(world, "Create.Extrude", "Extrude");
 }
 
 #[when("the user selects one cylindrical face for each distance")]
@@ -58,7 +58,7 @@ fn given_solid_planar_face_and_sketch(world: &mut BddWorld) {
 
 #[when("the user starts Extrude with Distance A set to To and the planar face selected")]
 fn when_start_extrude_to_planar_face(world: &mut BddWorld) {
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    open_part_panel(world, "Create.Extrude", "Extrude");
 }
 
 #[when("the user sets Distance B to a blind 4 mm in the opposite direction")]
@@ -85,7 +85,7 @@ fn given_solid_cylindrical_outer_face(world: &mut BddWorld) {
 
 #[when("the user starts Extrude and chooses To with the cylindrical face selected")]
 fn when_extrude_to_cylindrical_face(world: &mut BddWorld) {
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    open_part_panel(world, "Create.Extrude", "Extrude");
 }
 
 #[then("the preview ends on the cylinder surface, so the end face of the extrusion is curved")]
