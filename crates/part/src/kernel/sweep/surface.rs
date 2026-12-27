@@ -52,32 +52,48 @@ pub fn build_surface_sweep(
     let resolution = policy.for_sketch(&input.profile)?;
     let regions = resolved_regions(input.profile, PrismResolutionPolicy::Fixed(resolution))?;
     let region = selected_region(regions.as_ref(), input.boundary)?;
+    let path = build_planar_surface_path(input.path, input.traversal)?;
+    let (mut maker, shell) = run_surface_pipe(region, &path)?;
+    finish_surface_sweep(&mut maker, shell, region, &path, resolution)
+}
+
+fn build_planar_surface_path(
+    path: crate::feature::sketch_sweep::ResolvedSweepPath<'_>,
+    traversal: &[crate::SketchDirectedCurve],
+) -> Result<path::NativePath, EvaluationFailure> {
+    let Some(planar_path) = path.into_planar() else {
+        let msg = "surface sweep: expected a planar path sketch".into();
+        return Err(Phase::Input.refused(Kind::InvalidInput, Entity::Body, msg));
+    };
+    path::build_path(planar_path, traversal)
+}
+
+fn run_surface_pipe(
+    region: &martensite_tkbo::profile_extrusion::PlanarRegion,
+    path: &path::NativePath,
+) -> Result<(BRepOffsetAPIMakePipe, Shape), EvaluationFailure> {
     let profile = outer_wire(region.face())
         .map_err(|cause| sweep_failure("surface requires a closed profile wire", cause))?;
-    let Some(planar_path) = input.path.into_planar() else {
-        return Err(Phase::Input.refused(
-            Kind::InvalidInput,
-            Entity::Body,
-            "surface sweep: expected a planar path sketch".into(),
-        ));
-    };
-    let path = path::build_path(planar_path, input.traversal)?;
     let mut maker = BRepOffsetAPIMakePipe::new(&path.wire, profile.as_ref())
         .map_err(|cause| sweep_failure("expected a sweep of the profile wire", cause))?;
     let shell = maker
         .shape()
         .cloned()
         .map_err(|cause| sweep_failure("expected a completed surface", cause))?;
-    require_open_shell(&shell)?;
-    require_surface_error(maker.error_on_surface(), resolution.maximum_tolerance)?;
-    let achieved = crate::kernel::checked_shape::measured_tolerances(
-        &shell,
-        resolution.maximum_tolerance,
-        "surface sweep",
-    )?;
-    let faces = side_history(&mut maker, region, &path)?;
+    Ok((maker, shell))
+}
+
+fn finish_surface_sweep(
+    maker: &mut BRepOffsetAPIMakePipe,
+    shell: Shape,
+    region: &martensite_tkbo::profile_extrusion::PlanarRegion,
+    path: &path::NativePath,
+    resolution: PrismResolution,
+) -> Result<SurfaceSweepCandidate, EvaluationFailure> {
+    let achieved = validate_surface_shell(maker, &shell, resolution)?;
+    let faces = side_history(maker, region, path)?;
     verify_faces(&shell, &faces)?;
-    let trims = trim_history(&mut maker, &shell)?;
+    let trims = trim_history(maker, &shell)?;
     Ok(SurfaceSweepCandidate {
         shell,
         faces,
@@ -85,6 +101,20 @@ pub fn build_surface_sweep(
         achieved,
         resolution,
     })
+}
+
+fn validate_surface_shell(
+    maker: &BRepOffsetAPIMakePipe,
+    shell: &Shape,
+    resolution: PrismResolution,
+) -> Result<PrismAchievedTolerance, EvaluationFailure> {
+    require_open_shell(shell)?;
+    require_surface_error(maker.error_on_surface(), resolution.maximum_tolerance)?;
+    crate::kernel::checked_shape::measured_tolerances(
+        shell,
+        resolution.maximum_tolerance,
+        "surface sweep",
+    )
 }
 
 fn require_surface_inputs(input: &ResolvedSketchSweep<'_>) -> Result<(), EvaluationFailure> {

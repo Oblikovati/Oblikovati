@@ -2,6 +2,7 @@
 //! Exact planar-profile revolutions backed by Martensite construction history.
 mod placement;
 mod solid;
+mod solid_build;
 
 fn matches_selection(
     region: &martensite_tkbo::profile_extrusion::PlanarRegion,

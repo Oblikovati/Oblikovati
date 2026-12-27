@@ -53,19 +53,19 @@ fn build_path_wire(
     let mut edges = Vec::with_capacity(traversal.len());
     for member in traversal {
         let edge = path_edge(sketch, *member, frame)?;
-        edges.push((
-            member.curve,
-            add_path_edge(&mut maker, member.curve, &edge)?,
-        ));
+        let joined = add_path_edge(&mut maker, member.curve, &edge)?;
+        edges.push((member.curve, joined));
     }
-    let wire = maker.wire().map_err(|c| {
-        Phase::Sweep.native(
-            Entity::Body,
-            "sweep path: expected a completed connected wire".into(),
-            c,
-        )
-    })?;
+    let wire = maker.wire().map_err(wire_failure)?;
     Ok((wire, edges))
+}
+
+fn wire_failure(cause: Failure) -> EvaluationFailure {
+    Phase::Sweep.native(
+        Entity::Body,
+        "sweep path: expected a completed connected wire".into(),
+        cause,
+    )
 }
 
 fn add_path_edge(
@@ -75,18 +75,16 @@ fn add_path_edge(
 ) -> Result<Edge, EvaluationFailure> {
     maker.add_edge(edge).map_err(|c| path_failure(id, c))?;
     if !maker.is_done() {
+        let status = maker.error();
         let msg = format!(
-            "sweep path curve {id:?}, native wire status {:?}: expected a connected path",
-            maker.error()
+            "sweep path curve {id:?}, native wire status {status:?}: expected a connected path"
         );
         return Err(path_input(id, msg));
     }
     let joined = maker.edge();
     if joined.orientation() != edge.orientation() {
-        return Err(path_input(
-            id,
-            "sweep path: joining reversed the authored direction".into(),
-        ));
+        let msg = "sweep path: joining reversed the authored direction".into();
+        return Err(path_input(id, msg));
     }
     Ok(joined.clone())
 }
@@ -145,6 +143,14 @@ fn build_2d_path_curve(
         .read_index()
         .entity(id)
         .map_err(|c| path_input(id, c.to_string()))?;
+    dispatch_2d_path_curve(sketch, id, entity)
+}
+
+fn dispatch_2d_path_curve(
+    sketch: &Sketch2D,
+    id: SketchEntityId,
+    entity: OwnedSketchGeometry,
+) -> Result<Handle<dyn Geom2dCurve>, EvaluationFailure> {
     match entity {
         OwnedSketchGeometry::Line(l) => build_line_2d(sketch, id, l.endpoints),
         OwnedSketchGeometry::Circle(c) => build_circle_2d(sketch, id, c.center, c.radius),
@@ -155,11 +161,15 @@ fn build_2d_path_curve(
             build_ellipse_2d(sketch, id, e.center(), e.major_axis(), e.radii())
         }
         OwnedSketchGeometry::Spline(_) => build_spline_2d(sketch, id),
-        _ => Err(path_input(
-            id,
-            format!("sweep path curve {id:?}: unsupported curve kind"),
-        )),
+        _ => Err(unsupported_curve(id)),
     }
+}
+
+fn unsupported_curve(id: SketchEntityId) -> EvaluationFailure {
+    path_input(
+        id,
+        format!("sweep path curve {id:?}: unsupported curve kind"),
+    )
 }
 
 fn pt2(
@@ -204,24 +214,23 @@ fn build_circle_2d(
 fn build_arc_2d(
     sketch: &Sketch2D,
     id: SketchEntityId,
-    (center, start, end): (SketchEntityId, SketchEntityId, SketchEntityId),
+    pts: (SketchEntityId, SketchEntityId, SketchEntityId),
     ccw: bool,
 ) -> Result<Handle<dyn Geom2dCurve>, EvaluationFailure> {
     let (c, s, e) = (
-        pt2(sketch, id, center)?,
-        pt2(sketch, id, start)?,
-        pt2(sketch, id, end)?,
+        pt2(sketch, id, pts.0)?,
+        pt2(sketch, id, pts.1)?,
+        pt2(sketch, id, pts.2)?,
     );
+    let err = |cause: Failure| path_input(id, cause.to_string());
     let (sx, sy) = (s[0] - c[0], s[1] - c[1]);
-    let dir = Direction2::new(sx, sy).map_err(|err| path_input(id, err.to_string()))?;
+    let dir = Direction2::new(sx, sy).map_err(err)?;
     let circ =
         Geom2dCircle::from_axis(Axis2d::new(Point2::new(c[0], c[1]), dir), sx.hypot(sy), ccw)
-            .map_err(|err| path_input(id, err.to_string()))?;
+            .map_err(err)?;
     let h: Handle<dyn Geom2dCurve> = Handle::new(circ).cast();
     let sweep = arc_sweep_angle([sx, sy], [e[0] - c[0], e[1] - c[1]], ccw);
-    let trimmed = Geom2dTrimmedCurve::new(&h, 0.0, sweep, true, false)
-        .map_err(|err| path_input(id, err.to_string()))?;
-    Ok(Handle::new(trimmed).cast())
+    Ok(Handle::new(Geom2dTrimmedCurve::new(&h, 0.0, sweep, true, false).map_err(err)?).cast())
 }
 
 fn arc_sweep_angle(start_vec: [f64; 2], end_vec: [f64; 2], ccw: bool) -> f64 {
@@ -261,21 +270,23 @@ fn build_spline_2d(
 ) -> Result<Handle<dyn Geom2dCurve>, EvaluationFailure> {
     let def = SketchKernelService::resolve_spline_definition(sketch, id)
         .map_err(|c| path_input(id, c))?
-        .ok_or_else(|| {
-            path_input(
-                id,
-                format!("sweep path spline {id:?}: expected spline definition"),
-            )
-        })?;
-    let params = (
+        .ok_or_else(|| missing_spline_err(id))?;
+    let p = (
         &def.knots[..],
         &def.multiplicities[..],
         def.degree,
         def.periodic,
     );
-    let bspline = build_native_bspline_2d(&def.poles, params, def.weights.as_deref())
+    let bspline = build_native_bspline_2d(&def.poles, p, def.weights.as_deref())
         .map_err(|c| path_input(id, c.to_string()))?;
     Ok(Handle::new(bspline).cast())
+}
+
+fn missing_spline_err(id: SketchEntityId) -> EvaluationFailure {
+    path_input(
+        id,
+        format!("sweep path spline {id:?}: expected spline definition"),
+    )
 }
 
 fn build_native_bspline_2d(

@@ -164,13 +164,11 @@ fn spatial_face_history(
     profile_edges: &[(SketchEntityId, Edge)],
     spine_edges: &[(SketchEntityId, Edge)],
 ) -> Result<Vec<(SweepFaceRole, Shape)>, EvaluationFailure> {
-    let start = pipe
-        .first_shape()
-        .map_err(|cause| history_failure(Entity::Body, cause))?;
-    let end = pipe
-        .last_shape()
-        .map_err(|cause| history_failure(Entity::Body, cause))?;
-    let mut faces = vec![(SweepFaceRole::Start, start), (SweepFaceRole::End, end)];
+    let cap_err = |cause| history_failure(Entity::Body, cause);
+    let mut faces = vec![
+        (SweepFaceRole::Start, pipe.first_shape().map_err(cap_err)?),
+        (SweepFaceRole::End, pipe.last_shape().map_err(cap_err)?),
+    ];
     for (curve, edge) in profile_edges {
         let generated: Vec<Shape> = pipe
             .generated(edge.as_ref())
@@ -196,15 +194,9 @@ fn append_side_faces(
             generated.len(),
         ));
     }
-    faces.extend(spine_edges.iter().zip(generated).map(|((path, _), side)| {
-        (
-            SweepFaceRole::Side {
-                profile,
-                path: *path,
-            },
-            side.clone(),
-        )
-    }));
+    for (&(path, _), side) in spine_edges.iter().zip(generated) {
+        faces.push((SweepFaceRole::Side { profile, path }, side.clone()));
+    }
     Ok(())
 }
 
