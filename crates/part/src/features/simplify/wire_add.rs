@@ -40,17 +40,18 @@ const UNAVAILABLE: &[(&str, &str)] = &[
 /// The diagonal that a recipe without a size limit keeps; it has no effect.
 const NO_LIMIT_CM: f64 = 1.0;
 
+const BODY_MODES: &[(&str, SimplifyBodyMode)] = &[
+    ("exclude", SimplifyBodyMode::Exclude),
+    ("include", SimplifyBodyMode::Include),
+];
+
 fn build_simplify_recipe(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
     v: &Value,
 ) -> Result<SimplifyRecipe, DomainError> {
-    let modes = [
-        ("exclude", SimplifyBodyMode::Exclude),
-        ("include", SimplifyBodyMode::Include),
-    ];
     let mut recipe = SimplifyRecipe::for_preset(SimplifyPreset::Custom);
-    recipe.body_mode = named_arg(v, "bodyMode", &modes, SUBJECT)?;
+    recipe.body_mode = named_arg(v, "bodyMode", BODY_MODES, SUBJECT)?;
     recipe.selected_bodies = body_key_list(doc, eval, v, SUBJECT, "bodyKeys")?;
     let limit = size_limit(doc, v)?;
     recipe.exclude_by_size = limit.is_some();

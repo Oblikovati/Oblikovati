@@ -59,9 +59,18 @@ impl PartFeatureSlice {
         };
         let evaluated = eval.evaluate(&mut before)?;
         let center = source_center(&evaluated, sources(&pattern))?;
+        Self::nearest_occurrence(&part, &pattern, center, place)
+    }
+
+    fn nearest_occurrence(
+        part: &PartDocument,
+        pattern: &PartFeatureDefinition,
+        center: [f64; 3],
+        place: [f64; 3],
+    ) -> Result<Option<String>, DomainError> {
         let distance = |at: [f64; 3]| vec3::norm(vec3::sub(at, place));
         let mut nearest = (distance(center), None);
-        for occurrence in occurrences(&part, &pattern)? {
+        for occurrence in occurrences(part, pattern)? {
             let away = distance(occurrence.motion.moved(center));
             if away < nearest.0 {
                 nearest = (away, Some(format!("{OCCURRENCE}{}", occurrence.number)));

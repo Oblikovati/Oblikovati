@@ -125,12 +125,7 @@ fn shown_axis_step(
 /// The values that show one step of an existing move.
 pub(super) fn shown_step(step: &MoveBodyOperation, doc: &PartDocument) -> InitialPanelValues {
     match step {
-        MoveBodyOperation::Translation([x, y, z]) => panel_map([
-            ("mode", choice_value("FreeDrag")),
-            ("dx", length_value(x, doc)),
-            ("dy", length_value(y, doc)),
-            ("dz", length_value(z, doc)),
-        ]),
+        MoveBodyOperation::Translation(xyz) => shown_translation_step(xyz, doc),
         MoveBodyOperation::AlongRay {
             direction,
             distance,
@@ -144,14 +139,33 @@ pub(super) fn shown_step(step: &MoveBodyOperation, doc: &PartDocument) -> Initia
             origin,
             direction,
             angle,
-        } => {
-            let origin = origin.map(|p| p.resolve(doc.parameters()).unwrap_or(f64::NAN));
-            shown_axis_step(
-                origin,
-                *direction,
-                "RotateAboutLine",
-                ("angle", angle_value(angle, doc)),
-            )
-        }
+        } => shown_rotation_step(origin, *direction, angle, doc),
     }
+}
+
+fn shown_translation_step(
+    [x, y, z]: &[crate::feature::work_geometry::DatumLength; 3],
+    doc: &PartDocument,
+) -> InitialPanelValues {
+    panel_map([
+        ("mode", choice_value("FreeDrag")),
+        ("dx", length_value(x, doc)),
+        ("dy", length_value(y, doc)),
+        ("dz", length_value(z, doc)),
+    ])
+}
+
+fn shown_rotation_step(
+    origin: &[crate::feature::work_geometry::DatumLength; 3],
+    direction: [f64; 3],
+    angle: &crate::feature::work_geometry::DatumAngle,
+    doc: &PartDocument,
+) -> InitialPanelValues {
+    let origin = origin.map(|p| p.resolve(doc.parameters()).unwrap_or(f64::NAN));
+    shown_axis_step(
+        origin,
+        direction,
+        "RotateAboutLine",
+        ("angle", angle_value(angle, doc)),
+    )
 }

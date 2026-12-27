@@ -35,10 +35,7 @@ pub(crate) fn wire_add(
     let target = body_operation_target(doc, eval, v, "coil")?;
     let profile = profile_args(doc, v, None)?;
     if profile.thin.is_some() {
-        return Err(wire_err(
-            "coil thin wall",
-            "a closed profile without a thin wall",
-        ));
+        return Err(wire_err("coil thin wall", "closed profile without thin"));
     }
     let recipe = build_coil_recipe(doc, v, &args, profile, target)?;
     let def = SketchCoilDefinition::from_recipe(&recipe).map_err(|c| wire_err("coil", c))?;
@@ -66,21 +63,36 @@ fn parse_coil_geom(doc: &PartDocument, v: &Value, args: &Coil) -> Result<CoilGeo
     })
 }
 
+type CoilTarget = Option<(crate::feature::sketch_prism::PrismBoolean, Vec<u8>)>;
+
 fn build_coil_recipe(
     doc: &PartDocument,
     v: &Value,
     args: &Coil,
     profile: crate::features::feature_args::ProfileArgs,
-    target: Option<(crate::feature::sketch_prism::PrismBoolean, Vec<u8>)>,
+    target: CoilTarget,
 ) -> Result<SketchCoilRecipe, DomainError> {
     let (start_end, end_end) = coil_ends(doc, v)?;
-    let (pitch, revolutions, height) = coil_sizing(doc, v, args)?;
+    let sizing = coil_sizing(doc, v, args)?;
     let g = parse_coil_geom(doc, v, args)?;
-    let boolean_target = target.map(|(operation, key)| RevolveBooleanRecipe { operation, key });
-    Ok(SketchCoilRecipe {
+    let mut recipe = assemble_coil_recipe((profile, g, sizing));
+    recipe.start_end = start_end;
+    recipe.end_end = end_end;
+    recipe.boolean_target = target.map(|(operation, key)| RevolveBooleanRecipe { operation, key });
+    Ok(recipe)
+}
+
+type CoilParts = (
+    crate::features::feature_args::ProfileArgs,
+    CoilGeom,
+    CoilSizing,
+);
+
+fn assemble_coil_recipe((p, g, (pitch, revolutions, height)): CoilParts) -> SketchCoilRecipe {
+    SketchCoilRecipe {
         version: 1,
-        sketch: profile.sketch,
-        selection: profile.selection,
+        sketch: p.sketch,
+        selection: p.selection,
         axis: g.axis,
         axis_reversed: g.axis_reversed,
         method: g.method,
@@ -89,10 +101,10 @@ fn build_coil_recipe(
         height,
         taper: g.taper,
         handedness: g.handedness,
-        start_end,
-        end_end,
-        boolean_target,
-    })
+        start_end: None,
+        end_end: None,
+        boolean_target: None,
+    }
 }
 
 type CoilSizing = (Option<DatumLength>, Option<f64>, Option<DatumLength>);
@@ -205,10 +217,8 @@ fn positive_length(
     if value > 0.0 {
         return Ok(Some(length));
     }
-    Err(wire_err(
-        format!("coil {key} {given:?}"),
-        "a length of more than zero",
-    ))
+    let msg = format!("coil {key} {given:?}");
+    Err(wire_err(msg, "a length of more than zero"))
 }
 
 fn positive_turns(doc: &PartDocument, text: &str) -> Result<Option<f64>, DomainError> {

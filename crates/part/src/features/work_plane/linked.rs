@@ -223,55 +223,95 @@ pub(super) fn described(definition: &PartFeatureDefinition) -> (String, Selector
 }
 
 fn described_flat(plane: &Plane) -> Option<(String, SelectorRefs)> {
-    let base = |p| ("planes", format_plane_ref(p));
-    let pt = |p| ("point", vertex_text(p));
     let (kind, refs) = match plane {
         Plane::MidplaneTwoPlanes { first, second } => {
-            (WORK_PLANE_TWO_PLANES, vec![base(first), base(second)])
+            (WORK_PLANE_TWO_PLANES, two_plane_refs(first, second))
         }
-        Plane::TwoCoplanarEdges { first, second } => (
-            WORK_PLANE_TWO_LINES,
-            vec![line_selection(first), line_selection(second)],
-        ),
+        Plane::TwoCoplanarEdges { first, second } => {
+            (WORK_PLANE_TWO_LINES, two_line_refs(first, second))
+        }
         Plane::NormalToEdgeAtPoint { edge, point } => (
             WORK_PLANE_NORMAL_TO_CURVE,
-            vec![("edge", edge_text(edge)), pt(point)],
+            normal_curve_refs(("edge", edge_text(edge)), point),
         ),
         Plane::NormalToAxisThroughPoint { axis, point } => (
             WORK_PLANE_NORMAL_TO_CURVE,
-            vec![line_selection(axis), pt(point)],
+            normal_curve_refs(line_selection(axis), point),
         ),
         _ => return None,
     };
     Some((kind.0.into_owned(), refs))
 }
 
+fn two_line_refs(first: &Line, second: &Line) -> SelectorRefs {
+    vec![line_selection(first), line_selection(second)]
+}
+
+fn two_plane_refs(
+    first: &crate::feature::work_plane::WorkPlaneReference,
+    second: &crate::feature::work_plane::WorkPlaneReference,
+) -> SelectorRefs {
+    vec![
+        ("planes", format_plane_ref(first)),
+        ("planes", format_plane_ref(second)),
+    ]
+}
+
+fn normal_curve_refs(
+    curve: (&'static str, String),
+    point: &crate::feature::work_plane::WorkPlaneVertexReference,
+) -> SelectorRefs {
+    vec![curve, ("point", vertex_text(point))]
+}
+
+type RoundParts<'a> = (
+    &'static str,
+    Option<(&'static str, String)>,
+    &'a crate::feature::work_plane::WorkPlaneSurfaceReference,
+);
+
 /// The kind and the references of a plane that follows a round face.
 fn described_round(plane: &Plane) -> (String, SelectorRefs) {
-    let (kind, other, surface) = match plane {
-        Plane::MidplaneOfTorus { surface } => (WORK_PLANE_TORUS_MID_PLANE, None, surface),
-        Plane::TangentParallelToPlane { surface, plane } => (
-            WORK_PLANE_PLANE_AND_TANGENT,
-            Some(("planes", format_plane_ref(plane))),
-            surface,
-        ),
-        Plane::TangentThroughEdge { surface, edge } => (
-            WORK_PLANE_LINE_AND_TANGENT,
-            Some(line_selection(edge)),
-            surface,
-        ),
-        Plane::TangentThroughPoint { surface, point } => (
-            WORK_PLANE_POINT_AND_TANGENT,
-            Some(("point", vertex_text(point))),
-            surface,
-        ),
-        _ => return (String::new(), Vec::new()),
+    let Some((kind, other, surface)) = round_plane_parts(plane) else {
+        return (String::new(), Vec::new());
     };
     let refs = other
         .into_iter()
         .chain([("face", surface_text(surface))])
         .collect();
-    (kind.0.into_owned(), refs)
+    (kind.to_owned(), refs)
+}
+
+fn round_plane_parts(plane: &Plane) -> Option<RoundParts<'_>> {
+    match plane {
+        Plane::MidplaneOfTorus { surface } => {
+            Some((WORK_PLANE_TORUS_MID_PLANE.0.as_ref(), None, surface))
+        }
+        Plane::TangentParallelToPlane { surface, plane } => Some(tangent_part(
+            &WORK_PLANE_PLANE_AND_TANGENT.0,
+            ("planes", format_plane_ref(plane)),
+            surface,
+        )),
+        Plane::TangentThroughEdge { surface, edge } => Some(tangent_part(
+            &WORK_PLANE_LINE_AND_TANGENT.0,
+            line_selection(edge),
+            surface,
+        )),
+        Plane::TangentThroughPoint { surface, point } => Some(tangent_part(
+            &WORK_PLANE_POINT_AND_TANGENT.0,
+            ("point", vertex_text(point)),
+            surface,
+        )),
+        _ => None,
+    }
+}
+
+fn tangent_part<'a>(
+    kind: &'static str,
+    other: (&'static str, String),
+    surface: &'a crate::feature::work_plane::WorkPlaneSurfaceReference,
+) -> RoundParts<'a> {
+    (kind, Some(other), surface)
 }
 
 pub(super) fn slots(definition: &PartFeatureDefinition) -> Vec<String> {

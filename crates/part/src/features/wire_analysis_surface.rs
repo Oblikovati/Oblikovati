@@ -129,15 +129,22 @@ fn handle_surface_continuity(
     let args: SurfaceContReq = decode_json(METHOD_SURFACE_CONTINUITY, json)?;
     let pa = resolve_patch(doc, &args.body_a, args.face_index_a)?;
     let pb = resolve_patch(doc, &args.body_b, args.face_index_b)?;
-    let rep = measure_surface_edge_continuity(&pa, args.edge_a, &pb, args.edge_b, args.samples)
+    encode_json(&measure_surface_cont_res(&pa, &pb, &args)?)
+}
+
+fn measure_surface_cont_res(
+    pa: &NurbsSurfacePatch,
+    pb: &NurbsSurfacePatch,
+    args: &SurfaceContReq,
+) -> Result<SurfaceContRes, DomainError> {
+    let rep = measure_surface_edge_continuity(pa, args.edge_a, pb, args.edge_b, args.samples)
         .map_err(|e| wire_err(METHOD_SURFACE_CONTINUITY, e))?;
-    let res = surface_cont_response((
+    Ok(surface_cont_response((
         rep.max_position_gap_mm,
         rep.max_tangent_angle_deg,
         rep.max_curvature_rel_err,
         rep.samples,
-    ));
-    encode_json(&res)
+    )))
 }
 
 fn surface_cont_response(

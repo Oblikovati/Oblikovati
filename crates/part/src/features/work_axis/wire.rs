@@ -90,10 +90,8 @@ pub(crate) fn edit_line(
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
     let PartFeatureDefinition::Axis(line) = def else {
-        return Err(wire_err(
-            "edit workAxis",
-            format!("Axis definition, got {:?}", def.kind()),
-        ));
+        let msg = format!("Axis definition, got {:?}", def.kind());
+        return Err(wire_err("edit workAxis", msg));
     };
     let dir_arg = parse_line_direction_arg(req, line.direction())?;
     let (origin, changed) = updated_vec3(line.origin(), req);
@@ -110,13 +108,8 @@ fn parse_line_direction_arg(
     req: &EditFeatureArgs,
     current: [f64; 3],
 ) -> Result<Option<[f64; 3]>, DomainError> {
-    let Some(raw) = req
-        .args
-        .0
-        .as_ref()
-        .and_then(|v| v.get("axis_direction"))
-        .filter(|v| !v.is_null())
-    else {
+    let raw = req.args.0.as_ref().and_then(|v| v.get("axis_direction"));
+    let Some(raw) = raw.filter(|v| !v.is_null()) else {
         return Ok(None);
     };
     match raw.as_str().map(str::to_ascii_lowercase).as_deref() {
@@ -158,20 +151,26 @@ pub(crate) fn edit_through_points(
 ) -> Result<PartFeatureDefinition, DomainError> {
     let args = axis_edit_args(req)?;
     let dir = args.get("direction").filter(|v| !v.is_null());
+    let next = resolve_through_points_base(def, args, dir.is_some())?;
+    dir.map_or(Ok(next.clone()), |raw| flip_axis_direction(&next, raw))
+}
+
+fn resolve_through_points_base(
+    def: &PartFeatureDefinition,
+    args: &serde_json::Value,
+    has_dir: bool,
+) -> Result<PartFeatureDefinition, DomainError> {
     let key = ["refs", "points"]
         .into_iter()
         .find(|k| args.get(*k).is_some());
-    let next = match key {
-        Some(k) => parse_axis_points(&json_str_list(args, k)?)?,
-        None if dir.is_some() => def.clone(),
-        None => {
-            return Err(wire_err(
-                "edit workAxis",
-                format!("refs/points, got {args}"),
-            ));
-        }
-    };
-    dir.map_or(Ok(next.clone()), |raw| flip_axis_direction(&next, raw))
+    match key {
+        Some(k) => parse_axis_points(&json_str_list(args, k)?),
+        None if has_dir => Ok(def.clone()),
+        None => Err(wire_err(
+            "edit workAxis",
+            format!("refs/points, got {args}"),
+        )),
+    }
 }
 
 fn flip_axis_direction(

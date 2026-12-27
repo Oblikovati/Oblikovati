@@ -122,21 +122,31 @@ pub(crate) fn definition(
     file_kind: ImportedFileKind,
     unit_scale: f64,
 ) -> Result<ImportedModelDefinition, DomainError> {
-    ImportedModelDefinition::from_recipe(&ImportedModelRecipe {
+    let mut recipe = base_import_recipe(path, source_name, file_kind);
+    recipe.source_file = source_file;
+    recipe.unit_scale = unit_scale;
+    ImportedModelDefinition::from_recipe(&recipe).map_err(|cause| wire_err(KIND_IMPORT, cause))
+}
+
+fn base_import_recipe(
+    path: &str,
+    source_name: String,
+    file_kind: ImportedFileKind,
+) -> ImportedModelRecipe {
+    ImportedModelRecipe {
         version: 1,
         source_path: path.to_owned(),
         source_name,
-        source_file,
+        source_file: None,
         file_kind,
         import_mode: ImportMode::ConvertModel,
         body_names: Vec::new(),
         link_suppressed: false,
         link_broken: false,
-        unit_scale,
+        unit_scale: 1.0,
         stl_options: None,
         step_options: None,
-    })
-    .map_err(|cause| wire_err(KIND_IMPORT, cause))
+    }
 }
 
 /// Without `fileKind` the extension selects the reader; an unknown one is not a guess.

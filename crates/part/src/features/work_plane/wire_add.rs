@@ -200,18 +200,19 @@ fn with_slots(
     }
     let mut refs = slot_refs(current);
     for repick in repicks {
-        let slot = usize::try_from(repick.slot)
-            .ok()
-            .and_then(|i| refs.get_mut(i));
-        let Some(slot) = slot else {
-            return Err(wire_err(
-                format!("{REDEFINE} slot {}", repick.slot),
-                "a slot of the plane",
-            ));
-        };
-        slot.clone_from(&repick.ref_);
+        apply_repick_slot(&mut refs, repick.slot, &repick.ref_)?;
     }
     from_slots(current, &refs)
+}
+
+fn apply_repick_slot(refs: &mut [String], slot_idx: i64, ref_val: &str) -> Result<(), DomainError> {
+    let slot = usize::try_from(slot_idx).ok().and_then(|i| refs.get_mut(i));
+    let Some(slot) = slot else {
+        let subj = format!("{REDEFINE} slot {slot_idx}");
+        return Err(wire_err(subj, "a slot of the plane"));
+    };
+    ref_val.clone_into(slot);
+    Ok(())
 }
 
 fn slot_refs(plane: &PartFeatureDefinition) -> Vec<String> {

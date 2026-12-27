@@ -61,13 +61,9 @@ fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanel
         return InitialPanelValues::new();
     };
     let r = slot.recipe();
-    let shape = match r.shape {
-        SlotShape::Rounded => "Rounded",
-        SlotShape::Rectangular => "Rectangular",
-    };
     let mut values = panel_map([
         ("placement", face_values(std::slice::from_ref(&r.face))),
-        ("shape", choice_value(shape)),
+        ("shape", choice_value(slot_shape_label(r.shape))),
         ("length", length_value(&r.length, doc)),
         ("width", length_value(&r.width, doc)),
         ("rotation", expr_val(r.rotation_deg, "deg")),
@@ -77,6 +73,13 @@ fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanel
     values.extend(extent_values(&r.extent, doc));
     values.extend(seat_values(&seat_as_of_hole(&r.seat), doc));
     values
+}
+
+fn slot_shape_label(shape: SlotShape) -> &'static str {
+    match shape {
+        SlotShape::Rounded => "Rounded",
+        SlotShape::Rectangular => "Rectangular",
+    }
 }
 
 /// The seat of a slot has the same sizes as the seat of a hole; its width is the diameter there.

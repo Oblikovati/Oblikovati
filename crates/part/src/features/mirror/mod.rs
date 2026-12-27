@@ -141,10 +141,7 @@ pub(crate) fn wire_add(
     eval: &mut PartEvaluationService,
     v: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
-    let (reference, frame) = match mirror_plane_args(v)? {
-        MirrorPlaneArgs::Reference(plane) => (Some(plane), ([0.0; 3], [0.0, 0.0, 1.0])),
-        MirrorPlaneArgs::Frame(origin, normal) => (None, (origin, normal)),
-    };
+    let (reference, frame) = resolve_mirror_plane_frame(v)?;
     let mut recipe = match parse_mirror_mode(v)? {
         MirrorMode::Features => build_feature_mirror_recipe(doc, v, frame)?,
         MirrorMode::Solid => build_solid_mirror_from_wire(doc, eval, v, frame)?,
@@ -156,6 +153,15 @@ pub(crate) fn wire_add(
         json_name(v, "Mirror"),
         PartFeatureDefinition::Mirror(Box::new(def)),
     ))
+}
+
+type MirrorPlaneFrame = (Option<String>, ([f64; 3], [f64; 3]));
+
+fn resolve_mirror_plane_frame(v: &Value) -> Result<MirrorPlaneFrame, DomainError> {
+    Ok(match mirror_plane_args(v)? {
+        MirrorPlaneArgs::Reference(plane) => (Some(plane), ([0.0; 3], [0.0, 0.0, 1.0])),
+        MirrorPlaneArgs::Frame(origin, normal) => (None, (origin, normal)),
+    })
 }
 
 fn scalars(def: &PartFeatureDefinition, _params: &ParameterSheet) -> Vec<FeatureScalar> {

@@ -33,10 +33,12 @@ pub(super) fn apply_edit(
     Ok(PartFeatureDefinition::DirectEdit(Box::new(updated)))
 }
 
+type DirectEditRecipe = crate::feature::direct_edit::DirectEditRecipe;
+
 fn apply_direct_edit_patch(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
-    recipe: &mut crate::feature::direct_edit::DirectEditRecipe,
+    recipe: &mut DirectEditRecipe,
     req: &EditFeatureArgs,
 ) -> Result<(), DomainError> {
     let first = recipe
@@ -46,22 +48,24 @@ fn apply_direct_edit_patch(
     let args = req.args.0.as_ref().unwrap_or(&Value::Null);
     require_same_mode(args, &first.kind)?;
     let body = json_selector_str(args, "body")?;
-    let number = req
-        .scalars
+    let number = scalar_zero_str(req);
+    apply_direct_edit_fields(doc, eval, recipe, (body, number), req, args)
+}
+
+fn scalar_zero_str(req: &EditFeatureArgs) -> Option<&str> {
+    req.scalars
         .as_deref()
         .unwrap_or_default()
         .iter()
         .find(|e| e.index == 0)
-        .map(|e| e.value.as_str());
-    apply_direct_edit_fields(doc, eval, recipe, body, number, req, args)
+        .map(|e| e.value.as_str())
 }
 
 fn apply_direct_edit_fields(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
-    recipe: &mut crate::feature::direct_edit::DirectEditRecipe,
-    body: Option<&str>,
-    number: Option<&str>,
+    recipe: &mut DirectEditRecipe,
+    (body, number): (Option<&str>, Option<&str>),
     req: &EditFeatureArgs,
     args: &Value,
 ) -> Result<(), DomainError> {
@@ -105,11 +109,8 @@ fn evaluate(doc: &PartDocument, text: &str) -> Result<Quantity, DomainError> {
 }
 
 fn try_set_number(kind: &mut DirectEditOperationKind, qty: Quantity) -> bool {
-    let (v, dim, plain) = (
-        qty.value,
-        qty.dimension,
-        qty.dimension == Dimension::Unitless,
-    );
+    let (v, dim) = (qty.value, qty.dimension);
+    let plain = dim == Dimension::Unitless;
     match kind {
         DirectEditOperationKind::Scale {
             uniform, factors, ..

@@ -81,14 +81,22 @@ impl PanelInput<'_> {
             let key = self.entity_key(id, &item, "vertex")?;
             return Ok(Some(VertexOrPoint::Vertex(key)));
         }
-        let at = self.point(id, &item)?;
-        let vertex = match is_datum(&item, WorkFeatureKind::Point) {
-            true => None,
-            false => self.vertex_at(id, at)?,
+        self.point_or_nearest_vertex(id, &item).map(Some)
+    }
+
+    fn point_or_nearest_vertex(
+        &mut self,
+        id: &'static str,
+        item: &str,
+    ) -> Result<VertexOrPoint, DomainError> {
+        let at = self.point(id, item)?;
+        let vertex = if is_datum(item, WorkFeatureKind::Point) {
+            None
+        } else {
+            self.vertex_at(id, at)?
         };
-        Ok(Some(match vertex {
-            Some(key) => VertexOrPoint::Vertex(hex_key(&key)),
-            None => VertexOrPoint::Point(at),
+        Ok(vertex.map_or(VertexOrPoint::Point(at), |k| {
+            VertexOrPoint::Vertex(hex_key(&k))
         }))
     }
 

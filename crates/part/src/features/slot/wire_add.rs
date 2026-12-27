@@ -74,27 +74,54 @@ fn recipe(
 ) -> Result<SlotRecipe, DomainError> {
     let mut place = placement_face(part, tool, KIND_SLOT)?;
     let (body, face) = (place.body, place.keys.remove(0));
-    let mut r = SlotRecipe {
+    let pos = position(doc, tool, KIND_SLOT)?;
+    let extent = extent(doc, part, v, tool, KIND_SLOT)?;
+    let mut r = empty_slot_recipe((body, face), pos, extent);
+    r.shape = named_arg(v, "shape", SHAPES, KIND_SLOT)?;
+    r.length = positive_length(doc, v, "length", KIND_SLOT)?;
+    r.width = positive_length(doc, v, "width", KIND_SLOT)?;
+    r.rotation_deg = rotation_deg(doc, v)?;
+    populate_slot_flags(doc, v, tool, &mut r)?;
+    Ok(r)
+}
+
+fn populate_slot_flags(
+    doc: &PartDocument,
+    v: &Value,
+    tool: &Hole,
+    r: &mut SlotRecipe,
+) -> Result<(), DomainError> {
+    r.seat = slot_seat(seat(doc, v, tool, KIND_SLOT)?);
+    r.direction_flipped = flag_arg(v, "flipDirection", KIND_SLOT)?;
+    r.extend_start = flag_arg(v, "extendStart", KIND_SLOT)?;
+    Ok(())
+}
+
+fn empty_slot_recipe(
+    (body, face): (Vec<u8>, Vec<u8>),
+    position: crate::feature::hole::HolePosition,
+    extent: crate::feature::hole::HoleExtent,
+) -> SlotRecipe {
+    let zero = crate::feature::work_geometry::DatumLength::Constant(0.0);
+    SlotRecipe {
         version: 1,
         body,
         face,
-        position: position(doc, tool, KIND_SLOT)?,
-        shape: named_arg(v, "shape", SHAPES, KIND_SLOT)?,
-        length: positive_length(doc, v, "length", KIND_SLOT)?,
-        width: positive_length(doc, v, "width", KIND_SLOT)?,
-        rotation_deg: rotation_deg(doc, v)?,
-        extent: extent(doc, part, v, tool, KIND_SLOT)?,
+        position,
+        shape: SlotShape::Rounded,
+        length: zero,
+        width: zero,
+        rotation_deg: 0.0,
+        extent,
         kind: HoleKind::Simple,
-        seat: slot_seat(seat(doc, v, tool, KIND_SLOT)?),
+        seat: SlotSeat::None,
         end_mill: SlotEndMill::Flat,
         center_marks: SlotCenterMarks::None,
-        direction_flipped: flag_arg(v, "flipDirection", KIND_SLOT)?,
-        extend_start: flag_arg(v, "extendStart", KIND_SLOT)?,
+        direction_flipped: false,
+        extend_start: false,
         imate: false,
         fastener: None,
-    };
-    let _ = &mut r;
-    Ok(r)
+    }
 }
 
 /// The length includes the two round ends, so it cannot be less than the width.

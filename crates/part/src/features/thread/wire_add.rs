@@ -73,7 +73,16 @@ fn recipe(
     let spec = specification(args, internal)?;
     let (depth, offset) = span(doc, v)?;
     require_start_on_face(doc, offset, face_length)?;
-    Ok(ThreadRecipe {
+    Ok(assemble_thread_recipe(body, face, (depth, offset), spec))
+}
+
+fn assemble_thread_recipe(
+    body: Vec<u8>,
+    face: Vec<u8>,
+    (depth, offset): (Option<DatumLength>, Option<DatumLength>),
+    spec: ThreadSpecification,
+) -> ThreadRecipe {
+    ThreadRecipe {
         version: 1,
         body,
         face,
@@ -82,7 +91,7 @@ fn recipe(
         offset,
         display_in_model: true,
         spec,
-    })
+    }
 }
 
 /// No length means the full length of the face; then an offset has no meaning.

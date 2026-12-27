@@ -42,7 +42,7 @@ impl DeriveMirrorPlane {
 }
 
 /// Serialized Derived Part recipe stored inside the Part feature program (v47).
-#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct DerivedPartRecipe {
     pub version: u32,

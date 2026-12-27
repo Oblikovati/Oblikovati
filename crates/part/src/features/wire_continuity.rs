@@ -172,18 +172,23 @@ fn eval_one_seam_sample(
     pa: [f64; 3],
     tan: [f64; 3],
 ) -> Result<ContinuitySample, DomainError> {
-    let pb = project_to_partner(
-        ctx.solid_b,
-        ctx.evaluated,
-        ctx.edge_b.as_deref(),
-        &ctx.face_b,
-        pa,
-    )?;
+    let edge_b = ctx.edge_b.as_deref();
+    let pb = project_to_partner(ctx.solid_b, ctx.evaluated, edge_b, &ctx.face_b, pa)?;
     let (na, ka) = face_seam_normal_and_curv(ctx.solid_a, ctx.evaluated, &ctx.face_a, pa, tan)?;
     let (nb, kb) = face_seam_normal_and_curv(ctx.solid_b, ctx.evaluated, &ctx.face_b, pb, tan)?;
+    Ok(assemble_seam_sample(ctx, t, (pa, pb), (na, ka), (nb, kb)))
+}
+
+fn assemble_seam_sample(
+    ctx: &SeamEvalCtx<'_>,
+    t: f64,
+    (pa, pb): ([f64; 3], [f64; 3]),
+    (na, ka): ([f64; 3], f64),
+    (nb, kb): ([f64; 3], f64),
+) -> ContinuitySample {
     let sign = partner_normal_sign(ctx.align_shell, na, nb);
     let nb_adj = [nb[0] * sign, nb[1] * sign, nb[2] * sign];
-    Ok(ContinuitySample {
+    ContinuitySample {
         t,
         point_a: pa,
         point_b: pb,
@@ -191,7 +196,7 @@ fn eval_one_seam_sample(
         g1_angle_deg: angle_between_deg(na, nb_adj),
         g2_curv_diff: ctx.norm.diff(ka, kb * sign),
         g3_rate_diff: 0.0,
-    })
+    }
 }
 
 fn resolve_face_pair(
@@ -308,18 +313,17 @@ fn face_seam_normal_and_curv(
     Ok((normal, curvature))
 }
 
+type FaceDiffSample = (
+    [f64; 2],
+    crate::kernel::body_queries::FaceDifferentialOutput,
+);
+
 fn eval_face_diff_at_point(
     solid: &NamedSolid,
     ev: &EvaluatedPart,
     face_key: &str,
     point: [f64; 3],
-) -> Result<
-    (
-        [f64; 2],
-        crate::kernel::body_queries::FaceDifferentialOutput,
-    ),
-    DomainError,
-> {
+) -> Result<FaceDiffSample, DomainError> {
     let (scope, guid) = (ev.scope(), ev.document_guid());
     let proj = solid
         .body_face_evaluate(scope, guid, face_key, FACE_EVAL_CLOSEST_POINT, &point)

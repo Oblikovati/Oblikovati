@@ -244,20 +244,32 @@ impl PanelInput<'_> {
         let refuse = || self.refuse(id, expected);
         if let Some(index) = item.strip_prefix("body/") {
             let index: usize = index.parse().map_err(|_| refuse())?;
-            let slots = self.part.live_body_slots();
-            return slots.get(index).map(|slot| slot.0.0).ok_or_else(refuse);
+            return self
+                .part
+                .live_body_slots()
+                .get(index)
+                .map(|s| s.0.0)
+                .ok_or_else(refuse);
         }
+        self.unique_feature_id(item).ok_or_else(refuse)
+    }
+
+    fn unique_feature_id(&self, item: &str) -> Option<u64> {
         let number = item
             .strip_prefix("feature:")
             .or_else(|| item.strip_prefix("body:"));
-        let features = self.doc.features().features();
-        let mut same = features.iter().filter(|feature| match number {
-            Some(number) => number.parse() == Ok(feature.id().0),
-            None => feature.name() == item,
-        });
+        let mut same = self
+            .doc
+            .features()
+            .features()
+            .iter()
+            .filter(|f| match number {
+                Some(number) => number.parse() == Ok(f.id().0),
+                None => f.name() == item,
+            });
         match (same.next(), same.next()) {
-            (Some(only), None) => Ok(only.id().0),
-            _ => Err(refuse()),
+            (Some(only), None) => Some(only.id().0),
+            _ => None,
         }
     }
 

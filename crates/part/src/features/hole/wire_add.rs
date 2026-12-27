@@ -71,17 +71,36 @@ fn build_hole_recipe(
     let (diameter, fastener) = bore(doc, v, args)?;
     let extent = extent(doc, part, v, args, "hole")?;
     let options = options(doc, v, args, fastener, &extent)?;
+    let pos = position(doc, args, "hole")?;
+    Ok(canonical_hole_recipe(
+        body,
+        keys.remove(0),
+        pos,
+        diameter,
+        extent,
+        options,
+    ))
+}
+
+fn canonical_hole_recipe(
+    body: Vec<u8>,
+    face: Vec<u8>,
+    position: crate::feature::hole::HolePosition,
+    diameter: DatumLength,
+    extent: HoleExtent,
+    options: HoleOptions,
+) -> HoleRecipe {
     let mut recipe = HoleRecipe {
         version: 1,
         body,
-        face: keys.remove(0),
-        position: position(doc, args, "hole")?,
+        face,
+        position,
         diameter,
         extent,
         options,
     };
     recipe.version = recipe.canonical_version();
-    Ok(recipe)
+    recipe
 }
 
 fn bore(
@@ -193,10 +212,8 @@ fn drill_point(
     extent: &HoleExtent,
 ) -> Result<HoleDrillPoint, DomainError> {
     match args.drill_point.trim() {
-        "" | "flat" => {
-            require_unused(v, &["tipAngle"], "hole with a flat bottom:")?;
-            Ok(HoleDrillPoint::Flat)
-        }
+        "" | "flat" => require_unused(v, &["tipAngle"], "hole with a flat bottom:")
+            .map(|()| HoleDrillPoint::Flat),
         "angled" if *extent == HoleExtent::ThroughAll => Ok(HoleDrillPoint::Flat),
         "angled" => Ok(HoleDrillPoint::Angle(
             degrees(doc, v, "tipAngle")?.unwrap_or(DRILL_TIP_DEG),

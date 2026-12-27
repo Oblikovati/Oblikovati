@@ -20,9 +20,7 @@ fn build_split_request(
             Ok(PanelRequest::feature(featureargs::KIND_SPLIT, args))
         }
         TargetPick::Body(body) => {
-            args["bodyKey"] = json!(body);
-            args["type"] = json!(mode);
-            args["keep"] = json!(keep);
+            (args["bodyKey"], args["type"], args["keep"]) = (json!(body), json!(mode), json!(keep));
             Ok(PanelRequest::feature(featureargs::KIND_SPLIT_SOLID, args))
         }
     }

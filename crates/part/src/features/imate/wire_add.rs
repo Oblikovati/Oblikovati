@@ -95,10 +95,8 @@ pub(crate) fn wire_add(
     };
     recipe.body = owner_body_for_face(&eval.evaluate(doc)?, &recipe.entity, "iMate faceRef")?;
     let imate = IMateDefinition::from_recipe(recipe).map_err(|c| wire_err(KIND_IMATE, c))?;
-    Ok((
-        json_name(v, "iMate:"),
-        PartFeatureDefinition::IMate(Box::new(imate)),
-    ))
+    let name = json_name(v, "iMate:");
+    Ok((name, PartFeatureDefinition::IMate(Box::new(imate))))
 }
 
 fn require_unused_imate_sizes(v: &Value, active: &str) -> Result<(), DomainError> {
@@ -117,11 +115,9 @@ fn sized_recipe(
 ) -> Result<IMateRecipe, DomainError> {
     let size = relation.size();
     require_unused_imate_sizes(v, size)?;
-    let [value, maximum, minimum] = [
-        sized_text(doc, v, size, size)?,
-        sized_text(doc, v, "maximum", size)?,
-        sized_text(doc, v, "minimum", size)?,
-    ];
+    let value = sized_text(doc, v, size, size)?;
+    let maximum = sized_text(doc, v, "maximum", size)?;
+    let minimum = sized_text(doc, v, "minimum", size)?;
     let mut recipe = IMateRecipe {
         max_limit_enabled: !maximum.is_empty(),
         max_limit: maximum,

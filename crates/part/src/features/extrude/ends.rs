@@ -371,10 +371,7 @@ fn shown_side(side: &Side, end: &ExtrudeEndCondition, doc: &PartDocument) -> Ini
         ]),
         ExtrudeEndCondition::UpToNext => panel_map([named("To Next")]),
         ExtrudeEndCondition::UpToSurface { target } => shown_face(side, target),
-        ExtrudeEndCondition::UpToVertex { point } => {
-            let pick = sel_val(vec![point_text(*point)]);
-            panel_map([named("To Face"), (side.face, pick)])
-        }
+        ExtrudeEndCondition::UpToVertex { point } => shown_vertex_side(side, *point),
         ExtrudeEndCondition::OffsetFromSurface {
             target,
             offset,
@@ -384,6 +381,13 @@ fn shown_side(side: &Side, end: &ExtrudeEndCondition, doc: &PartDocument) -> Ini
             panel_map([named("Through All")])
         }
     }
+}
+
+fn shown_vertex_side(side: &Side, point: [f64; 3]) -> InitialPanelValues {
+    panel_map([
+        (side.extent, choice_value("To Face")),
+        (side.face, sel_val(vec![point_text(point)])),
+    ])
 }
 
 /// Exchange the distances, the ends, and the tapers of the two sides.

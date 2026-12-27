@@ -138,11 +138,8 @@ fn handle_brep_split_faces(
         tools,
         keep_parent_keys: args.preserve_associative_i_ds,
     };
-    let reply = eval
-        .transient_brep_mut()
-        .split_faces(&target, &spec)
-        .map_err(|e| wire_err(METHOD_BREP_SPLIT_FACES, e))?;
-    encode_json(&reply)
+    let reply = eval.transient_brep_mut().split_faces(&target, &spec);
+    encode_json(&reply.map_err(|e| wire_err(METHOD_BREP_SPLIT_FACES, e))?)
 }
 
 fn resolve_operands(

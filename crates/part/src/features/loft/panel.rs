@@ -166,27 +166,34 @@ fn extend_loft_modifiers(values: &mut InitialPanelValues, recipe: &SketchLoftRec
 
 /// The values that show the inputs of an existing loft.
 pub(super) fn shown_values(recipe: &SketchLoftRecipe, doc: &PartDocument) -> InitialPanelValues {
-    let rails = recipe
-        .rails
-        .iter()
-        .map(|r| format!("sketch:{}/entity/{}", r.sketch.0, r.curve.0));
-    let line = recipe
-        .center_line
-        .iter()
-        .map(|l| format!("sketch:{}/entity/{}", l.sketch.0, l.line.0));
+    let (rails, line) = loft_guide_tags(recipe);
     let output = match recipe.output {
         SketchLoftOutput::Solid => "Solid",
         SketchLoftOutput::Surface => "Surface",
     };
     let mut values = panel_map([
         ("sections", sel_val(section_tags(&recipe.sections, doc))),
-        ("rails", sel_val(rails.collect())),
-        ("centerline", sel_val(line.collect())),
+        ("rails", sel_val(rails)),
+        ("centerline", sel_val(line)),
         ("output", choice_value(output)),
         ("placed", PanelValue::Toggle(recipe.placed.is_some())),
     ]);
     extend_loft_modifiers(&mut values, recipe);
     values
+}
+
+fn loft_guide_tags(recipe: &SketchLoftRecipe) -> (Vec<String>, Vec<String>) {
+    let rails = recipe
+        .rails
+        .iter()
+        .map(|r| format!("sketch:{}/entity/{}", r.sketch.0, r.curve.0))
+        .collect();
+    let line = recipe
+        .center_line
+        .iter()
+        .map(|l| format!("sketch:{}/entity/{}", l.sketch.0, l.line.0))
+        .collect();
+    (rails, line)
 }
 
 fn section_tags(sections: &SketchLoftSections, doc: &PartDocument) -> Vec<String> {

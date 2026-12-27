@@ -73,20 +73,27 @@ pub(crate) fn wire_add(
     v: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let _args: featureargs::Combine = deserialize_dto(v, featureargs::KIND_COMBINE)?;
-    let evaluated = eval.evaluate(doc)?;
-    let bodies = collect_named_solid_body_refs(
-        evaluated.evaluation(),
-        Some(doc.body_names()),
-        evaluated.scope(),
-        evaluated.document_guid(),
-    )
-    .map_err(|e| wire_err("combine", e))?;
+    let bodies = collect_combine_bodies(doc, eval)?;
     let recipe = CombineRecipe::from_wire_json(v, &bodies).map_err(|e| wire_err("combine", e))?;
     let def = CombineDefinition::from_recipe(recipe).map_err(|e| wire_err("combine", e))?;
     Ok((
         json_name(v, "Combine"),
         PartFeatureDefinition::Combine(Box::new(def)),
     ))
+}
+
+fn collect_combine_bodies(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+) -> Result<Vec<crate::feature::sketch_prism::NamedSolidBodyRef>, DomainError> {
+    let ev = eval.evaluate(doc)?;
+    collect_named_solid_body_refs(
+        ev.evaluation(),
+        Some(doc.body_names()),
+        ev.scope(),
+        ev.document_guid(),
+    )
+    .map_err(|e| wire_err("combine", e))
 }
 
 fn hydrate_edit(def: &PartFeatureDefinition, _doc: &PartDocument) -> InitialPanelValues {

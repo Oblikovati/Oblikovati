@@ -35,16 +35,12 @@ pub(crate) fn edit_offset(
     let (base_arg, flip) = parse_offset_args(req)?;
     let has_scalar = has_nonempty_scalars(req);
     if !has_scalar && base_arg.is_none() && flip.is_none() {
-        return Err(wire_err(
-            "edit workPlane",
-            "scalar distance or base_plane/direction args",
-        ));
+        let msg = "scalar distance or base_plane/direction args";
+        return Err(wire_err("edit workPlane", msg));
     }
     let distance = resolve_offset_distance(doc, distance, req, has_scalar, flip)?;
-    Ok(PartFeatureDefinition::Offset {
-        base: base_arg.unwrap_or_else(|| base.clone()),
-        distance,
-    })
+    let base = base_arg.unwrap_or_else(|| base.clone());
+    Ok(PartFeatureDefinition::Offset { base, distance })
 }
 
 fn has_nonempty_scalars(req: &EditFeatureArgs) -> bool {
@@ -225,20 +221,26 @@ pub(crate) fn edit_three_points(
 ) -> Result<PartFeatureDefinition, DomainError> {
     let args = edit_args_obj(req)?;
     let normal = args.get("normal").filter(|v| !v.is_null());
+    let next = resolve_three_points_base(def, args, normal.is_some())?;
+    normal.map_or(Ok(next.clone()), |raw| flip_three_points(&next, raw))
+}
+
+fn resolve_three_points_base(
+    def: &PartFeatureDefinition,
+    args: &Value,
+    has_normal: bool,
+) -> Result<PartFeatureDefinition, DomainError> {
     let key = ["refs", "points"]
         .into_iter()
         .find(|k| args.get(*k).is_some());
-    let next = match key {
-        Some(k) => parse_three_points(&json_str_list(args, k)?)?,
-        None if normal.is_some() => def.clone(),
-        None => {
-            return Err(wire_err(
-                "edit workPlane",
-                format!("refs/points, got {args}"),
-            ));
-        }
-    };
-    normal.map_or(Ok(next.clone()), |raw| flip_three_points(&next, raw))
+    match key {
+        Some(k) => parse_three_points(&json_str_list(args, k)?),
+        None if has_normal => Ok(def.clone()),
+        None => Err(wire_err(
+            "edit workPlane",
+            format!("refs/points, got {args}"),
+        )),
+    }
 }
 
 fn flip_three_points(

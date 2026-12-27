@@ -74,14 +74,20 @@ fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanel
     let PartFeatureDefinition::SketchRib(rib) = def else {
         return InitialPanelValues::new();
     };
-    let sketch = rib.sketch().0;
-    let curves = rib
-        .profile_curves()
-        .iter()
-        .map(|c| format!("sketch:{sketch}/entity/{}", c.0));
+    let mut values = rib_panel_values(rib, doc);
+    if let Some(d) = rib.depth() {
+        values.insert("depth".to_owned(), length_value(&d, doc));
+    }
+    values
+}
+
+fn rib_panel_values(
+    rib: &crate::feature::sketch_rib::SketchRibDefinition,
+    doc: &PartDocument,
+) -> InitialPanelValues {
     let extent = if rib.to_next() { "ToNext" } else { "Distance" };
-    let mut values = panel_map([
-        ("profile", sel_val(curves.collect())),
+    panel_map([
+        ("profile", sel_val(rib_curve_tags(rib))),
         ("thickness", length_value(&rib.thickness(), doc)),
         ("side", choice_value(rib_side_label(rib.thicken_side()))),
         (
@@ -91,12 +97,15 @@ fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanel
         ("flip", PanelValue::Toggle(rib.flip_direction())),
         ("extent", choice_value(extent)),
         ("extend_profile", PanelValue::Toggle(rib.extend_profile())),
-    ]);
-    values.extend(
-        rib.depth()
-            .map(|d| ("depth".to_owned(), length_value(&d, doc))),
-    );
-    values
+    ])
+}
+
+fn rib_curve_tags(rib: &crate::feature::sketch_rib::SketchRibDefinition) -> Vec<String> {
+    let sketch = rib.sketch().0;
+    rib.profile_curves()
+        .iter()
+        .map(|c| format!("sketch:{sketch}/entity/{}", c.0))
+        .collect()
 }
 
 fn scalars(def: &PartFeatureDefinition, params: &ParameterSheet) -> Vec<FeatureScalar> {
