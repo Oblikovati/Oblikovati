@@ -2,19 +2,22 @@
 //! Black-box Model Browser Cucumber steps: `relationships_reps` (#4307).
 
 use super::ops;
-use crate::steps::{expect, shell::verify};
+use crate::steps::{expect, shell::browser_tree::tree, shell::live_controls, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[given("the sketch references the center point")]
 fn sketch_uses_center(world: &mut BddWorld) {
-    ops::ensure_part_with_browser(world);
+    ops::ensure_sketch_row_visible(world);
 }
 
 #[when("I choose Relationships from the sketch row context menu")]
 #[when("the user chooses Relationships from the sketch row context menu")]
 fn from_sketch(world: &mut BddWorld) {
-    ops::click_control(world, "Sketch");
+    ops::ensure_sketch_row_visible(world);
+    tree::choose(world, "Sketch");
+    tree::choose_in_menu(world, "Sketch", "Relationships");
+    let _ = live_controls::await_control(world, "button", "Done");
 }
 
 #[then("the Relationships dialog identifies the sketch as the selected item")]
@@ -109,7 +112,11 @@ fn dialog_closed(world: &mut BddWorld) {
 #[when("I choose Relationships from the XY plane row context menu")]
 #[when("the user chooses Relationships from the XY plane row context menu")]
 fn from_xy(world: &mut BddWorld) {
-    ops::click_control(world, "XY Plane");
+    ops::ensure_part_with_browser(world);
+    tree::set_open(world, ["Origin", "XY Plane"], true);
+    tree::choose(world, "XY Plane");
+    tree::choose_in_menu(world, "XY Plane", "Relationships");
+    let _ = live_controls::await_control(world, "button", "Done");
 }
 
 #[then("the dialog identifies the XY plane as the selected item")]
@@ -145,7 +152,11 @@ fn go_to_plane(world: &mut BddWorld) {
 #[when("I choose Relationships from the YZ plane row context menu")]
 #[when("the user chooses Relationships from the YZ plane row context menu")]
 fn from_yz(world: &mut BddWorld) {
-    ops::click_control(world, "YZ Plane");
+    ops::ensure_part_with_browser(world);
+    tree::set_open(world, ["Origin", "YZ Plane"], true);
+    tree::choose(world, "YZ Plane");
+    tree::choose_in_menu(world, "YZ Plane", "Relationships");
+    let _ = live_controls::await_control(world, "button", "Done");
 }
 
 #[then("the dialog identifies the YZ plane as the selected item")]
@@ -170,7 +181,7 @@ fn representation_children_are_collapsed(world: &mut BddWorld) {
 
 #[when("the user expands the Model State branch")]
 fn expand_model_state_branch(world: &mut BddWorld) {
-    ops::click_control(world, "Model State");
+    tree::set_open(world, ["Model State", "Primary"], true);
 }
 
 #[then("a checked Primary entry appears beneath it")]
@@ -180,7 +191,7 @@ fn checked_primary_model_state(world: &mut BddWorld) {
 
 #[when("the user expands the View branch")]
 fn expand_view_branch(world: &mut BddWorld) {
-    ops::click_control(world, "View");
+    tree::set_open(world, ["View", "Primary"], true);
 }
 
 #[then("Primary, Isometric, Front, Top and Right entries appear beneath it")]
@@ -190,7 +201,8 @@ fn all_builtin_view_rows(world: &mut BddWorld) {
 
 #[when("the user right-clicks the Primary view entry")]
 fn open_primary_view_menu(world: &mut BddWorld) {
-    ops::right_click_control(world, "View");
+    tree::choose(world, "Primary");
+    tree::open_menu(world, "Primary");
 }
 
 #[then("the entry is selected")]
@@ -210,7 +222,7 @@ fn primary_view_lock_unavailable(world: &mut BddWorld) {
 
 #[when("the user collapses the View branch")]
 fn collapse_view_branch(world: &mut BddWorld) {
-    ops::click_control(world, "View");
+    tree::set_open(world, ["View", "Primary"], false);
 }
 
 #[then("its entries are hidden")]

@@ -77,6 +77,17 @@ fn favorites_gone(world: &mut BddWorld) {
 #[given("the Favorites pane is open with Tree View selected")]
 fn favorites_tree(world: &mut BddWorld) {
     ops::ensure_part_with_browser(world);
+    if live_controls::control(world, "tab", "Favorites").is_err() {
+        open_add_menu(world);
+        choose_favorites(world);
+    } else {
+        live_controls::click(world, "tab", "Favorites");
+    }
+    favorites_active(world);
+    if live_controls::control(world, "button", "Thumbnail View").is_ok() {
+        live_controls::click(world, "button", "Thumbnail View");
+        live_controls::click_menu_row(world, "Tree View");
+    }
 }
 
 #[when("I open the Favorites view-mode menu")]
@@ -84,7 +95,11 @@ fn favorites_tree(world: &mut BddWorld) {
 #[when("I reopen the view-mode menu")]
 #[when("the user reopens the view-mode menu")]
 fn open_view_menu(world: &mut BddWorld) {
-    ops::click_control(world, "View");
+    if live_controls::control(world, "button", "Tree View").is_ok() {
+        live_controls::click(world, "button", "Tree View");
+    } else {
+        live_controls::click(world, "button", "Thumbnail View");
+    }
 }
 
 #[then("Tree View is checked and Thumbnail View is available")]
@@ -96,7 +111,7 @@ fn tree_checked(world: &mut BddWorld) {
 #[when("I choose Thumbnail View")]
 #[when("the user chooses Thumbnail View")]
 fn choose_thumbnails(world: &mut BddWorld) {
-    ops::click_control(world, "View");
+    live_controls::click_menu_row(world, "Thumbnail View");
 }
 
 #[then("the view-mode control displays Thumbnail View")]
@@ -118,7 +133,7 @@ fn thumbnails_checked(world: &mut BddWorld) {
 #[when("I choose Tree View")]
 #[when("the user chooses Tree View")]
 fn choose_tree(world: &mut BddWorld) {
-    ops::click_control(world, "View");
+    live_controls::click_menu_row(world, "Tree View");
 }
 
 #[then("the view-mode control displays Tree View")]
@@ -129,7 +144,7 @@ fn shows_tree(world: &mut BddWorld) {
 #[when("I close the Favorites tab")]
 #[when("the user closes the Favorites tab")]
 fn close_tab(world: &mut BddWorld) {
-    ops::click_control(world, "Close");
+    select_and_close(world);
 }
 
 #[then("the Model browser is displayed again")]

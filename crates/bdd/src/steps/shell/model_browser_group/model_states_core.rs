@@ -2,7 +2,7 @@
 //! Black-box Model Browser Cucumber steps: `model_states_core` (#4307).
 
 use super::ops;
-use crate::steps::{expect, shell::verify};
+use crate::steps::{expect, shell::browser_tree::tree, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -126,6 +126,7 @@ fn prepare_named_source(world: &mut BddWorld) {
 #[given("the Model State branch is expanded")]
 fn expanded_state_branch(world: &mut BddWorld) {
     ops::ensure_part_with_browser(world);
+    tree::set_open(world, ["Model State", "Primary"], true);
 }
 
 #[then("the duplicate action identifies the active state by name")]
@@ -137,7 +138,8 @@ fn duplicate_named(world: &mut BddWorld) {
 #[when("I choose to duplicate the active state")]
 #[when("the user chooses to duplicate the active state")]
 fn duplicate_active(world: &mut BddWorld) {
-    ops::click_control(world, "Duplicate");
+    tree::set_open(world, ["Model State", "Primary"], true);
+    tree::choose_in_menu(world, "Primary", "Duplicate");
 }
 
 #[then("a new model-state row appears with its generated name selected for editing")]

@@ -2,14 +2,14 @@
 //! Black-box Model Browser Cucumber steps: `find_core` (#4307).
 
 use super::ops;
-use crate::steps::{expect, shell::verify};
+use crate::steps::{expect, shell::live_controls, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[when("I choose Find from the model browser menu")]
 #[when("the user chooses Find from the model browser menu")]
 fn choose_find(world: &mut BddWorld) {
-    ops::search_commands(world, "Find");
+    ops::open_find_dialog(world);
 }
 
 #[then("a search criteria dialog opens over the workspace")]
@@ -25,20 +25,23 @@ fn object_rows(world: &mut BddWorld) {
 #[when("I select Features and open the Property list")]
 #[when("the user selects Features and opens the Property list")]
 fn features_property(world: &mut BddWorld) {
-    ops::click_control(world, "Features");
-    ops::click_control(world, "Property");
+    ops::choose_combo(world, "Find", "Features");
+    live_controls::click(world, "list item", "Property");
 }
 
 #[then("the list offers Name, Note contents, Note title, Suppress status and Type")]
 fn feature_properties(world: &mut BddWorld) {
-    expect::status(world, &["Suppress", "Name"]);
+    expect::text_shown(
+        world,
+        &["Name", "Note contents", "Note title", "Suppress status", "Type"],
+    );
 }
 
 #[when("I select Name and open the Condition list")]
 #[when("the user selects Name and opens the Condition list")]
 fn name_condition(world: &mut BddWorld) {
-    ops::click_control(world, "Name");
-    ops::click_control(world, "Condition");
+    live_controls::click_menu_row(world, "Name");
+    live_controls::click(world, "list item", "Condition");
 }
 
 #[then("the list offers any value, begins with, ends with, includes, is exactly and is not")]
@@ -50,7 +53,8 @@ fn text_conditions(world: &mut BddWorld) {
 #[when("I dismiss the list and close the dialog")]
 #[when("the user dismisses the list and closes the dialog")]
 fn dismiss_and_close(world: &mut BddWorld) {
-    ops::click_control(world, "Close");
+    ops::tap_key(world, "Escape");
+    live_controls::click(world, "button", "Close");
 }
 
 #[then("the model browser and part remain visible")]
@@ -63,12 +67,13 @@ fn part_stays(world: &mut BddWorld) {
 #[when("I choose Sketches in the object type list")]
 #[when("the user chooses Sketches in the object type list")]
 fn choose_sketches(world: &mut BddWorld) {
-    ops::click_control(world, "Type");
+    ops::open_find_dialog(world);
+    ops::choose_combo(world, "Find", "Sketches");
 }
 
 #[when("the user opens the Property list")]
 fn open_property(world: &mut BddWorld) {
-    ops::click_control(world, "Property");
+    live_controls::click(world, "list item", "Property");
 }
 
 #[then("the list offers Name, Note contents, Note title and Sketch Parameter Name")]
@@ -79,7 +84,7 @@ fn sketch_properties(world: &mut BddWorld) {
 #[when("I choose Sketch Parameter Name")]
 #[when("the user chooses Sketch Parameter Name")]
 fn choose_parameter(world: &mut BddWorld) {
-    ops::click_control(world, "Sketch");
+    live_controls::click_menu_row(world, "Sketch Parameter Name");
 }
 
 #[then("the Condition field displays contains")]
@@ -98,7 +103,7 @@ fn value_empty(world: &mut BddWorld) {
 #[when("I open the Condition list")]
 #[when("the user opens the Condition list")]
 fn open_condition(world: &mut BddWorld) {
-    ops::click_control(world, "Condition");
+    live_controls::click(world, "list item", "Condition");
 }
 
 #[then("it offers contains and does not contain")]
@@ -109,19 +114,21 @@ fn parameter_conditions(world: &mut BddWorld) {
 
 #[given("the Find criteria list is empty")]
 fn nothing_listed(world: &mut BddWorld) {
-    ops::ensure_part_with_browser(world);
+    ops::open_find_dialog(world);
 }
 
 #[when("I select Features as the object type")]
 #[when("the user selects Features as the object type")]
 fn select_features(world: &mut BddWorld) {
-    ops::click_control(world, "Type");
+    ops::open_find_dialog(world);
+    ops::choose_combo(world, "Find", "Features");
 }
 
 #[when("I select Type as the property and Extrusion as the value")]
 #[when("the user selects Type as the property and Extrusion as the value")]
 fn select_type_extrusion(world: &mut BddWorld) {
-    ops::click_control(world, "Extrusion");
+    ops::choose_combo(world, "Property", "Type");
+    ops::choose_combo(world, "Value", "Extrusion");
 }
 
 #[then("the condition displays equals")]
@@ -133,7 +140,7 @@ fn condition_equals(world: &mut BddWorld) {
 #[when("I click Add to list")]
 #[when("the user clicks Add to list")]
 fn click_add(world: &mut BddWorld) {
-    ops::click_control(world, "Add to list");
+    live_controls::click(world, "button", "Add to list");
 }
 
 #[then("the criteria list contains Type equals Extrusion")]
@@ -145,7 +152,7 @@ fn extrusion_listed(world: &mut BddWorld) {
 #[when("I click Find Now")]
 #[when("the user clicks Find Now")]
 fn click_find_now(world: &mut BddWorld) {
-    ops::search_commands(world, "Find");
+    live_controls::click(world, "button", "Find Now");
 }
 
 #[then("the extrusion row is selected in the model browser")]
@@ -163,7 +170,15 @@ fn find_open(world: &mut BddWorld) {
 #[when("I close the Find dialog")]
 #[when("the user closes the Find dialog")]
 fn close_find(world: &mut BddWorld) {
-    ops::search_commands(world, "Find");
+    if live_controls::control(world, "button", "Close").is_ok() {
+        live_controls::click(world, "button", "Close");
+        live_controls::await_absent(world, "button", "Find Now");
+    } else if live_controls::control(world, "button", "Done").is_ok() {
+        live_controls::click(world, "button", "Done");
+        live_controls::await_absent(world, "button", "Done");
+    } else {
+        ops::tap_key(world, "Escape");
+    }
 }
 
 #[then("the extrusion remains selected and the block edges remain highlighted")]
@@ -174,14 +189,15 @@ fn extrusion_stays(world: &mut BddWorld) {
 
 #[given("the Find dialog contains the criterion Type equals Extrusion")]
 fn extrusion_criterion(world: &mut BddWorld) {
-    ops::ensure_part_with_browser(world);
+    ops::add_find_criterion(world, "Features", "Type", "Extrusion");
 }
 
 #[given("Features is the selected object type and And is selected for additional criteria")]
 #[given("And is selected for additional criteria")]
 fn and_chosen(world: &mut BddWorld) {
-    ops::ensure_part_with_browser(world);
-    ops::assert_ui_contains_any(world, &["And", "Features", "Find"], "and_chosen");
+    ops::open_find_dialog(world);
+    ops::choose_combo(world, "Find", "Features");
+    live_controls::click(world, "radio button", "And");
 }
 
 #[then("And is selected")]
@@ -192,7 +208,9 @@ fn and_chosen_2(world: &mut BddWorld) {
 #[when("I choose Type equals Fillet and click Add to list")]
 #[when("the user chooses Type equals Fillet and clicks Add to list")]
 fn add_fillet(world: &mut BddWorld) {
-    ops::click_control(world, "Type");
+    ops::choose_combo(world, "Property", "Type");
+    ops::choose_combo(world, "Value", "Fillet");
+    live_controls::click(world, "button", "Add to list");
 }
 
 #[then("a prompt says criteria using the same property must be grouped")]
@@ -220,7 +238,8 @@ fn fillet_below(world: &mut BddWorld) {
 #[when("I close and reopen the Find dialog")]
 #[when("the user closes and reopens the Find dialog")]
 fn reopen_find(world: &mut BddWorld) {
-    ops::search_commands(world, "Find");
+    live_controls::click(world, "button", "Close");
+    ops::open_find_dialog(world);
 }
 
 #[then("both criteria remain in the list")]
@@ -232,7 +251,8 @@ fn both_listed(world: &mut BddWorld) {
 #[when("I close the Find dialog and click empty viewport space")]
 #[when("the user closes the Find dialog and clicks empty viewport space")]
 fn close_and_click(world: &mut BddWorld) {
-    ops::search_commands(world, "Find");
+    live_controls::click(world, "button", "Close");
+    crate::steps::shell::click_free_space(world);
 }
 
 #[then("the highlight disappears and the part remains visible")]
@@ -242,18 +262,20 @@ fn highlight_gone(world: &mut BddWorld) {
 
 #[given("the Find dialog contains Type equals Extrusion OR Type equals Fillet")]
 fn grouped_list(world: &mut BddWorld) {
-    ops::ensure_part_with_browser(world);
+    ops::add_find_criterion(world, "Features", "Type", "Extrusion");
+    add_fillet(world);
+    live_controls::click(world, "button", "Yes");
 }
 
 #[given("the MCAD Software Find dialog lists Type equals Extrusion and OR Type equals Fillet")]
 fn part_with_grouped_list(world: &mut BddWorld) {
-    ops::ensure_part_with_browser(world);
+    grouped_list(world);
 }
 
 #[when("I select Suppress status as the property")]
 #[when("the user selects Suppress status as the property")]
 fn select_suppress(world: &mut BddWorld) {
-    ops::click_control(world, "Suppress");
+    ops::choose_combo(world, "Property", "Suppress status");
 }
 
 #[then("the condition is equals and the value is Suppressed")]
@@ -264,7 +286,7 @@ fn suppress_controls(world: &mut BddWorld) {
 
 #[then("the criteria list includes Suppress status equals Suppressed")]
 fn suppressed_listed(world: &mut BddWorld) {
-    expect::status(world, &["Suppress"]);
+    expect::text_shown(world, &["Suppress status", "Suppressed"]);
 }
 
 #[then("an information message says that no objects matched the criteria")]

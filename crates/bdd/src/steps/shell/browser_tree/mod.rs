@@ -14,7 +14,7 @@ mod preferences;
 mod regions;
 mod rows;
 mod search;
-mod tree;
+pub(crate) mod tree;
 mod view_colors;
 
 pub(in crate::steps) use drawing_tree::{expect_sheet, has_blank_drawing};
