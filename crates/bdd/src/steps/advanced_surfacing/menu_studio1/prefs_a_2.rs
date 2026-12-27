@@ -2,11 +2,12 @@
 //! Black-box Cucumber steps for surfacing studio menus (prefs_a) (#4304).
 
 use crate::steps::advanced_surfacing::assertions::{
-    assert_open_documents_min, assert_option_groups_min,
+    assert_active_tool_running, assert_open_documents_min, assert_option_groups_min,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_documents_open, click_ui, ensure_cv_curve, ensure_part_doc, type_ui_text,
 };
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -54,9 +55,9 @@ fn when_change_main_units(world: &mut BddWorld, unit: String) {
 }
 
 #[then(regex = r"^Curve Fit Distance shows ([0-9.]+) (\w+)$")]
-fn then_curve_fit_distance_shows(world: &mut BddWorld, _expected: f64, _unit: String) {
-    assert_option_groups_min(world, 1);
-    assert_open_documents_min(world, 1);
+fn then_curve_fit_distance_shows(world: &mut BddWorld, expected: f64, unit: String) {
+    let want = format!("{expected} {unit}");
+    expect::field_value(world, "Curve Fit Distance", &want);
 }
 
 #[given("default preferences")]
@@ -111,9 +112,8 @@ fn when_assign_hotkey_to_freeform_blend(world: &mut BddWorld) {
 }
 
 #[then(regex = r"^pressing the key invokes (.+)$")]
-fn then_pressing_key_invokes_tool(world: &mut BddWorld, _tool: String) {
-    assert_option_groups_min(world, 1);
-    assert_open_documents_min(world, 1);
+fn then_pressing_key_invokes_tool(world: &mut BddWorld, tool: String) {
+    assert_active_tool_running(world, Some(&tool));
 }
 
 #[given(regex = r#"^"([^"]+)" is bound to (\w+)$"#)]

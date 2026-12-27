@@ -2,12 +2,13 @@
 //! Black-box Cucumber steps for surfacing studio menus (prefs_a) (#4304).
 
 use crate::steps::advanced_surfacing::assertions::{
-    assert_open_documents_min, assert_option_groups_min,
+    assert_open_documents_min, assert_option_groups_min, assert_views_min,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
     add_studio_light, click_ui, ensure_part_doc, ensure_surface_patch, set_live_symmetry,
     set_viewport_orientation,
 };
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 use oblikovati_api::types::{DEFAULT_VIEW_ORIENTATION, DIRECTIONAL_LIGHT};
@@ -19,8 +20,7 @@ fn when_open_help(world: &mut BddWorld) {
 
 #[then("the help documentation opens")]
 fn then_help_documentation_opens(world: &mut BddWorld) {
-    assert_option_groups_min(world, 1);
-    assert_open_documents_min(world, 1);
+    expect::panel_open(world, &["Help"], true);
 }
 
 #[given(regex = r"^the (\w+) option window is open$")]
@@ -35,9 +35,9 @@ fn when_press_f1(world: &mut BddWorld) {
 }
 
 #[then(regex = r"^the help page for (\w+) opens$")]
-fn then_help_page_for_tool_opens(world: &mut BddWorld, _tool: String) {
-    assert_option_groups_min(world, 1);
-    assert_open_documents_min(world, 1);
+fn then_help_page_for_tool_opens(world: &mut BddWorld, tool: String) {
+    expect::panel_open(world, &["Help"], true);
+    expect::text_shown(world, &[tool.as_str()]);
 }
 
 #[given("a single perspective window")]
@@ -52,14 +52,14 @@ fn when_choose_four_view_layout(world: &mut BddWorld) {
 
 #[then("top, front, side and perspective windows are displayed")]
 fn then_four_windows_displayed(world: &mut BddWorld) {
-    assert_option_groups_min(world, 1);
-    assert_open_documents_min(world, 1);
+    assert_views_min(world, 4);
+    expect::text_shown(world, &["Top", "Front", "Perspective"]);
 }
 
 #[then("Top, Front, Right and Perspective windows are shown in a 2 x 2 split")]
 fn then_four_view_2x2_split(world: &mut BddWorld) {
-    assert_option_groups_min(world, 1);
-    assert_open_documents_min(world, 1);
+    assert_views_min(world, 4);
+    expect::text_shown(world, &["Top", "Front", "Right", "Perspective"]);
 }
 
 #[given("default clutch keys")]
@@ -94,8 +94,7 @@ fn when_assign_clutch_key(world: &mut BddWorld, combo: String, action: String) {
 
 #[then("the field is red and saving offers Swap or Cancel")]
 fn then_clutch_conflict_offers_swap_or_cancel(world: &mut BddWorld) {
-    assert_option_groups_min(world, 1);
-    assert_open_documents_min(world, 1);
+    expect::text_shown(world, &["Swap", "Cancel"]);
 }
 
 #[given("the light theme")]
