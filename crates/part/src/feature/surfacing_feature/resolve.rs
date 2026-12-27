@@ -55,9 +55,12 @@ impl SurfacingFeatureDefinition {
                 keys.insert(FeatureReadKey::Sketch(sid.0));
             }
         }
-        for &pid in &refs.parameter_ids {
-            keys.insert(FeatureReadKey::Parameter(pid));
-        }
+        keys.extend(
+            refs.parameter_ids
+                .iter()
+                .copied()
+                .map(FeatureReadKey::Parameter),
+        );
         FeatureReadFootprint::new(keys, false)
     }
 
@@ -125,25 +128,17 @@ impl SurfacingFeatureDefinition {
 
     fn in_place_target_ref(&self) -> Option<&SurfacingGeometryRef> {
         let refs = self.input_refs();
-        let is_target_ref = |r: &&SurfacingGeometryRef| {
+        let is_target = |r: &&SurfacingGeometryRef| {
             matches!(
                 r,
                 SurfacingGeometryRef::SurfaceBody { .. } | SurfacingGeometryRef::ModelEdge { .. }
             )
         };
+        let body_faces = refs.body_refs.iter().chain(&refs.face_refs);
         if matches!(self.operation(), SurfacingOperation::AlignSurface { .. }) {
-            return refs
-                .body_refs
-                .iter()
-                .chain(&refs.face_refs)
-                .filter(is_target_ref)
-                .nth(1);
+            return body_faces.filter(is_target).nth(1);
         }
-        refs.body_refs
-            .iter()
-            .chain(&refs.face_refs)
-            .chain(&refs.sketch_curve_refs)
-            .find(is_target_ref)
+        body_faces.chain(&refs.sketch_curve_refs).find(is_target)
     }
 
     /// A curve with its own points is made from them again also when it has no snaps.
@@ -173,11 +168,12 @@ impl SurfacingFeatureDefinition {
         let mut op = self.recipe.operation.clone();
         let refs = &self.recipe.input_refs;
         if has_geometry_refs(refs) || self.has_curve_points() {
+            let curve_edit_recipe = self.recipe.curve_edit_recipe.as_ref();
             let ctx = ResolveCtx {
                 refs,
                 snapshot: &part,
                 self_id,
-                curve_edit_recipe: self.recipe.curve_edit_recipe.as_ref(),
+                curve_edit_recipe,
             };
             refresh_geometry_inputs(&mut op, &ctx)?;
         }

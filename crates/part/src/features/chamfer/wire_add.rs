@@ -37,19 +37,40 @@ pub(crate) fn wire_add(
     require_choice(v, "concaveStrategy", "outward", "chamfer")?;
     let distance = positive_length(doc, v, "distance", "chamfer")?;
     let part = eval.evaluate(doc)?;
+    let picked = chamfer_edges(&part, &args, v)?;
+    let options = chamfer_options(doc, &part, v, &args, &picked)?;
+    let def = ChamferDefinition::with_options(picked.body, picked.keys, distance, options)
+        .map_err(|cause| wire_err("chamfer", cause))?;
+    Ok((
+        json_name(v, "Chamfer"),
+        PartFeatureDefinition::Chamfer(Box::new(def)),
+    ))
+}
+
+fn chamfer_edges(
+    part: &EvaluatedPart,
+    args: &Chamfer,
+    v: &Value,
+) -> Result<BodySelection, DomainError> {
     let source = EdgeSource {
         refs: args.edge_refs.as_deref(),
         geometry: args.edges_geom.as_deref(),
         args: v,
     };
-    let picked = edge_selection(&part, &source, "chamfer")?;
-    let mut options = mode_options(doc, &part, v, &args)?;
+    edge_selection(part, &source, "chamfer")
+}
+
+fn chamfer_options(
+    doc: &PartDocument,
+    part: &EvaluatedPart,
+    v: &Value,
+    args: &Chamfer,
+    picked: &BodySelection,
+) -> Result<ChamferOptions, DomainError> {
+    let mut options = mode_options(doc, part, v, args)?;
     options.automatic_edge_chain = tangent_propagation(v, "chamfer")?;
-    options.partial = partial_span(doc, &part, v, &picked)?;
-    let def = ChamferDefinition::with_options(picked.body, picked.keys, distance, options);
-    let def = def.map_err(|cause| wire_err("chamfer", cause))?;
-    let name = json_name(v, "Chamfer");
-    Ok((name, PartFeatureDefinition::Chamfer(Box::new(def))))
+    options.partial = partial_span(doc, part, v, picked)?;
+    Ok(options)
 }
 
 fn mode_options(
@@ -61,23 +82,40 @@ fn mode_options(
     let mode = chamfer_mode(&args.chamfer_type)?;
     let mut options = ChamferOptions {
         mode,
-        ..ChamferOptions::default()
+        ..Default::default()
     };
-    let unused: &[&str] = match mode {
-        ChamferMode::EqualDistance => &["distance2", "angle", "referenceFace", "referenceFaceGeom"],
-        ChamferMode::TwoDistances => &["angle"],
-        ChamferMode::DistanceAndAngle => &["distance2"],
-    };
-    require_unused(v, unused, &format!("chamfer {:?}:", args.chamfer_type))?;
+    let ctx = format!("chamfer {:?}:", args.chamfer_type);
+    require_unused(v, unused_mode_keys(mode), &ctx)?;
+    if mode == ChamferMode::EqualDistance {
+        return Ok(options);
+    }
+    fill_asymmetric_mode(doc, v, mode, &mut options)?;
+    options.reference_face = reference_face(part, v, args)?;
+    Ok(options)
+}
+
+fn fill_asymmetric_mode(
+    doc: &PartDocument,
+    v: &Value,
+    mode: ChamferMode,
+    options: &mut ChamferOptions,
+) -> Result<(), DomainError> {
     match mode {
-        ChamferMode::EqualDistance => return Ok(options),
         ChamferMode::TwoDistances => {
             options.distance2 = Some(positive_length(doc, v, "distance2", "chamfer")?);
         }
         ChamferMode::DistanceAndAngle => options.angle_deg = chamfer_angle(doc, v)?,
+        ChamferMode::EqualDistance => {}
     }
-    options.reference_face = reference_face(part, v, args)?;
-    Ok(options)
+    Ok(())
+}
+
+fn unused_mode_keys(mode: ChamferMode) -> &'static [&'static str] {
+    match mode {
+        ChamferMode::EqualDistance => &["distance2", "angle", "referenceFace", "referenceFaceGeom"],
+        ChamferMode::TwoDistances => &["angle"],
+        ChamferMode::DistanceAndAngle => &["distance2"],
+    }
 }
 
 /// The spellings with a hyphen are older than the contract (#4237).
@@ -131,23 +169,31 @@ fn partial_span(
         require_unused(v, &["partialStart"], "chamfer without partialLength:")?;
         return Ok(None);
     }
-    let length = positive_length(doc, v, "partialLength", "chamfer")?;
-    let length = length.resolve(doc.parameters());
-    let length = length.map_err(|cause| wire_err("chamfer partialLength", cause))?;
+    let length = positive_length(doc, v, "partialLength", "chamfer")?
+        .resolve(doc.parameters())
+        .map_err(|cause| wire_err("chamfer partialLength", cause))?;
     let edge = sole_edge_length(part, picked)?;
+    build_partial_spec(edge, start, length).map(Some)
+}
+
+fn build_partial_spec(
+    edge: f64,
+    start: f64,
+    length: f64,
+) -> Result<ChamferPartialSpec, DomainError> {
     let rest = without_rounding(edge - start - length);
     let start = without_rounding(start);
     if start < 0.0 || rest < 0.0 {
         let subject = format!("chamfer partialStart {start} cm and partialLength {length} cm");
         return Err(wire_err(subject, format!("a span of the {edge} cm edge")));
     }
-    Ok(Some(ChamferPartialSpec {
+    Ok(ChamferPartialSpec {
         edge_length_cm: edge,
         to_start_cm: start,
         chamfer_length_cm: length,
         to_end_cm: rest,
         driven: ChamferDrivenDimension::ToEnd,
-    }))
+    })
 }
 
 /// A span that ends at the end of the edge has a rest of zero, not of a rounding error.

@@ -41,14 +41,24 @@ pub(crate) fn wire_add(
     eval: &mut PartEvaluationService,
     v: &Value,
 ) -> AddedFeature {
+    let recipe = build_bend_recipe(doc, eval, v)?;
+    let bend = BendPartDefinition::from_recipe(recipe).map_err(|c| wire_err(SUBJECT, c))?;
+    Ok((
+        json_name(v, "BendPart"),
+        PartFeatureDefinition::BendPart(Box::new(bend)),
+    ))
+}
+
+fn build_bend_recipe(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    v: &Value,
+) -> Result<BendPartRecipe, DomainError> {
     let sketch = sketch_at_index(doc, index_arg(v, "sketchIndex")?)?;
     let method = named_arg(v, "bendType", METHODS, SUBJECT)?;
     let [radius_cm, angle_rad, arc_length_cm] = sizes(doc, v, method)?;
-    let direction = match flag_arg(v, "flip", SUBJECT)? {
-        true => BendDirection::Down,
-        false => BendDirection::Up,
-    };
-    let recipe = BendPartRecipe {
+    let direction = bend_direction(v)?;
+    Ok(BendPartRecipe {
         version: 1,
         body: sole_solid_key(doc, eval, SUBJECT)?,
         sketch,
@@ -60,10 +70,15 @@ pub(crate) fn wire_add(
         side: BendSide::default(),
         direction,
         bend_minimum: true,
-    };
-    let bend = BendPartDefinition::from_recipe(recipe).map_err(|cause| wire_err(SUBJECT, cause))?;
-    let definition = PartFeatureDefinition::BendPart(Box::new(bend));
-    Ok((json_name(v, "BendPart"), definition))
+    })
+}
+
+fn bend_direction(v: &Value) -> Result<BendDirection, DomainError> {
+    Ok(if flag_arg(v, "flip", SUBJECT)? {
+        BendDirection::Down
+    } else {
+        BendDirection::Up
+    })
 }
 
 fn bend_line(
@@ -90,26 +105,27 @@ fn bend_line(
 /// The radius, the angle, and the arc length. The size that the method calculates is zero, and a
 /// value for it is refused, because it would have no effect.
 fn sizes(doc: &PartDocument, v: &Value, method: BendMethod) -> Result<[f64; 3], DomainError> {
-    let length = |key| {
-        let length = positive_length(doc, v, key, SUBJECT)?;
-        let length = length.resolve(doc.parameters());
-        length.map_err(|cause| wire_err(format!("{SUBJECT} {key}"), cause))
-    };
-    let unused = |key| require_unused(v, &[key], SUBJECT);
+    let len = |k| bend_length(doc, v, k);
     match method {
         BendMethod::RadiusAndAngle => {
-            unused("arcLength")?;
-            Ok([length("radius")?, angle(doc, v)?, 0.0])
+            require_unused(v, &["arcLength"], SUBJECT)?;
+            Ok([len("radius")?, angle(doc, v)?, 0.0])
         }
         BendMethod::RadiusAndArcLength => {
-            unused("angle")?;
-            Ok([length("radius")?, 0.0, length("arcLength")?])
+            require_unused(v, &["angle"], SUBJECT)?;
+            Ok([len("radius")?, 0.0, len("arcLength")?])
         }
         BendMethod::ArcLengthAndAngle => {
-            unused("radius")?;
-            Ok([0.0, angle(doc, v)?, length("arcLength")?])
+            require_unused(v, &["radius"], SUBJECT)?;
+            Ok([0.0, angle(doc, v)?, len("arcLength")?])
         }
     }
+}
+
+fn bend_length(doc: &PartDocument, v: &Value, key: &str) -> Result<f64, DomainError> {
+    positive_length(doc, v, key, SUBJECT)?
+        .resolve(doc.parameters())
+        .map_err(|c| wire_err(format!("{SUBJECT} {key}"), c))
 }
 
 fn angle(doc: &PartDocument, v: &Value) -> Result<f64, DomainError> {

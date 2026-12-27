@@ -117,16 +117,14 @@ fn sample_surface_edges(
 ) -> Result<Vec<ContinuitySample>, DomainError> {
     let edge_a = resolve_edge_key(solid_a, evaluated, &args.a.edge_key)?;
     let (face_a, face_b) = resolve_face_pair(solid_a, solid_b, evaluated, args, &edge_a)?;
-    let edge_b = (!args.b.edge_key.trim().is_empty()).then(|| args.b.edge_key.trim().to_owned());
-    let align_shell = solid_a.is_surface() || solid_b.is_surface();
     let ctx = SeamEvalCtx {
         solid_a,
         solid_b,
         evaluated,
         face_a,
         face_b,
-        edge_b,
-        align_shell,
+        edge_b: (!args.b.edge_key.trim().is_empty()).then(|| args.b.edge_key.trim().to_owned()),
+        align_shell: solid_a.is_surface() || solid_b.is_surface(),
         norm,
     };
     collect_seam_samples(&ctx, &edge_a, count)
@@ -287,14 +285,7 @@ fn face_seam_normal_and_curv(
     point: [f64; 3],
     edge_tan: [f64; 3],
 ) -> Result<([f64; 3], f64), DomainError> {
-    let (scope, guid) = (ev.scope(), ev.document_guid());
-    let proj = solid
-        .body_face_evaluate(scope, guid, face_key, FACE_EVAL_CLOSEST_POINT, &point)
-        .map_err(|e| wire_err(METHOD_ANALYSIS_CONTINUITY, e))?;
-    let uv = first_uv(proj.u_vs.as_deref());
-    let diff = solid
-        .body_face_evaluate_differential(scope, guid, face_key, FACE_EVAL_CURVATURE, &uv)
-        .map_err(|e| wire_err(METHOD_ANALYSIS_CONTINUITY, e))?;
+    let (uv, diff) = eval_face_diff_at_point(solid, ev, face_key, point)?;
     let normal = first_xyz(diff.normals.as_deref())
         .or_else(|_| fallback_face_normal(solid, ev, face_key, &uv))?;
     let curvature = normal_curvature_across_seam(&diff, normal, edge_tan).ok_or_else(|| {
@@ -304,6 +295,29 @@ fn face_seam_normal_and_curv(
         )
     })?;
     Ok((normal, curvature))
+}
+
+fn eval_face_diff_at_point(
+    solid: &NamedSolid,
+    ev: &EvaluatedPart,
+    face_key: &str,
+    point: [f64; 3],
+) -> Result<
+    (
+        [f64; 2],
+        crate::kernel::body_queries::FaceDifferentialOutput,
+    ),
+    DomainError,
+> {
+    let (scope, guid) = (ev.scope(), ev.document_guid());
+    let proj = solid
+        .body_face_evaluate(scope, guid, face_key, FACE_EVAL_CLOSEST_POINT, &point)
+        .map_err(|e| wire_err(METHOD_ANALYSIS_CONTINUITY, e))?;
+    let uv = first_uv(proj.u_vs.as_deref());
+    let diff = solid
+        .body_face_evaluate_differential(scope, guid, face_key, FACE_EVAL_CURVATURE, &uv)
+        .map_err(|e| wire_err(METHOD_ANALYSIS_CONTINUITY, e))?;
+    Ok((uv, diff))
 }
 
 /// Curvature normal to the seam, or `None` when the kernel gave no sample. A missing sample is
@@ -349,8 +363,7 @@ fn summarize_continuity(
     let pass_g1 = pass_g0 && max_g1 <= tan_tol;
     let pass_g2 = pass_g1 && max_g2 <= curv_tol;
     build_continuity_dto(
-        mode,
-        norm_name,
+        (mode, norm_name),
         (max_g0, max_g1, max_g2),
         (pass_g0, pass_g1, pass_g2),
         samples,
@@ -368,14 +381,11 @@ fn max_continuity_deviations(samples: &[ContinuitySample]) -> (f64, f64, f64) {
 }
 
 fn build_continuity_dto(
-    mode: &'static str,
-    norm_name: &'static str,
+    (mode, norm_name): (&'static str, &'static str),
     (max_g0_gap, max_g1_angle_deg, max_g2_curv_diff): (f64, f64, f64),
     (pass_g0, pass_g1, pass_g2): (bool, bool, bool),
     samples: Vec<ContinuitySample>,
 ) -> AnalysisContinuityResult {
-    let achieved = achieved_label(pass_g0, pass_g1, pass_g2).to_owned();
-    let samples = (!samples.is_empty()).then_some(samples);
     AnalysisContinuityResult {
         mode: mode.to_owned(),
         curvature_normalization: norm_name.to_owned(),
@@ -385,8 +395,8 @@ fn build_continuity_dto(
         pass_g0,
         pass_g1,
         pass_g2,
-        achieved,
-        samples,
+        achieved: achieved_label(pass_g0, pass_g1, pass_g2).to_owned(),
+        samples: (!samples.is_empty()).then_some(samples),
         ..Default::default()
     }
 }

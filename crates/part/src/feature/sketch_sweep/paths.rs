@@ -55,8 +55,7 @@ pub fn resolve_sweep_path_by_index(
     path_index: i64,
 ) -> Result<(DocumentSketchId, Vec<SketchDirectedCurve>), SketchSweepError> {
     let sketches = &snapshot.sketches;
-    let id = sketches.at_path_index(path_sketch_index);
-    let id = id.map_err(|cause| {
+    let id = sketches.at_path_index(path_sketch_index).map_err(|cause| {
         SketchSweepError::Definition(format!("pathSketchIndex {path_sketch_index}: {cause}"))
     })?;
     if let Ok(sketch) = sketches.get(id) {
@@ -67,11 +66,13 @@ pub fn resolve_sweep_path_by_index(
             "planar",
         );
     }
-    let spatial = sketches.spatial_sketches().iter();
-    let paths = spatial
-        .filter(|sketch| sketch.id() == id)
-        .flat_map(spatial_sweep_paths);
-    select_chain(id, paths.collect(), path_index, "3D")
+    let paths = sketches
+        .spatial_sketches()
+        .iter()
+        .filter(|s| s.id() == id)
+        .flat_map(spatial_sweep_paths)
+        .collect();
+    select_chain(id, paths, path_index, "3D")
 }
 
 fn select_chain(
@@ -282,18 +283,14 @@ fn trace_chain(
     start_idx: usize,
 ) -> Vec<SketchDirectedCurve> {
     let first = &curves[start_idx];
-    let reverse_first = endpoint_degree(curves, used, first.start) > 1
+    let rev = endpoint_degree(curves, used, first.start) > 1
         && endpoint_degree(curves, used, first.end) == 1;
     used[start_idx] = true;
-    let mut chain = vec![directed(first.id, reverse_first)];
-    let mut tip = if reverse_first {
-        first.start
-    } else {
-        first.end
-    };
-    while let Some((next_idx, rev, next_tip)) = next_connected(curves, used, tip) {
+    let mut chain = vec![directed(first.id, rev)];
+    let mut tip = if rev { first.start } else { first.end };
+    while let Some((next_idx, next_rev, next_tip)) = next_connected(curves, used, tip) {
         used[next_idx] = true;
-        chain.push(directed(curves[next_idx].id, rev));
+        chain.push(directed(curves[next_idx].id, next_rev));
         tip = next_tip;
     }
     chain

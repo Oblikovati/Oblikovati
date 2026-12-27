@@ -119,15 +119,12 @@ pub(super) fn refresh_subd_surface(
         (*vertices, *faces) = grid_cage(&patch, *grid)?;
         return Ok(());
     }
-    if let Some((v, f)) = find_upstream_subd_cage(ctx.snapshot, r, ctx.self_id)? {
-        *vertices = v;
-        *faces = f;
+    if let Some(cage) = find_upstream_subd_cage(ctx.snapshot, r, ctx.self_id)? {
+        (*vertices, *faces) = cage;
         return Ok(());
     }
     let (patch, _) = resolve_surface_body_ref_before(ctx.snapshot, r, ctx.self_id)?;
-    let (v, f) = patch_to_quad_cage(&patch)?;
-    *vertices = v;
-    *faces = f;
+    (*vertices, *faces) = patch_to_quad_cage(&patch)?;
     Ok(())
 }
 
@@ -208,7 +205,7 @@ fn locate_upstream_feature<'a>(
     };
     let features = snapshot.work_geometry.features();
     let end = before
-        .and_then(|stop| features.iter().position(|f| f.id() == stop))
+        .and_then(|s| features.iter().position(|f| f.id() == s))
         .unwrap_or(features.len());
     match feature_id {
         Some(fid) => features[..end].iter().find(|f| f.id() == *fid),

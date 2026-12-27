@@ -45,29 +45,45 @@ pub fn insert_curve_knot(
     if multiplicity == 0 {
         return Ok(curve.clone());
     }
-    let (t_min, t_max) = curve.domain();
-    if u <= t_min + KNOT_EPS || u >= t_max - KNOT_EPS {
-        return Err(format!(
-            "knot parameter {u} must lie strictly inside domain ({t_min}, {t_max})"
-        ));
-    }
-    let u_snapped = snap_to_existing_knot(&curve.knots, u);
+    let u_s = validate_knot_multiplicity(curve, u, multiplicity)?;
+    let pw = to_homogeneous(curve);
+    let (k, pw) = boehm_insert_repeated(curve.degree, curve.knots.clone(), pw, u_s, multiplicity);
+    from_homogeneous(curve.degree, k, &pw, curve.weights.is_some())
+}
+
+fn validate_knot_multiplicity(curve: &NurbsCurve3D, u: f64, mult: usize) -> Result<f64, String> {
+    let u_snapped = validate_interior_knot(curve, u, "knot")?;
     let existing = count_knot_multiplicity(&curve.knots, u_snapped);
-    if existing + multiplicity > curve.degree {
+    if existing + mult > curve.degree {
         return Err(format!(
-            "inserting knot {u_snapped} {multiplicity} time(s) exceeds degree {} (existing multiplicity {existing})",
+            "inserting knot {u_snapped} {mult} time(s) exceeds degree {} (existing multiplicity {existing})",
             curve.degree
         ));
     }
-    let is_rational = curve.weights.is_some();
-    let mut knots = curve.knots.clone();
-    let mut pw = to_homogeneous(curve);
-    for _ in 0..multiplicity {
-        let (nk, np) = boehm_insert_once(curve.degree, &knots, &pw, u_snapped);
-        knots = nk;
-        pw = np;
+    Ok(u_snapped)
+}
+
+fn validate_interior_knot(curve: &NurbsCurve3D, u: f64, label: &str) -> Result<f64, String> {
+    let (t_min, t_max) = curve.domain();
+    if u <= t_min + KNOT_EPS || u >= t_max - KNOT_EPS {
+        return Err(format!(
+            "{label} parameter {u} must lie strictly inside domain ({t_min}, {t_max})"
+        ));
     }
-    from_homogeneous(curve.degree, knots, &pw, is_rational)
+    Ok(snap_to_existing_knot(&curve.knots, u))
+}
+
+fn boehm_insert_repeated(
+    p: usize,
+    mut knots: Vec<f64>,
+    mut pw: Vec<[f64; 4]>,
+    u: f64,
+    count: usize,
+) -> (Vec<f64>, Vec<[f64; 4]>) {
+    for _ in 0..count {
+        (knots, pw) = boehm_insert_once(p, &knots, &pw, u);
+    }
+    (knots, pw)
 }
 
 /// Split `curve` cleanly into two exact sub-curves `(left, right)` at parameter `u`.
@@ -80,46 +96,42 @@ pub fn detach_curve_at(
     if !u.is_finite() {
         return Err(format!("detach parameter {u} must be finite"));
     }
-    let (t_min, t_max) = curve.domain();
-    if u <= t_min + KNOT_EPS || u >= t_max - KNOT_EPS {
-        return Err(format!(
-            "detach parameter {u} must lie strictly inside domain ({t_min}, {t_max})"
-        ));
-    }
-    let u_snapped = snap_to_existing_knot(&curve.knots, u);
-    let p = curve.degree;
-    let existing = count_knot_multiplicity(&curve.knots, u_snapped);
-    let refined = if existing < p {
-        insert_curve_knot(curve, u_snapped, p - existing)?
-    } else {
-        curve.clone()
-    };
-
-    // Locate the last knot index equal to `u_snapped`; knots[(k - p + 1)..=k] are `p` copies of `u`.
+    let u_s = validate_interior_knot(curve, u, "detach")?;
+    let refined = refine_for_detach(curve, u_s)?;
     let k = refined
         .knots
         .iter()
-        .rposition(|&kv| (kv - u_snapped).abs() <= KNOT_EPS)
-        .ok_or_else(|| format!("internal error: inserted knot {u_snapped} not found"))?;
-    let split_pole = k - p;
+        .rposition(|&kv| (kv - u_s).abs() <= KNOT_EPS)
+        .ok_or_else(|| format!("internal error: inserted knot {u_s} not found"))?;
+    split_refined_curve(&refined, k, u_s)
+}
 
-    let mut left_knots = Vec::with_capacity(k + 2);
-    left_knots.extend_from_slice(&refined.knots[..=k]);
-    left_knots.push(u_snapped);
-    let left_cvs = refined.control_points[..=split_pole].to_vec();
-    let left_weights = refined
-        .weights
-        .as_ref()
-        .map(|ws| ws[..=split_pole].to_vec());
+fn refine_for_detach(curve: &NurbsCurve3D, u_s: f64) -> Result<NurbsCurve3D, String> {
+    let need = curve
+        .degree
+        .saturating_sub(count_knot_multiplicity(&curve.knots, u_s));
+    if need > 0 {
+        insert_curve_knot(curve, u_s, need)
+    } else {
+        Ok(curve.clone())
+    }
+}
 
-    let mut right_knots = Vec::with_capacity(refined.knots.len() - (k - p));
-    right_knots.push(u_snapped);
-    right_knots.extend_from_slice(&refined.knots[(k - p + 1)..]);
-    let right_cvs = refined.control_points[split_pole..].to_vec();
-    let right_weights = refined.weights.as_ref().map(|ws| ws[split_pole..].to_vec());
-
-    let left = NurbsCurve3D::from_explicit(p, left_cvs, left_weights, left_knots)?;
-    let right = NurbsCurve3D::from_explicit(p, right_cvs, right_weights, right_knots)?;
+fn split_refined_curve(
+    refined: &NurbsCurve3D,
+    k: usize,
+    u: f64,
+) -> Result<(NurbsCurve3D, NurbsCurve3D), String> {
+    let p = refined.degree;
+    let split = k - p;
+    let mut lk = refined.knots[..=k].to_vec();
+    lk.push(u);
+    let mut rk = vec![u];
+    rk.extend_from_slice(&refined.knots[(split + 1)..]);
+    let lw = refined.weights.as_ref().map(|ws| ws[..=split].to_vec());
+    let rw = refined.weights.as_ref().map(|ws| ws[split..].to_vec());
+    let left = NurbsCurve3D::from_explicit(p, refined.control_points[..=split].to_vec(), lw, lk)?;
+    let right = NurbsCurve3D::from_explicit(p, refined.control_points[split..].to_vec(), rw, rk)?;
     Ok((left, right))
 }
 
@@ -130,61 +142,71 @@ pub fn elevate_curve_degree(
     curve: &NurbsCurve3D,
     target_degree: usize,
 ) -> Result<NurbsCurve3D, String> {
-    if !(MIN_DEGREE..=MAX_DEGREE).contains(&target_degree) {
-        return Err(format!(
-            "target degree {target_degree} outside supported range {MIN_DEGREE}..={MAX_DEGREE}"
-        ));
-    }
-    if target_degree < curve.degree {
-        return Err(format!(
-            "target degree {target_degree} must be >= current degree {}",
-            curve.degree
-        ));
-    }
-    let delta = target_degree - curve.degree;
-    if delta == 0 {
+    validate_elevation_degree(curve.degree, target_degree)?;
+    if target_degree == curve.degree {
         return Ok(curve.clone());
     }
-
-    let is_rational = curve.weights.is_some();
-    let p = curve.degree;
     let (unique, mults) = compress_knots(&curve.knots);
+    let pw = decompose_to_bezier_4d(curve, &unique, &mults);
+    let delta = target_degree - curve.degree;
+    let elev_pw = elevate_bezier_segments(&pw, curve.degree, delta, unique.len() - 1);
+    let knots = build_clamped_segment_knots(&unique, target_degree);
+    from_homogeneous(target_degree, knots, &elev_pw, curve.weights.is_some())
+}
 
-    // Decompose into C0 Bezier segments by inserting every interior knot up to multiplicity `p`.
-    let mut cur_knots = curve.knots.clone();
-    let mut cur_pw = to_homogeneous(curve);
-    for (&uk, &m) in unique.iter().zip(&mults).skip(1).take(unique.len() - 2) {
-        for _ in m..p {
-            let (nk, np) = boehm_insert_once(p, &cur_knots, &cur_pw, uk);
-            cur_knots = nk;
-            cur_pw = np;
-        }
+fn validate_elevation_degree(current: usize, target: usize) -> Result<(), String> {
+    validate_degree(target)?;
+    if target < current {
+        return Err(format!(
+            "target degree {target} must be >= current degree {current}"
+        ));
     }
+    Ok(())
+}
 
-    let num_segs = unique.len() - 1;
-    let mut elev_pw = Vec::with_capacity(num_segs * target_degree + 1);
-    for seg in 0..num_segs {
-        let start = seg * p;
-        let bez = &cur_pw[start..=start + p];
-        let elevated = elevate_bezier_4d(bez, p, delta);
-        if seg == 0 {
-            elev_pw.extend_from_slice(&elevated);
-        } else {
-            elev_pw.extend_from_slice(&elevated[1..]);
-        }
+fn validate_degree(degree: usize) -> Result<(), String> {
+    if !(MIN_DEGREE..=MAX_DEGREE).contains(&degree) {
+        return Err(format!(
+            "target degree {degree} outside supported range {MIN_DEGREE}..={MAX_DEGREE}"
+        ));
     }
+    Ok(())
+}
 
-    let mut elev_knots = Vec::with_capacity(elev_pw.len() + target_degree + 1);
+fn decompose_to_bezier_4d(curve: &NurbsCurve3D, unique: &[f64], mults: &[usize]) -> Vec<[f64; 4]> {
+    let p = curve.degree;
+    let (mut knots, mut pw) = (curve.knots.clone(), to_homogeneous(curve));
+    for (&uk, &m) in unique.iter().zip(mults).skip(1).take(unique.len() - 2) {
+        (knots, pw) = boehm_insert_repeated(p, knots, pw, uk, p.saturating_sub(m));
+    }
+    pw
+}
+
+fn elevate_bezier_segments(
+    cur_pw: &[[f64; 4]],
+    p: usize,
+    delta: usize,
+    segs: usize,
+) -> Vec<[f64; 4]> {
+    let mut out = Vec::with_capacity(segs * (p + delta) + 1);
+    for seg in 0..segs {
+        let elev = elevate_bezier_4d(&cur_pw[seg * p..=seg * p + p], p, delta);
+        out.extend_from_slice(if seg == 0 { &elev } else { &elev[1..] });
+    }
+    out
+}
+
+fn build_clamped_segment_knots(unique: &[f64], target_degree: usize) -> Vec<f64> {
+    let mut knots = Vec::new();
     for (idx, &uk) in unique.iter().enumerate() {
         let mult = if idx == 0 || idx == unique.len() - 1 {
             target_degree + 1
         } else {
             target_degree
         };
-        elev_knots.extend(std::iter::repeat_n(uk, mult));
+        knots.extend(std::iter::repeat_n(uk, mult));
     }
-
-    from_homogeneous(target_degree, elev_knots, &elev_pw, is_rational)
+    knots
 }
 
 /// Rebuild `curve` with `target_degree` and `target_spans` via uniform arc-length resampling
@@ -192,47 +214,44 @@ pub fn elevate_curve_degree(
 /// Example: `let res = rebuild_curve(&curve, 3, 6)?;`.
 pub fn rebuild_curve(
     curve: &NurbsCurve3D,
-    target_degree: usize,
-    target_spans: usize,
+    deg: usize,
+    spans: usize,
 ) -> Result<CurveRebuildResult, String> {
-    if !(MIN_DEGREE..=MAX_DEGREE).contains(&target_degree) {
-        return Err(format!(
-            "target degree {target_degree} outside supported range {MIN_DEGREE}..={MAX_DEGREE}"
-        ));
-    }
-    if !(MIN_SPANS..=MAX_SPANS).contains(&target_spans) {
-        return Err(format!(
-            "span count ({target_spans}) must be between {MIN_SPANS} and {MAX_SPANS}"
-        ));
-    }
-    let num_poles = target_degree + target_spans;
-    let uniform_params: Vec<f64> = (0..num_poles)
-        .map(|i| i as f64 / (num_poles - 1) as f64)
-        .collect();
-    let knots = averaged_knots(&uniform_params, target_degree);
-
-    let sample_pts = sample_curve_at_arc_fractions(curve, &uniform_params);
-    let matrix = collocation_matrix(&uniform_params, target_degree, &knots);
-    let cvs = solve_linear_system_3d(matrix, sample_pts)?;
-    let rebuilt = NurbsCurve3D::from_explicit(target_degree, cvs, None, knots)?;
-
-    let check_count = (target_spans * 16).max(65);
-    let check_fracs: Vec<f64> = (0..check_count)
-        .map(|i| i as f64 / (check_count - 1) as f64)
-        .collect();
-    let ref_params = sample_curve_params_at_arc_fractions(curve, &check_fracs);
-    let mut max_deviation = 0.0_f64;
-    for (&u, &t_init) in check_fracs.iter().zip(&ref_params) {
-        let d = closest_point_distance(curve, rebuilt.eval(u), t_init);
-        if d > max_deviation {
-            max_deviation = d;
-        }
-    }
-
+    validate_degree(deg)?;
+    validate_spans(spans)?;
+    let params = uniform_fractions(deg + spans);
+    let knots = averaged_knots(&params, deg);
+    let pts = sample_curve_at_arc_fractions(curve, &params);
+    let cvs = solve_linear_system_3d(collocation_matrix(&params, deg, &knots), pts)?;
+    let rebuilt = NurbsCurve3D::from_explicit(deg, cvs, None, knots)?;
+    let max_deviation = measure_rebuild_deviation(curve, &rebuilt, spans);
     Ok(CurveRebuildResult {
         curve: rebuilt,
         max_deviation,
     })
+}
+
+fn validate_spans(spans: usize) -> Result<(), String> {
+    if !(MIN_SPANS..=MAX_SPANS).contains(&spans) {
+        return Err(format!(
+            "span count ({spans}) must be between {MIN_SPANS} and {MAX_SPANS}"
+        ));
+    }
+    Ok(())
+}
+
+fn uniform_fractions(count: usize) -> Vec<f64> {
+    (0..count).map(|i| i as f64 / (count - 1) as f64).collect()
+}
+
+fn measure_rebuild_deviation(orig: &NurbsCurve3D, rebuilt: &NurbsCurve3D, spans: usize) -> f64 {
+    let fracs = uniform_fractions((spans * 16).max(65));
+    let ref_params = sample_curve_params_at_arc_fractions(orig, &fracs);
+    fracs
+        .iter()
+        .zip(&ref_params)
+        .map(|(&u, &t)| closest_point_distance(orig, rebuilt.eval(u), t))
+        .fold(0.0_f64, f64::max)
 }
 
 /// Offset a planar `curve` by `distance` (cm) in the plane perpendicular to `plane_normal`.
@@ -243,6 +262,35 @@ pub fn offset_curve_planar(
     plane_normal: [f64; 3],
     distance: f64,
 ) -> Result<NurbsCurve3D, String> {
+    let n_hat = validate_offset_inputs(plane_normal, distance)?;
+    if distance.abs() <= GEOM_EPS {
+        return Ok(curve.clone());
+    }
+    let (is_line, out_deg, count) = offset_sampling_plan(curve);
+    let pts = sample_offset_points(curve, n_hat, distance, count)?;
+    if is_line {
+        NurbsCurve3D::from_cvs(1, pts, None)
+    } else {
+        NurbsCurve3D::interpolate_edit_points(out_deg, &pts)
+    }
+}
+
+fn offset_sampling_plan(curve: &NurbsCurve3D) -> (bool, usize, usize) {
+    let is_line = curve.degree == 1 && curve.control_points.len() == 2;
+    let out_deg = if is_line {
+        1
+    } else {
+        curve.degree.clamp(MIN_DEGREE, 3)
+    };
+    let count = if is_line {
+        2
+    } else {
+        (curve.control_points.len() * 4).clamp(out_deg + 1, 65)
+    };
+    (is_line, out_deg, count)
+}
+
+fn validate_offset_inputs(plane_normal: [f64; 3], distance: f64) -> Result<[f64; 3], String> {
     if !distance.is_finite() {
         return Err(format!("offset distance {distance} must be finite"));
     }
@@ -251,40 +299,29 @@ pub fn offset_curve_planar(
             "plane_normal {plane_normal:?} must have finite coordinates"
         ));
     }
-    let n_hat = vec3::normalize(plane_normal, GEOM_EPS)
-        .ok_or_else(|| format!("plane_normal {plane_normal:?} must be non-zero"))?;
-    if distance.abs() <= GEOM_EPS {
-        return Ok(curve.clone());
-    }
+    vec3::normalize(plane_normal, GEOM_EPS)
+        .ok_or_else(|| format!("plane_normal {plane_normal:?} must be non-zero"))
+}
 
+fn sample_offset_points(
+    curve: &NurbsCurve3D,
+    n_hat: [f64; 3],
+    distance: f64,
+    count: usize,
+) -> Result<Vec<[f64; 3]>, String> {
     let (t0, t1) = curve.domain();
-    let out_deg = if curve.degree == 1 && curve.control_points.len() == 2 {
-        1
-    } else {
-        curve.degree.clamp(MIN_DEGREE, 3)
-    };
-    let sample_count = if out_deg == 1 && curve.control_points.len() == 2 {
-        2
-    } else {
-        (curve.control_points.len() * 4).clamp(out_deg + 1, 65)
-    };
-
-    let mut offset_pts = Vec::with_capacity(sample_count);
-    for i in 0..sample_count {
-        let frac = i as f64 / (sample_count - 1) as f64;
-        let t = t0 + frac * (t1 - t0);
-        let tangent = curve
-            .unit_tangent(t)
-            .ok_or_else(|| format!("degenerate tangent at parameter {t}"))?;
-        let offset_dir = vec3::normalize(vec3::cross(n_hat, tangent), GEOM_EPS)
-            .ok_or_else(|| format!("curve tangent at parameter {t} is parallel to plane_normal"))?;
-        offset_pts.push(vec3::add(curve.eval(t), vec3::scale(offset_dir, distance)));
-    }
-
-    if out_deg == 1 && offset_pts.len() == 2 {
-        return NurbsCurve3D::from_cvs(1, offset_pts, None);
-    }
-    NurbsCurve3D::interpolate_edit_points(out_deg, &offset_pts)
+    (0..count)
+        .map(|i| {
+            let t = t0 + (i as f64 / (count - 1) as f64) * (t1 - t0);
+            let tan = curve
+                .unit_tangent(t)
+                .ok_or_else(|| format!("degenerate tangent at parameter {t}"))?;
+            let dir = vec3::normalize(vec3::cross(n_hat, tan), GEOM_EPS).ok_or_else(|| {
+                format!("curve tangent at parameter {t} is parallel to plane_normal")
+            })?;
+            Ok(vec3::add(curve.eval(t), vec3::scale(dir, distance)))
+        })
+        .collect()
 }
 
 /// Fair `curve` using discrete Laplacian relaxation with optional endpoint-tangent locking.
@@ -296,6 +333,33 @@ pub fn fair_curve_with_tangent_lock(
     iterations: usize,
     lock_end_tangents: bool,
 ) -> Result<NurbsCurve3D, String> {
+    validate_fair_inputs(smoothing_factor, iterations)?;
+    let lock = if lock_end_tangents { 2 } else { 1 };
+    if curve.control_points.len() <= 2 * lock {
+        return Ok(curve.clone());
+    }
+    let cur = relax_curve_cvs(&curve.control_points, lock, smoothing_factor, iterations);
+    NurbsCurve3D::from_explicit(
+        curve.degree,
+        cur,
+        curve.weights.clone(),
+        curve.knots.clone(),
+    )
+}
+
+fn relax_curve_cvs(cvs: &[[f64; 3]], lock: usize, factor: f64, iters: usize) -> Vec<[f64; 3]> {
+    let mut cur = cvs.to_vec();
+    for _ in 0..iters {
+        let prev = cur.clone();
+        for i in lock..(cur.len() - lock) {
+            let avg = vec3::scale(vec3::add(prev[i - 1], prev[i + 1]), 0.5);
+            cur[i] = vec3::lerp(prev[i], avg, factor);
+        }
+    }
+    cur
+}
+
+fn validate_fair_inputs(smoothing_factor: f64, iterations: usize) -> Result<(), String> {
     if !smoothing_factor.is_finite() || smoothing_factor <= 0.0 || smoothing_factor > 1.0 {
         return Err(format!(
             "smoothing_factor ({smoothing_factor}) must be finite and in (0.0, 1.0]"
@@ -306,26 +370,7 @@ pub fn fair_curve_with_tangent_lock(
             "iterations ({iterations}) must be between {MIN_FAIR_ITERATIONS} and {MAX_FAIR_ITERATIONS}"
         ));
     }
-    let n = curve.control_points.len();
-    let lock_count = if lock_end_tangents { 2 } else { 1 };
-    if n <= 2 * lock_count {
-        return Ok(curve.clone());
-    }
-
-    let mut cur = curve.control_points.clone();
-    for _ in 0..iterations {
-        let prev = cur.clone();
-        for i in lock_count..(n - lock_count) {
-            let avg = vec3::scale(vec3::add(prev[i - 1], prev[i + 1]), 0.5);
-            cur[i] = vec3::lerp(prev[i], avg, smoothing_factor);
-        }
-    }
-    NurbsCurve3D::from_explicit(
-        curve.degree,
-        cur,
-        curve.weights.clone(),
-        curve.knots.clone(),
-    )
+    Ok(())
 }
 
 pub(crate) use crate::surfacing::curves_math::greville_abscissae;

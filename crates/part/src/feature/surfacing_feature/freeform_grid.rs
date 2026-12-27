@@ -18,22 +18,19 @@ pub(crate) fn grid_cage(
     patch: &NurbsSurfacePatch,
     [length, width]: [usize; 2],
 ) -> Result<CageTuple, String> {
-    let allowed = 1..=MOST_FACES;
-    if !allowed.contains(&length) || !allowed.contains(&width) {
+    if !(1..=MOST_FACES).contains(&length) || !(1..=MOST_FACES).contains(&width) {
         return Err(format!(
             "freeform faces {length} x {width}: expected 1 to {MOST_FACES} in each direction"
         ));
     }
-    let [rows, columns] = [length + 1, width + 1];
-    let mut points = sample_patch_grid(patch, rows, columns);
-    require_four_corners(&points, columns)?;
-    for row in points.chunks_mut(columns) {
-        go_through_points(row);
+    let [rows, cols] = [length + 1, width + 1];
+    let mut points = sample_patch_grid(patch, rows, cols);
+    require_four_corners(&points, cols)?;
+    points.chunks_mut(cols).for_each(go_through_points);
+    for col in 0..cols {
+        column_through_points(&mut points, cols, col);
     }
-    for column in 0..columns {
-        column_through_points(&mut points, columns, column);
-    }
-    Ok((points, build_grid_quads(rows, columns)))
+    Ok((points, build_grid_quads(rows, cols)))
 }
 
 fn column_through_points(points: &mut [[f64; 3]], columns: usize, column: usize) {
@@ -67,23 +64,21 @@ fn go_through_points(line: &mut [[f64; 3]]) {
         return;
     }
     let mut factors = vec![0.0; line.len()];
-    for index in 1..last {
-        let pivot = 4.0 - factors[index - 1];
-        let before = line[index - 1];
-        let end = if index + 1 == last {
-            line[last]
-        } else {
-            [0.0; 3]
-        };
-        for axis in 0..3 {
-            line[index][axis] = (6.0 * line[index][axis] - before[axis] - end[axis]) / pivot;
+    for i in 1..last {
+        let pivot = 4.0 - factors[i - 1];
+        let (before, end) = (
+            line[i - 1],
+            if i + 1 == last { line[last] } else { [0.0; 3] },
+        );
+        for a in 0..3 {
+            line[i][a] = (6.0 * line[i][a] - before[a] - end[a]) / pivot;
         }
-        factors[index] = if index + 1 == last { 0.0 } else { 1.0 / pivot };
+        factors[i] = if i + 1 == last { 0.0 } else { 1.0 / pivot };
     }
-    for index in (1..last).rev() {
-        let after = line[index + 1];
-        for axis in 0..3 {
-            line[index][axis] -= factors[index] * after[axis];
+    for i in (1..last).rev() {
+        let after = line[i + 1];
+        for a in 0..3 {
+            line[i][a] -= factors[i] * after[a];
         }
     }
 }

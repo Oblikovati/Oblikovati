@@ -46,7 +46,7 @@ fn certify_planar_regions(
     let all_lines = profile
         .curves
         .iter()
-        .all(|curve| matches!(curve, ProfileCurve::Line { .. }));
+        .all(|c| matches!(c, ProfileCurve::Line { .. }));
     let limit = PlanarProofWorkLimit::CurrentDefault;
     if all_lines {
         return build_planar_line_regions_with_work_and_cancel(profile, resolution, limit, || {
@@ -78,34 +78,35 @@ pub(crate) fn enrich_work_failure(
     profile: &SketchProfile,
     failure: PlanarRegionWorkFailure,
 ) -> EvaluationFailure {
-    let root_curves = failure.pair_root_failure().map(|pair| pair.curves);
+    let root = failure.pair_root_failure().map(|pair| pair.curves);
     let decline = failure.decline().clone();
-    match &decline.cause {
-        DeclineCause::IncompleteCertification { reason } => {
-            if let Some((curves, position)) = resolve_unavailable_pair(profile, root_curves, reason)
-            {
-                let [first, second] = curves.map(|id| SketchEntityId(id.0));
-                let message = format_pair_message("join pair unavailable", first, second, position);
-                return Phase::Profile.operation_with_message(
-                    Entity::Edges(vec![first.0, second.0]),
-                    message,
-                    decline,
-                );
-            }
-        }
-        DeclineCause::OpenProfile { vertex, .. } => {
-            if let Some((first, second, position)) = resolve_open_gap(profile, *vertex) {
-                let message = format_pair_message("profile gap", first, second, Some(position));
-                return Phase::Profile.operation_with_message(
-                    Entity::Edges(vec![first.0, second.0]),
-                    message,
-                    decline,
-                );
-            }
-        }
-        _ => {}
+    if let Some((a, b, msg)) = decline_pair_detail(profile, root, &decline.cause) {
+        return Phase::Profile.operation_with_message(Entity::Edges(vec![a.0, b.0]), msg, decline);
     }
     Phase::Profile.operation(Entity::Body, decline)
+}
+
+fn decline_pair_detail(
+    profile: &SketchProfile,
+    root: Option<[ProfileCurveId; 2]>,
+    cause: &DeclineCause,
+) -> Option<(SketchEntityId, SketchEntityId, String)> {
+    match cause {
+        DeclineCause::IncompleteCertification { reason } => {
+            let (curves, pos) = resolve_unavailable_pair(profile, root, reason)?;
+            let [a, b] = curves.map(|id| SketchEntityId(id.0));
+            Some((
+                a,
+                b,
+                format_pair_message("join pair unavailable", a, b, pos),
+            ))
+        }
+        DeclineCause::OpenProfile { vertex, .. } => {
+            let (a, b, pos) = resolve_open_gap(profile, *vertex)?;
+            Some((a, b, format_pair_message("profile gap", a, b, Some(pos))))
+        }
+        _ => None,
+    }
 }
 
 fn format_pair_message(
@@ -177,64 +178,74 @@ fn curve_piece_count(
 ) -> usize {
     match curve {
         ProfileCurve::Line { .. } => 1,
-        ProfileCurve::Circle { .. } | ProfileCurve::Ellipse { .. } => 4,
+        ProfileCurve::Circle { .. }
+        | ProfileCurve::Ellipse { .. }
+        | ProfileCurve::EllipticArc { .. } => 4,
         ProfileCurve::Arc {
             start,
             end,
             center,
             sense,
             ..
-        } => {
-            let (Some(&a), Some(&b)) = (vertices.get(start), vertices.get(end)) else {
-                return 1;
-            };
-            let start_angle = (a[1] - center[1]).atan2(a[0] - center[0]);
-            let end_angle = (b[1] - center[1]).atan2(b[0] - center[0]);
-            let mut sweep = match sense {
-                ArcSense::CounterClockwise => (end_angle - start_angle).rem_euclid(TAU),
-                ArcSense::Clockwise => (start_angle - end_angle).rem_euclid(TAU),
-            };
-            if sweep <= crate::tolerances::SINGULARITY_TOL {
-                sweep = TAU;
-            }
-            (sweep / FRAC_PI_2).ceil().max(1.0) as usize
-        }
-        ProfileCurve::EllipticArc { .. } => 4,
+        } => arc_piece_count(vertices, *start, *end, *center, *sense),
         ProfileCurve::Spline { knots, .. } => knots.len().saturating_sub(1).max(1),
     }
+}
+
+fn arc_piece_count(
+    vertices: &BTreeMap<ProfileVertexId, [f64; 2]>,
+    start: ProfileVertexId,
+    end: ProfileVertexId,
+    center: [f64; 2],
+    sense: ArcSense,
+) -> usize {
+    let (Some(&a), Some(&b)) = (vertices.get(&start), vertices.get(&end)) else {
+        return 1;
+    };
+    let ang = |p: [f64; 2]| (p[1] - center[1]).atan2(p[0] - center[0]);
+    let raw = match sense {
+        ArcSense::CounterClockwise => (ang(b) - ang(a)).rem_euclid(TAU),
+        ArcSense::Clockwise => (ang(a) - ang(b)).rem_euclid(TAU),
+    };
+    let sweep = if raw <= crate::tolerances::SINGULARITY_TOL {
+        TAU
+    } else {
+        raw
+    };
+    (sweep / FRAC_PI_2).ceil().max(1.0) as usize
 }
 
 fn resolve_open_gap(
     profile: &SketchProfile,
     open_vertex: ProfileVertexId,
 ) -> Option<(SketchEntityId, SketchEntityId, [f64; 2])> {
-    let vertices = vertex_map(profile);
-    let open_pos = *vertices.get(&open_vertex)?;
-    let first_curve = profile
+    let verts = vertex_map(profile);
+    let pos = *verts.get(&open_vertex)?;
+    let first = profile
         .curves
         .iter()
-        .find(|curve| curve_endpoint_ids(curve).contains(&open_vertex))?;
-    let mut best: Option<(f64, ProfileCurveId)> = None;
-    for curve in &profile.curves {
-        if curve.id() == first_curve.id() {
-            continue;
-        }
-        for vid in curve_endpoint_ids(curve) {
-            let Some(&pt) = vertices.get(&vid) else {
-                continue;
-            };
-            let dist = (pt[0] - open_pos[0]).hypot(pt[1] - open_pos[1]);
-            if best.is_none_or(|(best_d, _)| dist < best_d) {
-                best = Some((dist, curve.id()));
-            }
-        }
-    }
-    let second_id = best.map_or(first_curve.id(), |(_, id)| id);
-    Some((
-        SketchEntityId(first_curve.id().0),
-        SketchEntityId(second_id.0),
-        open_pos,
-    ))
+        .find(|c| curve_endpoint_ids(c).contains(&open_vertex))?;
+    let second = profile
+        .curves
+        .iter()
+        .filter(|c| c.id() != first.id())
+        .filter_map(|c| nearest_endpoint_dist(c, &verts, pos).map(|d| (d, c.id())))
+        .min_by(|a, b| a.0.total_cmp(&b.0))
+        .map_or(first.id(), |(_, id)| id);
+    Some((SketchEntityId(first.id().0), SketchEntityId(second.0), pos))
+}
+
+fn nearest_endpoint_dist(
+    curve: &ProfileCurve,
+    verts: &BTreeMap<ProfileVertexId, [f64; 2]>,
+    pos: [f64; 2],
+) -> Option<f64> {
+    let d = curve_endpoint_ids(curve)
+        .into_iter()
+        .filter_map(|v| verts.get(&v))
+        .map(|p| (p[0] - pos[0]).hypot(p[1] - pos[1]))
+        .fold(f64::INFINITY, f64::min);
+    d.is_finite().then_some(d)
 }
 
 fn pair_position(
@@ -242,36 +253,42 @@ fn pair_position(
     first_id: ProfileCurveId,
     second_id: ProfileCurveId,
 ) -> Option<[f64; 2]> {
-    let vertices = vertex_map(profile);
+    let verts = vertex_map(profile);
     let first = profile.curves.iter().find(|c| c.id() == first_id)?;
     let second = profile.curves.iter().find(|c| c.id() == second_id)?;
-    let first_vids = curve_endpoint_ids(first);
-    let second_vids = curve_endpoint_ids(second);
     if first_id != second_id {
-        for vid in &first_vids {
-            if second_vids.contains(vid)
-                && let Some(&pos) = vertices.get(vid)
-            {
-                return Some(pos);
-            }
+        let s_vids = curve_endpoint_ids(second);
+        if let Some(&pos) = curve_endpoint_ids(first)
+            .iter()
+            .find(|v| s_vids.contains(v))
+            .and_then(|v| verts.get(v))
+        {
+            return Some(pos);
         }
     }
-    let first_pts = curve_sample_points(first, &vertices);
-    let second_pts = curve_sample_points(second, &vertices);
+    let (pts_a, pts_b) = (
+        curve_sample_points(first, &verts),
+        curve_sample_points(second, &verts),
+    );
     if first_id == second_id {
-        return first_pts.first().copied();
+        return pts_a.first().copied();
     }
-    let mut closest: Option<(f64, [f64; 2])> = None;
-    for a in &first_pts {
-        for b in &second_pts {
-            let dist = (a[0] - b[0]).hypot(a[1] - b[1]);
-            let mid = [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5];
-            if closest.is_none_or(|(best_d, _)| dist < best_d) {
-                closest = Some((dist, mid));
-            }
-        }
-    }
-    closest.map(|(_, mid)| mid)
+    closest_midpoint(&pts_a, &pts_b)
+}
+
+fn closest_midpoint(a_pts: &[[f64; 2]], b_pts: &[[f64; 2]]) -> Option<[f64; 2]> {
+    a_pts
+        .iter()
+        .flat_map(|a| {
+            b_pts.iter().map(move |b| {
+                (
+                    (a[0] - b[0]).hypot(a[1] - b[1]),
+                    [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5],
+                )
+            })
+        })
+        .min_by(|x, y| x.0.total_cmp(&y.0))
+        .map(|(_, mid)| mid)
 }
 
 fn vertex_map(profile: &SketchProfile) -> BTreeMap<ProfileVertexId, [f64; 2]> {

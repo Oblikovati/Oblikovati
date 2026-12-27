@@ -109,10 +109,7 @@ impl DocumentPackage {
         let rows = parse_legacy_feature_rows(self.root().get("model"))?;
         let (face_offsets, face_visibility) = self.prepare_face_offsets_with_visibility()?;
         validate_creation_sequences(&sketches, &rows, &face_offsets)?;
-        let extrusions: Vec<_> = rows
-            .into_iter()
-            .map(|row| prepare_extrusion(&sketches, row, resolver))
-            .collect::<Result<_, _>>()?;
+        let extrusions = prepare_extrusions(&sketches, rows, resolver)?;
         let candidate = LegacyPartCandidate {
             sketches,
             extrusions,
@@ -122,6 +119,16 @@ impl DocumentPackage {
         candidate.validate_face_producers()?;
         Ok(candidate)
     }
+}
+
+fn prepare_extrusions(
+    sketches: &LegacySketchCandidate,
+    rows: Vec<LegacyFeature>,
+    resolver: &dyn LegacyProfileResolver,
+) -> Result<Vec<LegacyExtrusionCandidate>, PackageCodecError> {
+    rows.into_iter()
+        .map(|row| prepare_extrusion(sketches, row, resolver))
+        .collect()
 }
 
 fn parse_legacy_feature_rows(
@@ -230,24 +237,32 @@ fn prepare_extrusion(
             row.kind
         )));
     }
-    let index = profile_index(&row.extrude)?;
-    let displacement = distance(&row.extrude)?;
-    let sketch = legacy_sketch_id(sketches, row.extrude.sketch)?;
-    let selection = resolver.resolve(sketches, sketch, index).map_err(failure)?;
-    validate_boundary_ownership(sketches, sketch, &selection)?;
-    let zero = DatumLength::Constant(0.0);
-    let definition = SketchPrismDefinition::new(
-        sketch,
-        selection,
-        [zero, zero, DatumLength::Constant(displacement)],
-    )
-    .map_err(failure)?;
+    let definition = build_extrusion_definition(sketches, &row.extrude, resolver)?;
     Ok(LegacyExtrusionCandidate {
         name: row.name,
         creation_sequence: row.seq,
         suppressed: row.suppressed,
         definition,
     })
+}
+
+fn build_extrusion_definition(
+    sketches: &LegacySketchCandidate,
+    extrude: &LegacyExtrude,
+    resolver: &dyn LegacyProfileResolver,
+) -> Result<SketchPrismDefinition, PackageCodecError> {
+    let index = profile_index(extrude)?;
+    let displacement = distance(extrude)?;
+    let sketch = legacy_sketch_id(sketches, extrude.sketch)?;
+    let selection = resolver.resolve(sketches, sketch, index).map_err(failure)?;
+    validate_boundary_ownership(sketches, sketch, &selection)?;
+    let zero = DatumLength::Constant(0.0);
+    SketchPrismDefinition::new(
+        sketch,
+        selection,
+        [zero, zero, DatumLength::Constant(displacement)],
+    )
+    .map_err(failure)
 }
 
 fn legacy_sketch_id(
@@ -268,21 +283,26 @@ fn validate_boundary_ownership(
     selection: &SketchPrismSelection,
 ) -> Result<(), PackageCodecError> {
     let geometry = sketches.sketches.get(sketch).map_err(failure)?.geometry();
-    let index = geometry.read_index();
     let curves = selection
         .outer
         .iter()
         .chain(selection.holes.iter().flatten());
     for line in curves {
-        if !matches!(
-            index.entity(line.curve).map_err(failure)?,
-            OwnedSketchGeometry::Line(_)
-        ) {
-            return Err(failure(format!(
-                "profile entity {:?}: expected a line in sketch {sketch:?}",
-                line.curve
-            )));
-        }
+        require_line_entity(geometry, sketch, line.curve)?;
+    }
+    Ok(())
+}
+
+fn require_line_entity(
+    geometry: &crate::sketch::Sketch2D,
+    sketch: DocumentSketchId,
+    entity_id: crate::sketch::SketchEntityId,
+) -> Result<(), PackageCodecError> {
+    let entity = geometry.read_index().entity(entity_id).map_err(failure)?;
+    if !matches!(entity, OwnedSketchGeometry::Line(_)) {
+        return Err(failure(format!(
+            "profile entity {entity_id:?}: expected a line in sketch {sketch:?}"
+        )));
     }
     Ok(())
 }

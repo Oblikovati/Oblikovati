@@ -88,47 +88,39 @@ pub(crate) fn extract_edge_curve_primary(
     side: SurfaceEdgeSide,
     flip: bool,
 ) -> Result<NurbsCurve3D, String> {
-    let nu = patch.poles_u();
-    let nv = patch.poles_v();
-    let (degree, knots, control_points, weights) = match side {
-        SurfaceEdgeSide::UMin => (
-            patch.v_degree,
-            patch.v_knots.clone(),
-            patch.cv_grid[0].clone(),
-            patch.weights.as_ref().map(|w| w[0].clone()),
-        ),
-        SurfaceEdgeSide::UMax => (
-            patch.v_degree,
-            patch.v_knots.clone(),
-            patch.cv_grid[nu - 1].clone(),
-            patch.weights.as_ref().map(|w| w[nu - 1].clone()),
-        ),
-        SurfaceEdgeSide::VMin => (
-            patch.u_degree,
-            patch.u_knots.clone(),
-            (0..nu).map(|iu| patch.cv_grid[iu][0]).collect(),
-            patch
-                .weights
-                .as_ref()
-                .map(|w| (0..nu).map(|iu| w[iu][0]).collect()),
-        ),
-        SurfaceEdgeSide::VMax => (
-            patch.u_degree,
-            patch.u_knots.clone(),
-            (0..nu).map(|iu| patch.cv_grid[iu][nv - 1]).collect(),
-            patch
-                .weights
-                .as_ref()
-                .map(|w| (0..nu).map(|iu| w[iu][nv - 1]).collect()),
-        ),
-    };
-    let curve =
-        NurbsCurve3D::from_explicit(degree, control_points, weights, knots)?.normalized_domain();
+    let (nu, nv) = (patch.poles_u(), patch.poles_v());
+    let curve = match side {
+        SurfaceEdgeSide::UMin => edge_u_row(patch, 0)?,
+        SurfaceEdgeSide::UMax => edge_u_row(patch, nu - 1)?,
+        SurfaceEdgeSide::VMin => edge_v_col(patch, 0)?,
+        SurfaceEdgeSide::VMax => edge_v_col(patch, nv - 1)?,
+    }
+    .normalized_domain();
     Ok(if flip {
         reverse_curve_primary(&curve)
     } else {
         curve
     })
+}
+
+fn edge_u_row(patch: &NurbsSurfacePatch, iu: usize) -> Result<NurbsCurve3D, String> {
+    let ws = patch.weights.as_ref().map(|w| w[iu].clone());
+    NurbsCurve3D::from_explicit(
+        patch.v_degree,
+        patch.cv_grid[iu].clone(),
+        ws,
+        patch.v_knots.clone(),
+    )
+}
+
+fn edge_v_col(patch: &NurbsSurfacePatch, iv: usize) -> Result<NurbsCurve3D, String> {
+    let nu = patch.poles_u();
+    let cvs = (0..nu).map(|iu| patch.cv_grid[iu][iv]).collect();
+    let ws = patch
+        .weights
+        .as_ref()
+        .map(|w| (0..nu).map(|iu| w[iu][iv]).collect());
+    NurbsCurve3D::from_explicit(patch.u_degree, cvs, ws, patch.u_knots.clone())
 }
 
 /// Extract the exact isoparametric cross-boundary `NurbsCurve3D` at normalized edge parameter `s`.
@@ -142,67 +134,77 @@ pub fn extract_isoparam_across(
     side: SurfaceEdgeSide,
     s: f64,
 ) -> Result<NurbsCurve3D, String> {
-    let nu = patch.poles_u();
-    let nv = patch.poles_v();
-    let (u0, u1) = patch.u_domain();
-    let (v0, v1) = patch.v_domain();
     let sc = s.clamp(0.0, 1.0);
-
     if side.is_u_boundary() {
-        let v = v0 + sc * (v1 - v0);
-        let vspan = find_span(nv, patch.v_degree, v, &patch.v_knots);
-        let bv = basis_functions(vspan, v, patch.v_degree, &patch.v_knots);
-        let mut cvs = Vec::with_capacity(nu);
-        let mut ws = Vec::with_capacity(nu);
-        for iu in 0..nu {
-            let mut num = [0.0; 3];
-            let mut den = 0.0;
-            for (b, &mb) in bv.iter().enumerate() {
-                let iv = vspan - patch.v_degree + b;
-                let w = patch.weights.as_ref().map_or(1.0, |wg| wg[iu][iv]);
-                let c = mb * w;
-                let p = patch.cv_grid[iu][iv];
-                num[0] += c * p[0];
-                num[1] += c * p[1];
-                num[2] += c * p[2];
-                den += c;
-            }
-            if den <= GEOM_EPS {
-                return Err("degenerate rational weight on isoparametric U curve".into());
-            }
-            cvs.push([num[0] / den, num[1] / den, num[2] / den]);
-            ws.push(den);
-        }
-        let weights = patch.weights.as_ref().map(|_| ws);
-        NurbsCurve3D::from_explicit(patch.u_degree, cvs, weights, patch.u_knots.clone())
+        let (v0, v1) = patch.v_domain();
+        extract_iso_u_curve(patch, v0 + sc * (v1 - v0))
     } else {
-        let u = u0 + sc * (u1 - u0);
-        let uspan = find_span(nu, patch.u_degree, u, &patch.u_knots);
-        let bu = basis_functions(uspan, u, patch.u_degree, &patch.u_knots);
-        let mut cvs = Vec::with_capacity(nv);
-        let mut ws = Vec::with_capacity(nv);
-        for iv in 0..nv {
-            let mut num = [0.0; 3];
-            let mut den = 0.0;
-            for (a, &na) in bu.iter().enumerate() {
-                let iu = uspan - patch.u_degree + a;
-                let w = patch.weights.as_ref().map_or(1.0, |wg| wg[iu][iv]);
-                let c = na * w;
-                let p = patch.cv_grid[iu][iv];
-                num[0] += c * p[0];
-                num[1] += c * p[1];
-                num[2] += c * p[2];
-                den += c;
-            }
-            if den <= GEOM_EPS {
-                return Err("degenerate rational weight on isoparametric V curve".into());
-            }
-            cvs.push([num[0] / den, num[1] / den, num[2] / den]);
-            ws.push(den);
-        }
-        let weights = patch.weights.as_ref().map(|_| ws);
-        NurbsCurve3D::from_explicit(patch.v_degree, cvs, weights, patch.v_knots.clone())
+        let (u0, u1) = patch.u_domain();
+        extract_iso_v_curve(patch, u0 + sc * (u1 - u0))
     }
+}
+
+fn extract_iso_u_curve(patch: &NurbsSurfacePatch, v: f64) -> Result<NurbsCurve3D, String> {
+    let vspan = find_span(patch.poles_v(), patch.v_degree, v, &patch.v_knots);
+    let bv = basis_functions(vspan, v, patch.v_degree, &patch.v_knots);
+    let (mut cvs, mut ws) = (
+        Vec::with_capacity(patch.poles_u()),
+        Vec::with_capacity(patch.poles_u()),
+    );
+    for iu in 0..patch.poles_u() {
+        let (pt, den) =
+            eval_rational_slice(patch, &bv, vspan - patch.v_degree, |iv| (iu, iv), "U")?;
+        cvs.push(pt);
+        ws.push(den);
+    }
+    NurbsCurve3D::from_explicit(
+        patch.u_degree,
+        cvs,
+        patch.weights.as_ref().map(|_| ws),
+        patch.u_knots.clone(),
+    )
+}
+
+fn extract_iso_v_curve(patch: &NurbsSurfacePatch, u: f64) -> Result<NurbsCurve3D, String> {
+    let uspan = find_span(patch.poles_u(), patch.u_degree, u, &patch.u_knots);
+    let bu = basis_functions(uspan, u, patch.u_degree, &patch.u_knots);
+    let (mut cvs, mut ws) = (
+        Vec::with_capacity(patch.poles_v()),
+        Vec::with_capacity(patch.poles_v()),
+    );
+    for iv in 0..patch.poles_v() {
+        let (pt, den) =
+            eval_rational_slice(patch, &bu, uspan - patch.u_degree, |iu| (iu, iv), "V")?;
+        cvs.push(pt);
+        ws.push(den);
+    }
+    NurbsCurve3D::from_explicit(
+        patch.v_degree,
+        cvs,
+        patch.weights.as_ref().map(|_| ws),
+        patch.v_knots.clone(),
+    )
+}
+
+fn eval_rational_slice(
+    patch: &NurbsSurfacePatch,
+    basis: &[f64],
+    base: usize,
+    coord: impl Fn(usize) -> (usize, usize),
+    axis: &str,
+) -> Result<([f64; 3], f64), String> {
+    let (mut num, mut den) = ([0.0; 3], 0.0);
+    for (k, &b) in basis.iter().enumerate() {
+        let (iu, iv) = coord(base + k);
+        let c = b * patch.weights.as_ref().map_or(1.0, |wg| wg[iu][iv]);
+        num = vec3::add(num, vec3::scale(patch.cv_grid[iu][iv], c));
+        den += c;
+    }
+    if den <= GEOM_EPS {
+        let msg = format!("degenerate rational weight on isoparametric {axis} curve");
+        return Err(msg);
+    }
+    Ok((vec3::scale(num, 1.0 / den), den))
 }
 
 /// Evaluate position, unit edge tangent, unit outward cross-tangent, and unit surface normal
@@ -215,33 +217,35 @@ pub fn eval_edge_frame(
     s: f64,
 ) -> Result<EdgePointFrame, String> {
     let (u, v) = side.surface_uv(patch, s);
-    let point = patch.eval(u, v);
-    let du = patch.du(u, v);
-    let dv = patch.dv(u, v);
-    let (edge_raw, out_raw) = match side {
-        SurfaceEdgeSide::UMin => (dv, vec3::scale(du, -1.0)),
-        SurfaceEdgeSide::UMax => (dv, du),
-        SurfaceEdgeSide::VMin => (du, vec3::scale(dv, -1.0)),
-        SurfaceEdgeSide::VMax => (du, dv),
-    };
-    let edge_tangent = vec3::normalize(edge_raw, GEOM_EPS)
-        .ok_or_else(|| "degenerate edge tangent on surface boundary".to_string())?;
+    let (edge_raw, out_raw) = raw_edge_tangents(side, patch.du(u, v), patch.dv(u, v));
+    let edge_tangent =
+        vec3::normalize(edge_raw, GEOM_EPS).ok_or("degenerate edge tangent on surface boundary")?;
     let normal = patch
         .normal(u, v)
-        .ok_or_else(|| "degenerate surface normal on boundary".to_string())?;
-    let out_proj = vec3::sub(
-        out_raw,
-        vec3::scale(edge_tangent, vec3::dot(out_raw, edge_tangent)),
-    );
-    let outward_tangent = vec3::normalize(out_proj, GEOM_EPS)
-        .or_else(|| vec3::normalize(out_raw, GEOM_EPS))
-        .ok_or_else(|| "degenerate outward cross-tangent on surface boundary".to_string())?;
+        .ok_or("degenerate surface normal on boundary")?;
+    let outward_tangent = orthogonal_outward_tangent(out_raw, edge_tangent)?;
     Ok(EdgePointFrame {
-        point,
+        point: patch.eval(u, v),
         edge_tangent,
         outward_tangent,
         normal,
     })
+}
+
+fn orthogonal_outward_tangent(out_raw: [f64; 3], edge_t: [f64; 3]) -> Result<[f64; 3], String> {
+    let proj = vec3::sub(out_raw, vec3::scale(edge_t, vec3::dot(out_raw, edge_t)));
+    vec3::normalize(proj, GEOM_EPS)
+        .or_else(|| vec3::normalize(out_raw, GEOM_EPS))
+        .ok_or_else(|| "degenerate outward cross-tangent on surface boundary".into())
+}
+
+fn raw_edge_tangents(side: SurfaceEdgeSide, du: [f64; 3], dv: [f64; 3]) -> ([f64; 3], [f64; 3]) {
+    match side {
+        SurfaceEdgeSide::UMin => (dv, vec3::scale(du, -1.0)),
+        SurfaceEdgeSide::UMax => (dv, du),
+        SurfaceEdgeSide::VMin => (du, vec3::scale(dv, -1.0)),
+        SurfaceEdgeSide::VMax => (du, dv),
+    }
 }
 
 pub(crate) fn clamped_bezier_knots(degree: usize) -> Vec<f64> {

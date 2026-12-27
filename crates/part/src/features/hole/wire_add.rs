@@ -71,11 +71,12 @@ fn build_hole_recipe(
     let (diameter, fastener) = bore(doc, v, args)?;
     let extent = extent(doc, part, v, args, "hole")?;
     let options = options(doc, v, args, fastener, &extent)?;
+    let position = position(doc, args, "hole")?;
     let mut recipe = HoleRecipe {
         version: 1,
         body,
         face: keys.remove(0),
-        position: position(doc, args, "hole")?,
+        position,
         diameter,
         extent,
         options,
@@ -104,16 +105,9 @@ fn options(
     fastener: Option<HoleFastenerSpec>,
     extent: &HoleExtent,
 ) -> Result<HoleOptions, DomainError> {
-    let (kind, thread) = thread(v, args)?;
-    if fastener.is_some() && thread.is_some() {
-        return Err(wire_err("hole clearance", "no thread in a clearance hole"));
-    }
+    let (kind, thread) = resolve_hole_kind(v, args, fastener.is_some())?;
     Ok(HoleOptions {
-        kind: if fastener.is_some() {
-            HoleKind::Clearance
-        } else {
-            kind
-        },
+        kind,
         seat: seat(doc, v, args, "hole")?,
         drill_point: drill_point(doc, v, args, extent)?,
         fastener,
@@ -121,6 +115,25 @@ fn options(
         extend_start: flag_arg(v, "extendStart", "hole")?,
         ..HoleOptions::default()
     })
+}
+
+fn resolve_hole_kind(
+    v: &Value,
+    args: &Hole,
+    has_fastener: bool,
+) -> Result<(HoleKind, Option<HoleThreadSpec>), DomainError> {
+    let (kind, thread) = thread(v, args)?;
+    if has_fastener && thread.is_some() {
+        return Err(wire_err("hole clearance", "no thread in a clearance hole"));
+    }
+    Ok((
+        if has_fastener {
+            HoleKind::Clearance
+        } else {
+            kind
+        },
+        thread,
+    ))
 }
 
 /// The seat and the thread are independent; the type `tapped` is an older name of a thread.

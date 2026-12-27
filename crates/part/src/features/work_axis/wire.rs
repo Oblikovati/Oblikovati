@@ -90,12 +90,14 @@ pub(crate) fn edit_line(
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
     let PartFeatureDefinition::Axis(line) = def else {
-        let msg = format!("Axis definition, got {:?}", def.kind());
-        return Err(wire_err("edit workAxis", msg));
+        return Err(wire_err(
+            "edit workAxis",
+            format!("Axis definition, got {:?}", def.kind()),
+        ));
     };
     let dir_arg = parse_line_direction_arg(req, line.direction())?;
-    let (origin, origin_changed) = updated_vec3(line.origin(), req);
-    if !origin_changed && dir_arg.is_none() {
+    let (origin, changed) = updated_vec3(line.origin(), req);
+    if !changed && dir_arg.is_none() {
         return Err(wire_err(
             "edit workAxis",
             "origin scalar 0..=2 or axis_direction (X|Y|Z|Custom)",

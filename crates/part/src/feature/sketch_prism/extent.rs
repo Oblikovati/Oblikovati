@@ -195,18 +195,22 @@ impl SketchPrismExtent {
         if let Self::ThroughAll { direction } = self {
             return target_span(sketch, *direction).map_err(SketchPrismCause::Definition);
         }
-        let [start, end] = self
+        let [s, e] = self
             .references()
             .map(|r| r.map(|p| plane_offset(sketch, p, resolver)).transpose());
-        let (start, end) = (start?.unwrap_or(0.), end?.unwrap_or(0.));
-        let depth = (end - start).abs();
-        if !depth.is_finite() || depth == 0. {
-            return Err(SketchPrismCause::Definition(format!(
-                "extent planes at offsets {start:?} and {end:?}: expected distinct finite bounds"
-            )));
-        }
-        Ok((start.min(end), depth))
+        require_extent_span(s?.unwrap_or(0.), e?.unwrap_or(0.))
     }
+}
+
+fn require_extent_span(start: f64, end: f64) -> Result<(f64, f64), SketchPrismCause> {
+    let depth = (end - start).abs();
+    if !depth.is_finite() || depth == 0. {
+        let msg = format!(
+            "extent planes at offsets {start:?} and {end:?}: expected distinct finite bounds"
+        );
+        return Err(SketchPrismCause::Definition(msg));
+    }
+    Ok((start.min(end), depth))
 }
 
 fn same_opt_condition(a: &Option<ExtrudeEndCondition>, b: &Option<ExtrudeEndCondition>) -> bool {
@@ -227,16 +231,11 @@ pub(super) fn plane_offset(
         .frame(resolver)
         .map_err(SketchPrismCause::Extent)?;
     let (normal, other) = (sketch.normal(), target.normal());
-    let cross: [f64; 3] = std::array::from_fn(|i| {
-        normal[(i + 1) % 3] * other[(i + 2) % 3] - normal[(i + 2) % 3] * other[(i + 1) % 3]
-    });
-    if cross.into_iter().map(|v| v * v).sum::<f64>().sqrt() > sketch.options().angular_deviation {
-        return Err(SketchPrismCause::Definition(format!(
-            "extent plane {reference:?}: expected a plane parallel to the profile"
-        )));
+    let cross = crate::vec3::cross(normal, other);
+    if crate::vec3::norm(cross) > sketch.options().angular_deviation {
+        let msg = format!("extent plane {reference:?}: expected a plane parallel to the profile");
+        return Err(SketchPrismCause::Definition(msg));
     }
-    let (origin, target_origin) = (sketch.recipe().origin, target.recipe().origin);
-    Ok((0..3)
-        .map(|i| (target_origin[i] - origin[i]) * normal[i])
-        .sum())
+    let (o, to) = (sketch.recipe().origin, target.recipe().origin);
+    Ok(crate::vec3::dot(crate::vec3::sub(to, o), normal))
 }

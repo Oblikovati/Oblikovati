@@ -203,13 +203,11 @@ pub(super) fn hydrate_fillet(def: &PartFeatureDefinition, _: &PartDocument) -> I
     } else {
         "off"
     };
+    let mode = shown_choice(SECTION_MODES, fillet_mode_wire(spec.mode));
     panel_map([
         ("surfaces", shown_surfaces(def)),
         ("radius", expr_val(spec.radius, "cm")),
-        (
-            "sectionMode",
-            shown_choice(SECTION_MODES, fillet_mode_wire(spec.mode)),
-        ),
+        ("sectionMode", mode),
         ("formFactor", number(spec.form_factor)),
         ("trimType", shown_choice(TRIM_TYPES, trim)),
         ("flipNormalA", PanelValue::Toggle(spec.flip_normal_a)),
@@ -240,20 +238,23 @@ pub(super) fn hydrate_align(def: &PartFeatureDefinition, _: &PartDocument) -> In
         return InitialPanelValues::new();
     };
     let opt = options.unwrap_or_default();
-    let modify = if matches!(opt.modify, AlignModifyMode::Project) {
-        "Project"
-    } else {
-        "Edge"
-    };
     panel_map([
         ("surfaces", shown_surfaces(def)),
         ("masterEdge", choice_value(&format!("{master_edge:?}"))),
         ("slaveEdge", choice_value(&format!("{slave_edge:?}"))),
         ("continuity", shown_continuity(*continuity)),
-        ("modifyMode", choice_value(modify)),
+        ("modifyMode", choice_value(align_modify_label(opt.modify))),
         ("tangentScale", number(opt.tangent_scale)),
         ("curvatureScale", number(opt.curvature_scale)),
     ])
+}
+
+fn align_modify_label(mode: AlignModifyMode) -> &'static str {
+    if matches!(mode, AlignModifyMode::Project) {
+        "Project"
+    } else {
+        "Edge"
+    }
 }
 
 pub(super) fn hydrate_rebuild(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelValues {

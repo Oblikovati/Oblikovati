@@ -95,38 +95,15 @@ impl SubdCage {
         if self.faces.is_empty() {
             return Err(SubdError::InvalidCage("cage has no faces".into()));
         }
-        for (vi, p) in self.vertices.iter().enumerate() {
-            if p.iter().any(|c| !c.is_finite()) {
-                return Err(SubdError::InvalidCage(format!(
-                    "vertex {vi} has non-finite coordinates {p:?}"
-                )));
-            }
-        }
-        let v_count = self.vertices.len();
+        validate_vertices(&self.vertices)?;
         for (fi, face) in self.faces.iter().enumerate() {
             validate_face(fi, face, &self.vertices)?;
         }
-        for (&(v0, v1), &sharpness) in &self.edge_creases {
-            if v0 >= v_count || v1 >= v_count || v0 == v1 {
-                return Err(SubdError::InvalidCage(format!(
-                    "edge crease ({v0}, {v1}) references invalid vertices (vertex count {v_count})"
-                )));
-            }
-            if !sharpness.is_finite() || !(0.0..=1.0).contains(&sharpness) {
-                return Err(SubdError::InvalidSharpness { sharpness });
-            }
-        }
-        for (&v, &sharpness) in &self.vertex_creases {
-            if v >= v_count {
-                return Err(SubdError::InvalidCage(format!(
-                    "vertex crease {v} out of range (vertex count {v_count})"
-                )));
-            }
-            if !sharpness.is_finite() || !(0.0..=1.0).contains(&sharpness) {
-                return Err(SubdError::InvalidSharpness { sharpness });
-            }
-        }
-        Ok(())
+        validate_creases(
+            self.vertices.len(),
+            &self.edge_creases,
+            &self.vertex_creases,
+        )
     }
 
     /// Look up the sharpness of undirected edge `(a, b)`, returning `0.0` if smooth.
@@ -139,6 +116,48 @@ impl SubdCage {
     pub fn vertex_sharpness(&self, v: usize) -> f64 {
         self.vertex_creases.get(&v).copied().unwrap_or(0.0)
     }
+}
+
+fn validate_vertices(vertices: &[[f64; 3]]) -> Result<(), SubdError> {
+    for (vi, p) in vertices.iter().enumerate() {
+        if p.iter().any(|c| !c.is_finite()) {
+            return Err(SubdError::InvalidCage(format!(
+                "vertex {vi} has non-finite coordinates {p:?}"
+            )));
+        }
+    }
+    Ok(())
+}
+
+fn validate_creases(
+    v_count: usize,
+    edges: &BTreeMap<(usize, usize), f64>,
+    verts: &BTreeMap<usize, f64>,
+) -> Result<(), SubdError> {
+    for (&(v0, v1), &s) in edges {
+        if v0 >= v_count || v1 >= v_count || v0 == v1 {
+            return Err(SubdError::InvalidCage(format!(
+                "edge crease ({v0}, {v1}) references invalid vertices (vertex count {v_count})"
+            )));
+        }
+        validate_sharpness(s)?;
+    }
+    for (&v, &s) in verts {
+        if v >= v_count {
+            return Err(SubdError::InvalidCage(format!(
+                "vertex crease {v} out of range (vertex count {v_count})"
+            )));
+        }
+        validate_sharpness(s)?;
+    }
+    Ok(())
+}
+
+fn validate_sharpness(sharpness: f64) -> Result<(), SubdError> {
+    if !sharpness.is_finite() || !(0.0..=1.0).contains(&sharpness) {
+        return Err(SubdError::InvalidSharpness { sharpness });
+    }
+    Ok(())
 }
 
 fn validate_face(fi: usize, face: &[usize], vertices: &[[f64; 3]]) -> Result<(), SubdError> {
@@ -162,8 +181,7 @@ fn validate_face(fi: usize, face: &[usize], vertices: &[[f64; 3]]) -> Result<(),
             )));
         }
     }
-    let area_vec = polygon_area_vector(face, vertices);
-    if vec_norm(area_vec) < crate::tolerances::SINGULARITY_TOL {
+    if vec_norm(polygon_area_vector(face, vertices)) < crate::tolerances::SINGULARITY_TOL {
         return Err(SubdError::InvalidCage(format!(
             "face {fi} is geometrically degenerate (zero area)"
         )));

@@ -40,46 +40,54 @@ impl SketchPrismDefinition {
         let (sketch, verification) = snapshot
             .require_converged_wrapped_sketch(self.sketch)
             .map_err(|cause| self.decline(SketchPrismCause::Placement(cause)))?;
-        let support = sketch.wrapped_cylinder().ok_or_else(|| {
-            self.decline(SketchPrismCause::Definition(format!(
-                "sketch {:?}: expected wrapped cylindrical placement",
-                self.sketch
-            )))
-        })?;
+        let support = self.require_wrapped_support(sketch)?;
         self.reject_unsupported_wrapped_options()?;
-        let kind = self.wrapped_cylinder_kind()?;
-        let depth = self.resolve_wrapped_depth(snapshot)?;
         Ok(ResolvedWrappedCylinderPrism {
             sketch,
             verification,
             support,
             selection: &self.selection,
             additional_outputs: &self.additional_outputs,
-            depth,
-            kind,
+            depth: self.resolve_wrapped_depth(snapshot)?,
+            kind: self.wrapped_cylinder_kind()?,
+        })
+    }
+
+    fn require_wrapped_support<'a>(
+        &self,
+        sketch: &'a PlacedSketch,
+    ) -> Result<&'a WrappedCylinderPlacement, SketchPrismError> {
+        sketch.wrapped_cylinder().ok_or_else(|| {
+            self.decline(SketchPrismCause::Definition(format!(
+                "sketch {:?}: expected wrapped cylindrical placement",
+                self.sketch
+            )))
         })
     }
 
     fn reject_unsupported_wrapped_options(&self) -> Result<(), SketchPrismError> {
-        if self.taper.is_some() || self.second_taper.is_some() {
-            return Err(self.decline(SketchPrismCause::Definition(
-                "wrapped cylinder extrusion taper: taper is not supported on cylindrical normal extrusions".into(),
-            )));
-        }
-        if self.extent.is_some() {
-            return Err(self.decline(SketchPrismCause::Definition(
-                "wrapped cylinder extrusion extent: only Distance extent is supported on wrapped cylindrical sketches".into(),
-            )));
-        }
-        if self.flip_side_to_cut {
-            return Err(self.decline(SketchPrismCause::Definition(
-                "wrapped cylinder extrusion flip_side_to_cut: not supported on wrapped cylindrical sketches".into(),
-            )));
-        }
-        if self.second_depth.is_some() {
-            return Err(self.decline(SketchPrismCause::Definition(
-                "wrapped cylinder extrusion second_depth: asymmetric depth is not supported on wrapped cylindrical sketches".into(),
-            )));
+        let checks = [
+            (
+                self.taper.is_some() || self.second_taper.is_some(),
+                "wrapped cylinder extrusion taper: taper is not supported on cylindrical normal extrusions",
+            ),
+            (
+                self.extent.is_some(),
+                "wrapped cylinder extrusion extent: only Distance extent is supported on wrapped cylindrical sketches",
+            ),
+            (
+                self.flip_side_to_cut,
+                "wrapped cylinder extrusion flip_side_to_cut: not supported on wrapped cylindrical sketches",
+            ),
+            (
+                self.second_depth.is_some(),
+                "wrapped cylinder extrusion second_depth: asymmetric depth is not supported on wrapped cylindrical sketches",
+            ),
+        ];
+        for (unsupported, msg) in checks {
+            if unsupported {
+                return Err(self.decline(SketchPrismCause::Definition(msg.into())));
+            }
         }
         Ok(())
     }

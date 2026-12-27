@@ -39,19 +39,19 @@ pub(super) const SECTIONS: &[SectionBlueprint] = &[open_section(
     ],
 )];
 
+const MARK_TYPES: &[(&str, &str)] = &[("Mark Surface", "surface"), ("Mark Through", "through")];
+const MARK_METHODS: &[(&str, &str)] = &[
+    ("Project to Closest Face", "project"),
+    ("Wrap to Face", "wrap"),
+];
+
 pub(super) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let curves = input.sketch_picks("curves")?;
-    let sketch = curves[0].sketch;
-    let types = [("Mark Surface", "surface"), ("Mark Through", "through")];
-    let methods = [
-        ("Project to Closest Face", "project"),
-        ("Wrap to Face", "wrap"),
-    ];
     let mut args = json!({
-        "sketchIndex": sketch.index,
+        "sketchIndex": curves[0].sketch.index,
         "entities": entities(input, &curves)?,
-        "type": input.choice_as("type", &types)?,
-        "method": input.choice_as("method", &methods)?,
+        "type": input.choice_as("type", MARK_TYPES)?,
+        "method": input.choice_as("method", MARK_METHODS)?,
     });
     if !input.picks("faces")?.is_empty() {
         args["faceRefs"] = json!(input.faces("faces")?);
@@ -74,13 +74,12 @@ fn entities(
     if let [SketchPick { item: None, .. }] = curves {
         return Ok(None);
     }
-    let number = |pick: &SketchPick| match &pick.item {
-        Some((kind, number)) if kind == "entity" => Ok(*number),
-        _ => Err(refuse()),
-    };
     curves
         .iter()
-        .map(number)
+        .map(|p| match &p.item {
+            Some((k, n)) if k == "entity" => Ok(*n),
+            _ => Err(refuse()),
+        })
         .collect::<Result<_, _>>()
         .map(Some)
 }

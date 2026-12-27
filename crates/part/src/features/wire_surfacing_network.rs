@@ -41,11 +41,11 @@ pub(crate) fn wire_add_network_surface(
         ));
     }
     let op = network_op(u_curves, v_curves)?;
-    let refs = SurfacingInputRefs {
+    let input_refs = SurfacingInputRefs {
         sketch_curve_refs: refs,
         ..Default::default()
     };
-    finalize_with_refs(doc, KIND_NETWORK_SURFACE, op, refs)
+    finalize_with_refs(doc, KIND_NETWORK_SURFACE, op, input_refs)
 }
 
 fn network_op(
@@ -75,17 +75,15 @@ fn curve_set(
     (args, key): (&Value, &str),
     points: RawCurveGrid,
 ) -> Result<CurveSet, DomainError> {
-    let Some(selected) = args.get(key).filter(|value| !value.is_null()) else {
-        return Ok((
-            parse_network_curves(points, &format!("networkSurface.{key}"))?,
-            Vec::new(),
-        ));
+    let Some(selected) = args.get(key).filter(|v| !v.is_null()) else {
+        let curves = parse_network_curves(points, &format!("networkSurface.{key}"))?;
+        return Ok((curves, Vec::new()));
     };
     let label = format!("networkSurface.{key} {selected}");
-    let selected: Vec<SurfacingEntityRef> =
-        serde_json::from_value(selected.clone()).map_err(|cause| wire_err(&label, cause))?;
+    let items: Vec<SurfacingEntityRef> =
+        serde_json::from_value(selected.clone()).map_err(|c| wire_err(&label, c))?;
     let mut set = CurveSet::default();
-    for item in &selected {
+    for item in &items {
         let found = resolve_curve_input(doc, eval, item, &label)?;
         set.0.push(found.curve.normalized_domain());
         set.1.extend(found.geom_ref);

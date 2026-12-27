@@ -111,13 +111,7 @@ impl TransientBrepRegistry {
         let picked: Vec<Shape> = selected.iter().map(|&i| faces[i].clone()).collect();
         let keys = selected
             .iter()
-            .map(|&i| {
-                entry
-                    .face_keys
-                    .get(i)
-                    .cloned()
-                    .unwrap_or_else(|| format!("face:{i}"))
-            })
+            .map(|&i| face_key_or_default(&entry.face_keys, i))
             .collect();
         let shape = if picked.len() == 1 {
             picked[0].clone()
@@ -137,20 +131,7 @@ impl TransientBrepRegistry {
     ) -> Result<BrepHandleResult, String> {
         let w1 = self.resolve_wire(handle_one, wire_index_one)?;
         let w2 = self.resolve_wire(handle_two, wire_index_two)?;
-        let mut thru = BRepOffsetAPIThruSections::new(
-            false,
-            true,
-            crate::tolerances::GEOMETRIC_COINCIDENCE_TOL,
-        );
-        thru.add_wire(&w1);
-        thru.add_wire(&w2);
-        thru.build(&ProgressRange::default())
-            .map_err(|cause| format!("brep ruledSurface: {cause}"))?;
-        let result = thru
-            .shape()
-            .map_err(|cause| format!("brep ruledSurface result: {cause}"))?
-            .clone();
-        self.adopt(result)
+        self.adopt(build_ruled_thru_sections(&w1, &w2)?)
     }
 
     /// Imprint mutual intersections onto copies of two transient bodies.
@@ -208,6 +189,26 @@ fn build_section_plane(
         .map_err(|cause| format!("brep sectionWithPlane plane: {cause}"))
 }
 
+fn build_ruled_thru_sections(w1: &topods::Wire, w2: &topods::Wire) -> Result<Shape, String> {
+    let mut thru =
+        BRepOffsetAPIThruSections::new(false, true, crate::tolerances::GEOMETRIC_COINCIDENCE_TOL);
+    thru.add_wire(w1);
+    thru.add_wire(w2);
+    thru.build(&ProgressRange::default())
+        .map_err(|cause| format!("brep ruledSurface: {cause}"))?;
+    Ok(thru
+        .shape()
+        .map_err(|cause| format!("brep ruledSurface result: {cause}"))?
+        .clone())
+}
+
+fn face_key_or_default(face_keys: &[String], idx: usize) -> String {
+    face_keys
+        .get(idx)
+        .cloned()
+        .unwrap_or_else(|| format!("face:{idx}"))
+}
+
 fn filter_entry_faces(
     faces: Vec<Shape>,
     face_keys: &[String],
@@ -216,18 +217,9 @@ fn filter_entry_faces(
 ) -> (Vec<Shape>, Vec<String>) {
     let (mut kept_faces, mut kept_keys) = (Vec::new(), Vec::new());
     for (idx, face) in faces.into_iter().enumerate() {
-        let keep = if keep_instead {
-            selected.contains(&idx)
-        } else {
-            !selected.contains(&idx)
-        };
-        if keep {
+        if selected.contains(&idx) == keep_instead {
             kept_faces.push(face);
-            let key = face_keys
-                .get(idx)
-                .cloned()
-                .unwrap_or_else(|| format!("face:{idx}"));
-            kept_keys.push(key);
+            kept_keys.push(face_key_or_default(face_keys, idx));
         }
     }
     (kept_faces, kept_keys)

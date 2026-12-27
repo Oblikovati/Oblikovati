@@ -76,48 +76,54 @@ pub(super) fn source_shapes(
         .edges
         .iter()
         .chain(&history.vertices)
-        .map(|wanted| {
-            let matches: Vec<_> = result
-                .history()
-                .records
-                .iter()
-                .filter(|record| {
-                    semantic_role(record, record.result)
-                        .is_ok_and(|(source, role)| source == wanted.source && role == wanted.role)
-                })
-                .collect();
-            let [record] = matches.as_slice() else {
-                return Err(Phase::History.refused(
-                    Kind::IncompleteHistory,
-                    Entity::Body,
-                    format!(
-                        "extrusion {:?} {:?} has {} matching source shapes: expected one",
-                        wanted.role,
-                        wanted.source,
-                        matches.len()
-                    ),
-                ));
-            };
-            match record.result {
-                ResultEntity::Edge(index) => result.edges().get(index).cloned().map(Into::into),
-                ResultEntity::Vertex(index) => {
-                    result.vertices().get(index).cloned().map(Into::into)
-                }
-                ResultEntity::Face(_) => None,
-            }
-            .ok_or_else(|| {
-                Phase::History.refused(
-                    Kind::IncompleteHistory,
-                    Entity::Body,
-                    format!(
-                        "extrusion {:?}: expected an indexed edge or vertex",
-                        record.result
-                    ),
-                )
-            })
-        })
+        .map(|wanted| find_unique_source_shape(result, wanted))
         .collect()
 }
+
+fn find_unique_source_shape(
+    result: &OperationResult,
+    wanted: &PrismSubentityProvenance,
+) -> Result<Shape, EvaluationFailure> {
+    let matches: Vec<_> = result
+        .history()
+        .records
+        .iter()
+        .filter(|r| {
+            semantic_role(r, r.result)
+                .is_ok_and(|(s, role)| s == wanted.source && role == wanted.role)
+        })
+        .collect();
+    let [rec] = matches.as_slice() else {
+        return Err(history_refused(format!(
+            "extrusion {:?} {:?} has {} matching source shapes: expected one",
+            wanted.role,
+            wanted.source,
+            matches.len()
+        )));
+    };
+    result_entity_shape(result, rec.result)
+}
+
+fn result_entity_shape(
+    result: &OperationResult,
+    entity: ResultEntity,
+) -> Result<Shape, EvaluationFailure> {
+    let found = match entity {
+        ResultEntity::Edge(i) => result.edges().get(i).cloned().map(Into::into),
+        ResultEntity::Vertex(i) => result.vertices().get(i).cloned().map(Into::into),
+        ResultEntity::Face(_) => None,
+    };
+    found.ok_or_else(|| {
+        history_refused(format!(
+            "extrusion {entity:?}: expected an indexed edge or vertex"
+        ))
+    })
+}
+
+fn history_refused(message: String) -> EvaluationFailure {
+    Phase::History.refused(Kind::IncompleteHistory, Entity::Body, message)
+}
+
 fn record(
     result: &OperationResult,
     entity: ResultEntity,
@@ -127,121 +133,109 @@ fn record(
         .history()
         .records
         .iter()
-        .filter(|record| record.result == entity)
+        .filter(|r| r.result == entity)
         .collect();
-    let [record] = records.as_slice() else {
-        return Err(Phase::History.refused(
-            Kind::IncompleteHistory,
-            Entity::Body,
-            format!(
-                "extrusion {entity:?} has {} parents: expected one",
-                records.len()
-            ),
-        ));
+    let [rec] = records.as_slice() else {
+        return Err(history_refused(format!(
+            "extrusion {entity:?} has {} parents: expected one",
+            records.len()
+        )));
     };
-    let (source, role) = semantic_role(record, entity)?;
-    let relation = match record.relation {
+    let (source, role) = semantic_role(rec, entity)?;
+    let relation = match rec.relation {
         HistoryRelation::Generated => PrismHistoryRelation::Generated,
         HistoryRelation::Modified => PrismHistoryRelation::Modified,
+    };
+    let point = match entity {
+        ResultEntity::Edge(_) => edge_midpoint(shape)?,
+        _ => representative(shape, &format!("{entity:?}"))?,
     };
     Ok(PrismSubentityProvenance {
         role,
         source,
         relation,
-        point: match entity {
-            ResultEntity::Edge(_) => edge_midpoint(shape)?,
-            _ => representative(shape, &format!("{entity:?}"))?,
-        },
+        point,
     })
 }
+
 fn semantic_role(
     record: &HistoryRecord,
     entity: ResultEntity,
 ) -> Result<(PrismHistorySource, PrismSubentityRole), EvaluationFailure> {
-    let source = match record.source {
-        HistorySource::Curve(id) => PrismHistorySource::Curve(id.0),
-        HistorySource::Vertex(id) => PrismHistorySource::Vertex(id.0),
-        _ => {
-            return Err(Phase::History.refused(
-                Kind::IncompleteHistory,
-                Entity::Body,
-                format!(
-                    "extrusion {entity:?} source {:?}: expected a curve or vertex",
-                    record.source
-                ),
-            ));
-        }
-    };
-    let role = match (entity, record.role) {
-        (ResultEntity::Edge(_), HistoryRole::StartEdge) => PrismSubentityRole::StartEdge,
-        (ResultEntity::Edge(_), HistoryRole::EndEdge) => PrismSubentityRole::EndEdge,
-        (ResultEntity::Edge(_), HistoryRole::LateralEdge) => PrismSubentityRole::LateralEdge,
-        (ResultEntity::Vertex(_), HistoryRole::StartVertex) => PrismSubentityRole::StartVertex,
-        (ResultEntity::Vertex(_), HistoryRole::EndVertex) => PrismSubentityRole::EndVertex,
-        _ => {
-            return Err(Phase::History.refused(
-                Kind::IncompleteHistory,
-                Entity::Body,
-                format!(
-                    "extrusion {entity:?} role {:?}: expected a matching edge or vertex role",
-                    record.role
-                ),
-            ));
-        }
-    };
+    let source = map_history_source(record.source, entity)?;
+    let role = map_history_role(entity, record.role)?;
     if matches!(
         role,
         PrismSubentityRole::StartEdge | PrismSubentityRole::EndEdge
     ) && !matches!(source, PrismHistorySource::Curve(_))
     {
-        return Err(Phase::History.refused(
-            Kind::IncompleteHistory,
-            Entity::Body,
-            format!(
-                "extrusion {entity:?} role {role:?}, source {source:?}: expected a curve parent"
-            ),
-        ));
+        return Err(history_refused(format!(
+            "extrusion {entity:?} role {role:?}, source {source:?}: expected a curve parent"
+        )));
     }
     Ok((source, role))
 }
+
+fn map_history_source(
+    source: HistorySource,
+    entity: ResultEntity,
+) -> Result<PrismHistorySource, EvaluationFailure> {
+    match source {
+        HistorySource::Curve(id) => Ok(PrismHistorySource::Curve(id.0)),
+        HistorySource::Vertex(id) => Ok(PrismHistorySource::Vertex(id.0)),
+        _ => Err(history_refused(format!(
+            "extrusion {entity:?} source {source:?}: expected a curve or vertex"
+        ))),
+    }
+}
+
+fn map_history_role(
+    entity: ResultEntity,
+    role: HistoryRole,
+) -> Result<PrismSubentityRole, EvaluationFailure> {
+    match (entity, role) {
+        (ResultEntity::Edge(_), HistoryRole::StartEdge) => Ok(PrismSubentityRole::StartEdge),
+        (ResultEntity::Edge(_), HistoryRole::EndEdge) => Ok(PrismSubentityRole::EndEdge),
+        (ResultEntity::Edge(_), HistoryRole::LateralEdge) => Ok(PrismSubentityRole::LateralEdge),
+        (ResultEntity::Vertex(_), HistoryRole::StartVertex) => Ok(PrismSubentityRole::StartVertex),
+        (ResultEntity::Vertex(_), HistoryRole::EndVertex) => Ok(PrismSubentityRole::EndVertex),
+        _ => Err(history_refused(format!(
+            "extrusion {entity:?} role {role:?}: expected a matching edge or vertex role"
+        ))),
+    }
+}
 fn edge_midpoint(shape: &Shape) -> Result<[f64; 3], EvaluationFailure> {
-    let measure = || -> Result<[f64; 3], martensite_tkernel::standard::Failure> {
-        let edge = topods::edge(shape)?;
-        let curve = BRepAdaptorCurve::with_edge(&edge)?;
-        let first = curve.first_parameter()?;
-        let last = curve.last_parameter()?;
-        let point = curve.value(first / 2. + last / 2.)?;
-        Ok([point.x(), point.y(), point.z()])
-    };
-    let point = measure().map_err(|cause| {
+    let point = measure_edge_midpoint(shape).map_err(|cause| {
         Phase::Measurement.native(Entity::Body, "extrusion edge midpoint".into(), cause)
     })?;
-    if point.iter().any(|value| !value.is_finite()) {
-        return Err(Phase::Measurement.refused(
-            Kind::InvalidResult,
-            Entity::Body,
-            format!("extrusion edge midpoint {point:?}: expected finite coordinates"),
-        ));
-    }
-    Ok(point)
+    check_finite_representative(point, "edge midpoint")
 }
+
+fn measure_edge_midpoint(shape: &Shape) -> Result<[f64; 3], martensite_tkernel::standard::Failure> {
+    let edge = topods::edge(shape)?;
+    let curve = BRepAdaptorCurve::with_edge(&edge)?;
+    let mid = 0.5 * curve.first_parameter()? + 0.5 * curve.last_parameter()?;
+    let point = curve.value(mid)?;
+    Ok([point.x(), point.y(), point.z()])
+}
+
 pub(super) fn representative(shape: &Shape, entity: &str) -> Result<[f64; 3], EvaluationFailure> {
     if let Ok(vertex) = martensite_tkbrep::topods::vertex(shape) {
-        let point = martensite_tkbrep::brep::BRepTool::pnt(&vertex).map_err(|cause| {
-            Phase::Measurement.native(Entity::Body, format!("extrusion {entity:?} vertex"), cause)
+        let p = martensite_tkbrep::brep::BRepTool::pnt(&vertex).map_err(|c| {
+            Phase::Measurement.native(Entity::Body, format!("extrusion {entity:?} vertex"), c)
         })?;
-        return check_finite_representative([point.x(), point.y(), point.z()], entity);
+        return check_finite_representative([p.x(), p.y(), p.z()], entity);
     }
     let mut bounds = BoundingBox3::default();
-    BRepBndLib::add_optimal(shape, &mut bounds, false, false).map_err(|cause| {
+    BRepBndLib::add_optimal(shape, &mut bounds, false, false).map_err(|c| {
         Phase::Measurement.native(
             Entity::Body,
             format!("extrusion {entity:?} analytic bounds"),
-            cause,
+            c,
         )
     })?;
     let center = match bounds.center() {
-        Some(center) => [center.x(), center.y(), center.z()],
+        Some(c) => [c.x(), c.y(), c.z()],
         None => degenerate_vertex_point(shape, entity)?,
     };
     check_finite_representative(center, entity)

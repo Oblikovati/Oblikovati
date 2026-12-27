@@ -206,14 +206,8 @@ impl PartInteractiveTool {
                 reason: format!("{command} number {value}: expected a selection or an option"),
             };
         };
-        let positive = self.requires_positive(id);
-        if !value.is_finite() || (positive && value <= 0.0) {
-            let msg = if positive {
-                "numeric magnitude must be finite and strictly positive"
-            } else {
-                "numeric parameter must be finite"
-            };
-            return ToolStepOutcome::Rejected { reason: msg.into() };
+        if let Some(reason) = validate_primary_number(value, self.requires_positive(id)) {
+            return ToolStepOutcome::Rejected { reason };
         }
         let formatted = format!("{value}");
         self.values
@@ -233,14 +227,18 @@ impl PartInteractiveTool {
         if is_reference(word) {
             return self.record_pick(word.to_owned());
         }
-        let Some(matched) = self
+        self.select_option_keyword(word)
+    }
+
+    fn select_option_keyword(&mut self, word: &str) -> ToolStepOutcome {
+        let matched = self
             .spec
             .meta
             .options
             .iter()
             .copied()
-            .find(|opt| opt.eq_ignore_ascii_case(word))
-        else {
+            .find(|opt| opt.eq_ignore_ascii_case(word));
+        let Some(matched) = matched else {
             return ToolStepOutcome::Rejected {
                 reason: format!("unknown option {word:?} for {}", self.spec.meta.command_id),
             };
@@ -326,6 +324,42 @@ impl PartInteractiveTool {
         (!self.panel_spec().is_valid())
             .then(|| format!("complete required inputs for {}", self.spec.meta.label))
     }
+
+    fn attach_panel_notes(&self, panel: &mut PropertyPanelSpec) {
+        for field in self.all_fields().filter(|field| self.shows(field.id())) {
+            if let FieldBlueprint::Rows { id, spec } = field {
+                let rows = spec.rows(self.values.get(id));
+                range_note(panel, id, spec, &rows, &self.parameters);
+            }
+        }
+        if let Some((above, text)) =
+            computed_size(self.command_id(), &self.values, &self.parameters)
+        {
+            note_after(panel, above, "value", text);
+        }
+    }
+
+    fn validate_panel_field(&self, id: &str, value: &PanelValue) -> Result<FieldBlueprint, String> {
+        let field = self
+            .find_field(id)
+            .ok_or_else(|| format!("field {id} is not declared on {}", self.command_id()))?;
+        if !field.accepts(value) {
+            return Err(format!("invalid value for panel field {id}"));
+        }
+        Ok(field)
+    }
+}
+
+fn validate_primary_number(value: f64, positive: bool) -> Option<String> {
+    if !value.is_finite() || (positive && value <= 0.0) {
+        let msg = if positive {
+            "numeric magnitude must be finite and strictly positive"
+        } else {
+            "numeric parameter must be finite"
+        };
+        return Some(msg.into());
+    }
+    None
 }
 
 impl InteractiveTool for PartInteractiveTool {
@@ -343,22 +377,12 @@ impl InteractiveTool for PartInteractiveTool {
 
     fn panel_spec(&self) -> PropertyPanelSpec {
         let mut panel = build_panel(self.spec, self.mode, &self.values);
-        for field in self.all_fields().filter(|field| self.shows(field.id())) {
-            if let FieldBlueprint::Rows { id, spec } = field {
-                let rows = spec.rows(self.values.get(id));
-                range_note(&mut panel, id, spec, &rows, &self.parameters);
-            }
-        }
+        self.attach_panel_notes(&mut panel);
         let command = self.command_id();
-        let size = computed_size(command, &self.values, &self.parameters);
-        if let Some((above, text)) = size {
-            note_after(&mut panel, above, "value", text);
-        }
         for field in self.all_fields() {
             let refused = || refusal(command, field.id(), &self.values, &self.parameters);
             if let Some(reason) = self.field_quantity_error(field).or_else(refused) {
-                let reason = Diagnostic::new(Severity::Error, "P006", reason);
-                panel.refuse_field(field.id(), reason);
+                panel.refuse_field(field.id(), Diagnostic::new(Severity::Error, "P006", reason));
             }
         }
         panel
@@ -392,16 +416,10 @@ impl InteractiveTool for PartInteractiveTool {
             let done = self.edit_list(list, place, &value);
             return self.after_edit(field_id, done);
         }
-        let Some(field) = self.find_field(field_id) else {
-            return ToolStepOutcome::Rejected {
-                reason: format!("field {field_id} is not declared on {}", self.command_id()),
-            };
+        let field = match self.validate_panel_field(field_id, &value) {
+            Ok(field) => field,
+            Err(reason) => return ToolStepOutcome::Rejected { reason },
         };
-        if !field.accepts(&value) {
-            return ToolStepOutcome::Rejected {
-                reason: format!("invalid value for panel field {field_id}"),
-            };
-        }
         match field {
             FieldBlueprint::Button { press, .. } => press(&mut self.values),
             _ => {

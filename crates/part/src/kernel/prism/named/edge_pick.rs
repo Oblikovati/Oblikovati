@@ -43,13 +43,8 @@ impl NamedSolid {
                 "edge pick tolerance {tolerance}: expected a finite positive length"
             ));
         }
-        let Some(end) = ray_end(
-            self.native_shape(history, document)?,
-            point,
-            direction,
-            tolerance,
-        )?
-        else {
+        let body = self.native_shape(history, document)?;
+        let Some(end) = ray_end(body, point, direction, tolerance)? else {
             return Ok(Vec::new());
         };
         self.edge_hits_on_segment(history, document, [point, end])
@@ -62,18 +57,18 @@ impl NamedSolid {
         document: DocumentGuid,
         segment: [[f64; 3]; 2],
     ) -> Result<Vec<NamedEdgeHit>, String> {
-        let (ray, direction) = segment_edge(segment)?;
+        let (ray, dir) = segment_edge(segment)?;
         let mut hits = Vec::new();
         for key in self.subentity_reference_keys(history, document)? {
             if ReferenceEnvelope::decode(&key)
-                .map_err(|cause| cause.to_string())?
+                .map_err(|c| c.to_string())?
                 .kind
                 != 2
             {
                 continue;
             }
             let edge = self.native_edge(history, document, &key)?;
-            hits.push(edge_distance(edge, &ray, &key, segment[0], direction)?);
+            hits.push(edge_distance(edge, &ray, &key, segment[0], dir)?);
         }
         hits.sort_by(|a, b| {
             a.reach
@@ -104,70 +99,79 @@ impl NamedSolid {
 
 fn ray_end(
     body: &Shape,
-    point: [f64; 3],
-    direction: [f64; 3],
-    tolerance: f64,
+    pt: [f64; 3],
+    dir: [f64; 3],
+    tol: f64,
 ) -> Result<Option<[f64; 3]>, String> {
-    use martensite_tkmath::bnd::BoundingBox3;
-    use martensite_tktopalgo::brep_bnd_lib::BRepBndLib;
-    let length = direction[0].hypot(direction[1]).hypot(direction[2]);
-    if !length.is_finite() || length == 0. || point.iter().any(|value| !value.is_finite()) {
+    let unit = normalize_pick_ray(pt, dir)?;
+    let (min, max) = body_bounds(body)?;
+    let Some(far) = expanded_bounds_exit(pt, unit, min, max, tol)? else {
+        return Ok(None);
+    };
+    Ok(Some(std::array::from_fn(|a| pt[a] + unit[a] * (far + tol))))
+}
+
+fn normalize_pick_ray(point: [f64; 3], dir: [f64; 3]) -> Result<[f64; 3], String> {
+    let len = dir[0].hypot(dir[1]).hypot(dir[2]);
+    if !len.is_finite() || len == 0. || point.iter().any(|v| !v.is_finite()) {
         return Err(format!(
-            "edge ray {point:?} {direction:?}: expected finite point and nonzero direction"
+            "edge ray {point:?} {dir:?}: expected finite point and nonzero direction"
         ));
     }
-    let unit = direction.map(|value| value / length);
+    Ok(dir.map(|v| v / len))
+}
+
+fn body_bounds(body: &Shape) -> Result<([f64; 3], [f64; 3]), String> {
+    use martensite_tkmath::bnd::BoundingBox3;
+    use martensite_tktopalgo::brep_bnd_lib::BRepBndLib;
     let mut bounds = BoundingBox3::default();
-    BRepBndLib::add_optimal(body, &mut bounds, false, false).map_err(|cause| cause.to_string())?;
+    BRepBndLib::add_optimal(body, &mut bounds, false, false).map_err(|c| c.to_string())?;
     if bounds.is_void() {
         return Err("edge ray bounds: expected a nonempty body".into());
     }
-    let limits = bounds.limits();
-    let minimum = [limits.x_min, limits.y_min, limits.z_min];
-    let maximum = [limits.x_max, limits.y_max, limits.z_max];
-    let Some(farthest) = expanded_bounds_exit(point, unit, minimum, maximum, tolerance)? else {
-        return Ok(None);
-    };
-    Ok(Some(std::array::from_fn(|axis| {
-        point[axis] + unit[axis] * (farthest + tolerance)
-    })))
+    let l = bounds.limits();
+    Ok(([l.x_min, l.y_min, l.z_min], [l.x_max, l.y_max, l.z_max]))
 }
 
 fn expanded_bounds_exit(
-    point: [f64; 3],
-    direction: [f64; 3],
-    minimum: [f64; 3],
-    maximum: [f64; 3],
-    tolerance: f64,
+    pt: [f64; 3],
+    dir: [f64; 3],
+    min: [f64; 3],
+    max: [f64; 3],
+    tol: f64,
 ) -> Result<Option<f64>, String> {
-    let mut enter: f64 = 0.;
-    let mut exit: f64 = f64::INFINITY;
-    for axis in 0..3 {
-        let low = minimum[axis] - tolerance;
-        let high = maximum[axis] + tolerance;
-        if !low.is_finite() || !high.is_finite() || low > high {
-            return Err(format!(
-                "edge bounds {low}..{high}: expected finite ordered bounds"
-            ));
-        }
-        if direction[axis] == 0. {
-            if point[axis] < low || point[axis] > high {
-                return Ok(None);
-            }
-            continue;
-        }
-        let first = (low - point[axis]) / direction[axis];
-        let second = (high - point[axis]) / direction[axis];
-        enter = enter.max(first.min(second));
-        exit = exit.min(first.max(second));
-        if enter > exit {
+    let (mut enter, mut exit) = (0.0_f64, f64::INFINITY);
+    for a in 0..3 {
+        let Some((ne, nx)) = slab_clip(pt[a], dir[a], min[a] - tol, max[a] + tol, (enter, exit))?
+        else {
             return Ok(None);
-        }
+        };
+        (enter, exit) = (ne, nx);
     }
     if !exit.is_finite() {
         return Err(format!("edge ray exit {exit}: expected finite body bounds"));
     }
     Ok(Some(exit))
+}
+
+fn slab_clip(
+    p: f64,
+    d: f64,
+    low: f64,
+    high: f64,
+    (enter, exit): (f64, f64),
+) -> Result<Option<(f64, f64)>, String> {
+    if !low.is_finite() || !high.is_finite() || low > high {
+        return Err(format!(
+            "edge bounds {low}..{high}: expected finite ordered bounds"
+        ));
+    }
+    if d == 0. {
+        return Ok((p >= low && p <= high).then_some((enter, exit)));
+    }
+    let (t0, t1) = ((low - p) / d, (high - p) / d);
+    let (ne, nx) = (enter.max(t0.min(t1)), exit.min(t0.max(t1)));
+    Ok((ne <= nx).then_some((ne, nx)))
 }
 
 fn segment_edge([start, end]: [[f64; 3]; 2]) -> Result<(Shape, [f64; 3]), String> {
@@ -193,70 +197,75 @@ fn edge_distance(
     ray: &Shape,
     key: &[u8],
     start: [f64; 3],
-    direction: [f64; 3],
+    dir: [f64; 3],
 ) -> Result<NamedEdgeHit, String> {
-    let extrema = BRepExtremaDistShapeShape::with_shapes(edge, ray, Default::default())
-        .map_err(|cause| cause.to_string())?;
-    let distance = extrema.value().map_err(|cause| cause.to_string())?;
-    if !extrema.is_done() || extrema.nb_solution() <= 0 || !distance.is_finite() || distance < 0. {
+    let ext = BRepExtremaDistShapeShape::with_shapes(edge, ray, Default::default())
+        .map_err(|c| c.to_string())?;
+    let distance = ext.value().map_err(|c| c.to_string())?;
+    if !ext.is_done() || ext.nb_solution() <= 0 || !distance.is_finite() || distance < 0. {
         return Err(format!(
             "edge {key:?}, distance {distance}, solutions {}: expected completed finite extrema",
-            extrema.nb_solution()
+            ext.nb_solution()
         ));
     }
-    let (mut reach, mut nearest) = (f64::INFINITY, start);
-    for index in 1..=extrema.nb_solution() {
-        let point = extrema
-            .point_on_shape2(index)
-            .map_err(|cause| cause.to_string())?;
-        let coordinates = [point.x(), point.y(), point.z()];
-        let value: f64 = (0..3)
-            .map(|axis| (coordinates[axis] - start[axis]) * direction[axis])
-            .sum();
-        if !value.is_finite() {
-            return Err(format!(
-                "edge {key:?}, ray reach {value}: expected a finite distance"
-            ));
-        }
-        if value < reach {
-            let on_edge = extrema
-                .point_on_shape1(index)
-                .map_err(|cause| cause.to_string())?;
-            (reach, nearest) = (value, [on_edge.x(), on_edge.y(), on_edge.z()]);
-        }
-    }
+    let (reach, point) = nearest_extrema_solution(&ext, key, start, dir)?;
     Ok(NamedEdgeHit {
         key: key.to_vec(),
         distance,
         reach,
-        point: nearest,
+        point,
     })
+}
+
+fn nearest_extrema_solution(
+    ext: &BRepExtremaDistShapeShape,
+    key: &[u8],
+    start: [f64; 3],
+    dir: [f64; 3],
+) -> Result<(f64, [f64; 3]), String> {
+    let (mut reach, mut nearest) = (f64::INFINITY, start);
+    for i in 1..=ext.nb_solution() {
+        let p = ext.point_on_shape2(i).map_err(|c| c.to_string())?;
+        let val =
+            (p.x() - start[0]) * dir[0] + (p.y() - start[1]) * dir[1] + (p.z() - start[2]) * dir[2];
+        if !val.is_finite() {
+            return Err(format!(
+                "edge {key:?}, ray reach {val}: expected a finite distance"
+            ));
+        }
+        if val < reach {
+            let e = ext.point_on_shape1(i).map_err(|c| c.to_string())?;
+            (reach, nearest) = (val, [e.x(), e.y(), e.z()]);
+        }
+    }
+    Ok((reach, nearest))
 }
 
 /// Sample one native edge for display, in the coordinates of its shape.
 pub(crate) fn edge_segments(shape: &Shape, deflection: f64) -> Result<Vec<[[f64; 3]; 2]>, String> {
     use martensite_tkbrep::{brep_adaptor::BRepAdaptorCurve, topods};
     use martensite_tkg3d::adaptor3d::Adaptor3dCurve;
-    let edge = topods::edge(shape).map_err(|cause| cause.to_string())?;
-    let curve = BRepAdaptorCurve::with_edge(&edge).map_err(|cause| cause.to_string())?;
+    let edge = topods::edge(shape).map_err(|c| c.to_string())?;
+    let curve = BRepAdaptorCurve::with_edge(&edge).map_err(|c| c.to_string())?;
     let range = [
-        curve.first_parameter().map_err(|cause| cause.to_string())?,
-        curve.last_parameter().map_err(|cause| cause.to_string())?,
+        curve.first_parameter().map_err(|c| c.to_string())?,
+        curve.last_parameter().map_err(|c| c.to_string())?,
     ];
-    let effective = super::super::mesh::effective_chord_error(shape, deflection);
-    let parameters = super::discretize::curve_parameters(shape, range, effective)?;
-    let at = |parameter: f64| {
-        let point = curve.value(parameter).map_err(|cause| cause.to_string())?;
-        Ok([point.x(), point.y(), point.z()])
-    };
-    let points: Vec<[f64; 3]> = parameters
+    let eff = super::super::mesh::effective_chord_error(shape, deflection);
+    let params = super::discretize::curve_parameters(shape, range, eff)?;
+    let pts: Vec<_> = params
         .into_iter()
-        .map(at)
-        .collect::<Result<_, String>>()?;
-    if points.iter().flatten().any(|value| !value.is_finite()) {
+        .map(|t| {
+            curve
+                .value(t)
+                .map(|p| [p.x(), p.y(), p.z()])
+                .map_err(|c| c.to_string())
+        })
+        .collect::<Result<_, _>>()?;
+    if pts.iter().flatten().any(|v| !v.is_finite()) {
         return Err(format!(
-            "display points {points:?}: expected finite coordinates"
+            "display points {pts:?}: expected finite coordinates"
         ));
     }
-    Ok(points.windows(2).map(|pair| [pair[0], pair[1]]).collect())
+    Ok(pts.windows(2).map(|w| [w[0], w[1]]).collect())
 }

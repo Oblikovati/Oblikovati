@@ -42,20 +42,30 @@ fn parse_edited_seat(
     let (diameter, depth, angle) = seat_sizes(current);
     match args["seat"].as_str().unwrap_or_default() {
         "None" => Ok(HoleSeat::None),
-        "Counterbore" => Ok(HoleSeat::Counterbore {
-            diameter: seat_size(doc, args, "seat_diameter", diameter)?,
-            depth: seat_size(doc, args, "seat_depth", depth)?,
-        }),
-        "Spotface" => Ok(HoleSeat::Spotface {
-            diameter: seat_size(doc, args, "seat_diameter", diameter)?,
-            depth: seat_size(doc, args, "seat_depth", depth)?,
-        }),
+        "Counterbore" => parse_cylindrical_seat(doc, args, diameter, depth, false),
+        "Spotface" => parse_cylindrical_seat(doc, args, diameter, depth, true),
         "Countersink" => parse_edited_countersink(doc, args, diameter, angle),
         _ => Err(wire_err(
             format!("hole seat {}", args["seat"]),
             "None, Counterbore, Countersink, or Spotface",
         )),
     }
+}
+
+fn parse_cylindrical_seat(
+    doc: &PartDocument,
+    args: &Value,
+    diameter: Option<DatumLength>,
+    depth: Option<DatumLength>,
+    spotface: bool,
+) -> Result<HoleSeat, DomainError> {
+    let diameter = seat_size(doc, args, "seat_diameter", diameter)?;
+    let depth = seat_size(doc, args, "seat_depth", depth)?;
+    Ok(if spotface {
+        HoleSeat::Spotface { diameter, depth }
+    } else {
+        HoleSeat::Counterbore { diameter, depth }
+    })
 }
 
 fn seat_size(
@@ -192,22 +202,27 @@ fn apply_hole_extent(
 ) -> Result<bool, DomainError> {
     let args = req.args.0.as_ref();
     let depth = strict_positive_scalar(req, 1, "depth")?;
-    let term = args
-        .and_then(|v| v.get("termination"))
-        .and_then(Value::as_str);
+    let term = args.and_then(|v| v["termination"].as_str());
     match term.map(str::to_ascii_lowercase).as_deref() {
         Some("throughall") => Ok(set_extent(recipe, HoleExtent::ThroughAll)),
         Some("distance") => apply_distance_extent(doc, recipe, args, depth),
-        Some("tosurface") => Ok(set_extent(
-            recipe,
-            hole_to_surface(doc, eval, args, &recipe.extent)?,
-        )),
+        Some("tosurface") => apply_to_surface_extent(doc, eval, recipe, args),
         Some(o) => Err(wire_err(
             format!("edit hole termination {o:?}"),
             "ThroughAll, Distance, or ToSurface",
         )),
         None => apply_implicit_extent(doc, eval, recipe, args, depth),
     }
+}
+
+fn apply_to_surface_extent(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    recipe: &mut HoleRecipe,
+    args: Option<&Value>,
+) -> Result<bool, DomainError> {
+    let extent = hole_to_surface(doc, eval, args, &recipe.extent)?;
+    Ok(set_extent(recipe, extent))
 }
 
 fn set_extent(recipe: &mut HoleRecipe, extent: HoleExtent) -> bool {
@@ -260,20 +275,20 @@ fn strict_positive_scalar(
     idx: i64,
     field: &str,
 ) -> Result<Option<f64>, DomainError> {
-    let Some(entry) = req
-        .scalars
-        .as_deref()
-        .and_then(|s| s.iter().find(|e| e.index == idx))
-    else {
+    let Some(scalars) = req.scalars.as_deref() else {
         return Ok(None);
     };
-    let val = parse_leading_f64(&entry.value)
+    let Some(entry) = scalars.iter().find(|e| e.index == idx) else {
+        return Ok(None);
+    };
+    let err = || {
+        wire_err(
+            format!("edit hole {field} {:?}", entry.value),
+            "finite positive number",
+        )
+    };
+    parse_leading_f64(&entry.value)
         .filter(|v| *v > 0.0)
-        .ok_or_else(|| {
-            wire_err(
-                format!("edit hole {field} {:?}", entry.value),
-                "finite positive number",
-            )
-        })?;
-    Ok(Some(val))
+        .map(Some)
+        .ok_or_else(err)
 }

@@ -28,30 +28,41 @@ pub(super) fn apply_edit(
         return Err(wire_err(SUBJECT, "DirectEdit definition"));
     };
     let mut recipe = d.recipe();
-    let first = recipe.operations.first_mut();
-    let first = first.ok_or_else(|| wire_err(SUBJECT, "sub-operation"))?;
+    apply_direct_edit_patch(doc, eval, &mut recipe, req)?;
+    let updated = DirectEditDefinition::from_recipe(recipe).map_err(|c| wire_err(SUBJECT, c))?;
+    Ok(PartFeatureDefinition::DirectEdit(Box::new(updated)))
+}
+
+fn apply_direct_edit_patch(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    recipe: &mut crate::feature::direct_edit::DirectEditRecipe,
+    req: &EditFeatureArgs,
+) -> Result<(), DomainError> {
+    let first = recipe
+        .operations
+        .first_mut()
+        .ok_or_else(|| wire_err(SUBJECT, "sub-operation"))?;
     let args = req.args.0.as_ref().unwrap_or(&Value::Null);
     require_same_mode(args, &first.kind)?;
     let body = json_selector_str(args, "body")?;
-    let scalars = req.scalars.as_deref().unwrap_or_default();
-    let number = scalars.iter().find(|entry| entry.index == 0);
+    let number = req
+        .scalars
+        .as_deref()
+        .unwrap_or_default()
+        .iter()
+        .find(|e| e.index == 0);
     if body.is_none() && number.is_none() {
-        let got = format!("{SUBJECT} scalars={scalars:?} args={args}");
-        return Err(wire_err(got, "scalar 0 or a body argument"));
+        let msg = format!("{SUBJECT} scalars={:?} args={args}", req.scalars);
+        return Err(wire_err(msg, "scalar 0 or a body argument"));
     }
-    if let Some(number) = number {
-        set_number(
-            &mut first.kind,
-            &number.value,
-            evaluate(doc, &number.value)?,
-        )?;
+    if let Some(n) = number {
+        set_number(&mut first.kind, &n.value, evaluate(doc, &n.value)?)?;
     }
-    if let Some(body) = body {
-        recipe.body = resolve_body_selector(&eval.evaluate(doc)?, body, "body")?;
+    if let Some(b) = body {
+        recipe.body = resolve_body_selector(&eval.evaluate(doc)?, b, "body")?;
     }
-    let updated = DirectEditDefinition::from_recipe(recipe);
-    let updated = updated.map_err(|cause| wire_err(SUBJECT, cause))?;
-    Ok(PartFeatureDefinition::DirectEdit(Box::new(updated)))
+    Ok(())
 }
 
 /// Another mode needs other inputs, such as an axis, and an edit has no arguments for them.
@@ -84,36 +95,39 @@ fn evaluate(doc: &PartDocument, text: &str) -> Result<Quantity, DomainError> {
 fn set_number(
     kind: &mut DirectEditOperationKind,
     text: &str,
-    quantity: Quantity,
+    qty: Quantity,
 ) -> Result<(), DomainError> {
     let mode = kind.mode().label();
-    let refuse = |expected: &str| {
-        Err(wire_err(
-            format!("{SUBJECT} {mode} scalar {text:?}"),
-            expected,
-        ))
-    };
-    let (value, dimension) = (quantity.value, quantity.dimension);
-    let is_plain = dimension == Dimension::Unitless;
+    let err = |exp: &str| Err(wire_err(format!("{SUBJECT} {mode} scalar {text:?}"), exp));
+    let (v, dim, plain) = (
+        qty.value,
+        qty.dimension,
+        qty.dimension == Dimension::Unitless,
+    );
     match kind {
         DirectEditOperationKind::Scale {
             uniform, factors, ..
-        } if is_plain && value > 0.0 => (*uniform, *factors) = (value, [value; 3]),
-        DirectEditOperationKind::Scale { .. } => return refuse("a factor of more than zero"),
-        DirectEditOperationKind::Move { translation, .. }
-            if is_plain || dimension == Dimension::Length =>
-        {
-            translation[0] = value;
+        } if plain && v > 0.0 => {
+            (*uniform, *factors) = (v, [v; 3]);
         }
-        DirectEditOperationKind::Move { .. } => return refuse("a length"),
-        DirectEditOperationKind::Rotate { angle_deg, .. } if is_plain => *angle_deg = value,
-        DirectEditOperationKind::Rotate { angle_deg, .. } if dimension == Dimension::Angle => {
-            *angle_deg = value.to_degrees();
+        DirectEditOperationKind::Move { translation, .. } if plain || dim == Dimension::Length => {
+            translation[0] = v;
         }
-        DirectEditOperationKind::Rotate { .. } => return refuse("an angle"),
-        DirectEditOperationKind::Size { .. } | DirectEditOperationKind::Delete { .. } => {
-            return refuse("no number; this mode has none that can change");
+        DirectEditOperationKind::Rotate { angle_deg, .. } if plain || dim == Dimension::Angle => {
+            *angle_deg = if plain { v } else { v.to_degrees() };
         }
+        _ => return err(expected_scalar_kind(kind)),
     }
     Ok(())
+}
+
+fn expected_scalar_kind(kind: &DirectEditOperationKind) -> &'static str {
+    match kind {
+        DirectEditOperationKind::Scale { .. } => "a factor of more than zero",
+        DirectEditOperationKind::Move { .. } => "a length",
+        DirectEditOperationKind::Rotate { .. } => "an angle",
+        DirectEditOperationKind::Size { .. } | DirectEditOperationKind::Delete { .. } => {
+            "no number; this mode has none that can change"
+        }
+    }
 }

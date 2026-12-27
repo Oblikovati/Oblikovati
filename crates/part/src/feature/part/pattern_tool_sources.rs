@@ -80,14 +80,14 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         out: &mut Vec<PatternFeatureSource<'a>>,
     ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         match definition {
-            PartFeatureDefinition::SketchRevolve(revolve) => {
-                self.resolve_revolve_pattern_source(acc, source, revolve, out)
+            PartFeatureDefinition::SketchRevolve(r) => {
+                self.resolve_revolve_pattern_source(acc, source, r, out)
             }
-            PartFeatureDefinition::SketchSweep(sweep) => {
-                self.resolve_sweep_pattern_source(acc, source, sweep, out)
+            PartFeatureDefinition::SketchSweep(s) => {
+                self.resolve_sweep_pattern_source(acc, source, s, out)
             }
-            PartFeatureDefinition::Mirror(mirror) => {
-                self.resolve_mirror_pattern_source(acc, source, mirror, out)
+            PartFeatureDefinition::Mirror(m) => {
+                self.resolve_mirror_pattern_source(acc, source, m, out)
             }
             other => Err(PartFeatureFailure::Unsupported(format!(
                 "pattern source {source:?} ({}): expected a revolve, sweep, or feature mirror",
@@ -122,10 +122,11 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
     ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let (slot, sources, target_keys) =
             self.resolve_pattern_sources(snapshot, backend, req.source_ids, req.solid_mode)?;
+        let body = &self.bodies[&slot];
         let result = evaluate_pattern_backend(
             backend,
             req.feature,
-            &self.bodies[&slot],
+            body,
             sources,
             req.occurrences,
             req.boundary,
@@ -145,20 +146,11 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         revolve: &'a SketchRevolveDefinition,
         out: &mut Vec<PatternFeatureSource<'a>>,
     ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
-        let Some((operation, key, target_source)) = revolve.boolean_target() else {
+        if revolve.boolean_target().is_none() {
             return self.fallback_solid_or_refuse(acc, source, "revolve", out);
-        };
-        self.require_common_slot(acc.backend, acc.slot, source, target_source, key)?;
-        let resolved = revolve
-            .resolve_for_replay(acc.snapshot, &self.datums)
-            .map_err(|cause| PartFeatureFailure::RevolveInput(Box::new(cause)))?;
-        acc.target_keys.push(key);
-        out.push(PatternFeatureSource::Tool(Box::new(PatternToolSource {
-            source,
-            kind: PatternToolKind::Revolve(Box::new(resolved)),
-            operation,
-            pre_motions: Vec::new(),
-        })));
+        }
+        let tool = self.resolve_revolve_as_tool(acc, source, revolve)?;
+        out.push(PatternFeatureSource::Tool(Box::new(tool)));
         Ok(())
     }
 
@@ -169,20 +161,11 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         sweep: &'a SketchSweepDefinition,
         out: &mut Vec<PatternFeatureSource<'a>>,
     ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
-        let Some((operation, key, target_source)) = sweep.boolean_target() else {
+        if sweep.boolean_target().is_none() {
             return self.fallback_solid_or_refuse(acc, source, "sweep", out);
-        };
-        self.require_common_slot(acc.backend, acc.slot, source, target_source, key)?;
-        let resolved = sweep
-            .resolve_for_replay(acc.snapshot, &self.datums)
-            .map_err(|cause| PartFeatureFailure::SweepInput(Box::new(cause)))?;
-        acc.target_keys.push(key);
-        out.push(PatternFeatureSource::Tool(Box::new(PatternToolSource {
-            source,
-            kind: PatternToolKind::Sweep(Box::new(resolved)),
-            operation,
-            pre_motions: Vec::new(),
-        })));
+        }
+        let tool = self.resolve_sweep_as_tool(acc, source, sweep)?;
+        out.push(PatternFeatureSource::Tool(Box::new(tool)));
         Ok(())
     }
 
@@ -213,26 +196,16 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         visited: &mut BTreeSet<FeatureId>,
     ) -> Result<Vec<PatternToolSource<'a>>, PartFeatureFailure<crate::kernel::EvaluationFailure>>
     {
-        if depth >= MAX_MIRROR_RECURSION_DEPTH {
-            return Err(PartFeatureFailure::Unsupported(format!(
-                "mirror source {mirror_id:?}: recursion depth {depth} exceeds limit {MAX_MIRROR_RECURSION_DEPTH}"
-            )));
-        }
-        if !visited.insert(mirror_id) {
-            return Err(PartFeatureFailure::Unsupported(format!(
-                "mirror source {mirror_id:?}: cyclic mirror feature reference"
-            )));
-        }
+        check_mirror_recursion(mirror_id, depth, visited)?;
         let plane = self.resolve_mirror_plane(mirror)?;
-        let reflection = ResolvedBodyMotion::Reflection {
+        let refl = ResolvedBodyMotion::Reflection {
             origin: plane.origin,
             normal: plane.normal,
         };
         let mut collected = Vec::new();
         for &child in &mirror.recipe().sources {
-            let child_tools = self.resolve_mirror_child_tools(acc, child, depth + 1, visited)?;
-            for mut tool in child_tools {
-                tool.pre_motions.push(reflection);
+            for mut tool in self.resolve_mirror_child_tools(acc, child, depth + 1, visited)? {
+                tool.pre_motions.push(refl);
                 collected.push(tool);
             }
         }
@@ -255,17 +228,17 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
             .get(child)
             .map_err(|cause| PartFeatureFailure::Unsupported(cause.to_string()))?;
         match authored.definition() {
-            PartFeatureDefinition::SketchPrism(prism) => self
-                .resolve_prism_as_tool(acc, child, prism)
-                .map(|t| vec![t]),
-            PartFeatureDefinition::SketchRevolve(revolve) => self
-                .resolve_revolve_as_tool(acc, child, revolve)
-                .map(|t| vec![t]),
-            PartFeatureDefinition::SketchSweep(sweep) => self
-                .resolve_sweep_as_tool(acc, child, sweep)
-                .map(|t| vec![t]),
-            PartFeatureDefinition::Mirror(nested) if nested.mode() == MirrorMode::Features => {
-                self.collect_mirror_tools(acc, child, nested, depth, visited)
+            PartFeatureDefinition::SketchPrism(p) => {
+                self.resolve_prism_as_tool(acc, child, p).map(|t| vec![t])
+            }
+            PartFeatureDefinition::SketchRevolve(r) => {
+                self.resolve_revolve_as_tool(acc, child, r).map(|t| vec![t])
+            }
+            PartFeatureDefinition::SketchSweep(s) => {
+                self.resolve_sweep_as_tool(acc, child, s).map(|t| vec![t])
+            }
+            PartFeatureDefinition::Mirror(n) if n.mode() == MirrorMode::Features => {
+                self.collect_mirror_tools(acc, child, n, depth, visited)
             }
             other => Err(PartFeatureFailure::Unsupported(format!(
                 "mirror child source {child:?} ({}): expected an extrusion, revolve, sweep, or feature mirror",
@@ -287,25 +260,36 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         })?;
         let current =
             self.require_common_slot(acc.backend, acc.slot, source, target.source(), target.key())?;
-        let body = &self.bodies[&current];
+        let input = self.resolve_prism_tool_input(acc, &self.bodies[&current], prism)?;
+        acc.target_keys.push(target.key());
+        Ok(tool_source(
+            source,
+            PatternToolKind::Prism(Box::new(input)),
+            target.operation(),
+        ))
+    }
+
+    fn resolve_prism_tool_input<'a>(
+        &self,
+        acc: &ToolSlotAccumulator<'a, '_>,
+        body: &crate::kernel::NamedSolid,
+        prism: &'a SketchPrismDefinition,
+    ) -> Result<
+        crate::feature::sketch_prism::ResolvedSketchPrism<'a>,
+        PartFeatureFailure<crate::kernel::EvaluationFailure>,
+    > {
+        let resolve_face = |r: &WorkPlaneFaceReference| {
+            resolve_body_face(&self.bodies, &self.body_lineage, acc.backend, r)
+        };
         let resolver = DatumFaceResolver {
             datums: &self.datums,
-            resolve_face: &|reference: &WorkPlaneFaceReference| {
-                resolve_body_face(&self.bodies, &self.body_lineage, acc.backend, reference)
-            },
+            resolve_face: &resolve_face,
         };
-        let input = prism
+        prism
             .resolve_with_datums(acc.snapshot, &self.datums, &resolver, |plane, dir| {
                 acc.backend.prism_through_all_span(body, plane, dir)
             })
-            .map_err(PartFeatureFailure::Inputs)?;
-        acc.target_keys.push(target.key());
-        Ok(PatternToolSource {
-            source,
-            kind: PatternToolKind::Prism(Box::new(input)),
-            operation: target.operation(),
-            pre_motions: Vec::new(),
-        })
+            .map_err(PartFeatureFailure::Inputs)
     }
 
     fn resolve_revolve_as_tool<'a>(
@@ -314,22 +298,19 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         source: FeatureId,
         revolve: &'a SketchRevolveDefinition,
     ) -> Result<PatternToolSource<'a>, PartFeatureFailure<crate::kernel::EvaluationFailure>> {
-        let Some((operation, key, target_source)) = revolve.boolean_target() else {
-            return Err(PartFeatureFailure::Unsupported(format!(
-                "mirror child source {source:?}: expected a Join, Cut, or Intersect revolve"
-            )));
+        let Some((op, key, target_source)) = revolve.boolean_target() else {
+            return Err(missing_boolean_child(source, "revolve"));
         };
         self.require_common_slot(acc.backend, acc.slot, source, target_source, key)?;
         let resolved = revolve
             .resolve_for_replay(acc.snapshot, &self.datums)
-            .map_err(|cause| PartFeatureFailure::RevolveInput(Box::new(cause)))?;
+            .map_err(|c| PartFeatureFailure::RevolveInput(Box::new(c)))?;
         acc.target_keys.push(key);
-        Ok(PatternToolSource {
+        Ok(tool_source(
             source,
-            kind: PatternToolKind::Revolve(Box::new(resolved)),
-            operation,
-            pre_motions: Vec::new(),
-        })
+            PatternToolKind::Revolve(Box::new(resolved)),
+            op,
+        ))
     }
 
     fn resolve_sweep_as_tool<'a>(
@@ -338,22 +319,19 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         source: FeatureId,
         sweep: &'a SketchSweepDefinition,
     ) -> Result<PatternToolSource<'a>, PartFeatureFailure<crate::kernel::EvaluationFailure>> {
-        let Some((operation, key, target_source)) = sweep.boolean_target() else {
-            return Err(PartFeatureFailure::Unsupported(format!(
-                "mirror child source {source:?}: expected a Join, Cut, or Intersect sweep"
-            )));
+        let Some((op, key, target_source)) = sweep.boolean_target() else {
+            return Err(missing_boolean_child(source, "sweep"));
         };
         self.require_common_slot(acc.backend, acc.slot, source, target_source, key)?;
         let resolved = sweep
             .resolve_for_replay(acc.snapshot, &self.datums)
-            .map_err(|cause| PartFeatureFailure::SweepInput(Box::new(cause)))?;
+            .map_err(|c| PartFeatureFailure::SweepInput(Box::new(c)))?;
         acc.target_keys.push(key);
-        Ok(PatternToolSource {
+        Ok(tool_source(
             source,
-            kind: PatternToolKind::Sweep(Box::new(resolved)),
-            operation,
-            pre_motions: Vec::new(),
-        })
+            PatternToolKind::Sweep(Box::new(resolved)),
+            op,
+        ))
     }
 
     fn fallback_solid_or_refuse<'a>(
@@ -396,6 +374,46 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
     }
 }
 
+fn tool_source<'a>(
+    source: FeatureId,
+    kind: PatternToolKind<'a>,
+    operation: crate::feature::sketch_prism::PrismBoolean,
+) -> PatternToolSource<'a> {
+    PatternToolSource {
+        source,
+        kind,
+        operation,
+        pre_motions: Vec::new(),
+    }
+}
+
+fn missing_boolean_child(
+    source: FeatureId,
+    label: &str,
+) -> PartFeatureFailure<crate::kernel::EvaluationFailure> {
+    PartFeatureFailure::Unsupported(format!(
+        "mirror child source {source:?}: expected a Join, Cut, or Intersect {label}"
+    ))
+}
+
+fn check_mirror_recursion(
+    mirror_id: FeatureId,
+    depth: usize,
+    visited: &mut BTreeSet<FeatureId>,
+) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
+    if depth >= MAX_MIRROR_RECURSION_DEPTH {
+        return Err(PartFeatureFailure::Unsupported(format!(
+            "mirror source {mirror_id:?}: recursion depth {depth} exceeds limit {MAX_MIRROR_RECURSION_DEPTH}"
+        )));
+    }
+    if !visited.insert(mirror_id) {
+        return Err(PartFeatureFailure::Unsupported(format!(
+            "mirror source {mirror_id:?}: cyclic mirror feature reference"
+        )));
+    }
+    Ok(())
+}
+
 /// Find the target body `(source_feature, key)` for a Features-mode mirror recursively (#4367).
 pub(super) fn mirror_target_body_ref(
     snapshot: &DocumentSnapshot,
@@ -424,31 +442,24 @@ fn target_body_ref_for_def(
     definition: &PartFeatureDefinition,
     depth: usize,
 ) -> Result<(FeatureId, Vec<u8>), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
+    let err = |label| {
+        PartFeatureFailure::Unsupported(format!(
+            "mirror source {source_id:?}: expected a boolean {label}"
+        ))
+    };
     match definition {
-        PartFeatureDefinition::SketchPrism(prism) => prism
+        PartFeatureDefinition::SketchPrism(p) => p
             .boolean_target()
             .map(|t| (t.source(), t.key().to_vec()))
-            .ok_or_else(|| {
-                PartFeatureFailure::Unsupported(format!(
-                    "mirror source {source_id:?}: expected a boolean extrusion"
-                ))
-            }),
-        PartFeatureDefinition::SketchRevolve(revolve) => revolve
+            .ok_or_else(|| err("extrusion")),
+        PartFeatureDefinition::SketchRevolve(r) => r
             .boolean_target()
-            .map(|(_, key, src)| (src, key.to_vec()))
-            .ok_or_else(|| {
-                PartFeatureFailure::Unsupported(format!(
-                    "mirror source {source_id:?}: expected a boolean revolve"
-                ))
-            }),
-        PartFeatureDefinition::SketchSweep(sweep) => sweep
+            .map(|(_, k, s)| (s, k.to_vec()))
+            .ok_or_else(|| err("revolve")),
+        PartFeatureDefinition::SketchSweep(s) => s
             .boolean_target()
-            .map(|(_, key, src)| (src, key.to_vec()))
-            .ok_or_else(|| {
-                PartFeatureFailure::Unsupported(format!(
-                    "mirror source {source_id:?}: expected a boolean sweep"
-                ))
-            }),
+            .map(|(_, k, src)| (src, k.to_vec()))
+            .ok_or_else(|| err("sweep")),
         PartFeatureDefinition::Mirror(m) if m.mode() == MirrorMode::Features => {
             mirror_target_body_ref(snapshot, source_id, m, depth)
         }

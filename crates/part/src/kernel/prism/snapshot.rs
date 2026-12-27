@@ -75,11 +75,7 @@ fn copied_prism_entities(
     lineage: &[(PrismFaceRole, Shape)],
     subentities: &[Shape],
 ) -> Result<PrismCopy, EvaluationFailure> {
-    let mut copier = crate::kernel::checked_shape::copy_shape(shape, "prism copy")?;
-    let copied = copier
-        .shape()
-        .map_err(|error| Phase::Copy.native(Entity::Body, String::new(), error))?
-        .clone();
+    let (mut copier, copied) = copy_prism_root(shape)?;
     let faces = lineage
         .iter()
         .map(|(role, source)| Ok((*role, copied_role(&mut copier, *role, source)?)))
@@ -93,29 +89,36 @@ fn copied_prism_entities(
     let report = report::checked_report(&copied, &faces)?;
     Ok((copied, faces, subentities, report))
 }
+
+fn copy_prism_root(
+    shape: &Shape,
+) -> Result<
+    (
+        martensite_tktopalgo::brep_builder_api::BRepBuilderAPICopy,
+        Shape,
+    ),
+    EvaluationFailure,
+> {
+    let mut copier = crate::kernel::checked_shape::copy_shape(shape, "prism copy")?;
+    let copied = copier
+        .shape()
+        .map_err(|error| Phase::Copy.native(Entity::Body, String::new(), error))?
+        .clone();
+    Ok((copier, copied))
+}
+
 fn copied_subentity(
     copier: &mut martensite_tktopalgo::brep_builder_api::BRepBuilderAPICopy,
     index: usize,
     source: &Shape,
 ) -> Result<Shape, EvaluationFailure> {
-    let mapped = copier.modified(source).map_err(|cause| {
-        Phase::Copy.native(
-            Entity::Body,
-            format!("prism subentity {index} copy history"),
-            cause,
-        )
-    })?;
-    if mapped.len() != 1 {
-        return Err(Phase::Copy.refused(
-            Kind::IncompleteHistory,
-            Entity::Body,
-            format!(
-                "prism subentity {index} copied {} shapes: expected exactly one",
-                mapped.len()
-            ),
-        ));
-    }
-    Ok(mapped.first().expect("one copy").clone())
+    copy_unique_mapped(
+        copier,
+        source,
+        Entity::Body,
+        format!("prism subentity {index} copy history"),
+        |n| format!("prism subentity {index} copied {n} shapes: expected exactly one"),
+    )
 }
 
 fn copied_role(
@@ -123,22 +126,27 @@ fn copied_role(
     role: PrismFaceRole,
     source: &Shape,
 ) -> Result<Shape, EvaluationFailure> {
-    let mapped = copier.modified(source).map_err(|cause| {
-        Phase::Copy.native(
-            Entity::Face(role),
-            format!("prism {role:?}: expected copy history"),
-            cause,
-        )
-    })?;
+    copy_unique_mapped(
+        copier,
+        source,
+        Entity::Face(role),
+        format!("prism {role:?}: expected copy history"),
+        |n| format!("prism {role:?} copied {n} shapes: expected one preserved role"),
+    )
+}
+
+fn copy_unique_mapped(
+    copier: &mut martensite_tktopalgo::brep_builder_api::BRepBuilderAPICopy,
+    source: &Shape,
+    entity: Entity,
+    history_msg: String,
+    count_msg: impl FnOnce(usize) -> String,
+) -> Result<Shape, EvaluationFailure> {
+    let mapped = copier
+        .modified(source)
+        .map_err(|cause| Phase::Copy.native(entity.clone(), history_msg, cause))?;
     if mapped.len() != 1 {
-        return Err(Phase::Copy.refused(
-            Kind::IncompleteHistory,
-            Entity::Face(role),
-            format!(
-                "prism {role:?} copied {} shapes: expected one preserved role",
-                mapped.len()
-            ),
-        ));
+        return Err(Phase::Copy.refused(Kind::IncompleteHistory, entity, count_msg(mapped.len())));
     }
     Ok(mapped.first().expect("one copy").clone())
 }

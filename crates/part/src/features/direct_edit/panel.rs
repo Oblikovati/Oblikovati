@@ -59,19 +59,30 @@ pub(crate) fn primary_quantity(mode: Option<&str>) -> Option<&'static str> {
     }
 }
 
+const MODES: &[(&str, &str)] = &[
+    ("Move", "move"),
+    ("Scale", "scale"),
+    ("Rotate", "rotate"),
+    ("Delete", "delete"),
+];
+
 pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
-    let modes = [
-        ("Move", "move"),
-        ("Scale", "scale"),
-        ("Rotate", "rotate"),
-        ("Delete", "delete"),
-    ];
-    let mode = input.choice_as("mode", &modes)?;
+    let mode = input.choice_as("mode", MODES)?;
     let mut args = json!({ "operation": mode });
     match input.body_or_faces("target")? {
         TargetPick::Body(body) => args["bodyKey"] = json!(body),
         TargetPick::Faces(faces) => args["faceRefs"] = json!(faces),
     }
+    fill_mode_args(mode, input, &mut args)?;
+    input.not_applicable(&["axis", "distance", "angle", "scale"]);
+    Ok(PanelRequest::feature(featureargs::KIND_DIRECT_EDIT, args))
+}
+
+fn fill_mode_args(
+    mode: &str,
+    input: &mut PanelInput<'_>,
+    args: &mut serde_json::Value,
+) -> Result<(), DomainError> {
     match mode {
         "move" => {
             args["direction"] = json!(input.axis("axis")?.direction);
@@ -86,8 +97,7 @@ pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
         "scale" => args["scale"] = json!(input.number("scale")?),
         _ => {}
     }
-    input.not_applicable(&["axis", "distance", "angle", "scale"]);
-    Ok(PanelRequest::feature(featureargs::KIND_DIRECT_EDIT, args))
+    Ok(())
 }
 
 /// The values that show the inputs of an existing direct edit.
@@ -96,7 +106,12 @@ pub(super) fn shown_values(body: &Vec<u8>, kind: &DirectEditOperationKind) -> In
         ("target", target_values(body, kind)),
         ("mode", choice_value(kind.mode().label())),
     ]);
-    let inputs = match kind {
+    values.extend(shown_mode_inputs(kind));
+    values
+}
+
+fn shown_mode_inputs(kind: &DirectEditOperationKind) -> InitialPanelValues {
+    match kind {
         DirectEditOperationKind::Move { translation, .. } => {
             let (axis, distance) = step_values(*translation);
             panel_map([("axis", axis), ("distance", distance)])
@@ -117,9 +132,7 @@ pub(super) fn shown_values(body: &Vec<u8>, kind: &DirectEditOperationKind) -> In
             panel_map([("scale", expr_val(*uniform, ""))])
         }
         DirectEditOperationKind::Delete { .. } => InitialPanelValues::new(),
-    };
-    values.extend(inputs);
-    values
+    }
 }
 
 fn target_values(body: &Vec<u8>, kind: &DirectEditOperationKind) -> PanelValue {

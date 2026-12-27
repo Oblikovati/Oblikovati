@@ -280,8 +280,7 @@ pub(crate) fn owner_body_for_face(
     face_key: &[u8],
     field: &str,
 ) -> Result<Vec<u8>, DomainError> {
-    let scope = evaluated.scope();
-    let guid = evaluated.document_guid();
+    let (scope, guid) = (evaluated.scope(), evaluated.document_guid());
     for body in evaluated.evaluation().ordered_bodies() {
         let keys = body
             .face_reference_keys(scope, guid)
@@ -372,10 +371,7 @@ pub(crate) fn resolve_open_or_closed_profile(
         return Ok(region.selection());
     }
     if !allow_open {
-        let found = regions.map(|regions| regions.len());
-        let found = found.map_err(|cause| wire_err("sketch profiles", cause))?;
-        let expected = format!("valid discovered sketch profile below {found}");
-        return Err(wire_err(format!("profileIndex {idx}"), expected));
+        return Err(missing_closed_profile_err(regions, idx));
     }
     let placed = doc
         .sketches()
@@ -385,6 +381,19 @@ pub(crate) fn resolve_open_or_closed_profile(
         .into_iter()
         .nth(idx)
         .ok_or_else(|| wire_err("profileIndex", "closed region or open sketch chain"))
+}
+
+fn missing_closed_profile_err<T, E: std::fmt::Display>(
+    regions: Result<Vec<T>, E>,
+    idx: usize,
+) -> DomainError {
+    match regions {
+        Ok(list) => wire_err(
+            format!("profileIndex {idx}"),
+            format!("valid discovered sketch profile below {}", list.len()),
+        ),
+        Err(cause) => wire_err("sketch profiles", cause),
+    }
 }
 
 pub(crate) fn vec3_from(raw: Option<&[f64]>, default: [f64; 3]) -> Result<[f64; 3], DomainError> {

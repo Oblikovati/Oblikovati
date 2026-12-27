@@ -97,25 +97,23 @@ fn side_uses(triangles: &[Corners]) -> SideUses {
 /// Walk over the common sides. A neighbor that runs along the side in the same direction is
 /// turned; a shell that needs one triangle in both directions has only one side: no result.
 fn shell_members(triangles: &mut [Corners], uses: &SideUses) -> Option<Vec<Vec<usize>>> {
-    let mut turned: Vec<Option<bool>> = vec![None; triangles.len()];
-    let mut shells = Vec::new();
+    let (mut turned, mut shells) = (vec![None; triangles.len()], Vec::new());
     for first in 0..triangles.len() {
         if turned[first].is_some() {
             continue;
         }
         turned[first] = Some(false);
-        let mut members = vec![first];
-        let mut next = 0;
-        while let Some(current) = members.get(next).copied() {
+        let (mut members, mut next) = (vec![first], 0);
+        while let Some(&cur) = members.get(next) {
             next += 1;
-            join_neighbors(current, triangles, uses, (&mut turned, &mut members))?;
+            join_neighbors(cur, triangles, uses, (&mut turned, &mut members))?;
         }
         members.sort_unstable();
         shells.push(members);
     }
-    for (triangle, turn) in triangles.iter_mut().zip(turned) {
+    for (tri, turn) in triangles.iter_mut().zip(turned) {
         if turn == Some(true) {
-            *triangle = flipped(*triangle);
+            *tri = flipped(*tri);
         }
     }
     Some(shells)
@@ -154,25 +152,20 @@ fn is_closed(shell: &[Corners]) -> bool {
 
 /// Six times the signed volume, from the first corner: a far shell must not lose digits.
 fn six_volumes(mesh: &Triangulation, shell: &[Corners]) -> Result<f64, String> {
-    let node = |index| {
-        let node = mesh.node(index).map_err(|cause| cause.to_string())?;
-        Ok::<_, String>([node.x(), node.y(), node.z()])
+    let node = |idx| {
+        mesh.node(idx)
+            .map(|n| [n.x(), n.y(), n.z()])
+            .map_err(|c| c.to_string())
     };
     let Some([first, ..]) = shell.first() else {
         return Ok(0.0);
     };
-    let origin = node(*first)?;
+    let o = node(*first)?;
     let mut total = 0.0;
     for corners in shell {
-        let [mut a, mut b, mut c] = [node(corners[0])?, node(corners[1])?, node(corners[2])?];
-        for axis in 0..3 {
-            a[axis] -= origin[axis];
-            b[axis] -= origin[axis];
-            c[axis] -= origin[axis];
-        }
-        total += a[0] * (b[1] * c[2] - b[2] * c[1])
-            + a[1] * (b[2] * c[0] - b[0] * c[2])
-            + a[2] * (b[0] * c[1] - b[1] * c[0]);
+        let [a, b, c] = [node(corners[0])?, node(corners[1])?, node(corners[2])?]
+            .map(|p| crate::vec3::sub(p, o));
+        total += crate::vec3::dot(a, crate::vec3::cross(b, c));
     }
     Ok(total)
 }

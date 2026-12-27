@@ -164,19 +164,28 @@ fn run_both_shell(
     let mut inner = inner_half(body, faces, thickness, offset_tol, options)?;
     let mut outer = BRepOffsetMakeOffset::new();
     outer.initialize(inner.shape(), thickness, offset_tol, options);
+    apply_outer_shell_faces(&mut outer, &inner, faces)?;
+    let shape = thick_solid(&mut outer, thickness)?;
+    let records = composed_offset_history(&mut inner, &mut outer, faces.sources)?;
+    Ok((shape, records))
+}
+
+fn apply_outer_shell_faces(
+    outer: &mut BRepOffsetMakeOffset,
+    inner: &BRepOffsetMakeOffset,
+    faces: &ShellFaces<'_>,
+) -> Result<(), String> {
     for key in faces.openings {
-        for face in faces.images(&inner, key)? {
+        for face in faces.images(inner, key)? {
             outer.add_face(&face);
         }
     }
     for (key, wall) in faces.overrides {
-        for face in faces.images(&inner, key)? {
+        for face in faces.images(inner, key)? {
             outer.set_offset_on_face(&face, *wall);
         }
     }
-    let shape = thick_solid(&mut outer, thickness)?;
-    let records = composed_offset_history(&mut inner, &mut outer, faces.sources)?;
-    Ok((shape, records))
+    Ok(())
 }
 
 /// The body with each face that stays moved inward by one half of its wall.
@@ -201,8 +210,9 @@ fn inner_half(
     for (key, wall) in faces.overrides {
         inner.set_offset_on_face(&faces.source(key)?, wall * -0.5);
     }
-    let made = inner.make_offset_shape(&ProgressRange::default());
-    made.map_err(|cause| format!("shell both, thickness {thickness}: inner side: {cause}"))?;
+    inner
+        .make_offset_shape(&ProgressRange::default())
+        .map_err(|cause| format!("shell both, thickness {thickness}: inner side: {cause}"))?;
     require_done(&inner, thickness)?;
     Ok(inner)
 }
@@ -385,6 +395,13 @@ fn validate_shell_inputs(
             unique.len()
         ));
     }
+    validate_opening_faces(sources, openings)
+}
+
+fn validate_opening_faces(
+    sources: &[(Vec<u8>, Shape)],
+    openings: &[Vec<u8>],
+) -> Result<(), String> {
     for key in openings {
         let shape = unique_source_face(sources, key)?;
         let label = diagnostics::format_shape_label(None, key, shape);

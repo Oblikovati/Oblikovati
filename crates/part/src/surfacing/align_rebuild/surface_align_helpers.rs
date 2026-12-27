@@ -41,23 +41,11 @@ pub(super) fn edge_layout(
     patch: &NurbsSurfacePatch,
     edge: SurfaceBoundaryEdge,
 ) -> (usize, &[f64], usize, usize, &[f64], usize) {
+    let u = (patch.u_degree, patch.u_knots.as_slice(), patch.poles_u());
+    let v = (patch.v_degree, patch.v_knots.as_slice(), patch.poles_v());
     match edge {
-        SurfaceBoundaryEdge::UMin | SurfaceBoundaryEdge::UMax => (
-            patch.u_degree,
-            &patch.u_knots,
-            patch.poles_u(),
-            patch.v_degree,
-            &patch.v_knots,
-            patch.poles_v(),
-        ),
-        SurfaceBoundaryEdge::VMin | SurfaceBoundaryEdge::VMax => (
-            patch.v_degree,
-            &patch.v_knots,
-            patch.poles_v(),
-            patch.u_degree,
-            &patch.u_knots,
-            patch.poles_u(),
-        ),
+        SurfaceBoundaryEdge::UMin | SurfaceBoundaryEdge::UMax => (u.0, u.1, u.2, v.0, v.1, v.2),
+        SurfaceBoundaryEdge::VMin | SurfaceBoundaryEdge::VMax => (v.0, v.1, v.2, u.0, u.1, u.2),
     }
 }
 
@@ -72,11 +60,20 @@ pub(super) fn boundary_derivative_matrix(
     let t_bdy = if is_min { knots[degree] } else { knots[poles] };
     let span = if is_min { degree } else { poles - 1 };
     let ders = basis_funs_ders(span, t_bdy, degree, rank, knots);
+    build_derivative_matrix(&ders, degree, is_min, rank, t_bdy)
+}
+
+fn build_derivative_matrix(
+    ders: &[Vec<f64>],
+    degree: usize,
+    is_min: bool,
+    rank: usize,
+    t_bdy: f64,
+) -> Result<Vec<Vec<f64>>, String> {
     let mut mat = vec![vec![0.0; rank + 1]; rank + 1];
     for r in 0..=rank {
         for (j, cell) in mat[r].iter_mut().enumerate().take(r + 1) {
-            let local_idx = if is_min { j } else { degree - j };
-            *cell = ders[r][local_idx];
+            *cell = ders[r][if is_min { j } else { degree - j }];
         }
         if mat[r][r].abs() <= DERIV_EPS {
             return Err(format!(
@@ -92,25 +89,28 @@ pub(super) fn estimate_cross_scale(
     master_edge: SurfaceBoundaryEdge,
     slave: &NurbsSurfacePatch,
     slave_edge: SurfaceBoundaryEdge,
-    master_range: (f64, f64),
+    (s_m0, s_m1): (f64, f64),
 ) -> Result<f64, String> {
-    let end_m = edge_curve_end(master_edge);
-    let end_s = edge_curve_end(slave_edge);
-    let (s_m0, s_m1) = master_range;
-    let mut sum_m = 0.0;
-    let mut sum_s = 0.0;
+    let (mut sum_m, mut sum_s) = (0.0, 0.0);
     for &s_norm in &[0.0, 0.25, 0.5, 0.75, 1.0] {
         let s_m = (s_m0 + s_norm * (s_m1 - s_m0)).clamp(0.0, 1.0);
-        let iso_m = extract_cross_isoparm(master, master_edge, s_m)?;
-        let iso_s = extract_cross_isoparm(slave, slave_edge, s_norm)?;
-        sum_m += vec3::norm(iso_m.d1(end_param(&iso_m, end_m)));
-        sum_s += vec3::norm(iso_s.d1(end_param(&iso_s, end_s)));
+        sum_m += cross_speed(master, master_edge, s_m)?;
+        sum_s += cross_speed(slave, slave_edge, s_norm)?;
     }
-    if sum_m > DERIV_EPS && sum_s > DERIV_EPS {
-        Ok((sum_s / sum_m).clamp(0.1, 10.0))
+    Ok(if sum_m > DERIV_EPS && sum_s > DERIV_EPS {
+        (sum_s / sum_m).clamp(0.1, 10.0)
     } else {
-        Ok(1.0)
-    }
+        1.0
+    })
+}
+
+fn cross_speed(
+    patch: &NurbsSurfacePatch,
+    edge: SurfaceBoundaryEdge,
+    s: f64,
+) -> Result<f64, String> {
+    let iso = extract_cross_isoparm(patch, edge, s)?;
+    Ok(vec3::norm(iso.d1(end_param(&iso, edge_curve_end(edge)))))
 }
 
 pub(super) fn read_boundary_row(
@@ -135,42 +135,17 @@ pub(super) fn write_boundary_row(
     depth: usize,
     row_cvs: &[[f64; 3]],
 ) {
-    let nu = cv_grid.len();
-    let nv = cv_grid[0].len();
-    match edge {
-        SurfaceBoundaryEdge::UMin => {
-            for (iv, &p) in row_cvs.iter().enumerate() {
-                cv_grid[depth][iv] = p;
-                if let Some(ref mut wg) = weights {
-                    wg[depth][iv] = 1.0;
-                }
-            }
-        }
-        SurfaceBoundaryEdge::UMax => {
-            let iu = nu - 1 - depth;
-            for (iv, &p) in row_cvs.iter().enumerate() {
-                cv_grid[iu][iv] = p;
-                if let Some(ref mut wg) = weights {
-                    wg[iu][iv] = 1.0;
-                }
-            }
-        }
-        SurfaceBoundaryEdge::VMin => {
-            for (iu, &p) in row_cvs.iter().enumerate() {
-                cv_grid[iu][depth] = p;
-                if let Some(ref mut wg) = weights {
-                    wg[iu][depth] = 1.0;
-                }
-            }
-        }
-        SurfaceBoundaryEdge::VMax => {
-            let iv = nv - 1 - depth;
-            for (iu, &p) in row_cvs.iter().enumerate() {
-                cv_grid[iu][iv] = p;
-                if let Some(ref mut wg) = weights {
-                    wg[iu][iv] = 1.0;
-                }
-            }
+    let (nu, nv) = (cv_grid.len(), cv_grid[0].len());
+    for (idx, &p) in row_cvs.iter().enumerate() {
+        let (iu, iv) = match edge {
+            SurfaceBoundaryEdge::UMin => (depth, idx),
+            SurfaceBoundaryEdge::UMax => (nu - 1 - depth, idx),
+            SurfaceBoundaryEdge::VMin => (idx, depth),
+            SurfaceBoundaryEdge::VMax => (idx, nv - 1 - depth),
+        };
+        cv_grid[iu][iv] = p;
+        if let Some(ref mut wg) = weights {
+            wg[iu][iv] = 1.0;
         }
     }
 }

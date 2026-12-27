@@ -53,24 +53,32 @@ pub(super) fn untrim_request(input: &mut PanelInput<'_>) -> Result<PanelRequest,
 pub(super) fn mesh_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let tool = input.choice_as("operation", MESH_TOOLS)?;
     let mut args = json!({ "surface": target(input)?, "operation": tool });
-    let unused: &[&str] = match tool {
+    let unused = fill_mesh_args(tool, input, &mut args)?;
+    input.not_applicable(unused);
+    Ok(PanelRequest::feature(KIND_EDIT_MESH, args))
+}
+
+fn fill_mesh_args(
+    tool: &str,
+    input: &mut PanelInput<'_>,
+    args: &mut Value,
+) -> Result<&'static [&'static str], DomainError> {
+    match tool {
         "smooth" => {
             args["passes"] = json!(input.count("passes")?);
             args["strength"] = json!(input.number("strength")?);
-            &["triangles", "distance"]
+            Ok(&["triangles", "distance"])
         }
         "reduce" => {
             args["triangles"] = json!(input.count("triangles")?);
-            &["passes", "strength", "distance"]
+            Ok(&["passes", "strength", "distance"])
         }
         "offset" => {
             args["distance"] = json!(input.expression("distance")?);
-            &["passes", "strength", "triangles"]
+            Ok(&["passes", "strength", "triangles"])
         }
-        _ => &["passes", "strength", "triangles", "distance"],
-    };
-    input.not_applicable(unused);
-    Ok(PanelRequest::feature(KIND_EDIT_MESH, args))
+        _ => Ok(&["passes", "strength", "triangles", "distance"]),
+    }
 }
 
 pub(super) fn show_untrim(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelValues {
@@ -113,18 +121,18 @@ fn mesh_tool(
     factor: f64,
 ) -> Option<(&'static str, InitialPanelValues)> {
     let count = number(f64::from(iterations));
-    Some(match kind {
+    let pair = match kind {
         SurfacingMeshKind::NurbsToMesh => ("convert", InitialPanelValues::new()),
         SurfacingMeshKind::MeshHoleFill => ("fillHoles", InitialPanelValues::new()),
-        SurfacingMeshKind::MeshSmooth => {
-            let strength = ("strength", number(factor));
-            ("smooth", panel_map([("passes", count), strength]))
-        }
+        SurfacingMeshKind::MeshSmooth => (
+            "smooth",
+            panel_map([("passes", count), ("strength", number(factor))]),
+        ),
         SurfacingMeshKind::MeshReduce => ("reduce", panel_map([("triangles", count)])),
         SurfacingMeshKind::MeshOffset => {
-            let distance = ("distance", expr_val(factor, "cm"));
-            ("offset", panel_map([distance]))
+            ("offset", panel_map([("distance", expr_val(factor, "cm"))]))
         }
         SurfacingMeshKind::FitNurbsFromMesh => return None,
-    })
+    };
+    Some(pair)
 }

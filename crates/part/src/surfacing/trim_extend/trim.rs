@@ -219,11 +219,20 @@ fn build_outside_faces<F: Fn(Vec<BrepLoopModel>) -> BrepFaceModel>(
     make_face: &F,
 ) -> Result<Vec<BrepFaceModel>, TrimExtendError> {
     if strictly_interior {
-        return Ok(vec![make_face(vec![
+        let loops = vec![
             pcurve_loop_from_polygon(natural_ccw),
             pcurve_loop_from_polygon(cw_loop),
-        ])]);
+        ];
+        return Ok(vec![make_face(loops)]);
     }
+    notched_outside_faces(natural_ccw, ccw_loop, make_face)
+}
+
+fn notched_outside_faces<F: Fn(Vec<BrepLoopModel>) -> BrepFaceModel>(
+    natural_ccw: &[[f64; 2]],
+    ccw_loop: &[[f64; 2]],
+    make_face: &F,
+) -> Result<Vec<BrepFaceModel>, TrimExtendError> {
     let notched = subtract_notch_from_outer(natural_ccw, ccw_loop);
     if notched.is_empty() {
         return Err(TrimExtendError::NoIntersection(
@@ -232,7 +241,7 @@ fn build_outside_faces<F: Fn(Vec<BrepLoopModel>) -> BrepFaceModel>(
     }
     Ok(notched
         .into_iter()
-        .map(|outer| make_face(vec![pcurve_loop_from_polygon(&outer)]))
+        .map(|o| make_face(vec![pcurve_loop_from_polygon(&o)]))
         .collect())
 }
 
@@ -259,26 +268,27 @@ pub(crate) fn orient_uv_polygon(pts: &[[f64; 2]], want_ccw: bool) -> Vec<[f64; 2
 
 pub(crate) fn pcurve_loop_from_polygon(pts: &[[f64; 2]]) -> BrepLoopModel {
     let n = pts.len();
-    let mut uses = Vec::with_capacity(n);
-    for i in 0..n {
-        let a = pts[i];
-        let b = pts[(i + 1) % n];
-        uses.push(BrepEdgeUseModel {
-            edge: 0,
-            opposed: false,
-            pcurve: Some(BsplineCurve2dModel {
-                degree: 1,
-                poles: vec![
-                    BsplinePoint2 { x: a[0], y: a[1] },
-                    BsplinePoint2 { x: b[0], y: b[1] },
-                ],
-                weights: None,
-                knots: vec![0.0, 0.0, 1.0, 1.0],
-                periodic: false,
-            }),
-        });
-    }
+    let uses = (0..n)
+        .map(|i| linear_pcurve_use(pts[i], pts[(i + 1) % n]))
+        .collect();
     BrepLoopModel { uses }
+}
+
+fn linear_pcurve_use(a: [f64; 2], b: [f64; 2]) -> BrepEdgeUseModel {
+    BrepEdgeUseModel {
+        edge: 0,
+        opposed: false,
+        pcurve: Some(BsplineCurve2dModel {
+            degree: 1,
+            poles: vec![
+                BsplinePoint2 { x: a[0], y: a[1] },
+                BsplinePoint2 { x: b[0], y: b[1] },
+            ],
+            weights: None,
+            knots: vec![0.0, 0.0, 1.0, 1.0],
+            periodic: false,
+        }),
+    }
 }
 
 /// Build an ADR-0044 `BrepBodyModel` from two complementary UV polygons produced by an open

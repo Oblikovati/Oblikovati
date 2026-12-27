@@ -42,28 +42,10 @@ pub enum SpaceDeformer {
 }
 
 enum PreparedDeformer {
-    Bend {
-        a_hat: [f64; 3],
-        b_hat: [f64; 3],
-        c_hat: [f64; 3],
-        origin: [f64; 3],
-        angle_rad: f64,
-    },
-    Twist {
-        a_hat: [f64; 3],
-        origin: [f64; 3],
-        rate_rad_per_unit: f64,
-    },
-    Taper {
-        a_hat: [f64; 3],
-        origin: [f64; 3],
-        factor_per_unit: f64,
-    },
-    Stretch {
-        a_hat: [f64; 3],
-        origin: [f64; 3],
-        scale: f64,
-    },
+    Bend(([f64; 3], [f64; 3], [f64; 3]), [f64; 3], f64),
+    Twist([f64; 3], [f64; 3], f64),
+    Taper([f64; 3], [f64; 3], f64),
+    Stretch([f64; 3], [f64; 3], f64),
 }
 
 impl PreparedDeformer {
@@ -74,163 +56,165 @@ impl PreparedDeformer {
                 bend_dir,
                 origin,
                 angle_rad,
-            } => {
-                check_finite_vec3(origin, "bend origin")?;
-                if !angle_rad.is_finite() {
-                    return Err(DeformError::InvalidInput(
-                        "bend angle_rad must be finite".into(),
-                    ));
-                }
-                let a_hat = normalize_axis(axis, "bend axis")?;
-                check_finite_vec3(bend_dir, "bend_dir")?;
-                let proj = vec3::scale(a_hat, vec3::dot(bend_dir, a_hat));
-                let ortho = vec3::sub(bend_dir, proj);
-                let b_hat = vec3::normalize(ortho, GEOM_EPS).ok_or_else(|| {
-                    DeformError::InvalidInput(
-                        "bend_dir must not be zero or collinear with axis".into(),
-                    )
-                })?;
-                let c_hat = vec3::cross(a_hat, b_hat);
-                Ok(Self::Bend {
-                    a_hat,
-                    b_hat,
-                    c_hat,
-                    origin,
-                    angle_rad,
-                })
-            }
-            SpaceDeformer::Twist {
-                axis,
-                origin,
-                rate_rad_per_unit,
-            } => {
-                check_finite_vec3(origin, "twist origin")?;
-                if !rate_rad_per_unit.is_finite() {
-                    return Err(DeformError::InvalidInput(
-                        "twist rate_rad_per_unit must be finite".into(),
-                    ));
-                }
-                let a_hat = normalize_axis(axis, "twist axis")?;
-                Ok(Self::Twist {
-                    a_hat,
-                    origin,
-                    rate_rad_per_unit,
-                })
-            }
-            SpaceDeformer::Taper {
-                axis,
-                origin,
-                factor_per_unit,
-            } => {
-                check_finite_vec3(origin, "taper origin")?;
-                if !factor_per_unit.is_finite() {
-                    return Err(DeformError::InvalidInput(
-                        "taper factor_per_unit must be finite".into(),
-                    ));
-                }
-                let a_hat = normalize_axis(axis, "taper axis")?;
-                Ok(Self::Taper {
-                    a_hat,
-                    origin,
-                    factor_per_unit,
-                })
-            }
-            SpaceDeformer::Stretch {
-                axis,
-                origin,
-                scale,
-            } => {
-                check_finite_vec3(origin, "stretch origin")?;
-                if !scale.is_finite() || scale <= GEOM_EPS {
-                    return Err(DeformError::InvalidInput(format!(
-                        "stretch scale ({scale}) must be finite and > 0"
-                    )));
-                }
-                let a_hat = normalize_axis(axis, "stretch axis")?;
-                Ok(Self::Stretch {
-                    a_hat,
-                    origin,
-                    scale,
-                })
-            }
+            } => prepare_bend(axis, bend_dir, origin, angle_rad),
+            _ => prepare_axial_deformer(deformer),
         }
     }
 
     fn apply_point(&self, p: [f64; 3]) -> Result<[f64; 3], DeformError> {
         check_finite_vec3(p, "input point")?;
         let out = match *self {
-            Self::Bend {
-                a_hat,
-                b_hat,
-                c_hat,
-                origin,
-                angle_rad,
-            } => {
-                if angle_rad.abs() <= GEOM_EPS {
-                    return Ok(p);
-                }
-                let rel = vec3::sub(p, origin);
-                let z = vec3::dot(rel, a_hat);
-                let x = vec3::dot(rel, b_hat);
-                let y = vec3::dot(rel, c_hat);
-                let radius = 1.0 / angle_rad;
-                let theta = angle_rad * z;
-                let (sin_t, cos_t) = theta.sin_cos();
-                let radial = radius - x;
-                let x_new = radius - radial * cos_t;
-                let z_new = radial * sin_t;
-                vec3::add(
-                    origin,
-                    vec3::add(
-                        vec3::add(vec3::scale(a_hat, z_new), vec3::scale(b_hat, x_new)),
-                        vec3::scale(c_hat, y),
-                    ),
-                )
-            }
-            Self::Twist {
-                a_hat,
-                origin,
-                rate_rad_per_unit,
-            } => {
-                let rel = vec3::sub(p, origin);
-                let z = vec3::dot(rel, a_hat);
-                let axial = vec3::scale(a_hat, z);
-                let perp = vec3::sub(rel, axial);
-                let theta = rate_rad_per_unit * z;
-                let (sin_t, cos_t) = theta.sin_cos();
-                let rot_perp = vec3::add(
-                    vec3::scale(perp, cos_t),
-                    vec3::scale(vec3::cross(a_hat, perp), sin_t),
-                );
-                vec3::add(origin, vec3::add(axial, rot_perp))
-            }
-            Self::Taper {
-                a_hat,
-                origin,
-                factor_per_unit,
-            } => {
-                let rel = vec3::sub(p, origin);
-                let z = vec3::dot(rel, a_hat);
-                let axial = vec3::scale(a_hat, z);
-                let perp = vec3::sub(rel, axial);
-                let factor = 1.0 + factor_per_unit * z;
-                vec3::add(origin, vec3::add(axial, vec3::scale(perp, factor)))
-            }
-            Self::Stretch {
-                a_hat,
-                origin,
-                scale,
-            } => {
-                let rel = vec3::sub(p, origin);
-                let z = vec3::dot(rel, a_hat);
-                let axial = vec3::scale(a_hat, z);
-                let perp = vec3::sub(rel, axial);
-                vec3::add(origin, vec3::add(vec3::scale(a_hat, z * scale), perp))
-            }
+            Self::Bend(frame, origin, angle) => apply_bend(p, frame, origin, angle),
+            Self::Twist(a, origin, rate) => apply_twist(p, a, origin, rate),
+            Self::Taper(a, origin, factor) => apply_taper(p, a, origin, factor),
+            Self::Stretch(a, origin, scale) => apply_stretch(p, a, origin, scale),
         };
         check_finite_vec3(out, "deformed point")?;
         Ok(out)
     }
+}
+
+fn prepare_axial_deformer(deformer: &SpaceDeformer) -> Result<PreparedDeformer, DeformError> {
+    match *deformer {
+        SpaceDeformer::Twist {
+            axis,
+            origin,
+            rate_rad_per_unit: r,
+        } => prepare_twist(axis, origin, r),
+        SpaceDeformer::Taper {
+            axis,
+            origin,
+            factor_per_unit: f,
+        } => prepare_taper(axis, origin, f),
+        SpaceDeformer::Stretch {
+            axis,
+            origin,
+            scale,
+        } => prepare_stretch(axis, origin, scale),
+        SpaceDeformer::Bend { .. } => unreachable!("bend handled before axial dispatch"),
+    }
+}
+
+fn prepare_bend(
+    axis: [f64; 3],
+    bend_dir: [f64; 3],
+    origin: [f64; 3],
+    angle_rad: f64,
+) -> Result<PreparedDeformer, DeformError> {
+    let a = prepare_axial(axis, origin, angle_rad, "bend", "angle_rad")?;
+    check_finite_vec3(bend_dir, "bend_dir")?;
+    let ortho = vec3::sub(bend_dir, vec3::scale(a, vec3::dot(bend_dir, a)));
+    let b = vec3::normalize(ortho, GEOM_EPS).ok_or_else(|| {
+        DeformError::InvalidInput("bend_dir must not be zero or collinear with axis".into())
+    })?;
+    Ok(PreparedDeformer::Bend(
+        (a, b, vec3::cross(a, b)),
+        origin,
+        angle_rad,
+    ))
+}
+
+fn prepare_axial(
+    axis: [f64; 3],
+    origin: [f64; 3],
+    scalar: f64,
+    kind: &str,
+    field: &str,
+) -> Result<[f64; 3], DeformError> {
+    check_finite_vec3(origin, &format!("{kind} origin"))?;
+    if !scalar.is_finite() {
+        return Err(DeformError::InvalidInput(format!(
+            "{kind} {field} must be finite"
+        )));
+    }
+    normalize_axis(axis, &format!("{kind} axis"))
+}
+
+fn prepare_twist(
+    axis: [f64; 3],
+    origin: [f64; 3],
+    rate: f64,
+) -> Result<PreparedDeformer, DeformError> {
+    let a = prepare_axial(axis, origin, rate, "twist", "rate_rad_per_unit")?;
+    Ok(PreparedDeformer::Twist(a, origin, rate))
+}
+
+fn prepare_taper(
+    axis: [f64; 3],
+    origin: [f64; 3],
+    factor: f64,
+) -> Result<PreparedDeformer, DeformError> {
+    let a = prepare_axial(axis, origin, factor, "taper", "factor_per_unit")?;
+    Ok(PreparedDeformer::Taper(a, origin, factor))
+}
+
+fn prepare_stretch(
+    axis: [f64; 3],
+    origin: [f64; 3],
+    scale: f64,
+) -> Result<PreparedDeformer, DeformError> {
+    check_finite_vec3(origin, "stretch origin")?;
+    if !scale.is_finite() || scale <= GEOM_EPS {
+        return Err(DeformError::InvalidInput(format!(
+            "stretch scale ({scale}) must be finite and > 0"
+        )));
+    }
+    Ok(PreparedDeformer::Stretch(
+        normalize_axis(axis, "stretch axis")?,
+        origin,
+        scale,
+    ))
+}
+
+fn apply_bend(
+    p: [f64; 3],
+    (a, b, c): ([f64; 3], [f64; 3], [f64; 3]),
+    origin: [f64; 3],
+    angle_rad: f64,
+) -> [f64; 3] {
+    if angle_rad.abs() <= GEOM_EPS {
+        return p;
+    }
+    let rel = vec3::sub(p, origin);
+    let (z, x, y) = (vec3::dot(rel, a), vec3::dot(rel, b), vec3::dot(rel, c));
+    let (radius, (sin_t, cos_t)) = (1.0 / angle_rad, (angle_rad * z).sin_cos());
+    let radial = radius - x;
+    let delta = vec3::add(
+        vec3::scale(a, radial * sin_t),
+        vec3::scale(b, radius - radial * cos_t),
+    );
+    vec3::add(origin, vec3::add(delta, vec3::scale(c, y)))
+}
+
+fn apply_twist(p: [f64; 3], a_hat: [f64; 3], origin: [f64; 3], rate: f64) -> [f64; 3] {
+    let rel = vec3::sub(p, origin);
+    let z = vec3::dot(rel, a_hat);
+    let axial = vec3::scale(a_hat, z);
+    let perp = vec3::sub(rel, axial);
+    let (sin_t, cos_t) = (rate * z).sin_cos();
+    let rot = vec3::add(
+        vec3::scale(perp, cos_t),
+        vec3::scale(vec3::cross(a_hat, perp), sin_t),
+    );
+    vec3::add(origin, vec3::add(axial, rot))
+}
+
+fn apply_taper(p: [f64; 3], a_hat: [f64; 3], origin: [f64; 3], factor: f64) -> [f64; 3] {
+    let rel = vec3::sub(p, origin);
+    let z = vec3::dot(rel, a_hat);
+    let axial = vec3::scale(a_hat, z);
+    let perp = vec3::sub(rel, axial);
+    vec3::add(
+        origin,
+        vec3::add(axial, vec3::scale(perp, 1.0 + factor * z)),
+    )
+}
+
+fn apply_stretch(p: [f64; 3], a_hat: [f64; 3], origin: [f64; 3], scale: f64) -> [f64; 3] {
+    let rel = vec3::sub(p, origin);
+    let z = vec3::dot(rel, a_hat);
+    let perp = vec3::sub(rel, vec3::scale(a_hat, z));
+    vec3::add(origin, vec3::add(vec3::scale(a_hat, z * scale), perp))
 }
 
 /// Apply a `SpaceDeformer` to a tensor-product NURBS surface patch, transforming its
@@ -241,15 +225,8 @@ pub fn apply_space_deformer_to_surface(
     patch: &NurbsSurfacePatch,
     deformer: &SpaceDeformer,
 ) -> Result<NurbsSurfacePatch, DeformError> {
-    let prepared = PreparedDeformer::prepare(deformer)?;
-    let mut cv_grid = Vec::with_capacity(patch.cv_grid.len());
-    for row in &patch.cv_grid {
-        let mut new_row = Vec::with_capacity(row.len());
-        for &pt in row {
-            new_row.push(prepared.apply_point(pt)?);
-        }
-        cv_grid.push(new_row);
-    }
+    let prep = PreparedDeformer::prepare(deformer)?;
+    let cv_grid = deform_cv_grid(&patch.cv_grid, &prep)?;
     Ok(NurbsSurfacePatch::new(
         patch.u_degree,
         patch.v_degree,
@@ -258,6 +235,15 @@ pub fn apply_space_deformer_to_surface(
         cv_grid,
         patch.weights.clone(),
     )?)
+}
+
+fn deform_cv_grid(
+    grid: &[Vec<[f64; 3]>],
+    prep: &PreparedDeformer,
+) -> Result<Vec<Vec<[f64; 3]>>, DeformError> {
+    grid.iter()
+        .map(|r| r.iter().map(|&p| prep.apply_point(p)).collect())
+        .collect()
 }
 
 fn check_finite_vec3(v: [f64; 3], label: &str) -> Result<(), DeformError> {

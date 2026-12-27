@@ -71,22 +71,12 @@ impl ExtrudeEndCondition {
         let mut keys = Vec::new();
         match self {
             Self::Blind { distance } => {
-                if let Some(id) = distance.parameter() {
-                    keys.push(FeatureReadKey::Parameter(id));
-                }
+                keys.extend(distance.parameter().map(FeatureReadKey::Parameter))
             }
-            Self::UpToSurface { target } => {
-                if let Some(key) = plane_key(target) {
-                    keys.push(key);
-                }
-            }
+            Self::UpToSurface { target } => keys.extend(plane_key(target)),
             Self::OffsetFromSurface { target, offset, .. } => {
-                if let Some(key) = plane_key(target) {
-                    keys.push(key);
-                }
-                if let Some(id) = offset.parameter() {
-                    keys.push(FeatureReadKey::Parameter(id));
-                }
+                keys.extend(plane_key(target));
+                keys.extend(offset.parameter().map(FeatureReadKey::Parameter));
             }
             Self::ThroughAll | Self::UpToNext | Self::UpToVertex { .. } | Self::UpToBody { .. } => {
             }
@@ -101,19 +91,12 @@ impl ExtrudeEndCondition {
             Self::OffsetFromSurface { offset, .. } => {
                 validate_finite_length(*offset, "surface offset")
             }
-            Self::UpToVertex { point } => {
-                if point.iter().all(|v| v.is_finite()) {
-                    Ok(())
-                } else {
-                    Err(SketchPrismCause::Definition(format!(
-                        "up-to-vertex point {point:?}: expected three finite coordinates"
-                    )))
-                }
+            Self::UpToVertex { point } if !point.iter().all(|v| v.is_finite()) => {
+                Err(SketchPrismCause::Definition(format!(
+                    "up-to-vertex point {point:?}: expected three finite coordinates"
+                )))
             }
-            Self::ThroughAll
-            | Self::UpToNext
-            | Self::UpToSurface { .. }
-            | Self::UpToBody { .. } => Ok(()),
+            _ => Ok(()),
         }
     }
 

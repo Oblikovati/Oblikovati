@@ -132,18 +132,15 @@ fn handle_copy(
 ) -> Result<String, DomainError> {
     let args: BrepCopyArgs = decode_json(METHOD_BREP_COPY, json)?;
     let reply = match parse_ref(&args.source)? {
-        SourceRef::Handle(h) => eval
-            .transient_brep_mut()
-            .copy_handle(h)
-            .map_err(|e| wire_err(METHOD_BREP_COPY, e))?,
+        SourceRef::Handle(h) => eval.transient_brep_mut().copy_handle(h),
         SourceRef::BodyIndex(idx) => {
             let ev = eval.evaluate(doc)?;
             let solid = body_at(&ev, idx, "")?;
             eval.transient_brep_mut()
                 .copy_named_solid(solid, ev.scope(), ev.document_guid())
-                .map_err(|e| wire_err(METHOD_BREP_COPY, e))?
         }
-    };
+    }
+    .map_err(|e| wire_err(METHOD_BREP_COPY, e))?;
     encode_json(&reply)
 }
 

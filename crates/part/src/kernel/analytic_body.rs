@@ -62,33 +62,35 @@ pub(super) fn inertia_integrals(properties: &GProps) -> Result<[[f64; 3]; 3], St
 pub(super) fn principal_integrals(
     properties: &GProps,
 ) -> Result<([f64; 3], [[f64; 3]; 3]), String> {
-    let principal = properties
+    let p = properties
         .principal_properties()
-        .map_err(|cause| cause.to_string())?;
-    let (x, y, z) = principal.moments();
+        .map_err(|c| c.to_string())?;
+    let (x, y, z) = p.moments();
     let axes = [
-        principal.first_axis_of_inertia(),
-        principal.second_axis_of_inertia(),
-        principal.third_axis_of_inertia(),
+        p.first_axis_of_inertia(),
+        p.second_axis_of_inertia(),
+        p.third_axis_of_inertia(),
     ];
-    let mut pairs = axes
-        .map(|axis| canonical_axis([axis.x(), axis.y(), axis.z()]))
+    let mut pairs: Vec<_> = axes
+        .map(|a| canonical_axis([a.x(), a.y(), a.z()]))
         .into_iter()
         .zip([x, y, z])
-        .collect::<Vec<_>>();
-    pairs.sort_by(|a, b| {
-        a.1.total_cmp(&b.1).then_with(|| {
-            a.0.iter()
-                .zip(b.0)
-                .map(|(a, b)| a.total_cmp(&b))
-                .find(|order| !order.is_eq())
-                .unwrap_or(std::cmp::Ordering::Equal)
-        })
-    });
+        .collect();
+    pairs.sort_by(cmp_principal_pair);
     Ok((
         std::array::from_fn(|i| pairs[i].1),
         std::array::from_fn(|i| pairs[i].0),
     ))
+}
+
+fn cmp_principal_pair(a: &([f64; 3], f64), b: &([f64; 3], f64)) -> std::cmp::Ordering {
+    a.1.total_cmp(&b.1).then_with(|| {
+        a.0.iter()
+            .zip(b.0)
+            .map(|(x, y)| x.total_cmp(&y))
+            .find(|o| !o.is_eq())
+            .unwrap_or(std::cmp::Ordering::Equal)
+    })
 }
 fn canonical_axis(mut axis: [f64; 3]) -> [f64; 3] {
     let pivot = (0..3)
@@ -109,30 +111,23 @@ fn canonical_axis(mut axis: [f64; 3]) -> [f64; 3] {
     }
     axis
 }
-fn certify_integrals(properties: &AnalyticBodyProperties) -> Result<(), String> {
-    let values = properties
+fn certify_integrals(p: &AnalyticBodyProperties) -> Result<(), String> {
+    let mut all = p
         .inertia
         .iter()
         .flatten()
-        .chain(properties.principal_moments.iter())
-        .chain(properties.principal_axes.iter().flatten());
-    if properties.geometry.volume <= 0.
-        || !properties.area.is_finite()
-        || properties.area <= 0.
-        || values.into_iter().any(|value| !value.is_finite())
+        .chain(&p.principal_moments)
+        .chain(p.principal_axes.iter().flatten());
+    if p.geometry.volume <= 0. || !p.area.is_finite() || p.area <= 0. || all.any(|v| !v.is_finite())
     {
         return Err(format!(
-            "body properties {properties:?}: expected finite positive solid integrals"
+            "body properties {p:?}: expected finite positive solid integrals"
         ));
     }
-    for (moment, axis) in properties
-        .principal_moments
-        .iter()
-        .zip(properties.principal_axes)
-    {
-        certify_principal(properties.inertia, *moment, axis)?;
+    for (m, axis) in p.principal_moments.iter().zip(p.principal_axes) {
+        certify_principal(p.inertia, *m, axis)?;
     }
-    certify_orthogonal(properties.principal_axes)
+    certify_orthogonal(p.principal_axes)
 }
 fn certify_principal(inertia: [[f64; 3]; 3], moment: f64, axis: [f64; 3]) -> Result<(), String> {
     if moment <= 0. {
@@ -149,24 +144,22 @@ pub(super) fn certify_eigenpair(
     moment: f64,
     axis: [f64; 3],
 ) -> Result<(), String> {
-    let relative = PRINCIPAL_RELATIVE_ERROR;
+    let rel = PRINCIPAL_RELATIVE_ERROR;
     let scale = inertia
         .iter()
         .flatten()
-        .map(|value| value.abs())
+        .map(|v| v.abs())
         .fold(moment.abs(), f64::max);
-    let norm: f64 = axis.iter().map(|value| value * value).sum();
-    let residual = inertia
+    let norm: f64 = axis.iter().map(|v| v * v).sum();
+    let res = inertia
         .iter()
         .zip(axis)
-        .map(|(row, coordinate)| {
-            (row.iter().zip(axis).map(|(a, b)| a * b).sum::<f64>() - moment * coordinate).abs()
-        })
+        .map(|(row, c)| (row.iter().zip(axis).map(|(a, b)| a * b).sum::<f64>() - moment * c).abs())
         .fold(0., f64::max);
-    if moment < -relative * scale || (norm - 1.).abs() > relative || residual > relative * scale {
+    if moment < -rel * scale || (norm - 1.).abs() > rel || res > rel * scale {
         return Err(format!(
-            "principal moment {moment}, axis {axis:?}, residual {residual}: expected a nonnegative normalized eigenpair within {}",
-            relative * scale
+            "principal moment {moment}, axis {axis:?}, residual {res}: expected a nonnegative normalized eigenpair within {}",
+            rel * scale
         ));
     }
     Ok(())
@@ -258,13 +251,12 @@ pub fn compose_body_properties(
     if rest.is_empty() {
         return Ok(Some(first.clone()));
     }
-    let mut total = body_as_gprops(first);
-    let mut area = first.area;
-    for (index, item) in rest.iter().enumerate() {
-        total.add(&body_as_gprops(item), 1.0).map_err(|cause| {
+    let (mut total, mut area) = (body_as_gprops(first), first.area);
+    for (i, item) in rest.iter().enumerate() {
+        total.add(&body_as_gprops(item), 1.0).map_err(|c| {
             format!(
-                "part body {}: expected composable analytic integrals: {cause}",
-                index + 1
+                "part body {}: expected composable analytic integrals: {c}",
+                i + 1
             )
         })?;
         area += item.area;

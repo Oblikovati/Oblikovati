@@ -2,7 +2,8 @@
 //! Stage ordered legacy prism and face-plane definitions without mutating the source.
 use super::{
     LegacyCapBindingVerifier, LegacyExtrusionCandidate, LegacyExtrusionFaceRole,
-    LegacyPartCandidate, LegacySideLineageWitness, LegacySketchCandidate, PackageCodecError,
+    LegacyPartCandidate, LegacySideLineageWitness, PackageCodecError,
+    legacy_cap_stage_validate::{validate_base, validate_identities, validate_solved_sources},
 };
 use crate::{
     document_sketch::DocumentSketchId,
@@ -11,7 +12,7 @@ use crate::{
     identity::DocumentGuid,
     sketch::SketchEntityId,
 };
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 /// Explicit target identity selected by the document's permanent allocator.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -159,17 +160,23 @@ impl LegacyPartCandidate {
         let mut staged = base.clone();
         verifier.solve(&mut staged).map_err(failure)?;
         validate_solved_sources(base, &staged)?;
-        for seq in order {
-            self.append_staged(
-                &mut staged,
-                document,
-                seq,
-                &identities[&seq],
-                identities,
-                verifier,
-            )?;
-        }
+        self.append_all_staged(&mut staged, document, &order, identities, verifier)?;
         Ok(staged)
+    }
+
+    fn append_all_staged(
+        &self,
+        staged: &mut DocumentSnapshot,
+        document: DocumentGuid,
+        order: &[u64],
+        identities: &BTreeMap<u64, LegacyStagedFeatureIdentity>,
+        verifier: &dyn LegacyPartStageVerifier,
+    ) -> Result<(), PackageCodecError> {
+        for &seq in order {
+            let id = &identities[&seq];
+            self.append_staged(staged, document, seq, id, identities, verifier)?;
+        }
+        Ok(())
     }
 
     fn append_staged(
@@ -200,33 +207,38 @@ impl LegacyPartCandidate {
         identities: &BTreeMap<u64, LegacyStagedFeatureIdentity>,
         verifier: &dyn LegacyPartStageVerifier,
     ) -> Result<(), PackageCodecError> {
-        let (role, target_id) = self.resolve_plane_producer(sequence, identities)?;
-        let target = snapshot.work_geometry.get(target_id).map_err(failure)?;
-        let adapter = PrefixVerifier {
-            owner: verifier,
-            snapshot,
-            document,
-            feature: target_id,
-        };
-        let definition = match role {
-            LegacyExtrusionFaceRole::Side(_) => {
-                self.migrate_side_offset_for_stage(sequence, document, target, &adapter)?
-            }
-            _ => self.migrate_cap_offset_for_stage(sequence, document, target, &adapter)?,
-        };
+        let definition =
+            self.migrate_plane_for_stage(snapshot, document, sequence, identities, verifier)?;
         let visible = self.recorded_face_visibility(sequence)?;
-        snapshot
-            .work_geometry
-            .append(AuthoredFeature::datum(
-                identity.id,
-                &identity.name,
-                definition,
-            ))
-            .map_err(failure)?;
+        let feature = AuthoredFeature::datum(identity.id, &identity.name, definition);
+        snapshot.work_geometry.append(feature).map_err(failure)?;
         snapshot
             .work_geometry
             .set_datum_visible(identity.id, visible)
             .map_err(failure)
+    }
+
+    fn migrate_plane_for_stage(
+        &self,
+        snapshot: &DocumentSnapshot,
+        document: DocumentGuid,
+        sequence: u64,
+        identities: &BTreeMap<u64, LegacyStagedFeatureIdentity>,
+        verifier: &dyn LegacyPartStageVerifier,
+    ) -> Result<crate::feature::work_plane::WorkPlaneDefinition, PackageCodecError> {
+        let (role, feature) = self.resolve_plane_producer(sequence, identities)?;
+        let target = snapshot.work_geometry.get(feature).map_err(failure)?;
+        let adapter = PrefixVerifier {
+            owner: verifier,
+            snapshot,
+            document,
+            feature,
+        };
+        if matches!(role, LegacyExtrusionFaceRole::Side(_)) {
+            self.migrate_side_offset_for_stage(sequence, document, target, &adapter)
+        } else {
+            self.migrate_cap_offset_for_stage(sequence, document, target, &adapter)
+        }
     }
 
     fn resolve_plane_producer(
@@ -234,31 +246,51 @@ impl LegacyPartCandidate {
         sequence: u64,
         identities: &BTreeMap<u64, LegacyStagedFeatureIdentity>,
     ) -> Result<(LegacyExtrusionFaceRole, FeatureId), PackageCodecError> {
-        let plane = self
-            .face_offsets
+        let plane = self.find_face_offset(sequence)?;
+        let producer = self.extrusion_face_producer(&plane.face_key)?;
+        let seq = producer.creation_sequence;
+        let target_id = identities
+            .get(&seq)
+            .ok_or_else(|| failure(format!("producer {seq}: expected an assigned identity")))?
+            .id;
+        Ok((producer.role, target_id))
+    }
+
+    fn find_face_offset(
+        &self,
+        sequence: u64,
+    ) -> Result<&super::LegacyFaceOffsetCandidate, PackageCodecError> {
+        self.face_offsets
             .iter()
             .find(|r| r.creation_sequence == sequence)
             .ok_or_else(|| {
                 failure(format!(
                     "sequence {sequence}: expected an extrusion or face-offset plane"
                 ))
-            })?;
-        let producer = self.extrusion_face_producer(&plane.face_key)?;
-        let target_id = identities
-            .get(&producer.creation_sequence)
-            .ok_or_else(|| {
-                failure(format!(
-                    "producer {}: expected an assigned identity",
-                    producer.creation_sequence
-                ))
-            })?
-            .id;
-        Ok((producer.role, target_id))
+            })
     }
 }
 
 fn append_staged_extrusion(
     snapshot: &mut DocumentSnapshot,
+    sequence: u64,
+    extrusion: &LegacyExtrusionCandidate,
+    identity: &LegacyStagedFeatureIdentity,
+    verifier: &dyn LegacyPartStageVerifier,
+) -> Result<(), PackageCodecError> {
+    validate_staged_extrusion(snapshot, sequence, extrusion, identity, verifier)?;
+    let def = extrusion.definition.clone();
+    let feature = AuthoredFeature::sketch_prism(identity.id, &identity.name, def, snapshot)
+        .map_err(failure)?;
+    snapshot
+        .work_geometry
+        .append(feature)
+        .map(|_| ())
+        .map_err(failure)
+}
+
+fn validate_staged_extrusion(
+    snapshot: &DocumentSnapshot,
     sequence: u64,
     extrusion: &LegacyExtrusionCandidate,
     identity: &LegacyStagedFeatureIdentity,
@@ -271,192 +303,7 @@ fn append_staged_extrusion(
     }
     let sketch = extrusion.definition.sketch();
     snapshot.require_resolved_sketch(sketch).map_err(failure)?;
-    verifier.qualify_sketch(snapshot, sketch).map_err(failure)?;
-    let feature = AuthoredFeature::sketch_prism(
-        identity.id,
-        &identity.name,
-        extrusion.definition.clone(),
-        snapshot,
-    )
-    .map_err(failure)?;
-    snapshot
-        .work_geometry
-        .append(feature)
-        .map(|_| ())
-        .map_err(failure)
-}
-
-fn validate_base(
-    candidate: &LegacySketchCandidate,
-    base: &DocumentSnapshot,
-) -> Result<(), PackageCodecError> {
-    if !base
-        .work_geometry
-        .same_work_geometry_recipe(&Default::default())
-        || !base.sketches.same_recipe(&candidate.sketches)
-        || !base
-            .parameters
-            .same_recipe(&candidate.parameters.parameters)
-    {
-        return Err(failure(
-            "base snapshot: expected the source sketches and parameters with an empty feature program",
-        ));
-    }
-    Ok(())
-}
-
-fn validate_solved_sources(
-    base: &DocumentSnapshot,
-    solved: &DocumentSnapshot,
-) -> Result<(), PackageCodecError> {
-    if !base.same_metadata_recipe(solved)
-        || !base.parameters.same_recipe(&solved.parameters)
-        || !base
-            .work_geometry
-            .same_work_geometry_recipe(&solved.work_geometry)
-    {
-        return Err(failure(
-            "solver output: expected unchanged document metadata, parameters and feature program",
-        ));
-    }
-    validate_solved_sketches(&base.sketches, &solved.sketches)
-}
-
-fn validate_solved_sketches(
-    base: &crate::document_sketch::DocumentSketches,
-    solved: &crate::document_sketch::DocumentSketches,
-) -> Result<(), PackageCodecError> {
-    let before = base.recipe();
-    let mut after = solved.recipe();
-    crate::document_sketch::DocumentSketches::from_recipe(&after).map_err(failure)?;
-    if before.sketches.len() != after.sketches.len() {
-        return Err(failure(
-            "solver output: expected the original sketch identities",
-        ));
-    }
-    for (original, current) in before.sketches.iter().zip(&mut after.sketches) {
-        let same = original.geometry.points.len() == current.geometry.points.len()
-            && original
-                .geometry
-                .points
-                .iter()
-                .zip(&current.geometry.points)
-                .all(|(a, b)| a.id == b.id);
-        if !same {
-            return Err(failure(format!(
-                "sketch {:?}: expected unchanged point identities",
-                original.id
-            )));
-        }
-        current.geometry.points = original.geometry.points.clone();
-    }
-    let restored =
-        crate::document_sketch::DocumentSketches::from_recipe(&after).map_err(failure)?;
-    if !base.same_recipe(&restored) {
-        return Err(failure(
-            "solver output: expected unchanged sketch sources apart from solved point positions",
-        ));
-    }
-    Ok(())
-}
-
-fn validate_identities(
-    candidate: &LegacyPartCandidate,
-    identities: &BTreeMap<u64, LegacyStagedFeatureIdentity>,
-) -> Result<Vec<u64>, PackageCodecError> {
-    let sequences = collect_feature_sequences(candidate)?;
-    if identities.keys().copied().collect::<BTreeSet<_>>() != sequences {
-        return Err(failure(
-            "feature assignments: expected exactly one entry for each source feature",
-        ));
-    }
-    validate_target_ids(identities)?;
-    validate_all_source_sequences(candidate, &sequences)?;
-    validate_sketch_order(candidate)?;
-    Ok(sequences.into_iter().collect())
-}
-
-fn collect_feature_sequences(
-    candidate: &LegacyPartCandidate,
-) -> Result<BTreeSet<u64>, PackageCodecError> {
-    let mut sequences = BTreeSet::new();
-    let iter = candidate
-        .extrusions
-        .iter()
-        .map(|r| r.creation_sequence)
-        .chain(candidate.face_offsets.iter().map(|r| r.creation_sequence));
-    for seq in iter {
-        if seq == 0 || !sequences.insert(seq) {
-            return Err(failure(format!(
-                "source sequence {seq}: expected one nonzero feature"
-            )));
-        }
-    }
-    Ok(sequences)
-}
-
-fn validate_target_ids(
-    identities: &BTreeMap<u64, LegacyStagedFeatureIdentity>,
-) -> Result<(), PackageCodecError> {
-    let mut ids = BTreeSet::new();
-    for (sequence, identity) in identities {
-        if identity.id.0 == 0 || identity.name.is_empty() || !ids.insert(identity.id) {
-            return Err(failure(format!(
-                "feature assignment {sequence}: expected a unique nonzero ID and a nonempty name"
-            )));
-        }
-    }
-    Ok(())
-}
-
-fn validate_all_source_sequences(
-    candidate: &LegacyPartCandidate,
-    features: &BTreeSet<u64>,
-) -> Result<(), PackageCodecError> {
-    let mut sequences = features.clone();
-    let mut sketches = BTreeSet::new();
-    for (id, sequence) in &candidate.sketches.creation_sequences {
-        if *sequence == 0 || !sequences.insert(*sequence) || !sketches.insert(id.0) {
-            return Err(failure(format!(
-                "sketch {id:?}, sequence {sequence}: expected unique nonzero source identities"
-            )));
-        }
-    }
-    let live: BTreeSet<_> = candidate
-        .sketches
-        .sketches
-        .sketches()
-        .iter()
-        .map(|sketch| sketch.id().0)
-        .collect();
-    if live != sketches {
-        return Err(failure(
-            "sketch sequences: expected one entry for each source sketch",
-        ));
-    }
-    Ok(())
-}
-
-fn validate_sketch_order(candidate: &LegacyPartCandidate) -> Result<(), PackageCodecError> {
-    for feature in &candidate.extrusions {
-        let sketch = feature.definition.sketch();
-        let mut rows = candidate
-            .sketches
-            .creation_sequences
-            .iter()
-            .filter(|(id, _)| *id == sketch);
-        let Some((_, sequence)) = rows.next() else {
-            return Err(failure(format!(
-                "sketch {sketch:?}: expected one source sequence"
-            )));
-        };
-        if *sequence == 0 || *sequence >= feature.creation_sequence || rows.next().is_some() {
-            return Err(failure(format!(
-                "sketch {sketch:?} sequence {sequence}: expected one earlier source sequence"
-            )));
-        }
-    }
-    Ok(())
+    verifier.qualify_sketch(snapshot, sketch).map_err(failure)
 }
 
 #[cfg_attr(
