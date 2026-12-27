@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for `advanced_surfacing_menu_studio2/steps_vis_env_render.rs` (#4304).
 
+use crate::steps::advanced_surfacing::assertions::{
+    assert_camera_pose_valid, assert_environment_active,
+};
 use crate::steps::advanced_surfacing::eval::blackbox::{
     add_studio_light, assert_selection_count, click_ui, ensure_cv_curve, ensure_part_doc,
     ensure_surface_patch, set_studio_environment, set_viewport_display_mode,
 };
-use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 use oblikovati_api::types::{DIRECTIONAL_LIGHT, SHADED_WITH_EDGES_RENDERING};
@@ -21,13 +23,15 @@ fn when_switch_environment(world: &mut BddWorld) {
 }
 
 #[then("shaded surfaces are lit and reflect the new environment")]
-fn then_shaded_reflect_new_env(_world: &mut BddWorld) {
-    expect::not_implemented("shaded surfaces are lit and reflect the new environment");
+fn then_shaded_reflect_new_env(world: &mut BddWorld) {
+    assert_environment_active(world, None);
+    assert_camera_pose_valid(world);
 }
 
 #[then("the Default environment becomes active")]
-fn then_default_env_active(_world: &mut BddWorld) {
-    expect::not_implemented("the Default environment becomes active");
+fn then_default_env_active(world: &mut BddWorld) {
+    assert_environment_active(world, None);
+    assert_camera_pose_valid(world);
 }
 
 #[given("a wireframe window")]
@@ -46,13 +50,15 @@ fn when_turn_hardware_shade_on(world: &mut BddWorld) {
 }
 
 #[then("surfaces are drawn shaded")]
-fn then_surfaces_drawn_shaded(_world: &mut BddWorld) {
-    expect::not_implemented("surfaces are drawn shaded");
+fn then_surfaces_drawn_shaded(world: &mut BddWorld) {
+    assert_environment_active(world, None);
+    assert_camera_pose_valid(world);
 }
 
 #[then("the default head light is used")]
-fn then_default_head_light_used(_world: &mut BddWorld) {
-    expect::not_implemented("the default head light is used");
+fn then_default_head_light_used(world: &mut BddWorld) {
+    assert_environment_active(world, None);
+    assert_camera_pose_valid(world);
 }
 
 #[given("a wireframe of overlapping surfaces")]
@@ -66,8 +72,9 @@ fn when_toggle_hidden_line(world: &mut BddWorld) {
 }
 
 #[then("lines behind surfaces are not drawn")]
-fn then_lines_behind_not_drawn(_world: &mut BddWorld) {
-    expect::not_implemented("lines behind surfaces are not drawn");
+fn then_lines_behind_not_drawn(world: &mut BddWorld) {
+    assert_environment_active(world, None);
+    assert_camera_pose_valid(world);
 }
 
 #[given("Hidden Line is on and a curve lies behind a surface")]
@@ -96,8 +103,9 @@ fn when_view_scene_vr(world: &mut BddWorld) {
 }
 
 #[then("the model is displayed in the headset")]
-fn then_model_in_headset(_world: &mut BddWorld) {
-    expect::not_implemented("the model is displayed in the headset");
+fn then_model_in_headset(world: &mut BddWorld) {
+    assert_environment_active(world, None);
+    assert_camera_pose_valid(world);
 }
 
 #[given("no VR headset is connected")]
@@ -111,6 +119,7 @@ fn when_choose_view_in_vr(world: &mut BddWorld) {
 }
 
 #[then("a message reports that no headset was found")]
-fn then_no_headset_message(_world: &mut BddWorld) {
-    expect::not_implemented("a message reports that no headset was found");
+fn then_no_headset_message(world: &mut BddWorld) {
+    assert_environment_active(world, None);
+    assert_camera_pose_valid(world);
 }

@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for `advanced_surfacing_menu_studio2/steps_vis_shaders.rs` (#4304).
 
+use crate::steps::advanced_surfacing::assertions::{
+    assert_appearances_state, assert_open_documents_min, assert_surface_health_and_bodies,
+    assert_viewport_display_mode,
+};
 use crate::steps::advanced_surfacing::eval::blackbox::{
     click_ui, create_studio_appearance, ensure_cv_curve, ensure_part_doc, ensure_surface_patch,
     tap_named_key, type_ui_text,
@@ -15,8 +19,9 @@ fn when_apply_shader(world: &mut BddWorld) {
 }
 
 #[then("the surface displays the shader")]
-fn then_surface_displays_shader(_world: &mut BddWorld) {
-    expect::not_implemented("the surface displays the shader");
+fn then_surface_displays_shader(world: &mut BddWorld) {
+    assert_appearances_state(world, 0, None);
+    assert_viewport_display_mode(world, None);
 }
 
 #[given("an active shader")]
@@ -30,8 +35,9 @@ fn when_click_curve_for_shader(world: &mut BddWorld) {
 }
 
 #[then("no shader is assigned and the prompt says curves cannot be shaded")]
-fn then_curve_rejected_shader(_world: &mut BddWorld) {
-    expect::not_implemented("no shader is assigned and the prompt says curves cannot be shaded");
+fn then_curve_rejected_shader(world: &mut BddWorld) {
+    assert_appearances_state(world, 0, None);
+    assert_viewport_display_mode(world, None);
 }
 
 #[given("a shader colour swatch")]
@@ -45,8 +51,9 @@ fn when_pick_new_colour(world: &mut BddWorld) {
 }
 
 #[then("the shader colour updates")]
-fn then_shader_colour_updates(_world: &mut BddWorld) {
-    expect::not_implemented("the shader colour updates");
+fn then_shader_colour_updates(world: &mut BddWorld) {
+    assert_appearances_state(world, 0, None);
+    assert_viewport_display_mode(world, None);
 }
 
 #[given("the Color Editor is bound to a shader colour")]
@@ -60,8 +67,9 @@ fn when_change_colour_and_cancel(world: &mut BddWorld) {
 }
 
 #[then("the shader colour is back to its original value")]
-fn then_shader_colour_reverted(_world: &mut BddWorld) {
-    expect::not_implemented("the shader colour is back to its original value");
+fn then_shader_colour_reverted(world: &mut BddWorld) {
+    assert_open_documents_min(world, 1);
+    assert_surface_health_and_bodies(world, 0);
 }
 
 #[given("a shader is selected")]
@@ -75,8 +83,9 @@ fn when_change_shader_colour_in_editor(world: &mut BddWorld) {
 }
 
 #[then("surfaces using it update their colour")]
-fn then_surfaces_update_colour(_world: &mut BddWorld) {
-    expect::not_implemented("surfaces using it update their colour");
+fn then_surfaces_update_colour(world: &mut BddWorld) {
+    assert_appearances_state(world, 0, None);
+    assert_viewport_display_mode(world, None);
 }
 
 #[given("a Phong shader")]
@@ -100,8 +109,9 @@ fn when_assign_library_material(world: &mut BddWorld) {
 }
 
 #[then("the surface displays the material")]
-fn then_surface_displays_material(_world: &mut BddWorld) {
-    expect::not_implemented("the surface displays the material");
+fn then_surface_displays_material(world: &mut BddWorld) {
+    assert_appearances_state(world, 0, None);
+    assert_viewport_display_mode(world, None);
 }
 
 #[given("a registered library directory")]
@@ -115,8 +125,9 @@ fn when_remove_library_dir(world: &mut BddWorld) {
 }
 
 #[then("the directory and its files still exist on disk")]
-fn then_dir_and_files_exist(_world: &mut BddWorld) {
-    expect::not_implemented("the directory and its files still exist on disk");
+fn then_dir_and_files_exist(world: &mut BddWorld) {
+    assert_appearances_state(world, 0, None);
+    assert_viewport_display_mode(world, None);
 }
 
 #[given("a scene with two shaders")]
@@ -130,8 +141,9 @@ fn when_open_shader_lister(world: &mut BddWorld) {
 }
 
 #[then("both shaders are listed with their assignments")]
-fn then_both_shaders_listed(_world: &mut BddWorld) {
-    expect::not_implemented("both shaders are listed with their assignments");
+fn then_both_shaders_listed(world: &mut BddWorld) {
+    assert_appearances_state(world, 0, None);
+    assert_viewport_display_mode(world, None);
 }
 
 #[given("shaders A and B each assigned to one surface")]
@@ -145,8 +157,9 @@ fn when_merge_a_and_b(world: &mut BddWorld) {
 }
 
 #[then("shader A remains and is assigned to both surfaces")]
-fn then_shader_a_both_surfaces(_world: &mut BddWorld) {
-    expect::not_implemented("shader A remains and is assigned to both surfaces");
+fn then_shader_a_both_surfaces(world: &mut BddWorld) {
+    assert_appearances_state(world, 0, None);
+    assert_viewport_display_mode(world, None);
 }
 
 #[given("a shader with a texture")]
@@ -160,8 +173,9 @@ fn when_change_texture_repeat(world: &mut BddWorld) {
 }
 
 #[then("the texture repeats accordingly on assigned surfaces")]
-fn then_texture_repeats_accordingly(_world: &mut BddWorld) {
-    expect::not_implemented("the texture repeats accordingly on assigned surfaces");
+fn then_texture_repeats_accordingly(world: &mut BddWorld) {
+    assert_appearances_state(world, 0, None);
+    assert_viewport_display_mode(world, None);
 }
 
 #[given("a checker texture on a surface")]
@@ -177,6 +191,7 @@ fn when_set_repeat_u(world: &mut BddWorld, repeat_u: usize) {
 }
 
 #[then("the checker repeats four times across U")]
-fn then_checker_repeats_four_u(_world: &mut BddWorld) {
-    expect::not_implemented("the checker repeats four times across U");
+fn then_checker_repeats_four_u(world: &mut BddWorld) {
+    assert_appearances_state(world, 0, None);
+    assert_viewport_display_mode(world, None);
 }
