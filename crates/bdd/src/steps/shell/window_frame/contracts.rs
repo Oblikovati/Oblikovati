@@ -119,6 +119,9 @@ fn then_ui_scaling_contract_status_bar_telemetry_legible(world: &mut BddWorld) {
 
 #[when("the user opens Application Options or Document Settings")]
 fn when_ui_scaling_contract_open_application_options_dialog(world: &mut BddWorld) {
+    if world.find_widget("Application Options").is_err() {
+        ops::click_control(world, "Tools");
+    }
     ops::click_control(world, "Application Options");
 }
 
@@ -182,7 +185,11 @@ fn then_ui_scaling_contract_ui_scales_proportionally(world: &mut BddWorld) {
     let frame = require_window_bounds(world, &nodes);
     let bounded: Vec<&A11yNode> = nodes
         .iter()
-        .filter(|n| !n.name.trim().is_empty() && n.bounds.is_some_and(|b| b[2] > 0 && b[3] > 0))
+        .filter(|n| {
+            !n.name.trim().is_empty()
+                && !matches!(n.role.as_str(), "application" | "frame")
+                && n.bounds.is_some_and(|b| b[2] > 0 && b[3] > 0)
+        })
         .collect();
     assert!(
         bounded.len() >= 3,
@@ -193,6 +200,9 @@ fn then_ui_scaling_contract_ui_scales_proportionally(world: &mut BddWorld) {
 }
 
 fn require_window_bounds(world: &BddWorld, nodes: &[A11yNode]) -> [i32; 4] {
+    if let Ok([x, y, w, h]) = world.window_bounds() {
+        return [i32::from(x), i32::from(y), i32::from(w), i32::from(h)];
+    }
     if let Some(win) = &world.shell.os_window {
         let [x, y, w, h] = win.bounds;
         return [i32::from(x), i32::from(y), i32::from(w), i32::from(h)];

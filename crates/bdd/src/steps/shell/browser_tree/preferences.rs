@@ -31,8 +31,17 @@ fn expand_all(world: &mut BddWorld) {
 
 #[given("some browser branches are expanded")]
 fn some_branches_are_open(world: &mut BddWorld) {
+    if let Ok(model_tab) = crate::steps::shell::live_controls::control(world, "tab", "Model")
+        && !model_tab.checked
+    {
+        crate::steps::shell::live_controls::click(world, "tab", "Model");
+    }
     // A query of the scenario before filters the tree of the next document too.
     super::search::start_closed(world);
+    if world.find_widget("YZ Plane").is_err() {
+        open_menu(world);
+        expand_all(world);
+    }
     nested_rows_are_shown(world);
 }
 

@@ -54,6 +54,9 @@ fn saved_part_current_named_saved_part(world: &mut BddWorld) {
 #[given("Home is active with at least one recent document visible")]
 fn saved_part_home_with_recent_part(world: &mut BddWorld) {
     ops::ensure_app_running(world);
+    if world.find_widget("Home").is_ok() {
+        ops::click_control(world, "Home");
+    }
 }
 
 #[given("the user selects File")]
@@ -100,6 +103,9 @@ fn steps_empty_part(world: &mut BddWorld) {
 #[given("the File menu is open")]
 fn steps_file_menu_open(world: &mut BddWorld) {
     ops::ensure_app_running(world);
+    if world.find_widget("Save As").is_err() {
+        ops::click_control(world, "File");
+    }
 }
 
 #[when("the user press Escape")]
@@ -115,10 +121,14 @@ fn steps_click_outside(world: &mut BddWorld) {
 #[then("the File menu and recent-documents region close")]
 #[then("the File menu closes")]
 fn steps_file_menu_closed(world: &mut BddWorld) {
-    ops::assert_ui_absent(world, "File", "steps_file_menu_closed");
+    expect::menu_open(world, false);
 }
 
 #[then("the same part document remains active")]
+fn steps_same_part_document(world: &mut BddWorld) {
+    ops::assert_active_doc_type(world, "part", "steps_same_part_document");
+}
+
 #[then("the same drawing document remains active")]
 fn steps_same_document(world: &mut BddWorld) {
     ops::assert_active_doc_type(world, "drawing", "steps_same_document");
@@ -186,12 +196,17 @@ fn steps_recent_rows_with_controls(world: &mut BddWorld) {
 #[when("I press Alt+F to open the File menu")]
 #[when("the user presses Alt+F to open the File menu")]
 fn steps_open_file_with_alt_f(world: &mut BddWorld) {
-    ops::click_control(world, "Open");
+    crate::steps::shell::shared::press_live_combo(world, "Alt", "f");
 }
 
 #[given("the pointer is positioned over the New command location")]
 fn steps_pointer_over_new_location(world: &mut BddWorld) {
     ops::ensure_app_running(world);
+    if let Ok(node) = world.find_widget("New")
+        && let Some([x, y, w, h]) = node.bounds
+    {
+        let _ = world.hover_at([x + w / 2, y + h / 2]);
+    }
 }
 
 #[then("the New submenu is displayed")]
