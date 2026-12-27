@@ -114,13 +114,15 @@ fn body_shape(mesh: &Handle<Triangulation>) -> Result<Shape, String> {
     };
     let mut solids = Vec::with_capacity(shells.len());
     for shell in &shells {
-        // The kernel leaves out a facet without area, thus the shell is open there.
         let Some(solid) = shell_solid(source, shell)? else {
             return facet_shape(mesh);
         };
         solids.push(solid);
     }
-    let mut bodies = nest_solids(solids)?;
+    combine_nested_solids(nest_solids(solids)?)
+}
+
+fn combine_nested_solids(mut bodies: Vec<Shape>) -> Result<Shape, String> {
     if bodies.len() == 1 {
         return Ok(bodies.remove(0));
     }
@@ -130,7 +132,7 @@ fn body_shape(mesh: &Handle<Triangulation>) -> Result<Shape, String> {
     for body in &bodies {
         builder
             .add(&mut compound, body)
-            .map_err(|cause| cause.to_string())?;
+            .map_err(|c| c.to_string())?;
     }
     Ok(compound.into())
 }
@@ -141,9 +143,8 @@ fn shell_solid(mesh: &Triangulation, corners: &[Corners]) -> Result<Option<Solid
     let builder = BRepBuilder::default();
     let mut shell = Shell::default();
     builder.make_shell(&mut shell);
-    let faces = Explorer::new(&facets, ShapeEnum::Face, ShapeEnum::Shape).map_err(text)?;
     let mut count = 0;
-    for face in faces {
+    for face in Explorer::new(&facets, ShapeEnum::Face, ShapeEnum::Shape).map_err(text)? {
         builder.add(&mut shell, &face).map_err(text)?;
         count += 1;
     }

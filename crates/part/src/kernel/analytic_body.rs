@@ -144,18 +144,8 @@ pub(super) fn certify_eigenpair(
     moment: f64,
     axis: [f64; 3],
 ) -> Result<(), String> {
-    let rel = PRINCIPAL_RELATIVE_ERROR;
-    let scale = inertia
-        .iter()
-        .flatten()
-        .map(|v| v.abs())
-        .fold(moment.abs(), f64::max);
+    let (rel, scale, res) = eigenpair_residual(inertia, moment, axis);
     let norm: f64 = axis.iter().map(|v| v * v).sum();
-    let res = inertia
-        .iter()
-        .zip(axis)
-        .map(|(row, c)| (row.iter().zip(axis).map(|(a, b)| a * b).sum::<f64>() - moment * c).abs())
-        .fold(0., f64::max);
     if moment < -rel * scale || (norm - 1.).abs() > rel || res > rel * scale {
         return Err(format!(
             "principal moment {moment}, axis {axis:?}, residual {res}: expected a nonnegative normalized eigenpair within {}",
@@ -163,6 +153,20 @@ pub(super) fn certify_eigenpair(
         ));
     }
     Ok(())
+}
+
+fn eigenpair_residual(inertia: [[f64; 3]; 3], moment: f64, axis: [f64; 3]) -> (f64, f64, f64) {
+    let scale = inertia
+        .iter()
+        .flatten()
+        .map(|v| v.abs())
+        .fold(moment.abs(), f64::max);
+    let res = inertia
+        .iter()
+        .zip(axis)
+        .map(|(row, c)| (row.iter().zip(axis).map(|(a, b)| a * b).sum::<f64>() - moment * c).abs())
+        .fold(0., f64::max);
+    (PRINCIPAL_RELATIVE_ERROR, scale, res)
 }
 
 fn certify_orthogonal(axes: [[f64; 3]; 3]) -> Result<(), String> {

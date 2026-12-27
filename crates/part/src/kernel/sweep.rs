@@ -257,11 +257,8 @@ fn checked_candidate(
 ) -> Result<SweepCandidate, EvaluationFailure> {
     require_solid(&shape)?;
     require_surface_error(surface_error, resolution.maximum_tolerance)?;
-    let achieved = crate::kernel::checked_shape::measured_tolerances(
-        &shape,
-        resolution.maximum_tolerance,
-        "sweep",
-    )?;
+    let tol = resolution.maximum_tolerance;
+    let achieved = crate::kernel::checked_shape::measured_tolerances(&shape, tol, "sweep")?;
     verify_faces(&shape, &faces)?;
     Ok(SweepCandidate {
         shape,

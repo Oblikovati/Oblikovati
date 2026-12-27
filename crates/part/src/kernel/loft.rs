@@ -156,16 +156,9 @@ pub fn check_loft_guide_closure(input: &ResolvedSketchLoft) -> Result<(), Evalua
             "Closed Loop requires a periodic Center Line.".into(),
         )
     })?;
-    let [[x1, y1, z1], [x2, y2, z2]] = path.endpoints;
-    let edge =
-        BRepBuilderAPIMakeEdge::from_points(Point3::new(x1, y1, z1), Point3::new(x2, y2, z2))
-            .and_then(|maker| maker.edge())
-            .map_err(|cause| native(Phase::Profile, "Center Line edge", cause))?;
-    let wire = BRepBuilderAPIMakeWire::from_edge(&edge)
-        .and_then(|maker| maker.wire())
-        .map_err(|cause| native(Phase::Profile, "Center Line wire", cause))?;
+    let wire = center_line_wire(path.endpoints)?;
     if BRepTool::is_closed(wire.as_ref())
-        .map_err(|cause| native(Phase::Validation, "Center Line closure", cause))?
+        .map_err(|c| native(Phase::Validation, "Center Line closure", c))?
     {
         return Ok(());
     }
@@ -176,6 +169,18 @@ pub fn check_loft_guide_closure(input: &ResolvedSketchLoft) -> Result<(), Evalua
     ))
 }
 
+fn center_line_wire(
+    [[x1, y1, z1], [x2, y2, z2]]: [[f64; 3]; 2],
+) -> Result<martensite_tkbrep::topods::Wire, EvaluationFailure> {
+    let edge =
+        BRepBuilderAPIMakeEdge::from_points(Point3::new(x1, y1, z1), Point3::new(x2, y2, z2))
+            .and_then(|maker| maker.edge())
+            .map_err(|cause| native(Phase::Profile, "Center Line edge", cause))?;
+    BRepBuilderAPIMakeWire::from_edge(&edge)
+        .and_then(|maker| maker.wire())
+        .map_err(|cause| native(Phase::Profile, "Center Line wire", cause))
+}
+
 fn require_center_line(
     input: &ResolvedSketchLoft,
     tolerance: f64,
@@ -184,30 +189,29 @@ fn require_center_line(
         return Ok(());
     };
     let [first, last] = &input.sections;
-    let distance = |left: [f64; 3], right: [f64; 3]| {
-        left.into_iter()
-            .zip(right)
-            .map(|(a, b)| a - b)
-            .fold(0.0_f64, f64::hypot)
-    };
     let [start, end] = path.endpoints;
-    let ordered = distance(first.center, start).max(distance(last.center, end));
-    let reversed = distance(first.center, end).max(distance(last.center, start));
-    if distance(start, end) <= tolerance || ordered.min(reversed) > tolerance {
+    let ordered = pt_dist(first.center, start).max(pt_dist(last.center, end));
+    let reversed = pt_dist(first.center, end).max(pt_dist(last.center, start));
+    if pt_dist(start, end) <= tolerance || ordered.min(reversed) > tolerance {
         return Err(Phase::Profile.refused(
             Kind::InvalidInput, Entity::SketchEntity(path.source.line.0),
             format!("Loft center line {:?}: expected a nondegenerate segment connecting both section centers within {tolerance}", path.endpoints),
         ));
     }
-    // With two sections the native ruled loft interpolates corresponding
-    // section points linearly. Its section centers follow this exact segment.
     Ok(())
+}
+
+fn pt_dist(left: [f64; 3], right: [f64; 3]) -> f64 {
+    left.into_iter()
+        .zip(right)
+        .map(|(a, b)| a - b)
+        .fold(0.0_f64, f64::hypot)
 }
 
 fn require_body_kind(shape: &Shape, solid: bool) -> Result<(), EvaluationFailure> {
     let actual = shape
         .shape_type()
-        .map_err(|cause| native(Phase::Validation, "body type", cause))?;
+        .map_err(|c| native(Phase::Validation, "body type", c))?;
     let expected = if solid {
         ShapeEnum::Solid
     } else {
@@ -221,8 +225,7 @@ fn require_body_kind(shape: &Shape, solid: bool) -> Result<(), EvaluationFailure
         ));
     }
     if !solid
-        && BRepTool::is_closed(shape)
-            .map_err(|cause| native(Phase::Validation, "shell closure", cause))?
+        && BRepTool::is_closed(shape).map_err(|c| native(Phase::Validation, "shell closure", c))?
     {
         return Err(Phase::Validation.refused(
             Kind::InvalidResult,

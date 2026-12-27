@@ -18,22 +18,50 @@ impl CertifiedNamedSolidEvaluator<'_> {
         body: &NamedSolid,
         input: ResolvedBendPart,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        let failure = |kind, msg| {
-            crate::kernel::prism::named::solid::eval_helpers::prism_failure_kind(feature, kind, msg)
-        };
+        let (inv_ref, inv_res) = (
+            EvaluationFailureKind::InvalidReference,
+            EvaluationFailureKind::InvalidResult,
+        );
+        let (primary_body, deleted, source_shape) = self.bend_part_inputs(feature, body)?;
+        let bent_shape = geom::build_bent_solid(&source_shape, &input)
+            .map_err(|msg| bend_err(feature, inv_res, msg))?;
+        let topology = self
+            .wrap_bent_topology(feature, primary_body, deleted, bent_shape)
+            .map_err(|msg| bend_err(feature, inv_ref, msg))?
+            .inherit_splits_from(body);
+        self.verify_and_return(body, NamedSolid::Derived(Box::new(topology)))
+    }
+
+    fn bend_part_inputs(
+        &mut self,
+        feature: FeatureId,
+        body: &NamedSolid,
+    ) -> Result<
+        (Vec<u8>, Vec<Vec<u8>>, martensite_tkbrep::topods::Shape),
+        PartFeatureFailure<EvaluationFailure>,
+    > {
+        let inv_ref = EvaluationFailureKind::InvalidReference;
         let primary_body = body
             .body_reference_key(self.history, self.document)
-            .map_err(|msg| failure(EvaluationFailureKind::InvalidReference, msg))?
+            .map_err(|msg| bend_err(feature, inv_ref, msg))?
             .to_vec();
         let deleted = body
             .prior_non_body_keys(self.history, self.document, &primary_body)
-            .map_err(|msg| failure(EvaluationFailureKind::InvalidReference, msg))?;
+            .map_err(|msg| bend_err(feature, inv_ref, msg))?;
         let source_shape = body
             .native_shape(self.history, self.document)
-            .map_err(|msg| failure(EvaluationFailureKind::InvalidReference, msg))?;
-        let bent_shape = geom::build_bent_solid(source_shape, &input)
-            .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?;
-        let topology = BlendNamedTopology::from_tagged_preserving_body(
+            .map_err(|msg| bend_err(feature, inv_ref, msg))?;
+        Ok((primary_body, deleted, source_shape.clone()))
+    }
+
+    fn wrap_bent_topology(
+        &mut self,
+        feature: FeatureId,
+        primary_body: Vec<u8>,
+        deleted: Vec<Vec<u8>>,
+        shape: martensite_tkbrep::topods::Shape,
+    ) -> Result<BlendNamedTopology, String> {
+        BlendNamedTopology::from_tagged_preserving_body(
             "bend-part",
             PreservedDerivedBody {
                 history: self.history,
@@ -41,15 +69,19 @@ impl CertifiedNamedSolidEvaluator<'_> {
                 feature,
                 primary_body,
                 deleted,
-                shape: bent_shape,
+                shape,
                 resolution: None,
             },
         )
-        .map_err(|msg| failure(EvaluationFailureKind::InvalidReference, msg))?
-        .inherit_splits_from(body);
-        let result = NamedSolid::Derived(Box::new(topology));
-        self.verify_and_return(body, result)
     }
+}
+
+fn bend_err(
+    feature: FeatureId,
+    kind: EvaluationFailureKind,
+    msg: String,
+) -> PartFeatureFailure<EvaluationFailure> {
+    crate::kernel::prism::named::solid::eval_helpers::prism_failure_kind(feature, kind, msg)
 }
 
 #[cfg(test)]

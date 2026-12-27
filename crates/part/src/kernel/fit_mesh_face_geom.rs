@@ -19,25 +19,13 @@ pub(super) struct FacetGeometry {
 
 impl FacetGeometry {
     pub(super) fn from_vertices(vertices: Vec<[f64; 3]>) -> Result<Self, String> {
-        let p0 = vertices[0];
-        let mut cross_sum = [0.0_f64; 3];
-        for pair in vertices[1..].windows(2) {
-            let c = cross(sub3(pair[0], p0), sub3(pair[1], p0));
-            cross_sum[0] += c[0];
-            cross_sum[1] += c[1];
-            cross_sum[2] += c[2];
-        }
+        let cross_sum = fan_cross_sum(&vertices);
         let mag = len3(cross_sum);
         if mag <= crate::tolerances::SINGULARITY_TOL {
             return Err("fit mesh face: degenerate zero-area mesh facet".into());
         }
         let normal = [cross_sum[0] / mag, cross_sum[1] / mag, cross_sum[2] / mag];
-        let n = vertices.len() as f64;
-        let centroid = [
-            vertices.iter().map(|v| v[0]).sum::<f64>() / n,
-            vertices.iter().map(|v| v[1]).sum::<f64>() / n,
-            vertices.iter().map(|v| v[2]).sum::<f64>() / n,
-        ];
+        let centroid = mean_vertex(&vertices);
         Ok(Self {
             vertices,
             centroid,
@@ -45,6 +33,19 @@ impl FacetGeometry {
             area: 0.5 * mag,
         })
     }
+}
+
+fn fan_cross_sum(vertices: &[[f64; 3]]) -> [f64; 3] {
+    let p0 = vertices[0];
+    vertices[1..].windows(2).fold([0.0; 3], |acc, pair| {
+        let c = cross(sub3(pair[0], p0), sub3(pair[1], p0));
+        [acc[0] + c[0], acc[1] + c[1], acc[2] + c[2]]
+    })
+}
+
+fn mean_vertex(vertices: &[[f64; 3]]) -> [f64; 3] {
+    let n = vertices.len() as f64;
+    [0, 1, 2].map(|i| vertices.iter().map(|v| v[i]).sum::<f64>() / n)
 }
 
 struct LocalFrame {

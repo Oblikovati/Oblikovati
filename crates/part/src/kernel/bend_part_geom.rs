@@ -175,21 +175,7 @@ fn fuse_solids(pieces: &[Shape]) -> Result<Shape, String> {
     };
     let mut current = first.clone();
     for piece in rest {
-        let mut boolean = BRepAlgoAPIBooleanOperation::new();
-        let mut args = List::default();
-        args.append(current);
-        let mut tools = List::default();
-        tools.append(piece.clone());
-        boolean.set_arguments(&args);
-        boolean.set_tools(&tools);
-        boolean.set_operation(Operation::Fuse);
-        boolean
-            .build()
-            .map_err(|cause| format!("bend part fuse build: {cause}"))?;
-        if !boolean.is_done() || boolean.has_errors() {
-            return Err("bend part fuse: boolean fuse did not complete cleanly".into());
-        }
-        current = boolean.shape().clone();
+        current = fuse_pair(current, piece.clone())?;
     }
     let solids = collect_shapes(&current, ShapeEnum::Solid)?;
     if solids.len() != 1 {
@@ -199,6 +185,23 @@ fn fuse_solids(pieces: &[Shape]) -> Result<Shape, String> {
         ));
     }
     Ok(solids[0].clone())
+}
+
+fn fuse_pair(left: Shape, right: Shape) -> Result<Shape, String> {
+    let mut boolean = BRepAlgoAPIBooleanOperation::new();
+    let (mut args, mut tools) = (List::default(), List::default());
+    args.append(left);
+    tools.append(right);
+    boolean.set_arguments(&args);
+    boolean.set_tools(&tools);
+    boolean.set_operation(Operation::Fuse);
+    boolean
+        .build()
+        .map_err(|cause| format!("bend part fuse build: {cause}"))?;
+    if !boolean.is_done() || boolean.has_errors() {
+        return Err("bend part fuse: boolean fuse did not complete cleanly".into());
+    }
+    Ok(boolean.shape().clone())
 }
 
 fn validate_bent_solid(solid: &Shape) -> Result<(), String> {

@@ -52,30 +52,55 @@ pub(crate) fn build_profile_loft(
     input: &ResolvedProfileLoft<'_>,
     policy: PrismResolutionPolicy,
 ) -> Result<ProfileLoftCandidate, EvaluationFailure> {
-    let resolution = policy.for_size(size(&input.sections)?).map_err(|cause| {
-        let text = format!("loft resolution: {cause}");
-        Phase::Input.refused(Kind::InvalidInput, Entity::Body, text)
-    })?;
+    let resolution = loft_resolution(input, policy)?;
     let limit = resolution.maximum_tolerance;
-    let sections = input.sections.iter().map(native_section);
-    let sections = sections.collect::<Result<Vec<_>, _>>()?;
-    let SolidLoft { solid, caps, wall } = match input.rails.is_empty() {
-        true => solid_loft(&sections, limit)?,
-        false => guided_solid_loft(&sections, &input.sections, &input.rails, limit)?,
-    };
-    let shape = result_shape(&solid, &wall, input.output)?;
+    let sections = input
+        .sections
+        .iter()
+        .map(native_section)
+        .collect::<Result<Vec<_>, _>>()?;
+    let loft = build_loft_solid(&sections, input, limit)?;
+    let shape = result_shape(&loft.solid, &loft.wall, input.output)?;
     let achieved = crate::kernel::checked_shape::measured_tolerances(&shape, limit, "loft")?;
-    let [start, end] = caps;
-    let last = sections.len() - 1;
+    let [start, end] = loft.caps;
+    let caps = [
+        (sections[0].sketch, start),
+        (sections[sections.len() - 1].sketch, end),
+    ];
     Ok(ProfileLoftCandidate {
         shape,
-        solid,
-        caps: [(sections[0].sketch, start), (sections[last].sketch, end)],
-        wall,
+        solid: loft.solid,
+        caps,
+        wall: loft.wall,
         output: input.output,
         resolution,
         achieved,
     })
+}
+
+fn loft_resolution(
+    input: &ResolvedProfileLoft<'_>,
+    policy: PrismResolutionPolicy,
+) -> Result<PrismResolution, EvaluationFailure> {
+    policy.for_size(size(&input.sections)?).map_err(|cause| {
+        Phase::Input.refused(
+            Kind::InvalidInput,
+            Entity::Body,
+            format!("loft resolution: {cause}"),
+        )
+    })
+}
+
+fn build_loft_solid(
+    sections: &[NativeSection],
+    input: &ResolvedProfileLoft<'_>,
+    limit: f64,
+) -> Result<SolidLoft, EvaluationFailure> {
+    if input.rails.is_empty() {
+        solid_loft(sections, limit)
+    } else {
+        guided_solid_loft(sections, &input.sections, &input.rails, limit)
+    }
 }
 
 /// Build the checked solid, and find the sources of its faces.
@@ -175,9 +200,8 @@ fn split_guided_faces(
     planes: [SketchPlane; 2],
     tol: f64,
 ) -> Result<GuidedFaces, EvaluationFailure> {
-    let faces = collect_solid_faces(solid)?;
     let (mut start, mut end, mut wall) = (None, None, Vec::new());
-    for face in faces {
+    for face in collect_solid_faces(solid)? {
         classify_guided_face(
             face,
             first_sketch,
@@ -297,20 +321,34 @@ fn wall_history(
     let mut wall: Vec<(Vec<u64>, Shape)> = Vec::new();
     for section in sections {
         for (curve, edge) in &section.path.edges {
-            let faces = maker
-                .generated(edge.as_ref())
-                .map_err(|cause| native(Phase::History, "generated wall", cause))?;
-            if faces.is_empty() {
-                let text = format!("loft section curve {curve:?}: expected a generated face");
-                let entity = Entity::SketchEntity(curve.0);
-                return Err(Phase::History.refused(Kind::IncompleteHistory, entity, text));
-            }
-            for face in faces.iter() {
-                add_source(&mut wall, face, [section.sketch, curve.0]);
-            }
+            record_section_wall_faces(maker, section.sketch, *curve, edge.as_ref(), &mut wall)?;
         }
     }
     Ok(wall)
+}
+
+fn record_section_wall_faces(
+    maker: &mut BRepOffsetAPIThruSections,
+    sketch: u64,
+    curve: crate::sketch::SketchEntityId,
+    edge: &Shape,
+    wall: &mut Vec<(Vec<u64>, Shape)>,
+) -> Result<(), EvaluationFailure> {
+    let faces = maker
+        .generated(edge)
+        .map_err(|cause| native(Phase::History, "generated wall", cause))?;
+    if faces.is_empty() {
+        let text = format!("loft section curve {curve:?}: expected a generated face");
+        return Err(Phase::History.refused(
+            Kind::IncompleteHistory,
+            Entity::SketchEntity(curve.0),
+            text,
+        ));
+    }
+    for face in faces.iter() {
+        add_source(wall, face, [sketch, curve.0]);
+    }
+    Ok(())
 }
 
 fn add_source(wall: &mut Vec<(Vec<u64>, Shape)>, face: &Shape, source: [u64; 2]) {

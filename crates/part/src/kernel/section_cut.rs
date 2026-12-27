@@ -308,8 +308,11 @@ fn window_prism(
     [bottom, height]: [f64; 2],
 ) -> Result<Shape, String> {
     let axes = |[x, y]: [f64; 2]| {
-        let corner = model_point(frame, [x, y, bottom]);
-        axes_at(corner, frame.normal, frame.x_direction)
+        axes_at(
+            model_point(frame, [x, y, bottom]),
+            frame.normal,
+            frame.x_direction,
+        )
     };
     match window {
         PlanarWindow::Rectangle { min, max } => {

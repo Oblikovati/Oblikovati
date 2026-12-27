@@ -135,16 +135,15 @@ fn join_neighbors(
     members: &mut Vec<usize>,
 ) -> Option<()> {
     for (side, rises) in sides(triangles[current]) {
-        let Some([one, two]) = uses.get(&side).and_then(SideUse::pair) else {
-            continue;
-        };
-        let (other, other_rises) = if one.0 == current { two } else { one };
-        let turn = turned[current]? ^ (rises == other_rises);
-        if turned[other].is_some_and(|known| known != turn) {
-            return None;
-        }
-        if turned[other].replace(turn).is_none() {
-            members.push(other);
+        if let Some([one, two]) = uses.get(&side).and_then(SideUse::pair) {
+            let (other, other_rises) = if one.0 == current { two } else { one };
+            let turn = turned[current]? ^ (rises == other_rises);
+            if turned[other].is_some_and(|known| known != turn) {
+                return None;
+            }
+            if turned[other].replace(turn).is_none() {
+                members.push(other);
+            }
         }
     }
     Some(())

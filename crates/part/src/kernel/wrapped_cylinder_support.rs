@@ -27,24 +27,16 @@ impl WrappedCylinderSupportInfo {
     )]
     pub fn evaluate_developed(&self, s: f64, z: f64) -> ([f64; 3], [f64; 3]) {
         let tangent = cross(self.axis, self.radial);
-        let angle = self.seam_angle + s / self.radius;
-        let (sin_a, cos_a) = angle.sin_cos();
-        let radial_dir = [
-            self.radial[0] * cos_a + tangent[0] * sin_a,
-            self.radial[1] * cos_a + tangent[1] * sin_a,
-            self.radial[2] * cos_a + tangent[2] * sin_a,
-        ];
-        let point = [
-            self.origin[0] + radial_dir[0] * self.radius + self.axis[0] * z,
-            self.origin[1] + radial_dir[1] * self.radius + self.axis[1] * z,
-            self.origin[2] + radial_dir[2] * self.radius + self.axis[2] * z,
-        ];
-        let normal = if self.outward_normal_forward {
-            radial_dir
+        let (sin_a, cos_a) = (self.seam_angle + s / self.radius).sin_cos();
+        let radial_dir = [0, 1, 2].map(|i| self.radial[i] * cos_a + tangent[i] * sin_a);
+        let point =
+            [0, 1, 2].map(|i| self.origin[i] + radial_dir[i] * self.radius + self.axis[i] * z);
+        let sign = if self.outward_normal_forward {
+            1.0
         } else {
-            [-radial_dir[0], -radial_dir[1], -radial_dir[2]]
+            -1.0
         };
-        (point, normal)
+        (point, radial_dir.map(|c| c * sign))
     }
 
     /// Intersect a 3D view ray `[origin, direction]` with this cylinder in developed `(s, z)`.

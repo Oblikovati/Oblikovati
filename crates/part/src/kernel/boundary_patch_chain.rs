@@ -145,15 +145,11 @@ fn dfs_loop(
     if path.len() >= 3 && dist2(current, target) <= POINT_TOL {
         return true;
     }
-    for (idx, seg) in segments.iter().enumerate() {
-        if visited[idx] {
-            continue;
-        }
-        let next = if dist2(current, seg.start) <= POINT_TOL {
-            seg.end
-        } else if dist2(current, seg.end) <= POINT_TOL {
-            seg.start
-        } else {
+    for (idx, &seg) in segments.iter().enumerate() {
+        let Some(next) = (!visited[idx])
+            .then(|| next_endpoint(current, seg))
+            .flatten()
+        else {
             continue;
         };
         visited[idx] = true;
@@ -203,16 +199,21 @@ fn attach_segment(
         start: seg.end,
         end: seg.start,
     };
-    if dist2(tail, seg.start) <= POINT_TOL {
-        chain.push(seg);
+    let (at_tail, chosen) = if dist2(tail, seg.start) <= POINT_TOL {
+        (true, seg)
     } else if dist2(tail, seg.end) <= POINT_TOL {
-        chain.push(rev);
+        (true, rev)
     } else if dist2(head, seg.end) <= POINT_TOL {
-        chain.insert(0, seg);
+        (false, seg)
     } else if dist2(head, seg.start) <= POINT_TOL {
-        chain.insert(0, rev);
+        (false, rev)
     } else {
         return false;
+    };
+    if at_tail {
+        chain.push(chosen);
+    } else {
+        chain.insert(0, chosen);
     }
     true
 }
@@ -230,6 +231,15 @@ fn collect_closed_loops(segments: &[SketchSegment2D]) -> Vec<Vec<[f64; 2]>> {
     loops
 }
 
+struct LoopSearch<'a> {
+    segments: &'a [SketchSegment2D],
+    target: [f64; 2],
+    visited: Vec<bool>,
+    pts: Vec<[f64; 2]>,
+    ids: Vec<u64>,
+    out: BTreeMap<Vec<u64>, Vec<[f64; 2]>>,
+}
+
 fn loops_starting_at(
     segments: &[SketchSegment2D],
     start_idx: usize,
@@ -237,51 +247,44 @@ fn loops_starting_at(
     let seed = segments[start_idx];
     let mut visited = vec![false; segments.len()];
     visited[start_idx] = true;
-    let (mut pts, mut ids, mut found) =
-        (vec![seed.start, seed.end], vec![seed.id.0], BTreeMap::new());
-    dfs_all_loops(
+    let mut state = LoopSearch {
         segments,
-        seed.start,
-        seed.end,
-        &mut visited,
-        &mut pts,
-        &mut ids,
-        &mut found,
-    );
-    found
+        target: seed.start,
+        visited,
+        pts: vec![seed.start, seed.end],
+        ids: vec![seed.id.0],
+        out: BTreeMap::new(),
+    };
+    dfs_all_loops(&mut state, seed.end);
+    state.out
 }
 
-fn dfs_all_loops(
-    segments: &[SketchSegment2D],
-    target: [f64; 2],
-    current: [f64; 2],
-    visited: &mut [bool],
-    pts: &mut Vec<[f64; 2]>,
-    ids: &mut Vec<u64>,
-    out: &mut BTreeMap<Vec<u64>, Vec<[f64; 2]>>,
-) {
-    if ids.len() >= 3 && dist2(current, target) <= POINT_TOL {
-        let mut key = ids.clone();
+fn dfs_all_loops(state: &mut LoopSearch<'_>, current: [f64; 2]) {
+    if state.ids.len() >= 3 && dist2(current, state.target) <= POINT_TOL {
+        let mut key = state.ids.clone();
         key.sort_unstable();
-        out.entry(key)
-            .or_insert_with(|| pts[..pts.len() - 1].to_vec());
+        state
+            .out
+            .entry(key)
+            .or_insert_with(|| state.pts[..state.pts.len() - 1].to_vec());
         return;
     }
-    if ids.len() >= 16 {
+    if state.ids.len() >= 16 {
         return;
     }
-    for (idx, seg) in segments.iter().enumerate() {
-        if let Some(next) = (!visited[idx])
-            .then(|| next_endpoint(current, *seg))
+    for idx in 0..state.segments.len() {
+        let seg = state.segments[idx];
+        if let Some(next) = (!state.visited[idx])
+            .then(|| next_endpoint(current, seg))
             .flatten()
         {
-            visited[idx] = true;
-            pts.push(next);
-            ids.push(seg.id.0);
-            dfs_all_loops(segments, target, next, visited, pts, ids, out);
-            ids.pop();
-            pts.pop();
-            visited[idx] = false;
+            state.visited[idx] = true;
+            state.pts.push(next);
+            state.ids.push(seg.id.0);
+            dfs_all_loops(state, next);
+            state.ids.pop();
+            state.pts.pop();
+            state.visited[idx] = false;
         }
     }
 }
