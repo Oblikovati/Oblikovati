@@ -2,15 +2,18 @@
 //! Surfacing operations steps for Class-A surface fillet and workflow (#4304).
 
 use crate::{
-    steps::advanced_surfacing::{
-        assertions::{
-            assert_bodies_finite, assert_body_topology_min, assert_features_healthy_min,
-            assert_surface_health_and_bodies,
+    steps::{
+        advanced_surfacing::{
+            assertions::{
+                assert_bodies_finite, assert_body_topology_min, assert_features_healthy_min,
+            },
+            shared::{
+                assert_feature_present, assert_live_ui_text, assert_min_bodies,
+                assert_widget_present, create_nurbs_primitive, exec_cmd, send_key, submit_line,
+                submit_line_raw,
+            },
         },
-        shared::{
-            assert_feature_present, assert_live_ui_text, assert_min_bodies, assert_widget_present,
-            create_nurbs_primitive, exec_cmd, send_key, submit_line, submit_line_raw,
-        },
+        expect,
     },
     world::BddWorld,
 };
@@ -178,8 +181,8 @@ fn when_change_form_factor(world: &mut BddWorld) {
 }
 
 #[then("the fillet cross-section remains a circular arc of radius 5 mm")]
-fn then_fillet_remains_circular_5mm(world: &mut BddWorld) {
-    assert_surface_health_and_bodies(world, 1);
+fn then_fillet_remains_circular_5mm(_world: &mut BddWorld) {
+    expect::not_implemented("the fillet cross-section remains a circular arc of radius 5 mm");
 }
 
 #[given("two fillet sets with one normal arrow pointing away from the fillet side")]

@@ -7,6 +7,7 @@ use crate::steps::advanced_surfacing::assertions::{
 use crate::steps::advanced_surfacing::eval::blackbox::{
     click_ui, ensure_part_doc, ensure_subd_body, ensure_surface_patch, type_ui_text,
 };
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -73,8 +74,8 @@ fn when_smooth_two_iterations(world: &mut BddWorld) {
 }
 
 #[then("the region's noise is visibly reduced")]
-fn then_noise_visibly_reduced(world: &mut BddWorld) {
-    assert_surface_health_and_bodies(world, 1);
+fn then_noise_visibly_reduced(_world: &mut BddWorld) {
+    expect::not_implemented("the region's noise is visibly reduced");
 }
 
 #[given("Iterations 5")]

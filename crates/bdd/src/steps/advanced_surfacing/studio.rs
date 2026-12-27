@@ -3,12 +3,13 @@
 
 use crate::steps::advanced_surfacing::assertions::{
     assert_bodies_finite, assert_camera_pose_valid, assert_clipping_planes_min,
-    assert_features_healthy_min, assert_surface_health_and_bodies, assert_undo_state,
+    assert_features_healthy_min, assert_undo_state,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
     click_ui, ensure_cv_curve, ensure_part_doc, ensure_surface_patch, ensure_undoable_surface_edit,
     undo_live_transaction,
 };
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -23,8 +24,8 @@ fn when_bend_strip_to_curve(world: &mut BddWorld) {
 }
 
 #[then("the strip follows the curve's shape along its length")]
-fn then_strip_follows_curve_shape(world: &mut BddWorld) {
-    assert_surface_health_and_bodies(world, 1);
+fn then_strip_follows_curve_shape(_world: &mut BddWorld) {
+    expect::not_implemented("the strip follows the curve's shape along its length");
 }
 
 #[given("a bend rig with one target surface bent along an arc")]
@@ -122,8 +123,8 @@ fn when_engage_lattice_and_move_corner(world: &mut BddWorld) {
 }
 
 #[then("the surface deforms smoothly following the lattice")]
-fn then_surface_deforms_smoothly_following_lattice(world: &mut BddWorld) {
-    assert_surface_health_and_bodies(world, 1);
+fn then_surface_deforms_smoothly_following_lattice(_world: &mut BddWorld) {
+    expect::not_implemented("the surface deforms smoothly following the lattice");
 }
 
 #[given("a lattice rig with one target that is disengaged")]
@@ -152,8 +153,8 @@ fn when_measure_distance_between_them(world: &mut BddWorld) {
 }
 
 #[then("moving one point updates the displayed value")]
-fn then_moving_one_point_updates_value(world: &mut BddWorld) {
-    assert_camera_pose_valid(world);
+fn then_moving_one_point_updates_value(_world: &mut BddWorld) {
+    expect::not_implemented("moving one point updates the displayed value");
 }
 
 #[given("a distance locator between two CVs")]
@@ -172,8 +173,8 @@ fn then_displayed_distance_increases_by_5_mm(world: &mut BddWorld) {
 }
 
 #[then("the view rotates continuously around the model until stopped")]
-fn then_view_rotates_continuously_until_stopped(world: &mut BddWorld) {
-    assert_camera_pose_valid(world);
+fn then_view_rotates_continuously_until_stopped(_world: &mut BddWorld) {
+    expect::not_implemented("the view rotates continuously around the model until stopped");
 }
 
 #[given("the turntable is running with Restore Position on")]
@@ -187,6 +188,6 @@ fn when_press_esc(world: &mut BddWorld) {
 }
 
 #[then("the view returns to where it was before the turntable started")]
-fn then_view_returns_to_start_position(world: &mut BddWorld) {
-    assert_camera_pose_valid(world);
+fn then_view_returns_to_start_position(_world: &mut BddWorld) {
+    expect::not_implemented("the view returns to where it was before the turntable started");
 }
