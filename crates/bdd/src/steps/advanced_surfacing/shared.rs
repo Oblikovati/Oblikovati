@@ -9,8 +9,8 @@ use oblikovati_api::{
     json::{EmptyObject, JsonValue},
     wire::{
         ActivateDocumentArgs, AddFeatureArgs, BodyRangeBoxArgs, CommandInfo, CommandLineResult,
-        CreateDocumentArgs, ExecuteCommandArgs, FeatureInfo, RenameFeatureArgs,
-        SearchCommandsArgs, SubmitCommandLineArgs,
+        CreateDocumentArgs, ExecuteCommandArgs, FeatureInfo, RenameFeatureArgs, SearchCommandsArgs,
+        SubmitCommandLineArgs,
     },
 };
 use serde_json::{Value, json};
@@ -31,7 +31,10 @@ pub(crate) fn ensure_part_doc(world: &mut BddWorld) {
     {
         return;
     }
-    if let Some(part) = open.iter().find(|doc| doc.type_.eq_ignore_ascii_case("part")) {
+    if let Some(part) = open
+        .iter()
+        .find(|doc| doc.type_.eq_ignore_ascii_case("part"))
+    {
         client
             .documents()
             .activate(&ActivateDocumentArgs { id: part.id })

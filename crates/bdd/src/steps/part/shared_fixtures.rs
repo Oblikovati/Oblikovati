@@ -37,7 +37,10 @@ pub(super) fn ensure_live_part(world: &mut BddWorld) {
     {
         return;
     }
-    if let Some(part) = open.iter().find(|doc| doc.type_.eq_ignore_ascii_case("part")) {
+    if let Some(part) = open
+        .iter()
+        .find(|doc| doc.type_.eq_ignore_ascii_case("part"))
+    {
         client
             .documents()
             .activate(&ActivateDocumentArgs { id: part.id })

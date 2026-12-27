@@ -248,7 +248,10 @@ fn ensure_part_document(world: &mut BddWorld) {
     {
         return;
     }
-    if let Some(part) = open.iter().find(|doc| doc.type_.eq_ignore_ascii_case("part")) {
+    if let Some(part) = open
+        .iter()
+        .find(|doc| doc.type_.eq_ignore_ascii_case("part"))
+    {
         client
             .documents()
             .activate(&ActivateDocumentArgs { id: part.id })
