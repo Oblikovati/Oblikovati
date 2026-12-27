@@ -6,6 +6,7 @@ use crate::feature::{
     FeatureId,
     sculpt::{ResolvedSculpt, SculptOperation, SculptSurfaceSide},
 };
+use crate::kernel::checked_shape::measured_volume;
 use martensite_tkbo::brep_algo_api::{BRepAlgoAPISection, BRepAlgoAPISplitter};
 use martensite_tkbrep::{
     brep_adaptor::BRepAdaptorCurve,
@@ -15,11 +16,9 @@ use martensite_tkbrep::{
 };
 use martensite_tkernel::{message::ProgressRange, ncollection::List};
 use martensite_tkg3d::{adaptor3d::Adaptor3dCurve, top_abs::ShapeEnum};
-use martensite_tkgeombase::gprop::GProps;
 use martensite_tktopalgo::{
     brep_builder_api::{BRepBuilderAPIMakeSolid, BRepBuilderAPISewing},
     brep_check::BRepCheckAnalyzer,
-    brep_gprop::BRepGProp,
 };
 
 /// Exact B-rep intersection curves computed for Sculpt live preview.
@@ -317,8 +316,7 @@ fn sample_edge_polyline(shape: &Shape, segments: usize) -> Option<Vec<[f64; 3]>>
 }
 
 fn solid_volume(shape: &Shape) -> Result<f64, String> {
-    let mut props = GProps::default();
-    BRepGProp::volume_properties(shape, &mut props, false, false, false)
+    let props = measured_volume(shape, false)
         .map_err(|cause| format!("sculpt volume properties: {cause}"))?;
     let mass = props.mass();
     if !(mass.is_finite() && mass > 0.0) {

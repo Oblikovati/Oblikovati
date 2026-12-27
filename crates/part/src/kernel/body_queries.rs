@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Body-level geometric queries, validation, tessellation, and topology inspection (#4217).
-use crate::kernel::{NamedSolid, checked_shape};
+use crate::kernel::{
+    NamedSolid,
+    checked_shape::{self, measured_volume},
+};
 use crate::{history::DocumentEditHistory, identity::DocumentGuid};
 use martensite_tkbrep::{
     brep::BRepTool,
@@ -9,7 +12,6 @@ use martensite_tkbrep::{
     toptools::IndexedMapOfShape,
 };
 use martensite_tkg3d::top_abs::{Orientation, ShapeEnum, State};
-use martensite_tkgeombase::gprop::GProps;
 use martensite_tkmath::{
     bnd::{BoundingBox3, OrientedBoundingBox},
     gp::Point3,
@@ -21,7 +23,6 @@ use martensite_tktopalgo::{
     brep_builder_api::{BRepBuilderAPIMakeShape, BRepBuilderAPIMakeSolid},
     brep_check::BRepCheckAnalyzer,
     brep_class3d::BRepClass3dSolidClassifier,
-    brep_gprop::BRepGProp,
     brep_lib::BRepLibToolTriangulatedShape,
 };
 use oblikovati_api::wire::{
@@ -245,16 +246,7 @@ impl NamedSolid {
             let faces = count_unique_shapes(shell_shape, ShapeEnum::Face, ShapeEnum::Shape)?;
             let edges = count_unique_shapes(shell_shape, ShapeEnum::Edge, ShapeEnum::Shape)?;
             let closed = shell_shape.closed().map_err(|cause| cause.to_string())?;
-            let mut props = GProps::new();
-            let signed_vol = if BRepGProp::volume_properties(
-                shell_shape,
-                &mut props,
-                true,
-                false,
-                false,
-            )
-            .is_ok()
-            {
+            let signed_vol = if let Ok(props) = measured_volume(shell_shape, true) {
                 let mass = props.mass();
                 if mass.is_finite() { mass } else { 0.0 }
             } else {

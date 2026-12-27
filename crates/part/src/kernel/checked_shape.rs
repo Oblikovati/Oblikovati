@@ -8,6 +8,7 @@ use super::{
     prism_types::{PrismAchievedTolerance, ReleaseProbeProperties},
 };
 use martensite_tkbrep::{brep::BRepTool, topods::Shape};
+use martensite_tkernel::standard::Failure;
 use martensite_tkg3d::top_abs::ShapeEnum;
 use martensite_tkgeombase::gprop::GProps;
 use martensite_tktopalgo::{
@@ -146,12 +147,29 @@ fn try_high_span_volume_properties(shape: &Shape) -> Option<GProps> {
     if !has_high_span_bspline(shape) {
         return None;
     }
-    let mut fast = GProps::new();
+    bounded_volume(shape, true).filter(|properties| properties.mass() > 0.0)
+}
+
+/// Integrate each face to a set relative error; `None` if one face does not get there.
+fn bounded_volume(shape: &Shape, only_closed: bool) -> Option<GProps> {
+    let mut found = GProps::new();
     let eps = crate::tolerances::ANALYTIC_VOLUME_EPS;
-    let achieved = BRepGProp::volume_properties_eps(shape, &mut fast, eps, true, false).ok()?;
-    let converged =
-        achieved.is_finite() && achieved <= eps && fast.mass().is_finite() && fast.mass() > 0.0;
-    converged.then_some(fast)
+    let achieved = BRepGProp::volume_properties_eps(shape, &mut found, eps, only_closed, false);
+    let achieved = achieved.ok()?;
+    let mass = found.mass();
+    (achieved.is_finite() && achieved <= eps && mass.is_finite() && mass != 0.0).then_some(found)
+}
+
+/// Measure the volume, the center, and the inertia from the exact faces.
+///
+/// The direct integration can stop on a face whose cut goes around an opening. The adaptive one
+/// measures such a face. If it cannot, the cause of the direct one stays.
+/// Example: `measured_volume(&shape, true)?.mass()`.
+pub(crate) fn measured_volume(shape: &Shape, only_closed: bool) -> Result<GProps, Failure> {
+    let mut found = GProps::new();
+    BRepGProp::volume_properties(shape, &mut found, only_closed, false, false)
+        .map(|()| found)
+        .or_else(|cause| bounded_volume(shape, only_closed).ok_or(cause))
 }
 
 /// Retain native analytic integration causes; example: `volume_properties(shape, "prism")?`.
@@ -159,16 +177,13 @@ pub fn volume_properties(shape: &Shape, context: &str) -> Result<GProps, Evaluat
     if let Some(fast) = try_high_span_volume_properties(shape) {
         return Ok(fast);
     }
-    let mut properties = GProps::new();
-    // Analytic integration explicitly disables the kernel's triangulation path.
-    BRepGProp::volume_properties(shape, &mut properties, true, false, false).map_err(|cause| {
+    measured_volume(shape, true).map_err(|cause| {
         Phase::Measurement.native(
             Entity::Body,
             format!("{context}: expected analytic properties"),
             cause,
         )
-    })?;
-    Ok(properties)
+    })
 }
 /// Check finite analytic results after native integration; example: `analytic_properties(shape, "prism")?`.
 pub fn analytic_properties(
@@ -179,3 +194,6 @@ pub fn analytic_properties(
     super::analytic_body::geometry_integrals(&properties, context)
         .map_err(|message| Phase::Measurement.refused(Kind::InvalidResult, Entity::Body, message))
 }
+#[cfg(test)]
+#[path = "checked_shape_tests.rs"]
+mod tests;
