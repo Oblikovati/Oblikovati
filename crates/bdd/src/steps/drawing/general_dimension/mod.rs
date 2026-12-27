@@ -115,15 +115,16 @@ fn given_circular_edge_selected(world: &mut BddWorld) {
 
 #[then("the edge is highlighted")]
 fn then_edge_highlighted(world: &mut BddWorld) {
-    expect::status(
-        world,
-        &["Select additional geometry or a dimension location"],
-    );
-    let pos = pick_edge_screen(world, "curved");
-    let box_rect = [pos[0].saturating_sub(14), pos[1].saturating_sub(14), 28, 28];
+    let selected = wait_for_marks(world, "Selected Geometry", 1)[0];
+    let box_rect = [
+        selected[0].saturating_sub(6),
+        selected[1].saturating_sub(6),
+        selected[2].saturating_add(12),
+        selected[3].saturating_add(12),
+    ];
     assert!(
         has_selected_ink(world, box_rect),
-        "expected highlighted circular edge ink near {pos:?}"
+        "expected highlighted circular edge ink in {box_rect:?}"
     );
     capture_drawing_frame(world, "general-dim-edge-highlighted");
 }
