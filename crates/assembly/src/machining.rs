@@ -130,7 +130,7 @@ impl AssemblyDocument {
         &self,
     ) -> impl Iterator<Item = (&AssemblyFeatureInfo, &StoredAssemblyFeatureOp)> {
         let state = self.wire_state();
-        let end = state.end_of_features.unwrap_or(state.features.len());
+        let end = state.aux.end_of_features.unwrap_or(state.features.len());
         let before_end = state.features.iter().take(end);
         before_end
             .filter(|feature| !feature.suppressed)
