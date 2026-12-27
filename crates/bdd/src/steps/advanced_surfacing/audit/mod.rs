@@ -1,0 +1,9 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Saved-document audit Cucumber steps for Advanced Surfacing (#4405).
+
+mod given_features;
+mod given_scene;
+mod then_features;
+mod then_locators;
+mod then_scene;
+mod when_actions;
