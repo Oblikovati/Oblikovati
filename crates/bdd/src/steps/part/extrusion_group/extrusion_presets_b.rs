@@ -53,7 +53,7 @@ fn when_save_edited_distance(world: &mut BddWorld) {
 fn when_reselect_updated_preset(world: &mut BddWorld) {
     let (field, _) = changed_value(world);
     preset_ops::select_none(world);
-    let other = ["30 deg", "3 mm"][usize::from(field == "Distance A")];
+    let other = ["30 deg", "3 mm"][usize::from(field == "Distance")];
     panel::enter(world, field, other);
     let name = world.part.presets[0].clone();
     preset_ops::select(world, &name);
