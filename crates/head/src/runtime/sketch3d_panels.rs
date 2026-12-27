@@ -168,12 +168,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let target = self
             .pick_sketch3d_selector_target(explicit)
             .map(|slot| (slot.id, slot.max_count));
-        let action = match &target {
-            Some((id, max)) => self
-                .sketch3d_panels
-                .handle_selector_pick(id, entity, point, *max)?,
-            None => self.sketch3d_panels.handle_viewport_pick(entity, point)?,
-        };
+        let action = self.dispatch_sketch3d_pick(target.as_ref(), entity, point)?;
         let target_id = target.map(|(id, _)| id);
         if let Sketch3DViewportAction::Pick {
             kind, pick_count, ..
@@ -182,6 +177,20 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.sync_sketch3d_pick_panel(*kind, target_id.as_deref(), *pick_count);
         }
         Some((action, target_id))
+    }
+
+    fn dispatch_sketch3d_pick(
+        &mut self,
+        target: Option<&(String, Option<usize>)>,
+        entity: &str,
+        point: [f64; 3],
+    ) -> Option<Sketch3DViewportAction> {
+        match target {
+            Some((id, max)) => self
+                .sketch3d_panels
+                .handle_selector_pick(id, entity, point, *max),
+            None => self.sketch3d_panels.handle_viewport_pick(entity, point),
+        }
     }
 
     fn pick_sketch3d_selector_target(&self, explicit: bool) -> Option<SelectorSlot> {

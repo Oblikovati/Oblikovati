@@ -289,11 +289,8 @@ impl MarkProjection<'_> {
             .iter()
             .filter_map(|t| screen_axis(pixel, self.pixel(*t)?))
             .collect();
-        Some(GuiFreedomMark {
-            kind: freedom_indicator_kind(*rotation),
-            pixel,
-            axes,
-        })
+        let kind = freedom_indicator_kind(*rotation);
+        Some(GuiFreedomMark { kind, pixel, axes })
     }
 }
 

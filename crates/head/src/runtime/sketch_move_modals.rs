@@ -216,24 +216,34 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.moves_a_copy() {
             return self.commit_sketch_move_copy(sk, entities, delta_cm);
         }
-        let (dim_policy, geom_policy) = self.move_wire_policies();
-        let plan_args = PlanSketchMoveArgs {
-            sketch_index: sk,
-            entities: Some(entities),
-            vector: Some(delta_cm.to_vec()),
-            dimension_policy: dim_policy,
-            geometric_policy: geom_policy,
-        };
-        let raw = self.call_move_method(METHOD_SKETCH_PLAN_MOVE, &plan_args)?;
-        let plan: PlanSketchMoveResult = serde_json::from_slice(&raw).map_err(|e| e.to_string())?;
+        let token = self.plan_sketch_move_token(sk, entities, delta_cm)?;
         let commit_args = CommitSketchMoveArgs {
-            token: plan.token,
+            token,
             approve_dimensions: true,
             approve_geometric: approve_geom,
         };
         let _ = self.call_move_method(METHOD_SKETCH_COMMIT_MOVE, &commit_args)?;
         self.frame.scene_dirty = true;
         Ok(())
+    }
+
+    fn plan_sketch_move_token(
+        &mut self,
+        sketch_index: i64,
+        entities: Vec<u64>,
+        delta_cm: [f64; 2],
+    ) -> Result<String, String> {
+        let (dimension_policy, geometric_policy) = self.move_wire_policies();
+        let plan_args = PlanSketchMoveArgs {
+            sketch_index,
+            entities: Some(entities),
+            vector: Some(delta_cm.to_vec()),
+            dimension_policy,
+            geometric_policy,
+        };
+        let raw = self.call_move_method(METHOD_SKETCH_PLAN_MOVE, &plan_args)?;
+        let plan: PlanSketchMoveResult = serde_json::from_slice(&raw).map_err(|e| e.to_string())?;
+        Ok(plan.token)
     }
 
     fn moves_a_copy(&self) -> bool {
