@@ -67,7 +67,7 @@ fn text20_font_is_tahoma(world: &mut BddWorld) {
 
 #[then("the saved text remains")]
 fn text20_saved_text_remains(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::sketch_has(world, "text", 1);
 }
 
 #[given("alignment, spacing, numbering and diameter insertion are only previewed")]
@@ -84,7 +84,8 @@ fn text23_click_cancel(world: &mut BddWorld) {
 
 #[then("the saved unnumbered character content and placement return")]
 fn text23_saved_content_returns(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["ab"]);
+    expect::text_absent(world, &["1."]);
 }
 
 #[then("the blue underline and linked 10.000 remain")]

@@ -38,7 +38,7 @@ fn title_and_search(world: &mut BddWorld) {
 #[then("its upper region contains document assets")]
 #[then("the document assets return")]
 fn document_assets(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Document"]);
 }
 
 #[then("its lower region contains a library selector, category tree and asset view")]
@@ -91,7 +91,7 @@ fn search_term(world: &mut BddWorld, term: String) {
 
 #[then("the document region reports that the term was not found in the document")]
 fn document_has_no_match(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["not found"]);
 }
 
 #[then("the library region shows matching assets")]
@@ -180,7 +180,7 @@ fn zero_document_assets(world: &mut BddWorld) {
     "the empty Document assets region collapses to a compact 48px-to-56px strip so library swatches retain generous vertical room"
 )]
 fn empty_document_strip_compact(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    verify::widget_height_in_range(world, "Document", 48.0, 56.0);
 }
 
 #[then("the Search assets input displays a visible 1px border and embedded trailing clear icon")]

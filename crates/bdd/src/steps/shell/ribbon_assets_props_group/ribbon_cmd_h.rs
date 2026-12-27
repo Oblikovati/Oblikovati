@@ -74,7 +74,11 @@ fn open_preset_settings(world: &mut BddWorld) {
 
 #[then("current-preset save, rename and delete are disabled")]
 fn current_actions_are_disabled(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::widget_enabled(
+        world,
+        &["Save Current", "Rename Current", "Delete Current"],
+        false,
+    );
 }
 
 #[then("Recently Used sort order and No Preset new-text default are checked")]

@@ -48,7 +48,8 @@ fn numbered_paragraphs_remain(world: &mut BddWorld) {
 
 #[then("the mixed field resolves to the current document filename and 10.00")]
 fn mixed_field_resolves_after_reopen(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    let doc = verify::active_doc(world);
+    expect::text_shown(world, &[&doc.name, "10.00"]);
 }
 
 #[then("the earlier linked field remains 10.000")]

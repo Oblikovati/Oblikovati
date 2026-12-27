@@ -30,5 +30,5 @@ fn pinned_visible(world: &mut BddWorld) {
 
 #[then("the additional command area is no longer open")]
 fn area_closed(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::panel_open(world, &["Modify"], false);
 }

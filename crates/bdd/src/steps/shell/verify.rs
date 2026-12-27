@@ -338,3 +338,31 @@ pub(crate) fn camera_orientation_restored(world: &BddWorld) {
         "view.getCamera: expected camera orientation restored, before={a:?} now={b:?}"
     );
 }
+
+/// Assert a field or control matching `label` is visible and has a non-empty value.
+pub(crate) fn field_non_empty(world: &BddWorld, label: &str) {
+    let nodes = world.query_widgets().expect("query AccessKit widgets");
+    let needle = label.to_ascii_lowercase();
+    let found = nodes
+        .iter()
+        .find(|n| n.name.to_ascii_lowercase().contains(&needle) && !n.value.trim().is_empty());
+    assert!(
+        found.is_some(),
+        "field {label:?}: expected a visible control with non-empty value"
+    );
+}
+
+/// Assert a visible widget matching `label` has bounding-box height within `[min_px, max_px]`.
+pub(crate) fn widget_height_in_range(world: &BddWorld, label: &str, min_px: f64, max_px: f64) {
+    let nodes = world.query_widgets().expect("query AccessKit widgets");
+    let needle = label.to_ascii_lowercase();
+    let node = nodes
+        .iter()
+        .find(|n| n.name.to_ascii_lowercase().contains(&needle))
+        .unwrap_or_else(|| panic!("widget {label:?}: expected in AccessKit tree"));
+    let h = f64::from(node.height);
+    assert!(
+        (min_px..=max_px).contains(&h),
+        "widget {label:?}: expected height in {min_px}..={max_px}px, got {h}px"
+    );
+}

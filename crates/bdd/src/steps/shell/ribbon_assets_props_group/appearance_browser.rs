@@ -146,7 +146,7 @@ fn assign_brass(world: &mut BddWorld) {
 
 #[then("the appearance is added to the document appearances")]
 fn document_brass(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Brass"]);
 }
 
 #[then("the appearance selector shows the assigned appearance")]
