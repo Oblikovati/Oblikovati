@@ -92,6 +92,22 @@ impl GuiRibbonIcons {
         }
         pressed
     }
+    pub(crate) fn navigation_toggle_button(
+        &self,
+        ui: &Ui,
+        label: &str,
+        glyph: IconGlyph,
+        size: [f32; 2],
+        checked: bool,
+    ) -> bool {
+        let pressed = self.cell_button(ui, label, glyph, size, false);
+        let role = crate::GuiAccessibleRole::Button;
+        crate::accessibility::record_last_item_checked(ui, role, label, true, Some(checked));
+        if ui.is_item_hovered() {
+            ui.tip_text(label);
+        }
+        pressed
+    }
     pub(crate) fn layout_factor(&self) -> f32 {
         self.logical
             .iter()
@@ -211,6 +227,35 @@ impl GuiRibbonIcons {
         };
         crate::chrome::command_control(ui, label, action.clone(), state, actions, draw);
         show_command_help_tip(ui, &action);
+    }
+    pub(crate) fn command_toggle_button(
+        &self,
+        ui: &Ui,
+        (label, action): (&str, GuiShellAction),
+        (state, size, checked): (&GuiCommandState, [f32; 2], bool),
+        actions: &mut Vec<GuiShellAction>,
+    ) {
+        let active = ui.style_color(imgui::StyleColor::ButtonActive);
+        let _lit = checked.then(|| ui.push_style_color(imgui::StyleColor::Button, active));
+        let draw = || self.draw_action_button(ui, label, &action, size);
+        let enabled = action.enabled(state);
+        crate::chrome::command_control(ui, label, action.clone(), state, actions, draw);
+        let role = crate::GuiAccessibleRole::Button;
+        crate::accessibility::record_last_item_checked(ui, role, label, enabled, Some(checked));
+        show_command_help_tip(ui, &action);
+    }
+
+    fn draw_action_button(
+        &self,
+        ui: &Ui,
+        label: &str,
+        action: &GuiShellAction,
+        size: [f32; 2],
+    ) -> bool {
+        match action_glyph(action) {
+            Some(glyph) => self.button(ui, label, glyph, size),
+            None => crate::widget_abi::button(ui, label, self.cell(size)),
+        }
     }
 }
 

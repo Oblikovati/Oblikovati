@@ -27,6 +27,7 @@ pub(crate) struct ToolVisibility {
     pub selection_filter: bool,
     pub history: bool,
     pub command_window: bool,
+    pub rule_automation: bool,
 }
 
 #[derive(Debug, Default)]

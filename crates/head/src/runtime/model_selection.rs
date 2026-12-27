@@ -149,6 +149,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn try_offer_row_to_active_tool(&mut self, row: &str) -> Option<Result<(), String>> {
+        if self.section_view_awaits_plane()
+            && let Some(handled) = self.try_pick_section_plane_row(row)
+        {
+            return Some(handled);
+        }
+        if let Some(handled) = self.try_offer_assembly_row(row) {
+            return Some(handled);
+        }
+        self.panel_takes_items()
+            .then(|| self.offer_row_to_panel(row))
+    }
+
+    fn try_offer_assembly_row(&mut self, row: &str) -> Option<Result<(), String>> {
         if self.waits_for_base_plane() {
             return Some(self.place_waiting_component(row));
         }
@@ -161,11 +174,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.takes_copy_items() {
             return Some(self.offer_copy_item(row));
         }
-        if self.takes_simplify_items() {
-            return Some(self.offer_simplify_item(row));
-        }
-        self.panel_takes_items()
-            .then(|| self.offer_row_to_panel(row))
+        self.takes_simplify_items()
+            .then(|| self.offer_simplify_item(row))
     }
 
     /// The items of the open 3D sketch are in front of the model.
@@ -239,9 +249,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ) -> Result<(), String> {
         let is_face = ModelItem::of(&item).is_own_face();
         let pick = is_face.then(|| self.pick_surface_at(pixel)).transpose()?;
+        let point = pick.flatten().map(|pick| pick.point);
         let selection = self.model_selection();
         selection.click(item, mode);
-        selection.face_point = pick.flatten().map(|pick| pick.point);
+        selection.face_point = point;
+        if is_face && self.section_view_awaits_plane() {
+            self.pick_section_plane_from_face(point);
+        }
         Ok(())
     }
 

@@ -31,6 +31,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let shown = self.shading_args().map(|args| args.mode);
         let shown = shown.ok_or_else(|| format!("{mode} shading: expected an active part"))?;
         let next = if shown == mode { OFF } else { mode };
+        if next != OFF {
+            self.frame.last_analysis_mode = Some(next.into());
+        }
         let args = DiagnosticShadingArgs {
             mode: next.into(),
             ..Default::default()
@@ -38,6 +41,33 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.run_wire_change(METHOD_INSPECT_SET_DIAGNOSTIC_SHADING, &args)?;
         self.status_message = format!("Surface shading: {next}");
         Ok(())
+    }
+
+    /// Toggle surface analysis visibility off/on while remembering the last shading mode.
+    pub(super) fn toggle_analysis_visibility(&mut self) -> Result<(), String> {
+        let shown = self
+            .shading_args()
+            .ok_or_else(|| "View.Analysis: expected an active part".to_owned())?
+            .mode;
+        let next = self.next_analysis_mode(shown);
+        let args = DiagnosticShadingArgs {
+            mode: next.clone(),
+            ..Default::default()
+        };
+        self.run_wire_change(METHOD_INSPECT_SET_DIAGNOSTIC_SHADING, &args)?;
+        self.status_message = format!("Analysis display: {next}");
+        Ok(())
+    }
+
+    fn next_analysis_mode(&mut self, shown: String) -> String {
+        if shown != OFF {
+            self.frame.last_analysis_mode = Some(shown);
+            return OFF.to_owned();
+        }
+        self.frame
+            .last_analysis_mode
+            .clone()
+            .unwrap_or_else(|| "zebra".to_owned())
     }
 
     /// The combs of the selected sketch curves come and go with the same command (#4424).

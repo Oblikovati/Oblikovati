@@ -187,6 +187,8 @@ pub struct GuiCommandState {
     pub document_pictures_available: bool,
     /// The categories that the window shows; `None` before the host reports them.
     pub object_visibility: Option<oblikovati_api::wire::ObjectVisibilityView>,
+    /// Whether surface analysis display (e.g. Zebra) is currently shown on the active part.
+    pub analysis_visible: bool,
     pub origin_planes: Vec<crate::GuiOriginPlane>,
     pub origin_visibility: oblikovati_command_core::OriginVisibility,
     /// Top left pixel of the box around the selected items; the toolbar is above it.

@@ -38,6 +38,7 @@ impl GuiFrameEngine {
             selection_filter: self.panels.selection_filter.is_open(),
             history: self.panels.history_browser.is_open(),
             command_window: self.declarative.command_window.is_open(),
+            rule_automation: self.workspace.tool_visibility.rule_automation,
         };
     }
 

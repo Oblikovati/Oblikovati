@@ -6,7 +6,7 @@
 use crate::GuiAccessibleRole as Role;
 use crate::accessibility::{record_input, record_last_item, record_last_item_checked};
 use crate::declarative::accessible_values::{
-    ShownValue, record_menu, record_modal, record_tip, record_value,
+    ShownValue, record_menu, record_modal, record_tip, record_value, record_value_checked,
 };
 use crate::widget_abi::window_draw_clip;
 use imgui::{
@@ -47,6 +47,8 @@ pub(crate) trait AccessibleControls {
     fn sub_menu(&self, label: impl AsRef<str>) -> Option<MenuToken<'_>>;
     /// A menu row that can be unavailable; example: `ui.sub_menu_enabled("Save As", has_document)`.
     fn sub_menu_enabled(&self, label: impl AsRef<str>, enabled: bool) -> Option<MenuToken<'_>>;
+    /// A menu-bar tab that stays checked while its overlay is open; example: `ui.menu_tab("File")`.
+    fn menu_tab(&self, label: impl AsRef<str>) -> Option<MenuToken<'_>>;
     /// Example: `ui.plain_text_wrapped("Save changes to Part1?")`.
     fn plain_text_wrapped(&self, text: impl AsRef<str>);
     /// A bulleted line of text; example: `ui.bullet_line("d0 = 10 mm")`.
@@ -180,6 +182,25 @@ impl AccessibleControls for Ui {
             clip,
         };
         record_value(self, value, enabled);
+        if menu.is_some() {
+            record_menu(self);
+        }
+        menu
+    }
+
+    fn menu_tab(&self, label: impl AsRef<str>) -> Option<MenuToken<'_>> {
+        let [x, y] = self.cursor_screen_pos();
+        let width = self.content_region_avail()[0].max(self.calc_text_size(label.as_ref())[0]);
+        let clip = window_draw_clip(self);
+        let menu = self.begin_menu_with_enabled(label.as_ref(), true);
+        let value = ShownValue {
+            role: Role::Tab,
+            label: label.as_ref(),
+            value: "",
+            bounds: [x, y, x + width, y + self.text_line_height()],
+            clip,
+        };
+        record_value_checked(self, value, true, Some(menu.is_some()));
         if menu.is_some() {
             record_menu(self);
         }

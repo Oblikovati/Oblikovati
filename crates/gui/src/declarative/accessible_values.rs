@@ -135,13 +135,23 @@ pub(crate) struct ShownValue<'a> {
 
 /// Tell a control whose place is not that of the last item; an open list is an example.
 pub(crate) fn record_value(ui: &imgui::Ui, shown: ShownValue<'_>, enabled: bool) {
+    record_value_checked(ui, shown, enabled, None);
+}
+
+/// Tell a control with an explicit checked/expanded state and custom bounds.
+pub(crate) fn record_value_checked(
+    ui: &imgui::Ui,
+    shown: ShownValue<'_>,
+    enabled: bool,
+    checked: Option<bool>,
+) {
     let widget = GuiAccessibleWidget {
         role: shown.role,
         label: strip_imgui_id(shown.label).trim().to_owned(),
         bounds: shown.bounds,
         enabled: enabled && !crate::widget_abi::current_item_disabled(ui),
         focused: ui.is_item_focused(),
-        checked: None,
+        checked,
         value: Some(shown.value.to_owned()),
     };
     record_visible_part(shown.clip, widget);

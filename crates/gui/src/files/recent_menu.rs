@@ -115,6 +115,8 @@ fn document_button(
     let _padding = ui.push_style_var(StyleVar::FramePadding([28., 4.]));
     let clicked =
         crate::widget_abi::button(ui, &format!("{name}###recent-open"), [width, ROW_HEIGHT]);
+    let role = crate::GuiAccessibleRole::Button;
+    crate::declarative::accessible_values::record_last_value(ui, role, name, &row.name, true);
     let glyph = crate::icons::document_glyph(row.kind);
     super::menu_art::paint_glyph(ui, icons, glyph, ui.item_rect_min()[0] + 6., 1.);
     if name != row.name && ui.is_item_hovered() {
