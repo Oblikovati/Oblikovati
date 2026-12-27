@@ -41,7 +41,7 @@ pub(crate) fn try_commit(
         usual == OVER_CONSTRAINED_PROMPT
             && PartDocument::refuses_over_constraint(&cause.to_string())
     });
-    state.session_scalars.refused_dimension = choice.then(|| RefusedDimension {
+    state.session_scalars.sketch.refused_dimension = choice.then(|| RefusedDimension {
         document,
         command: command_id.to_owned(),
         values: values.clone(),
@@ -114,7 +114,7 @@ pub(crate) fn edited_sketch(
     state: &WorkspaceState,
     document: DocumentId,
 ) -> Result<DocumentSketchId, WorkspaceError> {
-    let sessions = &state.session_scalars.sketch_wire_sessions;
+    let sessions = &state.session_scalars.sketch.sketch_wire_sessions;
     let edited = sessions
         .get(&document)
         .and_then(|session| session.edited_sketch());
@@ -130,7 +130,7 @@ pub(crate) fn tool_session(
     state: &WorkspaceState,
     document: DocumentId,
 ) -> Result<SketchWireSession, WorkspaceError> {
-    let sessions = &state.session_scalars.sketch_wire_sessions;
+    let sessions = &state.session_scalars.sketch.sketch_wire_sessions;
     let mut session = sessions.get(&document).cloned().unwrap_or_default();
     session.set_settings(state.sketch_settings_of(document));
     Ok(session)

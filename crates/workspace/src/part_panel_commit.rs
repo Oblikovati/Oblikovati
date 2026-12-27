@@ -16,17 +16,20 @@ pub(crate) fn commit_part_feature_create(
     values: &BTreeMap<String, PanelValue>,
     source: Option<LoadedSource>,
 ) -> Result<String, WorkspaceError> {
-    let mut eval = PartEvaluationService::new();
     if feature_kind(command_id).is_none() {
-        let expected = "expected a tool that makes a part feature";
-        let subject = format!("commit {command_id:?}: {expected}");
-        return Err(WorkspaceError::Invalid(subject));
+        return Err(WorkspaceError::Invalid(format!(
+            "commit {command_id:?}: expected a tool that makes a part feature"
+        )));
     }
-    let way = (command_id, ToolLaunchMode::Create);
-    state.edit_part(doc_id, format!("Create {}", spec.title), |doc| {
-        change_part(doc, &mut eval, way, values, source)
-    })?;
-    state.evaluate_part(doc_id)?;
+    let label = format!("Create {}", spec.title);
+    apply_part_commit(
+        state,
+        doc_id,
+        label,
+        (command_id, ToolLaunchMode::Create),
+        values,
+        source,
+    )?;
     Ok(format!("Created {}", spec.title))
 }
 
@@ -41,17 +44,28 @@ pub(crate) fn commit_part_feature_edit(
     // The title of the panel is "Edit Shell".
     let label = spec.title.trim_start_matches("Edit ");
     let done = format!("Updated {label}");
-    // Without a change there must be no new step in the undo history.
     if state.edit_feature_tool(doc_id, target_id)?.commit_values() == *values {
         return Ok(done);
     }
-    let mut eval = PartEvaluationService::new();
     let way = ("", ToolLaunchMode::Edit { target_id });
-    state.edit_part(doc_id, format!("Edit {label}"), |doc| {
+    apply_part_commit(state, doc_id, format!("Edit {label}"), way, values, source)?;
+    Ok(done)
+}
+
+fn apply_part_commit(
+    state: &mut WorkspaceState,
+    doc_id: DocumentId,
+    label: String,
+    way: (&str, ToolLaunchMode),
+    values: &BTreeMap<String, PanelValue>,
+    source: Option<LoadedSource>,
+) -> Result<(), WorkspaceError> {
+    let mut eval = PartEvaluationService::new();
+    state.edit_part(doc_id, label, |doc| {
         change_part(doc, &mut eval, way, values, source)
     })?;
     state.evaluate_part(doc_id)?;
-    Ok(done)
+    Ok(())
 }
 
 /// The kind of feature that a command makes; an editor and a sketch tool make none.

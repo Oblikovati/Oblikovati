@@ -263,6 +263,7 @@ impl<F: DocumentFiles> Workspace<F> {
     ) -> Option<crate::host::CertifiedMovePreview> {
         self.state
             .session_scalars
+            .sketch
             .pending_sketch_moves
             .get(token)
             .map(crate::host::CertifiedMovePreview::from_plan)

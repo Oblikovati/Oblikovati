@@ -31,27 +31,37 @@ impl<F: DocumentFiles> Workspace<F> {
     /// assert!(workspace.active_drawing_views().is_none());
     /// ```
     pub fn active_drawing_views(&self) -> Option<Vec<DrawingViewLocation>> {
-        let session = self.active_document().and_then(OpenDocument::as_drawing)?;
-        let sheets = session.document().sheets().iter().enumerate();
-        let views = sheets.flat_map(|(sheet_index, sheet)| {
-            let views = sheet.views.iter().enumerate();
-            views.map(move |(view_index, view)| (sheet_index, view_index, view))
-        });
-        let located = (1..).zip(views);
-        Some(
-            located
-                .map(
-                    |(ordinal, (sheet_index, view_index, view))| DrawingViewLocation {
-                        name: view.name.clone(),
-                        identifier: view.display_identifier().to_owned(),
-                        items: view.items(),
-                        kind: view.kind,
-                        sheet_index,
-                        view_index,
-                        ordinal,
-                    },
-                )
-                .collect(),
-        )
+        let drawing = self
+            .active_document()
+            .and_then(OpenDocument::as_drawing)?
+            .document();
+        let coords = drawing
+            .sheets()
+            .iter()
+            .enumerate()
+            .flat_map(|(si, s)| (0..s.views.len()).map(move |vi| (si, vi)));
+        let list = (1u64..)
+            .zip(coords)
+            .map(|(ord, (si, vi))| view_location(drawing, ord, si, vi))
+            .collect();
+        Some(list)
+    }
+}
+
+fn view_location(
+    drawing: &oblikovati_drawing::DrawingDocument,
+    ordinal: u64,
+    sheet_index: usize,
+    view_index: usize,
+) -> DrawingViewLocation {
+    let view = &drawing.sheets()[sheet_index].views[view_index];
+    DrawingViewLocation {
+        name: view.name.clone(),
+        identifier: view.display_identifier().to_owned(),
+        items: view.items(),
+        kind: view.kind,
+        sheet_index,
+        view_index,
+        ordinal,
     }
 }

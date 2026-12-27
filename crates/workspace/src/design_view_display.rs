@@ -45,25 +45,39 @@ impl WorkspaceState {
         evaluated: &EvaluatedAssembly,
         options: PrismMeshOptions,
     ) -> Result<Vec<WorkspaceFaceMesh>, WorkspaceError> {
-        let open = self.require_document(id)?;
-        let not_assembly =
-            || WorkspaceError::Invalid(format!("document {id:?}: expected an Assembly"));
-        let assembly = open.as_assembly().ok_or_else(not_assembly)?.document();
+        let assembly = self.require_assembly(id)?.document();
         // An Express view is one saved picture, and it does not know its components.
         if evaluated.load_mode() == AssemblyLoadMode::Express && evaluated.occurrences().is_empty()
         {
             return component_mesh(evaluated.world_display_triangles(options)?, None);
         }
         let mut meshes = Vec::new();
-        let is_shown =
-            |it: &&EvaluatedOccurrence| !it.hidden && !self.veiled.has(id, &it.occurrence_path);
-        for placed in evaluated.occurrences().iter().filter(is_shown) {
-            let triangles = placed.triangles_placed_at(&placed.world_transform, options)?;
-            let component = placed.occurrence_path.first();
-            let color = component.and_then(|component| self.component_color(assembly, *component));
-            meshes.extend(component_mesh(triangles, color)?);
+        for placed in evaluated
+            .occurrences()
+            .iter()
+            .filter(|it| self.is_shown_occurrence(id, it))
+        {
+            meshes.extend(self.placed_component_mesh(assembly, placed, options)?);
         }
         Ok(meshes)
+    }
+
+    fn placed_component_mesh(
+        &self,
+        assembly: &AssemblyDocument,
+        placed: &EvaluatedOccurrence,
+        options: PrismMeshOptions,
+    ) -> Result<Vec<WorkspaceFaceMesh>, WorkspaceError> {
+        let triangles = placed.triangles_placed_at(&placed.world_transform, options)?;
+        let color = placed
+            .occurrence_path
+            .first()
+            .and_then(|c| self.component_color(assembly, *c));
+        component_mesh(triangles, color)
+    }
+
+    fn is_shown_occurrence(&self, id: DocumentId, it: &EvaluatedOccurrence) -> bool {
+        !it.hidden && !self.veiled.has(id, &it.occurrence_path)
     }
 
     fn component_color(&self, assembly: &AssemblyDocument, component: u64) -> Option<[f32; 4]> {

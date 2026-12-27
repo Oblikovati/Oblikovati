@@ -35,6 +35,7 @@ fn dispatch_extra(ws: &mut WorkspaceState, method: &str, request: &[u8]) -> Resu
         commit_staged(ws, doc_id, method, staged)?;
     }
     ws.session_scalars
+        .sketch
         .sketch_wire_sessions
         .insert(doc_id, session);
     Ok(reply)
@@ -42,6 +43,7 @@ fn dispatch_extra(ws: &mut WorkspaceState, method: &str, request: &[u8]) -> Resu
 
 fn clone_wire_session(ws: &WorkspaceState, doc_id: DocumentId) -> SketchWireSession {
     ws.session_scalars
+        .sketch
         .sketch_wire_sessions
         .get(&doc_id)
         .cloned()

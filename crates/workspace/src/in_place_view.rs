@@ -77,18 +77,22 @@ impl WorkspaceState {
         camera: Option<DocumentCamera>,
     ) {
         if !is_top {
-            let own = self
-                .session_scalars
-                .document_cameras
-                .get(&document)
-                .cloned();
-            let kept = self.in_place.as_mut();
-            kept.into_iter()
-                .for_each(|session| session.own_camera = Some((document, own.clone())));
+            self.remember_own_camera(document);
         }
         if let Some((camera, projection)) = camera {
             self.camera = camera;
             self.set_camera_projection(projection);
+        }
+    }
+
+    fn remember_own_camera(&mut self, document: DocumentId) {
+        let own = self
+            .session_scalars
+            .document_cameras
+            .get(&document)
+            .cloned();
+        if let Some(session) = self.in_place.as_mut() {
+            session.own_camera = Some((document, own));
         }
     }
 

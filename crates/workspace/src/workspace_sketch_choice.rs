@@ -31,7 +31,7 @@ impl<F: DocumentFiles> Workspace<F> {
     /// assert!(!Workspace::new(MemoryDocumentFiles::default()).has_refused_dimension());
     /// ```
     pub fn has_refused_dimension(&self) -> bool {
-        let refused = self.state.session_scalars.refused_dimension.as_ref();
+        let refused = self.state.session_scalars.sketch.refused_dimension.as_ref();
         refused.is_some_and(|refused| Some(refused.document) == self.active_document_id())
     }
 
@@ -45,7 +45,7 @@ impl<F: DocumentFiles> Workspace<F> {
     /// assert!(ws.make_refused_dimension_driven().is_err());
     /// ```
     pub fn make_refused_dimension_driven(&mut self) -> Result<String, WorkspaceError> {
-        let refused = self.state.session_scalars.refused_dimension.take();
+        let refused = self.state.session_scalars.sketch.refused_dimension.take();
         let refused = refused.filter(|refused| Some(refused.document) == self.active_document_id());
         let refused = refused.ok_or_else(|| {
             WorkspaceError::Invalid(

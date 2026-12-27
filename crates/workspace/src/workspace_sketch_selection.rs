@@ -339,7 +339,7 @@ impl<F: DocumentFiles> Workspace<F> {
     /// ```
     pub fn sketch_format_modes(&self) -> SketchFormatModes {
         let document = self.state.active_document_id();
-        let sessions = &self.state.session_scalars.sketch_wire_sessions;
+        let sessions = &self.state.session_scalars.sketch.sketch_wire_sessions;
         let session = document.and_then(|document| sessions.get(&document));
         session.map_or_else(Default::default, |session| session.format_modes().clone())
     }
@@ -354,7 +354,7 @@ impl<F: DocumentFiles> Workspace<F> {
     /// ```
     pub fn sketch_inference_scope(&self, sketch: u64) -> SketchInferenceScopeView {
         let document = self.state.active_document_id();
-        let sessions = &self.state.session_scalars.sketch_wire_sessions;
+        let sessions = &self.state.session_scalars.sketch.sketch_wire_sessions;
         let session = document.and_then(|document| sessions.get(&document));
         let stored = session.and_then(|session| session.inference_scope(sketch));
         let (scope, entities) = stored

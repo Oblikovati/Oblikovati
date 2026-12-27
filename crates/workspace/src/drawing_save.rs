@@ -44,17 +44,8 @@ impl<F: DocumentFiles> Workspace<F> {
 fn curves_of_all_sheets(drawing: &DrawingDocument, open: &OpenModels) -> ViewsForSave {
     let models = open.models();
     let (mut views, mut warnings) = (Vec::new(), Vec::new());
-    for sheet in drawing.sheets() {
-        for view in &sheet.views {
-            match models.shown(&sheet.views, view, drawing.model_reference()) {
-                Ok(shown) => views.push(SavedDrawingView {
-                    sheet: sheet.name.clone(),
-                    view: view.name.clone(),
-                    lines: shown.map(|shown| shown.lines).unwrap_or_default(),
-                }),
-                Err(cause) => warnings.push(no_curves(&view.name, &cause)),
-            }
-        }
+    for sheet_index in 0..drawing.sheets().len() {
+        collect_sheet_curves(drawing, sheet_index, &models, &mut views, &mut warnings);
     }
     let saved = SavedDrawingViews {
         version: SavedDrawingViews::VERSION,
@@ -62,6 +53,26 @@ fn curves_of_all_sheets(drawing: &DrawingDocument, open: &OpenModels) -> ViewsFo
         views,
     };
     (warnings.is_empty().then_some(saved), warnings)
+}
+
+fn collect_sheet_curves(
+    drawing: &DrawingDocument,
+    sheet_index: usize,
+    models: &oblikovati_drawing::DrawingModels<'_>,
+    views: &mut Vec<SavedDrawingView>,
+    warnings: &mut Vec<SaveWarning>,
+) {
+    let sheet = &drawing.sheets()[sheet_index];
+    for view in &sheet.views {
+        match models.shown(&sheet.views, view, drawing.model_reference()) {
+            Ok(shown) => views.push(SavedDrawingView {
+                sheet: sheet.name.clone(),
+                view: view.name.clone(),
+                lines: shown.map(|shown| shown.lines).unwrap_or_default(),
+            }),
+            Err(cause) => warnings.push(no_curves(&view.name, &cause)),
+        }
+    }
 }
 
 fn no_curves(view: &str, cause: &str) -> SaveWarning {

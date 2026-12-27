@@ -104,21 +104,16 @@ impl WorkspaceState {
         table: &DerivedTable<u64>,
     ) -> Result<DerivedParameterTableInfo, Error> {
         let source = self.link_source(owner, &table.source_document);
-        let references = sheet.derived_references(table.id);
-        let references = references.map_err(|cause| Error(cause.to_string()))?;
-        let component = table
-            .owned_by_feature
-            .then(|| table.source_document.clone());
-        Ok(DerivedParameterTableInfo {
-            id: table.id,
-            source_document: table.source_document.clone(),
-            linked: Some(table.linked.clone()),
-            available: source.map(|source| self.linkable_names(source)),
-            health: health_text(table, source.is_some()),
-            references: Some(references),
-            has_reference_component: table.owned_by_feature,
-            reference_component: component.unwrap_or_default(),
-        })
+        let references = sheet
+            .derived_references(table.id)
+            .map_err(|cause| Error(cause.to_string()))?;
+        let available = source.map(|source| self.linkable_names(source));
+        Ok(build_table_info(
+            table,
+            source.is_some(),
+            available,
+            references,
+        ))
     }
 
     /// The names in the order of the source document.
@@ -219,20 +214,52 @@ impl WorkspaceState {
         if name == old_name {
             return Ok(());
         }
-        for (id, document) in &mut self.documents {
-            let sheet = document.parameters().filter(|_| *id != saved);
-            let tables = sheet
-                .map(ParameterSheet::derived_tables)
-                .unwrap_or_default();
-            if tables.iter().any(|table| table.source_document == old_name) {
-                let renamed = edit_sheet(document, "Rename Parameter Source", |sheet, _| {
-                    sheet.rename_derived_source(old_name, &name);
-                    Ok(())
-                });
-                renamed.map_err(|cause| WorkspaceError::Invalid(cause.0))?;
+        for (&id, document) in &mut self.documents {
+            if id != saved {
+                rename_source_in_document(document, old_name, &name)?;
             }
         }
         Ok(())
+    }
+}
+
+fn rename_source_in_document(
+    document: &mut OpenDocument,
+    old_name: &str,
+    new_name: &str,
+) -> Result<(), WorkspaceError> {
+    let tables = document
+        .parameters()
+        .map(ParameterSheet::derived_tables)
+        .unwrap_or_default();
+    if tables.iter().any(|table| table.source_document == old_name) {
+        let renamed = edit_sheet(document, "Rename Parameter Source", |sheet, _| {
+            sheet.rename_derived_source(old_name, new_name);
+            Ok(())
+        });
+        renamed.map_err(|cause| WorkspaceError::Invalid(cause.0))?;
+    }
+    Ok(())
+}
+
+fn build_table_info(
+    table: &DerivedTable<u64>,
+    has_source: bool,
+    available: Option<Vec<String>>,
+    references: Vec<oblikovati_api::wire::DerivedParameterReference>,
+) -> DerivedParameterTableInfo {
+    let component = table
+        .owned_by_feature
+        .then(|| table.source_document.clone());
+    DerivedParameterTableInfo {
+        id: table.id,
+        source_document: table.source_document.clone(),
+        linked: Some(table.linked.clone()),
+        available,
+        health: health_text(table, has_source),
+        references: Some(references),
+        has_reference_component: table.owned_by_feature,
+        reference_component: component.unwrap_or_default(),
     }
 }
 
