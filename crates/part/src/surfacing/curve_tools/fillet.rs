@@ -34,6 +34,14 @@ pub struct CurveFilletResult {
     pub trimmed_b: Option<NurbsCurve3D>,
 }
 
+struct FilletWedge {
+    keep_left: (bool, bool),
+    sign: (f64, f64),
+    n_wedge: [f64; 3],
+    basis: ([f64; 3], [f64; 3]),
+    radius: f64,
+}
+
 /// Compute an exact rational quadratic circular arc fillet of `radius` tangent to two coplanar
 /// intersecting curves, optionally trimming the input curves at the tangent points.
 /// Example: `let res = curve_fillet(&line_a, &line_b, 2.0, true)?;`.
@@ -48,145 +56,246 @@ pub fn curve_fillet(
             "fillet radius {radius} must be finite and positive"
         ));
     }
+    let pair = (curve_a, curve_b);
+    let plane_normal = validate_coplanar_curves(curve_a, curve_b)?;
+    let (wedge, seed) = init_fillet_wedge(pair, plane_normal, radius)?;
+    let (u, v, center) = solve_fillet_center(pair, &wedge, seed)?;
+    let arc = build_fillet_arc(pair, &wedge, (u, v), center)?;
+    let trimmed = maybe_trim_inputs(curve_a, curve_b, &wedge, (u, v), trim_inputs)?;
+    Ok(assemble_fillet_result(pair, arc, (u, v), trimmed))
+}
+
+fn assemble_fillet_result(
+    (a, b): (&NurbsCurve3D, &NurbsCurve3D),
+    fillet_arc: NurbsCurve3D,
+    (param_a, param_b): (f64, f64),
+    (trimmed_a, trimmed_b): (Option<NurbsCurve3D>, Option<NurbsCurve3D>),
+) -> CurveFilletResult {
+    CurveFilletResult {
+        fillet_arc,
+        tangent_point_a: a.eval(param_a),
+        tangent_point_b: b.eval(param_b),
+        param_a,
+        param_b,
+        trimmed_a,
+        trimmed_b,
+    }
+}
+
+fn validate_coplanar_curves(
+    curve_a: &NurbsCurve3D,
+    curve_b: &NurbsCurve3D,
+) -> Result<[f64; 3], String> {
     let mut all_pts = curve_a.control_points.clone();
     all_pts.extend_from_slice(&curve_b.control_points);
-    let (plane_origin, plane_normal) = best_fit_plane(&all_pts)?;
+    let (origin, normal) = best_fit_plane(&all_pts)?;
     for &p in &all_pts {
-        let dist = vec3::dot(vec3::sub(p, plane_origin), plane_normal).abs();
+        let dist = vec3::dot(vec3::sub(p, origin), normal).abs();
         if dist > PLANE_TOL {
             return Err(format!(
                 "curve_fillet requires coplanar curves (out-of-plane error {dist:.3e})"
             ));
         }
     }
-    let (e_u, e_v) = orthonormal_basis(plane_normal);
-    let (u_int, v_int) = find_planar_intersection(curve_a, curve_b, e_u, e_v)?;
+    Ok(normal)
+}
 
-    let (ta0, ta1) = curve_a.domain();
-    let (tb0, tb1) = curve_b.domain();
-    let keep_left_a = u_int >= 0.5 * (ta0 + ta1) - crate::tolerances::DIRECTION_TOL;
-    let keep_left_b = v_int > 0.5 * (tb0 + tb1) + crate::tolerances::DIRECTION_TOL;
-    let sign_a = if keep_left_a { -1.0 } else { 1.0 };
-    let sign_b = if keep_left_b { -1.0 } else { 1.0 };
+type CurvePair<'a> = (&'a NurbsCurve3D, &'a NurbsCurve3D);
 
-    let ta_int = curve_a
-        .unit_tangent(u_int)
-        .ok_or_else(|| "degenerate tangent on curve_a at intersection".to_string())?;
-    let tb_int = curve_b
-        .unit_tangent(v_int)
-        .ok_or_else(|| "degenerate tangent on curve_b at intersection".to_string())?;
-    let d_a0 = vec3::scale(ta_int, sign_a);
-    let d_b0 = vec3::scale(tb_int, sign_b);
+fn init_fillet_wedge(
+    pair: CurvePair<'_>,
+    plane_normal: [f64; 3],
+    radius: f64,
+) -> Result<(FilletWedge, (f64, f64)), String> {
+    let basis = orthonormal_basis(plane_normal);
+    let hit = find_planar_intersection(pair.0, pair.1, basis.0, basis.1)?;
+    let (keep_left, sign) = wedge_sides(pair.0, pair.1, hit.0, hit.1);
+    let (n_wedge, off) = wedge_normal_and_offset(pair, hit, sign, radius)?;
+    let seed = (
+        seed_param(pair.0, hit.0, sign.0, off),
+        seed_param(pair.1, hit.1, sign.1, off),
+    );
+    let w = FilletWedge {
+        keep_left,
+        sign,
+        n_wedge,
+        basis,
+        radius,
+    };
+    Ok((w, seed))
+}
+
+fn wedge_sides(
+    curve_a: &NurbsCurve3D,
+    curve_b: &NurbsCurve3D,
+    u_int: f64,
+    v_int: f64,
+) -> ((bool, bool), (f64, f64)) {
+    let ((ta0, ta1), (tb0, tb1)) = (curve_a.domain(), curve_b.domain());
+    let keep_a = u_int >= 0.5 * (ta0 + ta1) - crate::tolerances::DIRECTION_TOL;
+    let keep_b = v_int > 0.5 * (tb0 + tb1) + crate::tolerances::DIRECTION_TOL;
+    (
+        (keep_a, keep_b),
+        (
+            if keep_a { -1.0 } else { 1.0 },
+            if keep_b { -1.0 } else { 1.0 },
+        ),
+    )
+}
+
+fn seed_param(curve: &NurbsCurve3D, t_int: f64, sign: f64, offset_dist: f64) -> f64 {
+    let (t0, t1) = curve.domain();
+    (t_int + sign * offset_dist / vec3::norm(curve.d1(t_int)).max(GEOM_EPS)).clamp(t0, t1)
+}
+
+fn wedge_normal_and_offset(
+    (a, b): CurvePair<'_>,
+    (u, v): (f64, f64),
+    (sa, sb): (f64, f64),
+    r: f64,
+) -> Result<([f64; 3], f64), String> {
+    let d_a0 = vec3::scale(
+        a.unit_tangent(u).ok_or("degenerate tangent on curve_a")?,
+        sa,
+    );
+    let d_b0 = vec3::scale(
+        b.unit_tangent(v).ok_or("degenerate tangent on curve_b")?,
+        sb,
+    );
     let cross_ab = vec3::cross(d_a0, d_b0);
-    let sin_theta = vec3::norm(cross_ab);
-    if sin_theta <= crate::tolerances::DIRECTION_TOL {
+    let sin_t = vec3::norm(cross_ab);
+    if sin_t <= crate::tolerances::DIRECTION_TOL {
         return Err("cannot fillet collinear or tangent curves".into());
     }
-    let n_wedge = vec3::scale(cross_ab, 1.0 / sin_theta);
     let theta = vec3::dot(d_a0, d_b0).clamp(-1.0, 1.0).acos();
-    let offset_dist = radius / (0.5 * theta).tan();
+    Ok((vec3::scale(cross_ab, 1.0 / sin_t), r / (0.5 * theta).tan()))
+}
 
-    let speed_a = vec3::norm(curve_a.d1(u_int)).max(GEOM_EPS);
-    let speed_b = vec3::norm(curve_b.d1(v_int)).max(GEOM_EPS);
-    let mut u = (u_int + sign_a * offset_dist / speed_a).clamp(ta0, ta1);
-    let mut v = (v_int + sign_b * offset_dist / speed_b).clamp(tb0, tb1);
-
-    let center_a = |param: f64| -> Option<[f64; 3]> {
-        let t = curve_a.unit_tangent(param)?;
-        let d_leg = vec3::scale(t, sign_a);
-        let inward = vec3::cross(n_wedge, d_leg);
-        Some(vec3::add(curve_a.eval(param), vec3::scale(inward, radius)))
+fn offset_center(
+    curve: &NurbsCurve3D,
+    param: f64,
+    sign: f64,
+    n_wedge: [f64; 3],
+    radius: f64,
+    left_cross: bool,
+) -> Option<[f64; 3]> {
+    let d_leg = vec3::scale(curve.unit_tangent(param)?, sign);
+    let inward = if left_cross {
+        vec3::cross(n_wedge, d_leg)
+    } else {
+        vec3::cross(d_leg, n_wedge)
     };
-    let center_b = |param: f64| -> Option<[f64; 3]> {
-        let t = curve_b.unit_tangent(param)?;
-        let d_leg = vec3::scale(t, sign_b);
-        let inward = vec3::cross(d_leg, n_wedge);
-        Some(vec3::add(curve_b.eval(param), vec3::scale(inward, radius)))
-    };
+    Some(vec3::add(curve.eval(param), vec3::scale(inward, radius)))
+}
 
-    let h_u = (ta1 - ta0) * crate::tolerances::GEOMETRIC_COINCIDENCE_TOL;
-    let h_v = (tb1 - tb0) * crate::tolerances::GEOMETRIC_COINCIDENCE_TOL;
+fn solve_fillet_center(
+    (a, b): CurvePair<'_>,
+    w: &FilletWedge,
+    (mut u, mut v): (f64, f64),
+) -> Result<(f64, f64, [f64; 3]), String> {
+    let ((ta0, ta1), (tb0, tb1)) = (a.domain(), b.domain());
     for _ in 0..32 {
-        let ca = center_a(u).ok_or_else(|| "degenerate curve_a during fillet solve".to_string())?;
-        let cb = center_b(v).ok_or_else(|| "degenerate curve_b during fillet solve".to_string())?;
-        let diff = vec3::sub(ca, cb);
-        let f0 = vec3::dot(diff, e_u);
-        let f1 = vec3::dot(diff, e_v);
-        if f0 * f0 + f1 * f1 <= crate::tolerances::SQUARED_PARAMETRIC_TOL {
-            break;
-        }
-        let u_p = (u + h_u).min(ta1);
-        let u_m = (u - h_u).max(ta0);
-        let v_p = (v + h_v).min(tb1);
-        let v_m = (v - h_v).max(tb0);
-        let dca = vec3::scale(
-            vec3::sub(center_a(u_p).unwrap_or(ca), center_a(u_m).unwrap_or(ca)),
-            1.0 / (u_p - u_m).max(GEOM_EPS),
-        );
-        let dcb = vec3::scale(
-            vec3::sub(center_b(v_p).unwrap_or(cb), center_b(v_m).unwrap_or(cb)),
-            1.0 / (v_p - v_m).max(GEOM_EPS),
-        );
-        let Some((du, dv)) = solve_2x2(
-            vec3::dot(dca, e_u),
-            -vec3::dot(dcb, e_u),
-            vec3::dot(dca, e_v),
-            -vec3::dot(dcb, e_v),
-            -f0,
-            -f1,
-        ) else {
+        let Some((du, dv)) = fillet_newton_step((a, b), w, (u, v))? else {
             break;
         };
-        u = (u + du).clamp(ta0, ta1);
-        v = (v + dv).clamp(tb0, tb1);
+        (u, v) = ((u + du).clamp(ta0, ta1), (v + dv).clamp(tb0, tb1));
     }
+    let center = verify_fillet_center((a, b), w, (u, v))?;
+    Ok((u, v, center))
+}
 
-    let ca = center_a(u).ok_or_else(|| "fillet solve failed on curve_a".to_string())?;
-    let cb = center_b(v).ok_or_else(|| "fillet solve failed on curve_b".to_string())?;
-    if vec3::dist(ca, cb) > crate::tolerances::COARSE_SOLVER_TOL {
+fn verify_fillet_center(
+    (a, b): CurvePair<'_>,
+    w: &FilletWedge,
+    (u, v): (f64, f64),
+) -> Result<[f64; 3], String> {
+    let ca = offset_center(a, u, w.sign.0, w.n_wedge, w.radius, true)
+        .ok_or("fillet solve failed on curve_a")?;
+    let cb = offset_center(b, v, w.sign.1, w.n_wedge, w.radius, false)
+        .ok_or("fillet solve failed on curve_b")?;
+    let gap = vec3::dist(ca, cb);
+    if gap > crate::tolerances::COARSE_SOLVER_TOL {
         return Err(format!(
-            "fillet radius {radius} does not fit between the two curves (center gap {:.3e})",
-            vec3::dist(ca, cb)
+            "fillet radius {} does not fit between the two curves (center gap {gap:.3e})",
+            w.radius
         ));
     }
-    let center = vec3::lerp(ca, cb, 0.5);
-    let pa = curve_a.eval(u);
-    let pb = curve_b.eval(v);
-    let u_hat = vec3::normalize(vec3::sub(pa, center), GEOM_EPS)
-        .ok_or_else(|| "degenerate fillet arc start vector".to_string())?;
-    let flow_a = vec3::scale(
-        curve_a
-            .unit_tangent(u)
-            .ok_or_else(|| "degenerate tangent at fillet start".to_string())?,
-        -sign_a,
-    );
-    let arc_normal = vec3::normalize(vec3::cross(u_hat, flow_a), GEOM_EPS)
-        .ok_or_else(|| "degenerate fillet arc normal".to_string())?;
-    let v_hat = vec3::cross(arc_normal, u_hat);
-    let rel_b = vec3::sub(pb, center);
-    let mut sweep = vec3::dot(rel_b, v_hat).atan2(vec3::dot(rel_b, u_hat));
-    if sweep <= GEOM_EPS {
-        sweep += TAU;
+    Ok(vec3::lerp(ca, cb, 0.5))
+}
+
+fn fillet_newton_step(
+    (curve_a, curve_b): (&NurbsCurve3D, &NurbsCurve3D),
+    w: &FilletWedge,
+    (u, v): (f64, f64),
+) -> Result<Option<(f64, f64)>, String> {
+    let ca = offset_center(curve_a, u, w.sign.0, w.n_wedge, w.radius, true)
+        .ok_or("degenerate curve_a during fillet solve")?;
+    let cb = offset_center(curve_b, v, w.sign.1, w.n_wedge, w.radius, false)
+        .ok_or("degenerate curve_b during fillet solve")?;
+    let diff = vec3::sub(ca, cb);
+    let (f0, f1) = (vec3::dot(diff, w.basis.0), vec3::dot(diff, w.basis.1));
+    if f0 * f0 + f1 * f1 <= crate::tolerances::SQUARED_PARAMETRIC_TOL {
+        return Ok(None);
     }
-    let fillet_arc = build_rational_arc(center, u_hat, v_hat, radius, sweep)?;
+    let dca = center_deriv(curve_a, u, ca, w.sign.0, w.n_wedge, w.radius, true);
+    let dcb = center_deriv(curve_b, v, cb, w.sign.1, w.n_wedge, w.radius, false);
+    let (j00, j01) = (vec3::dot(dca, w.basis.0), -vec3::dot(dcb, w.basis.0));
+    let (j10, j11) = (vec3::dot(dca, w.basis.1), -vec3::dot(dcb, w.basis.1));
+    Ok(solve_2x2(j00, j01, j10, j11, -f0, -f1))
+}
 
-    let (trimmed_a, trimmed_b) = if trim_inputs {
-        let ta = trim_at_param(curve_a, u, keep_left_a)?;
-        let tb = trim_at_param(curve_b, v, keep_left_b)?;
-        (Some(ta), Some(tb))
-    } else {
-        (None, None)
-    };
+fn center_deriv(
+    curve: &NurbsCurve3D,
+    t: f64,
+    c: [f64; 3],
+    sign: f64,
+    n_wedge: [f64; 3],
+    radius: f64,
+    left_cross: bool,
+) -> [f64; 3] {
+    let (t0, t1) = curve.domain();
+    let h = (t1 - t0) * crate::tolerances::GEOMETRIC_COINCIDENCE_TOL;
+    let (tp, tm) = ((t + h).min(t1), (t - h).max(t0));
+    let cp = offset_center(curve, tp, sign, n_wedge, radius, left_cross).unwrap_or(c);
+    let cm = offset_center(curve, tm, sign, n_wedge, radius, left_cross).unwrap_or(c);
+    vec3::scale(vec3::sub(cp, cm), 1.0 / (tp - tm).max(GEOM_EPS))
+}
 
-    Ok(CurveFilletResult {
-        fillet_arc,
-        tangent_point_a: pa,
-        tangent_point_b: pb,
-        param_a: u,
-        param_b: v,
-        trimmed_a,
-        trimmed_b,
-    })
+fn build_fillet_arc(
+    (a, b): CurvePair<'_>,
+    w: &FilletWedge,
+    (u, v): (f64, f64),
+    center: [f64; 3],
+) -> Result<NurbsCurve3D, String> {
+    let (pa, pb) = (a.eval(u), b.eval(v));
+    let u_hat = vec3::normalize(vec3::sub(pa, center), GEOM_EPS)
+        .ok_or("degenerate fillet arc start vector")?;
+    let t_a = a
+        .unit_tangent(u)
+        .ok_or("degenerate tangent at fillet start")?;
+    let arc_n = vec3::normalize(vec3::cross(u_hat, vec3::scale(t_a, -w.sign.0)), GEOM_EPS)
+        .ok_or("degenerate fillet arc normal")?;
+    let v_hat = vec3::cross(arc_n, u_hat);
+    let rel_b = vec3::sub(pb, center);
+    let raw = vec3::dot(rel_b, v_hat).atan2(vec3::dot(rel_b, u_hat));
+    let sweep = if raw <= GEOM_EPS { raw + TAU } else { raw };
+    build_rational_arc(center, u_hat, v_hat, w.radius, sweep)
+}
+
+fn maybe_trim_inputs(
+    curve_a: &NurbsCurve3D,
+    curve_b: &NurbsCurve3D,
+    w: &FilletWedge,
+    (u, v): (f64, f64),
+    trim_inputs: bool,
+) -> Result<(Option<NurbsCurve3D>, Option<NurbsCurve3D>), String> {
+    if !trim_inputs {
+        return Ok((None, None));
+    }
+    Ok((
+        Some(trim_at_param(curve_a, u, w.keep_left.0)?),
+        Some(trim_at_param(curve_b, v, w.keep_left.1)?),
+    ))
 }
 
 fn trim_at_param(curve: &NurbsCurve3D, u: f64, keep_left: bool) -> Result<NurbsCurve3D, String> {

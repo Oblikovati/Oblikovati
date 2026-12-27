@@ -12,28 +12,30 @@ use crate::vec3;
 /// Example: `let rev = reverse_curve(&curve);`.
 pub fn reverse_curve(curve: &NurbsCurve3D) -> NurbsCurve3D {
     let (t_min, t_max) = curve.domain();
-    let sum = t_min + t_max;
-    let mut control_points = curve.control_points.clone();
-    control_points.reverse();
-    let weights = curve.weights.as_ref().map(|ws| {
-        let mut rev = ws.clone();
-        rev.reverse();
-        rev
-    });
-    let mut knots: Vec<f64> = curve.knots.iter().rev().map(|&k| sum - k).collect();
-    if let Some(first) = knots.first_mut() {
-        *first = t_min;
-    }
-    if let Some(last) = knots.last_mut() {
-        *last = t_max;
-    }
+    let control_points = curve.control_points.iter().rev().copied().collect();
+    let weights = curve
+        .weights
+        .as_ref()
+        .map(|ws| ws.iter().rev().copied().collect());
     NurbsCurve3D {
         degree: curve.degree,
         control_points,
         weights,
-        knots,
+        knots: reverse_knots(&curve.knots, t_min, t_max),
         periodic: curve.periodic,
     }
+}
+
+fn reverse_knots(knots: &[f64], t_min: f64, t_max: f64) -> Vec<f64> {
+    let sum = t_min + t_max;
+    let mut rev: Vec<f64> = knots.iter().rev().map(|&k| sum - k).collect();
+    if let Some(first) = rev.first_mut() {
+        *first = t_min;
+    }
+    if let Some(last) = rev.last_mut() {
+        *last = t_max;
+    }
+    rev
 }
 
 /// Project `curve` control points onto an explicit plane or the best-fit PCA plane.
@@ -43,37 +45,43 @@ pub fn planarize_curve(
     plane_origin: Option<[f64; 3]>,
     plane_normal: Option<[f64; 3]>,
 ) -> Result<NurbsCurve3D, String> {
-    let (pca_origin, pca_normal) = best_fit_plane(&curve.control_points)?;
-    let origin = match plane_origin {
-        Some(o) => {
-            validate_point(o, "plane_origin")?;
-            o
-        }
-        None => pca_origin,
+    let (origin, n_hat) = resolve_plane(&curve.control_points, plane_origin, plane_normal)?;
+    let proj = |&p: &[f64; 3]| {
+        vec3::sub(
+            p,
+            vec3::scale(n_hat, vec3::dot(vec3::sub(p, origin), n_hat)),
+        )
     };
-    let n_hat = match plane_normal {
-        Some(n) => {
-            validate_point(n, "plane_normal")?;
-            vec3::normalize(n, GEOM_EPS)
-                .ok_or_else(|| "plane_normal must be non-zero".to_string())?
-        }
-        None => pca_normal,
-    };
-
-    let projected: Vec<[f64; 3]> = curve
-        .control_points
-        .iter()
-        .map(|&p| {
-            let d = vec3::dot(vec3::sub(p, origin), n_hat);
-            vec3::sub(p, vec3::scale(n_hat, d))
-        })
-        .collect();
-    let mut out = NurbsCurve3D::from_explicit(
-        curve.degree,
-        projected,
-        curve.weights.clone(),
-        curve.knots.clone(),
-    )?;
+    let projected: Vec<[f64; 3]> = curve.control_points.iter().map(proj).collect();
+    let (w, k) = (curve.weights.clone(), curve.knots.clone());
+    let mut out = NurbsCurve3D::from_explicit(curve.degree, projected, w, k)?;
     out.periodic = curve.periodic;
     Ok(out)
+}
+
+fn resolve_plane(
+    points: &[[f64; 3]],
+    plane_origin: Option<[f64; 3]>,
+    plane_normal: Option<[f64; 3]>,
+) -> Result<([f64; 3], [f64; 3]), String> {
+    let (pca_origin, pca_normal) = best_fit_plane(points)?;
+    let origin = if let Some(o) = plane_origin {
+        validate_point(o, "plane_origin")?;
+        o
+    } else {
+        pca_origin
+    };
+    let n_hat = resolve_plane_normal(plane_normal, pca_normal)?;
+    Ok((origin, n_hat))
+}
+
+fn resolve_plane_normal(
+    plane_normal: Option<[f64; 3]>,
+    fallback: [f64; 3],
+) -> Result<[f64; 3], String> {
+    let Some(n) = plane_normal else {
+        return Ok(fallback);
+    };
+    validate_point(n, "plane_normal")?;
+    vec3::normalize(n, GEOM_EPS).ok_or_else(|| "plane_normal must be non-zero".to_string())
 }
