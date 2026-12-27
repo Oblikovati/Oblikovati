@@ -347,3 +347,45 @@ fn representations_contact_ds_joints_and_drive_round_trip() {
         .is_err()
     );
 }
+
+#[test]
+fn positional_capture_restores_flexible_flags_when_switching_back() {
+    let (mut doc, _a, b) = two_occ_assembly();
+    let rigid: PositionalResult = wire(
+        &mut doc,
+        METHOD_POSITIONAL_REPS_CAPTURE,
+        &CaptureRepArgs {
+            name: "Rigid".into(),
+        },
+    );
+    let flex: PositionalResult = wire(
+        &mut doc,
+        METHOD_POSITIONAL_REPS_CAPTURE,
+        &CaptureRepArgs {
+            name: "Flex".into(),
+        },
+    );
+    let rigid_id = rigid.representation.representation_info.id;
+    let flex_id = flex.representation.representation_info.id;
+    let _: PositionalResult = wire(
+        &mut doc,
+        METHOD_POSITIONAL_REPS_SET_FLEXIBLE,
+        &SetFlexibleArgs {
+            rep: flex_id,
+            occurrence: b,
+            flexible: true,
+        },
+    );
+    let _: PositionalResult = wire(
+        &mut doc,
+        METHOD_POSITIONAL_REPS_ACTIVATE,
+        &RepRef { id: flex_id },
+    );
+    assert!(doc.find_occurrence(b).unwrap().flexible);
+    let _: PositionalResult = wire(
+        &mut doc,
+        METHOD_POSITIONAL_REPS_ACTIVATE,
+        &RepRef { id: rigid_id },
+    );
+    assert!(!doc.find_occurrence(b).unwrap().flexible);
+}

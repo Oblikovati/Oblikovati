@@ -44,21 +44,25 @@ pub(super) fn apply_mut(
 }
 
 fn pos_capture(ctx: &mut RepsMutContext<'_>, args: CaptureRepArgs) -> Result<String, DomainError> {
-    let constraint_values: BTreeMap<u64, f64> = ctx.constraints.iter().copied().collect();
-    let id = alloc_rep_id(&mut ctx.state.next_rep_id);
-    let name = rep_name(&args.name, "Position", ctx.state.positionals.len() + 1);
     let rep = StoredPositional {
-        id,
-        name,
+        id: alloc_rep_id(&mut ctx.state.next_rep_id),
+        name: rep_name(&args.name, "Position", ctx.state.positionals.len() + 1),
         active: false,
-        constraint_values,
+        constraint_values: ctx.constraints.iter().copied().collect(),
         joint_values: joint_positions(ctx),
-        flexible: BTreeMap::new(),
+        flexible: flexible_flags(ctx),
     };
     ctx.state.positionals.push(rep.clone());
     encode(&PositionalResult {
         representation: positional_info(&rep),
     })
+}
+
+fn flexible_flags(ctx: &RepsMutContext<'_>) -> BTreeMap<String, bool> {
+    ctx.occurrences
+        .iter()
+        .map(|row| (row.name.clone(), row.flexible))
+        .collect()
 }
 
 /// The position of each joint that a representation can drive. Without it, the captured position
