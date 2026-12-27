@@ -81,30 +81,40 @@ fn clip_shape(
     plane: SectionClipPlane,
 ) -> Option<ViewportGraphicShape> {
     use ViewportGraphicShape as Shape;
-    let is_kept = |corner: &ViewportCorner| plane.signed_dist(corner.at) <= 0.0;
+    let is_kept = |c: &ViewportCorner| plane.signed_dist(c.at) <= 0.0;
     match shape {
-        Shape::Triangles(all) => {
-            let all = all.iter().flat_map(|it| clip_triangle(it, plane));
-            some_left(all).map(Shape::Triangles)
-        }
+        Shape::Triangles(all) => clip_triangles(&all, plane),
         Shape::Lines {
             segments,
             pattern,
             width,
-        } => {
-            let segments = segments.iter().filter_map(|it| clip_segment(*it, plane));
-            some_left(segments).map(|segments| Shape::Lines {
-                segments,
-                pattern,
-                width,
-            })
-        }
-        Shape::Points { points, mark, size } => {
-            let points = points.into_iter().filter(is_kept);
-            some_left(points).map(|points| Shape::Points { points, mark, size })
-        }
+        } => clip_lines(&segments, pattern, width, plane),
+        Shape::Points { points, mark, size } => some_left(points.into_iter().filter(is_kept))
+            .map(|points| Shape::Points { points, mark, size }),
         Shape::Label { ref at, .. } => is_kept(at).then_some(shape),
     }
+}
+
+fn clip_triangles(
+    all: &[[ViewportCorner; 3]],
+    plane: SectionClipPlane,
+) -> Option<ViewportGraphicShape> {
+    some_left(all.iter().flat_map(|it| clip_triangle(it, plane)))
+        .map(ViewportGraphicShape::Triangles)
+}
+
+fn clip_lines(
+    segments: &[[ViewportCorner; 2]],
+    pattern: crate::ViewportLinePattern,
+    width: f64,
+    plane: SectionClipPlane,
+) -> Option<ViewportGraphicShape> {
+    let kept = segments.iter().filter_map(|it| clip_segment(*it, plane));
+    some_left(kept).map(|segments| ViewportGraphicShape::Lines {
+        segments,
+        pattern,
+        width,
+    })
 }
 
 /// A shape without elements is not drawn.

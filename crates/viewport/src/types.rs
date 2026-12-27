@@ -130,33 +130,22 @@ impl ViewportCamera {
     }
     /// Copy the complete viewport into a part view; example: `camera.part_view_camera()`.
     pub fn part_view_camera(&self) -> oblikovati_api::types::PartDesignViewCamera {
-        use oblikovati_api::types::{
-            ORTHOGRAPHIC_PROJECTION, PERSPECTIVE_PROJECTION, Point, Vector,
+        use oblikovati_api::types as api;
+        let point = |[x, y, z]: [f64; 3]| api::Point { x, y, z };
+        let [x, y, z] = self.up;
+        let projection = if self.perspective {
+            api::PERSPECTIVE_PROJECTION
+        } else {
+            api::ORTHOGRAPHIC_PROJECTION
         };
-        oblikovati_api::types::PartDesignViewCamera {
-            eye: Point {
-                x: self.eye[0],
-                y: self.eye[1],
-                z: self.eye[2],
-            },
-            target: Point {
-                x: self.target[0],
-                y: self.target[1],
-                z: self.target[2],
-            },
-            up: Vector {
-                x: self.up[0],
-                y: self.up[1],
-                z: self.up[2],
-            },
+        api::PartDesignViewCamera {
+            eye: point(self.eye),
+            target: point(self.target),
+            up: api::Vector { x, y, z },
             scale: self.scale,
             near: self.near,
             far: self.far,
-            projection: if self.perspective {
-                PERSPECTIVE_PROJECTION
-            } else {
-                ORTHOGRAPHIC_PROJECTION
-            },
+            projection,
         }
     }
     /// Restore an authored part view; example: `ViewportCamera::from_part_view_camera(&saved)?`.
@@ -207,13 +196,9 @@ fn valid_camera_vectors(camera: &oblikovati_api::types::PartDesignViewCamera) ->
         return false;
     }
     let dir = [target[0] - eye[0], target[1] - eye[1], target[2] - eye[2]];
-    let dir_sq: f64 = dir.iter().map(|v| v * v).sum();
-    let up_sq: f64 = up.iter().map(|v| v * v).sum();
-    if !dir_sq.is_finite() || dir_sq == 0. || !up_sq.is_finite() || up_sq == 0. {
+    let (Some(d), Some(u)) = (normalize_nonzero(dir), normalize_nonzero(up)) else {
         return false;
-    }
-    let d = dir.map(|v| v / dir_sq.sqrt());
-    let u = up.map(|v| v / up_sq.sqrt());
+    };
     let cross = [
         d[1] * u[2] - d[2] * u[1],
         d[2] * u[0] - d[0] * u[2],
@@ -221,6 +206,11 @@ fn valid_camera_vectors(camera: &oblikovati_api::types::PartDesignViewCamera) ->
     ];
     let mag: f64 = cross.iter().map(|v| v * v).sum();
     mag.is_finite() && mag != 0.
+}
+
+fn normalize_nonzero(vec: [f64; 3]) -> Option<[f64; 3]> {
+    let sq: f64 = vec.iter().map(|v| v * v).sum();
+    (sq.is_finite() && sq != 0.).then(|| vec.map(|v| v / sq.sqrt()))
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ViewportCapture {

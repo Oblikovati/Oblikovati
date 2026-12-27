@@ -21,106 +21,128 @@ pub fn extrude_direction_arrow_triangles(
     triangles
 }
 
-fn arrow_mesh_for_segment(segment: [[f64; 3]; 2], color: [f32; 4]) -> Vec<ViewportTriangle> {
-    let [origin, tip] = segment;
-    if !origin.into_iter().chain(tip).all(f64::is_finite) {
-        return Vec::new();
-    }
-    let delta = sub(tip, origin);
-    let len = norm(delta);
-    if !len.is_finite() || len <= 1e-6 {
-        return Vec::new();
-    }
-    let dir = scale(delta, 1.0 / len);
-    let (u, w) = orthonormal_basis(dir);
-    let head_len = (len * 0.28).clamp(0.15, (len * 0.65).max(0.15));
-    let shaft_radius = (head_len * 0.14).max(0.02);
-    let head_radius = shaft_radius * 2.6;
-    let cone_tip = add(tip, scale(dir, head_len));
-
-    let mut triangles = Vec::with_capacity(SEGMENTS * 4);
-    append_cylinder_shaft(&mut triangles, origin, tip, u, w, shaft_radius, color);
-    append_cone_head(&mut triangles, tip, cone_tip, dir, u, w, head_radius, color);
-    triangles
-}
-
-fn append_cylinder_shaft(
-    out: &mut Vec<ViewportTriangle>,
-    start: [f64; 3],
-    end: [f64; 3],
-    u: [f64; 3],
-    w: [f64; 3],
-    radius: f64,
-    color: [f32; 4],
-) {
-    for i in 0..SEGMENTS {
-        let r0 = radial(u, w, i);
-        let r1 = radial(u, w, i + 1);
-        let a0 = add(start, scale(r0, radius));
-        let a1 = add(start, scale(r1, radius));
-        let b0 = add(end, scale(r0, radius));
-        let b1 = add(end, scale(r1, radius));
-        let n0 = to_f32(r0);
-        let n1 = to_f32(r1);
-        out.push(ViewportTriangle {
-            positions: [to_f32(a0), to_f32(a1), to_f32(b1)],
-            normals: Some([n0, n1, n1]),
-            color,
-            face_index: None,
-        });
-        out.push(ViewportTriangle {
-            positions: [to_f32(a0), to_f32(b1), to_f32(b0)],
-            normals: Some([n0, n1, n0]),
-            color,
-            face_index: None,
-        });
-    }
-}
-
-#[allow(clippy::too_many_arguments)]
-fn append_cone_head(
-    out: &mut Vec<ViewportTriangle>,
-    base: [f64; 3],
+struct ArrowFrame {
+    origin: [f64; 3],
     tip: [f64; 3],
     dir: [f64; 3],
     u: [f64; 3],
     w: [f64; 3],
-    radius: f64,
     color: [f32; 4],
+}
+
+fn arrow_mesh_for_segment(segment: [[f64; 3]; 2], color: [f32; 4]) -> Vec<ViewportTriangle> {
+    let Some((frame, len)) = ArrowFrame::from_segment(segment, color) else {
+        return Vec::new();
+    };
+    let head_len = (len * 0.28).clamp(0.15, (len * 0.65).max(0.15));
+    let shaft_radius = (head_len * 0.14).max(0.02);
+    let mut triangles = Vec::with_capacity(SEGMENTS * 4);
+    append_cylinder_shaft(&mut triangles, &frame, shaft_radius);
+    append_cone_head(&mut triangles, &frame, head_len, shaft_radius * 2.6);
+    triangles
+}
+
+impl ArrowFrame {
+    fn from_segment(segment: [[f64; 3]; 2], color: [f32; 4]) -> Option<(Self, f64)> {
+        let [origin, tip] = segment;
+        let delta = sub(tip, origin);
+        let len = norm(delta);
+        if !origin.into_iter().chain(tip).all(f64::is_finite) || !len.is_finite() || len <= 1e-6 {
+            return None;
+        }
+        let dir = scale(delta, 1.0 / len);
+        let (u, w) = orthonormal_basis(dir);
+        let frame = Self {
+            origin,
+            tip,
+            dir,
+            u,
+            w,
+            color,
+        };
+        Some((frame, len))
+    }
+}
+
+fn append_cylinder_shaft(out: &mut Vec<ViewportTriangle>, frame: &ArrowFrame, radius: f64) {
+    for i in 0..SEGMENTS {
+        let (r0, r1) = (radial(frame.u, frame.w, i), radial(frame.u, frame.w, i + 1));
+        let a0 = to_f32(add(frame.origin, scale(r0, radius)));
+        let a1 = to_f32(add(frame.origin, scale(r1, radius)));
+        let b0 = to_f32(add(frame.tip, scale(r0, radius)));
+        let b1 = to_f32(add(frame.tip, scale(r1, radius)));
+        let (n0, n1) = (to_f32(r0), to_f32(r1));
+        push_tri(out, [a0, a1, b1], [n0, n1, n1], frame.color);
+        push_tri(out, [a0, b1, b0], [n0, n1, n0], frame.color);
+    }
+}
+
+fn append_cone_head(
+    out: &mut Vec<ViewportTriangle>,
+    frame: &ArrowFrame,
+    head_len: f64,
+    radius: f64,
 ) {
-    let head_len = norm(sub(tip, base));
-    let slant_slope = if head_len > 1e-9 {
+    let slope = if head_len > 1e-9 {
         radius / head_len
     } else {
         0.5
     };
-    let back_normal = to_f32(scale(dir, -1.0));
-    let tip_f32 = to_f32(tip);
-    let base_f32 = to_f32(base);
+    let cap = ConeCap {
+        slope,
+        radius,
+        tip: to_f32(add(frame.tip, scale(frame.dir, head_len))),
+        base: to_f32(frame.tip),
+        back_normal: to_f32(scale(frame.dir, -1.0)),
+    };
     for i in 0..SEGMENTS {
-        let r0 = radial(u, w, i);
-        let r1 = radial(u, w, i + 1);
-        let p0 = to_f32(add(base, scale(r0, radius)));
-        let p1 = to_f32(add(base, scale(r1, radius)));
-        let s0 = to_f32(normalize(add(r0, scale(dir, slant_slope))));
-        let s1 = to_f32(normalize(add(r1, scale(dir, slant_slope))));
-        let sm = to_f32(normalize(add(
-            normalize(add(r0, r1)),
-            scale(dir, slant_slope),
-        )));
-        out.push(ViewportTriangle {
-            positions: [p0, p1, tip_f32],
-            normals: Some([s0, s1, sm]),
-            color,
-            face_index: None,
-        });
-        out.push(ViewportTriangle {
-            positions: [base_f32, p1, p0],
-            normals: Some([back_normal; 3]),
-            color,
-            face_index: None,
-        });
+        append_cone_slice(out, frame, &cap, i);
     }
+}
+
+struct ConeCap {
+    slope: f64,
+    radius: f64,
+    tip: [f32; 3],
+    base: [f32; 3],
+    back_normal: [f32; 3],
+}
+
+fn append_cone_slice(
+    out: &mut Vec<ViewportTriangle>,
+    frame: &ArrowFrame,
+    cap: &ConeCap,
+    index: usize,
+) {
+    let (r0, r1) = (
+        radial(frame.u, frame.w, index),
+        radial(frame.u, frame.w, index + 1),
+    );
+    let p0 = to_f32(add(frame.tip, scale(r0, cap.radius)));
+    let p1 = to_f32(add(frame.tip, scale(r1, cap.radius)));
+    let s0 = slant_normal(r0, frame.dir, cap.slope);
+    let s1 = slant_normal(r1, frame.dir, cap.slope);
+    let sm = slant_normal(normalize(add(r0, r1)), frame.dir, cap.slope);
+    push_tri(out, [p0, p1, cap.tip], [s0, s1, sm], frame.color);
+    push_tri(out, [cap.base, p1, p0], [cap.back_normal; 3], frame.color);
+}
+
+fn slant_normal(radial_dir: [f64; 3], axis: [f64; 3], slope: f64) -> [f32; 3] {
+    to_f32(normalize(add(radial_dir, scale(axis, slope))))
+}
+
+fn push_tri(
+    out: &mut Vec<ViewportTriangle>,
+    positions: [[f32; 3]; 3],
+    normals: [[f32; 3]; 3],
+    color: [f32; 4],
+) {
+    out.push(ViewportTriangle {
+        positions,
+        normals: Some(normals),
+        color,
+        face_index: None,
+    });
 }
 
 fn radial(u: [f64; 3], w: [f64; 3], index: usize) -> [f64; 3] {
