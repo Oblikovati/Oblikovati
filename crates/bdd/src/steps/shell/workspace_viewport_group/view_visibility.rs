@@ -16,6 +16,7 @@ fn given_steps_open_disposable_part(world: &mut BddWorld) {
 #[given("the solid body is visible and the user selects the View ribbon")]
 fn given_steps_solid_visible_and_select(world: &mut BddWorld) {
     ensure_live_part(world);
+    click_control(world, "View");
     assert_display_mode_valid(world);
 }
 
@@ -60,7 +61,10 @@ fn given_steps_cog_out_of_date(world: &mut BddWorld) {
 #[when("I activate Center of Gravity")]
 #[when("I activate Center of Gravity again")]
 fn when_steps_activate_center_of_gravi(world: &mut BddWorld) {
-    click_control(world, "View");
+    if world.find_widget("Center of Gravity").is_err() {
+        click_control(world, "View");
+    }
+    click_control(world, "Center of Gravity");
 }
 
 #[then("a modal asks whether to update the center of gravity")]
@@ -90,6 +94,13 @@ fn then_steps_cog_triad_hidden(world: &mut BddWorld) {
 )]
 fn given_steps_create_zebra_analysis_vi(world: &mut BddWorld) {
     ensure_live_part(world);
+    click_control(world, "Inspect");
+    if world.find_widget("Zebra").is_ok() {
+        click_control(world, "Zebra");
+        if world.find_widget("OK").is_ok() {
+            click_control(world, "OK");
+        }
+    }
     assert_display_mode_valid(world);
 }
 
@@ -98,6 +109,10 @@ fn given_steps_create_zebra_analysis_vi(world: &mut BddWorld) {
 )]
 fn given_steps_select_view_and_turn_ana(world: &mut BddWorld) {
     ensure_live_part(world);
+    click_control(world, "View");
+    if world.find_widget("Analysis").is_ok() {
+        click_control(world, "Analysis");
+    }
     assert_display_mode_valid(world);
 }
 
@@ -110,7 +125,10 @@ fn given_steps_zebra_available_and_off(world: &mut BddWorld) {
 #[when("I activate Analysis")]
 #[when("I activate Analysis again")]
 fn when_steps_activate_analysis(world: &mut BddWorld) {
-    click_control(world, "View");
+    if world.find_widget("Analysis").is_err() {
+        click_control(world, "View");
+    }
+    click_control(world, "Analysis");
 }
 
 #[then("the solid displays black and white analysis bands")]

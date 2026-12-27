@@ -19,6 +19,7 @@ fn given_object_visibility_open_part(world: &mut BddWorld) {
 #[given("the View ribbon is selected")]
 fn given_object_visibility_view_selected(world: &mut BddWorld) {
     ensure_live_part(world);
+    click_control(world, "View");
     assert_live_window_frame(world);
 }
 
