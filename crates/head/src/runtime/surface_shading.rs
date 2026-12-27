@@ -55,7 +55,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// The colors for the faces of the active part; `None` shows the part as usual.
     pub(super) fn surface_shader(&self) -> Option<ViewportDiagnosticShader> {
-        self.shading_args().as_ref().and_then(shader_of)
+        if let Some(shader) = self.shading_args().as_ref().and_then(shader_of) {
+            return Some(shader);
+        }
+        let part = self.workspace.active_document()?.as_part()?;
+        let sym = part.document().symmetry_state();
+        (sym.enabled && sym.show_zebra)
+            .then(|| ViewportDiagnosticShader::from_mode(DiagnosticShaderMode::Zebra))
     }
 }
 

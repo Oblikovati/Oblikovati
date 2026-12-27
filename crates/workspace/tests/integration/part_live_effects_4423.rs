@@ -220,3 +220,66 @@ fn freeform_cage_edits_change_live_evaluated_geometry() {
         "expected freeform cage vertex move to lift live geometry (before={before_z}, after={after_z})"
     );
 }
+
+fn min_y(ws: &mut Workspace<MemoryDocumentFiles>) -> f64 {
+    let snap = ws.active_display_snapshot().unwrap().unwrap();
+    snap.faces
+        .iter()
+        .flat_map(|f| f.triangles.iter().flatten())
+        .map(|p| p[1])
+        .fold(f64::INFINITY, f64::min)
+}
+
+#[test]
+fn symmetry_set_mirrors_live_faces_and_clears_when_disabled() {
+    let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    let mut guids = SeqGuids::default();
+    {
+        let host = WorkspaceHost::new(&mut ws, &mut guids, "0.172.0");
+        call(
+            &host,
+            METHOD_DOCUMENTS_CREATE,
+            json!({"type": "part", "name": "SymLive"}),
+        );
+        let cube = json!({"kind": "block", "min": [0, 1, 0], "max": [2, 3, 2]});
+        let handle = call(&host, METHOD_BREP_CREATE_PRIMITIVE, cube)["handle"].clone();
+        call(
+            &host,
+            METHOD_FEATURES_ADD,
+            json!({"kind": "nonParametricBaseFeature", "args": {"bodyHandle": handle}}),
+        );
+    }
+
+    let baseline = ws.active_display_snapshot().unwrap().unwrap().faces.len();
+    assert!(baseline > 0);
+    assert!(min_y(&mut ws) >= 0.99);
+
+    {
+        let host = WorkspaceHost::new(&mut ws, &mut guids, "0.172.0");
+        call(
+            &host,
+            METHOD_SYMMETRY_SET,
+            json!({"enabled": true, "workPlaneRef": "origin/plane/xz", "showZebra": false}),
+        );
+    }
+    let mirrored = ws.active_display_snapshot().unwrap().unwrap().faces.len();
+    assert_eq!(mirrored, baseline * 2);
+    assert!(
+        min_y(&mut ws) <= -2.99,
+        "expected mirrored faces across XZ plane at y = -3"
+    );
+
+    {
+        let host = WorkspaceHost::new(&mut ws, &mut guids, "0.172.0");
+        call(
+            &host,
+            METHOD_SYMMETRY_SET,
+            json!({"enabled": false, "workPlaneRef": "origin/plane/xz", "showZebra": false}),
+        );
+    }
+    assert_eq!(
+        ws.active_display_snapshot().unwrap().unwrap().faces.len(),
+        baseline
+    );
+    assert!(min_y(&mut ws) >= 0.99);
+}

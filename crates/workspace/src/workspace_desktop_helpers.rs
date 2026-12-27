@@ -90,17 +90,37 @@ pub(crate) fn collect_part_face_meshes_with_assets(
     libraries: Option<AssetLibs<'_>>,
 ) -> Result<Vec<WorkspaceFaceMesh>, WorkspaceError> {
     let (keys, slots) = (evaluated.live_body_keys()?, evaluated.live_body_slots());
-    let mut out = Vec::new();
+    let (mut out, mut ranges) = (Vec::new(), Vec::new());
     for body in evaluated.shown_body_slots(part) {
-        let Ok(fid) = FeatureId::new(body.0.0) else {
-            continue;
-        };
-        let (bref, col) = body_color_lookup(part, &slots, &keys, body);
-        let meshes = evaluated.display_body(body, display_mesh_options())?;
-        let ctx = (fid, bref.as_ref(), col);
-        push_body_faces((part, libraries), ctx, meshes, &mut out);
+        if let Some(entry) = collect_one_body(
+            (part, evaluated, libraries),
+            (&slots, &keys),
+            body,
+            &mut out,
+        )? {
+            ranges.push(entry);
+        }
     }
+    crate::symmetry_display::append_symmetry_mirrors(part, evaluated, &ranges, &mut out);
     Ok(out)
+}
+
+type BodyRange = (Option<String>, std::ops::Range<usize>);
+
+fn collect_one_body(
+    (part, evaluated, libs): (&PartDocument, &EvaluatedPart, Option<AssetLibs<'_>>),
+    (slots, keys): (&[(oblikovati_foundation::DatumFeatureId, u32)], &[Vec<u8>]),
+    body: (oblikovati_foundation::DatumFeatureId, u32),
+    out: &mut Vec<WorkspaceFaceMesh>,
+) -> Result<Option<BodyRange>, WorkspaceError> {
+    let Ok(fid) = FeatureId::new(body.0.0) else {
+        return Ok(None);
+    };
+    let (hex, bref, col) = body_color_lookup(part, slots, keys, body);
+    let start = out.len();
+    let meshes = evaluated.display_body(body, display_mesh_options())?;
+    push_body_faces((part, libs), (fid, bref.as_ref(), col), meshes, out);
+    Ok(Some((hex, start..out.len())))
 }
 
 fn body_color_lookup(
@@ -109,13 +129,17 @@ fn body_color_lookup(
     keys: &[Vec<u8>],
     body: (oblikovati_foundation::DatumFeatureId, u32),
 ) -> (
+    Option<String>,
     Option<oblikovati_assets::AssignmentReference>,
     Option<[f32; 4]>,
 ) {
     let raw = slots.iter().position(|&s| s == body).map(|i| &keys[i]);
+    let hex = raw.map(|k| hex_bytes(k));
     let bref = raw.and_then(|k| assignment_ref(k));
-    let col = raw.and_then(|k| part.collection_color_for_body(&hex_bytes(k)));
-    (bref, col)
+    let col = hex
+        .as_deref()
+        .and_then(|h| part.collection_color_for_body(h));
+    (hex, bref, col)
 }
 
 fn hex_bytes(raw: &[u8]) -> String {
