@@ -135,23 +135,7 @@ impl SheetPresenter<'_> {
         defects: &mut Vec<Defect>,
     ) -> Result<SectionLine, DomainError> {
         let parent = self.parent_of(shown.view)?;
-        let legs = spec
-            .legs(shown.view.section_type.as_deref())
-            .unwrap_or_else(|cause| {
-                defects.push(unsupported_line(shown.view, cause));
-                vec![spec.first_leg()]
-            });
-        let to_model = 1.0 / (parent.scale * 10.0);
-        // The arrows show the view direction, thus an offset along them is away from the viewer.
-        let placed = legs
-            .into_iter()
-            .map(|leg| {
-                (
-                    leg.ends_mm.map(|[p, o]| [p * to_model, -o * to_model]),
-                    leg.open,
-                )
-            })
-            .collect();
+        let placed = placed_section_legs(shown.view, spec, 1.0 / (parent.scale * 10.0), defects);
         let along = frame_of(parent)?.direction(spec.line_direction());
         Ok((along, placed, section_depth_cm(spec)))
     }
@@ -167,17 +151,16 @@ impl SheetPresenter<'_> {
             DrawingBreakOutDepthMode::ThroughPart => return Ok(Ok((window, None))),
             DrawingBreakOutDepthMode::FromPoint => spec.depth_point_mm.unwrap_or(middle(outline)),
             DrawingBreakOutDepthMode::ToSketch | DrawingBreakOutDepthMode::ToHole => {
-                let height = self.depth_in_other_view(shown, spec)?;
-                return Ok(height
-                    .map(|h| (window, Some(h)))
+                let h = self.depth_in_other_view(shown, spec)?;
+                return Ok(h
+                    .map(|v| (window, Some(v)))
                     .ok_or_else(|| missing_depth(shown.view, spec)));
             }
         };
         let at = shown.sheet.point_at_center_offset(start);
         let front = EvaluatedPart::front_height(&self.instances, shown.projection(), at)?;
-        Ok(front
-            .map(|h| (window, Some(h - spec.depth_mm / 10.0)))
-            .ok_or_else(|| missing_depth_point(shown.view, spec, start)))
+        let depth = front.map(|h| (window, Some(h - spec.depth_mm / 10.0)));
+        Ok(depth.ok_or_else(|| missing_depth_point(shown.view, spec, start)))
     }
 
     /// A related view shows the hole or the sketch at the depth. Its middle is the middle of the
@@ -228,25 +211,51 @@ impl SheetPresenter<'_> {
             let expected = format!("the view of slice {:?} on the sheet", spec.name);
             proj_err("slice", format!("{expected}, got {:?}", spec.source_view))
         })?;
-        let frame = frame_of(source)?;
-        let sheet = SheetPlacement::of_view(source);
-        let [start, end] = spec.slice_line_mm.map(|p| sheet.point_at_center_offset(p));
-        let along = normalize(frame.direction([end[0] - start[0], end[1] - start[1]]));
-        let normal = cross(along, frame.toward_viewer);
-        let from_center = frame.direction(start);
-        // The two sides of the plane have the same slice; the side of the viewer is the front.
-        let side = if dot(normal, shown.frame.toward_viewer) < 0.0 {
-            -1.0
-        } else {
-            1.0
-        };
-        let origin = std::array::from_fn(|k| shown.origin[k] + from_center[k]);
-        Ok(DrawingProjectionFrame {
-            origin,
-            normal: normal.map(|v| side * v),
-            x_direction: along,
-        })
+        build_slice_plane(shown, source, spec.slice_line_mm)
     }
+}
+
+fn build_slice_plane(
+    shown: &ModelView<'_>,
+    source: &DrawingBaseViewDefinition,
+    slice_line_mm: [[f64; 2]; 2],
+) -> Result<DrawingProjectionFrame, DomainError> {
+    let frame = frame_of(source)?;
+    let sheet = SheetPlacement::of_view(source);
+    let [start, end] = slice_line_mm.map(|p| sheet.point_at_center_offset(p));
+    let along = normalize(frame.direction([end[0] - start[0], end[1] - start[1]]));
+    let normal = cross(along, frame.toward_viewer);
+    let from_center = frame.direction(start);
+    let side = if dot(normal, shown.frame.toward_viewer) < 0.0 {
+        -1.0
+    } else {
+        1.0
+    };
+    let origin = std::array::from_fn(|k| shown.origin[k] + from_center[k]);
+    Ok(DrawingProjectionFrame {
+        origin,
+        normal: normal.map(|v| side * v),
+        x_direction: along,
+    })
+}
+
+fn placed_section_legs(
+    view: &DrawingBaseViewDefinition,
+    spec: &DrawingSectionSpec,
+    to_model: f64,
+    defects: &mut Vec<Defect>,
+) -> Vec<([[f64; 2]; 2], [bool; 2])> {
+    let legs = match spec.legs(view.section_type.as_deref()) {
+        Ok(legs) => legs,
+        Err(cause) => {
+            defects.push(unsupported_line(view, cause));
+            vec![spec.first_leg()]
+        }
+    };
+    let map_end = |[p, o]: [f64; 2]| [p * to_model, -o * to_model];
+    legs.into_iter()
+        .map(|l| (l.ends_mm.map(map_end), l.open))
+        .collect()
 }
 
 fn section_depth_cm(spec: &DrawingSectionSpec) -> Option<f64> {

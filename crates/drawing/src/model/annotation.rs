@@ -305,6 +305,12 @@ impl DrawingAnnotationDefinition {
                 material_removal, ..
             } => (None, material_removal.as_deref()),
             Self::SurfaceTexture { characteristic, .. } => (characteristic.as_deref(), None),
+            _ => self.shared_recipe_defaults(),
+        }
+    }
+
+    fn shared_recipe_defaults(&self) -> (Option<&str>, Option<&str>) {
+        match self {
             Self::Centerlines {
                 characteristic,
                 material_removal,
@@ -387,15 +393,7 @@ impl DrawingAnnotationDefinition {
                 validate_dim_value("dimension", &d.name, &d.view_name, d.model_value_mm)
             }
             Self::OrdinateOrigin(o) => require_label("ordinate origin view name", &o.view_name),
-            Self::OrdinateDimension(d) => {
-                require_label("ordinate origin name", &d.origin_name)?;
-                validate_dim_value(
-                    "ordinate dimension",
-                    &d.name,
-                    &d.view_name,
-                    d.model_value_mm,
-                )
-            }
+            Self::OrdinateDimension(d) => validate_ordinate_dim(d),
             Self::LeaderText(l) => l.validate(),
             Self::GeneralTable(t) => t.validate(),
             Self::TextNote(n) => n.validate(),
@@ -403,6 +401,16 @@ impl DrawingAnnotationDefinition {
             _ => Ok(()),
         }
     }
+}
+
+fn validate_ordinate_dim(d: &super::DrawingOrdinateDimension) -> Result<(), DrawingError> {
+    require_label("ordinate origin name", &d.origin_name)?;
+    validate_dim_value(
+        "ordinate dimension",
+        &d.name,
+        &d.view_name,
+        d.model_value_mm,
+    )
 }
 
 fn validate_dim_value(

@@ -151,25 +151,24 @@ pub(super) fn commit_base_view_edit(
     edit: super::DrawingBaseViewEdit<'_>,
     standard: oblikovati_api::types::DraftingStandard,
 ) -> Result<(), DrawingError> {
-    let old_name = target.views[index].name.clone();
-    let old_ori = target.views[index].orientation;
-    let base_center = [
-        target.views[index].center_x_mm,
-        target.views[index].center_y_mm,
-    ];
+    let prev = &target.views[index];
+    let (old_name, old_ori) = (prev.name.clone(), prev.orientation);
+    let base_center = [prev.center_x_mm, prev.center_y_mm];
     let updated = apply_base_view_edit(sheet, &target.views, index, edit)?;
     let (new_name, new_ori, new_scale) = (updated.name.clone(), updated.orientation, updated.scale);
     target.views[index] = updated;
-    let ctx = CascadeCtx {
-        old_name: &old_name,
-        new_name: &new_name,
-        old_ori,
-        new_ori,
-        base_center,
-        new_scale,
-        standard,
-    };
-    cascade_base_view_edit(&mut target.views, ctx);
+    cascade_base_view_edit(
+        &mut target.views,
+        CascadeCtx {
+            old_name: &old_name,
+            new_name: &new_name,
+            old_ori,
+            new_ori,
+            base_center,
+            new_scale,
+            standard,
+        },
+    );
     Ok(())
 }
 

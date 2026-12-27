@@ -58,19 +58,7 @@ fn restore_alignment(
     mode: &str,
     base_view: Option<&str>,
 ) -> Result<(), DrawingError> {
-    let parent_name = base_view
-        .map(str::to_owned)
-        .or_else(|| target.views[index].parent_view.clone())
-        .ok_or_else(|| {
-            DrawingError(format!(
-                "drawing view {view_name:?}: expected a parent base view for alignment"
-            ))
-        })?;
-    let parent_idx = find_view(target, &parent_name)?;
-    let [px, py] = [
-        target.views[parent_idx].center_x_mm,
-        target.views[parent_idx].center_y_mm,
-    ];
+    let [px, py] = parent_center(target, index, view_name, base_view)?;
     let view = &mut target.views[index];
     view.alignment_broken = false;
     match mode {
@@ -82,6 +70,24 @@ fn restore_alignment(
         show_label: Some(false),
         ..Default::default()
     })
+}
+
+fn parent_center(
+    target: &DrawingSheetRecipe,
+    index: usize,
+    view_name: &str,
+    base_view: Option<&str>,
+) -> Result<[f64; 2], DrawingError> {
+    let parent_name = base_view
+        .map(str::to_owned)
+        .or_else(|| target.views[index].parent_view.clone())
+        .ok_or_else(|| {
+            DrawingError(format!(
+                "drawing view {view_name:?}: expected a parent base view for alignment"
+            ))
+        })?;
+    let p = &target.views[find_view(target, &parent_name)?];
+    Ok([p.center_x_mm, p.center_y_mm])
 }
 
 fn next_alignment_callout(views: &[DrawingBaseViewDefinition]) -> String {

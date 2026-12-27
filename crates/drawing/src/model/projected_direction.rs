@@ -64,15 +64,25 @@ pub fn projected_orientation(
     direction: ProjectedDirection,
     standard: DraftingStandard,
 ) -> BaseViewOrientation {
-    if direction == ProjectedDirection::Diagonal {
-        return BASE_VIEW_ISO;
-    }
-    let effective = if standard == DRAFTING_ANSI {
-        direction
-    } else {
-        opposite_direction(direction)
+    let eff = match (direction, standard == DRAFTING_ANSI) {
+        (ProjectedDirection::Diagonal, _) => return BASE_VIEW_ISO,
+        (dir, true) => dir,
+        (dir, false) => opposite_direction(dir),
     };
-    let [above, below, left, right] = match base {
+    let Some([above, below, left, right]) = ortho_neighbors(base) else {
+        return BASE_VIEW_ISO;
+    };
+    match eff {
+        ProjectedDirection::Above => above,
+        ProjectedDirection::Below => below,
+        ProjectedDirection::Left => left,
+        ProjectedDirection::Right => right,
+        ProjectedDirection::Diagonal => BASE_VIEW_ISO,
+    }
+}
+
+fn ortho_neighbors(base: BaseViewOrientation) -> Option<[BaseViewOrientation; 4]> {
+    Some(match base {
         BASE_VIEW_FRONT => [
             BASE_VIEW_TOP,
             BASE_VIEW_BOTTOM,
@@ -109,15 +119,8 @@ pub fn projected_orientation(
             BASE_VIEW_BACK,
             BASE_VIEW_FRONT,
         ],
-        _ => return BASE_VIEW_ISO,
-    };
-    match effective {
-        ProjectedDirection::Above => above,
-        ProjectedDirection::Below => below,
-        ProjectedDirection::Left => left,
-        ProjectedDirection::Right => right,
-        ProjectedDirection::Diagonal => BASE_VIEW_ISO,
-    }
+        _ => return None,
+    })
 }
 
 fn opposite_direction(direction: ProjectedDirection) -> ProjectedDirection {
