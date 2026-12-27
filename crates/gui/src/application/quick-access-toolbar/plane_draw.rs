@@ -123,6 +123,16 @@ fn draw_label(
     if let Some(border) = border {
         draw_closed_loop(draw, footprint, border, 1.5);
     }
+    draw_label_text(ui, draw, source, (text, label), opacity);
+}
+
+fn draw_label_text(
+    ui: &Ui,
+    draw: &imgui::DrawListMut<'_>,
+    source: [f32; 2],
+    (text, label): (&str, &PlaneLabel),
+    opacity: f32,
+) {
     let mut ink = ui.style_color(imgui::StyleColor::Text);
     ink[3] *= opacity;
     crate::widget_abi::projected_background_text(ui, draw, source, ink, text, |p| label.point(p));
@@ -147,21 +157,25 @@ fn plane_style(
     backdrop: [f32; 3],
 ) -> [[f32; 4]; 2] {
     let [r, g, b] = kind.tint_rgb();
-    let base_opacity = match (is_hovered, any_hovered, light) {
+    let alpha = plane_fill_opacity(is_hovered, any_hovered, light);
+    let fill = [r, g, b, display_fill_alpha([r, g, b, alpha], backdrop)];
+    let edge = plane_edge_color([r, g, b], is_hovered, any_hovered);
+    [fill, edge]
+}
+
+fn plane_fill_opacity(is_hovered: bool, any_hovered: bool, light: bool) -> f32 {
+    match (is_hovered, any_hovered, light) {
         (true, _, true) => 0.30,
         (true, _, false) => 0.34,
         (false, true, true) => 0.08,
         (false, true, false) => 0.10,
         (false, false, true) => 0.12,
         (false, false, false) => 0.14,
-    };
-    let fill = [
-        r,
-        g,
-        b,
-        display_fill_alpha([r, g, b, base_opacity], backdrop),
-    ];
-    let edge = if is_hovered {
+    }
+}
+
+fn plane_edge_color([r, g, b]: [f32; 3], is_hovered: bool, any_hovered: bool) -> [f32; 4] {
+    if is_hovered {
         [
             r + (1. - r) * 0.35,
             g + (1. - g) * 0.35,
@@ -172,8 +186,7 @@ fn plane_style(
         [r, g, b, 0.55]
     } else {
         [r, g, b, 0.92]
-    };
-    [fill, edge]
+    }
 }
 
 fn draw_quad(

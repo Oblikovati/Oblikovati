@@ -11,7 +11,7 @@ impl GuiFrameEngine {
             &mut self.context,
             request,
             &mut self.modifiers_held,
-            self.ribbon.display.retain_appearance_on_escape
+            self.ribbon.display.retain_appearance_on_escape()
                 && request.commands.authoring == crate::GuiAuthoringContext::Sketch,
         )
     }

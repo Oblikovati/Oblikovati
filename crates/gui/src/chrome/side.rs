@@ -213,6 +213,13 @@ fn draw_side_groups_body(
     });
 }
 
+type PanelDrawCallback<'a> = dyn FnOnce(
+        crate::ribbon::RibbonTab,
+        crate::ribbon_panels::RibbonPanelOwners<'_>,
+        &mut crate::ribbon_panels::RibbonPanelLayout,
+        &mut RibbonDisplayState,
+    ) + 'a;
+
 pub(super) fn with_ribbon_panel_owners(
     o: &mut RibbonDrawOwners<'_>,
     icons: &crate::icons::GuiRibbonIcons,
@@ -224,22 +231,42 @@ pub(super) fn with_ribbon_panel_owners(
         &mut RibbonDisplayState,
     ),
 ) {
-    let ribbon = &mut *o.ribbon;
-    let active = ribbon.active;
-    let tips = build_panel_tips(&ribbon.tips, create_tip);
-    let s = (o.home_active, icons, active, o.plane_selection_active, tips);
-    let e = (o.parameters, o.preferences, o.theme_editor, o.workspace);
-    let r = (
-        o.quick_access,
-        &mut ribbon.customization,
-        &mut ribbon.team_web,
-    );
+    run_with_panel_owners(o, icons, create_tip, Box::new(draw));
+}
+
+fn run_with_panel_owners(
+    o: &mut RibbonDrawOwners<'_>,
+    icons: &crate::icons::GuiRibbonIcons,
+    create_tip: bool,
+    draw: Box<PanelDrawCallback<'_>>,
+) {
+    let (flags, editors, qa, rb) = split_draw_owners(o);
+    let active = rb.active;
+    let tips = build_panel_tips(&rb.tips, create_tip);
+    let s = (flags.0, icons, active, flags.1, tips);
+    let r = (qa, &mut rb.customization, &mut rb.team_web);
     draw(
         active,
-        build_panel_owners(s, e, r),
-        &mut ribbon.panels,
-        &mut ribbon.display,
+        build_panel_owners(s, editors, r),
+        &mut rb.panels,
+        &mut rb.display,
     );
+}
+
+type SplitDrawOwners<'a> = (
+    (bool, bool),
+    OwnerEditors<'a>,
+    &'a mut crate::application::quick_access_toolbar::QuickAccessToolbar,
+    &'a mut DocumentRibbon,
+);
+
+fn split_draw_owners<'a>(o: &'a mut RibbonDrawOwners<'_>) -> SplitDrawOwners<'a> {
+    (
+        (o.home_active, o.plane_selection_active),
+        (o.parameters, o.preferences, o.theme_editor, o.workspace),
+        o.quick_access,
+        o.ribbon,
+    )
 }
 
 type OwnerScalars<'a> = (

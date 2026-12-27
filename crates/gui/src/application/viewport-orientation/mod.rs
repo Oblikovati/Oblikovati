@@ -246,118 +246,70 @@ impl OrientationControl {
         request: &crate::GuiFrameRequest,
         area: WorkspaceArea,
         actions: &mut Vec<GuiShellAction>,
-        visibility: ViewControlVisibility,
+        vis: ViewControlVisibility,
     ) {
-        let state = &request.commands;
-        let Some(axes) = state.view_axes else {
-            self.set_suspended(true);
-            return;
+        let Some(axes) = active_model_axes(&request.commands) else {
+            return self.set_suspended(true);
         };
-        let model_workspace = matches!(
-            state.authoring,
-            crate::GuiAuthoringContext::Part | crate::GuiAuthoringContext::Sketch
-        ) || state.document_type
-            == Some(oblikovati_api::types::DOCUMENT_ASSEMBLY);
-        if !model_workspace {
-            self.set_suspended(true);
-            return;
-        }
         self.set_suspended(false);
         axis_triad::draw(ui, area, &axes);
-        let placement = navigation_capsule::ViewControlPlacement::new(
+        let p = self.view_placement(area, vis);
+        self.draw_cube_panel(ui, &request.commands, &axes, (&p, vis.cube), actions);
+        self.finish_overlays(ui, icons, request, (area, p.bar, vis.navigation), actions);
+    }
+
+    fn view_placement(
+        &self,
+        area: WorkspaceArea,
+        vis: ViewControlVisibility,
+    ) -> navigation_capsule::ViewControlPlacement {
+        navigation_capsule::ViewControlPlacement::new(
             area,
             self.options.corner(),
             self.options.side(),
-            visibility,
-        );
-        let position = placement.cube;
-        let side = placement.side;
-        if visibility.cube {
-            let _minimum = ui.push_style_var(imgui::StyleVar::WindowMinSize([1., 1.]));
-            let _padding = ui.push_style_var(imgui::StyleVar::WindowPadding([0., 0.]));
-            crate::widget_abi::window_geometry(
-                ui,
-                position,
-                [side, side],
-                imgui::Condition::Always,
-            );
-            let window = ui.window(CONTROL_WINDOW).flags(control_flags());
-            window.build(|| {
-                crate::widget_abi::invisible_button(ui, c"##orientation-area", [side, side]);
-                let layout = GuiOrientationLayout::for_side(side);
-                let hovered = ui.is_item_hovered();
-                let step = ui.io().delta_time / 0.08;
-                self.chrome_alpha = if hovered {
-                    (self.chrome_alpha + step).min(1.)
-                } else {
-                    (self.chrome_alpha - step).max(0.)
-                };
-                self.fading = self.chrome_alpha != if hovered { 1. } else { 0. };
-                let idle = self.options.inactive_alpha();
-                let alpha = idle + (1. - idle) * self.chrome_alpha;
-                let point = ui.io().mouse_pos;
-                let local = [point[0] - position[0], point[1] - position[1]];
-                let faces = shown_faces(&axes, &layout, position);
-                let hit = hovered
-                    .then(|| cube_hit(point, &axes, &layout, &faces, position))
-                    .flatten();
-                let text = ui.style_color(StyleColor::Text);
-                let ink = state
-                    .color_scheme
-                    .as_ref()
-                    .map_or(text, |scheme| scheme.contrasting_ink(text));
-                let overlay_text = ui.push_style_color(StyleColor::Text, ink);
-                draw_control(
-                    ui,
-                    &axes,
-                    &layout,
-                    position,
-                    &faces,
-                    hit.as_ref(),
-                    [alpha, self.chrome_alpha],
-                );
-                if self.options.compass_shown() {
-                    draw_compass(ui, &layout, position, alpha, self.options.north_angle());
-                }
-                if ui.is_item_clicked_with_button(MouseButton::Left) {
-                    if near(local, layout.menu) {
-                        ui.open_popup(CONTROL_MENU);
-                    } else {
-                        press(
-                            local,
-                            &axes,
-                            &layout,
-                            hit.map(|hit| hit.command),
-                            &self.options,
-                            actions,
-                        );
-                    }
-                }
-                if ui.is_item_clicked_with_button(MouseButton::Right) {
-                    ui.open_popup(CONTROL_MENU);
-                }
-                if state.orientation_selection_locked {
-                    let [x, y] = layout.step_down;
-                    ui.set_cursor_pos([x - layout.half, y - LOCK_CAPTION_RISE]);
-                    ui.plain_text(LOCK_CAPTION);
-                }
-                drop(overlay_text);
-                self.context_menu(ui, state, actions);
-            });
-        } else {
-            self.chrome_alpha = 0.;
-            self.fading = false;
+            vis,
+        )
+    }
+
+    fn draw_cube_panel(
+        &mut self,
+        ui: &Ui,
+        state: &GuiCommandState,
+        axes: &GuiViewAxes,
+        (p, visible): (&navigation_capsule::ViewControlPlacement, bool),
+        actions: &mut Vec<GuiShellAction>,
+    ) {
+        if !visible {
+            (self.chrome_alpha, self.fading) = (0., false);
+            return;
         }
-        if visibility.navigation {
-            self.navigation_bar(ui, icons, request, placement.bar, actions);
+        let (pos, side) = (p.cube, p.side);
+        let _min = ui.push_style_var(imgui::StyleVar::WindowMinSize([1., 1.]));
+        let _pad = ui.push_style_var(imgui::StyleVar::WindowPadding([0., 0.]));
+        crate::widget_abi::window_geometry(ui, pos, [side, side], imgui::Condition::Always);
+        ui.window(CONTROL_WINDOW)
+            .flags(control_flags())
+            .build(|| self.draw_cube_body(ui, state, axes, (pos, side), actions));
+    }
+
+    fn finish_overlays(
+        &mut self,
+        ui: &Ui,
+        icons: &crate::icons::GuiRibbonIcons,
+        req: &crate::GuiFrameRequest,
+        (area, bar, show_nav): (WorkspaceArea, [[f32; 2]; 2], bool),
+        actions: &mut Vec<GuiShellAction>,
+    ) {
+        if show_nav {
+            self.navigation_bar(ui, icons, req, bar, actions);
         }
         self.navigation.take_requests(actions);
-        self.navigation.follow_view(ui, request, actions);
+        self.navigation.follow_view(ui, req, actions);
         let center = [(area.left + area.right) / 2., (area.top + area.bottom) / 2.];
         let reach = (area.right - area.left).min(area.bottom - area.top);
         self.navigation.draw_guide(ui, center, reach);
-        self.navigation.rotate_dialog(ui, state, actions);
-        self.navigation.wheel_panel(ui, state, actions);
+        self.navigation.rotate_dialog(ui, &req.commands, actions);
+        self.navigation.wheel_panel(ui, &req.commands, actions);
         self.options.panel(ui);
     }
     /// Available with something to lock to; once locked, it stays to let the lock go.
@@ -381,38 +333,7 @@ impl OrientationControl {
         let Some(_menu) = ui.popup_menu(CONTROL_MENU) else {
             return;
         };
-        if ui.menu_row("Home") {
-            actions.push(GuiShellAction::Home);
-        }
-        for mode in GuiViewProjection::ALL {
-            let row = ui
-                .menu_row_config(mode.label())
-                .selected(self.projection == mode)
-                .build();
-            if row {
-                self.projection = mode;
-                actions.push(GuiShellAction::SetViewProjection(mode));
-            }
-        }
-        Self::lock_row(ui, state, actions);
-        for (menu, rows) in [
-            ("Set Current View as", ["Top", "Front"]),
-            (
-                "Set Current View as Home",
-                ["Fixed Distance", "Fit to View"],
-            ),
-        ] {
-            let open = ui.sub_menu(menu);
-            let shown = rows.into_iter().filter(|_| open.is_some());
-            shown.for_each(|row| muted_row(ui, row));
-        }
-        if ui.menu_row("Options") {
-            self.options.request();
-        }
-        // Dear ImGui lets one Escape take back one level; here it leaves the whole menu.
-        if ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
-            ui.close_current_popup();
-        }
+        self.draw_context_menu_items(ui, state, actions);
     }
     /// A frame must follow so the dialog opens without waiting for an event.
     pub(crate) fn needs_frame(&self) -> bool {
@@ -441,6 +362,15 @@ fn control_flags() -> WindowFlags {
         | WindowFlags::NO_NAV
         | WindowFlags::NO_BRING_TO_FRONT_ON_FOCUS
 }
+mod cube_window;
+fn active_model_axes(state: &GuiCommandState) -> Option<GuiViewAxes> {
+    let axes = state.view_axes?;
+    let model = matches!(
+        state.authoring,
+        crate::GuiAuthoringContext::Part | crate::GuiAuthoringContext::Sketch
+    ) || state.document_type == Some(oblikovati_api::types::DOCUMENT_ASSEMBLY);
+    model.then_some(axes)
+}
 fn press(
     local: [f32; 2],
     axes: &GuiViewAxes,
@@ -450,16 +380,15 @@ fn press(
     actions: &mut Vec<GuiShellAction>,
 ) {
     if near(local, layout.home) {
-        actions.push(GuiShellAction::Home);
-        return;
+        return actions.push(GuiShellAction::Home);
     }
-    let command = arrow_at(local, axes, layout).or(picked);
-    if let Some(command) = command {
-        actions.push(GuiShellAction::OrientView {
+    if let Some(command) = arrow_at(local, axes, layout).or(picked) {
+        let action = GuiShellAction::OrientView {
             command,
             fit: options.fits_on_change(),
             animate: options.animates_transitions(),
-        });
+        };
+        actions.push(action);
     }
 }
 impl OrientationControl {

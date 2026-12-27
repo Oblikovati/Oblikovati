@@ -54,18 +54,12 @@ impl QuickAccessToolbar {
         label: &str,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        use crate::icons::IconGlyph;
-        let (ui, icons) = (ctx.ui, ctx.icons);
+        use crate::icons::IconGlyph as G;
+        let click = |g| ctx.icons.compact_button(ctx.ui, label, g);
         match cmd {
-            StandardCommand::New => {
-                self.requests.new_document |= icons.compact_button(ui, label, IconGlyph::NewPart);
-            }
-            StandardCommand::Open => {
-                self.requests.open_document |= icons.compact_button(ui, label, IconGlyph::Open);
-            }
-            StandardCommand::Home if icons.compact_button(ui, label, IconGlyph::Home) => {
-                actions.push(GuiShellAction::ShowHome);
-            }
+            StandardCommand::New => self.requests.new_document |= click(G::NewPart),
+            StandardCommand::Open => self.requests.open_document |= click(G::Open),
+            StandardCommand::Home if click(G::Home) => actions.push(GuiShellAction::ShowHome),
             _ => {}
         }
     }
@@ -76,26 +70,14 @@ impl QuickAccessToolbar {
         cmd: StandardCommand,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        let label = cmd.label();
+        let (ui, ic, st, label) = (ctx.ui, ctx.icons, ctx.state, cmd.label());
         match cmd {
             StandardCommand::Select => {
-                selection::button(
-                    ctx.ui,
-                    ctx.icons,
-                    ctx.state,
-                    actions,
-                    &mut self.open_selection,
-                );
+                selection::button(ui, ic, st, actions, &mut self.open_selection)
             }
             StandardCommand::MaterialBrowser => draw_material_browser_button(ctx, label, actions),
             StandardCommand::Materials => {
-                materials::button(
-                    ctx.ui,
-                    ctx.icons,
-                    ctx.state,
-                    actions,
-                    &mut self.open_materials,
-                );
+                materials::button(ui, ic, st, actions, &mut self.open_materials)
             }
             StandardCommand::Parameters => self.draw_parameters_button(ctx, label),
             _ => draw_remaining_tool_button(ctx, cmd, label, actions),

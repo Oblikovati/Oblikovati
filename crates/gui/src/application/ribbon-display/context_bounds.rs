@@ -21,18 +21,18 @@ pub(super) fn submenu_row_pressed(ui: &Ui, label: &str, submenu_open: bool) -> b
 impl RibbonDisplayState {
     /// Open the ribbon menu at a title or elsewhere, for example `request_context_menu(None)`.
     pub(crate) fn request_context_menu(&mut self, title: Option<RibbonPanel>) {
-        self.context_title = title;
-        self.context_expansion = None;
-        self.context_command = None;
-        self.context_had_submenu = false;
-        self.context_requested = true;
+        self.internal.context_title = title;
+        self.internal.context_expansion = None;
+        self.internal.context_command = None;
+        self.internal.context_had_submenu = false;
+        self.internal.context_requested = true;
     }
     pub(crate) fn request_expansion_context(&mut self, tab: RibbonTab, panel: RibbonPanel) {
-        self.context_expansion = Some((tab, panel));
-        self.context_title = None;
-        self.context_command = None;
-        self.context_had_submenu = false;
-        self.context_requested = true;
+        self.internal.context_expansion = Some((tab, panel));
+        self.internal.context_title = None;
+        self.internal.context_command = None;
+        self.internal.context_had_submenu = false;
+        self.internal.context_requested = true;
     }
     pub(crate) fn request_expansion_command_context(
         &mut self,
@@ -41,18 +41,18 @@ impl RibbonDisplayState {
         command: &'static str,
     ) {
         self.request_expansion_context(tab, panel);
-        self.context_command = Some(command);
+        self.internal.context_command = Some(command);
     }
     pub(crate) fn take_context_relocated(&mut self) -> Option<(RibbonTab, RibbonPanel)> {
-        self.context_relocated.take()
+        self.internal.context_relocated.take()
     }
     pub(super) fn finish_title_context_selection(&mut self) {
-        self.close_context_menu = true;
-        self.close_unpinned_expansion =
-            self.context_expansion.is_some() && self.context_command.is_none();
+        self.internal.close_context_menu = true;
+        self.internal.close_unpinned_expansion =
+            self.internal.context_expansion.is_some() && self.internal.context_command.is_none();
     }
     pub(crate) fn take_context_expansion_close(&mut self) -> bool {
-        std::mem::take(&mut self.close_unpinned_expansion)
+        std::mem::take(&mut self.internal.close_unpinned_expansion)
     }
     /// The menu of a command in the expanded part of its panel.
     pub(super) fn expanded_command_menu(
@@ -61,7 +61,7 @@ impl RibbonDisplayState {
         customization: &mut RibbonCustomization,
         (state, toolbar): (&crate::GuiCommandState, &mut QuickAccessToolbar),
     ) {
-        let Some(label) = self.context_command else {
+        let Some(label) = self.internal.context_command else {
             return;
         };
         if label != move_body::LABEL && label != shell::LABEL {
@@ -77,7 +77,7 @@ impl RibbonDisplayState {
     }
     fn relocate_expanded_to_main(&mut self, customization: &mut RibbonCustomization, label: &str) {
         match move_to_main(customization, label) {
-            Ok(()) => self.context_relocated = self.context_expansion,
+            Ok(()) => self.internal.context_relocated = self.internal.context_expansion,
             Err(error) => customization.report_command_error(error),
         }
     }
@@ -87,22 +87,22 @@ impl RibbonDisplayState {
         tab: RibbonTab,
         panel: RibbonPanel,
     ) -> bool {
-        self.context_expansion == Some((tab, panel))
-            && self.context_bounds.is_some()
-            && self.submenu_bounds.is_none()
-            && self.context_had_submenu
+        self.internal.context_expansion == Some((tab, panel))
+            && self.internal.context_bounds.is_some()
+            && self.internal.submenu_bounds.is_none()
+            && self.internal.context_had_submenu
             && ui.is_key_pressed_no_repeat(imgui::Key::Escape)
     }
     pub(super) fn capture_context_bounds(&mut self, ui: &Ui) {
-        self.context_bounds = Some(crate::widget_abi::window_bounds(ui));
-        self.submenu_bounds = None;
+        self.internal.context_bounds = Some(crate::widget_abi::window_bounds(ui));
+        self.internal.submenu_bounds = None;
     }
     pub(super) fn capture_submenu_bounds(&mut self, ui: &Ui) {
-        self.submenu_bounds = Some(crate::widget_abi::window_bounds(ui));
-        self.context_had_submenu = true;
+        self.internal.submenu_bounds = Some(crate::widget_abi::window_bounds(ui));
+        self.internal.context_had_submenu = true;
     }
     pub(crate) fn context_contains(&self, point: [f32; 2]) -> bool {
-        [self.context_bounds, self.submenu_bounds]
+        [self.internal.context_bounds, self.internal.submenu_bounds]
             .into_iter()
             .flatten()
             .any(|bounds| {
@@ -110,11 +110,12 @@ impl RibbonDisplayState {
             })
     }
     pub(crate) fn context_menu_open(&self) -> bool {
-        self.context_bounds.is_some()
+        self.internal.context_bounds.is_some()
     }
     /// Forward a tab press that dismisses its context menu, if the menu does not cover the tab.
     pub(crate) fn context_tab_press(&self, ui: &Ui) -> bool {
-        if self.context_bounds.is_none() || !ui.is_mouse_clicked(imgui::MouseButton::Left) {
+        if self.internal.context_bounds.is_none() || !ui.is_mouse_clicked(imgui::MouseButton::Left)
+        {
             return false;
         }
         let point = ui.io().mouse_pos;
@@ -124,7 +125,7 @@ impl RibbonDisplayState {
             && (0..2).all(|axis| point[axis] >= min[axis] && point[axis] <= max[axis])
     }
     pub(crate) fn take_docking_selection(&mut self) -> bool {
-        std::mem::take(&mut self.docking_selected)
+        std::mem::take(&mut self.internal.docking_selected)
     }
 }
 

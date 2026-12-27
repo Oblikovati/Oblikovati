@@ -68,31 +68,46 @@ fn place_bar(
     [left, top]: [bool; 2],
 ) -> [[f32; 2]; 2] {
     let width = NAVIGATION_SIZE[0].min((area.right - area.left).max(1.));
-    let height = area.bottom - area.top - if both && !adjacent { side + MARGIN } else { 0. };
-    let height = NAVIGATION_SIZE[1].min(height.max(1.));
-    let centered =
-        (cube[0] + (side - width) / 2.).clamp(area.left, (area.right - width).max(area.left));
-    if adjacent {
-        let x = if left {
-            cube[0] + side + MARGIN
-        } else {
-            cube[0] - width - MARGIN
-        };
-        let y = if top { area.top } else { area.bottom - height };
-        return [[x, y], [width, height]];
-    }
+    let reserve = if both && !adjacent { side + MARGIN } else { 0. };
+    let height = NAVIGATION_SIZE[1].min((area.bottom - area.top - reserve).max(1.));
+    let origin = if adjacent {
+        adjacent_bar_origin(area, cube, side, [width, height], [left, top])
+    } else {
+        stacked_bar_origin(area, cube, side, [width, height], top)
+    };
+    [origin, [width, height]]
+}
+
+fn adjacent_bar_origin(
+    area: WorkspaceArea,
+    cube: [f32; 2],
+    side: f32,
+    [width, height]: [f32; 2],
+    [left, top]: [bool; 2],
+) -> [f32; 2] {
+    let x = if left {
+        cube[0] + side + MARGIN
+    } else {
+        cube[0] - width - MARGIN
+    };
+    let y = if top { area.top } else { area.bottom - height };
+    [x, y]
+}
+
+fn stacked_bar_origin(
+    area: WorkspaceArea,
+    cube: [f32; 2],
+    side: f32,
+    [width, height]: [f32; 2],
+    top: bool,
+) -> [f32; 2] {
+    let x = (cube[0] + (side - width) / 2.).clamp(area.left, (area.right - width).max(area.left));
     let y = if top {
         cube[1] + side + MARGIN
     } else {
         cube[1] - height - MARGIN
     };
-    [
-        [
-            centered,
-            y.clamp(area.top, (area.bottom - height).max(area.top)),
-        ],
-        [width, height],
-    ]
+    [x, y.clamp(area.top, (area.bottom - height).max(area.top))]
 }
 
 impl OrientationControl {

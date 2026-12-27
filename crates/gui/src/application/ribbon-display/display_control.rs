@@ -32,7 +32,7 @@ impl RibbonDisplayState {
         tips: &crate::ribbon_key_tips::RibbonKeyTips,
     ) {
         let clicked = draw_density_button(ui, icons);
-        let activate = self.control_press.button(ui, (), clicked);
+        let activate = self.internal.control_press.button(ui, (), clicked);
         if tips.tabs() && tips.matching("X2") {
             crate::ribbon_key_tips::badge(ui, "X2");
         }
@@ -51,7 +51,7 @@ impl RibbonDisplayState {
         open_menu: bool,
     ) {
         let (clicked, bottom) = draw_display_menu_trigger(ui);
-        let activate = self.menu_press.button(ui, (), clicked);
+        let activate = self.internal.menu_press.button(ui, (), clicked);
         if tips.tabs() && tips.matching("X3") {
             crate::ribbon_key_tips::badge(ui, "X3");
         }
@@ -70,7 +70,7 @@ impl RibbonDisplayState {
         if let Some(_menu) = ui.popup_menu("##ribbon-display-menu") {
             self.menu(ui);
         } else {
-            self.display_menu_cursor = None;
+            self.internal.display_menu_cursor = None;
         }
     }
 }

@@ -76,18 +76,17 @@ impl RibbonCustomization {
         actions: &mut Vec<GuiShellAction>,
     ) -> bool {
         let entries = self.draft.applied(tab).to_vec();
-        let (mut right_clicked, origin) = (false, ui.cursor_pos());
+        let (mut right, origin) = (false, ui.cursor_pos());
         let normal = ctx.1.appearance == crate::ribbon_command_layout::RibbonAppearance::Normal;
-        for (count, (index, entry)) in entries
+        let shown = entries
             .iter()
             .enumerate()
-            .filter(|(_, e)| expanded.is_none_or(|shown| e.expanded == shown))
-            .enumerate()
-        {
+            .filter(|(_, e)| expanded.is_none_or(|s| e.expanded == s));
+        for (count, (index, entry)) in shown.enumerate() {
             let slot = EntrySlot::new(tab, index, count, origin, normal);
-            right_clicked |= self.draw_panel_entry(ui, slot, entry, ctx, actions);
+            right |= self.draw_panel_entry(ui, slot, entry, ctx, actions);
         }
-        right_clicked
+        right
     }
 
     fn draw_panel_entry(

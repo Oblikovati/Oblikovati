@@ -11,7 +11,7 @@ const SELECTOR_POPUP: &str = "##ribbon-panel-selector-list";
 impl RibbonDisplayState {
     pub(crate) fn close_temporary_from_tab(&mut self) {
         self.temporary = None;
-        self.tab_release_consumed = true;
+        self.internal.tab_release_consumed = true;
     }
     /// Toggle panels without reopening the list; example: `display.panel_selector(ui, tab, commands, panels, 47.)`.
     pub(crate) fn panel_selector(
@@ -67,9 +67,9 @@ impl RibbonDisplayState {
     }
 
     fn clear_selector(&mut self, ui: &Ui) {
-        self.selector_press.finish_frame(ui);
-        self.selector_keyboard_started = false;
-        self.selector_focused_panel = None;
+        self.internal.selector_press.finish_frame(ui);
+        self.internal.selector_keyboard_started = false;
+        self.internal.selector_focused_panel = None;
         self.selector_open = false;
         self.selector_pointer_inside = false;
         self.selector_trigger = None;
@@ -111,19 +111,21 @@ impl RibbonDisplayState {
     }
 
     fn reset_selector_popup(&mut self) {
-        self.selector_keyboard_started = false;
-        self.selector_focused_panel = None;
+        self.internal.selector_keyboard_started = false;
+        self.internal.selector_focused_panel = None;
         self.selector_open = false;
         self.selector_pointer_inside = false;
     }
 
     fn selector_keyboard_state(&mut self, ui: &Ui) -> (bool, Option<RibbonPanel>) {
-        let first_down =
-            !self.selector_keyboard_started && ui.is_key_pressed_no_repeat(imgui::Key::DownArrow);
+        let first_down = !self.internal.selector_keyboard_started
+            && ui.is_key_pressed_no_repeat(imgui::Key::DownArrow);
         let nav_end = ui.is_key_pressed_no_repeat(imgui::Key::Home)
             || ui.is_key_pressed_no_repeat(imgui::Key::End);
-        let preserve = nav_end.then_some(self.selector_focused_panel).flatten();
-        self.selector_keyboard_started |= first_down
+        let preserve = nav_end
+            .then_some(self.internal.selector_focused_panel)
+            .flatten();
+        self.internal.selector_keyboard_started |= first_down
             || ui.is_key_pressed_no_repeat(imgui::Key::UpArrow)
             || ui.is_key_pressed_no_repeat(imgui::Key::Tab);
         (first_down, preserve)
@@ -142,10 +144,10 @@ impl RibbonDisplayState {
         let mut shown = !self.hidden_panels.contains(&(tab, panel));
         let clicked = ui.check_row(panel.label(), &mut shown);
         if preserve.is_none() && ui.is_item_focused() {
-            self.selector_focused_panel = Some(panel);
+            self.internal.selector_focused_panel = Some(panel);
         }
         if clicked || selector_enter_pressed(ui) {
-            self.selector_keyboard_started = true;
+            self.internal.selector_keyboard_started = true;
             self.toggle_panel(tab, panel);
         }
     }
@@ -156,12 +158,12 @@ impl RibbonDisplayState {
         let clicked = crate::widget_abi::button(ui, "##ribbon-panel-selector", [22., 24.]);
         drop(name);
         draw_selector_glyph(ui);
+        let press = &mut self.internal.selector_press;
         let activate = if self.selector_open {
-            // The outside press closes this popup. Do not replay it as a new open.
-            self.selector_press.finish_frame(ui);
+            press.finish_frame(ui);
             false
         } else {
-            self.selector_press.button(ui, self.placement, clicked)
+            press.button(ui, self.placement, clicked)
         };
         if activate {
             ui.open_popup(SELECTOR_POPUP);

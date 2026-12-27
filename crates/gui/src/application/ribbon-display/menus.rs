@@ -70,32 +70,27 @@ impl RibbonDisplayState {
         customization: &mut Customization,
         toolbar: ToolbarRef<'_>,
     ) {
-        self.retain_appearance_on_escape = false;
-        let opened = std::mem::take(&mut self.context_requested);
+        self.internal.retain_appearance_on_escape = false;
+        let opened = std::mem::take(&mut self.internal.context_requested);
         if opened {
             ui.open_popup(CONTEXT_MENU);
         }
         let Some(_menu) = ui.popup_menu(CONTEXT_MENU) else {
             return self.reset_context_menu_state();
         };
-        self.draw_context_menu_body(
-            ui,
-            opened,
-            (tab, panels, customizable),
-            customization,
-            toolbar,
-        );
+        let target = (tab, panels, customizable);
+        self.draw_context_menu_body(ui, opened, target, customization, toolbar);
     }
 
     fn reset_context_menu_state(&mut self) {
-        self.context_title = None;
-        self.context_expansion = None;
-        self.context_command = None;
-        self.context_had_submenu = false;
-        self.context_bounds = None;
-        self.submenu_bounds = None;
-        self.docking_open = false;
-        self.docking_hover_blocked = false;
+        self.internal.context_title = None;
+        self.internal.context_expansion = None;
+        self.internal.context_command = None;
+        self.internal.context_had_submenu = false;
+        self.internal.context_bounds = None;
+        self.internal.submenu_bounds = None;
+        self.internal.docking_open = false;
+        self.internal.docking_hover_blocked = false;
     }
 
     fn draw_context_menu_body(
@@ -106,13 +101,13 @@ impl RibbonDisplayState {
         customization: &mut Customization,
         toolbar: ToolbarRef<'_>,
     ) {
-        let submenu_open = self.submenu_bounds.is_some();
+        let submenu_open = self.internal.submenu_bounds.is_some();
         self.capture_context_bounds(ui);
         if opened {
             ui.set_keyboard_focus_here();
         }
         self.appearance_menu(ui, submenu_open, customization);
-        if self.context_command.is_some() {
+        if self.internal.context_command.is_some() {
             self.expanded_command_menu(ui, customization, toolbar);
         }
         self.show_panels_menu(ui, tab, panels, submenu_open);
@@ -132,14 +127,14 @@ impl RibbonDisplayState {
             .enabled(customizable)
             .build()
         {
-            self.customize_requested = true;
+            self.internal.customize_requested = true;
         }
         self.draw_context_menu_docking(ui);
     }
 
     fn draw_context_menu_docking(&mut self, ui: &Ui) {
         self.docking_menu(ui);
-        if std::mem::take(&mut self.close_context_menu) {
+        if std::mem::take(&mut self.internal.close_context_menu) {
             ui.close_current_popup();
         }
         let floating = self.placement == RibbonPlacement::Floating;
@@ -172,10 +167,10 @@ impl RibbonDisplayState {
         for (index, choice) in DISPLAY_MODES.into_iter().enumerate() {
             self.display_mode_row(ui, index, choice, selected);
         }
-        if self.display_menu_cursor == Some(3) {
+        if self.internal.display_menu_cursor == Some(3) {
             ui.set_keyboard_focus_here();
         }
-        let cycling = self.minimized.is_none();
+        let cycling = self.internal.minimized.0.is_none();
         let row = ui
             .menu_row_config("Cycle through All")
             .selected(cycling)
@@ -193,11 +188,11 @@ impl RibbonDisplayState {
         choice: RibbonDisplay,
         selected: Option<usize>,
     ) {
-        if self.display_menu_cursor == Some(index) {
+        if self.internal.display_menu_cursor == Some(index) {
             ui.set_keyboard_focus_here();
         }
         let label = choice.menu_label().unwrap_or_default();
-        let checked = self.minimized == Some(choice);
+        let checked = self.internal.minimized.0 == Some(choice);
         if ui.menu_row_config(label).selected(checked).build() || selected == Some(index) {
             self.choose(choice);
             ui.close_current_popup();

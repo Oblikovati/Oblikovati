@@ -68,15 +68,26 @@ pub(super) fn draw_pinned_command(
     if is_extrude(label, desc) {
         return draw_extrude_button(ui, icons, label, state);
     }
-    if let Some(desc) = desc {
-        let on = !state.transaction_open && desc.is_enabled_for(&catalog.catalog_state());
-        if draw_pinned_button(ui, icons, display_caption(label, desc), &desc.id, on) {
-            actions.push(pinned_action(desc));
-        }
-    } else {
-        muted_button(ui, label);
+    match desc {
+        Some(desc) => draw_resolved_pinned(ui, icons, label, catalog, state, desc, actions),
+        None => muted_button(ui, label),
     }
     false
+}
+
+fn draw_resolved_pinned(
+    ui: &Ui,
+    icons: &crate::icons::GuiRibbonIcons,
+    label: &str,
+    catalog: &CommandCatalog,
+    state: &GuiCommandState,
+    desc: &oblikovati_command_core::CommandDescriptor,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let on = !state.transaction_open && desc.is_enabled_for(&catalog.catalog_state());
+    if draw_pinned_button(ui, icons, display_caption(label, desc), &desc.id, on) {
+        actions.push(pinned_action(desc));
+    }
 }
 
 fn draw_pinned_button(
