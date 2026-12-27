@@ -179,7 +179,7 @@ impl AccessibleControls for Ui {
             bounds: [x, y, x + width, y + self.text_line_height()],
             clip,
         };
-        record_value_checked(self, value, enabled, Some(menu.is_some()));
+        record_value_checked(self, value, enabled, menu.is_some().then_some(true));
         if menu.is_some() {
             record_menu(self);
         }
