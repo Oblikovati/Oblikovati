@@ -42,7 +42,7 @@ fn template_restart_restart_with_project(world: &mut BddWorld) {
 
 #[then("the template gallery is grouped by document type")]
 fn template_restart_grouped_gallery(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Part", "Assembly", "Drawing"]);
 }
 
 #[then("Metric is selected in the template folder tree")]
@@ -68,7 +68,8 @@ fn template_restart_buttons_available(world: &mut BddWorld) {
 #[then("the existing part and sketch remain visible behind the chooser")]
 #[then("the same part and sketch remain active")]
 fn template_restart_existing_part_and_sketch(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::active_document(world, "part");
+    verify::model_tree_counts(world, 1, 0);
 }
 
 #[then("the chooser closes without creating a document")]

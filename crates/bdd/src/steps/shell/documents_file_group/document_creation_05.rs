@@ -7,8 +7,8 @@ use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the template gallery scrolls down")]
-fn named_navigation_gallery_scrolled_down(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+fn named_navigation_gallery_scrolled_down(_world: &mut BddWorld) {
+    expect::not_implemented("the template gallery scrolls down");
 }
 
 #[given(
@@ -57,8 +57,8 @@ fn named_navigation_remains_last(world: &mut BddWorld) {
 }
 
 #[then("the gallery scroll position advances within the Part group")]
-fn named_navigation_moves_toward_the_right(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+fn named_navigation_moves_toward_the_right(_world: &mut BddWorld) {
+    expect::not_implemented("the gallery scroll position advances within the Part group");
 }
 
 #[then("Standard (DIN) is selected and identified in the details pane")]
@@ -78,8 +78,8 @@ fn named_navigation_remains_first(world: &mut BddWorld) {
 }
 
 #[then("the gallery returns to its leftmost horizontal position")]
-fn named_navigation_at_leftmost_position(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+fn named_navigation_at_leftmost_position(_world: &mut BddWorld) {
+    expect::not_implemented("the gallery returns to its leftmost horizontal position");
 }
 
 #[given("the active document is `fixtures/cad/document-opening/OpenPart.opd` in the MCAD Software")]

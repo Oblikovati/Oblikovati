@@ -8,7 +8,7 @@ use cucumber::{given, then, when};
 
 #[then("the metric template gallery remains visible")]
 fn gallery_folder_keyboard_metric_gallery_visible(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["(mm)"]);
 }
 
 #[then("the details pane still identifies Standard (mm)")]
@@ -127,7 +127,7 @@ fn gallery_views_details_continue(world: &mut BddWorld) {
 
 #[then("the gallery displays part, assembly and drawing group headings")]
 fn gallery_views_headings_back(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Part", "Assembly", "Drawing"]);
 }
 
 #[when("I choose List in the template display menu")]
@@ -138,7 +138,7 @@ fn gallery_views_choose_list_view(world: &mut BddWorld) {
 
 #[then("the gallery displays compact template entries under type headings")]
 fn gallery_views_compact_entries(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Part", "Standard"]);
 }
 
 #[when("I select the standard metric assembly template in the list")]
@@ -162,7 +162,7 @@ fn gallery_views_choose_medium_view(world: &mut BddWorld) {
 
 #[then("the gallery displays medium-sized template icons")]
 fn gallery_views_medium_tiles(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Standard"]);
 }
 
 #[when("I choose Back in the chooser navigation bar")]
@@ -189,12 +189,12 @@ fn gallery_views_metric_folder_selected(world: &mut BddWorld) {
 
 #[then("the gallery displays its inch templates")]
 fn gallery_views_inch_gallery(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["(in)"]);
 }
 
 #[then("the gallery displays its metric templates")]
 fn gallery_views_metric_gallery(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["(mm)"]);
 }
 
 #[given("the metric folder and standard metric assembly template are selected")]

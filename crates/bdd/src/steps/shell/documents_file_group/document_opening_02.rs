@@ -49,12 +49,13 @@ fn drawing_options_toggle_defer(world: &mut BddWorld) {
 
 #[then("Skip all unresolved files is unavailable")]
 fn drawing_options_skip_off(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::widget_enabled(world, &["Skip all unresolved files"], false);
 }
 
 #[then("Skip all unresolved files is available and unchecked")]
 fn drawing_options_skip_clear(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::widget_enabled(world, &["Skip all unresolved files"], true);
+    expect::widget_checked(world, &["Skip all unresolved files"], false);
 }
 
 #[then("the selected drawing and its preview remain displayed")]
@@ -158,12 +159,12 @@ fn folder_reopening_reopen(world: &mut BddWorld) {
 
 #[then("it displays the original child folder")]
 fn folder_reopening_original_folder(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["NativeChild"]);
 }
 
 #[then("the file name field identifies the previously opened drawing")]
 fn folder_reopening_name_previous(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &[".odd"]);
 }
 
 #[then("the drawing preview is displayed")]
@@ -184,7 +185,7 @@ fn lists_project_pane(world: &mut BddWorld) {
 
 #[then("libraries and recent folders are displayed again")]
 fn lists_project_pane_2(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Libraries", "Recent"]);
 }
 
 #[when("I switch to the system folder navigation pane")]
@@ -213,5 +214,5 @@ fn lists_tiles_control(world: &mut BddWorld) {
 
 #[then("files are displayed as thumbnail tiles")]
 fn lists_shown_as_tiles(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Thumbnails"]);
 }

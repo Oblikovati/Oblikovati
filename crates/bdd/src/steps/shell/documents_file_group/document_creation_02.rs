@@ -8,7 +8,7 @@ use cucumber::{given, then, when};
 
 #[then("the details still identify the metric assembly template")]
 fn chooser_details_still_metric_assembly(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Assembly", "mm"]);
 }
 
 #[then("a new empty assembly document becomes active")]
@@ -116,12 +116,12 @@ fn chooser_details_component_again(world: &mut BddWorld) {
 
 #[then("its previous document name remains displayed")]
 fn chooser_details_component_name_remains(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &[".opd"]);
 }
 
 #[then("the original document remains active")]
 fn chooser_details_original_document_active(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::active_document(world, "part");
 }
 
 #[given("a different part file that needs updating is available")]
@@ -180,7 +180,8 @@ fn chooser_navigation_regressions_original_part_reactivated(world: &mut BddWorld
 
 #[then("the Part group remains collapsed")]
 fn chooser_navigation_regressions_part_group_stays_collapsed(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Part"]);
+    expect::text_absent(world, &["Sheet Metal (mm)"]);
 }
 
 #[then("Standard (mm) is shown as the selected template")]
@@ -212,5 +213,5 @@ fn gallery_folder_keyboard_english_highlighted(world: &mut BddWorld) {
 
 #[then("the metric gallery and Standard (mm) details remain visible")]
 fn gallery_folder_keyboard_metric_gallery_retained(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Standard (mm)"]);
 }

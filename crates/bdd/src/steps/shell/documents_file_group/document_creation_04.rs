@@ -28,12 +28,12 @@ fn gallery_views_empty_sections(world: &mut BddWorld) {
 
 #[then("the metric assembly template details remain displayed")]
 fn gallery_views_assembly_details_remain(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Assembly", "mm"]);
 }
 
 #[then("the metric template folder and its gallery are displayed again")]
 fn gallery_views_metric_folder_back(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Metric", "(mm)"]);
 }
 
 #[given("the metric folder is selected and templates are grouped by type")]
@@ -50,7 +50,7 @@ fn gallery_views_choose_extra_large(world: &mut BddWorld) {
 
 #[then("the template gallery displays extra-large tiles")]
 fn gallery_views_extra_large_tiles(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Standard"]);
 }
 
 #[when("I choose Small icons in the template display menu")]
@@ -61,12 +61,12 @@ fn gallery_views_choose_small(world: &mut BddWorld) {
 
 #[then("the template gallery displays small icons")]
 fn gallery_views_small_tiles(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Standard"]);
 }
 
 #[then("the template gallery displays medium-sized icons")]
 fn gallery_views_medium_sized(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Standard"]);
 }
 
 #[when("I double-click the standard metric part template")]
@@ -147,15 +147,38 @@ fn given_named_catalog_by_name_ascending(world: &mut BddWorld) {
     named_catalog_by_name_ascending(world);
 }
 
+fn assert_part_entry_order(world: &BddWorld, sheet_metal_first: bool) {
+    let nodes = world.query_widgets().expect("query AccessKit widgets");
+    let sheet_idx = nodes
+        .iter()
+        .position(|n| n.name.contains("Sheet Metal"))
+        .expect("expected Sheet Metal entry in visible part section");
+    let std_idx = nodes
+        .iter()
+        .position(|n| n.name.contains("Standard"))
+        .expect("expected Standard entry in visible part section");
+    if sheet_metal_first {
+        assert!(
+            sheet_idx < std_idx,
+            "expected Sheet Metal ({sheet_idx}) before Standard ({std_idx})"
+        );
+    } else {
+        assert!(
+            std_idx < sheet_idx,
+            "expected Standard ({std_idx}) before Sheet Metal ({sheet_idx})"
+        );
+    }
+}
+
 // A #[then] only observes: the document is created by the Given above.
 #[then("the visible part section lists the Sheet Metal entries before the Standard entries")]
 fn named_catalog_by_name_ascending(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    assert_part_entry_order(world, true);
 }
 
 #[then("the visible part section lists the Standard entries before the Sheet Metal entries")]
 fn named_catalog_by_name_descending(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    assert_part_entry_order(world, false);
 }
 
 #[when("the user clicks the Name column header")]

@@ -191,7 +191,7 @@ fn published_entry_assembly_tab_active(world: &mut BddWorld) {
 
 #[then("its document workspace is displayed")]
 fn published_entry_assembly_workspace(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::active_document(world, "assembly");
 }
 
 #[then("Home remains available")]

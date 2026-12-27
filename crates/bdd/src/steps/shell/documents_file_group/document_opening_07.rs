@@ -19,12 +19,12 @@ fn steps_choose_properties(world: &mut BddWorld) {
 
 #[then("a separate properties window opens for that part")]
 fn steps_properties_open(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::panel_open(world, &["Properties"], true);
 }
 
 #[then("its General tab shows file type, location, size and file dates")]
 fn steps_general_rows(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["General", "Location", "Size"]);
 }
 
 #[when("I choose the Summary tab")]
@@ -47,7 +47,10 @@ fn steps_project_tab(world: &mut BddWorld) {
 
 #[then("fields including Part Number, Description, Revision Number and Designer are displayed")]
 fn steps_project_rows(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(
+        world,
+        &["Part Number", "Description", "Revision Number", "Designer"],
+    );
 }
 
 #[when("I choose the Thumbnail tab")]

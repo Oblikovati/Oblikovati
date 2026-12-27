@@ -70,7 +70,7 @@ fn selections_two_selected(world: &mut BddWorld) {
 
 #[then("the file name field contains both drawing names in quotes")]
 fn selections_quoted(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["OpenDrawingA.odd", "OpenDrawingB.odd"]);
 }
 
 #[then("the separate preview area displays a placeholder")]
@@ -97,7 +97,7 @@ fn selections_only_one(world: &mut BddWorld) {
 
 #[then("the file name field identifies that drawing")]
 fn selections_name_that(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &[".odd"]);
 }
 
 #[then("its sheet preview and drawing loading options are displayed")]
@@ -142,7 +142,7 @@ fn steps_part_options(world: &mut BddWorld) {
 
 #[then("the details include the file type, modification date, size, author and part number")]
 fn steps_part_details(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Size", "Author", "Part Number"]);
 }
 
 #[when("I cancel the Open dialog")]
@@ -152,7 +152,7 @@ fn steps_cancel_open(world: &mut BddWorld) {
 
 #[then("the previously active part document remains displayed")]
 fn steps_part_still_shown(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::active_document(world, "part");
 }
 
 #[given("the Open dialog is displaying a folder containing a saved part and drawing with previews")]
@@ -174,7 +174,7 @@ fn steps_select_drawing(world: &mut BddWorld) {
 
 #[then("the file name field identifies the drawing")]
 fn steps_name_is_drawing(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &[".odd"]);
 }
 
 #[then("the preview displays the drawing sheet")]
@@ -195,7 +195,7 @@ fn steps_choose_options(world: &mut BddWorld) {
 
 #[then("the drawing options include Load in Defer Mode and Skip all unresolved files")]
 fn steps_drawing_options(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Load in Defer Mode", "Skip all unresolved files"]);
 }
 
 #[then("the dialog closes without opening the selected drawing")]

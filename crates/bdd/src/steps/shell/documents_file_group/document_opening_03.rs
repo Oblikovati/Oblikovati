@@ -29,7 +29,13 @@ fn lists_sorted_down(world: &mut BddWorld) {
 
 #[then("the file list is sorted by increasing size")]
 fn lists_sorted_up(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    let nodes = world.query_widgets().expect("query AccessKit widgets");
+    let small = nodes.iter().position(|n| n.name.contains("OpenSortSmall"));
+    let large = nodes.iter().position(|n| n.name.contains("OpenSortLarge"));
+    assert!(
+        matches!((small, large), (Some(s), Some(l)) if s < l),
+        "expected OpenSortSmall before OpenSortLarge in ascending size sort, got small={small:?} large={large:?}"
+    );
 }
 
 #[given("OpenSortLarge.opd is selected with its file name and preview displayed")]
@@ -80,7 +86,7 @@ fn lists_choose_up(world: &mut BddWorld) {
 #[then("the parent folder contents are displayed")]
 #[then("the parent folder contents are displayed again")]
 fn lists_parent_shown(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["NativeChild"]);
 }
 
 #[then("the child folder is highlighted in the list")]
@@ -91,7 +97,7 @@ fn lists_child_highlighted(world: &mut BddWorld) {
 
 #[then("the file name field retains the part name")]
 fn lists_name_retained(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &[".opd"]);
 }
 
 #[then("the preview area shows a placeholder for the selected folder")]
@@ -107,7 +113,7 @@ fn lists_choose_forward(world: &mut BddWorld) {
 
 #[then("the child folder contents are displayed again")]
 fn lists_child_shown(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Navigation-Part.opd"]);
 }
 
 #[then("the file name field and preview display the previously selected part")]
@@ -138,7 +144,7 @@ fn lists_in_child(world: &mut BddWorld) {
 
 #[then("the file name field still contains the part name")]
 fn lists_name_kept(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &[".opd"]);
 }
 
 #[then("the part preview is displayed")]
@@ -197,17 +203,17 @@ fn lists_open_type_list(world: &mut BddWorld) {
 
 #[then("the list offers a combined native-document filter")]
 fn lists_combined_filter(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Oblikovati Files"]);
 }
 
 #[then("it includes separate filters for assemblies, drawings, parts and presentations")]
 fn lists_separate_filters(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Part", "Assembly", "Drawing", "Presentation"]);
 }
 
 #[then("additional file-format filters are visible")]
 fn lists_other_filters(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["STEP"]);
 }
 
 #[when("I dismiss the list without choosing a different filter")]
@@ -218,7 +224,7 @@ fn lists_dismiss_types(world: &mut BddWorld) {
 
 #[then("the previous file-type filter remains displayed")]
 fn lists_filter_kept(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Oblikovati Files"]);
 }
 
 #[then("the selected part name and preview remain displayed")]
