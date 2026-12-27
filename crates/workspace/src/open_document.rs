@@ -45,11 +45,23 @@ macro_rules! delegate_mut {
 
 impl OpenDocument {
     /// Return the session-scoped identifier of this open document.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # let document: oblikovati_workspace::OpenDocument = todo!();
+    /// let _id = document.id();
+    /// ```
     pub fn id(&self) -> DocumentId {
         delegate_ref!(self, id)
     }
 
     /// Return the document kind (`Part`, `Assembly`, `Drawing`, or `Presentation`).
+    ///
+    /// # Example
+    /// ```no_run
+    /// # let document: oblikovati_workspace::OpenDocument = todo!();
+    /// let _kind = document.kind();
+    /// ```
     pub fn kind(&self) -> DocumentKind {
         match self {
             Self::Part(_) => DocumentKind::Part,
@@ -60,26 +72,56 @@ impl OpenDocument {
     }
 
     /// Return the persistent internal GUID of this document.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # let document: oblikovati_workspace::OpenDocument = todo!();
+    /// let _guid = document.guid();
+    /// ```
     pub fn guid(&self) -> DocumentGuid {
         delegate_ref!(self, guid)
     }
 
     /// Return the file identity metadata for this document.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # let document: oblikovati_workspace::OpenDocument = todo!();
+    /// let _identity = document.identity();
+    /// ```
     pub fn identity(&self) -> &FileIdentity {
         delegate_ref!(self, identity)
     }
 
     /// Return the filesystem path if this document has been saved or loaded from disk.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # let document: oblikovati_workspace::OpenDocument = todo!();
+    /// let _path = document.path();
+    /// ```
     pub fn path(&self) -> Option<&Path> {
         delegate_ref!(self, path)
     }
 
     /// Return the user-visible display name of this document.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # let document: oblikovati_workspace::OpenDocument = todo!();
+    /// let _name = document.display_name();
+    /// ```
     pub fn display_name(&self) -> &str {
         delegate_ref!(self, display_name)
     }
 
     /// Return the monotonically increasing edit generation counter.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # let document: oblikovati_workspace::OpenDocument = todo!();
+    /// let _gen = document.generation();
+    /// ```
     pub fn generation(&self) -> u64 {
         delegate_ref!(self, generation)
     }

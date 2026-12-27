@@ -35,7 +35,8 @@ struct InitializedXlib {
     input_locale: Result<(), String>,
 }
 impl NativeX11 {
-    /// Load Xlib with thread support initialized and return a shared handle.
+    /// Load Xlib with thread support initialized and return a shared handle; example:
+    /// `let x11 = NativeX11::open()?;`.
     pub fn open() -> Result<Rc<Self>, String> {
         // Runtime creation precedes all application X11 connections and add-in activation.
         // Keep the initialized library loaded: XInitThreads state belongs to that library.
@@ -83,7 +84,8 @@ pub(crate) struct NativeWindow {
     published_title: TitlePublication,
 }
 impl NativeWindow {
-    /// Create and map a new X11 viewport window on the default display connection.
+    /// Create and map a new X11 viewport window on the default display connection; example:
+    /// `NativeWindow::create(x11, "Viewport", [800, 600], true)?`.
     pub fn create(
         x11: Rc<NativeX11>,
         title: &str,

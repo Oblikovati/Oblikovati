@@ -126,14 +126,17 @@ fn install_primary_and_sketch_fonts(
     (base_chrome, content, symbols): (&FontConfig, &FontConfig, &FontConfig),
 ) {
     let fonts = context.fonts();
+    // Slot 0: Primary UI (Inter Regular 400)
     fonts.add_font(&[
         ttf_source(INTER_REGULAR, px, base_chrome.clone()),
         ui_symbol_fallback(px),
         sketch_symbols(symbols.clone()),
     ]);
+    // Slots 1..=4: Sketch content faces (Liberation Sans Regular/Bold/Italic/BoldItalic)
     for face in SKETCH_CONTENT_FACES {
         add_sketch_font(fonts, face, px, content, symbols);
     }
+    // Slot 5: Numeric / parameter value face (JetBrains Mono Medium 500)
     add_sketch_font(fonts, NUMERIC_FACE, px, base_chrome, symbols);
 }
 
@@ -158,17 +161,30 @@ fn install_chrome_variant_fonts(
     ranges: &FontGlyphRanges,
 ) {
     let cfg = |pt: f32| chrome_font_config(pt * scale, ranges.clone());
+    // Slot 6: Ribbon group caption (Inter Medium 500, 10px)
     add_ui_font(context, INTER_MEDIUM, 10. * scale, cfg(10.));
+    // Slot 7: Status & key-tip micro monospace (JetBrains Mono Medium 500, 11px min)
     add_single_font(context, NUMERIC_FACE, 11. * scale, cfg(11.));
+    // Slot 8: Inter Medium 500 (active tabs, buttons, filenames)
     add_ui_font(context, INTER_MEDIUM, px, base_chrome.clone());
+    install_heading_fonts(context, scale, px, base_chrome, ranges);
+}
+
+fn install_heading_fonts(
+    context: &mut Context,
+    scale: f32,
+    px: f32,
+    base_chrome: &FontConfig,
+    ranges: &FontGlyphRanges,
+) {
+    // Slot 9: Inter SemiBold 600 (section headings, breadcrumbs)
     add_ui_font(context, INTER_SEMIBOLD, px, base_chrome.clone());
-    add_ui_font(context, INTER_SEMIBOLD, 14. * scale, cfg(14.));
-    add_single_font(
-        context,
-        INTER_SEMIBOLD,
-        20. * scale,
-        plain_font_config(20. * scale),
-    );
+    // Slot 10: Inter SemiBold 600 14px (dialog titles)
+    let title_cfg = chrome_font_config(14. * scale, ranges.clone());
+    add_ui_font(context, INTER_SEMIBOLD, 14. * scale, title_cfg);
+    // Slot 11: Inter SemiBold 600 20px (Home display heading)
+    let display = plain_font_config(20. * scale);
+    add_single_font(context, INTER_SEMIBOLD, 20. * scale, display);
 }
 
 fn add_single_font(context: &mut Context, face: &'static [u8], px: f32, cfg: FontConfig) {
