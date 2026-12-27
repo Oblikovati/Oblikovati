@@ -30,6 +30,17 @@ pub(crate) fn compress_expanded_knots(
     periodic: bool,
     label: &str,
 ) -> Result<(Vec<f64>, Vec<i32>), String> {
+    validate_knot_order(knots, degree, label)?;
+    let (unique, mults) = dedup_knots(knots);
+    if unique.len() < 2 {
+        return Err(format!("{label}: expected at least 2 distinct knots"));
+    }
+    let meta = (degree as usize, pole_count, periodic);
+    validate_knot_counts(knots.len(), &mults, meta, label)?;
+    Ok((unique, mults))
+}
+
+fn validate_knot_order(knots: &[f64], degree: i32, label: &str) -> Result<(), String> {
     if degree < 1 {
         return Err(format!("{label}: degree {degree} must be >= 1"));
     }
@@ -44,8 +55,12 @@ pub(crate) fn compress_expanded_knots(
             ));
         }
     }
+    Ok(())
+}
+
+fn dedup_knots(knots: &[f64]) -> (Vec<f64>, Vec<i32>) {
     let mut unique: Vec<f64> = Vec::new();
-    let mut mults: Vec<i32> = Vec::new();
+    let mut mults = Vec::new();
     for &k in knots {
         if let Some(&last) = unique.last()
             && (k - last).abs() <= KNOT_MERGE_TOL
@@ -58,40 +73,48 @@ pub(crate) fn compress_expanded_knots(
             mults.push(1i32);
         }
     }
-    if unique.len() < 2 {
-        return Err(format!("{label}: expected at least 2 distinct knots"));
-    }
-    let degree_usize = degree as usize;
+    (unique, mults)
+}
+
+fn validate_knot_counts(
+    knot_len: usize,
+    mults: &[i32],
+    (degree, pole_count, periodic): (usize, usize, bool),
+    label: &str,
+) -> Result<(), String> {
     if periodic {
-        let interior_sum: usize = mults[..mults.len() - 1].iter().map(|&m| m as usize).sum();
-        if interior_sum != pole_count {
-            return Err(format!(
-                "{label}: periodic knot multiplicity sum {interior_sum} must equal pole count {pole_count}"
-            ));
-        }
-        if mults[0] != *mults.last().unwrap_or(&0) {
-            return Err(format!(
-                "{label}: periodic end knot multiplicities ({}, {}) must match",
-                mults[0],
-                mults[mults.len() - 1]
-            ));
-        }
-    } else {
-        if pole_count < degree_usize + 1 {
-            return Err(format!(
-                "{label}: pole count {pole_count} must be >= degree + 1 ({})",
-                degree_usize + 1
-            ));
-        }
-        let expected = pole_count + degree_usize + 1;
-        if knots.len() != expected {
-            return Err(format!(
-                "{label}: expected {expected} expanded knots (poles + degree + 1), got {}",
-                knots.len()
-            ));
-        }
+        return validate_periodic_knots(mults, pole_count, label);
     }
-    Ok((unique, mults))
+    if pole_count < degree + 1 {
+        let min = degree + 1;
+        return Err(format!(
+            "{label}: pole count {pole_count} must be >= degree + 1 ({min})"
+        ));
+    }
+    let expected = pole_count + degree + 1;
+    if knot_len != expected {
+        return Err(format!(
+            "{label}: expected {expected} expanded knots (poles + degree + 1), got {knot_len}"
+        ));
+    }
+    Ok(())
+}
+
+fn validate_periodic_knots(mults: &[i32], pole_count: usize, label: &str) -> Result<(), String> {
+    let interior_sum: usize = mults[..mults.len() - 1].iter().map(|&m| m as usize).sum();
+    if interior_sum != pole_count {
+        return Err(format!(
+            "{label}: periodic knot multiplicity sum {interior_sum} must equal pole count {pole_count}"
+        ));
+    }
+    if mults[0] != *mults.last().unwrap_or(&0) {
+        return Err(format!(
+            "{label}: periodic end knot multiplicities ({}, {}) must match",
+            mults[0],
+            mults[mults.len() - 1]
+        ));
+    }
+    Ok(())
 }
 
 /// Validate a 3D NURBS curve recipe without constructing kernel geometry.
@@ -138,17 +161,44 @@ pub(crate) fn validate_bspline_surface(
     def: &BsplineSurfaceModel,
     label: &str,
 ) -> Result<(), String> {
+    let expected = validate_surface_poles(def, label)?;
+    validate_weights(def.weights.as_deref(), expected, label)?;
+    let _ = compress_surface_knots(def, label)?;
+    Ok(())
+}
+
+type SurfaceKnots = ((Vec<f64>, Vec<i32>), (Vec<f64>, Vec<i32>));
+
+fn compress_surface_knots(def: &BsplineSurfaceModel, label: &str) -> Result<SurfaceKnots, String> {
+    let u = compress_expanded_knots(
+        &def.knots_u,
+        def.degree_u,
+        def.poles_u as usize,
+        def.periodic_u,
+        &format!("{label}.knotsU"),
+    )?;
+    let v = compress_expanded_knots(
+        &def.knots_v,
+        def.degree_v,
+        def.poles_v as usize,
+        def.periodic_v,
+        &format!("{label}.knotsV"),
+    )?;
+    Ok((u, v))
+}
+
+fn validate_surface_poles(def: &BsplineSurfaceModel, label: &str) -> Result<usize, String> {
     if def.poles_u < 2 || def.poles_v < 2 {
         return Err(format!(
             "{label}: polesU ({}) and polesV ({}) must be >= 2",
             def.poles_u, def.poles_v
         ));
     }
-    let expected_poles = (def.poles_u as usize).saturating_mul(def.poles_v as usize);
-    if def.poles.len() != expected_poles {
+    let expected = (def.poles_u as usize).saturating_mul(def.poles_v as usize);
+    if def.poles.len() != expected {
+        let got = def.poles.len();
         return Err(format!(
-            "{label}: expected {expected_poles} poles (polesU * polesV), got {}",
-            def.poles.len()
+            "{label}: expected {expected} poles (polesU * polesV), got {got}"
         ));
     }
     if def
@@ -158,22 +208,7 @@ pub(crate) fn validate_bspline_surface(
     {
         return Err(format!("{label}: all poles must have finite coordinates"));
     }
-    validate_weights(def.weights.as_deref(), expected_poles, label)?;
-    let _ = compress_expanded_knots(
-        &def.knots_u,
-        def.degree_u,
-        def.poles_u as usize,
-        def.periodic_u,
-        &format!("{label}.knotsU"),
-    )?;
-    let _ = compress_expanded_knots(
-        &def.knots_v,
-        def.degree_v,
-        def.poles_v as usize,
-        def.periodic_v,
-        &format!("{label}.knotsV"),
-    )?;
-    Ok(())
+    Ok(expected)
 }
 
 fn validate_weights(
@@ -201,66 +236,68 @@ pub(crate) fn build_bspline_surface(
     def: &BsplineSurfaceModel,
 ) -> Result<Handle<dyn GeomSurface>, String> {
     validate_bspline_surface(def, "bspline surface")?;
-    let (uk, um) = compress_expanded_knots(
-        &def.knots_u,
-        def.degree_u,
-        def.poles_u as usize,
-        def.periodic_u,
-        "bspline surface knotsU",
-    )?;
-    let (vk, vm) = compress_expanded_knots(
-        &def.knots_v,
-        def.degree_v,
-        def.poles_v as usize,
-        def.periodic_v,
-        "bspline surface knotsV",
-    )?;
+    let ((uk, um), (vk, vm)) = compress_surface_knots(def, "bspline surface")?;
+    let poles = build_pole_grid(def)?;
+    let surface = build_native_bspline_surface(def, &poles, (&uk, &um), (&vk, &vm))?;
+    Ok(Handle::new(surface).cast())
+}
+
+fn build_pole_grid(def: &BsplineSurfaceModel) -> Result<Array2<'static, Point3>, String> {
     let mut poles: Array2<'static, Point3> =
-        Array2::with_bounds(1, def.poles_u, 1, def.poles_v).map_err(|cause| cause.to_string())?;
+        Array2::with_bounds(1, def.poles_u, 1, def.poles_v).map_err(|c| c.to_string())?;
     let pv = def.poles_v as usize;
     for iu in 0..def.poles_u as usize {
         for iv in 0..pv {
             let p = def.poles[iu * pv + iv];
             poles
                 .set_value((iu + 1) as i32, (iv + 1) as i32, Point3::new(p.x, p.y, p.z))
-                .map_err(|cause| cause.to_string())?;
+                .map_err(|c| c.to_string())?;
         }
     }
-    let uk_arr = Array1::from_shared(&uk, 1);
-    let um_arr = Array1::from_shared(&um, 1);
-    let vk_arr = Array1::from_shared(&vk, 1);
-    let vm_arr = Array1::from_shared(&vm, 1);
-    let surface = match &def.weights {
-        None => GeomBSplineSurface::new(
-            &poles,
-            (&uk_arr, &um_arr),
-            (&vk_arr, &vm_arr),
-            (def.degree_u, def.degree_v),
-            (def.periodic_u, def.periodic_v),
-        ),
+    Ok(poles)
+}
+
+fn build_weight_grid(def: &BsplineSurfaceModel, w: &[f64]) -> Result<Array2<'static, f64>, String> {
+    let mut weights: Array2<'static, f64> =
+        Array2::with_bounds(1, def.poles_u, 1, def.poles_v).map_err(|c| c.to_string())?;
+    let pv = def.poles_v as usize;
+    for iu in 0..def.poles_u as usize {
+        for iv in 0..pv {
+            weights
+                .set_value((iu + 1) as i32, (iv + 1) as i32, w[iu * pv + iv])
+                .map_err(|c| c.to_string())?;
+        }
+    }
+    Ok(weights)
+}
+
+fn build_native_bspline_surface(
+    def: &BsplineSurfaceModel,
+    poles: &Array2<'static, Point3>,
+    (uk, um): (&[f64], &[i32]),
+    (vk, vm): (&[f64], &[i32]),
+) -> Result<GeomBSplineSurface, String> {
+    let (uk_a, um_a) = (Array1::from_shared(uk, 1), Array1::from_shared(um, 1));
+    let (vk_a, vm_a) = (Array1::from_shared(vk, 1), Array1::from_shared(vm, 1));
+    let (deg, per) = (
+        (def.degree_u, def.degree_v),
+        (def.periodic_u, def.periodic_v),
+    );
+    let result = match &def.weights {
+        None => GeomBSplineSurface::new(poles, (&uk_a, &um_a), (&vk_a, &vm_a), deg, per),
         Some(w) => {
-            let mut weights: Array2<'static, f64> =
-                Array2::with_bounds(1, def.poles_u, 1, def.poles_v)
-                    .map_err(|cause| cause.to_string())?;
-            for iu in 0..def.poles_u as usize {
-                for iv in 0..pv {
-                    weights
-                        .set_value((iu + 1) as i32, (iv + 1) as i32, w[iu * pv + iv])
-                        .map_err(|cause| cause.to_string())?;
-                }
-            }
+            let weights = build_weight_grid(def, w)?;
             GeomBSplineSurface::with_weights(
-                &poles,
+                poles,
                 &weights,
-                (&uk_arr, &um_arr),
-                (&vk_arr, &vm_arr),
-                (def.degree_u, def.degree_v),
-                (def.periodic_u, def.periodic_v),
+                (&uk_a, &um_a),
+                (&vk_a, &vm_a),
+                deg,
+                per,
             )
         }
-    }
-    .map_err(|cause| format!("bspline surface construction: {cause}"))?;
-    Ok(Handle::new(surface).cast())
+    };
+    result.map_err(|cause| format!("bspline surface construction: {cause}"))
 }
 
 /// Construct a Martensite `GeomBSplineCurve` handle from an explicit 3D NURBS recipe.
@@ -280,22 +317,33 @@ pub(crate) fn build_bspline_curve(
         .iter()
         .map(|p| Point3::new(p.x, p.y, p.z))
         .collect();
-    let poles = Array1::from_shared(&pts, 1);
-    let knots_arr = Array1::from_shared(&knots, 1);
-    let mults_arr = Array1::from_shared(&mults, 1);
-    let curve = match &def.weights {
-        None => GeomBSplineCurve::new(&poles, &knots_arr, &mults_arr, def.degree, def.periodic),
+    let curve = make_bspline_curve_3d(&pts, &knots, &mults, def)?;
+    Ok(Handle::new(curve).cast())
+}
+
+fn make_bspline_curve_3d(
+    pts: &[Point3],
+    knots: &[f64],
+    mults: &[i32],
+    def: &BsplineCurveModel,
+) -> Result<GeomBSplineCurve, String> {
+    let (p, k, m) = (
+        Array1::from_shared(pts, 1),
+        Array1::from_shared(knots, 1),
+        Array1::from_shared(mults, 1),
+    );
+    match &def.weights {
+        None => GeomBSplineCurve::new(&p, &k, &m, def.degree, def.periodic),
         Some(w) => GeomBSplineCurve::with_weights(
-            &poles,
+            &p,
             &Array1::from_shared(w, 1),
-            &knots_arr,
-            &mults_arr,
+            &k,
+            &m,
             def.degree,
             def.periodic,
         ),
     }
-    .map_err(|cause| format!("bspline curve construction: {cause}"))?;
-    Ok(Handle::new(curve).cast())
+    .map_err(|cause| format!("bspline curve construction: {cause}"))
 }
 
 /// Construct a Martensite `Geom2dBSplineCurve` handle from an explicit 2D UV pcurve recipe.
@@ -311,22 +359,33 @@ pub(crate) fn build_bspline_curve2d(
         "bspline pcurve knots",
     )?;
     let pts: Vec<Point2> = def.poles.iter().map(|p| Point2::new(p.x, p.y)).collect();
-    let poles = Array1::from_shared(&pts, 1);
-    let knots_arr = Array1::from_shared(&knots, 1);
-    let mults_arr = Array1::from_shared(&mults, 1);
-    let curve = match &def.weights {
-        None => Geom2dBSplineCurve::new(&poles, &knots_arr, &mults_arr, def.degree, def.periodic),
+    let curve = make_bspline_curve_2d(&pts, &knots, &mults, def)?;
+    Ok(Handle::new(curve).cast())
+}
+
+fn make_bspline_curve_2d(
+    pts: &[Point2],
+    knots: &[f64],
+    mults: &[i32],
+    def: &BsplineCurve2dModel,
+) -> Result<Geom2dBSplineCurve, String> {
+    let (p, k, m) = (
+        Array1::from_shared(pts, 1),
+        Array1::from_shared(knots, 1),
+        Array1::from_shared(mults, 1),
+    );
+    match &def.weights {
+        None => Geom2dBSplineCurve::new(&p, &k, &m, def.degree, def.periodic),
         Some(w) => Geom2dBSplineCurve::with_weights(
-            &poles,
+            &p,
             &Array1::from_shared(w, 1),
-            &knots_arr,
-            &mults_arr,
+            &k,
+            &m,
             def.degree,
             def.periodic,
         ),
     }
-    .map_err(|cause| format!("bspline pcurve construction: {cause}"))?;
-    Ok(Handle::new(curve).cast())
+    .map_err(|cause| format!("bspline pcurve construction: {cause}"))
 }
 
 /// Wrap a 3D NURBS curve into a topological `Edge` and certify it.

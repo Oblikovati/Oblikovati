@@ -120,8 +120,7 @@ impl RecordedTrim<'_> {
     }
 
     fn pole_edge(&self, pcurve: &BsplineCurve2dModel, face: &Face) -> Result<Edge, String> {
-        let builder = BRepBuilder::default();
-        let vertex = self.pole_vertex(pcurve)?;
+        let (builder, vertex) = (BRepBuilder::default(), self.pole_vertex(pcurve)?);
         let (first, last) = knot_range(pcurve)?;
         let pcurve = build_bspline_curve2d(pcurve)?;
         let mut edge = Edge::default();
@@ -129,11 +128,12 @@ impl RecordedTrim<'_> {
         builder
             .update_edge_pcurve_on_face(&edge, &pcurve, face, CONFUSION_TOL)
             .map_err(text)?;
-        for orientation in [Orientation::Forward, Orientation::Reversed] {
-            builder
-                .add(&mut edge, &vertex.oriented(orientation))
-                .map_err(text)?;
-        }
+        builder
+            .add(&mut edge, &vertex.oriented(Orientation::Forward))
+            .map_err(text)?;
+        builder
+            .add(&mut edge, &vertex.oriented(Orientation::Reversed))
+            .map_err(text)?;
         builder
             .range_on_face(&edge, face, first, last)
             .map_err(text)?;

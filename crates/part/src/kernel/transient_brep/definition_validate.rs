@@ -15,11 +15,17 @@ fn issue(path: impl Into<String>, problem: impl Into<String>) -> BrepDefinitionI
 
 pub(crate) fn validate_definition(def: &BrepBodyModel) -> Vec<BrepDefinitionIssue> {
     let mut issues = Vec::new();
-    let vertices = &def.vertices;
-    let edges = &def.edges;
-    let faces = &def.faces;
-    let lumps = &def.lumps;
+    validate_vertices(&def.vertices, &mut issues);
+    validate_edges(&def.edges, def.vertices.len(), &mut issues);
+    validate_faces(&def.faces, def.edges.len(), &mut issues);
+    validate_lumps(def, &mut issues);
+    issues
+}
 
+fn validate_vertices(
+    vertices: &[crate::feature::non_parametric_base::BrepVertexModel],
+    issues: &mut Vec<BrepDefinitionIssue>,
+) {
     for (i, v) in vertices.iter().enumerate() {
         if !valid_xyz(Some(&v.position)) {
             issues.push(issue(
@@ -28,151 +34,164 @@ pub(crate) fn validate_definition(def: &BrepBodyModel) -> Vec<BrepDefinitionIssu
             ));
         }
     }
+}
+
+fn validate_edges(
+    edges: &[crate::feature::non_parametric_base::BrepEdgeModel],
+    vcount: usize,
+    issues: &mut Vec<BrepDefinitionIssue>,
+) {
     for (i, e) in edges.iter().enumerate() {
-        if !vertices.is_empty() || e.curve.kind != "bspline" {
-            if e.start_vertex < 0 || (e.start_vertex as usize) >= vertices.len() {
-                issues.push(issue(
-                    format!("edges[{i}].startVertex"),
-                    format!(
-                        "vertex index {} out of range 0..{}",
-                        e.start_vertex,
-                        vertices.len()
-                    ),
-                ));
-            }
-            if e.end_vertex < 0 || (e.end_vertex as usize) >= vertices.len() {
-                issues.push(issue(
-                    format!("edges[{i}].endVertex"),
-                    format!(
-                        "vertex index {} out of range 0..{}",
-                        e.end_vertex,
-                        vertices.len()
-                    ),
-                ));
-            }
+        if vcount > 0 || e.curve.kind != "bspline" {
+            let (s, t) = (
+                format!("edges[{i}].startVertex"),
+                format!("edges[{i}].endVertex"),
+            );
+            check_index(e.start_vertex, vcount, &s, "vertex", issues);
+            check_index(e.end_vertex, vcount, &t, "vertex", issues);
         }
-        validate_curve(i, &e.curve, &mut issues);
+        validate_curve(i, &e.curve, issues);
     }
+}
+
+fn check_index(
+    idx: i32,
+    len: usize,
+    path: &str,
+    label: &str,
+    issues: &mut Vec<BrepDefinitionIssue>,
+) {
+    if idx < 0 || (idx as usize) >= len {
+        issues.push(issue(
+            path,
+            format!("{label} index {idx} out of range 0..{len}"),
+        ));
+    }
+}
+
+fn validate_faces(
+    faces: &[crate::feature::non_parametric_base::BrepFaceModel],
+    ecount: usize,
+    issues: &mut Vec<BrepDefinitionIssue>,
+) {
     for (i, f) in faces.iter().enumerate() {
-        validate_surface(i, &f.surface, &mut issues);
+        validate_surface(i, &f.surface, issues);
         if f.loops.is_empty() && f.surface.kind != "bspline" {
+            let msg =
+                "face must have at least one loop (empty loops allowed only for bspline surfaces)";
+            issues.push(issue(format!("faces[{i}].loops"), msg));
+        }
+        validate_face_loops(i, f, ecount, issues);
+        validate_face_cos(i, f, issues);
+    }
+}
+
+fn validate_face_loops(
+    i: usize,
+    f: &crate::feature::non_parametric_base::BrepFaceModel,
+    ecount: usize,
+    issues: &mut Vec<BrepDefinitionIssue>,
+) {
+    for (li, lp) in f.loops.iter().enumerate() {
+        if lp.uses.is_empty() {
             issues.push(issue(
-                format!("faces[{i}].loops"),
-                "face must have at least one loop (empty loops allowed only for bspline surfaces)",
+                format!("faces[{i}].loops[{li}]"),
+                "loop must have at least one edge use",
             ));
         }
-        for (li, lp) in f.loops.iter().enumerate() {
-            if lp.uses.is_empty() {
-                issues.push(issue(
-                    format!("faces[{i}].loops[{li}]"),
-                    "loop must have at least one edge use",
-                ));
-            }
-            for (ui, u) in lp.uses.iter().enumerate() {
-                let path = format!("faces[{i}].loops[{li}].uses[{ui}]");
-                if let Some(pcurve) = &u.pcurve {
-                    if let Err(problem) = validate_bspline_curve2d(pcurve, &path) {
-                        issues.push(issue(format!("{path}.pcurve"), problem));
-                    }
-                } else if u.edge < 0 || (u.edge as usize) >= edges.len() {
-                    issues.push(issue(
-                        path,
-                        format!("edge index {} out of range 0..{}", u.edge, edges.len()),
-                    ));
-                }
-            }
-        }
-        if !f.curves_on_surface.is_empty() && f.surface.kind != "bspline" {
-            issues.push(issue(
-                format!("faces[{i}].curvesOnSurface"),
-                "curvesOnSurface is only valid on bspline faces",
-            ));
-        } else {
-            for (ci, cos) in f.curves_on_surface.iter().enumerate() {
-                let path = format!("faces[{i}].curvesOnSurface[{ci}]");
-                if let Err(problem) = validate_bspline_curve2d(cos, &path) {
-                    issues.push(issue(path, problem));
-                }
-            }
+        for (ui, u) in lp.uses.iter().enumerate() {
+            validate_edge_use(
+                u,
+                &format!("faces[{i}].loops[{li}].uses[{ui}]"),
+                ecount,
+                issues,
+            );
         }
     }
-    if lumps.is_empty() && faces.is_empty() && edges.is_empty() {
+}
+
+fn validate_edge_use(
+    u: &crate::feature::non_parametric_base::BrepEdgeUseModel,
+    path: &str,
+    ecount: usize,
+    issues: &mut Vec<BrepDefinitionIssue>,
+) {
+    if let Some(pcurve) = &u.pcurve {
+        if let Err(problem) = validate_bspline_curve2d(pcurve, path) {
+            issues.push(issue(format!("{path}.pcurve"), problem));
+        }
+    } else {
+        check_index(u.edge, ecount, path, "edge", issues);
+    }
+}
+
+fn validate_face_cos(
+    i: usize,
+    f: &crate::feature::non_parametric_base::BrepFaceModel,
+    issues: &mut Vec<BrepDefinitionIssue>,
+) {
+    if !f.curves_on_surface.is_empty() && f.surface.kind != "bspline" {
+        issues.push(issue(
+            format!("faces[{i}].curvesOnSurface"),
+            "curvesOnSurface is only valid on bspline faces",
+        ));
+        return;
+    }
+    for (ci, cos) in f.curves_on_surface.iter().enumerate() {
+        let path = format!("faces[{i}].curvesOnSurface[{ci}]");
+        if let Err(problem) = validate_bspline_curve2d(cos, &path) {
+            issues.push(issue(path, problem));
+        }
+    }
+}
+
+fn validate_lumps(def: &BrepBodyModel, issues: &mut Vec<BrepDefinitionIssue>) {
+    if def.lumps.is_empty() && def.faces.is_empty() && def.edges.is_empty() {
         issues.push(issue(
             "lumps",
             "definition contains no lumps, faces, or edges",
         ));
     }
-    for (li, lump) in lumps.iter().enumerate() {
-        for (si, sh) in lump.shells.iter().enumerate() {
-            for (fi, &face_idx) in sh.faces.iter().enumerate() {
-                if face_idx < 0 || (face_idx as usize) >= faces.len() {
-                    issues.push(issue(
-                        format!("lumps[{li}].shells[{si}].faces[{fi}]"),
-                        format!("face index {face_idx} out of range 0..{}", faces.len()),
-                    ));
-                }
-            }
-        }
-        for (wi, wire) in lump.wires.iter().enumerate() {
-            for (ei, &edge_idx) in wire.edges.iter().enumerate() {
-                if edge_idx < 0 || (edge_idx as usize) >= edges.len() {
-                    issues.push(issue(
-                        format!("lumps[{li}].wires[{wi}].edges[{ei}]"),
-                        format!("edge index {edge_idx} out of range 0..{}", edges.len()),
-                    ));
-                }
-            }
+    for (li, lump) in def.lumps.iter().enumerate() {
+        validate_lump_shells(li, &lump.shells, def.faces.len(), issues);
+        validate_lump_wires(li, &lump.wires, def.edges.len(), issues);
+    }
+}
+
+fn validate_lump_shells(
+    li: usize,
+    shells: &[crate::feature::non_parametric_base::BrepShellModel],
+    fcount: usize,
+    issues: &mut Vec<BrepDefinitionIssue>,
+) {
+    for (si, sh) in shells.iter().enumerate() {
+        for (fi, &face_idx) in sh.faces.iter().enumerate() {
+            let p = format!("lumps[{li}].shells[{si}].faces[{fi}]");
+            check_index(face_idx, fcount, &p, "face", issues);
         }
     }
-    issues
+}
+
+fn validate_lump_wires(
+    li: usize,
+    wires: &[crate::feature::non_parametric_base::BrepWireModel],
+    ecount: usize,
+    issues: &mut Vec<BrepDefinitionIssue>,
+) {
+    for (wi, wire) in wires.iter().enumerate() {
+        for (ei, &edge_idx) in wire.edges.iter().enumerate() {
+            let p = format!("lumps[{li}].wires[{wi}].edges[{ei}]");
+            check_index(edge_idx, ecount, &p, "edge", issues);
+        }
+    }
 }
 
 fn validate_curve(idx: usize, c: &BrepCurveModel, issues: &mut Vec<BrepDefinitionIssue>) {
     match c.kind.as_str() {
-        "lineSegment" => {
-            let pts = c.points.as_deref().unwrap_or(&[]);
-            if pts.len() != 6 || pts.iter().any(|v| !v.is_finite()) {
-                issues.push(issue(
-                    format!("edges[{idx}].curve"),
-                    "lineSegment requires 6 finite floats (two xyz endpoints)",
-                ));
-            }
-        }
-        "polyline" => {
-            let pts = c.points.as_deref().unwrap_or(&[]);
-            if pts.len() < 6 || !pts.len().is_multiple_of(3) || pts.iter().any(|v| !v.is_finite()) {
-                issues.push(issue(
-                    format!("edges[{idx}].curve"),
-                    "polyline requires >= 2 xyz triplets",
-                ));
-            }
-        }
-        "arc" => {
-            if !valid_xyz(c.center.as_deref())
-                || !valid_xyz(c.normal.as_deref())
-                || !valid_xyz(c.ref_dir.as_deref())
-                || !c.radius.is_finite()
-                || c.radius <= 0.0
-                || !c.sweep_angle.is_finite()
-                || c.sweep_angle.abs() <= crate::tolerances::SINGULARITY_TOL
-            {
-                issues.push(issue(
-                    format!("edges[{idx}].curve"),
-                    "arc requires finite center, normal, refDir, positive radius, and nonzero sweepAngle",
-                ));
-            }
-        }
-        "bspline" => {
-            let path = format!("edges[{idx}].curve.bspline");
-            match &c.bspline {
-                Some(bspline) => {
-                    if let Err(problem) = validate_bspline_curve(bspline, &path) {
-                        issues.push(issue(path, problem));
-                    }
-                }
-                None => issues.push(issue(path, "bspline curve kind requires a bspline payload")),
-            }
-        }
+        "lineSegment" => validate_line_segment(idx, c, issues),
+        "polyline" => validate_polyline(idx, c, issues),
+        "arc" => validate_arc(idx, c, issues),
+        "bspline" => validate_curve_bspline(idx, c, issues),
         other => issues.push(issue(
             format!("edges[{idx}].curve.kind"),
             format!("unknown curve kind {other:?} (want lineSegment, arc, polyline or bspline)"),
@@ -180,78 +199,134 @@ fn validate_curve(idx: usize, c: &BrepCurveModel, issues: &mut Vec<BrepDefinitio
     }
 }
 
+fn validate_line_segment(idx: usize, c: &BrepCurveModel, issues: &mut Vec<BrepDefinitionIssue>) {
+    let pts = c.points.as_deref().unwrap_or(&[]);
+    if pts.len() != 6 || pts.iter().any(|v| !v.is_finite()) {
+        issues.push(issue(
+            format!("edges[{idx}].curve"),
+            "lineSegment requires 6 finite floats (two xyz endpoints)",
+        ));
+    }
+}
+
+fn validate_polyline(idx: usize, c: &BrepCurveModel, issues: &mut Vec<BrepDefinitionIssue>) {
+    let pts = c.points.as_deref().unwrap_or(&[]);
+    if pts.len() < 6 || !pts.len().is_multiple_of(3) || pts.iter().any(|v| !v.is_finite()) {
+        issues.push(issue(
+            format!("edges[{idx}].curve"),
+            "polyline requires >= 2 xyz triplets",
+        ));
+    }
+}
+
+fn validate_arc(idx: usize, c: &BrepCurveModel, issues: &mut Vec<BrepDefinitionIssue>) {
+    let ok = valid_xyz(c.center.as_deref())
+        && valid_xyz(c.normal.as_deref())
+        && valid_xyz(c.ref_dir.as_deref())
+        && c.radius.is_finite()
+        && c.radius > 0.0
+        && c.sweep_angle.is_finite()
+        && c.sweep_angle.abs() > SINGULARITY_TOL;
+    if !ok {
+        let msg =
+            "arc requires finite center, normal, refDir, positive radius, and nonzero sweepAngle";
+        issues.push(issue(format!("edges[{idx}].curve"), msg));
+    }
+}
+
+fn validate_curve_bspline(idx: usize, c: &BrepCurveModel, issues: &mut Vec<BrepDefinitionIssue>) {
+    let path = format!("edges[{idx}].curve.bspline");
+    match &c.bspline {
+        Some(b) => {
+            if let Err(problem) = validate_bspline_curve(b, &path) {
+                issues.push(issue(path, problem));
+            }
+        }
+        None => issues.push(issue(path, "bspline curve kind requires a bspline payload")),
+    }
+}
+
 fn validate_surface(idx: usize, s: &BrepSurfaceModel, issues: &mut Vec<BrepDefinitionIssue>) {
+    let path = format!("faces[{idx}].surface");
     match s.kind.as_str() {
-        "plane" => {
-            if !valid_xyz(s.origin.as_deref()) || !valid_xyz(s.normal.as_deref()) {
-                issues.push(issue(
-                    format!("faces[{idx}].surface"),
-                    "plane requires finite origin and normal",
-                ));
-            }
+        "plane" if !valid_xyz(s.origin.as_deref()) || !valid_xyz(s.normal.as_deref()) => {
+            issues.push(issue(path, "plane requires finite origin and normal"));
         }
-        "cylinder" => {
-            if !valid_xyz(s.origin.as_deref())
-                || !valid_xyz(s.axis.as_deref())
-                || !s.radius.is_finite()
-                || s.radius <= 0.0
-            {
-                issues.push(issue(
-                    format!("faces[{idx}].surface"),
-                    "cylinder requires finite origin, axis, and positive radius",
-                ));
-            }
-        }
-        "cone" => {
-            if !valid_xyz(s.origin.as_deref())
-                || !valid_xyz(s.axis.as_deref())
-                || !(SINGULARITY_TOL..FRAC_PI_2).contains(&s.half_angle.abs())
-            {
-                issues.push(issue(
-                    format!("faces[{idx}].surface"),
-                    "cone requires finite origin, axis, and a halfAngle in (-π/2, π/2) that is not 0; a negative halfAngle becomes smaller along the axis",
-                ));
-            }
-        }
-        "sphere" => {
-            if !valid_xyz(s.origin.as_deref()) || !s.radius.is_finite() || s.radius <= 0.0 {
-                issues.push(issue(
-                    format!("faces[{idx}].surface"),
-                    "sphere requires finite origin and positive radius",
-                ));
-            }
-        }
-        "torus" => {
-            if !valid_xyz(s.origin.as_deref())
-                || !valid_xyz(s.axis.as_deref())
-                || !s.major_radius.is_finite()
-                || s.major_radius <= 0.0
-                || !s.minor_radius.is_finite()
-                || s.minor_radius <= 0.0
-            {
-                issues.push(issue(
-                    format!("faces[{idx}].surface"),
-                    "torus requires finite origin, axis, positive majorRadius and minorRadius",
-                ));
-            }
-        }
-        "bspline" => {
-            let path = format!("faces[{idx}].surface.bspline");
-            match &s.bspline {
-                Some(bspline) => {
-                    if let Err(problem) = validate_bspline_surface(bspline, &path) {
-                        issues.push(issue(path, problem));
-                    }
-                }
-                None => issues.push(issue(
-                    path,
-                    "bspline surface kind requires a bspline payload",
-                )),
-            }
-        }
+        "cylinder" => validate_cylinder(&path, s, issues),
+        "cone" => validate_cone(&path, s, issues),
+        "sphere" => validate_sphere(&path, s, issues),
+        "torus" => validate_torus(&path, s, issues),
+        "bspline" => validate_surface_bspline(idx, s, issues),
+        "plane" => {}
         other => issues.push(issue(
-            format!("faces[{idx}].surface.kind"),
+            format!("{path}.kind"),
             format!("unknown surface kind {other:?}"),
+        )),
+    }
+}
+
+fn validate_cylinder(path: &str, s: &BrepSurfaceModel, issues: &mut Vec<BrepDefinitionIssue>) {
+    if !valid_xyz(s.origin.as_deref())
+        || !valid_xyz(s.axis.as_deref())
+        || !s.radius.is_finite()
+        || s.radius <= 0.0
+    {
+        issues.push(issue(
+            path,
+            "cylinder requires finite origin, axis, and positive radius",
+        ));
+    }
+}
+
+fn validate_cone(path: &str, s: &BrepSurfaceModel, issues: &mut Vec<BrepDefinitionIssue>) {
+    let ok = valid_xyz(s.origin.as_deref())
+        && valid_xyz(s.axis.as_deref())
+        && (SINGULARITY_TOL..FRAC_PI_2).contains(&s.half_angle.abs());
+    if !ok {
+        let msg = "cone requires finite origin, axis, and a halfAngle in (-π/2, π/2) that is not 0; a negative halfAngle becomes smaller along the axis";
+        issues.push(issue(path, msg));
+    }
+}
+
+fn validate_sphere(path: &str, s: &BrepSurfaceModel, issues: &mut Vec<BrepDefinitionIssue>) {
+    if !valid_xyz(s.origin.as_deref()) || !s.radius.is_finite() || s.radius <= 0.0 {
+        issues.push(issue(
+            path,
+            "sphere requires finite origin and positive radius",
+        ));
+    }
+}
+
+fn validate_torus(path: &str, s: &BrepSurfaceModel, issues: &mut Vec<BrepDefinitionIssue>) {
+    let ok = valid_xyz(s.origin.as_deref())
+        && valid_xyz(s.axis.as_deref())
+        && s.major_radius.is_finite()
+        && s.major_radius > 0.0
+        && s.minor_radius.is_finite()
+        && s.minor_radius > 0.0;
+    if !ok {
+        issues.push(issue(
+            path,
+            "torus requires finite origin, axis, positive majorRadius and minorRadius",
+        ));
+    }
+}
+
+fn validate_surface_bspline(
+    idx: usize,
+    s: &BrepSurfaceModel,
+    issues: &mut Vec<BrepDefinitionIssue>,
+) {
+    let path = format!("faces[{idx}].surface.bspline");
+    match &s.bspline {
+        Some(b) => {
+            if let Err(problem) = validate_bspline_surface(b, &path) {
+                issues.push(issue(path, problem));
+            }
+        }
+        None => issues.push(issue(
+            path,
+            "bspline surface kind requires a bspline payload",
         )),
     }
 }
