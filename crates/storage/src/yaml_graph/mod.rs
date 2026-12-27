@@ -14,6 +14,15 @@ mod scalar;
 use crate::raw_package::PackageCodecError;
 use serde_yaml_ng::Mapping;
 
+/// The app saves a part with about 1000 bodies in more than 64 MiB. The web build has 1 GiB of
+/// memory for all copies of the file, thus its limit is lower.
+const MAX_INPUT_BYTES: usize = if cfg!(target_arch = "wasm32") {
+    64
+} else {
+    256
+} * 1024
+    * 1024;
+
 /// Resource limits enforced during parsing, alias expansion, and merge resolution.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct YamlLimits {
@@ -27,7 +36,7 @@ pub(crate) struct YamlLimits {
 impl Default for YamlLimits {
     fn default() -> Self {
         Self {
-            max_input_bytes: 64 * 1024 * 1024,
+            max_input_bytes: MAX_INPUT_BYTES,
             max_depth: 64,
             max_nodes: 5_000_000,
             max_alias_expansions: 4_096,
