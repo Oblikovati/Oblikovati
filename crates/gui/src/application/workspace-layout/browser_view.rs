@@ -188,15 +188,9 @@ impl BrowserView {
             return;
         };
         if !drawing {
-            // The choice is kept for the tree's selection sync, which scrolls only when it is on.
             ui.check_row("Autoscroll", &mut self.autoscroll);
         }
-        if ui.menu_row("Expand All") {
-            self.expansion = Some(true);
-        }
-        if ui.menu_row("Collapse All") {
-            self.expansion = Some(false);
-        }
+        self.draw_expansion_menu_rows(ui);
         if !drawing {
             if ui.menu_row("Find") {
                 self.find.request();
@@ -204,6 +198,14 @@ impl BrowserView {
             self.display_preferences(ui);
         }
         muted_menu_item(ui, "Help");
+    }
+    fn draw_expansion_menu_rows(&mut self, ui: &Ui) {
+        if ui.menu_row("Expand All") {
+            self.expansion = Some(true);
+        }
+        if ui.menu_row("Collapse All") {
+            self.expansion = Some(false);
+        }
     }
     /// Display preferences that control the browser tree; unsupported choices stay unavailable.
     fn display_preferences(&mut self, ui: &Ui) {
@@ -360,24 +362,15 @@ impl BrowserView {
         self.search_focused_this_frame = false;
         let Some(query) = &mut self.query else { return };
         let [left, top] = ui.cursor_screen_pos();
-        let (width, height) = (ui.content_region_avail()[0], ui.frame_height());
-        let bounds = [[left, top], [left + width, top + height]];
+        let (w, h) = (ui.content_region_avail()[0], ui.frame_height());
+        let bounds = [[left, top], [left + w, top + h]];
         let draw = ui.get_window_draw_list();
-        draw_search_rect(
-            &draw,
-            bounds,
-            ui.style_color(imgui::StyleColor::FrameBg),
-            true,
-        );
-        let (req, active) = draw_search_input(ui, query, &mut self.focus_search, width - 24.);
+        let bg = ui.style_color(imgui::StyleColor::FrameBg);
+        draw_search_rect(&draw, bounds, bg, true);
+        let (req, active) = draw_search_input(ui, query, &mut self.focus_search, w - 24.);
         self.search_focused_this_frame = req || active;
-        let clear = draw_search_clear_button(ui, query.is_empty(), height);
-        let outline = if active {
-            imgui::StyleColor::NavHighlight
-        } else {
-            imgui::StyleColor::Border
-        };
-        draw_search_rect(&draw, bounds, ui.style_color(outline), false);
+        let clear = draw_search_clear_button(ui, query.is_empty(), h);
+        draw_search_outline(ui, &draw, bounds, active);
         if clear {
             self.close_or_clear();
         }
@@ -417,18 +410,26 @@ fn draw_search_rect(
         rect.build()
     }
 }
-fn draw_search_input(
+fn draw_search_outline(
     ui: &Ui,
-    query: &mut String,
-    focus_search: &mut bool,
-    width: f32,
-) -> (bool, bool) {
+    draw: &imgui::DrawListMut<'_>,
+    bounds: [[f32; 2]; 2],
+    active: bool,
+) {
+    let color = if active {
+        imgui::StyleColor::NavHighlight
+    } else {
+        imgui::StyleColor::Border
+    };
+    draw_search_rect(draw, bounds, ui.style_color(color), false);
+}
+fn draw_search_input(ui: &Ui, query: &mut String, focus: &mut bool, width: f32) -> (bool, bool) {
     use imgui::{StyleColor, StyleVar};
     let _border = ui.push_style_var(StyleVar::FrameBorderSize(0.));
     ui.set_next_item_width(width.max(1.));
     let _field = ui.push_style_color(StyleColor::FrameBg, [0.; 4]);
     let _hint = ui.push_style_color(StyleColor::TextDisabled, ui.style_color(StyleColor::Text));
-    let requested = std::mem::take(focus_search);
+    let requested = std::mem::take(focus);
     if requested {
         ui.set_keyboard_focus_here();
     }

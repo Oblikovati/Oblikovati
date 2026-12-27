@@ -211,23 +211,15 @@ impl OpenDialog {
     ) {
         let Some(draft) = &mut self.draft else { return };
         maximize_button(ui, draft);
-        let opened = contents(
-            ui,
-            state,
-            &mut self.browser,
-            draft,
-            &mut self.properties,
-            actions,
-        );
-        let Some(end) = opened else {
-            if self.properties.is_open() {
-                // Dock targets are outside the Open modal. Keep its draft and restore it on return.
+        let (browser, props) = (&mut self.browser, &mut self.properties);
+        match contents(ui, state, browser, draft, props, actions) {
+            Some(end) => self.finish_dialog_outcome(ui, end, actions),
+            None if self.properties.is_open() => {
                 draft.geometry = Some((ui.window_pos(), ui.window_size()));
                 ui.close_current_popup();
             }
-            return;
-        };
-        self.finish_dialog_outcome(ui, end, actions);
+            None => {}
+        }
     }
     fn finish_dialog_outcome(
         &mut self,

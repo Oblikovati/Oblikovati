@@ -103,8 +103,8 @@ impl FolderBrowser {
             self.row_actions(ui, row, (hit.chosen, hit.hovered), outcome);
             continue_the_grid(ui, self.view);
         }
-        let menu_bounds = self.row_menu_bounds;
-        self.row_menu_bounds = self.row_menu(ui);
+        let menu_bounds = self.list.row_menu_bounds;
+        self.list.row_menu_bounds = self.row_menu(ui);
         self.selection_rectangle(ui, over_a_row, &boxes, menu_bounds);
     }
     fn row_actions(
@@ -118,7 +118,7 @@ impl FolderBrowser {
             return self.activate_row(row, outcome);
         }
         if hovered && ui.is_mouse_clicked(MouseButton::Right) && !row.is_folder {
-            self.menu_row = Some(row.name.clone());
+            self.list.menu_row = Some(row.name.clone());
             ui.open_popup(ROW_MENU);
         }
         if chosen {
@@ -148,7 +148,7 @@ impl FolderBrowser {
     }
     fn row_menu(&mut self, ui: &Ui) -> Option<([f32; 2], [f32; 2])> {
         let _menu = ui.popup_menu(ROW_MENU)?;
-        let name = self.menu_row.clone()?;
+        let name = self.list.menu_row.clone()?;
         let origin = ui.window_pos();
         let size = ui.window_size();
         if ui.menu_row("Open") {
@@ -173,16 +173,15 @@ impl FolderBrowser {
     ) {
         let ptr = ui.io().mouse_pos;
         if self.starts_drag(ui, (ptr, over_a_row), boxes, menu_bounds) {
-            self.rectangle_start = Some(ptr);
+            self.list.rectangle_start = Some(ptr);
         }
-        let Some(start) = self.rectangle_start else {
-            return;
-        };
-        let (low, high) = rect_bounds(start, ptr);
-        if ui.is_mouse_down(MouseButton::Left) {
-            paint_selection_rect(ui, low, high);
-        } else {
-            self.finish_selection_rectangle(low, high, boxes);
+        if let Some(start) = self.list.rectangle_start {
+            let (low, high) = rect_bounds(start, ptr);
+            if ui.is_mouse_down(MouseButton::Left) {
+                paint_selection_rect(ui, low, high);
+            } else {
+                self.finish_selection_rectangle(low, high, boxes);
+            }
         }
     }
     fn starts_drag(
@@ -206,7 +205,7 @@ impl FolderBrowser {
         high: [f32; 2],
         boxes: &[(String, [f32; 2], [f32; 2])],
     ) {
-        self.rectangle_start = None;
+        self.list.rectangle_start = None;
         self.folder_highlight = None;
         if (high[0] - low[0]).max(high[1] - low[1]) < DRAG_REACH {
             self.selected = None;

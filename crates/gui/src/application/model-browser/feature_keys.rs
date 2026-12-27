@@ -104,11 +104,9 @@ pub(crate) fn follow(
     actions: &mut Vec<GuiShellAction>,
 ) {
     let current = selected(browser).filter(|row| belongs_to_feature_tree(browser, view, *row));
-    view.feature_keyboard_focus = current.is_some() && has_keyboard(ui);
-    if !view.feature_keyboard_focus {
-        return;
-    }
-    let (Some(current), Some(key)) = (current, pressed_arrow(ui)) else {
+    let focused = current.is_some() && has_keyboard(ui);
+    view.feature_keyboard_focus = focused;
+    let (Some(current), Some(key)) = (current.filter(|_| focused), pressed_arrow(ui)) else {
         return;
     };
     if let Some(row) = next_feature_row(view, browser, current, key) {

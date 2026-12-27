@@ -253,14 +253,24 @@ impl HomeWorkspace {
             ui.open_popup(&id);
             self.menu_row = Some(row.path.clone());
         }
-        if let Some(_popup) = ui.popup_menu(&id) {
-            if self.checks.paths.is_empty() {
-                self.single_row_items(ui, row, actions);
-            } else {
-                self.multi_row_items(ui, actions);
+        let Some(_popup) = ui.popup_menu(&id) else {
+            if self.menu_row.as_deref() == Some(&row.path) {
+                self.menu_row = None;
             }
-        } else if self.menu_row.as_deref() == Some(&row.path) {
-            self.menu_row = None;
+            return;
+        };
+        self.draw_row_menu_items(ui, row, actions);
+    }
+    fn draw_row_menu_items(
+        &mut self,
+        ui: &Ui,
+        row: &GuiRecentDocument,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
+        if self.checks.paths.is_empty() {
+            self.single_row_items(ui, row, actions);
+        } else {
+            self.multi_row_items(ui, actions);
         }
     }
     fn multi_row_items(&mut self, ui: &Ui, actions: &mut Vec<GuiShellAction>) {
@@ -296,6 +306,14 @@ impl HomeWorkspace {
             self.open_options.request(row);
         }
         self.kind_specific_item(ui, row);
+        self.single_row_tail_items(ui, row, actions);
+    }
+    fn single_row_tail_items(
+        &mut self,
+        ui: &Ui,
+        row: &GuiRecentDocument,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
         if ui.menu_row("Remove from Recent") {
             actions.push(remove_action(&row.path));
         }
@@ -366,15 +384,13 @@ fn draw_metadata_column(
     ui.same_line_with_pos(x);
     let full = cell_text(row, column);
     let ts = matches!(column, SortField::Modified | SortField::Opened);
-    let is_size = column == SortField::Size;
-    let _num = is_size.then(|| crate::ui_scale::numeric_font(ui));
+    let _num = (column == SortField::Size).then(|| crate::ui_scale::numeric_font(ui));
     if ts && !date_only {
         return metadata_cell(ui, full, full);
     }
-    let shown = fit_recent_cell(if ts { recent_date(full) } else { full }, meta_w, |t| {
-        ui.calc_text_size(t)[0]
-    });
-    if is_size {
+    let text = if ts { recent_date(full) } else { full };
+    let shown = fit_recent_cell(text, meta_w, |t| ui.calc_text_size(t)[0]);
+    if column == SortField::Size {
         ui.same_line_with_pos(x + (meta_w - ui.calc_text_size(&shown)[0]).max(0.));
     }
     metadata_cell(ui, full, &shown);

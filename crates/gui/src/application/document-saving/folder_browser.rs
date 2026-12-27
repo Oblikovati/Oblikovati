@@ -24,14 +24,26 @@ use file_types::has_extension;
 #[cfg(test)]
 use file_types::{ALL_FILES, ASSEMBLY_FILES, DRAWING_FILES, PART_FILES, PRESENTATION_FILES};
 pub(crate) use file_types::{FileFilter, FileTypeList, native_file_type};
-pub(crate) struct FolderBrowser {
-    folders: Rc<dyn GuiFolders>,
-    pub folder: String,
-    pub(super) listing: Result<Vec<FolderEntry>, String>,
+#[derive(Default)]
+struct FolderHistory {
     /// Folders left behind, most recent last; Back returns to them.
     history: Vec<String>,
     /// Folders Back left, most recent last; Forward returns to them.
     forward: Vec<String>,
+    /// Folders this dialog has shown, most recent first, for the recent-folder pane.
+    recent: Vec<String>,
+}
+#[derive(Default)]
+pub(super) struct ListInteraction {
+    pub(super) menu_row: Option<String>,
+    pub(super) row_menu_bounds: Option<([f32; 2], [f32; 2])>,
+    pub(super) rectangle_start: Option<[f32; 2]>,
+}
+pub(crate) struct FolderBrowser {
+    folders: Rc<dyn GuiFolders>,
+    pub folder: String,
+    pub(super) listing: Result<Vec<FolderEntry>, String>,
+    nav: FolderHistory,
     pub(super) selected: Option<String>,
     /// What a selection rectangle chose, when it crossed more than one file.
     pub(super) several: Vec<String>,
@@ -44,11 +56,7 @@ pub(crate) struct FolderBrowser {
     pub(crate) show_file_properties: bool,
     pub(super) size_order_descending: Option<bool>,
     pub(super) request: super::file_list::FileRequest,
-    pub(super) menu_row: Option<String>,
-    pub(super) row_menu_bounds: Option<([f32; 2], [f32; 2])>,
-    pub(super) rectangle_start: Option<[f32; 2]>,
-    /// Folders this dialog has shown, most recent first, for the recent-folder pane.
-    recent: Vec<String>,
+    pub(super) list: ListInteraction,
     navigation: NavigationPane,
     pub(super) view: FileListView,
     /// Stored pictures by full path, as far as the dialog has read them.
@@ -90,14 +98,18 @@ impl FileListView {
         !matches!(self, Self::List | Self::Details)
     }
 }
+impl Default for FolderBrowser {
+    fn default() -> Self {
+        Self::new(Rc::new(crate::application::file_system::NativeFolders))
+    }
+}
 impl FolderBrowser {
     pub(crate) fn new(folders: Rc<dyn GuiFolders>) -> Self {
         Self {
             folder: folders.default_folder(),
             folders,
             listing: Ok(Vec::new()),
-            history: Vec::new(),
-            forward: Vec::new(),
+            nav: FolderHistory::default(),
             selected: None,
             several: Vec::new(),
             folder_highlight: None,
@@ -106,10 +118,7 @@ impl FolderBrowser {
             show_file_properties: true,
             size_order_descending: None,
             request: Default::default(),
-            menu_row: None,
-            row_menu_bounds: None,
-            rectangle_start: None,
-            recent: Vec::new(),
+            list: ListInteraction::default(),
             navigation: NavigationPane::default(),
             view: FileListView::default(),
             file_pictures: Default::default(),
@@ -123,14 +132,14 @@ impl FolderBrowser {
     }
     fn remember_folder(&mut self) {
         let folder = self.folder.clone();
-        self.recent.retain(|recent| *recent != folder);
-        self.recent.insert(0, folder);
-        self.recent.truncate(RECENT_FOLDERS);
+        self.nav.recent.retain(|recent| *recent != folder);
+        self.nav.recent.insert(0, folder);
+        self.nav.recent.truncate(RECENT_FOLDERS);
     }
     /// Start over in the initial folder: a cancelled dialog keeps no location.
     pub(crate) fn reset(&mut self) {
         self.folder = self.folders.default_folder();
-        self.history.clear();
+        self.nav.history.clear();
         self.folder_highlight = None;
         self.navigation = NavigationPane::default();
         self.refresh();
@@ -143,37 +152,46 @@ impl FolderBrowser {
         label: &str,
         filter: FileFilter<'_>,
     ) -> Option<String> {
-        let previous = (
-            self.selected.clone(),
-            self.folder_highlight.clone(),
-            self.several.clone(),
-        );
+        let prev = self.selection_snapshot();
         self.location(ui, label);
         ui.muted_text(breadcrumb(&self.folder));
         self.toolbar(ui);
         let visited = self.navigation_pane(ui);
         ui.same_line();
         let outcome = self.listing_rows(ui, filter);
-        let (chosen, opened) = (outcome.chosen, outcome.entered);
-        let one_selected = self.selected.is_some() || self.folder_highlight.is_some();
-        let selected = self.several.len().max(usize::from(one_selected));
-        ui.muted_text(status_text(selected, self.shown_count(filter)));
+        self.draw_status_line(ui, filter);
+        self.apply_controls_outcome(visited, outcome.entered, outcome.chosen.as_deref(), prev);
+        outcome.chosen
+    }
+    fn selection_snapshot(&self) -> (Option<String>, Option<String>, Vec<String>) {
+        (
+            self.selected.clone(),
+            self.folder_highlight.clone(),
+            self.several.clone(),
+        )
+    }
+    fn draw_status_line(&self, ui: &Ui, filter: FileFilter<'_>) {
+        let one = self.selected.is_some() || self.folder_highlight.is_some();
+        let count = self.several.len().max(usize::from(one));
+        ui.muted_text(status_text(count, self.shown_count(filter)));
+    }
+    fn apply_controls_outcome(
+        &mut self,
+        visited: Option<String>,
+        opened: Option<String>,
+        chosen: Option<&str>,
+        previous: (Option<String>, Option<String>, Vec<String>),
+    ) {
         if let Some(folder) = opened {
             self.navigate(&folder);
         }
         if let Some(folder) = visited {
             self.visit(folder);
         }
-        if let Some(name) = &chosen {
-            self.selected = Some(name.clone());
+        if let Some(name) = chosen {
+            self.selected = Some(name.to_owned());
         }
-        self.selection_redraw = previous
-            != (
-                self.selected.clone(),
-                self.folder_highlight.clone(),
-                self.several.clone(),
-            );
-        chosen
+        self.selection_redraw = previous != self.selection_snapshot();
     }
     fn toolbar(&mut self, ui: &Ui) {
         let buttons = [
@@ -216,6 +234,7 @@ impl FolderBrowser {
     fn navigation_rows(&self) -> Vec<(String, String)> {
         match self.navigation {
             NavigationPane::RecentFolders => self
+                .nav
                 .recent
                 .iter()
                 .map(|folder| (folder_name(folder), folder.clone()))
@@ -248,7 +267,7 @@ impl FolderBrowser {
     }
     fn visit(&mut self, folder: String) {
         if folder != self.folder {
-            self.history.push(self.folder.clone());
+            self.nav.history.push(self.folder.clone());
             self.folder = folder;
             self.refresh();
         }
@@ -264,6 +283,9 @@ impl FolderBrowser {
             .enter_returns_true(true)
             .build();
         crate::accessibility::record_input(ui, label, &self.folder, true);
+        self.location_nav_buttons(ui, entered);
+    }
+    fn location_nav_buttons(&mut self, ui: &Ui, entered: bool) {
         ui.same_line();
         let up = crate::widget_abi::button(ui, "Up", [0.; 2]);
         ui.same_line();
@@ -285,14 +307,14 @@ impl FolderBrowser {
         let parent = Path::new(&self.folder).parent().map(Path::to_path_buf);
         if let Some(parent) = parent {
             self.folder_highlight = Some(folder_name(&self.folder));
-            self.history.push(self.folder.clone());
+            self.nav.history.push(self.folder.clone());
             self.folder = parent.display().to_string();
             self.refresh();
         }
     }
     fn back(&mut self) {
-        if let Some(previous) = self.history.pop() {
-            self.forward.push(self.folder.clone());
+        if let Some(previous) = self.nav.history.pop() {
+            self.nav.forward.push(self.folder.clone());
             self.folder_highlight = None;
             self.folder = previous;
             self.refresh();
@@ -300,9 +322,9 @@ impl FolderBrowser {
     }
     /// Forward to a parent shows the folder Back came from, still highlighted.
     fn forward(&mut self) {
-        if let Some(next) = self.forward.pop() {
+        if let Some(next) = self.nav.forward.pop() {
             let left = folder_name(&self.folder);
-            self.history.push(self.folder.clone());
+            self.nav.history.push(self.folder.clone());
             let into_parent = Path::new(&self.folder).parent() == Some(Path::new(&next));
             self.folder_highlight = into_parent.then_some(left);
             self.folder = next;
@@ -310,8 +332,8 @@ impl FolderBrowser {
         }
     }
     pub(super) fn navigate(&mut self, name: &str) {
-        self.history.push(self.folder.clone());
-        self.forward.clear();
+        self.nav.history.push(self.folder.clone());
+        self.nav.forward.clear();
         self.folder_highlight = None;
         self.folder = Path::new(&self.folder).join(name).display().to_string();
         self.refresh();

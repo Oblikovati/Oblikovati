@@ -125,16 +125,20 @@ fn visible_recent_headings(
             *width = 0.;
         }
     }
-    let name_pad = (MINIMUM_NAME_WIDTH - minima[0].1).max(0.);
-    let mut needed = minima.iter().map(|(_, w)| w).sum::<f32>() + name_pad;
+    let pad = (MINIMUM_NAME_WIDTH - minima[0].1).max(0.);
+    let mut needed = minima.iter().map(|(_, w)| w).sum::<f32>() + pad;
+    drop_overflow_columns(&mut minima, &mut needed, available);
+    minima
+}
+
+fn drop_overflow_columns(minima: &mut RecentColumnWidths, needed: &mut f32, available: f32) {
     for field in DROPPABLE_COLUMNS {
-        if needed > available
+        if *needed > available
             && let Some((_, w)) = minima.iter_mut().find(|(c, _)| *c == field)
         {
-            needed -= std::mem::take(w);
+            *needed -= std::mem::take(w);
         }
     }
-    minima
 }
 
 fn extra_recent_column_width(field: SortField, minimum: f32) -> f32 {

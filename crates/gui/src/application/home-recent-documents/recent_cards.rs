@@ -73,6 +73,15 @@ impl HomeWorkspace {
             self.checks.set(&row.path, box_state);
         }
         ui.same_line();
+        self.card_header_actions(ui, row, actions);
+    }
+
+    fn card_header_actions(
+        &mut self,
+        ui: &Ui,
+        row: &GuiRecentDocument,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
         let hovered = self.hovered_card.as_deref() == Some(&row.path);
         if hovered || row.pinned {
             pin_control(ui, row, actions);

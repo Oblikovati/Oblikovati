@@ -18,15 +18,8 @@ impl WorkspaceLayout {
         actions: &mut Vec<GuiShellAction>,
     ) {
         self.prepare_browser_view(presentation);
-        let open = self.part_context_open;
-        browser_origin::follow_view_click(
-            ui,
-            state,
-            &mut self.view,
-            open,
-            selector_context_gesture,
-            actions,
-        );
+        let (open, view) = (self.part_context_open, &mut self.view);
+        browser_origin::follow_view_click(ui, state, view, open, selector_context_gesture, actions);
         self.draw_docked_browser_tabs(ui, state, actions);
         self.draw_find(ui, state, actions);
         self.draw_browser_dialogs(ui, state, actions);

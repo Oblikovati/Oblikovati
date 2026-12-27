@@ -25,6 +25,12 @@ use preview::{kept_picture, preview_options};
 const TITLE: &str = "Save As";
 const CONFIRM_REPLACE: &str = "Confirm Save As";
 
+impl Default for FileTypeList {
+    fn default() -> Self {
+        Self::saving(native_file_type(None))
+    }
+}
+#[derive(Default)]
 pub(super) struct SaveAsDraft {
     pub(super) document: u64,
     close_after: bool,
@@ -72,25 +78,7 @@ impl SaveAsDraft {
     fn empty(document: u64) -> Self {
         Self {
             document,
-            close_after: false,
-            name: String::new(),
-            types: FileTypeList::saving(native_file_type(None)),
-            file_type: 0,
-            save_preview: false,
-            pictures: false,
-            source: preview::PreviewSource::default(),
-            image: None,
-            image_name: String::new(),
-            image_file_type: 0,
-            window_preview: None,
-            isometric_preview: None,
-            isometric_error: None,
-            replacing: None,
-            images: FolderBrowser::new(Rc::new(NativeFolders)),
-            image_escape: DialogEscape::default(),
-            escape: DialogEscape::default(),
-            opening: false,
-            preview_redraw: false,
+            ..Default::default()
         }
     }
 }

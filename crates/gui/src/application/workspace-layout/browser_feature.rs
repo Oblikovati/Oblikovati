@@ -101,16 +101,14 @@ impl<'ui> FeatureCtx<'ui, '_> {
         let asks_menu = hovered && self.ui.is_mouse_clicked(MouseButton::Right);
         if asks_menu {
             self.ui.open_popup(FEATURE_MENU);
-            // Dimensions a row asked for go away the next time its menu is asked for.
             push_choice(
                 self.state,
                 GuiBrowserChoice::ShowFeatureDimensions(None),
                 actions,
             );
         }
-        let clicked = hovered
-            && self.ui.io().mouse_pos[0] > row_left + self.ui.frame_height()
-            && self.ui.is_mouse_clicked(MouseButton::Left);
+        let past_arrow = self.ui.io().mouse_pos[0] > row_left + self.ui.frame_height();
+        let clicked = hovered && past_arrow && self.ui.is_mouse_clicked(MouseButton::Left);
         self.apply_feature_press(feature, view, (clicked, asks_menu), actions);
     }
     fn apply_feature_press(
