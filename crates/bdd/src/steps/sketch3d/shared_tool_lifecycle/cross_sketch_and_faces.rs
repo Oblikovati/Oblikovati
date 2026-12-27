@@ -56,6 +56,12 @@ fn given_open_planar_line_spatial(world: &mut BddWorld) {
 
 #[given("the isolated measured line in planar Sketch1 is visible")]
 fn given_planar_line_visible(world: &mut BddWorld) {
+    if world.process.is_none() || world.shell.active_document_id.is_none() {
+        open_fixture(
+            world,
+            "fixtures/cad/cross-sketch/planar-line-spatial-candidate.opd",
+        );
+    }
     let sketches = world
         .client()
         .expect("wire client")

@@ -8,23 +8,36 @@ use crate::{
 use oblikovati_api::{
     json::{EmptyObject, JsonValue},
     wire::{
-        AddFeatureArgs, BodyRangeBoxArgs, CommandInfo, CommandLineResult, CreateDocumentArgs,
-        ExecuteCommandArgs, FeatureInfo, RenameFeatureArgs, SearchCommandsArgs,
-        SubmitCommandLineArgs,
+        ActivateDocumentArgs, AddFeatureArgs, BodyRangeBoxArgs, CommandInfo, CommandLineResult,
+        CreateDocumentArgs, ExecuteCommandArgs, FeatureInfo, RenameFeatureArgs,
+        SearchCommandsArgs, SubmitCommandLineArgs,
     },
 };
 use serde_json::{Value, json};
 
-/// Ensure a live `oblikovati` process and at least one Part document are open.
+/// Ensure a live `oblikovati` process and an active Part document are open.
 pub(crate) fn ensure_part_doc(world: &mut BddWorld) {
     ensure_live_process(world);
-    let docs = world
-        .client()
-        .expect("wire client")
+    let client = world.client().expect("wire client");
+    let open = client
         .documents()
         .list()
-        .expect("documents.list");
-    if !docs.documents.unwrap_or_default().is_empty() {
+        .expect("documents.list")
+        .documents
+        .unwrap_or_default();
+    if open
+        .iter()
+        .any(|doc| doc.active && doc.type_.eq_ignore_ascii_case("part"))
+    {
+        return;
+    }
+    if let Some(part) = open.iter().find(|doc| doc.type_.eq_ignore_ascii_case("part")) {
+        client
+            .documents()
+            .activate(&ActivateDocumentArgs { id: part.id })
+            .expect("documents.activate(part)");
+        world.shell.active_document_id = Some(part.id);
+        world.shell.active_document_name = Some(part.name.clone());
         return;
     }
     create_default_surfacing_part(world);

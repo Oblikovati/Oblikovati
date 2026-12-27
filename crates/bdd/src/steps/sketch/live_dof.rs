@@ -3,10 +3,7 @@
 //! fully constrained) over the public `oblikovati-api` wire client against pinned fixtures.
 
 use crate::mm_point;
-use crate::{
-    steps::shell::{capture_and_verify_vulkan_frame, open_pinned_in_live_window},
-    world::BddWorld,
-};
+use crate::{steps::shell::capture_and_verify_vulkan_frame, world::BddWorld};
 use cucumber::{given, then, when};
 use oblikovati_api::wire::{
     AddConstraintArgs, AddSketchEntityArgs, AllConstraintGlyphsVisibilityArgs,
@@ -15,8 +12,7 @@ use oblikovati_api::wire::{
 
 #[given(expr = "`{word}` is open with Sketch1 active and {int} dimensions needed")]
 fn given_sketch_open_with_dof(world: &mut BddWorld, relative: String, expected_dof: i64) {
-    open_pinned_in_live_window(world, &relative);
-    let sid = super::shared::resolve_or_create_sketch(world);
+    let sid = super::shared::open_sketch_fixture(world, &relative);
     let dof = query_sketch_dof(world, sid);
     world.sketch.active_sketch_index = Some(sid);
     world.sketch.last_dof = Some(dof);

@@ -14,9 +14,9 @@ use crate::{
 use oblikovati_api::{
     types::{FRONT_VIEW_ORIENTATION, RIGHT_VIEW_ORIENTATION, TOP_VIEW_ORIENTATION},
     wire::{
-        AddSketchEntityArgs, AllConstraintGlyphsVisibilityArgs, CloseDocumentArgs,
-        CreateDocumentArgs, CreateSketchArgs, ExecuteCommandArgs, SaveDocumentAsArgs,
-        SetOrientationArgs, SketchArgs,
+        ActivateDocumentArgs, AddSketchEntityArgs, AllConstraintGlyphsVisibilityArgs,
+        CloseDocumentArgs, CreateDocumentArgs, CreateSketchArgs, ExecuteCommandArgs,
+        SaveDocumentAsArgs, SetOrientationArgs, SketchArgs,
     },
 };
 
@@ -232,27 +232,67 @@ pub(super) fn ensure_active_sketch(world: &mut BddWorld) -> i64 {
     idx
 }
 
-/// A sketch needs a part. The application starts at Home, and a reused process has no document.
-fn ensure_part_document(world: &BddWorld) {
+/// A sketch needs an active Part document. The application starts at Home, a reused process has
+/// no document, and another document type (Assembly/Drawing) cannot host a 2D sketch.
+fn ensure_part_document(world: &mut BddWorld) {
     let client = world.client().expect("wire client");
-    let listed = client.documents().list().expect("documents.list");
-    if listed.documents.is_some_and(|open| !open.is_empty()) {
+    let open = client
+        .documents()
+        .list()
+        .expect("documents.list")
+        .documents
+        .unwrap_or_default();
+    if open
+        .iter()
+        .any(|doc| doc.active && doc.type_.eq_ignore_ascii_case("part"))
+    {
         return;
     }
+    if let Some(part) = open.iter().find(|doc| doc.type_.eq_ignore_ascii_case("part")) {
+        client
+            .documents()
+            .activate(&ActivateDocumentArgs { id: part.id })
+            .expect("documents.activate(part)");
+        world.shell.active_document_id = Some(part.id);
+        world.sketch.active_sketch_index = None;
+        return;
+    }
+    create_sketch_part(world);
+}
+
+fn create_sketch_part(world: &mut BddWorld) {
     let part = CreateDocumentArgs {
         type_: "part".into(),
         name: "SketchPart".into(),
         ..Default::default()
     };
-    let created = client.documents().create(&part);
-    created.unwrap_or_else(|e| panic!("documents.create({part:?}) failed: {e}"));
+    let created = world
+        .client()
+        .expect("wire client")
+        .documents()
+        .create(&part)
+        .unwrap_or_else(|e| panic!("documents.create({part:?}) failed: {e}"));
+    world.shell.active_document_id = Some(created.id);
+    world.sketch.active_sketch_index = None;
 }
 
-pub(super) fn resolve_or_create_sketch(world: &BddWorld) -> i64 {
+pub(super) fn resolve_or_create_sketch(world: &mut BddWorld) -> i64 {
+    if world.process.is_none() {
+        world.launch_app(&[]).expect("launch live oblikovati");
+    }
+    ensure_part_document(world);
     let client = world.client().expect("wire client");
     let listed = client.sketch().list().expect("sketch.list");
-    if let Some(first) = listed.sketches.as_deref().and_then(|s| s.first()) {
-        return world.sketch.active_sketch_index.unwrap_or(first.index);
+    let sketches = listed.sketches.as_deref().unwrap_or_default();
+    if let Some(idx) = world
+        .sketch
+        .active_sketch_index
+        .filter(|idx| sketches.iter().any(|s| s.index == *idx))
+    {
+        return idx;
+    }
+    if let Some(first) = sketches.first() {
+        return first.index;
     }
     client
         .sketch()
