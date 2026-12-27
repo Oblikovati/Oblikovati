@@ -30,7 +30,7 @@ impl FreeformThickenType {
 pub enum FreeformThickenDirection {
     #[default]
     Normal,
-    Axis(WorkAxisReference),
+    Axis(#[serde(with = "serde_yaml_ng::with::singleton_map")] WorkAxisReference),
 }
 
 /// Persisted Freeform Thicken operation applied to a body inside a Form feature (v96/v86).

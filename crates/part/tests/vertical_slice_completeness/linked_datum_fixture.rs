@@ -64,7 +64,7 @@ impl PartFixture {
     }
 
     /// The top edge at x = 4 cm, which goes along Y.
-    fn edge_link(&self) -> String {
+    pub(crate) fn edge_link(&self) -> String {
         let key = STANDARD.decode(&self.edge_key_b64).unwrap();
         let hex: String = key.iter().map(|byte| format!("{byte:02x}")).collect();
         format!("edge:{hex}")
@@ -76,7 +76,7 @@ impl PartFixture {
     }
 
     /// Round the top edge at x = 4 and give the face of the fillet.
-    fn create_round_face(&mut self) -> String {
+    pub(crate) fn create_round_face(&mut self) -> String {
         let args = json!({ "edgeRefs": [self.edge_key_b64], "radius": "10 mm" });
         self.add_feature(featureargs::KIND_FILLET, args);
         let part = self.eval.evaluate(&mut self.doc).unwrap();

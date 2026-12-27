@@ -20,6 +20,7 @@ pub struct WorkPlaneRecipe {
 }
 
 /// One serialized definition selected by variant; scalar closures are not saved.
+/// YAML has no variant immediately in a variant, thus such a field uses `singleton_map`.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub enum WorkPlaneDefinitionRecipe {
@@ -82,7 +83,10 @@ pub enum WorkPlaneDefinitionRecipe {
     Point([crate::feature::work_geometry::DatumLength; 3]),
     AxisThroughPoints(crate::feature::work_geometry::WorkAxisPoints),
     WorkAxis(Box<crate::feature::work_axis::WorkAxisConstruction>),
-    PointAtReference(crate::feature::work_geometry::WorkPointReference),
+    PointAtReference(
+        #[serde(with = "serde_yaml_ng::with::singleton_map")]
+        crate::feature::work_geometry::WorkPointReference,
+    ),
     WorkPoint(crate::feature::work_point::WorkPointRecipe),
     Fixed {
         frame: SketchPlaneRecipe,

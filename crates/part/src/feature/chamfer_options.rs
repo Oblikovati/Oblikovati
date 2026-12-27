@@ -116,6 +116,7 @@ impl ChamferOptions {
             && !self.reversed
             && !self.edge_chain_second
             && !self.setback_second
+            && !self.automatic_edge_chain
             && self.partial.is_none()
     }
 
