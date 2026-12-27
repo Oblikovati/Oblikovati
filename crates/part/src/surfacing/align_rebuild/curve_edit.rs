@@ -287,17 +287,6 @@ pub fn offset_curve_planar(
     NurbsCurve3D::interpolate_edit_points(out_deg, &offset_pts)
 }
 
-/// Fair (smooth) `curve` using discrete Laplacian / second-difference relaxation while
-/// locking endpoints. Measurably reduces curvature variation and control-polygon oscillation.
-/// Example: `let smooth = fair_curve(&noisy, 0.5, 10)?;`.
-pub fn fair_curve(
-    curve: &NurbsCurve3D,
-    smoothing_factor: f64,
-    iterations: usize,
-) -> Result<NurbsCurve3D, String> {
-    fair_curve_with_tangent_lock(curve, smoothing_factor, iterations, false)
-}
-
 /// Fair `curve` using discrete Laplacian relaxation with optional endpoint-tangent locking.
 /// When `lock_end_tangents` is `true`, both endpoints and their adjacent CVs remain fixed.
 /// Example: `let smooth = fair_curve_with_tangent_lock(&noisy, 0.5, 10, true)?;`.

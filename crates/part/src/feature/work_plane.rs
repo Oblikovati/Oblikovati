@@ -20,7 +20,7 @@ use super::{
     work_geometry::WorkPointReferenceExt,
 };
 use crate::{parameter::ParameterCollection, sketch::SketchPlane};
-pub use collection::{WorkPlaneProgramRecipe, WorkPlaneProgramRecipeError};
+pub use collection::{PartFeatureProgramRecipe, PartFeatureProgramRecipeError};
 #[cfg(test)]
 pub use recipe::WorkPlaneDefinitionRecipe;
 pub use recipe::WorkPlaneRecipe;

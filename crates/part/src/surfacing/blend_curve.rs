@@ -1,12 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Class-A G0-G3 blend curve builder and junction continuity measurement (Milestone M49, #4250).
 
-pub use super::blend_curve_attach::{
-    BlendBetweenCurvesOptions, BlendBetweenCurvesResult, build_blend_between_curves,
-    closest_curve_endpoints,
-};
+pub use super::blend_curve_attach::{BlendBetweenCurvesOptions, build_blend_between_curves};
 use super::curves::NurbsCurve3D;
-use super::tool_contract::{ClassAContinuityTolerances, ContinuityOrder};
+use super::tool_contract::ContinuityOrder;
 use crate::vec3;
 use serde::{Deserialize, Serialize};
 
@@ -111,14 +108,6 @@ pub struct BlendCurveSpec {
     pub scale_b: f64,
 }
 
-impl BlendCurveSpec {
-    /// Build the exact single-span NURBS blend curve satisfying `continuity_a` and `continuity_b`.
-    /// Example: `let blend = spec.build()?;`.
-    pub fn build(&self) -> Result<NurbsCurve3D, String> {
-        build_blend_curve(self)
-    }
-}
-
 /// Measured geometric continuity across a junction between two 3D NURBS curves.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -137,10 +126,14 @@ pub struct CurveJunctionContinuity {
     pub curvature_b: f64,
 }
 
+#[cfg(test)]
 impl CurveJunctionContinuity {
     /// Check whether this junction satisfies `order` within `tol`.
-    /// Example: `report.satisfies(ContinuityOrder::G2Curvature, ClassAContinuityTolerances::default())`.
-    pub fn satisfies(&self, order: ContinuityOrder, tol: ClassAContinuityTolerances) -> bool {
+    pub fn satisfies(
+        &self,
+        order: ContinuityOrder,
+        tol: super::tool_contract::ClassAContinuityTolerances,
+    ) -> bool {
         let rank = continuity_rank(order);
         if !tol.passes_g0(self.position_gap_mm) {
             return false;

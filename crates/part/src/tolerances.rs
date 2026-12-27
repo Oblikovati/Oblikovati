@@ -125,9 +125,6 @@ pub(crate) const SQUARED_LENGTH_TOL: f64 = DIRECTION_TOL * DIRECTION_TOL; // tol
 /// Squared solver convergence guard corresponding to `SOLVER_RELATIVE_TOL^2`.
 pub(crate) const SQUARED_SOLVER_TOL: f64 = SOLVER_RELATIVE_TOL * SOLVER_RELATIVE_TOL; // tol:squared-solver — 1e-20 squared step floor
 
-/// Squared strict geometric guard corresponding to `STRICT_GEOMETRIC_TOL^2`.
-pub(crate) const SQUARED_STRICT_TOL: f64 = STRICT_GEOMETRIC_TOL * STRICT_GEOMETRIC_TOL; // tol:squared-strict — 1e-22 squared distance floor
-
 /// Squared parametric guard corresponding to `SINGULARITY_TOL^2`.
 pub(crate) const SQUARED_PARAMETRIC_TOL: f64 = SINGULARITY_TOL * SINGULARITY_TOL; // tol:squared-parametric — 1e-24 squared denominator floor
 

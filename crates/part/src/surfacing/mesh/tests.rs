@@ -97,32 +97,7 @@ fn obj_parse_rejects_bad_indices_and_non_finite() {
 }
 
 #[test]
-fn xyz_point_cloud_parse_and_roundtrip() {
-    let xyz = "\
-# sample scan cloud
-
-0.0 0.0 1.5
-1.0, 2.0, 3.5
-# trailing comment
--1.5 4.25 0.0 0.0 0.0 1.0
-";
-    let cloud = PointCloud3D::from_xyz_str(xyz).expect("parse XYZ");
-    assert_eq!(cloud.points.len(), 3);
-    assert_eq!(cloud.points[1], [1.0, 2.0, 3.5]);
-    let (lo, hi) = cloud.bounding_box().expect("bbox");
-    assert_eq!(lo, [-1.5, 0.0, 0.0]);
-    assert_eq!(hi, [1.0, 4.25, 3.5]);
-
-    let rt = PointCloud3D::from_xyz_str(&cloud.to_xyz_str()).expect("roundtrip XYZ");
-    assert_eq!(rt.points.len(), 3);
-    assert!((rt.points[2][0] - (-1.5)).abs() < 1e-9);
-
-    assert!(PointCloud3D::from_xyz_str("1.0 2.0\n").is_err());
-    assert!(PointCloud3D::from_xyz_str("1.0 inf 3.0\n").is_err());
-}
-
-#[test]
-fn weld_and_remove_degenerate_cleans_scan_mesh() {
+fn weld_cleans_duplicate_scan_vertices() {
     let mesh = TriangleMesh::new(
         vec![
             [0.0, 0.0, 0.0],
@@ -131,24 +106,15 @@ fn weld_and_remove_degenerate_cleans_scan_mesh() {
             [1.0 + 1e-7, 0.0, 0.0], // duplicate of 1
             [0.0, 1.0 - 1e-7, 0.0], // duplicate of 2
             [1.0, 1.0, 0.0],
-            [0.5, 0.0, 0.0], // collinear with 0 and 1
         ],
-        vec![
-            [0, 1, 2],
-            [3, 5, 4],
-            [0, 1, 6], // collinear degenerate
-            [1, 3, 2], // collapses on weld
-        ],
+        vec![[0, 1, 2], [3, 5, 4], [1, 3, 2]],
     )
     .expect("valid raw mesh");
 
     let welded = weld_duplicate_vertices(&mesh, 1e-5).expect("weld");
-    assert_eq!(welded.vertices.len(), 5);
-    assert_eq!(welded.triangles.len(), 3);
-
-    let clean = remove_degenerate_triangles(&welded, 1e-9).expect("remove degenerate");
-    assert_eq!(clean.triangles.len(), 2);
-    assert!((clean.surface_area() - 1.0).abs() < 1e-9);
+    assert_eq!(welded.vertices.len(), 4);
+    assert_eq!(welded.triangles.len(), 2);
+    assert!((welded.surface_area() - 1.0).abs() < 1e-9);
 }
 
 #[test]
@@ -195,12 +161,14 @@ fn fill_planar_boundary_holes_closes_interior_quad_hole() {
     .expect("open-top box");
     assert!((box_mesh.surface_area() - 5.0).abs() < 1e-12);
 
-    let report = fill_planar_boundary_holes(&box_mesh).expect("fill holes");
+    let report =
+        fill_planar_boundary_holes_with_max_size(&box_mesh, usize::MAX).expect("fill holes");
     assert_eq!(report.holes_filled, 1);
     assert_eq!(report.triangles_added, 2);
     assert!((report.mesh.surface_area() - 6.0).abs() < 1e-12);
     // Running hole-fill again finds zero remaining holes.
-    let second = fill_planar_boundary_holes(&report.mesh).expect("second fill");
+    let second =
+        fill_planar_boundary_holes_with_max_size(&report.mesh, usize::MAX).expect("second fill");
     assert_eq!(second.holes_filled, 0);
 }
 
@@ -215,7 +183,7 @@ fn a_hole_that_crosses_itself_stays_open_with_a_reason() {
         [[a, b, b + 4], [a, b + 4, a + 4]]
     };
     let mesh = TriangleMesh::new(vertices, (0..4).flat_map(wall).collect()).unwrap();
-    let report = fill_planar_boundary_holes(&mesh).unwrap();
+    let report = fill_planar_boundary_holes_with_max_size(&mesh, usize::MAX).unwrap();
     assert_eq!((report.holes_filled, report.holes_refused.len()), (0, 2));
     assert!(
         report.holes_refused[0].contains("cross"),
@@ -271,25 +239,6 @@ fn decimate_shortest_edge_reduces_triangles_cleanly() {
     assert!(decimated.triangles.len() <= 36);
     assert!(decimated.triangles.len() >= 16);
     assert!((decimated.surface_area() - orig_area).abs() < 1.0);
-}
-
-#[test]
-fn slice_mesh_with_plane_extracts_ordered_section_polyline() {
-    let mesh = make_grid_mesh(5, 5, 10.0, 10.0, |x, y| 0.02 * x * x + 0.01 * y);
-    let contours = slice_mesh_with_plane(&mesh, [0.0, 5.0, 0.0], [0.0, 1.0, 0.0]).expect("slice");
-    assert_eq!(contours.len(), 1);
-    let poly = &contours[0];
-    assert!(poly.len() >= 6);
-    for p in poly {
-        assert!((p[1] - 5.0).abs() < 1e-6);
-    }
-    // Verify consecutive ordering along X (monotonically increasing or decreasing).
-    let increasing = poly.windows(2).all(|w| w[1][0] >= w[0][0] - 1e-6);
-    let decreasing = poly.windows(2).all(|w| w[1][0] <= w[0][0] + 1e-6);
-    assert!(
-        increasing || decreasing,
-        "section polyline should be ordered"
-    );
 }
 
 #[test]

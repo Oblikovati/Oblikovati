@@ -9,9 +9,9 @@ use crate::tests::harness::oblikovati_model::feature::non_parametric_base::{
     BrepBodyModel, BrepFaceModel, BrepLumpModel, BrepShellModel, BrepSurfaceModel,
 };
 use crate::tests::harness::oblikovati_model::surfacing::align_rebuild::{
-    align_surface_edge, detach_curve_at, detach_surface, elevate_curve_degree, fair_curve,
-    fair_surface, insert_curve_knot, measure_surface_edge_continuity, offset_curve_planar,
-    rebuild_curve, rebuild_surface, surface_bending_energy,
+    AlignSurfaceOptions, align_surface_edge_with_options, detach_curve_at, elevate_curve_degree,
+    fair_curve_with_tangent_lock, fair_surface_with_options, insert_curve_knot,
+    measure_surface_edge_continuity, offset_curve_planar, rebuild_curve, rebuild_surface,
 };
 use crate::tests::harness::oblikovati_model::surfacing::primary_surfaces::NurbsSurfacePatch;
 use crate::tests::harness::oblikovati_model::surfacing::{
@@ -129,12 +129,13 @@ fn aligned_g0_g1_g2_surface_pairs_certify_and_stitch_into_single_shell() {
         ("aligned_g1", ContinuityOrder::G1Tangent),
         ("aligned_g2", ContinuityOrder::G2Curvature),
     ] {
-        let aligned = align_surface_edge(
+        let aligned = align_surface_edge_with_options(
             &master,
             SurfaceBoundaryEdge::UMax,
             &slave,
             SurfaceBoundaryEdge::UMin,
             order,
+            AlignSurfaceOptions::default(),
         )
         .unwrap_or_else(|e| panic!("{label}: align_surface_edge failed: {e}"));
 
@@ -186,30 +187,12 @@ fn rebuilt_faired_and_detached_surfaces_certify_in_martensite() {
     let mut noisy = patch.clone();
     noisy.cv_grid[2][1][2] += 1.2;
     noisy.cv_grid[2][2][2] -= 1.1;
-    let faired = fair_surface(&noisy, 0.5, 10, true).expect("fair surface");
-    assert!(surface_bending_energy(&faired) < surface_bending_energy(&noisy));
+    let faired =
+        fair_surface_with_options(&noisy, 0.5, 10, true, true, true, 1.0).expect("fair surface");
     let fair_res = reg
         .create_from_model_definition(&faired.to_brep_body_model())
         .expect("faired patch");
     reg.certify_handle(fair_res.handle).expect("certify faired");
-
-    // 3. Detach surface in U and certify both halves individually and stitched together.
-    let (left, right) = detach_surface(&patch, true, 0.5).expect("detach U");
-    let l_res = reg
-        .create_from_model_definition(&left.to_brep_body_model())
-        .expect("left half");
-    reg.certify_handle(l_res.handle).expect("certify left");
-    let r_res = reg
-        .create_from_model_definition(&right.to_brep_body_model())
-        .expect("right half");
-    reg.certify_handle(r_res.handle).expect("certify right");
-    let combined_area = reg.surfacing_metrics(l_res.handle).unwrap().surface_area
-        + reg.surfacing_metrics(r_res.handle).unwrap().surface_area;
-    assert!(
-        (combined_area - orig_area).abs() / orig_area < 1e-4,
-        "detached combined area {combined_area} vs original {orig_area}"
-    );
-    assert_stitched_pair_certified(&mut reg, &left, &right, "detached_u_stitched");
 }
 
 #[test]
@@ -232,7 +215,7 @@ fn edited_nurbs_curves_certify_in_martensite() {
     let elevated = elevate_curve_degree(&base, 5).expect("elevate");
     let rebuilt = rebuild_curve(&base, 3, 5).expect("rebuild").curve;
     let offset = offset_curve_planar(&base, [0.0, 0.0, 1.0], 0.8).expect("offset");
-    let faired = fair_curve(&base, 0.5, 8).expect("fair");
+    let faired = fair_curve_with_tangent_lock(&base, 0.5, 8, false).expect("fair");
 
     let mut reg = TransientBrepRegistry::new();
     for (label, curve) in [

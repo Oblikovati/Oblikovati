@@ -9,9 +9,9 @@ use crate::tests::harness::oblikovati_model::feature::non_parametric_base::{
     BrepBodyModel, BrepEdgeModel, BrepLumpModel, BrepVertexModel, BrepWireModel,
 };
 use crate::tests::harness::oblikovati_model::surfacing::{
-    BlendCurveSpec, BlendEndpointState, ClassAContinuityTolerances, ContinuityOrder, CurveEnd,
-    NurbsCurve3D, keypoint_arc_three_point, keypoint_circle, keypoint_ellipse, keypoint_line,
-    measure_curve_junction_continuity,
+    BlendEndpointState, ClassAContinuityTolerances, ContinuityOrder, CurveEnd, NurbsCurve3D,
+    blend_curve::{BlendCurveSpec, build_blend_curve, measure_curve_junction_continuity},
+    keypoint_curves::{keypoint_arc_three_point, keypoint_circle, keypoint_line},
 };
 
 #[test]
@@ -59,16 +59,9 @@ fn keypoint_primitives_build_certified_martensite_edges() {
     let arc = keypoint_arc_three_point([4.0, 0.0, 0.0], [0.0, 4.0, 0.0], [-4.0, 0.0, 0.0])
         .expect("keypoint arc");
     let circle = keypoint_circle([1.0, -1.0, 2.0], [0.0, 0.0, 1.0], 3.5).expect("keypoint circle");
-    let ellipse = keypoint_ellipse([0.0, 0.0, 0.0], [5.0, 0.0, 0.0], [0.0, 2.5, 0.0])
-        .expect("keypoint ellipse");
 
     let mut reg = TransientBrepRegistry::new();
-    for (label, curve) in [
-        ("line", &line),
-        ("arc", &arc),
-        ("circle", &circle),
-        ("ellipse", &ellipse),
-    ] {
+    for (label, curve) in [("line", &line), ("arc", &arc), ("circle", &circle)] {
         let body = curve.to_brep_body_model();
         let res = reg
             .create_from_model_definition(&body)
@@ -117,7 +110,7 @@ fn class_a_blend_curve_chain_builds_certified_martensite_edges() {
         scale_a: 1.0,
         scale_b: 1.0,
     };
-    let blend = spec.build().expect("g3 blend");
+    let blend = build_blend_curve(&spec).expect("g3 blend");
     assert_eq!(blend.degree, 7);
 
     let tol = ClassAContinuityTolerances::default();

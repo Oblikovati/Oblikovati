@@ -181,7 +181,8 @@ fn revolve_and_primitives_have_exact_analytic_geometry() {
         "plane normal",
     );
 
-    let cyl = primitive_cylinder([0.0, 0.0, 0.0], [0.0, 0.0, 1.0], 2.5, 8.0).expect("cyl");
+    let cyl =
+        primitives::primitive_cylinder([0.0, 0.0, 0.0], [0.0, 0.0, 1.0], 2.5, 8.0).expect("cyl");
     for &u in &[0.0, 0.125, 0.25, 0.5, 0.75, 1.0] {
         for &v in &[0.0, 0.5, 1.0] {
             let p = cyl.eval(u, v);
@@ -244,10 +245,12 @@ fn brep_body_and_bspline_surface_model_round_trip_preserves_exact_patch() {
 #[test]
 fn unified_nurbs_curve_and_surface_chaining_works_without_conversion_glue() {
     use crate::surfacing::{
-        BlendCurveSpec, BlendEndpointState, ClassAContinuityTolerances, ContinuityOrder,
-        SurfaceBoundaryEdge,
-        align_rebuild::{align_surface_edge, measure_surface_edge_continuity},
-        build_blend_curve, keypoint_arc_three_point, keypoint_line,
+        BlendEndpointState, ClassAContinuityTolerances, ContinuityOrder, SurfaceBoundaryEdge,
+        align_rebuild::{
+            AlignSurfaceOptions, align_surface_edge_with_options, measure_surface_edge_continuity,
+        },
+        blend_curve::{BlendCurveSpec, build_blend_curve},
+        keypoint_curves::{keypoint_arc_three_point, keypoint_line},
     };
 
     // 1. Keypoint 3-point arcs directly into `skin_surface` (zero glue).
@@ -343,12 +346,13 @@ fn unified_nurbs_curve_and_surface_chaining_works_without_conversion_glue() {
     let slave_reloaded =
         NurbsSurfacePatch::from_brep_body_first_surface(&slave_body).expect("reload slave");
 
-    let aligned = align_surface_edge(
+    let aligned = align_surface_edge_with_options(
         &master_reloaded,
         SurfaceBoundaryEdge::UMax,
         &slave_reloaded,
         SurfaceBoundaryEdge::UMin,
         ContinuityOrder::G1Tangent,
+        AlignSurfaceOptions::default(),
     )
     .expect("align G1");
     let report = measure_surface_edge_continuity(
@@ -415,7 +419,7 @@ fn skin_options_crown_closed_and_rebuild_parity() {
     let closed = skin_surface_with_options(
         &loop_secs,
         &SkinOptions {
-            topology: SkinTopology::Closed,
+            topology: skin::SkinTopology::Closed,
             ..Default::default()
         },
     )
@@ -438,59 +442,34 @@ fn rail_multi_generation_non_proportional_preserves_height() {
         .unwrap();
     let rail1 = NurbsCurve3D::line([0.0, 0.0, 0.0], [0.0, 10.0, 0.0]);
     let rail2 = NurbsCurve3D::line([4.0, 0.0, 0.0], [8.0, 10.0, 0.0]);
-    let np_opts = RailOptions {
-        transform_control: RailTransformControl::NonProportional,
+    let np_opts = rail::RailOptions {
+        transform_control: rail::RailTransformControl::NonProportional,
         ..Default::default()
     };
 
     // Single gen NonProportional: rail widens 2x, orthogonal Z-height stays 0.5 (not 1.0).
     let np_single =
-        rail_surface_multi(std::slice::from_ref(&g0), &rail1, Some(&rail2), &np_opts).unwrap();
+        rail::rail_surface_multi(std::slice::from_ref(&g0), &rail1, Some(&rail2), &np_opts)
+            .unwrap();
     assert!((np_single.eval(0.5, 1.0)[2] - 0.5).abs() < 1e-4);
 
     // Multi-generation NonProportional: matches g0 at v=0, g1 at v=1, blends smoothly at v=0.5.
     let np_multi =
-        rail_surface_multi(&[g0.clone(), g1.clone()], &rail1, Some(&rail2), &np_opts).unwrap();
+        rail::rail_surface_multi(&[g0.clone(), g1.clone()], &rail1, Some(&rail2), &np_opts)
+            .unwrap();
     approx_pt(np_multi.eval(0.5, 0.0), g0.eval(0.5), 1e-8, "multi v=0");
     approx_pt(np_multi.eval(0.5, 1.0), g1.eval(0.5), 1e-8, "multi v=1");
     assert!((np_multi.eval(0.5, 0.5)[2] - 0.75).abs() < 1e-3);
 }
 
 #[test]
-fn square_two_three_boundaries_and_cube_primitive_area() {
-    use crate::surfacing::ContinuityOrder;
-    let bz = |pts: Vec<[f64; 3]>| NurbsCurve3D::from_bezier(pts).unwrap();
-    let c0 = bz(vec![[0.0, 0.0, 0.0], [5.0, 0.0, 1.0], [10.0, 0.0, 0.0]]);
-    let c1 = bz(vec![[0.0, 6.0, 0.0], [5.0, 6.0, 0.5], [10.0, 6.0, 0.0]]);
-    let d0 = bz(vec![[0.0, 0.0, 0.0], [0.0, 3.0, 0.8], [0.0, 6.0, 0.0]]);
-    let cont = [ContinuityOrder::G0Position; 4];
-
-    let sq2 = square_patch_from_boundaries(&SquareBoundarySpec {
-        curves: vec![c0.clone(), c1.clone()],
-        continuities: cont,
-    })
-    .unwrap();
-    approx_pt(sq2.eval(0.5, 0.0), c0.eval(0.5), 1e-10, "sq2 c0");
-    approx_pt(sq2.eval(0.5, 1.0), c1.eval(0.5), 1e-10, "sq2 c1");
-    approx_pt(sq2.eval(0.0, 0.5), [0.0, 3.0, 0.0], 1e-10, "sq2 chord d0");
-
-    let sq3 = square_patch_from_boundaries(&SquareBoundarySpec {
-        curves: vec![c0, c1, d0.clone()],
-        continuities: cont,
-    })
-    .unwrap();
-    approx_pt(sq3.eval(0.0, 0.5), d0.eval(0.5), 1e-10, "sq3 d0");
-    approx_pt(sq3.eval(1.0, 0.5), [10.0, 3.0, 0.0], 1e-10, "sq3 auto d1");
-
+fn cube_primitive_area_matches_exact_surface_area() {
     let (dx, dy, dz) = (4.0, 3.0, 2.0);
-    let faces = primitive_cube([1.0, -1.0, 0.5], dx, dy, dz).unwrap();
+    let faces = primitives::primitive_cube([1.0, -1.0, 0.5], dx, dy, dz).unwrap();
     assert_eq!(faces.len(), 6);
     let area: f64 = faces
         .iter()
         .map(|f| vec_norm(vec_cross(f.du(0.5, 0.5), f.dv(0.5, 0.5))))
         .sum();
     assert!((area - 2.0 * (dx * dy + dy * dz + dz * dx)).abs() < 1e-10);
-    let body = primitive_cube_brep_body([1.0, -1.0, 0.5], dx, dy, dz).unwrap();
-    assert_eq!(body.faces.len(), 6);
-    assert_eq!(body.lumps[0].shells[0].faces, vec![0, 1, 2, 3, 4, 5]);
 }

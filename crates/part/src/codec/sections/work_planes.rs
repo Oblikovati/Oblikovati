@@ -3,7 +3,7 @@ use super::{DocumentPackage, PackageCodecError, Value};
 use crate::{
     feature::{
         FeatureSequence,
-        work_plane::{WorkPlaneDefinition, WorkPlaneProgramRecipe},
+        work_plane::{PartFeatureProgramRecipe, WorkPlaneDefinition},
     },
     identity::RecipeIdAllocator,
 };
@@ -18,7 +18,7 @@ pub struct RestoredWorkGeometry {
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct StoredWorkPlanes {
-    recipe: WorkPlaneProgramRecipe,
+    recipe: PartFeatureProgramRecipe,
     feature_high_water: u64,
 }
 impl DocumentPackage {

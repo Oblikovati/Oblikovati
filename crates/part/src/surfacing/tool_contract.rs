@@ -75,33 +75,6 @@ impl ClassAContinuityTolerances {
     pub fn passes_g1(self, angle_deg: f64) -> bool {
         angle_deg.is_finite() && angle_deg.abs() <= self.tangent_deg
     }
-
-    /// Check whether two signed normal curvatures (`mm^-1`) pass G2 tolerance (`C1`).
-    pub fn passes_g2(self, k1: f64, k2: f64) -> bool {
-        if !k1.is_finite() || !k2.is_finite() {
-            return false;
-        }
-        let max_k = k1.abs().max(k2.abs());
-        if max_k < crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
-            return true;
-        }
-        (k1 - k2).abs() / max_k <= self.curvature_ratio
-    }
-}
-
-/// Shared Class-A surfacing tool lifecycle state machine (`C4` / `C5`).
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum ClassAToolLifecycle {
-    #[default]
-    SelectingInputs,
-    Preview {
-        stale: bool,
-    },
-    Failed {
-        reason: String,
-    },
-    Committed,
 }
 
 #[cfg(test)]

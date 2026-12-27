@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-use crate::surfacing::fillets_blends::edge_eval::measure_surface_junction_continuity;
+use crate::surfacing::align_rebuild::measure_surface_edge_continuity;
+use crate::surfacing::symmetry::SurfaceBoundaryEdge;
 use crate::surfacing::tool_contract::ClassAContinuityTolerances;
 
 fn curved_panel(x_offset: f64, z_sign: f64) -> NurbsSurfacePatch {
-    // Bicubic Bezier patch with smooth curvature along both U (cross) and V (edge).
     let mut grid = vec![vec![[0.0; 3]; 4]; 4];
     for (iu, row) in grid.iter_mut().enumerate() {
         let s = iu as f64 / 3.0;
@@ -53,30 +53,28 @@ fn freeform_blend_satisfies_g0_g1_g2_g3_within_class_a_tolerances() {
         let blend = spec.build().expect("freeform blend");
         assert_eq!(blend.v_degree, expected_v_deg);
 
-        let ja = measure_surface_junction_continuity(
+        let ja = measure_surface_edge_continuity(
             &surf_a,
-            SurfaceEdgeSide::UMax,
+            SurfaceBoundaryEdge::UMax,
             &blend,
-            SurfaceEdgeSide::VMin,
-            false,
+            SurfaceBoundaryEdge::VMin,
             12,
         )
         .expect("ja");
-        let jb = measure_surface_junction_continuity(
+        let jb = measure_surface_edge_continuity(
             &blend,
-            SurfaceEdgeSide::VMax,
+            SurfaceBoundaryEdge::VMax,
             &surf_b,
-            SurfaceEdgeSide::UMin,
-            false,
+            SurfaceBoundaryEdge::UMin,
             12,
         )
         .expect("jb");
         assert!(
-            ja.satisfies(order, strict_tol),
+            ja.meets(order, strict_tol),
             "edge_a failed {order:?}: {ja:?}"
         );
         assert!(
-            jb.satisfies(order, strict_tol),
+            jb.meets(order, strict_tol),
             "edge_b failed {order:?}: {jb:?}"
         );
     }
@@ -111,24 +109,22 @@ fn freeform_blend_crown_preserves_g2_continuity_and_shifts_midpoint() {
     );
 
     let tol = ClassAContinuityTolerances::default();
-    let ja = measure_surface_junction_continuity(
+    let ja = measure_surface_edge_continuity(
         &surf_a,
-        SurfaceEdgeSide::UMax,
+        SurfaceBoundaryEdge::UMax,
         &crowned,
-        SurfaceEdgeSide::VMin,
-        false,
+        SurfaceBoundaryEdge::VMin,
         10,
     )
     .expect("ja");
-    let jb = measure_surface_junction_continuity(
+    let jb = measure_surface_edge_continuity(
         &crowned,
-        SurfaceEdgeSide::VMax,
+        SurfaceBoundaryEdge::VMax,
         &surf_b,
-        SurfaceEdgeSide::UMin,
-        false,
+        SurfaceBoundaryEdge::UMin,
         10,
     )
     .expect("jb");
-    assert!(ja.satisfies(ContinuityOrder::G2Curvature, tol), "{ja:?}");
-    assert!(jb.satisfies(ContinuityOrder::G2Curvature, tol), "{jb:?}");
+    assert!(ja.meets(ContinuityOrder::G2Curvature, tol), "{ja:?}");
+    assert!(jb.meets(ContinuityOrder::G2Curvature, tol), "{jb:?}");
 }

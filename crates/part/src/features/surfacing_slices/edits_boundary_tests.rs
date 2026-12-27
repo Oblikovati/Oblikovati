@@ -21,8 +21,8 @@ use crate::{
     features::wire_surfacing_curves::{wire_add_cv_curve, wire_add_edit_point_curve},
     kernel::body_queries::hex_key,
     surfacing::{
-        ContinuityOrder, NurbsCurve3D, keypoint_circle, primary_surfaces::primitive_plane,
-        symmetry::SurfaceBoundaryEdge,
+        ContinuityOrder, NurbsCurve3D, keypoint_curves::keypoint_circle,
+        primary_surfaces::primitive_plane, symmetry::SurfaceBoundaryEdge,
     },
     vec3,
 };

@@ -7,14 +7,11 @@ use super::{
     decimate_large::decimate_mesh_spatial_clustering,
     io::TriangleMesh,
     repair_helpers::{
-        boundary_vertex_flags, build_vertex_neighbors, chain_segments_into_polylines, compact_mesh,
-        count_undirected_edges, find_best_collapsible_edge, intersect_triangle_plane,
-        trace_boundary_loop, triangulate_boundary_loop,
+        boundary_vertex_flags, build_vertex_neighbors, compact_mesh, count_undirected_edges,
+        find_best_collapsible_edge, trace_boundary_loop, triangulate_boundary_loop,
     },
 };
-use crate::surfacing::primary_surfaces::{
-    vec_add, vec_cross, vec_dist, vec_norm, vec_normalize, vec_scale, vec_sub,
-};
+use crate::surfacing::primary_surfaces::{vec_add, vec_dist, vec_scale, vec_sub};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -90,47 +87,6 @@ pub fn weld_duplicate_vertices(
         vertices: new_verts,
         triangles,
     })
-}
-
-/// Remove triangles with duplicate vertex indices or area `<= area_eps`.
-///
-/// Example: `let clean = remove_degenerate_triangles(&mesh, 1e-12)?;`
-pub fn remove_degenerate_triangles(
-    mesh: &TriangleMesh,
-    area_eps: f64,
-) -> Result<TriangleMesh, MeshError> {
-    mesh.validate()?;
-    if !area_eps.is_finite() || area_eps < 0.0 {
-        return Err(MeshError::InvalidParameter(format!(
-            "area_eps must be finite and >= 0, got {area_eps}"
-        )));
-    }
-    let two_eps = 2.0 * area_eps;
-    let triangles = mesh
-        .triangles
-        .iter()
-        .copied()
-        .filter(|&[a, b, c]| {
-            if a == b || b == c || c == a {
-                return false;
-            }
-            let pa = mesh.vertices[a];
-            let pb = mesh.vertices[b];
-            let pc = mesh.vertices[c];
-            vec_norm(vec_cross(vec_sub(pb, pa), vec_sub(pc, pa))) > two_eps
-        })
-        .collect();
-    Ok(TriangleMesh {
-        vertices: mesh.vertices.clone(),
-        triangles,
-    })
-}
-
-/// Detect closed open-boundary loops and close each planar hole with triangles.
-///
-/// Example: `let report = fill_planar_boundary_holes(&mesh)?;`
-pub fn fill_planar_boundary_holes(mesh: &TriangleMesh) -> Result<HoleFillReport, MeshError> {
-    fill_planar_boundary_holes_with_max_size(mesh, usize::MAX)
 }
 
 /// Detect closed open-boundary loops with at most `max_hole_edges` border edges and
@@ -274,37 +230,6 @@ pub fn decimate_mesh_shortest_edge(
     }
 
     Ok(compact_mesh(&verts, &tris))
-}
-
-/// Intersect a triangle mesh with a plane and chain intersection segments into ordered 3D polylines.
-///
-/// Example: `let contours = slice_mesh_with_plane(&mesh, [0.0; 3], [0.0, 0.0, 1.0])?;`
-pub fn slice_mesh_with_plane(
-    mesh: &TriangleMesh,
-    plane_origin: [f64; 3],
-    plane_normal: [f64; 3],
-) -> Result<Vec<Vec<[f64; 3]>>, MeshError> {
-    mesh.validate()?;
-    if plane_origin.iter().any(|c| !c.is_finite()) {
-        return Err(MeshError::InvalidParameter(
-            "plane_origin must be finite".into(),
-        ));
-    }
-    let normal = vec_normalize(plane_normal).ok_or_else(|| {
-        MeshError::InvalidParameter("plane_normal must be finite and non-zero".into())
-    })?;
-
-    let mut segments: Vec<([f64; 3], [f64; 3])> = Vec::new();
-    for &[a, b, c] in &mesh.triangles {
-        let pts = [mesh.vertices[a], mesh.vertices[b], mesh.vertices[c]];
-        if let Some(seg) = intersect_triangle_plane(pts, plane_origin, normal) {
-            segments.push(seg);
-        }
-    }
-    Ok(chain_segments_into_polylines(
-        &segments,
-        crate::tolerances::GEOMETRIC_COINCIDENCE_TOL,
-    ))
 }
 
 fn grid_cell(p: [f64; 3], cell: f64) -> (i64, i64, i64) {

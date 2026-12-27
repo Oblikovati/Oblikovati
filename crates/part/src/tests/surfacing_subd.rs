@@ -7,7 +7,7 @@ use crate::tests::harness::TestSnapshotExt as _;
 use crate::tests::harness::oblikovati_martensite::TransientBrepRegistry;
 use crate::tests::harness::oblikovati_model::surfacing::primary_surfaces::NurbsSurfacePatch;
 use crate::tests::harness::oblikovati_model::surfacing::subd::{
-    SubdCage, SubdNurbsConversion, subd_extrude_face, subd_set_edge_crease, subd_to_nurbs_patches,
+    SubdCage, canonical_edge, subd_to_nurbs_patches,
 };
 use martensite_tkbrep::topods::Shape;
 use martensite_tkgeombase::gprop::GProps;
@@ -15,7 +15,7 @@ use martensite_tktopalgo::{brep_check::BRepCheckAnalyzer, brep_gprop::BRepGProp}
 
 fn certify_subd_conversion(
     reg: &mut TransientBrepRegistry,
-    conv: &SubdNurbsConversion,
+    conv: &crate::surfacing::subd::to_nurbs::SubdNurbsConversion,
     label: &str,
 ) -> (Shape, f64) {
     let res = reg
@@ -134,39 +134,36 @@ fn subd_plane_grid_converts_to_certified_nurbs_brep_with_smooth_curvature() {
 }
 
 #[test]
-fn extruded_subd_box_converts_to_certified_nurbs_brep_with_smooth_curvature() {
+fn subd_box_converts_to_certified_nurbs_brep_with_smooth_curvature() {
     let bx = SubdCage::box_cage(4.0, 4.0, 4.0).expect("box_cage");
-    let extruded = subd_extrude_face(&bx, 1, [0.0, 0.0, 3.0]).expect("extrude top face");
 
-    // Pre-subdivide 2 levels so all extraordinary valence-3/5 vertices are isolated.
-    let conv = subd_to_nurbs_patches(&extruded, 2).expect("extruded box to NURBS");
-    assert!(conv.patches.len() >= 100);
+    // Pre-subdivide 2 levels so all extraordinary valence-3 vertices are isolated.
+    let conv = subd_to_nurbs_patches(&bx, 2).expect("box to NURBS");
+    assert_eq!(conv.patches.len(), 96);
 
     let mut reg = TransientBrepRegistry::new();
-    let (_shape, area) = certify_subd_conversion(&mut reg, &conv, "extruded_subd_box");
+    let (_shape, area) = certify_subd_conversion(&mut reg, &conv, "subd_box");
     assert!(
-        area > 40.0,
-        "expected substantial positive area for extruded SubD box, got {area}"
+        area > 20.0,
+        "expected substantial positive area for SubD box, got {area}"
     );
-    assert_smooth_curvature(&conv.patches, 10.0, "extruded_subd_box");
+    assert_smooth_curvature(&conv.patches, 10.0, "subd_box");
 }
 
 #[test]
-fn creased_subd_cage_obj_roundtrip_certifies_in_martensite() {
+fn creased_subd_cage_certifies_in_martensite() {
     let mut grid = SubdCage::plane_grid(4, 4, 8.0, 8.0).expect("plane_grid");
     for p in &mut grid.vertices {
         p[2] = 0.6 * (p[0] * 0.4).cos() * (p[1] * 0.4).cos();
     }
-    // Crease a central edge with sharpness 1.0 and round-trip through Wavefront OBJ.
     let center_v = 2 * 5 + 2;
     let right_v = 3 * 5 + 2;
-    let creased = subd_set_edge_crease(&grid, center_v, right_v, 1.0).expect("set crease");
-    let roundtripped = SubdCage::from_obj_str(&creased.to_obj_str()).expect("OBJ roundtrip");
-    assert_eq!(roundtripped.edge_creases, creased.edge_creases);
+    grid.edge_creases
+        .insert(canonical_edge(center_v, right_v), 1.0);
 
-    let conv = subd_to_nurbs_patches(&roundtripped, 1).expect("creased grid to NURBS");
+    let conv = subd_to_nurbs_patches(&grid, 1).expect("creased grid to NURBS");
     let mut reg = TransientBrepRegistry::new();
-    let (_shape, area) = certify_subd_conversion(&mut reg, &conv, "creased_subd_obj");
+    let (_shape, area) = certify_subd_conversion(&mut reg, &conv, "creased_subd");
     assert!(area > 30.0);
-    assert_smooth_curvature(&conv.patches, 5.0, "creased_subd_obj");
+    assert_smooth_curvature(&conv.patches, 5.0, "creased_subd");
 }

@@ -2,8 +2,7 @@
 //! Tensor-product NURBS surface rebuild, exact isoparm detaching, and Laplacian hull fairing
 //! (Milestone M49 P2, #4254).
 
-use super::curve_edit::{collocation_matrix, detach_curve_at, greville_abscissae};
-use crate::surfacing::curves::NurbsCurve3D;
+use super::curve_edit::{collocation_matrix, greville_abscissae};
 use crate::surfacing::curves_math::{clamped_uniform_knots, solve_linear_system_3d};
 use crate::surfacing::primary_surfaces::NurbsSurfacePatch;
 use crate::vec3;
@@ -222,146 +221,6 @@ fn rebuild_surface_once(
     })
 }
 
-/// Split `patch` cleanly into two exact sub-patches along an isoparm:
-/// `u = param` when `is_u` is `true`, or `v = param` when `is_u` is `false`.
-/// Preserves exact rational and non-rational geometry (`< 1e-12`).
-/// Example: `let (left, right) = detach_surface(&patch, true, 0.5)?;`.
-pub fn detach_surface(
-    patch: &NurbsSurfacePatch,
-    is_u: bool,
-    param: f64,
-) -> Result<(NurbsSurfacePatch, NurbsSurfacePatch), String> {
-    let nu = patch.poles_u();
-    let nv = patch.poles_v();
-    let is_rational = patch.weights.is_some();
-
-    if is_u {
-        let mut left_cols = Vec::with_capacity(nv);
-        let mut right_cols = Vec::with_capacity(nv);
-        let mut left_u_knots = Vec::new();
-        let mut right_u_knots = Vec::new();
-
-        for iv in 0..nv {
-            let col_cvs: Vec<[f64; 3]> = (0..nu).map(|iu| patch.cv_grid[iu][iv]).collect();
-            let col_ws = patch
-                .weights
-                .as_ref()
-                .map(|wg| (0..nu).map(|iu| wg[iu][iv]).collect());
-            let curve = NurbsCurve3D::from_explicit(
-                patch.u_degree,
-                col_cvs,
-                col_ws,
-                patch.u_knots.clone(),
-            )?;
-            let (lc, rc) = detach_curve_at(&curve, param)?;
-            if iv == 0 {
-                left_u_knots = lc.knots.clone();
-                right_u_knots = rc.knots.clone();
-            }
-            left_cols.push(lc);
-            right_cols.push(rc);
-        }
-
-        let left_nu = left_cols[0].control_points.len();
-        let right_nu = right_cols[0].control_points.len();
-        let (left_grid, left_ws) = assemble_from_u_columns(&left_cols, left_nu, nv, is_rational);
-        let (right_grid, right_ws) =
-            assemble_from_u_columns(&right_cols, right_nu, nv, is_rational);
-
-        let left = NurbsSurfacePatch::new(
-            patch.u_degree,
-            patch.v_degree,
-            left_u_knots,
-            patch.v_knots.clone(),
-            left_grid,
-            left_ws,
-        )
-        .map_err(|e| e.to_string())?;
-        let right = NurbsSurfacePatch::new(
-            patch.u_degree,
-            patch.v_degree,
-            right_u_knots,
-            patch.v_knots.clone(),
-            right_grid,
-            right_ws,
-        )
-        .map_err(|e| e.to_string())?;
-        Ok((left, right))
-    } else {
-        let mut left_grid = Vec::with_capacity(nu);
-        let mut right_grid = Vec::with_capacity(nu);
-        let mut left_ws = is_rational.then(|| Vec::with_capacity(nu));
-        let mut right_ws = is_rational.then(|| Vec::with_capacity(nu));
-        let mut left_v_knots = Vec::new();
-        let mut right_v_knots = Vec::new();
-
-        for iu in 0..nu {
-            let row_cvs = patch.cv_grid[iu].clone();
-            let row_ws = patch.weights.as_ref().map(|wg| wg[iu].clone());
-            let curve = NurbsCurve3D::from_explicit(
-                patch.v_degree,
-                row_cvs,
-                row_ws,
-                patch.v_knots.clone(),
-            )?;
-            let (lc, rc) = detach_curve_at(&curve, param)?;
-            if iu == 0 {
-                left_v_knots = lc.knots.clone();
-                right_v_knots = rc.knots.clone();
-            }
-            left_grid.push(lc.control_points);
-            right_grid.push(rc.control_points);
-            if let (Some(lw), Some(src)) = (left_ws.as_mut(), lc.weights) {
-                lw.push(src);
-            }
-            if let (Some(rw), Some(src)) = (right_ws.as_mut(), rc.weights) {
-                rw.push(src);
-            }
-        }
-
-        let left = NurbsSurfacePatch::new(
-            patch.u_degree,
-            patch.v_degree,
-            patch.u_knots.clone(),
-            left_v_knots,
-            left_grid,
-            left_ws,
-        )
-        .map_err(|e| e.to_string())?;
-        let right = NurbsSurfacePatch::new(
-            patch.u_degree,
-            patch.v_degree,
-            patch.u_knots.clone(),
-            right_v_knots,
-            right_grid,
-            right_ws,
-        )
-        .map_err(|e| e.to_string())?;
-        Ok((left, right))
-    }
-}
-
-/// Fair (smooth) `patch` using iterative discrete Laplacian relaxation on the CV net,
-/// reducing oscillation / bending energy. When `lock_boundary` is `true`, all boundary
-/// CVs remain strictly fixed; when `false`, boundary curves are smoothed while corners stay fixed.
-/// Example: `let smooth = fair_surface(&noisy, 0.5, 10, true)?;`.
-pub fn fair_surface(
-    patch: &NurbsSurfacePatch,
-    smoothing_factor: f64,
-    iterations: usize,
-    lock_boundary: bool,
-) -> Result<NurbsSurfacePatch, String> {
-    fair_surface_with_options(
-        patch,
-        smoothing_factor,
-        iterations,
-        lock_boundary,
-        true,
-        true,
-        1.0,
-    )
-}
-
 /// Fair (smooth) `patch` with per-direction `smooth_u` / `smooth_v` toggles and
 /// `edge_influence` in `[0.0, 1.0]` (S28, #4254).
 pub fn fair_surface_with_options(
@@ -461,29 +320,4 @@ pub fn fair_surface_with_options(
         patch.weights.clone(),
     )
     .map_err(|e| e.to_string())
-}
-
-pub use super::surface_align_helpers::surface_bending_energy;
-
-type GridAndWeights = (Vec<Vec<[f64; 3]>>, Option<Vec<Vec<f64>>>);
-
-fn assemble_from_u_columns(
-    cols: &[NurbsCurve3D],
-    nu: usize,
-    nv: usize,
-    is_rational: bool,
-) -> GridAndWeights {
-    let mut grid = vec![vec![[0.0; 3]; nv]; nu];
-    let mut ws = is_rational.then(|| vec![vec![1.0; nv]; nu]);
-    for (iv, col) in cols.iter().enumerate() {
-        for (iu, &p) in col.control_points.iter().enumerate() {
-            grid[iu][iv] = p;
-        }
-        if let (Some(w_grid), Some(col_ws)) = (ws.as_mut(), col.weights.as_ref()) {
-            for (iu, &w) in col_ws.iter().enumerate() {
-                w_grid[iu][iv] = w;
-            }
-        }
-    }
-    (grid, ws)
 }

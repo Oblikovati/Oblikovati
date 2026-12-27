@@ -4,7 +4,7 @@
 use super::*;
 use crate::surfacing::fillets_blends::{FilletTrimType, SurfaceFilletMode};
 use crate::surfacing::primary_surfaces::{
-    SkinCrownMode, SkinOptions, SkinTopology, primitive_plane,
+    SkinCrownMode, SkinOptions, primitive_plane, skin::SkinTopology,
 };
 
 fn base_plane() -> NurbsSurfacePatch {

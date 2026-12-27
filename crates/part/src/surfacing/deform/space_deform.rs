@@ -3,7 +3,6 @@
 //! NURBS curves, and tensor-product NURBS surface patches (Milestone M49 P4, #4259).
 
 use super::DeformError;
-use crate::surfacing::curves::NurbsCurve3D;
 use crate::surfacing::primary_surfaces::NurbsSurfacePatch;
 use crate::vec3;
 use serde::{Deserialize, Serialize};
@@ -232,39 +231,6 @@ impl PreparedDeformer {
         check_finite_vec3(out, "deformed point")?;
         Ok(out)
     }
-}
-
-/// Apply a `SpaceDeformer` to a single 3D point.
-///
-/// Example: `let q = apply_space_deformer_to_point([1.0, 0.0, 2.0], &deformer)?;`
-pub fn apply_space_deformer_to_point(
-    point: [f64; 3],
-    deformer: &SpaceDeformer,
-) -> Result<[f64; 3], DeformError> {
-    let prepared = PreparedDeformer::prepare(deformer)?;
-    prepared.apply_point(point)
-}
-
-/// Apply a `SpaceDeformer` to a 3D NURBS curve, transforming its control points while
-/// preserving degree, knot vector, rational weights, and periodicity.
-///
-/// Example: `let deformed = apply_space_deformer_to_curve(&curve, &deformer)?;`
-pub fn apply_space_deformer_to_curve(
-    curve: &NurbsCurve3D,
-    deformer: &SpaceDeformer,
-) -> Result<NurbsCurve3D, DeformError> {
-    let prepared = PreparedDeformer::prepare(deformer)?;
-    let mut control_points = Vec::with_capacity(curve.control_points.len());
-    for &pt in &curve.control_points {
-        control_points.push(prepared.apply_point(pt)?);
-    }
-    Ok(NurbsCurve3D {
-        degree: curve.degree,
-        control_points,
-        weights: curve.weights.clone(),
-        knots: curve.knots.clone(),
-        periodic: curve.periodic,
-    })
 }
 
 /// Apply a `SpaceDeformer` to a tensor-product NURBS surface patch, transforming its

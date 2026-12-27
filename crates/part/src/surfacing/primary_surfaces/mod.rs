@@ -7,7 +7,6 @@ pub(crate) mod basis;
 mod closest_point;
 mod compat;
 pub mod coons;
-pub mod options;
 pub mod patch;
 pub mod primitives;
 mod primitives_caps;
@@ -22,31 +21,16 @@ mod skin_crown_tests;
 mod tests;
 
 pub(crate) use compat::make_curves_compatible;
-pub use coons::{
-    SquareBoundarySpec, apply_boundary_tangent_angle, square_coons_patch,
-    square_patch_from_boundaries,
-};
-pub use options::{
-    PrimitivesOptionWindowState, RevolveAxisOption, RevolveOptionWindowState, RevolveSurfaceType,
-    SpherePrimitiveType, SquareBlendType, SquareBoundaryRow, SquareOptionWindowState,
-    TorusPrimitiveOptions,
-};
+pub use coons::square_coons_patch;
 pub use patch::NurbsSurfacePatch;
-pub use primitives::{
-    primitive_cone, primitive_cube, primitive_cube_bicubic, primitive_cube_brep_body,
-    primitive_cylinder, primitive_plane, primitive_sphere, primitive_sphere_no_pole,
-    primitive_torus,
-};
+pub use primitives::{primitive_plane, primitive_sphere, primitive_torus};
 pub use primitives_ext::{
     primitive_cone_with_options, primitive_cube_with_options, primitive_cylinder_with_options,
     primitive_plane_with_options, primitive_sphere_with_options, primitive_torus_with_options,
 };
-pub use rail::{RailOptions, RailTransformControl, rail_surface, rail_surface_multi};
+pub use rail::rail_surface;
 pub use revolve::revolve_nurbs_surface;
-pub use skin::{
-    SkinCrownMode, SkinFlowControl, SkinOptions, SkinTopology, skin_surface,
-    skin_surface_with_options,
-};
+pub use skin::{SkinCrownMode, SkinOptions, skin_surface, skin_surface_with_options};
 
 use std::fmt;
 

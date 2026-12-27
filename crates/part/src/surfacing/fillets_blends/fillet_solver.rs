@@ -435,48 +435,6 @@ pub(crate) fn surface_normal_curvature(
     vec3::scale(n0, -vec3::dot(unit_tan, dn_ds))
 }
 
-pub(crate) fn closest_surface_uv(surf: &NurbsSurfacePatch, target: [f64; 3]) -> (f64, f64) {
-    let (u0, u1) = surf.u_domain();
-    let (v0, v1) = surf.v_domain();
-    let mut best = (0.5 * (u0 + u1), 0.5 * (v0 + v1));
-    let mut best_d2 = f64::INFINITY;
-    let grid = 9usize;
-    for i in 0..=grid {
-        let u = u0 + (u1 - u0) * (i as f64) / (grid as f64);
-        for j in 0..=grid {
-            let v = v0 + (v1 - v0) * (j as f64) / (grid as f64);
-            let d2 = vec3::norm_sq(vec3::sub(surf.eval(u, v), target));
-            if d2 < best_d2 {
-                best_d2 = d2;
-                best = (u, v);
-            }
-        }
-    }
-    let (mut u, mut v) = best;
-    for _ in 0..15 {
-        let diff = vec3::sub(surf.eval(u, v), target);
-        let su = surf.du(u, v);
-        let sv = surf.dv(u, v);
-        let g11 = vec3::dot(su, su);
-        let g12 = vec3::dot(su, sv);
-        let g22 = vec3::dot(sv, sv);
-        let det = g11 * g22 - g12 * g12;
-        if det.abs() < crate::tolerances::ULTRA_FINE_TOL {
-            break;
-        }
-        let r1 = -vec3::dot(diff, su);
-        let r2 = -vec3::dot(diff, sv);
-        let du = (g22 * r1 - g12 * r2) / det;
-        let dv = (g11 * r2 - g12 * r1) / det;
-        u = (u + du).clamp(u0, u1);
-        v = (v + dv).clamp(v0, v1);
-        if du * du + dv * dv < crate::tolerances::SQUARED_STRICT_TOL {
-            break;
-        }
-    }
-    (u, v)
-}
-
 fn det3(a: [f64; 3], b: [f64; 3], c: [f64; 3]) -> f64 {
     a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0])
         + a[2] * (b[0] * c[1] - b[1] * c[0])

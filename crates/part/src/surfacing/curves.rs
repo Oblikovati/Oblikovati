@@ -6,7 +6,6 @@ use super::curves_math::{
     GAUSS5_NODES, GAUSS5_WEIGHTS, averaged_knots, basis_funs_ders, binomial, clamped_uniform_knots,
     find_span, solve_linear_system_3d,
 };
-pub use super::curves_options::{CvCurveSpec, EditPointCurveSpec, KnotSpacing};
 use crate::feature::non_parametric_base::{
     BrepBodyModel, BrepCurveModel, BrepEdgeModel, BrepLumpModel, BrepVertexModel, BrepWireModel,
     BsplineCurveModel, BsplinePoint3,

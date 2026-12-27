@@ -4,7 +4,7 @@
 
 use super::curves::NurbsCurve3D;
 use crate::vec3;
-use std::f64::consts::{FRAC_1_SQRT_2, FRAC_PI_2, TAU};
+use std::f64::consts::{FRAC_PI_2, TAU};
 
 const GEOM_EPS: f64 = 1e-12;
 
@@ -80,49 +80,6 @@ pub fn keypoint_circle(
         .ok_or_else(|| "keypoint circle normal vector must be non-zero".to_string())?;
     let (u_hat, v_hat) = orthonormal_basis(n_hat);
     build_rational_arc(center, u_hat, v_hat, radius, TAU)
-}
-
-/// Construct an exact 4-quadrant rational quadratic NURBS ellipse from `center` and
-/// semi-axis vectors `major_axis` and `minor_axis`.
-/// Example: `keypoint_ellipse([0.0; 3], [6.0, 0.0, 0.0], [0.0, 3.0, 0.0])?`.
-pub fn keypoint_ellipse(
-    center: [f64; 3],
-    major_axis: [f64; 3],
-    minor_axis: [f64; 3],
-) -> Result<NurbsCurve3D, String> {
-    validate_point(center, "center")?;
-    validate_point(major_axis, "major_axis")?;
-    validate_point(minor_axis, "minor_axis")?;
-
-    let a_len = vec3::norm(major_axis);
-    let b_len = vec3::norm(minor_axis);
-    if a_len <= GEOM_EPS || b_len <= GEOM_EPS {
-        return Err("keypoint ellipse semi-axis vectors must be non-zero".into());
-    }
-    let cross_len = vec3::norm(vec3::cross(major_axis, minor_axis));
-    if cross_len <= GEOM_EPS * a_len * b_len {
-        return Err("keypoint ellipse major and minor axis vectors are collinear".into());
-    }
-
-    let m = major_axis;
-    let n = minor_axis;
-    let poles = vec![
-        vec3::add(center, m),
-        vec3::add(vec3::add(center, m), n),
-        vec3::add(center, n),
-        vec3::add(vec3::sub(center, m), n),
-        vec3::sub(center, m),
-        vec3::sub(vec3::sub(center, m), n),
-        vec3::sub(center, n),
-        vec3::sub(vec3::add(center, m), n),
-        vec3::add(center, m),
-    ];
-    let w = FRAC_1_SQRT_2;
-    let weights = vec![1.0, w, 1.0, w, 1.0, w, 1.0, w, 1.0];
-    let knots = vec![
-        0.0, 0.0, 0.0, 0.25, 0.25, 0.5, 0.5, 0.75, 0.75, 1.0, 1.0, 1.0,
-    ];
-    NurbsCurve3D::from_explicit(2, poles, Some(weights), knots)
 }
 
 fn build_rational_arc(

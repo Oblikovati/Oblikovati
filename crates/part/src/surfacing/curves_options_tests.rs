@@ -10,13 +10,9 @@ fn ui_compare_sec4_four_edit_points_chord_natural_cubic_matches_alias_structure(
         [4.65, -5.93, 0.0],
         [7.39529, -4.55497, 0.0],
     ];
-    let spec = EditPointCurveSpec {
-        degree: 3,
-        edit_points: pts.clone(),
-        knot_spacing: KnotSpacing::Chord,
-        progressive_degree: false,
-    };
-    let curve = spec.build().expect("chord natural cubic edit-point curve");
+    let curve =
+        NurbsCurve3D::interpolate_edit_points_with_options(3, &pts, KnotSpacing::Chord, false)
+            .expect("chord natural cubic edit-point curve");
     assert_eq!(curve.degree, 3);
     assert_eq!(
         curve.control_points.len(),
@@ -92,18 +88,6 @@ fn knot_spacing_and_progressive_degree_affect_cv_and_ep_curves_with_serde_defaul
         NurbsCurve3D::from_cvs_with_options(3, cvs[..3].to_vec(), None, KnotSpacing::Chord, false)
             .is_err()
     );
-
-    // Backwards-compatible serde defaults when new fields are omitted.
-    let legacy_cv: CvCurveSpec =
-        serde_json::from_str(r#"{"degree":3,"controlPoints":[[0,0,0],[1,1,0],[2,1,0],[3,0,0]]}"#)
-            .expect("deserialize legacy CvCurveSpec");
-    assert_eq!(legacy_cv.knot_spacing, KnotSpacing::Chord);
-    assert!(!legacy_cv.progressive_degree);
-    let legacy_ep: EditPointCurveSpec =
-        serde_json::from_str(r#"{"degree":3,"editPoints":[[0,0,0],[1,1,0],[2,0,0],[3,1,0]]}"#)
-            .expect("deserialize legacy EditPointCurveSpec");
-    assert_eq!(legacy_ep.knot_spacing, KnotSpacing::Chord);
-    assert!(!legacy_ep.progressive_degree);
 }
 
 #[test]

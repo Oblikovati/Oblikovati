@@ -7,15 +7,10 @@ use super::super::{
         NurbsSurfacePatch,
         basis::{averaged_clamped_knots, collocation_matrix, solve_linear_system},
     },
-    tool_contract::ContinuityOrder,
     trim_extend::{CurveOnSurface2D, TrimKeepRegion, trim_surface_with_uv_loop},
 };
-use super::edge_eval::SurfaceEdgeSide;
 use super::fillet_solver::FilletStation;
-use super::surface_fillet::{
-    FilletRadiusLaw, FilletTrimType, SurfaceFilletMode, SurfaceFilletSpec,
-    build_surface_fillet_with_trim,
-};
+use super::surface_fillet::{FilletTrimType, SurfaceFilletSpec};
 use crate::feature::non_parametric_base::{
     BrepBodyModel, BrepFaceModel, BrepLumpModel, BrepShellModel, BrepSurfaceModel,
 };
@@ -24,7 +19,6 @@ use serde::{Deserialize, Serialize};
 
 const GEOM_EPS: f64 = 1e-12;
 const EDGE_SNAP_TOL: f64 = 1e-5;
-const SHARED_EDGE_TOL: f64 = 1e-3;
 const COLLINEAR_TOL: f64 = 1e-9;
 
 /// Full output of a Class-A surface fillet operation including optional contact UV curves,
@@ -38,191 +32,6 @@ pub struct SurfaceFilletResult {
     pub contact_cos_a: Option<CurveOnSurface2D>,
     pub contact_cos_b: Option<CurveOnSurface2D>,
     pub stitched_shell: BrepBodyModel,
-}
-
-/// Identifies a shared topological boundary edge between two patches in a multi-face NURBS shell.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ShellSharedEdge {
-    pub face_a: usize,
-    pub side_a: SurfaceEdgeSide,
-    pub face_b: usize,
-    pub side_b: SurfaceEdgeSide,
-    /// True when `side_b` runs in the opposite parametric direction to `side_a`.
-    pub reversed: bool,
-}
-
-/// Parameters for filleting a shared edge on a multi-face NURBS shell.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ShellEdgeFilletSpec {
-    pub mode: SurfaceFilletMode,
-    pub radius: f64,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub radius_law: Option<FilletRadiusLaw>,
-    pub form_factor: f64,
-    pub continuity: ContinuityOrder,
-    #[serde(default)]
-    pub trim_type: FilletTrimType,
-    #[serde(default)]
-    pub flip_normal_a: bool,
-    #[serde(default)]
-    pub flip_normal_b: bool,
-    #[serde(default = "default_shell_u_samples")]
-    pub u_samples: usize,
-}
-
-fn default_shell_u_samples() -> usize {
-    9
-}
-
-impl ShellEdgeFilletSpec {
-    /// Convert into a `SurfaceFilletSpec` bound to the two incident shell faces.
-    pub fn to_surface_fillet_spec(
-        &self,
-        surface_a: NurbsSurfacePatch,
-        surface_b: NurbsSurfacePatch,
-    ) -> SurfaceFilletSpec {
-        SurfaceFilletSpec {
-            surface_a,
-            surface_b,
-            mode: self.mode,
-            radius: self.radius,
-            radius_law: self.radius_law.clone(),
-            form_factor: self.form_factor,
-            continuity: self.continuity,
-            trim_type: self.trim_type,
-            flip_normal_a: self.flip_normal_a,
-            flip_normal_b: self.flip_normal_b,
-            u_samples: self.u_samples,
-        }
-    }
-}
-
-/// Output of `build_shell_edge_fillet`, carrying the resolved shared edge, the fillet result,
-/// and the updated multi-face shell body.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ShellEdgeFilletResult {
-    pub shared_edge: ShellSharedEdge,
-    pub fillet: SurfaceFilletResult,
-    pub updated_shell: BrepBodyModel,
-}
-
-/// Locate all shared boundary edges between pairs of patches in `patches` within `tol` (cm).
-pub fn find_shell_shared_edges(patches: &[NurbsSurfacePatch], tol: f64) -> Vec<ShellSharedEdge> {
-    let sides = [
-        SurfaceEdgeSide::UMin,
-        SurfaceEdgeSide::UMax,
-        SurfaceEdgeSide::VMin,
-        SurfaceEdgeSide::VMax,
-    ];
-    let mut shared = Vec::new();
-    for i in 0..patches.len() {
-        for j in (i + 1)..patches.len() {
-            'pair: for &side_a in &sides {
-                for &side_b in &sides {
-                    if let Some(reversed) =
-                        edges_match(&patches[i], side_a, &patches[j], side_b, tol)
-                    {
-                        shared.push(ShellSharedEdge {
-                            face_a: i,
-                            side_a,
-                            face_b: j,
-                            side_b,
-                            reversed,
-                        });
-                        break 'pair;
-                    }
-                }
-            }
-        }
-    }
-    shared
-}
-
-/// Fillet the shared edge `shared_edge_index` on a multi-face NURBS shell `patches`.
-///
-/// Locates the two incident faces of `shared_edge_index`, runs the edge fillet with
-/// `spec.trim_type`, and returns the updated multi-face shell.
-pub fn build_shell_edge_fillet(
-    patches: &[NurbsSurfacePatch],
-    shared_edge_index: usize,
-    spec: &ShellEdgeFilletSpec,
-) -> Result<ShellEdgeFilletResult, String> {
-    let shared_edges = find_shell_shared_edges(patches, SHARED_EDGE_TOL);
-    let shared_edge = *shared_edges.get(shared_edge_index).ok_or_else(|| {
-        format!(
-            "shared_edge_index {shared_edge_index} out of range (shell has {} shared edges)",
-            shared_edges.len()
-        )
-    })?;
-
-    let surf_a = patches[shared_edge.face_a].clone();
-    let surf_b = patches[shared_edge.face_b].clone();
-
-    let sign_candidates = [
-        (spec.flip_normal_a, spec.flip_normal_b),
-        (!spec.flip_normal_a, spec.flip_normal_b),
-        (spec.flip_normal_a, !spec.flip_normal_b),
-        (!spec.flip_normal_a, !spec.flip_normal_b),
-    ];
-
-    let mut last_err = String::new();
-    let mut fillet_opt = None;
-    for (fa, fb) in sign_candidates {
-        let mut s = spec.to_surface_fillet_spec(surf_a.clone(), surf_b.clone());
-        s.flip_normal_a = fa;
-        s.flip_normal_b = fb;
-        match build_surface_fillet_with_trim(&s) {
-            Ok(res) => {
-                fillet_opt = Some(res);
-                break;
-            }
-            Err(e) => last_err = e,
-        }
-    }
-    let fillet = fillet_opt.ok_or_else(|| {
-        format!("shell edge fillet failed on shared edge {shared_edge_index}: {last_err}")
-    })?;
-
-    let mut faces = Vec::with_capacity(patches.len() + 1);
-    for (idx, patch) in patches.iter().enumerate() {
-        if idx == shared_edge.face_a {
-            faces.push(support_face_for_shell(
-                patch,
-                fillet.trimmed_surface_a.as_ref(),
-                fillet.contact_cos_a.as_ref(),
-            ));
-        } else if idx == shared_edge.face_b {
-            faces.push(support_face_for_shell(
-                patch,
-                fillet.trimmed_surface_b.as_ref(),
-                fillet.contact_cos_b.as_ref(),
-            ));
-        } else {
-            faces.push(patch_to_face(patch));
-        }
-    }
-    faces.push(patch_to_face(&fillet.fillet_patch));
-    let face_indices: Vec<i32> = (0..faces.len() as i32).collect();
-    let updated_shell = BrepBodyModel {
-        solid: false,
-        vertices: Vec::new(),
-        edges: Vec::new(),
-        faces,
-        lumps: vec![BrepLumpModel {
-            shells: vec![BrepShellModel {
-                faces: face_indices,
-            }],
-            wires: Vec::new(),
-        }],
-    };
-    Ok(ShellEdgeFilletResult {
-        shared_edge,
-        fillet,
-        updated_shell,
-    })
 }
 
 pub(crate) fn assemble_fillet_result(
@@ -446,30 +255,6 @@ fn simplify_collinear_uv(pts: &[[f64; 2]]) -> Vec<[f64; 2]> {
     out
 }
 
-fn edges_match(
-    a: &NurbsSurfacePatch,
-    side_a: SurfaceEdgeSide,
-    b: &NurbsSurfacePatch,
-    side_b: SurfaceEdgeSide,
-    tol: f64,
-) -> Option<bool> {
-    let samples = [0.0, 0.25, 0.5, 0.75, 1.0];
-    let fwd = samples.iter().all(|&s| {
-        let (ua, va) = side_a.surface_uv(a, s);
-        let (ub, vb) = side_b.surface_uv(b, s);
-        vec3::dist(a.eval(ua, va), b.eval(ub, vb)) <= tol
-    });
-    if fwd {
-        return Some(false);
-    }
-    let rev = samples.iter().all(|&s| {
-        let (ua, va) = side_a.surface_uv(a, s);
-        let (ub, vb) = side_b.surface_uv(b, 1.0 - s);
-        vec3::dist(a.eval(ua, va), b.eval(ub, vb)) <= tol
-    });
-    if rev { Some(true) } else { None }
-}
-
 fn patch_to_face(patch: &NurbsSurfacePatch) -> BrepFaceModel {
     BrepFaceModel {
         surface: BrepSurfaceModel {
@@ -479,21 +264,4 @@ fn patch_to_face(patch: &NurbsSurfacePatch) -> BrepFaceModel {
         },
         ..Default::default()
     }
-}
-
-fn support_face_for_shell(
-    patch: &NurbsSurfacePatch,
-    trimmed: Option<&BrepBodyModel>,
-    cos: Option<&CurveOnSurface2D>,
-) -> BrepFaceModel {
-    if let Some(body) = trimmed
-        && let Some(face) = body.faces.first()
-    {
-        return face.clone();
-    }
-    let mut face = patch_to_face(patch);
-    if let Some(c) = cos {
-        c.attach_to_face(&mut face);
-    }
-    face
 }

@@ -75,10 +75,7 @@ mod surface_trim_evaluation;
 mod surfacing_evaluation;
 mod thicken_offset_evaluation;
 mod work_plane_evaluation;
-pub use super::work_plane::{
-    WorkPlaneProgramRecipe as PartFeatureProgramRecipe,
-    WorkPlaneProgramRecipeError as PartFeatureProgramRecipeError,
-};
+pub use super::work_plane::{PartFeatureProgramRecipe, PartFeatureProgramRecipeError};
 pub use error::PartFeatureProgramError;
 /// One owned datum or body input in the common ordered feature program.
 #[derive(Clone, Debug, PartialEq)]

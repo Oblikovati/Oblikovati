@@ -9,14 +9,14 @@ use super::surface_align_helpers::{
 };
 use super::surface_align_refine::{
     closest_param_on_curve_norm, estimate_edge_param_range, extract_boundary_curve,
-    max_patch_displacement, refine_slave_to_match_master_edge,
+    refine_slave_to_match_master_edge,
 };
 use crate::surfacing::blend_curve::{CurveEnd, measure_curve_junction_continuity};
 use crate::surfacing::curves::NurbsCurve3D;
 use crate::surfacing::curves_math::{basis_funs_ders, find_span, solve_linear_system_3d};
 use crate::surfacing::primary_surfaces::NurbsSurfacePatch;
 use crate::surfacing::symmetry::SurfaceBoundaryEdge;
-use crate::surfacing::tool_contract::{ClassAContinuityTolerances, ContinuityOrder};
+use crate::surfacing::tool_contract::ContinuityOrder;
 use crate::vec3;
 use serde::{Deserialize, Serialize};
 
@@ -73,10 +73,14 @@ pub struct SurfaceEdgeContinuityReport {
     pub max_curvature_rate_rel_err: f64,
 }
 
+#[cfg(test)]
 impl SurfaceEdgeContinuityReport {
     /// Return whether every sampled point along the edge satisfies `order` within `tolerances`.
-    /// Example: `report.meets(ContinuityOrder::G2Curvature, ClassAContinuityTolerances::default())`.
-    pub fn meets(&self, order: ContinuityOrder, tolerances: ClassAContinuityTolerances) -> bool {
+    pub fn meets(
+        &self,
+        order: ContinuityOrder,
+        tolerances: crate::surfacing::tool_contract::ClassAContinuityTolerances,
+    ) -> bool {
         let Some(rank) = continuity_rank(order) else {
             return true;
         };
@@ -145,83 +149,6 @@ pub fn measure_surface_edge_continuity(
         max_curvature_rel_err,
         max_curvature_rate_rel_err,
     })
-}
-
-/// Before/after continuity and CV displacement summary for `alignSurface` (Gap 20, #4254).
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AlignSurfaceReport {
-    /// Maximum Euclidean position gap along the shared edge before alignment (patch units).
-    pub gap_before: f64,
-    /// Maximum Euclidean position gap along the shared edge after alignment (patch units).
-    pub gap_after: f64,
-    /// Maximum cross-boundary tangent angle deviation before alignment (degrees).
-    pub angle_before_deg: f64,
-    /// Maximum cross-boundary tangent angle deviation after alignment (degrees).
-    pub angle_after_deg: f64,
-    /// Maximum Euclidean displacement applied to any slave control vertex (patch units).
-    pub max_cv_delta: f64,
-}
-
-/// Compute before/after edge continuity and max CV displacement for an alignment operation.
-pub fn compute_align_surface_report(
-    master: &NurbsSurfacePatch,
-    master_edge: SurfaceBoundaryEdge,
-    slave_before: &NurbsSurfacePatch,
-    slave_after: &NurbsSurfacePatch,
-    slave_edge: SurfaceBoundaryEdge,
-    samples: usize,
-) -> Result<AlignSurfaceReport, String> {
-    let before =
-        measure_surface_edge_continuity(master, master_edge, slave_before, slave_edge, samples)?;
-    let after =
-        measure_surface_edge_continuity(master, master_edge, slave_after, slave_edge, samples)?;
-    let max_cv_delta = max_patch_displacement(slave_before, slave_after);
-    Ok(AlignSurfaceReport {
-        gap_before: before.max_position_gap_mm * 0.1,
-        gap_after: after.max_position_gap_mm * 0.1,
-        angle_before_deg: before.max_tangent_angle_deg,
-        angle_after_deg: after.max_tangent_angle_deg,
-        max_cv_delta,
-    })
-}
-
-/// Align `slave` along `slave_edge` to match `master` along `master_edge` and return both the
-/// aligned patch and its before/after [`AlignSurfaceReport`].
-pub fn align_surface_edge_with_report(
-    master: &NurbsSurfacePatch,
-    master_edge: SurfaceBoundaryEdge,
-    slave: &NurbsSurfacePatch,
-    slave_edge: SurfaceBoundaryEdge,
-    order: ContinuityOrder,
-    options: AlignSurfaceOptions,
-) -> Result<(NurbsSurfacePatch, AlignSurfaceReport), String> {
-    let aligned =
-        align_surface_edge_with_options(master, master_edge, slave, slave_edge, order, options)?;
-    let report =
-        compute_align_surface_report(master, master_edge, slave, &aligned, slave_edge, 17)?;
-    Ok((aligned, report))
-}
-
-/// Align `slave` along `slave_edge` to match `master` along `master_edge` at continuity `order`.
-/// Adjusts slave boundary CV rows: row `0` for G0, rows `0..=1` for G1, rows `0..=2` for G2,
-/// and rows `0..=3` for G3, solving exact cross-boundary derivatives at the Greville abscissae.
-/// Example: `let aligned = align_surface_edge(&m, SurfaceBoundaryEdge::UMax, &s, SurfaceBoundaryEdge::UMin, ContinuityOrder::G2Curvature)?;`.
-pub fn align_surface_edge(
-    master: &NurbsSurfacePatch,
-    master_edge: SurfaceBoundaryEdge,
-    slave: &NurbsSurfacePatch,
-    slave_edge: SurfaceBoundaryEdge,
-    order: ContinuityOrder,
-) -> Result<NurbsSurfacePatch, String> {
-    align_surface_edge_with_options(
-        master,
-        master_edge,
-        slave,
-        slave_edge,
-        order,
-        AlignSurfaceOptions::default(),
-    )
 }
 
 /// Align `slave` along `slave_edge` to match `master` along `master_edge` at continuity `order`,

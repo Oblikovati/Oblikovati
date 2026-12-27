@@ -15,8 +15,8 @@ pub(crate) use reads::plane_key;
 mod result;
 mod visibility;
 pub use super::work_plane::{
-    WorkPlaneProgramRecipe as WorkGeometryProgramRecipe,
-    WorkPlaneProgramRecipeError as WorkGeometryProgramRecipeError,
+    PartFeatureProgramRecipe as WorkGeometryProgramRecipe,
+    PartFeatureProgramRecipeError as WorkGeometryProgramRecipeError,
 };
 use super::{
     AuthoredFeature, FeatureId, FeatureReplayError, FeatureSequence, work_axis::WorkAxisLine,
