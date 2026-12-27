@@ -30,6 +30,26 @@ pub(crate) fn check_facade_file(
     Ok(violations)
 }
 
+pub(crate) fn check_no_pub_test_mods(crate_name: &str, lib_rs: &Path) -> BuildResult<Vec<String>> {
+    let parsed = syn::parse_file(&read_text(lib_rs)?)
+        .map_err(|error| format!("{}: syn parse failed: {error}", lib_rs.display()))?;
+    let mut violations = Vec::new();
+    for item in &parsed.items {
+        if let Item::Mod(m) = item
+            && is_public(&m.vis)
+            && m.ident.to_string().starts_with("test_")
+        {
+            push_facade(
+                &mut violations,
+                crate_name,
+                lib_rs,
+                &format!("white-box `pub mod {}`", m.ident),
+            );
+        }
+    }
+    Ok(violations)
+}
+
 fn check_facade_items(ctx: &FacadeCtx<'_>, items: &[Item], max_items: usize) -> Vec<String> {
     let mut violations = Vec::new();
     let exported: usize = items
