@@ -75,6 +75,12 @@ impl GuiSketchTool {
             Self::CenterRectangle => "Center Rect.",
             Self::ThreePointRectangle => "3-Pt Rect.",
             Self::ThreePointCenterRectangle => "3-Pt Center Rect.",
+            other => other.curve_or_slot_label(),
+        }
+    }
+
+    fn curve_or_slot_label(self) -> &'static str {
+        match self {
             Self::ThreePointCircle => "3-Point Circle",
             Self::TangentCircle => "Tangent Circle",
             Self::ThreePointArc => "3-Point Arc",
@@ -89,6 +95,7 @@ impl GuiSketchTool {
             Self::SlotCenterPoint => "Center Point Slot",
             Self::SlotArc => "Three Point Arc Slot",
             Self::SlotCenterPointArc => "Center Point Arc Slot",
+            _ => unreachable!(),
         }
     }
 }

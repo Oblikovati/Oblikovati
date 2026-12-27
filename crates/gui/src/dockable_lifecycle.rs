@@ -112,64 +112,27 @@ impl DockRegistry {
     ) -> Result<(), String> {
         let title = validate_title(title)?;
         let state = Rc::clone(&state.0);
-        if self
-            .windows
-            .iter()
-            .any(|entry| Rc::ptr_eq(&entry.state, &state))
-        {
+        if self.windows.iter().any(|e| Rc::ptr_eq(&e.state, &state)) {
             return Err(format!(
                 "dockable window {title:?}: expected one registration per owner"
             ));
         }
-        self.windows.push(DockRegistryEntry {
-            title,
-            state,
-            was_open: false,
-            #[cfg(test)]
-            owner_type: std::any::type_name::<T>(),
-        });
+        self.windows.push(new_registry_entry::<T>(title, state));
         Ok(())
     }
+
     pub(crate) fn reconcile(
         &mut self,
         mut closed: impl FnMut(&std::ffi::CStr),
     ) -> Result<bool, String> {
         let active = self.active_identities()?;
-        let mut changed = false;
-        let mut index = 0;
+        let (mut changed, mut index) = (false, 0);
         self.windows.retain_mut(|entry| {
-            let entry_index = index;
+            let idx = index;
             index += 1;
-            let dropped = Rc::strong_count(&entry.state) == 1;
-            let state = &entry.state;
-            let old_identity = crate::widget_abi::dock_window_identity(&entry.title);
-            let next_title = state.title.borrow().clone();
-            let next_identity = next_title
-                .as_ref()
-                .map(|title| crate::widget_abi::dock_window_identity(title));
-            let renamed = entry.was_open && next_identity.is_some_and(|id| id != old_identity);
-            let pending = state.close_pending.replace(false);
-            let dropped_open =
-                dropped && (entry.was_open || state.visibility.get() == DockVisibility::Open);
-            if renamed && !active.contains_key(&old_identity) {
-                closed(&entry.title);
-                changed = true;
-            }
-            let final_title = next_title.as_ref().unwrap_or(&entry.title);
-            let final_identity = crate::widget_abi::dock_window_identity(final_title);
-            let owned_suspension = state.visibility.get() == DockVisibility::Suspended
-                && active.get(&final_identity) == Some(&entry_index);
-            if (pending || dropped_open)
-                && (!active.contains_key(&final_identity) || owned_suspension)
-            {
-                closed(final_title);
-                changed = true;
-            }
-            if let Some(title) = next_title {
-                entry.title = title;
-            }
-            entry.was_open = state.visibility.get() == DockVisibility::Open;
-            !dropped
+            let (keep, entry_changed) = reconcile_entry(entry, idx, &active, &mut closed);
+            changed |= entry_changed;
+            keep
         });
         self.sync_active_history();
         Ok(changed)
@@ -270,6 +233,76 @@ impl DockRegistry {
         Ok(active)
     }
 }
+fn reconcile_entry(
+    entry: &mut DockRegistryEntry,
+    entry_index: usize,
+    active: &BTreeMap<u32, usize>,
+    closed: &mut impl FnMut(&std::ffi::CStr),
+) -> (bool, bool) {
+    let dropped = Rc::strong_count(&entry.state) == 1;
+    let state = &entry.state;
+    let next_title = state.title.borrow().clone();
+    let mut changed = close_if_renamed(entry, next_title.as_deref(), active, closed);
+    let final_title = next_title.as_deref().unwrap_or(&entry.title);
+    changed |=
+        close_if_pending_or_dropped(entry, entry_index, (dropped, final_title), active, closed);
+    if let Some(title) = next_title {
+        entry.title = title;
+    }
+    entry.was_open = state.visibility.get() == DockVisibility::Open;
+    (!dropped, changed)
+}
+
+fn close_if_renamed(
+    entry: &DockRegistryEntry,
+    next_title: Option<&std::ffi::CStr>,
+    active: &BTreeMap<u32, usize>,
+    closed: &mut impl FnMut(&std::ffi::CStr),
+) -> bool {
+    let old_id = crate::widget_abi::dock_window_identity(&entry.title);
+    let next_id = next_title.map(crate::widget_abi::dock_window_identity);
+    let renamed = entry.was_open && next_id.is_some_and(|id| id != old_id);
+    if renamed && !active.contains_key(&old_id) {
+        closed(&entry.title);
+        return true;
+    }
+    false
+}
+
+fn close_if_pending_or_dropped(
+    entry: &DockRegistryEntry,
+    entry_index: usize,
+    (dropped, final_title): (bool, &std::ffi::CStr),
+    active: &BTreeMap<u32, usize>,
+    closed: &mut impl FnMut(&std::ffi::CStr),
+) -> bool {
+    let state = &entry.state;
+    let pending = state.close_pending.replace(false);
+    let dropped_open =
+        dropped && (entry.was_open || state.visibility.get() == DockVisibility::Open);
+    let final_id = crate::widget_abi::dock_window_identity(final_title);
+    let suspended = state.visibility.get() == DockVisibility::Suspended
+        && active.get(&final_id) == Some(&entry_index);
+    if (pending || dropped_open) && (!active.contains_key(&final_id) || suspended) {
+        closed(final_title);
+        return true;
+    }
+    false
+}
+
+fn new_registry_entry<T: 'static>(
+    title: std::ffi::CString,
+    state: Rc<DockStateValue>,
+) -> DockRegistryEntry {
+    DockRegistryEntry {
+        title,
+        state,
+        was_open: false,
+        #[cfg(test)]
+        owner_type: std::any::type_name::<T>(),
+    }
+}
+
 fn validate_title(title: &str) -> Result<std::ffi::CString, String> {
     std::ffi::CString::new(title)
         .map_err(|_| format!("dockable window title {title:?}: expected NUL-free text"))

@@ -120,75 +120,117 @@ pub(crate) fn draw_dialog(
     staged_frequency: &mut PromptFrequency,
 ) {
     let Some(dialog) = state.constraint_dialog else {
-        *open = false;
-        *prompts_open = false;
+        (*open, *prompts_open) = (false, false);
         return;
     };
     let prompt = prompt_for_dialog(dialog.kind);
-    if !*open {
-        *staged_frequency = prompt
-            .map(|item| state.prompts.frequency(item))
-            .unwrap_or(PromptFrequency::AlwaysShow);
-        *prompts_open = false;
-        ui.open_popup(dialog.kind.title());
-        *open = true;
+    let flags = (&mut *open, &mut *prompts_open, &mut *staged_frequency);
+    sync_dialog_open(ui, state, dialog.kind, prompt, flags);
+    if let Some(_modal) = begin_constraint_modal(ui, dialog.kind.title()) {
+        draw_dialog_body(ui, dialog.kind, prompt, prompts_open, staged_frequency);
+        draw_dialog_actions(ui, state, dialog.kind, (prompt, *staged_frequency), actions);
     }
-    let Some(_modal) = ui
-        .modal_popup_config(dialog.kind.title())
+}
+
+fn begin_constraint_modal<'ui>(ui: &'ui Ui, title: &str) -> Option<imgui::PopupToken<'ui>> {
+    ui.modal_popup_config(title)
         .always_auto_resize(true)
         .begin_popup()
-    else {
-        return;
-    };
-    crate::declarative::accessible_values::record_modal(ui, dialog.kind.title());
-    for line in dialog.kind.text() {
+}
+
+fn sync_dialog_open(
+    ui: &Ui,
+    state: &GuiCommandState,
+    kind: GuiConstraintDialogKind,
+    prompt: Option<ApplicationPrompt>,
+    (open, prompts_open, staged): (&mut bool, &mut bool, &mut PromptFrequency),
+) {
+    if !*open {
+        *staged = prompt.map_or(PromptFrequency::AlwaysShow, |p| state.prompts.frequency(p));
+        *prompts_open = false;
+        ui.open_popup(kind.title());
+        *open = true;
+    }
+}
+
+fn draw_dialog_body(
+    ui: &Ui,
+    kind: GuiConstraintDialogKind,
+    prompt: Option<ApplicationPrompt>,
+    prompts_open: &mut bool,
+    staged: &mut PromptFrequency,
+) {
+    crate::declarative::accessible_values::record_modal(ui, kind.title());
+    for line in kind.text() {
         ui.plain_text(line);
     }
-    if dialog.kind == GuiConstraintDialogKind::DimensionStaysDriven {
+    if kind == GuiConstraintDialogKind::DimensionStaysDriven {
         draw_style_errors(ui);
     }
     if prompt.is_some() {
+        draw_prompt_frequency_selector(ui, prompts_open, staged);
+    }
+}
+
+fn draw_prompt_frequency_selector(ui: &Ui, prompts_open: &mut bool, staged: &mut PromptFrequency) {
+    ui.spacing();
+    let label = ["Prompts >>", "Prompts <<"][usize::from(*prompts_open)];
+    if crate::widget_abi::button(ui, label, [0.0; 2]) {
+        *prompts_open = !*prompts_open;
+    }
+    if *prompts_open {
         ui.spacing();
-        let label = ["Prompts >>", "Prompts <<"][usize::from(*prompts_open)];
-        if crate::widget_abi::button(ui, label, [0.0; 2]) {
-            *prompts_open = !*prompts_open;
-        }
-        if *prompts_open {
-            ui.spacing();
-            for frequency in PromptFrequency::ALL {
-                let selected = *staged_frequency == frequency;
-                if ui.radio_row(frequency.label(), selected) {
-                    *staged_frequency = frequency;
-                }
+        for frequency in PromptFrequency::ALL {
+            if ui.radio_row(frequency.label(), *staged == frequency) {
+                *staged = frequency;
             }
         }
     }
+}
+
+fn draw_dialog_actions(
+    ui: &Ui,
+    state: &GuiCommandState,
+    kind: GuiConstraintDialogKind,
+    (prompt, staged): (Option<ApplicationPrompt>, PromptFrequency),
+    actions: &mut Vec<GuiShellAction>,
+) {
     ui.spacing();
     if let Some(prompt) = prompt {
-        if crate::widget_abi::button(ui, "OK", [0.0; 2]) {
-            let current = state.prompts.frequency(prompt);
-            if *staged_frequency != current {
-                actions.push(GuiShellAction::SetPromptFrequency {
-                    prompt,
-                    frequency: *staged_frequency,
-                });
-            }
-            ui.close_current_popup();
-            actions.push(GuiShellAction::DismissConstraintDialog);
-        }
+        draw_prompt_ok_button(ui, state, prompt, staged, actions);
         ui.same_line();
     }
-    if matches!(
-        dialog.kind,
-        GuiConstraintDialogKind::OverConstrainedDimension(_)
-    ) {
-        if crate::widget_abi::button(ui, "Accept", [0.; 2]) {
-            ui.close_current_popup();
-            actions.push(GuiShellAction::MakeRefusedDimensionDriven);
-        }
-        ui.same_line();
+    if matches!(kind, GuiConstraintDialogKind::OverConstrainedDimension(_)) {
+        draw_accept_driven_button(ui, actions);
     }
     if crate::widget_abi::button(ui, "Cancel", [0.0; 2]) {
+        ui.close_current_popup();
+        actions.push(GuiShellAction::DismissConstraintDialog);
+    }
+}
+
+fn draw_accept_driven_button(ui: &Ui, actions: &mut Vec<GuiShellAction>) {
+    if crate::widget_abi::button(ui, "Accept", [0.; 2]) {
+        ui.close_current_popup();
+        actions.push(GuiShellAction::MakeRefusedDimensionDriven);
+    }
+    ui.same_line();
+}
+
+fn draw_prompt_ok_button(
+    ui: &Ui,
+    state: &GuiCommandState,
+    prompt: ApplicationPrompt,
+    staged: PromptFrequency,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    if crate::widget_abi::button(ui, "OK", [0.0; 2]) {
+        if staged != state.prompts.frequency(prompt) {
+            actions.push(GuiShellAction::SetPromptFrequency {
+                prompt,
+                frequency: staged,
+            });
+        }
         ui.close_current_popup();
         actions.push(GuiShellAction::DismissConstraintDialog);
     }
@@ -230,38 +272,33 @@ fn draw_cursor_badge(ui: &Ui, choice: GuiSketchConstraint) {
     }
     let at = [mouse[0] + 14.0, mouse[1] + 14.0];
     let size = ui.calc_text_size(label);
-    let pad = 3.0;
     let list = ui.get_foreground_draw_list();
-    list.add_rect(
-        [at[0] - pad, at[1] - pad],
-        [at[0] + size[0] + pad + 14.0, at[1] + size[1] + pad],
-        [0.14, 0.16, 0.22, 0.92],
-    )
-    .filled(true)
-    .build();
-    list.add_rect(
-        [at[0] - pad, at[1] - pad],
-        [at[0] + size[0] + pad + 14.0, at[1] + size[1] + pad],
-        [0.51, 0.45, 0.98, 1.0],
-    )
-    .build();
-    let mid_y = at[1] + size[1] * 0.5;
-    if choice == GuiSketchConstraint::Horizontal {
-        list.add_line(
-            [at[0], mid_y],
-            [at[0] + 10.0, mid_y],
-            [0.18, 0.83, 0.75, 1.0],
-        )
-        .thickness(2.0)
+    draw_badge_frame(&list, at, size);
+    draw_badge_glyph(&list, at, size, choice == GuiSketchConstraint::Horizontal);
+    list.add_text([at[0] + 13.0, at[1]], [0.95, 0.96, 0.99, 1.0], label);
+}
+
+fn draw_badge_frame(list: &imgui::DrawListMut<'_>, at: [f32; 2], size: [f32; 2]) {
+    let pad = 3.0;
+    let min = [at[0] - pad, at[1] - pad];
+    let max = [at[0] + size[0] + pad + 14.0, at[1] + size[1] + pad];
+    list.add_rect(min, max, [0.14, 0.16, 0.22, 0.92])
+        .filled(true)
         .build();
+    list.add_rect(min, max, [0.51, 0.45, 0.98, 1.0]).build();
+}
+
+fn draw_badge_glyph(list: &imgui::DrawListMut<'_>, at: [f32; 2], size: [f32; 2], horizontal: bool) {
+    let (a, b) = if horizontal {
+        let mid_y = at[1] + size[1] * 0.5;
+        ([at[0], mid_y], [at[0] + 10.0, mid_y])
     } else {
-        list.add_line(
+        (
             [at[0] + 5.0, at[1] + 1.0],
             [at[0] + 5.0, at[1] + size[1] - 1.0],
-            [0.18, 0.83, 0.75, 1.0],
         )
+    };
+    list.add_line(a, b, [0.18, 0.83, 0.75, 1.0])
         .thickness(2.0)
         .build();
-    }
-    list.add_text([at[0] + 13.0, at[1]], [0.95, 0.96, 0.99, 1.0], label);
 }
