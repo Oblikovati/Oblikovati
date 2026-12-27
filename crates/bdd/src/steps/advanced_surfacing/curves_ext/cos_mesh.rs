@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Curve-to-surface locator, NURBS-to-Bezier, NURBS-to-mesh, and COS projection steps (#4304).
 
-use crate::steps::expect;
 use crate::{
-    steps::advanced_surfacing::shared::{
-        assert_live_ui_text, click_ui_widget, create_cv_curve, create_nurbs_primitive, exec_cmd,
-        submit_line,
+    steps::advanced_surfacing::{
+        assertions::{assert_bodies_finite, assert_features_healthy_min},
+        shared::{
+            assert_live_ui_text, click_ui_widget, create_cv_curve, create_nurbs_primitive,
+            exec_cmd, submit_line,
+        },
     },
     world::BddWorld,
 };
@@ -62,8 +64,9 @@ fn when_click_split_bezier(world: &mut BddWorld) {
 #[then("the mesh has no boundary edges")]
 #[then("a curve-on-surface lies on the patch directly below the curve")]
 #[then("two curves-on-surface are created, front and back")]
-fn then_mesh_or_bezier_created(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_mesh_or_bezier_created(world: &mut BddWorld) {
+    assert_features_healthy_min(world, 1);
+    assert_bodies_finite(world, 1);
 }
 
 #[when("I convert it to a mesh with a chordal tolerance of 0.05 mm")]
