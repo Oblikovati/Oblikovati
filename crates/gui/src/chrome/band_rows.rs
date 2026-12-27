@@ -23,21 +23,11 @@ pub(super) fn ribbon_contents(
     crate::widget_abi::cursor_position(ui, [0., tab_top]);
     ribbon_menu_row(ui, request, owners, actions);
     if owners.ribbon.display.placement == RibbonPlacement::Top {
-        draw_top_ribbon_rows(
-            ui,
-            commands,
-            owners,
-            frame,
-            (tab_top, row_h, open_menu),
-            actions,
-        );
+        let rows = (tab_top, row_h, open_menu);
+        draw_top_ribbon_rows(ui, commands, owners, frame, rows, actions);
     }
-    crate::theme_editor::panel(
-        ui,
-        request.commands.theme.as_ref(),
-        owners.theme_editor,
-        actions,
-    );
+    let theme = request.commands.theme.as_ref();
+    crate::theme_editor::panel(ui, theme, owners.theme_editor, actions);
 }
 
 fn draw_top_ribbon_rows(
@@ -95,25 +85,19 @@ fn draw_app_bar_contents(
     height: f32,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    owners
-        .icons
-        .brand_mark(ui, !owners.quick_access.below_ribbon);
-    if !owners.quick_access.below_ribbon {
+    let inline = !owners.quick_access.below_ribbon;
+    owners.icons.brand_mark(ui, inline);
+    if inline {
         let (icons, cat, tips) = (owners.icons, owners.catalog, &owners.ribbon.tips);
         owners
             .quick_access
             .row(ui, icons, cat, &request.commands, actions, tips);
     }
     document_title::draw(ui, &request.commands, owners.home_active, height);
-    let (icons, cat, router, ev) = (
-        owners.icons,
-        owners.catalog,
-        owners.router,
-        &mut *owners.declarative_events,
-    );
+    let (icons, cat, router) = (owners.icons, owners.catalog, owners.router);
     owners
         .command_search
-        .draw_in_app_bar(ui, icons, cat, router, ev);
+        .draw_in_app_bar(ui, icons, cat, router, owners.declarative_events);
 }
 
 fn ribbon_menu_row(

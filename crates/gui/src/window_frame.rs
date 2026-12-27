@@ -38,8 +38,26 @@ pub(crate) fn draw(
         interaction,
         focus,
     );
+    finish_window_frame(
+        ui,
+        request.layout_scale(),
+        (width, bar_height),
+        act,
+        &mut ctrls,
+        interaction,
+    )
+}
+
+fn finish_window_frame(
+    ui: &Ui,
+    scale: [f32; 2],
+    (width, bar_height): (f32, f32),
+    act: Option<GuiWindowAction>,
+    ctrls: &mut ControlResults,
+    interaction: &mut FrameInteraction,
+) -> (Option<GuiWindowAction>, crate::GuiWindowControls) {
     interaction.popup_press.finish_frame(ui);
-    scale_control_bounds(&mut ctrls.bounds, request.layout_scale());
+    scale_control_bounds(&mut ctrls.bounds, scale);
     let gesture = || bar_gesture(ui, width, bar_height, &mut interaction.drag_armed);
     let out = crate::GuiWindowControls {
         bounds: ctrls.bounds,

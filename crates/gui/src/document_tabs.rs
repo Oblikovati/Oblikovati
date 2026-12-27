@@ -209,11 +209,17 @@ impl DocumentTabs {
         let Some(id) = self.pressed_tab.take() else {
             return;
         };
-        let above_strip = ui.io().mouse_pos[1] < strip_top - DETACH_DISTANCE;
-        let state = &request.commands;
-        if !above_strip || !is_drawing(state, id) {
-            return;
+        if ui.io().mouse_pos[1] < strip_top - DETACH_DISTANCE && is_drawing(&request.commands, id) {
+            self.detach_drawing(&request.commands, id, actions);
         }
+    }
+
+    fn detach_drawing(
+        &mut self,
+        state: &crate::GuiCommandState,
+        id: u64,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
         let workspace = next_attached(state, id, &self.detached)
             .map_or(GuiShellAction::ShowHome, |id| {
                 GuiShellAction::ActivateDocument(ActivateDocumentArgs { id })
@@ -243,7 +249,39 @@ fn document_strip(
     owner: &mut StripOwner<'_>,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let state = &request.commands;
+    let tabs = ordered_attached_tabs(ui, &request.commands, owner);
+    let (widths, available) = (tab_widths(ui, &tabs), ui.content_region_avail()[0]);
+    let overflow = widths.iter().sum::<f32>() > available;
+    let room = if overflow {
+        available - ARROWS_WIDTH
+    } else {
+        available
+    };
+    let active = active_tab_index(&request.commands, &tabs, owner.home.active);
+    let (first, count) = visible_tabs(
+        &widths,
+        room,
+        if overflow { *owner.first_tab } else { 0 },
+        active,
+        owner.reveal_active,
+    );
+    let shown = &tabs[first..first + count];
+    update_strip_subset(owner, shown, first);
+    let offscreen = active.is_none_or(|i| !(first..first + count).contains(&i));
+    draw_strip_tab_bar(ui, request, owner, shown, (room, offscreen), actions);
+    finish_strip_frame(
+        ui,
+        owner,
+        available,
+        (overflow, first + count < widths.len()),
+    );
+}
+
+fn ordered_attached_tabs<'a>(
+    ui: &Ui,
+    state: &'a crate::GuiCommandState,
+    owner: &mut StripOwner<'_>,
+) -> Vec<StripTab<'a>> {
     owner
         .order
         .begin_input(ui.is_mouse_clicked(imgui::MouseButton::Left));
@@ -256,53 +294,63 @@ fn document_strip(
         StripTab::Document(tab) => !owner.detached.contains(&tab.row.id),
     });
     tabs.sort_by_key(|tab| owner.order.rank(tab.key()));
-    let widths = tab_widths(ui, &tabs);
-    let available = ui.content_region_avail()[0];
-    let overflow = widths.iter().sum::<f32>() > available;
-    let room = if overflow {
-        available - ARROWS_WIDTH
-    } else {
-        available
-    };
-    let active = active_tab_index(state, &tabs, owner.home.active);
-    let start = if overflow { *owner.first_tab } else { 0 };
-    let (first, count) = visible_tabs(&widths, room, start, active, owner.reveal_active);
-    // A tab reappearing in the strip lays out on its second frame, as a new one does.
-    let shown = &tabs[first..first + count];
+    tabs
+}
+
+fn update_strip_subset(owner: &mut StripOwner<'_>, shown: &[StripTab<'_>], first: usize) {
     let keys: Vec<_> = shown.iter().map(StripTab::key).collect();
     let subset_changed = owner.order.subset(&keys);
     owner.layout_changed = first != *owner.first_tab || subset_changed;
     *owner.first_tab = first;
-    let offscreen = active.is_none_or(|index| !(first..first + count).contains(&index));
+}
+
+fn draw_strip_tab_bar(
+    ui: &Ui,
+    request: &GuiFrameRequest,
+    owner: &mut StripOwner<'_>,
+    shown: &[StripTab<'_>],
+    (room, offscreen): (f32, bool),
+    actions: &mut Vec<GuiShellAction>,
+) {
     let _neutral = offscreen.then(|| tab_overflow::neutral_selection(ui));
-    let flags = if owner.order.reorderable() {
+    let flags = strip_tab_bar_flags(owner.order.reorderable());
+    let Some(_bar) = ui.tab_bar_with_flags("##visible-documents", flags) else {
+        return;
+    };
+    let _disabled = ui.begin_disabled(request.commands.transaction_open);
+    for tab in shown {
+        match tab {
+            StripTab::Home => home_tab(ui, owner, &request.commands, actions),
+            StripTab::Document(tab) => document_tab(ui, request, tab, owner, actions, room),
+        }
+    }
+}
+
+fn strip_tab_bar_flags(reorderable: bool) -> imgui::TabBarFlags {
+    if reorderable {
         imgui::TabBarFlags::REORDERABLE
     } else {
         imgui::TabBarFlags::empty()
-    };
-    if let Some(_bar) = ui.tab_bar_with_flags("##visible-documents", flags) {
-        let _disabled = ui.begin_disabled(state.transaction_open);
-        for tab in shown {
-            match tab {
-                StripTab::Home => home_tab(ui, owner, state, actions),
-                StripTab::Document(tab) => document_tab(ui, request, tab, owner, actions, room),
-            }
-        }
     }
-    let delta = ui.mouse_drag_delta();
-    let dragging =
-        ui.is_mouse_dragging(imgui::MouseButton::Left) && delta[0].abs() > delta[1].abs();
-    owner.layout_changed |= owner
-        .order
-        .observe_drag(dragging, ui.is_mouse_released(imgui::MouseButton::Left));
+}
+
+fn finish_strip_frame(
+    ui: &Ui,
+    owner: &mut StripOwner<'_>,
+    available: f32,
+    (overflow, more_right): (bool, bool),
+) {
+    let d = ui.mouse_drag_delta();
+    let dragging = ui.is_mouse_dragging(imgui::MouseButton::Left) && d[0].abs() > d[1].abs();
+    let released = ui.is_mouse_released(imgui::MouseButton::Left);
+    owner.layout_changed |= owner.order.observe_drag(dragging, released);
     if overflow {
-        let more_to_the_right = first + count < widths.len();
         scroll_arrows(
             ui,
             available,
             owner.first_tab,
             &mut owner.layout_changed,
-            more_to_the_right,
+            more_right,
         );
     }
 }

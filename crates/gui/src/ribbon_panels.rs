@@ -90,16 +90,21 @@ impl PanelDrawContext<'_> {
             self.additional_allowed,
         );
         if self.side_groups && panel == RibbonPanel::PartModify {
-            let large = crate::declarative::ribbon::shell::large_in_main(self.owners.customization);
-            crate::ribbon_panel_contents::compact_modify_commands(
-                self.ui,
-                origin,
-                (self.owners.icons, large),
-                self.state,
-                self.actions,
-            );
+            self.draw_compact_side_modify(origin);
         }
         acted
+    }
+
+    fn draw_compact_side_modify(&mut self, origin: [f32; 2]) {
+        let large = crate::declarative::ribbon::shell::large_in_main(self.owners.customization);
+        let cfg = (self.owners.icons, large);
+        crate::ribbon_panel_contents::compact_modify_commands(
+            self.ui,
+            origin,
+            cfg,
+            self.state,
+            self.actions,
+        );
     }
 }
 /// Draw one measured row; example: `draw_panels(ui, tab, state, owners, layout, actions)`.
@@ -234,10 +239,8 @@ fn draw_compact_group_button(
 ) {
     let ui = context.ui;
     let open = display.temporary == Some(TemporaryPanel::Group(panel));
-    let lit = ui.style_color(imgui::StyleColor::ButtonActive);
-    let _lit = open.then(|| ui.push_style_color(imgui::StyleColor::Button, lit));
+    let _lit = push_open_button_color(ui, open);
     let clicked = crate::widget_abi::button(ui, panel.label(), size);
-    // A command can have the same name as its panel, such as Pattern (#4404).
     let role = crate::GuiAccessibleRole::Button;
     crate::accessibility::record_last_item_checked(ui, role, &panel_name(panel), true, Some(open));
     group_key_tip(ui, panel, &context.owners);
@@ -246,6 +249,10 @@ fn draw_compact_group_button(
         display.temporary_anchor = ui.item_rect_min()[0];
     }
     ui.same_line();
+}
+fn push_open_button_color(ui: &Ui, open: bool) -> Option<imgui::ColorStackToken<'_>> {
+    let lit = ui.style_color(imgui::StyleColor::ButtonActive);
+    open.then(|| ui.push_style_color(imgui::StyleColor::Button, lit))
 }
 /// The panels a user has not hidden, in the tab's order.
 fn shown_panels(

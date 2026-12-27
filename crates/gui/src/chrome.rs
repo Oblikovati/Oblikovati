@@ -69,34 +69,23 @@ pub(crate) fn ribbon_band(
     );
     finish_ribbon_band(
         ui,
-        request,
-        commands,
+        (request, commands),
         &mut owners,
-        &frame,
-        (height, open),
+        (&frame, height, open),
         actions,
     )
 }
 
 fn finish_ribbon_band(
     ui: &Ui,
-    request: &GuiFrameRequest,
-    commands: &GuiCommandState,
+    (request, commands): (&GuiFrameRequest, &GuiCommandState),
     owners: &mut RibbonDrawOwners<'_>,
-    frame: &RibbonFrame,
-    (height, open_menu): (f32, bool),
+    (frame, height, open_menu): (&RibbonFrame, f32, bool),
     actions: &mut Vec<GuiShellAction>,
 ) -> f32 {
     let [width, total_h] = logical_extent(request);
-    draw_band_window(
-        ui,
-        request,
-        commands,
-        owners,
-        frame,
-        (width, height, open_menu),
-        actions,
-    );
+    let band = (width, height, open_menu);
+    draw_band_window(ui, request, commands, owners, frame, band, actions);
     side_ribbon(
         ui,
         request,
@@ -213,25 +202,17 @@ fn finish_band_menus(ui: &Ui, commands: &GuiCommandState, owners: &mut RibbonDra
     if !owners.quick_access.command_took_right_click {
         tab_click::request_context_menu_when_clicked(ui, owners.ribbon);
     }
-    let (tab, place) = (owners.ribbon.active, owners.ribbon.display.placement);
-    let panels = crate::ribbon_panels::panels_for_placement(
-        tab,
-        commands,
-        &owners.ribbon.customization,
-        place,
-    );
+    let ribbon = &mut *owners.ribbon;
+    let (tab, place) = (ribbon.active, ribbon.display.placement);
     let custom = crate::ribbon_panels::supports_custom_panel(tab, commands);
-    let qa = &mut *owners.quick_access;
-    owners.ribbon.display.context_menu(
-        ui,
-        tab,
-        &panels,
-        custom,
-        &mut owners.ribbon.customization,
-        (commands, qa),
-    );
-    owners.ribbon.apply_context_actions(tab);
-    owners.ribbon.reset_confirmation(ui, commands);
+    let panels =
+        crate::ribbon_panels::panels_for_placement(tab, commands, &ribbon.customization, place);
+    let toolbar = (commands, &mut *owners.quick_access);
+    ribbon
+        .display
+        .context_menu(ui, tab, &panels, custom, &mut ribbon.customization, toolbar);
+    ribbon.apply_context_actions(tab);
+    ribbon.reset_confirmation(ui, commands);
 }
 
 fn finish_below_ribbon(

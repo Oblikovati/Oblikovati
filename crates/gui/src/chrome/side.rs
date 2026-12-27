@@ -28,27 +28,26 @@ fn side_ribbon_geometry(
     [w, h, band]: [f32; 3],
 ) -> Option<SideGeometry> {
     let size = [SIDE_RIBBON_WIDTH, h - band];
-    let float_x = FLOATING_RIBBON_POSITION[0] + FLOATING_RIBBON_SIZE[0] + 2.;
+    let left = (
+        "##ribbon-column",
+        [0., band],
+        size,
+        (SIDE_RIBBON_WIDTH + 2., false),
+    );
+    let rx = w - SIDE_RIBBON_WIDTH;
+    let right = ("##ribbon-column", [rx, band], size, (rx - 2., true));
+    let fx = FLOATING_RIBBON_POSITION[0] + FLOATING_RIBBON_SIZE[0] + 2.;
+    let float = (
+        "Ribbon",
+        FLOATING_RIBBON_POSITION,
+        FLOATING_RIBBON_SIZE,
+        (fx, false),
+    );
     match placement {
         RibbonPlacement::Top => None,
-        RibbonPlacement::Left => Some((
-            "##ribbon-column",
-            [0., band],
-            size,
-            (SIDE_RIBBON_WIDTH + 2., false),
-        )),
-        RibbonPlacement::Right => Some((
-            "##ribbon-column",
-            [w - SIDE_RIBBON_WIDTH, band],
-            size,
-            (w - SIDE_RIBBON_WIDTH - 2., true),
-        )),
-        RibbonPlacement::Floating => Some((
-            "Ribbon",
-            FLOATING_RIBBON_POSITION,
-            FLOATING_RIBBON_SIZE,
-            (float_x, false),
-        )),
+        RibbonPlacement::Left => Some(left),
+        RibbonPlacement::Right => Some(right),
+        RibbonPlacement::Floating => Some(float),
     }
 }
 
@@ -161,13 +160,7 @@ fn draw_side_tab(
     selector_was_open: bool,
     width: f32,
 ) -> bool {
-    let size = [width - SIDE_TABS_PADDING, 0.];
-    let chosen = ui
-        .choice_row_config(tab.label())
-        .selected(ribbon.active == tab)
-        .size(size)
-        .tab_role()
-        .build();
+    let chosen = side_tab_row(ui, tab.label(), ribbon.active == tab, width);
     let clicked = chosen
         || ribbon.display.context_tab_press(ui)
         || RibbonDisplayState::selector_pointer_press_when(ui, selector_was_open);
@@ -177,6 +170,14 @@ fn draw_side_tab(
         ribbon.select_tab(tab);
     }
     hovered
+}
+fn side_tab_row(ui: &Ui, label: &str, selected: bool, width: f32) -> bool {
+    let size = [width - SIDE_TABS_PADDING, 0.];
+    ui.choice_row_config(label)
+        .selected(selected)
+        .size(size)
+        .tab_role()
+        .build()
 }
 fn draw_side_tab_tip(ui: &Ui, ribbon: &DocumentRibbon, tab: crate::ribbon::RibbonTab) {
     let tip = crate::ribbon_key_tips::tab_tip(tab).to_string();
