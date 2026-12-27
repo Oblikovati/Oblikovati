@@ -24,12 +24,12 @@ fn when_date_filter_filter_today_2(world: &mut BddWorld) {
 
 #[then("the recent list includes the parts and assembly modified today")]
 fn then_date_filter_today_list(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &[".opd", ".oad"]);
 }
 
 #[then("the list displays the parts and assembly modified today")]
 fn then_date_filter_today_list_2(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &[".opd", ".oad"]);
 }
 
 #[when("the user selects Part under File Types")]
@@ -50,7 +50,7 @@ fn then_date_filter_two_filters(world: &mut BddWorld) {
 
 #[then("the list displays the parts modified today")]
 fn then_date_filter_parts_today(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &[".opd"]);
 }
 
 #[then("the assembly is not displayed")]
@@ -86,7 +86,7 @@ fn then_date_filter_all_selected_2(world: &mut BddWorld) {
 
 #[then("the file-type checkboxes are clear")]
 fn then_date_filter_types_clear(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::widget_checked(world, &["Part", "Assembly"], false);
 }
 
 #[given(
@@ -175,7 +175,7 @@ fn then_history_and_checks_all_checked(world: &mut BddWorld) {
 
 #[then("all visible recent-document rows are checked again")]
 fn then_history_and_checks_all_checked_2(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    verify::selection_at_least(world, 1);
 }
 
 #[when("the user clears one visible row's checkbox")]

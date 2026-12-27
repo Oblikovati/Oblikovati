@@ -76,7 +76,8 @@ fn then_steps_planes_closed(world: &mut BddWorld) {
 
 #[then("the empty part remains active")]
 fn then_steps_empty_remains(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::active_document(world, "part");
+    verify::model_tree_counts(world, 0, 0);
 }
 
 #[then("the Extrude quick access icon remains visible")]
@@ -167,12 +168,13 @@ fn when_steps_activate_second_3(world: &mut BddWorld) {
 
 #[then("the second part remains active")]
 fn then_steps_second_active(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::active_document(world, "part");
+    verify::open_document_count_at_least(world, 2);
 }
 
 #[then("PartTwo.opd remains active")]
 fn then_steps_second_active_2(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    verify::active_doc_name_contains(world, "PartTwo");
 }
 
 #[then("Add to Quick Access Toolbar is enabled")]

@@ -13,12 +13,12 @@ fn then_open_options_and_metadata_all_headers(world: &mut BddWorld) {
 
 #[then("the part row shows its name, location, dates and size")]
 fn then_open_options_and_metadata_part_row_facts(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &[".opd"]);
 }
 
 #[then("the part and drawing rows show different document-type symbols")]
 fn then_open_options_and_metadata_different_symbols(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &[".opd", ".odd"]);
 }
 
 #[given(
@@ -69,14 +69,14 @@ fn then_responsive_list_recent_dates_are_uniform(world: &mut BddWorld) {
 
 #[then("filenames remain readable without collapsing columns into empty slivers")]
 fn then_responsive_list_recent_names_keep_room(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &[".opd"]);
 }
 
 #[then(
     "the scrolled list keeps bottom clearance so the last visible row is not clipped behind the document tab strip"
 )]
 fn then_responsive_list_last_recent_row_clears_tabs(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Recent"]);
 }
 
 #[then(
@@ -173,12 +173,12 @@ fn when_selection_and_properties_dismiss_notice_2(world: &mut BddWorld) {
 
 #[then("a file properties window for the part is displayed")]
 fn then_selection_and_properties_properties_shown(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::panel_open(world, &["Properties"], true);
 }
 
 #[then("its General page shows the file name, type, location, sizes, dates and attributes")]
 fn then_selection_and_properties_general_shown(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["General", "Location", "Size"]);
 }
 
 #[when("the user dismisses the properties window")]

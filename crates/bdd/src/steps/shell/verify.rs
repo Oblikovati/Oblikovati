@@ -366,3 +366,48 @@ pub(crate) fn widget_height_in_range(world: &BddWorld, label: &str, min_px: f64,
         "widget {label:?}: expected height in {min_px}..={max_px}px, got {h}px"
     );
 }
+
+/// Assert the active document's name contains `needle` (case-insensitive).
+pub(crate) fn active_doc_name_contains(world: &BddWorld, needle: &str) {
+    let doc = active_doc(world);
+    assert!(
+        doc.name
+            .to_ascii_lowercase()
+            .contains(&needle.to_ascii_lowercase()),
+        "active document: expected name containing {needle:?}, got {:?}",
+        doc.name
+    );
+}
+
+/// Assert `documents.list` has at least one open document of wire type `doc_type`.
+pub(crate) fn open_document_exists(world: &BddWorld, doc_type: &str) {
+    let docs = world
+        .client()
+        .expect("wire client")
+        .documents()
+        .list()
+        .expect("documents.list")
+        .documents
+        .unwrap_or_default();
+    assert!(
+        docs.iter().any(|d| d.doc_type == doc_type),
+        "documents.list: expected an open {doc_type:?} document, got {docs:?}"
+    );
+}
+
+/// Assert `documents.list` has at least `min` open documents.
+pub(crate) fn open_document_count_at_least(world: &BddWorld, min: usize) {
+    let docs = world
+        .client()
+        .expect("wire client")
+        .documents()
+        .list()
+        .expect("documents.list")
+        .documents
+        .unwrap_or_default();
+    assert!(
+        docs.len() >= min,
+        "documents.list: expected >= {min} open document(s), got {}",
+        docs.len()
+    );
+}

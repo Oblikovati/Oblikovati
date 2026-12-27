@@ -17,12 +17,14 @@ fn when_narrow_resize_narrow_populated_strip(world: &mut BddWorld) {
 
 #[then("the active document tab remains visible in the tab strip using middle truncation")]
 fn then_narrow_resize_active_tab_is_shortened(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    let doc = verify::active_doc(world);
+    let prefix = &doc.name[..doc.name.len().min(4)];
+    expect::text_shown(world, &[prefix]);
 }
 
 #[then("tab overflow navigation controls remain reachable alongside the Documents button")]
 fn then_narrow_resize_overflow_controls_are_reachable(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::widget_enabled(world, &["Documents"], true);
 }
 
 #[given("a drawing and several other documents are open in the MCAD Software")]

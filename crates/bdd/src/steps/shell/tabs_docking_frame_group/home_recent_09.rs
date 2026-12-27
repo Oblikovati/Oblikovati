@@ -64,22 +64,22 @@ fn when_steps_activate_search_4(world: &mut BddWorld) {
 
 #[then("the recent list shows the matching part")]
 fn then_steps_shows_match(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Part26"]);
 }
 
 #[then("the recent list displays the matching part")]
 fn then_steps_shows_match_2(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Part26"]);
 }
 
 #[then("the matching part is displayed")]
 fn then_steps_shows_match_3(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Part26"]);
 }
 
 #[then("the matching part is displayed again")]
 fn then_steps_shows_match_4(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Part26"]);
 }
 
 #[then("the other previously visible documents are not displayed")]
@@ -120,17 +120,17 @@ fn then_steps_filtered_remains(world: &mut BddWorld) {
 
 #[then("the other recent documents are displayed again")]
 fn then_steps_others_back(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Recent"]);
 }
 
 #[then("the broader recent-document list is displayed again")]
 fn then_steps_others_back_2(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Recent"]);
 }
 
 #[then("the broader recent list is displayed")]
 fn then_steps_others_back_3(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Recent"]);
 }
 
 #[given("the user has searched recent documents for \"Part26\"")]
@@ -181,12 +181,12 @@ fn when_steps_select_grid_4(world: &mut BddWorld) {
 
 #[then("recent documents appear as a grid of thumbnail cards")]
 fn then_steps_grid_cards(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Grid View"]);
 }
 
 #[then("each visible card shows a document name and date")]
 fn then_steps_card_facts(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &[".opd"]);
 }
 
 #[then("a Sort by control is displayed")]

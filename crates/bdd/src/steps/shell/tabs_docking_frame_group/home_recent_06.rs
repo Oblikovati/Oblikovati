@@ -8,7 +8,7 @@ use cucumber::{given, then, when};
 
 #[then("the part remains checked")]
 fn then_selection_and_properties_part_remains_checked(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::widget_checked(world, &["Part"], true);
 }
 
 #[then("the assembly is displayed again unchecked")]
@@ -66,7 +66,7 @@ fn given_selection_and_properties_search_and_filter(world: &mut BddWorld) {
 
 #[then("the matching part is displayed as a card")]
 fn then_selection_and_properties_shown_as_card(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Part26"]);
 }
 
 #[then("the filter control still indicates one active filter")]
@@ -77,7 +77,7 @@ fn then_selection_and_properties_still_one(world: &mut BddWorld) {
 
 #[then("the matching part is displayed as a row")]
 fn then_selection_and_properties_shown_as_row(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Part26"]);
 }
 
 #[then("the Location column disappears")]

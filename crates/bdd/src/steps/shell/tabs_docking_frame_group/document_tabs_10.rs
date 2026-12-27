@@ -38,10 +38,11 @@ fn given_steps_one_part_active(world: &mut BddWorld) {
 
 #[then("another open part document becomes active")]
 fn then_steps_another_part_active(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::active_document(world, "part");
+    verify::open_document_count_at_least(world, 2);
 }
 
 #[then("the previously active part remains open")]
 fn then_steps_previous_part_open(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    verify::open_document_count_at_least(world, 2);
 }

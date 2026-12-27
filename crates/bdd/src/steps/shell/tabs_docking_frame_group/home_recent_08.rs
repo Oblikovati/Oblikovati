@@ -34,7 +34,7 @@ fn then_sort_and_rows_unpin_offered(world: &mut BddWorld) {
 
 #[then("the part remains in the recent grid")]
 fn then_sort_and_rows_stays_in_grid(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &[".opd"]);
 }
 
 #[when("the user activates Unpin")]
@@ -76,7 +76,7 @@ fn when_sort_and_rows_select_location_2(world: &mut BddWorld) {
 
 #[then("Location appears after the other adjustable columns")]
 fn then_sort_and_rows_location_last(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Location"]);
 }
 
 #[when("the user drags Location above Date Modified in Displayed Columns")]
@@ -156,7 +156,7 @@ fn then_steps_rail_actions(world: &mut BddWorld) {
 
 #[then("a Recent area appears to the right of the rail")]
 fn then_steps_recent_area(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Recent"]);
 }
 
 #[then("the Recent area offers list view, grid view, search and filter controls")]
