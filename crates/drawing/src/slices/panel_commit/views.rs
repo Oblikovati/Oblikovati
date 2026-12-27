@@ -4,7 +4,7 @@
 use super::{PanelInput, notes, sheet_position, view_links, view_values::view_at};
 use crate::{
     model::{
-        DetailCutoutShape, DetailFenceShape, DrawingBaseViewDefinition, DrawingBaseViewEdit,
+        DetailFenceShape, DrawingBaseViewDefinition, DrawingBaseViewEdit,
         DrawingDetailPropertiesEdit, DrawingDocument, DrawingSectionPropertiesEdit,
         ProjectedDirection, SectionDepthMode, stepped_line,
     },
@@ -44,10 +44,10 @@ pub(super) fn commit(
     let added = match input.spec.command_id.as_str() {
         "Drawing.BaseView" => return add_base_with_projections(doc, sheet, input),
         "Drawing.ProjectedView" => return add_projections(doc, sheet, input),
-        "Drawing.SectionView" => add_section(doc, input),
-        "Drawing.DetailView" => add_detail(doc, input),
-        _ => add_auxiliary(doc, input),
-    }?;
+        "Drawing.SectionView" => add_section(doc, input)?,
+        "Drawing.DetailView" => add_detail(doc, input)?,
+        _ => add_auxiliary(doc, input)?,
+    };
     change(doc, sheet, &added, input)?;
     Ok(format!("Added view {}", new_name(input)?.unwrap_or(&added)))
 }
@@ -62,7 +62,7 @@ fn add_base_with_projections(
     let model = input.shown("model")?.trim();
     if !model.is_empty() {
         doc.set_view_model(sheet, &base, model)
-            .map_err(|cause| wire_err("model", cause))?;
+            .map_err(|e| wire_err("model", e))?;
     }
     change(doc, sheet, &base, input)?;
     if let Some(name) = new_name(input)? {
@@ -84,18 +84,36 @@ fn add_projections(
     let parent = parent_of(doc, input)?.name.clone();
     let mut names = Vec::new();
     for at in input.points("location")? {
-        let added = add_projected(doc, &parent, at)?;
-        place(doc, sheet, &added, at)?;
-        let mut looks = looks(doc, sheet, find_view(doc, sheet, &added)?, input)?;
-        looks.name = looks.name.filter(|_| names.is_empty());
-        let name = looks.name.unwrap_or(&added).to_owned();
-        edit_look(doc, sheet, (&added, &name), (looks, input))?;
-        names.push(name);
+        names.push(add_one_projection(
+            doc,
+            sheet,
+            &parent,
+            at,
+            input,
+            names.is_empty(),
+        )?);
     }
     if names.is_empty() {
         input.point("location")?;
     }
     Ok(format!("Added view {}", names.join(", ")))
+}
+
+fn add_one_projection(
+    doc: &mut DrawingDocument,
+    sheet: usize,
+    parent: &str,
+    at: [f64; 2],
+    input: &PanelInput,
+    keep_name: bool,
+) -> Result<String, DomainError> {
+    let added = add_projected(doc, parent, at)?;
+    place(doc, sheet, &added, at)?;
+    let mut looks = looks(doc, sheet, find_view(doc, sheet, &added)?, input)?;
+    looks.name = looks.name.filter(|_| keep_name);
+    let name = looks.name.unwrap_or(&added).to_owned();
+    edit_look(doc, sheet, (&added, &name), (looks, input))?;
+    Ok(name)
 }
 
 fn add_base(doc: &mut DrawingDocument, input: &PanelInput) -> Result<String, DomainError> {
@@ -161,7 +179,6 @@ fn add_auxiliary(doc: &mut DrawingDocument, input: &PanelInput) -> Result<String
     let parent = parent_of(doc, input)?;
     let [a, b] = input.line("edge")?;
     let at = input.point("location")?;
-    // A line has no direction, thus the view is upright for each order of its ends.
     let [a, b] = if (b[0], b[1]) < (a[0], a[1]) {
         [b, a]
     } else {
@@ -170,7 +187,6 @@ fn add_auxiliary(doc: &mut DrawingDocument, input: &PanelInput) -> Result<String
     let edge = [b[0] - a[0], b[1] - a[1]];
     let to_view = [at[0] - parent.center_x_mm, at[1] - parent.center_y_mm];
     let left_of_edge = edge[0] * to_view[1] - edge[1] * to_view[0];
-    // In the third angle a view is on the side from which it looks; in the first angle it is not.
     let is_third_angle = doc.recipe().standard == DRAFTING_ANSI;
     let side = if (left_of_edge < 0.0) == is_third_angle {
         -1.0
@@ -210,17 +226,14 @@ fn change(
     input: &PanelInput,
 ) -> Result<(), DomainError> {
     let view = find_view(doc, sheet, name)?.clone();
-    if view.section.is_some() {
-        change_section(doc, sheet, &view, input)?;
-    }
-    if view.detail.is_some() {
-        change_fence(doc, sheet, &view, input)?;
-    }
-    let is_base = view.parent_view.is_none();
-    let at = input.point(if is_base { "placement" } else { "location" })?;
-    let is_new = input.is_create;
-    // A view that is not moved keeps a location that the API gave it out of the line.
-    if is_new || at != [view.center_x_mm, view.center_y_mm] {
+    change_derived_geometry(doc, sheet, &view, input)?;
+    let field = if view.parent_view.is_none() {
+        "placement"
+    } else {
+        "location"
+    };
+    let at = input.point(field)?;
+    if input.is_create || at != [view.center_x_mm, view.center_y_mm] {
         place(doc, sheet, name, at)?;
     }
     let looks = looks(doc, sheet, &view, input)?;
@@ -231,6 +244,21 @@ fn change(
         .unwrap_or(name)
         .to_owned();
     edit_look(doc, sheet, (name, &new_name), (looks, input))
+}
+
+fn change_derived_geometry(
+    doc: &mut DrawingDocument,
+    sheet: usize,
+    view: &DrawingBaseViewDefinition,
+    input: &PanelInput,
+) -> Result<(), DomainError> {
+    if view.section.is_some() {
+        change_section(doc, sheet, view, input)?;
+    }
+    if view.detail.is_some() {
+        change_fence(doc, sheet, view, input)?;
+    }
+    Ok(())
 }
 
 fn place(
@@ -424,7 +452,7 @@ fn change_fence(
 ) -> Result<(), DomainError> {
     let [center, rim] = [input.point("center")?, input.point("rim")?];
     let [dx, dy] = [0, 1].map(|k| (rim[k] - center[k]).abs());
-    let edit = detail_values(input)?;
+    let edit = super::detail_edit::detail_values(input)?;
     let extents = match edit.fence_shape {
         Some(DetailFenceShape::Rectangular) => [dx, dy],
         _ => [dx.hypot(dy); 2],
@@ -435,27 +463,6 @@ fn change_fence(
     };
     doc.edit_detail_properties(sheet, &view.name, edit)
         .map_err(|cause| wire_err("detail", cause))
-}
-
-/// The shapes and the lines of a detail. The size of its fence does not change.
-pub(super) fn detail_values(
-    input: &PanelInput,
-) -> Result<DrawingDetailPropertiesEdit, DomainError> {
-    let fence = match input.shown("fence")? {
-        "Circular" => DetailFenceShape::Circular,
-        _ => DetailFenceShape::Rectangular,
-    };
-    let cutout = match input.shown("cutout")? {
-        "Irregular" => DetailCutoutShape::Irregular,
-        _ => DetailCutoutShape::Smooth,
-    };
-    Ok(DrawingDetailPropertiesEdit {
-        fence_shape: Some(fence),
-        cutout_shape: Some(cutout),
-        full_boundary: Some(input.is_checked("full_boundary")?),
-        connection_line: Some(input.is_checked("connection_line")?),
-        ..DrawingDetailPropertiesEdit::default()
-    })
 }
 
 /// The points of a new cutting line after its first two.

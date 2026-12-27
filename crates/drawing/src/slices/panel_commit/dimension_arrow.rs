@@ -108,11 +108,7 @@ pub(super) fn commit(
     input: &PanelInput,
     mode: ToolLaunchMode,
 ) -> Result<String, DomainError> {
-    let label = input.shown("arrowhead")?;
-    let mut styles = DrawingArrowheadStyle::ALL.into_iter();
-    let style = styles.find(|style| style.label() == label);
-    let refusal = || wire_err("arrowhead", format!("a style of the list, got {label:?}"));
-    let style = style.ok_or_else(refusal)?;
+    let style = parse_arrowhead_style(input.shown("arrowhead")?)?;
     if let Some(PanelValue::Text(name)) = input.picks.get(LEADER) {
         return change_leader(doc, name, style);
     }
@@ -123,7 +119,14 @@ pub(super) fn commit(
         dimension.second_arrowhead_style = style;
     }
     let name = dimension.name.clone();
-    let changed = doc.update_drawing_dimension(doc.active_sheet(), dimension);
-    changed.map_err(|cause| wire_err("arrowhead", cause))?;
+    doc.update_drawing_dimension(doc.active_sheet(), dimension)
+        .map_err(|cause| wire_err("arrowhead", cause))?;
     Ok(format!("Changed an arrowhead of dimension {name}"))
+}
+
+fn parse_arrowhead_style(label: &str) -> Result<DrawingArrowheadStyle, DomainError> {
+    DrawingArrowheadStyle::ALL
+        .into_iter()
+        .find(|style| style.label() == label)
+        .ok_or_else(|| wire_err("arrowhead", format!("a style of the list, got {label:?}")))
 }
