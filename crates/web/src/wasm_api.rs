@@ -32,7 +32,7 @@ pub fn install_cached_icon_bank(bytes: &[u8]) -> bool {
 /// Orchestrator-worker owner for the full Oblikovati desktop UI running on WebAssembly + WebGPU.
 #[wasm_bindgen]
 pub struct WebCadRuntime {
-    host: WebDesktopHost,
+    pub(crate) host: WebDesktopHost,
     pool: Option<WebWorkerPool>,
 }
 
@@ -117,6 +117,12 @@ impl WebCadRuntime {
             self.host.push_event(translated);
         }
         Ok(0)
+    }
+
+    /// True if the pointer is over a panel, where two fingers scroll.
+    /// Example (JS): `const scrolls = cad.is_over_panel();`.
+    pub fn is_over_panel(&self) -> bool {
+        self.host.is_over_panel()
     }
 
     /// Queue a browser wheel event for the next animation frame.

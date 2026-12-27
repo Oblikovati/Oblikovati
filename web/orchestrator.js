@@ -3,9 +3,11 @@
 // the full Oblikovati desktop UI (oblikovati-gui + oblikovati-head), and js-wasm add-ins.
 
 import { WebAddInHost } from "./addin-host.js";
+import { DocumentStore } from "./document-store.js";
 import { loadCachedIconBanks, saveCachedIconBank } from "./icon-cache.js";
 
 let runtime = null;
+let documentStore = null;
 let addInHost = null;
 let timerId = null;
 let rafScheduled = false;
@@ -86,6 +88,9 @@ function runScheduledTick() {
     flushComposedIconBank();
   } catch (error) {
     self.postMessage({ type: "error", message: String(error) });
+  } finally {
+    // The drawing can fail after the document was saved.
+    keepChangedFiles();
   }
 }
 
@@ -212,6 +217,49 @@ function flushComposedIconBank() {
   }
 }
 
+/** The UI writes files to memory; put each change in permanent storage. */
+function keepChangedFiles() {
+  if (!runtime || !documentStore) return;
+  try {
+    runtime.keep_changes((path, bytes) => documentStore.save(path, bytes));
+    tellPage("hasUnsaved", runtime.has_unsaved_documents());
+    tellPage("isOverPanel", runtime.is_over_panel());
+  } catch (error) {
+    self.postMessage({ type: "fileState", state: "failed", cause: String(error) });
+  }
+  if (documentStore.hasNew) void documentStore.write();
+}
+
+const MAX_FLUSH_TICKS = 16;
+
+/** The page goes away and gets no more frames: a queued Save must still reach the storage. */
+function finishInput() {
+  try {
+    flushPendingPointerMove();
+    for (let tick = 0; tick < MAX_FLUSH_TICKS && runtime.tick() >= 0; tick += 1);
+  } finally {
+    keepChangedFiles();
+    scheduleWake(0);
+  }
+}
+
+const told = { hasUnsaved: false, isOverPanel: false };
+
+/** The page needs these answers at once, when it closes or when a finger moves. */
+function tellPage(name, value) {
+  if (told[name] === value) return;
+  told[name] = value;
+  self.postMessage({ type: name, value });
+}
+
+async function restoreDocuments() {
+  const store = new DocumentStore((state, cause) =>
+    self.postMessage({ type: "fileState", state, cause }),
+  );
+  await store.restore((path, bytes) => runtime.restore_file(path, bytes));
+  documentStore = store;
+}
+
 async function initializeRuntime(msg, reply) {
   validationEnabled = Boolean(msg.validation);
   const glueUrl = new URL("./pkg/oblikovati_web.js", self.location.href).href;
@@ -230,6 +278,7 @@ async function initializeRuntime(msg, reply) {
     validationEnabled,
   );
   flushComposedIconBank();
+  await restoreDocuments();
   addInHost = new WebAddInHost({
     callApi: (method, reqBytes) => {
       const out = runtime.call_api(method, reqBytes);
@@ -324,11 +373,49 @@ async function handleWorkerMessage(event) {
       case "openDocument": {
         flushPendingPointerMove();
         const bytes = new Uint8Array(msg.bytes);
-        scheduleWake(runtime.open_document_bytes(msg.name, bytes));
+        try {
+          scheduleWake(runtime.open_document_bytes(msg.name, bytes));
+        } finally {
+          keepChangedFiles();
+        }
         const status = JSON.parse(runtime.status_json());
         reply({ ok: true, status });
         break;
       }
+      case "addFile": {
+        const path = runtime.add_file(msg.path, new Uint8Array(msg.bytes), Boolean(msg.replace));
+        keepChangedFiles();
+        await documentStore.write(); // The copies for the storage must not pile up.
+        reply({ ok: true, path });
+        break;
+      }
+      case "listFiles":
+        reply({ ok: true, files: runtime.files() });
+        break;
+      case "retryFiles":
+        await documentStore.write();
+        reply({ ok: true });
+        break;
+      case "flush":
+        finishInput();
+        break;
+      case "readFile": {
+        const bytes = runtime.file(msg.path);
+        if (!bytes) throw new Error(`file ${msg.path}: expected a stored file`);
+        reply({ ok: true, bytes }, [bytes.buffer]);
+        break;
+      }
+      case "openFile":
+        flushPendingPointerMove();
+        scheduleWake(runtime.open_file(msg.path));
+        keepChangedFiles();
+        reply({ ok: true });
+        break;
+      case "removeFile":
+        runtime.remove_file(msg.path);
+        keepChangedFiles();
+        reply({ ok: true });
+        break;
       case "capture":
         await runExclusiveCapture(reply);
         break;
