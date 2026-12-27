@@ -14,12 +14,13 @@ pub(super) fn datum_visibility_menu_item(
     }
     let visible = !browser.hidden_datums.contains(&feature.id);
     if ui.menu_row_config("Visibility").selected(visible).build() {
+        let choice = crate::GuiBrowserChoice::DatumVisible {
+            feature: feature.id,
+            visible: !visible,
+        };
         actions.push(GuiShellAction::BrowserChoice {
             document: state.document.unwrap_or(0),
-            choice: crate::GuiBrowserChoice::DatumVisible {
-                feature: feature.id,
-                visible: !visible,
-            },
+            choice,
         });
     }
 }

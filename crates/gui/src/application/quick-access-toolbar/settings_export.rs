@@ -13,25 +13,7 @@ impl QuickAccessToolbar {
         kinds.entry(active).or_default();
         let contexts: BTreeMap<_, _> = kinds
             .into_iter()
-            .map(|(document, selection)| {
-                let standard: Vec<_> = STANDARD
-                    .into_iter()
-                    .filter(|command| selection.shows(*command))
-                    .map(StandardCommand::label)
-                    .collect();
-                let added: Vec<_> = selection
-                    .added
-                    .into_iter()
-                    .map(|entry| match entry {
-                        AddedEntry::Command(name) => json!({"command": name}),
-                        AddedEntry::Separator => json!({"separator": true}),
-                    })
-                    .collect();
-                (
-                    context_name(document),
-                    json!({"standard": standard, "added": added}),
-                )
-            })
+            .map(|(doc, sel)| (context_name(doc), export_selection(sel)))
             .collect();
         json!({
             "placement": if self.below_ribbon { "below-ribbon" } else { "title-bar" },
@@ -39,6 +21,23 @@ impl QuickAccessToolbar {
             "contexts": contexts,
         })
     }
+}
+
+fn export_selection(selection: super::KindSelection) -> Value {
+    let standard: Vec<_> = STANDARD
+        .into_iter()
+        .filter(|command| selection.shows(*command))
+        .map(StandardCommand::label)
+        .collect();
+    let added: Vec<_> = selection
+        .added
+        .into_iter()
+        .map(|entry| match entry {
+            AddedEntry::Command(name) => json!({"command": name}),
+            AddedEntry::Separator => json!({"separator": true}),
+        })
+        .collect();
+    json!({"standard": standard, "added": added})
 }
 
 fn context_name(document: Option<DocumentType>) -> String {

@@ -29,9 +29,12 @@ impl ComponentRows<'_> {
         drop(self.ui.tree_node_config(&row.name).leaf(true).push());
         drop(style);
         let state = if row.suppressed { "suppressed" } else { "" };
-        let role = GuiAccessibleRole::TreeItem;
         crate::declarative::accessible_values::record_last_value(
-            self.ui, role, &row.name, state, true,
+            self.ui,
+            GuiAccessibleRole::TreeItem,
+            &row.name,
+            state,
+            true,
         );
         if self.ui.is_item_hovered() && self.ui.is_mouse_double_clicked(MouseButton::Left) {
             actions.push(self.feature_action(row, GuiAssemblyFeatureChoice::Edit));
