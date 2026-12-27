@@ -180,7 +180,6 @@ fn view_settings_affect_live_state_or_refuse_unsupported_options() {
         METHOD_MODEL_HIGHLIGHT_SET_ADD_ITEMS,
         json!({"name": "inspect", "refs": ["face/1"]}),
     );
-    drop(host);
 
     assert_eq!(ws.display_mode(), WIREFRAME_RENDERING);
     assert!(ws.shadows().object_shadows);
@@ -244,7 +243,6 @@ fn ui_surfaces_reach_live_panel_specs_and_web_dialogs_refuse() {
         let refused = call_err(&host, method, json!({}));
         assert!(refused.contains("not supported yet"), "{method}: {refused}");
     }
-    drop(host);
 
     let (_, specs) = ws
         .addin_panels(&AddInPanelRevision::default())
