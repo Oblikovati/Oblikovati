@@ -86,12 +86,12 @@ fn dialog_navigation_open_subfolder(world: &mut BddWorld) {
 
 #[then("the location breadcrumb and file list show the subfolder")]
 fn dialog_navigation_subfolder_shown(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Subfolder"]);
 }
 
 #[then("the proposed file name remains in the file name field")]
 fn dialog_navigation_proposal_remains(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &[".opd"]);
 }
 
 #[when("I choose Back")]
@@ -102,7 +102,7 @@ fn dialog_navigation_choose_back(world: &mut BddWorld) {
 
 #[then("the initial folder and its file list are displayed")]
 fn dialog_navigation_initial_folder(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["SaveAsNativeFolder"]);
 }
 
 #[given("I have navigated from the initial folder into a subfolder")]
@@ -191,7 +191,7 @@ fn dialog_navigation_pane_system(world: &mut BddWorld) {
 
 #[then("the current folder and proposed file name remain displayed")]
 fn dialog_navigation_folder_and_name_remain(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &[".opd"]);
 }
 
 #[then("the preview settings remain displayed")]

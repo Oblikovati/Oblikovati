@@ -21,12 +21,12 @@ fn cancellation_empty_library_lists(world: &mut BddWorld) {
 
 #[then("a provisional project entry is visible in the project list behind the wizard")]
 fn cancellation_provisional_visible(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["New Project"]);
 }
 
 #[then("the chooser still displays the original active project")]
 fn cancellation_chooser_keeps_project(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["WizardProject"]);
 }
 
 #[given(

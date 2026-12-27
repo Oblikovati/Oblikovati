@@ -47,7 +47,7 @@ fn workspace_folder_browser_closed(world: &mut BddWorld) {
 
 #[then("the wizard still displays the previous workspace folder and project file location")]
 fn workspace_folder_locations_kept(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &[".opj"]);
 }
 
 #[when("I cancel the project wizard")]
@@ -69,12 +69,12 @@ fn workspace_folder_accept_folder(world: &mut BddWorld) {
 
 #[then("the wizard displays Documents as the workspace folder")]
 fn workspace_folder_workspace_is_documents(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Documents"]);
 }
 
 #[then(
     "the displayed project file location is inside Documents and uses the displayed project name"
 )]
 fn workspace_folder_file_in_documents(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Documents", ".opj"]);
 }
