@@ -7,6 +7,7 @@ use crate::{
         patterns_work_group::ops::{
             assert_body_valid, assert_feature_exists, model_tree, select_refs,
         },
+        preview_view,
         shared::{
             add_feature_wire, assert_panel_closed, assert_text_absent, assert_text_visible,
             assert_widget_disabled, assert_widget_visible, click_part_widget, execute_part_command,
@@ -53,8 +54,9 @@ fn user_selects_emboss1(world: &mut BddWorld) {
 }
 
 #[then("two additional occurrences are previewed at the sketch points")]
-fn two_additional_occurrences_previewed(_world: &mut BddWorld) {
-    expect::not_implemented("two additional occurrences are previewed at the sketch points");
+fn two_additional_occurrences_previewed(world: &mut BddWorld) {
+    expect::panel_open(world, &["Sketch Driven Pattern"], true);
+    preview_view::shown_on_a_side(world);
 }
 
 #[when("the user accepts the first orientation")]

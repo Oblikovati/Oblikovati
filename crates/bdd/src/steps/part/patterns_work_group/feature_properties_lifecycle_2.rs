@@ -5,6 +5,7 @@ use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::{assert_body_count_at_least, select_refs, work_plane_count},
+        preview_view,
         shared::{
             assert_panel_closed, assert_text_visible, assert_widget_visible, click_part_widget,
             execute_part_command, right_click_part_widget,
@@ -31,8 +32,9 @@ fn select_top_planar_face(world: &mut BddWorld) {
 }
 
 #[then("an in-canvas distance field and plane preview appear")]
-fn offset_plane_field_and_preview_appear(_world: &mut BddWorld) {
-    expect::not_implemented("an in-canvas distance field and plane preview appear");
+fn offset_plane_field_and_preview_appear(world: &mut BddWorld) {
+    expect::text_shown(world, &["Work Plane", "Distance"]);
+    preview_view::shown_on_a_side(world);
 }
 
 #[then("a new work plane appears in the model browser and the command returns to Ready")]
@@ -66,8 +68,9 @@ fn start_another_freeform_box(world: &mut BddWorld) {
 }
 
 #[then("its task dialog and pending preview are shown")]
-fn freeform_box_dialog_and_preview_shown(_world: &mut BddWorld) {
-    expect::not_implemented("its task dialog and pending preview are shown");
+fn freeform_box_dialog_and_preview_shown(world: &mut BddWorld) {
+    expect::panel_open(world, &["Freeform Box"], true);
+    preview_view::shown_on_a_side(world);
 }
 
 #[when("the user cancels the Box dialog")]

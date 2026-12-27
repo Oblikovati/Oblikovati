@@ -4,7 +4,7 @@
 use crate::steps::expect;
 use crate::{
     steps::part::{
-        panel, preset_ops,
+        panel, preset_ops, preview_view,
         shared::{
             assert_text_visible, click_part_widget, execute_part_command, open_part_fixture,
             tap_part_key, type_part_text,
@@ -15,8 +15,9 @@ use crate::{
 use cucumber::{given, then, when};
 
 #[then("the existing preview and confirmation state stay unchanged")]
-fn preview_and_confirmation_unchanged(_world: &mut BddWorld) {
-    expect::not_implemented("the existing preview and confirmation state stay unchanged");
+fn preview_and_confirmation_unchanged(world: &mut BddWorld) {
+    expect::widget_enabled(world, &["OK"], true);
+    preview_view::shown_on_a_side(world);
 }
 
 #[when("the user expands the group again")]
@@ -57,8 +58,10 @@ fn enter_valid_angle_a(world: &mut BddWorld) {
 }
 
 #[then("the error clears, the preview updates and OK becomes enabled")]
-fn error_clears_preview_updates_ok_enabled(_world: &mut BddWorld) {
-    expect::not_implemented("the error clears, the preview updates and OK becomes enabled");
+fn error_clears_preview_updates_ok_enabled(world: &mut BddWorld) {
+    expect::normal_text(world, "Angle A");
+    expect::widget_enabled(world, &["OK"], true);
+    preview_view::shown_on_a_side(world);
 }
 
 #[given(

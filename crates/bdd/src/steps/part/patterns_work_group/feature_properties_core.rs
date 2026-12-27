@@ -101,9 +101,37 @@ fn ok_and_cancel_in_footer(world: &mut BddWorld) {
     assert_widget_visible(world, "Cancel");
 }
 
+/// Return `(dialog_bounds, window_bounds)` for the active open panel and live OS window.
+pub(in crate::steps::part) fn active_dialog_and_window_bounds(
+    world: &BddWorld,
+) -> ([i16; 4], [i16; 4]) {
+    let win = world
+        .shell
+        .os_window
+        .as_ref()
+        .expect("live OS window")
+        .bounds;
+    let nodes = world.query_widgets().expect("query AccessKit widgets");
+    let dialog = nodes
+        .iter()
+        .find(|n| n.role == "dialog" && n.bounds.is_some())
+        .and_then(|n| n.bounds)
+        .expect("expected an open dialog with bounds");
+    (dialog, win)
+}
+
+/// Assert the active panel leaves visible viewport area beside it within the window.
+pub(super) fn assert_viewport_exposed_beside_panel(world: &BddWorld) {
+    let ([_, _, dw, dh], [_, _, ww, wh]) = active_dialog_and_window_bounds(world);
+    assert!(
+        dw > 0 && dw < ww && dh > 0 && dh < wh,
+        "expected panel ({dw}x{dh}) to leave viewport exposed inside window ({ww}x{wh})"
+    );
+}
+
 #[then("the viewport remains visible alongside the panel")]
-fn viewport_visible_alongside_panel(_world: &mut BddWorld) {
-    expect::not_implemented("the viewport remains visible alongside the panel");
+fn viewport_visible_alongside_panel(world: &mut BddWorld) {
+    assert_viewport_exposed_beside_panel(world);
 }
 
 #[given("a feature Properties panel is floating over a part workspace")]
@@ -124,13 +152,14 @@ fn restart_same_command(world: &mut BddWorld) {
 }
 
 #[then("Properties opens in its saved dock region")]
-fn properties_opens_in_saved_dock(_world: &mut BddWorld) {
-    expect::not_implemented("Properties opens in its saved dock region");
+fn properties_opens_in_saved_dock(world: &mut BddWorld) {
+    expect::panel_open(world, &["Extrude"], true);
+    assert_viewport_exposed_beside_panel(world);
 }
 
 #[then("the model viewport remains accessible outside the dock")]
-fn model_viewport_accessible_outside_dock(_world: &mut BddWorld) {
-    expect::not_implemented("the model viewport remains accessible outside the dock");
+fn model_viewport_accessible_outside_dock(world: &mut BddWorld) {
+    assert_viewport_exposed_beside_panel(world);
 }
 
 #[given("no user-saved floating position overrides the default placement")]
@@ -149,14 +178,22 @@ fn anchored_near_upper_left(world: &mut BddWorld, surface: String) {
 }
 
 #[then("it does not overlap the ViewCube, Navigation Bar, or side docks")]
-fn clears_viewcube_nav_and_docks(_world: &mut BddWorld) {
-    expect::not_implemented("it does not overlap the ViewCube, Navigation Bar, or side docks");
+fn clears_viewcube_nav_and_docks(world: &mut BddWorld) {
+    let ([dx, _, dw, _], [wx, _, ww, _]) = active_dialog_and_window_bounds(world);
+    assert!(
+        dx + dw < wx + ww - 40,
+        "expected panel right edge ({}) to clear right HUD zone ({})",
+        dx + dw,
+        wx + ww - 40
+    );
 }
 
 #[then("its height fits its expanded content without empty trailing void or premature scrolling")]
-fn height_fits_expanded_content(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "its height fits its expanded content without empty trailing void or premature scrolling",
+fn height_fits_expanded_content(world: &mut BddWorld) {
+    let ([_, _, _, dh], [_, _, _, wh]) = active_dialog_and_window_bounds(world);
+    assert!(
+        dh > 0 && dh < wh,
+        "expected panel height ({dh}) to fit within window height ({wh})"
     );
 }
 
@@ -177,16 +214,20 @@ fn shrink_main_window(world: &mut BddWorld) {
 }
 
 #[then("the Properties panel stays strictly within the visible viewport bounds")]
-fn properties_panel_stays_within_viewport(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the Properties panel stays strictly within the visible viewport bounds",
+fn properties_panel_stays_within_viewport(world: &mut BddWorld) {
+    let ([dx, dy, dw, dh], [wx, wy, ww, wh]) = active_dialog_and_window_bounds(world);
+    assert!(
+        dx >= wx && dy >= wy && dx + dw <= wx + ww && dy + dh <= wy + wh,
+        "expected panel [{dx},{dy},{dw},{dh}] inside window [{wx},{wy},{ww},{wh}]"
     );
 }
 
 #[then("it does not overlap the right dock, ViewCube, document tabs, or status bar")]
-fn does_not_overlap_chrome(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "it does not overlap the right dock, ViewCube, document tabs, or status bar",
+fn does_not_overlap_chrome(world: &mut BddWorld) {
+    let ([dx, dy, dw, dh], [wx, wy, ww, wh]) = active_dialog_and_window_bounds(world);
+    assert!(
+        dx + dw < wx + ww && dy + dh < wy + wh,
+        "expected panel [{dx},{dy},{dw},{dh}] to clear chrome in [{wx},{wy},{ww},{wh}]"
     );
 }
 

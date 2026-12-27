@@ -171,8 +171,9 @@ fn click_direct_edit_red_x(world: &mut BddWorld) {
 }
 
 #[then("the pending selection clears and the toolbar remains open")]
-fn direct_edit_clears_and_stays_open(_world: &mut BddWorld) {
-    expect::not_implemented("the pending selection clears and the toolbar remains open");
+fn direct_edit_clears_and_stays_open(world: &mut BddWorld) {
+    expect::panel_open(world, &["Direct Edit"], true);
+    expect::text_absent(world, &["1 Body"]);
 }
 
 #[given(expr = "the user imports `{word}` into the part")]
@@ -199,8 +200,9 @@ fn fitted_surface_added(world: &mut BddWorld) {
 }
 
 #[then("the task dialog stays open with its selection cleared")]
-fn fit_mesh_face_stays_open_cleared(_world: &mut BddWorld) {
-    expect::not_implemented("the task dialog stays open with its selection cleared");
+fn fit_mesh_face_stays_open_cleared(world: &mut BddWorld) {
+    expect::panel_open(world, &["Fit Mesh Face"], true);
+    expect::text_absent(world, &["1 Face"]);
 }
 
 #[when("the user cancels a subsequent uncommitted selection")]

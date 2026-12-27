@@ -7,6 +7,7 @@ use crate::{
         patterns_work_group::ops::{
             assert_body_count_at_least, create_work_plane, select_refs, work_plane_count,
         },
+        preview_view,
         shared::{
             assert_panel_closed, assert_text_visible, assert_widget_visible, execute_part_command,
             tap_part_key, type_part_text,
@@ -29,8 +30,9 @@ fn choose_offset_and_select_top_face(world: &mut BddWorld) {
 }
 
 #[then("a distance field and plane preview appear")]
-fn distance_field_and_plane_preview_appear(_world: &mut BddWorld) {
-    expect::not_implemented("a distance field and plane preview appear");
+fn distance_field_and_plane_preview_appear(world: &mut BddWorld) {
+    expect::text_shown(world, &["Work Plane", "Distance"]);
+    preview_view::shown_on_a_side(world);
 }
 
 #[when("the user enters 5 mm and presses Enter")]

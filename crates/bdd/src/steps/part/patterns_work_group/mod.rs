@@ -9,7 +9,7 @@ mod content_center_and_factory;
 mod create_ipart;
 mod create_ipart_2;
 mod extract_ifeature;
-mod feature_properties_core;
+pub(in crate::steps::part) mod feature_properties_core;
 mod feature_properties_core_2;
 mod feature_properties_lifecycle;
 mod feature_properties_lifecycle_2;

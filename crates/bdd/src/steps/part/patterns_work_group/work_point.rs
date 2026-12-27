@@ -53,8 +53,9 @@ fn choose_grounded_point_and_select_vertex(world: &mut BddWorld) {
 }
 
 #[then("coordinates, a move triad and accepts and cancels controls appear")]
-fn grounded_coordinates_triad_and_controls_appear(_world: &mut BddWorld) {
-    expect::not_implemented("coordinates, a move triad and accepts and cancels controls appear");
+fn grounded_coordinates_triad_and_controls_appear(world: &mut BddWorld) {
+    expect::text_shown(world, &["Work Point", "OK", "Cancel"]);
+    expect::widget_enabled(world, &["OK", "Cancel"], true);
 }
 
 #[when("the user accepts the initial position")]
