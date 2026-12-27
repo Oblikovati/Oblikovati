@@ -43,7 +43,7 @@ fn draw_primary_modify_buttons(
         icons.command_button(ui, label, action, state, size, actions);
     };
     cmd(0, "Hole", GuiShellAction::Command("Modify.Hole"));
-    if owners.hole_tip {
+    if owners.tips.hole {
         ribbon_key_tips::badge(ui, "HO");
     }
     cmd(1, "Fillet", GuiShellAction::OpenFillet);

@@ -152,7 +152,7 @@ fn finish_additional_entry(
     available: bool,
 ) {
     let ui = context.ui;
-    if label == "Move Bodies" && context.owners.key_tips_active {
+    if label == "Move Bodies" && context.owners.tips.active {
         crate::ribbon_key_tips::badge(ui, "OD");
     }
     unavailable_tooltip(ui, tab, panel, label, display, available);

@@ -256,10 +256,8 @@ impl RibbonKeyTips {
             self.dismiss();
             return action;
         }
-        if ["HO", "SK", "EX", "OD"]
-            .iter()
-            .any(|t| t.starts_with(&candidate))
-        {
+        let prefixes = ["HO", "SK", "EX", "OD"];
+        if prefixes.iter().any(|t| t.starts_with(&candidate)) {
             self.prefix = candidate;
         }
         None

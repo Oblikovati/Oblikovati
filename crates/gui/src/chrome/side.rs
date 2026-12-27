@@ -28,27 +28,20 @@ fn side_ribbon_geometry(
     [w, h, band]: [f32; 3],
 ) -> Option<SideGeometry> {
     let size = [SIDE_RIBBON_WIDTH, h - band];
-    let left = (
-        "##ribbon-column",
-        [0., band],
-        size,
-        (SIDE_RIBBON_WIDTH + 2., false),
-    );
     let rx = w - SIDE_RIBBON_WIDTH;
-    let right = ("##ribbon-column", [rx, band], size, (rx - 2., true));
     let fx = FLOATING_RIBBON_POSITION[0] + FLOATING_RIBBON_SIZE[0] + 2.;
-    let float = (
-        "Ribbon",
-        FLOATING_RIBBON_POSITION,
-        FLOATING_RIBBON_SIZE,
-        (fx, false),
-    );
-    match placement {
-        RibbonPlacement::Top => None,
-        RibbonPlacement::Left => Some(left),
-        RibbonPlacement::Right => Some(right),
-        RibbonPlacement::Floating => Some(float),
-    }
+    let col = "##ribbon-column";
+    Some(match placement {
+        RibbonPlacement::Top => return None,
+        RibbonPlacement::Left => (col, [0., band], size, (SIDE_RIBBON_WIDTH + 2., false)),
+        RibbonPlacement::Right => (col, [rx, band], size, (rx - 2., true)),
+        RibbonPlacement::Floating => (
+            "Ribbon",
+            FLOATING_RIBBON_POSITION,
+            FLOATING_RIBBON_SIZE,
+            (fx, false),
+        ),
+    })
 }
 
 /// The ribbon's tabs and group buttons as a column at a side, or in a floating panel.
@@ -221,9 +214,9 @@ fn draw_side_groups_body(
 }
 
 pub(super) fn with_ribbon_panel_owners(
-    owners: &mut RibbonDrawOwners<'_>,
+    o: &mut RibbonDrawOwners<'_>,
     icons: &crate::icons::GuiRibbonIcons,
-    create_group_tip: bool,
+    create_tip: bool,
     draw: impl FnOnce(
         crate::ribbon::RibbonTab,
         crate::ribbon_panels::RibbonPanelOwners<'_>,
@@ -231,35 +224,78 @@ pub(super) fn with_ribbon_panel_owners(
         &mut RibbonDisplayState,
     ),
 ) {
-    let ribbon = &mut *owners.ribbon;
+    let ribbon = &mut *o.ribbon;
     let active = ribbon.active;
-    let tip = |code| ribbon.tips.model_commands() && ribbon.tips.matching(code);
-    let panel_owners = crate::ribbon_panels::RibbonPanelOwners {
-        home_active: owners.home_active,
-        icons,
-        parameters: owners.parameters,
-        preferences: owners.preferences,
-        editor: owners.theme_editor,
-        workspace: owners.workspace,
-        quick_access: owners.quick_access,
-        customization: &mut ribbon.customization,
-        team_web: &mut ribbon.team_web,
-        active_tab: active,
-        plane_selection_active: owners.plane_selection_active,
-        hole_tip: tip("HO"),
-        modify_group_tip: tip("Y"),
-        sketch_group_tip: tip("K"),
-        create_group_tip,
-        key_tips_active: ribbon.tips.active(),
-        sketch_tip: tip("SK"),
-        extrude_tip: tip("EX"),
-        tools_application_tip: ribbon.tips.tools_face_tip("OA"),
-        tools_document_tip: ribbon.tips.tools_face_tip("OD"),
-    };
+    let tips = build_panel_tips(&ribbon.tips, create_tip);
+    let s = (o.home_active, icons, active, o.plane_selection_active, tips);
+    let e = (o.parameters, o.preferences, o.theme_editor, o.workspace);
+    let r = (
+        o.quick_access,
+        &mut ribbon.customization,
+        &mut ribbon.team_web,
+    );
     draw(
         active,
-        panel_owners,
+        build_panel_owners(s, e, r),
         &mut ribbon.panels,
         &mut ribbon.display,
     );
+}
+
+type OwnerScalars<'a> = (
+    bool,
+    &'a crate::icons::GuiRibbonIcons,
+    crate::ribbon::RibbonTab,
+    bool,
+    crate::ribbon_panels::RibbonPanelTips,
+);
+type OwnerEditors<'a> = (
+    &'a mut crate::parameters::GuiParameterEditor,
+    &'a mut crate::ui_scale::GuiScalePreferences,
+    &'a mut crate::theme_editor::GuiThemeEditor,
+    &'a mut crate::application::workspace_layout::WorkspaceLayout,
+);
+type OwnerRibbon<'a> = (
+    &'a mut crate::application::quick_access_toolbar::QuickAccessToolbar,
+    &'a mut crate::application::ribbon_customization::RibbonCustomization,
+    &'a mut crate::ribbon::team_web::TeamWebWindow,
+);
+
+fn build_panel_owners<'a>(
+    (home_active, icons, active_tab, plane_selection_active, tips): OwnerScalars<'a>,
+    (parameters, preferences, editor, workspace): OwnerEditors<'a>,
+    (quick_access, customization, team_web): OwnerRibbon<'a>,
+) -> crate::ribbon_panels::RibbonPanelOwners<'a> {
+    crate::ribbon_panels::RibbonPanelOwners {
+        home_active,
+        icons,
+        parameters,
+        preferences,
+        editor,
+        workspace,
+        quick_access,
+        customization,
+        team_web,
+        active_tab,
+        plane_selection_active,
+        tips,
+    }
+}
+
+fn build_panel_tips(
+    tips: &crate::ribbon_key_tips::RibbonKeyTips,
+    create_group: bool,
+) -> crate::ribbon_panels::RibbonPanelTips {
+    let tip = |code| tips.model_commands() && tips.matching(code);
+    crate::ribbon_panels::RibbonPanelTips {
+        hole: tip("HO"),
+        modify_group: tip("Y"),
+        sketch_group: tip("K"),
+        create_group,
+        active: tips.active(),
+        sketch: tip("SK"),
+        extrude: tip("EX"),
+        tools_application: tips.tools_face_tip("OA"),
+        tools_document: tips.tools_face_tip("OD"),
+    }
 }

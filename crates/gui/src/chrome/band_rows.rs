@@ -80,7 +80,7 @@ fn application_controls_row(
 
 fn draw_app_bar_contents(
     ui: &Ui,
-    request: &GuiFrameRequest,
+    req: &GuiFrameRequest,
     owners: &mut RibbonDrawOwners<'_>,
     height: f32,
     actions: &mut Vec<GuiShellAction>,
@@ -88,16 +88,20 @@ fn draw_app_bar_contents(
     let inline = !owners.quick_access.below_ribbon;
     owners.icons.brand_mark(ui, inline);
     if inline {
-        let (icons, cat, tips) = (owners.icons, owners.catalog, &owners.ribbon.tips);
+        let (ic, cat, tips) = (owners.icons, owners.catalog, &owners.ribbon.tips);
         owners
             .quick_access
-            .row(ui, icons, cat, &request.commands, actions, tips);
+            .row(ui, ic, cat, &req.commands, actions, tips);
     }
-    document_title::draw(ui, &request.commands, owners.home_active, height);
-    let (icons, cat, router) = (owners.icons, owners.catalog, owners.router);
+    document_title::draw(ui, &req.commands, owners.home_active, height);
+    draw_app_bar_search(ui, owners);
+}
+
+fn draw_app_bar_search(ui: &Ui, owners: &mut RibbonDrawOwners<'_>) {
+    let (ic, cat, rtr) = (owners.icons, owners.catalog, owners.router);
     owners
         .command_search
-        .draw_in_app_bar(ui, icons, cat, router, owners.declarative_events);
+        .draw_in_app_bar(ui, ic, cat, rtr, owners.declarative_events);
 }
 
 fn ribbon_menu_row(

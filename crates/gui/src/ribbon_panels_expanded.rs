@@ -92,7 +92,7 @@ fn finish_temporary_panel(
     if ctx.additional_allowed && additional::draw(ctx, tab, layout, display) {
         keep = false;
     }
-    let escape = temp_escape_pressed(ctx.ui, ctx.owners.key_tips_active, display.selector_escape);
+    let escape = temp_escape_pressed(ctx.ui, ctx.owners.tips.active, display.selector_escape);
     if escape {
         display.temporary_escape_consumed = true;
     }
@@ -117,16 +117,26 @@ fn temporary_contents(
     shown: TemporaryPanel,
     display: &mut RibbonDisplayState,
 ) -> bool {
-    let ui = ctx.ui;
-    let avail = ui.content_region_avail()[0].max(1.);
+    let avail = ctx.ui.content_region_avail()[0].max(1.);
     let floating = is_floating_notes(display, shown);
     let h = temp_scroll_height(ctx.owners.icons, floating);
-    let region = crate::widget_abi::scroll_region(ui, "##temporary-contents", [avail, h]);
+    let region = crate::widget_abi::scroll_region(ctx.ui, "##temporary-contents", [avail, h]);
     if !region.visible {
         return false;
     }
+    draw_temporary_body(ctx, tab, layout, shown, display, (floating, avail))
+}
+
+fn draw_temporary_body(
+    ctx: &mut PanelDrawContext<'_>,
+    tab: RibbonTab,
+    layout: &mut RibbonPanelLayout,
+    shown: TemporaryPanel,
+    display: &mut RibbonDisplayState,
+    (floating, avail): (bool, f32),
+) -> bool {
     if floating {
-        crate::ribbon_panel_contents::floating_notes(ui, ctx.owners.icons);
+        crate::ribbon_panel_contents::floating_notes(ctx.ui, ctx.owners.icons);
         return false;
     }
     match shown {

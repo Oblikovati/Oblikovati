@@ -54,8 +54,12 @@ fn prepare_key_tip_state(
         owners.ribbon.panels.begin_model_pick();
         owners.ribbon.tips.defer_pointer_once();
     }
-    let no_popup = !crate::widget_abi::any_popup_open(ui);
-    let esc = no_popup && ui.is_key_pressed_no_repeat(imgui::Key::Escape);
+    cancel_retained_face_on_escape(ui, owners)
+}
+
+fn cancel_retained_face_on_escape(ui: &Ui, owners: &mut RibbonDrawOwners<'_>) -> bool {
+    let esc =
+        !crate::widget_abi::any_popup_open(ui) && ui.is_key_pressed_no_repeat(imgui::Key::Escape);
     let cancel = esc && owners.ribbon.panels.cancel_retained_face();
     if cancel {
         owners.ribbon.tips.dismiss();

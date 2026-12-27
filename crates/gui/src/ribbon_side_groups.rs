@@ -20,13 +20,23 @@ pub(crate) fn draw_side_groups(
     let shown = display.temporary;
     prepare_side_layout(layout, state, display, owners.home_active);
     let mut ctx = side_draw_context(ui, state, owners, display, actions);
-    let panels = panels_for_placement(tab, state, ctx.owners.customization, display.placement);
+    draw_visible_side_groups(&mut ctx, tab, layout, display, panel_x);
+    finish_side_groups(&mut ctx, tab, layout, display, shown);
+}
+
+fn draw_visible_side_groups(
+    ctx: &mut PanelDrawContext<'_>,
+    tab: RibbonTab,
+    layout: &mut RibbonPanelLayout,
+    display: &mut RibbonDisplayState,
+    panel_x: (f32, bool),
+) {
+    let panels = panels_for_placement(tab, ctx.state, ctx.owners.customization, display.placement);
     for panel in panels {
         if !display.hidden_panels.contains(&(tab, panel)) {
-            draw_side_group(&mut ctx, tab, layout, display, panel_x, panel);
+            draw_side_group(ctx, tab, layout, display, panel_x, panel);
         }
     }
-    finish_side_groups(&mut ctx, tab, layout, display, shown);
 }
 
 fn prepare_side_layout(

@@ -12,6 +12,8 @@ mod hidden_strip;
 use crate::declarative::ribbon::additional_placement as placement;
 #[path = "ribbon_panel_additional/temporary_tab.rs"]
 mod temporary_tab;
+#[path = "ribbon_panel_additional/window.rs"]
+mod window;
 const ADDITIONAL_SIZE: [f32; 2] = [230., 130.];
 const VIEWPORT_MARGIN: f32 = 8.;
 
@@ -119,235 +121,156 @@ pub(super) fn trigger(
     title_clicked: bool,
     layout: &mut RibbonPanelLayout,
 ) {
-    let title_bounds = [ui.item_rect_min(), ui.item_rect_max()];
+    let (clicked, trigger) = draw_trigger_arrow(ui, panel);
+    let key = (tab, panel);
+    if clicked || title_clicked {
+        toggle_expansion(&mut layout.additional, key, anchor, trigger);
+    }
+    update_trigger_entry(ui, &mut layout.additional, key, anchor, trigger);
+}
+
+fn update_trigger_entry(
+    ui: &Ui,
+    additional: &mut PanelExpansions,
+    key: (RibbonTab, RibbonPanel),
+    anchor: [f32; 2],
+    trigger: [[f32; 2]; 2],
+) {
+    if let Some(expansion) = additional.open.get_mut(&key) {
+        expansion.anchor = anchor;
+        expansion.trigger = trigger;
+    } else if ui.is_item_hovered() {
+        ui.tip_text("Additional commands");
+    }
+}
+
+fn draw_trigger_arrow(ui: &Ui, panel: RibbonPanel) -> (bool, [[f32; 2]; 2]) {
+    let title = [ui.item_rect_min(), ui.item_rect_max()];
     ui.same_line_with_spacing(0., 4.);
     let _panel_id = ui.push_id(format!("{panel:?}"));
     let _bg = ui.push_style_color(imgui::StyleColor::Button, [0.; 4]);
     let _border = ui.push_style_var(imgui::StyleVar::FrameBorderSize(0.));
     let _ink = ui.push_style_color(imgui::StyleColor::Text, crate::theme::text_muted(ui));
-    let clicked = ui.small_sign_button(
-        "▼##additional-commands",
-        &format!("More {} commands", panel.label()),
-    );
-    let arrow_bounds = [ui.item_rect_min(), ui.item_rect_max()];
-    let trigger = [
-        [
-            title_bounds[0][0],
-            title_bounds[0][1].min(arrow_bounds[0][1]),
-        ],
-        [
-            arrow_bounds[1][0],
-            title_bounds[1][1].max(arrow_bounds[1][1]),
-        ],
+    let label = format!("More {} commands", panel.label());
+    let clicked = ui.small_sign_button("▼##additional-commands", &label);
+    let arrow = [ui.item_rect_min(), ui.item_rect_max()];
+    let bounds = [
+        [title[0][0], title[0][1].min(arrow[0][1])],
+        [arrow[1][0], title[1][1].max(arrow[1][1])],
     ];
-    let key = (tab, panel);
-    if (clicked || title_clicked) && layout.additional.open.remove(&key).is_none() {
-        layout.additional.open.retain(|_, item| item.pinned);
-        layout.additional.temporary_tab_armed = false;
-        layout.additional.open.insert(
-            key,
-            Expansion {
-                anchor,
-                trigger,
-                pinned: false,
-                focus: true,
-                bounds: [[0.; 2]; 2],
-                bend_notice: Default::default(),
-            },
-        );
+    (clicked, bounds)
+}
+
+fn toggle_expansion(
+    additional: &mut PanelExpansions,
+    key: (RibbonTab, RibbonPanel),
+    anchor: [f32; 2],
+    trigger: [[f32; 2]; 2],
+) {
+    if additional.open.remove(&key).is_some() {
+        return;
     }
-    if let Some(expansion) = layout.additional.open.get_mut(&key) {
-        expansion.anchor = anchor;
-        expansion.trigger = trigger;
-    }
-    if ui.is_item_hovered() && !layout.additional.open.contains_key(&key) {
-        ui.tip_text("Additional commands");
+    additional.open.retain(|_, item| item.pinned);
+    additional.temporary_tab_armed = false;
+    additional.open.insert(key, new_expansion(anchor, trigger));
+}
+
+fn new_expansion(anchor: [f32; 2], trigger: [[f32; 2]; 2]) -> Expansion {
+    Expansion {
+        anchor,
+        trigger,
+        pinned: false,
+        focus: true,
+        bounds: [[0.; 2]; 2],
+        bend_notice: Default::default(),
     }
 }
+
 pub(super) fn draw(
     context: &mut PanelDrawContext<'_>,
     tab: RibbonTab,
     layout: &mut RibbonPanelLayout,
     display: &mut RibbonDisplayState,
 ) -> bool {
-    let mut closed = false;
     layout.additional.last_ribbon_bottom = context.ribbon_bottom;
+    retain_open_expansions(context, tab, layout, display);
+    let preserve =
+        std::mem::take(&mut layout.additional.preserve_tab_press) || layout.pending_model_pick;
+    let keys: Vec<_> = layout.additional.open.keys().copied().collect();
+    let closed = keys.into_iter().fold(false, |acc, key| {
+        acc | draw_one(context, key, layout, display, preserve)
+    });
+    // This frame still shows the closed window, and no other event asks for the next frame.
+    layout.pending_layout |= closed;
+    closed
+}
+
+fn retain_open_expansions(
+    context: &PanelDrawContext<'_>,
+    tab: RibbonTab,
+    layout: &mut RibbonPanelLayout,
+    display: &RibbonDisplayState,
+) {
     layout.additional.open.retain(|(owner, panel), expansion| {
         *owner == tab
             && context.additional_allowed
             && (!display.hidden_panels.contains(&(tab, *panel))
                 || hidden_strip::retains(*panel, expansion, display))
     });
-    let preserve_tab_press =
-        std::mem::take(&mut layout.additional.preserve_tab_press) || layout.pending_model_pick;
-    let keys: Vec<_> = layout.additional.open.keys().copied().collect();
-    for key in keys {
-        let Some(expansion) = layout.additional.open.get_mut(&key) else {
-            continue;
-        };
-        if display.hidden_panels.contains(&key) {
-            hidden_strip::draw(context, key.1, expansion);
-            continue;
-        }
-        let area = context
-            .owners
-            .workspace
-            .document_area(context.ui.io().display_size, context.ribbon_bottom);
-        let panel = layout.command_panel;
-        let kept = preserve_tab_press;
-        if draw_window(context, key, area, expansion, display, kept, panel) {
-            layout.additional.open.remove(&key);
-            closed = true;
-        }
+}
+
+fn draw_one(
+    context: &mut PanelDrawContext<'_>,
+    key: (RibbonTab, RibbonPanel),
+    layout: &mut RibbonPanelLayout,
+    display: &mut RibbonDisplayState,
+    preserve: bool,
+) -> bool {
+    let Some(exp) = layout.additional.open.get_mut(&key) else {
+        return false;
+    };
+    if display.hidden_panels.contains(&key) {
+        hidden_strip::draw(context, key.1, exp);
+        return false;
     }
-    // This frame still shows the closed window, and no other event asks for the next frame.
-    layout.pending_layout |= closed;
+    let closed = draw_window(context, key, exp, display, (preserve, layout.command_panel));
+    if closed {
+        layout.additional.open.remove(&key);
+    }
     closed
 }
+
 fn draw_window(
     context: &mut PanelDrawContext<'_>,
-    (tab, panel): (RibbonTab, RibbonPanel),
-    area: crate::application::document_creation::workspaces::WorkspaceArea,
+    key: (RibbonTab, RibbonPanel),
     expansion: &mut Expansion,
     display: &mut RibbonDisplayState,
-    preserve_tab_press: bool,
-    command_panel: placement::PanelBounds,
+    (preserve, command_panel): (bool, placement::PanelBounds),
 ) -> bool {
-    let ui = context.ui;
-    let scale = context.owners.icons.layout_factor();
-    let [viewport_width, viewport_height] = ui.io().display_size;
-    // Additional commands may cover the browser as well as the viewport (#3856).
-    let left = 0.;
-    let right = viewport_width.max(1.);
-    let appearance = context.owners.icons.appearance;
-    let command_rows = appearance == crate::ribbon_command_layout::RibbonAppearance::Normal
-        || panel == RibbonPanel::ToolOptions;
-    let normal_size = commands::normal_expansion_size(ui, panel, context.owners.customization);
-    let [normal_width, normal_height] = normal_size.unwrap_or(ADDITIONAL_SIZE);
-    let preferred_width = if command_rows {
-        normal_width
-    } else {
-        let count = if panel == RibbonPanel::UserCommands {
-            context.owners.customization.expanded_command_count(tab)
-        } else {
-            3
-        };
-        let (position, size) = appearance.cell(count.saturating_sub(1));
-        (position[0] + size[0] + 28.).max(88.)
-    };
-    let width = (preferred_width * scale).min((right - left - VIEWPORT_MARGIN).max(1.));
-    let anchor_top =
-        if display.placement == crate::application::ribbon_display::RibbonPlacement::Top {
-            area.top.max(context.ribbon_bottom)
-        } else {
-            area.top
-        };
-    let top = anchor_top.min((viewport_height - 1.).max(0.));
-    let preferred_height = if command_rows {
-        normal_height
-    } else {
-        appearance.command_height() + 50.
-    };
-    let height = (preferred_height * scale).min((viewport_height - top).max(1.));
-    let x = expansion.anchor[0].clamp(left, (right - width).max(left));
-    let x = placement::beside_command_panel([x, top], [width, height], right, command_panel);
-    expansion.bounds = [[x, top], [x + width, top + height]];
-    crate::widget_abi::window_geometry(ui, [x, top], [width, height], imgui::Condition::Always);
+    let (pos, size) = window::compute_window_rect(context, key, expansion, display, command_panel);
+    expansion.bounds = [pos, [pos[0] + size[0], pos[1] + size[1]]];
+    crate::widget_abi::window_geometry(context.ui, pos, size, imgui::Condition::Always);
     let mut close = false;
-    let focus = std::mem::take(&mut expansion.focus);
+    configure_expansion_window(context.ui, key.1, std::mem::take(&mut expansion.focus))
+        .build(|| close = window::draw_window_body(context, key, expansion, display, preserve));
+    close
+}
+
+fn configure_expansion_window(
+    ui: &Ui,
+    panel: RibbonPanel,
+    focus: bool,
+) -> imgui::Window<'_, '_, String> {
+    let flags = imgui::WindowFlags::NO_DOCKING
+        | imgui::WindowFlags::NO_SAVED_SETTINGS
+        | imgui::WindowFlags::HORIZONTAL_SCROLLBAR;
     expansion_window(ui, panel)
-        .flags(
-            imgui::WindowFlags::NO_DOCKING
-                | imgui::WindowFlags::NO_SAVED_SETTINGS
-                | imgui::WindowFlags::HORIZONTAL_SCROLLBAR,
-        )
+        .flags(flags)
         .title_bar(false)
         .movable(false)
         .resizable(false)
         .collapsible(false)
         .focused(focus)
-        .build(|| {
-            tell_window(ui, panel, "additional commands");
-            close |= expansion.bend_notice.draw(ui);
-            if panel == RibbonPanel::UserCommands {
-                let right = context.owners.customization.draw_panel(
-                    ui,
-                    (tab, Some(true)),
-                    (context.state, context.owners.icons),
-                    context.actions,
-                );
-                context.owners.quick_access.command_took_right_click |= right;
-                close |= !context.owners.customization.has_expanded(tab);
-            } else if panel == RibbonPanel::ToolOptions {
-                close |= commands::options_flyout(ui, display, context.owners.icons);
-            } else {
-                let before = context.actions.len();
-                commands::draw(context, tab, panel, display, &mut expansion.bend_notice);
-                if !expansion.pinned
-                    && context.actions[before..].contains(&GuiShellAction::OpenMoveBody)
-                {
-                    close = true;
-                }
-                if builtin::supports(panel) {
-                    close |=
-                        !builtin::is_expanded(panel, context.state, context.owners.customization);
-                }
-            }
-            ui.separator();
-            if shows_pin(display) {
-                let active = expansion.pinned.then(|| {
-                    ui.push_style_color(
-                        imgui::StyleColor::Button,
-                        ui.style_color(imgui::StyleColor::ButtonActive),
-                    )
-                });
-                let clicked = ui.small_toggle_button("   Pin##additional-pin", expansion.pinned);
-                draw_pin(ui);
-                if clicked {
-                    expansion.pinned = !expansion.pinned;
-                }
-                drop(active);
-                ui.same_line();
-            }
-            let title_clicked = ui.small_push_button(panel.label());
-            if ui.is_item_hovered() && ui.is_mouse_clicked(imgui::MouseButton::Right) {
-                display.request_expansion_context(tab, panel);
-            }
-            if title_clicked && !expansion.pinned {
-                close = true;
-            }
-            if !expansion.pinned
-                && !expansion.bend_notice.active()
-                && !preserve_tab_press
-                && ui.is_mouse_clicked(imgui::MouseButton::Left)
-                && !press_is_in_window(ui)
-                && !inside(ui.io().mouse_pos, expansion.trigger)
-                && !over_command_row(context, display)
-                && !(panel == RibbonPanel::ToolOptions && context.options_menu_hovered)
-                && !display.context_contains(ui.io().mouse_pos)
-                && !display.selector_open
-                && !display
-                    .selector_trigger
-                    .is_some_and(|bounds| inside(ui.io().mouse_pos, bounds))
-            {
-                close = true;
-            }
-            if !expansion.pinned && display.expansion_context_escape(ui, tab, panel) {
-                display.temporary_escape_consumed = true;
-                close = true;
-            }
-            if !expansion.pinned
-                && context.owners.workspace.part_context_open
-                && ui.is_key_pressed_no_repeat(imgui::Key::Escape)
-            {
-                display.temporary_escape_consumed = true;
-                close = true;
-            }
-            if !expansion.pinned && display.selector_escape {
-                close = true;
-            }
-        });
-    close
 }
 /// The window has no title bar, thus a screen reader needs its name (#4404).
 fn tell_window(ui: &Ui, panel: RibbonPanel, content: &str) {
