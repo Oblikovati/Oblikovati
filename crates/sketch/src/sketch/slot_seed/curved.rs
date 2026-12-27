@@ -9,22 +9,22 @@ pub(super) fn arc(
     let (from, radius) = direction(center, start)?;
     let (to, end_radius) = direction(center, end)?;
     let end = cap_center(center, end, to, radius, end_radius);
+    let radii = arc_slot_radii(radius, width)?;
+    let points = arc_slot_points(center, [start, end], [from, to], radii);
+    Ok(SketchSlotLayout {
+        points,
+        members: arc_slot_members(ccw),
+    })
+}
+
+fn arc_slot_radii(radius: f64, width: f64) -> Result<[f64; 2], SketchError> {
     let half = width / 2.0;
     if radius - half <= 0.0 {
         return Err(SketchError::Definition(format!(
             "arc slot radius {radius}, width {width}: expected a positive inner radius"
         )));
     }
-    let points = arc_slot_points(
-        center,
-        [start, end],
-        [from, to],
-        [radius + half, radius - half],
-    );
-    Ok(SketchSlotLayout {
-        points,
-        members: arc_slot_members(ccw),
-    })
+    Ok([radius + half, radius - half])
 }
 
 fn arc_slot_points(

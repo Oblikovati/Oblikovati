@@ -54,24 +54,18 @@ impl Sketch2D {
         &self,
         relation: &PlanarConstraint,
     ) -> Result<(), SketchError> {
-        match relation {
-            PlanarConstraint::LineTangent { line, curve, .. } => {
-                self.shared_line_contact(*line, *curve)?;
-            }
-            PlanarConstraint::TangentDistance {
+        use PlanarConstraint as C;
+        match *relation {
+            C::LineTangent { line, curve, .. } => self.shared_line_contact(line, curve).map(|_| ()),
+            C::TangentDistance {
                 line,
                 curve,
                 contact,
                 ..
-            } => {
-                self.validate_tangent_distance_contact(*line, *curve, *contact)?;
-            }
-            PlanarConstraint::CircularTangent { curves, .. } => {
-                self.shared_circular_contact(*curves)?;
-            }
-            _ => {}
+            } => self.validate_tangent_distance_contact(line, curve, contact),
+            C::CircularTangent { curves, .. } => self.shared_circular_contact(curves).map(|_| ()),
+            _ => Ok(()),
         }
-        Ok(())
     }
 
     fn validate_tangent_distance_contact(

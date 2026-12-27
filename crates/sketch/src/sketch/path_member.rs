@@ -19,25 +19,45 @@ impl SketchPathMember {
         construction: bool,
         centerline: bool,
     ) -> Result<SketchPrimitiveCreation, SketchError> {
-        let pt = |i| indexed_entity(points, i).map(SketchPointInput::Owned);
         match self {
-            Self::Line([a, b]) => Ok(SketchPrimitiveCreation::Line {
-                endpoints: [pt(a)?, pt(b)?],
-                construction,
-                centerline,
-            }),
+            Self::Line(ends) => line_primitive(points, ends, construction, centerline),
             Self::Arc {
                 center,
-                endpoints: [a, b],
+                endpoints,
                 counter_clockwise,
-            } => Ok(SketchPrimitiveCreation::Arc {
-                center: pt(center)?,
-                endpoints: [pt(a)?, pt(b)?],
-                counter_clockwise,
-                construction,
-            }),
+            } => arc_primitive(points, center, endpoints, counter_clockwise, construction),
         }
     }
+}
+
+fn line_primitive(
+    points: &[SketchEntityId],
+    [a, b]: [usize; 2],
+    construction: bool,
+    centerline: bool,
+) -> Result<SketchPrimitiveCreation, SketchError> {
+    let pt = |i| indexed_entity(points, i).map(SketchPointInput::Owned);
+    Ok(SketchPrimitiveCreation::Line {
+        endpoints: [pt(a)?, pt(b)?],
+        construction,
+        centerline,
+    })
+}
+
+fn arc_primitive(
+    points: &[SketchEntityId],
+    center: usize,
+    [a, b]: [usize; 2],
+    counter_clockwise: bool,
+    construction: bool,
+) -> Result<SketchPrimitiveCreation, SketchError> {
+    let pt = |i| indexed_entity(points, i).map(SketchPointInput::Owned);
+    Ok(SketchPrimitiveCreation::Arc {
+        center: pt(center)?,
+        endpoints: [pt(a)?, pt(b)?],
+        counter_clockwise,
+        construction,
+    })
 }
 /// Resolve `index` in `ids`, returning a definition error when out of bounds.
 pub fn indexed_entity(ids: &[SketchEntityId], index: usize) -> Result<SketchEntityId, SketchError> {

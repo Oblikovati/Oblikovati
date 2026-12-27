@@ -40,17 +40,36 @@ impl Sketch2D {
         let (position, old) = self.locate_editable_pattern(id, &definition)?;
         let desired = validate_pattern_occurrences(&definition, parameters, preview_fractional)?;
         let mut candidate = self.clone();
-        candidate.rectangular_patterns.remove(position);
-        let deletion = candidate
-            .remove_obsolete_occurrences(&old, &desired)
-            .map_err(SketchCopyError::Sketch)?;
-        let members =
-            candidate.rebuild_pattern_members(&old, &definition, &desired, parameters, reserve)?;
-        let preview = preview_fractional && definition.options.count_values.is_some();
-        let pattern =
-            candidate.finalize_pattern_edit(id, position, definition, members, preview)?;
+        let (pattern, deletion) = candidate.apply_pattern_edit(
+            (id, position, preview_fractional),
+            (&old, definition, &desired),
+            parameters,
+            reserve,
+        )?;
         *self = candidate;
         Ok(SketchRectangularPatternEdit { pattern, deletion })
+    }
+
+    fn apply_pattern_edit(
+        &mut self,
+        (id, position, preview_fractional): (SketchEntityId, usize, bool),
+        (old, definition, desired): (
+            &SketchRectangularPattern,
+            SketchRectangularPatternDefinition,
+            &[PatternOccurrence],
+        ),
+        parameters: &ParameterCollection<u64>,
+        reserve: &mut impl FnMut() -> Result<SketchEntityId, RecipeIdError>,
+    ) -> Result<(SketchRectangularPattern, SketchEntityDeletion), SketchCopyError> {
+        self.rectangular_patterns.remove(position);
+        let deletion = self
+            .remove_obsolete_occurrences(old, desired)
+            .map_err(SketchCopyError::Sketch)?;
+        let members =
+            self.rebuild_pattern_members(old, &definition, desired, parameters, reserve)?;
+        let preview = preview_fractional && definition.options.count_values.is_some();
+        let pattern = self.finalize_pattern_edit(id, position, definition, members, preview)?;
+        Ok((pattern, deletion))
     }
 
     fn finalize_pattern_edit(
@@ -87,12 +106,7 @@ impl Sketch2D {
                 ))
             })?;
         let old = self.rectangular_patterns[position].clone();
-        if old.definition.seed != definition.seed {
-            let (got, want) = (&definition.seed, &old.definition.seed);
-            return Err(pattern_def_err(format!(
-                "rectangular pattern {id:?} seed {got:?}: expected unchanged seed {want:?}"
-            )));
-        }
+        require_unchanged_seed(id, &definition.seed, &old.definition.seed)?;
         Ok((position, old))
     }
 
@@ -185,13 +199,7 @@ impl Sketch2D {
         member: &SketchRectangularPatternMember,
         terms: &[SketchPatternOffsetTerm],
     ) -> Result<(), SketchError> {
-        let shapes = entity_geometry::catalogue(self);
-        let points: BTreeSet<_> = seed
-            .iter()
-            .zip(&member.entities)
-            .flat_map(|(s, d)| shapes[s].points().into_iter().zip(shapes[d].points()))
-            .map(|(_, target)| target)
-            .collect();
+        let points = member_target_points(self, seed, &member.entities);
         for member in points {
             self.set_pattern_offset(SketchPatternOffset {
                 member,
@@ -200,6 +208,32 @@ impl Sketch2D {
         }
         Ok(())
     }
+}
+
+fn member_target_points(
+    sketch: &Sketch2D,
+    seed: &[SketchEntityId],
+    entities: &[SketchEntityId],
+) -> BTreeSet<SketchEntityId> {
+    let shapes = entity_geometry::catalogue(sketch);
+    seed.iter()
+        .zip(entities)
+        .flat_map(|(s, d)| shapes[s].points().into_iter().zip(shapes[d].points()))
+        .map(|(_, target)| target)
+        .collect()
+}
+
+fn require_unchanged_seed(
+    id: SketchEntityId,
+    got: &[SketchEntityId],
+    want: &[SketchEntityId],
+) -> Result<(), SketchCopyError> {
+    if got != want {
+        return Err(pattern_def_err(format!(
+            "rectangular pattern {id:?} seed {got:?}: expected unchanged seed {want:?}"
+        )));
+    }
+    Ok(())
 }
 
 fn pattern_def_err(message: String) -> SketchCopyError {

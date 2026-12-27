@@ -74,6 +74,14 @@ impl fmt::Display for SketchError {
 }
 impl SketchError {
     fn fmt_parameter_or_pattern(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if let Self::Parameter {
+            constraint,
+            parameter,
+            cause,
+        } = self
+        {
+            return write_parameter_failure(f, *constraint, *parameter, cause);
+        }
         match self {
             Self::PatternParameter {
                 member,
@@ -82,11 +90,6 @@ impl SketchError {
             } => {
                 write!(f, "pattern point {member:?} parameter {parameter}: {cause}")
             }
-            Self::Parameter {
-                constraint,
-                parameter,
-                cause,
-            } => write_parameter_failure(f, *constraint, *parameter, cause),
             Self::PatternRadiusLink { member, cause } => {
                 write!(f, "pattern circle {member:?} radius link: {cause}")
             }

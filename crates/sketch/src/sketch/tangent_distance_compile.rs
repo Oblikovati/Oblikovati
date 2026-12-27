@@ -69,8 +69,11 @@ fn pinned_tangent_distance(
     } else {
         1.0 + target / radius
     };
-    let lean = require_retained_lean(constraint, contact)?;
-    let target = shared_angle(constraint, ratio, lean)?;
+    let target = shared_angle(
+        constraint,
+        ratio,
+        require_retained_lean(constraint, contact)?,
+    )?;
     Ok(PlanarEquation::PinnedTangentDistance {
         target,
         at_b,
@@ -101,15 +104,16 @@ fn linear_target(
     } else {
         near_offset_target(constraint, parameter, parameters)?
     };
-    if !options.linear_diameter {
-        return Ok(value);
+    if options.linear_diameter {
+        compile::half_dimension(
+            constraint,
+            parameter,
+            value,
+            "a representable half-dimension",
+        )
+    } else {
+        Ok(value)
     }
-    compile::half_dimension(
-        constraint,
-        parameter,
-        value,
-        "a representable half-dimension",
-    )
 }
 
 fn near_offset_target(
@@ -148,19 +152,18 @@ fn constraint_curve_radius(
     curve: SketchEntityId,
     parameters: &ParameterCollection<u64>,
 ) -> Result<Option<f64>, SketchError> {
+    use PlanarConstraint as C;
     match constraint.relation {
-        PlanarConstraint::Radius {
-            curve: owner,
+        C::Radius {
+            curve: o,
             parameter,
-        } if owner == curve => {
+        } if o == curve => {
             compile::positive_length_target(constraint, parameter, parameters, "radius").map(Some)
         }
-        PlanarConstraint::Diameter {
-            curve: owner,
+        C::Diameter {
+            curve: o,
             parameter,
-        } if owner == curve => {
-            compile::diameter_radius(constraint, parameter, parameters).map(Some)
-        }
+        } if o == curve => compile::diameter_radius(constraint, parameter, parameters).map(Some),
         _ => Ok(None),
     }
 }

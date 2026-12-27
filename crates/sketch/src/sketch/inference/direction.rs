@@ -97,13 +97,21 @@ fn relative_for_line(
         return Ok(None);
     };
     let angle = relative_angle(direction, reference)?;
-    Ok(classified_suggestion(
+    Ok(classify_relative(angle, line.id, policy))
+}
+
+fn classify_relative(
+    angle: f64,
+    line: crate::sketch::SketchEntityId,
+    policy: SketchInferencePolicy,
+) -> Option<SketchDirectionInference> {
+    classified_suggestion(
         angle,
         INFER_PARALLEL,
         INFER_PERPENDICULAR,
-        Some(line.id),
+        Some(line),
         policy,
-    ))
+    )
 }
 fn relative_angle(first: [f64; 2], second: [f64; 2]) -> Result<f64, SketchError> {
     let (first_sq, second_sq) = (squared_length(first), squared_length(second));

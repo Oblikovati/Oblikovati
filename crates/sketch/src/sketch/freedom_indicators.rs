@@ -135,18 +135,20 @@ fn push_circle_indicator(
     let col = ctx
         .sketch
         .variable_column(SketchVariable::Radius(circle.id))?;
-    let is_free = ctx.free.get(col).copied().unwrap_or(false);
-    if is_free && circle.radius > crate::tolerances::DIRECTION_TOL {
-        let c = ctx.sketch.point(circle.center)?.position;
-        let pos = [c[0] + circle.radius, c[1]];
-        push_indicator(
-            out,
-            circle.id,
-            FreedomIndicatorKind::Translation,
-            pos,
-            vec![[1.0, 0.0]],
-        );
+    if !ctx.free.get(col).copied().unwrap_or(false)
+        || circle.radius <= crate::tolerances::DIRECTION_TOL
+    {
+        return Ok(());
     }
+    let c = ctx.sketch.point(circle.center)?.position;
+    let pos = [c[0] + circle.radius, c[1]];
+    push_indicator(
+        out,
+        circle.id,
+        FreedomIndicatorKind::Translation,
+        pos,
+        vec![[1.0, 0.0]],
+    );
     Ok(())
 }
 

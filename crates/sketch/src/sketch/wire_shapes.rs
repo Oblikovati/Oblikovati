@@ -58,10 +58,21 @@ impl Sketch2D {
             inscribed,
         };
         let (vertices, radius) = seed.boundary()?;
-        let center_id = self.push_point(center, &mut alloc)?;
-        let vertex_ids = self.push_points(&vertices, &mut alloc)?;
-        let circle_id = self.push_construction_circle(center_id, radius, &mut alloc)?;
-        let mut entities = self.push_closed_edges(&vertex_ids, construction, &mut alloc)?;
+        self.materialize_polygon(center, &vertices, radius, construction, &mut alloc)
+    }
+
+    fn materialize_polygon(
+        &mut self,
+        center: [f64; 2],
+        vertices: &[[f64; 2]],
+        radius: f64,
+        construction: bool,
+        alloc: &mut impl FnMut() -> Result<SketchEntityId, SketchError>,
+    ) -> Result<CreatedShapeIds, SketchError> {
+        let center_id = self.push_point(center, alloc)?;
+        let vertex_ids = self.push_points(vertices, alloc)?;
+        let circle_id = self.push_construction_circle(center_id, radius, alloc)?;
+        let mut entities = self.push_closed_edges(&vertex_ids, construction, alloc)?;
         entities.push(circle_id);
         Ok((prepend_id(center_id, vertex_ids), entities))
     }
@@ -124,6 +135,15 @@ impl Sketch2D {
             t1,
             construction,
         };
+        self.insert_equation_curve_spec(spec, parameters, alloc)
+    }
+
+    fn insert_equation_curve_spec(
+        &mut self,
+        spec: EquationCurveInsertSpec<'_>,
+        parameters: &ParameterCollection<u64>,
+        alloc: impl FnMut() -> Result<SketchEntityId, SketchError>,
+    ) -> Result<(SketchEntityId, Vec<SketchEntityId>), SketchError> {
         let input = build_equation_input(spec)?;
         let eval = evaluate_sketch_equation_curve(&input, parameters);
         validate_equation_eval(spec, &eval)?;
@@ -295,11 +315,11 @@ impl Sketch2D {
             SketchPathMember::Arc {
                 center,
                 endpoints: [a, b],
-                counter_clockwise: ccw,
+                counter_clockwise,
             } => self.push_arc(
                 pt_ids[center],
                 [pt_ids[a], pt_ids[b]],
-                ccw,
+                counter_clockwise,
                 construction,
                 alloc,
             ),

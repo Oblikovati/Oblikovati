@@ -201,19 +201,23 @@ fn apply_indexed_anchor(
 ) -> Result<(), SketchError> {
     let id = anchor.id;
     if !identities.insert(id) {
-        return Err(SketchError::Definition(format!(
-            "grounded sketch point {id:?}: expected one current coordinate source per point"
-        )));
+        return Err(grounded_anchor_err(
+            id,
+            "one current coordinate source per point",
+        ));
     }
     super::geometry::require_position(anchor.position)?;
     let index = indexed.index(sketch, id)?;
-    let point = seed.points.get_mut(index).ok_or_else(|| {
-        SketchError::Definition(format!(
-            "grounded sketch point {id:?}: expected a valid indexed position"
-        ))
-    })?;
+    let point = seed
+        .points
+        .get_mut(index)
+        .ok_or_else(|| grounded_anchor_err(id, "a valid indexed position"))?;
     point.position = anchor.position;
     Ok(())
+}
+
+fn grounded_anchor_err(id: super::SketchEntityId, expected: &str) -> SketchError {
+    SketchError::Definition(format!("grounded sketch point {id:?}: expected {expected}"))
 }
 fn grounded_columns(
     seed: &Sketch2D,

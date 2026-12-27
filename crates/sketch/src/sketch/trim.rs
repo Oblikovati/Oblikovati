@@ -83,13 +83,22 @@ impl Sketch2D {
         reserve: &mut impl FnMut() -> Result<SketchEntityId, RecipeIdError>,
     ) -> Result<SketchTrimReport, SketchEntityEditError> {
         use SketchTrimEdit as E;
-        match edit {
-            E::CircleToArc {
+        if let E::CircleToArc {
+            circle,
+            start,
+            end,
+            counter_clockwise,
+        } = edit
+        {
+            return self.apply_circle_to_arc(
+                source,
                 circle,
-                start,
-                end,
+                [start, end],
                 counter_clockwise,
-            } => self.apply_circle_to_arc(source, circle, [start, end], counter_clockwise, reserve),
+                reserve,
+            );
+        }
+        match edit {
             E::ShortenArc {
                 arc,
                 replace_start,

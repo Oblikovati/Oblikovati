@@ -51,12 +51,8 @@ fn require_lean(
         return Ok(());
     };
     let dot = radial_projection(variables, at_b)?.value();
-    let sign = if lean == TangentLean::Positive {
-        1.0
-    } else {
-        -1.0
-    };
-    if dot * sign < 0.0 {
+    let matches_plane = (lean == TangentLean::Positive) == (dot >= 0.0);
+    if !matches_plane && dot != 0.0 {
         return Err(ResidualError::Domain(format!(
             "tangent-distance lean {lean:?} projection {dot:?}: expected the recorded radial half-plane"
         )));

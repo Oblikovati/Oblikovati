@@ -37,24 +37,33 @@ impl SketchGeometricConstraintCreation {
         &self,
         geometry: &Sketch2D,
     ) -> Result<PlanarConstraint, SketchError> {
-        // These temporary records validate ownership only; append selects and retains the real seed branch.
         Ok(match *self {
             Self::Relation(ref relation) => relation.clone(),
             Self::Ground { entity } => capture_entity_ground(geometry, entity)?,
             Self::Fix { point } => capture_fix_point(geometry, point)?,
             Self::FixCircle { circle } => capture_fix_circle(geometry, circle)?,
-            Self::LineTangent { line, curve } => PlanarConstraint::LineTangent {
-                line,
-                curve,
-                side: LineContactSide::Left,
-            },
-            Self::CircularTangent { curves } => PlanarConstraint::CircularTangent {
-                curves,
-                contact: CircleContact::External,
-            },
+            Self::LineTangent { line, curve } => dummy_line_tangent(line, curve),
+            Self::CircularTangent { curves } => dummy_circular_tangent(curves),
         })
     }
+}
 
+fn dummy_line_tangent(line: SketchEntityId, curve: SketchEntityId) -> PlanarConstraint {
+    PlanarConstraint::LineTangent {
+        line,
+        curve,
+        side: LineContactSide::Left,
+    }
+}
+
+fn dummy_circular_tangent(curves: [SketchEntityId; 2]) -> PlanarConstraint {
+    PlanarConstraint::CircularTangent {
+        curves,
+        contact: CircleContact::External,
+    }
+}
+
+impl SketchGeometricConstraintCreation {
     /// Append the geometric constraint with identity `id` into `geometry`.
     pub fn append(
         &self,

@@ -96,11 +96,7 @@ impl SketchPlane {
         y_axis: [f64; 3],
         options: SketchPlaneOptions,
     ) -> Result<Self, SketchError> {
-        require_options(options)?;
-        require_finite(&origin, "origin")?;
-        require_unit(x_axis, options.unit_deviation)?;
-        require_unit(y_axis, options.unit_deviation)?;
-        require_perpendicular(x_axis, y_axis, options.angular_deviation)?;
+        validate_plane_axes(origin, x_axis, y_axis, options)?;
         let normal = frame_normal(x_axis, y_axis)?;
         let recipe = SketchPlaneRecipe {
             origin,
@@ -291,6 +287,19 @@ fn frame_normal(x_axis: [f64; 3], y_axis: [f64; 3]) -> Result<[f64; 3], SketchEr
         )));
     }
     Ok(cross.map(|value| if value == 0.0 { 0.0 } else { value / length }))
+}
+
+fn validate_plane_axes(
+    origin: [f64; 3],
+    x_axis: [f64; 3],
+    y_axis: [f64; 3],
+    options: SketchPlaneOptions,
+) -> Result<(), SketchError> {
+    require_options(options)?;
+    require_finite(&origin, "origin")?;
+    require_unit(x_axis, options.unit_deviation)?;
+    require_unit(y_axis, options.unit_deviation)?;
+    require_perpendicular(x_axis, y_axis, options.angular_deviation)
 }
 
 fn same_components<const N: usize>(first: [f64; N], second: [f64; N]) -> bool {

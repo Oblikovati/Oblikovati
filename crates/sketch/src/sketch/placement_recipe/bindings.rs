@@ -89,31 +89,50 @@ fn resolve_point_on_curve(
     points: &[SketchEntityId],
     members: &[SketchEntityId],
 ) -> Result<SketchGeometricConstraintCreation, SketchError> {
+    use SketchPlacementRelation as R;
     let relation = match rel {
-        SketchPlacementRelation::PointOnCircle { point, circle } => {
-            let (point, curve) = (
-                indexed_entity(points, point)?,
-                indexed_entity(members, circle)?,
-            );
-            PlanarConstraint::PointOnCircularCurve { point, curve }
-        }
-        SketchPlacementRelation::Midpoint { point, line } => {
-            let (point, line) = (
-                indexed_entity(points, point)?,
-                indexed_entity(members, line)?,
-            );
-            PlanarConstraint::Midpoint { point, line }
-        }
-        SketchPlacementRelation::ArcMidpoint { point, arc } => {
-            let (point, arc) = (
-                indexed_entity(points, point)?,
-                indexed_entity(members, arc)?,
-            );
-            PlanarConstraint::ArcMidpoint { point, arc }
-        }
+        R::PointOnCircle { point, circle } => point_on_circle(points, members, point, circle)?,
+        R::Midpoint { point, line } => midpoint_rel(points, members, point, line)?,
+        R::ArcMidpoint { point, arc } => arc_midpoint_rel(points, members, point, arc)?,
         _ => unreachable!("non-point-on-curve relations handled in resolve"),
     };
     Ok(SketchGeometricConstraintCreation::Relation(relation))
+}
+
+fn point_on_circle(
+    points: &[SketchEntityId],
+    members: &[SketchEntityId],
+    point: usize,
+    circle: usize,
+) -> Result<PlanarConstraint, SketchError> {
+    Ok(PlanarConstraint::PointOnCircularCurve {
+        point: indexed_entity(points, point)?,
+        curve: indexed_entity(members, circle)?,
+    })
+}
+
+fn midpoint_rel(
+    points: &[SketchEntityId],
+    members: &[SketchEntityId],
+    point: usize,
+    line: usize,
+) -> Result<PlanarConstraint, SketchError> {
+    Ok(PlanarConstraint::Midpoint {
+        point: indexed_entity(points, point)?,
+        line: indexed_entity(members, line)?,
+    })
+}
+
+fn arc_midpoint_rel(
+    points: &[SketchEntityId],
+    members: &[SketchEntityId],
+    point: usize,
+    arc: usize,
+) -> Result<PlanarConstraint, SketchError> {
+    Ok(PlanarConstraint::ArcMidpoint {
+        point: indexed_entity(points, point)?,
+        arc: indexed_entity(members, arc)?,
+    })
 }
 /// Field operands use local points/members; steering inputs change placement without a live dimension.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
