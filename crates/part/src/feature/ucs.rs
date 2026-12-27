@@ -99,10 +99,9 @@ pub struct UcsDefinition {
     visible: bool,
 }
 
-fn orthonormalize_axes(
-    x_dir: [f64; 3],
-    y_dir: [f64; 3],
-) -> Result<([f64; 3], [f64; 3], [f64; 3]), String> {
+type OrthoAxes = ([f64; 3], [f64; 3], [f64; 3]);
+
+fn orthonormalize_axes(x_dir: [f64; 3], y_dir: [f64; 3]) -> Result<OrthoAxes, String> {
     require_finite("x_dir", x_dir)?;
     require_finite("y_dir", y_dir)?;
     let x = normalize("x_dir", x_dir)?;

@@ -3,6 +3,9 @@
 use super::work_geometry::DatumLength;
 use crate::parameter::ParameterCollection;
 
+type ResolvedSetback = (Vec<u8>, bool, Vec<f64>);
+type ResolvedEdgeSet = (Vec<Vec<u8>>, f64);
+
 /// Primary mode of a Part Modify Fillet feature.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum FilletMode {
@@ -173,7 +176,7 @@ impl FilletOptions {
     fn resolve_setback(
         &self,
         parameters: &ParameterCollection<u64>,
-    ) -> Result<Option<(Vec<u8>, bool, Vec<f64>)>, String> {
+    ) -> Result<Option<ResolvedSetback>, String> {
         let Some(sb) = &self.corner_setback else {
             return Ok(None);
         };
@@ -188,7 +191,7 @@ impl FilletOptions {
     fn resolve_edge_sets(
         &self,
         parameters: &ParameterCollection<u64>,
-    ) -> Result<Vec<(Vec<Vec<u8>>, f64)>, String> {
+    ) -> Result<Vec<ResolvedEdgeSet>, String> {
         self.edge_sets
             .iter()
             .map(|s| {
