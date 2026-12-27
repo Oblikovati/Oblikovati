@@ -39,10 +39,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn viewport_light_rig(&self) -> ViewportLightRig {
         let style = self.workspace.lighting_style();
         let shadows = self.workspace.shadows();
-        let shadow = shadows
-            .object_shadows
-            .then_some(shadows.density)
-            .unwrap_or(0.0);
+        let shadow = match shadows.object_shadows {
+            true => shadows.density,
+            false => 0.0,
+        };
         let strength = style.brightness * style.exposure / FULL_INTENSITY;
         let lights = self
             .workspace

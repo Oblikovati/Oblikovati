@@ -78,7 +78,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             assembly,
             document,
             name,
-            preview_lines(outline),
+            outline,
             !before.contains(&document),
         );
         self.frame.placement = Placement::Placing(Box::new(waiting));
@@ -88,7 +88,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn open_placement_document(
         &mut self,
         path: &str,
-    ) -> Result<(DocumentId, String, Vec<[[f64; 3]; 2]>), String> {
+    ) -> Result<(DocumentId, String, Segments), String> {
         let document = self
             .workspace
             .open_component_file(path)
@@ -101,7 +101,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .workspace
             .document(document)
             .map_or_else(String::new, |it| it.display_name().to_owned());
-        Ok((document, name, outline))
+        Ok((document, name, preview_lines(outline)))
     }
 
     /// The component that waits for a click in the assembly in front.

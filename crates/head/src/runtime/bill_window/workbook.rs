@@ -122,10 +122,10 @@ fn sheet(
         .enumerate()
         .map(|(index, cells)| sheet_row(cells, index, start, options))
         .collect();
-    let widths = options
-        .fits_columns
-        .then(|| widths(lines, start[0]))
-        .unwrap_or_default();
+    let widths = match options.fits_columns {
+        true => widths(lines, start[0]),
+        false => String::new(),
+    };
     Ok(format!(
         r#"{HEAD}<worksheet xmlns="{MAIN}">{widths}<sheetData>{rows}</sheetData></worksheet>"#
     ))
