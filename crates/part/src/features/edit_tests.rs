@@ -151,6 +151,7 @@ fn loft_shell_move_body_patterns_and_mirror_edits_are_non_destructive() {
         center_line: None,
         placed: None,
         takeoff: None,
+        rails: Vec::new(),
     })
     .unwrap();
     let loft_id = doc

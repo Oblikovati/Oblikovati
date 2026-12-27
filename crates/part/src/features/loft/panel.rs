@@ -27,6 +27,13 @@ pub(super) const CURVES: &[FieldBlueprint] = &[
         max_count: None,
     },
     FieldBlueprint::Selector {
+        id: "rails",
+        label: "Rails",
+        kind: SelectorKind::SketchEntity,
+        min_count: 0,
+        max_count: None,
+    },
+    FieldBlueprint::Selector {
         id: "centerline",
         label: "Centerline",
         kind: SelectorKind::SketchEntity,
@@ -86,6 +93,14 @@ pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
         "sections": sections(input)?,
         "operation": input.choice_as("output", &[("Solid", "new"), ("Surface", "surface")])?,
     });
+    if !input.picks("rails")?.is_empty() {
+        let rails: Vec<Value> = input
+            .sweep_paths("rails")?
+            .into_iter()
+            .map(|(sketch, path)| json!({ "pathSketchIndex": sketch.index, "pathIndex": path }))
+            .collect();
+        args["rails"] = json!(rails);
+    }
     if !input.picks("centerline")?.is_empty() {
         let (sketch, path) = input.sweep_path("centerline")?;
         args["centerline"] = json!({ "pathSketchIndex": sketch.index, "pathIndex": path });
@@ -127,6 +142,10 @@ fn sections(input: &mut PanelInput<'_>) -> Result<Vec<Value>, DomainError> {
 
 /// The values that show the inputs of an existing loft.
 pub(super) fn shown_values(recipe: &SketchLoftRecipe, doc: &PartDocument) -> InitialPanelValues {
+    let rails = recipe
+        .rails
+        .iter()
+        .map(|rail| format!("sketch:{}/entity/{}", rail.sketch.0, rail.curve.0));
     let line = recipe.center_line.iter();
     let line = line.map(|line| format!("sketch:{}/entity/{}", line.sketch.0, line.line.0));
     let output = match recipe.output {
@@ -135,6 +154,7 @@ pub(super) fn shown_values(recipe: &SketchLoftRecipe, doc: &PartDocument) -> Ini
     };
     let mut values = panel_map([
         ("sections", sel_val(section_tags(&recipe.sections, doc))),
+        ("rails", sel_val(rails.collect())),
         ("centerline", sel_val(line.collect())),
         ("output", choice_value(output)),
         ("placed", PanelValue::Toggle(recipe.placed.is_some())),

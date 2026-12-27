@@ -157,3 +157,42 @@ fn a_loft_refuses_what_the_builder_cannot_make() {
     let twice = ("sections", selected([picks[0].as_str(), picks[0].as_str()]));
     part.assert_panel_refused(Kind::Loft, &[twice], "its own sketch");
 }
+
+#[test]
+fn a_guided_loft_follows_its_rail_from_the_panel_and_reopens() {
+    let (mut part, sections) = part(vec![(0.0, square(1.0)), (4.0, square(1.0))]);
+    let rail_plane = SketchPlane::from_directions(
+        [0.0, 1.0, 0.0],
+        [1.0, 0.0, 0.0],
+        [0.0, 0.0, 1.0],
+        Default::default(),
+    )
+    .unwrap();
+    let mut rail_sketch = Sketch2D::default();
+    rail_sketch.add_point(SketchEntityId(500), [1.0, 2.0]).unwrap();
+    rail_sketch.add_point(SketchEntityId(501), [1.0, 0.0]).unwrap();
+    rail_sketch.add_point(SketchEntityId(502), [1.0, 4.0]).unwrap();
+    rail_sketch
+        .add_arc(
+            SketchEntityId(503),
+            SketchEntityId(500),
+            [SketchEntityId(501), SketchEntityId(502)],
+            true,
+        )
+        .unwrap();
+    let rail_id = part
+        .doc
+        .add_sketch("Rail", rail_plane, rail_sketch)
+        .unwrap();
+    let rail_pick = format!("sketch:{}/entity/503", rail_id.0);
+    part.panel(Kind::Loft, &[sections, ("rails", selected([&rail_pick]))]);
+    let vol = part.volume();
+    assert!(vol > 16.5, "expected bulging guided loft volume > 16.5, got {vol}");
+    let Definition::SketchLoft(loft) = part.last() else {
+        panic!("expected a loft");
+    };
+    assert_eq!(loft.recipe().rails.len(), 1);
+    let text = serde_json::to_string(loft.recipe()).unwrap();
+    let restored = SketchLoftDefinition::from_recipe(serde_json::from_str(&text).unwrap()).unwrap();
+    assert_eq!(restored, **loft);
+}

@@ -10,8 +10,8 @@ use crate::{
         part::PartFeatureDefinition,
         sketch_loft::{
             LoftTakeoffCondition, SketchLoftCenterLine, SketchLoftDefinition, SketchLoftOutput,
-            SketchLoftPlacedSection, SketchLoftProfile, SketchLoftRecipe, SketchLoftSection,
-            SketchLoftSections,
+            SketchLoftPlacedSection, SketchLoftProfile, SketchLoftRail, SketchLoftRecipe,
+            SketchLoftSection, SketchLoftSections,
         },
         sketch_prism::SketchPrismSelection,
         sketch_sweep::planar_sweep_paths,
@@ -33,7 +33,6 @@ use serde_json::Value;
 const NOT_AVAILABLE: &[&str] = &[
     "closed",
     "last",
-    "rails",
     "mapCurves",
     "crownMode",
     "crownValue",
@@ -57,8 +56,15 @@ pub(crate) fn wire_add(
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let args: Loft = contract_args(v, featureargs::KIND_LOFT)?;
     require_unused(v, NOT_AVAILABLE, "loft")?;
+    let rails = args
+        .rails
+        .as_deref()
+        .unwrap_or_default()
+        .iter()
+        .map(|rail| guide_rail(doc, rail))
+        .collect::<Result<Vec<_>, _>>()?;
     let recipe = SketchLoftRecipe {
-        sections: sections(doc, v)?,
+        sections: sections(doc, v, !rails.is_empty())?,
         output: output(&args.operation)?,
         center_line: args
             .centerline
@@ -72,13 +78,18 @@ pub(crate) fn wire_add(
             .map(|end| takeoff(doc, end))
             .transpose()?
             .flatten(),
+        rails,
     };
     let def = SketchLoftDefinition::from_recipe(recipe).map_err(|cause| wire_err("loft", cause))?;
     let def = PartFeatureDefinition::SketchLoft(Box::new(def));
     Ok((json_name(v, "Loft"), def))
 }
 
-fn sections(doc: &PartDocument, v: &Value) -> Result<SketchLoftSections, DomainError> {
+fn sections(
+    doc: &PartDocument,
+    v: &Value,
+    has_rails: bool,
+) -> Result<SketchLoftSections, DomainError> {
     let items = v["sections"].as_array().map(Vec::as_slice);
     let items = items.unwrap_or_default();
     if items.len() < 2 {
@@ -87,7 +98,8 @@ fn sections(doc: &PartDocument, v: &Value) -> Result<SketchLoftSections, DomainE
     }
     let profiles = items.iter().map(|item| profile(doc, item));
     let profiles = profiles.collect::<Result<Vec<_>, _>>()?;
-    if let [first, last] = profiles.as_slice()
+    if !has_rails
+        && let [first, last] = profiles.as_slice()
         && let (Some(first), Some(last)) = (circle_of(doc, first), circle_of(doc, last))
     {
         return Ok(SketchLoftSections::Circles([first, last]));
@@ -179,6 +191,29 @@ fn center_line(doc: &PartDocument, rail: &LoftRail) -> Result<SketchLoftCenterLi
         _ => return Err(refuse()),
     };
     Ok(SketchLoftCenterLine { sketch, line })
+}
+
+fn guide_rail(doc: &PartDocument, rail: &LoftRail) -> Result<SketchLoftRail, DomainError> {
+    let refuse = || {
+        let (sketch, path) = (rail.path_sketch_index, rail.path_index);
+        let subject = format!("loft rail sketch {sketch}, path {path}");
+        wire_err(subject, "one sketch curve")
+    };
+    if rail.points.as_ref().is_some_and(|pts| !pts.is_empty()) {
+        return Err(wire_err("loft rail points", "a path of a sketch"));
+    }
+    let sketch = u64::try_from(rail.path_sketch_index).map_err(|_| refuse())?;
+    let sketch = sketch_at_index(doc, sketch)?;
+    let placed = doc.sketches().get(sketch).map_err(|_| refuse())?;
+    let path = usize::try_from(rail.path_index).map_err(|_| refuse())?;
+    let paths = planar_sweep_paths(placed.geometry());
+    let [only] = paths.get(path).map(Vec::as_slice).unwrap_or_default() else {
+        return Err(refuse());
+    };
+    Ok(SketchLoftRail {
+        sketch,
+        curve: only.curve,
+    })
 }
 
 /// The contract keeps the area at both ends, so only a stop between them has an effect.

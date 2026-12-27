@@ -359,17 +359,25 @@ impl PanelInput<'_> {
     }
 
     /// The sketch and the number of the path that has all selected curves.
-    pub(crate) fn sweep_path(
+    pub(crate) fn sweep_paths(
         &mut self,
         id: &'static str,
-    ) -> Result<(PickedSketch, usize), DomainError> {
-        self.required_picks(id)?;
+    ) -> Result<Vec<(PickedSketch, usize)>, DomainError> {
         let picks = self.sketch_picks(id)?;
         let mut paths = Vec::with_capacity(picks.len());
         for pick in &picks {
             paths.push((pick.sketch, self.path_number(id, pick)?));
         }
         paths.dedup();
+        Ok(paths)
+    }
+
+    pub(crate) fn sweep_path(
+        &mut self,
+        id: &'static str,
+    ) -> Result<(PickedSketch, usize), DomainError> {
+        self.required_picks(id)?;
+        let paths = self.sweep_paths(id)?;
         match paths.as_slice() {
             [only] => Ok(*only),
             _ => Err(self.refuse(id, "curves of one path")),
