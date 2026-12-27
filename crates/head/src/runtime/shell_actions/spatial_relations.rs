@@ -224,24 +224,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// Give a left click to the running command; false when the event is not for it.
     pub(in crate::runtime) fn try_route_relation_click(&mut self, event: &ViewportEvent) -> bool {
-        let ViewportEvent::Input(ViewportInput::Button {
-            button: ViewportButton::Left,
-            pressed: true,
-            position,
-            ..
-        }) = event
-        else {
+        let Some(position) = left_press_position(event) else {
             return false;
         };
-        let open = self.open_spatial_sketch();
-        let running = self.frame.spatial_relation.as_ref();
         if self.frame.popup_open {
             return false;
         }
+        let open = self.open_spatial_sketch();
+        let running = self.frame.spatial_relation.as_ref();
         if running.is_none_or(|tool| Some(tool.sketch) != open) {
-            return self.choose_marks_at(*position);
+            return self.choose_marks_at(position);
         }
-        if let Err(reason) = self.pick_for_relation(*position) {
+        if let Err(reason) = self.pick_for_relation(position) {
             self.status_message = reason;
         }
         true
@@ -252,8 +246,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         else {
             return Ok(());
         };
-        let pick = self.relation_item(takes, position)?;
-        let pick = pick.ok_or_else(|| format!("{prompt}: nothing suitable at this point"))?;
+        let pick = self
+            .relation_item(takes, position)?
+            .ok_or_else(|| format!("{prompt}: nothing suitable at this point"))?;
+        self.record_relation_pick(position, prompt, pick)
+    }
+
+    fn record_relation_pick(
+        &mut self,
+        position: [i32; 2],
+        prompt: &str,
+        pick: (u64, bool),
+    ) -> Result<(), String> {
         let Some(tool) = self.frame.spatial_relation.as_mut() else {
             return Ok(());
         };
@@ -338,21 +342,39 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if relation.kind == GEO3_D_COINCIDENT && !has_point {
             return Err("Coincident: expected a point as one of the two items".into());
         }
-        let request = |sketch_index| {
-            let args = AddSketch3DConstraintArgs {
-                sketch_index,
-                kind: relation.kind.0.to_string(),
-                entities: Some(entities),
-                ..Default::default()
-            };
-            let payload = serde_json::to_vec(&args);
-            let payload = payload.map_err(|cause| WorkspaceError::Invalid(cause.to_string()))?;
-            Ok(vec![(METHOD_SKETCH3_D_ADD_CONSTRAINT.into(), payload)])
-        };
-        let done = self
-            .workspace
-            .commit_sketch3d_batch(relation.title, false, request);
-        done.map_err(|cause| format!("{}: {cause}", relation.title))?;
+        self.workspace
+            .commit_sketch3d_batch(relation.title, false, |sid| {
+                encode_spatial_constraint(sid, &relation.kind, entities)
+            })
+            .map_err(|cause| format!("{}: {cause}", relation.title))?;
         self.sync_display_from_workspace().map(drop)
     }
+}
+
+fn left_press_position(event: &ViewportEvent) -> Option<[i32; 2]> {
+    match event {
+        ViewportEvent::Input(ViewportInput::Button {
+            button: ViewportButton::Left,
+            pressed: true,
+            position,
+            ..
+        }) => Some(*position),
+        _ => None,
+    }
+}
+
+fn encode_spatial_constraint(
+    sketch_index: i64,
+    kind: &Geometric3DConstraintKind,
+    entities: Vec<u64>,
+) -> Result<Vec<(String, Vec<u8>)>, WorkspaceError> {
+    let args = AddSketch3DConstraintArgs {
+        sketch_index,
+        kind: kind.0.to_string(),
+        entities: Some(entities),
+        ..Default::default()
+    };
+    let payload =
+        serde_json::to_vec(&args).map_err(|cause| WorkspaceError::Invalid(cause.to_string()))?;
+    Ok(vec![(METHOD_SKETCH3_D_ADD_CONSTRAINT.into(), payload)])
 }

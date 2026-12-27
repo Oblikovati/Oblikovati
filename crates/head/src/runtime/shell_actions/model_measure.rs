@@ -79,11 +79,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn measure_items(&mut self, items: &[String]) -> Result<(Vec<String>, String), String> {
         let mut rows = Vec::new();
         for (index, item) in items.iter().enumerate().take(2) {
-            let (kind, name) = size_of(item)?;
-            let title = if kind == "area" { "Face" } else { "Edge" };
-            rows.push(format!("Selection {}: {title}", index + 1));
-            let size = self.measure_value(kind, item, None)?;
-            rows.push(format!("{name} {size}"));
+            self.append_item_measurement(&mut rows, index, item)?;
         }
         let message = match items {
             [] => PROMPT.into(),
@@ -98,6 +94,20 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok((rows, message))
     }
 
+    fn append_item_measurement(
+        &mut self,
+        rows: &mut Vec<String>,
+        index: usize,
+        item: &str,
+    ) -> Result<(), String> {
+        let (kind, name) = size_of(item)?;
+        let title = if kind == "area" { "Face" } else { "Edge" };
+        rows.push(format!("Selection {}: {title}", index + 1));
+        let size = self.measure_value(kind, item, None)?;
+        rows.push(format!("{name} {size}"));
+        Ok(())
+    }
+
     fn measure_value(
         &mut self,
         kind: &str,
@@ -105,23 +115,29 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         second: Option<&String>,
     ) -> Result<String, String> {
         let (body, key) = self.body_of(first)?;
-        let mut args = MeasureArgs {
+        let key_b = match second {
+            Some(other) => self.same_body_key(body, other)?,
+            None => String::new(),
+        };
+        let args = MeasureArgs {
             body_index: body,
             type_: kind.into(),
             key_a: key,
+            key_b,
             ..MeasureArgs::default()
         };
-        if let Some(second) = second {
-            let (other, key) = self.body_of(second)?;
-            if other != body {
-                return Err(format!(
-                    "Measure: expected two items of one body, got bodies {body} and {other}"
-                ));
-            }
-            args.key_b = key;
-        }
         let found: MeasureResult = self.read_reply(METHOD_ANALYSIS_MEASURE, &args)?;
         Ok(format!("{} {}", rounded(found.value), found.unit))
+    }
+
+    fn same_body_key(&mut self, body: i64, second: &str) -> Result<String, String> {
+        let (other, key) = self.body_of(second)?;
+        if other != body {
+            return Err(format!(
+                "Measure: expected two items of one body, got bodies {body} and {other}"
+            ));
+        }
+        Ok(key)
     }
 
     /// The index of the body that has the selected face or edge, and the key of this item.

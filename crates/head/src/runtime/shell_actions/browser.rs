@@ -74,8 +74,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.select_whole_document();
                 Ok(())
             }
+            C::Nothing => self.clear_browser_selection(),
             _ => self.run_assembly_browser_choice(document, choice),
         }
+    }
+
+    fn clear_browser_selection(&mut self) -> Result<(), String> {
+        self.clear_model_items();
+        Ok(())
     }
 
     fn run_assembly_browser_choice(
@@ -92,10 +98,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             C::Relationship { id, choice } => self.relationship_choice(*id, *choice),
             C::AssemblyFeature { id, choice } => self.assembly_feature_choice(*id, *choice),
             C::ComponentPattern { id, choice } => self.pattern_choice(*id, *choice),
-            C::Nothing => {
-                self.clear_model_items();
-                Ok(())
-            }
             C::ShowFeatureDimensions(None) | C::HoverDatumFeature(_) => Ok(()),
             other => Err(unavailable(other)),
         }
@@ -276,15 +278,17 @@ fn occurrence_request(
         }
         C::SetOccurrenceVisible { path, visible } => {
             let v = *visible;
-            occ_req(path, move |id| {
-                WireRequest::new(
-                    METHOD_ASSEMBLY_SET_VISIBLE,
-                    &SetVisibleOccurrenceArgs { id, visible: v },
-                )
-            })
+            occ_req(path, move |id| visible_occ_req(id, v))
         }
         _ => occurrence_state_request(choice),
     }
+}
+
+fn visible_occ_req(id: u64, visible: bool) -> Request {
+    WireRequest::new(
+        METHOD_ASSEMBLY_SET_VISIBLE,
+        &SetVisibleOccurrenceArgs { id, visible },
+    )
 }
 
 fn bom_structure_req(occurrence: u64, structure: oblikovati_api::types::BOMStructure) -> Request {
@@ -308,15 +312,17 @@ fn occurrence_state_request(
         }
         C::SetOccurrenceGrounded { path, grounded } => {
             let g = *grounded;
-            occ_req(path, move |id| {
-                WireRequest::new(
-                    METHOD_ASSEMBLY_GROUND,
-                    &GroundOccurrenceArgs { id, grounded: g },
-                )
-            })
+            occ_req(path, move |id| ground_occ_req(id, g))
         }
         _ => None,
     }
+}
+
+fn ground_occ_req(id: u64, grounded: bool) -> Request {
+    WireRequest::new(
+        METHOD_ASSEMBLY_GROUND,
+        &GroundOccurrenceArgs { id, grounded },
+    )
 }
 
 fn enabled_state_req(id: u64, enabled: bool) -> Request {

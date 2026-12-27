@@ -24,21 +24,20 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         &mut self,
         action: &GuiShellAction,
     ) -> Option<Result<(), String>> {
+        use GuiShellAction as A;
         Some(match action {
-            GuiShellAction::OpenFeatureEdit(feature) => self.open_feature_row(feature.0),
-            GuiShellAction::EditFeature { document, edit } => self.edit_feature(*document, edit),
-            GuiShellAction::UpdateBodyProperties { document, body } => {
-                self.measure_body(*document, *body)
-            }
-            GuiShellAction::AssignPartAsset { document, kind, id } => {
+            A::OpenFeatureEdit(feature) => self.open_feature_row(feature.0),
+            A::EditFeature { document, edit } => self.edit_feature(*document, edit),
+            A::UpdateBodyProperties { document, body } => self.measure_body(*document, *body),
+            A::AssignPartAsset { document, kind, id } => {
                 self.assign_part_asset(*document, *kind, id)
             }
-            GuiShellAction::SetBodyAppearance {
+            A::SetBodyAppearance {
                 document,
                 key,
                 appearance,
             } => self.set_body_appearance(*document, key, appearance),
-            GuiShellAction::OpenClearBodyAppearance { .. } => Err(no_clear(action)),
+            A::OpenClearBodyAppearance { .. } => Err(no_clear(action)),
             _ => return None,
         })
     }
@@ -65,17 +64,21 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .frame
             .browser_rows
             .iter()
-            .find(|row| row.id.raw() == id);
-        let row = row.ok_or_else(|| format!("feature {id}: expected a feature of the part"))?;
+            .find(|row| row.id.raw() == id)
+            .ok_or_else(|| format!("feature {id}: expected a feature of the part"))?;
         let mut requests = Vec::new();
         if row.name != edit.name {
-            let name = edit.name.clone();
-            let args = RenameFeatureArgs { id, name };
+            let args = RenameFeatureArgs {
+                id,
+                name: edit.name.clone(),
+            };
             requests.push(WireRequest::new(METHOD_FEATURES_RENAME, &args)?);
         }
         if row.suppressed != edit.always_suppressed {
-            let suppressed = edit.always_suppressed;
-            let args = SetFeatureSuppressedArgs { id, suppressed };
+            let args = SetFeatureSuppressedArgs {
+                id,
+                suppressed: edit.always_suppressed,
+            };
             requests.push(WireRequest::new(METHOD_FEATURES_SET_SUPPRESSED, &args)?);
         }
         Ok(requests)
