@@ -40,23 +40,19 @@ impl Machining {
         doc: &AssemblyDocument,
         placed: &mut [EvaluatedOccurrence],
     ) -> Result<Failures, DomainError> {
-        let mut failures = Failures::new();
-        let mut last = std::mem::take(&mut self.done);
+        let (mut failures, mut last) = (Failures::new(), std::mem::take(&mut self.done));
+        if !doc.has_active_features() {
+            return Ok(failures);
+        }
         // The tool of a proxy cut is the component as its own document has it.
-        let sources = match doc.has_active_features() {
-            true => placed.to_vec(),
-            false => return Ok(failures),
-        };
+        let sources = placed.to_vec();
         for (feature, op) in doc.active_features() {
             let work = self.tools.work_of(feature.id, op, (doc, &sources));
-            let changed = work.and_then(|work| self.machine_all(feature, &work, placed, &mut last));
-            if let Err(cause) = changed {
-                let _ = failures.insert(feature.id, cause);
+            if let Err(c) = work.and_then(|w| self.machine_all(feature, &w, placed, &mut last)) {
+                failures.insert(feature.id, c);
             }
         }
-        for occurrence in placed.iter_mut() {
-            occurrence.bodies = occurrence.part.assembly_body_summaries()?;
-        }
+        refresh_body_summaries(placed)?;
         Ok(failures)
     }
 
@@ -91,20 +87,31 @@ impl Machining {
         last: &mut Done,
     ) -> Result<BTreeSet<usize>, String> {
         let key = (occurrence.occurrence_path.clone(), feature);
-        let step = Step::new(occurrence, work);
-        let (step, outcome) = match last.remove(&key) {
-            Some((old, outcome)) if old.is_same(&step) => (old, outcome),
-            _ => {
-                let outcome = step.run(feature);
-                (step, outcome)
-            }
-        };
+        let (step, outcome) =
+            cached_or_run(feature, Step::new(occurrence, work), last.remove(&key));
         let changed = outcome.clone();
-        let _ = self.done.insert(key, (step, outcome));
+        self.done.insert(key, (step, outcome));
         let (part, found) = changed?;
         occurrence.part = part;
         Ok(found)
     }
+}
+
+fn cached_or_run(feature: u64, step: Step, prior: Option<(Step, Outcome)>) -> (Step, Outcome) {
+    match prior {
+        Some((old, out)) if old.is_same(&step) => (old, out),
+        _ => {
+            let out = step.run(feature);
+            (step, out)
+        }
+    }
+}
+
+fn refresh_body_summaries(placed: &mut [EvaluatedOccurrence]) -> Result<(), DomainError> {
+    for occurrence in placed.iter_mut() {
+        occurrence.bodies = occurrence.part.assembly_body_summaries()?;
+    }
+    Ok(())
 }
 
 impl AssemblyDocument {

@@ -4,7 +4,7 @@
 use crate::{
     document::AssemblyDocument,
     document_ops::{AssemblyWireState, free_instance_name, instance_stem},
-    positioning::extras::JointExtras,
+    positioning::extras::{ConstraintExtras, JointExtras},
     slices::{
         AssemblyCommandSlice,
         wire::{encode_json, wire_err},
@@ -12,7 +12,8 @@ use crate::{
     },
 };
 use oblikovati_api::wire::{
-    ConstraintGeomRef, METHOD_ASSEMBLY_COPY, METHOD_ASSEMBLY_MIRROR_INTO_PART, NewOccurrencesResult,
+    AssemblyConstraintInfo, ConstraintGeomRef, METHOD_ASSEMBLY_COPY,
+    METHOD_ASSEMBLY_MIRROR_INTO_PART, NewOccurrencesResult,
 };
 use oblikovati_foundation::DomainError;
 use std::collections::BTreeMap;
@@ -105,28 +106,49 @@ fn copy_relationships(state: &mut AssemblyWireState, copies: &BTreeMap<u64, u64>
 
 fn copy_constraints(state: &mut AssemblyWireState, copies: &BTreeMap<u64, u64>) {
     for original in state.constraints.clone() {
-        let mut extras = state
-            .constraint_extras
-            .get(&original.id)
-            .cloned()
-            .unwrap_or_default();
-        let third = extras.third.take();
-        let moved = [Some(&original.a), Some(&original.b), third.as_ref()];
-        let Some([Some(a), Some(b), third]) = moved_sides(moved, copies) else {
-            continue;
-        };
-        let mut copy = original.clone();
-        copy.id = state.next_constraint_id;
-        copy.name = next_name(&original.name, |name| {
-            state.constraints.iter().any(|row| row.name == name)
-        });
-        (copy.a, copy.b) = (a, b);
-        extras.third = third;
-        extras.sequence = take_next(&mut state.next_sequence);
-        let _ = take_next(&mut state.next_constraint_id);
-        let _ = state.constraint_extras.insert(copy.id, extras);
-        state.constraints.push(copy);
+        copy_one_constraint(state, &original, copies);
     }
+}
+
+fn copy_one_constraint(
+    state: &mut AssemblyWireState,
+    original: &AssemblyConstraintInfo,
+    copies: &BTreeMap<u64, u64>,
+) {
+    let mut extras = state
+        .constraint_extras
+        .get(&original.id)
+        .cloned()
+        .unwrap_or_default();
+    let third = extras.third.take();
+    let Some([Some(a), Some(b), third]) = moved_sides(
+        [Some(&original.a), Some(&original.b), third.as_ref()],
+        copies,
+    ) else {
+        return;
+    };
+    push_copied_constraint(state, original, extras, (a, b, third));
+}
+
+fn push_copied_constraint(
+    state: &mut AssemblyWireState,
+    original: &AssemblyConstraintInfo,
+    mut extras: ConstraintExtras,
+    (a, b, third): (
+        ConstraintGeomRef,
+        ConstraintGeomRef,
+        Option<ConstraintGeomRef>,
+    ),
+) {
+    let mut copy = original.clone();
+    copy.id = take_next(&mut state.next_constraint_id);
+    copy.name = next_name(&original.name, |n| {
+        state.constraints.iter().any(|r| r.name == n)
+    });
+    (copy.a, copy.b, extras.third) = (a, b, third);
+    extras.sequence = take_next(&mut state.next_sequence);
+    state.constraint_extras.insert(copy.id, extras);
+    state.constraints.push(copy);
 }
 
 fn copy_joints(state: &mut AssemblyWireState, copies: &BTreeMap<u64, u64>) {

@@ -81,43 +81,41 @@ pub(super) struct RepsMutContext<'a> {
     pub joints: &'a mut [(u64, String, u64, f64, f64)],
 }
 
+const TX_LABELS: &[(&str, &str)] = &[
+    (METHOD_DESIGN_REPS_CAPTURE, "Capture Design View"),
+    (METHOD_DESIGN_REPS_ACTIVATE, "Activate Design View"),
+    (METHOD_DESIGN_REPS_DELETE, "Delete Design View"),
+    (METHOD_DESIGN_REPS_SET_VISIBILITY, "Edit Design View"),
+    (METHOD_DESIGN_REPS_SET_APPEARANCE, "Edit Design View"),
+    (METHOD_DESIGN_REPS_ADD_SECTION, "Add Section View"),
+    (METHOD_POSITIONAL_REPS_CAPTURE, "Capture Positional Rep"),
+    (METHOD_POSITIONAL_REPS_ACTIVATE, "Activate Positional Rep"),
+    (METHOD_POSITIONAL_REPS_DELETE, "Delete Positional Rep"),
+    (METHOD_POSITIONAL_REPS_SET_OVERRIDE, "Edit Positional Rep"),
+    (METHOD_POSITIONAL_REPS_SET_FLEXIBLE, "Edit Positional Rep"),
+    (METHOD_LOD_REPS_CAPTURE, "Capture LOD Rep"),
+    (METHOD_LOD_REPS_ACTIVATE, "Activate LOD Rep"),
+    (METHOD_LOD_REPS_DELETE, "Delete LOD Rep"),
+    (METHOD_LOD_REPS_SET_SUPPRESSED, "Edit LOD Rep"),
+    (METHOD_CONTACT_SETS_CREATE, "Create Contact Set"),
+    (METHOD_CONTACT_SETS_DELETE, "Delete Contact Set"),
+    (METHOD_CONTACT_SETS_ADD_MEMBER, "Edit Contact Set"),
+    (METHOD_CONTACT_SETS_REMOVE_MEMBER, "Edit Contact Set"),
+    (
+        METHOD_CONTACT_SOLVER_SET_ENABLED,
+        "Set Contact Solver Enabled",
+    ),
+    (METHOD_DS_JOINTS_ADD, "Add DS Joint"),
+    (METHOD_DS_JOINTS_SET_IMPOSED_MOTION, "Set DS Imposed Motion"),
+    (METHOD_DS_JOINTS_DELETE, "Delete DS Joint"),
+];
+
 /// Return the transaction label for a mutating reps method, or `None` for read-only queries.
 pub(crate) fn tx_label(method: &str) -> Option<&'static str> {
-    match method {
-        METHOD_DESIGN_REPS_LIST
-        | METHOD_POSITIONAL_REPS_LIST
-        | METHOD_LOD_REPS_LIST
-        | METHOD_CONTACT_SETS_LIST
-        | METHOD_CONTACT_SOLVER_STATUS
-        | METHOD_DS_JOINTS_LIST => None,
-        METHOD_DESIGN_REPS_CAPTURE => Some("Capture Design View"),
-        METHOD_DESIGN_REPS_ACTIVATE => Some("Activate Design View"),
-        METHOD_DESIGN_REPS_DELETE => Some("Delete Design View"),
-        METHOD_DESIGN_REPS_SET_VISIBILITY | METHOD_DESIGN_REPS_SET_APPEARANCE => {
-            Some("Edit Design View")
-        }
-        METHOD_DESIGN_REPS_ADD_SECTION => Some("Add Section View"),
-        METHOD_POSITIONAL_REPS_CAPTURE => Some("Capture Positional Rep"),
-        METHOD_POSITIONAL_REPS_ACTIVATE => Some("Activate Positional Rep"),
-        METHOD_POSITIONAL_REPS_DELETE => Some("Delete Positional Rep"),
-        METHOD_POSITIONAL_REPS_SET_OVERRIDE | METHOD_POSITIONAL_REPS_SET_FLEXIBLE => {
-            Some("Edit Positional Rep")
-        }
-        METHOD_LOD_REPS_CAPTURE => Some("Capture LOD Rep"),
-        METHOD_LOD_REPS_ACTIVATE => Some("Activate LOD Rep"),
-        METHOD_LOD_REPS_DELETE => Some("Delete LOD Rep"),
-        METHOD_LOD_REPS_SET_SUPPRESSED => Some("Edit LOD Rep"),
-        METHOD_CONTACT_SETS_CREATE => Some("Create Contact Set"),
-        METHOD_CONTACT_SETS_DELETE => Some("Delete Contact Set"),
-        METHOD_CONTACT_SETS_ADD_MEMBER | METHOD_CONTACT_SETS_REMOVE_MEMBER => {
-            Some("Edit Contact Set")
-        }
-        METHOD_CONTACT_SOLVER_SET_ENABLED => Some("Set Contact Solver Enabled"),
-        METHOD_DS_JOINTS_ADD => Some("Add DS Joint"),
-        METHOD_DS_JOINTS_SET_IMPOSED_MOTION => Some("Set DS Imposed Motion"),
-        METHOD_DS_JOINTS_DELETE => Some("Delete DS Joint"),
-        _ => None,
-    }
+    TX_LABELS
+        .iter()
+        .find(|(m, _)| *m == method)
+        .map(|(_, l)| *l)
 }
 
 /// Report whether `method` is owned by the representation, contact, and DS joint group.
@@ -156,17 +154,23 @@ pub(crate) fn try_dispatch_command(
     if tx_label(method).is_none() {
         return try_dispatch_query(doc, method);
     }
-    Some(
-        doc.mutate_reps_state(|state, occurrences, constraints, joints| {
-            let mut ctx = RepsMutContext {
-                state,
-                occurrences,
-                constraints,
-                joints,
-            };
-            dispatch_mut(&mut ctx, method, request_json)
-        }),
-    )
+    Some(run_mut_rep(doc, method, request_json))
+}
+
+fn run_mut_rep(
+    doc: &mut AssemblyDocument,
+    method: &str,
+    request_json: &str,
+) -> Result<String, DomainError> {
+    doc.mutate_reps_state(|state, occurrences, constraints, joints| {
+        let mut ctx = RepsMutContext {
+            state,
+            occurrences,
+            constraints,
+            joints,
+        };
+        dispatch_mut(&mut ctx, method, request_json)
+    })
 }
 
 fn dispatch_read(ctx: &RepsReadContext<'_>, method: &str) -> Result<String, DomainError> {

@@ -106,59 +106,95 @@ impl AssemblyDocument {
         change: &BillChange,
     ) -> Result<(), DomainError> {
         let mut state = self.wire_state().bill.clone();
-        match change {
-            BillChange::Settings(view, settings) => {
-                numbers::change_settings(&mut state, components, *view, settings)?;
-            }
-            BillChange::Renumber {
-                view,
-                rows,
-                start,
-                increment,
-            } => {
-                let settings = state.views[*view as usize].clone();
-                let wanted = numbers::Renumbering::new(&settings, start, increment)?;
-                numbers::renumber(&mut state, components, (*view, rows.as_deref()), &wanted)?;
-            }
-            BillChange::Columns { custom, hidden } => {
-                table::check_columns(custom)?;
-                state.custom_columns.clone_from(custom);
-                state.hidden_columns.clone_from(hidden);
-            }
-        }
+        apply_bill_change(&mut state, components, change)?;
         self.mutate_wire_state(|saved| saved.bill = state);
         Ok(())
     }
+}
+
+fn apply_bill_change(
+    state: &mut BillState,
+    components: &[BillComponent],
+    change: &BillChange,
+) -> Result<(), DomainError> {
+    match change {
+        BillChange::Settings(v, s) => numbers::change_settings(state, components, *v, s),
+        BillChange::Renumber {
+            view,
+            rows,
+            start,
+            increment,
+        } => apply_renumber(state, components, *view, rows.as_deref(), start, increment),
+        BillChange::Columns { custom, hidden } => apply_columns(state, custom, hidden),
+    }
+}
+
+fn apply_columns(
+    state: &mut BillState,
+    custom: &[(String, String)],
+    hidden: &[String],
+) -> Result<(), DomainError> {
+    table::check_columns(custom)?;
+    state.custom_columns = custom.to_vec();
+    state.hidden_columns = hidden.to_vec();
+    Ok(())
+}
+
+fn apply_renumber(
+    state: &mut BillState,
+    components: &[BillComponent],
+    view: BillView,
+    rows: Option<&[String]>,
+    start: &str,
+    increment: &str,
+) -> Result<(), DomainError> {
+    let settings = state.views[view as usize].clone();
+    let wanted = numbers::Renumbering::new(&settings, start, increment)?;
+    numbers::renumber(state, components, (view, rows), &wanted)
 }
 
 fn bill_component(
     row: &AssemblyOccurrenceRecipe,
     facts: &mut impl FnMut(&AssemblyOccurrenceRecipe) -> DocumentFacts,
 ) -> BillComponent {
-    let (mut texts, children) = match row.virtual_ {
-        true => (virtual_texts(row), None),
-        false => facts(row),
+    let (mut texts, children) = if row.virtual_ {
+        (virtual_texts(row), None)
+    } else {
+        facts(row)
     };
-    let number = texts.entry("Part Number".into()).or_default();
-    if number.is_empty() {
-        base_part_number(&row.name).clone_into(number);
-    }
-    let key = match row.virtual_ {
-        true => format!("virtual {number}"),
-        false => row.component.clone(),
-    };
-    let structure = match row.reference {
-        true => "Reference".to_owned(),
-        false => effective_bom_structure(row),
-    };
+    let key = bill_key(row, &resolved_part_number(&mut texts, &row.name));
     BillComponent {
         key,
         is_virtual: row.virtual_,
         is_assembly: children.is_some(),
-        structure: capitalized(&structure),
+        structure: capitalized(&bill_structure(row)),
         texts,
         children: children.unwrap_or_default(),
     }
+}
+
+fn bill_key(row: &AssemblyOccurrenceRecipe, number: &str) -> String {
+    if row.virtual_ {
+        format!("virtual {number}")
+    } else {
+        row.component.clone()
+    }
+}
+
+fn bill_structure(row: &AssemblyOccurrenceRecipe) -> String {
+    if row.reference {
+        "Reference".into()
+    } else {
+        effective_bom_structure(row)
+    }
+}
+
+fn resolved_part_number(texts: &mut BTreeMap<String, String>, name: &str) -> String {
+    let number = texts.entry("Part Number".into()).or_default();
+    if number.is_empty() {
+        base_part_number(name).clone_into(number);
+    }
+    number.clone()
 }
 
 fn virtual_texts(row: &AssemblyOccurrenceRecipe) -> BTreeMap<String, String> {

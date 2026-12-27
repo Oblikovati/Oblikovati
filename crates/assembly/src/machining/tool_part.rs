@@ -98,25 +98,32 @@ impl ToolParts {
 }
 
 fn dress_up(op: &StoredAssemblyFeatureOp) -> Option<Work> {
-    let (change, references) = match op {
-        StoredAssemblyFeatureOp::Fillet { radius, edges } => {
-            (DressUp::Fillet { radius: *radius }, edges)
-        }
-        StoredAssemblyFeatureOp::Chamfer { distance, edges } => {
-            let distance = *distance;
-            (DressUp::Chamfer { distance }, edges)
-        }
-        StoredAssemblyFeatureOp::MoveFace { faces, translation } => {
-            let translation = *translation;
-            (DressUp::MoveFaces { translation }, faces)
-        }
-        _ => return None,
-    };
+    let (change, references) = dress_up_parts(op)?;
     // A key names the part and not the placed component, thus each copy of the part has it.
     let keys: BTreeSet<&String> = references.iter().map(|(_, key)| key).collect();
     Some(Work::DressUp {
         change,
         references: keys.into_iter().cloned().collect(),
+    })
+}
+
+fn dress_up_parts(op: &StoredAssemblyFeatureOp) -> Option<(DressUp, &[(u64, String)])> {
+    use StoredAssemblyFeatureOp as Op;
+    Some(match op {
+        Op::Fillet { radius, edges } => (DressUp::Fillet { radius: *radius }, edges),
+        Op::Chamfer { distance, edges } => (
+            DressUp::Chamfer {
+                distance: *distance,
+            },
+            edges,
+        ),
+        Op::MoveFace { faces, translation } => (
+            DressUp::MoveFaces {
+                translation: *translation,
+            },
+            faces,
+        ),
+        _ => return None,
     })
 }
 

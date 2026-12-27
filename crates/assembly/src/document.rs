@@ -68,6 +68,28 @@ pub(crate) struct RestoredAssemblyFields {
     pub(crate) wire_state: crate::document_ops::AssemblyWireState,
 }
 
+impl RestoredAssemblyFields {
+    fn empty(base: DocumentBase, units: UnitsOfMeasure) -> Self {
+        Self {
+            base,
+            occurrences: Vec::new(),
+            occurrence_high_water: 0,
+            ground_first_component: true,
+            patterns: Vec::new(),
+            relationships: Vec::new(),
+            joints: Vec::new(),
+            parameters: ParameterSheet::new(units),
+            sketches: DocumentSketches::default(),
+            next_sketch_id: 1,
+            assets: DocumentAssets::default(),
+            express_view: None,
+            occurrence_assets: BTreeMap::new(),
+            preserved_package: None,
+            wire_state: crate::document_ops::AssemblyWireState::default(),
+        }
+    }
+}
+
 /// Assembly Bounded Context Aggregate Root.
 ///
 /// All fields are private; every mutation validates occurrence invariants, assigns unique
@@ -115,25 +137,7 @@ impl AssemblyDocument {
     /// assert_eq!(doc.generation(), 1);
     /// ```
     pub fn with_units(id: DocumentId, name: impl Into<String>, units: UnitsOfMeasure) -> Self {
-        Self {
-            base: init_base(id, name),
-            occurrences: Vec::new(),
-            occurrence_high_water: 0,
-            ground_first_component: true,
-            patterns: Vec::new(),
-            relationships: Vec::new(),
-            joints: Vec::new(),
-            parameters: ParameterSheet::new(units),
-            sketches: DocumentSketches::default(),
-            next_sketch_id: 1,
-            assets: DocumentAssets::default(),
-            occurrence_assets: BTreeMap::new(),
-            express_view: None,
-            preserved_package: None,
-            wire_state: crate::document_ops::AssemblyWireState::default(),
-            contradictions: Default::default(),
-            generation: 1,
-        }
+        Self::from_validated_fields(RestoredAssemblyFields::empty(init_base(id, name), units), 1)
     }
 
     pub(crate) fn restore(mut fields: RestoredAssemblyFields) -> Result<Self, DomainError> {

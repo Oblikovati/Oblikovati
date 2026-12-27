@@ -150,26 +150,32 @@ fn remove(vector: &mut [f64], axis: &[f64]) {
 
 /// Separate the twists of one component into pure shifts and turns.
 fn split(twists: &[Vec<f64>], handle: &Handle) -> BodyFreedom {
-    let mut rest = twists.to_vec();
-    let mut screws: Vec<Vec<f64>> = Vec::new();
-    while let Some(at) = strongest_turn(&rest) {
-        let screw = rest.swap_remove(at);
-        let size = norm(&screw[3..]);
-        let screw: Vec<f64> = screw.iter().map(|value| value / size).collect();
-        for other in rest.iter_mut().chain(&mut screws) {
-            let share = product(&other[3..], &screw[3..]);
-            let parts = other.iter_mut().zip(&screw);
-            parts.for_each(|(value, along)| *value -= share * along);
-        }
-        screws.push(screw);
-    }
-    let shifts = independent(rest.iter().map(|twist| twist[..3].to_vec()).collect());
-    let turns: Vec<Vec<f64>> = screws.iter().map(|screw| screw[3..].to_vec()).collect();
+    let (rest, screws) = extract_screws(twists);
+    let shifts = independent(rest.iter().map(|t| t[..3].to_vec()).collect());
+    let turns: Vec<Vec<f64>> = screws.iter().map(|s| s[3..].to_vec()).collect();
     BodyFreedom {
         center: still_point(&screws, &shifts, handle),
         shifts: along_world(&shifts),
         turns: along_world(&independent(turns)),
     }
+}
+
+fn extract_screws(twists: &[Vec<f64>]) -> (Vec<Vec<f64>>, Vec<Vec<f64>>) {
+    let (mut rest, mut screws) = (twists.to_vec(), Vec::<Vec<f64>>::new());
+    while let Some(at) = strongest_turn(&rest) {
+        let screw = rest.swap_remove(at);
+        let size = norm(&screw[3..]);
+        let screw: Vec<f64> = screw.iter().map(|v| v / size).collect();
+        for other in rest.iter_mut().chain(&mut screws) {
+            let share = product(&other[3..], &screw[3..]);
+            other
+                .iter_mut()
+                .zip(&screw)
+                .for_each(|(v, a)| *v -= share * a);
+        }
+        screws.push(screw);
+    }
+    (rest, screws)
 }
 
 fn strongest_turn(twists: &[Vec<f64>]) -> Option<usize> {
@@ -185,22 +191,13 @@ fn strongest_turn(twists: &[Vec<f64>]) -> Option<usize> {
 /// `w` with the velocity `v` at the pivot, the normal equations are
 /// `sum(|w|^2 I - w w^T) x = sum(w x v)`, and they are diagonal in an orthonormal set of turns.
 fn still_point(screws: &[Vec<f64>], shifts: &[Vec<f64>], handle: &Handle) -> Vec3 {
-    let turns = independent(screws.iter().map(|screw| screw[3..].to_vec()).collect());
-    let mut right = [0.0; 3];
-    for turn in &turns {
-        let mut velocity = vec![0.0; 3];
-        for screw in screws {
-            let share = product(turn, &screw[3..]) / product(&screw[3..], &screw[3..]);
-            let parts = velocity.iter_mut().zip(&screw[..3]);
-            parts.for_each(|(value, along)| *value += share * along * handle.reach);
-        }
-        shifts.iter().for_each(|shift| remove(&mut velocity, shift));
-        right = plus(right, cross(vector(turn), vector(&velocity)));
-    }
+    let turns = independent(screws.iter().map(|s| s[3..].to_vec()).collect());
+    let right = turns.iter().fold([0.0; 3], |acc, turn| {
+        plus(acc, turn_moment(turn, screws, shifts, handle.reach))
+    });
     let count = turns.len() as f64;
-    let mut offset = [0.0; 3];
-    let mut beside = right;
-    for turn in turns.iter().map(|turn| vector(turn)) {
+    let (mut offset, mut beside) = ([0.0; 3], right);
+    for turn in turns.iter().map(|t| vector(t)) {
         let share = dot(right, turn);
         beside = minus(beside, scaled(turn, share));
         if count > 1.0 {
@@ -211,6 +208,19 @@ fn still_point(screws: &[Vec<f64>], shifts: &[Vec<f64>], handle: &Handle) -> Vec
         handle.pivot,
         plus(offset, scaled(beside, 1.0 / count.max(1.0))),
     )
+}
+
+fn turn_moment(turn: &[f64], screws: &[Vec<f64>], shifts: &[Vec<f64>], reach: f64) -> Vec3 {
+    let mut velocity = vec![0.0; 3];
+    for screw in screws {
+        let share = product(turn, &screw[3..]) / product(&screw[3..], &screw[3..]);
+        velocity
+            .iter_mut()
+            .zip(&screw[..3])
+            .for_each(|(v, a)| *v += share * a * reach);
+    }
+    shifts.iter().for_each(|shift| remove(&mut velocity, shift));
+    cross(vector(turn), vector(&velocity))
 }
 
 fn vector(values: &[f64]) -> Vec3 {

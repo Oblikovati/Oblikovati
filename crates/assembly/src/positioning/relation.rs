@@ -208,9 +208,7 @@ fn require_directions(base: &Relation) -> Result<(), String> {
 
 /// A curved face that touches a plane or another curved face, or that stays `offset` away from it.
 pub(crate) fn tangent(mut base: Relation, inside: bool, offset: f64) -> Result<Relation, String> {
-    if base.a.primitive.form == Form::Sphere && base.b.primitive.form == Form::Cylinder
-        || base.b.primitive.is_plane()
-    {
+    if needs_tangent_swap(&base) {
         base = base.swapped();
     }
     let (a, b) = (base.a.primitive, base.b.primitive);
@@ -227,6 +225,11 @@ pub(crate) fn tangent(mut base: Relation, inside: bool, offset: f64) -> Result<R
     let side = offset + if inside { -b.radius } else { b.radius };
     base.rows = tangent_rows([&a, &b], side, distance)?;
     Ok(base)
+}
+
+fn needs_tangent_swap(base: &Relation) -> bool {
+    (base.a.primitive.form == Form::Sphere && base.b.primitive.form == Form::Cylinder)
+        || base.b.primitive.is_plane()
 }
 
 /// `side` is the distance of the center from a plane, and `distance` the one of two curved faces.

@@ -157,21 +157,31 @@ fn obstacle(
             parts: Vec::new(),
         });
     };
-    let parts = match components.get(reference) {
-        Some(ComponentSnapshot::Part(part)) => vec![(Arc::clone(part), None)],
-        Some(ComponentSnapshot::SubAssembly(inner)) => {
-            let leaves = inner.occurrences().iter().filter(|leaf| !leaf.hidden);
-            leaves
-                .map(|leaf| (Arc::clone(&leaf.part), Some(leaf.world_transform)))
-                .collect()
-        }
+    let parts = obstacle_parts(row, reference, components)?;
+    Ok(Obstacle { body, parts })
+}
+
+type ObstaclePart = (Arc<oblikovati_part::EvaluatedPart>, Option<[f64; 16]>);
+
+fn obstacle_parts(
+    row: &AssemblyOccurrenceRecipe,
+    reference: &str,
+    components: &ComponentSnapshotRegistry,
+) -> Result<Vec<ObstaclePart>, DomainError> {
+    match components.get(reference) {
+        Some(ComponentSnapshot::Part(part)) => Ok(vec![(Arc::clone(part), None)]),
+        Some(ComponentSnapshot::SubAssembly(inner)) => Ok(inner
+            .occurrences()
+            .iter()
+            .filter(|leaf| !leaf.hidden)
+            .map(|leaf| (Arc::clone(&leaf.part), Some(leaf.world_transform)))
+            .collect()),
         None => {
             let expected = "expected a component with evaluated bodies for collisionDetection";
             let subject = format!("occurrence {:?} component {reference:?}", row.name);
-            return Err(doc_err("drive", format!("{subject}: {expected}")));
+            Err(doc_err("drive", format!("{subject}: {expected}")))
         }
-    };
-    Ok(Obstacle { body, parts })
+    }
 }
 
 fn have_common_volume(a: &Obstacle, b: &Obstacle, now: &Placements) -> Result<bool, DomainError> {

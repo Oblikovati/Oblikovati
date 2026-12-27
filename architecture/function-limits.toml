@@ -9,8 +9,8 @@ long = 13
 undocumented = 0
 
 [crates.oblikovati-assembly]
-long = 103
-undocumented = 12
+long = 3
+undocumented = 0
 
 [crates.oblikovati-assets]
 long = 40

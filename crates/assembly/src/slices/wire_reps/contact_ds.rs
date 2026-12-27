@@ -42,18 +42,14 @@ pub(super) fn ds_list(_ctx: &RepsReadContext<'_>) -> Result<String, DomainError>
 pub(super) fn apply_mut(
     ctx: &mut RepsMutContext<'_>,
     method: &str,
-    request_json: &str,
+    json: &str,
 ) -> Result<String, DomainError> {
     match method {
-        METHOD_CONTACT_SETS_CREATE => contact_create(ctx, decode(method, request_json)?),
-        METHOD_CONTACT_SETS_DELETE => contact_delete(ctx, decode(method, request_json)?),
-        METHOD_CONTACT_SETS_ADD_MEMBER => {
-            contact_edit_member(ctx, decode(method, request_json)?, true, method)
-        }
-        METHOD_CONTACT_SETS_REMOVE_MEMBER => {
-            contact_edit_member(ctx, decode(method, request_json)?, false, method)
-        }
-        METHOD_CONTACT_SOLVER_SET_ENABLED => solver_set_enabled(ctx, decode(method, request_json)?),
+        METHOD_CONTACT_SETS_CREATE => contact_create(ctx, decode(method, json)?),
+        METHOD_CONTACT_SETS_DELETE => contact_delete(ctx, decode(method, json)?),
+        METHOD_CONTACT_SETS_ADD_MEMBER => contact_member(ctx, method, json, true),
+        METHOD_CONTACT_SETS_REMOVE_MEMBER => contact_member(ctx, method, json, false),
+        METHOD_CONTACT_SOLVER_SET_ENABLED => solver_set_enabled(ctx, decode(method, json)?),
         METHOD_DS_JOINTS_ADD | METHOD_DS_JOINTS_SET_IMPOSED_MOTION | METHOD_DS_JOINTS_DELETE => {
             Err(refuse_ds_joints(method))
         }
@@ -61,6 +57,15 @@ pub(super) fn apply_mut(
             "unsupported assembly contact or DS joint method {method:?}"
         ))),
     }
+}
+
+fn contact_member(
+    ctx: &mut RepsMutContext<'_>,
+    method: &str,
+    json: &str,
+    add: bool,
+) -> Result<String, DomainError> {
+    contact_edit_member(ctx, decode(method, json)?, add, method)
 }
 
 fn contact_create(
@@ -79,10 +84,9 @@ fn contact_create(
         name,
         members: Vec::new(),
     };
-    ctx.state.contact_sets.push(set.clone());
-    encode(&ContactSetResult {
-        contact_set: contact_set_info(&set),
-    })
+    let info = contact_set_info(&set);
+    ctx.state.contact_sets.push(set);
+    encode(&ContactSetResult { contact_set: info })
 }
 
 fn contact_delete(
@@ -92,20 +96,17 @@ fn contact_delete(
     let before = ctx.state.contact_sets.len();
     ctx.state.contact_sets.retain(|cs| cs.id != args.id);
     if ctx.state.contact_sets.len() == before {
-        return Err(err(format!(
-            "{METHOD_CONTACT_SETS_DELETE}: no contact set with id {}",
-            args.id
-        )));
+        let m = METHOD_CONTACT_SETS_DELETE;
+        return Err(err(format!("{m}: no contact set with id {}", args.id)));
     }
-    encode(&ContactSetsResult {
-        contact_sets: Some(
-            ctx.state
-                .contact_sets
-                .iter()
-                .map(contact_set_info)
-                .collect(),
-        ),
-    })
+    let contact_sets = Some(
+        ctx.state
+            .contact_sets
+            .iter()
+            .map(contact_set_info)
+            .collect(),
+    );
+    encode(&ContactSetsResult { contact_sets })
 }
 
 fn contact_edit_member(
@@ -114,7 +115,6 @@ fn contact_edit_member(
     add: bool,
     method: &str,
 ) -> Result<String, DomainError> {
-    // A deleted component stays removable, but only a present one can become a member (#4391).
     if add {
         require_occurrence(ctx.occurrences, args.occurrence, method)?;
     }
@@ -122,19 +122,22 @@ fn contact_edit_member(
         .state
         .contact_sets
         .iter_mut()
-        .find(|cs| cs.id == args.set)
-        .ok_or_else(|| err(format!("{method}: no contact set with id {}", args.set)))?;
+        .find(|cs| cs.id == args.set);
+    let set = set.ok_or_else(|| err(format!("{method}: no contact set with id {}", args.set)))?;
+    update_contact_member(&mut set.members, args.occurrence, add);
+    encode(&ContactSetResult {
+        contact_set: contact_set_info(set),
+    })
+}
+
+fn update_contact_member(members: &mut Vec<u64>, occurrence: u64, add: bool) {
     if add {
-        if !set.members.contains(&args.occurrence) {
-            set.members.push(args.occurrence);
+        if !members.contains(&occurrence) {
+            members.push(occurrence);
         }
     } else {
-        set.members.retain(|&id| id != args.occurrence);
+        members.retain(|&id| id != occurrence);
     }
-    let updated = set.clone();
-    encode(&ContactSetResult {
-        contact_set: contact_set_info(&updated),
-    })
 }
 
 fn solver_set_enabled(

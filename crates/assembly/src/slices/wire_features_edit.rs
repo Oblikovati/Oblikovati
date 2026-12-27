@@ -70,37 +70,57 @@ fn scalar_value(
     if let Some(value) = text.trim().parse().ok().filter(|n: &f64| n.is_finite()) {
         return Ok(value);
     }
-    let (dimension, example) = match scalar.unit.as_str() {
-        "deg" => (Dimension::Angle, "\"30 deg\""),
-        _ => (Dimension::Length, "\"5 mm\""),
-    };
-    let refused = |cause: String| {
-        let expected = format!("{} as an expression such as {example}", scalar.label);
-        let text = format!("{expected}, got {text:?}: {cause}");
-        wire_err(METHOD_ASSEMBLY_FEATURES_EDIT, text)
-    };
-    let quantity = Expression::parse_with_bare_unit(text.trim(), units, &scalar.unit);
-    let quantity = quantity.and_then(|expression| expression.evaluate());
-    let quantity = quantity.map_err(|cause| refused(cause.to_string()))?;
-    if quantity.dimension != dimension || !quantity.value.is_finite() {
-        return Err(refused(format!("it is {quantity:?}")));
+    eval_scalar_expression(scalar, text, units)
+}
+
+fn eval_scalar_expression(
+    scalar: &FeatureScalar,
+    text: &str,
+    units: &UnitsOfMeasure,
+) -> Result<f64, DomainError> {
+    let (dim, ex) = scalar_dimension(&scalar.unit);
+    let q = Expression::parse_with_bare_unit(text.trim(), units, &scalar.unit)
+        .and_then(|e| e.evaluate())
+        .map_err(|c| scalar_edit_err(&scalar.label, ex, text, c))?;
+    if q.dimension != dim || !q.value.is_finite() {
+        let msg = format!("it is {q:?}");
+        return Err(scalar_edit_err(&scalar.label, ex, text, msg));
     }
-    Ok(match dimension {
-        Dimension::Angle => quantity.value.to_degrees(),
-        _ => quantity.value,
+    Ok(if dim == Dimension::Angle {
+        q.value.to_degrees()
+    } else {
+        q.value
     })
+}
+
+fn scalar_dimension(unit: &str) -> (Dimension, &'static str) {
+    if unit == "deg" {
+        (Dimension::Angle, "\"30 deg\"")
+    } else {
+        (Dimension::Length, "\"5 mm\"")
+    }
+}
+
+fn scalar_edit_err(
+    label: &str,
+    example: &str,
+    text: &str,
+    cause: impl std::fmt::Display,
+) -> DomainError {
+    wire_err(
+        METHOD_ASSEMBLY_FEATURES_EDIT,
+        format!("{label} as an expression such as {example}, got {text:?}: {cause}"),
+    )
 }
 
 fn validate_and_apply_scalars(
     feat: &mut AssemblyFeatureInfo,
     (edits, units): (&[ScalarEdit], &UnitsOfMeasure),
 ) -> Result<(), DomainError> {
-    let scalars = feat.scalars.as_mut().ok_or_else(|| {
-        wire_err(
-            METHOD_ASSEMBLY_FEATURES_EDIT,
-            format!("editable scalars on feature {}, got 0 scalars", feat.id),
-        )
-    })?;
+    let msg = format!("editable scalars on feature {}, got 0 scalars", feat.id);
+    let Some(scalars) = feat.scalars.as_mut() else {
+        return Err(wire_err(METHOD_ASSEMBLY_FEATURES_EDIT, msg));
+    };
     let mut changes = Vec::with_capacity(edits.len());
     for edit in edits {
         let pos = find_scalar_pos(scalars, edit.index)?;
@@ -108,9 +128,8 @@ fn validate_and_apply_scalars(
         validate_scalar_range(&scalars[pos].label, value)?;
         changes.push((pos, value, edit.value.clone()));
     }
-    for (pos, value, expression) in changes {
-        scalars[pos].value = value;
-        scalars[pos].expression = expression;
+    for (pos, value, expr) in changes {
+        (scalars[pos].value, scalars[pos].expression) = (value, expr);
     }
     Ok(())
 }
@@ -141,27 +160,34 @@ fn validate_scalar_range(label: &str, val: f64) -> Result<(), DomainError> {
 }
 
 fn sync_op_from_scalars(op: &mut StoredAssemblyFeatureOp, scalars: &[FeatureScalar]) {
+    use StoredAssemblyFeatureOp as Op;
     let v = |i: usize, def: f64| scalars.get(i).map_or(def, |s| s.value);
     match op {
-        StoredAssemblyFeatureOp::Extrude { distance, .. } => *distance = v(0, *distance),
-        StoredAssemblyFeatureOp::Revolve { angle, .. } => {
-            *angle = v(0, angle.to_degrees()).to_radians()
-        }
-        StoredAssemblyFeatureOp::Sweep { twist, .. } => *twist = v(0, *twist),
-        StoredAssemblyFeatureOp::Hole {
-            diameter, depth, ..
-        } => {
-            (*diameter, *depth) = (v(0, *diameter), v(1, *depth));
-        }
-        StoredAssemblyFeatureOp::Fillet { radius, .. } => *radius = v(0, *radius),
-        StoredAssemblyFeatureOp::Chamfer { distance, .. } => *distance = v(0, *distance),
-        StoredAssemblyFeatureOp::MoveFace { translation, .. } => {
-            *translation = std::array::from_fn(|i| v(i, translation[i]));
-        }
-        StoredAssemblyFeatureOp::BoxCut {
-            tool_min, tool_max, ..
-        } => *tool_max = std::array::from_fn(|i| tool_min[i] + v(i, 1.0)),
-        StoredAssemblyFeatureOp::ProxyCut { .. } => {}
+        Op::Extrude { distance, .. } => *distance = v(0, *distance),
+        Op::Revolve { angle, .. } => *angle = v(0, angle.to_degrees()).to_radians(),
+        Op::Sweep { twist, .. } => *twist = v(0, *twist),
+        Op::Fillet { radius, .. } => *radius = v(0, *radius),
+        Op::Chamfer { distance, .. } => *distance = v(0, *distance),
+        _ => sync_multi_scalar_op(op, scalars),
+    }
+}
+
+fn sync_multi_scalar_op(op: &mut StoredAssemblyFeatureOp, scalars: &[FeatureScalar]) {
+    use StoredAssemblyFeatureOp as Op;
+    let v = |i: usize, def: f64| scalars.get(i).map_or(def, |s| s.value);
+    match op {
+        Op::Hole {
+            diameter: d,
+            depth: h,
+            ..
+        } => (*d, *h) = (v(0, *d), v(1, *h)),
+        Op::MoveFace { translation: t, .. } => *t = std::array::from_fn(|i| v(i, t[i])),
+        Op::BoxCut {
+            tool_min: a,
+            tool_max: b,
+            ..
+        } => *b = std::array::from_fn(|i| a[i] + v(i, 1.0)),
+        _ => {}
     }
 }
 

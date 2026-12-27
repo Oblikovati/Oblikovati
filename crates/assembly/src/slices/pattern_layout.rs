@@ -88,29 +88,36 @@ impl AssemblyDocument {
 }
 
 fn record(doc: &AssemblyDocument, stored: &StoredWirePattern) -> PatternRecord {
-    let element = |index: usize| {
-        let own = stored.components(index).into_iter();
-        // The user can delete a component of an element.
-        let rows: Vec<_> = own
-            .filter_map(|own| doc.find_occurrence(own).ok())
-            .collect();
-        let first = rows.first()?;
-        Some(PatternElement {
-            index,
-            occurrences: rows.iter().map(|row| row.session_id).collect(),
-            suppressed: first.suppressed,
-            independent: stored.independent.contains(&first.session_id),
-        })
-    };
+    let elements = (0..stored.element_occurrences.len())
+        .filter_map(|index| pattern_element(doc, stored, index))
+        .collect();
     PatternRecord {
         id: stored.info.id,
         name: stored.info.name.clone(),
         layout: stored.layout.clone(),
         lost: stored.lost.clone(),
-        elements: (0..stored.element_occurrences.len())
-            .filter_map(element)
-            .collect(),
+        elements,
     }
+}
+
+fn pattern_element(
+    doc: &AssemblyDocument,
+    stored: &StoredWirePattern,
+    index: usize,
+) -> Option<PatternElement> {
+    // The user can delete a component of an element.
+    let rows: Vec<_> = stored
+        .components(index)
+        .into_iter()
+        .filter_map(|own| doc.find_occurrence(own).ok())
+        .collect();
+    let first = rows.first()?;
+    Some(PatternElement {
+        index,
+        occurrences: rows.iter().map(|row| row.session_id).collect(),
+        suppressed: first.suppressed,
+        independent: stored.independent.contains(&first.session_id),
+    })
 }
 
 impl AssemblyCommandSlice {
@@ -135,20 +142,14 @@ impl AssemblyCommandSlice {
     ) -> Result<u64, DomainError> {
         let seed = require_seeds(seeds)?;
         require_other(layout, seeds)?;
-        for other in seeds {
-            let _ = doc.find_occurrence(*other)?;
+        for &other in seeds {
+            doc.find_occurrence(other)?;
         }
-        let _ = placements(doc, &sources.components, seed, layout)?;
-        let suppressed = doc.find_occurrence(seed)?.suppressed;
-        let kind = match layout {
-            PatternLayout::Rectangular { .. } => "rectangular",
-            PatternLayout::Circular { .. } => "circular",
-            PatternLayout::Associative { .. } => "associative",
-        };
-        let elements = element_list(&[suppressed]);
-        let id = store_wire_pattern(doc, kind.into(), elements, vec![seed]).id;
+        placements(doc, &sources.components, seed, layout)?;
+        let elements = element_list(&[doc.find_occurrence(seed)?.suppressed]);
+        let id = store_wire_pattern(doc, layout_kind_name(layout).into(), elements, vec![seed]).id;
         let mut stored = pattern(doc, id)?.clone();
-        stored.others = seeds[1..].iter().map(|other| vec![*other]).collect();
+        stored.others = seeds[1..].iter().map(|&other| vec![other]).collect();
         replace(doc, stored);
         Self::edit_pattern(doc, sources, id, layout)?;
         Ok(id)
@@ -229,17 +230,7 @@ impl AssemblyCommandSlice {
         independent: bool,
     ) -> Result<(), DomainError> {
         let mut stored = pattern(doc, id)?.clone();
-        let last = stored.element_occurrences.len() - 1;
-        if !(1..=last).contains(&element) {
-            let expected = format!("a copy in 1..={last}, got {element}");
-            return Err(wire_err("pattern element", expected));
-        }
-        let own = stored.components(element);
-        if independent {
-            stored.independent.extend(own);
-        } else {
-            stored.independent.retain(|other| !own.contains(other));
-        }
+        toggle_independent(&mut stored, element, independent)?;
         let layout = stored.layout.clone();
         replace(doc, stored);
         match layout.filter(|_| !independent) {
@@ -276,9 +267,17 @@ pub(super) fn placements(
         return followed_places(doc, components, &base, followed);
     }
     let source = GeometrySource::new(doc, components);
-    let shape = |reference: &ConstraintGeomRef| placed_shape(&source, reference);
-    let args = pattern_args(layout, &shape)?;
-    let turned = compute_pattern_transforms(&args, &base)?;
+    let shape = |r: &ConstraintGeomRef| placed_shape(&source, r);
+    let turned = compute_pattern_transforms(&pattern_args(layout, &shape)?, &base)?;
+    adjust_circular_upright(layout, &base, turned, &shape)
+}
+
+fn adjust_circular_upright(
+    layout: &PatternLayout,
+    base: &Pose,
+    turned: Vec<Pose>,
+    shape: &dyn Fn(&ConstraintGeomRef) -> Result<Primitive, DomainError>,
+) -> Result<Vec<Pose>, DomainError> {
     let PatternLayout::Circular {
         radius_point: Some(point),
         ..
@@ -286,9 +285,37 @@ pub(super) fn placements(
     else {
         return Ok(turned);
     };
-    let point = point_of(&shape(point)?)?;
-    let upright = turned.iter().map(|turn| kept_upright(&base, turn, point));
-    Ok(upright.collect())
+    let pt = point_of(&shape(point)?)?;
+    Ok(turned.iter().map(|t| kept_upright(base, t, pt)).collect())
+}
+
+fn toggle_independent(
+    stored: &mut StoredWirePattern,
+    element: usize,
+    independent: bool,
+) -> Result<(), DomainError> {
+    let last = stored.element_occurrences.len() - 1;
+    if !(1..=last).contains(&element) {
+        return Err(wire_err(
+            "pattern element",
+            format!("a copy in 1..={last}, got {element}"),
+        ));
+    }
+    let own = stored.components(element);
+    if independent {
+        stored.independent.extend(own);
+    } else {
+        stored.independent.retain(|other| !own.contains(other));
+    }
+    Ok(())
+}
+
+fn layout_kind_name(layout: &PatternLayout) -> &'static str {
+    match layout {
+        PatternLayout::Rectangular { .. } => "rectangular",
+        PatternLayout::Circular { .. } => "circular",
+        PatternLayout::Associative { .. } => "associative",
+    }
 }
 
 /// The numbers of the API for a layout; `shape` reads the geometry of a reference.
@@ -297,31 +324,51 @@ fn pattern_args(
     shape: &dyn Fn(&ConstraintGeomRef) -> Result<Primitive, DomainError>,
 ) -> Result<CreatePatternArgs, DomainError> {
     match layout {
-        PatternLayout::Associative { feature, .. } => {
-            let expected = format!("a layout with an axis, got the part pattern {feature}");
-            Err(wire_err("pattern layout", expected))
-        }
-        PatternLayout::Rectangular {
-            along,
-            reversed,
-            counts,
-            spacings,
-        } => {
-            let sides = side_directions(along, *reversed, shape)?;
-            Ok(rectangular_args(sides, *counts, *spacings))
-        }
-        PatternLayout::Circular {
-            axis,
-            reversed,
-            count,
-            angle,
-            fitted,
-            ..
-        } => {
-            let step = step_angle(*angle, *count, *fitted);
-            circular_args(&shape(axis)?, *reversed, *count, step)
-        }
+        PatternLayout::Associative { feature, .. } => Err(wire_err(
+            "pattern layout",
+            format!("a layout with an axis, got the part pattern {feature}"),
+        )),
+        PatternLayout::Rectangular { .. } => rect_pattern_args(layout, shape),
+        PatternLayout::Circular { .. } => circ_pattern_args(layout, shape),
     }
+}
+
+fn rect_pattern_args(
+    layout: &PatternLayout,
+    shape: &dyn Fn(&ConstraintGeomRef) -> Result<Primitive, DomainError>,
+) -> Result<CreatePatternArgs, DomainError> {
+    let PatternLayout::Rectangular {
+        along,
+        reversed,
+        counts,
+        spacings,
+    } = layout
+    else {
+        unreachable!("checked by caller")
+    };
+    Ok(rectangular_args(
+        side_directions(along, *reversed, shape)?,
+        *counts,
+        *spacings,
+    ))
+}
+
+fn circ_pattern_args(
+    layout: &PatternLayout,
+    shape: &dyn Fn(&ConstraintGeomRef) -> Result<Primitive, DomainError>,
+) -> Result<CreatePatternArgs, DomainError> {
+    let PatternLayout::Circular {
+        axis,
+        reversed: r,
+        count: c,
+        angle: a,
+        fitted: f,
+        ..
+    } = layout
+    else {
+        unreachable!("checked by caller")
+    };
+    circular_args(&shape(axis)?, *r, *c, step_angle(*a, *c, *f))
 }
 
 /// A side without a reference has no direction.
