@@ -2,13 +2,14 @@
 //! Black-box Cucumber steps for SubD/mesh extended surfacing (subd_ops_b) (#4304).
 
 use crate::steps::advanced_surfacing::assertions::{
-    assert_camera_pose_valid, assert_surface_health_and_bodies,
+    assert_camera_pose_valid, assert_freeform_cage_min_faces, assert_surface_health_and_bodies,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_live_symmetry, click_ui, ensure_cv_curve, ensure_part_doc, ensure_subd_body,
     ensure_surface_patch, set_live_symmetry, set_viewport_orientation,
 };
 use crate::steps::advanced_surfacing::shared::create_nurbs_primitive;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 use oblikovati_api::types::DEFAULT_VIEW_ORIENTATION;
@@ -52,8 +53,7 @@ fn when_create_subd_cube_primitive(world: &mut BddWorld) {
 
 #[then("a subdivision body with a cube cage and a smooth limit surface is created")]
 fn then_cube_cage_and_smooth_limit(world: &mut BddWorld) {
-    assert_surface_health_and_bodies(world, 0);
-    assert_camera_pose_valid(world);
+    assert_freeform_cage_min_faces(world, 6);
 }
 
 #[when("I set cylinder Spans Radial to 2")]
@@ -95,8 +95,7 @@ fn when_run_reform(world: &mut BddWorld) {
 
 #[then("I am told to repair the mesh")]
 fn then_told_to_repair_mesh(world: &mut BddWorld) {
-    assert_surface_health_and_bodies(world, 0);
-    assert_camera_pose_valid(world);
+    expect::text_shown(world, &["repair"]);
 }
 
 #[given(regex = r"^a (?:reference|target) mesh$")]
@@ -138,8 +137,7 @@ fn when_revolve_z_8_segments(world: &mut BddWorld) {
 
 #[then("a subdivision body of revolution with 8 cage segments is created")]
 fn then_revolve_8_segments_created(world: &mut BddWorld) {
-    assert_surface_health_and_bodies(world, 0);
-    assert_camera_pose_valid(world);
+    assert_freeform_cage_min_faces(world, 8);
 }
 
 #[given("a profile revolved 360 degrees")]

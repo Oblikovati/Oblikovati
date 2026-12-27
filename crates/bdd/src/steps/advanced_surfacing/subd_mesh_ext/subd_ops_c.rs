@@ -7,6 +7,7 @@ use crate::steps::advanced_surfacing::assertions::{
 use crate::steps::advanced_surfacing::eval::blackbox::{
     click_ui, ensure_cv_curve, ensure_subd_body, ensure_surface_patch,
 };
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -55,8 +56,8 @@ fn when_convert_at_level_6(world: &mut BddWorld) {
 
 #[then("I am asked to confirm the triangle count")]
 fn then_confirm_triangle_count(world: &mut BddWorld) {
-    assert_surface_health_and_bodies(world, 0);
-    assert_camera_pose_valid(world);
+    expect::dialog_open(world, true);
+    expect::text_shown(world, &["triangle"]);
 }
 
 #[given("an uncreased edge")]
