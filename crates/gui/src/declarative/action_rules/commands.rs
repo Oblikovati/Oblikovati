@@ -6,15 +6,6 @@ use crate::{GuiCommandState, GuiShellAction as Action, declarative::in_place_ret
 
 pub(super) fn offers(action: &Action, state: &GuiCommandState) -> Option<bool> {
     Some(match action {
-        // A block takes the geometry of the sketch that is open (#4429).
-        Action::Command("Sketch.CreateBlock") => {
-            state.active_sketch.is_some() && !state.transaction_open
-        }
-        // Slice Graphics requires an active 2D or 3D sketch edit (#4429).
-        Action::Command("View.SliceGraphics") => {
-            (state.active_sketch.is_some() || state.active_spatial_sketch.is_some())
-                && !state.transaction_open
-        }
         Action::Command(id) => command(id, state),
         Action::RunCommand(_) | Action::Home => true,
         // The menu of the add-in tells if its own row is on; this question is only for commands.
@@ -28,6 +19,13 @@ pub(super) fn offers(action: &Action, state: &GuiCommandState) -> Option<bool> {
 }
 
 fn command(id: &str, state: &GuiCommandState) -> bool {
+    if id == "Sketch.CreateBlock" {
+        return state.active_sketch.is_some() && !state.transaction_open;
+    }
+    if id == "View.SliceGraphics" {
+        let in_sketch = state.active_sketch.is_some() || state.active_spatial_sketch.is_some();
+        return in_sketch && !state.transaction_open;
+    }
     let target = in_place_return::has_target(id, state).unwrap_or(true);
     let held = state.drawing_updates_deferred && drawing_command_needs_model(id);
     let blocked_in_express =

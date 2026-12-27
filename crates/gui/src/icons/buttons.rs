@@ -101,13 +101,8 @@ impl GuiRibbonIcons {
         checked: bool,
     ) -> bool {
         let pressed = self.cell_button(ui, label, glyph, size, false);
-        crate::accessibility::record_last_item_checked(
-            ui,
-            crate::GuiAccessibleRole::Button,
-            label,
-            true,
-            Some(checked),
-        );
+        let role = crate::GuiAccessibleRole::Button;
+        crate::accessibility::record_last_item_checked(ui, role, label, true, Some(checked));
         if ui.is_item_hovered() {
             ui.tip_text(label);
         }

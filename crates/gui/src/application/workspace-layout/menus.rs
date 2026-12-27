@@ -166,7 +166,7 @@ impl WorkspaceLayout {
         self.toggle_dock_panel_row(ui, "Model Browser", panel_tabs::DockPanel::Model, model);
         let log = self.panels.log_open;
         self.toggle_dock_panel_row(ui, "Rule Log", panel_tabs::DockPanel::Log, log);
-        ui.check_row("Rule Automation", &mut self.rule_automation_visible);
+        ui.check_row("Rule Automation", &mut self.tool_visibility.rule_automation);
         ui.check_row("Document Tabs", &mut self.tabs_visible);
         let mut favorites = self.panels.favorites_visible();
         if ui.check_row("Favorites", &mut favorites) {
