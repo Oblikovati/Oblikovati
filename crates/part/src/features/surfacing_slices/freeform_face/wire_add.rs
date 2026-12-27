@@ -85,6 +85,13 @@ fn goes_around(corners: &[[f64; 3]; 4]) -> bool {
     })
 }
 
+fn grid_faces(source: &SourceArgs<'_>) -> Result<[usize; 2], DomainError> {
+    Ok([
+        source.count("facesLength", GRID_FACES)?,
+        source.count("facesWidth", GRID_FACES)?,
+    ])
+}
+
 /// Make a cage whose smooth surface goes through points of the selected face.
 pub(crate) fn add_converted(
     doc: &mut PartDocument,
@@ -95,20 +102,16 @@ pub(crate) fn add_converted(
         args,
         kind: KIND_CONVERT,
     };
-    let faces = [
-        source.count("facesLength", GRID_FACES)?,
-        source.count("facesWidth", GRID_FACES)?,
-    ];
+    let faces = grid_faces(&source)?;
     let label = source.label("surface");
     let surface = resolve_untrimmed_surface(doc, eval, &source, &label)?;
-    let (verts, cage_faces) =
-        grid_cage(&surface.patch, faces).map_err(|cause| wire_err(&label, cause))?;
+    let (verts, cage_faces) = grid_cage(&surface.patch, faces).map_err(|e| wire_err(&label, e))?;
     let refs = single_body_refs(surface.geom_ref);
-    let settings = (
+    let opts = (
         Some(CurveEditRecipe::FreeformGrid { faces }),
         SurfacingEvalOptions::default(),
     );
-    finalize_from_sources(doc, KIND_CONVERT, cage(verts, cage_faces), refs, settings)
+    finalize_from_sources(doc, KIND_CONVERT, cage(verts, cage_faces), refs, opts)
 }
 
 fn resolve_untrimmed_surface(

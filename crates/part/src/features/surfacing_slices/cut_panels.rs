@@ -162,6 +162,16 @@ pub(super) fn hydrate_trim(def: &PartFeatureDefinition, _: &PartDocument) -> Ini
     ])
 }
 
+fn extend_mode_name(mode: ExtendMode) -> &'static str {
+    match mode {
+        ExtendMode::Linear => "linear",
+        ExtendMode::Extrapolate => "extrapolate",
+        ExtendMode::Circular => "circular",
+        ExtendMode::AlongEdge => "alongEdge",
+        ExtendMode::Merge => "merge",
+    }
+}
+
 pub(super) fn hydrate_extend(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelValues {
     let Some(SurfacingOperation::ExtendSurface {
         distance,
@@ -172,17 +182,13 @@ pub(super) fn hydrate_extend(def: &PartFeatureDefinition, _: &PartDocument) -> I
     else {
         return InitialPanelValues::new();
     };
-    let mode = match mode {
-        ExtendMode::Linear => "linear",
-        ExtendMode::Extrapolate => "extrapolate",
-        ExtendMode::Circular => "circular",
-        ExtendMode::AlongEdge => "alongEdge",
-        ExtendMode::Merge => "merge",
-    };
     panel_map([
         ("edges", shown_tool(def)),
         ("distance", expr_val(distance.unwrap_or(0.0), "cm")),
-        ("extendMode", shown_choice(EXTEND_MODES, mode)),
+        (
+            "extendMode",
+            shown_choice(EXTEND_MODES, extend_mode_name(*mode)),
+        ),
         ("merge", PanelValue::Toggle(*merge)),
     ])
 }

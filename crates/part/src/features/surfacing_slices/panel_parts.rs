@@ -74,34 +74,51 @@ pub(super) fn shown_choice(names: &[(&str, &'static str)], name: &str) -> PanelV
     choice_value(found.map_or(name, |(label, _)| label))
 }
 
+fn shown_work_plane_ref(feature_id: Option<crate::feature::FeatureId>, plane: &str) -> String {
+    match feature_id {
+        Some(id) => format!("plane/{}", id.0),
+        None => format!("origin/plane/{}", plane.to_lowercase()),
+    }
+}
+
+fn shown_model_edge_ref(
+    reference_key: &Option<String>,
+    feature_id: Option<crate::feature::FeatureId>,
+) -> Option<String> {
+    reference_key
+        .clone()
+        .or_else(|| feature_id.map(|id| format!("feature:{}", id.0)))
+}
+
+fn shown_sketch_curve_ref(
+    sketch_id: Option<oblikovati_sketch::DocumentSketchId>,
+    reference_key: &Option<String>,
+) -> Option<String> {
+    Some(format!(
+        "sketch:{}/{}",
+        sketch_id?.0,
+        reference_key.as_deref()?
+    ))
+}
+
 /// The selection text of a plane, an edge, or a sketch curve.
 pub(super) fn shown_reference(reference: &SurfacingGeometryRef) -> Option<String> {
+    use SurfacingGeometryRef as Ref;
     match reference {
-        SurfacingGeometryRef::WorkPlane {
-            feature_id: Some(id),
-            ..
-        } => Some(format!("plane/{}", id.0)),
-        SurfacingGeometryRef::WorkPlane { plane, .. } => {
-            Some(format!("origin/plane/{}", plane.to_lowercase()))
-        }
-        SurfacingGeometryRef::ModelEdge {
+        Ref::WorkPlane {
+            feature_id, plane, ..
+        } => Some(shown_work_plane_ref(*feature_id, plane)),
+        Ref::ModelEdge {
             reference_key,
             feature_id,
             ..
-        } => {
-            let whole = || feature_id.map(|id| format!("feature:{}", id.0));
-            reference_key.clone().or_else(whole)
-        }
-        SurfacingGeometryRef::SketchCurve {
+        } => shown_model_edge_ref(reference_key, *feature_id),
+        Ref::SketchCurve {
             sketch_id,
             reference_key,
             ..
-        } => Some(format!(
-            "sketch:{}/{}",
-            (*sketch_id)?.0,
-            reference_key.as_deref()?
-        )),
-        SurfacingGeometryRef::SurfaceBody { .. } => None,
+        } => shown_sketch_curve_ref(*sketch_id, reference_key),
+        Ref::SurfaceBody { .. } => None,
     }
 }
 

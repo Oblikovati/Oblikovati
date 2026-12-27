@@ -64,11 +64,7 @@ fn fill_mesh_args(
     args: &mut Value,
 ) -> Result<&'static [&'static str], DomainError> {
     match tool {
-        "smooth" => {
-            args["passes"] = json!(input.count("passes")?);
-            args["strength"] = json!(input.number("strength")?);
-            Ok(&["triangles", "distance"])
-        }
+        "smooth" => fill_smooth_args(input, args),
         "reduce" => {
             args["triangles"] = json!(input.count("triangles")?);
             Ok(&["passes", "strength", "distance"])
@@ -79,6 +75,15 @@ fn fill_mesh_args(
         }
         _ => Ok(&["passes", "strength", "triangles", "distance"]),
     }
+}
+
+fn fill_smooth_args(
+    input: &mut PanelInput<'_>,
+    args: &mut Value,
+) -> Result<&'static [&'static str], DomainError> {
+    args["passes"] = json!(input.count("passes")?);
+    args["strength"] = json!(input.number("strength")?);
+    Ok(&["triangles", "distance"])
 }
 
 pub(super) fn show_untrim(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelValues {
@@ -121,18 +126,14 @@ fn mesh_tool(
     factor: f64,
 ) -> Option<(&'static str, InitialPanelValues)> {
     let count = number(f64::from(iterations));
-    let pair = match kind {
+    let smooth = || panel_map([("passes", count.clone()), ("strength", number(factor))]);
+    let offset = || panel_map([("distance", expr_val(factor, "cm"))]);
+    Some(match kind {
         SurfacingMeshKind::NurbsToMesh => ("convert", InitialPanelValues::new()),
         SurfacingMeshKind::MeshHoleFill => ("fillHoles", InitialPanelValues::new()),
-        SurfacingMeshKind::MeshSmooth => (
-            "smooth",
-            panel_map([("passes", count), ("strength", number(factor))]),
-        ),
+        SurfacingMeshKind::MeshSmooth => ("smooth", smooth()),
         SurfacingMeshKind::MeshReduce => ("reduce", panel_map([("triangles", count)])),
-        SurfacingMeshKind::MeshOffset => {
-            ("offset", panel_map([("distance", expr_val(factor, "cm"))]))
-        }
+        SurfacingMeshKind::MeshOffset => ("offset", offset()),
         SurfacingMeshKind::FitNurbsFromMesh => return None,
-    };
-    Some(pair)
+    })
 }
