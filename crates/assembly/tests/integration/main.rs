@@ -7,6 +7,7 @@
 mod codec_express_roundtrip;
 mod contact_sets;
 mod copies;
+mod eval_hierarchy_reps;
 mod joint_frames;
 mod joints;
 mod machining;

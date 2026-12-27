@@ -2,14 +2,16 @@
 //! Immutable `AssemblyEvaluationService` & `EvaluatedAssembly` consuming `Arc<EvaluatedPart>`
 //! and `Arc<EvaluatedAssembly>` snapshots with Express-to-Full loading support.
 
+pub use crate::occurrence_frame::compose_placements;
+pub(crate) use crate::occurrence_frame::transform_point;
 use crate::{
     document::{AssemblyDocument, OccurrenceAssetOverride},
-    document_ops::is_singular,
     express::{AssemblyLoadMode, SavedAssemblyTriangle, SavedAssemblyView},
     machining::{Failures, Machining},
+    occurrence_frame::{IDENTITY, mul_mat4, parse_transform},
     tolerances::MAX_ASSEMBLY_DEPTH,
 };
-use martensite_tkmath::gp::Point3;
+use oblikovati_api::{types::SectionPlane, wire::OccurrenceInfo};
 use oblikovati_foundation::DomainError;
 use oblikovati_part::{AssemblyBodySummary, EvaluatedPart, PrismMeshOptions};
 use std::{
@@ -66,11 +68,13 @@ pub struct EvaluatedOccurrence {
 }
 
 /// Immutable generation-stamped assembly evaluation snapshot.
-#[derive(Clone)]
+#[derive(Clone, Default)]
 pub struct EvaluatedAssembly {
     generation: u64,
     mode: AssemblyLoadMode,
     occurrences: Vec<EvaluatedOccurrence>,
+    occurrence_tree: Vec<OccurrenceInfo>,
+    section_planes: Vec<SectionPlane>,
     express_triangles: Vec<SavedAssemblyTriangle>,
     total_volume: f64,
     total_area: f64,
@@ -139,6 +143,30 @@ impl EvaluatedAssembly {
     pub fn occurrences(&self) -> &[EvaluatedOccurrence] {
         &self.occurrences
     }
+    /// Return the hierarchical browser tree of occurrences, with nested subassembly children.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_assembly::{AssemblyDocument, AssemblyEvaluationService};
+    /// let id = oblikovati_foundation::DocumentId::new(1).unwrap();
+    /// let empty = AssemblyDocument::new(id, "A");
+    /// let evaluated = AssemblyEvaluationService::new().evaluate_full(&empty, &Default::default());
+    /// assert!(evaluated.unwrap().occurrence_tree().is_empty());
+    /// ```
+    pub fn occurrence_tree(&self) -> &[OccurrenceInfo] {
+        &self.occurrence_tree
+    }
+    /// Return the section planes of the active Design View representation.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_assembly::{AssemblyDocument, AssemblyEvaluationService};
+    /// let doc = AssemblyDocument::new(oblikovati_foundation::DocumentId::new(1).unwrap(), "A");
+    /// assert!(AssemblyEvaluationService::new().evaluate_full(&doc, &Default::default()).unwrap().section_planes().is_empty());
+    /// ```
+    pub fn section_planes(&self) -> &[SectionPlane] {
+        &self.section_planes
+    }
     /// Return cached Express-mode display triangles, if any.
     pub fn express_triangles(&self) -> &[SavedAssemblyTriangle] {
         &self.express_triangles
@@ -192,12 +220,8 @@ impl AssemblyEvaluationService {
         let evaluated = Arc::new(EvaluatedAssembly {
             generation: doc.generation(),
             mode: AssemblyLoadMode::Express,
-            occurrences: Vec::new(),
             express_triangles: view.triangles.clone(),
-            total_volume: 0.0,
-            total_area: 0.0,
-            feature_failures: Failures::new(),
-            unresolved: Vec::new(),
+            ..EvaluatedAssembly::default()
         });
         self.cached = Some(Arc::clone(&evaluated));
         Ok(evaluated)
@@ -213,12 +237,8 @@ impl AssemblyEvaluationService {
         let (mut out, mut stack, mut ctx) = (Vec::new(), BTreeSet::new(), EvalCtx::root());
         collect_doc_occurrences(doc, snapshots, &mut ctx, &mut stack, &mut out)?;
         let failures = self.machining.run(doc, &mut out)?;
-        let evaluated = Arc::new(finalize_full(
-            doc.generation(),
-            out,
-            failures,
-            ctx.unresolved,
-        ));
+        let tree = crate::slices::wire::occurrence_tree_rows(doc, snapshots)?;
+        let evaluated = Arc::new(finalize_full(doc, (out, tree), failures, ctx.unresolved));
         self.cached = Some(Arc::clone(&evaluated));
         Ok(evaluated)
     }
@@ -299,7 +319,7 @@ fn eval_one_occurrence(
         return Ok(());
     };
     enter_component(stack, &row.component)?;
-    let asset = doc.occurrence_asset_override(row.session_id).cloned();
+    let asset = doc.effective_asset_override(row.session_id);
     push_snapshot_occurrences(snap, row, world, asset, ctx, out)?;
     stack.remove(&row.component);
     Ok(())
@@ -424,18 +444,18 @@ fn rebase_child(
 }
 
 fn finalize_full(
-    generation: u64,
-    occurrences: Vec<EvaluatedOccurrence>,
+    doc: &AssemblyDocument,
+    (occurrences, occurrence_tree): (Vec<EvaluatedOccurrence>, Vec<OccurrenceInfo>),
     feature_failures: Failures,
     unresolved: Vec<UnresolvedComponent>,
 ) -> EvaluatedAssembly {
-    let bodies = || occurrences.iter().flat_map(|o| &o.bodies);
-    let total_volume = bodies().map(|b| b.properties.geometry.volume).sum();
-    let total_area = bodies().map(|b| b.properties.area).sum();
+    let (total_volume, total_area) = totals(&occurrences);
     EvaluatedAssembly {
-        generation,
+        generation: doc.generation(),
         mode: AssemblyLoadMode::Full,
         occurrences,
+        occurrence_tree,
+        section_planes: doc.shown_sections().to_vec(),
         express_triangles: Vec::new(),
         total_volume,
         total_area,
@@ -444,49 +464,17 @@ fn finalize_full(
     }
 }
 
-pub(crate) fn transform_point(m: &[f64; 16], p: [f64; 3]) -> [f64; 3] {
-    let q = Point3::new(
-        m[0] * p[0] + m[1] * p[1] + m[2] * p[2] + m[3],
-        m[4] * p[0] + m[5] * p[1] + m[6] * p[2] + m[7],
-        m[8] * p[0] + m[9] * p[1] + m[10] * p[2] + m[11],
-    );
-    [q.x(), q.y(), q.z()]
+fn totals(occurrences: &[EvaluatedOccurrence]) -> (f64, f64) {
+    let bodies = || occurrences.iter().flat_map(|o| &o.bodies);
+    let volume = bodies().map(|b| b.properties.geometry.volume).sum();
+    let area = bodies().map(|b| b.properties.area).sum();
+    (volume, area)
 }
 
 fn express_triangles_f64(tris: &[SavedAssemblyTriangle]) -> Vec<[[f64; 3]; 3]> {
     tris.iter()
         .map(|t| t.positions.map(|p| p.map(f64::from)))
         .collect()
-}
-
-const IDENTITY: [f64; 16] = [
-    1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1.,
-];
-
-fn parse_transform(raw: &[f64]) -> Result<[f64; 16], DomainError> {
-    if raw.is_empty() {
-        return Ok(IDENTITY);
-    }
-    let m = <[f64; 16]>::try_from(raw)
-        .map_err(|_| eval_err("transform", "16 finite row-major floats"))?;
-    let singular_msg = "non-singular 3x3 rotation/scale submatrix";
-    if is_singular(&m) {
-        return Err(eval_err("transform", singular_msg));
-    }
-    Ok(m)
-}
-
-/// Compose two row-major placements: `parent` first, then `child` in the frame of `parent`.
-/// Example: `compose_placements(&sub_assembly_world, &occurrence_local)`.
-pub fn compose_placements(parent: &[f64; 16], child: &[f64; 16]) -> [f64; 16] {
-    mul_mat4(parent, child)
-}
-
-fn mul_mat4(a: &[f64; 16], b: &[f64; 16]) -> [f64; 16] {
-    std::array::from_fn(|idx| {
-        let (r, c) = (idx / 4, idx % 4);
-        (0..4).map(|k| a[r * 4 + k] * b[k * 4 + c]).sum()
-    })
 }
 
 fn eval_err(subject: &str, detail: impl std::fmt::Display) -> DomainError {
