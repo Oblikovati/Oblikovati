@@ -259,11 +259,11 @@ impl NavigationBar {
             return;
         };
         for action in ZoomAction::ALL {
-            let row = ui
+            if ui
                 .menu_row_config(action.label())
                 .selected(self.zoom_action == action)
-                .build();
-            if row {
+                .build()
+            {
                 self.zoom_action = action;
                 self.run_zoom_action(action, state, extent, actions);
             }
@@ -279,17 +279,16 @@ impl NavigationBar {
         match action {
             ZoomAction::Zoom => self.start(GuiNavigationMode::Zoom, actions),
             ZoomAction::Window => self.start(GuiNavigationMode::ZoomWindow, actions),
-            ZoomAction::All => {
-                actions.push(GuiShellAction::ViewCommand(GuiViewCommand::FitAll));
-                self.end(actions);
-            }
+            ZoomAction::All => self.finish_view_command(GuiViewCommand::FitAll, actions),
             ZoomAction::Selected if state.model_face_chosen => {
-                let command = GuiViewCommand::ZoomSelected { extent };
-                actions.push(GuiShellAction::ViewCommand(command));
-                self.end(actions);
+                self.finish_view_command(GuiViewCommand::ZoomSelected { extent }, actions);
             }
             ZoomAction::Selected => self.start(GuiNavigationMode::ZoomSelected, actions),
         }
+    }
+    fn finish_view_command(&mut self, cmd: GuiViewCommand, actions: &mut Vec<GuiShellAction>) {
+        actions.push(GuiShellAction::ViewCommand(cmd));
+        self.end(actions);
     }
     /// What the running command does with the pointer and keys over the view.
     pub(super) fn follow_view(
@@ -351,23 +350,31 @@ impl NavigationBar {
         over_panel: bool,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        let pointer = ui.io().mouse_pos;
+        let ptr = ui.io().mouse_pos;
         if !over_panel && ui.is_mouse_clicked(MouseButton::Left) {
-            self.press = Some((pointer, false));
+            self.press = Some((ptr, false));
         }
         let Some((start, travelled)) = self.press else {
             return;
         };
-        let moved = (pointer[0] - start[0]).hypot(pointer[1] - start[1]) >= CLICK_REACH;
-        self.press = Some((start, travelled || moved));
+        let moved = travelled || (ptr[0] - start[0]).hypot(ptr[1] - start[1]) >= CLICK_REACH;
+        self.press = Some((start, moved));
+        self.apply_drag_delta(ui, mode, moved, actions);
+    }
+    fn apply_drag_delta(
+        &mut self,
+        ui: &Ui,
+        mode: GuiNavigationMode,
+        moved: bool,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
         let [dx, dy] = ui.io().mouse_delta;
         if (dx, dy) != (0., 0.) && ui.is_mouse_down(MouseButton::Left) {
             actions.push(GuiShellAction::ViewCommand(drag_command(mode, [dx, dy])));
         }
         if ui.is_mouse_released(MouseButton::Left) {
             self.press = None;
-            // A click without a drag ends Pan, as the recording shows.
-            if mode == GuiNavigationMode::Pan && !(travelled || moved) {
+            if mode == GuiNavigationMode::Pan && !moved {
                 self.end(actions);
             }
         }
@@ -387,12 +394,11 @@ impl NavigationBar {
             self.window_corner = Some(pixel);
             return;
         };
-        let command = GuiViewCommand::ZoomWindow {
+        let cmd = GuiViewCommand::ZoomWindow {
             corners: [first, pixel],
             extent: request.extent,
         };
-        actions.push(GuiShellAction::ViewCommand(command));
-        self.end(actions);
+        self.finish_view_command(cmd, actions);
     }
     fn face_click(
         &mut self,
@@ -421,20 +427,28 @@ impl NavigationBar {
         if ui.menu_row("Home View") {
             actions.push(GuiShellAction::Home);
         }
-        for (label, other) in [
+        self.view_menu_modes(ui, mode, actions);
+        if ui.menu_row("Previous View") {
+            actions.push(GuiShellAction::ViewCommand(GuiViewCommand::Previous));
+        }
+    }
+    fn view_menu_modes(
+        &mut self,
+        ui: &Ui,
+        mode: GuiNavigationMode,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
+        let modes = [
             ("Pan", GuiNavigationMode::Pan),
             ("Zoom", GuiNavigationMode::Zoom),
             ("Orbit", GuiNavigationMode::Orbit),
-        ] {
-            let running = other == mode
-                || (other == GuiNavigationMode::Orbit
-                    && mode == GuiNavigationMode::ConstrainedOrbit);
-            if !running && ui.menu_row(label) {
+        ];
+        for (label, other) in modes {
+            let orbit =
+                other == GuiNavigationMode::Orbit && mode == GuiNavigationMode::ConstrainedOrbit;
+            if other != mode && !orbit && ui.menu_row(label) {
                 self.start(other, actions);
             }
-        }
-        if ui.menu_row("Previous View") {
-            actions.push(GuiShellAction::ViewCommand(GuiViewCommand::Previous));
         }
     }
     /// Free rotation shows its guide over the view: a ring, a cross and radial marks.

@@ -122,20 +122,13 @@ fn height_of(plot: &PanelPlotSpec) -> f32 {
 
 /// The chart at the cursor, with its frame and its numbers.
 fn place_chart<'a>(pen: &PanelPen<'a>, plot: &PanelPlotSpec, height: f32) -> Chart<'a> {
-    let ui = pen.ui;
-    let scales = plot_scales(plot);
+    let (ui, scales) = (pen.ui, plot_scales(plot));
     let line = ui.text_line_height();
     let ticks = scales[1].ticks(TICKS).into_iter().map(tick_text);
-    let margin = ticks
-        .map(|text| ui.calc_text_size(text)[0])
-        .fold(0., f32::max)
-        + 6.;
+    let margin = ticks.map(|t| ui.calc_text_size(t)[0]).fold(0., f32::max) + 6.;
     let [left, top] = ui.cursor_screen_pos();
-    let head = if axis_name(&plot.y_axis).is_empty() {
-        0.
-    } else {
-        line + 2.
-    };
+    let y_label = axis_name(&plot.y_axis);
+    let head = if y_label.is_empty() { 0. } else { line + 2. };
     let chart = Chart {
         ui,
         low: [left + margin, top + head + line / 2.],
@@ -143,15 +136,14 @@ fn place_chart<'a>(pen: &PanelPen<'a>, plot: &PanelPlotSpec, height: f32) -> Cha
         scales,
     };
     let muted = ui.style_color(StyleColor::TextDisabled);
-    crate::widget_abi::literal_text(ui, [left, top], muted, &axis_name(&plot.y_axis));
+    crate::widget_abi::literal_text(ui, [left, top], muted, &y_label);
     draw_frame(&chart, left, muted);
     chart
 }
 
 fn draw_frame(chart: &Chart, left: f32, muted: [f32; 4]) {
     let ui = chart.ui;
-    let background = ui.style_color(StyleColor::FrameBg);
-    chart.rect(chart.low, chart.high, background);
+    chart.rect(chart.low, chart.high, ui.style_color(StyleColor::FrameBg));
     let grid = [muted[0], muted[1], muted[2], 0.25];
     let line = ui.text_line_height();
     for tick in chart.scales[1].ticks(TICKS) {
@@ -159,16 +151,20 @@ fn draw_frame(chart: &Chart, left: f32, muted: [f32; 4]) {
         chart.line(&[[chart.low[0], y], [chart.high[0], y]], grid);
         crate::widget_abi::literal_text(ui, [left, y - line / 2.], muted, &tick_text(tick));
     }
+    draw_x_grid(chart, grid, muted);
+}
+
+fn draw_x_grid(chart: &Chart, grid: [f32; 4], muted: [f32; 4]) {
     for tick in chart.scales[0].ticks(TICKS) {
         let Some(x) = chart.x(tick) else { continue };
         chart.line(&[[x, chart.low[1]], [x, chart.high[1]]], grid);
         let text = tick_text(tick);
-        let half = ui.calc_text_size(&text)[0] / 2.;
+        let half = chart.ui.calc_text_size(&text)[0] / 2.;
         let at = [
             (x - half).min(chart.high[0] - 2. * half),
             chart.high[1] + 2.,
         ];
-        crate::widget_abi::literal_text(ui, at, muted, &text);
+        crate::widget_abi::literal_text(chart.ui, at, muted, &text);
     }
 }
 
@@ -278,27 +274,29 @@ fn draw_axis_name(pen: &PanelPen, axis: &PlotAxisSpec) {
 }
 
 fn draw_legend(pen: &PanelPen, plot: &PanelPlotSpec) {
-    let ui = pen.ui;
     let mut used = 0.;
     for (index, series) in plot.series.iter().flatten().enumerate() {
-        if series.label.is_empty() {
-            continue;
+        if !series.label.is_empty() {
+            used = draw_legend_entry(pen, index, &series.label, used);
         }
-        let width = ui.calc_text_size(&series.label)[0] + 26.;
-        if used > 0. && used + width <= pen.width {
-            ui.same_line_with_spacing(0., 8.);
-        } else {
-            used = 0.;
-        }
-        used += width;
-        let [x, y] = ui.cursor_screen_pos();
-        let edge = ui.text_line_height();
-        let color = ImColor32::from(categorical_color(index));
-        crate::widget_abi::filled_rect(ui, [x, y + 3.], [x + 10., y + edge - 3.], color);
-        crate::widget_abi::dummy(ui, [10., edge]);
-        ui.same_line_with_spacing(0., 6.);
-        ui.plain_text(&series.label);
     }
+}
+
+fn draw_legend_entry(pen: &PanelPen, index: usize, label: &str, mut used: f32) -> f32 {
+    let ui = pen.ui;
+    let width = ui.calc_text_size(label)[0] + 26.;
+    if used > 0. && used + width <= pen.width {
+        ui.same_line_with_spacing(0., 8.);
+    } else {
+        used = 0.;
+    }
+    let ([x, y], edge) = (ui.cursor_screen_pos(), ui.text_line_height());
+    let color = ImColor32::from(categorical_color(index));
+    crate::widget_abi::filled_rect(ui, [x, y + 3.], [x + 10., y + edge - 3.], color);
+    crate::widget_abi::dummy(ui, [10., edge]);
+    ui.same_line_with_spacing(0., 6.);
+    ui.plain_text(label);
+    used + width
 }
 
 fn draw_export(pen: &PanelPen, plot: &PanelPlotSpec) {
