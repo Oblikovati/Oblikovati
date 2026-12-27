@@ -157,6 +157,7 @@ fi
 
 if ! command -v Xvfb >/dev/null 2>&1; then
     if [ "$managed" -eq 0 ] && [ "$slots" -eq 1 ] && command -v xvfb-run >/dev/null 2>&1; then
+        export OBK_XVFB_SLOTS=1
         start_atspi_session
         status=0
         xvfb-run -a -s "-screen 0 1920x1080x24 -r -noreset" "$@" || status=$?
