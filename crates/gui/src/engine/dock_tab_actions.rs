@@ -107,13 +107,8 @@ impl super::GuiFrameEngine {
         cap.text |= self.workspace.search_wants_text();
         self.update_keyboard_capture(&mut cap, req, [popup, activity.pending_navigation]);
         let pop = (popup, self.dock_editor_consumed_escape());
-        super::draw_controls::feature_actions::finish_frame_capture(
-            &mut cap,
-            &self.ribbon,
-            &req.events,
-            pop,
-            over,
-        );
+        use super::draw_controls::feature_actions::finish_frame_capture;
+        finish_frame_capture(&mut cap, &self.ribbon, &req.events, pop, over);
         activity.pending_layout |= dock_changed || extra || self.plane_selection.active;
         Ok((cap, activity))
     }

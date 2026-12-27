@@ -55,10 +55,21 @@ fn draw_visibility_menus(
         .ribbon(ui, icons, (vis, size0), actions);
     owners.workspace.pending_layout |= changed;
     drop(_dis);
-    let (sec_pos, sec_size) = icons.appearance.cell(VISIBILITY_ENTRIES.len() + 1);
-    icons.cursor(ui, origin, sec_pos);
+    draw_section_view_menu(ui, origin, state, owners, actions);
+}
+
+fn draw_section_view_menu(
+    ui: &Ui,
+    origin: [f32; 2],
+    state: &GuiCommandState,
+    owners: &mut crate::ribbon_panels::RibbonPanelOwners<'_>,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let icons = owners.icons;
+    let (pos, size) = icons.appearance.cell(VISIBILITY_ENTRIES.len() + 1);
+    icons.cursor(ui, origin, pos);
     let sec = crate::declarative::operation_dialogs::section_view::SectionViewUi::ribbon_menu(
-        ui, icons, state, sec_size, actions,
+        ui, icons, state, size, actions,
     );
     owners.workspace.pending_layout |= sec;
 }

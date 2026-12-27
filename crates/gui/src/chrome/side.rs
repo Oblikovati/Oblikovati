@@ -27,30 +27,29 @@ fn side_ribbon_geometry(
     placement: RibbonPlacement,
     [w, h, band]: [f32; 3],
 ) -> Option<SideGeometry> {
-    Some(match placement {
-        RibbonPlacement::Top => return None,
-        RibbonPlacement::Left => (
+    let size = [SIDE_RIBBON_WIDTH, h - band];
+    let float_x = FLOATING_RIBBON_POSITION[0] + FLOATING_RIBBON_SIZE[0] + 2.;
+    match placement {
+        RibbonPlacement::Top => None,
+        RibbonPlacement::Left => Some((
             "##ribbon-column",
             [0., band],
-            [SIDE_RIBBON_WIDTH, h - band],
+            size,
             (SIDE_RIBBON_WIDTH + 2., false),
-        ),
-        RibbonPlacement::Right => (
+        )),
+        RibbonPlacement::Right => Some((
             "##ribbon-column",
             [w - SIDE_RIBBON_WIDTH, band],
-            [SIDE_RIBBON_WIDTH, h - band],
+            size,
             (w - SIDE_RIBBON_WIDTH - 2., true),
-        ),
-        RibbonPlacement::Floating => (
+        )),
+        RibbonPlacement::Floating => Some((
             "Ribbon",
             FLOATING_RIBBON_POSITION,
             FLOATING_RIBBON_SIZE,
-            (
-                FLOATING_RIBBON_POSITION[0] + FLOATING_RIBBON_SIZE[0] + 2.,
-                false,
-            ),
-        ),
-    })
+            (float_x, false),
+        )),
+    }
 }
 
 /// The ribbon's tabs and group buttons as a column at a side, or in a floating panel.
@@ -162,10 +161,11 @@ fn draw_side_tab(
     selector_was_open: bool,
     width: f32,
 ) -> bool {
+    let size = [width - SIDE_TABS_PADDING, 0.];
     let chosen = ui
         .choice_row_config(tab.label())
         .selected(ribbon.active == tab)
-        .size([width - SIDE_TABS_PADDING, 0.])
+        .size(size)
         .tab_role()
         .build();
     let clicked = chosen

@@ -353,11 +353,12 @@ fn draw_parameter_value_menu(
         return;
     }
     let has_list = row.detail.expression_list.is_some();
-    if ui.menu_row(if has_list {
+    let label = if has_list {
         "Edit Multi-Value List…"
     } else {
         "Make Multi-Value…"
-    }) {
+    };
+    if ui.menu_row(label) {
         push_row_op(actions, doc, row.parameter, Op::EditValueList);
     }
     if has_list && ui.menu_row("Make Single Value") {

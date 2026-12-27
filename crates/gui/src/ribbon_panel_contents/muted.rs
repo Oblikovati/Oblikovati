@@ -130,18 +130,27 @@ pub(super) fn muted_command(
     hole_tip: bool,
     size: [f32; 2],
 ) {
-    let _disabled = ui.begin_disabled(true);
-    match icon {
-        Some(glyph) => icons.button(ui, label, glyph, size),
-        None => crate::widget_abi::button(ui, label, icons.cell(size)),
-    };
-    drop(_disabled);
+    draw_disabled_button(ui, label, icons, icon, size);
     if hole_tip {
         crate::ribbon_key_tips::badge(ui, "HO");
     }
     if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
         ui.tip_text(reason);
     }
+}
+
+fn draw_disabled_button(
+    ui: &Ui,
+    label: &str,
+    icons: &crate::icons::GuiRibbonIcons,
+    icon: Option<crate::icons::IconGlyph>,
+    size: [f32; 2],
+) {
+    let _disabled = ui.begin_disabled(true);
+    match icon {
+        Some(glyph) => icons.button(ui, label, glyph, size),
+        None => crate::widget_abi::button(ui, label, icons.cell(size)),
+    };
 }
 
 pub(crate) const FLOATING_NOTES_WIDTH: f32 = 156.;
