@@ -196,11 +196,22 @@ fn compute_vertex_point(
         return pos;
     }
     let smooth = smooth_interior_vertex(v, vi, cage, edges, faces, fp);
+    interior_vertex_final(vi, v, smooth, cage, edges)
+}
+
+fn interior_vertex_final(
+    vi: usize,
+    v: [f64; 3],
+    smooth: [f64; 3],
+    cage: &SubdCage,
+    edges: &[(usize, usize)],
+) -> [f64; 3] {
     let vs = cage.vertex_sharpness(vi);
     if vs > 0.0 {
-        return lerp3(smooth, v, vs.clamp(0.0, 1.0));
+        lerp3(smooth, v, vs.clamp(0.0, 1.0))
+    } else {
+        interior_crease_blend(vi, v, smooth, cage, edges)
     }
-    interior_crease_blend(vi, v, smooth, cage, edges)
 }
 
 fn boundary_vertex_point(vi: usize, cage: &SubdCage, adj: &CageAdjacency) -> Option<[f64; 3]> {
