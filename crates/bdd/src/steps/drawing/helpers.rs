@@ -159,7 +159,7 @@ pub(crate) fn ensure_oriented_base_view(
         return existing.clone();
     }
     if world.drawing.model_reference.is_none() {
-        set_model_reference(world, "fixtures/cad/cylinder-boss.opd");
+        set_model_reference(world, "fixtures/cad/docking-visible-solid-current.opd");
     }
     add_base_view_wire(world, name, orientation, scale, x, y)
 }

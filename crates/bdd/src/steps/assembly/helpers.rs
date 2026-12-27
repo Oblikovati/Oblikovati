@@ -237,7 +237,7 @@ pub(crate) fn ensure_assembly_document(world: &mut BddWorld) {
     if world.process.is_some() && world.shell.active_document_id.is_some() {
         return;
     }
-    open_assembly_fixture(world, "fixtures/cad/assembly-one-occurrence.oad");
+    open_assembly_fixture(world, "fixtures/cad/single-occurrence.oad");
 }
 
 pub(crate) fn find_open_doc_id(world: &BddWorld, name: &str) -> u64 {

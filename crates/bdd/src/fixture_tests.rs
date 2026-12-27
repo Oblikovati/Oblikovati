@@ -82,9 +82,35 @@ fn the_made_line_type_files_have_the_recorded_names() {
         (names.len(), names[0], names[37]),
         (38, "BORDER", "ACAD_ISO15W100")
     );
+    let scenario = String::from_utf8(made("fixtures/cad/geometry-format/scenario-lines.lin"))
+        .expect("scenario-lines.lin is UTF-8");
+    assert!(scenario.contains("*BORDER,") && scenario.contains("*CENTER,"));
+    assert_eq!(scenario.matches("\nA,").count(), 2);
     let folder = "fixtures/cad/geometry-format/browser-environment";
     let folder = pinned_fixture_path_with(Path::new("/none"), folder, true).unwrap();
     assert!(folder.join("acadiso.lin").is_file() && folder.join("scenario-lines.lin").is_file());
+}
+
+#[test]
+fn the_made_ribbon_profile_stages_valid_xml_in_writable_dir() {
+    let root = tempfile::tempdir().expect("temp snapshot root");
+    const PROFILE: &str = "fixtures/preferences/ribbon-normal";
+    let seed = root.path().join(PROFILE);
+    std::fs::create_dir_all(&seed).expect("create snapshot profile dir");
+    std::fs::write(seed.join("README.md"), "seed").expect("write snapshot README");
+
+    let mut world = crate::BddWorld::new();
+    world.checkout_root = root.path().to_path_buf();
+    let staged = world
+        .copy_pinned_fixture(PROFILE)
+        .expect("copy snapshot profile dir");
+    let xml_path = world
+        .copy_pinned_fixture(&format!("{PROFILE}/ribbon-customization.xml"))
+        .expect("stage generated ribbon-customization.xml");
+    assert_eq!(xml_path, staged.join("ribbon-customization.xml"));
+    let xml = std::fs::read_to_string(&xml_path).expect("read staged XML");
+    assert!(xml.contains("version=\"5\"") && xml.contains("appearance=\"normal\""));
+    assert!(staged.join("README.md").is_file());
 }
 
 #[test]
