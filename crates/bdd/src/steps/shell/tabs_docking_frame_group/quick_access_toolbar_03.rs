@@ -185,5 +185,7 @@ fn then_steps_add_disabled(world: &mut BddWorld) {
 
 #[when("I dismiss the menu and remove the Extrude quick access icon")]
 fn when_steps_dismiss_and_remove(world: &mut BddWorld) {
-    ops::click_control(world, "Menu");
+    ops::tap_key(world, "Escape");
+    crate::steps::shell::gestures::open_quick_access_menu(world, "Extrude");
+    ops::click_control(world, "Remove from Quick Access Toolbar");
 }

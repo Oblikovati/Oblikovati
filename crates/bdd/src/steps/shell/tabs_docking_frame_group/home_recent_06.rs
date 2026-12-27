@@ -120,14 +120,18 @@ fn given_sort_and_rows_names_in_grid(world: &mut BddWorld) {
     ops::ensure_open_document(world, "part", "Part1");
 }
 
+fn open_sort_by_menu(world: &mut BddWorld) {
+    ops::click_control(world, "Sort by ");
+}
+
 #[when("the user opens the Sort by menu")]
 fn when_sort_and_rows_open_sort(world: &mut BddWorld) {
-    ops::click_control(world, "Menu");
+    open_sort_by_menu(world);
 }
 
 #[when("I open the Sort by menu")]
 fn when_sort_and_rows_open_sort_2(world: &mut BddWorld) {
-    ops::click_control(world, "Open");
+    open_sort_by_menu(world);
 }
 
 #[then("it offers Name, Location, Date Modified, Last Opened, Size and Area")]

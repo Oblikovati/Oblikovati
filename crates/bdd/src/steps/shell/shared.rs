@@ -187,14 +187,20 @@ pub(crate) fn tap_key(world: &mut BddWorld, key: &str) {
 
 /// Press `key` while `modifier` is held, both given by name (`"Alt"`, `"F4"`).
 pub(crate) fn press_live_combo(world: &mut BddWorld, modifier: &str, key: &str) {
+    press_live_chord(world, &[modifier], key);
+}
+
+/// Press `key` while all named `modifiers` are held (e.g. `&["Control", "Shift"], "Tab"`).
+pub(crate) fn press_live_chord(world: &mut BddWorld, modifiers: &[&str], key: &str) {
     let resolve = |name: &str| {
         crate::input_actions::named_key_keysym(name)
-            .unwrap_or_else(|e| panic!("key name {name:?} in {modifier}+{key}: {e}"))
+            .unwrap_or_else(|e| panic!("key name {name:?} in chord+{key}: {e}"))
     };
-    let (held, pressed) = (resolve(modifier), resolve(key));
+    let held: Vec<u32> = modifiers.iter().map(|m| resolve(m)).collect();
+    let pressed = resolve(key);
     world
-        .key_combo(&[held], pressed)
-        .unwrap_or_else(|e| panic!("press {modifier}+{key}: {e}"));
+        .key_combo(&held, pressed)
+        .unwrap_or_else(|e| panic!("press {:?}+{key}: {e}", modifiers));
 }
 
 pub(crate) fn tap_live_key(world: &mut BddWorld, key: &str) {

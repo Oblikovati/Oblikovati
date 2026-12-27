@@ -188,7 +188,7 @@ fn given_dock_menu_steps_model_docked_log_closed(world: &mut BddWorld) {
 
 #[when("the user clicks the plus button in the Model dock tab bar")]
 fn when_dock_menu_steps_open_model_menu(world: &mut BddWorld) {
-    ops::click_control(world, "Tab");
+    ops::click_control(world, "Open dockable windows");
 }
 
 #[then("the panel menu offers Log Panel, Favorites, Material Browser and Appearance Browser")]
@@ -206,7 +206,7 @@ fn then_dock_menu_steps_panel_menu_offers_windows(world: &mut BddWorld) {
 
 #[when("the user chooses Log Panel from that menu")]
 fn when_dock_menu_steps_choose_log(world: &mut BddWorld) {
-    ops::click_control(world, "Menu");
+    ops::click_control(world, "Log Panel");
 }
 
 #[then("Log is available beside Model in the same dock tab bar")]

@@ -148,7 +148,7 @@ fn given_redo_no_redo_available(world: &mut BddWorld) {
 
 #[when("the user inspects the quick access toolbar")]
 fn when_redo_inspect_toolbar(world: &mut BddWorld) {
-    ops::click_control(world, "Quick Access Toolbar");
+    ops::assert_ui_contains_any(world, &["Undo", "Redo"], "when_redo_inspect_toolbar");
 }
 
 #[then("Redo remains visible but disabled")]
@@ -173,32 +173,32 @@ fn given_steps_print_absent(world: &mut BddWorld) {
 
 #[when("I open the quick access customization menu")]
 fn when_steps_open_menu(world: &mut BddWorld) {
-    ops::click_control(world, "Open");
+    ops::click_control(world, "Quick Access options");
 }
 
 #[when("the user opens the quick access customization menu")]
 fn when_steps_open_menu_2(world: &mut BddWorld) {
-    ops::click_control(world, "Menu");
+    ops::click_control(world, "Quick Access options");
 }
 
 #[when("the user opens the quick access toolbar customization menu")]
 fn when_steps_open_menu_3(world: &mut BddWorld) {
-    ops::click_control(world, "Quick Access Toolbar");
+    ops::click_control(world, "Quick Access options");
 }
 
 #[when("the user opens its quick access customization menu")]
 fn when_steps_open_menu_4(world: &mut BddWorld) {
-    ops::click_control(world, "Menu");
+    ops::click_control(world, "Quick Access options");
 }
 
 #[when("I reopen the customization menu")]
 fn when_steps_open_menu_5(world: &mut BddWorld) {
-    ops::click_control(world, "Menu");
+    ops::click_control(world, "Quick Access options");
 }
 
 #[when("the user reopens the customization menu")]
 fn when_steps_open_menu_6(world: &mut BddWorld) {
-    ops::click_control(world, "Menu");
+    ops::click_control(world, "Quick Access options");
 }
 
 #[then("Print is unchecked")]

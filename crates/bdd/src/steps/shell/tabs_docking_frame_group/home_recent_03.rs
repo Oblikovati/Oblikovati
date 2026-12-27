@@ -98,22 +98,22 @@ fn when_names_and_cards_hover_recent_card_2(world: &mut BddWorld) {
 
 #[when("the user opens its actions menu")]
 fn when_names_and_cards_open_card_menu(world: &mut BddWorld) {
-    ops::click_control(world, "Menu");
+    ops::click_control(world, "...");
 }
 
 #[when("I open its actions menu")]
 fn when_names_and_cards_open_card_menu_2(world: &mut BddWorld) {
-    ops::click_control(world, "Open");
+    ops::click_control(world, "...");
 }
 
 #[when("the user clicks outside the menu")]
 fn when_names_and_cards_click_outside(world: &mut BddWorld) {
-    ops::click_control(world, "Menu");
+    ops::tap_key(world, "Escape");
 }
 
 #[when("I click outside the menu")]
 fn when_names_and_cards_click_outside_2(world: &mut BddWorld) {
-    ops::click_control(world, "Menu");
+    ops::tap_key(world, "Escape");
 }
 
 #[then("the actions menu closes")]

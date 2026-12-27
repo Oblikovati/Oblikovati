@@ -52,7 +52,7 @@ impl ParameterGroupManager {
         snapshot: &GuiParameterSnapshot,
         actions: &mut Vec<GuiParameterAction>,
     ) {
-        if ui.collapsing_header("Parameter Groups", TreeNodeFlags::empty()) {
+        if ui.section_header("Parameter Groups", TreeNodeFlags::empty()) {
             self.draw_groups(ui, snapshot, actions);
             self.draw_create(ui, snapshot.document, actions);
             self.draw_selected(ui, snapshot.document, actions);

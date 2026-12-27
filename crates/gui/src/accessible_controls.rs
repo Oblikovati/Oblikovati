@@ -49,6 +49,10 @@ pub(crate) trait AccessibleControls {
     fn sub_menu_enabled(&self, label: impl AsRef<str>, enabled: bool) -> Option<MenuToken<'_>>;
     /// Example: `ui.plain_text_wrapped("Save changes to Part1?")`.
     fn plain_text_wrapped(&self, text: impl AsRef<str>);
+    /// A bulleted line of text; example: `ui.bullet_line("d0 = 10 mm")`.
+    fn bullet_line(&self, text: impl AsRef<str>);
+    /// A collapsible section header; example: `ui.section_header("Parameter Groups", flags)`.
+    fn section_header(&self, label: impl AsRef<str>, flags: imgui::TreeNodeFlags) -> bool;
     /// Example: `if ui.push_button("OK") { … }`.
     fn push_button(&self, label: impl AsRef<str>) -> bool;
     /// A button without frame padding; example: `ui.small_push_button("Clear")`.
@@ -185,6 +189,17 @@ impl AccessibleControls for Ui {
     fn plain_text_wrapped(&self, text: impl AsRef<str>) {
         self.text_wrapped(text.as_ref());
         record_last_item(self, Role::StaticText, text.as_ref(), true);
+    }
+
+    fn bullet_line(&self, text: impl AsRef<str>) {
+        self.bullet_text(text.as_ref());
+        record_last_item(self, Role::StaticText, text.as_ref(), true);
+    }
+
+    fn section_header(&self, label: impl AsRef<str>, flags: imgui::TreeNodeFlags) -> bool {
+        let open = self.collapsing_header(label.as_ref(), flags);
+        record_last_item_checked(self, Role::TreeItem, label.as_ref(), true, Some(open));
+        open
     }
 
     fn push_button(&self, label: impl AsRef<str>) -> bool {

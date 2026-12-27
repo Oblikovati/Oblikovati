@@ -317,7 +317,7 @@ impl BrowserTree<'_> {
     fn parameters(&self) {
         if let Some(_parameters) = self.branch("Parameters", false) {
             for row in &self.state.parameters {
-                self.ui.bullet_text(format!("{} = {}", row.name, row.value));
+                self.ui.bullet_line(format!("{} = {}", row.name, row.value));
             }
         }
     }

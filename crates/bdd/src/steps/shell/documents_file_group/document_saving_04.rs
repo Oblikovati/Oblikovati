@@ -57,7 +57,7 @@ fn steps_choose_iso(world: &mut BddWorld) {
 #[when("I choose Import From File as the preview source")]
 #[when("the user chooses Import From File as the preview source")]
 fn steps_choose_import(world: &mut BddWorld) {
-    ops::click_control(world, "File");
+    ops::click_control(world, "Import From File");
 }
 
 #[then("a browse control appears beside that option")]
@@ -68,7 +68,7 @@ fn steps_browse_beside(_world: &mut BddWorld) {
 #[when("I choose the browse control")]
 #[when("the user chooses the browse control")]
 fn steps_choose_browse(world: &mut BddWorld) {
-    ops::click_control(world, "Browse");
+    ops::click_control(world, "Browse...");
 }
 
 #[then("an image file chooser opens above the Save As dialog")]

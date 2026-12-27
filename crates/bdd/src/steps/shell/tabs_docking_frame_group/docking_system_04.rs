@@ -103,7 +103,7 @@ fn then_tabs_scenario_one_tab_active(_world: &mut BddWorld) {
 
 #[when("the user selects the other panel tab")]
 fn when_tabs_scenario_select_other_tab(world: &mut BddWorld) {
-    ops::click_control(world, "Tab");
+    ops::click_control(world, "Log");
 }
 
 #[then("its contents replace the active panel contents in that region")]
