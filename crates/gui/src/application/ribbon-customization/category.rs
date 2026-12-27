@@ -14,6 +14,7 @@ pub(super) enum Category {
     ExitSketch,
 }
 impl Category {
+    /// Returns the display label for this command category in the customization filter list.
     pub fn label(self) -> &'static str {
         match self {
             Self::All => "All Commands",

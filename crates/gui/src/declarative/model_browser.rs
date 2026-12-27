@@ -50,14 +50,17 @@ impl DeclarativeModelBrowser {
         registry.register::<Self>(DECLARATIVE_MODEL_BROWSER_TITLE, &self.open)
     }
 
+    /// Returns whether the declarative model browser window is currently open.
     pub fn is_open(&self) -> bool {
         self.open.is_open()
     }
 
+    /// Opens or closes the declarative model browser window.
     pub fn set_open(&mut self, open: bool) {
         self.open.set_open(open);
     }
 
+    /// Returns the currently selected feature identifier in the model browser, if any.
     pub fn selected(&self) -> Option<FeatureId> {
         self.selected
     }

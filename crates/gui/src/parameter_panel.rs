@@ -186,6 +186,7 @@ impl GuiParameterGroupAction {
         }
         Ok(())
     }
+    /// Returns the target document identifier for this parameter group action.
     pub fn document(&self) -> u64 {
         match self {
             Self::Create { document, .. }

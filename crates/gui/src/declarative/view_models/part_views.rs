@@ -102,14 +102,17 @@ impl Default for GuiPartDesignViews {
 }
 
 impl GuiPartDesignViews {
+    /// Returns all part design views in browser order.
     pub fn list(&self) -> &[GuiPartDesignView] {
         &self.views
     }
 
+    /// Returns the currently active part design view, if any.
     pub fn active(&self) -> Option<&GuiPartDesignView> {
         self.views.iter().find(|view| view.active)
     }
 
+    /// Looks up a part design view by its identifier.
     pub fn get(&self, id: u64) -> Result<&GuiPartDesignView, String> {
         self.views
             .iter()
@@ -117,6 +120,7 @@ impl GuiPartDesignViews {
             .ok_or_else(|| format!("part view ID {id}: expected an existing view"))
     }
 
+    /// Validates that at least one design view exists, one is active, and all names are valid.
     pub fn validate(&self) -> Result<(), String> {
         if self.views.is_empty() {
             return Err("part views: expected at least one design view".into());
@@ -177,18 +181,22 @@ impl Default for GuiModelStateMembers {
 }
 
 impl GuiModelStateMembers {
+    /// Returns all model state members in browser order.
     pub fn list(&self) -> &[GuiModelStateMember] {
         &self.members
     }
 
+    /// Returns the currently active model state member, if any.
     pub fn active(&self) -> Option<&GuiModelStateMember> {
         self.members.iter().find(|m| m.id == self.active_id)
     }
 
+    /// Returns the current model state edit scope.
     pub fn edit_scope(&self) -> GuiModelStateEditScope {
         self.edit_scope
     }
 
+    /// Validates that at least one model state exists, the active ID is valid, and all names are valid.
     pub fn validate(&self) -> Result<(), String> {
         if self.members.is_empty() {
             return Err("model states: expected at least one member".into());
@@ -210,6 +218,7 @@ impl GuiModelStateMembers {
         Ok(())
     }
 
+    /// Inserts a new non-primary model state member with a unique non-zero ID and valid name.
     pub fn insert(&mut self, id: u64, name: &str) -> Result<(), String> {
         if id == 0 || name.trim().is_empty() || name.contains('\0') {
             return Err(format!(
@@ -227,6 +236,7 @@ impl GuiModelStateMembers {
         Ok(())
     }
 
+    /// Returns any explicit suppression override for `feature_id` under `member_id`.
     pub fn suppression_override(
         &self,
         member_id: u64,
@@ -241,6 +251,7 @@ impl GuiModelStateMembers {
             .copied())
     }
 
+    /// Returns the effective suppression state for `feature_id` under `member_id`.
     pub fn suppressed_for(
         &self,
         member_id: u64,
@@ -252,6 +263,7 @@ impl GuiModelStateMembers {
             .unwrap_or(authored))
     }
 
+    /// Records or clears a suppression override for `feature_id` under `member_id`.
     pub fn set_suppressed_for(
         &mut self,
         member_id: u64,

@@ -41,10 +41,12 @@ impl CatalogCommandSearch {
         self.query.clear();
     }
 
+    /// Returns the current live command search query text.
     pub fn query(&self) -> &str {
         &self.query
     }
 
+    /// Updates the live command search query text.
     pub fn set_query(&mut self, query: impl Into<String>) {
         self.query = query.into();
     }

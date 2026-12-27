@@ -67,6 +67,7 @@ impl DeclarativeQuickAccess {
         self.pinned_commands.len() != before
     }
 
+    /// Returns the ordered list of command IDs currently pinned to the Quick Access Toolbar.
     pub fn pinned_commands(&self) -> &[String] {
         &self.pinned_commands
     }
@@ -167,6 +168,7 @@ impl DeclarativeRibbon {
         collect_tab_groups(by_tab)
     }
 
+    /// Returns the name of the currently active ribbon tab, if one has been selected.
     pub fn active_tab(&self) -> Option<&str> {
         self.active_tab.as_deref()
     }

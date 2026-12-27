@@ -26,14 +26,17 @@ pub struct DeclarativeCustomize {
 }
 
 impl DeclarativeCustomize {
+    /// Returns the current filter query used to narrow customizable commands.
     pub fn filter(&self) -> &str {
         &self.filter
     }
 
+    /// Updates the filter query used to narrow customizable commands.
     pub fn set_filter(&mut self, query: impl Into<String>) {
         self.filter = query.into();
     }
 
+    /// Returns the most recent shortcut-chord validation error, if any.
     pub fn rebind_error(&self) -> Option<&str> {
         self.rebind_error.as_deref()
     }

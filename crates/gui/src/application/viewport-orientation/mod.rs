@@ -195,6 +195,7 @@ pub struct GuiOrientationLayout {
     pub roll_lower: [f32; 2],
 }
 impl GuiOrientationLayout {
+    /// Computes the ViewCube and navigation button positions for a square widget of length `side`.
     pub fn for_side(side: f32) -> Self {
         let middle = side / 2.;
         let half = side * CUBE_SHARE;

@@ -45,6 +45,7 @@ pub struct GuiDrawingSheetRecipe {
 }
 
 impl GuiDrawingSheetRecipe {
+    /// Creates a default A3 landscape drawing sheet recipe with the given sheet name.
     pub fn a3_landscape(name: &str) -> Self {
         Self {
             name: name.into(),
@@ -68,6 +69,7 @@ impl GuiDrawingSheetRecipe {
         }
     }
 
+    /// Computes the sheet width and height in millimeters, validating custom dimensions.
     pub fn dimensions_mm(&self) -> Result<[f64; 2], String> {
         if self.size == SHEET_SIZE_CUSTOM {
             if self.width_mm > 0.0 && self.height_mm > 0.0 {
@@ -104,6 +106,7 @@ impl Default for GuiDrawingDocument {
 }
 
 impl GuiDrawingDocument {
+    /// Creates a new drawing document initialized with a single A3 landscape sheet.
     pub fn new() -> Self {
         Self {
             sheets: vec![GuiDrawingSheetRecipe::a3_landscape("Sheet:1")],
@@ -113,28 +116,34 @@ impl GuiDrawingDocument {
         }
     }
 
+    /// Returns all sheet recipes in this drawing document.
     pub fn sheets(&self) -> &[GuiDrawingSheetRecipe] {
         &self.sheets
     }
 
+    /// Returns the zero-based index of the active sheet.
     pub fn active_sheet(&self) -> usize {
         self.active_sheet
     }
 
+    /// Returns the model reference path or identifier associated with this drawing.
     pub fn model_reference(&self) -> &str {
         &self.model_reference
     }
 
+    /// Sets the model reference path or identifier for this drawing document.
     pub fn set_model_reference(&mut self, reference: &str) -> Result<(), String> {
         self.model_reference = reference.into();
         Ok(())
     }
 
+    /// Appends a new sheet recipe to the drawing document.
     pub fn add_sheet(&mut self, sheet: GuiDrawingSheetRecipe) -> Result<(), String> {
         self.sheets.push(sheet);
         Ok(())
     }
 
+    /// Appends a base view definition to the sheet at `sheet_index` if it exists.
     pub fn add_base_view_definition(
         &mut self,
         sheet_index: usize,
@@ -146,6 +155,7 @@ impl GuiDrawingDocument {
         Ok(())
     }
 
+    /// Formats the browser display label for the sheet at `index`.
     pub fn sheet_browser_label(&self, index: usize) -> String {
         let Some(sheet) = self.sheets.get(index) else {
             return String::new();

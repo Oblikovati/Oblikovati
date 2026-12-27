@@ -12,6 +12,7 @@ pub enum GuiSketchCurveFormat {
 }
 
 impl GuiSketchCurveFormat {
+    /// Returns the display label for this sketch curve format.
     pub fn label(self) -> &'static str {
         match self {
             Self::Construction => "Construction",

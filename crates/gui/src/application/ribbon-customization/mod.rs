@@ -3,6 +3,7 @@
 mod builtin;
 mod catalog_bridge;
 mod category;
+mod command;
 pub(crate) mod interface_export;
 mod keyboard;
 mod keyboard_catalog;
