@@ -88,34 +88,30 @@ fn analytic_edge_axis(shape: &Shape) -> Result<Option<AnalyticEdgeAxis>, String>
 type CurveAxisSample = (AnalyticEdgeAxisKind, [f64; 3], [f64; 3]);
 
 fn extract_curve_axis(curve: &BRepAdaptorCurve) -> Result<Option<CurveAxisSample>, String> {
-    use AnalyticEdgeAxisKind::{CircularOrElliptical, Straight};
+    use AnalyticEdgeAxisKind::{CircularOrElliptical as Circ, Straight};
     Ok(match curve.get_type().map_err(|c| c.to_string())? {
         CurveType::Line => {
             let l = curve.line().map_err(|c| c.to_string())?;
-            Some((
-                Straight,
-                point_coords(l.location()),
-                *l.direction().coordinates(),
-            ))
+            Some(axis_sample(Straight, l.location(), l.direction()))
         }
         CurveType::Circle => {
             let c = curve.circle().map_err(|e| e.to_string())?;
-            Some((
-                CircularOrElliptical,
-                point_coords(c.location()),
-                *c.axis().direction().coordinates(),
-            ))
+            Some(axis_sample(Circ, c.location(), c.axis().direction()))
         }
         CurveType::Ellipse => {
             let e = curve.ellipse().map_err(|err| err.to_string())?;
-            Some((
-                CircularOrElliptical,
-                point_coords(e.location()),
-                *e.axis().direction().coordinates(),
-            ))
+            Some(axis_sample(Circ, e.location(), e.axis().direction()))
         }
         _ => None,
     })
+}
+
+fn axis_sample(
+    kind: AnalyticEdgeAxisKind,
+    loc: martensite_tkmath::gp::Point3,
+    dir: martensite_tkmath::gp::Direction3,
+) -> CurveAxisSample {
+    (kind, point_coords(loc), *dir.coordinates())
 }
 
 fn analytic_revolved_face_axis(shape: &Shape) -> Result<Option<WorkAxisLine>, String> {

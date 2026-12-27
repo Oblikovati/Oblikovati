@@ -32,48 +32,34 @@ impl NamedSolid {
         [origin, direction]: [[f64; 3]; 2],
         tolerance: f64,
     ) -> Result<Vec<NamedKeyedVertexHit>, String> {
-        if !tolerance.is_finite() || tolerance <= 0.0 {
-            return Err(format!(
-                "vertex pick tolerance {tolerance}: expected a finite positive length"
-            ));
-        }
-        let dir = normalize3(direction).ok_or_else(|| {
-            format!("vertex ray direction {direction:?}: expected nonzero vector")
-        })?;
+        let dir = validate_vertex_ray(direction, tolerance)?;
         let mut hits = Vec::new();
         for key in self.subentity_reference_keys(history, document)? {
-            let envelope = ReferenceEnvelope::decode(&key).map_err(|cause| cause.to_string())?;
-            if envelope.kind != 3 {
-                continue;
-            }
-            let point = self.subentity_point(history, document, &key)?;
-            let rel = sub3(point, origin);
-            let reach = dot3(rel, dir);
-            if !reach.is_finite() || reach < 0.0 {
-                continue;
-            }
-            let closest = [
-                origin[0] + dir[0] * reach,
-                origin[1] + dir[1] * reach,
-                origin[2] + dir[2] * reach,
-            ];
-            let distance = len3(sub3(point, closest));
-            if distance.is_finite() && distance <= tolerance {
-                hits.push(NamedKeyedVertexHit {
-                    key,
-                    point,
-                    distance,
-                    reach,
-                });
+            if let Some(hit) =
+                self.vertex_hit_on_ray(history, document, key, (origin, dir, tolerance))?
+            {
+                hits.push(hit);
             }
         }
-        hits.sort_by(|a, b| {
-            a.distance
-                .total_cmp(&b.distance)
-                .then(a.reach.total_cmp(&b.reach))
-                .then(a.key.cmp(&b.key))
-        });
+        hits.sort_by(compare_vertex_hits);
         Ok(hits)
+    }
+
+    fn vertex_hit_on_ray(
+        &self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        key: Vec<u8>,
+        ray: ([f64; 3], [f64; 3], f64),
+    ) -> Result<Option<NamedKeyedVertexHit>, String> {
+        let kind = ReferenceEnvelope::decode(&key)
+            .map_err(|c| c.to_string())?
+            .kind;
+        if kind != 3 {
+            return Ok(None);
+        }
+        let point = self.subentity_point(history, document, &key)?;
+        Ok(score_vertex_hit(key, point, ray))
     }
 
     /// Resolve a named B-rep vertex (kind 3) to its exact 3D model coordinates.
@@ -109,12 +95,7 @@ impl NamedSolid {
                 "edge curve {kind:?}: expected a straight line edge"
             ));
         }
-        let first = curve.first_parameter().map_err(|cause| cause.to_string())?;
-        let last = curve.last_parameter().map_err(|cause| cause.to_string())?;
-        let p0 = curve.value(first).map_err(|cause| cause.to_string())?;
-        let p1 = curve.value(last).map_err(|cause| cause.to_string())?;
-        WorkAxisLine::through_points([p0.x(), p0.y(), p0.z()], [p1.x(), p1.y(), p1.z()])
-            .map_err(|cause| cause.to_string())
+        straight_edge_line(&curve)
     }
 
     /// Resolve a toroidal face to its analytic midplane.
@@ -147,38 +128,8 @@ impl NamedSolid {
         face_key: &[u8],
         point: [f64; 3],
     ) -> Result<SketchPlane, String> {
-        let face_shape = self.native_face(history, document, face_key)?;
-        let native = topods::face(face_shape).map_err(|cause| cause.to_string())?;
-        let adaptor =
-            BRepAdaptorSurface::with_face(&native, false).map_err(|cause| cause.to_string())?;
-        match adaptor.get_type().map_err(|cause| cause.to_string())? {
-            SurfaceType::Cylinder => {
-                let cyl = adaptor.cylinder().map_err(|cause| cause.to_string())?;
-                tangent_cylinder_point(
-                    *cyl.position().location().coordinates(),
-                    *cyl.position().direction().coordinates(),
-                    cyl.radius(),
-                    point,
-                )
-            }
-            SurfaceType::Sphere => {
-                let sphere = adaptor.sphere().map_err(|cause| cause.to_string())?;
-                tangent_sphere_point(*sphere.location().coordinates(), sphere.radius(), point)
-            }
-            SurfaceType::Torus => {
-                let torus = adaptor.torus().map_err(|cause| cause.to_string())?;
-                tangent_torus_point(
-                    *torus.position().location().coordinates(),
-                    *torus.position().direction().coordinates(),
-                    torus.major_radius(),
-                    torus.minor_radius(),
-                    point,
-                )
-            }
-            other => Err(format!(
-                "tangent surface {other:?}: expected a cylindrical, spherical, or toroidal face"
-            )),
-        }
+        let adaptor = self.face_surface_adaptor(history, document, face_key)?;
+        tangent_surface_through_point(&adaptor, point)
     }
 
     /// Resolve an analytic plane tangent to a curved face and containing `line`.
@@ -189,40 +140,8 @@ impl NamedSolid {
         face_key: &[u8],
         line: WorkAxisLine,
     ) -> Result<SketchPlane, String> {
-        let face_shape = self.native_face(history, document, face_key)?;
-        let native = topods::face(face_shape).map_err(|cause| cause.to_string())?;
-        let adaptor =
-            BRepAdaptorSurface::with_face(&native, false).map_err(|cause| cause.to_string())?;
-        match adaptor.get_type().map_err(|cause| cause.to_string())? {
-            SurfaceType::Cylinder => {
-                let cyl = adaptor.cylinder().map_err(|cause| cause.to_string())?;
-                let axis_dir = *cyl.position().direction().coordinates();
-                if dot3(axis_dir, line.direction()).abs()
-                    < 1.0 - crate::tolerances::GEOMETRIC_COINCIDENCE_TOL
-                {
-                    return Err(
-                        "tangent through edge: expected edge parallel to cylinder axis".into(),
-                    );
-                }
-                tangent_cylinder_point(
-                    *cyl.position().location().coordinates(),
-                    axis_dir,
-                    cyl.radius(),
-                    line.origin(),
-                )
-            }
-            SurfaceType::Sphere => {
-                let sphere = adaptor.sphere().map_err(|cause| cause.to_string())?;
-                let center = *sphere.location().coordinates();
-                let rel = sub3(center, line.origin());
-                let along = dot3(rel, line.direction());
-                let closest = add3(line.origin(), scale3(line.direction(), along));
-                tangent_sphere_point(center, sphere.radius(), closest)
-            }
-            other => Err(format!(
-                "tangent surface {other:?}: expected a cylindrical or spherical face"
-            )),
-        }
+        let adaptor = self.face_surface_adaptor(history, document, face_key)?;
+        tangent_surface_through_line(&adaptor, line)
     }
 
     /// Resolve an analytic plane tangent to a curved face and parallel to `plane`.
@@ -233,59 +152,205 @@ impl NamedSolid {
         face_key: &[u8],
         plane: SketchPlane,
     ) -> Result<SketchPlane, String> {
-        let face_shape = self.native_face(history, document, face_key)?;
-        let native = topods::face(face_shape).map_err(|cause| cause.to_string())?;
-        let adaptor =
-            BRepAdaptorSurface::with_face(&native, false).map_err(|cause| cause.to_string())?;
-        let normal = plane.normal();
-        let origin = match adaptor.get_type().map_err(|cause| cause.to_string())? {
-            SurfaceType::Cylinder => {
-                let cyl = adaptor.cylinder().map_err(|cause| cause.to_string())?;
-                let axis = *cyl.position().direction().coordinates();
-                if dot3(normal, axis).abs() > crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
-                    return Err(
-                        "tangent parallel plane: expected reference plane parallel to cylinder axis"
-                            .into(),
-                    );
-                }
-                add3(
-                    *cyl.position().location().coordinates(),
-                    scale3(normal, cyl.radius()),
-                )
-            }
-            SurfaceType::Sphere => {
-                let sphere = adaptor.sphere().map_err(|cause| cause.to_string())?;
-                add3(
-                    *sphere.location().coordinates(),
-                    scale3(normal, sphere.radius()),
-                )
-            }
-            SurfaceType::Torus => {
-                let torus = adaptor.torus().map_err(|cause| cause.to_string())?;
-                let center = *torus.position().location().coordinates();
-                let axis = *torus.position().direction().coordinates();
-                let axial = dot3(normal, axis).abs();
-                if axial >= 1.0 - crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
-                    add3(center, scale3(normal, torus.minor_radius()))
-                } else {
-                    let radial = normalize3(sub3(normal, scale3(axis, dot3(normal, axis))))
-                        .ok_or("torus tangent parallel: degenerate normal")?;
-                    add3(
-                        add3(center, scale3(radial, torus.major_radius())),
-                        scale3(normal, torus.minor_radius()),
-                    )
-                }
-            }
-            other => {
-                return Err(format!(
-                    "tangent surface {other:?}: expected a cylindrical, spherical, or toroidal face"
-                ));
-            }
-        };
+        let adaptor = self.face_surface_adaptor(history, document, face_key)?;
+        let origin = tangent_parallel_origin(&adaptor, plane.normal())?;
         let mut recipe = plane.recipe();
         recipe.origin = origin;
         SketchPlane::from_recipe(recipe, plane.options()).map_err(|cause| cause.to_string())
     }
+
+    fn face_surface_adaptor(
+        &self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        face_key: &[u8],
+    ) -> Result<BRepAdaptorSurface, String> {
+        let face_shape = self.native_face(history, document, face_key)?;
+        let native = topods::face(face_shape).map_err(|cause| cause.to_string())?;
+        BRepAdaptorSurface::with_face(&native, false).map_err(|cause| cause.to_string())
+    }
+}
+
+fn validate_vertex_ray(direction: [f64; 3], tolerance: f64) -> Result<[f64; 3], String> {
+    if !tolerance.is_finite() || tolerance <= 0.0 {
+        return Err(format!(
+            "vertex pick tolerance {tolerance}: expected a finite positive length"
+        ));
+    }
+    normalize3(direction)
+        .ok_or_else(|| format!("vertex ray direction {direction:?}: expected nonzero vector"))
+}
+
+fn compare_vertex_hits(a: &NamedKeyedVertexHit, b: &NamedKeyedVertexHit) -> std::cmp::Ordering {
+    a.distance
+        .total_cmp(&b.distance)
+        .then(a.reach.total_cmp(&b.reach))
+        .then(a.key.cmp(&b.key))
+}
+
+fn straight_edge_line(curve: &BRepAdaptorCurve) -> Result<WorkAxisLine, String> {
+    let first = curve.first_parameter().map_err(|c| c.to_string())?;
+    let last = curve.last_parameter().map_err(|c| c.to_string())?;
+    let p0 = curve.value(first).map_err(|c| c.to_string())?;
+    let p1 = curve.value(last).map_err(|c| c.to_string())?;
+    WorkAxisLine::through_points([p0.x(), p0.y(), p0.z()], [p1.x(), p1.y(), p1.z()])
+        .map_err(|c| c.to_string())
+}
+
+fn score_vertex_hit(
+    key: Vec<u8>,
+    point: [f64; 3],
+    (origin, dir, tolerance): ([f64; 3], [f64; 3], f64),
+) -> Option<NamedKeyedVertexHit> {
+    let reach = dot3(sub3(point, origin), dir);
+    if !reach.is_finite() || reach < 0.0 {
+        return None;
+    }
+    let distance = len3(sub3(point, add3(origin, scale3(dir, reach))));
+    (distance.is_finite() && distance <= tolerance).then_some(NamedKeyedVertexHit {
+        key,
+        point,
+        distance,
+        reach,
+    })
+}
+
+fn tangent_surface_through_point(
+    adaptor: &BRepAdaptorSurface,
+    point: [f64; 3],
+) -> Result<SketchPlane, String> {
+    match adaptor.get_type().map_err(|c| c.to_string())? {
+        SurfaceType::Cylinder => tangent_cylinder_adaptor_point(adaptor, point),
+        SurfaceType::Sphere => {
+            let s = adaptor.sphere().map_err(|e| e.to_string())?;
+            tangent_sphere_point(*s.location().coordinates(), s.radius(), point)
+        }
+        SurfaceType::Torus => tangent_torus_adaptor_point(adaptor, point),
+        other => Err(format!(
+            "tangent surface {other:?}: expected a cylindrical, spherical, or toroidal face"
+        )),
+    }
+}
+
+fn tangent_cylinder_adaptor_point(
+    adaptor: &BRepAdaptorSurface,
+    point: [f64; 3],
+) -> Result<SketchPlane, String> {
+    let c = adaptor.cylinder().map_err(|e| e.to_string())?;
+    tangent_cylinder_point(
+        *c.position().location().coordinates(),
+        *c.position().direction().coordinates(),
+        c.radius(),
+        point,
+    )
+}
+
+fn tangent_torus_adaptor_point(
+    adaptor: &BRepAdaptorSurface,
+    point: [f64; 3],
+) -> Result<SketchPlane, String> {
+    let t = adaptor.torus().map_err(|e| e.to_string())?;
+    tangent_torus_point(
+        *t.position().location().coordinates(),
+        *t.position().direction().coordinates(),
+        t.major_radius(),
+        t.minor_radius(),
+        point,
+    )
+}
+
+fn tangent_surface_through_line(
+    adaptor: &BRepAdaptorSurface,
+    line: WorkAxisLine,
+) -> Result<SketchPlane, String> {
+    match adaptor.get_type().map_err(|c| c.to_string())? {
+        SurfaceType::Cylinder => tangent_cylinder_line(adaptor, line),
+        SurfaceType::Sphere => tangent_sphere_line(adaptor, line),
+        other => Err(format!(
+            "tangent surface {other:?}: expected a cylindrical or spherical face"
+        )),
+    }
+}
+
+fn tangent_cylinder_line(
+    adaptor: &BRepAdaptorSurface,
+    line: WorkAxisLine,
+) -> Result<SketchPlane, String> {
+    let cyl = adaptor.cylinder().map_err(|c| c.to_string())?;
+    let axis_dir = *cyl.position().direction().coordinates();
+    if dot3(axis_dir, line.direction()).abs() < 1.0 - crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
+        return Err("tangent through edge: expected edge parallel to cylinder axis".into());
+    }
+    tangent_cylinder_point(
+        *cyl.position().location().coordinates(),
+        axis_dir,
+        cyl.radius(),
+        line.origin(),
+    )
+}
+
+fn tangent_sphere_line(
+    adaptor: &BRepAdaptorSurface,
+    line: WorkAxisLine,
+) -> Result<SketchPlane, String> {
+    let sphere = adaptor.sphere().map_err(|c| c.to_string())?;
+    let center = *sphere.location().coordinates();
+    let along = dot3(sub3(center, line.origin()), line.direction());
+    let closest = add3(line.origin(), scale3(line.direction(), along));
+    tangent_sphere_point(center, sphere.radius(), closest)
+}
+
+fn tangent_parallel_origin(
+    adaptor: &BRepAdaptorSurface,
+    normal: [f64; 3],
+) -> Result<[f64; 3], String> {
+    match adaptor.get_type().map_err(|c| c.to_string())? {
+        SurfaceType::Cylinder => tangent_parallel_cylinder(adaptor, normal),
+        SurfaceType::Sphere => {
+            let s = adaptor.sphere().map_err(|c| c.to_string())?;
+            Ok(add3(
+                *s.location().coordinates(),
+                scale3(normal, s.radius()),
+            ))
+        }
+        SurfaceType::Torus => tangent_parallel_torus(adaptor, normal),
+        other => Err(format!(
+            "tangent surface {other:?}: expected a cylindrical, spherical, or toroidal face"
+        )),
+    }
+}
+
+fn tangent_parallel_cylinder(
+    adaptor: &BRepAdaptorSurface,
+    normal: [f64; 3],
+) -> Result<[f64; 3], String> {
+    let cyl = adaptor.cylinder().map_err(|c| c.to_string())?;
+    let axis = *cyl.position().direction().coordinates();
+    if dot3(normal, axis).abs() > crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
+        return Err(
+            "tangent parallel plane: expected reference plane parallel to cylinder axis".into(),
+        );
+    }
+    Ok(add3(
+        *cyl.position().location().coordinates(),
+        scale3(normal, cyl.radius()),
+    ))
+}
+
+fn tangent_parallel_torus(
+    adaptor: &BRepAdaptorSurface,
+    normal: [f64; 3],
+) -> Result<[f64; 3], String> {
+    let torus = adaptor.torus().map_err(|c| c.to_string())?;
+    let center = *torus.position().location().coordinates();
+    let axis = *torus.position().direction().coordinates();
+    if dot3(normal, axis).abs() >= 1.0 - crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
+        return Ok(add3(center, scale3(normal, torus.minor_radius())));
+    }
+    let radial = normalize3(sub3(normal, scale3(axis, dot3(normal, axis))))
+        .ok_or("torus tangent parallel: degenerate normal")?;
+    let major = add3(center, scale3(radial, torus.major_radius()));
+    Ok(add3(major, scale3(normal, torus.minor_radius())))
 }
 
 fn tangent_cylinder_point(

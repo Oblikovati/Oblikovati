@@ -180,20 +180,14 @@ impl CertifiedNamedSolidEvaluator<'_> {
         feature: FeatureId,
         lumps: Vec<NamedSolid>,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        let (h, d) = (self.history, self.document);
         let key = lumps[0]
-            .body_reference_key(self.history, self.document)
+            .body_reference_key(h, d)
             .map_err(|m| prism_failure(feature, m))?
             .to_vec();
-        let (compound, res, subs) = self.collect_lump_compound(feature, &lumps)?;
-        let named = BlendNamedTopology::from_lump_entries(
-            self.history,
-            self.document,
-            key,
-            compound,
-            res,
-            subs,
-        )
-        .map_err(|m| prism_failure(feature, m))?;
+        let (comp, res, subs) = self.collect_lump_compound(feature, &lumps)?;
+        let named = BlendNamedTopology::from_lump_entries(h, d, key, comp, res, subs)
+            .map_err(|m| prism_failure(feature, m))?;
         Ok(NamedSolid::Derived(Box::new(named)))
     }
 

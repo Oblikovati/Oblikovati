@@ -67,14 +67,11 @@ impl NamedSolid {
         document: DocumentGuid,
         key: &[u8],
     ) -> Result<ReferenceShape, String> {
-        match ReferenceEnvelope::decode(key)
+        let kind = ReferenceEnvelope::decode(key)
             .map_err(|c| c.to_string())?
-            .kind
-        {
-            FACE_KEY => {
-                let face = self.native_face(history, document, key)?;
-                face_shape(face, self.planar_face_frame(history, document, key)?)
-            }
+            .kind;
+        match kind {
+            FACE_KEY => self.face_reference_shape(history, document, key),
             EDGE_KEY => self.edge_shape(history, document, key),
             VERTEX_KEY => self
                 .subentity_point(history, document, key)
@@ -83,6 +80,16 @@ impl NamedSolid {
                 "reference kind {other}: expected a face, an edge, or a vertex"
             )),
         }
+    }
+
+    fn face_reference_shape(
+        &self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        key: &[u8],
+    ) -> Result<ReferenceShape, String> {
+        let face = self.native_face(history, document, key)?;
+        face_shape(face, self.planar_face_frame(history, document, key)?)
     }
 
     fn edge_shape(
@@ -174,10 +181,16 @@ fn face_shape(native: &Shape, plane: Option<[[f64; 3]; 4]>) -> Result<ReferenceS
     }
     let face = topods::face(native).map_err(text)?;
     let surface = BRepAdaptorSurface::with_face(&face, false).map_err(text)?;
+    curved_face_shape(native, &surface)
+}
+
+fn curved_face_shape(
+    native: &Shape,
+    surface: &BRepAdaptorSurface,
+) -> Result<ReferenceShape, String> {
     match surface.get_type().map_err(text)? {
         SurfaceType::Cylinder => {
-            let cylinder = surface.cylinder().map_err(text)?;
-            cylinder_shape(&cylinder, face_centroid(native)?)
+            cylinder_shape(&surface.cylinder().map_err(text)?, face_centroid(native)?)
         }
         SurfaceType::Sphere => {
             let sphere = surface.sphere().map_err(text)?;

@@ -39,34 +39,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
         body: &NamedSolid,
         input: ResolvedFinish,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        let effective = input.effective_faces();
-        if effective.is_empty() {
-            return Err(finish_failure(
-                feature,
-                "finish faces: expected at least one included face remaining after exclusion"
-                    .into(),
-            ));
-        }
-        for key in &input.included_faces {
-            body.native_face(self.history, self.document, key)
-                .map_err(|cause| {
-                    finish_failure(feature, format!("missing finish face: {cause}"))
-                })?;
-        }
-        let area_mm2 = compute_finish_area_mm2(
-            body,
-            self.history,
-            self.document,
-            &input.included_faces,
-            &input.excluded_faces,
-        )
-        .map_err(|cause| finish_failure(feature, cause))?;
-        if !area_mm2.is_finite() || area_mm2 <= 0.0 {
-            return Err(finish_failure(
-                feature,
-                format!("finish area {area_mm2}: expected finite positive area"),
-            ));
-        }
+        let effective = self.validate_finish_input(feature, body, &input)?;
         let candidate = body
             .rigid_candidate(
                 self.history,
@@ -77,15 +50,69 @@ impl CertifiedNamedSolidEvaluator<'_> {
         let mut named = candidate
             .name_topology(self.history, self.document, feature)
             .map_err(|message| finish_failure(feature, message))?;
-        inherit_display(&mut named, body);
-        let mut colors = body.finish_face_colors().cloned().unwrap_or_default();
-        let rgba = finish_appearance_rgba(&input.appearance);
-        for key in effective {
-            colors.insert(key.to_vec(), rgba);
-        }
-        named.set_finish_face_colors(colors);
+        apply_finish_colors(&mut named, body, &effective, &input.appearance);
         self.verify_and_return(body, NamedSolid::Derived(Box::new(named)))
     }
+
+    fn validate_finish_input<'a>(
+        &self,
+        feature: FeatureId,
+        body: &NamedSolid,
+        input: &'a ResolvedFinish,
+    ) -> Result<Vec<&'a [u8]>, PartFeatureFailure<EvaluationFailure>> {
+        let effective = input.effective_faces();
+        if effective.is_empty() {
+            let msg = "finish faces: expected at least one included face remaining after exclusion";
+            return Err(finish_failure(feature, msg.into()));
+        }
+        self.verify_finish_faces_and_area(feature, body, input)?;
+        Ok(effective)
+    }
+
+    fn verify_finish_faces_and_area(
+        &self,
+        f: FeatureId,
+        body: &NamedSolid,
+        input: &ResolvedFinish,
+    ) -> Result<(), PartFeatureFailure<EvaluationFailure>> {
+        let (h, d) = (self.history, self.document);
+        for k in &input.included_faces {
+            body.native_face(h, d, k)
+                .map_err(|c| finish_failure(f, format!("missing finish face: {c}")))?;
+        }
+        let area =
+            compute_finish_area_mm2(body, h, d, &input.included_faces, &input.excluded_faces)
+                .map_err(|c| finish_failure(f, c))?;
+        require_positive_finish_area(f, area)
+    }
+}
+
+fn require_positive_finish_area(
+    f: FeatureId,
+    area: f64,
+) -> Result<(), PartFeatureFailure<EvaluationFailure>> {
+    if !area.is_finite() || area <= 0.0 {
+        return Err(finish_failure(
+            f,
+            format!("finish area {area}: expected finite positive area"),
+        ));
+    }
+    Ok(())
+}
+
+fn apply_finish_colors(
+    named: &mut BlendNamedTopology,
+    body: &NamedSolid,
+    effective: &[&[u8]],
+    appearance: &str,
+) {
+    inherit_display(named, body);
+    let mut colors = body.finish_face_colors().cloned().unwrap_or_default();
+    let rgba = finish_appearance_rgba(appearance);
+    for key in effective {
+        colors.insert(key.to_vec(), rgba);
+    }
+    named.set_finish_face_colors(colors);
 }
 
 fn finish_failure(feature: FeatureId, message: String) -> PartFeatureFailure<EvaluationFailure> {

@@ -116,23 +116,22 @@ impl CertifiedNamedSolidEvaluator<'_> {
 
     pub(super) fn evaluate_emboss_seed(
         &mut self,
-        feature: FeatureId,
+        f: FeatureId,
         body: &NamedSolid,
-        source: FeatureId,
+        src: FeatureId,
         emboss: ResolvedSketchEmboss<'_>,
-        plane_error: &str,
+        plane_err: &str,
     ) -> Result<(Vec<u8>, NamedPrismSnapshot, PrismBoolean), PartFeatureFailure<EvaluationFailure>>
     {
-        let fail = |cause: String| prism_refusal(feature, cause);
+        let fail = |c: String| prism_refusal(f, c);
         emboss.require_one_profile().map_err(fail)?;
-        let (depth, op) = resolve_emboss_depth_and_op(&emboss, plane_error).map_err(fail)?;
+        let (depth, op) = resolve_emboss_depth_and_op(&emboss, plane_err).map_err(fail)?;
         let parent = self.body_parent_key(body)?;
         let policy = self
             .resolution
             .ok_or_else(|| fail("expected certified prism replay".into()))?;
-        let seed = self
-            .evaluate_certified_prism(source, policy, emboss.prism(depth))
-            .map_err(|c| PartFeatureFailure::Kernel(c.for_feature(feature)))?;
+        let seed = self.evaluate_certified_prism(src, policy, emboss.prism(depth));
+        let seed = seed.map_err(|c| PartFeatureFailure::Kernel(c.for_feature(f)))?;
         Ok((parent, seed, op))
     }
 

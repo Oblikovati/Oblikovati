@@ -128,15 +128,18 @@ fn build_surface_hit(
     let surf =
         BRepAdaptorSurface::with_face(&topods::face(face).map_err(text)?, true).map_err(text)?;
     let frame = surf.d1(u, v).map_err(text)?;
-    let normal = frame.d1u.crossed(frame.d1v);
-    let (sign, len) = (outward_sign(face), normal.magnitude());
-    let unit = (len > crate::tolerances::SINGULARITY_TOL)
-        .then(|| [normal.x(), normal.y(), normal.z()].map(|c| sign * c / len));
+    let normal = unit_outward_normal(face, frame.d1u.crossed(frame.d1v));
     Ok(NamedSurfaceHit {
         face_key: key.to_vec(),
         distance,
         point: [frame.point.x(), frame.point.y(), frame.point.z()],
         uv: [u, v],
-        normal: unit,
+        normal,
     })
+}
+
+fn unit_outward_normal(face: &Shape, normal: martensite_tkmath::gp::Vector3) -> Option<[f64; 3]> {
+    let (sign, len) = (outward_sign(face), normal.magnitude());
+    (len > crate::tolerances::SINGULARITY_TOL)
+        .then(|| [normal.x(), normal.y(), normal.z()].map(|c| sign * c / len))
 }

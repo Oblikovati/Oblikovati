@@ -30,24 +30,20 @@ impl CertifiedPlanePlacement {
         resolution: Resolution,
     ) -> Result<Self, EvaluationFailure> {
         require_finite_plane(plane)?;
-        if plane.origin == [0., 0., 0.]
-            && plane.x_direction == [1., 0., 0.]
-            && plane.normal == [0., 0., 1.]
-        {
+        if is_world_xy(plane) {
             return Ok(Self::Identity);
         }
         let target = build_target_axis(plane, resolution)?;
-        let (x, y, z) = (
-            *target.x_direction().coordinates(),
-            *target.y_direction().coordinates(),
-            *target.direction().coordinates(),
-        );
-        Ok(Self::Rigid {
-            x,
-            y,
-            z,
+        Ok(Self::from_target_axis(target))
+    }
+
+    fn from_target_axis(target: Axis3) -> Self {
+        Self::Rigid {
+            x: *target.x_direction().coordinates(),
+            y: *target.y_direction().coordinates(),
+            z: *target.direction().coordinates(),
             transform: Transform3::displacement(Axis3::default(), target),
-        })
+        }
     }
 
     /// Return a canonical XY copy of `profile` when rigid placement is active.
@@ -83,22 +79,35 @@ impl CertifiedPlanePlacement {
         let Self::Rigid { transform, .. } = self else {
             return Ok(None);
         };
-        let (mut moved, solid) = transform_solid(solid, *transform)?;
-        let lineage = map_placed_lineage(&mut moved, lineage)?;
-        let sources = map_placed_sources(&mut moved, sources)?;
-        transform_subentity_points(subentities, *transform);
-        let achieved = crate::kernel::checked_shape::measured_tolerances(
-            &solid,
-            maximum,
-            "extrusion placement",
-        )?;
-        Ok(Some(PlacedPrism {
-            solid,
-            lineage,
-            sources,
-            achieved,
-        }))
+        place_rigid_prism(solid, lineage, sources, subentities, (*transform, maximum)).map(Some)
     }
+}
+
+fn is_world_xy(plane: &ProfilePlane) -> bool {
+    plane.origin == [0., 0., 0.]
+        && plane.x_direction == [1., 0., 0.]
+        && plane.normal == [0., 0., 1.]
+}
+
+fn place_rigid_prism(
+    solid: &Shape,
+    lineage: &[(PrismFaceRole, Shape)],
+    sources: &[Shape],
+    subentities: &mut PrismSubentityHistory,
+    (transform, maximum): (Transform3, f64),
+) -> Result<PlacedPrism, EvaluationFailure> {
+    let (mut moved, solid) = transform_solid(solid, transform)?;
+    let lineage = map_placed_lineage(&mut moved, lineage)?;
+    let sources = map_placed_sources(&mut moved, sources)?;
+    transform_subentity_points(subentities, transform);
+    let achieved =
+        crate::kernel::checked_shape::measured_tolerances(&solid, maximum, "extrusion placement")?;
+    Ok(PlacedPrism {
+        solid,
+        lineage,
+        sources,
+        achieved,
+    })
 }
 
 fn require_finite_plane(plane: &ProfilePlane) -> Result<(), EvaluationFailure> {

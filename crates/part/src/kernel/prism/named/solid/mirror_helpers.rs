@@ -71,112 +71,166 @@ pub(super) fn build_reflected_draft(
     draft: &ResolvedDraft,
     plane: ResolvedMirrorPlane,
 ) -> Result<Option<ResolvedDraft>, String> {
-    let nlen = (plane.normal[0].powi(2) + plane.normal[1].powi(2) + plane.normal[2].powi(2)).sqrt();
-    if nlen <= crate::tolerances::SINGULARITY_TOL {
+    let Some(pn) = normalized_plane_normal(plane.normal) else {
         return Ok(None);
-    }
-    let pn = plane.normal.map(|c| c / nlen);
-    let reflect_pt = |p: [f64; 3]| -> [f64; 3] {
-        let d = (p[0] - plane.origin[0]) * pn[0]
-            + (p[1] - plane.origin[1]) * pn[1]
-            + (p[2] - plane.origin[2]) * pn[2];
-        [
-            p[0] - 2.0 * d * pn[0],
-            p[1] - 2.0 * d * pn[1],
-            p[2] - 2.0 * d * pn[2],
-        ]
     };
-    let reflect_vec = |v: [f64; 3]| -> [f64; 3] {
-        let d = v[0] * pn[0] + v[1] * pn[1] + v[2] * pn[2];
-        [
-            v[0] - 2.0 * d * pn[0],
-            v[1] - 2.0 * d * pn[1],
-            v[2] - 2.0 * d * pn[2],
-        ]
-    };
+    let (orig, pull) = draft_neutral_frame(body, (history, document), draft)?;
+    let refl = (
+        reflect_point(orig, plane.origin, pn),
+        reflect_vector(pull, pn),
+    );
+    let faces =
+        collect_mirrored_draft_faces(body, (history, document), draft, (plane.origin, pn), refl.1)?;
+    Ok((!faces.is_empty()).then(|| assembled_reflected_draft(source, draft, refl, faces)))
+}
 
-    let parting_plane = match &draft.parting_tool {
-        None => None,
-        Some(DraftPartingTool::OriginPlane(op)) => Some(op.frame()),
-        Some(DraftPartingTool::Face(face_key)) => {
-            let frame = body.face_plane(history, document, face_key)?;
-            Some((frame.recipe().origin, frame.normal()))
-        }
-        Some(DraftPartingTool::WorkPlane(_)) => draft.parting_work_plane,
-    };
-    let (neutral_origin, mut pull_vec) = if !draft.pull_direction.is_empty() {
-        let frame = body.face_plane(history, document, &draft.pull_direction)?;
-        let origin = parting_plane
-            .map(|(o, _)| o)
-            .unwrap_or(frame.recipe().origin);
-        (origin, frame.normal())
-    } else if let Some((origin, normal)) = parting_plane {
-        (origin, normal)
+fn normalized_plane_normal(normal: [f64; 3]) -> Option<[f64; 3]> {
+    let nlen = (normal[0].powi(2) + normal[1].powi(2) + normal[2].powi(2)).sqrt();
+    (nlen > crate::tolerances::SINGULARITY_TOL).then(|| normal.map(|c| c / nlen))
+}
+
+fn reflect_point(p: [f64; 3], origin: [f64; 3], pn: [f64; 3]) -> [f64; 3] {
+    let d = (p[0] - origin[0]) * pn[0] + (p[1] - origin[1]) * pn[1] + (p[2] - origin[2]) * pn[2];
+    [
+        p[0] - 2.0 * d * pn[0],
+        p[1] - 2.0 * d * pn[1],
+        p[2] - 2.0 * d * pn[2],
+    ]
+}
+
+fn reflect_vector(v: [f64; 3], pn: [f64; 3]) -> [f64; 3] {
+    let d = v[0] * pn[0] + v[1] * pn[1] + v[2] * pn[2];
+    [
+        v[0] - 2.0 * d * pn[0],
+        v[1] - 2.0 * d * pn[1],
+        v[2] - 2.0 * d * pn[2],
+    ]
+}
+
+fn draft_neutral_frame(
+    body: &NamedSolid,
+    (h, d): (&DocumentEditHistory, DocumentGuid),
+    draft: &ResolvedDraft,
+) -> Result<([f64; 3], [f64; 3]), String> {
+    let parting = draft_parting_frame(body, h, d, draft)?;
+    let (origin, mut pull) = if !draft.pull_direction.is_empty() {
+        let f = body.face_plane(h, d, &draft.pull_direction)?;
+        (parting.map_or(f.recipe().origin, |(o, _)| o), f.normal())
     } else {
-        return Err("mirror draft: missing pull direction or neutral plane".into());
+        parting.ok_or("mirror draft: missing pull direction or neutral plane")?
     };
     if draft.direction_flipped {
-        pull_vec = pull_vec.map(|c| -c);
+        pull = pull.map(|c| -c);
     }
-    let reflected_origin = reflect_pt(neutral_origin);
-    let reflected_pull = reflect_vec(pull_vec);
-    let all_faces = body.face_reference_keys(history, document)?;
+    Ok((origin, pull))
+}
 
-    let mut mirrored_faces = Vec::new();
-    for orig_key in &draft.faces {
-        let Ok(orig_center) = body.face_bounds_center(history, document, orig_key) else {
-            continue;
-        };
-        let target = reflect_pt(orig_center);
-        if dist3(orig_center, target) <= 1e-4 {
-            continue;
+type PartingPlaneFrame = ([f64; 3], [f64; 3]);
+
+fn draft_parting_frame(
+    body: &NamedSolid,
+    history: &DocumentEditHistory,
+    document: DocumentGuid,
+    draft: &ResolvedDraft,
+) -> Result<Option<PartingPlaneFrame>, String> {
+    match &draft.parting_tool {
+        None => Ok(None),
+        Some(DraftPartingTool::OriginPlane(op)) => Ok(Some(op.frame())),
+        Some(DraftPartingTool::Face(face_key)) => {
+            let frame = body.face_plane(history, document, face_key)?;
+            Ok(Some((frame.recipe().origin, frame.normal())))
         }
-        let mut best: Option<(f64, Vec<u8>)> = None;
-        for fkey in &all_faces {
-            if draft.faces.contains(fkey)
-                || (!draft.pull_direction.is_empty() && fkey == &draft.pull_direction)
-            {
-                continue;
-            }
-            if let Ok(fp) = body.face_plane(history, document, fkey) {
-                let fn_ = fp.normal();
-                let align = (fn_[0] * reflected_pull[0]
-                    + fn_[1] * reflected_pull[1]
-                    + fn_[2] * reflected_pull[2])
-                    .abs();
-                if align > 0.99 {
-                    continue;
-                }
-            }
-            let Ok(center) = body.face_bounds_center(history, document, fkey) else {
-                continue;
-            };
-            let d = dist3(center, target);
-            if best.as_ref().is_none_or(|(bd, _)| d < *bd) {
-                best = Some((d, fkey.clone()));
-            }
-        }
-        if let Some((_, key)) = best
-            && !mirrored_faces.contains(&key)
+        Some(DraftPartingTool::WorkPlane(_)) => Ok(draft.parting_work_plane),
+    }
+}
+
+fn collect_mirrored_draft_faces(
+    body: &NamedSolid,
+    ctx: (&DocumentEditHistory, DocumentGuid),
+    draft: &ResolvedDraft,
+    (origin, pn): ([f64; 3], [f64; 3]),
+    pull: [f64; 3],
+) -> Result<Vec<Vec<u8>>, String> {
+    let all = body.face_reference_keys(ctx.0, ctx.1)?;
+    let mut out = Vec::new();
+    for key in &draft.faces {
+        if let Some(m) = mirrored_draft_face(body, ctx, (draft, &all), key, ((origin, pn), pull))
+            && !out.contains(&m)
         {
-            mirrored_faces.push(key);
+            out.push(m);
         }
     }
-    if mirrored_faces.is_empty() {
-        return Ok(None);
+    Ok(out)
+}
+
+fn mirrored_draft_face(
+    body: &NamedSolid,
+    ctx: (&DocumentEditHistory, DocumentGuid),
+    (draft, all): (&ResolvedDraft, &[Vec<u8>]),
+    key: &[u8],
+    ((origin, pn), pull): (([f64; 3], [f64; 3]), [f64; 3]),
+) -> Option<Vec<u8>> {
+    let c = body.face_bounds_center(ctx.0, ctx.1, key).ok()?;
+    let target = reflect_point(c, origin, pn);
+    (dist3(c, target) > 1e-4)
+        .then(|| nearest_mirrored_draft_face(body, ctx, (draft, all), (target, pull)))?
+}
+
+fn nearest_mirrored_draft_face(
+    body: &NamedSolid,
+    ctx: (&DocumentEditHistory, DocumentGuid),
+    (draft, all): (&ResolvedDraft, &[Vec<u8>]),
+    (target, pull): ([f64; 3], [f64; 3]),
+) -> Option<Vec<u8>> {
+    all.iter()
+        .filter(|k| !is_excluded_draft_face(body, ctx, draft, k, pull))
+        .filter_map(|k| {
+            Some((
+                dist3(body.face_bounds_center(ctx.0, ctx.1, k).ok()?, target),
+                k,
+            ))
+        })
+        .min_by(|a, b| a.0.total_cmp(&b.0))
+        .map(|(_, k)| k.clone())
+}
+
+fn is_excluded_draft_face(
+    body: &NamedSolid,
+    (history, document): (&DocumentEditHistory, DocumentGuid),
+    draft: &ResolvedDraft,
+    fkey: &Vec<u8>,
+    reflected_pull: [f64; 3],
+) -> bool {
+    if draft.faces.contains(fkey)
+        || (!draft.pull_direction.is_empty() && fkey == &draft.pull_direction)
+    {
+        return true;
     }
-    Ok(Some(ResolvedDraft {
+    body.face_plane(history, document, fkey).is_ok_and(|fp| {
+        let n = fp.normal();
+        (n[0] * reflected_pull[0] + n[1] * reflected_pull[1] + n[2] * reflected_pull[2]).abs()
+            > 0.99
+    })
+}
+
+fn assembled_reflected_draft(
+    source: FeatureId,
+    draft: &ResolvedDraft,
+    reflected_plane: ([f64; 3], [f64; 3]),
+    faces: Vec<Vec<u8>>,
+) -> ResolvedDraft {
+    ResolvedDraft {
         mode: DraftMode::FixedPlane,
         pull_direction: Vec::new(),
         parting_tool: Some(DraftPartingTool::WorkPlane(source)),
-        parting_work_plane: Some((reflected_origin, reflected_pull)),
-        faces: mirrored_faces,
+        parting_work_plane: Some(reflected_plane),
+        faces,
         angle_deg: draft.angle_deg,
         angle_mode: draft.angle_mode,
         direction_flipped: false,
         tangent_propagation: draft.tangent_propagation,
         has_shell_feature: false,
-    }))
+    }
 }
 
 use crate::vec3::dist as dist3;

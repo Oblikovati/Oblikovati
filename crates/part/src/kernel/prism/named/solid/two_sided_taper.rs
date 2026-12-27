@@ -96,32 +96,21 @@ impl CertifiedNamedSolidEvaluator<'_> {
     /// The material of `body` outside the profiles, for a cut with the side flipped.
     fn outside_tool(
         &self,
-        feature: FeatureId,
+        f: FeatureId,
         body: &NamedSolid,
         input: &ResolvedSketchPrism<'_>,
-        profiles: &ProfileSolids,
+        profs: &ProfileSolids,
     ) -> Result<Vec<BooleanTool>, String> {
-        let body = body.native_shape(self.history, self.document)?;
+        let s = body.native_shape(self.history, self.document)?;
         let d = input.displacement[2];
-        let shape = build_flip_side_cut_shape(
-            body,
-            input.sweep_start,
-            d.min(0.0),
-            d.max(0.0),
-            &profiles.shapes,
-        )?;
-        let sk = input.sketch.sketch.id();
-        let (_, sources) = name_solid_faces(
-            self.document,
-            feature,
-            sk,
-            "symmetric-taper-flip-cut-face",
-            &shape,
-        )?;
+        let shape =
+            build_flip_side_cut_shape(s, input.sweep_start, d.min(0.0), d.max(0.0), &profs.shapes)?;
+        let (sk, tag) = (input.sketch.sketch.id(), "symmetric-taper-flip-cut-face");
+        let (_, sources) = name_solid_faces(self.document, f, sk, tag, &shape)?;
         Ok(vec![BooleanTool {
             shape,
             sources,
-            resolution: profiles.resolution,
+            resolution: profs.resolution,
         }])
     }
 
@@ -149,28 +138,16 @@ impl CertifiedNamedSolidEvaluator<'_> {
     /// Sweep each side from the plane of the profile with its own taper, and join the two solids.
     pub(super) fn build_two_sided_tapered_solid<'a>(
         &mut self,
-        feature: FeatureId,
-        input: &ResolvedSketchPrism<'a>,
-        selection: &'a SketchPrismSelection,
+        f: FeatureId,
+        in_: &ResolvedSketchPrism<'a>,
+        sel: &'a SketchPrismSelection,
     ) -> Result<(Shape, Option<PrismResolution>), EvaluationFailure> {
-        let [front_d, back_d] = side_depths(input);
-        let plane = shift_plane(input.sweep_start, -back_d)
-            .map_err(|m| refusal(feature, input, Phase::Placement, m))?;
-        let front = self.build_one_tapered_side(
-            feature,
-            input,
-            selection,
-            plane,
-            (front_d, input.taper_radians),
-        )?;
-        let back = self.build_one_tapered_side(
-            feature,
-            input,
-            selection,
-            plane,
-            (back_d, input.second_taper_radians),
-        )?;
-        Ok((join_sides(feature, input, [&front, &back])?, front.2))
+        let [fd, bd] = side_depths(in_);
+        let pl =
+            shift_plane(in_.sweep_start, -bd).map_err(|m| refusal(f, in_, Phase::Placement, m))?;
+        let front = self.build_one_tapered_side(f, in_, sel, pl, (fd, in_.taper_radians))?;
+        let back = self.build_one_tapered_side(f, in_, sel, pl, (bd, in_.second_taper_radians))?;
+        Ok((join_sides(f, in_, [&front, &back])?, front.2))
     }
 
     fn build_one_tapered_side<'a>(

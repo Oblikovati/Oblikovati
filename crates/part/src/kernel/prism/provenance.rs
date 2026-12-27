@@ -88,18 +88,19 @@ fn find_unique_source_shape(
         .history()
         .records
         .iter()
-        .filter(|r| {
-            semantic_role(r, r.result)
-                .is_ok_and(|(s, role)| s == wanted.source && role == wanted.role)
-        })
+        .filter(|r| matches_provenance(r, wanted))
         .collect();
     let [rec] = matches.as_slice() else {
         let (r, s, n) = (wanted.role, wanted.source, matches.len());
-        return Err(history_refused(format!(
-            "extrusion {r:?} {s:?} has {n} matching source shapes: expected one"
-        )));
+        let msg = format!("extrusion {r:?} {s:?} has {n} matching source shapes: expected one");
+        return Err(history_refused(msg));
     };
     result_entity_shape(result, rec.result)
+}
+
+fn matches_provenance(record: &HistoryRecord, wanted: &PrismSubentityProvenance) -> bool {
+    semantic_role(record, record.result)
+        .is_ok_and(|(source, role)| source == wanted.source && role == wanted.role)
 }
 
 fn result_entity_shape(
@@ -129,20 +130,28 @@ fn record(
 ) -> Result<PrismSubentityProvenance, EvaluationFailure> {
     let rec = single_history_record(result, entity)?;
     let (source, role) = semantic_role(rec, entity)?;
-    let relation = match rec.relation {
-        HistoryRelation::Generated => PrismHistoryRelation::Generated,
-        HistoryRelation::Modified => PrismHistoryRelation::Modified,
-    };
-    let point = match entity {
-        ResultEntity::Edge(_) => edge_midpoint(shape)?,
-        _ => representative(shape, &format!("{entity:?}"))?,
-    };
+    let relation = history_relation(rec.relation);
+    let point = provenance_point(entity, shape)?;
     Ok(PrismSubentityProvenance {
         role,
         source,
         relation,
         point,
     })
+}
+
+fn history_relation(relation: HistoryRelation) -> PrismHistoryRelation {
+    match relation {
+        HistoryRelation::Generated => PrismHistoryRelation::Generated,
+        HistoryRelation::Modified => PrismHistoryRelation::Modified,
+    }
+}
+
+fn provenance_point(entity: ResultEntity, shape: &Shape) -> Result<[f64; 3], EvaluationFailure> {
+    match entity {
+        ResultEntity::Edge(_) => edge_midpoint(shape),
+        _ => representative(shape, &format!("{entity:?}")),
+    }
 }
 
 fn single_history_record(

@@ -177,19 +177,21 @@ impl<T: PrismPresentationSource> BodyPresentationSource for T {
             .presentation(options)?
             .faces
             .into_iter()
-            .map(|face| {
-                let has_normals = face.normals.len() == face.triangles.len();
-                face.triangles
-                    .into_iter()
-                    .enumerate()
-                    .map(|(index, positions)| DisplayTriangle {
-                        positions,
-                        normals: has_normals.then(|| face.normals[index]),
-                    })
-                    .collect()
-            })
+            .map(face_display_triangles)
             .collect())
     }
+}
+
+fn face_display_triangles(face: mesh::PrismFaceMesh) -> Vec<DisplayTriangle> {
+    let has_normals = face.normals.len() == face.triangles.len();
+    face.triangles
+        .into_iter()
+        .enumerate()
+        .map(|(index, positions)| DisplayTriangle {
+            positions,
+            normals: has_normals.then(|| face.normals[index]),
+        })
+        .collect()
 }
 impl PrismPresentationSource for PrismProbeSnapshot {
     fn presentation(&self, options: PrismMeshOptions) -> Result<PrismPresentation, String> {

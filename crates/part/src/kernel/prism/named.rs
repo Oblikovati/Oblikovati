@@ -73,15 +73,13 @@ fn require_diagnostic_blend_certainty(
 ) -> Result<(), String> {
     use crate::feature::FeatureEvaluationStatus::{Healthy, Suppressed};
     for rec in evaluation.health() {
-        if matches!(rec.status, Healthy | Suppressed) {
-            continue;
-        }
-        let blend_src =
-            diagnostic_blend_source(snapshot, rec.feature).map_err(|e| e.to_string())?;
-        if blend_src == Some(source) {
-            let f = rec.feature;
+        if !matches!(rec.status, Healthy | Suppressed)
+            && diagnostic_blend_source(snapshot, rec.feature).map_err(|e| e.to_string())?
+                == Some(source)
+        {
             return Err(format!(
-                "prism {source:?}, blend {f:?}: expected a certified policy to establish the current body"
+                "prism {source:?}, blend {:?}: expected a certified policy to establish the current body",
+                rec.feature
             ));
         }
     }

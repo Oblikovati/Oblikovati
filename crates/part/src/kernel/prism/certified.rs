@@ -241,30 +241,42 @@ fn retain_result(
     maximum: f64,
 ) -> Result<CertifiedPrismSnapshot, EvaluationFailure> {
     require_no_findings(result)?;
-    let lineage = collect_result_lineage(result)?;
-    let mut subentities = super::provenance::capture(result)?;
-    let sources = super::provenance::source_shapes(result, &subentities)?;
-    let placed = placement.apply(
-        result.solid(),
-        &lineage,
-        &sources,
-        &mut subentities,
-        maximum,
-    )?;
-    let (body, subentity_shapes, achieved_tolerance) = finalize_retained_prism(
+    let (lineage, mut subs, sources) = collect_result_inputs(result)?;
+    let placed = placement.apply(result.solid(), &lineage, &sources, &mut subs, maximum)?;
+    let parts = finalize_retained_prism(
         result,
         (lineage, sources),
         (placed, taper),
-        &mut subentities,
+        &mut subs,
         maximum,
     )?;
-    Ok(CertifiedPrismSnapshot {
+    Ok(assemble_certified_snapshot(parts, subs))
+}
+
+type PrismResultInputs = (
+    Vec<(PrismFaceRole, martensite_tkbrep::topods::Shape)>,
+    PrismSubentityHistory,
+    Vec<martensite_tkbrep::topods::Shape>,
+);
+
+fn collect_result_inputs(result: &OperationResult) -> Result<PrismResultInputs, EvaluationFailure> {
+    let lineage = collect_result_lineage(result)?;
+    let subentities = super::provenance::capture(result)?;
+    let sources = super::provenance::source_shapes(result, &subentities)?;
+    Ok((lineage, subentities, sources))
+}
+
+fn assemble_certified_snapshot(
+    (body, subentity_shapes, achieved_tolerance): RetainedParts,
+    subentities: PrismSubentityHistory,
+) -> CertifiedPrismSnapshot {
+    CertifiedPrismSnapshot {
         body,
         achieved_tolerance,
         subentities,
         subentity_shapes,
         vertex_sources: Default::default(),
-    })
+    }
 }
 
 fn collect_result_lineage(
@@ -300,32 +312,37 @@ type LineageAndSources = (
     Vec<martensite_tkbrep::topods::Shape>,
 );
 
+type LineageAndSourcesRef<'a> = (
+    &'a [(PrismFaceRole, martensite_tkbrep::topods::Shape)],
+    &'a [martensite_tkbrep::topods::Shape],
+);
+
+type PlacedOrTaper = (
+    Option<super::certified_placement::PlacedPrism>,
+    Option<PrismTaper>,
+);
+
 fn finalize_retained_prism(
     result: &OperationResult,
     (lineage, sources): LineageAndSources,
-    (placed, taper): (
-        Option<super::certified_placement::PlacedPrism>,
-        Option<PrismTaper>,
-    ),
-    subentities: &mut PrismSubentityHistory,
-    maximum: f64,
+    (placed, taper): PlacedOrTaper,
+    subs: &mut PrismSubentityHistory,
+    max: f64,
 ) -> Result<RetainedParts, EvaluationFailure> {
-    if let Some(taper) = taper {
-        return apply_taper_retention(
-            result,
-            (&lineage, &sources),
-            placed.as_ref(),
-            taper,
-            subentities,
-            maximum,
-        );
+    if let Some(t) = taper {
+        return apply_taper_retention(result, (&lineage, &sources), placed.as_ref(), t, subs, max);
     }
-    if let Some(p) = placed {
-        let (b, s) =
-            snapshot::capture_certified_prism_with_subentities(p.solid, p.lineage, p.sources)?;
-        return Ok((b, s, p.achieved));
+    match placed {
+        Some(p) => retain_placed_prism(p),
+        None => retain_unplaced_prism(result, lineage, sources),
     }
-    retain_unplaced_prism(result, lineage, sources)
+}
+
+fn retain_placed_prism(
+    p: super::certified_placement::PlacedPrism,
+) -> Result<RetainedParts, EvaluationFailure> {
+    let (b, s) = snapshot::capture_certified_prism_with_subentities(p.solid, p.lineage, p.sources)?;
+    Ok((b, s, p.achieved))
 }
 
 fn retain_unplaced_prism(
@@ -347,10 +364,7 @@ fn retain_unplaced_prism(
 
 fn apply_taper_retention(
     result: &OperationResult,
-    (lineage, sources): (
-        &[(PrismFaceRole, martensite_tkbrep::topods::Shape)],
-        &[martensite_tkbrep::topods::Shape],
-    ),
+    (lineage, sources): LineageAndSourcesRef<'_>,
     placed: Option<&super::certified_placement::PlacedPrism>,
     taper: PrismTaper,
     subentities: &mut PrismSubentityHistory,
@@ -361,6 +375,14 @@ fn apply_taper_retention(
         None => (result.solid().as_ref(), lineage, sources),
     };
     let tapered = taper.apply(s, l, src, Some(subentities))?;
+    capture_tapered_prism(&tapered, subentities, maximum)
+}
+
+fn capture_tapered_prism(
+    tapered: &taper::TaperedPrism,
+    subentities: &mut PrismSubentityHistory,
+    maximum: f64,
+) -> Result<RetainedParts, EvaluationFailure> {
     refresh_taper_points(subentities, &tapered.subentities)?;
     let achieved = crate::kernel::checked_shape::measured_tolerances(
         &tapered.shape,

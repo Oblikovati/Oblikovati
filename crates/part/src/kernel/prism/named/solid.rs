@@ -77,15 +77,12 @@ impl NamedSolid {
             Some(key) => vec![key.to_vec()],
             None => self.face_reference_keys(history, document)?,
         };
-        let faces = keys
-            .iter()
-            .map(|key| self.native_face(history, document, key).cloned())
-            .collect::<Result<Vec<_>, _>>()?;
-        super::super::mesh::named_face_boundaries(
-            self.native_shape(history, document)?,
-            &faces,
-            options,
-        )
+        let mut faces = Vec::with_capacity(keys.len());
+        for key in &keys {
+            faces.push(self.native_face(history, document, key)?.clone());
+        }
+        let shape = self.native_shape(history, document)?;
+        super::super::mesh::named_face_boundaries(shape, &faces, options)
     }
 
     pub(crate) fn native_face<'a>(
