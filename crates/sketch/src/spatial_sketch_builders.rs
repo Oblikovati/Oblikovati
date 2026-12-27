@@ -39,26 +39,15 @@ impl SpatialSketch {
         arcs: Vec<SpatialSketchArc>,
         center_points: Vec<SketchEntityId>,
         helices: Vec<SpatialSketchHelix>,
-        constraints: Vec<SpatialSketchCoincident>,
-        axis_constraints: Vec<SpatialSketchAxisConstraint>,
-        length_annotations: Vec<SpatialSketchLengthAnnotation>,
-        radius_annotations: Vec<SpatialSketchRadiusAnnotation>,
+        coincident: Vec<SpatialSketchCoincident>,
+        axes: Vec<SpatialSketchAxisConstraint>,
+        lengths: Vec<SpatialSketchLengthAnnotation>,
+        radii: Vec<SpatialSketchRadiusAnnotation>,
         visible: bool,
     ) -> Result<Self, String> {
-        let mut core =
-            super::edit_helpers::SpatialSketchCoreInput::minimal(id, name, points, lines, visible);
-        (
-            core.arcs,
-            core.center_points,
-            core.helices,
-            core.constraints,
-        ) = (arcs, center_points, helices, constraints);
-        (
-            core.axis_constraints,
-            core.length_annotations,
-            core.radius_annotations,
-        ) = (axis_constraints, length_annotations, radius_annotations);
-        Self::build_validated(core)
+        let geom = (points, lines, arcs, Vec::new(), center_points, helices);
+        let rules = (coincident, axes, lengths, radii);
+        Self::build_spatial_parts(id, name, geom, rules, visible)
     }
 
     /// Validate a sketch including splines, arcs, bends, helices, and constraints.

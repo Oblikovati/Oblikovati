@@ -391,10 +391,8 @@ fn solve_length_dim(
     };
     set_pt_if_free(recipe, fixed, ep[0], na);
     set_pt_if_free(recipe, fixed, ep[1], nb);
-    let (pa, pb) = (
-        get_pt(recipe, ep[0]).unwrap_or(a),
-        get_pt(recipe, ep[1]).unwrap_or(b),
-    );
+    let pa = get_pt(recipe, ep[0]).unwrap_or(a);
+    let pb = get_pt(recipe, ep[1]).unwrap_or(b);
     (dist3(pa, pb) - target_cm).abs()
 }
 

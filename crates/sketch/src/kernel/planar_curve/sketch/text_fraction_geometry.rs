@@ -30,13 +30,7 @@ pub(super) fn render(
     let small = sketch_font(style, font.size() * FRACTION_SCALE, width)?;
     let input = fraction_lines(&style.content, ranges)?;
     let (builder, mut geometry) = new_compound();
-    let pad = font.size() * FRACTION_PADDING * f64::from(width);
-    let drawing = FractionDrawing {
-        font,
-        small: &small,
-        builder: &builder,
-        horizontal_padding: pad,
-    };
+    let drawing = FractionDrawing::new(font, &small, &builder, width);
     drawing.place_all(&mut geometry, &input, options.horizontal_alignment, advance)?;
     Ok(geometry.into_shape())
 }
@@ -117,7 +111,16 @@ struct FractionDrawing<'a> {
     horizontal_padding: f64,
 }
 
-impl FractionDrawing<'_> {
+impl<'a> FractionDrawing<'a> {
+    fn new(font: &'a Font, small: &'a Font, builder: &'a BRepBuilder, width: f32) -> Self {
+        Self {
+            font,
+            small,
+            builder,
+            horizontal_padding: font.size() * FRACTION_PADDING * f64::from(width),
+        }
+    }
+
     fn place_all(
         &self,
         geometry: &mut Compound,

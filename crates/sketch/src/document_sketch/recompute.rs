@@ -92,19 +92,10 @@ impl DocumentSketches {
         projections: impl Fn(&PlacedSketch) -> Result<Vec<SketchPoint2D>, SketchError>,
     ) -> Result<(DocumentSketches, bool), SketchError> {
         self.get(id)?;
-        let lim = (
-            max_iterations,
-            max_trial_steps,
-            relative_tolerance,
-            rank_tolerance,
-        );
-        Ok(self.solve_scoped_limits(
-            parameters,
-            lim,
-            cancelled,
-            SketchSolveScope::One(id),
-            projections,
-        ))
+        let steps = (max_iterations, max_trial_steps);
+        let tol = (relative_tolerance, rank_tolerance);
+        let scope = SketchSolveScope::One(id);
+        Ok(self.solve_scoped_limits(parameters, (steps, tol), cancelled, scope, projections))
     }
 
     /// Solve pending sketches with explicit scalar limits and a projection closure.
@@ -122,30 +113,21 @@ impl DocumentSketches {
         cancelled: impl FnMut() -> bool,
         projections: impl Fn(&PlacedSketch) -> Result<Vec<SketchPoint2D>, SketchError>,
     ) -> (DocumentSketches, bool) {
-        let lim = (
-            max_iterations,
-            max_trial_steps,
-            relative_tolerance,
-            rank_tolerance,
-        );
-        self.solve_scoped_limits(
-            parameters,
-            lim,
-            cancelled,
-            SketchSolveScope::Pending,
-            projections,
-        )
+        let steps = (max_iterations, max_trial_steps);
+        let tol = (relative_tolerance, rank_tolerance);
+        let scope = SketchSolveScope::Pending;
+        self.solve_scoped_limits(parameters, (steps, tol), cancelled, scope, projections)
     }
 
     fn solve_scoped_limits(
         &self,
         parameters: &ParameterCollection<u64>,
-        limits: (usize, usize, f64, f64),
+        ((max_it, max_tr), (rel_tol, rank_tol)): ((usize, usize), (f64, f64)),
         cancelled: impl FnMut() -> bool,
         scope: SketchSolveScope,
         projections: impl Fn(&PlacedSketch) -> Result<Vec<SketchPoint2D>, SketchError>,
     ) -> (DocumentSketches, bool) {
-        let options = solve_options(limits.0, limits.1, limits.2, limits.3);
+        let options = solve_options(max_it, max_tr, rel_tol, rank_tol);
         let inputs = ClosureProjectionInputs(projections);
         let outcome = self.solve_scope(parameters, options, cancelled, scope, &inputs);
         (outcome.candidate, outcome.report.cancelled)
@@ -156,25 +138,38 @@ impl DocumentSketches {
         &self,
         parameters: &ParameterCollection<u64>,
         options: SolveOptions,
-        mut cancelled: impl FnMut() -> bool,
+        cancelled: impl FnMut() -> bool,
         scope: SketchSolveScope,
         inputs: &dyn SketchProjectionInputs,
     ) -> DocumentSketchSolveOutcome {
-        let (mut candidate, mut stopped) = (self.clone(), false);
-        let mut poll = || {
-            stopped |= cancelled();
-            stopped
-        };
-        let reports = solve_ordered(
+        let mut candidate = self.clone();
+        let (reports, stopped) = run_scope(
             &mut candidate,
             parameters,
             options,
-            &mut poll,
+            cancelled,
             scope,
             inputs,
         );
-        finish_batch(self, candidate, reports, poll())
+        finish_batch(self, candidate, reports, stopped)
     }
+}
+
+fn run_scope(
+    candidate: &mut DocumentSketches,
+    parameters: &ParameterCollection<u64>,
+    options: SolveOptions,
+    mut cancelled: impl FnMut() -> bool,
+    scope: SketchSolveScope,
+    inputs: &dyn SketchProjectionInputs,
+) -> (Vec<DocumentSketchSolveReport>, bool) {
+    let mut stopped = false;
+    let mut poll = || {
+        stopped |= cancelled();
+        stopped
+    };
+    let reports = solve_ordered(candidate, parameters, options, &mut poll, scope, inputs);
+    (reports, poll())
 }
 
 fn solve_options(

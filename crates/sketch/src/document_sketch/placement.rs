@@ -148,22 +148,21 @@ impl SketchPlacement {
         recipe: &PlacedSketchRecipe,
         version: u32,
     ) -> Result<Option<Self>, SketchError> {
-        let fixed_or_work = (
+        let surface = has_surface_placement(recipe);
+        let key = (
             recipe.plane,
             recipe.plane_options,
             recipe.plane_feature,
-            recipe.plane_face.is_some(),
-            recipe.plane_origin.is_some(),
-            recipe.wrapped_cylinder.is_some(),
+            surface,
         );
-        match fixed_or_work {
-            (Some(f), Some(o), None, false, false, false) => {
+        match key {
+            (Some(f), Some(o), None, false) => {
                 Ok(Some(SketchPlane::from_recipe(f, o).map(Self::Fixed)?))
             }
-            (None, None, Some(f), false, false, false) if version >= 2 && f.0 != 0 => {
+            (None, None, Some(f), false) if version >= 2 && f.0 != 0 => {
                 Ok(Some(Self::WorkPlane(f)))
             }
-            (None, None, None, _, _, _) => Self::decode_surface_placement(recipe, version),
+            (None, None, None, _) => Self::decode_surface_placement(recipe, version),
             _ => Ok(None),
         }
     }
@@ -187,6 +186,12 @@ impl SketchPlacement {
         }
     }
 }
+fn has_surface_placement(recipe: &PlacedSketchRecipe) -> bool {
+    recipe.plane_face.is_some()
+        || recipe.plane_origin.is_some()
+        || recipe.wrapped_cylinder.is_some()
+}
+
 impl PlacedSketch {
     /// Inspect the authored reference; example: `placed.placement()` for dependency queries.
     pub fn placement(&self) -> SketchPlacement {

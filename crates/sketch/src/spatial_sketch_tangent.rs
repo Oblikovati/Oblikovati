@@ -52,10 +52,16 @@ fn validate_one_tangent(
             "spatial tangent constraint {id:?} spline {sp:?}: expected a spline in the same sketch"
         ));
     }
-    let known = [line_ids, arc_ids, spline_ids]
-        .iter()
-        .any(|s| s.contains(&conn));
-    if !known || conn == sp {
+    require_connected_curve(id, sp, conn, [line_ids, arc_ids, spline_ids])
+}
+
+fn require_connected_curve(
+    id: SketchEntityId,
+    sp: SketchEntityId,
+    conn: SketchEntityId,
+    sets: [&BTreeSet<SketchEntityId>; 3],
+) -> Result<(), String> {
+    if conn == sp || !sets.iter().any(|s| s.contains(&conn)) {
         return Err(format!(
             "spatial tangent constraint {id:?} ({sp:?}, {conn:?}): expected a distinct connected curve in the same sketch"
         ));

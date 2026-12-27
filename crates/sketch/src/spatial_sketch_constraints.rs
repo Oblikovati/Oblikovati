@@ -330,15 +330,13 @@ fn validate_fix_constraints(
     arc_ids: &BTreeSet<SketchEntityId>,
     identities: &mut BTreeSet<SketchEntityId>,
 ) -> Result<(), String> {
+    let sets = [point_ids, line_ids, arc_ids];
     for fix in fix_constraints {
         require_unique_id("spatial fix constraint", fix.id, identities)?;
-        let known = [point_ids, line_ids, arc_ids]
-            .iter()
-            .any(|s| s.contains(&fix.entity));
-        if !known {
+        if !sets.iter().any(|s| s.contains(&fix.entity)) {
+            let (id, entity) = (fix.id, fix.entity);
             return Err(format!(
-                "spatial fix constraint {:?} entity {:?}: expected a point, line, or arc in the same sketch",
-                fix.id, fix.entity
+                "spatial fix constraint {id:?} entity {entity:?}: expected a point, line, or arc in the same sketch"
             ));
         }
     }

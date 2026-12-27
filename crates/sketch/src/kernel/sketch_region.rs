@@ -258,10 +258,14 @@ fn append_resolved_profile_edges(
         (PlanarGeometry::Ellipse { frame, radii }, None) => {
             append_ellipse_edge(frame.center, frame.axis, *radii, edges)
         }
-        (geom, _) => Err(SketchRegionFailure(format!(
-            "sketch curve {entity:?} {geom:?}: expected a line, circle, arc or ellipse"
-        ))),
+        (geom, _) => Err(unsupported_profile_curve(entity, geom)),
     }
+}
+
+fn unsupported_profile_curve(entity: SketchEntityId, geom: &PlanarGeometry) -> SketchRegionFailure {
+    SketchRegionFailure(format!(
+        "sketch curve {entity:?} {geom:?}: expected a line, circle, arc or ellipse"
+    ))
 }
 
 fn append_line_edge(

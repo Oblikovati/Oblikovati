@@ -5,6 +5,8 @@ use crate::sketch::{Sketch2D, SketchError};
 use oblikovati_parameters::ParameterCollection;
 use oblikovati_solve::diagnostics::ConstraintStructure;
 
+type NewPlacedParts = (DocumentSketchId, String, SketchPlacement, Sketch2D);
+
 impl PlacedSketch {
     pub(super) fn new(
         id: DocumentSketchId,
@@ -12,13 +14,15 @@ impl PlacedSketch {
         placement: SketchPlacement,
         geometry: Sketch2D,
     ) -> Self {
+        Self::from_parts((id, name.into(), placement, geometry))
+    }
+
+    fn from_parts((id, name, placement, geometry): NewPlacedParts) -> Self {
         Self {
             id,
-            name: name.into(),
+            name,
             visible: true,
-            constraints_shown: false,
-            degrees_of_freedom_shown: false,
-            hidden_constraint_glyphs: Default::default(),
+            glyph_display: Default::default(),
             line_style: SketchLineStyle::default(),
             placement,
             orientation: None,

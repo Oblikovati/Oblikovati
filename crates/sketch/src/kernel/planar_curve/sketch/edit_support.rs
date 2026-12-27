@@ -206,9 +206,7 @@ impl ArcFrame {
         counter_clockwise: bool,
     ) -> Option<Self> {
         let radius = (start_pos[0] - center[0]).hypot(start_pos[1] - center[1]);
-        if radius <= PARAM_TOLERANCE {
-            return None;
-        }
+        (radius > PARAM_TOLERANCE).then_some(())?;
         let (start_angle, end_angle, span) =
             arc_sweep(center, start_pos, end_pos, counter_clockwise);
         (span > ANGLE_TOLERANCE).then_some(Self {

@@ -96,10 +96,14 @@ impl SpatialSketchHelix {
                 "spatial helix {id:?}: taper collapses end radius to {end_r}"
             ));
         }
+        self.validate_start_angle()
+    }
+
+    fn validate_start_angle(&self) -> Result<(), String> {
         if !self.start_angle_radians.is_finite() {
+            let (id, start) = (self.id, self.start_angle_radians);
             return Err(format!(
-                "spatial helix {id:?} start_angle {}: expected a finite angle in radians",
-                self.start_angle_radians
+                "spatial helix {id:?} start_angle {start}: expected a finite angle in radians"
             ));
         }
         Ok(())

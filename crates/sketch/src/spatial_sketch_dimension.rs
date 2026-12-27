@@ -248,21 +248,22 @@ fn validate_dimension_kind(
     arc_ids: &BTreeSet<SketchEntityId>,
 ) -> Result<(), String> {
     use SpatialSketchDimensionKind as K;
+    let id = dim.id;
     match dim.kind {
-        K::Length { line } if !line_ids.contains(&line) => Err(format!(
-            "spatial dimension {:?}: line {line:?} not in sketch",
-            dim.id
-        )),
+        K::Length { line } if !line_ids.contains(&line) => {
+            Err(missing_dim_entity(id, "line", line))
+        }
         K::Angle {
             first_line,
             second_line,
         } => validate_angle_dimension(dim, first_line, second_line, line_ids),
-        K::Radius { arc } if !arc_ids.contains(&arc) => Err(format!(
-            "spatial dimension {:?}: arc {arc:?} not in sketch",
-            dim.id
-        )),
+        K::Radius { arc } if !arc_ids.contains(&arc) => Err(missing_dim_entity(id, "arc", arc)),
         _ => Ok(()),
     }
+}
+
+fn missing_dim_entity(id: SketchEntityId, kind: &str, entity: SketchEntityId) -> String {
+    format!("spatial dimension {id:?}: {kind} {entity:?} not in sketch")
 }
 
 fn validate_angle_dimension(

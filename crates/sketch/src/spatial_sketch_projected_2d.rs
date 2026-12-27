@@ -394,7 +394,15 @@ fn validate_circle_frame(
             "spatial circle {id:?}: normal {normal:?} and x_axis {x_axis:?} must be nonzero"
         ));
     };
-    let ortho = dot3(n, x).abs();
+    require_orthogonal_circle_axes(id, normal, x_axis, dot3(n, x).abs())
+}
+
+fn require_orthogonal_circle_axes(
+    id: SketchEntityId,
+    normal: [f64; 3],
+    x_axis: [f64; 3],
+    ortho: f64,
+) -> Result<(), String> {
     if ortho > crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
         return Err(format!(
             "spatial circle {id:?}: x_axis {x_axis:?} not orthogonal to normal {normal:?} (|dot|={ortho:.3e})"

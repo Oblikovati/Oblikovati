@@ -182,18 +182,16 @@ fn validate_line_endpoints(
     line: &SpatialSketchLine,
     points: &BTreeSet<SketchEntityId>,
 ) -> Result<(), String> {
-    let [start, end] = line.endpoints;
+    let ([start, end], id) = (line.endpoints, line.id);
     if start == end {
         return Err(format!(
-            "spatial line {:?} repeats endpoint {start:?}: expected two distinct points",
-            line.id
+            "spatial line {id:?} repeats endpoint {start:?}: expected two distinct points"
         ));
     }
     for endpoint in line.endpoints {
         if !points.contains(&endpoint) {
             return Err(format!(
-                "spatial line {:?} endpoint {endpoint:?}: expected a point in the same sketch",
-                line.id
+                "spatial line {id:?} endpoint {endpoint:?}: expected a point in the same sketch"
             ));
         }
     }

@@ -112,6 +112,11 @@ impl SpatialSketchProjectedCurve {
                 "spatial projected curve {id:?}: AlongVector mode requires a direction"
             ));
         }
+        self.validate_projected_points()
+    }
+
+    fn validate_projected_points(&self) -> Result<(), String> {
+        let id = self.id;
         if self.projected_points.len() < 2 {
             return Err(format!(
                 "spatial projected curve {id:?}: expected at least 2 projected points"

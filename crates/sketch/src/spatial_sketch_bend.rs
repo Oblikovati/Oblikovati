@@ -25,31 +25,24 @@ pub fn compute_corner_bend(
     }
     let ((ua, la), (ub, lb)) = corner_unit_rays(corner, other_a, other_b)?;
     let (theta, setback) = bend_angle_and_setback(ua, ub, la.min(lb), radius)?;
-    build_computed_bend(corner, ua, ub, theta, setback, radius)
+    build_computed_bend((corner, ua, ub), (theta, setback, radius))
 }
 
 fn build_computed_bend(
-    corner: [f64; 3],
-    ua: [f64; 3],
-    ub: [f64; 3],
-    theta: f64,
-    setback: f64,
-    radius: f64,
+    (corner, ua, ub): ([f64; 3], [f64; 3], [f64; 3]),
+    (theta, setback, radius): (f64, f64, f64),
 ) -> Result<ComputedBend, String> {
-    let (tangent_a, tangent_b) = (
-        add(corner, scale(ua, setback)),
-        add(corner, scale(ub, setback)),
-    );
+    let tangent_a = add(corner, scale(ua, setback));
+    let tangent_b = add(corner, scale(ub, setback));
     let (bisector, center, normal) =
         bend_center_and_normal(corner, ua, ub, tangent_a, tangent_b, theta, radius)?;
     let text_position = add(center, scale(scale(bisector, -1.0), radius + 1.15));
-    let sweep_radians = std::f64::consts::PI - theta;
     Ok(ComputedBend {
         tangent_a,
         tangent_b,
         center,
         normal,
-        sweep_radians,
+        sweep_radians: std::f64::consts::PI - theta,
         text_position,
     })
 }

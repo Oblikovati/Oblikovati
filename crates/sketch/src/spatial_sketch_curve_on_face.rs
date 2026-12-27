@@ -229,14 +229,12 @@ impl SpatialSketch {
         pitch: f64,
         revolutions: f64,
     ) -> Result<Self, String> {
-        let helix = Self::default_helix(id, axis, start_point, (diameter, pitch, revolutions));
+        let helix = Self::default_helix((id, axis, start_point), (diameter, pitch, revolutions));
         self.with_helices_and_points(Vec::new(), vec![helix])
     }
 
     fn default_helix(
-        id: SketchEntityId,
-        [axis_start, axis_end]: [[f64; 3]; 2],
-        start_point: [f64; 3],
+        (id, [axis_start, axis_end], start_point): (SketchEntityId, [[f64; 3]; 2], [f64; 3]),
         (diameter, pitch, revolutions): (f64, f64, f64),
     ) -> super::SpatialSketchHelix {
         super::SpatialSketchHelix {
