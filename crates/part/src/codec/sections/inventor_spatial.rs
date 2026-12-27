@@ -97,13 +97,18 @@ fn append_sketch_node(
     require_sketch_owner(part, node, owner)?;
     let sketch = sketches
         .entry(owner)
-        .or_insert_with(|| InventorSpatialSketch {
-            node: owner,
-            name: part.name(owner),
-            points: Vec::new(),
-            lines: Vec::new(),
-        });
+        .or_insert_with(|| new_spatial_sketch(part, owner));
     append_geometry(sketch, geometry, node)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn new_spatial_sketch(part: &Part<'_>, owner: usize) -> InventorSpatialSketch {
+    InventorSpatialSketch {
+        node: owner,
+        name: part.name(owner),
+        points: Vec::new(),
+        lines: Vec::new(),
+    }
 }
 
 #[cfg(not(target_arch = "wasm32"))]

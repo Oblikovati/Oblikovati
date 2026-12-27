@@ -52,12 +52,7 @@ impl LegacyPartCandidate {
         key: &[u8],
     ) -> Result<LegacyExtrusionFaceProducer, PackageCodecError> {
         let lineage = face_lineage(key)?;
-        let mut producers = self.extrusions.iter().filter_map(|f| {
-            extrusion_role(lineage, &f.name).map(|role| LegacyExtrusionFaceProducer {
-                creation_sequence: f.creation_sequence,
-                role,
-            })
-        });
+        let mut producers = self.matching_face_producers(lineage);
         let first = producers.next().ok_or_else(|| {
             failure(format!(
                 "face key {key:?}: expected one supported extrusion face producer"
@@ -69,6 +64,18 @@ impl LegacyPartCandidate {
             )));
         }
         Ok(first)
+    }
+
+    fn matching_face_producers<'a>(
+        &'a self,
+        lineage: &'a str,
+    ) -> impl Iterator<Item = LegacyExtrusionFaceProducer> + 'a {
+        self.extrusions.iter().filter_map(move |f| {
+            extrusion_role(lineage, &f.name).map(|role| LegacyExtrusionFaceProducer {
+                creation_sequence: f.creation_sequence,
+                role,
+            })
+        })
     }
 }
 

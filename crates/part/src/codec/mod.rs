@@ -46,16 +46,11 @@ impl PartCodec {
 
 impl DocumentPackageCodec for PartDocument {
     fn encode_package(&self) -> Result<RawDocumentPackage, PackageCodecError> {
-        let base_pkg = self.preserved_package().cloned().unwrap_or_else(|| {
-            RawDocumentPackage::empty(DocumentKind::Part, &self.base().metadata().display_name)
-        });
+        let base_pkg = self.base_package_for_encode();
         let pkg = encode_core_sections(&base_pkg, self)?;
         let pkg = encode_part_sections(pkg, self)?;
         let pkg = capture_parameter_ids_after_schema_upgrade(pkg, self)?;
-        let shown = self
-            .parameters()
-            .with_exposed_properties(&self.base().metadata().properties)
-            .map_err(|cause| PackageCodecError::new(cause.to_string()))?;
+        let shown = self.exposed_properties_for_encode()?;
         let mut pkg = metadata::capture_from_base(
             &pkg,
             (self.base(), &shown),
@@ -70,25 +65,61 @@ impl DocumentPackageCodec for PartDocument {
     fn decode_package(package: &RawDocumentPackage) -> Result<Self, PackageCodecError> {
         require_part_kind(package)?;
         let part_pkg = PartPackage::from_raw(package.clone());
-        let params = ParameterCodec::restore_document_parameters(package)?;
-        let decoded = decode_sketches_compat(package)?;
-        let sketches = decoded.sketches;
-        let (features, feature_hw) = decode_features_compat(&part_pkg)?;
-        let hw = feature_hw.max(decoded.high_water);
-        let mut base = build_restored_base(package, &params.ids, &sketches, &features, hw)?;
-        let meta = metadata::restore_into_base(package, &mut base)?;
-        let properties = &mut base.metadata_mut().properties;
-        params.parameters.remove_exposed_properties(properties);
-        let assets = AssetCodec::restore_assets(package)?;
-        let core = DecodedCore {
-            base,
-            parameters: params.parameters,
-            sketches,
-            dimension_names: decoded.dimension_names,
-            features,
-            assets,
-        };
+        let (core, meta) = decode_core(package, &part_pkg)?;
         decode_part_fields(&part_pkg, core, meta, package.clone())
+    }
+}
+
+impl PartDocument {
+    fn base_package_for_encode(&self) -> RawDocumentPackage {
+        self.preserved_package().cloned().unwrap_or_else(|| {
+            RawDocumentPackage::empty(DocumentKind::Part, &self.base().metadata().display_name)
+        })
+    }
+
+    fn exposed_properties_for_encode(
+        &self,
+    ) -> Result<oblikovati_foundation::DocumentProperties, PackageCodecError> {
+        self.parameters()
+            .with_exposed_properties(&self.base().metadata().properties)
+            .map_err(|cause| PackageCodecError::new(cause.to_string()))
+    }
+}
+
+fn decode_core(
+    package: &RawDocumentPackage,
+    part_pkg: &PartPackage,
+) -> Result<(DecodedCore, metadata::RestoredBaseMetadata), PackageCodecError> {
+    let params = ParameterCodec::restore_document_parameters(package)?;
+    let decoded = decode_sketches_compat(package)?;
+    let (features, feature_hw) = decode_features_compat(part_pkg)?;
+    let hw = feature_hw.max(decoded.high_water);
+    let mut base = build_restored_base(package, &params.ids, &decoded.sketches, &features, hw)?;
+    let meta = metadata::restore_into_base(package, &mut base)?;
+    params
+        .parameters
+        .remove_exposed_properties(&mut base.metadata_mut().properties);
+    let assets = AssetCodec::restore_assets(package)?;
+    Ok((
+        assemble_decoded_core(base, params.parameters, decoded, features, assets),
+        meta,
+    ))
+}
+
+fn assemble_decoded_core(
+    base: DocumentBase,
+    parameters: oblikovati_parameters::ParameterSheet,
+    decoded: DecodedSketches,
+    features: FeatureSequence<PartFeatureDefinition>,
+    assets: oblikovati_assets::DocumentAssets,
+) -> DecodedCore {
+    DecodedCore {
+        base,
+        parameters,
+        sketches: decoded.sketches,
+        dimension_names: decoded.dimension_names,
+        features,
+        assets,
     }
 }
 

@@ -42,10 +42,7 @@ fn project_one_planar_sketch(
     entity_ids: &mut RecipeIdAllocator,
     unsupported: &mut Vec<String>,
 ) -> Result<Option<(String, DocumentSketchId)>, PackageCodecError> {
-    let name = source
-        .name
-        .clone()
-        .unwrap_or_else(|| format!("Sketch{}", source.index));
+    let name = planar_sketch_name(source);
     let Some(plane) = extract_sketch_plane(source, &name, unsupported) else {
         return Ok(None);
     };
@@ -55,6 +52,13 @@ fn project_one_planar_sketch(
         .add(id, &name, plane, geometry)
         .map_err(|error| inventor_error(format!("Inventor sketch {name:?}: {error}")))?;
     Ok(Some((name, id)))
+}
+
+fn planar_sketch_name(source: &Sketch) -> String {
+    source
+        .name
+        .clone()
+        .unwrap_or_else(|| format!("Sketch{}", source.index))
 }
 
 pub(super) fn project_spatial_sketches(

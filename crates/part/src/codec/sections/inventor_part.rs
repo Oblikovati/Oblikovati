@@ -8,6 +8,9 @@ mod sketches;
 
 use super::{DocumentPackage, PackageCodecError};
 
+#[cfg(not(target_arch = "wasm32"))]
+type SketchNameMap = std::collections::BTreeMap<String, crate::document_sketch::DocumentSketchId>;
+
 /// Resource key retaining original Inventor source bytes without loss.
 pub const INVENTOR_SOURCE_RESOURCE: &str = "inventor/source";
 
@@ -75,26 +78,34 @@ impl InventorProjectionState {
         &mut self,
         bytes: &[u8],
         part: &corliss::model::Part<'_>,
-    ) -> Result<
-        std::collections::BTreeMap<String, crate::document_sketch::DocumentSketchId>,
-        PackageCodecError,
-    > {
-        let units = crate::units::UnitsOfMeasure::default();
-        let by_name = sketches::project_planar_sketches(
+    ) -> Result<SketchNameMap, PackageCodecError> {
+        let by_name = self.project_planar_sketches(part)?;
+        self.project_spatial_sketches(bytes)?;
+        Ok(by_name)
+    }
+
+    fn project_planar_sketches(
+        &mut self,
+        part: &corliss::model::Part<'_>,
+    ) -> Result<SketchNameMap, PackageCodecError> {
+        sketches::project_planar_sketches(
             part,
             &mut self.sketches,
             &mut self.sketch_ids,
             &mut self.entity_ids,
             &mut self.unsupported,
-        )?;
+        )
+    }
+
+    fn project_spatial_sketches(&mut self, bytes: &[u8]) -> Result<(), PackageCodecError> {
+        let units = crate::units::UnitsOfMeasure::default();
         sketches::project_spatial_sketches(
             bytes,
             &units,
             &mut self.sketches,
             &mut self.sketch_ids,
             &mut self.entity_ids,
-        )?;
-        Ok(by_name)
+        )
     }
 
     fn into_package(self, raw_bytes: &[u8]) -> Result<DocumentPackage, PackageCodecError> {

@@ -8,6 +8,7 @@ pub mod inventor_part;
 pub mod inventor_spatial;
 pub mod ipart_factory;
 pub mod legacy_cap_stage;
+mod legacy_cap_stage_validate;
 pub mod legacy_face_offset;
 pub mod legacy_part;
 pub mod model_states;
