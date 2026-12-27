@@ -105,23 +105,51 @@ pub(crate) fn collect_part_face_meshes_with_assets(
     Ok(out)
 }
 
+/// Resolve a body's uniform display color when the part has no per-face appearance overrides.
+fn uniform_body_color(
+    part: &PartDocument,
+    libs: Option<AssetLibs<'_>>,
+    body_ref: Option<&oblikovati_assets::AssignmentReference>,
+) -> Option<Option<[f32; 4]>> {
+    let has_face_overrides = part
+        .assets()
+        .assignments
+        .face_appearances()
+        .next()
+        .is_some();
+    (!has_face_overrides).then(|| resolve_face_color(part, libs?, body_ref?, None))
+}
+
 fn push_body_faces(
     (part, libs): (&PartDocument, Option<AssetLibs<'_>>),
     (feature_id, body_ref): (FeatureId, Option<&oblikovati_assets::AssignmentReference>),
     meshes: impl IntoIterator<Item = (oblikovati_part::NamedFaceMesh, Option<[f32; 4]>)>,
     out: &mut Vec<WorkspaceFaceMesh>,
 ) {
+    let uniform = uniform_body_color(part, libs, body_ref);
     for (mesh, color) in meshes {
-        let color = face_display_color(part, libs, body_ref, &mesh.key, color);
         let is_overlay = mesh.key.is_empty();
-        out.push(WorkspaceFaceMesh {
-            feature_id,
-            color,
-            is_overlay,
-            face_key: mesh.key,
-            triangles: mesh.triangles,
-            normals: mesh.normals,
-        });
+        let color = match uniform {
+            Some(body) => color.or_else(|| (!is_overlay).then_some(body).flatten()),
+            None => face_display_color(part, libs, body_ref, &mesh.key, color),
+        };
+        out.push(workspace_face_mesh(feature_id, color, is_overlay, mesh));
+    }
+}
+
+fn workspace_face_mesh(
+    feature_id: FeatureId,
+    color: Option<[f32; 4]>,
+    is_overlay: bool,
+    mesh: oblikovati_part::NamedFaceMesh,
+) -> WorkspaceFaceMesh {
+    WorkspaceFaceMesh {
+        feature_id,
+        color,
+        is_overlay,
+        face_key: mesh.key,
+        triangles: mesh.triangles,
+        normals: mesh.normals,
     }
 }
 
@@ -134,7 +162,7 @@ fn face_display_color(
 ) -> Option<[f32; 4]> {
     existing.or_else(|| {
         (!face_key.is_empty())
-            .then(|| resolve_face_color(part, libraries?, body_ref?, face_key))
+            .then(|| resolve_face_color(part, libraries?, body_ref?, Some(face_key)))
             .flatten()
     })
 }
@@ -154,9 +182,9 @@ fn resolve_face_color(
         &oblikovati_assets::BuiltinAssetCatalog,
     ),
     body_ref: &oblikovati_assets::AssignmentReference,
-    face_key: &[u8],
+    face_key: Option<&[u8]>,
 ) -> Option<[f32; 4]> {
-    let face_ref = assignment_ref(face_key);
+    let face_ref = face_key.and_then(assignment_ref);
     let asset = part
         .assets()
         .resolve_entity_appearance(project, catalog, body_ref, face_ref.as_ref())

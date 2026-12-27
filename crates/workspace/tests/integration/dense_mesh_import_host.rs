@@ -131,3 +131,29 @@ fn the_work_on_a_dense_box_does_not_grow_quadratically() {
         );
     }
 }
+
+#[test]
+fn forty_by_forty_box_import_and_datum_bounds_stay_fast() {
+    let squares = 40;
+    let triangles = 12 * squares * squares;
+    let name = format!("oblikovati_dense_40x40_{}.stl", std::process::id());
+    let path = std::env::temp_dir().join(name);
+    write_stl(&path, &box_triangles(squares));
+    let ([import, bounds, pick], body) = measured_run(&path);
+    std::fs::remove_file(&path).unwrap();
+    assert_eq!(body["faces"], triangles, "40x40 box = 19,200 triangles");
+    assert_eq!(body["edges"], triangles * 3 / 2);
+    // Regression guard for #4410: previously 20k triangles took ~8s in datum bounds alone.
+    assert!(
+        import < Duration::from_secs(10),
+        "40x40 import+display took {import:?} (expected < 10s in debug)"
+    );
+    assert!(
+        bounds < Duration::from_secs(1),
+        "40x40 datum bounds took {bounds:?} (expected < 1s in debug)"
+    );
+    assert!(
+        pick < Duration::from_secs(2),
+        "40x40 vertex pick took {pick:?} (expected < 2s in debug)"
+    );
+}
