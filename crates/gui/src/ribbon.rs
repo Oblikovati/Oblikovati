@@ -23,19 +23,14 @@ impl DocumentRibbon {
         ),
         retain_empty_panels: bool,
     ) {
-        use crate::application::ribbon_customization::interface_export::InterfaceExport;
-        self.customization.panel(
-            ui,
-            commands,
-            actions,
-            retain_empty_panels,
-            InterfaceExport {
-                ribbon: &self.display,
-                quick_access,
-                marking_menu_enabled: workspace.marking_menu_enabled,
-                mini_toolbar_visible: workspace.selection_toolbar_visible,
-            },
-        );
+        let export = crate::application::ribbon_customization::interface_export::InterfaceExport {
+            ribbon: &self.display,
+            quick_access,
+            marking_menu_enabled: workspace.marking_menu_enabled,
+            mini_toolbar_visible: workspace.selection_toolbar_visible,
+        };
+        self.customization
+            .panel(ui, commands, actions, retain_empty_panels, export);
     }
 
     pub(crate) fn draw_aux_docks(
@@ -89,25 +84,26 @@ pub(crate) enum RibbonTab {
 }
 impl RibbonTab {
     pub(crate) fn label(self) -> &'static str {
-        match self {
-            Self::GetStarted => "Get Started",
-            Self::Model => "3D Model",
-            Self::SheetMetal => "Sheet Metal",
-            Self::Assemble => "Assemble",
-            Self::PlaceViews => "Place Views",
-            Self::Annotate => "Annotate",
-            Self::Presentation => "Presentation",
-            Self::Sketch => "Sketch",
-            Self::Sketch3D => "3D Sketch",
-            Self::Inspect => "Inspect",
-            Self::Freeform => "Freeform",
-            Self::AdvancedSurfaces => "Surface",
-            Self::Repair => "Repair",
-            Self::Analysis => "Analysis",
-            Self::Tools => "Tools",
-            Self::Manage => "Manage",
-            Self::View => "View",
-        }
+        const LABELS: [&str; 17] = [
+            "Get Started",
+            "3D Model",
+            "Sheet Metal",
+            "Assemble",
+            "Place Views",
+            "Annotate",
+            "Presentation",
+            "Sketch",
+            "3D Sketch",
+            "Inspect",
+            "Freeform",
+            "Surface",
+            "Repair",
+            "Analysis",
+            "Tools",
+            "Manage",
+            "View",
+        ];
+        LABELS[self as usize]
     }
 
     pub(crate) fn from_label(label: &str) -> Option<Self> {
@@ -214,27 +210,31 @@ impl DocumentRibbon {
         home_over_document: Option<u64>,
     ) -> Option<RibbonTab> {
         let selected = match (home_over_document, self.before_home) {
-            (Some(document), None) => {
-                self.before_home = Some((document, self.active, self.display.placement));
+            (Some(doc), None) => {
+                self.before_home = Some((doc, self.active, self.display.placement));
                 self.display.placement = RibbonPlacement::Top;
                 (self.active == RibbonTab::Tools).then_some(RibbonTab::Tools)
             }
-            (None, Some((saved_document, tab, placement))) => {
-                self.before_home = None;
-                // Selecting a document can dismiss the flyout before the workspace changes.
-                let opened_tools =
-                    self.display.mode == RibbonDisplay::Tabs && self.active == RibbonTab::Tools;
-                self.display.placement = placement;
-                (document == Some(saved_document)).then_some(if opened_tools {
-                    RibbonTab::Tools
-                } else {
-                    tab
-                })
+            (None, Some((saved, tab, placement))) => {
+                self.restore_from_home(document, saved, tab, placement)
             }
             _ => return None,
         };
         self.display.clear_workspace_temporary();
         selected
+    }
+    fn restore_from_home(
+        &mut self,
+        document: Option<u64>,
+        saved: u64,
+        tab: RibbonTab,
+        placement: RibbonPlacement,
+    ) -> Option<RibbonTab> {
+        self.before_home = None;
+        let opened_tools =
+            self.display.mode == RibbonDisplay::Tabs && self.active == RibbonTab::Tools;
+        self.display.placement = placement;
+        (document == Some(saved)).then_some(if opened_tools { RibbonTab::Tools } else { tab })
     }
     pub(crate) fn prepare(&mut self, state: &GuiCommandState) -> RibbonFrame {
         let key = document_ribbon_key(state);
@@ -292,26 +292,19 @@ impl DocumentRibbon {
     fn update_contextual_tab(
         &mut self,
         document: Option<u64>,
-        identity: &(RibbonKey, bool, bool, bool, bool, bool, bool),
+        id: &(RibbonKey, bool, bool, bool, bool, bool, bool),
         tabs: &[RibbonTab],
     ) {
-        let was_sketch = self
-            .previous
-            .as_ref()
-            .is_some_and(|(_, s, _, _, _, _, _)| *s);
-        if identity.1 && !was_sketch && document == self.previous_document {
-            self.pre_sketch_tab = document.map(|id| (id, self.active));
+        let was_sketch = self.previous.as_ref().is_some_and(|p| p.1);
+        if id.1 && !was_sketch && document == self.previous_document {
+            self.pre_sketch_tab = document.map(|doc| (doc, self.active));
         }
-        if self.keep_tab_after_sketch(identity, tabs) {
+        if self.keep_tab_after_sketch(id, tabs) {
             return;
         }
         self.active = self
-            .restored_part_tab(document, identity, tabs)
-            .unwrap_or_else(|| {
-                contextual_tab(
-                    tabs, identity.1, identity.2, identity.3, identity.4, identity.6,
-                )
-            });
+            .restored_part_tab(document, id, tabs)
+            .unwrap_or_else(|| contextual_tab(tabs, id.1, id.2, id.3, id.4, id.6));
     }
     fn restored_part_tab(
         &self,

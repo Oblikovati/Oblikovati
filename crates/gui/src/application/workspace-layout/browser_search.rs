@@ -44,17 +44,9 @@ pub(super) fn matching_rows(browser: &GuiModelBrowser, query: &str) -> Vec<Resul
     if browser.has_origin {
         push_matching_branch(&mut results, "Origin", &ORIGIN_ROWS, query, true);
     }
-    let sketches: Vec<&str> = browser
-        .sketches
-        .iter()
-        .map(|row| row.name.as_str())
-        .collect();
+    let sketches: Vec<&str> = browser.sketches.iter().map(|r| r.name.as_str()).collect();
     push_matching_branch(&mut results, "Sketches", &sketches, query, false);
-    let features: Vec<&str> = browser
-        .features
-        .iter()
-        .map(|row| row.name.as_str())
-        .collect();
+    let features: Vec<&str> = browser.features.iter().map(|r| r.name.as_str()).collect();
     push_matching_branch(&mut results, "Features", &features, query, false);
     results.extend(matching_occurrences(&browser.occurrences, query, 0));
     results
@@ -64,27 +56,24 @@ fn match_bodies(results: &mut Vec<ResultRow>, browser: &GuiModelBrowser, query: 
         return;
     }
     if match_start("Solid Bodies", query).is_some() {
-        let bodies: Vec<&str> = browser
-            .bodies
-            .iter()
-            .map(|body| body.name.as_str())
-            .collect();
-        push_matching_branch(results, "Solid Bodies", &bodies, query, false);
-        return;
+        let bodies: Vec<&str> = browser.bodies.iter().map(|b| b.name.as_str()).collect();
+        return push_matching_branch(results, "Solid Bodies", &bodies, query, false);
     }
     let bodies = matching_bodies(browser, query);
-    if bodies.is_empty() {
-        return;
+    if !bodies.is_empty() {
+        results.push(plain_row(0, "Solid Bodies".into(), false));
+        for (body, feature) in bodies {
+            push_matching_body(results, body, feature, query);
+        }
     }
-    results.push(ResultRow {
-        depth: 0,
-        text: "Solid Bodies".into(),
-        is_match: false,
+}
+fn plain_row(depth: usize, text: String, is_match: bool) -> ResultRow {
+    ResultRow {
+        depth,
+        text,
+        is_match,
         expandable: false,
         origin_index: None,
-    });
-    for (body, feature) in bodies {
-        push_matching_body(results, body, feature, query);
     }
 }
 fn matching_bodies<'a>(browser: &'a GuiModelBrowser, query: &str) -> Vec<(&'a str, String)> {
@@ -151,13 +140,7 @@ fn matching_occurrences(
         let children = matching_occurrences(&row.children, query, depth + 1);
         let is_match = match_start(&row.name, query).is_some();
         if is_match || !children.is_empty() {
-            results.push(ResultRow {
-                depth,
-                text: row.name.clone(),
-                is_match,
-                expandable: false,
-                origin_index: None,
-            });
+            results.push(plain_row(depth, row.name.clone(), is_match));
             results.extend(children);
         }
     }
@@ -193,13 +176,11 @@ pub(crate) fn search_results(
         let drawing = state
             .document
             .and_then(|id| state.drawing_documents.get(&id));
-        drawing_results(ui, drawing, query);
-        return;
+        return drawing_results(ui, drawing, query);
     }
     let rows = matching_rows(browser, query);
     if rows.is_empty() {
-        ui.muted_text(NO_RESULTS);
-        return;
+        return ui.muted_text(NO_RESULTS);
     }
     draw_matching_rows(ui, state, view, actions, &rows, query);
 }
@@ -267,13 +248,13 @@ fn draw_row(
     if indent > 0. {
         ui.indent_by(indent);
     }
-    if let Some(index) = row.origin_index {
-        draw_origin_result(ui, state, view, actions, row, query, index);
-    } else if row.is_match {
-        result_row(ui, &row.text, query);
-    } else {
-        ui.muted_text(&row.text);
-        crate::accessibility::record_tree_item(ui, &row.text, true);
+    match (row.origin_index, row.is_match) {
+        (Some(idx), _) => draw_origin_result(ui, state, view, actions, row, query, idx),
+        (None, true) => result_row(ui, &row.text, query),
+        (None, false) => {
+            ui.muted_text(&row.text);
+            crate::accessibility::record_tree_item(ui, &row.text, true);
+        }
     }
     if indent > 0. {
         ui.unindent_by(indent);
@@ -288,12 +269,8 @@ fn draw_origin_result(
     query: &str,
     index: usize,
 ) {
-    let color = (!row.is_match).then(|| {
-        ui.push_style_color(
-            imgui::StyleColor::Text,
-            ui.style_color(imgui::StyleColor::TextDisabled),
-        )
-    });
+    let muted = ui.style_color(imgui::StyleColor::TextDisabled);
+    let color = (!row.is_match).then(|| ui.push_style_color(imgui::StyleColor::Text, muted));
     browser_origin::origin_row(ui, state, view, index, &row.text, actions);
     drop(color);
     if row.is_match {
@@ -332,20 +309,15 @@ fn highlight_item(ui: &Ui, row: &str, query: &str, label_offset: f32) {
     let Some(start) = match_start(row, query) else {
         return;
     };
-    // Lower-casing can change byte lengths; only a char boundary may slice the row.
-    let end = start + query.len();
-    let (Some(before), Some(matched)) = (row.get(..start), row.get(start..end)) else {
+    let (Some(before), Some(matched)) = (row.get(..start), row.get(start..start + query.len()))
+    else {
         return;
     };
-    let minimum = ui.item_rect_min();
-    let left = minimum[0] + label_offset + ui.calc_text_size(before)[0];
+    let min = ui.item_rect_min();
+    let left = min[0] + label_offset + ui.calc_text_size(before)[0];
     let right = left + ui.calc_text_size(matched)[0];
-    ui.get_window_draw_list()
-        .add_rect(
-            [left, minimum[1]],
-            [right, ui.item_rect_max()[1]],
-            HIGHLIGHT,
-        )
+    let list = ui.get_window_draw_list();
+    list.add_rect([left, min[1]], [right, ui.item_rect_max()[1]], HIGHLIGHT)
         .filled(true)
         .build();
 }

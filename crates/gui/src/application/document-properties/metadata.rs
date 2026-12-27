@@ -92,15 +92,7 @@ impl MetadataEditor {
         document: u64,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        ui.plain_text("Add or update a property");
-        ui.input_text("Property set", &mut self.set).build();
-        ui.tell_field("Property set", &self.set);
-        ui.input_text("Name", &mut self.name).build();
-        ui.tell_field("Name", &self.name);
-        ui.drop_list("Type", metadata_value::TYPES[self.kind])
-            .choose(&mut self.kind, &metadata_value::TYPES);
-        ui.input_text("Value", &mut self.value).build();
-        ui.tell_field("Value", &self.value);
+        self.draw_property_inputs(ui);
         let disabled = ui.begin_disabled(!self.can_set(state));
         if ui.push_button("Set property")
             && let Ok(action) = self.set_action(document)
@@ -111,6 +103,17 @@ impl MetadataEditor {
         if let Some(reason) = self.block_reason(state) {
             ui.plain_text_wrapped(reason);
         }
+    }
+    fn draw_property_inputs(&mut self, ui: &Ui) {
+        ui.plain_text("Add or update a property");
+        for (label, buf) in [("Property set", &mut self.set), ("Name", &mut self.name)] {
+            ui.input_text(label, buf).build();
+            ui.tell_field(label, buf);
+        }
+        ui.drop_list("Type", metadata_value::TYPES[self.kind])
+            .choose(&mut self.kind, &metadata_value::TYPES);
+        ui.input_text("Value", &mut self.value).build();
+        ui.tell_field("Value", &self.value);
     }
     fn can_set(&self, state: &GuiCommandState) -> bool {
         self.block_reason(state).is_none()
@@ -129,14 +132,12 @@ impl MetadataEditor {
         let row = state
             .document_properties
             .iter()
-            .find(|row| row.set == self.set && row.name == self.name)?;
+            .find(|r| r.set == self.set && r.name == self.name)?;
         if !row.from_parameter.is_empty() {
             return Some("Edit this property through its parameter.");
         }
-        if std::mem::discriminant(&row.value.value) != std::mem::discriminant(&value) {
-            return Some("Select the existing property type.");
-        }
-        None
+        (std::mem::discriminant(&row.value.value) != std::mem::discriminant(&value))
+            .then_some("Select the existing property type.")
     }
     fn set_action(&self, document: u64) -> Result<GuiShellAction, &'static str> {
         Ok(GuiShellAction::SetDocumentProperty(SetPropertyArgs {
