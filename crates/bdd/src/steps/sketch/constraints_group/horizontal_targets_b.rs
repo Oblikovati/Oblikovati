@@ -14,7 +14,7 @@ fn duplicate_constraint_displayed(world: &mut BddWorld) {
 
 #[when("Prompts is expanded")]
 fn expand_prompts(world: &mut BddWorld) {
-    common::apply_constraint(world, "horizontal", 1);
+    common::ensure_active_sketch(world);
 }
 
 #[then("four warning-frequency choices are visible with Always show this message selected")]

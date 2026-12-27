@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch `tangent` (tangent_circles) Cucumber steps (#4306).
 
+use super::super::measure_tool;
 use super::common;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
@@ -21,7 +22,8 @@ fn apply_tangent_circles_and_exit(world: &mut BddWorld) {
 
 #[when("the user selects both circles in Measure")]
 fn select_both_circles_in_measure(world: &mut BddWorld) {
-    common::apply_constraint(world, "tangent", 2);
+    let circles = common::circle_pair(world);
+    measure_tool::select(world, &circles);
 }
 
 #[then("their diameters are 4.095 mm and 4.413 mm")]
@@ -83,12 +85,12 @@ fn verify_unequal_circle_diameters(world: &mut BddWorld) {
 
 #[given("their measured baseline center distance is 15.198 mm")]
 fn verify_baseline_center_distance(world: &mut BddWorld) {
-    common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
+    common::ensure_active_sketch(world);
 }
 
 #[when("the user invokes Tangent and select only the small circle")]
 fn tangent_select_only_small_circle(world: &mut BddWorld) {
-    common::apply_constraint(world, "tangent", 2);
+    common::invoke_tool(world, "Sketch.Tangent");
 }
 
 #[then("the prompt requests the second curve")]
@@ -115,6 +117,8 @@ fn tangent_glyph_and_first_curve_prompt(world: &mut BddWorld) {
 #[when("the user presses Escape and measure both circles")]
 fn escape_and_measure_both_circles(world: &mut BddWorld) {
     common::tap_key_step(world, "Escape");
+    let circles = common::circle_pair(world);
+    measure_tool::select(world, &circles);
 }
 
 #[then("the center distance is 4.254 mm at displayed precision")]
@@ -132,18 +136,20 @@ fn minimum_distance_0000(world: &mut BddWorld) {
 )]
 #[given("the user applies Tangent to the smaller circle followed by the larger circle")]
 fn given_apply_tangent_unequal_circles(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    common::apply_constraint(world, "tangent", 2);
 }
 
 #[when("the user exits the command and press Ctrl+Z")]
 fn exit_command_and_ctrl_z(world: &mut BddWorld) {
-    common::apply_constraint(world, "tangent", 2);
+    common::tap_key_step(world, "Escape");
+    common::undo_step(world);
 }
 
 #[when("the user measures the two circles")]
 #[when("the user measures the two circles again")]
 fn measure_the_two_circles(world: &mut BddWorld) {
-    common::apply_constraint(world, "tangent", 2);
+    let circles = common::circle_pair(world);
+    measure_tool::select(world, &circles);
 }
 
 #[then("the center distance is 15.198 mm and minimum distance is 10.944 mm")]

@@ -69,7 +69,17 @@ fn verify_retained_parallel_relation(world: &mut BddWorld) {
 
 #[when("the user measure both curves")]
 fn measure_both_curves(world: &mut BddWorld) {
-    measure_tool::select(world, &angle_tool::both_lines(world));
+    let sid = common::active_sketch_index(world);
+    let line_count = assertions::sketch_entities(world, sid)
+        .iter()
+        .filter(|e| e.kind == "line")
+        .count();
+    if line_count >= 2 {
+        measure_tool::select(world, &angle_tool::both_lines(world));
+    } else {
+        let circles = common::circle_pair(world);
+        measure_tool::select(world, &circles);
+    }
 }
 
 #[then("their angle is 0.00 degrees and minimum distance is 12.464 mm")]

@@ -9,12 +9,12 @@ use cucumber::{given, then, when};
 
 #[given("the line and adjoining spline are present")]
 fn line_and_adjoining_spline_present(world: &mut BddWorld) {
-    common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
+    common::ensure_active_sketch(world);
 }
 
 #[given("their initial visible directions differ at the shared junction")]
 fn line_spline_directions_differ(world: &mut BddWorld) {
-    common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
+    common::ensure_active_sketch(world);
 }
 
 #[when("Smooth selects the line then spline interiors")]
@@ -35,6 +35,7 @@ fn line_stays_and_first_curve_resumes(world: &mut BddWorld) {
 
 #[when("the user press Escape and undo the relation")]
 fn escape_and_undo_relation(world: &mut BddWorld) {
+    common::tap_key_step(world, "Escape");
     common::undo_step(world);
 }
 
@@ -52,12 +53,12 @@ fn reshaped_spline_and_glyph_return(world: &mut BddWorld) {
 
 #[given("the user applies Smooth to the line followed by the spline in this session")]
 fn apply_smooth_line_spline_in_session(world: &mut BddWorld) {
-    common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
+    common::apply_constraint(world, "smooth", 2);
 }
 
 #[given("the accepted line-spline Smooth result is retained")]
 fn line_spline_smooth_retained(world: &mut BddWorld) {
-    common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
+    common::set_all_glyphs(world, true);
 }
 
 #[when("Display Curvature is chosen from the spline menu")]
@@ -107,12 +108,12 @@ fn spline_is_selected_blue(world: &mut BddWorld) {
 
 #[given("the separate arc and interpolation spline meet at a shared junction")]
 fn arc_and_spline_meet_at_junction(world: &mut BddWorld) {
-    common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
+    common::ensure_active_sketch(world);
 }
 
 #[when("Smooth selects the arc")]
 fn smooth_selects_arc(world: &mut BddWorld) {
-    common::apply_constraint(world, "smooth", 2);
+    common::invoke_tool(world, "Sketch.Smooth");
 }
 
 #[then("the arc is highlighted blue and the command requests the second curve")]

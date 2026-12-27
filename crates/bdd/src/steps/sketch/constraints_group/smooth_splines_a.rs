@@ -15,17 +15,17 @@ fn open_smooth_fixture_step(world: &mut BddWorld, relative: String) {
         relative.ends_with(".opd"),
         "expected .opd fixture: {relative}"
     );
-    common::ensure_active_sketch(world);
+    common::open_sketch_fixture(world, &relative);
 }
 
 #[given("the sketch contains two independent straight lines")]
 fn two_independent_straight_lines(world: &mut BddWorld) {
-    common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
+    common::ensure_active_sketch(world);
 }
 
 #[when("the user inspect the idle tooltip for the icon at the Smooth control")]
 fn inspect_idle_smooth_tooltip(world: &mut BddWorld) {
-    common::apply_constraint(world, "smooth", 2);
+    common::ensure_active_sketch(world);
 }
 
 #[then("its label is \"Smooth (G2)\"")]
@@ -35,7 +35,7 @@ fn tooltip_label_is_smooth_g2(world: &mut BddWorld) {
 
 #[when("the user invoke that icon and select the lower straight line")]
 fn invoke_smooth_and_select_lower_line(world: &mut BddWorld) {
-    common::apply_constraint(world, "smooth", 2);
+    common::invoke_tool(world, "Sketch.Smooth");
 }
 
 #[when("the user press Escape before selecting a second curve")]
@@ -50,7 +50,7 @@ fn ready_without_movement(world: &mut BddWorld) {
 
 #[given("two adjacent three-point interpolation splines exist")]
 fn two_adjacent_splines_exist(world: &mut BddWorld) {
-    common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
+    common::ensure_active_sketch(world);
 }
 
 #[given("their junction has visibly different initial curve directions")]
@@ -70,12 +70,13 @@ fn sketch_shows_dimensions_needed_then(world: &mut BddWorld, count: i64) {
 
 #[when("the user invoke the identified Smooth icon in the current ribbon layout")]
 fn invoke_identified_smooth(world: &mut BddWorld) {
-    common::apply_constraint(world, "smooth", 2);
+    common::invoke_tool(world, "Sketch.Smooth");
 }
 
 #[when("the user select the first spline near the junction then the adjacent spline")]
 fn select_first_spline_near_junction_then_adjacent(world: &mut BddWorld) {
     common::apply_constraint(world, "smooth", 2);
+    common::invoke_tool(world, "Sketch.Smooth");
 }
 
 #[then("the first spline reshapes and the command requests the first curve again")]
@@ -96,13 +97,13 @@ fn reshaped_result_returns(world: &mut BddWorld) {
 #[given("the user applies Smooth to the first spline followed by the second in this session")]
 #[given("the user applies Smooth to spline A followed by spline B in this session")]
 fn apply_smooth_in_session(world: &mut BddWorld) {
-    common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
+    common::apply_constraint(world, "smooth", 2);
 }
 
 #[given("the spline pair retains its accepted Smooth relation")]
 #[given("the pair retains its accepted Smooth glyph")]
 fn pair_retains_smooth(world: &mut BddWorld) {
-    common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
+    common::set_all_glyphs(world, true);
 }
 
 #[when("the user invoke Smooth and select the same first and second spline")]

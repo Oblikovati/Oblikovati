@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch `concentric` (concentric_core_a) Cucumber steps (#4306).
 
+use super::super::measure_tool;
 use super::common;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
@@ -79,7 +80,8 @@ fn verify_retained_concentric_circles(world: &mut BddWorld) {
 
 #[when("the user select both circles in Measure")]
 fn select_both_circles_in_measure(world: &mut BddWorld) {
-    common::apply_constraint(world, "concentric", 2);
+    let circles = common::circle_pair(world);
+    measure_tool::select(world, &circles);
 }
 
 #[then("Center Distance is 0.000 mm")]

@@ -373,8 +373,8 @@ pub(super) fn ensure_fix_on_lines(world: &mut BddWorld) {
                     ..Default::default()
                 });
         }
-        set_all_glyphs(world, true);
     }
+    set_all_glyphs(world, true);
 }
 
 pub(super) fn delete_last_constraint_kind(world: &mut BddWorld, kind_needles: &[&str]) {
@@ -413,4 +413,43 @@ pub(super) fn free_point_pair(world: &BddWorld) -> [super::super::pick::Target; 
         points.len()
     );
     [points[0], points[1]]
+}
+
+pub(super) fn circle_pair(world: &BddWorld) -> [super::super::pick::Target; 2] {
+    let sid = active_sketch_index(world);
+    let targets: Vec<super::super::pick::Target> = list_sketch_entities(world, sid)
+        .into_iter()
+        .filter(|e| e.kind == "circle")
+        .filter_map(circle_perimeter_target)
+        .collect();
+    assert!(
+        targets.len() >= 2,
+        "expected at least 2 circles in sketch, got {}",
+        targets.len()
+    );
+    [targets[0], targets[1]]
+}
+
+pub(super) fn arc_and_circle(world: &BddWorld) -> [super::super::pick::Target; 2] {
+    let sid = active_sketch_index(world);
+    let entities = list_sketch_entities(world, sid);
+    let circle = entities
+        .iter()
+        .find(|e| e.kind == "circle")
+        .cloned()
+        .and_then(circle_perimeter_target)
+        .expect("expected a circle in sketch");
+    [super::super::pick::Target::Arc, circle]
+}
+
+fn circle_perimeter_target(entity: SketchEntityInfo) -> Option<super::super::pick::Target> {
+    let center = entity.points?.into_iter().flatten().next()?;
+    if center.len() < 2 {
+        return None;
+    }
+    let radius = entity.radius;
+    Some(super::super::pick::Target::At([
+        center[0] + radius,
+        center[1],
+    ]))
 }

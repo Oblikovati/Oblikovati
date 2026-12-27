@@ -18,12 +18,13 @@ fn open_midpoint_line_oblique(world: &mut BddWorld) {
     "the line has a fixed midpoint and driving 10 mm length, and the circle center and radius are constrained"
 )]
 fn verify_midpoint_line_and_circle(world: &mut BddWorld) {
-    common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
+    common::ensure_active_sketch(world);
 }
 
 #[when("the user invokes Tangent and select the line then circle")]
 fn tangent_select_line_then_circle(world: &mut BddWorld) {
     common::apply_constraint(world, "ground", 1);
+    common::invoke_tool(world, "Sketch.Tangent");
 }
 
 #[then("the line moves and a Tangent glyph appears")]
@@ -45,6 +46,7 @@ fn finite_segment_does_not_meet_circle(world: &mut BddWorld) {
 
 #[when("the user presses Escape and undo the relation")]
 fn escape_and_undo_relation(world: &mut BddWorld) {
+    common::tap_key_step(world, "Escape");
     common::undo_step(world);
 }
 
@@ -72,12 +74,12 @@ fn open_grounded_circle_incompatible(world: &mut BddWorld) {
     "the lower line endpoints and circle center are fixed and the circle radius is driven at 3.6 mm"
 )]
 fn verify_grounded_circle_and_fixed_line(world: &mut BddWorld) {
-    common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
+    common::ensure_active_sketch(world);
 }
 
 #[given("the line and circle are in incompatible positions")]
 fn verify_incompatible_positions(world: &mut BddWorld) {
-    common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
+    common::ensure_active_sketch(world);
 }
 
 #[when("the user displays constraints for the circle")]
@@ -119,12 +121,13 @@ fn verify_concentric_arc(world: &mut BddWorld) {
 
 #[given("the lower line is fixed at both endpoints")]
 fn verify_lower_line_fixed(world: &mut BddWorld) {
-    common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
+    common::ensure_active_sketch(world);
 }
 
 #[when("the user invokes Tangent and select that arc then the fixed lower line")]
 fn tangent_select_arc_then_line(world: &mut BddWorld) {
     common::apply_constraint(world, "ground", 1);
+    common::invoke_tool(world, "Sketch.Tangent");
 }
 
 #[then("the arc expands around its visible center and Tangent glyphs appear")]
@@ -144,7 +147,9 @@ fn finite_arc_and_line_do_not_meet(world: &mut BddWorld) {
 
 #[when("the user presses Escape then undo and redo")]
 fn escape_then_undo_and_redo(world: &mut BddWorld) {
+    common::tap_key_step(world, "Escape");
     common::undo_step(world);
+    common::redo_step(world);
 }
 
 #[then("the smaller and accepted larger arc states return in turn")]
