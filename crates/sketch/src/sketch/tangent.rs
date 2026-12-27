@@ -54,9 +54,8 @@ impl Sketch2D {
         line: SketchEntityId,
         curve: SketchEntityId,
     ) -> Result<Vec<f64>, SketchError> {
-        let endpoints = self.line(line)?.endpoints;
         let mut values = Vec::new();
-        for point in endpoints {
+        for point in self.line(line)?.endpoints {
             values.extend(self.point(point)?.position);
         }
         if let Ok(ellipse) = self.ellipse(curve) {
@@ -66,8 +65,7 @@ impl Sketch2D {
             return Ok(values);
         }
         let (center, radius) = self.frame_values(self.circular_frame(curve)?)?;
-        values.extend(center);
-        values.push(radius);
+        values.extend([center[0], center[1], radius]);
         Ok(values)
     }
     fn circular_pair_values(&self, curves: [SketchEntityId; 2]) -> Result<Vec<f64>, SketchError> {

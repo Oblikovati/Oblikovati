@@ -34,18 +34,8 @@ impl Sketch2D {
     ) -> Result<(), SketchError> {
         self.require_format_entity(entity)?;
         require_format(&format)?;
-        if format.override_color.source != OVERRIDE_COLOR_SOURCE {
-            format.override_color = Default::default();
-        } else if format.override_color.opacity == 0.0 {
-            format.override_color.opacity = 0.0;
-        }
-        if format.line_weight == 0.0 {
-            format.line_weight = 0.0;
-        }
-        if format.line_type.0.is_empty()
-            && format.line_weight == 0.0
-            && format.override_color.source != OVERRIDE_COLOR_SOURCE
-        {
+        normalize_entity_format(&mut format);
+        if is_default_entity_format(&format) {
             self.entity_formats.remove(&entity);
         } else {
             self.entity_formats.insert(entity, format);
@@ -115,23 +105,37 @@ impl Sketch2D {
         Ok(())
     }
 }
+fn normalize_entity_format(format: &mut SketchEntityFormat) {
+    if format.override_color.source != OVERRIDE_COLOR_SOURCE {
+        format.override_color = Default::default();
+    } else if format.override_color.opacity == 0.0 {
+        format.override_color.opacity = 0.0;
+    }
+    if format.line_weight == 0.0 {
+        format.line_weight = 0.0;
+    }
+}
+
+fn is_default_entity_format(format: &SketchEntityFormat) -> bool {
+    format.line_type.0.is_empty()
+        && format.line_weight == 0.0
+        && format.override_color.source != OVERRIDE_COLOR_SOURCE
+}
+
 fn require_format(format: &SketchEntityFormat) -> Result<(), SketchError> {
-    let line = format.line_type.0.as_ref();
     let color = &format.override_color;
-    let valid_line_type = line.is_empty()
-        || (line.len() <= 128
-            && line.trim() == line
-            && !line.is_empty()
-            && !line.chars().any(char::is_control));
-    if !valid_line_type
-        || !format.line_weight.is_finite()
-        || format.line_weight < 0.0
-        || (color.source == OVERRIDE_COLOR_SOURCE
-            && (!color.opacity.is_finite() || !(0.0..=1.0).contains(&color.opacity)))
-    {
+    let valid_weight = format.line_weight.is_finite() && format.line_weight >= 0.0;
+    let valid_color = color.source != OVERRIDE_COLOR_SOURCE
+        || (color.opacity.is_finite() && (0.0..=1.0).contains(&color.opacity));
+    if !valid_line_type(&format.line_type.0) || !valid_weight || !valid_color {
         return Err(SketchError::Definition(format!(
             "entity format {format:?}: expected a valid line type name, nonnegative finite weight and override opacity in [0, 1]"
         )));
     }
     Ok(())
+}
+
+fn valid_line_type(line: &str) -> bool {
+    line.is_empty()
+        || (line.len() <= 128 && line.trim() == line && !line.chars().any(char::is_control))
 }

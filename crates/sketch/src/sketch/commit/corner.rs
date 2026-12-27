@@ -33,15 +33,35 @@ impl SketchCornerEdit {
         let seed = constructor
             .construct_corner(corner, self.size, residual_bound)
             .map_err(definition)?;
-        let ends = [0, 1].map(|side| self.detach_end(&mut candidate, side, seed, ids));
-        let [first, second] = ends;
-        let ends = [first?, second?];
-        let blend = append_primitive(&mut candidate, &self.blend(seed, ends), ids)?;
-        self.keep_virtual_corner(&mut candidate, ends.map(|end| end.previous), blend, ids)?;
-        if seed.arc.is_some() {
-            self.add_tangencies(&mut candidate, blend, ids)?;
-        }
+        let ends = self.detach_both_ends(&mut candidate, seed, ids)?;
+        let blend = self.attach_corner_blend(&mut candidate, seed, ends, ids)?;
         *sketch = candidate;
+        Ok(blend)
+    }
+
+    fn detach_both_ends(
+        &self,
+        candidate: &mut Sketch2D,
+        seed: SketchCornerSeed,
+        ids: &mut RecipeIdAllocator,
+    ) -> Result<[SketchLineEndpointReport; 2], SketchError> {
+        let first = self.detach_end(candidate, 0, seed, ids)?;
+        let second = self.detach_end(candidate, 1, seed, ids)?;
+        Ok([first, second])
+    }
+
+    fn attach_corner_blend(
+        &self,
+        candidate: &mut Sketch2D,
+        seed: SketchCornerSeed,
+        ends: [SketchLineEndpointReport; 2],
+        ids: &mut RecipeIdAllocator,
+    ) -> Result<SketchEntityId, SketchError> {
+        let blend = append_primitive(candidate, &self.blend(seed, ends), ids)?;
+        self.keep_virtual_corner(candidate, ends.map(|end| end.previous), blend, ids)?;
+        if seed.arc.is_some() {
+            self.add_tangencies(candidate, blend, ids)?;
+        }
         Ok(blend)
     }
 
@@ -53,10 +73,10 @@ impl SketchCornerEdit {
             )));
         }
         let [corner, far] = line_points(sketch, self.lines[0], self.ends[0])?;
-        let [other_corner, other_far] = line_points(sketch, self.lines[1], self.ends[1])?;
-        if !sketch.points_coincident(corner, other_corner)? {
+        let [other, other_far] = line_points(sketch, self.lines[1], self.ends[1])?;
+        if !sketch.points_coincident(corner, other)? {
             return Err(SketchError::Definition(format!(
-                "corner points {corner:?} and {other_corner:?}: expected two lines that meet at one point"
+                "corner points {corner:?} and {other:?}: expected two lines that meet at one point"
             )));
         }
         Ok([

@@ -64,17 +64,13 @@ fn relative_suggestion(
     }
     let indexed = super::super::point_index::PointIndex::new(sketch);
     let mut strongest: Option<SketchDirectionInference> = None;
-    for line in sketch
-        .lines()
-        .iter()
-        .filter(|line| candidates.contains(line.id))
-    {
+    for line in sketch.lines().iter().filter(|l| candidates.contains(l.id)) {
         let candidate = relative_for_line(sketch, &indexed, line, direction, policy)?;
-        if let Some(candidate) = candidate.filter(|candidate| {
-            allows_direction(settings, candidate.kind)
-                && strongest.is_none_or(|best| candidate.score > best.score)
-        }) {
-            strongest = Some(candidate);
+        if let Some(c) = candidate
+            && allows_direction(settings, c.kind)
+            && strongest.is_none_or(|best| c.score > best.score)
+        {
+            strongest = Some(c);
         }
     }
     Ok(strongest)
@@ -102,20 +98,16 @@ fn relative_for_line(
     ))
 }
 fn relative_angle(first: [f64; 2], second: [f64; 2]) -> Result<f64, SketchError> {
-    let first_squared = squared_length(first);
-    let second_squared = squared_length(second);
-    let denominator = first_squared.sqrt() * second_squared.sqrt();
+    let (first_sq, second_sq) = (squared_length(first), squared_length(second));
+    let denom = first_sq.sqrt() * second_sq.sqrt();
     let dot = first[0] * second[0] + first[1] * second[1];
     // Retain Go aa8297d1's score quantization on conditioned inputs; normalize only on range loss (#3774).
-    let cosine = if first_squared.is_normal()
-        && second_squared.is_normal()
-        && denominator.is_normal()
-        && dot.is_finite()
-    {
-        dot / denominator
-    } else {
-        normalized_cosine(first, second)?
-    };
+    let cosine =
+        if first_sq.is_normal() && second_sq.is_normal() && denom.is_normal() && dot.is_finite() {
+            dot / denom
+        } else {
+            normalized_cosine(first, second)?
+        };
     let angle = cosine.clamp(-1.0, 1.0).acos();
     Ok(angle.min(std::f64::consts::PI - angle))
 }

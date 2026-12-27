@@ -84,22 +84,21 @@ fn eval_circle_and_arc(
     equation: &PlanarEquation,
     vars: &[DualNumber],
 ) -> Option<Result<Vec<DualNumber>, ResidualError>> {
+    use PlanarEquation as E;
     Some(match equation {
-        PlanarEquation::ArcCircularity => arc_residual::circularity(vars),
-        PlanarEquation::ArcMidpoint(ccw) => arc_midpoint::midpoint_residual(vars, *ccw),
-        PlanarEquation::ArcLength {
+        E::ArcCircularity => arc_residual::circularity(vars),
+        E::ArcMidpoint(ccw) => arc_midpoint::midpoint_residual(vars, *ccw),
+        E::ArcLength {
             target,
             counter_clockwise: ccw,
         } => arc_length::length_residual(vars, *target, *ccw),
-        PlanarEquation::ArcSweep {
+        E::ArcSweep {
             target,
             counter_clockwise: ccw,
         } => arc_sweep::sweep_residual(vars, *target, *ccw),
-        PlanarEquation::PointOnCircle => circle_residual::point_on_circle(vars),
-        PlanarEquation::EqualRadius => circle_residual::equal_radius(vars),
-        PlanarEquation::CircleOffset { target, inward } => {
-            eval_circle_offset(vars, *target, *inward)
-        }
+        E::PointOnCircle => circle_residual::point_on_circle(vars),
+        E::EqualRadius => circle_residual::equal_radius(vars),
+        E::CircleOffset { target, inward } => eval_circle_offset(vars, *target, *inward),
         _ => return None,
     })
 }
@@ -160,14 +159,15 @@ fn eval_distance_and_tangent_dist(
     equation: &PlanarEquation,
     vars: &[DualNumber],
 ) -> Option<Result<Vec<DualNumber>, ResidualError>> {
+    use PlanarEquation as E;
     Some(match equation {
-        PlanarEquation::ScalarLength { target, domain } => {
+        E::ScalarLength { target, domain } => {
             scalar_length::scalar_length_target(&vars[0], *target, *domain)
         }
-        PlanarEquation::Distance { measure, target } => {
+        E::Distance { measure, target } => {
             distance(vars, *measure).and_then(|d| Ok(vec![d.shifted(-*target)?]))
         }
-        PlanarEquation::TangentDistance {
+        E::TangentDistance {
             target,
             far_side,
             contact,
@@ -175,7 +175,7 @@ fn eval_distance_and_tangent_dist(
         } => {
             tangent_distance_residual::distance_residual(vars, *target, *far_side, *contact, *at_b)
         }
-        PlanarEquation::PinnedTangentDistance { target, at_b, side } => {
+        E::PinnedTangentDistance { target, at_b, side } => {
             tangent_distance_residual::angular_residual(vars, *target, *at_b, *side)
         }
         _ => return None,

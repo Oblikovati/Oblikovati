@@ -15,9 +15,30 @@ pub(super) fn arc(
             "arc slot radius {radius}, width {width}: expected a positive inner radius"
         )));
     }
-    let outer = radius + half;
-    let inner = radius - half;
-    Ok(SketchSlotLayout {
+    Ok(build_arc_slot_layout(
+        center,
+        start,
+        end,
+        from,
+        to,
+        radius + half,
+        radius - half,
+        ccw,
+    ))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn build_arc_slot_layout(
+    center: [f64; 2],
+    start: [f64; 2],
+    end: [f64; 2],
+    from: [f64; 2],
+    to: [f64; 2],
+    outer: f64,
+    inner: f64,
+    ccw: bool,
+) -> SketchSlotLayout {
+    SketchSlotLayout {
         points: vec![
             shifted(center, from.map(|v| v * outer)),
             shifted(center, from.map(|v| v * inner)),
@@ -35,7 +56,7 @@ pub(super) fn arc(
             arc_member(5, [3, 1], !ccw),
             arc_member(7, [1, 0], ccw),
         ],
-    })
+    }
 }
 pub(super) fn center_point(
     center: [f64; 2],
@@ -50,15 +71,9 @@ pub(super) fn center_point(
     }
     require_position(center)?;
     require_position(start)?;
-    let delta = [start[0] - center[0], start[1] - center[1]];
+    let (dx, dy) = (start[0] - center[0], start[1] - center[1]);
     let (sin, cos) = sweep.sin_cos();
-    let end = shifted(
-        center,
-        [
-            delta[0] * cos - delta[1] * sin,
-            delta[0] * sin + delta[1] * cos,
-        ],
-    );
+    let end = shifted(center, [dx * cos - dy * sin, dx * sin + dy * cos]);
     arc(center, [start, end], width, sweep > 0.0)
 }
 

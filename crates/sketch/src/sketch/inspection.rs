@@ -80,20 +80,47 @@ impl Sketch2D {
         anchors: &[SketchPoint2D],
         options: SketchMovementOptions,
     ) -> Result<BTreeMap<SketchEntityId, SketchEntityConstraintState>, SketchError> {
+        let (free, over_constrained) =
+            self.evaluate_constraint_freedoms(parameters, anchors, options)?;
+        let projected: BTreeSet<SketchEntityId> = anchors.iter().map(|point| point.id).collect();
+        let mut states = self.point_constraint_states(&projected, over_constrained, &free)?;
+        for (id, shape) in entity_geometry::catalogue(self) {
+            let state =
+                self.classify_shape_state(id, shape, &projected, over_constrained, &free)?;
+            states.insert(id, state);
+        }
+        Ok(states)
+    }
+
+    fn evaluate_constraint_freedoms(
+        &self,
+        parameters: &ParameterCollection<u64>,
+        anchors: &[SketchPoint2D],
+        options: SketchMovementOptions,
+    ) -> Result<(Vec<bool>, bool), SketchError> {
         let prepared = grounded::prepare(self, parameters, anchors)?;
         let evaluated = evaluate_residuals(&prepared.values, &prepared.blocks())
             .map_err(|cause| super::source::source_failure(&prepared.origins, cause.into()))?;
         let structure =
             analyze_structure(&evaluated, options.rank_tolerance).map_err(SolveError::from)?;
-        let over_constrained = structure.status == ConstraintStatus::OverConstrained;
         let free = coordinate_freedoms(
             &evaluated,
             options.rank_tolerance,
             options.squared_freedom_tolerance,
         )
         .map_err(SolveError::from)?;
-        let free = prepared.restore_freedoms(&free)?;
-        let projected: BTreeSet<SketchEntityId> = anchors.iter().map(|point| point.id).collect();
+        Ok((
+            prepared.restore_freedoms(&free)?,
+            structure.status == ConstraintStatus::OverConstrained,
+        ))
+    }
+
+    fn point_constraint_states(
+        &self,
+        projected: &BTreeSet<SketchEntityId>,
+        over_constrained: bool,
+        free: &[bool],
+    ) -> Result<BTreeMap<SketchEntityId, SketchEntityConstraintState>, SketchError> {
         let mut states = BTreeMap::new();
         for point in self.points() {
             let state = if projected.contains(&point.id) {
@@ -106,24 +133,31 @@ impl Sketch2D {
                     .into_iter()
                     .map(|variable| self.variable_column(variable))
                     .collect::<Result<_, _>>()?;
-                classify_columns(&columns, &free)
+                classify_columns(&columns, free)
             };
             states.insert(point.id, state);
         }
-        for (id, shape) in entity_geometry::catalogue(self) {
-            let state = if projected.contains(&id) {
-                SketchEntityConstraintState::Projected
-            } else if self.is_construction(id).unwrap_or(false) {
-                SketchEntityConstraintState::Construction
-            } else if over_constrained {
-                SketchEntityConstraintState::OverConstrained
-            } else {
-                let columns = shape.columns(self)?;
-                classify_columns(&columns, &free)
-            };
-            states.insert(id, state);
-        }
         Ok(states)
+    }
+
+    fn classify_shape_state(
+        &self,
+        id: SketchEntityId,
+        shape: OwnedSketchGeometry<'_>,
+        projected: &BTreeSet<SketchEntityId>,
+        over_constrained: bool,
+        free: &[bool],
+    ) -> Result<SketchEntityConstraintState, SketchError> {
+        if projected.contains(&id) {
+            return Ok(SketchEntityConstraintState::Projected);
+        }
+        if self.is_construction(id).unwrap_or(false) {
+            return Ok(SketchEntityConstraintState::Construction);
+        }
+        if over_constrained {
+            return Ok(SketchEntityConstraintState::OverConstrained);
+        }
+        Ok(classify_columns(&shape.columns(self)?, free))
     }
 }
 

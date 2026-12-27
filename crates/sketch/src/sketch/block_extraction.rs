@@ -28,11 +28,7 @@ impl Sketch2D {
         &self,
         selected: &[SketchEntityId],
     ) -> Result<SketchDeletionSelection, SketchError> {
-        let catalogue = entity_geometry::catalogue(self);
-        let mut columns = BTreeSet::new();
-        for id in selected {
-            columns.extend(catalogue[id].columns(self)?);
-        }
+        let columns = self.selected_columns(selected)?;
         let mut selection = SketchDeletionSelection {
             entities: selected.to_vec(),
             ..Default::default()
@@ -43,20 +39,23 @@ impl Sketch2D {
                 &constraint.relation,
                 PlanarEquation::Coincident,
             )?;
-            if prepared
-                .variables
-                .iter()
-                .any(|column| columns.contains(column))
-            {
-                let ids = if dependencies::dimension_parameter(&constraint.relation).is_some() {
-                    &mut selection.dimensions
-                } else {
-                    &mut selection.geometric_constraints
-                };
-                ids.push(constraint.id);
+            if prepared.variables.iter().any(|c| columns.contains(c)) {
+                push_constraint_selection(&mut selection, constraint);
             }
         }
         Ok(selection)
+    }
+
+    fn selected_columns(
+        &self,
+        selected: &[SketchEntityId],
+    ) -> Result<BTreeSet<usize>, SketchError> {
+        let catalogue = entity_geometry::catalogue(self);
+        let mut columns = BTreeSet::new();
+        for id in selected {
+            columns.extend(catalogue[id].columns(self)?);
+        }
+        Ok(columns)
     }
 
     fn hide_shared_selected_points(
@@ -65,11 +64,7 @@ impl Sketch2D {
         entities: &[SketchEntityId],
     ) -> Vec<SketchEntityId> {
         let selected: BTreeSet<_> = selected.iter().copied().collect();
-        let shared: BTreeSet<_> = entity_geometry::catalogue(self)
-            .into_iter()
-            .filter(|(id, _)| !selected.contains(id))
-            .flat_map(|(_, shape)| shape.ownership_dependencies())
-            .collect();
+        let shared = self.unselected_dependency_points(&selected);
         let hidden: BTreeSet<_> = entities
             .iter()
             .copied()
@@ -81,6 +76,17 @@ impl Sketch2D {
             .iter()
             .copied()
             .filter(|id| !hidden.contains(id))
+            .collect()
+    }
+
+    fn unselected_dependency_points(
+        &self,
+        selected: &BTreeSet<SketchEntityId>,
+    ) -> BTreeSet<SketchEntityId> {
+        entity_geometry::catalogue(self)
+            .into_iter()
+            .filter(|(id, _)| !selected.contains(id))
+            .flat_map(|(_, shape)| shape.ownership_dependencies())
             .collect()
     }
 
@@ -103,4 +109,16 @@ impl Sketch2D {
         }
         Ok(())
     }
+}
+
+fn push_constraint_selection(
+    selection: &mut SketchDeletionSelection,
+    constraint: &super::SketchConstraint,
+) {
+    let ids = if dependencies::dimension_parameter(&constraint.relation).is_some() {
+        &mut selection.dimensions
+    } else {
+        &mut selection.geometric_constraints
+    };
+    ids.push(constraint.id);
 }

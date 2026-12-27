@@ -106,23 +106,20 @@ impl SketchDimensionalConstraintCreation {
 }
 impl MeasuredDimensionOperands {
     fn relation(&self, parameter: u64) -> PlanarConstraint {
+        use PlanarConstraint as C;
         match *self {
-            Self::CornerSetback { points } => PlanarConstraint::CornerSetback { points, parameter },
-            Self::Distance { points, measure } => PlanarConstraint::Distance {
+            Self::CornerSetback { points } => C::CornerSetback { points, parameter },
+            Self::Distance { points, measure } => C::Distance {
                 points,
                 measure,
                 parameter,
             },
-            Self::EllipseRadius { ellipse } => {
-                PlanarConstraint::EllipseRadius { ellipse, parameter }
-            }
-            Self::EllipseMinorRadius { ellipse } => {
-                PlanarConstraint::EllipseMinorRadius { ellipse, parameter }
-            }
-            Self::Radius { curve } => PlanarConstraint::Radius { curve, parameter },
-            Self::Diameter { curve } => PlanarConstraint::Diameter { curve, parameter },
-            Self::ArcLength { arc } => PlanarConstraint::ArcLength { arc, parameter },
-            Self::SignedOffsetSpline { offset } => PlanarConstraint::OffsetSplineDistance {
+            Self::EllipseRadius { ellipse } => C::EllipseRadius { ellipse, parameter },
+            Self::EllipseMinorRadius { ellipse } => C::EllipseMinorRadius { ellipse, parameter },
+            Self::Radius { curve } => C::Radius { curve, parameter },
+            Self::Diameter { curve } => C::Diameter { curve, parameter },
+            Self::ArcLength { arc } => C::ArcLength { arc, parameter },
+            Self::SignedOffsetSpline { offset } => C::OffsetSplineDistance {
                 offset,
                 parameter,
                 side: super::LineContactSide::Left,
@@ -138,44 +135,36 @@ impl SeededDimensionOperands {
         id: SketchConstraintId,
         parameter: u64,
     ) -> Result<(), SketchError> {
+        if let Some(relation) = self.direct_relation(parameter) {
+            return geometry.add_constraint(id, relation);
+        }
         match self {
             Self::OffsetSpline { offset } => {
                 geometry.add_offset_spline_dimension(id, *offset, parameter)
             }
             Self::Angle(lines) => geometry.add_angle(id, *lines, parameter),
             Self::SupplementAngle(lines) => geometry.add_sector_angle(id, *lines, true, parameter),
-            Self::PointAngle(points) => geometry.add_constraint(
-                id,
-                PlanarConstraint::PointAngle {
-                    points: *points,
-                    parameter,
-                },
-            ),
-            Self::LineAngle(line) => geometry.add_constraint(
-                id,
-                PlanarConstraint::LineAngle {
-                    line: *line,
-                    parameter,
-                },
-            ),
-            Self::ArcSweep(arc) => geometry.add_constraint(
-                id,
-                PlanarConstraint::ArcSweep {
-                    arc: *arc,
-                    parameter,
-                },
-            ),
-            Self::ThreePointAngle([vertex, first, second]) => {
-                geometry.add_three_point_angle(id, *vertex, [*first, *second], parameter)
+            Self::ThreePointAngle([v, a, b]) => {
+                geometry.add_three_point_angle(id, *v, [*a, *b], parameter)
             }
             Self::Offset {
-                point_line: [point, line],
+                point_line: [p, l],
                 linear_diameter,
-            } => geometry.add_offset_dimension(id, *point, *line, parameter, *linear_diameter),
+            } => geometry.add_offset_dimension(id, *p, *l, parameter, *linear_diameter),
             Self::TangentDistance {
-                line_curve: [line, curve],
+                line_curve: [l, c],
                 options,
-            } => geometry.add_tangent_distance(id, *line, *curve, parameter, *options),
+            } => geometry.add_tangent_distance(id, *l, *c, parameter, *options),
+            Self::PointAngle(_) | Self::LineAngle(_) | Self::ArcSweep(_) => unreachable!(),
         }
+    }
+
+    fn direct_relation(&self, parameter: u64) -> Option<PlanarConstraint> {
+        Some(match *self {
+            Self::PointAngle(points) => PlanarConstraint::PointAngle { points, parameter },
+            Self::LineAngle(line) => PlanarConstraint::LineAngle { line, parameter },
+            Self::ArcSweep(arc) => PlanarConstraint::ArcSweep { arc, parameter },
+            _ => return None,
+        })
     }
 }

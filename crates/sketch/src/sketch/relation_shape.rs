@@ -12,10 +12,7 @@ type RelationShape = (GeometricConstraintKind, Vec<SketchEntityId>);
 /// The contract kind and the entities; `None` for a dimension.
 pub(crate) fn relation_shape(relation: &PlanarConstraint) -> Option<RelationShape> {
     let shape = match relation {
-        Ground { points } => (
-            GEO_CONSTRAINT_GROUND,
-            points.iter().map(|point| point.id).collect(),
-        ),
+        Ground { points } => (GEO_CONSTRAINT_GROUND, points.iter().map(|p| p.id).collect()),
         Fix { point, .. } => (GEO_CONSTRAINT_FIX, vec![*point]),
         FixCircle { circle, .. } => (GEO_CONSTRAINT_FIX, vec![*circle]),
         LineHorizontal { line } => (GEO_CONSTRAINT_HORIZONTAL, vec![*line]),
@@ -23,16 +20,37 @@ pub(crate) fn relation_shape(relation: &PlanarConstraint) -> Option<RelationShap
         EllipseAxisAlignment {
             ellipse, vertical, ..
         } => (direction(*vertical), vec![*ellipse]),
-        Symmetric { elements, axis } => {
-            let entities = vec![elements[0], elements[1], *axis];
-            (GEO_CONSTRAINT_SYMMETRY, entities)
-        }
+        Symmetric { elements, axis } => (
+            GEO_CONSTRAINT_SYMMETRY,
+            vec![elements[0], elements[1], *axis],
+        ),
         _ => return pair_shape(relation).map(|(kind, pair)| (kind, pair.to_vec())),
     };
     Some(shape)
 }
 
 fn pair_shape(
+    relation: &PlanarConstraint,
+) -> Option<(GeometricConstraintKind, [SketchEntityId; 2])> {
+    if let Some(pair) = point_or_line_pair_shape(relation) {
+        return Some(pair);
+    }
+    Some(match relation {
+        AxisCollinear { axes } => (GEO_CONSTRAINT_COLLINEAR, axes.map(|a| a.entity())),
+        AxisRelation {
+            axes,
+            perpendicular,
+        } => (axis_kind(*perpendicular), axes.map(|a| a.entity())),
+        Concentric { curves } => (GEO_CONSTRAINT_CONCENTRIC, *curves),
+        EqualRadius { curves } => (GEO_CONSTRAINT_EQUAL_RADIUS, *curves),
+        LineTangent { line, curve, .. } => (GEO_CONSTRAINT_TANGENT, [*line, *curve]),
+        CircularTangent { curves, .. } => (GEO_CONSTRAINT_TANGENT, *curves),
+        Smooth { curves } => (GEO_CONSTRAINT_SMOOTH, *curves),
+        _ => return None,
+    })
+}
+
+fn point_or_line_pair_shape(
     relation: &PlanarConstraint,
 ) -> Option<(GeometricConstraintKind, [SketchEntityId; 2])> {
     Some(match relation {
@@ -44,25 +62,16 @@ fn pair_shape(
         PointOnLine { point, line } => (GEO_CONSTRAINT_POINT_ON_LINE, [*point, *line]),
         PointOnCircularCurve { point, curve } => (GEO_CONSTRAINT_POINT_ON_CIRCLE, [*point, *curve]),
         Lines { lines, relation } => (line_kind(*relation), *lines),
-        AxisCollinear { axes } => (GEO_CONSTRAINT_COLLINEAR, axes.map(|axis| axis.entity())),
-        AxisRelation {
-            axes,
-            perpendicular,
-        } => {
-            let kind = if *perpendicular {
-                GEO_CONSTRAINT_PERPENDICULAR
-            } else {
-                GEO_CONSTRAINT_PARALLEL
-            };
-            (kind, axes.map(|axis| axis.entity()))
-        }
-        Concentric { curves } => (GEO_CONSTRAINT_CONCENTRIC, *curves),
-        EqualRadius { curves } => (GEO_CONSTRAINT_EQUAL_RADIUS, *curves),
-        LineTangent { line, curve, .. } => (GEO_CONSTRAINT_TANGENT, [*line, *curve]),
-        CircularTangent { curves, .. } => (GEO_CONSTRAINT_TANGENT, *curves),
-        Smooth { curves } => (GEO_CONSTRAINT_SMOOTH, *curves),
         _ => return None,
     })
+}
+
+fn axis_kind(perpendicular: bool) -> GeometricConstraintKind {
+    if perpendicular {
+        GEO_CONSTRAINT_PERPENDICULAR
+    } else {
+        GEO_CONSTRAINT_PARALLEL
+    }
 }
 
 fn direction(vertical: bool) -> GeometricConstraintKind {

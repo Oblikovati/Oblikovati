@@ -21,25 +21,30 @@ impl Sketch2D {
         if self
             .pattern_point_links
             .iter()
-            .any(|existing| existing.member == link.member)
+            .any(|l| l.member == link.member)
         {
             return Err(link.invalid("a member with no existing pattern point link"));
         }
+        self.require_acyclic_point_link(link)?;
+        self.pattern_point_links.push(link);
+        Ok(())
+    }
+
+    fn require_acyclic_point_link(&self, link: SketchPatternPointLink) -> Result<(), SketchError> {
         let mut ancestor = link.source;
-        loop {
+        while let Some(existing) = self
+            .pattern_point_links
+            .iter()
+            .find(|existing| existing.member == ancestor)
+        {
             if ancestor == link.member {
                 return Err(link.invalid("an acyclic point dependency"));
             }
-            match self
-                .pattern_point_links
-                .iter()
-                .find(|existing| existing.member == ancestor)
-            {
-                Some(existing) => ancestor = existing.source,
-                None => break,
-            }
+            ancestor = existing.source;
         }
-        self.pattern_point_links.push(link);
+        if ancestor == link.member {
+            return Err(link.invalid("an acyclic point dependency"));
+        }
         Ok(())
     }
     /// Inspect structural point links; example: `sketch.pattern_point_links()`.
@@ -67,31 +72,37 @@ impl Sketch2D {
                 recipe.version
             )));
         }
+        let has_radii = recipe
+            .pattern_radius_links
+            .as_ref()
+            .is_some_and(|r| !r.is_empty());
         match (recipe.version, &recipe.pattern_point_links) {
-            (1..=13, None) | (16..=super::SKETCH_RECIPE_VERSION, None)
+            (1..=13 | 16..=super::SKETCH_RECIPE_VERSION, None)
                 if recipe.pattern_radius_links.is_none() =>
             {
                 Ok(())
             }
-            (14..=super::SKETCH_RECIPE_VERSION, Some(links))
-                if !links.is_empty()
-                    || recipe
-                        .pattern_radius_links
-                        .as_ref()
-                        .is_some_and(|r| !r.is_empty()) =>
-            {
-                for link in links {
-                    self.add_pattern_point_link(*link)?;
-                }
-                for link in recipe.pattern_radius_links.iter().flatten() {
-                    self.add_pattern_radius_link(*link)?;
-                }
-                Ok(())
+            (14..=super::SKETCH_RECIPE_VERSION, Some(links)) if !links.is_empty() || has_radii => {
+                self.adopt_pattern_links(links, recipe.pattern_radius_links.as_deref())
             }
             shape => Err(SketchError::Definition(format!(
                 "pattern link recipe {shape:?}: expected no links before version 14 or at least one link in version 14"
             ))),
         }
+    }
+
+    fn adopt_pattern_links(
+        &mut self,
+        point_links: &[SketchPatternPointLink],
+        radius_links: Option<&[super::SketchPatternRadiusLink]>,
+    ) -> Result<(), SketchError> {
+        for link in point_links {
+            self.add_pattern_point_link(*link)?;
+        }
+        for link in radius_links.into_iter().flatten() {
+            self.add_pattern_radius_link(*link)?;
+        }
+        Ok(())
     }
 }
 impl SketchPatternPointLink {
