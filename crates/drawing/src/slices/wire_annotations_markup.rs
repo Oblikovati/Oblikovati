@@ -58,8 +58,7 @@ fn handle_add_cog(
     let pos = view_centroid_mm(&geom, [view.center_x_mm, view.center_y_mm]);
     let name = next_markup_name(doc, &args.name, "COG");
     let markup = placed_markup(
-        name,
-        DrawingMarkupKind::CoG,
+        (name, DrawingMarkupKind::CoG),
         &view.name,
         pos,
         String::new(),
@@ -96,8 +95,7 @@ fn store_center_mark(
 ) -> Result<oblikovati_api::wire::DrawingAnnotationInfo, DomainError> {
     let name = next_markup_name(doc, "", "CM");
     let markup = placed_markup(
-        name,
-        DrawingMarkupKind::CenterMark,
+        (name, DrawingMarkupKind::CenterMark),
         view_name,
         pos,
         String::new(),
@@ -137,29 +135,31 @@ fn build_balloon_markup(doc: &DrawingDocument, args: &AddBalloonArgs) -> Drawing
     }
 }
 
+fn view_geometry(
+    doc: &DrawingDocument,
+    models: &DrawingModels<'_>,
+    view_name: &str,
+) -> Result<(DrawingBaseViewDefinition, ViewGeometry), DomainError> {
+    let sheet = doc.active_sheet();
+    let view = find_view(doc, sheet, view_name)?.clone();
+    let geom = extract_view_geometry(&doc.sheets()[sheet].views, &view, models)?;
+    Ok((view, geom))
+}
+
 fn handle_add_hole_table(
     doc: &mut DrawingDocument,
     models: &DrawingModels<'_>,
     json: &str,
 ) -> Result<String, DomainError> {
     let args: AddHoleTableArgs = decode_json(METHOD_DRAWING_ANNOTATIONS_ADD_HOLE_TABLE, json)?;
-    let view = find_view(doc, doc.active_sheet(), &args.view_name)?.clone();
-    let geom = extract_view_geometry(&doc.sheets()[doc.active_sheet()].views, &view, models)?;
+    let (view, geom) = view_geometry(doc, models, &args.view_name)?;
     let holes = unique_arcs(&geom);
     let tag = format_hole_table_summary(&view, &holes);
-    let markup = DrawingMarkupAnnotation {
-        name: next_markup_name(doc, &args.name, "HT"),
-        kind: DrawingMarkupKind::HoleTable,
-        view_name: view.name,
-        position_mm: [args.xmm, args.ymm],
-        leader_mm: [0.0, 0.0],
-        tag,
-        item: 0,
-        curve_count: 6 + holes.len(),
-        row_count: holes.len(),
-        thread_count: 0,
-    };
-    store_markup(doc, "addHoleTable", markup)
+    let name = next_markup_name(doc, &args.name, "HT");
+    let key = (name, DrawingMarkupKind::HoleTable);
+    let mut m = placed_markup(key, &view.name, [args.xmm, args.ymm], tag, 6 + holes.len());
+    m.row_count = holes.len();
+    store_markup(doc, "addHoleTable", m)
 }
 
 fn format_hole_table_summary(view: &DrawingBaseViewDefinition, holes: &[ViewArc]) -> String {
@@ -184,19 +184,16 @@ fn handle_add_hole_notes(
 ) -> Result<String, DomainError> {
     let args: AddHoleNotesArgs = decode_json(METHOD_DRAWING_ANNOTATIONS_ADD_HOLE_NOTES, json)?;
     require_hole_note_quantity(&args.quantity)?;
-    let view = find_view(doc, doc.active_sheet(), &args.view_name)?.clone();
-    let (first, count) = first_hole_arc(&doc.sheets()[doc.active_sheet()].views, &view, models)?;
+    let sheet = doc.active_sheet();
+    let view = find_view(doc, sheet, &args.view_name)?.clone();
+    let (first, count) = first_hole_arc(&doc.sheets()[sheet].views, &view, models)?;
     let diam = 2.0 * first.radius_mm / safe_scale(view.scale);
     let tag = format_hole_note_tag(&args.format, &args.quantity, diam, count);
-    let name = next_markup_name(doc, &args.name, "HN");
-    let mut m = placed_markup(
-        name,
+    let key = (
+        next_markup_name(doc, &args.name, "HN"),
         DrawingMarkupKind::HoleNotes,
-        &view.name,
-        first.center_mm,
-        tag,
-        2,
     );
+    let mut m = placed_markup(key, &view.name, first.center_mm, tag, 2);
     m.row_count = count;
     store_markup(doc, "addHoleNotes", m)
 }
@@ -251,19 +248,17 @@ fn handle_add_chamfer_note(
 ) -> Result<String, DomainError> {
     let args: AddChamferNoteArgs = decode_json(METHOD_DRAWING_ANNOTATIONS_ADD_CHAMFER_NOTE, json)?;
     require_chamfer_edges(&args.edge_a, &args.edge_b)?;
-    let view = find_view(doc, doc.active_sheet(), &args.view_name)?.clone();
-    let geom = extract_view_geometry(&doc.sheets()[doc.active_sheet()].views, &view, models)?;
+    let (view, geom) = view_geometry(doc, models, &args.view_name)?;
     let (pos, tag) = derive_chamfer_callout(&view, &geom, &args.edge_a, &args.edge_b)?;
     let name = next_markup_name(doc, &args.name, "CHAMFER");
-    let markup = placed_markup(
-        name,
-        DrawingMarkupKind::ChamferNote,
+    let m = placed_markup(
+        (name, DrawingMarkupKind::ChamferNote),
         &view.name,
         pos,
         tag,
         2,
     );
-    store_markup(doc, "addChamferNote", markup)
+    store_markup(doc, "addChamferNote", m)
 }
 
 fn require_chamfer_edges(edge_a: &str, edge_b: &str) -> Result<(), DomainError> {
@@ -293,19 +288,25 @@ fn derive_chamfer_callout(
             ),
         ));
     }
-    let (seg_a, seg_b) = select_edge_pair(&segs, edge_a, edge_b)?;
+    let pair = select_edge_pair(&segs, edge_a, edge_b)?;
+    format_chamfer_leg(view.scale, pair, (edge_a, edge_b))
+}
+
+fn format_chamfer_leg(
+    scale: f64,
+    (seg_a, seg_b): (ViewSegment, ViewSegment),
+    (edge_a, edge_b): (&str, &str),
+) -> Result<([f64; 2], String), DomainError> {
     let angle_deg = acute_edge_angle_deg(seg_a, seg_b);
     let angle = angle_deg.to_radians();
     if angle.sin() <= MODEL_EPS || angle.cos() <= MODEL_EPS {
-        return Err(wire_err(
-            "addChamferNote",
-            format!(
-                "edgeA={edge_a:?} at a slope to edgeB={edge_b:?}, got an angle of {angle_deg:.1}°"
-            ),
-        ));
+        let msg = format!(
+            "edgeA={edge_a:?} at a slope to edgeB={edge_b:?}, got an angle of {angle_deg:.1}°"
+        );
+        return Err(wire_err("addChamferNote", msg));
     }
     // The distance is along the reference edge B, not along the slope of the chamfer.
-    let leg_mm = seg_a.length() * angle.cos() / safe_scale(view.scale);
+    let leg_mm = seg_a.length() * angle.cos() / safe_scale(scale);
     Ok((seg_a.midpoint(), format!("{leg_mm:.2} x {angle_deg:.1}°")))
 }
 
@@ -350,20 +351,20 @@ fn handle_add_bend_note(
 ) -> Result<String, DomainError> {
     let args: AddBendNoteArgs = decode_json(METHOD_DRAWING_ANNOTATIONS_ADD_BEND_NOTE, json)?;
     if args.bend_edge.is_empty() {
-        return Err(wire_err(
-            "addBendNote",
-            format!(
-                "non-empty bend edge key (bendEdge), got {:?}",
-                args.bend_edge
-            ),
-        ));
+        let msg = format!(
+            "non-empty bend edge key (bendEdge), got {:?}",
+            args.bend_edge
+        );
+        return Err(wire_err("addBendNote", msg));
     }
-    let view = find_view(doc, doc.active_sheet(), &args.view_name)?.clone();
-    let geom = extract_view_geometry(&doc.sheets()[doc.active_sheet()].views, &view, models)?;
+    let (view, geom) = view_geometry(doc, models, &args.view_name)?;
     let (pos, tag) = derive_bend_callout(&view, &geom, &args.bend_edge)?;
-    let name = next_markup_name(doc, &args.name, "BEND");
-    let markup = placed_markup(name, DrawingMarkupKind::BendNote, &view.name, pos, tag, 2);
-    store_markup(doc, "addBendNote", markup)
+    let key = (
+        next_markup_name(doc, &args.name, "BEND"),
+        DrawingMarkupKind::BendNote,
+    );
+    let m = placed_markup(key, &view.name, pos, tag, 2);
+    store_markup(doc, "addBendNote", m)
 }
 
 fn derive_bend_callout(
@@ -399,12 +400,9 @@ fn derive_bend_from_segments(
     } else {
         "DOWN"
     };
-    let angle_deg = bend_angle_from_neighbors(&segs, idx);
-    let radius_mm = (seg.length() / scale) * 0.5;
-    Ok((
-        seg.midpoint(),
-        format!("{dir} {angle_deg:.1}° R{radius_mm:.2}"),
-    ))
+    let angle = bend_angle_from_neighbors(&segs, idx);
+    let radius = (seg.length() / scale) * 0.5;
+    Ok((seg.midpoint(), format!("{dir} {angle:.1}° R{radius:.2}")))
 }
 
 fn resolve_bend_segment_index(
@@ -440,8 +438,7 @@ fn bend_angle_from_neighbors(segs: &[ViewSegment], idx: usize) -> f64 {
 }
 
 fn placed_markup(
-    name: String,
-    kind: DrawingMarkupKind,
+    (name, kind): (String, DrawingMarkupKind),
     view_name: &str,
     position_mm: [f64; 2],
     tag: String,

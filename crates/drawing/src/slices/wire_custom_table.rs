@@ -26,22 +26,43 @@ pub(super) fn handle_add_custom_table(
 ) -> Result<String, DomainError> {
     let args = decode(json)?;
     if let Some(source) = &args.source {
-        let refusal = format!("the text of the file {:?}, got none", source.path);
-        return Err(wire_err(SUBJECT, refusal));
+        let msg = format!("the text of the file {:?}, got none", source.path);
+        return Err(wire_err(SUBJECT, msg));
     }
     let title = args.title.trim().to_owned();
     let headers = args.headers.unwrap_or_default();
     let rows = args.rows.unwrap_or_default();
     let origin = [args.xmm, args.ymm];
     if title.is_empty() {
-        let added = doc.add_custom_table(&args.name, origin, headers, rows);
-        let added = added.map_err(|cause| wire_err(SUBJECT, cause))?;
-        return annotation_reply(doc, &DrawingModels::default(), &added);
+        return add_untitled_table(doc, &args.name, origin, headers, rows);
     }
+    add_titled_table(doc, args.name, title, origin, headers, rows)
+}
+
+fn add_untitled_table(
+    doc: &mut DrawingDocument,
+    name: &str,
+    origin: [f64; 2],
+    headers: Vec<String>,
+    rows: Vec<Option<Vec<String>>>,
+) -> Result<String, DomainError> {
+    let added = doc
+        .add_custom_table(name, origin, headers, rows)
+        .map_err(|e| wire_err(SUBJECT, e))?;
+    annotation_reply(doc, &DrawingModels::default(), &added)
+}
+
+fn add_titled_table(
+    doc: &mut DrawingDocument,
+    name: String,
+    title: String,
+    origin: [f64; 2],
+    headers: Vec<String>,
+    rows: Vec<Option<Vec<String>>>,
+) -> Result<String, DomainError> {
     let rows = rows.into_iter().map(Option::unwrap_or_default).collect();
     let mut table = authored(origin, headers, rows)?;
-    table.name = args.name;
-    table.title = title;
+    (table.name, table.title) = (name, title);
     add(doc, table)
 }
 
@@ -138,22 +159,23 @@ impl DrawingCommandSlice {
         content: &str,
     ) -> Result<String, DomainError> {
         let args = decode(json)?;
-        let missing = || wire_err(SUBJECT, "a source with the path of a file, got none");
-        let source = args.source.ok_or_else(missing)?;
+        let source = args
+            .source
+            .ok_or_else(|| wire_err(SUBJECT, "a source with the path of a file, got none"))?;
         Self::check_table_source(&source.path, content)?;
         let first_row = match source.first_row_headers {
             true => TableFirstRow::Headings,
             false => TableFirstRow::Data,
         };
         let origin = [args.xmm, args.ymm];
-        let table = DrawingGeneralTableDefinition::from_csv(
+        let mut table = DrawingGeneralTableDefinition::from_csv(
             args.name,
             origin,
             source.path,
             content,
             first_row,
-        );
-        let mut table = table.map_err(|cause| wire_err(SUBJECT, cause))?;
+        )
+        .map_err(|e| wire_err(SUBJECT, e))?;
         table.title = args.title.trim().to_owned();
         table.show_title = !table.title.is_empty();
         add(doc, table)

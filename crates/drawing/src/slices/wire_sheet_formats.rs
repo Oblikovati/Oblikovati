@@ -51,22 +51,19 @@ fn handle_define_sheet_format(
     json: &str,
 ) -> Result<String, DomainError> {
     let args: DefineSheetFormatArgs = decode_json(METHOD_DRAWING_DEFINE_SHEET_FORMAT, json)?;
+    let err = |e| wire_err("defineSheetFormat", e);
     let paper = DrawingSheetRecipe::with_paper(
         &args.name,
         &args.size,
         &args.orientation,
         [args.width_mm, args.height_mm],
     )
-    .map_err(|e| wire_err("defineSheetFormat", e))?;
-    let format = DrawingSheetFormat::new(
-        paper,
-        [args.h_zones, args.v_zones],
-        [&args.h_label_mode, &args.v_label_mode],
-        &args.title_block_location,
-    )
-    .map_err(|e| wire_err("defineSheetFormat", e))?;
-    doc.define_sheet_format(format)
-        .map_err(|e| wire_err("defineSheetFormat", e))?;
+    .map_err(err)?;
+    let zones = [args.h_zones, args.v_zones];
+    let labels = [args.h_label_mode.as_str(), args.v_label_mode.as_str()];
+    let format =
+        DrawingSheetFormat::new(paper, zones, labels, &args.title_block_location).map_err(err)?;
+    doc.define_sheet_format(format).map_err(err)?;
     encode_json(&list_sheets_result(doc)?)
 }
 
@@ -104,27 +101,30 @@ pub(super) fn export_dxf(
     json: &str,
 ) -> Result<String, DomainError> {
     let args: ExportDrawingDXFArgs = decode_json(METHOD_DRAWING_EXPORT_DXF, json)?;
-    if args.path.trim().is_empty() {
-        return Err(wire_err(
-            "exportDXF",
-            format!("non-empty DXF file path, got {:?}", args.path),
-        ));
-    }
-    // A file cannot tell its reader that a view is missing.
-    if let Some(cause) = model
-        .projected
-        .iter()
-        .find_map(|shown| shown.as_ref().err())
-    {
-        let expected = format!("views that show their models: {cause}");
-        return Err(wire_err("exportDXF", expected));
-    }
+    require_dxf_export_ready(&args.path, model)?;
     let exported = build_active_sheet_dxf(doc, model, &args.version)?;
     write_dxf_file(&args.path, &exported.content)?;
     encode_json(&ExportDrawingDXFResult {
         path: args.path,
         entities: exported.entity_count as i64,
     })
+}
+
+fn require_dxf_export_ready(path: &str, model: &DrawingSheetModel<'_>) -> Result<(), DomainError> {
+    if path.trim().is_empty() {
+        return Err(wire_err(
+            "exportDXF",
+            format!("non-empty DXF file path, got {path:?}"),
+        ));
+    }
+    // A file cannot tell its reader that a view is missing.
+    if let Some(cause) = model.projected.iter().find_map(|s| s.as_ref().err()) {
+        return Err(wire_err(
+            "exportDXF",
+            format!("views that show their models: {cause}"),
+        ));
+    }
+    Ok(())
 }
 
 fn write_dxf_file(path: &str, content: &str) -> Result<(), DomainError> {

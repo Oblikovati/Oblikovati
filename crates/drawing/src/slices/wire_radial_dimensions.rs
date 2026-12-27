@@ -35,21 +35,15 @@ pub(super) fn build_radial_dim(
     let is_diameter = parse_is_diameter(&args.type_)?;
     let pick = [args.pick_xmm, args.pick_ymm];
     let text = text_position(args.text_xmm.as_deref(), args.text_ymm.as_deref())?;
-    let circle = named_circle(target, &args.edge_key)?;
-    let circle = circle.map_or_else(|| circle_at(target, pick), Ok)?;
+    let circle =
+        named_circle(target, &args.edge_key)?.map_or_else(|| circle_at(target, pick), Ok)?;
     let tip = point_toward(&circle, pick);
-    let radius = circle.radius_mm / target.view.scale;
-    let mut dim = DrawingDimensionDefinition::new(
-        name,
-        target.view.name.clone(),
-        DrawingDimensionKind::Radius,
-        circle.center_mm,
-        tip,
-        text.unwrap_or(tip.map(|value| value + TEXT_OFFSET_MM)),
-        if is_diameter { 2.0 * radius } else { radius },
-    );
-    dim.wire_type = is_diameter.then(|| "diameter".into());
-    dim.start_on = circle.edge;
+    let text = text.unwrap_or(tip.map(|v| v + TEXT_OFFSET_MM));
+    let val = (circle.radius_mm / target.view.scale) * if is_diameter { 2.0 } else { 1.0 };
+    let (view, kind) = (target.view.name.clone(), DrawingDimensionKind::Radius);
+    let mut dim =
+        DrawingDimensionDefinition::new(name, view, kind, circle.center_mm, tip, text, val);
+    (dim.wire_type, dim.start_on) = (is_diameter.then(|| "diameter".into()), circle.edge);
     Ok(dim)
 }
 
@@ -79,28 +73,33 @@ fn named_circle(
 /// The nearest circle of the model or of a sketch on the view.
 fn circle_at(target: &DimensionTarget<'_>, pick: [f64; 2]) -> Result<PickedCircle, DomainError> {
     let geometry = extract_view_geometry(target.views, target.view, target.models)?;
-    let arcs = geometry.arcs.iter().copied();
-    let nearest = arcs.min_by(|a, b| {
+    let cmp = |a: &super::wire_view_geom::ViewArc, b: &super::wire_view_geom::ViewArc| {
         a.distance_to_point(pick)
             .total_cmp(&b.distance_to_point(pick))
-    });
-    let arc = nearest.ok_or_else(|| {
-        let view = &target.view.name;
-        wire_err(
-            "addRadial",
-            format!("view {view:?} with a circle near {pick:?}, found none"),
-        )
-    })?;
+    };
+    let arc = geometry
+        .arcs
+        .iter()
+        .copied()
+        .min_by(cmp)
+        .ok_or_else(|| missing_circle_err(&target.view.name, pick))?;
     let on_arc = point_on(arc.center_mm, arc.radius_mm, pick);
     let edge = target
         .edges
         .as_ref()
-        .and_then(|edges| edges.circle_at(arc.center_mm, on_arc));
+        .and_then(|e| e.circle_at(arc.center_mm, on_arc));
     Ok(PickedCircle {
         center_mm: arc.center_mm,
         radius_mm: arc.radius_mm,
         edge,
     })
+}
+
+fn missing_circle_err(view: &str, pick: [f64; 2]) -> DomainError {
+    wire_err(
+        "addRadial",
+        format!("view {view:?} with a circle near {pick:?}, found none"),
+    )
 }
 
 fn point_toward(circle: &PickedCircle, pick: [f64; 2]) -> [f64; 2] {

@@ -157,6 +157,16 @@ fn handle_add_linear(
         "addLinear",
         &[args.x1, args.y1, args.x2, args.y2, args.offset_mm],
     )?;
+    let dim = prepare_linear_dim(doc, models, &args)?;
+    let dimension = add_dimension(doc, models, dim)?;
+    encode_json(&DimensionResult { dimension })
+}
+
+fn prepare_linear_dim(
+    doc: &DrawingDocument,
+    models: &DrawingModels<'_>,
+    args: &AddLinearDimensionArgs,
+) -> Result<DrawingDimensionDefinition, DomainError> {
     let kind = parse_linear_kind(&args.type_)?;
     let name = next_dim_name(doc, doc.active_sheet(), &args.name);
     let target = DimensionTarget::find(doc, models, &args.view_name)?;
@@ -164,13 +174,12 @@ fn handle_add_linear(
         target.picked([args.x1, args.y1], &args.edge_key1)?,
         target.picked([args.x2, args.y2], &args.edge_key2)?,
     ];
-    let offset = match args.offset_mm {
-        0.0 => 10.0,
-        own => own,
+    let offset = if args.offset_mm == 0.0 {
+        10.0
+    } else {
+        args.offset_mm
     };
-    let dim = build_linear_dim(name, target.view, kind, ends, offset);
-    let dimension = add_dimension(doc, models, dim)?;
-    encode_json(&DimensionResult { dimension })
+    Ok(build_linear_dim(name, target.view, kind, ends, offset))
 }
 
 fn build_linear_dim(
@@ -232,22 +241,41 @@ fn handle_add_dim_set(
     baseline: bool,
 ) -> Result<String, DomainError> {
     let args: AddDimensionSetArgs = decode_json("addDimensionSet", json)?;
-    let kind = parse_linear_kind(&args.type_)?;
-    let points = parse_dim_set_points(&args)?;
     let set_id = baseline.then(|| doc.next_baseline_set_id(doc.active_sheet()));
+    let set = build_dim_set_from_args(doc, models, &args, baseline)?;
+    let created = store_dim_set(doc, models, set, set_id)?;
+    encode_json(&DimensionSetResult {
+        dimensions: Some(created),
+    })
+}
+
+fn build_dim_set_from_args(
+    doc: &DrawingDocument,
+    models: &DrawingModels<'_>,
+    args: &AddDimensionSetArgs,
+    baseline: bool,
+) -> Result<Vec<DrawingDimensionDefinition>, DomainError> {
+    let kind = parse_linear_kind(&args.type_)?;
+    let points = parse_dim_set_points(args)?;
     let target = DimensionTarget::find(doc, models, &args.view_name)?;
     let places = target.picked_all(&points, args.edge_keys.as_deref())?;
     let offset = set_offset(args.offset_mm)?;
-    let mut set = dim_set(target.view, kind, &places, (offset, baseline));
+    Ok(dim_set(target.view, kind, &places, (offset, baseline)))
+}
+
+fn store_dim_set(
+    doc: &mut DrawingDocument,
+    models: &DrawingModels<'_>,
+    mut set: Vec<DrawingDimensionDefinition>,
+    set_id: Option<String>,
+) -> Result<Vec<DrawingDimensionInfo>, DomainError> {
     let mut created = Vec::with_capacity(set.len());
     for dim in &mut set {
         dim.name = doc.next_dimension_name(doc.active_sheet());
         dim.baseline_set_id = set_id.clone();
         created.push(add_dimension(doc, models, dim.clone())?);
     }
-    encode_json(&DimensionSetResult {
-        dimensions: Some(created),
-    })
+    Ok(created)
 }
 
 fn parse_dim_set_points(args: &AddDimensionSetArgs) -> Result<Vec<[f64; 2]>, DomainError> {
@@ -272,21 +300,28 @@ fn dim_set(
     places: &[PickedPlace],
     (offset, baseline): (f64, bool),
 ) -> Vec<DrawingDimensionDefinition> {
-    let member = |index: usize| {
-        let (a, start_on) = places[if baseline { 0 } else { index - 1 }].clone();
-        let (b, end_on) = places[index].clone();
-        let value = measure_linear_mm(kind, a, b, view.scale);
-        // The lines of a chain are in one row; the lines of a baseline set are in steps.
-        let steps = if baseline { index - 1 } else { 0 };
-        let offset = offset + offset.signum() * STEP_MM * steps as f64;
-        let text = text_beside(kind, [a, b], places[0].0, offset);
-        let mut dim =
-            DrawingDimensionDefinition::new("", view.name.clone(), kind, a, b, text, value);
-        dim.start_on = start_on;
-        dim.end_on = end_on;
-        dim
-    };
-    (1..places.len()).map(member).collect()
+    (1..places.len())
+        .map(|i| dim_set_member(view, kind, places, i, offset, baseline))
+        .collect()
+}
+
+fn dim_set_member(
+    view: &DrawingBaseViewDefinition,
+    kind: DrawingDimensionKind,
+    places: &[PickedPlace],
+    index: usize,
+    offset: f64,
+    baseline: bool,
+) -> DrawingDimensionDefinition {
+    let (a, start_on) = places[if baseline { 0 } else { index - 1 }].clone();
+    let (b, end_on) = places[index].clone();
+    let steps = if baseline { index - 1 } else { 0 };
+    let line_offset = offset + offset.signum() * STEP_MM * steps as f64;
+    let text = text_beside(kind, [a, b], places[0].0, line_offset);
+    let value = measure_linear_mm(kind, a, b, view.scale);
+    let mut dim = DrawingDimensionDefinition::new("", view.name.clone(), kind, a, b, text, value);
+    (dim.start_on, dim.end_on) = (start_on, end_on);
+    dim
 }
 
 fn handle_delete_dimension(
@@ -295,18 +330,16 @@ fn handle_delete_dimension(
     json: &str,
 ) -> Result<String, DomainError> {
     let args: DeleteDimensionArgs = decode_json(METHOD_DRAWING_DIMENSIONS_DELETE, json)?;
-    let sheet = doc.active_sheet();
+    let (sheet, err) = (doc.active_sheet(), |e| wire_err("deleteDimension", e));
     let removed = doc
         .delete_drawing_dimension(sheet, &args.name)
-        .map_err(|e| wire_err("deleteDimension", e))?
+        .map_err(err)?
         || doc
             .delete_ordinate_dimension(sheet, &args.name)
-            .map_err(|e| wire_err("deleteDimension", e))?;
+            .map_err(err)?;
     if !removed {
-        return Err(wire_err(
-            "deleteDimension",
-            format!("existing dimension {:?}", args.name),
-        ));
+        let msg = format!("existing dimension {:?}", args.name);
+        return Err(wire_err("deleteDimension", msg));
     }
     encode_json(&list_dimensions_result(doc, models))
 }
@@ -318,8 +351,7 @@ fn handle_set_tolerance(
 ) -> Result<String, DomainError> {
     let args: SetDimensionToleranceArgs =
         decode_json(METHOD_DRAWING_DIMENSIONS_SET_TOLERANCE, json)?;
-    let sheet = doc.active_sheet();
-    let updated = edit_dimension(doc, sheet, &args.name, |dim| {
+    let updated = edit_dimension(doc, doc.active_sheet(), &args.name, |dim| {
         dim.tolerance_method = map_tolerance_method(args.tolerance.type_.0);
         dim.upper_tolerance = args.tolerance.plus;
         dim.lower_tolerance = args.tolerance.minus;
@@ -340,20 +372,23 @@ fn handle_set_inspection(
 ) -> Result<String, DomainError> {
     let args: SetDimensionInspectionArgs =
         decode_json(METHOD_DRAWING_DIMENSIONS_SET_INSPECTION, json)?;
-    let sheet = doc.active_sheet();
-    let updated = edit_dimension(doc, sheet, &args.name, |dim| {
+    let updated = edit_dimension(doc, doc.active_sheet(), &args.name, |dim| {
         dim.inspection_enabled = args.inspection.shape.0 != 0;
-        dim.inspection_shape = match args.inspection.shape.0 {
-            0 => DrawingInspectionShape::None,
-            2 => DrawingInspectionShape::Angular,
-            _ => DrawingInspectionShape::Rounded,
-        };
-        dim.inspection_label = args.inspection.label.clone();
-        dim.inspection_rate = args.inspection.rate.clone();
+        dim.inspection_shape = map_inspection_shape(args.inspection.shape.0);
+        dim.inspection_label.clone_from(&args.inspection.label);
+        dim.inspection_rate.clone_from(&args.inspection.rate);
     })?;
     encode_json(&DimensionResult {
         dimension: shown_info(doc, models, &updated),
     })
+}
+
+fn map_inspection_shape(code: i32) -> DrawingInspectionShape {
+    match code {
+        0 => DrawingInspectionShape::None,
+        2 => DrawingInspectionShape::Angular,
+        _ => DrawingInspectionShape::Rounded,
+    }
 }
 
 fn handle_set_text_style(

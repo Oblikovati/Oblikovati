@@ -30,24 +30,38 @@ fn changed_sheet(
     args: &EditSheetArgs,
 ) -> Result<DrawingSheetEdit, DomainError> {
     let paper = changed_paper(now, args)?;
-    let keeps_paper = [paper.width_mm, paper.height_mm] == [now.width_mm, now.height_mm];
-    let keeps_paper = keeps_paper && paper.size == now.size;
-    let name = args.name.as_deref().unwrap_or(&now.name);
+    let keeps_paper = [paper.width_mm, paper.height_mm] == [now.width_mm, now.height_mm]
+        && paper.size == now.size;
+    let name = args.name.as_deref().unwrap_or(&now.name).clone();
+    let size_preset = if keeps_paper {
+        now.size_preset.clone()
+    } else {
+        String::new()
+    };
     Ok(DrawingSheetEdit {
-        name: name.clone(),
+        name,
         size: paper.size,
-        size_preset: match keeps_paper {
-            true => now.size_preset.clone(),
-            false => String::new(),
-        },
+        size_preset,
         orientation: paper.orientation,
         width_mm: paper.width_mm,
         height_mm: paper.height_mm,
+        ..sheet_edit_defaults(now)
+    })
+}
+
+fn sheet_edit_defaults(now: &DrawingSheetRecipe) -> DrawingSheetEdit {
+    DrawingSheetEdit {
+        name: now.name.clone(),
+        size: now.size,
+        size_preset: now.size_preset.clone(),
+        orientation: now.orientation,
+        width_mm: now.width_mm,
+        height_mm: now.height_mm,
         revision: now.revision.clone(),
         title_block_at: now.title_block_at,
         exclude_from_count: now.exclude_from_count,
         exclude_from_printing: now.exclude_from_printing,
-    })
+    }
 }
 
 fn changed_paper(

@@ -153,30 +153,32 @@ fn build_section_spec(
 /// across it.
 fn check_stepped_line(points: &[[f64; 2]]) -> Result<(), DomainError> {
     let refused = |expected: &str| {
-        let refusal = format!("{expected}, got {points:?}");
-        Err(wire_err("sectionPoints", refusal))
+        Err(wire_err(
+            "sectionPoints",
+            format!("{expected}, got {points:?}"),
+        ))
     };
-    let sides = points
+    let sides: Vec<[f64; 2]> = points
         .windows(2)
-        .map(|side| [0, 1].map(|k| side[1][k] - side[0][k]));
-    let sides: Vec<[f64; 2]> = sides.collect();
+        .map(|s| [0, 1].map(|k| s[1][k] - s[0][k]))
+        .collect();
     let Some(first) = sides.first().copied() else {
         return refused("two or more points");
     };
-    let has_length = |side: &[f64; 2]| side[0].hypot(side[1]) > GEOM_EPS;
-    if !sides.iter().all(has_length) {
+    if !sides.iter().all(|s| s[0].hypot(s[1]) > GEOM_EPS) {
         return refused("finite points that are apart");
     }
-    let is_square = |side: &[f64; 2]| {
-        let limit = GEOM_EPS * side[0].hypot(side[1]).max(1.0) * first[0].hypot(first[1]);
-        let along = first[0] * side[0] + first[1] * side[1];
-        let across = first[0] * side[1] - first[1] * side[0];
-        along.abs() <= limit || across.abs() <= limit
-    };
-    if !sides.iter().all(is_square) {
+    if !sides.iter().all(|s| is_parallel_or_square(first, *s)) {
         return refused("each segment parallel or at a right angle to the first one");
     }
     Ok(())
+}
+
+fn is_parallel_or_square(first: [f64; 2], side: [f64; 2]) -> bool {
+    let limit = GEOM_EPS * side[0].hypot(side[1]).max(1.0) * first[0].hypot(first[1]);
+    let along = first[0] * side[0] + first[1] * side[1];
+    let across = first[0] * side[1] - first[1] * side[0];
+    along.abs() <= limit || across.abs() <= limit
 }
 
 fn next_section_id(doc: &DrawingDocument) -> String {
