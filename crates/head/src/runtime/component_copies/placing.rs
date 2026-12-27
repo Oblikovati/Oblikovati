@@ -100,18 +100,30 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         workspace.copy_document_file(window.assembly, target, version, guids)?;
         let opened = workspace.open_document(&path, version, guids)?;
         let after = workspace.component_ids(opened)?;
-        let renumbered = |(source, file, name): (u64, Option<PathBuf>, String)| {
-            let index = before.iter().position(|id| *id == source);
-            let id = index.and_then(|index| after.get(index).copied());
-            let id = id.ok_or_else(|| {
-                let expected = "expected the component in the new assembly";
-                WorkspaceError::Invalid(format!("component {source}: {expected}"))
-            })?;
-            Ok((id, file, name))
-        };
-        let copies: Result<Copies, WorkspaceError> = copies.into_iter().map(renumbered).collect();
-        Ok((opened, copies?))
+        Ok((opened, renumber_copies(copies, &before, &after)?))
     }
+}
+
+fn renumber_copies(
+    copies: Copies,
+    before: &[u64],
+    after: &[u64],
+) -> Result<Copies, WorkspaceError> {
+    copies
+        .into_iter()
+        .map(|(source, file, name)| {
+            let id = before
+                .iter()
+                .position(|id| *id == source)
+                .and_then(|index| after.get(index).copied())
+                .ok_or_else(|| {
+                    WorkspaceError::Invalid(format!(
+                        "component {source}: expected the component in the new assembly"
+                    ))
+                })?;
+            Ok((id, file, name))
+        })
+        .collect()
 }
 
 fn copy_of(window: &CopyWindow, row: &super::CopyRow) -> (u64, Option<PathBuf>, String) {

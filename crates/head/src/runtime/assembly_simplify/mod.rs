@@ -187,17 +187,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if draft.picks_parts != window.draft.picks_parts {
             self.status_message = PROMPT.into();
         }
-        let items = if has_new_items {
-            self.simplify_items(window.assembly, &window.parts, is_top)
-        } else {
-            Ok(std::mem::take(&mut window.items))
-        };
+        let items = self.next_simplify_items(&mut window, is_top, has_new_items);
         window.draft = draft.clone();
-        let items = items.map(|items| window.items = items);
         self.frame.simplify = Some(window);
         items?;
         self.frame.simplify_memory.sections = Some(draft.sections);
         self.solve_simplify()
+    }
+
+    fn next_simplify_items(
+        &mut self,
+        window: &mut SimplifyWindow,
+        is_top: bool,
+        has_new_items: bool,
+    ) -> Result<(), String> {
+        if has_new_items {
+            window.items = self.simplify_items(window.assembly, &window.parts, is_top)?;
+        }
+        Ok(())
     }
 
     /// Bring the refusal, the envelopes, and the view up to date with the inputs.

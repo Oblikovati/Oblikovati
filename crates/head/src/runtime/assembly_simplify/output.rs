@@ -38,16 +38,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let made: DocumentInfo = self.assembly_reply(METHOD_DOCUMENTS_CREATE, &args)?;
         let made = DocumentId::new(made.id).map_err(|cause| cause.to_string())?;
         if let Err(err) = self.as_one_step("Simplify", |rt| rt.fill_simplified(window)) {
-            self.workspace
-                .close_document(made, true)
-                .map_err(|e| e.to_string())?;
-            self.workspace
-                .set_active_document(window.assembly)
-                .map_err(|e| e.to_string())?;
+            self.rollback_simplified_doc(made, window.assembly)?;
             return Err(err);
         }
         let _ = self.frame.simplify_memory.files.insert(made, file);
         Ok(())
+    }
+
+    fn rollback_simplified_doc(
+        &mut self,
+        made: DocumentId,
+        assembly: DocumentId,
+    ) -> Result<(), String> {
+        self.workspace
+            .close_document(made, true)
+            .map_err(|e| e.to_string())?;
+        self.workspace
+            .set_active_document(assembly)
+            .map_err(|e| e.to_string())
     }
 
     /// The first save of a new part writes the file from the window; false for other documents.
@@ -142,11 +150,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             GuiEnvelopeScope::All => "allInOne",
             GuiEnvelopeScope::Parts => "each",
         };
-        self.add_simplified_feature(
-            "simplify",
-            json!({ "envelope": envelope, "envelopeType": shape }),
-        )
-        .map(drop)
+        let args = json!({ "envelope": envelope, "envelopeType": shape });
+        self.add_simplified_feature("simplify", args).map(drop)
     }
 
     /// The bodies of one component become one envelope.
@@ -194,7 +199,6 @@ fn derive_args(
         "assembly": window.file, "occurrence": part.name, "placement": part.placement,
         "removed": removed, "fill_voids": window.draft.fill_voids,
     });
-    Ok(
-        json!({ "sourcePath": file, "name": format!("{assembly}: {}", part.name), "component": component }),
-    )
+    let name = format!("{assembly}: {}", part.name);
+    Ok(json!({ "sourcePath": file, "name": name, "component": component }))
 }

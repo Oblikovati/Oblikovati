@@ -33,43 +33,77 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         is_top: bool,
     ) -> Result<Vec<Item>, String> {
         let depth = |part: &SourcePart| if is_top { 1 } else { part.path.len() };
-        let paths = parts.iter().map(|part| part.path[..depth(part)].to_vec());
-        let paths: BTreeSet<Vec<u64>> = paths.collect();
-        let item = |path: Vec<u64>| {
-            let inside = parts.iter().map(|part| part.path.as_slice());
-            let inside: Vec<_> = inside.filter(|part| part.starts_with(&path)).collect();
-            let around = self
-                .workspace
-                .envelope_around(assembly, &inside, "orthogonalBox");
-            let (sizes, _, _) = around.map_err(|cause| cause.to_string())?;
-            let diagonal = sizes.iter().map(|size| size * size).sum::<f64>().sqrt();
-            Ok(Item { path, diagonal })
-        };
-        paths.into_iter().map(item).collect()
+        let paths: BTreeSet<Vec<u64>> = parts
+            .iter()
+            .map(|part| part.path[..depth(part)].to_vec())
+            .collect();
+        paths
+            .into_iter()
+            .map(|path| self.simplify_item_for_path(assembly, parts, path))
+            .collect()
+    }
+
+    fn simplify_item_for_path(
+        &mut self,
+        assembly: DocumentId,
+        parts: &[SourcePart],
+        path: Vec<u64>,
+    ) -> Result<Item, String> {
+        let inside: Vec<_> = parts
+            .iter()
+            .map(|part| part.path.as_slice())
+            .filter(|part| part.starts_with(&path))
+            .collect();
+        let (sizes, _, _) = self
+            .workspace
+            .envelope_around(assembly, &inside, "orthogonalBox")
+            .map_err(|cause| cause.to_string())?;
+        let diagonal = sizes.iter().map(|size| size * size).sum::<f64>().sqrt();
+        Ok(Item { path, diagonal })
     }
 
     pub(super) fn simplify_sources(
         &mut self,
         assembly: DocumentId,
     ) -> Result<Vec<SourcePart>, String> {
-        let evaluated = self.workspace.evaluate_assembly(assembly);
-        let evaluated = evaluated.map_err(|cause| cause.to_string())?;
-        let shown = evaluated.occurrences().iter().filter(|it| !it.hidden);
-        let parts = shown
-            .filter(|it| !it.bodies.is_empty())
-            .map(|it| SourcePart {
-                path: it.occurrence_path.clone(),
-                name: it.name_path.join("/"),
-                placement: it.world_transform,
-                file: self.workspace.component_file(assembly, &it.occurrence_path),
-                appearance: self.workspace.component_appearance(it.occurrence_path[0]),
-            });
-        let parts: Vec<_> = parts.collect();
-        match parts.is_empty() {
-            true => {
-                Err("Simplify: expected an assembly with a visible solid part, got none".into())
-            }
-            false => Ok(parts),
+        let evaluated = self
+            .workspace
+            .evaluate_assembly(assembly)
+            .map_err(|cause| cause.to_string())?;
+        let parts: Vec<_> = evaluated
+            .occurrences()
+            .iter()
+            .filter(|it| !it.hidden && !it.bodies.is_empty())
+            .map(|it| {
+                self.source_part_from_occurrence(
+                    assembly,
+                    &it.occurrence_path,
+                    &it.name_path,
+                    it.world_transform,
+                )
+            })
+            .collect();
+        if parts.is_empty() {
+            return Err(
+                "Simplify: expected an assembly with a visible solid part, got none".into(),
+            );
+        }
+        Ok(parts)
+    }
+
+    fn source_part_from_occurrence(
+        &self,
+        assembly: DocumentId,
+        path: &[u64],
+        names: &[String],
+        placement: [f64; 16],
+    ) -> SourcePart {
+        SourcePart {
+            path: path.to_vec(),
+            name: names.join("/"),
+            placement,
+            file: self.workspace.component_file(assembly, path),
+            appearance: self.workspace.component_appearance(path[0]),
         }
     }
 
