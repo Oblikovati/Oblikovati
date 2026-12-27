@@ -122,16 +122,12 @@ fn check_package_dep(
 ) {
     let kind = dep.kind.as_deref().unwrap_or("normal");
     if dep.name.starts_with("martensite-") && !rule.allows_martensite {
-        violations.push(format!(
-            "DAG: {} ({kind}) forbidden kernel {}",
-            pkg.name, dep.name
-        ));
+        let msg = format!("DAG: {} ({kind}) forbidden kernel {}", pkg.name, dep.name);
+        violations.push(msg);
     }
     if is_forbidden_ui_dep(&dep.name, rule) {
-        violations.push(format!(
-            "DAG: {} ({kind}) forbidden UI {}",
-            pkg.name, dep.name
-        ));
+        let msg = format!("DAG: {} ({kind}) forbidden UI {}", pkg.name, dep.name);
+        violations.push(msg);
     }
     if dep.name.starts_with("oblikovati-") {
         check_internal_dep(pkg, dep, rule, violations);
@@ -149,18 +145,14 @@ fn check_internal_dep(
     violations: &mut Vec<String>,
 ) {
     let Some(allowed) = is_internal_dep_allowed(pkg, dep, rule) else {
-        violations.push(format!(
-            "DAG: {} bad kind {:?} on {}",
-            pkg.name, dep.kind, dep.name
-        ));
+        let msg = format!("DAG: {} bad kind {:?} on {}", pkg.name, dep.kind, dep.name);
+        violations.push(msg);
         return;
     };
     if !allowed {
         let kind = dep.kind.as_deref().unwrap_or("normal");
-        violations.push(format!(
-            "DAG: {} ({kind}) unauthorized dep {}",
-            pkg.name, dep.name
-        ));
+        let msg = format!("DAG: {} ({kind}) unauthorized dep {}", pkg.name, dep.name);
+        violations.push(msg);
     }
 }
 

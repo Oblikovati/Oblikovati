@@ -38,31 +38,41 @@ pub(crate) fn run_merge_feeds_cli(root: &Path, args: &[&str]) -> BuildResult<()>
     run_merge_feeds(root, &opts)
 }
 
+const MERGE_FEEDS_USAGE: &str =
+    "release merge-feeds: expected <nightly|stable> --site-dir <dir> [--signing-key-file <path>]";
+
 fn parse_merge_feeds_args(root: &Path, args: &[&str]) -> BuildResult<MergeFeedsOptions> {
     let [channel_raw, rest @ ..] = args else {
-        return Err(
-            "release merge-feeds: expected <nightly|stable> --site-dir <dir> [--signing-key-file <path>]"
-                .into(),
-        );
+        return Err(MERGE_FEEDS_USAGE.into());
     };
     let channel = Channel::parse(channel_raw)?;
-    let (mut site_dir, mut key_file, mut idx) = (None, None, 0);
-    while idx < rest.len() {
-        let val = rest
-            .get(idx + 1)
-            .ok_or_else(|| format!("release merge-feeds {}: expected value", rest[idx]))?;
-        match rest[idx] {
-            "--site-dir" => site_dir = Some(resolve_rel(root, Path::new(val))),
-            "--signing-key-file" => key_file = Some(resolve_rel(root, Path::new(val))),
-            flag => return Err(format!("release merge-feeds {flag:?}: unexpected flag")),
-        }
-        idx += 2;
+    let (mut site_dir, mut key_file) = (None, None);
+    for pair in rest.chunks(2) {
+        apply_merge_feeds_flag(root, pair, &mut site_dir, &mut key_file)?;
     }
+    let site_dir = site_dir.ok_or("release merge-feeds: missing --site-dir <dir>")?;
     Ok(MergeFeedsOptions {
         channel,
-        site_dir: site_dir.ok_or("release merge-feeds: missing --site-dir <dir>")?,
+        site_dir,
         signing_key_file: key_file,
     })
+}
+
+fn apply_merge_feeds_flag(
+    root: &Path,
+    pair: &[&str],
+    site_dir: &mut Option<PathBuf>,
+    key_file: &mut Option<PathBuf>,
+) -> BuildResult<()> {
+    let [flag, val] = pair else {
+        return Err(format!("release merge-feeds {}: expected value", pair[0]));
+    };
+    match *flag {
+        "--site-dir" => *site_dir = Some(resolve_rel(root, Path::new(val))),
+        "--signing-key-file" => *key_file = Some(resolve_rel(root, Path::new(val))),
+        _ => return Err(format!("release merge-feeds {flag:?}: unexpected flag")),
+    }
+    Ok(())
 }
 
 /// Merge per-platform subdirectories under `<site_dir>/releases/<channel>/<platform>/` into `<site_dir>/releases/<channel>/`.
@@ -87,21 +97,7 @@ pub(crate) fn merge_peer_manifests_into_out_dir(
     current: ReleasePlatform,
     signing_seed: &str,
 ) -> BuildResult<()> {
-    let mut updates = Vec::new();
-    let mut releases = Vec::new();
-    for plat in SPECIFIC_PLATFORMS {
-        let dir = if plat == current { out_dir } else { peer_dir };
-        push_if_present(
-            &mut updates,
-            &dir.join(plat.update_manifest_filename()),
-            parse_update_manifest,
-        )?;
-        push_if_present(
-            &mut releases,
-            &dir.join(plat.release_manifest_filename()),
-            parse_release_manifest,
-        )?;
-    }
+    let (updates, releases) = collect_peer_manifests(peer_dir, out_dir, current)?;
     if !updates.is_empty() {
         let merged = merge_update_manifests(&updates)?;
         write_signed_update(out_dir, &merged, signing_seed)?;
@@ -112,6 +108,22 @@ pub(crate) fn merge_peer_manifests_into_out_dir(
         write_text(&out_dir.join("release-manifest.json"), &json)?;
     }
     Ok(())
+}
+
+fn collect_peer_manifests(
+    peer_dir: &Path,
+    out_dir: &Path,
+    current: ReleasePlatform,
+) -> BuildResult<(Vec<UpdateManifest>, Vec<ReleaseManifest>)> {
+    let (mut updates, mut releases) = (Vec::new(), Vec::new());
+    for plat in SPECIFIC_PLATFORMS {
+        let dir = if plat == current { out_dir } else { peer_dir };
+        let up = dir.join(plat.update_manifest_filename());
+        let rel = dir.join(plat.release_manifest_filename());
+        push_if_present(&mut updates, &up, parse_update_manifest)?;
+        push_if_present(&mut releases, &rel, parse_release_manifest)?;
+    }
+    Ok((updates, releases))
 }
 
 fn push_if_present<T>(
@@ -139,10 +151,8 @@ fn load_site_update_manifests(
         }
     }
     if found.is_empty() {
-        return Err(format!(
-            "merge-feeds {}: expected at least one platform update-manifest.json",
-            channel_dir.display()
-        ));
+        let msg = "expected at least one platform update-manifest.json";
+        return Err(format!("merge-feeds {}: {msg}", channel_dir.display()));
     }
     Ok(found)
 }
@@ -291,25 +301,23 @@ fn write_signed_update(
     sign_manifest_file(&path, signing_seed, &dir.join("update-manifest.json.sig"))
 }
 
+const MERGED_META_FILES: &[&str] = &[
+    "release-manifest.json",
+    "update-manifest.json",
+    "update-manifest.json.sig",
+];
+
 fn write_merged_release_and_checksums(dir: &Path, manifest: &ReleaseManifest) -> BuildResult<()> {
-    let rel_path = dir.join("release-manifest.json");
     let json = serde_json::to_string_pretty(manifest).map_err(|e| e.to_string())? + "\n";
-    write_text(&rel_path, &json)?;
+    write_text(&dir.join("release-manifest.json"), &json)?;
     let mut entries = manifest.artifacts.clone();
-    for meta in [
-        "release-manifest.json",
-        "update-manifest.json",
-        "update-manifest.json.sig",
-    ] {
+    for &meta in MERGED_META_FILES {
         let path = dir.join(meta);
         if path.is_file() {
             entries.insert(meta.to_owned(), sha256(&path)?);
         }
     }
-    let sums: String = entries
-        .iter()
-        .map(|(name, digest)| format!("{digest}  {name}\n"))
-        .collect();
+    let sums: String = entries.iter().map(|(n, d)| format!("{d}  {n}\n")).collect();
     write_text(&dir.join("checksums.txt"), &sums)
 }
 

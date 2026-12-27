@@ -56,8 +56,27 @@ impl Findings {
         cluster: &Cluster,
         placements: &Placements,
     ) -> Result<(), String> {
-        let all = cluster.relations.iter();
-        let mut relations: Vec<&Relation> = all.map(|index| &model.relations[*index]).collect();
+        let relations = self.satisfied_relations(model, cluster, placements);
+        let system = System::new(&relations, placements, &cluster.bodies);
+        self.redundant += repeated(&system)?.into_iter().filter(|&r| r).count();
+        let freedom = Freedom::of(&system)?;
+        self.motions += freedom.count();
+        self.bodies
+            .extend(cluster.bodies.iter().map(|b| (*b, freedom.body(*b))));
+        Ok(())
+    }
+
+    fn satisfied_relations<'a>(
+        &mut self,
+        model: &'a Model,
+        cluster: &Cluster,
+        placements: &Placements,
+    ) -> Vec<&'a Relation> {
+        let mut relations: Vec<&Relation> = cluster
+            .relations
+            .iter()
+            .map(|&i| &model.relations[i])
+            .collect();
         let failed = System::new(&relations, placements, &cluster.bodies).unsatisfied();
         self.failed += failed.len();
         let mut index = 0;
@@ -65,18 +84,7 @@ impl Findings {
             index += 1;
             !failed.contains(&(index - 1))
         });
-        let system = System::new(&relations, placements, &cluster.bodies);
-        let repeated = repeated(&system)?;
-        self.redundant += repeated
-            .into_iter()
-            .filter(|is_repeated| *is_repeated)
-            .count();
-        let freedom = Freedom::of(&system)?;
-        self.motions += freedom.count();
-        let bodies = cluster.bodies.iter();
-        self.bodies
-            .extend(bodies.map(|body| (*body, freedom.body(*body))));
-        Ok(())
+        relations
     }
 
     fn status(&self) -> &'static str {
@@ -97,29 +105,40 @@ fn report(
     placements: &Placements,
     findings: &Findings,
 ) -> AssemblyHealthResult {
-    let constraints = doc.wire_state().constraints.iter();
-    let rows = doc.occurrences().iter().filter(|row| !row.suppressed);
-    let occurrences: Vec<OccurrenceDOFInfo> = rows
-        .map(|row| {
-            let body = row.session_id;
-            let pose = placements.pose(body);
-            let origin = [pose[3], pose[7], pose[11]];
-            let freedom = match findings.bodies.get(&body) {
-                Some(found) => found.clone(),
-                None if placements.is_movable(body) => unbound(origin),
-                None => held(origin),
-            };
-            freedom_info(body, &freedom)
-        })
-        .collect();
+    let cs = &doc.wire_state().constraints;
+    let active = cs.iter().filter(|r| !r.suppressed).count();
+    let occurrences = active_occurrence_dofs(doc, placements, findings);
     AssemblyHealthResult {
         status: findings.status().into(),
-        constraints: count(constraints.filter(|row| !row.suppressed).count()),
+        constraints: count(active),
         redundant: count(findings.redundant),
         degrees_of_freedom: count(findings.motions),
         occurrences: (!occurrences.is_empty()).then_some(occurrences),
         converged: findings.failed == 0,
     }
+}
+
+fn active_occurrence_dofs(
+    doc: &AssemblyDocument,
+    placements: &Placements,
+    findings: &Findings,
+) -> Vec<OccurrenceDOFInfo> {
+    doc.occurrences()
+        .iter()
+        .filter(|row| !row.suppressed)
+        .map(|row| occurrence_dof(row.session_id, placements, findings))
+        .collect()
+}
+
+fn occurrence_dof(body: u64, placements: &Placements, findings: &Findings) -> OccurrenceDOFInfo {
+    let pose = placements.pose(body);
+    let origin = [pose[3], pose[7], pose[11]];
+    let freedom = match findings.bodies.get(&body) {
+        Some(found) => found.clone(),
+        None if placements.is_movable(body) => unbound(origin),
+        None => held(origin),
+    };
+    freedom_info(body, &freedom)
 }
 
 fn count(value: usize) -> i64 {

@@ -49,10 +49,12 @@ impl ParameterWireService {
         METHOD_UNITS_GET_LOCALE_CORRECTED_EXPRESSION,
     ];
 
+    /// List all parameters in the collection.
     pub fn list(sheet: &ParameterCollection<u64>) -> Result<ListParametersResult, Error> {
         parameters::list(sheet)
     }
 
+    /// Return summary information for one named parameter.
     pub fn get(
         sheet: &ParameterCollection<u64>,
         req: ParameterNameArgs,
@@ -60,6 +62,7 @@ impl ParameterWireService {
         parameters::get(sheet, req)
     }
 
+    /// Return the driving or dependent parameter names for a named parameter.
     pub fn neighbors(
         sheet: &ParameterCollection<u64>,
         req: ParameterNameArgs,
@@ -68,6 +71,7 @@ impl ParameterWireService {
         parameters::neighbors(sheet, req, drivers)
     }
 
+    /// Return full detail for a named parameter.
     pub fn detail(
         sheet: &ParameterCollection<u64>,
         req: ParameterNameArgs,
@@ -75,6 +79,7 @@ impl ParameterWireService {
         detail::read(sheet, req)
     }
 
+    /// Return full detail for a parameter identified by its stable ID.
     pub fn parameter_detail(
         sheet: &ParameterCollection<u64>,
         id: u64,
@@ -82,14 +87,17 @@ impl ParameterWireService {
         detail::parameter_detail(sheet, id)
     }
 
+    /// Return collection-wide parameter display and tolerance settings.
     pub fn settings(sheet: &ParameterCollection<u64>) -> Result<ParameterSettingsInfo, Error> {
         collection::settings(sheet)
     }
 
+    /// List all parameter groups and their members.
     pub fn groups(sheet: &ParameterCollection<u64>) -> Result<ListParameterGroupsResult, Error> {
         collection::groups(sheet)
     }
 
+    /// Project one parameter group into its wire representation.
     pub fn group_info(
         sheet: &ParameterCollection<u64>,
         group: &ParameterGroup<u64>,
@@ -97,34 +105,42 @@ impl ParameterWireService {
         collection::group_info(sheet, group)
     }
 
+    /// Export parameters into the wire exchange payload.
     pub fn export(sheet: &ParameterCollection<u64>) -> Result<ParameterExportResult, Error> {
         parameter_exchange::export(sheet)
     }
 
+    /// Resolve a parameter name to its stable numeric ID.
     pub fn resolve(sheet: &ParameterCollection<u64>, name: &str) -> Result<u64, Error> {
         parameters::resolve(sheet, name)
     }
 
+    /// Look up the stored state of a parameter by ID.
     pub fn state(sheet: &ParameterCollection<u64>, id: u64) -> Result<&ParameterState<u64>, Error> {
         parameters::state(sheet, id)
     }
 
+    /// Build wire summary info for a parameter by ID.
     pub fn information(sheet: &ParameterCollection<u64>, id: u64) -> Result<ParameterInfo, Error> {
         parameters::information(sheet, id)
     }
 
+    /// Resolve a slice of parameter IDs to their display names.
     pub fn names(sheet: &ParameterCollection<u64>, ids: &[u64]) -> Result<Vec<String>, Error> {
         parameters::names(sheet, ids)
     }
 
+    /// Parse a wire Boolean literal string into a `bool`.
     pub fn boolean_literal(value: &str) -> Result<bool, Error> {
         parameter_value::boolean_literal(value)
     }
 
+    /// Parse a wire model-value selection spelling into `ModelValueType`.
     pub fn parse_selection(value: &str) -> Result<ModelValueType, Error> {
         parameter_update::parse_selection(value)
     }
 
+    /// Evaluate an expression in document units for a requested unit type.
     pub fn expression_value(
         sheet: &ParameterCollection<u64>,
         req: ExpressionWithTypeArgs,
@@ -132,6 +148,7 @@ impl ParameterWireService {
         expressions::value(sheet, req)
     }
 
+    /// Evaluate an expression and return its database-unit representation.
     pub fn expression_database(
         sheet: &ParameterCollection<u64>,
         req: ExpressionArgs,
@@ -139,6 +156,7 @@ impl ParameterWireService {
         expressions::database(sheet, req)
     }
 
+    /// Check whether an expression is valid for the requested unit type.
     pub fn expression_valid(
         sheet: &ParameterCollection<u64>,
         req: ExpressionWithTypeArgs,
@@ -146,6 +164,7 @@ impl ParameterWireService {
         expressions::valid(sheet, req)
     }
 
+    /// Check whether an expression's units are compatible with the requested type.
     pub fn expression_compatible(
         sheet: &ParameterCollection<u64>,
         req: ExpressionWithTypeArgs,
@@ -153,30 +172,37 @@ impl ParameterWireService {
         expressions::compatible(sheet, req)
     }
 
+    /// Return the driving parameter names referenced by an expression.
     pub fn expression_references(req: ExpressionArgs) -> Result<DrivingParametersResult, Error> {
         expressions::references(req)
     }
 
+    /// Return the locale-corrected canonical spelling of an expression.
     pub fn expression_canonical(req: ExpressionArgs) -> Result<StringResult, Error> {
         expressions::canonical(req)
     }
 
+    /// Project document unit preferences into their wire representation.
     pub fn document_units(u: &UnitsOfMeasure) -> DocumentUnitsInfo {
         units::document_units(u)
     }
 
+    /// Convert a numeric value between two unit specifications.
     pub fn convert_units(req: ConvertUnitsArgs) -> Result<ConvertUnitsResult, Error> {
         units::convert(req)
     }
 
+    /// Parse a unit string into its canonical unit category.
     pub fn unit_category(req: UnitStringArgs) -> Result<UnitsTypeResult, Error> {
         units::category(req)
     }
 
+    /// Return the document's preferred unit spelling for a unit category.
     pub fn preferred_unit(u: &UnitsOfMeasure, req: UnitsTypeArgs) -> Result<StringResult, Error> {
         units::preferred(u, req)
     }
 
+    /// Format a numeric value in document units, optionally with full precision.
     pub fn formatted_value(
         u: &UnitsOfMeasure,
         req: StringFromValueArgs,
@@ -185,6 +211,7 @@ impl ParameterWireService {
         units::formatted(u, req, precise)
     }
 
+    /// Add a new parameter using a caller-supplied ID allocator.
     pub fn add(
         sheet: &mut ParameterCollection<u64>,
         allocate: &mut impl FnMut() -> Result<u64, Error>,
@@ -193,6 +220,7 @@ impl ParameterWireService {
         parameter_value::add(sheet, allocate, req)
     }
 
+    /// Update the value or expression of an existing parameter.
     pub fn set(
         sheet: &mut ParameterCollection<u64>,
         req: ParameterSetArgs,
@@ -200,6 +228,7 @@ impl ParameterWireService {
         parameter_value::set(sheet, req)
     }
 
+    /// Rename an existing parameter and rewrite referencing formulas.
     pub fn rename(
         sheet: &mut ParameterCollection<u64>,
         req: ParameterRenameArgs,
@@ -207,6 +236,7 @@ impl ParameterWireService {
         parameter_edit::rename(sheet, req)
     }
 
+    /// Convert an existing parameter to another supported parameter kind.
     pub fn convert(
         sheet: &mut ParameterCollection<u64>,
         req: ParameterConvertArgs,
@@ -214,6 +244,7 @@ impl ParameterWireService {
         parameter_edit::convert(sheet, req)
     }
 
+    /// Delete an unused parameter by name.
     pub fn delete(
         sheet: &mut ParameterCollection<u64>,
         req: ParameterNameArgs,
@@ -221,6 +252,7 @@ impl ParameterWireService {
         parameter_edit::delete(sheet, req)
     }
 
+    /// Apply annotation and property-format updates to a parameter.
     pub fn update(
         sheet: &mut ParameterCollection<u64>,
         req: ParameterUpdateArgs,
@@ -228,6 +260,7 @@ impl ParameterWireService {
         parameter_update::apply(sheet, req)
     }
 
+    /// Apply tolerance settings to a numeric parameter.
     pub fn apply_tolerance(
         sheet: &mut ParameterCollection<u64>,
         req: ParameterToleranceArgs,
@@ -235,6 +268,7 @@ impl ParameterWireService {
         parameter_tolerance::apply(sheet, req)
     }
 
+    /// Replace a parameter's multi-value expression list.
     pub fn replace_choices(
         sheet: &mut ParameterCollection<u64>,
         req: ParameterExpressionListArgs,
@@ -242,6 +276,7 @@ impl ParameterWireService {
         parameter_choices::replace(sheet, req)
     }
 
+    /// Evaluate a multi-value parameter across all of its configured choices.
     pub fn sweep_choices(
         sheet: &mut ParameterCollection<u64>,
         req: ParameterSweepArgs,
@@ -249,6 +284,7 @@ impl ParameterWireService {
         parameter_choices::sweep(sheet, req)
     }
 
+    /// Import parameters from a wire exchange payload.
     pub fn import(
         sheet: &mut ParameterCollection<u64>,
         allocate: &mut impl FnMut() -> Result<u64, Error>,
@@ -257,6 +293,7 @@ impl ParameterWireService {
         parameter_exchange::import(sheet, allocate, req)
     }
 
+    /// Apply collection-wide parameter settings updates.
     pub fn apply_settings(
         sheet: &mut ParameterCollection<u64>,
         req: ParameterSettingsUpdateArgs,
@@ -264,6 +301,7 @@ impl ParameterWireService {
         settings_edit::apply(sheet, req)
     }
 
+    /// Apply document unit preference updates.
     pub fn apply_units(
         sheet: &mut ParameterCollection<u64>,
         req: SetDocumentUnitsArgs,
@@ -271,6 +309,7 @@ impl ParameterWireService {
         units_edit::apply(sheet, req)
     }
 
+    /// Create a new parameter group.
     pub fn group_add(
         sheet: &mut ParameterCollection<u64>,
         req: ParameterGroupAddArgs,
@@ -278,6 +317,7 @@ impl ParameterWireService {
         groups_edit::add(sheet, req)
     }
 
+    /// Delete a parameter group and optionally its member parameters.
     pub fn group_delete(
         sheet: &mut ParameterCollection<u64>,
         req: ParameterGroupDeleteArgs,
@@ -285,6 +325,7 @@ impl ParameterWireService {
         groups_edit::delete(sheet, req)
     }
 
+    /// Update the display name of a parameter group.
     pub fn group_rename(
         sheet: &mut ParameterCollection<u64>,
         req: ParameterGroupDisplayNameArgs,
@@ -292,6 +333,7 @@ impl ParameterWireService {
         groups_edit::rename(sheet, req)
     }
 
+    /// Add or remove a parameter from a parameter group.
     pub fn group_membership(
         sheet: &mut ParameterCollection<u64>,
         req: ParameterGroupMemberArgs,
@@ -300,6 +342,7 @@ impl ParameterWireService {
         groups_edit::membership(sheet, req, add)
     }
 
+    /// Delete a derived parameter table by ID.
     pub fn derived_delete(
         sheet: &mut ParameterCollection<u64>,
         req: DerivedParameterTableDeleteArgs,

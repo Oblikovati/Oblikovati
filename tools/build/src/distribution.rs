@@ -42,6 +42,19 @@ pub(crate) fn new_manifest(
     version: &str,
 ) -> BuildResult<ReleaseManifest> {
     artifact_names(version)?;
+    let commit = head_commit_sha(root, runner)?;
+    let toolchain = runner.output(root, "rustc", &["--version"])?;
+    Ok(ReleaseManifest {
+        format: 2,
+        version: version.into(),
+        application_commit: commit,
+        toolchain: toolchain.trim().into(),
+        dependencies: config,
+        artifacts: BTreeMap::new(),
+    })
+}
+
+fn head_commit_sha(root: &Path, runner: &dyn Runner) -> BuildResult<String> {
     let commit = runner.output(root, "git", &["rev-parse", "HEAD"])?;
     let commit = commit.trim();
     if !hex_digest(commit, 40) {
@@ -49,15 +62,7 @@ pub(crate) fn new_manifest(
             "application commit {commit:?}: expected a 40-digit SHA"
         ));
     }
-    let toolchain = runner.output(root, "rustc", &["--version"])?;
-    Ok(ReleaseManifest {
-        format: 2,
-        version: version.into(),
-        application_commit: commit.into(),
-        toolchain: toolchain.trim().into(),
-        dependencies: config,
-        artifacts: BTreeMap::new(),
-    })
+    Ok(commit.into())
 }
 
 #[cfg(test)]
@@ -79,39 +84,60 @@ pub(crate) fn collect_for_platform(
     }
     let expected = artifact_names_for(&manifest.version, filter)?;
     let files = distribution_files(input, &expected)?;
-    for name in &expected {
+    record_artifact_digests(&expected, &files, &mut manifest)?;
+    copy_distribution_files(output, files)?;
+    write_manifest_for_platform(output, &manifest, filter)
+}
+
+fn record_artifact_digests(
+    expected: &[String],
+    files: &BTreeMap<String, PathBuf>,
+    manifest: &mut ReleaseManifest,
+) -> BuildResult<()> {
+    for name in expected {
         let path = files.get(name).ok_or_else(|| {
             format!("release artifact {name}: required platform artifact is missing")
         })?;
         manifest.artifacts.insert(name.clone(), sha256(path)?);
     }
+    Ok(())
+}
+
+fn copy_distribution_files(output: &Path, files: BTreeMap<String, PathBuf>) -> BuildResult<()> {
     fs::create_dir_all(output).map_err(|error| format!("{}: {error}", output.display()))?;
     for (name, path) in files {
         fs::copy(&path, output.join(&name)).map_err(|error| format!("copy {name}: {error}"))?;
     }
-    write_manifest_for_platform(output, &manifest, filter)
+    Ok(())
 }
 
 fn distribution_files(input: &Path, expected: &[String]) -> BuildResult<BTreeMap<String, PathBuf>> {
     let mut files = BTreeMap::new();
     for path in source_files(input)? {
-        let name = path
-            .file_name()
-            .unwrap_or_default()
-            .to_string_lossy()
-            .into_owned();
-        if !expected.contains(&name) {
-            return Err(format!(
-                "downloaded artifact {name:?}: expected only final Rust release packages"
-            ));
-        }
-        if files.insert(name.clone(), path).is_some() {
-            return Err(format!(
-                "artifact {name}: expected exactly one package, found duplicates"
-            ));
-        }
+        insert_distribution_file(&mut files, path, expected)?;
     }
     Ok(files)
+}
+
+fn insert_distribution_file(
+    files: &mut BTreeMap<String, PathBuf>,
+    path: PathBuf,
+    expected: &[String],
+) -> BuildResult<()> {
+    let name = path
+        .file_name()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .into_owned();
+    if !expected.contains(&name) {
+        let msg = "expected only final Rust release packages";
+        return Err(format!("downloaded artifact {name:?}: {msg}"));
+    }
+    if files.insert(name.clone(), path).is_some() {
+        let msg = "expected exactly one package, found duplicates";
+        return Err(format!("artifact {name}: {msg}"));
+    }
+    Ok(())
 }
 
 fn write_manifest_for_platform(
@@ -145,9 +171,21 @@ pub(crate) fn verify_for_platform(
     commit: &str,
     filter: ReleasePlatform,
 ) -> BuildResult<ReleaseManifest> {
+    let manifest = read_and_check_manifest(output, version, commit)?;
+    let expected = artifact_names_for(version, filter)?;
+    verify_artifact_inventory(output, &manifest, &expected)?;
+    verify_checksums(output, &manifest, filter)?;
+    Ok(manifest)
+}
+
+fn read_and_check_manifest(
+    output: &Path,
+    version: &str,
+    commit: &str,
+) -> BuildResult<ReleaseManifest> {
+    let raw = read_text(&output.join("release-manifest.json"))?;
     let manifest: ReleaseManifest =
-        serde_json::from_str(&read_text(&output.join("release-manifest.json"))?)
-            .map_err(|error| format!("release-manifest.json: {error}"))?;
+        serde_json::from_str(&raw).map_err(|error| format!("release-manifest.json: {error}"))?;
     if manifest.format != 2 || manifest.version != version || manifest.application_commit != commit
     {
         return Err(format!(
@@ -155,7 +193,14 @@ pub(crate) fn verify_for_platform(
             manifest.version, manifest.application_commit
         ));
     }
-    let expected = artifact_names_for(version, filter)?;
+    Ok(manifest)
+}
+
+fn verify_artifact_inventory(
+    output: &Path,
+    manifest: &ReleaseManifest,
+    expected: &[String],
+) -> BuildResult<()> {
     if manifest.artifacts.keys().collect::<Vec<_>>() != expected.iter().collect::<Vec<_>>() {
         return Err(
             "manifest artifacts: expected the complete M51 cross-platform installer and CLI matrix"
@@ -169,8 +214,7 @@ pub(crate) fn verify_for_platform(
             ));
         }
     }
-    verify_checksums(output, &manifest, filter)?;
-    Ok(manifest)
+    Ok(())
 }
 
 fn manifest_checksum_entries(
@@ -196,19 +240,13 @@ fn verify_checksums(
     filter: ReleasePlatform,
 ) -> BuildResult<()> {
     let digests = manifest_checksum_entries(output, manifest, filter)?;
-    let expected = digests
-        .iter()
-        .map(|(name, digest)| format!("{digest}  {name}\n"))
-        .collect::<String>();
+    let expected: String = digests.iter().map(|(n, d)| format!("{d}  {n}\n")).collect();
     if read_text(&output.join("checksums.txt"))? != expected {
         return Err("checksums.txt: expected the complete sorted SHA-256 inventory".into());
     }
-    let actual = source_files(output)?;
-    if actual.len() != digests.len() + 1 {
-        return Err(
-            "distribution directory: unexpected files outside the verified release inventory"
-                .into(),
-        );
+    if source_files(output)?.len() != digests.len() + 1 {
+        let msg = "distribution directory: unexpected files outside the verified release inventory";
+        return Err(msg.into());
     }
     Ok(())
 }

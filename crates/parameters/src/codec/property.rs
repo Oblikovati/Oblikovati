@@ -50,25 +50,8 @@ fn precision(name: &str) -> Result<CustomPropertyPrecision, PackageCodecError> {
 
 impl PropertyRecipe {
     pub(super) fn capture(format: &CustomPropertyFormat) -> Result<Self, PackageCodecError> {
-        let precision = PRECISION_NAMES
-            .iter()
-            .find(|(_, value)| *value == format.precision)
-            .ok_or_else(|| {
-                PackageCodecError(format!(
-                    "property precision {:?}: expected a known API precision",
-                    format.precision
-                ))
-            })?
-            .0;
-        let property_type = match format.property_type {
-            CUSTOM_PROPERTY_TEXT => "text",
-            CUSTOM_PROPERTY_NUMBER => "number",
-            found => {
-                return Err(PackageCodecError(format!(
-                    "property type {found:?}: expected text or number"
-                )));
-            }
-        };
+        let precision = precision_spelling(format.precision)?;
+        let property_type = property_type_spelling(format.property_type)?;
         Ok(Self {
             property_type: property_type.into(),
             units: format.units.clone(),
@@ -77,5 +60,29 @@ impl PropertyRecipe {
             show_trailing_zeros: format.show_trailing_zeros,
             show_units_string: format.show_units_string,
         })
+    }
+}
+
+fn precision_spelling(
+    precision: CustomPropertyPrecision,
+) -> Result<&'static str, PackageCodecError> {
+    PRECISION_NAMES
+        .iter()
+        .find(|(_, value)| *value == precision)
+        .map(|(spelling, _)| *spelling)
+        .ok_or_else(|| {
+            PackageCodecError(format!(
+                "property precision {precision:?}: expected a known API precision"
+            ))
+        })
+}
+
+fn property_type_spelling(kind: CustomPropertyType) -> Result<&'static str, PackageCodecError> {
+    match kind {
+        CUSTOM_PROPERTY_TEXT => Ok("text"),
+        CUSTOM_PROPERTY_NUMBER => Ok("number"),
+        found => Err(PackageCodecError(format!(
+            "property type {found:?}: expected text or number"
+        ))),
     }
 }

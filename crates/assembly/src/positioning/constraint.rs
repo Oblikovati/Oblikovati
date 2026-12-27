@@ -51,15 +51,21 @@ fn by_kind(
     extras: &ConstraintExtras,
     third: Option<Anchor>,
 ) -> Result<Relation, String> {
-    let value = held_value(row);
+    let v = held_value(row);
     match row.type_.as_str() {
-        "mate" => relation::mate(base, value, mate_sense(&row.solution)?),
-        "flush" => relation::flush(base, value),
-        "angle" => angle(base, value, extras, third),
-        "tangent" => relation::tangent(base, row.solution == "inside", value),
-        "insert" => relation::insert(base, value, row.solution == "aligned"),
+        "mate" => relation::mate(base, v, mate_sense(&row.solution)?),
+        "flush" => relation::flush(base, v),
+        "angle" => angle(base, v, extras, third),
+        "tangent" => relation::tangent(base, row.solution == "inside", v),
+        "insert" => relation::insert(base, v, row.solution == "aligned"),
         "symmetry" => relation::symmetry(base, third.ok_or("symmetry: expected a plane")?),
         "transitional" => relation::contact(base),
+        kind => coupled_by_kind(base, kind, v),
+    }
+}
+
+fn coupled_by_kind(base: Relation, kind: &str, value: f64) -> Result<Relation, String> {
+    match kind {
         "rotateRotate" => relation::coupled(base, [Motion::Turn, Motion::Turn], value),
         "rotateTranslate" => relation::coupled(base, [Motion::Turn, Motion::Shift], value / TAU),
         "translateTranslate" => relation::coupled(base, [Motion::Shift, Motion::Shift], value),

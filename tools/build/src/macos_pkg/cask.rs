@@ -58,17 +58,15 @@ fn apply_cask_flag(root: &Path, flag: &str, val: &str, draft: &mut CaskDraft) ->
     Ok(())
 }
 
-fn build_cask_options(draft: CaskDraft) -> BuildResult<CaskOptions> {
-    let version = draft
+fn build_cask_options(d: CaskDraft) -> BuildResult<CaskOptions> {
+    let version = d
         .version
         .ok_or("homebrew-cask: missing --version <version>")?;
     validate_version(&version)?;
-    let dmg_path = draft.dmg.ok_or("homebrew-cask: missing --dmg <path>")?;
-    let output_dir = draft.out.ok_or("homebrew-cask: missing --out <dir>")?;
-    let channel = draft
-        .channel
-        .unwrap_or_else(|| Channel::from_version(&version));
-    let url_base = draft
+    let dmg_path = d.dmg.ok_or("homebrew-cask: missing --dmg <path>")?;
+    let output_dir = d.out.ok_or("homebrew-cask: missing --out <dir>")?;
+    let channel = d.channel.unwrap_or_else(|| Channel::from_version(&version));
+    let url_base = d
         .url_base
         .unwrap_or_else(|| format!("{DEFAULT_URL_BASE}/rust-v{version}"));
     Ok(CaskOptions {

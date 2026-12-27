@@ -61,14 +61,26 @@ pub(crate) fn preview(
         relations: &relations,
         free: &free,
     };
-    let barriers = Barriers {
-        collision: match drive.stops_at_collision {
-            true => Some(Obstacles::new(doc, components, &start, &free)?),
-            false => None,
-        },
-        contact: Obstacles::of_contact_sets(doc, components, &start, &free)?,
-    };
+    let barriers = build_barriers(doc, components, &start, &free, drive.stops_at_collision)?;
     play(problem, start, drive, &barriers)
+}
+
+fn build_barriers(
+    doc: &AssemblyDocument,
+    components: &ComponentSnapshotRegistry,
+    start: &Placements,
+    free: &[u64],
+    stops_at_collision: bool,
+) -> Result<Barriers, DomainError> {
+    let collision = if stops_at_collision {
+        Some(Obstacles::new(doc, components, start, free)?)
+    } else {
+        None
+    };
+    Ok(Barriers {
+        collision,
+        contact: Obstacles::of_contact_sets(doc, components, start, free)?,
+    })
 }
 
 /// What stops a drive.
@@ -139,20 +151,14 @@ fn moved_between(
 
 fn play(
     problem: Problem<'_>,
-    start: Placements,
+    mut now: Placements,
     drive: &Drive<'_>,
     barriers: &Barriers,
 ) -> Result<DriveResult, DomainError> {
     let mut frames = Vec::with_capacity(drive.values.len());
-    let mut now = start;
-    for (step, value) in drive.values.iter().enumerate() {
-        now = drive.moved_to(&problem, &now, *value)?;
-        let blocked = hit(barriers.contact.as_ref(), &now)?;
-        let collided = hit(barriers.collision.as_ref(), &now)?;
-        if blocked.is_none() {
-            frames.push(frame(&now, *value, collided.clone()));
-        }
-        if let Some(pair) = blocked.or(collided) {
+    for (step, &value) in drive.values.iter().enumerate() {
+        now = drive.moved_to(&problem, &now, value)?;
+        if let Some(pair) = step_barriers(barriers, &now, value, &mut frames)? {
             return Ok(stopped(frames, step, pair));
         }
     }
@@ -160,6 +166,20 @@ fn play(
         frames: Some(frames),
         ..DriveResult::default()
     })
+}
+
+fn step_barriers(
+    barriers: &Barriers,
+    now: &Placements,
+    value: f64,
+    frames: &mut Vec<DriveFrame>,
+) -> Result<Option<DriveCollision>, DomainError> {
+    let blocked = hit(barriers.contact.as_ref(), now)?;
+    let collided = hit(barriers.collision.as_ref(), now)?;
+    if blocked.is_none() {
+        frames.push(frame(now, value, collided.clone()));
+    }
+    Ok(blocked.or(collided))
 }
 
 fn stopped(frames: Vec<DriveFrame>, step: usize, pair: DriveCollision) -> DriveResult {

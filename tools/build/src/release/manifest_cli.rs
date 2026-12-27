@@ -51,17 +51,9 @@ fn parse_sign_args(root: &Path, args: &[&str]) -> BuildResult<(PathBuf, PathBuf,
     let [manifest, rest @ ..] = args else {
         return Err("sign-manifest: expected <manifest> --key-file <path> --out <sig>".into());
     };
-    let (mut key, mut out, mut idx) = (None, None, 0);
-    while idx < rest.len() {
-        let val = rest
-            .get(idx + 1)
-            .ok_or("sign-manifest: missing flag value")?;
-        match rest[idx] {
-            "--key-file" => key = Some(resolve(root, val)),
-            "--out" => out = Some(resolve(root, val)),
-            flag => return Err(format!("sign-manifest {flag:?}: unexpected flag")),
-        }
-        idx += 2;
+    let (mut key, mut out) = (None, None);
+    for pair in rest.chunks(2) {
+        apply_sign_flag(root, pair, &mut key, &mut out)?;
     }
     let m_path = resolve(root, manifest);
     let out_path = out.unwrap_or_else(|| PathBuf::from(format!("{}.sig", m_path.display())));
@@ -70,6 +62,23 @@ fn parse_sign_args(root: &Path, args: &[&str]) -> BuildResult<(PathBuf, PathBuf,
         key.ok_or("sign-manifest: missing --key-file")?,
         out_path,
     ))
+}
+
+fn apply_sign_flag(
+    root: &Path,
+    pair: &[&str],
+    key: &mut Option<PathBuf>,
+    out: &mut Option<PathBuf>,
+) -> BuildResult<()> {
+    let [flag, val] = pair else {
+        return Err("sign-manifest: missing flag value".into());
+    };
+    match *flag {
+        "--key-file" => *key = Some(resolve(root, val)),
+        "--out" => *out = Some(resolve(root, val)),
+        _ => return Err(format!("sign-manifest {flag:?}: unexpected flag")),
+    }
+    Ok(())
 }
 
 #[derive(Default)]
@@ -109,20 +118,25 @@ fn consume_verify_flag(
     let val = rest
         .get(idx + 1)
         .ok_or("verify-manifest: missing flag value")?;
-    match rest[idx] {
-        "--sig" => draft.sig = Some(resolve(root, val)),
-        "--pubkey" => draft.primary = Some(load_hex_or_file(root, val)?),
-        "--secondary-pubkey" => draft.secondary = Some(load_hex_or_file(root, val)?),
-        "--channel" => draft.channel = Some(Channel::parse(val)?),
-        "--current-version" => draft.current = Some((*val).to_owned()),
-        "--min-published-unix" => {
-            draft.min_unix = val
-                .parse()
-                .map_err(|err| format!("--min-published-unix {val:?}: {err}"))?;
-        }
-        flag => return Err(format!("verify-manifest {flag:?}: unexpected flag")),
-    }
+    apply_verify_flag(root, rest[idx], val, draft)?;
     Ok(idx + 2)
+}
+
+fn apply_verify_flag(root: &Path, flag: &str, val: &str, d: &mut VerifyDraft) -> BuildResult<()> {
+    match flag {
+        "--sig" => d.sig = Some(resolve(root, val)),
+        "--pubkey" => d.primary = Some(load_hex_or_file(root, val)?),
+        "--secondary-pubkey" => d.secondary = Some(load_hex_or_file(root, val)?),
+        "--channel" => d.channel = Some(Channel::parse(val)?),
+        "--current-version" => d.current = Some(val.to_owned()),
+        "--min-published-unix" => {
+            d.min_unix = val
+                .parse()
+                .map_err(|e| format!("--min-published-unix {val:?}: {e}"))?;
+        }
+        _ => return Err(format!("verify-manifest {flag:?}: unexpected flag")),
+    }
+    Ok(())
 }
 
 fn finalize_verify(

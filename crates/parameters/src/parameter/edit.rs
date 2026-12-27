@@ -88,6 +88,20 @@ impl<Id: Copy + Ord + Debug> ParameterCollection<Id> {
         if expression.references().contains(&name.to_owned()) {
             return Err(DependencyError::Cycle { id, driver: id }.into());
         }
+        let record = self.build_formula_record(name, kind, expression, context);
+        self.insert_record(id, record)?;
+        self.rebind(id)?;
+        self.resolve_forward_references(name, id);
+        Ok(())
+    }
+
+    fn build_formula_record(
+        &self,
+        name: &str,
+        kind: ParameterKind,
+        expression: Expression,
+        context: Option<DimensionExpressionContext>,
+    ) -> ParameterRecord<Id> {
         let binding = expression.bind(|name| self.find(name));
         let mut record = ParameterRecord::new(name, kind, expression.source().into());
         record.state.expression_context = context;
@@ -95,10 +109,7 @@ impl<Id: Copy + Ord + Debug> ParameterCollection<Id> {
             expression,
             binding,
         });
-        self.insert_record(id, record)?;
-        self.rebind(id)?;
-        self.resolve_forward_references(name, id);
-        Ok(())
+        record
     }
 
     pub(super) fn insert_record(

@@ -9,15 +9,15 @@ long = 0
 undocumented = 0
 
 [crates.oblikovati-assembly]
-long = 103
-undocumented = 12
+long = 3
+undocumented = 0
 
 [crates.oblikovati-assets]
 long = 0
 undocumented = 0
 
 [crates.oblikovati-build]
-long = 98
+long = 3
 undocumented = 0
 
 [crates.oblikovati-cli]
@@ -45,8 +45,8 @@ long = 262
 undocumented = 0
 
 [crates.oblikovati-parameters]
-long = 69
-undocumented = 68
+long = 0
+undocumented = 0
 
 [crates.oblikovati-part]
 long = 1642

@@ -157,13 +157,11 @@ fn decode_model_sections(model: &YamlMapping) -> Result<DecodedModel, DomainErro
     })
 }
 
-fn build_restored_fields(
-    base: DocumentBase,
-    m: DecodedModel,
-    s: DecodedShared,
-) -> RestoredAssemblyFields {
-    RestoredAssemblyFields {
-        base,
+type Fields = RestoredAssemblyFields;
+
+fn build_restored_fields(b: DocumentBase, m: DecodedModel, s: DecodedShared) -> Fields {
+    Fields {
+        base: b,
         occurrences: m.occurrences,
         occurrence_high_water: m.occurrence_high_water,
         ground_first_component: m.ground_first_component,

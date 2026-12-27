@@ -95,8 +95,7 @@ fn fit_row(
     independent: &mut BTreeSet<u64>,
     places: &[Pose],
 ) -> Result<(), DomainError> {
-    let keeps = row.len().min(places.len() + 1);
-    for extra in row.split_off(keeps) {
+    for extra in row.split_off(row.len().min(places.len() + 1)) {
         if !independent.remove(&extra) {
             doc.remove_occurrence(extra)?;
         }
@@ -104,7 +103,7 @@ fn fit_row(
     for (index, place) in places.iter().enumerate() {
         match row.get(index + 1) {
             Some(own) if independent.contains(own) => {}
-            Some(own) => doc.set_occurrence_transform(*own, place.to_vec())?,
+            Some(&own) => doc.set_occurrence_transform(own, place.to_vec())?,
             None => row.push(doc.clone_occurrence_with_transform(row[0], place.to_vec())?),
         }
     }

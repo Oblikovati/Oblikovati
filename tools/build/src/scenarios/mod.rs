@@ -33,11 +33,9 @@ pub(crate) fn print_ledger(
             "scenario root {root:?}: expected unchanged files during inventory"
         ));
     }
-    println!(
-        "{}",
-        serde_json::to_string(&ledger)
-            .map_err(|error| format!("scenario ledger: expected JSON: {error}"))?
-    );
+    let json = serde_json::to_string(&ledger)
+        .map_err(|error| format!("scenario ledger: expected JSON: {error}"))?;
+    println!("{json}");
     Ok(())
 }
 pub(crate) fn print_local_ledger(root: &Path) -> BuildResult<()> {
@@ -95,16 +93,10 @@ fn describe(
     path: &Path,
     source: &mut impl ScenarioSource,
 ) -> BuildResult<ScenarioFeatureSource> {
-    let relative = path.strip_prefix(root).map_err(|cause| {
-        format!("scenario path {path:?}: expected a child of {root:?}: {cause}")
-    })?;
-    let components: Vec<&str> = relative
-        .iter()
-        .map(|part| {
-            part.to_str()
-                .ok_or_else(|| format!("scenario path {path:?}: expected UTF-8 components"))
-        })
-        .collect::<BuildResult<_>>()?;
+    let relative = path
+        .strip_prefix(root)
+        .map_err(|e| format!("scenario path {path:?}: expected a child of {root:?}: {e}"))?;
+    let components = utf8_components(path, relative)?;
     let (area, feature) = area_and_feature(&components).ok_or_else(|| {
         format!("scenario path {relative:?}: expected features/<area>/[<feature>/]<name>.feature")
     })?;
@@ -115,6 +107,16 @@ fn describe(
         feature: feature.into(),
         sha256: crate::digest_text::sha256_hex(bytes),
     })
+}
+
+fn utf8_components<'a>(path: &Path, relative: &'a Path) -> BuildResult<Vec<&'a str>> {
+    relative
+        .iter()
+        .map(|p| {
+            p.to_str()
+                .ok_or_else(|| format!("scenario path {path:?}: expected UTF-8 components"))
+        })
+        .collect()
 }
 /// A file directly in an area, such as `advanced-surfacing/integration.feature`, uses the functions
 /// of many features; its name is its feature.

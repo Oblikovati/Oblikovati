@@ -64,6 +64,14 @@ impl ParameterRecipe {
                 .map_err(parameter_error)?;
         }
         self.restore_annotations(id, parameters)?;
+        self.restore_metadata(id, parameters)
+    }
+
+    fn restore_metadata(
+        &self,
+        id: u64,
+        parameters: &mut ParameterCollection<u64>,
+    ) -> Result<(), PackageCodecError> {
         if let Some(property) = &self.custom_property {
             parameters
                 .set_custom_property_format(id, property.restore()?)
@@ -75,29 +83,37 @@ impl ParameterRecipe {
         parameters
             .set_disabled_action_types(id, action_mask(&self.disabled_actions)?)
             .map_err(parameter_error)?;
-        if !self.expression_list.is_empty() {
-            parameters
-                .set_expression_list(id, self.expression_list.clone(), self.allow_custom_value)
-                .map_err(parameter_error)?;
-            parameters
-                .set_custom_order(id, !self.sorted_value_list)
-                .map_err(parameter_error)?;
+        self.restore_choices(id, parameters)
+    }
+
+    fn restore_choices(
+        &self,
+        id: u64,
+        parameters: &mut ParameterCollection<u64>,
+    ) -> Result<(), PackageCodecError> {
+        if self.expression_list.is_empty() {
+            return Ok(());
+        }
+        parameters
+            .set_expression_list(id, self.expression_list.clone(), self.allow_custom_value)
+            .map_err(parameter_error)?;
+        parameters
+            .set_custom_order(id, !self.sorted_value_list)
+            .map_err(parameter_error)
+    }
+
+    fn validate_value_fields(&self) -> Result<(), PackageCodecError> {
+        self.validate_built_in()?;
+        if !self.has_consistent_value_fields() {
+            return Err(PackageCodecError(format!(
+                "parameter {:?}: expected value fields consistent with kind {:?}, flavor {:?}, and populated choices for list flags",
+                self.name, self.kind, self.value_type
+            )));
         }
         Ok(())
     }
 
-    fn validate_value_fields(&self) -> Result<(), PackageCodecError> {
-        let literals_clear = self.text.is_empty() && !self.boolean;
-        let measured_clear = self.value == 0.0 && self.unit.is_empty();
-        let valid = match self.value_type.as_str() {
-            "text" => !self.boolean && measured_clear && self.expression.is_empty(),
-            "boolean" => self.text.is_empty() && measured_clear && self.expression.is_empty(),
-            "" if matches!(self.kind.as_str(), "reference" | "derived") => {
-                literals_clear && self.expression.is_empty()
-            }
-            "" => literals_clear && measured_clear,
-            _ => false,
-        };
+    fn validate_built_in(&self) -> Result<(), PackageCodecError> {
         if self.built_in == Some(false) {
             return Err(PackageCodecError(format!(
                 "parameter {:?} builtIn false: expected true or an omitted field",
@@ -110,19 +126,27 @@ impl ParameterRecipe {
                 self.name, self.kind
             )));
         }
-        if (self.expression_context.is_some()
-            && (!self.value_type.is_empty()
-                || !matches!(self.kind.as_str(), "model" | "user" | "table")))
-            || !valid
-            || (self.expression_list.is_empty()
-                && (self.allow_custom_value || self.sorted_value_list))
-        {
-            return Err(PackageCodecError(format!(
-                "parameter {:?}: expected value fields consistent with kind {:?}, flavor {:?}, and populated choices for list flags",
-                self.name, self.kind, self.value_type
-            )));
-        }
         Ok(())
+    }
+
+    fn has_consistent_value_fields(&self) -> bool {
+        let literals_clear = self.text.is_empty() && !self.boolean;
+        let measured_clear = self.value == 0.0 && self.unit.is_empty();
+        let valid = match self.value_type.as_str() {
+            "text" => !self.boolean && measured_clear && self.expression.is_empty(),
+            "boolean" => self.text.is_empty() && measured_clear && self.expression.is_empty(),
+            "" if matches!(self.kind.as_str(), "reference" | "derived") => {
+                literals_clear && self.expression.is_empty()
+            }
+            "" => literals_clear && measured_clear,
+            _ => false,
+        };
+        let bad_context = self.expression_context.is_some()
+            && (!self.value_type.is_empty()
+                || !matches!(self.kind.as_str(), "model" | "user" | "table"));
+        let bad_list =
+            self.expression_list.is_empty() && (self.allow_custom_value || self.sorted_value_list);
+        valid && !bad_context && !bad_list
     }
 
     fn restore_value(
@@ -134,26 +158,40 @@ impl ParameterRecipe {
         if let Some(context) = &self.expression_context {
             return self.restore_context(id, parameters, kind, context.clone());
         }
-        let result = match self.value_type.as_str() {
-            "text" if kind == USER_PARAM => parameters.insert_text(id, &self.name, &self.text),
-            "boolean" if kind == USER_PARAM => {
-                parameters.insert_boolean(id, &self.name, self.boolean)
-            }
-            "" if matches!(kind, USER_PARAM | MODEL_PARAM | TABLE_PARAM) => {
-                match super::measured::parse_saved_constant(&self.expression)? {
-                    Some(value) => parameters.insert_value(id, &self.name, kind, value),
-                    None => parameters.insert_expression(id, &self.name, kind, &self.expression),
-                }
-            }
-            "" => parameters.insert_value(id, &self.name, kind, self.measured_value()?),
-            value_type => {
-                return Err(PackageCodecError(format!(
-                    "parameter {:?} kind {:?}, valueType {value_type:?}: expected numeric or a text/boolean user parameter",
-                    self.name, self.kind
-                )));
+        match self.value_type.as_str() {
+            "text" if kind == USER_PARAM => parameters
+                .insert_text(id, &self.name, &self.text)
+                .map_err(parameter_error),
+            "boolean" if kind == USER_PARAM => parameters
+                .insert_boolean(id, &self.name, self.boolean)
+                .map_err(parameter_error),
+            "" => self.restore_numeric(id, parameters, kind),
+            value_type => Err(self.invalid_value_type(value_type)),
+        }
+    }
+
+    fn restore_numeric(
+        &self,
+        id: u64,
+        parameters: &mut ParameterCollection<u64>,
+        kind: ParameterKind,
+    ) -> Result<(), PackageCodecError> {
+        let result = if !matches!(kind, USER_PARAM | MODEL_PARAM | TABLE_PARAM) {
+            parameters.insert_value(id, &self.name, kind, self.measured_value()?)
+        } else {
+            match super::measured::parse_saved_constant(&self.expression)? {
+                Some(value) => parameters.insert_value(id, &self.name, kind, value),
+                None => parameters.insert_expression(id, &self.name, kind, &self.expression),
             }
         };
         result.map_err(parameter_error)
+    }
+
+    fn invalid_value_type(&self, value_type: &str) -> PackageCodecError {
+        PackageCodecError(format!(
+            "parameter {:?} kind {:?}, valueType {value_type:?}: expected numeric or a text/boolean user parameter",
+            self.name, self.kind
+        ))
     }
 
     fn restore_context(
@@ -250,7 +288,18 @@ impl ParameterRecipe {
     pub(super) fn capture(
         state: &crate::parameter::ParameterState<u64>,
     ) -> Result<Self, PackageCodecError> {
-        let mut record = Self {
+        let mut record = Self::capture_header(state)?;
+        record.last_good = super::diagnostics::NumericDiagnostic::capture(state)?;
+        record.capture_value(state)?;
+        record.capture_behavior(state)?;
+        Ok(record)
+    }
+
+    fn capture_header(
+        state: &crate::parameter::ParameterState<u64>,
+    ) -> Result<Self, PackageCodecError> {
+        let format = super::export::display_name(state.annotations.display_format)?;
+        Ok(Self {
             name: state.name.clone(),
             built_in: state.built_in.then_some(true),
             expression_context: state.expression_context.clone(),
@@ -261,50 +310,48 @@ impl ParameterRecipe {
             precision: state.annotations.precision,
             hidden: !state.annotations.visible,
             renamed: state.renamed,
-            display_format: super::export::display_name(state.annotations.display_format)?.into(),
+            display_format: format.into(),
             custom_property: Some(PropertyRecipe::capture(&state.custom_property)?),
             ..Self::default()
-        };
-        record.last_good = super::diagnostics::NumericDiagnostic::capture(state)?;
-        record.capture_value(state)?;
-        record.capture_behavior(state)?;
-        Ok(record)
+        })
     }
 
     fn capture_value(
         &mut self,
         state: &crate::parameter::ParameterState<u64>,
     ) -> Result<(), PackageCodecError> {
-        use crate::parameter::ParameterValue;
         if state.current().is_none() && matches!(state.kind, USER_PARAM | MODEL_PARAM | TABLE_PARAM)
         {
             self.expression = state.source.clone();
             return Ok(());
         }
-        match state.current().or(state.last_good_value.as_ref()) {
-            Some(ParameterValue::Text(text)) => {
-                self.value_type = "text".into();
-                self.text = text.clone();
-            }
-            Some(ParameterValue::Boolean(value)) => {
-                self.value_type = "boolean".into();
-                self.boolean = *value;
-            }
-            Some(ParameterValue::Numeric(value))
-                if matches!(state.kind, REFERENCE_PARAM | DERIVED_PARAM) =>
-            {
-                self.value = value.value;
-                self.unit = oblikovati_foundation::category_name(value.dimension).into();
-            }
-            Some(ParameterValue::Numeric(_)) => self.expression = state.source.clone(),
-            None => {
-                return Err(PackageCodecError(format!(
-                    "parameter {:?}: expected a healthy value for recipe export",
-                    state.name
-                )));
-            }
-        }
+        let Some(value) = state.current().or(state.last_good_value.as_ref()) else {
+            return Err(PackageCodecError(format!(
+                "parameter {:?}: expected a healthy value for recipe export",
+                state.name
+            )));
+        };
+        self.store_captured_value(state, value);
         Ok(())
+    }
+
+    fn store_captured_value(
+        &mut self,
+        state: &crate::parameter::ParameterState<u64>,
+        value: &crate::parameter::ParameterValue,
+    ) {
+        use crate::parameter::ParameterValue;
+        match value {
+            ParameterValue::Text(text) => {
+                (self.value_type, self.text) = ("text".into(), text.clone())
+            }
+            ParameterValue::Boolean(b) => (self.value_type, self.boolean) = ("boolean".into(), *b),
+            ParameterValue::Numeric(q) if matches!(state.kind, REFERENCE_PARAM | DERIVED_PARAM) => {
+                self.value = q.value;
+                self.unit = oblikovati_foundation::category_name(q.dimension).into();
+            }
+            ParameterValue::Numeric(_) => self.expression = state.source.clone(),
+        }
     }
 
     fn capture_behavior(

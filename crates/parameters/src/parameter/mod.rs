@@ -121,6 +121,7 @@ impl<Id: Copy + Ord + Debug> ParameterCollection<Id> {
         self.names.get(name).copied()
     }
 
+    /// Look up the bound target ID for a referenced name inside `owner`'s formula.
     pub fn bound_reference_id(&self, owner: Id, name: &str) -> Option<Id> {
         self.records
             .get(&owner)?

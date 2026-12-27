@@ -12,6 +12,7 @@ pub(super) enum BinaryOperator {
 }
 
 impl BinaryOperator {
+    /// Apply this arithmetic operator to two measured quantities.
     pub fn apply(self, left: Quantity, right: Quantity) -> Result<Quantity, ExpressionError> {
         let result = match self {
             Self::Add => left.checked_add(right),
@@ -33,6 +34,7 @@ pub(super) enum Node {
 }
 
 impl Node {
+    /// Return child node indices referenced by this syntax node.
     pub fn children(&self) -> Vec<usize> {
         match self {
             Self::Literal(_) | Self::Reference(_) => Vec::new(),
@@ -42,6 +44,7 @@ impl Node {
         }
     }
 
+    /// Evaluate this syntax node against already-evaluated child values.
     pub fn compute(&self, values: &[Quantity]) -> Result<Quantity, ExpressionError> {
         match self {
             Self::Literal(quantity) => Ok(*quantity),
@@ -54,6 +57,7 @@ impl Node {
         }
     }
 
+    /// Fold constant child literals into a single literal node when possible.
     pub fn fold(self, arena: &[Node]) -> Self {
         if matches!(self, Self::Reference(_)) {
             return self;

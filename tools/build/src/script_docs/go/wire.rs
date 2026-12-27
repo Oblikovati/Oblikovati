@@ -25,21 +25,21 @@ fn collect_constant(
     let Some(value) = constant.child_by_field_name("value") else {
         return Ok(());
     };
-    let names = source
+    let idents = source
         .children(constant)
         .into_iter()
-        .filter(|child| child.kind() == "identifier");
-    for (name, value) in names.zip(source.children(value)) {
-        if !matches!(
-            value.kind(),
-            "interpreted_string_literal" | "raw_string_literal"
-        ) {
-            continue;
+        .filter(|c| c.kind() == "identifier");
+    for (name, val) in idents.zip(source.children(value)) {
+        if is_go_string_literal(val.kind()) {
+            let parsed = string_value(source.text(val))?;
+            help.constants.insert(source.text(name).into(), parsed);
         }
-        help.constants
-            .insert(source.text(name).into(), string_value(source.text(value))?);
     }
     Ok(())
+}
+
+fn is_go_string_literal(kind: &str) -> bool {
+    matches!(kind, "interpreted_string_literal" | "raw_string_literal")
 }
 fn string_value(value: &str) -> BuildResult<String> {
     if let Some(raw) = value

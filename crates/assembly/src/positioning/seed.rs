@@ -32,15 +32,18 @@ pub(crate) fn seed(
         return start;
     }
     Alignment::new(free).run(relations, &mut start);
-    let Some(angle) = index.checked_sub(2).and_then(|at| DISTURBANCES.get(at)) else {
-        return start;
-    };
+    if let Some(&angle) = index.checked_sub(2).and_then(|at| DISTURBANCES.get(at)) {
+        disturb_bodies(&mut start, free, index, angle);
+    }
+    start
+}
+
+fn disturb_bodies(start: &mut Placements, free: &[u64], index: usize, angle: f64) {
     for (order, body) in free.iter().enumerate() {
         let part = |i: usize| ((1 + i + order + index) as f64).sin();
         let axis = unit([part(0), part(2), part(5)]).unwrap_or([0.0, 0.0, 1.0]);
-        turn(&mut start, *body, axis, *angle);
+        turn(start, *body, axis, angle);
     }
-    start
 }
 
 fn turn(placements: &mut Placements, body: u64, axis: Vec3, angle: f64) {
@@ -97,19 +100,7 @@ impl Alignment {
             (false, false) => self.0.contains_key(&b),
         };
         let body = if moves_b { b } else { a };
-        let targets = relation.rows.iter().filter_map(|row| {
-            let [first, second] = directions(relation, placements);
-            let wanted = if moves_b {
-                target(*row, &first, second.along)
-            } else {
-                target(*row, &second, first.along).map(|to| reflected(relation, placements, to))
-            };
-            wanted.map(|to| {
-                let anchor = if moves_b { &relation.b } else { &relation.a };
-                (anchor.primitive.placed(placements.pose(body)).along, to)
-            })
-        });
-        let first = targets.into_iter().next();
+        let first = first_orientation_target(relation, placements, body, moves_b);
         self.turn_to(body, first, placements);
         true
     }
@@ -117,26 +108,47 @@ impl Alignment {
     fn turn_to(&mut self, body: u64, wanted: Option<(Vec3, Vec3)>, placements: &mut Placements) {
         let state = self.0.get(&body).copied().unwrap_or(Orientation::Held);
         let next = match (state, wanted) {
-            (Orientation::Free, Some((from, to))) => {
-                let across = super::vector::any_across(from);
-                let axis = unit(cross(from, to)).unwrap_or(across);
-                turn(placements, body, axis, signed_angle(from, to, axis));
-                Orientation::About(to)
-            }
+            (Orientation::Free, Some((from, to))) => turn_free(placements, body, from, to),
             (Orientation::Free, None) => Orientation::About([0.0, 0.0, 1.0]),
             (Orientation::About(axis), Some((from, to))) => {
-                let sides = [unit_beside(from, axis), unit_beside(to, axis)];
-                let [Some(from), Some(to)] = sides else {
+                let [Some(f), Some(t)] = [unit_beside(from, axis), unit_beside(to, axis)] else {
                     return;
                 };
-                turn(placements, body, axis, signed_angle(from, to, axis));
+                turn(placements, body, axis, signed_angle(f, t, axis));
                 Orientation::Held
             }
             (state, _) => state,
         };
-        let _ = self.0.insert(body, next);
+        self.0.insert(body, next);
     }
 }
+
+fn turn_free(placements: &mut Placements, body: u64, from: Vec3, to: Vec3) -> Orientation {
+    let axis = unit(cross(from, to)).unwrap_or_else(|| super::vector::any_across(from));
+    turn(placements, body, axis, signed_angle(from, to, axis));
+    Orientation::About(to)
+}
+
+fn first_orientation_target(
+    relation: &Relation,
+    placements: &Placements,
+    body: u64,
+    moves_b: bool,
+) -> Option<(Vec3, Vec3)> {
+    let anchor = if moves_b { &relation.b } else { &relation.a };
+    let from = anchor.primitive.placed(placements.pose(body)).along;
+    let [first, second] = directions(relation, placements);
+    relation.rows.iter().find_map(|row| {
+        let wanted = if moves_b {
+            target(*row, &first, second.along)
+        } else {
+            target(*row, &second, first.along).map(|to| reflected(relation, placements, to))
+        };
+        wanted.map(|to| (from, to))
+    })
+}
+
+impl Alignment {}
 
 /// The two sides as the equations see them, thus with the mirror image of a symmetry.
 fn directions(relation: &Relation, placements: &Placements) -> [Primitive; 2] {

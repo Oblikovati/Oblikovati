@@ -22,27 +22,38 @@ impl<Id: Debug> std::fmt::Display for ParameterFailure<Id> {
                 "parameter names {names:?}: expected resolved parameters"
             ),
             Self::ExternalLink {
-                source_document,
-                source_parameter,
-            } => write!(
-                out,
-                "external parameter {source_document:?}/{source_parameter:?}: expected an available source"
-            ),
+                source_document: doc,
+                source_parameter: param,
+            } => {
+                write!(
+                    out,
+                    "external parameter {doc:?}/{param:?}: expected an available source"
+                )
+            }
             Self::Cycle(error) => std::fmt::Display::fmt(error, out),
             Self::Evaluation(error) => std::fmt::Display::fmt(error, out),
-            Self::BlockedBy(ids) => write!(
-                out,
-                "parameter dependencies {ids:?}: expected healthy values"
-            ),
-            Self::NonFinite(quantity) => write!(
-                out,
-                "parameter value {quantity:?}: expected a finite quantity"
-            ),
-            Self::NonNumeric(ids) => write!(
-                out,
-                "parameter dependencies {ids:?}: expected numeric values"
-            ),
+            _ => fmt_value_failure(self, out),
         }
+    }
+}
+
+fn fmt_value_failure<Id: Debug>(
+    failure: &ParameterFailure<Id>,
+    out: &mut std::fmt::Formatter<'_>,
+) -> std::fmt::Result {
+    match failure {
+        ParameterFailure::BlockedBy(ids) => write!(
+            out,
+            "parameter dependencies {ids:?}: expected healthy values"
+        ),
+        ParameterFailure::NonFinite(q) => {
+            write!(out, "parameter value {q:?}: expected a finite quantity")
+        }
+        ParameterFailure::NonNumeric(ids) => write!(
+            out,
+            "parameter dependencies {ids:?}: expected numeric values"
+        ),
+        _ => unreachable!("handled in Display::fmt"),
     }
 }
 

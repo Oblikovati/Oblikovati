@@ -54,26 +54,33 @@ impl SketchSource {
     }
 
     pub(super) fn tool(&self, op: &StoredAssemblyFeatureOp) -> ToolBuild {
+        use StoredAssemblyFeatureOp as Op;
         match op {
-            StoredAssemblyFeatureOp::Extrude {
-                profile_index,
-                distance,
-                reversed,
+            Op::Extrude {
+                profile_index: p,
+                distance: d,
+                reversed: r,
                 ..
-            } => self.extruded(*profile_index, *distance, *reversed),
+            } => self.extruded(*p, *d, *r),
+            Op::Sweep {
+                profile_index: p,
+                path,
+                twist: t,
+                ..
+            } => self.swept(*p, path, *t),
+            _ => self.revolve_tool(op),
+        }
+    }
+
+    fn revolve_tool(&self, op: &StoredAssemblyFeatureOp) -> ToolBuild {
+        match op {
             StoredAssemblyFeatureOp::Revolve {
-                profile_index,
-                origin,
-                axis,
+                profile_index: p,
+                origin: o,
+                axis: a,
                 angle,
                 ..
-            } => self.revolved(*profile_index, (*origin, *axis), *angle),
-            StoredAssemblyFeatureOp::Sweep {
-                profile_index,
-                path,
-                twist,
-                ..
-            } => self.swept(*profile_index, path, *twist),
+            } => self.revolved(*p, (*o, *a), *angle),
             _ => Err("expected an extrusion, a revolution, or a sweep of a sketch".into()),
         }
     }

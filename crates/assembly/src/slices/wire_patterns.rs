@@ -3,7 +3,7 @@
 
 use crate::{
     document::AssemblyDocument,
-    document_ops::StoredWirePattern,
+    document_ops::{AssemblyWireState, StoredWirePattern},
     slices::{
         pattern_components::places_beside,
         wire::{decode_json, encode_json, to_occurrence_info, wire_err},
@@ -155,26 +155,25 @@ fn make_pattern_info(
 }
 
 fn handle_pattern_delete(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {
-    let args: DeletePatternArgs = decode_json(METHOD_ASSEMBLY_PATTERN_DELETE, json)?;
-    let occs = doc.mutate_wire_state(|st| {
-        let pos = st.patterns.iter().position(|p| p.info.id == args.pattern)?;
-        let stored = st.patterns.remove(pos);
-        let mut copies = stored.copies();
-        copies.retain(|own| !stored.independent.contains(own));
-        Some(copies)
-    });
-    let elem_occs = occs.ok_or_else(|| {
-        wire_err(
-            METHOD_ASSEMBLY_PATTERN_DELETE,
-            format!("existing pattern id, got {}", args.pattern),
-        )
-    })?;
-    for occ_id in elem_occs {
-        let _ = doc.remove_occurrence(occ_id);
+    const M: &str = METHOD_ASSEMBLY_PATTERN_DELETE;
+    let args: DeletePatternArgs = decode_json(M, json)?;
+    let occs = doc.mutate_wire_state(|st| remove_pattern_copies(st, args.pattern));
+    let elem_occs =
+        occs.ok_or_else(|| wire_err(M, format!("existing pattern id, got {}", args.pattern)))?;
+    for id in elem_occs {
+        let _ = doc.remove_occurrence(id);
     }
     encode_json(&DeletePatternResult {
         deleted: args.pattern,
     })
+}
+
+fn remove_pattern_copies(st: &mut AssemblyWireState, pattern_id: u64) -> Option<Vec<u64>> {
+    let pos = st.patterns.iter().position(|p| p.info.id == pattern_id)?;
+    let stored = st.patterns.remove(pos);
+    let mut copies = stored.copies();
+    copies.retain(|own| !stored.independent.contains(own));
+    Some(copies)
 }
 
 fn handle_pattern_suppress(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {
@@ -237,26 +236,20 @@ fn handle_pattern_element_reposition(
     doc: &mut AssemblyDocument,
     json: &str,
 ) -> Result<String, DomainError> {
-    let args: RepositionPatternElementArgs =
-        decode_json(METHOD_ASSEMBLY_PATTERN_ELEMENT_REPOSITION, json)?;
-    let method = METHOD_ASSEMBLY_PATTERN_ELEMENT_REPOSITION;
-    let own = copied_element(doc, method, args.pattern, args.element)?;
+    const M: &str = METHOD_ASSEMBLY_PATTERN_ELEMENT_REPOSITION;
+    let args: RepositionPatternElementArgs = decode_json(M, json)?;
+    let own = copied_element(doc, M, args.pattern, args.element)?;
     let to = [args.transform.cells];
-    let places = own
+    let places: Vec<_> = own
         .iter()
-        .map(|other| places_beside(doc, own[0], *other, &to));
-    let places = places.collect::<Result<Vec<_>, _>>()?;
-    for (own, place) in own.into_iter().zip(places.concat()) {
-        doc.set_occurrence_transform(own, place.to_vec())?;
+        .map(|&other| places_beside(doc, own[0], other, &to))
+        .collect::<Result<_, _>>()?;
+    for (id, place) in own.into_iter().zip(places.concat()) {
+        doc.set_occurrence_transform(id, place.to_vec())?;
     }
     let updated = doc
         .mutate_wire_state(|st| mark_element_repositioned(st, args.pattern, args.element))
-        .ok_or_else(|| {
-            wire_err(
-                METHOD_ASSEMBLY_PATTERN_ELEMENT_REPOSITION,
-                format!("pattern {}", args.pattern),
-            )
-        })?;
+        .ok_or_else(|| wire_err(M, format!("pattern {}", args.pattern)))?;
     encode_json(&updated)
 }
 
@@ -354,32 +347,33 @@ fn rectangular_transforms(
     seed: &[f64; 16],
 ) -> Result<Vec<[f64; 16]>, DomainError> {
     if args.count1 < 1 || args.count2 < 1 {
-        return Err(wire_err(
-            "pattern count",
-            format!(
-                "count1 >= 1 and count2 >= 1, got ({}, {})",
-                args.count1, args.count2
-            ),
-        ));
+        let msg = format!(
+            "count1 >= 1 and count2 >= 1, got ({}, {})",
+            args.count1, args.count2
+        );
+        return Err(wire_err("pattern count", msg));
     }
     let dir1 = normalize_vec3(args.direction1, "direction1")?;
-    let dir2 = if args.count2 > 1 {
-        normalize_vec3(args.direction2, "direction2")?
-    } else {
-        [0.0, 1.0, 0.0]
-    };
+    let dir2 = second_direction(args)?;
     let mut out = Vec::new();
     for j in 0..args.count2 {
-        append_rectangular_row(args, seed, dir1, dir2, j, &mut out);
+        append_rectangular_row(args, seed, (dir1, dir2), j, &mut out);
     }
     Ok(out)
+}
+
+fn second_direction(args: &CreatePatternArgs) -> Result<[f64; 3], DomainError> {
+    if args.count2 > 1 {
+        normalize_vec3(args.direction2, "direction2")
+    } else {
+        Ok([0.0, 1.0, 0.0])
+    }
 }
 
 fn append_rectangular_row(
     args: &CreatePatternArgs,
     seed: &[f64; 16],
-    dir1: [f64; 3],
-    dir2: [f64; 3],
+    (d1, d2): ([f64; 3], [f64; 3]),
     j: i64,
     out: &mut Vec<[f64; 16]>,
 ) {
@@ -387,11 +381,11 @@ fn append_rectangular_row(
         if i == 0 && j == 0 {
             continue;
         }
-        let tx = dir1[0] * args.spacing1 * i as f64 + dir2[0] * args.spacing2 * j as f64;
-        let ty = dir1[1] * args.spacing1 * i as f64 + dir2[1] * args.spacing2 * j as f64;
-        let tz = dir1[2] * args.spacing1 * i as f64 + dir2[2] * args.spacing2 * j as f64;
+        let t: [f64; 3] = std::array::from_fn(|k| {
+            d1[k] * args.spacing1 * i as f64 + d2[k] * args.spacing2 * j as f64
+        });
         let tr = [
-            1.0, 0.0, 0.0, tx, 0.0, 1.0, 0.0, ty, 0.0, 0.0, 1.0, tz, 0.0, 0.0, 0.0, 1.0,
+            1.0, 0.0, 0.0, t[0], 0.0, 1.0, 0.0, t[1], 0.0, 0.0, 1.0, t[2], 0.0, 0.0, 0.0, 1.0,
         ];
         out.push(mul_mat4(&tr, seed));
     }

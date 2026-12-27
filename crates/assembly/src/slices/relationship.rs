@@ -7,7 +7,9 @@ use crate::{
     positioning::{HEALTHY, collides_after},
     slices::{
         AssemblyCommandSlice, AssemblySources,
-        joint_definition::{store_frames, take_joint_place},
+        joint_definition::{
+            constraint_record, joint_record, store_frames, take_constraint_place, take_joint_place,
+        },
         joint_motion::{drive_joint, guard_joint, move_joint},
         wire,
         wire::wire_err,
@@ -140,27 +142,16 @@ impl AssemblyDocument {
     /// assert!(AssemblyDocument::new(id, "Top").relationship_records().is_empty());
     /// ```
     pub fn relationship_records(&self) -> Vec<RelationshipRecord> {
-        let state = self.wire_state();
-        let constraints = state.constraints.iter().map(|info| {
-            let extras = state.constraint_extras.get(&info.id);
-            RelationshipRecord::Constraint {
-                info: Box::new(info.clone()),
-                third: extras.and_then(|it| it.third.clone()),
-                shown: extras.is_some_and(|it| it.shown),
-            }
-        });
-        let joints = state.joints.iter().map(|info| {
-            let extras = state.joint_extras.get(&info.id).cloned();
-            let extras = extras.unwrap_or_default();
-            RelationshipRecord::Joint {
-                info: Box::new(info.clone()),
-                shown: extras.shown,
-                points: extras.origin_points,
-                alignment: extras.alignment,
-                inverted: extras.inverted,
-            }
-        });
-        constraints.chain(joints).collect()
+        let s = self.wire_state();
+        let cs = s
+            .constraints
+            .iter()
+            .map(|info| constraint_record(info, s.constraint_extras.get(&info.id)));
+        let js = s
+            .joints
+            .iter()
+            .map(|info| joint_record(info, s.joint_extras.get(&info.id)));
+        cs.chain(js).collect()
     }
 }
 
@@ -181,18 +172,7 @@ impl AssemblyCommandSlice {
         change: &RelationshipChange,
     ) -> Result<RelationshipKey, DomainError> {
         let mut before = Before::read(doc);
-        let key = match change {
-            RelationshipChange::Add(request) => add(doc, sources, request)?,
-            RelationshipChange::Replace(key, request) => replace(doc, sources, *key, request)?,
-            RelationshipChange::Suppress(key, suppressed) => suppress(doc, *key, *suppressed)?,
-            RelationshipChange::Show(key, shown) => show(doc, *key, *shown)?,
-            RelationshipChange::Rename(key, name) => rename(doc, *key, name)?,
-            RelationshipChange::Value(key, value) => set_value(doc, *key, *value)?,
-            RelationshipChange::Move(key, motion) => move_joint(doc, sources, *key, *motion)?,
-            RelationshipChange::Drive(key, motion) => drive_joint(doc, sources, *key, *motion)?,
-            RelationshipChange::Guard(key, guards) => guard_joint(doc, sources, *key, *guards)?,
-            RelationshipChange::Delete(key) => delete(doc, *key)?,
-        };
+        let key = apply_relationship_change(doc, sources, change)?;
         before.placed = match (change, key) {
             (RelationshipChange::Add(_), RelationshipKey::Joint(id)) => Some(id),
             _ => None,
@@ -229,18 +209,46 @@ fn missing(key: RelationshipKey) -> DomainError {
 }
 
 /// The wire command makes the record, thus a window and an add-in get the same relationship.
+fn apply_relationship_change(
+    doc: &mut AssemblyDocument,
+    sources: &AssemblySources,
+    change: &RelationshipChange,
+) -> Result<RelationshipKey, DomainError> {
+    match change {
+        RelationshipChange::Add(r) => add(doc, sources, r),
+        RelationshipChange::Replace(k, r) => replace(doc, sources, *k, r),
+        RelationshipChange::Suppress(k, s) => suppress(doc, *k, *s),
+        RelationshipChange::Show(k, s) => show(doc, *k, *s),
+        RelationshipChange::Rename(k, n) => rename(doc, *k, n),
+        RelationshipChange::Value(k, v) => set_value(doc, *k, *v),
+        RelationshipChange::Move(k, m) => move_joint(doc, sources, *k, *m),
+        RelationshipChange::Drive(k, m) => drive_joint(doc, sources, *k, *m),
+        RelationshipChange::Guard(k, g) => guard_joint(doc, sources, *k, *g),
+        RelationshipChange::Delete(k) => delete(doc, *k),
+    }
+}
+
 fn add(
     doc: &mut AssemblyDocument,
     sources: &AssemblySources,
     request: &RelationshipRequest,
 ) -> Result<RelationshipKey, DomainError> {
-    let (method, arguments) = (request.method.as_str(), request.arguments.as_str());
-    let reply = wire::apply_command(doc, sources, method, arguments)?;
+    let reply = wire::apply_command(doc, sources, &request.method, &request.arguments)?;
     let key = created(&reply).ok_or_else(|| {
         refused(format!(
-            "a method that adds a constraint or a joint, got {method:?}"
+            "a method that adds a constraint or a joint, got {:?}",
+            request.method
         ))
     })?;
+    apply_added_settings(doc, sources, key, request)
+}
+
+fn apply_added_settings(
+    doc: &mut AssemblyDocument,
+    sources: &AssemblySources,
+    key: RelationshipKey,
+    request: &RelationshipRequest,
+) -> Result<RelationshipKey, DomainError> {
     if !request.name.trim().is_empty() {
         rename(doc, key, &request.name)?;
     }
@@ -265,27 +273,30 @@ fn store_limits(
     key: RelationshipKey,
     request: &RelationshipRequest,
 ) -> Result<(), DomainError> {
-    let result = match key {
+    match key {
         RelationshipKey::Constraint(id) => {
-            let Some(limits) = request.limits.clone() else {
-                return Ok(());
-            };
-            let args = SetConstraintLimitsArgs { id, limits };
-            command(doc, METHOD_ASSEMBLY_CONSTRAINTS_SET_LIMITS, &args)
+            if let Some(limits) = request.limits.clone() {
+                let args = SetConstraintLimitsArgs { id, limits };
+                command(doc, METHOD_ASSEMBLY_CONSTRAINTS_SET_LIMITS, &args)?;
+            }
         }
         RelationshipKey::Joint(id) => {
-            let Some(limits) = request.joint_limits.clone() else {
-                return Ok(());
-            };
-            let mut joints = doc.wire_state().joints.clone();
-            for row in joints.iter_mut().filter(|row| row.id == id) {
-                row.limits = Some(Box::new(limits.clone()));
+            if let Some(limits) = &request.joint_limits {
+                doc.mutate_wire_state(|s| set_joint_limits(s, id, limits));
             }
-            doc.mutate_wire_state(|state| state.joints = joints);
-            return Ok(());
         }
-    };
-    result.map(drop)
+    }
+    Ok(())
+}
+
+fn set_joint_limits(
+    state: &mut crate::document_ops::AssemblyWireState,
+    id: u64,
+    limits: &oblikovati_api::wire::JointLimits,
+) {
+    for row in state.joints.iter_mut().filter(|r| r.id == id) {
+        row.limits = Some(Box::new(limits.clone()));
+    }
 }
 
 fn store_position(
@@ -324,12 +335,9 @@ fn replace(
         let made = add(doc, sources, request)?;
         return take_place(doc, key, made, request);
     }
-    // The old relationship has this name until the new one takes its place.
-    let unnamed = RelationshipRequest {
-        name: String::new(),
-        ..request.clone()
-    };
-    let _ = replace(doc, sources, key, &unnamed)?;
+    let mut unnamed = request.clone();
+    unnamed.name.clear();
+    replace(doc, sources, key, &unnamed)?;
     rename(doc, key, &name)
 }
 
@@ -349,32 +357,6 @@ fn take_place(
         }
     }
     Ok(old)
-}
-
-fn take_constraint_place(
-    doc: &mut AssemblyDocument,
-    id: u64,
-    new: u64,
-    request: &RelationshipRequest,
-) {
-    doc.mutate_wire_state(|state| {
-        state.next_constraint_id = new;
-        let extras = state.constraint_extras.remove(&new);
-        let made = state.constraints.pop();
-        let old = state.constraints.iter_mut().find(|row| row.id == id);
-        let (Some(old), Some(mut made), Some(mut extras)) = (old, made, extras) else {
-            return;
-        };
-        made.id = id;
-        if request.name.trim().is_empty() && old.type_ == made.type_ {
-            made.name.clone_from(&old.name);
-        }
-        *old = made;
-        if let Some(own) = state.constraint_extras.get(&id) {
-            (extras.sequence, extras.shown) = (own.sequence, own.shown);
-        }
-        let _ = state.constraint_extras.insert(id, extras);
-    });
 }
 
 fn record(doc: &AssemblyDocument, key: RelationshipKey) -> Result<RelationshipRecord, DomainError> {

@@ -69,22 +69,30 @@ fn add_constraint(
     draft: ConstraintDraft,
 ) -> Result<String, DomainError> {
     if !draft.value.is_finite() {
-        let detail = format!("finite numeric offset/angle, got {}", draft.value);
-        return Err(wire_err(&draft.kind, detail));
+        let msg = format!("finite numeric offset/angle, got {}", draft.value);
+        return Err(wire_err(&draft.kind, msg));
     }
     let extras = ConstraintExtras {
         sequence: doc.wire_state().next_sequence,
         ..draft.extras.clone()
     };
     let constraint = record(doc.wire_state(), draft);
-    let _ = constraint_relation(&GeometrySource::new(doc, components), &constraint, &extras)?;
+    constraint_relation(&GeometrySource::new(doc, components), &constraint, &extras)?;
+    store_constraint(doc, constraint.clone(), extras);
+    encode_json(&ConstraintResult { constraint })
+}
+
+fn store_constraint(
+    doc: &mut AssemblyDocument,
+    constraint: AssemblyConstraintInfo,
+    extras: ConstraintExtras,
+) {
     doc.mutate_wire_state(|state| {
         state.next_constraint_id = constraint.id.saturating_add(1);
         state.next_sequence = extras.sequence.saturating_add(1);
-        let _ = state.constraint_extras.insert(constraint.id, extras);
-        state.constraints.push(constraint.clone());
+        state.constraint_extras.insert(constraint.id, extras);
+        state.constraints.push(constraint);
     });
-    encode_json(&ConstraintResult { constraint })
 }
 
 fn record(state: &AssemblyWireState, draft: ConstraintDraft) -> AssemblyConstraintInfo {

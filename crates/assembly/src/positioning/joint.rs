@@ -75,17 +75,7 @@ impl JointModel {
         row: &JointInfo,
         extras: &JointExtras,
     ) -> Result<Self, DomainError> {
-        let mut a = source.anchor(&row.a)?;
-        let mut b = source.anchor(&row.b)?;
-        require_two_bodies(&row.name, a.body, b.body)?;
-        let one = [row.origin_one_x_offset, row.origin_one_y_offset];
-        let two = [row.origin_two_x_offset, row.origin_two_y_offset];
-        let frames = OriginFrames { source, extras };
-        a.primitive = frames.placed(a, one, 0)?;
-        b.primitive = frames.placed(b, two, 1)?;
-        if extras.inverted {
-            b.primitive.across = scaled(b.primitive.across, -1.0);
-        }
+        let (a, b) = place_joint_anchors(source, row, extras)?;
         Ok(Self {
             row: row.clone(),
             a,
@@ -94,7 +84,25 @@ impl JointModel {
             has_new_limits: Vec::new(),
         })
     }
+}
 
+fn place_joint_anchors(
+    source: &GeometrySource<'_>,
+    row: &JointInfo,
+    extras: &JointExtras,
+) -> Result<(Anchor, Anchor), DomainError> {
+    let (mut a, mut b) = (source.anchor(&row.a)?, source.anchor(&row.b)?);
+    require_two_bodies(&row.name, a.body, b.body)?;
+    let frames = OriginFrames { source, extras };
+    a.primitive = frames.placed(a, [row.origin_one_x_offset, row.origin_one_y_offset], 0)?;
+    b.primitive = frames.placed(b, [row.origin_two_x_offset, row.origin_two_y_offset], 1)?;
+    if extras.inverted {
+        b.primitive.across = scaled(b.primitive.across, -1.0);
+    }
+    Ok((a, b))
+}
+
+impl JointModel {
     /// Bring the joint into the limits that the user just gave to `variable`.
     pub(super) fn enforce_limits(&mut self, variable: JointVariable) {
         self.has_new_limits.push(variable);
@@ -129,13 +137,7 @@ impl JointModel {
         };
         let held = Anchor {
             body: self.a.body,
-            primitive: Primitive {
-                form: Form::Plane,
-                at: frame.at,
-                along: frame.along,
-                across: frame.across,
-                radius: 0.0,
-            },
+            primitive: locked_plane(frame),
         };
         let rows = vec![
             Equation::SameDirection { sense: 1.0 },
@@ -144,7 +146,19 @@ impl JointModel {
         ];
         Relation::new(id, held, self.b, rows)
     }
+}
 
+fn locked_plane(frame: super::extras::LockedFrame) -> Primitive {
+    Primitive {
+        form: Form::Plane,
+        at: frame.at,
+        along: frame.along,
+        across: frame.across,
+        radius: 0.0,
+    }
+}
+
+impl JointModel {
     fn free_rows(&self) -> Vec<Equation> {
         let gap = self.row.gap;
         let facing = Equation::SameDirection {

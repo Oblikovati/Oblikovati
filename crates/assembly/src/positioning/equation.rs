@@ -113,24 +113,24 @@ impl Equation {
                 let sine = a.along.cross(&b.along)?.length()?;
                 one(sine.atan2(&a.along.dot(&b.along)?)?.shifted(-angle)?)
             }
-            Self::Swing { angle } => {
-                let about = third.ok_or_else(|| {
-                    ResidualError::Domain("signed angle: expected a third reference".into())
-                })?;
-                signed(&a.along, &b.along, &about.along, angle)
-            }
+            Self::Swing { angle } => swing_row(a, b, third, angle),
             Self::Coupled {
                 a: first,
                 b: second,
                 ratio,
-            } => {
-                let driver = travel(a, first)?.scaled(ratio)?;
-                one(travel(b, second)?.minus(&driver)?)
-            }
+            } => one(travel(b, second)?.minus(&travel(a, first)?.scaled(ratio)?)?),
             _ => self.position_rows(a, &b.at.minus(&a.at)?),
         }
     }
+}
 
+fn swing_row(a: &MovedFrame, b: &MovedFrame, third: Option<&MovedFrame>, angle: f64) -> Rows {
+    let about = third
+        .ok_or_else(|| ResidualError::Domain("signed angle: expected a third reference".into()))?;
+    signed(&a.along, &b.along, &about.along, angle)
+}
+
+impl Equation {
     fn position_rows(self, a: &MovedFrame, offset: &Dual3) -> Rows {
         match self {
             Self::Gap { value } => one(offset.dot(&a.along)?.shifted(-value)?),

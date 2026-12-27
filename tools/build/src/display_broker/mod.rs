@@ -75,27 +75,23 @@ pub(crate) fn plan_single_for_host(
     })
 }
 
+const XVFB_MISSING_ERR: &str = "managed Xvfb display requires Xvfb, openbox, and xprop; \
+     `--desktop` gives your own desktop to the tests";
+
 fn resolve_single_display(
     caps: &HostCapabilities,
     force_headless: bool,
 ) -> BuildResult<(&'static str, bool)> {
-    if !caps.is_linux {
+    if !caps.is_linux || (!force_headless && caps.has_display && caps.active_xvfb_slots.is_none()) {
         return Ok(("native-desktop", false));
     }
     if caps.active_xvfb_slots.is_some() {
         return Ok(("managed-xvfb", false));
     }
-    if !force_headless && caps.has_display {
-        return Ok(("native-desktop", false));
-    }
     if caps.has_xvfb_stack {
         return Ok(("managed-xvfb", true));
     }
-    Err(
-        "managed Xvfb display requires Xvfb, openbox, and xprop; `--desktop` gives your own \
-         desktop to the tests"
-            .into(),
-    )
+    Err(XVFB_MISSING_ERR.into())
 }
 
 /// Compute a pure display/GPU plan from explicit host capabilities.

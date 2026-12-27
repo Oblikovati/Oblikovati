@@ -2,15 +2,70 @@
 //! The definition of a joint beside its wire record: the vertices of its origins and the
 //! directions that they turn to (#4378).
 
-use super::{AssemblySources, RelationshipKey, RelationshipRequest};
+use super::{AssemblySources, RelationshipKey, RelationshipRecord, RelationshipRequest};
 use crate::{
     document::AssemblyDocument,
+    document_ops::AssemblyWireState,
     positioning::{
-        GeometrySource, JointModel, JointVariable, extras::JointExtras, joint_variables,
+        GeometrySource, JointModel, JointVariable,
+        extras::{ConstraintExtras, JointExtras},
+        joint_variables,
     },
 };
-use oblikovati_api::wire::JointInfo;
+use oblikovati_api::wire::{AssemblyConstraintInfo, JointInfo};
 use oblikovati_foundation::DomainError;
+
+pub(super) fn constraint_record(
+    info: &AssemblyConstraintInfo,
+    extras: Option<&ConstraintExtras>,
+) -> RelationshipRecord {
+    RelationshipRecord::Constraint {
+        info: Box::new(info.clone()),
+        third: extras.and_then(|it| it.third.clone()),
+        shown: extras.is_some_and(|it| it.shown),
+    }
+}
+
+pub(super) fn joint_record(info: &JointInfo, extras: Option<&JointExtras>) -> RelationshipRecord {
+    let e = extras.cloned().unwrap_or_default();
+    RelationshipRecord::Joint {
+        info: Box::new(info.clone()),
+        shown: e.shown,
+        points: e.origin_points,
+        alignment: e.alignment,
+        inverted: e.inverted,
+    }
+}
+
+pub(super) fn take_constraint_place(
+    doc: &mut AssemblyDocument,
+    id: u64,
+    new: u64,
+    request: &RelationshipRequest,
+) {
+    doc.mutate_wire_state(|state| replace_constraint_entry(state, id, new, &request.name));
+}
+
+fn replace_constraint_entry(state: &mut AssemblyWireState, id: u64, new: u64, name: &str) {
+    state.next_constraint_id = new;
+    let (extras, made) = (
+        state.constraint_extras.remove(&new),
+        state.constraints.pop(),
+    );
+    let old = state.constraints.iter_mut().find(|r| r.id == id);
+    let (Some(old), Some(mut made), Some(mut extras)) = (old, made, extras) else {
+        return;
+    };
+    made.id = id;
+    if name.trim().is_empty() && old.type_ == made.type_ {
+        made.name.clone_from(&old.name);
+    }
+    *old = made;
+    if let Some(own) = state.constraint_extras.get(&id) {
+        (extras.sequence, extras.shown) = (own.sequence, own.shown);
+    }
+    state.constraint_extras.insert(id, extras);
+}
 
 /// Store the origin points and the alignment of a new joint. Geometry that is not on the component
 /// of its origin is refused.
@@ -23,18 +78,27 @@ pub(super) fn store_frames(
     let RelationshipKey::Joint(id) = key else {
         return Ok(());
     };
-    let (row, extras) = doc.mutate_wire_state(|state| {
-        let extras = state.joint_extras.entry(id).or_default();
-        extras.origin_points.clone_from(&request.joint_points);
-        extras.alignment.clone_from(&request.joint_alignment);
-        extras.inverted = request.joint_inverted;
-        let extras = extras.clone();
-        let row = state.joints.iter().find(|row| row.id == id).cloned();
-        (row, extras)
-    });
+    let (row, extras) = doc.mutate_wire_state(|s| save_joint_frame_extras(s, id, request));
     let source = GeometrySource::new(doc, &sources.components);
-    let checked = row.map(|row| JointModel::resolve(&source, &row, &extras));
-    checked.transpose().map(drop)
+    row.map(|row| JointModel::resolve(&source, &row, &extras))
+        .transpose()
+        .map(drop)
+}
+
+fn save_joint_frame_extras(
+    state: &mut crate::document_ops::AssemblyWireState,
+    id: u64,
+    request: &RelationshipRequest,
+) -> (
+    Option<oblikovati_api::wire::JointInfo>,
+    crate::positioning::extras::JointExtras,
+) {
+    let extras = state.joint_extras.entry(id).or_default();
+    extras.origin_points.clone_from(&request.joint_points);
+    extras.alignment.clone_from(&request.joint_alignment);
+    extras.inverted = request.joint_inverted;
+    let row = state.joints.iter().find(|r| r.id == id).cloned();
+    (row, extras.clone())
 }
 
 /// Put the joint `new` in the place of the joint `id`, with its identity.
@@ -44,27 +108,42 @@ pub(super) fn take_joint_place(
     new: u64,
     request: &RelationshipRequest,
 ) {
-    doc.mutate_wire_state(|state| {
-        state.next_joint_id = new;
-        let extras = state.joint_extras.remove(&new);
-        let made = state.joints.pop();
-        let old = state.joints.iter_mut().find(|row| row.id == id);
-        let (Some(old), Some(mut made), Some(mut extras)) = (old, made, extras) else {
-            return;
-        };
-        made.id = id;
-        if request.name.trim().is_empty() && old.type_ == made.type_ {
-            made.name.clone_from(&old.name);
-        }
-        made.protected = old.protected;
-        keep_absent_positions(old, &mut made);
-        if let Some(own) = state.joint_extras.get(&id) {
-            (extras.sequence, extras.shown) = (own.sequence, own.shown);
-            keep_origins((old, own), (&mut made, &mut extras));
-        }
-        *old = made;
-        let _ = state.joint_extras.insert(id, extras);
-    });
+    doc.mutate_wire_state(|state| replace_joint_entry(state, id, new, &request.name));
+}
+
+fn replace_joint_entry(
+    state: &mut crate::document_ops::AssemblyWireState,
+    id: u64,
+    new: u64,
+    requested_name: &str,
+) {
+    state.next_joint_id = new;
+    let (extras, made) = (state.joint_extras.remove(&new), state.joints.pop());
+    let old = state.joints.iter_mut().find(|row| row.id == id);
+    let (Some(old), Some(mut made), Some(mut extras)) = (old, made, extras) else {
+        return;
+    };
+    preserve_joint_fields(old, &mut made, id, requested_name);
+    if let Some(own) = state.joint_extras.get(&id) {
+        (extras.sequence, extras.shown) = (own.sequence, own.shown);
+        keep_origins((old, own), (&mut made, &mut extras));
+    }
+    *old = made;
+    state.joint_extras.insert(id, extras);
+}
+
+fn preserve_joint_fields(
+    old: &oblikovati_api::wire::JointInfo,
+    made: &mut oblikovati_api::wire::JointInfo,
+    id: u64,
+    requested_name: &str,
+) {
+    made.id = id;
+    if requested_name.trim().is_empty() && old.type_ == made.type_ {
+        made.name.clone_from(&old.name);
+    }
+    made.protected = old.protected;
+    keep_absent_positions(old, made);
 }
 
 /// A motion that the new type does not have rests where it was, thus a joint that gets its first

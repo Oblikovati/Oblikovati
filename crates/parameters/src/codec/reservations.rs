@@ -19,15 +19,22 @@ pub(super) fn restore_mark(
     else {
         return Ok(minimum);
     };
+    validate_derived_mark(value, package.manifest().schema_version, minimum)
+}
+
+fn validate_derived_mark(
+    value: &Value,
+    schema: u32,
+    minimum: i64,
+) -> Result<i64, PackageCodecError> {
     let mark = value.as_i64().ok_or_else(|| {
         PackageCodecError(format!(
             "derivedTableHighWater {value:?}: expected a signed integer at least {minimum}"
         ))
     })?;
-    if package.manifest().schema_version < 3 || mark < minimum {
+    if schema < 3 || mark < minimum {
         return Err(PackageCodecError(format!(
-            "derivedTableHighWater {mark} in schema {}: expected schema 3 and a mark at least {minimum}",
-            package.manifest().schema_version
+            "derivedTableHighWater {mark} in schema {schema}: expected schema 3 and a mark at least {minimum}"
         )));
     }
     Ok(mark)
@@ -46,23 +53,26 @@ impl ParameterCodec {
             )));
         }
         let mut candidate = package.clone();
-        if mark == 0 {
-            return Ok(candidate);
+        if mark != 0 {
+            write_derived_mark(&mut candidate, mark);
         }
-        let mut model = candidate
-            .root()
-            .get("model")
-            .and_then(Value::as_mapping)
-            .cloned()
-            .unwrap_or_default();
-        model.insert("derivedTableHighWater".into(), mark.into());
-        candidate
-            .root_mut()
-            .insert("model".into(), Value::Mapping(model));
-        candidate
-            .root_mut()
-            .insert("schemaVersion".into(), 3u32.into());
-        candidate.manifest_mut().schema_version = 3;
         Ok(candidate)
     }
+}
+
+fn write_derived_mark(candidate: &mut RawDocumentPackage, mark: i64) {
+    let mut model = candidate
+        .root()
+        .get("model")
+        .and_then(Value::as_mapping)
+        .cloned()
+        .unwrap_or_default();
+    model.insert("derivedTableHighWater".into(), mark.into());
+    candidate
+        .root_mut()
+        .insert("model".into(), Value::Mapping(model));
+    candidate
+        .root_mut()
+        .insert("schemaVersion".into(), 3u32.into());
+    candidate.manifest_mut().schema_version = 3;
 }

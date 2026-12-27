@@ -75,28 +75,44 @@ impl Work {
     fn is_same(&self, other: &Self) -> bool {
         match (self, other) {
             (
-                Self::Tools { operation, tools },
                 Self::Tools {
-                    operation: other_operation,
-                    tools: other_tools,
+                    operation: o1,
+                    tools: t1,
                 },
-            ) => {
-                let mut pairs = tools.iter().zip(other_tools);
-                operation == other_operation
-                    && tools.len() == other_tools.len()
-                    && pairs.all(|(a, b)| a.is_same(b))
-            }
-            (
-                Self::DressUp { change, references },
-                Self::DressUp {
-                    change: other_change,
-                    references: other_references,
+                Self::Tools {
+                    operation: o2,
+                    tools: t2,
                 },
-            ) => change == other_change && references == other_references,
+            ) => o1 == o2 && same_tools(t1, t2),
+            (Self::DressUp { .. }, Self::DressUp { .. }) => same_dress_up(self, other),
             _ => false,
         }
     }
 }
+
+fn same_dress_up(a: &Work, b: &Work) -> bool {
+    let Work::DressUp {
+        change: c1,
+        references: r1,
+    } = a
+    else {
+        return false;
+    };
+    let Work::DressUp {
+        change: c2,
+        references: r2,
+    } = b
+    else {
+        return false;
+    };
+    c1 == c2 && r1 == r2
+}
+
+fn same_tools(a: &[PlacedTool], b: &[PlacedTool]) -> bool {
+    a.len() == b.len() && a.iter().zip(b).all(|(x, y)| x.is_same(y))
+}
+
+impl Work {}
 
 impl DressUp {
     fn in_part(self, world: &[f64; 16]) -> Self {

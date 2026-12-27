@@ -247,7 +247,11 @@ fn native_test_args(
             "bdd run --test {test:?}: expected cargo-nextest; install it with `cargo xtask tools`"
         ));
     }
-    let fixed = [
+    Ok(nextest_single_args(pkg, test))
+}
+
+fn nextest_single_args(pkg: &str, test: &str) -> Vec<String> {
+    [
         "nextest",
         "run",
         "--locked",
@@ -255,9 +259,11 @@ fn native_test_args(
         pkg,
         "--tests",
         "--no-capture",
-    ];
-    let args = fixed.into_iter().chain([test.as_str()]);
-    Ok(args.map(str::to_owned).collect())
+        test,
+    ]
+    .into_iter()
+    .map(str::to_owned)
+    .collect()
 }
 
 fn cargo_test_args(pkg: &str, test_name: &str) -> Vec<String> {

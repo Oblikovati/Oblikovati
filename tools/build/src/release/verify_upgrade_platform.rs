@@ -186,16 +186,13 @@ fn verify_windows_lifecycle(
     }
     let (msi_from, msi_to) = resolve_windows_msis(opts)?;
     let (from_s, to_s) = (msi_from.to_string_lossy(), msi_to.to_string_lossy());
-    execute(
-        runner,
-        root,
-        &["msiexec", "/i", &from_s, "/qn", "MSIINSTALLPERUSER=1"],
-    )?;
-    execute(
-        runner,
-        root,
-        &["msiexec", "/i", &to_s, "/qn", "MSIINSTALLPERUSER=1"],
-    )?;
+    for msi in [&from_s, &to_s] {
+        execute(
+            runner,
+            root,
+            &["msiexec", "/i", msi, "/qn", "MSIINSTALLPERUSER=1"],
+        )?;
+    }
     execute(runner, root, &["msiexec", "/x", &to_s, "/qn"])
 }
 
@@ -217,26 +214,31 @@ fn verify_windows_dist_thumbnailer(dist: &Path) -> BuildResult<()> {
 }
 
 fn resolve_windows_msis(opts: &VerifyUpgradeOptions) -> BuildResult<(PathBuf, PathBuf)> {
-    let arch_suffix = host_windows_msi_suffix();
-    if let Some(dist) = &opts.dist_dir {
-        let msis: Vec<PathBuf> = all_files(dist)?
-            .into_iter()
-            .filter(|f| has_ext(f, "msi"))
-            .collect();
-        if let Some(found) = select_host_msi(&msis, arch_suffix) {
-            return Ok((found.clone(), found));
-        }
+    let suffix = host_windows_msi_suffix();
+    if let Some(found) = find_dist_msi(opts.dist_dir.as_deref(), suffix)? {
+        return Ok((found.clone(), found));
     }
     let pkg = Channel::from_version(&opts.from_version)
         .identity()
         .package_name;
     let from = opts
         .work_dir
-        .join(format!("{pkg}-{}-{arch_suffix}", opts.from_version));
+        .join(format!("{pkg}-{}-{suffix}", opts.from_version));
     let to = opts
         .work_dir
-        .join(format!("{pkg}-{}-{arch_suffix}", opts.to_version));
+        .join(format!("{pkg}-{}-{suffix}", opts.to_version));
     Ok((from, to))
+}
+
+fn find_dist_msi(dist: Option<&Path>, suffix: &str) -> BuildResult<Option<PathBuf>> {
+    let Some(dist) = dist else {
+        return Ok(None);
+    };
+    let msis: Vec<PathBuf> = all_files(dist)?
+        .into_iter()
+        .filter(|f| has_ext(f, "msi"))
+        .collect();
+    Ok(select_host_msi(&msis, suffix))
 }
 
 fn host_windows_msi_suffix() -> &'static str {
@@ -338,12 +340,9 @@ fn unpack_macos_dist_zip_if_present(
     opts: &VerifyUpgradeOptions,
     app: &Path,
 ) -> BuildResult<()> {
-    let Some(dist) = &opts.dist_dir else {
+    let (Some(dist), false) = (&opts.dist_dir, app.exists()) else {
         return Ok(());
     };
-    if app.exists() {
-        return Ok(());
-    }
     let Some(zip) = all_files(dist)?
         .into_iter()
         .find(|p| p.to_string_lossy().ends_with("macos-universal.zip"))

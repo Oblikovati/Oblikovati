@@ -27,26 +27,32 @@ fn host_library(name: &str) -> bool {
 fn linked_libraries(output: &str) -> BuildResult<Vec<PathBuf>> {
     let mut libraries = Vec::new();
     for line in output.lines() {
-        let Some((name, location)) = line.trim().split_once(" => ") else {
-            continue;
-        };
-        if location.contains("not found") {
-            return Err(format!(
-                "Linux dependency {name:?}: expected a resolved shared library"
-            ));
+        if let Some(path) = parse_ldd_line(line)? {
+            libraries.push(path);
         }
-        if host_library(name) {
-            continue;
-        }
-        let path = location.split_once(" (").map_or(location, |(path, _)| path);
-        if !Path::new(path).is_absolute() {
-            return Err(format!(
-                "Linux library path {path:?}: expected an absolute ldd path"
-            ));
-        }
-        libraries.push(path.into());
     }
     Ok(libraries)
+}
+
+fn parse_ldd_line(line: &str) -> BuildResult<Option<PathBuf>> {
+    let Some((name, location)) = line.trim().split_once(" => ") else {
+        return Ok(None);
+    };
+    if location.contains("not found") {
+        return Err(format!(
+            "Linux dependency {name:?}: expected a resolved shared library"
+        ));
+    }
+    if host_library(name) {
+        return Ok(None);
+    }
+    let path = location.split_once(" (").map_or(location, |(p, _)| p);
+    if !Path::new(path).is_absolute() {
+        return Err(format!(
+            "Linux library path {path:?}: expected an absolute ldd path"
+        ));
+    }
+    Ok(Some(path.into()))
 }
 
 pub(crate) fn bundle(root: &Path, runner: &dyn Runner, stage: &Path) -> BuildResult<()> {

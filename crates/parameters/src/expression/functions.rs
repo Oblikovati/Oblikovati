@@ -139,6 +139,10 @@ fn ieee_extreme(left: f64, right: f64, minimum: bool) -> f64 {
     if left == 0.0 && right == 0.0 {
         return signed_zero(left, right, minimum);
     }
+    pick_ordered(left, right, minimum)
+}
+
+fn pick_ordered(left: f64, right: f64, minimum: bool) -> f64 {
     if (left < right) == minimum {
         left
     } else {

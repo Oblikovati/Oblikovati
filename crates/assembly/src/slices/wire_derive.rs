@@ -12,8 +12,8 @@ use crate::{
 };
 use oblikovati_api::{
     types::{
-        ENVELOPE_NONE, ENVELOPE_PER_PART, ENVELOPE_WHOLE, REMOVE_INTERNAL_PARTS, REMOVE_NONE,
-        REMOVE_SMALL_PARTS, ShrinkwrapEnvelopeStyle, ShrinkwrapRemoveStyle,
+        ENVELOPE_NONE, ENVELOPE_PER_PART, ENVELOPE_WHOLE, Matrix, REMOVE_INTERNAL_PARTS,
+        REMOVE_NONE, REMOVE_SMALL_PARTS, ShrinkwrapEnvelopeStyle, ShrinkwrapRemoveStyle,
     },
     wire::*,
 };
@@ -70,24 +70,33 @@ fn handle_set_flexible_child(
     doc: &mut AssemblyDocument,
     json: &str,
 ) -> Result<String, DomainError> {
-    let args: SetFlexibleChildArgs = decode_json(METHOD_ASSEMBLY_SET_FLEXIBLE_CHILD, json)?;
+    const M: &str = METHOD_ASSEMBLY_SET_FLEXIBLE_CHILD;
+    let args: SetFlexibleChildArgs = decode_json(M, json)?;
     let child = args.child.trim();
     if child.is_empty() {
-        return Err(wire_err(
-            METHOD_ASSEMBLY_SET_FLEXIBLE_CHILD,
-            format!("non-empty child occurrence name, got {:?}", args.child),
-        ));
+        let msg = format!("non-empty child occurrence name, got {:?}", args.child);
+        return Err(wire_err(M, msg));
     }
-    doc.edit_occurrence_by_id(args.occurrence, |row| {
+    store_flexible_child(doc, args.occurrence, child, args.transform)?;
+    encode_occurrence_result(doc, args.occurrence)
+}
+
+fn store_flexible_child(
+    doc: &mut AssemblyDocument,
+    occurrence: u64,
+    child: &str,
+    transform: Matrix,
+) -> Result<(), DomainError> {
+    doc.edit_occurrence_by_id(occurrence, |row| {
         row.flexible = true;
         row.child_transforms
-            .insert(child.to_owned(), args.transform.cells.to_vec());
+            .insert(child.to_owned(), transform.cells.to_vec());
     })?;
     doc.mutate_wire_state(|st| {
         st.flexible_children
-            .insert((args.occurrence, child.to_owned()), args.transform);
+            .insert((occurrence, child.to_owned()), transform);
     });
-    encode_occurrence_result(doc, args.occurrence)
+    Ok(())
 }
 
 fn handle_substitute(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {
@@ -118,22 +127,22 @@ fn handle_shrinkwrap_create(
     let args: ShrinkwrapCreateArgs = decode_json(METHOD_ASSEMBLY_SHRINKWRAP_CREATE, json)?;
     validate_shrinkwrap_args(&args)?;
     let rev = resolve_source_rev(doc, sources, args.source, METHOD_ASSEMBLY_SHRINKWRAP_CREATE)?;
-    let detail = push_derive_record(
-        doc,
-        active_doc_id,
-        DeriveSpec {
-            kind: "shrinkwrap",
-            prefix: "Shrinkwrap",
-            source: args.source,
-            rev,
-            remove_style: i64::from(args.remove_style.0),
-            min_part_volume: args.min_part_volume,
-            envelope_style: i64::from(args.envelope_style.0),
-            patch_holes: args.patch_holes,
-            max_hole_diameter: args.max_hole_diameter,
-        },
-    );
+    let detail = push_derive_record(doc, active_doc_id, shrinkwrap_spec(&args, rev));
     encode_json(&FeatureDetailResult { feature: detail })
+}
+
+fn shrinkwrap_spec(args: &ShrinkwrapCreateArgs, rev: String) -> DeriveSpec<'static> {
+    DeriveSpec {
+        kind: "shrinkwrap",
+        prefix: "Shrinkwrap",
+        source: args.source,
+        rev,
+        remove_style: i64::from(args.remove_style.0),
+        min_part_volume: args.min_part_volume,
+        envelope_style: i64::from(args.envelope_style.0),
+        patch_holes: args.patch_holes,
+        max_hole_diameter: args.max_hole_diameter,
+    }
 }
 
 fn validate_shrinkwrap_args(args: &ShrinkwrapCreateArgs) -> Result<(), DomainError> {
@@ -248,26 +257,21 @@ fn push_derive_record(
     })
 }
 
-fn build_stored_derive(
-    id: u64,
-    name: String,
-    spec: &DeriveSpec<'_>,
-    rev: String,
-) -> StoredWireDerive {
+fn build_stored_derive(id: u64, name: String, s: &DeriveSpec<'_>, rev: String) -> StoredWireDerive {
     StoredWireDerive {
         id,
         name,
-        kind: spec.kind.into(),
-        source_id: spec.source,
-        source_document: format!("doc:{}", spec.source),
+        kind: s.kind.into(),
+        source_id: s.source,
+        source_document: format!("doc:{}", s.source),
         linked: true,
         saved_revision: rev.clone(),
         current_revision: rev,
-        remove_style: spec.remove_style,
-        min_part_volume: spec.min_part_volume,
-        envelope_style: spec.envelope_style,
-        patch_holes: spec.patch_holes,
-        max_hole_diameter: spec.max_hole_diameter,
+        remove_style: s.remove_style,
+        min_part_volume: s.min_part_volume,
+        envelope_style: s.envelope_style,
+        patch_holes: s.patch_holes,
+        max_hole_diameter: s.max_hole_diameter,
     }
 }
 
@@ -277,18 +281,10 @@ fn handle_derive_status(
     sources: Option<&BTreeMap<u64, String>>,
     json: &str,
 ) -> Result<String, DomainError> {
-    let args: DeriveStatusArgs = decode_json(METHOD_ASSEMBLY_DERIVE_STATUS, json)?;
-    let rec = doc
-        .wire_state()
-        .derives
-        .iter()
-        .find(|d| d.id == args.id)
-        .ok_or_else(|| {
-            wire_err(
-                METHOD_ASSEMBLY_DERIVE_STATUS,
-                format!("existing derive id, got {}", args.id),
-            )
-        })?;
+    const M: &str = METHOD_ASSEMBLY_DERIVE_STATUS;
+    let args: DeriveStatusArgs = decode_json(M, json)?;
+    let rec = doc.wire_state().derives.iter().find(|d| d.id == args.id);
+    let rec = rec.ok_or_else(|| wire_err(M, format!("existing derive id, got {}", args.id)))?;
     let current = live_source_rev(doc, active_doc_id, sources, rec);
     encode_json(&derive_status_dto(rec, &current))
 }
@@ -341,20 +337,14 @@ fn update_derive_revision(
 ) -> Option<Result<DeriveStatusResult, DomainError>> {
     let rec = derives.iter_mut().find(|d| d.id == id)?;
     if !rec.linked {
-        return Some(Err(wire_err(
-            METHOD_ASSEMBLY_DERIVE_UPDATE,
-            format!("linked derive feature, got id {id} with broken link"),
-        )));
+        let msg = format!("linked derive feature, got id {id} with broken link");
+        return Some(Err(wire_err(METHOD_ASSEMBLY_DERIVE_UPDATE, msg)));
     }
-    let rev = if rec.source_id == self_id {
-        next_self.to_owned()
-    } else {
-        sources
-            .and_then(|m| m.get(&rec.source_id).cloned())
-            .unwrap_or_else(|| next_self.to_owned())
-    };
-    rec.current_revision = rev.clone();
-    rec.saved_revision = rev.clone();
+    let rev = (rec.source_id != self_id)
+        .then(|| sources.and_then(|m| m.get(&rec.source_id).cloned()))
+        .flatten()
+        .unwrap_or_else(|| next_self.to_owned());
+    (rec.current_revision, rec.saved_revision) = (rev.clone(), rev.clone());
     Some(Ok(derive_status_dto(rec, &rev)))
 }
 

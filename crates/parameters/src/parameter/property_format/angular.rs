@@ -29,23 +29,38 @@ fn components(
     decimals: u32,
     options: &CustomPropertyFormat,
 ) -> Result<String, UnitError> {
-    let whole = ticks / per_degree;
     let degree = if options.show_units_string { "°" } else { "" };
+    let whole = format!("{}{degree}", ticks / per_degree);
     if options.precision == PRECISION_DEGREES_ANGLE {
-        return Ok(format!("{whole}{degree}"));
+        return Ok(whole);
     }
-    let remainder = ticks % per_degree;
-    let minute = if options.precision == PRECISION_MINUTES_ANGLE {
-        remainder
-    } else {
-        remainder / (60 * subsecond)
-    };
-    let minute_mark = if options.show_units_string { "'" } else { "" };
-    let prefix = format!("{whole}{degree} {minute}{minute_mark}");
+    format_minutes_and_seconds(&whole, ticks % per_degree, subsecond, decimals, options)
+}
+
+fn format_minutes_and_seconds(
+    whole: &str,
+    remainder: u64,
+    subsecond: u64,
+    decimals: u32,
+    options: &CustomPropertyFormat,
+) -> Result<String, UnitError> {
+    let mark = if options.show_units_string { "'" } else { "" };
     if options.precision == PRECISION_MINUTES_ANGLE {
-        return Ok(prefix);
+        return Ok(format!("{whole} {remainder}{mark}"));
     }
-    let second = (remainder % (60 * subsecond)) as f64 / subsecond as f64;
+    let prefix = format!("{whole} {}{mark}", remainder / (60 * subsecond));
+    let rem = remainder % (60 * subsecond);
+    format_seconds(&prefix, rem, subsecond, decimals, options)
+}
+
+fn format_seconds(
+    prefix: &str,
+    subsecond_ticks: u64,
+    subsecond: u64,
+    decimals: u32,
+    options: &CustomPropertyFormat,
+) -> Result<String, UnitError> {
+    let second = subsecond_ticks as f64 / subsecond as f64;
     let text = trim_decimal(format_fixed_decimal(second, decimals.into())?, options);
     let second_mark = if options.show_units_string { "\"" } else { "" };
     Ok(format!("{prefix} {text}{second_mark}"))

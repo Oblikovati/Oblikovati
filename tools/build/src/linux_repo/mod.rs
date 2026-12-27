@@ -95,25 +95,22 @@ fn apply_repo_flag(
     Ok(())
 }
 
-fn finalize_repo_options(
-    cmd: &str,
-    channel: Channel,
-    draft: RepoDraft,
-) -> BuildResult<RepoOptions> {
+fn finalize_repo_options(cmd: &str, channel: Channel, d: RepoDraft) -> BuildResult<RepoOptions> {
+    let input_dir = d
+        .input_dir
+        .ok_or_else(|| format!("{cmd}: missing --input"))?;
+    let out_dir = d.out_dir.ok_or_else(|| format!("{cmd}: missing --out"))?;
+    let base_url = d
+        .base_url
+        .unwrap_or_else(|| "https://packages.oblikovati.org".into());
     Ok(RepoOptions {
         channel,
-        input_dir: draft
-            .input_dir
-            .ok_or_else(|| format!("{cmd}: missing --input"))?,
-        out_dir: draft
-            .out_dir
-            .ok_or_else(|| format!("{cmd}: missing --out"))?,
-        base_url: draft
-            .base_url
-            .unwrap_or_else(|| "https://packages.oblikovati.org".into()),
-        gpg_key: draft.gpg_key,
-        keyring_pub: draft.keyring_pub,
-        version: draft.version.unwrap_or_else(|| "1.0.0".into()),
+        input_dir,
+        out_dir,
+        base_url,
+        gpg_key: d.gpg_key,
+        keyring_pub: d.keyring_pub,
+        version: d.version.unwrap_or_else(|| "1.0.0".into()),
     })
 }
 

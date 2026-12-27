@@ -36,16 +36,24 @@ impl<Id: Copy + Ord + Debug> ParameterCollection<Id> {
             let resolved = &self.require_record(id)?.state.tolerance;
             (tolerance.upper, tolerance.lower) = (resolved.upper, resolved.lower);
         }
-        if tolerance.type_.0 == 0 || tolerance.type_ == TOLERANCE_DEFAULT {
-            self.set_tolerance_default(id)?;
-        } else {
-            self.set_tolerance(id, tolerance)?;
-        }
+        self.apply_tolerance_band(id, tolerance)?;
         if let Some(precision) = precision {
             self.edit_annotations(id, |notes| notes.precision = precision)?;
         }
         self.set_model_value_type(id, selection)?;
         self.model_value(id).map(|_| ())
+    }
+
+    fn apply_tolerance_band(
+        &mut self,
+        id: Id,
+        tolerance: Tolerance,
+    ) -> Result<(), ParameterError<Id>> {
+        if tolerance.type_.0 == 0 || tolerance.type_ == TOLERANCE_DEFAULT {
+            self.set_tolerance_default(id)
+        } else {
+            self.set_tolerance(id, tolerance)
+        }
     }
 
     /// Change the comment, the key mark, or another note of a parameter.

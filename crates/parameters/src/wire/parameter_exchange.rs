@@ -127,16 +127,8 @@ fn validate_root(xml: &str) -> Result<(), Error> {
     let mut reader = Reader::from_str(xml);
     loop {
         match reader.read_event() {
-            Ok(Event::Start(tag)) | Ok(Event::Empty(tag))
-                if tag.name().as_ref() == "parameters" =>
-            {
-                return Ok(());
-            }
-            Ok(Event::Start(tag)) | Ok(Event::Empty(tag)) => {
-                return Err(Error(format!(
-                    "parameters.import root {:?}: expected <parameters>",
-                    tag.name().as_ref()
-                )));
+            Ok(Event::Start(tag) | Event::Empty(tag)) => {
+                return check_root_tag(tag.name().as_ref());
             }
             Ok(Event::Eof) => {
                 return Err(Error(
@@ -144,13 +136,24 @@ fn validate_root(xml: &str) -> Result<(), Error> {
                 ));
             }
             Ok(_) => {}
-            Err(error) => {
-                return Err(Error(format!(
-                    "parameters.import XML {xml:?}: expected a parameter-set document: {error}"
-                )));
-            }
+            Err(err) => return Err(xml_parse_error(xml, err)),
         }
     }
+}
+
+fn xml_parse_error(xml: &str, error: impl std::fmt::Display) -> Error {
+    Error(format!(
+        "parameters.import XML {xml:?}: expected a parameter-set document: {error}"
+    ))
+}
+
+fn check_root_tag(name: &str) -> Result<(), Error> {
+    if name == "parameters" {
+        return Ok(());
+    }
+    Err(Error(format!(
+        "parameters.import root {name:?}: expected <parameters>"
+    )))
 }
 
 fn validate(set: &ExchangeSet) -> Result<(), Error> {

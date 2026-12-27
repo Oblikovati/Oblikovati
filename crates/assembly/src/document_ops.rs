@@ -158,11 +158,7 @@ pub(crate) struct AssemblyWireState {
 impl Default for AssemblyWireState {
     fn default() -> Self {
         Self {
-            options: AssemblyOptions {
-                place_and_ground_first_component_at_origin: true,
-                enable_constraint_redundancy_analysis: true,
-                ..AssemblyOptions::default()
-            },
+            options: default_assembly_options(),
             next_constraint_id: 1,
             constraints: Vec::new(),
             next_joint_id: 1,
@@ -177,12 +173,20 @@ impl Default for AssemblyWireState {
             feature_ops: BTreeMap::new(),
             end_of_features: None,
             work_features: None,
-            reps: crate::slices::wire_reps::AssemblyRepsState::default(),
+            reps: Default::default(),
             bill: Default::default(),
             next_derive_id: 1,
             derives: Vec::new(),
             flexible_children: BTreeMap::new(),
         }
+    }
+}
+
+fn default_assembly_options() -> AssemblyOptions {
+    AssemblyOptions {
+        place_and_ground_first_component_at_origin: true,
+        enable_constraint_redundancy_analysis: true,
+        ..AssemblyOptions::default()
     }
 }
 
@@ -224,38 +228,10 @@ impl AssemblyDocument {
             &mut [(u64, String, u64, f64, f64)],
         ) -> Result<R, DomainError>,
     ) -> Result<R, DomainError> {
-        let (occurrences, wire_state) = self.occurrences_and_wire_mut();
-        let mut constraints: Vec<(u64, f64)> = wire_state
-            .constraints
-            .iter()
-            .map(|c| (c.id, c.value))
-            .collect();
-        let mut joints: Vec<(u64, String, u64, f64, f64)> = wire_state
-            .joints
-            .iter()
-            .map(|j| {
-                (
-                    j.id,
-                    j.type_.clone(),
-                    j.b.occurrence,
-                    j.linear_position,
-                    j.angular_position,
-                )
-            })
-            .collect();
-        let out = f(
-            &mut wire_state.reps,
-            occurrences.as_mut_slice(),
-            constraints.as_mut_slice(),
-            joints.as_mut_slice(),
-        )?;
-        for (c, (_, value)) in wire_state.constraints.iter_mut().zip(constraints.iter()) {
-            c.value = *value;
-        }
-        for (j, (_, _, _, linear, angular)) in wire_state.joints.iter_mut().zip(joints.iter()) {
-            j.linear_position = *linear;
-            j.angular_position = *angular;
-        }
+        let (occs, wire) = self.occurrences_and_wire_mut();
+        let (mut cs, mut js) = snapshot_rep_relations(wire);
+        let out = f(&mut wire.reps, occs, &mut cs, &mut js)?;
+        apply_rep_relations(wire, &cs, &js);
         self.touch_public();
         Ok(out)
     }
@@ -410,26 +386,64 @@ pub(crate) fn default_guid(id: DocumentId) -> DocumentGuid {
     DocumentGuid::from_bytes(bytes)
 }
 
+type RepJointRow = (u64, String, u64, f64, f64);
+type RepRelationSnapshot = (Vec<(u64, f64)>, Vec<RepJointRow>);
+
+fn snapshot_rep_relations(w: &AssemblyWireState) -> RepRelationSnapshot {
+    let cs = w.constraints.iter().map(|c| (c.id, c.value)).collect();
+    let js = w
+        .joints
+        .iter()
+        .map(|j| {
+            (
+                j.id,
+                j.type_.clone(),
+                j.b.occurrence,
+                j.linear_position,
+                j.angular_position,
+            )
+        })
+        .collect();
+    (cs, js)
+}
+
+fn apply_rep_relations(
+    w: &mut AssemblyWireState,
+    constraints: &[(u64, f64)],
+    joints: &[(u64, String, u64, f64, f64)],
+) {
+    for (c, (_, value)) in w.constraints.iter_mut().zip(constraints) {
+        c.value = *value;
+    }
+    for (j, (_, _, _, linear, angular)) in w.joints.iter_mut().zip(joints) {
+        j.linear_position = *linear;
+        j.angular_position = *angular;
+    }
+}
+
 fn build_virtual_recipe(
-    session_id: u64,
+    id: u64,
     name: String,
     part_number: String,
     structure: String,
     transform: Vec<f64>,
 ) -> AssemblyOccurrenceRecipe {
-    let cells = if transform.len() == 16 {
-        transform
-    } else {
-        identity_transform()
-    };
     AssemblyOccurrenceRecipe {
-        session_id,
+        session_id: id,
         name,
-        transform: cells,
+        transform: valid_or_identity(transform),
         virtual_: true,
         virtual_part_number: part_number,
         virtual_structure: structure,
         ..AssemblyOccurrenceRecipe::default()
+    }
+}
+
+fn valid_or_identity(transform: Vec<f64>) -> Vec<f64> {
+    if transform.len() == 16 {
+        transform
+    } else {
+        identity_transform()
     }
 }
 
