@@ -203,26 +203,22 @@ fn pixel_in_extent(pixel: [i32; 2], extent: [u32; 2]) -> bool {
 }
 fn preferred_label_center(
     label: &GuiDimensionLabel,
-    local_anchor: [f32; 2],
+    anchor: [f32; 2],
     size: [f32; 2],
     scale: [f32; 2],
 ) -> [f32; 2] {
-    label.line.map_or(local_anchor, |[from, to]| {
-        let dx = (to[0] as f64 - from[0] as f64) as f32 / scale[0];
-        let dy = (to[1] as f64 - from[1] as f64) as f32 / scale[1];
-        // Prefer >= 6px clearance right of a vertical measure and above a horizontal measure.
-        if dy.abs() > dx.abs() {
-            [
-                local_anchor[0] + size[0] / 2. + WITNESS_CLEARANCE,
-                local_anchor[1],
-            ]
-        } else {
-            [
-                local_anchor[0],
-                local_anchor[1] - size[1] / 2. - WITNESS_CLEARANCE,
-            ]
-        }
-    })
+    let Some([from, to]) = label.line else {
+        return anchor;
+    };
+    let dx = (to[0] as f64 - from[0] as f64) as f32 / scale[0];
+    let dy = (to[1] as f64 - from[1] as f64) as f32 / scale[1];
+    // Prefer >= 6px clearance right of a vertical measure and above a horizontal measure.
+    let [ox, oy] = size.map(|d| d / 2. + WITNESS_CLEARANCE);
+    if dy.abs() > dx.abs() {
+        [anchor[0] + ox, anchor[1]]
+    } else {
+        [anchor[0], anchor[1] - oy]
+    }
 }
 fn label_reaches_viewport(
     label: &GuiDimensionLabel,
@@ -281,19 +277,12 @@ fn search_spiral_center(
     area: [f32; 2],
     occupancy: &mut Occupancy,
 ) -> [f32; 2] {
-    let step = [size[0] + GAP, size[1] + GAP];
-    let key = [
-        first[0].to_bits(),
-        first[1].to_bits(),
-        size[0].to_bits(),
-        size[1].to_bits(),
-    ];
+    let step = size.map(|d| d + GAP);
+    let key = spiral_cache_key(first, size);
     // Occupancy only grows during this frame, so a rejected candidate cannot become free.
     let start = occupancy.searches.get(&key).copied().unwrap_or(0);
     for index in start..MAX_CANDIDATES {
-        let (x, y) = spiral_offset(index);
-        let candidate = [first[0] + x as f32 * step[0], first[1] + y as f32 * step[1]];
-        let center = clamp_center(candidate, size, area);
+        let center = spiral_candidate(first, step, index, size, area);
         if !occupancy.collides(Box2::around(center, size)) {
             occupancy.searches.insert(key, index + 1);
             return center;
@@ -301,6 +290,27 @@ fn search_spiral_center(
     }
     occupancy.searches.insert(key, MAX_CANDIDATES);
     first
+}
+
+fn spiral_cache_key(first: [f32; 2], size: [f32; 2]) -> [u32; 4] {
+    [
+        first[0].to_bits(),
+        first[1].to_bits(),
+        size[0].to_bits(),
+        size[1].to_bits(),
+    ]
+}
+
+fn spiral_candidate(
+    first: [f32; 2],
+    step: [f32; 2],
+    index: usize,
+    size: [f32; 2],
+    area: [f32; 2],
+) -> [f32; 2] {
+    let (x, y) = spiral_offset(index);
+    let point = [first[0] + x as f32 * step[0], first[1] + y as f32 * step[1]];
+    clamp_center(point, size, area)
 }
 fn clamp_center(point: [f32; 2], size: [f32; 2], area: [f32; 2]) -> [f32; 2] {
     std::array::from_fn(|axis| {

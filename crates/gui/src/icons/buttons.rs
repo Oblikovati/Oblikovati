@@ -149,19 +149,29 @@ impl GuiRibbonIcons {
         let style = self.icon_style(size[1]);
         let show_caption =
             self.appearance == crate::ribbon_command_layout::RibbonAppearance::Normal;
+        let size = self.button_cell_size(ui, label, size, style, show_caption);
+        crate::widget_abi::IconButtonPresentation {
+            texture: self.key(glyph, style),
+            size,
+            icon: self.logical[style.index()],
+            large: style == IconSize::Large,
+            show_caption,
+        }
+    }
+
+    fn button_cell_size(
+        &self,
+        ui: &Ui,
+        label: &str,
+        size: [f32; 2],
+        style: IconSize,
+        show_caption: bool,
+    ) -> [f32; 2] {
         let mut cell = self.cell(size);
         if show_caption {
             cell[0] = cell[0].max(self.caption_width(ui, label, style));
         }
-        let (texture, icon) = (self.key(glyph, style), self.logical[style.index()]);
-        let large = style == IconSize::Large;
-        crate::widget_abi::IconButtonPresentation {
-            texture,
-            size: cell,
-            icon,
-            large,
-            show_caption,
-        }
+        cell
     }
 
     fn icon_style(&self, height: f32) -> IconSize {

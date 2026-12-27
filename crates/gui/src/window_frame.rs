@@ -20,32 +20,19 @@ struct ControlResults {
 
 pub(crate) fn draw(
     ui: &Ui,
-    request: &GuiFrameRequest,
-    bar_height: f32,
-    actions: &mut Vec<GuiShellAction>,
-    interaction: &mut FrameInteraction,
+    req: &GuiFrameRequest,
+    bar_h: f32,
+    acts: &mut Vec<GuiShellAction>,
+    inter: &mut FrameInteraction,
     focus: Option<usize>,
 ) -> (Option<GuiWindowAction>, crate::GuiWindowControls) {
-    if request.commands.window_chrome == crate::GuiWindowChrome::Browser {
+    if req.commands.window_chrome == crate::GuiWindowChrome::Browser {
         return (None, browser_window_controls());
     }
-    let width = request.extent[0] as f32 / request.layout_scale()[0];
-    let (act, mut ctrls) = draw_controls_window(
-        ui,
-        request,
-        (width, bar_height),
-        actions,
-        interaction,
-        focus,
-    );
-    finish_window_frame(
-        ui,
-        request.layout_scale(),
-        (width, bar_height),
-        act,
-        &mut ctrls,
-        interaction,
-    )
+    let scale = req.layout_scale();
+    let dims = (req.extent[0] as f32 / scale[0], bar_h);
+    let (act, mut ctrls) = draw_controls_window(ui, req, dims, acts, inter, focus);
+    finish_window_frame(ui, scale, dims, act, &mut ctrls, inter)
 }
 
 fn finish_window_frame(
@@ -100,23 +87,35 @@ fn controls_window(ui: &Ui, focused: bool) -> imgui::Window<'_, '_, &'static str
 fn draw_control_buttons(
     ui: &Ui,
     (maximized, height, focus): (bool, f32, Option<usize>),
+    acts: &mut Vec<GuiShellAction>,
+    ctrls: &mut ControlResults,
+    inter: &mut FrameInteraction,
+) -> Option<GuiWindowAction> {
+    let mut act = None;
+    for item in control_items(maximized) {
+        draw_control_item(ui, item, (height, focus), &mut act, acts, ctrls, inter);
+    }
+    act
+}
+
+fn draw_control_item(
+    ui: &Ui,
+    (idx, id, title): (usize, &str, &str),
+    (height, focus): (f32, Option<usize>),
+    action: &mut Option<GuiWindowAction>,
     actions: &mut Vec<GuiShellAction>,
     controls: &mut ControlResults,
     interaction: &mut FrameInteraction,
-) -> Option<GuiWindowAction> {
-    let mut action = None;
-    for (idx, id, title) in control_items(maximized) {
-        if idx > 0 {
-            ui.same_line();
-        }
-        if focus == Some(idx) {
-            ui.set_keyboard_focus_here();
-        }
-        if control(ui, (id, title), (idx, height), controls, interaction) {
-            apply_control_click(idx, &mut action, actions);
-        }
+) {
+    if idx > 0 {
+        ui.same_line();
     }
-    action
+    if focus == Some(idx) {
+        ui.set_keyboard_focus_here();
+    }
+    if control(ui, (id, title), (idx, height), controls, interaction) {
+        apply_control_click(idx, action, actions);
+    }
 }
 
 fn control_items(maximized: bool) -> [(usize, &'static str, &'static str); 3] {

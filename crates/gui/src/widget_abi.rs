@@ -410,27 +410,16 @@ pub(crate) fn fit_dialog_beside(
 
 fn fit_floating_dialog(
     title: &str,
-    origin: [f32; 2],
-    size: [f32; 2],
-    reset_size_on_reopen: bool,
+    [x, y]: [f32; 2],
+    [w, h]: [f32; 2],
+    reset: bool,
     companion: Option<(&std::ffi::CStr, f32)>,
 ) {
     let title = ImString::new(title);
     let peer = companion.map_or(std::ptr::null(), |(peer, _)| peer.as_ptr());
     let peer_h = companion.map_or(0., |(_, height)| height);
     // SAFETY: the frame owns the current context; the live ID and scalar values are copied by C++ (#3803, #3850).
-    unsafe {
-        oblikovati_gui_fit_dialog(
-            title.as_ptr().cast(),
-            origin[0],
-            origin[1],
-            size[0],
-            size[1],
-            reset_size_on_reopen,
-            peer,
-            peer_h,
-        )
-    };
+    unsafe { oblikovati_gui_fit_dialog(title.as_ptr().cast(), x, y, w, h, reset, peer, peer_h) };
 }
 
 /// Over a panel even while a popup just opened by the same click blocks the panel's hover state.

@@ -261,10 +261,14 @@ impl SketchMenuCtx<'_> {
     ) {
         use crate::application::workspace_layout::browser_view::muted_menu_item;
         muted_menu_item(self.ui, "Redefine");
-        muted_menu_item(
-            self.ui,
-            share_sketch_label(spatial, self.row.consumed_by.is_some()),
-        );
+        let share = share_sketch_label(spatial, self.row.consumed_by.is_some());
+        muted_menu_item(self.ui, share);
+        self.sketch_properties_item(spatial, view);
+        crate::sketch_delete::sketch_delete_menu(self.ui, self.state, self.row, view, actions);
+        muted_menu_item(self.ui, "Measure");
+    }
+
+    fn sketch_properties_item(&self, spatial: bool, view: &mut BrowserView) {
         if self
             .ui
             .menu_row_config("Properties")
@@ -274,8 +278,6 @@ impl SketchMenuCtx<'_> {
             view.geometry
                 .request(self.row.id, self.row.line_style.clone());
         }
-        crate::sketch_delete::sketch_delete_menu(self.ui, self.state, self.row, view, actions);
-        muted_menu_item(self.ui, "Measure");
     }
     fn visibility_items(&self, view: &mut BrowserView, actions: &mut Vec<GuiShellAction>) {
         let doc = self.state.document.unwrap_or(0);

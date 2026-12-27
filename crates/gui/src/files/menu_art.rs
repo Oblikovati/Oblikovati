@@ -50,23 +50,32 @@ fn draw_shadow_layer(
     radius: f32,
     color: [f32; 4],
 ) {
-    let start = [left - radius, top];
-    let end = [right + radius, bottom + radius + 4.];
+    let (start, end) = ([left - radius, top], [right + radius, bottom + radius + 4.]);
     let rect_min = [start[0], top - radius + 4.];
     let clips = [
         (start, [left, bottom]),
         ([right, top], [end[0], bottom]),
         ([start[0], bottom], end),
     ];
-    for (min, max) in clips {
-        // Only draw outside the popup so its opaque surface and border stay intact.
-        draw.with_clip_rect(min, max, || {
-            draw.add_rect(rect_min, end, color)
-                .rounding(radius + 3.)
-                .filled(true)
-                .build();
-        });
+    for clip in clips {
+        draw_clipped_shadow_rect(draw, clip, (rect_min, end), radius + 3., color);
     }
+}
+
+fn draw_clipped_shadow_rect(
+    draw: &imgui::DrawListMut<'_>,
+    (min, max): ([f32; 2], [f32; 2]),
+    (rect_min, end): ([f32; 2], [f32; 2]),
+    rounding: f32,
+    color: [f32; 4],
+) {
+    // Only draw outside the popup so its opaque surface and border stay intact.
+    draw.with_clip_rect(min, max, || {
+        draw.add_rect(rect_min, end, color)
+            .rounding(rounding)
+            .filled(true)
+            .build();
+    });
 }
 
 pub(super) fn label(label: &str) -> String {

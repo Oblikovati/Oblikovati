@@ -224,9 +224,7 @@ pub(crate) fn sketch_delete_menu(
 ) {
     let doc = state.document.unwrap_or(0);
     let delete = delete_sketch_action(doc, row.id);
-    let ready = delete.dispatchable(state)
-        && state.authoring != GuiAuthoringContext::Sketch
-        && state.active_spatial_sketch.is_none();
+    let ready = delete.dispatchable(state) && can_delete_sketch(state);
     let chosen = ui.menu_row_config("Delete").enabled(ready).build();
     #[cfg(test)]
     {
@@ -235,6 +233,10 @@ pub(crate) fn sketch_delete_menu(
     if chosen {
         dispatch_sketch_delete((doc, state, row), delete, view, actions);
     }
+}
+
+fn can_delete_sketch(state: &GuiCommandState) -> bool {
+    state.authoring != GuiAuthoringContext::Sketch && state.active_spatial_sketch.is_none()
 }
 
 fn delete_sketch_action(document: u64, id: DocumentSketchId) -> GuiShellAction {
@@ -246,7 +248,7 @@ fn delete_sketch_action(document: u64, id: DocumentSketchId) -> GuiShellAction {
 }
 
 fn dispatch_sketch_delete(
-    (document, state, row): (u64, &GuiCommandState, &GuiBrowserSketch),
+    (doc, state, row): (u64, &GuiCommandState, &GuiBrowserSketch),
     delete: GuiShellAction,
     view: &mut BrowserView,
     actions: &mut Vec<GuiShellAction>,
@@ -254,17 +256,21 @@ fn dispatch_sketch_delete(
     let Some(consumer) = row.consumed_by else {
         return actions.push(delete);
     };
-    let name = state.browser.as_ref().map_or_else(
-        || "dependent feature".into(),
-        |b| feature_display_name(b, consumer),
-    );
+    let name = consumer_display_name(state, consumer);
     view.sketch_delete.request(
-        document,
+        doc,
         vec![row.id],
         vec![consumer],
         vec![row.name.clone()],
         vec![name],
     );
+}
+
+fn consumer_display_name(state: &GuiCommandState, consumer: FeatureId) -> String {
+    state.browser.as_ref().map_or_else(
+        || "dependent feature".into(),
+        |b| feature_display_name(b, consumer),
+    )
 }
 
 fn request_consumed_confirmation(
