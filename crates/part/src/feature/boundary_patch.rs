@@ -139,6 +139,50 @@ pub struct ResolvedBoundaryPatch<'a> {
     pub guide_rails: Vec<BoundaryCurveRef>,
 }
 
+fn validate_edge_set_weight(i: usize, weight: f64) -> Result<(), String> {
+    if !weight.is_finite() || weight < 0.0 {
+        return Err(format!(
+            "boundary patch edge_sets[{i}] weight {weight}: expected a finite non-negative weight"
+        ));
+    }
+    Ok(())
+}
+
+fn validate_edge_set(
+    i: usize,
+    set: &BoundaryEdgeSet,
+    seen: &mut BTreeSet<(u64, u64)>,
+) -> Result<(), String> {
+    if set.edges.is_empty() {
+        return Err(format!(
+            "boundary patch edge_sets[{i}]: expected at least one edge"
+        ));
+    }
+    validate_edge_set_weight(i, set.weight)?;
+    for &curve in &set.edges {
+        if !seen.insert(curve.sort_key()) {
+            return Err(format!(
+                "boundary patch curve {curve:?}: expected distinct boundary curves"
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn validate_guide_rails(
+    rails: &[BoundaryCurveRef],
+    seen: &mut BTreeSet<(u64, u64)>,
+) -> Result<(), String> {
+    for &rail in rails {
+        if !seen.insert(rail.sort_key()) {
+            return Err(format!(
+                "boundary patch guide rail {rail:?}: expected a curve distinct from boundary edges"
+            ));
+        }
+    }
+    Ok(())
+}
+
 impl BoundaryPatchDefinition {
     /// Validate and construct a Boundary Patch definition from its serialized recipe.
     /// Example: `BoundaryPatchDefinition::from_recipe(recipe)?`.
@@ -153,33 +197,10 @@ impl BoundaryPatchDefinition {
             return Err("boundary patch edge_sets []: expected at least one boundary set".into());
         }
         let mut seen = BTreeSet::new();
-        for (set_index, set) in recipe.edge_sets.iter().enumerate() {
-            if set.edges.is_empty() {
-                return Err(format!(
-                    "boundary patch edge_sets[{set_index}]: expected at least one edge"
-                ));
-            }
-            if !set.weight.is_finite() || set.weight < 0.0 {
-                return Err(format!(
-                    "boundary patch edge_sets[{set_index}] weight {}: expected a finite non-negative weight",
-                    set.weight
-                ));
-            }
-            for &curve in &set.edges {
-                if !seen.insert(curve.sort_key()) {
-                    return Err(format!(
-                        "boundary patch curve {curve:?}: expected distinct boundary curves"
-                    ));
-                }
-            }
+        for (i, set) in recipe.edge_sets.iter().enumerate() {
+            validate_edge_set(i, set, &mut seen)?;
         }
-        for &rail in &recipe.guide_rails {
-            if !seen.insert(rail.sort_key()) {
-                return Err(format!(
-                    "boundary patch guide rail {rail:?}: expected a curve distinct from boundary edges"
-                ));
-            }
-        }
+        validate_guide_rails(&recipe.guide_rails, &mut seen)?;
         Ok(Self { recipe })
     }
 

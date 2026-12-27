@@ -169,6 +169,16 @@ pub struct ResolvedImportedModel {
     pub unit_scale: f64,
 }
 
+fn validate_imported_text(recipe: &ImportedModelRecipe) -> Result<(), String> {
+    if recipe.source_path.trim().is_empty() || recipe.source_path.contains('\0') {
+        return Err("imported model source_path: expected a non-empty path without NUL".into());
+    }
+    if recipe.source_name.trim().is_empty() || recipe.source_name.contains('\0') {
+        return Err("imported model source_name: expected a non-empty name without NUL".into());
+    }
+    Ok(())
+}
+
 impl ImportedModelDefinition {
     /// Validate and construct an Imported Model definition from its versioned recipe.
     pub fn from_recipe(recipe: &ImportedModelRecipe) -> Result<Self, String> {
@@ -178,16 +188,11 @@ impl ImportedModelDefinition {
                 recipe.version
             ));
         }
-        if recipe.source_path.trim().is_empty() || recipe.source_path.contains('\0') {
-            return Err("imported model source_path: expected a non-empty path without NUL".into());
-        }
-        if recipe.source_name.trim().is_empty() || recipe.source_name.contains('\0') {
-            return Err("imported model source_name: expected a non-empty name without NUL".into());
-        }
+        validate_imported_text(recipe)?;
         if !recipe.unit_scale.is_finite() || recipe.unit_scale <= 0.0 {
+            let scale = recipe.unit_scale;
             return Err(format!(
-                "imported model unit_scale {:?}: expected a positive finite scale",
-                recipe.unit_scale
+                "imported model unit_scale {scale:?}: expected a positive finite scale"
             ));
         }
         Ok(Self {

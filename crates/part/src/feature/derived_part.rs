@@ -85,6 +85,28 @@ pub struct ResolvedDerivedPart {
     pub component: Option<DerivedComponent>,
 }
 
+fn validate_derived_text(recipe: &DerivedPartRecipe) -> Result<(), String> {
+    if recipe.source_path.trim().is_empty() || recipe.source_path.contains('\0') {
+        return Err("derived part source_path: expected a non-empty path without NUL".into());
+    }
+    if recipe.source_name.trim().is_empty() || recipe.source_name.contains('\0') {
+        return Err("derived part source_name: expected a non-empty name without NUL".into());
+    }
+    if recipe.model_state.contains('\0') || recipe.design_view.contains('\0') {
+        return Err("derived part representation: expected text without NUL".into());
+    }
+    Ok(())
+}
+
+fn validate_derived_scale(scale: f64) -> Result<(), String> {
+    if !scale.is_finite() || scale <= 0.0 {
+        return Err(format!(
+            "derived part scale {scale:?}: expected a positive finite scale factor"
+        ));
+    }
+    Ok(())
+}
+
 impl DerivedPartDefinition {
     /// Validate and construct a Derived Part definition from its versioned recipe.
     pub fn from_recipe(recipe: &DerivedPartRecipe) -> Result<Self, String> {
@@ -94,21 +116,8 @@ impl DerivedPartDefinition {
                 recipe.version
             ));
         }
-        if recipe.source_path.trim().is_empty() || recipe.source_path.contains('\0') {
-            return Err("derived part source_path: expected a non-empty path without NUL".into());
-        }
-        if recipe.source_name.trim().is_empty() || recipe.source_name.contains('\0') {
-            return Err("derived part source_name: expected a non-empty name without NUL".into());
-        }
-        if !recipe.scale.is_finite() || recipe.scale <= 0.0 {
-            return Err(format!(
-                "derived part scale {:?}: expected a positive finite scale factor",
-                recipe.scale
-            ));
-        }
-        if recipe.model_state.contains('\0') || recipe.design_view.contains('\0') {
-            return Err("derived part representation: expected text without NUL".into());
-        }
+        validate_derived_text(recipe)?;
+        validate_derived_scale(recipe.scale)?;
         recipe
             .component
             .as_ref()
