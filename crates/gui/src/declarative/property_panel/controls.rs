@@ -21,22 +21,24 @@ pub(super) fn draw_section(
     custom_drawer: &mut Option<CustomViewDrawer<'_>>,
     events: &mut Vec<PropertyPanelEvent>,
 ) {
+    let opened = draw_section_header(ui, section);
+    section.collapsed = !opened;
+    if opened {
+        draw_controls(ui, section, fields, active_selector, custom_drawer, events);
+    }
+}
+
+fn draw_section_header(ui: &Ui, section: &PanelSection) -> bool {
     let header_label = format!("{}##section-{}", section.title, section.id);
     let opened = CollapsingHeader::new(&header_label)
         .default_open(!section.collapsed)
         .build(ui);
     let role = crate::GuiAccessibleRole::Button;
     crate::accessibility::record_last_item_checked(ui, role, &section.title, true, Some(opened));
-    // The host sends the section as closed again after each change, thus only the click tells that
-    // the user opens it now. Without this the panel jumped back here at each change (#4432).
     if opened && ui.is_item_toggled_open() {
-        // The controls of the last section are below the visible part of the panel.
         ui.set_scroll_here_y_with_ratio(0.);
     }
-    section.collapsed = !opened;
-    if opened {
-        draw_controls(ui, section, fields, active_selector, custom_drawer, events);
-    }
+    opened
 }
 
 impl super::PropertyPanelRenderer {
@@ -79,23 +81,10 @@ fn draw_control(
     custom_drawer: &mut Option<CustomViewDrawer<'_>>,
     events: &mut Vec<PropertyPanelEvent>,
 ) {
-    match control {
-        PanelControlSpec::Selector {
-            id,
-            label,
-            kind,
-            min_count,
-            max_count,
-            selected_count,
-        } => SelectorField {
-            id,
-            label,
-            kind: *kind,
-            min_count: *min_count,
-            max_count: *max_count,
-        }
-        .draw(ui, selected_count, active_selector, events),
-        other => draw_simple_control(ui, other, custom_drawer, events),
+    if let Some((field, count)) = SelectorField::from_control(control) {
+        field.draw(ui, count, active_selector, events);
+    } else {
+        draw_simple_control(ui, control, custom_drawer, events);
     }
 }
 
@@ -108,10 +97,8 @@ fn draw_simple_control(
     match control {
         PanelControlSpec::Toggle { id, label, checked } => {
             if draw_check_box(ui, id, label, checked) {
-                events.push(PropertyPanelEvent::changed(
-                    id,
-                    PanelValue::Toggle(*checked),
-                ));
+                let val = PanelValue::Toggle(*checked);
+                events.push(PropertyPanelEvent::changed(id, val));
             }
         }
         PanelControlSpec::CustomView { label, view_id, .. } => {
@@ -161,7 +148,30 @@ struct SelectorField<'a> {
     max_count: Option<usize>,
 }
 
-impl SelectorField<'_> {
+impl<'a> SelectorField<'a> {
+    fn from_control(control: &'a mut PanelControlSpec) -> Option<(Self, &'a mut usize)> {
+        match control {
+            PanelControlSpec::Selector {
+                id,
+                label,
+                kind,
+                min_count,
+                max_count,
+                selected_count,
+            } => Some((
+                Self {
+                    id,
+                    label,
+                    kind: *kind,
+                    min_count: *min_count,
+                    max_count: *max_count,
+                },
+                selected_count,
+            )),
+            _ => None,
+        }
+    }
+
     fn draw(
         &self,
         ui: &Ui,
@@ -171,17 +181,21 @@ impl SelectorField<'_> {
     ) {
         let is_active = active_selector.as_deref() == Some(self.id);
         if self.draw_button(ui, *selected_count, is_active) {
-            *active_selector = Some(self.id.to_owned());
-            events.push(PropertyPanelEvent::SelectorActivated {
-                field_id: self.id.to_owned(),
-                kind: self.kind,
-            });
+            self.activate(active_selector, events);
         }
         if *selected_count > 0 && draw_clear_button(ui, self.id, self.label) {
             *selected_count = 0;
             let empty = PanelValue::Selection(Vec::new());
             events.push(PropertyPanelEvent::changed(self.id, empty));
         }
+    }
+
+    fn activate(&self, active_selector: &mut Option<String>, events: &mut Vec<PropertyPanelEvent>) {
+        *active_selector = Some(self.id.to_owned());
+        events.push(PropertyPanelEvent::SelectorActivated {
+            field_id: self.id.to_owned(),
+            kind: self.kind,
+        });
     }
 
     /// True when the user clicked the button.
@@ -218,23 +232,26 @@ pub(super) fn draw_lifecycle_actions(
     let can_ok = spec.actions.can_ok && valid;
     events.retain(|event| can_ok || *event != PropertyPanelEvent::Confirm);
     let ok = format!("{}##panel-ok", spec.actions.ok_label);
-    draw_action_button(ui, &ok, can_ok, PropertyPanelEvent::Ok, events);
-    ui.same_line();
-    draw_action_button(
-        ui,
-        "Apply##panel-apply",
-        spec.actions.can_apply && valid,
-        PropertyPanelEvent::Apply,
-        events,
-    );
-    ui.same_line();
-    draw_action_button(
-        ui,
-        &format!("{}##panel-cancel", spec.actions.cancel_label),
-        spec.actions.can_cancel,
-        PropertyPanelEvent::Cancel,
-        events,
-    );
+    let cancel = format!("{}##panel-cancel", spec.actions.cancel_label);
+    let buttons = [
+        (ok.as_str(), can_ok, PropertyPanelEvent::Ok),
+        (
+            "Apply##panel-apply",
+            spec.actions.can_apply && valid,
+            PropertyPanelEvent::Apply,
+        ),
+        (
+            cancel.as_str(),
+            spec.actions.can_cancel,
+            PropertyPanelEvent::Cancel,
+        ),
+    ];
+    for (idx, (label, enabled, event)) in buttons.into_iter().enumerate() {
+        if idx > 0 {
+            ui.same_line();
+        }
+        draw_action_button(ui, label, enabled, event, events);
+    }
 }
 
 fn draw_action_button(

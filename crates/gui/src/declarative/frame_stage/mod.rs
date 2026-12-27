@@ -115,24 +115,15 @@ impl FrameStage<'_> {
         let view = self.draw_document_view(shell.areas, shell.band_height, earlier);
         self.draw_owner_panels(front, &view.dimension_positions, &start.keys)?;
         let cancelled_pick = self.settle_actions();
-        let (popup_open, sketch_double_click) = self.draw_dialogs();
+        let dialogs = self.draw_dialogs();
         let mut declarative_events = std::mem::take(&mut self.declarative_events);
         declarative_events.extend(self.draw_surfaces(front, context));
         let docks_changed = self.dock_lifecycle.reconcile_native_tabs(self.ui)?;
-        Ok(DrawnFrame {
-            window_action: shell.window_action,
-            window_controls: shell.window_controls,
-            actions: self.actions,
-            declarative_events,
-            parameter_actions: view.parameter_actions,
-            sketch_marks: view.sketch_marks,
-            sketch_double_click,
-            popup_open,
-            cancelled_pick,
-            docks_changed,
-            home_was_active: earlier.home_active,
-            area: front,
-        })
+        Ok(build_drawn_frame(
+            (earlier, shell, view),
+            (self.actions, declarative_events),
+            (cancelled_pick, dialogs, docks_changed),
+        ))
     }
 
     fn draw_shell(
@@ -153,5 +144,26 @@ impl FrameStage<'_> {
             band_height,
             areas,
         })
+    }
+}
+
+fn build_drawn_frame(
+    (earlier, shell, view): (EarlierState, DrawnShell, DrawnView),
+    (actions, declarative_events): (Vec<GuiShellAction>, Vec<crate::DeclarativeGuiEvent>),
+    (cancelled_pick, (popup_open, sketch_double_click), docks_changed): (bool, (bool, bool), bool),
+) -> DrawnFrame {
+    DrawnFrame {
+        window_action: shell.window_action,
+        window_controls: shell.window_controls,
+        actions,
+        declarative_events,
+        parameter_actions: view.parameter_actions,
+        sketch_marks: view.sketch_marks,
+        sketch_double_click,
+        popup_open,
+        cancelled_pick,
+        docks_changed,
+        home_was_active: earlier.home_active,
+        area: shell.areas.front,
     }
 }

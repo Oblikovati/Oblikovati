@@ -22,7 +22,6 @@ pub(crate) fn place_group_caption(
     let [x, y] = ui.cursor_pos();
     crate::widget_abi::cursor_position(ui, [x + (width - advance) * 0.5, y]);
     if shown {
-        // The raw text, because the accessible form would tell the capitals too.
         Ui::text_colored(ui, ui.style_color(imgui::StyleColor::TextDisabled), caption);
         let role = crate::GuiAccessibleRole::StaticText;
         crate::accessibility::record_last_item(ui, role, &panel_name(panel), true);

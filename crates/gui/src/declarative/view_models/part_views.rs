@@ -69,6 +69,31 @@ pub struct GuiPartDesignViews {
     pub views: Vec<GuiPartDesignView>,
 }
 
+const AUTO_ANNOTATION_SCALE: PartAnnotationScale = PartAnnotationScale {
+    mode: PART_ANNOTATION_SCALE_AUTO,
+    numerator: 0,
+    denominator: 0,
+};
+
+fn built_in_design_view(
+    id: u64,
+    name: &str,
+    standard_orientation: ViewOrientationTypeEnum,
+) -> GuiPartDesignView {
+    GuiPartDesignView {
+        id,
+        name: name.into(),
+        built_in: true,
+        active: id == 1,
+        locked: false,
+        published: true,
+        autosave_camera: true,
+        annotation_scale: AUTO_ANNOTATION_SCALE,
+        standard_orientation,
+        camera: None,
+    }
+}
+
 impl Default for GuiPartDesignViews {
     fn default() -> Self {
         let defaults = [
@@ -80,22 +105,7 @@ impl Default for GuiPartDesignViews {
         ];
         let views = defaults
             .into_iter()
-            .map(|(id, name, standard_orientation)| GuiPartDesignView {
-                id,
-                name: name.into(),
-                built_in: true,
-                active: id == 1,
-                locked: false,
-                published: true,
-                autosave_camera: true,
-                annotation_scale: PartAnnotationScale {
-                    mode: PART_ANNOTATION_SCALE_AUTO,
-                    numerator: 0,
-                    denominator: 0,
-                },
-                standard_orientation,
-                camera: None,
-            })
+            .map(|(id, name, orient)| built_in_design_view(id, name, orient))
             .collect();
         Self { views }
     }

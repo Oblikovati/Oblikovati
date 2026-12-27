@@ -15,25 +15,36 @@ impl FrameStage<'_> {
         band_height: f32,
         earlier: EarlierState,
     ) -> DrawnView {
-        let (ui, request) = (self.ui, self.request);
         let visibility = &self.workspace.object_visibility;
-        let dimension_positions = visibility.dimension_positions(ui, request, areas.front);
-        let sketch_marks = crate::sketch::draw_viewport_overlays(ui, request, &dimension_positions);
-        self.draw_tabs(areas.whole);
-        self.draw_utility_panels();
-        let docks = (band_height, (!self.home.active).then_some(areas.whole));
-        self.ribbon
-            .draw_aux_docks(ui, request, docks, &mut self.actions);
-        let parameter_actions = self.parameters.panel(ui);
-        self.draw_browser(areas.front, earlier.selector_gesture);
-        self.draw_view_controls(areas.front);
-        self.draw_document_windows(areas.front);
-        self.draw_viewport_tools(areas.front);
+        let dimension_positions =
+            visibility.dimension_positions(self.ui, self.request, areas.front);
+        let sketch_marks =
+            crate::sketch::draw_viewport_overlays(self.ui, self.request, &dimension_positions);
+        let parameter_actions = self.draw_document_panels(areas, band_height, earlier);
         DrawnView {
             dimension_positions,
             sketch_marks,
             parameter_actions,
         }
+    }
+
+    fn draw_document_panels(
+        &mut self,
+        areas: FrameAreas,
+        band_height: f32,
+        earlier: EarlierState,
+    ) -> Vec<crate::GuiParameterAction> {
+        self.draw_tabs(areas.whole);
+        self.draw_utility_panels();
+        let docks = (band_height, (!self.home.active).then_some(areas.whole));
+        self.ribbon
+            .draw_aux_docks(self.ui, self.request, docks, &mut self.actions);
+        let parameter_actions = self.parameters.panel(self.ui);
+        self.draw_browser(areas.front, earlier.selector_gesture);
+        self.draw_view_controls(areas.front);
+        self.draw_document_windows(areas.front);
+        self.draw_viewport_tools(areas.front);
+        parameter_actions
     }
 
     fn draw_tabs(&mut self, whole: WorkspaceArea) {
@@ -103,14 +114,9 @@ impl FrameStage<'_> {
             cube: self.workspace.view_cube_visible,
             navigation: self.workspace.navigation_bar_visible,
         };
-        self.orientation.panel(
-            self.ui,
-            self.icons,
-            self.request,
-            front,
-            &mut self.actions,
-            shown,
-        );
+        let (ui, icons, request) = (self.ui, self.icons, self.request);
+        self.orientation
+            .panel(ui, icons, request, front, &mut self.actions, shown);
     }
 
     fn draw_document_windows(&mut self, front: WorkspaceArea) {

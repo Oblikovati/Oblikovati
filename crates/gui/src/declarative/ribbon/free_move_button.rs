@@ -24,15 +24,19 @@ pub(crate) fn draw(
     let highlight = active.then(|| ui.push_style_color(StyleColor::Button, lit));
     let pressed = icons.button(ui, NAME, IconGlyph::FreeMove, size);
     drop(highlight);
-    let button = GuiAccessibleRole::Button;
-    crate::accessibility::record_last_item_checked(ui, button, NAME, true, Some(active));
+    let role = GuiAccessibleRole::Button;
+    crate::accessibility::record_last_item_checked(ui, role, NAME, true, Some(active));
     if ui.is_item_hovered() {
-        ui.tooltip(|| {
-            ui.plain_text(title(state));
-            ui.plain_text(HELP);
-        });
+        draw_tooltip(ui, state);
     }
     pressed.then_some(GuiShellAction::Command(COMMAND))
+}
+
+fn draw_tooltip(ui: &Ui, state: &GuiCommandState) {
+    ui.tooltip(|| {
+        ui.plain_text(title(state));
+        ui.plain_text(HELP);
+    });
 }
 
 fn title(state: &GuiCommandState) -> String {

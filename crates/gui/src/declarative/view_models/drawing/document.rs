@@ -22,7 +22,7 @@ const STANDARD_SHEET_MM: &[(SheetSize, [f64; 2])] = &[
     (SHEET_SIZE_ANSI_E, [863.6, 1117.6]),
 ];
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct GuiDrawingSheetRecipe {
     pub name: String,
     pub size: SheetSize,
@@ -56,16 +56,7 @@ impl GuiDrawingSheetRecipe {
             border_v_label: ALPHABETICAL_BORDER_LABEL,
             title_block: "Default".into(),
             title_block_at: BOTTOM_RIGHT_TITLE_BLOCK,
-            width_mm: 0.0,
-            height_mm: 0.0,
-            border_h_zones: 0,
-            border_v_zones: 0,
-            revision: String::new(),
-            size_preset: String::new(),
-            exclude_from_count: false,
-            exclude_from_printing: false,
-            views: Vec::new(),
-            annotations: Vec::new(),
+            ..Self::default()
         }
     }
 

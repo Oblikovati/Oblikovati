@@ -152,17 +152,26 @@ impl FrameStage<'_> {
         self.workspace
             .sync_before_docking(commands, earlier.home_active);
         self.dock_lifecycle.reconcile_native_tabs(self.ui)?;
+        let whole = self.draw_dock_root(band_height, seed_asset_dock);
+        let front = self.tabs.place_windows(whole, commands, self.home.active);
+        Ok(FrameAreas { whole, front })
+    }
+
+    fn draw_dock_root(
+        &mut self,
+        band_height: f32,
+        seed_asset_dock: bool,
+    ) -> crate::application::document_creation::workspaces::WorkspaceArea {
         let scale = self.request.layout_scale();
         let logical = std::array::from_fn(|axis| self.request.extent[axis] as f32 / scale[axis]);
-        let whole = crate::application::workspace_docking::draw(
+        let outer = self.workspace.outer_area(logical, band_height);
+        crate::application::workspace_docking::draw(
             self.ui,
-            self.workspace.outer_area(logical, band_height),
+            outer,
             self.workspace,
             logical,
             band_height,
             seed_asset_dock,
-        );
-        let front = self.tabs.place_windows(whole, commands, self.home.active);
-        Ok(FrameAreas { whole, front })
+        )
     }
 }

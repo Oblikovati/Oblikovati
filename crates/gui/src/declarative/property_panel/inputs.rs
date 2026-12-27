@@ -59,19 +59,28 @@ pub(super) fn draw_text_input(
     else {
         return false;
     };
-    let mark = if *required { " *" } else { "" };
+    render_text_input(ui, (id, label, *required), value, fields, events);
+    true
+}
+
+fn render_text_input(
+    ui: &Ui,
+    (id, label, required): (&str, &str, bool),
+    value: &mut String,
+    fields: &FieldStates<'_>,
+    events: &mut Vec<PropertyPanelEvent>,
+) {
+    let mark = if required { " *" } else { "" };
     let live = fields.live.get(id).map_or("", String::as_str);
     let name = format!("{label}{mark}##txt-{id}");
-    let changed = text_field(ui, (&name, label), live, value);
-    if fields.locked.contains(id) {
-        draw_lock(ui, label);
-    }
-    if changed {
+    if text_field(ui, (&name, label), live, value) {
         let text = PanelValue::Text(value.clone());
         events.push(PropertyPanelEvent::changed(id, text));
     }
+    if fields.locked.contains(id) {
+        draw_lock(ui, label);
+    }
     push_confirm(ui, events);
-    true
 }
 
 /// A click chooses the old value, thus the first key replaces it (#4429).
@@ -122,18 +131,33 @@ pub(super) fn draw_quantity_input(
     else {
         return false;
     };
-    let button = if *parameter_menu { fx_width(ui) } else { 0.0 };
+    render_quantity_input(
+        ui,
+        (id, label, *dimension, *parameter_menu),
+        expression,
+        parameters,
+        events,
+    );
+    true
+}
+
+fn render_quantity_input(
+    ui: &Ui,
+    (id, label, dimension, parameter_menu): (&str, &str, Dimension, bool),
+    expression: &mut String,
+    parameters: &[(String, Dimension, String)],
+    events: &mut Vec<PropertyPanelEvent>,
+) {
+    let button = if parameter_menu { fx_width(ui) } else { 0.0 };
     let width = field_width(ui, label, button);
-    let changed = quantity_field(ui, (id, label), width, expression);
-    if changed {
-        let text = PanelValue::Expression(expression.clone());
-        events.push(PropertyPanelEvent::changed(id, text));
+    if quantity_field(ui, (id, label), width, expression) {
+        let val = PanelValue::Expression(expression.clone());
+        events.push(PropertyPanelEvent::changed(id, val));
     }
     push_confirm(ui, events);
-    if *parameter_menu {
-        draw_parameter_menu(ui, (id, label, *dimension), parameters, events);
+    if parameter_menu {
+        draw_parameter_menu(ui, (id, label, dimension), parameters, events);
     }
-    true
 }
 
 fn quantity_field(ui: &Ui, (id, label): (&str, &str), width: f32, text: &mut String) -> bool {

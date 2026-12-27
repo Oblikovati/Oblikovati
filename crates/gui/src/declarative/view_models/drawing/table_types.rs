@@ -316,7 +316,7 @@ pub struct GuiTableSortKey {
     pub ascending: bool,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct GuiDrawingGeneralTableDefinition {
     pub name: String,
@@ -339,6 +339,30 @@ pub struct GuiDrawingGeneralTableDefinition {
     pub rows: Vec<GuiTableRowDefinition>,
 }
 
+fn default_table_columns(cols: usize) -> Vec<GuiTableColumnDefinition> {
+    (0..cols)
+        .map(|id| GuiTableColumnDefinition {
+            id,
+            heading: format!("Column {}", id + 1),
+            width_mm: 28.0,
+            heading_justification: GuiTableJustification::Center,
+            value_justification: GuiTableJustification::Left,
+            use_default_formatting: true,
+            unit_format: GuiTableColumnUnitFormat::default(),
+        })
+        .collect()
+}
+
+fn default_table_rows(cols: usize, row_count: usize) -> Vec<GuiTableRowDefinition> {
+    (0..row_count)
+        .map(|_| GuiTableRowDefinition {
+            cells: vec![String::new(); cols],
+            visible: true,
+            ..GuiTableRowDefinition::default()
+        })
+        .collect()
+}
+
 impl GuiDrawingGeneralTableDefinition {
     /// Constructs an empty general table definition with the requested column and row counts.
     pub fn empty(
@@ -348,46 +372,25 @@ impl GuiDrawingGeneralTableDefinition {
         row_count: usize,
     ) -> Self {
         let cols = col_count.max(1);
-        let columns = (0..cols)
-            .map(|id| GuiTableColumnDefinition {
-                id,
-                heading: format!("Column {}", id + 1),
-                width_mm: 28.0,
-                heading_justification: GuiTableJustification::Center,
-                value_justification: GuiTableJustification::Left,
-                use_default_formatting: true,
-                unit_format: GuiTableColumnUnitFormat::default(),
-            })
-            .collect();
-        let rows = (0..row_count)
-            .map(|_| GuiTableRowDefinition {
-                cells: vec![String::new(); cols],
-                visible: true,
-                wrap_at_row: false,
-                source_derived: false,
-                source_key: None,
-                static_value: false,
-            })
-            .collect();
+        let mut table = Self::base_table(name.into(), origin_mm);
+        table.columns = default_table_columns(cols);
+        table.rows = default_table_rows(cols, row_count);
+        table
+    }
+
+    fn base_table(name: String, origin_mm: [f64; 2]) -> Self {
+        let style = "Note Text (ISO)";
         Self {
-            name: name.into(),
+            name,
             origin_mm,
             title: "TABLE".into(),
             show_title: true,
-            title_text_style: "Note Text (ISO)".into(),
-            header_text_style: "Note Text (ISO)".into(),
-            data_text_style: "Note Text (ISO)".into(),
-            direction: GuiTableDirection::TopDown,
-            heading_placement: GuiTableHeadingPlacement::Top,
+            title_text_style: style.into(),
+            header_text_style: style.into(),
+            data_text_style: style.into(),
             line_spacing: 1.0,
-            wrap_direction: GuiTableWrapDirection::Right,
-            auto_wrap_enabled: false,
-            auto_wrap_mode: GuiTableAutoWrapMode::MaximumRows,
             auto_wrap_count: 20,
-            rotation_deg: 0,
-            source: GuiTableDataSource::Empty,
-            columns,
-            rows,
+            ..Self::default()
         }
     }
 

@@ -111,12 +111,11 @@ impl PropertyPanelRenderer {
         events: &mut Vec<PropertyPanelEvent>,
     ) {
         let diagnostics = spec.validate();
-        // A long panel scrolls above its buttons, thus the user always sees OK and Cancel.
-        let spacing = ui.clone_style().item_spacing[1];
         let (faults, hints) = diagnostics::faults_and_hints(&diagnostics);
-        let reasons = diagnostics::diagnostics_height(ui, &faults);
-        let buttons = ui.frame_height() + 2.0 * spacing + reasons;
-        crate::widget_abi::scrolling_fields(ui, c"##panel-fields", buttons, || {
+        let footer = ui.frame_height()
+            + 2.0 * ui.clone_style().item_spacing[1]
+            + diagnostics::diagnostics_height(ui, &faults);
+        crate::widget_abi::scrolling_fields(ui, c"##panel-fields", footer, || {
             draw_sections(ui, spec, active_selector, custom_drawer, events);
             diagnostics::draw_diagnostics(ui, &hints);
         });
@@ -416,36 +415,69 @@ impl GenericPropertyPanel {
         custom_drawer: Option<CustomViewDrawer<'_>>,
         events: &mut Vec<PropertyPanelEvent>,
     ) -> bool {
+        let Some(title) = self.prepare_spec_window(ui) else {
+            return true;
+        };
+        let mut open = true;
+        Self::dockable_window(ui, &title, &mut open).build(|| {
+            self.draw_panel_body(ui, custom_drawer, events);
+        });
+        choices::take_styles(events, &mut self.list_fields);
+        open
+    }
+
+    fn prepare_spec_window(&mut self, ui: &Ui) -> Option<String> {
         let Some(spec) = self.spec.as_mut() else {
             self.open.set_open(false);
-            return true;
+            return None;
         };
         let (window, size) = pages::window_for(spec);
         let title = format!("{}###{window}", spec.title);
         let _ = self.open.set_title(&title);
         spec.list_fields.clone_from(&self.list_fields);
-        let mut open = true;
         crate::widget_abi::window_size(ui, size, imgui::Condition::FirstUseEver);
         if let Some(corner) = self.first_corner {
             crate::widget_abi::window_position(ui, corner, imgui::Condition::FirstUseEver);
         }
-        let sel = &mut self.active_selector;
-        let preview = &mut self.preview;
-        let bounds = &mut self.bounds;
-        let presets = &mut self.presets;
-        Self::dockable_window(ui, &title, &mut open).build(|| {
-            *bounds = Some(crate::widget_abi::window_bounds(ui));
-            if let Some(shown) = preview {
-                controls::draw_preview_switch(ui, shown);
-                presets.draw_advanced_menu(ui, events);
-                let command = spec.title.trim_start_matches("Edit ").to_owned();
-                presets.draw(ui, &command, events);
-            }
-            PropertyPanelRenderer::draw_spec(ui, spec, sel, custom_drawer, events);
-        });
-        choices::take_styles(events, &mut self.list_fields);
-        open
+        Some(title)
     }
+
+    fn draw_panel_body(
+        &mut self,
+        ui: &Ui,
+        custom_drawer: Option<CustomViewDrawer<'_>>,
+        events: &mut Vec<PropertyPanelEvent>,
+    ) {
+        let Some(spec) = self.spec.as_mut() else {
+            return;
+        };
+        self.bounds = Some(crate::widget_abi::window_bounds(ui));
+        draw_preview_header(
+            ui,
+            &spec.title,
+            &mut self.preview,
+            &mut self.presets,
+            events,
+        );
+        let sel = &mut self.active_selector;
+        PropertyPanelRenderer::draw_spec(ui, spec, sel, custom_drawer, events);
+    }
+}
+
+fn draw_preview_header(
+    ui: &Ui,
+    title: &str,
+    preview: &mut Option<bool>,
+    presets: &mut preset_row::PresetControls,
+    events: &mut Vec<PropertyPanelEvent>,
+) {
+    let Some(shown) = preview else {
+        return;
+    };
+    controls::draw_preview_switch(ui, shown);
+    presets.draw_advanced_menu(ui, events);
+    let command = title.trim_start_matches("Edit ").to_owned();
+    presets.draw(ui, &command, events);
 }
 
 fn first_selector_id(spec: &PropertyPanelSpec) -> Option<String> {

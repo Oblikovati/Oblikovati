@@ -18,6 +18,22 @@ pub(super) fn draw_choice(
     lists: &BTreeSet<String>,
     events: &mut Vec<PropertyPanelEvent>,
 ) -> bool {
+    let Some((id, selected, picked)) = draw_choice_control(ui, control, lists, events) else {
+        return false;
+    };
+    if let Some(option) = picked {
+        selected.clone_from(&option);
+        events.push(PropertyPanelEvent::changed(id, PanelValue::Choice(option)));
+    }
+    true
+}
+
+fn draw_choice_control<'a>(
+    ui: &Ui,
+    control: &'a mut PanelControlSpec,
+    lists: &BTreeSet<String>,
+    events: &mut Vec<PropertyPanelEvent>,
+) -> Option<(&'a str, &'a mut String, Option<String>)> {
     let PanelControlSpec::EnumChoice {
         id,
         label,
@@ -26,11 +42,9 @@ pub(super) fn draw_choice(
         radio,
     } = control
     else {
-        return false;
+        return None;
     };
-    let has_icons = *radio && options.iter().all(|option| icon(option).is_some());
-    let style = has_icons.then(|| lists.contains(id));
-    let shows_row = *radio && style != Some(true);
+    let style = (*radio && options.iter().all(|o| icon(o).is_some())).then(|| lists.contains(id));
     let field = ChoiceField {
         id,
         label,
@@ -38,15 +52,8 @@ pub(super) fn draw_choice(
         selected,
         is_list: style,
     };
-    let picked = match shows_row {
-        true => field.draw_row(ui, events),
-        false => field.draw_list(ui, events),
-    };
-    if let Some(option) = picked {
-        selected.clone_from(&option);
-        events.push(PropertyPanelEvent::changed(id, PanelValue::Choice(option)));
-    }
-    true
+    let picked = field.draw(ui, *radio && style != Some(true), events);
+    Some((id, selected, picked))
 }
 
 /// What a choice field shows.
@@ -60,25 +67,40 @@ struct ChoiceField<'a> {
 }
 
 impl ChoiceField<'_> {
+    fn draw(
+        &self,
+        ui: &Ui,
+        shows_row: bool,
+        events: &mut Vec<PropertyPanelEvent>,
+    ) -> Option<String> {
+        if shows_row {
+            self.draw_row(ui, events)
+        } else {
+            self.draw_list(ui, events)
+        }
+    }
+
     fn draw_row(&self, ui: &Ui, events: &mut Vec<PropertyPanelEvent>) -> Option<String> {
-        let Self {
-            id,
-            label,
-            options,
-            selected,
-            ..
-        } = *self;
-        ui.plain_text(label);
-        // The value of the row is on its label: a list has it, too.
+        ui.plain_text(self.label);
         let role = crate::GuiAccessibleRole::StaticText;
-        crate::declarative::accessible_values::record_last_value(ui, role, label, selected, true);
+        crate::declarative::accessible_values::record_last_value(
+            ui,
+            role,
+            self.label,
+            self.selected,
+            true,
+        );
         self.draw_style_menu(ui, events);
+        self.draw_row_options(ui)
+    }
+
+    fn draw_row_options(&self, ui: &Ui) -> Option<String> {
         let mut picked = None;
-        for (at, option) in options.iter().enumerate() {
+        for (at, option) in self.options.iter().enumerate() {
             if at > 0 {
                 continue_line(ui, option);
             }
-            if draw_option(ui, &format!("{id}-{at}"), option, selected) {
+            if draw_option(ui, &format!("{}-{at}", self.id), option, self.selected) {
                 picked = Some(option.clone());
             }
         }
@@ -106,27 +128,35 @@ impl ChoiceField<'_> {
 
     /// The menu that changes a row of icons into a list, or back.
     fn draw_style_menu(&self, ui: &Ui, events: &mut Vec<PropertyPanelEvent>) {
-        let (id, label) = (self.id, self.label);
         let Some(is_list) = self.is_list else {
             return;
         };
         ui.same_line();
-        let popup = format!("##style-popup-{id}");
-        if ui.small_sign_button(format!("...##style-{id}"), &format!("{label} menu")) {
+        let popup = format!("##style-popup-{}", self.id);
+        if ui.small_sign_button(
+            format!("...##style-{}", self.id),
+            &format!("{} menu", self.label),
+        ) {
             ui.open_popup(&popup);
         }
-        let Some(_popup) = ui.popup_menu(&popup) else {
-            return;
-        };
-        ui.muted_text("Selector Style");
-        for (name, wants_list) in [("Icons", false), ("Dropdown", true)] {
-            let row = ui.menu_row_config(name).selected(is_list == wants_list);
-            if row.build() {
-                events.push(PropertyPanelEvent::SelectorStyle {
-                    field_id: id.to_owned(),
-                    is_list: wants_list,
-                });
-            }
+        if let Some(_popup) = ui.popup_menu(&popup) {
+            draw_style_menu_items(ui, self.id, is_list, events);
+        }
+    }
+}
+
+fn draw_style_menu_items(ui: &Ui, id: &str, is_list: bool, events: &mut Vec<PropertyPanelEvent>) {
+    ui.muted_text("Selector Style");
+    for (name, wants_list) in [("Icons", false), ("Dropdown", true)] {
+        if ui
+            .menu_row_config(name)
+            .selected(is_list == wants_list)
+            .build()
+        {
+            events.push(PropertyPanelEvent::SelectorStyle {
+                field_id: id.to_owned(),
+                is_list: wants_list,
+            });
         }
     }
 }
