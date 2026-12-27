@@ -64,19 +64,50 @@ pub(super) fn measurement_line(
     label: Point,
 ) -> Option<MeasurementLine> {
     let mut rows = geometry.constraints().iter();
-    match &rows.find(|row| row.id == id)?.relation {
-        PlanarConstraint::Distance {
+    let relation = &rows.find(|row| row.id == id)?.relation;
+    linear_measurement_line(geometry, relation, label)
+        .or_else(|| curved_measurement_line(geometry, relation, label))
+}
+
+fn linear_measurement_line(
+    geometry: &Sketch2D,
+    relation: &PlanarConstraint,
+    label: Point,
+) -> Option<MeasurementLine> {
+    use PlanarConstraint as R;
+    match relation {
+        R::Distance {
             points, measure, ..
         } => distance_line(geometry, *points, *measure, label),
-        PlanarConstraint::Offset {
+        R::Offset {
             point,
             line,
             linear_diameter,
             ..
         } => offset_line(geometry, (*point, *line), *linear_diameter, label),
+        _ => radial_or_angle_line(geometry, relation, label),
+    }
+}
+
+fn radial_or_angle_line(
+    geometry: &Sketch2D,
+    relation: &PlanarConstraint,
+    label: Point,
+) -> Option<MeasurementLine> {
+    match relation {
         PlanarConstraint::Radius { curve, .. } => radial_line(geometry, *curve, label),
         PlanarConstraint::Diameter { curve, .. } => diameter_line(geometry, *curve, label),
         PlanarConstraint::Angle { lines, .. } => angle_line(geometry, *lines, label),
+        _ => None,
+    }
+}
+
+fn curved_measurement_line(
+    geometry: &Sketch2D,
+    relation: &PlanarConstraint,
+    label: Point,
+) -> Option<MeasurementLine> {
+    match relation {
         PlanarConstraint::EllipseRadius { ellipse, .. } => {
             ellipse_line(geometry, (*ellipse, true), label)
         }
@@ -280,24 +311,24 @@ fn angle_line(
     label: Point,
 ) -> Option<MeasurementLine> {
     let (first, second) = (line_ends(geometry, first)?, line_ends(geometry, second)?);
-    let Sector {
-        corner,
-        directions,
-        reach,
-        signs,
-    } = sector(first, second, label)?;
-    let tip = |side: usize| polar_along(corner, directions[side], reach.copysign(signs[side]));
+    let place = sector(first, second, label)?;
+    Some(angle_sector_line(first, second, place))
+}
+
+fn angle_sector_line(first: [Point; 2], second: [Point; 2], place: Sector) -> MeasurementLine {
+    let tip = |side: usize| {
+        polar_along(
+            place.corner,
+            place.directions[side],
+            place.reach.copysign(place.signs[side]),
+        )
+    };
     let (first_tip, second_tip) = (tip(0), tip(1));
     let witnesses = [nearest(first, first_tip), nearest(second, second_tip)];
-    let [start, end] = [first_tip, second_tip].map(|tip| angle_of(corner, tip));
+    let [start, end] = [first_tip, second_tip].map(|tip| angle_of(place.corner, tip));
     // Two lines that cross make an angle below 180 degrees, thus the short way is in the sector.
     let sweep = (end - start + PI).rem_euclid(TAU) - PI;
-    Some(MeasurementLine::around(
-        corner,
-        reach,
-        [start, sweep],
-        witnesses,
-    ))
+    MeasurementLine::around(place.corner, place.reach, [start, sweep], witnesses)
 }
 
 fn nearest([a, b]: [Point; 2], target: Point) -> Point {

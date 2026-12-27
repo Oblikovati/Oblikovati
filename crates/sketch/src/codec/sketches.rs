@@ -48,19 +48,22 @@ pub(crate) fn restore_sketches(
     let Some(section) = package
         .root()
         .get("model")
-        .and_then(|model| model.get("planarSketches"))
+        .and_then(|m| m.get("planarSketches"))
     else {
         return restore_collection(package, DocumentSketches::default(), 0, 0, None, None);
     };
-    if package.manifest().schema_version != 3 {
-        return Err(PackageCodecError(format!(
-            "model.planarSketches in schema {}: expected document schema 3",
-            package.manifest().schema_version
-        )));
-    }
+    require_schema_3(package)?;
     let stored: StoredSketchCollection =
         serde_yaml_ng::from_value(section.clone()).map_err(sketch_codec_error)?;
     let sketches = DocumentSketches::from_recipe(&stored.recipe).map_err(sketch_codec_error)?;
+    restore_stored_collection(package, sketches, &stored)
+}
+
+fn restore_stored_collection(
+    package: &RawDocumentPackage,
+    sketches: DocumentSketches,
+    stored: &StoredSketchCollection,
+) -> Result<RestoredDocumentSketches, PackageCodecError> {
     restore_collection(
         package,
         sketches,
@@ -69,6 +72,16 @@ pub(crate) fn restore_sketches(
         stored.constraint_high_water.as_ref(),
         stored.dimension_name_ordinals.as_ref(),
     )
+}
+
+fn require_schema_3(package: &RawDocumentPackage) -> Result<(), PackageCodecError> {
+    if package.manifest().schema_version != 3 {
+        return Err(PackageCodecError(format!(
+            "model.planarSketches in schema {}: expected document schema 3",
+            package.manifest().schema_version
+        )));
+    }
+    Ok(())
 }
 
 /// Capture sketches without dropping other model sections.
@@ -118,21 +131,22 @@ fn with_model_section(
     contents: Value,
 ) -> RawDocumentPackage {
     let mut candidate = package.clone();
-    let mut model = package
+    let mut model = existing_model_mapping(package);
+    model.insert(name.into(), contents);
+    let root = candidate.root_mut();
+    root.insert("model".into(), Value::Mapping(model));
+    root.insert("schemaVersion".into(), 3u32.into());
+    candidate.manifest_mut().schema_version = 3;
+    candidate
+}
+
+fn existing_model_mapping(package: &RawDocumentPackage) -> serde_yaml_ng::Mapping {
+    package
         .root()
         .get("model")
         .and_then(Value::as_mapping)
         .cloned()
-        .unwrap_or_default();
-    model.insert(name.into(), contents);
-    candidate
-        .root_mut()
-        .insert("model".into(), Value::Mapping(model));
-    candidate
-        .root_mut()
-        .insert("schemaVersion".into(), 3u32.into());
-    candidate.manifest_mut().schema_version = 3;
-    candidate
+        .unwrap_or_default()
 }
 fn restore_collection(
     package: &RawDocumentPackage,
@@ -142,13 +156,11 @@ fn restore_collection(
     constraint_marks: Option<&BTreeMap<u64, u64>>,
     dimension_names: Option<&BTreeMap<u64, u64>>,
 ) -> Result<RestoredDocumentSketches, PackageCodecError> {
-    let sketch_ids = RecipeIdAllocator::restore(Some(sketch_mark), &sketches.sketch_ids())
-        .map_err(sketch_codec_error)?;
-    let entity_ids = RecipeIdAllocator::restore(Some(entity_mark), &sketches.entity_ids())
-        .map_err(sketch_codec_error)?;
-    let constraint_ids =
-        SketchConstraintReservations::restore(&sketches, sketch_mark, constraint_marks)
-            .map_err(sketch_codec_error)?;
+    let (sketch_ids, entity_ids) = (
+        restore_id_mark(sketch_mark, &sketches.sketch_ids())?,
+        restore_id_mark(entity_mark, &sketches.entity_ids())?,
+    );
+    let constraint_ids = restore_constraint_marks(&sketches, sketch_mark, constraint_marks)?;
     let dimension_names =
         restore_dimension_names(package, &sketches, sketch_mark, dimension_names)?;
     Ok(RestoredDocumentSketches {
@@ -158,6 +170,18 @@ fn restore_collection(
         constraint_ids,
         dimension_names,
     })
+}
+
+fn restore_constraint_marks(
+    sketches: &DocumentSketches,
+    sketch_mark: u64,
+    marks: Option<&BTreeMap<u64, u64>>,
+) -> Result<SketchConstraintReservations, PackageCodecError> {
+    SketchConstraintReservations::restore(sketches, sketch_mark, marks).map_err(sketch_codec_error)
+}
+
+fn restore_id_mark(mark: u64, ids: &[u64]) -> Result<RecipeIdAllocator, PackageCodecError> {
+    RecipeIdAllocator::restore(Some(mark), ids).map_err(sketch_codec_error)
 }
 pub(super) fn require_monotonic_mark(
     kind: &str,

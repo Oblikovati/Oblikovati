@@ -27,27 +27,32 @@ pub struct LegacySketchCandidate {
 pub(crate) fn prepare_legacy_sketch_candidate(
     package: &RawDocumentPackage,
 ) -> Result<LegacySketchCandidate, PackageCodecError> {
+    let rows = parse_legacy_sketch_rows(package)?;
+    let mut candidate = LegacySketchCandidate {
+        sketches: DocumentSketches::default(),
+        parameters: ParameterCodec::restore_document_parameters(package)?,
+        creation_sequences: Vec::new(),
+    };
+    let claimed = preflight_dimension_owners(&candidate, &rows)?;
+    for row in rows {
+        append_sketch(&mut candidate, row, &claimed)?;
+    }
+    Ok(candidate)
+}
+
+fn parse_legacy_sketch_rows(
+    package: &RawDocumentPackage,
+) -> Result<Vec<LegacySketch>, PackageCodecError> {
     let model = package.root().get("model");
     if model.and_then(|m| m.get("planarSketches")).is_some() {
         return Err(failure(
             "model.planarSketches is present; expected an unmigrated legacy model",
         ));
     }
-    let source = model.and_then(|m| m.get("sketches"));
-    let rows: Vec<LegacySketch> = match source {
-        None | Some(serde_yaml_ng::Value::Null) => Vec::new(),
-        Some(value) => serde_yaml_ng::from_value(value.clone()).map_err(failure)?,
-    };
-    let mut candidate = LegacySketchCandidate {
-        sketches: DocumentSketches::default(),
-        parameters: ParameterCodec::restore_document_parameters(package)?,
-        creation_sequences: Vec::new(),
-    };
-    let claimed_parameters = preflight_dimension_owners(&candidate, &rows)?;
-    for row in rows {
-        append_sketch(&mut candidate, row, &claimed_parameters)?;
+    match model.and_then(|m| m.get("sketches")) {
+        None | Some(serde_yaml_ng::Value::Null) => Ok(Vec::new()),
+        Some(value) => serde_yaml_ng::from_value(value.clone()).map_err(failure),
     }
-    Ok(candidate)
 }
 fn failure(error: impl std::fmt::Display) -> PackageCodecError {
     PackageCodecError(format!(
@@ -57,33 +62,56 @@ fn failure(error: impl std::fmt::Display) -> PackageCodecError {
 fn append_sketch(
     candidate: &mut LegacySketchCandidate,
     row: LegacySketch,
-    claimed_parameters: &BTreeMap<String, u64>,
+    claimed: &BTreeMap<String, u64>,
 ) -> Result<(), PackageCodecError> {
-    let plane = SketchPlane::new(
-        row.plane.origin,
-        row.plane.x_axis,
-        row.plane.y_axis,
-        Default::default(),
-    )
-    .map_err(failure)?;
-    let mut geometry = legacy_points(row.points)?;
-    for entity in row.entities {
-        append_entity(&mut geometry, entity)?;
-    }
+    let plane = legacy_plane(&row.plane)?;
+    let mut geom = legacy_geometry(row.points, row.entities)?;
     append_constraints(
         candidate,
-        &mut geometry,
+        &mut geom,
         row.constraints,
         row.dimensions,
-        claimed_parameters,
+        claimed,
     )?;
-    let id = DocumentSketchId(row.id);
+    register_legacy_sketch(
+        candidate,
+        DocumentSketchId(row.id),
+        &row.name,
+        row.seq,
+        plane,
+        geom,
+    )
+}
+
+fn register_legacy_sketch(
+    candidate: &mut LegacySketchCandidate,
+    id: DocumentSketchId,
+    name: &str,
+    seq: u64,
+    plane: SketchPlane,
+    geometry: Sketch2D,
+) -> Result<(), PackageCodecError> {
     candidate
         .sketches
-        .add(id, &row.name, plane, geometry)
+        .add(id, name, plane, geometry)
         .map_err(failure)?;
-    candidate.creation_sequences.push((id, row.seq));
+    candidate.creation_sequences.push((id, seq));
     Ok(())
+}
+
+fn legacy_geometry(
+    points: Vec<LegacyPoint>,
+    entities: Vec<LegacyEntity>,
+) -> Result<Sketch2D, PackageCodecError> {
+    let mut geometry = legacy_points(points)?;
+    for entity in entities {
+        append_entity(&mut geometry, entity)?;
+    }
+    Ok(geometry)
+}
+
+fn legacy_plane(plane: &source::LegacyPlane) -> Result<SketchPlane, PackageCodecError> {
+    SketchPlane::new(plane.origin, plane.x_axis, plane.y_axis, Default::default()).map_err(failure)
 }
 fn legacy_points(points: Vec<LegacyPoint>) -> Result<Sketch2D, PackageCodecError> {
     let mut geometry = Sketch2D::default();
@@ -149,26 +177,31 @@ fn append_relation(
     number: u64,
     item: LegacyConstraint,
 ) -> Result<(), PackageCodecError> {
-    let relation = match item.kind.as_str() {
-        "fix" => fixed_point(geometry, item.points)?,
-        "horizontal" => PlanarConstraint::Horizontal {
-            points: pair("horizontal", item.points)?,
-        },
-        "vertical" => PlanarConstraint::Vertical {
-            points: pair("vertical", item.points)?,
-        },
-        "coincident" => PlanarConstraint::Coincident {
-            points: pair("coincident", item.points)?,
-        },
-        other => {
-            return Err(failure(format!(
-                "constraint kind {other:?}: expected a supported point relation"
-            )));
-        }
-    };
+    let relation = decode_legacy_relation(geometry, item)?;
     geometry
         .add_constraint(SketchConstraintId(number), relation)
         .map_err(failure)
+}
+
+fn decode_legacy_relation(
+    geometry: &Sketch2D,
+    item: LegacyConstraint,
+) -> Result<PlanarConstraint, PackageCodecError> {
+    match item.kind.as_str() {
+        "fix" => fixed_point(geometry, item.points),
+        "horizontal" => Ok(PlanarConstraint::Horizontal {
+            points: pair("horizontal", item.points)?,
+        }),
+        "vertical" => Ok(PlanarConstraint::Vertical {
+            points: pair("vertical", item.points)?,
+        }),
+        "coincident" => Ok(PlanarConstraint::Coincident {
+            points: pair("coincident", item.points)?,
+        }),
+        other => Err(failure(format!(
+            "constraint kind {other:?}: expected a supported point relation"
+        ))),
+    }
 }
 fn fixed_point(geometry: &Sketch2D, ids: Vec<u64>) -> Result<PlanarConstraint, PackageCodecError> {
     let [id]: [u64; 1] = ids
@@ -187,52 +220,62 @@ fn append_dimension(
     candidate: &mut LegacySketchCandidate,
     geometry: &mut Sketch2D,
     number: u64,
-    dimension: LegacyDimension,
-    claimed_parameters: &BTreeMap<String, u64>,
+    dim: LegacyDimension,
+    claimed: &BTreeMap<String, u64>,
 ) -> Result<(), PackageCodecError> {
-    if dimension.kind != "distance" {
+    let relation = decode_legacy_dimension(candidate, dim, claimed)?;
+    geometry
+        .add_constraint(SketchConstraintId(number), relation)
+        .map_err(failure)
+}
+
+fn decode_legacy_dimension(
+    candidate: &mut LegacySketchCandidate,
+    dim: LegacyDimension,
+    claimed: &BTreeMap<String, u64>,
+) -> Result<PlanarConstraint, PackageCodecError> {
+    if dim.kind != "distance" {
         return Err(failure(format!(
             "dimension kind {:?}: expected distance",
-            dimension.kind
+            dim.kind
         )));
     }
-    let measure = distance_measure(&dimension.orientation)?;
-    let parameter = if let Some(name) = &dimension.parameter_name {
-        *claimed_parameters.get(name).ok_or_else(|| {
+    let measure = distance_measure(&dim.orientation)?;
+    let parameter = resolve_dimension_parameter(candidate, &dim, claimed)?;
+    let points = pair("distance", dim.points)?;
+    Ok(PlanarConstraint::Distance {
+        points,
+        measure,
+        parameter,
+    })
+}
+
+fn resolve_dimension_parameter(
+    candidate: &mut LegacySketchCandidate,
+    dimension: &LegacyDimension,
+    claimed_parameters: &BTreeMap<String, u64>,
+) -> Result<u64, PackageCodecError> {
+    if let Some(name) = &dimension.parameter_name {
+        return claimed_parameters.get(name).copied().ok_or_else(|| {
             failure(format!(
-                "dimension parameter {:?}: expected a preflighted owner",
-                name
+                "dimension parameter {name:?}: expected a preflighted owner"
             ))
-        })?
-    } else {
-        dimension_parameter(candidate, &dimension.expression)?
-    };
-    let points = pair("distance", dimension.points)?;
-    geometry
-        .add_constraint(
-            SketchConstraintId(number),
-            PlanarConstraint::Distance {
-                points,
-                measure,
-                parameter,
-            },
-        )
-        .map_err(failure)
+        });
+    }
+    dimension_parameter(candidate, &dimension.expression)
 }
 fn preflight_dimension_owners(
     candidate: &LegacySketchCandidate,
     sketches: &[LegacySketch],
 ) -> Result<BTreeMap<String, u64>, PackageCodecError> {
-    let mut names = BTreeMap::new();
-    let mut ids = BTreeSet::new();
-    let mut unnamed = false;
-    for dimension in sketches.iter().flat_map(|sketch| &sketch.dimensions) {
-        let Some(name) = &dimension.parameter_name else {
+    let (mut names, mut ids, mut unnamed) = (BTreeMap::new(), BTreeSet::new(), false);
+    for dim in sketches.iter().flat_map(|s| &s.dimensions) {
+        if let Some(name) = &dim.parameter_name {
+            let id = named_dimension_parameter(candidate, dim, name, &mut ids)?;
+            names.insert(name.clone(), id);
+        } else {
             unnamed = true;
-            continue;
-        };
-        let id = named_dimension_parameter(candidate, dimension, name, &mut ids)?;
-        names.insert(name.clone(), id);
+        }
     }
     if unnamed && !names.is_empty() {
         return Err(failure(
@@ -243,32 +286,28 @@ fn preflight_dimension_owners(
 }
 fn named_dimension_parameter(
     candidate: &LegacySketchCandidate,
-    dimension: &LegacyDimension,
+    dim: &LegacyDimension,
     name: &str,
     claims: &mut BTreeSet<u64>,
 ) -> Result<u64, PackageCodecError> {
-    let parameters = &candidate.parameters.parameters;
-    let invalid = || {
-        failure(format!(
-            "dimension parameter {name:?}: expected a uniquely owned model parameter with expression {:?}",
-            dimension.expression
-        ))
-    };
-    let id = parameters.find(name).ok_or_else(invalid)?;
-    let state = parameters.get(id).ok_or_else(invalid)?;
-    if parameters.validate_owned_scalar(id).is_err()
-        || state.source != dimension.expression
-        || !claims.insert(id)
-    {
-        return Err(invalid());
-    }
-    if !state
+    let invalid = || invalid_named_dimension(name, &dim.expression);
+    let params = &candidate.parameters.parameters;
+    let id = params.find(name).ok_or_else(invalid)?;
+    let state = params.get(id).ok_or_else(invalid)?;
+    let is_len = state
         .current_value()
-        .is_some_and(|value| value.dimension == Dimension::Length)
-    {
-        return Err(invalid());
-    }
-    Ok(id)
+        .is_some_and(|v| v.dimension == Dimension::Length);
+    let ok = params.validate_owned_scalar(id).is_ok()
+        && state.source == dim.expression
+        && claims.insert(id)
+        && is_len;
+    ok.then_some(id).ok_or_else(invalid)
+}
+
+fn invalid_named_dimension(name: &str, expression: &str) -> PackageCodecError {
+    failure(format!(
+        "dimension parameter {name:?}: expected a uniquely owned model parameter with expression {expression:?}"
+    ))
 }
 fn distance_measure(orientation: &str) -> Result<DistanceMeasure, PackageCodecError> {
     match orientation {
@@ -285,24 +324,29 @@ fn dimension_parameter(
     expression: &str,
 ) -> Result<u64, PackageCodecError> {
     let parameter = candidate.parameters.ids.allocate().map_err(failure)?;
-    candidate
-        .parameters
-        .parameters
+    let params = &mut candidate.parameters.parameters;
+    params
         .insert_auto_model(parameter, expression)
         .map_err(failure)?;
-    let state = candidate
-        .parameters
-        .parameters
+    let state = params
         .get(parameter)
         .ok_or_else(|| failure(format!("dimension parameter {parameter}: missing state")))?;
+    require_resolved_length(expression, state)?;
+    Ok(parameter)
+}
+
+fn require_resolved_length(
+    expression: &str,
+    state: &oblikovati_parameters::ParameterState<u64>,
+) -> Result<(), PackageCodecError> {
     if !state
         .current_value()
-        .is_some_and(|value| value.dimension == Dimension::Length)
+        .is_some_and(|v| v.dimension == Dimension::Length)
     {
         return Err(failure(format!(
-            "dimension expression {:?} has {:?}: expected a resolved length",
-            expression, state.health
+            "dimension expression {expression:?} has {:?}: expected a resolved length",
+            state.health
         )));
     }
-    Ok(parameter)
+    Ok(())
 }

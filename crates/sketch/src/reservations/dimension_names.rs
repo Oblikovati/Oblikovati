@@ -74,13 +74,7 @@ impl SketchDimensionNameReservations {
         };
         let minimum = ordinal.checked_add(1).ok_or(RecipeIdError::Exhausted)?;
         let mark = self.next_ordinals.get(&sketch).copied().unwrap_or(0);
-        if explicit && mark < minimum {
-            return Err(RecipeIdError::DimensionNameMark {
-                sketch,
-                mark,
-                minimum,
-            });
-        }
+        require_mark_at_least(sketch, mark, minimum, explicit)?;
         self.next_ordinals.insert(sketch, mark.max(minimum));
         Ok(())
     }
@@ -111,6 +105,22 @@ impl SketchDimensionNameReservations {
             .collect()
     }
 }
+fn require_mark_at_least(
+    sketch: u64,
+    mark: u64,
+    minimum: u64,
+    explicit: bool,
+) -> Result<(), RecipeIdError> {
+    if explicit && mark < minimum {
+        return Err(RecipeIdError::DimensionNameMark {
+            sketch,
+            mark,
+            minimum,
+        });
+    }
+    Ok(())
+}
+
 fn canonical_dimension_ordinal(name: &str) -> Option<u64> {
     let suffix = name.strip_prefix('d')?;
     let ordinal = suffix.parse::<u64>().ok()?;

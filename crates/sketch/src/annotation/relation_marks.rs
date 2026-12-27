@@ -123,25 +123,40 @@ fn direction_mark(sketch: &Sketch2D, relation: &PlanarConstraint) -> Option<Rela
         R::LineVertical { line } => on_middle("V", *line),
         R::Horizontal { points } => RelationMark::at("H", pair_middle(sketch, *points), points),
         R::Vertical { points } => RelationMark::at("V", pair_middle(sketch, *points), points),
-        R::EllipseAxisAlignment {
+        R::Lines { lines, relation } => lines_mark(sketch, *lines, *relation),
+        _ => return axis_direction_mark(sketch, relation),
+    })
+}
+
+fn axis_direction_mark(sketch: &Sketch2D, relation: &PlanarConstraint) -> Option<RelationMark> {
+    match relation {
+        PlanarConstraint::EllipseAxisAlignment {
             ellipse,
             major_axis,
             vertical,
-        } => {
-            let place = on_ellipse_axis(sketch, *ellipse, *major_axis);
-            RelationMark::at(if *vertical { "V" } else { "H" }, place, &[*ellipse])
+        } => Some(ellipse_axis_mark(sketch, *ellipse, *major_axis, *vertical)),
+        PlanarConstraint::AxisCollinear { axes } => {
+            Some(axes_mark(sketch, "Col", *axes, AXIS_COLLINEAR_PART))
         }
-        R::Lines { lines, relation } => lines_mark(sketch, *lines, *relation),
-        R::AxisCollinear { axes } => axes_mark(sketch, "Col", *axes, AXIS_COLLINEAR_PART),
-        R::AxisRelation {
+        PlanarConstraint::AxisRelation {
             axes,
             perpendicular,
         } => {
             let text = if *perpendicular { "Perp" } else { "//" };
-            axes_mark(sketch, text, *axes, PARALLEL_PART)
+            Some(axes_mark(sketch, text, *axes, PARALLEL_PART))
         }
-        _ => return None,
-    })
+        _ => None,
+    }
+}
+
+fn ellipse_axis_mark(
+    sketch: &Sketch2D,
+    ellipse: SketchEntityId,
+    major_axis: bool,
+    vertical: bool,
+) -> RelationMark {
+    let place = on_ellipse_axis(sketch, ellipse, major_axis);
+    RelationMark::at(if vertical { "V" } else { "H" }, place, &[ellipse])
 }
 
 fn lines_mark(
@@ -181,28 +196,46 @@ fn curve_mark(sketch: &Sketch2D, relation: &PlanarConstraint) -> Option<Relation
             RelationMark::on_each("=", places, curves)
         }
         R::LineTangent { line, curve, .. } => {
-            let contact = line_contact(sketch, *line, *curve);
-            RelationMark::at("T", contact, &[*line, *curve])
+            RelationMark::at("T", line_contact(sketch, *line, *curve), &[*line, *curve])
         }
         R::CircularTangent { curves, contact } => {
             RelationMark::at("T", circular_contact(sketch, *curves, *contact), curves)
         }
-        R::Smooth { curves } => {
-            let junction = sketch.smooth_junction(*curves);
-            let place = junction.and_then(|junction| point_at(sketch, junction.endpoints[0]));
-            RelationMark::at("G2", place, curves)
-        }
-        R::Symmetric {
-            elements: [first, second],
-            axis,
-        } => {
-            let axis_place = on_line(sketch, *axis, SYMMETRY_AXIS_PART);
-            let places = [on_entity(sketch, *first), on_entity(sketch, *second)];
-            let places = places.into_iter().chain([axis_place]);
-            RelationMark::on_each("Sym", places, &[*first, *second, *axis])
-        }
-        _ => return None,
+        _ => return smooth_or_symmetric_mark(sketch, relation),
     })
+}
+
+fn smooth_or_symmetric_mark(
+    sketch: &Sketch2D,
+    relation: &PlanarConstraint,
+) -> Option<RelationMark> {
+    match relation {
+        PlanarConstraint::Smooth { curves } => Some(smooth_mark(sketch, *curves)),
+        PlanarConstraint::Symmetric { elements, axis } => {
+            Some(symmetric_mark(sketch, *elements, *axis))
+        }
+        _ => None,
+    }
+}
+
+fn smooth_mark(sketch: &Sketch2D, curves: [SketchEntityId; 2]) -> RelationMark {
+    let place = sketch
+        .smooth_junction(curves)
+        .and_then(|j| point_at(sketch, j.endpoints[0]));
+    RelationMark::at("G2", place, &curves)
+}
+
+fn symmetric_mark(
+    sketch: &Sketch2D,
+    [a, b]: [SketchEntityId; 2],
+    axis: SketchEntityId,
+) -> RelationMark {
+    let places = [
+        on_entity(sketch, a),
+        on_entity(sketch, b),
+        on_line(sketch, axis, SYMMETRY_AXIS_PART),
+    ];
+    RelationMark::on_each("Sym", places, &[a, b, axis])
 }
 
 fn pair_middle(sketch: &Sketch2D, [a, b]: [SketchEntityId; 2]) -> Option<Point> {
