@@ -24,7 +24,7 @@ impl Sketch2D {
     ) -> Result<Vec<SketchEntityId>, SketchError> {
         let selected: BTreeSet<SketchEntityId> = entities.iter().copied().collect();
         let unselected = self.unselected_referenced_points(&selected);
-        let shared: Vec<SketchEntityId> = self
+        let shared: Vec<_> = self
             .selected_curve_points(&selected)
             .into_iter()
             .filter(|point| unselected.contains(point))
@@ -32,9 +32,24 @@ impl Sketch2D {
         if shared.is_empty() {
             return Ok(Vec::new());
         }
-        let mut remap = BTreeMap::new();
-        let mut created = Vec::with_capacity(shared.len());
-        for old_id in shared {
+        let (remap, created) = self.clone_shared_points(&shared, reserve_id)?;
+        self.rewrite_selected_curve_points(&selected, &remap);
+        Ok(created)
+    }
+
+    fn clone_shared_points(
+        &mut self,
+        shared: &[SketchEntityId],
+        reserve_id: &mut impl FnMut() -> Result<SketchEntityId, RecipeIdError>,
+    ) -> Result<
+        (
+            BTreeMap<SketchEntityId, SketchEntityId>,
+            Vec<SketchEntityId>,
+        ),
+        SketchError,
+    > {
+        let (mut remap, mut created) = (BTreeMap::new(), Vec::with_capacity(shared.len()));
+        for &old_id in shared {
             let position = self.point(old_id)?.position;
             let new_id = reserve_id().map_err(|cause| {
                 SketchError::Definition(format!(
@@ -45,45 +60,20 @@ impl Sketch2D {
             remap.insert(old_id, new_id);
             created.push(new_id);
         }
-        self.rewrite_selected_curve_points(&selected, &remap);
-        Ok(created)
+        Ok((remap, created))
     }
 
     fn unselected_referenced_points(
         &self,
         selected: &BTreeSet<SketchEntityId>,
     ) -> BTreeSet<SketchEntityId> {
-        let mut points = BTreeSet::new();
-        for point in &self.points {
-            if !self.defining_points.contains(&point.id) && !selected.contains(&point.id) {
-                points.insert(point.id);
-            }
-        }
-        for line in &self.lines {
-            if !selected.contains(&line.id) {
-                points.extend(line.endpoints);
-            }
-        }
-        for circle in &self.circles {
-            if !selected.contains(&circle.id) {
-                points.insert(circle.center);
-            }
-        }
-        for arc in &self.arcs {
-            if !selected.contains(&arc.id) {
-                points.extend([arc.center, arc.start, arc.end]);
-            }
-        }
-        for ellipse in &self.ellipses {
-            if !selected.contains(&ellipse.id()) {
-                points.insert(ellipse.center());
-            }
-        }
-        for spline in &self.splines {
-            if !selected.contains(&spline.id()) {
-                points.extend(spline.points());
-            }
-        }
+        let mut points: BTreeSet<_> = self
+            .points
+            .iter()
+            .filter(|p| !self.defining_points.contains(&p.id) && !selected.contains(&p.id))
+            .map(|p| p.id)
+            .collect();
+        self.collect_curve_points(|id| !selected.contains(&id), true, &mut points);
         points
     }
 
@@ -92,27 +82,39 @@ impl Sketch2D {
         selected: &BTreeSet<SketchEntityId>,
     ) -> BTreeSet<SketchEntityId> {
         let mut points = BTreeSet::new();
-        for line in &self.lines {
-            if selected.contains(&line.id) {
-                points.extend(line.endpoints);
-            }
-        }
-        for circle in &self.circles {
-            if selected.contains(&circle.id) {
-                points.insert(circle.center);
-            }
-        }
-        for arc in &self.arcs {
-            if selected.contains(&arc.id) {
-                points.extend([arc.center, arc.start, arc.end]);
-            }
-        }
-        for ellipse in &self.ellipses {
-            if selected.contains(&ellipse.id()) {
-                points.insert(ellipse.center());
-            }
-        }
+        self.collect_curve_points(|id| selected.contains(&id), false, &mut points);
         points
+    }
+
+    fn collect_curve_points(
+        &self,
+        include: impl Fn(SketchEntityId) -> bool,
+        include_splines: bool,
+        points: &mut BTreeSet<SketchEntityId>,
+    ) {
+        self.lines
+            .iter()
+            .filter(|l| include(l.id))
+            .for_each(|l| points.extend(l.endpoints));
+        self.circles.iter().filter(|c| include(c.id)).for_each(|c| {
+            points.insert(c.center);
+        });
+        self.arcs
+            .iter()
+            .filter(|a| include(a.id))
+            .for_each(|a| points.extend([a.center, a.start, a.end]));
+        self.ellipses
+            .iter()
+            .filter(|e| include(e.id()))
+            .for_each(|e| {
+                points.insert(e.center());
+            });
+        if include_splines {
+            self.splines
+                .iter()
+                .filter(|s| include(s.id()))
+                .for_each(|s| points.extend(s.points()));
+        }
     }
 
     fn rewrite_selected_curve_points(
@@ -120,47 +122,50 @@ impl Sketch2D {
         selected: &BTreeSet<SketchEntityId>,
         remap: &BTreeMap<SketchEntityId, SketchEntityId>,
     ) {
-        for line in &mut self.lines {
-            if !selected.contains(&line.id) {
-                continue;
-            }
-            for endpoint in &mut line.endpoints {
-                if let Some(&replacement) = remap.get(endpoint) {
-                    *endpoint = replacement;
-                }
-            }
-        }
-        for circle in &mut self.circles {
-            if selected.contains(&circle.id)
-                && let Some(&replacement) = remap.get(&circle.center)
-            {
-                circle.center = replacement;
-            }
-        }
-        for arc in &mut self.arcs {
-            if !selected.contains(&arc.id) {
-                continue;
-            }
-            for pt in [&mut arc.center, &mut arc.start, &mut arc.end] {
-                if let Some(&replacement) = remap.get(pt) {
-                    *pt = replacement;
-                }
+        rewrite_lines_and_circles(&mut self.lines, &mut self.circles, selected, remap);
+        rewrite_arcs_and_ellipses(&mut self.arcs, &mut self.ellipses, selected, remap);
+    }
+}
+
+fn rewrite_lines_and_circles(
+    lines: &mut [super::SketchLine2D],
+    circles: &mut [super::SketchCircle2D],
+    selected: &BTreeSet<SketchEntityId>,
+    remap: &BTreeMap<SketchEntityId, SketchEntityId>,
+) {
+    for line in lines.iter_mut().filter(|l| selected.contains(&l.id)) {
+        for pt in &mut line.endpoints {
+            if let Some(&next) = remap.get(pt) {
+                *pt = next;
             }
         }
-        for ellipse in &mut self.ellipses {
-            if selected.contains(&ellipse.id())
-                && let Some(&replacement) = remap.get(&ellipse.center())
-            {
-                let updated = super::SketchEllipse2D::new(
-                    ellipse.id(),
-                    replacement,
-                    ellipse.major_axis(),
-                    ellipse.radii(),
-                );
-                if let Ok(next) = updated {
-                    *ellipse = next;
-                }
+    }
+    for circle in circles.iter_mut().filter(|c| selected.contains(&c.id)) {
+        if let Some(&next) = remap.get(&circle.center) {
+            circle.center = next;
+        }
+    }
+}
+
+fn rewrite_arcs_and_ellipses(
+    arcs: &mut [super::SketchArc2D],
+    ellipses: &mut [super::SketchEllipse2D],
+    selected: &BTreeSet<SketchEntityId>,
+    remap: &BTreeMap<SketchEntityId, SketchEntityId>,
+) {
+    for arc in arcs.iter_mut().filter(|a| selected.contains(&a.id)) {
+        for pt in [&mut arc.center, &mut arc.start, &mut arc.end] {
+            if let Some(&next) = remap.get(pt) {
+                *pt = next;
             }
+        }
+    }
+    for e in ellipses.iter_mut().filter(|e| selected.contains(&e.id())) {
+        if let Some(&next) = remap.get(&e.center())
+            && let Ok(updated) =
+                super::SketchEllipse2D::new(e.id(), next, e.major_axis(), e.radii())
+        {
+            *e = updated;
         }
     }
 }

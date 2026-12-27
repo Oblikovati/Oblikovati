@@ -52,13 +52,36 @@ impl Sketch2D {
                 candidate.apply_split_arc_cuts(self, *arc, cuts, reserve)?
             }
         };
-        candidate
-            .prune_orphan_defining_points()
-            .map_err(SketchEntityEditError::Sketch)?;
-        let validated =
-            Self::from_recipe(&candidate.recipe()).map_err(SketchEntityEditError::Sketch)?;
-        *self = validated;
+        candidate.finalize_edit_candidate(self)?;
         Ok(report)
+    }
+
+    pub(super) fn finalize_edit_candidate(
+        &mut self,
+        target: &mut Self,
+    ) -> Result<(), SketchEntityEditError> {
+        self.prune_orphan_defining_points()
+            .map_err(SketchEntityEditError::Sketch)?;
+        let validated = Self::from_recipe(&self.recipe()).map_err(SketchEntityEditError::Sketch)?;
+        *target = validated;
+        Ok(())
+    }
+
+    fn reserve_cut_junctions(
+        &mut self,
+        cuts: &[[f64; 2]],
+        reserve: &mut impl FnMut() -> Result<SketchEntityId, RecipeIdError>,
+    ) -> Result<(Vec<SketchEntityId>, Vec<SketchEntityId>), SketchEntityEditError> {
+        for &cut in cuts {
+            require_position(cut).map_err(SketchEntityEditError::Sketch)?;
+        }
+        let ids = self.reserve_edit_identities(cuts.len() * 2, reserve)?;
+        let (junctions, created) = ids.split_at(cuts.len());
+        for (&junction, &cut) in junctions.iter().zip(cuts.iter()) {
+            self.add_defining_point(junction, cut)
+                .map_err(SketchEntityEditError::Sketch)?;
+        }
+        Ok((junctions.to_vec(), created.to_vec()))
     }
 
     fn apply_split_line_cuts(
@@ -68,40 +91,33 @@ impl Sketch2D {
         cuts: &[[f64; 2]],
         reserve: &mut impl FnMut() -> Result<SketchEntityId, RecipeIdError>,
     ) -> Result<SketchSplitReport, SketchEntityEditError> {
-        if cuts.is_empty() {
-            return Err(SketchEntityEditError::Sketch(SketchError::Definition(
-                format!("split line {line:?}: expected at least one cut point"),
-            )));
-        }
+        require_nonempty_cuts("line", line, cuts)?;
         let original = *self.line(line).map_err(SketchEntityEditError::Sketch)?;
-        for &cut in cuts {
-            require_position(cut).map_err(SketchEntityEditError::Sketch)?;
-        }
-        let ids = self.reserve_edit_identities(cuts.len() * 2, reserve)?;
-        let (junctions, new_lines) = ids.split_at(cuts.len());
-        for (&junction, &cut) in junctions.iter().zip(cuts.iter()) {
-            self.add_defining_point(junction, cut)
-                .map_err(SketchEntityEditError::Sketch)?;
-        }
+        let (junctions, new_lines) = self.reserve_cut_junctions(cuts, reserve)?;
         self.rewire_line_endpoint(original.id, SketchLineEnd::Last, junctions[0])
             .map_err(SketchEntityEditError::Sketch)?;
-        for index in 0..cuts.len() {
-            let start_pt = junctions[index];
+        self.append_split_lines(source, original, &junctions, &new_lines)?;
+        Ok(split_report(new_lines, Vec::new(), junctions))
+    }
+
+    fn append_split_lines(
+        &mut self,
+        source: &Self,
+        original: super::SketchLine2D,
+        junctions: &[SketchEntityId],
+        new_lines: &[SketchEntityId],
+    ) -> Result<(), SketchEntityEditError> {
+        for index in 0..junctions.len() {
             let end_pt = junctions
                 .get(index + 1)
                 .copied()
                 .unwrap_or(original.endpoints[1]);
-            let created = new_lines[index];
-            self.add_line(created, [start_pt, end_pt])
+            self.add_line(new_lines[index], [junctions[index], end_pt])
                 .map_err(SketchEntityEditError::Sketch)?;
-            self.copy_entity_roles(source, original.id, created)
+            self.copy_entity_roles(source, original.id, new_lines[index])
                 .map_err(SketchEntityEditError::Sketch)?;
         }
-        Ok(SketchSplitReport {
-            created_curves: new_lines.to_vec(),
-            retired_curves: Vec::new(),
-            junction_points: junctions.to_vec(),
-        })
+        Ok(())
     }
 
     fn apply_split_circle(
@@ -114,33 +130,46 @@ impl Sketch2D {
         let circle = *self
             .circle(circle_id)
             .map_err(SketchEntityEditError::Sketch)?;
-        require_position(cuts[0]).map_err(SketchEntityEditError::Sketch)?;
-        require_position(cuts[1]).map_err(SketchEntityEditError::Sketch)?;
-        let ids = self.reserve_edit_identities(4, reserve)?;
-        let [cut0, cut1, arc0, arc1] = [ids[0], ids[1], ids[2], ids[3]];
-        self.add_defining_point(cut0, cuts[0])
-            .map_err(SketchEntityEditError::Sketch)?;
-        self.add_defining_point(cut1, cuts[1])
-            .map_err(SketchEntityEditError::Sketch)?;
-        self.add_arc(arc0, circle.center, [cut0, cut1], true)
-            .map_err(SketchEntityEditError::Sketch)?;
-        self.add_arc(arc1, circle.center, [cut1, cut0], true)
-            .map_err(SketchEntityEditError::Sketch)?;
+        let (junctions, arcs) = self.reserve_cut_junctions(&cuts, reserve)?;
+        let ([cut0, cut1], [arc0, arc1]) = ([junctions[0], junctions[1]], [arcs[0], arcs[1]]);
+        self.add_split_circle_arcs(source, circle_id, circle.center, [cut0, cut1], [arc0, arc1])?;
+        self.retire_entity_and_relations(circle_id)?;
+        Ok(SketchSplitReport {
+            created_curves: arcs,
+            retired_curves: vec![circle_id],
+            junction_points: junctions,
+        })
+    }
+
+    fn add_split_circle_arcs(
+        &mut self,
+        source: &Self,
+        circle_id: SketchEntityId,
+        center: SketchEntityId,
+        [cut0, cut1]: [SketchEntityId; 2],
+        [arc0, arc1]: [SketchEntityId; 2],
+    ) -> Result<(), SketchEntityEditError> {
+        let err = SketchEntityEditError::Sketch;
+        self.add_arc(arc0, center, [cut0, cut1], true)
+            .map_err(err)?;
+        self.add_arc(arc1, center, [cut1, cut0], true)
+            .map_err(err)?;
         self.copy_entity_roles(source, circle_id, arc0)
-            .map_err(SketchEntityEditError::Sketch)?;
-        self.copy_entity_roles(source, circle_id, arc1)
-            .map_err(SketchEntityEditError::Sketch)?;
-        let retired = BTreeSet::from([circle_id]);
+            .map_err(err)?;
+        self.copy_entity_roles(source, circle_id, arc1).map_err(err)
+    }
+
+    pub(super) fn retire_entity_and_relations(
+        &mut self,
+        entity: SketchEntityId,
+    ) -> Result<(), SketchEntityEditError> {
+        let retired = BTreeSet::from([entity]);
         self.retain_surviving_geometry(&retired);
         self.remove_owned_relations(&retired)
             .map_err(SketchEntityEditError::Sketch)?;
         self.remove_dangling_relations()
             .map_err(SketchEntityEditError::Sketch)?;
-        Ok(SketchSplitReport {
-            created_curves: vec![arc0, arc1],
-            retired_curves: vec![circle_id],
-            junction_points: vec![cut0, cut1],
-        })
+        Ok(())
     }
 
     fn apply_split_arc_cuts(
@@ -150,42 +179,57 @@ impl Sketch2D {
         cuts: &[[f64; 2]],
         reserve: &mut impl FnMut() -> Result<SketchEntityId, RecipeIdError>,
     ) -> Result<SketchSplitReport, SketchEntityEditError> {
-        if cuts.is_empty() {
-            return Err(SketchEntityEditError::Sketch(SketchError::Definition(
-                format!("split arc {arc_id:?}: expected at least one cut point"),
-            )));
-        }
+        require_nonempty_cuts("arc", arc_id, cuts)?;
         let original = *self.arc(arc_id).map_err(SketchEntityEditError::Sketch)?;
-        for &cut in cuts {
-            require_position(cut).map_err(SketchEntityEditError::Sketch)?;
-        }
-        let ids = self.reserve_edit_identities(cuts.len() * 2, reserve)?;
-        let (junctions, new_arcs) = ids.split_at(cuts.len());
-        for (&junction, &cut) in junctions.iter().zip(cuts.iter()) {
-            self.add_defining_point(junction, cut)
-                .map_err(SketchEntityEditError::Sketch)?;
-        }
+        let (junctions, new_arcs) = self.reserve_cut_junctions(cuts, reserve)?;
         self.rewire_arc_endpoint(original.id, false, junctions[0])
             .map_err(SketchEntityEditError::Sketch)?;
-        for index in 0..cuts.len() {
-            let start_pt = junctions[index];
-            let end_pt = junctions.get(index + 1).copied().unwrap_or(original.end);
-            let created = new_arcs[index];
-            self.add_arc(
-                created,
-                original.center,
-                [start_pt, end_pt],
-                original.counter_clockwise,
-            )
-            .map_err(SketchEntityEditError::Sketch)?;
+        self.append_split_arcs(source, original, &junctions, &new_arcs)?;
+        Ok(split_report(new_arcs, Vec::new(), junctions))
+    }
+
+    fn append_split_arcs(
+        &mut self,
+        source: &Self,
+        original: super::SketchArc2D,
+        junctions: &[SketchEntityId],
+        new_arcs: &[SketchEntityId],
+    ) -> Result<(), SketchEntityEditError> {
+        let err = SketchEntityEditError::Sketch;
+        for (i, &created) in new_arcs.iter().enumerate() {
+            let end_pt = junctions.get(i + 1).copied().unwrap_or(original.end);
+            let ccw = original.counter_clockwise;
+            self.add_arc(created, original.center, [junctions[i], end_pt], ccw)
+                .map_err(err)?;
             self.copy_entity_roles(source, original.id, created)
-                .map_err(SketchEntityEditError::Sketch)?;
+                .map_err(err)?;
         }
-        Ok(SketchSplitReport {
-            created_curves: new_arcs.to_vec(),
-            retired_curves: Vec::new(),
-            junction_points: junctions.to_vec(),
-        })
+        Ok(())
+    }
+}
+
+fn require_nonempty_cuts(
+    kind: &str,
+    entity: SketchEntityId,
+    cuts: &[[f64; 2]],
+) -> Result<(), SketchEntityEditError> {
+    if cuts.is_empty() {
+        return Err(SketchEntityEditError::Sketch(SketchError::Definition(
+            format!("split {kind} {entity:?}: expected at least one cut point"),
+        )));
+    }
+    Ok(())
+}
+
+fn split_report(
+    created_curves: Vec<SketchEntityId>,
+    retired_curves: Vec<SketchEntityId>,
+    junction_points: Vec<SketchEntityId>,
+) -> SketchSplitReport {
+    SketchSplitReport {
+        created_curves,
+        retired_curves,
+        junction_points,
     }
 }
 
