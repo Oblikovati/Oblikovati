@@ -42,7 +42,7 @@ undocumented = 110
 
 [crates.oblikovati-head]
 long = 299
-undocumented = 5
+undocumented = 0
 
 [crates.oblikovati-parameters]
 long = 69
@@ -86,4 +86,4 @@ undocumented = 0
 
 [crates.oblikovati-workspace]
 long = 200
-undocumented = 62
+undocumented = 0

@@ -72,6 +72,7 @@ pub struct PendingRpc {
 }
 
 impl PendingRpc {
+    /// Send the completed wire response back to the waiting client thread.
     pub fn respond(self, response: WireResponse) {
         let _ = self.reply.send(response);
     }
@@ -133,6 +134,7 @@ impl AutomationTcpServer {
         })
     }
 
+    /// Return the bound local loopback socket address of this automation listener.
     pub fn local_addr(&self) -> SocketAddr {
         self.local_addr
     }
