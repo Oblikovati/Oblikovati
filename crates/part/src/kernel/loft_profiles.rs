@@ -15,12 +15,13 @@ use crate::{
     },
 };
 use martensite_tkbrep::topods::{Builder, Shell};
-use martensite_tkgeombase::gprop::GProps;
 use martensite_tkoffset::guided_loft::{
     GuidedLoftOptions, LoftGuideRail, LoftSectionStation, build_guided_loft,
 };
-use martensite_tktopalgo::brep_gprop::BRepGProp;
-use oblikovati_sketch::SketchPlane;
+
+#[path = "loft_guided_faces.rs"]
+mod guided_faces;
+use guided_faces::{guided_wall_lineage, split_guided_faces};
 
 /// The checked body, and the source curves of each face of its wall.
 pub(crate) struct ProfileLoftCandidate {
@@ -163,7 +164,8 @@ fn guided_solid_loft(
         profiles[0].sketch.plane,
         profiles[profiles.len() - 1].sketch.plane,
     ];
-    let (caps, wall) = split_guided_faces(&solid, sections[0].sketch, planes, tolerance.max(1e-3))?;
+    let (caps, wall_faces) = split_guided_faces(&solid, planes, tolerance.max(1e-3))?;
+    let wall = guided_wall_lineage(&wall_faces, &caps, sections, tolerance.max(1e-2))?;
     verify_faces(&solid, &sources(&caps, &wall))?;
     Ok(SolidLoft { solid, caps, wall })
 }
@@ -221,85 +223,6 @@ fn rail_source<'a>(rail: &ResolvedLoftRail<'a>) -> crate::history::ResolvedDocum
         plane: rail.sketch.plane,
         verification: rail.sketch.verification,
     }
-}
-
-type GuidedFaces = ([Shape; 2], Vec<(Vec<u64>, Shape)>);
-
-struct GuidedFaceClassifier {
-    first_sketch: u64,
-    planes: [SketchPlane; 2],
-    tol: f64,
-    start: Option<Shape>,
-    end: Option<Shape>,
-    wall: Vec<(Vec<u64>, Shape)>,
-}
-
-impl GuidedFaceClassifier {
-    fn new(first_sketch: u64, planes: [SketchPlane; 2], tol: f64) -> Self {
-        Self {
-            first_sketch,
-            planes,
-            tol,
-            start: None,
-            end: None,
-            wall: Vec::new(),
-        }
-    }
-
-    fn classify(&mut self, face: Shape) {
-        if self.start.is_none() && face_on_plane(&face, self.planes[0], self.tol) {
-            self.start = Some(face);
-        } else if self.end.is_none() && face_on_plane(&face, self.planes[1], self.tol) {
-            self.end = Some(face);
-        } else {
-            self.wall
-                .push((vec![self.first_sketch, (self.wall.len() + 1) as u64], face));
-        }
-    }
-}
-
-fn split_guided_faces(
-    solid: &Shape,
-    first_sketch: u64,
-    planes: [SketchPlane; 2],
-    tol: f64,
-) -> Result<GuidedFaces, EvaluationFailure> {
-    let mut cls = GuidedFaceClassifier::new(first_sketch, planes, tol);
-    for face in collect_solid_faces(solid)? {
-        cls.classify(face);
-    }
-    let (Some(start), Some(end)) = (cls.start, cls.end) else {
-        let text = "guided loft result: expected start and end cap faces".into();
-        return Err(Phase::History.refused(Kind::IncompleteHistory, Entity::Body, text));
-    };
-    Ok(([start, end], cls.wall))
-}
-
-fn collect_solid_faces(solid: &Shape) -> Result<Vec<Shape>, EvaluationFailure> {
-    let mut explorer = Explorer::new(solid, ShapeEnum::Face, ShapeEnum::Shape)
-        .map_err(|cause| native(Phase::History, "guided loft faces", cause))?;
-    let mut faces = Vec::new();
-    while explorer.more() {
-        faces.push(explorer.current().clone());
-        explorer
-            .next()
-            .map_err(|cause| native(Phase::History, "next guided loft face", cause))?;
-    }
-    Ok(faces)
-}
-
-fn face_on_plane(face: &Shape, plane: SketchPlane, tol: f64) -> bool {
-    let mut props = GProps::default();
-    if BRepGProp::surface_properties(face, &mut props, false, false).is_err() {
-        return false;
-    }
-    let c = props.centre_of_mass();
-    let origin = plane.recipe().origin;
-    let normal = plane.normal();
-    let dist = (c.x() - origin[0]) * normal[0]
-        + (c.y() - origin[1]) * normal[1]
-        + (c.z() - origin[2]) * normal[2];
-    dist.abs() <= tol
 }
 
 fn sources<'a>(caps: &'a [Shape; 2], wall: &'a [(Vec<u64>, Shape)]) -> Vec<&'a Shape> {
@@ -416,3 +339,7 @@ fn result_shape(
     crate::kernel::checked_shape::require_geometry(&shape, "loft surface")?;
     Ok(shape)
 }
+
+#[cfg(test)]
+#[path = "loft_profiles_tests.rs"]
+mod tests;

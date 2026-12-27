@@ -67,36 +67,41 @@ pub(crate) fn parse_leading_f64(raw: &str) -> Option<f64> {
         .filter(|v| v.is_finite())
 }
 
+/// Scalar slot metadata for normalizing `features.edit` scalar edits (#4445).
+/// Numeric slots leave `allowed_tokens` empty; enum-backed slots declare their exact
+/// accepted tokens (matched ASCII case-insensitively).
+pub(crate) struct ScalarEditSlot<'a> {
+    pub(crate) scalar: &'a FeatureScalar,
+    pub(crate) allowed_tokens: &'static [&'static str],
+}
+
 /// Convert each unit-bearing scalar edit into the canonical unit of its slot (`cm`, `deg`, or
 /// unitless) before any feature slice reads it (#4445). A plain number keeps its present meaning.
 pub(crate) fn normalize_edit_scalars(
     doc: &PartDocument,
-    slots: &[FeatureScalar],
+    slots: &[ScalarEditSlot<'_>],
     req: &mut EditFeatureArgs,
 ) -> Result<(), DomainError> {
     let Some(edits) = req.scalars.as_mut() else {
         return Ok(());
     };
     for edit in edits.iter_mut() {
-        let Some(slot) = slots.iter().find(|s| s.index == edit.index) else {
+        let Some(slot) = slots.iter().find(|s| s.scalar.index == edit.index) else {
             continue;
         };
-        match convert_scalar_edit(doc, slot, &edit.value) {
-            Ok(v) => edit.value = format!("{v}"),
-            Err(_) if is_unitless_enum_token(slot, &edit.value) => {}
-            Err(err) => return Err(err),
+        if is_allowed_enum_token(slot, &edit.value) {
+            continue;
         }
+        edit.value = format!("{}", convert_scalar_edit(doc, slot.scalar, &edit.value)?);
     }
     Ok(())
 }
 
-fn is_unitless_enum_token(slot: &FeatureScalar, raw: &str) -> bool {
+fn is_allowed_enum_token(slot: &ScalarEditSlot<'_>, raw: &str) -> bool {
     let trimmed = raw.trim();
-    slot.unit == "ul"
-        && !trimmed.is_empty()
-        && trimmed
-            .bytes()
-            .all(|b| b.is_ascii_alphabetic() || b == b'_' || b == b'-')
+    slot.allowed_tokens
+        .iter()
+        .any(|token| trimmed.eq_ignore_ascii_case(token))
 }
 
 fn convert_scalar_edit(
@@ -485,3 +490,7 @@ pub(crate) use self::dto::vec3_from;
 pub(crate) use crate::features::wire_plane_ref::{
     ResolvedPlaneRef, origin_plane_ref, plane_at_index, resolve_origin_or_work_plane,
 };
+
+#[cfg(test)]
+#[path = "wire_helpers_tests.rs"]
+mod tests;

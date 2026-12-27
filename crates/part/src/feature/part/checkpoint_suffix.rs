@@ -43,8 +43,9 @@ impl PartReplayCheckpoints<NamedSolid, EvaluationFailure> {
         let source = Arc::new(candidate.clone());
         let mut states = self.states[..=start].to_vec();
         let result = prefix.try_map_bodies(|_, body| rebind(body))?;
-        let ctx = (result, candidate, &source);
-        let final_state = run_checkpoint_suffix(ctx, (backend, ctrl, &mut states), &mut cancelled)?;
+        let input = SuffixInput::new(result, candidate, &source);
+        let ctx = SuffixContext::new(backend, ctrl, &mut states);
+        let final_state = run_checkpoint_suffix(input, ctx, &mut cancelled)?;
         *states.last_mut().expect("prefix boundary exists") = Arc::new(final_state);
         Ok(Self { states })
     }
@@ -101,31 +102,59 @@ fn build_suffix_controller<'a>(
     .map_err(|error| error.to_string())
 }
 
-type SuffixIn<'a> = (EvalState, &'a DocumentSnapshot, &'a Arc<DocumentSnapshot>);
-type SuffixCtx<'a, 'b> = (
-    &'a mut PartKernelEvaluator<'b>,
-    EvalController<'a>,
-    &'a mut Vec<Arc<EvalState>>,
-);
+struct SuffixInput<'a> {
+    result: EvalState,
+    candidate: &'a DocumentSnapshot,
+    source: &'a Arc<DocumentSnapshot>,
+}
+
+impl<'a> SuffixInput<'a> {
+    fn new(
+        result: EvalState,
+        candidate: &'a DocumentSnapshot,
+        source: &'a Arc<DocumentSnapshot>,
+    ) -> Self {
+        Self {
+            result,
+            candidate,
+            source,
+        }
+    }
+}
+
+struct SuffixContext<'a, 'b> {
+    backend: &'a mut PartKernelEvaluator<'b>,
+    ctrl: EvalController<'a>,
+    states: &'a mut Vec<Arc<EvalState>>,
+}
+
+impl<'a, 'b> SuffixContext<'a, 'b> {
+    fn new(
+        backend: &'a mut PartKernelEvaluator<'b>,
+        ctrl: EvalController<'a>,
+        states: &'a mut Vec<Arc<EvalState>>,
+    ) -> Self {
+        Self {
+            backend,
+            ctrl,
+            states,
+        }
+    }
+}
 
 #[allow(clippy::arc_with_non_send_sync)]
 fn run_checkpoint_suffix(
-    (mut result, candidate, source): SuffixIn<'_>,
-    (backend, mut ctrl, states): SuffixCtx<'_, '_>,
+    mut input: SuffixInput<'_>,
+    mut ctx: SuffixContext<'_, '_>,
     cancelled: &mut impl FnMut() -> bool,
 ) -> Result<EvalState, String> {
-    let mut cow = Cow::Borrowed(candidate);
-    result
-        .replay_observed(
-            &mut cow,
-            backend,
-            &mut ctrl,
-            None,
-            cancelled,
-            &mut |s, h| states.push(Arc::new(copy_state(s, h, source))),
-        )
+    let mut cow = Cow::Borrowed(input.candidate);
+    let src = input.source;
+    let mut rec = |s: &EvalState, h: &[_]| ctx.states.push(Arc::new(copy_state(s, h, src)));
+    let (res, b, c) = (&mut input.result, &mut *ctx.backend, &mut ctx.ctrl);
+    res.replay_observed(&mut cow, b, c, None, cancelled, &mut rec)
         .map_err(|e| e.to_string())?;
-    finalize_checkpoint_suffix(result, &cow, backend, ctrl, source, cancelled)
+    finalize_checkpoint_suffix(input.result, &cow, ctx.backend, ctx.ctrl, src, cancelled)
 }
 
 #[allow(clippy::arc_with_non_send_sync)]
