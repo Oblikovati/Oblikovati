@@ -110,25 +110,33 @@ pub(super) fn is_view_panel(command: &str) -> bool {
 
 /// The first empty selection field, or the last field when all are full.
 fn next_field(panel: &PropertyPanelSpec) -> Option<SheetField> {
-    let controls = panel.sections.iter().flat_map(|section| &section.controls);
-    let fields = controls.filter_map(|control| match control {
-        PanelControlSpec::Selector {
-            id,
-            label,
-            min_count,
-            selected_count,
-            ..
-        } => Some(SheetField {
-            id: id.clone(),
-            label: label.clone(),
-            is_empty: selected_count < min_count,
-        }),
-        _ => None,
-    });
-    let mut fields: Vec<_> = fields.collect();
+    let mut fields: Vec<_> = panel
+        .sections
+        .iter()
+        .flat_map(|section| &section.controls)
+        .filter_map(selector_sheet_field)
+        .collect();
     let first = fields.iter().position(|field| field.is_empty);
     let index = first.or(fields.len().checked_sub(1))?;
     Some(fields.swap_remove(index))
+}
+
+fn selector_sheet_field(control: &PanelControlSpec) -> Option<SheetField> {
+    let PanelControlSpec::Selector {
+        id,
+        label,
+        min_count,
+        selected_count,
+        ..
+    } = control
+    else {
+        return None;
+    };
+    Some(SheetField {
+        id: id.clone(),
+        label: label.clone(),
+        is_empty: selected_count < min_count,
+    })
 }
 
 /// What the click selects for a field; `Err` names what the field needs.
@@ -215,6 +223,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.status_message = self.view_tool_prompt();
             return;
         }
+        self.apply_view_panel_pick(click);
+    }
+
+    fn apply_view_panel_pick(&mut self, click: &GuiSheetPick) {
         let tool = self.workspace.repl().active_tool();
         let field = tool.and_then(|tool| next_field(&tool.panel_spec()));
         let (Some(field), Some(scene)) = (field, self.active_sheet()) else {
@@ -429,17 +441,7 @@ fn cross([x, y]: [f64; 2]) -> [Vec<[f64; 2]>; 2] {
 
 pub(super) fn fence(center: [f64; 2], rim: [f64; 2], is_box: bool) -> Vec<[f64; 2]> {
     if is_box {
-        let [dx, dy] = [0, 1].map(|k| rim[k] - center[k]);
-        let corners = [
-            [1.0, 1.0],
-            [-1.0, 1.0],
-            [-1.0, -1.0],
-            [1.0, -1.0],
-            [1.0, 1.0],
-        ];
-        return corners
-            .map(|[x, y]| [center[0] + x * dx, center[1] + y * dy])
-            .to_vec();
+        return box_fence(center, rim);
     }
     let radius = distance(center, rim);
     let angle = |step: u32| TAU * f64::from(step) / f64::from(FENCE_SEGMENTS);
@@ -447,6 +449,20 @@ pub(super) fn fence(center: [f64; 2], rim: [f64; 2], is_box: bool) -> Vec<[f64; 
     (0..=FENCE_SEGMENTS)
         .map(|step| on_circle(angle(step)))
         .collect()
+}
+
+fn box_fence(center: [f64; 2], rim: [f64; 2]) -> Vec<[f64; 2]> {
+    let [dx, dy] = [0, 1].map(|k| rim[k] - center[k]);
+    const CORNERS: [[f64; 2]; 5] = [
+        [1.0, 1.0],
+        [-1.0, 1.0],
+        [-1.0, -1.0],
+        [1.0, -1.0],
+        [1.0, 1.0],
+    ];
+    CORNERS
+        .map(|[x, y]| [center[0] + x * dx, center[1] + y * dy])
+        .to_vec()
 }
 
 /// The view that a change belongs to, for example the view of a new break.

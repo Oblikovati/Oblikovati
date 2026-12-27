@@ -249,20 +249,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// A location beside the view measures heights, and one above or below it measures widths.
     pub(super) fn plan_baseline(&self, run: &BaselineRun, at: [f64; 2]) -> Result<Plan, String> {
         let picks = &self.frame.sheet_tool.picks;
-        let first = picks.first().ok_or(SELECT)?;
-        let scene = self
-            .active_sheet()
-            .ok_or("expected a sheet in the window")?;
-        let view = first.view.and_then(|view| scene.views.get(view));
-        let (view, corners) = view.ok_or("expected geometry of a view")?;
-        let vertical = is_beside(*corners, at);
+        let (view, corners) = self.baseline_view_bounds(picks)?;
+        let vertical = is_beside(corners, at);
         let mut points: Vec<_> = picks
             .iter()
             .flat_map(|pick| measured_points(pick, vertical, at))
             .collect();
         let origin = run.origin.unwrap_or_else(|| points.remove(0));
         let layout = BaselineLayout {
-            view: view.clone(),
+            view,
             vertical,
             line_mm: at,
             is_set: run.is_set(),
@@ -270,6 +265,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             turned: run.turned.clone(),
         };
         Ok((layout, origin, points))
+    }
+
+    fn baseline_view_bounds(&self, picks: &[SheetPick]) -> Result<(String, [[f64; 2]; 2]), String> {
+        let first = picks.first().ok_or(SELECT)?;
+        let scene = self
+            .active_sheet()
+            .ok_or("expected a sheet in the window")?;
+        let (view, corners) = first
+            .view
+            .and_then(|view| scene.views.get(view))
+            .ok_or("expected geometry of a view")?;
+        Ok((view.clone(), *corners))
     }
 
     pub(super) fn places_baseline(&self) -> bool {
@@ -290,11 +297,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Ok((layout, origin, points)) = self.plan_baseline(run, at) else {
             return Vec::new();
         };
-        let kind = if layout.vertical {
-            "vertical"
-        } else {
-            "horizontal"
-        };
+        let kind = ["horizontal", "vertical"][usize::from(layout.vertical)];
         let lines = self.workspace.baseline_preview(&layout, origin, &points);
         let ghost = |(ends, text)| dimension::ghost(Dimension::Linear { kind, ends }, text);
         lines.into_iter().map(ghost).collect()

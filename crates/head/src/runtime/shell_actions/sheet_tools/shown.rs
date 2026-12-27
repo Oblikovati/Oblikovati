@@ -7,20 +7,12 @@ use oblikovati_foundation::SheetInk;
 use oblikovati_gui::{GuiSheetMark, GuiSheetTool};
 use oblikovati_workspace::DocumentFiles;
 
+type PreviewLine = (SheetInk, Vec<[f64; 2]>);
+
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// The selected geometry, and the dimension as it would be at the pointer.
     pub(in crate::runtime) fn shown_sheet_tool(&self) -> GuiSheetTool {
-        let auxiliary = self.auxiliary_preview();
-        let follows_pointer = auxiliary.is_some() || self.follows_pointer();
-        let guide = auxiliary.as_ref().map(|shown| shown.guide.clone());
-        let lines = self.ghost_lines().into_iter().chain(guide);
-        let mut preview: Vec<_> = lines.map(|line| (SheetInk::Dimension, line)).collect();
-        let mut marks = self.handles();
-        marks.extend(auxiliary.map(|shown| shown.mark));
-        for (ink, name, line) in self.named_lines() {
-            marks.push(items::line_mark(name, &line));
-            preview.push((ink, line));
-        }
+        let (preview, marks, follows_pointer) = self.sheet_preview_and_marks();
         let tool = &self.frame.sheet_tool;
         GuiSheetTool {
             preview,
@@ -34,6 +26,25 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             styles: self.offered_styles(),
             table: tool.table.selected().cloned(),
         }
+    }
+
+    fn sheet_preview_and_marks(&self) -> (Vec<PreviewLine>, Vec<GuiSheetMark>, bool) {
+        let auxiliary = self.auxiliary_preview();
+        let follows_pointer = auxiliary.is_some() || self.follows_pointer();
+        let guide = auxiliary.as_ref().map(|shown| shown.guide.clone());
+        let mut preview: Vec<_> = self
+            .ghost_lines()
+            .into_iter()
+            .chain(guide)
+            .map(|line| (SheetInk::Dimension, line))
+            .collect();
+        let mut marks = self.handles();
+        marks.extend(auxiliary.map(|shown| shown.mark));
+        for (ink, name, line) in self.named_lines() {
+            marks.push(items::line_mark(name, &line));
+            preview.push((ink, line));
+        }
+        (preview, marks, follows_pointer)
     }
 
     /// The lines that the running command would make with a click at the pointer.
@@ -70,33 +81,61 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// The lines that the sheet shows with a name.
     fn named_lines(&self) -> Vec<(SheetInk, &'static str, Vec<[f64; 2]>)> {
+        let mut out = Vec::new();
+        push_named(
+            &mut out,
+            SheetInk::Dimension,
+            "Break Guide",
+            self.break_guide(),
+        );
+        push_named(
+            &mut out,
+            SheetInk::Selected,
+            "Selected Item",
+            self.selected_item_lines(),
+        );
+        push_named(
+            &mut out,
+            SheetInk::Selected,
+            "Sketch Curve",
+            self.open_sketch_lines(),
+        );
+        out.extend(
+            self.used_lines()
+                .into_iter()
+                .map(|(n, l)| (SheetInk::Selected, n, l)),
+        );
+        out.extend(
+            self.ordinate_ghosts()
+                .into_iter()
+                .map(|(n, l)| (SheetInk::Dimension, n, l)),
+        );
+        push_named(
+            &mut out,
+            SheetInk::Selected,
+            "Selected Dimension",
+            self.highlighted_dimensions(),
+        );
+        push_named(
+            &mut out,
+            SheetInk::Dimension,
+            "Dimension Preview",
+            self.baseline_ghosts(),
+        );
+        push_named(
+            &mut out,
+            SheetInk::Selected,
+            "Selected Table",
+            self.table_outline(),
+        );
         let picks = self
             .frame
             .sheet_tool
             .picks
             .iter()
             .filter_map(pick::selected_line);
-        let picks = picks.map(|line| (SheetInk::Selected, "Selected Geometry", line));
-        let guide = self.break_guide().into_iter();
-        let selected = self.selected_item_lines().into_iter();
-        let sketch = self.open_sketch_lines().into_iter();
-        let used = self.used_lines().into_iter();
-        let baseline = self.baseline_ghosts().into_iter();
-        let guide = guide.map(|line| (SheetInk::Dimension, "Break Guide", line));
-        let selected = selected.map(|line| (SheetInk::Selected, "Selected Item", line));
-        let sketch = sketch.map(|line| (SheetInk::Selected, "Sketch Curve", line));
-        let used = used.map(|(name, line)| (SheetInk::Selected, name, line));
-        let baseline = baseline.map(|line| (SheetInk::Dimension, "Dimension Preview", line));
-        let highlighted = self.highlighted_dimensions().into_iter();
-        let highlighted = highlighted.map(|line| (SheetInk::Selected, "Selected Dimension", line));
-        let ordinates = self.ordinate_ghosts().into_iter();
-        let ordinates = ordinates.map(|(name, line)| (SheetInk::Dimension, name, line));
-        let named = guide.chain(selected).chain(sketch).chain(used);
-        let named = named.chain(ordinates);
-        let named = named.chain(highlighted);
-        let table = self.table_outline().into_iter();
-        let table = table.map(|line| (SheetInk::Selected, "Selected Table", line));
-        named.chain(baseline).chain(table).chain(picks).collect()
+        push_named(&mut out, SheetInk::Selected, "Selected Geometry", picks);
+        out
     }
 
     fn dimension_ghost(&self) -> Option<Vec<[f64; 2]>> {
@@ -106,4 +145,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let planned = dimension::plan(&tool.picks, location, direction).ok()?;
         Some(dimension::ghost(planned, location))
     }
+}
+
+fn push_named(
+    out: &mut Vec<(SheetInk, &'static str, Vec<[f64; 2]>)>,
+    ink: SheetInk,
+    label: &'static str,
+    lines: impl IntoIterator<Item = Vec<[f64; 2]>>,
+) {
+    out.extend(lines.into_iter().map(|line| (ink, label, line)));
 }

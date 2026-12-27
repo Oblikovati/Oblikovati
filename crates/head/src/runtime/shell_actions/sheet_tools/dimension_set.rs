@@ -58,20 +58,28 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ) -> Result<(), String> {
         self.dismiss_all_domain_panels(true);
         self.frame.sheet_tool.end();
-        let changed = match change {
-            Change::MakeOrigin => self.workspace.make_baseline_origin(name),
-            Change::DetachMember => self.workspace.detach_baseline_member(name),
-            Change::Arrange => self.workspace.arrange_baseline_set(name),
-            Change::DeleteMember => return self.delete_sheet_dimension(name),
-            Change::Style => return self.open_style_editor(name),
-            Change::Text => return self.edit_dimension_text(name),
-            Change::FirstArrowhead => return self.edit_dimension_arrowhead(name, true),
-            Change::SecondArrowhead => return self.edit_dimension_arrowhead(name, false),
+        match change {
+            Change::MakeOrigin | Change::DetachMember | Change::Arrange => {
+                self.apply_baseline_change(name, change)
+            }
+            Change::DeleteMember => self.delete_sheet_dimension(name),
+            Change::Style => self.open_style_editor(name),
+            Change::Text => self.edit_dimension_text(name),
+            Change::FirstArrowhead => self.edit_dimension_arrowhead(name, true),
+            Change::SecondArrowhead => self.edit_dimension_arrowhead(name, false),
             Change::AddMember | Change::Move => {
                 self.start_dimension_clicks(name, change)?;
                 self.show_sheet_prompt();
-                return Ok(());
+                Ok(())
             }
+        }
+    }
+
+    fn apply_baseline_change(&mut self, name: &str, change: Change) -> Result<(), String> {
+        let changed = match change {
+            Change::MakeOrigin => self.workspace.make_baseline_origin(name),
+            Change::DetachMember => self.workspace.detach_baseline_member(name),
+            _ => self.workspace.arrange_baseline_set(name),
         };
         changed.map_err(|cause| cause.to_string())?;
         self.status_message = "Ready".into();

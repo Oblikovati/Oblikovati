@@ -49,14 +49,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if ends_of(&values).is_none() {
             return false;
         }
-        let at = self.snapped_section_point(click);
-        let mut bends = bends_of(&values);
+        self.append_section_bend(&values, self.snapped_section_point(click));
+        true
+    }
+
+    fn append_section_bend(&mut self, values: &BTreeMap<String, PanelValue>, at: Point) {
+        let mut bends = bends_of(values);
         bends.push(at);
         let text: Vec<_> = bends.iter().map(|[x, y]| format!("{x},{y}")).collect();
         if let Err(reason) = self.give_text_field(BENDS, PanelValue::Text(text.join(";"))) {
             self.status_message = reason;
         }
-        true
     }
 
     fn snapped_section_point(&self, click: &GuiSheetPick) -> Point {
@@ -239,23 +242,18 @@ fn line_rows(drawing: u64, view: &str, is_entire: bool) -> Vec<Row> {
             checked: is_entire,
             ..row("Show Entire Line", entire)
         },
-        row(
-            "Edit 1st Arrowhead",
-            Sheet::EditSectionArrow {
-                drawing,
-                view: v(),
-                is_first: true,
-            },
-        ),
-        row(
-            "Edit 2nd Arrowhead",
-            Sheet::EditSectionArrow {
-                drawing,
-                view: v(),
-                is_first: false,
-            },
-        ),
+        section_arrow_row(drawing, view, "Edit 1st Arrowhead", true),
+        section_arrow_row(drawing, view, "Edit 2nd Arrowhead", false),
     ]
+}
+
+fn section_arrow_row(drawing: u64, view: &str, label: &str, is_first: bool) -> Row {
+    let action = Sheet::EditSectionArrow {
+        drawing,
+        view: view.to_owned(),
+        is_first,
+    };
+    Row::new(label, GuiShellAction::DrawingSheet(action))
 }
 
 #[cfg(test)]

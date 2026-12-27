@@ -83,19 +83,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn dimension_type_rows(&self, drawing: u64) -> Vec<Row> {
         let tool = &self.frame.sheet_tool;
         let options = &tool.dimension_options;
-        let snaps = Row::group(
-            "Snap Settings",
-            vec![
-                choice_row(drawing, SNAP_ENDS, options.snaps.ends),
-                choice_row(drawing, SNAP_MIDDLES, options.snaps.middles),
-            ],
-        );
-        if tool.picks.is_empty()
-            || tool
-                .picks
-                .iter()
-                .any(|p| matches!(p.shape, Shape::Round { .. }))
-        {
+        let snaps = snap_settings_row(drawing, options);
+        if tool.picks.is_empty() || has_round_pick(&tool.picks) {
             return vec![snaps];
         }
         let types = TYPES.map(|(label, kind)| choice_row(drawing, label, kind == options.kind));
@@ -147,14 +136,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn dimension_pick_refusal(&self, pick: &SheetPick) -> Option<String> {
         let tool = &self.frame.sheet_tool;
         match tool.dimension_options.kind {
-            DimensionType::LinearSum => {
-                let got = self
-                    .dimension_at(pick.at)
-                    .map_or("no dimension".to_owned(), |n| format!("{n:?}"));
-                Some(format!(
-                    "{SPACING_PROMPT}: expected a dimension with equal spaces, got {got}"
-                ))
-            }
+            DimensionType::LinearSum => Some(self.linear_sum_refusal(pick.at)),
             DimensionType::Rotated
                 if tool.picks.is_empty() && dimension::direction_of(pick).is_none() =>
             {
@@ -164,6 +146,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             }
             _ => None,
         }
+    }
+
+    fn linear_sum_refusal(&self, at: [f64; 2]) -> String {
+        let got = self
+            .dimension_at(at)
+            .map_or("no dimension".to_owned(), |n| format!("{n:?}"));
+        format!("{SPACING_PROMPT}: expected a dimension with equal spaces, got {got}")
     }
 
     /// Give a new dimension the arrowheads that the menu selected.
@@ -194,6 +183,20 @@ fn select_dimension_type(tool: &mut super::SheetToolState, label: &str) -> Resul
         tool.picks.clear();
     }
     Ok(())
+}
+
+fn snap_settings_row(drawing: u64, options: &DimensionOptions) -> Row {
+    Row::group(
+        "Snap Settings",
+        vec![
+            choice_row(drawing, SNAP_ENDS, options.snaps.ends),
+            choice_row(drawing, SNAP_MIDDLES, options.snaps.middles),
+        ],
+    )
+}
+
+fn has_round_pick(picks: &[SheetPick]) -> bool {
+    picks.iter().any(|p| matches!(p.shape, Shape::Round { .. }))
 }
 
 fn choice_row(drawing: u64, label: &'static str, checked: bool) -> Row {
