@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Feature-graph, model-state, visibility, and metadata mutations on [`PartDocument`].
 
-use super::{PartDocument, PartFeatureGraph, invariants, model_states, validation_err};
+use super::{invariants, model_states, validation_err, PartDocument, PartFeatureGraph};
 use crate::{
-    feature::{AuthoredFeature, FeatureId, part::PartFeatureDefinition},
+    feature::{part::PartFeatureDefinition, AuthoredFeature, FeatureId},
     ipart_factory::IpartFactory,
     origin_visibility::OriginItem,
     shape_generator::ShapeGeneratorStudy,

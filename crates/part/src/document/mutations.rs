@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Validated parameter, sketch, feature-graph, model-state, and metadata mutations on `PartDocument`.
 
-use super::{PartDocument, invariants, model_states, validation_err};
+use super::{invariants, model_states, validation_err, PartDocument};
 use crate::feature::FeatureId;
 use oblikovati_foundation::{Document, DomainError, ParameterId};
 use oblikovati_sketch::{DocumentSketchId, Sketch2D, SketchPlane};
@@ -126,11 +126,7 @@ impl PartDocument {
         expression: &str,
     ) -> Result<ParameterId, DomainError> {
         let id = self.find_parameter_id(name)?;
-        let prev = self
-            .parameters
-            .get(id)
-            .map(|p| p.source.clone())
-            .unwrap_or_default();
+        let prev = self.parameter_source(id);
         let mut changed = self.parameters.clone();
         changed
             .set_expression(id, expression)
@@ -141,6 +137,13 @@ impl PartDocument {
         let pid = ParameterId::new(id)?;
         self.on_parameters_changed(&[pid])?;
         Ok(pid)
+    }
+
+    fn parameter_source(&self, id: u64) -> String {
+        self.parameters
+            .get(id)
+            .map(|p| p.source.clone())
+            .unwrap_or_default()
     }
 
     fn find_parameter_id(&self, name: &str) -> Result<u64, DomainError> {
@@ -451,11 +454,19 @@ impl PartDocument {
             self.base.reservations_mut(),
             guid,
         )?;
+        self.finish_sketch_parameter_edit(&dimensions)?;
+        Ok(out)
+    }
+
+    fn finish_sketch_parameter_edit(
+        &mut self,
+        dimensions: &std::collections::BTreeSet<u64>,
+    ) -> Result<(), DomainError> {
         self.solve_dirty_sketches()?;
         self.refresh_feature_reads()?;
-        self.remove_parameters_of_deleted_dimensions(&dimensions)?;
+        self.remove_parameters_of_deleted_dimensions(dimensions)?;
         self.bump_generation();
-        Ok(out)
+        Ok(())
     }
 
     /// Run a validated mutation over the part's 3D spatial sketches with parameter and ID access.

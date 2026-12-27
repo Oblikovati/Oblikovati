@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! New constraints and dimensions of the sketches of the part (#4308).
 
-use super::{PartDocument, validation_err};
+use super::{validation_err, PartDocument};
 use crate::eval_source::SketchSolveLimits;
 use oblikovati_api::types::{
-    OVER_CONSTRAINED_APPLY_DRIVEN, OVER_CONSTRAINED_APPLY_DRIVING, OVER_CONSTRAINED_PROMPT,
-    OverConstrainedDimensionBehavior,
+    OverConstrainedDimensionBehavior, OVER_CONSTRAINED_APPLY_DRIVEN,
+    OVER_CONSTRAINED_APPLY_DRIVING, OVER_CONSTRAINED_PROMPT,
 };
 use oblikovati_api::wire::{
     AddConstraintArgs, AddConstraintResult, AddDimensionArgs, AddDimensionResult,
@@ -66,21 +66,29 @@ impl PartDocument {
         request: &AddConstraintArgs,
     ) -> Result<AddConstraintResult, DomainError> {
         let (geometry, id) = self.with_constraint(sketch, request)?;
-        let subject = format!(
-            "sketch constraint {:?} of {:?}",
-            request.kind,
-            request.entities.as_deref().unwrap_or_default()
-        );
+        self.require_unique_constraint(sketch, request, &geometry, id)?;
+        self.adopt_constraint(sketch, request, geometry)
+    }
+
+    fn require_unique_constraint(
+        &self,
+        sketch: DocumentSketchId,
+        request: &AddConstraintArgs,
+        geometry: &Sketch2D,
+        id: u64,
+    ) -> Result<(), DomainError> {
+        let entities = request.entities.as_deref().unwrap_or_default();
+        let subject = format!("sketch constraint {:?} of {entities:?}", request.kind);
         if geometry.repeated_relation(id).is_some() {
             return Err(refused(
                 subject,
                 "a new constraint; this one already exists",
             ));
         }
-        if self.adds_redundancy(sketch, &geometry)? {
+        if self.adds_redundancy(sketch, geometry)? {
             return Err(refused(subject, OVER_CONSTRAINS));
         }
-        self.adopt_constraint(sketch, request, geometry)
+        Ok(())
     }
 
     fn with_constraint(
@@ -160,20 +168,38 @@ impl PartDocument {
         let (parameter, name) = self.add_dimension_parameter(sketch, &geometry, request)?;
         let id = self.allocate_id()?;
         SketchConstraintSlice::add_dimension(&mut geometry, request, id, parameter)?;
-        let subject = || {
-            let entities = request.entities.as_deref().unwrap_or_default();
-            format!("sketch dimension {:?} of {entities:?}", request.kind)
-        };
-        // A conflict must be found before the solve, because the solve can only fail to converge.
+        self.resolve_dimension_redundancy(sketch, request, over_constrained, &mut geometry, id)?;
+        self.commit_dimension(sketch, request, geometry, id, name)
+    }
+
+    fn resolve_dimension_redundancy(
+        &self,
+        sketch: DocumentSketchId,
+        request: &AddDimensionArgs,
+        over_constrained: OverConstrainedDimensionBehavior,
+        geometry: &mut Sketch2D,
+        id: u64,
+    ) -> Result<(), DomainError> {
         let may_repeat = request.driven || over_constrained == OVER_CONSTRAINED_APPLY_DRIVING;
-        if !may_repeat && self.adds_redundancy(sketch, &geometry)? {
-            if over_constrained != OVER_CONSTRAINED_APPLY_DRIVEN {
-                return Err(refused(subject(), OVER_CONSTRAINS));
-            }
-            geometry
-                .set_dimension_reference(SketchConstraintId(id), true)
-                .map_err(invalid)?;
+        if may_repeat || !self.adds_redundancy(sketch, geometry)? {
+            return Ok(());
         }
+        if over_constrained != OVER_CONSTRAINED_APPLY_DRIVEN {
+            return Err(dimension_over_constrained(request));
+        }
+        geometry
+            .set_dimension_reference(SketchConstraintId(id), true)
+            .map_err(invalid)
+    }
+
+    fn commit_dimension(
+        &mut self,
+        sketch: DocumentSketchId,
+        request: &AddDimensionArgs,
+        geometry: Sketch2D,
+        id: u64,
+        parameter: String,
+    ) -> Result<AddDimensionResult, DomainError> {
         let index = geometry.dimension_parameters().len() - 1;
         self.replace_sketch_geometry(sketch, geometry)?;
         self.require_solved_sketch(sketch)?;
@@ -181,7 +207,7 @@ impl PartDocument {
         Ok(AddDimensionResult {
             index: index as i64,
             kind: request.kind.clone(),
-            parameter: name,
+            parameter,
             value: measured.map_err(invalid)?.0,
             dof: self.sketch_dof(sketch)?,
         })
@@ -310,14 +336,26 @@ impl PartDocument {
             .set_dimension_reference(id, driven)
             .map_err(invalid)?;
         if !driven {
-            self.keep_measured_size(&geometry, id)?;
-            if self.adds_redundancy(sketch, &geometry)? {
-                let subject = format!("sketch dimension {dimension}");
-                return Err(refused(subject, OVER_CONSTRAINS));
-            }
+            self.promote_dimension_to_driving(sketch, &geometry, id)?;
         }
         self.replace_sketch_geometry(sketch, geometry)?;
         self.require_solved_sketch(sketch)
+    }
+
+    fn promote_dimension_to_driving(
+        &mut self,
+        sketch: DocumentSketchId,
+        geometry: &Sketch2D,
+        id: SketchConstraintId,
+    ) -> Result<(), DomainError> {
+        self.keep_measured_size(geometry, id)?;
+        if self.adds_redundancy(sketch, geometry)? {
+            return Err(refused(
+                format!("sketch dimension {}", id.0),
+                OVER_CONSTRAINS,
+            ));
+        }
+        Ok(())
     }
 
     fn keep_measured_size(
@@ -326,17 +364,11 @@ impl PartDocument {
         id: SketchConstraintId,
     ) -> Result<(), DomainError> {
         let size = geometry.measure_dimension(id).map_err(invalid)?;
-        let mut owners = geometry.dimension_parameters().into_iter();
-        let owner = owners.find(|(owner, _)| *owner == id.0);
-        let (_, parameter) = owner.ok_or_else(|| {
-            refused(
-                format!("sketch dimension {}", id.0),
-                "a dimension with a parameter",
-            )
-        })?;
-        let unit = match size.dimension {
-            Dimension::Angle => "rad",
-            _ => "cm",
+        let parameter = dimension_parameter_id(geometry, id)?;
+        let unit = if size.dimension == Dimension::Angle {
+            "rad"
+        } else {
+            "cm"
         };
         self.parameters
             .set_expression(parameter, &format!("{} {unit}", size.value))
@@ -435,4 +467,24 @@ fn refused(subject: String, expected: &str) -> DomainError {
         subject,
         expected: expected.into(),
     }
+}
+
+fn dimension_over_constrained(request: &AddDimensionArgs) -> DomainError {
+    let entities = request.entities.as_deref().unwrap_or_default();
+    let subject = format!("sketch dimension {:?} of {entities:?}", request.kind);
+    refused(subject, OVER_CONSTRAINS)
+}
+
+fn dimension_parameter_id(geometry: &Sketch2D, id: SketchConstraintId) -> Result<u64, DomainError> {
+    geometry
+        .dimension_parameters()
+        .into_iter()
+        .find(|(owner, _)| *owner == id.0)
+        .map(|(_, parameter)| parameter)
+        .ok_or_else(|| {
+            refused(
+                format!("sketch dimension {}", id.0),
+                "a dimension with a parameter",
+            )
+        })
 }

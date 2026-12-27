@@ -35,23 +35,28 @@ impl PartDocument {
         &mut self,
         curves: &[SketchEntityId],
     ) -> Result<bool, DomainError> {
+        self.require_comb_eligible(curves)?;
+        let combs = &mut self.extras.curvature_combs;
+        let show = !curves.iter().all(|id| combs.contains(id));
+        if show {
+            combs.extend(curves.iter().copied());
+        } else {
+            for id in curves {
+                combs.remove(id);
+            }
+        }
+        self.bump_generation_derived();
+        Ok(show)
+    }
+
+    fn require_comb_eligible(&self, curves: &[SketchEntityId]) -> Result<(), DomainError> {
         if let Some(flat) = curves.iter().find(|id| !self.can_show_comb(**id)) {
             return Err(DomainError::Validation {
                 subject: format!("curvature comb on sketch entity {}", flat.0),
                 expected: "a circle, an arc, an ellipse, or a spline of a 2D sketch".into(),
             });
         }
-        let combs = &mut self.extras.curvature_combs;
-        let show = !curves.iter().all(|id| combs.contains(id));
-        for id in curves {
-            if show {
-                combs.insert(*id);
-            } else {
-                combs.remove(id);
-            }
-        }
-        self.bump_generation_derived();
-        Ok(show)
+        Ok(())
     }
 
     /// Hide all combs.
