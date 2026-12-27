@@ -178,7 +178,16 @@ fn inspect_parent(
             envelope.kind
         ));
     }
-    match envelope.scheme {
+    inspect_scheme(envelope.scheme, bytes, depth, known)
+}
+
+fn inspect_scheme(
+    scheme: ReferenceScheme,
+    bytes: &[u8],
+    depth: usize,
+    known: &KnownNames<'_>,
+) -> Result<(DocumentGuid, usize), String> {
+    match scheme {
         ReferenceScheme::Semantic => Ok((SemanticReferenceName::decode_document(bytes)?, 0)),
         ReferenceScheme::Derived => {
             let (view, max_depth) = view_at(bytes, depth, known)?;
@@ -293,25 +302,32 @@ fn validate_parts(
     depth: usize,
     known: &KnownNames<'_>,
 ) -> Result<usize, String> {
-    let document = view.document;
     validate_header(view.feature, view.kind, view.role, depth)?;
     validate_parent_list(&view.parents)?;
     let mut subtree_depth = 1;
     for parent in &view.parents {
-        if parent.len() > u16::MAX as usize {
-            return Err(format!(
-                "derived parent {parent:?}: expected a bounded name in document {document}"
-            ));
-        }
-        let (parent_doc, parent_depth) = inspect_parent(parent, depth + 1, known)?;
-        if parent_doc != document {
-            return Err(format!(
-                "derived parent {parent:?}: expected a bounded name in document {document}"
-            ));
-        }
+        let parent_depth = validate_parent(parent, view.document, depth, known)?;
         subtree_depth = subtree_depth.max(parent_depth + 1);
     }
     Ok(subtree_depth)
+}
+
+fn validate_parent(
+    parent: &[u8],
+    document: DocumentGuid,
+    depth: usize,
+    known: &KnownNames<'_>,
+) -> Result<usize, String> {
+    let invalid =
+        || format!("derived parent {parent:?}: expected a bounded name in document {document}");
+    if parent.len() > u16::MAX as usize {
+        return Err(invalid());
+    }
+    let (parent_doc, parent_depth) = inspect_parent(parent, depth + 1, known)?;
+    if parent_doc != document {
+        return Err(invalid());
+    }
+    Ok(parent_depth)
 }
 
 /// A validated name that borrows its bytes. A nested name is checked at each level, and a copy of
@@ -366,6 +382,13 @@ fn view_at<'a>(
     depth: usize,
     known: &KnownNames<'_>,
 ) -> Result<(DerivedNameView<'a>, usize), String> {
+    let envelope = decode_derived_envelope(bytes, depth)?;
+    let view = parse_derived_view(envelope)?;
+    let subtree_depth = validate_parts(&view, depth, known)?;
+    Ok((view, subtree_depth))
+}
+
+fn decode_derived_envelope(bytes: &[u8], depth: usize) -> Result<ReferenceEnvelope<'_>, String> {
     if depth >= MAX_DEPTH || bytes.len() > MAX_BYTES + 21 {
         return Err(format!(
             "derived reference depth {depth}, bytes {}: expected depth below {MAX_DEPTH} and bounded bytes",
@@ -379,9 +402,12 @@ fn view_at<'a>(
             envelope.scheme
         ));
     }
+    Ok(envelope)
+}
+
+fn parse_derived_view(envelope: ReferenceEnvelope<'_>) -> Result<DerivedNameView<'_>, String> {
     let mut reader = Reader(envelope.payload);
     let guid: [u8; 16] = reader.take(16)?.try_into().expect("validated GUID length");
-    let document = DocumentGuid::from_bytes(guid);
     let role_len = reader.byte()? as usize;
     let role = std::str::from_utf8(reader.take(role_len)?).map_err(|cause| cause.to_string())?;
     let parents = reader.parents()?;
@@ -391,15 +417,13 @@ fn view_at<'a>(
             reader.0.len()
         ));
     }
-    let view = DerivedNameView {
-        document,
+    Ok(DerivedNameView {
+        document: DocumentGuid::from_bytes(guid),
         feature: envelope.context,
         kind: envelope.kind,
         role,
         parents,
-    };
-    let subtree_depth = validate_parts(&view, depth, known)?;
-    Ok((view, subtree_depth))
+    })
 }
 
 struct Reader<'a>(&'a [u8]);

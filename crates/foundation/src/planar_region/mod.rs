@@ -50,14 +50,7 @@ impl PlanarRegion {
             .collect();
         let mut alone = Vec::new();
         for hole in others {
-            let owner = regions
-                .iter_mut()
-                .filter(|region| ring::encloses(&region.outer, &hole))
-                .min_by(|a, b| ring::signed_area(&a.outer).total_cmp(&ring::signed_area(&b.outer)));
-            match owner {
-                Some(owner) => owner.holes.push(hole),
-                None => alone.push(hole),
-            }
+            assign_hole(&mut regions, &mut alone, hole);
         }
         (regions, alone)
     }
@@ -126,6 +119,17 @@ impl PlanarRegion {
 
     fn loops(&self) -> impl Iterator<Item = &Vec<[f64; 2]>> {
         std::iter::once(&self.outer).chain(&self.holes)
+    }
+}
+
+fn assign_hole(regions: &mut [PlanarRegion], alone: &mut Vec<Vec<[f64; 2]>>, hole: Vec<[f64; 2]>) {
+    let owner = regions
+        .iter_mut()
+        .filter(|region| ring::encloses(&region.outer, &hole))
+        .min_by(|a, b| ring::signed_area(&a.outer).total_cmp(&ring::signed_area(&b.outer)));
+    match owner {
+        Some(owner) => owner.holes.push(hole),
+        None => alone.push(hole),
     }
 }
 

@@ -93,12 +93,7 @@ impl PlanarArc {
 
     pub(super) fn map_similar(self, place: impl Fn([f64; 2]) -> [f64; 2]) -> Self {
         let center = place(self.center);
-        let offset = |to: [f64; 2]| {
-            let tip = place([self.center[0] + to[0], self.center[1] + to[1]]);
-            [tip[0] - center[0], tip[1] - center[1]]
-        };
-        let major = offset(self.axis.map(|c| c * self.radii[0]));
-        let minor = offset([-self.axis[1] * self.radii[0], self.axis[0] * self.radii[0]]);
+        let (major, minor) = self.mapped_axes(center, &place);
         let radius = major[0].hypot(major[1]);
         let side = turn_side(major, minor);
         let moved = Self {
@@ -114,6 +109,27 @@ impl PlanarArc {
         } else {
             moved
         }
+    }
+
+    fn mapped_axes(
+        self,
+        center: [f64; 2],
+        place: &impl Fn([f64; 2]) -> [f64; 2],
+    ) -> ([f64; 2], [f64; 2]) {
+        let r = self.radii[0];
+        let major = mapped_offset(
+            self.center,
+            center,
+            [self.axis[0] * r, self.axis[1] * r],
+            place,
+        );
+        let minor = mapped_offset(
+            self.center,
+            center,
+            [-self.axis[1] * r, self.axis[0] * r],
+            place,
+        );
+        (major, minor)
     }
 
     /// The parameter of the last point.
@@ -177,6 +193,16 @@ impl PlanarArc {
 
 fn dot(a: [f64; 2], b: [f64; 2]) -> f64 {
     a[0] * b[0] + a[1] * b[1]
+}
+
+fn mapped_offset(
+    origin: [f64; 2],
+    mapped_origin: [f64; 2],
+    offset: [f64; 2],
+    place: &impl Fn([f64; 2]) -> [f64; 2],
+) -> [f64; 2] {
+    let tip = place([origin[0] + offset[0], origin[1] + offset[1]]);
+    [tip[0] - mapped_origin[0], tip[1] - mapped_origin[1]]
 }
 
 fn turn_side(major: [f64; 2], minor: [f64; 2]) -> f64 {

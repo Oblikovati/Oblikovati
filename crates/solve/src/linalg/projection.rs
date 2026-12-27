@@ -57,18 +57,7 @@ impl ColumnPivotedQr {
         preference: &DenseMatrix,
         rank_tolerance: f64,
     ) -> Result<ColumnPivotedQr, LinearAlgebraError> {
-        if preference.rows().len() != self.triangular.len() {
-            return Err(LinearAlgebraError(format!(
-                "preference rows {}: expected {} variables",
-                preference.rows().len(),
-                self.triangular.len()
-            )));
-        }
-        if !rank_tolerance.is_finite() || rank_tolerance <= 0.0 || rank_tolerance >= 1.0 {
-            return Err(LinearAlgebraError(format!(
-                "rank tolerance {rank_tolerance:?}: expected a finite value strictly between 0 and 1"
-            )));
-        }
+        validate_preference_inputs(preference, self.triangular.len(), rank_tolerance)?;
         let columns = self.project_preference_columns(preference, rank_tolerance)?;
         let projected = DenseMatrix::new(self.triangular.len(), columns)?.transpose();
         ColumnPivotedQr::factor(&projected, rank_tolerance)
@@ -103,17 +92,7 @@ impl ColumnPivotedQr {
     /// assert_eq!(free_motion.len(), 2);
     /// ```
     pub fn project_orthogonal(&self, values: &[f64]) -> Result<Vec<f64>, LinearAlgebraError> {
-        if values.len() != self.triangular.len() {
-            return Err(LinearAlgebraError(format!(
-                "projection vector length {}: expected {} rows",
-                values.len(),
-                self.triangular.len()
-            )));
-        }
-        let mut projected = values
-            .iter()
-            .map(|&value| finite(value, "projection vector"))
-            .collect::<Result<Vec<_>, _>>()?;
+        let mut projected = validate_projection_vector(values, self.triangular.len())?;
         for (pivot, vector) in self.reflectors.iter().enumerate() {
             reflector::apply(&mut projected[pivot..], vector)?;
         }
@@ -177,6 +156,41 @@ impl ColumnPivotedQr {
             .fold(0.0_f64, |norm, entry| norm.hypot(*entry));
         finite(norm * norm, "coordinate projection squared residual")
     }
+}
+
+fn validate_preference_inputs(
+    preference: &DenseMatrix,
+    variables: usize,
+    rank_tolerance: f64,
+) -> Result<(), LinearAlgebraError> {
+    if preference.rows().len() != variables {
+        return Err(LinearAlgebraError(format!(
+            "preference rows {}: expected {variables} variables",
+            preference.rows().len()
+        )));
+    }
+    if !rank_tolerance.is_finite() || rank_tolerance <= 0.0 || rank_tolerance >= 1.0 {
+        return Err(LinearAlgebraError(format!(
+            "rank tolerance {rank_tolerance:?}: expected a finite value strictly between 0 and 1"
+        )));
+    }
+    Ok(())
+}
+
+fn validate_projection_vector(
+    values: &[f64],
+    expected_rows: usize,
+) -> Result<Vec<f64>, LinearAlgebraError> {
+    if values.len() != expected_rows {
+        return Err(LinearAlgebraError(format!(
+            "projection vector length {}: expected {expected_rows} rows",
+            values.len()
+        )));
+    }
+    values
+        .iter()
+        .map(|&value| finite(value, "projection vector"))
+        .collect()
 }
 
 fn validate_targets(preference: &DenseMatrix, targets: &[f64]) -> Result<(), LinearAlgebraError> {

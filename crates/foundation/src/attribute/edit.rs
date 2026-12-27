@@ -31,25 +31,10 @@ impl DocumentAttributes {
     ) -> Result<(), AttributeError> {
         require_name(set)?;
         require_name(name)?;
-        metadata_value::validate(&value).map_err(|expected| {
-            AttributeError(format!(
-                "attribute {set:?}/{name:?} value {value:?}: expected {expected}"
-            ))
-        })?;
+        validate_attribute_value(set, name, &value)?;
         self.ensure_set(target, set)?;
         let attributes = &mut self.set_mut(target, set).expect("created set").attributes;
-        let value = metadata_value::normalize(value);
-        if let Some(attribute) = attributes
-            .iter_mut()
-            .find(|attribute| attribute.name == name)
-        {
-            attribute.value = value;
-            return Ok(());
-        }
-        attributes.push(ObjectAttribute {
-            name: name.into(),
-            value,
-        });
+        upsert_attribute(attributes, name, metadata_value::normalize(value));
         Ok(())
     }
 
@@ -109,4 +94,27 @@ fn require_name(name: &str) -> Result<(), AttributeError> {
         )));
     }
     Ok(())
+}
+
+fn validate_attribute_value(
+    set: &str,
+    name: &str,
+    value: &VariantValue,
+) -> Result<(), AttributeError> {
+    metadata_value::validate(value).map_err(|expected| {
+        AttributeError(format!(
+            "attribute {set:?}/{name:?} value {value:?}: expected {expected}"
+        ))
+    })
+}
+
+fn upsert_attribute(attributes: &mut Vec<ObjectAttribute>, name: &str, value: VariantValue) {
+    if let Some(attribute) = attributes.iter_mut().find(|item| item.name == name) {
+        attribute.value = value;
+        return;
+    }
+    attributes.push(ObjectAttribute {
+        name: name.into(),
+        value,
+    });
 }

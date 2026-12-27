@@ -49,6 +49,14 @@ impl ColumnPivotedQr {
     /// Example: `let motion = qr.minimum_norm_transpose(&targets)?;`.
     pub fn minimum_norm_transpose(&self, rhs: &[f64]) -> Result<Vec<f64>, LinearAlgebraError> {
         self.validate_transpose_rhs(rhs)?;
+        let mut result = self.forward_substitute_transpose(rhs)?;
+        for (pivot, vector) in self.reflectors.iter().enumerate().rev() {
+            reflector::apply(&mut result[pivot..], vector)?;
+        }
+        Ok(result)
+    }
+
+    fn forward_substitute_transpose(&self, rhs: &[f64]) -> Result<Vec<f64>, LinearAlgebraError> {
         let mut result = vec![0.0; self.triangular.len()];
         for pivot in 0..self.rank() {
             let target = finite(
@@ -58,13 +66,8 @@ impl ColumnPivotedQr {
             let known: f64 = (0..pivot)
                 .map(|row| self.triangular[row][pivot] * result[row])
                 .sum();
-            result[pivot] = finite(
-                (target - known) / self.triangular[pivot][pivot],
-                "transpose solution",
-            )?;
-        }
-        for (pivot, vector) in self.reflectors.iter().enumerate().rev() {
-            reflector::apply(&mut result[pivot..], vector)?;
+            let value = (target - known) / self.triangular[pivot][pivot];
+            result[pivot] = finite(value, "transpose solution")?;
         }
         Ok(result)
     }
@@ -89,6 +92,18 @@ impl ColumnPivotedQr {
     /// Solve a full-column-rank least-squares system; singular/wide systems are refused.
     /// Example: `let solution = qr.least_squares(&rhs)?;`.
     pub fn least_squares(&self, rhs: &[f64]) -> Result<Vec<f64>, LinearAlgebraError> {
+        self.validate_least_squares_rhs(rhs)?;
+        let mut projected: Vec<f64> = rhs
+            .iter()
+            .map(|entry| finite(entry / self.scale, "scaled right-hand side"))
+            .collect::<Result<_, _>>()?;
+        for (pivot, vector) in self.reflectors.iter().enumerate() {
+            reflector::apply(&mut projected[pivot..], vector)?;
+        }
+        self.back_substitute(&projected)
+    }
+
+    fn validate_least_squares_rhs(&self, rhs: &[f64]) -> Result<(), LinearAlgebraError> {
         if rhs.len() != self.triangular.len() {
             return Err(LinearAlgebraError(format!(
                 "right-hand side length {}: expected {} rows",
@@ -103,14 +118,7 @@ impl ColumnPivotedQr {
                 self.permutation.len()
             )));
         }
-        let mut projected: Vec<f64> = rhs
-            .iter()
-            .map(|entry| finite(entry / self.scale, "scaled right-hand side"))
-            .collect::<Result<_, _>>()?;
-        for (pivot, vector) in self.reflectors.iter().enumerate() {
-            reflector::apply(&mut projected[pivot..], vector)?;
-        }
-        self.back_substitute(&projected)
+        Ok(())
     }
 
     fn back_substitute(&self, rhs: &[f64]) -> Result<Vec<f64>, LinearAlgebraError> {

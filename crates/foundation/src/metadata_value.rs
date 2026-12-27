@@ -2,6 +2,7 @@
 
 use oblikovati_api::types::VariantValue;
 
+/// Validate that a metadata variant is initialized and contains only finite numbers.
 pub fn validate(value: &VariantValue) -> Result<(), &'static str> {
     if matches!(value, VariantValue::Uninitialized)
         || matches!(value, VariantValue::Double(number) if !number.is_finite())
@@ -11,6 +12,7 @@ pub fn validate(value: &VariantValue) -> Result<(), &'static str> {
     Ok(())
 }
 
+/// Normalize empty byte arrays to their canonical default representation.
 pub fn normalize(value: VariantValue) -> VariantValue {
     // Go BytesValue copies onto a nil slice; empty input therefore has one canonical form.
     match value {
@@ -19,6 +21,7 @@ pub fn normalize(value: VariantValue) -> VariantValue {
     }
 }
 
+/// Compare two metadata variants using bitwise equality for floating-point values.
 pub fn same(left: &VariantValue, right: &VariantValue) -> bool {
     match (left, right) {
         (VariantValue::Double(left), VariantValue::Double(right)) => {

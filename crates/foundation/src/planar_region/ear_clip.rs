@@ -24,17 +24,7 @@ pub(super) fn clip_ears(
     let mut corners = Corners::of_ring(points, ring);
     let mut at = 0;
     while corners.left > 2 {
-        let Some(ear) = corners.next_ear(at) else {
-            at = corners.drop_flat_corner(at).ok_or_else(|| {
-                let found = format!("{} corners at {:?}", corners.left, points[ring[at]]);
-                refusal(&found, "a simple loop")
-            })?;
-            continue;
-        };
-        triangles.push(corners.triangle(ear).map(|corner| ring[corner]));
-        // The step past the neighbour spreads the ears, thus fewer triangles are thin.
-        let next = corners.remove(ear);
-        at = corners.after[next];
+        at = corners.clip_one(at, &mut triangles)?;
     }
     Ok(triangles)
 }
@@ -50,6 +40,23 @@ impl<'a> Corners<'a> {
             left: count,
             inner: (0..count).collect(),
         }
+    }
+
+    fn clip_one(
+        &mut self,
+        at: usize,
+        triangles: &mut Vec<[usize; 3]>,
+    ) -> Result<usize, DomainError> {
+        let Some(ear) = self.next_ear(at) else {
+            return self.drop_flat_corner(at).ok_or_else(|| {
+                let found = format!("{} corners at {:?}", self.left, self.point(at));
+                refusal(&found, "a simple loop")
+            });
+        };
+        triangles.push(self.triangle(ear).map(|corner| self.ring[corner]));
+        // The step past the neighbour spreads the ears, thus fewer triangles are thin.
+        let next = self.remove(ear);
+        Ok(self.after[next])
     }
 
     fn point(&self, corner: usize) -> [f64; 2] {

@@ -12,6 +12,7 @@ pub(super) struct Policy<'a, F> {
     cancelled: &'a mut F,
 }
 impl<'a, F: FnMut() -> bool> Policy<'a, F> {
+    /// Validate resource limits and poll cancellation before starting exact arithmetic.
     pub fn new(limits: AffineLimits, cancelled: &'a mut F) -> Result<Self, AffinePreferenceError> {
         if limits.max_order == 0
             || limits.max_order > MAX_ORDER
@@ -26,12 +27,14 @@ impl<'a, F: FnMut() -> bool> Policy<'a, F> {
         policy.poll()?;
         Ok(policy)
     }
+    /// Check the cancellation callback and abort if cancellation was requested.
     pub fn poll(&mut self) -> Result<(), AffinePreferenceError> {
         if (self.cancelled)() {
             return Err(AffinePreferenceError::Cancelled);
         }
         Ok(())
     }
+    /// Verify that a rational intermediate stays within the configured bit-length cap.
     pub fn check(&self, value: &BigRational) -> Result<(), AffinePreferenceError> {
         let bits = value.numer().bits().max(value.denom().bits());
         if bits > self.limits.max_bits {

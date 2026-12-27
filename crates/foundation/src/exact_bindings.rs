@@ -101,6 +101,15 @@ impl<Entity> ExactReferenceBindings<Entity> {
             require_kind(&decode_envelope(encoded)?, expected_kind)?;
             return Ok(&found.entity);
         }
+        self.bind_canonical(document, encoded, expected_kind)
+    }
+
+    fn bind_canonical(
+        &self,
+        document: DocumentGuid,
+        encoded: &[u8],
+        expected_kind: u32,
+    ) -> Result<&Entity, String> {
         let (envelope, _) = decoded_binding_key(encoded, document, &self.entries)?;
         require_kind(&envelope, expected_kind)?;
         let canonical = envelope
@@ -175,23 +184,8 @@ fn decoded_binding_key<'a, Entity>(
     admitted: &NameIndex<Entity>,
 ) -> Result<(ReferenceEnvelope<'a>, Option<usize>), String> {
     let envelope = decode_envelope(encoded)?;
-    if !matches!(envelope.kind, 1..=4 | 10 | 11 | 20 | 21) {
-        return Err(format!(
-            "reference kind {}: expected face/edge/vertex/body (1..4), feature (10), parameter (11), document (20), or external (21)",
-            envelope.kind
-        ));
-    }
-    let actual = match envelope.scheme {
-        ReferenceScheme::Semantic => Some((SemanticReferenceName::decode_document(encoded)?, 0)),
-        ReferenceScheme::Derived => {
-            let known = |name: &[u8]| {
-                let depth = admitted.get(name).and_then(|found| found.depth);
-                depth.map(|depth| (document, depth))
-            };
-            Some(check_topology_name(encoded, &known)?)
-        }
-        ReferenceScheme::Legacy | ReferenceScheme::Current => None,
-    };
+    validate_reference_kind(envelope.kind)?;
+    let actual = resolve_scheme_document(&envelope, encoded, document, admitted)?;
     if let Some((actual, _)) = actual
         && actual != document
     {
@@ -199,6 +193,46 @@ fn decoded_binding_key<'a, Entity>(
     }
     let depth = actual.filter(|_| matches!(envelope.kind, 1..=4));
     Ok((envelope, depth.map(|(_, depth)| depth)))
+}
+
+fn validate_reference_kind(kind: u32) -> Result<(), String> {
+    if !matches!(kind, 1..=4 | 10 | 11 | 20 | 21) {
+        return Err(format!(
+            "reference kind {kind}: expected face/edge/vertex/body (1..4), feature (10), parameter (11), document (20), or external (21)"
+        ));
+    }
+    Ok(())
+}
+
+fn resolve_scheme_document<Entity>(
+    envelope: &ReferenceEnvelope<'_>,
+    encoded: &[u8],
+    document: DocumentGuid,
+    admitted: &NameIndex<Entity>,
+) -> Result<Option<(DocumentGuid, usize)>, String> {
+    match envelope.scheme {
+        ReferenceScheme::Semantic => {
+            Ok(Some((SemanticReferenceName::decode_document(encoded)?, 0)))
+        }
+        ReferenceScheme::Derived => {
+            Ok(Some(resolve_derived_document(encoded, document, admitted)?))
+        }
+        ReferenceScheme::Legacy | ReferenceScheme::Current => Ok(None),
+    }
+}
+
+fn resolve_derived_document<Entity>(
+    encoded: &[u8],
+    document: DocumentGuid,
+    admitted: &NameIndex<Entity>,
+) -> Result<(DocumentGuid, usize), String> {
+    let known = |name: &[u8]| {
+        admitted
+            .get(name)
+            .and_then(|found| found.depth)
+            .map(|depth| (document, depth))
+    };
+    check_topology_name(encoded, &known)
 }
 
 fn insert_exact_entry<Entity>(
@@ -211,16 +245,18 @@ fn insert_exact_entry<Entity>(
     let canonical = envelope
         .encode_current()
         .map_err(|cause| cause.to_string())?;
-    match entries.entry(canonical) {
-        Entry::Vacant(slot) => {
-            slot.insert(Admitted { entity, depth });
-            Ok(())
-        }
-        Entry::Occupied(_) => Err(format!(
-            "reference context {}, kind {}, payload {:?}: expected one entity per exact name",
-            envelope.context, envelope.kind, envelope.payload
-        )),
-    }
+    let Entry::Vacant(slot) = entries.entry(canonical) else {
+        return Err(duplicate_reference(&envelope));
+    };
+    slot.insert(Admitted { entity, depth });
+    Ok(())
+}
+
+fn duplicate_reference(envelope: &ReferenceEnvelope<'_>) -> String {
+    format!(
+        "reference context {}, kind {}, payload {:?}: expected one entity per exact name",
+        envelope.context, envelope.kind, envelope.payload
+    )
 }
 
 fn missing_reference(envelope: &ReferenceEnvelope<'_>) -> String {

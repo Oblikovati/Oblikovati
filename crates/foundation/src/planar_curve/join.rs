@@ -94,23 +94,26 @@ fn arc_union(a: PlanarArc, b: PlanarArc, tolerance: f64) -> Option<PlanarArc> {
     let turn = common_carrier(a, b, tolerance)?;
     let slack = tolerance / a.radii[0];
     let [a0, a1] = [a.start.min(a.end()), a.start.max(a.end())];
-    let length = b.sweep.abs();
-    // The first turn of `b` that starts at or after the start of `a`.
     let b0 = b.start.min(b.end()) + turn;
-    let after = a0 - slack + (b0 - a0 + slack).rem_euclid(TAU);
-    let (start, end) = if after <= a1 + slack {
-        (a0, a1.max(after + length))
-    } else if after - TAU + length >= a0 - slack {
-        (after - TAU, a1.max(after - TAU + length))
-    } else {
-        return None;
-    };
+    let (start, end) = merge_arc_span([a0, a1], b0, b.sweep.abs(), slack)?;
     let sweep = end - start;
     Some(PlanarArc {
         start,
         sweep: if sweep >= TAU - slack { TAU } else { sweep },
         ..a
     })
+}
+
+fn merge_arc_span([a0, a1]: [f64; 2], b0: f64, length: f64, slack: f64) -> Option<(f64, f64)> {
+    // The first turn of `b` that starts at or after the start of `a`.
+    let after = a0 - slack + (b0 - a0 + slack).rem_euclid(TAU);
+    if after <= a1 + slack {
+        Some((a0, a1.max(after + length)))
+    } else if after - TAU + length >= a0 - slack {
+        Some((after - TAU, a1.max(after - TAU + length)))
+    } else {
+        None
+    }
 }
 
 /// The angle that changes a parameter of `b` into a parameter of `a` on the same conic.

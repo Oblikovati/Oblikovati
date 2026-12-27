@@ -102,18 +102,23 @@ impl FileAttachment {
         let source = files
             .inspect_source(&self.full_file_name)
             .map_err(|cause| file_error(&self.full_file_name, cause))?;
+        Ok(self.classify_source(source))
+    }
+
+    fn classify_source(&self, source: Option<ResolvedAttachmentSource>) -> AttachmentStatus {
         let Some(source) = source else {
-            return Ok(status(REFERENCE_MISSING, None));
+            return status(REFERENCE_MISSING, None);
         };
-        let stale = matches!(self.contents, AttachmentContents::Linked { last_known: Some(previous) } if source.modified > previous);
-        Ok(status(
-            if stale {
-                REFERENCE_OUT_OF_DATE
-            } else {
-                REFERENCE_UP_TO_DATE
-            },
-            Some(source.resolved_file_name),
-        ))
+        let stale = matches!(
+            self.contents,
+            AttachmentContents::Linked { last_known: Some(previous) } if source.modified > previous
+        );
+        let code = if stale {
+            REFERENCE_OUT_OF_DATE
+        } else {
+            REFERENCE_UP_TO_DATE
+        };
+        status(code, Some(source.resolved_file_name))
     }
 }
 
