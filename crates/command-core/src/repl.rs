@@ -42,14 +42,17 @@ impl CommandRepl {
         }
     }
 
+    /// Return a shared reference to the command catalog.
     pub fn catalog(&self) -> &CommandCatalog {
         &self.catalog
     }
 
+    /// Return a mutable reference to the command catalog.
     pub fn catalog_mut(&mut self) -> &mut CommandCatalog {
         &mut self.catalog
     }
 
+    /// Return the command window scrollback buffer.
     pub fn scrollback(&self) -> &CommandScrollback {
         self.window.scrollback()
     }
@@ -78,10 +81,12 @@ impl CommandRepl {
         self.factories.contains_key(command_id)
     }
 
+    /// Return a shared reference to the currently active interactive tool, if any.
     pub fn active_tool(&self) -> Option<&dyn InteractiveTool> {
         self.active_tool.as_deref()
     }
 
+    /// Return a mutable reference to the currently active interactive tool, if any.
     pub fn active_tool_mut(&mut self) -> Option<&mut (dyn InteractiveTool + 'static)> {
         self.active_tool.as_deref_mut()
     }
@@ -157,6 +162,7 @@ impl CommandRepl {
             .append(reason, CommandSeverity::Error);
     }
 
+    /// Report whether the command bar currently holds keyboard focus.
     pub fn is_command_bar_focused(&self) -> bool {
         self.command_bar_focused
     }

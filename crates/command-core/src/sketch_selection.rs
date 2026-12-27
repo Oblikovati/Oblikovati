@@ -24,28 +24,19 @@ impl ViewportSketchSelection {
     /// Example: `let normalized = selection.normalized();`
     pub fn normalized(&self) -> Self {
         let mut selection = self.clone();
-        selection.sketches.sort_by_key(|id| id.0);
-        selection.sketches.dedup();
-        selection
-            .entities
-            .sort_by_key(|(sketch, entity)| (sketch.0, entity.0));
-        selection.entities.dedup();
-        selection
-            .related_entities
-            .sort_by_key(|(sketch, entity)| (sketch.0, entity.0));
-        selection.related_entities.dedup();
-        selection
-            .spline_handles
-            .sort_by_key(|(sketch, entity, index)| (sketch.0, entity.0, *index));
-        selection.spline_handles.dedup();
-        selection
-            .spline_polygon_segments
-            .sort_by_key(|(sketch, entity, index)| (sketch.0, entity.0, *index));
-        selection.spline_polygon_segments.dedup();
-        selection
-            .hidden_spline_polygons
-            .sort_by_key(|(sketch, entity)| (sketch.0, entity.0));
-        selection.hidden_spline_polygons.dedup();
+        sort_dedup(&mut selection.sketches, |id| id.0);
+        sort_dedup(&mut selection.entities, |(s, e)| (s.0, e.0));
+        sort_dedup(&mut selection.related_entities, |(s, e)| (s.0, e.0));
+        sort_dedup(&mut selection.spline_handles, |(s, e, i)| (s.0, e.0, *i));
+        sort_dedup(&mut selection.spline_polygon_segments, |(s, e, i)| {
+            (s.0, e.0, *i)
+        });
+        sort_dedup(&mut selection.hidden_spline_polygons, |(s, e)| (s.0, e.0));
         selection
     }
+}
+
+fn sort_dedup<T: PartialEq, K: Ord>(items: &mut Vec<T>, key: impl Fn(&T) -> K) {
+    items.sort_by_key(key);
+    items.dedup();
 }

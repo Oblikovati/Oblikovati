@@ -49,6 +49,7 @@ pub struct KeyModifiers {
 }
 
 impl KeyModifiers {
+    /// Report whether any shortcut modifier key (Ctrl, Alt, Shift, or Super) is active.
     pub const fn any_shortcut_modifier(self) -> bool {
         self.ctrl || self.alt || self.shift || self.super_key
     }
@@ -260,8 +261,7 @@ impl KeyboardRouter {
         if ctx.modal_text_focus {
             return Some(self.route_modal_focus(event, ctx));
         }
-        // An open menu or dialog owns Escape, Enter, and letters: they must not run a command
-        // behind it and leave it open (#4308).
+        // An open menu or dialog owns Escape, Enter, and letters (#4308).
         if ctx.popup_open && !event.modifiers.ctrl && !event.modifiers.super_key {
             return Some(RouteDecision::ModalTextWidget);
         }

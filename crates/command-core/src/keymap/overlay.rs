@@ -26,40 +26,18 @@ impl Keymap {
     /// Example: `keymap.restore_saved(&store.keymap())?`.
     pub fn restore_saved(&mut self, delta: &KeymapExport) -> Result<(), String> {
         let known = KeymapExport {
-            chords: delta.chords.as_ref().map(|entries| {
-                entries
-                    .iter()
-                    .filter(|(id, _)| self.has_action(id))
-                    .map(|(id, value)| (id.clone(), value.clone()))
-                    .collect()
-            }),
-            aliases: delta.aliases.as_ref().map(|entries| {
-                entries
-                    .iter()
-                    .filter(|(id, _)| self.has_action(id))
-                    .map(|(id, value)| (id.clone(), value.clone()))
-                    .collect()
-            }),
+            chords: filter_known(delta.chords.as_ref(), |id| self.has_action(id)),
+            aliases: filter_known(delta.aliases.as_ref(), |id| self.has_action(id)),
         };
         let mut candidate = Self::new(self.actions.clone())?;
         candidate.default_aliases = self.default_aliases;
         candidate.restore_known(&known)?;
-        for (id, value) in delta
-            .chords
-            .iter()
-            .flatten()
-            .filter(|(id, _)| !self.has_action(id))
-        {
-            candidate.chords.insert(id.clone(), value.clone());
-        }
-        for (id, value) in delta
-            .aliases
-            .iter()
-            .flatten()
-            .filter(|(id, _)| !self.has_action(id))
-        {
-            candidate.aliases.insert(id.clone(), value.clone());
-        }
+        retain_unknown(&mut candidate.chords, delta.chords.as_ref(), |id| {
+            self.has_action(id)
+        });
+        retain_unknown(&mut candidate.aliases, delta.aliases.as_ref(), |id| {
+            self.has_action(id)
+        });
         *self = candidate;
         Ok(())
     }
@@ -103,11 +81,7 @@ impl Keymap {
                 continue;
             }
             let norm = chord::comparison(chord);
-            let mut others = seen.iter();
-            let conflict = others.find(|((context, other), _)| {
-                *other == norm && contexts_overlap(*context, action.context)
-            });
-            if let Some((_, previous)) = conflict {
+            if let Some(previous) = find_conflict(&seen, action.context, &norm) {
                 return Err(format!(
                     "key chord {chord:?} of {:?}: expected no conflict with action {previous:?}",
                     action.id
@@ -117,6 +91,43 @@ impl Keymap {
         }
         Ok(())
     }
+}
+
+fn filter_known(
+    entries: Option<&BTreeMap<String, String>>,
+    has_action: impl Fn(&str) -> bool,
+) -> Option<BTreeMap<String, String>> {
+    entries.map(|map| {
+        map.iter()
+            .filter(|(id, _)| has_action(id))
+            .map(|(id, value)| (id.clone(), value.clone()))
+            .collect()
+    })
+}
+
+fn retain_unknown(
+    target: &mut BTreeMap<String, String>,
+    entries: Option<&BTreeMap<String, String>>,
+    has_action: impl Fn(&str) -> bool,
+) {
+    for (id, value) in entries
+        .iter()
+        .copied()
+        .flatten()
+        .filter(|(id, _)| !has_action(id))
+    {
+        target.insert(id.clone(), value.clone());
+    }
+}
+
+fn find_conflict<'a>(
+    seen: &BTreeMap<(KeymapContext, String), &'a str>,
+    context: KeymapContext,
+    norm: &str,
+) -> Option<&'a str> {
+    seen.iter()
+        .find(|((other_ctx, other), _)| *other == norm && contexts_overlap(*other_ctx, context))
+        .map(|(_, &previous)| previous)
 }
 
 fn contexts_overlap(a: KeymapContext, b: KeymapContext) -> bool {
