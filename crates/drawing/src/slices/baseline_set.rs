@@ -46,23 +46,10 @@ impl DrawingCommandSlice {
     pub fn make_baseline_origin(doc: &mut DrawingDocument, name: &str) -> Result<(), DomainError> {
         let mut members = members_with(doc, name)?;
         let first_line = nearest_line(&members);
-        let chosen = members.iter().find(|member| member.name == name).cloned();
+        let chosen = members.iter().find(|m| m.name == name).cloned();
         let chosen = chosen.ok_or_else(|| wire_err(CHANGE, format!("a member, got {name:?}")))?;
         let scale = find_view(doc, doc.active_sheet(), &chosen.view_name)?.scale;
-        for member in &mut members {
-            if member.name == name {
-                turn_around(member);
-            } else {
-                member.anchor_start_mm = chosen.anchor_end_mm;
-                member.start_on.clone_from(&chosen.end_on);
-            }
-            let (from, to) = (member.anchor_start_mm, member.anchor_end_mm);
-            member.model_value_mm = measure_linear_mm(member.kind, from, to, scale);
-            if member.model_value_mm <= NO_LENGTH_MM {
-                let expected = format!("{:?} away from the new origin", member.name);
-                return Err(wire_err(CHANGE, expected));
-            }
-        }
+        reanchor_baseline_members(&mut members, &chosen, name, scale)?;
         arrange(&mut members, first_line);
         replace(doc, members)
     }
@@ -197,6 +184,31 @@ fn arrange(members: &mut [DrawingDimensionDefinition], (line, side): (f64, f64))
         member.text_position_mm[along] = 0.5 * ends;
         member.text_position_mm[k] = line + side * STEP_MM * f64::from(row);
     }
+}
+
+fn reanchor_baseline_members(
+    members: &mut [DrawingDimensionDefinition],
+    chosen: &DrawingDimensionDefinition,
+    name: &str,
+    scale: f64,
+) -> Result<(), DomainError> {
+    for member in members {
+        if member.name == name {
+            turn_around(member);
+        } else {
+            member.anchor_start_mm = chosen.anchor_end_mm;
+            member.start_on.clone_from(&chosen.end_on);
+        }
+        let (from, to) = (member.anchor_start_mm, member.anchor_end_mm);
+        member.model_value_mm = measure_linear_mm(member.kind, from, to, scale);
+        if member.model_value_mm <= NO_LENGTH_MM {
+            return Err(wire_err(
+                CHANGE,
+                format!("{:?} away from the new origin", member.name),
+            ));
+        }
+    }
+    Ok(())
 }
 
 fn replace(

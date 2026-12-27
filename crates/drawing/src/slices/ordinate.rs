@@ -153,15 +153,16 @@ impl DrawingCommandSlice {
         if row == HIDE_ORIGIN {
             let origin = origin_of(doc, &own).ok_or_else(missing)?;
             let (origin, show) = (origin.name.clone(), !origin.indicator_visible);
-            let changed = doc.set_ordinate_origin_visibility(sheet, &origin, show);
-            return changed.map_err(|cause| wire_err(ORDINATES, cause));
+            return doc
+                .set_ordinate_origin_visibility(sheet, &origin, show)
+                .map_err(|e| wire_err(ORDINATES, e));
         }
         let mut members = members_with(doc, &own);
         for member in &mut members {
             choose(member, row)?;
         }
-        let changed = doc.update_ordinate_dimensions(sheet, members);
-        changed.map_err(|cause| wire_err(ORDINATES, cause))
+        doc.update_ordinate_dimensions(sheet, members)
+            .map_err(|e| wire_err(ORDINATES, e))
     }
 
     /// The layout and the origin that a new member of the set of `name` continues.
@@ -333,9 +334,9 @@ fn origin_at(
     (at, on): OnEdge,
 ) -> Result<String, DomainError> {
     let sheet = doc.active_sheet();
-    let is_here = |origin: &&DrawingOrdinateOrigin| {
-        let gap = (origin.origin_mm[0] - at[0]).hypot(origin.origin_mm[1] - at[1]);
-        origin.view_name == view && gap <= NO_LENGTH_MM
+    let is_here = |o: &&DrawingOrdinateOrigin| {
+        o.view_name == view
+            && (o.origin_mm[0] - at[0]).hypot(o.origin_mm[1] - at[1]) <= NO_LENGTH_MM
     };
     if let Some(found) = doc
         .ordinate_origins_on_sheet(sheet)
@@ -346,8 +347,8 @@ fn origin_at(
     }
     let mut origin = DrawingOrdinateOrigin::new("", view, at);
     origin.on = on;
-    let added = doc.add_ordinate_origin(sheet, origin);
-    added.map_err(|cause| wire_err(ORDINATES, cause))
+    doc.add_ordinate_origin(sheet, origin)
+        .map_err(|cause| wire_err(ORDINATES, cause))
 }
 
 fn first_member(

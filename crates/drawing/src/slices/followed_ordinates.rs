@@ -53,29 +53,44 @@ pub(super) fn settle_ordinates(
     sheet: usize,
     models: &DrawingModels<'_>,
 ) -> LostOrdinates {
-    let origins = doc.ordinate_origins_on_sheet(sheet).into_iter();
-    let mut origins: Vec<_> = origins.cloned().collect();
-    let ordinates = doc.ordinate_dimensions_on_sheet(sheet).into_iter();
-    let mut ordinates: Vec<_> = ordinates.cloned().collect();
+    let mut origins: Vec<_> = doc
+        .ordinate_origins_on_sheet(sheet)
+        .into_iter()
+        .cloned()
+        .collect();
+    let mut ordinates: Vec<_> = doc
+        .ordinate_dimensions_on_sheet(sheet)
+        .into_iter()
+        .cloned()
+        .collect();
     let mut lost = LostOrdinates::new();
     let views = doc.sheets().get(sheet).map_or(&[][..], |own| &own.views);
     let mut edges = SheetEdges::new(views, models);
-    let mut data = BTreeMap::new();
-    for origin in &mut origins {
-        let point = edges.follow(&origin.view_name, origin.on.as_ref(), &mut origin.origin_mm);
-        data.insert(origin.name.clone(), (origin.clone(), point));
-    }
+    let data = settle_origins(&mut origins, &mut edges);
     for own in &mut ordinates {
-        let followed = data
+        if let Some(Err(cause)) = data
             .get(&own.origin_name)
-            .map(|datum| follow(own, datum, &mut edges));
-        if let Some(Err(cause)) = followed {
+            .map(|d| follow(own, d, &mut edges))
+        {
             lost.insert(own.name.clone(), cause);
         }
     }
     drop(edges);
     write_back(doc, sheet, (origins, ordinates), &mut lost);
     lost
+}
+
+fn settle_origins(
+    origins: &mut [DrawingOrdinateOrigin],
+    edges: &mut SheetEdges<'_, '_>,
+) -> BTreeMap<String, (DrawingOrdinateOrigin, Datum)> {
+    origins
+        .iter_mut()
+        .map(|origin| {
+            let point = edges.follow(&origin.view_name, origin.on.as_ref(), &mut origin.origin_mm);
+            (origin.name.clone(), (origin.clone(), point))
+        })
+        .collect()
 }
 
 fn write_back(
@@ -143,19 +158,29 @@ fn follow(
     let mut target = own.target_mm;
     let end = edges.follow(&own.view_name, own.on.as_ref(), &mut target)?;
     let along = along(own);
-    let delta = match (start, end) {
-        (Some(start), Some(end)) => (end[along] - start[along]) * MM_PER_CM,
-        _ => {
-            let scale = edges.of_view(&own.view_name)?.scale();
-            (target[along] - origin.origin_mm[along]) / scale
-        }
-    };
-    // The label stays in its row, beside its point.
+    let delta = ordinate_delta(own, origin, (start, end), target[along], edges)?;
     own.text_position_mm[along] += target[along] - own.target_mm[along];
     own.target_mm = target;
     own.model_value_mm = delta.abs();
     own.signed_delta_mm = Some(delta);
     Ok(())
+}
+
+fn ordinate_delta(
+    own: &DrawingOrdinateDimension,
+    origin: &DrawingOrdinateOrigin,
+    (start, end): (Option<Point>, Option<Point>),
+    target_coord: f64,
+    edges: &mut SheetEdges<'_, '_>,
+) -> Result<f64, String> {
+    let along = along(own);
+    match (start, end) {
+        (Some(start), Some(end)) => Ok((end[along] - start[along]) * MM_PER_CM),
+        _ => {
+            let scale = edges.of_view(&own.view_name)?.scale();
+            Ok((target_coord - origin.origin_mm[along]) / scale)
+        }
+    }
 }
 
 /// The coordinate that an ordinate measures.
@@ -166,26 +191,34 @@ pub(super) fn along(own: &DrawingOrdinateDimension) -> usize {
 /// The labels that move because they would cover a label of their row. Each group of close labels
 /// keeps its middle, thus a label is as near to its point as the others permit.
 fn spread_labels(doc: &DrawingDocument, sheet: usize) -> Vec<DrawingOrdinateDimension> {
-    let ordinates = doc.ordinate_dimensions_on_sheet(sheet).into_iter();
-    let ordinates = ordinates.filter(|own| own.set_options.allow_broken_leaders);
+    let ordinates: Vec<_> = doc
+        .ordinate_dimensions_on_sheet(sheet)
+        .into_iter()
+        .filter(|own| own.set_options.allow_broken_leaders)
+        .collect();
     let mut moved = Vec::new();
-    for row in rows(ordinates.collect()) {
-        let wanted: Vec<f64> = row
-            .iter()
-            .map(|own| own.text_position_mm[along(own)])
-            .collect();
-        let sizes: Vec<f64> = row.iter().map(|own| size_along(doc, own)).collect();
-        let places = apart(&wanted, &sizes);
-        for ((own, wanted), place) in row.into_iter().zip(wanted).zip(places) {
-            if (place - wanted).abs() > NO_LENGTH_MM {
-                let mut own = own.clone();
-                let along = along(&own);
-                own.text_position_mm[along] = place;
-                moved.push(own);
-            }
-        }
+    for row in rows(ordinates) {
+        spread_row(doc, row, &mut moved);
     }
     moved
+}
+
+fn spread_row(
+    doc: &DrawingDocument,
+    row: Vec<&DrawingOrdinateDimension>,
+    moved: &mut Vec<DrawingOrdinateDimension>,
+) {
+    let wanted: Vec<f64> = row.iter().map(|o| o.text_position_mm[along(o)]).collect();
+    let sizes: Vec<f64> = row.iter().map(|o| size_along(doc, o)).collect();
+    let places = apart(&wanted, &sizes);
+    for ((own, wanted), place) in row.into_iter().zip(wanted).zip(places) {
+        if (place - wanted).abs() > NO_LENGTH_MM {
+            let mut own = own.clone();
+            let axis = along(&own);
+            own.text_position_mm[axis] = place;
+            moved.push(own);
+        }
+    }
 }
 
 /// The labels of one view that are in one line, each row in the order of its places.
@@ -221,26 +254,28 @@ fn size_along(doc: &DrawingDocument, own: &DrawingOrdinateDimension) -> f64 {
 /// the label `k` and the next one: a regression with a fixed order, by joining of groups.
 fn apart(wanted: &[f64], sizes: &[f64]) -> Vec<f64> {
     let mut before = 0.0;
-    // Without the space that the labels before it need, each label must not be below the last one.
     let mut groups: Vec<(f64, usize)> = Vec::new();
     let mut offsets = Vec::with_capacity(wanted.len());
     for (place, size) in wanted.iter().zip(sizes) {
         offsets.push(before);
-        let mut group = (place - before, 1);
-        while let Some((level, count)) = groups.pop_if(|last| last.0 > group.0) {
-            let total = level * count as f64 + group.0 * group.1 as f64;
-            group = (total / (count + group.1) as f64, count + group.1);
-        }
-        groups.push(group);
+        push_monotonic_group(&mut groups, place - before);
         before += size;
     }
-    let levels = groups
+    groups
         .into_iter()
-        .flat_map(|(level, count)| std::iter::repeat_n(level, count));
-    levels
+        .flat_map(|(level, count)| std::iter::repeat_n(level, count))
         .zip(offsets)
         .map(|(level, offset)| level + offset)
         .collect()
+}
+
+fn push_monotonic_group(groups: &mut Vec<(f64, usize)>, value: f64) {
+    let mut group = (value, 1);
+    while let Some((level, count)) = groups.pop_if(|last| last.0 > group.0) {
+        let total = level * count as f64 + group.0 * group.1 as f64;
+        group = (total / (count + group.1) as f64, count + group.1);
+    }
+    groups.push(group);
 }
 
 #[cfg(test)]

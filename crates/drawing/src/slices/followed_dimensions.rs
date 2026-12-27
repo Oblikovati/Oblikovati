@@ -38,23 +38,30 @@ pub(super) fn followed_dimensions(
     models: &DrawingModels<'_>,
 ) -> Vec<FollowedDimension> {
     let mut edges = EdgesByView::new();
-    let dimensions = doc.dimensions_on_sheet(sheet).into_iter();
-    dimensions
-        .map(|dimension| {
-            if dimension.start_on.is_none() && dimension.end_on.is_none() {
-                return kept(dimension, None);
-            }
-            let views = &doc.sheets()[sheet].views;
-            let name = dimension.view_name.as_str();
-            let edges = edges
-                .entry(name)
-                .or_insert_with(|| edges_of(views, name, models));
-            match edges {
-                Ok(edges) => follow(dimension, edges),
-                Err(cause) => kept(dimension, Some(cause.clone())),
-            }
-        })
+    let views = &doc.sheets()[sheet].views;
+    doc.dimensions_on_sheet(sheet)
+        .into_iter()
+        .map(|dim| follow_with_cache(dim, views, models, &mut edges))
         .collect()
+}
+
+fn follow_with_cache<'a>(
+    dim: &'a DrawingDimensionDefinition,
+    views: &'a [DrawingBaseViewDefinition],
+    models: &DrawingModels<'_>,
+    cache: &mut EdgesByView<'a>,
+) -> FollowedDimension {
+    if dim.start_on.is_none() && dim.end_on.is_none() {
+        return kept(dim, None);
+    }
+    let name = dim.view_name.as_str();
+    match cache
+        .entry(name)
+        .or_insert_with(|| edges_of(views, name, models))
+    {
+        Ok(edges) => follow(dim, edges),
+        Err(cause) => kept(dim, Some(cause.clone())),
+    }
 }
 
 /// One dimension of a sheet as it is now.
@@ -172,16 +179,7 @@ fn move_circle(
     let Some(anchor) = now.start_on.as_ref() else {
         return Ok(None);
     };
-    let circle = match edges.curve(anchor) {
-        Some(PlanarCurve::Arc(arc)) if arc.is_circular() => *arc,
-        Some(_) => {
-            return Err(format!(
-                "edge {:?}: expected a circle in the view",
-                anchor.edge_key
-            ));
-        }
-        None => return Err(lost_edge(anchor)),
-    };
+    let circle = circular_edge(anchor, edges)?;
     let from = [0, 1].map(|k| now.anchor_end_mm[k] - now.anchor_start_mm[k]);
     let length = from[0].hypot(from[1]);
     let center = edges.place(circle.center).unwrap_or(now.anchor_start_mm);
@@ -189,6 +187,17 @@ fn move_circle(
     now.anchor_start_mm = center;
     now.anchor_end_mm = [0, 1].map(|k| center[k] + from[k] / length * radius);
     Ok(Some(circle))
+}
+
+fn circular_edge(anchor: &DrawingEdgeAnchor, edges: &ModelEdges<'_>) -> Result<PlanarArc, String> {
+    match edges.curve(anchor) {
+        Some(PlanarCurve::Arc(arc)) if arc.is_circular() => Ok(*arc),
+        Some(_) => Err(format!(
+            "edge {:?}: expected a circle in the view",
+            anchor.edge_key
+        )),
+        None => Err(lost_edge(anchor)),
+    }
 }
 
 fn follow_angle(

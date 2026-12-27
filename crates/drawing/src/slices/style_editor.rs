@@ -126,20 +126,43 @@ impl DrawingCommandSlice {
         }
         let style = style.map(str::to_owned);
         let sheet = doc.active_sheet();
-        let mut own = doc.dimensions_on_sheet(sheet).into_iter();
-        if let Some(mut own) = own.find(|own| own.name == dimension).cloned() {
+        if let Some(mut own) = doc
+            .dimensions_on_sheet(sheet)
+            .into_iter()
+            .find(|d| d.name == dimension)
+            .cloned()
+        {
             own.style_name = style;
-            let changed = doc.update_drawing_dimension(sheet, own);
-            return changed.map(drop).map_err(|cause| wire_err(STYLES, cause));
+            return doc
+                .update_drawing_dimension(sheet, own)
+                .map(drop)
+                .map_err(|e| wire_err(STYLES, e));
         }
-        let mut own = doc.ordinate_dimensions_on_sheet(sheet).into_iter();
-        let own = own.find(|own| own.name == dimension).cloned();
-        let expected = format!("a dimension of the active sheet, got {dimension:?}");
-        let mut own = own.ok_or_else(|| wire_err(STYLES, expected))?;
-        own.style_name = style;
-        let changed = doc.update_ordinate_dimension(sheet, own);
-        changed.map(drop).map_err(|cause| wire_err(STYLES, cause))
+        assign_ordinate_style(doc, sheet, dimension, style)
     }
+}
+
+fn assign_ordinate_style(
+    doc: &mut DrawingDocument,
+    sheet: usize,
+    dimension: &str,
+    style: Option<String>,
+) -> Result<(), DomainError> {
+    let own = doc
+        .ordinate_dimensions_on_sheet(sheet)
+        .into_iter()
+        .find(|d| d.name == dimension)
+        .cloned();
+    let mut own = own.ok_or_else(|| {
+        wire_err(
+            STYLES,
+            format!("a dimension of the active sheet, got {dimension:?}"),
+        )
+    })?;
+    own.style_name = style;
+    doc.update_ordinate_dimension(sheet, own)
+        .map(drop)
+        .map_err(|e| wire_err(STYLES, e))
 }
 
 fn style_named(doc: &DrawingDocument, name: &str) -> Result<DrawingDimensionStyle, DomainError> {
@@ -161,24 +184,27 @@ fn edited(
 }
 
 fn pages(style: &DrawingDimensionStyle) -> Vec<PanelSection> {
+    let alt = toggle(
+        "alternate",
+        "Display Alternate Units",
+        style.alternate_units_enabled,
+    );
     let mut pages = vec![
         page("Units", units(style)),
-        page(
-            "Alternate Units",
-            vec![toggle(
-                "alternate",
-                "Display Alternate Units",
-                style.alternate_units_enabled,
-            )],
-        ),
+        page("Alternate Units", vec![alt]),
         page("Display", terminators(style)),
         page("Text", texts(style)),
         page("Tolerance", tolerances(style)),
     ];
     pages.extend(EMPTY_PAGES.map(|title| {
         let text = "A dimension style has no values of this type in this version.".into();
-        let id = format!("no-{title}");
-        page(title, vec![Control::Note { id, text }])
+        page(
+            title,
+            vec![Control::Note {
+                id: format!("no-{title}"),
+                text,
+            }],
+        )
     }));
     pages
 }

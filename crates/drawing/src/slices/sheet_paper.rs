@@ -136,11 +136,11 @@ pub(super) fn set_paper(
     typed: [f64; 2],
 ) -> Result<(), DomainError> {
     let refusal = |cause: String| wire_err("sheet", cause);
-    let sides = paper_mm(size, orientation, typed);
-    let sides = sides.ok_or_else(|| refusal(format!("one of {PAPER_SIZES:?}, got {size:?}")))?;
-    let orientation = orientation.to_ascii_lowercase();
-    let paper = DrawingSheetRecipe::with_paper(&edit.name, &api_size(size), &orientation, sides);
-    let paper = paper.map_err(|cause| refusal(cause.to_string()))?;
+    let sides = paper_mm(size, orientation, typed)
+        .ok_or_else(|| refusal(format!("one of {PAPER_SIZES:?}, got {size:?}")))?;
+    let orient = orientation.to_ascii_lowercase();
+    let paper = DrawingSheetRecipe::with_paper(&edit.name, &api_size(size), &orient, sides)
+        .map_err(|cause| refusal(cause.to_string()))?;
     let has_label = paper.size == SHEET_SIZE_CUSTOM && size != CUSTOM_MM;
     edit.size_preset = if has_label {
         size.to_owned()
