@@ -101,12 +101,8 @@ fn cluster_dense(
     for (vi, &p) in verts.iter().enumerate() {
         let [ix, iy, iz] =
             [0, 1, 2].map(|a| (((p[a] - lo[a]) * inv).floor() as usize).min([nx, ny, nz][a] - 1));
-        remap[vi] = assign_dense_slot(
-            &mut grid[ix + iy * nx + iz * nx * ny],
-            p,
-            &mut sums,
-            &mut counts,
-        );
+        let slot = &mut grid[ix + iy * nx + iz * nx * ny];
+        remap[vi] = assign_dense_slot(slot, p, &mut sums, &mut counts);
     }
     (remap, sums, counts)
 }

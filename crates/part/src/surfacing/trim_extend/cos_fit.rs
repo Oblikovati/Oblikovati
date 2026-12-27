@@ -40,10 +40,13 @@ pub(super) fn fit_projection(
             break;
         }
     }
-    Err(TrimExtendError::SolverDidNotConverge(format!(
-        "COS projection 3D residual {worst:.3e} exceeded limit {RESIDUAL_LIMIT:.1e} with {} samples",
-        samples.len()
-    )))
+    Err(fit_converge_err(worst, samples.len()))
+}
+
+fn fit_converge_err(worst: f64, count: usize) -> TrimExtendError {
+    TrimExtendError::SolverDidNotConverge(format!(
+        "COS projection 3D residual {worst:.3e} exceeded limit {RESIDUAL_LIMIT:.1e} with {count} samples"
+    ))
 }
 
 /// Uniform samples and the knots of the curve, because a curve can have a corner at a knot.
@@ -119,28 +122,32 @@ fn fit_uv_bspline_with_params(
 ) -> Result<CurveOnSurface2D, TrimExtendError> {
     let n = uv_pts.len();
     if n < 2 || params.len() != n {
-        return Err(TrimExtendError::InvalidInput(format!(
-            "need at least 2 UV points with matching params to fit COS, got {n}"
-        )));
+        let msg = format!("need at least 2 UV points with matching params to fit COS, got {n}");
+        return Err(TrimExtendError::InvalidInput(msg));
     }
     let degree = (n - 1).min(3);
     let knots = averaged_clamped_knots(params, degree);
-    let mut rows = vec![vec![0.0; 2 * degree + 1]; n];
-    for (row, &u) in params.iter().enumerate() {
-        let span = find_span(n, degree, u, &knots);
-        let basis = basis_functions(span, u, degree, &knots);
-        for (j, &value) in basis.iter().enumerate() {
-            // The averaged knots put each sample in the support of its own pole, thus the
-            // column is at most `degree` away from the row.
-            rows[row][span + j - row] = value;
-        }
-    }
+    let rows = banded_collocation(params, degree, &knots);
+    let control_points = solve_banded(rows, uv_pts.to_vec(), degree)?;
     Ok(CurveOnSurface2D {
         degree,
-        control_points: solve_banded(rows, uv_pts.to_vec(), degree)?,
+        control_points,
         knots,
         max_3d_residual: 0.0,
     })
+}
+
+fn banded_collocation(params: &[f64], degree: usize, knots: &[f64]) -> Vec<Vec<f64>> {
+    let n = params.len();
+    let mut rows = vec![vec![0.0; 2 * degree + 1]; n];
+    for (row, &u) in params.iter().enumerate() {
+        let span = find_span(n, degree, u, knots);
+        let basis = basis_functions(span, u, degree, knots);
+        for (j, &value) in basis.iter().enumerate() {
+            rows[row][span + j - row] = value;
+        }
+    }
+    rows
 }
 
 /// Solve a collocation system in linear time. `rows[i][j]` is the column `i + j - half`. The
@@ -154,14 +161,19 @@ fn solve_banded(
     for col in 0..n {
         let pivot = rows[col][half];
         if pivot.abs() < crate::tolerances::ULTRA_FINE_TOL {
-            return Err(TrimExtendError::SolverDidNotConverge(format!(
-                "singular banded matrix at column {col} (pivot {pivot:.3e})"
-            )));
+            let msg = format!("singular banded matrix at column {col} (pivot {pivot:.3e})");
+            return Err(TrimExtendError::SolverDidNotConverge(msg));
         }
         for below in 1..=half.min(n - 1 - col) {
             eliminate(&mut rows, &mut values, (col, below), half);
         }
     }
+    back_substitute_banded(&rows, &mut values, half);
+    Ok(values)
+}
+
+fn back_substitute_banded(rows: &[Vec<f64>], values: &mut [[f64; 2]], half: usize) {
+    let n = rows.len();
     for row in (0..n).rev() {
         let above: Vec<(f64, [f64; 2])> = (1..=half.min(n - 1 - row))
             .map(|step| (rows[row][half + step], values[row + step]))
@@ -172,7 +184,6 @@ fn solve_banded(
             *value = (*value - known) / pivot;
         }
     }
-    Ok(values)
 }
 
 fn eliminate(

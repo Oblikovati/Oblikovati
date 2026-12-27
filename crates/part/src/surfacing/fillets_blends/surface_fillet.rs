@@ -71,23 +71,7 @@ impl FilletRadiusLaw {
                 check_positive_radius(*start, "linear start radius")?;
                 check_positive_radius(*end, "linear end radius")
             }
-            Self::MultiStation(stations) => {
-                if stations.len() < 2 {
-                    return Err("multi-station radius law requires at least 2 stations".into());
-                }
-                for (i, &(t, r)) in stations.iter().enumerate() {
-                    if !t.is_finite() || !(0.0..=1.0).contains(&t) {
-                        return Err(format!("radius station[{i}] param ({t}) must be in [0, 1]"));
-                    }
-                    check_positive_radius(r, &format!("radius station[{i}]"))?;
-                    if i > 0 && t <= stations[i - 1].0 + GEOM_EPS {
-                        return Err(format!(
-                            "radius stations must be strictly increasing at index {i}"
-                        ));
-                    }
-                }
-                Ok(())
-            }
+            Self::MultiStation(stations) => validate_multi_station(stations),
         }
     }
 
@@ -111,6 +95,24 @@ fn check_positive_radius(r: f64, label: &str) -> Result<(), String> {
     Ok(())
 }
 
+fn validate_multi_station(stations: &[(f64, f64)]) -> Result<(), String> {
+    if stations.len() < 2 {
+        return Err("multi-station radius law requires at least 2 stations".into());
+    }
+    for (i, &(t, r)) in stations.iter().enumerate() {
+        if !t.is_finite() || !(0.0..=1.0).contains(&t) {
+            return Err(format!("radius station[{i}] param ({t}) must be in [0, 1]"));
+        }
+        check_positive_radius(r, &format!("radius station[{i}]"))?;
+        if i > 0 && t <= stations[i - 1].0 + GEOM_EPS {
+            return Err(format!(
+                "radius stations must be strictly increasing at index {i}"
+            ));
+        }
+    }
+    Ok(())
+}
+
 fn eval_pchip_stations(stations: &[(f64, f64)], t: f64) -> f64 {
     let n = stations.len();
     if t <= stations[0].0 {
@@ -120,9 +122,18 @@ fn eval_pchip_stations(stations: &[(f64, f64)], t: f64) -> f64 {
         return stations[n - 1].1;
     }
     if n == 2 {
-        let s = (t - stations[0].0) / (stations[1].0 - stations[0].0);
-        return stations[0].1 + (stations[1].1 - stations[0].1) * s;
+        let (a, b) = (stations[0], stations[1]);
+        return a.1 + (b.1 - a.1) * (t - a.0) / (b.0 - a.0);
     }
+    let (h, m) = pchip_slopes(stations);
+    let s = (0..n - 1)
+        .find(|&i| t <= stations[i + 1].0)
+        .unwrap_or(n - 2);
+    eval_hermite_segment(stations[s], stations[s + 1], (m[s], m[s + 1]), h[s], t)
+}
+
+fn pchip_slopes(stations: &[(f64, f64)]) -> (Vec<f64>, Vec<f64>) {
+    let n = stations.len();
     let h: Vec<f64> = (0..n - 1)
         .map(|i| stations[i + 1].0 - stations[i].0)
         .collect();
@@ -132,29 +143,28 @@ fn eval_pchip_stations(stations: &[(f64, f64)], t: f64) -> f64 {
     let mut m = vec![0.0; n];
     for k in 1..n - 1 {
         if d[k - 1] * d[k] > 0.0 {
-            let w1 = 2.0 * h[k] + h[k - 1];
-            let w2 = h[k] + 2.0 * h[k - 1];
+            let (w1, w2) = (2.0 * h[k] + h[k - 1], h[k] + 2.0 * h[k - 1]);
             m[k] = (w1 + w2) / (w1 / d[k - 1] + w2 / d[k]);
         }
     }
     m[0] = pchip_endpoint_slope(h[0], h[1], d[0], d[1]);
     m[n - 1] = pchip_endpoint_slope(h[n - 2], h[n - 3], d[n - 2], d[n - 3]);
+    (h, m)
+}
 
-    let mut seg = n - 2;
-    for i in 0..n - 1 {
-        if t <= stations[i + 1].0 {
-            seg = i;
-            break;
-        }
-    }
-    let hk = h[seg];
-    let s = (t - stations[seg].0) / hk;
-    let s2 = s * s;
-    let s3 = s2 * s;
-    (2.0 * s3 - 3.0 * s2 + 1.0) * stations[seg].1
-        + (s3 - 2.0 * s2 + s) * hk * m[seg]
-        + (-2.0 * s3 + 3.0 * s2) * stations[seg + 1].1
-        + (s3 - s2) * hk * m[seg + 1]
+fn eval_hermite_segment(
+    (t0, y0): (f64, f64),
+    (_, y1): (f64, f64),
+    (m0, m1): (f64, f64),
+    hk: f64,
+    t: f64,
+) -> f64 {
+    let s = (t - t0) / hk;
+    let (s2, s3) = (s * s, s * s * s);
+    (2.0 * s3 - 3.0 * s2 + 1.0) * y0
+        + (s3 - 2.0 * s2 + s) * hk * m0
+        + (-2.0 * s3 + 3.0 * s2) * y1
+        + (s3 - s2) * hk * m1
 }
 
 fn pchip_endpoint_slope(h0: f64, h1: f64, d0: f64, d1: f64) -> f64 {
@@ -251,6 +261,28 @@ pub fn build_surface_fillet_with_trim(
 pub(crate) fn build_fillet_patch_and_stations(
     spec: &SurfaceFilletSpec,
 ) -> Result<(NurbsSurfacePatch, Vec<FilletStation>), String> {
+    validate_fillet_spec(spec)?;
+    let (sa, sb) = (sign_for(spec.flip_normal_a), sign_for(spec.flip_normal_b));
+    let mid_r = spec.effective_radius_at(0.5);
+    let init_r = if spec.mode == SurfaceFilletMode::Chordal {
+        mid_r / std::f64::consts::SQRT_2
+    } else {
+        mid_r
+    };
+    let stations = trace_with_flip_hint(spec, (sa, sb), init_r, spec.u_samples.max(2))?;
+    let sections: Vec<_> = stations
+        .iter()
+        .map(|st| build_fillet_section(spec, st, sa, sb))
+        .collect::<Result<_, _>>()?;
+    let patch = transpose_patch(&skin_surface(&sections).map_err(|e| e.to_string())?)?;
+    Ok((patch, stations))
+}
+
+fn sign_for(flip: bool) -> f64 {
+    if flip { -1.0 } else { 1.0 }
+}
+
+fn validate_fillet_spec(spec: &SurfaceFilletSpec) -> Result<(), String> {
     if let Some(law) = &spec.radius_law {
         law.validate()?;
     } else {
@@ -262,44 +294,28 @@ pub(crate) fn build_fillet_patch_and_stations(
             spec.form_factor
         ));
     }
-    let n_stations = spec.u_samples.max(2);
-    let sign_a = if spec.flip_normal_a { -1.0 } else { 1.0 };
-    let sign_b = if spec.flip_normal_b { -1.0 } else { 1.0 };
+    Ok(())
+}
 
-    let mid_r = spec.effective_radius_at(0.5);
-    let initial_r = if spec.mode == SurfaceFilletMode::Chordal {
-        mid_r / std::f64::consts::SQRT_2
-    } else {
-        mid_r
+fn trace_with_flip_hint(
+    spec: &SurfaceFilletSpec,
+    (sa, sb): (f64, f64),
+    init_r: f64,
+    n: usize,
+) -> Result<Vec<FilletStation>, String> {
+    let err = match trace_fillet_stations_symmetric(spec, sa, sb, init_r, n) {
+        Ok(stations) => return Ok(stations),
+        Err(err) => err,
     };
-
-    let stations = match trace_fillet_stations_symmetric(
-        spec, sign_a, sign_b, initial_r, n_stations,
-    ) {
-        Ok(stations) => stations,
-        Err(err) if err.contains("No fillet: sets do not meet within radius") => {
-            if let Some((fa, fb)) = spec.probe_working_flip_combination(
-                &[(spec.flip_normal_a, spec.flip_normal_b)],
-                initial_r,
-                n_stations,
-            ) {
-                return Err(format!(
-                    "No fillet: sets do not meet within radius (flipNormalA={fa}, flipNormalB={fb} succeeds)"
-                ));
-            }
-            return Err(err);
+    if err.contains("No fillet: sets do not meet within radius") {
+        let tried = [(spec.flip_normal_a, spec.flip_normal_b)];
+        if let Some((fa, fb)) = spec.probe_working_flip_combination(&tried, init_r, n) {
+            return Err(format!(
+                "No fillet: sets do not meet within radius (flipNormalA={fa}, flipNormalB={fb} succeeds)"
+            ));
         }
-        Err(err) => return Err(err),
-    };
-
-    let mut sections = Vec::with_capacity(stations.len());
-    for st in &stations {
-        sections.push(build_fillet_section(spec, st, sign_a, sign_b)?);
     }
-
-    let raw = skin_surface(&sections).map_err(|e| e.to_string())?;
-    let patch = transpose_patch(&raw)?;
-    Ok((patch, stations))
+    Err(err)
 }
 
 fn build_fillet_section(
@@ -308,105 +324,105 @@ fn build_fillet_section(
     sign_a: f64,
     sign_b: f64,
 ) -> Result<NurbsCurve3D, String> {
-    let ra_hat =
-        vec3::normalize(vec3::sub(st.pa, st.center), GEOM_EPS).ok_or("degenerate radius A")?;
-    let rb_hat =
-        vec3::normalize(vec3::sub(st.pb, st.center), GEOM_EPS).ok_or("degenerate radius B")?;
-    let half_phi = 0.5 * vec3::dot(ra_hat, rb_hat).clamp(-1.0, 1.0).acos();
-    let cos_half = half_phi.cos();
+    let (q1, cos_half, tan_a, tan_b) = station_section_frame(st)?;
+    if spec.mode == SurfaceFilletMode::G0Chamfer {
+        return Ok(NurbsCurve3D::line(st.pa, st.pb));
+    }
+    let Some(order) = high_order_continuity(spec) else {
+        return build_low_order_section(spec, st, (q1, cos_half), (tan_a, tan_b));
+    };
+    let ka = surface_normal_curvature(&spec.surface_a, st.ua, st.va, tan_a, sign_a);
+    let kb = surface_normal_curvature(&spec.surface_b, st.ub, st.vb, tan_b, sign_b);
+    build_blend_section(st, (tan_a, tan_b), (ka, kb), order, spec.form_factor)
+}
+
+fn high_order_continuity(spec: &SurfaceFilletSpec) -> Option<ContinuityOrder> {
+    if spec.mode == SurfaceFilletMode::G3Curvature
+        || spec.continuity == ContinuityOrder::G3CurvatureRate
+    {
+        Some(ContinuityOrder::G3CurvatureRate)
+    } else if spec.mode == SurfaceFilletMode::G2Curvature
+        || spec.continuity == ContinuityOrder::G2Curvature
+    {
+        Some(ContinuityOrder::G2Curvature)
+    } else {
+        None
+    }
+}
+
+fn build_low_order_section(
+    spec: &SurfaceFilletSpec,
+    st: &FilletStation,
+    (q1, cos_half): ([f64; 3], f64),
+    tans: ([f64; 3], [f64; 3]),
+) -> Result<NurbsCurve3D, String> {
+    if spec.mode == SurfaceFilletMode::G1Tangent {
+        return build_blend_section(
+            st,
+            tans,
+            ([0.0; 3], [0.0; 3]),
+            ContinuityOrder::G1Tangent,
+            spec.form_factor,
+        );
+    }
+    let w = Some(vec![1.0, cos_half, 1.0]);
+    NurbsCurve3D::from_explicit(2, vec![st.pa, q1, st.pb], w, clamped_bezier_knots(2))
+}
+
+type StationSectionFrame = ([f64; 3], f64, [f64; 3], [f64; 3]);
+
+fn station_section_frame(st: &FilletStation) -> Result<StationSectionFrame, String> {
+    let ra = vec3::normalize(vec3::sub(st.pa, st.center), GEOM_EPS).ok_or("degenerate radius A")?;
+    let rb = vec3::normalize(vec3::sub(st.pb, st.center), GEOM_EPS).ok_or("degenerate radius B")?;
+    let cos_half = (0.5 * vec3::dot(ra, rb).clamp(-1.0, 1.0).acos()).cos();
     if cos_half.abs() < crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
         return Err(
             "fillet arc angle approaches 180 degrees; cannot form single quadratic arc".into(),
         );
     }
-    let bisector =
-        vec3::normalize(vec3::add(ra_hat, rb_hat), GEOM_EPS).ok_or("degenerate fillet bisector")?;
-    let q1 = vec3::add(st.center, vec3::scale(bisector, st.radius / cos_half));
-
+    let bis = vec3::normalize(vec3::add(ra, rb), GEOM_EPS).ok_or("degenerate fillet bisector")?;
+    let q1 = vec3::add(st.center, vec3::scale(bis, st.radius / cos_half));
     let tan_a = vec3::normalize(vec3::sub(q1, st.pa), GEOM_EPS).ok_or("degenerate fillet tan_a")?;
     let tan_b = vec3::normalize(vec3::sub(st.pb, q1), GEOM_EPS).ok_or("degenerate fillet tan_b")?;
+    Ok((q1, cos_half, tan_a, tan_b))
+}
 
-    if spec.mode == SurfaceFilletMode::G0Chamfer {
-        return Ok(NurbsCurve3D::line(st.pa, st.pb));
+fn blend_endpoint(
+    point: [f64; 3],
+    tangent: [f64; 3],
+    curvature: [f64; 3],
+    d3: Option<[f64; 3]>,
+) -> BlendEndpointState {
+    BlendEndpointState {
+        point,
+        tangent,
+        curvature,
+        d3,
     }
+}
 
-    if spec.mode == SurfaceFilletMode::G1Tangent
-        && !matches!(
-            spec.continuity,
-            ContinuityOrder::G2Curvature | ContinuityOrder::G3CurvatureRate
-        )
-    {
-        return build_blend_curve(&BlendCurveSpec {
-            start: BlendEndpointState {
-                point: st.pa,
-                tangent: tan_a,
-                curvature: [0.0; 3],
-                d3: None,
-            },
-            end: BlendEndpointState {
-                point: st.pb,
-                tangent: tan_b,
-                curvature: [0.0; 3],
-                d3: None,
-            },
-            continuity_a: ContinuityOrder::G1Tangent,
-            continuity_b: ContinuityOrder::G1Tangent,
-            scale_a: spec.form_factor,
-            scale_b: spec.form_factor,
-        });
-    }
-
-    if !matches!(
-        spec.mode,
-        SurfaceFilletMode::G2Curvature | SurfaceFilletMode::G3Curvature
-    ) && !matches!(
-        spec.continuity,
-        ContinuityOrder::G2Curvature | ContinuityOrder::G3CurvatureRate
-    ) {
-        return NurbsCurve3D::from_explicit(
-            2,
-            vec![st.pa, q1, st.pb],
-            Some(vec![1.0, cos_half, 1.0]),
-            clamped_bezier_knots(2),
-        );
-    }
-
-    let ka = surface_normal_curvature(&spec.surface_a, st.ua, st.va, tan_a, sign_a);
-    let kb = surface_normal_curvature(&spec.surface_b, st.ub, st.vb, tan_b, sign_b);
-    let is_g3 = spec.mode == SurfaceFilletMode::G3Curvature
-        || spec.continuity == ContinuityOrder::G3CurvatureRate;
-    let order = if is_g3 {
-        ContinuityOrder::G3CurvatureRate
-    } else {
-        ContinuityOrder::G2Curvature
-    };
-
-    let blend = build_blend_curve(&BlendCurveSpec {
-        start: BlendEndpointState {
-            point: st.pa,
-            tangent: tan_a,
-            curvature: ka,
-            d3: is_g3.then_some([0.0; 3]),
-        },
-        end: BlendEndpointState {
-            point: st.pb,
-            tangent: tan_b,
-            curvature: kb,
-            d3: is_g3.then_some([0.0; 3]),
-        },
+fn build_blend_section(
+    st: &FilletStation,
+    (ta, tb): ([f64; 3], [f64; 3]),
+    (ka, kb): ([f64; 3], [f64; 3]),
+    order: ContinuityOrder,
+    scale: f64,
+) -> Result<NurbsCurve3D, String> {
+    let d3 = (order == ContinuityOrder::G3CurvatureRate).then_some([0.0; 3]);
+    let spec = BlendCurveSpec {
+        start: blend_endpoint(st.pa, ta, ka, d3),
+        end: blend_endpoint(st.pb, tb, kb, d3),
         continuity_a: order,
         continuity_b: order,
-        scale_a: spec.form_factor,
-        scale_b: spec.form_factor,
-    })?;
-
-    Ok(blend)
+        scale_a: scale,
+        scale_b: scale,
+    };
+    build_blend_curve(&spec)
 }
 
 fn transpose_patch(patch: &NurbsSurfacePatch) -> Result<NurbsSurfacePatch, String> {
-    let nu = patch.poles_u();
-    let nv = patch.poles_v();
-    let cv_grid: Vec<Vec<[f64; 3]>> = (0..nv)
+    let (nu, nv) = (patch.poles_u(), patch.poles_v());
+    let cv_grid = (0..nv)
         .map(|iv| (0..nu).map(|iu| patch.cv_grid[iu][iv]).collect())
         .collect();
     let weights = patch.weights.as_ref().map(|w| {
@@ -414,13 +430,7 @@ fn transpose_patch(patch: &NurbsSurfacePatch) -> Result<NurbsSurfacePatch, Strin
             .map(|iv| (0..nu).map(|iu| w[iu][iv]).collect())
             .collect()
     });
-    NurbsSurfacePatch::new(
-        patch.v_degree,
-        patch.u_degree,
-        patch.v_knots.clone(),
-        patch.u_knots.clone(),
-        cv_grid,
-        weights,
-    )
-    .map_err(|e| e.to_string())
+    let (vk, uk) = (patch.v_knots.clone(), patch.u_knots.clone());
+    NurbsSurfacePatch::new(patch.v_degree, patch.u_degree, vk, uk, cv_grid, weights)
+        .map_err(|e| e.to_string())
 }

@@ -25,83 +25,112 @@ const SMOOTH_BOUNDARY_SAMPLES: usize = 160;
 ///
 /// Example: `let body = set_planar(&closed_circle, 1e-4)?;`
 pub fn set_planar(boundary: &NurbsCurve3D, planarity_tol: f64) -> Result<BrepBodyModel, String> {
-    if !planarity_tol.is_finite() || planarity_tol <= 0.0 {
+    let (samples, centroid, normal) = validate_planar_boundary(boundary, planarity_tol)?;
+    let u_axis = orthogonal_unit(normal);
+    let v_axis = vec3::normalize(vec3::cross(normal, u_axis), GEOM_EPS)
+        .ok_or_else(|| "set_planar failed to construct orthonormal plane frame".to_string())?;
+    let frame = (centroid, u_axis, v_axis);
+    let (xy, bounds) = project_to_plane_bounds(&samples, frame)?;
+    let (plane_patch, uv_loop) = build_bounded_plane_and_uv(frame, xy, bounds)?;
+    trim_surface_with_uv_loop(&plane_patch, &uv_loop, TrimKeepRegion::KeepInside)
+        .map_err(|e| format!("set_planar trim failed: {e}"))
+}
+
+type PlanarBoundaryFit = (Vec<[f64; 3]>, [f64; 3], [f64; 3]);
+
+fn validate_planar_boundary(
+    boundary: &NurbsCurve3D,
+    tol: f64,
+) -> Result<PlanarBoundaryFit, String> {
+    if !tol.is_finite() || tol <= 0.0 {
         return Err(format!(
-            "set_planar planarity_tol ({planarity_tol}) must be finite and > 0"
+            "set_planar planarity_tol ({tol}) must be finite and > 0"
         ));
     }
+    check_boundary_closure(boundary, tol)?;
+    let samples = sample_closed_boundary(boundary)?;
+    let (centroid, normal) = best_fit_plane(&samples)?;
+    check_plane_deviation(&samples, centroid, normal, tol)?;
+    Ok((samples, centroid, normal))
+}
 
+fn check_plane_deviation(
+    samples: &[[f64; 3]],
+    centroid: [f64; 3],
+    normal: [f64; 3],
+    tol: f64,
+) -> Result<(), String> {
+    let max_dev = samples
+        .iter()
+        .map(|&p| vec3::dot(vec3::sub(p, centroid), normal).abs())
+        .fold(0.0_f64, f64::max);
+    if max_dev > tol {
+        return Err(format!(
+            "set_planar boundary out-of-plane deviation {max_dev:.3e} exceeds tolerance {tol:.3e}"
+        ));
+    }
+    Ok(())
+}
+
+fn check_boundary_closure(boundary: &NurbsCurve3D, planarity_tol: f64) -> Result<(), String> {
     let (t0, t1) = boundary.domain();
-    let p_start = boundary.eval(t0);
-    let p_end = boundary.eval(t1);
-    let closure_gap = vec3::norm(vec3::sub(p_end, p_start));
+    let closure_gap = vec3::norm(vec3::sub(boundary.eval(t1), boundary.eval(t0)));
     let closure_tol = planarity_tol.max(crate::tolerances::GEOMETRIC_COINCIDENCE_TOL);
     if closure_gap > closure_tol {
         return Err(format!(
             "set_planar boundary curve is not closed: endpoint gap {closure_gap:.3e} > {closure_tol:.3e}"
         ));
     }
+    Ok(())
+}
 
-    let samples = sample_closed_boundary(boundary)?;
-    let (centroid, normal) = best_fit_plane(&samples)?;
+type PlaneFrame = ([f64; 3], [f64; 3], [f64; 3]);
 
-    let mut max_dev = 0.0_f64;
-    for &p in &samples {
-        let dev = vec3::dot(vec3::sub(p, centroid), normal).abs();
-        max_dev = max_dev.max(dev);
-    }
-    if max_dev > planarity_tol {
-        return Err(format!(
-            "set_planar boundary out-of-plane deviation {max_dev:.3e} exceeds tolerance {planarity_tol:.3e}"
-        ));
-    }
-
-    let u_axis = orthogonal_unit(normal);
-    let v_axis = vec3::normalize(vec3::cross(normal, u_axis), GEOM_EPS)
-        .ok_or_else(|| "set_planar failed to construct orthonormal plane frame".to_string())?;
-
-    let mut xy: Vec<[f64; 2]> = Vec::with_capacity(samples.len());
-    let mut x_min = f64::INFINITY;
-    let mut x_max = f64::NEG_INFINITY;
-    let mut y_min = f64::INFINITY;
-    let mut y_max = f64::NEG_INFINITY;
-    for &p in &samples {
+fn project_to_plane_bounds(
+    samples: &[[f64; 3]],
+    (centroid, u_axis, v_axis): PlaneFrame,
+) -> Result<(Vec<[f64; 2]>, [f64; 4]), String> {
+    let project = |&p: &[f64; 3]| {
         let rel = vec3::sub(p, centroid);
-        let x = vec3::dot(rel, u_axis);
-        let y = vec3::dot(rel, v_axis);
-        x_min = x_min.min(x);
-        x_max = x_max.max(x);
-        y_min = y_min.min(y);
-        y_max = y_max.max(y);
-        xy.push([x, y]);
-    }
-
-    let span_x = x_max - x_min;
-    let span_y = y_max - y_min;
-    if span_x < crate::tolerances::DIRECTION_TOL || span_y < crate::tolerances::DIRECTION_TOL {
+        [vec3::dot(rel, u_axis), vec3::dot(rel, v_axis)]
+    };
+    let xy: Vec<[f64; 2]> = samples.iter().map(project).collect();
+    let bounds = xy_bounds(&xy);
+    let tol = crate::tolerances::DIRECTION_TOL;
+    if bounds[1] - bounds[0] < tol || bounds[3] - bounds[2] < tol {
         return Err("set_planar boundary encloses degenerate zero-area region".into());
     }
+    Ok((xy, bounds))
+}
 
-    let pad = 0.1 * span_x.max(span_y).max(0.1);
-    let u0 = x_min - pad;
-    let v0 = y_min - pad;
-    let width = span_x + 2.0 * pad;
-    let height = span_y + 2.0 * pad;
+fn xy_bounds(xy: &[[f64; 2]]) -> [f64; 4] {
+    let init = [
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+    ];
+    xy.iter().fold(init, |[x0, x1, y0, y1], &[x, y]| {
+        [x0.min(x), x1.max(x), y0.min(y), y1.max(y)]
+    })
+}
 
-    let origin = vec3::add(
-        centroid,
-        vec3::add(vec3::scale(u_axis, u0), vec3::scale(v_axis, v0)),
-    );
-    let plane_patch =
-        primitive_plane(origin, u_axis, v_axis, width, height).map_err(|e| e.to_string())?;
-
-    let uv_loop: Vec<[f64; 2]> = xy
+fn build_bounded_plane_and_uv(
+    (centroid, u_axis, v_axis): PlaneFrame,
+    xy: Vec<[f64; 2]>,
+    [x_min, x_max, y_min, y_max]: [f64; 4],
+) -> Result<(NurbsSurfacePatch, Vec<[f64; 2]>), String> {
+    let (sx, sy) = (x_max - x_min, y_max - y_min);
+    let pad = 0.1 * sx.max(sy).max(0.1);
+    let (u0, v0, w, h) = (x_min - pad, y_min - pad, sx + 2.0 * pad, sy + 2.0 * pad);
+    let offset = vec3::add(vec3::scale(u_axis, u0), vec3::scale(v_axis, v0));
+    let origin = vec3::add(centroid, offset);
+    let patch = primitive_plane(origin, u_axis, v_axis, w, h).map_err(|e| e.to_string())?;
+    let uv = xy
         .into_iter()
-        .map(|[x, y]| [(x - u0) / width, (y - v0) / height])
+        .map(|[x, y]| [(x - u0) / w, (y - v0) / h])
         .collect();
-
-    trim_surface_with_uv_loop(&plane_patch, &uv_loop, TrimKeepRegion::KeepInside)
-        .map_err(|e| format!("set_planar trim failed: {e}"))
+    Ok((patch, uv))
 }
 
 /// Offset a NURBS surface along its unit normal by a constant signed `distance` (`cm`).
@@ -131,45 +160,53 @@ pub fn variable_offset_surface(
     patch: &NurbsSurfacePatch,
     corner_distances: [[f64; 2]; 2],
 ) -> Result<NurbsSurfacePatch, String> {
-    for row in &corner_distances {
-        for &d in row {
-            if !d.is_finite() {
-                return Err("variable_offset_surface corner distances must be finite".into());
-            }
-        }
+    if corner_distances.iter().flatten().any(|d| !d.is_finite()) {
+        return Err("variable_offset_surface corner distances must be finite".into());
     }
+    let gu = greville_abscissae(patch.poles_u(), patch.u_degree, &patch.u_knots);
+    let gv = greville_abscissae(patch.poles_v(), patch.v_degree, &patch.v_knots);
+    let samples = sample_offset_grid(patch, &gu, &gv, corner_distances)?;
+    let cv_grid = solve_tensor_surface_grid(patch, (&gu, &gv), &samples)?;
+    let (uk, vk) = (patch.u_knots.clone(), patch.v_knots.clone());
+    NurbsSurfacePatch::new(patch.u_degree, patch.v_degree, uk, vk, cv_grid, None)
+        .map_err(|e| e.to_string())
+}
 
-    let nu = patch.poles_u();
-    let nv = patch.poles_v();
-    let gu = greville_abscissae(nu, patch.u_degree, &patch.u_knots);
-    let gv = greville_abscissae(nv, patch.v_degree, &patch.v_knots);
-    let (u_min, u_max) = patch.u_domain();
-    let (v_min, v_max) = patch.v_domain();
-    let u_span = (u_max - u_min).max(GEOM_EPS);
-    let v_span = (v_max - v_min).max(GEOM_EPS);
-
-    let d00 = corner_distances[0][0];
-    let d01 = corner_distances[0][1];
-    let d10 = corner_distances[1][0];
-    let d11 = corner_distances[1][1];
-
-    let mut samples = vec![vec![[0.0; 3]; nv]; nu];
+fn sample_offset_grid(
+    patch: &NurbsSurfacePatch,
+    gu: &[f64],
+    gv: &[f64],
+    d: [[f64; 2]; 2],
+) -> Result<Vec<Vec<[f64; 3]>>, String> {
+    let ((u_min, u_max), (v_min, v_max)) = (patch.u_domain(), patch.v_domain());
+    let (u_span, v_span) = ((u_max - u_min).max(GEOM_EPS), (v_max - v_min).max(GEOM_EPS));
+    let mut samples = vec![vec![[0.0; 3]; gv.len()]; gu.len()];
     for (iu, &u) in gu.iter().enumerate() {
         let s = ((u - u_min) / u_span).clamp(0.0, 1.0);
         for (iv, &v) in gv.iter().enumerate() {
             let t = ((v - v_min) / v_span).clamp(0.0, 1.0);
-            let dist = (1.0 - s) * (1.0 - t) * d00
-                + (1.0 - s) * t * d01
-                + s * (1.0 - t) * d10
-                + s * t * d11;
-            let p = patch.eval(u, v);
+            let dist = bilinear_offset(s, t, d);
             let n = safe_surface_normal(patch, u, v)?;
-            samples[iu][iv] = vec3::add(p, vec3::scale(n, dist));
+            samples[iu][iv] = vec3::add(patch.eval(u, v), vec3::scale(n, dist));
         }
     }
+    Ok(samples)
+}
 
-    // Solve tensor-product interpolation: first along U, then along V.
-    let mat_u = collocation_matrix(&gu, patch.u_degree, &patch.u_knots);
+fn bilinear_offset(s: f64, t: f64, d: [[f64; 2]; 2]) -> f64 {
+    (1.0 - s) * (1.0 - t) * d[0][0]
+        + (1.0 - s) * t * d[0][1]
+        + s * (1.0 - t) * d[1][0]
+        + s * t * d[1][1]
+}
+
+fn solve_tensor_surface_grid(
+    patch: &NurbsSurfacePatch,
+    (gu, gv): (&[f64], &[f64]),
+    samples: &[Vec<[f64; 3]>],
+) -> Result<Vec<Vec<[f64; 3]>>, String> {
+    let (nu, nv) = (gu.len(), gv.len());
+    let mat_u = collocation_matrix(gu, patch.u_degree, &patch.u_knots);
     let mut mid = vec![vec![[0.0; 3]; nv]; nu];
     for iv in 0..nv {
         let rhs: Vec<[f64; 3]> = (0..nu).map(|iu| samples[iu][iv]).collect();
@@ -178,56 +215,18 @@ pub fn variable_offset_surface(
             mid[iu][iv] = solved[iu];
         }
     }
-
-    let mat_v = collocation_matrix(&gv, patch.v_degree, &patch.v_knots);
-    let mut cv_grid = vec![vec![[0.0; 3]; nv]; nu];
-    for iu in 0..nu {
-        let solved =
-            solve_linear_system(mat_v.clone(), mid[iu].clone()).map_err(|e| e.to_string())?;
-        cv_grid[iu] = solved;
-    }
-
-    NurbsSurfacePatch::new(
-        patch.u_degree,
-        patch.v_degree,
-        patch.u_knots.clone(),
-        patch.v_knots.clone(),
-        cv_grid,
-        None,
-    )
-    .map_err(|e| e.to_string())
+    let mat_v = collocation_matrix(gv, patch.v_degree, &patch.v_knots);
+    mid.into_iter()
+        .map(|row| solve_linear_system(mat_v.clone(), row).map_err(|e| e.to_string()))
+        .collect()
 }
 
 fn sample_closed_boundary(boundary: &NurbsCurve3D) -> Result<Vec<[f64; 3]>, String> {
-    let mut pts = Vec::new();
-    if boundary.degree == 1 && boundary.weights.is_none() {
-        for &p in &boundary.control_points {
-            if let Some(&prev) = pts.last()
-                && vec3::norm(vec3::sub(p, prev)) <= crate::tolerances::SOLVER_RELATIVE_TOL
-            {
-                continue;
-            }
-            pts.push(p);
-        }
-        if pts.len() >= 2
-            && vec3::norm(vec3::sub(*pts.last().unwrap(), pts[0]))
-                <= crate::tolerances::SOLVER_RELATIVE_TOL
-        {
-            pts.pop();
-        }
+    let pts = if boundary.degree == 1 && boundary.weights.is_none() {
+        sample_polyline_boundary(&boundary.control_points)
     } else {
-        let (t0, t1) = boundary.domain();
-        for i in 0..SMOOTH_BOUNDARY_SAMPLES {
-            let t = t0 + (t1 - t0) * (i as f64) / (SMOOTH_BOUNDARY_SAMPLES as f64);
-            let p = boundary.eval(t);
-            if let Some(&prev) = pts.last()
-                && vec3::norm(vec3::sub(p, prev)) <= crate::tolerances::SOLVER_RELATIVE_TOL
-            {
-                continue;
-            }
-            pts.push(p);
-        }
-    }
+        sample_smooth_boundary(boundary)
+    };
     if pts.len() < 3 {
         return Err(format!(
             "set_planar boundary needs at least 3 distinct points, got {}",
@@ -237,36 +236,43 @@ fn sample_closed_boundary(boundary: &NurbsCurve3D) -> Result<Vec<[f64; 3]>, Stri
     Ok(pts)
 }
 
+fn sample_polyline_boundary(cvs: &[[f64; 3]]) -> Vec<[f64; 3]> {
+    let mut pts = Vec::new();
+    for &p in cvs {
+        push_distinct_point(&mut pts, p);
+    }
+    if pts.len() >= 2
+        && vec3::norm(vec3::sub(*pts.last().unwrap(), pts[0]))
+            <= crate::tolerances::SOLVER_RELATIVE_TOL
+    {
+        pts.pop();
+    }
+    pts
+}
+
+fn sample_smooth_boundary(boundary: &NurbsCurve3D) -> Vec<[f64; 3]> {
+    let (t0, t1) = boundary.domain();
+    let mut pts = Vec::new();
+    for i in 0..SMOOTH_BOUNDARY_SAMPLES {
+        let t = t0 + (t1 - t0) * (i as f64) / (SMOOTH_BOUNDARY_SAMPLES as f64);
+        push_distinct_point(&mut pts, boundary.eval(t));
+    }
+    pts
+}
+
+fn push_distinct_point(pts: &mut Vec<[f64; 3]>, p: [f64; 3]) {
+    if pts.last().is_some_and(|&prev| {
+        vec3::norm(vec3::sub(p, prev)) <= crate::tolerances::SOLVER_RELATIVE_TOL
+    }) {
+        return;
+    }
+    pts.push(p);
+}
+
 fn best_fit_plane(points: &[[f64; 3]]) -> Result<([f64; 3], [f64; 3]), String> {
-    let n = points.len() as f64;
-    let mut centroid = [0.0; 3];
-    for &p in points {
-        centroid[0] += p[0];
-        centroid[1] += p[1];
-        centroid[2] += p[2];
-    }
-    centroid = [centroid[0] / n, centroid[1] / n, centroid[2] / n];
-
-    // Newell normal for consistent polygon orientation.
-    let mut newell = [0.0; 3];
-    for i in 0..points.len() {
-        let a = vec3::sub(points[i], centroid);
-        let b = vec3::sub(points[(i + 1) % points.len()], centroid);
-        newell[0] += (a[1] - b[1]) * (a[2] + b[2]);
-        newell[1] += (a[2] - b[2]) * (a[0] + b[0]);
-        newell[2] += (a[0] - b[0]) * (a[1] + b[1]);
-    }
-
-    // 3x3 symmetric covariance matrix for exact PCA plane normal.
-    let mut cov = [[0.0_f64; 3]; 3];
-    for &p in points {
-        let d = vec3::sub(p, centroid);
-        for r in 0..3 {
-            for c in 0..3 {
-                cov[r][c] += d[r] * d[c];
-            }
-        }
-    }
+    let centroid = points_centroid(points);
+    let newell = newell_normal(points, centroid);
+    let cov = covariance_3x3(points, centroid);
     let mut normal = smallest_eigenvector_3x3(cov);
     if vec3::norm(normal) <= GEOM_EPS {
         normal = vec3::normalize(newell, GEOM_EPS)
@@ -277,67 +283,77 @@ fn best_fit_plane(points: &[[f64; 3]]) -> Result<([f64; 3], [f64; 3]), String> {
     Ok((centroid, normal))
 }
 
+fn points_centroid(points: &[[f64; 3]]) -> [f64; 3] {
+    let inv = 1.0 / points.len() as f64;
+    let sum = points.iter().fold([0.0; 3], |acc, &p| vec3::add(acc, p));
+    vec3::scale(sum, inv)
+}
+
+fn newell_normal(points: &[[f64; 3]], centroid: [f64; 3]) -> [f64; 3] {
+    let mut newell = [0.0; 3];
+    for i in 0..points.len() {
+        let a = vec3::sub(points[i], centroid);
+        let b = vec3::sub(points[(i + 1) % points.len()], centroid);
+        newell[0] += (a[1] - b[1]) * (a[2] + b[2]);
+        newell[1] += (a[2] - b[2]) * (a[0] + b[0]);
+        newell[2] += (a[0] - b[0]) * (a[1] + b[1]);
+    }
+    newell
+}
+
+fn covariance_3x3(points: &[[f64; 3]], centroid: [f64; 3]) -> [[f64; 3]; 3] {
+    let mut cov = [[0.0_f64; 3]; 3];
+    for &p in points {
+        let d = vec3::sub(p, centroid);
+        for r in 0..3 {
+            for c in 0..3 {
+                cov[r][c] += d[r] * d[c];
+            }
+        }
+    }
+    cov
+}
+
 /// Jacobi eigensolver for a 3x3 symmetric matrix, returning the unit eigenvector
 /// corresponding to the smallest eigenvalue.
 pub(super) fn smallest_eigenvector_3x3(mut a: [[f64; 3]; 3]) -> [f64; 3] {
     let mut v = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
     for _ in 0..24 {
-        let mut p = 0usize;
-        let mut q = 1usize;
-        let mut max_off = a[0][1].abs();
-        if a[0][2].abs() > max_off {
-            p = 0;
-            q = 2;
-            max_off = a[0][2].abs();
-        }
-        if a[1][2].abs() > max_off {
-            p = 1;
-            q = 2;
-            max_off = a[1][2].abs();
-        }
+        let (p, q, max_off) = max_off_diagonal_3x3(&a);
         if max_off < crate::tolerances::MACHINE_GUARD_TOL {
             break;
         }
-        let app = a[p][p];
-        let aqq = a[q][q];
-        let apq = a[p][q];
-        let tau = (aqq - app) / (2.0 * apq);
-        let t = if tau >= 0.0 {
-            1.0 / (tau + (1.0 + tau * tau).sqrt())
-        } else {
-            -1.0 / (-tau + (1.0 + tau * tau).sqrt())
-        };
-        let c = 1.0 / (1.0 + t * t).sqrt();
-        let s = t * c;
-
-        a[p][p] = app - t * apq;
-        a[q][q] = aqq + t * apq;
-        a[p][q] = 0.0;
-        a[q][p] = 0.0;
-        let r = 3 - p - q;
-        let arp = a[r][p];
-        let arq = a[r][q];
-        a[r][p] = c * arp - s * arq;
-        a[p][r] = a[r][p];
-        a[r][q] = s * arp + c * arq;
-        a[q][r] = a[r][q];
-        for row in &mut v {
-            let vp = row[p];
-            let vq = row[q];
-            row[p] = c * vp - s * vq;
-            row[q] = s * vp + c * vq;
-        }
+        jacobi_rotate_3x3(&mut a, &mut v, p, q);
     }
-
-    let mut min_idx = 0usize;
-    if a[1][1] < a[min_idx][min_idx] {
-        min_idx = 1;
-    }
-    if a[2][2] < a[min_idx][min_idx] {
-        min_idx = 2;
-    }
+    let min_idx = (1..3).fold(0, |m, i| if a[i][i] < a[m][m] { i } else { m });
     vec3::normalize([v[0][min_idx], v[1][min_idx], v[2][min_idx]], GEOM_EPS)
         .unwrap_or([0.0, 0.0, 1.0])
+}
+
+fn max_off_diagonal_3x3(a: &[[f64; 3]; 3]) -> (usize, usize, f64) {
+    let (mut p, mut q, mut max_off) = (0, 1, a[0][1].abs());
+    for (i, j) in [(0, 2), (1, 2)] {
+        if a[i][j].abs() > max_off {
+            (p, q, max_off) = (i, j, a[i][j].abs());
+        }
+    }
+    (p, q, max_off)
+}
+
+fn jacobi_rotate_3x3(a: &mut [[f64; 3]; 3], v: &mut [[f64; 3]; 3], p: usize, q: usize) {
+    let (app, aqq, apq) = (a[p][p], a[q][q], a[p][q]);
+    let tau = (aqq - app) / (2.0 * apq);
+    let t = tau.signum() / (tau.abs() + (1.0 + tau * tau).sqrt());
+    let (c, s) = (1.0 / (1.0 + t * t).sqrt(), t / (1.0 + t * t).sqrt());
+    (a[p][p], a[q][q], a[p][q], a[q][p]) = (app - t * apq, aqq + t * apq, 0.0, 0.0);
+    let r = 3 - p - q;
+    let (arp, arq) = (a[r][p], a[r][q]);
+    (a[r][p], a[p][r]) = (c * arp - s * arq, c * arp - s * arq);
+    (a[r][q], a[q][r]) = (s * arp + c * arq, s * arp + c * arq);
+    for row in v {
+        let (vp, vq) = (row[p], row[q]);
+        (row[p], row[q]) = (c * vp - s * vq, s * vp + c * vq);
+    }
 }
 
 fn safe_surface_normal(patch: &NurbsSurfacePatch, u: f64, v: f64) -> Result<[f64; 3], String> {

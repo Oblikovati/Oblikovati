@@ -21,78 +21,81 @@ pub fn keypoint_join_curves(
             "join tolerance {tol} must be finite and non-negative"
         ));
     }
-    let (ta0, ta1) = curve_a.domain();
-    let (tb0, tb1) = curve_b.domain();
-    let a_start = curve_a.eval(ta0);
-    let a_end = curve_a.eval(ta1);
-    let b_start = curve_b.eval(tb0);
-    let b_end = curve_b.eval(tb1);
-
-    let (first, second) = if vec3::dist(a_end, b_start) <= tol {
-        (curve_a.clone(), curve_b.clone())
-    } else if vec3::dist(a_end, b_end) <= tol {
-        (curve_a.clone(), reverse_curve(curve_b))
-    } else if vec3::dist(a_start, b_end) <= tol {
-        (curve_b.clone(), curve_a.clone())
-    } else if vec3::dist(a_start, b_start) <= tol {
-        (reverse_curve(curve_a), curve_b.clone())
-    } else {
-        let min_gap = [
-            vec3::dist(a_end, b_start),
-            vec3::dist(a_end, b_end),
-            vec3::dist(a_start, b_end),
-            vec3::dist(a_start, b_start),
-        ]
-        .into_iter()
-        .fold(f64::INFINITY, f64::min);
-        return Err(format!(
-            "curves do not meet within tolerance {tol:.3e} (min endpoint gap {min_gap:.3e})"
-        ));
-    };
-
+    let (first, second) = orient_joining_curves(curve_a, curve_b, tol)?;
     let p = first.degree.max(second.degree);
     let a = elevate_curve_degree(&first, p)?;
     let b = elevate_curve_degree(&second, p)?;
+    let poles = merge_join_poles(&a, &b)?;
+    let (weights, knots) = (merge_join_weights(&a, &b), merge_join_knots(&a, &b, p));
+    NurbsCurve3D::from_explicit(p, poles, weights, knots)
+}
 
+fn orient_joining_curves(
+    a: &NurbsCurve3D,
+    b: &NurbsCurve3D,
+    tol: f64,
+) -> Result<(NurbsCurve3D, NurbsCurve3D), String> {
+    let gaps = endpoint_gaps(a, b);
+    match gaps.iter().position(|&g| g <= tol) {
+        Some(0) => Ok((a.clone(), b.clone())),
+        Some(1) => Ok((a.clone(), reverse_curve(b))),
+        Some(2) => Ok((b.clone(), a.clone())),
+        Some(3) => Ok((reverse_curve(a), b.clone())),
+        _ => {
+            let min_gap = gaps.into_iter().fold(f64::INFINITY, f64::min);
+            Err(format!(
+                "curves do not meet within tolerance {tol:.3e} (min endpoint gap {min_gap:.3e})"
+            ))
+        }
+    }
+}
+
+fn endpoint_gaps(a: &NurbsCurve3D, b: &NurbsCurve3D) -> [f64; 4] {
+    let ((ta0, ta1), (tb0, tb1)) = (a.domain(), b.domain());
+    let (a0, a1, b0, b1) = (a.eval(ta0), a.eval(ta1), b.eval(tb0), b.eval(tb1));
+    [
+        vec3::dist(a1, b0),
+        vec3::dist(a1, b1),
+        vec3::dist(a0, b1),
+        vec3::dist(a0, b0),
+    ]
+}
+
+fn merge_join_poles(a: &NurbsCurve3D, b: &NurbsCurve3D) -> Result<Vec<[f64; 3]>, String> {
+    let mut poles = a.control_points.clone();
+    let last = *poles.last().ok_or_else(|| "empty curve_a".to_string())?;
+    *poles.last_mut().unwrap() = vec3::lerp(last, b.control_points[0], 0.5);
+    poles.extend_from_slice(&b.control_points[1..]);
+    Ok(poles)
+}
+
+fn merge_join_weights(a: &NurbsCurve3D, b: &NurbsCurve3D) -> Option<Vec<f64>> {
+    if a.weights.is_none() && b.weights.is_none() {
+        return None;
+    }
+    let mut wa = a
+        .weights
+        .clone()
+        .unwrap_or_else(|| vec![1.0; a.control_points.len()]);
+    let wb = b
+        .weights
+        .clone()
+        .unwrap_or_else(|| vec![1.0; b.control_points.len()]);
+    let w_scale = wa.last().copied().unwrap_or(1.0) / wb[0].max(GEOM_EPS);
+    wa.extend(wb[1..].iter().map(|&w| w * w_scale));
+    Some(wa)
+}
+
+fn merge_join_knots(a: &NurbsCurve3D, b: &NurbsCurve3D, p: usize) -> Vec<f64> {
     let len_a = a.arc_length(16).max(GEOM_EPS);
     let len_b = b.arc_length(16).max(GEOM_EPS);
     let split = (len_a / (len_a + len_b)).clamp(0.05, 0.95);
     let a_knots = remap_knots(&a.knots, 0.0, split);
     let b_knots = remap_knots(&b.knots, split, 1.0);
-
-    let is_rational = a.weights.is_some() || b.weights.is_some();
-    let mut poles = a.control_points.clone();
-    let mid_pt = vec3::lerp(
-        *poles.last().ok_or_else(|| "empty curve_a".to_string())?,
-        b.control_points[0],
-        0.5,
-    );
-    if let Some(last) = poles.last_mut() {
-        *last = mid_pt;
-    }
-    poles.extend_from_slice(&b.control_points[1..]);
-
-    let weights = if is_rational {
-        let mut wa = a
-            .weights
-            .clone()
-            .unwrap_or_else(|| vec![1.0; a.control_points.len()]);
-        let wb = b
-            .weights
-            .clone()
-            .unwrap_or_else(|| vec![1.0; b.control_points.len()]);
-        let w_scale = wa.last().copied().unwrap_or(1.0) / wb[0].max(GEOM_EPS);
-        wa.extend(wb[1..].iter().map(|&w| w * w_scale));
-        Some(wa)
-    } else {
-        None
-    };
-
-    // Concatenate knots so the junction knot `split` has multiplicity `p` (C0 exact join).
-    let mut knots = Vec::with_capacity(poles.len() + p + 1);
+    let mut knots = Vec::with_capacity(a_knots.len() + b_knots.len() - p - 2);
     knots.extend_from_slice(&a_knots[..a_knots.len() - 1]);
     knots.extend_from_slice(&b_knots[p + 1..]);
-    NurbsCurve3D::from_explicit(p, poles, weights, knots)
+    knots
 }
 
 fn remap_knots(knots: &[f64], new_min: f64, new_max: f64) -> Vec<f64> {

@@ -61,6 +61,22 @@ impl FlangeSpec {
 ///
 /// Example: `let flange = build_flange(&spec)?;`
 pub fn build_flange(spec: &FlangeSpec) -> Result<NurbsSurfacePatch, String> {
+    validate_flange_spec(spec)?;
+    let edge = extract_edge_curve_primary(&spec.base_surface, spec.edge, false)?;
+    let gu = greville_abscissae(edge.control_points.len(), edge.degree, &edge.knots);
+    let has_crown = spec.crown.abs() > GEOM_EPS;
+    let v_deg = usize::from(has_crown) + 1;
+    let trig = spec.draft_angle_deg.to_radians().sin_cos();
+    let sections: Vec<_> = gu
+        .iter()
+        .map(|&u| build_flange_section(spec, u, trig, has_crown))
+        .collect::<Result<_, _>>()?;
+    let cv = solve_flange_cv_grid(&gu, edge.degree, &edge.knots, &sections, v_deg + 1)?;
+    let vk = clamped_bezier_knots(v_deg);
+    NurbsSurfacePatch::new(edge.degree, v_deg, edge.knots, vk, cv, None).map_err(|e| e.to_string())
+}
+
+fn validate_flange_spec(spec: &FlangeSpec) -> Result<(), String> {
     if !spec.length.is_finite() || spec.length <= GEOM_EPS {
         return Err(format!(
             "flange length ({}) must be finite and > 0",
@@ -76,46 +92,53 @@ pub fn build_flange(spec: &FlangeSpec) -> Result<NurbsSurfacePatch, String> {
     if !spec.crown.is_finite() {
         return Err("flange crown must be finite".into());
     }
+    Ok(())
+}
 
-    let edge_curve = extract_edge_curve_primary(&spec.base_surface, spec.edge, false)?;
-    let u_degree = edge_curve.degree;
-    let u_knots = edge_curve.knots.clone();
-    let nu = edge_curve.control_points.len();
-    let greville_u = greville_abscissae(nu, u_degree, &u_knots);
+fn build_flange_section(
+    spec: &FlangeSpec,
+    u: f64,
+    (sin_t, cos_t): (f64, f64),
+    has_crown: bool,
+) -> Result<Vec<[f64; 3]>, String> {
+    let frame = eval_edge_frame(&spec.base_surface, spec.edge, u)?;
+    let pull = resolve_pull_vector(spec, &frame)?;
+    let tilt = resolve_tilt_vector(pull, frame.outward_tangent, frame.edge_tangent)?;
+    let raw = vec3::add(vec3::scale(pull, cos_t), vec3::scale(tilt, sin_t));
+    let ruling = vec3::normalize(raw, GEOM_EPS).ok_or("degenerate flange ruling direction")?;
+    let f = (frame.point, frame.edge_tangent, frame.normal);
+    Ok(flange_section_poles(
+        f,
+        ruling,
+        spec.length,
+        has_crown.then_some(spec.crown),
+    ))
+}
 
-    let theta = spec.draft_angle_deg.to_radians();
-    let (sin_t, cos_t) = theta.sin_cos();
-    let has_crown = spec.crown.abs() > GEOM_EPS;
-    let v_degree = if has_crown { 2 } else { 1 };
-    let nv = v_degree + 1;
+fn flange_section_poles(
+    (p0, edge_tan, normal): ([f64; 3], [f64; 3], [f64; 3]),
+    ruling: [f64; 3],
+    length: f64,
+    crown: Option<f64>,
+) -> Vec<[f64; 3]> {
+    let p1 = vec3::add(p0, vec3::scale(ruling, length));
+    let Some(c) = crown else {
+        return vec![p0, p1];
+    };
+    let nf = vec3::normalize(vec3::cross(edge_tan, ruling), GEOM_EPS).unwrap_or(normal);
+    let mid = vec3::add(vec3::lerp(p0, p1, 0.5), vec3::scale(nf, 2.0 * c));
+    vec![p0, mid, p1]
+}
 
-    let mut sections: Vec<Vec<[f64; 3]>> = Vec::with_capacity(nu);
-    for &u in &greville_u {
-        let frame = eval_edge_frame(&spec.base_surface, spec.edge, u)?;
-        let pull = resolve_pull_vector(spec, &frame)?;
-        let tilt = resolve_tilt_vector(pull, frame.outward_tangent, frame.edge_tangent)?;
-        let ruling = vec3::normalize(
-            vec3::add(vec3::scale(pull, cos_t), vec3::scale(tilt, sin_t)),
-            GEOM_EPS,
-        )
-        .ok_or("degenerate flange ruling direction")?;
-
-        let p0 = frame.point;
-        let p1 = vec3::add(p0, vec3::scale(ruling, spec.length));
-        if has_crown {
-            let n_flange = vec3::normalize(vec3::cross(frame.edge_tangent, ruling), GEOM_EPS)
-                .unwrap_or(frame.normal);
-            let mid = vec3::add(
-                vec3::scale(vec3::add(p0, p1), 0.5),
-                vec3::scale(n_flange, 2.0 * spec.crown),
-            );
-            sections.push(vec![p0, mid, p1]);
-        } else {
-            sections.push(vec![p0, p1]);
-        }
-    }
-
-    let mat_u = collocation_matrix(&greville_u, u_degree, &u_knots);
+fn solve_flange_cv_grid(
+    greville_u: &[f64],
+    u_deg: usize,
+    u_knots: &[f64],
+    sections: &[Vec<[f64; 3]>],
+    nv: usize,
+) -> Result<Vec<Vec<[f64; 3]>>, String> {
+    let nu = greville_u.len();
+    let mat_u = collocation_matrix(greville_u, u_deg, u_knots);
     let mut cv_grid = vec![vec![[0.0; 3]; nv]; nu];
     for j in 0..nv {
         let rhs: Vec<[f64; 3]> = (0..nu).map(|i| sections[i][j]).collect();
@@ -124,16 +147,7 @@ pub fn build_flange(spec: &FlangeSpec) -> Result<NurbsSurfacePatch, String> {
             cv_grid[i][j] = solved[i];
         }
     }
-
-    NurbsSurfacePatch::new(
-        u_degree,
-        v_degree,
-        u_knots,
-        clamped_bezier_knots(v_degree),
-        cv_grid,
-        None,
-    )
-    .map_err(|e| e.to_string())
+    Ok(cv_grid)
 }
 
 fn resolve_pull_vector(spec: &FlangeSpec, frame: &EdgePointFrame) -> Result<[f64; 3], String> {

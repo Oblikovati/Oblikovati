@@ -36,78 +36,83 @@ pub struct SurfaceFilletResult {
 
 pub(crate) fn assemble_fillet_result(
     spec: &SurfaceFilletSpec,
-    fillet_patch: NurbsSurfacePatch,
+    fillet: NurbsSurfacePatch,
     stations: &[FilletStation],
 ) -> Result<SurfaceFilletResult, String> {
     if spec.trim_type == FilletTrimType::None {
-        let stitched_shell = fillet_patch.to_brep_body_model();
-        return Ok(SurfaceFilletResult {
-            fillet_patch,
-            trimmed_surface_a: None,
-            trimmed_surface_b: None,
-            contact_cos_a: None,
-            contact_cos_b: None,
-            stitched_shell,
-        });
+        return Ok(untrimmed_fillet_result(fillet, None, None));
     }
-
-    let uvs_a: Vec<[f64; 2]> = stations.iter().map(|s| [s.ua, s.va]).collect();
-    let uvs_b: Vec<[f64; 2]> = stations.iter().map(|s| [s.ub, s.vb]).collect();
-    let cos_a = fit_contact_cos(&spec.surface_a, &fillet_patch, 0.0, &uvs_a)?;
-    let cos_b = fit_contact_cos(&spec.surface_b, &fillet_patch, 1.0, &uvs_b)?;
-
+    let uvs_a: Vec<_> = stations.iter().map(|s| [s.ua, s.va]).collect();
+    let uvs_b: Vec<_> = stations.iter().map(|s| [s.ub, s.vb]).collect();
+    let cos_a = fit_contact_cos(&spec.surface_a, &fillet, 0.0, &uvs_a)?;
+    let cos_b = fit_contact_cos(&spec.surface_b, &fillet, 1.0, &uvs_b)?;
     if spec.trim_type == FilletTrimType::Manual {
-        let stitched_shell = fillet_patch.to_brep_body_model();
-        return Ok(SurfaceFilletResult {
-            fillet_patch,
-            trimmed_surface_a: None,
-            trimmed_surface_b: None,
-            contact_cos_a: Some(cos_a),
-            contact_cos_b: Some(cos_b),
-            stitched_shell,
-        });
+        return Ok(untrimmed_fillet_result(fillet, Some(cos_a), Some(cos_b)));
     }
+    build_trimmed_fillet_result(spec, fillet, stations, (&uvs_a, &uvs_b), (cos_a, cos_b))
+}
 
+fn untrimmed_fillet_result(
+    fillet_patch: NurbsSurfacePatch,
+    contact_cos_a: Option<CurveOnSurface2D>,
+    contact_cos_b: Option<CurveOnSurface2D>,
+) -> SurfaceFilletResult {
+    let stitched_shell = fillet_patch.to_brep_body_model();
+    SurfaceFilletResult {
+        fillet_patch,
+        trimmed_surface_a: None,
+        trimmed_surface_b: None,
+        contact_cos_a,
+        contact_cos_b,
+        stitched_shell,
+    }
+}
+
+fn build_trimmed_fillet_result(
+    spec: &SurfaceFilletSpec,
+    fillet: NurbsSurfacePatch,
+    stations: &[FilletStation],
+    (uvs_a, uvs_b): (&[[f64; 2]], &[[f64; 2]]),
+    (cos_a, cos_b): (CurveOnSurface2D, CurveOnSurface2D),
+) -> Result<SurfaceFilletResult, String> {
     let mid = &stations[stations.len() / 2];
     let q1 = station_corner_apex(mid)?;
-    let trimmed_a = trim_support_surface(
-        &spec.surface_a,
-        &uvs_a,
-        &cos_a,
-        (mid.ua, mid.va),
-        vec3::sub(q1, mid.pa),
-    )?;
-    let trimmed_b = trim_support_surface(
-        &spec.surface_b,
-        &uvs_b,
-        &cos_b,
-        (mid.ub, mid.vb),
-        vec3::sub(q1, mid.pb),
-    )?;
-    let stitched_shell = BrepBodyModel {
+    let (da, db) = (vec3::sub(q1, mid.pa), vec3::sub(q1, mid.pb));
+    let ta = trim_support_surface(&spec.surface_a, uvs_a, &cos_a, (mid.ua, mid.va), da)?;
+    let tb = trim_support_surface(&spec.surface_b, uvs_b, &cos_b, (mid.ub, mid.vb), db)?;
+    let shell = build_stitched_shell(&ta, &fillet, &tb);
+    let mut res = untrimmed_fillet_result(fillet, Some(cos_a), Some(cos_b));
+    res.trimmed_surface_a = Some(ta);
+    res.trimmed_surface_b = Some(tb);
+    res.stitched_shell = shell;
+    Ok(res)
+}
+
+fn build_stitched_shell(
+    ta: &BrepBodyModel,
+    fillet: &NurbsSurfacePatch,
+    tb: &BrepBodyModel,
+) -> BrepBodyModel {
+    let faces = vec![
+        ta.faces[0].clone(),
+        patch_to_face(fillet),
+        tb.faces[0].clone(),
+    ];
+    let lump = single_shell_lump(vec![0, 1, 2]);
+    BrepBodyModel {
         solid: false,
         vertices: Vec::new(),
         edges: Vec::new(),
-        faces: vec![
-            trimmed_a.faces[0].clone(),
-            patch_to_face(&fillet_patch),
-            trimmed_b.faces[0].clone(),
-        ],
-        lumps: vec![BrepLumpModel {
-            shells: vec![BrepShellModel {
-                faces: vec![0, 1, 2],
-            }],
-            wires: Vec::new(),
-        }],
-    };
-    Ok(SurfaceFilletResult {
-        fillet_patch,
-        trimmed_surface_a: Some(trimmed_a),
-        trimmed_surface_b: Some(trimmed_b),
-        contact_cos_a: Some(cos_a),
-        contact_cos_b: Some(cos_b),
-        stitched_shell,
-    })
+        faces,
+        lumps: vec![lump],
+    }
+}
+
+fn single_shell_lump(faces: Vec<i32>) -> BrepLumpModel {
+    BrepLumpModel {
+        shells: vec![BrepShellModel { faces }],
+        wires: Vec::new(),
+    }
 }
 
 fn fit_contact_cos(
@@ -116,38 +121,54 @@ fn fit_contact_cos(
     fillet_v: f64,
     uvs: &[[f64; 2]],
 ) -> Result<CurveOnSurface2D, String> {
-    let n = uvs.len();
-    if n < 2 {
+    if uvs.len() < 2 {
         return Err("contact COS requires at least 2 stations".into());
     }
-    let degree = (n - 1).min(3);
-    let params: Vec<f64> = (0..n).map(|i| i as f64 / (n - 1) as f64).collect();
-    let knots = averaged_clamped_knots(&params, degree);
-    let mat = collocation_matrix(&params, degree, &knots);
-    let rhs: Vec<[f64; 3]> = uvs.iter().map(|&[u, v]| [u, v, 0.0]).collect();
-    let solved = solve_linear_system(mat, rhs).map_err(|e| e.to_string())?;
-    let control_points: Vec<[f64; 2]> = solved.into_iter().map(|p| [p[0], p[1]]).collect();
-
+    let (degree, knots, control_points) = fit_uv_bspline(uvs)?;
     let mut cos = CurveOnSurface2D {
         degree,
         control_points,
         knots,
         max_3d_residual: 0.0,
     };
-    let (u0, u1) = fillet.u_domain();
-    let (v0, v1) = fillet.v_domain();
+    cos.max_3d_residual = measure_cos_3d_residual(surface, fillet, fillet_v, &cos, uvs.len());
+    Ok(cos)
+}
+
+type FittedUvBspline = (usize, Vec<f64>, Vec<[f64; 2]>);
+
+fn fit_uv_bspline(uvs: &[[f64; 2]]) -> Result<FittedUvBspline, String> {
+    let n = uvs.len();
+    let degree = (n - 1).min(3);
+    let params: Vec<f64> = (0..n).map(|i| i as f64 / (n - 1) as f64).collect();
+    let knots = averaged_clamped_knots(&params, degree);
+    let mat = collocation_matrix(&params, degree, &knots);
+    let rhs: Vec<[f64; 3]> = uvs.iter().map(|&[u, v]| [u, v, 0.0]).collect();
+    let solved = solve_linear_system(mat, rhs).map_err(|e| e.to_string())?;
+    Ok((
+        degree,
+        knots,
+        solved.into_iter().map(|p| [p[0], p[1]]).collect(),
+    ))
+}
+
+fn measure_cos_3d_residual(
+    surface: &NurbsSurfacePatch,
+    fillet: &NurbsSurfacePatch,
+    fillet_v: f64,
+    cos: &CurveOnSurface2D,
+    n: usize,
+) -> f64 {
+    let ((u0, u1), (v0, v1)) = (fillet.u_domain(), fillet.v_domain());
     let fv = v0 + (v1 - v0) * fillet_v;
     let check_n = (n * 2).max(16);
-    let mut max_err = 0.0_f64;
-    for i in 0..=check_n {
-        let t = i as f64 / check_n as f64;
-        let [su, sv] = cos.eval(t);
-        let p_surf = surface.eval(su, sv);
-        let p_fillet = fillet.eval(u0 + (u1 - u0) * t, fv);
-        max_err = max_err.max(vec3::dist(p_surf, p_fillet));
-    }
-    cos.max_3d_residual = max_err;
-    Ok(cos)
+    (0..=check_n)
+        .map(|i| {
+            let t = i as f64 / check_n as f64;
+            let [su, sv] = cos.eval(t);
+            vec3::dist(surface.eval(su, sv), fillet.eval(u0 + (u1 - u0) * t, fv))
+        })
+        .fold(0.0_f64, f64::max)
 }
 
 fn station_corner_apex(st: &FilletStation) -> Result<[f64; 3], String> {
@@ -175,56 +196,64 @@ fn trim_support_surface(
     mid_uv: (f64, f64),
     d_corner: [f64; 3],
 ) -> Result<BrepBodyModel, String> {
-    let (u_min, u_max) = surface.u_domain();
-    let (v_min, v_max) = surface.v_domain();
-    let su = surface.du(mid_uv.0, mid_uv.1);
-    let sv = surface.dv(mid_uv.0, mid_uv.1);
-    let g11 = vec3::dot(su, su);
-    let g12 = vec3::dot(su, sv);
-    let g22 = vec3::dot(sv, sv);
-    let det = g11 * g22 - g12 * g12;
-    if det.abs() < crate::tolerances::ULTRA_FINE_TOL {
-        return Err("degenerate surface metric while computing fillet trim loop".into());
-    }
-    let r1 = vec3::dot(d_corner, su);
-    let r2 = vec3::dot(d_corner, sv);
-    let du_corner = (g22 * r1 - g12 * r2) / det;
-    let dv_corner = (g11 * r2 - g12 * r1) / det;
-
-    let first = uvs[0];
-    let last = uvs[uvs.len() - 1];
-    let spans_u = (last[0] - first[0]).abs() >= (last[1] - first[1]).abs();
-
-    let mut contact_pts: Vec<[f64; 2]> = uvs
-        .iter()
-        .map(|&[u, v]| {
-            [
-                snap_boundary(u, u_min, u_max),
-                snap_boundary(v, v_min, v_max),
-            ]
-        })
-        .collect();
-    contact_pts = simplify_collinear_uv(&contact_pts);
-
-    let mut uv_loop = contact_pts.clone();
-    let p_first = contact_pts[0];
-    let p_last = contact_pts[contact_pts.len() - 1];
-    if spans_u {
-        let keep_v = if dv_corner < 0.0 { v_max } else { v_min };
-        uv_loop.push([p_last[0], keep_v]);
-        uv_loop.push([p_first[0], keep_v]);
-    } else {
-        let keep_u = if du_corner < 0.0 { u_max } else { u_min };
-        uv_loop.push([keep_u, p_last[1]]);
-        uv_loop.push([keep_u, p_first[1]]);
-    }
-
+    let corner_uv = corner_uv_direction(surface, mid_uv, d_corner)?;
+    let uv_loop = build_fillet_trim_uv_loop(surface, uvs, corner_uv);
     let mut body = trim_surface_with_uv_loop(surface, &uv_loop, TrimKeepRegion::KeepInside)
         .map_err(|e| e.to_string())?;
     if let Some(face) = body.faces.first_mut() {
         cos.attach_to_face(face);
     }
     Ok(body)
+}
+
+fn corner_uv_direction(
+    surface: &NurbsSurfacePatch,
+    (u, v): (f64, f64),
+    d_corner: [f64; 3],
+) -> Result<(f64, f64), String> {
+    let (su, sv) = (surface.du(u, v), surface.dv(u, v));
+    let (g11, g12, g22) = (vec3::dot(su, su), vec3::dot(su, sv), vec3::dot(sv, sv));
+    let det = g11 * g22 - g12 * g12;
+    if det.abs() < crate::tolerances::ULTRA_FINE_TOL {
+        return Err("degenerate surface metric while computing fillet trim loop".into());
+    }
+    let (r1, r2) = (vec3::dot(d_corner, su), vec3::dot(d_corner, sv));
+    Ok(((g22 * r1 - g12 * r2) / det, (g11 * r2 - g12 * r1) / det))
+}
+
+fn build_fillet_trim_uv_loop(
+    surface: &NurbsSurfacePatch,
+    uvs: &[[f64; 2]],
+    corner_dir: (f64, f64),
+) -> Vec<[f64; 2]> {
+    let dom = (surface.u_domain(), surface.v_domain());
+    let (u0, u1) = dom.0;
+    let (v0, v1) = dom.1;
+    let last = uvs[uvs.len() - 1];
+    let spans_u = (last[0] - uvs[0][0]).abs() >= (last[1] - uvs[0][1]).abs();
+    let snapped: Vec<_> = uvs
+        .iter()
+        .map(|&[u, v]| [snap_boundary(u, u0, u1), snap_boundary(v, v0, v1)])
+        .collect();
+    let mut uv_loop = simplify_collinear_uv(&snapped);
+    let ends = (uv_loop[0], uv_loop[uv_loop.len() - 1]);
+    uv_loop.extend(trim_loop_cap(spans_u, dom, ends, corner_dir));
+    uv_loop
+}
+
+fn trim_loop_cap(
+    spans_u: bool,
+    ((u0, u1), (v0, v1)): ((f64, f64), (f64, f64)),
+    (p0, p1): ([f64; 2], [f64; 2]),
+    (du_c, dv_c): (f64, f64),
+) -> [[f64; 2]; 2] {
+    if spans_u {
+        let kv = if dv_c < 0.0 { v1 } else { v0 };
+        [[p1[0], kv], [p0[0], kv]]
+    } else {
+        let ku = if du_c < 0.0 { u1 } else { u0 };
+        [[ku, p1[1]], [ku, p0[1]]]
+    }
 }
 
 fn snap_boundary(val: f64, lo: f64, hi: f64) -> f64 {

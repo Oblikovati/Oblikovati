@@ -7,6 +7,7 @@ mod cos_fit;
 mod cos_intersect;
 pub mod extend;
 mod extend_helpers;
+mod extend_merge;
 pub mod trim;
 pub mod trim_3d;
 pub mod trim_chain;
@@ -67,58 +68,63 @@ pub(crate) fn solve_dense_system(
 ) -> Result<Vec<Vec<f64>>, TrimExtendError> {
     let n = a.len();
     if n == 0 || b.len() != n {
-        return Err(TrimExtendError::InvalidInput(format!(
-            "linear system dimension mismatch: A={n}, b={}",
-            b.len()
-        )));
+        let msg = format!("linear system dimension mismatch: A={n}, b={}", b.len());
+        return Err(TrimExtendError::InvalidInput(msg));
     }
-    let rhs_cols = b[0].len();
     for col in 0..n {
-        let mut pivot_row = col;
-        let mut max_val = a[col][col].abs();
-        for (row, a_row) in a.iter().enumerate().skip(col + 1) {
-            let v = a_row[col].abs();
-            if v > max_val {
-                max_val = v;
-                pivot_row = row;
-            }
+        eliminate_dense_col(&mut a, &mut b, col)?;
+    }
+    Ok(back_substitute_dense(&a, &b))
+}
+
+fn eliminate_dense_col(
+    a: &mut [Vec<f64>],
+    b: &mut [Vec<f64>],
+    col: usize,
+) -> Result<(), TrimExtendError> {
+    let (pivot_row, max_val) = a[col..]
+        .iter()
+        .enumerate()
+        .map(|(i, row)| (col + i, row[col].abs()))
+        .max_by(|x, y| x.1.total_cmp(&y.1))
+        .unwrap_or((col, 0.0));
+    if max_val < crate::tolerances::ULTRA_FINE_TOL {
+        let msg = format!("singular matrix at column {col} (pivot {max_val:.3e})");
+        return Err(TrimExtendError::SolverDidNotConverge(msg));
+    }
+    a.swap(col, pivot_row);
+    b.swap(col, pivot_row);
+    eliminate_dense_rows(a, b, col);
+    Ok(())
+}
+
+fn eliminate_dense_rows(a: &mut [Vec<f64>], b: &mut [Vec<f64>], col: usize) {
+    let (n, rhs_cols) = (a.len(), b[0].len());
+    let (head_a, tail_a) = a.split_at_mut(col + 1);
+    let (head_b, tail_b) = b.split_at_mut(col + 1);
+    let (pivot_a, pivot_b, pivot) = (&head_a[col], &head_b[col], head_a[col][col]);
+    for (a_row, b_row) in tail_a.iter_mut().zip(tail_b.iter_mut()) {
+        let factor = a_row[col] / pivot;
+        if factor.abs() < crate::tolerances::SQUARED_LENGTH_TOL {
+            continue;
         }
-        if max_val < crate::tolerances::ULTRA_FINE_TOL {
-            return Err(TrimExtendError::SolverDidNotConverge(format!(
-                "singular matrix at column {col} (pivot {max_val:.3e})"
-            )));
+        for (dst, &src) in a_row[col..n].iter_mut().zip(&pivot_a[col..n]) {
+            *dst -= factor * src;
         }
-        if pivot_row != col {
-            a.swap(col, pivot_row);
-            b.swap(col, pivot_row);
-        }
-        let (head_a, tail_a) = a.split_at_mut(col + 1);
-        let (head_b, tail_b) = b.split_at_mut(col + 1);
-        let pivot_a = &head_a[col];
-        let pivot_b = &head_b[col];
-        let pivot = pivot_a[col];
-        for (a_row, b_row) in tail_a.iter_mut().zip(tail_b.iter_mut()) {
-            let factor = a_row[col] / pivot;
-            if factor.abs() < crate::tolerances::SQUARED_LENGTH_TOL {
-                continue;
-            }
-            for (dst, &src) in a_row[col..n].iter_mut().zip(&pivot_a[col..n]) {
-                *dst -= factor * src;
-            }
-            for (dst, &src) in b_row[..rhs_cols].iter_mut().zip(&pivot_b[..rhs_cols]) {
-                *dst -= factor * src;
-            }
+        for (dst, &src) in b_row[..rhs_cols].iter_mut().zip(&pivot_b[..rhs_cols]) {
+            *dst -= factor * src;
         }
     }
+}
+
+fn back_substitute_dense(a: &[Vec<f64>], b: &[Vec<f64>]) -> Vec<Vec<f64>> {
+    let (n, rhs_cols) = (a.len(), b[0].len());
     let mut x = vec![vec![0.0; rhs_cols]; n];
     for i in (0..n).rev() {
         for c in 0..rhs_cols {
-            let mut sum = b[i][c];
-            for k in (i + 1)..n {
-                sum -= a[i][k] * x[k][c];
-            }
-            x[i][c] = sum / a[i][i];
+            let sum: f64 = ((i + 1)..n).map(|k| a[i][k] * x[k][c]).sum();
+            x[i][c] = (b[i][c] - sum) / a[i][i];
         }
     }
-    Ok(x)
+    x
 }

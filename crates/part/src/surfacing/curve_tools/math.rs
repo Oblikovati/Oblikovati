@@ -41,44 +41,42 @@ pub(crate) fn build_rational_arc(
         return Err(format!("arc sweep {sweep} must lie in (0, 2*pi]"));
     }
     let n_segs = (sweep / FRAC_PI_2).ceil().clamp(1.0, 4.0) as usize;
-    let (poles, weights) = rational_arc_poles(center, u_hat, v_hat, radius, sweep, n_segs);
+    let (poles, weights) = rational_arc_poles((center, u_hat, v_hat), (radius, sweep, n_segs));
     let knots = rational_arc_knots(n_segs);
     NurbsCurve3D::from_explicit(2, poles, Some(weights), knots)
 }
 
 fn rational_arc_poles(
-    center: [f64; 3],
-    u_hat: [f64; 3],
-    v_hat: [f64; 3],
-    radius: f64,
-    sweep: f64,
-    n_segs: usize,
+    frame: ([f64; 3], [f64; 3], [f64; 3]),
+    (radius, sweep, n_segs): (f64, f64, usize),
 ) -> (Vec<[f64; 3]>, Vec<f64>) {
     let seg_angle = sweep / n_segs as f64;
     let w_mid = (0.5 * seg_angle).cos();
-    let circle_pt = |ang: f64, r: f64| {
-        vec3::add(
-            center,
-            vec3::add(
-                vec3::scale(u_hat, r * ang.cos()),
-                vec3::scale(v_hat, r * ang.sin()),
-            ),
-        )
-    };
-    let mut poles = vec![circle_pt(0.0, radius)];
-    let mut weights = vec![1.0];
+    let (mut poles, mut weights) = (vec![arc_circle_pt(frame, 0.0, radius)], vec![1.0]);
     for seg in 0..n_segs {
-        poles.push(circle_pt((seg as f64 + 0.5) * seg_angle, radius / w_mid));
-        weights.push(w_mid);
-        let closed = seg + 1 == n_segs && (sweep - TAU).abs() <= GEOM_EPS;
-        poles.push(if closed {
-            poles[0]
-        } else {
-            circle_pt((seg + 1) as f64 * seg_angle, radius)
-        });
-        weights.push(1.0);
+        let (a_mid, a_end) = ((seg as f64 + 0.5) * seg_angle, (seg + 1) as f64 * seg_angle);
+        poles.push(arc_circle_pt(frame, a_mid, radius / w_mid));
+        poles.push(arc_circle_pt(frame, a_end, radius));
+        weights.extend([w_mid, 1.0]);
+    }
+    if (sweep - TAU).abs() <= GEOM_EPS {
+        *poles.last_mut().unwrap() = poles[0];
     }
     (poles, weights)
+}
+
+fn arc_circle_pt(
+    (center, u_hat, v_hat): ([f64; 3], [f64; 3], [f64; 3]),
+    ang: f64,
+    r: f64,
+) -> [f64; 3] {
+    vec3::add(
+        center,
+        vec3::add(
+            vec3::scale(u_hat, r * ang.cos()),
+            vec3::scale(v_hat, r * ang.sin()),
+        ),
+    )
 }
 
 fn rational_arc_knots(n_segs: usize) -> Vec<f64> {
@@ -170,48 +168,39 @@ fn covariance_3x3(points: &[[f64; 3]], centroid: [f64; 3]) -> [[f64; 3]; 3] {
 fn jacobi_eigen_3x3(mut a: [[f64; 3]; 3]) -> ([f64; 3], [[f64; 3]; 3]) {
     let mut v = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
     for _ in 0..32 {
-        let (mut p, mut q, mut max_off) = (0, 1, a[0][1].abs());
-        for (i, j) in [(0, 2), (1, 2)] {
-            if a[i][j].abs() > max_off {
-                p = i;
-                q = j;
-                max_off = a[i][j].abs();
-            }
-        }
+        let (p, q, max_off) = max_off_diag_3x3(&a);
         if max_off <= crate::tolerances::MACHINE_GUARD_TOL {
             break;
         }
-        let tau = (a[q][q] - a[p][p]) / (2.0 * a[p][q]);
-        let t = if tau >= 0.0 {
-            1.0 / (tau + (1.0 + tau * tau).sqrt())
-        } else {
-            -1.0 / (-tau + (1.0 + tau * tau).sqrt())
-        };
-        let c = 1.0 / (1.0 + t * t).sqrt();
-        let s = t * c;
-
-        let app = a[p][p];
-        let aqq = a[q][q];
-        let apq = a[p][q];
-        a[p][p] = app - t * apq;
-        a[q][q] = aqq + t * apq;
-        a[p][q] = 0.0;
-        a[q][p] = 0.0;
-        let r = 3 - p - q;
-        let arp = a[r][p];
-        let arq = a[r][q];
-        a[r][p] = c * arp - s * arq;
-        a[p][r] = a[r][p];
-        a[r][q] = s * arp + c * arq;
-        a[q][r] = a[r][q];
-        for row in &mut v {
-            let vrp = row[p];
-            let vrq = row[q];
-            row[p] = c * vrp - s * vrq;
-            row[q] = s * vrp + c * vrq;
-        }
+        apply_jacobi_rotation(&mut a, &mut v, p, q);
     }
     ([a[0][0], a[1][1], a[2][2]], v)
+}
+
+fn max_off_diag_3x3(a: &[[f64; 3]; 3]) -> (usize, usize, f64) {
+    let (mut p, mut q, mut max_off) = (0, 1, a[0][1].abs());
+    for (i, j) in [(0, 2), (1, 2)] {
+        if a[i][j].abs() > max_off {
+            (p, q, max_off) = (i, j, a[i][j].abs());
+        }
+    }
+    (p, q, max_off)
+}
+
+fn apply_jacobi_rotation(a: &mut [[f64; 3]; 3], v: &mut [[f64; 3]; 3], p: usize, q: usize) {
+    let (app, aqq, apq) = (a[p][p], a[q][q], a[p][q]);
+    let tau = (aqq - app) / (2.0 * apq);
+    let t = tau.signum() / (tau.abs() + (1.0 + tau * tau).sqrt());
+    let (c, s) = (1.0 / (1.0 + t * t).sqrt(), t / (1.0 + t * t).sqrt());
+    (a[p][p], a[q][q], a[p][q], a[q][p]) = (app - t * apq, aqq + t * apq, 0.0, 0.0);
+    let r = 3 - p - q;
+    let (arp, arq) = (a[r][p], a[r][q]);
+    (a[r][p], a[p][r]) = (c * arp - s * arq, c * arp - s * arq);
+    (a[r][q], a[q][r]) = (s * arp + c * arq, s * arp + c * arq);
+    for row in v {
+        let (vp, vq) = (row[p], row[q]);
+        (row[p], row[q]) = (c * vp - s * vq, s * vp + c * vq);
+    }
 }
 
 pub(crate) fn solve_2x2(
@@ -236,51 +225,8 @@ pub(crate) fn find_planar_intersection(
     e_u: [f64; 3],
     e_v: [f64; 3],
 ) -> Result<(f64, f64), String> {
-    let (ta0, ta1) = curve_a.domain();
-    let (tb0, tb1) = curve_b.domain();
-    let samples = 48usize;
-    let mut best_u = ta0;
-    let mut best_v = tb0;
-    let mut best_d2 = f64::INFINITY;
-    for i in 0..=samples {
-        let u = ta0 + (ta1 - ta0) * (i as f64 / samples as f64);
-        let pa = curve_a.eval(u);
-        for j in 0..=samples {
-            let v = tb0 + (tb1 - tb0) * (j as f64 / samples as f64);
-            let d2 = vec3::dist_sq(pa, curve_b.eval(v));
-            if d2 < best_d2 {
-                best_d2 = d2;
-                best_u = u;
-                best_v = v;
-            }
-        }
-    }
-
-    let mut u = best_u;
-    let mut v = best_v;
-    for _ in 0..24 {
-        let diff = vec3::sub(curve_a.eval(u), curve_b.eval(v));
-        let f0 = vec3::dot(diff, e_u);
-        let f1 = vec3::dot(diff, e_v);
-        if f0 * f0 + f1 * f1 <= crate::tolerances::SQUARED_PARAMETRIC_TOL {
-            break;
-        }
-        let da = curve_a.d1(u);
-        let db = curve_b.d1(v);
-        let Some((du, dv)) = solve_2x2(
-            vec3::dot(da, e_u),
-            -vec3::dot(db, e_u),
-            vec3::dot(da, e_v),
-            -vec3::dot(db, e_v),
-            -f0,
-            -f1,
-        ) else {
-            break;
-        };
-        u = (u + du).clamp(ta0, ta1);
-        v = (v + dv).clamp(tb0, tb1);
-    }
-
+    let seed = coarse_closest_params(curve_a, curve_b);
+    let (u, v) = refine_planar_intersection(curve_a, curve_b, (e_u, e_v), seed);
     let gap = vec3::dist(curve_a.eval(u), curve_b.eval(v));
     if gap > 1e-4 {
         return Err(format!(
@@ -288,4 +234,55 @@ pub(crate) fn find_planar_intersection(
         ));
     }
     Ok((u, v))
+}
+
+fn coarse_closest_params(curve_a: &NurbsCurve3D, curve_b: &NurbsCurve3D) -> (f64, f64) {
+    let ((ta0, ta1), (tb0, tb1)) = (curve_a.domain(), curve_b.domain());
+    let samples = 48usize;
+    let (mut best_u, mut best_v, mut best_d2) = (ta0, tb0, f64::INFINITY);
+    for i in 0..=samples {
+        let u = ta0 + (ta1 - ta0) * (i as f64 / samples as f64);
+        let pa = curve_a.eval(u);
+        for j in 0..=samples {
+            let v = tb0 + (tb1 - tb0) * (j as f64 / samples as f64);
+            let d2 = vec3::dist_sq(pa, curve_b.eval(v));
+            if d2 < best_d2 {
+                (best_d2, best_u, best_v) = (d2, u, v);
+            }
+        }
+    }
+    (best_u, best_v)
+}
+
+fn refine_planar_intersection(
+    curve_a: &NurbsCurve3D,
+    curve_b: &NurbsCurve3D,
+    basis: ([f64; 3], [f64; 3]),
+    (mut u, mut v): (f64, f64),
+) -> (f64, f64) {
+    let ((ta0, ta1), (tb0, tb1)) = (curve_a.domain(), curve_b.domain());
+    for _ in 0..24 {
+        let Some((du, dv)) = planar_newton_step(curve_a, curve_b, basis, (u, v)) else {
+            break;
+        };
+        (u, v) = ((u + du).clamp(ta0, ta1), (v + dv).clamp(tb0, tb1));
+    }
+    (u, v)
+}
+
+fn planar_newton_step(
+    curve_a: &NurbsCurve3D,
+    curve_b: &NurbsCurve3D,
+    (e_u, e_v): ([f64; 3], [f64; 3]),
+    (u, v): (f64, f64),
+) -> Option<(f64, f64)> {
+    let diff = vec3::sub(curve_a.eval(u), curve_b.eval(v));
+    let (f0, f1) = (vec3::dot(diff, e_u), vec3::dot(diff, e_v));
+    if f0 * f0 + f1 * f1 <= crate::tolerances::SQUARED_PARAMETRIC_TOL {
+        return None;
+    }
+    let (da, db) = (curve_a.d1(u), curve_b.d1(v));
+    let (j00, j01) = (vec3::dot(da, e_u), -vec3::dot(db, e_u));
+    let (j10, j11) = (vec3::dot(da, e_v), -vec3::dot(db, e_v));
+    solve_2x2(j00, j01, j10, j11, -f0, -f1)
 }

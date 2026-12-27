@@ -71,19 +71,11 @@ impl NurbsCurve3D {
         pw: &[[f64; 4]],
         rational: bool,
     ) -> Self {
-        let mut control_points = Vec::with_capacity(pw.len());
-        let mut weights = if rational {
-            Some(Vec::with_capacity(pw.len()))
-        } else {
-            None
-        };
-        for h in pw {
-            let w = h[3];
-            control_points.push([h[0] / w, h[1] / w, h[2] / w]);
-            if let Some(ref mut ws) = weights {
-                ws.push(w);
-            }
-        }
+        let control_points = pw
+            .iter()
+            .map(|h| [h[0] / h[3], h[1] / h[3], h[2] / h[3]])
+            .collect();
+        let weights = rational.then(|| pw.iter().map(|h| h[3]).collect());
         Self {
             degree,
             control_points,
@@ -105,24 +97,42 @@ pub(crate) fn make_curves_compatible(
         ));
     }
     let any_rational = curves.iter().any(|c| c.weights.is_some());
-    let mut normalized = Vec::with_capacity(curves.len());
-    for c in curves {
-        validate_clamped_knots(&c.knots, c.degree, c.control_points.len(), "section.knots")?;
-        normalized.push(c.normalized_domain());
-    }
+    let normalized = validate_and_normalize_curves(curves)?;
     let max_deg = normalized.iter().map(|c| c.degree).max().unwrap_or(1);
+    let elevated = elevate_all_curves(&normalized, max_deg);
+    let merged = merge_knot_vectors(&elevated);
+    Ok(elevated
+        .into_iter()
+        .map(|(ek, epw)| refine_to_merged_knots(max_deg, ek, epw, &merged, any_rational))
+        .collect())
+}
 
-    // Step 1: Elevate each curve to `max_deg`.
-    let mut elevated: Vec<(Vec<f64>, Vec<[f64; 4]>)> = Vec::with_capacity(normalized.len());
-    for c in &normalized {
-        let pw = c.to_homogeneous();
-        let (_, ek, epw) = elevate_degree_4d(c.degree, &c.knots, &pw, max_deg - c.degree);
-        elevated.push((ek, epw));
-    }
+fn validate_and_normalize_curves(
+    curves: &[NurbsCurve3D],
+) -> Result<Vec<NurbsCurve3D>, PrimarySurfaceError> {
+    curves
+        .iter()
+        .map(|c| {
+            validate_clamped_knots(&c.knots, c.degree, c.control_points.len(), "section.knots")?;
+            Ok(c.normalized_domain())
+        })
+        .collect()
+}
 
-    // Step 2: Merge all unique interior knots with their maximum multiplicity.
+fn elevate_all_curves(curves: &[NurbsCurve3D], max_deg: usize) -> Vec<(Vec<f64>, Vec<[f64; 4]>)> {
+    curves
+        .iter()
+        .map(|c| {
+            let pw = c.to_homogeneous();
+            let (_, ek, epw) = elevate_degree_4d(c.degree, &c.knots, &pw, max_deg - c.degree);
+            (ek, epw)
+        })
+        .collect()
+}
+
+fn merge_knot_vectors(elevated: &[(Vec<f64>, Vec<[f64; 4]>)]) -> Vec<(f64, usize)> {
     let mut merged: Vec<(f64, usize)> = Vec::new();
-    for (ek, _) in &elevated {
+    for (ek, _) in elevated {
         let (uk, um) = compress_knots(ek);
         for (&k, &m) in uk.iter().zip(&um) {
             if let Some(entry) = merged
@@ -136,29 +146,26 @@ pub(crate) fn make_curves_compatible(
         }
     }
     merged.sort_by(|a, b| a.0.total_cmp(&b.0));
+    merged
+}
 
-    // Step 3: Insert missing knots into each curve.
-    let mut result = Vec::with_capacity(elevated.len());
-    for (mut ek, mut epw) in elevated {
-        let (uk, um) = compress_knots(&ek);
-        for &(target_k, target_m) in &merged {
-            let cur_m = uk
-                .iter()
-                .zip(&um)
-                .find(|&(&k, _)| (k - target_k).abs() <= crate::tolerances::DIRECTION_TOL)
-                .map_or(0, |(_, &m)| m);
-            for _ in cur_m..target_m {
-                let (nk, npw) = insert_knot_4d(max_deg, &ek, &epw, target_k);
-                ek = nk;
-                epw = npw;
-            }
+fn refine_to_merged_knots(
+    max_deg: usize,
+    mut ek: Vec<f64>,
+    mut epw: Vec<[f64; 4]>,
+    merged: &[(f64, usize)],
+    any_rational: bool,
+) -> NurbsCurve3D {
+    let (uk, um) = compress_knots(&ek);
+    for &(target_k, target_m) in merged {
+        let cur_m = uk
+            .iter()
+            .zip(&um)
+            .find(|&(&k, _)| (k - target_k).abs() <= crate::tolerances::DIRECTION_TOL)
+            .map_or(0, |(_, &m)| m);
+        for _ in cur_m..target_m {
+            (ek, epw) = insert_knot_4d(max_deg, &ek, &epw, target_k);
         }
-        result.push(NurbsCurve3D::from_homogeneous(
-            max_deg,
-            ek,
-            &epw,
-            any_rational,
-        ));
     }
-    Ok(result)
+    NurbsCurve3D::from_homogeneous(max_deg, ek, &epw, any_rational)
 }

@@ -3,6 +3,7 @@
 //! (Milestone M49 P1, #4252, #4261).
 
 pub mod edge_eval;
+mod fillet_ball;
 mod fillet_solver;
 pub mod fillet_trim;
 pub mod flange;
@@ -35,23 +36,28 @@ impl SurfaceFilletSpec {
             (self.flip_normal_a, self.flip_normal_b) = (a, b);
             return Ok(());
         }
-        let candidates = flip_candidates(explicit_flip_a, explicit_flip_b);
+        let cands = flip_candidates(explicit_flip_a, explicit_flip_b);
         self.validate_fillet_scalars()?;
-        let (n_stations, initial_r) = self.initial_station_probe();
-        let first_err = self.try_flip_candidates(&candidates, initial_r, n_stations);
-        if first_err.is_none() {
+        let (n, r) = self.initial_station_probe();
+        let Some(err) = self.try_flip_candidates(&cands, r, n) else {
             return Ok(());
+        };
+        Err(self.flip_failure_message(&cands, r, n, err))
+    }
+
+    fn flip_failure_message(
+        &self,
+        cands: &[(bool, bool)],
+        r: f64,
+        n: usize,
+        fallback: String,
+    ) -> String {
+        match self.probe_working_flip_combination(cands, r, n) {
+            Some((a, b)) => format!(
+                "No fillet: sets do not meet within radius (flipNormalA={a}, flipNormalB={b} succeeds)"
+            ),
+            None => fallback,
         }
-        if let Some((fa, fb)) =
-            self.probe_working_flip_combination(&candidates, initial_r, n_stations)
-        {
-            return Err(format!(
-                "No fillet: sets do not meet within radius (flipNormalA={fa}, flipNormalB={fb} succeeds)"
-            ));
-        }
-        Err(first_err.unwrap_or_else(|| {
-            "No fillet: sets do not meet within radius (try flipping surface normals)".into()
-        }))
     }
 
     fn validate_fillet_scalars(&self) -> Result<(), String> {

@@ -75,18 +75,9 @@ impl LatticeFfdBox {
     ///
     /// Example: `let q = ffd.eval_point([5.0, 5.0, 5.0]);`
     pub fn eval_point(&self, p: [f64; 3]) -> [f64; 3] {
-        let bx = bernstein_basis(
-            self.nx - 1,
-            (p[0] - self.min[0]) / (self.max[0] - self.min[0]),
-        );
-        let by = bernstein_basis(
-            self.ny - 1,
-            (p[1] - self.min[1]) / (self.max[1] - self.min[1]),
-        );
-        let bz = bernstein_basis(
-            self.nz - 1,
-            (p[2] - self.min[2]) / (self.max[2] - self.min[2]),
-        );
+        let bx = self.axis_basis(0, self.nx - 1, p[0]);
+        let by = self.axis_basis(1, self.ny - 1, p[1]);
+        let bz = self.axis_basis(2, self.nz - 1, p[2]);
         let mut out = [0.0; 3];
         for (i, &bi) in bx.iter().enumerate() {
             for (j, &bj) in by.iter().enumerate() {
@@ -95,6 +86,13 @@ impl LatticeFfdBox {
             }
         }
         out
+    }
+
+    fn axis_basis(&self, axis: usize, degree: usize, coord: f64) -> Vec<f64> {
+        bernstein_basis(
+            degree,
+            (coord - self.min[axis]) / (self.max[axis] - self.min[axis]),
+        )
     }
 
     /// Deform a 3D point through this FFD lattice (alias for `eval_point`).
@@ -172,11 +170,21 @@ fn validate_lattice_bounds(
     ny: usize,
     nz: usize,
 ) -> Result<(), DeformError> {
-    if min.iter().any(|c| !c.is_finite()) || max.iter().any(|c| !c.is_finite()) {
+    if min.iter().chain(&max).any(|c| !c.is_finite()) {
         return Err(DeformError::InvalidInput(
             "lattice bounds must be finite".into(),
         ));
     }
+    validate_axis_spans(min, max)?;
+    if nx < 2 || ny < 2 || nz < 2 {
+        return Err(DeformError::InvalidInput(format!(
+            "lattice orders ({nx}, {ny}, {nz}) must each be >= 2"
+        )));
+    }
+    Ok(())
+}
+
+fn validate_axis_spans(min: [f64; 3], max: [f64; 3]) -> Result<(), DeformError> {
     for axis in 0..3 {
         if max[axis] - min[axis] <= BOUND_EPS {
             return Err(DeformError::InvalidInput(format!(
@@ -184,11 +192,6 @@ fn validate_lattice_bounds(
                 max[axis], min[axis]
             )));
         }
-    }
-    if nx < 2 || ny < 2 || nz < 2 {
-        return Err(DeformError::InvalidInput(format!(
-            "lattice orders ({nx}, {ny}, {nz}) must each be >= 2"
-        )));
     }
     Ok(())
 }
@@ -200,21 +203,13 @@ fn uniform_lattice_points(
     ny: usize,
     nz: usize,
 ) -> Vec<[f64; 3]> {
+    let step = [0, 1, 2].map(|a| (max[a] - min[a]) / ([nx, ny, nz][a] - 1) as f64);
     let mut pts = Vec::with_capacity(nx * ny * nz);
-    let step = [
-        (max[0] - min[0]) / (nx - 1) as f64,
-        (max[1] - min[1]) / (ny - 1) as f64,
-        (max[2] - min[2]) / (nz - 1) as f64,
-    ];
     for i in 0..nx {
+        let x = min[0] + i as f64 * step[0];
         for j in 0..ny {
-            for k in 0..nz {
-                pts.push([
-                    min[0] + i as f64 * step[0],
-                    min[1] + j as f64 * step[1],
-                    min[2] + k as f64 * step[2],
-                ]);
-            }
+            let y = min[1] + j as f64 * step[1];
+            pts.extend((0..nz).map(|k| [x, y, min[2] + k as f64 * step[2]]));
         }
     }
     pts

@@ -134,18 +134,25 @@ fn validate_creases(
     edges: &BTreeMap<(usize, usize), f64>,
     verts: &BTreeMap<usize, f64>,
 ) -> Result<(), SubdError> {
+    validate_edge_creases(v_count, edges)?;
+    for (&v, &s) in verts {
+        if v >= v_count {
+            let msg = format!("vertex crease {v} out of range (vertex count {v_count})");
+            return Err(SubdError::InvalidCage(msg));
+        }
+        validate_sharpness(s)?;
+    }
+    Ok(())
+}
+
+fn validate_edge_creases(
+    v_count: usize,
+    edges: &BTreeMap<(usize, usize), f64>,
+) -> Result<(), SubdError> {
     for (&(v0, v1), &s) in edges {
         if v0 >= v_count || v1 >= v_count || v0 == v1 {
             return Err(SubdError::InvalidCage(format!(
                 "edge crease ({v0}, {v1}) references invalid vertices (vertex count {v_count})"
-            )));
-        }
-        validate_sharpness(s)?;
-    }
-    for (&v, &s) in verts {
-        if v >= v_count {
-            return Err(SubdError::InvalidCage(format!(
-                "vertex crease {v} out of range (vertex count {v_count})"
             )));
         }
         validate_sharpness(s)?;
@@ -167,24 +174,27 @@ fn validate_face(fi: usize, face: &[usize], vertices: &[[f64; 3]]) -> Result<(),
             face.len()
         )));
     }
+    validate_face_indices(fi, face, vertices.len())?;
+    if vec_norm(polygon_area_vector(face, vertices)) < crate::tolerances::SINGULARITY_TOL {
+        return Err(SubdError::InvalidCage(format!(
+            "face {fi} is geometrically degenerate (zero area)"
+        )));
+    }
+    Ok(())
+}
+
+fn validate_face_indices(fi: usize, face: &[usize], v_count: usize) -> Result<(), SubdError> {
     let mut seen = BTreeSet::new();
     for &vi in face {
-        if vi >= vertices.len() {
-            return Err(SubdError::InvalidCage(format!(
-                "face {fi} vertex index {vi} out of range (vertex count {})",
-                vertices.len()
-            )));
+        if vi >= v_count {
+            let msg = format!("face {fi} vertex index {vi} out of range (vertex count {v_count})");
+            return Err(SubdError::InvalidCage(msg));
         }
         if !seen.insert(vi) {
             return Err(SubdError::InvalidCage(format!(
                 "face {fi} contains duplicate vertex index {vi}"
             )));
         }
-    }
-    if vec_norm(polygon_area_vector(face, vertices)) < crate::tolerances::SINGULARITY_TOL {
-        return Err(SubdError::InvalidCage(format!(
-            "face {fi} is geometrically degenerate (zero area)"
-        )));
     }
     Ok(())
 }

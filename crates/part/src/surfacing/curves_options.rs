@@ -77,37 +77,16 @@ impl NurbsCurve3D {
         knot_spacing: KnotSpacing,
         progressive_degree: bool,
     ) -> Result<Self, String> {
-        if !(MIN_DEGREE..=MAX_DEGREE).contains(&degree) {
+        let labels = ("NURBS curve", "control points");
+        let eff = resolve_effective_degree(degree, cvs.len(), progressive_degree, labels)?;
+        if cvs.len() < eff + 1 {
+            let (need, got) = (eff + 1, cvs.len());
             return Err(format!(
-                "NURBS curve degree {degree} outside supported range {MIN_DEGREE}..={MAX_DEGREE}"
+                "NURBS curve of degree {eff} requires at least {need} control points, got {got}"
             ));
         }
-        if cvs.len() < 2 {
-            return Err(format!(
-                "NURBS curve requires at least 2 control points, got {}",
-                cvs.len()
-            ));
-        }
-        let eff_degree = if progressive_degree {
-            degree.min(cvs.len() - 1).max(MIN_DEGREE)
-        } else {
-            degree
-        };
-        if cvs.len() < eff_degree + 1 {
-            return Err(format!(
-                "NURBS curve of degree {eff_degree} requires at least {} control points, got {}",
-                eff_degree + 1,
-                cvs.len()
-            ));
-        }
-        let knots = match knot_spacing {
-            KnotSpacing::Uniform => clamped_uniform_knots(cvs.len(), eff_degree),
-            KnotSpacing::Chord | KnotSpacing::Centripetal => {
-                let params = cv_polygon_parameters(&cvs, knot_spacing);
-                averaged_knots(&params, eff_degree)
-            }
-        };
-        Self::from_explicit(eff_degree, cvs, weights, knots)
+        let knots = cv_knots_for_spacing(&cvs, eff, knot_spacing);
+        Self::from_explicit(eff, cvs, weights, knots)
     }
 
     /// Construct an Edit-Point curve passing through every point in `points` using `knot_spacing`
@@ -124,42 +103,10 @@ impl NurbsCurve3D {
         knot_spacing: KnotSpacing,
         progressive_degree: bool,
     ) -> Result<Self, String> {
-        if !(MIN_DEGREE..=MAX_DEGREE).contains(&degree) {
-            return Err(format!(
-                "edit-point curve degree {degree} outside supported range {MIN_DEGREE}..={MAX_DEGREE}"
-            ));
-        }
-        if points.len() < 2 {
-            return Err(format!(
-                "edit-point curve requires at least 2 points, got {}",
-                points.len()
-            ));
-        }
-        let eff_degree = if progressive_degree {
-            degree.min(points.len() - 1).max(MIN_DEGREE)
-        } else {
-            degree
-        };
+        let labels = ("edit-point curve", "points");
+        let eff = resolve_effective_degree(degree, points.len(), progressive_degree, labels)?;
         let params = edit_point_parameters(points, knot_spacing)?;
-        match eff_degree {
-            1 => build_linear_edit_point_curve(points, &params),
-            3 => build_natural_cubic_edit_point_curve(points, &params),
-            d => {
-                let resolved_deg = if points.len() < d + 1 {
-                    if d == 2 && points.len() == 2 {
-                        return build_linear_edit_point_curve(points, &params);
-                    }
-                    return Err(format!(
-                        "edit-point curve of degree {d} needs at least {} points, got {}",
-                        d + 1,
-                        points.len()
-                    ));
-                } else {
-                    d
-                };
-                build_global_edit_point_curve(resolved_deg, points, &params)
-            }
-        }
+        dispatch_edit_point_interpolation(eff, points, &params)
     }
 
     /// Construct an Edit-Point curve passing through every point in `points` while honoring
@@ -245,6 +192,54 @@ impl NurbsCurve3D {
     }
 }
 
+fn resolve_effective_degree(
+    degree: usize,
+    count: usize,
+    progressive: bool,
+    (kind, item): (&str, &str),
+) -> Result<usize, String> {
+    if !(MIN_DEGREE..=MAX_DEGREE).contains(&degree) {
+        return Err(format!(
+            "{kind} degree {degree} outside supported range {MIN_DEGREE}..={MAX_DEGREE}"
+        ));
+    }
+    if count < 2 {
+        return Err(format!("{kind} requires at least 2 {item}, got {count}"));
+    }
+    Ok(if progressive {
+        degree.min(count - 1).max(MIN_DEGREE)
+    } else {
+        degree
+    })
+}
+
+fn cv_knots_for_spacing(cvs: &[[f64; 3]], eff_degree: usize, spacing: KnotSpacing) -> Vec<f64> {
+    match spacing {
+        KnotSpacing::Uniform => clamped_uniform_knots(cvs.len(), eff_degree),
+        KnotSpacing::Chord | KnotSpacing::Centripetal => {
+            averaged_knots(&cv_polygon_parameters(cvs, spacing), eff_degree)
+        }
+    }
+}
+
+fn dispatch_edit_point_interpolation(
+    eff_degree: usize,
+    points: &[[f64; 3]],
+    params: &[f64],
+) -> Result<NurbsCurve3D, String> {
+    match eff_degree {
+        1 => build_linear_edit_point_curve(points, params),
+        3 => build_natural_cubic_edit_point_curve(points, params),
+        2 if points.len() == 2 => build_linear_edit_point_curve(points, params),
+        d if points.len() < d + 1 => Err(format!(
+            "edit-point curve of degree {d} needs at least {} points, got {}",
+            d + 1,
+            points.len()
+        )),
+        d => build_global_edit_point_curve(d, points, params),
+    }
+}
+
 fn build_linear_edit_point_curve(
     points: &[[f64; 3]],
     params: &[f64],
@@ -263,40 +258,36 @@ fn build_natural_cubic_edit_point_curve(
     params: &[f64],
 ) -> Result<NurbsCurve3D, String> {
     const P: usize = 3;
-    let m = points.len();
-    let n_cvs = m + 2;
-    let mut knots = Vec::with_capacity(n_cvs + P + 1);
-    knots.extend(std::iter::repeat_n(0.0, P + 1));
-    if m > 2 {
-        knots.extend_from_slice(&params[1..(m - 1)]);
-    }
-    knots.extend(std::iter::repeat_n(1.0, P + 1));
-
+    let (m, n_cvs) = (points.len(), points.len() + 2);
+    let knots = natural_cubic_knots(params, m, n_cvs);
     let mut matrix = vec![vec![0.0; n_cvs]; n_cvs];
     let mut rhs = vec![[0.0; 3]; n_cvs];
     for (row, (&u, &pt)) in params.iter().zip(points.iter()).enumerate() {
-        let span = find_span(n_cvs - 1, P, u, &knots);
-        let basis = basis_funs_ders(span, u, P, 0, &knots);
-        for (j, &val) in basis[0].iter().enumerate() {
-            matrix[row][span - P + j] = val;
-        }
+        fill_cubic_basis_row(&mut matrix[row], n_cvs, u, 0, &knots);
         rhs[row] = pt;
     }
-
-    // Natural end conditions: C''(0) = 0 and C''(1) = 0.
-    let span_start = find_span(n_cvs - 1, P, 0.0, &knots);
-    let d_start = basis_funs_ders(span_start, 0.0, P, 2, &knots);
-    for (j, &val) in d_start[2].iter().enumerate() {
-        matrix[m][span_start - P + j] = val;
-    }
-    let span_end = find_span(n_cvs - 1, P, 1.0, &knots);
-    let d_end = basis_funs_ders(span_end, 1.0, P, 2, &knots);
-    for (j, &val) in d_end[2].iter().enumerate() {
-        matrix[m + 1][span_end - P + j] = val;
-    }
-
+    fill_cubic_basis_row(&mut matrix[m], n_cvs, 0.0, 2, &knots);
+    fill_cubic_basis_row(&mut matrix[m + 1], n_cvs, 1.0, 2, &knots);
     let control_points = solve_linear_system_3d(matrix, rhs)?;
     NurbsCurve3D::from_explicit(P, control_points, None, knots)
+}
+
+fn natural_cubic_knots(params: &[f64], m: usize, n_cvs: usize) -> Vec<f64> {
+    let mut knots = Vec::with_capacity(n_cvs + 4);
+    knots.extend(std::iter::repeat_n(0.0, 4));
+    if m > 2 {
+        knots.extend_from_slice(&params[1..(m - 1)]);
+    }
+    knots.extend(std::iter::repeat_n(1.0, 4));
+    knots
+}
+
+fn fill_cubic_basis_row(row: &mut [f64], n_cvs: usize, u: f64, deriv: usize, knots: &[f64]) {
+    let span = find_span(n_cvs - 1, 3, u, knots);
+    let basis = basis_funs_ders(span, u, 3, deriv, knots);
+    for (j, &val) in basis[deriv].iter().enumerate() {
+        row[span - 3 + j] = val;
+    }
 }
 
 fn build_global_edit_point_curve(
@@ -323,27 +314,17 @@ pub(crate) fn edit_point_parameters(
     points: &[[f64; 3]],
     spacing: KnotSpacing,
 ) -> Result<Vec<f64>, String> {
-    for (idx, p) in points.iter().enumerate() {
-        if p.iter().any(|c| !c.is_finite()) {
-            return Err(format!("edit point {idx} has non-finite coordinates {p:?}"));
-        }
-    }
-    let segs = points.len().saturating_sub(1);
-    let mut weights = Vec::with_capacity(segs);
-    let mut total = 0.0;
+    validate_finite_edit_points(points)?;
+    let (mut weights, mut total) = (Vec::with_capacity(points.len().saturating_sub(1)), 0.0);
     for (idx, pair) in points.windows(2).enumerate() {
         let d = vec3::dist(pair[0], pair[1]);
         if d <= GEOM_EPS {
+            let next = idx + 1;
             return Err(format!(
-                "consecutive edit points {idx} and {} coincide (distance {d})",
-                idx + 1
+                "consecutive edit points {idx} and {next} coincide (distance {d})"
             ));
         }
-        let w = match spacing {
-            KnotSpacing::Chord => d,
-            KnotSpacing::Centripetal => d.sqrt(),
-            KnotSpacing::Uniform => 1.0,
-        };
+        let w = spacing_weight(d, spacing);
         weights.push(w);
         total += w;
     }
@@ -356,31 +337,47 @@ fn cv_polygon_parameters(cvs: &[[f64; 3]], spacing: KnotSpacing) -> Vec<f64> {
     if segs == 0 {
         return vec![0.0];
     }
-    let mut weights = Vec::with_capacity(segs);
-    let mut total = 0.0;
-    for pair in cvs.windows(2) {
-        let d = vec3::dist(pair[0], pair[1]);
-        let w = match spacing {
-            KnotSpacing::Chord => d,
-            KnotSpacing::Centripetal => d.sqrt(),
-            KnotSpacing::Uniform => 1.0,
-        };
-        weights.push(w);
-        total += w;
-    }
+    let mut weights: Vec<f64> = cvs
+        .windows(2)
+        .map(|pair| spacing_weight(vec3::dist(pair[0], pair[1]), spacing))
+        .collect();
+    let total: f64 = weights.iter().sum();
     if !total.is_finite() || total <= GEOM_EPS {
         return (0..cvs.len()).map(|i| i as f64 / segs as f64).collect();
     }
-    // Keep strictly positive spacing on repeated CVs so averaged knots remain valid.
+    let adj_total = clamp_zero_weights(&mut weights, total);
+    normalize_cumulative_weights(&weights, adj_total)
+}
+
+fn validate_finite_edit_points(points: &[[f64; 3]]) -> Result<(), String> {
+    if let Some((idx, p)) = points
+        .iter()
+        .enumerate()
+        .find(|(_, p)| p.iter().any(|c| !c.is_finite()))
+    {
+        return Err(format!("edit point {idx} has non-finite coordinates {p:?}"));
+    }
+    Ok(())
+}
+
+fn spacing_weight(dist: f64, spacing: KnotSpacing) -> f64 {
+    match spacing {
+        KnotSpacing::Chord => dist,
+        KnotSpacing::Centripetal => dist.sqrt(),
+        KnotSpacing::Uniform => 1.0,
+    }
+}
+
+fn clamp_zero_weights(weights: &mut [f64], total: f64) -> f64 {
     let floor = total * crate::tolerances::GEOMETRIC_COINCIDENCE_TOL;
     let mut adj_total = 0.0;
-    for w in &mut weights {
+    for w in weights {
         if *w < floor {
             *w = floor;
         }
         adj_total += *w;
     }
-    normalize_cumulative_weights(&weights, adj_total)
+    adj_total
 }
 
 fn normalize_cumulative_weights(weights: &[f64], total: f64) -> Vec<f64> {
