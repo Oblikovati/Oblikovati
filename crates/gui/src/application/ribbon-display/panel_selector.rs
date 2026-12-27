@@ -22,24 +22,23 @@ impl RibbonDisplayState {
         panels: &[RibbonPanel],
         row_center: f32,
     ) {
-        self.selector_escape =
-            self.selector_open && ui.is_key_pressed_no_repeat(imgui::Key::Escape);
+        self.record_selector_escape(ui);
+        let Some(temp_tab) = self.top_selector_mode() else {
+            return self.clear_selector(ui);
+        };
+        let (w, o) = (ui.window_size()[0], ui.window_pos());
+        let pos = (
+            [w - 30., row_center - 12.],
+            [o[0] + w - 180., o[1] + row_center + 14.],
+        );
+        self.draw_selector(ui, pos, temp_tab, (tab, commands, panels));
+    }
+
+    fn top_selector_mode(&self) -> Option<bool> {
         let temp_tab =
             self.mode == RibbonDisplay::Tabs && self.temporary == Some(TemporaryPanel::WholeTab);
-        if (self.mode != RibbonDisplay::Full && !temp_tab) || self.placement != RibbonPlacement::Top
-        {
-            return self.clear_selector(ui);
-        }
-        let width = ui.window_size()[0];
-        let origin = ui.window_pos();
-        let popup_pos = [origin[0] + width - 180., origin[1] + row_center + 14.];
-        self.draw_selector(
-            ui,
-            [width - 30., row_center - 12.],
-            popup_pos,
-            temp_tab,
-            (tab, commands, panels),
-        );
+        ((self.mode == RibbonDisplay::Full || temp_tab) && self.placement == RibbonPlacement::Top)
+            .then_some(temp_tab)
     }
 
     /// Show the same checklist at the bottom of a side ribbon.
@@ -51,22 +50,20 @@ impl RibbonDisplayState {
         commands: &crate::GuiCommandState,
         panels: &[RibbonPanel],
     ) {
+        self.record_selector_escape(ui);
+        let (s, o) = (ui.window_size(), ui.window_pos());
+        let pos = [s[0] - 30., s[1] - 32.];
+        let x = if self.placement == RibbonPlacement::Right {
+            o[0] - 180.
+        } else {
+            o[0] + s[0]
+        };
+        self.draw_selector(ui, (pos, [x, o[1] + pos[1]]), true, (tab, commands, panels));
+    }
+
+    fn record_selector_escape(&mut self, ui: &Ui) {
         self.selector_escape =
             self.selector_open && ui.is_key_pressed_no_repeat(imgui::Key::Escape);
-        let (size, origin) = (ui.window_size(), ui.window_pos());
-        let position = [size[0] - 30., size[1] - 32.];
-        let x = if self.placement == RibbonPlacement::Right {
-            origin[0] - 180.
-        } else {
-            origin[0] + size[0]
-        };
-        self.draw_selector(
-            ui,
-            position,
-            [x, origin[1] + position[1]],
-            true,
-            (tab, commands, panels),
-        );
     }
 
     fn clear_selector(&mut self, ui: &Ui) {
@@ -81,8 +78,7 @@ impl RibbonDisplayState {
     fn draw_selector(
         &mut self,
         ui: &Ui,
-        button_pos: [f32; 2],
-        popup_pos: [f32; 2],
+        (button_pos, popup_pos): ([f32; 2], [f32; 2]),
         keep_temp: bool,
         (tab, commands, panels): (RibbonTab, &crate::GuiCommandState, &[RibbonPanel]),
     ) {
@@ -110,13 +106,13 @@ impl RibbonDisplayState {
         self.selector_pointer_inside = ui.is_window_hovered();
         let (first_down, preserve) = self.selector_keyboard_state(ui);
         // Part Tools exposes custom panel visibility in the ribbon context menu (#3856).
-        let part_tools = tab == RibbonTab::Tools && authoring == crate::GuiAuthoringContext::Part;
-        let choices = panels
+        let skip = tab == RibbonTab::Tools && authoring == crate::GuiAuthoringContext::Part;
+        let items = panels
             .iter()
             .copied()
-            .filter(|p| !part_tools || *p != RibbonPanel::UserCommands);
-        for (index, panel) in choices.enumerate() {
-            self.draw_selector_choice(ui, tab, panel, first_down && index == 0, preserve);
+            .filter(|p| !skip || *p != RibbonPanel::UserCommands);
+        for (idx, panel) in items.enumerate() {
+            self.draw_selector_choice(ui, tab, panel, (first_down && idx == 0, preserve));
         }
     }
 
@@ -144,8 +140,7 @@ impl RibbonDisplayState {
         ui: &Ui,
         tab: RibbonTab,
         panel: RibbonPanel,
-        focus_first: bool,
-        preserve: Option<RibbonPanel>,
+        (focus_first, preserve): (bool, Option<RibbonPanel>),
     ) {
         if focus_first || preserve == Some(panel) {
             ui.set_keyboard_focus_here();
@@ -155,10 +150,7 @@ impl RibbonDisplayState {
         if preserve.is_none() && ui.is_item_focused() {
             self.selector_focused_panel = Some(panel);
         }
-        let enter = ui.is_item_focused()
-            && (ui.is_key_pressed_no_repeat(imgui::Key::Enter)
-                || ui.is_key_pressed_no_repeat(imgui::Key::KeypadEnter));
-        if clicked || enter {
+        if clicked || selector_enter_pressed(ui) {
             self.selector_keyboard_started = true;
             self.toggle_panel(tab, panel);
         }
@@ -183,6 +175,12 @@ impl RibbonDisplayState {
         let pressed = ui.is_item_hovered() && ui.is_mouse_clicked(imgui::MouseButton::Left);
         (activate || pressed, ui.is_item_hovered())
     }
+}
+
+fn selector_enter_pressed(ui: &Ui) -> bool {
+    ui.is_item_focused()
+        && (ui.is_key_pressed_no_repeat(imgui::Key::Enter)
+            || ui.is_key_pressed_no_repeat(imgui::Key::KeypadEnter))
 }
 
 fn draw_selector_glyph(ui: &Ui) {

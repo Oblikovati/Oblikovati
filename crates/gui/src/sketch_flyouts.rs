@@ -10,31 +10,10 @@ pub(crate) fn sketch_tool_flyout_button(
     primary: GuiSketchTool,
     icons: &crate::icons::GuiRibbonIcons,
 ) {
-    let alternate = match primary {
-        GuiSketchTool::Line => Some(GuiSketchTool::MidpointLine),
-        GuiSketchTool::Circle => Some(GuiSketchTool::ThreePointCircle),
-        GuiSketchTool::CenterPointArc => Some(GuiSketchTool::ThreePointArc),
-        GuiSketchTool::ThreePointRectangle => Some(GuiSketchTool::ThreePointCenterRectangle),
-        GuiSketchTool::SlotCenterToCenter => Some(GuiSketchTool::SlotOverall),
-        GuiSketchTool::Fillet => Some(GuiSketchTool::Chamfer),
-        GuiSketchTool::Text => Some(GuiSketchTool::GeometryText),
-        _ => None,
-    };
-    let size = match icons.appearance {
-        crate::ribbon_command_layout::RibbonAppearance::Normal if alternate.is_some() => {
-            ribbon_split::primary_size([108., 20.])
-        }
-        crate::ribbon_command_layout::RibbonAppearance::Normal => [108., 20.],
-        _ => icons.appearance.cell(0).1,
-    };
-    icons.command_button(
-        ui,
-        primary.label(),
-        GuiShellAction::PlaceSketchTool(primary),
-        state,
-        size,
-        actions,
-    );
+    let alternate = alternate_sketch_tool(primary);
+    let size = flyout_button_size(icons.appearance, alternate.is_some());
+    let action = GuiShellAction::PlaceSketchTool(primary);
+    icons.command_button(ui, primary.label(), action, state, size, actions);
     // The arrow is a separate widget. Describe Line while its own button is the current item.
     if primary == GuiSketchTool::Line && ui.is_item_hovered() {
         ui.tip_text("Draw connected line segments. For arcs, choose Center Arc.");
@@ -43,6 +22,33 @@ pub(crate) fn sketch_tool_flyout_button(
         circular_tool_menu(ui, state, actions, [primary, alternate], icons, size[1]);
     }
 }
+
+fn alternate_sketch_tool(primary: GuiSketchTool) -> Option<GuiSketchTool> {
+    match primary {
+        GuiSketchTool::Line => Some(GuiSketchTool::MidpointLine),
+        GuiSketchTool::Circle => Some(GuiSketchTool::ThreePointCircle),
+        GuiSketchTool::CenterPointArc => Some(GuiSketchTool::ThreePointArc),
+        GuiSketchTool::ThreePointRectangle => Some(GuiSketchTool::ThreePointCenterRectangle),
+        GuiSketchTool::SlotCenterToCenter => Some(GuiSketchTool::SlotOverall),
+        GuiSketchTool::Fillet => Some(GuiSketchTool::Chamfer),
+        GuiSketchTool::Text => Some(GuiSketchTool::GeometryText),
+        _ => None,
+    }
+}
+
+fn flyout_button_size(
+    appearance: crate::ribbon_command_layout::RibbonAppearance,
+    has_alternate: bool,
+) -> [f32; 2] {
+    match appearance {
+        crate::ribbon_command_layout::RibbonAppearance::Normal if has_alternate => {
+            ribbon_split::primary_size([108., 20.])
+        }
+        crate::ribbon_command_layout::RibbonAppearance::Normal => [108., 20.],
+        _ => appearance.cell(0).1,
+    }
+}
+
 fn circular_tool_menu(
     ui: &Ui,
     state: &GuiCommandState,
@@ -59,29 +65,35 @@ fn circular_tool_menu(
     }
     drop(disabled);
     let mut choices = vec![primary, alternate];
-    if primary == GuiSketchTool::Line {
-        choices.push(GuiSketchTool::SplineInterpolation);
-        choices.push(GuiSketchTool::SplineControlVertex);
-        choices.push(GuiSketchTool::BridgeCurve);
-    } else if primary == GuiSketchTool::Circle {
-        choices.push(GuiSketchTool::TangentCircle);
-        choices.push(GuiSketchTool::Ellipse);
-    } else if primary == GuiSketchTool::CenterPointArc {
-        choices.push(GuiSketchTool::TangentArc);
-    } else if primary == GuiSketchTool::SlotCenterToCenter {
-        choices.push(GuiSketchTool::SlotCenterPoint);
-        choices.push(GuiSketchTool::SlotArc);
-        choices.push(GuiSketchTool::SlotCenterPointArc);
-    } else if primary == GuiSketchTool::ThreePointRectangle {
-        choices.push(GuiSketchTool::Polygon);
-        choices.push(GuiSketchTool::SlotCenterToCenter);
-        choices.push(GuiSketchTool::SlotOverall);
-        choices.push(GuiSketchTool::SlotCenterPoint);
-        choices.push(GuiSketchTool::SlotArc);
-        choices.push(GuiSketchTool::SlotCenterPointArc);
-    }
+    choices.extend_from_slice(extra_flyout_tools(primary));
     circular_tool_choices(ui, state, actions, &identity, &choices);
 }
+
+const RECT_EXTRA_TOOLS: &[GuiSketchTool] = &[
+    GuiSketchTool::Polygon,
+    GuiSketchTool::SlotCenterToCenter,
+    GuiSketchTool::SlotOverall,
+    GuiSketchTool::SlotCenterPoint,
+    GuiSketchTool::SlotArc,
+    GuiSketchTool::SlotCenterPointArc,
+];
+
+fn extra_flyout_tools(primary: GuiSketchTool) -> &'static [GuiSketchTool] {
+    use GuiSketchTool as T;
+    match primary {
+        T::Line => &[
+            T::SplineInterpolation,
+            T::SplineControlVertex,
+            T::BridgeCurve,
+        ],
+        T::Circle => &[T::TangentCircle, T::Ellipse],
+        T::CenterPointArc => &[T::TangentArc],
+        T::SlotCenterToCenter => &[T::SlotCenterPoint, T::SlotArc, T::SlotCenterPointArc],
+        T::ThreePointRectangle => RECT_EXTRA_TOOLS,
+        _ => &[],
+    }
+}
+
 fn circular_tool_choices(
     ui: &Ui,
     state: &GuiCommandState,
@@ -95,8 +107,7 @@ fn circular_tool_choices(
     for &choice in choices {
         let action = GuiShellAction::PlaceSketchTool(choice);
         if !action.dispatchable(state) {
-            ui.close_current_popup();
-            return;
+            return ui.close_current_popup();
         }
         if ui.menu_row(choice.menu_label()) {
             actions.push(action);
