@@ -36,14 +36,11 @@ impl CertifiedNamedSolidEvaluator<'_> {
         }
         let filtered =
             self.filter_pattern_occurrences(feature, body, &sources, occurrences, boundary)?;
-        let parent = body
-            .body_reference_key(self.history, self.document)
-            .map_err(PartFeatureFailure::BodyReference)?
-            .to_vec();
+        let parent = self.body_parent_key(body)?;
         let mut current = body.clone();
         for (idx, source) in sources.into_iter().enumerate() {
             current =
-                self.apply_pattern_source(feature, &current, source, idx, &filtered, &parent)?;
+                self.apply_pattern_source(feature, &current, source, idx, (&filtered, &parent))?;
         }
         self.verify_and_return(body, current)
     }
@@ -70,21 +67,17 @@ impl CertifiedNamedSolidEvaluator<'_> {
         current: &NamedSolid,
         source: PatternFeatureSource<'_>,
         idx: usize,
-        occ: &[ExtrusionPatternOccurrence],
-        parent: &[u8],
+        (occ, parent): (&[ExtrusionPatternOccurrence], &[u8]),
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        use PatternFeatureSource as S;
         match source {
-            PatternFeatureSource::Prism(s) => {
-                self.apply_single_prism_pattern(feature, current, &s, occ, parent)
-            }
-            PatternFeatureSource::Tool(s) => {
-                self.apply_tool_source_pattern(feature, current, *s, idx, occ, parent)
-            }
-            PatternFeatureSource::Chamfer {
+            S::Prism(s) => self.apply_single_prism_pattern(feature, current, &s, occ, parent),
+            S::Tool(s) => self.apply_tool_source_pattern(feature, current, *s, idx, occ, parent),
+            S::Chamfer {
                 source: id,
                 distance,
             } => self.apply_chamfer_pattern(feature, current, id, distance, occ, parent),
-            PatternFeatureSource::SolidBody { source: id } => {
+            S::SolidBody { source: id } => {
                 self.apply_solid_body_pattern(feature, current, id, occ, parent)
             }
         }
@@ -277,7 +270,6 @@ impl CertifiedNamedSolidEvaluator<'_> {
         shape: Shape,
     ) -> Result<NamedSolid, String> {
         let deleted = body.prior_non_body_keys(self.history, self.document, body_parent)?;
-        let resolution = self.resolution.map(policy_resolution);
         let p = PreservedDerivedBody {
             history: self.history,
             document: self.document,
@@ -285,7 +277,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
             primary_body: body_parent.to_vec(),
             deleted,
             shape,
-            resolution,
+            resolution: self.resolution.map(policy_resolution),
         };
         let topo =
             BlendNamedTopology::from_trimmed_shell_preserving_body(p)?.inherit_splits_from(body);

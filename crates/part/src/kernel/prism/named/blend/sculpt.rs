@@ -132,14 +132,16 @@ fn validate_sculpt_surfaces(
     Ok(())
 }
 
+type SculptCtx<'a> = (
+    &'a DocumentEditHistory,
+    DocumentGuid,
+    FeatureId,
+    Option<PrismResolution>,
+);
+
 fn evaluate_sculpt_on_target(
     (target, surfaces): (Option<&NamedSolid>, &[Shape]),
-    ctx: (
-        &DocumentEditHistory,
-        DocumentGuid,
-        FeatureId,
-        Option<PrismResolution>,
-    ),
+    ctx: SculptCtx<'_>,
     input: &ResolvedSculpt,
 ) -> Result<Option<NamedSolid>, String> {
     let body = require_sculpt_solid_target(target, input.operation)?;
@@ -156,12 +158,7 @@ fn evaluate_sculpt_on_target(
 
 fn wrap_sculpt_result(
     body: &NamedSolid,
-    (history, document, feature, resolution): (
-        &DocumentEditHistory,
-        DocumentGuid,
-        FeatureId,
-        Option<PrismResolution>,
-    ),
+    (history, document, feature, resolution): SculptCtx<'_>,
     shape: Shape,
 ) -> Result<NamedSolid, String> {
     let primary_body = body.body_reference_key(history, document)?.to_vec();
@@ -217,12 +214,16 @@ fn select_sculpt_result_shape(
             Ok(None)
         }
         (SculptOperation::Remove, SculptSurfaceSide::Direction2) | (SculptOperation::Fill, _) => {
-            let mut c = crate::kernel::checked_shape::copy_shape(target, "sculpt target")
-                .map_err(|e| e.to_string())?;
-            Ok(Some(c.shape().map_err(|e| e.to_string())?.clone()))
+            copy_sculpt_target(target).map(Some)
         }
         (SculptOperation::NewSolid, _) => unreachable!(),
     }
+}
+
+fn copy_sculpt_target(target: &Shape) -> Result<Shape, String> {
+    let mut c = crate::kernel::checked_shape::copy_shape(target, "sculpt target")
+        .map_err(|e| e.to_string())?;
+    Ok(c.shape().map_err(|e| e.to_string())?.clone())
 }
 
 fn select_from_split_solids(
@@ -230,14 +231,7 @@ fn select_from_split_solids(
     op: SculptOperation,
     side: SculptSurfaceSide,
 ) -> Result<Option<Shape>, String> {
-    let mut ranked: Vec<_> = solids
-        .iter()
-        .map(|s| {
-            ensure_positive_solid(s.clone(), "sculpt sub-solid")
-                .and_then(|v| Ok((solid_volume(&v)?, v)))
-        })
-        .collect::<Result<_, _>>()?;
-    ranked.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let ranked = rank_split_solids(solids)?;
     match (op, side) {
         (SculptOperation::Remove, SculptSurfaceSide::Both) => Ok(None),
         (SculptOperation::Remove, SculptSurfaceSide::Direction1) => {
@@ -248,6 +242,18 @@ fn select_from_split_solids(
         }
         (SculptOperation::NewSolid, _) => unreachable!(),
     }
+}
+
+fn rank_split_solids(solids: &[Shape]) -> Result<Vec<(f64, Shape)>, String> {
+    let mut ranked: Vec<_> = solids
+        .iter()
+        .map(|s| {
+            ensure_positive_solid(s.clone(), "sculpt sub-solid")
+                .and_then(|v| Ok((solid_volume(&v)?, v)))
+        })
+        .collect::<Result<_, _>>()?;
+    ranked.sort_by(|a, b| a.0.total_cmp(&b.0));
+    Ok(ranked)
 }
 
 fn split_target_solid(target_shape: &Shape, surfaces: &[Shape]) -> Result<Vec<Shape>, String> {

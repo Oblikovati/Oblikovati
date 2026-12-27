@@ -90,8 +90,7 @@ fn expand_existing_faces(
     if !automatic_face_chain {
         return Ok(seeds.to_vec());
     }
-    let mut seen = BTreeSet::new();
-    let mut expanded = Vec::new();
+    let (mut seen, mut expanded) = (BTreeSet::new(), Vec::new());
     for seed in seeds {
         for key in body.tangent_face_chain(history, document, seed)? {
             if seen.insert(key.clone()) {
@@ -112,19 +111,28 @@ fn copy_body_and_faces(
     let mut copier = crate::kernel::checked_shape::copy_shape(body_shape, "replace face target")
         .map_err(|cause| cause.to_string())?;
     let copied_body = copier.shape().map_err(|cause| cause.to_string())?.clone();
-    let mut copied_faces = Vec::with_capacity(face_keys.len());
-    for key in face_keys {
-        let source = body.native_face(history, document, key)?;
-        let copies = copier.modified(source).map_err(|cause| cause.to_string())?;
-        let Some(copied) = copies.first() else {
-            return Err(format!(
-                "Create Replace Face feature failed: missing detached copy for {}",
-                super::diagnostics::format_shape_label(None, key, source)
-            ));
-        };
-        copied_faces.push(copied.clone());
-    }
+    let copied_faces = face_keys
+        .iter()
+        .map(|key| copy_mapped_face(&mut copier, body, history, document, key))
+        .collect::<Result<Vec<_>, _>>()?;
     Ok((copied_body, copied_faces))
+}
+
+fn copy_mapped_face(
+    copier: &mut martensite_tktopalgo::brep_builder_api::BRepBuilderAPICopy,
+    body: &NamedSolid,
+    history: &DocumentEditHistory,
+    document: DocumentGuid,
+    key: &[u8],
+) -> Result<Shape, String> {
+    let source = body.native_face(history, document, key)?;
+    let copies = copier.modified(source).map_err(|cause| cause.to_string())?;
+    copies.first().cloned().ok_or_else(|| {
+        format!(
+            "Create Replace Face feature failed: missing detached copy for {}",
+            super::diagnostics::format_shape_label(None, key, source)
+        )
+    })
 }
 
 fn copy_replacement_faces(
@@ -138,16 +146,23 @@ fn copy_replacement_faces(
             "Create Replace Face feature failed: expected at least one replacement face".into(),
         );
     }
-    let mut out = Vec::with_capacity(new_face_keys.len());
-    for (owner, key) in new_bodies.iter().zip(new_face_keys) {
-        let source = owner.native_face(history, document, key)?;
-        let mut copier =
-            crate::kernel::checked_shape::copy_shape(source, "replace face new surface")
-                .map_err(|cause| cause.to_string())?;
-        let copied = copier.shape().map_err(|cause| cause.to_string())?.clone();
-        out.push(copied);
-    }
-    Ok(out)
+    new_bodies
+        .iter()
+        .zip(new_face_keys)
+        .map(|(owner, key)| copy_detached_face(owner, history, document, key))
+        .collect()
+}
+
+fn copy_detached_face(
+    owner: &NamedSolid,
+    history: &DocumentEditHistory,
+    document: DocumentGuid,
+    key: &[u8],
+) -> Result<Shape, String> {
+    let source = owner.native_face(history, document, key)?;
+    let mut copier = crate::kernel::checked_shape::copy_shape(source, "replace face new surface")
+        .map_err(|cause| cause.to_string())?;
+    Ok(copier.shape().map_err(|cause| cause.to_string())?.clone())
 }
 
 fn replace_faces_brep(
@@ -155,6 +170,14 @@ fn replace_faces_brep(
     existing_faces: &[Shape],
     new_faces: &[Shape],
 ) -> Result<Shape, String> {
+    validate_replace_face_target(body, existing_faces)?;
+    if let Some((n_old, p_new, n_new)) = common_planar_replacement(existing_faces, new_faces)? {
+        return replace_planar_faces(body, existing_faces, new_faces, n_old, p_new, n_new);
+    }
+    replace_general_faces_by_split(body, existing_faces, new_faces)
+}
+
+fn validate_replace_face_target(body: &Shape, existing_faces: &[Shape]) -> Result<(), String> {
     if collect_shapes(body, ShapeEnum::Solid)?.is_empty() {
         return Err("Create Replace Face feature failed: target body must be a solid".into());
     }
@@ -171,10 +194,7 @@ fn replace_faces_brep(
                 .into(),
         );
     }
-    if let Some((n_old, p_new, n_new)) = common_planar_replacement(existing_faces, new_faces)? {
-        return replace_planar_faces(body, existing_faces, new_faces, n_old, p_new, n_new);
-    }
-    replace_general_faces_by_split(body, existing_faces, new_faces)
+    Ok(())
 }
 
 fn has_adjacent_remaining_face(all_faces: &[Shape], existing: &[Shape]) -> Result<bool, String> {

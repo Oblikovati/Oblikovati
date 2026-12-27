@@ -46,7 +46,7 @@ fn certify_planar_regions(
     let all_lines = profile
         .curves
         .iter()
-        .all(|curve| matches!(curve, ProfileCurve::Line { .. }));
+        .all(|c| matches!(c, ProfileCurve::Line { .. }));
     let limit = PlanarProofWorkLimit::CurrentDefault;
     if all_lines {
         return build_planar_line_regions_with_work_and_cancel(profile, resolution, limit, || {
@@ -202,17 +202,16 @@ fn arc_piece_count(
     let (Some(&a), Some(&b)) = (vertices.get(&start), vertices.get(&end)) else {
         return 1;
     };
-    let (s, e) = (
-        (a[1] - center[1]).atan2(a[0] - center[0]),
-        (b[1] - center[1]).atan2(b[0] - center[0]),
-    );
-    let mut sweep = match sense {
-        ArcSense::CounterClockwise => (e - s).rem_euclid(TAU),
-        ArcSense::Clockwise => (s - e).rem_euclid(TAU),
+    let ang = |p: [f64; 2]| (p[1] - center[1]).atan2(p[0] - center[0]);
+    let raw = match sense {
+        ArcSense::CounterClockwise => (ang(b) - ang(a)).rem_euclid(TAU),
+        ArcSense::Clockwise => (ang(a) - ang(b)).rem_euclid(TAU),
     };
-    if sweep <= crate::tolerances::SINGULARITY_TOL {
-        sweep = TAU;
-    }
+    let sweep = if raw <= crate::tolerances::SINGULARITY_TOL {
+        TAU
+    } else {
+        raw
+    };
     (sweep / FRAC_PI_2).ceil().max(1.0) as usize
 }
 
@@ -230,17 +229,23 @@ fn resolve_open_gap(
         .curves
         .iter()
         .filter(|c| c.id() != first.id())
-        .filter_map(|c| {
-            let d = curve_endpoint_ids(c)
-                .into_iter()
-                .filter_map(|v| verts.get(&v))
-                .map(|p| (p[0] - pos[0]).hypot(p[1] - pos[1]))
-                .fold(f64::INFINITY, f64::min);
-            d.is_finite().then_some((d, c.id()))
-        })
+        .filter_map(|c| nearest_endpoint_dist(c, &verts, pos).map(|d| (d, c.id())))
         .min_by(|a, b| a.0.total_cmp(&b.0))
         .map_or(first.id(), |(_, id)| id);
     Some((SketchEntityId(first.id().0), SketchEntityId(second.0), pos))
+}
+
+fn nearest_endpoint_dist(
+    curve: &ProfileCurve,
+    verts: &BTreeMap<ProfileVertexId, [f64; 2]>,
+    pos: [f64; 2],
+) -> Option<f64> {
+    let d = curve_endpoint_ids(curve)
+        .into_iter()
+        .filter_map(|v| verts.get(&v))
+        .map(|p| (p[0] - pos[0]).hypot(p[1] - pos[1]))
+        .fold(f64::INFINITY, f64::min);
+    d.is_finite().then_some(d)
 }
 
 fn pair_position(
