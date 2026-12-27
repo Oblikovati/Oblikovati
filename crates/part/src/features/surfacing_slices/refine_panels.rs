@@ -198,27 +198,34 @@ pub(super) fn hydrate_fillet(def: &PartFeatureDefinition, _: &PartDocument) -> I
     let Some(SurfacingOperation::SurfaceFillet { spec }) = operation(def) else {
         return InitialPanelValues::new();
     };
-    let mode = match spec.mode {
+    let trim = if matches!(spec.trim_type, FilletTrimType::Automatic) {
+        "auto"
+    } else {
+        "off"
+    };
+    panel_map([
+        ("surfaces", shown_surfaces(def)),
+        ("radius", expr_val(spec.radius, "cm")),
+        (
+            "sectionMode",
+            shown_choice(SECTION_MODES, fillet_mode_wire(spec.mode)),
+        ),
+        ("formFactor", number(spec.form_factor)),
+        ("trimType", shown_choice(TRIM_TYPES, trim)),
+        ("flipNormalA", PanelValue::Toggle(spec.flip_normal_a)),
+        ("flipNormalB", PanelValue::Toggle(spec.flip_normal_b)),
+    ])
+}
+
+fn fillet_mode_wire(mode: SurfaceFilletMode) -> &'static str {
+    match mode {
         SurfaceFilletMode::Circular => "circular",
         SurfaceFilletMode::Chordal => "chordal",
         SurfaceFilletMode::G2Curvature => "g2Curvature",
         SurfaceFilletMode::G3Curvature => "g3",
         SurfaceFilletMode::G1Tangent => "g1Tangent",
         SurfaceFilletMode::G0Chamfer => "chamfer",
-    };
-    let trim = match spec.trim_type {
-        FilletTrimType::Automatic => "auto",
-        _ => "off",
-    };
-    panel_map([
-        ("surfaces", shown_surfaces(def)),
-        ("radius", expr_val(spec.radius, "cm")),
-        ("sectionMode", shown_choice(SECTION_MODES, mode)),
-        ("formFactor", number(spec.form_factor)),
-        ("trimType", shown_choice(TRIM_TYPES, trim)),
-        ("flipNormalA", PanelValue::Toggle(spec.flip_normal_a)),
-        ("flipNormalB", PanelValue::Toggle(spec.flip_normal_b)),
-    ])
+    }
 }
 
 pub(super) fn hydrate_align(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelValues {
@@ -232,10 +239,11 @@ pub(super) fn hydrate_align(def: &PartFeatureDefinition, _: &PartDocument) -> In
     else {
         return InitialPanelValues::new();
     };
-    let options = options.unwrap_or_default();
-    let modify = match options.modify {
-        AlignModifyMode::Edge => "Edge",
-        AlignModifyMode::Project => "Project",
+    let opt = options.unwrap_or_default();
+    let modify = if matches!(opt.modify, AlignModifyMode::Project) {
+        "Project"
+    } else {
+        "Edge"
     };
     panel_map([
         ("surfaces", shown_surfaces(def)),
@@ -243,8 +251,8 @@ pub(super) fn hydrate_align(def: &PartFeatureDefinition, _: &PartDocument) -> In
         ("slaveEdge", choice_value(&format!("{slave_edge:?}"))),
         ("continuity", shown_continuity(*continuity)),
         ("modifyMode", choice_value(modify)),
-        ("tangentScale", number(options.tangent_scale)),
-        ("curvatureScale", number(options.curvature_scale)),
+        ("tangentScale", number(opt.tangent_scale)),
+        ("curvatureScale", number(opt.curvature_scale)),
     ])
 }
 

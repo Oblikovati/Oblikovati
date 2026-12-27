@@ -45,30 +45,32 @@ impl WorkGeometryEvaluation {
         snapshot: &DocumentSnapshot,
         sketch: DocumentSketchId,
     ) -> Result<(), SketchError> {
-        let current = match &self.source_evidence {
-            Some(EvaluationSource::Datum {
-                program,
-                parameters,
-            }) => {
-                program.same_work_plane_recipe(&snapshot.effective_work_geometry())
-                    && parameters.same_recipe(&snapshot.parameters)
-            }
-            Some(EvaluationSource::Part { input, output }) => {
-                same_part_source(output, snapshot, sketch)
-                    || (!Arc::ptr_eq(input, output) && same_part_source(input, snapshot, sketch))
-            }
-            None => false,
-        };
-        if !current {
+        let ok = self.matches_source(snapshot, |src| same_part_source(src, snapshot, sketch));
+        if !ok {
             return Err(SketchError::Definition(format!(
                 "sketch {sketch:?} datum evaluation: expected model inputs from the current replay"
             )));
         }
         Ok(())
     }
+
     /// Verify that this datum evaluation was produced from the current snapshot model inputs.
     pub fn require_model_source(&self, snapshot: &DocumentSnapshot) -> Result<(), SketchError> {
-        let current = match &self.source_evidence {
+        let ok = self.matches_source(snapshot, |src| same_part_inputs(src, snapshot));
+        if !ok {
+            return Err(SketchError::Definition(
+                "datum evaluation: expected the current model inputs".into(),
+            ));
+        }
+        Ok(())
+    }
+
+    fn matches_source(
+        &self,
+        snapshot: &DocumentSnapshot,
+        check_part: impl Fn(&DocumentSnapshot) -> bool,
+    ) -> bool {
+        match &self.source_evidence {
             Some(EvaluationSource::Datum {
                 program,
                 parameters,
@@ -77,38 +79,31 @@ impl WorkGeometryEvaluation {
                     && parameters.same_recipe(&snapshot.parameters)
             }
             Some(EvaluationSource::Part { input, output }) => {
-                same_part_inputs(output, snapshot)
-                    || (!Arc::ptr_eq(input, output) && same_part_inputs(input, snapshot))
+                check_part(output) || (!Arc::ptr_eq(input, output) && check_part(input))
             }
             None => false,
-        };
-        if !current {
-            return Err(SketchError::Definition(
-                "datum evaluation: expected the current model inputs".into(),
-            ));
         }
-        Ok(())
     }
 }
-fn same_part_inputs(source: &DocumentSnapshot, snapshot: &DocumentSnapshot) -> bool {
+
+fn same_part_base_inputs(source: &DocumentSnapshot, snapshot: &DocumentSnapshot) -> bool {
     source.parameters.same_recipe(&snapshot.parameters)
         && source
             .work_geometry
             .same_work_plane_recipe(&snapshot.work_geometry)
         && source.model_states == snapshot.model_states
-        && source.sketches.same_recipe(&snapshot.sketches)
 }
+
+fn same_part_inputs(source: &DocumentSnapshot, snapshot: &DocumentSnapshot) -> bool {
+    same_part_base_inputs(source, snapshot) && source.sketches.same_recipe(&snapshot.sketches)
+}
+
 fn same_part_source(
     source: &DocumentSnapshot,
     snapshot: &DocumentSnapshot,
     sketch: DocumentSketchId,
 ) -> bool {
-    if !source.parameters.same_recipe(&snapshot.parameters)
-        || !source
-            .work_geometry
-            .same_work_plane_recipe(&snapshot.work_geometry)
-        || source.model_states != snapshot.model_states
-    {
+    if !same_part_base_inputs(source, snapshot) {
         return false;
     }
     if source.sketches.same_recipe(&snapshot.sketches) {
