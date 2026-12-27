@@ -250,12 +250,29 @@ impl CommandCatalog {
     /// Construct a catalog seeded directly from [`crate::CommandVocabulary`].
     pub fn with_canonical_defaults() -> Self {
         let mut catalog = Self::new();
-        for desc in canonical_default_descriptors() {
-            catalog
-                .register(desc)
-                .expect("CommandVocabulary entries are unique and valid");
-        }
+        catalog.seed_missing_defaults();
         catalog
+    }
+
+    /// Seed any [`crate::CommandVocabulary`] default descriptor whose ID is not yet registered.
+    ///
+    /// Vertical slices registered beforehand keep their domain-owned descriptors; vocabulary
+    /// commands without a dedicated slice become discoverable and executable in the live catalog.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::CommandCatalog;
+    /// let mut catalog = CommandCatalog::new();
+    /// catalog.seed_missing_defaults();
+    /// assert!(catalog.get("View.ZoomAll").is_some());
+    /// ```
+    pub fn seed_missing_defaults(&mut self) {
+        for desc in canonical_default_descriptors() {
+            if !self.entries.contains_key(&desc.id) {
+                self.register(desc)
+                    .expect("CommandVocabulary entries are unique and valid");
+            }
+        }
     }
 
     pub fn catalog_state(&self) -> CatalogState {

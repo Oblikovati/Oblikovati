@@ -14,6 +14,7 @@ pub(super) const PART_AND_SURFACE_COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("Create.Emboss", "EMBOSS", &[], CommandCategory::PartCreate, CommandContext::Part, "Emboss or engrave sketch geometry onto a face.", "EMBOSS (profile) 1"),
     CommandSpec::new("Create.Decal", "DECAL", &[], CommandCategory::PartCreate, CommandContext::Part, "Apply a decal image to a face.", "DECAL (face) (image)"),
     CommandSpec::new("Create.Grill", "GRILL", &[], CommandCategory::PartCreate, CommandContext::Part, "Create a grill feature in a plastic part.", "GRILL (boundary)"),
+    CommandSpec::new("Create.Import", "IMPORT", &["IMPORTCAD"], CommandCategory::PartCreate, CommandContext::Part, "Import STEP or STL geometry into the active part.", "IMPORT (file)"),
     // Part — modify
     CommandSpec::new("Modify.Hole", "HOLE", &[], CommandCategory::PartModify, CommandContext::Part, "Place a hole feature.", "HOLE (point) 6"),
     CommandSpec::new("Modify.Boss", "BOSS", &[], CommandCategory::PartModify, CommandContext::Part, "Create a plastic boss feature.", "BOSS (point)"),

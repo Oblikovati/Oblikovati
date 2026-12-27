@@ -160,6 +160,7 @@ impl SliceRegistry {
         self.accept("part keys", part);
         self.register_each(AssemblyCommandSlice::all());
         self.register_each(DrawingCommandSlice::all());
+        self.catalog.seed_missing_defaults();
     }
 
     fn register_each<S: CommandSlice>(&mut self, slices: impl IntoIterator<Item = S>) {
