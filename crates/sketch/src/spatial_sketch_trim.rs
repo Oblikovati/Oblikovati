@@ -107,22 +107,20 @@ fn apply_trim_edit(
     alloc_id: &mut impl FnMut() -> Result<SketchEntityId, String>,
 ) -> Result<Vec<SketchEntityId>, String> {
     use SpatialLineTrimOutcome as O;
-    match outcome {
-        O::ShortenedStart { intersection } => {
-            replace_trimmed_end(next, target.id, 0, intersection, alloc_id)
-        }
-        O::ShortenedEnd { intersection } => {
-            replace_trimmed_end(next, target.id, 1, intersection, alloc_id)
-        }
-        O::SplitMiddle {
-            start_end,
-            end_start,
-        } => {
-            split_trimmed_middle(next, target, start_end, end_start, alloc_id)?;
-            Ok(Vec::new())
-        }
-        O::NoBoundary => Ok(Vec::new()),
+    if let O::SplitMiddle {
+        start_end,
+        end_start,
+    } = outcome
+    {
+        split_trimmed_middle(next, target, start_end, end_start, alloc_id)?;
+        return Ok(Vec::new());
     }
+    let (end, pt) = match outcome {
+        O::ShortenedStart { intersection } => (0, intersection),
+        O::ShortenedEnd { intersection } => (1, intersection),
+        _ => return Ok(Vec::new()),
+    };
+    replace_trimmed_end(next, target.id, end, pt, alloc_id)
 }
 
 fn replace_trimmed_end(

@@ -99,12 +99,8 @@ impl SketchPlacementRecipe {
         let mut layout = SketchSlotPlacement::SlotCenter([center, second_point]).layout(width)?;
         layout.points.push(center);
         let (members, relations) = center_point_slot_graph(layout.members);
-        let fields = straight_slot_driving_fields(
-            [center, second_point],
-            Distance([6, 4]),
-            width,
-            &layout.points,
-        );
+        let span = [center, second_point];
+        let fields = straight_slot_driving_fields(span, Distance([6, 4]), width, &layout.points);
         Ok(slot_recipe(layout.points, members, relations, fields))
     }
     /// Build a shared-center arc slot without a redundant centerline arc; example: `SketchPlacementRecipe::arc_slot(center,[start,end],2.0,true)?`.

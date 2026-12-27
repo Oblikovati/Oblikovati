@@ -113,9 +113,7 @@ impl SketchSolveOutcome {
     ) -> Result<ConditionalSketchRoot, String> {
         let (center, box_rows, point_rows) =
             self.evaluate_root_interval_rows(parameters, bounds, targets, fixed)?;
-        let box_in: Vec<_> = box_rows.iter().map(krawczyk::RootRow::from).collect();
-        let pt_in: Vec<_> = point_rows.iter().map(krawczyk::RootRow::from).collect();
-        let result = krawczyk::evaluate(&center, bounds, &box_in, &pt_in, preconditioner)?;
+        let result = run_krawczyk(&center, bounds, &box_rows, &point_rows, preconditioner)?;
         let a = RootAssumptions {
             bounds,
             preconditioner,
@@ -184,6 +182,18 @@ impl SketchSolveOutcome {
             contraction_upper: result.contraction_upper,
         }
     }
+}
+
+fn run_krawczyk(
+    center: &[f64],
+    bounds: &[[f64; 2]],
+    box_rows: &[super::SketchIntervalEquation],
+    point_rows: &[super::SketchIntervalEquation],
+    preconditioner: &[Vec<f64>],
+) -> Result<krawczyk::RootCheck, String> {
+    let box_in: Vec<_> = box_rows.iter().map(krawczyk::RootRow::from).collect();
+    let pt_in: Vec<_> = point_rows.iter().map(krawczyk::RootRow::from).collect();
+    krawczyk::evaluate(center, bounds, &box_in, &pt_in, preconditioner)
 }
 
 type RootPack<'a> = (

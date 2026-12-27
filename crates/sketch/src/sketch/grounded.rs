@@ -208,11 +208,8 @@ fn apply_indexed_anchor(
     }
     super::geometry::require_position(anchor.position)?;
     let index = indexed.index(sketch, id)?;
-    let point = seed
-        .points
-        .get_mut(index)
-        .ok_or_else(|| grounded_anchor_err(id, "a valid indexed position"))?;
-    point.position = anchor.position;
+    let err = || grounded_anchor_err(id, "a valid indexed position");
+    seed.points.get_mut(index).ok_or_else(err)?.position = anchor.position;
     Ok(())
 }
 

@@ -83,21 +83,24 @@ impl Sketch2D {
         reserve: &mut impl FnMut() -> Result<SketchEntityId, RecipeIdError>,
     ) -> Result<SketchTrimReport, SketchEntityEditError> {
         use SketchTrimEdit as E;
-        if let E::CircleToArc {
-            circle,
-            start,
-            end,
-            counter_clockwise,
-        } = edit
-        {
-            return self.apply_circle_to_arc(
-                source,
+        match edit {
+            E::CircleToArc {
                 circle,
-                [start, end],
-                counter_clockwise,
-                reserve,
-            );
+                start,
+                end,
+                counter_clockwise: ccw,
+            } => self.apply_circle_to_arc(source, circle, [start, end], ccw, reserve),
+            other => self.dispatch_arc_trim(source, other, reserve),
         }
+    }
+
+    fn dispatch_arc_trim(
+        &mut self,
+        source: &Self,
+        edit: SketchTrimEdit,
+        reserve: &mut impl FnMut() -> Result<SketchEntityId, RecipeIdError>,
+    ) -> Result<SketchTrimReport, SketchEntityEditError> {
+        use SketchTrimEdit as E;
         match edit {
             E::ShortenArc {
                 arc,
@@ -107,7 +110,7 @@ impl Sketch2D {
             E::SplitRemoveArc { arc, gap } => {
                 self.apply_split_remove_arc(source, arc, gap, reserve)
             }
-            _ => unreachable!("line trims handled in dispatch_trim_edit"),
+            _ => unreachable!("non-arc trims handled before dispatch_arc_trim"),
         }
     }
 

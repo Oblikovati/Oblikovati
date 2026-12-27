@@ -142,14 +142,17 @@ fn push_circle_indicator(
     }
     let c = ctx.sketch.point(circle.center)?.position;
     let pos = [c[0] + circle.radius, c[1]];
-    push_indicator(
-        out,
-        circle.id,
-        FreedomIndicatorKind::Translation,
-        pos,
-        vec![[1.0, 0.0]],
-    );
+    push_translation_indicator(out, circle.id, pos, [1.0, 0.0]);
     Ok(())
+}
+
+fn push_translation_indicator(
+    out: &mut Vec<SketchFreedomIndicator>,
+    id: super::SketchEntityId,
+    pos: [f64; 2],
+    axis: [f64; 2],
+) {
+    push_indicator(out, id, FreedomIndicatorKind::Translation, pos, vec![axis]);
 }
 
 fn push_ellipse_indicator(

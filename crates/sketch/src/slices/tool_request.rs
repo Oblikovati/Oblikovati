@@ -204,9 +204,8 @@ fn text(
     let height = format!("{} cm", recipe.value("primary", sheet)?);
     let parsed = read_marks(content, recipe.text("text_style"), sheet);
     if parsed.content.is_empty() {
-        return Err(recipe.refused(&format!(
-            "characters between the style marks, got {content:?}"
-        )));
+        let expected = format!("characters between the style marks, got {content:?}");
+        return Err(recipe.refused(&expected));
     }
     Ok((
         METHOD_SKETCH_ADD_TEXT,

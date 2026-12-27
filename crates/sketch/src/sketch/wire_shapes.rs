@@ -314,15 +314,12 @@ impl Sketch2D {
             }
             SketchPathMember::Arc {
                 center,
-                endpoints: [a, b],
+                endpoints,
                 counter_clockwise,
-            } => self.push_arc(
-                pt_ids[center],
-                [pt_ids[a], pt_ids[b]],
-                counter_clockwise,
-                construction,
-                alloc,
-            ),
+            } => {
+                let ends = [pt_ids[endpoints[0]], pt_ids[endpoints[1]]];
+                self.push_arc(pt_ids[center], ends, counter_clockwise, construction, alloc)
+            }
         }
     }
 

@@ -64,11 +64,7 @@ fn pinned_tangent_distance(
     contact: TangentDistanceContact,
     at_b: bool,
 ) -> Result<PlanarEquation, SketchError> {
-    let ratio = if options.far_side {
-        target / radius - 1.0
-    } else {
-        1.0 + target / radius
-    };
+    let ratio = pinned_ratio(target, radius, options.far_side);
     let target = shared_angle(
         constraint,
         ratio,
@@ -79,6 +75,14 @@ fn pinned_tangent_distance(
         at_b,
         side: contact.side,
     })
+}
+
+fn pinned_ratio(target: f64, radius: f64, far_side: bool) -> f64 {
+    if far_side {
+        target / radius - 1.0
+    } else {
+        1.0 + target / radius
+    }
 }
 
 fn require_retained_lean(
@@ -99,11 +103,7 @@ fn linear_target(
     parameters: &ParameterCollection<u64>,
     options: TangentDistanceOptions,
 ) -> Result<f64, SketchError> {
-    let value = if options.far_side {
-        compile::positive_length_target(constraint, parameter, parameters, "far offset")?
-    } else {
-        near_offset_target(constraint, parameter, parameters)?
-    };
+    let value = raw_linear_target(constraint, parameter, parameters, options.far_side)?;
     if options.linear_diameter {
         compile::half_dimension(
             constraint,
@@ -113,6 +113,19 @@ fn linear_target(
         )
     } else {
         Ok(value)
+    }
+}
+
+fn raw_linear_target(
+    constraint: &SketchConstraint,
+    parameter: u64,
+    parameters: &ParameterCollection<u64>,
+    far_side: bool,
+) -> Result<f64, SketchError> {
+    if far_side {
+        compile::positive_length_target(constraint, parameter, parameters, "far offset")
+    } else {
+        near_offset_target(constraint, parameter, parameters)
     }
 }
 

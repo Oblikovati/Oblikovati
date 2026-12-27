@@ -222,20 +222,27 @@ fn plan_arc_dimension(
     if has_circular_dimension(geometry, arc.id) {
         return Ok(None);
     }
-    let center = geometry.point(arc.center)?.position;
-    let start = geometry.point(arc.start)?.position;
-    let radius = (start[0] - center[0]).hypot(start[1] - center[1]);
+    let (center, radius) = arc_center_radius(geometry, arc)?;
     if radius <= crate::tolerances::DIRECTION_TOL {
         return Ok(None);
     }
     let offset = (radius * 1.35).max(0.05);
-    let ops = MeasuredDimensionOperands::Radius { curve: arc.id };
+    let place = [center[0] + offset, center[1] + offset];
     Ok(Some(measured_entry(
-        ops,
+        MeasuredDimensionOperands::Radius { curve: arc.id },
         radius,
-        [center[0] + offset, center[1] + offset],
+        place,
         units,
     )))
+}
+
+fn arc_center_radius(
+    geometry: &Sketch2D,
+    arc: &super::SketchArc2D,
+) -> Result<([f64; 2], f64), SketchError> {
+    let center = geometry.point(arc.center)?.position;
+    let start = geometry.point(arc.start)?.position;
+    Ok((center, (start[0] - center[0]).hypot(start[1] - center[1])))
 }
 
 fn measured_entry(

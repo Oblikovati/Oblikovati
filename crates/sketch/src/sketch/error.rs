@@ -74,15 +74,12 @@ impl fmt::Display for SketchError {
 }
 impl SketchError {
     fn fmt_parameter_or_pattern(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if let Self::Parameter {
-            constraint,
-            parameter,
-            cause,
-        } = self
-        {
-            return write_parameter_failure(f, *constraint, *parameter, cause);
-        }
         match self {
+            Self::Parameter {
+                constraint,
+                parameter,
+                cause,
+            } => write_parameter_failure(f, *constraint, *parameter, cause),
             Self::PatternParameter {
                 member,
                 parameter,
@@ -90,13 +87,7 @@ impl SketchError {
             } => {
                 write!(f, "pattern point {member:?} parameter {parameter}: {cause}")
             }
-            Self::PatternRadiusLink { member, cause } => {
-                write!(f, "pattern circle {member:?} radius link: {cause}")
-            }
-            Self::PatternPointLink { member, cause } => {
-                write!(f, "pattern point {member:?} link: {cause}")
-            }
-            _ => unreachable!("handled in Display::fmt"),
+            other => fmt_pattern_link(other, f),
         }
     }
     fn selection_label(&self) -> Option<&'static str> {
@@ -105,6 +96,18 @@ impl SketchError {
             Self::ContactSelection { .. } => Some("contact"),
             _ => None,
         }
+    }
+}
+
+fn fmt_pattern_link(error: &SketchError, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    match error {
+        SketchError::PatternRadiusLink { member, cause } => {
+            write!(f, "pattern circle {member:?} radius link: {cause}")
+        }
+        SketchError::PatternPointLink { member, cause } => {
+            write!(f, "pattern point {member:?} link: {cause}")
+        }
+        _ => unreachable!("handled in Display::fmt"),
     }
 }
 fn point_failure(

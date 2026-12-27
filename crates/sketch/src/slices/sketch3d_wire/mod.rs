@@ -227,19 +227,20 @@ fn dispatch_command_lifecycle(
     }
 }
 
+pub(super) type EntityInfoHead = (
+    i64,
+    u64,
+    oblikovati_api::types::Sketch3DEntityKind,
+    bool,
+    bool,
+);
+
 pub(super) fn build_entity_info(
-    (index, id, kind, construction, fixed): (
-        i64,
-        u64,
-        oblikovati_api::types::Sketch3DEntityKind,
-        bool,
-        bool,
-    ),
+    (index, id, kind, construction, fixed): EntityInfoHead,
     (points, radius): (Vec<[f64; 3]>, f64),
     (reference_key, coordinate_system): (String, String),
 ) -> Sketch3DEntityInfo {
     let pts = (!points.is_empty()).then(|| points.into_iter().map(|p| Some(p.to_vec())).collect());
-    let moveable_status = if fixed { "fixed" } else { "free" }.to_owned();
     Sketch3DEntityInfo {
         index,
         id,
@@ -248,7 +249,7 @@ pub(super) fn build_entity_info(
         points: pts,
         radius,
         reference_key,
-        moveable_status,
+        moveable_status: if fixed { "fixed" } else { "free" }.to_owned(),
         coordinate_system,
     }
 }

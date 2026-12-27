@@ -175,11 +175,7 @@ pub fn eval_bound_expr(
     expected: ExpectedEquationUnit,
     parameters: &ParameterCollection<u64>,
 ) -> Result<f64, String> {
-    let trimmed = src.trim();
-    if trimmed.is_empty() {
-        return Err("empty bound".to_owned());
-    }
-    let ast = parse_expr(trimmed)?;
+    let ast = parse_nonempty_expr(src, "empty bound")?;
     let spec = EquationVarSpec {
         name: "",
         unit: ExpectedEquationUnit::Dimensionless,
@@ -191,6 +187,14 @@ pub fn eval_bound_expr(
         .is_finite()
         .then_some(value)
         .ok_or_else(|| format!("non-finite bound {src:?}"))
+}
+
+fn parse_nonempty_expr(src: &str, empty_msg: &str) -> Result<ExprNode, String> {
+    let trimmed = src.trim();
+    if trimmed.is_empty() {
+        return Err(empty_msg.to_owned());
+    }
+    parse_expr(trimmed)
 }
 
 fn check_bound_units(
@@ -243,8 +247,7 @@ fn check_var_node(
             depends_on_var: true,
         });
     }
-    let is_const = name.eq_ignore_ascii_case("pi") || name.eq_ignore_ascii_case("e");
-    let powers = if is_const {
+    let powers = if builtin_constant(name).is_some() {
         (0, 0)
     } else {
         parameter_unit_powers(name, parameters)?

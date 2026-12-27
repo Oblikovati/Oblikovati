@@ -106,18 +106,18 @@ impl SketchCornerEdit {
     ) -> SketchPrimitiveCreation {
         let endpoints = ends.map(|end| SketchPointInput::Owned(end.created));
         let construction = self.construction;
-        if let Some((center, counter_clockwise)) = seed.arc {
-            return SketchPrimitiveCreation::Arc {
-                center: SketchPointInput::New(center),
+        let Some((center, counter_clockwise)) = seed.arc else {
+            return SketchPrimitiveCreation::Line {
                 endpoints,
-                counter_clockwise,
                 construction,
+                centerline: false,
             };
-        }
-        SketchPrimitiveCreation::Line {
+        };
+        SketchPrimitiveCreation::Arc {
+            center: SketchPointInput::New(center),
             endpoints,
+            counter_clockwise,
             construction,
-            centerline: false,
         }
     }
 
