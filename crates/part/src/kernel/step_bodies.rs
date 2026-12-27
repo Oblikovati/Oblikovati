@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The solids and the free shells of a STEP file, with the names that the file gives them.
-use super::kernel_messages::report_only_warnings;
+use super::kernel_messages::prepare_step_transfer;
 use martensite_tkbrep::{
     brep::BRepBuilder,
     topexp::Explorer,
@@ -52,7 +52,7 @@ pub(crate) fn read_step_bodies(name: &str, bytes: &[u8]) -> Result<Vec<ExchangeB
 
 /// Read all roots of a STEP file as one shape with a solid or a shell. The errors show `name`.
 fn read_step(name: &str, mut bytes: &[u8]) -> Result<(StepControlReader, Shape), String> {
-    report_only_warnings();
+    prepare_step_transfer()?;
     let mut reader =
         StepControlReader::new().map_err(|cause| format!("STEP reader init: {cause}"))?;
     let status = reader
