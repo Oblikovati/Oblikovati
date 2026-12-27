@@ -103,7 +103,7 @@ fn then_ref_endpoints_y(world: &mut BddWorld) {
 #[given("the user places a 67.133 mm driving diameter dimension on the source circle")]
 #[given("the user places a 67.133 mm diameter dimension on the source circle")]
 fn given_place_67_133_diameter(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    common::add_first_circle_diameter_dimension(world, "67.133 mm");
 }
 
 #[given("the user edits that dimension to 80 mm and accepts it")]

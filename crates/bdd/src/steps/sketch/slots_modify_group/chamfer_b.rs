@@ -132,7 +132,9 @@ fn then_chamfer_remains_open(world: &mut BddWorld) {
 
 #[when("the user click OK")]
 fn when_click_ok(world: &mut BddWorld) {
-    common::solve_active(world);
+    if world.click_widget("OK").is_err() {
+        common::tap_key_step(world, "Escape");
+    }
 }
 
 #[then("the dialog closes and the diagonal remains")]

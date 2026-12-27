@@ -33,6 +33,7 @@ fn open_tapered_profile(world: &mut BddWorld) {
 #[when("the user selects its right vertical edge")]
 fn select_right_vertical_edge(world: &mut BddWorld) {
     common::offset_active(world, "2 mm");
+    common::invoke_tool(world, "Sketch.Offset");
 }
 
 #[then("the connected profile previews and Offset requests an offset position")]
@@ -64,6 +65,7 @@ fn disable_loop_select(world: &mut BddWorld) {
 #[when("the user select the profile's right vertical edge")]
 fn select_profile_right_edge_no_loop(world: &mut BddWorld) {
     common::offset_active(world, "2 mm");
+    common::invoke_tool(world, "Sketch.Offset");
 }
 
 #[then("the prompt requests Continue")]
@@ -168,6 +170,7 @@ fn inner_profile_and_annotation_return(world: &mut BddWorld) {
 #[when("the user selects its right vertical edge and enters 4 mm")]
 fn select_right_edge_enter_4mm(world: &mut BddWorld) {
     common::offset_active(world, "2 mm");
+    common::invoke_tool(world, "Sketch.Offset");
 }
 
 #[then("no modal warning or separated inner result is visible")]
@@ -193,6 +196,7 @@ fn verify_horizontal_and_diagonal(world: &mut BddWorld) {
 #[when("the user select the horizontal curve and then the disconnected diagonal")]
 fn select_horizontal_then_diagonal(world: &mut BddWorld) {
     common::offset_active(world, "2 mm");
+    common::invoke_tool(world, "Sketch.Offset");
 }
 
 #[then("only the horizontal curve is visibly selected")]

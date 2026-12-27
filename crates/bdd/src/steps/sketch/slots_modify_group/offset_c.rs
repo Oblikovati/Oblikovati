@@ -23,7 +23,18 @@ fn open_empty_xy(world: &mut BddWorld) {
     "the user draws a 10 mm radius circle in Sketch1 and extrudes it symmetrically 20 mm to create a cylindrical solid"
 )]
 fn draw_circle_and_extrude(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    let sid = common::ensure_active_sketch(world);
+    let _ = world
+        .client()
+        .expect("wire client")
+        .sketch()
+        .add_entity(&oblikovati_api::wire::AddSketchEntityArgs {
+            sketch_index: sid,
+            kind: "circle".into(),
+            points: Some(vec![crate::mm_point([0.0, 0.0])]),
+            radius: "10 mm".into(),
+            ..Default::default()
+        });
 }
 
 #[given("the user creates and finishes an empty Sketch2")]
@@ -56,6 +67,7 @@ fn invoke_offset_select_right_edge(world: &mut BddWorld) {
 #[when("the user enter an offset distance of 2 mm and confirm")]
 fn enter_offset_2mm_and_confirm(world: &mut BddWorld) {
     common::offset_active(world, "2 mm");
+    common::invoke_tool(world, "Sketch.Offset");
 }
 
 #[then("a 2 mm annotation appears and Offset requests another source curve")]
