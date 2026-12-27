@@ -9,11 +9,13 @@ use cucumber::{given, then, when};
 #[given("the Tools ribbon is selected")]
 fn given_material_browser_tools_selected(world: &mut BddWorld) {
     ops::ensure_open_document(world, "part", "Part1");
+    ops::click_control(world, "Tools");
 }
 
 #[given("the full Tools ribbon is selected")]
 fn given_material_browser_tools_selected_2(world: &mut BddWorld) {
     ops::ensure_open_document(world, "part", "Part1");
+    ops::click_control(world, "Tools");
 }
 
 #[given("the Material Browser quick access command is visible")]
