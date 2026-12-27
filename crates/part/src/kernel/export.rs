@@ -162,23 +162,39 @@ fn encode_exact(
 fn encode_step(document: &Handle<TDocStdDocument>, schema: StepSchema) -> Result<Vec<u8>, String> {
     report_only_warnings();
     let text = |cause: Failure| format!("STEP export: {cause}");
-    let parameters = DeStepParameters {
+    let parameters = step_parameters(schema);
+    let mut writer = STEPCAFControlWriter::new().map_err(text)?;
+    let as_is = StepControlStepModelType::AS_IS;
+    let moved = writer.transfer_document_with(
+        document,
+        &parameters,
+        as_is,
+        None,
+        &ProgressRange::default(),
+    );
+    if !moved.map_err(text)? {
+        return Err("STEP transfer: expected a product for each part".into());
+    }
+    write_step_bytes(&mut writer)
+}
+
+fn step_parameters(schema: StepSchema) -> DeStepParameters {
+    DeStepParameters {
         write_schema: match schema {
             StepSchema::Ap203 => DeStepWriteModeStepSchema::AP203,
             StepSchema::Ap214 => DeStepWriteModeStepSchema::AP214_IS,
             StepSchema::Ap242 => DeStepWriteModeStepSchema::AP242_DIS,
         },
         ..DeStepParameters::default()
-    };
-    let mut writer = STEPCAFControlWriter::new().map_err(text)?;
-    let as_is = StepControlStepModelType::AS_IS;
-    let progress = ProgressRange::default();
-    let moved = writer.transfer_document_with(document, &parameters, as_is, None, &progress);
-    if !moved.map_err(text)? {
-        return Err("STEP transfer: expected a product for each part".into());
     }
+}
+
+fn write_step_bytes(writer: &mut STEPCAFControlWriter) -> Result<Vec<u8>, String> {
     let mut bytes = Vec::new();
-    match writer.write_stream(&mut bytes).map_err(text)? {
+    match writer
+        .write_stream(&mut bytes)
+        .map_err(|cause| format!("STEP export: {cause}"))?
+    {
         IFSelectReturnStatus::RetDone => Ok(bytes),
         status => Err(format!("STEP write returned {status:?}: expected RetDone")),
     }

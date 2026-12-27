@@ -63,57 +63,11 @@ struct LocalFrame {
 
 impl LocalFrame {
     fn from_facets(facets: &[FacetGeometry]) -> Result<Self, String> {
-        if facets.is_empty() {
-            return Err("fit mesh face: expected at least one selected facet".into());
-        }
-        let mut area_sum = 0.0_f64;
-        let mut origin = [0.0_f64; 3];
-        let mut n_sum = [0.0_f64; 3];
-        let ref_n = facets[0].normal;
-        for facet in facets {
-            area_sum += facet.area;
-            let sign = if dot3(facet.normal, ref_n) < 0.0 {
-                -1.0
-            } else {
-                1.0
-            };
-            for axis in 0..3 {
-                origin[axis] += facet.centroid[axis] * facet.area;
-                n_sum[axis] += sign * facet.normal[axis] * facet.area;
-            }
-        }
-        if area_sum <= crate::tolerances::SINGULARITY_TOL {
-            return Err("fit mesh face: zero total area across selected facets".into());
-        }
-        origin = [
-            origin[0] / area_sum,
-            origin[1] / area_sum,
-            origin[2] / area_sum,
-        ];
-        let n = normalize(n_sum).ok_or("fit mesh face: degenerate facet normal sum")?;
+        let (origin, n) = weighted_origin_and_normal(facets)?;
         let u = primary_tangent(&facets[0].vertices, n)?;
         let v = normalize(cross(n, u)).ok_or("fit mesh face: degenerate tangent frame")?;
-
-        let (mut u_min, mut u_max) = (f64::INFINITY, f64::NEG_INFINITY);
-        let (mut v_min, mut v_max) = (f64::INFINITY, f64::NEG_INFINITY);
-        let (mut w_min, mut w_max) = (f64::INFINITY, f64::NEG_INFINITY);
-        for facet in facets {
-            for &pt in &facet.vertices {
-                let rel = sub3(pt, origin);
-                let pu = dot3(rel, u);
-                let pv = dot3(rel, v);
-                let pw = dot3(rel, n);
-                u_min = u_min.min(pu);
-                u_max = u_max.max(pu);
-                v_min = v_min.min(pv);
-                v_max = v_max.max(pv);
-                w_min = w_min.min(pw);
-                w_max = w_max.max(pw);
-            }
-        }
-        if (u_max - u_min) <= MIN_SPAN || (v_max - v_min) <= MIN_SPAN {
-            return Err("fit mesh face: degenerate zero-span facet domain".into());
-        }
+        let ([u_min, u_max], [v_min, v_max], [w_min, w_max]) =
+            project_facet_bounds(facets, origin, (u, v, n))?;
         Ok(Self {
             origin,
             u,
@@ -135,6 +89,65 @@ impl LocalFrame {
             self.origin[2] + u * self.u[2] + v * self.v[2] + w * self.n[2],
         ]
     }
+}
+
+fn weighted_origin_and_normal(facets: &[FacetGeometry]) -> Result<([f64; 3], [f64; 3]), String> {
+    let Some(first) = facets.first() else {
+        return Err("fit mesh face: expected at least one selected facet".into());
+    };
+    let (area_sum, origin, n_sum) = accumulate_facet_moments(facets, first.normal);
+    if area_sum <= crate::tolerances::SINGULARITY_TOL {
+        return Err("fit mesh face: zero total area across selected facets".into());
+    }
+    let n = normalize(n_sum).ok_or("fit mesh face: degenerate facet normal sum")?;
+    Ok((origin.map(|c| c / area_sum), n))
+}
+
+fn accumulate_facet_moments(
+    facets: &[FacetGeometry],
+    ref_n: [f64; 3],
+) -> (f64, [f64; 3], [f64; 3]) {
+    let (mut area_sum, mut origin, mut n_sum) = (0.0_f64, [0.0_f64; 3], [0.0_f64; 3]);
+    for f in facets {
+        let sign = if dot3(f.normal, ref_n) < 0.0 {
+            -1.0
+        } else {
+            1.0
+        };
+        area_sum += f.area;
+        for axis in 0..3 {
+            origin[axis] += f.centroid[axis] * f.area;
+            n_sum[axis] += sign * f.normal[axis] * f.area;
+        }
+    }
+    (area_sum, origin, n_sum)
+}
+
+type FrameBounds = ([f64; 2], [f64; 2], [f64; 2]);
+
+fn project_facet_bounds(
+    facets: &[FacetGeometry],
+    origin: [f64; 3],
+    (u, v, n): ([f64; 3], [f64; 3], [f64; 3]),
+) -> Result<FrameBounds, String> {
+    let mut u_b = [f64::INFINITY, f64::NEG_INFINITY];
+    let mut v_b = [f64::INFINITY, f64::NEG_INFINITY];
+    let mut w_b = [f64::INFINITY, f64::NEG_INFINITY];
+    for pt in facets.iter().flat_map(|f| &f.vertices) {
+        let rel = sub3(*pt, origin);
+        update_range(&mut u_b, dot3(rel, u));
+        update_range(&mut v_b, dot3(rel, v));
+        update_range(&mut w_b, dot3(rel, n));
+    }
+    if (u_b[1] - u_b[0]) <= MIN_SPAN || (v_b[1] - v_b[0]) <= MIN_SPAN {
+        return Err("fit mesh face: degenerate zero-span facet domain".into());
+    }
+    Ok((u_b, v_b, w_b))
+}
+
+fn update_range(bounds: &mut [f64; 2], val: f64) {
+    bounds[0] = bounds[0].min(val);
+    bounds[1] = bounds[1].max(val);
 }
 
 /// Build a surface shell of one face that is at most `tolerance_cm` away from the facets.

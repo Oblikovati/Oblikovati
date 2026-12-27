@@ -224,24 +224,29 @@ fn derived_curve_samples(
     id: SketchEntityId,
 ) -> Result<Option<Vec<[f64; 3]>>, EvaluationFailure> {
     if let Some(inc) = spatial.included_curve(id) {
-        return Ok(Some(
-            spatial
-                .included_curve_samples(inc)
-                .ok_or_else(|| invalid_curve(id, "missing"))?,
-        ));
+        return spatial
+            .included_curve_samples(inc)
+            .map(Some)
+            .ok_or_else(|| invalid_curve(id, "missing"));
     }
     if let Some(pts) = projected_or_crossing_samples(spatial, id) {
         return Ok(Some(pts));
     }
-    if let Some(on_face) = spatial.curve_on_face(id) {
-        let msg = "curve on face: expected all fit points in the sketch";
-        return Ok(Some(
-            spatial
-                .curve_on_face_samples(on_face)
-                .ok_or_else(|| invalid_curve(id, msg))?,
-        ));
-    }
-    Ok(None)
+    curve_on_face_samples_opt(spatial, id)
+}
+
+fn curve_on_face_samples_opt(
+    spatial: &SpatialSketch,
+    id: SketchEntityId,
+) -> Result<Option<Vec<[f64; 3]>>, EvaluationFailure> {
+    let Some(on_face) = spatial.curve_on_face(id) else {
+        return Ok(None);
+    };
+    let msg = "curve on face: expected all fit points in the sketch";
+    spatial
+        .curve_on_face_samples(on_face)
+        .map(Some)
+        .ok_or_else(|| invalid_curve(id, msg))
 }
 
 fn projected_or_crossing_samples(

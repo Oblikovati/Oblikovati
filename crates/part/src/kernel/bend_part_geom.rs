@@ -44,74 +44,61 @@ pub(super) fn build_bent_solid(source: &Shape, input: &ResolvedBendPart) -> Resu
     let copied = copier.shape().map_err(|cause| cause.to_string())?.clone();
     let frame = compute_bend_frame(input)?;
     let cut_surface = build_cut_plane(&copied, &frame)?;
-    let (half_pos, half_neg) = split_into_two_halves(&copied, &cut_surface, &frame)?;
-
-    let cut_faces = collect_cut_faces(&half_pos, &frame)?;
-    let (h_min, h_max) = cut_height_bounds(&cut_faces, &frame)?;
-    let axis_origin = match input.direction {
-        BendDirection::Up => add(frame.origin, scale(frame.n_plane, h_max + input.radius_cm)),
-        BendDirection::Down => add(frame.origin, scale(frame.n_plane, h_min - input.radius_cm)),
-    };
-
-    let pieces = match input.side {
-        BendSide::First => {
-            let axis_dir = match input.direction {
-                BendDirection::Up => frame.u_line,
-                BendDirection::Down => neg(frame.u_line),
-            };
-            bend_one_side(
-                &half_neg,
-                &half_pos,
-                &cut_faces,
-                axis_origin,
-                axis_dir,
-                input.angle_rad,
-            )?
-        }
-        BendSide::Second => {
-            let axis_dir = match input.direction {
-                BendDirection::Up => neg(frame.u_line),
-                BendDirection::Down => frame.u_line,
-            };
-            bend_one_side(
-                &half_pos,
-                &half_neg,
-                &cut_faces,
-                axis_origin,
-                axis_dir,
-                input.angle_rad,
-            )?
-        }
-        BendSide::Both => {
-            let half_angle = 0.5 * input.angle_rad;
-            let (dir_pos, dir_neg) = match input.direction {
-                BendDirection::Up => (frame.u_line, neg(frame.u_line)),
-                BendDirection::Down => (neg(frame.u_line), frame.u_line),
-            };
-            bend_both_sides(
-                &half_pos,
-                &half_neg,
-                &cut_faces,
-                axis_origin,
-                dir_pos,
-                dir_neg,
-                half_angle,
-            )?
-        }
-    };
-
+    let halves = split_into_two_halves(&copied, &cut_surface, &frame)?;
+    let cut_faces = collect_cut_faces(&halves.0, &frame)?;
+    let axis_origin = bend_axis_origin(&cut_faces, &frame, input)?;
+    let pieces = build_bend_pieces(&halves, &cut_faces, &frame, axis_origin, input)?;
     let fused = fuse_solids(&pieces)?;
     validate_bent_solid(&fused)?;
     Ok(fused)
 }
 
-fn bend_one_side(
-    fixed: &Shape,
-    moving: &Shape,
+fn bend_axis_origin(
     cut_faces: &[Shape],
-    axis_origin: [f64; 3],
-    axis_dir: [f64; 3],
-    angle: f64,
+    frame: &BendFrame,
+    input: &ResolvedBendPart,
+) -> Result<[f64; 3], String> {
+    let (h_min, h_max) = cut_height_bounds(cut_faces, frame)?;
+    let offset = match input.direction {
+        BendDirection::Up => h_max + input.radius_cm,
+        BendDirection::Down => h_min - input.radius_cm,
+    };
+    Ok(add(frame.origin, scale(frame.n_plane, offset)))
+}
+
+fn build_bend_pieces(
+    (half_pos, half_neg): &(Shape, Shape),
+    cut_faces: &[Shape],
+    frame: &BendFrame,
+    origin: [f64; 3],
+    input: &ResolvedBendPart,
+) -> Result<Vec<Shape>, String> {
+    let dir_pos = bend_axis_dir(frame, input.direction);
+    let (dir_neg, a) = (neg(dir_pos), input.angle_rad);
+    match input.side {
+        BendSide::First => bend_one_side((half_neg, half_pos), cut_faces, (origin, dir_pos, a)),
+        BendSide::Second => bend_one_side((half_pos, half_neg), cut_faces, (origin, dir_neg, a)),
+        BendSide::Both => bend_both_sides(
+            (half_pos, half_neg),
+            cut_faces,
+            (origin, dir_pos, dir_neg),
+            0.5 * a,
+        ),
+    }
+}
+
+fn bend_axis_dir(frame: &BendFrame, direction: BendDirection) -> [f64; 3] {
+    if direction == BendDirection::Up {
+        frame.u_line
+    } else {
+        neg(frame.u_line)
+    }
+}
+
+fn bend_one_side(
+    (fixed, moving): (&Shape, &Shape),
+    cut_faces: &[Shape],
+    (axis_origin, axis_dir, angle): ([f64; 3], [f64; 3], f64),
 ) -> Result<Vec<Shape>, String> {
     let axis = make_axis1(axis_origin, axis_dir)?;
     let mut pieces = Vec::with_capacity(2 + cut_faces.len());
@@ -124,12 +111,9 @@ fn bend_one_side(
 }
 
 fn bend_both_sides(
-    half_pos: &Shape,
-    half_neg: &Shape,
+    (half_pos, half_neg): (&Shape, &Shape),
     cut_faces: &[Shape],
-    axis_origin: [f64; 3],
-    dir_pos: [f64; 3],
-    dir_neg: [f64; 3],
+    (axis_origin, dir_pos, dir_neg): ([f64; 3], [f64; 3], [f64; 3]),
     half_angle: f64,
 ) -> Result<Vec<Shape>, String> {
     let axis_pos = make_axis1(axis_origin, dir_pos)?;
@@ -231,39 +215,35 @@ fn compute_bend_frame(input: &ResolvedBendPart) -> Result<BendFrame, String> {
 }
 
 fn build_cut_plane(body: &Shape, frame: &BendFrame) -> Result<Shape, String> {
-    let mut bounds = BoundingBox3::default();
-    BRepBndLib::add_optimal(body, &mut bounds, false, false)
-        .map_err(|cause| format!("bend part bounds: {cause}"))?;
-    let [xmin, ymin, zmin, xmax, ymax, zmax] = bounds
-        .get()
-        .map_err(|cause| format!("bend part bounds extent: {cause}"))?;
+    let corners = cut_plane_corners(body, frame)?;
+    make_cut_plane_face(corners)
+}
+
+fn cut_plane_corners(body: &Shape, frame: &BendFrame) -> Result<[[f64; 3]; 4], String> {
+    let [xmin, ymin, zmin, xmax, ymax, zmax] = body_bbox(body)?;
     let center = [
         0.5 * (xmin + xmax),
         0.5 * (ymin + ymax),
         0.5 * (zmin + zmax),
     ];
     let diag = ((xmax - xmin).powi(2) + (ymax - ymin).powi(2) + (zmax - zmin).powi(2)).sqrt();
-    let extent = (diag * 2.5).max(10.0);
-    let signed = dot(sub(center, frame.origin), frame.n_perp);
-    let anchor = sub(center, scale(frame.n_perp, signed));
-    let corners = [
-        add(
-            add(anchor, scale(frame.u_line, -extent)),
-            scale(frame.n_plane, -extent),
-        ),
-        add(
-            add(anchor, scale(frame.u_line, extent)),
-            scale(frame.n_plane, -extent),
-        ),
-        add(
-            add(anchor, scale(frame.u_line, extent)),
-            scale(frame.n_plane, extent),
-        ),
-        add(
-            add(anchor, scale(frame.u_line, -extent)),
-            scale(frame.n_plane, extent),
-        ),
-    ];
+    let ext = (diag * 2.5).max(10.0);
+    let d = dot(sub(center, frame.origin), frame.n_perp);
+    let anchor = sub(center, scale(frame.n_perp, d));
+    Ok([(-ext, -ext), (ext, -ext), (ext, ext), (-ext, ext)]
+        .map(|(u, v)| add(add(anchor, scale(frame.u_line, u)), scale(frame.n_plane, v))))
+}
+
+fn body_bbox(body: &Shape) -> Result<[f64; 6], String> {
+    let mut bounds = BoundingBox3::default();
+    BRepBndLib::add_optimal(body, &mut bounds, false, false)
+        .map_err(|cause| format!("bend part bounds: {cause}"))?;
+    bounds
+        .get()
+        .map_err(|cause| format!("bend part bounds extent: {cause}"))
+}
+
+fn make_cut_plane_face(corners: [[f64; 3]; 4]) -> Result<Shape, String> {
     let mut poly = BRepBuilderAPIMakePolygon::new();
     for corner in corners {
         poly.add_point(Point3::new(corner[0], corner[1], corner[2]))
@@ -286,10 +266,14 @@ fn split_into_two_halves(
     cut_surface: &Shape,
     frame: &BendFrame,
 ) -> Result<(Shape, Shape), String> {
+    let solids = run_bend_splitter(body, cut_surface)?;
+    partition_bend_halves(solids, frame)
+}
+
+fn run_bend_splitter(body: &Shape, cut_surface: &Shape) -> Result<Vec<Shape>, String> {
     let mut splitter = BRepAlgoAPISplitter::new();
-    let mut args = List::default();
+    let (mut args, mut tools) = (List::default(), List::default());
     args.append(body.clone());
-    let mut tools = List::default();
     tools.append(cut_surface.clone());
     splitter.set_arguments(&args);
     splitter.set_tools(&tools);
@@ -299,20 +283,26 @@ fn split_into_two_halves(
     if !splitter.is_done() || splitter.has_errors() {
         return Err("bend part split: BRepAlgoAPISplitter did not complete without errors".into());
     }
-    let solids = collect_shapes(splitter.shape(), ShapeEnum::Solid)?;
+    require_two_split_solids(splitter.shape())
+}
+
+fn require_two_split_solids(shape: &Shape) -> Result<Vec<Shape>, String> {
+    let solids = collect_shapes(shape, ShapeEnum::Solid)?;
     if solids.len() != 2 {
+        let n = solids.len();
         return Err(format!(
-            "bend part split produced {} solids: bend line must divide the target solid into 2 halves",
-            solids.len()
+            "bend part split produced {n} solids: bend line must divide the target solid into 2 halves"
         ));
     }
-    let mut pos: Option<Shape> = None;
-    let mut neg_half: Option<Shape> = None;
+    Ok(solids)
+}
+
+fn partition_bend_halves(solids: Vec<Shape>, frame: &BendFrame) -> Result<(Shape, Shape), String> {
+    let (mut pos, mut neg_half) = (None, None);
     for solid in solids {
         let props = crate::kernel::checked_shape::analytic_properties(&solid, "bend part half")
             .map_err(|cause| cause.to_string())?;
-        let signed = dot(sub(props.centroid, frame.origin), frame.n_perp);
-        if signed >= 0.0 {
+        if dot(sub(props.centroid, frame.origin), frame.n_perp) >= 0.0 {
             pos = Some(solid);
         } else {
             neg_half = Some(solid);
@@ -325,35 +315,9 @@ fn split_into_two_halves(
 }
 
 fn collect_cut_faces(half: &Shape, frame: &BendFrame) -> Result<Vec<Shape>, String> {
-    let faces = collect_shapes(half, ShapeEnum::Face)?;
     let mut on_plane = Vec::new();
-    for face in faces {
-        let mut gprops = GProps::default();
-        BRepGProp::surface_properties(&face, &mut gprops, false, false)
-            .map_err(|cause| format!("bend part face props: {cause}"))?;
-        let center = gprops.centre_of_mass();
-        let dist = dot(
-            sub([center.x(), center.y(), center.z()], frame.origin),
-            frame.n_perp,
-        )
-        .abs();
-        if dist > CUT_PLANE_TOL {
-            continue;
-        }
-        let verts = collect_shapes(&face, ShapeEnum::Vertex)?;
-        if verts.is_empty() {
-            continue;
-        }
-        let all_on_plane = verts.iter().all(|v| {
-            topods::vertex(v)
-                .ok()
-                .and_then(|vert| BRepTool::pnt(&vert).ok())
-                .is_some_and(|pt| {
-                    dot(sub([pt.x(), pt.y(), pt.z()], frame.origin), frame.n_perp).abs()
-                        <= CUT_PLANE_TOL
-                })
-        });
-        if all_on_plane {
+    for face in collect_shapes(half, ShapeEnum::Face)? {
+        if face_on_cut_plane(&face, frame)? {
             on_plane.push(face);
         }
     }
@@ -363,6 +327,31 @@ fn collect_cut_faces(half: &Shape, frame: &BendFrame) -> Result<Vec<Shape>, Stri
         );
     }
     Ok(on_plane)
+}
+
+fn face_on_cut_plane(face: &Shape, frame: &BendFrame) -> Result<bool, String> {
+    let mut gprops = GProps::default();
+    BRepGProp::surface_properties(face, &mut gprops, false, false)
+        .map_err(|cause| format!("bend part face props: {cause}"))?;
+    let c = gprops.centre_of_mass();
+    if dot(sub([c.x(), c.y(), c.z()], frame.origin), frame.n_perp).abs() > CUT_PLANE_TOL {
+        return Ok(false);
+    }
+    all_vertices_on_plane(face, frame)
+}
+
+fn all_vertices_on_plane(face: &Shape, frame: &BendFrame) -> Result<bool, String> {
+    let verts = collect_shapes(face, ShapeEnum::Vertex)?;
+    Ok(!verts.is_empty()
+        && verts.iter().all(|v| {
+            topods::vertex(v)
+                .ok()
+                .and_then(|vert| BRepTool::pnt(&vert).ok())
+                .is_some_and(|pt| {
+                    dot(sub([pt.x(), pt.y(), pt.z()], frame.origin), frame.n_perp).abs()
+                        <= CUT_PLANE_TOL
+                })
+        }))
 }
 
 fn cut_height_bounds(faces: &[Shape], frame: &BendFrame) -> Result<(f64, f64), String> {

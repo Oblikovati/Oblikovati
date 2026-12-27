@@ -149,14 +149,7 @@ fn checked_surface_candidate(
     (start_trim, end_trim): (Option<Shape>, Option<Shape>),
     resolution: PrismResolution,
 ) -> Result<SurfaceRevolveCandidate, EvaluationFailure> {
-    let kind = shape_kind(&shell, "surface revolve", "shell")?;
-    if !matches!(kind, ShapeEnum::Shell | ShapeEnum::Face) {
-        return Err(Phase::Prism.refused(
-            Kind::InvalidResult,
-            Entity::Body,
-            format!("surface revolve result {kind:?}: expected a shell"),
-        ));
-    }
+    require_surface_shell(&shell)?;
     let achieved = validate_revolve_geometry(&shell, resolution, "surface revolve")?;
     Ok(SurfaceRevolveCandidate {
         shell,
@@ -166,6 +159,18 @@ fn checked_surface_candidate(
         resolution,
         achieved,
     })
+}
+
+fn require_surface_shell(shell: &Shape) -> Result<(), EvaluationFailure> {
+    let kind = shape_kind(shell, "surface revolve", "shell")?;
+    if !matches!(kind, ShapeEnum::Shell | ShapeEnum::Face) {
+        return Err(Phase::Prism.refused(
+            Kind::InvalidResult,
+            Entity::Body,
+            format!("surface revolve result {kind:?}: expected a shell"),
+        ));
+    }
+    Ok(())
 }
 
 fn shape_kind(

@@ -126,6 +126,13 @@ fn push_if_regular(
     }
 }
 
+struct SingleLoopSearch<'a> {
+    segments: &'a [SketchSegment2D],
+    target: [f64; 2],
+    visited: Vec<bool>,
+    path: Vec<SketchEntityId>,
+}
+
 fn find_closed_loop_from(
     segments: &[SketchSegment2D],
     seed_idx: usize,
@@ -133,36 +140,49 @@ fn find_closed_loop_from(
     let seed = segments[seed_idx];
     let mut visited = vec![false; segments.len()];
     visited[seed_idx] = true;
-    let mut path = vec![seed.id];
-    dfs_loop(segments, seed.start, seed.end, &mut visited, &mut path).then_some(path)
+    let mut state = SingleLoopSearch {
+        segments,
+        target: seed.start,
+        visited,
+        path: vec![seed.id],
+    };
+    dfs_loop(&mut state, seed.end).then_some(state.path)
 }
 
-fn dfs_loop(
-    segments: &[SketchSegment2D],
-    target: [f64; 2],
-    current: [f64; 2],
-    visited: &mut [bool],
-    path: &mut Vec<SketchEntityId>,
-) -> bool {
-    if path.len() >= 3 && dist2(current, target) <= POINT_TOL {
+fn dfs_loop(state: &mut SingleLoopSearch<'_>, current: [f64; 2]) -> bool {
+    if state.path.len() >= 3 && dist2(current, state.target) <= POINT_TOL {
         return true;
     }
-    for (idx, &seg) in segments.iter().enumerate() {
-        let Some(next) = (!visited[idx])
-            .then(|| next_endpoint(current, seg))
-            .flatten()
-        else {
+    for idx in 0..state.segments.len() {
+        let seg = state.segments[idx];
+        let Some(next) = unvisited_next(state.visited[idx], current, seg) else {
             continue;
         };
-        visited[idx] = true;
-        path.push(seg.id);
-        if dfs_loop(segments, target, next, visited, path) {
+        if probe_loop_branch(state, idx, seg.id, next) {
             return true;
         }
-        path.pop();
-        visited[idx] = false;
     }
     false
+}
+
+fn probe_loop_branch(
+    state: &mut SingleLoopSearch<'_>,
+    idx: usize,
+    id: SketchEntityId,
+    next: [f64; 2],
+) -> bool {
+    state.visited[idx] = true;
+    state.path.push(id);
+    if dfs_loop(state, next) {
+        return true;
+    }
+    state.path.pop();
+    state.visited[idx] = false;
+    false
+}
+
+fn unvisited_next(visited: bool, current: [f64; 2], seg: SketchSegment2D) -> Option<[f64; 2]> {
+    (!visited).then(|| next_endpoint(current, seg)).flatten()
 }
 
 fn collect_open_chain(segments: &[SketchSegment2D], seed_idx: usize) -> Vec<SketchEntityId> {
@@ -196,20 +216,7 @@ fn attach_segment(
     tail: [f64; 2],
     seg: SketchSegment2D,
 ) -> bool {
-    let rev = SketchSegment2D {
-        id: seg.id,
-        start: seg.end,
-        end: seg.start,
-    };
-    let (at_tail, chosen) = if dist2(tail, seg.start) <= POINT_TOL {
-        (true, seg)
-    } else if dist2(tail, seg.end) <= POINT_TOL {
-        (true, rev)
-    } else if dist2(head, seg.end) <= POINT_TOL {
-        (false, seg)
-    } else if dist2(head, seg.start) <= POINT_TOL {
-        (false, rev)
-    } else {
+    let Some((at_tail, chosen)) = match_segment_attachment(head, tail, seg) else {
         return false;
     };
     if at_tail {
@@ -218,6 +225,27 @@ fn attach_segment(
         chain.insert(0, chosen);
     }
     true
+}
+
+fn match_segment_attachment(
+    head: [f64; 2],
+    tail: [f64; 2],
+    seg: SketchSegment2D,
+) -> Option<(bool, SketchSegment2D)> {
+    let rev = SketchSegment2D {
+        id: seg.id,
+        start: seg.end,
+        end: seg.start,
+    };
+    [
+        (tail, seg.start, true, seg),
+        (tail, seg.end, true, rev),
+        (head, seg.end, false, seg),
+        (head, seg.start, false, rev),
+    ]
+    .into_iter()
+    .find(|(a, b, _, _)| dist2(*a, *b) <= POINT_TOL)
+    .map(|(_, _, at_tail, chosen)| (at_tail, chosen))
 }
 
 fn collect_closed_loops(segments: &[SketchSegment2D]) -> Vec<Vec<[f64; 2]>> {
@@ -263,12 +291,7 @@ fn loops_starting_at(
 
 fn dfs_all_loops(state: &mut LoopSearch<'_>, current: [f64; 2]) {
     if state.ids.len() >= 3 && dist2(current, state.target) <= POINT_TOL {
-        let mut key = state.ids.clone();
-        key.sort_unstable();
-        state
-            .out
-            .entry(key)
-            .or_insert_with(|| state.pts[..state.pts.len() - 1].to_vec());
+        record_closed_loop(state);
         return;
     }
     if state.ids.len() >= 16 {
@@ -276,19 +299,29 @@ fn dfs_all_loops(state: &mut LoopSearch<'_>, current: [f64; 2]) {
     }
     for idx in 0..state.segments.len() {
         let seg = state.segments[idx];
-        if let Some(next) = (!state.visited[idx])
-            .then(|| next_endpoint(current, seg))
-            .flatten()
-        {
-            state.visited[idx] = true;
-            state.pts.push(next);
-            state.ids.push(seg.id.0);
-            dfs_all_loops(state, next);
-            state.ids.pop();
-            state.pts.pop();
-            state.visited[idx] = false;
+        if let Some(next) = unvisited_next(state.visited[idx], current, seg) {
+            probe_all_loops_branch(state, idx, seg.id.0, next);
         }
     }
+}
+
+fn record_closed_loop(state: &mut LoopSearch<'_>) {
+    let mut key = state.ids.clone();
+    key.sort_unstable();
+    state
+        .out
+        .entry(key)
+        .or_insert_with(|| state.pts[..state.pts.len() - 1].to_vec());
+}
+
+fn probe_all_loops_branch(state: &mut LoopSearch<'_>, idx: usize, id: u64, next: [f64; 2]) {
+    state.visited[idx] = true;
+    state.pts.push(next);
+    state.ids.push(id);
+    dfs_all_loops(state, next);
+    state.ids.pop();
+    state.pts.pop();
+    state.visited[idx] = false;
 }
 
 fn next_endpoint(current: [f64; 2], seg: SketchSegment2D) -> Option<[f64; 2]> {

@@ -25,81 +25,150 @@ impl CertifiedNamedSolidEvaluator<'_> {
         target: Option<&NamedSolid>,
         input: ResolvedCopyObject,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        let failure = |kind, msg| {
-            crate::kernel::prism::named::solid::eval_helpers::prism_failure_kind(feature, kind, msg)
-        };
+        let resolution = copy_object_resolution(sources, target);
+        let shell = self.build_copy_object_shell(feature, sources, target)?;
+        let topo = self.build_copy_object_topology(feature, input, shell, resolution)?;
+        let result = NamedSolid::Derived(Box::new(topo));
+        self.verify_copy_object_area(feature, &result)?;
+        Ok(result)
+    }
+
+    fn build_copy_object_shell(
+        &self,
+        feature: FeatureId,
+        sources: &[&NamedSolid],
+        target: Option<&NamedSolid>,
+    ) -> Result<Shape, PartFeatureFailure<EvaluationFailure>> {
         if sources.is_empty() {
-            return Err(failure(
+            let msg = "copy object sources []: expected at least one source body".into();
+            return Err(copy_failure(
+                feature,
                 EvaluationFailureKind::InvalidReference,
-                "copy object sources []: expected at least one source body".into(),
+                msg,
             ));
         }
+        let faces = self.collect_all_copied_faces(feature, sources, target)?;
+        build_surface_shell(&faces)
+            .map_err(|m| copy_failure(feature, EvaluationFailureKind::InvalidResult, m))
+    }
 
-        let resolution = target
-            .and_then(body_resolution)
-            .or_else(|| sources.first().and_then(|body| body_resolution(body)));
-
+    fn collect_all_copied_faces(
+        &self,
+        feature: FeatureId,
+        sources: &[&NamedSolid],
+        target: Option<&NamedSolid>,
+    ) -> Result<Vec<Shape>, PartFeatureFailure<EvaluationFailure>> {
         let mut faces = Vec::new();
-        if let Some(existing) = target {
-            collect_copied_faces(existing, self.history, self.document, &mut faces)
-                .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?;
-        }
-        for source in sources {
-            collect_copied_faces(source, self.history, self.document, &mut faces)
-                .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?;
+        for body in target.into_iter().chain(sources.iter().copied()) {
+            collect_copied_faces(body, self.history, self.document, &mut faces)
+                .map_err(|msg| copy_failure(feature, EvaluationFailureKind::InvalidResult, msg))?;
         }
         if faces.is_empty() {
-            return Err(failure(
+            return Err(copy_failure(
+                feature,
                 EvaluationFailureKind::InvalidResult,
                 "copy object faces 0: expected at least one B-rep face".into(),
             ));
         }
+        Ok(faces)
+    }
 
-        let shell_shape = build_surface_shell(&faces)
-            .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?;
-        let tag = match input.output {
-            CopyObjectOutput::Surface => "copy-object-surface",
-            CopyObjectOutput::Composite => "copy-object-composite",
-            CopyObjectOutput::RepairedGeometry => "copy-object-repair",
-        };
-        let topology = match (input.method, input.existing_target) {
-            (CopyObjectMethod::JoinExisting, Some(primary_body)) => {
-                BlendNamedTopology::from_copy_object_shell_preserving_body(
-                    tag,
-                    PreservedDerivedBody {
-                        history: self.history,
-                        document: self.document,
-                        feature,
-                        primary_body,
-                        deleted: Vec::new(),
-                        shape: shell_shape,
-                        resolution,
-                    },
-                )
+    fn build_copy_object_topology(
+        &mut self,
+        feature: FeatureId,
+        input: ResolvedCopyObject,
+        shell: Shape,
+        resolution: Option<PrismResolution>,
+    ) -> Result<BlendNamedTopology, PartFeatureFailure<EvaluationFailure>> {
+        let tag = copy_object_tag(input.output);
+        let built = match (input.method, input.existing_target) {
+            (CopyObjectMethod::JoinExisting, Some(primary)) => {
+                self.preserve_copy_object_body(feature, tag, primary, shell, resolution)
             }
-            _ => BlendNamedTopology::from_copy_object_shell(
-                self.history,
-                self.document,
-                feature,
-                tag,
-                shell_shape,
-                resolution,
-            ),
-        }
-        .map_err(|msg| failure(EvaluationFailureKind::InvalidReference, msg))?;
+            _ => self.new_copy_object_body(feature, tag, shell, resolution),
+        };
+        built.map_err(|m| copy_failure(feature, EvaluationFailureKind::InvalidReference, m))
+    }
 
-        let result = NamedSolid::Derived(Box::new(topology));
+    fn new_copy_object_body(
+        &mut self,
+        feature: FeatureId,
+        tag: &str,
+        shell: Shape,
+        resolution: Option<PrismResolution>,
+    ) -> Result<BlendNamedTopology, String> {
+        BlendNamedTopology::from_copy_object_shell(
+            self.history,
+            self.document,
+            feature,
+            tag,
+            shell,
+            resolution,
+        )
+    }
+
+    fn preserve_copy_object_body(
+        &mut self,
+        feature: FeatureId,
+        tag: &str,
+        primary_body: Vec<u8>,
+        shape: Shape,
+        resolution: Option<PrismResolution>,
+    ) -> Result<BlendNamedTopology, String> {
+        let preserved = PreservedDerivedBody {
+            history: self.history,
+            document: self.document,
+            feature,
+            primary_body,
+            deleted: Vec::new(),
+            shape,
+            resolution,
+        };
+        BlendNamedTopology::from_copy_object_shell_preserving_body(tag, preserved)
+    }
+
+    fn verify_copy_object_area(
+        &self,
+        feature: FeatureId,
+        result: &NamedSolid,
+    ) -> Result<(), PartFeatureFailure<EvaluationFailure>> {
         let area = result
             .surface_area_mm2(self.history, self.document)
-            .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?;
+            .map_err(|msg| copy_failure(feature, EvaluationFailureKind::InvalidResult, msg))?;
         if !area.is_finite() || area <= crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
-            return Err(failure(
+            return Err(copy_failure(
+                feature,
                 EvaluationFailureKind::InvalidResult,
                 format!("copy object area {area:.6} mm^2: expected a positive-area surface"),
             ));
         }
-        Ok(result)
+        Ok(())
     }
+}
+
+fn copy_failure(
+    feature: FeatureId,
+    kind: EvaluationFailureKind,
+    msg: String,
+) -> PartFeatureFailure<EvaluationFailure> {
+    crate::kernel::prism::named::solid::eval_helpers::prism_failure_kind(feature, kind, msg)
+}
+
+fn copy_object_tag(output: CopyObjectOutput) -> &'static str {
+    match output {
+        CopyObjectOutput::Surface => "copy-object-surface",
+        CopyObjectOutput::Composite => "copy-object-composite",
+        CopyObjectOutput::RepairedGeometry => "copy-object-repair",
+    }
+}
+
+fn copy_object_resolution(
+    sources: &[&NamedSolid],
+    target: Option<&NamedSolid>,
+) -> Option<PrismResolution> {
+    target
+        .and_then(body_resolution)
+        .or_else(|| sources.first().and_then(|body| body_resolution(body)))
 }
 
 fn body_resolution(body: &NamedSolid) -> Option<PrismResolution> {

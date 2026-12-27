@@ -31,161 +31,214 @@ impl CertifiedNamedSolidEvaluator<'_> {
         feature: FeatureId,
         input: ResolvedBoundaryPatch<'_>,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        let failure = |kind, msg| {
-            crate::kernel::prism::named::solid::eval_helpers::prism_failure_kind(feature, kind, msg)
-        };
         let shell = build_boundary_patch_shell(&input)
-            .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?;
-        let resolution = self
+            .map_err(|m| patch_fail(feature, EvaluationFailureKind::InvalidResult, m))?;
+        let res = self
             .source_body_resolution(&shell)
-            .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?;
-        let topology = BlendNamedTopology::from_boundary_patch_shell(
+            .map_err(|m| patch_fail(feature, EvaluationFailureKind::InvalidResult, m))?;
+        let topo = BlendNamedTopology::from_boundary_patch_shell(
             self.history,
             self.document,
             feature,
             shell,
-            resolution,
+            res,
         )
-        .map_err(|msg| failure(EvaluationFailureKind::InvalidReference, msg))?;
-        Ok(NamedSolid::Derived(Box::new(topology)))
+        .map_err(|m| patch_fail(feature, EvaluationFailureKind::InvalidReference, m))?;
+        Ok(NamedSolid::Derived(Box::new(topo)))
     }
 }
 
+fn patch_fail(
+    feature: FeatureId,
+    kind: EvaluationFailureKind,
+    msg: String,
+) -> PartFeatureFailure<EvaluationFailure> {
+    crate::kernel::prism::named::solid::eval_helpers::prism_failure_kind(feature, kind, msg)
+}
+
 fn build_boundary_patch_shell(input: &ResolvedBoundaryPatch<'_>) -> Result<Shape, String> {
-    let boundary_refs: Vec<BoundaryCurveRef> = input
+    let refs: Vec<BoundaryCurveRef> = input
         .edge_sets
         .iter()
         .flat_map(|set| set.edges.iter().copied())
         .collect();
-    if boundary_refs.is_empty() {
+    if refs.is_empty() {
         return Err("boundary patch: expected at least one boundary curve".into());
     }
-    if boundary_refs.len() == 1
+    if refs.len() == 1
         && input.guide_rails.is_empty()
-        && let Some(face) = try_single_closed_conic(input, boundary_refs[0])?
+        && let Some(face) = try_single_closed_conic(input, refs[0])?
     {
         return wrap_face_as_shell(face);
     }
+    build_polygon_patch_shell(input, &refs)
+}
+
+fn build_polygon_patch_shell(
+    input: &ResolvedBoundaryPatch<'_>,
+    boundary_refs: &[BoundaryCurveRef],
+) -> Result<Shape, String> {
     if boundary_refs.len() < 2 {
         return Err("boundary patch: expected a closed loop or at least two boundary edges".into());
     }
-    let mut segments_3d = Vec::new();
-    for curve_ref in boundary_refs.iter().chain(input.guide_rails.iter()) {
-        segments_3d.push(resolve_curve_segment_3d(input, *curve_ref)?);
-    }
+    let segments_3d: Vec<_> = boundary_refs
+        .iter()
+        .chain(input.guide_rails.iter())
+        .map(|curve_ref| resolve_curve_segment_3d(input, *curve_ref))
+        .collect::<Result<_, _>>()?;
     let ordered_points = order_boundary_polygon_points(&segments_3d)?;
-    let face = build_planar_face_from_points(&ordered_points)?;
-    wrap_face_as_shell(face)
+    wrap_face_as_shell(build_planar_face_from_points(&ordered_points)?)
 }
 
 fn try_single_closed_conic(
     input: &ResolvedBoundaryPatch<'_>,
     curve_ref: BoundaryCurveRef,
 ) -> Result<Option<Shape>, String> {
-    let resolved = input.sketches.get(&curve_ref.sketch().0).ok_or_else(|| {
+    let resolved = resolve_patch_sketch(input, curve_ref)?;
+    let (geom, entity) = (resolved.sketch.geometry(), curve_ref.entity());
+    if let Some(c) = geom.circles().iter().find(|c| c.id == entity) {
+        let ctr = geom.point(c.center).map_err(|e| e.to_string())?.position;
+        return closed_circle_face(resolved.plane, ctr, c.radius).map(Some);
+    }
+    if let Some(e) = geom.ellipses().iter().find(|e| e.id() == entity) {
+        let ctr = geom.point(e.center()).map_err(|e| e.to_string())?.position;
+        let ax = e.major_axis();
+        return closed_ellipse_face(resolved.plane, ctr, ax[1].atan2(ax[0]), e.radii()).map(Some);
+    }
+    Ok(None)
+}
+
+fn resolve_patch_sketch<'a>(
+    input: &'a ResolvedBoundaryPatch<'a>,
+    curve_ref: BoundaryCurveRef,
+) -> Result<&'a crate::history::ResolvedDocumentSketch<'a>, String> {
+    input.sketches.get(&curve_ref.sketch().0).ok_or_else(|| {
         format!(
             "boundary patch sketch {:?}: not resolved",
             curve_ref.sketch()
         )
-    })?;
-    let geom = resolved.sketch.geometry();
-    let entity = curve_ref.entity();
-    if let Some(circle) = geom.circles().iter().find(|c| c.id == entity) {
-        let center_2d = geom
-            .point(circle.center)
-            .map_err(|e| e.to_string())?
-            .position;
-        let axes = sketch_axis2(resolved.plane, center_2d)?;
-        let circ = Circle3::new(axes, circle.radius).map_err(|e| e.to_string())?;
-        let edge = BRepBuilderAPIMakeEdge::from_circ(circ)
-            .map_err(|e| e.to_string())?
-            .edge()
-            .map_err(|e| e.to_string())?;
-        let wire = BRepBuilderAPIMakeWire::from_edge(&edge)
-            .map_err(|e| e.to_string())?
-            .wire()
-            .map_err(|e| e.to_string())?;
-        let face = BRepBuilderAPIMakeFace::from_wire(&wire, true)
-            .map_err(|e| e.to_string())?
-            .face()
-            .map_err(|e| e.to_string())?;
-        return Ok(Some(face.into_shape()));
-    }
-    if let Some(ellipse) = geom.ellipses().iter().find(|e| e.id() == entity) {
-        let center_2d = geom
-            .point(ellipse.center())
-            .map_err(|e| e.to_string())?
-            .position;
-        let axis_2d = ellipse.major_axis();
-        let [r_maj, r_min] = ellipse.radii();
-        let angle = axis_2d[1].atan2(axis_2d[0]);
-        let axes = sketch_rotated_axis2(resolved.plane, center_2d, angle)?;
-        let elips = Ellipse3::new(axes, r_maj, r_min).map_err(|e| e.to_string())?;
-        let edge = BRepBuilderAPIMakeEdge::from_elips(elips)
-            .map_err(|e| e.to_string())?
-            .edge()
-            .map_err(|e| e.to_string())?;
-        let wire = BRepBuilderAPIMakeWire::from_edge(&edge)
-            .map_err(|e| e.to_string())?
-            .wire()
-            .map_err(|e| e.to_string())?;
-        let face = BRepBuilderAPIMakeFace::from_wire(&wire, true)
-            .map_err(|e| e.to_string())?
-            .face()
-            .map_err(|e| e.to_string())?;
-        return Ok(Some(face.into_shape()));
-    }
-    Ok(None)
+    })
+}
+
+fn closed_circle_face(
+    plane: crate::sketch::SketchPlane,
+    center: [f64; 2],
+    radius: f64,
+) -> Result<Shape, String> {
+    let circ = Circle3::new(sketch_axis2(plane, center)?, radius).map_err(|e| e.to_string())?;
+    let edge = BRepBuilderAPIMakeEdge::from_circ(circ)
+        .and_then(|m| m.edge())
+        .map_err(|e| e.to_string())?;
+    closed_edge_face(&edge)
+}
+
+fn closed_ellipse_face(
+    plane: crate::sketch::SketchPlane,
+    center: [f64; 2],
+    angle: f64,
+    [r_maj, r_min]: [f64; 2],
+) -> Result<Shape, String> {
+    let axes = sketch_rotated_axis2(plane, center, angle)?;
+    let elips = Ellipse3::new(axes, r_maj, r_min).map_err(|e| e.to_string())?;
+    let edge = BRepBuilderAPIMakeEdge::from_elips(elips)
+        .and_then(|m| m.edge())
+        .map_err(|e| e.to_string())?;
+    closed_edge_face(&edge)
+}
+
+fn closed_edge_face(edge: &martensite_tkbrep::topods::Edge) -> Result<Shape, String> {
+    let wire = BRepBuilderAPIMakeWire::from_edge(edge)
+        .and_then(|m| m.wire())
+        .map_err(|e| e.to_string())?;
+    let face = BRepBuilderAPIMakeFace::from_wire(&wire, true)
+        .and_then(|m| m.face())
+        .map_err(|e| e.to_string())?;
+    Ok(face.into_shape())
 }
 
 fn resolve_curve_segment_3d(
     input: &ResolvedBoundaryPatch<'_>,
     curve_ref: BoundaryCurveRef,
 ) -> Result<Vec<[f64; 3]>, String> {
-    let resolved = input.sketches.get(&curve_ref.sketch().0).ok_or_else(|| {
-        format!(
-            "boundary patch sketch {:?}: not resolved",
-            curve_ref.sketch()
-        )
-    })?;
-    let geom = resolved.sketch.geometry();
-    let entity = curve_ref.entity();
-    if let Some(line) = geom.lines().iter().find(|l| l.id == entity) {
-        let a = geom
-            .point(line.endpoints[0])
-            .map_err(|e| e.to_string())?
-            .position;
-        let b = geom
-            .point(line.endpoints[1])
-            .map_err(|e| e.to_string())?
-            .position;
-        let p0 = resolved.plane.to_model(a).map_err(|e| e.to_string())?;
-        let p1 = resolved.plane.to_model(b).map_err(|e| e.to_string())?;
-        return Ok(vec![p0, p1]);
+    let resolved = resolve_patch_sketch(input, curve_ref)?;
+    let (geom, entity) = (resolved.sketch.geometry(), curve_ref.entity());
+    if let Some(pts) = try_resolve_line_3d(resolved.plane, geom, entity)? {
+        return Ok(pts);
     }
-    if let Some(arc) = geom.arcs().iter().find(|a| a.id == entity) {
-        let center = geom.point(arc.center).map_err(|e| e.to_string())?.position;
-        let start = geom.point(arc.start).map_err(|e| e.to_string())?.position;
-        let end = geom.point(arc.end).map_err(|e| e.to_string())?.position;
-        let r = (start[0] - center[0]).hypot(start[1] - center[1]);
-        let a0 = (start[1] - center[1]).atan2(start[0] - center[0]);
-        let mut a1 = (end[1] - center[1]).atan2(end[0] - center[0]);
-        if a1 <= a0 {
-            a1 += std::f64::consts::TAU;
-        }
-        let steps = 16usize;
-        let mut pts = Vec::with_capacity(steps + 1);
-        for i in 0..=steps {
-            let t = i as f64 / steps as f64;
-            let ang = a0 + (a1 - a0) * t;
-            let p2 = [center[0] + r * ang.cos(), center[1] + r * ang.sin()];
-            pts.push(resolved.plane.to_model(p2).map_err(|e| e.to_string())?);
-        }
+    if let Some(pts) = try_resolve_arc_3d(resolved.plane, geom, entity)? {
         return Ok(pts);
     }
     Err(format!(
         "boundary patch curve {curve_ref:?}: expected a sketch line, arc, circle, or ellipse"
     ))
+}
+
+fn try_resolve_line_3d(
+    plane: crate::sketch::SketchPlane,
+    geom: &crate::sketch::Sketch2D,
+    entity: crate::sketch::SketchEntityId,
+) -> Result<Option<Vec<[f64; 3]>>, String> {
+    let Some(l) = geom.lines().iter().find(|l| l.id == entity) else {
+        return Ok(None);
+    };
+    let (a, b) = (
+        sketch_pt2(geom, l.endpoints[0])?,
+        sketch_pt2(geom, l.endpoints[1])?,
+    );
+    sample_sketch_line_3d(plane, a, b).map(Some)
+}
+
+fn try_resolve_arc_3d(
+    plane: crate::sketch::SketchPlane,
+    geom: &crate::sketch::Sketch2D,
+    entity: crate::sketch::SketchEntityId,
+) -> Result<Option<Vec<[f64; 3]>>, String> {
+    let Some(a) = geom.arcs().iter().find(|a| a.id == entity) else {
+        return Ok(None);
+    };
+    let c = sketch_pt2(geom, a.center)?;
+    let s = sketch_pt2(geom, a.start)?;
+    let e = sketch_pt2(geom, a.end)?;
+    sample_sketch_arc_3d(plane, c, s, e).map(Some)
+}
+
+fn sketch_pt2(
+    geom: &crate::sketch::Sketch2D,
+    id: crate::sketch::SketchEntityId,
+) -> Result<[f64; 2], String> {
+    Ok(geom.point(id).map_err(|e| e.to_string())?.position)
+}
+
+fn sample_sketch_line_3d(
+    plane: crate::sketch::SketchPlane,
+    a: [f64; 2],
+    b: [f64; 2],
+) -> Result<Vec<[f64; 3]>, String> {
+    Ok(vec![
+        plane.to_model(a).map_err(|e| e.to_string())?,
+        plane.to_model(b).map_err(|e| e.to_string())?,
+    ])
+}
+
+fn sample_sketch_arc_3d(
+    plane: crate::sketch::SketchPlane,
+    center: [f64; 2],
+    start: [f64; 2],
+    end: [f64; 2],
+) -> Result<Vec<[f64; 3]>, String> {
+    let r = (start[0] - center[0]).hypot(start[1] - center[1]);
+    let a0 = (start[1] - center[1]).atan2(start[0] - center[0]);
+    let mut a1 = (end[1] - center[1]).atan2(end[0] - center[0]);
+    if a1 <= a0 {
+        a1 += std::f64::consts::TAU;
+    }
+    (0..=16)
+        .map(|i| {
+            let ang = a0 + (a1 - a0) * (i as f64 / 16.0);
+            let p2 = [center[0] + r * ang.cos(), center[1] + r * ang.sin()];
+            plane.to_model(p2).map_err(|e| e.to_string())
+        })
+        .collect()
 }
 
 fn order_boundary_polygon_points(polylines: &[Vec<[f64; 3]>]) -> Result<Vec<[f64; 3]>, String> {
@@ -195,58 +248,81 @@ fn order_boundary_polygon_points(polylines: &[Vec<[f64; 3]>]) -> Result<Vec<[f64
     let mut used = vec![false; polylines.len()];
     let mut ordered = polylines[0].clone();
     used[0] = true;
-    loop {
-        let mut extended = false;
-        let tail = *ordered
-            .last()
-            .ok_or("boundary patch: empty initial polyline")?;
-        let head = ordered[0];
-        for (idx, poly) in polylines.iter().enumerate() {
-            if used[idx] || poly.len() < 2 {
-                continue;
-            }
-            let p_start = poly[0];
-            let p_end = poly[poly.len() - 1];
-            if dist3(tail, p_start) <= POINT_TOL {
-                ordered.extend_from_slice(&poly[1..]);
-            } else if dist3(tail, p_end) <= POINT_TOL {
-                ordered.extend(poly.iter().rev().skip(1).copied());
-            } else if dist3(head, p_end) <= POINT_TOL {
-                let mut prefix = poly[..poly.len() - 1].to_vec();
-                prefix.extend(ordered);
-                ordered = prefix;
-            } else if dist3(head, p_start) <= POINT_TOL {
-                let mut prefix: Vec<_> = poly.iter().rev().take(poly.len() - 1).copied().collect();
-                prefix.extend(ordered);
-                ordered = prefix;
-            } else {
-                continue;
-            }
+    while extend_ordered_chain(&mut ordered, polylines, &mut used)? {}
+    finalize_boundary_polygon(ordered)
+}
+
+fn extend_ordered_chain(
+    ordered: &mut Vec<[f64; 3]>,
+    polylines: &[Vec<[f64; 3]>],
+    used: &mut [bool],
+) -> Result<bool, String> {
+    if try_splice_next(ordered, polylines, used)? {
+        return Ok(true);
+    }
+    let Some((idx, reverse)) = next_disconnected_chain(ordered, polylines, used) else {
+        return Ok(false);
+    };
+    used[idx] = true;
+    append_polyline_segment(ordered, &polylines[idx], reverse);
+    Ok(true)
+}
+
+fn try_splice_next(
+    ordered: &mut Vec<[f64; 3]>,
+    polylines: &[Vec<[f64; 3]>],
+    used: &mut [bool],
+) -> Result<bool, String> {
+    let tail = *ordered
+        .last()
+        .ok_or("boundary patch: empty initial polyline")?;
+    let head = ordered[0];
+    for (idx, poly) in polylines.iter().enumerate() {
+        if !used[idx] && poly.len() >= 2 && try_splice_polyline(ordered, poly, head, tail) {
             used[idx] = true;
-            extended = true;
-            break;
-        }
-        if !extended {
-            let Some((idx, reverse)) = next_disconnected_chain(&ordered, polylines, &used) else {
-                break;
-            };
-            used[idx] = true;
-            if reverse {
-                ordered.extend(polylines[idx].iter().rev().copied());
-            } else {
-                ordered.extend_from_slice(&polylines[idx]);
-            }
+            return Ok(true);
         }
     }
-    let mut cleaned: Vec<[f64; 3]> = Vec::with_capacity(ordered.len());
-    for pt in ordered {
-        if cleaned
-            .last()
-            .is_none_or(|prev| dist3(*prev, pt) > POINT_TOL)
-        {
-            cleaned.push(pt);
-        }
+    Ok(false)
+}
+
+fn try_splice_polyline(
+    ordered: &mut Vec<[f64; 3]>,
+    poly: &[[f64; 3]],
+    head: [f64; 3],
+    tail: [f64; 3],
+) -> bool {
+    let (p_start, p_end) = (poly[0], poly[poly.len() - 1]);
+    if dist3(tail, p_start) <= POINT_TOL {
+        ordered.extend_from_slice(&poly[1..]);
+    } else if dist3(tail, p_end) <= POINT_TOL {
+        ordered.extend(poly.iter().rev().skip(1).copied());
+    } else if dist3(head, p_end) <= POINT_TOL {
+        prepend_points(ordered, poly[..poly.len() - 1].iter().copied());
+    } else if dist3(head, p_start) <= POINT_TOL {
+        prepend_points(ordered, poly.iter().rev().take(poly.len() - 1).copied());
+    } else {
+        return false;
     }
+    true
+}
+
+fn prepend_points(ordered: &mut Vec<[f64; 3]>, prefix: impl Iterator<Item = [f64; 3]>) {
+    let mut combined: Vec<_> = prefix.collect();
+    combined.append(ordered);
+    *ordered = combined;
+}
+
+fn append_polyline_segment(ordered: &mut Vec<[f64; 3]>, poly: &[[f64; 3]], reverse: bool) {
+    if reverse {
+        ordered.extend(poly.iter().rev().copied());
+    } else {
+        ordered.extend_from_slice(poly);
+    }
+}
+
+fn finalize_boundary_polygon(ordered: Vec<[f64; 3]>) -> Result<Vec<[f64; 3]>, String> {
+    let mut cleaned = dedup_boundary_points(ordered);
     if cleaned.len() >= 2 && dist3(cleaned[0], cleaned[cleaned.len() - 1]) <= POINT_TOL {
         cleaned.pop();
     }
@@ -261,29 +337,36 @@ fn order_boundary_polygon_points(polylines: &[Vec<[f64; 3]>]) -> Result<Vec<[f64
     Ok(cleaned)
 }
 
+fn dedup_boundary_points(ordered: Vec<[f64; 3]>) -> Vec<[f64; 3]> {
+    let mut cleaned: Vec<[f64; 3]> = Vec::with_capacity(ordered.len());
+    for pt in ordered {
+        if cleaned
+            .last()
+            .is_none_or(|prev| dist3(*prev, pt) > POINT_TOL)
+        {
+            cleaned.push(pt);
+        }
+    }
+    cleaned
+}
+
 fn next_disconnected_chain(
     ordered: &[[f64; 3]],
     polylines: &[Vec<[f64; 3]>],
     used: &[bool],
 ) -> Option<(usize, bool)> {
     let tail = *ordered.last()?;
-    let mut best: Option<(usize, bool, f64)> = None;
-    for (idx, poly) in polylines.iter().enumerate() {
-        if used[idx] || poly.len() < 2 {
-            continue;
-        }
-        let d_start = dist3(tail, poly[0]);
-        let d_end = dist3(tail, poly[poly.len() - 1]);
-        let (reverse, dist) = if d_end < d_start {
-            (true, d_end)
-        } else {
-            (false, d_start)
-        };
-        if best.is_none_or(|(_, _, best_d)| dist < best_d) {
-            best = Some((idx, reverse, dist));
-        }
-    }
-    best.map(|(idx, rev, _)| (idx, rev))
+    polylines
+        .iter()
+        .enumerate()
+        .filter(|(idx, poly)| !used[*idx] && poly.len() >= 2)
+        .map(|(idx, poly)| {
+            let (ds, de) = (dist3(tail, poly[0]), dist3(tail, poly[poly.len() - 1]));
+            let (rev, dist) = if de < ds { (true, de) } else { (false, ds) };
+            (idx, rev, dist)
+        })
+        .min_by(|a, b| a.2.total_cmp(&b.2))
+        .map(|(idx, rev, _)| (idx, rev))
 }
 
 pub(crate) fn build_planar_face_from_points(points: &[[f64; 3]]) -> Result<Shape, String> {
@@ -328,16 +411,9 @@ fn sketch_rotated_axis2(
     angle: f64,
 ) -> Result<Axis2, String> {
     let origin = plane.to_model(center_2d).map_err(|e| e.to_string())?;
-    let n = plane.normal();
-    let recipe = plane.recipe();
-    let px = recipe.x_axis;
-    let py = recipe.y_axis;
+    let (n, recipe) = (plane.normal(), plane.recipe());
     let (s, c) = angle.sin_cos();
-    let rx = [
-        px[0] * c + py[0] * s,
-        px[1] * c + py[1] * s,
-        px[2] * c + py[2] * s,
-    ];
+    let rx = [0, 1, 2].map(|i| recipe.x_axis[i] * c + recipe.y_axis[i] * s);
     Axis2::with_x_direction(
         Point3::new(origin[0], origin[1], origin[2]),
         Direction3::new(n[0], n[1], n[2]).map_err(|e| e.to_string())?,
