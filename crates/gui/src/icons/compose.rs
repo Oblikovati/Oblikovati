@@ -25,24 +25,19 @@ impl IconRoleMasks {
     }
 }
 fn compose_pixel(masks: &[Vec<u8>; 4], index: usize, colors: &[[f32; 4]; 4]) -> [u8; 4] {
-    let mut accumulated = [0.; 4];
+    let mut acc = [0.; 4];
     for (mask, color) in masks.iter().zip(colors) {
         let alpha = f32::from(mask[index]) / 255. * color[3];
-        for channel in 0..3 {
-            accumulated[channel] = color[channel] * alpha + accumulated[channel] * (1. - alpha);
+        for ch in 0..3 {
+            acc[ch] = color[ch] * alpha + acc[ch] * (1. - alpha);
         }
-        accumulated[3] = alpha + accumulated[3] * (1. - alpha);
+        acc[3] = alpha + acc[3] * (1. - alpha);
     }
-    let alpha = accumulated[3];
-    if alpha == 0. {
+    if acc[3] == 0. {
         return [0; 4];
     }
-    std::array::from_fn(|channel| {
-        let value = if channel == 3 {
-            alpha
-        } else {
-            accumulated[channel] / alpha
-        };
-        (value.clamp(0., 1.) * 255.).round() as u8
+    std::array::from_fn(|ch| {
+        let v = if ch == 3 { acc[3] } else { acc[ch] / acc[3] };
+        (v.clamp(0., 1.) * 255.).round() as u8
     })
 }
