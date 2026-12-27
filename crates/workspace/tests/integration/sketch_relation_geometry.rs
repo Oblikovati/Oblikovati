@@ -69,17 +69,22 @@ impl Drawing {
         self.bench.ok(METHOD_SKETCH_ADD_CONSTRAINT, body);
     }
 
-    fn drive(&mut self, kind: &str, entities: &[u64], expression: &str) {
+    fn drive(&mut self, kind: &str, entities: &[u64], expression: &str) -> String {
         let body = json!({
             "sketchIndex": self.bench.sketch, "kind": kind, "entities": entities,
             "expression": expression
         });
-        self.bench.ok(METHOD_SKETCH_ADD_DIMENSION, body);
+        let reply = self.bench.ok(METHOD_SKETCH_ADD_DIMENSION, body);
+        reply["parameter"].as_str().expect("parameter").to_owned()
+    }
+
+    fn set_param(&mut self, name: &str, expression: &str) {
+        let change = json!({"name": name, "expression": expression});
+        self.bench.ok(METHOD_PARAMETERS_SET, change);
     }
 
     fn set_size(&mut self, expression: &str) {
-        let change = json!({"name": "size", "expression": expression});
-        self.bench.ok(METHOD_PARAMETERS_SET, change);
+        self.set_param("size", expression);
     }
 
     fn row(&mut self, id: u64) -> Value {
@@ -304,4 +309,78 @@ fn a_transform_that_the_contract_does_not_have_names_the_way_to_do_it() {
         let refused = refused.unwrap_err();
         assert!(refused.contains(way), "{refused}");
     }
+}
+
+#[test]
+fn dimensions_follow_chained_dimension_expressions_and_angle_literals() {
+    let mut drawing = Drawing::new();
+    let base = drawing.drive("distance", &[drawing.a], "15 mm");
+    let circle = drawing.circles[0];
+    let arc_fields = json!({"points": [[0.0, 8.0], [2.0, 8.0], [0.0, 10.0]], "ccw": true});
+    let arc = drawing.bench.add("arc", arc_fields);
+    drawing.drive("diameter", &[circle], &format!("2 * {base}"));
+    drawing.drive("arcLength", &[arc], &format!("2 * {base}"));
+    drawing.set_param(&base, "20 mm");
+    near("diameter from 2 * d0", drawing.radius(circle), 2.0);
+    let [center, start, end] = [0, 1, 2].map(|index| drawing.point(arc, index));
+    let (from, to) = (minus(start, center), minus(end, center));
+    let sweep = cross(from, to)
+        .atan2(dot(from, to))
+        .rem_euclid(std::f64::consts::TAU);
+    near("arcLength from 2 * d0", length(from) * sweep, 4.0);
+}
+
+#[test]
+fn angle_dimension_accepts_degree_literal_and_arithmetic_expression() {
+    let mut drawing = Drawing::new();
+    let (a, b) = (drawing.a, drawing.b);
+    let angle_param = drawing.drive("angle", &[a, b], "45 deg");
+    let cosine = |d: &mut Drawing| {
+        let (u, v) = (d.direction(a), d.direction(b));
+        dot(u, v) / (length(u) * length(v))
+    };
+    near(
+        "angle 45 deg",
+        cosine(&mut drawing),
+        std::f64::consts::FRAC_1_SQRT_2,
+    );
+    drawing.bench.ok(
+        METHOD_PARAMETERS_ADD,
+        json!({"name": "turn", "expression": "15 deg"}),
+    );
+    drawing.set_param(&angle_param, "2 * turn + 30 deg");
+    near("angle 60 deg", cosine(&mut drawing), 0.5);
+    drawing.set_param("turn", "30 deg");
+    near("angle 90 deg", cosine(&mut drawing), 0.0);
+}
+
+#[test]
+fn line_circle_tangent_stays_after_a_radius_edit() {
+    let mut drawing = Drawing::new();
+    let (line, circle) = (drawing.a, drawing.circles[0]);
+    drawing.constrain("ground", &[line]);
+    drawing.constrain("tangent", &[line, circle]);
+    drawing.drive("radius", &[circle], "size");
+    drawing.set_size("25 mm");
+    let [start, _] = drawing.ends(line);
+    let dir = drawing.direction(line);
+    let dist = cross(dir, minus(drawing.point(circle, 0), start)).abs() / length(dir);
+    near("line-circle tangent", dist, 2.5);
+}
+
+#[test]
+fn point_symmetry_stays_after_a_parameter_edit() {
+    let mut drawing = Drawing::new();
+    let axis = drawing.axis;
+    let p = drawing.bench.add("point", json!({"points": [[5.0, 2.0]]}));
+    let q = drawing.bench.add("point", json!({"points": [[13.0, 4.0]]}));
+    let origin = drawing.bench.add("point", json!({"points": [[0.0, 2.0]]}));
+    drawing.constrain("ground", &[axis]);
+    drawing.constrain("ground", &[origin]);
+    drawing.constrain("symmetry", &[p, q, axis]);
+    drawing.drive("distance", &[origin, p], "size");
+    drawing.set_size("40 mm");
+    let (p_pos, q_pos) = (drawing.point(p, 0), drawing.point(q, 0));
+    near("point symmetry x", p_pos[0] + q_pos[0], 18.0);
+    near("point symmetry y", p_pos[1], q_pos[1]);
 }
