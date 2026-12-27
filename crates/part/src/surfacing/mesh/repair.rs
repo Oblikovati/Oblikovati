@@ -30,63 +30,68 @@ pub struct HoleFillReport {
 /// Weld duplicate vertices within Euclidean `tolerance` and drop collapsed triangles.
 ///
 /// Example: `let clean = weld_duplicate_vertices(&mesh, 1e-6)?;`
-pub fn weld_duplicate_vertices(
-    mesh: &TriangleMesh,
-    tolerance: f64,
-) -> Result<TriangleMesh, MeshError> {
+pub fn weld_duplicate_vertices(mesh: &TriangleMesh, tol: f64) -> Result<TriangleMesh, MeshError> {
     mesh.validate()?;
-    if !tolerance.is_finite() || tolerance < 0.0 {
+    if !tol.is_finite() || tol < 0.0 {
         return Err(MeshError::InvalidParameter(format!(
-            "weld tolerance must be finite and >= 0, got {tolerance}"
+            "weld tolerance must be finite and >= 0, got {tol}"
         )));
     }
-    let cell = tolerance.max(crate::tolerances::SINGULARITY_TOL);
-    let mut grid: BTreeMap<(i64, i64, i64), Vec<usize>> = BTreeMap::new();
-    let mut new_verts: Vec<[f64; 3]> = Vec::new();
-    let mut remap = vec![0usize; mesh.vertices.len()];
+    let cell = tol.max(crate::tolerances::SINGULARITY_TOL);
+    let (mut grid, mut new_verts) = (BTreeMap::new(), Vec::new());
+    let remap: Vec<usize> = mesh
+        .vertices
+        .iter()
+        .map(|&p| weld_or_insert_vertex(p, (cell, tol), &mut grid, &mut new_verts))
+        .collect();
+    let triangles = remap_non_degenerate_tris(&mesh.triangles, &remap);
+    Ok(TriangleMesh {
+        vertices: new_verts,
+        triangles,
+    })
+}
 
-    for (vi, &p) in mesh.vertices.iter().enumerate() {
-        let key = grid_cell(p, cell);
-        let mut found = None;
-        'search: for dx in -1..=1 {
-            for dy in -1..=1 {
-                for dz in -1..=1 {
-                    let Some(bucket) = grid.get(&(key.0 + dx, key.1 + dy, key.2 + dz)) else {
-                        continue;
-                    };
-                    for &rep in bucket {
-                        if vec_dist(p, new_verts[rep]) <= tolerance {
-                            found = Some(rep);
-                            break 'search;
-                        }
-                    }
-                }
-            }
-        }
-        let target = match found {
-            Some(rep) => rep,
-            None => {
-                let idx = new_verts.len();
-                new_verts.push(p);
-                grid.entry(key).or_default().push(idx);
-                idx
-            }
-        };
-        remap[vi] = target;
+fn weld_or_insert_vertex(
+    p: [f64; 3],
+    (cell, tol): (f64, f64),
+    grid: &mut BTreeMap<(i64, i64, i64), Vec<usize>>,
+    new_verts: &mut Vec<[f64; 3]>,
+) -> usize {
+    let key = grid_cell(p, cell);
+    if let Some(rep) = find_weld_match(p, key, tol, grid, new_verts) {
+        return rep;
     }
+    let idx = new_verts.len();
+    new_verts.push(p);
+    grid.entry(key).or_default().push(idx);
+    idx
+}
 
-    let triangles = mesh
-        .triangles
+fn find_weld_match(
+    p: [f64; 3],
+    (gx, gy, gz): (i64, i64, i64),
+    tol: f64,
+    grid: &BTreeMap<(i64, i64, i64), Vec<usize>>,
+    verts: &[[f64; 3]],
+) -> Option<usize> {
+    (-1..=1)
+        .flat_map(|dx| {
+            (-1..=1).flat_map(move |dy| (-1..=1).map(move |dz| (gx + dx, gy + dy, gz + dz)))
+        })
+        .filter_map(|k| grid.get(&k))
+        .flatten()
+        .copied()
+        .find(|&r| vec_dist(p, verts[r]) <= tol)
+}
+
+fn remap_non_degenerate_tris(triangles: &[[usize; 3]], remap: &[usize]) -> Vec<[usize; 3]> {
+    triangles
         .iter()
         .filter_map(|&[a, b, c]| {
             let (na, nb, nc) = (remap[a], remap[b], remap[c]);
             (na != nb && nb != nc && nc != na).then_some([na, nb, nc])
         })
-        .collect();
-    Ok(TriangleMesh {
-        vertices: new_verts,
-        triangles,
-    })
+        .collect()
 }
 
 /// Detect closed open-boundary loops with at most `max_hole_edges` border edges and
@@ -98,60 +103,85 @@ pub fn fill_planar_boundary_holes_with_max_size(
     max_hole_edges: usize,
 ) -> Result<HoleFillReport, MeshError> {
     mesh.validate()?;
-    let edge_counts = count_undirected_edges(&mesh.triangles);
+    let next_map = build_boundary_next_map(&mesh.triangles);
+    let (mut visited, mut state) = (BTreeSet::new(), HoleFillState::new(&mesh.triangles));
+    for (&start, targets) in &next_map {
+        for &next in targets {
+            if let Some(lv) =
+                next_unvisited_loop(start, next, &next_map, &mut visited, max_hole_edges)
+            {
+                state.apply_loop(&mesh.vertices, &lv);
+            }
+        }
+    }
+    Ok(state.into_report(mesh.vertices.clone()))
+}
+
+struct HoleFillState {
+    triangles: Vec<[usize; 3]>,
+    holes_filled: usize,
+    triangles_added: usize,
+    holes_refused: Vec<String>,
+}
+
+impl HoleFillState {
+    fn new(tris: &[[usize; 3]]) -> Self {
+        Self {
+            triangles: tris.to_vec(),
+            holes_filled: 0,
+            triangles_added: 0,
+            holes_refused: Vec::new(),
+        }
+    }
+
+    fn apply_loop(&mut self, verts: &[[f64; 3]], loop_verts: &[usize]) {
+        match triangulate_boundary_loop(verts, loop_verts) {
+            Ok(patch) => {
+                self.holes_filled += 1;
+                self.triangles_added += patch.len();
+                self.triangles.extend(patch);
+            }
+            Err(cause) => self.holes_refused.push(cause),
+        }
+    }
+
+    fn into_report(self, vertices: Vec<[f64; 3]>) -> HoleFillReport {
+        HoleFillReport {
+            mesh: TriangleMesh {
+                vertices,
+                triangles: self.triangles,
+            },
+            holes_filled: self.holes_filled,
+            triangles_added: self.triangles_added,
+            holes_refused: self.holes_refused,
+        }
+    }
+}
+
+fn build_boundary_next_map(triangles: &[[usize; 3]]) -> BTreeMap<usize, Vec<usize>> {
+    let edge_counts = count_undirected_edges(triangles);
     let mut next_map: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
-    for &[a, b, c] in &mesh.triangles {
+    for &[a, b, c] in triangles {
         for (u, v) in [(a, b), (b, c), (c, a)] {
             if edge_counts.get(&canonical_edge(u, v)) == Some(&1) {
-                // Reverse half-edge so the hole patch matches the mesh winding.
                 next_map.entry(v).or_default().push(u);
             }
         }
     }
+    next_map
+}
 
-    let mut visited_edges: BTreeSet<(usize, usize)> = BTreeSet::new();
-    let mut new_tris = mesh.triangles.clone();
-    let mut holes_filled = 0usize;
-    let mut triangles_added = 0usize;
-    let mut holes_refused = Vec::new();
-
-    let mut starts: Vec<usize> = next_map.keys().copied().collect();
-    starts.sort_unstable();
-    for start in starts {
-        let Some(targets) = next_map.get(&start) else {
-            continue;
-        };
-        for &first_next in targets {
-            if visited_edges.contains(&(start, first_next)) {
-                continue;
-            }
-            if let Some(loop_verts) =
-                trace_boundary_loop(start, first_next, &next_map, &mut visited_edges)
-            {
-                if loop_verts.len() > max_hole_edges {
-                    continue;
-                }
-                match triangulate_boundary_loop(&mesh.vertices, &loop_verts) {
-                    Ok(patch) => {
-                        holes_filled += 1;
-                        triangles_added += patch.len();
-                        new_tris.extend(patch);
-                    }
-                    Err(cause) => holes_refused.push(cause),
-                }
-            }
-        }
+fn next_unvisited_loop(
+    start: usize,
+    first_next: usize,
+    next_map: &BTreeMap<usize, Vec<usize>>,
+    visited: &mut BTreeSet<(usize, usize)>,
+    max_hole_edges: usize,
+) -> Option<Vec<usize>> {
+    if visited.contains(&(start, first_next)) {
+        return None;
     }
-
-    Ok(HoleFillReport {
-        mesh: TriangleMesh {
-            vertices: mesh.vertices.clone(),
-            triangles: new_tris,
-        },
-        holes_filled,
-        triangles_added,
-        holes_refused,
-    })
+    trace_boundary_loop(start, first_next, next_map, visited).filter(|l| l.len() <= max_hole_edges)
 }
 
 /// Apply shrinkage-free Taubin `(lambda, mu)` Laplacian smoothing to a triangle mesh.
@@ -170,6 +200,19 @@ pub fn taubin_smooth_mesh(
             "Taubin weights must be finite, got lambda={lambda}, mu={mu}"
         )));
     }
+    let verts = run_taubin_iterations(mesh, (lambda, mu), iterations, lock_boundary);
+    Ok(TriangleMesh {
+        vertices: verts,
+        triangles: mesh.triangles.clone(),
+    })
+}
+
+fn run_taubin_iterations(
+    mesh: &TriangleMesh,
+    (lambda, mu): (f64, f64),
+    iterations: usize,
+    lock_boundary: bool,
+) -> Vec<[f64; 3]> {
     let n = mesh.vertices.len();
     let neighbors = build_vertex_neighbors(n, &mesh.triangles);
     let locked = if lock_boundary {
@@ -182,10 +225,7 @@ pub fn taubin_smooth_mesh(
         verts = laplacian_step(&verts, &neighbors, &locked, lambda);
         verts = laplacian_step(&verts, &neighbors, &locked, mu);
     }
-    Ok(TriangleMesh {
-        vertices: verts,
-        triangles: mesh.triangles.clone(),
-    })
+    verts
 }
 
 /// Decimate a triangle mesh by iteratively collapsing the shortest topology-preserving edge
@@ -203,33 +243,34 @@ pub fn decimate_mesh_shortest_edge(
     let mut verts = mesh.vertices.clone();
     let mut tris: Vec<Option<[usize; 3]>> = mesh.triangles.iter().copied().map(Some).collect();
     let mut active = tris.len();
-
     while active > target_triangles {
         let Some((u, v, new_pos)) = find_best_collapsible_edge(&verts, &tris) else {
             break;
         };
         verts[u] = new_pos;
-        for slot in &mut tris {
-            let Some(mut tri) = *slot else {
-                continue;
-            };
-            let has_u = tri.contains(&u);
-            let has_v = tri.contains(&v);
-            if has_u && has_v {
-                *slot = None;
-                active -= 1;
-            } else if has_v {
-                for vi in &mut tri {
-                    if *vi == v {
-                        *vi = u;
-                    }
+        active -= collapse_edge_in_tris(&mut tris, u, v);
+    }
+    Ok(compact_mesh(&verts, &tris))
+}
+
+fn collapse_edge_in_tris(tris: &mut [Option<[usize; 3]>], u: usize, v: usize) -> usize {
+    let mut removed = 0;
+    for slot in tris {
+        let Some(mut tri) = *slot else { continue };
+        let (has_u, has_v) = (tri.contains(&u), tri.contains(&v));
+        if has_u && has_v {
+            *slot = None;
+            removed += 1;
+        } else if has_v {
+            for vi in &mut tri {
+                if *vi == v {
+                    *vi = u;
                 }
-                *slot = Some(tri);
             }
+            *slot = Some(tri);
         }
     }
-
-    Ok(compact_mesh(&verts, &tris))
+    removed
 }
 
 fn grid_cell(p: [f64; 3], cell: f64) -> (i64, i64, i64) {
@@ -249,17 +290,23 @@ fn laplacian_step(
     verts
         .iter()
         .enumerate()
-        .map(|(i, &p)| {
-            if locked[i] || neighbors[i].is_empty() {
-                return p;
-            }
-            let inv = 1.0 / (neighbors[i].len() as f64);
-            let mut avg = [0.0; 3];
-            for &nb in &neighbors[i] {
-                avg = vec_add(avg, verts[nb]);
-            }
-            let avg = vec_scale(avg, inv);
-            vec_add(p, vec_scale(vec_sub(avg, p), weight))
-        })
+        .map(|(i, &p)| smooth_single_vertex(p, verts, &neighbors[i], locked[i], weight))
         .collect()
+}
+
+fn smooth_single_vertex(
+    p: [f64; 3],
+    verts: &[[f64; 3]],
+    nbs: &[usize],
+    locked: bool,
+    weight: f64,
+) -> [f64; 3] {
+    if locked || nbs.is_empty() {
+        return p;
+    }
+    let sum = nbs
+        .iter()
+        .fold([0.0; 3], |acc, &nb| vec_add(acc, verts[nb]));
+    let avg = vec_scale(sum, 1.0 / nbs.len() as f64);
+    vec_add(p, vec_scale(vec_sub(avg, p), weight))
 }

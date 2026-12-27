@@ -52,24 +52,17 @@ pub(crate) fn trace_boundary_loop(
     start: usize,
     first_next: usize,
     next_map: &BTreeMap<usize, Vec<usize>>,
-    visited_edges: &mut BTreeSet<(usize, usize)>,
+    visited: &mut BTreeSet<(usize, usize)>,
 ) -> Option<Vec<usize>> {
-    let mut loop_verts = vec![start];
-    let mut curr = first_next;
-    visited_edges.insert((start, curr));
-
+    let (mut loop_verts, mut curr) = (vec![start], first_next);
+    visited.insert((start, curr));
     while curr != start {
         if loop_verts.contains(&curr) {
             return None;
         }
         loop_verts.push(curr);
-        let next = next_map
-            .get(&curr)?
-            .iter()
-            .copied()
-            .find(|&n| !visited_edges.contains(&(curr, n)))?;
-        visited_edges.insert((curr, next));
-        curr = next;
+        let cands = next_map.get(&curr)?;
+        curr = cands.iter().copied().find(|&n| visited.insert((curr, n)))?;
     }
     (loop_verts.len() >= 3).then_some(loop_verts)
 }
@@ -80,6 +73,17 @@ pub(crate) fn triangulate_boundary_loop(
     verts: &[[f64; 3]],
     loop_verts: &[usize],
 ) -> Result<Vec<[usize; 3]>, String> {
+    let proj = project_loop_to_2d(verts, loop_verts)?;
+    let tris = PlanarRegion::new(proj, Vec::new())
+        .triangles()
+        .map_err(|e| e.to_string())?;
+    Ok(tris
+        .into_iter()
+        .map(|t| t.map(|at| loop_verts[at]))
+        .collect())
+}
+
+fn project_loop_to_2d(verts: &[[f64; 3]], loop_verts: &[usize]) -> Result<Vec<[f64; 2]>, String> {
     let (tx, ty) = loop_projection_frame(verts, loop_verts).ok_or_else(|| {
         format!(
             "hole with {} border edges: expected a loop with an area",
@@ -87,15 +91,12 @@ pub(crate) fn triangulate_boundary_loop(
         )
     })?;
     let origin = verts[loop_verts[0]];
-    let flat = |vertex: &usize| {
-        let offset = vec_sub(verts[*vertex], origin);
-        [vec_dot(offset, tx), vec_dot(offset, ty)]
-    };
-    let patch = PlanarRegion::new(loop_verts.iter().map(flat).collect(), Vec::new());
-    let triangles = patch.triangles().map_err(|cause| cause.to_string())?;
-    Ok(triangles
-        .into_iter()
-        .map(|triangle| triangle.map(|at| loop_verts[at]))
+    Ok(loop_verts
+        .iter()
+        .map(|&v| {
+            let off = vec_sub(verts[v], origin);
+            [vec_dot(off, tx), vec_dot(off, ty)]
+        })
         .collect())
 }
 
@@ -118,13 +119,27 @@ pub(crate) fn find_best_collapsible_edge(
     verts: &[[f64; 3]],
     tris: &[Option<[usize; 3]>],
 ) -> Option<(usize, usize, [f64; 3])> {
-    let active_tris: Vec<[usize; 3]> = tris.iter().filter_map(|t| *t).collect();
-    let edge_counts = count_undirected_edges(&active_tris);
-    let boundary = boundary_vertex_flags(verts.len(), &active_tris);
-    let corners = boundary_corner_flags(verts, &edge_counts);
-    let neighbors = build_vertex_neighbors(verts.len(), &active_tris);
+    let active: Vec<[usize; 3]> = tris.iter().filter_map(|t| *t).collect();
+    let counts = count_undirected_edges(&active);
+    let bdy = boundary_vertex_flags(verts.len(), &active);
+    let corners = boundary_corner_flags(verts, &counts);
+    let nbs = build_vertex_neighbors(verts.len(), &active);
+    for (u, v) in sorted_edges_by_len_sq(verts, &counts) {
+        let inc = counts.get(&(u, v)).copied().unwrap_or(0);
+        if let Some(pos) =
+            try_collapse_position(verts, &active, (u, v, inc), (&bdy, &corners, &nbs))
+        {
+            return Some((u, v, pos));
+        }
+    }
+    None
+}
 
-    let mut edges: Vec<((usize, usize), f64)> = edge_counts
+fn sorted_edges_by_len_sq(
+    verts: &[[f64; 3]],
+    edge_counts: &BTreeMap<(usize, usize), usize>,
+) -> Vec<(usize, usize)> {
+    let mut edges: Vec<_> = edge_counts
         .keys()
         .map(|&(u, v)| {
             let d = vec_sub(verts[v], verts[u]);
@@ -132,34 +147,43 @@ pub(crate) fn find_best_collapsible_edge(
         })
         .collect();
     edges.sort_by(|a, b| a.1.total_cmp(&b.1));
+    edges.into_iter().map(|(e, _)| e).collect()
+}
 
-    for ((u, v), _) in edges {
-        let inc = edge_counts.get(&(u, v)).copied().unwrap_or(0);
-        if boundary[u] && boundary[v] && inc > 1 {
-            continue;
-        }
-        if corners[u] && corners[v] {
-            continue;
-        }
-        let shared = neighbors[u]
-            .iter()
-            .filter(|nb| neighbors[v].binary_search(nb).is_ok())
-            .count();
-        if shared != inc {
-            continue;
-        }
-        let new_pos = if corners[u] || (boundary[u] && !boundary[v]) {
-            verts[u]
-        } else if corners[v] || (boundary[v] && !boundary[u]) {
-            verts[v]
-        } else {
-            vec_scale(vec_add(verts[u], verts[v]), 0.5)
-        };
-        if collapse_preserves_normals(verts, &active_tris, u, v, new_pos) {
-            return Some((u, v, new_pos));
-        }
+fn try_collapse_position(
+    verts: &[[f64; 3]],
+    active: &[[usize; 3]],
+    (u, v, inc): (usize, usize, usize),
+    (bdy, corners, nbs): (&[bool], &[bool], &[Vec<usize>]),
+) -> Option<[f64; 3]> {
+    if (bdy[u] && bdy[v] && inc > 1) || (corners[u] && corners[v]) {
+        return None;
     }
-    None
+    if nbs[u]
+        .iter()
+        .filter(|nb| nbs[v].binary_search(nb).is_ok())
+        .count()
+        != inc
+    {
+        return None;
+    }
+    let pos = collapse_target_point(verts, (u, v), (bdy[u], bdy[v]), (corners[u], corners[v]));
+    collapse_preserves_normals(verts, active, u, v, pos).then_some(pos)
+}
+
+fn collapse_target_point(
+    verts: &[[f64; 3]],
+    (u, v): (usize, usize),
+    (bu, bv): (bool, bool),
+    (cu, cv): (bool, bool),
+) -> [f64; 3] {
+    if cu || (bu && !bv) {
+        verts[u]
+    } else if cv || (bv && !bu) {
+        verts[v]
+    } else {
+        vec_scale(vec_add(verts[u], verts[v]), 0.5)
+    }
 }
 
 fn boundary_corner_flags(
@@ -177,19 +201,21 @@ fn boundary_corner_flags(
     b_adj
         .into_iter()
         .enumerate()
-        .map(|(v, nbs)| {
-            if nbs.len() != 2 {
-                return !nbs.is_empty();
-            }
-            let Some(d0) = vec_normalize(vec_sub(verts[nbs[0]], verts[v])) else {
-                return true;
-            };
-            let Some(d1) = vec_normalize(vec_sub(verts[v], verts[nbs[1]])) else {
-                return true;
-            };
-            vec_dot(d0, d1) < cos_thresh
-        })
+        .map(|(v, nbs)| is_boundary_corner(verts, v, &nbs, cos_thresh))
         .collect()
+}
+
+fn is_boundary_corner(verts: &[[f64; 3]], v: usize, nbs: &[usize], cos_thresh: f64) -> bool {
+    if nbs.len() != 2 {
+        return !nbs.is_empty();
+    }
+    let Some(d0) = vec_normalize(vec_sub(verts[nbs[0]], verts[v])) else {
+        return true;
+    };
+    let Some(d1) = vec_normalize(vec_sub(verts[v], verts[nbs[1]])) else {
+        return true;
+    };
+    vec_dot(d0, d1) < cos_thresh
 }
 
 fn collapse_preserves_normals(
@@ -199,26 +225,28 @@ fn collapse_preserves_normals(
     v: usize,
     new_pos: [f64; 3],
 ) -> bool {
-    for &[a, b, c] in tris {
-        let has_u = a == u || b == u || c == u;
-        let has_v = a == v || b == v || c == v;
-        if (!has_u && !has_v) || (has_u && has_v) {
-            continue;
-        }
-        let Some(old_n) = triangle_normal(verts, a, b, c) else {
-            continue;
-        };
-        let pa = if a == u || a == v { new_pos } else { verts[a] };
-        let pb = if b == u || b == v { new_pos } else { verts[b] };
-        let pc = if c == u || c == v { new_pos } else { verts[c] };
-        let Some(new_n) = vec_normalize(vec_cross(vec_sub(pb, pa), vec_sub(pc, pa))) else {
-            return false;
-        };
-        if vec_dot(old_n, new_n) <= 0.0 {
-            return false;
-        }
+    tris.iter()
+        .all(|&tri| tri_preserves_normal(verts, tri, u, v, new_pos))
+}
+
+fn tri_preserves_normal(
+    verts: &[[f64; 3]],
+    [a, b, c]: [usize; 3],
+    u: usize,
+    v: usize,
+    new_pos: [f64; 3],
+) -> bool {
+    let (has_u, has_v) = (a == u || b == u || c == u, a == v || b == v || c == v);
+    if (!has_u && !has_v) || (has_u && has_v) {
+        return true;
     }
-    true
+    let Some(old_n) = triangle_normal(verts, a, b, c) else {
+        return true;
+    };
+    let pt = |k| if k == u || k == v { new_pos } else { verts[k] };
+    let (pa, pb, pc) = (pt(a), pt(b), pt(c));
+    vec_normalize(vec_cross(vec_sub(pb, pa), vec_sub(pc, pa)))
+        .is_some_and(|new_n| vec_dot(old_n, new_n) > 0.0)
 }
 
 pub(crate) fn compact_mesh(verts: &[[f64; 3]], tris: &[Option<[usize; 3]>]) -> TriangleMesh {

@@ -162,19 +162,15 @@ pub(crate) fn triangle_normal(
 fn parse_obj_line(
     raw: &str,
     line_no: usize,
-    vertices: &mut Vec<[f64; 3]>,
-    triangles: &mut Vec<[usize; 3]>,
+    verts: &mut Vec<[f64; 3]>,
+    tris: &mut Vec<[usize; 3]>,
 ) -> Result<(), MeshError> {
-    let trimmed = raw.trim();
-    if trimmed.is_empty() || trimmed.starts_with('#') {
-        return Ok(());
-    }
-    let mut parts = trimmed.split_whitespace();
+    let mut parts = raw.trim().split_whitespace();
     match parts.next() {
-        Some("v") => vertices.push(parse_obj_vertex(parts, line_no)?),
+        Some("v") => verts.push(parse_obj_vertex(parts, line_no)?),
         Some("f") => {
-            let corners = parse_obj_face(parts, vertices.len(), line_no)?;
-            triangles.extend(polygon_triangles(vertices, &corners, line_no)?);
+            let c = parse_obj_face(parts, verts.len(), line_no)?;
+            tris.extend(polygon_triangles(verts, &c, line_no)?);
         }
         _ => {}
     }
@@ -266,24 +262,7 @@ fn flat_view(points: &[[f64; 3]]) -> Vec<[f64; 2]> {
 }
 
 fn resolve_obj_index(signed: isize, vertex_count: usize, line: usize) -> Result<usize, MeshError> {
-    let idx =
-        match signed.cmp(&0) {
-            std::cmp::Ordering::Greater => (signed - 1) as usize,
-            std::cmp::Ordering::Less => vertex_count
-                .checked_sub(signed.unsigned_abs())
-                .ok_or_else(|| {
-                    obj_err(
-                        line,
-                        format!("relative index {signed} exceeds vertex count {vertex_count}"),
-                    )
-                })?,
-            std::cmp::Ordering::Equal => {
-                return Err(obj_err(
-                    line,
-                    "OBJ vertex index 0 is invalid (1-based indexing)".into(),
-                ));
-            }
-        };
+    let idx = resolve_signed_index(signed, vertex_count, line)?;
     if idx >= vertex_count {
         return Err(obj_err(
             line,
@@ -291,6 +270,22 @@ fn resolve_obj_index(signed: isize, vertex_count: usize, line: usize) -> Result<
         ));
     }
     Ok(idx)
+}
+
+fn resolve_signed_index(signed: isize, count: usize, line: usize) -> Result<usize, MeshError> {
+    match signed.cmp(&0) {
+        std::cmp::Ordering::Greater => Ok((signed - 1) as usize),
+        std::cmp::Ordering::Less => count.checked_sub(signed.unsigned_abs()).ok_or_else(|| {
+            obj_err(
+                line,
+                format!("relative index {signed} exceeds vertex count {count}"),
+            )
+        }),
+        std::cmp::Ordering::Equal => Err(obj_err(
+            line,
+            "OBJ vertex index 0 is invalid (1-based indexing)".into(),
+        )),
+    }
 }
 
 fn obj_err(line: usize, message: String) -> MeshError {
