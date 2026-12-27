@@ -269,53 +269,50 @@ fn representations_contact_ds_joints_and_drive_round_trip() {
         .is_empty()
     );
 
-    // DS joints.
-    let ds: DSJointResult = wire(
-        &mut doc,
-        METHOD_DS_JOINTS_ADD,
-        &AddDSJointArgs {
-            type_: "cylindrical".into(),
-            a: ConstraintGeomRef {
-                occurrence: a,
-                entity: "axis:0".into(),
-            },
-            b: ConstraintGeomRef {
-                occurrence: b,
-                entity: "axis:1".into(),
-            },
-        },
-    );
-    let ds_id = ds.joint.id;
-    let ds_upd: DSJointResult = wire(
-        &mut doc,
-        METHOD_DS_JOINTS_SET_IMPOSED_MOTION,
-        &SetImposedMotionArgs {
-            id: ds_id,
-            dof_index: 1,
-            imposed_motion: "driven".into(),
-            value: 2.0,
-        },
-    );
-    assert_eq!(
-        ds_upd.joint.degrees_of_freedom.unwrap()[1].imposed_motion,
-        "driven"
-    );
-    assert_eq!(
-        query::<_, DSJointsResult>(&doc, METHOD_DS_JOINTS_LIST, &json!({}))
-            .joints
-            .unwrap()
-            .len(),
-        1
-    );
-    assert!(
-        wire::<_, DSJointsResult>(
-            &mut doc,
+    // DS joints are explicitly refused until a dynamic simulation solver exists (#4423).
+    for (method, payload) in [
+        (
+            METHOD_DS_JOINTS_ADD,
+            serde_json::to_string(&AddDSJointArgs {
+                type_: "cylindrical".into(),
+                a: ConstraintGeomRef {
+                    occurrence: a,
+                    entity: "axis:0".into(),
+                },
+                b: ConstraintGeomRef {
+                    occurrence: b,
+                    entity: "axis:1".into(),
+                },
+            })
+            .unwrap(),
+        ),
+        (
+            METHOD_DS_JOINTS_SET_IMPOSED_MOTION,
+            serde_json::to_string(&SetImposedMotionArgs {
+                id: 1,
+                dof_index: 1,
+                imposed_motion: "driven".into(),
+                value: 2.0,
+            })
+            .unwrap(),
+        ),
+        (
             METHOD_DS_JOINTS_DELETE,
-            &DeleteDSJointArgs { id: ds_id }
-        )
-        .joints
-        .unwrap()
-        .is_empty()
+            serde_json::to_string(&DeleteDSJointArgs { id: 1 }).unwrap(),
+        ),
+    ] {
+        let err = AssemblyCommandSlice::dispatch_wire(&mut doc, method, &payload)
+            .expect_err("dsJoints mutation must be refused");
+        assert!(
+            err.to_string().contains("dynamic simulation solver"),
+            "{method}: {err}"
+        );
+    }
+    let list_err = AssemblyCommandSlice::dispatch_query(&doc, METHOD_DS_JOINTS_LIST, "{}")
+        .expect_err("dsJoints.list must be refused");
+    assert!(
+        list_err.to_string().contains("dynamic simulation solver"),
+        "{list_err}"
     );
 
     // Assembly drive preview (rotational + repetition bounce).

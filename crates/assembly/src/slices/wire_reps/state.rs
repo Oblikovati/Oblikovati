@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Persisted state for representations, contact sets, and DS joints (#4308).
 
-use oblikovati_api::{
-    types::SectionPlane,
-    wire::{ConstraintGeomRef, DSDOFInfo, DSJointInfo},
-};
+use oblikovati_api::types::SectionPlane;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -14,22 +11,6 @@ use std::collections::{BTreeMap, BTreeSet};
 pub(crate) struct StoredGeomRef {
     pub occurrence: u64,
     pub entity: String,
-}
-
-impl StoredGeomRef {
-    pub(super) fn from_wire(r: &ConstraintGeomRef) -> Self {
-        Self {
-            occurrence: r.occurrence,
-            entity: r.entity.clone(),
-        }
-    }
-
-    pub(super) fn to_wire(&self) -> ConstraintGeomRef {
-        ConstraintGeomRef {
-            occurrence: self.occurrence,
-            entity: self.entity.clone(),
-        }
-    }
 }
 
 /// Complete document-scoped state for Wave 3B reps, contact sets, and DS joints.
@@ -110,16 +91,6 @@ pub(crate) struct StoredDsDof {
     pub value: f64,
 }
 
-impl StoredDsDof {
-    pub(super) fn to_wire(&self) -> DSDOFInfo {
-        DSDOFInfo {
-            rotational: self.rotational,
-            imposed_motion: self.imposed_motion.clone(),
-            value: self.value,
-        }
-    }
-}
-
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub(crate) struct StoredDsJoint {
@@ -129,17 +100,4 @@ pub(crate) struct StoredDsJoint {
     pub a: StoredGeomRef,
     pub b: StoredGeomRef,
     pub dofs: Vec<StoredDsDof>,
-}
-
-impl StoredDsJoint {
-    pub(super) fn to_wire(&self) -> DSJointInfo {
-        DSJointInfo {
-            id: self.id,
-            type_: self.kind.clone(),
-            name: self.name.clone(),
-            a: self.a.to_wire(),
-            b: self.b.to_wire(),
-            degrees_of_freedom: Some(self.dofs.iter().map(StoredDsDof::to_wire).collect()),
-        }
-    }
 }
