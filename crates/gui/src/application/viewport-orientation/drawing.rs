@@ -20,16 +20,25 @@ pub(super) fn draw_compass(
         .build();
     // North turns clockwise by its angle; the other letters keep their quarter turns from it.
     for (letter, quarter) in [("N", 0.), ("E", 90.), ("S", 180.), ("W", 270.)] {
-        let (sin, cos) = (north_degrees + quarter).to_radians().sin_cos();
-        let at = [center[0] + sin * radius, center[1] - cos * radius];
-        let [width, height] = ui.calc_text_size(letter);
-        ui.get_window_draw_list().add_text(
-            [at[0] - width / 2., at[1] - height / 2.],
-            color,
-            letter,
-        );
+        draw_compass_letter(ui, center, radius, north_degrees + quarter, letter, color);
     }
 }
+
+fn draw_compass_letter(
+    ui: &Ui,
+    center: [f32; 2],
+    radius: f32,
+    degrees: f32,
+    letter: &str,
+    color: [f32; 4],
+) {
+    let (sin, cos) = degrees.to_radians().sin_cos();
+    let at = [center[0] + sin * radius, center[1] - cos * radius];
+    let [width, height] = ui.calc_text_size(letter);
+    ui.get_window_draw_list()
+        .add_text([at[0] - width / 2., at[1] - height / 2.], color, letter);
+}
+
 pub(super) fn draw_control(
     ui: &Ui,
     axes: &GuiViewAxes,
@@ -39,11 +48,44 @@ pub(super) fn draw_control(
     hit: Option<&hotspots::CubeHit>,
     [alpha, chrome]: [f32; 2],
 ) {
-    let list = ui.get_window_draw_list();
     let background = ui.style_color(StyleColor::WindowBg);
     let paint = cube_paint(background);
+    draw_cube_geometry(
+        ui,
+        axes,
+        layout,
+        origin,
+        faces,
+        hit,
+        &paint,
+        [alpha, chrome],
+    );
+    draw_cube_labels(ui, layout.half, faces, &paint, background[0] > 0.5, alpha);
+}
+
+#[allow(clippy::too_many_arguments)]
+fn draw_cube_geometry(
+    ui: &Ui,
+    axes: &GuiViewAxes,
+    layout: &GuiOrientationLayout,
+    origin: [f32; 2],
+    faces: &[ShownFace],
+    hit: Option<&hotspots::CubeHit>,
+    paint: &CubePaint,
+    [alpha, chrome]: [f32; 2],
+) {
+    let list = ui.get_window_draw_list();
     draw_contact_shadow(&list, faces, layout.half, alpha);
-    let at = |point: [f32; 2]| [origin[0] + point[0], origin[1] + point[1]];
+    draw_cube_faces(&list, faces, paint, alpha);
+    if let Some(hit) = hit {
+        draw_cube_hit(ui, &list, hit, chrome);
+    }
+    if chrome > 0. {
+        draw_cube_chrome(ui, &list, axes, layout, origin, chrome);
+    }
+}
+
+fn draw_cube_faces(list: &imgui::DrawListMut, faces: &[ShownFace], paint: &CubePaint, alpha: f32) {
     for shown in faces.iter().rev() {
         let fill = faded(paint.fill(shown.face), alpha);
         list.add_polyline(shown.corners.to_vec(), fill)
@@ -55,36 +97,51 @@ pub(super) fn draw_control(
                 .build();
         }
     }
-    if let Some(hit) = hit {
-        let accent = ui.style_color(StyleColor::NavHighlight);
-        crate::widget_abi::fill_joined_quads(ui, &hit.regions, faded(accent, 0.32 * chrome));
-        list.add_polyline(hit.outline(), faded(accent, chrome))
-            .thickness(1.5)
-            .build();
+}
+
+fn draw_cube_hit(ui: &Ui, list: &imgui::DrawListMut, hit: &hotspots::CubeHit, chrome: f32) {
+    let accent = ui.style_color(StyleColor::NavHighlight);
+    crate::widget_abi::fill_joined_quads(ui, &hit.regions, faded(accent, 0.32 * chrome));
+    list.add_polyline(hit.outline(), faded(accent, chrome))
+        .thickness(1.5)
+        .build();
+}
+
+fn draw_cube_chrome(
+    ui: &Ui,
+    list: &imgui::DrawListMut,
+    axes: &GuiViewAxes,
+    layout: &GuiOrientationLayout,
+    origin: [f32; 2],
+    chrome: f32,
+) {
+    let at = |point: [f32; 2]| [origin[0] + point[0], origin[1] + point[1]];
+    let ink = faded(ui.style_color(StyleColor::Text), chrome);
+    draw_home(list, at(layout.home), ink);
+    let [x, y] = at(layout.menu);
+    list.add_triangle([x - 4., y - 2.], [x + 4., y - 2.], [x, y + 2.], ink)
+        .filled(true)
+        .build();
+    if is_face_on(axes) {
+        draw_arrows(list, layout, origin, ink);
     }
-    if chrome > 0. {
-        let ink = faded(ui.style_color(StyleColor::Text), chrome);
-        draw_home(&list, at(layout.home), ink);
-        let [x, y] = at(layout.menu);
-        list.add_triangle([x - 4., y - 2.], [x + 4., y - 2.], [x, y + 2.], ink)
-            .filled(true)
-            .build();
-        if is_face_on(axes) {
-            draw_arrows(&list, layout, origin, ink);
-        }
-    }
-    drop(list);
+}
+
+fn draw_cube_labels(
+    ui: &Ui,
+    half: f32,
+    faces: &[ShownFace],
+    paint: &CubePaint,
+    light_bg: bool,
+    alpha: f32,
+) {
     // Keep dark ink readable over the Light face while it fades. Zero still hides the control.
-    let label_alpha = if background[0] > 0.5 && alpha > 0. {
-        1.
-    } else {
-        alpha
-    };
+    let label_alpha = if light_bg && alpha > 0. { 1. } else { alpha };
     // A heavier glyph keeps a visible core when the projected face is foreshortened.
     let _font =
         crate::ui_scale::sketch_content_font(ui, true, false).map(|font| ui.push_font(font));
     for shown in faces.iter().filter(|shown| shown.facing > LABEL_SHOWS_FROM) {
-        draw_face_label(ui, shown, layout.half, faded(paint.label, label_alpha));
+        draw_face_label(ui, shown, half, faded(paint.label, label_alpha));
     }
 }
 fn draw_face_label(ui: &Ui, shown: &ShownFace, half: f32, color: [f32; 4]) {
@@ -130,18 +187,9 @@ fn cube_paint(background: [f32; 4]) -> CubePaint {
     }
 }
 fn draw_contact_shadow(list: &imgui::DrawListMut, faces: &[ShownFace], half: f32, alpha: f32) {
-    let Some(first) = faces.first() else {
+    let Some((center, bottom)) = shadow_anchor(faces) else {
         return;
     };
-    let mut left = first.corners[0][0];
-    let mut right = left;
-    let mut bottom = first.corners[0][1];
-    for &[x, y] in faces.iter().flat_map(|face| &face.corners) {
-        left = left.min(x);
-        right = right.max(x);
-        bottom = bottom.max(y);
-    }
-    let center = (left + right) / 2.;
     for (width, height) in [(1.2, 0.14), (1., 0.10), (0.8, 0.06)] {
         let outline = (0..24)
             .map(|index| {
@@ -156,6 +204,21 @@ fn draw_contact_shadow(list: &imgui::DrawListMut, faces: &[ShownFace], half: f32
             .filled(true)
             .build();
     }
+}
+
+fn shadow_anchor(faces: &[ShownFace]) -> Option<(f32, f32)> {
+    let first = faces.first()?;
+    let (mut left, mut right, mut bottom) = (
+        first.corners[0][0],
+        first.corners[0][0],
+        first.corners[0][1],
+    );
+    for &[x, y] in faces.iter().flat_map(|face| &face.corners) {
+        left = left.min(x);
+        right = right.max(x);
+        bottom = bottom.max(y);
+    }
+    Some(((left + right) / 2., bottom))
 }
 
 fn draw_home(list: &imgui::DrawListMut, [x, y]: [f32; 2], color: [f32; 4]) {
@@ -183,27 +246,23 @@ fn draw_arrows(
 ) {
     let at = |point: [f32; 2]| [origin[0] + point[0], origin[1] + point[1]];
     const R: f32 = 5.;
-    let triangle = |tip: [f32; 2], base: [f32; 2]| {
-        let across = [-(tip[1] - base[1]), tip[0] - base[0]];
-        list.add_triangle(
-            tip,
-            [base[0] + across[0], base[1] + across[1]],
-            [base[0] - across[0], base[1] - across[1]],
-            color,
-        )
-        .filled(true)
-        .build();
-    };
     let [x, y] = at(layout.step_right);
-    triangle([x + R, y], [x - R / 2., y]);
+    draw_arrow_triangle(list, [x + R, y], [x - R / 2., y], color);
     let [x, y] = at(layout.step_left);
-    triangle([x - R, y], [x + R / 2., y]);
+    draw_arrow_triangle(list, [x - R, y], [x + R / 2., y], color);
     let [x, y] = at(layout.step_up);
-    triangle([x, y - R], [x, y + R / 2.]);
+    draw_arrow_triangle(list, [x, y - R], [x, y + R / 2.], color);
     let [x, y] = at(layout.step_down);
-    triangle([x, y + R], [x, y - R / 2.]);
+    draw_arrow_triangle(list, [x, y + R], [x, y - R / 2.], color);
     draw_roll_arc(list, at(layout.roll_upper), 1., color);
     draw_roll_arc(list, at(layout.roll_lower), -1., color);
+}
+
+fn draw_arrow_triangle(list: &imgui::DrawListMut, tip: [f32; 2], base: [f32; 2], color: [f32; 4]) {
+    let across = [-(tip[1] - base[1]), tip[0] - base[0]];
+    let a = [base[0] + across[0], base[1] + across[1]];
+    let b = [base[0] - across[0], base[1] - across[1]];
+    list.add_triangle(tip, a, b, color).filled(true).build();
 }
 
 fn draw_roll_arc(list: &imgui::DrawListMut, center: [f32; 2], direction: f32, color: [f32; 4]) {
@@ -217,15 +276,11 @@ fn draw_roll_arc(list: &imgui::DrawListMut, center: [f32; 2], direction: f32, co
         })
         .collect();
     list.add_polyline(arc.clone(), color).thickness(1.4).build();
-    let [tip_x, tip_y] = arc[12];
-    list.add_polyline(
-        vec![
-            [tip_x - direction * 4., tip_y - 3.],
-            [tip_x, tip_y],
-            [tip_x - direction * 4., tip_y + 3.],
-        ],
-        color,
-    )
-    .thickness(1.4)
-    .build();
+    let [tx, ty] = arc[12];
+    let head = vec![
+        [tx - direction * 4., ty - 3.],
+        [tx, ty],
+        [tx - direction * 4., ty + 3.],
+    ];
+    list.add_polyline(head, color).thickness(1.4).build();
 }

@@ -62,15 +62,22 @@ impl ExportTable {
         self.draw_options(ui, table, is_workbook);
         let paths = self.files.buttons(ui, &self.spec, entered)?;
         // No path means that the user cancelled the window.
-        let export = paths.into_iter().next().map(|path| GuiTableExport {
+        asked.extend(
+            paths
+                .into_iter()
+                .next()
+                .map(|path| self.export_action(table, format, path)),
+        );
+        Some(())
+    }
+
+    fn export_action(&self, table: &Table, format: GuiTableFormat, path: String) -> GuiTableAction {
+        GuiTableAction::Export(Box::new(GuiTableExport {
             table: table.clone(),
             format,
             path,
             options: self.options.clone(),
-        });
-        let export = export.map(|export| GuiTableAction::Export(Box::new(export)));
-        asked.extend(export);
-        Some(())
+        }))
     }
 
     fn draw_options(&mut self, ui: &Ui, table: &Table, is_workbook: bool) {

@@ -299,25 +299,35 @@ fn compose_identity_icon(
     svg: &str,
 ) -> Result<GuiAtlas, String> {
     let key = (glyph, edge, mode);
-    if let Some(cached) = shared_identity()
-        .lock()
-        .unwrap_or_else(|p| p.into_inner())
-        .get(&key)
-        .cloned()
-    {
+    if let Some(cached) = lookup_shared_identity(&key) {
         return Ok(cached);
     }
-    let result = if glyph == IconGlyph::BrandWordmark {
-        super::raster::rasterize_identity_at_size(svg, [edge * 216 / 40, edge], mode)
-    } else {
-        super::raster::rasterize_identity(svg, edge, mode)
-    };
-    let atlas = result.map_err(|cause| format!("identity icon {:?}: {cause}", glyph.name()))?;
+    let atlas = rasterize_identity_glyph(glyph, edge, mode, svg)?;
     shared_identity()
         .lock()
         .unwrap_or_else(|p| p.into_inner())
         .insert(key, atlas.clone());
     Ok(atlas)
+}
+fn lookup_shared_identity(key: &(IconGlyph, u32, usize)) -> Option<GuiAtlas> {
+    shared_identity()
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .get(key)
+        .cloned()
+}
+fn rasterize_identity_glyph(
+    glyph: IconGlyph,
+    edge: u32,
+    mode: usize,
+    svg: &str,
+) -> Result<GuiAtlas, String> {
+    let result = if glyph == IconGlyph::BrandWordmark {
+        super::raster::rasterize_identity_at_size(svg, [edge * 216 / 40, edge], mode)
+    } else {
+        super::raster::rasterize_identity(svg, edge, mode)
+    };
+    result.map_err(|cause| format!("identity icon {:?}: {cause}", glyph.name()))
 }
 fn load_or_rasterize_masks(glyph: IconGlyph, edge: u32) -> Result<Arc<IconRoleMasks>, String> {
     if let Some(masks) = shared_masks()

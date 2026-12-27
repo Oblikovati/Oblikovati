@@ -143,18 +143,32 @@ impl TableUi {
         for &index in columns {
             ui.table_next_column();
             let _id = ui.push_id_usize(index);
-            let column = &table.columns[index];
-            if column == THUMBNAIL {
-                thumbnail(ui, row, icons);
-                continue;
-            }
-            let text = row.cells.get(index).map_or("", String::as_str);
-            let text = elided(ui, text, ui.content_region_avail()[0]);
-            let cell = ui.choice_row_config(format!("{text}##cell"));
-            let cell = cell.flags(SelectableFlags::ALLOW_DOUBLE_CLICK);
-            if cell.selected(self.rows.contains(&row.key)).build() {
-                self.select(row, column, ui.io().key_ctrl);
-            }
+            self.cell_item(ui, table, row, index, icons);
+        }
+    }
+
+    fn cell_item(
+        &mut self,
+        ui: &Ui,
+        table: &BillTable,
+        row: &BillRow,
+        index: usize,
+        icons: &GuiRibbonIcons,
+    ) {
+        let column = &table.columns[index];
+        if column == THUMBNAIL {
+            return thumbnail(ui, row, icons);
+        }
+        let text = elided(
+            ui,
+            row.cells.get(index).map_or("", String::as_str),
+            ui.content_region_avail()[0],
+        );
+        let cell = ui
+            .choice_row_config(format!("{text}##cell"))
+            .flags(SelectableFlags::ALLOW_DOUBLE_CLICK);
+        if cell.selected(self.rows.contains(&row.key)).build() {
+            self.select(row, column, ui.io().key_ctrl);
         }
     }
 
@@ -179,18 +193,19 @@ impl TableUi {
         let _menu = ui.popup_menu(MENU)?;
         self.sort_rows(ui, table, asked);
         ui.separator();
-        let mut opened = None;
-        if ui.menu_row("Runtime Column Customization") {
-            opened = Some(Dialog::columns(table));
-        }
+        let mut opened = ui
+            .menu_row("Runtime Column Customization")
+            .then(|| Dialog::columns(table));
         self.fit_rows(ui, table, columns);
         ui.separator();
         if ui.menu_row("Add Custom iProperty Columns") {
             opened = Some(Dialog::custom_columns(table));
         }
         // No component has instance properties, thus there is nothing to add.
-        let instance = ui.menu_row_config("Add Instance Property Columns");
-        let _ = instance.enabled(false).build();
+        let _ = ui
+            .menu_row_config("Add Instance Property Columns")
+            .enabled(false)
+            .build();
         opened
     }
 

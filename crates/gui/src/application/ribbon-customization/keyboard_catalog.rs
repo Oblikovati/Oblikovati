@@ -23,32 +23,21 @@ impl RibbonCustomization {
         let Some(current) = commands.keymap.as_deref() else {
             return;
         };
-        let preferences = current.preferences();
-        if self.keyboard_draft.is_none() {
+        let prefs = current.preferences();
+        if self.keyboard_draft.is_none() || !self.keyboard_changed() {
             self.keyboard_draft = Some(current.clone());
-            self.keyboard_base = Some(preferences);
-            return;
-        }
-        if !self.keyboard_changed() {
-            self.keyboard_draft = Some(current.clone());
-            self.keyboard_base = Some(preferences);
+            self.keyboard_base = Some(prefs);
             self.keyboard_conflict = false;
-            return;
-        }
-        if self.keyboard_changed()
-            && self
-                .keyboard_draft
-                .as_ref()
-                .is_some_and(|draft| draft.preferences() == preferences)
-        {
-            self.keyboard_base = Some(preferences);
-            self.keyboard_conflict = false;
-            return;
-        }
-        self.keyboard_conflict = self
-            .keyboard_base
+        } else if self
+            .keyboard_draft
             .as_ref()
-            .is_some_and(|base| *base != preferences);
+            .is_some_and(|d| d.preferences() == prefs)
+        {
+            self.keyboard_base = Some(prefs);
+            self.keyboard_conflict = false;
+        } else {
+            self.keyboard_conflict = self.keyboard_base.as_ref().is_some_and(|b| *b != prefs);
+        }
     }
     pub(super) fn keyboard_changed(&self) -> bool {
         self.keyboard_draft
@@ -68,11 +57,16 @@ impl RibbonCustomization {
     }
     pub(super) fn keyboard_catalog(&mut self, ui: &Ui) {
         let Some(draft) = &self.keyboard_draft else {
-            ui.plain_text("Keyboard shortcuts are unavailable.");
-            return;
+            return ui.plain_text("Keyboard shortcuts are unavailable.");
         };
-        let bindings = draft.catalog();
-        let mut default_aliases = draft.default_aliases();
+        let (bindings, default_aliases) = (draft.catalog(), draft.default_aliases());
+        self.keyboard_filters(ui);
+        self.keyboard_table(ui, &bindings);
+        self.keyboard_footer(ui, &bindings, default_aliases);
+        self.keyboard_editor(ui);
+    }
+
+    fn keyboard_filters(&mut self, ui: &Ui) {
         ui.plain_text("Keyboard shortcuts");
         ui.set_next_item_width(130.);
         ui.drop_list("Categories", CATEGORIES[self.keyboard_category])
@@ -89,49 +83,66 @@ impl RibbonCustomization {
         if ui.small_push_button("Clear") {
             self.keyboard_search.clear();
         }
+    }
+
+    fn keyboard_table(&mut self, ui: &Ui, bindings: &[BindingInfo]) {
         ui.child_window("##keyboard-list")
             .size([0., 190.])
             .border(true)
-            .build(|| {
-                ui.columns(4, "##keyboard-columns", true);
-                for title in ["Keys", "Command Name", "Type", "Category"] {
-                    ui.plain_text(title);
-                    ui.next_column();
-                }
-                ui.separator();
-                for binding in filtered(
-                    &bindings,
-                    &self.keyboard_search,
-                    self.keyboard_category,
-                    self.keyboard_kind,
-                ) {
-                    let label = format!("{}##{}", binding.chord, binding.action_id);
-                    let selected_key = ui
-                        .choice_row_config(label)
-                        .selected(self.keyboard_selected.as_deref() == Some(&binding.action_id))
-                        .build();
-                    ui.next_column();
-                    let selected_name = ui
-                        .choice_row_config(format!(
-                            "{}##name-{}",
-                            binding.display_name, binding.action_id
-                        ))
-                        .selected(self.keyboard_selected.as_deref() == Some(&binding.action_id))
-                        .build();
-                    if selected_key || selected_name {
-                        self.keyboard_selected = Some(binding.action_id.clone());
-                        self.keyboard_chord = binding.chord.clone();
-                        self.keyboard_alias = binding.alias.clone();
-                        self.keyboard_error = None;
-                    }
-                    ui.next_column();
-                    for value in [&binding.kind, &category(binding)] {
-                        ui.plain_text(value);
-                        ui.next_column();
-                    }
-                }
-                ui.columns(1, "##keyboard-columns-end", false);
-            });
+            .build(|| self.keyboard_table_columns(ui, bindings));
+    }
+
+    fn keyboard_table_columns(&mut self, ui: &Ui, bindings: &[BindingInfo]) {
+        ui.columns(4, "##keyboard-columns", true);
+        for title in ["Keys", "Command Name", "Type", "Category"] {
+            ui.plain_text(title);
+            ui.next_column();
+        }
+        ui.separator();
+        let rows = filtered(
+            bindings,
+            &self.keyboard_search,
+            self.keyboard_category,
+            self.keyboard_kind,
+        );
+        for binding in rows {
+            self.keyboard_binding_row(ui, binding);
+        }
+        ui.columns(1, "##keyboard-columns-end", false);
+    }
+
+    fn keyboard_binding_row(&mut self, ui: &Ui, binding: &BindingInfo) {
+        let sel = self.keyboard_selected.as_deref() == Some(&binding.action_id);
+        let a = ui
+            .choice_row_config(format!("{}##{}", binding.chord, binding.action_id))
+            .selected(sel)
+            .build();
+        ui.next_column();
+        let b = ui
+            .choice_row_config(format!(
+                "{}##name-{}",
+                binding.display_name, binding.action_id
+            ))
+            .selected(sel)
+            .build();
+        if a || b {
+            self.select_keyboard_binding(binding);
+        }
+        ui.next_column();
+        for value in [&binding.kind, &category(binding)] {
+            ui.plain_text(value);
+            ui.next_column();
+        }
+    }
+
+    fn select_keyboard_binding(&mut self, binding: &BindingInfo) {
+        self.keyboard_selected = Some(binding.action_id.clone());
+        self.keyboard_chord = binding.chord.clone();
+        self.keyboard_alias = binding.alias.clone();
+        self.keyboard_error = None;
+    }
+
+    fn keyboard_footer(&mut self, ui: &Ui, bindings: &[BindingInfo], mut default_aliases: bool) {
         if ui.check_row(
             "Use default multi-character command aliases",
             &mut default_aliases,
@@ -141,20 +152,24 @@ impl RibbonCustomization {
             self.close_after_apply = false;
         }
         if ui.push_button("Reset All Keys") {
-            if let Some(draft) = &mut self.keyboard_draft {
-                draft.reset_all_chords();
-            }
-            if let Some(id) = self.keyboard_selected.clone() {
-                self.refresh_keyboard_fields(&id);
-            }
-            self.close_after_apply = false;
+            self.reset_all_keyboard_chords();
         }
         ui.same_line();
         if ui.push_button("Copy to Clipboard") {
-            ui.set_clipboard_text(clipboard_table(&bindings));
+            ui.set_clipboard_text(clipboard_table(bindings));
         }
-        self.keyboard_editor(ui);
     }
+
+    fn reset_all_keyboard_chords(&mut self) {
+        if let Some(draft) = &mut self.keyboard_draft {
+            draft.reset_all_chords();
+        }
+        if let Some(id) = self.keyboard_selected.clone() {
+            self.refresh_keyboard_fields(&id);
+        }
+        self.close_after_apply = false;
+    }
+
     fn keyboard_editor(&mut self, ui: &Ui) {
         let Some(id) = self.keyboard_selected.clone() else {
             return;
@@ -164,24 +179,24 @@ impl RibbonCustomization {
         ui.input_text("Alias", &mut self.keyboard_alias).build();
         ui.tell_field("Alias", &self.keyboard_alias);
         ui.muted_text("Type the alias in the Command Window to start the command.");
+        self.keyboard_editor_buttons(ui, &id);
+        if let Some(error) = &self.keyboard_error {
+            ui.plain_text_wrapped(error);
+        }
+    }
+
+    fn keyboard_editor_buttons(&mut self, ui: &Ui, id: &str) {
         if ui.push_button("Set binding") {
-            let result = self.stage_binding(&id);
-            self.keyboard_error = result.err();
+            self.keyboard_error = self.stage_binding(id).err();
             self.close_after_apply = false;
         }
         ui.same_line();
         if ui.push_button("Reset binding") {
-            self.keyboard_error = self
-                .keyboard_draft
-                .as_mut()
-                .and_then(|draft| draft.reset(&id).err());
+            self.keyboard_error = self.keyboard_draft.as_mut().and_then(|d| d.reset(id).err());
             if self.keyboard_error.is_none() {
-                self.refresh_keyboard_fields(&id);
+                self.refresh_keyboard_fields(id);
             }
             self.close_after_apply = false;
-        }
-        if let Some(error) = &self.keyboard_error {
-            ui.plain_text_wrapped(error);
         }
     }
     fn stage_binding(&mut self, id: &str) -> Result<(), String> {
@@ -225,25 +240,27 @@ fn filtered<'a>(
     let query = query.trim().to_lowercase();
     let mut result: Vec<_> = bindings
         .iter()
-        .filter(|binding| {
-            let matches_text = binding.display_name.to_lowercase().contains(&query)
-                || binding.alias.to_lowercase().contains(&query);
-            let matches_category = match selected_category {
-                1 => category(binding) == "Application",
-                2 => category(binding) == "View",
-                3 => category(binding) == "Sketch",
-                _ => true,
-            };
-            let matches_kind = match selected_kind {
-                1 => binding.kind == "builtin",
-                2 => binding.kind == "command",
-                _ => true,
-            };
-            matches_text && matches_category && matches_kind
-        })
+        .filter(|b| matches_binding(b, &query, selected_category, selected_kind))
         .collect();
     result.sort_by_key(|binding| binding.display_name.to_lowercase());
     result
+}
+
+fn matches_binding(b: &BindingInfo, query: &str, cat: usize, kind: usize) -> bool {
+    let text =
+        b.display_name.to_lowercase().contains(query) || b.alias.to_lowercase().contains(query);
+    let in_cat = match cat {
+        1 => category(b) == "Application",
+        2 => category(b) == "View",
+        3 => category(b) == "Sketch",
+        _ => true,
+    };
+    let in_kind = match kind {
+        1 => b.kind == "builtin",
+        2 => b.kind == "command",
+        _ => true,
+    };
+    text && in_cat && in_kind
 }
 fn clipboard_table(bindings: &[BindingInfo]) -> String {
     let mut rows = vec!["Keys\tCommand Name\tType\tCategory".to_owned()];

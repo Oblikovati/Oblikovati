@@ -23,32 +23,13 @@ impl NavigationBar {
         state: &GuiCommandState,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        if std::mem::take(&mut self.rotate_opening) {
-            self.rotate_document = state.document;
-            self.rotate_dock.set_open(self.rotate_document.is_some());
-        }
-        if self.rotate_document.is_none() || self.rotate_document != state.document {
-            self.rotate_document = None;
-            self.rotate_dock.set_open(false);
+        if !self.sync_rotate_document(state.document) {
             return;
         }
         Self::center_dockable(ui, ROTATE_TITLE, ROTATE_SIZE);
-        let mut open = true;
-        let mut closed = false;
+        let (mut open, mut closed) = (true, false);
         Self::dockable_window(ui, ROTATE_TITLE, &mut open).build(|| {
-            let increment = self.increment.get_or_insert(DEFAULT_INCREMENT);
-            ui.input_float("Increment", increment).build();
-            ui.tell_field("Increment", &increment.to_string());
-            let radians = f64::from(*increment).to_radians();
-            for (index, (label, [yaw, pitch, roll])) in ROTATE_BUTTONS.into_iter().enumerate() {
-                if index % 2 == 1 {
-                    ui.same_line();
-                }
-                if crate::widget_abi::button(ui, label, [44., 0.]) {
-                    actions.extend(turn_commands([yaw, pitch, roll].map(|part| part * radians)));
-                }
-            }
-            closed = rotate_ending_buttons(ui, actions);
+            closed = self.draw_rotate_body(ui, actions);
         });
         if !open {
             actions.push(GuiShellAction::ViewCommand(
@@ -60,6 +41,35 @@ impl NavigationBar {
             self.rotate_dock.set_open(false);
             self.end(actions);
         }
+    }
+
+    fn sync_rotate_document(&mut self, document: Option<u64>) -> bool {
+        if std::mem::take(&mut self.rotate_opening) {
+            self.rotate_document = document;
+            self.rotate_dock.set_open(document.is_some());
+        }
+        if self.rotate_document.is_none() || self.rotate_document != document {
+            self.rotate_document = None;
+            self.rotate_dock.set_open(false);
+            return false;
+        }
+        true
+    }
+
+    fn draw_rotate_body(&mut self, ui: &Ui, actions: &mut Vec<GuiShellAction>) -> bool {
+        let increment = self.increment.get_or_insert(DEFAULT_INCREMENT);
+        ui.input_float("Increment", increment).build();
+        ui.tell_field("Increment", &increment.to_string());
+        let radians = f64::from(*increment).to_radians();
+        for (index, (label, axes)) in ROTATE_BUTTONS.into_iter().enumerate() {
+            if index % 2 == 1 {
+                ui.same_line();
+            }
+            if crate::widget_abi::button(ui, label, [44., 0.]) {
+                actions.extend(turn_commands(axes.map(|part| part * radians)));
+            }
+        }
+        rotate_ending_buttons(ui, actions)
     }
 }
 fn turn_commands([yaw, pitch, roll]: [f64; 3]) -> Vec<GuiShellAction> {

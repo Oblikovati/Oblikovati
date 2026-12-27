@@ -42,18 +42,10 @@ impl ComponentRows<'_> {
         can_change: bool,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        self.ui
-            .menu_row_config("Component Settings")
-            .enabled(false)
-            .build();
+        self.draw_disabled_rows(&["Component Settings"]);
         for (label, checked, choice) in switches(row) {
-            if self
-                .ui
-                .menu_row_config(label)
-                .selected(checked)
-                .enabled(can_change)
-                .build()
-            {
+            let item = self.ui.menu_row_config(label).selected(checked);
+            if item.enabled(can_change).build() {
                 actions.push(self.action(choice));
             }
         }
@@ -90,17 +82,11 @@ impl ComponentRows<'_> {
         let owned = row.path.len() == 1;
         let path = || row.path.clone();
         let props = GuiBrowserChoice::OccurrenceProperties(path());
+        let free_move = GuiBrowserChoice::FreeMoveOccurrence(path());
+        let delete = GuiBrowserChoice::DeleteOccurrence(path());
         let rows = [
-            (
-                "Free Move",
-                can_change && !row.suppressed,
-                GuiBrowserChoice::FreeMoveOccurrence(path()),
-            ),
-            (
-                "Delete",
-                can_change,
-                GuiBrowserChoice::DeleteOccurrence(path()),
-            ),
+            ("Free Move", can_change && !row.suppressed, free_move),
+            ("Delete", can_change, delete),
             ("iProperties", owned, props.clone()),
             ("Properties", owned, props),
         ];
@@ -157,13 +143,22 @@ impl ComponentRows<'_> {
             (default.as_str(), row.bom_override.is_empty(), BOM_DEFAULT),
             ("Reference", is_ref, BOM_REFERENCE),
         ] {
-            if self.ui.menu_row_config(label).selected(checked).build() {
-                let choice = GuiBrowserChoice::SetOccurrenceStructure {
-                    path: row.path.clone(),
-                    structure,
-                };
-                actions.push(self.action(choice));
-            }
+            self.structure_row(row, label, checked, structure, actions);
+        }
+    }
+
+    fn structure_row(
+        &self,
+        row: &GuiBrowserOccurrence,
+        label: &str,
+        checked: bool,
+        structure: oblikovati_api::types::BOMStructure,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
+        if self.ui.menu_row_config(label).selected(checked).build() {
+            let path = row.path.clone();
+            let choice = GuiBrowserChoice::SetOccurrenceStructure { path, structure };
+            actions.push(self.action(choice));
         }
     }
 }

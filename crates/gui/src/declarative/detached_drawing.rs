@@ -81,16 +81,7 @@ impl GuiDetachedDrawing {
     ) -> Result<GuiDetachedDrawingFrame, String> {
         let scale = window.backing_scale * state.ui_scale.unwrap_or_default().font();
         crate::ui_scale::check_font_pixels(scale)?;
-        let row = state
-            .documents
-            .iter()
-            .find(|r| r.id == self.document)
-            .ok_or_else(|| {
-                format!(
-                    "drawing window of document {}: expected an open drawing",
-                    self.document
-                )
-            })?;
+        let row = open_drawing_row(state, self.document)?;
         let _restore = RestorePrimaryContext::park();
         let mut context = activate(&mut self.context)?;
         let drawn = self
@@ -120,12 +111,7 @@ impl GuiDetachedDrawing {
         prepare(context, (window, scale), state, events);
         let (size, mut actions, told) =
             (context.io().display_size, Vec::new(), begin_frame_capture());
-        let ui = context.frame();
-        crate::widget_abi::window_geometry(ui, [0.; 2], size, Condition::Always);
-        ui.window("##detached-drawing")
-            .flags(full_window())
-            .build(|| self.tab_and_sheet(ui, size, (state, row), &mut actions));
-        let properties = self.menu.properties.panel(ui, state);
+        let properties = self.draw_ui(context, size, (state, row), &mut actions);
         let accessible_widgets = finish_frame_capture(told, [scale; 2]);
         let draws = context.render();
         properties?;
@@ -135,6 +121,21 @@ impl GuiDetachedDrawing {
             actions,
             accessible_widgets,
         })
+    }
+
+    fn draw_ui(
+        &mut self,
+        context: &mut Context,
+        size: [f32; 2],
+        (state, row): (&GuiCommandState, &DocumentInfo),
+        actions: &mut Vec<GuiShellAction>,
+    ) -> Result<(), String> {
+        let ui = context.frame();
+        crate::widget_abi::window_geometry(ui, [0.; 2], size, Condition::Always);
+        ui.window("##detached-drawing")
+            .flags(full_window())
+            .build(|| self.tab_and_sheet(ui, size, (state, row), actions));
+        self.menu.properties.panel(ui, state)
     }
 
     fn tab_and_sheet(
@@ -173,6 +174,14 @@ impl Drop for GuiDetachedDrawing {
         // imgui-rs 0.12 ends the current frame when any context drops.
         drop(self.context.take());
     }
+}
+
+fn open_drawing_row(state: &GuiCommandState, document: u64) -> Result<&DocumentInfo, String> {
+    state
+        .documents
+        .iter()
+        .find(|r| r.id == document)
+        .ok_or_else(|| format!("drawing window of document {document}: expected an open drawing"))
 }
 
 fn prepare(

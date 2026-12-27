@@ -51,20 +51,28 @@ impl AppearanceEditorUi {
         let form = &mut self.form;
         Self::dockable_window(ui, &title, &mut is_open)
             .without_scroll()
-            .build(|| {
-                name_row(ui, windows, editor, asked);
-                preview(ui, editor, asked);
-                refusals(ui, [&windows.refusal, &form.refusal]);
-                information(ui, form, editor, asked);
-                let footer = ui.frame_height_with_spacing();
-                let requests = form.draw(ui, &editor.sections, footer);
-                asked.extend(requests.into_iter().map(|request| request.of(None)));
-                answers(ui, editor.is_changed, asked);
-            });
+            .build(|| draw_editor_body(ui, form, windows, editor, asked));
         if !is_open {
             asked.push(Ask::Close);
         }
     }
+}
+
+fn draw_editor_body(
+    ui: &Ui,
+    form: &mut FormUi,
+    windows: &GuiAppearanceWindows,
+    editor: &GuiAppearanceEditor,
+    asked: &mut Vec<Ask>,
+) {
+    name_row(ui, windows, editor, asked);
+    preview(ui, editor, asked);
+    refusals(ui, [&windows.refusal, &form.refusal]);
+    information(ui, form, editor, asked);
+    let footer = ui.frame_height_with_spacing();
+    let requests = form.draw(ui, &editor.sections, footer);
+    asked.extend(requests.into_iter().map(|request| request.of(None)));
+    answers(ui, editor.is_changed, asked);
 }
 
 fn refusals(ui: &Ui, causes: [&String; 2]) {
@@ -101,9 +109,12 @@ fn preview(ui: &Ui, editor: &GuiAppearanceEditor, asked: &mut Vec<Ask>) {
     if ui.push_button("Preview Options") {
         ui.open_popup(PREVIEW_MENU);
     }
-    let Some(_menu) = ui.popup_menu(PREVIEW_MENU) else {
-        return;
-    };
+    if let Some(_menu) = ui.popup_menu(PREVIEW_MENU) {
+        preview_menu_items(ui, editor, asked);
+    }
+}
+
+fn preview_menu_items(ui: &Ui, editor: &GuiAppearanceEditor, asked: &mut Vec<Ask>) {
     if let Some(_scenes) = ui.sub_menu("Scene") {
         let chosen = marked(ui, &PreviewScene::ALL, editor.scene, PreviewScene::label);
         asked.extend(chosen.map(Ask::SetScene));
@@ -141,12 +152,11 @@ fn information(ui: &Ui, form: &mut FormUi, editor: &GuiAppearanceEditor, asked: 
         return;
     }
     let mut now = editor.information.clone();
-    let fields = [
+    for (caption, text) in [
         ("Name", &mut now.name),
         ("Description", &mut now.description),
         ("Keywords", &mut now.keywords),
-    ];
-    for (caption, text) in fields {
+    ] {
         ui.input_text(caption, text).build();
         ui.tell_field(caption, text);
     }

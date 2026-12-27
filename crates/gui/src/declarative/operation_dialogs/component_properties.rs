@@ -88,22 +88,30 @@ impl ComponentPropertiesUi {
         };
         Self::fit_dockable(ui, WINDOW, POSITION, SIZE);
         let (mut open, mut close) = (true, false);
-        Self::dockable_window(ui, WINDOW, &mut open).build(|| {
-            crate::accessibility::record_dialog(ui, WINDOW);
-            ui.child_window("##component-pages")
-                .size([0., -FOOTER_HEIGHT])
-                .build(|| {
-                    if let Some(_tabs) = ui.tab_bar("##component-properties") {
-                        tabs(ui, state, shown, actions);
-                    }
-                });
-            ui.separator();
-            close = crate::widget_abi::button(ui, "Done", [84., 0.]);
-        });
+        Self::dockable_window(ui, WINDOW, &mut open)
+            .build(|| close = draw_properties_body(ui, state, shown, actions));
         if !open || close {
             actions.push(GuiShellAction::CloseComponentProperties);
         }
     }
+}
+
+fn draw_properties_body(
+    ui: &Ui,
+    state: &GuiCommandState,
+    shown: &GuiComponentProperties,
+    actions: &mut Vec<GuiShellAction>,
+) -> bool {
+    crate::accessibility::record_dialog(ui, WINDOW);
+    ui.child_window("##component-pages")
+        .size([0., -FOOTER_HEIGHT])
+        .build(|| {
+            if let Some(_tabs) = ui.tab_bar("##component-properties") {
+                tabs(ui, state, shown, actions);
+            }
+        });
+    ui.separator();
+    crate::widget_abi::button(ui, "Done", [84., 0.])
 }
 
 fn tabs(
@@ -119,18 +127,22 @@ fn tabs(
     }
     if let Some(_tab) = ui.page_tab("Occurrence") {
         let doc = state.document.unwrap_or(0);
-        actions.extend(
-            occurrence_page(ui, shown).map(|c| GuiShellAction::BrowserChoice {
+        if let Some(choice) = occurrence_page(ui, shown) {
+            actions.push(GuiShellAction::BrowserChoice {
                 document: doc,
-                choice: c,
-            }),
-        );
+                choice,
+            });
+        }
     }
     if let Some(_tab) = ui.page_tab("Physical") {
-        match &shown.mass {
-            Ok(mass) => physical_page(ui, mass),
-            Err(cause) => ui.plain_text_wrapped(cause),
-        }
+        physical_tab_body(ui, &shown.mass);
+    }
+}
+
+fn physical_tab_body(ui: &Ui, mass: &Result<GuiComponentMass, String>) {
+    match mass {
+        Ok(mass) => physical_page(ui, mass),
+        Err(cause) => ui.plain_text_wrapped(cause),
     }
 }
 
@@ -174,25 +186,26 @@ fn occurrence_page(ui: &Ui, shown: &GuiComponentProperties) -> Option<GuiBrowser
 }
 
 fn display_switches(ui: &Ui, shown: &GuiComponentProperties) -> Option<GuiBrowserChoice> {
-    let (can, path) = (!shown.is_virtual, || shown.path.clone());
+    use GuiBrowserChoice as C;
+    let can = !shown.is_virtual;
     let mut change = None;
-    let (mut visible, mut enabled, mut grounded) = (shown.visible, shown.enabled, shown.grounded);
-    if crate::accessibility::checkbox(ui, "Visible", &mut visible, can) {
-        change = Some(GuiBrowserChoice::SetOccurrenceVisible {
-            path: path(),
-            visible,
+    let (mut vis, mut en, mut gnd) = (shown.visible, shown.enabled, shown.grounded);
+    if crate::accessibility::checkbox(ui, "Visible", &mut vis, can) {
+        change = Some(C::SetOccurrenceVisible {
+            path: shown.path.clone(),
+            visible: vis,
         });
     }
-    if crate::accessibility::checkbox(ui, "Enabled", &mut enabled, can) {
-        change = Some(GuiBrowserChoice::SetOccurrenceEnabled {
-            path: path(),
-            enabled,
+    if crate::accessibility::checkbox(ui, "Enabled", &mut en, can) {
+        change = Some(C::SetOccurrenceEnabled {
+            path: shown.path.clone(),
+            enabled: en,
         });
     }
-    if crate::accessibility::checkbox(ui, "Grounded", &mut grounded, can) {
-        change = Some(GuiBrowserChoice::SetOccurrenceGrounded {
-            path: path(),
-            grounded,
+    if crate::accessibility::checkbox(ui, "Grounded", &mut gnd, can) {
+        change = Some(C::SetOccurrenceGrounded {
+            path: shown.path.clone(),
+            grounded: gnd,
         });
     }
     change

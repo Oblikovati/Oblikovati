@@ -17,20 +17,28 @@ pub(super) fn draw(
     asked: &mut Vec<GuiRelationshipAction>,
 ) {
     let mut open = true;
-    let window = ui.window(WARNING).opened(&mut open);
-    let window = window.position(POSITION, Condition::Appearing);
-    let window = window.size(SIZE, Condition::Always);
-    window.flags(WindowFlags::NO_DOCKING).build(|| {
-        crate::accessibility::record_dialog(ui, WARNING);
-        ui.plain_text_wrapped(explanation(warning));
-        for (label, answer) in choices(warning) {
-            if crate::widget_abi::button(ui, label, BUTTON) {
-                asked.push(GuiRelationshipAction::Answer(answer));
-            }
-        }
-    });
+    ui.window(WARNING)
+        .opened(&mut open)
+        .position(POSITION, Condition::Appearing)
+        .size(SIZE, Condition::Always)
+        .flags(WindowFlags::NO_DOCKING)
+        .build(|| draw_conflict_body(ui, warning, asked));
     if !open {
         asked.push(GuiRelationshipAction::Answer(GuiConflictAnswer::Cancel));
+    }
+}
+
+fn draw_conflict_body(
+    ui: &Ui,
+    warning: GuiRelationshipConflict,
+    asked: &mut Vec<GuiRelationshipAction>,
+) {
+    crate::accessibility::record_dialog(ui, WARNING);
+    ui.plain_text_wrapped(explanation(warning));
+    for (label, answer) in choices(warning) {
+        if crate::widget_abi::button(ui, label, BUTTON) {
+            asked.push(GuiRelationshipAction::Answer(answer));
+        }
     }
 }
 
@@ -50,6 +58,20 @@ const fn explanation(warning: GuiRelationshipConflict) -> &'static str {
     }
 }
 
+const SINGLE_CHOICES: [(&str, GuiConflictAnswer); 4] = [
+    ("Edit the relationship", GuiConflictAnswer::Edit),
+    ("Cancel the operation", GuiConflictAnswer::Cancel),
+    ("Accept the relationship", GuiConflictAnswer::Accept),
+    ("Diagnose the relationship", GuiConflictAnswer::Diagnose),
+];
+
+const MULTI_CHOICES: [(&str, GuiConflictAnswer); 4] = [
+    ("Edit the relationships", GuiConflictAnswer::Edit),
+    ("Cancel the operation", GuiConflictAnswer::Cancel),
+    ("Accept the relationships", GuiConflictAnswer::Accept),
+    ("Diagnose the relationships", GuiConflictAnswer::Diagnose),
+];
+
 const fn choices(warning: GuiRelationshipConflict) -> [(&'static str, GuiConflictAnswer); 4] {
     use GuiConflictAnswer::{Accept, Cancel, Diagnose, Edit};
     match (warning.undo, warning.count) {
@@ -59,17 +81,7 @@ const fn choices(warning: GuiRelationshipConflict) -> [(&'static str, GuiConflic
             ("Continue", Accept),
             ("Diagnose the relationship", Diagnose),
         ],
-        (None, 0 | 1) => [
-            ("Edit the relationship", Edit),
-            ("Cancel the operation", Cancel),
-            ("Accept the relationship", Accept),
-            ("Diagnose the relationship", Diagnose),
-        ],
-        _ => [
-            ("Edit the relationships", Edit),
-            ("Cancel the operation", Cancel),
-            ("Accept the relationships", Accept),
-            ("Diagnose the relationships", Diagnose),
-        ],
+        (None, 0 | 1) => SINGLE_CHOICES,
+        _ => MULTI_CHOICES,
     }
 }

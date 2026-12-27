@@ -36,23 +36,25 @@ pub(crate) fn expanded_panel_count_with_collapsed(
     separator: f32,
     available: f32,
 ) -> usize {
+    let gaps = separator * widths.len().saturating_sub(1) as f32;
     (1..=widths.len())
         .rev()
-        .find(|expanded| {
-            let panels: f32 = widths
-                .iter()
-                .enumerate()
-                .map(|(index, width)| {
-                    if index < *expanded {
-                        *width
-                    } else {
-                        collapsed.get(index).copied().unwrap_or(0.)
-                    }
-                })
-                .sum();
-            panels + separator * widths.len().saturating_sub(1) as f32 <= available
-        })
+        .find(|&expanded| row_width_with_collapsed(widths, collapsed, expanded) + gaps <= available)
         .unwrap_or(0)
+}
+
+fn row_width_with_collapsed(widths: &[f32], collapsed: &[f32], expanded: usize) -> f32 {
+    widths
+        .iter()
+        .enumerate()
+        .map(|(i, &w)| {
+            if i < expanded {
+                w
+            } else {
+                collapsed.get(i).copied().unwrap_or(0.)
+            }
+        })
+        .sum()
 }
 
 fn ribbon_row_width(widths: &[f32], expanded: usize, separator: f32, collapsed: f32) -> f32 {

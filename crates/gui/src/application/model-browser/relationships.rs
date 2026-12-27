@@ -172,34 +172,51 @@ impl RelationshipsDialog {
         if self.opening {
             self.bind_document(state.document);
         }
-        let Some(shown) = self.shown else {
-            return;
-        };
-        let mut request = None;
-        let mut done = false;
-        let mut open = true;
-        // Beside the model, since what it chooses shows behind it.
-        Self::fit_dockable(
-            ui,
-            TITLE,
-            [ui.io().display_size[0] - SIZE[0] - 10., 170.],
-            SIZE,
-        );
-        Self::dockable_window(ui, TITLE, &mut open).build(|| {
-            ui.plain_text(format!("Selected: {}", row_name(browser, shown)));
-            let (parents, children) = relations_of(browser, shown);
-            self.list(ui, browser, "Parents", &parents, &mut request);
-            self.list(ui, browser, "Children", &children, &mut request);
-            ui.separator();
-            done = crate::widget_abi::button(ui, "Done", [80., 0.]);
-        });
+        let Some(shown) = self.shown else { return };
+        let (request, keep) = self.draw_panel_window(ui, browser, shown);
         self.follow(request, state, actions);
-        if done || !open {
-            self.shown = None;
-            self.document = None;
-            self.dock_state.set_open(false);
+        if !keep {
+            self.close_panel();
         }
     }
+
+    fn draw_panel_window(
+        &self,
+        ui: &Ui,
+        browser: &GuiModelBrowser,
+        shown: RelatedRow,
+    ) -> (Option<RowRequest>, bool) {
+        let (mut request, mut done, mut open) = (None, false, true);
+        // Beside the model, since what it chooses shows behind it.
+        let pos = [ui.io().display_size[0] - SIZE[0] - 10., 170.];
+        Self::fit_dockable(ui, TITLE, pos, SIZE);
+        Self::dockable_window(ui, TITLE, &mut open).build(|| {
+            done = self.draw_panel_body(ui, browser, shown, &mut request);
+        });
+        (request, !done && open)
+    }
+
+    fn draw_panel_body(
+        &self,
+        ui: &Ui,
+        browser: &GuiModelBrowser,
+        shown: RelatedRow,
+        request: &mut Option<RowRequest>,
+    ) -> bool {
+        ui.plain_text(format!("Selected: {}", row_name(browser, shown)));
+        let (parents, children) = relations_of(browser, shown);
+        self.list(ui, browser, "Parents", &parents, request);
+        self.list(ui, browser, "Children", &children, request);
+        ui.separator();
+        crate::widget_abi::button(ui, "Done", [80., 0.])
+    }
+
+    fn close_panel(&mut self) {
+        self.shown = None;
+        self.document = None;
+        self.dock_state.set_open(false);
+    }
+
     fn list(
         &self,
         ui: &Ui,
@@ -212,26 +229,45 @@ impl RelationshipsDialog {
         ui.child_window(format!("##relations-{heading}"))
             .size([0., LIST_HEIGHT])
             .border(true)
-            .build(|| {
-                if rows.is_empty() {
-                    ui.muted_text(NO_ROWS);
-                }
-                for row in rows {
-                    let _row = ui.push_id(format!("{row:?}"));
-                    if crate::widget_abi::button(ui, ">", GO_BUTTON) {
-                        *request = Some(RowRequest::Show(*row));
-                    }
-                    ui.same_line();
-                    let name = row_name(browser, *row);
-                    if ui
-                        .choice_row_config(&name)
-                        .selected(self.chosen == Some(*row))
-                        .build()
-                    {
-                        *request = Some(RowRequest::Choose(*row));
-                    }
-                }
-            });
+            .build(|| self.draw_list_rows(ui, browser, rows, request));
+    }
+
+    fn draw_list_rows(
+        &self,
+        ui: &Ui,
+        browser: &GuiModelBrowser,
+        rows: &[RelatedRow],
+        request: &mut Option<RowRequest>,
+    ) {
+        if rows.is_empty() {
+            ui.muted_text(NO_ROWS);
+        }
+        for &row in rows {
+            if let Some(next) = self.draw_list_row(ui, browser, row) {
+                *request = Some(next);
+            }
+        }
+    }
+
+    fn draw_list_row(
+        &self,
+        ui: &Ui,
+        browser: &GuiModelBrowser,
+        row: RelatedRow,
+    ) -> Option<RowRequest> {
+        let _row = ui.push_id(format!("{row:?}"));
+        let mut req =
+            crate::widget_abi::button(ui, ">", GO_BUTTON).then_some(RowRequest::Show(row));
+        ui.same_line();
+        let name = row_name(browser, row);
+        if ui
+            .choice_row_config(&name)
+            .selected(self.chosen == Some(row))
+            .build()
+        {
+            req = Some(RowRequest::Choose(row));
+        }
+        req
     }
     fn follow(
         &mut self,
@@ -257,24 +293,25 @@ impl RelationshipsDialog {
         state: &GuiCommandState,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        let document = state.document.unwrap_or(0);
-        match row {
-            RelatedRow::Origin(place) => {
-                self.chosen_origin = Some(place);
-                actions.push(GuiShellAction::BrowserChoice {
-                    document,
-                    choice: crate::GuiBrowserChoice::Nothing,
-                });
-            }
-            RelatedRow::Sketch(sketch) => actions.push(GuiShellAction::SelectBrowserSketch {
-                document,
-                sketch,
-                toggle: false,
-            }),
-            RelatedRow::Feature(feature) => {
-                actions.push(GuiShellAction::SelectBrowserFeature { document, feature });
-            }
+        if let RelatedRow::Origin(place) = row {
+            self.chosen_origin = Some(place);
         }
+        actions.push(browser_choice_action(state.document.unwrap_or(0), row));
+    }
+}
+
+fn browser_choice_action(document: u64, row: RelatedRow) -> GuiShellAction {
+    match row {
+        RelatedRow::Origin(_) => GuiShellAction::BrowserChoice {
+            document,
+            choice: crate::GuiBrowserChoice::Nothing,
+        },
+        RelatedRow::Sketch(sketch) => GuiShellAction::SelectBrowserSketch {
+            document,
+            sketch,
+            toggle: false,
+        },
+        RelatedRow::Feature(feature) => GuiShellAction::SelectBrowserFeature { document, feature },
     }
 }
 

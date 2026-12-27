@@ -54,28 +54,24 @@ pub(super) fn scroll_arrows(
     moved: &mut bool,
     more_to_the_right: bool,
 ) {
-    let start = ui.window_content_region_min()[0];
-    ui.set_cursor_pos([
-        start + available - ARROWS_WIDTH + 4.,
-        ui.window_content_region_min()[1],
-    ]);
-    {
-        let _at_start = ui.begin_disabled(*first == 0);
-        let pressed = ui.push_button("<##tabs-left");
-        crate::accessibility::record_button(ui, "Earlier tabs", *first > 0);
-        if pressed {
-            *first = first.saturating_sub(1);
-            *moved = true;
-        }
+    let min = ui.window_content_region_min();
+    ui.set_cursor_pos([min[0] + available - ARROWS_WIDTH + 4., min[1]]);
+    if draw_scroll_arrow(ui, "<##tabs-left", "Earlier tabs", *first > 0) {
+        *first = first.saturating_sub(1);
+        *moved = true;
     }
     ui.same_line();
-    let _at_end = ui.begin_disabled(!more_to_the_right);
-    let pressed = ui.push_button(">##tabs-right");
-    crate::accessibility::record_button(ui, "Later tabs", more_to_the_right);
-    if pressed {
+    if draw_scroll_arrow(ui, ">##tabs-right", "Later tabs", more_to_the_right) {
         *first += 1;
         *moved = true;
     }
+}
+
+fn draw_scroll_arrow(ui: &Ui, label: &str, name: &str, enabled: bool) -> bool {
+    let _disabled = ui.begin_disabled(!enabled);
+    let pressed = ui.push_button(label);
+    crate::accessibility::record_button(ui, name, enabled);
+    pressed
 }
 #[cfg(test)]
 mod tests {

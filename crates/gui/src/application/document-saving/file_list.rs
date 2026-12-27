@@ -100,7 +100,7 @@ impl FolderBrowser {
             let hit = self.file_row(ui, row);
             boxes.push((row.name.clone(), hit.minimum, hit.maximum));
             over_a_row |= hit.hovered;
-            self.row_actions(ui, row, hit.chosen, hit.hovered, outcome);
+            self.row_actions(ui, row, (hit.chosen, hit.hovered), outcome);
             continue_the_grid(ui, self.view);
         }
         let menu_bounds = self.row_menu_bounds;
@@ -111,25 +111,30 @@ impl FolderBrowser {
         &mut self,
         ui: &Ui,
         row: &FolderEntry,
-        chosen: bool,
-        hovered: bool,
+        (chosen, hovered): (bool, bool),
         outcome: &mut ListingOutcome,
     ) {
         if hovered && ui.is_mouse_double_clicked(MouseButton::Left) {
-            if row.is_folder {
-                outcome.entered = Some(row.name.clone());
-            } else {
-                self.request = FileRequest::Open(row.name.clone());
-            }
-            return;
+            return self.activate_row(row, outcome);
         }
         if hovered && ui.is_mouse_clicked(MouseButton::Right) && !row.is_folder {
             self.menu_row = Some(row.name.clone());
             ui.open_popup(ROW_MENU);
         }
-        if !chosen {
-            return;
+        if chosen {
+            self.select_clicked_row(row, outcome);
         }
+    }
+
+    fn activate_row(&mut self, row: &FolderEntry, outcome: &mut ListingOutcome) {
+        if row.is_folder {
+            outcome.entered = Some(row.name.clone());
+        } else {
+            self.request = FileRequest::Open(row.name.clone());
+        }
+    }
+
+    fn select_clicked_row(&mut self, row: &FolderEntry, outcome: &mut ListingOutcome) {
         self.several.clear();
         if !row.is_folder {
             self.folder_highlight = None;
@@ -223,25 +228,30 @@ impl FolderBrowser {
         }
     }
     fn file_row(&self, ui: &Ui, row: &FolderEntry) -> RowHit {
-        let highlighted = self.selected.as_deref() == Some(row.name.as_str())
-            || self.folder_highlight.as_deref() == Some(row.name.as_str())
-            || self.several.contains(&row.name);
+        let highlighted = self.is_row_highlighted(&row.name);
         match (self.view, FileCell::of_view(self.view)) {
             (FileListView::Details, _) => details_row(ui, row, highlighted),
             (_, Some(cell)) => {
                 let path = super::folder_browser::full_path(&self.folder, &row.name);
-                let chosen = cell_row(ui, row, highlighted, cell, self.file_pictures.get(&path));
-                RowHit::current(ui, chosen)
+                RowHit::current(
+                    ui,
+                    cell_row(ui, row, highlighted, cell, self.file_pictures.get(&path)),
+                )
             }
             (_, None) => {
-                let chosen = crate::widget_abi::dialog_selectable(
+                let label = super::folder_browser::row_label(row);
+                RowHit::current(
                     ui,
-                    &super::folder_browser::row_label(row),
-                    highlighted,
-                );
-                RowHit::current(ui, chosen)
+                    crate::widget_abi::dialog_selectable(ui, &label, highlighted),
+                )
             }
         }
+    }
+
+    fn is_row_highlighted(&self, name: &str) -> bool {
+        self.selected.as_deref() == Some(name)
+            || self.folder_highlight.as_deref() == Some(name)
+            || self.several.iter().any(|item| item == name)
     }
     /// The files a view needs a stored picture of, in the order it lists them.
     pub(crate) fn listed_for_pictures(&self, filter: FileFilter<'_>) -> Vec<String> {

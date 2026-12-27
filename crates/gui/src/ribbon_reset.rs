@@ -26,9 +26,8 @@ impl DocumentRibbon {
         let Some(_popup) = ui.modal_dialog(RESET_TITLE) else {
             return;
         };
-        ui.plain_text_wrapped(
-            "All ribbon user interface customizations will be removed. The ribbon will return to its default layout. Continue?",
-        );
+        let msg = "All ribbon user interface customizations will be removed. The ribbon will return to its default layout. Continue?";
+        ui.plain_text_wrapped(msg);
         if let Some(error) = &self.reset_error {
             ui.plain_text_wrapped(error);
         }
@@ -57,23 +56,24 @@ impl DocumentRibbon {
         self.display = Default::default();
         self.panels = Default::default();
         self.tips = Default::default();
-        let sketch = state.authoring == GuiAuthoringContext::Sketch;
-        let sketch3d = state.active_spatial_sketch.is_some();
-        let freeform = state.authoring == GuiAuthoringContext::Freeform;
-        let analysis = state.authoring == GuiAuthoringContext::ShapeGenerator;
-        let repair = false;
-        let tabs = document_tabs(
-            &document_ribbon_key(state),
-            sketch,
-            sketch3d,
-            freeform,
-            analysis,
-            active_sheet_metal(state),
-            repair,
-        );
-        self.select_tab(contextual_tab(
-            &tabs, sketch, sketch3d, freeform, analysis, repair,
-        ));
+        self.select_tab(default_reset_tab(state));
         Ok(())
     }
+}
+
+fn default_reset_tab(state: &GuiCommandState) -> RibbonTab {
+    let sketch = state.authoring == GuiAuthoringContext::Sketch;
+    let sketch3d = state.active_spatial_sketch.is_some();
+    let freeform = state.authoring == GuiAuthoringContext::Freeform;
+    let analysis = state.authoring == GuiAuthoringContext::ShapeGenerator;
+    let tabs = document_tabs(
+        &document_ribbon_key(state),
+        sketch,
+        sketch3d,
+        freeform,
+        analysis,
+        active_sheet_metal(state),
+        false,
+    );
+    contextual_tab(&tabs, sketch, sketch3d, freeform, analysis, false)
 }

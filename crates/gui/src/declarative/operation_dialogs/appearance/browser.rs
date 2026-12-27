@@ -45,20 +45,29 @@ impl AppearanceBrowserUi {
         Self::fit_dockable(ui, WINDOW, POSITION, SIZE);
         let mut is_open = true;
         let search = &mut self.search;
-        Self::dockable_window(ui, WINDOW, &mut is_open).build(|| {
-            ui.set_next_item_width(180.);
-            ui.input_text("##search", search).hint("Search").build();
-            ui.tell_field("Search Appearances", search);
-            ui.same_line();
-            creation_menu::draw(ui, "Create Appearance", &windows.kinds, false, asked);
-            let half = ui.content_region_avail()[1] / 2.;
-            document_list(ui, browser, search, half, asked);
-            library_list(ui, browser, search);
-        });
+        Self::dockable_window(ui, WINDOW, &mut is_open)
+            .build(|| draw_browser_body(ui, windows, browser, search, asked));
         if !is_open {
             asked.push(Ask::CloseBrowser);
         }
     }
+}
+
+fn draw_browser_body(
+    ui: &Ui,
+    windows: &GuiAppearanceWindows,
+    browser: &GuiAppearanceBrowser,
+    search: &mut String,
+    asked: &mut Vec<Ask>,
+) {
+    ui.set_next_item_width(180.);
+    ui.input_text("##search", search).hint("Search").build();
+    ui.tell_field("Search Appearances", search);
+    ui.same_line();
+    creation_menu::draw(ui, "Create Appearance", &windows.kinds, false, asked);
+    let half = ui.content_region_avail()[1] / 2.;
+    document_list(ui, browser, search, half, asked);
+    library_list(ui, browser, search);
 }
 
 fn document_list(
@@ -75,18 +84,25 @@ fn document_list(
         return;
     }
     for item in known {
-        let _scope = ui.push_id(&item.id);
-        let press = row(ui, item, item.id == browser.selected);
-        if press == RowPress::Menu {
-            ui.open_popup(ROW_MENU);
-        }
-        if press == RowPress::Choose {
-            let is_double = ui.is_mouse_double_clicked(MouseButton::Left);
-            let ask = if is_double { Ask::Edit } else { Ask::Select };
-            asked.push(ask(item.id.clone()));
-        }
-        row_menu(ui, item, asked);
+        draw_document_row(ui, item, item.id == browser.selected, asked);
     }
+}
+
+fn draw_document_row(ui: &Ui, item: &AppearanceRow, selected: bool, asked: &mut Vec<Ask>) {
+    let _scope = ui.push_id(&item.id);
+    match row(ui, item, selected) {
+        RowPress::Menu => ui.open_popup(ROW_MENU),
+        RowPress::Choose => {
+            let is_double = ui.is_mouse_double_clicked(MouseButton::Left);
+            asked.push(if is_double {
+                Ask::Edit(item.id.clone())
+            } else {
+                Ask::Select(item.id.clone())
+            });
+        }
+        RowPress::Nothing => {}
+    }
+    row_menu(ui, item, asked);
 }
 
 fn row_menu(ui: &Ui, item: &AppearanceRow, asked: &mut Vec<Ask>) {

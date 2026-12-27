@@ -29,14 +29,20 @@ pub(super) fn envelopes(ui: &Ui, window: &GuiSimplifyWindow, draft: &mut GuiSimp
             choose_scope(draft, scope);
         }
     }
-    if draft.envelope == GuiEnvelopeScope::None {
-        return;
+    if draft.envelope != GuiEnvelopeScope::None {
+        draw_envelope_shape(ui, window, draft);
     }
+}
+
+fn draw_envelope_shape(ui: &Ui, window: &GuiSimplifyWindow, draft: &mut GuiSimplifyDraft) {
     let all = GuiEnvelopeShape::ALL;
     let labels = all.map(GuiEnvelopeShape::label);
     let mut chosen = position(&all, &draft.shape);
-    let list = ui.drop_list("Type##envelope", labels[chosen]).name("Type");
-    if list.choose(&mut chosen, &labels) {
+    if ui
+        .drop_list("Type##envelope", labels[chosen])
+        .name("Type")
+        .choose(&mut chosen, &labels)
+    {
         draft.shape = all[chosen];
     }
     for (name, size) in &window.envelope_sizes {

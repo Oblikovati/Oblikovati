@@ -46,19 +46,27 @@ fn points_of<'a>(chart: &Chart, series: &'a PlotSeriesSpec) -> Vec<KeyedPoint<'a
     values
         .zip(series.keys.iter().flatten())
         .filter(|(_, key)| !key.is_empty())
-        .filter_map(|((x, y), key)| {
-            let at = chart.place(*x, *y)?;
-            let [low, high] = click_area(chart, at, half);
-            let name = point_name(series, key, [*x, *y]);
-            Some(KeyedPoint {
-                key,
-                name,
-                at,
-                low,
-                high,
-            })
-        })
+        .filter_map(|((&x, &y), key)| build_keyed_point(chart, series, [x, y], key, half))
         .collect()
+}
+
+fn build_keyed_point<'a>(
+    chart: &Chart,
+    series: &PlotSeriesSpec,
+    xy: [f64; 2],
+    key: &'a str,
+    half: Option<f32>,
+) -> Option<KeyedPoint<'a>> {
+    let at = chart.place(xy[0], xy[1])?;
+    let [low, high] = click_area(chart, at, half);
+    let name = point_name(series, key, xy);
+    Some(KeyedPoint {
+        key,
+        name,
+        at,
+        low,
+        high,
+    })
 }
 
 /// The full bar, or a small square around the point.
@@ -87,26 +95,28 @@ pub(super) fn select(pen: &mut PanelPen, control: &PanelControlSpec, points: &[K
     let pointer = ui.is_item_hovered().then(|| ui.io().mouse_pos);
     let under = pointer.and_then(|pointer| nearest(points, pointer));
     for point in points {
-        let selected = point.key == control.value;
-        let bounds = [point.low[0], point.low[1], point.high[0], point.high[1]];
-        let (role, name) = (Role::ListItem, &point.name);
-        crate::accessibility::record_widget_with_checked(
-            role,
-            name,
-            bounds,
-            enabled,
-            false,
-            Some(selected),
-        );
-        if selected {
-            draw_mark(pen, point, crate::theme::brand_accent(ui));
-        }
+        record_point(pen, point, point.key == control.value, enabled);
     }
     let Some(point) = under else { return };
     draw_mark(pen, point, ui.style_color(StyleColor::Text));
     ui.tooltip(|| ui.plain_text(&point.name));
     if clicked {
         pen.send_value(control, point.key);
+    }
+}
+
+fn record_point(pen: &PanelPen, point: &KeyedPoint, selected: bool, enabled: bool) {
+    let bounds = [point.low[0], point.low[1], point.high[0], point.high[1]];
+    crate::accessibility::record_widget_with_checked(
+        Role::ListItem,
+        &point.name,
+        bounds,
+        enabled,
+        false,
+        Some(selected),
+    );
+    if selected {
+        draw_mark(pen, point, crate::theme::brand_accent(pen.ui));
     }
 }
 

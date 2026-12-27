@@ -76,11 +76,9 @@ impl ComponentCreationUi {
             self.show_help = false;
         }
         Self::fit_dockable(ui, WINDOW, POSITION, SIZE);
-        let mut keep_open = true;
-        let mut answer = None;
-        Self::dockable_window(ui, WINDOW, &mut keep_open).build(|| {
-            answer = self.contents(ui, open.refusal.as_deref());
-        });
+        let (mut keep_open, mut answer) = (true, None);
+        Self::dockable_window(ui, WINDOW, &mut keep_open)
+            .build(|| answer = self.contents(ui, open.refusal.as_deref()));
         let closed = (!keep_open).then_some(Action::Cancel);
         actions.extend(answer.or(closed).map(GuiShellAction::ComponentCreation));
     }
@@ -163,23 +161,31 @@ impl ComponentCreationUi {
     fn structure_row(&mut self, ui: &Ui) {
         ui.plain_text("Default BOM Structure");
         ui.set_next_item_width(NAME_WIDTH);
-        let mut rows = STRUCTURES.iter();
-        let present = rows.find(|(structure, _)| *structure == self.draft.structure);
-        let present = present.map_or("", |(_, label)| label);
-        let list = ui.drop_list("##component-structure", present);
+        let present = STRUCTURES
+            .iter()
+            .find(|(s, _)| *s == self.draft.structure)
+            .map_or("", |(_, label)| label);
         let name = format!("Default BOM Structure: {present}");
-        if let Some(_list) = list.name(name).open() {
-            for (structure, label) in STRUCTURES {
-                let is_present = structure == self.draft.structure;
-                if ui.choice_row_config(label).selected(is_present).build() {
-                    self.draft.structure = structure;
-                }
-            }
+        if let Some(_list) = ui
+            .drop_list("##component-structure", present)
+            .name(name)
+            .open()
+        {
+            self.structure_choices(ui);
         }
         ui.same_line_with_pos(SECOND_COLUMN);
         let mut is_virtual = self.draft.is_virtual;
         if ui.check_row("Virtual Component", &mut is_virtual) {
             self.draft.set_virtual(is_virtual);
+        }
+    }
+
+    fn structure_choices(&mut self, ui: &Ui) {
+        for (structure, label) in STRUCTURES {
+            let is_present = structure == self.draft.structure;
+            if ui.choice_row_config(label).selected(is_present).build() {
+                self.draft.structure = structure;
+            }
         }
     }
 
@@ -220,6 +226,10 @@ impl ComponentCreationUi {
         if self.show_help {
             ui.plain_text(NAME_HELP);
         }
+        self.name_message_buttons(ui);
+    }
+
+    fn name_message_buttons(&mut self, ui: &Ui) {
         if button(ui, "OK") {
             self.show_help = false;
             ui.close_current_popup();

@@ -106,29 +106,40 @@ fn push_matching_branch(
     query: &str,
     origin: bool,
 ) {
-    let branch_matches = match_start(branch, query).is_some();
-    let rows: Vec<(usize, &&str)> = children
+    let hit = match_start(branch, query).is_some();
+    let rows: Vec<_> = children
         .iter()
         .enumerate()
-        .filter(|(_, name)| branch_matches || match_start(name, query).is_some())
+        .filter(|(_, name)| hit || match_start(name, query).is_some())
         .collect();
-    if rows.is_empty() && !branch_matches {
+    if rows.is_empty() && !hit {
         return;
     }
-    results.push(ResultRow {
+    results.push(branch_result_row(branch, hit));
+    results.extend(
+        rows.into_iter()
+            .map(|(i, t)| child_result_row(t, !hit, origin.then_some(i))),
+    );
+}
+
+fn branch_result_row(text: &str, hit: bool) -> ResultRow {
+    ResultRow {
         depth: 0,
-        text: branch.into(),
-        is_match: branch_matches,
-        expandable: branch_matches,
+        text: text.into(),
+        is_match: hit,
+        expandable: hit,
         origin_index: None,
-    });
-    results.extend(rows.into_iter().map(|(index, text)| ResultRow {
+    }
+}
+
+fn child_result_row(text: &str, is_match: bool, origin_index: Option<usize>) -> ResultRow {
+    ResultRow {
         depth: 1,
-        text: (*text).into(),
-        is_match: !branch_matches,
+        text: text.into(),
+        is_match,
         expandable: false,
-        origin_index: origin.then_some(index),
-    }));
+        origin_index,
+    }
 }
 fn matching_occurrences(
     rows: &[crate::GuiBrowserOccurrence],
@@ -193,37 +204,37 @@ fn draw_matching_rows(
     query: &str,
 ) {
     let _filter = ui.push_id("##filtered-browser-results");
-    let mut position = 0;
-    while position < rows.len() {
-        let row = &rows[position];
+    let mut pos = 0;
+    while pos < rows.len() {
+        let row = &rows[pos];
+        let next = if row.expandable {
+            branch_end(rows, pos)
+        } else {
+            pos + 1
+        };
         if row.expandable {
-            let end = rows[position + 1..]
-                .iter()
-                .position(|next| next.depth <= row.depth)
-                .map_or(rows.len(), |offset| position + 1 + offset);
-            draw_parent(
-                ui,
-                state,
-                view,
-                actions,
-                row,
-                &rows[position + 1..end],
-                query,
-            );
-            position = end;
+            draw_parent(ui, state, view, actions, (row, &rows[pos + 1..next]), query);
         } else {
             draw_row(ui, state, view, actions, row, query);
-            position += 1;
         }
+        pos = next;
     }
 }
+
+fn branch_end(rows: &[ResultRow], pos: usize) -> usize {
+    let depth = rows[pos].depth;
+    rows[pos + 1..]
+        .iter()
+        .position(|next| next.depth <= depth)
+        .map_or(rows.len(), |offset| pos + 1 + offset)
+}
+
 fn draw_parent(
     ui: &Ui,
     state: &GuiCommandState,
     view: &mut BrowserView,
     actions: &mut Vec<GuiShellAction>,
-    row: &ResultRow,
-    children: &[ResultRow],
+    (row, children): (&ResultRow, &[ResultRow]),
     query: &str,
 ) {
     let open = ui.tree_node_config(&row.text).push();
@@ -236,6 +247,7 @@ fn draw_parent(
         }
     }
 }
+
 fn draw_row(
     ui: &Ui,
     state: &GuiCommandState,
@@ -248,6 +260,20 @@ fn draw_row(
     if indent > 0. {
         ui.indent_by(indent);
     }
+    draw_row_content(ui, state, view, actions, row, query);
+    if indent > 0. {
+        ui.unindent_by(indent);
+    }
+}
+
+fn draw_row_content(
+    ui: &Ui,
+    state: &GuiCommandState,
+    view: &mut BrowserView,
+    actions: &mut Vec<GuiShellAction>,
+    row: &ResultRow,
+    query: &str,
+) {
     match (row.origin_index, row.is_match) {
         (Some(idx), _) => draw_origin_result(ui, state, view, actions, row, query, idx),
         (None, true) => result_row(ui, &row.text, query),
@@ -255,9 +281,6 @@ fn draw_row(
             ui.muted_text(&row.text);
             crate::accessibility::record_tree_item(ui, &row.text, true);
         }
-    }
-    if indent > 0. {
-        ui.unindent_by(indent);
     }
 }
 fn draw_origin_result(

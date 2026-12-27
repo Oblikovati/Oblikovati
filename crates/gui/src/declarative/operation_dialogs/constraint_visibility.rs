@@ -106,20 +106,28 @@ impl ConstraintVisibilityUi {
             ui.open_popup(TITLE);
         }
         let staged = self.staged.get_or_insert(current);
-        let Some(_dialog) = ui.modal_dialog(TITLE) else {
-            return;
-        };
-        draw_filters(ui, staged);
-        if ui.push_button("Select All") {
-            *staged = GuiConstraintFilters::default();
+        if let Some(_dialog) = ui.modal_dialog(TITLE) {
+            draw_visibility_body(ui, staged, current, actions);
         }
-        ui.same_line();
-        if ui.push_button("Clear All") {
-            *staged = GuiConstraintFilters::none();
-        }
-        ui.separator();
-        draw_answers(ui, (*staged, current), actions);
     }
+}
+
+fn draw_visibility_body(
+    ui: &Ui,
+    staged: &mut GuiConstraintFilters,
+    current: GuiConstraintFilters,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    draw_filters(ui, staged);
+    if ui.push_button("Select All") {
+        *staged = GuiConstraintFilters::default();
+    }
+    ui.same_line();
+    if ui.push_button("Clear All") {
+        *staged = GuiConstraintFilters::none();
+    }
+    ui.separator();
+    draw_answers(ui, (*staged, current), actions);
 }
 
 fn draw_filters(ui: &Ui, staged: &mut GuiConstraintFilters) {

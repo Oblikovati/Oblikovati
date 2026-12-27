@@ -93,18 +93,9 @@ impl TabOrder {
 fn apply_positions(order: &mut [TabKey], positions: &[(TabKey, f32)]) -> bool {
     let mut physical = positions.to_vec();
     physical.sort_by(|a, b| a.1.total_cmp(&b.1));
-    let visible: BTreeSet<_> = physical.iter().map(|(key, _)| *key).collect();
-    if visible.len() != physical.len() {
+    let Some(slots) = visible_tab_slots(order, &physical) else {
         return false;
-    }
-    let slots: Vec<usize> = order
-        .iter()
-        .enumerate()
-        .filter_map(|(i, key)| visible.contains(key).then_some(i))
-        .collect();
-    if slots.len() != physical.len() {
-        return false;
-    }
+    };
     let changed = slots
         .iter()
         .zip(&physical)
@@ -113,6 +104,19 @@ fn apply_positions(order: &mut [TabKey], positions: &[(TabKey, f32)]) -> bool {
         order[slot] = key;
     }
     changed
+}
+
+fn visible_tab_slots(order: &[TabKey], physical: &[(TabKey, f32)]) -> Option<Vec<usize>> {
+    let visible: BTreeSet<_> = physical.iter().map(|(key, _)| *key).collect();
+    if visible.len() != physical.len() {
+        return None;
+    }
+    let slots: Vec<usize> = order
+        .iter()
+        .enumerate()
+        .filter_map(|(i, key)| visible.contains(key).then_some(i))
+        .collect();
+    (slots.len() == physical.len()).then_some(slots)
 }
 
 #[cfg(test)]

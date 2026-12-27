@@ -274,6 +274,19 @@ fn draw_sector(
     actions: &mut Vec<GuiShellAction>,
 ) {
     let _disabled = ui.begin_disabled(!is_enabled(row, state));
+    if draw_sector_button(ui, icons, row, style, size) {
+        actions.push(row.action.clone());
+        ui.close_current_popup();
+    }
+}
+
+fn draw_sector_button(
+    ui: &Ui,
+    icons: &GuiRibbonIcons,
+    row: &GuiViewportMenuRow,
+    style: MarkingMenuStyle,
+    size: [f32; 2],
+) -> bool {
     let glyph =
         crate::icons::action_glyph(&row.action).filter(|_| style != MarkingMenuStyle::TextOnly);
     let shows_text = style != MarkingMenuStyle::IconOnly;
@@ -284,10 +297,7 @@ fn draw_sector(
     if !shows_text && ui.is_item_hovered() {
         ui.tip_text(&row.label);
     }
-    if pressed {
-        actions.push(row.action.clone());
-        ui.close_current_popup();
-    }
+    pressed
 }
 
 fn is_enabled(row: &GuiViewportMenuRow, state: &GuiCommandState) -> bool {

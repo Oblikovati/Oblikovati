@@ -79,16 +79,12 @@ impl FrontModal {
         let (Some(front), Some(name)) = (front, name) else {
             return;
         };
-        let middle = ui.io().display_size.map(|side| side / 2.);
-        let always = Condition::Always;
-        crate::widget_abi::window_position_with_pivot(ui, middle, [0.5; 2], always);
-        crate::widget_abi::window_size(ui, front.size(ui), always);
-        let config = ui.modal_popup_config(&name);
-        let Some(_popup) = config.resizable(false).movable(false).begin_popup() else {
-            return;
-        };
-        crate::accessibility::record_current_window(ui, Role::ModalDialog, front.title());
-        self.draw_contents(ui, &front, drafts, out);
+        place_modal_window(ui, front.size(ui));
+        let config = ui.modal_popup_config(&name).resizable(false).movable(false);
+        if let Some(_popup) = config.begin_popup() {
+            crate::accessibility::record_current_window(ui, Role::ModalDialog, front.title());
+            self.draw_contents(ui, &front, drafts, out);
+        }
     }
 
     /// Close the dialog that the add-in or the person ended, and open the next one.
@@ -118,10 +114,11 @@ impl FrontModal {
             Front::Dialog(spec) => spec.id.as_str(),
             _ => "",
         };
+        let width = ui.content_region_avail()[0];
         let mut pen = PanelPen {
             ui,
             panel,
-            width: ui.content_region_avail()[0],
+            width,
             drafts,
             out,
         };
@@ -129,9 +126,16 @@ impl FrontModal {
             Front::Prompt(spec) => prompts::draw(&mut pen, spec, &mut self.remember),
             Front::Dialog(spec) => dialogs::draw_modal_body(&mut pen, spec),
             Front::Files(spec) => {
-                let files = self.files.get_or_insert_with(|| FileChoice::new(spec));
-                files.draw(&mut pen, spec);
+                self.files
+                    .get_or_insert_with(|| FileChoice::new(spec))
+                    .draw(&mut pen, spec);
             }
         }
     }
+}
+
+fn place_modal_window(ui: &Ui, size: [f32; 2]) {
+    let middle = ui.io().display_size.map(|side| side / 2.);
+    crate::widget_abi::window_position_with_pivot(ui, middle, [0.5; 2], Condition::Always);
+    crate::widget_abi::window_size(ui, size, Condition::Always);
 }

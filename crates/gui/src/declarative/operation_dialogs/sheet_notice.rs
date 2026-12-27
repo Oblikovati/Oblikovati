@@ -28,18 +28,29 @@ impl SheetNoticeUi {
             return;
         };
         self.open = asked;
-        let popup = ui.modal_popup_config(title);
-        let Some(_notice) = popup.always_auto_resize(true).begin_popup() else {
+        let Some(_notice) = ui
+            .modal_popup_config(title)
+            .always_auto_resize(true)
+            .begin_popup()
+        else {
             return;
         };
-        let Some(notice) = &state.sheet_notice else {
-            ui.close_current_popup();
-            return;
-        };
-        crate::accessibility::record_dialog(ui, title);
-        ui.plain_text(&notice.text);
-        if button(ui, notice.answer, [0.; 2]) || ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
-            actions.push(GuiShellAction::CloseSheetNotice);
-        }
+        draw_notice_body(ui, title, state.sheet_notice.as_ref(), actions);
+    }
+}
+
+fn draw_notice_body(
+    ui: &Ui,
+    title: &str,
+    notice: Option<&crate::GuiSheetNotice>,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let Some(notice) = notice else {
+        return ui.close_current_popup();
+    };
+    crate::accessibility::record_dialog(ui, title);
+    ui.plain_text(&notice.text);
+    if button(ui, notice.answer, [0.; 2]) || ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
+        actions.push(GuiShellAction::CloseSheetNotice);
     }
 }

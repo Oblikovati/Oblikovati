@@ -87,31 +87,42 @@ pub(crate) fn categorical_color(index: usize) -> [f32; 4] {
 pub fn sample_builtin_colormap(name: &str, t: f32) -> Option<[f32; 4]> {
     let clamped = t.clamp(0.0, 1.0);
     if name == COLORMAP_CATEGORICAL {
-        let idx = ((clamped * CATEGORICAL_STOPS.len() as f32).floor() as usize)
-            .min(CATEGORICAL_STOPS.len() - 1);
-        let [r, g, b] = CATEGORICAL_STOPS[idx];
-        return Some([r, g, b, 1.0]);
+        return Some(sample_categorical_colormap(clamped));
     }
-    let stops: &[[f32; 3]] = match name {
-        COLORMAP_VIRIDIS => &VIRIDIS_STOPS,
-        COLORMAP_CIVIDIS => &CIVIDIS_STOPS,
-        COLORMAP_PLASMA => &PLASMA_STOPS,
-        COLORMAP_COOL_WARM => &COOLWARM_STOPS,
-        COLORMAP_TURBO => &TURBO_STOPS,
-        _ => return None,
-    };
+    let stops = builtin_colormap_stops(name)?;
+    Some(lerp_colormap_stops(stops, clamped))
+}
+
+fn sample_categorical_colormap(clamped: f32) -> [f32; 4] {
+    let idx = ((clamped * CATEGORICAL_STOPS.len() as f32).floor() as usize)
+        .min(CATEGORICAL_STOPS.len() - 1);
+    let [r, g, b] = CATEGORICAL_STOPS[idx];
+    [r, g, b, 1.0]
+}
+
+fn builtin_colormap_stops(name: &str) -> Option<&'static [[f32; 3]]> {
+    match name {
+        COLORMAP_VIRIDIS => Some(&VIRIDIS_STOPS),
+        COLORMAP_CIVIDIS => Some(&CIVIDIS_STOPS),
+        COLORMAP_PLASMA => Some(&PLASMA_STOPS),
+        COLORMAP_COOL_WARM => Some(&COOLWARM_STOPS),
+        COLORMAP_TURBO => Some(&TURBO_STOPS),
+        _ => None,
+    }
+}
+
+fn lerp_colormap_stops(stops: &[[f32; 3]], clamped: f32) -> [f32; 4] {
     let scaled = clamped * (stops.len() - 1) as f32;
     let lo = (scaled.floor() as usize).min(stops.len() - 1);
     let hi = (lo + 1).min(stops.len() - 1);
     let frac = scaled - lo as f32;
-    let a = stops[lo];
-    let b = stops[hi];
-    Some([
+    let (a, b) = (stops[lo], stops[hi]);
+    [
         a[0] + (b[0] - a[0]) * frac,
         a[1] + (b[1] - a[1]) * frac,
         a[2] + (b[2] - a[2]) * frac,
         1.0,
-    ])
+    ]
 }
 
 /// Compute a safe screen-space HUD card rect and tick sequence for `legend`.
@@ -121,15 +132,8 @@ pub fn layout_viewport_legend(
     viewport_size: [f32; 2],
     stack_index: usize,
 ) -> LegendCardLayout {
-    let offset = stack_index as f32 * (CARD_WIDTH + 12.0);
-    let (x, y) = if legend.placement == LEGEND_UPPER_LEFT {
-        (SAFE_MARGIN_LEFT + offset, SAFE_MARGIN_TOP)
-    } else {
-        let _ = LEGEND_LOWER_RIGHT;
-        let rx = (viewport_size[0] - SAFE_MARGIN_RIGHT - CARD_WIDTH - offset).max(SAFE_MARGIN_LEFT);
-        let ry = (viewport_size[1] - SAFE_MARGIN_BOTTOM - CARD_HEIGHT).max(SAFE_MARGIN_TOP);
-        (rx, ry)
-    };
+    let upper_left = legend.placement == LEGEND_UPPER_LEFT;
+    let (x, y) = legend_card_origin(upper_left, viewport_size, stack_index);
     let tick_count = usize::try_from(legend.tick_count).unwrap_or(0);
     let tick_count = if tick_count < 2 { 5 } else { tick_count };
     let ticks = legend_ticks(legend.min, legend.max, tick_count, legend.log_scale);
@@ -141,6 +145,17 @@ pub fn layout_viewport_legend(
         height: CARD_HEIGHT,
         ticks,
     }
+}
+
+fn legend_card_origin(upper_left: bool, viewport_size: [f32; 2], stack_index: usize) -> (f32, f32) {
+    let offset = stack_index as f32 * (CARD_WIDTH + 12.0);
+    if upper_left {
+        return (SAFE_MARGIN_LEFT + offset, SAFE_MARGIN_TOP);
+    }
+    let _ = LEGEND_LOWER_RIGHT;
+    let rx = (viewport_size[0] - SAFE_MARGIN_RIGHT - CARD_WIDTH - offset).max(SAFE_MARGIN_LEFT);
+    let ry = (viewport_size[1] - SAFE_MARGIN_BOTTOM - CARD_HEIGHT).max(SAFE_MARGIN_TOP);
+    (rx, ry)
 }
 
 fn legend_ticks(min: f64, max: f64, count: usize, log_scale: bool) -> Vec<f64> {

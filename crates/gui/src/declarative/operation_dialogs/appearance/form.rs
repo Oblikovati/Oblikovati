@@ -73,42 +73,52 @@ impl FormUi {
         footer: f32,
     ) -> Vec<FormRequest> {
         let mut asked = Vec::new();
-        let is_held = std::mem::take(&mut self.wheel_on_number);
-        let flags = if is_held {
-            WindowFlags::NO_SCROLL_WITH_MOUSE
-        } else {
-            WindowFlags::empty()
-        };
+        let flags = self.scroll_flags();
         let region = crate::widget_abi::child_region(ui, "##form", [0., -footer], 0., flags);
         if region.visible {
-            for section in sections {
-                self.section(ui, section, &mut asked);
-            }
+            sections
+                .iter()
+                .for_each(|s| self.section(ui, s, &mut asked));
         }
         drop(region);
         self.color_question(ui, &mut asked);
         asked
     }
 
+    fn scroll_flags(&mut self) -> WindowFlags {
+        if std::mem::take(&mut self.wheel_on_number) {
+            WindowFlags::NO_SCROLL_WITH_MOUSE
+        } else {
+            WindowFlags::empty()
+        }
+    }
+
     fn section(&mut self, ui: &Ui, section: &SurfaceSection, asked: &mut Vec<FormRequest>) {
         let _scope = ui.push_id(&section.id);
-        if let Some(mut is_on) = section.switch {
-            let _name = name_hidden_caption(&section.title);
-            if ui.check_row("##switch", &mut is_on) {
-                let value = SurfaceValue::Flag(is_on);
-                asked.push(FormRequest::Change(section.id.clone(), value));
-                if is_on {
-                    self.open.insert(section.id.clone(), true);
-                }
-            }
-            ui.same_line();
-        }
+        self.section_switch(ui, section, asked);
         if !self.header(ui, &section.id, &section.title, section.is_open) {
             return;
         }
         for field in &section.fields {
             self.field(ui, section, field, asked);
         }
+    }
+
+    fn section_switch(&mut self, ui: &Ui, section: &SurfaceSection, asked: &mut Vec<FormRequest>) {
+        let Some(mut is_on) = section.switch else {
+            return;
+        };
+        let _name = name_hidden_caption(&section.title);
+        if ui.check_row("##switch", &mut is_on) {
+            asked.push(FormRequest::Change(
+                section.id.clone(),
+                SurfaceValue::Flag(is_on),
+            ));
+            if is_on {
+                self.open.insert(section.id.clone(), true);
+            }
+        }
+        ui.same_line();
     }
 
     /// A header that opens and closes the rows below it; the answer tells that they show.
@@ -135,42 +145,47 @@ impl FormUi {
         ui.plain_text(&field.label);
         ui.same_line_with_pos(CAPTION_WIDTH);
         let name = format!("{} {}", section.title, field.label);
-        let mut pen = FieldPen {
+        self.control(&mut FieldPen {
             ui,
             field,
             name,
             asked,
-        };
-        self.control(&mut pen);
+        });
     }
 
     fn control(&mut self, pen: &mut FieldPen<'_>) {
+        use SurfaceControl as C;
         match &pen.field.control {
-            SurfaceControl::Choice { options, selected } => choice(pen, options, selected),
-            SurfaceControl::Color(color) => self.color(pen, *color),
-            SurfaceControl::Number(number) => number_field::draw(self, pen, number),
-            SurfaceControl::Preset {
+            C::Choice { options, selected } => choice(pen, options, selected),
+            C::Color(color) => self.color(pen, *color),
+            C::Number(number) => number_field::draw(self, pen, number),
+            C::Preset {
                 options,
                 selected,
                 number,
-            } => {
-                choice(pen, options, selected);
-                pen.ui
-                    .set_cursor_pos([CAPTION_WIDTH, pen.ui.cursor_pos()[1]]);
-                pen.name.push_str(" Value");
-                number_field::text(self, pen, number);
-            }
-            SurfaceControl::Flag(is_on) => flag(pen, *is_on),
-            SurfaceControl::Strip(strip) => {
-                picture::draw(pen.ui, strip, STRIP);
-                record_last_item(pen.ui, Role::StaticText, &pen.name, true);
-            }
-            SurfaceControl::Image {
+            } => self.preset(pen, options, selected, number),
+            C::Flag(is_on) => flag(pen, *is_on),
+            C::Strip(strip) => draw_strip(pen, strip),
+            C::Image {
                 shown,
                 is_file,
                 kinds,
             } => picture::slot(pen, shown.as_ref(), *is_file, kinds),
         }
+    }
+
+    fn preset(
+        &mut self,
+        pen: &mut FieldPen<'_>,
+        options: &[String],
+        selected: &str,
+        number: &oblikovati_command_core::SurfaceNumber,
+    ) {
+        choice(pen, options, selected);
+        pen.ui
+            .set_cursor_pos([CAPTION_WIDTH, pen.ui.cursor_pos()[1]]);
+        pen.name.push_str(" Value");
+        number_field::text(self, pen, number);
     }
 
     fn color(&mut self, pen: &mut FieldPen<'_>, [r, g, b]: [u8; 3]) {
@@ -222,6 +237,11 @@ fn choice(pen: &mut FieldPen<'_>, options: &[String], selected: &str) {
     {
         pen.change(SurfaceValue::Choice(option.clone()));
     }
+}
+
+fn draw_strip(pen: &FieldPen<'_>, strip: &oblikovati_command_core::SurfacePicture) {
+    picture::draw(pen.ui, strip, STRIP);
+    record_last_item(pen.ui, Role::StaticText, &pen.name, true);
 }
 
 fn flag(pen: &mut FieldPen<'_>, mut is_on: bool) {

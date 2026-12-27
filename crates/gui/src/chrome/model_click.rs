@@ -56,9 +56,9 @@ fn prepare_key_tip_state(
     }
     let esc =
         !crate::widget_abi::any_popup_open(ui) && ui.is_key_pressed_no_repeat(imgui::Key::Escape);
-    let cancel_face = esc && owners.ribbon.panels.cancel_retained_face();
-    if cancel_face {
+    let cancel = esc && owners.ribbon.panels.cancel_retained_face();
+    if cancel {
         owners.ribbon.tips.dismiss();
     }
-    cancel_face
+    cancel
 }

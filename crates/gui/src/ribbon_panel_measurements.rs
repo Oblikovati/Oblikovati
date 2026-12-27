@@ -37,38 +37,46 @@ impl RibbonPanelLayout {
             .map(|panel| self.panel_width(tab, *panel).unwrap_or(0.))
             .collect();
         let required = panels.iter().position(|panel| panel.stays_expanded());
-        if required.is_none()
-            && tab == RibbonTab::Manage
-            && let Some(insert) = panels
-                .iter()
-                .position(|panel| *panel == RibbonPanel::ManageInsert)
-        {
-            // Trailing groups can scroll offscreen instead of forcing Insert to collapse
-            // while the first five groups have room for their commands.
-            let fit = |widths: &[f32]| {
-                crate::ribbon_fit::expanded_panel_count(widths, 8., collapsed, available)
-            };
-            return fit(&widths).max(fit(&widths[..=insert]));
-        }
-        if required.is_none() && tab == RibbonTab::Model {
-            return crate::ribbon_fit::expanded_panel_count_with_collapsed(
-                &widths,
-                collapsed_widths,
-                8.,
-                available,
+        if required.is_some() {
+            return crate::ribbon_fit::expanded_panel_count_reserving(
+                &widths, 8., collapsed, available, required,
             );
         }
-        if required.is_none() {
-            return crate::ribbon_fit::expanded_panel_count(&widths, 8., collapsed, available);
-        }
-        crate::ribbon_fit::expanded_panel_count_reserving(
-            &widths, 8., collapsed, available, required,
+        expanded_count_unreserved(
+            tab,
+            panels,
+            (&widths, collapsed, collapsed_widths),
+            available,
         )
     }
     /// The width of the panel with its commands, as soon as one frame drew it.
     pub(super) fn panel_width(&self, tab: RibbonTab, panel: RibbonPanel) -> Option<f32> {
         self.widths.get(&(tab, panel)).copied()
     }
+}
+
+fn expanded_count_unreserved(
+    tab: RibbonTab,
+    panels: &[RibbonPanel],
+    (widths, collapsed, collapsed_widths): (&[f32], f32, &[f32]),
+    available: f32,
+) -> usize {
+    if tab == RibbonTab::Manage
+        && let Some(insert) = panels.iter().position(|p| *p == RibbonPanel::ManageInsert)
+    {
+        // Trailing groups can scroll offscreen instead of forcing Insert to collapse.
+        let fit = |w: &[f32]| crate::ribbon_fit::expanded_panel_count(w, 8., collapsed, available);
+        return fit(widths).max(fit(&widths[..=insert]));
+    }
+    if tab == RibbonTab::Model {
+        return crate::ribbon_fit::expanded_panel_count_with_collapsed(
+            widths,
+            collapsed_widths,
+            8.,
+            available,
+        );
+    }
+    crate::ribbon_fit::expanded_panel_count(widths, 8., collapsed, available)
 }
 
 /// Give each new panel its width before the row uses it. A panel without a width that is a small
@@ -88,11 +96,19 @@ pub(super) fn measure_new_panels(
     // One pixel clips all controls, and their layout stays the same as on the ribbon.
     let region =
         crate::widget_abi::child_region(context.ui, "##ribbon-measure", [1.; 2], 0., flags);
-    if !region.visible {
-        return;
+    if region.visible {
+        measure_panel_list(context, tab, &new, layout);
     }
+}
+
+fn measure_panel_list(
+    context: &mut PanelDrawContext<'_>,
+    tab: RibbonTab,
+    new: &[RibbonPanel],
+    layout: &mut RibbonPanelLayout,
+) {
     crate::accessibility::without_capture(|| {
-        for panel in new {
+        for &panel in new {
             let (width, _) = draw_expanded(context, tab, panel, [0.; 2], layout, None);
             layout.widths.insert((tab, panel), width);
         }
@@ -109,49 +125,92 @@ pub(super) fn temporary_geometry(
     top: f32,
     owners: &RibbonPanelOwners<'_>,
 ) -> ([f32; 2], [f32; 2]) {
-    let factor = owners.icons.layout_factor();
-    let floating_notes = display.placement
-        == crate::application::ribbon_display::RibbonPlacement::Floating
-        && shown == TemporaryPanel::Group(RibbonPanel::PartNotes);
-    let content_height = temporary_content_height(display.appearance, floating_notes);
-    let panel_height = 24. + content_height * factor;
+    let floating_notes = is_floating_notes(display, shown);
+    let height = 24.
+        + temporary_content_height(display.appearance, floating_notes)
+            * owners.icons.layout_factor();
     let viewport = ui.io().display_size[0];
     let TemporaryPanel::Group(panel) = shown else {
-        return ([8., top], [viewport - 16., panel_height]);
+        return ([8., top], [viewport - 16., height]);
     };
+    let width = temporary_group_width(
+        (tab, panel),
+        layout,
+        display,
+        owners,
+        (floating_notes, viewport),
+    );
+    (
+        temporary_group_origin(display, top, width, viewport),
+        [width, height],
+    )
+}
+
+fn is_floating_notes(display: &RibbonDisplayState, shown: TemporaryPanel) -> bool {
+    display.placement == crate::application::ribbon_display::RibbonPlacement::Floating
+        && shown == TemporaryPanel::Group(RibbonPanel::PartNotes)
+}
+
+fn temporary_group_width(
+    (tab, panel): (RibbonTab, RibbonPanel),
+    layout: &RibbonPanelLayout,
+    display: &RibbonDisplayState,
+    owners: &RibbonPanelOwners<'_>,
+    (floating_notes, viewport): (bool, f32),
+) -> f32 {
+    let factor = owners.icons.layout_factor();
     let measured = layout.panel_width(tab, panel).unwrap_or(108.);
-    let compact_width = if display.side_anchor.is_some() && panel == RibbonPanel::PartModify {
-        crate::ribbon_panel_contents::compact_modify_width(
-            display.appearance,
-            crate::declarative::ribbon::shell::large_in_main(owners.customization),
-        ) * factor
-    } else if floating_notes {
-        crate::ribbon_panel_contents::FLOATING_NOTES_WIDTH * factor
-    } else {
-        0.
-    };
-    let options_width = if panel == RibbonPanel::ToolOptions {
-        if display.placement == crate::application::ribbon_display::RibbonPlacement::Top {
-            430. * factor
-        } else {
-            280. * factor
-        }
-    } else {
-        0.
-    };
-    let width = (measured.max(compact_width).max(options_width) + 32.)
+    let compact = compact_temporary_width(panel, display, owners, floating_notes, factor);
+    let options = options_temporary_width(panel, display, factor);
+    (measured.max(compact).max(options) + 32.)
         .max(140.)
-        .min(viewport - 16.);
+        .min(viewport - 16.)
+}
+
+fn compact_temporary_width(
+    panel: RibbonPanel,
+    display: &RibbonDisplayState,
+    owners: &RibbonPanelOwners<'_>,
+    floating_notes: bool,
+    factor: f32,
+) -> f32 {
+    if display.side_anchor.is_some() && panel == RibbonPanel::PartModify {
+        let large = crate::declarative::ribbon::shell::large_in_main(owners.customization);
+        return crate::ribbon_panel_contents::compact_modify_width(display.appearance, large)
+            * factor;
+    }
+    if floating_notes {
+        return crate::ribbon_panel_contents::FLOATING_NOTES_WIDTH * factor;
+    }
+    0.
+}
+
+fn options_temporary_width(panel: RibbonPanel, display: &RibbonDisplayState, factor: f32) -> f32 {
+    if panel != RibbonPanel::ToolOptions {
+        return 0.;
+    }
+    let top = display.placement == crate::application::ribbon_display::RibbonPlacement::Top;
+    if top { 430. * factor } else { 280. * factor }
+}
+
+fn temporary_group_origin(
+    display: &RibbonDisplayState,
+    top: f32,
+    width: f32,
+    viewport: f32,
+) -> [f32; 2] {
     if let Some(anchor) = display.side_anchor {
         let x = if anchor.ends_at_x {
             anchor.x - width
         } else {
             anchor.x
         };
-        return ([x, anchor.y], [width, panel_height]);
+        return [x, anchor.y];
     }
-    let x = display.temporary_anchor.min(viewport - width - 8.).max(8.);
-    ([x, top], [width, panel_height])
+    [
+        display.temporary_anchor.min(viewport - width - 8.).max(8.),
+        top,
+    ]
 }
 
 pub(super) fn temporary_content_height(

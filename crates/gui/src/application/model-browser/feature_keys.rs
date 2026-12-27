@@ -37,35 +37,50 @@ fn horizontal(
 ) -> Option<FeatureRow> {
     match (row, key) {
         (FeatureRow::Feature(feature), Key::LeftArrow | Key::RightArrow) => {
-            let open = *view.feature_open.get(&feature)?;
-            if (key == Key::LeftArrow && open) || (key == Key::RightArrow && !open) {
-                view.feature_expansion = Some((feature, !open));
-                return Some(row);
-            }
-            if key == Key::RightArrow && open {
-                let next = neighbour(&view.feature_rows, row, Key::DownArrow)?;
-                return Some(if matches!(next, FeatureRow::Sketch(_)) {
-                    next
-                } else {
-                    row
-                });
-            }
-            Some(row)
+            horizontal_feature(view, feature, row, key)
         }
         (FeatureRow::Sketch(sketch), Key::LeftArrow) => {
-            let parent = browser
-                .sketches
-                .iter()
-                .find(|item| item.id == sketch)?
-                .consumed_by?;
-            if view.feature_open.get(&parent) == Some(&false) {
-                view.feature_expansion = Some((parent, true));
-            }
-            Some(FeatureRow::Feature(parent))
+            horizontal_sketch_left(view, browser, sketch)
         }
         (FeatureRow::Sketch(_), Key::RightArrow) => Some(row),
         _ => None,
     }
+}
+
+fn horizontal_feature(
+    view: &mut BrowserView,
+    feature: FeatureId,
+    row: FeatureRow,
+    key: Key,
+) -> Option<FeatureRow> {
+    let open = *view.feature_open.get(&feature)?;
+    if (key == Key::LeftArrow && open) || (key == Key::RightArrow && !open) {
+        view.feature_expansion = Some((feature, !open));
+    } else if key == Key::RightArrow && open {
+        let next = neighbour(&view.feature_rows, row, Key::DownArrow)?;
+        return Some(
+            matches!(next, FeatureRow::Sketch(_))
+                .then_some(next)
+                .unwrap_or(row),
+        );
+    }
+    Some(row)
+}
+
+fn horizontal_sketch_left(
+    view: &mut BrowserView,
+    browser: &GuiModelBrowser,
+    sketch: DocumentSketchId,
+) -> Option<FeatureRow> {
+    let parent = browser
+        .sketches
+        .iter()
+        .find(|item| item.id == sketch)?
+        .consumed_by?;
+    if view.feature_open.get(&parent) == Some(&false) {
+        view.feature_expansion = Some((parent, true));
+    }
+    Some(FeatureRow::Feature(parent))
 }
 fn belongs_to_feature_tree(browser: &GuiModelBrowser, view: &BrowserView, row: FeatureRow) -> bool {
     if view.feature_rows.contains(&row) {
@@ -90,24 +105,25 @@ pub(crate) fn follow(
 ) {
     let current = selected(browser).filter(|row| belongs_to_feature_tree(browser, view, *row));
     view.feature_keyboard_focus = current.is_some() && has_keyboard(ui);
-    if !view.feature_keyboard_focus {
-        return;
-    }
-    let Some(key) = pressed_arrow(ui) else {
+    let Some(current) = current.filter(|_| view.feature_keyboard_focus) else {
         return;
     };
-    let Some(current) = current else {
-        return;
-    };
+    let Some(key) = pressed_arrow(ui) else { return };
     let target = neighbour(&view.feature_rows, current, key)
         .or_else(|| horizontal(view, browser, current, key));
-    let Some(row) = target else {
-        return;
-    };
-    view.arrow_consumed = true;
-    if row == current {
-        return;
+    if let Some(row) = target {
+        view.arrow_consumed = true;
+        if row != current {
+            push_feature_selection(state, row, actions);
+        }
     }
+}
+
+fn push_feature_selection(
+    state: &GuiCommandState,
+    row: FeatureRow,
+    actions: &mut Vec<GuiShellAction>,
+) {
     let document = state.document.unwrap_or(0);
     let action = match row {
         FeatureRow::Feature(feature) => GuiShellAction::SelectBrowserFeature { document, feature },

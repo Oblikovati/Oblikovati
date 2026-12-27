@@ -70,14 +70,7 @@ impl ParameterExportXml {
         }
         ui.same_line();
         if crate::widget_abi::button(ui, "Save", [0., 0.]) && !self.filename.trim().is_empty() {
-            let filename = self.filename.trim().to_owned();
-            let action = GuiParameterAction::ExportXml {
-                document: self.document,
-                filename,
-                key_only: self.key_only,
-            };
-            actions.push(action);
-            ui.close_current_popup();
+            self.submit_export_xml(ui, actions);
         }
         ui.same_line();
         if crate::widget_abi::button(ui, "Cancel", [0., 0.])
@@ -85,6 +78,15 @@ impl ParameterExportXml {
         {
             ui.close_current_popup();
         }
+    }
+
+    fn submit_export_xml(&self, ui: &Ui, actions: &mut Vec<GuiParameterAction>) {
+        actions.push(GuiParameterAction::ExportXml {
+            document: self.document,
+            filename: self.filename.trim().to_owned(),
+            key_only: self.key_only,
+        });
+        ui.close_current_popup();
     }
 
     fn draw_options_modal(&mut self, ui: &Ui) {
@@ -150,18 +152,19 @@ fn draw_parameter_table(
     drafts: &mut GuiParameterDrafts,
     actions: &mut Vec<GuiParameterAction>,
 ) {
-    let height = ui.frame_height_with_spacing() * (rows.len().min(4) + 1) as f32;
+    let size = [
+        0.,
+        ui.frame_height_with_spacing() * (rows.len().min(4) + 1) as f32,
+    ];
     let flags =
         TableFlags::BORDERS | TableFlags::ROW_BG | TableFlags::SCROLL_Y | TableFlags::RESIZABLE;
-    let Some(_table) =
-        crate::widget_abi::begin_table_with_sizing(ui, title, 10, flags, [0., height], 0.)
-    else {
-        return;
-    };
-    setup_parameter_columns(ui);
-    draw_headers(ui);
-    for row in rows {
-        super::rows::draw_parameter_row(ui, document, row, drafts, actions);
+    if let Some(_table) = crate::widget_abi::begin_table_with_sizing(ui, title, 10, flags, size, 0.)
+    {
+        setup_parameter_columns(ui);
+        draw_headers(ui);
+        for row in rows {
+            super::rows::draw_parameter_row(ui, document, row, drafts, actions);
+        }
     }
 }
 

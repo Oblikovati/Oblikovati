@@ -48,28 +48,27 @@ impl PartOptionsDraft {
     }
     pub(crate) fn draw(&mut self, ui: &Ui, accepted: Option<PartApplicationOptions>) {
         let Some(accepted) = accepted else {
-            self.clear();
-            return;
+            return self.clear();
         };
         self.synchronize(accepted);
         let Some(edited) = self.edited.as_mut() else {
             return;
         };
-        ui.separator();
-        {
-            let _semi = crate::ui_scale::ui_semibold_font(ui);
-            ui.plain_text("Part");
-        }
+        draw_part_section_heading(ui);
         ui.check_row("Look at sketch plane", &mut edited.look_at_sketch_plane);
         draw_startup_plane(ui, &mut edited.startup_sketch_plane);
         draw_flat_corners(ui, edited.chamfer_flat_corners);
         if self.original != Some(accepted) {
-            ui.colored_text(
-                crate::theme::error_accent(ui),
-                "Part settings changed. Cancel and reopen before applying.",
-            );
+            let msg = "Part settings changed. Cancel and reopen before applying.";
+            ui.colored_text(crate::theme::error_accent(ui), msg);
         }
     }
+}
+
+fn draw_part_section_heading(ui: &Ui) {
+    ui.separator();
+    let _semi = crate::ui_scale::ui_semibold_font(ui);
+    ui.plain_text("Part");
 }
 
 /// The option is visible but fixed, because the kernel has no pointed corner (#4394).
@@ -84,13 +83,10 @@ fn draw_flat_corners(ui: &Ui, mut flat: bool) {
 }
 
 fn draw_startup_plane(ui: &Ui, plane: &mut Option<WorkPlaneOrigin>) {
-    let label = STARTUP_PLANES[match plane {
-        None => 0,
-        Some(WorkPlaneOrigin::XY) => 1,
-        Some(WorkPlaneOrigin::YZ) => 2,
-        Some(WorkPlaneOrigin::XZ) => 3,
-    }]
-    .1;
+    let label = STARTUP_PLANES
+        .iter()
+        .find_map(|&(value, name)| (value == *plane).then_some(name))
+        .unwrap_or("No new sketch");
     crate::theme::property_label(ui, "New part sketch");
     let Some(_combo) = ui
         .drop_list("##new-part-sketch", label)

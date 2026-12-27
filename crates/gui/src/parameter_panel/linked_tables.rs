@@ -111,6 +111,9 @@ impl LinkPicker {
         else {
             return;
         };
+        self.draw_source_choices(ui, snapshot);
+    }
+    fn draw_source_choices(&mut self, ui: &Ui, snapshot: &GuiParameterSnapshot) {
         for source in &snapshot.link_sources {
             let selected = self.source == Some(source.document);
             if crate::widget_abi::selectable(ui, &source.display_name, selected, false) && !selected
@@ -187,19 +190,21 @@ fn draw_linked_tables_grid(
     snapshot: &GuiParameterSnapshot,
     actions: &mut Vec<GuiParameterAction>,
 ) {
-    let height = ui.frame_height_with_spacing() * (snapshot.linked_tables.len().min(8) + 1) as f32;
+    let rows = snapshot.linked_tables.len().min(8) + 1;
+    let size = [0., ui.frame_height_with_spacing() * rows as f32];
     let flags = TableFlags::BORDERS | TableFlags::ROW_BG | TableFlags::SCROLL_Y;
-    let table = crate::widget_abi::begin_table_with_sizing(
-        ui,
-        "##linked-tables",
-        4,
-        flags,
-        [0., height],
-        0.,
-    );
-    if table.is_none() {
+    let Some(_table) =
+        crate::widget_abi::begin_table_with_sizing(ui, "##linked-tables", 4, flags, size, 0.)
+    else {
         return;
-    }
+    };
+    draw_linked_tables_body(ui, snapshot, actions);
+}
+fn draw_linked_tables_body(
+    ui: &Ui,
+    snapshot: &GuiParameterSnapshot,
+    actions: &mut Vec<GuiParameterAction>,
+) {
     for label in ["Source", "Linked", "Health", ""] {
         ui.table_setup_column(label);
     }
@@ -216,22 +221,23 @@ fn draw_linked_table_row(
     actions: &mut Vec<GuiParameterAction>,
 ) {
     let _identity = ui.push_id(format!("linked-table:{}", table.id));
-    let linked = table.linked.as_deref().unwrap_or_default().join(", ");
-    ui.table_next_row();
-    for text in [
-        table.source_document.as_str(),
-        &linked,
-        linked_health_label(&table.health),
-    ] {
-        ui.table_next_column();
-        ui.plain_text(text);
-    }
+    draw_linked_table_cells(ui, table);
     ui.table_next_column();
     if crate::widget_abi::button(ui, "Delete", [0.; 2]) {
-        actions.push(GuiParameterAction::DeleteLinkedTable {
+        let action = GuiParameterAction::DeleteLinkedTable {
             document,
             table: table.id,
-        });
+        };
+        actions.push(action);
+    }
+}
+fn draw_linked_table_cells(ui: &Ui, table: &DerivedParameterTableInfo) {
+    let linked = table.linked.as_deref().unwrap_or_default().join(", ");
+    let health = linked_health_label(&table.health);
+    ui.table_next_row();
+    for text in [table.source_document.as_str(), &linked, health] {
+        ui.table_next_column();
+        ui.plain_text(text);
     }
 }
 fn linked_health_label(health: &str) -> &str {

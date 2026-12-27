@@ -20,6 +20,17 @@ pub(super) fn draw(
     if window.kind == GuiCopyKind::Mirror {
         selectors(ui, window, draft, asked);
     }
+    draw_status_toggles(ui, window, draft, asked);
+    hierarchy(ui, window, draft);
+    options(ui, window.kind, draft);
+}
+
+fn draw_status_toggles(
+    ui: &Ui,
+    window: &GuiCopyWindow,
+    draft: &GuiCopyDraft,
+    asked: &mut Vec<GuiCopyAction>,
+) {
     let chosen = window.components.iter().find(|it| Some(it.id) == draft.row);
     for (index, status) in ALL.into_iter().enumerate() {
         if index > 0 {
@@ -31,8 +42,6 @@ pub(super) fn draw(
             asked.push(GuiCopyAction::SetStatus(row.id, status));
         }
     }
-    hierarchy(ui, window, draft);
-    options(ui, window.kind, draft);
 }
 
 const ALL: [GuiCopyStatus; 3] = [
@@ -81,19 +90,26 @@ fn selectors(
     draft: &mut GuiCopyDraft,
     asked: &mut Vec<GuiCopyAction>,
 ) {
-    if toggle(ui, "Components", !draft.picks_plane, true) {
-        draft.picks_plane = false;
-    }
+    draft.picks_plane = if toggle(ui, "Components", !draft.picks_plane, true) {
+        false
+    } else {
+        draft.picks_plane
+    };
     ui.same_line();
     if toggle(ui, "Mirror Plane", draft.picks_plane, true) {
         draft.picks_plane = true;
     }
     ui.same_line();
-    let chosen = match window.plane.as_str() {
-        "" => "none",
-        name => name,
+    let chosen = if window.plane.is_empty() {
+        "none"
+    } else {
+        &window.plane
     };
     ui.plain_text(format!("Selected plane: {chosen}"));
+    draw_mirror_planes(ui, asked);
+}
+
+fn draw_mirror_planes(ui: &Ui, asked: &mut Vec<GuiCopyAction>) {
     for (index, plane) in PLANES.into_iter().enumerate() {
         if index > 0 {
             ui.same_line();
@@ -112,25 +128,40 @@ fn hierarchy(ui: &Ui, window: &GuiCopyWindow, draft: &mut GuiCopyDraft) {
             ui.muted_text("Select components in the view or in the browser");
         }
         for component in &window.components {
-            let _id = ui.push_id(format!("copy-{}", component.id));
-            let (color, status) = mark(window.kind, component.status);
-            ui.bullet();
-            ui.same_line();
-            let _mark = ui.push_style_color(imgui::StyleColor::Text, color);
-            let row = ui.choice_row_config(&component.name);
-            if row.selected(draft.row == Some(component.id)).build() {
-                draft.row = Some(component.id);
-            }
-            let role = GuiAccessibleRole::ListItem;
-            crate::declarative::accessible_values::record_last_value(
-                ui,
-                role,
-                &component.name,
-                status,
-                true,
-            );
+            draw_component_row(ui, window.kind, component, draft);
         }
     });
+}
+
+fn draw_component_row(
+    ui: &Ui,
+    kind: GuiCopyKind,
+    component: &super::GuiCopyComponent,
+    draft: &mut GuiCopyDraft,
+) {
+    let _id = ui.push_id(format!("copy-{}", component.id));
+    let (color, status) = mark(kind, component.status);
+    ui.bullet();
+    ui.same_line();
+    let _mark = ui.push_style_color(imgui::StyleColor::Text, color);
+    if ui
+        .choice_row_config(&component.name)
+        .selected(draft.row == Some(component.id))
+        .build()
+    {
+        draft.row = Some(component.id);
+    }
+    record_component_status(ui, &component.name, status);
+}
+
+fn record_component_status(ui: &Ui, name: &str, status: &str) {
+    crate::declarative::accessible_values::record_last_value(
+        ui,
+        GuiAccessibleRole::ListItem,
+        name,
+        status,
+        true,
+    );
 }
 
 fn options(ui: &Ui, kind: GuiCopyKind, draft: &mut GuiCopyDraft) {
@@ -143,11 +174,16 @@ fn options(ui: &Ui, kind: GuiCopyKind, draft: &mut GuiCopyDraft) {
     if toggle(ui, "Additional Options", draft.shows_more, true) {
         draft.shows_more = !draft.shows_more;
     }
-    if !draft.shows_more {
-        return;
+    if draft.shows_more {
+        draw_additional_options(ui, kind, draft);
     }
-    let standard = "Reuse Standard Content and Factory Parts";
-    ui.check_row(standard, &mut draft.reuses_standard);
+}
+
+fn draw_additional_options(ui: &Ui, kind: GuiCopyKind, draft: &mut GuiCopyDraft) {
+    ui.check_row(
+        "Reuse Standard Content and Factory Parts",
+        &mut draft.reuses_standard,
+    );
     if kind == GuiCopyKind::Copy {
         return;
     }

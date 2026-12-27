@@ -27,18 +27,9 @@ impl TabMenu {
     ) -> Option<Dialog> {
         // ImGui also keeps a selected tab, thus a new view of the host must select its tab there.
         let follows_host = self.shown.replace(table.view) != Some(table.view);
-        let mut clicked = None;
-        if let Some(_bar) = ui.tab_bar("##bom-views") {
-            for view in BillView::ALL {
-                let is_open = tab(ui, table, view, follows_host);
-                if ui.is_item_clicked_with_button(MouseButton::Right) {
-                    clicked = Some(view);
-                }
-                if is_open && view != table.view && !follows_host {
-                    asked.push(GuiBillAction::Show(view));
-                }
-            }
-        }
+        let clicked = ui
+            .tab_bar("##bom-views")
+            .and_then(|_bar| draw_view_tabs(ui, table, follows_host, asked));
         // Model Data is always there, thus it has no menu.
         if let Some(view) = clicked.filter(|view| *view != BillView::ModelData) {
             self.view = view;
@@ -66,6 +57,25 @@ impl TabMenu {
 }
 
 /// True when ImGui shows the page of this tab.
+fn draw_view_tabs(
+    ui: &Ui,
+    table: &BillTable,
+    follows_host: bool,
+    asked: &mut Vec<GuiBillAction>,
+) -> Option<BillView> {
+    let mut clicked = None;
+    for view in BillView::ALL {
+        let is_open = tab(ui, table, view, follows_host);
+        if ui.is_item_clicked_with_button(MouseButton::Right) {
+            clicked = Some(view);
+        }
+        if is_open && view != table.view && !follows_host {
+            asked.push(GuiBillAction::Show(view));
+        }
+    }
+    clicked
+}
+
 fn tab(ui: &Ui, table: &BillTable, view: BillView, follows_host: bool) -> bool {
     let label = label(table, view);
     let flags = match follows_host && view == table.view {

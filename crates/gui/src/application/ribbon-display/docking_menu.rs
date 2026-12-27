@@ -47,11 +47,8 @@ impl RibbonDisplayState {
             return false;
         }
         for (label, placement) in DOCKING_POSITIONS {
-            if ui
-                .menu_row_config(label)
-                .selected(self.placement == placement)
-                .build()
-            {
+            let selected = self.placement == placement;
+            if ui.menu_row_config(label).selected(selected).build() {
                 self.place(placement);
                 self.close_context_menu = true;
             }

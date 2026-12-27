@@ -33,21 +33,26 @@ pub(super) fn sketch_constraint_controls(
         return appearance_sketch::constrain(ui, origin, state, icons, actions);
     }
     for (choice, position) in CONSTRAINT_CONTROLS {
-        icons.cursor(ui, origin, position);
-        icons.command_button(
-            ui,
-            choice.label(),
-            GuiShellAction::ConstrainSketch(choice),
-            state,
-            [108., 20.],
-            actions,
-        );
-        if choice == Smooth && ui.is_item_hovered() {
-            ui.tip_text(SMOOTH_TOOLTIP);
-        }
+        draw_constraint_control(ui, origin, (choice, position), state, icons, actions);
     }
     draw_constraint_dimension_buttons(ui, origin, state, icons, actions);
     draw_show_constraints_toggle(ui, origin, state, icons, actions);
+}
+
+fn draw_constraint_control(
+    ui: &Ui,
+    origin: [f32; 2],
+    (choice, position): (crate::GuiSketchConstraint, [f32; 2]),
+    state: &GuiCommandState,
+    icons: &crate::icons::GuiRibbonIcons,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    icons.cursor(ui, origin, position);
+    let action = GuiShellAction::ConstrainSketch(choice);
+    icons.command_button(ui, choice.label(), action, state, [108., 20.], actions);
+    if choice == Smooth && ui.is_item_hovered() {
+        ui.tip_text(SMOOTH_TOOLTIP);
+    }
 }
 
 fn draw_constraint_dimension_buttons(
@@ -111,24 +116,25 @@ fn draw_primary_sketch_tools(
 ) {
     crate::widget_abi::cursor_position(ui, origin);
     let rect = crate::GuiSketchTool::Rectangle;
+    let action = GuiShellAction::PlaceSketchTool(rect);
     let single = icons.appearance.single_cell();
-    icons.command_button(
-        ui,
-        rect.label(),
-        GuiShellAction::PlaceSketchTool(rect),
-        state,
-        single,
-        actions,
-    );
-    for (index, tool) in crate::sketch_tools::SECONDARY_SKETCH_TOOLS
+    icons.command_button(ui, rect.label(), action, state, single, actions);
+    draw_secondary_sketch_tools(ui, origin, state, icons, actions);
+}
+
+fn draw_secondary_sketch_tools(
+    ui: &Ui,
+    origin: [f32; 2],
+    state: &GuiCommandState,
+    icons: &crate::icons::GuiRibbonIcons,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    for (i, tool) in crate::sketch_tools::SECONDARY_SKETCH_TOOLS
         .into_iter()
         .enumerate()
     {
-        icons.cursor(
-            ui,
-            origin,
-            [124. + (index % 2) as f32 * 116., (index / 2) as f32 * 22.],
-        );
+        let pos = [124. + (i % 2) as f32 * 116., (i / 2) as f32 * 22.];
+        icons.cursor(ui, origin, pos);
         crate::sketch_flyouts::sketch_tool_flyout_button(ui, state, actions, tool, icons);
     }
 }
@@ -177,14 +183,8 @@ pub(super) fn draw_start_sketch_split(
 ) {
     let host = icons.appearance.single_cell();
     let size = crate::ribbon_split::primary_size(host);
-    icons.command_button(
-        ui,
-        "Start 2D Sketch",
-        GuiShellAction::ChooseSketchPlane,
-        state,
-        size,
-        actions,
-    );
+    let action = GuiShellAction::ChooseSketchPlane;
+    icons.command_button(ui, "Start 2D Sketch", action, state, size, actions);
     if sketch_tip {
         crate::ribbon_key_tips::badge(ui, "SK");
     }

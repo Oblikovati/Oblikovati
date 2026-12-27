@@ -6,26 +6,26 @@
 /// # Example
 /// `command_help("Sketch3D.ParallelX")`
 pub(crate) fn command_help(command: &str) -> Option<String> {
-    let axis = |name: &str| {
-        format!(
-            "Parallel with {name}\nConstrains the selected linear geometry parallel to the {name}.\n\
-             Select sketch geometry or a spline handle."
-        )
-    };
-    let fixed = match command {
-        "Sketch3D.ParallelX" => return Some(axis("X Axis")),
-        "Sketch3D.ParallelY" => return Some(axis("Y Axis")),
-        "Sketch3D.ParallelZ" => return Some(axis("Z Axis")),
-        "Sketch3D.ParallelXY" => return Some(axis("XY Plane")),
-        "Sketch3D.ParallelYZ" => return Some(axis("YZ Plane")),
-        "Sketch3D.ParallelXZ" => return Some(axis("XZ Plane")),
-        "Sketch3D.Coincident" => COINCIDENT,
-        "Sketch3D.Parallel" => PARALLEL,
-        "Sketch3D.Perpendicular" => PERPENDICULAR,
-        "Sketch3D.ShowConstraints" => SHOW_CONSTRAINTS,
-        _ => return None,
-    };
-    Some(fixed.to_owned())
+    match command {
+        "Sketch3D.ParallelX" => Some(parallel_help("X Axis")),
+        "Sketch3D.ParallelY" => Some(parallel_help("Y Axis")),
+        "Sketch3D.ParallelZ" => Some(parallel_help("Z Axis")),
+        "Sketch3D.ParallelXY" => Some(parallel_help("XY Plane")),
+        "Sketch3D.ParallelYZ" => Some(parallel_help("YZ Plane")),
+        "Sketch3D.ParallelXZ" => Some(parallel_help("XZ Plane")),
+        "Sketch3D.Coincident" => Some(COINCIDENT.to_owned()),
+        "Sketch3D.Parallel" => Some(PARALLEL.to_owned()),
+        "Sketch3D.Perpendicular" => Some(PERPENDICULAR.to_owned()),
+        "Sketch3D.ShowConstraints" => Some(SHOW_CONSTRAINTS.to_owned()),
+        _ => None,
+    }
+}
+
+fn parallel_help(name: &str) -> String {
+    format!(
+        "Parallel with {name}\nConstrains the selected linear geometry parallel to the {name}.\n\
+         Select sketch geometry or a spline handle."
+    )
 }
 
 const COINCIDENT: &str = "Coincident\n\

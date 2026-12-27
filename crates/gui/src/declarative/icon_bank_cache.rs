@@ -55,23 +55,20 @@ pub(crate) fn prewarm_parallel(preparation: &IconPreparation) -> Result<(), Stri
 }
 
 fn collect_missing_jobs(preparation: &IconPreparation) -> Vec<RasterJob> {
-    let ids = shared_identity()
-        .lock()
-        .unwrap_or_else(|poison| poison.into_inner());
-    let masks = shared_masks()
-        .lock()
-        .unwrap_or_else(|poison| poison.into_inner());
-    let unique_edges: &[u32] = if preparation.edges[0] == preparation.edges[1] {
-        &preparation.edges[..1]
+    let ids = shared_identity().lock().unwrap_or_else(|p| p.into_inner());
+    let masks = shared_masks().lock().unwrap_or_else(|p| p.into_inner());
+    let unique = if preparation.edges[0] == preparation.edges[1] {
+        1
     } else {
-        &preparation.edges
+        2
     };
-    let mut jobs = Vec::with_capacity(GLYPHS.len() * unique_edges.len());
+    let edges = &preparation.edges[..unique];
+    let mut jobs = Vec::with_capacity(GLYPHS.len() * edges.len());
     for &glyph in GLYPHS {
         push_missing_glyph_jobs(
             &mut jobs,
             glyph,
-            unique_edges,
+            edges,
             preparation.identity_mode,
             &ids,
             &masks,
@@ -245,14 +242,11 @@ fn decode_key_colors(bytes: &[u8]) -> Option<[[u32; 4]; 4]> {
 }
 
 fn install_bank_into_shared(key: PreparationKey, bank: CachedBank, ribbon: &GuiRibbonIcons) {
-    {
-        let mut masks = shared_masks()
-            .lock()
-            .unwrap_or_else(|poison| poison.into_inner());
-        for (glyph, edge, mask) in bank.masks {
-            masks.entry((glyph, edge)).or_insert(mask);
-        }
+    let mut masks = shared_masks().lock().unwrap_or_else(|p| p.into_inner());
+    for (glyph, edge, mask) in bank.masks {
+        masks.entry((glyph, edge)).or_insert(mask);
     }
+    drop(masks);
     let slots = GLYPHS
         .iter()
         .copied()
@@ -263,7 +257,7 @@ fn install_bank_into_shared(key: PreparationKey, bank: CachedBank, ribbon: &GuiR
         .collect();
     shared_composed()
         .lock()
-        .unwrap_or_else(|poison| poison.into_inner())
+        .unwrap_or_else(|p| p.into_inner())
         .insert(key, Arc::new(images));
 }
 

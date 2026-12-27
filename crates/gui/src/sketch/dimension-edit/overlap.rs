@@ -120,12 +120,7 @@ impl DimensionChooser {
     ) -> Option<(GuiDimensionEdit, [f32; 2])> {
         const POPUP: &str = "Choose Dimension";
         if !self.valid_for(state) {
-            self.choices.clear();
-            self.requested = false;
-            if let Some(_popup) = ui.popup_menu(POPUP) {
-                ui.close_current_popup();
-            }
-            return None;
+            return self.dismiss_invalid(ui, POPUP);
         }
         if std::mem::take(&mut self.requested) {
             ui.open_popup(POPUP);
@@ -134,18 +129,27 @@ impl DimensionChooser {
             self.choices.clear();
             return None;
         };
-        let mut selected = None;
-        for edit in &self.choices {
+        self.pick_choice(ui)
+    }
+    fn dismiss_invalid(&mut self, ui: &Ui, popup: &str) -> Option<(GuiDimensionEdit, [f32; 2])> {
+        self.choices.clear();
+        self.requested = false;
+        if let Some(_popup) = ui.popup_menu(popup) {
+            ui.close_current_popup();
+        }
+        None
+    }
+    fn pick_choice(&mut self, ui: &Ui) -> Option<(GuiDimensionEdit, [f32; 2])> {
+        let selected = self.choices.iter().find_map(|edit| {
             let label = format!(
                 "{}: {}##dimension-{}-{}",
                 edit.name, edit.expression, edit.sketch, edit.constraint
             );
-            if ui.choice_row_config(&label).build() {
+            ui.choice_row_config(&label).build().then(|| {
                 ui.close_current_popup();
-                selected = Some((edit.clone(), self.position));
-                break;
-            }
-        }
+                (edit.clone(), self.position)
+            })
+        });
         if selected.is_some() {
             self.choices.clear();
         }

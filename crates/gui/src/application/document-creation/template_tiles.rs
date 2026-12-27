@@ -55,13 +55,12 @@ impl TemplateChooser {
         if !self.view.is_icon_view() {
             return 0.;
         }
-        let gap = ui.clone_style().item_spacing[0];
-        let groups = self.tile_groups();
-        let widest = groups
-            .iter()
-            .map(|kinds| self.group_width(ui, icons, &self.catalog(state, kinds), gap))
-            .fold(0., f32::max);
-        widest + ui.clone_style().indent_spacing + gap
+        let style = ui.clone_style();
+        let gap = style.item_spacing[0];
+        let widest = self.tile_groups().iter().fold(0_f32, |w, kinds| {
+            w.max(self.group_width(ui, icons, &self.catalog(state, kinds), gap))
+        });
+        widest + style.indent_spacing + gap
     }
     fn tile_groups(&self) -> Vec<Vec<GuiTemplateKind>> {
         if self.ungrouped {
@@ -108,16 +107,8 @@ impl TemplateChooser {
         kind: GuiTemplateKind,
         width: f32,
     ) -> crate::widget_abi::IconButtonPresentation {
-        let large = self.view != TemplateView::SmallIcons;
-        let style = if large {
-            IconSize::Large
-        } else {
-            IconSize::Small
-        };
-        let mut icon = icons.logical[style.index()];
-        if self.view == TemplateView::ExtraLargeIcons {
-            icon = icon.map(|edge| edge * 1.4);
-        }
+        let (large, style, scale) = self.icon_metrics();
+        let icon = icons.logical[style.index()].map(|edge| edge * scale);
         crate::widget_abi::IconButtonPresentation {
             texture: icons.key(document_glyph(kind), style),
             size: [width, self.view.tile_size(icons.layout_factor())[1]],
@@ -125,5 +116,20 @@ impl TemplateChooser {
             large,
             show_caption: true,
         }
+    }
+
+    fn icon_metrics(&self) -> (bool, IconSize, f32) {
+        let large = self.view != TemplateView::SmallIcons;
+        let style = if large {
+            IconSize::Large
+        } else {
+            IconSize::Small
+        };
+        let scale = if self.view == TemplateView::ExtraLargeIcons {
+            1.4
+        } else {
+            1.
+        };
+        (large, style, scale)
     }
 }

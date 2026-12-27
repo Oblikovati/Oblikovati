@@ -91,19 +91,28 @@ impl ParameterGroupManager {
             let Some(row) = snapshot.rows.iter().find(|row| row.parameter == member) else {
                 continue;
             };
-            ui.same_line();
-            let name = &row.detail.parameter_info.name;
-            let clicked = ui.small_push_button(format!(
-                "Remove {name}##group:{}:member:{member}",
-                group.key
-            ));
-            let action = GuiParameterGroupAction::RemoveMember {
-                document: snapshot.document,
-                internal_name: group.key.clone(),
-                parameter: member,
-            };
-            self.queue(actions, action, clicked);
+            self.draw_member_remove(ui, snapshot.document, &group.key, row, actions);
         }
+    }
+
+    fn draw_member_remove(
+        &mut self,
+        ui: &Ui,
+        document: u64,
+        group_key: &str,
+        row: &crate::GuiParameterRow,
+        actions: &mut Vec<GuiParameterAction>,
+    ) {
+        ui.same_line();
+        let name = &row.detail.parameter_info.name;
+        let label = format!("Remove {name}##group:{group_key}:member:{}", row.parameter);
+        let clicked = ui.small_push_button(label);
+        let action = GuiParameterGroupAction::RemoveMember {
+            document,
+            internal_name: group_key.to_owned(),
+            parameter: row.parameter,
+        };
+        self.queue(actions, action, clicked);
     }
 
     fn draw_create(&mut self, ui: &Ui, document: u64, actions: &mut Vec<GuiParameterAction>) {
@@ -122,14 +131,18 @@ impl ParameterGroupManager {
             &mut self.create_display_name,
         );
         labeled_input(ui, "Client ID##new-group", "Client ID", &mut self.client_id);
-        let action = GuiParameterGroupAction::Create {
+        let action = self.create_group_action(document);
+        let clicked = crate::widget_abi::button(ui, "Create Group", [0.; 2]);
+        self.queue(actions, action, clicked);
+    }
+
+    fn create_group_action(&self, document: u64) -> GuiParameterGroupAction {
+        GuiParameterGroupAction::Create {
             document,
             internal_name: self.internal_name.trim().into(),
             display_name: self.create_display_name.trim().into(),
             client_id: self.client_id.trim().into(),
-        };
-        let clicked = crate::widget_abi::button(ui, "Create Group", [0.; 2]);
-        self.queue(actions, action, clicked);
+        }
     }
 
     fn draw_selected(&mut self, ui: &Ui, document: u64, actions: &mut Vec<GuiParameterAction>) {
@@ -149,12 +162,8 @@ impl ParameterGroupManager {
     ) {
         ui.separator();
         ui.plain_text(format!("Edit {key}"));
-        labeled_input(
-            ui,
-            "Display name##edit-group",
-            "Display name",
-            &mut self.edit_display_name,
-        );
+        let name = &mut self.edit_display_name;
+        labeled_input(ui, "Display name##edit-group", "Display name", name);
         let action = GuiParameterGroupAction::Rename {
             document,
             internal_name: key.into(),

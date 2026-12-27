@@ -109,17 +109,11 @@ fn ribbon_tabs(
     };
     let hidden_active = !visible.contains(&ribbon.active);
     let context_click = tab_click::context_button_event(ui);
-    let requested = frame
-        .select
-        .or((changed || context_click).then_some(ribbon.active));
+    let fallback = (changed || context_click).then_some(ribbon.active);
+    let requested = frame.select.or(fallback);
     let (hovered, sel, bounds) = collect_ribbon_tabs(ui, ribbon, visible, requested, hidden_active);
-    finish_ribbon_tabs(
-        ui,
-        ribbon,
-        &frame.tabs,
-        &bounds,
-        (hovered, sel, context_click),
-    );
+    let state = (hovered, sel, context_click);
+    finish_ribbon_tabs(ui, ribbon, &frame.tabs, &bounds, state);
 }
 
 type TabBounds = Vec<(RibbonTab, [f32; 2], [f32; 2])>;
@@ -154,13 +148,8 @@ fn draw_ribbon_tab(
     let sel = (ribbon.display.selector_pointer_press(ui) || ribbon.display.context_tab_press(ui))
         .then_some(tab);
     draw_tab_key_tip(ui, ribbon, tab);
-    let hovered = handle_tab_pointer(
-        ui,
-        ribbon,
-        tab,
-        is_open,
-        (requested, hidden_active, selected),
-    );
+    let state = (requested, hidden_active, selected);
+    let hovered = handle_tab_pointer(ui, ribbon, tab, is_open, state);
     (hovered, sel, rect)
 }
 
@@ -205,10 +194,8 @@ fn handle_tab_pointer(
     let through = ribbon.tab_popup_press.released(ui, tab);
     tab_click::temporary_expansion_press(ribbon, tab, clicked, dbl);
     update_tab_activation(ribbon, tab, is_open, (clicked, dbl, through), state);
-    if hovered
-        && ui.is_mouse_released(imgui::MouseButton::Left)
-        && ribbon.display.take_tab_release()
-    {
+    let released = hovered && ui.is_mouse_released(imgui::MouseButton::Left);
+    if released && ribbon.display.take_tab_release() {
         ribbon.display.open_temporary(TemporaryPanel::WholeTab);
     }
     hovered
@@ -224,21 +211,32 @@ fn update_tab_activation(
     if clicked && ribbon.active != tab {
         ribbon.display.switch_from_open_compact_panel();
     }
+    let doubled = update_double_click_tab(ribbon, tab, clicked, dbl);
+    if (hidden && clicked) || through {
+        ribbon.select_tab(tab);
+    }
+    let keep = is_open && (!hidden || clicked || selected);
+    if keep && (req.is_none() || clicked || selected) {
+        ribbon.active = tab;
+    }
+    if doubled {
+        ribbon.display.advance_from_tab();
+    }
+}
+
+fn update_double_click_tab(
+    ribbon: &mut DocumentRibbon,
+    tab: RibbonTab,
+    clicked: bool,
+    dbl: bool,
+) -> bool {
     let doubled = dbl && ribbon.double_click_tab == Some(tab);
     if clicked && !dbl {
         ribbon.double_click_tab = (ribbon.active == tab).then_some(tab);
     } else if dbl {
         ribbon.double_click_tab = None;
     }
-    if (hidden && clicked) || through {
-        ribbon.select_tab(tab);
-    }
-    if is_open && (!hidden || clicked || selected) && (req.is_none() || clicked || selected) {
-        ribbon.active = tab;
-    }
-    if doubled {
-        ribbon.display.advance_from_tab();
-    }
+    doubled
 }
 
 fn finish_ribbon_tabs(

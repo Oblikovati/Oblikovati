@@ -83,12 +83,19 @@ impl GridUi {
         };
         let (from_source, is_static) = (row.source_derived, row.static_value);
         row_switches(ui, row);
+        self.row_menu_actions(ui, table, from_source, is_static);
+    }
+
+    fn row_menu_actions(&self, ui: &Ui, table: &mut Table, from_source: bool, is_static: bool) {
         ui.separator();
         if ui.menu_row("Insert Row") {
             table.insert_row_after(self.row);
         }
-        let remove = ui.menu_row_config("Remove Row").enabled(!from_source);
-        if remove.build() {
+        if ui
+            .menu_row_config("Remove Row")
+            .enabled(!from_source)
+            .build()
+        {
             let _ = table.remove_row(self.row);
         }
         ui.separator();
@@ -101,17 +108,21 @@ impl GridUi {
     }
 }
 
-fn cells(ui: &Ui, table: &mut Table, footer: f32) -> Option<Clicked> {
-    let flags = TableFlags::BORDERS_INNER
+fn grid_table_flags() -> TableFlags {
+    TableFlags::BORDERS_INNER
         | TableFlags::BORDERS_OUTER
         | TableFlags::NO_SAVED_SETTINGS
         | TableFlags::SIZING_FIXED_FIT
         | TableFlags::SCROLL_X
-        | TableFlags::SCROLL_Y;
+        | TableFlags::SCROLL_Y
+}
+
+fn cells(ui: &Ui, table: &mut Table, footer: f32) -> Option<Clicked> {
     let _padding = ui.push_style_var(StyleVar::CellPadding([0.; 2]));
     let count = table.columns.len() + 1;
-    let size = [0., -footer];
-    let _grid = widget_abi::begin_table_with_sizing(ui, "##table-grid", count, flags, size, 0.)?;
+    let flags = grid_table_flags();
+    let _grid =
+        widget_abi::begin_table_with_sizing(ui, "##table-grid", count, flags, [0., -footer], 0.)?;
     ui.table_setup_scroll_freeze(1, 1);
     set_widths(ui, count);
     let mut clicked = heads(ui, table).map(Clicked::Head);
@@ -119,9 +130,8 @@ fn cells(ui: &Ui, table: &mut Table, footer: f32) -> Option<Clicked> {
     let labels = table.column_labels();
     for index in ListClipper::new(rows).items_height(ROW).begin(ui).iter() {
         let _id = ui.push_id_int(index);
-        let index = index as usize;
-        if row(ui, table, index, &labels) {
-            clicked = Some(Clicked::Selector(index));
+        if row(ui, table, index as usize, &labels) {
+            clicked = Some(Clicked::Selector(index as usize));
         }
     }
     clicked
@@ -190,6 +200,11 @@ fn row(ui: &Ui, table: &mut Table, index: usize, labels: &[String]) -> bool {
     if wraps {
         wrap_line(ui);
     }
+    draw_row_cells(ui, table, index, labels, wraps);
+    clicked
+}
+
+fn draw_row_cells(ui: &Ui, table: &mut Table, index: usize, labels: &[String], wraps: bool) {
     for (column, label) in labels.iter().enumerate() {
         ui.table_next_column();
         let _id = ui.push_id_usize(column);
@@ -198,7 +213,6 @@ fn row(ui: &Ui, table: &mut Table, index: usize, labels: &[String]) -> bool {
             wrap_line(ui);
         }
     }
-    clicked
 }
 
 /// The gray color and the thick line are also in the name of the selector.

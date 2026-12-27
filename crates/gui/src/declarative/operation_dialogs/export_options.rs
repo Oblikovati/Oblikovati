@@ -84,28 +84,27 @@ impl ExportOptions {
     }
 
     fn workbook(&mut self, ui: &Ui, folder: &str, enabled: bool) {
-        let draft = &mut self.draft;
-        check(
-            ui,
-            "Apply cell formatting",
-            &mut draft.formats_cells,
-            enabled,
-        );
-        check(ui, "Force cell to Text", &mut draft.forces_text, enabled);
-        check(ui, "Autofit column width", &mut draft.fits_columns, enabled);
-        input(ui, "Starting cell", &mut draft.starting_cell, enabled);
-        input(ui, "Template", &mut draft.template, enabled);
+        let d = &mut self.draft;
+        check(ui, "Apply cell formatting", &mut d.formats_cells, enabled);
+        check(ui, "Force cell to Text", &mut d.forces_text, enabled);
+        check(ui, "Autofit column width", &mut d.fits_columns, enabled);
+        input(ui, "Starting cell", &mut d.starting_cell, enabled);
+        input(ui, "Template", &mut d.template, enabled);
         let is_new = button(ui, "Browse...", enabled);
         if is_new {
-            let spec = ShowFileDialogArgs {
-                filter: WORKBOOKS.into(),
-                initial_dir: folder.into(),
-                ..Default::default()
-            };
-            let files = FileChoice::new(&spec);
-            self.template = Some((spec, files));
+            self.open_template_browser(folder);
         }
         self.choose_template(ui, is_new);
+    }
+
+    fn open_template_browser(&mut self, folder: &str) {
+        let spec = ShowFileDialogArgs {
+            filter: WORKBOOKS.into(),
+            initial_dir: folder.into(),
+            ..Default::default()
+        };
+        let files = FileChoice::new(&spec);
+        self.template = Some((spec, files));
     }
 
     fn choose_template(&mut self, ui: &Ui, is_new: bool) {
@@ -121,12 +120,11 @@ impl ExportOptions {
             let entered = files.fields(ui, spec);
             files.buttons(ui, spec, entered)
         });
-        let Some(paths) = chosen else {
-            return;
-        };
-        self.template = None;
-        if let Some(path) = paths.into_iter().next() {
-            self.draft.template = path;
+        if let Some(paths) = chosen {
+            self.template = None;
+            if let Some(path) = paths.into_iter().next() {
+                self.draft.template = path;
+            }
         }
     }
 }

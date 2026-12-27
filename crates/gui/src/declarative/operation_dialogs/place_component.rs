@@ -65,12 +65,13 @@ impl PlaceComponentUi {
             ui.open_popup(WINDOW);
         }
         center_dialog(ui, SIZE);
-        let Some(_window) = ui.modal_dialog(WINDOW) else {
-            return;
-        };
-        let chooser = self.chooser.as_mut();
-        let answer = chooser.and_then(|chooser| chooser.contents(ui, state, actions));
-        actions.extend(answer.map(GuiShellAction::Placement));
+        if let Some(_window) = ui.modal_dialog(WINDOW) {
+            let answer = self
+                .chooser
+                .as_mut()
+                .and_then(|c| c.contents(ui, state, actions));
+            actions.extend(answer.map(GuiShellAction::Placement));
+        }
     }
 }
 
@@ -94,16 +95,7 @@ impl Chooser {
         state: &GuiCommandState,
         actions: &mut Vec<GuiShellAction>,
     ) -> Option<GuiPlacementAction> {
-        ui.columns(2, "place-component-layout", true);
-        ui.set_column_width(0, BROWSER_COLUMN_WIDTH);
-        let filter = self.types.filter(self.file_type);
-        if let Some(name) = self.browser.controls(ui, "Look in", filter) {
-            self.name = name;
-        }
-        ui.next_column();
-        self.preview(ui, state, actions);
-        options(ui);
-        ui.columns(1, "place-component-layout-end", false);
+        self.draw_columns(ui, state, actions);
         ui.separator();
         let entered = file_name_field(ui, &mut self.name);
         file_type_field(ui, &self.types, &mut self.file_type);
@@ -115,6 +107,24 @@ impl Chooser {
             DialogEnd::Accepted => Some(self.file(&self.name)),
             DialogEnd::Cancelled => Some(GuiPlacementAction::End),
         }
+    }
+
+    fn draw_columns(
+        &mut self,
+        ui: &Ui,
+        state: &GuiCommandState,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
+        ui.columns(2, "place-component-layout", true);
+        ui.set_column_width(0, BROWSER_COLUMN_WIDTH);
+        let filter = self.types.filter(self.file_type);
+        if let Some(name) = self.browser.controls(ui, "Look in", filter) {
+            self.name = name;
+        }
+        ui.next_column();
+        self.preview(ui, state, actions);
+        options(ui);
+        ui.columns(1, "place-component-layout-end", false);
     }
 
     fn file(&self, name: &str) -> GuiPlacementAction {
@@ -130,20 +140,22 @@ impl Chooser {
         let chosen = std::path::Path::new(&path).is_file().then(|| path.clone());
         self.inspections
             .ask_next(chosen.into_iter().chain(listed), actions);
-        let picture = self.inspections.picture_of(&path);
-        let frame = ui.child_window("##place-preview");
-        frame
-            .size([0., PREVIEW_HEIGHT])
-            .border(true)
-            .build(|| match picture {
-                Some(image) => {
-                    draw_preview_image(ui, image);
-                    let image = crate::GuiAccessibleRole::StaticText;
-                    crate::accessibility::record_last_item(ui, image, "Component preview", true);
-                }
-                None => ui.plain_text("No preview image"),
-            });
+        draw_preview_box(ui, self.inspections.picture_of(&path));
     }
+}
+
+fn draw_preview_box(ui: &Ui, picture: Option<&crate::GuiPreviewImage>) {
+    ui.child_window("##place-preview")
+        .size([0., PREVIEW_HEIGHT])
+        .border(true)
+        .build(|| match picture {
+            Some(image) => {
+                draw_preview_image(ui, image);
+                let role = crate::GuiAccessibleRole::StaticText;
+                crate::accessibility::record_last_item(ui, role, "Component preview", true);
+            }
+            None => ui.plain_text("No preview image"),
+        });
 }
 
 fn options(ui: &Ui) {

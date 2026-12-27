@@ -50,14 +50,17 @@ pub(crate) fn draw_panel(
 ) {
     let [width, height] = icons.appearance.single_cell();
     let button = [width - ARROW_WIDTH - GAP, height];
-    let action = GuiShellAction::Command(RETURN);
-    icons.command_button(ui, "Return", action, state, button, actions);
+    icons.command_button(
+        ui,
+        "Return",
+        GuiShellAction::Command(RETURN),
+        state,
+        button,
+        actions,
+    );
     ui.same_line_with_spacing(0.0, GAP);
-    if ui.sign_button(
-        "v##in-place-return",
-        "Return Targets",
-        icons.cell([ARROW_WIDTH, height]),
-    ) {
+    let arrow = icons.cell([ARROW_WIDTH, height]);
+    if ui.sign_button("v##in-place-return", "Return Targets", arrow) {
         ui.open_popup(TARGET_MENU);
     }
     let _padding = ui.push_style_var(StyleVar::WindowPadding([8.0, 4.0]));
