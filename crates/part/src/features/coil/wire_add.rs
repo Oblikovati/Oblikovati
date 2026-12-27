@@ -76,11 +76,9 @@ fn build_coil_recipe(
     })
 }
 
-fn coil_sizing(
-    doc: &PartDocument,
-    v: &Value,
-    args: &Coil,
-) -> Result<(Option<DatumLength>, Option<f64>, Option<DatumLength>), DomainError> {
+type CoilSizing = (Option<DatumLength>, Option<f64>, Option<DatumLength>);
+
+fn coil_sizing(doc: &PartDocument, v: &Value, args: &Coil) -> Result<CoilSizing, DomainError> {
     Ok((
         positive_length(doc, v, "pitch")?,
         positive_turns(doc, &args.revolutions)?,

@@ -194,9 +194,9 @@ fn trace_ccw_loops(edges: &[([f64; 2], [f64; 2])]) -> Vec<Vec<[f64; 2]>> {
     loops
 }
 
-fn build_directed_edge_graph(
-    edges: &[([f64; 2], [f64; 2])],
-) -> (Vec<[f64; 2]>, Vec<(usize, usize)>, Vec<Vec<usize>>) {
+type DirectedEdgeGraph = (Vec<[f64; 2]>, Vec<(usize, usize)>, Vec<Vec<usize>>);
+
+fn build_directed_edge_graph(edges: &[([f64; 2], [f64; 2])]) -> DirectedEdgeGraph {
     let mut verts: Vec<[f64; 2]> = Vec::new();
     let mut dir_edges = Vec::with_capacity(edges.len());
     for &(a, b) in edges {

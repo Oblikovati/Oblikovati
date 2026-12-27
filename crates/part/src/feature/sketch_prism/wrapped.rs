@@ -40,7 +40,7 @@ impl SketchPrismDefinition {
         let (sketch, verification) = snapshot
             .require_converged_wrapped_sketch(self.sketch)
             .map_err(|cause| self.decline(SketchPrismCause::Placement(cause)))?;
-        let support = self.require_wrapped_support(&sketch)?;
+        let support = self.require_wrapped_support(sketch)?;
         self.reject_unsupported_wrapped_options()?;
         Ok(ResolvedWrappedCylinderPrism {
             sketch,
