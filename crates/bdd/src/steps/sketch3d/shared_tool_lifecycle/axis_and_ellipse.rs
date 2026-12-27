@@ -167,6 +167,10 @@ fn given_2d_ellipse_and_3d_z_line(world: &mut BddWorld) {
     regex = r"^the user clicks the body of the (spatial arc|planar ellipse) without a modifier$"
 )]
 fn click_named_target(world: &mut BddWorld, target: String) {
+    if matches!(target.as_str(), "arc" | "arc body" | "spatial arc") {
+        crate::steps::sketch3d::constraint_ops::aim_and_click_nth_entity(world, "arc", 0);
+        return;
+    }
     let (dx, dy) = target_offset(&target);
     click_viewport_offset(world, dx, dy);
 }
@@ -178,6 +182,10 @@ fn click_named_target(world: &mut BddWorld, target: String) {
     regex = r"^the user right-clicks the (arc body|axis-constraint glyph|spatial axis constraint|planar ellipse center)$"
 )]
 fn when_rclick_named_target(world: &mut BddWorld, target: String) {
+    if matches!(target.as_str(), "arc" | "arc body" | "spatial arc") {
+        crate::steps::sketch3d::constraint_ops::aim_and_right_click_nth_entity(world, "arc", 0);
+        return;
+    }
     let (dx, dy) = target_offset(&target);
     right_click_viewport_offset(world, dx, dy);
 }

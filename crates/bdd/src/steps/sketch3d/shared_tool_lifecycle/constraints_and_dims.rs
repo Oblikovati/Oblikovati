@@ -15,9 +15,7 @@ use crate::steps::{
     },
 };
 use crate::{
-    steps::sketch3d::shared_live::{
-        active_sketch3d_index, click_viewport_offset, sketch3d_entities,
-    },
+    steps::sketch3d::shared_live::{active_sketch3d_index, sketch3d_entities},
     world::BddWorld,
 };
 use cucumber::{given, then, when};
@@ -90,17 +88,17 @@ fn right_click_first_axis_glyph(world: &mut BddWorld) {
 #[given("the user clicks an unobstructed interior portion of the second segment")]
 #[when("the user clicks the interior of the second segment without a modifier key")]
 fn click_second_segment_interior(world: &mut BddWorld) {
-    click_viewport_offset(world, 25, 0);
+    crate::steps::sketch3d::constraint_ops::aim_and_click_nth_entity(world, "line", 1);
 }
 
 #[when("the user clicks the interior of the first segment")]
 fn click_first_segment_interior(world: &mut BddWorld) {
-    click_viewport_offset(world, -25, 0);
+    crate::steps::sketch3d::constraint_ops::aim_and_click_nth_entity(world, "line", 0);
 }
 
 #[when("the user right-clicks an unobstructed interior portion of the second segment")]
 fn right_click_second_segment_interior(world: &mut BddWorld) {
-    right_click_viewport_offset(world, 25, 0);
+    crate::steps::sketch3d::constraint_ops::aim_and_right_click_nth_entity(world, "line", 1);
 }
 
 #[when("the user right-clicks empty viewport space and chooses Hide")]

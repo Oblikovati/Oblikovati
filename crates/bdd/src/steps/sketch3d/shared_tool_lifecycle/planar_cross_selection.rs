@@ -30,23 +30,7 @@ fn given_2d_rect_with_dim_finished(world: &mut BddWorld) {
     add_2d_distance_dim(world, sid, "40 mm");
 }
 
-fn first_2d_sketch_point_pair(world: &BddWorld, sid: i64) -> Option<(u64, u64)> {
-    let pts: Vec<u64> = world
-        .client()
-        .expect("wire client")
-        .sketch()
-        .entities(&oblikovati_api::wire::SketchArgs { sketch_index: sid })
-        .expect("sketch.entities")
-        .entities
-        .unwrap_or_default()
-        .into_iter()
-        .filter(|e| e.kind == "point")
-        .map(|e| e.id)
-        .collect();
-    (pts.len() >= 2).then(|| (pts[0], pts[1]))
-}
-
-fn add_2d_point(world: &BddWorld, sid: i64, pt: Vec<f64>) {
+fn add_2d_point(world: &BddWorld, sid: i64, pt: Vec<f64>) -> u64 {
     world
         .client()
         .expect("wire client")
@@ -57,14 +41,13 @@ fn add_2d_point(world: &BddWorld, sid: i64, pt: Vec<f64>) {
             points: Some(vec![Some(pt.clone())]),
             ..Default::default()
         })
-        .unwrap_or_else(|e| panic!("sketch.addEntity(point {pt:?}) in 2D sketch {sid}: {e}"));
+        .unwrap_or_else(|e| panic!("sketch.addEntity(point {pt:?}) in 2D sketch {sid}: {e}"))
+        .entity_id
 }
 
 fn add_2d_distance_dim(world: &BddWorld, sid: i64, expr: &str) {
-    for pt in [vec![0.0, 0.0], vec![4.0, 0.0]] {
-        add_2d_point(world, sid, pt);
-    }
-    let (p0, p1) = first_2d_sketch_point_pair(world, sid).expect("2D line endpoint pair");
+    let p0 = add_2d_point(world, sid, vec![1.0, 0.0]);
+    let p1 = add_2d_point(world, sid, vec![5.0, 0.0]);
     world
         .client()
         .expect("wire client")
