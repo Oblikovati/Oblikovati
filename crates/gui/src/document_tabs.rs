@@ -63,22 +63,91 @@ impl DocumentTabs {
         self.track_labels(&request.commands);
         self.forget_closed_detached(&request.commands);
         self.settle_after_right_button(ui);
-        let any_document = request.commands.documents.iter().any(|row| row.visible);
-        if !layout.tabs_visible || !(any_document || home.active) {
-            self.order.cancel_input();
-            self.pressed_tab = None;
-            self.home_press.finish_frame(ui);
-            return;
+        if !self.tabs_are_shown(layout, request, home.active) {
+            return self.reset_hidden_strip(ui);
         }
-        let height = request.extent[1] as f32 / request.layout_scale()[1];
-        let width = request.extent[0] as f32 / request.layout_scale()[0];
-        let strip_top = layout.tab_top(height);
-        let (area, icons) = presentation;
-        let span = layout.document_tab_span(width, area);
-        let strip = (span.0, (span.1 - DOCUMENT_LIST_WIDTH).max(1.));
-        let current = (request.commands.document, home.active, strip.1);
-        let reveal_active = self.previous.replace(current) != Some(current);
-        let mut strip_owner = StripOwner {
+        self.draw_visible_strip(ui, request, layout, presentation, home, actions);
+    }
+
+    fn tabs_are_shown(
+        &self,
+        layout: &crate::application::workspace_layout::WorkspaceLayout,
+        request: &GuiFrameRequest,
+        home_active: bool,
+    ) -> bool {
+        let any_doc = request.commands.documents.iter().any(|row| row.visible);
+        layout.tabs_visible && (any_doc || home_active)
+    }
+
+    fn reset_hidden_strip(&mut self, ui: &Ui) {
+        self.order.cancel_input();
+        self.pressed_tab = None;
+        self.home_press.finish_frame(ui);
+    }
+
+    fn draw_visible_strip(
+        &mut self,
+        ui: &Ui,
+        req: &GuiFrameRequest,
+        layout: &crate::application::workspace_layout::WorkspaceLayout,
+        (area, icons): TabPresentation<'_>,
+        home: &mut crate::application::home_recent_documents::HomeWorkspace,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
+        let (strip, top, left) = strip_geometry(req, layout, area);
+        let current = (req.commands.document, home.active, strip.1);
+        let reveal = self.previous.replace(current) != Some(current);
+        let hovered = self.run_strip_window(ui, req, (strip, top), (icons, home, reveal), actions);
+        let tail = (hovered, home.active);
+        self.finish_visible_strip(ui, req, (left + strip.1, top), tail, actions);
+    }
+
+    fn finish_visible_strip(
+        &mut self,
+        ui: &Ui,
+        request: &GuiFrameRequest,
+        (list_x, strip_top): (f32, f32),
+        (hovered, home_active): (Option<HoveredTab>, bool),
+        actions: &mut Vec<GuiShellAction>,
+    ) {
+        let front =
+            crate::application::document_tabs::previews::front_key(&request.commands, home_active);
+        self.previews.panel(ui, hovered.as_ref(), front);
+        self.detach_on_release(ui, request, strip_top, actions);
+        crate::application::document_tabs::document_list_control(
+            ui,
+            [list_x, strip_top],
+            DOCUMENT_LIST_WIDTH,
+            &request.commands,
+            actions,
+        );
+    }
+
+    fn run_strip_window(
+        &mut self,
+        ui: &Ui,
+        request: &GuiFrameRequest,
+        geom: ((f32, f32), f32),
+        ctx: StripRunCtx<'_>,
+        actions: &mut Vec<GuiShellAction>,
+    ) -> Option<HoveredTab> {
+        let mut strip_owner = self.make_strip_owner(ctx);
+        document_strip_window(ui, geom.0, geom.1, || {
+            document_strip(ui, request, &mut strip_owner, actions)
+        });
+        let hovered = strip_owner.hovered.take();
+        strip_owner.home_press.finish_frame(ui);
+        if strip_owner.layout_changed {
+            self.settling_frames = SETTLING_FRAMES;
+        }
+        hovered
+    }
+
+    fn make_strip_owner<'a>(
+        &'a mut self,
+        (icons, home, reveal_active): StripRunCtx<'a>,
+    ) -> StripOwner<'a> {
+        StripOwner {
             #[cfg(test)]
             test_tab_bounds: &mut self.test_tab_bounds,
             icons,
@@ -92,27 +161,35 @@ impl DocumentTabs {
             hovered: None,
             home,
             home_press: &mut self.home_press,
-        };
-        document_strip_window(ui, strip, strip_top, || {
-            document_strip(ui, request, &mut strip_owner, actions)
-        });
-        let hovered = strip_owner.hovered.take();
-        strip_owner.home_press.finish_frame(ui);
-        if strip_owner.layout_changed {
-            self.settling_frames = SETTLING_FRAMES;
         }
-        let front =
-            crate::application::document_tabs::previews::front_key(&request.commands, home.active);
-        self.previews.panel(ui, hovered.as_ref(), front);
-        self.detach_on_release(ui, request, strip_top, actions);
-        crate::application::document_tabs::document_list_control(
-            ui,
-            [span.0 + strip.1, strip_top],
-            DOCUMENT_LIST_WIDTH,
-            &request.commands,
-            actions,
-        );
     }
+}
+
+type HoveredTab = crate::application::document_tabs::previews::HoveredTab;
+type TabPresentation<'a> = (
+    crate::application::document_creation::workspaces::WorkspaceArea,
+    &'a crate::icons::GuiRibbonIcons,
+);
+type StripRunCtx<'a> = (
+    &'a crate::icons::GuiRibbonIcons,
+    &'a mut crate::application::home_recent_documents::HomeWorkspace,
+    bool,
+);
+
+fn strip_geometry(
+    request: &GuiFrameRequest,
+    layout: &crate::application::workspace_layout::WorkspaceLayout,
+    area: crate::application::document_creation::workspaces::WorkspaceArea,
+) -> ((f32, f32), f32, f32) {
+    let height = request.extent[1] as f32 / request.layout_scale()[1];
+    let width = request.extent[0] as f32 / request.layout_scale()[0];
+    let strip_top = layout.tab_top(height);
+    let span = layout.document_tab_span(width, area);
+    (
+        (span.0, (span.1 - DOCUMENT_LIST_WIDTH).max(1.)),
+        strip_top,
+        span.0,
+    )
 }
 impl DocumentTabs {
     /// Divide the document area between the open windows; the result is for the one in front.
@@ -251,23 +328,10 @@ fn document_strip(
 ) {
     let tabs = ordered_attached_tabs(ui, &request.commands, owner);
     let (widths, available) = (tab_widths(ui, &tabs), ui.content_region_avail()[0]);
-    let overflow = widths.iter().sum::<f32>() > available;
-    let room = if overflow {
-        available - ARROWS_WIDTH
-    } else {
-        available
-    };
-    let active = active_tab_index(&request.commands, &tabs, owner.home.active);
-    let (first, count) = visible_tabs(
-        &widths,
-        room,
-        if overflow { *owner.first_tab } else { 0 },
-        active,
-        owner.reveal_active,
-    );
+    let (first, count, room, overflow, offscreen) =
+        compute_strip_window(&request.commands, &tabs, &widths, available, owner);
     let shown = &tabs[first..first + count];
     update_strip_subset(owner, shown, first);
-    let offscreen = active.is_none_or(|i| !(first..first + count).contains(&i));
     draw_strip_tab_bar(ui, request, owner, shown, (room, offscreen), actions);
     finish_strip_frame(
         ui,
@@ -275,6 +339,26 @@ fn document_strip(
         available,
         (overflow, first + count < widths.len()),
     );
+}
+
+fn compute_strip_window(
+    state: &crate::GuiCommandState,
+    tabs: &[StripTab<'_>],
+    widths: &[f32],
+    available: f32,
+    owner: &StripOwner<'_>,
+) -> (usize, usize, f32, bool, bool) {
+    let overflow = widths.iter().sum::<f32>() > available;
+    let room = if overflow {
+        available - ARROWS_WIDTH
+    } else {
+        available
+    };
+    let active = active_tab_index(state, tabs, owner.home.active);
+    let start = if overflow { *owner.first_tab } else { 0 };
+    let (first, count) = visible_tabs(widths, room, start, active, owner.reveal_active);
+    let offscreen = active.is_none_or(|i| !(first..first + count).contains(&i));
+    (first, count, room, overflow, offscreen)
 }
 
 fn ordered_attached_tabs<'a>(
@@ -314,14 +398,13 @@ fn draw_strip_tab_bar(
 ) {
     let _neutral = offscreen.then(|| tab_overflow::neutral_selection(ui));
     let flags = strip_tab_bar_flags(owner.order.reorderable());
-    let Some(_bar) = ui.tab_bar_with_flags("##visible-documents", flags) else {
-        return;
-    };
-    let _disabled = ui.begin_disabled(request.commands.transaction_open);
-    for tab in shown {
-        match tab {
-            StripTab::Home => home_tab(ui, owner, &request.commands, actions),
-            StripTab::Document(tab) => document_tab(ui, request, tab, owner, actions, room),
+    if let Some(_bar) = ui.tab_bar_with_flags("##visible-documents", flags) {
+        let _disabled = ui.begin_disabled(request.commands.transaction_open);
+        for tab in shown {
+            match tab {
+                StripTab::Home => home_tab(ui, owner, &request.commands, actions),
+                StripTab::Document(tab) => document_tab(ui, request, tab, owner, actions, room),
+            }
         }
     }
 }

@@ -201,14 +201,13 @@ impl NavigationWheel {
             return;
         }
         let geom = self.place_wheel_window(ui);
-        let flags = wheel_flags()
-            | if self.placed.is_some() {
-                WindowFlags::empty()
-            } else {
-                WindowFlags::NO_INPUTS
-            };
+        let input = if self.placed.is_some() {
+            WindowFlags::empty()
+        } else {
+            WindowFlags::NO_INPUTS
+        };
         ui.window(WINDOW)
-            .flags(flags)
+            .flags(wheel_flags() | input)
             .build(|| self.contents(ui, state, geom, actions));
         self.finish_wheel_frame(ui, actions);
     }
@@ -256,15 +255,10 @@ impl NavigationWheel {
         (center, side): ([f32; 2], f32),
         actions: &mut Vec<GuiShellAction>,
     ) {
-        let off = [
-            (ui.io().mouse_pos[0] - center[0]) / side,
-            (ui.io().mouse_pos[1] - center[1]) / side,
-        ];
-        let under = ui
-            .is_window_hovered()
-            .then(|| tool_at(self.layout, off))
-            .flatten();
-        self.draw(ui, center, side, under);
+        let [mx, my] = ui.io().mouse_pos;
+        let off = [(mx - center[0]) / side, (my - center[1]) / side];
+        let under = ui.is_window_hovered().then(|| tool_at(self.layout, off));
+        self.draw(ui, center, side, under.flatten());
         let cursor = ui.cursor_screen_pos();
         if !self.layout.is_mini() {
             self.wheel_controls(ui, center, side);

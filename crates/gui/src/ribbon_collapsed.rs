@@ -32,16 +32,24 @@ pub(super) fn row_widths(
     let factor = context.owners.icons.layout_factor();
     let room = compact_room(tab, panels, layout, available, factor);
     let (minimum, count) = compact_row_minimum(context, panels, factor);
-    let caption_floor = count * (minimum + context.ui.calc_text_size("M...")[0]);
-    let sum =
-        widths_without_exit(panels, |p| normal_group_width(context, tab, p, natural)).sum::<f32>();
-    if sum <= room || room < caption_floor {
+    let floor = count * (minimum + context.ui.calc_text_size("M...")[0]);
+    if room < floor || normal_widths_fit(context, tab, panels, natural, room) {
         return normal_row_widths(context, tab, panels, layout, available, natural);
     }
-    (
-        compressed_group_widths(context, panels, room, minimum, count),
-        0,
-    )
+    let widths = compressed_group_widths(context, panels, room, minimum, count);
+    (widths, 0)
+}
+
+fn normal_widths_fit(
+    context: &PanelDrawContext<'_>,
+    tab: RibbonTab,
+    panels: &[RibbonPanel],
+    natural: f32,
+    room: f32,
+) -> bool {
+    let sum: f32 =
+        widths_without_exit(panels, |p| normal_group_width(context, tab, p, natural)).sum();
+    sum <= room
 }
 
 fn normal_row_widths(

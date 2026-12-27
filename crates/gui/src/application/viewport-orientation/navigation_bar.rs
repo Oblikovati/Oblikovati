@@ -2,6 +2,8 @@
 //! The navigation bar beside the orientation control: Pan, Zoom and Orbit as running commands.
 use crate::accessible_controls::AccessibleControls;
 use crate::{GuiCommandState, GuiFrameRequest, GuiShellAction};
+#[path = "navigation_bar_view.rs"]
+mod navigation_bar_view;
 #[path = "navigation_buttons.rs"]
 mod navigation_buttons;
 use imgui::{Key, MouseButton, StyleColor, Ui};
@@ -255,17 +257,13 @@ impl NavigationBar {
         extent: [u32; 2],
         actions: &mut Vec<GuiShellAction>,
     ) {
-        let Some(_menu) = ui.popup_menu(ZOOM_MENU) else {
-            return;
-        };
-        for action in ZoomAction::ALL {
-            if ui
-                .menu_row_config(action.label())
-                .selected(self.zoom_action == action)
-                .build()
-            {
-                self.zoom_action = action;
-                self.run_zoom_action(action, state, extent, actions);
+        if let Some(_menu) = ui.popup_menu(ZOOM_MENU) {
+            for action in ZoomAction::ALL {
+                let on = self.zoom_action == action;
+                if ui.menu_row_config(action.label()).selected(on).build() {
+                    self.zoom_action = action;
+                    self.run_zoom_action(action, state, extent, actions);
+                }
             }
         }
     }
@@ -290,132 +288,9 @@ impl NavigationBar {
         actions.push(GuiShellAction::ViewCommand(cmd));
         self.end(actions);
     }
-    /// What the running command does with the pointer and keys over the view.
-    pub(super) fn follow_view(
-        &mut self,
-        ui: &Ui,
-        request: &GuiFrameRequest,
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        let Some(mode) = self.mode else {
-            if request.commands.authoring != crate::GuiAuthoringContext::Part {
-                self.repeat_menu(ui);
-            }
-            return;
-        };
-        self.view_menu(ui, mode, actions);
-        if crate::widget_abi::any_popup_open(ui) {
-            return;
-        }
-        if ui.is_key_pressed_no_repeat(Key::Escape) {
-            self.end(actions);
-            return;
-        }
-        let over_panel = ui.is_window_hovered_with_flags(crate::widget_abi::over_any_panel());
-        if !over_panel && ui.is_mouse_released(MouseButton::Right) {
-            ui.open_popup(VIEW_MENU);
-            return;
-        }
-        match mode {
-            GuiNavigationMode::ZoomWindow => self.window_click(ui, request, over_panel, actions),
-            GuiNavigationMode::ZoomSelected => self.face_click(ui, request, over_panel, actions),
-            _ => self.drag(ui, mode, over_panel, actions),
-        }
-    }
     #[cfg(test)]
     pub(super) fn owns_viewport_input(&self) -> bool {
         self.mode.is_some()
-    }
-    /// With nothing running, a right-click on the view offers the wheel that was last up.
-    fn repeat_menu(&mut self, ui: &Ui) {
-        let over_panel = ui.is_window_hovered_with_flags(crate::widget_abi::over_any_panel());
-        if self.wheel.can_repeat()
-            && !over_panel
-            && !crate::widget_abi::any_popup_open(ui)
-            && ui.is_mouse_released(MouseButton::Right)
-        {
-            ui.open_popup(REPEAT_MENU);
-        }
-        let Some(_menu) = ui.popup_menu(REPEAT_MENU) else {
-            return;
-        };
-        if ui.menu_row("Repeat Navigation Wheel") {
-            self.wheel.request();
-        }
-    }
-    fn drag(
-        &mut self,
-        ui: &Ui,
-        mode: GuiNavigationMode,
-        over_panel: bool,
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        let ptr = ui.io().mouse_pos;
-        if !over_panel && ui.is_mouse_clicked(MouseButton::Left) {
-            self.press = Some((ptr, false));
-        }
-        let Some((start, travelled)) = self.press else {
-            return;
-        };
-        let moved = travelled || (ptr[0] - start[0]).hypot(ptr[1] - start[1]) >= CLICK_REACH;
-        self.press = Some((start, moved));
-        self.apply_drag_delta(ui, mode, moved, actions);
-    }
-    fn apply_drag_delta(
-        &mut self,
-        ui: &Ui,
-        mode: GuiNavigationMode,
-        moved: bool,
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        let [dx, dy] = ui.io().mouse_delta;
-        if (dx, dy) != (0., 0.) && ui.is_mouse_down(MouseButton::Left) {
-            actions.push(GuiShellAction::ViewCommand(drag_command(mode, [dx, dy])));
-        }
-        if ui.is_mouse_released(MouseButton::Left) {
-            self.press = None;
-            if mode == GuiNavigationMode::Pan && !moved {
-                self.end(actions);
-            }
-        }
-    }
-    fn window_click(
-        &mut self,
-        ui: &Ui,
-        request: &GuiFrameRequest,
-        over_panel: bool,
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        if over_panel || !ui.is_mouse_clicked(MouseButton::Left) {
-            return;
-        }
-        let pixel = pointer_pixel(ui, request);
-        let Some(first) = self.window_corner else {
-            self.window_corner = Some(pixel);
-            return;
-        };
-        let cmd = GuiViewCommand::ZoomWindow {
-            corners: [first, pixel],
-            extent: request.extent,
-        };
-        self.finish_view_command(cmd, actions);
-    }
-    fn face_click(
-        &mut self,
-        ui: &Ui,
-        request: &GuiFrameRequest,
-        over_panel: bool,
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        if over_panel || !ui.is_mouse_clicked(MouseButton::Left) {
-            return;
-        }
-        let command = GuiViewCommand::ZoomFaceAt {
-            pixel: pointer_pixel(ui, request),
-            extent: request.extent,
-        };
-        actions.push(GuiShellAction::ViewCommand(command));
-        self.end(actions);
     }
     fn view_menu(&mut self, ui: &Ui, mode: GuiNavigationMode, actions: &mut Vec<GuiShellAction>) {
         let Some(_menu) = ui.popup_menu(VIEW_MENU) else {

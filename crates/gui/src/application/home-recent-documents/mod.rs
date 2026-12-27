@@ -145,10 +145,21 @@ impl HomeWorkspace {
             if !self.grid {
                 self.list(ui, rows, actions, icons);
             }
-            ui.muted_text("No recent documents");
-        } else if rows.is_empty() {
-            self.no_results(ui);
-        } else if self.grid {
+            return ui.muted_text("No recent documents");
+        }
+        self.draw_nonempty_recent_body(ui, rows, actions, icons);
+    }
+    fn draw_nonempty_recent_body(
+        &mut self,
+        ui: &Ui,
+        rows: &[&GuiRecentDocument],
+        actions: &mut Vec<GuiShellAction>,
+        icons: &crate::icons::GuiRibbonIcons,
+    ) {
+        if rows.is_empty() {
+            return self.no_results(ui);
+        }
+        if self.grid {
             self.sort_controls(ui);
             self.cards(ui, rows, actions);
         } else {
@@ -282,7 +293,6 @@ impl GuiRecentDocument {
         let file = std::path::Path::new(path);
         let facts = std::fs::metadata(file).ok();
         let modified = facts.as_ref().and_then(|f| f.modified().ok());
-        let opened = std::time::UNIX_EPOCH + std::time::Duration::from_secs(last_opened);
         Self {
             path: path.to_owned(),
             name: os_part(file.file_stem()),
@@ -292,13 +302,17 @@ impl GuiRecentDocument {
             modified_text: format_optional_stamp(modified),
             modified_age_days: age_in_days(modified, now),
             opened: last_opened,
-            opened_text: crate::application::file_system::timestamp_text(opened),
+            opened_text: format_opened_stamp(last_opened),
             size_bytes: facts.as_ref().map(std::fs::Metadata::len),
             size_text: format_file_size(facts.as_ref()),
             pinned,
             design_views: Vec::new(),
         }
     }
+}
+fn format_opened_stamp(last_opened: u64) -> String {
+    let opened = std::time::UNIX_EPOCH + std::time::Duration::from_secs(last_opened);
+    crate::application::file_system::timestamp_text(opened)
 }
 fn format_optional_stamp(stamp: Option<std::time::SystemTime>) -> String {
     stamp.map_or_else(String::new, crate::application::file_system::timestamp_text)

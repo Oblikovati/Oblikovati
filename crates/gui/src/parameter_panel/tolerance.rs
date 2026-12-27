@@ -106,16 +106,14 @@ impl ParameterToleranceEditor {
     }
     pub(super) fn open(&mut self, document: u64, row: &GuiParameterRow) -> Result<(), String> {
         let (selection, kind, upper, lower) = validate_open_row(row)?;
-        self.apply_open_state(document, row, selection, kind, (upper, lower));
+        self.apply_open_state(document, row, (selection, kind, upper, lower));
         Ok(())
     }
     fn apply_open_state(
         &mut self,
         document: u64,
         row: &GuiParameterRow,
-        selection: ModelValueType,
-        kind: ToleranceType,
-        (upper, lower): (f64, f64),
+        (selection, kind, upper, lower): (ModelValueType, ToleranceType, f64, f64),
     ) {
         let field = GuiParameterTextField::Equation;
         self.inspecting = false;

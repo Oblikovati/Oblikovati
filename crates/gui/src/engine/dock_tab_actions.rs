@@ -109,7 +109,7 @@ impl super::GuiFrameEngine {
         let pop = (popup, self.dock_editor_consumed_escape());
         use super::draw_controls::feature_actions::finish_frame_capture;
         finish_frame_capture(&mut cap, &self.ribbon, &req.events, pop, over);
-        activity.pending_layout |= dock_changed || extra || self.plane_selection.active;
+        activity.pending_layout |= dock_changed || extra || self.panels.plane_selection.active;
         Ok((cap, activity))
     }
 }
@@ -164,8 +164,8 @@ mod tests {
             DockTabOwners {
                 workspace: &mut engine.workspace,
                 parameters: &mut engine.parameter_editor,
-                selection: &mut engine.selection_filter,
-                history: &mut engine.history_browser,
+                selection: &mut engine.panels.selection_filter,
+                history: &mut engine.panels.history_browser,
             },
         );
         assert!(engine.workspace.panels.favorites_visible());

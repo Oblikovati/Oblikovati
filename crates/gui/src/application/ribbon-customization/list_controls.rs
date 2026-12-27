@@ -95,12 +95,7 @@ impl RibbonCustomization {
 
     fn target_panel_picker(&mut self, ui: &Ui, width: f32) {
         ui.plain_text("Custom panel");
-        let suffix = if self.draft.target_changed() {
-            " *"
-        } else {
-            ""
-        };
-        let target = target_selector::target_caption(self.draft.target, suffix);
+        let target = self.target_picker_caption();
         ui.set_next_item_width(width);
         let flags = imgui::ComboBoxFlags::HEIGHT_LARGEST;
         let targets = ui
@@ -115,6 +110,15 @@ impl RibbonCustomization {
         if let Some(_targets) = targets {
             self.target_menu(ui);
         }
+    }
+
+    fn target_picker_caption(&self) -> String {
+        let suffix = if self.draft.target_changed() {
+            " *"
+        } else {
+            ""
+        };
+        target_selector::target_caption(self.draft.target, suffix)
     }
 
     fn target_list_rows(&mut self, ui: &Ui) {

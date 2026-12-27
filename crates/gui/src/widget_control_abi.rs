@@ -58,22 +58,14 @@ pub(crate) fn begin_table_with_sizing<'ui>(
     id: &str,
     columns: usize,
     flags: TableFlags,
-    outer_size: [f32; 2],
+    [w, h]: [f32; 2],
     inner_width: f32,
 ) -> Option<TableToken<'ui>> {
     let columns = c_int::try_from(columns).ok()?;
-    let id = ImString::new(id);
+    let (id, bits) = (ImString::new(id), flags.bits() as c_int);
     // SAFETY: the Ui frame owns the current ImGui context and C++ consumes the NUL-terminated ID synchronously.
-    let opened = unsafe {
-        oblikovati_gui_begin_table(
-            id.as_ptr(),
-            columns,
-            flags.bits() as c_int,
-            outer_size[0],
-            outer_size[1],
-            inner_width,
-        )
-    };
+    let opened =
+        unsafe { oblikovati_gui_begin_table(id.as_ptr(), columns, bits, w, h, inner_width) };
     opened.then(|| TableToken { _ui: ui })
 }
 
@@ -173,32 +165,37 @@ fn run_multiline<F: FnMut(&mut MultilineCallbackData)>(
     on_always: F,
 ) -> bool {
     buf.push('\0');
-    let (ptr, capacity) = (buf.as_mut_ptr(), buf.capacity());
-    let mut user_data = MultilineUserData {
+    let (ptr, cap) = (buf.as_mut_ptr().cast(), buf.capacity());
+    let mut ud = MultilineUserData {
         buffer: buf as *mut String,
         on_always,
     };
     let label = ImString::new(label);
-    // SAFETY: `buf` is NUL-terminated, `user_data` outlives the synchronous call, and no `ImVec2` crosses FFI.
-    let changed = unsafe {
-        oblikovati_gui_input_text_multiline(
-            label.as_ptr(),
-            ptr.cast::<c_char>(),
-            capacity,
-            size[0],
-            size[1],
-            flags,
-            Some(multiline_callback::<F>),
-            (&raw mut user_data).cast::<c_void>(),
-        )
-    };
+    let changed = call_multiline_ffi(&label, (ptr, cap), (size, flags), &raw mut ud);
+    trim_nul_terminator(buf);
+    changed
+}
+
+fn call_multiline_ffi<F: FnMut(&mut MultilineCallbackData)>(
+    label: &ImString,
+    (ptr, cap): (*mut c_char, usize),
+    ([w, h], flags): ([f32; 2], c_int),
+    ud: *mut MultilineUserData<F>,
+) -> bool {
+    let cb = Some(multiline_callback::<F> as unsafe extern "C" fn(_) -> c_int);
+    // SAFETY: `ptr` is NUL-terminated, `ud` outlives the synchronous call, and no `ImVec2` crosses FFI.
+    unsafe {
+        oblikovati_gui_input_text_multiline(label.as_ptr(), ptr, cap, w, h, flags, cb, ud.cast())
+    }
+}
+
+fn trim_nul_terminator(buf: &mut String) {
     let cap = buf.capacity();
     // SAFETY: ImGui maintains a NUL terminator inside the string's allocation and writes valid UTF-8 before it.
     let bytes = unsafe { std::slice::from_raw_parts(buf.as_ptr(), cap) };
     if let Some(len) = bytes.iter().position(|byte| *byte == b'\0') {
         unsafe { buf.as_mut_vec().set_len(len) };
     }
-    changed
 }
 
 unsafe extern "C" fn multiline_callback<F: FnMut(&mut MultilineCallbackData)>(

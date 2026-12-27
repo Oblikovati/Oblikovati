@@ -40,24 +40,17 @@ pub(super) struct Editing {
 }
 
 impl Editing {
-    fn new(
-        target: PropertiesTarget,
-        style: GuiSketchLineStyle,
-        mixed_color: bool,
-        mixed_scale: bool,
-    ) -> Self {
-        let (scale_checked, scale_shown) = (
-            !mixed_scale && style.scale.is_some(),
-            style.scale.unwrap_or(1.),
-        );
+    fn new(target: PropertiesTarget, style: GuiSketchLineStyle, mixed: (bool, bool)) -> Self {
+        let (mixed_color, mixed_scale) = mixed;
+        let scale_shown = style.scale.unwrap_or(1.);
         Self {
             target,
             applied: style.clone(),
+            scale_checked: !mixed_scale && style.scale.is_some(),
             style,
             applied_mixed_color: mixed_color,
             mixed_color,
             mixed_scale,
-            scale_checked,
             scale_shown,
             scale_text: format!("{scale_shown:.2}"),
             refocus_scale: false,
@@ -95,7 +88,7 @@ impl GeometryProperties {
         mixed_color: bool,
         mixed_scale: bool,
     ) {
-        self.editing = Some(Editing::new(target, style, mixed_color, mixed_scale));
+        self.editing = Some(Editing::new(target, style, (mixed_color, mixed_scale)));
         self.opening = true;
         self.scale_warning_opening = false;
         self.dock_state.set_open(true);

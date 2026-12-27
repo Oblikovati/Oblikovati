@@ -354,20 +354,9 @@ fn swatch_grid(
     highlighted: Option<usize>,
 ) -> Option<(usize, [u8; 3])> {
     let mut chosen = None;
-    for (index, color) in colors.iter().enumerate() {
-        let is_selected = highlighted == Some(index);
-        let _tinted = [
-            widget_abi::push_style_color(ui, StyleColor::Button, as_floats(*color)),
-            widget_abi::push_style_color(ui, StyleColor::ButtonHovered, as_floats(*color)),
-        ];
-        let _border_color = is_selected
-            .then(|| widget_abi::push_style_color(ui, StyleColor::Border, [1., 1., 1., 1.]));
-        let _border_size = is_selected.then(|| ui.push_style_var(StyleVar::FrameBorderSize(2.)));
-        let [red, green, blue] = *color;
-        let name = format!("{group} color {} ({red}, {green}, {blue})", index + 1);
-        let _name = crate::declarative::accessible_values::name_hidden_caption(&name);
-        if widget_abi::button(ui, &format!("##{group}-{index}"), SWATCH) {
-            chosen = Some((index, *color));
+    for (index, &color) in colors.iter().enumerate() {
+        if draw_swatch_button(ui, group, index, color, highlighted == Some(index)) {
+            chosen = Some((index, color));
         }
         if (index + 1) % SWATCHES_PER_ROW != 0 {
             ui.same_line();
@@ -375,6 +364,26 @@ fn swatch_grid(
     }
     ui.new_line();
     chosen
+}
+
+fn draw_swatch_button(
+    ui: &Ui,
+    group: &str,
+    index: usize,
+    color: [u8; 3],
+    is_selected: bool,
+) -> bool {
+    let _tinted = [
+        widget_abi::push_style_color(ui, StyleColor::Button, as_floats(color)),
+        widget_abi::push_style_color(ui, StyleColor::ButtonHovered, as_floats(color)),
+    ];
+    let _border_color =
+        is_selected.then(|| widget_abi::push_style_color(ui, StyleColor::Border, [1.; 4]));
+    let _border_size = is_selected.then(|| ui.push_style_var(StyleVar::FrameBorderSize(2.)));
+    let [r, g, b] = color;
+    let name = format!("{group} color {} ({r}, {g}, {b})", index + 1);
+    let _name = crate::declarative::accessible_values::name_hidden_caption(&name);
+    widget_abi::button(ui, &format!("##{group}-{index}"), SWATCH)
 }
 
 fn answer_buttons(ui: &Ui, color: [u8; 3]) -> Option<ColorAnswer> {

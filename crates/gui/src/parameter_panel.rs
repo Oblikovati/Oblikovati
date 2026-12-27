@@ -152,36 +152,31 @@ impl GuiParameterGroupAction {
         Ok(())
     }
     fn validation_parts(&self) -> Result<GroupActionParts<'_>, String> {
-        Ok(match self {
+        if matches!(self, Self::RemoveMember { parameter: 0, .. }) {
+            return Err(format!(
+                "GUI parameter group action {self:?}: expected a nonzero member identity"
+            ));
+        }
+        let (display, client) = match self {
             Self::Create {
-                document: d,
-                internal_name: k,
                 display_name: n,
                 client_id: c,
-            } => (*d, k, Some(n), Some(c)),
-            Self::Rename {
-                document: d,
-                internal_name: k,
-                display_name: n,
-            } => (*d, k, Some(n), None),
-            Self::Delete {
-                document: d,
-                internal_name: k,
                 ..
-            } => (*d, k, None, None),
-            Self::RemoveMember {
-                document: d,
-                internal_name: k,
-                parameter: p,
-            } => {
-                if *p == 0 {
-                    return Err(format!(
-                        "GUI parameter group action {self:?}: expected a nonzero member identity"
-                    ));
-                }
-                (*d, k, None, None)
-            }
-        })
+            } => (Some(n.as_str()), Some(c.as_str())),
+            Self::Rename {
+                display_name: n, ..
+            } => (Some(n.as_str()), None),
+            Self::Delete { .. } | Self::RemoveMember { .. } => (None, None),
+        };
+        Ok((self.document(), self.internal_name(), display, client))
+    }
+    fn internal_name(&self) -> &str {
+        match self {
+            Self::Create { internal_name, .. }
+            | Self::Rename { internal_name, .. }
+            | Self::Delete { internal_name, .. }
+            | Self::RemoveMember { internal_name, .. } => internal_name,
+        }
     }
     /// Returns the target document identifier for this parameter group action.
     pub fn document(&self) -> u64 {
@@ -388,6 +383,9 @@ impl ParameterPanel {
         };
         self.draw_body_toolbar(ui, doc, &name, actions);
         self.draw_parameter_sections(ui, actions);
+        self.draw_body_footer(ui, actions);
+    }
+    fn draw_body_footer(&mut self, ui: &Ui, actions: &mut Vec<GuiParameterAction>) {
         if let Some(snapshot) = &self.snapshot {
             self.creation.draw(ui, actions);
             linked_tables::draw_linked_tables(ui, snapshot, actions, &mut self.link_picker);
@@ -421,32 +419,28 @@ impl ParameterPanel {
         }
     }
     fn draw_parameter_sections(&mut self, ui: &Ui, actions: &mut Vec<GuiParameterAction>) {
-        let Some(snapshot) = &self.snapshot else {
+        let Some(snap) = &self.snapshot else {
             return;
         };
         let filter = self.search.trim().to_lowercase();
-        let has_ref = snapshot
+        let has_ref = snap
             .rows
             .iter()
             .any(|r| r.detail.parameter_info.kind == "reference");
-        for (title, kind, show) in [
-            ("Model Parameters", "model", true),
-            ("Reference Parameters", "reference", has_ref),
-            ("User Parameters", "user", true),
-        ] {
+        for (title, kind, show) in parameter_sections(has_ref) {
             if show {
                 let d = &mut self.drafts;
-                export_xml::draw_parameter_section(
-                    ui,
-                    (title, kind),
-                    snapshot,
-                    &filter,
-                    d,
-                    actions,
-                );
+                export_xml::draw_parameter_section(ui, (title, kind), snap, &filter, d, actions);
             }
         }
     }
+}
+fn parameter_sections(has_ref: bool) -> [(&'static str, &'static str, bool); 3] {
+    [
+        ("Model Parameters", "model", true),
+        ("Reference Parameters", "reference", has_ref),
+        ("User Parameters", "user", true),
+    ]
 }
 fn find_parameter_row(
     snapshot: Option<&GuiParameterSnapshot>,

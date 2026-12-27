@@ -136,9 +136,7 @@ macro_rules! impl_parameter_modal_methods {
             }
 
             fn draw_body(&mut self, ui: &imgui::Ui, actions: &mut Vec<super::GuiParameterAction>) {
-                let Some(target) = self.target else {
-                    return;
-                };
+                let Some(target) = self.target else { return };
                 let _identity = super::parameter_controls_identity(
                     ui,
                     Some(target.document),
@@ -150,6 +148,14 @@ macro_rules! impl_parameter_modal_methods {
                     let $ui = ui;
                     $draw_fields;
                 }
+                self.draw_body_footer(ui, actions);
+            }
+
+            fn draw_body_footer(
+                &mut self,
+                ui: &imgui::Ui,
+                actions: &mut Vec<super::GuiParameterAction>,
+            ) {
                 if crate::widget_abi::button(ui, "OK", [0.; 2]) {
                     self.enqueue(actions);
                 }

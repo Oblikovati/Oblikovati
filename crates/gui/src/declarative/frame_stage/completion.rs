@@ -13,8 +13,11 @@ impl FrameStage<'_> {
     pub(super) fn settle_actions(&mut self) -> bool {
         let cancelled_pick = self.ribbon.cancel_unrouted_model_pick(&self.actions);
         self.follow_home();
-        self.tabs.tiles.take_arrangement(&mut self.actions);
-        self.workspaces.note_created(&self.actions);
+        self.panels
+            .document_tabs
+            .tiles
+            .take_arrangement(&mut self.actions);
+        self.state.workspaces.note_created(&self.actions);
         cancelled_pick
     }
 
@@ -22,9 +25,9 @@ impl FrameStage<'_> {
     fn follow_home(&mut self) {
         for action in &self.actions {
             match action {
-                GuiShellAction::ShowHome => self.home.active = true,
-                GuiShellAction::CloseDocumentWindow(_) if self.home.reached_from_home => {
-                    self.home.active = true;
+                GuiShellAction::ShowHome => self.panels.home.active = true,
+                GuiShellAction::CloseDocumentWindow(_) if self.panels.home.reached_from_home => {
+                    self.panels.home.active = true;
                 }
                 GuiShellAction::ActivateDocument(_)
                 | GuiShellAction::ActivateWindow(_)
@@ -32,7 +35,7 @@ impl FrameStage<'_> {
                 | GuiShellAction::OpenDeferredDrawing(_)
                 | GuiShellAction::CreateDocument(_)
                 | GuiShellAction::CreateProjectTemplate(_)
-                | GuiShellAction::NewPart => self.home.active = false,
+                | GuiShellAction::NewPart => self.panels.home.active = false,
                 _ => {}
             }
         }
@@ -40,9 +43,10 @@ impl FrameStage<'_> {
 
     /// Return if a popup is open, and if a double click in the sketch started an edit.
     pub(super) fn draw_dialogs(&mut self) -> (bool, bool) {
-        let (popup_open, doubled) = sketch_activation(self.ui, self.request, self.popup_was_open);
+        let (popup_open, doubled) =
+            sketch_activation(self.ui, self.request, &mut self.state.popup_was_open);
         if popup_open {
-            self.tabs.previews.showing = None;
+            self.panels.document_tabs.previews.showing = None;
         }
         let look = ViewportMenuLook {
             icons: self.icons,
@@ -52,7 +56,8 @@ impl FrameStage<'_> {
             .operation_dialogs
             .draw(self.ui, self.request, &look, &mut self.actions);
         if self.request.commands.document_pictures_available {
-            self.tabs.previews.enqueue_picture(&mut self.actions);
+            let previews = &mut self.panels.document_tabs.previews;
+            previews.enqueue_picture(&mut self.actions);
         }
         (popup_open, doubled)
     }

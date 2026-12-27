@@ -28,27 +28,20 @@ fn side_ribbon_geometry(
     [w, h, band]: [f32; 3],
 ) -> Option<SideGeometry> {
     let size = [SIDE_RIBBON_WIDTH, h - band];
-    let left = (
-        "##ribbon-column",
-        [0., band],
-        size,
-        (SIDE_RIBBON_WIDTH + 2., false),
-    );
     let rx = w - SIDE_RIBBON_WIDTH;
-    let right = ("##ribbon-column", [rx, band], size, (rx - 2., true));
     let fx = FLOATING_RIBBON_POSITION[0] + FLOATING_RIBBON_SIZE[0] + 2.;
-    let float = (
-        "Ribbon",
-        FLOATING_RIBBON_POSITION,
-        FLOATING_RIBBON_SIZE,
-        (fx, false),
-    );
-    match placement {
-        RibbonPlacement::Top => None,
-        RibbonPlacement::Left => Some(left),
-        RibbonPlacement::Right => Some(right),
-        RibbonPlacement::Floating => Some(float),
-    }
+    let col = "##ribbon-column";
+    Some(match placement {
+        RibbonPlacement::Top => return None,
+        RibbonPlacement::Left => (col, [0., band], size, (SIDE_RIBBON_WIDTH + 2., false)),
+        RibbonPlacement::Right => (col, [rx, band], size, (rx - 2., true)),
+        RibbonPlacement::Floating => (
+            "Ribbon",
+            FLOATING_RIBBON_POSITION,
+            FLOATING_RIBBON_SIZE,
+            (fx, false),
+        ),
+    })
 }
 
 /// The ribbon's tabs and group buttons as a column at a side, or in a floating panel.
@@ -220,10 +213,17 @@ fn draw_side_groups_body(
     });
 }
 
+type PanelDrawCallback<'a> = dyn FnOnce(
+        crate::ribbon::RibbonTab,
+        crate::ribbon_panels::RibbonPanelOwners<'_>,
+        &mut crate::ribbon_panels::RibbonPanelLayout,
+        &mut RibbonDisplayState,
+    ) + 'a;
+
 pub(super) fn with_ribbon_panel_owners(
-    owners: &mut RibbonDrawOwners<'_>,
+    o: &mut RibbonDrawOwners<'_>,
     icons: &crate::icons::GuiRibbonIcons,
-    create_group_tip: bool,
+    create_tip: bool,
     draw: impl FnOnce(
         crate::ribbon::RibbonTab,
         crate::ribbon_panels::RibbonPanelOwners<'_>,
@@ -231,35 +231,98 @@ pub(super) fn with_ribbon_panel_owners(
         &mut RibbonDisplayState,
     ),
 ) {
-    let ribbon = &mut *owners.ribbon;
-    let active = ribbon.active;
-    let tip = |code| ribbon.tips.model_commands() && ribbon.tips.matching(code);
-    let panel_owners = crate::ribbon_panels::RibbonPanelOwners {
-        home_active: owners.home_active,
-        icons,
-        parameters: owners.parameters,
-        preferences: owners.preferences,
-        editor: owners.theme_editor,
-        workspace: owners.workspace,
-        quick_access: owners.quick_access,
-        customization: &mut ribbon.customization,
-        team_web: &mut ribbon.team_web,
-        active_tab: active,
-        plane_selection_active: owners.plane_selection_active,
-        hole_tip: tip("HO"),
-        modify_group_tip: tip("Y"),
-        sketch_group_tip: tip("K"),
-        create_group_tip,
-        key_tips_active: ribbon.tips.active(),
-        sketch_tip: tip("SK"),
-        extrude_tip: tip("EX"),
-        tools_application_tip: ribbon.tips.tools_face_tip("OA"),
-        tools_document_tip: ribbon.tips.tools_face_tip("OD"),
-    };
+    run_with_panel_owners(o, icons, create_tip, Box::new(draw));
+}
+
+fn run_with_panel_owners(
+    o: &mut RibbonDrawOwners<'_>,
+    icons: &crate::icons::GuiRibbonIcons,
+    create_tip: bool,
+    draw: Box<PanelDrawCallback<'_>>,
+) {
+    let (flags, editors, qa, rb) = split_draw_owners(o);
+    let active = rb.active;
+    let tips = build_panel_tips(&rb.tips, create_tip);
+    let s = (flags.0, icons, active, flags.1, tips);
+    let r = (qa, &mut rb.customization, &mut rb.team_web);
     draw(
         active,
-        panel_owners,
-        &mut ribbon.panels,
-        &mut ribbon.display,
+        build_panel_owners(s, editors, r),
+        &mut rb.panels,
+        &mut rb.display,
     );
+}
+
+type SplitDrawOwners<'a> = (
+    (bool, bool),
+    OwnerEditors<'a>,
+    &'a mut crate::application::quick_access_toolbar::QuickAccessToolbar,
+    &'a mut DocumentRibbon,
+);
+
+fn split_draw_owners<'a>(o: &'a mut RibbonDrawOwners<'_>) -> SplitDrawOwners<'a> {
+    (
+        (o.home_active, o.plane_selection_active),
+        (o.parameters, o.preferences, o.theme_editor, o.workspace),
+        o.quick_access,
+        o.ribbon,
+    )
+}
+
+type OwnerScalars<'a> = (
+    bool,
+    &'a crate::icons::GuiRibbonIcons,
+    crate::ribbon::RibbonTab,
+    bool,
+    crate::ribbon_panels::RibbonPanelTips,
+);
+type OwnerEditors<'a> = (
+    &'a mut crate::parameters::GuiParameterEditor,
+    &'a mut crate::ui_scale::GuiScalePreferences,
+    &'a mut crate::theme_editor::GuiThemeEditor,
+    &'a mut crate::application::workspace_layout::WorkspaceLayout,
+);
+type OwnerRibbon<'a> = (
+    &'a mut crate::application::quick_access_toolbar::QuickAccessToolbar,
+    &'a mut crate::application::ribbon_customization::RibbonCustomization,
+    &'a mut crate::ribbon::team_web::TeamWebWindow,
+);
+
+fn build_panel_owners<'a>(
+    (home_active, icons, active_tab, plane_selection_active, tips): OwnerScalars<'a>,
+    (parameters, preferences, editor, workspace): OwnerEditors<'a>,
+    (quick_access, customization, team_web): OwnerRibbon<'a>,
+) -> crate::ribbon_panels::RibbonPanelOwners<'a> {
+    crate::ribbon_panels::RibbonPanelOwners {
+        home_active,
+        icons,
+        parameters,
+        preferences,
+        editor,
+        workspace,
+        quick_access,
+        customization,
+        team_web,
+        active_tab,
+        plane_selection_active,
+        tips,
+    }
+}
+
+fn build_panel_tips(
+    tips: &crate::ribbon_key_tips::RibbonKeyTips,
+    create_group: bool,
+) -> crate::ribbon_panels::RibbonPanelTips {
+    let tip = |code| tips.model_commands() && tips.matching(code);
+    crate::ribbon_panels::RibbonPanelTips {
+        hole: tip("HO"),
+        modify_group: tip("Y"),
+        sketch_group: tip("K"),
+        create_group,
+        active: tips.active(),
+        sketch: tip("SK"),
+        extrude: tip("EX"),
+        tools_application: tips.tools_face_tip("OA"),
+        tools_document: tips.tools_face_tip("OD"),
+    }
 }

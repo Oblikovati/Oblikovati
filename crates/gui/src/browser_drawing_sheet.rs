@@ -264,16 +264,23 @@ fn handle_sheet_clicks(
         (view.selected_drawing_sheet, view.selected_row) = (Some(sheet_index), None);
         view.selected_drawing_view = None;
     }
+    activate_sheet_on_double_click(ui, document, sheet_index, actions);
+}
+
+fn activate_sheet_on_double_click(
+    ui: &Ui,
+    document: Option<u64>,
+    sheet_index: usize,
+    actions: &mut Vec<GuiShellAction>,
+) {
     if sheet_double_clicked(ui)
         && let Some(drawing) = document
     {
-        push_sheet(
-            actions,
-            GuiDrawingSheetAction::Activate {
-                drawing,
-                sheet_index,
-            },
-        );
+        let act = GuiDrawingSheetAction::Activate {
+            drawing,
+            sheet_index,
+        };
+        push_sheet(actions, act);
     }
 }
 

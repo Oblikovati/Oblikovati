@@ -18,7 +18,10 @@ fn the_control_cycles_through_every_mode_and_returns_to_full() {
 fn the_default_policy_toggles_between_full_and_panel_buttons() {
     let mut state = RibbonDisplayState::default();
     assert_eq!(state.mode, RibbonDisplay::Full);
-    assert_eq!(state.minimized, Some(RibbonDisplay::PanelButtons));
+    assert_eq!(
+        state.internal.minimized.0,
+        Some(RibbonDisplay::PanelButtons)
+    );
     state.advance_from_tab();
     assert_eq!(state.mode, RibbonDisplay::PanelButtons);
     assert!(!state.take_tab_release());
@@ -59,14 +62,17 @@ fn changing_mode_closes_the_temporary_panel() {
 fn switching_tabs_expands_only_an_open_compact_group() {
     let mut compact = RibbonDisplayState {
         mode: RibbonDisplay::PanelButtons,
-        minimized: Some(RibbonDisplay::PanelButtons),
         temporary: Some(TemporaryPanel::Group(RibbonPanel::Create)),
         ..Default::default()
     };
+    compact.internal.minimized.0 = Some(RibbonDisplay::PanelButtons);
     compact.switch_from_open_compact_panel();
     assert_eq!(compact.mode, RibbonDisplay::Full);
     assert_eq!(compact.temporary, None);
-    assert_eq!(compact.minimized, Some(RibbonDisplay::PanelButtons));
+    assert_eq!(
+        compact.internal.minimized.0,
+        Some(RibbonDisplay::PanelButtons)
+    );
 
     let mut tabs = RibbonDisplayState {
         mode: RibbonDisplay::Tabs,
@@ -81,9 +87,9 @@ fn switching_tabs_expands_only_an_open_compact_group() {
 fn a_double_click_advances_and_its_release_opens_no_panel() {
     let mut state = RibbonDisplayState {
         mode: RibbonDisplay::PanelTitles,
-        minimized: None,
         ..Default::default()
     };
+    state.internal.minimized.0 = None;
     state.advance_from_tab();
     assert_eq!(state.mode, RibbonDisplay::Tabs);
     assert!(!state.take_tab_release(), "the double click's own release");

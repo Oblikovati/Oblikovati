@@ -84,27 +84,25 @@ pub(crate) enum TemporaryPanel {
     Group(RibbonPanel),
     WholeTab,
 }
-#[derive(Debug)]
-pub(crate) struct RibbonDisplayState {
-    pub mode: RibbonDisplay,
-    pub appearance: crate::ribbon_command_layout::RibbonAppearance,
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct MinimizedMode(Option<RibbonDisplay>);
+impl Default for MinimizedMode {
+    fn default() -> Self {
+        Self(Some(RibbonDisplay::PanelButtons))
+    }
+}
+#[derive(Debug, Default)]
+struct RibbonDisplayInternal {
     /// `None` cycles through every mode; a choice alternates between it and the full ribbon.
-    minimized: Option<RibbonDisplay>,
-    pub temporary: Option<TemporaryPanel>,
-    pub temporary_focus: bool,
+    minimized: MinimizedMode,
     control_press: crate::popup_press::PopupPress<()>,
     menu_press: crate::popup_press::PopupPress<()>,
     selector_press: crate::popup_press::PopupPress<RibbonPlacement>,
     pending_keyboard_group: Option<RibbonPanel>,
-    pub temporary_escape_consumed: bool,
-    pub keep_temporary_on_click: bool,
-    pub temporary_anchor: f32,
     tab_release_consumed: bool,
-    pub placement: RibbonPlacement,
-    pub side_anchor: Option<SideAnchor>,
     context_requested: bool,
     context_title: Option<RibbonPanel>,
-    pub(crate) retain_appearance_on_escape: bool,
+    retain_appearance_on_escape: bool,
     context_relocated: Option<(RibbonTab, RibbonPanel)>,
     context_expansion: Option<(RibbonTab, RibbonPanel)>,
     context_command: Option<&'static str>,
@@ -122,6 +120,18 @@ pub(crate) struct RibbonDisplayState {
     selector_keyboard_started: bool,
     selector_focused_panel: Option<RibbonPanel>,
     display_menu_cursor: Option<usize>,
+}
+#[derive(Debug)]
+pub(crate) struct RibbonDisplayState {
+    pub mode: RibbonDisplay,
+    pub appearance: crate::ribbon_command_layout::RibbonAppearance,
+    pub temporary: Option<TemporaryPanel>,
+    pub temporary_focus: bool,
+    pub temporary_escape_consumed: bool,
+    pub keep_temporary_on_click: bool,
+    pub temporary_anchor: f32,
+    pub placement: RibbonPlacement,
+    pub side_anchor: Option<SideAnchor>,
     pub(crate) selector_open: bool,
     pub(crate) selector_pointer_inside: bool,
     pub(crate) selector_trigger: Option<[[f32; 2]; 2]>,
@@ -129,66 +139,46 @@ pub(crate) struct RibbonDisplayState {
     /// Panels a user has hidden, per tab; they stay listed in Show Panels.
     pub hidden_panels: BTreeSet<(RibbonTab, RibbonPanel)>,
     pub show_panel_titles: bool,
+    internal: RibbonDisplayInternal,
 }
+const DEFAULT_HIDDEN_PANELS: &[(RibbonTab, RibbonPanel)] = &[
+    (RibbonTab::Model, RibbonPanel::PartPrimitives),
+    (RibbonTab::Model, RibbonPanel::Parameters),
+    (RibbonTab::Model, RibbonPanel::PartPlastic),
+    (RibbonTab::Model, RibbonPanel::ToolMeasure),
+    (RibbonTab::Model, RibbonPanel::Insert),
+    (RibbonTab::Model, RibbonPanel::PartHarness),
+    (RibbonTab::Model, RibbonPanel::PartFactory),
+    (RibbonTab::Sketch, RibbonPanel::Layout),
+    (RibbonTab::Sketch, RibbonPanel::Parameters),
+    (RibbonTab::Tools, RibbonPanel::ToolTutorials),
+];
 impl Default for RibbonDisplayState {
     fn default() -> Self {
         Self {
             mode: RibbonDisplay::Full,
             appearance: Default::default(),
-            minimized: Some(RibbonDisplay::PanelButtons),
             temporary: None,
             temporary_focus: false,
-            control_press: Default::default(),
-            menu_press: Default::default(),
-            selector_press: Default::default(),
-            pending_keyboard_group: None,
             temporary_escape_consumed: false,
             keep_temporary_on_click: false,
             temporary_anchor: 8.,
-            tab_release_consumed: false,
             placement: RibbonPlacement::default(),
             side_anchor: None,
-            context_requested: false,
-            context_title: None,
-            retain_appearance_on_escape: false,
-            context_relocated: None,
-            context_expansion: None,
-            context_command: None,
-            context_had_submenu: false,
-            context_bounds: None,
-            submenu_bounds: None,
-            docking_selected: false,
-            docking_open: false,
-            docking_hover_blocked: false,
-            customize_requested: false,
-            reset_requested: false,
-            close_context_menu: false,
-            close_unpinned_expansion: false,
-            selector_keyboard_started: false,
-            selector_focused_panel: None,
-            display_menu_cursor: None,
             selector_open: false,
             selector_pointer_inside: false,
             selector_trigger: None,
             selector_escape: false,
-            // Parameters lives on Manage, and is offered here for those who want it beside Create.
-            hidden_panels: BTreeSet::from([
-                (RibbonTab::Model, RibbonPanel::PartPrimitives),
-                (RibbonTab::Model, RibbonPanel::Parameters),
-                (RibbonTab::Model, RibbonPanel::PartPlastic),
-                (RibbonTab::Model, RibbonPanel::ToolMeasure),
-                (RibbonTab::Model, RibbonPanel::Insert),
-                (RibbonTab::Model, RibbonPanel::PartHarness),
-                (RibbonTab::Model, RibbonPanel::PartFactory),
-                (RibbonTab::Sketch, RibbonPanel::Layout),
-                (RibbonTab::Sketch, RibbonPanel::Parameters),
-                (RibbonTab::Tools, RibbonPanel::ToolTutorials),
-            ]),
+            hidden_panels: DEFAULT_HIDDEN_PANELS.iter().copied().collect(),
             show_panel_titles: true,
+            internal: Default::default(),
         }
     }
 }
 impl RibbonDisplayState {
+    pub(crate) fn retain_appearance_on_escape(&self) -> bool {
+        self.internal.retain_appearance_on_escape
+    }
     pub(crate) fn clear_workspace_temporary(&mut self) {
         self.temporary = None;
         self.temporary_focus = false;
@@ -220,29 +210,29 @@ impl RibbonDisplayState {
         self.temporary = Some(panel);
     }
     pub(crate) fn request_keyboard_group(&mut self, panel: RibbonPanel) {
-        self.pending_keyboard_group = Some(panel);
+        self.internal.pending_keyboard_group = Some(panel);
     }
     pub(crate) fn take_keyboard_group(&mut self, panel: RibbonPanel) -> bool {
-        if self.pending_keyboard_group != Some(panel) {
+        if self.internal.pending_keyboard_group != Some(panel) {
             return false;
         }
-        self.pending_keyboard_group = None;
+        self.internal.pending_keyboard_group = None;
         true
     }
     /// What the display control will do next, for its tooltip.
     fn control_tooltip(&self) -> &'static str {
         let mut next = RibbonDisplayState {
             mode: self.mode,
-            minimized: self.minimized,
             ..Default::default()
         };
+        next.internal.minimized = self.internal.minimized;
         next.advance();
         next.mode.menu_label().unwrap_or("Show Full Ribbon")
     }
     /// Move the ribbon; a temporary panel opened for the old place closes.
     pub(crate) fn place(&mut self, placement: RibbonPlacement) {
         self.placement = placement;
-        self.docking_selected = true;
+        self.internal.docking_selected = true;
         self.temporary = None;
         self.side_anchor = None;
     }
@@ -256,29 +246,29 @@ impl RibbonDisplayState {
         }
     }
     pub(crate) fn take_customization_request(&mut self) -> bool {
-        std::mem::take(&mut self.customize_requested)
+        std::mem::take(&mut self.internal.customize_requested)
     }
     /// Open ribbon reset confirmation; example: `display.request_reset()`.
     pub(crate) fn request_reset(&mut self) {
-        self.reset_requested = true;
+        self.internal.reset_requested = true;
     }
     /// Consume a reset request; example: `display.take_reset_request()`.
     pub(crate) fn take_reset_request(&mut self) -> bool {
-        std::mem::take(&mut self.reset_requested)
+        std::mem::take(&mut self.internal.reset_requested)
     }
     /// A double click on the active tab acts like the display control. Its own release must not
     /// then open the whole-tab panel that a plain tab click opens in tabs-only mode.
     pub(crate) fn advance_from_tab(&mut self) {
         self.advance();
-        self.tab_release_consumed = true;
+        self.internal.tab_release_consumed = true;
     }
     /// Whether this tab release opens the whole-tab panel; example: in tabs-only mode.
     pub(crate) fn take_tab_release(&mut self) -> bool {
-        !std::mem::take(&mut self.tab_release_consumed) && self.mode == RibbonDisplay::Tabs
+        !std::mem::take(&mut self.internal.tab_release_consumed) && self.mode == RibbonDisplay::Tabs
     }
     fn advance(&mut self) {
         self.temporary = None;
-        self.mode = match self.minimized {
+        self.mode = match self.internal.minimized.0 {
             None => {
                 let at = CYCLE
                     .iter()
@@ -292,11 +282,11 @@ impl RibbonDisplayState {
     }
     fn choose(&mut self, choice: RibbonDisplay) {
         self.temporary = None;
-        self.minimized = Some(choice);
+        self.internal.minimized.0 = Some(choice);
         self.mode = choice;
     }
     fn cycle_through_all(&mut self) {
-        self.minimized = None;
+        self.internal.minimized.0 = None;
     }
     /// The selector dismisses on press, so the item beneath it must receive that press too.
     pub(crate) fn selector_pointer_press(&self, ui: &Ui) -> bool {
@@ -314,24 +304,18 @@ impl RibbonDisplayState {
         (left..=right).contains(&x) && (top..=bottom).contains(&y)
     }
     fn display_menu_keyboard(&mut self, ui: &Ui) -> Option<usize> {
+        let cur = &mut self.internal.display_menu_cursor;
         if ui.is_mouse_clicked(imgui::MouseButton::Left) {
-            self.display_menu_cursor = None;
+            *cur = None;
         }
         if ui.is_key_pressed_no_repeat(imgui::Key::DownArrow) {
-            self.display_menu_cursor = Some(
-                self.display_menu_cursor
-                    .map_or(0, |index| (index + 1).min(3)),
-            );
+            *cur = Some(cur.map_or(0, |index| (index + 1).min(3)));
         } else if ui.is_key_pressed_no_repeat(imgui::Key::UpArrow) {
-            self.display_menu_cursor = Some(
-                self.display_menu_cursor
-                    .map_or(3, |index| index.saturating_sub(1)),
-            );
+            *cur = Some(cur.map_or(3, |index| index.saturating_sub(1)));
         }
-        (ui.is_key_pressed_no_repeat(imgui::Key::Enter)
-            || ui.is_key_pressed_no_repeat(imgui::Key::KeypadEnter))
-        .then_some(self.display_menu_cursor)
-        .flatten()
+        let enter = ui.is_key_pressed_no_repeat(imgui::Key::Enter)
+            || ui.is_key_pressed_no_repeat(imgui::Key::KeypadEnter);
+        enter.then_some(*cur).flatten()
     }
 }
 #[cfg(test)]

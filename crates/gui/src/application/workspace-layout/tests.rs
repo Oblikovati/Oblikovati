@@ -141,9 +141,9 @@ fn tab_row_uses_bottom_dock_width_when_it_spans_the_workspace() {
         },
         root,
     );
-    layout.outer_bottom_span = Some([350., 950.]);
+    layout.dock.outer_bottom_span = Some([350., 950.]);
     assert_eq!(layout.document_tab_span(1000., viewport), (350., 600.));
-    layout.outer_bottom_span = Some([100., 950.]);
+    layout.dock.outer_bottom_span = Some([100., 950.]);
     assert_eq!(layout.document_tab_span(1000., viewport), (100., 850.));
 }
 

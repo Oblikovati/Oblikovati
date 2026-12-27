@@ -169,24 +169,19 @@ fn circular(ui: &Ui, window: &GuiPatternWindow, draft: &mut GuiPatternDraft) {
     circular_orientation(ui, window, draft, is_free);
 }
 
-fn circular_orientation(
-    ui: &Ui,
-    window: &GuiPatternWindow,
-    draft: &mut GuiPatternDraft,
-    is_free: bool,
-) {
+fn circular_orientation(ui: &Ui, win: &GuiPatternWindow, draft: &mut GuiPatternDraft, free: bool) {
     ui.separator();
     ui.plain_text("Orientation");
     either(
         ui,
         ["Rotational", "Fixed"],
-        is_free,
+        free,
         &mut draft.keeps_orientation,
     );
     let point = (
         GuiPatternPick::RadiusPoint,
         "Radius Point",
-        window.radius_point.as_str(),
+        win.radius_point.as_str(),
     );
     selector(ui, point, draft.keeps_orientation, draft);
 }

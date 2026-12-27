@@ -353,16 +353,19 @@ fn draw_parameter_value_menu(
         return;
     }
     let has_list = row.detail.expression_list.is_some();
-    let label = if has_list {
-        "Edit Multi-Value List…"
-    } else {
-        "Make Multi-Value…"
-    };
-    if ui.menu_row(label) {
+    if ui.menu_row(value_list_label(has_list)) {
         push_row_op(actions, doc, row.parameter, Op::EditValueList);
     }
     if has_list && ui.menu_row("Make Single Value") {
         push_row_op(actions, doc, row.parameter, Op::ClearValueList);
+    }
+}
+
+fn value_list_label(has_list: bool) -> &'static str {
+    if has_list {
+        "Edit Multi-Value List…"
+    } else {
+        "Make Multi-Value…"
     }
 }
 

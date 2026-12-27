@@ -53,7 +53,16 @@ pub(crate) fn draw_preview_cells(
     }
     let grid @ [cols, rows] = preview_draw_grid(src_w, src_h);
     let cell = (size[0] / cols as f32).min(size[1] / rows as f32);
-    let list = ui.get_window_draw_list();
+    paint_preview_grid(&ui.get_window_draw_list(), image, origin, cell, grid);
+}
+
+fn paint_preview_grid(
+    list: &imgui::DrawListMut<'_>,
+    image: &crate::GuiPreviewImage,
+    origin: [f32; 2],
+    cell: f32,
+    grid @ [cols, rows]: [u32; 2],
+) {
     for (row, col) in (0..rows).flat_map(|r| (0..cols).map(move |c| (r, c))) {
         let pos = [origin[0] + col as f32 * cell, origin[1] + row as f32 * cell];
         let rgba = sample_preview_rgba(image, col, row, grid);

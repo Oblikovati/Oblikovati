@@ -56,46 +56,25 @@ pub(crate) fn ribbon_band(
     owners.ribbon.display.appearance = owners.ribbon.customization.appearance();
     let home_doc = request.commands.document.filter(|_| owners.home_active);
     let home_cmds = home_doc.map(|_| home_ribbon_commands(&request.commands));
-    let commands = home_cmds.as_ref().unwrap_or(&request.commands);
-    let mut frame = owners.ribbon.prepare_workspace(commands, home_doc);
-    let height = compute_band_height(ui, &owners);
-    let open = run_key_tips(
-        ui,
-        request,
-        commands,
-        &mut owners,
-        (&mut frame, height),
-        actions,
-    );
-    finish_ribbon_band(
-        ui,
-        (request, commands),
-        &mut owners,
-        (&frame, height, open),
-        actions,
-    )
+    let cmds = home_cmds.as_ref().unwrap_or(&request.commands);
+    let mut frame = owners.ribbon.prepare_workspace(cmds, home_doc);
+    let h = compute_band_height(ui, &owners);
+    let open = run_key_tips(ui, request, cmds, &mut owners, (&mut frame, h), actions);
+    finish_ribbon_band(ui, (request, cmds), &mut owners, (&frame, h, open), actions)
 }
 
 fn finish_ribbon_band(
     ui: &Ui,
-    (request, commands): (&GuiFrameRequest, &GuiCommandState),
+    (req, cmds): (&GuiFrameRequest, &GuiCommandState),
     owners: &mut RibbonDrawOwners<'_>,
-    (frame, height, open_menu): (&RibbonFrame, f32, bool),
+    (frame, h, open): (&RibbonFrame, f32, bool),
     actions: &mut Vec<GuiShellAction>,
 ) -> f32 {
-    let [width, total_h] = logical_extent(request);
-    let band = (width, height, open_menu);
-    draw_band_window(ui, request, commands, owners, frame, band, actions);
-    side_ribbon(
-        ui,
-        request,
-        owners,
-        frame,
-        [width, total_h, height],
-        actions,
-    );
-    reserve_ribbon_margins(owners, width);
-    finish_below_ribbon(ui, request, owners, (width, height), actions)
+    let [w, total_h] = logical_extent(req);
+    draw_band_window(ui, req, cmds, owners, frame, (w, h, open), actions);
+    side_ribbon(ui, req, owners, frame, [w, total_h, h], actions);
+    reserve_ribbon_margins(owners, w);
+    finish_below_ribbon(ui, req, owners, (w, h), actions)
 }
 
 fn home_ribbon_commands(commands: &GuiCommandState) -> GuiCommandState {

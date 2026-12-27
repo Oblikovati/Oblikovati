@@ -52,6 +52,62 @@ mod template_selection;
 #[path = "engine/workspace_layout.rs"]
 mod workspace_layout;
 pub use frame_types::{GuiFrameOutput, GuiFrameRequest, GuiWindowAction, GuiWindowControls};
+#[derive(Default)]
+pub(crate) struct EnginePanels {
+    pub(crate) dock_lifecycle: crate::dockable_lifecycle::DockRegistry,
+    pub(crate) preferences: crate::ui_scale::GuiScalePreferences,
+    pub(crate) metadata: crate::application::document_metadata::MetadataEditor,
+    pub(crate) home: crate::application::home_recent_documents::HomeWorkspace,
+    pub(crate) plane_selection:
+        crate::application::quick_access_toolbar::plane_selection::PlaneSelection,
+    pub(crate) selection_filter: crate::selection_filter::SelectionFilterPanel,
+    pub(crate) history_browser: crate::history_browser::HistoryBrowser,
+    pub(crate) document_files: crate::files::GuiDocumentFiles,
+    pub(crate) document_tabs: crate::document_tabs::DocumentTabs,
+    pub(crate) theme_editor: crate::theme_editor::GuiThemeEditor,
+}
+
+pub(crate) struct EngineFrameState {
+    pub(crate) selector_context_gesture: bool,
+    pub(crate) pending_extrusion_shortcut: bool,
+    /// Actions of typed commands. The next frame handles them as if a button sent them.
+    pub(crate) requested_actions: Vec<GuiShellAction>,
+    pub(crate) window_frame_interaction: crate::window_frame::FrameInteraction,
+    pub(crate) accessible_focus: Option<crate::GuiAccessibleFocus>,
+    pub(crate) dimension_value_editor: crate::sketch::dimension_edit::GuiDimensionValueEditor,
+    /// A popup was open last frame: Escape closes it, and the frame that opens is already too
+    /// late to ask, since Dear ImGui acts on the key as the frame begins.
+    pub(crate) popup_was_open: bool,
+    pub(crate) workspace_layout_restored: bool,
+    /// The documents of the latest frame, for dialogs an owner notice opens between frames.
+    pub(crate) known_documents: Vec<oblikovati_api::wire::DocumentInfo>,
+    pub(crate) workspaces: crate::application::document_creation::workspaces::DocumentWorkspaces,
+    /// Modifier state across frames: a modifier and Tab can arrive in different frames.
+    pub(crate) modifiers_held: crate::GuiModifiers,
+    #[cfg(test)]
+    _test_context_lease: crate::context_lease::ContextLease,
+}
+
+impl EngineFrameState {
+    fn new(#[cfg(test)] _test_context_lease: crate::context_lease::ContextLease) -> Self {
+        Self {
+            selector_context_gesture: false,
+            pending_extrusion_shortcut: false,
+            requested_actions: Vec::new(),
+            window_frame_interaction: Default::default(),
+            accessible_focus: None,
+            dimension_value_editor: Default::default(),
+            popup_was_open: false,
+            workspace_layout_restored: false,
+            known_documents: Vec::new(),
+            workspaces: Default::default(),
+            modifiers_held: Default::default(),
+            #[cfg(test)]
+            _test_context_lease,
+        }
+    }
+}
+
 /// One GUI thread retains the active context for its lifetime; packets contain no borrowed FFI pointers.
 /// ```compile_fail
 /// fn require_send<T: Send>() {}
@@ -59,66 +115,48 @@ pub use frame_types::{GuiFrameOutput, GuiFrameRequest, GuiWindowAction, GuiWindo
 /// ```
 pub struct GuiFrameEngine {
     context: Context,
-    dock_lifecycle: crate::dockable_lifecycle::DockRegistry,
-    #[cfg(test)]
-    _test_context_lease: crate::context_lease::ContextLease,
     atlas: GuiAtlas,
     resources: crate::GuiTextureResources,
     icons: crate::icons::GuiIconCache,
     raster_scale: f32,
-    preferences: crate::ui_scale::GuiScalePreferences,
-    selector_context_gesture: bool,
-    pending_extrusion_shortcut: bool,
-    /// Actions of typed commands. The next frame handles them as if a button sent them.
-    requested_actions: Vec<GuiShellAction>,
-    window_frame_interaction: crate::window_frame::FrameInteraction,
-    accessible_focus: Option<crate::GuiAccessibleFocus>,
-    dimension_value_editor: crate::sketch::dimension_edit::GuiDimensionValueEditor,
     pub(crate) command_search: crate::declarative::CatalogCommandSearch,
-    /// A popup was open last frame: Escape closes it, and the frame that opens is already too
-    /// late to ask, since Dear ImGui acts on the key as the frame begins.
-    popup_was_open: bool,
     pub(crate) quick_access: crate::application::quick_access_toolbar::QuickAccessToolbar,
-    metadata: crate::application::document_metadata::MetadataEditor,
-    home: crate::application::home_recent_documents::HomeWorkspace,
-    plane_selection: crate::application::quick_access_toolbar::plane_selection::PlaneSelection,
     parameter_editor: crate::parameters::GuiParameterEditor,
-    selection_filter: crate::selection_filter::SelectionFilterPanel,
-    history_browser: crate::history_browser::HistoryBrowser,
-    document_files: crate::files::GuiDocumentFiles,
     pub(crate) ribbon: crate::ribbon::DocumentRibbon,
-    document_tabs: crate::document_tabs::DocumentTabs,
     pub(crate) workspace: crate::application::workspace_layout::WorkspaceLayout,
-    workspace_layout_restored: bool,
     pub(crate) orientation: crate::application::viewport_orientation::OrientationControl,
-    /// The documents of the latest frame, for dialogs an owner notice opens between frames.
-    known_documents: Vec<oblikovati_api::wire::DocumentInfo>,
     pub(crate) known_document_type: Option<oblikovati_api::types::DocumentType>,
-    workspaces: crate::application::document_creation::workspaces::DocumentWorkspaces,
-    /// Modifier state across frames: a modifier and Tab can arrive in different frames.
-    modifiers_held: crate::GuiModifiers,
-    theme_editor: crate::theme_editor::GuiThemeEditor,
     pub(crate) declarative: crate::declarative::EngineDeclarativeDocks,
+    panels: EnginePanels,
+    frame_state: EngineFrameState,
 }
+type EngineInit = (
+    Context,
+    GuiAtlas,
+    crate::GuiTextureResources,
+    crate::icons::GuiIconCache,
+    crate::parameters::GuiParameterEditor,
+);
+
 impl GuiFrameEngine {
     /// Read the drawings for which the desktop owns secondary windows.
     /// Example: `engine.detached_drawings()` before synchronizing native targets.
     pub fn detached_drawings(&self) -> &[u64] {
-        self.document_tabs.detached_drawings()
+        self.panels.document_tabs.detached_drawings()
     }
     /// Restore a drawing tab when its native window closes.
     /// Example: `engine.restore_detached_drawing(drawing_id)` after a native close.
     pub fn restore_detached_drawing(&mut self, drawing: u64) {
-        self.document_tabs.restore_detached_drawing(drawing);
+        self.panels.document_tabs.restore_detached_drawing(drawing);
     }
     /// Open an extrusion draft for the active part. Example: `engine.request_extrusion()`.
     pub fn request_extrusion(&mut self) {
-        self.pending_extrusion_shortcut = true;
+        self.frame_state.pending_extrusion_shortcut = true;
     }
     /// Do a GUI action at the next frame, for example the panel of a typed command.
     /// Example: `engine.request_action(GuiShellAction::OpenIProperties)`.
     pub fn request_action(&mut self, action: GuiShellAction) {
-        self.requested_actions.push(action);
+        self.frame_state.requested_actions.push(action);
     }
     /// Load and save applied ribbon settings through a host store.
     /// Example: `engine.set_ribbon_settings_store(store)?`.
@@ -131,51 +169,39 @@ impl GuiFrameEngine {
     /// Create the GUI owner on its UI thread without automatic file I/O; example: `GuiFrameEngine::new()?`.
     pub fn new() -> Result<Self, String> {
         #[cfg(test)]
-        let test_context_lease = crate::context_lease::acquire();
+        let lease = crate::context_lease::acquire();
         let mut context = create_owner_context()?;
         let atlas = configure_owner_context(&mut context)?;
         let resources = crate::GuiTextureResources::new(atlas.clone(), [])?;
         let icons = crate::icons::GuiIconCache::new(atlas.clone())?;
-        let mut engine = Self {
-            context,
-            dock_lifecycle: Default::default(),
+        let parameter_editor = crate::parameters::GuiParameterEditor::new()?;
+        let frame_state = EngineFrameState::new(
             #[cfg(test)]
-            _test_context_lease: test_context_lease,
-            atlas,
-            resources,
-            icons,
-            raster_scale: 1.,
-            preferences: Default::default(),
-            selector_context_gesture: false,
-            pending_extrusion_shortcut: false,
-            requested_actions: Vec::new(),
-            window_frame_interaction: Default::default(),
-            accessible_focus: None,
-            dimension_value_editor: Default::default(),
-            command_search: Default::default(),
-            popup_was_open: false,
-            quick_access: Default::default(),
-            metadata: Default::default(),
-            home: Default::default(),
-            plane_selection: Default::default(),
-            parameter_editor: crate::parameters::GuiParameterEditor::new()?,
-            selection_filter: Default::default(),
-            history_browser: Default::default(),
-            document_files: Default::default(),
-            ribbon: Default::default(),
-            document_tabs: Default::default(),
-            workspace: Default::default(),
-            workspace_layout_restored: false,
-            orientation: Default::default(),
-            known_documents: Vec::new(),
-            known_document_type: None,
-            workspaces: Default::default(),
-            modifiers_held: Default::default(),
-            theme_editor: Default::default(),
-            declarative: crate::declarative::EngineDeclarativeDocks::for_engine(),
-        };
+            lease,
+        );
+        let init = (context, atlas, resources, icons, parameter_editor);
+        let mut engine = Self::assemble(init, frame_state);
         dock_registration::register(&mut engine)?;
         Ok(engine)
+    }
+    fn assemble(init: EngineInit, frame_state: EngineFrameState) -> Self {
+        Self {
+            context: init.0,
+            atlas: init.1,
+            resources: init.2,
+            icons: init.3,
+            raster_scale: 1.,
+            command_search: Default::default(),
+            quick_access: Default::default(),
+            parameter_editor: init.4,
+            ribbon: Default::default(),
+            workspace: Default::default(),
+            orientation: Default::default(),
+            known_document_type: None,
+            declarative: crate::declarative::EngineDeclarativeDocks::for_engine(),
+            panels: Default::default(),
+            frame_state,
+        }
     }
     /// Apply semantic chrome colours on the GUI thread; example: `engine.apply_theme(library.active())`.
     pub fn apply_theme(&mut self, theme: &oblikovati_command_core::ThemeDefinition) {
@@ -223,7 +249,7 @@ impl GuiFrameEngine {
         &self,
         action: &crate::GuiShellAction,
     ) -> Result<(), String> {
-        self.preferences.validate_constraint_settings(action)
+        self.panels.preferences.validate_constraint_settings(action)
     }
     /// Return the document settings result; example: `engine.acknowledge_constraint_settings(action, Some(1), Ok(()))`.
     pub fn acknowledge_constraint_settings(
@@ -232,7 +258,8 @@ impl GuiFrameEngine {
         active_document: Option<u64>,
         result: Result<(), String>,
     ) {
-        self.preferences
+        self.panels
+            .preferences
             .acknowledge_constraint_settings(action, active_document, result);
     }
     /// Attach owner-thread clipboard I/O; example: `GuiFrameEngine::with_clipboard(clipboard)?`.
@@ -260,7 +287,7 @@ impl GuiFrameEngine {
         declarative_ctx: Option<&crate::DeclarativeFrameContext<'_>>,
     ) -> Result<GuiFrameOutput, String> {
         validate_request(request)?;
-        self.document_files.validate()?;
+        self.panels.document_files.validate()?;
         self.refresh_font_scale(request)?;
         if self.icons.prepare(request, &self.atlas)? {
             self.ribbon.panels = Default::default();
@@ -273,35 +300,37 @@ impl GuiFrameEngine {
     }
     /// Focus an accessible control; example: `engine.focus_accessible(GuiAccessibleFocus::Frame(0))`.
     pub fn focus_accessible(&mut self, target: crate::GuiAccessibleFocus) {
-        self.accessible_focus = Some(target);
+        self.frame_state.accessible_focus = Some(target);
     }
     /// Answer the active guarded-close prompt; example: `engine.answer_close_prompt(GuiClosePromptChoice::Cancel)`.
     pub fn answer_close_prompt(&mut self, choice: crate::GuiClosePromptChoice) {
-        self.document_files.answer_close_prompt(choice);
+        self.panels.document_files.answer_close_prompt(choice);
     }
     /// Request a guarded application exit; example: `engine.request_application_close()`.
     pub fn request_application_close(&mut self) {
-        self.document_files.request_application_close();
+        self.panels.document_files.request_application_close();
     }
     /// Show a captured window picture in Save As; example: after `CaptureWindowPreview`.
     pub fn receive_window_preview(&mut self, image: crate::GuiPreviewImage) {
-        self.document_files.receive_window_preview(image);
+        self.panels.document_files.receive_window_preview(image);
     }
     /// Supply an isometric Save As preview for its document.
     /// Example: `engine.receive_isometric_preview(document, image)`.
     pub fn receive_isometric_preview(&mut self, document: u64, image: crate::GuiPreviewImage) {
-        self.document_files
+        self.panels
+            .document_files
             .receive_isometric_preview(document, image);
     }
     /// Report a failed preview on the matching Save As dialog.
     /// Example: `engine.reject_isometric_preview(document, cause)`.
     pub fn reject_isometric_preview(&mut self, document: u64, cause: String) {
-        self.document_files
+        self.panels
+            .document_files
             .reject_isometric_preview(document, cause);
     }
     /// Restore a rejected dimension draft; example: `engine.reject_dimension_edit(&value, "invalid")`.
     pub fn reject_dimension_edit(&mut self, value: &crate::GuiDimensionValue, cause: &str) {
-        self.dimension_value_editor.reject(value, cause);
+        self.frame_state.dimension_value_editor.reject(value, cause);
     }
     /// Report a failed Dimension Properties command; example: `engine.reject_dimension_properties("Variable name d63 is already used.")`.
     pub fn reject_dimension_properties(&mut self, _cause: &str) {}
@@ -309,12 +338,15 @@ impl GuiFrameEngine {
     /// Example: `engine.request_save_path(document)?` after a SavePathRequired notice.
     pub fn request_save_path(&mut self, document: u64) -> Result<(), String> {
         let name = self.document_name(document);
-        self.document_files
+        self.panels
+            .document_files
             .request_save_path(document, &name, self.known_document_type)
     }
     /// Prompt to exit the active sketch environment before saving.
     pub fn request_save_exit_environment(&mut self, document: u64) {
-        self.document_files.request_save_exit_environment(document);
+        self.panels
+            .document_files
+            .request_save_exit_environment(document);
     }
 }
 pub(crate) fn configure_owner_context(context: &mut Context) -> Result<GuiAtlas, String> {

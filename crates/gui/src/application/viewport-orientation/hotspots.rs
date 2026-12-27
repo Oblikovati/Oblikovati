@@ -10,17 +10,7 @@ pub(super) struct CubeHit {
 
 impl CubeHit {
     pub(super) fn outline(&self) -> Vec<[f32; 2]> {
-        let mut edges = Vec::new();
-        for region in &self.regions {
-            for index in 0..4 {
-                let edge = [region[index], region[(index + 1) % 4]];
-                if let Some(shared) = edges.iter().position(|other| *other == [edge[1], edge[0]]) {
-                    edges.swap_remove(shared);
-                } else {
-                    edges.push(edge);
-                }
-            }
-        }
+        let mut edges = boundary_edges(&self.regions);
         let first = edges.swap_remove(0);
         let mut outline = Vec::with_capacity(edges.len() + 2);
         outline.extend(first);
@@ -33,6 +23,21 @@ impl CubeHit {
         debug_assert!(edges.is_empty());
         outline
     }
+}
+
+fn boundary_edges(regions: &[[[f32; 2]; 4]]) -> Vec<[[f32; 2]; 2]> {
+    let mut edges = Vec::new();
+    for region in regions {
+        for index in 0..4 {
+            let edge = [region[index], region[(index + 1) % 4]];
+            if let Some(shared) = edges.iter().position(|other| *other == [edge[1], edge[0]]) {
+                edges.swap_remove(shared);
+            } else {
+                edges.push(edge);
+            }
+        }
+    }
+    edges
 }
 
 const BEVEL_BOUNDARY: f32 = 0.84;
@@ -67,10 +72,9 @@ fn hit_regions(
     faces: &[ShownFace],
     (face, h, v, boundary): (GuiCubeFace, i8, i8, f32),
     command: GuiOrientCommand,
-    (axes, layout, origin): (&GuiViewAxes, &GuiOrientationLayout, [f32; 2]),
+    view: (&GuiViewAxes, &GuiOrientationLayout, [f32; 2]),
 ) -> Vec<[[f32; 2]; 4]> {
-    let proj =
-        |f, hh, vv| region(f, hh, vv, boundary).map(|p| cube::project(p, axes, layout, origin));
+    let proj = |f, hh, vv| project_region(f, (hh, vv, boundary), view);
     let GuiOrientCommand::Bevel(dir) = command else {
         return vec![proj(face, h, v)];
     };
@@ -78,15 +82,26 @@ fn hit_regions(
     faces
         .iter()
         .filter(|s| s.facing <= FACE_ON && dot(dir, s.face.normal()) == 1.)
-        .map(|s| {
-            let f = s.face;
-            proj(
-                f,
-                dot(dir, f.reading()) as i8,
-                -dot(dir, cross(f.normal(), f.reading())) as i8,
-            )
-        })
+        .map(|s| bevel_region(s.face, dir, &proj))
         .collect()
+}
+
+fn project_region(
+    f: GuiCubeFace,
+    (hh, vv, boundary): (i8, i8, f32),
+    (axes, layout, origin): (&GuiViewAxes, &GuiOrientationLayout, [f32; 2]),
+) -> [[f32; 2]; 4] {
+    region(f, hh, vv, boundary).map(|p| cube::project(p, axes, layout, origin))
+}
+
+fn bevel_region(
+    f: GuiCubeFace,
+    dir: [f32; 3],
+    proj: &impl Fn(GuiCubeFace, i8, i8) -> [[f32; 2]; 4],
+) -> [[f32; 2]; 4] {
+    let u = dot(dir, f.reading()) as i8;
+    let v = -dot(dir, cross(f.normal(), f.reading())) as i8;
+    proj(f, u, v)
 }
 
 fn region(face: GuiCubeFace, horizontal: i8, vertical: i8, boundary: f32) -> [[f32; 3]; 4] {

@@ -29,6 +29,18 @@ pub(crate) struct ToolVisibility {
     pub command_window: bool,
 }
 
+#[derive(Debug, Default)]
+pub(crate) struct WorkspaceDockMetrics {
+    outer_center: Option<WorkspaceArea>,
+    outer_bottom_docked: bool,
+    pub(crate) outer_bottom_span: Option<[f32; 2]>,
+    pub(crate) outer_dock_anchor: u32,
+    origin_selection_document: Option<u64>,
+    /// What a docked ribbon takes from each side of the window.
+    ribbon_left: f32,
+    ribbon_right: f32,
+}
+
 #[derive(Debug)]
 pub(crate) struct WorkspaceLayout {
     pub panels: panel_tabs::DockPanels,
@@ -41,21 +53,14 @@ pub(crate) struct WorkspaceLayout {
     pub status_bar_visible: bool,
     pub marking_menu_enabled: bool,
     pub selection_toolbar_visible: bool,
-    outer_center: Option<crate::application::document_creation::workspaces::WorkspaceArea>,
-    outer_bottom_docked: bool,
-    pub(crate) outer_bottom_span: Option<[f32; 2]>,
-    pub(crate) outer_dock_anchor: u32,
     /// GUI frames follow events, and a dropped panel takes its geometry in the next frame.
     pub pending_layout: bool,
     pub switcher: crate::application::document_tabs::WindowSwitcher,
     pub(crate) view: browser_view::BrowserView,
-    origin_selection_document: Option<u64>,
     /// A navigation command owns the next click on the view, not the browser's selection.
     pub view_clicks_taken: bool,
     pub part_context_open: bool,
-    /// What a docked ribbon takes from each side of the window.
-    ribbon_left: f32,
-    ribbon_right: f32,
+    pub(crate) dock: WorkspaceDockMetrics,
 }
 impl Default for WorkspaceLayout {
     fn default() -> Self {
@@ -70,18 +75,12 @@ impl Default for WorkspaceLayout {
             status_bar_visible: true,
             marking_menu_enabled: true,
             selection_toolbar_visible: true,
-            outer_center: None,
-            outer_bottom_docked: false,
-            outer_bottom_span: None,
-            outer_dock_anchor: 0,
             pending_layout: false,
             switcher: Default::default(),
             view: Default::default(),
-            origin_selection_document: None,
             view_clicks_taken: false,
             part_context_open: false,
-            ribbon_left: 0.,
-            ribbon_right: 0.,
+            dock: Default::default(),
         }
     }
 }
@@ -110,11 +109,11 @@ impl WorkspaceLayout {
     }
     /// Clear a browser origin selection when its document changes; example: `layout.sync_origin_document(Some(1))`.
     pub(crate) fn sync_origin_document(&mut self, document: Option<u64>) {
-        if self.origin_selection_document != document {
+        if self.dock.origin_selection_document != document {
             self.view.selected_origin_row = None;
             self.view.focused_origin_row = None;
             self.view.origin_folder_chosen = false;
-            self.origin_selection_document = document;
+            self.dock.origin_selection_document = document;
         }
     }
     /// Consume a selected origin plane; example: `layout.take_selected_origin_plane()`.
@@ -213,8 +212,8 @@ impl WorkspaceLayout {
         browser_origin::draw_origin_items(ui, request, shown, &self.view);
     }
     pub(crate) fn reserve_for_ribbon(&mut self, left: f32, right: f32) {
-        self.ribbon_left = left;
-        self.ribbon_right = right;
+        self.dock.ribbon_left = left;
+        self.dock.ribbon_right = right;
     }
     /// The panel dock fills the region below the ribbon and above the status bar.
     /// Example: `layout.outer_area([1440., 900.], 120.)` after reserving ribbon margins.
@@ -224,12 +223,12 @@ impl WorkspaceLayout {
         band_height: f32,
     ) -> crate::application::document_creation::workspaces::WorkspaceArea {
         crate::application::document_creation::workspaces::WorkspaceArea {
-            left: self.ribbon_left,
+            left: self.dock.ribbon_left,
             top: band_height,
-            right: display[0] - self.ribbon_right,
+            right: display[0] - self.dock.ribbon_right,
             bottom: display[1]
                 - self.status_height()
-                - if self.outer_bottom_docked {
+                - if self.dock.outer_bottom_docked {
                     self.tab_height()
                 } else {
                     0.
@@ -244,17 +243,21 @@ impl WorkspaceLayout {
         root: crate::application::document_creation::workspaces::WorkspaceArea,
     ) {
         let bottom_docked = area.bottom < root.bottom - 1.;
-        self.pending_layout |= bottom_docked != self.outer_bottom_docked;
-        self.outer_bottom_docked = bottom_docked;
-        self.outer_center = Some(area);
+        self.pending_layout |= bottom_docked != self.dock.outer_bottom_docked;
+        self.dock.outer_bottom_docked = bottom_docked;
+        self.dock.outer_center = Some(area);
     }
     /// The horizontal span left by docked panels.
     /// Example: `layout.tab_span(1440.)` after the dockspace has been drawn.
     pub(crate) fn tab_span(&self, display_width: f32) -> (f32, f32) {
-        let left = self.outer_center.map_or(self.ribbon_left, |area| area.left);
-        let right = self
+        let left = self
+            .dock
             .outer_center
-            .map_or(display_width - self.ribbon_right, |area| area.right);
+            .map_or(self.dock.ribbon_left, |area| area.left);
+        let right = self
+            .dock
+            .outer_center
+            .map_or(display_width - self.dock.ribbon_right, |area| area.right);
         (left, (right - left).max(1.))
     }
     /// Align the tab row with the dock directly above it.
@@ -264,11 +267,11 @@ impl WorkspaceLayout {
         display_width: f32,
         viewport: crate::application::document_creation::workspaces::WorkspaceArea,
     ) -> (f32, f32) {
-        if self.outer_bottom_docked
-            && let Some([left, right]) = self.outer_bottom_span
+        if self.dock.outer_bottom_docked
+            && let Some([left, right]) = self.dock.outer_bottom_span
         {
-            let start = left.max(self.ribbon_left);
-            let end = right.min(display_width - self.ribbon_right);
+            let start = left.max(self.dock.ribbon_left);
+            let end = right.min(display_width - self.dock.ribbon_right);
             if start < end {
                 return (start, end - start);
             }
@@ -293,10 +296,11 @@ impl WorkspaceLayout {
     }
     /// Find the top of the bottom tab row; example: `layout.tab_top(900.)`.
     pub(crate) fn tab_top(&self, height: f32) -> f32 {
-        let bottom = if self.outer_bottom_docked {
+        let bottom = if self.dock.outer_bottom_docked {
             height - self.status_height()
         } else {
-            self.outer_center
+            self.dock
+                .outer_center
                 .map_or(height - self.status_height(), |area| area.bottom)
         };
         (bottom - self.tab_height()).max(0.)
@@ -311,10 +315,11 @@ impl WorkspaceLayout {
         let (left, width) = self.tab_span(display[0]);
         crate::application::document_creation::workspaces::WorkspaceArea {
             left,
-            top: self.outer_center.map_or(band_height, |area| area.top),
+            top: self.dock.outer_center.map_or(band_height, |area| area.top),
             right: left + width,
-            bottom: if self.outer_bottom_docked {
-                self.outer_center
+            bottom: if self.dock.outer_bottom_docked {
+                self.dock
+                    .outer_center
                     .map_or(self.tab_top(display[1]), |area| area.bottom)
             } else {
                 self.tab_top(display[1])

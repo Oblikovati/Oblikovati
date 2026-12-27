@@ -28,31 +28,15 @@ pub(crate) struct FrameStage<'a> {
     pub actions: Vec<GuiShellAction>,
     pub declarative_events: Vec<super::DeclarativeGuiEvent>,
     pub icons: &'a crate::icons::GuiRibbonIcons,
-    pub dock_lifecycle: &'a mut crate::dockable_lifecycle::DockRegistry,
     pub workspace: &'a mut WorkspaceLayout,
-    pub files: &'a mut crate::files::GuiDocumentFiles,
-    pub home: &'a mut crate::application::home_recent_documents::HomeWorkspace,
     pub ribbon: &'a mut crate::ribbon::DocumentRibbon,
     pub surfaces: &'a mut super::EngineDeclarativeDocks,
     pub parameters: &'a mut crate::parameters::GuiParameterEditor,
-    pub theme_editor: &'a mut crate::theme_editor::GuiThemeEditor,
-    pub preferences: &'a mut crate::ui_scale::GuiScalePreferences,
     pub quick_access: &'a mut crate::application::quick_access_toolbar::QuickAccessToolbar,
     pub command_search: &'a mut crate::declarative::CatalogCommandSearch,
-    pub plane_selection:
-        &'a mut crate::application::quick_access_toolbar::plane_selection::PlaneSelection,
-    pub selection_filter: &'a mut crate::selection_filter::SelectionFilterPanel,
-    pub history: &'a mut crate::history_browser::HistoryBrowser,
-    pub metadata: &'a mut crate::application::document_metadata::MetadataEditor,
-    pub tabs: &'a mut crate::document_tabs::DocumentTabs,
-    pub workspaces: &'a mut crate::application::document_creation::workspaces::DocumentWorkspaces,
     pub orientation: &'a mut crate::application::viewport_orientation::OrientationControl,
-    pub dimension_editor: &'a mut crate::sketch::dimension_edit::GuiDimensionValueEditor,
-    pub window_frame: &'a mut crate::window_frame::FrameInteraction,
-    pub accessible_focus: &'a mut Option<crate::GuiAccessibleFocus>,
-    pub selector_gesture: &'a mut bool,
-    pub extrusion_shortcut: &'a mut bool,
-    pub popup_was_open: &'a mut bool,
+    pub panels: &'a mut crate::engine::EnginePanels,
+    pub state: &'a mut crate::engine::EngineFrameState,
 }
 
 /// The place of the document in this frame.
@@ -131,7 +115,7 @@ impl FrameStage<'_> {
         let dialogs = self.draw_dialogs();
         let mut events = std::mem::take(&mut self.declarative_events);
         events.extend(self.draw_surfaces(front, context));
-        let docks_changed = self.dock_lifecycle.reconcile_native_tabs(self.ui)?;
+        let docks_changed = self.panels.dock_lifecycle.reconcile_native_tabs(self.ui)?;
         Ok((events, (cancelled_pick, dialogs, docks_changed)))
     }
 
@@ -141,6 +125,7 @@ impl FrameStage<'_> {
         earlier: EarlierState,
         context: Option<&crate::DeclarativeFrameContext<'_>>,
     ) -> Result<DrawnShell, String> {
+        self.ribbon.panels.command_panel = self.surfaces.property_panel.bounds();
         let band_height = self.draw_ribbon(context);
         self.follow_tool_windows(start.was_open);
         let (window_action, window_controls) = self.draw_window_frame();

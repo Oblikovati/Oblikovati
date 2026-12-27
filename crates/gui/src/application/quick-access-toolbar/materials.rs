@@ -37,16 +37,18 @@ fn choices(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) 
             .menu_row_config(&material.name)
             .selected(selected)
             .build();
-        if picked
-            && !selected
-            && let Some(document) = state.document
-        {
-            let kind = GuiPartAssetKind::Material;
-            actions.push(GuiShellAction::AssignPartAsset {
-                document,
-                kind,
-                id: material.id.clone(),
-            });
+        if picked && !selected {
+            assign_material(state.document, &material.id, actions);
         }
+    }
+}
+
+fn assign_material(document: Option<u64>, id: &str, actions: &mut Vec<GuiShellAction>) {
+    if let Some(document) = document {
+        actions.push(GuiShellAction::AssignPartAsset {
+            document,
+            kind: GuiPartAssetKind::Material,
+            id: id.to_owned(),
+        });
     }
 }

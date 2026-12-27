@@ -216,11 +216,7 @@ fn feature_selection_toolbar(
     actions: &mut Vec<GuiShellAction>,
 ) {
     let commands = &request.commands;
-    let Some(browser) = commands.browser.as_ref() else {
-        return;
-    };
-    let (Some(feature), Some(corner)) = (selected_feature_in(browser), outline_corner(request))
-    else {
+    let Some((browser, feature, corner)) = selected_feature_target(request) else {
         return;
     };
     let ctx = FeatureCtx {
@@ -231,6 +227,15 @@ fn feature_selection_toolbar(
     selection_toolbar_window(ui, corner, || {
         draw_feature_toolbar_buttons(&ctx, feature, actions)
     });
+}
+
+fn selected_feature_target(
+    request: &GuiFrameRequest,
+) -> Option<(&GuiModelBrowser, &GuiBrowserFeature, [f32; 2])> {
+    let browser = request.commands.browser.as_ref()?;
+    let feature = selected_feature_in(browser)?;
+    let corner = outline_corner(request)?;
+    Some((browser, feature, corner))
 }
 
 fn selected_feature_in(browser: &GuiModelBrowser) -> Option<&GuiBrowserFeature> {

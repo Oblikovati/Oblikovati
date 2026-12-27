@@ -63,13 +63,8 @@ pub(crate) fn draw(
         return;
     };
     let id = command_id(state, cmd);
-    let icons = owners.icons;
-    let right = draw_builtin_entry(
-        ui,
-        (&id, cmd, expanded),
-        (state, icons, owners.customization),
-        actions,
-    );
+    let args = (state, owners.icons, &mut *owners.customization);
+    let right = draw_builtin_entry(ui, (&id, cmd, expanded), args, actions);
     owners.quick_access.command_took_right_click |= right;
 }
 

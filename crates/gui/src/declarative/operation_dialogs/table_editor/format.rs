@@ -36,6 +36,14 @@ impl FormatColumn {
         let col = &mut self.column;
         text(ui, "Heading", &mut col.heading, true);
         text(ui, "Width (mm)", &mut self.width, true);
+        self.draw_justification_choices(ui);
+        ui.separator();
+        self.draw_formatting_mode(ui);
+        above_zero(&self.width).is_some() && above_zero(&self.scale).is_some()
+    }
+
+    fn draw_justification_choices(&mut self, ui: &Ui) {
+        let col = &mut self.column;
         let sides = (&Justification::ALL[..], Justification::label as fn(_) -> _);
         choice(
             ui,
@@ -51,9 +59,6 @@ impl FormatColumn {
             sides,
             true,
         );
-        ui.separator();
-        self.draw_formatting_mode(ui);
-        above_zero(&self.width).is_some() && above_zero(&self.scale).is_some()
     }
 
     fn draw_formatting_mode(&mut self, ui: &Ui) {

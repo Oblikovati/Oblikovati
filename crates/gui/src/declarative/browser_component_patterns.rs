@@ -96,16 +96,12 @@ impl ComponentRows<'_> {
         };
         let can = !self.state.transaction_open && el.index > 0;
         if self.pattern_toggle("Suppress", el.suppressed, can && !el.independent) {
-            actions.push(self.pattern_action(
-                pattern,
-                GuiPatternChoice::Suppress(el.index, !el.suppressed),
-            ));
+            let choice = GuiPatternChoice::Suppress(el.index, !el.suppressed);
+            actions.push(self.pattern_action(pattern, choice));
         }
         if !el.suppressed && self.pattern_toggle("Independent", el.independent, can) {
-            actions.push(self.pattern_action(
-                pattern,
-                GuiPatternChoice::Independent(el.index, !el.independent),
-            ));
+            let choice = GuiPatternChoice::Independent(el.index, !el.independent);
+            actions.push(self.pattern_action(pattern, choice));
         }
     }
 

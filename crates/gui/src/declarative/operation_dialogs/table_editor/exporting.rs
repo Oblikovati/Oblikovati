@@ -53,19 +53,21 @@ impl ExportTable {
     ) -> Option<()> {
         let entered = self.files.fields(ui, &self.spec);
         let format = GuiTableFormat::ALL[self.files.file_type()];
-        let is_workbook = format.is_workbook();
+        self.draw_workbook_options(ui, table, format.is_workbook());
+        let paths = self.files.buttons(ui, &self.spec, entered)?;
+        if let Some(path) = paths.into_iter().next() {
+            asked.push(self.export_action(table, format, path));
+        }
+        Some(())
+    }
+
+    fn draw_workbook_options(&mut self, ui: &Ui, table: &Table, is_workbook: bool) {
         text(ui, "Table Name", &mut self.options.table_name, is_workbook);
         if button(ui, "Options...", true) {
             self.open_options = Some(ExportOptions::new(&self.options));
             self.options_are_new = true;
         }
         self.draw_options(ui, table, is_workbook);
-        let paths = self.files.buttons(ui, &self.spec, entered)?;
-        // No path means that the user cancelled the window.
-        if let Some(path) = paths.into_iter().next() {
-            asked.push(self.export_action(table, format, path));
-        }
-        Some(())
     }
 
     fn export_action(&self, table: &Table, format: GuiTableFormat, path: String) -> GuiTableAction {

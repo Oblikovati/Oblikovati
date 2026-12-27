@@ -98,10 +98,14 @@ fn compact_vertices(
         }
         indices.push(*slot);
     }
+    reset_remapping(source, remapping);
+    Ok((vertices, indices))
+}
+
+fn reset_remapping(source: &[imgui::DrawIdx], remapping: &mut [u32]) {
     for &i in source {
         remapping[usize::from(i)] = u32::MAX;
     }
-    Ok((vertices, indices))
 }
 
 fn command_index_span(

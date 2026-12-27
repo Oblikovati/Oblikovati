@@ -88,6 +88,26 @@ pub(crate) struct QuickAccessToolbar {
     /// A right press landed on a command with its own menu, not on the ribbon behind it.
     pub command_took_right_click: bool,
 }
+fn draw_undo_history_items(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
+    if ui.menu_row("History Browser…") && GuiShellAction::OpenHistoryBrowser.enabled(state) {
+        actions.push(GuiShellAction::OpenHistoryBrowser);
+    }
+    state
+        .undo_labels
+        .iter()
+        .rev()
+        .for_each(|l| ui.plain_text(l));
+    // The last row's descenders must fit inside the popup clip (#4068).
+    ui.dummy([0., 2.]);
+}
+
+type AddedRowCtx<'a> = (
+    &'a crate::icons::GuiRibbonIcons,
+    &'a CommandCatalog,
+    &'a GuiCommandState,
+    &'a crate::ribbon_key_tips::RibbonKeyTips,
+);
+
 impl QuickAccessToolbar {
     pub(crate) fn take_requests(&mut self) -> QuickAccessRequests {
         std::mem::take(&mut self.requests)
@@ -105,15 +125,9 @@ impl QuickAccessToolbar {
         actions: &mut Vec<GuiShellAction>,
         tips: &crate::ribbon_key_tips::RibbonKeyTips,
     ) {
-        let selection = self.selection(state).clone();
-        let shown_count = self.draw_standard_row(ui, &selection, (icons, state, tips), actions);
-        self.draw_added_row(
-            ui,
-            &selection,
-            (icons, catalog, state, tips),
-            shown_count,
-            actions,
-        );
+        let sel = self.selection(state).clone();
+        let shown = self.draw_standard_row(ui, &sel, (icons, state, tips), actions);
+        self.draw_added_row(ui, &sel, (icons, catalog, state, tips), shown, actions);
         self.shortcut_menu(ui, state);
         self.customize_control(ui, state);
     }
@@ -141,15 +155,11 @@ impl QuickAccessToolbar {
         &mut self,
         ui: &Ui,
         selection: &KindSelection,
-        (icons, catalog, state, tips): (
-            &crate::icons::GuiRibbonIcons,
-            &CommandCatalog,
-            &GuiCommandState,
-            &crate::ribbon_key_tips::RibbonKeyTips,
-        ),
+        ctx: AddedRowCtx<'_>,
         mut index: usize,
         actions: &mut Vec<GuiShellAction>,
     ) {
+        let (icons, catalog, state, tips) = ctx;
         for entry in &selection.added {
             self.added_entry(ui, icons, entry, catalog, state, actions);
             if matches!(entry, AddedEntry::Command(_)) {
@@ -172,14 +182,7 @@ impl QuickAccessToolbar {
         let Some(_menu) = ui.popup_menu(UNDO_HISTORY) else {
             return;
         };
-        if ui.menu_row("History Browser…") && GuiShellAction::OpenHistoryBrowser.enabled(state) {
-            actions.push(GuiShellAction::OpenHistoryBrowser);
-        }
-        for label in state.undo_labels.iter().rev() {
-            ui.plain_text(label);
-        }
-        // The last row's descenders must fit inside the popup clip (#4068).
-        ui.dummy([0., 2.]);
+        draw_undo_history_items(ui, state, actions);
     }
     fn note_right_click(&mut self, ui: &Ui) -> bool {
         let hovered = ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED);
@@ -244,24 +247,18 @@ impl QuickAccessToolbar {
             self.below_ribbon = !self.below_ribbon;
         }
     }
-    fn customize_command_item(
-        &mut self,
-        ui: &Ui,
-        state: &GuiCommandState,
-        command: StandardCommand,
-    ) {
-        let shown = self.selection(state).shows(command);
-        if ui
-            .menu_row_config(command.label())
+    fn customize_command_item(&mut self, ui: &Ui, state: &GuiCommandState, cmd: StandardCommand) {
+        let shown = self.selection(state).shows(cmd);
+        let picked = ui
+            .menu_row_config(cmd.label())
             .selected(shown)
-            .enabled(command.implemented())
-            .build()
-        {
-            self.selection(state).toggle(command);
+            .enabled(cmd.implemented())
+            .build();
+        if picked {
+            self.selection(state).toggle(cmd);
         }
-        if !command.implemented()
-            && ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED)
-        {
+        let flags = imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED;
+        if !cmd.implemented() && ui.is_item_hovered_with_flags(flags) {
             ui.tip_text(NOT_AVAILABLE);
         }
     }

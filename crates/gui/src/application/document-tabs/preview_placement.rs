@@ -41,12 +41,15 @@ fn vertical_placement(
         return None;
     }
     let height = desired.min(available);
-    let y = if use_above {
+    Some((placement_y(use_above, above, tab[1][1], height), height))
+}
+
+fn placement_y(use_above: bool, above: f32, tab_bottom: f32, height: f32) -> f32 {
+    if use_above {
         above - height
     } else {
-        tab[1][1] + GAP
-    };
-    Some((y, height))
+        tab_bottom + GAP
+    }
 }
 
 #[cfg(test)]

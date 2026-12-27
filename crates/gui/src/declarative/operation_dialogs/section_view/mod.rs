@@ -326,12 +326,15 @@ fn draw_rotate_manipulator(ui: &Ui, session: &GuiSectionViewSession) {
         return;
     }
     let [sx, sy] = framebuffer_scale(ui);
-    let list = ui.get_background_draw_list();
     let pts: Vec<_> = session
         .rotate_ring
         .iter()
         .map(|&[x, y]| [x as f32 / sx, y as f32 / sy])
         .collect();
+    draw_closed_ring(&ui.get_background_draw_list(), &pts);
+}
+
+fn draw_closed_ring(list: &imgui::DrawListMut<'_>, pts: &[[f32; 2]]) {
     for pair in pts.windows(2) {
         list.add_line(pair[0], pair[1], RING_COLOR)
             .thickness(2.0)

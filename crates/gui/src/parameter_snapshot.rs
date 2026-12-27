@@ -186,15 +186,18 @@ fn validate_link_source_header(
             "GUI link source document {doc}: expected a unique non-target identity"
         ));
     }
-    if src.source_document.is_empty()
-        || src.source_document.contains('\0')
-        || src.display_name.contains('\0')
-    {
+    if !has_valid_link_names(src) {
         return Err(format!(
             "GUI link source document {doc}: expected nonempty NUL-free names"
         ));
     }
     Ok(())
+}
+
+fn has_valid_link_names(src: &GuiParameterLinkSource) -> bool {
+    !src.source_document.is_empty()
+        && !src.source_document.contains('\0')
+        && !src.display_name.contains('\0')
 }
 
 fn validate_link_source_params(source: &GuiParameterLinkSource) -> Result<(), String> {

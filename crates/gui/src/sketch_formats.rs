@@ -14,30 +14,40 @@ pub(crate) fn sketch_format_controls(
     }
 }
 
-fn format_entries(
-    state: &GuiCommandState,
-) -> [(&'static str, GuiShellAction, crate::icons::IconGlyph, bool); 3] {
-    use crate::icons::IconGlyph;
+type FormatEntry = (&'static str, GuiShellAction, crate::icons::IconGlyph, bool);
+
+fn format_entries(state: &GuiCommandState) -> [FormatEntry; 3] {
+    use crate::icons::IconGlyph as G;
+    let sf = &state.sketch_formats;
     [
-        (
+        sketch_entry(
             "Construction",
-            GuiShellAction::ToggleSketchFormat(Construction),
-            IconGlyph::Construction,
-            state.sketch_formats.construction,
+            Construction,
+            G::Construction,
+            sf.construction,
         ),
-        (
-            "Centerline",
-            GuiShellAction::ToggleSketchFormat(Centerline),
-            IconGlyph::Centerline,
-            state.sketch_formats.centerline,
-        ),
+        sketch_entry("Centerline", Centerline, G::Centerline, sf.centerline),
         (
             "Center Point",
             GuiShellAction::ToggleCenterPointFormat,
-            IconGlyph::CenterPoint,
+            G::CenterPoint,
             state.center_point_format,
         ),
     ]
+}
+
+fn sketch_entry(
+    label: &'static str,
+    format: crate::declarative::view_models::sketch::GuiSketchCurveFormat,
+    glyph: crate::icons::IconGlyph,
+    active: bool,
+) -> FormatEntry {
+    (
+        label,
+        GuiShellAction::ToggleSketchFormat(format),
+        glyph,
+        active,
+    )
 }
 
 fn draw_format_button(

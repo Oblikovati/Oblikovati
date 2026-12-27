@@ -28,7 +28,8 @@ impl RibbonDisplayState {
         ui: &Ui,
         customization: &mut crate::application::ribbon_customization::RibbonCustomization,
     ) {
-        self.retain_appearance_on_escape = self.context_title == Some(super::RibbonPanel::Create);
+        self.internal.retain_appearance_on_escape =
+            self.internal.context_title == Some(super::RibbonPanel::Create);
         self.capture_submenu_bounds(ui);
         for app in RibbonAppearance::ALL {
             let selected = customization.appearance() == app;
@@ -39,7 +40,7 @@ impl RibbonDisplayState {
         }
         if ui.menu_row("Reset Ribbon") {
             self.request_reset();
-            self.close_context_menu = true;
+            self.internal.close_context_menu = true;
         }
     }
 }

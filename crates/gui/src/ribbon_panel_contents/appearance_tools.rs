@@ -68,7 +68,7 @@ fn draw_app_options_button(
     icons.cursor(ui, origin, icons.appearance.cell(0).0);
     let _dis = ui.begin_disabled(state.ui_scale.is_none());
     let clicked = icons.button(ui, "Application Options", IconGlyph::Preferences, size);
-    if owners.tools_application_tip {
+    if owners.tips.tools_application {
         crate::ribbon_key_tips::badge(ui, "OA");
     }
     if clicked {
@@ -89,7 +89,7 @@ fn draw_doc_settings_button(
     let dis = state.document_units.is_none() || state.transaction_open || owners.home_active;
     let _dis = ui.begin_disabled(dis);
     let clicked = icons.button(ui, "Document Settings", IconGlyph::Preferences, size);
-    if owners.tools_document_tip {
+    if owners.tips.tools_document {
         crate::ribbon_key_tips::badge(ui, "OD");
     }
     if clicked {

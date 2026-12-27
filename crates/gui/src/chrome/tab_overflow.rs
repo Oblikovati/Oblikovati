@@ -211,14 +211,13 @@ fn update_tab_activation(
     if clicked && ribbon.active != tab {
         ribbon.display.switch_from_open_compact_panel();
     }
-    let doubled = update_double_click_tab(ribbon, tab, clicked, dbl);
     if (hidden && clicked) || through {
         ribbon.select_tab(tab);
     }
     if is_open && (!hidden || clicked || selected) && (req.is_none() || clicked || selected) {
         ribbon.active = tab;
     }
-    if doubled {
+    if update_double_click_tab(ribbon, tab, clicked, dbl) {
         ribbon.display.advance_from_tab();
     }
 }

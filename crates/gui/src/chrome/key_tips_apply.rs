@@ -28,21 +28,29 @@ fn dispatch_key_tip(
     frame: &mut RibbonFrame,
     actions: &mut Vec<GuiShellAction>,
 ) {
+    use KeyTipAction as K;
     match action {
-        KeyTipAction::SelectTab(tab) => select_tab_tip(owners, frame, tab),
-        KeyTipAction::CycleDisplay => owners.ribbon.display.advance_from_tab(),
-        KeyTipAction::OpenFileMenu => owners.files.request_menu(),
-        KeyTipAction::ApplicationOptions => open_app_options_tip(owners, state),
-        KeyTipAction::DocumentSettings => open_doc_settings_tip(state, actions),
-        KeyTipAction::OpenAdditional(p) => open_additional_tip(owners, p),
-        KeyTipAction::OpenGroup(p) => open_group_tip(owners, state, p),
-        KeyTipAction::QuickAccess(i) => {
-            owners
-                .quick_access
-                .activate_tip(i, owners.catalog, state, actions)
-        }
+        K::SelectTab(tab) => select_tab_tip(owners, frame, tab),
+        K::CycleDisplay => owners.ribbon.display.advance_from_tab(),
+        K::OpenFileMenu => owners.files.request_menu(),
+        K::ApplicationOptions => open_app_options_tip(owners, state),
+        K::DocumentSettings => open_doc_settings_tip(state, actions),
+        K::OpenAdditional(p) => open_additional_tip(owners, p),
+        K::OpenGroup(p) => open_group_tip(owners, state, p),
+        K::QuickAccess(i) => activate_qat_tip(i, owners, state, actions),
         other => apply_modeling_tip(other, owners, state, actions),
     }
+}
+
+fn activate_qat_tip(
+    index: usize,
+    owners: &mut RibbonDrawOwners<'_>,
+    state: &GuiCommandState,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    owners
+        .quick_access
+        .activate_tip(index, owners.catalog, state, actions);
 }
 
 fn select_tab_tip(
@@ -106,16 +114,11 @@ fn apply_modeling_tip(
     if owners.home_active {
         return;
     }
+    let sketch = GuiShellAction::ChooseSketchPlane;
+    let hole = GuiShellAction::Command("Modify.Hole");
     match action {
-        KeyTipAction::StartSketch => {
-            trigger_temp_action(owners, state, GuiShellAction::ChooseSketchPlane, actions)
-        }
-        KeyTipAction::Hole => trigger_temp_action(
-            owners,
-            state,
-            GuiShellAction::Command("Modify.Hole"),
-            actions,
-        ),
+        KeyTipAction::StartSketch => trigger_temp_action(owners, state, sketch, actions),
+        KeyTipAction::Hole => trigger_temp_action(owners, state, hole, actions),
         KeyTipAction::Extrude => trigger_extrude_tip(owners, state, actions),
         KeyTipAction::MoveBody => trigger_move_body_tip(owners, state, actions),
         _ => {}

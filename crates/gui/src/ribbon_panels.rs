@@ -43,6 +43,19 @@ mod keyboard;
 #[path = "ribbon_panel_measurements.rs"]
 mod measurements;
 use measurements::{measure_new_panels, temporary_content_height};
+/// Key-tip highlight flags passed down to ribbon panel drawers.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct RibbonPanelTips {
+    pub hole: bool,
+    pub modify_group: bool,
+    pub sketch_group: bool,
+    pub create_group: bool,
+    pub active: bool,
+    pub sketch: bool,
+    pub extrude: bool,
+    pub tools_application: bool,
+    pub tools_document: bool,
+}
 /// Editors and layout a ribbon panel's controls can change.
 pub(crate) struct RibbonPanelOwners<'a> {
     pub home_active: bool,
@@ -56,15 +69,7 @@ pub(crate) struct RibbonPanelOwners<'a> {
     pub team_web: &'a mut crate::ribbon::team_web::TeamWebWindow,
     pub active_tab: RibbonTab,
     pub plane_selection_active: bool,
-    pub hole_tip: bool,
-    pub modify_group_tip: bool,
-    pub sketch_group_tip: bool,
-    pub create_group_tip: bool,
-    pub key_tips_active: bool,
-    pub sketch_tip: bool,
-    pub extrude_tip: bool,
-    pub tools_application_tip: bool,
-    pub tools_document_tip: bool,
+    pub tips: RibbonPanelTips,
 }
 struct PanelDrawContext<'a> {
     ui: &'a Ui,
@@ -118,7 +123,7 @@ pub(crate) fn draw_panels(
     actions: &mut Vec<GuiShellAction>,
 ) {
     let shown = prepare_panel_layout(state, &owners, layout, display);
-    let mut context = new_panel_draw_context(ui, state, owners, display, actions);
+    let mut context = new_panel_draw_context((ui, state), owners, display, actions);
     draw_panel_mode(&mut context, tab, layout, display);
     if display.mode != RibbonDisplay::Full && display.temporary.is_none() {
         layout.additional.clear();
@@ -146,19 +151,18 @@ fn prepare_panel_layout(
     display.temporary
 }
 fn new_panel_draw_context<'a>(
-    ui: &'a Ui,
-    state: &'a GuiCommandState,
+    (ui, state): (&'a Ui, &'a GuiCommandState),
     owners: RibbonPanelOwners<'a>,
     display: &RibbonDisplayState,
     actions: &'a mut Vec<GuiShellAction>,
 ) -> PanelDrawContext<'a> {
-    let top = display.placement == crate::application::ribbon_display::RibbonPlacement::Top;
+    use crate::application::ribbon_display::RibbonPlacement;
     PanelDrawContext {
         ui,
         state,
         hidden: display.hidden_panels.clone(),
         show_panel_titles: display.show_panel_titles,
-        additional_allowed: !owners.home_active && top,
+        additional_allowed: !owners.home_active && display.placement == RibbonPlacement::Top,
         side_groups: false,
         options_menu_hovered: false,
         ribbon_bottom: ui.window_pos()[1] + ui.window_size()[1],
@@ -205,10 +209,10 @@ fn full_row(
 }
 fn group_key_tip(ui: &Ui, panel: RibbonPanel, owners: &RibbonPanelOwners<'_>) {
     let tip = match panel {
-        RibbonPanel::PartModify if owners.modify_group_tip => "Y",
-        RibbonPanel::Sketch if owners.sketch_group_tip => "K",
-        RibbonPanel::PartCreate if owners.create_group_tip => "C",
-        RibbonPanel::Create if owners.create_group_tip => "D",
+        RibbonPanel::PartModify if owners.tips.modify_group => "Y",
+        RibbonPanel::Sketch if owners.tips.sketch_group => "K",
+        RibbonPanel::PartCreate if owners.tips.create_group => "C",
+        RibbonPanel::Create if owners.tips.create_group => "D",
         _ => return,
     };
     crate::ribbon_key_tips::badge(ui, tip);

@@ -4,6 +4,9 @@ use crate::application::ribbon_display::RibbonPlacement;
 use crate::ribbon::RibbonTab;
 use crate::{GuiCommandState, GuiShellAction};
 
+#[path = "ribbon_panel_catalog/tables.rs"]
+mod tables;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum RibbonPanel {
     Launch,
@@ -112,134 +115,22 @@ impl RibbonPanel {
     }
 
     pub(crate) fn label(self) -> &'static str {
-        match self {
-            Self::Launch => "Launch",
-            Self::Sketch => "Sketch",
-            Self::Create => "Create",
-            Self::Exit => "Exit",
-            Self::Constrain => "Constrain",
-            Self::Layout => "Layout",
-            Self::UserCommands => "User Commands",
-            Self::Modify => "Modify",
-            Self::SketchPattern => "Pattern",
-            Self::Insert | Self::ManageInsert => "Insert",
-            Self::ManageUpdate => "Update",
-            Self::ManageDocument => "Manage",
-            Self::ManageStyles => "Styles and Standards",
-            Self::ManagePointCloud => "Point Cloud",
-            Self::ManageLayout => "Layout",
-            Self::ManageAuthor => "Author",
-            Self::ManageRules => "iLogic",
-            Self::ManageContentCenter => "Content Center",
-            Self::Format => "Format",
-            Self::Parameters => "Parameters",
-            Self::ToolOptions => "Options",
-            Self::ToolAssets => "Material and Appearance",
-            Self::ToolMeasure => "Measure",
-            Self::ToolFind => "Find",
-            Self::ToolClipboard => "Clipboard",
-            Self::ToolTutorials => "Tutorials",
-            Self::ToolTeamWeb => "Team Web",
-            Self::Navigate => "Navigate",
-            Self::Appearance | Self::AssembleAppearance => "Appearance",
-            Self::Visibility => "Visibility",
-            Self::InspectAnalysis => "Analysis",
-            Self::Windows => "Windows",
-            Self::Component => "Component",
-            Self::AssemblePosition => "Position",
-            Self::AssembleRelationships => "Relationships",
-            Self::AssembleManage => "Manage",
-            Self::AssemblyPattern => "Pattern",
-            Self::AssembleFeatures => "Features",
-            Self::AssembleWorkFeatures => "Work Features",
-            Self::AssembleSimplification => "Simplification",
-            Self::InPlaceReturn => "Return",
-            Self::SheetMetalTools => "Sheet Metal",
-            Self::PartPrimitives => "Primitives",
-            Self::DrawingViews | Self::PartCreate => "Create",
-            Self::DrawingModify | Self::PartModify => "Modify",
-            Self::PartExplore => "Explore",
-            Self::PartWorkFeatures => "Work Features",
-            Self::PartNotes => "Notes",
-            Self::PartShapeGenerator => "Shape Generator",
-            Self::PartFreeform => "Create Freeform",
-            Self::FreeformCreate => "Create",
-            Self::FreeformEdit => "Edit",
-            Self::FreeformModify => "Modify",
-            Self::FreeformTools => "Tools",
-            Self::FreeformExit => "Return",
-            Self::AnalysisManage => "Manage",
-            Self::AnalysisGeometry => "Geometry",
-            Self::AnalysisConstraints => "Constraints",
-            Self::AnalysisLoads => "Loads",
-            Self::AnalysisMesh => "Mesh",
-            Self::AnalysisGenerate => "Generate",
-            Self::AnalysisResult => "Export",
-            Self::AnalysisExit => "Return",
-            Self::PartSurface => "Surface",
-            Self::PartPlastic => "Plastic Part",
-            Self::PartHarness => "Harness",
-            Self::PartFactory => "iPart/Assembly",
-            Self::PartConvert => "Convert",
-            Self::PartGeometricAnnotation => "Geometric Annotation",
-            Self::PartGeneralAnnotation => "General Annotation",
-            Self::PartAnnotationManage => "Manage",
-            Self::PartToleranceAnalysis => "Tolerance Analysis",
-            Self::PartPattern => "Pattern",
-            Self::PartSimplification => "Simplification",
-            Self::PartSimulation => "Simulation",
-            Self::PartPrint => "3D Print",
-            Self::DrawingSketch => "Sketch",
-            Self::DrawingSheets => "Sheets",
-            Self::AnnotateDimension => "Dimension",
-            Self::AnnotateText => "Text",
-            Self::AnnotateSymbols => "Symbols",
-            Self::AnnotateTable => "Table",
-            Self::PresentationModel => "Workshop",
-            Self::RepairTools => "Repair",
-            Self::RepairModify => "Modify",
-            Self::RepairExit => "Exit",
-            Self::Sketch3DDraw => "Draw",
-            Self::Sketch3DModify => "Modify",
-            Self::Sketch3DPattern => "Pattern",
-            Self::Sketch3DConstrain => "Constrain",
-            Self::Sketch3DInsert => "Insert",
-            Self::Sketch3DFormat => "Format",
-            Self::Sketch3DExit => "Exit",
-            Self::AdvancedSurfacing(panel) => panel.label(),
+        if let Self::AdvancedSurfacing(panel) = self {
+            return panel.label();
         }
+        tables::PANEL_LABELS
+            .iter()
+            .find_map(|&(panel, label)| (panel == self).then_some(label))
+            .unwrap_or("")
     }
+
     pub(crate) fn command(self) -> Option<(&'static str, GuiShellAction)> {
-        Some(match self {
-            Self::Launch => ("New Part", GuiShellAction::NewPart),
-            Self::Sketch => ("Start 2D Sketch", GuiShellAction::ChooseSketchPlane),
-            Self::Exit => ("Finish Sketch", GuiShellAction::FinishSketch),
-            Self::Sketch3DExit => (
-                "Finish 3D Sketch",
-                GuiShellAction::Command("Sketch3D.Finish"),
-            ),
-            Self::FreeformExit => (
-                "Finish Freeform",
-                GuiShellAction::Command("Freeform.Finish"),
-            ),
-            Self::RepairExit => ("Finish Repair", GuiShellAction::Command("Repair.Finish")),
-            Self::AnalysisExit => (
-                "Finish Analysis",
-                GuiShellAction::Command("Part.FinishAnalysis"),
-            ),
-            Self::InPlaceReturn => ("Return", GuiShellAction::Command("Assembly.Return")),
-            Self::Modify => ("Delete", GuiShellAction::DeleteSketchSelection),
-            Self::Navigate => ("Home", GuiShellAction::Home),
-            Self::ManageUpdate => ("Update", GuiShellAction::UpdatePart),
-            Self::ManageDocument => ("iProperties", GuiShellAction::OpenIProperties),
-            Self::ToolMeasure | Self::PartExplore => {
-                ("Measure", GuiShellAction::Command("Inspect.Measure"))
-            }
-            Self::ToolAssets => ("Appearance", crate::GuiAppearanceAction::OPEN),
-            _ => return None,
-        })
+        tables::PANEL_COMMANDS
+            .iter()
+            .find_map(|(panel, label, action)| (*panel == self).then(|| (*label, action.clone())))
     }
 }
+
 /// Match a custom panel to its document type, as in `supports_custom_panel(RibbonTab::Assemble, state)`.
 pub(crate) fn supports_custom_panel(tab: RibbonTab, state: &GuiCommandState) -> bool {
     use oblikovati_api::types::{DOCUMENT_ASSEMBLY, DOCUMENT_PART};
@@ -318,138 +209,76 @@ fn in_place_editing(state: &GuiCommandState) -> bool {
 
 /// Every panel a tab offers, hidden ones included.
 pub(crate) fn panels_for(tab: RibbonTab, state: &GuiCommandState) -> Vec<RibbonPanel> {
+    let mut panels = base_panels_for(tab, state);
+    let is_part = state.document_type == Some(oblikovati_api::types::DOCUMENT_PART);
+    if tab == RibbonTab::Tools && is_part {
+        panels.extend([RibbonPanel::ToolTeamWeb, RibbonPanel::ToolTutorials]);
+    }
+    if state.authoring == crate::GuiAuthoringContext::Sketch && !panels.contains(&RibbonPanel::Exit)
+    {
+        panels.push(RibbonPanel::Exit);
+    }
+    panels
+}
+
+fn base_panels_for(tab: RibbonTab, state: &GuiCommandState) -> Vec<RibbonPanel> {
     use RibbonPanel::*;
-    let mut panels = match tab {
+    match tab {
         RibbonTab::GetStarted => vec![Launch],
-        RibbonTab::Model => {
-            let mut list = vec![
-                Sketch,
-                PartPrimitives,
-                PartCreate,
-                PartModify,
-                PartExplore,
-                PartWorkFeatures,
-                PartPattern,
-                PartFreeform,
-                PartSurface,
-                PartSimplification,
-                Parameters,
-                PartSimulation,
-                PartPrint,
-            ];
-            if in_place_editing(state) {
-                list.insert(1, InPlaceReturn);
-            }
-            list
-        }
-        RibbonTab::SheetMetal => {
-            let mut list = vec![Sketch, SheetMetalTools];
-            if in_place_editing(state) {
-                list.insert(1, InPlaceReturn);
-            }
-            list
-        }
-        RibbonTab::Assemble => {
-            let mut list = vec![
-                Component,
-                AssemblePosition,
-                AssembleRelationships,
-                AssemblyPattern,
-                AssembleManage,
-                AssembleFeatures,
-                AssembleWorkFeatures,
-                AssembleAppearance,
-                AssembleSimplification,
-            ];
-            if in_place_editing(state) {
-                list.insert(1, InPlaceReturn);
-            }
-            list
-        }
+        RibbonTab::Model => with_in_place(tables::MODEL_PANELS, state),
+        RibbonTab::SheetMetal => with_in_place(&[Sketch, SheetMetalTools], state),
+        RibbonTab::Assemble => with_in_place(tables::ASSEMBLE_PANELS, state),
         RibbonTab::PlaceViews => vec![DrawingViews, DrawingModify, DrawingSketch, DrawingSheets],
-        RibbonTab::Annotate
-            if state.document_type == Some(oblikovati_api::types::DOCUMENT_PART) =>
-        {
-            vec![PartNotes]
-        }
-        RibbonTab::Annotate => vec![
-            AnnotateDimension,
-            AnnotateText,
-            AnnotateSymbols,
-            AnnotateTable,
-        ],
         RibbonTab::Presentation => vec![PresentationModel],
-        RibbonTab::Freeform => vec![
-            FreeformCreate,
-            FreeformEdit,
-            FreeformModify,
-            FreeformTools,
-            FreeformExit,
-        ],
+        RibbonTab::Freeform => tables::FREEFORM_PANELS.to_vec(),
         RibbonTab::AdvancedSurfaces => crate::ribbon_advanced_surfacing::all_panels(),
-        RibbonTab::Analysis => vec![
-            AnalysisManage,
-            AnalysisGeometry,
-            AnalysisConstraints,
-            AnalysisLoads,
-            AnalysisMesh,
-            AnalysisGenerate,
-            AnalysisResult,
-            AnalysisExit,
-        ],
-        RibbonTab::Sketch => {
-            let mut panels = vec![
-                Sketch, Create, Constrain, Layout, Modify, Insert, Format, Parameters, Exit,
-            ];
-            if state.sketch_pattern_available {
-                panels.insert(5, SketchPattern);
-            }
-            panels
-        }
-        RibbonTab::Sketch3D => vec![
-            Sketch3DDraw,
-            Sketch3DModify,
-            Sketch3DPattern,
-            Sketch3DConstrain,
-            Sketch3DFormat,
-            Sketch3DInsert,
-            Sketch3DExit,
-        ],
+        RibbonTab::Analysis => tables::ANALYSIS_PANELS.to_vec(),
         RibbonTab::Repair => vec![RepairTools, RepairModify, RepairExit],
         RibbonTab::Inspect => vec![ToolMeasure, InspectAnalysis],
-        RibbonTab::Manage if state.document_type == Some(oblikovati_api::types::DOCUMENT_PART) => {
-            vec![
-                ManageUpdate,
-                Parameters,
-                ManageDocument,
-                ManageStyles,
-                ManageInsert,
-                ManagePointCloud,
-                ManageLayout,
-                ManageAuthor,
-                ManageRules,
-                ManageContentCenter,
-            ]
-        }
-        RibbonTab::Manage => vec![Parameters],
-        RibbonTab::Tools => vec![
-            ToolMeasure,
-            ToolAssets,
-            ToolOptions,
-            ToolClipboard,
-            ToolFind,
-        ],
-        RibbonTab::View if state.theme.is_some() || state.color_scheme.is_some() => {
-            vec![Visibility, Appearance, Windows, Navigate]
-        }
-        RibbonTab::View => vec![Visibility, Windows, Navigate],
-    };
-    if tab == RibbonTab::Tools && state.document_type == Some(oblikovati_api::types::DOCUMENT_PART)
-    {
-        panels.extend([ToolTeamWeb, ToolTutorials]);
+        other => context_panels_for(other, state),
     }
-    if state.authoring == crate::GuiAuthoringContext::Sketch && !panels.contains(&Exit) {
-        panels.push(Exit);
+}
+
+fn context_panels_for(tab: RibbonTab, state: &GuiCommandState) -> Vec<RibbonPanel> {
+    use RibbonPanel::*;
+    let is_part = state.document_type == Some(oblikovati_api::types::DOCUMENT_PART);
+    match tab {
+        RibbonTab::Annotate if is_part => vec![PartNotes],
+        RibbonTab::Annotate => tables::ANNOTATE_PANELS.to_vec(),
+        RibbonTab::Sketch => sketch_panels(state),
+        RibbonTab::Sketch3D => tables::SKETCH3D_PANELS.to_vec(),
+        RibbonTab::Manage if is_part => tables::MANAGE_PART_PANELS.to_vec(),
+        RibbonTab::Manage => vec![Parameters],
+        RibbonTab::Tools => tables::TOOLS_PANELS.to_vec(),
+        RibbonTab::View => view_panels(state),
+        _ => Vec::new(),
+    }
+}
+
+fn view_panels(state: &GuiCommandState) -> Vec<RibbonPanel> {
+    use RibbonPanel::*;
+    if state.theme.is_some() || state.color_scheme.is_some() {
+        vec![Visibility, Appearance, Windows, Navigate]
+    } else {
+        vec![Visibility, Windows, Navigate]
+    }
+}
+
+fn with_in_place(base: &[RibbonPanel], state: &GuiCommandState) -> Vec<RibbonPanel> {
+    let mut list = base.to_vec();
+    if in_place_editing(state) {
+        list.insert(1, RibbonPanel::InPlaceReturn);
+    }
+    list
+}
+
+fn sketch_panels(state: &GuiCommandState) -> Vec<RibbonPanel> {
+    use RibbonPanel::*;
+    let mut panels = vec![
+        Sketch, Create, Constrain, Layout, Modify, Insert, Format, Parameters, Exit,
+    ];
+    if state.sketch_pattern_available {
+        panels.insert(5, SketchPattern);
     }
     panels
 }

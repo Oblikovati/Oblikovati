@@ -37,11 +37,7 @@ fn route_frame_event(
     keys: &mut FrameKeys,
 ) {
     record_text_and_modifiers(io, event, held, keys);
-    // Dear ImGui would read Ctrl+Tab as its own window switcher; here it switches documents.
-    if document_switch_key(event, held.control) {
-        if matches!(event, crate::GuiInputEvent::Key { pressed: true, .. }) {
-            keys.switch_document = Some(document_step(*held));
-        }
+    if try_switch_document(event, *held, keys) {
         return;
     }
     // The sketch Create title's appearance menu stays open until pointer dismissal.
@@ -49,6 +45,21 @@ fn route_frame_event(
         return;
     }
     apply_input(io, event, scale);
+}
+
+fn try_switch_document(
+    event: &crate::GuiInputEvent,
+    held: crate::GuiModifiers,
+    keys: &mut FrameKeys,
+) -> bool {
+    // Dear ImGui would read Ctrl+Tab as its own window switcher; here it switches documents.
+    if !document_switch_key(event, held.control) {
+        return false;
+    }
+    if matches!(event, crate::GuiInputEvent::Key { pressed: true, .. }) {
+        keys.switch_document = Some(document_step(held));
+    }
+    true
 }
 
 fn record_text_and_modifiers(

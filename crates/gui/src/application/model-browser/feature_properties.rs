@@ -168,15 +168,23 @@ impl FeatureProperties {
             .as_mut()
             .expect("expected feature properties draft");
         let params: Vec<String> = state.parameters.iter().map(|r| r.name.clone()).collect();
-        ui.input_text("Name", &mut editing.name).build();
-        ui.tell_field("Name", &editing.name);
-        suppress_group(ui, editing, &params);
-        adaptive_group(ui, editing);
-        appearance_row(ui, editing, browser);
-        ui.separator();
+        draw_property_fields(ui, editing, &params, browser);
         let esc = ui.is_window_focused() && ui.is_key_pressed_no_repeat(imgui::Key::Escape);
         answer_row(ui, (state, &params), editing, actions) || esc
     }
+}
+fn draw_property_fields(
+    ui: &Ui,
+    editing: &mut Editing,
+    params: &[String],
+    browser: &GuiModelBrowser,
+) {
+    ui.input_text("Name", &mut editing.name).build();
+    ui.tell_field("Name", &editing.name);
+    suppress_group(ui, editing, params);
+    adaptive_group(ui, editing);
+    appearance_row(ui, editing, browser);
+    ui.separator();
 }
 /// A row of a list: choosing it closes the list and not the dialog under it.
 fn list_row(ui: &Ui, label: &str, selected: bool) -> bool {

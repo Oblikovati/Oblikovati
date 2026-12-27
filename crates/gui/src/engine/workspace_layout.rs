@@ -6,21 +6,21 @@ use crate::application::workspace_docking::persistence::WorkspaceDockSettings;
 impl GuiFrameEngine {
     /// Keep a window's picture for its tab; example: after each completed presentation.
     pub fn note_presented_frame(&mut self, extent: [u32; 2], rgba: &[u8]) {
-        self.document_tabs.previews.note_frame(extent, rgba);
+        self.panels.document_tabs.previews.note_frame(extent, rgba);
     }
     /// Report the visible workspace for the native window title.
     pub fn home_in_front(&self) -> bool {
-        self.home.active
+        self.panels.home.active
     }
     /// Update the workspace and report whether it needs the fresh profile's asset dock.
     /// Example: `let seed_asset_dock = engine.prepare_workspace_frame(&request.commands)`.
     pub(super) fn prepare_workspace_frame(&mut self, commands: &crate::GuiCommandState) -> bool {
-        self.plane_selection.synchronize(commands);
-        let first_home = self.home.observe_document(commands.document);
+        self.panels.plane_selection.synchronize(commands);
+        let first_home = self.panels.home.observe_document(commands.document);
         self.workspace.pending_layout = self.workspace.document_dock_tabs.synchronize(
             &self.context,
             commands,
-            self.home.active,
+            self.panels.home.active,
         );
         let menu_shown = self.declarative.operation_dialogs.viewport_menu_shown();
         self.workspace.part_context_open = menu_shown && commands.model_face_chosen;
@@ -35,8 +35,8 @@ impl GuiFrameEngine {
                 == Some(crate::ShellPanelKind::MaterialAppearanceBrowser),
             appearance: appearance.is_some_and(|windows| windows.browser.is_some()),
             parameters: self.parameter_editor.is_open(),
-            selection_filter: self.selection_filter.is_open(),
-            history: self.history_browser.is_open(),
+            selection_filter: self.panels.selection_filter.is_open(),
+            history: self.panels.history_browser.is_open(),
             command_window: self.declarative.command_window.is_open(),
         };
     }
@@ -47,13 +47,13 @@ impl GuiFrameEngine {
             || self.ribbon.needs_frame()
             || self.ribbon.customization.needs_frame()
             || self.workspace.pending_layout
-            || self.home.active != home_was_active
-            || self.home.hover_changed
-            || self.document_files.needs_frame()
-            || self.document_tabs.needs_frame()
-            || self.workspaces.needs_frame()
+            || self.panels.home.active != home_was_active
+            || self.panels.home.hover_changed
+            || self.panels.document_files.needs_frame()
+            || self.panels.document_tabs.needs_frame()
+            || self.frame_state.workspaces.needs_frame()
             || self.workspace.switcher.needs_frame()
-            || self.document_tabs.menu.properties.needs_frame()
+            || self.panels.document_tabs.menu.properties.needs_frame()
     }
 
     /// Restore workspace docking before the first frame.
@@ -64,7 +64,7 @@ impl GuiFrameEngine {
             self.context.load_ini_settings(&settings.imgui_ini);
         }
         self.restore_workspace_panels(&settings);
-        self.workspace_layout_restored = true;
+        self.frame_state.workspace_layout_restored = true;
         Ok(())
     }
 
@@ -72,10 +72,10 @@ impl GuiFrameEngine {
         self.restore_workspace_flags(settings);
         self.parameter_editor.set_open(settings.parameters);
         if settings.selection_filter {
-            self.selection_filter.open();
+            self.panels.selection_filter.open();
         }
         if settings.history_browser {
-            self.history_browser.open();
+            self.panels.history_browser.open();
         }
         if settings.command_bar {
             self.declarative.command_window.set_open(true);
@@ -91,7 +91,7 @@ impl GuiFrameEngine {
         self.workspace.status_bar_visible = settings.status_bar_visible;
         self.workspace.marking_menu_enabled = settings.marking_menu_enabled;
         self.workspace.selection_toolbar_visible = settings.selection_toolbar_visible;
-        self.workspace.outer_dock_anchor = settings.outer_dock_anchor.unwrap_or_default();
+        self.workspace.dock.outer_dock_anchor = settings.outer_dock_anchor.unwrap_or_default();
         self.workspace
             .set_auto_expand_representations(settings.auto_expand_representations);
     }
@@ -110,11 +110,12 @@ impl GuiFrameEngine {
         settings.material_browser = false;
         settings.appearance_browser = false;
         settings.parameters = self.parameter_editor.is_open();
-        settings.selection_filter = self.selection_filter.is_open();
-        settings.history_browser = self.history_browser.is_open();
+        settings.selection_filter = self.panels.selection_filter.is_open();
+        settings.history_browser = self.panels.history_browser.is_open();
         settings.command_bar = self.declarative.command_window.is_open();
         settings.browser_panels = Some(self.workspace.panels.settings());
-        settings.outer_dock_anchor = Some(self.workspace.outer_dock_anchor).filter(|&a| a != 0);
+        settings.outer_dock_anchor =
+            Some(self.workspace.dock.outer_dock_anchor).filter(|&a| a != 0);
         settings.auto_expand_representations = self.workspace.auto_expand_representations();
         settings.view_cube_visible = self.workspace.view_cube_visible;
         settings.navigation_bar_visible = self.workspace.navigation_bar_visible;
@@ -148,7 +149,7 @@ mod tests {
         let settings = WorkspaceDockSettings::new(String::new()).encode().unwrap();
         engine.load_workspace_layout(&settings).unwrap();
         assert!(!engine.prepare_workspace_frame(&crate::GuiCommandState::default()));
-        assert!(engine.home.active);
+        assert!(engine.panels.home.active);
         assert!(!engine.parameter_editor.is_open());
     }
 
@@ -200,7 +201,7 @@ mod tests {
         request.commands.authoring = crate::GuiAuthoringContext::Part;
         let mut bounds = Vec::new();
         for home in [false, true, false] {
-            engine.home.active = home;
+            engine.panels.home.active = home;
             let area = (0..4).map(|_| engine.frame(&request).unwrap().document_area);
             bounds.push(area.last().unwrap().unwrap());
             assert_eq!(engine.workspace.panels.model_visible(), !home);
@@ -214,14 +215,14 @@ mod tests {
     fn visibility_snapshot_tracks_each_tool_after_open_and_close() {
         let mut engine = crate::GuiFrameEngine::new().unwrap();
         engine.parameter_editor.set_open(true);
-        engine.selection_filter.set_open(true);
-        engine.history_browser.set_open(true);
+        engine.panels.selection_filter.set_open(true);
+        engine.panels.history_browser.set_open(true);
         engine.sync_tool_visibility(&Default::default());
         let visible = engine.workspace.tool_visibility;
         assert!(visible.parameters && visible.selection_filter && visible.history);
         engine.parameter_editor.set_open(false);
-        engine.selection_filter.set_open(false);
-        engine.history_browser.set_open(false);
+        engine.panels.selection_filter.set_open(false);
+        engine.panels.history_browser.set_open(false);
         engine.sync_tool_visibility(&Default::default());
         assert_eq!(engine.workspace.tool_visibility, Default::default());
     }

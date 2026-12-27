@@ -146,18 +146,22 @@ fn draw_part_root_menu(
     actions: &mut Vec<GuiShellAction>,
 ) {
     file_location_item(ui, state, actions);
-    if ui
-        .menu_row_config("Copy File Path")
-        .enabled(browser.path.is_some())
-        .build()
-    {
-        ui.set_clipboard_text(browser.path.as_deref().unwrap_or_default());
-    }
+    copy_path_item(ui, browser.path.as_deref());
     ui.separator();
     muted_menu_item(ui, "Create Drawing View");
     muted_menu_item(ui, "Open Drawing");
     ui.separator();
     draw_root_expansion_rows(ui, view, actions);
+}
+
+fn copy_path_item(ui: &Ui, path: Option<&str>) {
+    if ui
+        .menu_row_config("Copy File Path")
+        .enabled(path.is_some())
+        .build()
+    {
+        ui.set_clipboard_text(path.unwrap_or_default());
+    }
 }
 
 fn draw_root_expansion_rows(ui: &Ui, view: &mut BrowserView, actions: &mut Vec<GuiShellAction>) {

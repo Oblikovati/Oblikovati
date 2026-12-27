@@ -125,19 +125,27 @@ fn install_primary_and_sketch_fonts(
     px: f32,
     (base_chrome, content, symbols): (&FontConfig, &FontConfig, &FontConfig),
 ) {
-    context.fonts().add_font(&[
+    let fonts = context.fonts();
+    fonts.add_font(&[
         ttf_source(INTER_REGULAR, px, base_chrome.clone()),
         ui_symbol_fallback(px),
         sketch_symbols(symbols.clone()),
     ]);
     for face in SKETCH_CONTENT_FACES {
-        context.fonts().add_font(&[
-            ttf_source(face, px, content.clone()),
-            sketch_symbols(symbols.clone()),
-        ]);
+        add_sketch_font(fonts, face, px, content, symbols);
     }
-    context.fonts().add_font(&[
-        ttf_source(NUMERIC_FACE, px, base_chrome.clone()),
+    add_sketch_font(fonts, NUMERIC_FACE, px, base_chrome, symbols);
+}
+
+fn add_sketch_font(
+    fonts: &mut imgui::FontAtlas,
+    face: &'static [u8],
+    px: f32,
+    cfg: &FontConfig,
+    symbols: &FontConfig,
+) {
+    fonts.add_font(&[
+        ttf_source(face, px, cfg.clone()),
         sketch_symbols(symbols.clone()),
     ]);
 }
@@ -149,28 +157,22 @@ fn install_chrome_variant_fonts(
     base_chrome: &FontConfig,
     ranges: &FontGlyphRanges,
 ) {
-    add_ui_font(
-        context,
-        INTER_MEDIUM,
-        10. * scale,
-        chrome_font_config(10. * scale, ranges.clone()),
-    );
-    let micro = chrome_font_config(11. * scale, ranges.clone());
-    context
-        .fonts()
-        .add_font(&[ttf_source(NUMERIC_FACE, 11. * scale, micro)]);
+    let cfg = |pt: f32| chrome_font_config(pt * scale, ranges.clone());
+    add_ui_font(context, INTER_MEDIUM, 10. * scale, cfg(10.));
+    add_single_font(context, NUMERIC_FACE, 11. * scale, cfg(11.));
     add_ui_font(context, INTER_MEDIUM, px, base_chrome.clone());
     add_ui_font(context, INTER_SEMIBOLD, px, base_chrome.clone());
-    add_ui_font(
+    add_ui_font(context, INTER_SEMIBOLD, 14. * scale, cfg(14.));
+    add_single_font(
         context,
         INTER_SEMIBOLD,
-        14. * scale,
-        chrome_font_config(14. * scale, ranges.clone()),
+        20. * scale,
+        plain_font_config(20. * scale),
     );
-    let display = plain_font_config(20. * scale);
-    context
-        .fonts()
-        .add_font(&[ttf_source(INTER_SEMIBOLD, 20. * scale, display)]);
+}
+
+fn add_single_font(context: &mut Context, face: &'static [u8], px: f32, cfg: FontConfig) {
+    context.fonts().add_font(&[ttf_source(face, px, cfg)]);
 }
 
 fn add_ui_font(context: &mut Context, face: &'static [u8], px: f32, cfg: FontConfig) {
@@ -273,9 +275,13 @@ impl GuiScalePreferences {
             .without_scroll()
             .build(|| self.draw_options_contents(ui, state, options, actions));
         if close.unwrap_or(false) || !open {
-            self.open.set_open(false);
-            self.clear_drafts();
+            self.close_options();
         }
+    }
+
+    fn close_options(&mut self) {
+        self.open.set_open(false);
+        self.clear_drafts();
     }
 
     fn clear_drafts(&mut self) {
@@ -315,9 +321,18 @@ impl GuiScalePreferences {
             0.,
             flags,
         );
-        if !body.visible {
-            return;
+        if body.visible {
+            self.draw_options_body_items(ui, state, options, actions);
         }
+    }
+
+    fn draw_options_body_items(
+        &mut self,
+        ui: &Ui,
+        state: &GuiCommandState,
+        options: UiScaleOptions,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
         draw_options_heading(ui, "UI");
         ui.colored_text(crate::theme::text_secondary(ui), "Text size");
         scale_choices(
@@ -411,14 +426,31 @@ fn scale_choices(
         actions.push(GuiShellAction::SetUiScale(options.with_automatic_font()));
     }
     for percent in [75_u16, 100, 125, 150, 175, 200] {
-        let scale = f32::from(percent) / 100.;
-        let chosen = ui.radio_row(format!("{percent}%"), options.saved_font() == Some(scale));
-        #[cfg(test)]
-        if percent == 200 {
-            *scale_200_bounds = Some([ui.item_rect_min(), ui.item_rect_max()]);
-        }
-        if chosen && let Ok(updated) = UiScaleOptions::new(scale, options.icon()) {
-            actions.push(GuiShellAction::SetUiScale(updated));
-        }
+        scale_percent_row(
+            ui,
+            options,
+            percent,
+            actions,
+            #[cfg(test)]
+            scale_200_bounds,
+        );
+    }
+}
+
+fn scale_percent_row(
+    ui: &Ui,
+    options: UiScaleOptions,
+    percent: u16,
+    actions: &mut Vec<GuiShellAction>,
+    #[cfg(test)] scale_200_bounds: &mut Option<[[f32; 2]; 2]>,
+) {
+    let scale = f32::from(percent) / 100.;
+    let chosen = ui.radio_row(format!("{percent}%"), options.saved_font() == Some(scale));
+    #[cfg(test)]
+    if percent == 200 {
+        *scale_200_bounds = Some([ui.item_rect_min(), ui.item_rect_max()]);
+    }
+    if chosen && let Ok(updated) = UiScaleOptions::new(scale, options.icon()) {
+        actions.push(GuiShellAction::SetUiScale(updated));
     }
 }
