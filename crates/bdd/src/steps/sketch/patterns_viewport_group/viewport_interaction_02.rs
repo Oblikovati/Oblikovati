@@ -4,13 +4,14 @@
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::pick::{self, Side, Target};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[when("the user right-clicks the top edge's parallel constraint glyph")]
 #[when("the user right-clicks the restored top parallel glyph")]
-fn right_click_top_parallel_glyph(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn right_click_top_parallel_glyph(world: &mut BddWorld) {
+    pick::right_click_glyph(world, "Parallel constraint", Some(Side::Top));
 }
 
 #[when("the user presses Escape to dismiss the relation menu")]
@@ -28,8 +29,8 @@ fn rect_edges_unselected_glyphs_not_red(world: &mut BddWorld) {
 #[when("the user right-clicks the top edge's parallel constraint glyph and chooses Hide")]
 #[when("the user right-clicks the top parallel glyph and chooses Hide")]
 #[when("the user hides the parallel relation from its marking menu")]
-fn hide_top_parallel_from_menu(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn hide_top_parallel_from_menu(world: &mut BddWorld) {
+    pick::hide_glyph(world, "Parallel constraint", Side::Top);
 }
 
 #[then("both glyphs for that parallel relation disappear")]
@@ -53,8 +54,9 @@ fn parallel_gone_other_top_visible(world: &mut BddWorld) {
 }
 
 #[when("the user clicks the remaining top-edge glyph and right-clicks empty viewport space")]
-fn click_remaining_top_glyph_and_menu(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn click_remaining_top_glyph_and_menu(world: &mut BddWorld) {
+    pick::click_other_top_glyph(world);
+    pick::right_click(world, Target::Empty);
 }
 
 #[then("the top edge is highlighted blue and that glyph is highlighted red")]
@@ -78,8 +80,8 @@ fn lower_parallel_glyph_present(world: &mut BddWorld) {
 }
 
 #[when("the user clicks the former location of its lower glyph")]
-fn click_former_lower_glyph_location(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn click_former_lower_glyph_location(world: &mut BddWorld) {
+    pick::click_former_lower_glyph(world);
 }
 
 #[then("the rectangle edges are in their unselected color")]
@@ -120,13 +122,13 @@ fn parallel_and_rect_in_place(world: &mut BddWorld) {
 }
 
 #[when("the user clicks the Parallel glyph beside the bottom horizontal side without a modifier")]
-fn click_bottom_parallel_glyph(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn click_bottom_parallel_glyph(world: &mut BddWorld) {
+    pick::click_glyph(world, "Parallel constraint", Some(Side::Bottom));
 }
 
 #[when("the user right-clicks the Parallel glyph beside a horizontal side")]
-fn right_click_horizontal_parallel_glyph(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn right_click_horizontal_parallel_glyph(world: &mut BddWorld) {
+    pick::right_click_glyph(world, "Parallel constraint", Some(Side::Bottom));
 }
 
 #[then("the current selection contains only the Parallel relation between the horizontal sides")]

@@ -4,7 +4,7 @@
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
-use crate::steps::sketch::pick::{self, Target};
+use crate::steps::sketch::pick::{self, Side, Target};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -131,12 +131,12 @@ fn glyphs_visible_ready(world: &mut BddWorld) {
 
 #[given("the user clicks the parallel constraint glyph beside the top edge")]
 fn given_click_top_parallel_glyph(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    pick::click_glyph(world, "Parallel constraint", Some(Side::Top));
 }
 
 #[when("the user clicks the same glyph again without a modifier")]
-fn click_same_glyph_again(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn click_same_glyph_again(world: &mut BddWorld) {
+    pick::click_same_glyph(world);
 }
 
 #[then("the relation marking menu offers Hide and Hide All Constraints")]

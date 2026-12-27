@@ -45,8 +45,10 @@ fn ready_returns_segment_visible(world: &mut BddWorld) {
 }
 
 #[given("the user opens Chamfer and chooses two-distance mode with distances 1 mm and 2 mm")]
-fn open_chamfer_two_distance(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn open_chamfer_two_distance(world: &mut BddWorld) {
+    ops::open_ribbon_tool(world, "Sketch", "Chamfer");
+    crate::steps::part::replace_part_field_text(world, "Distance", "1 mm");
+    crate::steps::part::replace_part_field_text(world, "Second distance", "2 mm");
 }
 
 #[when("the user selects only the top edge and presses Escape")]

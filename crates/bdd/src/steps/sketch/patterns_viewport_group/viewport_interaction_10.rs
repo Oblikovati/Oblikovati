@@ -4,7 +4,7 @@
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
-use crate::steps::sketch::pick::{self, Target};
+use crate::steps::sketch::pick::{self, Side, Target};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -50,8 +50,8 @@ fn select_circle_center(world: &mut BddWorld) {
 }
 
 #[when("the user clicks the separate line's visible constraint glyph")]
-fn click_separate_line_glyph(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn click_separate_line_glyph(world: &mut BddWorld) {
+    pick::click_glyph(world, "Horizontal constraint", None);
 }
 
 #[given("the line's geometric constraint glyph is selected")]
@@ -124,13 +124,13 @@ fn rect_parallel_glyphs_visible(world: &mut BddWorld) {
 
 #[given("the user selects a parallel glyph on a vertical rectangle edge")]
 #[when("the user clicks a parallel glyph on a vertical rectangle edge")]
-fn click_vertical_parallel_glyph(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn click_vertical_parallel_glyph(world: &mut BddWorld) {
+    pick::click_glyph(world, "Parallel constraint", Some(Side::Left));
 }
 
 #[when("the user right-clicks a parallel glyph on a vertical rectangle edge")]
-fn right_click_vertical_parallel_glyph(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn right_click_vertical_parallel_glyph(world: &mut BddWorld) {
+    pick::right_click_glyph(world, "Parallel constraint", Some(Side::Left));
 }
 
 #[then("both vertical rectangle edges are blue and their parallel glyphs are red")]

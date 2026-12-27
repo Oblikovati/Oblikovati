@@ -102,13 +102,13 @@ fn select_rect_parallel_relation(world: &mut BddWorld) {
 }
 
 #[when("the user right-clicks the rectangle's Parallel constraint glyph")]
-fn right_click_rect_parallel_glyph(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn right_click_rect_parallel_glyph(world: &mut BddWorld) {
+    pick::right_click_glyph(world, "Parallel constraint", None);
 }
 
 #[when("the user clicks the separate rectangle's Parallel constraint glyph without a modifier")]
-fn click_rect_parallel_glyph(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn click_rect_parallel_glyph(world: &mut BddWorld) {
+    pick::click_glyph(world, "Parallel constraint", None);
 }
 
 #[then("the Parallel relation is selected instead of the circle")]

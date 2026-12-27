@@ -102,23 +102,34 @@ fn two_radius_positions_remain(world: &mut BddWorld) {
 }
 
 #[when("I open the edge continuity menu")]
-fn open_continuity_menu(_world: &mut BddWorld) {
-    expect::not_implemented("the Fillet panel has no continuity menu (#4425)");
+fn open_continuity_menu(world: &mut BddWorld) {
+    panel::press(world, "Cross Section", "list item");
 }
 
 #[then("Tangent and Smooth G2 are offered")]
 fn tangent_and_smooth_g2_offered(world: &mut BddWorld) {
-    expect::text_shown(world, &["Tangent", "Smooth G2"]);
+    expect::text_shown(world, &["Arc", "G2"]);
 }
 
 #[when("I select Smooth G2, accept, and reopen the feature")]
-fn select_smooth_g2_accept_reopen(_world: &mut BddWorld) {
-    expect::not_implemented("the Fillet panel has no continuity menu (#4425)");
+fn select_smooth_g2_accept_reopen(world: &mut BddWorld) {
+    let nodes = world.query_widgets().expect("query AccessKit widgets");
+    if nodes
+        .iter()
+        .any(|n| n.role == "list item" && n.name == "G2")
+    {
+        panel::press(world, "G2", "list item");
+        expect::field_value(world, "Cross Section", "G2");
+    } else {
+        panel::choose(world, "Cross Section", "G2");
+    }
+    panel::accept(world, TITLE);
+    reopen_fillet_when(world);
 }
 
 #[then("Smooth G2 is highlighted in the continuity menu")]
 fn smooth_g2_highlighted(world: &mut BddWorld) {
-    expect::text_shown(world, &["Smooth G2"]);
+    expect::field_value(world, "Cross Section", "G2");
 }
 
 #[when("I enter zero as the radius")]

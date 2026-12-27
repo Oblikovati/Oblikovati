@@ -21,8 +21,8 @@ fn vertical_sides_and_glyphs_unselected(world: &mut BddWorld) {
 }
 
 #[when("the user clicks the other glyph for the same horizontal-side relation")]
-fn click_other_horizontal_parallel_glyph(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn click_other_horizontal_parallel_glyph(world: &mut BddWorld) {
+    pick::click_other_horizontal_glyph(world);
 }
 
 #[given("the user creates a rectangle and a horizontal line crossing both of its vertical edges")]
