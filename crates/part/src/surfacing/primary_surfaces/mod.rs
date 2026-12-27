@@ -8,12 +8,15 @@ mod closest_point;
 mod compat;
 pub mod coons;
 pub mod patch;
+mod patch_convert;
 pub mod primitives;
 mod primitives_caps;
 pub mod primitives_ext;
 pub mod rail;
+mod rail_frames;
 pub mod revolve;
 pub mod skin;
+mod skin_helpers;
 
 #[cfg(test)]
 mod skin_crown_tests;

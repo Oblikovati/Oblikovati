@@ -31,96 +31,97 @@ pub fn square_coons_patch(
     d0: &NurbsCurve3D,
     d1: &NurbsCurve3D,
 ) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
-    let u_curves = make_curves_compatible(&[c0.clone(), c1.clone()])?;
-    let v_curves = make_curves_compatible(&[d0.clone(), d1.clone()])?;
-    let (bc0, bc1) = (&u_curves[0], &u_curves[1]);
-    let (bd0, bd1) = (&v_curves[0], &v_curves[1]);
-
+    let uc = make_curves_compatible(&[c0.clone(), c1.clone()])?;
+    let vc = make_curves_compatible(&[d0.clone(), d1.clone()])?;
+    let (bc0, bc1, bd0, bd1) = (&uc[0], &uc[1], &vc[0], &vc[1]);
     validate_corners(bc0, bc1, bd0, bd1)?;
+    let xi = greville_abscissae(bc0.control_points.len(), bc0.degree, &bc0.knots);
+    let eta = greville_abscissae(bd0.control_points.len(), bd0.degree, &bd0.knots);
+    let cv = if [bc0, bc1, bd0, bd1].iter().any(|c| c.weights.is_some()) {
+        coons_rational_grid((bc0, bc1), (bd0, bd1), (&xi, &eta))?
+    } else {
+        coons_polynomial_grid((bc0, bc1), (bd0, bd1), (&xi, &eta))
+    };
+    let (uk, vk) = (bc0.knots.clone(), bd0.knots.clone());
+    NurbsSurfacePatch::new(bc0.degree, bd0.degree, uk, vk, cv, None)
+}
 
-    let u_degree = bc0.degree;
-    let v_degree = bd0.degree;
-    let u_knots = bc0.knots.clone();
-    let v_knots = bd0.knots.clone();
-    let nu = bc0.control_points.len();
-    let nv = bd0.control_points.len();
+fn coons_blend_pt(
+    (u, v): (f64, f64),
+    (cu0, cu1): ([f64; 3], [f64; 3]),
+    (dv0, dv1): ([f64; 3], [f64; 3]),
+    corners: [[f64; 3]; 4],
+) -> [f64; 3] {
+    [0, 1, 2].map(|k| {
+        let s1 = (1.0 - v) * cu0[k] + v * cu1[k];
+        let s2 = (1.0 - u) * dv0[k] + u * dv1[k];
+        let t = (1.0 - u) * (1.0 - v) * corners[0][k]
+            + u * (1.0 - v) * corners[1][k]
+            + (1.0 - u) * v * corners[2][k]
+            + u * v * corners[3][k];
+        s1 + s2 - t
+    })
+}
 
-    let xi = greville_abscissae(nu, u_degree, &u_knots);
-    let eta = greville_abscissae(nv, v_degree, &v_knots);
+fn coons_corners(bc0: &NurbsCurve3D, bc1: &NurbsCurve3D) -> [[f64; 3]; 4] {
+    [bc0.eval(0.0), bc0.eval(1.0), bc1.eval(0.0), bc1.eval(1.0)]
+}
 
-    let any_rational = bc0.weights.is_some()
-        || bc1.weights.is_some()
-        || bd0.weights.is_some()
-        || bd1.weights.is_some();
+fn coons_polynomial_grid(
+    (bc0, bc1): (&NurbsCurve3D, &NurbsCurve3D),
+    (bd0, bd1): (&NurbsCurve3D, &NurbsCurve3D),
+    (xi, eta): (&[f64], &[f64]),
+) -> Vec<Vec<[f64; 3]>> {
+    let corners = coons_corners(bc0, bc1);
+    (0..xi.len())
+        .map(|i| {
+            let cu = (bc0.control_points[i], bc1.control_points[i]);
+            (0..eta.len())
+                .map(|j| {
+                    let dv = (bd0.control_points[j], bd1.control_points[j]);
+                    coons_blend_pt((xi[i], eta[j]), cu, dv, corners)
+                })
+                .collect()
+        })
+        .collect()
+}
 
-    if !any_rational {
-        let p00 = bc0.eval(0.0);
-        let p10 = bc0.eval(1.0);
-        let p01 = bc1.eval(0.0);
-        let p11 = bc1.eval(1.0);
-        let mut cv_grid = vec![vec![[0.0; 3]; nv]; nu];
-        for i in 0..nu {
-            let ui = xi[i];
-            for j in 0..nv {
-                let vj = eta[j];
-                let mut pt = [0.0; 3];
-                for k in 0..3 {
-                    let ruled_v =
-                        (1.0 - vj) * bc0.control_points[i][k] + vj * bc1.control_points[i][k];
-                    let ruled_u =
-                        (1.0 - ui) * bd0.control_points[j][k] + ui * bd1.control_points[j][k];
-                    let bilinear = (1.0 - ui) * (1.0 - vj) * p00[k]
-                        + ui * (1.0 - vj) * p10[k]
-                        + (1.0 - ui) * vj * p01[k]
-                        + ui * vj * p11[k];
-                    pt[k] = ruled_v + ruled_u - bilinear;
-                }
-                cv_grid[i][j] = pt;
-            }
-        }
-        return NurbsSurfacePatch::new(u_degree, v_degree, u_knots, v_knots, cv_grid, None);
-    }
+fn coons_rational_grid(
+    (bc0, bc1): (&NurbsCurve3D, &NurbsCurve3D),
+    (bd0, bd1): (&NurbsCurve3D, &NurbsCurve3D),
+    (xi, eta): (&[f64], &[f64]),
+) -> Result<Vec<Vec<[f64; 3]>>, PrimarySurfaceError> {
+    let corners = coons_corners(bc0, bc1);
+    let samples: Vec<Vec<_>> = xi
+        .iter()
+        .map(|&u| {
+            let cu = (bc0.eval(u), bc1.eval(u));
+            eta.iter()
+                .map(|&v| coons_blend_pt((u, v), cu, (bd0.eval(v), bd1.eval(v)), corners))
+                .collect()
+        })
+        .collect();
+    solve_tensor_grid(&samples, (xi, bc0), (eta, bd0))
+}
 
-    // Rational boundary fallback: interpolate the exact Coons surface at Greville parameters.
-    let p00 = bc0.eval(0.0);
-    let p10 = bc0.eval(1.0);
-    let p01 = bc1.eval(0.0);
-    let p11 = bc1.eval(1.0);
-    let mut samples = vec![vec![[0.0; 3]; nv]; nu];
-    for i in 0..nu {
-        let u = xi[i];
-        let cu0 = bc0.eval(u);
-        let cu1 = bc1.eval(u);
-        for j in 0..nv {
-            let v = eta[j];
-            let dv0 = bd0.eval(v);
-            let dv1 = bd1.eval(v);
-            for k in 0..3 {
-                let s1 = (1.0 - v) * cu0[k] + v * cu1[k];
-                let s2 = (1.0 - u) * dv0[k] + u * dv1[k];
-                let t = (1.0 - u) * (1.0 - v) * p00[k]
-                    + u * (1.0 - v) * p10[k]
-                    + (1.0 - u) * v * p01[k]
-                    + u * v * p11[k];
-                samples[i][j][k] = s1 + s2 - t;
-            }
-        }
-    }
-    let mat_u = collocation_matrix(&xi, u_degree, &u_knots);
-    let mat_v = collocation_matrix(&eta, v_degree, &v_knots);
+fn solve_tensor_grid(
+    samples: &[Vec<[f64; 3]>],
+    (xi, u_ref): (&[f64], &NurbsCurve3D),
+    (eta, v_ref): (&[f64], &NurbsCurve3D),
+) -> Result<Vec<Vec<[f64; 3]>>, PrimarySurfaceError> {
+    let (nu, nv) = (xi.len(), eta.len());
+    let mu = collocation_matrix(xi, u_ref.degree, &u_ref.knots);
+    let mv = collocation_matrix(eta, v_ref.degree, &v_ref.knots);
     let mut temp = vec![vec![[0.0; 3]; nv]; nu];
     for j in 0..nv {
-        let col_rhs: Vec<[f64; 3]> = (0..nu).map(|i| samples[i][j]).collect();
-        let solved = solve_linear_system(mat_u.clone(), col_rhs)?;
+        let solved = solve_linear_system(mu.clone(), (0..nu).map(|i| samples[i][j]).collect())?;
         for i in 0..nu {
             temp[i][j] = solved[i];
         }
     }
-    let mut cv_grid = vec![vec![[0.0; 3]; nv]; nu];
-    for i in 0..nu {
-        cv_grid[i] = solve_linear_system(mat_v.clone(), temp[i].clone())?;
-    }
-    NurbsSurfacePatch::new(u_degree, v_degree, u_knots, v_knots, cv_grid, None)
+    temp.into_iter()
+        .map(|r| solve_linear_system(mv.clone(), r))
+        .collect()
 }
 
 fn validate_corners(
@@ -138,12 +139,16 @@ fn validate_corners(
     for (corner, a, b) in checks {
         let distance = vec_dist(a, b);
         if distance > COONS_CORNER_TOLERANCE {
-            return Err(PrimarySurfaceError::CornerMismatch {
-                corner,
-                distance,
-                tolerance: COONS_CORNER_TOLERANCE,
-            });
+            return Err(corner_mismatch_err(corner, distance));
         }
     }
     Ok(())
+}
+
+fn corner_mismatch_err(corner: &'static str, distance: f64) -> PrimarySurfaceError {
+    PrimarySurfaceError::CornerMismatch {
+        corner,
+        distance,
+        tolerance: COONS_CORNER_TOLERANCE,
+    }
 }

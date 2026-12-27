@@ -5,19 +5,17 @@
 use super::{
     NurbsSurfacePatch, PrimarySurfaceError, orthogonal_unit,
     primitives::{
-        primitive_cone, primitive_cube, primitive_cylinder, primitive_plane, primitive_sphere,
-        primitive_torus,
+        primitive_cone, primitive_cone_swept, primitive_cube, primitive_cylinder,
+        primitive_cylinder_swept, primitive_plane, primitive_sphere_swept, primitive_torus_swept,
     },
     primitives_caps::append_planar_cap,
-    revolve::revolve_nurbs_surface,
     vec_add, vec_normalize, vec_scale,
 };
 use crate::feature::non_parametric_base::{
     BrepBodyModel, BrepFaceModel, BrepLumpModel, BrepShellModel, BrepSurfaceModel,
 };
 use crate::surfacing::align_rebuild::rebuild_surface;
-use crate::surfacing::curves::NurbsCurve3D;
-use std::f64::consts::{FRAC_1_SQRT_2, TAU};
+use std::f64::consts::TAU;
 
 fn validate_degree_spans(
     degree: Option<usize>,
@@ -41,17 +39,14 @@ fn validate_degree_spans(
 }
 
 fn resolve_sweep_rad(sweep_deg: Option<f64>) -> Result<f64, PrimarySurfaceError> {
-    match sweep_deg {
-        None => Ok(TAU),
-        Some(deg) => {
-            if !deg.is_finite() || !(0.1..=360.0).contains(&deg) {
-                return Err(PrimarySurfaceError::InvalidInput(format!(
-                    "primitive sweep ({deg}) must be finite and in 0.1..=360.0 degrees"
-                )));
-            }
-            Ok(deg.to_radians().min(TAU))
-        }
+    let Some(deg) = sweep_deg else {
+        return Ok(TAU);
+    };
+    if !deg.is_finite() || !(0.1..=360.0).contains(&deg) {
+        let msg = format!("primitive sweep ({deg}) must be finite and in 0.1..=360.0 degrees");
+        return Err(PrimarySurfaceError::InvalidInput(msg));
     }
+    Ok(deg.to_radians().min(TAU))
 }
 
 fn validate_caps(caps: Option<u8>) -> Result<u8, PrimarySurfaceError> {
@@ -73,10 +68,11 @@ fn maybe_rebuild_patch(
     if degree.is_none() && spans.is_none() {
         return Ok(patch);
     }
-    let u_deg = degree.unwrap_or(patch.u_degree);
-    let v_deg = degree.unwrap_or(patch.v_degree);
-    let u_spans = spans.unwrap_or(1);
-    let v_spans = spans.unwrap_or(1);
+    let (u_deg, v_deg) = (
+        degree.unwrap_or(patch.u_degree),
+        degree.unwrap_or(patch.v_degree),
+    );
+    let (u_spans, v_spans) = (spans.unwrap_or(1), spans.unwrap_or(1));
     rebuild_surface(&patch, u_deg, v_deg, u_spans, v_spans)
         .map(|res| res.patch)
         .map_err(PrimarySurfaceError::InvalidInput)
@@ -105,36 +101,7 @@ pub fn primitive_sphere_with_options(
     sweep_deg: Option<f64>,
 ) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
     let sweep_rad = resolve_sweep_rad(sweep_deg)?;
-    let patch = if (sweep_rad - TAU).abs() < crate::tolerances::DIRECTION_TOL {
-        primitive_sphere(center, radius)?
-    } else {
-        if center.iter().any(|c| !c.is_finite()) {
-            return Err(PrimarySurfaceError::InvalidInput(
-                "sphere center must be finite".into(),
-            ));
-        }
-        if !radius.is_finite() || radius <= 0.0 {
-            return Err(PrimarySurfaceError::InvalidInput(format!(
-                "sphere radius ({radius}) must be positive and finite"
-            )));
-        }
-        let [cx, cy, cz] = center;
-        let r = radius;
-        let meridian = NurbsCurve3D::from_explicit(
-            2,
-            vec![
-                [cx, cy, cz - r],
-                [cx + r, cy, cz - r],
-                [cx + r, cy, cz],
-                [cx + r, cy, cz + r],
-                [cx, cy, cz + r],
-            ],
-            Some(vec![1.0, FRAC_1_SQRT_2, 1.0, FRAC_1_SQRT_2, 1.0]),
-            vec![0.0, 0.0, 0.0, 0.5, 0.5, 1.0, 1.0, 1.0],
-        )
-        .map_err(PrimarySurfaceError::InvalidInput)?;
-        revolve_nurbs_surface(&meridian, center, [0.0, 0.0, 1.0], sweep_rad)?
-    };
+    let patch = primitive_sphere_swept(center, radius, sweep_rad)?;
     maybe_rebuild_patch(patch, degree, spans)
 }
 
@@ -149,58 +116,7 @@ pub fn primitive_torus_with_options(
     sweep_deg: Option<f64>,
 ) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
     let sweep_rad = resolve_sweep_rad(sweep_deg)?;
-    let patch = if (sweep_rad - TAU).abs() < crate::tolerances::DIRECTION_TOL {
-        primitive_torus(center, axis, major_radius, minor_radius)?
-    } else {
-        if center.iter().any(|c| !c.is_finite()) {
-            return Err(PrimarySurfaceError::InvalidInput(
-                "torus center must be finite".into(),
-            ));
-        }
-        if !major_radius.is_finite()
-            || major_radius <= 0.0
-            || !minor_radius.is_finite()
-            || minor_radius <= 0.0
-            || minor_radius >= major_radius
-        {
-            return Err(PrimarySurfaceError::InvalidInput(format!(
-                "torus major_radius ({major_radius}) and minor_radius ({minor_radius}) must be finite with major_radius > minor_radius > 0"
-            )));
-        }
-        let axis_hat = vec_normalize(axis).ok_or_else(|| {
-            PrimarySurfaceError::InvalidInput("torus axis must be non-zero".into())
-        })?;
-        let radial_hat = orthogonal_unit(axis_hat);
-        let tube_center = vec_add(center, vec_scale(radial_hat, major_radius));
-        let r = minor_radius;
-        let pt = |dr: f64, da: f64| {
-            vec_add(
-                tube_center,
-                vec_add(vec_scale(radial_hat, dr), vec_scale(axis_hat, da)),
-            )
-        };
-        let w = FRAC_1_SQRT_2;
-        let generatrix = NurbsCurve3D::from_explicit(
-            2,
-            vec![
-                pt(r, 0.0),
-                pt(r, r),
-                pt(0.0, r),
-                pt(-r, r),
-                pt(-r, 0.0),
-                pt(-r, -r),
-                pt(0.0, -r),
-                pt(r, -r),
-                pt(r, 0.0),
-            ],
-            Some(vec![1.0, w, 1.0, w, 1.0, w, 1.0, w, 1.0]),
-            vec![
-                0.0, 0.0, 0.0, 0.25, 0.25, 0.5, 0.5, 0.75, 0.75, 1.0, 1.0, 1.0,
-            ],
-        )
-        .map_err(PrimarySurfaceError::InvalidInput)?;
-        revolve_nurbs_surface(&generatrix, center, axis_hat, sweep_rad)?
-    };
+    let patch = primitive_torus_swept(center, axis, (major_radius, minor_radius), sweep_rad)?;
     maybe_rebuild_patch(patch, degree, spans)
 }
 
@@ -214,31 +130,38 @@ pub fn primitive_cube_with_options(
     spans: Option<usize>,
 ) -> Result<BrepBodyModel, PrimarySurfaceError> {
     validate_degree_spans(degree, spans)?;
-    let patches = primitive_cube(origin, size_x, size_y, size_z)?;
-    let mut faces = Vec::with_capacity(6);
-    for patch in patches {
-        let p = maybe_rebuild_patch(patch, degree, spans)?;
-        faces.push(BrepFaceModel {
-            surface: BrepSurfaceModel {
-                kind: "bspline".to_string(),
-                bspline: Some(p.to_bspline_surface_model()),
-                ..Default::default()
-            },
+    let faces = primitive_cube(origin, size_x, size_y, size_z)?
+        .into_iter()
+        .map(|p| maybe_rebuild_patch(p, degree, spans).map(bspline_face))
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(cube_shell_body(faces))
+}
+
+fn bspline_face(p: NurbsSurfacePatch) -> BrepFaceModel {
+    BrepFaceModel {
+        surface: BrepSurfaceModel {
+            kind: "bspline".to_string(),
+            bspline: Some(p.to_bspline_surface_model()),
             ..Default::default()
-        });
+        },
+        ..Default::default()
     }
-    Ok(BrepBodyModel {
+}
+
+fn cube_shell_body(faces: Vec<BrepFaceModel>) -> BrepBodyModel {
+    let shells = vec![BrepShellModel {
+        faces: vec![0, 1, 2, 3, 4, 5],
+    }];
+    BrepBodyModel {
         solid: false,
         vertices: Vec::new(),
         edges: Vec::new(),
         faces,
         lumps: vec![BrepLumpModel {
-            shells: vec![BrepShellModel {
-                faces: vec![0, 1, 2, 3, 4, 5],
-            }],
+            shells,
             wires: Vec::new(),
         }],
-    })
+    }
 }
 
 /// Construct a cylindrical NURBS `BrepBodyModel` with optional `degree`, `spans`, `sweep` (deg),
@@ -254,51 +177,13 @@ pub fn primitive_cylinder_with_options(
     sweep_deg: Option<f64>,
     caps: Option<u8>,
 ) -> Result<BrepBodyModel, PrimarySurfaceError> {
-    let sweep_rad = resolve_sweep_rad(sweep_deg)?;
-    let cap_count = validate_caps(caps)?;
-    let base = if (sweep_rad - TAU).abs() < crate::tolerances::DIRECTION_TOL {
-        primitive_cylinder(origin, axis, radius, height)?
-    } else {
-        if origin.iter().any(|c| !c.is_finite()) {
-            return Err(PrimarySurfaceError::InvalidInput(
-                "cylinder origin must be finite".into(),
-            ));
-        }
-        if !radius.is_finite() || radius <= 0.0 || !height.is_finite() || height <= 0.0 {
-            return Err(PrimarySurfaceError::InvalidInput(format!(
-                "cylinder radius ({radius}) and height ({height}) must be positive and finite"
-            )));
-        }
-        let axis_hat = vec_normalize(axis).ok_or_else(|| {
-            PrimarySurfaceError::InvalidInput("cylinder axis must be non-zero".into())
-        })?;
-        let radial_hat = orthogonal_unit(axis_hat);
-        let p_start = vec_add(origin, vec_scale(radial_hat, radius));
-        let p_end = vec_add(p_start, vec_scale(axis_hat, height));
-        revolve_nurbs_surface(
-            &NurbsCurve3D::line(p_start, p_end),
-            origin,
-            axis_hat,
-            sweep_rad,
-        )?
+    let (sw, n) = (resolve_sweep_rad(sweep_deg)?, validate_caps(caps)?);
+    let base = match sweep_deg {
+        None => primitive_cylinder(origin, axis, radius, height)?,
+        Some(_) => primitive_cylinder_swept(origin, axis, radius, height, sw)?,
     };
-    let lateral = maybe_rebuild_patch(base, degree, spans)?;
-    let mut body = lateral.to_brep_body_model();
-    if cap_count == 0 {
-        return Ok(body);
-    }
-    let axis_hat = vec_normalize(axis).unwrap_or([0.0, 0.0, 1.0]);
-    let radial_hat = orthogonal_unit(axis_hat);
-    let neg_axis = [-axis_hat[0], -axis_hat[1], -axis_hat[2]];
-    append_planar_cap(
-        &mut body, origin, neg_axis, axis_hat, radial_hat, radius, sweep_rad,
-    );
-    if cap_count >= 2 {
-        let top_center = vec_add(origin, vec_scale(axis_hat, height));
-        append_planar_cap(
-            &mut body, top_center, axis_hat, axis_hat, radial_hat, radius, sweep_rad,
-        );
-    }
+    let mut body = maybe_rebuild_patch(base, degree, spans)?.to_brep_body_model();
+    append_end_caps(&mut body, (origin, axis), (radius, radius, height), (sw, n));
     Ok(body)
 }
 
@@ -308,81 +193,40 @@ pub fn primitive_cylinder_with_options(
 pub fn primitive_cone_with_options(
     origin: [f64; 3],
     axis: [f64; 3],
-    bottom_radius: f64,
-    top_radius: f64,
+    r_bot: f64,
+    r_top: f64,
     height: f64,
     degree: Option<usize>,
     spans: Option<usize>,
     sweep_deg: Option<f64>,
     caps: Option<u8>,
 ) -> Result<BrepBodyModel, PrimarySurfaceError> {
-    let sweep_rad = resolve_sweep_rad(sweep_deg)?;
-    let cap_count = validate_caps(caps)?;
-    let base = if (sweep_rad - TAU).abs() < crate::tolerances::DIRECTION_TOL {
-        primitive_cone(origin, axis, bottom_radius, top_radius, height)?
-    } else {
-        if origin.iter().any(|c| !c.is_finite()) {
-            return Err(PrimarySurfaceError::InvalidInput(
-                "cone origin must be finite".into(),
-            ));
-        }
-        if !bottom_radius.is_finite()
-            || bottom_radius < 0.0
-            || !top_radius.is_finite()
-            || top_radius < 0.0
-            || (bottom_radius == 0.0 && top_radius == 0.0)
-        {
-            return Err(PrimarySurfaceError::InvalidInput(format!(
-                "cone bottom_radius ({bottom_radius}) and top_radius ({top_radius}) must be finite, non-negative, and not both zero"
-            )));
-        }
-        if !height.is_finite() || height <= 0.0 {
-            return Err(PrimarySurfaceError::InvalidInput(format!(
-                "cone height ({height}) must be positive and finite"
-            )));
-        }
-        let axis_hat = vec_normalize(axis).ok_or_else(|| {
-            PrimarySurfaceError::InvalidInput("cone axis must be non-zero".into())
-        })?;
-        let radial_hat = orthogonal_unit(axis_hat);
-        let p_bottom = vec_add(origin, vec_scale(radial_hat, bottom_radius));
-        let p_top = vec_add(
-            vec_add(origin, vec_scale(axis_hat, height)),
-            vec_scale(radial_hat, top_radius),
-        );
-        revolve_nurbs_surface(
-            &NurbsCurve3D::line(p_bottom, p_top),
-            origin,
-            axis_hat,
-            sweep_rad,
-        )?
+    let (sw, n) = (resolve_sweep_rad(sweep_deg)?, validate_caps(caps)?);
+    let base = match sweep_deg {
+        None => primitive_cone(origin, axis, r_bot, r_top, height)?,
+        Some(_) => primitive_cone_swept(origin, axis, (r_bot, r_top), height, sw)?,
     };
-    let lateral = maybe_rebuild_patch(base, degree, spans)?;
-    let mut body = lateral.to_brep_body_model();
-    if cap_count == 0 {
-        return Ok(body);
-    }
-    let axis_hat = vec_normalize(axis).unwrap_or([0.0, 0.0, 1.0]);
-    let radial_hat = orthogonal_unit(axis_hat);
-    let neg_axis = [-axis_hat[0], -axis_hat[1], -axis_hat[2]];
+    let mut body = maybe_rebuild_patch(base, degree, spans)?.to_brep_body_model();
+    append_end_caps(&mut body, (origin, axis), (r_bot, r_top, height), (sw, n));
+    Ok(body)
+}
+
+fn append_end_caps(
+    body: &mut BrepBodyModel,
+    (origin, axis): ([f64; 3], [f64; 3]),
+    (r_bot, r_top, height): (f64, f64, f64),
+    (sw, n): (f64, u8),
+) {
+    let ax = vec_normalize(axis).unwrap_or([0.0, 0.0, 1.0]);
+    let rad = orthogonal_unit(ax);
     let mut added = 0u8;
-    if bottom_radius > crate::tolerances::DIRECTION_TOL && added < cap_count {
-        append_planar_cap(
-            &mut body,
-            origin,
-            neg_axis,
-            axis_hat,
-            radial_hat,
-            bottom_radius,
-            sweep_rad,
-        );
+    if r_bot > crate::tolerances::DIRECTION_TOL && added < n {
+        let neg = [-ax[0], -ax[1], -ax[2]];
+        append_planar_cap(body, (origin, neg, ax, rad), (r_bot, sw));
         added += 1;
     }
-    if top_radius > crate::tolerances::DIRECTION_TOL && added < cap_count {
-        let top_center = vec_add(origin, vec_scale(axis_hat, height));
-        append_planar_cap(
-            &mut body, top_center, axis_hat, axis_hat, radial_hat, top_radius, sweep_rad,
-        );
+    if r_top > crate::tolerances::DIRECTION_TOL && added < n {
+        let top = vec_add(origin, vec_scale(ax, height));
+        append_planar_cap(body, (top, ax, ax, rad), (r_top, sw));
     }
-    Ok(body)
 }

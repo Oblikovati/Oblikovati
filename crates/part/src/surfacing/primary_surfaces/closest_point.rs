@@ -10,6 +10,46 @@ const MAX_NEWTON_ITERS: usize = 40;
 const PARAM_CONVERGE_TOL: f64 = 1e-11;
 const GRAD_CONVERGE_TOL: f64 = 1e-14;
 
+struct RefineState {
+    u: f64,
+    v: f64,
+    pt: [f64; 3],
+    du: [f64; 3],
+    dv: [f64; 3],
+    r: [f64; 3],
+    d2: f64,
+    lambda: f64,
+}
+
+struct DomainBounds {
+    u_min: f64,
+    u_max: f64,
+    v_min: f64,
+    v_max: f64,
+    u_span: f64,
+    v_span: f64,
+}
+
+impl DomainBounds {
+    fn from_patch(patch: &NurbsSurfacePatch) -> Self {
+        let ((u_min, u_max), (v_min, v_max)) = (patch.u_domain(), patch.v_domain());
+        let tol = crate::tolerances::SINGULARITY_TOL;
+        Self {
+            u_min,
+            u_max,
+            v_min,
+            v_max,
+            u_span: (u_max - u_min).max(tol),
+            v_span: (v_max - v_min).max(tol),
+        }
+    }
+
+    fn converged(&self, u0: f64, v0: f64, u1: f64, v1: f64) -> bool {
+        (u1 - u0).abs() <= PARAM_CONVERGE_TOL * self.u_span
+            && (v1 - v0).abs() <= PARAM_CONVERGE_TOL * self.v_span
+    }
+}
+
 impl NurbsSurfacePatch {
     /// Project a 3D world-space `target` point onto this surface patch and return
     /// `([u, v], closest_point, distance)` clamped to the patch's parametric domain.
@@ -19,176 +59,226 @@ impl NurbsSurfacePatch {
     ///
     /// Example: `let ([u, v], pt, dist) = patch.closest_point_uv([1.0, 2.0, 0.5]);`
     pub fn closest_point_uv(&self, target: [f64; 3]) -> ([f64; 2], [f64; 3], f64) {
-        let (u_min, u_max) = self.u_domain();
-        let (v_min, v_max) = self.v_domain();
-        let u_span = (u_max - u_min).max(crate::tolerances::SINGULARITY_TOL);
-        let v_span = (v_max - v_min).max(crate::tolerances::SINGULARITY_TOL);
-
-        let seeds = self.coarse_seed_candidates(target, u_min, u_max, v_min, v_max);
-        let mut best_u = seeds[0].0;
-        let mut best_v = seeds[0].1;
-        let mut best_pt = self.eval(best_u, best_v);
-        let mut best_dist_sq = dist_sq(best_pt, target);
-
-        for (seed_u, seed_v, _) in seeds {
-            let (u, v, pt, d2) = self.refine_closest_point(
-                target, seed_u, seed_v, u_min, u_max, v_min, v_max, u_span, v_span,
-            );
-            if d2 < best_dist_sq {
-                best_u = u;
-                best_v = v;
-                best_pt = pt;
-                best_dist_sq = d2;
+        let dom = DomainBounds::from_patch(self);
+        let seeds = self.coarse_seed_candidates(target, &dom);
+        let mut best = (seeds[0].0, seeds[0].1, self.eval(seeds[0].0, seeds[0].1));
+        let mut best_d2 = dist_sq(best.2, target);
+        for (su, sv, _) in seeds {
+            let (u, v, pt, d2) = self.refine_closest_point(target, (su, sv), &dom);
+            if d2 < best_d2 {
+                (best, best_d2) = ((u, v, pt), d2);
             }
-            if best_dist_sq <= crate::tolerances::SQUARED_PARAMETRIC_TOL {
+            if best_d2 <= crate::tolerances::SQUARED_PARAMETRIC_TOL {
                 break;
             }
         }
-
-        ([best_u, best_v], best_pt, best_dist_sq.sqrt())
+        ([best.0, best.1], best.2, best_d2.sqrt())
     }
 
-    fn coarse_seed_candidates(
+    fn coarse_seed_candidates(&self, target: [f64; 3], dom: &DomainBounds) -> Vec<(f64, f64, f64)> {
+        let denom = (COARSE_GRID_SAMPLES - 1) as f64;
+        let (u_step, v_step) = (
+            (dom.u_max - dom.u_min) / denom,
+            (dom.v_max - dom.v_min) / denom,
+        );
+        let mut samples = self.sample_coarse_grid(target, dom, (u_step, v_step));
+        samples.sort_by(|a, b| a.2.total_cmp(&b.2));
+        select_separated_seeds(samples, dom, (u_step * 1.5, v_step * 1.5))
+    }
+
+    fn sample_coarse_grid(
         &self,
         target: [f64; 3],
-        u_min: f64,
-        u_max: f64,
-        v_min: f64,
-        v_max: f64,
+        dom: &DomainBounds,
+        (u_step, v_step): (f64, f64),
     ) -> Vec<(f64, f64, f64)> {
         let n = COARSE_GRID_SAMPLES;
-        let denom = (n - 1) as f64;
-        let u_step = (u_max - u_min) / denom;
-        let v_step = (v_max - v_min) / denom;
         let mut samples = Vec::with_capacity(n * n);
         for iu in 0..n {
-            let u = if iu + 1 == n {
-                u_max
-            } else {
-                u_min + (iu as f64) * u_step
-            };
+            let u = grid_coord(iu, n, dom.u_min, dom.u_max, u_step);
             for iv in 0..n {
-                let v = if iv + 1 == n {
-                    v_max
-                } else {
-                    v_min + (iv as f64) * v_step
-                };
-                let pt = self.eval(u, v);
-                samples.push((u, v, dist_sq(pt, target)));
+                let v = grid_coord(iv, n, dom.v_min, dom.v_max, v_step);
+                samples.push((u, v, dist_sq(self.eval(u, v), target)));
             }
         }
-        samples.sort_by(|a, b| a.2.total_cmp(&b.2));
-
-        let min_sep_u = u_step * 1.5;
-        let min_sep_v = v_step * 1.5;
-        let mut selected: Vec<(f64, f64, f64)> = Vec::with_capacity(MAX_SEED_CANDIDATES);
-        for cand in samples {
-            let far_enough = selected
-                .iter()
-                .all(|s| (cand.0 - s.0).abs() >= min_sep_u || (cand.1 - s.1).abs() >= min_sep_v);
-            if far_enough {
-                selected.push(cand);
-                if selected.len() >= MAX_SEED_CANDIDATES {
-                    break;
-                }
-            }
-        }
-        if selected.is_empty() {
-            selected.push((0.5 * (u_min + u_max), 0.5 * (v_min + v_max), f64::INFINITY));
-        }
-        selected
+        samples
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn refine_closest_point(
         &self,
         target: [f64; 3],
-        seed_u: f64,
-        seed_v: f64,
-        u_min: f64,
-        u_max: f64,
-        v_min: f64,
-        v_max: f64,
-        u_span: f64,
-        v_span: f64,
+        (su, sv): (f64, f64),
+        dom: &DomainBounds,
     ) -> (f64, f64, [f64; 3], f64) {
-        let mut u = seed_u.clamp(u_min, u_max);
-        let mut v = seed_v.clamp(v_min, v_max);
-        let (mut pt, mut du, mut dv) = self.eval_with_partials(u, v);
-        let mut r = vec_sub(pt, target);
-        let mut cur_d2 = vec_dot(r, r);
-        let mut lambda = crate::tolerances::DIRECTION_TOL;
-
+        let mut st = self.init_refine_state(
+            target,
+            su.clamp(dom.u_min, dom.u_max),
+            sv.clamp(dom.v_min, dom.v_max),
+        );
         for _ in 0..MAX_NEWTON_ITERS {
-            if cur_d2 <= crate::tolerances::SQUARED_PARAMETRIC_TOL {
-                break;
-            }
-            let g_u = vec_dot(r, du);
-            let g_v = vec_dot(r, dv);
-            if g_u.abs() <= GRAD_CONVERGE_TOL && g_v.abs() <= GRAD_CONVERGE_TOL {
-                break;
-            }
-
-            let h_uu = vec_dot(du, du);
-            let h_uv = vec_dot(du, dv);
-            let h_vv = vec_dot(dv, dv);
-            let scale = (h_uu + h_vv).max(1.0);
-
-            let mut accepted = false;
-            for _ in 0..12 {
-                let a = h_uu + lambda * scale;
-                let d = h_vv + lambda * scale;
-                let det = a * d - h_uv * h_uv;
-                let (step_u, step_v) = if det.abs() > crate::tolerances::SQUARED_PARAMETRIC_TOL {
-                    ((-g_u * d + g_v * h_uv) / det, (-g_v * a + g_u * h_uv) / det)
-                } else {
-                    (
-                        -g_u / (scale * (1.0 + lambda)),
-                        -g_v / (scale * (1.0 + lambda)),
-                    )
-                };
-                if !step_u.is_finite() || !step_v.is_finite() {
-                    lambda = (lambda * 10.0).min(1e12);
-                    continue;
-                }
-
-                let next_u = (u + step_u).clamp(u_min, u_max);
-                let next_v = (v + step_v).clamp(v_min, v_max);
-                if (next_u - u).abs() <= PARAM_CONVERGE_TOL * u_span
-                    && (next_v - v).abs() <= PARAM_CONVERGE_TOL * v_span
-                {
-                    return (u, v, pt, cur_d2);
-                }
-
-                let (next_pt, next_du, next_dv) = self.eval_with_partials(next_u, next_v);
-                let next_r = vec_sub(next_pt, target);
-                let next_d2 = vec_dot(next_r, next_r);
-                if next_d2 < cur_d2 {
-                    let converged = (next_u - u).abs() <= PARAM_CONVERGE_TOL * u_span
-                        && (next_v - v).abs() <= PARAM_CONVERGE_TOL * v_span;
-                    u = next_u;
-                    v = next_v;
-                    pt = next_pt;
-                    du = next_du;
-                    dv = next_dv;
-                    r = next_r;
-                    cur_d2 = next_d2;
-                    lambda = (lambda * 0.3).max(crate::tolerances::SINGULARITY_TOL);
-                    accepted = true;
-                    if converged {
-                        return (u, v, pt, cur_d2);
-                    }
-                    break;
-                }
-                lambda = (lambda * 10.0).min(1e12);
-            }
-
-            if !accepted {
+            if !self.lm_outer_step(target, dom, &mut st) {
                 break;
             }
         }
+        (st.u, st.v, st.pt, st.d2)
+    }
 
-        (u, v, pt, cur_d2)
+    fn init_refine_state(&self, target: [f64; 3], u: f64, v: f64) -> RefineState {
+        let (pt, du, dv) = self.eval_with_partials(u, v);
+        let r = vec_sub(pt, target);
+        let d2 = vec_dot(r, r);
+        RefineState {
+            u,
+            v,
+            pt,
+            du,
+            dv,
+            r,
+            d2,
+            lambda: crate::tolerances::DIRECTION_TOL,
+        }
+    }
+
+    fn lm_outer_step(&self, target: [f64; 3], dom: &DomainBounds, st: &mut RefineState) -> bool {
+        if st.d2 <= crate::tolerances::SQUARED_PARAMETRIC_TOL {
+            return false;
+        }
+        let (g_u, g_v) = (vec_dot(st.r, st.du), vec_dot(st.r, st.dv));
+        if g_u.abs() <= GRAD_CONVERGE_TOL && g_v.abs() <= GRAD_CONVERGE_TOL {
+            return false;
+        }
+        let hess = (
+            vec_dot(st.du, st.du),
+            vec_dot(st.du, st.dv),
+            vec_dot(st.dv, st.dv),
+        );
+        self.lm_damping_search(target, dom, st, ((g_u, g_v), hess))
+    }
+
+    fn lm_damping_search(
+        &self,
+        target: [f64; 3],
+        dom: &DomainBounds,
+        st: &mut RefineState,
+        (grad, hess): ((f64, f64), (f64, f64, f64)),
+    ) -> bool {
+        for _ in 0..12 {
+            let (su, sv) = lm_step(grad, hess, st.lambda);
+            if !su.is_finite() || !sv.is_finite() {
+                st.lambda = (st.lambda * 10.0).min(1e12);
+                continue;
+            }
+            let next = dom.clamp_uv(st.u + su, st.v + sv);
+            if dom.converged(st.u, st.v, next.0, next.1) {
+                return false;
+            }
+            if let Some(keep) = self.try_accept_lm(target, dom, st, next) {
+                return keep;
+            }
+        }
+        false
+    }
+
+    fn try_accept_lm(
+        &self,
+        target: [f64; 3],
+        dom: &DomainBounds,
+        st: &mut RefineState,
+        (nu, nv): (f64, f64),
+    ) -> Option<bool> {
+        let (pt, du, dv) = self.eval_with_partials(nu, nv);
+        let r = vec_sub(pt, target);
+        let d2 = vec_dot(r, r);
+        if d2 >= st.d2 {
+            st.lambda = (st.lambda * 10.0).min(1e12);
+            return None;
+        }
+        let done = dom.converged(st.u, st.v, nu, nv);
+        let lam = (st.lambda * 0.3).max(crate::tolerances::SINGULARITY_TOL);
+        *st = RefineState::new((nu, nv), (pt, du, dv), (r, d2), lam);
+        Some(!done)
+    }
+}
+
+impl RefineState {
+    fn new(
+        (u, v): (f64, f64),
+        (pt, du, dv): ([f64; 3], [f64; 3], [f64; 3]),
+        (r, d2): ([f64; 3], f64),
+        lambda: f64,
+    ) -> Self {
+        Self {
+            u,
+            v,
+            pt,
+            du,
+            dv,
+            r,
+            d2,
+            lambda,
+        }
+    }
+}
+
+impl DomainBounds {
+    fn clamp_uv(&self, u: f64, v: f64) -> (f64, f64) {
+        (
+            u.clamp(self.u_min, self.u_max),
+            v.clamp(self.v_min, self.v_max),
+        )
+    }
+
+    fn center_seed(&self) -> (f64, f64, f64) {
+        (
+            0.5 * (self.u_min + self.u_max),
+            0.5 * (self.v_min + self.v_max),
+            f64::INFINITY,
+        )
+    }
+}
+
+fn grid_coord(i: usize, n: usize, lo: f64, hi: f64, step: f64) -> f64 {
+    if i + 1 == n {
+        hi
+    } else {
+        lo + (i as f64) * step
+    }
+}
+
+fn select_separated_seeds(
+    samples: Vec<(f64, f64, f64)>,
+    dom: &DomainBounds,
+    (min_u, min_v): (f64, f64),
+) -> Vec<(f64, f64, f64)> {
+    let mut sel: Vec<(f64, f64, f64)> = Vec::with_capacity(MAX_SEED_CANDIDATES);
+    for c in samples {
+        if is_far_from_all(&sel, c, min_u, min_v) {
+            sel.push(c);
+            if sel.len() >= MAX_SEED_CANDIDATES {
+                break;
+            }
+        }
+    }
+    if sel.is_empty() {
+        sel.push(dom.center_seed());
+    }
+    sel
+}
+
+fn is_far_from_all(sel: &[(f64, f64, f64)], c: (f64, f64, f64), min_u: f64, min_v: f64) -> bool {
+    sel.iter()
+        .all(|s| (c.0 - s.0).abs() >= min_u || (c.1 - s.1).abs() >= min_v)
+}
+
+fn lm_step((g_u, g_v): (f64, f64), (h_uu, h_uv, h_vv): (f64, f64, f64), lambda: f64) -> (f64, f64) {
+    let scale = (h_uu + h_vv).max(1.0);
+    let (a, d) = (h_uu + lambda * scale, h_vv + lambda * scale);
+    let det = a * d - h_uv * h_uv;
+    if det.abs() > crate::tolerances::SQUARED_PARAMETRIC_TOL {
+        ((-g_u * d + g_v * h_uv) / det, (-g_v * a + g_u * h_uv) / det)
+    } else {
+        let den = scale * (1.0 + lambda);
+        (-g_u / den, -g_v / den)
     }
 }
 
