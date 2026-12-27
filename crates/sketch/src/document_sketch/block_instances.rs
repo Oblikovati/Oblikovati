@@ -150,19 +150,13 @@ impl DocumentSketches {
     ) -> Result<Vec<SketchEntityId>, SketchError> {
         let index = self.index(sketch)?;
         let instances = &mut self.sketches[index].block_instances;
-        for id in selected {
-            if !instances.iter().any(|instance| instance.id() == *id) {
-                return Err(SketchError::Definition(format!(
-                    "block instance {id:?} in sketch {sketch:?}: expected a current placed instance"
-                )));
-            }
-        }
+        require_current_instances(sketch, instances, selected)?;
         let removed = instances
             .iter()
-            .filter(|instance| selected.contains(&instance.id()))
-            .map(|instance| instance.id())
+            .filter(|i| selected.contains(&i.id()))
+            .map(SketchBlockInstance::id)
             .collect();
-        instances.retain(|instance| !selected.contains(&instance.id()));
+        instances.retain(|i| !selected.contains(&i.id()));
         Ok(removed)
     }
     /// Count references across the document; example: `sketches.block_instance_count("Rib")`.
@@ -183,6 +177,16 @@ impl DocumentSketches {
     ) -> Result<(), SketchError> {
         instance.validate()?;
         let index = self.index(sketch)?;
+        self.validate_block_instance_target(&instance)?;
+        instance.ordinal = Some(self.assign_block_ordinal(&instance)?);
+        self.sketches[index].block_instances.push(instance);
+        Ok(())
+    }
+
+    fn validate_block_instance_target(
+        &self,
+        instance: &SketchBlockInstance,
+    ) -> Result<(), SketchError> {
         if !self
             .block_definitions
             .iter()
@@ -200,18 +204,11 @@ impl DocumentSketches {
                 instance.id()
             )));
         }
-        instance.ordinal = Some(self.assign_block_ordinal(&instance)?);
-        self.sketches[index].block_instances.push(instance);
         Ok(())
     }
+
     fn assign_block_ordinal(&self, instance: &SketchBlockInstance) -> Result<u64, SketchError> {
-        let used: std::collections::BTreeSet<u64> = self
-            .sketches
-            .iter()
-            .flat_map(|sketch| &sketch.block_instances)
-            .filter(|item| item.definition() == instance.definition())
-            .filter_map(|item| item.ordinal())
-            .collect();
+        let used = self.used_block_ordinals(instance.definition());
         if let Some(ordinal) = instance.ordinal {
             if used.contains(&ordinal) {
                 return Err(SketchError::Definition(format!(
@@ -232,6 +229,16 @@ impl DocumentSketches {
                 ))
             })
     }
+
+    fn used_block_ordinals(&self, definition: &str) -> std::collections::BTreeSet<u64> {
+        self.sketches
+            .iter()
+            .flat_map(|sketch| &sketch.block_instances)
+            .filter(|item| item.definition() == definition)
+            .filter_map(SketchBlockInstance::ordinal)
+            .collect()
+    }
+
     pub(super) fn restore_block_instances(
         &mut self,
         recipe: &PlacedSketchRecipe,
@@ -244,52 +251,76 @@ impl DocumentSketches {
             )));
         }
         for instance in &recipe.block_instances {
-            if version < 20
-                && (instance.line_type.is_some()
-                    || instance.line_weight.is_some()
-                    || instance.line_scale.is_some())
-            {
-                return Err(SketchError::Definition(format!(
-                    "block instance {:?} line properties in recipe version {version}: expected version 20 or later",
-                    instance.id()
-                )));
-            }
-            if version < 16 && instance.color.is_some() {
-                return Err(SketchError::Definition(format!(
-                    "block instance {:?} color in recipe version {version}: expected version 16 or later",
-                    instance.id()
-                )));
-            }
-            if (version >= 11) != instance.ordinal.is_some() {
-                return Err(SketchError::Definition(format!(
-                    "block instance {:?} ordinal {:?} in recipe version {version}: expected an ordinal only in version 11 or later",
-                    instance.id(),
-                    instance.ordinal
-                )));
-            }
+            validate_block_instance_version(instance, version)?;
             self.insert_block_instance(recipe.id, instance.clone())?;
         }
         Ok(())
     }
 }
+
+fn require_current_instances(
+    sketch: DocumentSketchId,
+    instances: &[SketchBlockInstance],
+    selected: &[SketchEntityId],
+) -> Result<(), SketchError> {
+    for id in selected {
+        if !instances.iter().any(|instance| instance.id() == *id) {
+            return Err(SketchError::Definition(format!(
+                "block instance {id:?} in sketch {sketch:?}: expected a current placed instance"
+            )));
+        }
+    }
+    Ok(())
+}
+
+fn validate_block_instance_version(
+    instance: &SketchBlockInstance,
+    version: u32,
+) -> Result<(), SketchError> {
+    let has_line = instance.line_type.is_some()
+        || instance.line_weight.is_some()
+        || instance.line_scale.is_some();
+    if version < 20 && has_line {
+        return Err(SketchError::Definition(format!(
+            "block instance {:?} line properties in recipe version {version}: expected version 20 or later",
+            instance.id()
+        )));
+    }
+    if version < 16 && instance.color.is_some() {
+        return Err(SketchError::Definition(format!(
+            "block instance {:?} color in recipe version {version}: expected version 16 or later",
+            instance.id()
+        )));
+    }
+    if (version >= 11) != instance.ordinal.is_some() {
+        return Err(SketchError::Definition(format!(
+            "block instance {:?} ordinal {:?} in recipe version {version}: expected an ordinal only in version 11 or later",
+            instance.id(),
+            instance.ordinal
+        )));
+    }
+    Ok(())
+}
+
 pub(super) fn same_instances(
     first: &[SketchBlockInstance],
     second: &[SketchBlockInstance],
 ) -> bool {
-    first.len() == second.len()
-        && first.iter().zip(second).all(|(a, b)| {
-            a.id == b.id
-                && a.definition == b.definition
-                && a.ordinal == b.ordinal
-                && a.color == b.color
-                && a.line_type == b.line_type
-                && a.line_weight.map(f32::to_bits) == b.line_weight.map(f32::to_bits)
-                && a.line_scale.map(f32::to_bits) == b.line_scale.map(f32::to_bits)
-                && a.position
-                    .iter()
-                    .zip(b.position)
-                    .all(|(x, y)| x.to_bits() == y.to_bits())
-                && a.rotation.to_bits() == b.rotation.to_bits()
-                && a.scale.to_bits() == b.scale.to_bits()
-        })
+    first.len() == second.len() && first.iter().zip(second).all(|(a, b)| same_instance(a, b))
+}
+
+fn same_instance(a: &SketchBlockInstance, b: &SketchBlockInstance) -> bool {
+    a.id == b.id
+        && a.definition == b.definition
+        && a.ordinal == b.ordinal
+        && a.color == b.color
+        && a.line_type == b.line_type
+        && a.line_weight.map(f32::to_bits) == b.line_weight.map(f32::to_bits)
+        && a.line_scale.map(f32::to_bits) == b.line_scale.map(f32::to_bits)
+        && a.position
+            .iter()
+            .zip(b.position)
+            .all(|(x, y)| x.to_bits() == y.to_bits())
+        && a.rotation.to_bits() == b.rotation.to_bits()
+        && a.scale.to_bits() == b.scale.to_bits()
 }

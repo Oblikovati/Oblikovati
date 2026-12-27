@@ -39,33 +39,8 @@ impl DocumentSketches {
     /// Replace an existing spatial sketch after checking document entity uniqueness.
     /// Example: `document.replace_spatial(updated)?`.
     pub fn replace_spatial(&mut self, sketch: SpatialSketch) -> Result<(), SketchError> {
-        let index = self
-            .spatial_sketches
-            .iter()
-            .position(|existing| existing.id() == sketch.id())
-            .ok_or_else(|| {
-                SketchError::Definition(format!(
-                    "spatial sketch ID {:?}: expected an existing spatial sketch",
-                    sketch.id()
-                ))
-            })?;
-        let others: std::collections::BTreeSet<u64> = self
-            .sketches
-            .iter()
-            .flat_map(|planar| {
-                super::geometry_ids(planar.geometry())
-                    .into_iter()
-                    .chain(planar.block_instances().iter().map(|b| b.id().0))
-                    .chain(planar.images().iter().map(|img| img.id.0))
-            })
-            .chain(
-                self.spatial_sketches
-                    .iter()
-                    .enumerate()
-                    .filter(|(i, _)| *i != index)
-                    .flat_map(|(_, other)| spatial_ids(other)),
-            )
-            .collect();
+        let index = self.spatial_index(sketch.id())?;
+        let others = self.entity_ids_except_spatial(index);
         for id in spatial_ids(&sketch) {
             if others.contains(&id) {
                 return Err(SketchError::Definition(format!(
@@ -75,6 +50,33 @@ impl DocumentSketches {
         }
         self.spatial_sketches[index] = sketch;
         Ok(())
+    }
+
+    fn spatial_index(&self, id: DocumentSketchId) -> Result<usize, SketchError> {
+        self.spatial_sketches
+            .iter()
+            .position(|existing| existing.id() == id)
+            .ok_or_else(|| {
+                SketchError::Definition(format!(
+                    "spatial sketch ID {id:?}: expected an existing spatial sketch"
+                ))
+            })
+    }
+
+    fn entity_ids_except_spatial(&self, skip_index: usize) -> std::collections::BTreeSet<u64> {
+        let planar = self.sketches.iter().flat_map(|s| {
+            super::geometry_ids(s.geometry())
+                .into_iter()
+                .chain(s.block_instances().iter().map(|b| b.id().0))
+                .chain(s.images().iter().map(|img| img.id.0))
+        });
+        let spatial = self
+            .spatial_sketches
+            .iter()
+            .enumerate()
+            .filter(|&(i, _)| i != skip_index)
+            .flat_map(|(_, other)| spatial_ids(other));
+        planar.chain(spatial).collect()
     }
 
     /// Toggle a spatial sketch's visibility; example: `document.set_spatial_visible(id, false)?`.

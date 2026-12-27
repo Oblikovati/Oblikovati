@@ -98,13 +98,12 @@ impl DocumentSketches {
             relative_tolerance,
             rank_tolerance,
         };
-        let inputs = ClosureProjectionInputs(projections);
         let outcome = self.solve_scope(
             parameters,
             options,
             cancelled,
             SketchSolveScope::One(id),
-            &inputs,
+            &ClosureProjectionInputs(projections),
         );
         Ok((outcome.candidate, outcome.report.cancelled))
     }
@@ -130,13 +129,12 @@ impl DocumentSketches {
             relative_tolerance,
             rank_tolerance,
         };
-        let inputs = ClosureProjectionInputs(projections);
         let outcome = self.solve_scope(
             parameters,
             options,
             cancelled,
             SketchSolveScope::Pending,
-            &inputs,
+            &ClosureProjectionInputs(projections),
         );
         (outcome.candidate, outcome.report.cancelled)
     }
@@ -150,8 +148,7 @@ impl DocumentSketches {
         scope: SketchSolveScope,
         inputs: &dyn SketchProjectionInputs,
     ) -> DocumentSketchSolveOutcome {
-        let mut candidate = self.clone();
-        let mut stopped = false;
+        let (mut candidate, mut stopped) = (self.clone(), false);
         let mut poll = || {
             stopped |= cancelled();
             stopped

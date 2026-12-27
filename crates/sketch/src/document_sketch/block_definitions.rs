@@ -92,16 +92,7 @@ impl DocumentSketches {
             )));
         }
         let index = self.block_definitions.len();
-        self.block_definitions.push(SketchBlockDefinition {
-            name: name.into(),
-            description: String::new(),
-            insertion_point_visible: false,
-            geometry: Sketch2D::default(),
-            color: None,
-            line_type: None,
-            line_weight: None,
-            line_scale: None,
-        });
+        self.block_definitions.push(empty_block_definition(name));
         Ok(index)
     }
     /// Capture a selection in definition-local identities without changing the source sketch.
@@ -144,45 +135,15 @@ impl DocumentSketches {
         name: &str,
         geometry: Sketch2D,
     ) -> Result<(), SketchError> {
-        if !geometry.constraints().is_empty() {
-            return Err(SketchError::Definition(format!(
-                "block definition {name:?} constraints: expected geometry without sketch constraints"
-            )));
-        }
-        let definition = self
-            .block_definitions
-            .iter_mut()
-            .find(|item| item.name == name)
-            .ok_or_else(|| {
-                SketchError::Definition(format!(
-                    "block definition {name:?}: expected an existing name"
-                ))
-            })?;
-        definition.geometry = geometry;
+        require_unconstrained_block_geometry(name, &geometry)?;
+        let index = self.block_definition_index(name)?;
+        self.block_definitions[index].geometry = geometry;
         Ok(())
     }
     /// Delete an unplaced definition; example: `sketches.delete_block_definition("Rib")?`.
     pub fn delete_block_definition(&mut self, name: &str) -> Result<(), SketchError> {
-        let index = self
-            .block_definitions
-            .iter()
-            .position(|item| item.name == name)
-            .ok_or_else(|| {
-                SketchError::Definition(format!(
-                    "block definition {name:?}: expected an existing name"
-                ))
-            })?;
-        let consumers: Vec<_> = self
-            .sketches
-            .iter()
-            .filter(|sketch| {
-                sketch
-                    .block_instances()
-                    .iter()
-                    .any(|instance| instance.definition() == name)
-            })
-            .map(|sketch| sketch.name())
-            .collect();
+        let index = self.block_definition_index(name)?;
+        let consumers = self.block_consumers(name);
         if !consumers.is_empty() {
             return Err(SketchError::Definition(format!(
                 "block definition {name:?} is used by sketches {consumers:?}: expected no placed instances before deletion"
@@ -190,6 +151,25 @@ impl DocumentSketches {
         }
         self.block_definitions.remove(index);
         Ok(())
+    }
+
+    fn block_definition_index(&self, name: &str) -> Result<usize, SketchError> {
+        self.block_definitions
+            .iter()
+            .position(|item| item.name == name)
+            .ok_or_else(|| {
+                SketchError::Definition(format!(
+                    "block definition {name:?}: expected an existing name"
+                ))
+            })
+    }
+
+    fn block_consumers(&self, name: &str) -> Vec<&str> {
+        self.sketches
+            .iter()
+            .filter(|s| s.block_instances().iter().any(|i| i.definition() == name))
+            .map(|s| s.name())
+            .collect()
     }
     pub(super) fn block_definition_recipes(&self) -> Vec<SketchBlockDefinitionRecipe> {
         self.block_definitions
@@ -218,53 +198,35 @@ impl DocumentSketches {
             )));
         }
         for item in &recipe.block_definitions {
-            if recipe.version < 20
-                && (item.line_type.is_some()
-                    || item.line_weight.is_some()
-                    || item.line_scale.is_some())
-            {
-                return Err(SketchError::Definition(format!(
-                    "block definition {:?} line properties in recipe version {}: expected version 20 or later",
-                    item.name, recipe.version
-                )));
-            }
-            if recipe.version < 16 && item.color.is_some() {
-                return Err(SketchError::Definition(format!(
-                    "block definition {:?} color in recipe version {}: expected version 16 or later",
-                    item.name, recipe.version
-                )));
-            }
-            if recipe.version < 9 && item.geometry.is_some() {
-                return Err(SketchError::Definition(format!(
-                    "block definition {:?} geometry in recipe version {}: expected version 9 or later",
-                    item.name, recipe.version
-                )));
-            }
-            let geometry = item
-                .geometry
-                .as_ref()
-                .map(Sketch2D::from_recipe)
-                .transpose()?
-                .unwrap_or_default();
-            if !geometry.constraints().is_empty() {
-                return Err(SketchError::Definition(format!(
-                    "block definition {:?} constraints: expected geometry without sketch constraints",
-                    item.name
-                )));
-            }
-            let index = self.define_empty_block_inner(&item.name, true)?;
-            self.block_definitions[index].description = item.description.clone();
-            self.block_definitions[index].insertion_point_visible = item.insertion_point_visible;
-            self.block_definitions[index].geometry = geometry;
-            self.set_block_definition_style(
-                &item.name,
-                item.color.clone(),
-                item.line_type.clone(),
-                item.line_weight,
-                item.line_scale,
-            )?;
+            self.restore_one_block_definition(item, recipe.version)?;
         }
         Ok(())
+    }
+
+    fn restore_one_block_definition(
+        &mut self,
+        item: &SketchBlockDefinitionRecipe,
+        version: u32,
+    ) -> Result<(), SketchError> {
+        validate_block_definition_version(item, version)?;
+        let geometry = item
+            .geometry
+            .as_ref()
+            .map(Sketch2D::from_recipe)
+            .transpose()?
+            .unwrap_or_default();
+        require_unconstrained_block_geometry(&item.name, &geometry)?;
+        let index = self.define_empty_block_inner(&item.name, true)?;
+        self.block_definitions[index].description = item.description.clone();
+        self.block_definitions[index].insertion_point_visible = item.insertion_point_visible;
+        self.block_definitions[index].geometry = geometry;
+        self.set_block_definition_style(
+            &item.name,
+            item.color.clone(),
+            item.line_type.clone(),
+            item.line_weight,
+            item.line_scale,
+        )
     }
     pub(super) fn same_block_recipes(&self, other: &Self) -> bool {
         self.block_definitions.len() == other.block_definitions.len()
@@ -284,6 +246,58 @@ impl DocumentSketches {
                 })
     }
 }
+fn empty_block_definition(name: &str) -> SketchBlockDefinition {
+    SketchBlockDefinition {
+        name: name.into(),
+        description: String::new(),
+        insertion_point_visible: false,
+        geometry: Sketch2D::default(),
+        color: None,
+        line_type: None,
+        line_weight: None,
+        line_scale: None,
+    }
+}
+
+fn require_unconstrained_block_geometry(
+    name: &str,
+    geometry: &Sketch2D,
+) -> Result<(), SketchError> {
+    if !geometry.constraints().is_empty() {
+        return Err(SketchError::Definition(format!(
+            "block definition {name:?} constraints: expected geometry without sketch constraints"
+        )));
+    }
+    Ok(())
+}
+
+fn validate_block_definition_version(
+    item: &SketchBlockDefinitionRecipe,
+    version: u32,
+) -> Result<(), SketchError> {
+    let has_line =
+        item.line_type.is_some() || item.line_weight.is_some() || item.line_scale.is_some();
+    if version < 20 && has_line {
+        return Err(SketchError::Definition(format!(
+            "block definition {:?} line properties in recipe version {version}: expected version 20 or later",
+            item.name
+        )));
+    }
+    if version < 16 && item.color.is_some() {
+        return Err(SketchError::Definition(format!(
+            "block definition {:?} color in recipe version {version}: expected version 16 or later",
+            item.name
+        )));
+    }
+    if version < 9 && item.geometry.is_some() {
+        return Err(SketchError::Definition(format!(
+            "block definition {:?} geometry in recipe version {version}: expected version 9 or later",
+            item.name
+        )));
+    }
+    Ok(())
+}
+
 fn validate_name(name: &str, allow_empty: bool) -> Result<(), SketchError> {
     let invalid_empty = if allow_empty {
         !name.is_empty() && name.trim().is_empty()
