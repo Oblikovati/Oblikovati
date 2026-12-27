@@ -227,20 +227,13 @@ fn fillet_mode_wire(mode: SurfaceFilletMode) -> &'static str {
 }
 
 pub(super) fn hydrate_align(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelValues {
-    let Some(op @ SurfacingOperation::AlignSurface { .. }) = operation(def) else {
-        return InitialPanelValues::new();
-    };
-    align_panel_values(def, op)
-}
-
-fn align_panel_values(def: &PartFeatureDefinition, op: &SurfacingOperation) -> InitialPanelValues {
-    let SurfacingOperation::AlignSurface {
+    let Some(SurfacingOperation::AlignSurface {
         master_edge,
         slave_edge,
         continuity,
         options,
         ..
-    } = op
+    }) = operation(def)
     else {
         return InitialPanelValues::new();
     };
@@ -265,17 +258,7 @@ fn align_modify_label(mode: AlignModifyMode) -> &'static str {
 }
 
 pub(super) fn hydrate_rebuild(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelValues {
-    let Some(op @ SurfacingOperation::RebuildSurface { .. }) = operation(def) else {
-        return InitialPanelValues::new();
-    };
-    rebuild_panel_values(def, op)
-}
-
-fn rebuild_panel_values(
-    def: &PartFeatureDefinition,
-    op: &SurfacingOperation,
-) -> InitialPanelValues {
-    let SurfacingOperation::RebuildSurface {
+    let Some(SurfacingOperation::RebuildSurface {
         u_degree,
         v_degree,
         u_spans,
@@ -283,7 +266,7 @@ fn rebuild_panel_values(
         non_rational,
         max_deviation,
         ..
-    } = op
+    }) = operation(def)
     else {
         return InitialPanelValues::new();
     };
@@ -299,14 +282,7 @@ fn rebuild_panel_values(
 }
 
 pub(super) fn hydrate_fair(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelValues {
-    let Some(op @ SurfacingOperation::FairSurface { .. }) = operation(def) else {
-        return InitialPanelValues::new();
-    };
-    fair_panel_values(def, op)
-}
-
-fn fair_panel_values(def: &PartFeatureDefinition, op: &SurfacingOperation) -> InitialPanelValues {
-    let SurfacingOperation::FairSurface {
+    let Some(SurfacingOperation::FairSurface {
         smoothing_factor,
         iterations,
         lock_boundary,
@@ -314,7 +290,7 @@ fn fair_panel_values(def: &PartFeatureDefinition, op: &SurfacingOperation) -> In
         smooth_v,
         edge_influence,
         ..
-    } = op
+    }) = operation(def)
     else {
         return InitialPanelValues::new();
     };

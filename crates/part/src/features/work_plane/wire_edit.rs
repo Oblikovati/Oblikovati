@@ -41,8 +41,9 @@ pub(crate) fn edit_offset(
         ));
     }
     let next_dist = resolve_offset_distance(doc, distance, req, has_scalar, flip)?;
+    let base = base_arg.unwrap_or_else(|| base.clone());
     Ok(PartFeatureDefinition::Offset {
-        base: base_arg.unwrap_or_else(|| base.clone()),
+        base,
         distance: next_dist,
     })
 }
@@ -283,8 +284,13 @@ fn edit_axis_point_plane(
     normal: bool,
 ) -> Result<PartFeatureDefinition, DomainError> {
     let args = edit_args_obj(req)?;
-    let exp = "refs/axis/point";
-    reject_unsupported_choice(args, "edit workPlane", "normal", "Default", exp)?;
+    reject_unsupported_choice(
+        args,
+        "edit workPlane",
+        "normal",
+        "Default",
+        "refs/axis/point",
+    )?;
     if args.get("refs").is_some() {
         return parse_line_point(&json_str_list(args, "refs")?, normal);
     }

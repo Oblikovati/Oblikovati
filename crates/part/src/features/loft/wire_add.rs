@@ -70,7 +70,7 @@ fn build_loft_recipe(
     args: &Loft,
 ) -> Result<SketchLoftRecipe, DomainError> {
     let rails = parse_guide_rails(doc, args.rails.as_deref().unwrap_or_default())?;
-    let center = args
+    let center_line = args
         .centerline
         .as_deref()
         .map(|r| center_line(doc, r))
@@ -81,11 +81,12 @@ fn build_loft_recipe(
         .map(|e| takeoff(doc, e))
         .transpose()?
         .flatten();
+    let placed = placed_section(args.area_graph.as_deref().unwrap_or_default())?;
     Ok(SketchLoftRecipe {
         sections: sections(doc, v, !rails.is_empty())?,
         output: output(&args.operation)?,
-        center_line: center,
-        placed: placed_section(args.area_graph.as_deref().unwrap_or_default())?,
+        center_line,
+        placed,
         takeoff,
         rails,
     })
@@ -115,7 +116,7 @@ fn sections(
     }
     let profiles: Vec<_> = items
         .iter()
-        .map(|item| profile(doc, item))
+        .map(|i| profile(doc, i))
         .collect::<Result<_, _>>()?;
     if !has_rails && let Some(circles) = two_circle_sections(doc, &profiles) {
         return Ok(SketchLoftSections::Circles(circles));
@@ -195,19 +196,15 @@ fn output(operation: &str) -> Result<SketchLoftOutput, DomainError> {
 }
 
 fn center_line(doc: &PartDocument, rail: &LoftRail) -> Result<SketchLoftCenterLine, DomainError> {
-    if rail
-        .points
-        .as_ref()
-        .is_some_and(|points| !points.is_empty())
-    {
+    if rail.points.as_ref().is_some_and(|pts| !pts.is_empty()) {
         return Err(wire_err("loft centerline points", "a path of a sketch"));
     }
     let refuse = || {
-        let subject = format!(
+        let subj = format!(
             "loft centerline sketch {}, path {}",
             rail.path_sketch_index, rail.path_index
         );
-        wire_err(subject, "one straight sketch line")
+        wire_err(subj, "one straight sketch line")
     };
     let sketch = sketch_at_index(
         doc,

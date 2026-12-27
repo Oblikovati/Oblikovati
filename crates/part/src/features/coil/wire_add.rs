@@ -57,6 +57,7 @@ fn build_coil_recipe(
 ) -> Result<SketchCoilRecipe, DomainError> {
     let (start_end, end_end) = coil_ends(doc, v)?;
     let (pitch, revolutions, height) = coil_sizing(doc, v, args)?;
+    let boolean_target = target.map(|(operation, key)| RevolveBooleanRecipe { operation, key });
     Ok(SketchCoilRecipe {
         version: 1,
         sketch: profile.sketch,
@@ -71,7 +72,7 @@ fn build_coil_recipe(
         handedness: handedness(&args.handedness)?,
         start_end,
         end_end,
-        boolean_target: target.map(|(operation, key)| RevolveBooleanRecipe { operation, key }),
+        boolean_target,
     })
 }
 

@@ -115,10 +115,8 @@ fn handle_assign_bodies(doc: &mut PartDocument, json: &str) -> Result<String, Do
     let incoming = normalize_keys(args.body_keys.unwrap_or_default());
     let mode = args.mode.trim().to_owned();
     if !matches!(mode.as_str(), "" | "replace" | "add" | "remove") {
-        return Err(wire_err(
-            METHOD_COLLECTIONS_ASSIGN_BODIES,
-            format!("replace|add|remove, got {mode:?}"),
-        ));
+        let msg = format!("replace|add|remove, got {mode:?}");
+        return Err(wire_err(METHOD_COLLECTIONS_ASSIGN_BODIES, msg));
     }
     let collection = doc.mutate_collections(|items| {
         apply_assign_mode(items, idx, &args.id, &mode, incoming);
@@ -222,10 +220,8 @@ fn validate_unique_name(
         .iter()
         .any(|c| c.name == trimmed && Some(c.id.as_str()) != except_id)
     {
-        return Err(wire_err(
-            method,
-            format!("unique collection name, but {trimmed:?} already exists"),
-        ));
+        let msg = format!("unique collection name, but {trimmed:?} already exists");
+        return Err(wire_err(method, msg));
     }
     Ok(trimmed.to_owned())
 }

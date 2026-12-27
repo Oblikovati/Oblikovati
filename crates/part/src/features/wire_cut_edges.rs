@@ -52,17 +52,14 @@ pub(crate) fn sync_cut_edge_projections(
         return Ok(false);
     }
     let evaluated = eval.evaluate(doc)?;
-    let mut any_changed = false;
+    let mut changed = false;
     for sketch_id in targets {
-        let Ok(plane) = evaluated.sketch_plane(doc, sketch_id) else {
-            continue;
-        };
-        let curves = collect_section_curves(&evaluated, plane)?;
-        if sync_single_sketch(doc, sketch_id, &curves)? {
-            any_changed = true;
+        if let Ok(plane) = evaluated.sketch_plane(doc, sketch_id) {
+            let curves = collect_section_curves(&evaluated, plane)?;
+            changed |= sync_single_sketch(doc, sketch_id, &curves)?;
         }
     }
-    Ok(any_changed)
+    Ok(changed)
 }
 
 fn cut_edge_sketch_ids(doc: &PartDocument) -> Vec<DocumentSketchId> {
