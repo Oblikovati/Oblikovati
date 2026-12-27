@@ -13,7 +13,7 @@ pub(super) struct ScenarioLedger {
     source_revision: String,
     scenarios: Vec<ScenarioRow>,
 }
-#[derive(Debug, Serialize, PartialEq, Eq)]
+#[derive(Debug, Default, Serialize, PartialEq, Eq)]
 struct ScenarioRow {
     id: String,
     path: String,
@@ -428,26 +428,35 @@ fn describe_scenario(
         area: feature.area.clone(),
         feature: feature.feature.clone(),
         source_sha256: feature.sha256.clone(),
-        line: scenario.line,
-        scenario: scenario.name.clone(),
-        rule: scenario.rule.clone(),
-        background_steps: scenario.background_steps.clone(),
-        scenario_steps: scenario.scenario_steps.clone(),
         arguments_recorded: error.is_none(),
-        outline: scenario.outline,
-        capture_only: scenario.capture_only,
-        capture_host_only: scenario.capture_host_only,
-        examples: scenario.examples.clone(),
-        outline_step_arguments: scenario.outline_step_arguments,
-        milestone: None,
-        owner: None,
-        state: if error.is_some() {
-            "blocked"
-        } else {
-            "inventoried"
-        },
+        state: scenario_state(error),
         source_error: error.map(str::to_owned),
-        last_receipt: None,
+        ..Default::default()
+    }
+    .with_declaration(scenario)
+}
+
+fn scenario_state(error: Option<&str>) -> &'static str {
+    if error.is_some() {
+        "blocked"
+    } else {
+        "inventoried"
+    }
+}
+
+impl ScenarioRow {
+    fn with_declaration(mut self, scenario: &Declaration) -> Self {
+        self.line = scenario.line;
+        self.scenario = scenario.name.clone();
+        self.rule = scenario.rule.clone();
+        self.background_steps = scenario.background_steps.clone();
+        self.scenario_steps = scenario.scenario_steps.clone();
+        self.outline = scenario.outline;
+        self.capture_only = scenario.capture_only;
+        self.capture_host_only = scenario.capture_host_only;
+        self.examples = scenario.examples.clone();
+        self.outline_step_arguments = scenario.outline_step_arguments;
+        self
     }
 }
 #[cfg(test)]

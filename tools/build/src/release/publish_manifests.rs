@@ -299,14 +299,9 @@ pub(super) fn emit_optional_linux_repos(
     opts: &PublishOptions,
     out_dir: &Path,
 ) -> BuildResult<()> {
-    let Some(repo_out) = opts
-        .repo_out
-        .as_deref()
-        .filter(|_| includes_platform(opts.platform, ReleasePlatform::Linux))
-    else {
+    let Some(repo_dir) = linux_repo_dir(root, opts) else {
         return Ok(());
     };
-    let repo_dir = resolve_rel(root, repo_out);
     let apt = build_repo_options(root, opts, out_dir, repo_dir.join("apt"));
     generate_apt_repo(root, runner, &apt)?;
     let rpm = RepoOptions {
@@ -314,6 +309,13 @@ pub(super) fn emit_optional_linux_repos(
         ..apt
     };
     generate_rpm_repo(root, runner, &rpm)
+}
+
+fn linux_repo_dir(root: &Path, opts: &PublishOptions) -> Option<PathBuf> {
+    opts.repo_out
+        .as_deref()
+        .filter(|_| includes_platform(opts.platform, ReleasePlatform::Linux))
+        .map(|repo_out| resolve_rel(root, repo_out))
 }
 
 fn build_repo_options(
