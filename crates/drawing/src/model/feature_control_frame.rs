@@ -33,17 +33,27 @@ impl DrawingDocument {
     ) -> Result<DrawingAnnotationDefinition, DrawingError> {
         let sheet = self.active_sheet();
         let name = unique_name(requested_name, &self.sheets()[sheet].annotations);
-        let frame = DrawingAnnotationDefinition::FeatureControlFrame {
-            name,
-            x_mm,
-            y_mm,
-            characteristic,
-            tolerance: tolerance.into(),
-            datums,
-            material_removal: None,
-        };
+        let frame = build_frame(name, [x_mm, y_mm], characteristic, tolerance, datums);
         self.add_annotation_definition(sheet, frame.clone())?;
         Ok(frame)
+    }
+}
+
+fn build_frame(
+    name: String,
+    [x_mm, y_mm]: [f64; 2],
+    characteristic: GeometricCharacteristic,
+    tolerance: &str,
+    datums: Vec<String>,
+) -> DrawingAnnotationDefinition {
+    DrawingAnnotationDefinition::FeatureControlFrame {
+        name,
+        x_mm,
+        y_mm,
+        characteristic,
+        tolerance: tolerance.into(),
+        datums,
+        material_removal: None,
     }
 }
 
@@ -54,23 +64,25 @@ pub(super) fn frame_presentation(
     datums: &[String],
 ) -> DrawingTablePresentation {
     let glyph = characteristic_glyph(characteristic, [x + 4., y - 4.], 2.2);
-    let symbol = if glyph.is_empty() {
-        characteristic_text(characteristic)
-    } else {
-        ""
-    };
-    let labels: Vec<String> = [symbol.into(), tolerance.into()]
-        .into_iter()
-        .chain(datums.iter().cloned())
-        .collect();
+    let symbol = glyph
+        .is_empty()
+        .then(|| characteristic_text(characteristic))
+        .unwrap_or("");
+    let labels = frame_labels(symbol, tolerance, datums);
     let widths = frame_column_widths(symbol, tolerance, datums);
     let mut frame = grid_table([x, y], &widths, &labels, std::iter::empty());
-    frame.lines.extend(
-        glyph
-            .into_iter()
-            .map(|[start, end]| DrawingTableLine { start, end }),
-    );
+    let lines = glyph
+        .into_iter()
+        .map(|[start, end]| DrawingTableLine { start, end });
+    frame.lines.extend(lines);
     frame
+}
+
+fn frame_labels(symbol: &str, tolerance: &str, datums: &[String]) -> Vec<String> {
+    [symbol.into(), tolerance.into()]
+        .into_iter()
+        .chain(datums.iter().cloned())
+        .collect()
 }
 
 fn frame_column_widths(symbol: &str, tolerance: &str, datums: &[String]) -> Vec<f64> {

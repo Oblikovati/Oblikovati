@@ -232,6 +232,12 @@ impl DrawingAnnotationDefinition {
             | Self::SurfaceTexture { name, .. }
             | Self::FeatureControlFrame { name, .. }
             | Self::Centerlines { name, .. } => name,
+            _ => self.structured_name(),
+        }
+    }
+
+    fn structured_name(&self) -> &str {
+        match self {
             Self::Dimension(dim) => &dim.name,
             Self::OrdinateOrigin(origin) => &origin.name,
             Self::OrdinateDimension(dim) => &dim.name,
@@ -239,6 +245,7 @@ impl DrawingAnnotationDefinition {
             Self::GeneralTable(table) => &table.name,
             Self::TextNote(note) => &note.name,
             Self::Markup(markup) => &markup.name,
+            _ => "",
         }
     }
     /// Check whether a definition requires a model, as a parts list does.
@@ -275,6 +282,12 @@ impl DrawingAnnotationDefinition {
             | Self::RevisionTag { x_mm, y_mm, .. }
             | Self::RevisionCloud { x_mm, y_mm, .. }
             | Self::DatumFeature { x_mm, y_mm, .. } => ([*x_mm, *y_mm], [0., 0.]),
+            _ => self.structured_anchor_points(),
+        }
+    }
+
+    fn structured_anchor_points(&self) -> ([f64; 2], [f64; 2]) {
+        match self {
             Self::Note {
                 x_mm,
                 y_mm,
@@ -282,12 +295,6 @@ impl DrawingAnnotationDefinition {
                 leader_y_mm,
                 ..
             } => ([*x_mm, *y_mm], [*leader_x_mm, *leader_y_mm]),
-            _ => self.structured_anchor_points(),
-        }
-    }
-
-    fn structured_anchor_points(&self) -> ([f64; 2], [f64; 2]) {
-        match self {
             Self::Dimension(d) => (d.text_position_mm, d.anchor_start_mm),
             Self::OrdinateOrigin(o) => (o.origin_mm, [0., 0.]),
             Self::OrdinateDimension(d) => (d.text_position_mm, d.target_mm),
@@ -325,8 +332,14 @@ impl DrawingAnnotationDefinition {
                 characteristic,
                 material_removal,
                 ..
-            }
-            | Self::RevisionTable {
+            } => (characteristic.as_deref(), material_removal.as_deref()),
+            _ => self.revision_recipe_defaults(),
+        }
+    }
+
+    fn revision_recipe_defaults(&self) -> (Option<&str>, Option<&str>) {
+        match self {
+            Self::RevisionTable {
                 characteristic,
                 material_removal,
                 ..
@@ -340,8 +353,14 @@ impl DrawingAnnotationDefinition {
                 characteristic,
                 material_removal,
                 ..
-            }
-            | Self::DatumFeature {
+            } => (characteristic.as_deref(), material_removal.as_deref()),
+            _ => self.note_recipe_defaults(),
+        }
+    }
+
+    fn note_recipe_defaults(&self) -> (Option<&str>, Option<&str>) {
+        match self {
+            Self::DatumFeature {
                 characteristic,
                 material_removal,
                 ..
@@ -358,12 +377,6 @@ impl DrawingAnnotationDefinition {
     fn validate_content(&self) -> Result<(), DrawingError> {
         match self {
             Self::Centerlines { view_name, .. } => require_label("centerline view name", view_name),
-            Self::FeatureControlFrame {
-                characteristic,
-                tolerance,
-                datums,
-                ..
-            } => super::feature_control_frame::validate_frame(*characteristic, tolerance, datums),
             Self::SurfaceTexture {
                 roughness, removal, ..
             } => super::surface_texture::validate_texture(roughness, *removal),
@@ -373,12 +386,18 @@ impl DrawingAnnotationDefinition {
             Self::CustomTable { headers, rows, .. } => super::table::validate_cells(headers, rows),
             Self::RevisionTable { revisions, .. } => super::revision::validate_rows(revisions),
             Self::RevisionTag { revision, .. } => require_label("revision tag", revision),
-            _ => self.validate_structured_content(),
+            _ => self.validate_symbol_or_structured(),
         }
     }
 
-    fn validate_structured_content(&self) -> Result<(), DrawingError> {
+    fn validate_symbol_or_structured(&self) -> Result<(), DrawingError> {
         match self {
+            Self::FeatureControlFrame {
+                characteristic,
+                tolerance,
+                datums,
+                ..
+            } => super::feature_control_frame::validate_frame(*characteristic, tolerance, datums),
             Self::RevisionCloud {
                 x_mm,
                 y_mm,
@@ -389,6 +408,12 @@ impl DrawingAnnotationDefinition {
             } => {
                 super::revision_cloud::validate_cloud([*x_mm, *y_mm], [*width_mm, *height_mm], tag)
             }
+            _ => self.validate_structured_content(),
+        }
+    }
+
+    fn validate_structured_content(&self) -> Result<(), DrawingError> {
+        match self {
             Self::Dimension(d) => {
                 validate_dim_value("dimension", &d.name, &d.view_name, d.model_value_mm)
             }

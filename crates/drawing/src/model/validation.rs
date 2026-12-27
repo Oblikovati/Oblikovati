@@ -33,11 +33,7 @@ fn validate_sheet_in_drawing<'a>(
     names: &mut BTreeSet<&'a str>,
 ) -> Result<(), DrawingError> {
     validate_sheet(sheet)?;
-    let needs_model = sheet
-        .annotations
-        .iter()
-        .any(super::DrawingAnnotationDefinition::requires_model);
-    if needs_model && model_reference.is_empty() {
+    if model_reference.is_empty() && sheet.annotations.iter().any(|a| a.requires_model()) {
         return Err(DrawingError(format!(
             "sheet {:?} annotations: expected a referenced model",
             sheet.name

@@ -61,15 +61,23 @@ impl DrawingSheetSketchEntity {
                 require_finite_pair("sketch corner", *b)
             }
             Self::Circle { center, radius_mm } => validate_sketch_circle(*center, *radius_mm),
-            Self::HatchRegion {
-                x_mm,
-                y_mm,
-                width_mm,
-                height_mm,
-                pattern,
-                scale_mm,
-            } => validate_hatch_region([*x_mm, *y_mm], [*width_mm, *height_mm], pattern, *scale_mm),
+            Self::HatchRegion { .. } => self.validate_hatch(),
         }
+    }
+
+    fn validate_hatch(&self) -> Result<(), DrawingError> {
+        let Self::HatchRegion {
+            x_mm,
+            y_mm,
+            width_mm,
+            height_mm,
+            pattern,
+            scale_mm,
+        } = self
+        else {
+            return Ok(());
+        };
+        validate_hatch_region([*x_mm, *y_mm], [*width_mm, *height_mm], pattern, *scale_mm)
     }
 }
 

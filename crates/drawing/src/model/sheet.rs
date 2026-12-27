@@ -35,22 +35,12 @@ impl DrawingSheetRecipe {
             name: name.into(),
             size: SHEET_SIZE_A3,
             orientation: SHEET_LANDSCAPE,
-            width_mm: 0.,
-            height_mm: 0.,
             border: true,
-            border_h_zones: 0,
-            border_v_zones: 0,
             border_h_label: ALPHABETICAL_BORDER_LABEL,
             border_v_label: ALPHABETICAL_BORDER_LABEL,
             title_block: "Default".into(),
             title_block_at: BOTTOM_RIGHT_TITLE_BLOCK,
-            revision: String::new(),
-            size_preset: String::new(),
-            exclude_from_count: false,
-            exclude_from_printing: false,
-            views: Vec::new(),
-            annotations: Vec::new(),
-            sketches: Vec::new(),
+            ..Self::default()
         }
     }
     /// Return the human-readable sheet size label shown in Edit Sheet and the title block.

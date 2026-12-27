@@ -56,18 +56,16 @@ impl DrawingSectionSpec {
             return Ok(None);
         }
         if along < 0.0 {
-            return Err(format!(
-                "a cutting line that turns back from {:?} to {:?}",
-                ends[0], ends[1]
-            ));
+            return Err(turned_back_error(ends));
         }
         // Rounding must not make a flat leg oblique.
         if across.abs() <= limit {
             end[1] = start[1];
         }
+        let open = [false; 2];
         Ok(Some(SectionLeg {
             ends_mm: [start, end],
-            open: [false; 2],
+            open,
         }))
     }
 
@@ -75,6 +73,13 @@ impl DrawingSectionSpec {
     fn on_line(&self, [x, y]: [f64; 2]) -> [f64; 2] {
         [self.line_direction(), self.arrow_direction()].map(|[dx, dy]| x * dx + y * dy)
     }
+}
+
+fn turned_back_error(ends: [[f64; 2]; 2]) -> String {
+    format!(
+        "a cutting line that turns back from {:?} to {:?}",
+        ends[0], ends[1]
+    )
 }
 
 fn is_half_section(section_type: Option<&str>) -> Result<bool, String> {

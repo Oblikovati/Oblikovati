@@ -76,51 +76,72 @@ pub fn projected_orientation(
         ProjectedDirection::Above => above,
         ProjectedDirection::Below => below,
         ProjectedDirection::Left => left,
-        ProjectedDirection::Right => right,
-        ProjectedDirection::Diagonal => BASE_VIEW_ISO,
+        _ => right,
     }
 }
 
+const ORTHO_NEIGHBORS: [(BaseViewOrientation, [BaseViewOrientation; 4]); 6] = [
+    (
+        BASE_VIEW_FRONT,
+        [
+            BASE_VIEW_TOP,
+            BASE_VIEW_BOTTOM,
+            BASE_VIEW_LEFT,
+            BASE_VIEW_RIGHT,
+        ],
+    ),
+    (
+        BASE_VIEW_BACK,
+        [
+            BASE_VIEW_TOP,
+            BASE_VIEW_BOTTOM,
+            BASE_VIEW_RIGHT,
+            BASE_VIEW_LEFT,
+        ],
+    ),
+    (
+        BASE_VIEW_TOP,
+        [
+            BASE_VIEW_BACK,
+            BASE_VIEW_FRONT,
+            BASE_VIEW_LEFT,
+            BASE_VIEW_RIGHT,
+        ],
+    ),
+    (
+        BASE_VIEW_BOTTOM,
+        [
+            BASE_VIEW_FRONT,
+            BASE_VIEW_BACK,
+            BASE_VIEW_LEFT,
+            BASE_VIEW_RIGHT,
+        ],
+    ),
+    (
+        BASE_VIEW_RIGHT,
+        [
+            BASE_VIEW_TOP,
+            BASE_VIEW_BOTTOM,
+            BASE_VIEW_FRONT,
+            BASE_VIEW_BACK,
+        ],
+    ),
+    (
+        BASE_VIEW_LEFT,
+        [
+            BASE_VIEW_TOP,
+            BASE_VIEW_BOTTOM,
+            BASE_VIEW_BACK,
+            BASE_VIEW_FRONT,
+        ],
+    ),
+];
+
 fn ortho_neighbors(base: BaseViewOrientation) -> Option<[BaseViewOrientation; 4]> {
-    Some(match base {
-        BASE_VIEW_FRONT => [
-            BASE_VIEW_TOP,
-            BASE_VIEW_BOTTOM,
-            BASE_VIEW_LEFT,
-            BASE_VIEW_RIGHT,
-        ],
-        BASE_VIEW_BACK => [
-            BASE_VIEW_TOP,
-            BASE_VIEW_BOTTOM,
-            BASE_VIEW_RIGHT,
-            BASE_VIEW_LEFT,
-        ],
-        BASE_VIEW_TOP => [
-            BASE_VIEW_BACK,
-            BASE_VIEW_FRONT,
-            BASE_VIEW_LEFT,
-            BASE_VIEW_RIGHT,
-        ],
-        BASE_VIEW_BOTTOM => [
-            BASE_VIEW_FRONT,
-            BASE_VIEW_BACK,
-            BASE_VIEW_LEFT,
-            BASE_VIEW_RIGHT,
-        ],
-        BASE_VIEW_RIGHT => [
-            BASE_VIEW_TOP,
-            BASE_VIEW_BOTTOM,
-            BASE_VIEW_FRONT,
-            BASE_VIEW_BACK,
-        ],
-        BASE_VIEW_LEFT => [
-            BASE_VIEW_TOP,
-            BASE_VIEW_BOTTOM,
-            BASE_VIEW_BACK,
-            BASE_VIEW_FRONT,
-        ],
-        _ => return None,
-    })
+    ORTHO_NEIGHBORS
+        .iter()
+        .find(|(k, _)| *k == base)
+        .map(|(_, v)| *v)
 }
 
 fn opposite_direction(direction: ProjectedDirection) -> ProjectedDirection {

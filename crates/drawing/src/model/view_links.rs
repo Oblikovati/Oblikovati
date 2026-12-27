@@ -124,11 +124,7 @@ impl DrawingDocument {
         // Without an arrow beside the base view, a letter in the caption has no meaning.
         let target = self.sheet_mut(sheet)?;
         let index = view_index(target, name)?;
-        target.views[index].alignment_callout = None;
-        target.views[index].set_label(DrawingViewLabelEdit {
-            show_label,
-            ..Default::default()
-        })
+        clear_alignment_callout(&mut target.views[index], show_label)
     }
 
     /// Keep the model at its place on the sheet, or keep its middle in the middle of the view.
@@ -165,6 +161,17 @@ impl DrawingDocument {
         self.sheet_mut(sheet)?.views[index].fixed_center_cm = Some(center_cm);
         Ok(())
     }
+}
+
+fn clear_alignment_callout(
+    view: &mut DrawingBaseViewDefinition,
+    show_label: Option<bool>,
+) -> Result<(), DrawingError> {
+    view.alignment_callout = None;
+    view.set_label(DrawingViewLabelEdit {
+        show_label,
+        ..Default::default()
+    })
 }
 
 fn linked_orientation(

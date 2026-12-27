@@ -211,19 +211,27 @@ pub fn sync_runs_with_text(runs: &[DrawingTextStyleRun], text: &str) -> Vec<Draw
         .collect();
     let new: Vec<char> = text.chars().collect();
     let (prefix, suffix) = common_affix_lengths(&old, &new);
-    let removed = old.len() - prefix - suffix;
     let mut styled = Vec::new();
     for (index, &letter) in new.iter().enumerate() {
-        let source = match index {
-            i if i < prefix => i,
-            i if i + suffix >= new.len() => i + old.len() - new.len(),
-            // A replaced part takes the style of the text that it replaces.
-            _ if removed > 0 => prefix,
-            _ => prefix.saturating_sub(1),
-        };
+        let source = run_source_index(index, (prefix, suffix), (old.len(), new.len()));
         push_styled(&mut styled, letter, old.get(source).map(|(_, run)| *run));
     }
     styled
+}
+
+fn run_source_index(
+    index: usize,
+    (prefix, suffix): (usize, usize),
+    (old_len, new_len): (usize, usize),
+) -> usize {
+    let removed = old_len - prefix - suffix;
+    match index {
+        i if i < prefix => i,
+        i if i + suffix >= new_len => i + old_len - new_len,
+        // A replaced part takes the style of the text that it replaces.
+        _ if removed > 0 => prefix,
+        _ => prefix.saturating_sub(1),
+    }
 }
 
 fn common_affix_lengths(old: &[(char, &DrawingTextStyleRun)], new: &[char]) -> (usize, usize) {

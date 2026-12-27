@@ -122,7 +122,7 @@ pub enum DrawingInspectionShape {
 }
 
 /// Persisted drawing general dimension annotation.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct DrawingDimensionDefinition {
     pub name: String,
@@ -241,43 +241,25 @@ impl DrawingDimensionDefinition {
         Self {
             name: name.into(),
             view_name: view_name.into(),
-            kind,
             anchor_start_mm,
             anchor_end_mm,
             text_position_mm,
             model_value_mm,
-            precision: None,
-            override_displayed_value: false,
-            displayed_value_override: String::new(),
-            hide_dimension_value: false,
+            ..Self::default_fields(kind)
+        }
+    }
+
+    fn default_fields(kind: DrawingDimensionKind) -> Self {
+        Self {
+            kind,
             text_template: default_text_template(),
-            text_alignment: DrawingTextAlignment::Center,
-            tolerance_method: DrawingToleranceMethod::Default,
-            upper_tolerance: 0.0,
-            lower_tolerance: 0.0,
             tolerance_precision: 2,
             hole_fit: default_hole_fit(),
             shaft_fit: default_shaft_fit(),
-            inspection_enabled: false,
-            inspection_shape: DrawingInspectionShape::None,
-            inspection_label: String::new(),
-            inspection_rate: String::new(),
             first_arrowhead_inside: true,
             second_arrowhead_inside: true,
             leader: kind == DrawingDimensionKind::Radius,
-            line_through_mm: None,
-            first_arrowhead_style: DrawingArrowheadStyle::ByStyle,
-            second_arrowhead_style: DrawingArrowheadStyle::ByStyle,
-            style_name: None,
-            baseline_set_id: None,
-            wire_type: None,
-            value_deg: 0.0,
-            prefix: String::new(),
-            suffix: String::new(),
-            dual_unit: false,
-            retrieved_from: None,
-            start_on: None,
-            end_on: None,
+            ..Self::default()
         }
     }
 
@@ -349,21 +331,26 @@ impl DrawingDimensionDefinition {
         if self.hide_dimension_value {
             return self.format_hidden(inspection_shape);
         }
+        self.apply_tolerance(self.tolerance_ctx(type_str, style, inspection_shape))
+    }
+
+    fn tolerance_ctx<'a>(
+        &self,
+        type_str: Option<&str>,
+        style: &'a DrawingDimensionStyle,
+        inspection_shape: DrawingInspectionShape,
+    ) -> super::dimension_tolerance::ToleranceFormatCtx<'a> {
         let prec = self.effective_precision(style);
         let nominal_val = self.model_value_in_style_units(style);
-        let nominal = self.format_nominal(style, nominal_val, prec, type_str);
-        let symbol = self.dimension_symbol(type_str);
-        let tol_prec = self.tolerance_precision.min(8) as usize;
-        let ctx = super::dimension_tolerance::ToleranceFormatCtx {
-            nominal,
-            symbol,
+        super::dimension_tolerance::ToleranceFormatCtx {
+            nominal: self.format_nominal(style, nominal_val, prec, type_str),
+            symbol: self.dimension_symbol(type_str),
             nominal_val,
             prec,
-            tol_prec,
+            tol_prec: self.tolerance_precision.min(8) as usize,
             style,
             inspection_shape,
-        };
-        self.apply_tolerance(ctx)
+        }
     }
 
     fn wire_core_text(&self, type_str: &str, style: &DrawingDimensionStyle) -> String {

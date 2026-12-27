@@ -92,20 +92,43 @@ fn csv_columns(
     use_first_row_as_headers: bool,
 ) -> Vec<TableColumnDefinition> {
     (0..col_count)
-        .map(|idx| TableColumnDefinition {
-            id: idx,
-            heading: if use_first_row_as_headers {
-                first_row.get(idx).cloned().unwrap_or_default()
-            } else {
-                String::new()
-            },
-            width_mm: 28.0,
-            heading_justification: TableJustification::Center,
-            value_justification: TableJustification::Left,
-            use_default_formatting: true,
-            unit_format: TableColumnUnitFormat::default(),
-        })
+        .map(|id| csv_column(id, first_row, use_first_row_as_headers))
         .collect()
+}
+
+fn csv_column(id: usize, first_row: &[String], use_headers: bool) -> TableColumnDefinition {
+    let heading = use_headers
+        .then(|| first_row.get(id).cloned().unwrap_or_default())
+        .unwrap_or_default();
+    TableColumnDefinition {
+        id,
+        heading,
+        width_mm: 28.0,
+        heading_justification: TableJustification::Center,
+        value_justification: TableJustification::Left,
+        use_default_formatting: true,
+        unit_format: TableColumnUnitFormat::default(),
+    }
+}
+
+fn populate_csv_table(
+    table: &mut DrawingGeneralTableDefinition,
+    parsed: Vec<Vec<String>>,
+    col_count: usize,
+    path: String,
+    use_of_first_row: TableFirstRow,
+) {
+    let use_headers = use_of_first_row == TableFirstRow::Headings;
+    let first_is_data = use_of_first_row == TableFirstRow::Data;
+    table.columns = csv_columns(&parsed[0], col_count, use_headers);
+    let data = data_rows(parsed, col_count, first_is_data);
+    table.rows = data
+        .iter()
+        .cloned()
+        .enumerate()
+        .map(|(k, r)| source_row(k, r))
+        .collect();
+    table.source = csv_source(path, use_headers, first_is_data, data);
 }
 
 fn csv_source(
@@ -132,19 +155,12 @@ impl DrawingGeneralTableDefinition {
         use_of_first_row: TableFirstRow,
     ) -> Result<Self, DrawingError> {
         let parsed = parse_csv_rows(content);
-        let Some(first_row) = parsed.first() else {
+        if parsed.is_empty() {
             return Err(DrawingError("CSV table source: file is empty".into()));
-        };
-        let use_headers = use_of_first_row == TableFirstRow::Headings;
-        let first_is_data = use_of_first_row == TableFirstRow::Data;
+        }
         let col_count = parsed.iter().map(Vec::len).max().unwrap_or(1).max(1);
         let mut table = Self::empty(name, origin_mm, col_count, 0);
-        table.columns = csv_columns(first_row, col_count, use_headers);
-        let data = data_rows(parsed, col_count, first_is_data);
-        table.rows = (0..data.len())
-            .map(|k| source_row(k, data[k].clone()))
-            .collect();
-        table.source = csv_source(path.into(), use_headers, first_is_data, data);
+        populate_csv_table(&mut table, parsed, col_count, path.into(), use_of_first_row);
         Ok(table)
     }
 

@@ -108,11 +108,7 @@ fn check_slice_sketch_and_name(
     view_name: &str,
     spec: &DrawingSliceSpec,
 ) -> Result<(), DrawingError> {
-    let has_sketch = views
-        .iter()
-        .find(|v| v.name == spec.source_view)
-        .is_some_and(|v| v.sketches.iter().any(|s| s.name == spec.source_sketch));
-    if !has_sketch {
+    if !has_source_sketch(views, spec) {
         return Err(DrawingError(format!(
             "slice source sketch {:?}: not found on related view {:?}",
             spec.source_sketch, spec.source_view
@@ -125,6 +121,13 @@ fn check_slice_sketch_and_name(
         )));
     }
     Ok(())
+}
+
+fn has_source_sketch(views: &[DrawingBaseViewDefinition], spec: &DrawingSliceSpec) -> bool {
+    views
+        .iter()
+        .find(|v| v.name == spec.source_view)
+        .is_some_and(|v| v.sketches.iter().any(|s| s.name == spec.source_sketch))
 }
 
 impl DrawingDocument {

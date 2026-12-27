@@ -97,13 +97,7 @@ pub(super) fn revision_table(
     let headings = ["REV".into(), "DATE".into(), "DESCRIPTION".into()];
     let cells: Vec<_> = rows
         .iter()
-        .map(|row| {
-            [
-                row.revision.clone(),
-                row.date.clone(),
-                row.description.clone(),
-            ]
-        })
+        .map(|r| [r.revision.clone(), r.date.clone(), r.description.clone()])
         .collect();
     grid_table(
         origin,

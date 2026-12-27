@@ -62,7 +62,7 @@ pub enum TableDataSource {
 }
 
 /// Complete persisted definition of a drawing general table.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct DrawingGeneralTableDefinition {
     pub name: String,
@@ -165,22 +165,22 @@ impl DrawingGeneralTableDefinition {
         Self {
             name,
             origin_mm,
+            columns,
+            rows,
+            ..Self::styled_defaults()
+        }
+    }
+
+    fn styled_defaults() -> Self {
+        Self {
             title: default_title(),
             show_title: true,
             title_text_style: default_text_style(),
             header_text_style: default_text_style(),
             data_text_style: default_text_style(),
-            direction: TableDirection::TopDown,
-            heading_placement: TableHeadingPlacement::Top,
             line_spacing: default_line_spacing(),
-            wrap_direction: TableWrapDirection::Right,
-            auto_wrap_enabled: false,
-            auto_wrap_mode: TableAutoWrapMode::MaximumRows,
             auto_wrap_count: default_auto_wrap_count(),
-            rotation_deg: 0,
-            source: TableDataSource::Empty,
-            columns,
-            rows,
+            ..Self::default()
         }
     }
 

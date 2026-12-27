@@ -64,11 +64,7 @@ impl DrawingDocument {
         if anchor.is_empty() {
             return self.free_view(sheet, name, justification);
         }
-        if anchor == name {
-            return Err(DrawingError(format!(
-                "drawing: cannot align view {name:?} to itself"
-            )));
-        }
+        ensure_not_self_align(name, anchor)?;
         if self.apply_view_alignment(sheet, name, anchor, alignment, justification)? {
             self.set_projected_view_alignment(sheet, name, false, "", Some(anchor))?;
         }
@@ -144,6 +140,15 @@ fn ensure_unique_view_name(
     Ok(())
 }
 
+fn ensure_not_self_align(name: &str, anchor: &str) -> Result<(), DrawingError> {
+    if anchor == name {
+        return Err(DrawingError(format!(
+            "drawing: cannot align view {name:?} to itself"
+        )));
+    }
+    Ok(())
+}
+
 pub(super) fn commit_base_view_edit(
     sheet: usize,
     target: &mut super::DrawingSheetRecipe,
@@ -151,25 +156,29 @@ pub(super) fn commit_base_view_edit(
     edit: super::DrawingBaseViewEdit<'_>,
     standard: oblikovati_api::types::DraftingStandard,
 ) -> Result<(), DrawingError> {
-    let prev = &target.views[index];
-    let (old_name, old_ori) = (prev.name.clone(), prev.orientation);
-    let base_center = [prev.center_x_mm, prev.center_y_mm];
+    let prev = target.views[index].clone();
     let updated = apply_base_view_edit(sheet, &target.views, index, edit)?;
-    let (new_name, new_ori, new_scale) = (updated.name.clone(), updated.orientation, updated.scale);
-    target.views[index] = updated;
-    cascade_base_view_edit(
-        &mut target.views,
-        CascadeCtx {
-            old_name: &old_name,
-            new_name: &new_name,
-            old_ori,
-            new_ori,
-            base_center,
-            new_scale,
-            standard,
-        },
-    );
+    target.views[index] = updated.clone();
+    cascade_after_base_edit(&mut target.views, &prev, &updated, standard);
     Ok(())
+}
+
+fn cascade_after_base_edit(
+    views: &mut [DrawingBaseViewDefinition],
+    prev: &DrawingBaseViewDefinition,
+    updated: &DrawingBaseViewDefinition,
+    standard: oblikovati_api::types::DraftingStandard,
+) {
+    let ctx = CascadeCtx {
+        old_name: &prev.name,
+        new_name: &updated.name,
+        old_ori: prev.orientation,
+        new_ori: updated.orientation,
+        base_center: [prev.center_x_mm, prev.center_y_mm],
+        new_scale: updated.scale,
+        standard,
+    };
+    cascade_base_view_edit(views, ctx);
 }
 
 struct CascadeCtx<'a> {
@@ -207,12 +216,11 @@ fn apply_edited_properties(
         apply_scale_link(views, updated, linked);
     }
     if edit.show_label.is_some() || edit.label_text.is_some() {
-        let label = super::DrawingViewLabelEdit {
+        updated.set_label(super::DrawingViewLabelEdit {
             text: edit.label_text,
             show_label: edit.show_label,
             ..Default::default()
-        };
-        updated.set_label(label)?;
+        })?;
     }
     Ok(())
 }

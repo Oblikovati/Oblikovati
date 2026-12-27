@@ -28,7 +28,7 @@ pub struct DrawingRecipe {
     pub length_unit: Option<DrawingLinearUnit>,
 }
 /// One owned sheet definition; view definitions do not claim an evaluated projection.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct DrawingSheetRecipe {
     pub name: String,
