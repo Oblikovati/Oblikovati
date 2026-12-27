@@ -37,7 +37,11 @@ fn verify_extrude_panel_and_a11y(rt: &mut DesktopRuntime<MemoryDocumentFiles>) {
 fn each_part_panel_has_a_tool_that_refuses_an_empty_panel() {
     let _guard = super::lock_gui_runtime();
     let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
-    let editors = [PartPanelKind::IPart, PartPanelKind::ExportObjects];
+    let editors = [
+        PartPanelKind::IPart,
+        PartPanelKind::ExportObjects,
+        PartPanelKind::ShapeGenerator,
+    ];
     for kind in editors {
         rt.start_command(kind.command_id()).unwrap();
         assert_eq!(rt.active_part_panel(), None, "{kind:?} shows an open part");
@@ -72,6 +76,35 @@ fn a_decal_is_refused_by_name() {
     let error = rt.start_command("Create.Decal").unwrap_err();
     assert!(error.contains("Create.Decal is not available"), "{error}");
     assert!(rt.active_part_panel().is_none());
+}
+
+#[test]
+fn shape_generator_panel_edits_and_stores_study_settings_on_active_part() {
+    let _guard = super::lock_gui_runtime();
+    let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
+    super::call_wire(
+        &mut rt,
+        oblikovati_api::wire::METHOD_DOCUMENTS_CREATE,
+        serde_json::json!({"type": "part"}),
+    );
+    rt.start_command("Part.ShapeGenerator").unwrap();
+    assert_eq!(rt.active_part_panel(), Some(PartPanelKind::ShapeGenerator));
+    rt.handle_property_panel_event(&PropertyPanelEvent::FieldChanged {
+        field_id: "name".into(),
+        value: oblikovati_command_core::PanelValue::Text("Study Alpha".into()),
+    });
+    rt.handle_property_panel_event(&PropertyPanelEvent::Ok);
+    assert!(rt.active_part_panel().is_none());
+    let part = rt
+        .workspace()
+        .active_document()
+        .and_then(|doc| doc.as_part())
+        .expect("active part");
+    let study = part
+        .document()
+        .shape_generator_study()
+        .expect("stored study");
+    assert_eq!(study.name, "Study Alpha");
 }
 
 #[test]
