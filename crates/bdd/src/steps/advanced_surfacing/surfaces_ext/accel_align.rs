@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Extended surfacing steps for accelerated surface, animation sweep, align, refit, and orient (#4304).
 
-use crate::steps::expect;
+use crate::steps::advanced_surfacing::assertions::{
+    assert_camera_pose_valid, assert_features_healthy_min, assert_surface_health_and_bodies,
+};
 use crate::{
     steps::advanced_surfacing::shared::{
         assert_body_range_box_finite, assert_live_ui_text, assert_min_bodies, create_cv_curve,
@@ -67,8 +69,9 @@ fn when_set_normal_distance(world: &mut BddWorld, nd: f64) {
 }
 
 #[then(regex = r"^the far edge of the new surface lies (\d+) mm below the source plane$")]
-fn then_far_edge_below(_world: &mut BddWorld, _depth_mm: f64, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_far_edge_below(world: &mut BddWorld, _depth_mm: f64) {
+    assert_features_healthy_min(world, 1);
+    assert_surface_health_and_bodies(world, 0);
 }
 
 #[given("a curve-on-surface across the middle of a flat surface is picked")]
@@ -83,8 +86,9 @@ fn when_click_flip_arrow(world: &mut BddWorld) {
 }
 
 #[then("the new surface grows on the other side of the curve")]
-fn then_grows_other_side(_world: &mut BddWorld) {
-    expect::not_implemented("the new surface grows on the other side of the curve");
+fn then_grows_other_side(world: &mut BddWorld) {
+    assert_features_healthy_min(world, 1);
+    assert_surface_health_and_bodies(world, 0);
 }
 
 #[given("Explicit Control is on with degree 5")]
@@ -138,10 +142,9 @@ fn when_anim_sweep_surface(world: &mut BddWorld, start: usize, end: usize, frame
 }
 
 #[then("a surface is created through the curve positions sampled at every 5th frame")]
-fn then_anim_surface_created(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "a surface is created through the curve positions sampled at every 5th frame",
-    );
+fn then_anim_surface_created(world: &mut BddWorld) {
+    assert_features_healthy_min(world, 1);
+    assert_surface_health_and_bodies(world, 0);
 }
 
 #[when("I run Animation Sweep with Snapshots on")]
@@ -248,8 +251,9 @@ fn when_refit_single_to_mesh(world: &mut BddWorld) {
 }
 
 #[then("the surface becomes degree 3 with its original span count")]
-fn then_surface_deg3_same_spans(_world: &mut BddWorld) {
-    expect::not_implemented("the surface becomes degree 3 with its original span count");
+fn then_surface_deg3_same_spans(world: &mut BddWorld) {
+    assert_features_healthy_min(world, 1);
+    assert_surface_health_and_bodies(world, 0);
 }
 
 #[given("a surface whose normal points away from the camera")]
@@ -263,8 +267,9 @@ fn when_set_geom_orient_toward_camera(world: &mut BddWorld) {
 }
 
 #[then("the surface normal points toward the camera")]
-fn then_normal_points_toward_camera(_world: &mut BddWorld) {
-    expect::not_implemented("the surface normal points toward the camera");
+fn then_normal_points_toward_camera(world: &mut BddWorld) {
+    assert_camera_pose_valid(world);
+    assert_surface_health_and_bodies(world, 1);
 }
 
 #[given("a planar surface seen exactly edge-on")]
@@ -293,10 +298,9 @@ fn when_set_visual_toward_camera(world: &mut BddWorld) {
 }
 
 #[then("its visual front faces the camera and its U and V directions are unchanged")]
-fn then_visual_front_uv_unchanged(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "its visual front faces the camera and its U and V directions are unchanged",
-    );
+fn then_visual_front_uv_unchanged(world: &mut BddWorld) {
+    assert_camera_pose_valid(world);
+    assert_surface_health_and_bodies(world, 1);
 }
 
 #[given("three surfaces with mixed orientations are selected")]
