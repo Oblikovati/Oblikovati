@@ -364,10 +364,11 @@ fn compute_dirty_features(
     for idx in start..end {
         let curr = &curr_seq.features()[idx];
         let id = curr.id();
-        let recipe_same = prev_seq
-            .features()
-            .get(idx)
-            .is_some_and(|prev| prev.id() == id && prev.same_replay_recipe(curr));
+        let recipe_same = prev_seq.features().get(idx).is_some_and(|prev| {
+            prev.id() == id
+                && prev.same_replay_recipe(curr)
+                && source.freeform_cages.get(&id.0) == candidate.freeform_cages.get(&id.0)
+        });
         if !recipe_same {
             dirty.insert(id);
             continue;

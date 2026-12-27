@@ -6,18 +6,24 @@ use super::{
     body_resolution::resolve_body_face,
 };
 use crate::{
+    document::FreeformCageEdits,
     feature::{
         FeatureId,
         freeform::FreeformDefinition,
+        surfacing_feature::{
+            SubdEdgeCrease, SurfacingFeatureDefinition, SurfacingOperation, freeform_to_subd_cage,
+        },
         work_axis::WorkAxisReferenceExt,
         work_plane::{WorkPlaneReference, WorkPlaneResolver},
     },
+    history::DocumentSnapshot,
     sketch::SketchPlane,
 };
 
 impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationFailure> {
     pub(super) fn evaluate_freeform(
         &mut self,
+        snapshot: &DocumentSnapshot,
         backend: &mut crate::kernel::PartKernelEvaluator<'_>,
         feature: FeatureId,
         definition: &FreeformDefinition,
@@ -26,6 +32,13 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         // and only publishes a solid B-rep body upon Finish Freeform.
         if !definition.is_finished() {
             return Ok(());
+        }
+        if let Some(edits) = snapshot
+            .freeform_cages
+            .get(&feature.0)
+            .filter(|e| e.has_edits())
+        {
+            return self.evaluate_edited_freeform(snapshot, backend, feature, definition, edits);
         }
         let bodies = &self.bodies;
         let lineage = &self.body_lineage;
@@ -47,6 +60,49 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
             .map_err(PartFeatureFailure::BodyReference)?;
         self.bodies.insert(feature.into(), result);
         Ok(())
+    }
+
+    fn evaluate_edited_freeform(
+        &mut self,
+        snapshot: &DocumentSnapshot,
+        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
+        feature: FeatureId,
+        definition: &FreeformDefinition,
+        edits: &FreeformCageEdits,
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
+        let op = build_edited_subd_op(snapshot, definition, edits)
+            .map_err(PartFeatureFailure::BodyReference)?;
+        let def = SurfacingFeatureDefinition::new(op).map_err(PartFeatureFailure::BodyReference)?;
+        self.evaluate_surfacing_feature(snapshot, backend, feature, &def)
+    }
+}
+
+fn build_edited_subd_op(
+    snapshot: &DocumentSnapshot,
+    definition: &FreeformDefinition,
+    edits: &FreeformCageEdits,
+) -> Result<SurfacingOperation, String> {
+    let mut cage = freeform_to_subd_cage(snapshot, definition)?;
+    apply_cage_offsets(&mut cage.vertices, edits);
+    let edge_creases = edits
+        .edge_creases
+        .iter()
+        .map(|(&[v0, v1], &sharpness)| SubdEdgeCrease { v0, v1, sharpness })
+        .collect();
+    Ok(SurfacingOperation::SubdSurface {
+        vertices: cage.vertices,
+        faces: cage.faces,
+        subdiv_levels: edits.level.clamp(1, 3) as usize,
+        edge_creases,
+        vertex_creases: std::collections::BTreeMap::new(),
+    })
+}
+
+fn apply_cage_offsets(vertices: &mut [[f64; 3]], edits: &FreeformCageEdits) {
+    for (&idx, &delta) in &edits.vertex_offsets {
+        if let Some(v) = vertices.get_mut(idx) {
+            *v = [v[0] + delta[0], v[1] + delta[1], v[2] + delta[2]];
+        }
     }
 }
 

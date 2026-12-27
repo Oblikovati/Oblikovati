@@ -162,3 +162,61 @@ fn collection_visibility_color_and_design_view_collection_visibility_affect_disp
         baseline
     );
 }
+
+fn max_z(ws: &mut Workspace<MemoryDocumentFiles>) -> f64 {
+    let snap = ws.active_display_snapshot().unwrap().unwrap();
+    snap.faces
+        .iter()
+        .flat_map(|f| f.triangles.iter().flatten())
+        .map(|p| p[2])
+        .fold(f64::NEG_INFINITY, f64::max)
+}
+
+#[test]
+fn freeform_cage_edits_change_live_evaluated_geometry() {
+    let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    let mut guids = SeqGuids::default();
+    let fid = {
+        let host = WorkspaceHost::new(&mut ws, &mut guids, "0.172.0");
+        call(
+            &host,
+            METHOD_DOCUMENTS_CREATE,
+            json!({"type": "part", "name": "FreeformLive"}),
+        );
+        let added = call(
+            &host,
+            METHOD_FEATURES_ADD,
+            json!({
+                "kind": featureargs::KIND_FREEFORM_BOX,
+                "args": { "sizeX": "2 cm", "sizeY": "2 cm", "sizeZ": "2 cm" }
+            }),
+        );
+        added["id"].as_u64().unwrap()
+    };
+
+    let before_z = max_z(&mut ws);
+    assert!(before_z.is_finite(), "expected freeform box geometry");
+
+    {
+        let host = WorkspaceHost::new(&mut ws, &mut guids, "0.172.0");
+        call(
+            &host,
+            METHOD_FREEFORM_SET_LEVEL,
+            json!({"id": fid, "level": 1}),
+        );
+        let cage = call(&host, METHOD_FREEFORM_GET_CAGE, json!({"id": fid}));
+        let count = cage["vertices"].as_array().unwrap().len();
+        let all: Vec<i64> = (0..count as i64).collect();
+        call(
+            &host,
+            METHOD_FREEFORM_MOVE_VERTICES,
+            json!({"id": fid, "vertices": all, "translation": [0.0, 0.0, 5.0]}),
+        );
+    }
+
+    let after_z = max_z(&mut ws);
+    assert!(
+        after_z > before_z + 2.0,
+        "expected freeform cage vertex move to lift live geometry (before={before_z}, after={after_z})"
+    );
+}
