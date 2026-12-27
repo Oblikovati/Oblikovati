@@ -412,11 +412,18 @@ impl PartKernelEvaluator<'_> {
     }
     delegate_named_body_eval! {
         @create
-        evaluate_derived_part(crate::feature::derived_part::ResolvedDerivedPart) => evaluate_named_derived_part;
         evaluate_boundary_patch(crate::feature::boundary_patch::ResolvedBoundaryPatch<'_>) => evaluate_named_boundary_patch;
         evaluate_freeform(crate::feature::freeform::ResolvedFreeform) => evaluate_named_freeform;
         evaluate_non_parametric_base(crate::feature::non_parametric_base::ResolvedNonParametricBase) => evaluate_named_non_parametric_base;
         evaluate_surfacing_feature(crate::feature::surfacing_feature::ResolvedSurfacingFeature) => evaluate_named_surfacing_feature;
+    }
+    pub(crate) fn evaluate_derived_part(
+        &mut self,
+        feature: FeatureId,
+        input: crate::feature::derived_part::ResolvedDerivedPart,
+    ) -> Result<Vec<NamedSolid>, PartFeatureFailure<EvaluationFailure>> {
+        self.record_evaluation();
+        self.evaluate_named_derived_part(feature, input)
     }
     pub(crate) fn evaluate_stitch(
         &mut self,

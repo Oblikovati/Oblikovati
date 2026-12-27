@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Vertical `FeatureSlice` for `Create.Derive`: the panel of a derived part (#4424).
 use super::{KIND_DERIVE, derive};
-use crate::features::{
-    field::{picks, size, toggle},
-    panel_input::{PanelInput, PanelRequest},
-    shown_fields::missing_selection,
-    spec::{open_section, prelude::*},
+use crate::{
+    feature::derived_part::DeriveStyle,
+    features::{
+        field::{choice, picks, size, toggle},
+        panel_input::{PanelInput, PanelRequest},
+        panel_values::choice_value,
+        shown_fields::missing_selection,
+        spec::{open_section, prelude::*},
+    },
 };
 use serde_json::json;
 
@@ -24,6 +28,12 @@ const SECTIONS: &[SectionBlueprint] = &[open_section(
             label: "Source Part File",
             required: true,
         },
+        choice(
+            "style",
+            "Derive Style",
+            &["SingleSolid", "MaintainSolids"],
+            "SingleSolid",
+        ),
         size("scale", "Scale Factor", Dimension::Unitless, "1"),
         toggle("mirror", "Mirror Part", false),
         picks(PLANE, PLANE_LABEL, SelectorKind::WorkPlane, 0, Some(1)),
@@ -52,6 +62,7 @@ pub(crate) const SPEC: PartSliceSpec = modify_slice_spec(ModifySliceConfig {
 fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let mut args = json!({
         "sourcePath": input.text(SOURCE)?,
+        "style": input.choice("style")?,
         "scale": input.number("scale")?,
     });
     if input.toggle("mirror")? {
@@ -80,8 +91,13 @@ fn hydrate_edit(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelVa
         return InitialPanelValues::new();
     };
     let plane = derived.mirror_plane().map(derive::plane_ref);
+    let style = match derived.style() {
+        DeriveStyle::MaintainSolids => "MaintainSolids",
+        _ => "SingleSolid",
+    };
     panel_map([
         (SOURCE, PanelValue::Text(derived.source_path().into())),
+        ("style", choice_value(style)),
         ("scale", PanelValue::Expression(derived.scale().to_string())),
         ("mirror", PanelValue::Toggle(plane.is_some())),
         (PLANE, sel_val(plane.into_iter().collect())),
