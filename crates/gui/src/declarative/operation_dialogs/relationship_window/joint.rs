@@ -215,12 +215,7 @@ fn draw_end_value(
 ) {
     ui.same_line_with_pos(FIELD_COLUMN);
     ui.set_next_item_width(-1.);
-    let kept = if range.kept[index].is_empty() {
-        rows.zero
-    } else {
-        &range.kept[index]
-    };
-    let kept = kept.to_owned();
+    let kept = kept_or_zero(&range.kept[index], rows.zero);
     let value = range.end_mut(index);
     let is_active = has_motion && value.is_some();
     let _disabled = ui.begin_disabled(!is_active);
@@ -232,6 +227,10 @@ fn draw_end_value(
     if changed && is_active {
         *value = Some(text);
     }
+}
+
+fn kept_or_zero(kept: &str, zero: &str) -> String {
+    if kept.is_empty() { zero } else { kept }.to_owned()
 }
 
 /// The question about a selection that can give an unwanted result.

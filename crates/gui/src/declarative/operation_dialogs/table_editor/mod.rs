@@ -125,17 +125,16 @@ fn draw_editor_contents(
     buttons(ui, draft, asked);
 }
 
+const TOOLBAR_DIALOGS: [(&str, fn(&Table) -> Dialog); 3] = [
+    ("Table Layout", Dialog::layout),
+    ("Column Chooser", Dialog::columns),
+    ("Sort", Dialog::sort),
+];
+
 /// The commands of the editor, and the file that the rows come from.
 fn toolbar(ui: &Ui, table: &Table, folder: &str) -> Option<Dialog> {
     let mut opened = None;
-    for (idx, (label, make)) in [
-        ("Table Layout", Dialog::layout as fn(&Table) -> Dialog),
-        ("Column Chooser", Dialog::columns),
-        ("Sort", Dialog::sort),
-    ]
-    .into_iter()
-    .enumerate()
-    {
+    for (idx, (label, make)) in TOOLBAR_DIALOGS.into_iter().enumerate() {
         if idx > 0 {
             ui.same_line();
         }

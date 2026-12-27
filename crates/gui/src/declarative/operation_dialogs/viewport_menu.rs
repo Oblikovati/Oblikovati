@@ -196,9 +196,9 @@ fn draw_popup(
     if shows_sectors(menu, look) {
         draw_sectors(ui, state, menu, look, actions);
     }
-    menu.rows
-        .iter()
-        .for_each(|r| draw_row(ui, state, r, actions));
+    for row in &menu.rows {
+        draw_row(ui, state, row, actions);
+    }
     true
 }
 
@@ -248,7 +248,8 @@ fn draw_grid(
             if column > 0 {
                 ui.same_line();
             }
-            match menu.sectors.iter().find(|s| Some(s.quadrant) == quadrant) {
+            let found = menu.sectors.iter().find(|s| Some(s.quadrant) == quadrant);
+            match found {
                 Some(s) => draw_sector(ui, state, &s.row, (icons, style, size), actions),
                 None => ui.dummy(size),
             }

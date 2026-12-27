@@ -145,22 +145,24 @@ impl DimensionPropertiesUi {
     ) -> Option<GuiDimensionAction> {
         let mut asked = None;
         if button(ui, "OK", true) {
-            asked = Some(
-                self.change(shown, true)
-                    .unwrap_or(GuiDimensionAction::CloseProperties),
-            );
+            let close = GuiDimensionAction::CloseProperties;
+            asked = Some(self.change(shown, true).unwrap_or(close));
         }
         ui.same_line();
         if button(ui, "Apply", self.dimension.dirty || self.document.dirty) {
             asked = self.change(shown, false);
         }
         ui.same_line();
-        let escape =
-            !self.refused && ui.is_window_focused() && ui.is_key_pressed_no_repeat(Key::Escape);
-        if button(ui, "Cancel", true) || escape {
+        if self.cancel_requested(ui) {
             asked = Some(GuiDimensionAction::CloseProperties);
         }
         asked
+    }
+
+    fn cancel_requested(&self, ui: &Ui) -> bool {
+        let escape =
+            !self.refused && ui.is_window_focused() && ui.is_key_pressed_no_repeat(Key::Escape);
+        button(ui, "Cancel", true) || escape
     }
 
     /// The changes of both pages; `None` when the user changed nothing that can be applied.
@@ -180,14 +182,16 @@ impl DimensionPropertiesUi {
         }
         self.dimension.dirty &= dimension.is_none();
         self.document.dirty = false;
-        let change = GuiDimensionPropertiesChange {
-            document: shown.document,
-            parameter: shown.parameter,
-            settings,
-            dimension,
-            close,
-        };
-        Some(GuiDimensionAction::ApplyProperties(Box::new(change)))
+        let (document, parameter) = (shown.document, shown.parameter);
+        Some(GuiDimensionAction::ApplyProperties(Box::new(
+            GuiDimensionPropertiesChange {
+                document,
+                parameter,
+                settings,
+                dimension,
+                close,
+            },
+        )))
     }
 
     /// The window with the cause of a refusal; true when the user closed it.

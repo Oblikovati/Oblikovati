@@ -76,25 +76,24 @@ fn draw_row(ui: &Ui, title: &str, index: usize, draft: &mut ToleranceTable) -> b
     } else {
         " "
     };
-    if ui.sign_button(
-        format!("{sign}##header-{index}"),
-        &format!("{title} Row {number} Header"),
-        HEADER_SIZE,
-    ) {
+    let header_name = format!("{title} Row {number} Header");
+    if ui.sign_button(format!("{sign}##header-{index}"), &header_name, HEADER_SIZE) {
         draft.selected = Some(index);
     }
     ui.same_line();
+    draw_row_fields(ui, title, index, draft)
+}
+
+fn draw_row_fields(ui: &Ui, title: &str, index: usize, draft: &mut ToleranceTable) -> bool {
+    let (number, row) = (index + 1, &mut draft.rows[index]);
     ui.set_next_item_width(PRECISION_WIDTH);
-    let row = &mut draft.rows[index];
-    let mut changed = choose_precision(
-        ui,
-        &format!("##{title} Row {number} Precision"),
-        &mut row.precision,
-    );
+    let prec_label = format!("##{title} Row {number} Precision");
+    let mut changed = choose_precision(ui, &prec_label, &mut row.precision);
     ui.same_line();
     ui.set_next_item_width(TOLERANCE_WIDTH);
+    let tol_id = format!("##tolerance-{index}");
     changed |= ui
-        .input_text(format!("##tolerance-{index}"), &mut row.tolerance)
+        .input_text(tol_id, &mut row.tolerance)
         .auto_select_all(true)
         .build();
     record_input(

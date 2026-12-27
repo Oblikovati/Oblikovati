@@ -150,19 +150,23 @@ fn draw_answers(
 ) {
     let apply = GuiShellAction::SetConstraintFilters(staged);
     if ui.push_button("OK") {
-        ui.close_current_popup();
-        actions.extend([apply.clone(), GuiShellAction::CloseConstraintFilters]);
+        close_with(ui, actions, Some(apply.clone()));
     }
     ui.same_line();
     if ui.push_button("Cancel") {
-        ui.close_current_popup();
-        actions.push(GuiShellAction::CloseConstraintFilters);
+        close_with(ui, actions, None);
     }
     ui.same_line();
     let _gray = ui.begin_disabled(staged == current);
     if ui.push_button("Apply") {
         actions.push(apply);
     }
+}
+
+fn close_with(ui: &Ui, actions: &mut Vec<GuiShellAction>, extra: Option<GuiShellAction>) {
+    ui.close_current_popup();
+    actions.extend(extra);
+    actions.push(GuiShellAction::CloseConstraintFilters);
 }
 
 #[cfg(test)]

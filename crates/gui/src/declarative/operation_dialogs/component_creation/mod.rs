@@ -161,10 +161,7 @@ impl ComponentCreationUi {
     fn structure_row(&mut self, ui: &Ui) {
         ui.plain_text("Default BOM Structure");
         ui.set_next_item_width(NAME_WIDTH);
-        let present = STRUCTURES
-            .iter()
-            .find(|(s, _)| *s == self.draft.structure)
-            .map_or("", |(_, label)| label);
+        let present = self.present_structure_label();
         let name = format!("Default BOM Structure: {present}");
         if let Some(_list) = ui
             .drop_list("##component-structure", present)
@@ -178,6 +175,13 @@ impl ComponentCreationUi {
         if ui.check_row("Virtual Component", &mut is_virtual) {
             self.draft.set_virtual(is_virtual);
         }
+    }
+
+    fn present_structure_label(&self) -> &'static str {
+        STRUCTURES
+            .iter()
+            .find_map(|(s, l)| (*s == self.draft.structure).then_some(*l))
+            .unwrap_or("")
     }
 
     fn structure_choices(&mut self, ui: &Ui) {

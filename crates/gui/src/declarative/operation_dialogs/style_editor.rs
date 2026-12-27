@@ -89,9 +89,7 @@ impl StyleEditorUi {
             crate::accessibility::record_dialog(ui, WINDOW);
             self.contents(ui, shown, &mut asked);
         });
-        if !open {
-            asked.push(GuiStyleEditorAction::Close);
-        }
+        asked.extend((!open).then_some(GuiStyleEditorAction::Close));
         actions.extend(asked.into_iter().map(GuiShellAction::StyleEditor));
     }
 

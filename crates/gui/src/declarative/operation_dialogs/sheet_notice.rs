@@ -28,14 +28,10 @@ impl SheetNoticeUi {
             return;
         };
         self.open = asked;
-        let Some(_notice) = ui
-            .modal_popup_config(title)
-            .always_auto_resize(true)
-            .begin_popup()
-        else {
-            return;
-        };
-        draw_notice_body(ui, title, state.sheet_notice.as_ref(), actions);
+        let config = ui.modal_popup_config(title).always_auto_resize(true);
+        if let Some(_notice) = config.begin_popup() {
+            draw_notice_body(ui, title, state.sheet_notice.as_ref(), actions);
+        }
     }
 }
 

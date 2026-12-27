@@ -136,6 +136,17 @@ impl OperationDialogs {
         look: &viewport_menu::ViewportMenuLook<'_>,
         actions: &mut Vec<GuiShellAction>,
     ) {
+        self.draw_sketch_and_view_dialogs(ui, request, look, actions);
+        self.draw_assembly_and_drawing_dialogs(ui, &request.commands, look, actions);
+    }
+
+    fn draw_sketch_and_view_dialogs(
+        &mut self,
+        ui: &imgui::Ui,
+        request: &GuiFrameRequest,
+        look: &viewport_menu::ViewportMenuLook<'_>,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
         let state = &request.commands;
         constraint_dialog::draw_tool_aids(ui, request);
         self.section_view.draw(ui, state, actions);
@@ -148,6 +159,15 @@ impl OperationDialogs {
         self.viewport_menu.draw(ui, state, look, actions);
         self.inference_scope.draw(ui, state, actions);
         self.precise_input.draw(ui, request, look.icons, actions);
+    }
+
+    fn draw_assembly_and_drawing_dialogs(
+        &mut self,
+        ui: &imgui::Ui,
+        state: &GuiCommandState,
+        look: &viewport_menu::ViewportMenuLook<'_>,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
         self.component_creation.draw(ui, state, actions);
         self.component_properties.draw(ui, state, actions);
         self.dimension_properties.draw(ui, state, actions);
@@ -159,6 +179,15 @@ impl OperationDialogs {
         conflict_analysis::ConflictAnalysisUi::draw(ui, state, actions);
         self.bill.draw(ui, state, look.icons, actions);
         simplify_window::SimplifyWindowUi::draw(ui, state, actions);
+        self.draw_notice_and_table_dialogs(ui, state, actions);
+    }
+
+    fn draw_notice_and_table_dialogs(
+        &mut self,
+        ui: &imgui::Ui,
+        state: &GuiCommandState,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
         self.suppression.draw(ui, state, actions);
         self.sheet_notice.draw(ui, state, actions);
         self.style_editor.draw(ui, state, actions);

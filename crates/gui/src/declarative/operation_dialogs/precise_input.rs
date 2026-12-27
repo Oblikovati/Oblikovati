@@ -132,27 +132,27 @@ impl PreciseInputUi {
     }
 
     fn draw_reference_menu(&mut self, ui: &Ui, icons: &GuiRibbonIcons) {
-        let shown = if self.from_triad {
-            "Relative"
+        let (shown, glyph) = if self.from_triad {
+            ("Relative", IconGlyph::WorkCoordinateSystem)
         } else {
-            "Absolute"
-        };
-        let glyph = if self.from_triad {
-            IconGlyph::WorkCoordinateSystem
-        } else {
-            IconGlyph::WorkPoint
+            ("Absolute", IconGlyph::WorkPoint)
         };
         if icons.compact_button(ui, &format!("{shown} reference"), glyph) {
             ui.open_popup(REFERENCES);
         }
+        self.draw_reference_popup(ui);
+    }
+
+    fn draw_reference_popup(&mut self, ui: &Ui) {
         let Some(_menu) = ui.popup_menu(REFERENCES) else {
             return;
         };
         for (name, from_triad) in REFERENCE_ROWS {
-            let row = ui
+            if ui
                 .menu_row_config(name)
-                .selected(from_triad == self.from_triad);
-            if row.build() {
+                .selected(from_triad == self.from_triad)
+                .build()
+            {
                 self.from_triad = from_triad;
             }
         }

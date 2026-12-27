@@ -67,9 +67,7 @@ impl RelationshipWindowUi {
         window: &GuiRelationshipWindow,
         asked: &mut Vec<GuiRelationshipAction>,
     ) {
-        let Some(shown) = &window.draft else {
-            return;
-        };
+        let Some(shown) = &window.draft else { return };
         let (title, size) = title_and_size(window, shown);
         let caption = retitled(title, PLACE);
         Self::fit_dockable(ui, &caption, POSITION, size);
