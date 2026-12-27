@@ -321,25 +321,27 @@ fn primary_text_rows(drawing: u64, name: &str, is_note: bool) -> Vec<Row> {
     } else {
         "Edit Leader Text"
     };
+    let note = name.to_owned();
     let edit = sheet_row(
         label,
         Sheet::EditNote {
             drawing,
-            note: name.to_owned(),
+            note: note.clone(),
         },
     );
     if is_note {
-        return vec![
-            edit,
-            sheet_row("Rotate 90 CW", turn(drawing, name.to_owned(), true)),
-            sheet_row("Rotate 90 CCW", turn(drawing, name.to_owned(), false)),
-        ];
+        return note_turn_rows(edit, drawing, note);
     }
-    let arrow = Sheet::EditLeaderArrow {
-        drawing,
-        note: name.to_owned(),
-    };
+    let arrow = Sheet::EditLeaderArrow { drawing, note };
     vec![edit, sheet_row("Edit Arrowhead", arrow)]
+}
+
+fn note_turn_rows(edit: Row, drawing: u64, note: String) -> Vec<Row> {
+    vec![
+        edit,
+        sheet_row("Rotate 90 CW", turn(drawing, note.clone(), true)),
+        sheet_row("Rotate 90 CCW", turn(drawing, note, false)),
+    ]
 }
 
 fn sheet_row(label: &str, action: Sheet) -> Row {

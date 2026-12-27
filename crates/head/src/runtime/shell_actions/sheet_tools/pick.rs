@@ -217,13 +217,7 @@ fn nearest_on(view: usize, curve: &PlanarCurve, at: [f64; 2]) -> Option<SheetPic
             let line = [*start, *end];
             (foot_within(line, at), Shape::Line(line))
         }
-        PlanarCurve::Arc(arc) if arc.is_circular() => {
-            let shape = Shape::Round {
-                center: arc.center,
-                closed: arc.is_closed(),
-            };
-            (nearest_on_circle(*arc, at)?, shape)
-        }
+        PlanarCurve::Arc(arc) if arc.is_circular() => nearest_on_round(*arc, at)?,
         _ => return None,
     };
     Some(SheetPick {
@@ -231,6 +225,14 @@ fn nearest_on(view: usize, curve: &PlanarCurve, at: [f64; 2]) -> Option<SheetPic
         at: on,
         shape,
     })
+}
+
+fn nearest_on_round(arc: PlanarArc, at: [f64; 2]) -> Option<([f64; 2], Shape)> {
+    let shape = Shape::Round {
+        center: arc.center,
+        closed: arc.is_closed(),
+    };
+    Some((nearest_on_circle(arc, at)?, shape))
 }
 
 fn nearest_on_circle(arc: PlanarArc, at: [f64; 2]) -> Option<[f64; 2]> {

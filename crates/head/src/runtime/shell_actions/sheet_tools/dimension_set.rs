@@ -67,12 +67,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             Change::Text => self.edit_dimension_text(name),
             Change::FirstArrowhead => self.edit_dimension_arrowhead(name, true),
             Change::SecondArrowhead => self.edit_dimension_arrowhead(name, false),
-            Change::AddMember | Change::Move => {
-                self.start_dimension_clicks(name, change)?;
-                self.show_sheet_prompt();
-                Ok(())
-            }
+            Change::AddMember | Change::Move => self.begin_dimension_clicks(name, change),
         }
+    }
+
+    fn begin_dimension_clicks(&mut self, name: &str, change: Change) -> Result<(), String> {
+        self.start_dimension_clicks(name, change)?;
+        self.show_sheet_prompt();
+        Ok(())
     }
 
     fn apply_baseline_change(&mut self, name: &str, change: Change) -> Result<(), String> {

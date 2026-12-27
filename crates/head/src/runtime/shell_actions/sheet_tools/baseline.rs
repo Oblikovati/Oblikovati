@@ -229,21 +229,33 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         origin: [f64; 2],
         points: &[[f64; 2]],
     ) -> Result<(), String> {
-        let run = self.frame.sheet_tool.baseline.as_ref();
-        let added = if run.is_some_and(BaselineRun::is_ordinate) {
-            self.workspace.place_ordinates(&layout, origin, points)
-        } else {
-            self.workspace.place_baseline(&layout, origin, points)
-        };
-        layout
-            .joins
-            .extend(added.map_err(|cause| cause.to_string())?);
+        let added = self.place_baseline_points(&layout, origin, points)?;
+        layout.joins.extend(added);
         self.sync_display_from_workspace()?;
         self.frame.sheet_tool.forget_picks();
         if let Some(run) = &mut self.frame.sheet_tool.baseline {
             run.stage = Stage::More(layout, origin);
         }
         Ok(())
+    }
+
+    fn place_baseline_points(
+        &mut self,
+        layout: &BaselineLayout,
+        origin: [f64; 2],
+        points: &[[f64; 2]],
+    ) -> Result<Vec<String>, String> {
+        let is_ord = self
+            .frame
+            .sheet_tool
+            .baseline
+            .as_ref()
+            .is_some_and(BaselineRun::is_ordinate);
+        let added = match is_ord {
+            true => self.workspace.place_ordinates(layout, origin, points),
+            false => self.workspace.place_baseline(layout, origin, points),
+        };
+        added.map_err(|cause| cause.to_string())
     }
 
     /// A location beside the view measures heights, and one above or below it measures widths.

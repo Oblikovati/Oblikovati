@@ -82,20 +82,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// The lines that the sheet shows with a name.
     fn named_lines(&self) -> Vec<(SheetInk, &'static str, Vec<[f64; 2]>)> {
         let mut out = Vec::new();
+        self.push_sketch_and_break_lines(&mut out);
+        self.push_dimension_lines(&mut out);
+        self.push_table_and_pick_lines(&mut out);
+        out
+    }
+
+    fn push_sketch_and_break_lines(&self, out: &mut Vec<(SheetInk, &'static str, Vec<[f64; 2]>)>) {
+        push_named(out, SheetInk::Dimension, "Break Guide", self.break_guide());
         push_named(
-            &mut out,
-            SheetInk::Dimension,
-            "Break Guide",
-            self.break_guide(),
-        );
-        push_named(
-            &mut out,
+            out,
             SheetInk::Selected,
             "Selected Item",
             self.selected_item_lines(),
         );
         push_named(
-            &mut out,
+            out,
             SheetInk::Selected,
             "Sketch Curve",
             self.open_sketch_lines(),
@@ -105,25 +107,31 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 .into_iter()
                 .map(|(n, l)| (SheetInk::Selected, n, l)),
         );
+    }
+
+    fn push_dimension_lines(&self, out: &mut Vec<(SheetInk, &'static str, Vec<[f64; 2]>)>) {
         out.extend(
             self.ordinate_ghosts()
                 .into_iter()
                 .map(|(n, l)| (SheetInk::Dimension, n, l)),
         );
         push_named(
-            &mut out,
+            out,
             SheetInk::Selected,
             "Selected Dimension",
             self.highlighted_dimensions(),
         );
         push_named(
-            &mut out,
+            out,
             SheetInk::Dimension,
             "Dimension Preview",
             self.baseline_ghosts(),
         );
+    }
+
+    fn push_table_and_pick_lines(&self, out: &mut Vec<(SheetInk, &'static str, Vec<[f64; 2]>)>) {
         push_named(
-            &mut out,
+            out,
             SheetInk::Selected,
             "Selected Table",
             self.table_outline(),
@@ -134,8 +142,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .picks
             .iter()
             .filter_map(pick::selected_line);
-        push_named(&mut out, SheetInk::Selected, "Selected Geometry", picks);
-        out
+        push_named(out, SheetInk::Selected, "Selected Geometry", picks);
     }
 
     fn dimension_ghost(&self) -> Option<Vec<[f64; 2]>> {
