@@ -380,12 +380,9 @@ fn is_seam_or_degenerate_edge(
             distinct.push(face);
         }
     }
-    if distinct.len() == 1
-        && let Ok(face) = topods::face(distinct[0])
-    {
-        return BRepTool::is_closed_on_face(&edge, &face).unwrap_or(false);
-    }
-    false
+    distinct.len() == 1
+        && topods::face(distinct[0])
+            .is_ok_and(|f| BRepTool::is_closed_on_face(&edge, &f).unwrap_or(false))
 }
 
 fn parse_entity_kind(spelling: &str) -> Result<Option<&'static str>, String> {
@@ -423,29 +420,34 @@ fn make_probe_shape(points: &[[f64; 3]]) -> Result<Shape, String> {
     if points.len() == 1 {
         return make_vertex_shape(points[0]);
     }
-    let builder = BRepBuilder::default();
-    let mut compound = Compound::default();
+    let (builder, mut compound, mut added) = (BRepBuilder::default(), Compound::default(), 0_usize);
     builder.make_compound(&mut compound);
-    let mut added = 0_usize;
     for pair in points.windows(2) {
         if dist3(pair[0], pair[1]) <= crate::tolerances::SINGULARITY_TOL {
             continue;
         }
-        let p1 = Point3::new(pair[0][0], pair[0][1], pair[0][2]);
-        let p2 = Point3::new(pair[1][0], pair[1][1], pair[1][2]);
-        let edge = BRepBuilderAPIMakeEdge::from_points(p1, p2)
-            .map_err(|cause| cause.to_string())?
-            .edge()
-            .map_err(|cause| cause.to_string())?;
+        let edge = make_segment_edge(pair[0], pair[1])?;
         builder
-            .add(&mut compound, &Shape::from(edge))
-            .map_err(|cause| cause.to_string())?;
+            .add(&mut compound, &edge)
+            .map_err(|c| c.to_string())?;
         added += 1;
     }
     if added == 0 {
-        return make_vertex_shape(points[0]);
+        make_vertex_shape(points[0])
+    } else {
+        Ok(Shape::from(compound))
     }
-    Ok(Shape::from(compound))
+}
+
+fn make_segment_edge(a: [f64; 3], b: [f64; 3]) -> Result<Shape, String> {
+    let edge = BRepBuilderAPIMakeEdge::from_points(
+        Point3::new(a[0], a[1], a[2]),
+        Point3::new(b[0], b[1], b[2]),
+    )
+    .map_err(|c| c.to_string())?
+    .edge()
+    .map_err(|c| c.to_string())?;
+    Ok(Shape::from(edge))
 }
 
 fn closest_point_on_shape(

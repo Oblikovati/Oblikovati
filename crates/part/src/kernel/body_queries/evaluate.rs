@@ -38,17 +38,13 @@ pub(crate) fn transient_key_offsets(
     document: DocumentGuid,
 ) -> Result<TransientKeyOffsets, String> {
     let faces = solid.face_keys_in_body_order(history, document)?.len() as u64;
-    let mut edges = 0_u64;
-    let mut vertices = 0_u64;
-    for key in solid.subentity_reference_keys(history, document)? {
-        if let Ok(env) = ReferenceEnvelope::decode(&key) {
-            if env.kind == 2 {
-                edges += 1;
-            } else if env.kind == 3 {
-                vertices += 1;
-            }
-        }
-    }
+    let keys = solid.subentity_reference_keys(history, document)?;
+    let kinds = |k| {
+        keys.iter()
+            .filter(|b| ReferenceEnvelope::decode(b).is_ok_and(|e| e.kind == k))
+            .count() as u64
+    };
+    let (edges, vertices) = (kinds(2), kinds(3));
     let shape = solid.native_shape(history, document)?;
     let shells = collect_unique_shapes(shape, ShapeEnum::Shell, ShapeEnum::Shape)?.len() as u64;
     Ok(TransientKeyOffsets {
@@ -321,28 +317,19 @@ fn classify_edge_convexity(
     face1: &Shape,
     face2: &Shape,
 ) -> Result<Option<([f64; 3], EdgeConvexityKind)>, String> {
-    let edge = topods::edge(edge_shape).map_err(|cause| cause.to_string())?;
-    if BRepTool::degenerated(&edge).unwrap_or(false) {
+    let Some(mid) = edge_midpoint(edge_shape)? else {
         return Ok(None);
-    }
-    let curve = BRepAdaptorCurve::with_edge(&edge).map_err(|cause| cause.to_string())?;
-    let t0 = curve.first_parameter().map_err(|cause| cause.to_string())?;
-    let t1 = curve.last_parameter().map_err(|cause| cause.to_string())?;
-    let t_mid = 0.5 * (t0 + t1);
-    let mid_p = curve.value(t_mid).map_err(|cause| cause.to_string())?;
-    let mid = [mid_p.x(), mid_p.y(), mid_p.z()];
-
-    let (n1, _c1) = face_normal_and_centroid_near(face1, mid)?;
+    };
+    let (n1, _) = face_normal_and_centroid_near(face1, mid)?;
     let (n2, c2) = face_normal_and_centroid_near(face2, mid)?;
-    let dot_n = n1[0] * n2[0] + n1[1] * n2[1] + n1[2] * n2[2];
-    if dot_n > 1.0 - 1e-4 {
+    if n1[0] * n2[0] + n1[1] * n2[1] + n1[2] * n2[2] > 1.0 - 1e-4 {
         return Ok(Some((mid, EdgeConvexityKind::Tangent)));
     }
-    let to_f2 = [c2[0] - mid[0], c2[1] - mid[1], c2[2] - mid[2]];
-    let side = to_f2[0] * n1[0] + to_f2[1] * n1[1] + to_f2[2] * n1[2];
-    let kind = if side < -crate::tolerances::CONFUSION_TOL {
+    let side = (c2[0] - mid[0]) * n1[0] + (c2[1] - mid[1]) * n1[1] + (c2[2] - mid[2]) * n1[2];
+    let tol = crate::tolerances::CONFUSION_TOL;
+    let kind = if side < -tol {
         EdgeConvexityKind::Convex
-    } else if side > crate::tolerances::CONFUSION_TOL {
+    } else if side > tol {
         EdgeConvexityKind::Concave
     } else {
         EdgeConvexityKind::Tangent
@@ -350,28 +337,34 @@ fn classify_edge_convexity(
     Ok(Some((mid, kind)))
 }
 
+fn edge_midpoint(edge_shape: &Shape) -> Result<Option<[f64; 3]>, String> {
+    let edge = topods::edge(edge_shape).map_err(|c| c.to_string())?;
+    if BRepTool::degenerated(&edge).unwrap_or(false) {
+        return Ok(None);
+    }
+    let curve = BRepAdaptorCurve::with_edge(&edge).map_err(|c| c.to_string())?;
+    let t0 = curve.first_parameter().map_err(|c| c.to_string())?;
+    let t1 = curve.last_parameter().map_err(|c| c.to_string())?;
+    let mid_p = curve.value(0.5 * (t0 + t1)).map_err(|c| c.to_string())?;
+    Ok(Some([mid_p.x(), mid_p.y(), mid_p.z()]))
+}
+
 fn face_normal_and_centroid_near(
     face_shape: &Shape,
     ref_pt: [f64; 3],
 ) -> Result<([f64; 3], [f64; 3]), String> {
-    let face = topods::face(face_shape).map_err(|cause| cause.to_string())?;
-    let surf = BRepAdaptorSurface::with_face(&face, true).map_err(|cause| cause.to_string())?;
-    let u0 = clamp_domain(
-        surf.first_u_parameter()
-            .map_err(|cause| cause.to_string())?,
-    );
-    let u1 = clamp_domain(surf.last_u_parameter().map_err(|cause| cause.to_string())?);
-    let v0 = clamp_domain(
-        surf.first_v_parameter()
-            .map_err(|cause| cause.to_string())?,
-    );
-    let v1 = clamp_domain(surf.last_v_parameter().map_err(|cause| cause.to_string())?);
+    let face = topods::face(face_shape).map_err(|c| c.to_string())?;
+    let surf = BRepAdaptorSurface::with_face(&face, true).map_err(|c| c.to_string())?;
+    let u0 = clamp_domain(surf.first_u_parameter().map_err(|c| c.to_string())?);
+    let u1 = clamp_domain(surf.last_u_parameter().map_err(|c| c.to_string())?);
+    let v0 = clamp_domain(surf.first_v_parameter().map_err(|c| c.to_string())?);
+    let v1 = clamp_domain(surf.last_v_parameter().map_err(|c| c.to_string())?);
     let (u, v, _) = project_point_on_surface(&surf, ref_pt, [u0, u1, v0, v1])?;
     let (_, du, dv) = eval_d1(&surf, u, v)?;
     let n = oriented_unit_normal(du, dv, face_shape.orientation() == Orientation::Reversed);
     let c_pt = surf
         .value(0.5 * (u0 + u1), 0.5 * (v0 + v1))
-        .map_err(|cause| cause.to_string())?;
+        .map_err(|c| c.to_string())?;
     Ok((n, [c_pt.x(), c_pt.y(), c_pt.z()]))
 }
 

@@ -58,23 +58,26 @@ pub(crate) fn edge_path(edge: &Shape) -> Result<EdgeCurve, String> {
 /// The paths of `edges` as in [`edge_path`]. The edges on one circle become one curve where they
 /// meet, because the seam of a surface cuts a circle in parts.
 pub(crate) fn joined_edge_paths(edges: &[Shape]) -> Result<Vec<EdgeCurve>, String> {
-    let curves = edges.iter().map(edge_path);
-    let curves = curves.collect::<Result<Vec<_>, _>>()?;
+    let curves = edges.iter().map(edge_path).collect::<Result<Vec<_>, _>>()?;
     let (round, mut found): (Vec<_>, Vec<_>) = curves.into_iter().partition(|it| it.0.is_some());
     let mut circles: Vec<([Vec3; 2], Vec<Path>)> = Vec::new();
     for (circle, path) in round {
         let circle = circle.ok_or("a round edge: expected its center and its normal")?;
-        let known = circles.iter_mut();
-        let mut known =
-            known.filter(|(other, paths)| is_same_circle((other, &paths[0]), (&circle, &path)));
-        match known.next() {
-            Some((_, paths)) => paths.push(path),
-            None => circles.push((circle, vec![path])),
+        if let Some((_, paths)) = circles
+            .iter_mut()
+            .find(|(o, ps)| is_same_circle((o, &ps[0]), (&circle, &path)))
+        {
+            paths.push(path);
+        } else {
+            circles.push((circle, vec![path]));
         }
     }
     for (circle, paths) in circles {
-        let arcs = joined(paths).into_iter();
-        found.extend(arcs.map(|path| (Some(turned_with(circle, &path)), path)));
+        found.extend(
+            joined(paths)
+                .into_iter()
+                .map(|path| (Some(turned_with(circle, &path)), path)),
+        );
     }
     Ok(found)
 }
@@ -115,22 +118,32 @@ pub(crate) fn along_vector_on_face(
     direction: Vec3,
 ) -> Result<Path, String> {
     let surface = surface_of(face)?;
-    let [x, y, z] = direction;
-    let along = Direction3::new(x, y, z).map_err(text)?;
-    let pierce = |at: &Vec3| {
-        let line = GeomLine::from_point(point(*at), along);
-        let hits = IntCS::with_curve(&Handle::new(line).cast(), &surface).map_err(text)?;
-        let points = (1..=hits.nb_points().map_err(text)?).map(|i| hits.point(i));
-        let points = points.collect::<Result<Vec<_>, _>>().map_err(text)?;
-        let points = points.iter().map(|hit| *hit.coordinates());
-        let nearest = points.min_by(|a, b| distance(*a, *at).total_cmp(&distance(*b, *at)));
-        nearest.ok_or_else(|| {
+    let along = Direction3::new(direction[0], direction[1], direction[2]).map_err(text)?;
+    path.iter()
+        .map(|&at| pierce_surface(&surface, at, along, direction))
+        .collect()
+}
+
+fn pierce_surface(
+    surface: &Handle<dyn GeomSurface>,
+    at: Vec3,
+    along: Direction3,
+    direction: Vec3,
+) -> Result<Vec3, String> {
+    let line = GeomLine::from_point(point(at), along);
+    let hits = IntCS::with_curve(&Handle::new(line).cast(), surface).map_err(text)?;
+    let pts = (1..=hits.nb_points().map_err(text)?)
+        .map(|i| hits.point(i))
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(text)?;
+    pts.iter()
+        .map(|hit| *hit.coordinates())
+        .min_by(|a, b| distance(*a, at).total_cmp(&distance(*b, at)))
+        .ok_or_else(|| {
             format!(
                 "the line from {at:?} along {direction:?} does not meet the surface of the face"
             )
         })
-    };
-    path.iter().map(pierce).collect()
 }
 
 /// Lay a flat path on the surface and keep its lengths: the coordinates in the frame

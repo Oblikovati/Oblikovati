@@ -67,14 +67,11 @@ impl NamedSolid {
         document: DocumentGuid,
         edge_index: usize,
     ) -> Result<String, String> {
-        let mut keys = Vec::new();
-        for key in self.subentity_reference_keys(history, document)? {
-            if let Ok(env) = ReferenceEnvelope::decode(&key)
-                && env.kind == 2
-            {
-                keys.push(key);
-            }
-        }
+        let keys: Vec<_> = self
+            .subentity_reference_keys(history, document)?
+            .into_iter()
+            .filter(|k| ReferenceEnvelope::decode(k).is_ok_and(|e| e.kind == 2))
+            .collect();
         let key = keys.get(edge_index).ok_or_else(|| {
             format!(
                 "edgeIndex {edge_index}: expected an index in 0..{}",

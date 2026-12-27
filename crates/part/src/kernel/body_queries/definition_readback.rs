@@ -72,20 +72,31 @@ pub(super) fn read_face(
         true => FrameTurn::default(),
         false => FrameTurn::of_face(&BRepAdaptorSurface::with_face(&face, true).map_err(text)?)?,
     };
-    let wires = unique(face_shape, ShapeEnum::Wire, ShapeEnum::Shape).map_err(text)?;
-    let mut loops = Vec::with_capacity(wires.extent());
-    for index in 1..=wires.extent() {
-        loops.push(read_loop(member(&wires, index)?, &face, edges, turn)?);
-    }
-    loops.retain(|read| !read.uses.is_empty());
-    let reversed = face_shape.orientation() == Orientation::Reversed;
+    let loops = read_face_loops(face_shape, &face, edges, turn)?;
     Ok(BrepFaceModel {
         surface: extract_face_surface(&face, as_nurbs)?,
-        param_reversed: reversed != turn.mirrored,
+        param_reversed: (face_shape.orientation() == Orientation::Reversed) != turn.mirrored,
         loops,
         curves_on_surface: Vec::new(),
         associative_id: 0,
     })
+}
+
+fn read_face_loops(
+    face_shape: &Shape,
+    face: &topods::Face,
+    edges: &IndexedMapOfShape,
+    turn: FrameTurn,
+) -> Result<Vec<BrepLoopModel>, String> {
+    let wires = unique(face_shape, ShapeEnum::Wire, ShapeEnum::Shape).map_err(text)?;
+    let mut loops = Vec::with_capacity(wires.extent());
+    for index in 1..=wires.extent() {
+        let lp = read_loop(member(&wires, index)?, face, edges, turn)?;
+        if !lp.uses.is_empty() {
+            loops.push(lp);
+        }
+    }
+    Ok(loops)
 }
 
 fn read_loop(
@@ -188,23 +199,30 @@ fn read_lumps(
 ) -> Result<Vec<BrepLumpModel>, String> {
     let mut lumps = Vec::with_capacity(solids.extent() + 1);
     for index in 1..=solids.extent() {
+        let shells = read_shells(member(solids, index)?, ShapeEnum::Shape, faces)?;
         lumps.push(BrepLumpModel {
-            shells: read_shells(member(solids, index)?, ShapeEnum::Shape, faces)?,
+            shells,
             wires: Vec::new(),
         });
     }
-    let mut free = BrepLumpModel {
-        shells: read_shells(shape, ShapeEnum::Solid, faces)?,
-        wires: read_free_wires(shape, edges)?,
-    };
-    let loose = indices_in(shape, ShapeEnum::Face, ShapeEnum::Shell, faces)?;
-    if !loose.is_empty() {
-        free.shells.push(BrepShellModel { faces: loose });
-    }
-    if !free.shells.is_empty() || !free.wires.is_empty() {
+    if let Some(free) = read_free_lump(shape, faces, edges)? {
         lumps.push(free);
     }
     Ok(lumps)
+}
+
+fn read_free_lump(
+    shape: &Shape,
+    faces: &IndexedMapOfShape,
+    edges: &IndexedMapOfShape,
+) -> Result<Option<BrepLumpModel>, String> {
+    let mut shells = read_shells(shape, ShapeEnum::Solid, faces)?;
+    let wires = read_free_wires(shape, edges)?;
+    let loose = indices_in(shape, ShapeEnum::Face, ShapeEnum::Shell, faces)?;
+    if !loose.is_empty() {
+        shells.push(BrepShellModel { faces: loose });
+    }
+    Ok((!shells.is_empty() || !wires.is_empty()).then_some(BrepLumpModel { shells, wires }))
 }
 
 /// The shells of `owner` that are not in a shape of the type `avoid`.

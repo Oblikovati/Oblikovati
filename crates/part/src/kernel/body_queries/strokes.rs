@@ -45,12 +45,14 @@ impl NamedSolid {
                 "facet tolerance {tolerance}: expected a finite positive length"
             ));
         }
-        let face_shape = self.resolve_face_by_wire_key(history, document, face_key)?;
-        let mut copier = checked_shape::copy_shape(&face_shape, "face.calculateFacets")
-            .map_err(|cause| cause.to_string())?;
-        let copied = copier.shape().map_err(|cause| cause.to_string())?.clone();
+        let face = self.resolve_face_by_wire_key(history, document, face_key)?;
+        let copied = checked_shape::copy_shape(&face, "face.calculateFacets")
+            .map_err(|c| c.to_string())?
+            .shape()
+            .map_err(|c| c.to_string())?
+            .clone();
         let mesher = BRepMeshIncrementalMesh::with_shape(&copied, tolerance, false, 0.5, false)
-            .map_err(|cause| format!("face calculateFacets: {cause}"))?;
+            .map_err(|c| format!("face calculateFacets: {c}"))?;
         if !mesher.is_done() {
             return Err("face calculateFacets: meshing did not complete".into());
         }
@@ -96,26 +98,30 @@ pub(crate) fn sample_shape_strokes(
         ));
     }
     let edges = collect_unique_shapes(shape, ShapeEnum::Edge, ShapeEnum::Shape)?;
-    let mut coords = Vec::new();
-    let mut lengths = Vec::with_capacity(edges.len());
-    let mut total_verts = 0_i64;
-    for edge_shape in &edges {
-        let pts = sample_edge_polyline(edge_shape, tolerance)?;
-        if pts.is_empty() {
-            continue;
-        }
-        lengths.push(pts.len() as i64);
-        total_verts += pts.len() as i64;
-        for pt in pts {
-            coords.extend_from_slice(&pt);
-        }
-    }
+    let (coords, lengths, total_verts) = collect_edge_stroke_buffers(&edges, tolerance)?;
     Ok(StrokeSetResult {
         vertex_count: total_verts,
         vertex_coordinates: (!coords.is_empty()).then_some(coords),
         polyline_count: lengths.len() as i64,
         polyline_lengths: (!lengths.is_empty()).then_some(lengths),
     })
+}
+
+fn collect_edge_stroke_buffers(
+    edges: &[Shape],
+    tolerance: f64,
+) -> Result<(Vec<f64>, Vec<i64>, i64), String> {
+    let (mut coords, mut lengths, mut total) = (Vec::new(), Vec::with_capacity(edges.len()), 0_i64);
+    for edge_shape in edges {
+        let pts = sample_edge_polyline(edge_shape, tolerance)?;
+        if !pts.is_empty() {
+            let n = pts.len() as i64;
+            lengths.push(n);
+            total += n;
+            pts.into_iter().for_each(|pt| coords.extend_from_slice(&pt));
+        }
+    }
+    Ok((coords, lengths, total))
 }
 
 pub(crate) fn sample_edge_polyline(

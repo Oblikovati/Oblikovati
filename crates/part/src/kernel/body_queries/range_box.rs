@@ -63,6 +63,9 @@ pub(super) fn obb_to_result(obb: &OrientedBoundingBox) -> BodyRangeBoxResult {
         obb.z_direction(),
         obb.half_sizes(),
     );
+    let scaled = |d: martensite_tkmath::gp::Xyz, s: f64| {
+        vec![2.0 * s * d.x(), 2.0 * s * d.y(), 2.0 * s * d.z()]
+    };
     let corner = vec![
         c.x() - h.x * x.x() - h.y * y.x() - h.z * z.x(),
         c.y() - h.x * x.y() - h.y * y.y() - h.z * z.y(),
@@ -70,21 +73,9 @@ pub(super) fn obb_to_result(obb: &OrientedBoundingBox) -> BodyRangeBoxResult {
     ];
     BodyRangeBoxResult {
         corner: Some(corner),
-        direction_one: Some(vec![
-            2.0 * h.x * x.x(),
-            2.0 * h.x * x.y(),
-            2.0 * h.x * x.z(),
-        ]),
-        direction_two: Some(vec![
-            2.0 * h.y * y.x(),
-            2.0 * h.y * y.y(),
-            2.0 * h.y * y.z(),
-        ]),
-        direction_three: Some(vec![
-            2.0 * h.z * z.x(),
-            2.0 * h.z * z.y(),
-            2.0 * h.z * z.z(),
-        ]),
+        direction_one: Some(scaled(x, h.x)),
+        direction_two: Some(scaled(y, h.y)),
+        direction_three: Some(scaled(z, h.z)),
         ..Default::default()
     }
 }
@@ -352,18 +343,25 @@ fn existing_triangulation_aabb(shape: &Shape) -> Result<Option<[f64; 6]>, String
     }
     let mut acc = AabbAcc::new();
     for face_shape in &faces {
-        let face = topods::face(face_shape).map_err(|c| c.to_string())?;
-        let (tri, loc) =
-            BRepTool::triangulation(&face, mesh_purpose::NONE).map_err(|c| c.to_string())?;
-        if tri.is_null() {
+        if !include_face_triangulation(&mut acc, face_shape)? {
             return Ok(None);
-        }
-        let trsf = loc.transformation();
-        for i in 1..=tri.nb_nodes() {
-            let mut pt = tri.node(i).map_err(|c| c.to_string())?;
-            pt.transform(trsf);
-            acc.include([pt.x(), pt.y(), pt.z()]);
         }
     }
     Ok(acc.finish())
+}
+
+fn include_face_triangulation(acc: &mut AabbAcc, face_shape: &Shape) -> Result<bool, String> {
+    let face = topods::face(face_shape).map_err(|c| c.to_string())?;
+    let (tri, loc) =
+        BRepTool::triangulation(&face, mesh_purpose::NONE).map_err(|c| c.to_string())?;
+    if tri.is_null() {
+        return Ok(false);
+    }
+    let trsf = loc.transformation();
+    for i in 1..=tri.nb_nodes() {
+        let mut pt = tri.node(i).map_err(|c| c.to_string())?;
+        pt.transform(trsf);
+        acc.include([pt.x(), pt.y(), pt.z()]);
+    }
+    Ok(true)
 }
