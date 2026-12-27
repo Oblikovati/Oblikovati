@@ -4,10 +4,10 @@
 use crate::driver::WireCaller;
 use crate::world::BddWorld;
 use oblikovati_api::client::Client;
-use oblikovati_api::wire::ModelHealthArgs;
+use oblikovati_api::wire::{CameraView, ModelHealthArgs};
 
 /// The camera has a position and an angle that can show a model.
-pub(crate) fn assert_camera_valid(world: &BddWorld) {
+pub(crate) fn assert_camera_valid(world: &BddWorld) -> CameraView {
     let camera = world
         .client()
         .expect("wire client")
@@ -20,6 +20,7 @@ pub(crate) fn assert_camera_valid(world: &BddWorld) {
         "camera: expected a finite eye and a positive angle, got {eye:?} and {}",
         camera.fov
     );
+    camera
 }
 
 /// No feature of the active document is sick, and the document says that it is healthy.
