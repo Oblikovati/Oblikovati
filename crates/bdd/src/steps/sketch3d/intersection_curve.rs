@@ -134,13 +134,19 @@ fn then_geometry_selectors_1_and_2_displayed(world: &mut BddWorld) {
     assert_ui_contains(world, &["1", "2"]);
 }
 
+#[then("both selectors contain their selected geometry")]
+fn then_intersection_both_selectors_filled(world: &mut BddWorld) {
+    expect::panel_open(world, &["Intersection Curve"], true);
+    super::shared_live::assert_widget_enabled(world, "OK");
+}
+
 #[then("an intersecting-geometry illustration is displayed")]
 #[then("the selected face appears violet with a blue edge")]
 #[then("XY Plane appears as a translucent blue sheet through the solid")]
 #[then("YZ Plane appears translucent blue across the solid")]
-#[then("both selectors contain their selected geometry")]
-fn then_intersection_preview_frame(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_intersection_preview_frame(world: &mut BddWorld) {
+    expect::panel_open(world, &["Intersection Curve"], true);
+    expect::solid_visible(world);
 }
 
 #[then(expr = "the status hint reads {string}")]

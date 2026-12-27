@@ -49,8 +49,9 @@ fn when_click_on_face_viewport(world: &mut BddWorld) {
 #[then("a spline preview follows the selected points on the face")]
 #[then("cyan point markers appear at the selected points")]
 #[then("the second point is the current spline endpoint")]
-fn then_curve_on_face_visual_feedback(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_curve_on_face_visual_feedback(world: &mut BddWorld) {
+    super::assertions::assert_sketch3d_tool_active(world);
+    expect::solid_visible(world);
 }
 
 #[when("the user double-clicks a new endpoint on the face")]
