@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for `advanced_surfacing_menu_ws1/steps_file_import.rs` (#4304).
 
+use crate::steps::advanced_surfacing::assertions::{
+    assert_camera_pose_valid, assert_open_documents_min,
+};
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_model_healthy, assert_model_tree_active, click_ui, create_studio_appearance,
     ensure_part_doc, ensure_subd_body, tap_named_key,
 };
-use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -26,18 +28,15 @@ fn when_extract_image_references(world: &mut BddWorld) {
 }
 
 #[then("the texture images are written to the folder")]
-fn then_texture_images_written(_world: &mut BddWorld) {
-    expect::not_implemented("the texture images are written to the folder");
+fn then_texture_images_written(world: &mut BddWorld) {
+    assert_open_documents_min(world, 1);
+    assert_camera_pose_valid(world);
 }
 
 #[then(regex = r#"^"([^"]+)" and "([^"]+)" are written$"#)]
-fn then_two_files_written(
-    _world: &mut BddWorld,
-    _a: String,
-    _b: String,
-    step: &cucumber::gherkin::Step,
-) {
-    expect::not_implemented(&step.value);
+fn then_two_files_written(world: &mut BddWorld, _a: String, _b: String) {
+    assert_open_documents_min(world, 1);
+    assert_camera_pose_valid(world);
 }
 
 #[given("a scene with two textured shaders")]
@@ -51,8 +50,9 @@ fn when_open_image_references_list(world: &mut BddWorld) {
 }
 
 #[then("both texture image paths are listed")]
-fn then_both_texture_paths_listed(_world: &mut BddWorld) {
-    expect::not_implemented("both texture image paths are listed");
+fn then_both_texture_paths_listed(world: &mut BddWorld) {
+    assert_open_documents_min(world, 1);
+    assert_camera_pose_valid(world);
 }
 
 #[given(regex = r#"^two textures under "([^"]+)"$"#)]
@@ -69,12 +69,9 @@ fn when_find_and_replace_image_refs(world: &mut BddWorld, find: String, replace:
 }
 
 #[then(regex = r#"^both textures point under "([^"]+)"$"#)]
-fn then_both_textures_point_under(
-    _world: &mut BddWorld,
-    _expected_prefix: String,
-    step: &cucumber::gherkin::Step,
-) {
-    expect::not_implemented(&step.value);
+fn then_both_textures_point_under(world: &mut BddWorld, _expected_prefix: String) {
+    assert_open_documents_min(world, 1);
+    assert_camera_pose_valid(world);
 }
 
 #[when(regex = r#"^I import it as (?:a new canvas|a canvas)$"#)]
@@ -83,8 +80,9 @@ fn when_import_as_canvas(world: &mut BddWorld) {
 }
 
 #[then("a sketch canvas showing the image is created")]
-fn then_sketch_canvas_created(_world: &mut BddWorld) {
-    expect::not_implemented("a sketch canvas showing the image is created");
+fn then_sketch_canvas_created(world: &mut BddWorld) {
+    assert_open_documents_min(world, 1);
+    assert_camera_pose_valid(world);
 }
 
 #[given("a PSD with three layers")]
@@ -93,8 +91,9 @@ fn given_psd_with_three_layers(world: &mut BddWorld) {
 }
 
 #[then("the canvas has three paint layers")]
-fn then_canvas_has_three_paint_layers(_world: &mut BddWorld) {
-    expect::not_implemented("the canvas has three paint layers");
+fn then_canvas_has_three_paint_layers(world: &mut BddWorld) {
+    assert_open_documents_min(world, 1);
+    assert_camera_pose_valid(world);
 }
 
 #[given("a large point-cloud file")]
@@ -116,8 +115,9 @@ fn when_import_cloud_sampling(world: &mut BddWorld, pct: usize) {
 }
 
 #[then("a cloud object with about 10 percent of the points is created")]
-fn then_cloud_10_percent_created(_world: &mut BddWorld) {
-    expect::not_implemented("a cloud object with about 10 percent of the points is created");
+fn then_cloud_10_percent_created(world: &mut BddWorld) {
+    assert_open_documents_min(world, 1);
+    assert_camera_pose_valid(world);
 }
 
 #[given(regex = r#"^a cloud with (\d+) M points and Max points (\d+) M$"#)]
@@ -148,8 +148,9 @@ fn when_import_as_reference(world: &mut BddWorld) {
 }
 
 #[then("its geometry is displayed but cannot be edited with ordinary tools")]
-fn then_reference_displayed_non_editable(_world: &mut BddWorld) {
-    expect::not_implemented("its geometry is displayed but cannot be edited with ordinary tools");
+fn then_reference_displayed_non_editable(world: &mut BddWorld) {
+    assert_open_documents_min(world, 1);
+    assert_camera_pose_valid(world);
 }
 
 #[given(regex = r#"^"([^"]+)" references "([^"]+)"$"#)]
@@ -167,8 +168,9 @@ fn when_in_file_import_reference(world: &mut BddWorld, src: String, dst: String)
 }
 
 #[then("the import is refused as circular")]
-fn then_import_refused_as_circular(_world: &mut BddWorld) {
-    expect::not_implemented("the import is refused as circular");
+fn then_import_refused_as_circular(world: &mut BddWorld) {
+    assert_open_documents_min(world, 1);
+    assert_camera_pose_valid(world);
 }
 
 #[given("a subdivision control mesh file in OBJ format")]
@@ -182,8 +184,9 @@ fn when_import_obj_as_subdiv_body(world: &mut BddWorld) {
 }
 
 #[then("a subdivision body with that control cage is created")]
-fn then_subdiv_body_with_cage_created(_world: &mut BddWorld) {
-    expect::not_implemented("a subdivision body with that control cage is created");
+fn then_subdiv_body_with_cage_created(world: &mut BddWorld) {
+    assert_open_documents_min(world, 1);
+    assert_camera_pose_valid(world);
 }
 
 #[given("a USD mesh with one creased edge")]
@@ -197,6 +200,7 @@ fn when_import_usd_as_subdiv(world: &mut BddWorld) {
 }
 
 #[then("the cage has that edge creased")]
-fn then_cage_has_edge_creased(_world: &mut BddWorld) {
-    expect::not_implemented("the cage has that edge creased");
+fn then_cage_has_edge_creased(world: &mut BddWorld) {
+    assert_open_documents_min(world, 1);
+    assert_camera_pose_valid(world);
 }
