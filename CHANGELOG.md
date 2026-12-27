@@ -354,6 +354,7 @@ Model tree reads reuse current part results and refresh them after edits. (#4079
 
 ### Fixed
 
+- Placed an assembly that contains an open surface body, for example an STL scan, in another assembly (#4462)
 - Kept the body solid after a fillet or a chamfer (#4379). Made the face keys, the facets, and the normals of a body agree (#4418, #4419). Gave each body its own keys after Combine with kept tools (#4414). Accepted cylinders, cones, spheres, tori, and the results of Booleans in base features (#4388, #4413)
 - Closed the loops of a plane section (#4416), and kept the holes of the body open in a section cap (#4400). Made drawing curves and sketch silhouettes from the exact B-rep, not from facets (#4397)
 - Imported STL files that have a point with more than 16 edges, and binary files with an empty header (#4417, #4420). Stopped an import with many flat triangles from blocking the window (#4410)

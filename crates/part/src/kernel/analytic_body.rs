@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+use super::prism::named::bounds::shapes_bounds_center;
 use super::prism_types::{ReleaseProbeProperties, require_finite_result};
 use martensite_tkbrep::topods::Shape;
 use martensite_tkgeombase::gprop::GProps;
@@ -239,6 +240,38 @@ pub fn integrate_sheet(shape: &Shape, thickness: f64) -> Result<AnalyticBodyProp
         format!("sheet thickness {thickness}: expected a positive finite thickness: {cause}")
     })?;
     completed_integrals(&sheet, surface.mass())
+}
+
+/// Integrate the area and the center of an open surface body, which has no volume and no inertia.
+/// Example: `integrate_open_surface(&shell)?.area`.
+pub fn integrate_open_surface(shape: &Shape) -> Result<AnalyticBodyProperties, String> {
+    open_surface_integrals(&surface_integrals(shape)?, shape)
+}
+
+fn open_surface_integrals(
+    surface: &GProps,
+    shape: &Shape,
+) -> Result<AnalyticBodyProperties, String> {
+    let geometry = ReleaseProbeProperties {
+        volume: 0.,
+        centroid: area_center(surface, shape)?,
+    };
+    Ok(AnalyticBodyProperties {
+        geometry,
+        area: surface.mass().max(0.),
+        inertia: [[0.; 3]; 3],
+        principal_moments: [0.; 3],
+        principal_axes: [[1., 0., 0.], [0., 1., 0.], [0., 0., 1.]],
+    })
+}
+
+/// A sliver face can have an area of zero, or a negative one from rounding. The center is then the
+/// center of its box, because an area of zero has no center.
+fn area_center(surface: &GProps, shape: &Shape) -> Result<[f64; 3], String> {
+    if surface.mass() <= 0. {
+        return shapes_bounds_center(&[shape]);
+    }
+    Ok(geometry_integrals(surface, "surface body properties")?.centroid)
 }
 
 /// Compose cached per-body analytic properties into one unit-density system using the

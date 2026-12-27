@@ -421,6 +421,7 @@ impl EvaluatedPart {
     }
 
     /// Produce read-only analytic body summaries for Assembly consumers.
+    /// An open surface body has an area, and no volume.
     pub fn assembly_body_summaries(&self) -> Result<Vec<AssemblyBodySummary>, DomainError> {
         self.evaluation
             .ordered_body_slots()
@@ -430,8 +431,8 @@ impl EvaluatedPart {
                     .map_err(|e| eval_err("body_reference_key", e))?
                     .to_vec();
                 let properties = body
-                    .physical_properties(&self.scope, self.document, &key)
-                    .map_err(|e| eval_err("physical_properties", e))?;
+                    .assembly_integrals(&self.scope, self.document, &key)
+                    .map_err(|e| eval_err("assembly_integrals", e))?;
                 Ok(AssemblyBodySummary {
                     feature_id,
                     output_slot,

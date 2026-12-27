@@ -136,3 +136,17 @@ fn thin_separated_bodies_keep_positive_finite_combined_moments() {
         );
     }
 }
+
+#[test]
+fn a_surface_without_an_area_has_the_center_of_its_box() {
+    let shape = offset_box([2., 0., 0.], [4., 3., 2.]);
+    let found = open_surface_integrals(&GProps::new(), &shape).unwrap();
+    assert_eq!((found.area, found.geometry.volume), (0., 0.));
+    for (at, expected) in found.geometry.centroid.iter().zip([4., 1.5, 1.]) {
+        assert!(
+            (at - expected).abs() < 1e-6,
+            "{:?}",
+            found.geometry.centroid
+        );
+    }
+}
