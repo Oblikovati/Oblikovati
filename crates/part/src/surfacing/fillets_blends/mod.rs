@@ -3,6 +3,7 @@
 //! (Milestone M49 P1, #4252, #4261).
 
 pub mod edge_eval;
+mod fillet_ball;
 mod fillet_solver;
 pub mod fillet_trim;
 pub mod flange;
