@@ -113,15 +113,17 @@ fn is_surface_body_def(def: &crate::feature::part::PartFeatureDefinition) -> boo
     )
 }
 
+fn has_ab_continuity_args(json: &str) -> bool {
+    serde_json::from_str::<serde_json::Value>(json)
+        .is_ok_and(|val| val.get("a").is_some() && val.get("b").is_some())
+}
+
 fn handle_surface_continuity(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
     json: &str,
 ) -> Result<String, DomainError> {
-    if let Ok(val) = serde_json::from_str::<serde_json::Value>(json)
-        && val.get("a").is_some()
-        && val.get("b").is_some()
-    {
+    if has_ab_continuity_args(json) {
         return crate::features::wire_continuity::handle_continuity(doc, eval, json);
     }
     let args: SurfaceContReq = decode_json(METHOD_SURFACE_CONTINUITY, json)?;
@@ -129,20 +131,17 @@ fn handle_surface_continuity(
     let pb = resolve_patch(doc, &args.body_b, args.face_index_b)?;
     let rep = measure_surface_edge_continuity(&pa, args.edge_a, &pb, args.edge_b, args.samples)
         .map_err(|e| wire_err(METHOD_SURFACE_CONTINUITY, e))?;
-    let res = surface_cont_response(
+    let res = surface_cont_response((
         rep.max_position_gap_mm,
         rep.max_tangent_angle_deg,
         rep.max_curvature_rel_err,
         rep.samples,
-    );
+    ));
     encode_json(&res)
 }
 
 fn surface_cont_response(
-    max_position_gap_mm: f64,
-    max_angle_deg: f64,
-    max_curvature_diff: f64,
-    samples: usize,
+    (max_position_gap_mm, max_angle_deg, max_curvature_diff, samples): (f64, f64, f64, usize),
 ) -> SurfaceContRes {
     let tol = ClassAContinuityTolerances::default();
     let max_gap = max_position_gap_mm * 0.1;

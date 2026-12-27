@@ -114,6 +114,22 @@ fn find_surface_by_index(
         .ok_or_else(|| wire_err("workSurface", format!("existing surface index {index}")))
 }
 
+fn build_symmetry_state(
+    args: SymmetrySetArgs,
+    work_plane_ref: String,
+    continuity: &str,
+) -> SymmetryState {
+    let keys = collect_non_empty_keys(args.target_body_keys);
+    SymmetryState {
+        enabled: args.enabled,
+        work_plane_ref,
+        target_body_keys: (!keys.is_empty()).then_some(keys),
+        collection_id: args.collection_id.trim().to_owned(),
+        centerline_continuity: continuity.into(),
+        show_zebra: args.show_zebra,
+    }
+}
+
 fn handle_symmetry_set(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
@@ -123,15 +139,7 @@ fn handle_symmetry_set(
     let plane_ref = normalize_plane_ref(&args.work_plane_ref);
     let _ = resolve_plane_frame(doc, eval, &plane_ref)?;
     let continuity = parse_continuity(&args.centerline_continuity)?;
-    let keys = collect_non_empty_keys(args.target_body_keys);
-    let state = SymmetryState {
-        enabled: args.enabled,
-        work_plane_ref: plane_ref,
-        target_body_keys: (!keys.is_empty()).then_some(keys),
-        collection_id: args.collection_id.trim().to_owned(),
-        centerline_continuity: continuity.into(),
-        show_zebra: args.show_zebra,
-    };
+    let state = build_symmetry_state(args, plane_ref, continuity);
     doc.set_symmetry_state(state.clone());
     encode_json(&state)
 }
@@ -361,16 +369,12 @@ fn build_feature_detail(
     }
 }
 
-pub(super) fn build_feature_outputs(id: FeatureId, evaluated: &EvaluatedPart) -> FeatureOutputs {
+fn outputs_for_body(
+    index: usize,
+    solid: &crate::kernel::NamedSolid,
+    evaluated: &EvaluatedPart,
+) -> FeatureOutputs {
     let (scope, guid) = (evaluated.scope(), evaluated.document_guid());
-    let found = evaluated
-        .evaluation()
-        .ordered_body_slots()
-        .enumerate()
-        .find(|(_, ((fid, _), _))| *fid == id);
-    let Some((index, (_, solid))) = found else {
-        return FeatureOutputs::default();
-    };
     let body_key = solid
         .body_reference_key(scope, guid)
         .map(hex_key)
@@ -381,6 +385,18 @@ pub(super) fn build_feature_outputs(id: FeatureId, evaluated: &EvaluatedPart) ->
         face_keys: encode_key_list(solid.face_reference_keys(scope, guid)),
         edge_keys: encode_key_list(solid.edge_reference_keys(scope, guid)),
         ..FeatureOutputs::default()
+    }
+}
+
+pub(super) fn build_feature_outputs(id: FeatureId, evaluated: &EvaluatedPart) -> FeatureOutputs {
+    let found = evaluated
+        .evaluation()
+        .ordered_body_slots()
+        .enumerate()
+        .find(|(_, ((fid, _), _))| *fid == id);
+    match found {
+        Some((index, (_, solid))) => outputs_for_body(index, solid, evaluated),
+        None => FeatureOutputs::default(),
     }
 }
 

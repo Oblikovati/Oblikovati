@@ -96,22 +96,21 @@ fn require_generation(doc: &PartDocument, expected: Option<u64>) -> Result<(), D
 
 fn frame_origin(origin: &OriginArgs) -> Result<SketchFrameOrigin, DomainError> {
     let position = origin.position.as_deref().filter(|at| !at.is_empty());
-    let texts = [
-        &origin.datum_ref,
-        &origin.topology_key,
-        &origin.sketch_entity_key,
+    let [datum, topology, entity] = [
+        origin.datum_ref.trim(),
+        origin.topology_key.trim(),
+        origin.sketch_entity_key.trim(),
     ];
-    let [datum, topology, entity] = texts.map(|text| text.trim());
     match (position, datum, topology, entity) {
         (Some(at), "", "", "") => vec3_from(Some(at), [0.; 3]).map(SketchFrameOrigin::Position),
         (None, datum, "", "") if !datum.is_empty() => {
             point_ref(datum).map(SketchFrameOrigin::Datum)
         }
         (None, "", key, "") if !key.is_empty() => topology_origin(key),
-        (None, "", "", key) if !key.is_empty() => Err(wire_err(
-            format!("origin.sketchEntityKey {key:?}"),
-            "a position, a work point, a vertex, or a circular edge; a sketch point cannot be the origin",
-        )),
+        (None, "", "", key) if !key.is_empty() => {
+            let msg = "a position, a work point, a vertex, or a circular edge; a sketch point cannot be the origin";
+            Err(wire_err(format!("origin.sketchEntityKey {key:?}"), msg))
+        }
         _ => Err(wire_err(format!("origin {origin:?}"), ORIGIN_SOURCES)),
     }
 }

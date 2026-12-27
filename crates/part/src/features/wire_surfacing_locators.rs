@@ -49,6 +49,20 @@ pub(super) fn try_dispatch_locators(
     })
 }
 
+fn body_selection<'a>(
+    body_key: &'a str,
+    faces: &'a Option<Vec<String>>,
+    fallback_idx: usize,
+    label: &'static str,
+) -> BodySelection<'a> {
+    BodySelection {
+        body_key,
+        requested_faces: faces.as_deref().unwrap_or_default(),
+        fallback_idx,
+        label,
+    }
+}
+
 fn handle_deviation_map(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
@@ -58,18 +72,14 @@ fn handle_deviation_map(
     let density = parse_sample_density(args.sample_density)?;
     let evaluated = eval.evaluate(doc)?;
     let bodies = collect_evaluated_bodies(&evaluated)?;
-    let src = BodySelection {
-        body_key: &args.source_body_key,
-        requested_faces: args.source_face_keys.as_deref().unwrap_or_default(),
-        fallback_idx: 0,
-        label: "source",
-    };
-    let tgt = BodySelection {
-        body_key: &args.target_body_key,
-        requested_faces: args.target_face_keys.as_deref().unwrap_or_default(),
-        fallback_idx: usize::from(bodies.len() > 1),
-        label: "target",
-    };
+    let src = body_selection(&args.source_body_key, &args.source_face_keys, 0, "source");
+    let tgt_idx = usize::from(bodies.len() > 1);
+    let tgt = body_selection(
+        &args.target_body_key,
+        &args.target_face_keys,
+        tgt_idx,
+        "target",
+    );
     let samples = compute_deviation_between(&bodies, &evaluated, &src, &tgt, density)?;
     encode_json(&summarize_deviation(samples))
 }
@@ -365,6 +375,15 @@ fn build_deviation_samples(
         .collect()
 }
 
+fn eval_edge_mode(raw: &str) -> &str {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        EDGE_EVAL_POINT
+    } else {
+        trimmed
+    }
+}
+
 fn handle_edge_evaluate(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
@@ -375,15 +394,10 @@ fn handle_edge_evaluate(
     let body_key = (!args.body_key.trim().is_empty()).then_some(args.body_key.as_str());
     let solid = resolve_body(&evaluated, args.body_index, body_key)?;
     let edge_key = resolve_edge_key(solid, &evaluated, &args.edge_key)?;
-    let mode = if args.mode.trim().is_empty() {
-        EDGE_EVAL_POINT
-    } else {
-        args.mode.trim()
-    };
     let (scope, guid) = (evaluated.scope(), evaluated.document_guid());
     let inputs = args.inputs.as_deref().unwrap_or_default();
     let reply = solid
-        .body_edge_evaluate(scope, guid, &edge_key, mode, inputs)
+        .body_edge_evaluate(scope, guid, &edge_key, eval_edge_mode(&args.mode), inputs)
         .map_err(|e| wire_err(METHOD_BODY_EDGE_EVALUATE, e))?;
     encode_json(&to_edge_eval_result(reply))
 }
@@ -422,11 +436,10 @@ fn handle_locate_using_point(
     let point = require_xyz(args.point.as_deref(), "point")?;
     let evaluated = eval.evaluate(doc)?;
     let solid = resolve_body(&evaluated, args.body_index, None)?;
-    let (scope, guid) = (evaluated.scope(), evaluated.document_guid());
     let reply = solid
         .body_locate_using_point(
-            scope,
-            guid,
+            evaluated.scope(),
+            evaluated.document_guid(),
             point,
             &args.entity_kind,
             args.proximity_tolerance,

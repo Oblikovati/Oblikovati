@@ -27,6 +27,17 @@ pub(super) fn try_dispatch(
         METHOD_BREP_DELETE_FACES => handle_delete_faces(eval, json),
         METHOD_BREP_SECTION_WITH_PLANE => handle_section(doc, eval, json),
         METHOD_BREP_SILHOUETTE => handle_silhouette(doc, eval, json),
+        _ => return try_dispatch_more(doc, eval, method, json),
+    })
+}
+
+fn try_dispatch_more(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    method: &str,
+    json: &str,
+) -> Option<Result<String, DomainError>> {
+    Some(match method {
         METHOD_BREP_OFFSET_FACES => handle_offset_faces(doc, eval, json),
         METHOD_BREP_RULED_SURFACE => handle_ruled_surface(doc, eval, json),
         METHOD_BREP_IMPRINT => handle_imprint(doc, eval, json),

@@ -34,6 +34,10 @@ pub(crate) fn project_cut_edges(
         return Err(cut_err("the sketch plane cuts no solid or surface body"));
     }
     let created = Some(append_cut_edges(doc, sketch_id, &curves)?);
+    encode_project_result(created)
+}
+
+fn encode_project_result(created: Option<Vec<u64>>) -> Result<String, DomainError> {
     serde_json::to_string(&ProjectGeometryResult {
         created,
         healthy: true,

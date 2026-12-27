@@ -103,6 +103,16 @@ fn profile_curves(
             LABEL,
         )?]);
     };
+    resolve_sketch_profile_curves(doc, sketch, args.sketch_index, num, &subject)
+}
+
+fn resolve_sketch_profile_curves(
+    doc: &PartDocument,
+    sketch: &oblikovati_sketch::PlacedSketch,
+    sketch_index: i64,
+    num: usize,
+    subject: &str,
+) -> Result<Vec<ResolvedCurveInput>, DomainError> {
     let profile = resolve_open_or_closed_profile(doc, sketch.id(), num, None, true)?;
     if !profile.holes.is_empty() {
         return Err(wire_err(subject, "a profile without holes"));
@@ -112,7 +122,7 @@ fn profile_curves(
     profile
         .outer
         .iter()
-        .map(|w| resolve_profile_member(doc, args.sketch_index, &all, w.curve, &subject))
+        .map(|w| resolve_profile_member(doc, sketch_index, &all, w.curve, subject))
         .collect()
 }
 
@@ -145,12 +155,8 @@ fn ruling_direction(
         }
         Ruling::Along(dir) => dir,
     };
-    vec3::normalize(dir, DIRECTION_TOL).ok_or_else(|| {
-        wire_err(
-            format!("ruledSurface.direction {dir:?}"),
-            "a direction with a length",
-        )
-    })
+    let label = format!("ruledSurface.direction {dir:?}");
+    vec3::normalize(dir, DIRECTION_TOL).ok_or_else(|| wire_err(label, "a direction with a length"))
 }
 
 fn sketch_normal(doc: &PartDocument, sketch: i64) -> Result<[f64; 3], DomainError> {

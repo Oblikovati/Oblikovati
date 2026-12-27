@@ -21,14 +21,7 @@ use oblikovati_api::wire::featureargs::{CvSculpt, CvSculptDelta, CvSculptFalloff
 use oblikovati_foundation::DomainError;
 use serde_json::Value;
 
-/// Parse `features.add` (`cvSculpt`) using canonical `featureargs::CvSculpt`.
-pub(super) fn parse_cv_sculpt_args(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    p: &Value,
-) -> Result<(SurfacingOperation, SurfacingInputRefs), DomainError> {
-    let args: CvSculpt =
-        serde_json::from_value(p.clone()).map_err(|e| wire_err(KIND_CV_SCULPT, e))?;
+fn refuse_unused_sculpt_args(args: &CvSculpt) -> Result<(), DomainError> {
     let deltas = args.deltas.as_deref().unwrap_or_default();
     let unused = [
         (
@@ -37,16 +30,21 @@ pub(super) fn parse_cv_sculpt_args(
         ),
         ("weight", deltas.iter().any(|moved| moved.weight.is_some())),
     ];
-    refuse_unused(KIND_CV_SCULPT, &unused)?;
+    refuse_unused(KIND_CV_SCULPT, &unused)
+}
+
+/// Parse `features.add` (`cvSculpt`) using canonical `featureargs::CvSculpt`.
+pub(super) fn parse_cv_sculpt_args(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    p: &Value,
+) -> Result<(SurfacingOperation, SurfacingInputRefs), DomainError> {
+    let args: CvSculpt =
+        serde_json::from_value(p.clone()).map_err(|e| wire_err(KIND_CV_SCULPT, e))?;
+    refuse_unused_sculpt_args(&args)?;
     let world_frame = parse_sculpt_frame(&args.frame)?;
-    let resolved = resolve_canonical_surface(
-        doc,
-        eval,
-        args.target_feature_id,
-        &args.target_face_key,
-        "",
-        KIND_CV_SCULPT,
-    )?;
+    let (fid, fkey) = (args.target_feature_id, args.target_face_key.as_str());
+    let resolved = resolve_canonical_surface(doc, eval, fid, fkey, "", KIND_CV_SCULPT)?;
     let offsets = collect_cv_offsets(doc, &args, &resolved.patch, world_frame)?;
     let op = SurfacingOperation::CvSculpt {
         base_surface: resolved.patch,

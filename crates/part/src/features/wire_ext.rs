@@ -268,24 +268,28 @@ fn to_topo_refs(keys: Vec<Vec<u8>>) -> Vec<TopologyRef> {
         .collect()
 }
 
+fn parse_legacy_stitch_surfaces(p: &Value) -> Result<Vec<String>, DomainError> {
+    let Some(raw) = p.get("surfaces") else {
+        return Ok(Vec::new());
+    };
+    serde_json::from_value(raw.clone()).map_err(|e| {
+        wire_err(
+            "stitch surfaces",
+            format!("array of strings, got {raw} ({e})"),
+        )
+    })
+}
+
 /// Return the bodies that the request names. `targetBodyKeys` is the contract field; `surfaces` is
 /// the older host spelling that saved scripts and the panels still send.
 fn explicit_stitch_bodies(input: &Stitch, p: &Value) -> Result<Option<Vec<String>>, DomainError> {
     let targets = input.target_body_keys.clone().unwrap_or_default();
-    let surfaces = match p.get("surfaces") {
-        Some(raw) => serde_json::from_value::<Vec<String>>(raw.clone()).map_err(|e| {
-            wire_err(
-                "stitch surfaces",
-                format!("array of strings, got {raw} ({e})"),
-            )
-        })?,
-        None => Vec::new(),
-    };
+    let surfaces = parse_legacy_stitch_surfaces(p)?;
     match (targets.is_empty(), surfaces.is_empty()) {
-        (false, false) => Err(wire_err(
-            KIND_STITCH,
-            format!("targetBodyKeys or surfaces, got both {targets:?} and {surfaces:?}"),
-        )),
+        (false, false) => {
+            let msg = format!("targetBodyKeys or surfaces, got both {targets:?} and {surfaces:?}");
+            Err(wire_err(KIND_STITCH, msg))
+        }
         (false, true) => Ok(Some(targets)),
         (true, false) => Ok(Some(surfaces)),
         (true, true) => Ok(None),
@@ -338,17 +342,19 @@ fn tolerance_mm_from_quantity(
         oblikovati_foundation::Dimension::Length => value * 10.0,
         oblikovati_foundation::Dimension::Unitless => value,
         other => {
-            let msg = format!("length quantity, got {other:?} for {text:?}");
-            return Err(wire_err("stitch tolerance", msg));
+            return Err(stitch_tol_err(format!(
+                "length quantity, got {other:?} for {text:?}"
+            )));
         }
     };
     if !mm.is_finite() || mm <= 0.0 {
-        return Err(wire_err(
-            "stitch tolerance",
-            format!("positive length, got {text:?}"),
-        ));
+        return Err(stitch_tol_err(format!("positive length, got {text:?}")));
     }
     Ok(mm)
+}
+
+fn stitch_tol_err(msg: String) -> DomainError {
+    wire_err("stitch tolerance", msg)
 }
 
 pub(crate) fn decode_json<T: for<'de> Deserialize<'de>>(

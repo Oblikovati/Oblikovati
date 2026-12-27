@@ -107,6 +107,26 @@ struct SeamEvalCtx<'a> {
     norm: CurvatureNormMode,
 }
 
+fn build_seam_ctx<'a>(
+    solid_a: &'a NamedSolid,
+    solid_b: &'a NamedSolid,
+    evaluated: &'a EvaluatedPart,
+    (face_a, face_b): (String, String),
+    edge_b: &str,
+    norm: CurvatureNormMode,
+) -> SeamEvalCtx<'a> {
+    SeamEvalCtx {
+        solid_a,
+        solid_b,
+        evaluated,
+        face_a,
+        face_b,
+        edge_b: (!edge_b.trim().is_empty()).then(|| edge_b.trim().to_owned()),
+        align_shell: solid_a.is_surface() || solid_b.is_surface(),
+        norm,
+    }
+}
+
 fn sample_surface_edges(
     solid_a: &NamedSolid,
     solid_b: &NamedSolid,
@@ -116,17 +136,8 @@ fn sample_surface_edges(
     norm: CurvatureNormMode,
 ) -> Result<Vec<ContinuitySample>, DomainError> {
     let edge_a = resolve_edge_key(solid_a, evaluated, &args.a.edge_key)?;
-    let (face_a, face_b) = resolve_face_pair(solid_a, solid_b, evaluated, args, &edge_a)?;
-    let ctx = SeamEvalCtx {
-        solid_a,
-        solid_b,
-        evaluated,
-        face_a,
-        face_b,
-        edge_b: (!args.b.edge_key.trim().is_empty()).then(|| args.b.edge_key.trim().to_owned()),
-        align_shell: solid_a.is_surface() || solid_b.is_surface(),
-        norm,
-    };
+    let faces = resolve_face_pair(solid_a, solid_b, evaluated, args, &edge_a)?;
+    let ctx = build_seam_ctx(solid_a, solid_b, evaluated, faces, &args.b.edge_key, norm);
     collect_seam_samples(&ctx, &edge_a, count)
 }
 

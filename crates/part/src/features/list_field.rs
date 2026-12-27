@@ -220,6 +220,15 @@ impl StepSpec {
             list.active = list.steps.len() - 1;
             return Ok(());
         }
+        self.apply_row_action(list, place, value)
+    }
+
+    fn apply_row_action(
+        &self,
+        list: &mut Steps,
+        place: &str,
+        value: &PanelValue,
+    ) -> Result<(), String> {
         let row = place.parse().ok().filter(|row| *row < list.steps.len());
         match (row, value) {
             (Some(r), PanelValue::Choice(a)) if a == EDIT => list.active = r,
@@ -227,9 +236,8 @@ impl StepSpec {
                 list.remove(r)
             }
             _ => {
-                return Err(format!(
-                    "list edit {place:?} {value:?}: expected an existing row, and one row must stay"
-                ));
+                let msg = "expected an existing row, and one row must stay";
+                return Err(format!("list edit {place:?} {value:?}: {msg}"));
             }
         }
         Ok(())

@@ -68,11 +68,17 @@ fn require_healthy(
     if let Some(reason) = reply["reason"].as_str() {
         return Err(wire_err(command, reason));
     }
-    // The reply for a work plane has no reason.
-    let index = reply["index"].as_i64().unwrap_or(-1);
+    require_plane_health(doc, eval, reply["index"].as_i64().unwrap_or(-1), command)
+}
+
+fn require_plane_health(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    index: i64,
+    command: &str,
+) -> Result<(), DomainError> {
     let plane = WorkList::Planes.feature_at(doc, index)?;
-    let part = eval.evaluate(doc)?;
-    let cause = part.feature_health_summary(plane);
+    let cause = eval.evaluate(doc)?.feature_health_summary(plane);
     match cause.is_empty() {
         true => Err(wire_err(command, "a feature that has geometry")),
         false => Err(wire_err(command, cause)),

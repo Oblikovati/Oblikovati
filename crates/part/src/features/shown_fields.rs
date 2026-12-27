@@ -179,18 +179,22 @@ pub(crate) fn without_unavailable(
     values: &InitialPanelValues,
 ) -> PanelControlSpec {
     let through_all = PanelValue::Choice("Through All".into());
-    let is_through = command == extrude::COMMAND && values.get("extent") == Some(&through_all);
+    if command == extrude::COMMAND && values.get("extent") == Some(&through_all) {
+        strip_through_all_join(&mut control);
+    }
+    control
+}
+
+fn strip_through_all_join(control: &mut PanelControlSpec) {
     if let PanelControlSpec::EnumChoice {
         id,
         options,
         selected,
         ..
-    } = &mut control
-        && is_through
+    } = control
         && id == "boolean"
     {
         // A join through all material has no end. An option that is in use stays in view.
         options.retain(|option| option != "Join" || option == selected);
     }
-    control
 }

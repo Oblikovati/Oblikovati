@@ -65,12 +65,19 @@ const fn dressup_and_pattern_kind(def: &PartFeatureDefinition) -> Option<PartFea
         D::RectangularPattern(_) => Some(PartFeatureKind::RectangularPattern),
         D::CircularPattern(_) => Some(PartFeatureKind::CircularPattern),
         D::Mirror(_) => Some(PartFeatureKind::Mirror),
+        D::SketchDrivenPattern(_) => Some(PartFeatureKind::SketchDrivenPattern),
+        _ => utility_feature_kind(def),
+    }
+}
+
+const fn utility_feature_kind(def: &PartFeatureDefinition) -> Option<PartFeatureKind> {
+    use PartFeatureDefinition as D;
+    match def {
         D::Thread(_) => Some(PartFeatureKind::Thread),
         D::Slot(_) => Some(PartFeatureKind::Slot),
         D::Finish(_) => Some(PartFeatureKind::Finish),
         D::Mark(_) => Some(PartFeatureKind::Mark),
         D::BendPart(_) => Some(PartFeatureKind::BendPart),
-        D::SketchDrivenPattern(_) => Some(PartFeatureKind::SketchDrivenPattern),
         D::Ucs(_) => Some(PartFeatureKind::Ucs),
         D::IMate(_) => Some(PartFeatureKind::IMate),
         D::Simplify(_) => Some(PartFeatureKind::Simplify),

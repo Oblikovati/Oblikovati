@@ -38,27 +38,36 @@ pub(crate) fn wire_add_boundary_patch(
     build_sketch_boundary_patch(doc, &args)
 }
 
+fn sketch_boundary_recipe(edges: Vec<BoundaryCurveRef>) -> BoundaryPatchRecipe {
+    let edge_set = BoundaryEdgeSet {
+        edges,
+        condition: BoundaryCondition::Free,
+        weight: 1.0,
+    };
+    BoundaryPatchRecipe {
+        version: 1,
+        automatic_edge_chain: true,
+        edge_sets: vec![edge_set],
+        guide_rails: Vec::new(),
+    }
+}
+
 fn build_sketch_boundary_patch(
     doc: &PartDocument,
     args: &BoundaryPatch,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     refuse_edge_only_args(doc, args)?;
-    let sketch = doc.sketches().at_wire_index(args.sketch_index);
-    let sketch = sketch.map_err(|cause| wire_err("boundaryPatch.sketchIndex", cause))?;
-    let recipe = BoundaryPatchRecipe {
-        version: 1,
-        automatic_edge_chain: true,
-        edge_sets: vec![BoundaryEdgeSet {
-            edges: profile_edges(doc, sketch, args.profile_index)?,
-            condition: BoundaryCondition::Free,
-            weight: 1.0,
-        }],
-        guide_rails: Vec::new(),
-    };
-    let def = BoundaryPatchDefinition::from_recipe(recipe);
-    let def = def.map_err(|cause| wire_err(KIND_BOUNDARY_PATCH, cause))?;
-    let name = "BoundaryPatch".to_owned();
-    Ok((name, PartFeatureDefinition::BoundaryPatch(Box::new(def))))
+    let sketch = doc
+        .sketches()
+        .at_wire_index(args.sketch_index)
+        .map_err(|cause| wire_err("boundaryPatch.sketchIndex", cause))?;
+    let recipe = sketch_boundary_recipe(profile_edges(doc, sketch, args.profile_index)?);
+    let def = BoundaryPatchDefinition::from_recipe(recipe)
+        .map_err(|cause| wire_err(KIND_BOUNDARY_PATCH, cause))?;
+    Ok((
+        "BoundaryPatch".to_owned(),
+        PartFeatureDefinition::BoundaryPatch(Box::new(def)),
+    ))
 }
 
 /// A sketch profile is flat and has no neighbour faces, so these arguments have no effect on it.

@@ -139,6 +139,29 @@ impl PanelInput<'_> {
         }))
     }
 
+    fn empty_boundary_result(
+        &self,
+        offset_cm: f64,
+        inclusion: &str,
+        first_inclusion: &str,
+    ) -> Result<Option<BoundaryInput>, DomainError> {
+        if offset_cm == 0.0 && inclusion == first_inclusion {
+            return Ok(None);
+        }
+        Err(self.refuse("boundary", "a face for the offset and the inclusion"))
+    }
+
+    fn boundary_base(
+        &mut self,
+        inclusion: &str,
+    ) -> Result<Option<CircularPatternPointRef>, DomainError> {
+        if inclusion == BY_POINT {
+            self.pattern_point("occurrence_base")
+        } else {
+            Ok(None)
+        }
+    }
+
     /// The boundary, or nothing. An offset or an inclusion has no effect without a face.
     pub(crate) fn pattern_boundary(
         &mut self,
@@ -148,20 +171,12 @@ impl PanelInput<'_> {
         let inclusion = self.choice("inclusion")?;
         self.not_applicable(&["occurrence_base"]);
         if self.picks("boundary")?.is_empty() {
-            let is_default = offset_cm == 0.0 && inclusion == first_inclusion;
-            let expected = "a face for the offset and the inclusion";
-            return match is_default {
-                true => Ok(None),
-                false => Err(self.refuse("boundary", expected)),
-            };
+            return self.empty_boundary_result(offset_cm, &inclusion, first_inclusion);
         }
-        let face = self.faces("boundary")?.remove(0);
-        let base = match inclusion == BY_POINT {
-            true => self.pattern_point("occurrence_base")?,
-            false => None,
-        };
+        let face = decode_wire_ref(&self.faces("boundary")?.remove(0), "boundary")?;
+        let base = self.boundary_base(&inclusion)?;
         Ok(Some(BoundaryInput {
-            face: decode_wire_ref(&face, "boundary")?,
+            face,
             offset_cm,
             inclusion,
             base,

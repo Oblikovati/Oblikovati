@@ -56,23 +56,48 @@ fn resolve_set_surface(
     resolve_surface_input(doc, eval, first, label)
 }
 
+fn parse_fillet_params(
+    doc: &PartDocument,
+    args: &SurfaceFillet,
+) -> Result<
+    (
+        SurfaceFilletMode,
+        f64,
+        f64,
+        crate::surfacing::ContinuityOrder,
+        FilletTrimType,
+    ),
+    DomainError,
+> {
+    let mode = parse_section_mode(&args.section_mode)?;
+    let radius = parse_fillet_radius(doc, args, mode)?;
+    let form = eval_scalar_expr_or(doc, &args.form_factor, 1.0, "surfaceFillet.formFactor")?;
+    let continuity = parse_continuity_str(&args.continuity, "surfaceFillet.continuity")?;
+    Ok((
+        mode,
+        radius,
+        form,
+        continuity,
+        parse_trim_type(&args.trim_type)?,
+    ))
+}
+
 fn build_fillet_spec(
     doc: &PartDocument,
     args: &SurfaceFillet,
     surface_a: crate::surfacing::primary_surfaces::NurbsSurfacePatch,
     surface_b: crate::surfacing::primary_surfaces::NurbsSurfacePatch,
 ) -> Result<SurfaceFilletSpec, DomainError> {
-    let mode = parse_section_mode(&args.section_mode)?;
-    let radius = parse_fillet_radius(doc, args, mode)?;
+    let (mode, radius, form_factor, continuity, trim_type) = parse_fillet_params(doc, args)?;
     Ok(SurfaceFilletSpec {
         surface_a,
         surface_b,
         mode,
         radius,
         radius_law: None,
-        form_factor: eval_scalar_expr_or(doc, &args.form_factor, 1.0, "surfaceFillet.formFactor")?,
-        continuity: parse_continuity_str(&args.continuity, "surfaceFillet.continuity")?,
-        trim_type: parse_trim_type(&args.trim_type)?,
+        form_factor,
+        continuity,
+        trim_type,
         flip_normal_a: args.flip_normal_a,
         flip_normal_b: args.flip_normal_b,
         u_samples: 9,

@@ -137,12 +137,21 @@ fn adopt_one_parameter(
         .ok_or_else(|| wire_err(format!("parameter {id}"), "a parameter"))?;
     let (added, name, _) = doc.add_model_parameter(&made.source)?;
     names.push(name);
-    if added != id {
-        remove_parameters(doc, names)?;
-        let subject = format!("parameter {added} of an edited feature");
-        return Err(wire_err(subject, format!("the number {id}")));
+    verify_adopted_id(doc, names, added, id)
+}
+
+fn verify_adopted_id(
+    doc: &mut PartDocument,
+    names: &[String],
+    added: u64,
+    expected: u64,
+) -> Result<(), DomainError> {
+    if added == expected {
+        return Ok(());
     }
-    Ok(())
+    remove_parameters(doc, names)?;
+    let subject = format!("parameter {added} of an edited feature");
+    Err(wire_err(subject, format!("the number {expected}")))
 }
 
 /// Remove the parameters of an edit that did not succeed.

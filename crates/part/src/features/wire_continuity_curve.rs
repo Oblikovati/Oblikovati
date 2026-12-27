@@ -114,22 +114,31 @@ fn choose_endpoints(
     Ok((best.0, best.1))
 }
 
+fn eval_edge(
+    solid: &NamedSolid,
+    ev: &EvaluatedPart,
+    key: &str,
+    mode: &str,
+    params: &[f64],
+) -> Result<crate::kernel::BodyEdgeEvaluateOutput, DomainError> {
+    solid
+        .body_edge_evaluate(ev.scope(), ev.document_guid(), key, mode, params)
+        .map_err(|e| wire_err(METHOD_ANALYSIS_CONTINUITY, e))
+}
+
 fn edge_end_points(
     solid: &NamedSolid,
     ev: &EvaluatedPart,
     key: &str,
 ) -> Result<([f64; 2], [[f64; 3]; 2]), DomainError> {
-    let (scope, guid) = (ev.scope(), ev.document_guid());
-    let r0 = solid
-        .body_edge_evaluate(scope, guid, key, EDGE_EVAL_POINT, &[])
-        .map_err(|e| wire_err(METHOD_ANALYSIS_CONTINUITY, e))?;
-    let out = solid
-        .body_edge_evaluate(scope, guid, key, EDGE_EVAL_POINT, &r0.param_range)
-        .map_err(|e| wire_err(METHOD_ANALYSIS_CONTINUITY, e))?;
+    let r0 = eval_edge(solid, ev, key, EDGE_EVAL_POINT, &[])?;
+    let out = eval_edge(solid, ev, key, EDGE_EVAL_POINT, &r0.param_range)?;
     let pts = out.points.unwrap_or_default();
     if pts.len() < 6 {
-        let msg = format!("pts {pts:?}: expected 6 coords");
-        return Err(wire_err(METHOD_ANALYSIS_CONTINUITY, msg));
+        return Err(wire_err(
+            METHOD_ANALYSIS_CONTINUITY,
+            format!("pts {pts:?}: expected 6 coords"),
+        ));
     }
     Ok((
         r0.param_range,
@@ -156,15 +165,7 @@ fn eval_curve_jet(
     t: f64,
     keep_sign: bool,
 ) -> Result<([f64; 3], [f64; 3], f64), DomainError> {
-    let out = solid
-        .body_edge_evaluate(
-            ev.scope(),
-            ev.document_guid(),
-            key,
-            EDGE_EVAL_CURVATURE,
-            &[t],
-        )
-        .map_err(|e| wire_err(METHOD_ANALYSIS_CONTINUITY, e))?;
+    let out = eval_edge(solid, ev, key, EDGE_EVAL_CURVATURE, &[t])?;
     let pt = first_xyz(out.points.as_deref())?;
     let t0 = first_xyz(out.tangents.as_deref())?;
     Ok((

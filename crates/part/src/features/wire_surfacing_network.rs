@@ -23,6 +23,22 @@ use serde_json::Value;
 /// The curves of one direction, and their references when the user selected them.
 type CurveSet = (Vec<NurbsCurve3D>, Vec<SurfacingGeometryRef>);
 
+fn network_input_refs(
+    refs: Vec<SurfacingGeometryRef>,
+    total: usize,
+) -> Result<SurfacingInputRefs, DomainError> {
+    if ![0, total].contains(&refs.len()) {
+        return Err(wire_err(
+            KIND_NETWORK_SURFACE,
+            "all curves as points, or all as references",
+        ));
+    }
+    Ok(SurfacingInputRefs {
+        sketch_curve_refs: refs,
+        ..Default::default()
+    })
+}
+
 /// Parse `features.add` for canonical `networkSurface`.
 pub(crate) fn wire_add_network_surface(
     doc: &mut PartDocument,
@@ -34,17 +50,8 @@ pub(crate) fn wire_add_network_surface(
     let (u_curves, mut refs) = curve_set(doc, eval, (p, "uCurveRefs"), args.u_curves)?;
     let (v_curves, v_refs) = curve_set(doc, eval, (p, "vCurveRefs"), args.v_curves)?;
     refs.extend(v_refs);
-    if ![0, u_curves.len() + v_curves.len()].contains(&refs.len()) {
-        return Err(wire_err(
-            KIND_NETWORK_SURFACE,
-            "all curves as points, or all as references",
-        ));
-    }
+    let input_refs = network_input_refs(refs, u_curves.len() + v_curves.len())?;
     let op = network_op(u_curves, v_curves)?;
-    let input_refs = SurfacingInputRefs {
-        sketch_curve_refs: refs,
-        ..Default::default()
-    };
     finalize_with_refs(doc, KIND_NETWORK_SURFACE, op, input_refs)
 }
 
@@ -82,9 +89,18 @@ fn curve_set(
     let label = format!("networkSurface.{key} {selected}");
     let items: Vec<SurfacingEntityRef> =
         serde_json::from_value(selected.clone()).map_err(|c| wire_err(&label, c))?;
+    resolve_curve_set_items(doc, eval, &items, &label)
+}
+
+fn resolve_curve_set_items(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    items: &[SurfacingEntityRef],
+    label: &str,
+) -> Result<CurveSet, DomainError> {
     let mut set = CurveSet::default();
-    for item in &items {
-        let found = resolve_curve_input(doc, eval, item, &label)?;
+    for item in items {
+        let found = resolve_curve_input(doc, eval, item, label)?;
         set.0.push(found.curve.normalized_domain());
         set.1.extend(found.geom_ref);
     }

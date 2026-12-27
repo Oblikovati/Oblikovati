@@ -140,6 +140,13 @@ fn dispatch_point_wire(
     encode_json(&work_point::wire::list(doc, &evaluated))
 }
 
+fn resolve_added_name(doc: &PartDocument, given: &Value, fallback: &str) -> String {
+    match given.get("name").and_then(Value::as_str) {
+        Some(name) if !name.trim().is_empty() => name.to_owned(),
+        _ => next_feature_name(doc, fallback),
+    }
+}
+
 fn handle_add(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
@@ -148,12 +155,8 @@ fn handle_add(
     let args: AddFeatureArgs = decode_json(METHOD_FEATURES_ADD, request_json)?;
     let given = args.args.0.as_ref().unwrap_or(&Value::Null);
     let (name, def) = add_feature_definition(doc, eval, &args.kind, given)?;
-    let name = match given.get("name").and_then(Value::as_str) {
-        Some(given) if !given.trim().is_empty() => given.to_owned(),
-        _ => next_feature_name(doc, &name),
-    };
-    let is_wrapped = is_wrapped_cylinder_prism(doc, &def);
-    let kind = def.kind().to_owned();
+    let name = resolve_added_name(doc, given, &name);
+    let (is_wrapped, kind) = (is_wrapped_cylinder_prism(doc, &def), def.kind().to_owned());
     let id = doc.append_feature(&name, def)?;
     let evaluated = eval.evaluate(doc)?;
     let health = evaluated.feature_health_summary(id);
@@ -161,13 +164,24 @@ fn handle_add(
         let _ = doc.delete_feature(id);
         return Err(wire_err("wrapped cylinder extrude", health));
     }
-    encode_json(&AddedFeatureReply {
+    let reply = added_feature_reply(id, name, kind, health, evaluated.body_count());
+    encode_json(&reply)
+}
+
+fn added_feature_reply(
+    id: FeatureId,
+    name: String,
+    kind: String,
+    health: String,
+    bodies: usize,
+) -> AddedFeatureReply {
+    AddedFeatureReply {
         feature: name.clone(),
-        bodies: evaluated.body_count(),
+        bodies,
         healthy: health.is_empty(),
         reason: health.clone(),
         info: active_feature_info(id, name, kind, health),
-    })
+    }
 }
 
 /// Number a feature without a given name: later features refer to their sources by name.
