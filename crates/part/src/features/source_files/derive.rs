@@ -24,14 +24,13 @@ use crate::{
 use oblikovati_foundation::DomainError;
 use serde_json::{Value, json};
 
-/// The engine derives one solid body. Thus the options for sketches, work geometry, parameters,
-/// and appearance of the source are not arguments, and `style` has one value.
+/// The engine derives one or more solid bodies (`SingleSolid` or `MaintainSolids`).
 pub(crate) const ARGS: ArgTable = ArgTable {
     number: &["scale"],
     boolean: &["mirror"],
     object: &[COMPONENT],
     text: &[SOURCE_PATH, SOURCE_NAME, MIRROR_PLANE],
-    choice: &[("style", &["SingleSolid"])],
+    choice: &[("style", &["SingleSolid", "MaintainSolids"])],
     ..NO_ARGS
 };
 
@@ -50,22 +49,35 @@ pub(crate) fn wire_add(
     _eval: &mut PartEvaluationService,
     args: &Value,
 ) -> AddedFeature {
-    named_arg(args, "style", &[("SingleSolid", ())], KIND_DERIVE)?;
+    let style = derive_style(args)?;
     let path = source_path(args, KIND_DERIVE)?;
     if !doc.derived_sources().contains_key(path) {
         let expected = "a Part file that the workspace can load";
         return Err(wire_err(format!("derive {SOURCE_PATH} {path:?}"), expected));
     }
-    let recipe = recipe(doc, args, path)?;
+    let recipe = recipe(doc, args, path, style)?;
     let derived = DerivedPartDefinition::from_recipe(&recipe);
     let derived = derived.map_err(|cause| wire_err(KIND_DERIVE, cause))?;
     let derived = PartFeatureDefinition::DerivedPart(Box::new(derived));
     Ok(("Derive".into(), derived))
 }
 
-fn recipe(doc: &PartDocument, args: &Value, path: &str) -> Result<DerivedPartRecipe, DomainError> {
+fn derive_style(args: &Value) -> Result<DeriveStyle, DomainError> {
+    let choices = [
+        ("SingleSolid", DeriveStyle::SingleSolid),
+        ("MaintainSolids", DeriveStyle::MaintainSolids),
+    ];
+    named_arg(args, "style", &choices, KIND_DERIVE)
+}
+
+fn recipe(
+    doc: &PartDocument,
+    args: &Value,
+    path: &str,
+    style: DeriveStyle,
+) -> Result<DerivedPartRecipe, DomainError> {
     let mirror_plane = mirror_plane(doc, args)?;
-    let mut r = base_derived_recipe(path, source_name(args, path, KIND_DERIVE)?);
+    let mut r = base_derived_recipe(path, source_name(args, path, KIND_DERIVE)?, style);
     r.scale = scale(args)?;
     r.mirror = mirror_plane.is_some();
     r.mirror_plane = mirror_plane.unwrap_or_default();
@@ -73,12 +85,12 @@ fn recipe(doc: &PartDocument, args: &Value, path: &str) -> Result<DerivedPartRec
     Ok(r)
 }
 
-fn base_derived_recipe(path: &str, source_name: String) -> DerivedPartRecipe {
+fn base_derived_recipe(path: &str, source_name: String, style: DeriveStyle) -> DerivedPartRecipe {
     DerivedPartRecipe {
         version: 1,
         source_path: path.to_owned(),
         source_name,
-        style: DeriveStyle::SingleSolid,
+        style,
         include_bodies: true,
         scale: 1.0,
         linked: true,
@@ -166,6 +178,9 @@ pub(super) fn args(recipe: &DerivedPartRecipe) -> Value {
         "sourceName": recipe.source_name,
         "scale": recipe.scale,
     });
+    if recipe.style == DeriveStyle::MaintainSolids {
+        args["style"] = json!("MaintainSolids");
+    }
     if recipe.mirror {
         args["mirror"] = json!(true);
         args[MIRROR_PLANE] = json!(plane_name(recipe.mirror_plane));

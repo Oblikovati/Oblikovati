@@ -132,3 +132,24 @@ fn an_edit_panel_shows_lengths_in_the_unit_of_the_part() {
     let (_, shown) = shown_values(&part.doc, id).unwrap();
     assert_eq!(shown["distance"], typed("20 mm"));
 }
+
+/// 2.01 cm * 10 = 20.099999999999998 in IEEE 754; pattern spacing must display as "20.1 mm" (#4425).
+#[test]
+fn a_pattern_distance_shows_clean_millimeters_without_rounding_noise() {
+    let (mut part, box_id) = box_part();
+    let source = format!("feature:{}", box_id.0);
+    let values = [
+        ("sources", super::test_args_fixture::selected([&source])),
+        ("count1", typed("4")),
+        ("spacing1", typed("20.1 mm")),
+        (
+            "distribution1",
+            super::test_args_fixture::chosen("Distance"),
+        ),
+    ];
+    part.panel(super::PartFeatureKind::RectangularPattern, &values);
+    let id = part.doc.features().features().last().unwrap().id();
+    let (_, shown) = shown_values(&part.doc, id).unwrap();
+    assert_eq!(shown["spacing1"], typed("20.1 mm"));
+    assert_eq!(shown["count1"], typed("4"));
+}

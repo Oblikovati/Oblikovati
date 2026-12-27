@@ -19,7 +19,8 @@ use crate::{
 use oblikovati_api::{
     types::{
         SMALL_ICON_BUTTON, WORK_AXIS_ANALYTIC_EDGE, WORK_AXIS_LINE_AND_POINT,
-        WORK_AXIS_PLANE_INTERSECTION, WORK_AXIS_POINT_AND_PLANE, WORK_AXIS_REVOLVED_FACE,
+        WORK_AXIS_LINE_BY_ENTITY, WORK_AXIS_PLANE_INTERSECTION, WORK_AXIS_POINT_AND_PLANE,
+        WORK_AXIS_REVOLVED_FACE,
     },
     wire::{EditFeatureArgs, METHOD_WORK_AXES_CREATE},
 };
@@ -112,8 +113,16 @@ fn parse_axis_construction(kind: &str, refs: &[String]) -> Result<Axis, DomainEr
         }),
         [edge] if kind == WORK_AXIS_ANALYTIC_EDGE.0 => Ok(Axis::Edge(edge_key_link(edge)?)),
         [face] if kind == WORK_AXIS_REVOLVED_FACE.0 => Ok(Axis::RevolvedFace(surface_link(face)?)),
+        [entity] if kind == WORK_AXIS_LINE_BY_ENTITY.0 => parse_entity_axis(entity),
         _ => Err(unsupported_axis_err(kind, refs)),
     }
+}
+
+fn parse_entity_axis(entity: &str) -> Result<Axis, DomainError> {
+    if let Ok(edge) = edge_key_link(entity) {
+        return Ok(Axis::Edge(edge));
+    }
+    Ok(Axis::RevolvedFace(surface_link(entity)?))
 }
 
 fn unsupported_axis_err(kind: &str, refs: &[String]) -> DomainError {

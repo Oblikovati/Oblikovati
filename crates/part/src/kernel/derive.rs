@@ -28,15 +28,15 @@ use std::borrow::Cow;
 
 const SCALE_EPSILON: f64 = 1e-12;
 
-/// The one body of a source, and the resolution that made it.
-type SourceShape = (Shape, Option<PrismResolution>);
+/// The solids of a source, and the resolution of the first one.
+type SourceShapes = (Vec<Shape>, Option<PrismResolution>);
 
 impl CertifiedNamedSolidEvaluator<'_> {
     pub(crate) fn evaluate_named_derived_part(
         &mut self,
         feature: FeatureId,
         input: ResolvedDerivedPart,
-    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+    ) -> Result<Vec<NamedSolid>, PartFeatureFailure<EvaluationFailure>> {
         let (inv_ref, inv_res) = (
             EvaluationFailureKind::InvalidReference,
             EvaluationFailureKind::InvalidResult,
@@ -44,24 +44,47 @@ impl CertifiedNamedSolidEvaluator<'_> {
         let source = self
             .derive_source(&input)
             .map_err(|m| derive_err(feature, inv_ref, m))?;
-        let (shape, res) = self
-            .source_shape(source, &input)
+        let (shapes, res) = self
+            .source_shapes(source, &input)
             .map_err(|m| derive_err(feature, inv_res, m))?;
-        let shape = transform_derived_shape(&shape, &input)
-            .map_err(|c| derive_err(feature, inv_res, format!("derive transform: {c}")))?;
-        self.build_derived_topology(feature, shape, res)
+        self.build_derived_bodies(feature, shapes, res, &input)
+    }
+
+    fn build_derived_bodies(
+        &mut self,
+        feature: FeatureId,
+        shapes: Vec<Shape>,
+        res: Option<PrismResolution>,
+        input: &ResolvedDerivedPart,
+    ) -> Result<Vec<NamedSolid>, PartFeatureFailure<EvaluationFailure>> {
+        let inv_res = EvaluationFailureKind::InvalidResult;
+        let mut bodies = Vec::with_capacity(shapes.len());
+        for (index, shape) in shapes.iter().enumerate() {
+            let moved = transform_derived_shape(shape, input)
+                .map_err(|c| derive_err(feature, inv_res, format!("derive transform: {c}")))?;
+            let output = u32::try_from(index).map_err(|_| {
+                derive_err(feature, inv_res, "derive body count exceeds u32".into())
+            })?;
+            bodies.push(self.build_derived_topology(feature, output, moved, res)?);
+        }
+        Ok(bodies)
     }
 
     fn build_derived_topology(
         &mut self,
         feature: FeatureId,
+        output: u32,
         shape: Shape,
         res: Option<PrismResolution>,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
         let inv_ref = EvaluationFailureKind::InvalidReference;
-        let topo =
-            BlendNamedTopology::from_derived(self.history, self.document, feature, shape, res)
-                .map_err(|c| derive_err(feature, inv_ref, format!("derive topology: {c}")))?;
+        let topo = BlendNamedTopology::from_import(
+            self.history,
+            (self.document, feature, output),
+            shape,
+            res,
+        )
+        .map_err(|c| derive_err(feature, inv_ref, format!("derive topology: {c}")))?;
         Ok(NamedSolid::Derived(Box::new(topo)))
     }
 
@@ -84,12 +107,12 @@ fn derive_err(
 }
 
 impl CertifiedNamedSolidEvaluator<'_> {
-    /// Evaluate the source as its own document, and join its solids.
-    fn source_shape(
+    /// Evaluate the source as its own document and collect its solids according to `input.style`.
+    fn source_shapes(
         &self,
         source: &DerivedSource,
         input: &ResolvedDerivedPart,
-    ) -> Result<SourceShape, String> {
+    ) -> Result<SourceShapes, String> {
         let name = &input.source_name;
         let snapshot = simplified(&source.snapshot, input.component.as_ref())
             .map_err(|cause| format!("derive source {name:?}: {cause}"))?;
@@ -103,7 +126,25 @@ impl CertifiedNamedSolidEvaluator<'_> {
             .map_err(|cause| format!("derive source {name:?}: {cause}"))?;
         require_healthy(source, evaluation.health(), name)?;
         let (shapes, resolution) = exported_solids(source, evaluation.ordered_bodies(), history)?;
-        Ok((join_solids(&shapes, name)?, resolution))
+        Ok((collect_by_style(&shapes, input.style, name)?, resolution))
+    }
+}
+
+fn collect_by_style(
+    shapes: &[&Shape],
+    style: crate::feature::derived_part::DeriveStyle,
+    name: &str,
+) -> Result<Vec<Shape>, String> {
+    if shapes.is_empty() {
+        return Err(format!(
+            "derive source {name:?} has 0 exported solid bodies: expected at least one"
+        ));
+    }
+    match style {
+        crate::feature::derived_part::DeriveStyle::MaintainSolids => {
+            Ok(shapes.iter().map(|s| (*s).clone()).collect())
+        }
+        _ => Ok(vec![join_solids(shapes, name)?]),
     }
 }
 

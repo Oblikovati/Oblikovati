@@ -59,10 +59,13 @@ pub(crate) fn is_shown(command: &str, field: &str, values: &InitialPanelValues) 
 }
 
 fn fillet_shows(field: &str, shown: Shown<'_>) -> bool {
+    let mode = shown.choice("type", "Constant");
     match field {
         // A radius that changes needs exactly one edge, thus a chain has no effect there.
-        "radius" | "chain" => shown.choice("type", "Constant") == "Constant",
-        "positions" => shown.choice("type", "Constant") == "Variable",
+        "radius" | "chain" => mode != "Variable",
+        "positions" => mode == "Variable",
+        "setback_vertex" | "setback_minimal" => mode == "Corner Setback",
+        "setback_distance" => mode == "Corner Setback" && !shown.is_on("setback_minimal"),
         "rho" => shown.choice("section", "Arc") == "Conic",
         _ => true,
     }

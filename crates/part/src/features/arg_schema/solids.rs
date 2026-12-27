@@ -282,6 +282,7 @@ pub(crate) const FILLET: ArgTable = ArgTable {
         "faceRefs",
         "facesGeom",
     ],
+    object: &["cornerSetback"],
     choice: &[
         ("cornerType", &["miter"]),
         ("crossSection", &["arc", "conic", "g2"]),
@@ -307,6 +308,7 @@ pub(crate) const CHAMFER: ArgTable = ArgTable {
             "chamferType",
             &["distance", "distanceAndAngle", "twoDistances"],
         ),
+        ("partialDriven", &["toStart", "chamfer", "toEnd"]),
         ("concaveStrategy", &["outward"]),
     ],
     ..NO_ARGS

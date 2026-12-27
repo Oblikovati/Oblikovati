@@ -108,6 +108,19 @@ fn an_axis_comes_from_planes_points_and_lines() {
     let beside = [("edge", selected([&edge])), ("point", selected([CORNER]))];
     part.panel(Kind::WorkAxisFromGeometry, &beside);
     part.assert_axis([2.0, 0.0, 2.0], [0.0, 1.0, 0.0]);
+    let by_entity = json!({
+        "kind": oblikovati_api::types::WORK_AXIS_LINE_BY_ENTITY.0,
+        "refs": [format!("edge:{edge}")],
+    });
+    let reply = PartFeatureSlice::dispatch_wire(
+        &mut part.doc,
+        &mut part.eval,
+        METHOD_WORK_AXES_CREATE,
+        &by_entity.to_string(),
+    )
+    .unwrap();
+    assert!(reply.contains("\"healthy\":true"), "{reply}");
+    part.assert_axis([1.0, 0.0, 2.0], [0.0, 1.0, 0.0]);
 }
 
 #[test]

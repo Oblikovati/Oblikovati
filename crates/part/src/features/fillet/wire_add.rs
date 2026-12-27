@@ -23,10 +23,10 @@ use oblikovati_foundation::DomainError;
 use serde_json::{Value, json};
 
 /// The edges of a fillet, the first radius, and the radii that change along or between edges.
-struct FilletShape {
-    picked: BodySelection,
-    radius: DatumLength,
-    options: FilletOptions,
+pub(super) struct FilletShape {
+    pub(super) picked: BodySelection,
+    pub(super) radius: DatumLength,
+    pub(super) options: FilletOptions,
 }
 
 /// Make a Fillet from its contract arguments.
@@ -54,17 +54,30 @@ fn build_fillet_shape(
     args: &Fillet,
 ) -> Result<FilletShape, DomainError> {
     let (continuity, conic_rho) = cross_section(v)?;
-    let mut shape = match args.edge_sets.as_deref().unwrap_or_default() {
-        [] => one_radius(doc, eval, v, args)?,
-        sets => radius_per_set(doc, eval, v, sets.len())?,
-    };
+    let mut shape = select_fillet_mode(doc, eval, v, args)?;
     shape.options.continuity = continuity;
     shape.options.conic_rho = conic_rho;
+    super::face_fillet::apply_wire_setback(doc, v, shape.radius, &mut shape.options)?;
     Ok(shape)
 }
 
+fn select_fillet_mode(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    v: &Value,
+    args: &Fillet,
+) -> Result<FilletShape, DomainError> {
+    if super::face_fillet::has_face_fillet(args) {
+        return super::face_fillet::face_fillet_shape(doc, eval, v, args);
+    }
+    require_unused(v, &["width"], "fillet without faceRefsA/faceRefsB:")?;
+    match args.edge_sets.as_deref().unwrap_or_default() {
+        [] => one_radius(doc, eval, v, args),
+        sets => radius_per_set(doc, eval, v, sets.len()),
+    }
+}
+
 fn check_fillet_options(v: &Value) -> Result<(), DomainError> {
-    require_unused(v, &["faceRefsA", "faceRefsB", "width"], "fillet")?;
     require_choice(v, "cornerType", "miter", "fillet")?;
     require_choice(v, "concaveStrategy", "outward", "fillet")
 }
@@ -120,7 +133,7 @@ fn one_radius(
 }
 
 /// The recipe has all edges of the chain; the flag tells what the user asked for.
-fn chain_options(automatic_edge_chain: bool) -> FilletOptions {
+pub(super) fn chain_options(automatic_edge_chain: bool) -> FilletOptions {
     let advanced = FilletAdvancedOptions {
         automatic_edge_chain,
         ..FilletAdvancedOptions::default()

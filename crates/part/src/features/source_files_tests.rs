@@ -106,7 +106,7 @@ fn a_derived_part_joins_the_solids_of_its_source() {
     assert_eq!(reply["healthy"], true, "{reply}");
     part.assert_volume(2.0);
 
-    // Bodies that do not touch are one body too.
+    // Bodies that do not touch are one body under SingleSolid.
     let mut source = box_part("20 mm");
     let away = json!({ "translation": [5.0, 0.0, 0.0], "bodyIndex": 1 });
     source.add_box();
@@ -114,6 +114,26 @@ fn a_derived_part_joins_the_solids_of_its_source() {
     let (mut part, reply) = derive_from(&source);
     assert_eq!(reply["healthy"], true, "{reply}");
     part.assert_volume(4.0);
+    assert_eq!(
+        part.eval
+            .evaluate(&mut part.doc)
+            .unwrap()
+            .evaluation()
+            .ordered_bodies()
+            .count(),
+        1
+    );
+
+    // MaintainSolids preserves each source solid as its own body.
+    let mut multi = fixture();
+    multi.doc.register_derived_source(BASE, &source.doc);
+    let reply = multi.add(
+        "derive",
+        json!({ "sourcePath": BASE, "style": "MaintainSolids" }),
+    );
+    assert_eq!(reply["healthy"], true, "{reply}");
+    let evaluated = multi.eval.evaluate(&mut multi.doc).unwrap();
+    assert_eq!(evaluated.evaluation().ordered_bodies().count(), 2);
 }
 
 /// The features of the source keep the identity of the source in their selections (#4424).
