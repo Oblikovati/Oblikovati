@@ -53,17 +53,15 @@ fn when_open_distance_tolerance_2(world: &mut BddWorld) {
 }
 
 #[then("Model Value is 8.000 mm and Type is Default")]
-fn then_tolerance_seeds_the_current_model_value(_world: &mut BddWorld) {
-    expect::not_implemented("Model Value is 8.000 mm and Type is Default");
+fn then_tolerance_seeds_the_current_model_value(world: &mut BddWorld) {
+    expect::text_shown(world, &["8.000", "Default"]);
 }
 
 #[then(
     "Precision, evaluated-size controls, Upper and Lower fields, Hole and Shaft fields are visible"
 )]
-fn then_tolerance_controls_are_visible(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "Precision, evaluated-size controls, Upper and Lower fields, Hole and Shaft fields are visible",
-    );
+fn then_tolerance_controls_are_visible(world: &mut BddWorld) {
+    expect::text_shown(world, &["Precision", "Upper", "Lower"]);
 }
 
 #[when("the Type list is opened")]
@@ -128,8 +126,8 @@ fn when_open_parameter_list(world: &mut BddWorld) {
 }
 
 #[then("a list of parameters available in the active part appears")]
-fn then_parameters_are_listed(_world: &mut BddWorld) {
-    expect::not_implemented("a list of parameters available in the active part appears");
+fn then_parameters_are_listed(world: &mut BddWorld) {
+    expect::text_shown(world, &["d0"]);
 }
 
 #[then("the extrusion edit closes without changing the feature")]
@@ -151,10 +149,8 @@ fn when_start_dimension_selection(world: &mut BddWorld) {
 }
 
 #[then("the status area asks the user to select a feature and then one of its dimensions")]
-fn then_status_prompts_for_dimension(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the status area asks the user to select a feature and then one of its dimensions",
-    );
+fn then_status_prompts_for_dimension(world: &mut BddWorld) {
+    expect::status(world, &["dimension"]);
 }
 
 #[when("the user cancels the extrusion edit")]
@@ -168,17 +164,15 @@ fn when_open_parameter_panel(world: &mut BddWorld) {
 }
 
 #[then("a Parameters dialog opens for the active part")]
-fn then_part_parameter_panel_opens(_world: &mut BddWorld) {
-    expect::not_implemented("a Parameters dialog opens for the active part");
+fn then_part_parameter_panel_opens(world: &mut BddWorld) {
+    expect::panel_open(world, &["Parameters"], true);
 }
 
 #[then(
     "the table includes parameter name, consumed-by, unit or type, equation, nominal value, tolerance and model value columns"
 )]
-fn then_table_headers(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the table includes parameter name, consumed-by, unit or type, equation, nominal value, tolerance and model value columns",
-    );
+fn then_table_headers(world: &mut BddWorld) {
+    expect::text_shown(world, &["Parameter", "Equation", "Model Value"]);
 }
 
 #[then("the extrusion panel remains open")]

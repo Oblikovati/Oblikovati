@@ -41,8 +41,8 @@ fn when_choose_manual_cut(world: &mut BddWorld) {
 }
 
 #[then("the preview uses the specified operation and direction")]
-fn then_preview_uses_explicit_cut(_world: &mut BddWorld) {
-    expect::not_implemented("the preview uses the specified operation and direction");
+fn then_preview_uses_explicit_cut(world: &mut BddWorld) {
+    preview_view::shown_on_a_side(world);
 }
 
 #[given(
@@ -109,8 +109,8 @@ fn then_auxiliary_extent_sets_inward_cut(world: &mut BddWorld) {
 }
 
 #[then("the displayed distance is parenthesized")]
-fn then_retained_distance_is_parenthesized(_world: &mut BddWorld) {
-    expect::not_implemented("the displayed distance is parenthesized");
+fn then_retained_distance_is_parenthesized(world: &mut BddWorld) {
+    expect::text_shown(world, &["("]);
 }
 
 #[then("the opening is retained")]

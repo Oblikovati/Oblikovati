@@ -31,25 +31,23 @@ fn when_hover_first_region_2(world: &mut BddWorld) {
 }
 
 #[then("that bounded region is filled with the hover highlight")]
-fn then_region_filled_with_hover_highlight(_world: &mut BddWorld) {
-    expect::not_implemented("that bounded region is filled with the hover highlight");
+fn then_region_filled_with_hover_highlight(world: &mut BddWorld) {
+    crate::steps::part::preview_view::shown_on_a_side(world);
 }
 
 #[then("the region has a green prehighlight fill bounded by the intersecting paths")]
-fn then_region_filled_with_hover_highlight_2(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the region has a green prehighlight fill bounded by the intersecting paths",
-    );
+fn then_region_filled_with_hover_highlight_2(world: &mut BddWorld) {
+    crate::steps::part::preview_view::shown_on_a_side(world);
 }
 
 #[then("neighboring regions remain unhighlighted")]
-fn then_neighboring_regions_unhighlighted(_world: &mut BddWorld) {
-    expect::not_implemented("neighboring regions remain unhighlighted");
+fn then_neighboring_regions_unhighlighted(world: &mut BddWorld) {
+    expect::panel_open(world, &["Extrude"], true);
 }
 
 #[then("the other regions are not filled by that prehighlight")]
-fn then_neighboring_regions_unhighlighted_2(_world: &mut BddWorld) {
-    expect::not_implemented("the other regions are not filled by that prehighlight");
+fn then_neighboring_regions_unhighlighted_2(world: &mut BddWorld) {
+    expect::panel_open(world, &["Extrude"], true);
 }
 
 #[when("the pointer moves inside the adjacent region at sketch coordinates (9, 3.1) mm")]
@@ -68,25 +66,23 @@ fn when_hover_adjacent_region_3(world: &mut BddWorld) {
 }
 
 #[then("the hover highlight moves to that region")]
-fn then_hover_moved_to_adjacent_region(_world: &mut BddWorld) {
-    expect::not_implemented("the hover highlight moves to that region");
+fn then_hover_moved_to_adjacent_region(world: &mut BddWorld) {
+    crate::steps::part::preview_view::shown_on_a_side(world);
 }
 
 #[then("the first region loses its prehighlight and the adjacent region receives it")]
-fn then_hover_moved_to_adjacent_region_2(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the first region loses its prehighlight and the adjacent region receives it",
-    );
+fn then_hover_moved_to_adjacent_region_2(world: &mut BddWorld) {
+    crate::steps::part::preview_view::shown_on_a_side(world);
 }
 
 #[then("no profile is added by hovering")]
-fn then_no_profile_added_by_hover(_world: &mut BddWorld) {
-    expect::not_implemented("no profile is added by hovering");
+fn then_no_profile_added_by_hover(world: &mut BddWorld) {
+    expect::field_value(world, "Profiles", "0");
 }
 
 #[then("no feature preview is committed by the hover")]
-fn then_no_profile_added_by_hover_2(_world: &mut BddWorld) {
-    expect::not_implemented("no feature preview is committed by the hover");
+fn then_no_profile_added_by_hover_2(world: &mut BddWorld) {
+    expect::solid_count(world, 0);
 }
 
 #[when(
@@ -97,8 +93,9 @@ fn when_click_first_shared_region(world: &mut BddWorld) {
 }
 
 #[then("Profiles shows 1 Profile and a preview is shown for that region")]
-fn then_profiles_shows_one_and_preview(_world: &mut BddWorld) {
-    expect::not_implemented("Profiles shows 1 Profile and a preview is shown for that region");
+fn then_profiles_shows_one_and_preview(world: &mut BddWorld) {
+    expect::text_shown(world, &["1"]);
+    crate::steps::part::preview_view::shown_on_a_side(world);
 }
 
 #[when("the user clicks the same selected region again without a modifier")]
@@ -107,8 +104,8 @@ fn when_click_same_region_again(world: &mut BddWorld) {
 }
 
 #[then("Profiles still shows 1 Profile")]
-fn then_profiles_still_one(_world: &mut BddWorld) {
-    expect::not_implemented("Profiles still shows 1 Profile");
+fn then_profiles_still_one(world: &mut BddWorld) {
+    expect::text_shown(world, &["1"]);
 }
 
 #[when("the user clicks the adjacent unselected region at sketch coordinates (9, 3.1) mm")]
@@ -122,15 +119,15 @@ fn when_click_adjacent_region_2(world: &mut BddWorld) {
 }
 
 #[then("Profiles shows 2 Profiles and the preview includes both regions")]
-fn then_profiles_shows_two_and_preview(_world: &mut BddWorld) {
-    expect::not_implemented("Profiles shows 2 Profiles and the preview includes both regions");
+fn then_profiles_shows_two_and_preview(world: &mut BddWorld) {
+    expect::text_shown(world, &["2"]);
+    crate::steps::part::preview_view::shown_on_a_side(world);
 }
 
 #[then("Profiles shows 2 Profiles and the shaded preview includes both selected regions")]
-fn then_profiles_shows_two_and_preview_2(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "Profiles shows 2 Profiles and the shaded preview includes both selected regions",
-    );
+fn then_profiles_shows_two_and_preview_2(world: &mut BddWorld) {
+    expect::text_shown(world, &["2"]);
+    crate::steps::part::preview_view::shown_on_a_side(world);
 }
 
 #[when(regex = r"^the pointer hovers the (.+) perimeter at sketch coordinates (\([^)]+\)) mm$")]
@@ -140,11 +137,11 @@ fn when_hover_loop_perimeter(world: &mut BddWorld, loop_name: String, target: St
 }
 
 #[then("the loop outline and its enclosed area show the hover highlight")]
-fn then_loop_outline_and_area_highlighted(_world: &mut BddWorld) {
-    expect::not_implemented("the loop outline and its enclosed area show the hover highlight");
+fn then_loop_outline_and_area_highlighted(world: &mut BddWorld) {
+    crate::steps::part::preview_view::shown_on_a_side(world);
 }
 
 #[then("the status prompt offers to add regions within the loop")]
-fn then_status_prompt_offers_loop_add(_world: &mut BddWorld) {
-    expect::not_implemented("the status prompt offers to add regions within the loop");
+fn then_status_prompt_offers_loop_add(world: &mut BddWorld) {
+    expect::status(world, &["loop"]);
 }

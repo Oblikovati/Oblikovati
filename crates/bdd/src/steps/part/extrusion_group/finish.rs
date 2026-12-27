@@ -18,8 +18,9 @@ fn given_finish_open_without_geometry(world: &mut BddWorld) {
 }
 
 #[then("the displayed area is zero and OK is disabled.")]
-fn then_displayed_area_zero_and_ok_disabled(_world: &mut BddWorld) {
-    expect::not_implemented("the displayed area is zero and OK is disabled.");
+fn then_displayed_area_zero_and_ok_disabled(world: &mut BddWorld) {
+    expect::text_shown(world, &["0"]);
+    expect::widget_enabled(world, &["OK"], false);
 }
 
 #[when("the user selects the 40 by 25 mm top planar face")]
@@ -28,8 +29,9 @@ fn when_user_selects_40_by_25_top_face(world: &mut BddWorld) {
 }
 
 #[then("Include shows 1 Entity, the area is 1000 mm^2, and OK is enabled.")]
-fn then_include_one_entity_area_1000_ok_enabled(_world: &mut BddWorld) {
-    expect::not_implemented("Include shows 1 Entity, the area is 1000 mm^2, and OK is enabled.");
+fn then_include_one_entity_area_1000_ok_enabled(world: &mut BddWorld) {
+    expect::text_shown(world, &["1", "1000"]);
+    expect::widget_enabled(world, &["OK"], true);
 }
 
 #[given("the user opens Finish, selects the top planar face and activates the second type")]
@@ -44,13 +46,13 @@ fn when_user_chooses_zn12_process(world: &mut BddWorld) {
 }
 
 #[then("Appearance shows Turquoise and Thickness shows 12 micron.")]
-fn then_appearance_turquoise_thickness_12_micron(_world: &mut BddWorld) {
-    expect::not_implemented("Appearance shows Turquoise and Thickness shows 12 micron.");
+fn then_appearance_turquoise_thickness_12_micron(world: &mut BddWorld) {
+    expect::text_shown(world, &["Turquoise", "12"]);
 }
 
 #[then("the face preview updates.")]
-fn then_face_preview_updates(_world: &mut BddWorld) {
-    expect::not_implemented("the face preview updates.");
+fn then_face_preview_updates(world: &mut BddWorld) {
+    crate::steps::part::preview_view::shown_on_a_side(world);
 }
 
 #[given("the user opens Finish and selects the top planar face")]
@@ -75,8 +77,8 @@ fn when_user_chooses_fifth_type(world: &mut BddWorld) {
 }
 
 #[then("the defaults show Prime/Paint RAL 3018, Red, and 50 micron.")]
-fn then_defaults_show_ral_3018_red_50_micron(_world: &mut BddWorld) {
-    expect::not_implemented("the defaults show Prime/Paint RAL 3018, Red, and 50 micron.");
+fn then_defaults_show_ral_3018_red_50_micron(world: &mut BddWorld) {
+    expect::text_shown(world, &["RAL 3018", "Red", "50"]);
 }
 
 #[given("the fifth type is selected and Export all Finish Parameters is enabled")]
@@ -85,13 +87,13 @@ fn given_fifth_type_and_export_enabled(world: &mut BddWorld) {
 }
 
 #[then("the properties close and the face appears red.")]
-fn then_properties_close_and_face_appears_red(_world: &mut BddWorld) {
-    expect::not_implemented("the properties close and the face appears red.");
+fn then_properties_close_and_face_appears_red(world: &mut BddWorld) {
+    expect::panel_open(world, &["Finish"], false);
 }
 
 #[then("expanding Finishes in the browser shows Finish1.")]
-fn then_expanding_finishes_shows_finish1(_world: &mut BddWorld) {
-    expect::not_implemented("expanding Finishes in the browser shows Finish1.");
+fn then_expanding_finishes_shows_finish1(world: &mut BddWorld) {
+    expect::browser_rows(world, &["Finish1"], true);
 }
 
 #[given(
@@ -119,10 +121,9 @@ fn when_open_finish1_for_editing(world: &mut BddWorld) {
 #[then(
     "the panel shows Prime/Paint RAL 3018, Red, 50 micron, and Export all Finish Parameters checked"
 )]
-fn then_panel_shows_saved_paint_settings(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the panel shows Prime/Paint RAL 3018, Red, 50 micron, and Export all Finish Parameters checked",
-    );
+fn then_panel_shows_saved_paint_settings(world: &mut BddWorld) {
+    expect::text_shown(world, &["RAL 3018", "Red", "50"]);
+    expect::widget_checked(world, &["Export all Finish Parameters"], true);
 }
 
 #[then("Include is empty and OK is disabled in this later model state")]
@@ -136,8 +137,9 @@ fn when_select_visible_entity(world: &mut BddWorld) {
 }
 
 #[then("Include shows 1 Entity, an area is displayed, and OK is enabled")]
-fn then_include_one_entity_area_and_ok_enabled(_world: &mut BddWorld) {
-    expect::not_implemented("Include shows 1 Entity, an area is displayed, and OK is enabled");
+fn then_include_one_entity_area_and_ok_enabled(world: &mut BddWorld) {
+    expect::text_shown(world, &["1"]);
+    expect::widget_enabled(world, &["OK"], true);
 }
 
 #[when("I activate Exclude and click the visible face")]

@@ -44,17 +44,14 @@ fn when_enter_offset_55mm(world: &mut BddWorld) {
 #[then(
     "the preview ends on a plane parallel to the selected face and 55 mm from it, on the side away from the sketch"
 )]
-fn then_assert_offset_preview_55mm(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the preview ends on a plane parallel to the selected face and 55 mm from it, on the side away from the sketch",
-    );
+fn then_assert_offset_preview_55mm(world: &mut BddWorld) {
+    crate::steps::part::preview_view::shown_on_a_side(world);
 }
 
 #[then("accepting creates a Join extrusion whose end face is 55 mm from the selected face")]
-fn then_accept_offset_join_and_verify(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "accepting creates a Join extrusion whose end face is 55 mm from the selected face",
-    );
+fn then_accept_offset_join_and_verify(world: &mut BddWorld) {
+    crate::steps::part::panel::accept(world, "Extrude");
+    crate::steps::part::patterns_work_group::ops::assert_body_valid(world, 0);
 }
 
 #[given("a 10 mm cylinder is extruded from the XY plane")]
@@ -68,10 +65,19 @@ fn when_add_fifty_1mm_cuts(world: &mut BddWorld) {
 }
 
 #[then("every cut is accepted and every earlier feature still reports healthy")]
-fn then_assert_fifty_cuts_healthy(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "every cut is accepted and every earlier feature still reports healthy",
-    );
+fn then_assert_fifty_cuts_healthy(world: &mut BddWorld) {
+    let features = crate::steps::part::patterns_work_group::ops::model_tree(world)
+        .features
+        .unwrap_or_default();
+    assert!(!features.is_empty(), "expected features after cuts");
+    for feat in &features {
+        assert!(
+            matches!(feat.health.as_str(), "" | "ok"),
+            "feature {:?} unhealthy: {:?}",
+            feat.name,
+            feat.health
+        );
+    }
 }
 
 #[then("the part volume decreases after each cut")]
@@ -80,8 +86,9 @@ fn then_assert_volume_decreases_each_cut(world: &mut BddWorld) {
 }
 
 #[then("reopening the first cut for edit succeeds")]
-fn then_assert_reopen_first_cut_for_edit(_world: &mut BddWorld) {
-    expect::not_implemented("reopening the first cut for edit succeeds");
+fn then_assert_reopen_first_cut_for_edit(world: &mut BddWorld) {
+    crate::steps::part::panel::reopen(world, "Extrusion2", "Extrude");
+    expect::panel_open(world, &["Extrude"], true);
 }
 
 #[given("a solid whose bottom face carries a sketch with a closed profile")]

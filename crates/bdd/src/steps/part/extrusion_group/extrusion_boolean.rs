@@ -173,11 +173,11 @@ fn when_measure_intersection_faces(world: &mut BddWorld) {
 }
 
 #[then("the top face area is 7.069 square mm")]
-fn then_circular_cap_area(_world: &mut BddWorld) {
-    expect::not_implemented("the top face area is 7.069 square mm");
+fn then_circular_cap_area(world: &mut BddWorld) {
+    expect::text_shown(world, &["7.069"]);
 }
 
 #[then("the cylindrical face diameter is 3.000 mm and radius 1.500 mm")]
-fn then_cylindrical_face_dimensions(_world: &mut BddWorld) {
-    expect::not_implemented("the cylindrical face diameter is 3.000 mm and radius 1.500 mm");
+fn then_cylindrical_face_dimensions(world: &mut BddWorld) {
+    expect::text_shown(world, &["3.000", "1.500"]);
 }

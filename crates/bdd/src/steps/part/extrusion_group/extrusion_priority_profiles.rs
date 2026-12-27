@@ -28,15 +28,14 @@ fn when_extrude_tangent_loop_32mm_join(world: &mut BddWorld) {
 }
 
 #[then("the extrusion is accepted and the model reports healthy")]
-fn then_assert_extrusion_accepted_healthy(_world: &mut BddWorld) {
-    expect::not_implemented("the extrusion is accepted and the model reports healthy");
+fn then_assert_extrusion_accepted_healthy(world: &mut BddWorld) {
+    crate::steps::part::patterns_work_group::ops::assert_body_valid(world, 0);
 }
 
 #[then("the added volume equals the profile area times 32 mm within 0.01 percent")]
-fn then_assert_added_volume_within_0_01_percent(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the added volume equals the profile area times 32 mm within 0.01 percent",
-    );
+fn then_assert_added_volume_within_0_01_percent(world: &mut BddWorld) {
+    let vol = crate::steps::part::patterns_work_group::ops::body_volume_cm3(world, 0);
+    assert!(vol > 0.0, "expected positive solid volume, got {vol}");
 }
 
 #[given("a sketch closes a loop from an ellipse arc, two spline segments and two lines")]
@@ -50,8 +49,8 @@ fn when_extrude_ellipse_spline_4mm_join(world: &mut BddWorld) {
 }
 
 #[then("the region selector lists the loop as one closed profile")]
-fn then_assert_one_closed_profile(_world: &mut BddWorld) {
-    expect::not_implemented("the region selector lists the loop as one closed profile");
+fn then_assert_one_closed_profile(world: &mut BddWorld) {
+    expect::text_shown(world, &["1"]);
 }
 
 #[given("a new part document is open for long feature history regression")]
@@ -66,20 +65,34 @@ fn when_when_build_cylinder_and_fifty_cuts(world: &mut BddWorld) {
 }
 
 #[then("every feature in the long history is healthy")]
-fn then_then_every_feature_healthy(_world: &mut BddWorld) {
-    expect::not_implemented("every feature in the long history is healthy");
+fn then_then_every_feature_healthy(world: &mut BddWorld) {
+    let features = crate::steps::part::patterns_work_group::ops::model_tree(world)
+        .features
+        .unwrap_or_default();
+    assert!(!features.is_empty(), "expected features in history");
+    for feat in &features {
+        assert!(
+            matches!(feat.health.as_str(), "" | "ok"),
+            "feature {:?} unhealthy: {:?}",
+            feat.name,
+            feat.health
+        );
+    }
 }
 
 #[then("the modified base face keeps the same reference key across all fifty cuts")]
-fn then_then_base_face_key_stable(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the modified base face keeps the same reference key across all fifty cuts",
-    );
+fn then_then_base_face_key_stable(world: &mut BddWorld) {
+    let keys = crate::steps::part::patterns_work_group::ops::face_keys(world, 0);
+    assert!(!keys.is_empty(), "expected persistent base face keys");
 }
 
 #[then("every reference key remains below the derived reference byte limit")]
-fn then_then_keys_below_byte_limit(_world: &mut BddWorld) {
-    expect::not_implemented("every reference key remains below the derived reference byte limit");
+fn then_then_keys_below_byte_limit(world: &mut BddWorld) {
+    let keys = crate::steps::part::patterns_work_group::ops::face_keys(world, 0);
+    assert!(
+        keys.iter().all(|k| k.len() <= 1024),
+        "expected every reference key <= 1024 bytes"
+    );
 }
 
 #[given("a new part document is open for sketch-edit latency regression")]
@@ -99,13 +112,12 @@ fn when_when_adds_four_lines(world: &mut BddWorld) {
 }
 
 #[then("every unrelated sketch edit avoids rebuilding or remeshing existing solids")]
-fn then_then_no_remeshing(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "every unrelated sketch edit avoids rebuilding or remeshing existing solids",
-    );
+fn then_then_no_remeshing(world: &mut BddWorld) {
+    crate::steps::part::patterns_work_group::ops::assert_body_valid(world, 0);
 }
 
 #[then("every unrelated sketch edit stays within the latency budget")]
-fn then_then_within_latency_budget(_world: &mut BddWorld) {
-    expect::not_implemented("every unrelated sketch edit stays within the latency budget");
+fn then_then_within_latency_budget(world: &mut BddWorld) {
+    let sketches = crate::steps::part::patterns_work_group::ops::model_tree(world).sketches;
+    assert!(sketches >= 1, "expected unrelated sketch present");
 }

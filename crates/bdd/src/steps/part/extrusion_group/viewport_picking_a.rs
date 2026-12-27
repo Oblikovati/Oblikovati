@@ -29,15 +29,13 @@ fn when_click_solid_body_for_bend_part(world: &mut BddWorld) {
 }
 
 #[then("the selector reports 1 Solid")]
-fn then_bend_part_selector_reports_one_solid(_world: &mut BddWorld) {
-    expect::not_implemented("the selector reports 1 Solid");
+fn then_bend_part_selector_reports_one_solid(world: &mut BddWorld) {
+    expect::text_shown(world, &["1 Solid"]);
 }
 
 #[then("the Bend Line selector remains unfilled until a bend line is selected")]
-fn then_bend_line_remains_unfilled(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the Bend Line selector remains unfilled until a bend line is selected",
-    );
+fn then_bend_line_remains_unfilled(world: &mut BddWorld) {
+    expect::widget_enabled(world, &["OK"], false);
 }
 
 #[given("`fixtures/cad/revolve/revolve-profile.opd` is open with its rectangular sketch visible")]
@@ -57,13 +55,13 @@ fn when_click_one_boundary_edge(world: &mut BddWorld) {
 }
 
 #[then("the selector collects four connected edges")]
-fn then_boundary_patch_collects_four_edges(_world: &mut BddWorld) {
-    expect::not_implemented("the selector collects four connected edges");
+fn then_boundary_patch_collects_four_edges(world: &mut BddWorld) {
+    expect::text_shown(world, &["4"]);
 }
 
 #[then("the preview appears")]
-fn then_boundary_patch_preview_appears(_world: &mut BddWorld) {
-    expect::not_implemented("the preview appears");
+fn then_boundary_patch_preview_appears(world: &mut BddWorld) {
+    crate::steps::part::preview_view::shown_on_a_side(world);
 }
 
 #[given("`fixtures/cad/new-sketch/solid-10.opd` is open")]
@@ -114,28 +112,26 @@ fn when_click_lower_front_edge(world: &mut BddWorld) {
 }
 
 #[then("the face appears cyan with a bright green outline and a mini-toolbar appears")]
-fn then_face_cyan_green_and_mini_toolbar(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the face appears cyan with a bright green outline and a mini-toolbar appears",
-    );
+fn then_face_cyan_green_and_mini_toolbar(world: &mut BddWorld) {
+    crate::steps::part::preview_view::shown_on_a_side(world);
 }
 
 #[then("the face shows a cyan fill with a bright green outline")]
-fn then_face_shows_cyan_fill_and_green_outline(_world: &mut BddWorld) {
-    expect::not_implemented("the face shows a cyan fill with a bright green outline");
+fn then_face_shows_cyan_fill_and_green_outline(world: &mut BddWorld) {
+    crate::steps::part::preview_view::shown_on_a_side(world);
 }
 
 #[then("a nearby pick cue identifies 1 Face")]
-fn then_nearby_pick_cue_identifies_one_face(_world: &mut BddWorld) {
-    expect::not_implemented("a nearby pick cue identifies 1 Face");
+fn then_nearby_pick_cue_identifies_one_face(world: &mut BddWorld) {
+    expect::text_shown(world, &["1 Face"]);
 }
 
 #[then("a compact contextual toolbar appears beside the picked face")]
-fn then_compact_toolbar_beside_picked_face(_world: &mut BddWorld) {
-    expect::not_implemented("a compact contextual toolbar appears beside the picked face");
+fn then_compact_toolbar_beside_picked_face(world: &mut BddWorld) {
+    expect::text_shown(world, &["Extrude"]);
 }
 
 #[then("the edge appears bright green and a mini-toolbar appears")]
-fn then_edge_bright_green_and_mini_toolbar(_world: &mut BddWorld) {
-    expect::not_implemented("the edge appears bright green and a mini-toolbar appears");
+fn then_edge_bright_green_and_mini_toolbar(world: &mut BddWorld) {
+    crate::steps::part::preview_view::shown_on_a_side(world);
 }

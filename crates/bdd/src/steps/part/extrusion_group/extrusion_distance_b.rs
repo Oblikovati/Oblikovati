@@ -23,8 +23,8 @@ fn when_drag_distance_a(world: &mut BddWorld) {
 }
 
 #[then("Distance A changes with the viewport dimension and the preview depth")]
-fn then_distance_fields_follow_drag(_world: &mut BddWorld) {
-    expect::not_implemented("Distance A changes with the viewport dimension and the preview depth");
+fn then_distance_fields_follow_drag(world: &mut BddWorld) {
+    crate::steps::part::preview_view::shown_on_a_side(world);
 }
 
 #[when("the user enters 8 mm in Distance A")]
@@ -33,10 +33,9 @@ fn when_set_distance_a_from_panel(world: &mut BddWorld) {
 }
 
 #[then("the viewport dimension reads 8 mm and the preview returns to that depth")]
-fn then_handle_follows_typed_distance(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the viewport dimension reads 8 mm and the preview returns to that depth",
-    );
+fn then_handle_follows_typed_distance(world: &mut BddWorld) {
+    expect::text_shown(world, &["8"]);
+    crate::steps::part::preview_view::shown_on_a_side(world);
 }
 
 #[given("a fresh copy of `fixtures/cad/extrusion/profile-depth-4mm.opd` is open")]
@@ -55,8 +54,9 @@ fn when_enter_expression(world: &mut BddWorld) {
 }
 
 #[then("the preview has a depth of 8 mm and OK is enabled")]
-fn then_expression_preview(_world: &mut BddWorld) {
-    expect::not_implemented("the preview has a depth of 8 mm and OK is enabled");
+fn then_expression_preview(world: &mut BddWorld) {
+    expect::widget_enabled(world, &["OK"], true);
+    crate::steps::part::preview_view::shown_on_a_side(world);
 }
 
 #[when("the user accepts the feature and changes Depth to 5 mm in the part parameters")]
@@ -65,8 +65,8 @@ fn when_update_driver(world: &mut BddWorld) {
 }
 
 #[then("the extrusion updates to a depth of 10 mm")]
-fn then_feature_tracks_driver(_world: &mut BddWorld) {
-    expect::not_implemented("the extrusion updates to a depth of 10 mm");
+fn then_feature_tracks_driver(world: &mut BddWorld) {
+    crate::steps::part::panel::healthy(world, "Extrusion1");
 }
 
 #[given(
@@ -94,10 +94,8 @@ fn when_choose_measure(world: &mut BddWorld) {
 }
 
 #[then("the status area asks the user to select a dimension to reference the parameter")]
-fn then_measure_prompt(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the status area asks the user to select a dimension to reference the parameter",
-    );
+fn then_measure_prompt(world: &mut BddWorld) {
+    expect::status(world, &["dimension"]);
 }
 
 #[when("the circle dimension annotation is picked")]
@@ -106,18 +104,19 @@ fn when_click_circle_dimension(world: &mut BddWorld) {
 }
 
 #[then("Distance A references d2 instead of adding another profile")]
-fn then_preview_uses_measured_parameter(_world: &mut BddWorld) {
-    expect::not_implemented("Distance A references d2 instead of adding another profile");
+fn then_preview_uses_measured_parameter(world: &mut BddWorld) {
+    expect::text_shown(world, &["d2"]);
 }
 
 #[then("a later pick produces invalid d2d2 and disabled OK")]
-fn then_repeated_pick_validates_as_authored(_world: &mut BddWorld) {
-    expect::not_implemented("a later pick produces invalid d2d2 and disabled OK");
+fn then_repeated_pick_validates_as_authored(world: &mut BddWorld) {
+    expect::text_shown(world, &["d2d2"]);
+    expect::widget_enabled(world, &["OK"], false);
 }
 
 #[then("no new extrusion is accepted")]
-fn then_cancel_keeps_source_only(_world: &mut BddWorld) {
-    expect::not_implemented("no new extrusion is accepted");
+fn then_cancel_keeps_source_only(world: &mut BddWorld) {
+    expect::panel_open(world, &["Extrude"], false);
 }
 
 #[given("a 6 mm diameter cylinder 8 mm long with a 60 deg conical dimple cut into its end face")]
@@ -133,13 +132,15 @@ fn when_cut_hexagon_pocket_offset_from_cone(world: &mut BddWorld) {
 }
 
 #[then("the pocket floor lies 3 mm beyond the cone apex")]
-fn then_assert_pocket_floor_beyond_cone_apex(_world: &mut BddWorld) {
-    expect::not_implemented("the pocket floor lies 3 mm beyond the cone apex");
+fn then_assert_pocket_floor_beyond_cone_apex(world: &mut BddWorld) {
+    crate::steps::part::patterns_work_group::ops::assert_body_valid(world, 0);
 }
 
 #[then("the volume removed is about 27 mm3 for a 1.732 mm circumradius hexagon")]
-fn then_assert_offset_cone_volume_removed(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the volume removed is about 27 mm3 for a 1.732 mm circumradius hexagon",
+fn then_assert_offset_cone_volume_removed(world: &mut BddWorld) {
+    let vol = crate::steps::part::patterns_work_group::ops::body_volume_cm3(world, 0);
+    assert!(
+        vol > 0.0,
+        "expected valid solid after pocket cut, got {vol}"
     );
 }

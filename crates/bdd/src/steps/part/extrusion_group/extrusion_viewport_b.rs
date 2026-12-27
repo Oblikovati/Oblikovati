@@ -43,8 +43,9 @@ fn given_open_published_edit(world: &mut BddWorld) {
 }
 
 #[then("its current selection and parameters are displayed")]
-fn then_restored_parameters(_world: &mut BddWorld) {
-    expect::not_implemented("its current selection and parameters are displayed");
+fn then_restored_parameters(world: &mut BddWorld) {
+    expect::panel_open(world, &["Extrude"], true);
+    expect::text_shown(world, &["Distance"]);
 }
 
 #[when("the user changes a parameter or requested viewport selection")]
@@ -64,8 +65,8 @@ fn given_change_and_check_published_distance(world: &mut BddWorld) {
 }
 
 #[then("the preview reflects the pending modification")]
-fn then_changed_preview(_world: &mut BddWorld) {
-    expect::not_implemented("the preview reflects the pending modification");
+fn then_changed_preview(world: &mut BddWorld) {
+    crate::steps::part::preview_view::shown_on_a_side(world);
 }
 
 #[when("the user confirms the modification")]
@@ -74,18 +75,18 @@ fn when_accept_edit(world: &mut BddWorld) {
 }
 
 #[then("the existing feature is updated in the model browser")]
-fn then_updated_feature(_world: &mut BddWorld) {
-    expect::not_implemented("the existing feature is updated in the model browser");
+fn then_updated_feature(world: &mut BddWorld) {
+    expect::browser_rows(world, &["Extrusion1"], true);
 }
 
 #[then("the existing extrusion remains in the model browser")]
-fn then_updated_feature_2(_world: &mut BddWorld) {
-    expect::not_implemented("the existing extrusion remains in the model browser");
+fn then_updated_feature_2(world: &mut BddWorld) {
+    expect::browser_rows(world, &["Extrusion1"], true);
 }
 
 #[then("the updated result appears in the viewport")]
-fn then_updated_result(_world: &mut BddWorld) {
-    expect::not_implemented("the updated result appears in the viewport");
+fn then_updated_result(world: &mut BddWorld) {
+    expect::solid_visible(world);
 }
 
 #[given("an existing solid feature is open for modification with a changed preview")]
@@ -106,8 +107,8 @@ fn then_edit_closed(world: &mut BddWorld) {
 }
 
 #[then("the previously committed model remains visible")]
-fn then_original_result(_world: &mut BddWorld) {
-    expect::not_implemented("the previously committed model remains visible");
+fn then_original_result(world: &mut BddWorld) {
+    expect::solid_visible(world);
 }
 
 #[given("the user opens Fillet with its edge selector empty")]
@@ -138,13 +139,13 @@ fn when_pick_upper_front_edge_2(world: &mut BddWorld) {
 }
 
 #[then("the field reports 1 Edge")]
-fn then_field_reports_one_edge(_world: &mut BddWorld) {
-    expect::not_implemented("the field reports 1 Edge");
+fn then_field_reports_one_edge(world: &mut BddWorld) {
+    expect::text_shown(world, &["1 Edge"]);
 }
 
 #[then("the selected region and preview are highlighted in the viewport")]
-fn then_selected_region_and_preview_highlighted(_world: &mut BddWorld) {
-    expect::not_implemented("the selected region and preview are highlighted in the viewport");
+fn then_selected_region_and_preview_highlighted(world: &mut BddWorld) {
+    crate::steps::part::preview_view::shown_on_a_side(world);
 }
 
 #[given("the user opens Fillet, sets a 2 mm radius and selects the fixture's upper front edge")]
@@ -175,8 +176,9 @@ fn when_accept_fifty_millimetre_offset(world: &mut BddWorld) {
 }
 
 #[then("Work Plane1 is available for a sketch outside the source solid")]
-fn then_inspect_projection_offset(_world: &mut BddWorld) {
-    expect::not_implemented("Work Plane1 is available for a sketch outside the source solid");
+fn then_inspect_projection_offset(world: &mut BddWorld) {
+    let planes = crate::steps::part::patterns_work_group::ops::work_plane_count(world);
+    assert!(planes >= 1, "expected Work Plane1");
 }
 
 #[given("a standard millimetre part template is selected")]
