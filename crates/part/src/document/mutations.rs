@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Validated parameter, sketch, feature-graph, model-state, and metadata mutations on `PartDocument`.
 
-use super::{invariants, model_states, validation_err, PartDocument};
+use super::{PartDocument, invariants, model_states, validation_err};
 use crate::feature::FeatureId;
 use oblikovati_foundation::{Document, DomainError, ParameterId};
 use oblikovati_sketch::{DocumentSketchId, Sketch2D, SketchPlane};

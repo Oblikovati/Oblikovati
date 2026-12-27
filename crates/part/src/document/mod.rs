@@ -22,7 +22,7 @@ pub(crate) use derived_sources::{DerivedSource, DerivedSources};
 use crate::{
     design_view::PartDesignViews,
     eval_source::{PartEvalSnapshot, SketchSolveLimits},
-    feature::{part::PartFeatureDefinition, FeatureSequence},
+    feature::{FeatureSequence, part::PartFeatureDefinition},
     ipart_factory::IpartFactory,
     model_state::ModelStateMembers,
     origin_visibility::OriginVisibility,

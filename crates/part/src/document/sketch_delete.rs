@@ -2,7 +2,7 @@
 
 //! Deletion of sketch geometry with everything that only this geometry used (#4308).
 
-use super::{invariants, model_states, validation_err, PartDocument};
+use super::{PartDocument, invariants, model_states, validation_err};
 use oblikovati_foundation::{DomainError, SketchConstraintId};
 use oblikovati_sketch::{DocumentSketchId, SketchEntityId, SketchError};
 use std::collections::BTreeSet;

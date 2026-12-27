@@ -240,7 +240,7 @@ fn offset_shape_simple(input: &Shape, signed: f64) -> Result<Shape, String> {
         .map_err(|cause| format!("brep offsetFaces: {cause}"))?;
     maker
         .shape()
-        .map(|s| s.clone())
+        .cloned()
         .map_err(|cause| format!("brep offsetFaces result: {cause}"))
 }
 

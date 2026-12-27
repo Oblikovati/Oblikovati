@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Built-in fully constrained parametric rectangular prism sample Part (`#4308`).
 
-use super::{validation_err, PartDocument};
+use super::{PartDocument, validation_err};
 use crate::feature::{
     part::PartFeatureDefinition,
     sketch_prism::{SketchDirectedCurve, SketchPrismDefinition, SketchPrismSelection},

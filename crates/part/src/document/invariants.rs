@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Cross-field invariants enforced atomically by `PartDocument` over the real Part feature graph.
 
-use crate::feature::{part::PartFeatureDefinition, FeatureReadKey, FeatureSequence};
+use crate::feature::{FeatureReadKey, FeatureSequence, part::PartFeatureDefinition};
 use oblikovati_foundation::DomainError;
 use oblikovati_parameters::ParameterSheet;
 use oblikovati_sketch::DocumentSketches;

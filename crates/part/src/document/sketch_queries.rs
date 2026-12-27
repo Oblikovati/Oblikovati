@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Sketch reads that need the current work geometry of the part.
 
-use super::{validation_err, PartDocument};
+use super::{PartDocument, validation_err};
 use crate::feature::FeatureId;
 use oblikovati_api::wire::SketchEntityInfo;
 use oblikovati_foundation::DomainError;

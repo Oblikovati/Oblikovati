@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Read-only accessors on [`PartDocument`].
 
-use super::{default_guid_for_id, PartDocument, PartFeatureGraph};
+use super::{PartDocument, PartFeatureGraph, default_guid_for_id};
 use crate::{
     design_view::PartDesignViews, ipart_factory::IpartFactory, model_state::ModelStateMembers,
     origin_visibility::OriginVisibility, shape_generator::ShapeGeneratorStudy,

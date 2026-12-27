@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! New constraints and dimensions of the sketches of the part (#4308).
 
-use super::{validation_err, PartDocument};
+use super::{PartDocument, validation_err};
 use crate::eval_source::SketchSolveLimits;
 use oblikovati_api::types::{
-    OverConstrainedDimensionBehavior, OVER_CONSTRAINED_APPLY_DRIVEN,
-    OVER_CONSTRAINED_APPLY_DRIVING, OVER_CONSTRAINED_PROMPT,
+    OVER_CONSTRAINED_APPLY_DRIVEN, OVER_CONSTRAINED_APPLY_DRIVING, OVER_CONSTRAINED_PROMPT,
+    OverConstrainedDimensionBehavior,
 };
 use oblikovati_api::wire::{
     AddConstraintArgs, AddConstraintResult, AddDimensionArgs, AddDimensionResult,

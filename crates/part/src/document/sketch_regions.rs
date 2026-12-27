@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The bounded regions of a sketch of [`PartDocument`].
 
-use super::{validation_err, PartDocument};
+use super::{PartDocument, validation_err};
 use crate::kernel::SketchRegionProperties;
 use oblikovati_api::wire::{ProfileInfo, RegionPropertiesResult};
 use oblikovati_foundation::DomainError;
