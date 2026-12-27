@@ -3293,7 +3293,6 @@ dependencies = [
  "oblikovati-api",
  "oblikovati-command-core",
  "oblikovati-foundation",
- "oblikovati-viewport",
  "rustix",
  "smithay-client-toolkit",
  "wayland-client",

@@ -219,13 +219,3 @@ mod sketch_camera_tests;
 pub use camera_transition::ViewportCameraTransition;
 
 pub mod assembly_presentation;
-
-#[cfg(all(target_os = "linux", any(test, feature = "test-support")))]
-#[doc(hidden)]
-#[allow(dead_code)]
-pub mod test_private_x11;
-
-#[cfg(any(test, feature = "test-support"))]
-#[doc(hidden)]
-#[allow(dead_code)]
-pub mod test_gui_fixture;

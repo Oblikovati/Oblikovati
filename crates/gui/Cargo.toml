@@ -29,7 +29,6 @@ test-support = []
 
 [dev-dependencies]
 oblikovati-gui = { path = ".", features = ["test-support"] }
-oblikovati-viewport = { path = "../viewport", features = ["test-support"] }
 syn = { version = "=3.0.10", features = ["full", "visit"] }
 tempfile = "=3.27.0"
 

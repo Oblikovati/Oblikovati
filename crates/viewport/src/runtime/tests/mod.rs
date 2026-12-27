@@ -467,7 +467,7 @@ mod overlay_tests;
 #[path = "projection_resize.rs"]
 mod projection_resize_tests;
 
-use crate::test_gui_fixture as gui_fixture;
+mod gui_fixture;
 #[path = "gui_recorded.rs"]
 mod gui_tests;
 

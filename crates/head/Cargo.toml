@@ -21,7 +21,6 @@ all = "warn"
 [features]
 test-support = [
     "oblikovati-gui/test-support",
-    "oblikovati-viewport/test-support",
 ]
 
 [dependencies]
@@ -54,7 +53,6 @@ path = "tests/main.rs"
 [dev-dependencies]
 oblikovati-gui = { path = "../gui", features = ["test-support"] }
 oblikovati-head = { path = ".", features = ["test-support"] }
-oblikovati-viewport = { path = "../viewport", features = ["test-support"] }
 tempfile = "=3.27.0"
 
 [target.'cfg(target_os = "linux")'.dependencies]

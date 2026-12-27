@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use crate::{GuiAtlas, GuiBatch, GuiFrame, GuiVertex};
+use oblikovati_viewport::{
+    GuiAtlas, GuiBatch, GuiFrame, GuiTextureKey, GuiTextureResources, GuiVertex,
+};
 use std::sync::Arc;
 /// Use a solid font texel to isolate composition; example: `atlas()` for a compiled quad.
 pub fn atlas() -> GuiAtlas {
@@ -19,10 +21,10 @@ pub fn frame(extent: [u32; 2], color: [u8; 4], clip_rect: [f32; 4]) -> GuiFrame 
         })
         .into();
     GuiFrame {
-        resources: super::GuiTextureResources::new(atlas(), []).unwrap(),
+        resources: GuiTextureResources::new(atlas(), []).unwrap(),
         extent,
         batches: vec![GuiBatch {
-            texture: super::GuiTextureKey::FONT,
+            texture: GuiTextureKey::FONT,
             vertices,
             indices: vec![0, 1, 2, 0, 2, 3],
             clip_rect,
