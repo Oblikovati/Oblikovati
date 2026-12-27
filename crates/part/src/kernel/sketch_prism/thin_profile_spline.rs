@@ -168,17 +168,21 @@ fn build_geom2d_bspline(
 ) -> Result<Handle<Geom2dBSplineCurve>, String> {
     let deg = i32::try_from(degree).map_err(|_| format!("spline degree {degree}: out of range"))?;
     let mut pts: Vec<Point2> = poles.iter().map(|p| Point2::new(p[0], p[1])).collect();
-    let (mut unique_knots, mut mults) = compress_knots(knots)?;
+    let (mut uk, mut mults) = compress_knots(knots)?;
     let (pa, ka, ma) = (
         Array1::from_slice(&mut pts),
-        Array1::from_slice(&mut unique_knots),
+        Array1::from_slice(&mut uk),
         Array1::from_slice(&mut mults),
     );
     let curve = match weights {
-        Some(ws) => {
-            let mut w = ws.to_vec();
-            Geom2dBSplineCurve::with_weights(&pa, &Array1::from_slice(&mut w), &ka, &ma, deg, false)
-        }
+        Some(ws) => Geom2dBSplineCurve::with_weights(
+            &pa,
+            &Array1::from_slice(&mut ws.to_vec()),
+            &ka,
+            &ma,
+            deg,
+            false,
+        ),
         None => Geom2dBSplineCurve::new(&pa, &ka, &ma, deg, false),
     }
     .map_err(err_str)?;

@@ -209,16 +209,18 @@ pub(super) fn offset_chain(
     closed: bool,
     offset_role: ThinCurveRole,
     corner_role: ThinCurveRole,
-    resolution: Resolution,
+    res: Resolution,
 ) -> Result<Vec<TaggedSeg>, String> {
-    let has_spline = segs.iter().any(|t| matches!(t.seg, Seg2D::Spline { .. }));
-    if signed_dist.abs() <= resolution.weld && !has_spline {
+    if signed_dist.abs() <= res.weld && !segs.iter().any(|t| matches!(t.seg, Seg2D::Spline { .. }))
+    {
         return Ok(retag_chain(segs, offset_role));
     }
-    let mut shifted = Vec::with_capacity(segs.len());
-    let mut expanded = Vec::with_capacity(segs.len());
+    let (mut shifted, mut expanded) = (
+        Vec::with_capacity(segs.len()),
+        Vec::with_capacity(segs.len()),
+    );
     for item in segs {
-        let pieces = offset_tagged_segment(item, signed_dist, offset_role, resolution)?;
+        let pieces = offset_tagged_segment(item, signed_dist, offset_role, res)?;
         expanded.extend(std::iter::repeat_n(item.clone(), pieces.len()));
         shifted.extend(pieces);
     }
@@ -228,7 +230,7 @@ pub(super) fn offset_chain(
         signed_dist,
         closed,
         corner_role,
-        resolution,
+        res,
     ))
 }
 
@@ -247,7 +249,7 @@ fn offset_tagged_segment(
     item: &TaggedSeg,
     d: f64,
     role: ThinCurveRole,
-    resolution: Resolution,
+    res: Resolution,
 ) -> Result<Vec<TaggedSeg>, String> {
     if let Seg2D::Spline {
         degree,
@@ -264,13 +266,13 @@ fn offset_tagged_segment(
             weights.as_deref(),
             knots,
             d,
-            resolution,
+            res,
         );
     }
-    let seg = if d.abs() <= resolution.weld {
+    let seg = if d.abs() <= res.weld {
         item.seg.clone()
     } else {
-        offset_analytic_segment(&item.seg, d, resolution)?
+        offset_analytic_segment(&item.seg, d, res)?
     };
     Ok(vec![TaggedSeg {
         seg,

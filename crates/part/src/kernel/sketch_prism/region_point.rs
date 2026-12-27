@@ -16,22 +16,25 @@ pub(crate) fn sketch_region_point(
     policy: PrismResolutionPolicy,
     index: usize,
 ) -> Result<[[f64; 3]; 2], EvaluationFailure> {
-    let failed = |cause: String| Phase::Profile.refused(Kind::InvalidInput, Entity::Body, cause);
     let plane = sketch.plane;
-    // The regions are certified in the XY plane (#3918); the point goes back to the real plane.
     sketch.plane = SketchPlane::xy();
-    let flat = sketch.plane.normal();
     let weld = policy.for_sketch(&sketch)?.weld;
     let list = resolved_region_list(sketch, policy)?;
-    let regions = list.as_ref().map(|list| list.iter_regions());
-    let regions = regions.unwrap_or_default();
-    let count = regions.len();
-    let region = regions.get(index);
-    let region = region
-        .ok_or_else(|| failed(format!("profile {index}: expected one of {count} profiles")))?;
-    let point = analytic_interior_point(region.face(), flat, weld)?;
-    let point = point.ok_or_else(|| failed(format!("profile {index}: expected an area")))?;
-    let placed = plane.to_model([point.x(), point.y()]);
-    let placed = placed.map_err(|cause| failed(cause.to_string()))?;
+    let regions = list.as_ref().map(|l| l.iter_regions()).unwrap_or_default();
+    let region = regions.get(index).ok_or_else(|| {
+        profile_err(format!(
+            "profile {index}: expected one of {} profiles",
+            regions.len()
+        ))
+    })?;
+    let pt = analytic_interior_point(region.face(), SketchPlane::xy().normal(), weld)?
+        .ok_or_else(|| profile_err(format!("profile {index}: expected an area")))?;
+    let placed = plane
+        .to_model([pt.x(), pt.y()])
+        .map_err(|c| profile_err(c.to_string()))?;
     Ok([placed, plane.normal()])
+}
+
+fn profile_err(cause: String) -> EvaluationFailure {
+    Phase::Profile.refused(Kind::InvalidInput, Entity::Body, cause)
 }

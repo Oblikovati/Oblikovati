@@ -31,12 +31,11 @@ pub fn discover_open_sketch_chains(
     let mut visited = BTreeSet::new();
     let mut chains = Vec::new();
     for (&vertex, incident) in &adjacency {
-        if incident.len() != 1 {
-            continue;
-        }
-        if let Some(chain) = trace_chain(vertex, &edges, &adjacency, &mut visited) {
+        if incident.len() == 1
+            && let Some(outer) = trace_chain(vertex, &edges, &adjacency, &mut visited)
+        {
             chains.push(SketchPrismSelection {
-                outer: chain,
+                outer,
                 holes: Vec::new(),
             });
         }

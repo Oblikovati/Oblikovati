@@ -23,21 +23,17 @@ pub(super) fn emit_profile(
     holes: &[Vec<TaggedSeg>],
 ) -> Result<(SketchProfile, SketchPrismSelection), EvaluationFailure> {
     let mut emitter = ProfileEmitter::new();
-    let outer_sel = emitter.emit_loop(outer)?;
-    let hole_sels = holes
+    let outer = emitter.emit_loop(outer)?;
+    let holes = holes
         .iter()
         .map(|h| emitter.emit_loop(h))
         .collect::<Result<Vec<_>, _>>()?;
-    let thin_profile = SketchProfile {
+    let profile = SketchProfile {
         plane: source.plane,
         vertices: emitter.vertices,
         curves: emitter.curves,
     };
-    let selection = SketchPrismSelection {
-        outer: outer_sel,
-        holes: hole_sels,
-    };
-    Ok((thin_profile, selection))
+    Ok((profile, SketchPrismSelection { outer, holes }))
 }
 
 pub(super) fn derived_curve_id(
@@ -146,9 +142,8 @@ impl ProfileEmitter {
             if !self.seen_curves.insert(cid) {
                 return Err(collision_err("curve", cid.0));
             }
-            let start = vids[i];
-            let end = vids[(i + 1) % n];
-            self.curves.push(seg_to_curve(&item.seg, cid, start, end));
+            self.curves
+                .push(seg_to_curve(&item.seg, cid, vids[i], vids[(i + 1) % n]));
             out.push(SketchDirectedCurve {
                 curve: SketchEntityId(cid.0),
                 reversed: false,
@@ -259,18 +254,32 @@ fn curve_to_seg(
             weights,
             knots,
             ..
-        } => Ok(Seg2D::Spline {
-            start: lookup_vertex(vertices, *start)?,
-            end: lookup_vertex(vertices, *end)?,
-            degree: *degree,
-            poles: poles.clone(),
-            weights: weights.clone(),
-            knots: knots.clone(),
-        }),
+        } => spline_curve_to_seg(
+            (*start, *end),
+            *degree,
+            (poles, weights.as_deref(), knots),
+            vertices,
+        ),
         other => Err(input_err(format!(
             "thin feature curve {other:?}: expected line, arc, circle, or spline"
         ))),
     }
+}
+
+fn spline_curve_to_seg(
+    (start, end): (ProfileVertexId, ProfileVertexId),
+    degree: u32,
+    (poles, weights, knots): (&[[f64; 2]], Option<&[f64]>, &[f64]),
+    vertices: &BTreeMap<ProfileVertexId, [f64; 2]>,
+) -> Result<Seg2D, EvaluationFailure> {
+    Ok(Seg2D::Spline {
+        start: lookup_vertex(vertices, start)?,
+        end: lookup_vertex(vertices, end)?,
+        degree,
+        poles: poles.to_vec(),
+        weights: weights.map(<[f64]>::to_vec),
+        knots: knots.to_vec(),
+    })
 }
 
 fn arc_curve_to_seg(
