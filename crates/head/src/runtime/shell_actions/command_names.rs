@@ -74,6 +74,7 @@ const PANEL_NAMES: &[(&str, &str)] = &[
     ("Part.FreeformFace", "Freeform.Face"),
     ("Part.FreeformSphere", "Freeform.Sphere"),
     ("Part.FreeformTorus", "Freeform.Torus"),
+    ("Freeform.AlignForm", "Part.AlignForm"),
     ("Surface.Skin", "Surface.NetworkSurface"),
 ];
 
@@ -205,7 +206,6 @@ pub(in crate::runtime) fn panel_name(command: &str) -> &str {
 /// Commands of the ribbon and the search that have no work in this version, in sorted order.
 pub(in crate::runtime) const UNAVAILABLE_COMMANDS: &[&str] = &[
     "Drawing.Balloon",
-    "Freeform.AlignForm",
     "Freeform.Bridge",
     "Freeform.ConvertToNurbs",
     "Freeform.Crease",

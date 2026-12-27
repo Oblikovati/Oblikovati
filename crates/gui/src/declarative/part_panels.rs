@@ -52,6 +52,7 @@ pub enum PartPanelKind {
     ExportObjects,
     ShapeGenerator,
     Decal,
+    AlignForm,
 }
 
 const _: () = assert!(PART_PANEL_META.len() == PartPanelKind::ALL.len());
@@ -103,6 +104,7 @@ impl PartPanelKind {
         Self::ExportObjects,
         Self::ShapeGenerator,
         Self::Decal,
+        Self::AlignForm,
     ];
 
     /// Canonical `Part.*` command ID for this Part panel.

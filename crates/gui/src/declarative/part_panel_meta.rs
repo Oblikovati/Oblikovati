@@ -336,4 +336,11 @@ pub(super) const PART_PANEL_META: &[PartPanelMeta] = &[
         "Decal",
         "Select sketch image and target face",
     ),
+    meta(
+        PartPanelKind::AlignForm,
+        "Part.AlignForm",
+        "Freeform.AlignForm",
+        "Align Form",
+        "Select freeform geometry and target plane to align",
+    ),
 ];

@@ -41,6 +41,7 @@ fn each_part_panel_has_a_tool_that_refuses_an_empty_panel() {
         PartPanelKind::IPart,
         PartPanelKind::ExportObjects,
         PartPanelKind::ShapeGenerator,
+        PartPanelKind::AlignForm,
     ];
     for kind in editors {
         rt.start_command(kind.command_id()).unwrap();
@@ -105,6 +106,20 @@ fn shape_generator_panel_edits_and_stores_study_settings_on_active_part() {
         .shape_generator_study()
         .expect("stored study");
     assert_eq!(study.name, "Study Alpha");
+}
+
+#[test]
+fn align_form_command_opens_panel_on_active_part() {
+    let _guard = super::lock_gui_runtime();
+    let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
+    super::call_wire(
+        &mut rt,
+        oblikovati_api::wire::METHOD_DOCUMENTS_CREATE,
+        serde_json::json!({"type": "part"}),
+    );
+    rt.start_command("Freeform.AlignForm").unwrap();
+    assert_eq!(rt.active_part_panel(), Some(PartPanelKind::AlignForm));
+    assert_eq!(rt.cancel_part_panel(), Some(PartPanelKind::AlignForm));
 }
 
 #[test]

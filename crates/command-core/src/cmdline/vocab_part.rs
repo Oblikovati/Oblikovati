@@ -57,5 +57,6 @@ pub(super) const PART_AND_SURFACE_COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("Freeform.Box", "FREEFORMBOX", &[], CommandCategory::MoldFreeformMesh, CommandContext::Part, "Create a freeform (T-spline) box.", "FREEFORMBOX 0,0,0 10,10,10"),
     CommandSpec::new("Freeform.Plane", "FREEFORMPLANE", &[], CommandCategory::MoldFreeformMesh, CommandContext::Part, "Create a freeform (T-spline) plane.", "FREEFORMPLANE (plane) 10 10"),
     CommandSpec::new("Freeform.QuadBall", "QUADBALL", &[], CommandCategory::MoldFreeformMesh, CommandContext::Part, "Create a freeform (T-spline) quadball.", "QUADBALL 0,0,0 5"),
+    CommandSpec::new("Freeform.AlignForm", "ALIGNFORM", &["Part.AlignForm"], CommandCategory::MoldFreeformMesh, CommandContext::Part, "Align freeform geometry to a target plane.", "ALIGNFORM"),
     CommandSpec::new("Mesh.Place", "MESHPLACE", &["IMPORTMESH"], CommandCategory::MoldFreeformMesh, CommandContext::Part, "Import or place a mesh body.", "MESHPLACE (file)"),
 ];
