@@ -266,7 +266,10 @@ fn a_replaced_reference_of_a_drawing_stays_in_its_file() {
         save_as(host, sheet, "/work/sheet.odr");
         let old = references(host, "/work/sheet.odr")[0]["fullFileName"].clone();
         assert_eq!(old, kept_path("/work/old_part.opd"));
-        assert_eq!(file(host, &kept_path("/work/old_part.opd"))["referenced"], true);
+        assert_eq!(
+            file(host, &kept_path("/work/old_part.opd"))["referenced"],
+            true
+        );
 
         let replace = json!({
             "fullFileName": kept_path("/work/sheet.odr"),
