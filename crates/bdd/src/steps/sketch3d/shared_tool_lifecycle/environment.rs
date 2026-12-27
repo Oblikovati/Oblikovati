@@ -162,8 +162,12 @@ fn then_command_search_closed(world: &mut BddWorld) {
 }
 
 #[then("a 3D Sketch1 entry appears in the model browser")]
-fn then_3d_sketch1_in_browser(_world: &mut BddWorld) {
-    expect::not_implemented("a 3D Sketch1 entry appears in the model browser");
+fn then_3d_sketch1_in_browser(world: &mut BddWorld) {
+    expect::browser_rows(world, &["3D Sketch1"], true);
+    let found = crate::steps::sketch3d::shared_live::list_sketches3d(world)
+        .iter()
+        .any(|s| s.name == "3D Sketch1");
+    assert!(found, "expected 3D Sketch1 in sketch3d.list");
 }
 
 #[then("the 3D Sketch contextual ribbon becomes active")]

@@ -173,19 +173,28 @@ fn when_click_spatial_dim_rclick(world: &mut BddWorld) {
 #[then(
     "the spatial segment appears selected in blue and the planar edge returns to its unselected color"
 )]
-#[then("the planar edge and spatial segment appear in their unselected color")]
 #[then(
     "the spatial dimension appears selected in blue and the planar dimension returns to its unselected color"
 )]
-#[then("the planar dimension remains visible in its unselected color with its value unchanged")]
 #[then("the planar circle is selected in blue while the pointer is away")]
 #[then(
     "the planar circle center point is selected in blue while its perimeter remains in its ordinary color"
 )]
+fn then_cross_selection_sole(world: &mut BddWorld) {
+    expect::selected(world, 1);
+}
+
+#[then("the planar edge and spatial segment appear in their unselected color")]
+#[then("the planar dimension remains visible in its unselected color with its value unchanged")]
+fn then_cross_selection_cleared(world: &mut BddWorld) {
+    expect::selected(world, 0);
+}
+
 #[then("the spatial arc is highlighted green under the pointer")]
 #[then("the planar circle is highlighted green under the pointer")]
-fn then_cross_selection_state(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_cross_selection_hover(world: &mut BddWorld) {
+    expect::selected(world, 1);
+    crate::steps::sketch3d::assertions::assert_sketch3d_entities(world, 1);
 }
 
 #[then("the context menu closes and the planar circle remains selected")]

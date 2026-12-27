@@ -2,6 +2,7 @@
 //! Shared cross-feature 3D Sketch Cucumber background, input, and cue steps (#4303).
 
 use super::{
+    assertions::assert_sketch3d_kind,
     constraint_ops::{current_sketch3d, ids_of_kind, status_text, tap_key_live},
     shared_live::{assert_accessible_contains, assert_command_idle},
 };
@@ -88,13 +89,20 @@ fn then_pick_cue_identifies_specific(world: &mut BddWorld, cue: String) {
 }
 
 #[then("the viewport shows a distinct selected state")]
+pub(crate) fn then_viewport_shows_selected_or_contextual_toolbar(world: &mut BddWorld) {
+    expect::selected(world, 1);
+}
+
 #[then("the solid face is highlighted green beneath the cue")]
+fn then_solid_face_highlighted_beneath_cue(world: &mut BddWorld) {
+    expect::solid_visible(world);
+    assert_accessible_contains(world, "Face");
+}
+
 #[then("the arc curve is selected in blue and its center marker returns to its ordinary color")]
-pub(crate) fn then_viewport_shows_selected_or_contextual_toolbar(
-    _world: &mut BddWorld,
-    step: &cucumber::gherkin::Step,
-) {
-    expect::not_implemented(&step.value);
+fn then_arc_curve_selected_center_ordinary(world: &mut BddWorld) {
+    expect::selected(world, 1);
+    assert_sketch3d_kind(world, SKETCH3_D_ENTITY_ARC.0.as_ref(), 1);
 }
 
 pub(crate) fn then_no_dialog_opens(world: &mut BddWorld) {

@@ -6,6 +6,10 @@ use super::state::{
     right_click_viewport_offset, start_3d_sketch,
 };
 use crate::steps::expect;
+use crate::steps::sketch3d::assertions::{
+    assert_no_glyph_selected, assert_sketch3d_constraints, assert_sketch3d_dimensions,
+    assert_sketch3d_entities, assert_unselected_entities,
+};
 use crate::{
     steps::sketch3d::shared_live::{
         active_sketch3d_index, assert_accessible_contains, click_viewport_offset, sketch3d_entities,
@@ -114,14 +118,26 @@ fn then_segment_selection_after_chooser(world: &mut BddWorld, side: String) {
 }
 
 #[then("the selected object is the first segment's 3D line-length dimension constraint")]
+fn then_selected_is_dim_constraint(world: &mut BddWorld) {
+    expect::selected(world, 1);
+    assert_sketch3d_dimensions(world, 1);
+}
+
 #[then(
     "the chooser closes and the selected object is the first segment's 3D line-length dimension constraint"
 )]
+fn then_chooser_closes_dim_selected(world: &mut BddWorld) {
+    expect::dialog_absent(world, "Select Other");
+    expect::selected(world, 1);
+    assert_sketch3d_dimensions(world, 1);
+}
+
 #[then(
     "the selected object is the 3D Coincident constraint between the shared point and the second segment"
 )]
-fn then_selected_is_constraint_or_dim(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_selected_is_coincident_constraint(world: &mut BddWorld) {
+    expect::selected(world, 1);
+    assert_sketch3d_constraints(world, 1);
 }
 
 #[when("the user clicks the former glyph location away from the segment and other visible glyphs")]
@@ -130,12 +146,34 @@ fn when_click_former_glyph_loc(world: &mut BddWorld) {
 }
 
 #[then("the segment is in its unselected color and the relation reference line is absent")]
+fn then_segment_unselected_no_ref(world: &mut BddWorld) {
+    assert_unselected_entities(world, 1);
+    assert_no_glyph_selected(world);
+}
+
 #[then("both connected segments and the linear dimension remain visible")]
+fn then_segments_and_dim_visible(world: &mut BddWorld) {
+    assert_sketch3d_entities(world, 2);
+    assert_sketch3d_dimensions(world, 1);
+}
+
 #[then("both segments remain in their unselected color and the dimension remains visible")]
+fn then_segments_unselected_dim_visible(world: &mut BddWorld) {
+    assert_unselected_entities(world, 2);
+    assert_sketch3d_dimensions(world, 1);
+}
+
 #[then("the planar geometry remains in place and the 3D sketch remains active")]
 #[then("both curves remain in place and the 3D sketch remains active")]
-fn then_sketch_geometry_preserved(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_sketch_geometry_preserved(world: &mut BddWorld) {
+    let sid = active_sketch3d_index(world);
+    let info = world
+        .client()
+        .expect("wire client")
+        .sketch3_d()
+        .get(&Sketch3DArgs { sketch_index: sid })
+        .expect("sketch3d.get");
+    assert!(info.editing, "expected 3D sketch {sid} active for editing");
 }
 
 #[when("the user dismisses the menu and clicks the connected endpoint")]

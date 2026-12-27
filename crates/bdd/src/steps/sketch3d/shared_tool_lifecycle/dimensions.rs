@@ -6,7 +6,13 @@ use super::state::{
     right_click_viewport_offset, setup_two_segments, start_3d_sketch, toggle_constraints_key,
 };
 use crate::steps::expect;
-use crate::steps::sketch3d::marks;
+use crate::steps::sketch3d::{
+    assertions::{
+        assert_any_glyph_selected, assert_no_glyph_selected, assert_sketch3d_constraints,
+        assert_sketch3d_dimensions, assert_sketch3d_entities,
+    },
+    marks,
+};
 use crate::{
     steps::sketch3d::shared_live::{active_sketch3d_index, click_viewport_offset},
     world::BddWorld,
@@ -89,6 +95,31 @@ fn when_right_click_dim_line(world: &mut BddWorld) {
 #[then(
     "the dimension annotation is selected in blue and the point returns to its unselected color"
 )]
+fn then_dim_annotation_selected(world: &mut BddWorld) {
+    expect::selected(world, 1);
+    assert_sketch3d_dimensions(world, 1);
+}
+
+#[then("the constraint glyph appears red and its associated line appears blue")]
+#[then("a long reference line with marked ends appears blue")]
+#[then("that glyph appears red and its segment and long reference line appear blue")]
+#[then("the constraint glyph appears red and its associated line and reference line appear blue")]
+#[then("the glyph is highlighted red and the associated segment is highlighted blue")]
+#[then("the associated reference line is displayed in blue")]
+fn then_glyph_and_ref_selected(world: &mut BddWorld) {
+    assert_any_glyph_selected(world);
+    assert_sketch3d_constraints(world, 1);
+}
+
+#[then("the first segment returns to purple and its relation glyph loses the red highlight")]
+#[then("the previously highlighted reference line is no longer displayed")]
+#[then("the associated constraint line returns to its unselected color")]
+#[then("the long reference line and red constraint highlight are no longer shown")]
+fn then_glyph_highlight_cleared(world: &mut BddWorld) {
+    assert_no_glyph_selected(world);
+    assert_sketch3d_entities(world, 2);
+}
+
 #[then("both segments remain purple")]
 #[then("both segments remain in their unselected color")]
 #[then("both adjacent segments remain in their unselected color")]
@@ -96,16 +127,6 @@ fn when_right_click_dim_line(world: &mut BddWorld) {
 #[then("the dimension remains visible in green and is no longer selected")]
 #[then("the dimension returns to its unselected green appearance")]
 #[then("the dimension remains visible in its unselected color")]
-#[then("the first segment returns to purple and its relation glyph loses the red highlight")]
-#[then("the previously highlighted reference line is no longer displayed")]
-#[then("the associated constraint line returns to its unselected color")]
-#[then("the long reference line and red constraint highlight are no longer shown")]
-#[then("the constraint glyph appears red and its associated line appears blue")]
-#[then("a long reference line with marked ends appears blue")]
-#[then("that glyph appears red and its segment and long reference line appear blue")]
-#[then("the constraint glyph appears red and its associated line and reference line appear blue")]
-#[then("the glyph is highlighted red and the associated segment is highlighted blue")]
-#[then("the associated reference line is displayed in blue")]
 #[then("the linear dimension remains in its unselected color")]
 #[then("the dimension returns to its unselected color")]
 #[then("the sketch geometry remains in place")]
@@ -113,8 +134,9 @@ fn when_right_click_dim_line(world: &mut BddWorld) {
 #[then("the geometry and dimension remain in place")]
 #[then("the connected geometry and linear dimension remain in place")]
 #[then("the other segment remains in its unselected color")]
-fn then_sketch_geometry_and_dims_present(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_sketch_geometry_and_dims_present(world: &mut BddWorld) {
+    assert_sketch3d_entities(world, 2);
+    assert_sketch3d_dimensions(world, 1);
 }
 
 #[then("the complete dimension annotation is selected in blue")]

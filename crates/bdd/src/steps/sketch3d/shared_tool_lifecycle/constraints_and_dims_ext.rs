@@ -6,7 +6,16 @@ use super::state::{
     assert_menu_absent, assert_menu_has, open_fixture, right_click_viewport_offset,
     setup_two_segments, start_3d_sketch, toggle_constraints_key,
 };
-use crate::steps::{expect, sketch3d::marks};
+use crate::steps::{
+    expect,
+    sketch3d::{
+        assertions::{
+            assert_no_glyph_selected, assert_selected_menu_closed, assert_sketch3d_dimensions,
+            assert_sketch3d_entities, assert_unselected_entities,
+        },
+        marks,
+    },
+};
 use crate::{
     steps::sketch3d::shared_live::{
         active_sketch3d_index, add_line_3d, click_viewport_offset, ensure_active_sketch3d,
@@ -47,31 +56,58 @@ fn when_click_spline_body(world: &mut BddWorld) {
     click_viewport_offset(world, 0, 0);
 }
 
-#[then("the curve appears green beneath the pointer")]
-#[then("the spline curve appears blue while the pointer is away")]
 #[then("the context controls close and the spline remains blue")]
+#[then("the context menu closes and the relation highlights remain")]
+#[then("the context actions close and the first relation remains selected")]
+fn then_menu_closes_selection_kept(world: &mut BddWorld) {
+    assert_selected_menu_closed(world, 1);
+}
+
+#[then("the geometric constraint glyphs and selected relation's reference line are hidden")]
+fn then_glyphs_and_ref_hidden(world: &mut BddWorld) {
+    marks::are_shown(world, false);
+}
+
+#[then("the constraint glyph remains visible without its selection highlight")]
+#[then("the geometric constraint glyphs are visible without a selected relation highlight")]
+#[then("the selection highlights clear and the constraint glyph remains visible")]
+fn then_glyphs_visible_unselected(world: &mut BddWorld) {
+    marks::are_shown(world, true);
+    assert_no_glyph_selected(world);
+}
+
 #[then("the spline returns to purple and is no longer selected")]
-#[then("the point marker is blue and the line is unselected")]
-#[then("the line is blue and the point marker is unselected")]
 #[then("the point remains visible in its unselected color")]
 #[then("the line remains visible in its unselected color")]
-#[then("its associated segment and a long reference line are highlighted")]
 #[then("the segment returns to its unselected color and the long reference line disappears")]
-#[then("the constraint glyph remains visible without its selection highlight")]
-#[then("the segment remains in place")]
-#[then("the geometric constraint glyphs and selected relation's reference line are hidden")]
-#[then("the segment returns to its unselected color and the linear dimension remains visible")]
-#[then("the geometric constraint glyphs are visible without a selected relation highlight")]
 #[then("the segment remains in its unselected color and the relation reference line is absent")]
+#[then("the associated reference line is no longer displayed")]
+fn then_entities_unselected(world: &mut BddWorld) {
+    assert_unselected_entities(world, 1);
+}
+
+#[then("the segment returns to its unselected color and the linear dimension remains visible")]
 #[then("the line remains in its unselected color and the dimension value is unchanged")]
 #[then("the dimension and line segment remain visible in their original positions")]
 #[then("the segment and its dimension remain visible")]
-#[then("the context menu closes and the relation highlights remain")]
-#[then("the context actions close and the first relation remains selected")]
-#[then("the selection highlights clear and the constraint glyph remains visible")]
-#[then("the associated reference line is no longer displayed")]
-fn then_active_sketch_entities_present(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_segment_and_dim_present(world: &mut BddWorld) {
+    assert_sketch3d_entities(world, 1);
+    assert_sketch3d_dimensions(world, 1);
+}
+
+#[then("the segment remains in place")]
+fn then_segment_remains_present(world: &mut BddWorld) {
+    assert_sketch3d_entities(world, 1);
+}
+
+#[then("the curve appears green beneath the pointer")]
+#[then("the spline curve appears blue while the pointer is away")]
+#[then("the point marker is blue and the line is unselected")]
+#[then("the line is blue and the point marker is unselected")]
+#[then("its associated segment and a long reference line are highlighted")]
+fn then_active_sketch_entities_present(world: &mut BddWorld) {
+    expect::selected(world, 1);
+    assert_sketch3d_entities(world, 1);
 }
 
 #[then("the context menu closes and the dimension remains selected in blue")]

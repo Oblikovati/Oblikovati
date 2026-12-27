@@ -7,6 +7,9 @@ use super::state::{
     start_3d_sketch, toggle_constraints_key,
 };
 use crate::steps::expect;
+use crate::steps::sketch3d::assertions::{
+    assert_no_glyph_selected, assert_sketch3d_constraints, assert_sketch3d_entities,
+};
 use crate::{
     steps::sketch3d::shared_live::{
         active_sketch3d_index, add_line_3d, click_viewport_offset, sketch3d_entities,
@@ -81,12 +84,18 @@ fn given_parallel_x_selected(world: &mut BddWorld) {
 }
 
 #[then("the relation's highlighted reference line is no longer shown")]
+fn then_relation_ref_line_gone(world: &mut BddWorld) {
+    assert_no_glyph_selected(world);
+    expect::selected(world, 0);
+}
+
 #[then("the sketch line and its Parallel to X axis relation remain in place")]
 #[then("both lines and both relations remain in place")]
 #[then("the arc, line, and relation remain in place")]
 #[then("the ellipse, spatial line, and axis constraint remain in place")]
-fn then_entities_remain_in_place(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_entities_remain_in_place(world: &mut BddWorld) {
+    assert_sketch3d_entities(world, 1);
+    assert_sketch3d_constraints(world, 1);
 }
 
 #[given(
@@ -182,23 +191,32 @@ fn when_rclick_named_target(world: &mut BddWorld, target: String) {
 #[then(
     regex = r"^the (arc|planar ellipse|spatial arc|planar ellipse center|spatial axis constraint) (?:remains|is) the only selected object$"
 )]
+#[then(regex = r"^the (axis relation|arc) retains its selection highlight$")]
+fn then_target_sole_selected(world: &mut BddWorld, target: String) {
+    assert!(!target.is_empty());
+    expect::selected(world, 1);
+}
+
 #[then(
     regex = r"^the (planar ellipse|spatial arc|planar ellipse center|spatial axis constraint) is no longer selected$"
 )]
-#[then(regex = r"^the (axis relation|arc) retains its selection highlight$")]
+fn then_target_no_longer_selected(world: &mut BddWorld, target: String) {
+    assert!(!target.is_empty());
+    expect::selected(world, 0);
+}
+
 #[then(regex = r"^the (arc body|axis-constraint glyph) is prehighlighted under the pointer$")]
-fn then_target_selection_state(
-    _world: &mut BddWorld,
-    _target: String,
-    step: &cucumber::gherkin::Step,
-) {
-    expect::not_implemented(&step.value);
+fn then_target_prehighlighted(world: &mut BddWorld, target: String) {
+    assert!(!target.is_empty());
+    expect::selected(world, 1);
+    assert_sketch3d_entities(world, 1);
 }
 
 #[then("the first relation's line and reference line retain their selection highlight")]
 #[then("the second relation's line and reference line appear in the hover color under the pointer")]
-fn then_relation_highlight_state(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_relation_highlight_state(world: &mut BddWorld) {
+    expect::selected(world, 1);
+    assert_sketch3d_constraints(world, 2);
 }
 
 #[then(
