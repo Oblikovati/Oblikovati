@@ -24,11 +24,7 @@ pub(super) fn apply_matrix(
     vector: &[f64],
     dirty: &mut [bool],
 ) -> Result<(), LinearAlgebraError> {
-    let nonzero: Vec<(usize, f64)> = vector
-        .iter()
-        .enumerate()
-        .filter_map(|(offset, &coeff)| (coeff != 0.0).then_some((pivot + offset, coeff)))
-        .collect();
+    let nonzero = nonzero_entries(pivot, vector);
     if nonzero.is_empty() {
         return Ok(());
     }
@@ -41,6 +37,14 @@ pub(super) fn apply_matrix(
     Ok(())
 }
 
+fn nonzero_entries(pivot: usize, vector: &[f64]) -> Vec<(usize, f64)> {
+    vector
+        .iter()
+        .enumerate()
+        .filter_map(|(offset, &coeff)| (coeff != 0.0).then_some((pivot + offset, coeff)))
+        .collect()
+}
+
 fn apply_column(
     rows: &mut [Vec<f64>],
     column: usize,
@@ -50,10 +54,7 @@ fn apply_column(
     if scale == 0.0 {
         return Ok(false);
     }
-    let dot: f64 = nonzero
-        .iter()
-        .map(|&(row, coeff)| (rows[row][column] / scale) * coeff)
-        .sum();
+    let dot = scaled_dot(rows, column, scale, nonzero);
     if dot == 0.0 {
         return Ok(false);
     }
@@ -61,6 +62,13 @@ fn apply_column(
         reflect_entry(&mut rows[row][column], dot, coeff, scale)?;
     }
     Ok(true)
+}
+
+fn scaled_dot(rows: &[Vec<f64>], column: usize, scale: f64, nonzero: &[(usize, f64)]) -> f64 {
+    nonzero
+        .iter()
+        .map(|&(row, coeff)| (rows[row][column] / scale) * coeff)
+        .sum()
 }
 
 fn column_scale(rows: &[Vec<f64>], column: usize, nonzero: &[(usize, f64)]) -> f64 {

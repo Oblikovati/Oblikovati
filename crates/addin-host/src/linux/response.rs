@@ -30,6 +30,14 @@ impl Drop for AddInReply {
     }
 }
 impl AddInReply {
+    fn empty(release: ffi::ObkFree) -> Self {
+        Self {
+            pointer: std::ptr::null_mut(),
+            length: 0,
+            release,
+        }
+    }
+
     unsafe fn copy(&self) -> Result<Vec<u8>, Error> {
         if self.length < 0 || (self.pointer.is_null() && self.length != 0) {
             return Err(Error(format!(
@@ -51,11 +59,7 @@ pub(super) unsafe fn invoke(
     arguments: &[u8],
     length: c_int,
 ) -> Result<Vec<u8>, Error> {
-    let mut reply = AddInReply {
-        pointer: std::ptr::null_mut(),
-        length: 0,
-        release: free,
-    };
+    let mut reply = AddInReply::empty(free);
     // SAFETY: imported prototypes and live inputs; output slots are aligned writable local storage.
     let status = unsafe {
         export(
@@ -66,7 +70,10 @@ pub(super) unsafe fn invoke(
             &mut reply.length,
         )
     };
-    let copied = unsafe { reply.copy()? };
+    decode_reply(method, status, unsafe { reply.copy()? })
+}
+
+fn decode_reply(method: &CStr, status: c_int, copied: Vec<u8>) -> Result<Vec<u8>, Error> {
     if status == ffi::OBK_OK {
         return Ok(copied);
     }

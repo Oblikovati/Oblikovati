@@ -46,19 +46,20 @@ fn ensure_allowed_url(url: &str) -> Result<(), UpdaterError> {
     )))
 }
 
+const CURL_HTTPS_BASE_ARGS: &[&str] = &[
+    "--fail",
+    "--silent",
+    "--show-error",
+    "--location",
+    "--proto",
+    "=https",
+    "--tlsv1.2",
+];
+
 fn curl_get_bytes(url: &str) -> Result<Vec<u8>, UpdaterError> {
     let out = Command::new("curl")
-        .args([
-            "--fail",
-            "--silent",
-            "--show-error",
-            "--location",
-            "--proto",
-            "=https",
-            "--tlsv1.2",
-            "--",
-            url,
-        ])
+        .args(CURL_HTTPS_BASE_ARGS)
+        .args(["--", url])
         .output()
         .map_err(|e| UpdaterError::Network(format!("spawn curl: {e}")))?;
     if !out.status.success() {
@@ -87,21 +88,8 @@ fn curl_get_range(url: &str, offset: u64) -> Result<RangeChunk, UpdaterError> {
 
 fn run_curl_range_command(url: &str, range_hdr: &str) -> Result<Vec<u8>, UpdaterError> {
     let out = Command::new("curl")
-        .args([
-            "--fail",
-            "--silent",
-            "--show-error",
-            "--location",
-            "--proto",
-            "=https",
-            "--tlsv1.2",
-            "-H",
-            range_hdr,
-            "-w",
-            "%{http_code}",
-            "--",
-            url,
-        ])
+        .args(CURL_HTTPS_BASE_ARGS)
+        .args(["-H", range_hdr, "-w", "%{http_code}", "--", url])
         .output()
         .map_err(|e| UpdaterError::Network(format!("spawn curl: {e}")))?;
     if !out.status.success() {
@@ -118,17 +106,7 @@ pub(crate) fn parse_curl_range_stdout(
     offset: u64,
     mut stdout: Vec<u8>,
 ) -> Result<RangeChunk, UpdaterError> {
-    if stdout.len() < 3 {
-        return Err(UpdaterError::Network(format!(
-            "curl HTTPS Range GET {url:?}: missing status trailer"
-        )));
-    }
-    let code_bytes = stdout.split_off(stdout.len() - 3);
-    let code_str = std::str::from_utf8(&code_bytes)
-        .map_err(|_| UpdaterError::Network(format!("curl {url:?}: invalid status trailer")))?;
-    let status: u16 = code_str
-        .parse()
-        .map_err(|_| UpdaterError::Network(format!("curl {url:?}: bad status {code_str:?}")))?;
+    let status = strip_curl_status_trailer(url, &mut stdout)?;
     let resumed = status == 206;
     let total_size = Some(if resumed {
         offset.saturating_add(stdout.len() as u64)
@@ -140,6 +118,20 @@ pub(crate) fn parse_curl_range_stdout(
         total_size,
         resumed,
     })
+}
+
+fn strip_curl_status_trailer(url: &str, stdout: &mut Vec<u8>) -> Result<u16, UpdaterError> {
+    if stdout.len() < 3 {
+        return Err(UpdaterError::Network(format!(
+            "curl HTTPS Range GET {url:?}: missing status trailer"
+        )));
+    }
+    let code_bytes = stdout.split_off(stdout.len() - 3);
+    let code_str = std::str::from_utf8(&code_bytes)
+        .map_err(|_| UpdaterError::Network(format!("curl {url:?}: invalid status trailer")))?;
+    code_str
+        .parse()
+        .map_err(|_| UpdaterError::Network(format!("curl {url:?}: bad status {code_str:?}")))
 }
 
 fn loopback_http_get(url: &str, offset: u64) -> Result<RangeChunk, UpdaterError> {
@@ -219,21 +211,24 @@ pub(crate) fn parse_http_response(
     offset: u64,
     raw: &[u8],
 ) -> Result<RangeChunk, UpdaterError> {
-    let split = find_header_end(raw)
-        .ok_or_else(|| UpdaterError::Network(format!("HTTP {url:?}: missing header terminator")))?;
-    let headers_text = std::str::from_utf8(&raw[..split])
-        .map_err(|_| UpdaterError::Network(format!("HTTP {url:?}: non-UTF8 response headers")))?;
-    let body = raw[split + 4..].to_vec();
+    let (headers_text, body) = split_http_response(url, raw)?;
     let status = parse_status_code(url, headers_text)?;
     let (content_len, range_total) = parse_size_headers(headers_text)?;
     validate_body_len(url, body.len(), content_len)?;
-    let resumed = status == 206 && offset > 0;
     let total_size = range_total.or(content_len).or(Some(body.len() as u64));
     Ok(RangeChunk {
         bytes: body,
         total_size,
-        resumed,
+        resumed: status == 206 && offset > 0,
     })
+}
+
+fn split_http_response<'a>(url: &str, raw: &'a [u8]) -> Result<(&'a str, Vec<u8>), UpdaterError> {
+    let split = find_header_end(raw)
+        .ok_or_else(|| UpdaterError::Network(format!("HTTP {url:?}: missing header terminator")))?;
+    let headers_text = std::str::from_utf8(&raw[..split])
+        .map_err(|_| UpdaterError::Network(format!("HTTP {url:?}: non-UTF8 response headers")))?;
+    Ok((headers_text, raw[split + 4..].to_vec()))
 }
 
 fn find_header_end(raw: &[u8]) -> Option<usize> {

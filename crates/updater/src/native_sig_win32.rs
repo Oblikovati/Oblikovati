@@ -56,6 +56,11 @@ pub(crate) fn verify_file_authenticode(
         data: build_trust_data(&mut file_info),
         action: WINTRUST_ACTION_GENERIC_VERIFY_V2,
     };
+    run_win_verify_trust(path, &mut guard)?;
+    verify_signer_chain(guard.data.hWVTStateData, policy)
+}
+
+fn run_win_verify_trust(path: &Path, guard: &mut WinTrustGuard) -> Result<(), UpdaterError> {
     let status = unsafe {
         WinVerifyTrust(
             HWND(INVALID_HANDLE_VALUE.0),
@@ -70,7 +75,7 @@ pub(crate) fn verify_file_authenticode(
             status as u32
         )));
     }
-    verify_signer_chain(guard.data.hWVTStateData, policy)
+    Ok(())
 }
 
 fn encode_wide(path: &Path) -> Vec<u16> {
@@ -102,18 +107,7 @@ fn verify_signer_chain(
     state_data: HANDLE,
     policy: &NativeSignaturePolicy,
 ) -> Result<(), UpdaterError> {
-    let prov = unsafe { WTHelperProvDataFromStateData(state_data) };
-    if prov.is_null() {
-        return Err(UpdaterError::NativeSignature(
-            "WinVerifyTrust provider data unavailable".into(),
-        ));
-    }
-    let signer = unsafe { WTHelperGetProvSignerFromChain(prov, 0, false, 0) };
-    if signer.is_null() {
-        return Err(UpdaterError::NativeSignature(
-            "Authenticode signer chain is empty".into(),
-        ));
-    }
+    let signer = extract_primary_signer(state_data)?;
     if unsafe { (*signer).csCounterSigners } == 0 {
         return Err(UpdaterError::NativeSignature(
             "Authenticode signature lacks RFC-3161 countersignature timestamp".into(),
@@ -128,6 +122,22 @@ fn verify_signer_chain(
     verify_leaf_cert(cert_ptr, policy)
 }
 
+fn extract_primary_signer(state_data: HANDLE) -> Result<*mut CRYPT_PROVIDER_SGNR, UpdaterError> {
+    let prov = unsafe { WTHelperProvDataFromStateData(state_data) };
+    if prov.is_null() {
+        return Err(UpdaterError::NativeSignature(
+            "WinVerifyTrust provider data unavailable".into(),
+        ));
+    }
+    let signer = unsafe { WTHelperGetProvSignerFromChain(prov, 0, false, 0) };
+    if signer.is_null() {
+        return Err(UpdaterError::NativeSignature(
+            "Authenticode signer chain is empty".into(),
+        ));
+    }
+    Ok(signer)
+}
+
 fn verify_leaf_cert(
     cert: *const CERT_CONTEXT,
     policy: &NativeSignaturePolicy,
@@ -137,15 +147,20 @@ fn verify_leaf_cert(
             "Authenticode leaf signer certificate missing".into(),
         ));
     }
+    verify_leaf_cn(cert, &policy.windows_publisher_subject)?;
+    if let Some(expected_fp) = policy.windows_cert_thumbprint.as_deref() {
+        verify_cert_thumbprint(cert, expected_fp)?;
+    }
+    Ok(())
+}
+
+fn verify_leaf_cn(cert: *const CERT_CONTEXT, publisher: &str) -> Result<(), UpdaterError> {
     let actual_cn = extract_common_name(cert)?;
-    let expected_cn = normalize_expected_cn(&policy.windows_publisher_subject);
+    let expected_cn = normalize_expected_cn(publisher);
     if expected_cn.is_empty() || actual_cn != expected_cn {
         return Err(UpdaterError::NativeSignature(format!(
             "Authenticode publisher CN {actual_cn:?}: expected {expected_cn:?}"
         )));
-    }
-    if let Some(expected_fp) = &policy.windows_cert_thumbprint {
-        verify_cert_thumbprint(cert, expected_fp)?;
     }
     Ok(())
 }

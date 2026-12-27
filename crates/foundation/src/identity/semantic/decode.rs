@@ -32,12 +32,8 @@ fn parts<'a>(envelope: &ReferenceEnvelope<'a>) -> Result<NameParts<'a>, String> 
     let mut reader = NameReader {
         remaining: envelope.payload,
     };
-    let guid = reader
-        .take(16)?
-        .try_into()
-        .expect("sixteen validated UUID bytes");
     let parts = NameParts {
-        document: DocumentGuid::from_bytes(guid),
+        document: reader.document()?,
         operation: reader.tag()?,
         role: reader.tag()?,
         sources: reader.sources()?,
@@ -51,6 +47,13 @@ fn parts<'a>(envelope: &ReferenceEnvelope<'a>) -> Result<NameParts<'a>, String> 
     Ok(parts)
 }
 impl<'a> NameReader<'a> {
+    fn document(&mut self) -> Result<DocumentGuid, String> {
+        let guid = self
+            .take(16)?
+            .try_into()
+            .expect("sixteen validated UUID bytes");
+        Ok(DocumentGuid::from_bytes(guid))
+    }
     fn take(&mut self, count: usize) -> Result<&'a [u8], String> {
         if self.remaining.len() < count {
             return Err(format!(

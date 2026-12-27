@@ -198,26 +198,36 @@ impl<'de> Visitor<'de> for LuaJsonSeed<'_> {
             let token: String = map.next_value()?;
             return parse_json_number_token(&token).map_err(de::Error::custom);
         }
-        let table = self
-            .lua
-            .create_table_with_capacity(0, map.size_hint().unwrap_or(0).saturating_add(1))
-            .map_err(de::Error::custom)?;
-        let first_value = map.next_value_seed(LuaJsonSeed {
-            lua: self.lua,
-            depth: self.depth + 1,
-        })?;
-        table
-            .raw_set(first_key, first_value)
-            .map_err(de::Error::custom)?;
-        while let Some(key) = map.next_key::<String>()? {
-            let value = map.next_value_seed(LuaJsonSeed {
-                lua: self.lua,
-                depth: self.depth + 1,
-            })?;
-            table.raw_set(key, value).map_err(de::Error::custom)?;
-        }
-        Ok(Value::Table(table))
+        visit_object_entries(self.lua, self.depth, first_key, map)
     }
+}
+
+fn visit_object_entries<'de, A: MapAccess<'de>>(
+    lua: &Lua,
+    depth: usize,
+    first_key: String,
+    mut map: A,
+) -> Result<Value, A::Error> {
+    let cap = map.size_hint().unwrap_or(0).saturating_add(1);
+    let table = lua
+        .create_table_with_capacity(0, cap)
+        .map_err(de::Error::custom)?;
+    insert_map_entry(&table, lua, depth + 1, first_key, &mut map)?;
+    while let Some(key) = map.next_key::<String>()? {
+        insert_map_entry(&table, lua, depth + 1, key, &mut map)?;
+    }
+    Ok(Value::Table(table))
+}
+
+fn insert_map_entry<'de, A: MapAccess<'de>>(
+    table: &mlua::Table,
+    lua: &Lua,
+    depth: usize,
+    key: String,
+    map: &mut A,
+) -> Result<(), A::Error> {
+    let value = map.next_value_seed(LuaJsonSeed { lua, depth })?;
+    table.raw_set(key, value).map_err(de::Error::custom)
 }
 
 fn parse_json_number_token(token: &str) -> Result<Value, String> {

@@ -105,6 +105,7 @@ impl DocumentBase {
         }
     }
 
+    /// Return the document's session-scoped identifier.
     pub const fn id(&self) -> DocumentId {
         self.id
     }
@@ -122,39 +123,48 @@ impl DocumentBase {
         self.id = id;
     }
 
+    /// Return the document's persistent GUID, if one has been assigned.
     pub const fn guid(&self) -> Option<DocumentGuid> {
         self.guid
     }
 
+    /// Assign the document's persistent GUID.
     pub fn set_guid(&mut self, guid: DocumentGuid) {
         self.guid = Some(guid);
     }
 
+    /// Borrow the document's generic metadata.
     pub fn metadata(&self) -> &DocumentMetadata {
         &self.metadata
     }
 
+    /// Borrow the document's generic metadata mutably and mark the document dirty.
     pub fn metadata_mut(&mut self) -> &mut DocumentMetadata {
         self.dirty = true;
         &mut self.metadata
     }
 
+    /// Report whether the document has unsaved modifications.
     pub const fn is_dirty(&self) -> bool {
         self.dirty
     }
 
+    /// Mark the document as having unsaved modifications.
     pub fn mark_dirty(&mut self) {
         self.dirty = true;
     }
 
+    /// Clear the document's unsaved-modifications flag.
     pub fn mark_clean(&mut self) {
         self.dirty = false;
     }
 
+    /// Borrow the monotonic recipe ID allocator for this document.
     pub fn reservations(&self) -> &RecipeIdAllocator {
         &self.reservations
     }
 
+    /// Borrow the monotonic recipe ID allocator mutably.
     pub fn reservations_mut(&mut self) -> &mut RecipeIdAllocator {
         &mut self.reservations
     }
@@ -201,18 +211,22 @@ impl<D: Document> EditHistory<D> {
         }
     }
 
+    /// Borrow the current document snapshot.
     pub fn current(&self) -> &D {
         &self.current
     }
 
+    /// Return the monotonically increasing committed edit generation.
     pub const fn generation(&self) -> u64 {
         self.generation
     }
 
+    /// Report whether at least one committed transaction can be undone.
     pub fn can_undo(&self) -> bool {
         !self.undo_stack.is_empty()
     }
 
+    /// Report whether at least one undone transaction can be redone.
     pub fn can_redo(&self) -> bool {
         !self.redo_stack.is_empty()
     }

@@ -73,25 +73,22 @@ fn extract_panel_values(spec: &PropertyPanelSpec) -> BTreeMap<String, PanelValue
 }
 
 fn insert_control_value(control: &PanelControlSpec, out: &mut BTreeMap<String, PanelValue>) {
-    match control {
+    let entry = match control {
         PanelControlSpec::QuantityInput { id, expression, .. } => {
-            out.insert(id.clone(), PanelValue::Expression(expression.clone()));
+            Some((id, PanelValue::Expression(expression.clone())))
         }
         PanelControlSpec::EnumChoice { id, selected, .. } => {
-            out.insert(id.clone(), PanelValue::Choice(selected.clone()));
+            Some((id, PanelValue::Choice(selected.clone())))
         }
-        PanelControlSpec::Toggle { id, checked, .. } => {
-            out.insert(id.clone(), PanelValue::Toggle(*checked));
-        }
+        PanelControlSpec::Toggle { id, checked, .. } => Some((id, PanelValue::Toggle(*checked))),
         PanelControlSpec::TextInput { id, value, .. } => {
-            out.insert(id.clone(), PanelValue::Text(value.clone()));
+            Some((id, PanelValue::Text(value.clone())))
         }
         // The tool itself has the state of a table.
-        PanelControlSpec::Selector { .. }
-        | PanelControlSpec::CustomView { .. }
-        | PanelControlSpec::Button { .. }
-        | PanelControlSpec::Note { .. }
-        | PanelControlSpec::Table { .. } => {}
+        _ => None,
+    };
+    if let Some((id, value)) = entry {
+        out.insert(id.clone(), value);
     }
 }
 

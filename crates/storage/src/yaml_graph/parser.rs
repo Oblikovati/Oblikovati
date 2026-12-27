@@ -189,40 +189,11 @@ impl<'a> Parser<'a> {
 
     fn parse_root(&mut self) -> Result<YamlGraph, PackageCodecError> {
         self.skip_blank_and_comment_lines();
-        while self.col_at(self.pos) == 0 && self.peek() == Some(b'%') {
-            while let Some(b) = self.peek() {
-                self.pos += 1;
-                if b == b'\n' {
-                    break;
-                }
-            }
-            self.skip_blank_and_comment_lines();
-        }
-        if self.at_doc_marker(b"---") {
-            self.pos += 3;
-            self.skip_inline_ws();
-            self.skip_comment_to_eol();
-            if self.peek() == Some(b'\n') {
-                self.pos += 1;
-            }
-            self.skip_blank_and_comment_lines();
-        }
-        let root = if self.pos >= self.bytes().len() || self.at_doc_marker(b"...") {
-            self.alloc_null()?
-        } else {
-            let indent = self.col_at(self.pos);
-            self.parse_block_node(indent, 0, 0)?
-        };
+        self.skip_directives();
+        self.consume_doc_marker(b"---");
+        let root = self.parse_root_node()?;
         self.skip_blank_and_comment_lines();
-        if self.at_doc_marker(b"...") {
-            self.pos += 3;
-            self.skip_inline_ws();
-            self.skip_comment_to_eol();
-            if self.peek() == Some(b'\n') {
-                self.pos += 1;
-            }
-            self.skip_blank_and_comment_lines();
-        }
+        self.consume_doc_marker(b"...");
         if self.pos < self.bytes().len() {
             return Err(PackageCodecError(
                 "YAML input: expected a single valid document without trailing content".into(),
@@ -235,33 +206,72 @@ impl<'a> Parser<'a> {
         })
     }
 
+    fn parse_root_node(&mut self) -> Result<usize, PackageCodecError> {
+        if self.pos >= self.bytes().len() || self.at_doc_marker(b"...") {
+            return self.alloc_null();
+        }
+        let indent = self.col_at(self.pos);
+        self.parse_block_node(indent, 0, 0)
+    }
+
+    fn skip_directives(&mut self) {
+        while self.col_at(self.pos) == 0 && self.peek() == Some(b'%') {
+            while let Some(b) = self.peek() {
+                self.pos += 1;
+                if b == b'\n' {
+                    break;
+                }
+            }
+            self.skip_blank_and_comment_lines();
+        }
+    }
+
+    fn consume_doc_marker(&mut self, marker: &[u8; 3]) {
+        if !self.at_doc_marker(marker) {
+            return;
+        }
+        self.pos += 3;
+        self.skip_inline_ws();
+        self.skip_comment_to_eol();
+        if self.peek() == Some(b'\n') {
+            self.pos += 1;
+        }
+        self.skip_blank_and_comment_lines();
+    }
+
     pub(super) fn parse_properties(&mut self) -> Result<NodeProps, PackageCodecError> {
         let mut props = NodeProps::default();
         loop {
             match self.peek() {
-                Some(b'&') => {
-                    if props.anchor.is_some() {
-                        return Err(PackageCodecError(
-                            "YAML input: duplicate anchor on node, expected at most one".into(),
-                        ));
-                    }
-                    self.pos += 1;
-                    props.anchor = Some(self.parse_anchor_name()?);
-                    self.skip_inline_ws();
-                }
-                Some(b'!') => {
-                    if props.tag.is_some() {
-                        return Err(PackageCodecError(
-                            "YAML input: duplicate tag on node, expected at most one".into(),
-                        ));
-                    }
-                    props.tag = Some(self.parse_tag()?);
-                    self.skip_inline_ws();
-                }
+                Some(b'&') => self.parse_anchor_prop(&mut props)?,
+                Some(b'!') => self.parse_tag_prop(&mut props)?,
                 _ => break,
             }
         }
         Ok(props)
+    }
+
+    fn parse_anchor_prop(&mut self, props: &mut NodeProps) -> Result<(), PackageCodecError> {
+        if props.anchor.is_some() {
+            return Err(PackageCodecError(
+                "YAML input: duplicate anchor on node, expected at most one".into(),
+            ));
+        }
+        self.pos += 1;
+        props.anchor = Some(self.parse_anchor_name()?);
+        self.skip_inline_ws();
+        Ok(())
+    }
+
+    fn parse_tag_prop(&mut self, props: &mut NodeProps) -> Result<(), PackageCodecError> {
+        if props.tag.is_some() {
+            return Err(PackageCodecError(
+                "YAML input: duplicate tag on node, expected at most one".into(),
+            ));
+        }
+        props.tag = Some(self.parse_tag()?);
+        self.skip_inline_ws();
+        Ok(())
     }
 
     fn parse_anchor_name(&mut self) -> Result<String, PackageCodecError> {
@@ -281,25 +291,10 @@ impl<'a> Parser<'a> {
     }
 
     fn parse_tag(&mut self) -> Result<String, PackageCodecError> {
-        let start = self.pos;
         if self.bytes()[self.pos..].starts_with(b"!<") {
-            self.pos += 2;
-            let uri_start = self.pos;
-            while let Some(b) = self.peek() {
-                if b == b'>' {
-                    let uri = self.src[uri_start..self.pos].to_owned();
-                    self.pos += 1;
-                    return Ok(uri);
-                }
-                if matches!(b, b' ' | b'\t' | b'\n') {
-                    break;
-                }
-                self.pos += 1;
-            }
-            return Err(PackageCodecError(
-                "YAML input: unterminated verbatim tag, expected '>'".into(),
-            ));
+            return self.parse_verbatim_tag();
         }
+        let start = self.pos;
         while let Some(b) = self.peek() {
             if matches!(b, b' ' | b'\t' | b'\n' | b',' | b'[' | b']' | b'{' | b'}') {
                 break;
@@ -307,6 +302,25 @@ impl<'a> Parser<'a> {
             self.pos += 1;
         }
         Ok(self.src[start..self.pos].to_owned())
+    }
+
+    fn parse_verbatim_tag(&mut self) -> Result<String, PackageCodecError> {
+        self.pos += 2;
+        let uri_start = self.pos;
+        while let Some(b) = self.peek() {
+            if b == b'>' {
+                let uri = self.src[uri_start..self.pos].to_owned();
+                self.pos += 1;
+                return Ok(uri);
+            }
+            if matches!(b, b' ' | b'\t' | b'\n') {
+                break;
+            }
+            self.pos += 1;
+        }
+        Err(PackageCodecError(
+            "YAML input: unterminated verbatim tag, expected '>'".into(),
+        ))
     }
 
     pub(super) fn parse_alias(&mut self) -> Result<usize, PackageCodecError> {
@@ -326,102 +340,44 @@ impl<'a> Parser<'a> {
         depth: usize,
         props: NodeProps,
     ) -> Result<Result<usize, NodeProps>, PackageCodecError> {
-        if self.peek() == Some(b'*') {
-            if props.anchor.is_some() || props.tag.is_some() {
-                return Err(PackageCodecError(
-                    "YAML input: alias node cannot carry anchor or tag, expected bare alias".into(),
-                ));
-            }
-            return Ok(Ok(self.parse_alias()?));
-        }
         match self.peek() {
-            Some(b'[') => Ok(Ok(self.parse_flow_sequence(depth, props)?)),
-            Some(b'{') => Ok(Ok(self.parse_flow_mapping(depth, props)?)),
-            Some(b'\'') => {
-                let reserved = self.reserve_anchor(props.anchor)?;
-                let value = parse_single_quoted(self.src, &mut self.pos)?;
-                let node = YamlNode::Scalar {
-                    value,
-                    style: ScalarStyle::SingleQuoted,
-                    tag: props.tag,
-                };
-                Ok(Ok(self.commit_node(reserved, node)?))
-            }
-            Some(b'"') => {
-                let reserved = self.reserve_anchor(props.anchor)?;
-                let value = parse_double_quoted(self.src, &mut self.pos)?;
-                let node = YamlNode::Scalar {
-                    value,
-                    style: ScalarStyle::DoubleQuoted,
-                    tag: props.tag,
-                };
-                Ok(Ok(self.commit_node(reserved, node)?))
-            }
+            Some(b'*') => self.parse_bare_alias(props).map(Ok),
+            Some(b'[') => self.parse_flow_sequence(depth, props).map(Ok),
+            Some(b'{') => self.parse_flow_mapping(depth, props).map(Ok),
+            Some(b'\'') => self
+                .parse_quoted_node(props, ScalarStyle::SingleQuoted)
+                .map(Ok),
+            Some(b'"') => self
+                .parse_quoted_node(props, ScalarStyle::DoubleQuoted)
+                .map(Ok),
             _ => Ok(Err(props)),
         }
     }
-}
 
-pub(super) fn scan_word(bytes: &[u8], mut i: usize) -> Option<usize> {
-    while i < bytes.len()
-        && !matches!(
-            bytes[i],
-            b' ' | b'\t' | b'\n' | b',' | b'[' | b']' | b'{' | b'}' | b':'
-        )
-    {
-        i += 1;
-    }
-    Some(i)
-}
-
-pub(super) fn scan_single_quoted(bytes: &[u8], mut i: usize) -> Option<usize> {
-    i += 1;
-    while i < bytes.len() {
-        if bytes[i] == b'\'' {
-            if bytes.get(i + 1) == Some(&b'\'') {
-                i += 2;
-            } else {
-                return Some(i + 1);
-            }
-        } else if bytes[i] == b'\n' {
-            return None;
-        } else {
-            i += 1;
+    fn parse_bare_alias(&mut self, props: NodeProps) -> Result<usize, PackageCodecError> {
+        if props.anchor.is_some() || props.tag.is_some() {
+            return Err(PackageCodecError(
+                "YAML input: alias node cannot carry anchor or tag, expected bare alias".into(),
+            ));
         }
+        self.parse_alias()
     }
-    None
-}
 
-pub(super) fn scan_double_quoted(bytes: &[u8], mut i: usize) -> Option<usize> {
-    i += 1;
-    while i < bytes.len() {
-        if bytes[i] == b'\\' {
-            i = (i + 2).min(bytes.len());
-        } else if bytes[i] == b'"' {
-            return Some(i + 1);
-        } else if bytes[i] == b'\n' {
-            return None;
-        } else {
-            i += 1;
-        }
+    fn parse_quoted_node(
+        &mut self,
+        props: NodeProps,
+        style: ScalarStyle,
+    ) -> Result<usize, PackageCodecError> {
+        let reserved = self.reserve_anchor(props.anchor)?;
+        let value = match style {
+            ScalarStyle::SingleQuoted => parse_single_quoted(self.src, &mut self.pos)?,
+            _ => parse_double_quoted(self.src, &mut self.pos)?,
+        };
+        let node = YamlNode::Scalar {
+            value,
+            style,
+            tag: props.tag,
+        };
+        self.commit_node(reserved, node)
     }
-    None
-}
-
-pub(super) fn scan_flow_balanced(bytes: &[u8], mut i: usize) -> Option<usize> {
-    let mut depth = 0usize;
-    while i < bytes.len() && bytes[i] != b'\n' {
-        match bytes[i] {
-            b'[' | b'{' => depth += 1,
-            b']' | b'}' => {
-                depth = depth.saturating_sub(1);
-                if depth == 0 {
-                    return Some(i + 1);
-                }
-            }
-            _ => {}
-        }
-        i += 1;
-    }
-    None
 }

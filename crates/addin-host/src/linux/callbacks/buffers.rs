@@ -55,14 +55,7 @@ pub(super) unsafe fn write_reply(
     reply: *mut *mut u8,
     length: *mut c_int,
 ) -> c_int {
-    let allocated = match result {
-        Ok(bytes) => allocate(bytes).map(|slots| (ffi::OBK_OK, slots)),
-        Err(error) => allocate(error.to_string().into_bytes()).map(|slots| (ffi::OBK_ERR, slots)),
-    };
-    let allocated = allocated.or_else(|error| {
-        allocate(error.to_string().into_bytes()).map(|slots| (ffi::OBK_ERR, slots))
-    });
-    let Ok((status, (pointer, count))) = allocated else {
+    let Ok((status, (pointer, count))) = allocate_reply(result) else {
         return ffi::OBK_ERR;
     };
     // SAFETY: entry validates nonnull output slots; their writable extent is the trusted C caller's obligation.
@@ -71,4 +64,14 @@ pub(super) unsafe fn write_reply(
         *length = count;
     }
     status
+}
+
+fn allocate_reply(result: Result<Vec<u8>, Error>) -> Result<(c_int, (*mut u8, c_int)), Error> {
+    let allocated = match result {
+        Ok(bytes) => allocate(bytes).map(|slots| (ffi::OBK_OK, slots)),
+        Err(error) => allocate(error.to_string().into_bytes()).map(|slots| (ffi::OBK_ERR, slots)),
+    };
+    allocated.or_else(|error| {
+        allocate(error.to_string().into_bytes()).map(|slots| (ffi::OBK_ERR, slots))
+    })
 }

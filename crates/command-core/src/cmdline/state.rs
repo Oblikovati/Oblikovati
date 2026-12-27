@@ -206,61 +206,97 @@ impl CommandWindowState {
     ) -> CommandSubmission {
         let trimmed = line.trim();
         if tool_active {
-            if trimmed.is_empty() {
-                return CommandSubmission::FinishActiveTool;
-            }
-            self.append_echo(trimmed);
-            return match self.parse_step_token(trimmed, options) {
-                Some(tok) => CommandSubmission::ActiveToolToken(tok),
-                None => CommandSubmission::UnrecognizedToken(trimmed.to_owned()),
-            };
+            return self.classify_tool_submission(trimmed, options);
         }
         let tokens = super::tokenize_line(trimmed);
         let Some((&first, rest)) = tokens.split_first() else {
-            let Some(last) = self.scrollback.last_command().map(str::to_owned) else {
-                return CommandSubmission::Empty;
-            };
-            self.append_echo(&last);
-            return CommandSubmission::StartCommand {
-                word: last,
-                inline: Vec::new(),
-            };
+            return self.repeat_last_command();
         };
-        if first.eq_ignore_ascii_case("CLEAR") && rest.is_empty() {
-            self.scrollback.clear();
-            return CommandSubmission::HandledLocally;
+        if let Some(handled) = self.try_handle_builtin(trimmed, first, rest) {
+            return handled;
         }
-        if first.eq_ignore_ascii_case("HELP") {
-            self.append_echo(trimmed);
-            let query = rest.first().copied();
-            for line in super::CommandVocabulary::default_vocabulary().help_lines(query) {
-                self.append_info(line);
-            }
-            return CommandSubmission::HandledLocally;
-        }
-        if first.eq_ignore_ascii_case("HISTORY") && rest.is_empty() {
-            self.append_echo(trimmed);
-            let entries: Vec<String> = self
-                .scrollback
-                .history()
-                .iter()
-                .enumerate()
-                .map(|(i, cmd)| format!("{}: {cmd}", i + 1))
-                .collect();
-            if entries.is_empty() {
-                self.append_info("Command history is empty.");
-            } else {
-                for entry in entries {
-                    self.append_info(entry);
-                }
-            }
-            return CommandSubmission::HandledLocally;
-        }
+        self.start_parsed_command(trimmed, first, rest)
+    }
+
+    fn start_parsed_command(
+        &mut self,
+        trimmed: &str,
+        first: &str,
+        rest: &[&str],
+    ) -> CommandSubmission {
         self.append_echo(trimmed);
         self.scrollback.record_command(first);
         CommandSubmission::StartCommand {
             word: first.to_owned(),
             inline: rest.iter().map(|s| (*s).to_owned()).collect(),
+        }
+    }
+
+    fn classify_tool_submission(&mut self, trimmed: &str, options: &[&str]) -> CommandSubmission {
+        if trimmed.is_empty() {
+            return CommandSubmission::FinishActiveTool;
+        }
+        self.append_echo(trimmed);
+        match self.parse_step_token(trimmed, options) {
+            Some(tok) => CommandSubmission::ActiveToolToken(tok),
+            None => CommandSubmission::UnrecognizedToken(trimmed.to_owned()),
+        }
+    }
+
+    fn repeat_last_command(&mut self) -> CommandSubmission {
+        let Some(last) = self.scrollback.last_command().map(str::to_owned) else {
+            return CommandSubmission::Empty;
+        };
+        self.append_echo(&last);
+        CommandSubmission::StartCommand {
+            word: last,
+            inline: Vec::new(),
+        }
+    }
+
+    fn try_handle_builtin(
+        &mut self,
+        trimmed: &str,
+        first: &str,
+        rest: &[&str],
+    ) -> Option<CommandSubmission> {
+        if first.eq_ignore_ascii_case("CLEAR") && rest.is_empty() {
+            self.scrollback.clear();
+            return Some(CommandSubmission::HandledLocally);
+        }
+        if first.eq_ignore_ascii_case("HELP") {
+            self.print_help(trimmed, rest.first().copied());
+            return Some(CommandSubmission::HandledLocally);
+        }
+        if first.eq_ignore_ascii_case("HISTORY") && rest.is_empty() {
+            self.print_history(trimmed);
+            return Some(CommandSubmission::HandledLocally);
+        }
+        None
+    }
+
+    fn print_help(&mut self, trimmed: &str, query: Option<&str>) {
+        self.append_echo(trimmed);
+        for line in super::CommandVocabulary::default_vocabulary().help_lines(query) {
+            self.append_info(line);
+        }
+    }
+
+    fn print_history(&mut self, trimmed: &str) {
+        self.append_echo(trimmed);
+        let entries: Vec<String> = self
+            .scrollback
+            .history()
+            .iter()
+            .enumerate()
+            .map(|(i, cmd)| format!("{}: {cmd}", i + 1))
+            .collect();
+        if entries.is_empty() {
+            self.append_info("Command history is empty.");
+        } else {
+            for entry in entries {
+                self.append_info(entry);
+            }
         }
     }
 }

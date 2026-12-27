@@ -34,27 +34,30 @@ pub fn decode_catalog_sources(
 ) -> Result<BuiltinAssetCatalog, String> {
     let mut materials = Vec::new();
     let mut appearances = Vec::new();
-    let mut material_categories = std::collections::BTreeMap::new();
-    let mut appearance_categories = std::collections::BTreeMap::new();
+    let mut mat_cats = std::collections::BTreeMap::new();
+    let mut app_cats = std::collections::BTreeMap::new();
     for source in sources {
-        let first_material = materials.len();
-        let first_appearance = appearances.len();
+        let (first_mat, first_app) = (materials.len(), appearances.len());
         append_catalog_source(*source, &mut materials, &mut appearances)?;
         if let Some(category) = embedded_category(source.name) {
-            material_categories.extend(
-                materials[first_material..]
-                    .iter()
-                    .map(|asset| (asset.asset_id().to_owned(), category)),
-            );
-            appearance_categories.extend(
-                appearances[first_appearance..]
-                    .iter()
-                    .map(|asset| (asset.asset_id().to_owned(), category)),
-            );
+            record_categories(&mut mat_cats, &materials[first_mat..], category);
+            record_categories(&mut app_cats, &appearances[first_app..], category);
         }
     }
     Ok(BuiltinAssetCatalog::from_records(materials, appearances)?
-        .with_categories(material_categories, appearance_categories))
+        .with_categories(mat_cats, app_cats))
+}
+
+fn record_categories<T: AssetIdentity>(
+    categories: &mut std::collections::BTreeMap<String, &'static str>,
+    added: &[T],
+    category: &'static str,
+) {
+    categories.extend(
+        added
+            .iter()
+            .map(|asset| (asset.asset_id().to_owned(), category)),
+    );
 }
 
 fn embedded_category(name: &str) -> Option<&'static str> {

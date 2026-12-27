@@ -70,27 +70,10 @@ fn parse_class(class: &str) -> Option<(&str, usize)> {
 fn resolve_band(nominal_mm: f64, letter: &str, width: f64, step: &table::FitStep) -> FitBand {
     if matches!(letter, "js" | "JS") {
         // #3573: preserve half-micrometres; Go rounded these bands outward.
-        return FitBand {
-            upper_mm: width / 2000.0,
-            lower_mm: -width / 2000.0,
-        };
+        return band_from_um(width / 2.0, -width / 2.0);
     }
     if matches!(letter, "zc" | "ZC") {
-        let ei = f64::from(
-            table::ZC_SHAFT_EI_UM
-                .iter()
-                .find(|(upper, _)| nominal_mm <= *upper)
-                .map_or(2500, |(_, ei)| *ei),
-        );
-        let (upper, lower) = if letter == "zc" {
-            (ei + width, ei)
-        } else {
-            (-ei, -ei - width)
-        };
-        return FitBand {
-            upper_mm: upper / 1000.0,
-            lower_mm: lower / 1000.0,
-        };
+        return resolve_zc_band(nominal_mm, letter, width);
     }
     let upper = shaft_deviation(letter, step);
     let (upper, lower) = if letter.as_bytes()[0].is_ascii_uppercase() {
@@ -98,9 +81,28 @@ fn resolve_band(nominal_mm: f64, letter: &str, width: f64, step: &table::FitStep
     } else {
         (upper, upper - width)
     };
+    band_from_um(upper, lower)
+}
+
+fn resolve_zc_band(nominal_mm: f64, letter: &str, width: f64) -> FitBand {
+    let ei = f64::from(
+        table::ZC_SHAFT_EI_UM
+            .iter()
+            .find(|(upper, _)| nominal_mm <= *upper)
+            .map_or(2500, |(_, ei)| *ei),
+    );
+    let (upper, lower) = if letter == "zc" {
+        (ei + width, ei)
+    } else {
+        (-ei, -ei - width)
+    };
+    band_from_um(upper, lower)
+}
+
+fn band_from_um(upper_um: f64, lower_um: f64) -> FitBand {
     FitBand {
-        upper_mm: upper / 1000.0,
-        lower_mm: lower / 1000.0,
+        upper_mm: upper_um / 1000.0,
+        lower_mm: lower_um / 1000.0,
     }
 }
 

@@ -75,18 +75,22 @@ fn append_matches(
     let mut column = 0;
     while column + query.len() <= characters.len() {
         if &characters[column..column + query.len()] == query {
-            matches.push(EditorMatch {
-                start: EditorPosition { line, column },
-                end: EditorPosition {
-                    line,
-                    column: column + query.len(),
-                },
-                epoch: Rc::downgrade(epoch),
-            });
+            matches.push(editor_match(line, column, query.len(), epoch));
             column += query.len();
         } else {
             column += 1;
         }
+    }
+}
+
+fn editor_match(line: usize, column: usize, len: usize, epoch: &Rc<()>) -> EditorMatch {
+    EditorMatch {
+        start: EditorPosition { line, column },
+        end: EditorPosition {
+            line,
+            column: column + len,
+        },
+        epoch: Rc::downgrade(epoch),
     }
 }
 pub(super) fn current_epoch(saved: &Weak<()>, current: &Rc<()>) -> bool {

@@ -3,12 +3,14 @@
 use crate::raw_package::PackageCodecError;
 use serde_yaml_ng::{Mapping, Value};
 
+/// Reject any YAML mapping tree containing ambiguous `<<` merge keys.
 pub fn reject_ambiguous_merge_keys(root: &Mapping) -> Result<(), PackageCodecError> {
     let mut pending = Vec::new();
     collect_mapping(root, &mut pending)?;
     validate_pending(pending)
 }
 
+/// Reject any YAML value tree containing ambiguous `<<` merge keys.
 pub fn reject_ambiguous_merge_value(value: &Value) -> Result<(), PackageCodecError> {
     validate_pending(vec![value])
 }

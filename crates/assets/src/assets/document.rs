@@ -93,6 +93,20 @@ impl DocumentAssets {
         id: &str,
         metadata: AppearanceMetadata,
     ) -> Result<(), String> {
+        self.validate_appearance_metadata(id, &metadata)?;
+        if metadata == AppearanceMetadata::default() {
+            self.appearance_metadata.remove(id);
+        } else {
+            self.appearance_metadata.insert(id.into(), metadata);
+        }
+        Ok(())
+    }
+
+    fn validate_appearance_metadata(
+        &self,
+        id: &str,
+        metadata: &AppearanceMetadata,
+    ) -> Result<(), String> {
         if self.appearances.get(id).is_none() {
             return Err(format!(
                 "appearance {id:?}: expected a document-owned definition for its information"
@@ -102,11 +116,6 @@ impl DocumentAssets {
             return Err(format!(
                 "appearance {id:?}: expected description and keywords without NUL characters"
             ));
-        }
-        if metadata == AppearanceMetadata::default() {
-            self.appearance_metadata.remove(id);
-        } else {
-            self.appearance_metadata.insert(id.into(), metadata);
         }
         Ok(())
     }

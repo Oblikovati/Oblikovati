@@ -275,10 +275,12 @@ impl CommandCatalog {
         }
     }
 
+    /// Return the current catalog enablement state.
     pub fn catalog_state(&self) -> CatalogState {
         self.state
     }
 
+    /// Update the current catalog enablement state.
     pub fn set_catalog_state(&mut self, state: CatalogState) {
         self.state = state;
     }

@@ -37,8 +37,12 @@ pub(super) unsafe fn answer(
         *reply = std::ptr::null_mut();
         *reply_length = 0;
     }
-    let caught = catch_unwind(AssertUnwindSafe(|| unsafe { invoke(door, request) }));
-    let outcome = match caught {
+    let outcome = catch_invoke(door, request);
+    unsafe { buffers::write_reply(outcome, reply, reply_length) }
+}
+
+fn catch_invoke(door: Option<usize>, request: CRequest) -> Result<Vec<u8>, Error> {
+    match catch_unwind(AssertUnwindSafe(|| unsafe { invoke(door, request) })) {
         Ok(result) => result,
         Err(_) => {
             retire_endpoint();
@@ -47,8 +51,7 @@ pub(super) unsafe fn answer(
                     .into(),
             ))
         }
-    };
-    unsafe { buffers::write_reply(outcome, reply, reply_length) }
+    }
 }
 unsafe fn invoke(door: Option<usize>, request: CRequest) -> Result<Vec<u8>, Error> {
     let request = unsafe { copy_request(request)? };

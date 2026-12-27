@@ -35,20 +35,23 @@ pub(super) fn change(
     value: SurfaceValue,
 ) -> Result<(), String> {
     let sections = texture.values().sections;
-    let is_switch = |id: &str| {
-        let mut found = sections.iter();
-        found.any(|section| section.id == id && section.switch != Switch::Absent)
-    };
-    if let (true, SurfaceValue::Flag(is_on)) = (is_switch(id), &value) {
-        texture.values.insert(id.into(), Stored::Flag(*is_on));
+    if is_switch_section(sections, id)
+        && let SurfaceValue::Flag(is_on) = value
+    {
+        texture.values.insert(id.into(), Stored::Flag(is_on));
         return Ok(());
     }
     let field = find_field(sections, id)
         .ok_or_else(|| format!("texture field {id:?}: expected a field of {}", texture.kind))?;
-    let entries = accept(field, value)?;
-    texture.values.extend(entries);
+    texture.values.extend(accept(field, value)?);
     keep_pairs(texture, id);
     Ok(())
+}
+
+fn is_switch_section(sections: &[super::schema::Section], id: &str) -> bool {
+    sections
+        .iter()
+        .any(|section| section.id == id && section.switch != Switch::Absent)
 }
 
 fn keep_pairs(texture: &mut SurfaceTexture, changed: &str) {

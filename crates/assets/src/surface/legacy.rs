@@ -33,13 +33,7 @@ impl OlderSettings {
         ];
         for (kind, saved, read) in typed {
             if let Some(saved) = saved {
-                let mut definition = SurfaceDefinition::new(kind)?;
-                definition.values.clear();
-                let color = record::read(info)?.read().color("color");
-                definition.put(color.map(|it| ("color", Stored::Color(it))));
-                definition.put(read(saved));
-                definition.put(tint(saved));
-                return Ok(Some(definition));
+                return upgrade_typed(kind, info, saved, read).map(Some);
             }
         }
         self.upgrade_generic(info)
@@ -55,10 +49,13 @@ impl OlderSettings {
             return Ok(None);
         }
         let mut definition = record::read(info)?;
+        self.apply_generic_effects(&mut definition)?;
+        Ok(Some(definition))
+    }
+
+    fn apply_generic_effects(&self, definition: &mut SurfaceDefinition) -> Result<(), String> {
         if let Some(saved) = &self.reflectivity {
-            definition.put(switched(saved, "reflectivity"));
-            definition.put(number(saved, "direct", "reflectivity.direct", 1.0));
-            definition.put(number(saved, "oblique", "reflectivity.oblique", 1.0));
+            definition.put(reflectivity(saved));
         }
         if let Some(saved) = &self.transparency {
             definition.put(transparency(saved));
@@ -70,8 +67,34 @@ impl OlderSettings {
             definition.put(number(saved, "fade", "fade", 1.0));
             definition.textures.insert("image".into(), checker(saved)?);
         }
-        Ok(Some(definition))
+        Ok(())
     }
+}
+
+fn upgrade_typed(
+    kind: &str,
+    info: &AppearanceInfo,
+    saved: &Mapping,
+    read: fn(&Mapping) -> Entries,
+) -> Result<SurfaceDefinition, String> {
+    let mut definition = SurfaceDefinition::new(kind)?;
+    definition.values.clear();
+    let color = record::read(info)?.read().color("color");
+    definition.put(color.map(|it| ("color", Stored::Color(it))));
+    definition.put(read(saved));
+    definition.put(tint(saved));
+    Ok(definition)
+}
+
+fn reflectivity(saved: &Mapping) -> Entries {
+    [
+        switched(saved, "reflectivity"),
+        number(saved, "direct", "reflectivity.direct", 1.0),
+        number(saved, "oblique", "reflectivity.oblique", 1.0),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
 }
 
 fn number(
@@ -156,51 +179,60 @@ fn concrete(saved: &Mapping) -> Entries {
     entries
 }
 
+const METAL_KINDS: &[(&str, &str)] = &[
+    ("aluminum", "Aluminum"),
+    ("anodizedAluminum", "Anodized Aluminum"),
+    ("chrome", "Chrome"),
+    ("copper", "Copper"),
+    ("brass", "Brass"),
+    ("bronze", "Bronze"),
+    ("stainlessSteel", "Stainless Steel"),
+    ("zinc", "Zinc"),
+];
+
+const METAL_FINISHES: &[(&str, &str)] = &[
+    ("polished", "Polished"),
+    ("semiPolished", "Semi-polished"),
+    ("satin", "Satin"),
+    ("brushed", "Brushed"),
+];
+
 fn metal(saved: &Mapping) -> Entries {
-    let kinds = [
-        ("aluminum", "Aluminum"),
-        ("anodizedAluminum", "Anodized Aluminum"),
-        ("chrome", "Chrome"),
-        ("copper", "Copper"),
-        ("brass", "Brass"),
-        ("bronze", "Bronze"),
-        ("stainlessSteel", "Stainless Steel"),
-        ("zinc", "Zinc"),
-    ];
-    let finishes = [
-        ("polished", "Polished"),
-        ("semiPolished", "Semi-polished"),
-        ("satin", "Satin"),
-        ("brushed", "Brushed"),
-    ];
     [
-        option(saved, "kind", "type", &kinds),
-        option(saved, "finish", "finish", &finishes),
+        option(saved, "kind", "type", METAL_KINDS),
+        option(saved, "finish", "finish", METAL_FINISHES),
         strength(saved, "relief", ["relief", "relief.amount"], 100.0),
     ]
     .concat()
 }
 
 fn transparency(saved: &Mapping) -> Entries {
+    let mut entries: Entries = switched(saved, "transparency").into_iter().collect();
+    entries.extend(number(saved, "amount", "transparency.amount", 1.0));
+    entries.extend(number(saved, "translucency", "translucency", 1.0));
+    entries.extend(number(saved, "customIndexMilli", "refraction", 1000.0));
+    entries.extend(refraction_preset(saved));
+    entries
+}
+
+fn refraction_preset(saved: &Mapping) -> Entries {
     let names = [
         "Air", "Water", "Alcohol", "Quartz", "Glass", "Diamond", "Custom",
     ];
     let numbers = [1.0, 1.33, 1.36, 1.46, 1.52, 2.3];
     let chosen = saved.get("refraction").and_then(Value::as_str);
-    let index = names
+    let Some(index) = names
         .iter()
-        .position(|it| Some(it.to_lowercase().as_str()) == chosen);
-    let mut entries: Entries = switched(saved, "transparency").into_iter().collect();
-    entries.extend(number(saved, "amount", "transparency.amount", 1.0));
-    entries.extend(number(saved, "translucency", "translucency", 1.0));
-    entries.extend(number(saved, "customIndexMilli", "refraction", 1000.0));
-    if let Some(index) = index {
-        let value = numbers
-            .get(index)
-            .map(|it| ("refraction", Stored::Number(*it)));
-        entries.extend(value);
-        entries.push(("refraction/name", Stored::Text(names[index].into())));
-    }
+        .position(|it| Some(it.to_lowercase().as_str()) == chosen)
+    else {
+        return Entries::new();
+    };
+    let mut entries: Entries = numbers
+        .get(index)
+        .map(|it| ("refraction", Stored::Number(*it)))
+        .into_iter()
+        .collect();
+    entries.push(("refraction/name", Stored::Text(names[index].into())));
     entries
 }
 

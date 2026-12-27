@@ -102,24 +102,17 @@ fn extract_macos_dmg(
 ) -> Result<(), UpdaterError> {
     let mount_dir = macos_sibling_unpack_dir(staged_app, "dmg-mount")?;
     fs.create_dir_all(&mount_dir)?;
-    let src = downloaded.to_string_lossy();
-    let mnt = mount_dir.to_string_lossy();
-    run_extract(
-        cmd,
-        "hdiutil",
-        &[
-            "attach",
-            "-nobrowse",
-            "-readonly",
-            "-mountpoint",
-            &mnt,
-            &src,
-        ],
-    )?;
+    let (src, mnt) = (downloaded.to_string_lossy(), mount_dir.to_string_lossy());
+    attach_macos_dmg(cmd, &mnt, &src)?;
     let copy_res = copy_mounted_app(&mount_dir, staged_app, fs, cmd);
     let _ = cmd.run("hdiutil", &["detach", &mnt, "-force"]);
     let _ = fs.remove_path(&mount_dir);
     copy_res
+}
+
+fn attach_macos_dmg(cmd: &dyn CommandExecutor, mnt: &str, src: &str) -> Result<(), UpdaterError> {
+    let attach = ["attach", "-nobrowse", "-readonly", "-mountpoint", mnt, src];
+    run_extract(cmd, "hdiutil", &attach)
 }
 
 fn copy_mounted_app(

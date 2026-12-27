@@ -343,17 +343,11 @@ fn validate_selector(
 ) {
     let actual = selected.to_string();
     if selected < min_count {
+        let code = PropertyPanelSpec::MISSING_SELECTION;
         let exp = format!("at least {min_count} selection(s)");
-        out.push(panel_error(
-            PropertyPanelSpec::MISSING_SELECTION,
-            id,
-            &actual,
-            &exp,
-        ));
+        out.push(panel_error(code, id, &actual, &exp));
     }
-    if let Some(max) = max_count
-        && selected > max
-    {
+    if let Some(max) = max_count.filter(|&max| selected > max) {
         let exp = format!("at most {max} selection(s)");
         out.push(panel_error("P002", id, &actual, &exp));
     }

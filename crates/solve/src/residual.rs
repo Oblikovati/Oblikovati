@@ -178,14 +178,23 @@ fn evaluate_source_equations(
             block: index,
             cause,
         })?;
-    if equations.len() != block.equations {
+    check_equation_count(index, block.equations, equations.len())?;
+    Ok(equations)
+}
+
+fn check_equation_count(
+    block: usize,
+    expected: usize,
+    actual: usize,
+) -> Result<(), EvaluationError> {
+    if actual != expected {
         return Err(EvaluationError::Rows {
-            block: index,
-            expected: block.equations,
-            actual: equations.len(),
+            block,
+            expected,
+            actual,
         });
     }
-    Ok(equations)
+    Ok(())
 }
 
 fn append_equation(
@@ -196,19 +205,29 @@ fn append_equation(
     row: usize,
 ) -> Result<(), EvaluationError> {
     let gradient = value.gradient();
-    let expected_local = expected_local_width(variables);
-    if !gradient.is_empty() && gradient.len() != expected_local {
-        return Err(EvaluationError::Columns {
-            block,
-            row,
-            expected: result.variables,
-            actual: gradient.len(),
-        });
-    }
+    check_gradient_width(gradient.len(), variables, result.variables, block, row)?;
     result.values.push(value.value());
     let (dense, sparse) = scatter_gradient(gradient, variables, result.variables);
     result.jacobian.push(dense);
     result.sparse_jacobian.push(sparse);
+    Ok(())
+}
+
+fn check_gradient_width(
+    actual: usize,
+    variables: &[usize],
+    expected_global: usize,
+    block: usize,
+    row: usize,
+) -> Result<(), EvaluationError> {
+    if actual != 0 && actual != expected_local_width(variables) {
+        return Err(EvaluationError::Columns {
+            block,
+            row,
+            expected: expected_global,
+            actual,
+        });
+    }
     Ok(())
 }
 

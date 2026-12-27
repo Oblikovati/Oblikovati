@@ -137,18 +137,22 @@ impl ShortcutChord {
         Self::try_new(key, parsed.ctrl, parsed.alt, parsed.shift)
     }
 
+    /// Return the physical key of this chord.
     pub const fn key(self) -> PhysicalKey {
         self.key
     }
 
+    /// Report whether the Control modifier is required.
     pub const fn ctrl(self) -> bool {
         self.ctrl
     }
 
+    /// Report whether the Alt modifier is required.
     pub const fn alt(self) -> bool {
         self.alt
     }
 
+    /// Report whether the Shift modifier is required.
     pub const fn shift(self) -> bool {
         self.shift
     }

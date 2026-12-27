@@ -46,17 +46,9 @@ impl NativeSignatureVerifier for OsSignatureVerifier<'_> {
             InstallOrigin::WindowsMsiPerUser
             | InstallOrigin::WindowsMsiPerMachine
             | InstallOrigin::WindowsPortable => {
-                if !requires_windows_authenticode(policy) {
-                    return Ok(());
-                }
-                verify_windows_authenticode(self.cmd, staged_path, policy)
+                verify_windows_if_required(self.cmd, staged_path, policy)
             }
-            InstallOrigin::MacOsAppBundle => verify_macos_codesign(
-                self.cmd,
-                staged_path,
-                &policy.macos_team_id,
-                &policy.macos_bundle_id,
-            ),
+            InstallOrigin::MacOsAppBundle => verify_macos_codesign(self.cmd, staged_path, policy),
             InstallOrigin::LinuxAppImage | InstallOrigin::LinuxStandalone => Ok(()),
             managed => Err(UpdaterError::NativeSignature(format!(
                 "origin {:?}: native self-upgrade signature check does not apply to package-managed installs",
@@ -64,6 +56,17 @@ impl NativeSignatureVerifier for OsSignatureVerifier<'_> {
             ))),
         }
     }
+}
+
+fn verify_windows_if_required(
+    cmd: &dyn CommandExecutor,
+    staged_path: &Path,
+    policy: &NativeSignaturePolicy,
+) -> Result<(), UpdaterError> {
+    if !requires_windows_authenticode(policy) {
+        return Ok(());
+    }
+    verify_windows_authenticode(cmd, staged_path, policy)
 }
 
 /// Strip an optional leading `CN=` prefix and trim whitespace from an expected publisher subject.
@@ -150,14 +153,7 @@ fn verify_windows_authenticode(
     path: &Path,
     policy: &NativeSignaturePolicy,
 ) -> Result<(), UpdaterError> {
-    let escaped = path.to_string_lossy().replace('\'', "''");
-    let script = format!(
-        "$s = Get-AuthenticodeSignature -LiteralPath '{escaped}'; \
-         Write-Output ('Status=' + $s.Status); \
-         Write-Output ('Subject=' + $s.SignerCertificate.Subject); \
-         Write-Output ('Thumbprint=' + $s.SignerCertificate.Thumbprint); \
-         Write-Output ('Timestamp=' + ($null -ne $s.TimeStamperCertificate))"
-    );
+    let script = authenticode_probe_script(path);
     let out = cmd.run("powershell", &["-NoProfile", "-Command", &script])?;
     if out.status != 0 {
         return Err(UpdaterError::NativeSignature(format!(
@@ -169,6 +165,18 @@ fn verify_windows_authenticode(
 }
 
 #[cfg(not(windows))]
+fn authenticode_probe_script(path: &Path) -> String {
+    let escaped = path.to_string_lossy().replace('\'', "''");
+    format!(
+        "$s = Get-AuthenticodeSignature -LiteralPath '{escaped}'; \
+         Write-Output ('Status=' + $s.Status); \
+         Write-Output ('Subject=' + $s.SignerCertificate.Subject); \
+         Write-Output ('Thumbprint=' + $s.SignerCertificate.Thumbprint); \
+         Write-Output ('Timestamp=' + ($null -ne $s.TimeStamperCertificate))"
+    )
+}
+
+#[cfg(not(windows))]
 fn check_authenticode_output(
     stdout: &str,
     policy: &NativeSignaturePolicy,
@@ -177,12 +185,9 @@ fn check_authenticode_output(
     let timestamped = stdout.lines().any(|l| l.trim() == "Timestamp=True");
     let subject_ok = field_value(stdout, "Subject=")
         .is_some_and(|subj| matches_exact_publisher_cn(subj, &policy.windows_publisher_subject));
-    let fp_ok = match &policy.windows_cert_thumbprint {
-        None => true,
-        Some(exp) => {
-            field_value(stdout, "Thumbprint=").is_some_and(|fp| matches_exact_thumbprint(fp, exp))
-        }
-    };
+    let fp_ok = policy.windows_cert_thumbprint.as_deref().is_none_or(|exp| {
+        field_value(stdout, "Thumbprint=").is_some_and(|fp| matches_exact_thumbprint(fp, exp))
+    });
     if !valid || !timestamped || !subject_ok || !fp_ok {
         return Err(UpdaterError::NativeSignature(format!(
             "Authenticode verification failed (valid={valid}, timestamped={timestamped}, expected publisher {:?})",
@@ -202,25 +207,31 @@ fn field_value<'a>(stdout: &'a str, prefix: &str) -> Option<&'a str> {
 fn verify_macos_codesign(
     cmd: &dyn CommandExecutor,
     app_path: &Path,
-    expected_team: &str,
-    expected_bundle: &str,
+    policy: &NativeSignaturePolicy,
 ) -> Result<(), UpdaterError> {
     let target = app_path.to_string_lossy();
-    let verify = cmd.run("codesign", &["--verify", "--deep", "--strict", &target])?;
-    if verify.status != 0 {
+    run_codesign(
+        cmd,
+        &["--verify", "--deep", "--strict", &target],
+        "--verify",
+    )?;
+    let info = run_codesign(cmd, &["-dv", "--verbose=4", &target], "-dv")?;
+    check_codesign_identity(&info.stderr, &policy.macos_team_id, &policy.macos_bundle_id)
+}
+
+fn run_codesign(
+    cmd: &dyn CommandExecutor,
+    args: &[&str],
+    label: &str,
+) -> Result<crate::CommandOutput, UpdaterError> {
+    let out = cmd.run("codesign", args)?;
+    if out.status != 0 {
         return Err(UpdaterError::NativeSignature(format!(
-            "codesign --verify failed (exit {}): {}",
-            verify.status, verify.stderr
+            "codesign {label} failed (exit {}): {}",
+            out.status, out.stderr
         )));
     }
-    let info = cmd.run("codesign", &["-dv", "--verbose=4", &target])?;
-    if info.status != 0 {
-        return Err(UpdaterError::NativeSignature(format!(
-            "codesign -dv failed (exit {}): {}",
-            info.status, info.stderr
-        )));
-    }
-    check_codesign_identity(&info.stderr, expected_team, expected_bundle)
+    Ok(out)
 }
 
 fn requires_windows_authenticode(policy: &NativeSignaturePolicy) -> bool {

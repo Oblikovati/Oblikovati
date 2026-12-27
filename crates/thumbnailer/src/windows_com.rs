@@ -63,21 +63,25 @@ impl Read for ComStreamReader<'_> {
             .len()
             .min(MAX_STREAM_READ - self.total_read)
             .min(u32::MAX as usize);
-        let mut bytes_read = 0u32;
-        let hr = unsafe {
-            self.stream.Read(
-                buf.as_mut_ptr() as *mut c_void,
-                max_chunk as u32,
-                Some(&mut bytes_read),
-            )
-        };
-        if hr.is_err() {
-            return Err(io::Error::other(format!("IStream::Read failed: {hr:?}")));
-        }
-        let n = bytes_read as usize;
+        let n = read_stream_chunk(self.stream, &mut buf[..max_chunk])?;
         self.total_read += n;
         Ok(n)
     }
+}
+
+fn read_stream_chunk(stream: &IStream, buf: &mut [u8]) -> io::Result<usize> {
+    let mut bytes_read = 0u32;
+    let hr = unsafe {
+        stream.Read(
+            buf.as_mut_ptr() as *mut c_void,
+            buf.len() as u32,
+            Some(&mut bytes_read),
+        )
+    };
+    if hr.is_err() {
+        return Err(io::Error::other(format!("IStream::Read failed: {hr:?}")));
+    }
+    Ok(bytes_read as usize)
 }
 
 /// What `Initialize` found in the document.
@@ -195,8 +199,8 @@ impl IThumbnailProvider_Impl for OblikovatiThumbnailProvider_Impl {
     }
 }
 
-fn create_top_down_dib(width: u32, height: u32, bgra: &[u8]) -> windows_core::Result<HBITMAP> {
-    let bmi = BITMAPINFO {
+fn top_down_bitmap_info(width: u32, height: u32) -> BITMAPINFO {
+    BITMAPINFO {
         bmiHeader: BITMAPINFOHEADER {
             biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
             biWidth: width as i32,
@@ -207,7 +211,11 @@ fn create_top_down_dib(width: u32, height: u32, bgra: &[u8]) -> windows_core::Re
             ..Default::default()
         },
         ..Default::default()
-    };
+    }
+}
+
+fn create_top_down_dib(width: u32, height: u32, bgra: &[u8]) -> windows_core::Result<HBITMAP> {
+    let bmi = top_down_bitmap_info(width, height);
     let mut bits: *mut c_void = std::ptr::null_mut();
     let hbmp = unsafe { CreateDIBSection(None, &bmi, DIB_RGB_COLORS, &mut bits, None, 0)? };
     if bits.is_null() {
@@ -280,21 +288,29 @@ pub unsafe extern "system" fn DllGetClassObject(
     riid: *const GUID,
     ppv: *mut *mut c_void,
 ) -> HRESULT {
-    catch_unwind(AssertUnwindSafe(|| {
-        if !ppv.is_null() {
-            unsafe { *ppv = std::ptr::null_mut() };
-        }
-        if rclsid.is_null() || riid.is_null() || ppv.is_null() {
-            return E_INVALIDARG;
-        }
-        if unsafe { *rclsid } != THUMBNAIL_PROVIDER_CLSID {
-            return CLASS_E_CLASSNOTAVAILABLE;
-        }
-        let factory: IUnknown = ThumbnailClassFactory::new().into();
-        let hr = unsafe { factory.query(riid, ppv) };
-        if hr.is_ok() { S_OK } else { E_NOINTERFACE }
+    catch_unwind(AssertUnwindSafe(|| unsafe {
+        get_class_object_inner(rclsid, riid, ppv)
     }))
     .unwrap_or(E_FAIL)
+}
+
+unsafe fn get_class_object_inner(
+    rclsid: *const GUID,
+    riid: *const GUID,
+    ppv: *mut *mut c_void,
+) -> HRESULT {
+    if !ppv.is_null() {
+        unsafe { *ppv = std::ptr::null_mut() };
+    }
+    if rclsid.is_null() || riid.is_null() || ppv.is_null() {
+        return E_INVALIDARG;
+    }
+    if unsafe { *rclsid } != THUMBNAIL_PROVIDER_CLSID {
+        return CLASS_E_CLASSNOTAVAILABLE;
+    }
+    let factory: IUnknown = ThumbnailClassFactory::new().into();
+    let hr = unsafe { factory.query(riid, ppv) };
+    if hr.is_ok() { S_OK } else { E_NOINTERFACE }
 }
 
 /// Standard COM DLL unloadability query.

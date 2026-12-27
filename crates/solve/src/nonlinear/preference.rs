@@ -30,6 +30,14 @@ pub struct PreferenceResult {
     pub preference: PreferenceTermination,
 }
 
+#[derive(Clone, Copy)]
+struct PreferenceProblem<'a> {
+    blocks: &'a [ResidualBlock<'a>],
+    constants: &'a [(usize, f64)],
+    preferences: &'a [(usize, f64)],
+    options: SolveOptions,
+}
+
 /// Solve constraints and move toward coordinate preferences without adding authored equations.
 /// Example: `solve_with_preference(&values, &blocks, &[], &[(0, 1.0)], options, || false)?`.
 pub fn solve_with_preference(
@@ -40,27 +48,44 @@ pub fn solve_with_preference(
     options: SolveOptions,
     mut cancelled: impl FnMut() -> bool,
 ) -> Result<PreferenceResult, SolveError> {
-    validate_preferences(values.len(), preferences)?;
-    let solution = iteration::run(values, blocks, constants, options, &mut cancelled)?;
-    if solution.termination != SolveTermination::Converged {
-        let preference = if solution.termination == SolveTermination::Cancelled {
-            PreferenceTermination::Cancelled
-        } else {
-            PreferenceTermination::ConstraintFailed
-        };
-        return Ok(PreferenceResult {
-            solution,
-            preference,
-        });
-    }
-    optimize(
-        solution,
+    let problem = PreferenceProblem {
         blocks,
         constants,
         preferences,
         options,
-        &mut cancelled,
-    )
+    };
+    solve_preference_problem(values, problem, &mut cancelled)
+}
+
+fn solve_preference_problem(
+    values: &[f64],
+    problem: PreferenceProblem<'_>,
+    cancelled: &mut impl FnMut() -> bool,
+) -> Result<PreferenceResult, SolveError> {
+    validate_preferences(values.len(), problem.preferences)?;
+    let solution = iteration::run(
+        values,
+        problem.blocks,
+        problem.constants,
+        problem.options,
+        cancelled,
+    )?;
+    if solution.termination != SolveTermination::Converged {
+        return Ok(unconverged_result(solution));
+    }
+    optimize(solution, problem, cancelled)
+}
+
+fn unconverged_result(solution: NonlinearResult) -> PreferenceResult {
+    let preference = if solution.termination == SolveTermination::Cancelled {
+        PreferenceTermination::Cancelled
+    } else {
+        PreferenceTermination::ConstraintFailed
+    };
+    PreferenceResult {
+        solution,
+        preference,
+    }
 }
 
 fn validate_preferences(count: usize, preferences: &[(usize, f64)]) -> Result<(), SolveError> {
@@ -75,67 +100,113 @@ fn validate_preferences(count: usize, preferences: &[(usize, f64)]) -> Result<()
     Ok(())
 }
 
+enum StepOutcome {
+    Continue(Box<NonlinearResult>),
+    Stop(PreferenceTermination),
+}
+
 fn optimize(
     mut solution: NonlinearResult,
-    blocks: &[ResidualBlock<'_>],
-    constants: &[(usize, f64)],
-    preferences: &[(usize, f64)],
-    options: SolveOptions,
+    problem: PreferenceProblem<'_>,
     cancelled: &mut impl FnMut() -> bool,
 ) -> Result<PreferenceResult, SolveError> {
-    for step in 0..=options.max_iterations {
-        if cancelled() {
-            return Ok(PreferenceResult {
-                solution,
-                preference: PreferenceTermination::Cancelled,
-            });
+    for step in 0..=problem.options.max_iterations {
+        match optimize_step(&solution, step, problem, cancelled)? {
+            StepOutcome::Continue(next) => solution = *next,
+            StepOutcome::Stop(preference) => return Ok(preference_result(solution, preference)),
         }
-        let (pending, distance) =
-            pending_preferences(&solution.values, preferences, options.relative_tolerance);
-        if pending.is_empty() {
-            return Ok(PreferenceResult {
-                solution,
-                preference: PreferenceTermination::Converged,
-            });
-        }
-        if step == options.max_iterations {
-            break;
-        }
-        let seed = match preference_seed(&solution, constants, &pending, options.rank_tolerance)? {
-            PreferenceSeed::Values(seed) => seed,
-            PreferenceSeed::ZeroStep { free_directions } => {
-                let preference = if free_directions == 0 {
-                    PreferenceTermination::Unavailable
-                } else {
-                    PreferenceTermination::ZeroProjectedStep
-                };
-                return Ok(PreferenceResult {
-                    solution,
-                    preference,
-                });
-            }
-        };
-        let next = iteration::run(&seed, blocks, constants, options, cancelled)?;
-        if next.termination == SolveTermination::Cancelled {
-            return Ok(PreferenceResult {
-                solution,
-                preference: PreferenceTermination::Cancelled,
-            });
-        }
-        let (_, next_distance) =
-            pending_preferences(&next.values, preferences, options.relative_tolerance);
-        if next.termination != SolveTermination::Converged || next_distance >= distance {
-            return Ok(PreferenceResult {
-                solution,
-                preference: PreferenceTermination::Stalled,
-            });
-        }
-        solution = next;
     }
-    Ok(PreferenceResult {
+    Ok(preference_result(
         solution,
-        preference: PreferenceTermination::IterationLimit,
-    })
+        PreferenceTermination::IterationLimit,
+    ))
+}
+
+fn preference_result(
+    solution: NonlinearResult,
+    preference: PreferenceTermination,
+) -> PreferenceResult {
+    PreferenceResult {
+        solution,
+        preference,
+    }
+}
+
+fn optimize_step(
+    solution: &NonlinearResult,
+    step: usize,
+    problem: PreferenceProblem<'_>,
+    cancelled: &mut impl FnMut() -> bool,
+) -> Result<StepOutcome, SolveError> {
+    if cancelled() {
+        return Ok(StepOutcome::Stop(PreferenceTermination::Cancelled));
+    }
+    let tol = problem.options.relative_tolerance;
+    let (pending, distance) = pending_preferences(&solution.values, problem.preferences, tol);
+    if pending.is_empty() {
+        return Ok(StepOutcome::Stop(PreferenceTermination::Converged));
+    }
+    if step == problem.options.max_iterations {
+        return Ok(StepOutcome::Stop(PreferenceTermination::IterationLimit));
+    }
+    advance_preference(solution, &pending, distance, problem, cancelled)
+}
+
+fn advance_preference(
+    solution: &NonlinearResult,
+    pending: &[(usize, f64)],
+    distance: f64,
+    problem: PreferenceProblem<'_>,
+    cancelled: &mut impl FnMut() -> bool,
+) -> Result<StepOutcome, SolveError> {
+    let tol = problem.options.rank_tolerance;
+    let seed = match preference_seed(solution, problem.constants, pending, tol)? {
+        PreferenceSeed::Values(seed) => seed,
+        PreferenceSeed::ZeroStep { free_directions } => {
+            return Ok(StepOutcome::Stop(zero_step_termination(free_directions)));
+        }
+    };
+    run_preference_seed(&seed, distance, problem, cancelled)
+}
+
+fn run_preference_seed(
+    seed: &[f64],
+    distance: f64,
+    problem: PreferenceProblem<'_>,
+    cancelled: &mut impl FnMut() -> bool,
+) -> Result<StepOutcome, SolveError> {
+    let next = iteration::run(
+        seed,
+        problem.blocks,
+        problem.constants,
+        problem.options,
+        cancelled,
+    )?;
+    Ok(evaluate_preference_next(next, distance, problem))
+}
+
+fn zero_step_termination(free_directions: usize) -> PreferenceTermination {
+    if free_directions == 0 {
+        PreferenceTermination::Unavailable
+    } else {
+        PreferenceTermination::ZeroProjectedStep
+    }
+}
+
+fn evaluate_preference_next(
+    next: NonlinearResult,
+    distance: f64,
+    problem: PreferenceProblem<'_>,
+) -> StepOutcome {
+    if next.termination == SolveTermination::Cancelled {
+        return StepOutcome::Stop(PreferenceTermination::Cancelled);
+    }
+    let tol = problem.options.relative_tolerance;
+    let (_, next_distance) = pending_preferences(&next.values, problem.preferences, tol);
+    if next.termination != SolveTermination::Converged || next_distance >= distance {
+        return StepOutcome::Stop(PreferenceTermination::Stalled);
+    }
+    StepOutcome::Continue(Box::new(next))
 }
 
 fn pending_preferences(
@@ -149,9 +220,8 @@ fn pending_preferences(
     for &(index, target) in preferences {
         let difference = target - values[index];
         distance = distance.hypot(difference);
-        if difference.abs() > tolerance * target.abs().max(values[index].abs()).max(1.0) {
-            incomplete = true;
-        }
+        let scale = target.abs().max(values[index].abs()).max(1.0);
+        incomplete |= difference.abs() > tolerance * scale;
         pending.push((index, difference));
     }
     if !incomplete {
@@ -172,6 +242,43 @@ fn preference_seed(
     tolerance: f64,
 ) -> Result<PreferenceSeed, SolveError> {
     let n = solution.values.len();
+    let qr = constraint_qr(solution, constants, tolerance)?;
+    let motion = preference_motion(&qr, n, pending, tolerance)?;
+    if motion.iter().all(|&value| value == 0.0) {
+        return Ok(PreferenceSeed::ZeroStep {
+            free_directions: n - qr.rank(),
+        });
+    }
+    Ok(PreferenceSeed::Values(apply_motion(
+        &solution.values,
+        motion,
+    )?))
+}
+
+fn apply_motion(values: &[f64], motion: Vec<f64>) -> Result<Vec<f64>, SolveError> {
+    values
+        .iter()
+        .zip(motion)
+        .map(|(&value, delta)| super::checked(value + delta, "preference seed"))
+        .collect()
+}
+
+fn constraint_qr(
+    solution: &NonlinearResult,
+    constants: &[(usize, f64)],
+    tolerance: f64,
+) -> Result<ColumnPivotedQr, SolveError> {
+    let n = solution.values.len();
+    let constraints = scaled_constraint_rows(solution, constants, n);
+    let matrix = DenseMatrix::new(n, constraints)?.transpose();
+    Ok(ColumnPivotedQr::factor(&matrix, tolerance)?)
+}
+
+fn scaled_constraint_rows(
+    solution: &NonlinearResult,
+    constants: &[(usize, f64)],
+    n: usize,
+) -> Vec<Vec<f64>> {
     let mut constraints: Vec<Vec<f64>> = solution
         .evaluation
         .jacobian()
@@ -183,24 +290,19 @@ fn preference_seed(
         row[index] = 1.0;
         constraints.push(row);
     }
-    let qr = ColumnPivotedQr::factor(&DenseMatrix::new(n, constraints)?.transpose(), tolerance)?;
+    constraints
+}
+
+fn preference_motion(
+    qr: &ColumnPivotedQr,
+    n: usize,
+    pending: &[(usize, f64)],
+    tolerance: f64,
+) -> Result<Vec<f64>, SolveError> {
     let mut rows = vec![vec![0.0; pending.len()]; n];
     for (column, &(index, _)) in pending.iter().enumerate() {
         rows[index][column] = 1.0;
     }
     let targets: Vec<f64> = pending.iter().map(|&(_, difference)| difference).collect();
-    let motion =
-        qr.best_fit_free_motion(&DenseMatrix::new(pending.len(), rows)?, &targets, tolerance)?;
-    if motion.iter().all(|&value| value == 0.0) {
-        return Ok(PreferenceSeed::ZeroStep {
-            free_directions: n - qr.rank(),
-        });
-    }
-    let seed = solution
-        .values
-        .iter()
-        .zip(motion)
-        .map(|(&value, delta)| super::checked(value + delta, "preference seed"))
-        .collect::<Result<_, _>>()?;
-    Ok(PreferenceSeed::Values(seed))
+    Ok(qr.best_fit_free_motion(&DenseMatrix::new(pending.len(), rows)?, &targets, tolerance)?)
 }

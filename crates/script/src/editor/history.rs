@@ -59,6 +59,7 @@ impl SourceChange {
     }
 }
 impl SourceHistory {
+    /// Record a buffer edit, coalescing adjacent single-character edits and clearing redo state.
     pub fn record(&mut self, change: SourceChange) {
         self.undone.clear();
         if self
@@ -70,12 +71,14 @@ impl SourceHistory {
         }
         self.done.push(change);
     }
+    /// Undo the most recent edit and return the restored caret position.
     pub fn undo(&mut self, buffer: &mut SourceBuffer) -> Option<EditorPosition> {
         let change = self.done.pop()?;
         let caret = change.apply(buffer, true);
         self.undone.push(change);
         Some(caret)
     }
+    /// Reapply the most recently undone edit and return the updated caret position.
     pub fn redo(&mut self, buffer: &mut SourceBuffer) -> Option<EditorPosition> {
         let change = self.undone.pop()?;
         let caret = change.apply(buffer, false);

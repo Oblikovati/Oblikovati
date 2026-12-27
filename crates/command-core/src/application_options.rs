@@ -22,29 +22,31 @@ pub struct SketchApplicationOptions {
     pub auto_scale_on_initial_dimension: bool,
     pub show_constraints_for_selected_objects: bool,
 }
+const DEFAULT_SKETCH_OPTIONS: SketchApplicationOptions = SketchApplicationOptions {
+    grid_spacing_cm: 1.0,
+    grid_visible: true,
+    minor_grid_visible: true,
+    axes_visible: true,
+    grid_major_every: 5,
+    snap_to_points: true,
+    snap_to_grid: true,
+    heads_up_display: true,
+    relax_mode: false,
+    pointer_input: true,
+    pointer_input_cartesian: true,
+    dimension_input: true,
+    dimension_input_cartesian: false,
+    create_dimensions_on_value_input: true,
+    // Off, because no sketch projects the origin yet; the setter refuses a change (#4394).
+    auto_project_origin: false,
+    suppress_format_overrides: false,
+    auto_scale_on_initial_dimension: false,
+    show_constraints_for_selected_objects: false,
+};
+
 impl Default for SketchApplicationOptions {
     fn default() -> Self {
-        Self {
-            grid_spacing_cm: 1.0,
-            grid_visible: true,
-            minor_grid_visible: true,
-            axes_visible: true,
-            grid_major_every: 5,
-            snap_to_points: true,
-            snap_to_grid: true,
-            heads_up_display: true,
-            relax_mode: false,
-            pointer_input: true,
-            pointer_input_cartesian: true,
-            dimension_input: true,
-            dimension_input_cartesian: false,
-            create_dimensions_on_value_input: true,
-            // Off, because no sketch projects the origin yet; the setter refuses a change (#4394).
-            auto_project_origin: false,
-            suppress_format_overrides: false,
-            auto_scale_on_initial_dimension: false,
-            show_constraints_for_selected_objects: false,
-        }
+        DEFAULT_SKETCH_OPTIONS.clone()
     }
 }
 impl SketchApplicationOptions {
@@ -92,11 +94,7 @@ pub fn default_sketch_settings() -> oblikovati_api::types::SketchSettings {
         display_constraints_on_creation: true,
         edit_dimensions_when_created: true,
         over_constrained_behavior: oblikovati_api::types::OVER_CONSTRAINED_APPLY_DRIVEN,
-        enable_relax_mode: false,
         keep_dimensions_with_equation_in_relax_mode: true,
-        custom_inference_types: false,
-        inference_types: Default::default(),
-        custom_relax_types: false,
-        relax_types: Default::default(),
+        ..Default::default()
     }
 }

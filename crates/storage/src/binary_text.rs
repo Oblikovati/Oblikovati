@@ -8,6 +8,7 @@ use base64::{
 };
 use std::borrow::Cow;
 
+/// Decode padded standard base64 text using Go-compatible rules.
 pub fn decode_base64(owner: &str, encoded: &str) -> Result<Vec<u8>, PackageCodecError> {
     decode_go_base64(
         owner,
@@ -18,6 +19,7 @@ pub fn decode_base64(owner: &str, encoded: &str) -> Result<Vec<u8>, PackageCodec
     )
 }
 
+/// Decode unpadded URL-safe base64 text using Go-compatible rules.
 pub fn decode_raw_url_base64(owner: &str, encoded: &str) -> Result<Vec<u8>, PackageCodecError> {
     decode_go_base64(
         owner,
@@ -28,6 +30,14 @@ pub fn decode_raw_url_base64(owner: &str, encoded: &str) -> Result<Vec<u8>, Pack
     )
 }
 
+fn strip_crlf(encoded: &str) -> Cow<'_, str> {
+    if encoded.contains('\n') || encoded.contains('\r') {
+        Cow::Owned(encoded.replace(['\r', '\n'], ""))
+    } else {
+        Cow::Borrowed(encoded)
+    }
+}
+
 fn decode_go_base64(
     owner: &str,
     encoded: &str,
@@ -36,19 +46,15 @@ fn decode_go_base64(
     expected: &str,
 ) -> Result<Vec<u8>, PackageCodecError> {
     // Go's decoders ignore CR/LF and permit nonzero unused trailing bits.
-    let compact = if encoded.contains('\n') || encoded.contains('\r') {
-        Cow::Owned(encoded.replace(['\r', '\n'], ""))
-    } else {
-        Cow::Borrowed(encoded)
-    };
+    let compact = strip_crlf(encoded);
     let config = GeneralPurposeConfig::new()
         .with_decode_allow_trailing_bits(true)
         .with_decode_padding_mode(padding);
     GeneralPurpose::new(alphabet, config)
         .decode(compact.as_bytes())
-        .map_err(|error| {
+        .map_err(|err| {
             PackageCodecError(format!(
-                "{owner} value {encoded:?}: expected {expected} base64: {error}"
+                "{owner} value {encoded:?}: expected {expected} base64: {err}"
             ))
         })
 }

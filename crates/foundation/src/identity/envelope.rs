@@ -114,9 +114,7 @@ fn decode_triple(
     scheme: ReferenceScheme,
 ) -> Result<ReferenceEnvelope<'_>, ReferenceEnvelopeError> {
     require_header(encoded, TRIPLE_HEADER)?;
-    let context = u64::from_le_bytes(encoded[..8].try_into().expect("validated header"));
-    let kind = u32::from_le_bytes(encoded[8..12].try_into().expect("validated header"));
-    let declared = u32::from_le_bytes(encoded[12..16].try_into().expect("validated header"));
+    let (context, kind, declared) = read_triple_header(encoded);
     let payload = &encoded[TRIPLE_HEADER..];
     if u64::from(declared) != payload.len() as u64 {
         return Err(ReferenceEnvelopeError::PayloadLength {
@@ -132,6 +130,13 @@ fn decode_triple(
     })
 }
 
+fn read_triple_header(encoded: &[u8]) -> (u64, u32, u32) {
+    let context = u64::from_le_bytes(encoded[..8].try_into().expect("validated header"));
+    let kind = u32::from_le_bytes(encoded[8..12].try_into().expect("validated header"));
+    let declared = u32::from_le_bytes(encoded[12..16].try_into().expect("validated header"));
+    (context, kind, declared)
+}
+
 fn encoded_payload_length(length: usize) -> Result<u32, ReferenceEnvelopeError> {
     if length > isize::MAX as usize - CURRENT_HEADER {
         return Err(ReferenceEnvelopeError::PayloadTooLarge(length));
@@ -142,26 +147,42 @@ fn encoded_payload_length(length: usize) -> Result<u32, ReferenceEnvelopeError> 
 impl fmt::Display for ReferenceEnvelopeError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::ShortHeader { actual, expected } => write!(
-                formatter,
-                "reference header has {actual} bytes: expected at least {expected}"
-            ),
+            Self::ShortHeader { actual, expected } => {
+                fmt_short_header(formatter, *actual, *expected)
+            }
             Self::UnsupportedScheme(scheme) => {
                 write!(
                     formatter,
                     "reference scheme {scheme}: expected scheme 1, 2 or 3"
                 )
             }
-            Self::PayloadLength { declared, actual } => write!(
-                formatter,
-                "reference payload declares {declared} bytes: expected {actual} trailing bytes"
-            ),
-            Self::PayloadTooLarge(length) => write!(
-                formatter,
-                "reference payload length {length}: expected u32 length plus a 21-byte header within isize::MAX"
-            ),
+            Self::PayloadLength { declared, actual } => {
+                fmt_payload_length(formatter, *declared, *actual)
+            }
+            Self::PayloadTooLarge(length) => fmt_payload_too_large(formatter, *length),
         }
     }
+}
+
+fn fmt_short_header(f: &mut fmt::Formatter<'_>, actual: usize, expected: usize) -> fmt::Result {
+    write!(
+        f,
+        "reference header has {actual} bytes: expected at least {expected}"
+    )
+}
+
+fn fmt_payload_length(f: &mut fmt::Formatter<'_>, declared: u32, actual: usize) -> fmt::Result {
+    write!(
+        f,
+        "reference payload declares {declared} bytes: expected {actual} trailing bytes"
+    )
+}
+
+fn fmt_payload_too_large(f: &mut fmt::Formatter<'_>, length: usize) -> fmt::Result {
+    write!(
+        f,
+        "reference payload length {length}: expected u32 length plus a 21-byte header within isize::MAX"
+    )
 }
 
 impl Error for ReferenceEnvelopeError {}

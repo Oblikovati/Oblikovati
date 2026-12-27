@@ -74,6 +74,7 @@ fn env_non_empty(key: &str) -> Option<String> {
     std::env::var(key).ok().filter(|v| !v.trim().is_empty())
 }
 
+#[derive(Default)]
 pub(crate) struct UpdateFlags {
     pub(crate) json: bool,
     pub(crate) yes: bool,
@@ -99,37 +100,6 @@ pub(crate) struct UpdateFlags {
     pub(crate) target_version: Option<String>,
     pub(crate) cli_verify_path: Option<PathBuf>,
     pub(crate) origin_override: Option<InstallOrigin>,
-}
-
-impl Default for UpdateFlags {
-    fn default() -> Self {
-        Self {
-            json: false,
-            yes: false,
-            privileged_pkg: false,
-            allow_unsigned: false,
-            channel: UpdateChannel::Stable,
-            current_version: None,
-            manifest_url: None,
-            sig_url: None,
-            manifest_file: None,
-            sig_file: None,
-            pubkey: None,
-            secondary_pubkey: None,
-            min_published_unix: 0,
-            artifact_file: None,
-            dest_file: None,
-            platform: None,
-            arch: None,
-            active_path: None,
-            staged_path: None,
-            backup_path: None,
-            previous_msi_path: None,
-            target_version: None,
-            cli_verify_path: None,
-            origin_override: None,
-        }
-    }
 }
 
 pub(crate) fn parse_update_flags(args: &[OsString]) -> Result<UpdateFlags, String> {

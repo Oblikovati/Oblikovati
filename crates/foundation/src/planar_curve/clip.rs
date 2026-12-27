@@ -55,6 +55,22 @@ pub(super) fn clip(
 
 /// The parameter ranges in 0..=1 that are inside all borders.
 fn kept_ranges(curve: &PlanarCurve, region: &[PlanarBorder], tolerance: f64) -> Vec<[f64; 2]> {
+    let stops = sorted_stops(curve, region);
+    let mut kept: Vec<[f64; 2]> = Vec::new();
+    for pair in stops.windows(2) {
+        let middle = point_at(curve, 0.5 * (pair[0] + pair[1]));
+        let inside = region.iter().all(|b| b.excess(middle) <= tolerance);
+        if pair[1] > pair[0] && inside {
+            push_range(&mut kept, [pair[0], pair[1]]);
+        }
+    }
+    // A crossing at an end of the curve leaves a piece without a length.
+    let reach = reach_of(curve);
+    kept.retain(|[from, to]| (to - from) * reach > tolerance);
+    kept
+}
+
+fn sorted_stops(curve: &PlanarCurve, region: &[PlanarBorder]) -> Vec<f64> {
     let mut stops: Vec<f64> = region
         .iter()
         .flat_map(|border| crossings(curve, *border))
@@ -62,21 +78,17 @@ fn kept_ranges(curve: &PlanarCurve, region: &[PlanarBorder], tolerance: f64) -> 
         .chain([0.0, 1.0])
         .collect();
     stops.sort_by(f64::total_cmp);
-    let mut kept: Vec<[f64; 2]> = Vec::new();
-    for pair in stops.windows(2) {
-        let middle = point_at(curve, 0.5 * (pair[0] + pair[1]));
-        let inside = region.iter().all(|b| b.excess(middle) <= tolerance);
-        let empty = pair[1] <= pair[0];
-        match kept.last_mut() {
-            _ if empty || !inside => {}
-            Some(last) if last[1] >= pair[0] => last[1] = pair[1],
-            _ => kept.push([pair[0], pair[1]]),
-        }
+    stops
+}
+
+fn push_range(kept: &mut Vec<[f64; 2]>, range: [f64; 2]) {
+    if let Some(last) = kept.last_mut()
+        && last[1] >= range[0]
+    {
+        last[1] = range[1];
+    } else {
+        kept.push(range);
     }
-    // A crossing at an end of the curve leaves a piece without a length.
-    let reach = reach_of(curve);
-    kept.retain(|[from, to]| (to - from) * reach > tolerance);
-    kept
 }
 
 /// An upper bound of the length of the curve.

@@ -251,23 +251,42 @@ pub(super) fn rounded_bounds<F: FnMut() -> bool>(
     policy: &mut Policy<'_, F>,
 ) -> Result<(f64, f64), AffinePreferenceError> {
     let n = problem.initial.len();
-    let mut rounded_rationals = Vec::with_capacity(n);
-    let mut coordinate_error_upper = 0.0_f64;
-    for (exact, coord) in solution[..n].iter().zip(coordinates) {
+    let (rounded_rationals, coordinate_error_upper) =
+        rounded_coordinate_errors(&solution[..n], coordinates, policy)?;
+    let residual_upper = rounded_residual_upper(problem, &rounded_rationals, policy)?;
+    Ok((coordinate_error_upper, residual_upper))
+}
+
+fn rounded_coordinate_errors<F: FnMut() -> bool>(
+    exact_values: &[BigRational],
+    coordinates: &[CertifiedCoordinate],
+    policy: &mut Policy<'_, F>,
+) -> Result<(Vec<BigRational>, f64), AffinePreferenceError> {
+    let mut rounded_rationals = Vec::with_capacity(exact_values.len());
+    let mut error_upper = 0.0_f64;
+    for (exact, coord) in exact_values.iter().zip(coordinates) {
         policy.poll()?;
         let approx = enclosure::rational(coord.rounded())?;
         let error = (&approx - exact).abs();
         policy.check(&error)?;
-        coordinate_error_upper = coordinate_error_upper.max(enclosure::upper_bound(&error)?);
+        error_upper = error_upper.max(enclosure::upper_bound(&error)?);
         rounded_rationals.push(approx);
     }
+    Ok((rounded_rationals, error_upper))
+}
+
+fn rounded_residual_upper<F: FnMut() -> bool>(
+    problem: &Problem,
+    rounded_rationals: &[BigRational],
+    policy: &mut Policy<'_, F>,
+) -> Result<f64, AffinePreferenceError> {
     let mut residual_upper = 0.0_f64;
     for (row, expected) in problem.rows.iter().zip(&problem.rhs) {
         policy.poll()?;
-        let actual = dot(row, &rounded_rationals, policy)?;
+        let actual = dot(row, rounded_rationals, policy)?;
         let residual = (&actual - expected).abs();
         policy.check(&residual)?;
         residual_upper = residual_upper.max(enclosure::upper_bound(&residual)?);
     }
-    Ok((coordinate_error_upper, residual_upper))
+    Ok(residual_upper)
 }

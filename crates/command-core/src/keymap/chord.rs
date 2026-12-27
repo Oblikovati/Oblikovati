@@ -19,18 +19,23 @@ pub fn parse_chord(input: &str) -> Result<KeyChord, String> {
         ..Default::default()
     };
     for modifier in parts {
-        match modifier.to_ascii_lowercase().as_str() {
-            "ctrl" | "control" => chord.ctrl = true,
-            "alt" | "option" => chord.alt = true,
-            "shift" => chord.shift = true,
-            _ => {
-                return Err(format!(
-                    "key chord {input:?}, modifier {modifier:?}: expected Ctrl, Alt or Shift"
-                ));
-            }
-        }
+        apply_modifier(&mut chord, input, modifier)?;
     }
     Ok(chord)
+}
+
+fn apply_modifier(chord: &mut KeyChord, input: &str, modifier: &str) -> Result<(), String> {
+    match modifier.to_ascii_lowercase().as_str() {
+        "ctrl" | "control" => chord.ctrl = true,
+        "alt" | "option" => chord.alt = true,
+        "shift" => chord.shift = true,
+        _ => {
+            return Err(format!(
+                "key chord {input:?}, modifier {modifier:?}: expected Ctrl, Alt or Shift"
+            ));
+        }
+    }
+    Ok(())
 }
 
 fn canonical_key(key: &str) -> String {
@@ -62,7 +67,16 @@ pub fn format_chord(chord: &KeyChord) -> String {
 
 pub(super) fn comparison(chord: &str) -> String {
     let (prefix, key) = chord.rsplit_once('+').unwrap_or(("", chord));
-    let key = match key {
+    let key = punctuation_symbol(key);
+    if prefix.is_empty() {
+        key.to_owned()
+    } else {
+        format!("{prefix}+{key}")
+    }
+}
+
+fn punctuation_symbol(key: &str) -> &str {
+    match key {
         "Apostrophe" => "'",
         "Comma" => ",",
         "Minus" => "-",
@@ -75,10 +89,5 @@ pub(super) fn comparison(chord: &str) -> String {
         "RightBracket" => "]",
         "GraveAccent" => "`",
         _ => key,
-    };
-    if prefix.is_empty() {
-        key.to_owned()
-    } else {
-        format!("{prefix}+{key}")
     }
 }

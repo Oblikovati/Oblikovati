@@ -15,9 +15,7 @@ fn build_request(
 ) -> Result<CreationRequest, String> {
     let (kind, kind_name) = document_kind(kind)?;
     if seed && kind == DOCUMENT_PART {
-        let msg =
-            "new: --seed requires Martensite extrusion; seeded part creation is not yet ported";
-        return Err(msg.into());
+        return Err(SEEDED_PART_UNSUPPORTED.into());
     }
     let path = paths::with_extension(requested, paths::kind_extension(kind)?);
     let name = derive_document_title(&path);
@@ -29,6 +27,9 @@ fn build_request(
         seed,
     })
 }
+
+const SEEDED_PART_UNSUPPORTED: &str =
+    "new: --seed requires Martensite extrusion; seeded part creation is not yet ported";
 fn partition(args: &[OsString]) -> Result<(Vec<&OsString>, bool), String> {
     let mut operands = Vec::new();
     let mut seed = false;

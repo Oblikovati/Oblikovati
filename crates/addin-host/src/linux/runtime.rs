@@ -51,6 +51,14 @@ impl<W: DispatchWakeup> DispatchWakeup for RuntimeSignal<W> {
         self.external.wake()
     }
 }
+struct RuntimeParts<W: DispatchWakeup> {
+    owner: OwnerDispatch<RuntimeSignal<W>>,
+    caller: QueuedCaller<RuntimeSignal<W>>,
+    awake: Receiver<()>,
+    requests: Arc<Sender<NativeRequest>>,
+    worker: JoinHandle<()>,
+}
+
 /// Persistent foreign-call thread plus a bounded owner queue; it owns no document or UI state.
 /// Poll it from native frames or wait on the CLI owner. Drop closes admission, not foreign resources.
 pub struct NativeAddInRuntime<W: DispatchWakeup> {
@@ -74,28 +82,33 @@ impl<W: DispatchWakeup + 'static> NativeAddInRuntime<W> {
         let (requests, incoming) = mpsc::channel();
         let requests = Arc::new(requests);
         let routes = Arc::new(PeerRoutes::default());
-        let binding = HostCallbackBinding::install(Arc::new(PeerCaller {
-            queued: queued.clone(),
-            routes: Arc::clone(&routes),
-            requests: Arc::downgrade(&requests),
-            turn_limit: timeout,
-        }))?;
+        let binding = install_peer_binding(&queued, &routes, &requests, timeout)?;
         let desktop = queued.clone();
         let worker =
             thread::spawn(move || worker::run(incoming, wakeup, binding, (&routes, &desktop)));
-        Ok(Self {
+        Ok(Self::from_parts(RuntimeParts {
             owner,
             caller: queued,
             awake,
             requests,
-            worker: Some(worker),
+            worker,
+        }))
+    }
+
+    fn from_parts(parts: RuntimeParts<W>) -> Self {
+        Self {
+            owner: parts.owner,
+            caller: parts.caller,
+            awake: parts.awake,
+            requests: parts.requests,
+            worker: Some(parts.worker),
             pending: None,
             catalog: Vec::new(),
             changes: Vec::new(),
             left: AddInLeavings::default(),
             states: Vec::new(),
             counts: HostBufferCounts::default(),
-        })
+        }
     }
     /// Clone a model-free worker transport; example: `Client::new(runtime.caller())` on a worker.
     /// It must still use the owner drain loop; owner-thread synchronous calls are refused.
@@ -109,13 +122,11 @@ impl<W: DispatchWakeup + 'static> NativeAddInRuntime<W> {
         budget: usize,
         host: &C,
     ) -> Result<Option<Result<NativeCompletion, Error>>, Error> {
-        self.owner.drain(
-            budget,
-            &CatalogCaller {
-                catalog: &self.catalog,
-                model: host,
-            },
-        )?;
+        let catalog = CatalogCaller {
+            catalog: &self.catalog,
+            model: host,
+        };
+        self.owner.drain(budget, &catalog)?;
         let Some(pending) = &self.pending else {
             return Ok(None);
         };
@@ -197,6 +208,20 @@ impl<W: DispatchWakeup + 'static> NativeAddInRuntime<W> {
                 .into(),
         ))
     }
+}
+
+fn install_peer_binding<W: DispatchWakeup + 'static>(
+    queued: &QueuedCaller<RuntimeSignal<W>>,
+    routes: &Arc<PeerRoutes>,
+    requests: &Arc<Sender<NativeRequest>>,
+    turn_limit: Duration,
+) -> Result<HostCallbackBinding, Error> {
+    HostCallbackBinding::install(Arc::new(PeerCaller {
+        queued: queued.clone(),
+        routes: Arc::clone(routes),
+        requests: Arc::downgrade(requests),
+        turn_limit,
+    }))
 }
 
 fn runtime_signal<W>(external: W) -> (RuntimeSignal<W>, Receiver<()>) {

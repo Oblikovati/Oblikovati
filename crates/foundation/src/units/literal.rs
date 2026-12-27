@@ -63,6 +63,7 @@ fn split_literal(input: &str) -> (&str, &str) {
     (number, suffix.trim())
 }
 
+/// Return the byte length of the leading numeric literal prefix in `input`.
 pub fn numeric_prefix_len(input: &str) -> usize {
     input
         .bytes()

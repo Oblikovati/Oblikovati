@@ -25,21 +25,22 @@ fn receive_protocol(
     mut reader: impl std::io::BufRead,
     events: mpsc::SyncSender<Result<WorkerFrame, String>>,
 ) {
-    loop {
-        let frame = match next_protocol(&mut reader) {
-            Ok(frame) => frame,
-            Err(error) => {
-                let _ = events.send(Err(error));
-                break;
-            }
-        };
-        if matches!(frame, WorkerFrame::Finished { .. }) {
-            let outcome = finish_stream(&mut reader, frame);
-            let _ = events.send(outcome);
-            break;
+    while forward_protocol_frame(&mut reader, &events) {}
+}
+
+fn forward_protocol_frame(
+    reader: &mut impl std::io::BufRead,
+    events: &mpsc::SyncSender<Result<WorkerFrame, String>>,
+) -> bool {
+    match next_protocol(reader) {
+        Ok(frame) if matches!(frame, WorkerFrame::Finished { .. }) => {
+            let _ = events.send(finish_stream(reader, frame));
+            false
         }
-        if events.send(Ok(frame)).is_err() {
-            break;
+        Ok(frame) => events.send(Ok(frame)).is_ok(),
+        Err(error) => {
+            let _ = events.send(Err(error));
+            false
         }
     }
 }
