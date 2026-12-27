@@ -39,31 +39,9 @@ pub(crate) fn dispatch_extended(
     method: &str,
     json: &str,
 ) -> Result<String, DomainError> {
-    if let Some(reply) = try_dispatch_extended_groups(doc, eval, method, json) {
-        return reply;
-    }
-    if let Some(reply) =
-        crate::features::wire_documents::model_states::try_dispatch(doc, eval, method, json)
+    if let Some(reply) = try_dispatch_extended_groups(doc, eval, method, json)
+        .or_else(|| try_dispatch_doc_and_analysis(doc, eval, method, json))
     {
-        return reply;
-    }
-    if let Some(reply) =
-        crate::features::wire_documents::design_views::try_dispatch(doc, eval, method, json)
-    {
-        return reply;
-    }
-    if let Some(reply) =
-        crate::features::wire_body_queries::facet_cache::try_dispatch(doc, eval, method, json)
-    {
-        return reply;
-    }
-    if let Some(reply) = wire_brep_ext::try_dispatch(doc, eval, method, json) {
-        return reply;
-    }
-    if let Some(reply) = wire_analysis_surface::try_dispatch(doc, eval, method, json) {
-        return reply;
-    }
-    if let Some(reply) = crate::features::wire_sketch_frame::try_dispatch(doc, eval, method, json) {
         return reply;
     }
     match method {
@@ -73,6 +51,24 @@ pub(crate) fn dispatch_extended(
         METHOD_SKETCH_PROJECT_CUT_EDGES => wire_cut_edges::project_cut_edges(doc, eval, json),
         other => Err(wire_err("part wire method", format!("unknown {other:?}"))),
     }
+}
+
+fn try_dispatch_doc_and_analysis(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    method: &str,
+    json: &str,
+) -> Option<Result<String, DomainError>> {
+    crate::features::wire_documents::model_states::try_dispatch(doc, eval, method, json)
+        .or_else(|| {
+            crate::features::wire_documents::design_views::try_dispatch(doc, eval, method, json)
+        })
+        .or_else(|| {
+            crate::features::wire_body_queries::facet_cache::try_dispatch(doc, eval, method, json)
+        })
+        .or_else(|| wire_brep_ext::try_dispatch(doc, eval, method, json))
+        .or_else(|| wire_analysis_surface::try_dispatch(doc, eval, method, json))
+        .or_else(|| crate::features::wire_sketch_frame::try_dispatch(doc, eval, method, json))
 }
 
 fn try_dispatch_extended_groups(

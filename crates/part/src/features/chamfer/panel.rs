@@ -39,6 +39,22 @@ pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
         "chamferType": mode,
         "tangentPropagation": input.toggle("chain")?,
     });
+    fill_chamfer_mode_args(mode, input, &mut args)?;
+    if input.toggle("partial")? {
+        let edges = input.edges("edges")?;
+        let [start, length] = partial_span(input, &edges)?;
+        args["partialStart"] = json!(start);
+        args["partialLength"] = json!(length);
+    }
+    input.not_applicable(OPTIONAL_FIELDS);
+    Ok(PanelRequest::feature(featureargs::KIND_CHAMFER, args))
+}
+
+fn fill_chamfer_mode_args(
+    mode: &str,
+    input: &mut PanelInput<'_>,
+    args: &mut serde_json::Value,
+) -> Result<(), DomainError> {
     if mode != "distance"
         && let Some(face) = input.optional_pick("reference_face")?
     {
@@ -49,14 +65,7 @@ pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
         "distanceAndAngle" => args["angle"] = json!(input.expression("angle")?),
         _ => {}
     }
-    if input.toggle("partial")? {
-        let edges: Vec<String> = input.edges("edges")?;
-        let [start, length] = partial_span(input, &edges)?;
-        args["partialStart"] = json!(start);
-        args["partialLength"] = json!(length);
-    }
-    input.not_applicable(OPTIONAL_FIELDS);
-    Ok(PanelRequest::feature(featureargs::KIND_CHAMFER, args))
+    Ok(())
 }
 
 /// The start and the length of a partial chamfer. The driven dimension is the rest of the edge.
@@ -97,17 +106,27 @@ pub(crate) fn driven_note(
     let start = length("partial_start", "0 mm")?;
     let chamfer = length("partial_length", "10 mm")?;
     let end = length("partial_end", "0 mm")?;
+    let (label, rest) = driven_span(values, edge, start, chamfer, end);
+    let millimeters = value_text(&expr_val(rest * 10.0, "mm"));
+    Some(format!("{label} {millimeters}"))
+}
+
+fn driven_span(
+    values: &InitialPanelValues,
+    edge: f64,
+    start: f64,
+    chamfer: f64,
+    end: f64,
+) -> (&'static str, f64) {
     let driven = match values.get("partial_driven") {
         Some(PanelValue::Choice(driven)) => driven.as_str(),
         _ => "To End",
     };
-    let (label, rest) = match driven {
+    match driven {
         "To Start" => ("Distance to Start", edge - chamfer - end),
         "Chamfer" => ("Partial Length", edge - start - end),
         _ => ("Distance to End", edge - start - chamfer),
-    };
-    let millimeters = value_text(&expr_val(rest * 10.0, "mm"));
-    Some(format!("{label} {millimeters}"))
+    }
 }
 
 /// The value of a length field in cm, or of `default` when the panel does not have the field.

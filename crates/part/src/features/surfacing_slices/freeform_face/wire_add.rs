@@ -51,25 +51,27 @@ pub(crate) fn add_face(
     _: &mut PartEvaluationService,
     args: &Value,
 ) -> AddedFeature {
-    let kind = KIND_FACE;
-    let source = SourceArgs { args, kind };
+    let corners = parse_face_corners(args)?;
+    let operation = cage(corners.to_vec(), vec![vec![0, 1, 2, 3]]);
+    let settings = (None, SurfacingEvalOptions::default());
+    let refs = SurfacingInputRefs::default();
+    finalize_from_sources(doc, KIND_FACE, operation, refs, settings)
+}
+
+fn parse_face_corners(args: &Value) -> Result<[[f64; 3]; 4], DomainError> {
+    let source = SourceArgs {
+        args,
+        kind: KIND_FACE,
+    };
     let given = args.get("corners").cloned().unwrap_or_default();
     let label = format!("{} {given}", source.label("corners"));
     let corners: [[f64; 3]; 4] =
         serde_json::from_value(given).map_err(|cause| wire_err(&label, cause))?;
     if !goes_around(&corners) {
-        let expected = "four corners in the order around a face without an inward corner";
-        return Err(wire_err(label, expected));
+        let msg = "four corners in the order around a face without an inward corner";
+        return Err(wire_err(label, msg));
     }
-    let operation = cage(corners.to_vec(), vec![vec![0, 1, 2, 3]]);
-    let settings = (None, SurfacingEvalOptions::default());
-    finalize_from_sources(
-        doc,
-        kind,
-        operation,
-        SurfacingInputRefs::default(),
-        settings,
-    )
+    Ok(corners)
 }
 
 /// Each corner turns to the same side. Two equal corners, or crossed sides, do not.
@@ -89,24 +91,38 @@ pub(crate) fn add_converted(
     eval: &mut PartEvaluationService,
     args: &Value,
 ) -> AddedFeature {
-    let kind = KIND_CONVERT;
-    let source = SourceArgs { args, kind };
+    let source = SourceArgs {
+        args,
+        kind: KIND_CONVERT,
+    };
     let faces = [
         source.count("facesLength", GRID_FACES)?,
         source.count("facesWidth", GRID_FACES)?,
     ];
     let label = source.label("surface");
+    let surface = resolve_untrimmed_surface(doc, eval, &source, &label)?;
+    let (verts, cage_faces) =
+        grid_cage(&surface.patch, faces).map_err(|cause| wire_err(&label, cause))?;
+    let refs = single_body_refs(surface.geom_ref);
+    let settings = (
+        Some(CurveEditRecipe::FreeformGrid { faces }),
+        SurfacingEvalOptions::default(),
+    );
+    finalize_from_sources(doc, KIND_CONVERT, cage(verts, cage_faces), refs, settings)
+}
+
+fn resolve_untrimmed_surface(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    source: &SourceArgs<'_>,
+    label: &str,
+) -> Result<ResolvedSurfaceInput, DomainError> {
     let key = source.required("surface")?;
-    let surface = resolve_canonical_surface(doc, eval, 0, key, "", &label)?;
+    let surface = resolve_canonical_surface(doc, eval, 0, key, "", label)?;
     if is_trimmed(&surface) {
         return Err(wire_err(label, "a face with four sides and no trims"));
     }
-    let (vertices, cage_faces) =
-        grid_cage(&surface.patch, faces).map_err(|cause| wire_err(&label, cause))?;
-    let refs = single_body_refs(surface.geom_ref);
-    let recipe = Some(CurveEditRecipe::FreeformGrid { faces });
-    let settings = (recipe, SurfacingEvalOptions::default());
-    finalize_from_sources(doc, kind, cage(vertices, cage_faces), refs, settings)
+    Ok(surface)
 }
 
 fn is_trimmed(surface: &ResolvedSurfaceInput) -> bool {

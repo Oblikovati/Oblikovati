@@ -25,14 +25,22 @@ pub(crate) fn link_expressions(
     let mut trial = doc.clone();
     let (tried, ids) = with_parameters(&mut trial, args, &found)?;
     let definition = build(&mut trial, &tried)?;
-    let reads = definition.reads();
-    let is_read = |id: &u64| reads.keys().contains(&FeatureReadKey::Parameter(*id));
-    let kept = found.into_iter().zip(ids);
-    let kept: Vec<_> = kept
-        .filter(|(_, id)| is_read(id))
-        .map(|(argument, _)| argument)
-        .collect();
+    let kept = filter_read_expressions(found, ids, &definition);
     Ok(with_parameters(doc, args, &kept)?.0)
+}
+
+fn filter_read_expressions(
+    found: Vec<(String, String)>,
+    ids: Vec<u64>,
+    definition: &PartFeatureDefinition,
+) -> Vec<(String, String)> {
+    let reads = definition.reads();
+    found
+        .into_iter()
+        .zip(ids)
+        .filter(|(_, id)| reads.keys().contains(&FeatureReadKey::Parameter(*id)))
+        .map(|(argument, _)| argument)
+        .collect()
 }
 
 /// The place (a JSON pointer) and the text of each length or angle that is an expression of
@@ -107,23 +115,34 @@ pub(crate) fn adopt_parameters(
     let reads = definition.reads();
     let mut names = Vec::new();
     for key in reads.keys() {
-        let FeatureReadKey::Parameter(id) = key else {
-            continue;
-        };
-        if doc.parameters().get(*id).is_some() {
-            continue;
-        }
-        let made = copy.parameters().get(*id);
-        let made = made.ok_or_else(|| wire_err(format!("parameter {id}"), "a parameter"))?;
-        let (added, name, _) = doc.add_model_parameter(&made.source)?;
-        names.push(name);
-        if added != *id {
-            remove_parameters(doc, &names)?;
-            let subject = format!("parameter {added} of an edited feature");
-            return Err(wire_err(subject, format!("the number {id}")));
+        if let FeatureReadKey::Parameter(id) = key {
+            adopt_one_parameter(doc, copy, *id, &mut names)?;
         }
     }
     Ok(names)
+}
+
+fn adopt_one_parameter(
+    doc: &mut PartDocument,
+    copy: &PartDocument,
+    id: u64,
+    names: &mut Vec<String>,
+) -> Result<(), DomainError> {
+    if doc.parameters().get(id).is_some() {
+        return Ok(());
+    }
+    let made = copy
+        .parameters()
+        .get(id)
+        .ok_or_else(|| wire_err(format!("parameter {id}"), "a parameter"))?;
+    let (added, name, _) = doc.add_model_parameter(&made.source)?;
+    names.push(name);
+    if added != id {
+        remove_parameters(doc, names)?;
+        let subject = format!("parameter {added} of an edited feature");
+        return Err(wire_err(subject, format!("the number {id}")));
+    }
+    Ok(())
 }
 
 /// Remove the parameters of an edit that did not succeed.
