@@ -23,32 +23,32 @@ struct SketchSegment2D {
     )
 )]
 pub fn is_interior_diagonal_curve(geometry: &Sketch2D, candidate: SketchEntityId) -> bool {
-    let Some(line) = geometry.lines().iter().find(|l| l.id == candidate) else {
+    let Some(mid) = non_construction_line_midpoint(geometry, candidate) else {
         return false;
     };
-    if matches!(geometry.is_construction(candidate), Ok(true)) {
-        return false;
-    }
-    let (Ok(p0), Ok(p1)) = (
-        geometry.point(line.endpoints[0]),
-        geometry.point(line.endpoints[1]),
-    ) else {
-        return false;
-    };
-    let mid = [
-        0.5 * (p0.position[0] + p1.position[0]),
-        0.5 * (p0.position[1] + p1.position[1]),
-    ];
-    let others: Vec<SketchSegment2D> = non_construction_segments(geometry)
+    let others: Vec<_> = non_construction_segments(geometry)
         .into_iter()
         .filter(|seg| seg.id != candidate)
         .collect();
-    if others.len() < 3 {
-        return false;
+    others.len() >= 3
+        && collect_closed_loops(&others)
+            .iter()
+            .any(|poly| point_strictly_inside_polygon(mid, poly))
+}
+
+fn non_construction_line_midpoint(geometry: &Sketch2D, id: SketchEntityId) -> Option<[f64; 2]> {
+    let line = geometry.lines().iter().find(|l| l.id == id)?;
+    if matches!(geometry.is_construction(id), Ok(true)) {
+        return None;
     }
-    collect_closed_loops(&others)
-        .iter()
-        .any(|poly| point_strictly_inside_polygon(mid, poly))
+    let (p0, p1) = (
+        geometry.point(line.endpoints[0]).ok()?,
+        geometry.point(line.endpoints[1]).ok()?,
+    );
+    Some([
+        0.5 * (p0.position[0] + p1.position[0]),
+        0.5 * (p0.position[1] + p1.position[1]),
+    ])
 }
 
 /// Walk connected non-construction boundary curves starting at `seed` when
@@ -65,60 +65,63 @@ pub fn chain_sketch_boundary_loop(
     geometry: &Sketch2D,
     seed: SketchEntityId,
 ) -> Vec<SketchEntityId> {
-    if matches!(geometry.is_construction(seed), Ok(true)) {
+    if matches!(geometry.is_construction(seed), Ok(true))
+        || is_interior_diagonal_curve(geometry, seed)
+    {
         return Vec::new();
     }
-    if geometry.circles().iter().any(|c| c.id == seed)
-        || geometry.ellipses().iter().any(|e| e.id() == seed)
-    {
+    if is_closed_conic(geometry, seed) {
         return vec![seed];
     }
-    if is_interior_diagonal_curve(geometry, seed) {
-        return Vec::new();
-    }
-    let segments: Vec<SketchSegment2D> = non_construction_segments(geometry)
+    let segments: Vec<_> = non_construction_segments(geometry)
         .into_iter()
         .filter(|seg| !is_interior_diagonal_curve(geometry, seg.id))
         .collect();
-    let Some(seed_idx) = segments.iter().position(|seg| seg.id == seed) else {
+    let Some(idx) = segments.iter().position(|seg| seg.id == seed) else {
         return Vec::new();
     };
-    if let Some(loop_ids) = find_closed_loop_from(&segments, seed_idx) {
-        return loop_ids;
-    }
-    collect_open_chain(&segments, seed_idx)
+    find_closed_loop_from(&segments, idx).unwrap_or_else(|| collect_open_chain(&segments, idx))
+}
+
+fn is_closed_conic(geometry: &Sketch2D, id: SketchEntityId) -> bool {
+    geometry.circles().iter().any(|c| c.id == id)
+        || geometry.ellipses().iter().any(|e| e.id() == id)
 }
 
 fn non_construction_segments(geometry: &Sketch2D) -> Vec<SketchSegment2D> {
     let mut segments = Vec::new();
     for line in geometry.lines() {
-        if matches!(geometry.is_construction(line.id), Ok(true)) {
-            continue;
-        }
-        if let (Ok(p0), Ok(p1)) = (
-            geometry.point(line.endpoints[0]),
-            geometry.point(line.endpoints[1]),
-        ) {
-            segments.push(SketchSegment2D {
-                id: line.id,
-                start: p0.position,
-                end: p1.position,
-            });
-        }
+        push_if_regular(
+            geometry,
+            line.id,
+            line.endpoints[0],
+            line.endpoints[1],
+            &mut segments,
+        );
     }
     for arc in geometry.arcs() {
-        if matches!(geometry.is_construction(arc.id), Ok(true)) {
-            continue;
-        }
-        if let (Ok(p0), Ok(p1)) = (geometry.point(arc.start), geometry.point(arc.end)) {
-            segments.push(SketchSegment2D {
-                id: arc.id,
-                start: p0.position,
-                end: p1.position,
-            });
-        }
+        push_if_regular(geometry, arc.id, arc.start, arc.end, &mut segments);
     }
     segments
+}
+
+fn push_if_regular(
+    geometry: &Sketch2D,
+    id: SketchEntityId,
+    start_id: SketchEntityId,
+    end_id: SketchEntityId,
+    out: &mut Vec<SketchSegment2D>,
+) {
+    if matches!(geometry.is_construction(id), Ok(true)) {
+        return;
+    }
+    if let (Ok(p0), Ok(p1)) = (geometry.point(start_id), geometry.point(end_id)) {
+        out.push(SketchSegment2D {
+            id,
+            start: p0.position,
+            end: p1.position,
+        });
+    }
 }
 
 fn find_closed_loop_from(
@@ -165,76 +168,88 @@ fn dfs_loop(
 }
 
 fn collect_open_chain(segments: &[SketchSegment2D], seed_idx: usize) -> Vec<SketchEntityId> {
-    let mut used = BTreeSet::new();
+    let mut used = BTreeSet::from([seed_idx]);
     let mut chain = vec![segments[seed_idx]];
-    used.insert(seed_idx);
-    loop {
-        let mut added = false;
-        let head = chain[0].start;
-        let tail = chain[chain.len() - 1].end;
-        for (idx, &seg) in segments.iter().enumerate() {
-            if used.contains(&idx) {
-                continue;
-            }
-            if dist2(tail, seg.start) <= POINT_TOL {
-                chain.push(seg);
-            } else if dist2(tail, seg.end) <= POINT_TOL {
-                chain.push(SketchSegment2D {
-                    id: seg.id,
-                    start: seg.end,
-                    end: seg.start,
-                });
-            } else if dist2(head, seg.end) <= POINT_TOL {
-                chain.insert(0, seg);
-            } else if dist2(head, seg.start) <= POINT_TOL {
-                chain.insert(
-                    0,
-                    SketchSegment2D {
-                        id: seg.id,
-                        start: seg.end,
-                        end: seg.start,
-                    },
-                );
-            } else {
-                continue;
-            }
-            used.insert(idx);
-            added = true;
-            break;
+    while extend_open_chain_once(segments, &mut used, &mut chain) {}
+    chain.into_iter().map(|s| s.id).collect()
+}
+
+fn extend_open_chain_once(
+    segments: &[SketchSegment2D],
+    used: &mut BTreeSet<usize>,
+    chain: &mut Vec<SketchSegment2D>,
+) -> bool {
+    let (head, tail) = (chain[0].start, chain[chain.len() - 1].end);
+    for (idx, &seg) in segments.iter().enumerate() {
+        if used.contains(&idx) {
+            continue;
         }
-        if !added {
-            break;
+        if attach_segment(chain, head, tail, seg) {
+            used.insert(idx);
+            return true;
         }
     }
-    chain.into_iter().map(|s| s.id).collect()
+    false
+}
+
+fn attach_segment(
+    chain: &mut Vec<SketchSegment2D>,
+    head: [f64; 2],
+    tail: [f64; 2],
+    seg: SketchSegment2D,
+) -> bool {
+    let rev = SketchSegment2D {
+        id: seg.id,
+        start: seg.end,
+        end: seg.start,
+    };
+    if dist2(tail, seg.start) <= POINT_TOL {
+        chain.push(seg);
+    } else if dist2(tail, seg.end) <= POINT_TOL {
+        chain.push(rev);
+    } else if dist2(head, seg.end) <= POINT_TOL {
+        chain.insert(0, seg);
+    } else if dist2(head, seg.start) <= POINT_TOL {
+        chain.insert(0, rev);
+    } else {
+        return false;
+    }
+    true
 }
 
 fn collect_closed_loops(segments: &[SketchSegment2D]) -> Vec<Vec<[f64; 2]>> {
     let mut loops = Vec::new();
     let mut seen_sets: BTreeSet<Vec<u64>> = BTreeSet::new();
     for start_idx in 0..segments.len() {
-        let seed = segments[start_idx];
-        let mut visited = vec![false; segments.len()];
-        visited[start_idx] = true;
-        let mut pts = vec![seed.start, seed.end];
-        let mut ids = vec![seed.id.0];
-        let mut found = BTreeMap::new();
-        dfs_all_loops(
-            segments,
-            seed.start,
-            seed.end,
-            &mut visited,
-            &mut pts,
-            &mut ids,
-            &mut found,
-        );
-        for (key, poly) in found {
+        for (key, poly) in loops_starting_at(segments, start_idx) {
             if seen_sets.insert(key) {
                 loops.push(poly);
             }
         }
     }
     loops
+}
+
+fn loops_starting_at(
+    segments: &[SketchSegment2D],
+    start_idx: usize,
+) -> BTreeMap<Vec<u64>, Vec<[f64; 2]>> {
+    let seed = segments[start_idx];
+    let mut visited = vec![false; segments.len()];
+    visited[start_idx] = true;
+    let mut pts = vec![seed.start, seed.end];
+    let mut ids = vec![seed.id.0];
+    let mut found = BTreeMap::new();
+    dfs_all_loops(
+        segments,
+        seed.start,
+        seed.end,
+        &mut visited,
+        &mut pts,
+        &mut ids,
+        &mut found,
+    );
+    found
 }
 
 fn dfs_all_loops(
@@ -257,23 +272,28 @@ fn dfs_all_loops(
         return;
     }
     for (idx, seg) in segments.iter().enumerate() {
-        if visited[idx] {
-            continue;
+        if let Some(next) = (!visited[idx])
+            .then(|| next_endpoint(current, *seg))
+            .flatten()
+        {
+            visited[idx] = true;
+            pts.push(next);
+            ids.push(seg.id.0);
+            dfs_all_loops(segments, target, next, visited, pts, ids, out);
+            ids.pop();
+            pts.pop();
+            visited[idx] = false;
         }
-        let next = if dist2(current, seg.start) <= POINT_TOL {
-            seg.end
-        } else if dist2(current, seg.end) <= POINT_TOL {
-            seg.start
-        } else {
-            continue;
-        };
-        visited[idx] = true;
-        pts.push(next);
-        ids.push(seg.id.0);
-        dfs_all_loops(segments, target, next, visited, pts, ids, out);
-        ids.pop();
-        pts.pop();
-        visited[idx] = false;
+    }
+}
+
+fn next_endpoint(current: [f64; 2], seg: SketchSegment2D) -> Option<[f64; 2]> {
+    if dist2(current, seg.start) <= POINT_TOL {
+        Some(seg.end)
+    } else if dist2(current, seg.end) <= POINT_TOL {
+        Some(seg.start)
+    } else {
+        None
     }
 }
 
