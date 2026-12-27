@@ -22,7 +22,7 @@ use martensite_tkprim::brep_prim_api::{
 use oblikovati_api::wire::*;
 use oblikovati_foundation::DocumentId;
 use serde_json::{Value, json};
-use std::path::PathBuf;
+use std::{collections::BTreeMap, path::PathBuf};
 
 fn cube(at: f64) -> Shape {
     let from = Point3::new(at, 0.0, 0.0);
@@ -153,20 +153,24 @@ fn two_shells_are_two_surfaces() {
     assert_eq!(column(&bodies, "kind"), [surface.clone(), surface]);
 }
 
-/// The text of a STEP file with a name for each entity, in the sequence of `names`.
+/// The text of a STEP file with a name for each entity. The names of one kind of entity go to it in
+/// their sequence. The sequence of the kinds in the file is not constant.
 fn named_file(shapes: &[&Shape], names: &[(&str, &str)]) -> String {
     let format = ExportFormat::Step {
         schema: StepSchema::Ap214,
     };
     let file = encode_shapes(shapes, format, "part").unwrap();
     let mut text = String::from_utf8(file.bytes).unwrap();
-    let mut from = 0;
+    let mut ends = BTreeMap::new();
     for (entity, name) in names {
+        let from = ends.get(entity).copied().unwrap_or(0);
         let start = text[from..].find(&format!("{entity}('")).expect(entity);
         let open = from + start + entity.len() + 2;
         let close = open + text[open..].find('\'').unwrap();
         text.replace_range(open..close, name);
-        from = open;
+        let moved = |end: &mut usize| *end = *end + name.len() - (close - open);
+        ends.values_mut().filter(|end| **end > open).for_each(moved);
+        let _ = ends.insert(entity, open);
     }
     text
 }
