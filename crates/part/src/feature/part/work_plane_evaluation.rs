@@ -29,20 +29,13 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         id: FeatureId,
         definition: &WorkPlaneExtendedDefinition,
     ) -> Result<(), PartFeatureFailure<EvaluationFailure>> {
-        let feature = snapshot.work_geometry.get(id).map_err(|_| {
-            PartFeatureFailure::Datum(Box::new(WorkGeometryError::Unavailable {
-                feature: id,
-                expected: "work plane",
-            }))
-        })?;
+        let feature = require_work_plane_feature(snapshot, id)?;
         feature
             .validate_plane_metadata()
             .map_err(|cause| PartFeatureFailure::Metadata(Box::new(cause)))?;
+        let resolver = self.work_geometry_resolver(snapshot, backend);
         let plane = definition
-            .evaluate(
-                &snapshot.parameters,
-                &self.work_geometry_resolver(snapshot, backend),
-            )
+            .evaluate(&snapshot.parameters, &resolver)
             .map_err(|cause| PartFeatureFailure::Datum(Box::new(cause)))?;
         self.datums
             .insert_evaluated_plane(id, feature, plane)
@@ -195,19 +188,8 @@ impl WorkPlaneExtendedResolver for PartWorkPlaneResolver<'_> {
         curve: crate::sketch::SketchEntityId,
         at_end: bool,
     ) -> Result<SketchPlane, WorkGeometryError> {
-        let spatial = self.snapshot.sketches.spatial(sketch).ok_or_else(|| {
-            WorkGeometryError::Frame(crate::sketch::SketchError::Definition(format!(
-                "spatial sketch {sketch:?}: expected an existing 3D sketch"
-            )))
-        })?;
-        let helix = spatial.helix(curve).ok_or_else(|| {
-            WorkGeometryError::Frame(crate::sketch::SketchError::Definition(format!(
-                "spatial sketch {sketch:?} curve {curve:?}: expected an existing helical curve"
-            )))
-        })?;
-        let (origin, normal) = helix.endpoint(at_end).map_err(|cause| {
-            WorkGeometryError::Frame(crate::sketch::SketchError::Definition(cause))
-        })?;
+        let (origin, normal) =
+            resolve_spatial_helix_endpoint(self.snapshot, sketch, curve, at_end)?;
         SketchPlane::from_origin_normal(
             origin,
             normal,
@@ -215,6 +197,41 @@ impl WorkPlaneExtendedResolver for PartWorkPlaneResolver<'_> {
         )
         .map_err(WorkGeometryError::Frame)
     }
+}
+
+fn require_work_plane_feature(
+    snapshot: &DocumentSnapshot,
+    id: FeatureId,
+) -> Result<
+    &crate::feature::AuthoredFeature<super::PartFeatureDefinition>,
+    PartFeatureFailure<EvaluationFailure>,
+> {
+    snapshot.work_geometry.get(id).map_err(|_| {
+        PartFeatureFailure::Datum(Box::new(WorkGeometryError::Unavailable {
+            feature: id,
+            expected: "work plane",
+        }))
+    })
+}
+
+fn resolve_spatial_helix_endpoint(
+    snapshot: &DocumentSnapshot,
+    sketch: crate::document_sketch::DocumentSketchId,
+    curve: crate::sketch::SketchEntityId,
+    at_end: bool,
+) -> Result<([f64; 3], [f64; 3]), WorkGeometryError> {
+    let err = |msg| WorkGeometryError::Frame(crate::sketch::SketchError::Definition(msg));
+    let spatial = snapshot.sketches.spatial(sketch).ok_or_else(|| {
+        err(format!(
+            "spatial sketch {sketch:?}: expected an existing 3D sketch"
+        ))
+    })?;
+    let helix = spatial.helix(curve).ok_or_else(|| {
+        err(format!(
+            "spatial sketch {sketch:?} curve {curve:?}: expected an existing helical curve"
+        ))
+    })?;
+    helix.endpoint(at_end).map_err(err)
 }
 
 fn resolve_body_entity<T>(

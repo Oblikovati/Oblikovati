@@ -7,35 +7,34 @@ use std::collections::{BTreeMap, BTreeSet};
 pub(super) fn with_replacement_reads(
     mut sequence: FeatureSequence<PartFeatureDefinition>,
 ) -> Result<FeatureSequence<PartFeatureDefinition>, PartFeatureProgramError> {
-    let mut owners = BTreeMap::new();
-    let mut names = BTreeMap::new();
-    let mut surfacing_ids = BTreeSet::new();
-    let mut updates = Vec::new();
-    for feature in sequence.features() {
-        let id = feature.id();
-        let reads = feature.reads();
-        let extended = replacement_footprint(reads, &owners);
-        if extended != *reads {
-            updates.push((id, feature.definition().clone(), extended));
-        }
-        if matches!(feature.definition(), PartFeatureDefinition::Surfacing(_)) {
-            surfacing_ids.insert(id);
-        }
-        track_replacement(
-            &mut owners,
-            &names,
-            &surfacing_ids,
-            id,
-            feature.definition(),
-        );
-        names.insert(feature.name(), id);
-    }
+    let updates = collect_replacement_updates(&sequence);
     for (id, definition, extended) in updates {
         sequence
             .replace(id, definition, extended)
             .map_err(PartFeatureProgramError::Sequence)?;
     }
     Ok(sequence)
+}
+
+fn collect_replacement_updates(
+    sequence: &FeatureSequence<PartFeatureDefinition>,
+) -> Vec<(FeatureId, PartFeatureDefinition, FeatureReadFootprint)> {
+    let (mut owners, mut names, mut surfacing) =
+        (BTreeMap::new(), BTreeMap::new(), BTreeSet::new());
+    let mut updates = Vec::new();
+    for feature in sequence.features() {
+        let id = feature.id();
+        let extended = replacement_footprint(feature.reads(), &owners);
+        if extended != *feature.reads() {
+            updates.push((id, feature.definition().clone(), extended));
+        }
+        if matches!(feature.definition(), PartFeatureDefinition::Surfacing(_)) {
+            surfacing.insert(id);
+        }
+        track_replacement(&mut owners, &names, &surfacing, id, feature.definition());
+        names.insert(feature.name(), id);
+    }
+    updates
 }
 
 fn replacement_footprint(
@@ -59,6 +58,12 @@ fn replacement_footprint(
     FeatureReadFootprint::new(keys, reads.has_unattributed_reads())
 }
 
+enum ReplacementEffect {
+    None,
+    NewBody,
+    Replace(FeatureId),
+}
+
 fn track_replacement(
     owners: &mut BTreeMap<FeatureId, FeatureId>,
     names: &BTreeMap<&str, FeatureId>,
@@ -66,138 +71,175 @@ fn track_replacement(
     id: FeatureId,
     definition: &PartFeatureDefinition,
 ) {
-    let source = match definition {
-        PartFeatureDefinition::SketchPrism(prism) => {
-            track_prism_replacement(owners, id, prism);
-            return;
-        }
-        PartFeatureDefinition::SketchLoft(_) => {
+    if let PartFeatureDefinition::SketchPrism(prism) = definition {
+        track_prism_replacement(owners, id, prism);
+        return;
+    }
+    match replacement_effect(definition, names, surfacing_ids) {
+        ReplacementEffect::None => {}
+        ReplacementEffect::NewBody => {
             owners.insert(id, id);
-            return;
         }
-        PartFeatureDefinition::SketchRevolve(revolve) => match revolve.boolean_target() {
-            Some((_, _, source)) => source,
-            None => {
-                owners.insert(id, id);
-                return;
-            }
-        },
-        PartFeatureDefinition::SketchCoil(coil) => match coil.boolean_target() {
-            Some((_, _, source)) => source,
-            None => {
-                owners.insert(id, id);
-                return;
-            }
-        },
-        PartFeatureDefinition::SketchEmboss(emboss) => emboss.target_body().1,
-        PartFeatureDefinition::SketchRib(rib) => rib.target_body().1,
-        PartFeatureDefinition::SketchDecal(decal) => decal.target_body().1,
-        PartFeatureDefinition::SketchSweep(sweep) => match sweep.boolean_target() {
-            Some((_, _, source)) => source,
-            None => {
-                owners.insert(id, id);
-                return;
-            }
-        },
-        PartFeatureDefinition::Fillet(fillet) => fillet.body_source(),
-        PartFeatureDefinition::Chamfer(chamfer) => chamfer.body_source(),
-        PartFeatureDefinition::Hole(hole) => hole.body_source(),
-        PartFeatureDefinition::Slot(slot) => slot.body_source(),
-        PartFeatureDefinition::Combine(combine) => combine.base_source(),
-        PartFeatureDefinition::CopyObject(copy) => {
-            if copy.replaces_target_body()
-                && let Some(target) = copy.existing_target_source()
-            {
-                target
+        ReplacementEffect::Replace(source) => reassign_owner(owners, source, id),
+    }
+}
+
+fn replacement_effect(
+    definition: &PartFeatureDefinition,
+    names: &BTreeMap<&str, FeatureId>,
+    surfacing_ids: &BTreeSet<FeatureId>,
+) -> ReplacementEffect {
+    sketch_body_effect(definition)
+        .or_else(|| modify_body_effect(definition))
+        .or_else(|| surface_or_pattern_effect(definition, names, surfacing_ids))
+        .unwrap_or(ReplacementEffect::None)
+}
+
+fn sketch_body_effect(definition: &PartFeatureDefinition) -> Option<ReplacementEffect> {
+    use PartFeatureDefinition as D;
+    use ReplacementEffect as E;
+    let opt = |target: Option<FeatureId>| target.map_or(E::NewBody, E::Replace);
+    Some(match definition {
+        D::SketchLoft(_) => E::NewBody,
+        D::SketchRevolve(r) => opt(r.boolean_target().map(|(_, _, s)| s)),
+        D::SketchCoil(c) => opt(c.boolean_target().map(|(_, _, s)| s)),
+        D::SketchSweep(s) => opt(s.boolean_target().map(|(_, _, src)| src)),
+        D::SketchEmboss(e) => E::Replace(e.target_body().1),
+        D::SketchRib(r) => E::Replace(r.target_body().1),
+        D::SketchDecal(d) => E::Replace(d.target_body().1),
+        _ => return None,
+    })
+}
+
+fn modify_body_effect(definition: &PartFeatureDefinition) -> Option<ReplacementEffect> {
+    dressup_body_effect(definition).or_else(|| edit_body_effect(definition))
+}
+
+fn dressup_body_effect(definition: &PartFeatureDefinition) -> Option<ReplacementEffect> {
+    use PartFeatureDefinition as D;
+    use ReplacementEffect::Replace as R;
+    Some(match definition {
+        D::Fillet(f) => R(f.body_source()),
+        D::Chamfer(c) => R(c.body_source()),
+        D::Hole(h) => R(h.body_source()),
+        D::Slot(s) => R(s.body_source()),
+        D::Combine(c) => R(c.base_source()),
+        D::Draft(d) => R(d.body_source()),
+        D::Thread(t) => R(t.body_source()),
+        D::Shell(s) => R(s.body_source()),
+        D::BendPart(b) => R(b.body_source()),
+        D::MoveBody(m) => R(m.body_source()),
+        _ => return None,
+    })
+}
+
+fn edit_body_effect(definition: &PartFeatureDefinition) -> Option<ReplacementEffect> {
+    use PartFeatureDefinition as D;
+    use ReplacementEffect::Replace as R;
+    Some(match definition {
+        D::DirectEdit(d) => R(d.body_source()),
+        D::DeleteFace(d) => R(d.body_source()),
+        D::ReplaceFace(r) => R(r.body_source()),
+        D::Split(s) => R(s.body_source()),
+        D::Mark(m) => R(m.body_source()),
+        D::Finish(f) => R(f.body_source()),
+        D::IMate(i) => R(i.body_source()),
+        D::RepairBodies(r) => R(r.body_source()),
+        D::DeleteBody(d) => R(d.source()),
+        _ => return None,
+    })
+}
+
+fn surface_or_pattern_effect(
+    definition: &PartFeatureDefinition,
+    names: &BTreeMap<&str, FeatureId>,
+    surfacing_ids: &BTreeSet<FeatureId>,
+) -> Option<ReplacementEffect> {
+    surface_body_effect(definition, names)
+        .or_else(|| pattern_body_effect(definition, surfacing_ids))
+}
+
+fn surface_body_effect(
+    definition: &PartFeatureDefinition,
+    names: &BTreeMap<&str, FeatureId>,
+) -> Option<ReplacementEffect> {
+    new_or_copy_surface_effect(definition).or_else(|| modify_surface_effect(definition, names))
+}
+
+fn new_or_copy_surface_effect(definition: &PartFeatureDefinition) -> Option<ReplacementEffect> {
+    use PartFeatureDefinition as D;
+    use ReplacementEffect as E;
+    Some(match definition {
+        D::CopyObject(c) if c.replaces_target_body() => {
+            c.existing_target_source().map_or(E::NewBody, E::Replace)
+        }
+        D::CopyObject(_)
+        | D::Stitch(_)
+        | D::RuledSurface(_)
+        | D::FitMeshFace(_)
+        | D::Freeform(_)
+        | D::NonParametricBase(_) => E::NewBody,
+        _ => return None,
+    })
+}
+
+fn modify_surface_effect(
+    definition: &PartFeatureDefinition,
+    names: &BTreeMap<&str, FeatureId>,
+) -> Option<ReplacementEffect> {
+    use PartFeatureDefinition as D;
+    use ReplacementEffect as E;
+    Some(match definition {
+        D::ThickenOffset(t) if t.replaces_target_body() => E::Replace(t.body_source()),
+        D::ThickenOffset(_) => E::NewBody,
+        D::Sculpt(s) => s.target_solid_source().map_or(E::NewBody, E::Replace),
+        D::SurfaceTrim(t) => E::Replace(t.body_source()),
+        D::ExtendSurface(e) => E::Replace(e.body_source()),
+        D::Surfacing(d) => d
+            .in_place_target_feature_name()
+            .and_then(|n| names.get(n).copied())
+            .map_or(E::NewBody, E::Replace),
+        _ => return None,
+    })
+}
+
+fn pattern_body_effect(
+    definition: &PartFeatureDefinition,
+    surfacing_ids: &BTreeSet<FeatureId>,
+) -> Option<ReplacementEffect> {
+    use PartFeatureDefinition as D;
+    use ReplacementEffect::Replace as R;
+    Some(match definition {
+        D::Mirror(m) => mirror_replacement_effect(m, surfacing_ids),
+        D::CircularPattern(p) => R(p.recipe().sources[0]),
+        D::RectangularPattern(p) => R(p.recipe().sources[0]),
+        D::SketchDrivenPattern(p) => R(p.recipe().sources[0]),
+        _ => return None,
+    })
+}
+
+fn mirror_replacement_effect(
+    mirror: &crate::feature::mirror::MirrorDefinition,
+    surfacing_ids: &BTreeSet<FeatureId>,
+) -> ReplacementEffect {
+    use crate::feature::mirror::MirrorMode;
+    use ReplacementEffect as E;
+    match mirror.mode() {
+        MirrorMode::Features => {
+            let s = &mirror.recipe().sources;
+            let all_surf = !s.is_empty() && s.iter().all(|id| surfacing_ids.contains(id));
+            if all_surf {
+                E::NewBody
             } else {
-                owners.insert(id, id);
-                return;
+                E::Replace(s[0])
             }
         }
-        PartFeatureDefinition::DirectEdit(direct) => direct.body_source(),
-        PartFeatureDefinition::Draft(draft) => draft.body_source(),
-        PartFeatureDefinition::Thread(thread) => thread.body_source(),
-        PartFeatureDefinition::DeleteFace(delete_face) => delete_face.body_source(),
-        PartFeatureDefinition::ReplaceFace(replace_face) => replace_face.body_source(),
-        PartFeatureDefinition::ThickenOffset(thicken) => {
-            if thicken.replaces_target_body() {
-                thicken.body_source()
-            } else {
-                owners.insert(id, id);
-                return;
-            }
-        }
-        PartFeatureDefinition::Stitch(_) => {
-            owners.insert(id, id);
-            return;
-        }
-        PartFeatureDefinition::Sculpt(sculpt) => {
-            if let Some(source) = sculpt.target_solid_source() {
-                source
-            } else {
-                owners.insert(id, id);
-                return;
-            }
-        }
-        PartFeatureDefinition::Split(split) => split.body_source(),
-        PartFeatureDefinition::SurfaceTrim(trim) => trim.body_source(),
-        PartFeatureDefinition::Mark(mark) => mark.body_source(),
-        PartFeatureDefinition::Finish(finish) => finish.body_source(),
-        PartFeatureDefinition::IMate(imate) => imate.body_source(),
-        PartFeatureDefinition::ExtendSurface(extend) => extend.body_source(),
-        PartFeatureDefinition::RuledSurface(_)
-        | PartFeatureDefinition::FitMeshFace(_)
-        | PartFeatureDefinition::Freeform(_)
-        | PartFeatureDefinition::NonParametricBase(_) => {
-            owners.insert(id, id);
-            return;
-        }
-        PartFeatureDefinition::Surfacing(def) => {
-            if let Some(target_name) = def.in_place_target_feature_name()
-                && let Some(&target_id) = names.get(target_name)
-            {
-                target_id
-            } else {
-                owners.insert(id, id);
-                return;
-            }
-        }
-        PartFeatureDefinition::RepairBodies(repair) => repair.body_source(),
-        PartFeatureDefinition::Shell(shell) => shell.body_source(),
-        PartFeatureDefinition::BendPart(bend) => bend.body_source(),
-        PartFeatureDefinition::MoveBody(motion) => motion.body_source(),
-        PartFeatureDefinition::Mirror(mirror) => match mirror.mode() {
-            crate::feature::mirror::MirrorMode::Features => {
-                if !mirror.recipe().sources.is_empty()
-                    && mirror
-                        .recipe()
-                        .sources
-                        .iter()
-                        .all(|src| surfacing_ids.contains(src))
-                {
-                    owners.insert(id, id);
-                    return;
-                }
-                mirror.recipe().sources[0]
-            }
-            crate::feature::mirror::MirrorMode::Solid => {
-                if mirror.replaces_target_body()
-                    && let Some(source) = mirror.solid_body_source()
-                {
-                    source
-                } else {
-                    owners.insert(id, id);
-                    return;
-                }
-            }
-        },
-        PartFeatureDefinition::CircularPattern(pattern) => pattern.recipe().sources[0],
-        PartFeatureDefinition::RectangularPattern(pattern) => pattern.recipe().sources[0],
-        PartFeatureDefinition::SketchDrivenPattern(pattern) => pattern.recipe().sources[0],
-        PartFeatureDefinition::DeleteBody(delete) => delete.source(),
-        _ => return,
-    };
-    reassign_owner(owners, source, id);
+        MirrorMode::Solid => mirror
+            .replaces_target_body()
+            .then(|| mirror.solid_body_source())
+            .flatten()
+            .map_or(E::NewBody, E::Replace),
+    }
 }
 
 fn track_prism_replacement(

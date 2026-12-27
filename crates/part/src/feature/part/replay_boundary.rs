@@ -11,47 +11,12 @@ impl DocumentSnapshot {
     pub fn part_replay_change(&self, candidate: &Self) -> Option<FeatureReplayRange> {
         let previous = self.effective_work_geometry();
         let current = candidate.effective_work_geometry();
-        let end = current.effective_end();
-        let old_end = previous.effective_end();
-        let shared = old_end.min(end);
-        let mismatch = previous.features()[..shared]
-            .iter()
-            .zip(&current.features()[..shared])
-            .position(|(old, new)| {
-                !old.same_replay_recipe(new)
-                    || self.freeform_cages.get(&old.id().0)
-                        != candidate.freeform_cages.get(&new.id().0)
-            });
-        let mut start = mismatch.or_else(|| (old_end != end).then_some(shared));
-        if !self.sketches.same_evaluated_state(&candidate.sketches) {
-            let Some(changed) = self
-                .sketches
-                .changed_evaluated_sketches(&candidate.sketches)
-            else {
-                return Some(FeatureReplayRange { start: 0, end });
-            };
-            if !changed.is_empty() {
-                let sketch_start = changed_sketch_start(self, candidate, &changed).unwrap_or(0);
-                start = Some(start.map_or(sketch_start, |index| index.min(sketch_start)));
-            }
-        }
-        if !self.parameters.same_evaluated_state(&candidate.parameters) {
-            if let Some(changed) = self
-                .parameters
-                .changed_evaluated_parameters(&candidate.parameters)
-            {
-                let parameter_start =
-                    changed_parameter_start(self, candidate, &changed).unwrap_or(0);
-                start = Some(start.map_or(parameter_start, |index| index.min(parameter_start)));
-            } else if !safe_appended_parameters(self, candidate, &previous, start, old_end, end) {
-                return Some(FeatureReplayRange { start: 0, end });
-            }
-        }
+        let (old_end, end) = (previous.effective_end(), current.effective_end());
+        let mut start = first_feature_mismatch(self, candidate, &previous, &current);
+        start = merge_sketch_change(self, candidate, start)?;
+        start = merge_parameter_change(self, candidate, &previous, start, (old_end, end))?;
         let start = start?;
-        let unknown = previous.features()[..start]
-            .iter()
-            .chain(&current.features()[..start])
-            .any(|feature| feature.reads().has_unattributed_reads());
+        let unknown = has_unattributed_prefix(&previous, &current, start);
         Some(FeatureReplayRange {
             start: if unknown { 0 } else { start },
             end,
@@ -59,13 +24,82 @@ impl DocumentSnapshot {
     }
 }
 
+fn first_feature_mismatch(
+    source: &DocumentSnapshot,
+    candidate: &DocumentSnapshot,
+    previous: &crate::feature::FeatureSequence<super::PartFeatureDefinition>,
+    current: &crate::feature::FeatureSequence<super::PartFeatureDefinition>,
+) -> Option<usize> {
+    let (old_end, end) = (previous.effective_end(), current.effective_end());
+    let shared = old_end.min(end);
+    previous.features()[..shared]
+        .iter()
+        .zip(&current.features()[..shared])
+        .position(|(old, new)| {
+            !old.same_replay_recipe(new)
+                || source.freeform_cages.get(&old.id().0)
+                    != candidate.freeform_cages.get(&new.id().0)
+        })
+        .or_else(|| (old_end != end).then_some(shared))
+}
+
+fn merge_sketch_change(
+    source: &DocumentSnapshot,
+    candidate: &DocumentSnapshot,
+    start: Option<usize>,
+) -> Option<Option<usize>> {
+    if source.sketches.same_evaluated_state(&candidate.sketches) {
+        return Some(start);
+    }
+    let Some(changed) = source
+        .sketches
+        .changed_evaluated_sketches(&candidate.sketches)
+    else {
+        return Some(Some(0));
+    };
+    if changed.is_empty() {
+        return Some(start);
+    }
+    let s = changed_sketch_start(source, candidate, &changed).unwrap_or(0);
+    Some(Some(start.map_or(s, |i| i.min(s))))
+}
+
+fn merge_parameter_change(
+    source: &DocumentSnapshot,
+    candidate: &DocumentSnapshot,
+    previous: &crate::feature::FeatureSequence<super::PartFeatureDefinition>,
+    start: Option<usize>,
+    bounds: (usize, usize),
+) -> Option<Option<usize>> {
+    let (sp, cp) = (&source.parameters, &candidate.parameters);
+    if sp.same_evaluated_state(cp) {
+        return Some(start);
+    }
+    if let Some(changed) = sp.changed_evaluated_parameters(cp) {
+        let p = changed_parameter_start(source, candidate, &changed).unwrap_or(0);
+        return Some(Some(start.map_or(p, |i| i.min(p))));
+    }
+    let ok = safe_appended_parameters(source, candidate, previous, start, bounds);
+    Some(if ok { start } else { Some(0) })
+}
+
+fn has_unattributed_prefix(
+    previous: &crate::feature::FeatureSequence<super::PartFeatureDefinition>,
+    current: &crate::feature::FeatureSequence<super::PartFeatureDefinition>,
+    start: usize,
+) -> bool {
+    previous.features()[..start]
+        .iter()
+        .chain(&current.features()[..start])
+        .any(|feature| feature.reads().has_unattributed_reads())
+}
+
 fn safe_appended_parameters(
     source: &DocumentSnapshot,
     candidate: &DocumentSnapshot,
     previous: &crate::feature::FeatureSequence<super::PartFeatureDefinition>,
     start: Option<usize>,
-    old_end: usize,
-    end: usize,
+    (old_end, end): (usize, usize),
 ) -> bool {
     if start != Some(old_end) || end <= old_end {
         return false;
@@ -76,10 +110,7 @@ fn safe_appended_parameters(
     else {
         return false;
     };
-    if added.is_empty() {
-        return false;
-    }
-    parameter_reader_start(source, previous, &added) == Some(old_end)
+    !added.is_empty() && parameter_reader_start(source, previous, &added) == Some(old_end)
 }
 
 fn changed_reader_start(
@@ -144,21 +175,7 @@ pub(super) fn feature_read_keys(
     if feature.reads().has_unattributed_reads() {
         return None;
     }
-    let reads = match feature.definition() {
-        super::PartFeatureDefinition::SketchPrism(definition) => definition.reads(snapshot).ok()?,
-        super::PartFeatureDefinition::SketchLoft(definition) => definition.reads(snapshot).ok()?,
-        super::PartFeatureDefinition::SketchRevolve(definition) => {
-            definition.reads(snapshot).ok()?
-        }
-        super::PartFeatureDefinition::SketchCoil(definition) => definition.reads(snapshot).ok()?,
-        super::PartFeatureDefinition::SketchEmboss(definition) => {
-            definition.reads(snapshot).ok()?
-        }
-        super::PartFeatureDefinition::SketchRib(definition) => definition.reads(snapshot).ok()?,
-        super::PartFeatureDefinition::SketchDecal(definition) => definition.reads(snapshot).ok()?,
-        super::PartFeatureDefinition::SketchSweep(definition) => definition.reads(snapshot).ok()?,
-        definition => definition.reads(),
-    };
+    let reads = definition_read_footprint(snapshot, feature.definition())?;
     if reads.has_unattributed_reads() {
         return None;
     }
@@ -166,4 +183,22 @@ pub(super) fn feature_read_keys(
         feature.reads().keys().iter().copied().collect();
     keys.extend(reads.keys().iter().copied());
     Some(keys)
+}
+
+fn definition_read_footprint(
+    snapshot: &DocumentSnapshot,
+    definition: &super::PartFeatureDefinition,
+) -> Option<crate::feature::FeatureReadFootprint> {
+    use super::PartFeatureDefinition as D;
+    match definition {
+        D::SketchPrism(d) => d.reads(snapshot).ok(),
+        D::SketchLoft(d) => d.reads(snapshot).ok(),
+        D::SketchRevolve(d) => d.reads(snapshot).ok(),
+        D::SketchCoil(d) => d.reads(snapshot).ok(),
+        D::SketchEmboss(d) => d.reads(snapshot).ok(),
+        D::SketchRib(d) => d.reads(snapshot).ok(),
+        D::SketchDecal(d) => d.reads(snapshot).ok(),
+        D::SketchSweep(d) => d.reads(snapshot).ok(),
+        other => Some(other.reads()),
+    }
 }

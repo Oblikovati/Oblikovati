@@ -217,12 +217,7 @@ fn verify_multibody_refs(
     results: &[Vec<NamedSolid>],
 ) -> Result<(), PartFeatureFailure<EvaluationFailure>> {
     if op == PrismBoolean::Join {
-        let Some(joined) = results.first().and_then(|group| group.first()) else {
-            return Ok(());
-        };
-        return backend
-            .verify_body_reference(joined, &targets[0].1)
-            .map_err(PartFeatureFailure::BodyReference);
+        return verify_joined_ref(backend, &targets[0].1, results);
     }
     for (group, (_, key)) in results.iter().zip(targets) {
         if let [single] = group.as_slice() {
@@ -232,6 +227,19 @@ fn verify_multibody_refs(
         }
     }
     Ok(())
+}
+
+fn verify_joined_ref(
+    backend: &PartKernelEvaluator<'_>,
+    key: &[u8],
+    results: &[Vec<NamedSolid>],
+) -> Result<(), PartFeatureFailure<EvaluationFailure>> {
+    let Some(joined) = results.first().and_then(|g| g.first()) else {
+        return Ok(());
+    };
+    backend
+        .verify_body_reference(joined, key)
+        .map_err(PartFeatureFailure::BodyReference)
 }
 
 fn combined_through_all_span(
@@ -275,17 +283,25 @@ fn allocate_grouped_replacement_slots(
     }
     let total: usize = groups.iter().map(Vec::len).sum();
     let new_slots = allocate_output_slots(feature, total)?;
+    let (replacements, flat) = partition_grouped_slots(old_slots, &new_slots, groups);
+    Ok((new_slots, replacements, flat))
+}
+
+fn partition_grouped_slots(
+    old_slots: &[BodySlot],
+    new_slots: &[BodySlot],
+    groups: Vec<Vec<NamedSolid>>,
+) -> (Vec<(BodySlot, BTreeSet<BodySlot>)>, Vec<NamedSolid>) {
     let mut cursor = 0usize;
     let mut replacements = Vec::with_capacity(old_slots.len());
-    let mut flat = Vec::with_capacity(total);
+    let mut flat = Vec::with_capacity(new_slots.len());
     for (&old_slot, group) in old_slots.iter().zip(groups) {
         let end = cursor + group.len();
-        let target_set: BTreeSet<BodySlot> = new_slots[cursor..end].iter().copied().collect();
-        replacements.push((old_slot, target_set));
+        replacements.push((old_slot, new_slots[cursor..end].iter().copied().collect()));
         flat.extend(group);
         cursor = end;
     }
-    Ok((new_slots, replacements, flat))
+    (replacements, flat)
 }
 
 fn allocate_replacement_slots(

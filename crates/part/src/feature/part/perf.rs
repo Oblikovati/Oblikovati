@@ -79,22 +79,27 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         let input_cv_count = snapshot
             .work_geometry
             .get(id)
-            .map(|feature| definition_input_cv_count(feature.definition()))
-            .unwrap_or(0);
+            .map_or(0, |f| definition_input_cv_count(f.definition()));
         let started = Instant::now();
         let outcome = self.evaluate_entry(snapshot, backend, id);
         let wall_ms = started.elapsed().as_secs_f64() * 1000.0;
-        let (output_face_count, facet_count) = if outcome.is_ok() {
-            self.bodies_for_feature(id)
-                .fold((0usize, 0usize), |(faces, facets), body| {
-                    (
-                        faces.saturating_add(backend.body_face_count(body)),
-                        facets.saturating_add(backend.body_facet_count(body)),
-                    )
-                })
-        } else {
-            (0, 0)
-        };
+        let (output_face_count, facet_count) = self.output_metrics_if_ok(&outcome, backend, id);
+        self.record_perf(
+            id,
+            wall_ms,
+            input_cv_count,
+            (output_face_count, facet_count),
+        );
+        outcome
+    }
+
+    fn record_perf(
+        &mut self,
+        id: FeatureId,
+        wall_ms: f64,
+        input_cv_count: usize,
+        (output_face_count, facet_count): (usize, usize),
+    ) {
         self.perf.insert(
             id,
             FeaturePerfRecord {
@@ -104,7 +109,32 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
                 facet_count,
             },
         );
-        outcome
+    }
+
+    fn output_metrics_if_ok(
+        &self,
+        outcome: &Result<(), PartFeatureFailure<EvaluationFailure>>,
+        backend: &PartKernelEvaluator<'_>,
+        id: FeatureId,
+    ) -> (usize, usize) {
+        if outcome.is_err() {
+            return (0, 0);
+        }
+        self.count_output_metrics(backend, id)
+    }
+
+    fn count_output_metrics(
+        &self,
+        backend: &PartKernelEvaluator<'_>,
+        id: FeatureId,
+    ) -> (usize, usize) {
+        self.bodies_for_feature(id)
+            .fold((0usize, 0usize), |(faces, facets), body| {
+                (
+                    faces.saturating_add(backend.body_face_count(body)),
+                    facets.saturating_add(backend.body_facet_count(body)),
+                )
+            })
     }
 }
 
@@ -131,17 +161,23 @@ fn brep_cv_count(body: &BrepBodyModel) -> usize {
 
 /// Count input control points / cage vertices / mesh vertices for a surfacing operation.
 pub fn surfacing_input_cv_count(operation: &SurfacingOperation) -> usize {
-    match operation {
-        SurfacingOperation::Skin { sections, .. } => {
-            sections.iter().map(|c| c.control_points.len()).sum()
-        }
-        SurfacingOperation::Network {
+    curve_based_cv_count(operation)
+        .or_else(|| patch_based_cv_count(operation))
+        .unwrap_or(0)
+}
+
+fn sum_curve_cvs(cs: &[crate::surfacing::NurbsCurve3D]) -> usize {
+    cs.iter().map(|c| c.control_points.len()).sum()
+}
+
+fn curve_based_cv_count(operation: &SurfacingOperation) -> Option<usize> {
+    use SurfacingOperation as Op;
+    Some(match operation {
+        Op::Skin { sections, .. } => sum_curve_cvs(sections),
+        Op::Network {
             u_curves, v_curves, ..
-        } => {
-            let curves = u_curves.iter().chain(v_curves);
-            curves.map(|curve| curve.control_points.len()).sum()
-        }
-        SurfacingOperation::Rail {
+        } => sum_curve_cvs(u_curves) + sum_curve_cvs(v_curves),
+        Op::Rail {
             profile,
             rail_1,
             rail_2,
@@ -151,51 +187,64 @@ pub fn surfacing_input_cv_count(operation: &SurfacingOperation) -> usize {
                 + rail_1.control_points.len()
                 + rail_2.as_ref().map_or(0, |c| c.control_points.len())
         }
-        SurfacingOperation::Square { c0, c1, d0, d1, .. } => {
-            c0.control_points.len()
-                + c1.control_points.len()
-                + d0.control_points.len()
-                + d1.control_points.len()
+        Op::Square { c0, c1, d0, d1, .. } => [c0, c1, d0, d1]
+            .iter()
+            .map(|c| c.control_points.len())
+            .sum(),
+        Op::Revolve { profile, .. } | Op::Curve3D { curve: profile, .. } => {
+            profile.control_points.len()
         }
-        SurfacingOperation::Revolve { profile, .. } => profile.control_points.len(),
-        SurfacingOperation::PrimitivePlane { .. }
-        | SurfacingOperation::PrimitiveCylinder { .. }
-        | SurfacingOperation::PrimitiveSphere { .. }
-        | SurfacingOperation::PrimitiveCone { .. }
-        | SurfacingOperation::PrimitiveTorus { .. }
-        | SurfacingOperation::PrimitiveCube { .. } => 0,
-        SurfacingOperation::SetPlanar { boundary, .. } => boundary.control_points.len(),
-        SurfacingOperation::SurfaceOffset { base_surface, .. }
-        | SurfacingOperation::ExtendSurface { base_surface, .. }
-        | SurfacingOperation::RebuildSurface { base_surface, .. }
-        | SurfacingOperation::FairSurface { base_surface, .. }
-        | SurfacingOperation::DeformSurface { base_surface, .. } => patch_cv_count(base_surface),
-        SurfacingOperation::FreeformBlend { spec } => {
-            patch_cv_count(&spec.surface_a) + patch_cv_count(&spec.surface_b)
-        }
-        SurfacingOperation::Flange { spec } => patch_cv_count(&spec.base_surface),
-        SurfacingOperation::SurfaceFillet { spec } => {
-            patch_cv_count(&spec.surface_a) + patch_cv_count(&spec.surface_b)
-        }
-        SurfacingOperation::TrimSurface {
+        Op::SetPlanar { boundary, .. } => boundary.control_points.len(),
+        _ => return None,
+    })
+}
+
+fn patch_based_cv_count(operation: &SurfacingOperation) -> Option<usize> {
+    single_patch_cv_count(operation).or_else(|| pair_or_mesh_cv_count(operation))
+}
+
+fn single_patch_cv_count(operation: &SurfacingOperation) -> Option<usize> {
+    use SurfacingOperation as Op;
+    Some(match operation {
+        Op::SurfaceOffset { base_surface, .. }
+        | Op::ExtendSurface { base_surface, .. }
+        | Op::RebuildSurface { base_surface, .. }
+        | Op::FairSurface { base_surface, .. }
+        | Op::DeformSurface { base_surface, .. }
+        | Op::CvSculpt { base_surface, .. } => patch_cv_count(base_surface),
+        Op::Flange { spec } => patch_cv_count(&spec.base_surface),
+        Op::TrimSurface {
             base_surface, tool, ..
-        } => {
-            let tool_cvs = match tool {
-                SurfaceTrimTool::UvLoop { uv_loop } => uv_loop.len(),
-                SurfaceTrimTool::Curve3D { curve, .. } => curve.control_points.len(),
-                SurfaceTrimTool::Plane { .. } => 0,
-            };
-            patch_cv_count(base_surface) + tool_cvs
+        } => patch_cv_count(base_surface) + trim_tool_cv_count(tool),
+        _ => return None,
+    })
+}
+
+fn pair_or_mesh_cv_count(operation: &SurfacingOperation) -> Option<usize> {
+    use SurfacingOperation as Op;
+    Some(match operation {
+        Op::FreeformBlend { spec } => {
+            patch_cv_count(&spec.surface_a) + patch_cv_count(&spec.surface_b)
         }
-        SurfacingOperation::UntrimSurface { body, .. } => brep_cv_count(body),
-        SurfacingOperation::AlignSurface {
+        Op::SurfaceFillet { spec } => {
+            patch_cv_count(&spec.surface_a) + patch_cv_count(&spec.surface_b)
+        }
+        Op::AlignSurface {
             master_surface,
             slave_surface,
             ..
         } => patch_cv_count(master_surface) + patch_cv_count(slave_surface),
-        SurfacingOperation::SubdSurface { vertices, .. } => vertices.len(),
-        SurfacingOperation::Curve3D { curve, .. } => curve.control_points.len(),
-        SurfacingOperation::MeshSurface { mesh, .. } => mesh.vertices.len(),
-        SurfacingOperation::CvSculpt { base_surface, .. } => patch_cv_count(base_surface),
+        Op::UntrimSurface { body, .. } => brep_cv_count(body),
+        Op::SubdSurface { vertices, .. } => vertices.len(),
+        Op::MeshSurface { mesh, .. } => mesh.vertices.len(),
+        _ => return None,
+    })
+}
+
+fn trim_tool_cv_count(tool: &SurfaceTrimTool) -> usize {
+    match tool {
+        SurfaceTrimTool::UvLoop { uv_loop } => uv_loop.len(),
+        SurfaceTrimTool::Curve3D { curve, .. } => curve.control_points.len(),
+        SurfaceTrimTool::Plane { .. } => 0,
     }
 }

@@ -230,24 +230,10 @@ impl super::PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         )
             -> Result<NamedSolid, super::PartFeatureFailure<EvaluationFailure>>,
     ) -> Result<(), super::PartFeatureFailure<EvaluationFailure>> {
-        let slot = resolve_body_slot(
-            &self.bodies,
-            &self.body_lineage,
-            backend,
-            body_source,
-            body_key,
-        )
-        .map_err(super::PartFeatureFailure::BodyReference)?;
-        let before = self.bodies.get(&slot).ok_or_else(|| {
-            super::PartFeatureFailure::BodyReference(format!(
-                "{label}body slot {slot:?}: expected a current body"
-            ))
-        })?;
+        let slot = self.resolve_slot(backend, body_source, body_key)?;
+        let before = self.require_body(slot, &format!("{label}body slot"))?;
         let result = evaluate(backend, before)?;
-        backend
-            .verify_body_reference(&result, body_key)
-            .map_err(super::PartFeatureFailure::BodyReference)?;
-        self.commit_replaced_body(slot, feature, result)
+        self.verify_and_commit_replaced(backend, slot, feature, body_key, result)
     }
 }
 
@@ -260,27 +246,43 @@ fn resolve_reference<Body, Value>(
 ) -> Result<(BodySlot, Value), String> {
     let candidates: Vec<_> = lineage.candidates(source).collect();
     if let [slot] = candidates.as_slice() {
-        let body = bodies.get(slot).ok_or_else(|| {
-            format!("reference {key:?}, source {source:?}, missing body {slot:?}: expected one available unconsumed body")
-        })?;
-        return resolve(body).map(|value| (*slot, value)).map_err(|cause| {
-            format!("reference {key:?}, source {source:?}, body {slot:?}: {cause}")
-        });
+        return resolve_single_candidate(bodies, source, key, *slot, &resolve);
     }
-    // Only a registered output group can resolve several siblings by their exact names.
     if !lineage.has_grouped_outputs(source) || candidates.is_empty() {
         return Err(format!(
             "reference {key:?}, source {source:?}, candidates {candidates:?}: expected one available unconsumed body"
         ));
     }
-    let mut matched = None;
-    let mut declined = Vec::new();
+    resolve_grouped_candidates(bodies, source, key, candidates, &resolve)
+}
+
+fn resolve_single_candidate<Body, Value>(
+    bodies: &BTreeMap<BodySlot, Body>,
+    source: FeatureId,
+    key: &[u8],
+    slot: BodySlot,
+    resolve: &impl Fn(&Body) -> Result<Value, String>,
+) -> Result<(BodySlot, Value), String> {
+    let body = bodies.get(&slot).ok_or_else(|| {
+        format!("reference {key:?}, source {source:?}, missing body {slot:?}: expected one available unconsumed body")
+    })?;
+    resolve(body)
+        .map(|value| (slot, value))
+        .map_err(|cause| format!("reference {key:?}, source {source:?}, body {slot:?}: {cause}"))
+}
+
+fn resolve_grouped_candidates<Body, Value>(
+    bodies: &BTreeMap<BodySlot, Body>,
+    source: FeatureId,
+    key: &[u8],
+    candidates: Vec<BodySlot>,
+    resolve: &impl Fn(&Body) -> Result<Value, String>,
+) -> Result<(BodySlot, Value), String> {
+    let (mut matched, mut declined) = (None, Vec::new());
     for slot in candidates {
-        let body = bodies.get(&slot).ok_or_else(|| {
-            format!("reference {key:?}, source {source:?}, missing body {slot:?}: expected a current output")
-        })?;
+        let body = require_grouped_body(bodies, source, key, slot)?;
         match resolve(body) {
-            Ok(value) if matched.is_none() => matched = Some((slot, value)),
+            Ok(v) if matched.is_none() => matched = Some((slot, v)),
             Ok(_) => {
                 return Err(format!(
                     "reference {key:?}, source {source:?}: expected a name belonging to only one current output"
@@ -289,9 +291,20 @@ fn resolve_reference<Body, Value>(
             Err(cause) => declined.push((slot, cause)),
         }
     }
-    matched.ok_or_else(|| format!(
-        "reference {key:?}, source {source:?}, declines {declined:?}: expected a name in a current output"
-    ))
+    matched.ok_or_else(|| format!("reference {key:?}, source {source:?}, declines {declined:?}: expected a name in a current output"))
+}
+
+fn require_grouped_body<'a, Body>(
+    bodies: &'a BTreeMap<BodySlot, Body>,
+    source: FeatureId,
+    key: &[u8],
+    slot: BodySlot,
+) -> Result<&'a Body, String> {
+    bodies.get(&slot).ok_or_else(|| {
+        format!(
+            "reference {key:?}, source {source:?}, missing body {slot:?}: expected a current output"
+        )
+    })
 }
 
 #[cfg(test)]

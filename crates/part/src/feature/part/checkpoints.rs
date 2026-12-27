@@ -64,7 +64,35 @@ impl<Body, Failure: Clone> PartReplayCheckpoints<Body, Failure> {
         Ok(PartReplayCheckpoints { states })
     }
 }
+type TailCheckpoint<'a> = (
+    &'a PartFeatureEvaluation<NamedSolid, EvaluationFailure>,
+    crate::feature::FeatureReplayRange,
+);
+
 impl PartReplayCheckpoints<NamedSolid, EvaluationFailure> {
+    fn resolve_tail_checkpoint<'a>(
+        &'a self,
+        candidate: &DocumentSnapshot,
+    ) -> Result<TailCheckpoint<'a>, String> {
+        let change = self
+            .result()
+            .replay_change(candidate)
+            .ok_or("part checkpoint: expected changed evaluated inputs")?;
+        let checkpoint = self
+            .states
+            .get(change.start)
+            .ok_or_else(|| missing_checkpoint_err(change.start))?;
+        let range = candidate.part_replay_range().map_err(|e| e.to_string())?;
+        validate_tail_range(change.start, range.end)?;
+        Ok((
+            checkpoint,
+            crate::feature::FeatureReplayRange {
+                start: change.start,
+                end: range.end,
+            },
+        ))
+    }
+
     /// Replay from the earliest changed boundary, retaining earlier bodies by reference.
     /// Example: `checkpoints.replay_candidate_tail(&edited, &mut backend)?`.
     pub fn replay_candidate_tail<'a>(
@@ -72,34 +100,10 @@ impl PartReplayCheckpoints<NamedSolid, EvaluationFailure> {
         candidate: &DocumentSnapshot,
         backend: &mut PartKernelEvaluator<'_>,
     ) -> Result<BorrowedPartReplay<'a, NamedSolid, EvaluationFailure>, String> {
-        let change = self
-            .result()
-            .replay_change(candidate)
-            .ok_or("part checkpoint: expected changed evaluated inputs")?;
-        let checkpoint = self.states.get(change.start).ok_or_else(|| {
-            format!(
-                "part checkpoint {}: expected a retained prefix boundary",
-                change.start
-            )
-        })?;
-        let range = candidate
-            .part_replay_range()
-            .map_err(|error| error.to_string())?;
-        if change.start > range.end {
-            return Err(format!(
-                "part checkpoint {}, end {}: expected a valid replay range",
-                change.start, range.end
-            ));
-        }
-        checkpoint.replay_tail(
-            candidate,
-            backend,
-            crate::feature::FeatureReplayRange {
-                start: change.start,
-                end: range.end,
-            },
-        )
+        let (checkpoint, range) = self.resolve_tail_checkpoint(candidate)?;
+        checkpoint.replay_tail(candidate, backend, range)
     }
+
     /// Replay from the earliest changed boundary after rebinding only that boundary's bodies.
     pub fn replay_candidate_tail_rebound(
         &self,
@@ -107,34 +111,9 @@ impl PartReplayCheckpoints<NamedSolid, EvaluationFailure> {
         backend: &mut PartKernelEvaluator<'_>,
         mut rebind: impl FnMut(&NamedSolid) -> Result<NamedSolid, String>,
     ) -> Result<PartFeatureEvaluation<NamedSolid, EvaluationFailure>, String> {
-        let change = self
-            .result()
-            .replay_change(candidate)
-            .ok_or("part checkpoint: expected changed evaluated inputs")?;
-        let checkpoint = self.states.get(change.start).ok_or_else(|| {
-            format!(
-                "part checkpoint {}: expected a retained prefix boundary",
-                change.start
-            )
-        })?;
+        let (checkpoint, range) = self.resolve_tail_checkpoint(candidate)?;
         let rebound = checkpoint.try_map_bodies(|_, body| rebind(body))?;
-        let range = candidate
-            .part_replay_range()
-            .map_err(|error| error.to_string())?;
-        if change.start > range.end {
-            return Err(format!(
-                "part checkpoint {}, end {}: expected a valid replay range",
-                change.start, range.end
-            ));
-        }
-        let borrowed = rebound.replay_tail(
-            candidate,
-            backend,
-            crate::feature::FeatureReplayRange {
-                start: change.start,
-                end: range.end,
-            },
-        )?;
+        let borrowed = rebound.replay_tail(candidate, backend, range)?;
         borrowed.try_map_bodies(|_, body| Ok::<_, String>(body.clone()))
     }
 }
@@ -174,26 +153,52 @@ impl DocumentSnapshot {
         options: Option<crate::eval_source::SketchSolveLimits>,
         mut cancelled: impl FnMut() -> bool,
     ) -> Result<CheckpointedPart<NamedSolid, EvaluationFailure>, PartFeatureProgramError> {
-        let empty = PartFeatureEvaluation::empty();
         let source = Arc::new(self.clone());
-        let mut states = vec![Arc::new(copy_state(&empty, &[], &source))];
+        let mut states = vec![Arc::new(copy_state(
+            &PartFeatureEvaluation::empty(),
+            &[],
+            &source,
+        ))];
         let (evaluation, candidate) = self.replay_part_with_sketches_observed(
             backend,
             options,
             &mut cancelled,
             &mut |state, health| states.push(Arc::new(copy_state(state, health, &source))),
         )?;
-        if cancelled() {
-            return Err(PartFeatureProgramError::Cancelled {
-                completed: evaluation.health().len(),
-            });
-        }
-        *states.last_mut().expect("empty prefix exists") = Arc::new(evaluation);
-        Ok((
-            PartReplayCheckpoints { states },
-            candidate.into_owned().sketches,
-        ))
+        finish_checkpoints(states, evaluation, candidate, cancelled())
     }
+}
+
+fn missing_checkpoint_err(start: usize) -> String {
+    format!("part checkpoint {start}: expected a retained prefix boundary")
+}
+
+fn validate_tail_range(start: usize, end: usize) -> Result<(), String> {
+    if start > end {
+        return Err(format!(
+            "part checkpoint {start}, end {end}: expected a valid replay range"
+        ));
+    }
+    Ok(())
+}
+
+#[allow(clippy::arc_with_non_send_sync)]
+fn finish_checkpoints(
+    mut states: Vec<Arc<PartFeatureEvaluation<NamedSolid, EvaluationFailure>>>,
+    evaluation: PartFeatureEvaluation<NamedSolid, EvaluationFailure>,
+    candidate: std::borrow::Cow<'_, DocumentSnapshot>,
+    was_cancelled: bool,
+) -> Result<CheckpointedPart<NamedSolid, EvaluationFailure>, PartFeatureProgramError> {
+    if was_cancelled {
+        return Err(PartFeatureProgramError::Cancelled {
+            completed: evaluation.health().len(),
+        });
+    }
+    *states.last_mut().expect("empty prefix exists") = Arc::new(evaluation);
+    Ok((
+        PartReplayCheckpoints { states },
+        candidate.into_owned().sketches,
+    ))
 }
 pub(super) fn copy_state<Body: Clone, Failure: Clone>(
     state: &PartFeatureEvaluation<Body, Failure>,
