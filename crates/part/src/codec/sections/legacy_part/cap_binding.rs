@@ -85,6 +85,21 @@ impl LegacyPartCandidate {
         &self,
         sequence: u64,
     ) -> Result<&super::LegacyFaceOffsetCandidate, PackageCodecError> {
+        let plane = self.unique_face_offset(sequence)?;
+        let producer = self.extrusion_face_producer(&plane.face_key)?;
+        if producer.creation_sequence >= sequence || !plane.offset.is_finite() {
+            return Err(failure(format!(
+                "plane sequence {sequence}, producer {}, offset {}: expected an earlier producer and a finite offset",
+                producer.creation_sequence, plane.offset
+            )));
+        }
+        Ok(plane)
+    }
+
+    fn unique_face_offset(
+        &self,
+        sequence: u64,
+    ) -> Result<&super::LegacyFaceOffsetCandidate, PackageCodecError> {
         let mut matches = self
             .face_offsets
             .iter()
@@ -97,13 +112,6 @@ impl LegacyPartCandidate {
         if sequence == 0 || matches.next().is_some() {
             return Err(failure(format!(
                 "plane sequence {sequence}: expected a unique nonzero face-offset plane"
-            )));
-        }
-        let producer = self.extrusion_face_producer(&plane.face_key)?;
-        if producer.creation_sequence >= sequence || !plane.offset.is_finite() {
-            return Err(failure(format!(
-                "plane sequence {sequence}, producer {}, offset {}: expected an earlier producer and a finite offset",
-                producer.creation_sequence, plane.offset
             )));
         }
         Ok(plane)

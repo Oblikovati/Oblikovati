@@ -15,23 +15,11 @@ impl DocumentPackage {
         let Some(section) = self.root().get(SECTION) else {
             return Ok(None);
         };
-        if self.manifest().document_type != DOCUMENT_PART.0 {
-            return Err(PackageCodecError(format!(
-                "document type {} with {SECTION}: expected a part document",
-                self.manifest().document_type
-            )));
-        }
+        self.require_part_document_for_sg()?;
         if section.is_null() {
             return Ok(None);
         }
-        let study: ShapeGeneratorStudy =
-            serde_yaml_ng::from_value(section.clone()).map_err(|cause| {
-                PackageCodecError(format!(
-                    "{SECTION} {section:?}: expected a shape generator study mapping: {cause}"
-                ))
-            })?;
-        study.validate().map_err(PackageCodecError)?;
-        Ok(Some(study))
+        decode_study(section).map(Some)
     }
 
     /// Store or remove the optional Shape Generator study on a part document package.
@@ -40,27 +28,46 @@ impl DocumentPackage {
         &self,
         study: Option<&ShapeGeneratorStudy>,
     ) -> Result<Self, PackageCodecError> {
+        let mut candidate = self.clone();
         let Some(study) = study else {
-            let mut candidate = self.clone();
             candidate.root_mut().remove(SECTION);
             return Ok(candidate);
         };
+        self.require_part_document_for_sg()?;
+        study.validate().map_err(PackageCodecError)?;
+        candidate
+            .root_mut()
+            .insert(SECTION.into(), encode_study(study)?);
+        Ok(candidate)
+    }
+
+    fn require_part_document_for_sg(&self) -> Result<(), PackageCodecError> {
         if self.manifest().document_type != DOCUMENT_PART.0 {
             return Err(PackageCodecError(format!(
                 "document type {} with {SECTION}: expected a part document",
                 self.manifest().document_type
             )));
         }
-        study.validate().map_err(PackageCodecError)?;
-        let encoded = serde_yaml_ng::to_value(study).map_err(|cause| {
-            PackageCodecError(format!(
-                "{SECTION} {study:?}: expected serializable study: {cause}"
-            ))
-        })?;
-        let mut candidate = self.clone();
-        candidate.root_mut().insert(SECTION.into(), encoded);
-        Ok(candidate)
+        Ok(())
     }
+}
+
+fn decode_study(section: &serde_yaml_ng::Value) -> Result<ShapeGeneratorStudy, PackageCodecError> {
+    let study: ShapeGeneratorStudy = serde_yaml_ng::from_value(section.clone()).map_err(|c| {
+        PackageCodecError(format!(
+            "{SECTION} {section:?}: expected a shape generator study mapping: {c}"
+        ))
+    })?;
+    study.validate().map_err(PackageCodecError)?;
+    Ok(study)
+}
+
+fn encode_study(study: &ShapeGeneratorStudy) -> Result<serde_yaml_ng::Value, PackageCodecError> {
+    serde_yaml_ng::to_value(study).map_err(|cause| {
+        PackageCodecError(format!(
+            "{SECTION} {study:?}: expected serializable study: {cause}"
+        ))
+    })
 }
 
 #[cfg(test)]

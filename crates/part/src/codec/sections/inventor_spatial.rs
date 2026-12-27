@@ -221,29 +221,55 @@ pub fn project_inventor_point_and_line_sketch(
     units: &crate::units::UnitsOfMeasure,
     ids: &mut crate::identity::RecipeIdAllocator,
 ) -> Result<crate::spatial_sketch::SpatialSketch, String> {
-    use crate::spatial_sketch::SpatialSketch;
     validate_endpoints(source)?;
     let mut mapping = BTreeMap::new();
-    let mut points = Vec::new();
-    for point in &source.points {
-        let id = reserve_node(&mut mapping, point.node, ids)?;
-        points.push((
-            id,
-            point
-                .position_cm
-                .map(|coordinate| coordinate / units.working_scale()),
-        ));
-    }
-    let mut lines = Vec::new();
-    for line in &source.lines {
-        let endpoints = [
-            mapped_point(&mapping, line.endpoints[0])?,
-            mapped_point(&mapping, line.endpoints[1])?,
-        ];
-        let id = reserve_node(&mut mapping, line.node, ids)?;
-        lines.push((id, endpoints));
-    }
-    SpatialSketch::from_point_line_coords(id, source.name.clone(), points, lines)
+    let points = project_spatial_points(&source.points, units, &mut mapping, ids)?;
+    let lines = project_spatial_lines(&source.lines, &mut mapping, ids)?;
+    crate::spatial_sketch::SpatialSketch::from_point_line_coords(
+        id,
+        source.name.clone(),
+        points,
+        lines,
+    )
+}
+
+fn project_spatial_points(
+    source_points: &[InventorSpatialPoint],
+    units: &crate::units::UnitsOfMeasure,
+    mapping: &mut BTreeMap<usize, crate::sketch::SketchEntityId>,
+    ids: &mut crate::identity::RecipeIdAllocator,
+) -> Result<Vec<(crate::sketch::SketchEntityId, [f64; 3])>, String> {
+    source_points
+        .iter()
+        .map(|point| {
+            let id = reserve_node(mapping, point.node, ids)?;
+            Ok((id, point.position_cm.map(|c| c / units.working_scale())))
+        })
+        .collect()
+}
+
+fn project_spatial_lines(
+    source_lines: &[InventorSpatialLine],
+    mapping: &mut BTreeMap<usize, crate::sketch::SketchEntityId>,
+    ids: &mut crate::identity::RecipeIdAllocator,
+) -> Result<
+    Vec<(
+        crate::sketch::SketchEntityId,
+        [crate::sketch::SketchEntityId; 2],
+    )>,
+    String,
+> {
+    source_lines
+        .iter()
+        .map(|line| {
+            let endpoints = [
+                mapped_point(mapping, line.endpoints[0])?,
+                mapped_point(mapping, line.endpoints[1])?,
+            ];
+            let id = reserve_node(mapping, line.node, ids)?;
+            Ok((id, endpoints))
+        })
+        .collect()
 }
 
 fn reserve_node(

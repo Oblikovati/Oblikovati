@@ -52,10 +52,9 @@ impl LegacyPartCandidate {
         key: &[u8],
     ) -> Result<LegacyExtrusionFaceProducer, PackageCodecError> {
         let lineage = face_lineage(key)?;
-        let mut producers = self.extrusions.iter().filter_map(|feature| {
-            let role = extrusion_role(lineage, &feature.name)?;
-            Some(LegacyExtrusionFaceProducer {
-                creation_sequence: feature.creation_sequence,
+        let mut producers = self.extrusions.iter().filter_map(|f| {
+            extrusion_role(lineage, &f.name).map(|role| LegacyExtrusionFaceProducer {
+                creation_sequence: f.creation_sequence,
                 role,
             })
         });

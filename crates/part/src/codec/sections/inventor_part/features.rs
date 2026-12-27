@@ -17,6 +17,14 @@ use crate::{
 use corliss::model::part::{FeatureExtent, FeatureExtrusion, FeatureKind, FeatureOperation, Part};
 use std::collections::BTreeMap;
 
+struct FeatureProjectionCtx<'a> {
+    doc_sketches: &'a DocumentSketches,
+    sketch_by_name: &'a BTreeMap<String, DocumentSketchId>,
+    program: &'a mut FeatureSequence<WorkPlaneDefinition>,
+    feature_ids: &'a mut RecipeIdAllocator,
+    unsupported: &'a mut Vec<String>,
+}
+
 pub(super) fn project_part_features(
     part: &Part<'_>,
     doc_sketches: &DocumentSketches,
@@ -25,22 +33,23 @@ pub(super) fn project_part_features(
     feature_ids: &mut RecipeIdAllocator,
     unsupported: &mut Vec<String>,
 ) -> Result<(), PackageCodecError> {
+    let mut ctx = FeatureProjectionCtx {
+        doc_sketches,
+        sketch_by_name,
+        program,
+        feature_ids,
+        unsupported,
+    };
     for feature in part.features() {
         let name = feature
             .name
             .clone()
             .unwrap_or_else(|| format!("Feature{}", feature.index));
         match &feature.kind {
-            FeatureKind::Extrusion(ext) => project_extrusion(
-                &name,
-                ext,
-                doc_sketches,
-                sketch_by_name,
-                program,
-                feature_ids,
-                unsupported,
-            )?,
-            _ => unsupported.push(format!("feature {name:?} ({})", feature.kind.type_name())),
+            FeatureKind::Extrusion(ext) => project_extrusion(&name, ext, &mut ctx)?,
+            _ => ctx
+                .unsupported
+                .push(format!("feature {name:?} ({})", feature.kind.type_name())),
         }
     }
     Ok(())
@@ -49,37 +58,57 @@ pub(super) fn project_part_features(
 fn project_extrusion(
     name: &str,
     ext: &FeatureExtrusion,
-    doc_sketches: &DocumentSketches,
-    sketch_by_name: &BTreeMap<String, DocumentSketchId>,
+    ctx: &mut FeatureProjectionCtx<'_>,
+) -> Result<(), PackageCodecError> {
+    record_unsupported_extrusion_options(name, ext, ctx.unsupported);
+    let Some(sketch_id) = resolve_profile_sketch(name, ext, ctx.sketch_by_name, ctx.unsupported)
+    else {
+        return Ok(());
+    };
+    let Some(prism) = build_extrusion_prism(name, ext, sketch_id, ctx)? else {
+        return Ok(());
+    };
+    append_extrusion_feature(name, prism, ctx.program, ctx.feature_ids)
+}
+
+fn build_extrusion_prism(
+    name: &str,
+    ext: &FeatureExtrusion,
+    sketch_id: DocumentSketchId,
+    ctx: &mut FeatureProjectionCtx<'_>,
+) -> Result<Option<SketchPrismDefinition>, PackageCodecError> {
+    let placed = ctx
+        .doc_sketches
+        .get(sketch_id)
+        .map_err(|e| inventor_error(format!("Inventor extrusion {name:?}: {e}")))?;
+    let Some(selection) = build_closed_loop_selection(placed.geometry()) else {
+        ctx.unsupported
+            .push(format!("extrusion {name:?}: no closed profile loop"));
+        return Ok(None);
+    };
+    let normal = placed
+        .plane(None)
+        .map_err(|e| inventor_error(format!("Inventor extrusion {name:?}: {e}")))?
+        .normal();
+    let Some(disp) = compute_displacement(name, ext, normal, ctx.unsupported) else {
+        return Ok(None);
+    };
+    SketchPrismDefinition::new(sketch_id, selection, disp)
+        .map(Some)
+        .map_err(|e| inventor_error(format!("Inventor extrusion {name:?}: {e}")))
+}
+
+fn append_extrusion_feature(
+    name: &str,
+    prism: SketchPrismDefinition,
     program: &mut FeatureSequence<WorkPlaneDefinition>,
     feature_ids: &mut RecipeIdAllocator,
-    unsupported: &mut Vec<String>,
 ) -> Result<(), PackageCodecError> {
-    record_unsupported_extrusion_options(name, ext, unsupported);
-    let Some(sketch_id) = resolve_profile_sketch(name, ext, sketch_by_name, unsupported) else {
-        return Ok(());
-    };
-    let placed = doc_sketches
-        .get(sketch_id)
-        .map_err(|error| inventor_error(format!("Inventor extrusion {name:?}: {error}")))?;
-    let Some(selection) = build_closed_loop_selection(placed.geometry()) else {
-        unsupported.push(format!("extrusion {name:?}: no closed profile loop"));
-        return Ok(());
-    };
-    let fallback_normal = placed
-        .plane(None)
-        .map_err(|error| inventor_error(format!("Inventor extrusion {name:?}: {error}")))?
-        .normal();
-    let Some(displacement) = compute_displacement(name, ext, fallback_normal, unsupported) else {
-        return Ok(());
-    };
-    let prism = SketchPrismDefinition::new(sketch_id, selection, displacement)
-        .map_err(|error| inventor_error(format!("Inventor extrusion {name:?}: {error}")))?;
     let reads = prism.source_reads();
     let id = FeatureId(
         feature_ids
             .allocate()
-            .map_err(|error| inventor_error(format!("Inventor feature {name:?} ID: {error}")))?,
+            .map_err(|e| inventor_error(format!("Inventor feature {name:?} ID: {e}")))?,
     );
     program
         .append(AuthoredFeature::new(
@@ -88,8 +117,8 @@ fn project_extrusion(
             WorkPlaneDefinition::SketchPrism(Box::new(prism)),
             reads,
         ))
-        .map_err(|error| inventor_error(format!("Inventor extrusion {name:?}: {error}")))?;
-    Ok(())
+        .map(|_| ())
+        .map_err(|e| inventor_error(format!("Inventor extrusion {name:?}: {e}")))
 }
 
 fn resolve_profile_sketch(
@@ -150,21 +179,22 @@ fn record_unsupported_extrusion_options(
     ext: &FeatureExtrusion,
     unsupported: &mut Vec<String>,
 ) {
-    if !matches!(
+    let ok_op = matches!(
         ext.operation,
         None | Some(FeatureOperation::Join) | Some(FeatureOperation::NewSolid)
-    ) {
+    );
+    if !ok_op {
         unsupported.push(format!("extrusion {name:?}: operation {:?}", ext.operation));
     }
     if !matches!(ext.extent, None | Some(FeatureExtent::Distance)) {
         unsupported.push(format!("extrusion {name:?}: extent {:?}", ext.extent));
     }
-    if ext
+    let has_taper = ext
         .taper
         .as_ref()
         .and_then(|p| p.value)
-        .is_some_and(|v| v.abs() > crate::tolerances::DIRECTION_TOL)
-    {
+        .is_some_and(|v| v.abs() > crate::tolerances::DIRECTION_TOL);
+    if has_taper {
         unsupported.push(format!("extrusion {name:?}: non-zero taper"));
     }
     if ext.symmetric == Some(true) || ext.direction_b.is_some() {
@@ -175,7 +205,7 @@ fn record_unsupported_extrusion_options(
 }
 
 fn build_closed_loop_selection(geometry: &Sketch2D) -> Option<SketchPrismSelection> {
-    let lines: Vec<(SketchEntityId, [SketchEntityId; 2])> = geometry
+    let lines: Vec<_> = geometry
         .lines()
         .iter()
         .filter(|line| !geometry.is_construction(line.id).unwrap_or(false))
@@ -184,19 +214,20 @@ fn build_closed_loop_selection(geometry: &Sketch2D) -> Option<SketchPrismSelecti
     if let Some(outer) = chain_closed_line_loop(&lines) {
         return Some(SketchPrismSelection {
             outer,
-            holes: Vec::new(),
+            holes: vec![],
         });
     }
     let circle = geometry
         .circles()
         .iter()
-        .find(|circle| !geometry.is_construction(circle.id).unwrap_or(false))?;
+        .find(|c| !geometry.is_construction(c.id).unwrap_or(false))?;
+    let curve = SketchDirectedCurve {
+        curve: circle.id,
+        reversed: false,
+    };
     Some(SketchPrismSelection {
-        outer: vec![SketchDirectedCurve {
-            curve: circle.id,
-            reversed: false,
-        }],
-        holes: Vec::new(),
+        outer: vec![curve],
+        holes: vec![],
     })
 }
 

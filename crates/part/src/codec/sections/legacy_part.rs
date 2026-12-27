@@ -106,17 +106,10 @@ impl DocumentPackage {
     ) -> Result<LegacyPartCandidate, PackageCodecError> {
         require_supported_model(self.root().get("model"))?;
         let sketches = self.prepare_legacy_sketch_candidate()?;
-        let source = self
-            .root()
-            .get("model")
-            .and_then(|model| model.get("features"));
-        let rows: Vec<LegacyFeature> = match source {
-            None | Some(serde_yaml_ng::Value::Null) => Vec::new(),
-            Some(value) => serde_yaml_ng::from_value(value.clone()).map_err(failure)?,
-        };
+        let rows = parse_legacy_feature_rows(self.root().get("model"))?;
         let (face_offsets, face_visibility) = self.prepare_face_offsets_with_visibility()?;
         validate_creation_sequences(&sketches, &rows, &face_offsets)?;
-        let extrusions: Vec<LegacyExtrusionCandidate> = rows
+        let extrusions: Vec<_> = rows
             .into_iter()
             .map(|row| prepare_extrusion(&sketches, row, resolver))
             .collect::<Result<_, _>>()?;
@@ -130,12 +123,21 @@ impl DocumentPackage {
         Ok(candidate)
     }
 }
+
+fn parse_legacy_feature_rows(
+    model: Option<&serde_yaml_ng::Value>,
+) -> Result<Vec<LegacyFeature>, PackageCodecError> {
+    match model.and_then(|m| m.get("features")) {
+        None | Some(serde_yaml_ng::Value::Null) => Ok(Vec::new()),
+        Some(value) => serde_yaml_ng::from_value(value.clone()).map_err(failure),
+    }
+}
+
 fn validate_creation_sequences(
     sketches: &LegacySketchCandidate,
     extrusions: &[LegacyFeature],
     planes: &[LegacyFaceOffsetCandidate],
 ) -> Result<(), PackageCodecError> {
-    // #3936: Go restores zero as a fresh load-time stamp, not the saved global order.
     let needs_order = !extrusions.is_empty() || !planes.is_empty();
     let sequences = sketches
         .creation_sequences
@@ -143,6 +145,17 @@ fn validate_creation_sequences(
         .map(|(_, seq)| *seq)
         .chain(extrusions.iter().map(|row| row.seq))
         .chain(planes.iter().map(|row| row.creation_sequence));
+    require_unique_sequences(sequences, needs_order)?;
+    for extrusion in extrusions {
+        require_prior_sketch(sketches, extrusion)?;
+    }
+    Ok(())
+}
+
+fn require_unique_sequences(
+    sequences: impl Iterator<Item = u64>,
+    needs_order: bool,
+) -> Result<(), PackageCodecError> {
     let mut seen = BTreeSet::new();
     for sequence in sequences {
         if sequence == 0 && !needs_order {
@@ -153,9 +166,6 @@ fn validate_creation_sequences(
                 "creation sequence {sequence}: expected a unique nonzero sequence across model records"
             )));
         }
-    }
-    for extrusion in extrusions {
-        require_prior_sketch(sketches, extrusion)?;
     }
     Ok(())
 }
@@ -178,24 +188,22 @@ fn require_prior_sketch(
     Ok(())
 }
 fn require_supported_model(model: Option<&serde_yaml_ng::Value>) -> Result<(), PackageCodecError> {
-    let Some(model) = model else {
+    let Some(model) = model.filter(|m| !m.is_null()) else {
         return Ok(());
     };
-    if model.is_null() {
-        return Ok(());
-    }
     let fields = model
         .as_mapping()
         .ok_or_else(|| failure(format!("model {model:?}: expected a mapping")))?;
-    for key in fields.keys() {
-        if !matches!(
-            key.as_str(),
+    let supported = |k: &serde_yaml_ng::Value| {
+        matches!(
+            k.as_str(),
             Some("units" | "parameters" | "sketches" | "features" | "workFeatures")
-        ) {
-            return Err(failure(format!(
-                "model section {key:?}: expected a section supported by this candidate"
-            )));
-        }
+        )
+    };
+    if let Some(key) = fields.keys().find(|k| !supported(k)) {
+        return Err(failure(format!(
+            "model section {key:?}: expected a section supported by this candidate"
+        )));
     }
     Ok(())
 }
@@ -224,27 +232,14 @@ fn prepare_extrusion(
     }
     let index = profile_index(&row.extrude)?;
     let displacement = distance(&row.extrude)?;
-    let sketch = sketches
-        .sketches
-        .sketches()
-        .get(row.extrude.sketch)
-        .ok_or_else(|| {
-            failure(format!(
-                "sketch index {}: expected an existing sketch",
-                row.extrude.sketch
-            ))
-        })?
-        .id();
+    let sketch = legacy_sketch_id(sketches, row.extrude.sketch)?;
     let selection = resolver.resolve(sketches, sketch, index).map_err(failure)?;
     validate_boundary_ownership(sketches, sketch, &selection)?;
+    let zero = DatumLength::Constant(0.0);
     let definition = SketchPrismDefinition::new(
         sketch,
         selection,
-        [
-            DatumLength::Constant(0.0),
-            DatumLength::Constant(0.0),
-            DatumLength::Constant(displacement),
-        ],
+        [zero, zero, DatumLength::Constant(displacement)],
     )
     .map_err(failure)?;
     Ok(LegacyExtrusionCandidate {
@@ -254,6 +249,19 @@ fn prepare_extrusion(
         definition,
     })
 }
+
+fn legacy_sketch_id(
+    sketches: &LegacySketchCandidate,
+    index: usize,
+) -> Result<DocumentSketchId, PackageCodecError> {
+    sketches
+        .sketches
+        .sketches()
+        .get(index)
+        .map(|sketch| sketch.id())
+        .ok_or_else(|| failure(format!("sketch index {index}: expected an existing sketch")))
+}
+
 fn validate_boundary_ownership(
     sketches: &LegacySketchCandidate,
     sketch: DocumentSketchId,
@@ -261,13 +269,15 @@ fn validate_boundary_ownership(
 ) -> Result<(), PackageCodecError> {
     let geometry = sketches.sketches.get(sketch).map_err(failure)?.geometry();
     let index = geometry.read_index();
-    for line in selection
+    let curves = selection
         .outer
         .iter()
-        .chain(selection.holes.iter().flatten())
-    {
-        let entity = index.entity(line.curve).map_err(failure)?;
-        if !matches!(entity, OwnedSketchGeometry::Line(_)) {
+        .chain(selection.holes.iter().flatten());
+    for line in curves {
+        if !matches!(
+            index.entity(line.curve).map_err(failure)?,
+            OwnedSketchGeometry::Line(_)
+        ) {
             return Err(failure(format!(
                 "profile entity {:?}: expected a line in sketch {sketch:?}",
                 line.curve
