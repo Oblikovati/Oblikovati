@@ -2,20 +2,18 @@
 //! Black-box Cucumber steps for Chamfer bridge and screw-head workflows (`solid-model/chamfer`, #4305).
 
 use crate::{
-    steps::{
-        expect,
-        part::{
-            panel,
-            patterns_work_group::{
-                ops::{
-                    assert_body_valid, body_volume_cm3, circular_end_face, face_keys, planar_faces,
-                },
-                work_plane_2::circle_sketch,
+    steps::part::{
+        panel,
+        patterns_work_group::{
+            ops::{
+                assert_body_valid, body_volume_cm3, circular_end_face, face_keys, planar_faces,
+                top_planar_face,
             },
-            shared::add_feature_wire,
-            shared_fixtures::new_part,
-            solid_pick,
+            work_plane_2::circle_sketch,
         },
+        shared::add_feature_wire,
+        shared_fixtures::new_part,
+        solid_pick,
     },
     world::BddWorld,
 };
@@ -130,8 +128,13 @@ fn create_disc_with_bore(world: &mut BddWorld) {
 #[when(
     "the chamfer feature is added through the bridge with a face selection of the planar end face and distance 0.4 mm"
 )]
-fn add_chamfer_planar_end_face(_world: &mut BddWorld) {
-    expect::not_implemented("the API contract of the chamfer has no faceRefs (Oblikovati.API gap)");
+fn add_chamfer_planar_end_face(world: &mut BddWorld) {
+    let top = top_planar_face(world, 0);
+    add_feature_wire(
+        world,
+        "chamfer",
+        json!({ "faceRefs": [top.key], "distance": "0.4 mm" }),
+    );
 }
 
 #[then(
