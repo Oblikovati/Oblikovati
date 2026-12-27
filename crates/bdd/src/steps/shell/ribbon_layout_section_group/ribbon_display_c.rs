@@ -8,7 +8,7 @@ use cucumber::{then, when};
 
 #[when("I click an empty area of the drawing outside the panel")]
 fn drawing_click_drawing(world: &mut BddWorld) {
-    click_control(world, "Ribbon");
+    crate::steps::shell::click_free_space(world);
 }
 
 #[then("Document Settings is unavailable")]
@@ -23,7 +23,10 @@ fn home_transition_document_settings_enabled(world: &mut BddWorld) {
 
 #[when("the user selects the open part document tab again")]
 fn home_transition_activate_open_part(world: &mut BddWorld) {
-    click_control(world, "Ribbon");
+    let docs = crate::steps::shell::shared::list_documents(world);
+    if let Some(part) = docs.iter().find(|d| d.type_.eq_ignore_ascii_case("part")) {
+        click_control(world, &part.name);
+    }
 }
 
 #[then("the temporary Home-context commands are closed")]

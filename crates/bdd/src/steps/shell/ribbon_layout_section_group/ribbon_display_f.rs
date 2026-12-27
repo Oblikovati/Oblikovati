@@ -2,39 +2,40 @@
 //! Black-box Application / Shell Cucumber steps for `ribbon-display` part F (#4307).
 
 use super::common::*;
-use crate::steps::{expect, shell::verify};
+use crate::steps::{expect, shell::live_controls, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[when("I select the View tab")]
 fn select_view_tab(world: &mut BddWorld) {
-    click_control(world, "Ribbon");
+    live_controls::click(world, "tab", "View");
 }
 
 #[when("I click in an empty area of the viewport")]
 #[when("I click an empty area of the viewport")]
 fn click_viewport(world: &mut BddWorld) {
-    click_control(world, "Ribbon");
+    crate::steps::shell::click_free_space(world);
 }
 
 #[when("I open the ribbon display control menu")]
 fn open_menu(world: &mut BddWorld) {
-    click_control(world, "Ribbon");
+    live_controls::click(world, "button", "Ribbon Display Options");
 }
 
 #[when("the user activates the ribbon display control twice")]
 fn activate_display_twice(world: &mut BddWorld) {
-    click_control(world, "Ribbon");
+    live_controls::click(world, "button", "Ribbon Display");
+    live_controls::click(world, "button", "Ribbon Display");
 }
 
 #[when("I choose Minimize to Tabs")]
 fn choose_tabs(world: &mut BddWorld) {
-    click_control(world, "Ribbon");
+    live_controls::click_menu_row(world, "Minimize to Tabs");
 }
 
 #[when("I select the 3D Model tab")]
 fn select_model(world: &mut BddWorld) {
-    click_control(world, "Ribbon");
+    live_controls::click(world, "tab", "3D Model");
 }
 
 #[then("Minimize to Tabs is checked")]
@@ -44,7 +45,7 @@ fn tabs_checked(world: &mut BddWorld) {
 
 #[when("I select the Annotate tab")]
 fn select_annotate(world: &mut BddWorld) {
-    click_control(world, "Ribbon");
+    live_controls::click(world, "tab", "Annotate");
 }
 
 #[then("the ribbon displays compact Annotate group buttons")]
@@ -65,12 +66,13 @@ fn annotate_groups_2(world: &mut BddWorld) {
 #[given("the Annotate ribbon is expanded")]
 fn annotate_expanded(world: &mut BddWorld) {
     ensure_live_part(world);
+    live_controls::click(world, "tab", "Annotate");
     assert_ribbon_populated(world);
 }
 
 #[when("I choose Minimize to Panel Titles")]
 fn minimize_to_titles(world: &mut BddWorld) {
-    click_control(world, "Ribbon");
+    live_controls::click_menu_row(world, "Minimize to Panel Titles");
 }
 
 #[then("the Annotate command groups are reduced to a narrow strip of titles")]
@@ -91,7 +93,7 @@ fn titles_checked(world: &mut BddWorld) {
 
 #[when("I choose Minimize to Panel Buttons")]
 fn minimize_to_buttons(world: &mut BddWorld) {
-    click_control(world, "Ribbon");
+    live_controls::click_menu_row(world, "Minimize to Panel Buttons");
 }
 
 #[then("the Annotate command groups appear as compact buttons")]
