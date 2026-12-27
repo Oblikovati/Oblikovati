@@ -4,6 +4,7 @@
 
 mod accessibility_node_tests;
 mod accessibility_tests;
+mod addin_ui_state_tests;
 mod alias_key_tests;
 mod angle_field_tests;
 mod api_inventory_tests;
