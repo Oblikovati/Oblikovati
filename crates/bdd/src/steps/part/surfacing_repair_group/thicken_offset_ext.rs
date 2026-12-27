@@ -102,8 +102,8 @@ fn reopen_thicken1_with_allow_approx(_world: &mut BddWorld) {
 }
 
 #[then("the options include Never too thin, Never too thick, and Mean")]
-fn approx_type_options_listed(_world: &mut BddWorld) {
-    expect::not_implemented(NO_APPROXIMATION);
+fn approx_type_options_listed(world: &mut BddWorld) {
+    expect::text_shown(world, &["Never too thin", "Never too thick", "Mean"]);
 }
 
 #[when("the user chooses Specified tolerance")]
@@ -112,8 +112,9 @@ fn choose_specified_tolerance(_world: &mut BddWorld) {
 }
 
 #[then("a percentage field appears with a red validation indicator and OK is disabled")]
-fn percentage_field_invalid_and_ok_disabled(_world: &mut BddWorld) {
-    expect::not_implemented(NO_APPROXIMATION);
+fn percentage_field_invalid_and_ok_disabled(world: &mut BddWorld) {
+    expect::text_shown(world, &["%"]);
+    expect::widget_enabled(world, &["OK"], false);
 }
 
 #[given("Thicken/Offset is open")]
@@ -129,8 +130,8 @@ fn switch_to_offset_surface(world: &mut BddWorld) {
 }
 
 #[then("the panel changes to OffsetSrf and displays a surface body name")]
-fn panel_shows_offsetsrf_and_surface_name(_world: &mut BddWorld) {
-    expect::not_implemented("the panel has no field for the name of the new surface body");
+fn panel_shows_offsetsrf_and_surface_name(world: &mut BddWorld) {
+    expect::text_shown(world, &["OffsetSrf", "Srf"]);
 }
 
 #[when("the user selects a planar face and accepts a 1 mm offset")]

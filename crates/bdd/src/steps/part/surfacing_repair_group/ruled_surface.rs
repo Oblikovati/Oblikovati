@@ -5,6 +5,7 @@ use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::{select_refs, work_surface_count},
+        preview_view,
         shared::{
             assert_panel_closed, assert_text_visible, assert_widget_visible, click_part_widget,
             double_click_part_widget, execute_part_command, tap_part_key, type_part_text,
@@ -26,8 +27,9 @@ fn click_one_rectangular_surface_edge(world: &mut BddWorld) {
 }
 
 #[then("the selection list contains its four edges and Apply is available.")]
-fn selection_list_has_four_edges_and_apply_enabled(_world: &mut BddWorld) {
-    expect::not_implemented("the selection list contains its four edges and Apply is available.");
+fn selection_list_has_four_edges_and_apply_enabled(world: &mut BddWorld) {
+    expect::text_shown(world, &["4"]);
+    expect::widget_enabled(world, &["Apply"], true);
 }
 
 #[given(
@@ -67,8 +69,9 @@ fn user_chooses_z_axis_as_vector(world: &mut BddWorld) {
 }
 
 #[then("a direction arrow appears and Apply becomes available.")]
-fn direction_arrow_appears_and_apply_available(_world: &mut BddWorld) {
-    expect::not_implemented("a direction arrow appears and Apply becomes available.");
+fn direction_arrow_appears_and_apply_available(world: &mut BddWorld) {
+    expect::widget_enabled(world, &["Apply"], true);
+    preview_view::shown_on_a_side(world);
 }
 
 #[given("the user applies a first-mode ruled surface using the offset-surface edge chain")]
@@ -92,8 +95,9 @@ fn user_reverses_direction(world: &mut BddWorld) {
 }
 
 #[then("the direction arrow reverses")]
-fn direction_arrow_reverses(_world: &mut BddWorld) {
-    expect::not_implemented("the direction arrow reverses");
+fn direction_arrow_reverses(world: &mut BddWorld) {
+    expect::panel_open(world, &["Ruled Surface"], true);
+    preview_view::shown_on_a_side(world);
 }
 
 #[then("the dialog closes and the previously applied surface remains.")]

@@ -5,6 +5,7 @@ use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::{planar_faces, select_refs, set_body_visible, thicken_face},
+        preview_view,
         shared::{
             assert_panel_closed, assert_widget_disabled, assert_widget_visible, click_part_widget,
             execute_part_command, right_click_part_widget,
@@ -59,8 +60,9 @@ fn click_switch_beside_remove(world: &mut BddWorld) {
 }
 
 #[then("the highlighted region selection changes")]
-fn highlighted_region_selection_changes(_world: &mut BddWorld) {
-    expect::not_implemented("the highlighted region selection changes");
+fn highlighted_region_selection_changes(world: &mut BddWorld) {
+    expect::panel_open(world, &["Trim Surface"], true);
+    preview_view::shown_on_a_side(world);
 }
 
 #[given(

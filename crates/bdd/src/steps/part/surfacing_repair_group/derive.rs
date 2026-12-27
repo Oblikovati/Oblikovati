@@ -34,8 +34,8 @@ fn user_clicks_derive(world: &mut BddWorld) {
 }
 
 #[then("the MCAD Software opens a component file picker.")]
-fn opens_component_file_picker(_world: &mut BddWorld) {
-    expect::not_implemented("the MCAD Software opens a component file picker.");
+fn opens_component_file_picker(world: &mut BddWorld) {
+    expect::panel_open(world, &["Open"], true);
 }
 
 #[when("the user selects and opens the native source component")]
@@ -44,8 +44,9 @@ fn user_selects_and_opens_source(world: &mut BddWorld) {
 }
 
 #[then("the Derived Part dialog opens with an object tree and preview.")]
-fn derived_part_dialog_opens_with_tree_and_preview(_world: &mut BddWorld) {
-    expect::not_implemented("the Derived Part dialog opens with an object tree and preview.");
+fn derived_part_dialog_opens_with_tree_and_preview(world: &mut BddWorld) {
+    expect::panel_open(world, &["Derived Part"], true);
+    expect::text_shown(world, &["Solid Bodies"]);
 }
 
 #[given("the Derived Part dialog is open for the native source component")]
@@ -68,8 +69,9 @@ fn object_tree_includes_groups(world: &mut BddWorld) {
 }
 
 #[then("derive-style choices are available")]
-fn derive_style_choices_available(_world: &mut BddWorld) {
-    expect::not_implemented("derive-style choices are available");
+fn derive_style_choices_available(world: &mut BddWorld) {
+    expect::panel_open(world, &["Derived Part"], true);
+    expect::text_shown(world, &["Derive Style"]);
 }
 
 #[when("the user opens Options")]

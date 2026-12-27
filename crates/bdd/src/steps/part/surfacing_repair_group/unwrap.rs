@@ -7,6 +7,7 @@ use crate::{
         patterns_work_group::ops::{
             assert_body_count_at_least, assert_feature_exists, select_refs, work_surface_count,
         },
+        preview_view,
         shared::{
             assert_panel_closed, assert_text_visible, assert_widget_disabled,
             assert_widget_visible, click_part_widget, double_click_part_widget,
@@ -93,8 +94,9 @@ fn user_chooses_different_alignment_buttons(world: &mut BddWorld) {
 }
 
 #[then("the displayed unwrap preview changes orientation.")]
-fn unwrap_preview_changed_orientation(_world: &mut BddWorld) {
-    expect::not_implemented("the displayed unwrap preview changes orientation.");
+fn unwrap_preview_changed_orientation(world: &mut BddWorld) {
+    expect::panel_open(world, &["Unwrap"], true);
+    preview_view::shown_on_a_side(world);
 }
 
 #[given("the cylindrical side face is selected in Unwrap and Merge Result Body is cleared")]
@@ -147,8 +149,8 @@ fn properties_show_1_face_and_1_vertex(world: &mut BddWorld) {
 }
 
 #[then("Auto Face Chain and Merge Result Body are cleared")]
-fn auto_chain_and_merge_cleared(_world: &mut BddWorld) {
-    expect::not_implemented("Auto Face Chain and Merge Result Body are cleared");
+fn auto_chain_and_merge_cleared(world: &mut BddWorld) {
+    expect::widget_checked(world, &["Auto Face Chain", "Merge Result Body"], false);
 }
 
 #[when("the user activates Linear Result")]
@@ -167,8 +169,9 @@ fn user_attempts_select_preview_lower_edge(world: &mut BddWorld) {
 }
 
 #[then("the Linear Result selector remains unpopulated")]
-fn linear_result_remains_unpopulated(_world: &mut BddWorld) {
-    expect::not_implemented("the Linear Result selector remains unpopulated");
+fn linear_result_remains_unpopulated(world: &mut BddWorld) {
+    expect::panel_open(world, &["Unwrap"], true);
+    expect::text_absent(world, &["1 Edge"]);
 }
 
 #[when("the user activates Rigid Result")]

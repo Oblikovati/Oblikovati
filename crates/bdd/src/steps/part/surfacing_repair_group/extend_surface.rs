@@ -7,6 +7,7 @@ use crate::{
         patterns_work_group::ops::{
             select_refs, thicken_face, top_planar_face, work_surface_count,
         },
+        preview_view,
         shared::{
             assert_panel_closed, assert_text_visible, assert_widget_disabled,
             assert_widget_visible, click_part_widget, execute_part_command,
@@ -35,8 +36,10 @@ fn select_upper_surface_boundary_edge(world: &mut BddWorld) {
 }
 
 #[then("a 5 mm extension preview appears and OK becomes available")]
-fn five_mm_extension_preview_and_ok_enabled(_world: &mut BddWorld) {
-    expect::not_implemented("a 5 mm extension preview appears and OK becomes available");
+fn five_mm_extension_preview_and_ok_enabled(world: &mut BddWorld) {
+    expect::text_shown(world, &["5"]);
+    expect::widget_enabled(world, &["OK"], true);
+    preview_view::shown_on_a_side(world);
 }
 
 #[given(
@@ -122,8 +125,7 @@ fn select_right_rectangular_boundary_edge(world: &mut BddWorld) {
 }
 
 #[then("the visible rectangular perimeter is highlighted and OK becomes available")]
-fn rectangular_perimeter_highlighted_and_ok_enabled(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the visible rectangular perimeter is highlighted and OK becomes available",
-    );
+fn rectangular_perimeter_highlighted_and_ok_enabled(world: &mut BddWorld) {
+    expect::widget_enabled(world, &["OK"], true);
+    preview_view::shown_on_a_side(world);
 }

@@ -5,6 +5,7 @@ use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::{assert_body_count_at_least, select_refs},
+        preview_view,
         shared::{
             assert_panel_closed, assert_text_visible, assert_widget_visible, click_part_widget,
             type_part_text,
@@ -15,8 +16,9 @@ use crate::{
 use cucumber::{given, then, when};
 
 #[then("a direction arrow appears and Apply becomes enabled")]
-fn direction_arrow_and_apply_enabled(_world: &mut BddWorld) {
-    expect::not_implemented("a direction arrow appears and Apply becomes enabled");
+fn direction_arrow_and_apply_enabled(world: &mut BddWorld) {
+    expect::widget_enabled(world, &["Apply"], true);
+    preview_view::shown_on_a_side(world);
 }
 
 #[when("the user chooses the second selection-mode icon")]

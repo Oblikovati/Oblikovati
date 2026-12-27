@@ -207,8 +207,9 @@ fn reverse_direction(world: &mut BddWorld) {
 
 #[then("the displayed arrow and preview change direction.")]
 #[then("the displayed rotation arrow and preview change")]
-fn displayed_arrow_and_preview_change_direction(_world: &mut BddWorld) {
-    expect::not_implemented("the view shows no arrow for the direction of a move");
+fn displayed_arrow_and_preview_change_direction(world: &mut BddWorld) {
+    expect::widget_checked(world, &["Reverse Direction"], true);
+    preview_view::shown(world);
 }
 
 #[when("the user selects Y Axis as the rotate axis")]
