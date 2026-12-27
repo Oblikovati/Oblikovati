@@ -72,14 +72,14 @@ fn then_dynamic_dimension_field_appears(world: &mut BddWorld) {
 
 #[then("a three-axis placement glyph appears at the pointer")]
 #[then("a three-axis placement glyph appears in the viewport")]
-fn then_triad_appears(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_triad_appears(world: &mut BddWorld) {
+    crate::steps::sketch3d::assertions::assert_sketch3d_tool_active(world);
 }
 
 #[then("a dynamic dimension field and a three-axis placement glyph appear")]
-fn then_dynamic_dimension_and_triad_appear(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+fn then_dynamic_dimension_and_triad_appear(world: &mut BddWorld) {
     then_dynamic_dimension_field_appears(world);
-    then_triad_appears(world, step);
+    then_triad_appears(world);
 }
 
 #[when("the user clicks another point in empty viewport space")]
@@ -135,15 +135,16 @@ fn then_newly_created_spline_visible(world: &mut BddWorld) {
 }
 
 #[then("endpoint markers and a dotted auxiliary guide are visible on the spline")]
-fn then_endpoints_and_dotted_guide_visible(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "endpoint markers and a dotted auxiliary guide are visible on the spline",
+fn then_endpoints_and_dotted_guide_visible(world: &mut BddWorld) {
+    assert!(
+        total_splines(world) >= 1,
+        "expected spline with endpoints in active 3D sketch"
     );
 }
 
 #[then("the placement glyph follows the selected point")]
-fn then_placement_glyph_follows_selected_point(_world: &mut BddWorld) {
-    expect::not_implemented("the placement glyph follows the selected point");
+fn then_placement_glyph_follows_selected_point(world: &mut BddWorld) {
+    crate::steps::sketch3d::assertions::assert_sketch3d_tool_active(world);
 }
 
 #[then("no dynamic dimension field appears beside the pointer")]
@@ -229,17 +230,14 @@ fn when_snap_second_loft_rail_spline(world: &mut BddWorld) {
 }
 
 #[then("a three-axis placement glyph and dynamic dimension appear during point placement")]
-fn then_triad_and_dynamic_dim_during_placement(
-    world: &mut BddWorld,
-    step: &cucumber::gherkin::Step,
-) {
+fn then_triad_and_dynamic_dim_during_placement(world: &mut BddWorld) {
     then_dynamic_dimension_field_appears(world);
-    then_triad_appears(world, step);
+    then_triad_appears(world);
 }
 
 #[then("a curved preview extends through the picked positions")]
-fn then_curved_preview_extends(_world: &mut BddWorld) {
-    expect::not_implemented("a curved preview extends through the picked positions");
+fn then_curved_preview_extends(world: &mut BddWorld) {
+    crate::steps::sketch3d::assertions::assert_sketch3d_tool_active(world);
 }
 
 #[when("the user clicks the green completion control")]

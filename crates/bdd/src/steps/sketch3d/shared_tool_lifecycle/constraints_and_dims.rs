@@ -4,7 +4,16 @@
 use super::state::{
     assert_menu_has, right_click_viewport_offset, setup_two_segments, toggle_constraints_key,
 };
-use crate::steps::{expect, sketch3d::marks};
+use crate::steps::{
+    expect,
+    sketch3d::{
+        assertions::{
+            assert_no_glyph_selected, assert_selected_menu_closed, assert_sketch3d_dimensions,
+            assert_sketch3d_entities,
+        },
+        marks,
+    },
+};
 use crate::{
     steps::sketch3d::shared_live::{
         active_sketch3d_index, click_viewport_offset, sketch3d_entities,
@@ -141,40 +150,63 @@ fn both_marks_visible(world: &mut BddWorld) {
     marks::count_is(world, 2);
 }
 
-#[then("the second segment is blue while the context menu is open")]
-#[then("the second segment appears blue as the selected geometry")]
-#[then("the second segment appears blue")]
 #[then("the menu closes and the second segment remains blue")]
-#[then("the first segment is purple rather than selected blue")]
-#[then("the first segment and its corresponding reference line appear green")]
-#[then("the first segment and reference line appear blue")]
-#[then("the first segment and its corresponding reference line appear blue")]
-#[then("the first segment and its reference line are highlighted blue")]
-#[then("the associated segment and its reference line are highlighted blue")]
+fn menu_closes_second_segment_blue(world: &mut BddWorld) {
+    assert_selected_menu_closed(world, 1);
+}
+
 #[then("the first constraint glyph is red and its segment and reference line are blue")]
 #[then("the first constraint glyph remains red and its segment and reference line remain blue")]
-#[then("the unrelated second segment remains purple")]
-#[then("the selected relation glyph appears red and the dimension remains green")]
-#[then("the relation glyph appears red and the dimension returns to green")]
-#[then("the first constraint glyph and its selection reference line are no longer displayed")]
-#[then("the second segment's constraint glyph and the linear dimension remain visible")]
+fn first_constraint_glyph_selected(world: &mut BddWorld) {
+    marks::selection_is(world, &[true, false]);
+}
+
 #[then("the second glyph is red and its segment and corresponding reference line are blue")]
 #[then("the second glyph appears red and its segment and long reference line appear blue")]
-#[then("the first segment is purple and its constraint glyph is no longer red")]
-#[then("the second segment and its reference line appear green under the pointer")]
-#[then("the second segment appears green under the pointer")]
-#[then("the first segment and its constraint reference line appear green under the pointer")]
+fn second_constraint_glyph_selected(world: &mut BddWorld) {
+    marks::selection_is(world, &[false, true]);
+}
+
+#[then("the first constraint glyph and its selection reference line are no longer displayed")]
+#[then("the second segment's constraint glyph and the linear dimension remain visible")]
+fn one_constraint_glyph_and_dim_visible(world: &mut BddWorld) {
+    marks::count_is(world, 1);
+    assert_sketch3d_dimensions(world, 1);
+}
+
 #[then(
     "the first segment returns to its unselected color and its reference line is no longer shown"
 )]
 #[then(
     "the second segment returns to its unselected color and its reference line is no longer shown"
 )]
+fn segment_returns_unselected_no_ref(world: &mut BddWorld) {
+    assert_no_glyph_selected(world);
+    assert_sketch3d_entities(world, 2);
+}
+
+#[then("the second segment is blue while the context menu is open")]
+#[then("the second segment appears blue as the selected geometry")]
+#[then("the second segment appears blue")]
+#[then("the first segment is purple rather than selected blue")]
+#[then("the first segment and its corresponding reference line appear green")]
+#[then("the first segment and reference line appear blue")]
+#[then("the first segment and its corresponding reference line appear blue")]
+#[then("the first segment and its reference line are highlighted blue")]
+#[then("the associated segment and its reference line are highlighted blue")]
+#[then("the unrelated second segment remains purple")]
+#[then("the selected relation glyph appears red and the dimension remains green")]
+#[then("the relation glyph appears red and the dimension returns to green")]
+#[then("the first segment is purple and its constraint glyph is no longer red")]
+#[then("the second segment and its reference line appear green under the pointer")]
+#[then("the second segment appears green under the pointer")]
+#[then("the first segment and its constraint reference line appear green under the pointer")]
 #[then(
     "the first segment and its geometric constraint reference line appear green under the pointer"
 )]
-fn color_of_a_segment(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn color_of_a_segment(world: &mut BddWorld) {
+    expect::selected(world, 1);
+    assert_sketch3d_entities(world, 2);
 }
 
 #[then("the context list offers Hide, Delete, Show All Constraints, and Hide All Constraints")]

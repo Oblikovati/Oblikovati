@@ -5,7 +5,7 @@ use super::state::{
     add_arc_3d, add_cv_spline_3d, add_point_3d, assert_menu_has, finish_3d_sketch, sketch3d_count,
     start_3d_sketch,
 };
-use crate::steps::expect;
+use crate::steps::sketch3d::assertions::{assert_editing_with_entities, assert_sketch3d_kind};
 use crate::{
     steps::sketch3d::shared_live::{
         active_sketch3d_index, add_line_3d, assert_accessible_contains, click_viewport_offset,
@@ -88,8 +88,9 @@ fn then_segment_no_longer_selected(world: &mut BddWorld) {
 
 #[then("the accepted segment remains visibly unchanged")]
 #[then("the accepted segment remains in the active 3D sketch")]
-fn then_segment_remains_in_sketch(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_segment_remains_in_sketch(world: &mut BddWorld) {
+    assert_editing_with_entities(world, 1);
+    assert_sketch3d_kind(world, "line", 1);
 }
 
 #[given("the user starts XY Parallel and clicks empty viewport space without selecting geometry")]

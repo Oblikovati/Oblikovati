@@ -132,8 +132,9 @@ fn then_cand_list_closes(world: &mut BddWorld) {
 }
 
 #[then("Extrusion1 is selected in the model browser")]
-fn then_extrusion1_selected_in_browser(_world: &mut BddWorld) {
-    expect::not_implemented("Extrusion1 is selected in the model browser");
+fn then_extrusion1_selected_in_browser(world: &mut BddWorld) {
+    expect::browser_rows(world, &["Extrusion1"], true);
+    expect::selected(world, 1);
 }
 
 #[given(

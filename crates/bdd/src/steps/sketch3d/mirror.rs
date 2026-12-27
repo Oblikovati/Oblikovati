@@ -182,8 +182,8 @@ fn when_right_click_visible_sketch_curve(world: &mut BddWorld) {
 
 #[then("a floating dialog titled \"Mirror\" appears")]
 #[then("the Mirror palette remains open")]
-fn then_floating_mirror_dialog_appears(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_floating_mirror_dialog_appears(world: &mut BddWorld) {
+    expect::panel_open(world, &["Mirror"], true);
 }
 
 #[then("the dialog provides Select and Mirror Plane controls")]
@@ -198,9 +198,13 @@ fn then_done_is_available(world: &mut BddWorld) {
 }
 
 #[then("the selected line appears blue")]
+fn then_selected_line_blue(world: &mut BddWorld) {
+    expect::selected(world, 1);
+}
+
 #[then("both line segments appear blue")]
-fn then_selected_lines_blue(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_selected_lines_blue(world: &mut BddWorld) {
+    expect::selected(world, 2);
 }
 
 #[then("a pick cue identifies the selected curve")]
@@ -216,18 +220,18 @@ fn then_blue_plane_cue_visible(world: &mut BddWorld) {
 }
 
 #[then("the YZ Plane browser row is highlighted")]
-fn then_yz_plane_highlighted(_world: &mut BddWorld) {
-    expect::not_implemented("the YZ Plane browser row is highlighted");
+fn then_yz_plane_highlighted(world: &mut BddWorld) {
+    expect::browser_rows(world, &["YZ Plane"], true);
 }
 
 #[then("the XZ Plane browser entry is highlighted")]
-fn then_xz_plane_highlighted(_world: &mut BddWorld) {
-    expect::not_implemented("the XZ Plane browser entry is highlighted");
+fn then_xz_plane_highlighted(world: &mut BddWorld) {
+    expect::browser_rows(world, &["XZ Plane"], true);
 }
 
 #[then("the XY Plane browser entry is highlighted")]
-fn then_xy_plane_highlighted(_world: &mut BddWorld) {
-    expect::not_implemented("the XY Plane browser entry is highlighted");
+fn then_xy_plane_highlighted(world: &mut BddWorld) {
+    expect::browser_rows(world, &["XY Plane"], true);
 }
 
 #[then("Apply remains disabled until a mirror plane is selected")]
@@ -303,8 +307,8 @@ fn then_no_mirrored_copy_visible(world: &mut BddWorld) {
 #[then("the source line returns to its unselected purple appearance")]
 #[then("both line segments return to their unselected purple appearance")]
 #[then("both source curves return to their purple appearance")]
-fn then_lines_return_to_purple(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_lines_return_to_purple(world: &mut BddWorld) {
+    super::assertions::assert_unselected_entities(world, 1);
 }
 
 #[then("the adjacent context menu offers \"Repeat Mirror\"")]

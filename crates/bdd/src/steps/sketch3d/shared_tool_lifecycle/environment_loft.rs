@@ -56,8 +56,9 @@ fn when_right_click_sketch_beneath_loft(world: &mut BddWorld) {
 }
 
 #[then("the sketch geometry is highlighted in the viewport")]
-fn then_loft_sketch_highlighted(_world: &mut BddWorld) {
-    expect::not_implemented("the sketch geometry is highlighted in the viewport");
+fn then_loft_sketch_highlighted(world: &mut BddWorld) {
+    expect::selected(world, 1);
+    crate::steps::sketch3d::assertions::assert_sketch3d_entities(world, 1);
 }
 
 #[then("the menu offers Edit 3D Sketch and Unshare")]

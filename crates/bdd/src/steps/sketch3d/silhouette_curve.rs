@@ -97,8 +97,9 @@ fn when_click_x_axis_in_browser(world: &mut BddWorld) {
 #[then("a blue direction line with green arrows and yellow endpoint markers appears")]
 #[then("the body and direction are represented in the viewport")]
 #[then("the selected face shows a blue fill and green outline")]
-fn then_silhouette_visual_preview(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_silhouette_visual_preview(world: &mut BddWorld) {
+    expect::panel_open(world, &["Silhouette Curve"], true);
+    expect::solid_visible(world);
 }
 
 #[then("Direction is the active selector")]

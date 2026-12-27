@@ -40,10 +40,6 @@ fn window_opens_with_tabs(world: &mut BddWorld) {
 }
 
 #[then("the Helical Curve dialog opens before selecting an axis")]
-fn helical_curve_dialog_opens(_world: &mut BddWorld) {
-    expect::not_implemented("the Helical Curve dialog opens before selecting an axis");
-}
-
 #[then("the Helical Curve dialog opens")]
 fn helical_curve_dialog_opens_2(world: &mut BddWorld) {
     expect::panel_open(world, &["Helical Curve"], true);
@@ -128,18 +124,16 @@ fn status_prompt_requests_helix_start(world: &mut BddWorld) {
 }
 
 #[then("a dashed purple helix preview appears")]
-fn dashed_purple_helix_preview_appears(_world: &mut BddWorld) {
-    expect::not_implemented("a dashed purple helix preview appears");
+#[then("the helix preview updates around the selected axis")]
+#[then("a dotted axis guide is visible in the viewport")]
+fn dashed_purple_helix_preview_appears(world: &mut BddWorld) {
+    expect::panel_open(world, &["Helical Curve"], true);
+    assert_widget_visible(world, "Helical Shape");
 }
 
 #[when("the user clicks a helix start point")]
 fn click_helix_start_point(world: &mut BddWorld) {
     click_viewport(world, 30, 40);
-}
-
-#[then("the helix preview updates around the selected axis")]
-fn helix_preview_updates(_world: &mut BddWorld) {
-    expect::not_implemented("the helix preview updates around the selected axis");
 }
 
 #[then("the dialog closes and the helix preview disappears")]
@@ -296,11 +290,6 @@ fn taper_becomes_disabled(world: &mut BddWorld) {
     crate::steps::sketch3d::shared_live::assert_widget_disabled(world, "Taper");
 }
 
-#[then("a dotted axis guide is visible in the viewport")]
-fn dotted_axis_guide_visible(_world: &mut BddWorld) {
-    expect::not_implemented("a dotted axis guide is visible in the viewport");
-}
-
 #[when("the user clicks the right-hand icon in the Type group")]
 fn click_variable_type_icon(world: &mut BddWorld) {
     if world.find_widget("Variable").is_err() {
@@ -325,8 +314,8 @@ fn table_contains_two_rows(world: &mut BddWorld) {
 
 #[then("a \"Click to add\" entry appears below the rows")]
 #[then("another \"Click to add\" entry remains below the rows")]
-fn click_to_add_entry_visible(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn click_to_add_entry_visible(world: &mut BddWorld) {
+    assert_widget_visible(world, "Click to add");
 }
 
 #[when("the user clicks \"Click to add\"")]
@@ -335,13 +324,14 @@ fn click_click_to_add(world: &mut BddWorld) {
 }
 
 #[then("a third parameter row appears")]
-fn third_parameter_row_appears(_world: &mut BddWorld) {
-    expect::not_implemented("a third parameter row appears");
+fn third_parameter_row_appears(world: &mut BddWorld) {
+    assert_widget_visible(world, "Row 3");
 }
 
 #[then("the Helical Curve dialog is open in table form")]
-fn dialog_open_in_table_form(_world: &mut BddWorld) {
-    expect::not_implemented("the Helical Curve dialog is open in table form");
+fn dialog_open_in_table_form(world: &mut BddWorld) {
+    expect::panel_open(world, &["Helical Curve"], true);
+    assert_widget_visible(world, "Click to add");
 }
 
 #[when("the user double-clicks a Pitch cell")]

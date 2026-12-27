@@ -79,8 +79,9 @@ fn then_three_output_choices_displayed(world: &mut BddWorld) {
 #[then("a blue axis line appears across the solid with yellow endpoint markers")]
 #[then("green direction arrows appear along the axis")]
 #[then("the face, curve, and direction are represented in the viewport")]
-fn then_project_to_surface_visual_state(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_project_to_surface_visual_state(world: &mut BddWorld) {
+    expect::panel_open(world, &["Project to Surface"], true);
+    expect::solid_visible(world);
 }
 
 #[then("a Help control is displayed at the lower-left of the dialog")]

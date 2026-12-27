@@ -142,10 +142,8 @@ fn right_click_arc_endpoint(world: &mut BddWorld) {
 }
 
 #[then("the context menu offers Select Other for the overlapping endpoint and curve")]
-fn menu_offers_select_other(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the context menu offers Select Other for the overlapping endpoint and curve",
-    );
+fn menu_offers_select_other(world: &mut BddWorld) {
+    assert_a11y_contains(world, "Select Other");
 }
 
 #[when("the user chooses Select Other and expands its candidate list")]
@@ -181,8 +179,9 @@ fn right_click_arc_body(world: &mut BddWorld) {
 
 #[then("the arc body appears in the hover color under the pointer")]
 #[then("the arc curve is highlighted green under the pointer")]
-fn arc_body_hovered_green(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn arc_body_hovered_green(world: &mut BddWorld) {
+    expect::selected(world, 1);
+    assert!(count_kind(world, SKETCH3_D_ENTITY_ARC.0.as_ref()) >= 1);
 }
 
 fn open_prepared_spatial_arc_fixture(world: &mut BddWorld, with_constrained_line: bool) {

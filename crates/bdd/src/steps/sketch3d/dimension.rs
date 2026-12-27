@@ -146,8 +146,9 @@ fn click_arc(world: &mut BddWorld) {
 }
 
 #[then("the segment is highlighted")]
-fn segment_is_highlighted(_world: &mut BddWorld) {
-    expect::not_implemented("the segment is highlighted");
+fn segment_is_highlighted(world: &mut BddWorld) {
+    expect::selected(world, 1);
+    super::assertions::assert_sketch3d_entities(world, 1);
 }
 
 #[when("The MCAD Software clicks a location for the dimension annotation")]
@@ -259,8 +260,8 @@ fn radius_dimension_is_5_mm(world: &mut BddWorld) {
 
 #[then("the segment remains unchanged")]
 #[then("the segment remains visibly unchanged")]
-fn segment_remains_unchanged(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn segment_remains_unchanged(world: &mut BddWorld) {
+    super::assertions::assert_sketch3d_kind(world, "line", 1);
 }
 
 #[then("a green parenthesized dimension annotation appears on the segment")]
