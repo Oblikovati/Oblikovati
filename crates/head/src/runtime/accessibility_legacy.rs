@@ -20,24 +20,17 @@ pub(crate) fn collect_runtime_fallback_nodes(
     extent: [u32; 2],
 ) -> Vec<UiAccessibleNode> {
     let mut out = UiNodeCollector::new();
-    let width = f64::from(extent[0].max(1));
-    let height = f64::from(extent[1].max(64));
+    let (width, height) = (f64::from(extent[0].max(1)), f64::from(extent[1].max(64)));
     if let Some(spec) = shell.property_panel().active_spec() {
         push_property_panel_nodes(&mut out, spec, width);
     }
     if shell.command_window().is_open() {
-        out.push(
-            "Command Window",
-            Role::TextInput,
-            [8.0, height - 64.0, width - 8.0, height - 28.0],
-        );
+        let rect = [8.0, height - 64.0, width - 8.0, height - 28.0];
+        out.push("Command Window", Role::TextInput, rect);
     }
     push_runtime_browser_rows(&mut out, browser_rows);
-    out.push(
-        status_message,
-        Role::Status,
-        [8.0, height - 24.0, width - 8.0, height],
-    );
+    let status_rect = [8.0, height - 24.0, width - 8.0, height];
+    out.push(status_message, Role::Status, status_rect);
     out.finish()
 }
 

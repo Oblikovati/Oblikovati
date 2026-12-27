@@ -47,20 +47,9 @@ fn encode_window_png(capture: &ViewportCapture) -> Result<Vec<u8>, String> {
 }
 fn validate_capture_bytes(capture: &ViewportCapture) -> Result<(), String> {
     let [width, height] = capture.extent;
-    let expected = usize::try_from(width)
-        .ok()
-        .and_then(|width| {
-            usize::try_from(height)
-                .ok()
-                .and_then(|height| width.checked_mul(height))
-        })
-        .and_then(|pixels| pixels.checked_mul(4));
-    if width == 0
-        || height == 0
-        || width > i32::MAX as u32
-        || height > i32::MAX as u32
-        || expected != Some(capture.rgba.len())
-    {
+    let valid_extent =
+        width > 0 && height > 0 && width <= i32::MAX as u32 && height <= i32::MAX as u32;
+    if !valid_extent || expected_rgba_len(width, height) != Some(capture.rgba.len()) {
         return Err(format!(
             "window capture extent {:?}, {} RGBA bytes: expected a positive signed-32-bit extent and exactly width * height * 4 top-down bytes",
             capture.extent,
@@ -68,6 +57,13 @@ fn validate_capture_bytes(capture: &ViewportCapture) -> Result<(), String> {
         ));
     }
     Ok(())
+}
+
+fn expected_rgba_len(width: u32, height: u32) -> Option<usize> {
+    usize::try_from(width)
+        .ok()?
+        .checked_mul(usize::try_from(height).ok()?)?
+        .checked_mul(4)
 }
 fn png_encoding_error(cause: png::EncodingError) -> String {
     format!("window PNG encoding {cause}: expected a complete sRGB RGBA image")

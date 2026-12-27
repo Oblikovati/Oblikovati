@@ -264,26 +264,28 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         &self,
         extent: [u32; 2],
     ) -> Vec<super::accessibility_nodes::UiAccessibleNode> {
-        let mut nodes = if !self.frame.accessible_widgets.is_empty() {
-            super::accessibility_ui::collect_gui_widgets_ui_nodes(&self.frame.accessible_widgets)
-        } else {
-            super::accessibility_legacy::collect_runtime_fallback_nodes(
-                &self.shell,
-                &self.frame.browser_rows,
-                &self.status_message,
-                extent,
-            )
-        };
+        let mut nodes = self.base_ui_nodes(extent);
         if let Some(prompt) = &self.frame.close_prompt {
-            let kind = if prompt.title == "Exit environment" {
-                oblikovati_foundation::ApplicationPrompt::ExitEnvironment
-            } else {
-                oblikovati_foundation::ApplicationPrompt::SaveChanges
-            };
+            let kind = close_prompt_kind(prompt);
             let freq = self.frame.prompt_preferences.frequency(kind).label();
             append_close_prompt_text_nodes(&mut nodes, prompt, freq);
         }
         nodes
+    }
+
+    #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
+    fn base_ui_nodes(&self, extent: [u32; 2]) -> Vec<super::accessibility_nodes::UiAccessibleNode> {
+        if !self.frame.accessible_widgets.is_empty() {
+            return super::accessibility_ui::collect_gui_widgets_ui_nodes(
+                &self.frame.accessible_widgets,
+            );
+        }
+        super::accessibility_legacy::collect_runtime_fallback_nodes(
+            &self.shell,
+            &self.frame.browser_rows,
+            &self.status_message,
+            extent,
+        )
     }
 
     /// Build a live `AccessKit` [`accesskit::TreeUpdate`] for this runtime.
@@ -445,6 +447,17 @@ fn append_close_prompt_text_nodes(
         Role::ComboBox,
         frequency,
     ));
+}
+
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
+fn close_prompt_kind(
+    prompt: &oblikovati_gui::GuiClosePrompt,
+) -> oblikovati_foundation::ApplicationPrompt {
+    if prompt.title == "Exit environment" {
+        oblikovati_foundation::ApplicationPrompt::ExitEnvironment
+    } else {
+        oblikovati_foundation::ApplicationPrompt::SaveChanges
+    }
 }
 
 fn is_project_path(path: &Path) -> bool {

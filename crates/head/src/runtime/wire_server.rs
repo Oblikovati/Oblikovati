@@ -110,22 +110,27 @@ impl AutomationTcpServer {
         let (listener, local_addr) = bind_loopback_listener(addr)?;
         let (requests, rx) = mpsc::channel();
         let open_clients = OpenClients::default();
-        let open = open_clients.clone();
-        spawn_accept_thread(
-            listener,
-            ClientDoor {
-                requests,
-                wake,
-                open,
-            },
-        )?;
-        Ok(Self {
+        let door = ClientDoor {
+            requests,
+            wake,
+            open: open_clients.clone(),
+        };
+        spawn_accept_thread(listener, door)?;
+        Ok(Self::from_parts(local_addr, rx, open_clients))
+    }
+
+    fn from_parts(
+        local_addr: SocketAddr,
+        rx: Receiver<PendingRpc>,
+        open_clients: OpenClients,
+    ) -> Self {
+        Self {
             local_addr,
             rx,
             pick_clients: RefCell::default(),
             graphics: RefCell::default(),
             open_clients,
-        })
+        }
     }
 
     /// Return the bound local loopback socket address of this automation listener.

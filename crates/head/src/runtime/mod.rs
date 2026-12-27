@@ -157,6 +157,14 @@ pub struct DesktopRuntime<F: DocumentFiles> {
     script_engine: script_run::ScriptEngine,
 }
 
+type RuntimeCore<F> = (
+    Workspace<F>,
+    String,
+    RuntimeUpdater,
+    GuiFrameEngine,
+    express_producer::SharedProducerDigest,
+);
+
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Construct a fresh [`DesktopRuntime`] over `files` and application `version`.
     ///
@@ -172,22 +180,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let updater = RuntimeUpdater::for_runtime(&version);
         let mut shell = GuiFrameEngine::new()?;
         shell.set_update_snapshot(updater.snapshot(false));
-        Ok(Self::from_parts(
+        Ok(Self::from_parts((
             workspace,
             version,
             updater,
             shell,
             producer_digest,
-        ))
+        )))
     }
 
-    fn from_parts(
-        workspace: Workspace<F>,
-        version: String,
-        updater: RuntimeUpdater,
-        shell: GuiFrameEngine,
-        producer_digest: express_producer::SharedProducerDigest,
-    ) -> Self {
+    fn from_parts(core: RuntimeCore<F>) -> Self {
+        let (workspace, version, updater, shell, producer_digest) = core;
         Self {
             current_camera: scene_upload::build_viewport_camera(workspace.camera()),
             status_message: workspace.startup_status(),
@@ -252,7 +255,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let gui_events = self.prepare_frame_inputs()?;
         let loads = self.loading_file().is_some();
         let mut output =
-            self.render_shell_frame(extent, framebuffer_scale, delta_seconds, &gui_events)?;
+            self.render_shell_frame((extent, framebuffer_scale, delta_seconds), &gui_events)?;
         self.apply_frame_output(&output);
         self.finish_frame(loads, delta_seconds, &mut output);
         Ok(output)
@@ -284,12 +287,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn render_shell_frame(
         &mut self,
-        extent: [u32; 2],
-        framebuffer_scale: [f32; 2],
-        delta_seconds: f32,
+        frame: ([u32; 2], [f32; 2], f32),
         gui_events: &[oblikovati_gui::GuiInputEvent],
     ) -> Result<GuiFrameOutput, String> {
         let (ribbon_key, doc_title) = self.active_ribbon_and_title();
+        self.refresh_shell_views();
+        let commands = self.build_frame_commands();
+        let ctx = frame_context(
+            &doc_title,
+            &ribbon_key,
+            &self.workspace,
+            &self.frame.browser_rows,
+        );
+        let status = Some(self.status_message.as_str());
+        self.shell
+            .frame_with_declarative_commands(frame, gui_events, status, &ctx, commands)
+    }
+
+    fn refresh_shell_views(&mut self) {
         self.refresh_document_projection();
         self.refresh_appearance_windows();
         self.refresh_template_catalog();
@@ -301,22 +316,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.refresh_addin_panels();
         self.place_mini_toolbars();
         self.refresh_viewport_legends();
-        let commands = self.build_frame_commands();
-        let ctx = DeclarativeFrameContext {
-            document_title: &doc_title,
-            ribbon_key: &ribbon_key,
-            catalog: self.workspace.catalog(),
-            repl: self.workspace.repl(),
-            router: self.workspace.router(),
-            browser_rows: &self.frame.browser_rows,
-        };
-        self.shell.frame_with_declarative_commands(
-            (extent, framebuffer_scale, delta_seconds),
-            gui_events,
-            Some(&self.status_message),
-            &ctx,
-            commands,
-        )
     }
 
     fn active_ribbon_and_title(&self) -> (RibbonKey, String) {
@@ -390,10 +389,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return reply;
         }
         let reply = self.call_wire_backend(method, request, capture)?;
-        self.follow_sketch_edit(method, &reply);
-        self.sync_camera_from_workspace();
-        self.adopt_workspace_status(&before);
+        self.finish_wire_call(method, &reply, &before);
         Ok(reply)
+    }
+
+    fn finish_wire_call(&mut self, method: &str, reply: &[u8], before: &str) {
+        self.follow_sketch_edit(method, reply);
+        self.sync_camera_from_workspace();
+        self.adopt_workspace_status(before);
     }
 
     fn try_intercept_wire(
@@ -428,6 +431,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         } else {
             self.status_message = self.workspace.status_text().to_owned();
         }
+    }
+}
+
+fn frame_context<'a, F: DocumentFiles>(
+    document_title: &'a str,
+    ribbon_key: &'a RibbonKey,
+    workspace: &'a Workspace<F>,
+    browser_rows: &'a [oblikovati_gui::BrowserFeatureRow],
+) -> DeclarativeFrameContext<'a> {
+    DeclarativeFrameContext {
+        document_title,
+        ribbon_key,
+        catalog: workspace.catalog(),
+        repl: workspace.repl(),
+        router: workspace.router(),
+        browser_rows,
     }
 }
 
