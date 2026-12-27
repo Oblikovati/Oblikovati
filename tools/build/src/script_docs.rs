@@ -83,19 +83,16 @@ fn insert_method(
     wire: &go::WireHelp,
     client: go::ClientHelp,
 ) -> BuildResult<()> {
-    let name = wire.constants.get(&client.constant).ok_or_else(|| {
-        format!(
-            "Go method {}: expected a defined wire constant",
-            client.constant
-        )
-    })?;
+    let c = &client.constant;
+    let err = || format!("Go method {c}: expected a defined wire constant");
+    let name = wire.constants.get(c).ok_or_else(err)?;
     let help = MethodHelp {
         wire: name.clone(),
         summary: client.summary,
         parameters: request_parameters(wire, client.request)?,
     };
-    if let Some(previous) = methods.get_mut(name) {
-        return merge_help(previous, help);
+    if let Some(prev) = methods.get_mut(name) {
+        return merge_help(prev, help);
     }
     methods.insert(name.clone(), help);
     Ok(())

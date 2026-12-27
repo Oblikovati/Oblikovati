@@ -28,19 +28,16 @@ fn transport_call<'tree>(
     body: Node<'tree>,
 ) -> BuildResult<Option<(String, Node<'tree>)>> {
     for call in source.nodes(body, "call_expression") {
-        let Some((arguments, index)) = transport_arguments(source, call)? else {
+        let Some((args, index)) = transport_arguments(source, call)? else {
             continue;
         };
-        let Some(constant) = arguments
-            .get(index)
-            .and_then(|node| source.wire_name(*node))
-        else {
+        let Some(constant) = args.get(index).and_then(|n| source.wire_name(*n)) else {
             continue;
         };
-        let argument = arguments.get(index + 1).ok_or_else(|| {
+        let arg = args.get(index + 1).ok_or_else(|| {
             format!("Go transport wire.{constant}: expected request argument after wire name")
         })?;
-        return Ok(Some((constant, *argument)));
+        return Ok(Some((constant, *arg)));
     }
     Ok(None)
 }
@@ -94,23 +91,25 @@ fn parameter_request(
     method: Node<'_>,
     name: &str,
 ) -> BuildResult<Option<String>> {
-    for parameter in source.nodes(source.field(method, "parameters")?, "parameter_declaration") {
-        if !source
-            .children(parameter)
-            .iter()
-            .any(|child| child.kind() == "identifier" && source.text(*child) == name)
-        {
+    let params = source.field(method, "parameters")?;
+    for param in source.nodes(params, "parameter_declaration") {
+        if !param_has_ident(source, param, name) {
             continue;
         }
-        let shape = source.field(parameter, "type")?;
-        return source.wire_name(shape).map(Some).ok_or_else(|| {
-            format!(
-                "Go request parameter {name:?} type {:?}: expected canonical wire DTO",
-                source.text(shape)
-            )
-        });
+        let shape = source.field(param, "type")?;
+        let text = source.text(shape);
+        let msg =
+            format!("Go request parameter {name:?} type {text:?}: expected canonical wire DTO");
+        return source.wire_name(shape).map(Some).ok_or(msg);
     }
     Ok(None)
+}
+
+fn param_has_ident(source: &GoSource<'_>, param: Node<'_>, name: &str) -> bool {
+    source
+        .children(param)
+        .iter()
+        .any(|c| c.kind() == "identifier" && source.text(*c) == name)
 }
 fn local_request(source: &GoSource<'_>, body: Node<'_>, name: &str) -> BuildResult<Option<String>> {
     if let Some(shape) = declared_request(source, body, name) {
@@ -152,18 +151,16 @@ fn summary_before(source: &GoSource<'_>, method: Node<'_>) -> String {
         .take_while(|line| line.trim_start().starts_with("//"))
         .filter_map(|line| line.trim_start().strip_prefix("//").map(str::trim))
         .collect();
-    let name = method
-        .child_by_field_name("name")
-        .map(|node| source.text(node));
-    comments
-        .iter()
-        .find_map(|line| line.strip_prefix("mcp:summary "))
-        .or_else(|| {
-            comments.iter().rev().copied().find(|line| {
-                name.and_then(|name| line.strip_prefix(name))
-                    .is_some_and(|rest| rest.starts_with(' '))
-            })
+    let name = method.child_by_field_name("name").map(|n| source.text(n));
+    let explicit = comments.iter().find_map(|l| l.strip_prefix("mcp:summary "));
+    let fallback = || {
+        comments.iter().rev().copied().find(|line| {
+            name.and_then(|n| line.strip_prefix(n))
+                .is_some_and(|rest| rest.starts_with(' '))
         })
+    };
+    explicit
+        .or_else(fallback)
         .map(String::from)
         .unwrap_or_default()
 }

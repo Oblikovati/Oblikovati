@@ -90,25 +90,18 @@ fn consume_arg(cmd: &str, args: &[&str], idx: usize, state: &mut ParseState) -> 
         "-p" | "--package" => {
             consume_value(args, idx, "-p/--package", |v| state.packages.push(v.into()))
         }
-        "--affected" => {
-            state.affected = true;
-            Ok(idx + 1)
-        }
+        "--affected" => set_bool_flag(&mut state.affected, idx),
         "--base" => consume_value(args, idx, "--base", |v| state.base = Some(v.into())),
-        "--fix" if cmd == "lint" => {
-            state.fix = true;
-            Ok(idx + 1)
-        }
-        "--desktop" if runs_tests(cmd) => {
-            state.desktop = true;
-            Ok(idx + 1)
-        }
-        "--software-vulkan" if runs_tests(cmd) => {
-            state.software_vulkan = true;
-            Ok(idx + 1)
-        }
+        "--fix" if cmd == "lint" => set_bool_flag(&mut state.fix, idx),
+        "--desktop" if runs_tests(cmd) => set_bool_flag(&mut state.desktop, idx),
+        "--software-vulkan" if runs_tests(cmd) => set_bool_flag(&mut state.software_vulkan, idx),
         _ => consume_test_arg(cmd, args, idx, state),
     }
+}
+
+fn set_bool_flag(slot: &mut bool, idx: usize) -> BuildResult<usize> {
+    *slot = true;
+    Ok(idx + 1)
 }
 
 fn runs_tests(cmd: &str) -> bool {

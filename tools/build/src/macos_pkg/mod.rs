@@ -71,22 +71,9 @@ fn run_hdiutil_create(
     output: &Path,
 ) -> BuildResult<()> {
     let (src, dst) = (staging.to_string_lossy(), output.to_string_lossy());
-    execute(
-        runner,
-        root,
-        &[
-            "hdiutil",
-            "create",
-            "-volname",
-            volname,
-            "-srcfolder",
-            &src,
-            "-ov",
-            "-format",
-            "UDZO",
-            &dst,
-        ],
-    )
+    let mut args = vec!["hdiutil", "create", "-volname", volname, "-srcfolder", &src];
+    args.extend(["-ov", "-format", "UDZO", &dst]);
+    execute(runner, root, &args)
 }
 
 /// Build an enterprise MDM-ready universal `.pkg` using `pkgbuild` + `productbuild` (+ `productsign` when signed).
@@ -98,17 +85,12 @@ pub(crate) fn build_pkg(
     identity: Option<&SigningIdentity>,
 ) -> BuildResult<PathBuf> {
     validate_version(version)?;
-    let channel = Channel::from_version(version).identity();
-    let work = root.join("target/macos-pkg").join(channel.package_name);
+    let ch = Channel::from_version(version).identity();
+    let work = root.join("target/macos-pkg").join(ch.package_name);
     reset_dir(&work)?;
-    let comp_name = build_component_pkg(root, runner, app, &work, &channel, version)?;
+    let comp = build_component_pkg(root, runner, app, &work, &ch, version)?;
     let dist_xml = work.join("distribution.xml");
-    let xml = distribution_xml(
-        channel.display_name,
-        channel.macos_bundle_id,
-        version,
-        &comp_name,
-    );
+    let xml = distribution_xml(ch.display_name, ch.macos_bundle_id, version, &comp);
     write_text(&dist_xml, &xml)?;
     finalize_pkg(root, runner, &work, &dist_xml, version, identity)
 }
@@ -138,18 +120,14 @@ fn run_pkgbuild(
     comp_pkg: &Path,
 ) -> BuildResult<()> {
     let (app_s, comp_s) = (app.to_string_lossy(), comp_pkg.to_string_lossy());
-    let args = [
+    let mut args = vec![
         "pkgbuild",
         "--component",
         &app_s,
         "--install-location",
         "/Applications",
-        "--identifier",
-        pkg_id,
-        "--version",
-        pkg_ver,
-        &comp_s,
     ];
+    args.extend(["--identifier", pkg_id, "--version", pkg_ver, &comp_s]);
     execute(runner, root, &args)
 }
 
@@ -163,19 +141,20 @@ fn finalize_pkg(
 ) -> BuildResult<PathBuf> {
     let final_pkg = root.join("dist").join(pkg_filename(version));
     ensure_parent(&final_pkg)?;
-    let sign_installer = identity
-        .and_then(|id| id.installer_id.as_deref())
-        .is_some_and(|s| !s.is_empty());
-    let unsigned = if sign_installer {
-        work.join("unsigned-product.pkg")
-    } else {
-        final_pkg.clone()
-    };
-    run_productbuild(root, runner, dist_xml, work, &unsigned)?;
-    if sign_installer && let Some(id) = identity {
-        signing::sign_and_notarize_pkg(root, runner, &unsigned, &final_pkg, id)?;
+    let sign = has_installer_identity(identity);
+    let unsigned = sign.then(|| work.join("unsigned-product.pkg"));
+    let target = unsigned.as_deref().unwrap_or(&final_pkg);
+    run_productbuild(root, runner, dist_xml, work, target)?;
+    if let (Some(src), Some(id)) = (unsigned.as_deref(), identity) {
+        signing::sign_and_notarize_pkg(root, runner, src, &final_pkg, id)?;
     }
     Ok(final_pkg)
+}
+
+fn has_installer_identity(identity: Option<&SigningIdentity>) -> bool {
+    identity
+        .and_then(|id| id.installer_id.as_deref())
+        .is_some_and(|s| !s.is_empty())
 }
 
 fn run_productbuild(
@@ -185,19 +164,13 @@ fn run_productbuild(
     work: &Path,
     output: &Path,
 ) -> BuildResult<()> {
-    let (xml_s, work_s, out_s) = (
+    let (xml, work_s, out) = (
         dist_xml.to_string_lossy(),
         work.to_string_lossy(),
         output.to_string_lossy(),
     );
-    let args = [
-        "productbuild",
-        "--distribution",
-        &xml_s,
-        "--package-path",
-        &work_s,
-        &out_s,
-    ];
+    let mut args = vec!["productbuild", "--distribution", &xml];
+    args.extend(["--package-path", &work_s, &out]);
     execute(runner, root, &args)
 }
 

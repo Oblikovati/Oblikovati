@@ -28,6 +28,9 @@ use std::{
     path::{Path, PathBuf},
 };
 
+const MISSING_SIGNING_KEY_ERR: &str = "release publish: missing Ed25519 signing key \
+     (set OBLIKOVATI_UPDATE_SIGNING_KEY or pass --signing-key-file)";
+
 pub(super) fn emit_signed_update_manifest(
     root: &Path,
     runner: &dyn Runner,
@@ -39,16 +42,23 @@ pub(super) fn emit_signed_update_manifest(
     let m_path = out_dir.join("update-manifest.json");
     let json = serde_json::to_string_pretty(&manifest).map_err(|e| e.to_string())? + "\n";
     write_text(&m_path, &json)?;
-    let seed = load_signing_seed(root, opts)?.ok_or_else(|| {
-        "release publish: missing Ed25519 signing key (set OBLIKOVATI_UPDATE_SIGNING_KEY or pass --signing-key-file)".to_owned()
-    })?;
+    let seed = load_signing_seed(root, opts)?.ok_or_else(|| MISSING_SIGNING_KEY_ERR.to_owned())?;
     let sig_path = out_dir.join("update-manifest.json.sig");
     sign_manifest_file(&m_path, &seed, &sig_path)?;
-    if opts.platform != ReleasePlatform::All {
-        let plat_m = out_dir.join(opts.platform.update_manifest_filename());
+    copy_platform_update_manifest(opts.platform, out_dir, &json, &sig_path)
+}
+
+fn copy_platform_update_manifest(
+    platform: ReleasePlatform,
+    out_dir: &Path,
+    json: &str,
+    sig_path: &Path,
+) -> BuildResult<()> {
+    if platform != ReleasePlatform::All {
+        let plat_m = out_dir.join(platform.update_manifest_filename());
         let plat_sig = PathBuf::from(format!("{}.sig", plat_m.display()));
-        write_text(&plat_m, &json)?;
-        fs::copy(&sig_path, &plat_sig).map_err(|e| format!("{}: {e}", plat_sig.display()))?;
+        write_text(&plat_m, json)?;
+        fs::copy(sig_path, &plat_sig).map_err(|e| format!("{}: {e}", plat_sig.display()))?;
     }
     Ok(())
 }
@@ -61,25 +71,35 @@ fn build_update_manifest(
     url_base: &str,
 ) -> BuildResult<UpdateManifest> {
     let rel = load_release_manifest(out_dir)?;
-    let stamp = (opts.platform != ReleasePlatform::All).then(|| rel.version.clone());
     let mut artifacts = collect_update_artifacts(out_dir, &rel.artifacts, url_base)?;
-    if let Some(ver) = &stamp {
-        for art in &mut artifacts {
-            art.product_version = Some(ver.clone());
-        }
+    if opts.platform != ReleasePlatform::All {
+        artifacts
+            .iter_mut()
+            .for_each(|a| a.product_version = Some(rel.version.clone()));
     }
-    Ok(UpdateManifest {
+    let published = git_commit_epoch(root, runner)?;
+    let notes = release_notes_sha(root, out_dir)?;
+    Ok(assemble_update_manifest(rel, published, notes, artifacts))
+}
+
+fn assemble_update_manifest(
+    rel: ReleaseManifest,
+    published_at_unix: u64,
+    release_notes_sha256: String,
+    artifacts: Vec<crate::update_manifest::UpdateArtifact>,
+) -> UpdateManifest {
+    UpdateManifest {
         format: UPDATE_MANIFEST_FORMAT,
         channel: Channel::from_version(&rel.version),
         product_version: rel.version,
-        published_at_unix: git_commit_epoch(root, runner)?,
+        published_at_unix,
         application_commit: rel.application_commit,
         minimum_from_version: None,
         api: rel.dependencies.api,
         kernel: rel.dependencies.kernel,
-        release_notes_sha256: release_notes_sha(root, out_dir)?,
+        release_notes_sha256,
         artifacts,
-    })
+    }
 }
 
 fn load_release_manifest(out_dir: &Path) -> BuildResult<ReleaseManifest> {
@@ -190,6 +210,10 @@ fn load_signing_seed(root: &Path, opts: &PublishOptions) -> BuildResult<Option<S
         .filter(|s| !s.is_empty()))
 }
 
+fn includes_platform(selected: ReleasePlatform, target: ReleasePlatform) -> bool {
+    selected == ReleasePlatform::All || selected == target
+}
+
 pub(super) fn emit_package_manager_manifests(
     root: &Path,
     opts: &PublishOptions,
@@ -199,16 +223,13 @@ pub(super) fn emit_package_manager_manifests(
     let ch = Channel::from_version(&opts.version);
     let pkg = ch.identity().package_name;
     let manifests = resolve_rel(root, &opts.manifests_out);
-    if matches!(opts.platform, ReleasePlatform::All | ReleasePlatform::Linux) {
+    if includes_platform(opts.platform, ReleasePlatform::Linux) {
         emit_aur_manifest(ch, &opts.version, out_dir, url_base, &manifests)?;
     }
-    if matches!(
-        opts.platform,
-        ReleasePlatform::All | ReleasePlatform::Windows
-    ) {
+    if includes_platform(opts.platform, ReleasePlatform::Windows) {
         emit_winget_manifest(ch, pkg, &opts.version, out_dir, url_base, &manifests)?;
     }
-    if matches!(opts.platform, ReleasePlatform::All | ReleasePlatform::Macos) {
+    if includes_platform(opts.platform, ReleasePlatform::Macos) {
         emit_cask_manifest(ch, &opts.version, out_dir, url_base, &manifests)?;
     }
     Ok(())
@@ -278,10 +299,11 @@ pub(super) fn emit_optional_linux_repos(
     opts: &PublishOptions,
     out_dir: &Path,
 ) -> BuildResult<()> {
-    if !matches!(opts.platform, ReleasePlatform::All | ReleasePlatform::Linux) {
-        return Ok(());
-    }
-    let Some(repo_out) = &opts.repo_out else {
+    let Some(repo_out) = opts
+        .repo_out
+        .as_deref()
+        .filter(|_| includes_platform(opts.platform, ReleasePlatform::Linux))
+    else {
         return Ok(());
     };
     let repo_dir = resolve_rel(root, repo_out);

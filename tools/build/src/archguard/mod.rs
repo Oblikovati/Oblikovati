@@ -74,22 +74,26 @@ fn inspect_members(
     allowlist: &BTreeSet<dag::NotApplicableEntry>,
     violations: &mut Vec<String>,
 ) -> BuildResult<BTreeMap<String, CrateAstSummary>> {
-    let members: BTreeSet<&str> = workspace
-        .workspace_members
-        .iter()
-        .map(String::as_str)
-        .collect();
     let mut summaries = BTreeMap::new();
-    for pkg in workspace
-        .packages
-        .iter()
-        .filter(|p| members.contains(p.id.as_str()))
-    {
+    for pkg in workspace_member_packages(workspace) {
         if let Some(summary) = inspect_member(root, pkg, allowlist, violations)? {
             summaries.insert(pkg.name.clone(), summary);
         }
     }
     Ok(summaries)
+}
+
+fn workspace_member_packages(workspace: &Metadata) -> Vec<&crate::cargo_tree::Package> {
+    let members: BTreeSet<&str> = workspace
+        .workspace_members
+        .iter()
+        .map(String::as_str)
+        .collect();
+    workspace
+        .packages
+        .iter()
+        .filter(|p| members.contains(p.id.as_str()))
+        .collect()
 }
 
 fn inspect_member(

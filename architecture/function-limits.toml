@@ -17,7 +17,7 @@ long = 40
 undocumented = 5
 
 [crates.oblikovati-build]
-long = 98
+long = 3
 undocumented = 0
 
 [crates.oblikovati-cli]

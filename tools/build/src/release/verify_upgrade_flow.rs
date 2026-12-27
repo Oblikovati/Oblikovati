@@ -295,19 +295,14 @@ fn swap_paths(opts: &VerifyUpgradeOptions) -> SwapPaths {
         };
     }
     let ext = opts.platform.exe_suffix();
+    let bin = opts.work_dir.join("install/bin");
     SwapPaths {
-        active: opts
-            .work_dir
-            .join("install/bin")
-            .join(format!("{CLI_BINARY}{ext}")),
+        active: bin.join(format!("{CLI_BINARY}{ext}")),
         staged: opts
             .work_dir
             .join("downloaded")
             .join(format!("{CLI_BINARY}-staged{ext}")),
-        backup: opts
-            .work_dir
-            .join("install/bin")
-            .join(format!("{CLI_BINARY}-backup{ext}")),
+        backup: bin.join(format!("{CLI_BINARY}-backup{ext}")),
     }
 }
 
@@ -329,16 +324,13 @@ fn run_cli_update_download(
     bundle: &SignedManifestBundle,
 ) -> BuildResult<()> {
     let mut args = cli_manifest_args(cli_bin, "download", bundle, &opts.from_version);
-    args.extend([
-        "--platform".into(),
-        opts.platform.as_str().into(),
-        "--origin".into(),
-        standalone_updater_origin(opts).into(),
-        "--artifact-file".into(),
-        artifact.to_string_lossy().into_owned(),
-        "--dest-file".into(),
-        dest.to_string_lossy().into_owned(),
-    ]);
+    let extra = [
+        ("--platform", opts.platform.as_str().to_owned()),
+        ("--origin", standalone_updater_origin(opts).to_owned()),
+        ("--artifact-file", artifact.to_string_lossy().into_owned()),
+        ("--dest-file", dest.to_string_lossy().into_owned()),
+    ];
+    args.extend(extra.into_iter().flat_map(|(f, v)| [f.into(), v]));
     let refs: Vec<&str> = args.iter().map(String::as_str).collect();
     execute(runner, root, &refs)
 }
@@ -368,14 +360,9 @@ fn run_cli_update_apply(
     paths: &SwapPaths,
 ) -> BuildResult<()> {
     let cli_s = cli_bin.to_string_lossy();
-    execute(
-        runner,
-        root,
-        &[&cli_s, "update", "status", "--json", "--origin", origin],
-    )?;
+    let status = [&cli_s, "update", "status", "--json", "--origin", origin];
+    execute(runner, root, &status)?;
     let swap_ver = detect_built_cli_version(root, runner, &cli_s, &opts.to_version);
-    // Synthetic staged CLI swaps test manifest + SHA-256 + atomic rollback; real signed bundle
-    // verification runs separately in `verify_upgrade_platform::verify_macos_signature`.
     let args = build_apply_args(&cli_s, origin, paths, &swap_ver, false);
     let refs: Vec<&str> = args.iter().map(String::as_str).collect();
     execute(runner, root, &refs)
@@ -399,21 +386,30 @@ fn build_apply_args(
     to_ver: &str,
     signed: bool,
 ) -> Vec<String> {
-    let mut args = vec![cli.into(), "update".into(), "apply".into(), "--yes".into()];
+    let mut args: Vec<String> = [cli, "update", "apply", "--yes"].map(Into::into).into();
     if !signed {
         args.push("--allow-unsigned".into());
     }
-    for (flag, val) in [
+    let pairs = apply_flag_pairs(cli, origin, paths, to_ver);
+    args.extend(pairs.into_iter().flat_map(|(f, v)| [f.into(), v]));
+    args
+}
+
+fn apply_flag_pairs(
+    cli: &str,
+    origin: &str,
+    paths: &SwapPaths,
+    to_ver: &str,
+) -> [(&'static str, String); 6] {
+    let lossy = |p: &Path| p.to_string_lossy().into_owned();
+    [
         ("--origin", origin.to_owned()),
-        ("--active", paths.active.to_string_lossy().into_owned()),
-        ("--staged", paths.staged.to_string_lossy().into_owned()),
-        ("--backup", paths.backup.to_string_lossy().into_owned()),
+        ("--active", lossy(&paths.active)),
+        ("--staged", lossy(&paths.staged)),
+        ("--backup", lossy(&paths.backup)),
         ("--target-version", to_ver.to_owned()),
         ("--cli-verify", cli.to_owned()),
-    ] {
-        args.extend([flag.into(), val]);
-    }
-    args
+    ]
 }
 
 fn run_cli_update_rollback(

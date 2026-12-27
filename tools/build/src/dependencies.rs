@@ -84,28 +84,30 @@ pub(crate) fn check_pins(root: &Path) -> BuildResult<()> {
 
 /// Verify the pinned renderer SDK before using its tools.
 /// For example, call `check_renderer_pin(root)?` before locating its installer.
+const REQUIRED_RENDERER_CRATES: &[&str] = &[
+    "martensite-vulkan",
+    "martensite-render-core",
+    "martensite-webgpu",
+    "martensite-tkv3d",
+];
+
 pub(crate) fn check_renderer_pin(root: &Path) -> BuildResult<()> {
     let config = crate::release_config::load(root)?;
     validate_pin(&config.kernel)?;
     let lock = read_lockfile(&root.join("Cargo.lock"))?;
-    for required in [
-        "martensite-vulkan",
-        "martensite-render-core",
-        "martensite-webgpu",
-        "martensite-tkv3d",
-    ] {
-        if !lock.package.iter().any(|package| package.name == required) {
+    for required in REQUIRED_RENDERER_CRATES {
+        if !lock.package.iter().any(|p| p.name == *required) {
             return Err(format!(
                 "renderer lock: missing {required}; expected both renderer toolkits"
             ));
         }
     }
-    for package in lock
+    for pkg in lock
         .package
         .iter()
-        .filter(|item| item.name.starts_with("martensite-"))
+        .filter(|p| p.name.starts_with("martensite-"))
     {
-        verify_renderer_package(package, &config.kernel.revision)?;
+        verify_renderer_package(pkg, &config.kernel.revision)?;
     }
     Ok(())
 }
@@ -130,28 +132,37 @@ pub(crate) fn verify_release(
 ) -> BuildResult<()> {
     validate_pin(dependency)?;
     let tag = format!("v{}", dependency.version);
-    let endpoint = format!("repos/{}/releases/tags/{tag}", dependency.repository);
-    let output = runner.output(root, "gh", &["api", &endpoint])?;
-    let release: UpstreamRelease = serde_json::from_str(&output).map_err(|error| {
-        format!("release {endpoint}: expected GitHub release metadata: {error}")
-    })?;
+    let release = fetch_upstream_release(root, runner, &dependency.repository, &tag)?;
     if dependency.repository == "Oblikovati/Martensite" {
         martensite_release::verify(root, runner, dependency, &release, names)?;
     } else {
         require_assets(&release, dependency, names)?;
     }
+    verify_remote_tag_commit(root, runner, dependency, &tag)
+}
+
+fn fetch_upstream_release(
+    root: &Path,
+    runner: &dyn Runner,
+    repository: &str,
+    tag: &str,
+) -> BuildResult<UpstreamRelease> {
+    let endpoint = format!("repos/{repository}/releases/tags/{tag}");
+    let output = runner.output(root, "gh", &["api", &endpoint])?;
+    serde_json::from_str(&output)
+        .map_err(|error| format!("release {endpoint}: expected GitHub release metadata: {error}"))
+}
+
+fn verify_remote_tag_commit(
+    root: &Path,
+    runner: &dyn Runner,
+    dependency: &ReleasedDependency,
+    tag: &str,
+) -> BuildResult<()> {
     let repository = format!("https://github.com/{}.git", dependency.repository);
     let tag_ref = format!("refs/tags/{tag}");
-    let refs = runner.output(
-        root,
-        "git",
-        &[
-            "ls-remote",
-            &repository,
-            &tag_ref,
-            &format!("{tag_ref}^{{}}"),
-        ],
-    )?;
+    let peeled = format!("{tag_ref}^{{}}");
+    let refs = runner.output(root, "git", &["ls-remote", &repository, &tag_ref, &peeled])?;
     let revision = release_commit(&refs, &tag_ref)?;
     if revision != dependency.revision {
         return Err(format!(
@@ -164,21 +175,19 @@ pub(crate) fn verify_release(
 
 fn require_assets(
     release: &UpstreamRelease,
-    dependency: &ReleasedDependency,
+    dep: &ReleasedDependency,
     names: &[String],
 ) -> BuildResult<()> {
+    let (repo, ver) = (&dep.repository, &dep.version);
     if release.draft || release.prerelease || names.is_empty() {
-        return Err(format!(
-            "{} v{}: expected a published stable release with consumed crates",
-            dependency.repository, dependency.version
-        ));
+        let msg = "expected a published stable release with consumed crates";
+        return Err(format!("{repo} v{ver}: {msg}"));
     }
     for name in names {
-        let filename = format!("{name}-{}.crate", dependency.version);
-        if !release.assets.iter().any(|asset| asset.name == filename) {
+        let file = format!("{name}-{ver}.crate");
+        if !release.assets.iter().any(|a| a.name == file) {
             return Err(format!(
-                "{}: missing owner-tested release package {filename}",
-                dependency.repository
+                "{repo}: missing owner-tested release package {file}"
             ));
         }
     }
@@ -200,29 +209,23 @@ fn release_commit(refs: &str, tag: &str) -> BuildResult<String> {
 
 pub(crate) fn locked_crates(
     lock_path: &Path,
-    dependency: &ReleasedDependency,
+    dep: &ReleasedDependency,
 ) -> BuildResult<Vec<String>> {
-    validate_pin(dependency)?;
+    validate_pin(dep)?;
     let lock = read_lockfile(lock_path)?;
-    let packages = lock
-        .package
-        .iter()
-        .filter(|package| owned_package(&package.name, dependency))
-        .collect::<Vec<_>>();
-    for package in &packages {
-        verify_locked(package, dependency)?;
+    let mut names = Vec::new();
+    for pkg in lock.package.iter().filter(|p| owned_package(&p.name, dep)) {
+        verify_locked(pkg, dep)?;
+        names.push(pkg.name.clone());
     }
-    if packages.is_empty() {
+    if names.is_empty() {
         return Err(format!(
             "{}: expected a consumed released crate from {}",
             lock_path.display(),
-            dependency.repository
+            dep.repository
         ));
     }
-    Ok(packages
-        .iter()
-        .map(|package| package.name.clone())
-        .collect())
+    Ok(names)
 }
 
 fn owned_package(name: &str, dependency: &ReleasedDependency) -> bool {

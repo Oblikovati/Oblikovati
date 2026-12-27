@@ -164,10 +164,10 @@ struct ChildCollector {
 
 impl<'ast> Visit<'ast> for ChildCollector {
     fn visit_item_mod(&mut self, item: &'ast ItemMod) {
-        let explicit_path = extract_path_attr(&item.attrs);
+        let explicit = extract_path_attr(&item.attrs);
         if item.content.is_some() {
             let prev = self.base_dir.clone();
-            self.base_dir = match explicit_path {
+            self.base_dir = match explicit {
                 Some(rel) => self.file_dir.join(rel),
                 None => self.base_dir.join(item.ident.to_string()),
             };
@@ -175,14 +175,11 @@ impl<'ast> Visit<'ast> for ChildCollector {
             self.base_dir = prev;
             return;
         }
-        let has_explicit = explicit_path.is_some();
-        if let Some(child) = resolve_external_mod(
-            &self.base_dir,
-            &self.file_dir,
-            &item.ident.to_string(),
-            explicit_path.as_deref(),
-        ) {
-            self.children.push((child, has_explicit));
+        let ident = item.ident.to_string();
+        if let Some(child) =
+            resolve_external_mod(&self.base_dir, &self.file_dir, &ident, explicit.as_deref())
+        {
+            self.children.push((child, explicit.is_some()));
         }
     }
 

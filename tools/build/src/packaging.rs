@@ -118,21 +118,21 @@ pub(crate) fn build_product(
     Ok(platform)
 }
 
+const OPTIONAL_BUILD_ENV_KEYS: &[&str] = &[
+    "OBLIKOVATI_RELEASE_PUBKEY_HEX",
+    "OBLIKOVATI_RELEASE_SECONDARY_PUBKEY_HEX",
+    "OBLIKOVATI_MACOS_TEAM_ID",
+    "OBLIKOVATI_WINDOWS_PUBLISHER",
+    "OBLIKOVATI_WINDOWS_CERT_THUMBPRINT",
+];
+
 fn collect_build_env(manifest_path: &Path, epoch: &str) -> Vec<(&'static str, String)> {
+    let manifest = manifest_path.to_string_lossy().into_owned();
     let mut pairs = vec![
-        (
-            "OBLIKOVATI_BUILD_MANIFEST",
-            manifest_path.to_string_lossy().into_owned(),
-        ),
+        ("OBLIKOVATI_BUILD_MANIFEST", manifest),
         ("SOURCE_DATE_EPOCH", epoch.to_owned()),
     ];
-    for key in [
-        "OBLIKOVATI_RELEASE_PUBKEY_HEX",
-        "OBLIKOVATI_RELEASE_SECONDARY_PUBKEY_HEX",
-        "OBLIKOVATI_MACOS_TEAM_ID",
-        "OBLIKOVATI_WINDOWS_PUBLISHER",
-        "OBLIKOVATI_WINDOWS_CERT_THUMBPRINT",
-    ] {
+    for &key in OPTIONAL_BUILD_ENV_KEYS {
         if let Ok(val) = std::env::var(key)
             && !val.trim().is_empty()
         {

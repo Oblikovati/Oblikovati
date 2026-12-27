@@ -57,23 +57,17 @@ pub(super) fn verify_checkout(root: &Path, revision: &str, runner: &dyn Runner) 
     verify_clean(root, runner)
 }
 fn verify_clean(root: &Path, runner: &dyn Runner) -> BuildResult<()> {
-    let dirty = runner.output(
-        root,
-        "git",
-        &["status", "--porcelain", "--untracked-files=all"],
-    )?;
-    let ignored = runner.output(
-        root,
-        "git",
-        &[
-            "ls-files",
-            "--others",
-            "--ignored",
-            "--exclude-standard",
-            "--",
-            "features",
-        ],
-    )?;
+    let status = ["status", "--porcelain", "--untracked-files=all"];
+    let ls = [
+        "ls-files",
+        "--others",
+        "--ignored",
+        "--exclude-standard",
+        "--",
+        "features",
+    ];
+    let dirty = runner.output(root, "git", &status)?;
+    let ignored = runner.output(root, "git", &ls)?;
     if !dirty.trim().is_empty() || !ignored.trim().is_empty() {
         return Err(format!(
             "scenario root {root:?}: expected clean source, got {dirty:?} and ignored files {ignored:?}"
@@ -163,19 +157,18 @@ fn unique_rows(
     error: Option<&str>,
 ) -> BuildResult<Vec<ScenarioRow>> {
     let mut ids = BTreeSet::new();
-    declarations
-        .into_iter()
-        .map(|declaration| {
-            let row = describe_scenario(feature, &declaration, error);
-            if !ids.insert(row.id.clone()) {
-                return Err(format!(
-                    "scenario {:?} in {path:?}: expected unique names within a feature",
-                    declaration.name
-                ));
-            }
-            Ok(row)
-        })
-        .collect()
+    let mut rows = Vec::with_capacity(declarations.len());
+    for decl in declarations {
+        let row = describe_scenario(feature, &decl, error);
+        if !ids.insert(row.id.clone()) {
+            let name = &decl.name;
+            return Err(format!(
+                "scenario {name:?} in {path:?}: expected unique names within a feature"
+            ));
+        }
+        rows.push(row);
+    }
+    Ok(rows)
 }
 
 #[derive(Clone, Debug, Serialize, PartialEq, Eq)]
@@ -218,62 +211,54 @@ pub(super) struct Declaration {
     outline_step_arguments: bool,
 }
 fn parsed_declarations(feature: &Feature) -> Vec<Declaration> {
-    let mut declarations = Vec::new();
-    for scenario in &feature.scenarios {
-        declarations.push(parsed_declaration(
-            scenario,
-            None,
-            feature.background.as_ref(),
-            None,
-            capture_tag(&feature.tags),
-            host_tag(&feature.tags),
-        ));
-    }
+    let (fc, fh) = (capture_tag(&feature.tags), host_tag(&feature.tags));
+    let mut out: Vec<_> = feature
+        .scenarios
+        .iter()
+        .map(|s| parsed_declaration(s, None, (feature.background.as_ref(), None), (fc, fh)))
+        .collect();
     for rule in &feature.rules {
-        for scenario in &rule.scenarios {
-            declarations.push(parsed_declaration(
-                scenario,
-                Some(&rule.name),
-                feature.background.as_ref(),
-                rule.background.as_ref(),
-                capture_tag(&feature.tags) || capture_tag(&rule.tags),
-                host_tag(&feature.tags) || host_tag(&rule.tags),
-            ));
-        }
+        let tags = (fc || capture_tag(&rule.tags), fh || host_tag(&rule.tags));
+        let bgs = (feature.background.as_ref(), rule.background.as_ref());
+        out.extend(
+            rule.scenarios
+                .iter()
+                .map(|s| parsed_declaration(s, Some(&rule.name), bgs, tags)),
+        );
     }
-    declarations
+    out
 }
 fn parsed_declaration(
-    scenario: &Scenario,
+    s: &Scenario,
     rule: Option<&String>,
-    feature_background: Option<&Background>,
-    rule_background: Option<&Background>,
-    inherited_capture: bool,
-    inherited_host: bool,
+    (feat_bg, rule_bg): (Option<&Background>, Option<&Background>),
+    (cap, host): (bool, bool),
 ) -> Declaration {
-    let backgrounds = background_steps(feature_background).chain(background_steps(rule_background));
+    let bgs = background_steps(feat_bg).chain(background_steps(rule_bg));
     Declaration {
-        name: scenario.name.clone(),
-        line: scenario.position.line,
+        name: s.name.clone(),
+        line: s.position.line,
         rule: rule.cloned(),
-        background_steps: backgrounds.map(step_signature).collect(),
-        scenario_steps: scenario.steps.iter().map(step_signature).collect(),
-        outline: !scenario.examples.is_empty()
-            || matches!(
-                scenario.keyword.as_str(),
-                "Scenario Outline" | "Scenario Template"
-            ),
-        capture_only: inherited_capture || capture_tag(&scenario.tags),
-        capture_host_only: inherited_host || host_tag(&scenario.tags),
-        examples: example_rows(scenario),
-        outline_step_arguments: !scenario.examples.is_empty()
-            && scenario
-                .steps
-                .iter()
-                .chain(background_steps(feature_background))
-                .chain(background_steps(rule_background))
-                .any(|step| step.docstring.is_some() || step.table.is_some()),
+        background_steps: bgs.map(step_signature).collect(),
+        scenario_steps: s.steps.iter().map(step_signature).collect(),
+        outline: is_outline_scenario(s),
+        capture_only: cap || capture_tag(&s.tags),
+        capture_host_only: host || host_tag(&s.tags),
+        examples: example_rows(s),
+        outline_step_arguments: !s.examples.is_empty() && has_step_arguments(s, feat_bg, rule_bg),
     }
+}
+
+fn is_outline_scenario(s: &Scenario) -> bool {
+    !s.examples.is_empty() || matches!(s.keyword.as_str(), "Scenario Outline" | "Scenario Template")
+}
+
+fn has_step_arguments(s: &Scenario, fbg: Option<&Background>, rbg: Option<&Background>) -> bool {
+    s.steps
+        .iter()
+        .chain(background_steps(fbg))
+        .chain(background_steps(rbg))
+        .any(|step| step.docstring.is_some() || step.table.is_some())
 }
 fn capture_tag(tags: &[String]) -> bool {
     tags.iter()
@@ -287,21 +272,24 @@ fn example_rows(scenario: &Scenario) -> Vec<ExampleRow> {
     scenario
         .examples
         .iter()
-        .flat_map(|example| {
-            let rows = example
-                .table
-                .as_ref()
-                .map(|table| table.rows.as_slice())
-                .unwrap_or_default();
-            let columns = rows.first().cloned().unwrap_or_default();
-            rows.iter()
-                .skip(1)
-                .enumerate()
-                .map(move |(index, values)| ExampleRow {
-                    line: example.position.line + index + 2,
-                    columns: columns.clone(),
-                    values: values.clone(),
-                })
+        .flat_map(rows_for_example)
+        .collect()
+}
+
+fn rows_for_example(example: &gherkin::Examples) -> Vec<ExampleRow> {
+    let rows = example
+        .table
+        .as_ref()
+        .map(|t| t.rows.as_slice())
+        .unwrap_or_default();
+    let columns = rows.first().cloned().unwrap_or_default();
+    rows.iter()
+        .skip(1)
+        .enumerate()
+        .map(|(index, values)| ExampleRow {
+            line: example.position.line + index + 2,
+            columns: columns.clone(),
+            values: values.clone(),
         })
         .collect()
 }
@@ -354,58 +342,61 @@ pub(super) fn expanded_steps(
 
 pub(super) fn fallback_declarations(path: &Path, bytes: &[u8]) -> BuildResult<Vec<Declaration>> {
     let text = std::str::from_utf8(bytes)
-        .map_err(|error| format!("scenario source {path:?}: expected UTF-8: {error}"))?;
+        .map_err(|e| format!("scenario source {path:?}: expected UTF-8: {e}"))?;
     let mut delimiter: Option<&str> = None;
     let mut declarations = Vec::new();
-    for (index, line) in text.lines().enumerate() {
-        let line = line.trim_start();
-        if let Some(current) = delimiter {
-            if line.starts_with(current) {
-                delimiter = None;
-            }
-            continue;
-        }
-        if line.starts_with("\"\"\"") {
-            delimiter = Some("\"\"\"");
-            continue;
-        }
-        if line.starts_with("```") {
-            delimiter = Some("```");
-            continue;
-        }
-        if let Some(declaration) = fallback_declaration(line, index + 1) {
-            declarations.push(declaration);
+    for (index, raw) in text.lines().enumerate() {
+        let line = raw.trim_start();
+        if !toggle_docstring(line, &mut delimiter)
+            && let Some(decl) = fallback_declaration(line, index + 1)
+        {
+            declarations.push(decl);
         }
     }
     if declarations.is_empty() {
-        return Err(format!(
-            "scenario source {path:?}: expected scenario declarations in invalid Gherkin"
-        ));
+        let msg = "expected scenario declarations in invalid Gherkin";
+        return Err(format!("scenario source {path:?}: {msg}"));
     }
     Ok(declarations)
 }
-fn fallback_declaration(line: &str, position: usize) -> Option<Declaration> {
-    for (prefix, outline) in [
-        ("Scenario:", false),
-        ("Scenario Outline:", true),
-        ("Scenario Template:", true),
-    ] {
-        if let Some(name) = line.strip_prefix(prefix) {
-            return Some(Declaration {
-                name: name.trim().to_owned(),
-                line: position,
-                rule: None,
-                background_steps: Vec::new(),
-                scenario_steps: Vec::new(),
-                outline,
-                capture_only: false,
-                capture_host_only: false,
-                examples: Vec::new(),
-                outline_step_arguments: false,
-            });
+
+fn toggle_docstring(line: &str, delimiter: &mut Option<&'static str>) -> bool {
+    if let Some(current) = *delimiter {
+        if line.starts_with(current) {
+            *delimiter = None;
+        }
+        return true;
+    }
+    for fence in ["\"\"\"", "```"] {
+        if line.starts_with(fence) {
+            *delimiter = Some(fence);
+            return true;
         }
     }
-    None
+    false
+}
+const FALLBACK_PREFIXES: &[(&str, bool)] = &[
+    ("Scenario:", false),
+    ("Scenario Outline:", true),
+    ("Scenario Template:", true),
+];
+
+fn fallback_declaration(line: &str, line_no: usize) -> Option<Declaration> {
+    let (name, outline) = FALLBACK_PREFIXES
+        .iter()
+        .find_map(|&(p, o)| line.strip_prefix(p).map(|n| (n.trim().to_owned(), o)))?;
+    Some(Declaration {
+        name,
+        line: line_no,
+        rule: None,
+        background_steps: Vec::new(),
+        scenario_steps: Vec::new(),
+        outline,
+        capture_only: false,
+        capture_host_only: false,
+        examples: Vec::new(),
+        outline_step_arguments: false,
+    })
 }
 
 pub(super) fn parse_feature(path: &Path, bytes: &[u8]) -> BuildResult<Feature> {
@@ -418,17 +409,21 @@ pub(super) fn parse_feature(path: &Path, bytes: &[u8]) -> BuildResult<Feature> {
     Feature::parse(&content, Default::default())
         .map_err(|error| format!("scenario source {path:?}: expected valid Gherkin: {error}"))
 }
+fn scenario_id(path: &str, name: &str) -> String {
+    let mut identity = Sha256::new();
+    identity.update(path.as_bytes());
+    identity.update([0]);
+    identity.update(name.as_bytes());
+    format!("scenario:{}", lower_hex(&identity.finalize()))
+}
+
 fn describe_scenario(
     feature: &super::ScenarioFeatureSource,
     scenario: &Declaration,
     error: Option<&str>,
 ) -> ScenarioRow {
-    let mut identity = Sha256::new();
-    identity.update(feature.path.as_bytes());
-    identity.update([0]);
-    identity.update(scenario.name.as_bytes());
     ScenarioRow {
-        id: format!("scenario:{}", lower_hex(&identity.finalize())),
+        id: scenario_id(&feature.path, &scenario.name),
         path: feature.path.clone(),
         area: feature.area.clone(),
         feature: feature.feature.clone(),
