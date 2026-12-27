@@ -298,6 +298,7 @@ impl PrismProbeSnapshot {
         }
         Ok(nearest)
     }
+    /// Derive a display mesh presentation for this prism snapshot using `options`.
     pub fn presentation(&self, options: PrismMeshOptions) -> Result<PrismPresentation, String> {
         mesh::derive_presentation(self, options)
     }

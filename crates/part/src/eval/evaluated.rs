@@ -96,10 +96,12 @@ impl EvaluatedPart {
         copy
     }
 
+    /// Return the monotonic evaluation generation counter.
     pub const fn generation(&self) -> u64 {
         self.generation
     }
 
+    /// Return the summary evaluation statistics for this evaluated part.
     pub const fn stats(&self) -> EvaluationStats {
         self.stats
     }

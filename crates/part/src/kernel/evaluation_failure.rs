@@ -93,14 +93,17 @@ impl EvaluationFailure {
     pub fn sketch(&self) -> Option<DocumentSketchId> {
         self.0.sketch
     }
+    /// Attach the replay feature identifier that produced this failure.
     pub fn for_feature(mut self, feature: FeatureId) -> Self {
         self.0.feature = Some(feature);
         self
     }
+    /// Attach the source sketch identifier associated with this failure.
     pub fn with_sketch_identity(mut self, sketch: DocumentSketchId) -> Self {
         self.0.sketch = Some(sketch);
         self
     }
+    /// Attach the source sketch identifier and display prefix for this failure.
     pub fn for_sketch(mut self, sketch: DocumentSketchId, prefix: String) -> Self {
         self.0.sketch = Some(sketch);
         self.0.prefix = Some(prefix);
