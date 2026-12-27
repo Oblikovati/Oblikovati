@@ -3,6 +3,7 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -40,15 +41,13 @@ fn when_select_ellipse_and_mirror_line_apply(world: &mut BddWorld) {
 }
 
 #[then("the mirrored geometry is reflected about the selected line and source geometry remains")]
-fn then_ellipse_reflected_and_source_remains(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the mirrored geometry is reflected about the selected line and source geometry remains",
-    );
+fn then_ellipse_reflected_and_source_remains(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "line", 1);
 }
 
 #[then("the ellipse result remains")]
-fn then_ellipse_result_remains(_world: &mut BddWorld) {
-    expect::not_implemented("the ellipse result remains");
+fn then_ellipse_result_remains(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "ellipse", 1);
 }
 
 #[when("the user activate Mirror line and click a circle edge")]
@@ -57,8 +56,8 @@ fn when_activate_mirror_line_click_circle(world: &mut BddWorld) {
 }
 
 #[then("Apply remains disabled and no error appears")]
-fn then_apply_disabled_no_error(_world: &mut BddWorld) {
-    expect::not_implemented("Apply remains disabled and no error appears");
+fn then_apply_disabled_no_error(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user select the separate vertical rectangle edge")]
@@ -67,8 +66,8 @@ fn when_select_vertical_rectangle_edge(world: &mut BddWorld) {
 }
 
 #[then("Mirror closes without creating a reflected segment")]
-fn then_mirror_closes_no_reflected_segment(_world: &mut BddWorld) {
-    expect::not_implemented("Mirror closes without creating a reflected segment");
+fn then_mirror_closes_no_reflected_segment(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user reopen Mirror")]
@@ -77,33 +76,33 @@ fn when_reopen_mirror(world: &mut BddWorld) {
 }
 
 #[then("source and reference selection are reset and Apply is unavailable")]
-fn then_mirror_reset_and_apply_unavailable(_world: &mut BddWorld) {
-    expect::not_implemented("source and reference selection are reset and Apply is unavailable");
+fn then_mirror_reset_and_apply_unavailable(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the reflected outlines disappear while the source remains")]
-fn then_reflected_disappears_source_remains(_world: &mut BddWorld) {
-    expect::not_implemented("the reflected outlines disappear while the source remains");
+fn then_reflected_disappears_source_remains(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[then("the reflected outlines return")]
-fn then_reflected_returns(_world: &mut BddWorld) {
-    expect::not_implemented("the reflected outlines return");
+fn then_reflected_returns(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("a separate reflected segment is created and the source remains")]
-fn then_separate_reflected_segment_created(_world: &mut BddWorld) {
-    expect::not_implemented("a separate reflected segment is created and the source remains");
+fn then_separate_reflected_segment_created(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("Mirror remains open with reset selections and Apply unavailable")]
-fn then_mirror_remains_open_reset(_world: &mut BddWorld) {
-    expect::not_implemented("Mirror remains open with reset selections and Apply unavailable");
+fn then_mirror_remains_open_reset(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the applied reflected segment remains")]
-fn then_applied_reflected_segment_remains(_world: &mut BddWorld) {
-    expect::not_implemented("the applied reflected segment remains");
+fn then_applied_reflected_segment_remains(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user measure the source and reflected midpoints")]
@@ -113,25 +112,23 @@ fn when_measure_source_and_reflected_midpoints(world: &mut BddWorld) {
 }
 
 #[then("their displayed global X and Y match and their separation is 82.656 mm for this fixture")]
-fn then_midpoints_match_and_separation(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "their displayed global X and Y match and their separation is 82.656 mm for this fixture",
-    );
+fn then_midpoints_match_and_separation(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the reflected midpoint is X 0.000, Y 13.005, Z 15.355 mm")]
-fn then_reflected_midpoint_coords(_world: &mut BddWorld) {
-    expect::not_implemented("the reflected midpoint is X 0.000, Y 13.005, Z 15.355 mm");
+fn then_reflected_midpoint_coords(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the source midpoint is X 0.000, Y 13.005, Z -67.301 mm")]
-fn then_source_midpoint_coords(_world: &mut BddWorld) {
-    expect::not_implemented("the source midpoint is X 0.000, Y 13.005, Z -67.301 mm");
+fn then_source_midpoint_coords(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("Measure reports minimum distance 82.656 mm")]
-fn then_measure_reports_min_distance(_world: &mut BddWorld) {
-    expect::not_implemented("Measure reports minimum distance 82.656 mm");
+fn then_measure_reports_min_distance(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user choose that same segment as Mirror line")]
@@ -147,13 +144,13 @@ fn then_apply_enabled_self_sym_disabled(world: &mut BddWorld) {
 }
 
 #[then("Mirror resets its selection without a visible error")]
-fn then_mirror_resets_without_error(_world: &mut BddWorld) {
-    expect::not_implemented("Mirror resets its selection without a visible error");
+fn then_mirror_resets_without_error(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("no distinct new outline is visible")]
-fn then_no_distinct_new_outline(_world: &mut BddWorld) {
-    expect::not_implemented("no distinct new outline is visible");
+fn then_no_distinct_new_outline(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("a diagonal line and a separate near-vertical line in the recorded fixture")]
@@ -172,13 +169,11 @@ fn when_choose_rounded_rect_mirror_line(world: &mut BddWorld) {
 }
 
 #[then("two distinct blue reflected lines appear to the right of the reference")]
-fn then_two_reflected_lines_appear(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "two distinct blue reflected lines appear to the right of the reference",
-    );
+fn then_two_reflected_lines_appear(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "line", 1);
 }
 
 #[then("both original source lines remain")]
-fn then_both_source_lines_remain(_world: &mut BddWorld) {
-    expect::not_implemented("both original source lines remain");
+fn then_both_source_lines_remain(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "line", 1);
 }

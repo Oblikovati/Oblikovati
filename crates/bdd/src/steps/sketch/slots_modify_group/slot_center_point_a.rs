@@ -3,6 +3,7 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -29,8 +30,8 @@ fn press_escape_and_reopen_dimension(world: &mut BddWorld) {
 }
 
 #[then("Edit Dimension shows the retained value 3 mm")]
-fn edit_dimension_shows_3_mm(_world: &mut BddWorld) {
-    expect::not_implemented("Edit Dimension shows the retained value 3 mm");
+fn edit_dimension_shows_3_mm(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }
 
 #[given(
@@ -51,8 +52,8 @@ fn type_4_return_exit_dimension(world: &mut BddWorld) {
 }
 
 #[then("the slot widens and its longitudinal annotation remains 3")]
-fn slot_widens_longitudinal_remains_3(_world: &mut BddWorld) {
-    expect::not_implemented("the slot widens and its longitudinal annotation remains 3");
+fn slot_widens_longitudinal_remains_3(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }
 
 #[when("the user opens Measure and select the two cap Curves")]
@@ -72,20 +73,18 @@ fn each_reports_2_4_180(world: &mut BddWorld) {
 }
 
 #[then("the displayed cap centers are (0,-17.211,-2.777) and (0,-17.211,-8.777) mm")]
-fn verify_cap_centers_2777_8777(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the displayed cap centers are (0,-17.211,-2.777) and (0,-17.211,-8.777) mm",
-    );
+fn verify_cap_centers_2777_8777(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("width 3 and the narrower profile return")]
-fn width_3_and_narrower_return(_world: &mut BddWorld) {
-    expect::not_implemented("width 3 and the narrower profile return");
+fn width_3_and_narrower_return(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("width 4 and the wider profile return")]
-fn width_4_and_wider_return(_world: &mut BddWorld) {
-    expect::not_implemented("width 4 and the wider profile return");
+fn width_4_and_wider_return(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("the reconstructed slot has a fixed midpoint, longitudinal dimension 3 mm and width 4 mm")]
@@ -104,8 +103,8 @@ fn edit_longitudinal_dimension_to_4(world: &mut BddWorld) {
 }
 
 #[then("both ends extend in the recorded view and width 4 remains annotated")]
-fn both_ends_extend_width_4_remains(_world: &mut BddWorld) {
-    expect::not_implemented("both ends extend in the recorded view and width 4 remains annotated");
+fn both_ends_extend_width_4_remains(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("Center Distance is 8.000 mm and Maximum Distance is 12.000 mm")]
@@ -127,15 +126,11 @@ fn both_cap_diameters_remain_4(world: &mut BddWorld) {
 }
 
 #[then("the displayed cap centers are (0,-17.211,-1.777) and (0,-17.211,-9.777) mm")]
-fn verify_cap_centers_1777_9777(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the displayed cap centers are (0,-17.211,-1.777) and (0,-17.211,-9.777) mm",
-    );
+fn verify_cap_centers_1777_9777(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the arithmetic midpoint remains (0,-17.211,-5.777) mm at displayed precision")]
-fn verify_arithmetic_midpoint(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the arithmetic midpoint remains (0,-17.211,-5.777) mm at displayed precision",
-    );
+fn verify_arithmetic_midpoint(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }

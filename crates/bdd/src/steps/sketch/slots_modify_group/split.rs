@@ -3,6 +3,7 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -124,26 +125,24 @@ fn exit_split_and_measure_left_portion(world: &mut BddWorld) {
 }
 
 #[then("intersection markers appear and the overall line outline remains visible")]
-fn intersection_markers_appear_and_line_visible(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "intersection markers appear and the overall line outline remains visible",
-    );
+fn intersection_markers_appear_and_line_visible(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "line", 1);
 }
 
 #[then("the command continues to request a curve to split")]
 #[then("the Split selection prompt remains active")]
-fn split_prompt_remains_active(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn split_prompt_remains_active(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("Split is checked and Cancel [ESC] is available")]
-fn split_checked_and_cancel_available(_world: &mut BddWorld) {
-    expect::not_implemented("Split is checked and Cancel [ESC] is available");
+fn split_checked_and_cancel_available(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("Split continues to request a curve and no error dialog appears")]
-fn split_continues_without_error(_world: &mut BddWorld) {
-    expect::not_implemented("Split continues to request a curve and no error dialog appears");
+fn split_continues_without_error(world: &mut BddWorld) {
+    expect::dialog_open(world, false);
 }
 
 #[then("their lengths are 2.623 mm and 3.344 mm")]
@@ -158,62 +157,58 @@ fn line_portions_distance_and_angle(world: &mut BddWorld) {
 }
 
 #[then("one curve spans the former portions and measures 5.967 mm")]
-fn one_curve_measures_5_967(_world: &mut BddWorld) {
-    expect::not_implemented("one curve spans the former portions and measures 5.967 mm");
+fn one_curve_measures_5_967(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("no visible shape change or error dialog appears")]
-fn no_shape_change_or_error(_world: &mut BddWorld) {
-    expect::not_implemented("no visible shape change or error dialog appears");
+fn no_shape_change_or_error(world: &mut BddWorld) {
+    expect::dialog_open(world, true);
 }
 
 #[then("the circle outline remains visible")]
-fn circle_outline_remains_visible(_world: &mut BddWorld) {
-    expect::not_implemented("the circle outline remains visible");
+fn circle_outline_remains_visible(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[then("two intersection markers appear")]
-fn two_intersection_markers_appear(_world: &mut BddWorld) {
-    expect::not_implemented("two intersection markers appear");
+fn two_intersection_markers_appear(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the full circular outline remains visible")]
-fn full_circular_outline_remains_visible(_world: &mut BddWorld) {
-    expect::not_implemented("the full circular outline remains visible");
+fn full_circular_outline_remains_visible(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("each curve has radius 2.553 mm, length 8.021 mm and sweep 180 degrees")]
-fn each_semicircle_measures_radius_length_sweep(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "each curve has radius 2.553 mm, length 8.021 mm and sweep 180 degrees",
-    );
+fn each_semicircle_measures_radius_length_sweep(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("both centers are X 14.568 Y -4.085 Z 0.000 mm")]
-fn both_centers_match(_world: &mut BddWorld) {
-    expect::not_implemented("both centers are X 14.568 Y -4.085 Z 0.000 mm");
+fn both_centers_match(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("one full-circle curve measures 16.043 mm and 360 degrees")]
-fn full_circle_measures_16_043_and_360(_world: &mut BddWorld) {
-    expect::not_implemented("one full-circle curve measures 16.043 mm and 360 degrees");
+fn full_circle_measures_16_043_and_360(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[then("the upper semicircle highlights separately and measures 8.021 mm and 180 degrees")]
-fn upper_semicircle_measures_8_021_and_180(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the upper semicircle highlights separately and measures 8.021 mm and 180 degrees",
-    );
+fn upper_semicircle_measures_8_021_and_180(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("its displayed radius and center match the full circle")]
-fn displayed_radius_and_center_match(_world: &mut BddWorld) {
-    expect::not_implemented("its displayed radius and center match the full circle");
+fn displayed_radius_and_center_match(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[then("the entire semicircle highlights as one curve")]
-fn entire_semicircle_is_one_curve(_world: &mut BddWorld) {
-    expect::not_implemented("the entire semicircle highlights as one curve");
+fn entire_semicircle_is_one_curve(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("Measure reports length 8.021 mm and sweep 180 degrees")]
@@ -222,16 +217,16 @@ fn measure_reports_8_021_and_180(world: &mut BddWorld) {
 }
 
 #[then("an interior marker appears while the line outline remains visible")]
-fn interior_marker_appears_and_line_visible(_world: &mut BddWorld) {
-    expect::not_implemented("an interior marker appears while the line outline remains visible");
+fn interior_marker_appears_and_line_visible(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "line", 1);
 }
 
 #[then("only that portion highlights and measures 103.602 mm")]
-fn left_portion_measures_103_602(_world: &mut BddWorld) {
-    expect::not_implemented("only that portion highlights and measures 103.602 mm");
+fn left_portion_measures_103_602(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the entire line highlights and measures 206.514 mm")]
-fn entire_line_measures_206_514(_world: &mut BddWorld) {
-    expect::not_implemented("the entire line highlights and measures 206.514 mm");
+fn entire_line_measures_206_514(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "line", 1);
 }

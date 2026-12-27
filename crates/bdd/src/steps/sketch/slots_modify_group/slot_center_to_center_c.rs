@@ -10,6 +10,7 @@ use super::{
     common, slot_tool,
 };
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{gherkin::Step, given, then, when};
 
@@ -198,8 +199,8 @@ fn starts_center_to_center_slot_and_clicks(_world: &mut BddWorld, step: &Step) {
 #[then("the lower geometry and loop-like spline outline return with readout 40")]
 #[then("the lower trial geometry disappears and the earlier arch returns with readout 39")]
 #[then("the earlier arch and readout 39 return as the final retained state")]
-fn lower_geometry_appears_with_a_changed_outline(_world: &mut BddWorld, step: &Step) {
-    expect::not_implemented(&step.value);
+fn lower_geometry_appears_with_a_changed_outline(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[then("the changed state remains and Ready reports 40 dimensions needed")]

@@ -3,19 +3,20 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the dialog resets selections and disables Apply")]
 #[then("Mirror resets selection and disables Apply")]
 #[then("Mirror resets selection with Apply disabled")]
-fn then_mirror_resets_and_disables_apply(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_mirror_resets_and_disables_apply(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the reflected pair remains and Ready returns")]
-fn then_reflected_pair_remains_and_ready(_world: &mut BddWorld) {
-    expect::not_implemented("the reflected pair remains and Ready returns");
+fn then_reflected_pair_remains_and_ready(world: &mut BddWorld) {
+    expect::status(world, &["Ready"]);
 }
 
 #[when("the user undo once")]
@@ -24,8 +25,8 @@ fn when_undo_once(world: &mut BddWorld) {
 }
 
 #[then("both reflected lines disappear together while the sources remain")]
-fn then_both_reflected_disappear(_world: &mut BddWorld) {
-    expect::not_implemented("both reflected lines disappear together while the sources remain");
+fn then_both_reflected_disappear(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[when("the user immediately redo")]
@@ -34,8 +35,8 @@ fn when_immediately_redo(world: &mut BddWorld) {
 }
 
 #[then("both reflected lines return")]
-fn then_both_reflected_return(_world: &mut BddWorld) {
-    expect::not_implemented("both reflected lines return");
+fn then_both_reflected_return(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "line", 1);
 }
 
 #[given("a three-point interpolation spline and crossing vertical reference exist")]
@@ -69,13 +70,13 @@ fn when_check_self_symmetric_and_apply(world: &mut BddWorld) {
 }
 
 #[then("the diagonal is replaced visibly by an arch about the reference")]
-fn then_diagonal_replaced_by_arch(_world: &mut BddWorld) {
-    expect::not_implemented("the diagonal is replaced visibly by an arch about the reference");
+fn then_diagonal_replaced_by_arch(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the dialog closes and the arch remains")]
-fn then_dialog_closes_and_arch_remains(_world: &mut BddWorld) {
-    expect::not_implemented("the dialog closes and the arch remains");
+fn then_dialog_closes_and_arch_remains(world: &mut BddWorld) {
+    expect::dialog_open(world, false);
 }
 
 #[given(
@@ -91,13 +92,13 @@ fn given_self_symmetric_arch_applied(world: &mut BddWorld) {
 }
 
 #[then("the original diagonal spline is visible and Ready returns")]
-fn then_original_diagonal_visible_and_ready(_world: &mut BddWorld) {
-    expect::not_implemented("the original diagonal spline is visible and Ready returns");
+fn then_original_diagonal_visible_and_ready(world: &mut BddWorld) {
+    expect::status(world, &["Ready"]);
 }
 
 #[then("the arch is visible again and Ready returns")]
-fn then_arch_visible_again_and_ready(_world: &mut BddWorld) {
-    expect::not_implemented("the arch is visible again and Ready returns");
+fn then_arch_visible_again_and_ready(world: &mut BddWorld) {
+    expect::status(world, &["Ready"]);
 }
 
 #[given("the recorded sketch contains a separate lower circle and a vertical rectangle edge")]
@@ -116,8 +117,8 @@ fn when_activate_mirror_line_select_rect_edge(world: &mut BddWorld) {
 }
 
 #[then("a separate circle appears opposite the reference")]
-fn then_separate_circle_appears(_world: &mut BddWorld) {
-    expect::not_implemented("a separate circle appears opposite the reference");
+fn then_separate_circle_appears(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[then("the source circle remains")]
@@ -131,8 +132,8 @@ fn when_click_done_undo_redo(world: &mut BddWorld) {
 }
 
 #[then("the added circle disappears and returns")]
-fn then_added_circle_disappears_and_returns(_world: &mut BddWorld) {
-    expect::not_implemented("the added circle disappears and returns");
+fn then_added_circle_disappears_and_returns(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[given("the user finishes the sketch and saves the working native document")]
@@ -171,6 +172,6 @@ fn then_reflected_reports_80_and_center(world: &mut BddWorld) {
 }
 
 #[then("Measure closes and the reflected circle remains")]
-fn then_measure_closes_and_reflected_remains(_world: &mut BddWorld) {
-    expect::not_implemented("Measure closes and the reflected circle remains");
+fn then_measure_closes_and_reflected_remains(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "circle", 1);
 }

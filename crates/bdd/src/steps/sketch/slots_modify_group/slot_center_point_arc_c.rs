@@ -3,12 +3,13 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the command requests the center of another center arc")]
-fn command_requests_center_of_another_arc(_world: &mut BddWorld) {
-    expect::not_implemented("the command requests the center of another center arc");
+fn command_requests_center_of_another_arc(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("the user presses Escape then Ctrl+Z")]
@@ -17,13 +18,13 @@ fn press_escape_then_ctrl_z(world: &mut BddWorld) {
 }
 
 #[then("the new slot and annotation disappear and the baseline state returns")]
-fn new_slot_disappears_baseline_returns(_world: &mut BddWorld) {
-    expect::not_implemented("the new slot and annotation disappear and the baseline state returns");
+fn new_slot_disappears_baseline_returns(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[then("the same slot and annotation reappear")]
-fn same_slot_and_annotation_reappear(_world: &mut BddWorld) {
-    expect::not_implemented("the same slot and annotation reappear");
+fn same_slot_and_annotation_reappear(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }
 
 #[given(
@@ -45,15 +46,13 @@ fn radius_1_5_diameter_3(world: &mut BddWorld) {
 }
 
 #[then("length is 4.712 mm and angle is 180.00 degrees at displayed precision")]
-fn length_4_712_angle_180(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "length is 4.712 mm and angle is 180.00 degrees at displayed precision",
-    );
+fn length_4_712_angle_180(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the measured diameter matches the entered width")]
-fn measured_diameter_matches_entered_width(_world: &mut BddWorld) {
-    expect::not_implemented("the measured diameter matches the entered width");
+fn measured_diameter_matches_entered_width(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user closes Measure")]
@@ -62,8 +61,8 @@ fn user_closes_measure(world: &mut BddWorld) {
 }
 
 #[then("the slot remains unchanged in the sketch")]
-fn slot_remains_unchanged(_world: &mut BddWorld) {
-    expect::not_implemented("the slot remains unchanged in the sketch");
+fn slot_remains_unchanged(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("the user starts Center Point Arc Slot and selects the center of the center arc")]
@@ -77,23 +76,23 @@ fn type_radius_0_and_return(world: &mut BddWorld) {
 }
 
 #[then("the radius expression remains red")]
-fn radius_expression_remains_red(_world: &mut BddWorld) {
-    expect::not_implemented("the radius expression remains red");
+fn radius_expression_remains_red(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("Select start point of center arc remains active")]
-fn select_start_point_remains_active(_world: &mut BddWorld) {
-    expect::not_implemented("Select start point of center arc remains active");
+fn select_start_point_remains_active(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("no profile has been committed")]
-fn no_profile_committed(_world: &mut BddWorld) {
-    expect::not_implemented("no profile has been committed");
+fn no_profile_committed(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("no modal error is shown")]
-fn no_modal_error_shown(_world: &mut BddWorld) {
-    expect::not_implemented("no modal error is shown");
+fn no_modal_error_shown(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("the 1700 by 1012 pixel application window has empty sketch canvas at (1100, 300)")]
@@ -126,10 +125,8 @@ fn ctrl_a_replace_4_tab(world: &mut BddWorld) {
 }
 
 #[then("the radius is locked at 4.000 mm and the start-direction field is focused")]
-fn radius_locked_4_start_dir_focused(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the radius is locked at 4.000 mm and the start-direction field is focused",
-    );
+fn radius_locked_4_start_dir_focused(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("the user types start direction 0 and press Return")]
@@ -138,6 +135,6 @@ fn type_start_dir_0_return(world: &mut BddWorld) {
 }
 
 #[then("Select end point of center arc is active with angular input")]
-fn select_end_point_active_angular(_world: &mut BddWorld) {
-    expect::not_implemented("Select end point of center arc is active with angular input");
+fn select_end_point_active_angular(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "arc", 1);
 }

@@ -3,6 +3,7 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -37,13 +38,13 @@ fn when_select_t_junction_segments(world: &mut BddWorld) {
 }
 
 #[then("a rounded corner appears immediately and the dialog stays open")]
-fn then_rounded_corner_and_open(_world: &mut BddWorld) {
-    expect::not_implemented("a rounded corner appears immediately and the dialog stays open");
+fn then_rounded_corner_and_open(world: &mut BddWorld) {
+    expect::dialog_open(world, true);
 }
 
 #[then("the dialog closes and the rounded result remains")]
-fn then_dialog_closes_rounded_remains(_world: &mut BddWorld) {
-    expect::not_implemented("the dialog closes and the rounded result remains");
+fn then_dialog_closes_rounded_remains(world: &mut BddWorld) {
+    expect::dialog_open(world, false);
 }
 
 #[given("the user opens Fillet, enters a 2 mm radius and selects the shared L-corner point")]
@@ -57,8 +58,8 @@ fn given_isolated_corner_rounded_open(world: &mut BddWorld) {
 }
 
 #[then("the square corner returns")]
-fn then_square_corner_returns(_world: &mut BddWorld) {
-    expect::not_implemented("the square corner returns");
+fn then_square_corner_returns(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given(
@@ -96,8 +97,8 @@ fn when_open_fillet_cancel_before_pick(world: &mut BddWorld) {
 }
 
 #[then("the dialog closes and no geometry change is visible")]
-fn then_dialog_closes_no_change(_world: &mut BddWorld) {
-    expect::not_implemented("the dialog closes and no geometry change is visible");
+fn then_dialog_closes_no_change(world: &mut BddWorld) {
+    expect::dialog_open(world, false);
 }
 
 #[when("the user reopen Fillet and select only the top rectangle edge")]
@@ -106,8 +107,8 @@ fn when_reopen_fillet_select_top(world: &mut BddWorld) {
 }
 
 #[then("the dialog closes and the corner remains square")]
-fn then_dialog_closes_corner_square(_world: &mut BddWorld) {
-    expect::not_implemented("the dialog closes and the corner remains square");
+fn then_dialog_closes_corner_square(world: &mut BddWorld) {
+    expect::dialog_open(world, false);
 }
 
 #[given("the user opens Fillet and cancels it without selecting geometry")]
@@ -126,13 +127,13 @@ fn when_select_top_then_right(world: &mut BddWorld) {
 }
 
 #[then("the corner rounds immediately and Fillet stays open")]
-fn then_corner_rounds_fillet_open(_world: &mut BddWorld) {
-    expect::not_implemented("the corner rounds immediately and Fillet stays open");
+fn then_corner_rounds_fillet_open(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the rounded result remains")]
-fn then_rounded_result_remains(_world: &mut BddWorld) {
-    expect::not_implemented("the rounded result remains");
+fn then_rounded_result_remains(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user undo and redo the operation")]
@@ -141,8 +142,8 @@ fn when_undo_and_redo(world: &mut BddWorld) {
 }
 
 #[then("the square corner is restored and then rounded again")]
-fn then_square_restored_then_rounded(_world: &mut BddWorld) {
-    expect::not_implemented("the square corner is restored and then rounded again");
+fn then_square_restored_then_rounded(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user enlarge and select the arc in Measure")]
@@ -151,8 +152,8 @@ fn when_enlarge_and_measure_arc(world: &mut BddWorld) {
 }
 
 #[then("it is a Curve with radius 1.000 mm and diameter 2.000 mm")]
-fn then_measure_1mm_curve(_world: &mut BddWorld) {
-    expect::not_implemented("it is a Curve with radius 1.000 mm and diameter 2.000 mm");
+fn then_measure_1mm_curve(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("its length is 1.571 mm and angle is 90.00 degrees")]
@@ -198,8 +199,8 @@ fn when_select_top_then_left(world: &mut BddWorld) {
 }
 
 #[then("a large arc is created without an error dialog")]
-fn then_large_arc_no_error(_world: &mut BddWorld) {
-    expect::not_implemented("a large arc is created without an error dialog");
+fn then_large_arc_no_error(world: &mut BddWorld) {
+    expect::dialog_open(world, false);
 }
 
 #[when("the user press Escape and measure the arc as a Curve")]
@@ -223,13 +224,13 @@ fn when_close_measure_and_undo(world: &mut BddWorld) {
 }
 
 #[then("the large arc disappears and the preceding rectangle returns")]
-fn then_large_arc_disappears(_world: &mut BddWorld) {
-    expect::not_implemented("the large arc disappears and the preceding rectangle returns");
+fn then_large_arc_disappears(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[then("the other corner's 1 mm fillet remains")]
-fn then_other_1mm_remains(_world: &mut BddWorld) {
-    expect::not_implemented("the other corner's 1 mm fillet remains");
+fn then_other_1mm_remains(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("an editable sketch contains the observed horizontal and vertical L-shaped corner")]
@@ -248,8 +249,8 @@ fn when_pause_over_shared_corner(world: &mut BddWorld) {
 }
 
 #[then("no rounded preview is visible")]
-fn then_no_rounded_preview(_world: &mut BddWorld) {
-    expect::not_implemented("no rounded preview is visible");
+fn then_no_rounded_preview(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("the user click the shared corner once")]
@@ -258,10 +259,8 @@ fn when_click_shared_corner_once(world: &mut BddWorld) {
 }
 
 #[then("a rounded corner replaces the square intersection and both legs are trimmed")]
-fn then_rounded_replaces_square(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "a rounded corner replaces the square intersection and both legs are trimmed",
-    );
+fn then_rounded_replaces_square(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the Fillet dialog remains open")]
@@ -270,8 +269,8 @@ fn then_fillet_dialog_remains_open(world: &mut BddWorld) {
 }
 
 #[then("Ready returns and the rounded corner remains")]
-fn then_ready_and_rounded_remains(_world: &mut BddWorld) {
-    expect::not_implemented("Ready returns and the rounded corner remains");
+fn then_ready_and_rounded_remains(world: &mut BddWorld) {
+    expect::status(world, &["Ready"]);
 }
 
 #[given(

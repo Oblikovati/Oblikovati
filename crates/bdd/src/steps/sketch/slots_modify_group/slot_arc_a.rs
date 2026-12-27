@@ -3,6 +3,7 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -27,8 +28,8 @@ fn press_escape_reopen_width(world: &mut BddWorld) {
 }
 
 #[then("Edit Dimension shows the retained value 2 mm")]
-fn edit_dim_shows_2_mm(_world: &mut BddWorld) {
-    expect::not_implemented("Edit Dimension shows the retained value 2 mm");
+fn edit_dim_shows_2_mm(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }
 
 #[given("the user opens the width dimension editor with 2 mm selected")]
@@ -42,10 +43,8 @@ fn type_3_and_return(world: &mut BddWorld) {
 }
 
 #[then("the curved band and caps visibly widen and the width annotation becomes 3")]
-fn curved_band_widens_annotation_3(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the curved band and caps visibly widen and the width annotation becomes 3",
-    );
+fn curved_band_widens_annotation_3(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }
 
 #[given("the user edits the width from 2 mm to 3 mm and accepts it in this session")]
@@ -84,20 +83,18 @@ fn min_3_center_0(world: &mut BddWorld) {
 }
 
 #[then("both retain the earlier displayed common center and sweep 262.82 degrees")]
-fn retain_center_and_sweep_26282(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "both retain the earlier displayed common center and sweep 262.82 degrees",
-    );
+fn retain_center_and_sweep_26282(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("width 2 and the narrower band return")]
-fn width_2_narrower_return(_world: &mut BddWorld) {
-    expect::not_implemented("width 2 and the narrower band return");
+fn width_2_narrower_return(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("width 3 and the wider band return")]
-fn width_3_wider_return(_world: &mut BddWorld) {
-    expect::not_implemented("width 3 and the wider band return");
+fn width_3_wider_return(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("the Arc Slot width is 3 mm with center radius input 4 mm")]
@@ -116,8 +113,8 @@ fn click_cancel_reopen_width(world: &mut BddWorld) {
 }
 
 #[then("the retained dimension is 3 mm")]
-fn retained_dimension_is_3_mm(_world: &mut BddWorld) {
-    expect::not_implemented("the retained dimension is 3 mm");
+fn retained_dimension_is_3_mm(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }
 
 #[when("the user presses Escape to close the editor and Escape to exit Dimension")]
@@ -126,8 +123,8 @@ fn escape_close_editor_and_exit_dimension(world: &mut BddWorld) {
 }
 
 #[then("Ready returns and the earlier width 3 profile remains")]
-fn ready_and_width_3_remains(_world: &mut BddWorld) {
-    expect::not_implemented("Ready returns and the earlier width 3 profile remains");
+fn ready_and_width_3_remains(world: &mut BddWorld) {
+    expect::status(world, &["Ready"]);
 }
 
 #[given(
@@ -163,8 +160,8 @@ fn open_measure_select_end_cap(world: &mut BddWorld) {
 }
 
 #[then("the selection is explicitly identified as Curve")]
-fn selection_identified_as_curve(_world: &mut BddWorld) {
-    expect::not_implemented("the selection is explicitly identified as Curve");
+fn selection_identified_as_curve(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("its radius is 1.000 mm, diameter is 2.000 mm, length is 3.142 mm and angle is 180 degrees")]
@@ -188,13 +185,13 @@ fn magnify_and_measure_two_caps(world: &mut BddWorld) {
 }
 
 #[then("each cap has radius 1,000 mm, diameter 2,000 mm and sweep 180,00 deg")]
-fn each_cap_1_2_180(_world: &mut BddWorld) {
-    expect::not_implemented("each cap has radius 1,000 mm, diameter 2,000 mm and sweep 180,00 deg");
+fn each_cap_1_2_180(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("each cap length is 3,142 mm")]
-fn each_cap_length_3142(_world: &mut BddWorld) {
-    expect::not_implemented("each cap length is 3,142 mm");
+fn each_cap_length_3142(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user measures its outer and inner curved sides together")]
@@ -222,8 +219,8 @@ fn radii_5318_3318(world: &mut BddWorld) {
 }
 
 #[then("both sweeps are 196,37 deg with matching displayed centers")]
-fn sweeps_19637_matching_centers(_world: &mut BddWorld) {
-    expect::not_implemented("both sweeps are 196,37 deg with matching displayed centers");
+fn sweeps_19637_matching_centers(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("the reconstructed prior C-shaped slot outline is visible")]

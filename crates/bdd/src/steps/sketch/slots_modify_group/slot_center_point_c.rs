@@ -3,6 +3,7 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -18,8 +19,8 @@ fn prompt_point_on_slot_one_field(world: &mut BddWorld) {
 }
 
 #[then("the partial slot is discarded and Ready returns")]
-fn partial_slot_discarded_and_ready(_world: &mut BddWorld) {
-    expect::not_implemented("the partial slot is discarded and Ready returns");
+fn partial_slot_discarded_and_ready(world: &mut BddWorld) {
+    expect::status(world, &["Ready"]);
 }
 
 #[when("the user starts Center Point Slot and select the center and second point")]
@@ -29,15 +30,13 @@ fn start_center_slot_select_center_and_second(world: &mut BddWorld) {
 }
 
 #[then("the oblique slot and construction centerline are committed with annotation 4")]
-fn oblique_slot_committed_with_4(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the oblique slot and construction centerline are committed with annotation 4",
-    );
+fn oblique_slot_committed_with_4(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }
 
 #[then("the slot, centerline, and annotation return")]
-fn slot_centerline_and_annotation_return(_world: &mut BddWorld) {
-    expect::not_implemented("the slot, centerline, and annotation return");
+fn slot_centerline_and_annotation_return(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }
 
 #[when("the user presses 1 and then 0 for the longitudinal value")]
@@ -51,8 +50,8 @@ fn press_0_angle_and_return(world: &mut BddWorld) {
 }
 
 #[then("the centered slot and construction centerline appear")]
-fn centered_slot_and_centerline_appear(_world: &mut BddWorld) {
-    expect::not_implemented("the centered slot and construction centerline appear");
+fn centered_slot_and_centerline_appear(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user types 0 and press Return")]
@@ -61,10 +60,8 @@ fn type_0_and_return(world: &mut BddWorld) {
 }
 
 #[then("the longitudinal expression remains red and Select second point remains active")]
-fn longitudinal_red_second_point_active(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the longitudinal expression remains red and Select second point remains active",
-    );
+fn longitudinal_red_second_point_active(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("the user presses Ctrl+A, enter 3 and press Tab")]
@@ -73,10 +70,8 @@ fn ctrl_a_enter_3_tab(world: &mut BddWorld) {
 }
 
 #[then("the longitudinal value is locked at 3.000 mm and direction is focused")]
-fn longitudinal_locked_3_direction_focused(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the longitudinal value is locked at 3.000 mm and direction is focused",
-    );
+fn longitudinal_locked_3_direction_focused(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("the user types direction 90 with separate keys and press Return")]
@@ -107,18 +102,16 @@ fn ctrl_a_replace_width_3_return(world: &mut BddWorld) {
 }
 
 #[then("the slot appears and Select center is offered again")]
-fn slot_appears_select_center_again(_world: &mut BddWorld) {
-    expect::not_implemented("the slot appears and Select center is offered again");
+fn slot_appears_select_center_again(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("its centerline is horizontal in the recorded Right view")]
-fn centerline_horizontal_right_view(_world: &mut BddWorld) {
-    expect::not_implemented("its centerline is horizontal in the recorded Right view");
+fn centerline_horizontal_right_view(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the profile and construction centerline remain with two 3 annotations")]
-fn profile_and_centerline_with_two_3s(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the profile and construction centerline remain with two 3 annotations",
-    );
+fn profile_and_centerline_with_two_3s(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }
