@@ -35,27 +35,53 @@ impl SketchTangentArc {
         let mut candidate = sketch.clone();
         let source = curve_that_ends_at(&candidate, self.start)?;
         let start = candidate.point(self.start)?.position;
-        let end = match self.end {
-            SketchPointInput::New(position) => position,
-            SketchPointInput::Owned(id) => candidate.point(id)?.position,
-        };
+        let end = resolve_point_input(&candidate, self.end)?;
         let along = leaving_direction(&candidate, source, self.start)?;
         let (center, counter_clockwise) = tangent_circle(start, along, end)?;
+        let arc = self.append_tangent_arc(&mut candidate, center, counter_clockwise, ids)?;
+        attach_tangent_relation(&mut candidate, source, arc, ids)?;
+        *sketch = candidate;
+        Ok(arc)
+    }
+
+    fn append_tangent_arc(
+        &self,
+        candidate: &mut Sketch2D,
+        center: [f64; 2],
+        counter_clockwise: bool,
+        ids: &mut RecipeIdAllocator,
+    ) -> Result<SketchEntityId, SketchError> {
         let arc = SketchPrimitiveCreation::Arc {
             center: SketchPointInput::New(center),
             endpoints: [SketchPointInput::Owned(self.start), self.end],
             counter_clockwise,
             construction: self.construction,
         };
-        let arc = append_primitive(&mut candidate, &arc, ids)?;
-        let relation = relation_id(ids)?;
-        if candidate.line(source).is_ok() {
-            candidate.add_line_tangent(relation, source, arc)?;
-        } else {
-            candidate.add_circular_tangent(relation, [source, arc])?;
-        }
-        *sketch = candidate;
-        Ok(arc)
+        append_primitive(candidate, &arc, ids)
+    }
+}
+
+fn resolve_point_input(
+    sketch: &Sketch2D,
+    input: SketchPointInput,
+) -> Result<[f64; 2], SketchError> {
+    match input {
+        SketchPointInput::New(position) => Ok(position),
+        SketchPointInput::Owned(id) => Ok(sketch.point(id)?.position),
+    }
+}
+
+fn attach_tangent_relation(
+    candidate: &mut Sketch2D,
+    source: SketchEntityId,
+    arc: SketchEntityId,
+    ids: &mut RecipeIdAllocator,
+) -> Result<(), SketchError> {
+    let relation = relation_id(ids)?;
+    if candidate.line(source).is_ok() {
+        candidate.add_line_tangent(relation, source, arc)
+    } else {
+        candidate.add_circular_tangent(relation, [source, arc])
     }
 }
 
@@ -167,20 +193,25 @@ impl SketchTangentCircle {
             line_frame(sketch, c)?,
         ];
         let sides = [[1.0, 1.0], [1.0, -1.0], [-1.0, 1.0], [-1.0, -1.0]];
-        let distance = |circle: &TouchingCircle| -> f64 {
-            let pairs = circle.contacts.iter().zip(&self.near);
-            pairs.map(|(a, b)| (a[0] - b[0]).hypot(a[1] - b[1])).sum()
-        };
         sides
             .into_iter()
             .filter_map(|[b, c]| touching_circle(frames, [1.0, b, c]))
-            .min_by(|a, b| distance(a).total_cmp(&distance(b)))
+            .min_by(|a, b| self.pick_distance(a).total_cmp(&self.pick_distance(b)))
             .ok_or_else(|| {
                 definition(format!(
                     "tangent circle of lines {:?}: expected three lines that are not all parallel and do not meet at one point",
                     self.lines
                 ))
             })
+    }
+
+    fn pick_distance(&self, circle: &TouchingCircle) -> f64 {
+        circle
+            .contacts
+            .iter()
+            .zip(&self.near)
+            .map(|(a, b)| (a[0] - b[0]).hypot(a[1] - b[1]))
+            .sum()
     }
 }
 
@@ -207,32 +238,46 @@ fn line_frame(sketch: &Sketch2D, id: SketchEntityId) -> Result<LineFrame, Sketch
 fn touching_circle(lines: [LineFrame; 3], sides: [f64; 3]) -> Option<TouchingCircle> {
     let rows = [0, 1, 2].map(|i| [lines[i].normal[0], lines[i].normal[1], -sides[i]]);
     let offsets = lines.map(|line| line.offset);
-    let determinant = determinant(rows);
-    if determinant.abs() <= DIRECTION_TOL {
+    let det = determinant(rows);
+    if det.abs() <= DIRECTION_TOL {
         return None;
     }
-    let solve = |column: usize| {
-        let mut replaced = rows;
-        for (row, offset) in replaced.iter_mut().zip(offsets) {
-            row[column] = offset;
-        }
-        self::determinant(replaced) / determinant
-    };
-    let (center, signed) = ([solve(0), solve(1)], solve(2));
+    let center = [
+        cramer_solve(rows, offsets, det, 0),
+        cramer_solve(rows, offsets, det, 1),
+    ];
+    let signed = cramer_solve(rows, offsets, det, 2);
     if signed.abs() <= DIRECTION_TOL {
         return None;
     }
-    let contacts = [0, 1, 2].map(|i| {
+    let contacts = touching_contacts(lines, sides, center, signed);
+    Some(TouchingCircle {
+        center,
+        radius: signed.abs(),
+        contacts,
+    })
+}
+
+fn cramer_solve(rows: [[f64; 3]; 3], offsets: [f64; 3], det: f64, column: usize) -> f64 {
+    let mut replaced = rows;
+    for (row, offset) in replaced.iter_mut().zip(offsets) {
+        row[column] = offset;
+    }
+    determinant(replaced) / det
+}
+
+fn touching_contacts(
+    lines: [LineFrame; 3],
+    sides: [f64; 3],
+    center: [f64; 2],
+    signed: f64,
+) -> [[f64; 2]; 3] {
+    [0, 1, 2].map(|i| {
         let reach = sides[i] * signed;
         [
             center[0] - lines[i].normal[0] * reach,
             center[1] - lines[i].normal[1] * reach,
         ]
-    });
-    Some(TouchingCircle {
-        center,
-        radius: signed.abs(),
-        contacts,
     })
 }
 

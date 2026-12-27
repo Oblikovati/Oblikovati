@@ -83,21 +83,29 @@ impl Sketch2D {
                 prepared.values.len()
             )));
         }
-        let variables = seed(bounds)?;
-        let mut rows = Vec::new();
-        let mut used = vec![false; targets.len()];
-        for (source, relation) in prepared.sources.iter().zip(prepared.origins) {
-            rows.extend(source_rows(
-                self, source, relation, &variables, targets, &mut used,
-            )?);
-        }
-        if used.iter().any(|used| !used) {
-            return Err(SketchIntervalError::Input(format!(
-                "interval targets {targets:?}: expected each target to match one supported relation"
-            )));
-        }
-        Ok(rows)
+        collect_interval_rows(self, &prepared, &seed(bounds)?, targets)
     }
+}
+
+fn collect_interval_rows(
+    sketch: &Sketch2D,
+    prepared: &compile::PreparedSketch,
+    variables: &[IntervalDual],
+    targets: &[SketchIntervalTarget],
+) -> Result<Vec<SketchIntervalEquation>, SketchIntervalError> {
+    let mut rows = Vec::new();
+    let mut used = vec![false; targets.len()];
+    for (source, &relation) in prepared.sources.iter().zip(&prepared.origins) {
+        rows.extend(source_rows(
+            sketch, source, relation, variables, targets, &mut used,
+        )?);
+    }
+    if used.iter().any(|used| !used) {
+        return Err(SketchIntervalError::Input(format!(
+            "interval targets {targets:?}: expected each target to match one supported relation"
+        )));
+    }
+    Ok(rows)
 }
 fn seed(bounds: &[[f64; 2]]) -> Result<Vec<IntervalDual>, SketchIntervalError> {
     bounds
@@ -124,38 +132,25 @@ fn source_rows(
     let local: Vec<_> = source
         .variables
         .iter()
-        .map(|&column| variables[column].clone())
+        .map(|&col| variables[col].clone())
         .collect();
-    let values = match source.equation {
-        PlanarEquation::Coincident => linear_equations::coincident(&local),
-        PlanarEquation::Coordinate(axis) => linear_equations::coordinate(&local, axis),
-        PlanarEquation::Fix(position) => fixed_rows(&local, &[position]),
-        PlanarEquation::Ground(ref positions) => fixed_rows(&local, positions),
-        PlanarEquation::Midpoint => linear_equations::midpoint(&local),
-        PlanarEquation::Distance {
-            measure: DistanceMeasure::Horizontal | DistanceMeasure::Vertical,
-            target,
-            ..
-        } => {
-            let target = target_for(sketch, relation, target, targets, used, variables.len())?;
-            let axis = if matches!(
-                source.equation,
-                PlanarEquation::Distance {
-                    measure: DistanceMeasure::Horizontal,
-                    ..
-                }
-            ) {
-                0
-            } else {
-                1
-            };
-            linear_equations::axis_distance(&local, axis)
-                .and_then(|value| Ok(vec![value.subtract_target(&target)?]))
-        }
-        _ => return Err(SketchIntervalError::Unsupported(relation)),
-    }
-    .map_err(|cause| SketchIntervalError::Arithmetic { relation, cause })?;
-    Ok(values
+    let values = evaluate_interval_source(
+        sketch,
+        &source.equation,
+        relation,
+        &local,
+        variables.len(),
+        targets,
+        used,
+    )?;
+    Ok(pack_interval_equations(relation, values))
+}
+
+fn pack_interval_equations(
+    relation: SketchRelationId,
+    values: Vec<IntervalDual>,
+) -> Vec<SketchIntervalEquation> {
+    values
         .into_iter()
         .enumerate()
         .map(|(equation, row)| SketchIntervalEquation {
@@ -164,7 +159,46 @@ fn source_rows(
             value: row.value.bounds(),
             jacobian: row.gradient.into_iter().map(Enclosure::bounds).collect(),
         })
-        .collect())
+        .collect()
+}
+
+fn evaluate_interval_source(
+    sketch: &Sketch2D,
+    equation: &PlanarEquation,
+    relation: SketchRelationId,
+    local: &[IntervalDual],
+    var_count: usize,
+    targets: &[SketchIntervalTarget],
+    used: &mut [bool],
+) -> Result<Vec<IntervalDual>, SketchIntervalError> {
+    if let PlanarEquation::Distance {
+        measure: measure @ (DistanceMeasure::Horizontal | DistanceMeasure::Vertical),
+        target,
+    } = *equation
+    {
+        let target = target_for(sketch, relation, target, targets, used, var_count)?;
+        let axis = usize::from(measure == DistanceMeasure::Vertical);
+        return linear_equations::axis_distance(local, axis)
+            .and_then(|value| Ok(vec![value.subtract_target(&target)?]))
+            .map_err(|cause| SketchIntervalError::Arithmetic { relation, cause });
+    }
+    evaluate_linear_interval_source(equation, relation, local)
+}
+
+fn evaluate_linear_interval_source(
+    equation: &PlanarEquation,
+    relation: SketchRelationId,
+    local: &[IntervalDual],
+) -> Result<Vec<IntervalDual>, SketchIntervalError> {
+    let result = match equation {
+        PlanarEquation::Coincident => linear_equations::coincident(local),
+        PlanarEquation::Coordinate(axis) => linear_equations::coordinate(local, *axis),
+        PlanarEquation::Fix(position) => fixed_rows(local, &[*position]),
+        PlanarEquation::Ground(positions) => fixed_rows(local, positions),
+        PlanarEquation::Midpoint => linear_equations::midpoint(local),
+        _ => return Err(SketchIntervalError::Unsupported(relation)),
+    };
+    result.map_err(|cause| SketchIntervalError::Arithmetic { relation, cause })
 }
 
 fn fixed_rows(
@@ -179,6 +213,7 @@ fn fixed_rows(
         .collect::<Result<Vec<_>, String>>()?;
     linear_equations::fixed(values, &targets)
 }
+
 fn target_for(
     sketch: &Sketch2D,
     relation: SketchRelationId,
@@ -187,24 +222,8 @@ fn target_for(
     used: &mut [bool],
     count: usize,
 ) -> Result<IntervalDual, SketchIntervalError> {
-    let SketchRelationId::Authored(id) = relation else {
-        return Err(SketchIntervalError::Unsupported(relation));
-    };
-    let parameter = sketch
-        .dimensional_constraints()
-        .find(|(constraint, _)| constraint.id == id)
-        .map(|(_, parameter)| parameter)
-        .ok_or(SketchIntervalError::Unsupported(relation))?;
-    let matches: Vec<_> = targets
-        .iter()
-        .enumerate()
-        .filter(|(_, input)| input.relation == relation && input.parameter == parameter)
-        .collect();
-    let [(index, input)] = matches.as_slice() else {
-        return Err(SketchIntervalError::Input(format!(
-            "interval target {relation:?}, parameter {parameter}: expected exactly one matching bound"
-        )));
-    };
+    let parameter = authored_target_parameter(sketch, relation)?;
+    let (index, input) = find_unique_target(relation, parameter, targets)?;
     let enclosure = Enclosure::new(input.bounds).map_err(SketchIntervalError::Input)?;
     if prepared < input.bounds[0] || prepared > input.bounds[1] {
         return Err(SketchIntervalError::Input(format!(
@@ -212,6 +231,38 @@ fn target_for(
             input.bounds
         )));
     }
-    used[*index] = true;
+    used[index] = true;
     IntervalDual::constant(enclosure, count).map_err(SketchIntervalError::Input)
+}
+
+fn authored_target_parameter(
+    sketch: &Sketch2D,
+    relation: SketchRelationId,
+) -> Result<u64, SketchIntervalError> {
+    let SketchRelationId::Authored(id) = relation else {
+        return Err(SketchIntervalError::Unsupported(relation));
+    };
+    sketch
+        .dimensional_constraints()
+        .find(|(constraint, _)| constraint.id == id)
+        .map(|(_, parameter)| parameter)
+        .ok_or(SketchIntervalError::Unsupported(relation))
+}
+
+fn find_unique_target(
+    relation: SketchRelationId,
+    parameter: u64,
+    targets: &[SketchIntervalTarget],
+) -> Result<(usize, &SketchIntervalTarget), SketchIntervalError> {
+    let matches: Vec<_> = targets
+        .iter()
+        .enumerate()
+        .filter(|(_, input)| input.relation == relation && input.parameter == parameter)
+        .collect();
+    match matches.as_slice() {
+        [(index, input)] => Ok((*index, *input)),
+        _ => Err(SketchIntervalError::Input(format!(
+            "interval target {relation:?}, parameter {parameter}: expected exactly one matching bound"
+        ))),
+    }
 }

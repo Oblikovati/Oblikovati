@@ -47,28 +47,29 @@ impl SketchPatternBoundary {
         theta: f64,
     ) -> bool {
         match self.mode {
-            SketchPatternBoundaryMode::BasePoint => {
-                let Some(base) = self.base_point else {
-                    return false;
-                };
-                self.region
-                    .contains_point(rotate_point(base, center, theta))
-            }
-            SketchPatternBoundaryMode::Centroids => {
-                let Some(centroid) = seed_centroid(sketch, seed) else {
-                    return false;
-                };
-                self.region
-                    .contains_point(rotate_point(centroid, center, theta))
-            }
+            SketchPatternBoundaryMode::BasePoint => self
+                .base_point
+                .is_some_and(|p| self.region.contains_point(rotate_point(p, center, theta))),
+            SketchPatternBoundaryMode::Centroids => seed_centroid(sketch, seed)
+                .is_some_and(|c| self.region.contains_point(rotate_point(c, center, theta))),
             SketchPatternBoundaryMode::Geometry => {
-                let samples = seed_boundary_samples(sketch, seed);
-                !samples.is_empty()
-                    && samples
-                        .into_iter()
-                        .all(|pt| self.region.contains_point(rotate_point(pt, center, theta)))
+                self.includes_geometry(sketch, seed, center, theta)
             }
         }
+    }
+
+    fn includes_geometry(
+        &self,
+        sketch: &Sketch2D,
+        seed: &[SketchEntityId],
+        center: [f64; 2],
+        theta: f64,
+    ) -> bool {
+        let samples = seed_boundary_samples(sketch, seed);
+        !samples.is_empty()
+            && samples
+                .into_iter()
+                .all(|pt| self.region.contains_point(rotate_point(pt, center, theta)))
     }
 }
 
@@ -100,20 +101,20 @@ fn point_in_polygon(point: [f64; 2], vertices: &[[f64; 2]], eps: f64) -> bool {
     }
     let mut inside = false;
     for i in 0..n {
-        let a = vertices[i];
-        let b = vertices[(i + 1) % n];
+        let (a, b) = (vertices[i], vertices[(i + 1) % n]);
         if point_on_segment(point, a, b, eps) {
             return true;
         }
-        let cond = (a[1] > point[1]) != (b[1] > point[1]);
-        if cond {
-            let x_int = a[0] + (point[1] - a[1]) * (b[0] - a[0]) / (b[1] - a[1]);
-            if point[0] < x_int {
-                inside = !inside;
-            }
+        if ray_crosses_edge(point, a, b) {
+            inside = !inside;
         }
     }
     inside
+}
+
+fn ray_crosses_edge(point: [f64; 2], a: [f64; 2], b: [f64; 2]) -> bool {
+    (a[1] > point[1]) != (b[1] > point[1])
+        && point[0] < a[0] + (point[1] - a[1]) * (b[0] - a[0]) / (b[1] - a[1])
 }
 
 fn point_on_segment(p: [f64; 2], a: [f64; 2], b: [f64; 2], eps: f64) -> bool {
@@ -164,55 +165,73 @@ fn entity_centroid(sketch: &Sketch2D, id: SketchEntityId) -> Option<[f64; 2]> {
 fn seed_boundary_samples(sketch: &Sketch2D, seed: &[SketchEntityId]) -> Vec<[f64; 2]> {
     let mut out = Vec::new();
     for &id in seed {
-        if let Ok(line) = sketch.line(id) {
-            if let (Ok(a), Ok(b)) = (
-                sketch.point(line.endpoints[0]),
-                sketch.point(line.endpoints[1]),
-            ) {
-                for step in 0..=8 {
-                    let t = f64::from(step) / 8.0;
-                    out.push([
-                        a.position[0] + (b.position[0] - a.position[0]) * t,
-                        a.position[1] + (b.position[1] - a.position[1]) * t,
-                    ]);
-                }
-            }
-        } else if let Ok(circle) = sketch.circle(id) {
-            if let Ok(center) = sketch.point(circle.center) {
-                let c = center.position;
-                for step in 0..16 {
-                    let a = std::f64::consts::TAU * f64::from(step) / 16.0;
-                    out.push([
-                        c[0] + circle.radius * a.cos(),
-                        c[1] + circle.radius * a.sin(),
-                    ]);
-                }
-            }
-        } else if let Ok(arc) = sketch.arc(id) {
-            if let (Ok(s), Ok(e)) = (sketch.point(arc.start), sketch.point(arc.end)) {
-                out.push(s.position);
-                out.push(e.position);
-            }
-        } else if let Ok(ellipse) = sketch.ellipse(id) {
-            if let Ok(center) = sketch.point(ellipse.center()) {
-                let c = center.position;
-                let [rx, ry] = ellipse.radii();
-                let axis = ellipse.major_axis();
-                let perp = [-axis[1], axis[0]];
-                for step in 0..16 {
-                    let a = std::f64::consts::TAU * f64::from(step) / 16.0;
-                    let (sin, cos) = a.sin_cos();
-                    out.push([
-                        c[0] + axis[0] * rx * cos + perp[0] * ry * sin,
-                        c[1] + axis[1] * rx * cos + perp[1] * ry * sin,
-                    ]);
-                }
-            }
-        } else if let Ok(pt) = sketch.point(id) {
-            out.push(pt.position);
-        }
+        append_entity_samples(sketch, id, &mut out);
     }
     out
+}
+
+fn append_entity_samples(sketch: &Sketch2D, id: SketchEntityId, out: &mut Vec<[f64; 2]>) {
+    if let Ok(line) = sketch.line(id) {
+        append_line_samples(sketch, line.endpoints, out);
+    } else if let Ok(circle) = sketch.circle(id) {
+        append_circle_samples(sketch, circle.center, circle.radius, out);
+    } else if let Ok(arc) = sketch.arc(id) {
+        if let (Ok(s), Ok(e)) = (sketch.point(arc.start), sketch.point(arc.end)) {
+            out.extend([s.position, e.position]);
+        }
+    } else if let Ok(ellipse) = sketch.ellipse(id) {
+        append_ellipse_samples(sketch, ellipse, out);
+    } else if let Ok(pt) = sketch.point(id) {
+        out.push(pt.position);
+    }
+}
+
+fn append_line_samples(sketch: &Sketch2D, ends: [SketchEntityId; 2], out: &mut Vec<[f64; 2]>) {
+    let (Ok(a), Ok(b)) = (sketch.point(ends[0]), sketch.point(ends[1])) else {
+        return;
+    };
+    for step in 0..=8 {
+        let t = f64::from(step) / 8.0;
+        out.push([
+            a.position[0] + (b.position[0] - a.position[0]) * t,
+            a.position[1] + (b.position[1] - a.position[1]) * t,
+        ]);
+    }
+}
+
+fn append_circle_samples(
+    sketch: &Sketch2D,
+    center_id: SketchEntityId,
+    radius: f64,
+    out: &mut Vec<[f64; 2]>,
+) {
+    let Ok(center) = sketch.point(center_id) else {
+        return;
+    };
+    let c = center.position;
+    for step in 0..16 {
+        let a = std::f64::consts::TAU * f64::from(step) / 16.0;
+        out.push([c[0] + radius * a.cos(), c[1] + radius * a.sin()]);
+    }
+}
+
+fn append_ellipse_samples(
+    sketch: &Sketch2D,
+    ellipse: &super::SketchEllipse2D,
+    out: &mut Vec<[f64; 2]>,
+) {
+    let Ok(center) = sketch.point(ellipse.center()) else {
+        return;
+    };
+    let (c, [rx, ry], axis) = (center.position, ellipse.radii(), ellipse.major_axis());
+    let perp = [-axis[1], axis[0]];
+    for step in 0..16 {
+        let (sin, cos) = (std::f64::consts::TAU * f64::from(step) / 16.0).sin_cos();
+        out.push([
+            c[0] + axis[0] * rx * cos + perp[0] * ry * sin,
+            c[1] + axis[1] * rx * cos + perp[1] * ry * sin,
+        ]);
+    }
 }
 
 pub(super) fn rotate_point(point: [f64; 2], center: [f64; 2], theta: f64) -> [f64; 2] {

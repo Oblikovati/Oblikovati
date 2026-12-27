@@ -111,51 +111,107 @@ impl SketchSolveOutcome {
         fixed: &[FixedCoordinateAssumption],
         preconditioner: &[Vec<f64>],
     ) -> Result<ConditionalSketchRoot, String> {
+        let (center, box_rows, point_rows) =
+            self.evaluate_root_interval_rows(parameters, bounds, targets, fixed)?;
+        let box_input: Vec<_> = box_rows.iter().map(krawczyk::RootRow::from).collect();
+        let point_input: Vec<_> = point_rows.iter().map(krawczyk::RootRow::from).collect();
+        let result = krawczyk::evaluate(&center, bounds, &box_input, &point_input, preconditioner)?;
+        Ok(self.pack_conditional_root(
+            center,
+            bounds,
+            &box_rows,
+            result,
+            preconditioner,
+            targets,
+            fixed,
+        ))
+    }
+
+    fn evaluate_root_interval_rows(
+        &self,
+        parameters: &ParameterCollection<u64>,
+        bounds: &[[f64; 2]],
+        targets: &[SketchIntervalTarget],
+        fixed: &[FixedCoordinateAssumption],
+    ) -> Result<RootIntervalRows, String> {
+        self.require_converged_solve()?;
+        let center = self.verified_interval_center(parameters)?;
+        validate_box(&center, bounds)?;
+        let box_rows = self.eval_interval_box(parameters, bounds, targets)?;
+        require_square_system(&center, &box_rows)?;
+        verify_fixed_assumptions(self, fixed)?;
+        let point_box: Vec<_> = center.iter().map(|v| [*v, *v]).collect();
+        let point_rows = self.eval_interval_box(parameters, &point_box, targets)?;
+        Ok((center, box_rows, point_rows))
+    }
+
+    fn require_converged_solve(&self) -> Result<(), String> {
         if self.numerical().termination != SolveTermination::Converged {
             return Err(format!(
                 "solve {:?}: expected converged solve",
                 self.numerical().termination
             ));
         }
-        let center = self.verified_interval_center(parameters)?;
-        validate_box(&center, bounds)?;
-        let box_rows = self
-            .candidate()
+        Ok(())
+    }
+
+    fn eval_interval_box(
+        &self,
+        parameters: &ParameterCollection<u64>,
+        bounds: &[[f64; 2]],
+        targets: &[SketchIntervalTarget],
+    ) -> Result<Vec<super::SketchIntervalEquation>, String> {
+        self.candidate()
             .interval_equations_with_targets(parameters, bounds, targets)
-            .map_err(|e| e.to_string())?;
-        if center.is_empty() || box_rows.len() != center.len() {
-            return Err(format!(
-                "interval system has {} equations and {} variables: expected a nonempty square system",
-                box_rows.len(),
-                center.len()
-            ));
-        }
-        verify_fixed_assumptions(self, fixed)?;
-        let point_box: Vec<_> = center.iter().map(|value| [*value, *value]).collect();
-        let point_rows = self
-            .candidate()
-            .interval_equations_with_targets(parameters, &point_box, targets)
-            .map_err(|e| e.to_string())?;
-        let box_input: Vec<_> = box_rows.iter().map(krawczyk::RootRow::from).collect();
-        let point_input: Vec<_> = point_rows.iter().map(krawczyk::RootRow::from).collect();
-        let result = krawczyk::evaluate(&center, bounds, &box_input, &point_input, preconditioner)?;
-        Ok(ConditionalSketchRoot {
+            .map_err(|e| e.to_string())
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn pack_conditional_root(
+        &self,
+        center: Vec<f64>,
+        bounds: &[[f64; 2]],
+        box_rows: &[super::SketchIntervalEquation],
+        result: krawczyk::RootCheck,
+        preconditioner: &[Vec<f64>],
+        targets: &[SketchIntervalTarget],
+        fixed: &[FixedCoordinateAssumption],
+    ) -> ConditionalSketchRoot {
+        let relations = box_rows.iter().map(|r| (r.relation, r.equation)).collect();
+        ConditionalSketchRoot {
             sketch: self.candidate().clone(),
             center,
             input_box: bounds.to_vec(),
             enclosure: result.enclosure,
-            relations: box_rows
-                .iter()
-                .map(|row| (row.relation, row.equation))
-                .collect(),
+            relations,
             source_rows: self.residual_rows(),
             preconditioner: preconditioner.to_vec(),
             targets: targets.to_vec(),
             parameter_bounds: None,
             fixed_assumptions: fixed.to_vec(),
             contraction_upper: result.contraction_upper,
-        })
+        }
     }
+}
+
+type RootIntervalRows = (
+    Vec<f64>,
+    Vec<super::SketchIntervalEquation>,
+    Vec<super::SketchIntervalEquation>,
+);
+
+fn require_square_system(
+    center: &[f64],
+    box_rows: &[super::SketchIntervalEquation],
+) -> Result<(), String> {
+    if center.is_empty() || box_rows.len() != center.len() {
+        return Err(format!(
+            "interval system has {} equations and {} variables: expected a nonempty square system",
+            box_rows.len(),
+            center.len()
+        ));
+    }
+    Ok(())
 }
 fn validate_box(center: &[f64], bounds: &[[f64; 2]]) -> Result<(), String> {
     if center.len() != bounds.len() {
@@ -176,47 +232,75 @@ fn validate_box(center: &[f64], bounds: &[[f64; 2]]) -> Result<(), String> {
     Ok(())
 }
 
+type SourceTargetList = (
+    Vec<SketchIntervalTarget>,
+    Vec<super::ConditionalParameterBound>,
+);
+
 fn source_targets(
     outcome: &SketchSolveOutcome,
     parameters: &ParameterCollection<u64>,
-) -> Result<
-    (
-        Vec<SketchIntervalTarget>,
-        Vec<super::ConditionalParameterBound>,
-    ),
-    String,
-> {
+) -> Result<SourceTargetList, String> {
     let mut targets = Vec::new();
     let mut evidence = Vec::new();
     for row in outcome.residual_rows() {
-        let row_targets = row
-            .targets
-            .ok_or_else(|| format!("relation {:?}: expected attributed targets", row.relation))?;
-        for input in row_targets {
-            let super::SketchTargetSource::Parameter(id) = input.source else {
-                if matches!(input.source, super::SketchTargetSource::Unknown) {
-                    return Err(format!(
-                        "relation {:?}: expected a known target source",
-                        row.relation
-                    ));
-                }
-                continue;
-            };
-            if targets.iter().any(|target: &SketchIntervalTarget| {
-                target.relation == row.relation && target.parameter == id
-            }) {
-                continue;
-            }
-            let bound = super::conditional_parameter_bound(parameters, id)?;
-            targets.push(SketchIntervalTarget {
-                relation: row.relation,
-                parameter: id,
-                bounds: bound.bounds(),
-            });
-            evidence.push(bound);
-        }
+        collect_row_source_targets(&row, parameters, &mut targets, &mut evidence)?;
     }
     Ok((targets, evidence))
+}
+
+fn collect_row_source_targets(
+    row: &super::SketchResidualRow,
+    parameters: &ParameterCollection<u64>,
+    targets: &mut Vec<SketchIntervalTarget>,
+    evidence: &mut Vec<super::ConditionalParameterBound>,
+) -> Result<(), String> {
+    let row_targets = row
+        .targets
+        .as_ref()
+        .ok_or_else(|| format!("relation {:?}: expected attributed targets", row.relation))?;
+    for input in row_targets {
+        if let Some(id) = resolve_target_parameter(row.relation, &input.source)? {
+            push_unique_source_target(row.relation, id, parameters, targets, evidence)?;
+        }
+    }
+    Ok(())
+}
+
+fn push_unique_source_target(
+    relation: SketchRelationId,
+    parameter: u64,
+    parameters: &ParameterCollection<u64>,
+    targets: &mut Vec<SketchIntervalTarget>,
+    evidence: &mut Vec<super::ConditionalParameterBound>,
+) -> Result<(), String> {
+    if targets
+        .iter()
+        .any(|t| t.relation == relation && t.parameter == parameter)
+    {
+        return Ok(());
+    }
+    let bound = super::conditional_parameter_bound(parameters, parameter)?;
+    targets.push(SketchIntervalTarget {
+        relation,
+        parameter,
+        bounds: bound.bounds(),
+    });
+    evidence.push(bound);
+    Ok(())
+}
+
+fn resolve_target_parameter(
+    relation: SketchRelationId,
+    source: &super::SketchTargetSource,
+) -> Result<Option<u64>, String> {
+    match source {
+        super::SketchTargetSource::Parameter(id) => Ok(Some(*id)),
+        super::SketchTargetSource::Unknown => Err(format!(
+            "relation {relation:?}: expected a known target source"
+        )),
+        _ => Ok(None),
+    }
 }
 
 fn verify_fixed_assumptions(
@@ -225,35 +309,51 @@ fn verify_fixed_assumptions(
 ) -> Result<(), String> {
     let mut used = vec![false; assumptions.len()];
     for row in outcome.residual_rows() {
-        let Some(targets) = row.targets else {
-            continue;
-        };
-        for target in targets {
-            if !matches!(target.source, super::SketchTargetSource::AuthoredPosition) {
-                continue;
-            }
-            let matches: Vec<_> = assumptions
-                .iter()
-                .enumerate()
-                .filter(|(_, value)| {
-                    value.relation == row.relation
-                        && value.equation == row.equation
-                        && value.value.to_bits() == target.value.to_bits()
-                })
-                .collect();
-            let [(index, _)] = matches.as_slice() else {
-                return Err(format!(
-                    "fixed target {:?} row {} value {:?}: expected one explicit exact-value assumption",
-                    row.relation, row.equation, target.value
-                ));
-            };
-            used[*index] = true;
-        }
+        verify_row_fixed_assumptions(&row, assumptions, &mut used)?;
     }
     if used.iter().any(|used| !used) {
         return Err(format!(
             "fixed assumptions {assumptions:?}: expected each assumption to match one fixed coordinate"
         ));
     }
+    Ok(())
+}
+
+fn verify_row_fixed_assumptions(
+    row: &super::SketchResidualRow,
+    assumptions: &[FixedCoordinateAssumption],
+    used: &mut [bool],
+) -> Result<(), String> {
+    let Some(targets) = &row.targets else {
+        return Ok(());
+    };
+    for target in targets {
+        if matches!(target.source, super::SketchTargetSource::AuthoredPosition) {
+            mark_fixed_assumption(row.relation, row.equation, target.value, assumptions, used)?;
+        }
+    }
+    Ok(())
+}
+
+fn mark_fixed_assumption(
+    relation: SketchRelationId,
+    equation: usize,
+    value: f64,
+    assumptions: &[FixedCoordinateAssumption],
+    used: &mut [bool],
+) -> Result<(), String> {
+    let matches: Vec<_> = assumptions
+        .iter()
+        .enumerate()
+        .filter(|(_, a)| {
+            a.relation == relation && a.equation == equation && a.value.to_bits() == value.to_bits()
+        })
+        .collect();
+    let [(index, _)] = matches.as_slice() else {
+        return Err(format!(
+            "fixed target {relation:?} row {equation} value {value:?}: expected one explicit exact-value assumption"
+        ));
+    };
+    used[*index] = true;
     Ok(())
 }
