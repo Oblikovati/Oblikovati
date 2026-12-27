@@ -29,71 +29,25 @@ impl CertifiedPlanePlacement {
         plane: &ProfilePlane,
         resolution: Resolution,
     ) -> Result<Self, EvaluationFailure> {
-        let finite = |v: [f64; 3]| v.iter().all(|c| c.is_finite());
-        if !finite(plane.origin) || !finite(plane.x_direction) || !finite(plane.normal) {
-            return Err(Phase::Placement.refused(
-                Kind::InvalidInput,
-                Entity::Body,
-                "profile plane: expected finite origin, x_direction, and normal".into(),
-            ));
-        }
+        require_finite_plane(plane)?;
         if plane.origin == [0., 0., 0.]
             && plane.x_direction == [1., 0., 0.]
             && plane.normal == [0., 0., 1.]
         {
             return Ok(Self::Identity);
         }
-        let normal_dir = Direction3::new(plane.normal[0], plane.normal[1], plane.normal[2])
-            .map_err(|cause| {
-                Phase::Placement.native(
-                    Entity::Body,
-                    "profile plane normal: expected nonzero direction".into(),
-                    cause,
-                )
-            })?;
-        let x_dir = Direction3::new(
-            plane.x_direction[0],
-            plane.x_direction[1],
-            plane.x_direction[2],
-        )
-        .map_err(|cause| {
-            Phase::Placement.native(
-                Entity::Body,
-                "profile plane x_direction: expected nonzero direction".into(),
-                cause,
-            )
-        })?;
-        let dot = normal_dir.dot(x_dir).abs();
-        let angular_limit = if resolution.angular.is_finite() && resolution.angular > 0. {
-            resolution
-                .angular
-                .sin()
-                .max(crate::tolerances::SINGULARITY_TOL)
-        } else {
-            crate::tolerances::DIRECTION_TOL
-        };
-        if dot > angular_limit {
-            return Err(Phase::Placement.refused(
-                Kind::InvalidInput,
-                Entity::Body,
-                format!(
-                    "profile plane x_direction and normal dot {dot:.3e}: expected orthogonal basis"
-                ),
-            ));
-        }
-        let origin = Point3::new(plane.origin[0], plane.origin[1], plane.origin[2]);
-        let target = Axis3::new(origin, normal_dir, x_dir).map_err(|cause| {
-            Phase::Placement.native(
-                Entity::Body,
-                "profile plane frame: expected right-handed orthonormal basis".into(),
-                cause,
-            )
-        })?;
-        let x = *target.x_direction().coordinates();
-        let y = *target.y_direction().coordinates();
-        let z = *target.direction().coordinates();
-        let transform = Transform3::displacement(Axis3::default(), target);
-        Ok(Self::Rigid { x, y, z, transform })
+        let target = build_target_axis(plane, resolution)?;
+        let (x, y, z) = (
+            *target.x_direction().coordinates(),
+            *target.y_direction().coordinates(),
+            *target.direction().coordinates(),
+        );
+        Ok(Self::Rigid {
+            x,
+            y,
+            z,
+            transform: Transform3::displacement(Axis3::default(), target),
+        })
     }
 
     /// Return a canonical XY copy of `profile` when rigid placement is active.
@@ -129,70 +83,134 @@ impl CertifiedPlanePlacement {
         let Self::Rigid { transform, .. } = self else {
             return Ok(None);
         };
-        let mut moved = BRepBuilderAPITransform::with_shape(solid, *transform, true, false)
-            .map_err(|cause| {
-                Phase::Placement.native(
-                    Entity::Body,
-                    "extrusion placement: expected rigid transform".into(),
-                    cause,
-                )
-            })?;
-        let placed_solid = moved
-            .shape()
-            .map_err(|cause| {
-                Phase::Placement.native(
-                    Entity::Body,
-                    "extrusion placement: expected placed solid".into(),
-                    cause,
-                )
-            })?
-            .clone();
-        let placed_lineage = lineage
-            .iter()
-            .map(|(role, face)| {
-                let mapped = moved.modified_shape(face).map_err(|cause| {
-                    Phase::History.native(
-                        Entity::Face(*role),
-                        format!("extrusion placement face {role:?}: expected mapped face"),
-                        cause,
-                    )
-                })?;
-                Ok((*role, mapped))
-            })
-            .collect::<Result<Vec<_>, EvaluationFailure>>()?;
-        let placed_sources = sources
-            .iter()
-            .enumerate()
-            .map(|(index, shape)| {
-                moved.modified_shape(shape).map_err(|cause| {
-                    Phase::History.native(
-                        Entity::Body,
-                        format!("extrusion placement subentity {index}: expected mapped shape"),
-                        cause,
-                    )
-                })
-            })
-            .collect::<Result<Vec<_>, EvaluationFailure>>()?;
-        for record in subentities
-            .edges
-            .iter_mut()
-            .chain(&mut subentities.vertices)
-        {
-            let [px, py, pz] = record.point;
-            let mapped = Point3::new(px, py, pz).transformed(*transform);
-            record.point = [mapped.x(), mapped.y(), mapped.z()];
-        }
+        let (mut moved, solid) = transform_solid(solid, *transform)?;
+        let lineage = map_placed_lineage(&mut moved, lineage)?;
+        let sources = map_placed_sources(&mut moved, sources)?;
+        transform_subentity_points(subentities, *transform);
         let achieved = crate::kernel::checked_shape::measured_tolerances(
-            &placed_solid,
+            &solid,
             maximum,
             "extrusion placement",
         )?;
         Ok(Some(PlacedPrism {
-            solid: placed_solid,
-            lineage: placed_lineage,
-            sources: placed_sources,
+            solid,
+            lineage,
+            sources,
             achieved,
         }))
+    }
+}
+
+fn require_finite_plane(plane: &ProfilePlane) -> Result<(), EvaluationFailure> {
+    let ok = |v: [f64; 3]| v.iter().all(|c| c.is_finite());
+    if ok(plane.origin) && ok(plane.x_direction) && ok(plane.normal) {
+        return Ok(());
+    }
+    let msg = "profile plane: expected finite origin, x_direction, and normal".into();
+    Err(Phase::Placement.refused(Kind::InvalidInput, Entity::Body, msg))
+}
+
+fn build_target_axis(
+    plane: &ProfilePlane,
+    resolution: Resolution,
+) -> Result<Axis3, EvaluationFailure> {
+    let normal_dir = plane_dir(plane.normal, "profile plane normal")?;
+    let x_dir = plane_dir(plane.x_direction, "profile plane x_direction")?;
+    require_orthogonal_basis(normal_dir, x_dir, resolution)?;
+    let origin = Point3::new(plane.origin[0], plane.origin[1], plane.origin[2]);
+    Axis3::new(origin, normal_dir, x_dir).map_err(|c| {
+        let msg = "profile plane frame: expected right-handed orthonormal basis".into();
+        Phase::Placement.native(Entity::Body, msg, c)
+    })
+}
+
+fn plane_dir(v: [f64; 3], label: &str) -> Result<Direction3, EvaluationFailure> {
+    Direction3::new(v[0], v[1], v[2]).map_err(|c| {
+        Phase::Placement.native(
+            Entity::Body,
+            format!("{label}: expected nonzero direction"),
+            c,
+        )
+    })
+}
+
+fn require_orthogonal_basis(
+    normal: Direction3,
+    x_dir: Direction3,
+    res: Resolution,
+) -> Result<(), EvaluationFailure> {
+    let dot = normal.dot(x_dir).abs();
+    let limit = if res.angular.is_finite() && res.angular > 0. {
+        res.angular.sin().max(crate::tolerances::SINGULARITY_TOL)
+    } else {
+        crate::tolerances::DIRECTION_TOL
+    };
+    if dot <= limit {
+        return Ok(());
+    }
+    let msg =
+        format!("profile plane x_direction and normal dot {dot:.3e}: expected orthogonal basis");
+    Err(Phase::Placement.refused(Kind::InvalidInput, Entity::Body, msg))
+}
+
+fn transform_solid(
+    solid: &Shape,
+    transform: Transform3,
+) -> Result<(BRepBuilderAPITransform, Shape), EvaluationFailure> {
+    let mut moved = BRepBuilderAPITransform::with_shape(solid, transform, true, false)
+        .map_err(|c| placement_err("extrusion placement: expected rigid transform", c))?;
+    let placed = moved
+        .shape()
+        .map_err(|c| placement_err("extrusion placement: expected placed solid", c))?
+        .clone();
+    Ok((moved, placed))
+}
+
+fn placement_err(msg: &str, cause: martensite_tkernel::standard::Failure) -> EvaluationFailure {
+    Phase::Placement.native(Entity::Body, msg.into(), cause)
+}
+
+fn map_placed_lineage(
+    moved: &mut BRepBuilderAPITransform,
+    lineage: &[(PrismFaceRole, Shape)],
+) -> Result<Vec<(PrismFaceRole, Shape)>, EvaluationFailure> {
+    lineage
+        .iter()
+        .map(|(role, face)| {
+            let mapped = moved.modified_shape(face).map_err(|c| {
+                let msg = format!("extrusion placement face {role:?}: expected mapped face");
+                Phase::History.native(Entity::Face(*role), msg, c)
+            })?;
+            Ok((*role, mapped))
+        })
+        .collect()
+}
+
+fn map_placed_sources(
+    moved: &mut BRepBuilderAPITransform,
+    sources: &[Shape],
+) -> Result<Vec<Shape>, EvaluationFailure> {
+    sources
+        .iter()
+        .enumerate()
+        .map(|(i, shape)| {
+            moved.modified_shape(shape).map_err(|c| {
+                let msg = format!("extrusion placement subentity {i}: expected mapped shape");
+                Phase::History.native(Entity::Body, msg, c)
+            })
+        })
+        .collect()
+}
+
+fn transform_subentity_points(subentities: &mut PrismSubentityHistory, transform: Transform3) {
+    for record in subentities
+        .edges
+        .iter_mut()
+        .chain(&mut subentities.vertices)
+    {
+        let [px, py, pz] = record.point;
+        let mapped = Point3::new(px, py, pz).transformed(transform);
+        record.point = [mapped.x(), mapped.y(), mapped.z()];
     }
 }
 

@@ -106,18 +106,19 @@ impl PrismResolutionPolicy {
                 reference,
                 reference_size,
                 minimum_size,
-            } => {
-                let factor = size.max(minimum_size) / reference_size;
-                PrismResolution {
-                    weld: reference.weld * factor,
-                    sew: reference.sew * factor,
-                    maximum_tolerance: reference.maximum_tolerance * factor,
-                    ..reference
-                }
-                .validate()
-            }
+            } => scale_resolution(reference, size.max(minimum_size) / reference_size),
         }
     }
+}
+
+fn scale_resolution(reference: PrismResolution, factor: f64) -> Result<PrismResolution, String> {
+    PrismResolution {
+        weld: reference.weld * factor,
+        sew: reference.sew * factor,
+        maximum_tolerance: reference.maximum_tolerance * factor,
+        ..reference
+    }
+    .validate()
 }
 
 fn is_pos_finite(v: f64) -> bool {

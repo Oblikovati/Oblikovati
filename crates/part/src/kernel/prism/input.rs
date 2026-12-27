@@ -33,25 +33,42 @@ fn validate_loop(
         PrismProbeLoop::Polygon {
             edge_keys,
             vertices,
-        } => {
-            if vertices.len() < 3 || vertices.len() != edge_keys.len() {
-                return Err(Phase::Input.refused(Kind::InvalidInput, Entity::Loop(index), format!(
-                    "prism polygon loop {index} vertices={}, edge keys={}: expected at least three vertices and one key per segment",
-                    vertices.len(), edge_keys.len()
-                )));
-            }
-            require_finite_vertices(vertices, index)?;
-        }
+        } => validate_polygon_loop(edge_keys, vertices, index)?,
         PrismProbeLoop::Circle { center, radius, .. } => {
-            if !center.iter().all(|value| value.is_finite()) || !radius.is_finite() || *radius <= 0.
-            {
-                return Err(Phase::Input.refused(Kind::InvalidInput, Entity::Loop(index), format!(
-                    "prism circle loop {index} center {center:?}, radius {radius:?}: expected finite center and positive finite radius"
-                )));
-            }
+            validate_circle_loop(*center, *radius, index)?
         }
     }
     validate_keys(&profile.edge_keys(), keys)
+}
+
+fn validate_polygon_loop(
+    edge_keys: &[u64],
+    vertices: &[[f64; 2]],
+    index: usize,
+) -> Result<(), EvaluationFailure> {
+    if vertices.len() < 3 || vertices.len() != edge_keys.len() {
+        let msg = format!(
+            "prism polygon loop {index} vertices={}, edge keys={}: expected at least three vertices and one key per segment",
+            vertices.len(),
+            edge_keys.len()
+        );
+        return Err(Phase::Input.refused(Kind::InvalidInput, Entity::Loop(index), msg));
+    }
+    require_finite_vertices(vertices, index)
+}
+
+fn validate_circle_loop(
+    center: [f64; 2],
+    radius: f64,
+    index: usize,
+) -> Result<(), EvaluationFailure> {
+    if !center.iter().all(|v| v.is_finite()) || !radius.is_finite() || radius <= 0. {
+        let msg = format!(
+            "prism circle loop {index} center {center:?}, radius {radius:?}: expected finite center and positive finite radius"
+        );
+        return Err(Phase::Input.refused(Kind::InvalidInput, Entity::Loop(index), msg));
+    }
+    Ok(())
 }
 fn validate_keys(edge_keys: &[u64], keys: &mut BTreeSet<u64>) -> Result<(), EvaluationFailure> {
     for key in edge_keys {

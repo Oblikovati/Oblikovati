@@ -100,65 +100,46 @@ fn build_circle_loop(
     radius: f64,
     plane: SketchPlane,
 ) -> Result<(Wire, Vec<(u64, Edge)>), EvaluationFailure> {
+    let circle = build_native_circle(edge_key, center, radius, plane)?;
+    let edge = BRepBuilderAPIMakeEdge::from_circ(circle)
+        .map_err(|c| circle_err(edge_key, "expected exact native edge", c))?
+        .edge()
+        .map_err(|c| circle_err(edge_key, "expected completed native edge", c))?;
+    let wire = BRepBuilderAPIMakeWire::from_edge(&edge)
+        .map_err(|c| circle_err(edge_key, "expected closed native wire", c))?
+        .wire()
+        .map_err(|c| circle_err(edge_key, "expected completed native wire", c))?;
+    Ok((wire, vec![(edge_key, edge)]))
+}
+
+fn build_native_circle(
+    edge_key: u64,
+    center: [f64; 2],
+    radius: f64,
+    plane: SketchPlane,
+) -> Result<Circle3, EvaluationFailure> {
     let origin = placement::model_point(plane, center, edge_key)?;
     let normal = plane.normal();
-    let direction = Direction3::new(normal[0], normal[1], normal[2]).map_err(|cause| {
-        Phase::Profile.native(
-            Entity::Edge(edge_key),
-            "prism circle: expected usable sketch-plane normal".into(),
-            cause,
-        )
-    })?;
-    let circle = Circle3::new(
-        Axis2::new(origin, direction).map_err(|cause| {
-            Phase::Profile.native(
-                Entity::Edge(edge_key),
-                "prism circle: expected usable local frame".into(),
-                cause,
-            )
-        })?,
-        radius,
+    let dir = Direction3::new(normal[0], normal[1], normal[2])
+        .map_err(|c| circle_err(edge_key, "expected usable sketch-plane normal", c))?;
+    let axis = Axis2::new(origin, dir)
+        .map_err(|c| circle_err(edge_key, "expected usable local frame", c))?;
+    Circle3::new(axis, radius).map_err(|c| {
+        let msg = format!("prism circle radius {radius:?}: expected positive radius");
+        Phase::Profile.native(Entity::Edge(edge_key), msg, c)
+    })
+}
+
+fn circle_err(
+    edge_key: u64,
+    expected: &str,
+    cause: martensite_tkernel::standard::Failure,
+) -> EvaluationFailure {
+    Phase::Profile.native(
+        Entity::Edge(edge_key),
+        format!("prism circle: {expected}"),
+        cause,
     )
-    .map_err(|cause| {
-        Phase::Profile.native(
-            Entity::Edge(edge_key),
-            format!("prism circle radius {radius:?}: expected positive radius"),
-            cause,
-        )
-    })?;
-    let edge = BRepBuilderAPIMakeEdge::from_circ(circle)
-        .map_err(|cause| {
-            Phase::Profile.native(
-                Entity::Edge(edge_key),
-                "prism circle: expected exact native edge".into(),
-                cause,
-            )
-        })?
-        .edge()
-        .map_err(|cause| {
-            Phase::Profile.native(
-                Entity::Edge(edge_key),
-                "prism circle: expected completed native edge".into(),
-                cause,
-            )
-        })?;
-    let wire = BRepBuilderAPIMakeWire::from_edge(&edge)
-        .map_err(|cause| {
-            Phase::Profile.native(
-                Entity::Edge(edge_key),
-                "prism circle: expected closed native wire".into(),
-                cause,
-            )
-        })?
-        .wire()
-        .map_err(|cause| {
-            Phase::Profile.native(
-                Entity::Edge(edge_key),
-                "prism circle: expected completed native wire".into(),
-                cause,
-            )
-        })?;
-    Ok((wire, vec![(edge_key, edge)]))
 }
 fn close_profile_with_history(
     maker: &mut BRepBuilderAPIMakePolygon,
