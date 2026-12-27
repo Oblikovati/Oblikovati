@@ -233,9 +233,31 @@ pub(crate) fn refresh_assembly_state(world: &mut BddWorld) {
         .collect();
 }
 
+/// Ensure an Assembly document is open and active, activating an existing Assembly or opening
+/// the default single-occurrence Assembly fixture when a non-Assembly or Home state is active.
 pub(crate) fn ensure_assembly_document(world: &mut BddWorld) {
-    if world.process.is_some() && world.shell.active_document_id.is_some() {
-        return;
+    if world.process.is_some() {
+        let open = world
+            .client()
+            .expect("wire client")
+            .documents()
+            .list()
+            .expect("documents.list")
+            .documents
+            .unwrap_or_default();
+        if open
+            .iter()
+            .any(|doc| doc.active && doc.type_.eq_ignore_ascii_case("assembly"))
+        {
+            return;
+        }
+        if let Some(asm) = open
+            .iter()
+            .find(|doc| doc.type_.eq_ignore_ascii_case("assembly"))
+        {
+            activate_document_id(world, asm.id);
+            return;
+        }
     }
     open_assembly_fixture(world, "fixtures/cad/single-occurrence.oad");
 }
