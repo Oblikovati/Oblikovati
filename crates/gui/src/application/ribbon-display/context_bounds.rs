@@ -66,11 +66,9 @@ impl RibbonDisplayState {
         };
         if label != move_body::LABEL && label != shell::LABEL {
             muted_context_item(ui, ADD_SHORTCUT);
-            muted_context_item(ui, TO_MAIN);
-            return;
+            return muted_context_item(ui, TO_MAIN);
         }
-        let is_new = !toolbar.has_ribbon_command(state, label);
-        if move_body::menu_item(ui, ADD_SHORTCUT, is_new) {
+        if move_body::menu_item(ui, ADD_SHORTCUT, !toolbar.has_ribbon_command(state, label)) {
             toolbar.add_ribbon_command(state, label);
         }
         if move_body::menu_item(ui, TO_MAIN, true) {

@@ -20,15 +20,15 @@ pub(super) fn arrow_at(
     if !is_face_on(axes) {
         return None;
     }
-    [
+    let items = [
         (layout.step_right, Step(GuiViewStep::Right)),
         (layout.step_left, Step(GuiViewStep::Left)),
         (layout.step_up, Step(GuiViewStep::Up)),
         (layout.step_down, Step(GuiViewStep::Down)),
         (layout.roll_upper, Roll { clockwise: true }),
         (layout.roll_lower, Roll { clockwise: false }),
-    ]
-    .into_iter()
-    .find(|(center, _)| near(point, *center))
-    .map(|(_, command)| command)
+    ];
+    items
+        .into_iter()
+        .find_map(|(c, cmd)| near(point, c).then_some(cmd))
 }

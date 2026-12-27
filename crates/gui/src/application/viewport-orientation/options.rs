@@ -242,21 +242,23 @@ impl OrientationOptions {
             return;
         }
         Self::center_dockable(ui, TITLE, SIZE);
-        let mut open = true;
-        let mut close = false;
+        let (mut open, mut close) = (true, false);
         Self::dockable_window(ui, TITLE, &mut open).build(|| {
             self.settings(ui);
             ui.separator();
-            if crate::widget_abi::button(ui, "OK", [80., 0.]) {
-                self.applied = self.editing;
-                close = true;
-            }
-            ui.same_line();
-            close |= crate::widget_abi::button(ui, "Cancel", [80., 0.])
-                || ui.is_window_focused_with_flags(imgui::WindowFocusedFlags::CHILD_WINDOWS)
-                    && ui.is_key_pressed_no_repeat(imgui::Key::Escape);
+            close = self.panel_footer(ui);
         });
         self.open.set_open(open && !close);
+    }
+    fn panel_footer(&mut self, ui: &Ui) -> bool {
+        if crate::widget_abi::button(ui, "OK", [80., 0.]) {
+            self.applied = self.editing;
+            return true;
+        }
+        ui.same_line();
+        crate::widget_abi::button(ui, "Cancel", [80., 0.])
+            || (ui.is_window_focused_with_flags(imgui::WindowFocusedFlags::CHILD_WINDOWS)
+                && ui.is_key_pressed_no_repeat(imgui::Key::Escape))
     }
     fn settings(&mut self, ui: &Ui) {
         let style = ui.clone_style();

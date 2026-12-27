@@ -102,10 +102,8 @@ impl RibbonDisplayState {
         let Some(_list) = ui.popup_menu(SELECTOR_POPUP) else {
             return self.reset_selector_popup();
         };
-        self.selector_open = true;
-        self.selector_pointer_inside = ui.is_window_hovered();
+        (self.selector_open, self.selector_pointer_inside) = (true, ui.is_window_hovered());
         let (first_down, preserve) = self.selector_keyboard_state(ui);
-        // Part Tools exposes custom panel visibility in the ribbon context menu (#3856).
         let skip = tab == RibbonTab::Tools && authoring == crate::GuiAuthoringContext::Part;
         let items = panels
             .iter()

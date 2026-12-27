@@ -20,6 +20,17 @@ impl RibbonDisplayState {
         open_menu: bool,
     ) {
         crate::widget_abi::cursor_position(ui, position);
+        self.draw_density_trigger(ui, icons, tips);
+        ui.same_line_with_spacing(0., 0.);
+        self.display_menu_button(ui, tips, open_menu);
+    }
+
+    fn draw_density_trigger(
+        &mut self,
+        ui: &Ui,
+        icons: &GuiRibbonIcons,
+        tips: &crate::ribbon_key_tips::RibbonKeyTips,
+    ) {
         let clicked = draw_density_button(ui, icons);
         let activate = self.control_press.button(ui, (), clicked);
         if tips.tabs() && tips.matching("X2") {
@@ -31,8 +42,6 @@ impl RibbonDisplayState {
         if ui.is_item_hovered() {
             ui.tip_text(self.control_tooltip());
         }
-        ui.same_line_with_spacing(0., 0.);
-        self.display_menu_button(ui, tips, open_menu);
     }
 
     fn display_menu_button(
