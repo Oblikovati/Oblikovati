@@ -180,10 +180,9 @@ impl KnownLines {
             return Ok(None);
         }
         let ends = [self.ends[line], self.ends[line + 1]];
-        let policy = self.policy_for(line, policy);
-        let direction = self.direction(ends, inference, policy)?;
+        let direction = self.direction(ends, inference, self.policy_for(line, policy))?;
         let relation = direction
-            .map(|direction| self.adopt(line, direction))
+            .map(|d| self.adopt(line, d))
             .transpose()?
             .flatten();
         if ends[0] != ends[1] {
@@ -239,22 +238,31 @@ impl KnownLines {
         let aligned = self.aligned_end(start, end, direction)?;
         // A click on the first point closes the chain, thus this end must stay there.
         let closes = line > 0 && end.at == self.points[0].at;
-        let fixed_end = closes || end.owned.is_some() || end.freedom == Freedom::Exact;
-        let start_is_new = line == 0 && is_new(self.points[line]);
-        let miss = (aligned[0] - end.at[0]).hypot(aligned[1] - end.at[1]);
-        if fixed_end && miss > CONFUSION_TOL {
+        let fixed = closes || end.owned.is_some() || end.freedom == Freedom::Exact;
+        if fixed && (aligned[0] - end.at[0]).hypot(aligned[1] - end.at[1]) > CONFUSION_TOL {
             return Ok(None);
         }
-        if !fixed_end {
+        if !fixed {
             self.points[line + 1].at = aligned;
             self.sketch.set_position(self.ends[line + 1], aligned)?;
         }
-        Ok(Some(InferredRelation {
+        Ok(Some(self.inferred_relation(line, direction, closes, end)))
+    }
+
+    fn inferred_relation(
+        &self,
+        line: usize,
+        direction: SketchDirectionInference,
+        closes: bool,
+        end: ToolPoint,
+    ) -> InferredRelation {
+        let start_is_new = line == 0 && is_new(self.points[line]);
+        InferredRelation {
             line,
             direction,
             chain_target: direction.target.and_then(|id| self.lines.get(&id).copied()),
             can_repeat: closes || !(start_is_new || is_new(end)),
-        }))
+        }
     }
 
     fn aligned_end(
@@ -263,9 +271,6 @@ impl KnownLines {
         end: ToolPoint,
         direction: SketchDirectionInference,
     ) -> Result<[f64; 2], SketchError> {
-        let offset = [end.at[0] - start[0], end.at[1] - start[1]];
-        let axis = self.axis_of(direction)?;
-        let along = offset[0] * axis[0] + offset[1] * axis[1];
         let keeps_length = end.freedom == Freedom::AtLength;
         // The other coordinate of a horizontal or vertical line stays on the grid.
         if !keeps_length && direction.kind == INFER_HORIZONTAL {
@@ -274,6 +279,9 @@ impl KnownLines {
         if !keeps_length && direction.kind == INFER_VERTICAL {
             return Ok([start[0], end.at[1]]);
         }
+        let offset = [end.at[0] - start[0], end.at[1] - start[1]];
+        let axis = self.axis_of(direction)?;
+        let along = offset[0] * axis[0] + offset[1] * axis[1];
         let reach = if keeps_length {
             offset[0].hypot(offset[1]).copysign(along)
         } else {
