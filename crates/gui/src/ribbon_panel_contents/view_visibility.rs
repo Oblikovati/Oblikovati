@@ -4,6 +4,23 @@ use crate::icons::GuiRibbonIcons;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
 
+const VISIBILITY_ENTRIES: &[(&str, &str)] = &[
+    ("Center of Gravity", "View.CenterOfGravity"),
+    ("Analysis", "View.Analysis"),
+    ("Mate Glyphs", "View.MateGlyphs"),
+    ("Slice Graphics", "View.SliceGraphics"),
+    ("Sketch Visibility", "View.SketchVisibility"),
+];
+
+const INSPECT_ANALYSIS_ENTRIES: &[(&str, &str)] = &[
+    ("Zebra", "Inspect.Zebra"),
+    ("Isophotes", "Inspect.Isophotes"),
+    ("Gaussian Curvature", "Inspect.GaussianCurvature"),
+    ("Mean Curvature", "Inspect.MeanCurvature"),
+    ("Draft Angle", "Inspect.DraftAngle"),
+    ("Curvature Comb", "Inspect.CurvatureComb"),
+];
+
 pub(super) fn draw_visibility_panel(
     ui: &Ui,
     origin: [f32; 2],
@@ -11,48 +28,39 @@ pub(super) fn draw_visibility_panel(
     owners: &mut crate::ribbon_panels::RibbonPanelOwners<'_>,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let icons = owners.icons;
-    let has_doc = state.document.is_some();
-    let (pos0, size0) = icons.appearance.cell(0);
-    icons.cursor(ui, origin, pos0);
-    let disabled = ui.begin_disabled(!has_doc);
-    owners.workspace.pending_layout |= owners.workspace.object_visibility.ribbon(
-        ui,
-        icons,
-        (state.object_visibility.as_ref(), size0),
+    draw_visibility_menus(ui, origin, state, owners, actions);
+    draw_command_entries(
+        (ui, origin, state, owners.icons),
+        VISIBILITY_ENTRIES,
+        1,
         actions,
     );
-    drop(disabled);
+}
 
-    let entries = [
-        ("Center of Gravity", "View.CenterOfGravity"),
-        ("Analysis", "View.Analysis"),
-        ("Mate Glyphs", "View.MateGlyphs"),
-        ("Slice Graphics", "View.SliceGraphics"),
-        ("Sketch Visibility", "View.SketchVisibility"),
-    ];
-    let (section_pos, section_size) = icons.appearance.cell(entries.len() + 1);
-    icons.cursor(ui, origin, section_pos);
-    owners.workspace.pending_layout |=
-        crate::declarative::operation_dialogs::section_view::SectionViewUi::ribbon_menu(
-            ui,
-            icons,
-            state,
-            section_size,
-            actions,
-        );
-    for (idx, (label, cmd)) in entries.into_iter().enumerate() {
-        let (pos, size) = icons.appearance.cell(idx + 1);
-        icons.cursor(ui, origin, pos);
-        icons.command_button(
-            ui,
-            label,
-            GuiShellAction::Command(cmd),
-            state,
-            size,
-            actions,
-        );
-    }
+fn draw_visibility_menus(
+    ui: &Ui,
+    origin: [f32; 2],
+    state: &GuiCommandState,
+    owners: &mut crate::ribbon_panels::RibbonPanelOwners<'_>,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let icons = owners.icons;
+    let (pos0, size0) = icons.appearance.cell(0);
+    icons.cursor(ui, origin, pos0);
+    let _dis = ui.begin_disabled(state.document.is_none());
+    let vis = state.object_visibility.as_ref();
+    let changed = owners
+        .workspace
+        .object_visibility
+        .ribbon(ui, icons, (vis, size0), actions);
+    owners.workspace.pending_layout |= changed;
+    drop(_dis);
+    let (sec_pos, sec_size) = icons.appearance.cell(VISIBILITY_ENTRIES.len() + 1);
+    icons.cursor(ui, origin, sec_pos);
+    let sec = crate::declarative::operation_dialogs::section_view::SectionViewUi::ribbon_menu(
+        ui, icons, state, sec_size, actions,
+    );
+    owners.workspace.pending_layout |= sec;
 }
 
 pub(super) fn draw_inspect_analysis_panel(
@@ -62,26 +70,25 @@ pub(super) fn draw_inspect_analysis_panel(
     owners: &mut crate::ribbon_panels::RibbonPanelOwners<'_>,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let icons = owners.icons;
-    let entries = [
-        ("Zebra", "Inspect.Zebra"),
-        ("Isophotes", "Inspect.Isophotes"),
-        ("Gaussian Curvature", "Inspect.GaussianCurvature"),
-        ("Mean Curvature", "Inspect.MeanCurvature"),
-        ("Draft Angle", "Inspect.DraftAngle"),
-        ("Curvature Comb", "Inspect.CurvatureComb"),
-    ];
-    for (idx, (label, cmd)) in entries.into_iter().enumerate() {
-        let (position, size) = icons.appearance.cell(idx);
-        icons.cursor(ui, origin, position);
-        icons.command_button(
-            ui,
-            label,
-            GuiShellAction::Command(cmd),
-            state,
-            size,
-            actions,
-        );
+    draw_command_entries(
+        (ui, origin, state, owners.icons),
+        INSPECT_ANALYSIS_ENTRIES,
+        0,
+        actions,
+    );
+}
+
+fn draw_command_entries(
+    (ui, origin, state, icons): (&Ui, [f32; 2], &GuiCommandState, &GuiRibbonIcons),
+    entries: &[(&str, &'static str)],
+    start_cell: usize,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    for (idx, &(label, cmd)) in entries.iter().enumerate() {
+        let (pos, size) = icons.appearance.cell(idx + start_cell);
+        icons.cursor(ui, origin, pos);
+        let act = GuiShellAction::Command(cmd);
+        icons.command_button(ui, label, act, state, size, actions);
     }
 }
 
