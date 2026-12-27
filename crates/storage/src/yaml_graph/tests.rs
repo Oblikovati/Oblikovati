@@ -153,3 +153,13 @@ fn rejects_malformed_yaml_invalid_utf8_bad_anchors_and_bad_merges() {
         );
     }
 }
+
+#[test]
+fn a_file_of_65_mib_opens_and_a_file_above_the_limit_is_refused() {
+    let mut large = b"shape: ".to_vec();
+    large.resize(65 * 1024 * 1024, b'A');
+    assert!(parse_package_root(&large).is_ok());
+    let above = vec![b'A'; YamlLimits::default().max_input_bytes + 1];
+    let cause = parse_package_root(&above).unwrap_err().to_string();
+    assert!(cause.contains("exceeds limit"), "{cause}");
+}
