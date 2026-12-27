@@ -206,6 +206,8 @@ fn model_state_remains_available(world: &mut BddWorld) {
 #[then("the selected assembly and preview remain displayed")]
 fn selected_assembly_and_preview_remain(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Open");
+    let _ = wait_for_widget(world, "Cancel");
+    let _ = wait_for_widget(world, "Load in Express Mode");
     assert_eq!(
         world.assembly.active_dialog.as_deref(),
         Some("Open"),
@@ -258,6 +260,11 @@ fn assembly_opens_in_new_active_tab(world: &mut BddWorld) {
         .into_iter()
         .find(|d| d.active)
         .expect("expected active assembly document tab");
+    assert_eq!(
+        active.type_, "assembly",
+        "expected active tab to be an assembly, got {}",
+        active.type_
+    );
     world.shell.active_document_id = Some(active.id);
     world.shell.active_document_name = Some(active.name);
 }
@@ -265,6 +272,12 @@ fn assembly_opens_in_new_active_tab(world: &mut BddWorld) {
 #[then("its component geometry is visible in the viewport")]
 fn component_geometry_is_visible(world: &mut BddWorld) {
     wait_for_widget(world, "LayoutComponent:1");
+    let occs = list_occurrences(world);
+    assert!(
+        occs.iter()
+            .any(|o| o.name == "LayoutComponent:1" && o.visible),
+        "expected visible LayoutComponent:1 occurrence, got {occs:?}"
+    );
     capture_assembly_frame(world, "assembly-loading-express-geometry");
 }
 

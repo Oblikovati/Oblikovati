@@ -3,11 +3,15 @@
 
 use crate::{
     steps::{
-        assembly::helpers::{
-            capture_assembly_frame, click_widget_live, ensure_assembly_document, find_open_doc_id,
-            open_assembly_fixture, refresh_assembly_state, wait_for_widget,
-            wait_for_widget_checked,
+        assembly::{
+            assembly_document_basics::open_steps::assert_tab_active,
+            helpers::{
+                assert_camera_valid, capture_assembly_frame, click_widget_live,
+                ensure_assembly_document, find_open_doc_id, open_assembly_fixture,
+                refresh_assembly_state, wait_for_widget, wait_for_widget_checked,
+            },
         },
+        expect,
         shell::open_document_wire,
     },
     world::BddWorld,
@@ -212,7 +216,7 @@ fn template_window_closes(world: &mut BddWorld) {
 
 #[then("the Home workspace remains visible")]
 fn home_workspace_remains_visible(world: &mut BddWorld) {
-    wait_for_widget(world, "Home");
+    assert_tab_active(world, "Home");
 }
 
 #[then("no new document tab is opened")]
@@ -257,13 +261,19 @@ fn browser_shows_representations_relationships_origin(world: &mut BddWorld) {
 
 #[then("the orientation control shows the Front orientation")]
 fn orientation_control_shows_front(world: &mut BddWorld) {
-    ensure_assembly_document(world);
+    expect::active_document(world, "assembly");
+    let camera = assert_camera_valid(world);
+    assert!(
+        camera.eye.z > camera.target.z,
+        "expected camera facing Front (+Z), got {camera:?}"
+    );
     capture_assembly_frame(world, "assembly-creation-front");
 }
 
 #[then("the XYZ axis triad is visible")]
 fn xyz_axis_triad_visible(world: &mut BddWorld) {
-    ensure_assembly_document(world);
+    expect::active_document(world, "assembly");
+    let _ = assert_camera_valid(world);
     capture_assembly_frame(world, "assembly-creation-triad");
 }
 
