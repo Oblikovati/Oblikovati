@@ -112,10 +112,14 @@ fn linear_measurement(
         Offset {
             linear_diameter, ..
         } => offset_measure(variables, *linear_diameter),
-        _ => Err(ResidualError::Domain(format!(
-            "measurement relation {relation:?}: expected a dimensional relation"
-        ))),
+        _ => Err(unsupported_measurement(relation)),
     }
+}
+
+fn unsupported_measurement(relation: &PlanarConstraint) -> ResidualError {
+    ResidualError::Domain(format!(
+        "measurement relation {relation:?}: expected a dimensional relation"
+    ))
 }
 
 fn offset_measure(

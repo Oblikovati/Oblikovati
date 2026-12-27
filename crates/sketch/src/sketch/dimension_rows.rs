@@ -57,15 +57,13 @@ fn resolve_dimension_param(
     })
 }
 
+type DimShape = (usize, DimensionConstraintKind, &'static str, bool);
+type DimMeasured = (f64, bool, Option<[f64; 2]>);
+
 fn pack_dimension_info(
-    (index, kind, orientation, linear_diameter): (
-        usize,
-        DimensionConstraintKind,
-        &'static str,
-        bool,
-    ),
+    (index, kind, orientation, linear_diameter): DimShape,
     (name, expression): (String, String),
-    (value, driven, text_point): (f64, bool, Option<[f64; 2]>),
+    (value, driven, text_point): DimMeasured,
 ) -> DimensionInfo {
     DimensionInfo {
         index: index as i64,

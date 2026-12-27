@@ -116,13 +116,13 @@ impl SketchSolveOutcome {
         let box_in: Vec<_> = box_rows.iter().map(krawczyk::RootRow::from).collect();
         let pt_in: Vec<_> = point_rows.iter().map(krawczyk::RootRow::from).collect();
         let result = krawczyk::evaluate(&center, bounds, &box_in, &pt_in, preconditioner)?;
-        let assumptions = RootAssumptions {
+        let a = RootAssumptions {
             bounds,
             preconditioner,
             targets,
             fixed,
         };
-        Ok(self.pack_conditional_root((center, &box_rows, result), assumptions))
+        Ok(self.pack_conditional_root((center, &box_rows, result), a))
     }
 
     fn evaluate_root_interval_rows(
@@ -166,10 +166,9 @@ impl SketchSolveOutcome {
 
     fn pack_conditional_root(
         &self,
-        pack: RootPack<'_>,
+        (center, box_rows, result): RootPack<'_>,
         a: RootAssumptions<'_>,
     ) -> ConditionalSketchRoot {
-        let (center, box_rows, result) = pack;
         let relations = box_rows.iter().map(|r| (r.relation, r.equation)).collect();
         ConditionalSketchRoot {
             sketch: self.candidate().clone(),

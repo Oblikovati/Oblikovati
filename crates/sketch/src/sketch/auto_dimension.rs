@@ -198,16 +198,20 @@ fn build_line_dimension(
     if length <= crate::tolerances::DIRECTION_TOL {
         return None;
     }
-    let offset = (length * 0.15).max(0.5);
-    let text_point = [
-        (a[0] + b[0]) * 0.5 - (dy / length) * offset,
-        (a[1] + b[1]) * 0.5 + (dx / length) * offset,
-    ];
+    let place = line_dim_text_point(a, b, dx, dy, length);
     let ops = MeasuredDimensionOperands::Distance {
         points,
         measure: DistanceMeasure::Aligned,
     };
-    Some(measured_entry(ops, length, text_point, units))
+    Some(measured_entry(ops, length, place, units))
+}
+
+fn line_dim_text_point(a: [f64; 2], b: [f64; 2], dx: f64, dy: f64, length: f64) -> [f64; 2] {
+    let offset = (length * 0.15).max(0.5);
+    [
+        (a[0] + b[0]) * 0.5 - (dy / length) * offset,
+        (a[1] + b[1]) * 0.5 + (dx / length) * offset,
+    ]
 }
 
 fn plan_arc_dimension(
@@ -225,11 +229,11 @@ fn plan_arc_dimension(
         return Ok(None);
     }
     let offset = (radius * 1.35).max(0.05);
-    let place = [center[0] + offset, center[1] + offset];
+    let ops = MeasuredDimensionOperands::Radius { curve: arc.id };
     Ok(Some(measured_entry(
-        MeasuredDimensionOperands::Radius { curve: arc.id },
+        ops,
         radius,
-        place,
+        [center[0] + offset, center[1] + offset],
         units,
     )))
 }

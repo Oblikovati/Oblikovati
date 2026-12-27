@@ -121,12 +121,10 @@ impl SketchPrimitiveCreation {
         match self {
             Self::Ellipse {
                 major_axis, radii, ..
-            } => geometry.add_ellipse(super::SketchEllipse2D::new(
-                id,
-                points[0],
-                *major_axis,
-                *radii,
-            )?),
+            } => {
+                let e = super::SketchEllipse2D::new(id, points[0], *major_axis, *radii)?;
+                geometry.add_ellipse(e)
+            }
             Self::Arc {
                 counter_clockwise, ..
             } => geometry.add_arc(id, points[0], [points[1], points[2]], *counter_clockwise),

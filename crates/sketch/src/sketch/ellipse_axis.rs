@@ -28,14 +28,7 @@ pub(super) fn operand_angle(
 ) -> Result<DualNumber, ResidualError> {
     use super::axis_operand::AxisLayout;
     match layout {
-        AxisLayout::Ellipse { major_axis } => {
-            let shift = if major_axis {
-                0.0
-            } else {
-                std::f64::consts::FRAC_PI_2
-            };
-            Ok(variables[0].shifted(shift)?)
-        }
+        AxisLayout::Ellipse { major_axis } => ellipse_angle(&variables[0], major_axis),
         AxisLayout::Line => {
             let p0 = super::residual::point(variables, 0)?;
             let dir = super::residual::point(variables, 2)?.minus(&p0)?;
@@ -43,6 +36,15 @@ pub(super) fn operand_angle(
             Ok(unit.components()[1].atan2(&unit.components()[0])?)
         }
     }
+}
+
+fn ellipse_angle(angle: &DualNumber, major_axis: bool) -> Result<DualNumber, ResidualError> {
+    let shift = if major_axis {
+        0.0
+    } else {
+        std::f64::consts::FRAC_PI_2
+    };
+    Ok(angle.shifted(shift)?)
 }
 #[cfg(test)]
 #[path = "ellipse_axis/pairs_tests.rs"]

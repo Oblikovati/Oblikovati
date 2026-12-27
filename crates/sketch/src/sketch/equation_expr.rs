@@ -103,17 +103,18 @@ fn resolve_analyzed_units(
     let len = units.preferred_name(Dimension::Length);
     let ang = units.preferred_name(Dimension::Angle);
     if let Some(with_units) = implicit_unit_rewrite(ast, check.powers, expected, len, ang) {
-        return EquationExprStatus::Valid {
-            depends_on_var: check.depends_on_var,
-            with_units,
-        };
+        return valid_status(check.depends_on_var, with_units);
     }
     if check.powers != expected.powers() {
         return unit_error_status(field, expected);
     }
+    valid_status(check.depends_on_var, format_node(ast))
+}
+
+fn valid_status(depends_on_var: bool, with_units: String) -> EquationExprStatus {
     EquationExprStatus::Valid {
-        depends_on_var: check.depends_on_var,
-        with_units: format_node(ast),
+        depends_on_var,
+        with_units,
     }
 }
 
@@ -174,28 +175,39 @@ pub fn eval_bound_expr(
     expected: ExpectedEquationUnit,
     parameters: &ParameterCollection<u64>,
 ) -> Result<f64, String> {
-    let spec = EquationVarSpec {
-        name: "",
-        unit: ExpectedEquationUnit::Dimensionless,
-    };
     let trimmed = src.trim();
     if trimmed.is_empty() {
         return Err("empty bound".to_owned());
     }
     let ast = parse_expr(trimmed)?;
-    let check = check_node(&ast, spec, parameters)?;
-    if check.powers != (0, 0) && check.powers != expected.powers() {
-        return Err(format!(
-            "bound {src:?}: expected {} units",
-            expected.label()
-        ));
-    }
+    let spec = EquationVarSpec {
+        name: "",
+        unit: ExpectedEquationUnit::Dimensionless,
+    };
+    check_bound_units(src, &ast, spec, expected, parameters)?;
     let len_unit = parameters.units().preferred_name(Dimension::Length);
     let value = eval_node(&ast, spec, 0.0, parameters, len_unit)?;
     value
         .is_finite()
         .then_some(value)
         .ok_or_else(|| format!("non-finite bound {src:?}"))
+}
+
+fn check_bound_units(
+    src: &str,
+    ast: &ExprNode,
+    spec: EquationVarSpec,
+    expected: ExpectedEquationUnit,
+    parameters: &ParameterCollection<u64>,
+) -> Result<(), String> {
+    let check = check_node(ast, spec, parameters)?;
+    if check.powers != (0, 0) && check.powers != expected.powers() {
+        return Err(format!(
+            "bound {src:?}: expected {} units",
+            expected.label()
+        ));
+    }
+    Ok(())
 }
 
 struct CheckInfo {
@@ -231,7 +243,8 @@ fn check_var_node(
             depends_on_var: true,
         });
     }
-    let powers = if name.eq_ignore_ascii_case("pi") || name.eq_ignore_ascii_case("e") {
+    let is_const = name.eq_ignore_ascii_case("pi") || name.eq_ignore_ascii_case("e");
+    let powers = if is_const {
         (0, 0)
     } else {
         parameter_unit_powers(name, parameters)?

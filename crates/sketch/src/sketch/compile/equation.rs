@@ -92,25 +92,33 @@ fn scalar_length_equation(
     constraint: &SketchConstraint,
     parameters: &ParameterCollection<u64>,
 ) -> Result<Option<PlanarEquation>, SketchError> {
+    if let PlanarConstraint::OffsetSplineDistance {
+        parameter,
+        side,
+        signed,
+        ..
+    } = constraint.relation
+    {
+        return spline_offset_equation(constraint, parameter, parameters, side, signed).map(Some);
+    }
+    positive_radius_equation(constraint, parameters)
+}
+
+fn positive_radius_equation(
+    constraint: &SketchConstraint,
+    parameters: &ParameterCollection<u64>,
+) -> Result<Option<PlanarEquation>, SketchError> {
     use PlanarConstraint as C;
-    match constraint.relation {
-        C::OffsetSplineDistance {
-            parameter,
-            side,
-            signed,
-            ..
-        } => spline_offset_equation(constraint, parameter, parameters, side, signed).map(Some),
-        C::Diameter { parameter, .. } => {
-            diameter_radius(constraint, parameter, parameters).map(|t| Some(positive_scalar(t)))
-        }
+    let target = match constraint.relation {
+        C::Diameter { parameter, .. } => diameter_radius(constraint, parameter, parameters)?,
         C::Radius { parameter, .. }
         | C::EllipseRadius { parameter, .. }
         | C::EllipseMinorRadius { parameter, .. } => {
-            positive_length_target(constraint, parameter, parameters, "radius")
-                .map(|t| Some(positive_scalar(t)))
+            positive_length_target(constraint, parameter, parameters, "radius")?
         }
-        _ => Ok(None),
-    }
+        _ => return Ok(None),
+    };
+    Ok(Some(positive_scalar(target)))
 }
 
 fn positive_scalar(target: f64) -> PlanarEquation {
@@ -145,25 +153,31 @@ fn offset_equation(
     constraint: &SketchConstraint,
     parameters: &ParameterCollection<u64>,
 ) -> Result<Option<PlanarEquation>, SketchError> {
-    match constraint.relation {
-        PlanarConstraint::Offset {
-            parameter,
-            side,
-            linear_diameter,
-            ..
-        } => {
-            let target = offset_target(constraint, parameter, parameters, linear_diameter)?;
-            Ok(Some(PlanarEquation::Offset { target, side }))
-        }
-        PlanarConstraint::CircleOffset {
-            parameter, inward, ..
-        } => {
-            let target =
-                positive_length_target(constraint, parameter, parameters, "circle offset")?;
-            Ok(Some(PlanarEquation::CircleOffset { target, inward }))
-        }
-        _ => Ok(None),
+    if let PlanarConstraint::Offset {
+        parameter,
+        side,
+        linear_diameter,
+        ..
+    } = constraint.relation
+    {
+        let target = offset_target(constraint, parameter, parameters, linear_diameter)?;
+        return Ok(Some(PlanarEquation::Offset { target, side }));
     }
+    circle_offset_equation(constraint, parameters)
+}
+
+fn circle_offset_equation(
+    constraint: &SketchConstraint,
+    parameters: &ParameterCollection<u64>,
+) -> Result<Option<PlanarEquation>, SketchError> {
+    let PlanarConstraint::CircleOffset {
+        parameter, inward, ..
+    } = constraint.relation
+    else {
+        return Ok(None);
+    };
+    let target = positive_length_target(constraint, parameter, parameters, "circle offset")?;
+    Ok(Some(PlanarEquation::CircleOffset { target, inward }))
 }
 
 fn distance_or_setback_equation(
@@ -272,13 +286,11 @@ fn angle_equation(
         }
         | C::ThreePointAngle {
             parameter, turn, ..
-        } => {
-            let target = angle_target(constraint, parameter, parameters)?;
-            Ok(Some(PlanarEquation::Angle { target, turn }))
-        }
+        } => angle_target(constraint, parameter, parameters)
+            .map(|target| Some(PlanarEquation::Angle { target, turn })),
         C::LineAngle { parameter, .. } | C::PointAngle { parameter, .. } => {
-            let target = line_angle_target(constraint, parameter, parameters)?;
-            Ok(Some(PlanarEquation::LineAngle { target }))
+            line_angle_target(constraint, parameter, parameters)
+                .map(|target| Some(PlanarEquation::LineAngle { target }))
         }
         _ => Ok(None),
     }
