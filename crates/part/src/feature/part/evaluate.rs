@@ -226,66 +226,103 @@ impl DocumentSnapshot {
         ),
     ) -> Result<PartReplayCandidate<'a, NamedSolid, EvaluationFailure>, PartFeatureProgramError>
     {
+        let (mut evaluation, mut candidate) =
+            self.run_observed_replay(backend, options, cancelled, observe)?;
+        finalize_part_replay(self, &mut evaluation, &mut candidate, options, cancelled)?;
+        Ok((evaluation, candidate))
+    }
+
+    fn run_observed_replay<'a>(
+        &'a self,
+        backend: &mut PartKernelEvaluator<'_>,
+        options: Option<crate::eval_source::SketchSolveLimits>,
+        cancelled: &mut impl FnMut() -> bool,
+        observe: &mut impl FnMut(
+            &PartFeatureEvaluation<NamedSolid, EvaluationFailure>,
+            &[FeatureHealthRecord<PartFeatureFailure<EvaluationFailure>>],
+        ),
+    ) -> Result<PartReplayCandidate<'a, NamedSolid, EvaluationFailure>, PartFeatureProgramError>
+    {
         let range = self.part_replay_range()?;
-        let sequence =
-            super::body_dependencies::with_replacement_reads(self.effective_work_geometry())?;
-        let mut controller = FeatureReplayController::new_with_parameters(
-            &sequence,
-            range,
-            vec![],
-            &self.parameters,
-        )
-        .map_err(PartFeatureProgramError::Reads)?;
-        let mut evaluation = PartFeatureEvaluation::empty();
-        let mut candidate = Cow::Borrowed(self);
-        evaluation.replay_observed(
+        let seq = super::body_dependencies::with_replacement_reads(self.effective_work_geometry())?;
+        let mut ctrl =
+            FeatureReplayController::new_with_parameters(&seq, range, vec![], &self.parameters)
+                .map_err(PartFeatureProgramError::Reads)?;
+        let (mut eval, mut candidate) = (PartFeatureEvaluation::empty(), Cow::Borrowed(self));
+        eval.replay_observed(
             &mut candidate,
             backend,
-            &mut controller,
+            &mut ctrl,
             options,
             cancelled,
             observe,
         )?;
-        evaluation.refresh_sketch_references(&candidate, backend);
-        evaluation.health = controller
-            .finish()
-            .map_err(PartFeatureProgramError::Reads)?;
-        if let Some(options) = options {
-            let candidate = candidate.to_mut();
-            let solved = candidate.solve_pending_document_sketches_with_datums(
-                options,
-                &mut *cancelled,
-                &evaluation.datums,
-            );
-            require_replay_current(
-                solved.report.cancelled || cancelled(),
-                evaluation.health.len(),
-            )?;
-            candidate.sketches = solved.candidate;
-        }
-        let output = std::sync::Arc::new(candidate.as_ref().clone());
-        let input = if self.sketches.same_recipe(&candidate.sketches) {
-            std::sync::Arc::clone(&output)
-        } else {
-            std::sync::Arc::new(self.clone())
-        };
-        evaluation
-            .datums
-            .bind_part_sources(input, std::sync::Arc::clone(&output));
-        evaluation.source = Some(output);
-        Ok((evaluation, candidate))
+        eval.refresh_sketch_references(&candidate, backend);
+        eval.health = ctrl.finish().map_err(PartFeatureProgramError::Reads)?;
+        Ok((eval, candidate))
     }
 }
+
+fn finalize_part_replay(
+    original: &DocumentSnapshot,
+    evaluation: &mut PartFeatureEvaluation<NamedSolid, EvaluationFailure>,
+    candidate: &mut Cow<'_, DocumentSnapshot>,
+    options: Option<crate::eval_source::SketchSolveLimits>,
+    cancelled: &mut impl FnMut() -> bool,
+) -> Result<(), PartFeatureProgramError> {
+    if let Some(opts) = options {
+        solve_pending_replay_sketches(candidate, evaluation, opts, cancelled)?;
+    }
+    bind_replay_sources(original, candidate, evaluation);
+    Ok(())
+}
+
+fn solve_pending_replay_sketches(
+    candidate: &mut Cow<'_, DocumentSnapshot>,
+    evaluation: &PartFeatureEvaluation<NamedSolid, EvaluationFailure>,
+    opts: crate::eval_source::SketchSolveLimits,
+    cancelled: &mut impl FnMut() -> bool,
+) -> Result<(), PartFeatureProgramError> {
+    let owned = candidate.to_mut();
+    let solved = owned.solve_pending_document_sketches_with_datums(
+        opts,
+        &mut *cancelled,
+        &evaluation.datums,
+    );
+    require_replay_current(
+        solved.report.cancelled || cancelled(),
+        evaluation.health.len(),
+    )?;
+    owned.sketches = solved.candidate;
+    Ok(())
+}
+
+fn bind_replay_sources(
+    original: &DocumentSnapshot,
+    candidate: &DocumentSnapshot,
+    evaluation: &mut PartFeatureEvaluation<NamedSolid, EvaluationFailure>,
+) {
+    let output = std::sync::Arc::new(candidate.clone());
+    let input = if original.sketches.same_recipe(&candidate.sketches) {
+        std::sync::Arc::clone(&output)
+    } else {
+        std::sync::Arc::new(original.clone())
+    };
+    evaluation
+        .datums
+        .bind_part_sources(input, std::sync::Arc::clone(&output));
+    evaluation.source = Some(output);
+}
+
+type EvalReplayCtrl<'a> =
+    FeatureReplayController<'a, PartFeatureDefinition, PartFeatureFailure<EvaluationFailure>>;
+
 impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
     pub(super) fn replay(
         &mut self,
         snapshot: &mut Cow<'_, DocumentSnapshot>,
         backend: &mut PartKernelEvaluator<'_>,
-        controller: &mut FeatureReplayController<
-            '_,
-            PartFeatureDefinition,
-            PartFeatureFailure<EvaluationFailure>,
-        >,
+        controller: &mut EvalReplayCtrl<'_>,
         options: Option<crate::eval_source::SketchSolveLimits>,
         cancelled: &mut impl FnMut() -> bool,
     ) -> Result<(), PartFeatureProgramError> {
@@ -298,36 +335,53 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
             &mut |_, _| {},
         )
     }
+
     pub(super) fn refresh_sketch_references(
         &mut self,
         snapshot: &DocumentSnapshot,
         backend: &PartKernelEvaluator<'_>,
     ) {
-        use crate::document_sketch::SketchPlacement;
-        let mut faces = BTreeMap::new();
-        let mut origins = BTreeMap::new();
+        let (mut faces, mut origins) = (BTreeMap::new(), BTreeMap::new());
         for sketch in snapshot.sketches.sketches() {
-            if let Some(crate::document_sketch::SketchFrameOrigin::Topology(reference)) =
-                sketch.frame_edit().and_then(|edit| edit.origin.as_ref())
-            {
-                origins.entry(reference.key().to_vec()).or_insert_with(|| {
-                    super::body_resolution::resolve_body_frame_origin(
-                        &self.bodies,
-                        &self.body_lineage,
-                        backend,
-                        reference,
-                    )
-                });
-            }
-            if let SketchPlacement::Face(reference) = sketch.placement() {
-                faces.entry(reference.key().to_vec()).or_insert_with(|| {
-                    resolve_body_face(&self.bodies, &self.body_lineage, backend, &reference)
-                });
-            }
+            let origin = sketch.frame_edit().and_then(|e| e.origin.as_ref());
+            self.collect_sketch_origin(backend, origin, &mut origins);
+            self.collect_sketch_face(backend, sketch.placement(), &mut faces);
         }
         self.datums.replace_sketch_faces(faces);
         self.datums.replace_sketch_frame_origins(origins);
     }
+
+    fn collect_sketch_origin(
+        &self,
+        backend: &PartKernelEvaluator<'_>,
+        origin: Option<&crate::document_sketch::SketchFrameOrigin>,
+        origins: &mut BTreeMap<Vec<u8>, Result<[f64; 3], WorkGeometryError>>,
+    ) {
+        if let Some(crate::document_sketch::SketchFrameOrigin::Topology(r)) = origin {
+            origins.entry(r.key().to_vec()).or_insert_with(|| {
+                super::body_resolution::resolve_body_frame_origin(
+                    &self.bodies,
+                    &self.body_lineage,
+                    backend,
+                    r,
+                )
+            });
+        }
+    }
+
+    fn collect_sketch_face(
+        &self,
+        backend: &PartKernelEvaluator<'_>,
+        placement: crate::document_sketch::SketchPlacement,
+        faces: &mut BTreeMap<Vec<u8>, Result<crate::sketch::SketchPlane, WorkGeometryError>>,
+    ) {
+        if let crate::document_sketch::SketchPlacement::Face(r) = placement {
+            faces.entry(r.key().to_vec()).or_insert_with(|| {
+                resolve_body_face(&self.bodies, &self.body_lineage, backend, &r)
+            });
+        }
+    }
+
     pub(super) fn evaluate_entry(
         &mut self,
         snapshot: &DocumentSnapshot,
@@ -345,134 +399,7 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
                 .validate_plane_metadata()
                 .map_err(|cause| PartFeatureFailure::Metadata(Box::new(cause)))?;
         }
-        match feature.definition() {
-            PartFeatureDefinition::SketchPrism(definition) => {
-                self.evaluate_prism(snapshot, backend, feature, definition)
-            }
-            PartFeatureDefinition::SketchLoft(definition) => {
-                self.evaluate_loft(snapshot, backend, id, definition)
-            }
-            PartFeatureDefinition::SketchRevolve(definition) => {
-                self.evaluate_revolve(snapshot, backend, id, definition)
-            }
-            PartFeatureDefinition::SketchCoil(definition) => {
-                self.evaluate_coil(snapshot, backend, id, definition)
-            }
-            PartFeatureDefinition::SketchEmboss(definition) => {
-                self.evaluate_emboss(snapshot, backend, id, definition)
-            }
-            PartFeatureDefinition::SketchRib(definition) => {
-                self.evaluate_rib(snapshot, backend, id, definition)
-            }
-            PartFeatureDefinition::SketchDecal(definition) => {
-                self.evaluate_decal(snapshot, backend, id, definition)
-            }
-            PartFeatureDefinition::DerivedPart(definition) => {
-                self.evaluate_derived_part(backend, id, definition)
-            }
-            PartFeatureDefinition::ImportedModel(definition) => {
-                self.evaluate_imported_model(backend, id, definition)
-            }
-            PartFeatureDefinition::Unwrap(definition) => {
-                self.evaluate_unwrap(backend, id, definition)
-            }
-            PartFeatureDefinition::SketchSweep(definition) => {
-                self.evaluate_sweep(snapshot, backend, id, definition)
-            }
-            PartFeatureDefinition::DeleteBody(definition) => {
-                self.delete_body(backend, id, definition)
-            }
-            PartFeatureDefinition::Fillet(definition) => {
-                self.evaluate_fillet(snapshot, backend, id, definition)
-            }
-            PartFeatureDefinition::Chamfer(definition) => {
-                self.evaluate_chamfer(snapshot, backend, id, definition)
-            }
-            PartFeatureDefinition::MoveBody(definition) => {
-                self.evaluate_move_body(snapshot, backend, id, definition)
-            }
-            PartFeatureDefinition::Hole(definition) => {
-                self.evaluate_hole(snapshot, backend, id, definition)
-            }
-            PartFeatureDefinition::Slot(definition) => {
-                self.evaluate_slot(snapshot, backend, id, definition)
-            }
-            PartFeatureDefinition::Combine(definition) => {
-                self.evaluate_combine(backend, id, definition)
-            }
-            PartFeatureDefinition::CopyObject(definition) => {
-                self.evaluate_copy_object(backend, id, definition)
-            }
-            PartFeatureDefinition::Draft(definition) => {
-                self.evaluate_draft(snapshot, backend, id, definition)
-            }
-            PartFeatureDefinition::Thread(definition) => {
-                self.evaluate_thread(snapshot, backend, id, definition)
-            }
-            PartFeatureDefinition::DeleteFace(definition) => {
-                self.evaluate_delete_face(backend, id, definition)
-            }
-            PartFeatureDefinition::ReplaceFace(definition) => {
-                self.evaluate_replace_face(backend, id, definition)
-            }
-            PartFeatureDefinition::ThickenOffset(definition) => {
-                self.evaluate_thicken_offset(backend, id, definition)
-            }
-            PartFeatureDefinition::Stitch(definition) => {
-                self.evaluate_stitch(backend, id, definition)
-            }
-            PartFeatureDefinition::Sculpt(def) => self.evaluate_sculpt(backend, id, def),
-            PartFeatureDefinition::DirectEdit(def) => self.evaluate_direct_edit(backend, id, def),
-            PartFeatureDefinition::Split(definition) => {
-                self.evaluate_split(snapshot, backend, id, definition)
-            }
-            PartFeatureDefinition::SurfaceTrim(definition) => {
-                self.evaluate_surface_trim(backend, id, definition)
-            }
-            PartFeatureDefinition::Mark(definition) => {
-                self.evaluate_mark(snapshot, backend, id, definition)
-            }
-            PartFeatureDefinition::Finish(definition) => {
-                self.evaluate_finish(backend, id, definition)
-            }
-            PartFeatureDefinition::IMate(definition) => {
-                self.evaluate_imate(backend, id, definition)
-            }
-            PartFeatureDefinition::ExtendSurface(definition) => {
-                self.evaluate_extend_surface(backend, id, definition)
-            }
-            PartFeatureDefinition::BoundaryPatch(d) => {
-                self.evaluate_boundary_patch(snapshot, backend, id, d)
-            }
-            PartFeatureDefinition::RuledSurface(d) => self.evaluate_ruled_surface(backend, id, d),
-            PartFeatureDefinition::FitMeshFace(d) => self.evaluate_fit_mesh_face(backend, id, d),
-            PartFeatureDefinition::BendPart(d) => self.evaluate_bend_part(snapshot, backend, id, d),
-            PartFeatureDefinition::Freeform(d) => self.evaluate_freeform(snapshot, backend, id, d),
-            PartFeatureDefinition::NonParametricBase(d) => {
-                self.evaluate_non_parametric_base(backend, id, d)
-            }
-            PartFeatureDefinition::Surfacing(d) => {
-                self.evaluate_surfacing_feature(snapshot, backend, id, d)
-            }
-            PartFeatureDefinition::Simplify(d) => self.evaluate_simplify(backend, id, d),
-            PartFeatureDefinition::Mirror(d) => self.evaluate_mirror(snapshot, backend, id, d),
-            PartFeatureDefinition::CircularPattern(d) => {
-                self.evaluate_circular_pattern(snapshot, backend, id, d)
-            }
-            PartFeatureDefinition::SketchDrivenPattern(d) => {
-                self.evaluate_sketch_driven_pattern(snapshot, backend, id, d)
-            }
-            PartFeatureDefinition::RepairBodies(d) => self.evaluate_repair_bodies(backend, id, d),
-            d @ PartFeatureDefinition::RectangularPattern(_) => {
-                self.evaluate_extrusion_pattern(snapshot, backend, id, d)
-            }
-            PartFeatureDefinition::Shell(d) => self.evaluate_shell(snapshot, backend, id, d),
-            PartFeatureDefinition::WorkPlaneExtended(d) => {
-                self.evaluate_work_plane_extended(snapshot, backend, id, d)
-            }
-            PartFeatureDefinition::WorkAxis(d) => self.evaluate_work_axis(snapshot, backend, id, d),
-            _ => self.evaluate_datum_entry(snapshot, backend, id),
-        }
+        self.dispatch_feature_entry(snapshot, backend, feature)
     }
 }
 pub(super) use super::delete::require_replay_current;
