@@ -238,12 +238,7 @@ impl AssemblyEvaluationService {
         collect_doc_occurrences(doc, snapshots, &mut ctx, &mut stack, &mut out)?;
         let failures = self.machining.run(doc, &mut out)?;
         let tree = crate::slices::wire::occurrence_tree_rows(doc, snapshots)?;
-        let evaluated = Arc::new(finalize_full(
-            doc,
-            (out, tree),
-            failures,
-            ctx.unresolved,
-        ));
+        let evaluated = Arc::new(finalize_full(doc, (out, tree), failures, ctx.unresolved));
         self.cached = Some(Arc::clone(&evaluated));
         Ok(evaluated)
     }

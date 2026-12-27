@@ -174,7 +174,10 @@ fn asymmetric_l_part(doc_id: u64, mirror_x: bool) -> Arc<EvaluatedPart> {
     let mut part = PartDocument::new(DocumentId::new(doc_id).unwrap(), "LBracket");
     let sketch = Sketch2D::from_recipe(&serde_json::from_value(raw).unwrap()).unwrap();
     let sk = part.add_sketch("Base", SketchPlane::xy(), sketch).unwrap();
-    let profile = part.discover_sketch_profiles(sk, integration_policy()).unwrap()[0].selection();
+    let profile = part
+        .discover_sketch_profiles(sk, integration_policy())
+        .unwrap()[0]
+        .selection();
     let extrude = PartFeatureDefinition::extrude_new_body(sk, profile, 1.0, 0.0).unwrap();
     part.append_feature("Body", extrude).unwrap();
     Arc::new(PartEvaluationService::new().evaluate(&mut part).unwrap())
@@ -257,6 +260,9 @@ fn opposite_hand_and_mirror_preserve_asymmetric_geometry_and_positive_volume() {
             .filter(|p| p[0] < -7.5)
             .map(|p| p[1])
             .fold(f64::NEG_INFINITY, f64::max);
-        assert!(far_y_max <= 1.0 + 1e-6, "expected arm y<=1, got {far_y_max}");
+        assert!(
+            far_y_max <= 1.0 + 1e-6,
+            "expected arm y<=1, got {far_y_max}"
+        );
     }
 }

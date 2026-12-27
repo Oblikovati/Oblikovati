@@ -171,7 +171,10 @@ fn design_view_activation_applies_visibility_appearance_and_sections_during_eval
     );
     assert!(restored.section_planes().is_empty());
     assert_eq!(
-        restored.world_display_triangles(coarse_mesh()).unwrap().len(),
+        restored
+            .world_display_triangles(coarse_mesh())
+            .unwrap()
+            .len(),
         tris_before.len()
     );
 }
@@ -204,7 +207,8 @@ fn positional_rep_activation_updates_evaluated_world_transforms_and_flexible_fla
     );
 
     let mut eval = AssemblyEvaluationService::new();
-    let _: PositionalResult = assembly.call(METHOD_POSITIONAL_REPS_ACTIVATE, json!({"id": open_id}));
+    let _: PositionalResult =
+        assembly.call(METHOD_POSITIONAL_REPS_ACTIVATE, json!({"id": open_id}));
     let eval_open = eval
         .evaluate_full(&assembly.document, &assembly.sources.components)
         .unwrap();
