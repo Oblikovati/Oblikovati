@@ -35,19 +35,17 @@ fn new_table(
     let origin = input.point("location")?;
     let path = input.shown("source")?.trim();
     if path.is_empty() {
-        let [columns, rows] = [count(input, "columns", 1)?, count(input, "rows", 0)?];
-        return Ok(DrawingGeneralTableDefinition::empty(
-            "", origin, columns, rows,
-        ));
+        let (cols, rows) = (count(input, "columns", 1)?, count(input, "rows", 0)?);
+        return Ok(DrawingGeneralTableDefinition::empty("", origin, cols, rows));
     }
-    let expected = || format!("the text of the CSV file {path:?}");
-    let source = source.ok_or_else(|| wire_err("generalTable", expected()))?;
+    let source = source
+        .ok_or_else(|| wire_err("generalTable", format!("the text of the CSV file {path:?}")))?;
     let first_row = match input.is_checked("first_row_headings")? {
         true => TableFirstRow::Headings,
         false => TableFirstRow::Skipped,
     };
-    let table = DrawingGeneralTableDefinition::from_csv("", origin, path, source, first_row);
-    table.map_err(|cause| wire_err("generalTable", cause))
+    DrawingGeneralTableDefinition::from_csv("", origin, path, source, first_row)
+        .map_err(|cause| wire_err("generalTable", cause))
 }
 
 fn count(input: &PanelInput, id: &str, least: usize) -> Result<usize, DomainError> {

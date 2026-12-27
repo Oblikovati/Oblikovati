@@ -248,100 +248,8 @@ impl DrawingAnnotationDefinition {
     pub(super) fn validate(&self) -> Result<(), DrawingError> {
         self.validate_content()?;
         require_label("annotation name", self.name())?;
-        let (point, leader, characteristic, material_removal) = match self {
-            Self::Centerlines {
-                characteristic,
-                material_removal,
-                ..
-            } => (
-                [0., 0.],
-                [0., 0.],
-                characteristic.as_deref(),
-                material_removal.as_deref(),
-            ),
-            Self::FeatureControlFrame {
-                x_mm,
-                y_mm,
-                material_removal,
-                ..
-            } => ([*x_mm, *y_mm], [0., 0.], None, material_removal.as_deref()),
-            Self::SurfaceTexture {
-                x_mm,
-                y_mm,
-                characteristic,
-                ..
-            } => ([*x_mm, *y_mm], [0., 0.], characteristic.as_deref(), None),
-            Self::CustomTable {
-                x_mm,
-                y_mm,
-                characteristic,
-                material_removal,
-                ..
-            }
-            | Self::PartsList {
-                x_mm,
-                y_mm,
-                characteristic,
-                material_removal,
-                ..
-            }
-            | Self::RevisionTable {
-                x_mm,
-                y_mm,
-                characteristic,
-                material_removal,
-                ..
-            }
-            | Self::RevisionTag {
-                x_mm,
-                y_mm,
-                characteristic,
-                material_removal,
-                ..
-            }
-            | Self::RevisionCloud {
-                x_mm,
-                y_mm,
-                characteristic,
-                material_removal,
-                ..
-            }
-            | Self::DatumFeature {
-                x_mm,
-                y_mm,
-                characteristic,
-                material_removal,
-                ..
-            } => (
-                [*x_mm, *y_mm],
-                [0., 0.],
-                characteristic.as_deref(),
-                material_removal.as_deref(),
-            ),
-            Self::Note {
-                x_mm,
-                y_mm,
-                leader_x_mm,
-                leader_y_mm,
-                characteristic,
-                material_removal,
-                ..
-            } => (
-                [*x_mm, *y_mm],
-                [*leader_x_mm, *leader_y_mm],
-                characteristic.as_deref(),
-                material_removal.as_deref(),
-            ),
-            Self::Dimension(dim) => (dim.text_position_mm, dim.anchor_start_mm, None, None),
-            Self::OrdinateOrigin(origin) => (origin.origin_mm, [0., 0.], None, None),
-            Self::OrdinateDimension(dim) => (dim.text_position_mm, dim.target_mm, None, None),
-            Self::LeaderText(leader) => {
-                (leader.text_anchor_mm(), leader.arrow_tip_mm(), None, None)
-            }
-            Self::GeneralTable(table) => (table.origin_mm, [0., 0.], None, None),
-            Self::TextNote(note) => (note.position_mm, [0., 0.], None, None),
-            Self::Markup(markup) => (markup.position_mm, markup.leader_mm, None, None),
-        };
+        let (point, leader) = self.anchor_points();
+        let (characteristic, material_removal) = self.recipe_defaults();
         validate_recipe_defaults(characteristic, material_removal)?;
         if point
             .into_iter()
@@ -354,6 +262,97 @@ impl DrawingAnnotationDefinition {
             )));
         }
         Ok(())
+    }
+
+    fn anchor_points(&self) -> ([f64; 2], [f64; 2]) {
+        match self {
+            Self::Centerlines { .. } => ([0., 0.], [0., 0.]),
+            Self::FeatureControlFrame { x_mm, y_mm, .. }
+            | Self::SurfaceTexture { x_mm, y_mm, .. }
+            | Self::CustomTable { x_mm, y_mm, .. }
+            | Self::PartsList { x_mm, y_mm, .. }
+            | Self::RevisionTable { x_mm, y_mm, .. }
+            | Self::RevisionTag { x_mm, y_mm, .. }
+            | Self::RevisionCloud { x_mm, y_mm, .. }
+            | Self::DatumFeature { x_mm, y_mm, .. } => ([*x_mm, *y_mm], [0., 0.]),
+            Self::Note {
+                x_mm,
+                y_mm,
+                leader_x_mm,
+                leader_y_mm,
+                ..
+            } => ([*x_mm, *y_mm], [*leader_x_mm, *leader_y_mm]),
+            _ => self.structured_anchor_points(),
+        }
+    }
+
+    fn structured_anchor_points(&self) -> ([f64; 2], [f64; 2]) {
+        match self {
+            Self::Dimension(d) => (d.text_position_mm, d.anchor_start_mm),
+            Self::OrdinateOrigin(o) => (o.origin_mm, [0., 0.]),
+            Self::OrdinateDimension(d) => (d.text_position_mm, d.target_mm),
+            Self::LeaderText(l) => (l.text_anchor_mm(), l.arrow_tip_mm()),
+            Self::GeneralTable(t) => (t.origin_mm, [0., 0.]),
+            Self::TextNote(n) => (n.position_mm, [0., 0.]),
+            Self::Markup(m) => (m.position_mm, m.leader_mm),
+            _ => ([0., 0.], [0., 0.]),
+        }
+    }
+
+    fn recipe_defaults(&self) -> (Option<&str>, Option<&str>) {
+        match self {
+            Self::FeatureControlFrame {
+                material_removal, ..
+            } => (None, material_removal.as_deref()),
+            Self::SurfaceTexture { characteristic, .. } => (characteristic.as_deref(), None),
+            _ => self.shared_recipe_defaults(),
+        }
+    }
+
+    fn shared_recipe_defaults(&self) -> (Option<&str>, Option<&str>) {
+        match self {
+            Self::Centerlines {
+                characteristic,
+                material_removal,
+                ..
+            }
+            | Self::CustomTable {
+                characteristic,
+                material_removal,
+                ..
+            }
+            | Self::PartsList {
+                characteristic,
+                material_removal,
+                ..
+            }
+            | Self::RevisionTable {
+                characteristic,
+                material_removal,
+                ..
+            }
+            | Self::RevisionTag {
+                characteristic,
+                material_removal,
+                ..
+            }
+            | Self::RevisionCloud {
+                characteristic,
+                material_removal,
+                ..
+            }
+            | Self::DatumFeature {
+                characteristic,
+                material_removal,
+                ..
+            }
+            | Self::Note {
+                characteristic,
+                material_removal,
+                ..
+            } => (characteristic.as_deref(), material_removal.as_deref()),
+            _ => (None, None),
+        }
     }
 
     fn validate_content(&self) -> Result<(), DrawingError> {
@@ -374,6 +373,12 @@ impl DrawingAnnotationDefinition {
             Self::CustomTable { headers, rows, .. } => super::table::validate_cells(headers, rows),
             Self::RevisionTable { revisions, .. } => super::revision::validate_rows(revisions),
             Self::RevisionTag { revision, .. } => require_label("revision tag", revision),
+            _ => self.validate_structured_content(),
+        }
+    }
+
+    fn validate_structured_content(&self) -> Result<(), DrawingError> {
+        match self {
             Self::RevisionCloud {
                 x_mm,
                 y_mm,
@@ -384,36 +389,43 @@ impl DrawingAnnotationDefinition {
             } => {
                 super::revision_cloud::validate_cloud([*x_mm, *y_mm], [*width_mm, *height_mm], tag)
             }
-            Self::Dimension(dim) => {
-                require_label("dimension view name", &dim.view_name)?;
-                if !dim.model_value_mm.is_finite() || dim.model_value_mm < 0.0 {
-                    return Err(DrawingError(format!(
-                        "dimension {:?} model value {}: expected finite non-negative mm",
-                        dim.name, dim.model_value_mm
-                    )));
-                }
-                Ok(())
+            Self::Dimension(d) => {
+                validate_dim_value("dimension", &d.name, &d.view_name, d.model_value_mm)
             }
-            Self::OrdinateOrigin(origin) => {
-                require_label("ordinate origin view name", &origin.view_name)
-            }
-            Self::OrdinateDimension(dim) => {
-                require_label("ordinate dimension view name", &dim.view_name)?;
-                require_label("ordinate origin name", &dim.origin_name)?;
-                if !dim.model_value_mm.is_finite() || dim.model_value_mm < 0.0 {
-                    return Err(DrawingError(format!(
-                        "ordinate dimension {:?} model value {}: expected finite non-negative mm",
-                        dim.name, dim.model_value_mm
-                    )));
-                }
-                Ok(())
-            }
-            Self::LeaderText(leader) => leader.validate(),
-            Self::GeneralTable(table) => table.validate(),
-            Self::TextNote(note) => note.validate(),
-            Self::Markup(markup) => markup.validate(),
+            Self::OrdinateOrigin(o) => require_label("ordinate origin view name", &o.view_name),
+            Self::OrdinateDimension(d) => validate_ordinate_dim(d),
+            Self::LeaderText(l) => l.validate(),
+            Self::GeneralTable(t) => t.validate(),
+            Self::TextNote(n) => n.validate(),
+            Self::Markup(m) => m.validate(),
+            _ => Ok(()),
         }
     }
+}
+
+fn validate_ordinate_dim(d: &super::DrawingOrdinateDimension) -> Result<(), DrawingError> {
+    require_label("ordinate origin name", &d.origin_name)?;
+    validate_dim_value(
+        "ordinate dimension",
+        &d.name,
+        &d.view_name,
+        d.model_value_mm,
+    )
+}
+
+fn validate_dim_value(
+    kind: &str,
+    name: &str,
+    view_name: &str,
+    value_mm: f64,
+) -> Result<(), DrawingError> {
+    require_label(&format!("{kind} view name"), view_name)?;
+    if !value_mm.is_finite() || value_mm < 0.0 {
+        return Err(DrawingError(format!(
+            "{kind} {name:?} model value {value_mm}: expected finite non-negative mm"
+        )));
+    }
+    Ok(())
 }
 
 pub(super) fn unique_name(requested: &str, annotations: &[DrawingAnnotationDefinition]) -> String {

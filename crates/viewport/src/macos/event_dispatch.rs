@@ -138,14 +138,10 @@ fn push_key_and_text(
             modifiers,
         }));
     }
-    if !pressed {
-        return;
-    }
-    let Some(chars) = event.characters() else {
-        return;
-    };
-    for ch in macos_text_chars(&chars.to_string(), modifiers) {
-        events.push(ViewportEvent::Input(ViewportInput::Text(ch)));
+    if pressed && let Some(chars) = event.characters() {
+        for ch in macos_text_chars(&chars.to_string(), modifiers) {
+            events.push(ViewportEvent::Input(ViewportInput::Text(ch)));
+        }
     }
 }
 

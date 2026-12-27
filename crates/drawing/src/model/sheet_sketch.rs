@@ -45,38 +45,22 @@ impl DrawingSheetSketchEntity {
                 pattern,
                 scale_mm,
                 ..
-            } => {
-                let step = if *scale_mm > 0.0 {
-                    *scale_mm
-                } else {
-                    DEFAULT_HATCH_SPACING_MM
-                };
-                let diag = (*width_mm + *height_mm).max(step);
-                let lines = ((diag / step).floor() as usize).max(1);
-                if pattern == "cross" { lines * 2 } else { lines }
-            }
+            } => hatch_curve_count(*width_mm, *height_mm, pattern, *scale_mm),
         }
     }
 
     /// Validate finite coordinates and positive extents.
     pub fn validate(&self) -> Result<(), DrawingError> {
         match self {
-            Self::Line { start, end } => {
-                require_finite_pair("line start", *start)?;
-                require_finite_pair("line end", *end)?;
+            Self::Line { start: a, end: b }
+            | Self::Rectangle {
+                corner_a: a,
+                corner_b: b,
+            } => {
+                require_finite_pair("sketch corner", *a)?;
+                require_finite_pair("sketch corner", *b)
             }
-            Self::Circle { center, radius_mm } => {
-                require_finite_pair("circle center", *center)?;
-                if !radius_mm.is_finite() || *radius_mm <= 0.0 {
-                    return Err(DrawingError(format!(
-                        "sketch circle radius {radius_mm}: expected positive finite radius"
-                    )));
-                }
-            }
-            Self::Rectangle { corner_a, corner_b } => {
-                require_finite_pair("rectangle corner", *corner_a)?;
-                require_finite_pair("rectangle corner", *corner_b)?;
-            }
+            Self::Circle { center, radius_mm } => validate_sketch_circle(*center, *radius_mm),
             Self::HatchRegion {
                 x_mm,
                 y_mm,
@@ -84,31 +68,77 @@ impl DrawingSheetSketchEntity {
                 height_mm,
                 pattern,
                 scale_mm,
-            } => {
-                require_finite_pair("hatch origin", [*x_mm, *y_mm])?;
-                if !width_mm.is_finite()
-                    || !height_mm.is_finite()
-                    || *width_mm <= 0.0
-                    || *height_mm <= 0.0
-                {
-                    return Err(DrawingError(format!(
-                        "hatch region size [{width_mm}, {height_mm}]: expected positive finite dimensions"
-                    )));
-                }
-                if !scale_mm.is_finite() || *scale_mm < 0.0 {
-                    return Err(DrawingError(format!(
-                        "hatch scale {scale_mm}: expected nonnegative finite scale"
-                    )));
-                }
-                if !matches!(pattern.as_str(), "general" | "cross" | "ansi31") {
-                    return Err(DrawingError(format!(
-                        "drawing: unknown hatch pattern {pattern:?} (want general|cross|ansi31)"
-                    )));
-                }
-            }
+            } => validate_hatch_region([*x_mm, *y_mm], [*width_mm, *height_mm], pattern, *scale_mm),
         }
-        Ok(())
     }
+}
+
+fn resolve_sketch_name(
+    existing: &[DrawingSheetSketch],
+    sheet: usize,
+    requested: &str,
+) -> Result<String, DrawingError> {
+    let name = if requested.trim().is_empty() {
+        next_sheet_sketch_name(existing)
+    } else {
+        requested.to_owned()
+    };
+    require_label("drawing sketch name", &name)?;
+    if existing.iter().any(|s| s.name == name) {
+        return Err(DrawingError(format!(
+            "drawing sketch {name:?}: expected a unique name within sheet {sheet}"
+        )));
+    }
+    Ok(name)
+}
+
+fn hatch_curve_count(width_mm: f64, height_mm: f64, pattern: &str, scale_mm: f64) -> usize {
+    let step = if scale_mm > 0.0 {
+        scale_mm
+    } else {
+        DEFAULT_HATCH_SPACING_MM
+    };
+    let lines = (((width_mm + height_mm).max(step) / step).floor() as usize).max(1);
+    if pattern == "cross" { lines * 2 } else { lines }
+}
+
+fn validate_sketch_circle(center: [f64; 2], radius_mm: f64) -> Result<(), DrawingError> {
+    require_finite_pair("circle center", center)?;
+    if !radius_mm.is_finite() || radius_mm <= 0.0 {
+        return Err(DrawingError(format!(
+            "sketch circle radius {radius_mm}: expected positive finite radius"
+        )));
+    }
+    Ok(())
+}
+
+fn validate_hatch_region(
+    origin: [f64; 2],
+    [w, h]: [f64; 2],
+    pattern: &str,
+    scale_mm: f64,
+) -> Result<(), DrawingError> {
+    require_finite_pair("hatch origin", origin)?;
+    if !w.is_finite() || !h.is_finite() || w <= 0.0 || h <= 0.0 {
+        return Err(DrawingError(format!(
+            "hatch region size [{w}, {h}]: expected positive finite dimensions"
+        )));
+    }
+    validate_hatch_style(pattern, scale_mm)
+}
+
+fn validate_hatch_style(pattern: &str, scale_mm: f64) -> Result<(), DrawingError> {
+    if !scale_mm.is_finite() || scale_mm < 0.0 {
+        return Err(DrawingError(format!(
+            "hatch scale {scale_mm}: expected nonnegative finite scale"
+        )));
+    }
+    if !matches!(pattern, "general" | "cross" | "ansi31") {
+        return Err(DrawingError(format!(
+            "drawing: unknown hatch pattern {pattern:?} (want general|cross|ansi31)"
+        )));
+    }
+    Ok(())
 }
 
 /// Persisted sheet-level drawing sketch.
@@ -152,17 +182,7 @@ impl DrawingDocument {
         requested_name: &str,
     ) -> Result<DrawingSheetSketch, DrawingError> {
         let target = self.sheet_mut(sheet)?;
-        let name = if requested_name.trim().is_empty() {
-            next_sheet_sketch_name(&target.sketches)
-        } else {
-            requested_name.to_owned()
-        };
-        require_label("drawing sketch name", &name)?;
-        if target.sketches.iter().any(|s| s.name == name) {
-            return Err(DrawingError(format!(
-                "drawing sketch {name:?}: expected a unique name within sheet {sheet}"
-            )));
-        }
+        let name = resolve_sketch_name(&target.sketches, sheet, requested_name)?;
         let sketch = DrawingSheetSketch {
             name,
             entities: Vec::new(),

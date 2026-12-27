@@ -13,27 +13,41 @@ pub fn clip_scene_with_planes(
     planes: &[SectionClipPlane],
     cap_visible: bool,
 ) -> ClippedScene {
-    let inside = |triangles: &[_], planes: &[SectionClipPlane]| {
-        planes
-            .iter()
-            .fold(triangles.to_vec(), |kept, plane| keep_inside(&kept, *plane))
+    let mut triangles = keep_inside_all(&scene.triangles, planes);
+    let defects = if cap_visible {
+        append_plane_caps(&scene.triangles, planes, &mut triangles)
+    } else {
+        Vec::new()
     };
-    let mut triangles = inside(&scene.triangles, planes);
+    let scene = ViewportScene {
+        background: scene.background,
+        triangles,
+    };
+    ClippedScene { scene, defects }
+}
+
+fn keep_inside_all(
+    triangles: &[crate::ViewportTriangle],
+    planes: &[SectionClipPlane],
+) -> Vec<crate::ViewportTriangle> {
+    planes
+        .iter()
+        .fold(triangles.to_vec(), |kept, plane| keep_inside(&kept, *plane))
+}
+
+fn append_plane_caps(
+    whole: &[crate::ViewportTriangle],
+    planes: &[SectionClipPlane],
+    out: &mut Vec<crate::ViewportTriangle>,
+) -> Vec<oblikovati_foundation::Defect> {
     let mut defects = Vec::new();
-    let capped = if cap_visible { planes } else { &[] };
-    for (index, plane) in capped.iter().enumerate() {
-        let (caps, missing) = build_cap_triangles(&scene.triangles, *plane);
-        let caps = inside(&caps, &planes[..index]);
-        triangles.extend(inside(&caps, &planes[index + 1..]));
+    for (index, plane) in planes.iter().enumerate() {
+        let (caps, missing) = build_cap_triangles(whole, *plane);
+        let caps = keep_inside_all(&caps, &planes[..index]);
+        out.extend(keep_inside_all(&caps, &planes[index + 1..]));
         defects.extend(missing);
     }
-    ClippedScene {
-        scene: ViewportScene {
-            background: scene.background,
-            triangles,
-        },
-        defects,
-    }
+    defects
 }
 
 #[cfg(test)]

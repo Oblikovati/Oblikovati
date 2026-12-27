@@ -73,6 +73,20 @@ pub(super) fn commit(
     mode: ToolLaunchMode,
 ) -> Result<String, DomainError> {
     let sheet = doc.active_sheet();
+    let mut own = find_edited_ordinate(doc, sheet, mode)?;
+    own.text_template = template(input)?;
+    own.precision = Some(places_of(input.shown("precision")?)?);
+    let name = own.name.clone();
+    doc.update_ordinate_dimension(sheet, own)
+        .map_err(|cause| wire_err("editDimension", cause))?;
+    Ok(format!("Changed dimension {name}"))
+}
+
+fn find_edited_ordinate(
+    doc: &DrawingDocument,
+    sheet: usize,
+    mode: ToolLaunchMode,
+) -> Result<crate::model::DrawingOrdinateDimension, DomainError> {
     let missing = || {
         wire_err(
             "editDimension",
@@ -84,14 +98,10 @@ pub(super) fn commit(
     };
     let index = usize::try_from(target_id.raw() - 1).ok();
     let ordinates = doc.ordinate_dimensions_on_sheet(sheet);
-    let own = index.and_then(|index| ordinates.get(index).copied());
-    let mut own = own.ok_or_else(missing)?.clone();
-    own.text_template = template(input)?;
-    own.precision = Some(places_of(input.shown("precision")?)?);
-    let name = own.name.clone();
-    let changed = doc.update_ordinate_dimension(sheet, own);
-    changed.map_err(|cause| wire_err("editDimension", cause))?;
-    Ok(format!("Changed dimension {name}"))
+    index
+        .and_then(|i| ordinates.get(i).copied())
+        .cloned()
+        .ok_or_else(missing)
 }
 
 #[cfg(test)]

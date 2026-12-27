@@ -64,46 +64,71 @@ pub fn projected_orientation(
     direction: ProjectedDirection,
     standard: DraftingStandard,
 ) -> BaseViewOrientation {
-    if direction == ProjectedDirection::Diagonal {
-        return BASE_VIEW_ISO;
-    }
-    let third_angle = standard == DRAFTING_ANSI;
-    let effective = if third_angle {
-        direction
-    } else {
-        match direction {
-            ProjectedDirection::Above => ProjectedDirection::Below,
-            ProjectedDirection::Below => ProjectedDirection::Above,
-            ProjectedDirection::Left => ProjectedDirection::Right,
-            ProjectedDirection::Right => ProjectedDirection::Left,
-            ProjectedDirection::Diagonal => ProjectedDirection::Diagonal,
-        }
+    let eff = match (direction, standard == DRAFTING_ANSI) {
+        (ProjectedDirection::Diagonal, _) => return BASE_VIEW_ISO,
+        (dir, true) => dir,
+        (dir, false) => opposite_direction(dir),
     };
-    match (base, effective) {
-        (BASE_VIEW_FRONT, ProjectedDirection::Above) => BASE_VIEW_TOP,
-        (BASE_VIEW_FRONT, ProjectedDirection::Below) => BASE_VIEW_BOTTOM,
-        (BASE_VIEW_FRONT, ProjectedDirection::Left) => BASE_VIEW_LEFT,
-        (BASE_VIEW_FRONT, ProjectedDirection::Right) => BASE_VIEW_RIGHT,
-        (BASE_VIEW_BACK, ProjectedDirection::Above) => BASE_VIEW_TOP,
-        (BASE_VIEW_BACK, ProjectedDirection::Below) => BASE_VIEW_BOTTOM,
-        (BASE_VIEW_BACK, ProjectedDirection::Left) => BASE_VIEW_RIGHT,
-        (BASE_VIEW_BACK, ProjectedDirection::Right) => BASE_VIEW_LEFT,
-        (BASE_VIEW_TOP, ProjectedDirection::Above) => BASE_VIEW_BACK,
-        (BASE_VIEW_TOP, ProjectedDirection::Below) => BASE_VIEW_FRONT,
-        (BASE_VIEW_TOP, ProjectedDirection::Left) => BASE_VIEW_LEFT,
-        (BASE_VIEW_TOP, ProjectedDirection::Right) => BASE_VIEW_RIGHT,
-        (BASE_VIEW_BOTTOM, ProjectedDirection::Above) => BASE_VIEW_FRONT,
-        (BASE_VIEW_BOTTOM, ProjectedDirection::Below) => BASE_VIEW_BACK,
-        (BASE_VIEW_BOTTOM, ProjectedDirection::Left) => BASE_VIEW_LEFT,
-        (BASE_VIEW_BOTTOM, ProjectedDirection::Right) => BASE_VIEW_RIGHT,
-        (BASE_VIEW_RIGHT, ProjectedDirection::Above) => BASE_VIEW_TOP,
-        (BASE_VIEW_RIGHT, ProjectedDirection::Below) => BASE_VIEW_BOTTOM,
-        (BASE_VIEW_RIGHT, ProjectedDirection::Left) => BASE_VIEW_FRONT,
-        (BASE_VIEW_RIGHT, ProjectedDirection::Right) => BASE_VIEW_BACK,
-        (BASE_VIEW_LEFT, ProjectedDirection::Above) => BASE_VIEW_TOP,
-        (BASE_VIEW_LEFT, ProjectedDirection::Below) => BASE_VIEW_BOTTOM,
-        (BASE_VIEW_LEFT, ProjectedDirection::Left) => BASE_VIEW_BACK,
-        (BASE_VIEW_LEFT, ProjectedDirection::Right) => BASE_VIEW_FRONT,
-        _ => BASE_VIEW_ISO,
+    let Some([above, below, left, right]) = ortho_neighbors(base) else {
+        return BASE_VIEW_ISO;
+    };
+    match eff {
+        ProjectedDirection::Above => above,
+        ProjectedDirection::Below => below,
+        ProjectedDirection::Left => left,
+        ProjectedDirection::Right => right,
+        ProjectedDirection::Diagonal => BASE_VIEW_ISO,
+    }
+}
+
+fn ortho_neighbors(base: BaseViewOrientation) -> Option<[BaseViewOrientation; 4]> {
+    Some(match base {
+        BASE_VIEW_FRONT => [
+            BASE_VIEW_TOP,
+            BASE_VIEW_BOTTOM,
+            BASE_VIEW_LEFT,
+            BASE_VIEW_RIGHT,
+        ],
+        BASE_VIEW_BACK => [
+            BASE_VIEW_TOP,
+            BASE_VIEW_BOTTOM,
+            BASE_VIEW_RIGHT,
+            BASE_VIEW_LEFT,
+        ],
+        BASE_VIEW_TOP => [
+            BASE_VIEW_BACK,
+            BASE_VIEW_FRONT,
+            BASE_VIEW_LEFT,
+            BASE_VIEW_RIGHT,
+        ],
+        BASE_VIEW_BOTTOM => [
+            BASE_VIEW_FRONT,
+            BASE_VIEW_BACK,
+            BASE_VIEW_LEFT,
+            BASE_VIEW_RIGHT,
+        ],
+        BASE_VIEW_RIGHT => [
+            BASE_VIEW_TOP,
+            BASE_VIEW_BOTTOM,
+            BASE_VIEW_FRONT,
+            BASE_VIEW_BACK,
+        ],
+        BASE_VIEW_LEFT => [
+            BASE_VIEW_TOP,
+            BASE_VIEW_BOTTOM,
+            BASE_VIEW_BACK,
+            BASE_VIEW_FRONT,
+        ],
+        _ => return None,
+    })
+}
+
+fn opposite_direction(direction: ProjectedDirection) -> ProjectedDirection {
+    match direction {
+        ProjectedDirection::Above => ProjectedDirection::Below,
+        ProjectedDirection::Below => ProjectedDirection::Above,
+        ProjectedDirection::Left => ProjectedDirection::Right,
+        ProjectedDirection::Right => ProjectedDirection::Left,
+        ProjectedDirection::Diagonal => ProjectedDirection::Diagonal,
     }
 }

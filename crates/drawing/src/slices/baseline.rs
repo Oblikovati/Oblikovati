@@ -72,16 +72,29 @@ impl DrawingCommandSlice {
         let target = DimensionTarget::find(doc, models, &layout.view)?;
         let mut members = members(&target, &layout, origin, points);
         if members.is_empty() {
-            let expected = "at least one point away from the origin";
-            return Err(wire_err("baseline dimensions", expected));
+            return Err(wire_err(
+                "baseline dimensions",
+                "at least one point away from the origin",
+            ));
         }
-        for member in &mut members {
-            member.name = doc.next_dimension_name(sheet);
-            member.baseline_set_id.clone_from(&set);
-            add_dimension(doc, models, member.clone())?;
-        }
-        Ok(members.into_iter().map(|member| member.name).collect())
+        store_baseline_members(doc, models, sheet, &set, &mut members)?;
+        Ok(members.into_iter().map(|m| m.name).collect())
     }
+}
+
+fn store_baseline_members(
+    doc: &mut DrawingDocument,
+    models: &DrawingModels<'_>,
+    sheet: usize,
+    set: &Option<String>,
+    members: &mut [DrawingDimensionDefinition],
+) -> Result<(), DomainError> {
+    for member in members {
+        member.name = doc.next_dimension_name(sheet);
+        member.baseline_set_id.clone_from(set);
+        add_dimension(doc, models, member.clone())?;
+    }
+    Ok(())
 }
 
 /// The set of new members, and the place of their first line: after the last line that they join.
@@ -92,19 +105,13 @@ fn continued(
 ) -> Result<(Option<String>, [f64; 2]), DomainError> {
     let sheet = doc.active_sheet();
     let Some(first) = layout.joins.first() else {
-        let set = layout.is_set.then(|| doc.next_baseline_set_id(sheet));
-        return Ok((set, layout.line_mm));
+        return Ok((
+            layout.is_set.then(|| doc.next_baseline_set_id(sheet)),
+            layout.line_mm,
+        ));
     };
-    let mut joined = doc.dimensions_on_sheet(sheet);
-    joined.retain(|dim| layout.joins.contains(&dim.name));
     let across = usize::from(!layout.vertical);
-    let far =
-        |dim: &&DrawingDimensionDefinition| (dim.text_position_mm[across] - origin[across]).abs();
-    let last = joined
-        .iter()
-        .copied()
-        .max_by(|a, b| far(a).total_cmp(&far(b)));
-    let last = last.ok_or_else(|| {
+    let last = farthest_joined(doc, sheet, layout, origin, across).ok_or_else(|| {
         wire_err(
             "baseline dimensions",
             format!("the dimension {first:?} on the sheet"),
@@ -113,6 +120,20 @@ fn continued(
     let mut line_mm = last.text_position_mm;
     line_mm[across] += STEP_MM * (line_mm[across] - origin[across]).signum();
     Ok((last.baseline_set_id.clone(), line_mm))
+}
+
+fn farthest_joined<'a>(
+    doc: &'a DrawingDocument,
+    sheet: usize,
+    layout: &BaselineLayout,
+    origin: [f64; 2],
+    across: usize,
+) -> Option<&'a DrawingDimensionDefinition> {
+    let far = |d: &&DrawingDimensionDefinition| (d.text_position_mm[across] - origin[across]).abs();
+    doc.dimensions_on_sheet(sheet)
+        .into_iter()
+        .filter(|dim| layout.joins.contains(&dim.name))
+        .max_by(|a, b| far(a).total_cmp(&far(b)))
 }
 
 fn members(

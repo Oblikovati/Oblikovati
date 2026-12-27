@@ -61,10 +61,10 @@ impl SelectionEndpoint {
                 properties::wait_selection(&self.connection, expiry)?;
                 continue;
             };
-            if let Event::SelectionNotify(notification) = &event
-                && self.is_handoff_notification(notification, requestor, timestamp)
+            if let Event::SelectionNotify(note) = &event
+                && self.is_handoff_notification(note, requestor, timestamp)
             {
-                return classify_handoff_property(notification.property, self.atoms.handoff);
+                return classify_handoff_property(note.property, self.atoms.handoff);
             }
             self.service_event(event)?;
         }

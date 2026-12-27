@@ -100,46 +100,41 @@ impl DrawingDimensionStyle {
     /// Build the default local dimension style for a drafting standard.
     /// Example: `DrawingDimensionStyle::for_standard(DRAFTING_ISO)`.
     pub fn for_standard(standard: DraftingStandard) -> Self {
-        if standard == DRAFTING_ANSI {
-            Self {
-                name: "Default (ANSI)".into(),
-                is_standard: true,
-                in_standard: true,
-                linear_unit: DrawingLinearUnit::Inches,
-                decimal_marker: ".".into(),
-                linear_precision: 2,
-                angular_precision: 2,
-                unit_string: false,
-                leading_zeros: false,
-                trailing_zeros: true,
-                alternate_units_enabled: false,
-                text_height_mm: 3.0,
-                arrow_size_mm: 3.0,
-                prefix: String::new(),
-                suffix: String::new(),
-                tolerance_method: DrawingToleranceMethod::Default,
-                arrowhead_style: DrawingArrowheadStyle::Filled,
-            }
+        let ansi = standard == DRAFTING_ANSI;
+        let (name, linear_unit, leading_zeros, size) = if ansi {
+            ("Default (ANSI)", DrawingLinearUnit::Inches, false, 3.0)
         } else {
-            Self {
-                name: "Default (ISO)".into(),
-                is_standard: true,
-                in_standard: true,
-                linear_unit: DrawingLinearUnit::Millimeters,
-                decimal_marker: ".".into(),
-                linear_precision: 2,
-                angular_precision: 2,
-                unit_string: false,
-                leading_zeros: true,
-                trailing_zeros: true,
-                alternate_units_enabled: false,
-                text_height_mm: 3.5,
-                arrow_size_mm: 3.5,
-                prefix: String::new(),
-                suffix: String::new(),
-                tolerance_method: DrawingToleranceMethod::Default,
-                arrowhead_style: DrawingArrowheadStyle::Filled,
-            }
+            ("Default (ISO)", DrawingLinearUnit::Millimeters, true, 3.5)
+        };
+        Self {
+            name: name.into(),
+            linear_unit,
+            leading_zeros,
+            text_height_mm: size,
+            arrow_size_mm: size,
+            ..Self::standard_base()
+        }
+    }
+
+    fn standard_base() -> Self {
+        Self {
+            name: String::new(),
+            is_standard: true,
+            in_standard: true,
+            linear_unit: DrawingLinearUnit::Millimeters,
+            decimal_marker: ".".into(),
+            linear_precision: 2,
+            angular_precision: 2,
+            unit_string: false,
+            leading_zeros: true,
+            trailing_zeros: true,
+            alternate_units_enabled: false,
+            text_height_mm: 3.5,
+            arrow_size_mm: 3.5,
+            prefix: String::new(),
+            suffix: String::new(),
+            tolerance_method: DrawingToleranceMethod::Default,
+            arrowhead_style: DrawingArrowheadStyle::Filled,
         }
     }
 
@@ -147,10 +142,9 @@ impl DrawingDimensionStyle {
     /// and after it.
     pub(crate) fn number(&self, value: f64, places: usize) -> String {
         let shown = format!("{value:.places$}");
-        let (sign, digits) = match shown.strip_prefix('-') {
-            Some(digits) => ("-", digits),
-            None => ("", shown.as_str()),
-        };
+        let (sign, digits) = shown
+            .strip_prefix('-')
+            .map_or(("", shown.as_str()), |d| ("-", d));
         let Some((whole, fraction)) = digits.split_once('.') else {
             return shown;
         };
@@ -162,8 +156,11 @@ impl DrawingDimensionStyle {
         if fraction.is_empty() {
             return format!("{sign}{whole}");
         }
-        let hides_zero = !self.leading_zeros && whole == "0";
-        let whole = if hides_zero { "" } else { whole };
+        let whole = if !self.leading_zeros && whole == "0" {
+            ""
+        } else {
+            whole
+        };
         format!("{sign}{whole}{}{fraction}", self.decimal_marker)
     }
 

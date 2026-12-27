@@ -69,40 +69,19 @@ impl NativeWindow {
         style: u32,
         setup: impl FnOnce(WindowHandle),
     ) -> Result<Self, String> {
-        // This must happen before creating the first top-level window. A host may
-        // already have selected an awareness context, in which case Windows
-        // retains that context and this call returns false.
-        static DPI_AWARENESS: std::sync::Once = std::sync::Once::new();
-        DPI_AWARENESS.call_once(|| unsafe {
-            SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-        });
+        ensure_dpi_awareness();
         let dpi = unsafe { GetDpiForSystem() }.max(96);
         let [width, height] = physical_extent(extent, dpi)?;
-        let title = wide_title(title)?;
-        let class = windows_sys::w!("OblikovatiViewport");
-        let instance = unsafe { GetModuleHandleW(ptr::null()) };
-        register_class(instance, class)?;
-        let rect = window_rect(width, height, style)?;
-        let hwnd = unsafe {
-            CreateWindowExW(
-                0,
-                class,
-                title.as_ptr(),
-                style,
-                CW_USEDEFAULT,
-                CW_USEDEFAULT,
-                rect.right - rect.left,
-                rect.bottom - rect.top,
-                ptr::null_mut(),
-                ptr::null_mut(),
-                instance,
-                ptr::null(),
-            )
-        };
-        if hwnd.is_null() {
-            return Err(win_error("create viewport window"));
-        }
+        let hwnd = create_raw_window(title, width, height, style)?;
         app_icon::apply(hwnd, dpi);
+        let native = Self::bind_window(hwnd, style, width, height);
+        setup(hwnd as isize);
+        native.mapped(true)?;
+        native.refresh_extent();
+        Ok(native)
+    }
+
+    fn bind_window(hwnd: HWND, style: u32, width: i32, height: i32) -> Self {
         let events = std::rc::Rc::<WindowEvents>::default();
         events.custom_frame.set(style == STYLE);
         let window = Handle::new(AspectNeutralWindow::default());
@@ -112,50 +91,49 @@ impl NativeWindow {
         if style == STYLE {
             frame::apply_custom_frame(hwnd);
         }
-        let native = Self {
+        Self {
             events,
             hwnd,
             style,
             window,
-        };
-        setup(hwnd as isize);
-        native.mapped(true)?;
-        native.refresh_extent();
-        Ok(native)
+        }
     }
 
+    /// Perform a minimize, maximize-toggle, or caption-drag window action.
     pub fn window_action(&self, action: crate::ViewportWindowAction) -> Result<(), String> {
+        use crate::ViewportWindowAction as Action;
         match action {
-            crate::ViewportWindowAction::Minimize => unsafe {
+            Action::Minimize => unsafe {
                 ShowWindow(self.hwnd, SW_MINIMIZE);
             },
-            crate::ViewportWindowAction::ToggleMaximize => unsafe {
-                ShowWindow(
-                    self.hwnd,
-                    if IsZoomed(self.hwnd) != 0 {
-                        SW_RESTORE
-                    } else {
-                        SW_MAXIMIZE
-                    },
-                );
+            Action::ToggleMaximize => unsafe {
+                let cmd = if IsZoomed(self.hwnd) != 0 {
+                    SW_RESTORE
+                } else {
+                    SW_MAXIMIZE
+                };
+                ShowWindow(self.hwnd, cmd);
             },
-            crate::ViewportWindowAction::Move => unsafe {
+            Action::Move => unsafe {
                 windows_sys::Win32::UI::Input::KeyboardAndMouse::ReleaseCapture();
                 SendMessageW(self.hwnd, WM_NCLBUTTONDOWN, HTCAPTION as usize, 0);
             },
         }
         Ok(())
     }
+    /// Bring the Win32 window to the foreground for accessibility focus.
     pub fn request_accessible_focus(&self) -> Result<(), String> {
         if unsafe { SetForegroundWindow(self.hwnd) } == 0 {
             return Err(win_error("focus accessible viewport window"));
         }
         Ok(())
     }
+    /// Return whether the Win32 window is currently maximized.
     pub fn window_maximized(&self) -> Result<bool, String> {
         Ok(unsafe { IsZoomed(self.hwnd) != 0 })
     }
 
+    /// Sync the virtual window dimensions with the current Win32 client rectangle.
     pub fn refresh_extent(&self) {
         let mut rect = RECT::default();
         if unsafe { GetClientRect(self.hwnd, &mut rect) } != 0 && rect.right > 0 && rect.bottom > 0
@@ -164,11 +142,13 @@ impl NativeWindow {
         }
     }
 
+    /// Return the window DPI scaling factor relative to 96 DPI.
     pub fn backing_scale(&self) -> f32 {
         let dpi = unsafe { GetDpiForWindow(self.hwnd) };
         if dpi == 0 { 1.0 } else { dpi as f32 / 96.0 }
     }
 
+    /// Resize the Win32 window to fit the requested client pixel extent.
     pub fn resize(&self, extent: [u32; 2]) -> Result<(), String> {
         let [width, height] = valid_extent(extent)?;
         let rect = window_rect(width, height, self.style)?;
@@ -189,33 +169,23 @@ impl NativeWindow {
         Ok(())
     }
 
+    /// Return whether the Win32 window is visible and not minimized.
     pub fn is_mapped(&self) -> bool {
         unsafe { IsWindowVisible(self.hwnd) != 0 && IsIconic(self.hwnd) == 0 }
     }
 
+    /// Show or hide the Win32 window and record the resulting mapping state.
     pub fn mapped(&self, mapped: bool) -> Result<(), String> {
         unsafe { ShowWindow(self.hwnd, if mapped { SW_RESTORE } else { SW_HIDE }) };
         self.events.observe_mapping(self.hwnd);
         Ok(())
     }
 
+    /// Pump Win32 thread messages and drain up to `limit` queued viewport events.
     pub fn poll(&self, limit: usize) -> Result<Vec<ViewportEvent>, String> {
         for _ in 0..limit {
-            if self.events.queue.borrow().len() >= limit {
+            if self.events.queue.borrow().len() >= limit || !self.pump_one_message() {
                 break;
-            }
-            let mut msg = MSG::default();
-            // Pump thread input as well as window messages, since IME uses helper windows.
-            if unsafe { PeekMessageW(&mut msg, ptr::null_mut(), 0, 0, PM_REMOVE) } == 0 {
-                break;
-            }
-            if msg.message == WM_QUIT {
-                self.events.push(ViewportEvent::CloseRequested);
-                break;
-            }
-            unsafe {
-                TranslateMessage(&msg);
-                DispatchMessageW(&msg);
             }
         }
         let mut queue = self.events.queue.borrow_mut();
@@ -223,6 +193,24 @@ impl NativeWindow {
         Ok(queue.drain(..count).collect())
     }
 
+    fn pump_one_message(&self) -> bool {
+        let mut msg = MSG::default();
+        // Pump thread input as well as window messages, since IME uses helper windows.
+        if unsafe { PeekMessageW(&mut msg, ptr::null_mut(), 0, 0, PM_REMOVE) } == 0 {
+            return false;
+        }
+        if msg.message == WM_QUIT {
+            self.events.push(ViewportEvent::CloseRequested);
+            return false;
+        }
+        unsafe {
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+        true
+    }
+
+    /// Wait until pending native events or the wake signal become ready.
     pub fn wait_events(
         &self,
         wake: &ViewportWake,
@@ -239,6 +227,7 @@ impl NativeWindow {
         !self.events.queue.borrow().is_empty()
     }
 
+    /// Set the Win32 window title text.
     pub fn set_title(&self, title: &str) -> Result<(), String> {
         let title = wide_title(title)?;
         if unsafe { SetWindowTextW(self.hwnd, title.as_ptr()) } == 0 {
@@ -247,6 +236,7 @@ impl NativeWindow {
         Ok(())
     }
 
+    /// Read the current Win32 window title text.
     pub fn title(&self) -> Result<String, String> {
         let len = unsafe { GetWindowTextLengthW(self.hwnd) };
         let mut title = vec![0; len as usize + 1];
@@ -255,6 +245,7 @@ impl NativeWindow {
             .map_err(|err| format!("viewport title: {err}"))
     }
 
+    /// Return any active platform text-input initialization diagnostic.
     pub fn text_input_issue(&self) -> Option<String> {
         None
     }
@@ -263,6 +254,7 @@ impl NativeWindow {
         WindowsClipboard::new(self.hwnd, std::rc::Rc::downgrade(&self.events))
     }
 
+    /// Stage an RGBA frame buffer and request an immediate Win32 repaint.
     pub fn present(&self, extent: [u32; 2], rgba: &[u8]) -> Result<(), String> {
         *self.events.frame.borrow_mut() = Some(pixels::WindowFrame::from_rgba(extent, rgba)?);
         unsafe {
@@ -309,6 +301,43 @@ unsafe extern "system" fn window_proc(
     unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }
 }
 
+fn ensure_dpi_awareness() {
+    // Must happen before creating the first top-level window.
+    static DPI_AWARENESS: std::sync::Once = std::sync::Once::new();
+    DPI_AWARENESS.call_once(|| unsafe {
+        SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    });
+}
+
+fn create_raw_window(title: &str, width: i32, height: i32, style: u32) -> Result<HWND, String> {
+    let title = wide_title(title)?;
+    let class = windows_sys::w!("OblikovatiViewport");
+    let instance = unsafe { GetModuleHandleW(ptr::null()) };
+    register_class(instance, class)?;
+    let r = window_rect(width, height, style)?;
+    let hwnd = unsafe {
+        CreateWindowExW(
+            0,
+            class,
+            title.as_ptr(),
+            style,
+            CW_USEDEFAULT,
+            CW_USEDEFAULT,
+            r.right - r.left,
+            r.bottom - r.top,
+            ptr::null_mut(),
+            ptr::null_mut(),
+            instance,
+            ptr::null(),
+        )
+    };
+    if hwnd.is_null() {
+        Err(win_error("create viewport window"))
+    } else {
+        Ok(hwnd)
+    }
+}
+
 fn dispatch(
     events: &WindowEvents,
     hwnd: HWND,
@@ -316,76 +345,82 @@ fn dispatch(
     wparam: WPARAM,
     lparam: LPARAM,
 ) -> Option<LRESULT> {
+    if events.custom_frame.get()
+        && let Some(res) = dispatch_custom_frame(hwnd, msg, wparam, lparam)
+    {
+        return Some(res);
+    }
     match msg {
-        WM_NCCALCSIZE if events.custom_frame.get() => {
-            return Some(frame::handle_nc_calc_size(hwnd, wparam, lparam));
-        }
-        WM_NCHITTEST if events.custom_frame.get() => {
-            return Some(frame::handle_nc_hit_test(hwnd, lparam));
-        }
-        WM_NCACTIVATE if events.custom_frame.get() => {
-            return Some(frame::handle_nc_activate());
-        }
         WM_CLOSE => events.push(ViewportEvent::CloseRequested),
-        WM_DPICHANGED => {
-            // Windows supplies a physical-pixel rectangle preserving the window's
-            // logical size on the new monitor. WM_SIZE triggers a fresh GUI frame.
-            if let Some(rect) = unsafe { (lparam as *const RECT).as_ref() } {
-                unsafe {
-                    SetWindowPos(
-                        hwnd,
-                        ptr::null_mut(),
-                        rect.left,
-                        rect.top,
-                        rect.right - rect.left,
-                        rect.bottom - rect.top,
-                        SWP_NOZORDER | SWP_NOACTIVATE,
-                    )
-                };
-            }
-            let mut client = RECT::default();
-            if unsafe { GetClientRect(hwnd, &mut client) } != 0
-                && client.right > 0
-                && client.bottom > 0
-            {
-                events.push(ViewportEvent::Resized([
-                    client.right as u32,
-                    client.bottom as u32,
-                ]));
-            }
-        }
-        WM_GETMINMAXINFO => {
-            // The application bar must remain usable at the smallest restored size.
-            if let Some(info) = unsafe { (lparam as *mut MINMAXINFO).as_mut() } {
-                let dpi = unsafe { GetDpiForWindow(hwnd) }.max(96);
-                info.ptMinTrackSize.x = ((640 * dpi + 48) / 96) as i32;
-                info.ptMinTrackSize.y = ((480 * dpi + 48) / 96) as i32;
-            }
-            return Some(0);
-        }
-
+        WM_DPICHANGED => handle_dpi_changed(events, hwnd, lparam),
+        WM_GETMINMAXINFO => return Some(handle_min_max_info(hwnd, lparam)),
         WM_SETFOCUS => events.push(ViewportEvent::Focus(true)),
-        WM_KILLFOCUS => {
-            events.wheel.set(0);
-            events.surrogate.set(None);
-            events.push(ViewportEvent::Focus(false));
-        }
+        WM_KILLFOCUS => handle_kill_focus(events),
         WM_PAINT => pixels::paint(hwnd, events.frame.borrow().as_ref()),
         WM_ERASEBKGND => return Some(1),
         WM_SHOWWINDOW => {
             events.observe_mapping(hwnd);
             return None;
         }
-        WM_SIZE => {
-            events.observe_mapping(hwnd);
-            let (width, height) = (lparam as u16 as u32, (lparam >> 16) as u16 as u32);
-            if width != 0 && height != 0 && wparam != SIZE_MINIMIZED as usize {
-                events.push(ViewportEvent::Resized([width, height]));
-            }
-        }
+        WM_SIZE => handle_size(events, hwnd, wparam, lparam),
         _ => return input::dispatch(events, hwnd, msg, wparam, lparam),
     }
     Some(0)
+}
+
+fn dispatch_custom_frame(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> Option<LRESULT> {
+    match msg {
+        WM_NCCALCSIZE => Some(frame::handle_nc_calc_size(hwnd, wparam, lparam)),
+        WM_NCHITTEST => Some(frame::handle_nc_hit_test(hwnd, lparam)),
+        WM_NCACTIVATE => Some(frame::handle_nc_activate()),
+        _ => None,
+    }
+}
+
+fn handle_dpi_changed(events: &WindowEvents, hwnd: HWND, lparam: LPARAM) {
+    if let Some(r) = unsafe { (lparam as *const RECT).as_ref() } {
+        unsafe {
+            SetWindowPos(
+                hwnd,
+                ptr::null_mut(),
+                r.left,
+                r.top,
+                r.right - r.left,
+                r.bottom - r.top,
+                SWP_NOZORDER | SWP_NOACTIVATE,
+            )
+        };
+    }
+    let mut client = RECT::default();
+    if unsafe { GetClientRect(hwnd, &mut client) } != 0 && client.right > 0 && client.bottom > 0 {
+        events.push(ViewportEvent::Resized([
+            client.right as u32,
+            client.bottom as u32,
+        ]));
+    }
+}
+
+fn handle_min_max_info(hwnd: HWND, lparam: LPARAM) -> LRESULT {
+    if let Some(info) = unsafe { (lparam as *mut MINMAXINFO).as_mut() } {
+        let dpi = unsafe { GetDpiForWindow(hwnd) }.max(96);
+        info.ptMinTrackSize.x = ((640 * dpi + 48) / 96) as i32;
+        info.ptMinTrackSize.y = ((480 * dpi + 48) / 96) as i32;
+    }
+    0
+}
+
+fn handle_kill_focus(events: &WindowEvents) {
+    events.wheel.set(0);
+    events.surrogate.set(None);
+    events.push(ViewportEvent::Focus(false));
+}
+
+fn handle_size(events: &WindowEvents, hwnd: HWND, wparam: WPARAM, lparam: LPARAM) {
+    events.observe_mapping(hwnd);
+    let (width, height) = (lparam as u16 as u32, (lparam >> 16) as u16 as u32);
+    if width != 0 && height != 0 && wparam != SIZE_MINIMIZED as usize {
+        events.push(ViewportEvent::Resized([width, height]));
+    }
 }
 
 fn register_class(
@@ -449,32 +484,4 @@ fn win_error(operation: &str) -> String {
 }
 
 #[cfg(test)]
-mod setup_tests {
-    use super::*;
-
-    #[test]
-    fn logical_window_extents_scale_without_accepting_overflow() {
-        assert_eq!(physical_extent([640, 480], 144).unwrap(), [960, 720]);
-        assert_eq!(physical_extent([640, 480], 96).unwrap(), [640, 480]);
-        assert!(physical_extent([0, 480], 144).is_err());
-        assert!(physical_extent([i32::MAX as u32, 480], 144).is_err());
-    }
-
-    #[test]
-    fn native_setup_runs_before_the_window_is_visible() {
-        for system_frame in [false, true] {
-            let visited = Cell::new(false);
-            let hidden = |handle| {
-                assert_eq!(unsafe { IsWindowVisible(handle as HWND) }, 0);
-                visited.set(true);
-            };
-            let extent = [640, 480];
-            let native =
-                NativeWindow::create_with_setup("setup visibility", extent, system_frame, hidden)
-                    .expect("create a native test window");
-            assert!(visited.get());
-            assert_ne!(unsafe { IsWindowVisible(native.hwnd) }, 0);
-            assert_eq!(native.style == WS_OVERLAPPEDWINDOW, system_frame);
-        }
-    }
-}
+mod setup_tests;

@@ -140,21 +140,31 @@ impl RenderView {
         }
         let layers = self.edge_layers()?;
         let [visible, dashed] = self.edge_colors(scene)?;
+        self.build_edge_structures(&edges, layers, [visible, dashed], shown)
+    }
+
+    fn build_edge_structures(
+        &self,
+        edges: &[[[f32; 3]; 2]],
+        layers: EdgeLayers,
+        [visible, dashed]: [[f64; 3]; 2],
+        shown: ViewportEdges,
+    ) -> Result<Vec<SketchStructure>, String> {
         let mut built = Vec::new();
         if shown == ViewportEdges::VisibleAndDashed {
-            let style = EdgeLineStyle {
-                color: dashed,
-                kind: AspectTypeOfLine::Dash,
-                width: HIDDEN_WIDTH,
-            };
-            built.push(lines(&self.viewer, &edges, layers.dashed, style)?);
+            built.push(lines(
+                &self.viewer,
+                edges,
+                layers.dashed,
+                EdgeLineStyle::dashed(dashed),
+            )?);
         }
-        let style = EdgeLineStyle {
-            color: visible,
-            kind: AspectTypeOfLine::Solid,
-            width: VISIBLE_WIDTH,
-        };
-        built.push(lines(&self.viewer, &edges, layers.visible, style)?);
+        built.push(lines(
+            &self.viewer,
+            edges,
+            layers.visible,
+            EdgeLineStyle::visible(visible),
+        )?);
         Ok(built)
     }
 
@@ -209,16 +219,32 @@ struct EdgeLineStyle {
     width: f64,
 }
 
+impl EdgeLineStyle {
+    fn visible(color: [f64; 3]) -> Self {
+        Self {
+            color,
+            kind: AspectTypeOfLine::Solid,
+            width: VISIBLE_WIDTH,
+        }
+    }
+    fn dashed(color: [f64; 3]) -> Self {
+        Self {
+            color,
+            kind: AspectTypeOfLine::Dash,
+            width: HIDDEN_WIDTH,
+        }
+    }
+}
+
 fn lines(
     viewer: &V3dViewer,
     edges: &[[[f32; 3]; 2]],
     layer: Graphic3dZLayerId,
     look: EdgeLineStyle,
 ) -> Result<SketchStructure, String> {
-    let structure = SketchStructure(
-        Graphic3dStructure::new(&viewer.structure_manager(), &Handle::default())
-            .map_err(|cause| cause.to_string())?,
-    );
+    let raw = Graphic3dStructure::new(&viewer.structure_manager(), &Handle::default())
+        .map_err(|cause| cause.to_string())?;
+    let structure = SketchStructure(raw);
     structure.0.set_z_layer(layer);
     let group = structure.0.new_group().map_err(|cause| cause.to_string())?;
     let [r, g, b] = look.color;

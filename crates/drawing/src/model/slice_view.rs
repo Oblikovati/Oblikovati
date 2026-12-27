@@ -31,11 +31,7 @@ impl DrawingSliceSpec {
         require_label("slice source view", &self.source_view)?;
         require_label("slice source sketch", &self.source_sketch)?;
         let [start, end] = self.slice_line_mm;
-        if !(start[0].is_finite()
-            && start[1].is_finite()
-            && end[0].is_finite()
-            && end[1].is_finite())
-        {
+        if ![start, end].into_iter().flatten().all(f64::is_finite) {
             return Err(DrawingError(format!(
                 "slice {:?}: expected finite slice-line coordinates",
                 self.name
@@ -91,6 +87,46 @@ pub(super) fn validate_slices(slices: &[DrawingSliceSpec]) -> Result<(), Drawing
     Ok(())
 }
 
+fn check_slice_target(
+    views: &[DrawingBaseViewDefinition],
+    idx: usize,
+    view_name: &str,
+    spec: &DrawingSliceSpec,
+) -> Result<(), DrawingError> {
+    if !are_related_views(views, view_name, &spec.source_view) {
+        return Err(DrawingError(format!(
+            "slice source view {:?}: expected a view related to {view_name:?}",
+            spec.source_view
+        )));
+    }
+    check_slice_sketch_and_name(views, idx, view_name, spec)
+}
+
+fn check_slice_sketch_and_name(
+    views: &[DrawingBaseViewDefinition],
+    idx: usize,
+    view_name: &str,
+    spec: &DrawingSliceSpec,
+) -> Result<(), DrawingError> {
+    let has_sketch = views
+        .iter()
+        .find(|v| v.name == spec.source_view)
+        .is_some_and(|v| v.sketches.iter().any(|s| s.name == spec.source_sketch));
+    if !has_sketch {
+        return Err(DrawingError(format!(
+            "slice source sketch {:?}: not found on related view {:?}",
+            spec.source_sketch, spec.source_view
+        )));
+    }
+    if views[idx].slices.iter().any(|s| s.name == spec.name) {
+        return Err(DrawingError(format!(
+            "slice {:?}: already exists on view {view_name:?}",
+            spec.name
+        )));
+    }
+    Ok(())
+}
+
 impl DrawingDocument {
     /// Add a Slice operation to `view_name` on `sheet_index`. Assigns a default name if empty.
     pub fn add_view_slice(
@@ -105,29 +141,7 @@ impl DrawingDocument {
             spec.name = next_slice_name(&sheet.views[idx]);
         }
         spec.validate()?;
-        if !are_related_views(&sheet.views, view_name, &spec.source_view) {
-            return Err(DrawingError(format!(
-                "slice source view {:?}: expected a view related to {view_name:?}",
-                spec.source_view
-            )));
-        }
-        let has_sketch = sheet
-            .views
-            .iter()
-            .find(|v| v.name == spec.source_view)
-            .is_some_and(|v| v.sketches.iter().any(|s| s.name == spec.source_sketch));
-        if !has_sketch {
-            return Err(DrawingError(format!(
-                "slice source sketch {:?}: not found on related view {:?}",
-                spec.source_sketch, spec.source_view
-            )));
-        }
-        if sheet.views[idx].slices.iter().any(|s| s.name == spec.name) {
-            return Err(DrawingError(format!(
-                "slice {:?}: already exists on view {view_name:?}",
-                spec.name
-            )));
-        }
+        check_slice_target(&sheet.views, idx, view_name, &spec)?;
         let name = spec.name.clone();
         sheet.views[idx].slices.push(spec);
         Ok(name)

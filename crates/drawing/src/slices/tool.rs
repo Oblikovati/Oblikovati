@@ -72,19 +72,8 @@ impl DrawingInteractiveTool {
 
     fn record_pick(&mut self, tag: String) -> ToolStepOutcome {
         self.picks.push(tag.clone());
-        // The panel of a view that is on the sheet has its values, thus a click changes one of them.
-        let has_empty = self
-            .selectors()
-            .any(|(id, min, _)| self.selection_len(id) < min);
-        let is_edit = self.mode != ToolLaunchMode::Create;
-        let is_full = self.next_selector_id().is_none() || (is_edit && !has_empty);
-        // After the last field is full, a click moves it: the user looks for the best location.
-        let last = self.selectors().last();
-        let last = last.filter(|_| is_full).map(|(id, ..)| id);
-        if let Some(id) = last {
-            self.values.remove(id);
-        }
-        if let Some(sel_id) = last.or_else(|| self.next_selector_id()) {
+        let sel_id = self.resolve_pick_selector();
+        if let Some(sel_id) = sel_id {
             let entry = self
                 .values
                 .entry(sel_id.into())
@@ -95,6 +84,23 @@ impl DrawingInteractiveTool {
         }
         self.step_prompt = format!("{} (selected: {})", self.spec.meta.prompt, self.picks.len());
         self.continue_with("Recorded drawing pick")
+    }
+
+    fn resolve_pick_selector(&mut self) -> Option<&'static str> {
+        let has_empty = self
+            .selectors()
+            .any(|(id, min, _)| self.selection_len(id) < min);
+        let is_edit = self.mode != ToolLaunchMode::Create;
+        let is_full = self.next_selector_id().is_none() || (is_edit && !has_empty);
+        let last = self
+            .selectors()
+            .last()
+            .filter(|_| is_full)
+            .map(|(id, ..)| id);
+        if let Some(id) = last {
+            self.values.remove(id);
+        }
+        last.or_else(|| self.next_selector_id())
     }
 
     fn set_primary_value(&mut self, value: f64) -> ToolStepOutcome {

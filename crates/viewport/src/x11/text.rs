@@ -114,16 +114,18 @@ fn create_native_context(
     window: u64,
     style: std::ffi::c_ulong,
 ) -> Result<NonNull<xlib::_XIC>, String> {
+    let win = window as xlib::Window;
+    let nul = std::ptr::null::<std::ffi::c_char>();
     let context = unsafe {
         (input.api.api.XCreateIC)(
             input.method.as_ptr(),
             c"inputStyle".as_ptr(),
             style,
             c"clientWindow".as_ptr(),
-            window as xlib::Window,
+            win,
             c"focusWindow".as_ptr(),
-            window as xlib::Window,
-            std::ptr::null::<std::ffi::c_char>(),
+            win,
+            nul,
         )
     };
     NonNull::new(context).ok_or_else(|| {
@@ -137,12 +139,13 @@ fn native_input_styles(input: &NativeInputMethod) -> Result<Vec<std::ffi::c_ulon
 }
 fn queried_style_allocation(input: &NativeInputMethod) -> Result<OwnedInputStyles<'_>, String> {
     let mut pointer = std::ptr::null_mut();
+    let nul = std::ptr::null::<std::ffi::c_char>();
     let rejected = unsafe {
         (input.api.api.XGetIMValues)(
             input.method.as_ptr(),
             c"queryInputStyle".as_ptr(),
             &mut pointer,
-            std::ptr::null::<std::ffi::c_char>(),
+            nul,
         )
     };
     let styles = OwnedInputStyles {
@@ -266,16 +269,10 @@ fn decode_committed_reply(buffer: &[u8], reply: Utf8LookupReply) -> Result<Strin
         ));
     }
     let count = commit_byte_count(reply.count, buffer.len())?;
-    let committed = std::str::from_utf8(&buffer[..count]).map_err(|cause| {
-        format!(
-            "XIM commit {:?}: expected valid UTF-8: {cause}",
-            &buffer[..count]
-        )
-    })?;
-    Ok(committed
-        .chars()
-        .filter(|character| !character.is_control())
-        .collect())
+    let bytes = &buffer[..count];
+    let committed = std::str::from_utf8(bytes)
+        .map_err(|cause| format!("XIM commit {bytes:?}: expected valid UTF-8: {cause}"))?;
+    Ok(committed.chars().filter(|ch| !ch.is_control()).collect())
 }
 fn open_native_input_method(
     api: &xlib::Xlib,

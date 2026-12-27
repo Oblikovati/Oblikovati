@@ -52,27 +52,23 @@ impl NativeWindow {
 
     pub(super) fn set_application_frame(&self) -> Result<(), String> {
         let (connection, _) = self.frame_connection()?;
+        let win = self.window.native_handle() as u32;
         let hints = atom(&connection, b"_MOTIF_WM_HINTS")?;
         // Motif decorations=0 makes the application bar the sole caption.
         connection
-            .change_property32(
-                PropMode::REPLACE,
-                self.window.native_handle() as u32,
-                hints,
-                hints,
-                &[2, 0, 0, 0, 0],
-            )
-            .map_err(|error| error.to_string())?
+            .change_property32(PropMode::REPLACE, win, hints, hints, &[2, 0, 0, 0, 0])
+            .map_err(|e| e.to_string())?
             .check()
-            .map_err(|error| error.to_string())?;
+            .map_err(|e| e.to_string())?;
         let mut size = x11rb::properties::WmSizeHints::new();
         size.min_size = Some((640, 480));
-        size.set_normal_hints(&connection, self.window.native_handle() as u32)
-            .map_err(|error| error.to_string())?
+        size.set_normal_hints(&connection, win)
+            .map_err(|e| e.to_string())?
             .check()
-            .map_err(|error| error.to_string())?;
-        connection.flush().map_err(|error| error.to_string())
+            .map_err(|e| e.to_string())?;
+        connection.flush().map_err(|e| e.to_string())
     }
+    /// Send an EWMH or ICCCM window-manager request for minimize, maximize, or move.
     pub fn window_action(&self, action: ViewportWindowAction) -> Result<(), String> {
         let (connection, screen) = self.frame_connection()?;
         let root = connection.setup().roots[screen].root;
@@ -85,25 +81,14 @@ impl NativeWindow {
                 atom(&connection, b"WM_CHANGE_STATE")?,
                 [3, 0, 0, 0, 0],
             ),
-            ViewportWindowAction::ToggleMaximize => request(
-                &connection,
-                root,
-                window,
-                atom(&connection, b"_NET_WM_STATE")?,
-                [
-                    2,
-                    atom(&connection, b"_NET_WM_STATE_MAXIMIZED_HORZ")?,
-                    atom(&connection, b"_NET_WM_STATE_MAXIMIZED_VERT")?,
-                    1,
-                    0,
-                ],
-            ),
+            ViewportWindowAction::ToggleMaximize => toggle_maximize(&connection, root, window),
             ViewportWindowAction::Move => {
                 self.release_frame_pointer();
                 self.request_drag(&connection, root, MOVE)
             }
         }
     }
+    /// Query the root-relative `[left, top, right, bottom]` screen bounds of the X11 window.
     pub fn window_screen_bounds(&self) -> Result<[i32; 4], String> {
         let (connection, screen) = self.frame_connection()?;
         let window = self.window.native_handle() as u32;
@@ -126,6 +111,7 @@ impl NativeWindow {
             y + i32::from(geometry.height),
         ])
     }
+    /// Ask the window manager to activate this window via `_NET_ACTIVE_WINDOW`.
     pub fn request_accessible_focus(&self) -> Result<(), String> {
         let (connection, screen) = self.frame_connection()?;
         let root = connection.setup().roots[screen].root;
@@ -137,6 +123,7 @@ impl NativeWindow {
             [2, 0, 0, 0, 0],
         )
     }
+    /// Return the cached maximized state of the X11 window.
     pub fn window_maximized(&self) -> Result<bool, String> {
         Ok(self.maximized.get())
     }
@@ -145,18 +132,12 @@ impl NativeWindow {
         let state = atom(&connection, b"_NET_WM_STATE")?;
         let horizontal = atom(&connection, b"_NET_WM_STATE_MAXIMIZED_HORZ")?;
         let vertical = atom(&connection, b"_NET_WM_STATE_MAXIMIZED_VERT")?;
+        let win = self.window.native_handle() as u32;
         let reply = connection
-            .get_property(
-                false,
-                self.window.native_handle() as u32,
-                state,
-                AtomEnum::ATOM,
-                0,
-                64,
-            )
-            .map_err(|error| error.to_string())?
+            .get_property(false, win, state, AtomEnum::ATOM, 0, 64)
+            .map_err(|e| e.to_string())?
             .reply()
-            .map_err(|error| error.to_string())?;
+            .map_err(|e| e.to_string())?;
         let values: Vec<u32> = reply.value32().map_or_else(Vec::new, Iterator::collect);
         self.maximized
             .set(values.contains(&horizontal) && values.contains(&vertical));
@@ -164,23 +145,38 @@ impl NativeWindow {
     }
 }
 
+fn toggle_maximize(connection: &RustConnection, root: u32, window: u32) -> Result<(), String> {
+    let data = [
+        2,
+        atom(connection, b"_NET_WM_STATE_MAXIMIZED_HORZ")?,
+        atom(connection, b"_NET_WM_STATE_MAXIMIZED_VERT")?,
+        1,
+        0,
+    ];
+    request(
+        connection,
+        root,
+        window,
+        atom(connection, b"_NET_WM_STATE")?,
+        data,
+    )
+}
+
 // EWMH specifies eight edge directions clockwise from the top-left corner.
 const RESIZE_BORDER: i32 = 6;
 /// `_NET_WM_MOVERESIZE_MOVE`: the drag moves the window and does not change its size.
 const MOVE: u32 = 8;
-fn resize_edge(position: [i32; 2], extent: [i32; 2]) -> Option<(u32, u32)> {
-    let [x, y] = position;
-    let [width, height] = extent;
+fn resize_edge([x, y]: [i32; 2], [width, height]: [i32; 2]) -> Option<(u32, u32)> {
     if x < 0 || y < 0 || x >= width || y >= height {
         return None;
     }
-    let (left, right, top, bottom) = (
+    let edges = (
         x < RESIZE_BORDER,
         x >= width - RESIZE_BORDER,
         y < RESIZE_BORDER,
         y >= height - RESIZE_BORDER,
     );
-    match (left, right, top, bottom) {
+    match edges {
         (true, _, true, _) => Some((0, 134)),
         (_, true, true, _) => Some((2, 136)),
         (_, true, _, true) => Some((4, 14)),
@@ -194,17 +190,8 @@ fn resize_edge(position: [i32; 2], extent: [i32; 2]) -> Option<(u32, u32)> {
 }
 impl NativeWindow {
     pub(super) fn handle_frame_pointer(&self, event: x11_dl::xlib::XEvent) -> Result<bool, String> {
-        use x11_dl::xlib;
-        if !matches!(event.get_type(), xlib::MotionNotify | xlib::ButtonPress) {
+        let Some((position, button)) = self.frame_pointer_event(event) else {
             return Ok(false);
-        }
-        let (position, button) = if event.get_type() == xlib::MotionNotify {
-            let motion = unsafe { event.motion };
-            ([motion.x, motion.y], None)
-        } else {
-            let press = unsafe { event.button };
-            self.frame_press.set([press.x_root, press.y_root]);
-            ([press.x, press.y], Some(press.button))
         };
         let edge = (!self.maximized.get())
             .then(|| resize_edge(position, self.frame_extent.get()))
@@ -218,6 +205,21 @@ impl NativeWindow {
         };
         self.begin_resize(direction)?;
         Ok(true)
+    }
+    fn frame_pointer_event(&self, event: x11_dl::xlib::XEvent) -> Option<([i32; 2], Option<u32>)> {
+        use x11_dl::xlib;
+        match event.get_type() {
+            xlib::MotionNotify => {
+                let motion = unsafe { event.motion };
+                Some(([motion.x, motion.y], None))
+            }
+            xlib::ButtonPress => {
+                let press = unsafe { event.button };
+                self.frame_press.set([press.x_root, press.y_root]);
+                Some(([press.x, press.y], Some(press.button)))
+            }
+            _ => None,
+        }
     }
     fn set_frame_cursor(&self, shape: u32) {
         if self.frame_cursor.replace(shape) == shape {

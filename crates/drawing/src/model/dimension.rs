@@ -351,12 +351,15 @@ impl DrawingDimensionDefinition {
         }
         let prec = self.effective_precision(style);
         let nominal_val = self.model_value_in_style_units(style);
+        let nominal = self.format_nominal(style, nominal_val, prec, type_str);
+        let symbol = self.dimension_symbol(type_str);
+        let tol_prec = self.tolerance_precision.min(8) as usize;
         let ctx = super::dimension_tolerance::ToleranceFormatCtx {
-            nominal: self.format_nominal(style, nominal_val, prec, type_str),
-            symbol: self.dimension_symbol(type_str),
+            nominal,
+            symbol,
             nominal_val,
             prec,
-            tol_prec: self.tolerance_precision.min(8) as usize,
+            tol_prec,
             style,
             inspection_shape,
         };

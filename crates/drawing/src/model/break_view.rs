@@ -103,25 +103,33 @@ impl DrawingBreakSpec {
     /// Validate authored break measurements and naming.
     pub fn validate(&self) -> Result<(), DrawingError> {
         require_label("break name", &self.name)?;
-        if !self.start_offset_mm.is_finite() || !self.end_offset_mm.is_finite() {
+        self.validate_bounds_and_gap()?;
+        self.validate_display_params()
+    }
+
+    fn validate_bounds_and_gap(&self) -> Result<(), DrawingError> {
+        let (start, end, name) = (self.start_offset_mm, self.end_offset_mm, &self.name);
+        if !start.is_finite() || !end.is_finite() {
             return Err(DrawingError(format!(
-                "break {:?} bounds [{}, {}]: expected finite sheet mm offsets",
-                self.name, self.start_offset_mm, self.end_offset_mm
+                "break {name:?} bounds [{start}, {end}]: expected finite sheet mm offsets"
             )));
         }
-        let span = self.end_offset_mm - self.start_offset_mm;
+        let span = end - start;
         if span < MIN_BREAK_SPAN_MM {
             return Err(DrawingError(format!(
-                "break {:?} span {span}: expected at least {MIN_BREAK_SPAN_MM} mm between boundaries",
-                self.name
+                "break {name:?} span {span}: expected at least {MIN_BREAK_SPAN_MM} mm between boundaries"
             )));
         }
         if !self.gap_mm.is_finite() || self.gap_mm <= 0.0 || self.gap_mm >= span {
             return Err(DrawingError(format!(
-                "break {:?} gap {}: expected positive finite mm strictly less than span {span}",
-                self.name, self.gap_mm
+                "break {name:?} gap {}: expected positive finite mm strictly less than span {span}",
+                self.gap_mm
             )));
         }
+        Ok(())
+    }
+
+    fn validate_display_params(&self) -> Result<(), DrawingError> {
         if !self.display_amplitude.is_finite() || !(0.2..=2.5).contains(&self.display_amplitude) {
             return Err(DrawingError(format!(
                 "break {:?} display amplitude {}: expected finite value in 0.2..=2.5",
@@ -141,6 +149,60 @@ impl DrawingBreakSpec {
     pub fn removed_span_mm(&self) -> f64 {
         (self.end_offset_mm - self.start_offset_mm - self.gap_mm).max(0.0)
     }
+}
+
+fn ensure_unique_break(
+    breaks: &[DrawingBreakSpec],
+    view_name: &str,
+    name: &str,
+) -> Result<(), DrawingError> {
+    if breaks.iter().any(|existing| existing.name == name) {
+        return Err(DrawingError(format!(
+            "break {name:?} on view {view_name:?}: expected a unique break name"
+        )));
+    }
+    Ok(())
+}
+
+fn propagate_break_to_parent(
+    target: &mut super::DrawingSheetRecipe,
+    parent_name: Option<&str>,
+    child_scale: f64,
+    spec: &DrawingBreakSpec,
+) -> Result<(), DrawingError> {
+    let Some(parent_name) = parent_name else {
+        return Ok(());
+    };
+    let Ok(parent_idx) = super::document::view_index(target, parent_name) else {
+        return Ok(());
+    };
+    let parent = &mut target.views[parent_idx];
+    let parent_spec = scaled_parent_break(&parent.breaks, [parent.scale, child_scale], spec)?;
+    parent.breaks.push(parent_spec);
+    Ok(())
+}
+
+fn scaled_parent_break(
+    existing: &[DrawingBreakSpec],
+    scales: [f64; 2],
+    spec: &DrawingBreakSpec,
+) -> Result<DrawingBreakSpec, DrawingError> {
+    let ratio = if scales[0] > 0.0 && scales[1] > 0.0 {
+        scales[0] / scales[1]
+    } else {
+        1.0
+    };
+    let (start, end) = (spec.start_offset_mm * ratio, spec.end_offset_mm * ratio);
+    let gap = spec.gap_mm.min(((end - start).abs() * 0.45).max(0.1));
+    DrawingBreakSpec {
+        name: next_break_name(existing),
+        start_offset_mm: start,
+        end_offset_mm: end,
+        gap_mm: gap,
+        propagate_to_parent: false,
+        ..spec.clone()
+    }
+    .normalized()
 }
 
 /// Generate the next unique browser name (`Break1`, `Break2`, ...) for a view's breaks.
@@ -170,49 +232,13 @@ impl DrawingDocument {
             spec.name = next_break_name(&target.views[index].breaks);
         }
         let spec = spec.normalized()?;
-        if target.views[index]
-            .breaks
-            .iter()
-            .any(|existing| existing.name == spec.name)
-        {
-            return Err(DrawingError(format!(
-                "break {:?} on view {view_name:?}: expected a unique break name",
-                spec.name
-            )));
-        }
+        ensure_unique_break(&target.views[index].breaks, view_name, &spec.name)?;
+        let created_name = spec.name.clone();
         let child_scale = target.views[index].scale;
         let parent_name = target.views[index].parent_view.clone();
-        let created_name = spec.name.clone();
-        let propagate = spec.propagate_to_parent;
         target.views[index].breaks.push(spec.clone());
-
-        if propagate
-            && let Some(parent_name) = parent_name
-            && let Ok(parent_idx) = super::document::view_index(target, &parent_name)
-        {
-            let parent_scale = target.views[parent_idx].scale;
-            let ratio = if child_scale > 0.0 && parent_scale > 0.0 {
-                parent_scale / child_scale
-            } else {
-                1.0
-            };
-            let start = spec.start_offset_mm * ratio;
-            let end = spec.end_offset_mm * ratio;
-            let parent_span = (end - start).abs();
-            let parent_gap = spec.gap_mm.min((parent_span * 0.45).max(0.1));
-            let parent_spec = DrawingBreakSpec {
-                name: next_break_name(&target.views[parent_idx].breaks),
-                style: spec.style,
-                orientation: spec.orientation,
-                start_offset_mm: start,
-                end_offset_mm: end,
-                gap_mm: parent_gap,
-                display_amplitude: spec.display_amplitude,
-                symbols: spec.symbols,
-                propagate_to_parent: false,
-            }
-            .normalized()?;
-            target.views[parent_idx].breaks.push(parent_spec);
+        if spec.propagate_to_parent {
+            propagate_break_to_parent(target, parent_name.as_deref(), child_scale, &spec)?;
         }
         Ok(created_name)
     }

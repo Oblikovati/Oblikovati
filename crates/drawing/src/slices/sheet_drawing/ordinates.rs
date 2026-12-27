@@ -25,7 +25,7 @@ pub(in crate::slices) fn draw_ordinates(
     lost: &LostOrdinates,
 ) {
     let origins = doc.ordinate_origins_on_sheet(sheet);
-    for origin in origins.iter().filter(|origin| origin.indicator_visible) {
+    for origin in origins.iter().filter(|o| o.indicator_visible) {
         pen.arc(SheetInk::Dimension, circle(origin.origin_mm, MARK_MM));
         cross(pen, SheetInk::Dimension, origin.origin_mm);
     }
@@ -63,7 +63,6 @@ fn running_line(
     origin_mm: [f64; 2],
 ) {
     let along = along(ordinate);
-    // The line shows the measured length, thus its tip is at the point and not at a moved label.
     let mut tip = ordinate.text_position_mm;
     tip[along] = ordinate.target_mm[along];
     let mut start = tip;
@@ -74,11 +73,15 @@ fn running_line(
         return;
     }
     pen.line(ink, start, tip);
+    pen.polyline(ink, &running_arrowhead(tip, along, length.signum()));
+}
+
+fn running_arrowhead(tip: [f64; 2], along: usize, dir: f64) -> [[f64; 2]; 4] {
     let corner = |side: f64| {
-        let mut corner = tip;
-        corner[along] -= length.signum() * RUNNING_ARROW_MM;
-        corner[1 - along] += side * 0.25 * RUNNING_ARROW_MM;
-        corner
+        let mut p = tip;
+        p[along] -= dir * RUNNING_ARROW_MM;
+        p[1 - along] += side * 0.25 * RUNNING_ARROW_MM;
+        p
     };
-    pen.polyline(ink, &[tip, corner(1.0), corner(-1.0), tip]);
+    [tip, corner(1.0), corner(-1.0), tip]
 }

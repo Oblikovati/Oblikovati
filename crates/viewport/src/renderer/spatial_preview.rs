@@ -33,15 +33,7 @@ impl SpatialPreviewOverlay {
             let array = world_vertices(Graphic3dTypeOfPrimitiveArray::Points, &source.points)?;
             points.add_primitive_array(&array.cast(), true);
         }
-        if !source.segments.is_empty() {
-            let lines = structure.0.new_group().map_err(|cause| cause.to_string())?;
-            line_aspect(&lines, color, AspectTypeOfLine::Solid, 1.)?;
-            let array = world_vertices(
-                Graphic3dTypeOfPrimitiveArray::Segments,
-                source.segments.as_flattened(),
-            )?;
-            lines.add_primitive_array(&array.cast(), true);
-        }
+        add_spatial_segments(&structure, &source.segments, color)?;
         Ok(Self {
             source: source.clone(),
             structure,
@@ -69,14 +61,9 @@ impl RenderView {
         if self.spatial_preview.as_ref().map(|value| &value.source) == preview {
             return Ok(false);
         }
+        let color = &self.sketch_palette.preview;
         let replacement = preview
-            .map(|source| {
-                SpatialPreviewOverlay::replacement(
-                    &self.viewer,
-                    source,
-                    &self.sketch_palette.preview,
-                )
-            })
+            .map(|src| SpatialPreviewOverlay::replacement(&self.viewer, src, color))
             .transpose()?;
         if let Some(overlay) = &replacement {
             overlay.show();
@@ -84,4 +71,22 @@ impl RenderView {
         self.spatial_preview = replacement;
         Ok(true)
     }
+}
+
+fn add_spatial_segments(
+    structure: &SketchStructure,
+    segments: &[[[f64; 3]; 2]],
+    color: &Rgba,
+) -> Result<(), String> {
+    if segments.is_empty() {
+        return Ok(());
+    }
+    let lines = structure.0.new_group().map_err(|cause| cause.to_string())?;
+    line_aspect(&lines, color, AspectTypeOfLine::Solid, 1.)?;
+    let array = world_vertices(
+        Graphic3dTypeOfPrimitiveArray::Segments,
+        segments.as_flattened(),
+    )?;
+    lines.add_primitive_array(&array.cast(), true);
+    Ok(())
 }

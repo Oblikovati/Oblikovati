@@ -51,16 +51,14 @@ impl<'a> ModelEdges<'a> {
             return Ok(shown);
         }
         let placed: Vec<_> = parts.iter().map(|one| (one.part, one.place)).collect();
-        let middle = EvaluatedPart::transformed_bounds_center(&placed)?;
-        let center = model_view.model_center(middle);
+        let center = model_view.model_center(EvaluatedPart::transformed_bounds_center(&placed)?);
         let frame = projection_of(frame_of(model_view)?, center);
         let deflection = crate::DISPLAY_MESH.chord_error / view.scale / 10.0;
-        let edges = EvaluatedPart::named_edge_curves(&placed, frame, deflection)?;
-        let named = |(index, key, curve): (usize, String, _)| {
-            let part: &PlacedPart<'_> = &parts[index];
-            (part.edge_name(key), curve)
-        };
-        let edges = edges.into_iter().map(named).collect();
+        let raw = EvaluatedPart::named_edge_curves(&placed, frame, deflection)?;
+        let edges = raw
+            .into_iter()
+            .map(|(i, key, curve)| (parts[i].edge_name(key), curve))
+            .collect();
         Ok(Self { edges, ..shown })
     }
 
@@ -252,21 +250,31 @@ impl<'a> ModelEdges<'a> {
         drawn: SheetArc,
         middle: [f64; 2],
     ) -> Option<DrawingEdgeAnchor> {
-        self.edges.iter().find_map(|(key, curve)| {
-            let PlanarCurve::Arc(arc) = curve else {
-                return None;
-            };
-            let own = self.sheet_arc(*arc)?;
-            let gaps = [
-                distance(own.center_mm, drawn.center_mm),
-                (own.radius_mm - drawn.radius_mm).abs(),
-                (own.sweep_rad - drawn.sweep_rad).abs() * own.radius_mm,
-            ];
-            let own_middle = self.place(arc.point_at(arc.start + 0.5 * arc.sweep))?;
-            let is_there = arc.is_closed() || distance(own_middle, middle) <= ANCHOR_REACH_MM;
-            let is_same = is_there && gaps.iter().all(|gap| *gap <= ANCHOR_REACH_MM);
-            is_same.then(|| anchor(key, DrawingEdgeSpot::Center))
-        })
+        self.edges
+            .iter()
+            .find_map(|(key, curve)| self.match_arc_edge(key, curve, drawn, middle))
+    }
+
+    fn match_arc_edge(
+        &self,
+        key: &str,
+        curve: &PlanarCurve,
+        drawn: SheetArc,
+        middle: [f64; 2],
+    ) -> Option<DrawingEdgeAnchor> {
+        let PlanarCurve::Arc(arc) = curve else {
+            return None;
+        };
+        let own = self.sheet_arc(*arc)?;
+        let gaps = [
+            distance(own.center_mm, drawn.center_mm),
+            (own.radius_mm - drawn.radius_mm).abs(),
+            (own.sweep_rad - drawn.sweep_rad).abs() * own.radius_mm,
+        ];
+        let own_middle = self.place(arc.point_at(arc.start + 0.5 * arc.sweep))?;
+        let is_there = arc.is_closed() || distance(own_middle, middle) <= ANCHOR_REACH_MM;
+        (is_there && gaps.iter().all(|gap| *gap <= ANCHOR_REACH_MM))
+            .then(|| anchor(key, DrawingEdgeSpot::Center))
     }
 
     /// The circular edge with its centre and one more point at these sheet positions.

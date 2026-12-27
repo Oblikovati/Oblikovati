@@ -68,136 +68,181 @@ pub struct WebResizeEvent {
     pub device_pixel_ratio: f64,
 }
 
+const DOM_NAV_KEYS: &[(&str, ViewportPhysicalKey)] = {
+    use ViewportPhysicalKey as K;
+    &[
+        ("Tab", K::Tab),
+        ("ArrowLeft", K::LeftArrow),
+        ("ArrowRight", K::RightArrow),
+        ("ArrowUp", K::UpArrow),
+        ("ArrowDown", K::DownArrow),
+        ("PageUp", K::PageUp),
+        ("PageDown", K::PageDown),
+        ("Home", K::Home),
+        ("End", K::End),
+        ("Insert", K::Insert),
+        ("Delete", K::Delete),
+        ("Backspace", K::Backspace),
+        ("Space", K::Space),
+        ("Enter", K::Enter),
+        ("Escape", K::Escape),
+        ("ControlLeft", K::LeftCtrl),
+        ("ShiftLeft", K::LeftShift),
+        ("AltLeft", K::LeftAlt),
+        ("MetaLeft", K::LeftSuper),
+        ("OSLeft", K::LeftSuper),
+        ("ControlRight", K::RightCtrl),
+        ("ShiftRight", K::RightShift),
+        ("AltRight", K::RightAlt),
+        ("MetaRight", K::RightSuper),
+        ("OSRight", K::RightSuper),
+        ("ContextMenu", K::Menu),
+        ("Quote", K::Apostrophe),
+        ("Comma", K::Comma),
+        ("Minus", K::Minus),
+        ("Period", K::Period),
+        ("Slash", K::Slash),
+        ("Semicolon", K::Semicolon),
+        ("Equal", K::Equal),
+        ("BracketLeft", K::LeftBracket),
+        ("Backslash", K::Backslash),
+        ("BracketRight", K::RightBracket),
+        ("Backquote", K::GraveAccent),
+        ("CapsLock", K::CapsLock),
+        ("ScrollLock", K::ScrollLock),
+        ("NumLock", K::NumLock),
+        ("PrintScreen", K::PrintScreen),
+        ("Pause", K::Pause),
+    ]
+};
+
+const DOM_DIGITS: [ViewportPhysicalKey; 10] = {
+    use ViewportPhysicalKey as K;
+    [
+        K::Alpha0,
+        K::Alpha1,
+        K::Alpha2,
+        K::Alpha3,
+        K::Alpha4,
+        K::Alpha5,
+        K::Alpha6,
+        K::Alpha7,
+        K::Alpha8,
+        K::Alpha9,
+    ]
+};
+
+const DOM_LETTERS: [ViewportPhysicalKey; 26] = {
+    use ViewportPhysicalKey as K;
+    [
+        K::A,
+        K::B,
+        K::C,
+        K::D,
+        K::E,
+        K::F,
+        K::G,
+        K::H,
+        K::I,
+        K::J,
+        K::K,
+        K::L,
+        K::M,
+        K::N,
+        K::O,
+        K::P,
+        K::Q,
+        K::R,
+        K::S,
+        K::T,
+        K::U,
+        K::V,
+        K::W,
+        K::X,
+        K::Y,
+        K::Z,
+    ]
+};
+
+const DOM_FN_KEYS: [ViewportPhysicalKey; 12] = {
+    use ViewportPhysicalKey as K;
+    [
+        K::F1,
+        K::F2,
+        K::F3,
+        K::F4,
+        K::F5,
+        K::F6,
+        K::F7,
+        K::F8,
+        K::F9,
+        K::F10,
+        K::F11,
+        K::F12,
+    ]
+};
+
+const DOM_NUMPAD_DIGITS: [ViewportPhysicalKey; 10] = {
+    use ViewportPhysicalKey as K;
+    [
+        K::Keypad0,
+        K::Keypad1,
+        K::Keypad2,
+        K::Keypad3,
+        K::Keypad4,
+        K::Keypad5,
+        K::Keypad6,
+        K::Keypad7,
+        K::Keypad8,
+        K::Keypad9,
+    ]
+};
+
 /// Translate a W3C `KeyboardEvent.code` string into [`ViewportPhysicalKey`].
 /// Example: `assert_eq!(translate_dom_code("KeyF"), Some(ViewportPhysicalKey::F));`.
 pub fn translate_dom_code(code: &str) -> Option<ViewportPhysicalKey> {
-    use ViewportPhysicalKey as K;
-    if let Some(key) = translate_letter_or_digit_code(code) {
-        return Some(key);
-    }
-    if let Some(key) = translate_function_or_keypad_code(code) {
-        return Some(key);
-    }
-    match code {
-        "Tab" => Some(K::Tab),
-        "ArrowLeft" => Some(K::LeftArrow),
-        "ArrowRight" => Some(K::RightArrow),
-        "ArrowUp" => Some(K::UpArrow),
-        "ArrowDown" => Some(K::DownArrow),
-        "PageUp" => Some(K::PageUp),
-        "PageDown" => Some(K::PageDown),
-        "Home" => Some(K::Home),
-        "End" => Some(K::End),
-        "Insert" => Some(K::Insert),
-        "Delete" => Some(K::Delete),
-        "Backspace" => Some(K::Backspace),
-        "Space" => Some(K::Space),
-        "Enter" => Some(K::Enter),
-        "Escape" => Some(K::Escape),
-        "ControlLeft" => Some(K::LeftCtrl),
-        "ShiftLeft" => Some(K::LeftShift),
-        "AltLeft" => Some(K::LeftAlt),
-        "MetaLeft" | "OSLeft" => Some(K::LeftSuper),
-        "ControlRight" => Some(K::RightCtrl),
-        "ShiftRight" => Some(K::RightShift),
-        "AltRight" => Some(K::RightAlt),
-        "MetaRight" | "OSRight" => Some(K::RightSuper),
-        "ContextMenu" => Some(K::Menu),
-        "Quote" => Some(K::Apostrophe),
-        "Comma" => Some(K::Comma),
-        "Minus" => Some(K::Minus),
-        "Period" => Some(K::Period),
-        "Slash" => Some(K::Slash),
-        "Semicolon" => Some(K::Semicolon),
-        "Equal" => Some(K::Equal),
-        "BracketLeft" => Some(K::LeftBracket),
-        "Backslash" => Some(K::Backslash),
-        "BracketRight" => Some(K::RightBracket),
-        "Backquote" => Some(K::GraveAccent),
-        "CapsLock" => Some(K::CapsLock),
-        "ScrollLock" => Some(K::ScrollLock),
-        "NumLock" => Some(K::NumLock),
-        "PrintScreen" => Some(K::PrintScreen),
-        "Pause" => Some(K::Pause),
-        _ => None,
-    }
+    translate_letter_or_digit_code(code)
+        .or_else(|| translate_function_or_keypad_code(code))
+        .or_else(|| {
+            DOM_NAV_KEYS
+                .iter()
+                .find_map(|&(c, k)| (c == code).then_some(k))
+        })
 }
 
 fn translate_letter_or_digit_code(code: &str) -> Option<ViewportPhysicalKey> {
-    use ViewportPhysicalKey as K;
-    match code {
-        "Digit0" => Some(K::Alpha0),
-        "Digit1" => Some(K::Alpha1),
-        "Digit2" => Some(K::Alpha2),
-        "Digit3" => Some(K::Alpha3),
-        "Digit4" => Some(K::Alpha4),
-        "Digit5" => Some(K::Alpha5),
-        "Digit6" => Some(K::Alpha6),
-        "Digit7" => Some(K::Alpha7),
-        "Digit8" => Some(K::Alpha8),
-        "Digit9" => Some(K::Alpha9),
-        "KeyA" => Some(K::A),
-        "KeyB" => Some(K::B),
-        "KeyC" => Some(K::C),
-        "KeyD" => Some(K::D),
-        "KeyE" => Some(K::E),
-        "KeyF" => Some(K::F),
-        "KeyG" => Some(K::G),
-        "KeyH" => Some(K::H),
-        "KeyI" => Some(K::I),
-        "KeyJ" => Some(K::J),
-        "KeyK" => Some(K::K),
-        "KeyL" => Some(K::L),
-        "KeyM" => Some(K::M),
-        "KeyN" => Some(K::N),
-        "KeyO" => Some(K::O),
-        "KeyP" => Some(K::P),
-        "KeyQ" => Some(K::Q),
-        "KeyR" => Some(K::R),
-        "KeyS" => Some(K::S),
-        "KeyT" => Some(K::T),
-        "KeyU" => Some(K::U),
-        "KeyV" => Some(K::V),
-        "KeyW" => Some(K::W),
-        "KeyX" => Some(K::X),
-        "KeyY" => Some(K::Y),
-        "KeyZ" => Some(K::Z),
-        _ => None,
+    if let Some(d) = code.strip_prefix("Digit")
+        && let [b @ b'0'..=b'9'] = d.as_bytes()
+    {
+        return Some(DOM_DIGITS[(b - b'0') as usize]);
     }
+    if let Some(ch) = code.strip_prefix("Key")
+        && let [b @ b'A'..=b'Z'] = ch.as_bytes()
+    {
+        return Some(DOM_LETTERS[(b - b'A') as usize]);
+    }
+    None
 }
 
 fn translate_function_or_keypad_code(code: &str) -> Option<ViewportPhysicalKey> {
     use ViewportPhysicalKey as K;
-    match code {
-        "F1" => Some(K::F1),
-        "F2" => Some(K::F2),
-        "F3" => Some(K::F3),
-        "F4" => Some(K::F4),
-        "F5" => Some(K::F5),
-        "F6" => Some(K::F6),
-        "F7" => Some(K::F7),
-        "F8" => Some(K::F8),
-        "F9" => Some(K::F9),
-        "F10" => Some(K::F10),
-        "F11" => Some(K::F11),
-        "F12" => Some(K::F12),
-        "Numpad0" => Some(K::Keypad0),
-        "Numpad1" => Some(K::Keypad1),
-        "Numpad2" => Some(K::Keypad2),
-        "Numpad3" => Some(K::Keypad3),
-        "Numpad4" => Some(K::Keypad4),
-        "Numpad5" => Some(K::Keypad5),
-        "Numpad6" => Some(K::Keypad6),
-        "Numpad7" => Some(K::Keypad7),
-        "Numpad8" => Some(K::Keypad8),
-        "Numpad9" => Some(K::Keypad9),
-        "NumpadDecimal" => Some(K::KeypadDecimal),
-        "NumpadDivide" => Some(K::KeypadDivide),
-        "NumpadMultiply" => Some(K::KeypadMultiply),
-        "NumpadSubtract" => Some(K::KeypadSubtract),
-        "NumpadAdd" => Some(K::KeypadAdd),
-        "NumpadEnter" => Some(K::KeypadEnter),
-        "NumpadEqual" => Some(K::KeypadEqual),
+    if let Some(n) = code.strip_prefix('F').and_then(|s| s.parse::<usize>().ok())
+        && (1..=12).contains(&n)
+    {
+        return Some(DOM_FN_KEYS[n - 1]);
+    }
+    let rest = code.strip_prefix("Numpad")?;
+    if let [b @ b'0'..=b'9'] = rest.as_bytes() {
+        return Some(DOM_NUMPAD_DIGITS[(b - b'0') as usize]);
+    }
+    match rest {
+        "Decimal" => Some(K::KeypadDecimal),
+        "Divide" => Some(K::KeypadDivide),
+        "Multiply" => Some(K::KeypadMultiply),
+        "Subtract" => Some(K::KeypadSubtract),
+        "Add" => Some(K::KeypadAdd),
+        "Enter" => Some(K::KeypadEnter),
+        "Equal" => Some(K::KeypadEqual),
         _ => None,
     }
 }
@@ -207,25 +252,31 @@ fn translate_function_or_keypad_code(code: &str) -> Option<ViewportPhysicalKey> 
 pub fn translate_web_pointer(event: WebPointerEvent, dpr: f64) -> Option<ViewportEvent> {
     let position = scaled_pixel(event.css_x, event.css_y, dpr)?;
     let modifiers = event.modifiers.into_viewport();
-    match event.kind {
-        WebPointerKind::Move => Some(ViewportEvent::Input(ViewportInput::Motion {
+    let input = match event.kind {
+        WebPointerKind::Move => ViewportInput::Motion {
             position,
             modifiers,
-        })),
+        },
         WebPointerKind::Down | WebPointerKind::Up => {
-            let button = match event.button {
-                0 => ViewportButton::Left,
-                1 => ViewportButton::Middle,
-                2 => ViewportButton::Right,
-                _ => return None,
-            };
-            Some(ViewportEvent::Input(ViewportInput::Button {
+            let button = web_button(event.button)?;
+            let pressed = event.kind == WebPointerKind::Down;
+            ViewportInput::Button {
                 button,
-                pressed: event.kind == WebPointerKind::Down,
+                pressed,
                 position,
                 modifiers,
-            }))
+            }
         }
+    };
+    Some(ViewportEvent::Input(input))
+}
+
+fn web_button(button: i16) -> Option<ViewportButton> {
+    match button {
+        0 => Some(ViewportButton::Left),
+        1 => Some(ViewportButton::Middle),
+        2 => Some(ViewportButton::Right),
+        _ => None,
     }
 }
 
@@ -257,26 +308,29 @@ pub fn translate_web_wheel(event: WebWheelEvent, dpr: f64) -> Option<ViewportEve
 pub fn translate_web_key(event: &WebKeyEvent) -> Vec<ViewportEvent> {
     let modifiers = event.modifiers.into_viewport();
     let mut output = Vec::new();
-    if let Some(physical) = translate_dom_code(&event.code) {
+    if let Some(key) = translate_dom_code(&event.code) {
+        let pressed = event.pressed;
         output.push(ViewportEvent::Input(ViewportInput::PhysicalKey {
-            key: physical,
-            layout_key: physical,
+            key,
+            layout_key: key,
             command: None,
-            pressed: event.pressed,
+            pressed,
             modifiers,
         }));
     }
-    if event.pressed
-        && !modifiers.control
-        && !modifiers.alt
-        && !modifiers.super_key
-        && event.key.chars().count() == 1
-        && let Some(ch) = event.key.chars().next()
-        && !ch.is_control()
-    {
+    if let Some(ch) = web_text_char(event, modifiers) {
         output.push(ViewportEvent::Input(ViewportInput::Text(ch)));
     }
     output
+}
+
+fn web_text_char(event: &WebKeyEvent, modifiers: ViewportModifiers) -> Option<char> {
+    if !event.pressed || modifiers.control || modifiers.alt || modifiers.super_key {
+        return None;
+    }
+    let mut chars = event.key.chars();
+    let ch = chars.next()?;
+    (chars.next().is_none() && !ch.is_control()).then_some(ch)
 }
 
 /// Compute validated physical framebuffer dimensions from a browser resize event.
@@ -326,139 +380,5 @@ fn scaled_pixel(css_x: f64, css_y: f64, dpr: f64) -> Option<[i32; 2]> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn translates_pointer_wheel_resize_and_keyboard_events() {
-        let down = translate_web_pointer(
-            WebPointerEvent {
-                kind: WebPointerKind::Down,
-                css_x: 10.5,
-                css_y: 20.0,
-                button: 0,
-                modifiers: WebModifiers {
-                    shift: true,
-                    ..Default::default()
-                },
-            },
-            2.0,
-        )
-        .unwrap();
-        assert_eq!(
-            down,
-            ViewportEvent::Input(ViewportInput::Button {
-                button: ViewportButton::Left,
-                pressed: true,
-                position: [21, 40],
-                modifiers: ViewportModifiers {
-                    shift: true,
-                    ..Default::default()
-                },
-            })
-        );
-        assert!(
-            translate_web_pointer(
-                WebPointerEvent {
-                    kind: WebPointerKind::Up,
-                    css_x: 1.0,
-                    css_y: 1.0,
-                    button: 4,
-                    modifiers: Default::default(),
-                },
-                1.0
-            )
-            .is_none()
-        );
-        assert!(matches!(
-            translate_web_pointer(
-                WebPointerEvent {
-                    kind: WebPointerKind::Move,
-                    css_x: 5.0,
-                    css_y: 6.0,
-                    button: 0,
-                    modifiers: Default::default(),
-                },
-                1.0
-            ),
-            Some(ViewportEvent::Input(ViewportInput::Motion {
-                position: [5, 6],
-                ..
-            }))
-        ));
-        let wheel = translate_web_wheel(
-            WebWheelEvent {
-                css_x: 50.0,
-                css_y: 25.0,
-                delta_y: -120.0,
-                delta_mode: 0,
-            },
-            2.0,
-        )
-        .unwrap();
-        assert_eq!(
-            wheel,
-            ViewportEvent::Input(ViewportInput::Wheel {
-                notches: 1,
-                position: [100, 50],
-            })
-        );
-        assert!(
-            translate_web_wheel(
-                WebWheelEvent {
-                    css_x: 0.0,
-                    css_y: 0.0,
-                    delta_y: 0.0,
-                    delta_mode: 0,
-                },
-                1.0
-            )
-            .is_none()
-        );
-        assert_eq!(
-            translate_web_resize(WebResizeEvent {
-                css_width: 640.0,
-                css_height: 360.0,
-                device_pixel_ratio: 1.5,
-            })
-            .unwrap(),
-            [960, 540]
-        );
-        assert!(
-            translate_web_resize(WebResizeEvent {
-                css_width: 0.0,
-                css_height: 100.0,
-                device_pixel_ratio: 1.0,
-            })
-            .is_err()
-        );
-        let typed = translate_web_key(&WebKeyEvent {
-            code: "KeyA".into(),
-            key: "a".into(),
-            pressed: true,
-            modifiers: Default::default(),
-        });
-        assert_eq!(typed.len(), 2);
-        assert_eq!(typed[1], ViewportEvent::Input(ViewportInput::Text('a')));
-        let undo = translate_web_key(&WebKeyEvent {
-            code: "KeyZ".into(),
-            key: "z".into(),
-            pressed: true,
-            modifiers: WebModifiers {
-                control: true,
-                ..Default::default()
-            },
-        });
-        assert_eq!(undo.len(), 1);
-        assert_eq!(translate_dom_code("F4"), Some(ViewportPhysicalKey::F4));
-        assert_eq!(
-            translate_dom_code("NumpadEnter"),
-            Some(ViewportPhysicalKey::KeypadEnter)
-        );
-        assert_eq!(
-            translate_dom_code("BracketLeft"),
-            Some(ViewportPhysicalKey::LeftBracket)
-        );
-        assert_eq!(translate_dom_code("UnknownKey"), None);
-    }
-}
+#[path = "web_input_tests.rs"]
+mod tests;

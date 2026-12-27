@@ -45,14 +45,10 @@ pub fn custom_client_rect(
     if !maximized {
         return proposed;
     }
-    if let Some(work) = work_area
-        && work.right > work.left
-        && work.bottom > work.top
-    {
+    if let Some(work) = work_area.filter(|w| w.right > w.left && w.bottom > w.top) {
         return work;
     }
-    let inset_x = frame_inset[0].max(0);
-    let inset_y = frame_inset[1].max(0);
+    let [inset_x, inset_y] = [frame_inset[0].max(0), frame_inset[1].max(0)];
     FrameRect {
         left: proposed.left.saturating_add(inset_x),
         top: proposed.top.saturating_add(inset_y),
@@ -81,13 +77,18 @@ pub fn custom_hit_test(
     if maximized {
         return CustomHitTest::Client;
     }
-    let bx = border[0].max(1);
-    let by = border[1].max(1);
-    let on_left = cursor[0] >= window.left && cursor[0] < window.left.saturating_add(bx);
-    let on_right = cursor[0] < window.right && cursor[0] >= window.right.saturating_sub(bx);
-    let on_top = cursor[1] >= window.top && cursor[1] < window.top.saturating_add(by);
-    let on_bottom = cursor[1] < window.bottom && cursor[1] >= window.bottom.saturating_sub(by);
-    match (on_left, on_right, on_top, on_bottom) {
+    let [bx, by] = [border[0].max(1), border[1].max(1)];
+    let edges = (
+        cursor[0] >= window.left && cursor[0] < window.left.saturating_add(bx),
+        cursor[0] < window.right && cursor[0] >= window.right.saturating_sub(bx),
+        cursor[1] >= window.top && cursor[1] < window.top.saturating_add(by),
+        cursor[1] < window.bottom && cursor[1] >= window.bottom.saturating_sub(by),
+    );
+    hit_test_from_edges(edges)
+}
+
+fn hit_test_from_edges(edges: (bool, bool, bool, bool)) -> CustomHitTest {
+    match edges {
         (true, _, true, _) => CustomHitTest::TopLeft,
         (_, true, true, _) => CustomHitTest::TopRight,
         (true, _, _, true) => CustomHitTest::BottomLeft,

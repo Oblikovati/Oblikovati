@@ -100,12 +100,11 @@ impl TableLayout<'_> {
             TableHeadingPlacement::None => {}
         }
         let is_below = self.table.heading_placement == TableHeadingPlacement::Bottom;
-        let has_title = self.table.show_title;
-        let above = usize::from(has_title && !is_below);
+        let above = usize::from(self.table.show_title && !is_below);
         for (index, row) in rows.iter().enumerate() {
             self.band(pen, [left, self.top_of(above + index)], *row);
         }
-        if has_title {
+        if self.table.show_title {
             let place = if is_below { rows.len() } else { 0 };
             self.title(pen, [left, self.top_of(place)]);
         }

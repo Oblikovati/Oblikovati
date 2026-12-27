@@ -21,23 +21,18 @@ pub(super) struct ToleranceFormatCtx<'a> {
 
 impl DrawingDimensionDefinition {
     pub(super) fn apply_tolerance(&self, ctx: ToleranceFormatCtx<'_>) -> FormattedDrawingDimension {
+        use DrawingToleranceMethod as M;
         let shape = ctx.inspection_shape;
         match self.method_in(ctx.style) {
-            DrawingToleranceMethod::Default => plain_formatted(ctx.nominal, false, shape),
-            DrawingToleranceMethod::Basic => plain_formatted(ctx.nominal, true, shape),
-            DrawingToleranceMethod::Reference => {
-                plain_formatted(format!("({})", ctx.nominal), false, shape)
-            }
-            DrawingToleranceMethod::Symmetric => self.format_symmetric(&ctx),
-            DrawingToleranceMethod::Max => {
-                plain_formatted(format!("{} MAX", ctx.nominal), false, shape)
-            }
-            DrawingToleranceMethod::Min => {
-                plain_formatted(format!("{} MIN", ctx.nominal), false, shape)
-            }
-            DrawingToleranceMethod::Deviation => self.format_deviation(&ctx),
-            DrawingToleranceMethod::LimitsStacked => self.format_limits_stacked(&ctx),
-            DrawingToleranceMethod::LimitsLinear => self.format_limits_linear(&ctx),
+            M::Default => plain_formatted(ctx.nominal, false, shape),
+            M::Basic => plain_formatted(ctx.nominal, true, shape),
+            M::Reference => plain_formatted(format!("({})", ctx.nominal), false, shape),
+            M::Symmetric => self.format_symmetric(&ctx),
+            M::Max => plain_formatted(format!("{} MAX", ctx.nominal), false, shape),
+            M::Min => plain_formatted(format!("{} MIN", ctx.nominal), false, shape),
+            M::Deviation => self.format_deviation(&ctx),
+            M::LimitsStacked => self.format_limits_stacked(&ctx),
+            M::LimitsLinear => self.format_limits_linear(&ctx),
             _ => self.apply_fit_tolerance(&ctx),
         }
     }
@@ -137,8 +132,7 @@ impl DrawingDimensionDefinition {
     }
 
     fn apply_fit_deviations(&self, ctx: &ToleranceFormatCtx<'_>) -> FormattedDrawingDimension {
-        let limits = hole_deviations_mm(&self.hole_fit, self.model_value_mm);
-        let Some([up_mm, lo_mm]) = limits else {
+        let Some([up_mm, lo_mm]) = hole_deviations_mm(&self.hole_fit, self.model_value_mm) else {
             // The model can grow out of the ranges of the standard after the user chose the fit.
             let text = format!("{} {} (N/A)", ctx.nominal, self.hole_fit);
             return plain_formatted(text, false, ctx.inspection_shape);
@@ -149,10 +143,9 @@ impl DrawingDimensionDefinition {
         );
         let primary = format!("{} {}", ctx.nominal, self.hole_fit);
         let (top, bot) = if self.tolerance_method == DrawingToleranceMethod::LimitsFitsShowSize {
-            let prec = ctx.prec;
             (
-                ctx.style.number(ctx.nominal_val + up, prec),
-                ctx.style.number(ctx.nominal_val + lo, prec),
+                ctx.style.number(ctx.nominal_val + up, ctx.prec),
+                ctx.style.number(ctx.nominal_val + lo, ctx.prec),
             )
         } else {
             (

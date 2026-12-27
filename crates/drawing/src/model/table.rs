@@ -55,7 +55,21 @@ impl DrawingDocument {
 impl DrawingAnnotationDefinition {
     /// Lay out a sheet table with authored cells, e.g. `annotation.authored_table_presentation()`.
     pub fn authored_table_presentation(&self) -> Option<DrawingTablePresentation> {
-        if let Self::FeatureControlFrame {
+        match self {
+            Self::FeatureControlFrame { .. } => self.fcf_presentation(),
+            Self::RevisionTable {
+                x_mm,
+                y_mm,
+                revisions,
+                ..
+            } => Some(super::revision::revision_table([*x_mm, *y_mm], revisions)),
+            Self::CustomTable { .. } => self.custom_table_presentation(),
+            _ => None,
+        }
+    }
+
+    fn fcf_presentation(&self) -> Option<DrawingTablePresentation> {
+        let Self::FeatureControlFrame {
             x_mm,
             y_mm,
             characteristic,
@@ -63,23 +77,18 @@ impl DrawingAnnotationDefinition {
             datums,
             ..
         } = self
-        {
-            return Some(super::feature_control_frame::frame_presentation(
-                [*x_mm, *y_mm],
-                *characteristic,
-                tolerance,
-                datums,
-            ));
-        }
-        if let Self::RevisionTable {
-            x_mm,
-            y_mm,
-            revisions,
-            ..
-        } = self
-        {
-            return Some(super::revision::revision_table([*x_mm, *y_mm], revisions));
-        }
+        else {
+            return None;
+        };
+        Some(super::feature_control_frame::frame_presentation(
+            [*x_mm, *y_mm],
+            *characteristic,
+            tolerance,
+            datums,
+        ))
+    }
+
+    fn custom_table_presentation(&self) -> Option<DrawingTablePresentation> {
         let Self::CustomTable {
             x_mm,
             y_mm,
@@ -91,12 +100,8 @@ impl DrawingAnnotationDefinition {
             return None;
         };
         let widths = vec![CUSTOM_COLUMN_MM; headers.len()];
-        Some(grid_table(
-            [*x_mm, *y_mm],
-            &widths,
-            headers,
-            rows.iter().map(|row| row.as_deref().unwrap_or_default()),
-        ))
+        let row_iter = rows.iter().map(|row| row.as_deref().unwrap_or_default());
+        Some(grid_table([*x_mm, *y_mm], &widths, headers, row_iter))
     }
 }
 
@@ -158,12 +163,9 @@ fn grid_lines([left, top]: [f64; 2], widths: &[f64], row_count: usize) -> Vec<Dr
     let right = left + widths.iter().sum::<f64>();
     let bottom = top - (row_count + 1) as f64 * ROW_HEIGHT_MM;
     let mut lines: Vec<_> = (0..=row_count + 1)
-        .map(|row| {
-            let y = top - row as f64 * ROW_HEIGHT_MM;
-            DrawingTableLine {
-                start: [left, y],
-                end: [right, y],
-            }
+        .map(|row| DrawingTableLine {
+            start: [left, top - row as f64 * ROW_HEIGHT_MM],
+            end: [right, top - row as f64 * ROW_HEIGHT_MM],
         })
         .collect();
     let mut x = left;

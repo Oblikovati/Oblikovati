@@ -83,22 +83,35 @@ fn build_angular_dim(
     args: &AddAngularDimensionArgs,
 ) -> Result<DrawingDimensionDefinition, DomainError> {
     let text = text_position(args.text_xmm.as_deref(), args.text_ymm.as_deref())?;
-    let picks = [
-        ([args.x1, args.y1], args.edge_key1.as_str()),
-        ([args.x2, args.y2], args.edge_key2.as_str()),
-    ];
-    let sides = picked_sides(target, picks)?;
-    let (a, start_on) = place_on_side(target, picks[0], sides[0])?;
-    let (b, end_on) = place_on_side(target, picks[1], sides[1])?;
-    let kind = DrawingDimensionKind::LinearAligned;
+    let p0 = ([args.x1, args.y1], args.edge_key1.as_str());
+    let p1 = ([args.x2, args.y2], args.edge_key2.as_str());
+    let sides = picked_sides(target, [p0, p1])?;
+    let first = place_on_side(target, p0, sides[0])?;
+    let second = place_on_side(target, p1, sides[1])?;
+    let value_deg = angle_between_picked_segments(sides[0], sides[1], first.0, second.0)?;
+    Ok(finish_angular_dim(
+        name,
+        &target.view.name,
+        [first, second],
+        text,
+        value_deg,
+    ))
+}
+
+fn finish_angular_dim(
+    name: String,
+    view: &str,
+    [(a, start_on), (b, end_on)]: [PickedPlace; 2],
+    text: Option<[f64; 2]>,
+    value_deg: f64,
+) -> DrawingDimensionDefinition {
     let text = text.unwrap_or([0.5 * (a[0] + b[0]), 0.5 * (a[1] + b[1]) + 8.0]);
-    let view = target.view.name.clone();
-    let mut dim = DrawingDimensionDefinition::new(name, view, kind, a, b, text, 0.0);
+    let kind = DrawingDimensionKind::LinearAligned;
+    let mut dim = DrawingDimensionDefinition::new(name, view.to_owned(), kind, a, b, text, 0.0);
     dim.wire_type = Some("angular".into());
-    dim.value_deg = angle_between_picked_segments(sides[0], sides[1], a, b)?;
-    dim.start_on = start_on;
-    dim.end_on = end_on;
-    Ok(dim)
+    dim.value_deg = value_deg;
+    (dim.start_on, dim.end_on) = (start_on, end_on);
+    dim
 }
 
 fn place_on_side(
@@ -167,10 +180,8 @@ pub(super) fn angle_between_picked_segments(
     let (da, db) = picked_unit_dirs(seg_a, seg_b, [p1, p2])?;
     let cross = da[0] * db[1] - da[1] * db[0];
     if cross.abs() <= NORM_EPS {
-        return Err(wire_err(
-            "addAngular",
-            format!("two non-parallel edges near {p1:?} and {p2:?}"),
-        ));
+        let msg = format!("two non-parallel edges near {p1:?} and {p2:?}");
+        return Err(wire_err("addAngular", msg));
     }
     let apex = line_intersection(seg_a.start, da, seg_b.start, db, cross);
     let ra = directed_ray(apex, seg_a, da, p1);

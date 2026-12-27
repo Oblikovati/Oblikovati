@@ -48,24 +48,7 @@ impl ViewportClipboard for WindowsClipboard {
         if memory.is_null() {
             return Err(win_error("read Windows clipboard text"));
         }
-        let bound = unsafe { GlobalSize(memory) }.min((LIMIT * 2 + 1) * 2) / 2;
-        let lock = MemoryLock::acquire(memory)?;
-        // CF_UNICODETEXT is bounded by the allocation and terminated by NUL.
-        let units = unsafe { std::slice::from_raw_parts(lock.address.cast::<u16>(), bound) };
-        let end = units
-            .iter()
-            .position(|unit| *unit == 0)
-            .ok_or("Windows clipboard text: expected a terminator within the clipboard limit")?;
-        let text = String::from_utf16(&units[..end])
-            .map_err(|err| format!("Windows clipboard text: {err}"))?;
-        let text = text.replace("\r\n", "\n");
-        if text.len() > LIMIT {
-            return Err(format!(
-                "Windows clipboard text {} bytes: expected at most {LIMIT}",
-                text.len()
-            ));
-        }
-        Ok(Some(text))
+        decode_clipboard_memory(memory).map(Some)
     }
 
     fn write_text(&self, text: &str) -> Result<(), String> {
@@ -75,16 +58,7 @@ impl ViewportClipboard for WindowsClipboard {
                 text.len()
             ));
         }
-        let normalized = text.replace("\r\n", "\n").replace('\n', "\r\n");
-        let units: Vec<u16> = normalized.encode_utf16().chain([0]).collect();
-        let mut memory = ClipboardMemory(unsafe { GlobalAlloc(GMEM_MOVEABLE, units.len() * 2) });
-        if memory.0.is_null() {
-            return Err(win_error("allocate Windows clipboard text"));
-        }
-        {
-            let lock = MemoryLock::acquire(memory.0)?;
-            unsafe { ptr::copy_nonoverlapping(units.as_ptr(), lock.address.cast(), units.len()) };
-        }
+        let mut memory = stage_utf16_memory(text)?;
         let _clipboard = self.open()?;
         if unsafe { EmptyClipboard() } == 0
             || unsafe { SetClipboardData(FORMAT, memory.0) }.is_null()
@@ -95,6 +69,39 @@ impl ViewportClipboard for WindowsClipboard {
         memory.0 = ptr::null_mut();
         Ok(())
     }
+}
+
+fn decode_clipboard_memory(memory: HANDLE) -> Result<String, String> {
+    let bound = unsafe { GlobalSize(memory) }.min((LIMIT * 2 + 1) * 2) / 2;
+    let lock = MemoryLock::acquire(memory)?;
+    // CF_UNICODETEXT is bounded by the allocation and terminated by NUL.
+    let units = unsafe { std::slice::from_raw_parts(lock.address.cast::<u16>(), bound) };
+    let end = units
+        .iter()
+        .position(|unit| *unit == 0)
+        .ok_or("Windows clipboard text: expected a terminator within the clipboard limit")?;
+    let text = String::from_utf16(&units[..end])
+        .map_err(|err| format!("Windows clipboard text: {err}"))?
+        .replace("\r\n", "\n");
+    if text.len() > LIMIT {
+        return Err(format!(
+            "Windows clipboard text {} bytes: expected at most {LIMIT}",
+            text.len()
+        ));
+    }
+    Ok(text)
+}
+
+fn stage_utf16_memory(text: &str) -> Result<ClipboardMemory, String> {
+    let normalized = text.replace("\r\n", "\n").replace('\n', "\r\n");
+    let units: Vec<u16> = normalized.encode_utf16().chain([0]).collect();
+    let memory = ClipboardMemory(unsafe { GlobalAlloc(GMEM_MOVEABLE, units.len() * 2) });
+    if memory.0.is_null() {
+        return Err(win_error("allocate Windows clipboard text"));
+    }
+    let lock = MemoryLock::acquire(memory.0)?;
+    unsafe { ptr::copy_nonoverlapping(units.as_ptr(), lock.address.cast(), units.len()) };
+    Ok(memory)
 }
 
 struct ClipboardLease;

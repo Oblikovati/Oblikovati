@@ -86,6 +86,42 @@ fn source_row(key: usize, cells: Vec<String>) -> TableRowDefinition {
     }
 }
 
+fn csv_columns(
+    first_row: &[String],
+    col_count: usize,
+    use_first_row_as_headers: bool,
+) -> Vec<TableColumnDefinition> {
+    (0..col_count)
+        .map(|idx| TableColumnDefinition {
+            id: idx,
+            heading: if use_first_row_as_headers {
+                first_row.get(idx).cloned().unwrap_or_default()
+            } else {
+                String::new()
+            },
+            width_mm: 28.0,
+            heading_justification: TableJustification::Center,
+            value_justification: TableJustification::Left,
+            use_default_formatting: true,
+            unit_format: TableColumnUnitFormat::default(),
+        })
+        .collect()
+}
+
+fn csv_source(
+    path: String,
+    use_first_row_as_headers: bool,
+    first_row_is_data: bool,
+    last_snapshot: Vec<Vec<String>>,
+) -> TableDataSource {
+    TableDataSource::Csv {
+        path,
+        use_first_row_as_headers,
+        first_row_is_data,
+        last_snapshot,
+    }
+}
+
 impl DrawingGeneralTableDefinition {
     /// Construct a CSV-backed general table from file path and content.
     pub fn from_csv(
@@ -99,35 +135,16 @@ impl DrawingGeneralTableDefinition {
         let Some(first_row) = parsed.first() else {
             return Err(DrawingError("CSV table source: file is empty".into()));
         };
-        let use_first_row_as_headers = use_of_first_row == TableFirstRow::Headings;
-        let first_row_is_data = use_of_first_row == TableFirstRow::Data;
+        let use_headers = use_of_first_row == TableFirstRow::Headings;
+        let first_is_data = use_of_first_row == TableFirstRow::Data;
         let col_count = parsed.iter().map(Vec::len).max().unwrap_or(1).max(1);
-        let columns: Vec<TableColumnDefinition> = (0..col_count)
-            .map(|idx| TableColumnDefinition {
-                id: idx,
-                heading: if use_first_row_as_headers {
-                    first_row.get(idx).cloned().unwrap_or_default()
-                } else {
-                    String::new()
-                },
-                width_mm: 28.0,
-                heading_justification: TableJustification::Center,
-                value_justification: TableJustification::Left,
-                use_default_formatting: true,
-                unit_format: TableColumnUnitFormat::default(),
-            })
-            .collect();
-        let data = data_rows(parsed, col_count, first_row_is_data);
         let mut table = Self::empty(name, origin_mm, col_count, 0);
-        table.columns = columns;
-        let rows = data.iter().cloned().enumerate();
-        table.rows = rows.map(|(key, cells)| source_row(key, cells)).collect();
-        table.source = TableDataSource::Csv {
-            path: path.into(),
-            use_first_row_as_headers,
-            first_row_is_data,
-            last_snapshot: data,
-        };
+        table.columns = csv_columns(first_row, col_count, use_headers);
+        let data = data_rows(parsed, col_count, first_is_data);
+        table.rows = (0..data.len())
+            .map(|k| source_row(k, data[k].clone()))
+            .collect();
+        table.source = csv_source(path.into(), use_headers, first_is_data, data);
         Ok(table)
     }
 

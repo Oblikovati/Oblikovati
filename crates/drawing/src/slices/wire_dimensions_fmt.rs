@@ -32,10 +32,10 @@ pub(super) fn to_dim_info(
         value_deg: dim.value_deg,
         text: dim.format_wire_text(kind_str, &style),
         curve_count: dim_curve_count(kind_str),
-        retrieved: dim.retrieved_from.is_some(),
-        retrieved_from: dim.retrieved_from.clone().unwrap_or_default(),
         ..DrawingDimensionInfo::default()
     };
+    info.retrieved = dim.retrieved_from.is_some();
+    info.retrieved_from = dim.retrieved_from.clone().unwrap_or_default();
     populate_dim_style_fields(&mut info, dim);
     info
 }

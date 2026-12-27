@@ -32,14 +32,7 @@ impl SketchPreviewOverlay {
         deflection: f64,
         color: &Rgba,
     ) -> Result<Self, String> {
-        let structures = match source {
-            Some(item) => item
-                .sample_preview(deflection, color)?
-                .iter()
-                .map(|primitive| sketch_structure::build_primitive(viewer, primitive))
-                .collect::<Result<Vec<_>, _>>()?,
-            None => Vec::new(),
-        };
+        let structures = sample_preview_structures(viewer, source, deflection, color)?;
         Ok(Self {
             source: None,
             last_revision: source.map(ViewportSketchPreviewSource::revision),
@@ -73,6 +66,22 @@ impl SketchPreviewOverlay {
 }
 
 struct HiddenPreview<'a>(&'a [SketchStructure]);
+
+fn sample_preview_structures(
+    viewer: &V3dViewer,
+    source: Option<&dyn ViewportSketchPreviewSource>,
+    deflection: f64,
+    color: &Rgba,
+) -> Result<Vec<SketchStructure>, String> {
+    match source {
+        Some(item) => item
+            .sample_preview(deflection, color)?
+            .iter()
+            .map(|primitive| sketch_structure::build_primitive(viewer, primitive))
+            .collect(),
+        None => Ok(Vec::new()),
+    }
+}
 impl Drop for HiddenPreview<'_> {
     fn drop(&mut self) {
         for structure in self.0 {
@@ -89,25 +98,31 @@ impl super::RenderView {
         let deflection = self.sketch_deflection()?;
         let revision = source.as_ref().map(|item| item.revision());
         let replacement_text = source.as_ref().and_then(|item| item.replaced_text());
-        let changed = if self
-            .preview
-            .matches(revision, deflection, &self.sketch_palette.preview)
-        {
-            self.preview.source = source;
-            false
-        } else {
-            let mut next = SketchPreviewOverlay::build_from_source(
-                &self.viewer,
-                source.as_deref(),
-                deflection,
-                &self.sketch_palette.preview,
-            )?;
-            next.source = source;
-            next.show();
-            self.preview = next;
-            true
-        };
+        let changed = self.apply_preview_source(source, revision, deflection)?;
         Ok(self.sketches.replace_text(replacement_text) || changed)
+    }
+
+    fn apply_preview_source(
+        &mut self,
+        source: Option<Box<dyn ViewportSketchPreviewSource>>,
+        revision: Option<u64>,
+        deflection: f64,
+    ) -> Result<bool, String> {
+        let color = &self.sketch_palette.preview;
+        if self.preview.matches(revision, deflection, color) {
+            self.preview.source = source;
+            return Ok(false);
+        }
+        let mut next = SketchPreviewOverlay::build_from_source(
+            &self.viewer,
+            source.as_deref(),
+            deflection,
+            color,
+        )?;
+        next.source = source;
+        next.show();
+        self.preview = next;
+        Ok(true)
     }
 
     pub(crate) fn refresh_sketch_preview(&mut self) -> Result<bool, String> {

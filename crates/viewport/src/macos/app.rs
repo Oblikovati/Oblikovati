@@ -183,6 +183,7 @@ fn add_submenu(mtm: MainThreadMarker, bar: &NSMenu, title: &str, submenu: Retain
 
 fn build_app_menu(mtm: MainThreadMarker, target: &AnyObject) -> Retained<NSMenu> {
     let menu = NSMenu::initWithTitle(mtm.alloc(), &NSString::from_str("Oblikovati"));
+    let cmd = NSEventModifierFlags::Command;
     menu.addItem(&menu_item(
         mtm,
         "Check for Updates...",
@@ -198,7 +199,7 @@ fn build_app_menu(mtm: MainThreadMarker, target: &AnyObject) -> Retained<NSMenu>
         sel!(hide:),
         "h",
         None,
-        NSEventModifierFlags::Command,
+        cmd,
     ));
     menu.addItem(&NSMenuItem::separatorItem(mtm));
     menu.addItem(&menu_item(
@@ -207,7 +208,7 @@ fn build_app_menu(mtm: MainThreadMarker, target: &AnyObject) -> Retained<NSMenu>
         sel!(oblikovatiQuit:),
         "q",
         Some(target),
-        NSEventModifierFlags::Command,
+        cmd,
     ));
     menu
 }
@@ -296,15 +297,10 @@ fn menu_item(
     target: Option<&AnyObject>,
     modifiers: NSEventModifierFlags,
 ) -> Retained<NSMenuItem> {
-    // SAFETY: `initWithTitle:action:keyEquivalent:` is the designated NSMenuItem initializer,
-    // and `action` is a valid selector on either `target` or the AppKit responder chain.
+    let (title, key_eq) = (NSString::from_str(title), NSString::from_str(key));
+    // SAFETY: `initWithTitle:action:keyEquivalent:` is the designated NSMenuItem initializer.
     let item = unsafe {
-        NSMenuItem::initWithTitle_action_keyEquivalent(
-            mtm.alloc(),
-            &NSString::from_str(title),
-            Some(action),
-            &NSString::from_str(key),
-        )
+        NSMenuItem::initWithTitle_action_keyEquivalent(mtm.alloc(), &title, Some(action), &key_eq)
     };
     if let Some(target) = target {
         // SAFETY: `target` is the retained `OblikovatiAppDelegate` living for the app lifetime.

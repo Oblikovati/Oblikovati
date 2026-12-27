@@ -45,10 +45,8 @@ impl ViewportScene {
     ) -> Result<Self, String> {
         let triangles = triangles
             .into_iter()
-            .map(|(points, normals, color, face_index)| {
-                display_triangle(points, normals, color, face_index)
-            })
-            .collect::<Result<Vec<_>, _>>()?;
+            .map(display_triangle)
+            .collect::<Result<_, _>>()?;
         let scene = Self {
             background,
             triangles,
@@ -74,35 +72,42 @@ impl ViewportScene {
     }
 }
 
+type ShadedTriangleInput = (
+    [[f64; 3]; 3],
+    Option<[[f64; 3]; 3]>,
+    [f32; 4],
+    Option<usize>,
+);
+
 fn display_triangle(
-    positions: [[f64; 3]; 3],
-    normals: Option<[[f64; 3]; 3]>,
-    color: [f32; 4],
-    face_index: Option<usize>,
+    (positions, normals, color, face_index): ShadedTriangleInput,
 ) -> Result<ViewportTriangle, String> {
-    let converted = positions.map(|point| point.map(|value| value as f32));
-    if converted.iter().flatten().any(|value| !value.is_finite()) {
-        return Err(format!(
-            "display triangle {positions:?}: expected coordinates representable as finite display floats"
-        ));
-    }
-    let converted_normals = normals.map(|n| n.map(|vec| vec.map(|value| value as f32)));
-    if converted_normals
-        .iter()
-        .flatten()
-        .flatten()
-        .any(|value| !value.is_finite())
-    {
-        return Err(format!(
-            "display triangle normals {normals:?}: expected finite display normals"
-        ));
-    }
+    let positions = finite_triple(
+        positions,
+        "display triangle",
+        "coordinates representable as finite display floats",
+    )?;
+    let normals = normals
+        .map(|n| finite_triple(n, "display triangle normals", "finite display normals"))
+        .transpose()?;
     Ok(ViewportTriangle {
-        positions: converted,
-        normals: converted_normals,
+        positions,
+        normals,
         color,
         face_index,
     })
+}
+
+fn finite_triple(
+    triple: [[f64; 3]; 3],
+    label: &str,
+    expected: &str,
+) -> Result<[[f32; 3]; 3], String> {
+    let converted = triple.map(|vec| vec.map(|value| value as f32));
+    if converted.iter().flatten().any(|value| !value.is_finite()) {
+        return Err(format!("{label} {triple:?}: expected {expected}"));
+    }
+    Ok(converted)
 }
 
 #[cfg(test)]

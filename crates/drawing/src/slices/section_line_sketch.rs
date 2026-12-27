@@ -84,11 +84,22 @@ fn extended(points: &[Point], line: [Point; 2], reach_mm: f64) -> Result<Vec<Poi
             "a cutting line with two points, got none",
         ));
     };
-    let [a, b] = line;
-    let gap = |end: &Point, at: Point| (end[0] - at[0]).hypot(end[1] - at[1]);
+    let (index, added) = nearest_extension_join(points.len(), [*first, *last], line, reach_mm)?;
+    let mut longer = points.to_vec();
+    longer.insert(index, added);
+    Ok(longer)
+}
+
+fn nearest_extension_join(
+    len: usize,
+    [first, last]: [Point; 2],
+    [a, b]: [Point; 2],
+    reach_mm: f64,
+) -> Result<(usize, Point), DomainError> {
+    let gap = |end: Point, at: Point| (end[0] - at[0]).hypot(end[1] - at[1]);
     let joins = [
-        (gap(last, a), points.len(), b),
-        (gap(last, b), points.len(), a),
+        (gap(last, a), len, b),
+        (gap(last, b), len, a),
         (gap(first, a), 0, b),
         (gap(first, b), 0, a),
     ];
@@ -97,10 +108,10 @@ fn extended(points: &[Point], line: [Point; 2], reach_mm: f64) -> Result<Vec<Poi
         let expected = format!("a line from an end of the cutting line, {first:?} or {last:?}");
         wire_err("section", format!("{expected}, got {a:?} to {b:?}"))
     };
-    let (_, index, added) = nearest.filter(|it| it.0 <= reach_mm).ok_or_else(refusal)?;
-    let mut longer = points.to_vec();
-    longer.insert(index, added);
-    Ok(longer)
+    nearest
+        .filter(|it| it.0 <= reach_mm)
+        .map(|(_, i, p)| (i, p))
+        .ok_or_else(refusal)
 }
 
 #[cfg(test)]

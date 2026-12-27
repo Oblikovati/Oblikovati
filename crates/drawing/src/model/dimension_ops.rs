@@ -114,16 +114,7 @@ impl DrawingDocument {
         let name = dimension.name.clone();
         let ann = DrawingAnnotationDefinition::Dimension(Box::new(dimension));
         ann.validate()?;
-        let sheet = self
-            .recipe_mut()
-            .sheets
-            .get_mut(sheet_index)
-            .ok_or_else(|| {
-                DrawingError(format!(
-                    "sheet index {sheet_index}: expected an existing sheet"
-                ))
-            })?;
-        sheet.annotations.push(ann);
+        self.sheet_mut_checked(sheet_index)?.annotations.push(ann);
         Ok(name)
     }
 
@@ -136,26 +127,24 @@ impl DrawingDocument {
         let ann = DrawingAnnotationDefinition::Dimension(Box::new(dimension));
         ann.validate()?;
         let target_name = ann.name().to_owned();
-        let sheet = self
-            .recipe_mut()
+        let sheet = self.sheet_mut_checked(sheet_index)?;
+        let slot = find_annotation_slot(&mut sheet.annotations, &target_name)?;
+        *slot = ann;
+        Ok(())
+    }
+
+    fn sheet_mut_checked(
+        &mut self,
+        sheet_index: usize,
+    ) -> Result<&mut super::DrawingSheetRecipe, DrawingError> {
+        self.recipe_mut()
             .sheets
             .get_mut(sheet_index)
             .ok_or_else(|| {
                 DrawingError(format!(
                     "sheet index {sheet_index}: expected an existing sheet"
                 ))
-            })?;
-        let slot = sheet
-            .annotations
-            .iter_mut()
-            .find(|existing| existing.name() == target_name)
-            .ok_or_else(|| {
-                DrawingError(format!(
-                    "drawing dimension {target_name:?}: expected an existing dimension on sheet"
-                ))
-            })?;
-        *slot = ann;
-        Ok(())
+            })
     }
 
     /// Generate the next unique baseline dimension set identifier on a sheet.
@@ -217,11 +206,7 @@ impl DrawingDocument {
                 "dimension style name \"\": expected a non-empty name".into(),
             ));
         }
-        let default_style = self.default_dimension_style();
-        let styles = &mut self.recipe_mut().dimension_styles;
-        if styles.is_empty() {
-            styles.push(default_style);
-        }
+        let styles = self.ensure_local_styles();
         if let Some(existing) = styles.iter_mut().find(|s| s.name == style.name) {
             *existing = style;
         } else {
@@ -243,30 +228,56 @@ impl DrawingDocument {
                 "copied dimension style name \"\": expected a non-empty name".into(),
             ));
         }
-        let default_style = self.default_dimension_style();
-        let styles = &mut self.recipe_mut().dimension_styles;
-        if styles.is_empty() {
-            styles.push(default_style);
-        }
-        if styles.iter().any(|s| s.name == trimmed) {
-            return Err(DrawingError(format!(
-                "dimension style {trimmed:?}: already exists in this drawing"
-            )));
-        }
-        let source = styles
-            .iter()
-            .find(|s| s.name == source_name)
-            .cloned()
-            .ok_or_else(|| {
-                DrawingError(format!(
-                    "dimension style {source_name:?}: expected an existing style to copy"
-                ))
-            })?;
-        let mut copy = source;
+        let styles = self.ensure_local_styles();
+        let mut copy = find_style_to_copy(styles, source_name, trimmed)?;
         copy.name = trimmed.to_owned();
         copy.is_standard = false;
         copy.in_standard = in_standard;
         styles.push(copy.clone());
         Ok(copy)
     }
+
+    fn ensure_local_styles(&mut self) -> &mut Vec<DrawingDimensionStyle> {
+        let default_style = self.default_dimension_style();
+        let styles = &mut self.recipe_mut().dimension_styles;
+        if styles.is_empty() {
+            styles.push(default_style);
+        }
+        styles
+    }
+}
+
+fn find_annotation_slot<'a>(
+    annotations: &'a mut [DrawingAnnotationDefinition],
+    target_name: &str,
+) -> Result<&'a mut DrawingAnnotationDefinition, DrawingError> {
+    annotations
+        .iter_mut()
+        .find(|existing| existing.name() == target_name)
+        .ok_or_else(|| {
+            DrawingError(format!(
+                "drawing dimension {target_name:?}: expected an existing dimension on sheet"
+            ))
+        })
+}
+
+fn find_style_to_copy(
+    styles: &[DrawingDimensionStyle],
+    source_name: &str,
+    new_name: &str,
+) -> Result<DrawingDimensionStyle, DrawingError> {
+    if styles.iter().any(|s| s.name == new_name) {
+        return Err(DrawingError(format!(
+            "dimension style {new_name:?}: already exists in this drawing"
+        )));
+    }
+    styles
+        .iter()
+        .find(|s| s.name == source_name)
+        .cloned()
+        .ok_or_else(|| {
+            DrawingError(format!(
+                "dimension style {source_name:?}: expected an existing style to copy"
+            ))
+        })
 }

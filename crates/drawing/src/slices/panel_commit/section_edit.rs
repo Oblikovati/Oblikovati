@@ -44,24 +44,28 @@ pub(super) const fn menu_spec(
     sections: &'static [SectionBlueprint],
 ) -> DrawingSliceSpec {
     DrawingSliceSpec {
-        meta: DrawingSliceMeta {
-            command_id,
-            label,
-            tab: "",
-            category: "",
-            alias: "",
-            primary_word: "",
-            aliases: &[],
-            syntax: "",
-            prompt: label,
-            options: &["DONE"],
-            default_chord: None,
-            button_style: SMALL_ICON_BUTTON,
-            min_picks: 0,
-            wire_endpoints: &[],
-        },
+        meta: menu_meta(command_id, label),
         sections,
         primary_quantity_id: None,
+    }
+}
+
+const fn menu_meta(command_id: &'static str, label: &'static str) -> DrawingSliceMeta {
+    DrawingSliceMeta {
+        command_id,
+        label,
+        tab: "",
+        category: "",
+        alias: "",
+        primary_word: "",
+        aliases: &[],
+        syntax: "",
+        prompt: label,
+        options: &["DONE"],
+        default_chord: None,
+        button_style: SMALL_ICON_BUTTON,
+        min_picks: 0,
+        wire_endpoints: &[],
     }
 }
 

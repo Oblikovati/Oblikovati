@@ -13,21 +13,11 @@ impl DrawingDocument {
         view.validate()?;
         if view.kind != DRAWING_VIEW_DRAFT && self.model_reference().is_empty() {
             return Err(DrawingError(
-                "model reference \"\": expected a referenced document before adding model-dependent drawing views"
-                    .into(),
+                "model reference \"\": expected a referenced document before adding model-dependent drawing views".into(),
             ));
         }
         let target = self.sheet_mut(sheet)?;
-        if target
-            .views
-            .iter()
-            .any(|existing| existing.name == view.name)
-        {
-            return Err(DrawingError(format!(
-                "view {:?}: expected a unique name within sheet {sheet}",
-                view.name
-            )));
-        }
+        ensure_unique_view_name(&target.views, sheet, &view.name)?;
         target.views.push(view);
         Ok(())
     }
@@ -79,23 +69,31 @@ impl DrawingDocument {
                 "drawing: cannot align view {name:?} to itself"
             )));
         }
-        let target = self.sheet_mut(sheet)?;
-        let index = view_index(target, name)?;
-        let anchor_view = &target.views[view_index(target, anchor)?];
-        let middle = [anchor_view.center_x_mm, anchor_view.center_y_mm];
-        let view = &mut target.views[index];
-        move_in_line(view, middle, alignment)?;
-        let comes_back = view.kind == DRAWING_VIEW_PROJECTED && view.alignment_broken;
-        view.aligned_to = Some(anchor.to_owned());
-        view.alignment = Some(alignment.to_owned());
-        view.alignment_broken = false;
-        if let Some(just) = justification {
-            view.justification = Some(just.to_owned());
-        }
-        if comes_back {
+        if self.apply_view_alignment(sheet, name, anchor, alignment, justification)? {
             self.set_projected_view_alignment(sheet, name, false, "", Some(anchor))?;
         }
         Ok(())
+    }
+
+    fn apply_view_alignment(
+        &mut self,
+        sheet: usize,
+        name: &str,
+        anchor: &str,
+        alignment: &str,
+        justification: Option<&str>,
+    ) -> Result<bool, DrawingError> {
+        let target = self.sheet_mut(sheet)?;
+        let (index, anchor_idx) = (view_index(target, name)?, view_index(target, anchor)?);
+        let middle = [
+            target.views[anchor_idx].center_x_mm,
+            target.views[anchor_idx].center_y_mm,
+        ];
+        let view = &mut target.views[index];
+        move_in_line(view, middle, alignment)?;
+        let comes_back = view.kind == DRAWING_VIEW_PROJECTED && view.alignment_broken;
+        set_alignment_fields(view, anchor, alignment, justification);
+        Ok(comes_back)
     }
 
     fn free_view(
@@ -107,9 +105,7 @@ impl DrawingDocument {
         let target = self.sheet_mut(sheet)?;
         let index = view_index(target, name)?;
         let view = &mut target.views[index];
-        view.aligned_to = None;
-        view.alignment = None;
-        view.alignment_broken = true;
+        (view.aligned_to, view.alignment, view.alignment_broken) = (None, None, true);
         if let Some(just) = justification {
             view.justification = Some(just.to_owned());
         }
@@ -118,6 +114,180 @@ impl DrawingDocument {
             self.set_projected_view_alignment(sheet, name, true, "", None)?;
         }
         Ok(())
+    }
+}
+
+fn set_alignment_fields(
+    view: &mut DrawingBaseViewDefinition,
+    anchor: &str,
+    alignment: &str,
+    justification: Option<&str>,
+) {
+    view.aligned_to = Some(anchor.to_owned());
+    view.alignment = Some(alignment.to_owned());
+    view.alignment_broken = false;
+    if let Some(just) = justification {
+        view.justification = Some(just.to_owned());
+    }
+}
+
+fn ensure_unique_view_name(
+    views: &[DrawingBaseViewDefinition],
+    sheet: usize,
+    name: &str,
+) -> Result<(), DrawingError> {
+    if views.iter().any(|existing| existing.name == name) {
+        return Err(DrawingError(format!(
+            "view {name:?}: expected a unique name within sheet {sheet}"
+        )));
+    }
+    Ok(())
+}
+
+pub(super) fn commit_base_view_edit(
+    sheet: usize,
+    target: &mut super::DrawingSheetRecipe,
+    index: usize,
+    edit: super::DrawingBaseViewEdit<'_>,
+    standard: oblikovati_api::types::DraftingStandard,
+) -> Result<(), DrawingError> {
+    let prev = &target.views[index];
+    let (old_name, old_ori) = (prev.name.clone(), prev.orientation);
+    let base_center = [prev.center_x_mm, prev.center_y_mm];
+    let updated = apply_base_view_edit(sheet, &target.views, index, edit)?;
+    let (new_name, new_ori, new_scale) = (updated.name.clone(), updated.orientation, updated.scale);
+    target.views[index] = updated;
+    cascade_base_view_edit(
+        &mut target.views,
+        CascadeCtx {
+            old_name: &old_name,
+            new_name: &new_name,
+            old_ori,
+            new_ori,
+            base_center,
+            new_scale,
+            standard,
+        },
+    );
+    Ok(())
+}
+
+struct CascadeCtx<'a> {
+    old_name: &'a str,
+    new_name: &'a str,
+    old_ori: oblikovati_api::types::BaseViewOrientation,
+    new_ori: oblikovati_api::types::BaseViewOrientation,
+    base_center: [f64; 2],
+    new_scale: f64,
+    standard: oblikovati_api::types::DraftingStandard,
+}
+
+fn apply_base_view_edit(
+    sheet: usize,
+    views: &[DrawingBaseViewDefinition],
+    index: usize,
+    edit: super::DrawingBaseViewEdit<'_>,
+) -> Result<DrawingBaseViewDefinition, DrawingError> {
+    let mut updated = views[index].clone();
+    apply_edited_name(sheet, views, &mut updated, edit.name)?;
+    apply_edited_properties(views, &mut updated, &edit)?;
+    updated.validate()?;
+    Ok(updated)
+}
+
+fn apply_edited_properties(
+    views: &[DrawingBaseViewDefinition],
+    updated: &mut DrawingBaseViewDefinition,
+    edit: &super::DrawingBaseViewEdit<'_>,
+) -> Result<(), DrawingError> {
+    updated.orientation = edit.orientation.unwrap_or(updated.orientation);
+    updated.scale = edit.scale.unwrap_or(updated.scale);
+    updated.style = edit.style.unwrap_or(updated.style);
+    if let Some(linked) = edit.scale_from_base {
+        apply_scale_link(views, updated, linked);
+    }
+    if edit.show_label.is_some() || edit.label_text.is_some() {
+        let label = super::DrawingViewLabelEdit {
+            text: edit.label_text,
+            show_label: edit.show_label,
+            ..Default::default()
+        };
+        updated.set_label(label)?;
+    }
+    Ok(())
+}
+
+fn apply_edited_name(
+    sheet: usize,
+    views: &[DrawingBaseViewDefinition],
+    updated: &mut DrawingBaseViewDefinition,
+    next_name: Option<&str>,
+) -> Result<(), DrawingError> {
+    let Some(next_name) = next_name.filter(|n| !n.trim().is_empty()) else {
+        return Ok(());
+    };
+    if let Some(detail) = updated.detail.as_mut() {
+        detail.identifier = next_name.trim().into();
+    } else if let Some(section) = updated.section.as_mut() {
+        section.identifier = next_name.trim().into();
+    } else if next_name != updated.name {
+        ensure_unique_view_name(views, sheet, next_name)?;
+        updated.name = next_name.into();
+    }
+    Ok(())
+}
+
+fn apply_scale_link(
+    views: &[DrawingBaseViewDefinition],
+    updated: &mut DrawingBaseViewDefinition,
+    linked: bool,
+) {
+    let Some(parent_name) = updated.parent_view.as_deref() else {
+        return;
+    };
+    updated.independent_scale = !linked;
+    if let Some(detail) = updated.detail.as_mut() {
+        detail.scale_from_base = linked;
+    }
+    if let Some(section) = updated.section.as_mut() {
+        section.scale_from_base = linked;
+    }
+    if linked && let Some(parent) = views.iter().find(|v| v.name == parent_name) {
+        updated.scale = parent.scale;
+    }
+}
+
+fn cascade_base_view_edit(views: &mut [DrawingBaseViewDefinition], ctx: CascadeCtx<'_>) {
+    for child in views
+        .iter_mut()
+        .filter(|c| c.parent_view.as_deref() == Some(ctx.old_name))
+    {
+        child.parent_view = Some(ctx.new_name.to_owned());
+        if child.scale_from_base() {
+            child.scale = ctx.new_scale;
+        }
+        if ctx.new_ori != ctx.old_ori {
+            cascade_child_orientation(child, ctx.new_ori, ctx.base_center, ctx.standard);
+        }
+    }
+}
+
+fn cascade_child_orientation(
+    child: &mut DrawingBaseViewDefinition,
+    new_ori: oblikovati_api::types::BaseViewOrientation,
+    base_center: [f64; 2],
+    standard: oblikovati_api::types::DraftingStandard,
+) {
+    if child.detail.is_some() {
+        child.orientation = new_ori;
+    } else if child.kind == oblikovati_api::types::DRAWING_VIEW_PROJECTED
+        && !child.independent_orientation
+    {
+        let dir = super::ProjectedDirection::from_offset(
+            base_center,
+            [child.center_x_mm, child.center_y_mm],
+        );
+        child.orientation = super::projected_orientation(new_ori, dir, standard);
     }
 }
 

@@ -28,6 +28,14 @@ impl NativeImageLayout {
         })
     }
     pub(super) fn rgba(&self, bytes: &[u8], extent: [u16; 2]) -> Result<Vec<u8>, String> {
+        let length = self.validate_rgba_input(bytes.len(), extent)?;
+        let mut rgba = super::super::rgba_buffer(i32::from(extent[0]), i32::from(extent[1]))?;
+        for row in bytes[..length].chunks_exact(self.row_bytes) {
+            self.append_row(&mut rgba, row, extent[0]);
+        }
+        Ok(rgba)
+    }
+    fn validate_rgba_input(&self, byte_len: usize, extent: [u16; 2]) -> Result<usize, String> {
         if extent[0] != self.width || extent[1] == 0 {
             return Err(format!(
                 "native capture extent {extent:?}: expected width {} and positive height",
@@ -35,19 +43,13 @@ impl NativeImageLayout {
             ));
         }
         let (length, padded) = expected_image_bytes(self.row_bytes, extent[1])?;
-        if bytes.len() != padded {
+        if byte_len != padded {
             return Err(format!(
-                "native capture bytes {}, extent {extent:?}, stride {}: expected {} padded bytes",
-                bytes.len(),
-                self.row_bytes,
-                padded
+                "native capture bytes {byte_len}, extent {extent:?}, stride {}: expected {padded} padded bytes",
+                self.row_bytes
             ));
         }
-        let mut rgba = super::super::rgba_buffer(i32::from(extent[0]), i32::from(extent[1]))?;
-        for row in bytes[..length].chunks_exact(self.row_bytes) {
-            self.append_row(&mut rgba, row, extent[0]);
-        }
-        Ok(rgba)
+        Ok(length)
     }
     fn append_row(&self, rgba: &mut Vec<u8>, row: &[u8], width: u16) {
         let pixels = &row[..usize::from(width) * self.pixel_bytes];

@@ -10,29 +10,35 @@ pub(super) struct WindowFrame {
 impl WindowFrame {
     pub(super) fn from_rgba(extent: [u32; 2], rgba: &[u8]) -> Result<Self, String> {
         let [width, height] = valid_extent(extent)?;
-        if (width as usize)
+        let expected = (width as usize)
             .checked_mul(height as usize)
-            .and_then(|area| area.checked_mul(4))
-            != Some(rgba.len())
-        {
+            .and_then(|area| area.checked_mul(4));
+        if expected != Some(rgba.len()) {
             return Err(format!(
                 "viewport frame {} bytes: expected RGBA for {extent:?}",
                 rgba.len()
             ));
         }
         let mut bgra = rgba.to_vec();
-        let (pixels, _) = bgra.as_chunks_mut::<4>();
-        for pixel in pixels {
-            pixel.swap(0, 2);
-        }
-        let mut info = BITMAPINFO::default();
-        info.bmiHeader.biSize = size_of::<BITMAPINFOHEADER>() as u32;
-        info.bmiHeader.biWidth = width;
-        info.bmiHeader.biHeight = -height;
-        info.bmiHeader.biPlanes = 1;
-        info.bmiHeader.biBitCount = 32;
-        Ok(Self { info, bgra })
+        bgra.as_chunks_mut::<4>()
+            .0
+            .iter_mut()
+            .for_each(|p| p.swap(0, 2));
+        Ok(Self {
+            info: top_down_bitmap_info(width, height),
+            bgra,
+        })
     }
+}
+
+fn top_down_bitmap_info(width: i32, height: i32) -> BITMAPINFO {
+    let mut info = BITMAPINFO::default();
+    info.bmiHeader.biSize = size_of::<BITMAPINFOHEADER>() as u32;
+    info.bmiHeader.biWidth = width;
+    info.bmiHeader.biHeight = -height;
+    info.bmiHeader.biPlanes = 1;
+    info.bmiHeader.biBitCount = 32;
+    info
 }
 
 pub(super) fn paint(hwnd: HWND, frame: Option<&WindowFrame>) {
@@ -40,28 +46,39 @@ pub(super) fn paint(hwnd: HWND, frame: Option<&WindowFrame>) {
     // BeginPaint validates the update region. The DIB buffer lives through EndPaint.
     unsafe {
         let dc = BeginPaint(hwnd, &mut paint);
-        if let Some(frame) = frame {
-            let mut client = RECT::default();
-            GetClientRect(hwnd, &mut client);
-            StretchDIBits(
-                dc,
-                0,
-                0,
-                client.right,
-                client.bottom,
-                0,
-                0,
-                frame.info.bmiHeader.biWidth,
-                -frame.info.bmiHeader.biHeight,
-                frame.bgra.as_ptr().cast(),
-                &frame.info,
-                DIB_RGB_COLORS,
-                SRCCOPY,
-            );
-        } else {
-            FillRect(dc, &paint.rcPaint, GetStockObject(BLACK_BRUSH));
+        match frame {
+            Some(frame) => paint_dib_frame(hwnd, dc, frame),
+            None => {
+                FillRect(dc, &paint.rcPaint, GetStockObject(BLACK_BRUSH));
+            }
         }
         EndPaint(hwnd, &paint);
+    }
+}
+
+unsafe fn paint_dib_frame(
+    hwnd: HWND,
+    dc: windows_sys::Win32::Graphics::Gdi::HDC,
+    frame: &WindowFrame,
+) {
+    let mut client = RECT::default();
+    unsafe {
+        GetClientRect(hwnd, &mut client);
+        StretchDIBits(
+            dc,
+            0,
+            0,
+            client.right,
+            client.bottom,
+            0,
+            0,
+            frame.info.bmiHeader.biWidth,
+            -frame.info.bmiHeader.biHeight,
+            frame.bgra.as_ptr().cast(),
+            &frame.info,
+            DIB_RGB_COLORS,
+            SRCCOPY,
+        );
     }
 }
 

@@ -119,6 +119,29 @@ fn default_auto_wrap_count() -> u32 {
     20
 }
 
+fn default_column(idx: usize) -> TableColumnDefinition {
+    TableColumnDefinition {
+        id: idx,
+        heading: format!("Column {}", idx + 1),
+        width_mm: default_column_width_mm(),
+        heading_justification: TableJustification::Center,
+        value_justification: TableJustification::Left,
+        use_default_formatting: true,
+        unit_format: TableColumnUnitFormat::default(),
+    }
+}
+
+fn blank_row(cols: usize) -> TableRowDefinition {
+    TableRowDefinition {
+        cells: vec![String::new(); cols],
+        visible: true,
+        wrap_at_row: false,
+        source_derived: false,
+        source_key: None,
+        static_value: false,
+    }
+}
+
 impl DrawingGeneralTableDefinition {
     /// Construct an empty general table with `column_count` columns and `row_count` blank rows.
     pub fn empty(
@@ -128,29 +151,19 @@ impl DrawingGeneralTableDefinition {
         row_count: usize,
     ) -> Self {
         let cols = column_count.max(1);
-        let columns = (0..cols)
-            .map(|idx| TableColumnDefinition {
-                id: idx,
-                heading: format!("Column {}", idx + 1),
-                width_mm: default_column_width_mm(),
-                heading_justification: TableJustification::Center,
-                value_justification: TableJustification::Left,
-                use_default_formatting: true,
-                unit_format: TableColumnUnitFormat::default(),
-            })
-            .collect();
-        let rows = (0..row_count)
-            .map(|_| TableRowDefinition {
-                cells: vec![String::new(); cols],
-                visible: true,
-                wrap_at_row: false,
-                source_derived: false,
-                source_key: None,
-                static_value: false,
-            })
-            .collect();
+        let columns = (0..cols).map(default_column).collect();
+        let rows = (0..row_count).map(|_| blank_row(cols)).collect();
+        Self::with_cells(name.into(), origin_mm, columns, rows)
+    }
+
+    fn with_cells(
+        name: String,
+        origin_mm: [f64; 2],
+        columns: Vec<TableColumnDefinition>,
+        rows: Vec<TableRowDefinition>,
+    ) -> Self {
         Self {
-            name: name.into(),
+            name,
             origin_mm,
             title: default_title(),
             show_title: true,
@@ -171,6 +184,7 @@ impl DrawingGeneralTableDefinition {
         }
     }
 
+    /// Return the base filename of the linked CSV source, if any.
     pub fn source_filename(&self) -> Option<String> {
         match &self.source {
             TableDataSource::Empty => None,
@@ -181,6 +195,7 @@ impl DrawingGeneralTableDefinition {
         }
     }
 
+    /// Return the full path of the linked CSV source, if any.
     pub fn csv_path(&self) -> Option<&str> {
         match &self.source {
             TableDataSource::Empty => None,
@@ -188,6 +203,7 @@ impl DrawingGeneralTableDefinition {
         }
     }
 
+    /// Return the browser display label, appending the CSV filename when linked.
     pub fn browser_label(&self) -> String {
         match self.source_filename() {
             Some(file) => format!("{} ({file})", self.name),
@@ -195,6 +211,7 @@ impl DrawingGeneralTableDefinition {
         }
     }
 
+    /// Validate the table name, origin, columns, and positive dimensions.
     pub fn validate(&self) -> Result<(), DrawingError> {
         require_label("general table name", &self.name)?;
         if !self.origin_mm[0].is_finite() || !self.origin_mm[1].is_finite() {
@@ -228,6 +245,7 @@ impl DrawingGeneralTableDefinition {
 }
 
 impl DrawingDocument {
+    /// Return all general tables placed on the given sheet.
     pub fn general_tables_on_sheet(&self, sheet: usize) -> Vec<&DrawingGeneralTableDefinition> {
         let Some(recipe) = self.sheets().get(sheet) else {
             return Vec::new();
@@ -242,6 +260,7 @@ impl DrawingDocument {
             .collect()
     }
 
+    /// Look up a general table on the given sheet by its exact name.
     pub fn general_table(
         &self,
         sheet: usize,
@@ -252,6 +271,7 @@ impl DrawingDocument {
             .find(|t| t.name == name)
     }
 
+    /// Allocate the next unique general table name on the sheet starting from `base`.
     pub fn next_general_table_name(&self, sheet: usize, base: &str) -> String {
         let Some(recipe) = self.sheets().get(sheet) else {
             return base.to_owned();
@@ -270,6 +290,7 @@ impl DrawingDocument {
         }
     }
 
+    /// Validate and append a general table to the sheet, returning its assigned name.
     pub fn add_general_table(
         &mut self,
         sheet: usize,
@@ -290,6 +311,7 @@ impl DrawingDocument {
         Ok(name)
     }
 
+    /// Validate and replace an existing general table on the sheet by name.
     pub fn update_general_table(
         &mut self,
         sheet: usize,
@@ -309,6 +331,7 @@ impl DrawingDocument {
         Ok(())
     }
 
+    /// Refresh every general table on the sheet linked to `csv_path`, returning the updated count.
     pub fn update_general_tables_for_csv(
         &mut self,
         sheet: usize,

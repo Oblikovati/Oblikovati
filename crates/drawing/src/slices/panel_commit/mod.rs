@@ -222,38 +222,82 @@ pub(super) fn commit_panel(
     source: Option<&str>,
 ) -> Result<String, DomainError> {
     let input = PanelInput::of(tool);
-    match tool.command_id() {
-        "Drawing.AddSheet" => sheet::commit(doc, &input, tool.launch_mode()),
-        "Drawing.CreateSheetFormat" => sheet::commit_format(doc, &input, tool.launch_mode()),
-        "Drawing.AddNote" => notes::commit_note(doc, &input, tool.launch_mode()),
-        "Drawing.LeaderText" => notes::commit_leader(doc, &input, tool.launch_mode()),
-        "Drawing.GeneralTable" => table::add_table(doc, &input, source),
+    let mode = tool.launch_mode();
+    if let Some(res) = try_commit_sheet_or_view(doc, tool.command_id(), &input, mode, source) {
+        return res;
+    }
+    commit_panel_annotation(doc, tool.command_id(), &input, mode)
+}
+
+fn try_commit_sheet_or_view(
+    doc: &mut DrawingDocument,
+    cmd: &str,
+    input: &PanelInput,
+    mode: ToolLaunchMode,
+    source: Option<&str>,
+) -> Option<Result<String, DomainError>> {
+    Some(match cmd {
+        "Drawing.AddSheet" => sheet::commit(doc, input, mode),
+        "Drawing.CreateSheetFormat" => sheet::commit_format(doc, input, mode),
+        "Drawing.AddNote" => notes::commit_note(doc, input, mode),
+        "Drawing.LeaderText" => notes::commit_leader(doc, input, mode),
+        "Drawing.GeneralTable" => table::add_table(doc, input, source),
+        "Drawing.EditSection" => section_edit::commit(doc, input, mode),
+        "Drawing.EditDetail" => detail_edit::commit(doc, input, mode),
+        _ if is_view_command(cmd) => views::commit(doc, input, mode),
+        _ => return None,
+    })
+}
+
+fn is_view_command(cmd: &str) -> bool {
+    matches!(
+        cmd,
         "Drawing.BaseView"
-        | "Drawing.ProjectedView"
-        | "Drawing.SectionView"
-        | "Drawing.DetailView"
-        | "Drawing.AuxiliaryView" => views::commit(doc, &input, tool.launch_mode()),
-        "Drawing.EditSection" => section_edit::commit(doc, &input, tool.launch_mode()),
-        "Drawing.EditDetail" => detail_edit::commit(doc, &input, tool.launch_mode()),
-        "Drawing.SectionArrowhead" => {
-            section_edit::commit_arrowhead(doc, &input, tool.launch_mode())
-        }
-        ordinate_edit::COMMAND => ordinate_edit::commit(doc, &input, tool.launch_mode()),
-        dimension_arrow::COMMAND => dimension_arrow::commit(doc, &input, tool.launch_mode()),
-        unit_attributes::COMMAND => unit_attributes::commit(doc, &input, tool.launch_mode()),
-        "Drawing.BreakView" => breaks::commit(doc, &input, tool.launch_mode()),
-        "Drawing.BreakOutView" => break_outs::commit(doc, &input, tool.launch_mode()),
-        "Drawing.SliceView" => view_changes::commit_slice(doc, &input, tool.launch_mode()),
-        "Drawing.AddCenterline" => add_centerlines(doc, &input),
-        "Drawing.SetModelReference" => set_model(doc, &input),
-        "Drawing.SetStandard" => set_standard(doc, &input),
-        "Drawing.OverlayView" => overlays::commit(doc, &input, tool.launch_mode()),
-        "Drawing.GeneralDimension" => dimension::edit(doc, &input, tool.launch_mode()),
+            | "Drawing.ProjectedView"
+            | "Drawing.SectionView"
+            | "Drawing.DetailView"
+            | "Drawing.AuxiliaryView"
+    )
+}
+
+fn commit_panel_annotation(
+    doc: &mut DrawingDocument,
+    cmd: &str,
+    input: &PanelInput,
+    mode: ToolLaunchMode,
+) -> Result<String, DomainError> {
+    if let Some(res) = try_commit_view_modifier(doc, cmd, input, mode) {
+        return res;
+    }
+    match cmd {
+        "Drawing.SectionArrowhead" => section_edit::commit_arrowhead(doc, input, mode),
+        ordinate_edit::COMMAND => ordinate_edit::commit(doc, input, mode),
+        dimension_arrow::COMMAND => dimension_arrow::commit(doc, input, mode),
+        unit_attributes::COMMAND => unit_attributes::commit(doc, input, mode),
+        "Drawing.GeneralDimension" => dimension::edit(doc, input, mode),
         other => Err(wire_err(
             "commit",
             format!("a command that can put an item on the sheet from its panel, got {other:?}"),
         )),
     }
+}
+
+fn try_commit_view_modifier(
+    doc: &mut DrawingDocument,
+    cmd: &str,
+    input: &PanelInput,
+    mode: ToolLaunchMode,
+) -> Option<Result<String, DomainError>> {
+    Some(match cmd {
+        "Drawing.BreakView" => breaks::commit(doc, input, mode),
+        "Drawing.BreakOutView" => break_outs::commit(doc, input, mode),
+        "Drawing.SliceView" => view_changes::commit_slice(doc, input, mode),
+        "Drawing.AddCenterline" => add_centerlines(doc, input),
+        "Drawing.SetModelReference" => set_model(doc, input),
+        "Drawing.SetStandard" => set_standard(doc, input),
+        "Drawing.OverlayView" => overlays::commit(doc, input, mode),
+        _ => return None,
+    })
 }
 
 fn add_centerlines(doc: &mut DrawingDocument, input: &PanelInput) -> Result<String, DomainError> {

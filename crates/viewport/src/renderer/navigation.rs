@@ -32,7 +32,7 @@ impl RenderView {
         let candidate = Handle::new(previous.copy_members());
         self.view
             .set_camera(&candidate)
-            .map_err(|cause| cause.to_string())?;
+            .map_err(|c| c.to_string())?;
         if matches!(
             command,
             ViewportNavigation::Fit { .. } | ViewportNavigation::Home { .. }
@@ -43,15 +43,24 @@ impl RenderView {
             .apply_navigation(command)
             .and_then(|()| self.apply_fit_region(framing))
             .and_then(|()| self.camera_state().validate());
-        if let Err(cause) = outcome {
-            self.view.set_camera(&previous).map_err(|rollback| {
-                format!("navigation {command:?}: {cause}; camera restore: {rollback}")
-            })?;
-            return Err(format!(
-                "navigation {command:?}: expected a valid camera: {cause}"
-            ));
-        }
-        Ok(())
+        self.finish_navigation(command, &previous, outcome)
+    }
+
+    fn finish_navigation(
+        &self,
+        command: ViewportNavigation,
+        previous: &Handle<Graphic3dCamera>,
+        outcome: Result<(), String>,
+    ) -> Result<(), String> {
+        let Err(cause) = outcome else {
+            return Ok(());
+        };
+        self.view
+            .set_camera(previous)
+            .map_err(|rb| format!("navigation {command:?}: {cause}; camera restore: {rb}"))?;
+        Err(format!(
+            "navigation {command:?}: expected a valid camera: {cause}"
+        ))
     }
     /// The same displayed bounds Fit uses, with the transient preview excluded.
     pub(crate) fn fit_visible_bounds(&self) -> Result<[[f64; 3]; 2], String> {

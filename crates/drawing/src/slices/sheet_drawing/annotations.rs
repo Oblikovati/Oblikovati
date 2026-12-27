@@ -72,6 +72,11 @@ fn draw_symbol(
     if let Some(table) = annotation.authored_table_presentation() {
         draw_table(pen, &table);
     }
+    draw_feature_symbols(pen, annotation);
+    revision_symbol(pen, doc, sheet, annotation);
+}
+
+fn draw_feature_symbols(pen: &mut dyn SheetPen, annotation: &DrawingAnnotationDefinition) {
     if let Some(symbol) = annotation.surface_texture_presentation() {
         lines(pen, INK, &symbol.segments_mm);
         centred(pen, symbol.text_center_mm, symbol.roughness);
@@ -81,7 +86,6 @@ fn draw_symbol(
         closed(pen, &datum.triangle_mm);
         centred(pen, datum.text_center_mm, datum.letter);
     }
-    revision_symbol(pen, doc, sheet, annotation);
 }
 
 fn revision_symbol(
@@ -91,25 +95,28 @@ fn revision_symbol(
     annotation: &DrawingAnnotationDefinition,
 ) {
     let cloud = annotation.revision_cloud_presentation();
-    // The callers refuse a sheet without a size before they draw it.
     if let (Some(cloud), Ok(size)) = (cloud, doc.sheets()[sheet].dimensions_mm()) {
         lines(pen, INK, &cloud.visible_segments(size, CLOUD_STEP_MM));
         centred(pen, cloud.label_center_mm(), cloud.tag);
     }
     if let DrawingAnnotationDefinition::RevisionTag {
-        x_mm: x,
-        y_mm: y,
+        x_mm,
+        y_mm,
         revision,
         ..
     } = annotation
     {
-        let r = BALLOON_RADIUS_MM;
-        closed(
-            pen,
-            &[[x - r, y - 0.5 * r], [x + r, y - 0.5 * r], [*x, y + r]],
-        );
-        centred(pen, [*x, *y], revision);
+        draw_revision_tag(pen, [*x_mm, *y_mm], revision);
     }
+}
+
+fn draw_revision_tag(pen: &mut dyn SheetPen, [x, y]: [f64; 2], revision: &str) {
+    let r = BALLOON_RADIUS_MM;
+    closed(
+        pen,
+        &[[x - r, y - 0.5 * r], [x + r, y - 0.5 * r], [x, y + r]],
+    );
+    centred(pen, [x, y], revision);
 }
 
 pub(super) fn draw_table(pen: &mut dyn SheetPen, table: &DrawingTablePresentation) {

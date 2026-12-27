@@ -453,18 +453,24 @@ pub(super) fn to_sheet_info(
 ) -> Result<SheetInfo, DomainError> {
     let [size, orientation, corner] = sheet.paper_spelling().map_err(|e| wire_err("sheet", e))?;
     let [width_mm, height_mm] = sheet.dimensions_mm().map_err(|e| wire_err("sheet", e))?;
-    Ok(SheetInfo {
+    let mut info = SheetInfo {
         name: sheet.name.clone(),
         size: size.into(),
         orientation: orientation.into(),
         width_mm,
         height_mm,
         active,
-        has_border: sheet.border,
-        has_title_block: !sheet.title_block.is_empty(),
-        revision: sheet.revision.clone(),
-        title_block_location: corner.into(),
-        border_h_zones: sheet.border_h_zones,
-        border_v_zones: sheet.border_v_zones,
-    })
+        ..SheetInfo::default()
+    };
+    populate_sheet_chrome(&mut info, sheet, corner);
+    Ok(info)
+}
+
+fn populate_sheet_chrome(info: &mut SheetInfo, sheet: &DrawingSheetRecipe, corner: &str) {
+    info.has_border = sheet.border;
+    info.has_title_block = !sheet.title_block.is_empty();
+    info.revision = sheet.revision.clone();
+    info.title_block_location = corner.into();
+    info.border_h_zones = sheet.border_h_zones;
+    info.border_v_zones = sheet.border_v_zones;
 }

@@ -77,14 +77,10 @@ impl Viewport {
             .iter()
             .map(|view| self.related_event_window(view))
             .collect::<Result<Vec<_>, _>>()?;
-        wait_for_native_sources(
-            main,
-            &additional,
-            wake,
-            timeout,
-            #[cfg(target_os = "linux")]
-            clipboard,
-        )
+        #[cfg(target_os = "linux")]
+        return wait_for_native_sources(main, &additional, wake, timeout, clipboard);
+        #[cfg(not(target_os = "linux"))]
+        wait_for_native_sources(main, &additional, wake, timeout)
     }
 
     fn related_event_window<'a>(&self, other: &'a Self) -> Result<&'a NativeWindow, String> {
@@ -107,25 +103,42 @@ pub(crate) fn wait_for_native_sources<W: crate::linux::LinuxEventSource>(
     clipboard: Option<&crate::NativeClipboardEndpoint>,
 ) -> Result<ViewportReady, String> {
     let windows = std::iter::once(main).chain(additional.iter().copied());
-    for window in windows.clone() {
-        if !window.pending()? {
-            continue;
-        }
+    if any_window_pending(windows.clone())? {
         return Ok(ViewportReady {
             native_events: true,
             worker_wake: wake.consume()?,
         });
     }
-    let timeout = windows
-        .clone()
-        .filter_map(W::next_input_timeout)
-        .chain(timeout)
-        .min();
+    let wait = min_window_timeout(windows.clone(), timeout);
     let sources = windows.map(W::descriptor).collect::<Result<Vec<_>, _>>()?;
     match clipboard {
-        Some(clipboard) => clipboard.wait_with_sources(wake, &sources, timeout),
-        None => wake.wait_sources(&sources, timeout),
+        Some(clipboard) => clipboard.wait_with_sources(wake, &sources, wait),
+        None => wake.wait_sources(&sources, wait),
     }
+}
+
+#[cfg(target_os = "linux")]
+fn min_window_timeout<'a, W: crate::linux::LinuxEventSource + 'a>(
+    windows: impl IntoIterator<Item = &'a W>,
+    timeout: Option<Duration>,
+) -> Option<Duration> {
+    windows
+        .into_iter()
+        .filter_map(W::next_input_timeout)
+        .chain(timeout)
+        .min()
+}
+
+#[cfg(target_os = "linux")]
+fn any_window_pending<'a, W: crate::linux::LinuxEventSource + 'a>(
+    windows: impl IntoIterator<Item = &'a W>,
+) -> Result<bool, String> {
+    for window in windows {
+        if window.pending()? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 #[cfg(target_arch = "wasm32")]

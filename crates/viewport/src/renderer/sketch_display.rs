@@ -55,38 +55,41 @@ impl SketchDisplayOverlay {
         palette: &SketchOverlayPalette,
         replaced_text: Option<(u64, u64)>,
     ) -> Self {
+        let items = overlay.items;
         let mut result = Self {
             source: None,
             last_revision: revision,
             last_deflection: deflection,
             palette: palette.clone(),
             declines: overlay.declines,
-            structures: Vec::with_capacity(overlay.items.len()),
+            structures: Vec::with_capacity(items.len()),
             text_structures: BTreeMap::new(),
             replaced_text,
         };
-        for item in overlay.items {
-            match sketch_structure::build_primitive(viewer, &item.primitive) {
-                Ok(structure) => {
-                    if item.is_text
-                        && let Some(key) = item.entity_key
-                    {
-                        result.text_structures.insert(key, result.structures.len());
-                    }
-                    result.structures.push(structure);
+        items
+            .into_iter()
+            .for_each(|item| result.push_item(viewer, item));
+        result
+    }
+
+    fn push_item(&mut self, viewer: &V3dViewer, item: oblikovati_command_core::SketchRenderItem) {
+        match sketch_structure::build_primitive(viewer, &item.primitive) {
+            Ok(structure) => {
+                if let Some(key) = item.entity_key.filter(|_| item.is_text) {
+                    self.text_structures.insert(key, self.structures.len());
                 }
-                Err(cause) => {
-                    if let Some((sketch, entity)) = item.entity_key {
-                        result.declines.push(SketchRenderDecline {
-                            sketch,
-                            entity,
-                            cause,
-                        });
-                    }
+                self.structures.push(structure);
+            }
+            Err(cause) => {
+                if let Some((sketch, entity)) = item.entity_key {
+                    self.declines.push(SketchRenderDecline {
+                        sketch,
+                        entity,
+                        cause,
+                    });
                 }
             }
         }
-        result
     }
 
     pub(super) fn show(&self) {
@@ -140,52 +143,21 @@ impl super::RenderView {
             self.sketches.source = source;
             return Ok(false);
         }
-        let (overlay, hover_primitives) = match source.as_ref() {
-            Some(item) => {
-                // Sample hover before publishing committed structures so an invalid hover leaves
-                // existing overlays intact.
-                let hover = item.sample_hover(deflection, &self.sketch_palette)?;
-                let display = item.sample_display(deflection, &self.sketch_palette)?;
-                (display, hover)
-            }
-            None => (SketchRenderBatch::default(), Vec::new()),
-        };
-        let hover = SketchHoverOverlay::build(&self.viewer, &hover_primitives)?;
-        let mut replacement = SketchDisplayOverlay::build_from_overlay(
-            &self.viewer,
-            overlay,
-            revision,
-            deflection,
-            &self.sketch_palette,
-            self.sketches.replaced_text,
-        );
-        replacement.source = source;
-        replacement.show();
-        self.sketches = replacement;
-        self.replace_sketch_hover(hover);
+        self.rebuild_sketch_overlay(source, revision, deflection)?;
         Ok(true)
     }
 
     pub(crate) fn refresh_sketch_display(&mut self) -> Result<bool, String> {
         let deflection = self.sketch_deflection()?;
-        let Some(source) = self.sketches.source.as_ref() else {
+        let Some(source) = self.sketches.source.as_deref() else {
             return Ok(false);
         };
         if self.sketches.last_deflection == deflection {
             return Ok(false);
         }
         let revision = Some(source.revision());
-        let hover_primitives = source.sample_hover(deflection, &self.sketch_palette)?;
-        let overlay = source.sample_display(deflection, &self.sketch_palette)?;
-        let hover = SketchHoverOverlay::build(&self.viewer, &hover_primitives)?;
-        let mut replacement = SketchDisplayOverlay::build_from_overlay(
-            &self.viewer,
-            overlay,
-            revision,
-            deflection,
-            &self.sketch_palette,
-            self.sketches.replaced_text,
-        );
+        let (overlay, hover) = self.build_sketch_overlay(Some(source), revision, deflection)?;
+        let mut replacement = overlay;
         replacement.source = self.sketches.source.take();
         replacement.show();
         self.sketches = replacement;
@@ -193,7 +165,62 @@ impl super::RenderView {
         Ok(true)
     }
 
+    fn rebuild_sketch_overlay(
+        &mut self,
+        source: Option<Box<dyn ViewportSketchOverlaySource>>,
+        revision: Option<u64>,
+        deflection: f64,
+    ) -> Result<(), String> {
+        let (mut replacement, hover) =
+            self.build_sketch_overlay(source.as_deref(), revision, deflection)?;
+        replacement.source = source;
+        replacement.show();
+        self.sketches = replacement;
+        self.replace_sketch_hover(hover);
+        Ok(())
+    }
+
+    fn build_sketch_overlay(
+        &self,
+        source: Option<&dyn ViewportSketchOverlaySource>,
+        revision: Option<u64>,
+        deflection: f64,
+    ) -> Result<(SketchDisplayOverlay, SketchHoverOverlay), String> {
+        let (overlay, hover_primitives) =
+            sample_sketch_overlay(source, deflection, &self.sketch_palette)?;
+        let hover = SketchHoverOverlay::build(&self.viewer, &hover_primitives)?;
+        let display = SketchDisplayOverlay::build_from_overlay(
+            &self.viewer,
+            overlay,
+            revision,
+            deflection,
+            &self.sketch_palette,
+            self.sketches.replaced_text,
+        );
+        Ok((display, hover))
+    }
+
     pub(crate) fn sketch_declines(&self) -> &[SketchRenderDecline] {
         &self.sketches.declines
     }
+}
+
+type SampledOverlay = (
+    SketchRenderBatch,
+    Vec<oblikovati_command_core::SketchRenderPrimitive>,
+);
+
+fn sample_sketch_overlay(
+    source: Option<&dyn ViewportSketchOverlaySource>,
+    deflection: f64,
+    palette: &SketchOverlayPalette,
+) -> Result<SampledOverlay, String> {
+    let Some(item) = source else {
+        return Ok((SketchRenderBatch::default(), Vec::new()));
+    };
+    // Sample hover before publishing committed structures so an invalid hover leaves
+    // existing overlays intact.
+    let hover = item.sample_hover(deflection, palette)?;
+    let display = item.sample_display(deflection, palette)?;
+    Ok((display, hover))
 }

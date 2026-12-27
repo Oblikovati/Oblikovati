@@ -89,19 +89,31 @@ fn build_axes(
 fn axis_lines(viewer: &V3dViewer, run: &[ViewportDatumAxis]) -> Result<SketchStructure, String> {
     let axis = &run[0];
     let (structure, group) = new_group(viewer)?;
-    let rgba = color(&axis.color)?;
     let line_type = if axis.selected {
         AspectTypeOfLine::Solid
     } else {
         AspectTypeOfLine::Dotdash
     };
+    group.set_group_primitives_aspect(&axis_line_style(axis, line_type)?.cast());
+    group.add_primitive_array(&axis_vertices(run)?.cast(), true);
+    Ok(structure)
+}
+
+fn axis_line_style(
+    axis: &ViewportDatumAxis,
+    line_type: AspectTypeOfLine,
+) -> Result<Handle<Graphic3dAspectLine3d>, String> {
+    let rgba = color(&axis.color)?;
     let style = Handle::new(
         Graphic3dAspectLine3d::new(*rgba.rgb(), line_type, f64::from(axis.width))
             .map_err(|cause| cause.to_string())?,
     );
     style.set_interior_color_rgba(rgba);
     style.set_alpha_mode(Graphic3dAlphaMode::MaskBlend, 0.);
-    group.set_group_primitives_aspect(&style.cast());
+    Ok(style)
+}
+
+fn axis_vertices(run: &[ViewportDatumAxis]) -> Result<Handle<Graphic3dArrayOfPrimitives>, String> {
     let count = i32::try_from(run.len() * 2)
         .map_err(|cause| format!("{} overlay segments: {cause}", run.len()))?;
     let vertices = Handle::new(
@@ -113,8 +125,7 @@ fn axis_lines(viewer: &V3dViewer, run: &[ViewportDatumAxis]) -> Result<SketchStr
             .add_vertex_f64(point[0], point[1], point[2])
             .map_err(|cause| cause.to_string())?;
     }
-    group.add_primitive_array(&vertices.cast(), true);
-    Ok(structure)
+    Ok(vertices)
 }
 
 fn new_group(viewer: &V3dViewer) -> Result<(SketchStructure, Handle<dyn Graphic3dGroup>), String> {
@@ -155,16 +166,6 @@ fn fill(viewer: &V3dViewer, plane: &ViewportDatumPlane) -> Result<SketchStructur
 }
 
 fn fill_vertices(plane: &ViewportDatumPlane) -> Result<Handle<Graphic3dArrayOfPrimitives>, String> {
-    let vertices = Handle::new(
-        Graphic3dArrayOfPrimitives::new(
-            Graphic3dTypeOfPrimitiveArray::Triangles,
-            4,
-            0,
-            6,
-            GRAPHIC3D_ARRAY_FLAGS_VERTEX_NORMAL,
-        )
-        .map_err(|cause| cause.to_string())?,
-    );
     let positions = plane.corners.map(|point| point.map(|value| value as f32));
     let normal = crate::render_normal::triangle_normal([positions[0], positions[1], positions[2]]);
     if normal == [0.; 3] {
@@ -173,18 +174,27 @@ fn fill_vertices(plane: &ViewportDatumPlane) -> Result<Handle<Graphic3dArrayOfPr
             plane.corners
         ));
     }
+    let vertices = new_quad_array()?;
     for point in positions {
         vertices
             .add_vertex_normal(point, normal)
-            .map_err(|cause| cause.to_string())?;
+            .map_err(|c| c.to_string())?;
     }
-    vertices
-        .add_edges3(1, 2, 3)
-        .map_err(|cause| cause.to_string())?;
-    vertices
-        .add_edges3(1, 3, 4)
-        .map_err(|cause| cause.to_string())?;
+    vertices.add_edges3(1, 2, 3).map_err(|c| c.to_string())?;
+    vertices.add_edges3(1, 3, 4).map_err(|c| c.to_string())?;
     Ok(vertices)
+}
+
+fn new_quad_array() -> Result<Handle<Graphic3dArrayOfPrimitives>, String> {
+    let array = Graphic3dArrayOfPrimitives::new(
+        Graphic3dTypeOfPrimitiveArray::Triangles,
+        4,
+        0,
+        6,
+        GRAPHIC3D_ARRAY_FLAGS_VERTEX_NORMAL,
+    )
+    .map_err(|cause| cause.to_string())?;
+    Ok(Handle::new(array))
 }
 
 fn border(viewer: &V3dViewer, plane: &ViewportDatumPlane) -> Result<SketchStructure, String> {

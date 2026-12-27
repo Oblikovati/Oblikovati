@@ -54,26 +54,25 @@ fn present_nested<S: AssemblyPresentationSource>(
     parent: &[(u64, u64, usize)],
     selection: Option<&[(u64, u64, usize)]>,
 ) -> Result<S::Output, String> {
-    let mut result = source.empty();
     if parent.len() > MAX_ASSEMBLY_DEPTH {
         return Err(format!(
             "assembly document {document}: expected at most 128 nested levels"
         ));
     }
+    let mut result = source.empty();
     let (generation, occurrences) = source.occurrences(document)?;
-    for (ordinal, occurrence) in occurrences.iter().enumerate() {
-        if !source.is_occurrence_visible(occurrence) {
-            continue;
+    for (ordinal, occ) in occurrences.iter().enumerate() {
+        if source.is_occurrence_visible(occ) {
+            append_occurrence(
+                source,
+                &mut result,
+                (document, generation),
+                ordinal,
+                occ,
+                parent,
+                selection,
+            );
         }
-        append_occurrence(
-            source,
-            &mut result,
-            (document, generation),
-            ordinal,
-            occurrence,
-            parent,
-            selection,
-        );
     }
     Ok(result)
 }

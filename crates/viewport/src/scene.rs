@@ -66,32 +66,38 @@ pub(crate) fn build_scene(
 ) -> Result<Vec<Handle<Graphic3dStructure>>, String> {
     // Match the signed capacity of the native vertex and index arrays.
     let max_triangles = i32::MAX as usize / 3;
-    let SolidStyle {
-        paint,
-        debug,
-        diagnostic,
-    } = style;
-    let use_diagnostic = diagnostic.is_some() && debug == MeshDebug::default();
-    let shaded: Vec<ViewportTriangle> = if use_diagnostic {
-        diagnostic
-            .expect("checked is_some")
-            .shade_scene(triangles, camera)
-    } else {
-        Vec::new()
-    };
+    let use_diagnostic = style.diagnostic.is_some() && style.debug == MeshDebug::default();
+    let shaded = diagnostic_triangles(triangles, style, camera, use_diagnostic);
     let active = if use_diagnostic { &shaded } else { triangles };
-    let mut resolved = resolve_triangles(active, debug, use_diagnostic);
-    if paint != FacePaint::Own {
-        for face in &mut resolved {
-            face.color = paint.color(face.color);
-            face.unlit |= matches!(paint, FacePaint::Flat(_));
-        }
-    }
+    let mut resolved = resolve_triangles(active, style.debug, use_diagnostic);
+    apply_face_paint(&mut resolved, style.paint);
     resolved
         .chunk_by(same_opaque_batch)
         .flat_map(|run| run.chunks(max_triangles))
         .map(|batch| build_batch(viewer, batch))
         .collect()
+}
+
+fn diagnostic_triangles(
+    triangles: &[ViewportTriangle],
+    style: SolidStyle<'_>,
+    camera: ViewportCamera,
+    use_diagnostic: bool,
+) -> Vec<ViewportTriangle> {
+    match style.diagnostic.filter(|_| use_diagnostic) {
+        Some(shader) => shader.shade_scene(triangles, camera),
+        None => Vec::new(),
+    }
+}
+
+fn apply_face_paint(resolved: &mut [ResolvedTriangle<'_>], paint: FacePaint) {
+    if paint == FacePaint::Own {
+        return;
+    }
+    for face in resolved {
+        face.color = paint.color(face.color);
+        face.unlit |= matches!(paint, FacePaint::Flat(_));
+    }
 }
 
 fn resolve_triangles(
@@ -102,22 +108,29 @@ fn resolve_triangles(
     triangles
         .iter()
         .enumerate()
-        .map(|(index, triangle)| {
-            let color_index = match debug.colors {
-                Some(true) => Some(index),
-                Some(false) => triangle.face_index,
-                None => None,
-            };
-            let color = color_index.map_or(triangle.color, mesh_palette::index_color);
-            let normal_debug = debug.normals && color_index.is_none();
-            ResolvedTriangle {
-                triangle,
-                color,
-                normal_debug,
-                unlit: unlit && color_index.is_none() && !normal_debug,
-            }
-        })
+        .map(|(index, triangle)| resolve_triangle(index, triangle, debug, unlit))
         .collect()
+}
+
+fn resolve_triangle(
+    index: usize,
+    triangle: &ViewportTriangle,
+    debug: MeshDebug,
+    unlit: bool,
+) -> ResolvedTriangle<'_> {
+    let color_index = match debug.colors {
+        Some(true) => Some(index),
+        Some(false) => triangle.face_index,
+        None => None,
+    };
+    let color = color_index.map_or(triangle.color, mesh_palette::index_color);
+    let normal_debug = debug.normals && color_index.is_none();
+    ResolvedTriangle {
+        triangle,
+        color,
+        normal_debug,
+        unlit: unlit && color_index.is_none() && !normal_debug,
+    }
 }
 
 fn same_opaque_batch(first: &ResolvedTriangle<'_>, second: &ResolvedTriangle<'_>) -> bool {
@@ -147,25 +160,34 @@ fn triangle_aspect(
     normal_debug: bool,
     unlit: bool,
 ) -> Result<Handle<Graphic3dAspects>, String> {
-    let aspects = Handle::new(Graphic3dAspects::default());
-    aspects.set_polygon_offsets(0, 0., 0.);
     if normal_debug {
-        aspects.set_shading_model(Graphic3dTypeOfShadingModel::Unlit);
-        aspects.set_distinguish(true);
-        aspects.set_face_culling(Graphic3dTypeOfBackfacingModel::DoubleSided);
-        aspects.set_interior_color(Color::named(NamedColor::GREEN));
-        aspects.set_back_interior_color(Color::named(NamedColor::RED));
-        return Ok(aspects);
+        return Ok(normal_debug_aspect());
     }
     if unlit || color == crate::SECTION_CAP_COLOR {
-        aspects.set_shading_model(Graphic3dTypeOfShadingModel::Unlit);
-        aspects.set_interior_color_rgba(
-            ColorRgba::new(color[0], color[1], color[2], color[3])
-                .map_err(|error| error.to_string())?,
-        );
-        return Ok(aspects);
+        return unlit_aspect(color);
     }
     shaded_aspect(color)
+}
+
+fn normal_debug_aspect() -> Handle<Graphic3dAspects> {
+    let aspects = Handle::new(Graphic3dAspects::default());
+    aspects.set_polygon_offsets(0, 0., 0.);
+    aspects.set_shading_model(Graphic3dTypeOfShadingModel::Unlit);
+    aspects.set_distinguish(true);
+    aspects.set_face_culling(Graphic3dTypeOfBackfacingModel::DoubleSided);
+    aspects.set_interior_color(Color::named(NamedColor::GREEN));
+    aspects.set_back_interior_color(Color::named(NamedColor::RED));
+    aspects
+}
+
+fn unlit_aspect(color: [f32; 4]) -> Result<Handle<Graphic3dAspects>, String> {
+    let aspects = Handle::new(Graphic3dAspects::default());
+    aspects.set_polygon_offsets(0, 0., 0.);
+    aspects.set_shading_model(Graphic3dTypeOfShadingModel::Unlit);
+    let rgba = ColorRgba::new(color[0], color[1], color[2], color[3])
+        .map_err(|error| error.to_string())?;
+    aspects.set_interior_color_rgba(rgba);
+    Ok(aspects)
 }
 
 /// The lit surface style of the scene for one linear color; the client graphics have it too.
@@ -178,46 +200,51 @@ pub(crate) fn shaded_aspect(color: [f32; 4]) -> Result<Handle<Graphic3dAspects>,
         material.set_ambient_color(Color::named(NamedColor::WHITE))
     });
     let [red, green, blue, alpha] = color;
-    aspects.set_interior_color_rgba(
-        ColorRgba::new(red, green, blue, alpha).map_err(|error| error.to_string())?,
-    );
-    if alpha < 0.999 {
-        let mut material = aspects.front_material();
-        material
-            .set_transparency(1.0 - alpha)
-            .map_err(|error| error.to_string())?;
-        aspects.set_front_material(material);
-        aspects.set_alpha_mode(Graphic3dAlphaMode::Blend, 0.);
-    }
+    let rgba = ColorRgba::new(red, green, blue, alpha).map_err(|error| error.to_string())?;
+    aspects.set_interior_color_rgba(rgba);
+    apply_transparency(&aspects, alpha)?;
     Ok(aspects)
 }
+
+fn apply_transparency(aspects: &Graphic3dAspects, alpha: f32) -> Result<(), String> {
+    if alpha >= 0.999 {
+        return Ok(());
+    }
+    let mut material = aspects.front_material();
+    material
+        .set_transparency(1.0 - alpha)
+        .map_err(|error| error.to_string())?;
+    aspects.set_front_material(material);
+    aspects.set_alpha_mode(Graphic3dAlphaMode::Blend, 0.);
+    Ok(())
+}
+
 fn batch_vertices(
     batch: &[ResolvedTriangle<'_>],
 ) -> Result<Handle<Graphic3dArrayOfPrimitives>, String> {
-    let count = batch
-        .len()
-        .checked_mul(3)
-        .and_then(|value| i32::try_from(value).ok())
-        .ok_or_else(|| {
-            format!(
-                "viewport batch triangles {}: expected 32-bit vertex count",
-                batch.len()
-            )
-        })?;
-    let vertices = Handle::new(
-        Graphic3dArrayOfPrimitives::new(
-            Graphic3dTypeOfPrimitiveArray::Triangles,
-            count,
-            0,
-            count,
-            GRAPHIC3D_ARRAY_FLAGS_VERTEX_NORMAL,
-        )
-        .map_err(|error| error.to_string())?,
-    );
+    let count = batch_vertex_count(batch.len())?;
+    let array = Graphic3dArrayOfPrimitives::new(
+        Graphic3dTypeOfPrimitiveArray::Triangles,
+        count,
+        0,
+        count,
+        GRAPHIC3D_ARRAY_FLAGS_VERTEX_NORMAL,
+    )
+    .map_err(|error| error.to_string())?;
+    let vertices = Handle::new(array);
     for item in batch {
         append_triangle(&vertices, item.triangle).map_err(|error| error.to_string())?;
     }
     Ok(vertices)
+}
+
+fn batch_vertex_count(triangles: usize) -> Result<i32, String> {
+    triangles
+        .checked_mul(3)
+        .and_then(|value| i32::try_from(value).ok())
+        .ok_or_else(|| {
+            format!("viewport batch triangles {triangles}: expected 32-bit vertex count")
+        })
 }
 
 fn append_triangle(

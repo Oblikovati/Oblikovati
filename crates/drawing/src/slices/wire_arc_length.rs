@@ -6,7 +6,7 @@ use super::{
     wire_dimensions::{DimensionTarget, add_dimension, next_dim_name, safe_scale},
     wire_dimensions_ext::require_finite_coords,
     wire_radial_dimensions::point_on,
-    wire_view_geom::{ViewArc, extract_view_geometry},
+    wire_view_geom::extract_view_geometry,
 };
 use crate::{
     model::{DrawingDimensionDefinition, DrawingDimensionKind, DrawingDocument, DrawingEdgeAnchor},
@@ -47,18 +47,12 @@ fn arc_length(
     pick: [f64; 2],
 ) -> DrawingDimensionDefinition {
     let tip = point_on(arc.center_mm, arc.radius_mm, pick);
-    let radius = arc.radius_mm / safe_scale(target.view.scale);
-    let mut dim = DrawingDimensionDefinition::new(
-        name,
-        target.view.name.clone(),
-        DrawingDimensionKind::LinearAligned,
-        arc.center_mm,
-        tip,
-        tip.map(|value| value + TEXT_OFFSET_MM),
-        radius * arc.sweep_rad,
-    );
-    dim.wire_type = Some("arcLength".into());
-    dim.start_on = on;
+    let len = (arc.radius_mm / safe_scale(target.view.scale)) * arc.sweep_rad;
+    let text = tip.map(|value| value + TEXT_OFFSET_MM);
+    let kind = DrawingDimensionKind::LinearAligned;
+    let view = target.view.name.clone();
+    let mut dim = DrawingDimensionDefinition::new(name, view, kind, arc.center_mm, tip, text, len);
+    (dim.wire_type, dim.start_on) = (Some("arcLength".into()), on);
     dim
 }
 
@@ -68,25 +62,33 @@ fn nearest_arc(
     pick: [f64; 2],
 ) -> Result<(SheetArc, Option<DrawingEdgeAnchor>), DomainError> {
     let geometry = extract_view_geometry(target.views, target.view, target.models)?;
-    let arcs = geometry.arcs.iter().copied();
-    let nearest = arcs.min_by(|a, b| {
-        let gap = |arc: &ViewArc| arc.distance_to_point(pick);
-        gap(a).total_cmp(&gap(b))
-    });
-    let arc = nearest.ok_or_else(|| {
-        let view = &target.view.name;
-        let expected = format!("view {view:?} with a circular or arc curve near {pick:?}");
-        wire_err(
-            "addArcLength",
-            format!("{expected}, found 0 circular/arc curves"),
-        )
-    })?;
+    let cmp = |a: &super::wire_view_geom::ViewArc, b: &super::wire_view_geom::ViewArc| {
+        a.distance_to_point(pick)
+            .total_cmp(&b.distance_to_point(pick))
+    };
+    let arc = geometry
+        .arcs
+        .iter()
+        .copied()
+        .min_by(cmp)
+        .ok_or_else(|| missing_arc_error(&target.view.name, pick))?;
     let shown = SheetArc {
         center_mm: arc.center_mm,
         radius_mm: arc.radius_mm,
         sweep_rad: arc.sweep_rad,
     };
-    let edges = target.edges.as_ref();
-    let on = edges.and_then(|edges| edges.edge_of_arc(shown, arc.middle_mm()));
+    let on = target
+        .edges
+        .as_ref()
+        .and_then(|e| e.edge_of_arc(shown, arc.middle_mm()));
     Ok((shown, on))
+}
+
+fn missing_arc_error(view: &str, pick: [f64; 2]) -> DomainError {
+    wire_err(
+        "addArcLength",
+        format!(
+            "view {view:?} with a circular or arc curve near {pick:?}, found 0 circular/arc curves"
+        ),
+    )
 }

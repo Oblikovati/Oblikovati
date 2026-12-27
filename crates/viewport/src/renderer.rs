@@ -52,6 +52,7 @@ pub(crate) struct RenderView {
     sketch_hover: sketch_hover::SketchHoverOverlay,
 }
 impl RenderView {
+    /// Create a new 3D render view bound to `window` and initialized to `extent`.
     pub fn new(
         driver: &Handle<Graphic3dRenderDriver>,
         window: &Handle<dyn AspectWindow>,
@@ -66,7 +67,22 @@ impl RenderView {
             .ok_or("viewport creation: expected a non-null kernel view")?
             .view()
             .cast();
-        let mut result = Self {
+        let mut result = Self::empty(viewer, view, renderer, edge_layers);
+        result.configure(window)?;
+        result
+            .solid
+            .lights
+            .replace(&result.viewer, &result.solid.look.lights)?;
+        result.camera(ViewportCamera::default(), extent)?;
+        Ok(result)
+    }
+    fn empty(
+        viewer: Handle<V3dViewer>,
+        view: Handle<dyn V3dViewSource>,
+        renderer: Handle<Graphic3dRenderView>,
+        edge_layers: SharedEdgeLayers,
+    ) -> Self {
+        Self {
             viewer,
             view,
             renderer,
@@ -83,12 +99,7 @@ impl RenderView {
             sketches: Default::default(),
             spatial_preview: None,
             sketch_hover: Default::default(),
-        };
-        result.configure(window)?;
-        let first = &mut result.solid;
-        first.lights.replace(&result.viewer, &first.look.lights)?;
-        result.camera(ViewportCamera::default(), extent)?;
-        Ok(result)
+        }
     }
     fn configure(&self, window: &Handle<dyn AspectWindow>) -> Result<(), String> {
         self.view
@@ -98,6 +109,7 @@ impl RenderView {
             .set_auto_z_fit_mode(false, 1.)
             .map_err(|error| error.to_string())
     }
+    /// Validate and apply a new camera configuration for the given viewport extent.
     pub fn camera(&mut self, input: ViewportCamera, extent: [u32; 2]) -> Result<(), String> {
         input.validate()?;
         let camera = Handle::new(Graphic3dCamera::default());
@@ -108,6 +120,7 @@ impl RenderView {
             .set_camera(&camera)
             .map_err(|error| error.to_string())
     }
+    /// Validate a scene, apply its background, and display its solid geometry.
     pub fn submit(&mut self, scene: &ViewportScene) -> Result<(), String> {
         scene.validate()?;
         background::apply_scene_background(&self.view, self.background, scene.background)?;
@@ -138,6 +151,7 @@ impl RenderView {
         }
         self.structures = structures;
     }
+    /// Apply and remember an explicit viewport background override.
     pub fn set_background(&mut self, background: crate::ViewportBackground) -> Result<(), String> {
         background::apply_background(&self.view, background)?;
         self.background = Some(background);
@@ -186,6 +200,7 @@ impl RenderView {
         camera.set_tile(&default);
         true
     }
+    /// Update the camera aspect ratio and mark the underlying view for resize.
     pub fn resized(&self, extent: [u32; 2]) {
         self.view
             .camera()

@@ -24,7 +24,22 @@ pub(super) fn build_primitive(
     primitive: &SketchRenderPrimitive,
 ) -> Result<SketchStructure, String> {
     match primitive {
-        SketchRenderPrimitive::Point2D {
+        SketchRenderPrimitive::Point2D { .. } | SketchRenderPrimitive::Point3D { .. } => {
+            build_point_primitive(viewer, primitive)
+        }
+        SketchRenderPrimitive::Paths2D { .. } | SketchRenderPrimitive::Paths3D { .. } => {
+            build_paths_primitive(viewer, primitive)
+        }
+    }
+}
+
+fn build_point_primitive(
+    viewer: &V3dViewer,
+    primitive: &SketchRenderPrimitive,
+) -> Result<SketchStructure, String> {
+    use SketchRenderPrimitive as P;
+    match primitive {
+        P::Point2D {
             plane,
             position,
             style,
@@ -38,13 +53,23 @@ pub(super) fn build_primitive(
             color,
             *transient,
         ),
-        SketchRenderPrimitive::Point3D {
+        P::Point3D {
             position,
             style,
             color,
             transient,
         } => point_3d(viewer, *position, glyph(*style), color, *transient),
-        SketchRenderPrimitive::Paths2D {
+        _ => unreachable!(),
+    }
+}
+
+fn build_paths_primitive(
+    viewer: &V3dViewer,
+    primitive: &SketchRenderPrimitive,
+) -> Result<SketchStructure, String> {
+    use SketchRenderPrimitive as P;
+    match primitive {
+        P::Paths2D {
             plane,
             paths,
             color,
@@ -60,7 +85,7 @@ pub(super) fn build_primitive(
             *width,
             *transient,
         ),
-        SketchRenderPrimitive::Paths3D {
+        P::Paths3D {
             paths,
             color,
             line_style,
@@ -74,6 +99,7 @@ pub(super) fn build_primitive(
             *width,
             *transient,
         ),
+        _ => unreachable!(),
     }
 }
 

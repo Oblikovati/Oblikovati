@@ -49,25 +49,37 @@ fn slice_of(
 ) -> Result<DrawingSliceSpec, DomainError> {
     let (source, sketch) = input.sketch("line_sketch")?;
     let sheet = doc.active_sheet();
-    if !are_related_views(&doc.sheets()[sheet].views, &view.name, source) {
-        let expected = format!(
-            "a sketch of a view in line with {:?}, got {source:?}",
-            view.name
-        );
-        return Err(wire_err("sliceSource", expected));
-    }
-    let drawn = sketch_of(find_view(doc, sheet, source)?, sketch)?;
-    let line = drawn.only_line().ok_or_else(|| {
-        let count = drawn.entities.len();
-        let expected = format!("one line in sketch {sketch:?}, got {count} curves");
-        wire_err("sliceSource", expected)
-    })?;
+    let line = resolve_slice_line(doc, sheet, view, source, sketch)?;
     Ok(DrawingSliceSpec {
         name: input.item_name().to_owned(),
         source_view: source.to_owned(),
         source_sketch: sketch.to_owned(),
         slice_line_mm: line,
         slice_whole_part: input.is_checked("whole_part")?,
+    })
+}
+
+fn resolve_slice_line(
+    doc: &DrawingDocument,
+    sheet: usize,
+    view: &DrawingBaseViewDefinition,
+    source: &str,
+    sketch: &str,
+) -> Result<[[f64; 2]; 2], DomainError> {
+    if !are_related_views(&doc.sheets()[sheet].views, &view.name, source) {
+        let msg = format!(
+            "a sketch of a view in line with {:?}, got {source:?}",
+            view.name
+        );
+        return Err(wire_err("sliceSource", msg));
+    }
+    let drawn = sketch_of(find_view(doc, sheet, source)?, sketch)?;
+    drawn.only_line().ok_or_else(|| {
+        let msg = format!(
+            "one line in sketch {sketch:?}, got {} curves",
+            drawn.entities.len()
+        );
+        wire_err("sliceSource", msg)
     })
 }
 

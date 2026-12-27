@@ -40,43 +40,41 @@ impl DrawingCropBoundary {
     /// Validate that boundary coordinates are finite and enclose a non-degenerate area.
     pub fn validate(&self) -> Result<(), DrawingError> {
         match *self {
-            Self::Rectangular { min_mm, max_mm } => {
-                if !(min_mm[0].is_finite()
-                    && min_mm[1].is_finite()
-                    && max_mm[0].is_finite()
-                    && max_mm[1].is_finite())
-                {
-                    return Err(DrawingError(
-                        "crop rectangle: expected finite sheet mm corners".into(),
-                    ));
-                }
-                if max_mm[0] - min_mm[0] < MIN_CROP_EXTENT_MM
-                    || max_mm[1] - min_mm[1] < MIN_CROP_EXTENT_MM
-                {
-                    return Err(DrawingError(format!(
-                        "crop rectangle: expected width and height >= {MIN_CROP_EXTENT_MM} mm"
-                    )));
-                }
-            }
+            Self::Rectangular { min_mm, max_mm } => validate_crop_rect(min_mm, max_mm),
             Self::Circular {
                 center_mm,
                 radius_mm,
-            } => {
-                if !(center_mm[0].is_finite() && center_mm[1].is_finite() && radius_mm.is_finite())
-                {
-                    return Err(DrawingError(
-                        "crop circle: expected finite sheet mm center and radius".into(),
-                    ));
-                }
-                if radius_mm < MIN_CROP_EXTENT_MM * 0.5 {
-                    return Err(DrawingError(format!(
-                        "crop circle radius {radius_mm}: expected positive radius"
-                    )));
-                }
-            }
+            } => validate_crop_circle(center_mm, radius_mm),
         }
-        Ok(())
     }
+}
+
+fn validate_crop_rect(min_mm: [f64; 2], max_mm: [f64; 2]) -> Result<(), DrawingError> {
+    if ![min_mm, max_mm].into_iter().flatten().all(f64::is_finite) {
+        return Err(DrawingError(
+            "crop rectangle: expected finite sheet mm corners".into(),
+        ));
+    }
+    if max_mm[0] - min_mm[0] < MIN_CROP_EXTENT_MM || max_mm[1] - min_mm[1] < MIN_CROP_EXTENT_MM {
+        return Err(DrawingError(format!(
+            "crop rectangle: expected width and height >= {MIN_CROP_EXTENT_MM} mm"
+        )));
+    }
+    Ok(())
+}
+
+fn validate_crop_circle(center_mm: [f64; 2], radius_mm: f64) -> Result<(), DrawingError> {
+    if !center_mm.into_iter().all(f64::is_finite) || !radius_mm.is_finite() {
+        return Err(DrawingError(
+            "crop circle: expected finite sheet mm center and radius".into(),
+        ));
+    }
+    if radius_mm < MIN_CROP_EXTENT_MM * 0.5 {
+        return Err(DrawingError(format!(
+            "crop circle radius {radius_mm}: expected positive radius"
+        )));
+    }
+    Ok(())
 }
 
 /// Authored crop operation attached to a drawing view.
@@ -132,22 +130,21 @@ pub enum DrawingViewSketchEntity {
 }
 
 impl DrawingViewSketchEntity {
+    /// Validate that the sketch entity has finite coordinates and positive radius.
     pub fn validate(&self) -> Result<(), DrawingError> {
         let ok = match *self {
-            Self::Line { start_mm, end_mm } => {
-                [start_mm, end_mm].into_iter().flatten().all(f64::is_finite)
+            Self::Line {
+                start_mm: a,
+                end_mm: b,
             }
+            | Self::Rectangle {
+                min_mm: a,
+                max_mm: b,
+            } => finite_points(&[a, b]),
             Self::Circle {
                 center_mm,
                 radius_mm,
-            } => {
-                center_mm.into_iter().all(f64::is_finite)
-                    && radius_mm.is_finite()
-                    && radius_mm > 0.0
-            }
-            Self::Rectangle { min_mm, max_mm } => {
-                [min_mm, max_mm].into_iter().flatten().all(f64::is_finite)
-            }
+            } => finite_points(&[center_mm]) && radius_mm.is_finite() && radius_mm > 0.0,
         };
         if !ok {
             return Err(DrawingError(
@@ -156,6 +153,10 @@ impl DrawingViewSketchEntity {
         }
         Ok(())
     }
+}
+
+fn finite_points(points: &[[f64; 2]]) -> bool {
+    points.iter().flatten().all(|v| v.is_finite())
 }
 
 /// View-owned 2D sketch attached to a drawing view (used by sketch-driven Crop and Break-Out).
@@ -179,31 +180,7 @@ impl DrawingViewSketchSpec {
 
     /// Extract a closed crop boundary from this sketch if it contains one closed profile.
     pub fn closed_crop_boundary(&self) -> Option<DrawingCropBoundary> {
-        for entity in &self.entities {
-            match *entity {
-                DrawingViewSketchEntity::Circle {
-                    center_mm,
-                    radius_mm,
-                } => {
-                    let boundary = DrawingCropBoundary::Circular {
-                        center_mm,
-                        radius_mm,
-                    };
-                    if boundary.validate().is_ok() {
-                        return Some(boundary);
-                    }
-                }
-                DrawingViewSketchEntity::Rectangle { min_mm, max_mm } => {
-                    if let Ok(boundary) =
-                        (DrawingCropBoundary::Rectangular { min_mm, max_mm }).normalized()
-                    {
-                        return Some(boundary);
-                    }
-                }
-                DrawingViewSketchEntity::Line { .. } => {}
-            }
-        }
-        None
+        self.entities.iter().find_map(entity_crop_boundary)
     }
 
     /// The two ends of the line, when the sketch has one line and no other curve.
@@ -263,12 +240,8 @@ impl DrawingDocument {
             sketch.name = next_view_sketch_name(sheet);
         }
         sketch.validate()?;
+        ensure_unique_sketch(&sheet.views[idx], view_name, &sketch.name)?;
         let name = sketch.name.clone();
-        if sheet.views[idx].sketches.iter().any(|s| s.name == name) {
-            return Err(DrawingError(format!(
-                "drawing sketch {name:?}: already exists on view {view_name:?}"
-            )));
-        }
         sheet.views[idx].sketches.push(sketch);
         Ok(name)
     }
@@ -283,39 +256,15 @@ impl DrawingDocument {
     ) -> Result<(), DrawingError> {
         let sheet = self.sheet_mut(sheet_index)?;
         let idx = view_index(sheet, view_name)?;
-        for entity in &entities {
-            entity.validate()?;
+        entities
+            .iter()
+            .try_for_each(DrawingViewSketchEntity::validate)?;
+        let (line, boundary) =
+            replace_sketch_entities(&mut sheet.views[idx], view_name, sketch_name, entities)?;
+        if let Some(boundary) = boundary {
+            sync_view_closed_boundary(&mut sheet.views[idx], sketch_name, &boundary);
         }
-        let view = &mut sheet.views[idx];
-        let sketch = view
-            .sketches
-            .iter_mut()
-            .find(|s| s.name == sketch_name)
-            .ok_or_else(|| {
-                DrawingError(format!(
-                    "drawing sketch {sketch_name:?}: not found on view {view_name:?}"
-                ))
-            })?;
-        sketch.entities = entities;
-        let line = sketch.only_line();
-        let updated_boundary = sketch.closed_crop_boundary();
-        if let Some(boundary) = updated_boundary {
-            if let Some(crop) = view.crop.as_mut()
-                && crop.source_sketch.as_deref() == Some(sketch_name)
-            {
-                crop.boundary = boundary.clone();
-            }
-            super::break_out::sync_break_outs_from_sketch(
-                &mut view.break_outs,
-                sketch_name,
-                &boundary,
-            );
-        }
-        let slices = sheet.views.iter_mut().flat_map(|view| &mut view.slices);
-        for slice in slices.filter(|it| it.is_cut_by(view_name, sketch_name)) {
-            // A slice needs exactly one line, thus it keeps the line that it had.
-            slice.slice_line_mm = line.unwrap_or(slice.slice_line_mm);
-        }
+        sync_slices_from_sketch(&mut sheet.views, view_name, sketch_name, line);
         Ok(())
     }
 
@@ -382,6 +331,87 @@ pub(super) fn validate_crop_and_sketches(
     }
     for sketch in sketches {
         sketch.validate()?;
+    }
+    Ok(())
+}
+
+fn entity_crop_boundary(entity: &DrawingViewSketchEntity) -> Option<DrawingCropBoundary> {
+    match *entity {
+        DrawingViewSketchEntity::Circle {
+            center_mm,
+            radius_mm,
+        } => {
+            let boundary = DrawingCropBoundary::Circular {
+                center_mm,
+                radius_mm,
+            };
+            boundary.validate().ok().map(|()| boundary)
+        }
+        DrawingViewSketchEntity::Rectangle { min_mm, max_mm } => {
+            (DrawingCropBoundary::Rectangular { min_mm, max_mm })
+                .normalized()
+                .ok()
+        }
+        DrawingViewSketchEntity::Line { .. } => None,
+    }
+}
+
+type SketchUpdate = (Option<[[f64; 2]; 2]>, Option<DrawingCropBoundary>);
+
+fn replace_sketch_entities(
+    view: &mut super::DrawingBaseViewDefinition,
+    view_name: &str,
+    sketch_name: &str,
+    entities: Vec<DrawingViewSketchEntity>,
+) -> Result<SketchUpdate, DrawingError> {
+    let sketch = view
+        .sketches
+        .iter_mut()
+        .find(|s| s.name == sketch_name)
+        .ok_or_else(|| {
+            DrawingError(format!(
+                "drawing sketch {sketch_name:?}: not found on view {view_name:?}"
+            ))
+        })?;
+    sketch.entities = entities;
+    Ok((sketch.only_line(), sketch.closed_crop_boundary()))
+}
+
+fn sync_view_closed_boundary(
+    view: &mut super::DrawingBaseViewDefinition,
+    sketch_name: &str,
+    boundary: &DrawingCropBoundary,
+) {
+    if let Some(crop) = view.crop.as_mut()
+        && crop.source_sketch.as_deref() == Some(sketch_name)
+    {
+        crop.boundary = boundary.clone();
+    }
+    super::break_out::sync_break_outs_from_sketch(&mut view.break_outs, sketch_name, boundary);
+}
+
+fn sync_slices_from_sketch(
+    views: &mut [super::DrawingBaseViewDefinition],
+    view_name: &str,
+    sketch_name: &str,
+    line: Option<[[f64; 2]; 2]>,
+) {
+    let slices = views.iter_mut().flat_map(|view| &mut view.slices);
+    for slice in slices.filter(|it| it.is_cut_by(view_name, sketch_name)) {
+        // A slice needs exactly one line, thus it keeps the line that it had.
+        slice.slice_line_mm = line.unwrap_or(slice.slice_line_mm);
+    }
+}
+
+fn ensure_unique_sketch(
+    view: &super::DrawingBaseViewDefinition,
+    view_name: &str,
+    name: &str,
+) -> Result<(), DrawingError> {
+    if view.sketches.iter().any(|s| s.name == name) {
+        return Err(DrawingError(format!(
+            "drawing sketch {name:?}: already exists on view {view_name:?}"
+        )));
     }
     Ok(())
 }

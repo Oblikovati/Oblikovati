@@ -88,28 +88,40 @@ pub(super) fn commit(
     mode: ToolLaunchMode,
 ) -> Result<String, DomainError> {
     let refusal = |cause| wire_err("sheet", cause);
-    let (index, name, done) = match mode {
-        ToolLaunchMode::Create => {
-            let typed = input.shown("name")?.trim();
-            let name = if typed.is_empty() {
-                doc.next_sheet_name()
-            } else {
-                typed.to_owned()
-            };
-            let sheet = DrawingSheetRecipe::a3_landscape(&name);
-            doc.add_sheet(sheet).map_err(refusal)?;
-            (doc.active_sheet(), name, "Added drawing sheet".to_owned())
-        }
-        ToolLaunchMode::Edit { target_id } => {
-            let index = sheet_at(doc, target_id.raw())?;
-            let name = input.shown("name")?.trim().to_owned();
-            let done = format!("Changed sheet {name}");
-            (index, name, done)
-        }
-    };
+    let (index, name, done) = resolve_sheet_target(doc, input, mode)?;
     let edit = sheet_edit(input, name, &doc.sheets()[index])?;
     doc.edit_sheet(index, edit).map_err(refusal)?;
     Ok(done)
+}
+
+fn resolve_sheet_target(
+    doc: &mut DrawingDocument,
+    input: &PanelInput,
+    mode: ToolLaunchMode,
+) -> Result<(usize, String, String), DomainError> {
+    let typed = input.shown("name")?.trim();
+    match mode {
+        ToolLaunchMode::Create => create_sheet_target(doc, typed),
+        ToolLaunchMode::Edit { target_id } => {
+            let index = sheet_at(doc, target_id.raw())?;
+            let name = typed.to_owned();
+            Ok((index, name.clone(), format!("Changed sheet {name}")))
+        }
+    }
+}
+
+fn create_sheet_target(
+    doc: &mut DrawingDocument,
+    typed: &str,
+) -> Result<(usize, String, String), DomainError> {
+    let name = if typed.is_empty() {
+        doc.next_sheet_name()
+    } else {
+        typed.to_owned()
+    };
+    let sheet = DrawingSheetRecipe::a3_landscape(&name);
+    doc.add_sheet(sheet).map_err(|e| wire_err("sheet", e))?;
+    Ok((doc.active_sheet(), name, "Added drawing sheet".to_owned()))
 }
 
 fn sheet_edit(
@@ -117,12 +129,6 @@ fn sheet_edit(
     name: String,
     now: &DrawingSheetRecipe,
 ) -> Result<DrawingSheetEdit, DomainError> {
-    let corner = input.shown("corner")?;
-    let title_block_at = CORNER_NAMES
-        .iter()
-        .find(|(label, _)| *label == corner)
-        .and_then(|(_, name)| DrawingSheetRecipe::title_corner(name))
-        .ok_or_else(|| wire_err("corner", format!("one of {CORNERS:?}, got {corner:?}")))?;
     let mut edit = DrawingSheetEdit {
         name,
         size: now.size,
@@ -131,15 +137,29 @@ fn sheet_edit(
         width_mm: 0.0,
         height_mm: 0.0,
         revision: input.shown("revision")?.trim().to_owned(),
-        title_block_at,
+        title_block_at: parse_corner(input.shown("corner")?)?,
         exclude_from_count: input.is_checked("no_count")?,
         exclude_from_printing: input.is_checked("no_print")?,
     };
-    let size = input.shown("size")?;
-    let typed = |id| sheet_paper::length_mm(id, size, input.shown(id)?);
-    let typed = [typed("width")?, typed("height")?];
-    sheet_paper::set_paper(&mut edit, size, input.shown("orientation")?, typed)?;
+    apply_sheet_paper(&mut edit, input)?;
     Ok(edit)
+}
+
+fn apply_sheet_paper(edit: &mut DrawingSheetEdit, input: &PanelInput) -> Result<(), DomainError> {
+    let size = input.shown("size")?;
+    let typed = [
+        sheet_paper::length_mm("width", size, input.shown("width")?)?,
+        sheet_paper::length_mm("height", size, input.shown("height")?)?,
+    ];
+    sheet_paper::set_paper(edit, size, input.shown("orientation")?, typed)
+}
+
+fn parse_corner(corner: &str) -> Result<oblikovati_api::types::TitleBlockLocation, DomainError> {
+    CORNER_NAMES
+        .iter()
+        .find(|(label, _)| *label == corner)
+        .and_then(|(_, name)| DrawingSheetRecipe::title_corner(name))
+        .ok_or_else(|| wire_err("corner", format!("one of {CORNERS:?}, got {corner:?}")))
 }
 
 /// The panel that keeps the paper of a sheet as a format. The user must type its name.
@@ -164,15 +184,10 @@ pub(super) fn commit_format(
         ToolLaunchMode::Edit { target_id } => sheet_at(doc, target_id.raw())?,
     };
     let name = input.shown("name")?.trim();
-    if doc
-        .recipe()
-        .sheet_formats
-        .iter()
-        .any(|format| format.name() == name)
-    {
+    if doc.recipe().sheet_formats.iter().any(|f| f.name() == name) {
         return Err(wire_err("sheetFormat", format!("a new name, got {name:?}")));
     }
-    let made = doc.create_sheet_format_from_sheet(index, name);
-    made.map_err(|cause| wire_err("sheetFormat", cause))?;
+    doc.create_sheet_format_from_sheet(index, name)
+        .map_err(|cause| wire_err("sheetFormat", cause))?;
     Ok(format!("Created sheet format {name}"))
 }

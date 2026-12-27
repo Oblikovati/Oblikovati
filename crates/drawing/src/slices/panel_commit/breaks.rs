@@ -76,29 +76,27 @@ pub(in crate::slices) fn guide(
 }
 
 pub(super) fn values_of(spec: &DrawingBreakSpec, center: [f64; 2]) -> Values {
-    let is_vertical = spec.orientation == DrawingBreakOrientation::Vertical;
-    let axis = usize::from(is_vertical);
-    // The offset is on both axes, thus the removed part keeps its size when the user turns the break.
-    let point = |offset: f64| {
-        let at = center.map(|middle| middle + offset);
-        PanelValue::Selection(vec![format!("pt2:{},{}", at[0], at[1])])
-    };
+    let axis = usize::from(spec.orientation == DrawingBreakOrientation::Vertical);
     let style = match spec.style {
         DrawingBreakStyle::Rectangular => "Rectangular",
         DrawingBreakStyle::Structural => "Structural",
     };
     let turn = ["Horizontal", "Vertical"][axis];
-    let values = [
-        ("start", point(spec.start_offset_mm)),
-        ("end", point(spec.end_offset_mm)),
+    let expr = |v: f64| PanelValue::Expression(v.to_string());
+    [
+        ("start", offset_point(center, spec.start_offset_mm)),
+        ("end", offset_point(center, spec.end_offset_mm)),
         ("orientation", PanelValue::Choice(turn.into())),
         ("break_style", PanelValue::Choice(style.into())),
-        ("gap", PanelValue::Expression(spec.gap_mm.to_string())),
-        (
-            "display",
-            PanelValue::Expression(spec.display_amplitude.to_string()),
-        ),
+        ("gap", expr(spec.gap_mm)),
+        ("display", expr(spec.display_amplitude)),
         ("symbols", PanelValue::Choice(spec.symbols.to_string())),
-    ];
-    values.map(|(id, value)| (id.to_owned(), value)).into()
+    ]
+    .map(|(id, v)| (id.to_owned(), v))
+    .into()
+}
+
+fn offset_point(center: [f64; 2], offset: f64) -> PanelValue {
+    let at = center.map(|middle| middle + offset);
+    PanelValue::Selection(vec![format!("pt2:{},{}", at[0], at[1])])
 }
