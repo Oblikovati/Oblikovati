@@ -12,8 +12,9 @@ use crate::feature::{
 };
 
 /// The inputs of a work axis that keeps its link to other geometry.
+/// The variant is a field, because YAML has no variant immediately in a variant.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
-#[serde(deny_unknown_fields)]
+#[serde(tag = "kind", content = "value", deny_unknown_fields)]
 pub enum WorkAxisConstruction {
     /// The line that two planes have in common.
     TwoPlanes([WorkPlaneReference; 2]),

@@ -99,10 +99,8 @@ fn a_relationship_without_its_plane_tells_the_reason() {
     assert!(!matches!(health, "" | "ok" | "healthy"), "{listed}");
 }
 
-#[test]
-fn a_file_keeps_the_work_planes() {
-    let (mut ws, plane) = with_plane("45 mm");
-    hold_block(&mut ws, &plane);
+/// Saves the active assembly, closes it, and opens it again.
+fn save_and_open(ws: &mut Workspace<Files>) {
     let id = ws.active_document_id().unwrap().raw();
     let id = DocumentId::new(id).unwrap();
     let mut fresh = SeqGuids::default();
@@ -113,7 +111,14 @@ fn a_file_keeps_the_work_planes() {
         .expect("saved");
     ws.close_document(id, true).expect("closed");
     let open = json!({"fullDocumentName": "/work/top.oad"});
-    hosted(&mut ws, |host| call(host, METHOD_DOCUMENTS_OPEN, open));
+    hosted(ws, |host| call(host, METHOD_DOCUMENTS_OPEN, open));
+}
+
+#[test]
+fn a_file_keeps_the_work_planes() {
+    let (mut ws, plane) = with_plane("45 mm");
+    hold_block(&mut ws, &plane);
+    save_and_open(&mut ws);
     let rows = planes(&mut ws);
     assert_eq!(rows[0]["ref"], json!(plane));
     assert_eq!(rows[0]["origin"], json!([4.5, 0.0, 0.0]));
@@ -152,4 +157,16 @@ fn a_selected_origin_plane_of_an_assembly_has_a_border() {
     let border = ws.item_outline("origin/plane/yz").expect("a border");
     assert_eq!(border.len(), 4);
     assert!(border.iter().flatten().all(|at| at[0] == 0.0), "{border:?}");
+}
+
+#[test]
+fn a_file_keeps_a_work_axis_from_two_planes() {
+    let (mut ws, plane) = with_plane("45 mm");
+    let refs = json!([plane, "origin/plane/xz"]);
+    let args = json!({"kind": "plane-intersection", "refs": refs});
+    hosted(&mut ws, |host| call(host, METHOD_WORK_AXES_CREATE, args));
+    let axes = |ws: &mut _| hosted(ws, |host| call(host, METHOD_WORK_AXES_LIST, json!({})));
+    let before = axes(&mut ws);
+    save_and_open(&mut ws);
+    assert_eq!(axes(&mut ws), before);
 }

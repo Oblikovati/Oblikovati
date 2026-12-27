@@ -67,7 +67,7 @@ pub enum ExtendSurfaceExtent {
     /// Extend by a positive distance in model units (cm).
     Distance(f64),
     /// Extend up to a selected planar face or work plane.
-    To(ExtendSurfaceTermination),
+    To(#[serde(with = "serde_yaml_ng::with::singleton_map")] ExtendSurfaceTermination),
 }
 
 impl ExtendSurfaceExtent {

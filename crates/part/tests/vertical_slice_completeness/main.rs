@@ -12,6 +12,7 @@ mod linked_datum_fixture;
 mod modify_fixture;
 mod part_kinds_fixture;
 mod repair_fixture;
+mod saved_kinds;
 mod slice_fixture;
 mod slice_sketches;
 mod surfacing_fixture;

@@ -15,7 +15,7 @@ use oblikovati_api::wire::SketchAxisAlignment;
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum SketchFrameOrigin {
     Position([f64; 3]),
-    Datum(WorkPointReference),
+    Datum(#[serde(with = "serde_yaml_ng::with::singleton_map")] WorkPointReference),
     Topology(super::SketchFrameTopologyOrigin),
 }
 /// An in-plane axis follows its source reference.

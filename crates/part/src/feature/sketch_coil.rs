@@ -65,7 +65,7 @@ impl CoilEndTreatment {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum CoilAxisSource {
-    WorkAxis(WorkAxisReference),
+    WorkAxis(#[serde(with = "serde_yaml_ng::with::singleton_map")] WorkAxisReference),
     SketchLine(SketchEntityId),
 }
 

@@ -16,7 +16,7 @@ pub enum SketchProjectionSource {
         entity: SketchEntityId,
     },
     /// Origin work axis projected into the sketch plane.
-    OriginAxis(WorkAxisReference),
+    OriginAxis(#[serde(with = "serde_yaml_ng::with::singleton_map")] WorkAxisReference),
     /// Origin center point projected into the sketch plane.
     OriginCenterPoint,
     /// Named solid edge projected into the sketch plane.
