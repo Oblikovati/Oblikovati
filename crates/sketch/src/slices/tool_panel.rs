@@ -48,7 +48,10 @@ fn controls_for(recipe: &SketchToolRecipe) -> Vec<PanelControlSpec> {
     if kind == SketchToolKind::Point {
         controls.push(toggle("center_point", "Center Point", recipe.center_point));
     }
-    if matches!(kind, SketchToolKind::Rotate | SketchToolKind::Scale) {
+    if matches!(
+        kind,
+        SketchToolKind::Move | SketchToolKind::Rotate | SketchToolKind::Scale
+    ) {
         controls.push(toggle("copy", "Copy", recipe.copy));
     }
     if kind == SketchToolKind::Line {
