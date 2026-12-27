@@ -39,7 +39,8 @@ impl FrameStage<'_> {
         context: Option<&crate::DeclarativeFrameContext<'_>>,
     ) -> f32 {
         self.ribbon.panels.command_panel = self.surfaces.property_panel.bounds();
-        let catalog = context.map_or_else(|| self.surfaces.standalone_repl.catalog(), |c| c.catalog);
+        let catalog =
+            context.map_or_else(|| self.surfaces.standalone_repl.catalog(), |c| c.catalog);
         let owners = crate::chrome::RibbonDrawOwners {
             home_active: self.home.active,
             icons: self.icons,

@@ -5,6 +5,7 @@
 
 pub(in crate::runtime) mod assembly_menu;
 mod browser;
+mod catalog_dispatch;
 pub(in crate::runtime) mod command_names;
 pub(super) mod components;
 pub(in crate::runtime) mod created_marks;
@@ -63,9 +64,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// Commands that are one GUI action, for example `Sketch.Finish` and `Manage.Update`.
     pub(super) fn try_catalog_action(&mut self, command: &str) -> Result<bool, String> {
-        match GuiShellAction::from_command_id(command) {
-            // The name of another command would come back to this function.
-            None | Some(GuiShellAction::Command(_)) => Ok(false),
+        match self.resolve_catalog_shell_action(command) {
+            None => Ok(false),
             Some(action) if panels::panel_command(&action) == Some(command) => Ok(false),
             Some(GuiShellAction::OpenPreciseInput) if self.active_sketch().is_none() => {
                 Err("Precise Input: expected an open sketch; edit a sketch first".into())
@@ -79,6 +79,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             }
             Some(action) => self.run_action(&action).map(|()| true),
         }
+    }
+
+    fn resolve_catalog_shell_action(&self, command: &str) -> Option<GuiShellAction> {
+        let canonical = self
+            .workspace
+            .catalog()
+            .resolve_id_or_alias(command)
+            .map_or(command, |desc| desc.id.as_str());
+        catalog_dispatch::resolve_shell_action(canonical)
+            .or_else(|| catalog_dispatch::resolve_shell_action(command))
     }
 
     pub(super) fn run_action(&mut self, action: &GuiShellAction) -> Result<(), String> {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Session-local applied commands and a separate editable draft per ribbon tab.
 use super::Category;
-pub(super) use super::command_catalog::COMMANDS;
+pub(super) use super::catalog_bridge::{all_commands, from_xml_id};
 use crate::{GuiSketchConstraint, GuiSketchTool};
 use crate::{application::viewport_orientation::ZoomAction, ribbon::RibbonTab};
 use std::collections::{BTreeMap, BTreeSet};
@@ -237,7 +237,7 @@ impl Draft {
         self.source_selection = SourceSelection::Ordinary;
     }
     pub fn available_commands(&self) -> Vec<Command> {
-        let mut commands: Vec<_> = COMMANDS
+        let mut commands: Vec<_> = all_commands()
             .into_iter()
             .filter(|command| self.available(*command))
             .collect();

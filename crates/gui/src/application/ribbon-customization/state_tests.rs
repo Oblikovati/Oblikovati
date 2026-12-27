@@ -233,9 +233,8 @@ fn sketch_category_contains_supported_sketch_commands_once() {
     let mut draft = Draft::default();
     draft.open(RibbonTab::Sketch);
     draft.set_category(Category::Sketch);
-    let labels: Vec<_> = COMMANDS
-        .iter()
-        .copied()
+    let labels: Vec<_> = all_commands()
+        .into_iter()
         .filter(|command| draft.available(*command))
         .map(Command::label)
         .collect();

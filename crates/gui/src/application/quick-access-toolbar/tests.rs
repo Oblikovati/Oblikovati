@@ -174,3 +174,49 @@ fn move_body_shortcut_is_unique_scoped_and_dispatches_when_available() {
     state.document_type = Some(oblikovati_api::types::DOCUMENT_DRAWING);
     assert!(!toolbar.has_ribbon_command(&state, "Move Bodies"));
 }
+
+#[test]
+fn arbitrary_pinned_ribbon_and_addin_commands_activate_via_numeric_key_tips() {
+    let mut catalog = CommandCatalog::with_canonical_defaults();
+    let args = oblikovati_api::wire::CreateCommandArgs {
+        id: "Acme.BoltGen".into(),
+        display_name: "Bolt Generator".into(),
+        category: "Fasteners".into(),
+        alias: "BOLT".into(),
+        ..Default::default()
+    };
+    catalog.create_addin_command(&args).unwrap();
+
+    let mut toolbar = QuickAccessToolbar::default();
+    let mut state = GuiCommandState {
+        document: Some(7),
+        document_type: Some(oblikovati_api::types::DOCUMENT_PART),
+        authoring: crate::GuiAuthoringContext::Part,
+        ..Default::default()
+    };
+    toolbar.add_ribbon_command(&state, "Revolve");
+    toolbar.add_ribbon_command(&state, "Create.Loft");
+    toolbar.add_ribbon_command(&state, "Acme.BoltGen");
+
+    let base = STANDARD
+        .into_iter()
+        .filter(|command| toolbar.selection(&state).shows(*command))
+        .count();
+    let mut actions = Vec::new();
+    for offset in 0..3 {
+        toolbar.activate_tip(base + offset, &catalog, &state, &mut actions);
+    }
+    assert_eq!(
+        actions,
+        vec![
+            GuiShellAction::RunCommand("Create.Revolve".into()),
+            GuiShellAction::RunCommand("Create.Loft".into()),
+            GuiShellAction::RunCommand("Acme.BoltGen".into()),
+        ]
+    );
+
+    state.transaction_open = true;
+    actions.clear();
+    toolbar.activate_tip(base, &catalog, &state, &mut actions);
+    assert!(actions.is_empty());
+}

@@ -151,8 +151,7 @@ pub(crate) fn ribbon_band(
     owners.quick_access.band_below(
         ui,
         ([0., height], width),
-        owners.icons,
-        owners.catalog,
+        (owners.icons, owners.catalog),
         &request.commands,
         actions,
         &owners.ribbon.tips,
