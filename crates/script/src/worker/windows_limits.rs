@@ -32,19 +32,8 @@ pub(super) fn contain_worker(limits: &ScriptLimits) -> Result<OwnedHandle, Strin
 }
 
 fn job_policy(limits: &ScriptLimits) -> Result<JOBOBJECT_EXTENDED_LIMIT_INFORMATION, String> {
-    let memory = limits
-        .memory_bytes
-        .checked_add(128 << 20)
-        .and_then(|bytes| usize::try_from(bytes).ok())
-        .ok_or("script memory: expected representable process allowance")?;
-    // Job CPU time uses 100 ns units. The parent separately enforces the wall deadline.
-    let cpu = limits
-        .wall_millis
-        .div_ceil(1000)
-        .checked_add(1)
-        .and_then(|seconds| seconds.checked_mul(10_000_000))
-        .and_then(|ticks| i64::try_from(ticks).ok())
-        .ok_or("script CPU time: expected representable process allowance")?;
+    let memory = job_memory_allowance(limits)?;
+    let cpu = job_cpu_allowance(limits)?;
     let mut policy = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
     let basic = &mut policy.BasicLimitInformation;
     basic.LimitFlags = JOB_OBJECT_LIMIT_ACTIVE_PROCESS
@@ -54,6 +43,25 @@ fn job_policy(limits: &ScriptLimits) -> Result<JOBOBJECT_EXTENDED_LIMIT_INFORMAT
     basic.PerProcessUserTimeLimit = cpu;
     policy.ProcessMemoryLimit = memory;
     Ok(policy)
+}
+
+fn job_memory_allowance(limits: &ScriptLimits) -> Result<usize, String> {
+    limits
+        .memory_bytes
+        .checked_add(128 << 20)
+        .and_then(|bytes| usize::try_from(bytes).ok())
+        .ok_or_else(|| "script memory: expected representable process allowance".to_owned())
+}
+
+fn job_cpu_allowance(limits: &ScriptLimits) -> Result<i64, String> {
+    // Job CPU time uses 100 ns units. The parent separately enforces the wall deadline.
+    limits
+        .wall_millis
+        .div_ceil(1000)
+        .checked_add(1)
+        .and_then(|seconds| seconds.checked_mul(10_000_000))
+        .and_then(|ticks| i64::try_from(ticks).ok())
+        .ok_or_else(|| "script CPU time: expected representable process allowance".to_owned())
 }
 
 fn apply_policy(
