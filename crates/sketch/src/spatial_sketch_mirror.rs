@@ -83,80 +83,96 @@ impl SpatialSketch {
     where
         F: FnMut() -> Result<SketchEntityId, String>,
     {
-        if line_ids.is_empty() {
+        let selected = self.unique_selected_lines(line_ids);
+        if selected.is_empty() {
             return Ok(None);
         }
-        let mut seen = BTreeSet::new();
-        let mut selected_lines = Vec::new();
-        for &id in line_ids {
-            if seen.insert(id)
-                && let Some(line) = self.line(id)
-            {
-                selected_lines.push(*line);
-            }
-        }
-        if selected_lines.is_empty() {
-            return Ok(None);
-        }
-
-        let mut points = self.points.clone();
-        let mut lines = self.lines.clone();
-        let mut mirrored_point_map: BTreeMap<SketchEntityId, SketchEntityId> = BTreeMap::new();
-        let mut created_line_ids = Vec::new();
-
-        for src in selected_lines {
-            let Some(p0) = self.point(src.endpoints[0]) else {
-                continue;
-            };
-            let Some(p1) = self.point(src.endpoints[1]) else {
-                continue;
-            };
-            let Some(m0) = mirror_point_across_plane(p0.position, plane) else {
-                return Ok(None);
-            };
-            let Some(m1) = mirror_point_across_plane(p1.position, plane) else {
-                return Ok(None);
-            };
-            if dist_sq3(m0, m1) <= COINCIDENT_EPS * COINCIDENT_EPS {
-                continue;
-            }
-            let id0 = match mirrored_point_map.get(&src.endpoints[0]).copied() {
-                Some(existing) => existing,
-                None => {
-                    let id = alloc_id()?;
-                    points.push(SpatialSketchPoint { id, position: m0 });
-                    mirrored_point_map.insert(src.endpoints[0], id);
-                    id
-                }
-            };
-            let id1 = match mirrored_point_map.get(&src.endpoints[1]).copied() {
-                Some(existing) => existing,
-                None => {
-                    let id = alloc_id()?;
-                    points.push(SpatialSketchPoint { id, position: m1 });
-                    mirrored_point_map.insert(src.endpoints[1], id);
-                    id
-                }
-            };
-            let line_id = alloc_id()?;
-            lines.push(SpatialSketchLine {
-                id: line_id,
-                endpoints: [id0, id1],
-                construction: src.construction,
-            });
-            created_line_ids.push(line_id);
-        }
-
-        if created_line_ids.is_empty() {
-            return Ok(None);
-        }
-
         let mut next = self.clone();
-        next.points = points;
-        next.lines = lines;
-        let updated = next.rebuild_core_validated()?;
-        Ok(Some((updated, created_line_ids)))
+        match self.append_mirrored_lines(&selected, plane, &mut next, &mut alloc_id)? {
+            Some(ids) if !ids.is_empty() => Ok(Some((next.rebuild_core_validated()?, ids))),
+            _ => Ok(None),
+        }
     }
+
+    fn unique_selected_lines(&self, line_ids: &[SketchEntityId]) -> Vec<SpatialSketchLine> {
+        let mut seen = BTreeSet::new();
+        line_ids
+            .iter()
+            .filter(|&&id| seen.insert(id))
+            .filter_map(|&id| self.line(id).copied())
+            .collect()
+    }
+
+    fn append_mirrored_lines(
+        &self,
+        selected: &[SpatialSketchLine],
+        plane: SpatialMirrorPlane,
+        next: &mut Self,
+        alloc_id: &mut impl FnMut() -> Result<SketchEntityId, String>,
+    ) -> Result<Option<Vec<SketchEntityId>>, String> {
+        let mut point_map = BTreeMap::new();
+        let mut created = Vec::new();
+        for &src in selected {
+            let Some((m0, m1)) = self.mirrored_line_endpoints(src, plane) else {
+                return Ok(None);
+            };
+            if let Some(id) =
+                Self::push_mirrored_line(src, (m0, m1), &mut point_map, next, alloc_id)?
+            {
+                created.push(id);
+            }
+        }
+        Ok(Some(created))
+    }
+
+    fn push_mirrored_line(
+        src: SpatialSketchLine,
+        (m0, m1): ([f64; 3], [f64; 3]),
+        point_map: &mut BTreeMap<SketchEntityId, SketchEntityId>,
+        next: &mut Self,
+        alloc_id: &mut impl FnMut() -> Result<SketchEntityId, String>,
+    ) -> Result<Option<SketchEntityId>, String> {
+        if dist_sq3(m0, m1) <= COINCIDENT_EPS * COINCIDENT_EPS {
+            return Ok(None);
+        }
+        let id0 = mirrored_point_id(src.endpoints[0], m0, point_map, &mut next.points, alloc_id)?;
+        let id1 = mirrored_point_id(src.endpoints[1], m1, point_map, &mut next.points, alloc_id)?;
+        let id = alloc_id()?;
+        next.lines.push(SpatialSketchLine {
+            id,
+            endpoints: [id0, id1],
+            construction: src.construction,
+        });
+        Ok(Some(id))
+    }
+
+    fn mirrored_line_endpoints(
+        &self,
+        src: SpatialSketchLine,
+        plane: SpatialMirrorPlane,
+    ) -> Option<([f64; 3], [f64; 3])> {
+        let (p0, p1) = (self.point(src.endpoints[0])?, self.point(src.endpoints[1])?);
+        Some((
+            mirror_point_across_plane(p0.position, plane)?,
+            mirror_point_across_plane(p1.position, plane)?,
+        ))
+    }
+}
+
+fn mirrored_point_id(
+    src_id: SketchEntityId,
+    pos: [f64; 3],
+    map: &mut BTreeMap<SketchEntityId, SketchEntityId>,
+    points: &mut Vec<SpatialSketchPoint>,
+    alloc_id: &mut impl FnMut() -> Result<SketchEntityId, String>,
+) -> Result<SketchEntityId, String> {
+    if let Some(&existing) = map.get(&src_id) {
+        return Ok(existing);
+    }
+    let id = alloc_id()?;
+    points.push(SpatialSketchPoint { id, position: pos });
+    map.insert(src_id, id);
+    Ok(id)
 }
 
 fn dist_sq3(a: [f64; 3], b: [f64; 3]) -> f64 {

@@ -47,6 +47,10 @@ impl SpatialSketchCurveOnFace {
                 self.id
             ));
         }
+        self.validate_fit_points(points)
+    }
+
+    fn validate_fit_points(&self, points: &BTreeSet<SketchEntityId>) -> Result<(), String> {
         if self.fit_points.len() < 2 {
             return Err(format!(
                 "spatial curve on face {:?}: expected at least 2 fit points",
@@ -219,13 +223,23 @@ impl SpatialSketch {
     pub fn with_single_helix(
         self,
         id: SketchEntityId,
-        [axis_start, axis_end]: [[f64; 3]; 2],
+        axis: [[f64; 3]; 2],
         start_point: [f64; 3],
         diameter: f64,
         pitch: f64,
         revolutions: f64,
     ) -> Result<Self, String> {
-        let helix = super::SpatialSketchHelix {
+        let helix = Self::default_helix(id, axis, start_point, (diameter, pitch, revolutions));
+        self.with_helices_and_points(Vec::new(), vec![helix])
+    }
+
+    fn default_helix(
+        id: SketchEntityId,
+        [axis_start, axis_end]: [[f64; 3]; 2],
+        start_point: [f64; 3],
+        (diameter, pitch, revolutions): (f64, f64, f64),
+    ) -> super::SpatialSketchHelix {
+        super::SpatialSketchHelix {
             id,
             axis_start,
             axis_end,
@@ -238,8 +252,7 @@ impl SpatialSketch {
             start_angle_radians: 0.0,
             construction: false,
             endpoints: None,
-        };
-        self.with_helices_and_points(Vec::new(), vec![helix])
+        }
     }
 
     /// Return `(origin, tangent)` at the start or end of helix `id`.

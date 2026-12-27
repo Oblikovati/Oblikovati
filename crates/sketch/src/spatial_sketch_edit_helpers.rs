@@ -124,6 +124,23 @@ pub(super) struct SpatialSketchCoreInput {
 }
 
 impl SpatialSketchCoreInput {
+    pub(super) fn minimal(
+        id: DocumentSketchId,
+        name: Option<String>,
+        points: Vec<SpatialSketchPoint>,
+        lines: Vec<SpatialSketchLine>,
+        visible: bool,
+    ) -> Self {
+        Self {
+            id,
+            name,
+            points,
+            lines,
+            visible,
+            ..Self::default()
+        }
+    }
+
     pub(super) fn from_recipe(recipe: &SpatialSketchRecipe) -> Self {
         Self {
             id: recipe.id,
@@ -157,50 +174,43 @@ pub(super) fn line_segment_intersection_3d(
     tol: f64,
     forward_ray: bool,
 ) -> Option<(f64, f64, [f64; 3])> {
-    use crate::vec3::{dist as dist3, dot as dot3, lerp as lerp3, sub as sub3};
-    let d1 = sub3(a1, a0);
-    let d2 = sub3(b1, b0);
-    let r = sub3(a0, b0);
-    let a = dot3(d1, d1);
-    let e = dot3(d2, d2);
+    let (s_raw, u_raw) = segment_closest_params(a0, a1, b0, b1)?;
+    if !(-BOUND_EPS..=1.0 + BOUND_EPS).contains(&u_raw) {
+        return None;
+    }
+    let (s, u) = (
+        filter_first_param(s_raw, forward_ray)?,
+        u_raw.clamp(0.0, 1.0),
+    );
+    let (p, q) = (crate::vec3::lerp(a0, a1, s), crate::vec3::lerp(b0, b1, u));
+    (crate::vec3::dist(p, q) <= tol).then_some((s, u, crate::vec3::lerp(p, q, 0.5)))
+}
+
+fn segment_closest_params(
+    a0: [f64; 3],
+    a1: [f64; 3],
+    b0: [f64; 3],
+    b1: [f64; 3],
+) -> Option<(f64, f64)> {
+    use crate::vec3::{dot as dot3, sub as sub3};
+    let (d1, d2, r) = (sub3(a1, a0), sub3(b1, b0), sub3(a0, b0));
+    let (a, e) = (dot3(d1, d1), dot3(d2, d2));
     if a <= PARALLEL_DENOM_EPS || e <= PARALLEL_DENOM_EPS {
         return None;
     }
-    let b = dot3(d1, d2);
-    let c = dot3(d1, r);
-    let f = dot3(d2, r);
+    let (b, c, f) = (dot3(d1, d2), dot3(d1, r), dot3(d2, r));
     let denom = a * e - b * b;
-    if denom <= PARALLEL_DENOM_EPS {
-        return None;
-    }
-    let s = (b * f - c * e) / denom;
-    let u = (a * f - b * c) / denom;
-    if !(-BOUND_EPS..=1.0 + BOUND_EPS).contains(&u) {
-        return None;
-    }
-    let s = if forward_ray {
-        if s <= 1.0 + PARAM_EPS {
-            return None;
-        }
-        s
+    (denom > PARALLEL_DENOM_EPS).then_some(((b * f - c * e) / denom, (a * f - b * c) / denom))
+}
+
+fn filter_first_param(s: f64, forward_ray: bool) -> Option<f64> {
+    if forward_ray {
+        (s > 1.0 + PARAM_EPS).then_some(s)
     } else {
-        if !(-BOUND_EPS..=1.0 + BOUND_EPS).contains(&s) {
-            return None;
-        }
-        s.clamp(0.0, 1.0)
-    };
-    let u = u.clamp(0.0, 1.0);
-    let p = lerp3(a0, a1, s);
-    let q = lerp3(b0, b1, u);
-    if dist3(p, q) > tol {
-        return None;
+        (-BOUND_EPS..=1.0 + BOUND_EPS)
+            .contains(&s)
+            .then(|| s.clamp(0.0, 1.0))
     }
-    let mid = [
-        (p[0] + q[0]) * 0.5,
-        (p[1] + q[1]) * 0.5,
-        (p[2] + q[2]) * 0.5,
-    ];
-    Some((s, u, mid))
 }
 
 pub(super) fn interior_line_hits(
@@ -210,22 +220,16 @@ pub(super) fn interior_line_hits(
     b: [f64; 3],
     tol: f64,
 ) -> Vec<(f64, [f64; 3])> {
-    let mut hits = Vec::new();
-    for other in sketch.lines() {
-        if other.id == line_id {
-            continue;
-        }
-        let Some((c, d)) = sketch.line_endpoints(other) else {
-            continue;
-        };
-        if let Some((s, _, pt)) = line_segment_intersection_3d(a, b, c, d, tol, false)
-            && s > PARAM_EPS
-            && s < 1.0 - PARAM_EPS
-        {
-            hits.push((s, pt));
-        }
-    }
-    hits
+    sketch
+        .lines()
+        .iter()
+        .filter(|other| other.id != line_id)
+        .filter_map(|other| {
+            let (c, d) = sketch.line_endpoints(other)?;
+            let (s, _, pt) = line_segment_intersection_3d(a, b, c, d, tol, false)?;
+            (s > PARAM_EPS && s < 1.0 - PARAM_EPS).then_some((s, pt))
+        })
+        .collect()
 }
 
 pub(super) fn dedup_param_hits(mut hits: Vec<(f64, [f64; 3])>) -> Vec<(f64, [f64; 3])> {

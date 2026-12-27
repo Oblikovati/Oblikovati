@@ -39,28 +39,33 @@ fn validate_one_equal(
     arc_ids: &BTreeSet<SketchEntityId>,
     identities: &mut BTreeSet<SketchEntityId>,
 ) -> Result<(), String> {
-    if equal.id.0 == 0 || !identities.insert(equal.id) {
+    let id = equal.id;
+    if id.0 == 0 || !identities.insert(id) {
         return Err(format!(
-            "spatial equal constraint {:?}: expected a unique nonzero identity",
-            equal.id
+            "spatial equal constraint {id:?}: expected a unique nonzero identity"
         ));
     }
     if equal.first_entity == equal.second_entity {
         return Err(format!(
-            "spatial equal constraint {:?}: expected two distinct entities",
-            equal.id
+            "spatial equal constraint {id:?}: expected two distinct entities"
         ));
     }
-    let both_lines =
-        line_ids.contains(&equal.first_entity) && line_ids.contains(&equal.second_entity);
-    let both_arcs = arc_ids.contains(&equal.first_entity) && arc_ids.contains(&equal.second_entity);
-    if !both_lines && !both_arcs {
+    if !matching_equal_pair(equal, line_ids, arc_ids) {
         return Err(format!(
-            "spatial equal constraint {:?} ({:?}, {:?}): expected two lines or two arcs in the same sketch",
-            equal.id, equal.first_entity, equal.second_entity
+            "spatial equal constraint {id:?} ({:?}, {:?}): expected two lines or two arcs in the same sketch",
+            equal.first_entity, equal.second_entity
         ));
     }
     Ok(())
+}
+
+fn matching_equal_pair(
+    equal: &SpatialSketchEqualConstraint,
+    line_ids: &BTreeSet<SketchEntityId>,
+    arc_ids: &BTreeSet<SketchEntityId>,
+) -> bool {
+    (line_ids.contains(&equal.first_entity) && line_ids.contains(&equal.second_entity))
+        || (arc_ids.contains(&equal.first_entity) && arc_ids.contains(&equal.second_entity))
 }
 
 /// Resize 3D segment `seg_a..seg_b` to `target_len` while preserving its direction.
@@ -113,16 +118,12 @@ pub fn resize_arc_to_radius(
         ));
     }
     let u = unit_radial_dir(center, start)?;
-    let (new_start, new_end) =
-        resized_arc_endpoints([center, u, arc.normal], arc.sweep_radians, target_radius);
-    Ok((
-        SpatialSketchArc {
-            radius: target_radius,
-            ..arc
-        },
-        new_start,
-        new_end,
-    ))
+    let (ns, ne) = resized_arc_endpoints([center, u, arc.normal], arc.sweep_radians, target_radius);
+    let updated = SpatialSketchArc {
+        radius: target_radius,
+        ..arc
+    };
+    Ok((updated, ns, ne))
 }
 
 fn unit_radial_dir(center: [f64; 3], start: [f64; 3]) -> Result<[f64; 3], String> {

@@ -26,41 +26,43 @@ pub(super) fn validate_perpendicular_constraints(
     identities: &mut BTreeSet<SketchEntityId>,
 ) -> Result<(), String> {
     for rel in perpendicular_constraints {
-        if rel.id.0 == 0 || !identities.insert(rel.id) {
-            return Err(format!(
-                "spatial perpendicular constraint {:?}: expected a unique nonzero identity",
-                rel.id
-            ));
-        }
-        if !line_ids.contains(&rel.first_line)
-            || !line_ids.contains(&rel.second_line)
-            || rel.first_line == rel.second_line
-        {
-            return Err(format!(
-                "spatial perpendicular constraint {:?} ({:?}, {:?}): expected two distinct lines in the same sketch",
-                rel.id, rel.first_line, rel.second_line
-            ));
-        }
+        validate_one_perpendicular(rel, line_ids, identities)?;
     }
     Ok(())
 }
 
-use crate::vec3::dot as dot3;
+fn validate_one_perpendicular(
+    rel: &SpatialSketchPerpendicularConstraint,
+    line_ids: &BTreeSet<SketchEntityId>,
+    identities: &mut BTreeSet<SketchEntityId>,
+) -> Result<(), String> {
+    let id = rel.id;
+    if id.0 == 0 || !identities.insert(id) {
+        return Err(format!(
+            "spatial perpendicular constraint {id:?}: expected a unique nonzero identity"
+        ));
+    }
+    let ok = rel.first_line != rel.second_line
+        && line_ids.contains(&rel.first_line)
+        && line_ids.contains(&rel.second_line);
+    if !ok {
+        return Err(format!(
+            "spatial perpendicular constraint {id:?} ({:?}, {:?}): expected two distinct lines in the same sketch",
+            rel.first_line, rel.second_line
+        ));
+    }
+    Ok(())
+}
 
-use crate::vec3::cross as cross3;
-
-use crate::vec3::norm as norm3;
+use crate::vec3::{
+    add as add3, cross as cross3, dot as dot3, norm as norm3, scale as scale3, sub as sub3,
+};
 
 fn unit_perpendicular_direction(seg_dir: [f64; 3], ref_unit: [f64; 3]) -> Result<[f64; 3], String> {
-    let proj = dot3(seg_dir, ref_unit);
-    let perp = [
-        seg_dir[0] - proj * ref_unit[0],
-        seg_dir[1] - proj * ref_unit[1],
-        seg_dir[2] - proj * ref_unit[2],
-    ];
+    let perp = sub3(seg_dir, scale3(ref_unit, dot3(seg_dir, ref_unit)));
     let perp_len = norm3(perp);
     if perp_len.is_finite() && perp_len >= crate::tolerances::DIRECTION_TOL {
-        return Ok([perp[0] / perp_len, perp[1] / perp_len, perp[2] / perp_len]);
+        return Ok(scale3(perp, 1.0 / perp_len));
     }
     let fallback_axis = if ref_unit[0].abs() < 0.9 {
         [1.0, 0.0, 0.0]
@@ -72,11 +74,7 @@ fn unit_perpendicular_direction(seg_dir: [f64; 3], ref_unit: [f64; 3]) -> Result
     if !ortho_len.is_finite() || ortho_len < crate::tolerances::DIRECTION_TOL {
         return Err("3D perpendicular: failed to compute orthogonal direction".into());
     }
-    Ok([
-        ortho[0] / ortho_len,
-        ortho[1] / ortho_len,
-        ortho[2] / ortho_len,
-    ])
+    Ok(scale3(ortho, 1.0 / ortho_len))
 }
 
 /// Rotate segment `seg_a..seg_b` around its midpoint so its direction is perpendicular to
@@ -88,48 +86,13 @@ pub fn align_segment_perpendicular_to_line(
     ref_a: [f64; 3],
     ref_b: [f64; 3],
 ) -> Result<([f64; 3], [f64; 3]), String> {
-    let ref_dir = [
-        ref_b[0] - ref_a[0],
-        ref_b[1] - ref_a[1],
-        ref_b[2] - ref_a[2],
-    ];
-    let ref_len = norm3(ref_dir);
-    if !ref_len.is_finite() || ref_len < crate::tolerances::DIRECTION_TOL {
-        return Err("3D perpendicular: reference line has degenerate length".into());
-    }
-    let ref_unit = [
-        ref_dir[0] / ref_len,
-        ref_dir[1] / ref_len,
-        ref_dir[2] / ref_len,
-    ];
-    let seg_dir = [
-        seg_b[0] - seg_a[0],
-        seg_b[1] - seg_a[1],
-        seg_b[2] - seg_a[2],
-    ];
-    let seg_len = norm3(seg_dir);
-    if !seg_len.is_finite() || seg_len < crate::tolerances::DIRECTION_TOL {
-        return Err("3D perpendicular: moved line has degenerate length".into());
-    }
-    let mid = [
-        (seg_a[0] + seg_b[0]) * 0.5,
-        (seg_a[1] + seg_b[1]) * 0.5,
-        (seg_a[2] + seg_b[2]) * 0.5,
-    ];
+    use super::constraints::segment_reference_frame;
+    let (ref_unit, seg_dir, seg_len, mid) =
+        segment_reference_frame(seg_a, seg_b, ref_a, ref_b, "3D perpendicular")?;
     if !mid.iter().all(|v| v.is_finite()) {
         return Err("3D perpendicular: non-finite segment midpoint".into());
     }
-    let w = unit_perpendicular_direction(seg_dir, ref_unit)?;
-    let half = 0.5 * seg_len;
-    let new_a = [
-        mid[0] - w[0] * half,
-        mid[1] - w[1] * half,
-        mid[2] - w[2] * half,
-    ];
-    let new_b = [
-        mid[0] + w[0] * half,
-        mid[1] + w[1] * half,
-        mid[2] + w[2] * half,
-    ];
-    Ok((new_a, new_b))
+    let dir = unit_perpendicular_direction(seg_dir, ref_unit)?;
+    let offset = scale3(dir, 0.5 * seg_len);
+    Ok((sub3(mid, offset), add3(mid, offset)))
 }

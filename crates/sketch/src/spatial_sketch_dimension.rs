@@ -146,49 +146,50 @@ pub fn rotate_connected_endpoint_to_angle(
             "3D angle dimension: target angle {target_deg:?} must be in (0, 180)"
         ));
     }
-    let v1 = [p1[0] - vertex[0], p1[1] - vertex[1], p1[2] - vertex[2]];
-    let v2 = [p2[0] - vertex[0], p2[1] - vertex[1], p2[2] - vertex[2]];
-    let l1 = (v1[0] * v1[0] + v1[1] * v1[1] + v1[2] * v1[2]).sqrt();
-    let l2 = (v2[0] * v2[0] + v2[1] * v2[1] + v2[2] * v2[2]).sqrt();
-    if !l1.is_finite()
-        || !l2.is_finite()
-        || l1 < crate::tolerances::DIRECTION_TOL
-        || l2 < crate::tolerances::DIRECTION_TOL
-    {
-        return Err("3D angle dimension: degenerate segment length".into());
-    }
-    let u1 = [v1[0] / l1, v1[1] / l1, v1[2] / l1];
-    let u2 = [v2[0] / l2, v2[1] / l2, v2[2] / l2];
-    let dot = u1[0] * u2[0] + u1[1] * u2[1] + u1[2] * u2[2];
-    let perp = [
-        u2[0] - u1[0] * dot,
-        u2[1] - u1[1] * dot,
-        u2[2] - u1[2] * dot,
-    ];
-    let perp_len = (perp[0] * perp[0] + perp[1] * perp[1] + perp[2] * perp[2]).sqrt();
-    let w = if perp_len > crate::tolerances::DIRECTION_TOL {
-        [perp[0] / perp_len, perp[1] / perp_len, perp[2] / perp_len]
-    } else {
-        let fallback = if u1[2].abs() < 0.9 {
-            [0.0, 0.0, 1.0]
-        } else {
-            [1.0, 0.0, 0.0]
-        };
-        let c = [
-            u1[1] * fallback[2] - u1[2] * fallback[1],
-            u1[2] * fallback[0] - u1[0] * fallback[2],
-            u1[0] * fallback[1] - u1[1] * fallback[0],
-        ];
-        let cl = (c[0] * c[0] + c[1] * c[1] + c[2] * c[2]).sqrt();
-        [c[0] / cl, c[1] / cl, c[2] / cl]
-    };
-    let rad = target_deg.to_radians();
-    let (cos_a, sin_a) = (rad.cos(), rad.sin());
+    let ((u1, _), (u2, l2)) = angle_unit_rays(vertex, p1, p2)?;
+    let w = in_plane_perp_axis(u1, u2);
+    let (sin_a, cos_a) = target_deg.to_radians().sin_cos();
     Ok([
         vertex[0] + l2 * (u1[0] * cos_a + w[0] * sin_a),
         vertex[1] + l2 * (u1[1] * cos_a + w[1] * sin_a),
         vertex[2] + l2 * (u1[2] * cos_a + w[2] * sin_a),
     ])
+}
+
+type UnitRay = ([f64; 3], f64);
+
+fn angle_unit_rays(
+    vertex: [f64; 3],
+    p1: [f64; 3],
+    p2: [f64; 3],
+) -> Result<(UnitRay, UnitRay), String> {
+    let v1 = [p1[0] - vertex[0], p1[1] - vertex[1], p1[2] - vertex[2]];
+    let v2 = [p2[0] - vertex[0], p2[1] - vertex[1], p2[2] - vertex[2]];
+    let l1 = (v1[0] * v1[0] + v1[1] * v1[1] + v1[2] * v1[2]).sqrt();
+    let l2 = (v2[0] * v2[0] + v2[1] * v2[1] + v2[2] * v2[2]).sqrt();
+    let tol = crate::tolerances::DIRECTION_TOL;
+    if !l1.is_finite() || !l2.is_finite() || l1 < tol || l2 < tol {
+        return Err("3D angle dimension: degenerate segment length".into());
+    }
+    Ok((
+        ([v1[0] / l1, v1[1] / l1, v1[2] / l1], l1),
+        ([v2[0] / l2, v2[1] / l2, v2[2] / l2], l2),
+    ))
+}
+
+fn in_plane_perp_axis(u1: [f64; 3], u2: [f64; 3]) -> [f64; 3] {
+    let perp = crate::vec3::sub(u2, crate::vec3::scale(u1, crate::vec3::dot(u1, u2)));
+    let perp_len = crate::vec3::norm(perp);
+    if perp_len > crate::tolerances::DIRECTION_TOL {
+        return crate::vec3::scale(perp, 1.0 / perp_len);
+    }
+    let fb = if u1[2].abs() < 0.9 {
+        [0.0, 0.0, 1.0]
+    } else {
+        [1.0, 0.0, 0.0]
+    };
+    let c = crate::vec3::cross(u1, fb);
+    crate::vec3::scale(c, 1.0 / crate::vec3::norm(c))
 }
 
 /// Validate 3D sketch dimensions: unique nonzero IDs, finite positive values, and valid references.
@@ -199,70 +200,126 @@ pub(super) fn validate_dimensions(
     identities: &mut BTreeSet<SketchEntityId>,
 ) -> Result<(), String> {
     for dim in dimensions {
-        if dim.id.0 == 0 || !identities.insert(dim.id) {
-            return Err(format!(
-                "spatial dimension {:?}: expected a unique nonzero identity",
-                dim.id
-            ));
-        }
-        if dim.name.trim().is_empty() {
-            return Err(format!(
-                "spatial dimension {:?}: expected a non-empty parameter name",
-                dim.id
-            ));
-        }
-        if !dim.value.is_finite() || dim.value <= 0.0 {
-            return Err(format!(
-                "spatial dimension {:?}: expected a finite positive value, got {:?}",
-                dim.id, dim.value
-            ));
-        }
-        if !dim.text_position.iter().all(|c| c.is_finite()) {
-            return Err(format!(
-                "spatial dimension {:?}: expected finite text position",
-                dim.id
-            ));
-        }
-        match dim.kind {
-            SpatialSketchDimensionKind::Length { line } => {
-                if !line_ids.contains(&line) {
-                    return Err(format!(
-                        "spatial dimension {:?}: line {line:?} not in sketch",
-                        dim.id
-                    ));
-                }
-            }
-            SpatialSketchDimensionKind::Angle {
-                first_line,
-                second_line,
-            } => {
-                if first_line == second_line
-                    || !line_ids.contains(&first_line)
-                    || !line_ids.contains(&second_line)
-                {
-                    return Err(format!(
-                        "spatial dimension {:?}: expected two distinct lines in sketch",
-                        dim.id
-                    ));
-                }
-                if dim.value >= 180.0 {
-                    return Err(format!(
-                        "spatial dimension {:?}: angle {:?} must be < 180 deg",
-                        dim.id, dim.value
-                    ));
-                }
-            }
-            SpatialSketchDimensionKind::Radius { arc } => {
-                if !arc_ids.contains(&arc) {
-                    return Err(format!(
-                        "spatial dimension {:?}: arc {arc:?} not in sketch",
-                        dim.id
-                    ));
-                }
-            }
-        }
+        validate_dimension_header(dim, identities)?;
+        validate_dimension_values(dim)?;
+        validate_dimension_kind(dim, line_ids, arc_ids)?;
     }
     Ok(())
+}
+
+fn validate_dimension_header(
+    dim: &SpatialSketchDimension,
+    identities: &mut BTreeSet<SketchEntityId>,
+) -> Result<(), String> {
+    if dim.id.0 == 0 || !identities.insert(dim.id) {
+        return Err(format!(
+            "spatial dimension {:?}: expected a unique nonzero identity",
+            dim.id
+        ));
+    }
+    if dim.name.trim().is_empty() {
+        return Err(format!(
+            "spatial dimension {:?}: expected a non-empty parameter name",
+            dim.id
+        ));
+    }
+    Ok(())
+}
+
+fn validate_dimension_values(dim: &SpatialSketchDimension) -> Result<(), String> {
+    if !dim.value.is_finite() || dim.value <= 0.0 {
+        return Err(format!(
+            "spatial dimension {:?}: expected a finite positive value, got {:?}",
+            dim.id, dim.value
+        ));
+    }
+    if !dim.text_position.iter().all(|c| c.is_finite()) {
+        return Err(format!(
+            "spatial dimension {:?}: expected finite text position",
+            dim.id
+        ));
+    }
+    Ok(())
+}
+
+fn validate_dimension_kind(
+    dim: &SpatialSketchDimension,
+    line_ids: &BTreeSet<SketchEntityId>,
+    arc_ids: &BTreeSet<SketchEntityId>,
+) -> Result<(), String> {
+    use SpatialSketchDimensionKind as K;
+    match dim.kind {
+        K::Length { line } if !line_ids.contains(&line) => Err(format!(
+            "spatial dimension {:?}: line {line:?} not in sketch",
+            dim.id
+        )),
+        K::Angle {
+            first_line,
+            second_line,
+        } => validate_angle_dimension(dim, first_line, second_line, line_ids),
+        K::Radius { arc } if !arc_ids.contains(&arc) => Err(format!(
+            "spatial dimension {:?}: arc {arc:?} not in sketch",
+            dim.id
+        )),
+        _ => Ok(()),
+    }
+}
+
+fn validate_angle_dimension(
+    dim: &SpatialSketchDimension,
+    first: SketchEntityId,
+    second: SketchEntityId,
+    lines: &BTreeSet<SketchEntityId>,
+) -> Result<(), String> {
+    if first == second || !lines.contains(&first) || !lines.contains(&second) {
+        return Err(format!(
+            "spatial dimension {:?}: expected two distinct lines in sketch",
+            dim.id
+        ));
+    }
+    if dim.value >= 180.0 {
+        return Err(format!(
+            "spatial dimension {:?}: angle {:?} must be < 180 deg",
+            dim.id, dim.value
+        ));
+    }
+    Ok(())
+}
+
+pub(super) fn solve_angle_dim(
+    recipe: &mut super::SpatialSketchRecipe,
+    fixed: &BTreeSet<SketchEntityId>,
+    l1_id: SketchEntityId,
+    l2_id: SketchEntityId,
+    deg: f64,
+) -> f64 {
+    let Some((free_id, [shared, first, second])) = angle_vertex_positions(recipe, l1_id, l2_id)
+    else {
+        return 0.0;
+    };
+    let Ok(np2) = rotate_connected_endpoint_to_angle(shared, first, second, deg) else {
+        return f64::INFINITY;
+    };
+    super::solve::set_pt_if_free(recipe, fixed, free_id, np2);
+    crate::vec3::dist(second, np2)
+}
+
+fn angle_vertex_positions(
+    recipe: &super::SpatialSketchRecipe,
+    l1_id: SketchEntityId,
+    l2_id: SketchEntityId,
+) -> Option<(SketchEntityId, [[f64; 3]; 3])> {
+    let l1 = *recipe.lines.iter().find(|l| l.id == l1_id)?;
+    let l2 = *recipe.lines.iter().find(|l| l.id == l2_id)?;
+    let (shared, other1, other2) = connected_lines_shared_vertex(l1, l2)?;
+    Some((
+        other2,
+        [
+            super::solve::get_pt(recipe, shared)?,
+            super::solve::get_pt(recipe, other1)?,
+            super::solve::get_pt(recipe, other2)?,
+        ],
+    ))
 }
 
 impl SpatialSketch {

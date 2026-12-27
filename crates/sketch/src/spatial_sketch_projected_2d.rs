@@ -36,11 +36,22 @@ impl SpatialSketchCircle {
         let unit_normal = normalize3(normal)
             .ok_or_else(|| format!("spatial circle {id:?}: normal {normal:?} must be nonzero"))?;
         let unit_x = resolve_circle_x_axis(id, unit_normal, x_axis)?;
+        Self::new_validated(id, center, unit_normal, unit_x, radius, construction)
+    }
+
+    fn new_validated(
+        id: SketchEntityId,
+        center: [f64; 3],
+        normal: [f64; 3],
+        x_axis: [f64; 3],
+        radius: f64,
+        construction: bool,
+    ) -> Result<Self, String> {
         let circle = Self {
             id,
             center,
-            normal: unit_normal,
-            x_axis: unit_x,
+            normal,
+            x_axis,
             radius,
             construction,
         };
@@ -149,22 +160,20 @@ impl SpatialSketchProjectedFrom2d {
     }
 
     fn validate_header(&self) -> Result<(), String> {
-        if self.id.0 == 0 {
+        let id = self.id;
+        if id.0 == 0 {
             return Err(format!(
-                "projected 2D sketch link {:?}: expected a nonzero identity",
-                self.id
+                "projected 2D sketch link {id:?}: expected a nonzero identity"
             ));
         }
         if self.source_sketch.0 == 0 {
             return Err(format!(
-                "projected 2D sketch link {:?}: expected a nonzero source sketch id",
-                self.id
+                "projected 2D sketch link {id:?}: expected a nonzero source sketch id"
             ));
         }
         if self.source_sketch_name.trim().is_empty() {
             return Err(format!(
-                "projected 2D sketch link {:?}: expected a non-empty source sketch name",
-                self.id
+                "projected 2D sketch link {id:?}: expected a non-empty source sketch name"
             ));
         }
         Ok(())
@@ -196,16 +205,7 @@ pub fn project_2d_circle_onto_plane(
         .ok_or_else(|| "project to 3D sketch: target face normal is zero".to_owned())?;
     let x_axis =
         orthonormalize_x_axis(normal, face.x_axis).unwrap_or_else(|| orthogonal_axis(normal));
-    let circle = SpatialSketchCircle {
-        id,
-        center,
-        normal,
-        x_axis,
-        radius,
-        construction,
-    };
-    circle.validate()?;
-    Ok(circle)
+    SpatialSketchCircle::new_validated(id, center, normal, x_axis, radius, construction)
 }
 
 fn project_center_onto_face(
@@ -380,11 +380,10 @@ fn validate_circle_frame(
     normal: [f64; 3],
     x_axis: [f64; 3],
 ) -> Result<(), String> {
-    if !center
+    if [center, normal, x_axis]
         .iter()
-        .chain(&normal)
-        .chain(&x_axis)
-        .all(|v| v.is_finite())
+        .flatten()
+        .any(|v| !v.is_finite())
     {
         return Err(format!(
             "spatial circle {id:?}: center, normal, and x_axis must be finite"

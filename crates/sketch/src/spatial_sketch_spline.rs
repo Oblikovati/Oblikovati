@@ -303,15 +303,12 @@ fn validate_spline_handle_target(
     handle: &SpatialSplineHandle,
     splines: &[SpatialSketchControlVertexSpline],
 ) -> Result<(), String> {
-    let spline = splines
-        .iter()
-        .find(|s| s.id == handle.spline)
-        .ok_or_else(|| {
-            format!(
-                "spatial spline handle {:?} spline {:?}: expected an existing spline",
-                handle.id, handle.spline
-            )
-        })?;
+    let Some(spline) = splines.iter().find(|s| s.id == handle.spline) else {
+        return Err(format!(
+            "spatial spline handle {:?} spline {:?}: expected an existing spline",
+            handle.id, handle.spline
+        ));
+    };
     if handle.fit_point_index >= spline.control_vertices.len() {
         return Err(format!(
             "spatial spline handle {:?} fit_point_index {}: expected < {}",

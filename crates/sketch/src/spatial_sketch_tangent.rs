@@ -35,21 +35,32 @@ pub(super) fn validate_tangent_constraints(
                 rel.id
             ));
         }
-        if !spline_ids.contains(&rel.spline) {
-            return Err(format!(
-                "spatial tangent constraint {:?} spline {:?}: expected a spline in the same sketch",
-                rel.id, rel.spline
-            ));
-        }
-        let curve_valid = line_ids.contains(&rel.connected_curve)
-            || arc_ids.contains(&rel.connected_curve)
-            || spline_ids.contains(&rel.connected_curve);
-        if !curve_valid || rel.connected_curve == rel.spline {
-            return Err(format!(
-                "spatial tangent constraint {:?} ({:?}, {:?}): expected a distinct connected curve in the same sketch",
-                rel.id, rel.spline, rel.connected_curve
-            ));
-        }
+        validate_one_tangent(rel, line_ids, arc_ids, spline_ids)?;
+    }
+    Ok(())
+}
+
+fn validate_one_tangent(
+    rel: &SpatialSketchTangentConstraint,
+    line_ids: &BTreeSet<SketchEntityId>,
+    arc_ids: &BTreeSet<SketchEntityId>,
+    spline_ids: &BTreeSet<SketchEntityId>,
+) -> Result<(), String> {
+    let id = rel.id;
+    if !spline_ids.contains(&rel.spline) {
+        return Err(format!(
+            "spatial tangent constraint {id:?} spline {:?}: expected a spline in the same sketch",
+            rel.spline
+        ));
+    }
+    let known = [line_ids, arc_ids, spline_ids]
+        .iter()
+        .any(|s| s.contains(&rel.connected_curve));
+    if !known || rel.connected_curve == rel.spline {
+        return Err(format!(
+            "spatial tangent constraint {id:?} ({:?}, {:?}): expected a distinct connected curve in the same sketch",
+            rel.spline, rel.connected_curve
+        ));
     }
     Ok(())
 }
@@ -74,14 +85,10 @@ pub fn align_line_tangent_to_spline_endpoint(
     free_end: [f64; 3],
     tangent_dir: [f64; 3],
 ) -> Result<[f64; 3], String> {
-    if !shared.iter().all(|v| v.is_finite()) || !free_end.iter().all(|v| v.is_finite()) {
+    if [shared, free_end].iter().flatten().any(|v| !v.is_finite()) {
         return Err("3D tangent: non-finite line endpoint coordinates".into());
     }
-    let seg_dir = [
-        free_end[0] - shared[0],
-        free_end[1] - shared[1],
-        free_end[2] - shared[2],
-    ];
+    let seg_dir = crate::vec3::sub(free_end, shared);
     let seg_len = norm3(seg_dir);
     if !seg_len.is_finite() || seg_len < crate::tolerances::DIRECTION_TOL {
         return Err("3D tangent: connected line has degenerate length".into());
@@ -92,11 +99,10 @@ pub fn align_line_tangent_to_spline_endpoint(
     } else {
         1.0
     };
-    Ok([
-        shared[0] + sign * unit_t[0] * seg_len,
-        shared[1] + sign * unit_t[1] * seg_len,
-        shared[2] + sign * unit_t[2] * seg_len,
-    ])
+    Ok(crate::vec3::add(
+        shared,
+        crate::vec3::scale(unit_t, sign * seg_len),
+    ))
 }
 
 /// Rotate a spline's endpoint-adjacent control vertex around `shared` to align with a fixed

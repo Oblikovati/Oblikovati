@@ -25,25 +25,27 @@ pub struct SpatialSketchIntersectionCurve {
 impl SpatialSketchIntersectionCurve {
     /// Validate nonzero identity and distinct existing endpoints in the same sketch.
     pub fn validate(&self, points: &BTreeSet<SketchEntityId>) -> Result<(), String> {
-        if self.id.0 == 0 {
+        let id = self.id;
+        if id.0 == 0 {
             return Err(format!(
-                "spatial intersection curve {:?}: expected a nonzero identity",
-                self.id
+                "spatial intersection curve {id:?}: expected a nonzero identity"
             ));
         }
         let [start, end] = self.endpoints;
         if start == end {
             return Err(format!(
-                "spatial intersection curve {:?}: endpoints must be distinct",
-                self.id
+                "spatial intersection curve {id:?}: endpoints must be distinct"
             ));
         }
         if !points.contains(&start) || !points.contains(&end) {
             return Err(format!(
-                "spatial intersection curve {:?}: endpoints must exist in the same sketch",
-                self.id
+                "spatial intersection curve {id:?}: endpoints must exist in the same sketch"
             ));
         }
+        self.validate_path()
+    }
+
+    fn validate_path(&self) -> Result<(), String> {
         if self.path.len() == 1 || !self.path.iter().flatten().all(|c| c.is_finite()) {
             return Err(format!(
                 "spatial intersection curve {:?} path of {} points: expected no points, or two or more finite points",
@@ -66,53 +68,54 @@ pub fn intersect_planar_face_with_plane(
     plane_origin: [f64; 3],
     plane_normal: [f64; 3],
 ) -> Vec<[[f64; 3]; 2]> {
-    let Some(fn_unit) = normalize3(face_normal) else {
-        return Vec::new();
-    };
-    let Some(pn_unit) = normalize3(plane_normal) else {
+    let (Some(fn_unit), Some(pn_unit)) = (normalize3(face_normal), normalize3(plane_normal)) else {
         return Vec::new();
     };
     let Some(dir) = normalize3(cross3(fn_unit, pn_unit)) else {
         return Vec::new();
     };
-    let plane_tol = crate::tolerances::GEOMETRIC_COINCIDENCE_TOL;
-    let mut hits: Vec<(f64, [f64; 3])> = Vec::new();
-    for &[a, b] in face_boundary_segments {
-        let da = dot3(sub3(a, plane_origin), pn_unit);
-        let db = dot3(sub3(b, plane_origin), pn_unit);
-        if da.abs() <= plane_tol && db.abs() <= plane_tol {
-            continue;
-        }
-        if (da > plane_tol && db > plane_tol) || (da < -plane_tol && db < -plane_tol) {
-            continue;
-        }
-        let denom = da - db;
-        if denom.abs() <= crate::tolerances::PARAMETRIC_TOL {
-            continue;
-        }
-        let t = (da / denom).clamp(0.0, 1.0);
-        let point = [
-            a[0] + t * (b[0] - a[0]),
-            a[1] + t * (b[1] - a[1]),
-            a[2] + t * (b[2] - a[2]),
-        ];
-        let s = dot3(sub3(point, face_origin), dir);
-        hits.push((s, point));
-    }
+    let mut hits: Vec<_> = face_boundary_segments
+        .iter()
+        .filter_map(|&seg| boundary_plane_hit(seg, plane_origin, pn_unit, face_origin, dir))
+        .collect();
     hits.sort_by(|a, b| a.0.total_cmp(&b.0));
+    pair_unique_hits(hits)
+}
+
+fn boundary_plane_hit(
+    [a, b]: [[f64; 3]; 2],
+    plane_origin: [f64; 3],
+    pn_unit: [f64; 3],
+    face_origin: [f64; 3],
+    dir: [f64; 3],
+) -> Option<(f64, [f64; 3])> {
+    let tol = crate::tolerances::GEOMETRIC_COINCIDENCE_TOL;
+    let da = dot3(sub3(a, plane_origin), pn_unit);
+    let db = dot3(sub3(b, plane_origin), pn_unit);
+    let same_side =
+        (da.abs() <= tol && db.abs() <= tol) || (da > tol && db > tol) || (da < -tol && db < -tol);
+    let denom = da - db;
+    if same_side || denom.abs() <= crate::tolerances::PARAMETRIC_TOL {
+        return None;
+    }
+    let pt = crate::vec3::lerp(a, b, (da / denom).clamp(0.0, 1.0));
+    Some((dot3(sub3(pt, face_origin), dir), pt))
+}
+
+fn pair_unique_hits(hits: Vec<(f64, [f64; 3])>) -> Vec<[[f64; 3]; 2]> {
     let mut unique: Vec<[f64; 3]> = Vec::new();
     for (_, pt) in hits {
         if unique.last().is_none_or(|&prev| distance3(prev, pt) > 1e-4) {
             unique.push(pt);
         }
     }
-    let mut segments = Vec::new();
-    for &[a, b] in unique.as_chunks::<2>().0 {
-        if distance3(a, b) > 1e-4 {
-            segments.push([a, b]);
-        }
-    }
-    segments
+    unique
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .copied()
+        .filter(|&[a, b]| distance3(a, b) > 1e-4)
+        .collect()
 }
 
 impl SpatialSketch {

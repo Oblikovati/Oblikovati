@@ -144,6 +144,10 @@ impl SpatialSketchArc {
                 self.id, self.radius
             ));
         }
+        self.validate_sweep()
+    }
+
+    fn validate_sweep(&self) -> Result<(), String> {
         if !self.sweep_radians.is_finite()
             || self.sweep_radians <= 0.0
             || self.sweep_radians >= std::f64::consts::TAU
@@ -297,14 +301,24 @@ fn center_start_end_frame(
     if !(sweep > 1e-4 && sweep < std::f64::consts::TAU - 1e-4) {
         return Err("3D center-point arc: sweep angle must be strictly between 0 and 360°".into());
     }
-    let end_pos = add(
-        center_pos,
+    let end_pos = arc_end_position(center_pos, u, v, radius, sweep);
+    Ok((normal, radius, sweep, end_pos))
+}
+
+fn arc_end_position(
+    center: [f64; 3],
+    u: [f64; 3],
+    v: [f64; 3],
+    radius: f64,
+    sweep: f64,
+) -> [f64; 3] {
+    add(
+        center,
         add(
             scale(u, radius * sweep.cos()),
             scale(v, radius * sweep.sin()),
         ),
-    );
-    Ok((normal, radius, sweep, end_pos))
+    )
 }
 
 fn validate_center_start_end(

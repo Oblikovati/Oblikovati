@@ -44,16 +44,21 @@ pub fn plan_line_extend(
     pick_point: [f64; 3],
     tol: f64,
 ) -> Option<SpatialLineExtendOutcome> {
-    let line = sketch.line(line_id)?;
-    let (a, b) = sketch.line_endpoints(line)?;
-    let pick_t = project_param_on_segment(pick_point, a, b);
-    let extend_end = pick_t >= 0.5;
+    let (a, b) = sketch.line_endpoints(sketch.line(line_id)?)?;
+    let extend_end = project_param_on_segment(pick_point, a, b) >= 0.5;
     let (origin, end) = if extend_end { (a, b) } else { (b, a) };
-    let Some((intersection, boundary_line)) = nearest_boundary(sketch, line_id, origin, end, tol)
-    else {
-        return Some(SpatialLineExtendOutcome::NoBoundary);
+    let hit = nearest_boundary(sketch, line_id, origin, end, tol);
+    Some(build_extend_outcome(extend_end, hit))
+}
+
+fn build_extend_outcome(
+    extend_end: bool,
+    hit: Option<([f64; 3], SketchEntityId)>,
+) -> SpatialLineExtendOutcome {
+    let Some((intersection, boundary_line)) = hit else {
+        return SpatialLineExtendOutcome::NoBoundary;
     };
-    Some(if extend_end {
+    if extend_end {
         SpatialLineExtendOutcome::ExtendEnd {
             intersection,
             boundary_line,
@@ -63,7 +68,7 @@ pub fn plan_line_extend(
             intersection,
             boundary_line,
         }
-    })
+    }
 }
 
 impl SpatialSketch {
@@ -81,51 +86,78 @@ impl SpatialSketch {
     where
         F: FnMut() -> Result<SketchEntityId, String>,
     {
-        let Some(outcome) = plan_line_extend(self, line_id, pick_point, tol) else {
+        let Some(target) = plan_line_extend(self, line_id, pick_point, tol).and_then(extend_target)
+        else {
             return Ok(None);
         };
-        let (endpoint_idx, intersection, boundary_line) = match outcome {
-            SpatialLineExtendOutcome::ExtendStart {
-                intersection,
-                boundary_line,
-            } => (0, intersection, boundary_line),
-            SpatialLineExtendOutcome::ExtendEnd {
-                intersection,
-                boundary_line,
-            } => (1, intersection, boundary_line),
-            SpatialLineExtendOutcome::NoBoundary => return Ok(None),
-        };
-        let mut points = self.points.clone();
-        let mut lines = self.lines.clone();
-        let mut constraints = self.constraints.clone();
-        let new_pt = find_or_insert_point(&mut points, intersection, &mut alloc_id)?;
-        let Some(slot) = lines.iter_mut().find(|l| l.id == line_id) else {
-            return Err(format!("spatial line {line_id:?}: not found"));
-        };
-        let old_pt = slot.endpoints[endpoint_idx];
-        slot.endpoints[endpoint_idx] = new_pt;
-        if !constraints
-            .iter()
-            .any(|c| c.point == new_pt && c.curve == boundary_line)
-        {
-            constraints.push(SpatialSketchCoincident {
-                id: alloc_id()?,
-                point: new_pt,
-                curve: boundary_line,
-                hidden: false,
-                external_sketch: None,
-            });
-        }
-        if !self.is_point_referenced_with(old_pt, &lines, &constraints) {
-            points.retain(|pt| pt.id != old_pt);
-        }
-        let mut next = self.clone();
-        next.points = points;
-        next.lines = lines;
-        next.constraints = constraints;
-        next.length_annotations.retain(|ann| ann.line != line_id);
+        let next = self.apply_line_extend(line_id, target, &mut alloc_id)?;
         Ok(Some(next.rebuild_core_validated()?))
     }
+
+    fn apply_line_extend(
+        &self,
+        line_id: SketchEntityId,
+        (endpoint_idx, intersection, boundary_line): (usize, [f64; 3], SketchEntityId),
+        alloc_id: &mut impl FnMut() -> Result<SketchEntityId, String>,
+    ) -> Result<Self, String> {
+        let mut next = self.clone();
+        let new_pt = find_or_insert_point(&mut next.points, intersection, alloc_id)?;
+        let old_pt = replace_line_end(&mut next.lines, line_id, endpoint_idx, new_pt)?;
+        ensure_boundary_coincident(&mut next.constraints, new_pt, boundary_line, alloc_id)?;
+        if !self.is_point_referenced_with(old_pt, &next.lines, &next.constraints) {
+            next.points.retain(|pt| pt.id != old_pt);
+        }
+        next.length_annotations.retain(|ann| ann.line != line_id);
+        Ok(next)
+    }
+}
+
+fn replace_line_end(
+    lines: &mut [super::SpatialSketchLine],
+    line_id: SketchEntityId,
+    endpoint_idx: usize,
+    new_pt: SketchEntityId,
+) -> Result<SketchEntityId, String> {
+    let slot = lines
+        .iter_mut()
+        .find(|l| l.id == line_id)
+        .ok_or_else(|| format!("spatial line {line_id:?}: not found"))?;
+    Ok(std::mem::replace(&mut slot.endpoints[endpoint_idx], new_pt))
+}
+
+fn extend_target(outcome: SpatialLineExtendOutcome) -> Option<(usize, [f64; 3], SketchEntityId)> {
+    match outcome {
+        SpatialLineExtendOutcome::ExtendStart {
+            intersection,
+            boundary_line,
+        } => Some((0, intersection, boundary_line)),
+        SpatialLineExtendOutcome::ExtendEnd {
+            intersection,
+            boundary_line,
+        } => Some((1, intersection, boundary_line)),
+        SpatialLineExtendOutcome::NoBoundary => None,
+    }
+}
+
+fn ensure_boundary_coincident(
+    constraints: &mut Vec<SpatialSketchCoincident>,
+    new_pt: SketchEntityId,
+    boundary_line: SketchEntityId,
+    alloc_id: &mut impl FnMut() -> Result<SketchEntityId, String>,
+) -> Result<(), String> {
+    if !constraints
+        .iter()
+        .any(|c| c.point == new_pt && c.curve == boundary_line)
+    {
+        constraints.push(SpatialSketchCoincident {
+            id: alloc_id()?,
+            point: new_pt,
+            curve: boundary_line,
+            hidden: false,
+            external_sketch: None,
+        });
+    }
+    Ok(())
 }
 
 fn nearest_boundary(
@@ -135,20 +167,15 @@ fn nearest_boundary(
     end: [f64; 3],
     tol: f64,
 ) -> Option<([f64; 3], SketchEntityId)> {
-    let mut best: Option<(f64, [f64; 3], SketchEntityId)> = None;
-    for other in sketch.lines() {
-        if other.id == line_id {
-            continue;
-        }
-        let Some((c, d)) = sketch.line_endpoints(other) else {
-            continue;
-        };
-        let Some((s, _, pt)) = ray_segment_intersection_3d(origin, end, c, d, tol) else {
-            continue;
-        };
-        if best.is_none_or(|(best_s, _, _)| s < best_s) {
-            best = Some((s, pt, other.id));
-        }
-    }
-    best.map(|(_, pt, boundary_id)| (pt, boundary_id))
+    sketch
+        .lines()
+        .iter()
+        .filter(|other| other.id != line_id)
+        .filter_map(|other| {
+            let (c, d) = sketch.line_endpoints(other)?;
+            let (s, _, pt) = ray_segment_intersection_3d(origin, end, c, d, tol)?;
+            Some((s, pt, other.id))
+        })
+        .min_by(|a, b| a.0.total_cmp(&b.0))
+        .map(|(_, pt, boundary_id)| (pt, boundary_id))
 }
