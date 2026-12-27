@@ -176,17 +176,26 @@ fn transform_brep_curve(
         return Ok(());
     }
     transform_curve_points(curve.points.as_deref_mut(), pivot, transform)?;
+    transform_curve_frame(curve, pivot, transform)?;
+    if let SurfacingTransform::UniformScale { factor } = transform {
+        curve.radius *= factor.abs();
+    }
+    Ok(())
+}
+
+fn transform_curve_frame(
+    curve: &mut BrepCurveModel,
+    pivot: &ObjectPivot,
+    transform: SurfacingTransform,
+) -> Result<(), String> {
     if let Some(center) = &mut curve.center {
         transform_vec3_slice(center, pivot, transform)?;
     }
-    if let Some(normal) = &mut curve.normal {
-        transform_unit_dir_slice(normal, pivot, transform)?;
-    }
-    if let Some(ref_dir) = &mut curve.ref_dir {
-        transform_unit_dir_slice(ref_dir, pivot, transform)?;
-    }
-    if let SurfacingTransform::UniformScale { factor } = transform {
-        curve.radius *= factor.abs();
+    for dir in [&mut curve.normal, &mut curve.ref_dir]
+        .into_iter()
+        .flatten()
+    {
+        transform_unit_dir_slice(dir, pivot, transform)?;
     }
     Ok(())
 }
@@ -309,12 +318,15 @@ fn transform_analytic_surface(
         transform_unit_dir_slice(dir, pivot, transform)?;
     }
     if let SurfacingTransform::UniformScale { factor } = transform {
-        let s = factor.abs();
-        surface.radius *= s;
-        surface.major_radius *= s;
-        surface.minor_radius *= s;
+        scale_surface_radii(surface, factor.abs());
     }
     Ok(())
+}
+
+fn scale_surface_radii(surface: &mut BrepSurfaceModel, s: f64) {
+    surface.radius *= s;
+    surface.major_radius *= s;
+    surface.minor_radius *= s;
 }
 
 fn reverse_bspline_surface_u(surf: &mut BsplineSurfaceModel) -> Result<(), String> {

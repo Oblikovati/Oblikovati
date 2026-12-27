@@ -100,22 +100,18 @@ fn split_polygon_against(subject: &[[f64; 2]], other: &[[f64; 2]]) -> Vec<[f64; 
 
 fn edge_split_params(a0: [f64; 2], a1: [f64; 2], other: &[[f64; 2]]) -> Vec<f64> {
     let tol = crate::tolerances::DIRECTION_TOL;
-    let inside = |t: f64| t > tol && t < 1.0 - tol;
+    let inside = |t: &f64| *t > tol && *t < 1.0 - tol;
     let mut ts = vec![0.0_f64];
     ts.extend(
         other
             .iter()
             .filter_map(|&v| point_on_segment_param(v, a0, a1))
-            .filter(|&t| inside(t)),
+            .filter(inside),
     );
-    ts.extend(
-        (0..other.len())
-            .filter_map(|j| {
-                segment_intersection_params(a0, a1, other[j], other[(j + 1) % other.len()])
-            })
-            .map(|(t, _)| t)
-            .filter(|&t| inside(t)),
-    );
+    let seg_t = |j| {
+        segment_intersection_params(a0, a1, other[j], other[(j + 1) % other.len()]).map(|(t, _)| t)
+    };
+    ts.extend((0..other.len()).filter_map(seg_t).filter(inside));
     ts.sort_by(f64::total_cmp);
     ts
 }
@@ -242,10 +238,14 @@ fn trace_single_ccw_loop(
         };
         curr_e = ne;
     }
+    trim_closing_vertex(&mut poly);
+    (poly.len() >= 3 && signed_area_2d(&poly) > AREA_TOL).then_some(poly)
+}
+
+fn trim_closing_vertex(poly: &mut Vec<[f64; 2]>) {
     if poly.len() >= 2 && hypot2(poly[0], *poly.last().expect("non-empty")) <= DEDUP_TOL {
         poly.pop();
     }
-    (poly.len() >= 3 && signed_area_2d(&poly) > AREA_TOL).then_some(poly)
 }
 
 fn pick_next_ccw_edge(

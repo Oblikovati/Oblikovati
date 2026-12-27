@@ -142,14 +142,7 @@ pub fn elevate_curve_degree(
     curve: &NurbsCurve3D,
     target_degree: usize,
 ) -> Result<NurbsCurve3D, String> {
-    validate_degree(target_degree)?;
-    if target_degree < curve.degree {
-        let msg = format!(
-            "target degree {target_degree} must be >= current degree {}",
-            curve.degree
-        );
-        return Err(msg);
-    }
+    validate_elevation_degree(curve.degree, target_degree)?;
     if target_degree == curve.degree {
         return Ok(curve.clone());
     }
@@ -159,6 +152,16 @@ pub fn elevate_curve_degree(
     let elev_pw = elevate_bezier_segments(&pw, curve.degree, delta, unique.len() - 1);
     let knots = build_clamped_segment_knots(&unique, target_degree);
     from_homogeneous(target_degree, knots, &elev_pw, curve.weights.is_some())
+}
+
+fn validate_elevation_degree(current: usize, target: usize) -> Result<(), String> {
+    validate_degree(target)?;
+    if target < current {
+        return Err(format!(
+            "target degree {target} must be >= current degree {current}"
+        ));
+    }
+    Ok(())
 }
 
 fn validate_degree(degree: usize) -> Result<(), String> {
@@ -215,11 +218,7 @@ pub fn rebuild_curve(
     spans: usize,
 ) -> Result<CurveRebuildResult, String> {
     validate_degree(deg)?;
-    if !(MIN_SPANS..=MAX_SPANS).contains(&spans) {
-        return Err(format!(
-            "span count ({spans}) must be between {MIN_SPANS} and {MAX_SPANS}"
-        ));
-    }
+    validate_spans(spans)?;
     let params = uniform_fractions(deg + spans);
     let knots = averaged_knots(&params, deg);
     let pts = sample_curve_at_arc_fractions(curve, &params);
@@ -230,6 +229,15 @@ pub fn rebuild_curve(
         curve: rebuilt,
         max_deviation,
     })
+}
+
+fn validate_spans(spans: usize) -> Result<(), String> {
+    if !(MIN_SPANS..=MAX_SPANS).contains(&spans) {
+        return Err(format!(
+            "span count ({spans}) must be between {MIN_SPANS} and {MAX_SPANS}"
+        ));
+    }
+    Ok(())
 }
 
 fn uniform_fractions(count: usize) -> Vec<f64> {

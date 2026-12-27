@@ -78,20 +78,12 @@ pub(crate) fn extend_u_max_circular(
     append_knots: fn(&[f64], usize, f64) -> Vec<f64>,
 ) -> Result<NurbsSurfacePatch, TrimExtendError> {
     let (nu, nv, p) = (patch.poles_u(), patch.poles_v(), patch.u_degree);
-    let avg_speed =
-        (derivs.iter().map(|(d1, _)| vec3::norm(*d1)).sum::<f64>() / nv as f64).max(TANGENT_EPS);
+    let sum_speed: f64 = derivs.iter().map(|(d1, _)| vec3::norm(*d1)).sum();
     let mut cv_grid = patch.cv_grid.clone();
     cv_grid.extend(build_circular_extra_rows(patch, distance, derivs)?);
     let weights = append_weights(patch.weights.as_ref(), nu - 1, p);
-    let u_knots = append_knots(&patch.u_knots, p, distance / avg_speed);
-    Ok(NurbsSurfacePatch::new(
-        p,
-        patch.v_degree,
-        u_knots,
-        patch.v_knots.clone(),
-        cv_grid,
-        weights,
-    )?)
+    let dt = distance / (sum_speed / nv as f64).max(TANGENT_EPS);
+    rebuild_patch_u(patch, append_knots(&patch.u_knots, p, dt), cv_grid, weights)
 }
 
 fn build_circular_extra_rows(
@@ -101,43 +93,66 @@ fn build_circular_extra_rows(
 ) -> Result<Vec<Vec<[f64; 3]>>, TrimExtendError> {
     let (nu, nv, p) = (patch.poles_u(), patch.poles_v(), patch.u_degree);
     let mut extra_rows = vec![vec![[0.0; 3]; nv]; p];
-    for (iv, &(d1, d2)) in derivs.iter().enumerate() {
-        let (t_hat, radius, n_hat) = circular_column_frame(patch, iv, d1, d2, distance)?;
-        let theta = (distance / radius).clamp(1e-4, std::f64::consts::PI * 0.9);
-        let center = vec3::add(patch.cv_grid[nu - 1][iv], vec3::scale(n_hat, radius));
-        let r0 = vec3::scale(n_hat, -radius);
-        for (k_idx, row) in extra_rows.iter_mut().enumerate() {
-            let (s, c) = (theta * ((k_idx + 1) as f64 / p as f64)).sin_cos();
-            row[iv] = vec3::add(
-                center,
-                vec3::add(vec3::scale(r0, c), vec3::scale(t_hat, radius * s)),
-            );
-        }
+    for (iv, &deriv) in derivs.iter().enumerate() {
+        let frame = circular_column_frame(patch, iv, deriv, distance)?;
+        fill_circular_column(
+            &mut extra_rows,
+            iv,
+            patch.cv_grid[nu - 1][iv],
+            frame,
+            distance,
+        );
     }
     Ok(extra_rows)
+}
+
+fn fill_circular_column(
+    extra_rows: &mut [Vec<[f64; 3]>],
+    iv: usize,
+    anchor: [f64; 3],
+    (t_hat, radius, n_hat): ([f64; 3], f64, [f64; 3]),
+    distance: f64,
+) {
+    let p = extra_rows.len() as f64;
+    let theta = (distance / radius).clamp(1e-4, std::f64::consts::PI * 0.9);
+    let center = vec3::add(anchor, vec3::scale(n_hat, radius));
+    let r0 = vec3::scale(n_hat, -radius);
+    for (k_idx, row) in extra_rows.iter_mut().enumerate() {
+        let (s, c) = (theta * ((k_idx + 1) as f64 / p)).sin_cos();
+        row[iv] = vec3::add(
+            center,
+            vec3::add(vec3::scale(r0, c), vec3::scale(t_hat, radius * s)),
+        );
+    }
 }
 
 fn circular_column_frame(
     patch: &NurbsSurfacePatch,
     iv: usize,
-    d1: [f64; 3],
-    d2: [f64; 3],
+    (d1, d2): ([f64; 3], [f64; 3]),
     distance: f64,
 ) -> Result<([f64; 3], f64, [f64; 3]), TrimExtendError> {
     let speed = vec3::norm(d1).max(TANGENT_EPS);
-    let t_hat = vec3::normalize(d1, TANGENT_EPS).ok_or_else(|| {
-        TrimExtendError::GeometryError(format!(
-            "degenerate boundary tangent at column {iv} during circular extend"
-        ))
-    })?;
+    let t_hat = circular_boundary_tangent(d1, iv)?;
     let d2_perp = vec3::sub(d2, vec3::scale(t_hat, vec3::dot(d2, t_hat)));
     let kappa = vec3::norm(d2_perp) / (speed * speed);
     if kappa > crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
         let n = vec3::normalize(d2_perp, TANGENT_EPS).unwrap_or([0.0, 0.0, 1.0]);
         return Ok((t_hat, 1.0 / kappa, n));
     }
-    let n_unit = fallback_circular_normal(patch, iv, t_hat);
-    Ok((t_hat, (distance * 1.5).max(2.0), n_unit))
+    Ok((
+        t_hat,
+        (distance * 1.5).max(2.0),
+        fallback_circular_normal(patch, iv, t_hat),
+    ))
+}
+
+fn circular_boundary_tangent(d1: [f64; 3], iv: usize) -> Result<[f64; 3], TrimExtendError> {
+    vec3::normalize(d1, TANGENT_EPS).ok_or_else(|| {
+        TrimExtendError::GeometryError(format!(
+            "degenerate boundary tangent at column {iv} during circular extend"
+        ))
+    })
 }
 
 fn fallback_circular_normal(patch: &NurbsSurfacePatch, iv: usize, t_hat: [f64; 3]) -> [f64; 3] {
@@ -191,6 +206,15 @@ pub(crate) fn reverse_u_preserving_domain(
         .rev()
         .map(|&k| reflect_sum - k)
         .collect();
+    rebuild_patch_u(patch, u_knots, cv_grid, weights)
+}
+
+fn rebuild_patch_u(
+    patch: &NurbsSurfacePatch,
+    u_knots: Vec<f64>,
+    cv_grid: Vec<Vec<[f64; 3]>>,
+    weights: Option<Vec<Vec<f64>>>,
+) -> Result<NurbsSurfacePatch, TrimExtendError> {
     Ok(NurbsSurfacePatch::new(
         patch.u_degree,
         patch.v_degree,

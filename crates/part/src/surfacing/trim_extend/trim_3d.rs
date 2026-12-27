@@ -138,19 +138,12 @@ fn average_plane_signed_dist(
     if polygon.is_empty() {
         return 0.0;
     }
-    let mut sum_u = 0.0;
-    let mut sum_v = 0.0;
-    for p in polygon {
-        sum_u += p[0];
-        sum_v += p[1];
-    }
     let n = polygon.len() as f64;
-    let c = patch.eval(sum_u / n, sum_v / n);
-    let mut total = vec3::dot(vec3::sub(c, origin), normal_unit);
-    for p in polygon {
-        let pt = patch.eval(p[0], p[1]);
-        total += vec3::dot(vec3::sub(pt, origin), normal_unit);
-    }
+    let sum_u: f64 = polygon.iter().map(|p| p[0]).sum();
+    let sum_v: f64 = polygon.iter().map(|p| p[1]).sum();
+    let signed = |u, v| vec3::dot(vec3::sub(patch.eval(u, v), origin), normal_unit);
+    let total =
+        signed(sum_u / n, sum_v / n) + polygon.iter().map(|p| signed(p[0], p[1])).sum::<f64>();
     total / (n + 1.0)
 }
 
@@ -216,23 +209,19 @@ fn snap_to_uv_boundary(
     v_min: f64,
     v_max: f64,
 ) -> ([f64; 2], f64) {
-    let du = (u_max - u_min).max(crate::tolerances::SINGULARITY_TOL);
-    let dv = (v_max - v_min).max(crate::tolerances::SINGULARITY_TOL);
-    let u = pt[0].clamp(u_min, u_max);
-    let v = pt[1].clamp(v_min, v_max);
-
+    let tol = crate::tolerances::SINGULARITY_TOL;
+    let (du, dv) = ((u_max - u_min).max(tol), (v_max - v_min).max(tol));
+    let (u, v) = (pt[0].clamp(u_min, u_max), pt[1].clamp(v_min, v_max));
     let candidates = [
         ((v - v_min).abs(), [u, v_min], (u - u_min) / du),
         ((u_max - u).abs(), [u_max, v], 1.0 + (v - v_min) / dv),
         ((v_max - v).abs(), [u, v_max], 2.0 + (u_max - u) / du),
         ((u - u_min).abs(), [u_min, v], 3.0 + (v_max - v) / dv),
     ];
-    let mut best = candidates[0];
-    for c in candidates.iter().skip(1) {
-        if c.0 < best.0 {
-            best = *c;
-        }
-    }
+    let best = candidates
+        .into_iter()
+        .reduce(|a, b| if b.0 < a.0 { b } else { a })
+        .expect("4");
     (best.1, best.2.rem_euclid(4.0))
 }
 

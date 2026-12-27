@@ -57,21 +57,7 @@ impl PreparedDeformer {
                 origin,
                 angle_rad,
             } => prepare_bend(axis, bend_dir, origin, angle_rad),
-            SpaceDeformer::Twist {
-                axis,
-                origin,
-                rate_rad_per_unit: r,
-            } => prepare_twist(axis, origin, r),
-            SpaceDeformer::Taper {
-                axis,
-                origin,
-                factor_per_unit: f,
-            } => prepare_taper(axis, origin, f),
-            SpaceDeformer::Stretch {
-                axis,
-                origin,
-                scale,
-            } => prepare_stretch(axis, origin, scale),
+            _ => prepare_axial_deformer(deformer),
         }
     }
 
@@ -85,6 +71,27 @@ impl PreparedDeformer {
         };
         check_finite_vec3(out, "deformed point")?;
         Ok(out)
+    }
+}
+
+fn prepare_axial_deformer(deformer: &SpaceDeformer) -> Result<PreparedDeformer, DeformError> {
+    match *deformer {
+        SpaceDeformer::Twist {
+            axis,
+            origin,
+            rate_rad_per_unit: r,
+        } => prepare_twist(axis, origin, r),
+        SpaceDeformer::Taper {
+            axis,
+            origin,
+            factor_per_unit: f,
+        } => prepare_taper(axis, origin, f),
+        SpaceDeformer::Stretch {
+            axis,
+            origin,
+            scale,
+        } => prepare_stretch(axis, origin, scale),
+        SpaceDeformer::Bend { .. } => unreachable!("bend handled before axial dispatch"),
     }
 }
 
@@ -219,16 +226,7 @@ pub fn apply_space_deformer_to_surface(
     deformer: &SpaceDeformer,
 ) -> Result<NurbsSurfacePatch, DeformError> {
     let prep = PreparedDeformer::prepare(deformer)?;
-    let map_row = |r: &Vec<[f64; 3]>| {
-        r.iter()
-            .map(|&p| prep.apply_point(p))
-            .collect::<Result<Vec<_>, _>>()
-    };
-    let cv_grid: Vec<_> = patch
-        .cv_grid
-        .iter()
-        .map(map_row)
-        .collect::<Result<_, _>>()?;
+    let cv_grid = deform_cv_grid(&patch.cv_grid, &prep)?;
     Ok(NurbsSurfacePatch::new(
         patch.u_degree,
         patch.v_degree,
@@ -237,6 +235,15 @@ pub fn apply_space_deformer_to_surface(
         cv_grid,
         patch.weights.clone(),
     )?)
+}
+
+fn deform_cv_grid(
+    grid: &[Vec<[f64; 3]>],
+    prep: &PreparedDeformer,
+) -> Result<Vec<Vec<[f64; 3]>>, DeformError> {
+    grid.iter()
+        .map(|r| r.iter().map(|&p| prep.apply_point(p)).collect())
+        .collect()
 }
 
 fn check_finite_vec3(v: [f64; 3], label: &str) -> Result<(), DeformError> {

@@ -240,25 +240,23 @@ fn shorter_distance(
     at: [f64; 2],
     step: [f64; 2],
 ) -> Option<[f64; 2]> {
-    let (u_min, u_max) = patch.u_domain();
-    let (v_min, v_max) = patch.v_domain();
-    let distance_sq = |uv: [f64; 2]| vec3::norm_sq(vec3::sub(patch.eval(uv[0], uv[1]), q));
-    let limit = distance_sq(at) + crate::tolerances::MACHINE_GUARD_TOL;
-    let halvings = std::iter::successors(Some(1.0_f64), |part| Some(part * 0.5));
-    halvings
+    let ((u0, u1), (v0, v1)) = (patch.u_domain(), patch.v_domain());
+    let dist_sq = |uv: [f64; 2]| vec3::norm_sq(vec3::sub(patch.eval(uv[0], uv[1]), q));
+    let limit = dist_sq(at) + crate::tolerances::MACHINE_GUARD_TOL;
+    let step_uv = |p: f64| {
+        [
+            (at[0] + p * step[0]).clamp(u0, u1),
+            (at[1] + p * step[1]).clamp(v0, v1),
+        ]
+    };
+    std::iter::successors(Some(1.0_f64), |part| Some(part * 0.5))
         .take_while(|part| *part >= 1e-4)
-        .map(|part| {
-            [
-                (at[0] + part * step[0]).clamp(u_min, u_max),
-                (at[1] + part * step[1]).clamp(v_min, v_max),
-            ]
-        })
-        .find(|next| distance_sq(*next) <= limit)
+        .map(step_uv)
+        .find(|next| dist_sq(*next) <= limit)
 }
 
 fn coarse_closest_uv(patch: &NurbsSurfacePatch, q: [f64; 3], seed: Option<[f64; 2]>) -> [f64; 2] {
-    let (u_min, u_max) = patch.u_domain();
-    let (v_min, v_max) = patch.v_domain();
+    let ((u_min, u_max), (v_min, v_max)) = (patch.u_domain(), patch.v_domain());
     let mut best = seed.unwrap_or([0.5 * (u_min + u_max), 0.5 * (v_min + v_max)]);
     let mut best_sq = vec3::norm_sq(vec3::sub(patch.eval(best[0], best[1]), q));
     if seed.is_some() && best_sq < 1e-4 {
@@ -270,8 +268,7 @@ fn coarse_closest_uv(patch: &NurbsSurfacePatch, q: [f64; 3], seed: Option<[f64; 
             let v = v_min + (iv as f64 / COARSE_GRID as f64) * (v_max - v_min);
             let d2 = vec3::norm_sq(vec3::sub(patch.eval(u, v), q));
             if d2 < best_sq {
-                best_sq = d2;
-                best = [u, v];
+                (best_sq, best) = (d2, [u, v]);
             }
         }
     }
@@ -287,7 +284,7 @@ fn ray_intersect_patch(
     seed: Option<[f64; 2]>,
 ) -> Result<[f64; 2], TrimExtendError> {
     if let Some(seed) = seed
-        && let Ok(near) = descend_to_ray(patch, q, dir, seed)
+        && let Ok(near) = descend_to_ray(patch, (q, dir), seed)
         && ray_perp_dist(patch.eval(near[0], near[1]), q, dir) <= RESIDUAL_LIMIT
     {
         return Ok(near);
@@ -302,25 +299,42 @@ fn nearest_ray_hit(
     q: [f64; 3],
     dir: [f64; 3],
 ) -> Result<[f64; 2], TrimExtendError> {
-    let mut least_miss = f64::INFINITY;
-    let mut nearest: Option<([f64; 2], f64)> = None;
+    let (mut least_miss, mut nearest) = (f64::INFINITY, None);
     for start in ray_starts(patch, q, dir) {
-        let Ok(hit) = descend_to_ray(patch, q, dir, start) else {
-            continue;
-        };
-        let point = patch.eval(hit[0], hit[1]);
-        let miss = ray_perp_dist(point, q, dir);
-        least_miss = least_miss.min(miss);
-        let along = vec3::dot(vec3::sub(point, q), dir);
-        if miss <= RESIDUAL_LIMIT && nearest.is_none_or(|(_, best)| is_nearer(along, best)) {
-            nearest = Some((hit, along));
+        if let Ok(hit) = descend_to_ray(patch, (q, dir), start) {
+            record_ray_hit(
+                patch.eval(hit[0], hit[1]),
+                (q, dir),
+                hit,
+                &mut least_miss,
+                &mut nearest,
+            );
         }
     }
-    nearest.map(|(hit, _)| hit).ok_or_else(|| {
-        TrimExtendError::SolverDidNotConverge(format!(
-            "ray-surface projection missed patch (perp distance {least_miss:.3e})"
-        ))
-    })
+    nearest
+        .map(|(hit, _)| hit)
+        .ok_or_else(|| missed_ray_err(least_miss))
+}
+
+fn missed_ray_err(least_miss: f64) -> TrimExtendError {
+    TrimExtendError::SolverDidNotConverge(format!(
+        "ray-surface projection missed patch (perp distance {least_miss:.3e})"
+    ))
+}
+
+fn record_ray_hit(
+    point: [f64; 3],
+    (q, dir): ([f64; 3], [f64; 3]),
+    hit: [f64; 2],
+    least_miss: &mut f64,
+    nearest: &mut Option<([f64; 2], f64)>,
+) {
+    let miss = ray_perp_dist(point, q, dir);
+    *least_miss = least_miss.min(miss);
+    let along = vec3::dot(vec3::sub(point, q), dir);
+    if miss <= RESIDUAL_LIMIT && nearest.is_none_or(|(_, best)| is_nearer(along, best)) {
+        *nearest = Some((hit, along));
+    }
 }
 
 /// Of two hits at the same distance before and behind `q`, the one in the direction is nearer.
@@ -332,8 +346,7 @@ fn is_nearer(along: f64, best: f64) -> bool {
 /// Damped Newton steps to the point where the line through `q` meets the patch.
 fn descend_to_ray(
     patch: &NurbsSurfacePatch,
-    q: [f64; 3],
-    dir: [f64; 3],
+    (q, dir): ([f64; 3], [f64; 3]),
     start: [f64; 2],
 ) -> Result<[f64; 2], TrimExtendError> {
     let mut best = start;
@@ -397,25 +410,36 @@ fn shorter_gap(
 /// The points of a coarse grid that are nearer to the line than the points beside them: each side
 /// of the surface that the line meets has one.
 fn ray_starts(patch: &NurbsSurfacePatch, q: [f64; 3], dir: [f64; 3]) -> Vec<[f64; 2]> {
+    let uv = |iu, iv| coarse_grid_uv(patch, iu, iv);
+    let misses: Vec<Vec<f64>> = (0..=COARSE_GRID)
+        .map(|iu| {
+            (0..=COARSE_GRID)
+                .map(|iv| {
+                    let [u, v] = uv(iu, iv);
+                    ray_perp_dist(patch.eval(u, v), q, dir)
+                })
+                .collect()
+        })
+        .collect();
+    let steps = (0..=COARSE_GRID).flat_map(|iu| (0..=COARSE_GRID).map(move |iv| (iu, iv)));
+    steps
+        .filter(|&(iu, iv)| is_local_min_miss(&misses, iu, iv))
+        .map(|(iu, iv)| uv(iu, iv))
+        .collect()
+}
+
+fn coarse_grid_uv(patch: &NurbsSurfacePatch, iu: usize, iv: usize) -> [f64; 2] {
     let at = |(low, high): (f64, f64), step: usize| {
         low + (step as f64 / COARSE_GRID as f64) * (high - low)
     };
-    let uv = |iu, iv| [at(patch.u_domain(), iu), at(patch.v_domain(), iv)];
-    let miss = |iu, iv| {
-        let [u, v] = uv(iu, iv);
-        ray_perp_dist(patch.eval(u, v), q, dir)
-    };
-    let misses: Vec<Vec<f64>> = (0..=COARSE_GRID)
-        .map(|iu| (0..=COARSE_GRID).map(|iv| miss(iu, iv)).collect())
-        .collect();
+    [at(patch.u_domain(), iu), at(patch.v_domain(), iv)]
+}
+
+fn is_local_min_miss(misses: &[Vec<f64>], iu: usize, iv: usize) -> bool {
     let beside = |step: usize| step.saturating_sub(1)..=(step + 1).min(COARSE_GRID);
-    let is_least = |iu: usize, iv: usize| {
-        let mut around = beside(iu).flat_map(|ju| beside(iv).map(move |jv| (ju, jv)));
-        around.all(|(ju, jv)| misses[iu][iv] <= misses[ju][jv])
-    };
-    let steps = (0..=COARSE_GRID).flat_map(|iu| (0..=COARSE_GRID).map(move |iv| (iu, iv)));
-    let least = steps.filter(|&(iu, iv)| is_least(iu, iv));
-    least.map(|(iu, iv)| uv(iu, iv)).collect()
+    beside(iu)
+        .flat_map(|ju| beside(iv).map(move |jv| (ju, jv)))
+        .all(|(ju, jv)| misses[iu][iv] <= misses[ju][jv])
 }
 
 fn ray_perp_dist(p: [f64; 3], q: [f64; 3], dir_unit: [f64; 3]) -> f64 {

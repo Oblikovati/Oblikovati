@@ -166,21 +166,25 @@ fn assemble_trimmed_faces(faces: Vec<BrepFaceModel>) -> Result<BrepBodyModel, Tr
             "chained trim discarded the entire surface".into(),
         ));
     }
-    let shells = (0..faces.len())
-        .map(|i| BrepShellModel {
-            faces: vec![i as i32],
-        })
-        .collect();
+    let lumps = vec![BrepLumpModel {
+        shells: single_face_shells(faces.len()),
+        wires: Vec::new(),
+    }];
     Ok(BrepBodyModel {
         solid: false,
         vertices: Vec::new(),
         edges: Vec::new(),
         faces,
-        lumps: vec![BrepLumpModel {
-            shells,
-            wires: Vec::new(),
-        }],
+        lumps,
     })
+}
+
+fn single_face_shells(count: usize) -> Vec<BrepShellModel> {
+    (0..count)
+        .map(|i| BrepShellModel {
+            faces: vec![i as i32],
+        })
+        .collect()
 }
 
 fn make_bspline_face(
@@ -188,20 +192,23 @@ fn make_bspline_face(
     outer_ccw: &[[f64; 2]],
     holes_cw: &[Vec<[f64; 2]>],
 ) -> BrepFaceModel {
-    let mut loops = Vec::with_capacity(1 + holes_cw.len());
-    loops.push(pcurve_loop_from_polygon(&orient_uv_polygon(
+    let mut loops = vec![pcurve_loop_from_polygon(&orient_uv_polygon(
         outer_ccw, true,
-    )));
+    ))];
     for h in holes_cw {
         loops.push(pcurve_loop_from_polygon(&orient_uv_polygon(h, false)));
     }
     BrepFaceModel {
-        surface: BrepSurfaceModel {
-            kind: "bspline".to_string(),
-            bspline: Some(patch.to_bspline_surface_model()),
-            ..Default::default()
-        },
+        surface: bspline_surface_model(patch),
         loops,
+        ..Default::default()
+    }
+}
+
+fn bspline_surface_model(patch: &NurbsSurfacePatch) -> BrepSurfaceModel {
+    BrepSurfaceModel {
+        kind: "bspline".to_string(),
+        bspline: Some(patch.to_bspline_surface_model()),
         ..Default::default()
     }
 }
@@ -230,15 +237,13 @@ fn face_outer_and_holes(
     face: &BrepFaceModel,
     patch: &NurbsSurfacePatch,
 ) -> (Vec<[f64; 2]>, Vec<Vec<[f64; 2]>>) {
-    let (u0, u1) = patch.u_domain();
-    let (v0, v1) = patch.v_domain();
+    let ((u0, u1), (v0, v1)) = (patch.u_domain(), patch.v_domain());
     let natural = vec![[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
     let outer = face
         .loops
         .first()
         .and_then(extract_loop_uv_polygon)
-        .map(|p| orient_uv_polygon(&p, true))
-        .unwrap_or(natural);
+        .map_or(natural, |p| orient_uv_polygon(&p, true));
     let holes = face
         .loops
         .iter()
