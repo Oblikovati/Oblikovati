@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Express assembly validation (`#3964`, `#3966`) and `documents.loadFull` upgrade on [`Workspace`].
 
-use crate::{
-    session::OpenDocument, types::WorkspaceError, workspace::Workspace,
-    workspace_io::decode_document,
-};
+use crate::{session::OpenDocument, types::WorkspaceError, workspace::Workspace};
 use oblikovati_assembly::{SavedAssemblyTriangle, SavedAssemblyView};
 use oblikovati_foundation::{DocumentId, DocumentKind, GuidSource};
 use oblikovati_storage::DocumentFiles;
@@ -145,8 +142,7 @@ impl<F: DocumentFiles> Workspace<F> {
         let expected_producer = self.state.resolve_producer_digest()?;
         let (canonical, bytes) = self.read_canonical(path)?;
         let id = self.state.allocate_document_id()?;
-        let undo = self.state.preferences.options.undo_depth;
-        let (session, camera) = decode_document(id, &bytes, canonical, version, guids, undo)?;
+        let (session, camera) = self.decode_file(id, (&canonical, &bytes), version, guids)?;
         let (asm_doc, view) = extract_validated_express_view(&session, &expected_producer)?;
         self.state
             .dependencies

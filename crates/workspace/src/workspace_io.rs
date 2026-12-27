@@ -2,6 +2,7 @@
 //! Atomic document load, save, identity stamping, and drawing-view persistence helpers.
 
 use crate::{
+    component_paths::{REFERENCES, Reference, write_references},
     session::{DocumentSession, OpenDocument, PresentationDocument},
     types::CameraState,
     workspace::WorkspaceError,
@@ -26,22 +27,21 @@ const PREVIEW_PICTURE: &str = "previewPicture";
 /// Decode a raw package into a typed [`OpenDocument`], restoring its [`FileIdentity`] and saved camera.
 pub(crate) fn decode_document(
     id: DocumentId,
-    bytes: &[u8],
+    (bytes, pkg): (&[u8], &RawDocumentPackage),
     path: PathBuf,
     version: &str,
     guids: &mut dyn GuidSource,
     undo_depth: usize,
 ) -> Result<(OpenDocument, Option<(CameraState, ProjectionTypeEnum)>), WorkspaceError> {
-    let pkg = decode_raw_or_ipt(bytes)?;
     let kind = pkg.manifest().document_kind().map_err(|_| {
         WorkspaceError::Invalid(format!(
             "document type {}: expected Part (1), Assembly (2), Drawing (3), or Presentation (4)",
             pkg.manifest().document_type
         ))
     })?;
-    reject_legacy_unported_features(kind, &pkg)?;
-    let session = build_open_session(id, kind, (bytes, &pkg), path, version, guids, undo_depth)?;
-    let camera = extract_opened_camera(&pkg, &session);
+    reject_legacy_unported_features(kind, pkg)?;
+    let session = build_open_session(id, kind, (bytes, pkg), path, version, guids, undo_depth)?;
+    let camera = extract_opened_camera(pkg, &session);
     Ok((session, camera))
 }
 
@@ -66,7 +66,7 @@ pub(crate) fn reject_legacy_unported_features(
     Ok(())
 }
 
-fn decode_raw_or_ipt(bytes: &[u8]) -> Result<RawDocumentPackage, WorkspaceError> {
+pub(crate) fn decode_raw_or_ipt(bytes: &[u8]) -> Result<RawDocumentPackage, WorkspaceError> {
     if oblikovati_storage::is_ole_compound_file(bytes) {
         let part = PartCodec::load_opd(bytes).map_err(codec_err)?;
         return part.encode_package().map_err(codec_err);
@@ -193,6 +193,8 @@ pub(crate) struct SaveEncodeContext<'a> {
     pub(crate) display_name_override: Option<&'a str>,
     /// The bytes are for a new file beside the open document, with these changes.
     pub(crate) copy: Option<&'a NewFileMetadata>,
+    /// The files of the components of an assembly.
+    pub(crate) references: Option<Vec<Reference>>,
     pub(crate) version: &'a str,
     pub(crate) guids: &'a mut dyn GuidSource,
     pub(crate) views: Option<&'a SavedDrawingViews>,
@@ -206,6 +208,9 @@ pub(crate) fn encode_for_save(
     ctx: SaveEncodeContext<'_>,
 ) -> Result<(FileIdentity, Vec<u8>), WorkspaceError> {
     let mut pkg = encode_domain_package(doc, ctx.views)?;
+    if let Some(references) = ctx.references {
+        write_references(&mut pkg, references);
+    }
     apply_display_name(&mut pkg, doc, ctx.display_name_override);
     if kind_persists_camera(doc.kind())
         && let Some(saved) = to_saved_camera(ctx.camera.0, ctx.camera.1)
@@ -378,6 +383,8 @@ fn recipe_digest(pkg: &RawDocumentPackage) -> Result<RecipeDigest, WorkspaceErro
     normalized.root_mut().remove(PartCodec::NAMING_GUID);
     normalized.root_mut().remove("displayName");
     normalized.root_mut().remove("displaySettings");
+    // The place of the components is no change of the model.
+    normalized.root_mut().remove(REFERENCES);
     normalized.root_mut().remove(PREVIEW_PICTURE);
     let canonical = normalized.without_caches().map_err(codec_err)?.0;
     let encoded =

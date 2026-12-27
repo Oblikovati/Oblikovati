@@ -9,6 +9,7 @@ mod appearance_editing;
 mod body_rows;
 mod chamfer_edge;
 mod client_graphics;
+mod component_paths;
 mod derived_sources;
 mod derived_tables;
 mod design_view_display;
