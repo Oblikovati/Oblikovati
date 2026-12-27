@@ -107,33 +107,31 @@ pub fn closest_curve_endpoints(
     curve_a: &NurbsCurve3D,
     curve_b: &NurbsCurve3D,
 ) -> (CurveEnd, CurveEnd) {
-    let (a0, a1) = curve_a.domain();
-    let (b0, b1) = curve_b.domain();
-    let pa_start = curve_a.eval(a0);
-    let pa_end = curve_a.eval(a1);
-    let pb_start = curve_b.eval(b0);
-    let pb_end = curve_b.eval(b1);
-
-    let candidates = [
-        (CurveEnd::End, CurveEnd::Start, vec3::dist(pa_end, pb_start)),
-        (CurveEnd::End, CurveEnd::End, vec3::dist(pa_end, pb_end)),
-        (
-            CurveEnd::Start,
-            CurveEnd::Start,
-            vec3::dist(pa_start, pb_start),
-        ),
-        (CurveEnd::Start, CurveEnd::End, vec3::dist(pa_start, pb_end)),
-    ];
-
     let mut best = (CurveEnd::End, CurveEnd::Start);
     let mut best_dist = f64::INFINITY;
-    for (ea, eb, d) in candidates {
+    for (ea, eb, d) in endpoint_distance_candidates(curve_a, curve_b) {
         if d + crate::tolerances::SINGULARITY_TOL < best_dist {
             best_dist = d;
             best = (ea, eb);
         }
     }
     best
+}
+
+fn endpoint_distance_candidates(
+    curve_a: &NurbsCurve3D,
+    curve_b: &NurbsCurve3D,
+) -> [(CurveEnd, CurveEnd, f64); 4] {
+    let (a0, a1) = curve_a.domain();
+    let (b0, b1) = curve_b.domain();
+    let (pa0, pa1) = (curve_a.eval(a0), curve_a.eval(a1));
+    let (pb0, pb1) = (curve_b.eval(b0), curve_b.eval(b1));
+    [
+        (CurveEnd::End, CurveEnd::Start, vec3::dist(pa1, pb0)),
+        (CurveEnd::End, CurveEnd::End, vec3::dist(pa1, pb1)),
+        (CurveEnd::Start, CurveEnd::Start, vec3::dist(pa0, pb0)),
+        (CurveEnd::Start, CurveEnd::End, vec3::dist(pa0, pb1)),
+    ]
 }
 
 /// Build a Class-A blend curve between `curve_a` and `curve_b` using closest-endpoint attachment

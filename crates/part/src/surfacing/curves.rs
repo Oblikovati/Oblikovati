@@ -6,17 +6,16 @@ use super::curves_math::{
     GAUSS5_NODES, GAUSS5_WEIGHTS, averaged_knots, basis_funs_ders, binomial, clamped_uniform_knots,
     find_span, solve_linear_system_3d,
 };
+use super::curves_validate::{
+    GEOM_EPS, MAX_DEGREE, MIN_DEGREE, MIN_WEIGHT, centripetal_parameters,
+    validate_degree_and_poles, validate_knots,
+};
 use crate::feature::non_parametric_base::{
     BrepBodyModel, BrepCurveModel, BrepEdgeModel, BrepLumpModel, BrepVertexModel, BrepWireModel,
     BsplineCurveModel, BsplinePoint3,
 };
 use crate::vec3;
 use serde::{Deserialize, Serialize};
-
-const MIN_DEGREE: usize = 1;
-const MAX_DEGREE: usize = 7;
-const MIN_WEIGHT: f64 = 1e-12;
-const GEOM_EPS: f64 = 1e-12;
 
 /// 3D rational or non-rational NURBS curve of degree `1..=7` in database units (`cm`).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -87,15 +86,7 @@ impl NurbsCurve3D {
         }
         let params = centripetal_parameters(points)?;
         let knots = averaged_knots(&params, degree);
-        let n = points.len();
-        let mut matrix = vec![vec![0.0; n]; n];
-        for (row, &u) in params.iter().enumerate() {
-            let span = find_span(n - 1, degree, u, &knots);
-            let basis = basis_funs_ders(span, u, degree, 0, &knots);
-            for (j, &val) in basis[0].iter().enumerate() {
-                matrix[row][span - degree + j] = val;
-            }
-        }
+        let matrix = collocation_matrix(points.len(), degree, &params, &knots);
         let control_points = solve_linear_system_3d(matrix, points.to_vec())?;
         Self::from_explicit(degree, control_points, None, knots)
     }
@@ -139,41 +130,29 @@ impl NurbsCurve3D {
         let order = max_order.min(3);
         let (t_min, t_max) = self.domain();
         let u = t.clamp(t_min, t_max);
-        let n_last = self.control_points.len() - 1;
-        let span = find_span(n_last, self.degree, u, &self.knots);
-        let basis = basis_funs_ders(span, u, self.degree, order, &self.knots);
+        let span = find_span(self.control_points.len() - 1, self.degree, u, &self.knots);
+        let (a_ders, w_ders) = self.homogeneous_derivatives(span, u, order);
+        rational_derivatives(&a_ders, &w_ders, order)
+    }
 
-        let mut a_ders = vec![[0.0; 3]; order + 1];
-        let mut w_ders = vec![0.0; order + 1];
+    fn homogeneous_derivatives(
+        &self,
+        span: usize,
+        u: f64,
+        order: usize,
+    ) -> (Vec<[f64; 3]>, Vec<f64>) {
+        let basis = basis_funs_ders(span, u, self.degree, order, &self.knots);
+        let (mut a_ders, mut w_ders) = (vec![[0.0; 3]; order + 1], vec![0.0; order + 1]);
         for (k, basis_row) in basis.iter().enumerate().take(order + 1) {
             for (j, &b_val) in basis_row.iter().enumerate().take(self.degree + 1) {
                 let idx = span - self.degree + j;
-                let w = self.weights.as_ref().map_or(1.0, |ws| ws[idx]);
-                let coeff = b_val * w;
+                let coeff = b_val * self.weights.as_ref().map_or(1.0, |ws| ws[idx]);
                 let p = self.control_points[idx];
-                a_ders[k][0] += coeff * p[0];
-                a_ders[k][1] += coeff * p[1];
-                a_ders[k][2] += coeff * p[2];
+                a_ders[k] = vec3::add(a_ders[k], vec3::scale(p, coeff));
                 w_ders[k] += coeff;
             }
         }
-
-        // Piegl & Tiller Algorithm A4.2 (`RatCurveDerivs`).
-        let mut c_ders = vec![[0.0; 3]; order + 1];
-        let w0 = if w_ders[0].abs() > MIN_WEIGHT {
-            w_ders[0]
-        } else {
-            1.0
-        };
-        for k in 0..=order {
-            let mut v = a_ders[k];
-            for i in 1..=k {
-                let factor = binomial(k, i) * w_ders[i];
-                v = vec3::sub(v, vec3::scale(c_ders[k - i], factor));
-            }
-            c_ders[k] = vec3::scale(v, 1.0 / w0);
-        }
-        c_ders
+        (a_ders, w_ders)
     }
 
     /// Evaluate the unit tangent vector `T(t) = C'(t) / ||C'(t)||`.
@@ -271,29 +250,30 @@ impl NurbsCurve3D {
         if count == 1 {
             return vec![self.eval(t0)];
         }
-        let table_steps = (count * 8).max(64);
-        let dt = (t1 - t0) / table_steps as f64;
-        let mut ts = Vec::with_capacity(table_steps + 1);
-        let mut cum = Vec::with_capacity(table_steps + 1);
-        ts.push(t0);
-        cum.push(0.0);
-        for i in 0..table_steps {
-            let a = t0 + i as f64 * dt;
-            let b = a + dt;
-            let seg_len = self.arc_length_between(a, b, 1);
-            ts.push(b);
-            cum.push(cum[i] + seg_len);
-        }
+        let (ts, cum) = self.arc_length_table(t0, t1, (count * 8).max(64));
         let total_len = *cum.last().unwrap_or(&0.0);
         let mut out = Vec::with_capacity(count);
         out.push(self.eval(t0));
         for k in 1..(count - 1) {
             let target = total_len * (k as f64 / (count - 1) as f64);
-            let t = invert_arc_length(&ts, &cum, target, self);
-            out.push(self.eval(t));
+            out.push(self.eval(invert_arc_length(&ts, &cum, target, self)));
         }
         out.push(self.eval(t1));
         out
+    }
+
+    fn arc_length_table(&self, t0: f64, t1: f64, steps: usize) -> (Vec<f64>, Vec<f64>) {
+        let dt = (t1 - t0) / steps as f64;
+        let (mut ts, mut cum) = (Vec::with_capacity(steps + 1), Vec::with_capacity(steps + 1));
+        ts.push(t0);
+        cum.push(0.0);
+        for i in 0..steps {
+            let a = t0 + i as f64 * dt;
+            let b = a + dt;
+            ts.push(b);
+            cum.push(cum[i] + self.arc_length_between(a, b, 1));
+        }
+        (ts, cum)
     }
 
     /// Convert to an ADR-0044 `BrepCurveModel` with `kind = "bspline"`.
@@ -321,43 +301,77 @@ impl NurbsCurve3D {
     /// Example: `let body = curve.to_brep_body_model();`.
     pub fn to_brep_body_model(&self) -> BrepBodyModel {
         let (t0, t1) = self.domain();
-        let p0 = self.eval(t0);
-        let p1 = self.eval(t1);
+        let (p0, p1) = (self.eval(t0), self.eval(t1));
         let closed = vec3::dist(p0, p1) <= crate::tolerances::DIRECTION_TOL;
-        let vertices = if closed {
-            vec![BrepVertexModel {
-                position: p0.to_vec(),
-                associative_id: 0,
-            }]
-        } else {
-            vec![
-                BrepVertexModel {
-                    position: p0.to_vec(),
-                    associative_id: 0,
-                },
-                BrepVertexModel {
-                    position: p1.to_vec(),
-                    associative_id: 0,
-                },
-            ]
+        let edge = BrepEdgeModel {
+            curve: self.to_brep_curve_definition(),
+            start_vertex: 0,
+            end_vertex: i32::from(!closed),
+            associative_id: 0,
         };
-        let end_vertex = if closed { 0 } else { 1 };
         BrepBodyModel {
             solid: false,
-            vertices,
-            edges: vec![BrepEdgeModel {
-                curve: self.to_brep_curve_definition(),
-                start_vertex: 0,
-                end_vertex,
-                associative_id: 0,
-            }],
+            vertices: wire_endpoint_vertices(p0, p1, closed),
+            edges: vec![edge],
             faces: Vec::new(),
-            lumps: vec![BrepLumpModel {
-                shells: Vec::new(),
-                wires: vec![BrepWireModel { edges: vec![0] }],
-            }],
+            lumps: vec![single_wire_lump()],
         }
     }
+}
+
+fn single_wire_lump() -> BrepLumpModel {
+    BrepLumpModel {
+        shells: Vec::new(),
+        wires: vec![BrepWireModel { edges: vec![0] }],
+    }
+}
+
+fn wire_endpoint_vertices(p0: [f64; 3], p1: [f64; 3], closed: bool) -> Vec<BrepVertexModel> {
+    let v0 = BrepVertexModel {
+        position: p0.to_vec(),
+        associative_id: 0,
+    };
+    if closed {
+        vec![v0]
+    } else {
+        vec![
+            v0,
+            BrepVertexModel {
+                position: p1.to_vec(),
+                associative_id: 0,
+            },
+        ]
+    }
+}
+
+fn collocation_matrix(n: usize, degree: usize, params: &[f64], knots: &[f64]) -> Vec<Vec<f64>> {
+    let mut matrix = vec![vec![0.0; n]; n];
+    for (row, &u) in params.iter().enumerate() {
+        let span = find_span(n - 1, degree, u, knots);
+        let basis = basis_funs_ders(span, u, degree, 0, knots);
+        for (j, &val) in basis[0].iter().enumerate() {
+            matrix[row][span - degree + j] = val;
+        }
+    }
+    matrix
+}
+
+fn rational_derivatives(a_ders: &[[f64; 3]], w_ders: &[f64], order: usize) -> Vec<[f64; 3]> {
+    let mut c_ders = vec![[0.0; 3]; order + 1];
+    let w0 = if w_ders[0].abs() > MIN_WEIGHT {
+        w_ders[0]
+    } else {
+        1.0
+    };
+    for k in 0..=order {
+        let mut v = a_ders[k];
+        for i in 1..=k {
+            let factor = binomial(k, i) * w_ders[i];
+            v = vec3::sub(v, vec3::scale(c_ders[k - i], factor));
+        }
+        c_ders[k] = vec3::scale(v, 1.0 / w0);
+    }
+    c_ders
 }
 
 fn invert_arc_length(ts: &[f64], cum: &[f64], target: f64, curve: &NurbsCurve3D) -> f64 {
@@ -375,112 +389,6 @@ fn invert_arc_length(ts: &[f64], cum: &[f64], target: f64, curve: &NurbsCurve3D)
         }
     }
     0.5 * (lo + hi)
-}
-
-fn centripetal_parameters(points: &[[f64; 3]]) -> Result<Vec<f64>, String> {
-    for (idx, p) in points.iter().enumerate() {
-        if p.iter().any(|c| !c.is_finite()) {
-            return Err(format!("edit point {idx} has non-finite coordinates {p:?}"));
-        }
-    }
-    let mut chords = Vec::with_capacity(points.len() - 1);
-    let mut total = 0.0;
-    for (idx, pair) in points.windows(2).enumerate() {
-        let d = vec3::dist(pair[0], pair[1]);
-        if d <= GEOM_EPS {
-            return Err(format!(
-                "consecutive edit points {idx} and {} coincide (distance {d})",
-                idx + 1
-            ));
-        }
-        let c = d.sqrt();
-        chords.push(c);
-        total += c;
-    }
-    let mut params = Vec::with_capacity(points.len());
-    params.push(0.0);
-    let mut acc = 0.0;
-    for c in &chords[..chords.len() - 1] {
-        acc += *c;
-        params.push(acc / total);
-    }
-    params.push(1.0);
-    Ok(params)
-}
-
-fn validate_degree_and_poles(
-    degree: usize,
-    cvs: &[[f64; 3]],
-    weights: Option<&[f64]>,
-) -> Result<(), String> {
-    if !(MIN_DEGREE..=MAX_DEGREE).contains(&degree) {
-        return Err(format!(
-            "NURBS curve degree {degree} outside supported range {MIN_DEGREE}..={MAX_DEGREE}"
-        ));
-    }
-    if cvs.len() < degree + 1 {
-        return Err(format!(
-            "NURBS curve of degree {degree} requires at least {} control points, got {}",
-            degree + 1,
-            cvs.len()
-        ));
-    }
-    if let Some((idx, p)) = cvs
-        .iter()
-        .enumerate()
-        .find(|(_, p)| p.iter().any(|c| !c.is_finite()))
-    {
-        return Err(format!(
-            "control point {idx} has non-finite coordinates {p:?}"
-        ));
-    }
-    if let Some(w) = weights {
-        if w.len() != cvs.len() {
-            return Err(format!(
-                "weights length {} does not match control point count {}",
-                w.len(),
-                cvs.len()
-            ));
-        }
-        if let Some((idx, &val)) = w
-            .iter()
-            .enumerate()
-            .find(|(_, v)| !v.is_finite() || **v < MIN_WEIGHT)
-        {
-            return Err(format!(
-                "weight {idx} ({val}) must be finite and >= {MIN_WEIGHT}"
-            ));
-        }
-    }
-    Ok(())
-}
-
-fn validate_knots(knots: &[f64], num_poles: usize, degree: usize) -> Result<(), String> {
-    let expected = num_poles + degree + 1;
-    if knots.len() != expected {
-        return Err(format!(
-            "expected {expected} knots (poles + degree + 1), got {}",
-            knots.len()
-        ));
-    }
-    if knots.iter().any(|k| !k.is_finite()) {
-        return Err("knot vector contains non-finite value".into());
-    }
-    for pair in knots.windows(2) {
-        if pair[1] < pair[0] - GEOM_EPS {
-            return Err(format!(
-                "knot vector must be non-decreasing ({} followed by {})",
-                pair[0], pair[1]
-            ));
-        }
-    }
-    if knots[num_poles] <= knots[degree] + GEOM_EPS {
-        return Err(format!(
-            "knot domain [{}, {}] is degenerate",
-            knots[degree], knots[num_poles]
-        ));
-    }
-    Ok(())
 }
 
 #[cfg(test)]

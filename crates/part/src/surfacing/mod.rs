@@ -13,6 +13,7 @@ mod curves_interp_rational;
 pub(crate) mod curves_math;
 pub mod curves_options;
 mod curves_snap;
+mod curves_validate;
 pub mod cv_edit;
 #[cfg(test)]
 mod cv_edit_tests;

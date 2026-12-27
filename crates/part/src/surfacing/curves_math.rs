@@ -119,12 +119,24 @@ pub(crate) fn basis_funs_ders(
     knots: &[f64],
 ) -> Vec<Vec<f64>> {
     let order = max_order.min(degree);
+    let ndu = build_ndu_table(span, u, degree, knots);
+    let mut ders = vec![vec![0.0; degree + 1]; max_order + 1];
+    for j in 0..=degree {
+        ders[0][j] = ndu[j][degree];
+    }
+    let mut a = vec![vec![0.0; degree + 1]; 2];
+    for r in 0..=degree {
+        compute_basis_deriv_col(&ndu, degree, order, r, &mut a, &mut ders);
+    }
+    scale_basis_ders(&mut ders, degree, order);
+    ders
+}
+
+fn build_ndu_table(span: usize, u: f64, degree: usize, knots: &[f64]) -> Vec<Vec<f64>> {
     let p1 = degree + 1;
     let mut ndu = vec![vec![0.0; p1]; p1];
-    let mut left = vec![0.0; p1];
-    let mut right = vec![0.0; p1];
+    let (mut left, mut right) = (vec![0.0; p1], vec![0.0; p1]);
     ndu[0][0] = 1.0;
-
     for j in 1..=degree {
         left[j] = u - knots[span + 1 - j];
         right[j] = knots[span + j] - u;
@@ -137,45 +149,72 @@ pub(crate) fn basis_funs_ders(
         }
         ndu[j][j] = saved;
     }
+    ndu
+}
 
-    let mut ders = vec![vec![0.0; p1]; max_order + 1];
-    for j in 0..=degree {
-        ders[0][j] = ndu[j][degree];
+fn compute_basis_deriv_col(
+    ndu: &[Vec<f64>],
+    degree: usize,
+    order: usize,
+    r: usize,
+    a: &mut [Vec<f64>],
+    ders: &mut [Vec<f64>],
+) {
+    let (mut s1, mut s2) = (0usize, 1usize);
+    a[0][0] = 1.0;
+    for k in 1..=order {
+        ders[k][r] = eval_basis_deriv_step(ndu, (degree, r, k), a, (s1, s2));
+        std::mem::swap(&mut s1, &mut s2);
     }
+}
 
-    let mut a = vec![vec![0.0; p1]; 2];
-    for r in 0..=degree {
-        let mut s1 = 0usize;
-        let mut s2 = 1usize;
-        a[0][0] = 1.0;
-        for k in 1..=order {
-            let mut d = 0.0;
-            let rk = r as isize - k as isize;
-            let pk = (degree - k) as isize;
-            if r >= k {
-                a[s2][0] = a[s1][0] / ndu[(pk + 1) as usize][rk as usize];
-                d = a[s2][0] * ndu[rk as usize][pk as usize];
-            }
-            let j1 = if rk >= -1 { 1 } else { (-rk) as usize };
-            let j2 = if (r as isize - 1) <= pk {
-                k - 1
-            } else {
-                degree - r
-            };
-            for j in j1..=j2 {
-                let idx = (rk + j as isize) as usize;
-                a[s2][j] = (a[s1][j] - a[s1][j - 1]) / ndu[(pk + 1) as usize][idx];
-                d += a[s2][j] * ndu[idx][pk as usize];
-            }
-            if r <= pk as usize {
-                a[s2][k] = -a[s1][k - 1] / ndu[(pk + 1) as usize][r];
-                d += a[s2][k] * ndu[r][pk as usize];
-            }
-            ders[k][r] = d;
-            std::mem::swap(&mut s1, &mut s2);
-        }
+fn eval_basis_deriv_step(
+    ndu: &[Vec<f64>],
+    (degree, r, k): (usize, usize, usize),
+    a: &mut [Vec<f64>],
+    (s1, s2): (usize, usize),
+) -> f64 {
+    let (rk, pk) = (r as isize - k as isize, (degree - k) as isize);
+    let mut d = deriv_step_start(ndu, a, (s1, s2), (r, k, rk, pk));
+    let j1 = if rk >= -1 { 1 } else { (-rk) as usize };
+    let j2 = (k - 1).min(degree - r);
+    for j in j1..=j2 {
+        let idx = (rk + j as isize) as usize;
+        a[s2][j] = (a[s1][j] - a[s1][j - 1]) / ndu[(pk + 1) as usize][idx];
+        d += a[s2][j] * ndu[idx][pk as usize];
     }
+    d + deriv_step_end(ndu, a, (s1, s2), (r, k, pk))
+}
 
+fn deriv_step_start(
+    ndu: &[Vec<f64>],
+    a: &mut [Vec<f64>],
+    (s1, s2): (usize, usize),
+    (r, k, rk, pk): (usize, usize, isize, isize),
+) -> f64 {
+    if r >= k {
+        a[s2][0] = a[s1][0] / ndu[(pk + 1) as usize][rk as usize];
+        a[s2][0] * ndu[rk as usize][pk as usize]
+    } else {
+        0.0
+    }
+}
+
+fn deriv_step_end(
+    ndu: &[Vec<f64>],
+    a: &mut [Vec<f64>],
+    (s1, s2): (usize, usize),
+    (r, k, pk): (usize, usize, isize),
+) -> f64 {
+    if r <= pk as usize {
+        a[s2][k] = -a[s1][k - 1] / ndu[(pk + 1) as usize][r];
+        a[s2][k] * ndu[r][pk as usize]
+    } else {
+        0.0
+    }
+}
+
+fn scale_basis_ders(ders: &mut [Vec<f64>], degree: usize, order: usize) {
     let mut factor = degree as f64;
     for (k, row) in ders.iter_mut().enumerate().take(order + 1).skip(1) {
         for val in row.iter_mut().take(degree + 1) {
@@ -183,7 +222,6 @@ pub(crate) fn basis_funs_ders(
         }
         factor *= (degree - k) as f64;
     }
-    ders
 }
 
 /// Binomial coefficient `C(n, k)` for small `n <= 7`.
@@ -211,39 +249,49 @@ pub(crate) fn solve_linear_system_3d(
             b.len()
         ));
     }
-
     for col in 0..n {
-        let pivot_row = find_pivot_row(&a, col);
-        let pivot_val = a[pivot_row][col];
-        if !pivot_val.is_finite() || pivot_val.abs() <= PIVOT_EPS {
-            return Err(format!(
-                "singular interpolation matrix at column {col} (pivot {pivot_val})"
-            ));
-        }
-        a.swap(col, pivot_row);
-        b.swap(col, pivot_row);
+        eliminate_column(&mut a, &mut b, col)?;
+    }
+    Ok(back_substitute_3d(&a, &b))
+}
 
-        let (head, tail) = a.split_at_mut(col + 1);
-        let pivot_vals = &head[col];
-        let pivot_rhs = b[col];
-        for (offset, row_vals) in tail.iter_mut().enumerate() {
-            let factor = row_vals[col] / pivot_vals[col];
-            if factor == 0.0 {
-                continue;
-            }
-            row_vals[col] = 0.0;
-            for (dst, &src) in row_vals[(col + 1)..]
-                .iter_mut()
-                .zip(&pivot_vals[(col + 1)..])
-            {
-                *dst -= factor * src;
-            }
-            for (dst, &src) in b[col + 1 + offset].iter_mut().zip(&pivot_rhs) {
-                *dst -= factor * src;
-            }
+fn eliminate_column(a: &mut [Vec<f64>], b: &mut [[f64; 3]], col: usize) -> Result<(), String> {
+    let pivot_row = find_pivot_row(a, col);
+    let pivot_val = a[pivot_row][col];
+    if !pivot_val.is_finite() || pivot_val.abs() <= PIVOT_EPS {
+        return Err(format!(
+            "singular interpolation matrix at column {col} (pivot {pivot_val})"
+        ));
+    }
+    a.swap(col, pivot_row);
+    b.swap(col, pivot_row);
+    eliminate_tail_rows(a, b, col);
+    Ok(())
+}
+
+fn eliminate_tail_rows(a: &mut [Vec<f64>], b: &mut [[f64; 3]], col: usize) {
+    let (head, tail) = a.split_at_mut(col + 1);
+    let (pivot_vals, pivot_rhs) = (&head[col], b[col]);
+    for (offset, row_vals) in tail.iter_mut().enumerate() {
+        let factor = row_vals[col] / pivot_vals[col];
+        if factor == 0.0 {
+            continue;
+        }
+        row_vals[col] = 0.0;
+        for (dst, &src) in row_vals[(col + 1)..]
+            .iter_mut()
+            .zip(&pivot_vals[(col + 1)..])
+        {
+            *dst -= factor * src;
+        }
+        for (dst, &src) in b[col + 1 + offset].iter_mut().zip(&pivot_rhs) {
+            *dst -= factor * src;
         }
     }
+}
 
+fn back_substitute_3d(a: &[Vec<f64>], b: &[[f64; 3]]) -> Vec<[f64; 3]> {
+    let n = a.len();
     let mut x = vec![[0.0; 3]; n];
     for row in (0..n).rev() {
         let mut rhs = b[row];
@@ -258,7 +306,7 @@ pub(crate) fn solve_linear_system_3d(
             x[row][c] = rhs[c] / diag;
         }
     }
-    Ok(x)
+    x
 }
 
 fn find_pivot_row(a: &[Vec<f64>], col: usize) -> usize {

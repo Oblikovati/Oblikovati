@@ -30,36 +30,46 @@ pub fn keypoint_arc_three_point(
     validate_point(p0, "p0")?;
     validate_point(mid, "mid")?;
     validate_point(p1, "p1")?;
+    let (center, u_hat, v_hat, radius) = circumcenter_frame(p0, mid, p1)?;
+    let sweep = arc_sweep_angle(p1, center, u_hat, v_hat);
+    build_rational_arc(center, u_hat, v_hat, radius, sweep)
+}
 
-    let a = vec3::sub(mid, p0);
-    let b = vec3::sub(p1, p0);
+fn circumcenter_frame(
+    p0: [f64; 3],
+    mid: [f64; 3],
+    p1: [f64; 3],
+) -> Result<([f64; 3], [f64; 3], [f64; 3], f64), String> {
+    let (a, b) = (vec3::sub(mid, p0), vec3::sub(p1, p0));
     let n = vec3::cross(a, b);
     let n_sq = vec3::norm_sq(n);
     if n_sq <= GEOM_EPS * GEOM_EPS {
         return Err("keypoint arc points are collinear or coincident".into());
     }
-
-    let r0 = vec3::scale(
-        vec3::add(
-            vec3::scale(vec3::cross(n, a), vec3::norm_sq(b)),
-            vec3::scale(vec3::cross(b, n), vec3::norm_sq(a)),
-        ),
-        0.5 / n_sq,
-    );
+    let r0 = circumcenter_offset(a, b, n, n_sq);
     let center = vec3::add(p0, r0);
-    let radius = vec3::norm(r0);
     let normal = vec3::scale(n, 1.0 / n_sq.sqrt());
     let u_hat = vec3::normalize(vec3::sub(p0, center), GEOM_EPS)
         .ok_or_else(|| "degenerate arc radius".to_string())?;
-    let v_hat = vec3::cross(normal, u_hat);
+    Ok((center, u_hat, vec3::cross(normal, u_hat), vec3::norm(r0)))
+}
 
+fn circumcenter_offset(a: [f64; 3], b: [f64; 3], n: [f64; 3], n_sq: f64) -> [f64; 3] {
+    let num = vec3::add(
+        vec3::scale(vec3::cross(n, a), vec3::norm_sq(b)),
+        vec3::scale(vec3::cross(b, n), vec3::norm_sq(a)),
+    );
+    vec3::scale(num, 0.5 / n_sq)
+}
+
+fn arc_sweep_angle(p1: [f64; 3], center: [f64; 3], u_hat: [f64; 3], v_hat: [f64; 3]) -> f64 {
     let d1 = vec3::sub(p1, center);
-    let mut sweep = vec3::dot(d1, v_hat).atan2(vec3::dot(d1, u_hat));
+    let sweep = vec3::dot(d1, v_hat).atan2(vec3::dot(d1, u_hat));
     if sweep <= GEOM_EPS {
-        sweep += TAU;
+        sweep + TAU
+    } else {
+        sweep
     }
-
-    build_rational_arc(center, u_hat, v_hat, radius, sweep)
 }
 
 /// Construct an exact 4-quadrant rational quadratic NURBS circle with weight `cos(pi/4)`.
@@ -90,40 +100,44 @@ fn build_rational_arc(
     sweep: f64,
 ) -> Result<NurbsCurve3D, String> {
     let n_segs = (sweep / FRAC_PI_2).ceil().clamp(1.0, 4.0) as usize;
+    let (poles, weights) = build_arc_poles((center, u_hat, v_hat), (radius, sweep, n_segs));
+    let knots = build_arc_knots(n_segs);
+    NurbsCurve3D::from_explicit(2, poles, Some(weights), knots)
+}
+
+type ArcFrame = ([f64; 3], [f64; 3], [f64; 3]);
+
+fn build_arc_poles(
+    frame: ArcFrame,
+    (r, sweep, n_segs): (f64, f64, usize),
+) -> (Vec<[f64; 3]>, Vec<f64>) {
     let seg_angle = sweep / n_segs as f64;
-    let half_angle = 0.5 * seg_angle;
-    let w_mid = half_angle.cos();
-    let shoulder_r = radius / w_mid;
-
-    let mut poles = Vec::with_capacity(2 * n_segs + 1);
-    let mut weights = Vec::with_capacity(2 * n_segs + 1);
-    let circle_pt = |ang: f64, r: f64| {
-        vec3::add(
-            center,
-            vec3::add(
-                vec3::scale(u_hat, r * ang.cos()),
-                vec3::scale(v_hat, r * ang.sin()),
-            ),
-        )
-    };
-
-    poles.push(circle_pt(0.0, radius));
-    weights.push(1.0);
+    let w_mid = (0.5 * seg_angle).cos();
+    let (mut poles, mut weights) = (vec![circle_point(frame, 0.0, r)], vec![1.0]);
     for seg in 0..n_segs {
-        let a_mid = (seg as f64 + 0.5) * seg_angle;
-        let a_end = (seg + 1) as f64 * seg_angle;
-        poles.push(circle_pt(a_mid, shoulder_r));
-        weights.push(w_mid);
-        // Snap closing pole for full circles so start and end coincide identically.
-        let end_pt = if seg + 1 == n_segs && (sweep - TAU).abs() <= GEOM_EPS {
-            poles[0]
-        } else {
-            circle_pt(a_end, radius)
-        };
-        poles.push(end_pt);
-        weights.push(1.0);
+        let (a_mid, a_end) = ((seg as f64 + 0.5) * seg_angle, (seg + 1) as f64 * seg_angle);
+        poles.push(circle_point(frame, a_mid, r / w_mid));
+        poles.push(circle_point(frame, a_end, r));
+        weights.extend([w_mid, 1.0]);
     }
+    if (sweep - TAU).abs() <= GEOM_EPS {
+        *poles.last_mut().unwrap() = poles[0];
+    }
+    (poles, weights)
+}
 
+fn circle_point(frame: ([f64; 3], [f64; 3], [f64; 3]), ang: f64, r: f64) -> [f64; 3] {
+    let (center, u_hat, v_hat) = frame;
+    vec3::add(
+        center,
+        vec3::add(
+            vec3::scale(u_hat, r * ang.cos()),
+            vec3::scale(v_hat, r * ang.sin()),
+        ),
+    )
+}
+
+fn build_arc_knots(n_segs: usize) -> Vec<f64> {
     let mut knots = Vec::with_capacity(2 * n_segs + 4);
     knots.extend([0.0, 0.0, 0.0]);
     for seg in 1..n_segs {
@@ -132,7 +146,7 @@ fn build_rational_arc(
         knots.push(k);
     }
     knots.extend([1.0, 1.0, 1.0]);
-    NurbsCurve3D::from_explicit(2, poles, Some(weights), knots)
+    knots
 }
 
 fn orthonormal_basis(normal: [f64; 3]) -> ([f64; 3], [f64; 3]) {
