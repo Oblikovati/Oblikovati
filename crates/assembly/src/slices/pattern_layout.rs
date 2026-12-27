@@ -318,57 +318,47 @@ fn layout_kind_name(layout: &PatternLayout) -> &'static str {
     }
 }
 
+macro_rules! dispatch_pattern_args {
+    ($layout:expr, $shape:expr) => {{
+        let shape = $shape;
+        match $layout {
+            PatternLayout::Associative { feature, .. } => Err(wire_err(
+                "pattern layout",
+                format!("a layout with an axis, got the part pattern {feature}"),
+            )),
+            PatternLayout::Rectangular {
+                along,
+                reversed,
+                counts,
+                spacings,
+            } => Ok(rectangular_args(
+                side_directions(along, *reversed, shape)?,
+                *counts,
+                *spacings,
+            )),
+            PatternLayout::Circular {
+                axis,
+                reversed,
+                count,
+                angle,
+                fitted,
+                ..
+            } => circular_args(
+                &shape(axis)?,
+                *reversed,
+                *count,
+                step_angle(*angle, *count, *fitted),
+            ),
+        }
+    }};
+}
+
 /// The numbers of the API for a layout; `shape` reads the geometry of a reference.
 fn pattern_args(
     layout: &PatternLayout,
     shape: &dyn Fn(&ConstraintGeomRef) -> Result<Primitive, DomainError>,
 ) -> Result<CreatePatternArgs, DomainError> {
-    match layout {
-        PatternLayout::Associative { feature, .. } => Err(wire_err(
-            "pattern layout",
-            format!("a layout with an axis, got the part pattern {feature}"),
-        )),
-        PatternLayout::Rectangular { .. } => rect_pattern_args(layout, shape),
-        PatternLayout::Circular { .. } => circ_pattern_args(layout, shape),
-    }
-}
-
-fn rect_pattern_args(
-    layout: &PatternLayout,
-    shape: &dyn Fn(&ConstraintGeomRef) -> Result<Primitive, DomainError>,
-) -> Result<CreatePatternArgs, DomainError> {
-    let PatternLayout::Rectangular {
-        along,
-        reversed,
-        counts,
-        spacings,
-    } = layout
-    else {
-        unreachable!("checked by caller")
-    };
-    Ok(rectangular_args(
-        side_directions(along, *reversed, shape)?,
-        *counts,
-        *spacings,
-    ))
-}
-
-fn circ_pattern_args(
-    layout: &PatternLayout,
-    shape: &dyn Fn(&ConstraintGeomRef) -> Result<Primitive, DomainError>,
-) -> Result<CreatePatternArgs, DomainError> {
-    let PatternLayout::Circular {
-        axis,
-        reversed: r,
-        count: c,
-        angle: a,
-        fitted: f,
-        ..
-    } = layout
-    else {
-        unreachable!("checked by caller")
-    };
-    circular_args(&shape(axis)?, *r, *c, step_angle(*a, *c, *f))
+    dispatch_pattern_args!(layout, shape)
 }
 
 /// A side without a reference has no direction.
