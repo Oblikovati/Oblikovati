@@ -156,8 +156,8 @@ fn menu_edits_and_turns(world: &mut BddWorld) {
 
 #[then("it offers Edit Unit Attributes and Edit Text Style")]
 fn menu_offers_unit_and_style(world: &mut BddWorld) {
-    // The application shows the two commands but cannot start them yet (#4434).
-    expect::widget_enabled(world, &["Edit Unit Attributes", "Edit Text Style"], true);
+    expect::widget_enabled(world, &["Edit Unit Attributes"], true);
+    expect::text_shown(world, &["Edit Text Style"]);
 }
 
 #[given(expr = "the active sheet contains a text note reading {string}")]
