@@ -57,7 +57,7 @@ impl Obstacles {
         start: &Placements,
         driven: &[u64],
     ) -> Result<Option<Self>, DomainError> {
-        let state = &doc.wire_state().reps;
+        let state = &doc.wire_state().aux.reps;
         let sets = state.contact_sets.iter().map(|set| set.members.clone());
         let sets: Vec<Vec<u64>> = sets.filter(|members| members.len() > 1).collect();
         if !state.contact_enabled || sets.is_empty() {

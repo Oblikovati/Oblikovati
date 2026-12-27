@@ -137,7 +137,7 @@ pub(crate) fn try_dispatch_query(
         return None;
     }
     let ctx = RepsReadContext {
-        state: &doc.wire_state().reps,
+        state: &doc.wire_state().aux.reps,
     };
     Some(dispatch_read(&ctx, method))
 }

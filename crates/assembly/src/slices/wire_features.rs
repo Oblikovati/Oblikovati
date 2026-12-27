@@ -409,7 +409,7 @@ pub(super) fn build_features_result(doc: &AssemblyDocument) -> AssemblyFeaturesR
 pub(super) fn build_eof_result(doc: &AssemblyDocument) -> EndOfFeaturesResult {
     let st = doc.wire_state();
     let len = st.features.len();
-    let pos = st.end_of_features.unwrap_or(len).min(len);
+    let pos = st.aux.end_of_features.unwrap_or(len).min(len);
     EndOfFeaturesResult {
         position: pos as i64,
         rolled_back: pos < len,

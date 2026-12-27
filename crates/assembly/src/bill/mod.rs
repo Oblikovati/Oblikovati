@@ -87,7 +87,7 @@ impl AssemblyDocument {
     /// assert!(doc.bill_table(&[], BillView::ModelData).rows.is_empty());
     /// ```
     pub fn bill_table(&self, components: &[BillComponent], view: BillView) -> BillTable {
-        table::table(&self.wire_state().bill, components, view)
+        table::table(&self.wire_state().aux.bill, components, view)
     }
 
     /// Change the views, the item numbers, or the columns of the bill of materials.
@@ -105,9 +105,9 @@ impl AssemblyDocument {
         components: &[BillComponent],
         change: &BillChange,
     ) -> Result<(), DomainError> {
-        let mut state = self.wire_state().bill.clone();
+        let mut state = self.wire_state().aux.bill.clone();
         apply_bill_change(&mut state, components, change)?;
-        self.mutate_wire_state(|saved| saved.bill = state);
+        self.mutate_wire_state(|saved| saved.aux.bill = state);
         Ok(())
     }
 }

@@ -93,7 +93,8 @@ fn store_flexible_child(
             .insert(child.to_owned(), transform.cells.to_vec());
     })?;
     doc.mutate_wire_state(|st| {
-        st.flexible_children
+        st.aux
+            .flexible_children
             .insert((occurrence, child.to_owned()), transform);
     });
     Ok(())

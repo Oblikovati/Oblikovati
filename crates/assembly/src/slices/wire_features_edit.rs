@@ -257,7 +257,7 @@ fn handle_set_eof(doc: &mut AssemblyDocument, json: &str) -> Result<String, Doma
         ));
     };
     doc.mutate_wire_state(|st| {
-        st.end_of_features = (pos < st.features.len()).then_some(pos);
+        st.aux.end_of_features = (pos < st.features.len()).then_some(pos);
     });
     encode_json(&build_features_result(doc))
 }

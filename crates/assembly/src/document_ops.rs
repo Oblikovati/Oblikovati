@@ -142,6 +142,16 @@ pub(crate) struct AssemblyWireState {
     pub(crate) next_feature_id: u64,
     pub(crate) features: Vec<AssemblyFeatureInfo>,
     pub(crate) feature_ops: BTreeMap<u64, StoredAssemblyFeatureOp>,
+    pub(crate) next_derive_id: u64,
+    pub(crate) derives: Vec<StoredWireDerive>,
+    #[serde(flatten)]
+    pub(crate) aux: WireAuxState,
+}
+
+/// Optional and default-empty document wire state flattened into [`AssemblyWireState`].
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub(crate) struct WireAuxState {
     pub(crate) end_of_features: Option<usize>,
     /// The work planes, axes, and points that belong to the assembly itself (#4428).
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -149,8 +159,6 @@ pub(crate) struct AssemblyWireState {
     pub(crate) reps: crate::slices::wire_reps::AssemblyRepsState,
     #[serde(skip_serializing_if = "crate::bill::BillState::is_new")]
     pub(crate) bill: crate::bill::BillState,
-    pub(crate) next_derive_id: u64,
-    pub(crate) derives: Vec<StoredWireDerive>,
     #[serde(with = "crate::wire_state_codec::child_placements")]
     pub(crate) flexible_children: BTreeMap<(u64, String), Matrix>,
 }
@@ -171,13 +179,9 @@ impl Default for AssemblyWireState {
             next_feature_id: 1,
             features: Vec::new(),
             feature_ops: BTreeMap::new(),
-            end_of_features: None,
-            work_features: None,
-            reps: Default::default(),
-            bill: Default::default(),
             next_derive_id: 1,
             derives: Vec::new(),
-            flexible_children: BTreeMap::new(),
+            aux: WireAuxState::default(),
         }
     }
 }
@@ -230,7 +234,7 @@ impl AssemblyDocument {
     ) -> Result<R, DomainError> {
         let (occs, wire) = self.occurrences_and_wire_mut();
         let (mut cs, mut js) = snapshot_rep_relations(wire);
-        let out = f(&mut wire.reps, occs, &mut cs, &mut js)?;
+        let out = f(&mut wire.aux.reps, occs, &mut cs, &mut js)?;
         apply_rep_relations(wire, &cs, &js);
         self.touch_public();
         Ok(out)

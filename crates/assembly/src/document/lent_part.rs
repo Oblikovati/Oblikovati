@@ -47,7 +47,7 @@ impl AssemblyDocument {
         let recipe = features
             .part_recipe()
             .map_err(|cause| doc_err("work features", cause.to_string()))?;
-        self.wire_state.work_features = (!features.features().is_empty()).then_some(recipe);
+        self.wire_state.aux.work_features = (!features.features().is_empty()).then_some(recipe);
         let last_id = part.base().reservations().high_water();
         self.sketches = part.sketches().clone();
         self.parameters = part.parameters().clone();
@@ -91,7 +91,7 @@ impl AssemblyDocument {
     }
 
     fn work_features(&self) -> Result<PartFeatureGraph, DomainError> {
-        let Some(recipe) = &self.wire_state.work_features else {
+        let Some(recipe) = &self.wire_state.aux.work_features else {
             return Ok(PartFeatureGraph::default());
         };
         PartFeatureGraph::from_part_recipe(recipe)

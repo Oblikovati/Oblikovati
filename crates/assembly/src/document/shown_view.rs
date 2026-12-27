@@ -38,7 +38,7 @@ impl AssemblyDocument {
     }
 
     fn active_design_view(&self) -> Option<&StoredDesignView> {
-        let mut views = self.wire_state.reps.design_views.iter();
+        let mut views = self.wire_state.aux.reps.design_views.iter();
         views.find(|view| view.active)
     }
 }

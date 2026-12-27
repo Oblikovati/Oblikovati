@@ -32,7 +32,7 @@ impl AssemblyDocument {
         require_placement(&row)?;
         self.occurrences.push(row);
         self.occurrence_high_water = self.occurrence_high_water.max(id);
-        self.express_view = None;
+        self.package.express_view = None;
         self.touch();
         Ok(id)
     }
@@ -71,7 +71,7 @@ impl AssemblyDocument {
         let idx = self.occurrence_index(session_id)?;
         let removed = self.occurrences.remove(idx);
         self.occurrence_assets.remove(&session_id);
-        self.express_view = None;
+        self.package.express_view = None;
         self.touch();
         Ok(removed)
     }
@@ -95,7 +95,7 @@ impl AssemblyDocument {
             return Err(doc_err("component", "non-empty component reference"));
         }
         self.find_occurrence_mut(session_id)?.component = comp;
-        self.express_view = None;
+        self.package.express_view = None;
         self.touch();
         Ok(())
     }
@@ -155,7 +155,7 @@ impl AssemblyDocument {
         candidate.transform = transform;
         require_placement(&candidate)?;
         *self.find_occurrence_mut(session_id)? = candidate;
-        self.express_view = None;
+        self.package.express_view = None;
         self.touch();
         Ok(())
     }
@@ -213,7 +213,7 @@ impl AssemblyDocument {
     /// assert_eq!(doc.generation(), before);
     /// ```
     pub fn replace_express_view(&mut self, view: Option<SavedAssemblyView>) {
-        self.express_view = view;
+        self.package.express_view = view;
     }
 
     /// Add an assembly-level sketch on a datum plane.
