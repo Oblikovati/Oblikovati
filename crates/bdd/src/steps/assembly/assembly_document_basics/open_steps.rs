@@ -228,15 +228,16 @@ fn assemble_ribbon_tab_active(world: &mut BddWorld) {
 )]
 fn assemble_ribbon_shows_command_groups(world: &mut BddWorld) {
     ensure_assembly_document(world);
-    for label in [
-        "Place",
-        "Free Move",
-        "Constrain",
-        "Pattern",
-        "Finish",
-        "Simplify",
-    ] {
+    for label in ["Place", "Free Move", "Constrain", "Pattern"] {
         wait_for_widget(world, label);
+    }
+    for (command, collapsed_group) in [
+        ("Finish", "Appearance"),
+        ("Simplify", "Simplification"),
+    ] {
+        if !crate::steps::assembly::shared_dialog::ribbon_button_visible(world, command) {
+            wait_for_widget(world, collapsed_group);
+        }
     }
 }
 

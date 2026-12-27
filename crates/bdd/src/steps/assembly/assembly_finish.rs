@@ -4,10 +4,13 @@
 use super::assembly_component_placement::create_active_wire_assembly;
 use crate::{
     steps::{
-        assembly::helpers::{
-            activate_document_id, capture_assembly_frame, click_widget_live,
-            ensure_assembly_document, list_occurrences, open_assembly_fixture, record_wire,
-            refresh_assembly_state, wait_for_widget,
+        assembly::{
+            helpers::{
+                activate_document_id, capture_assembly_frame, click_widget_live,
+                ensure_assembly_document, list_occurrences, open_assembly_fixture, record_wire,
+                refresh_assembly_state, wait_for_widget,
+            },
+            shared_dialog::open_ribbon_group_if_collapsed,
         },
         shell::open_document_wire,
     },
@@ -83,30 +86,15 @@ fn disposable_suppression_two_occurrences_active(world: &mut BddWorld) {
     );
 }
 
-/// Maximizes the window when the Finish ribbon button extends past the window's Close button.
-fn maximize_if_finish_clipped(world: &mut BddWorld) {
-    let close_right = world
-        .find_widget("Close")
-        .ok()
-        .and_then(|n| n.bounds)
-        .map_or(1280, |[x, _, w, _]| x.saturating_add(w));
-    let finish_btn = wait_for_widget(world, "Finish");
-    if let Some([fx, _, fw, _]) = finish_btn.bounds
-        && fx.saturating_add(fw) > close_right
-    {
-        click_widget_live(world, "Maximize");
-        std::thread::sleep(std::time::Duration::from_millis(200));
-    }
-}
-
 #[when("the user chooses Finish")]
 fn user_chooses_finish(world: &mut BddWorld) {
     ensure_assembly_document(world);
-    maximize_if_finish_clipped(world);
+    let _ = open_ribbon_group_if_collapsed(world, "Finish", "Appearance");
     let btn = click_widget_live(world, "Finish");
     assert!(btn.enabled, "expected Finish ribbon command enabled");
     std::thread::sleep(std::time::Duration::from_millis(200));
     if world.find_widget("OK").is_err() {
+        let _ = open_ribbon_group_if_collapsed(world, "Finish", "Appearance");
         click_widget_live(world, "Finish");
     }
     wait_for_widget(world, "OK");

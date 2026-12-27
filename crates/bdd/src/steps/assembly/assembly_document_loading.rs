@@ -326,26 +326,40 @@ fn load_full_no_longer_displayed(world: &mut BddWorld) {
     assert_widget_absent(world, "Load Full");
 }
 
+fn assert_ribbon_command_enabled(
+    world: &mut BddWorld,
+    label: &str,
+    collapsed_group: &str,
+    expected_enabled: bool,
+    context: &str,
+) {
+    let opened_popup = crate::steps::assembly::shared_dialog::open_ribbon_group_if_collapsed(
+        world,
+        label,
+        collapsed_group,
+    );
+    let node = wait_for_widget(world, label);
+    assert_eq!(
+        node.enabled, expected_enabled,
+        "expected {label:?} enabled={expected_enabled} {context}"
+    );
+    if opened_popup {
+        world.tap_key("Escape").expect("dismiss ribbon group popup");
+    }
+}
+
 #[then("Finish and Simplify are unavailable in Express Mode")]
 fn finish_and_simplify_unavailable_in_express(world: &mut BddWorld) {
-    for label in ["Finish", "Simplify"] {
-        let node = wait_for_widget(world, label);
-        assert!(
-            !node.enabled,
-            "expected {label:?} to be disabled in Express Mode"
-        );
+    for (label, group) in [("Finish", "Appearance"), ("Simplify", "Simplification")] {
+        assert_ribbon_command_enabled(world, label, group, false, "in Express Mode");
     }
 }
 
 #[then("Finish and Simplify are visible and enabled as ribbon commands")]
 fn finish_and_simplify_visible_and_enabled(world: &mut BddWorld) {
     ensure_assembly_document(world);
-    for label in ["Finish", "Simplify"] {
-        let node = wait_for_widget(world, label);
-        assert!(
-            node.enabled,
-            "expected {label:?} to be visible and enabled after Load Full"
-        );
+    for (label, group) in [("Finish", "Appearance"), ("Simplify", "Simplification")] {
+        assert_ribbon_command_enabled(world, label, group, true, "after Load Full");
     }
 }
 

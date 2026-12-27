@@ -4,7 +4,7 @@
 //! one function per step text, so the drawing binding delegates here when the active
 //! document is not a drawing (#4302).
 
-use super::helpers::{assert_widget_absent, click_last_widget};
+use super::helpers::{assert_widget_absent, click_last_widget, click_widget_live};
 use crate::world::BddWorld;
 
 /// Widget labels uniquely identifying an open assembly notice modal that
@@ -39,4 +39,27 @@ pub(crate) fn acknowledge_assembly_notice(world: &mut BddWorld) {
 pub(crate) fn choose_assembly_dialog_button(world: &mut BddWorld, button: &str) {
     click_last_widget(world, button);
     world.assembly.active_dialog = None;
+}
+
+/// Returns whether a ribbon button named `command` is currently visible in the accessibility tree.
+pub(crate) fn ribbon_button_visible(world: &BddWorld, command: &str) -> bool {
+    world.query_widgets().is_ok_and(|nodes| {
+        nodes
+            .iter()
+            .any(|node| node.role == "button" && node.name == command && node.center().is_some())
+    })
+}
+
+/// Expands a collapsed ribbon group popup (`group`) when `command` is not directly visible in the
+/// ribbon, returning `true` when the popup was opened.
+pub(crate) fn open_ribbon_group_if_collapsed(
+    world: &mut BddWorld,
+    command: &str,
+    group: &str,
+) -> bool {
+    if ribbon_button_visible(world, command) {
+        return false;
+    }
+    click_widget_live(world, group);
+    true
 }
