@@ -62,9 +62,19 @@ impl DocumentWorkspaces {
             return;
         };
         let size = [area.right - area.left, area.bottom - area.top];
-        if size[0] <= 0. || size[1] <= 0. {
-            return;
+        if size[0] > 0. && size[1] > 0. {
+            self.draw_sheet_window(ui, state, (area, size, id), detached, actions);
         }
+    }
+
+    fn draw_sheet_window(
+        &mut self,
+        ui: &Ui,
+        state: &GuiCommandState,
+        (area, size, id): (WorkspaceArea, [f32; 2], u64),
+        detached: bool,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
         crate::widget_abi::window_geometry(
             ui,
             [area.left, area.top],

@@ -37,17 +37,18 @@ fn vertical_placement(
     let below = (viewport - tab[1][1] - GAP).clamp(0., viewport);
     let use_above = above >= desired || (below < desired && above >= below);
     let available = if use_above { above } else { below };
-    // Do not hide the tab behind a preview whose labels cannot fit beside it.
     if available < minimum {
         return None;
     }
     let height = desired.min(available);
-    let y = if use_above {
-        above - height
-    } else {
-        tab[1][1] + GAP
-    };
-    Some((y, height))
+    Some((
+        if use_above {
+            above - height
+        } else {
+            tab[1][1] + GAP
+        },
+        height,
+    ))
 }
 
 #[cfg(test)]

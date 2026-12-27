@@ -90,32 +90,35 @@ impl FileProperties {
             return;
         };
         Self::center_dockable(ui, TITLE, SIZE);
-        let inspected = inspections.of(&path);
-        let mut open = true;
-        let mut closed = false;
+        let (mut open, mut closed) = (true, false);
         Self::dockable_window(ui, TITLE, &mut open).build(|| {
-            if let Some(_pages) = ui.tab_bar("##file-property-pages") {
-                if let Some(_general) = ui.page_tab("General") {
-                    general_rows(ui, &path, &self.facts);
-                }
-                if let Some(_summary) = ui.page_tab("Summary") {
-                    field_rows(ui, &SUMMARY_FIELDS, inspected);
-                }
-                if let Some(_project) = ui.page_tab("Project") {
-                    field_rows(ui, &PROJECT_FIELDS, inspected);
-                }
-                if let Some(_thumbnail) = ui.page_tab("Thumbnail") {
-                    match inspections.picture_of(&path) {
-                        Some(image) => draw_preview_image(ui, image),
-                        None => ui.muted_text(NO_THUMBNAIL),
-                    }
-                }
-            }
+            self.draw_property_tabs(ui, &path, inspections);
             ui.separator();
             closed = end_buttons(ui);
         });
         if closed || !open {
             self.close();
+        }
+    }
+    fn draw_property_tabs(&self, ui: &Ui, path: &str, inspections: &FileInspections) {
+        let inspected = inspections.of(path);
+        let Some(_pages) = ui.tab_bar("##file-property-pages") else {
+            return;
+        };
+        if ui.page_tab("General").is_some() {
+            general_rows(ui, path, &self.facts);
+        }
+        if ui.page_tab("Summary").is_some() {
+            field_rows(ui, &SUMMARY_FIELDS, inspected);
+        }
+        if ui.page_tab("Project").is_some() {
+            field_rows(ui, &PROJECT_FIELDS, inspected);
+        }
+        if ui.page_tab("Thumbnail").is_some() {
+            match inspections.picture_of(path) {
+                Some(image) => draw_preview_image(ui, image),
+                None => ui.muted_text(NO_THUMBNAIL),
+            }
         }
     }
 }

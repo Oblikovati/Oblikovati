@@ -39,21 +39,17 @@ pub(crate) fn tab_rows(state: &GuiCommandState) -> Vec<TabRow<'_>> {
 pub(crate) fn all_tab_rows(state: &GuiCommandState) -> Vec<TabRow<'_>> {
     let mut rows = Vec::new();
     for row in &state.documents {
-        let windows: Vec<&GuiDocumentWindow> = state
+        let windows: Vec<_> = state
             .document_windows
             .iter()
-            .filter(|window| window.document == row.id)
+            .filter(|w| w.document == row.id)
             .collect();
         if windows.len() < 2 {
-            let window = windows.first().map_or(row.id, |window| window.id);
+            let window = windows.first().map_or(row.id, |w| w.id);
             rows.push(single_row(row, window, state));
-            continue;
+        } else {
+            rows.extend(windows.into_iter().map(|w| numbered_row(row, w, state)));
         }
-        rows.extend(
-            windows
-                .into_iter()
-                .map(|window| numbered_row(row, window, state)),
-        );
     }
     rows
 }
