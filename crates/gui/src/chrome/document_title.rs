@@ -5,24 +5,19 @@ use crate::GuiCommandState;
 use imgui::Ui;
 
 pub(super) fn draw(ui: &Ui, state: &GuiCommandState, home: bool, height: f32) {
-    let title = active_title(state, home);
     let left = ui.item_rect_max()[0] + 12.;
     let right = ui.window_pos()[0] + ui.window_size()[0] - 8.;
-    let screen_center = ui.io().display_size[0] / 2.;
+    let raw = active_title(state, home);
     let title = crate::application::home_recent_documents::recent_rows::fit_recent_cell(
-        &title,
+        &raw,
         right - left,
         |text| ui.calc_text_size(text)[0],
     );
     let [width, text_height] = ui.calc_text_size(&title);
     if right > left + width {
-        let x = (screen_center - width / 2.).clamp(left, right - width);
-        crate::widget_abi::literal_text(
-            ui,
-            [x, (height - text_height) / 2.],
-            ui.style_color(imgui::StyleColor::Text),
-            &title,
-        );
+        let x = (ui.io().display_size[0] / 2. - width / 2.).clamp(left, right - width);
+        let color = ui.style_color(imgui::StyleColor::Text);
+        crate::widget_abi::literal_text(ui, [x, (height - text_height) / 2.], color, &title);
     }
 }
 

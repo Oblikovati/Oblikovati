@@ -30,19 +30,7 @@ pub(super) fn process_ribbon_key_tips(
     grouped: bool,
     height: f32,
 ) -> Option<crate::ribbon_key_tips::KeyTipAction> {
-    if !owners.ribbon.panels.has_additional() {
-        owners.ribbon.panels.forget_retained_face();
-    }
-    if keyboard_model_click(ui, request, owners, height) {
-        owners.ribbon.panels.begin_model_pick();
-        owners.ribbon.tips.defer_pointer_once();
-    }
-    let cancel_face = !crate::widget_abi::any_popup_open(ui)
-        && ui.is_key_pressed_no_repeat(imgui::Key::Escape)
-        && owners.ribbon.panels.cancel_retained_face();
-    if cancel_face {
-        owners.ribbon.tips.dismiss();
-    }
+    let cancel_face = prepare_key_tip_state(ui, request, owners, height);
     let action = owners
         .ribbon
         .tips
@@ -51,4 +39,26 @@ pub(super) fn process_ribbon_key_tips(
         owners.ribbon.tips.consumed = true;
     }
     action
+}
+
+fn prepare_key_tip_state(
+    ui: &Ui,
+    request: &GuiFrameRequest,
+    owners: &mut RibbonDrawOwners<'_>,
+    height: f32,
+) -> bool {
+    if !owners.ribbon.panels.has_additional() {
+        owners.ribbon.panels.forget_retained_face();
+    }
+    if keyboard_model_click(ui, request, owners, height) {
+        owners.ribbon.panels.begin_model_pick();
+        owners.ribbon.tips.defer_pointer_once();
+    }
+    let esc =
+        !crate::widget_abi::any_popup_open(ui) && ui.is_key_pressed_no_repeat(imgui::Key::Escape);
+    let cancel_face = esc && owners.ribbon.panels.cancel_retained_face();
+    if cancel_face {
+        owners.ribbon.tips.dismiss();
+    }
+    cancel_face
 }
