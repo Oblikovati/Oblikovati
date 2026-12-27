@@ -8,7 +8,7 @@ use crate::{
         work_point::WorkPointConstruction,
     },
     features::{
-        PartFeatureKind, bend_part, chamfer, circular_pattern, coil, combine, copy_object,
+        PartFeatureKind, bend_part, chamfer, circular_pattern, coil, combine, copy_object, decal,
         delete_body, delete_face, direct_edit, draft, emboss, extrude, fillet, finish,
         fit_mesh_face, hole, imate, loft, mark, mirror, move_body, rectangular_pattern,
         repair_body, replace_face, revolve, rib, sculpt, shell, simplify, sketch_driven_pattern,
@@ -85,6 +85,7 @@ const fn utility_feature_kind(def: &PartFeatureDefinition) -> Option<PartFeature
         D::FitMeshFace(_) => Some(PartFeatureKind::FitMeshFace),
         D::CopyObject(_) => Some(PartFeatureKind::CopyObject),
         D::DerivedPart(_) => Some(PartFeatureKind::DerivedPart),
+        D::SketchDecal(_) => Some(PartFeatureKind::Decal),
         _ => None,
     }
 }
@@ -354,6 +355,7 @@ const ALL_SPECS: [(PartFeatureKind, &PartSliceSpec); PartFeatureKind::ALL.len()]
         PartFeatureKind::FreeformConvert,
         &freeform_face::CONVERT_SPEC,
     ),
+    (PartFeatureKind::Decal, &decal::SPEC),
 ];
 
 const _: () = {

@@ -15,6 +15,9 @@ mod coil;
 mod combine;
 mod copy_object;
 mod datum_refs;
+mod decal;
+#[cfg(test)]
+mod decal_tests;
 mod delete_body;
 mod delete_face;
 #[cfg(test)]

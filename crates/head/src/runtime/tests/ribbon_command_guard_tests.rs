@@ -34,7 +34,6 @@ const FAMILIES: [&str; 22] = [
 
 /// Commands of the scenario steps that this version does not have, in sorted order (#4395).
 const STEP_COMMANDS_WITHOUT_WORK: &[&str] = &[
-    "Create.Decal",
     "Manage.ExtractIFeature",
     "Manage.InsertIFeature",
     "Surface.CenterPivot",

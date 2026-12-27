@@ -41,6 +41,7 @@ fn each_part_panel_has_a_tool_that_refuses_an_empty_panel() {
         PartPanelKind::IPart,
         PartPanelKind::ExportObjects,
         PartPanelKind::ShapeGenerator,
+        PartPanelKind::AlignForm,
     ];
     for kind in editors {
         rt.start_command(kind.command_id()).unwrap();
@@ -68,14 +69,14 @@ fn each_part_panel_has_a_tool_that_refuses_an_empty_panel() {
     }
 }
 
-/// The window does not draw the picture of a decal, thus the command is refused by name.
+/// `Create.Decal` opens the Decal declarative panel wired to the Decal feature slice (#4424).
 #[test]
-fn a_decal_is_refused_by_name() {
+fn decal_command_opens_decal_panel() {
     let _guard = super::lock_gui_runtime();
     let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
-    let error = rt.start_command("Create.Decal").unwrap_err();
-    assert!(error.contains("Create.Decal is not available"), "{error}");
-    assert!(rt.active_part_panel().is_none());
+    rt.start_command("Create.Decal").unwrap();
+    assert_eq!(rt.active_part_panel(), Some(PartPanelKind::Decal));
+    assert_eq!(rt.cancel_part_panel(), Some(PartPanelKind::Decal));
 }
 
 #[test]
@@ -105,6 +106,20 @@ fn shape_generator_panel_edits_and_stores_study_settings_on_active_part() {
         .shape_generator_study()
         .expect("stored study");
     assert_eq!(study.name, "Study Alpha");
+}
+
+#[test]
+fn align_form_command_opens_panel_on_active_part() {
+    let _guard = super::lock_gui_runtime();
+    let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
+    super::call_wire(
+        &mut rt,
+        oblikovati_api::wire::METHOD_DOCUMENTS_CREATE,
+        serde_json::json!({"type": "part"}),
+    );
+    rt.start_command("Freeform.AlignForm").unwrap();
+    assert_eq!(rt.active_part_panel(), Some(PartPanelKind::AlignForm));
+    assert_eq!(rt.cancel_part_panel(), Some(PartPanelKind::AlignForm));
 }
 
 #[test]

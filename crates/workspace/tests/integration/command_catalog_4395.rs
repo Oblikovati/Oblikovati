@@ -24,6 +24,7 @@ const ISSUE_4395_CANONICAL_IDS: &[&str] = &[
     "Manage.CreateIPart",
     "Manage.IMate",
     "Create.Derive",
+    "Create.Decal",
     "Part.RepairBodies",
     "Modify.CopyObject",
     "Create.Import",
@@ -31,7 +32,8 @@ const ISSUE_4395_CANONICAL_IDS: &[&str] = &[
     "Manage.ShapeGenerator",
     "Part.FitMeshFace",
     "Surface.Stitch",
-    // Freeform (5)
+    // Freeform (6)
+    "Freeform.AlignForm",
     "Freeform.Convert",
     "Freeform.Cylinder",
     "Freeform.Torus",
@@ -40,6 +42,7 @@ const ISSUE_4395_CANONICAL_IDS: &[&str] = &[
     // View navigation (1)
     "View.ZoomAll",
     // Additional live BDD commands registered in CommandCatalog
+    "Inspect.CurvatureComb",
     "Inspect.Measure",
     "Shell.MaterialAppearanceBrowser",
     "Shell.WindowLayoutDocking",
@@ -51,7 +54,6 @@ const ISSUE_4395_CANONICAL_IDS: &[&str] = &[
 
 /// Commands explicitly refused in this version (`command_names::UNAVAILABLE_COMMANDS`).
 const EXPLICITLY_UNAVAILABLE_BDD_COMMANDS: &[&str] = &[
-    "Create.Decal",
     "Manage.ExtractIFeature",
     "Manage.InsertIFeature",
     "Surface.CenterPivot",
@@ -156,9 +158,15 @@ fn newly_registered_part_and_shell_commands_execute_via_workspace_host() {
     let host = oblikovati_workspace::WorkspaceHost::new(&mut ws, &mut guids, "test");
     for id in [
         "Manage.CreateIPart",
+        "Manage.IMate",
         "Manage.ExportObjects",
         "Manage.ShapeGenerator",
+        "Part.Simplify",
+        "Part.RepairBodies",
+        "Create.Decal",
         "Create.Import",
+        "Freeform.AlignForm",
+        "Inspect.CurvatureComb",
         "Inspect.Measure",
         "Shell.MaterialAppearanceBrowser",
         "Shell.WindowLayoutDocking",
@@ -229,6 +237,40 @@ fn shape_generator_is_registered_enabled_in_part_and_resolvable_by_alias() {
 }
 
 #[test]
+fn part_4424_commands_are_in_vocabulary_catalog_and_resolve_aliases() {
+    let vocab = oblikovati_command_core::CommandVocabulary::default_vocabulary();
+    let (ws, _, _) = part_workspace("Part");
+    for (id, vocab_word, catalog_alias) in [
+        ("Part.Simplify", "SIMPLIFY", "SMPL"),
+        ("Part.RepairBodies", "REPAIRBODIES", "RPR"),
+        ("Manage.IMate", "Part.CreateIMate", "IMT"),
+        ("Create.Decal", "DECAL", "DEC"),
+        ("Freeform.AlignForm", "ALIGNFORM", "Part.AlignForm"),
+        (
+            "Inspect.CurvatureComb",
+            "CURVATURECOMB",
+            "Surface.CurvatureComb",
+        ),
+    ] {
+        let entry = vocab
+            .resolve(vocab_word)
+            .unwrap_or_else(|| panic!("{vocab_word:?} must resolve in CommandVocabulary"));
+        assert_eq!(entry.action_id, id);
+        let desc = ws
+            .catalog()
+            .resolve_id_or_alias(catalog_alias)
+            .unwrap_or_else(|| {
+                panic!("alias {catalog_alias:?} must resolve in live CommandCatalog")
+            });
+        assert_eq!(desc.id, id);
+        assert!(
+            desc.is_enabled_for(&ws.catalog().catalog_state()),
+            "{id:?} must be enabled in a Part document"
+        );
+    }
+}
+
+#[test]
 fn unimplemented_vocabulary_commands_are_not_enabled_or_silently_executed() {
     let (mut ws, mut guids, _) = part_workspace("Part");
     let host = oblikovati_workspace::WorkspaceHost::new(&mut ws, &mut guids, "test");
@@ -241,7 +283,6 @@ fn unimplemented_vocabulary_commands_are_not_enabled_or_silently_executed() {
     let commands = listed["commands"].as_array().expect("commands array");
 
     for id in [
-        "Create.Decal",
         "Surface.CenterPivot",
         "Surface.LocalAxes",
         "View.Realistic",

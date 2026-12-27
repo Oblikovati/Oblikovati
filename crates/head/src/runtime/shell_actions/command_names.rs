@@ -62,6 +62,7 @@ const PANEL_NAMES: &[(&str, &str)] = &[
     ("Work.Point", "Part.WorkPoint"),
     ("Work.UCS", "Part.Ucs"),
     ("Create.Derive", "Part.Derive"),
+    ("Create.Decal", "Part.Decal"),
     ("Create.Import", "Shell.Import"),
     ("Part.Import", "Shell.Import"),
     ("Surface.EditCvs", "Surface.CvSculpt"),
@@ -73,6 +74,7 @@ const PANEL_NAMES: &[(&str, &str)] = &[
     ("Part.FreeformFace", "Freeform.Face"),
     ("Part.FreeformSphere", "Freeform.Sphere"),
     ("Part.FreeformTorus", "Freeform.Torus"),
+    ("Freeform.AlignForm", "Part.AlignForm"),
     ("Surface.Skin", "Surface.NetworkSurface"),
 ];
 
@@ -203,9 +205,7 @@ pub(in crate::runtime) fn panel_name(command: &str) -> &str {
 
 /// Commands of the ribbon and the search that have no work in this version, in sorted order.
 pub(in crate::runtime) const UNAVAILABLE_COMMANDS: &[&str] = &[
-    "Create.Decal",
     "Drawing.Balloon",
-    "Freeform.AlignForm",
     "Freeform.Bridge",
     "Freeform.ConvertToNurbs",
     "Freeform.Crease",
@@ -263,8 +263,6 @@ pub(in crate::runtime) fn is_unavailable(command: &str) -> bool {
 
 /// Why a part command has no work: (command, reason).
 const REASONS: &[(&str, &str)] = &[
-    ("Create.Decal", NO_DECAL),
-    ("Part.Decal", NO_DECAL),
     ("Manage.ExtractIFeature", NO_IFEATURE),
     ("Manage.InsertIFeature", NO_IFEATURE),
     ("Part.ExtractIFeature", NO_IFEATURE),
@@ -273,7 +271,6 @@ const REASONS: &[(&str, &str)] = &[
     ("Surface.LocalAxes", NO_PIVOT),
     ("Surface.SetPivot", NO_PIVOT),
 ];
-const NO_DECAL: &str = "the view cannot draw the picture of a decal";
 const NO_IFEATURE: &str = "parts have no iFeature files";
 const NO_PIVOT: &str = "the transform manipulator of a surface has no pivot that can move";
 

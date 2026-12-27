@@ -3,10 +3,10 @@
 use super::{AddKind, kind};
 use crate::features::{
     arg_schema::solids as args, bend_part, chamfer, circular_pattern, coil, combine, copy_object,
-    delete_face, direct_edit, draft, emboss, extrude, fillet, finish, fit_mesh_face, hole, imate,
-    loft, mark, mirror, move_body, rectangular_pattern, repair_body, replace_face, revolve, rib,
-    sculpt, shell, simplify, sketch_driven_pattern, slot, split, sweep, thicken_offset, thread,
-    ucs, unwrap, wire_ext,
+    decal, delete_face, direct_edit, draft, emboss, extrude, fillet, finish, fit_mesh_face, hole,
+    imate, loft, mark, mirror, move_body, rectangular_pattern, repair_body, replace_face, revolve,
+    rib, sculpt, shell, simplify, sketch_driven_pattern, slot, split, sweep, thicken_offset,
+    thread, ucs, unwrap, wire_ext,
 };
 use oblikovati_api::wire::featureargs;
 
@@ -238,5 +238,11 @@ pub(super) const KINDS: &[AddKind] = &[
         "Copy the faces of bodies into a surface.",
         &copy_object::ARGS,
         copy_object::wire_add,
+    ),
+    kind(
+        decal::KIND_DECAL,
+        "Apply a sketch image to a face of a body.",
+        &decal::ARGS,
+        decal::wire_add,
     ),
 ];

@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The commands that change the complete part, and not one feature, in a window of their own.
 
-use crate::{PartDocument, eval::EvaluatedPart, export_objects, ipart_author, shape_generator};
+use crate::{
+    PartDocument, align_form, eval::EvaluatedPart, export_objects, ipart_author, shape_generator,
+};
 use oblikovati_command_core::{
     CommandToken, InteractiveTool, PanelValue, PropertyPanelSpec, ToolPick, ToolStepOutcome,
 };
@@ -130,6 +132,7 @@ impl PartDocument {
             ipart_author::COMMAND,
             export_objects::COMMAND,
             shape_generator::COMMAND,
+            align_form::COMMAND,
         ]
         .contains(&command)
     }
@@ -154,6 +157,7 @@ impl PartDocument {
             ipart_author::COMMAND => Ok(self.ipart_author()),
             export_objects::COMMAND => self.export_objects_editor(evaluated),
             shape_generator::COMMAND => self.shape_generator_editor(evaluated),
+            align_form::COMMAND => self.align_form_editor(evaluated),
             other => Err(no_editor(other)),
         }
     }
@@ -176,6 +180,7 @@ impl PartDocument {
             ipart_author::COMMAND => self.adopt_ipart_table(values),
             export_objects::COMMAND => self.adopt_export_status(values),
             shape_generator::COMMAND => self.adopt_shape_generator(values),
+            align_form::COMMAND => self.adopt_align_form(values),
             other => Err(no_editor(other)),
         }
     }

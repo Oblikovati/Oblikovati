@@ -54,6 +54,7 @@ pub mod operation_dialogs;
 mod overlay_colors;
 pub mod panel_presets;
 pub mod part_panel_interaction;
+mod part_panel_meta;
 pub mod part_panels;
 pub(crate) mod preview_picture;
 pub(crate) mod prompt_frequency;

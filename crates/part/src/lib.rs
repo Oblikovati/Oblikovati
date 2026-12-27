@@ -3,6 +3,7 @@
 //! `PartFeatureGraph`, lossless `.opd`/`.obk`/`.ipt` `PartCodec`, and single checkpointed
 //! Martensite `PartEvaluationService`.
 
+mod align_form;
 mod codec;
 mod compat_math;
 mod design_view;
