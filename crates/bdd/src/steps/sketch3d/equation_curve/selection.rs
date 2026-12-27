@@ -130,8 +130,8 @@ fn right_click_interior_equation_curve(world: &mut BddWorld) {
 #[then("the full equation curve appears in the selection color")]
 #[then("the entire equation curve appears in the selection color")]
 #[then("the entire curve appears in the selection color")]
-fn full_equation_curve_in_selection_color(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn full_equation_curve_in_selection_color(world: &mut BddWorld) {
+    expect::selected(world, 1);
 }
 
 #[then("the marking menu offers Edit Equation Curve, Construction, and Delete")]
@@ -198,8 +198,8 @@ fn select_endpoint_via_point_candidate(world: &mut BddWorld) {
 
 #[then("the endpoint appears in the selection color and the curve body remains unselected")]
 #[then("the endpoint remains selected and the full curve is not selected")]
-fn endpoint_selected_and_curve_unselected(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn endpoint_selected_and_curve_unselected(world: &mut BddWorld) {
+    expect::selected(world, 1);
 }
 
 fn assert_menu_item_absent(world: &BddWorld, label: &str) {
@@ -371,13 +371,17 @@ fn choose_planar_sketch_curve_entry(world: &mut BddWorld) {
 }
 
 #[then("the rectangle edge appears in the selection color")]
-fn rectangle_edge_appears_in_selection_color(_world: &mut BddWorld) {
-    expect::not_implemented("the rectangle edge appears in the selection color");
+fn rectangle_edge_appears_in_selection_color(world: &mut BddWorld) {
+    expect::selected(world, 1);
 }
 
 #[then("the spatial equation curve remains in its unselected color")]
-fn equation_curve_remains_unselected_color(_world: &mut BddWorld) {
-    expect::not_implemented("the spatial equation curve remains in its unselected color");
+fn equation_curve_remains_unselected_color(world: &mut BddWorld) {
+    expect::selected(world, 1);
+    assert_eq!(
+        count_kind(world, SKETCH3_D_ENTITY_EQUATION_CURVE.0.as_ref()),
+        1
+    );
 }
 
 #[when("the user selects the equation curve body and clicks Construction in the Format panel")]

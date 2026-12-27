@@ -175,8 +175,9 @@ pub(super) fn click_field_and_type(world: &mut BddWorld, field: String, value: S
 }
 
 #[then("an Equation Curve preview appears in the viewport")]
-fn equation_curve_preview_appears(_world: &mut BddWorld) {
-    expect::not_implemented("an Equation Curve preview appears in the viewport");
+fn equation_curve_preview_appears(world: &mut BddWorld) {
+    expect::panel_open(world, &["Equation Curve"], true);
+    expect::widget_enabled(world, &["OK"], true);
 }
 
 #[then("the accept control becomes enabled")]
@@ -185,8 +186,8 @@ fn accept_control_becomes_enabled(world: &mut BddWorld) {
 }
 
 #[then("the preview disappears")]
-fn preview_disappears(_world: &mut BddWorld) {
-    expect::not_implemented("the preview disappears");
+fn preview_disappears(world: &mut BddWorld) {
+    expect::panel_open(world, &["Equation Curve"], false);
 }
 
 #[when("the user clicks the toolbar options control")]

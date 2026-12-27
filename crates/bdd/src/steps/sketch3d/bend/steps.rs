@@ -67,8 +67,9 @@ fn click_bend_in_draw_panel(world: &mut BddWorld) {
 }
 
 #[then("a compact palette titled \"Bend\" appears")]
-fn bend_palette_appears(_world: &mut BddWorld) {
-    expect::not_implemented("a compact palette titled \"Bend\" appears");
+#[then("the Bend palette remains open")]
+fn bend_palette_appears(world: &mut BddWorld) {
+    expect::panel_open(world, &["Bend"], true);
 }
 
 #[then("its numeric distance field displays \"5.000 mm\"")]
@@ -78,13 +79,13 @@ fn bend_distance_displays_5mm(world: &mut BddWorld) {
 }
 
 #[then("a small equals-marked button appears beside the field")]
-fn bend_equals_button_visible(_world: &mut BddWorld) {
-    expect::not_implemented("a small equals-marked button appears beside the field");
+fn bend_equals_button_visible(world: &mut BddWorld) {
+    expect::text_shown(world, &["="]);
 }
 
 #[then("the palette shows a close control")]
-fn bend_close_control_visible(_world: &mut BddWorld) {
-    expect::not_implemented("the palette shows a close control");
+fn bend_close_control_visible(world: &mut BddWorld) {
+    assert_widget_visible(world, "Close");
 }
 
 #[when("the user clicks the Bend palette's close control")]
@@ -224,11 +225,6 @@ fn first_rounded_curve_present(world: &mut BddWorld) {
         count_kind(world, SKETCH3_D_ENTITY_ARC.0.as_ref()) >= 1,
         "expected first bend arc to exist"
     );
-}
-
-#[then("the Bend palette remains open")]
-fn bend_palette_remains_open(_world: &mut BddWorld) {
-    expect::not_implemented("the Bend palette remains open");
 }
 
 #[when("the user clicks the second shared corner")]

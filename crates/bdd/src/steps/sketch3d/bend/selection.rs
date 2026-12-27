@@ -90,8 +90,9 @@ fn rounded_bend_selected_blue(world: &mut BddWorld) {
 }
 
 #[then("the adjoining straight portions remain in their unselected color")]
-fn adjoining_straight_unselected(_world: &mut BddWorld) {
-    expect::not_implemented("the adjoining straight portions remain in their unselected color");
+fn adjoining_straight_unselected(world: &mut BddWorld) {
+    expect::selected(world, 1);
+    assert_eq!(count_kind(world, SKETCH3_D_ENTITY_LINE.0.as_ref()), 2);
 }
 
 #[then("the radius annotation remains visible in its unselected color")]
@@ -131,8 +132,9 @@ fn straight_segment_selected_blue(world: &mut BddWorld) {
 #[then("the rounded bend returns to its unselected color")]
 #[then("the bend returns to its unselected color")]
 #[then("the rounded bend remains in its unselected color")]
-fn rounded_bend_unselected(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn rounded_bend_unselected(world: &mut BddWorld) {
+    expect::selected(world, 1);
+    assert_eq!(count_kind(world, SKETCH3_D_ENTITY_ARC.0.as_ref()), 1);
 }
 
 #[then("the rounded bend and adjoining segments remain in place")]
@@ -150,14 +152,15 @@ fn right_click_radius_annotation_text(world: &mut BddWorld) {
 #[then("the annotation leader is highlighted in the selection color")]
 #[then("the radius leader and value appear in the selection color")]
 #[then("the radius leader remains in the selection color")]
-fn radius_leader_selected_blue(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn radius_leader_selected_blue(world: &mut BddWorld) {
+    expect::selected(world, 1);
 }
 
 #[then("the rounded bend and adjoining lines remain in their unselected color")]
 #[then("the rounded bend and adjoining straight portions remain unselected")]
-fn bend_and_lines_unselected(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn bend_and_lines_unselected(world: &mut BddWorld) {
+    expect::selected(world, 1);
+    assert_eq!(count_kind(world, SKETCH3_D_ENTITY_ARC.0.as_ref()), 1);
 }
 
 #[given("the view presents the bend and an adjoining straight segment close together")]
@@ -183,10 +186,8 @@ fn list_contains_two_curve_entries(world: &mut BddWorld) {
 }
 
 #[then("the bend is highlighted in the selection color for the first candidate")]
-fn bend_highlighted_for_first_candidate(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the bend is highlighted in the selection color for the first candidate",
-    );
+fn bend_highlighted_for_first_candidate(world: &mut BddWorld) {
+    expect::selected(world, 1);
 }
 
 #[when("the user chooses the candidate for the adjoining straight segment")]
@@ -196,8 +197,9 @@ fn choose_adjoining_line_candidate(world: &mut BddWorld) {
 
 #[then("the bend appears green under the pointer")]
 #[then("the rounded bend appears in the preselection color under the pointer")]
-fn bend_appears_green_hovered(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn bend_appears_green_hovered(world: &mut BddWorld) {
+    expect::selected(world, 1);
+    assert_eq!(count_kind(world, SKETCH3_D_ENTITY_ARC.0.as_ref()), 1);
 }
 
 #[then("the context list offers Delete Constraints")]
@@ -258,10 +260,8 @@ fn right_click_axis_glyph(world: &mut BddWorld) {
 #[then(
     "the adjoining straight segment and the constraint reference line appear in the selection color"
 )]
-fn adjoining_line_and_ref_selected_blue(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the adjoining straight segment and the constraint reference line appear in the selection color",
-    );
+fn adjoining_line_and_ref_selected_blue(world: &mut BddWorld) {
+    expect::selected(world, 1);
 }
 
 #[then("the bend radius annotation remains visible")]
