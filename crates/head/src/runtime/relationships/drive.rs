@@ -102,16 +102,15 @@ impl Range {
 
 impl Drive {
     /// A drive that did not move a component yet.
-    const fn at_rest(
-        (assembly, key): (DocumentId, RelationshipKey),
-        name: String,
+    fn at_rest(
+        target: (DocumentId, RelationshipKey, String),
         parameters: Vec<Parameter>,
         inputs: GuiDriveInputs,
     ) -> Self {
         Self {
-            assembly,
-            key,
-            name,
+            assembly: target.0,
+            key: target.1,
+            name: target.2,
             parameters,
             inputs,
             position: 0.0,
@@ -185,11 +184,7 @@ impl Drive {
         if !matches!(play, GuiDrivePlay::Forward | GuiDrivePlay::Reverse) {
             return self.queue.push_back(target);
         }
-        let other = if target == range.start {
-            range.end
-        } else {
-            range.start
-        };
+        let other = [range.start, range.end][usize::from(target == range.start)];
         let between = (self.position - range.start) * (self.position - range.end) < 0.0;
         let mut from = if between { self.position } else { other };
         for _ in 0..range.count {
@@ -230,7 +225,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let earlier = self.frame.motion.inputs.get(&(assembly, id_of(key)));
         let earlier = earlier.and_then(|earlier| earlier.for_parameters(&found));
         let inputs = earlier.unwrap_or_else(|| first_inputs(first));
-        let drive = Drive::at_rest((assembly, key), name, found, inputs);
+        let drive = Drive::at_rest((assembly, key, name), found, inputs);
         let position = drive.parameter().value;
         self.frame.relationship = None;
         self.frame.motion.modify = None;
@@ -241,21 +236,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     pub(in crate::runtime) fn motion_action(&mut self, action: &GuiMotionAction) {
         let done = match action {
-            GuiMotionAction::Drive(inputs) => {
-                self.change_drive(inputs);
-                Ok(())
-            }
-            GuiMotionAction::Play(play) => self.play_drive(*play),
-            GuiMotionAction::Field(index, text) => {
-                self.change_modify_field(*index, text);
-                Ok(())
-            }
-            GuiMotionAction::Accept if self.frame.motion.modify.is_some() => self.accept_modify(),
-            GuiMotionAction::Accept => self.accept_drive(),
+            GuiMotionAction::Drive(inputs) => return self.change_drive(inputs),
+            GuiMotionAction::Field(index, text) => return self.change_modify_field(*index, text),
             GuiMotionAction::Close => {
                 let _ = self.close_motion_window();
-                Ok(())
+                return;
             }
+            GuiMotionAction::Play(play) => self.play_drive(*play),
+            GuiMotionAction::Accept if self.frame.motion.modify.is_some() => self.accept_modify(),
+            GuiMotionAction::Accept => self.accept_drive(),
         };
         if let Err(reason) = done {
             self.status_message = reason;
@@ -344,24 +333,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return;
         };
         let wanted = change(drive.key, &[(drive.parameter(), position)]);
-        match self.try_motion(drive.assembly, wanted, drive.inputs.finds_collisions) {
-            Ok(SolvedMotion {
-                change, collides, ..
-            }) => {
-                drive.position = position;
-                drive.change = Some(change);
-                if collides && !drive.collides {
-                    let at = value_text(position, drive.parameter().unit);
-                    drive.queue.clear();
-                    drive.refusal = format!("Collision detected at {at}");
-                }
-                drive.collides = collides;
-            }
-            Err(reason) => {
-                drive.queue.clear();
-                drive.refusal = reason;
-            }
-        }
+        let result = self.try_motion(drive.assembly, wanted, drive.inputs.finds_collisions);
+        apply_drive_position(&mut drive, position, result);
         self.frame.motion.drive = Some(drive);
     }
 
@@ -455,6 +428,25 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 }
 
+fn apply_drive_position(drive: &mut Drive, position: f64, result: Result<SolvedMotion, String>) {
+    match result {
+        Ok(solved) => {
+            drive.position = position;
+            drive.change = Some(solved.change);
+            if solved.collides && !drive.collides {
+                let at = value_text(position, drive.parameter().unit);
+                drive.queue.clear();
+                drive.refusal = format!("Collision detected at {at}");
+            }
+            drive.collides = solved.collides;
+        }
+        Err(reason) => {
+            drive.queue.clear();
+            drive.refusal = reason;
+        }
+    }
+}
+
 /// The present position, and the farther limit or ten units after it.
 fn first_inputs(own: &Parameter) -> GuiDriveInputs {
     let ten = match own.unit {
@@ -462,19 +454,26 @@ fn first_inputs(own: &Parameter) -> GuiDriveInputs {
         "mm" => 1.0,
         _ => 10.0,
     };
-    let away = |limit: &f64| (limit - own.value).abs();
-    let limits = own.limits.into_iter().flatten();
-    let farthest = limits.max_by(|a, b| away(a).total_cmp(&away(b)));
-    // Only a joint has a motion between its limits; the limits of a constraint hold its value. One
-    // limit gives no range, but a motion past it goes back to it (#4378).
-    let has_range = own.limits.iter().all(Option::is_some) || !own.permits(own.value);
-    let end = farthest.filter(|limit| own.is_motion() && has_range && away(limit) > 0.0);
+    let end = first_drive_end(own).unwrap_or(own.value + ten);
     GuiDriveInputs {
         start: value_text(own.value, own.unit),
-        end: value_text(end.unwrap_or(own.value + ten), own.unit),
+        end: value_text(end, own.unit),
         pause: "0.000 s".into(),
         increment: value_text(ten / 10.0, own.unit),
         repetitions: "1".into(),
         ..GuiDriveInputs::default()
     }
+}
+
+fn first_drive_end(own: &Parameter) -> Option<f64> {
+    let away = |limit: &f64| (limit - own.value).abs();
+    let farthest = own
+        .limits
+        .into_iter()
+        .flatten()
+        .max_by(|a, b| away(a).total_cmp(&away(b)));
+    // Only a joint has a motion between its limits; the limits of a constraint hold its value. One
+    // limit gives no range, but a motion past it goes back to it (#4378).
+    let has_range = own.limits.iter().all(Option::is_some) || !own.permits(own.value);
+    farthest.filter(|limit| own.is_motion() && has_range && away(limit) > 0.0)
 }

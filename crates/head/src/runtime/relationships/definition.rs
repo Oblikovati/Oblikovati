@@ -43,23 +43,35 @@ fn request(
     values: &DraftValues,
     b: &GuiRelationshipSide,
 ) -> Result<RelationshipRequest, String> {
-    let (method, mut arguments) = method(draft, values.value)?;
-    arguments["a"] = reference(&draft.sides[0][0]);
-    arguments["b"] = reference(b);
-    let name = request_name(draft);
+    let (method, arguments) = request_method_and_args(draft, values.value, b)?;
     Ok(RelationshipRequest {
-        method: method.to_owned(),
-        arguments: arguments.to_string(),
-        name,
+        method,
+        arguments,
+        name: request_name(draft),
         suppressed: draft.suppressed,
         value: (draft.kind == GuiConstraintKind::Tangent).then_some(values.value),
         limits: draft.kind.has_limits().then(|| limits(draft, values)),
         joint_limits: is_joint(draft.kind).then(|| joint_limits(values)),
         joint_position: joint_position(values),
         joint_points: [&draft.sides[0][0], b].map(corner),
-        joint_alignment: [0, 1].map(|i| draft.joint.alignment[i].as_ref().map(geometry)),
+        joint_alignment: joint_alignment(draft),
         joint_inverted: draft.joint.inverted,
     })
+}
+
+fn request_method_and_args(
+    draft: &GuiConstraintDraft,
+    value: f64,
+    b: &GuiRelationshipSide,
+) -> Result<(String, String), String> {
+    let (method, mut arguments) = method(draft, value)?;
+    arguments["a"] = reference(&draft.sides[0][0]);
+    arguments["b"] = reference(b);
+    Ok((method.to_owned(), arguments.to_string()))
+}
+
+fn joint_alignment(draft: &GuiConstraintDraft) -> [Option<ConstraintGeomRef>; 2] {
+    [0, 1].map(|i| draft.joint.alignment[i].as_ref().map(geometry))
 }
 
 fn request_name(draft: &GuiConstraintDraft) -> String {
@@ -254,15 +266,10 @@ fn saved_constraint(info: &AssemblyConstraintInfo) -> Result<GuiConstraintDraft,
     let unit = kind.value().map_or("", |(_, unit, _)| unit);
     let text = |v: f64| value_text(v, unit);
     let limits = info.limits.as_deref().cloned().unwrap_or_default();
-    let value = if unit.is_empty() {
-        String::new()
-    } else {
-        text(unsigned_motion(kind, info.value))
-    };
     Ok(GuiConstraintDraft {
         kind,
         solution,
-        value,
+        value: saved_constraint_value(kind, info.value, unit),
         name: info.name.clone(),
         suppressed: info.suppressed,
         preview: true,
@@ -271,6 +278,14 @@ fn saved_constraint(info: &AssemblyConstraintInfo) -> Result<GuiConstraintDraft,
         minimum: limits.has_min.then(|| text(limits.min)),
         ..GuiConstraintDraft::default()
     })
+}
+
+fn saved_constraint_value(kind: GuiConstraintKind, value: f64, unit: &str) -> String {
+    if unit.is_empty() {
+        String::new()
+    } else {
+        value_text(unsigned_motion(kind, value), unit)
+    }
 }
 
 /// The sign of a motion is in the solution.
@@ -295,13 +310,12 @@ fn saved_kind(info: &AssemblyConstraintInfo) -> Result<(GuiConstraintKind, usize
         "rotateRotate" => (Kind::Rotation, reverse),
         "rotateTranslate" => (Kind::RotationTranslation, reverse),
         "transitional" => (Kind::Transitional, 0),
-        other => {
-            return Err(format!(
-                "edit {}: expected a constraint type of Place Constraint, got {other:?}",
-                info.name
-            ));
-        }
+        other => return Err(unknown_constraint_kind(&info.name, other)),
     })
+}
+
+fn unknown_constraint_kind(name: &str, other: &str) -> String {
+    format!("edit {name}: expected a constraint type of Place Constraint, got {other:?}")
 }
 
 /// The record of an undirected angle has no solution name.

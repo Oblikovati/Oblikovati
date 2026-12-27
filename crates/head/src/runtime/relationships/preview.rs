@@ -93,14 +93,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let mut all = SolvedDraft::default();
         for request in requests(draft, &values)? {
             let solved = self.solved_request(assembly, window.editing, request)?;
-            all.changes.push(solved.change);
-            all.has_conflict |= solved.has_conflict;
-            all.frame = solved.frame;
-            for (component, placement) in solved.moved {
-                all.lines.extend(self.moved_outline(component, &placement)?);
-            }
+            self.merge_solved_request(&mut all, solved)?;
         }
         Ok(all)
+    }
+
+    fn merge_solved_request(
+        &mut self,
+        all: &mut SolvedDraft,
+        solved: SolvedRequest,
+    ) -> Result<(), String> {
+        all.changes.push(solved.change);
+        all.has_conflict |= solved.has_conflict;
+        all.frame = solved.frame;
+        for (component, placement) in solved.moved {
+            all.lines.extend(self.moved_outline(component, &placement)?);
+        }
+        Ok(())
     }
 
     /// Solve one request on a copy of the assembly.
@@ -160,11 +169,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             true => (&draft.joint.angular, "deg", turns),
             false => (&draft.joint.linear, "mm", slides),
         };
+        if !has_motion {
+            return Ok([None; 3]);
+        }
+        self.parse_motion_range(assembly, range, unit)
+    }
+
+    fn parse_motion_range(
+        &self,
+        assembly: DocumentId,
+        range: &oblikovati_gui::GuiJointRange,
+        unit: &str,
+    ) -> Result<[Option<f64>; 3], String> {
         let current = Some(&range.current).filter(|text| !text.is_empty());
         let texts = [range.start.as_ref(), current, range.end.as_ref()];
         let mut values = [None; 3];
         for (value, text) in values.iter_mut().zip(texts) {
-            if let Some(text) = text.filter(|_| has_motion) {
+            if let Some(text) = text {
                 let read = self.workspace.assembly_quantity(assembly, text, unit);
                 *value = Some(read.map_err(|cause| cause.to_string())?);
             }

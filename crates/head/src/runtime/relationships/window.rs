@@ -101,14 +101,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Err(format!("{command}: expected an open assembly in front"));
         }
         let selected = self.selected_model_items().to_vec();
-        let draft = GuiConstraintDraft {
-            kind,
-            solution,
-            value: kind.value().map_or("", |(.., text)| text).to_owned(),
-            preview: true,
-            ..GuiConstraintDraft::default()
-        };
-        self.open_relationship_window(None, draft);
+        self.open_relationship_window(None, default_relationship_draft(kind, solution));
         for item in selected.iter().filter(|item| item.contains(':')) {
             self.offer_relationship_item(item)?;
         }
@@ -176,26 +169,27 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(in crate::runtime) fn relationship_action(&mut self, action: &GuiRelationshipAction) {
-        let done = match action {
-            GuiRelationshipAction::Animate => self.animate_joint(),
-            GuiRelationshipAction::Change(draft) => {
-                self.change_relationship_draft(draft);
-                Ok(())
-            }
-            GuiRelationshipAction::Accept => self.accept_relationship(false),
-            GuiRelationshipAction::Apply => self.accept_relationship(true),
+        match action {
+            GuiRelationshipAction::Change(draft) => self.change_relationship_draft(draft),
             GuiRelationshipAction::Close => {
                 let _ = self.escape_relationship();
-                Ok(())
             }
+            GuiRelationshipAction::Confirm(accepted) => self.confirm_side(*accepted),
+            _ => {
+                if let Err(reason) = self.run_relationship_action(action) {
+                    self.status_message = reason;
+                }
+            }
+        }
+    }
+
+    fn run_relationship_action(&mut self, action: &GuiRelationshipAction) -> Result<(), String> {
+        match action {
+            GuiRelationshipAction::Animate => self.animate_joint(),
+            GuiRelationshipAction::Accept => self.accept_relationship(false),
+            GuiRelationshipAction::Apply => self.accept_relationship(true),
             GuiRelationshipAction::Answer(answer) => self.answer_conflict(*answer),
-            GuiRelationshipAction::Confirm(accepted) => {
-                self.confirm_side(*accepted);
-                Ok(())
-            }
-        };
-        if let Err(reason) = done {
-            self.status_message = reason;
+            _ => Ok(()),
         }
     }
 
@@ -316,22 +310,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         &mut self,
         side: &GuiRelationshipSide,
     ) -> Result<Option<&'static str>, String> {
-        let window = self.frame.relationship.as_ref();
-        let window = window.filter(|window| window.editing.is_none());
-        let Some(draft) = window.and_then(|window| window.draft.as_ref()) else {
+        let draft = self
+            .frame
+            .relationship
+            .as_ref()
+            .filter(|w| w.editing.is_none());
+        let Some(draft) = draft.and_then(|w| w.draft.as_ref()) else {
             return Ok(None);
         };
         let GuiConstraintKind::Joint(kind) = draft.kind else {
             return Ok(None);
         };
-        let first = draft.sides[0].first().map(|first| first.component);
         if draft.active == 0 {
             let asks = kind != GuiJointKind::Automatic && side.component != 0;
             let grounded = asks && self.placed_component(side.component)?.grounded;
             return Ok(grounded.then_some(GROUNDED));
         }
-        let pair = first.map(|first| [first, side.component]);
-        let joined = pair.is_some_and(|pair| self.has_joint_between(pair));
+        let first = draft.sides[0].first().map(|f| f.component);
+        let joined = first.is_some_and(|f| self.has_joint_between([f, side.component]));
         Ok(joined.then_some(JOINED))
     }
 
@@ -417,15 +413,21 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 }
 
+fn default_relationship_draft(kind: GuiConstraintKind, solution: usize) -> GuiConstraintDraft {
+    GuiConstraintDraft {
+        kind,
+        solution,
+        value: kind.value().map_or("", |(.., text)| text).to_owned(),
+        preview: true,
+        ..GuiConstraintDraft::default()
+    }
+}
+
 /// A type that connects edges cannot keep selected faces, and the other way around.
 fn without_unusable(draft: &GuiConstraintDraft) -> GuiConstraintDraft {
     let mut draft = draft.clone();
-    let unwanted = match draft.kind {
-        GuiConstraintKind::Insert => "/face:",
-        GuiConstraintKind::Mate | GuiConstraintKind::Angle | GuiConstraintKind::Joint(_) => {
-            return draft;
-        }
-        _ => "/edge:",
+    let Some(unwanted) = unwanted_geometry_tag(draft.kind) else {
+        return draft;
     };
     let mut is_changed = false;
     for sides in &mut draft.sides {
@@ -434,10 +436,18 @@ fn without_unusable(draft: &GuiConstraintDraft) -> GuiConstraintDraft {
         is_changed |= sides.len() != before;
     }
     let first = draft.sides.iter().position(Vec::is_empty);
-    if let Some(first) = first.filter(|_| is_changed) {
+    if is_changed && let Some(first) = first {
         draft.active = first;
     }
     draft
+}
+
+const fn unwanted_geometry_tag(kind: GuiConstraintKind) -> Option<&'static str> {
+    match kind {
+        GuiConstraintKind::Insert => Some("/face:"),
+        GuiConstraintKind::Mate | GuiConstraintKind::Angle | GuiConstraintKind::Joint(_) => None,
+        _ => Some("/edge:"),
+    }
 }
 
 /// The component of the opposite side, when the active button takes one of the first two sides.
@@ -453,8 +463,7 @@ fn take_side(draft: &mut GuiConstraintDraft, side: GuiRelationshipSide) {
     draft.joint.replaces_origin = false;
     let active = draft.active;
     // The direction of an origin is on the same component as the origin.
-    let turns_to = draft.joint.alignment.get_mut(active);
-    if let Some(to) = turns_to {
+    if let Some(to) = draft.joint.alignment.get_mut(active) {
         let _ = to.take_if(|to| to.component != side.component);
     }
     let sides = &mut draft.sides[active];
@@ -462,16 +471,17 @@ fn take_side(draft: &mut GuiConstraintDraft, side: GuiRelationshipSide) {
         (own.component, own.entity.as_str()) == (side.component, side.entity.as_str())
     });
     match (draft.multiselect && active == 1, known) {
-        (true, Some(index)) => {
-            sides.remove(index);
-        }
+        (true, Some(index)) => drop(sides.remove(index)),
         (true, None) => sides.push(side),
         (false, _) => *sides = vec![side],
     }
+    advance_active_side(draft, active);
+}
+
+fn advance_active_side(draft: &mut GuiConstraintDraft, active: usize) {
     let needed = draft.kind.needed(draft.solution);
     let next = (0..needed).find(|index| draft.sides[*index].is_empty());
-    let stays = draft.multiselect && active == 1;
-    if let Some(next) = next.filter(|_| !stays) {
+    if let Some(next) = next.filter(|_| !(draft.multiselect && active == 1)) {
         draft.active = next;
     }
 }
