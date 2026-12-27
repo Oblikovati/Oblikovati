@@ -99,7 +99,7 @@ fn point(construction: Point) -> Result<PartFeatureDefinition, DomainError> {
 /// Read the references of a point at an intersection.
 pub(super) fn parse(kind: &str, refs: &[String]) -> Result<PartFeatureDefinition, DomainError> {
     let is = |other: &str| kind == other;
-    point(match refs {
+    let pt = match refs {
         [first, second] if is(&WORK_POINT_TWO_LINES.0) => Point::TwoLines {
             first: axis_ref(first)?,
             second: axis_ref(second)?,
@@ -118,7 +118,8 @@ pub(super) fn parse(kind: &str, refs: &[String]) -> Result<PartFeatureDefinition
                 format!("a supported kind with {EXPECTED}"),
             ));
         }
-    })
+    };
+    point(pt)
 }
 
 /// A point on a vertex, or at the center of a round edge.
@@ -139,33 +140,44 @@ pub(super) fn on_entity(raw: &str) -> Result<PartFeatureDefinition, DomainError>
     })
 }
 
+fn describe_entity_point(prefix: &str, key: &[u8]) -> (&'static str, SelectorRefs) {
+    (
+        WORK_POINT_ON_POINT.0.as_ref(),
+        vec![("reference", format!("{prefix}:{}", hex_key(key)))],
+    )
+}
+
+fn describe_point_construction(construction: &Point) -> Option<(&'static str, SelectorRefs)> {
+    let plane = |p| ("planes", format_plane_ref(p));
+    let axis = |a| ("axis", format_axis_ref(a));
+    let pair = match construction {
+        Point::OnVertex(v) => describe_entity_point("vertex", v.key()),
+        Point::LoopCenter(e) => describe_entity_point("edge", e.key()),
+        Point::TwoLines { first, second } => (
+            WORK_POINT_TWO_LINES.0.as_ref(),
+            vec![axis(*first), axis(*second)],
+        ),
+        Point::PlaneAndLine { plane: b, line } => (
+            WORK_POINT_PLANE_AXIS_INTERSECTION.0.as_ref(),
+            vec![plane(b), axis(*line)],
+        ),
+        Point::ThreePlanes(ps) => (
+            WORK_POINT_THREE_PLANES.0.as_ref(),
+            ps.iter().map(plane).collect(),
+        ),
+        Point::Grounded(_) => return None,
+    };
+    Some(pair)
+}
+
 /// The API kind and the references of a point; other definitions have no references.
 pub(super) fn described(definition: &PartFeatureDefinition) -> (String, SelectorRefs) {
     let PartFeatureDefinition::WorkPoint(point) = definition else {
         return (String::new(), Vec::new());
     };
-    let plane = |plane| ("planes", format_plane_ref(plane));
-    let axis = |axis| ("axis", format_axis_ref(axis));
-    let (kind, refs) = match point.construction() {
-        Point::OnVertex(vertex) => {
-            let text = format!("vertex:{}", hex_key(vertex.key()));
-            (WORK_POINT_ON_POINT, vec![("reference", text)])
-        }
-        Point::LoopCenter(edge) => {
-            let text = format!("edge:{}", hex_key(edge.key()));
-            (WORK_POINT_ON_POINT, vec![("reference", text)])
-        }
-        Point::TwoLines { first, second } => {
-            (WORK_POINT_TWO_LINES, vec![axis(*first), axis(*second)])
-        }
-        Point::PlaneAndLine { plane: base, line } => (
-            WORK_POINT_PLANE_AXIS_INTERSECTION,
-            vec![plane(base), axis(*line)],
-        ),
-        Point::ThreePlanes(planes) => (WORK_POINT_THREE_PLANES, planes.iter().map(plane).collect()),
-        Point::Grounded(_) => return (String::new(), Vec::new()),
-    };
-    (kind.0.into_owned(), refs)
+    describe_point_construction(point.construction())
+        .map(|(k, r)| (k.to_owned(), r))
+        .unwrap_or_default()
 }
 
 fn apply_edit(
