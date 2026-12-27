@@ -253,9 +253,6 @@ impl BrowserTree<'_> {
             return;
         }
         let token = self.push_origin_node(view);
-        let role = crate::GuiAccessibleRole::TreeItem;
-        let chosen = Some(view.origin_folder_chosen);
-        crate::accessibility::record_last_item_checked(self.ui, role, "Origin", true, chosen);
         view.origin_open = token.is_some();
         browser_origin::origin_branch_menu(self.ui, view);
         if let Some(_origin) = token {
@@ -265,7 +262,6 @@ impl BrowserTree<'_> {
         }
     }
     fn push_origin_node(&self, view: &mut BrowserView) -> Option<imgui::TreeNodeToken<'_>> {
-        // Brought back by Display Preferences, the branch starts closed.
         let closed = std::mem::take(&mut view.origin_closes_on_return);
         let opened = view.take_opened_branch(BrowserBranch::Origin);
         let keyed = view.take_origin_open();
@@ -274,13 +270,11 @@ impl BrowserTree<'_> {
             .tree_node_config("Origin")
             .default_open(true)
             .selected(view.origin_folder_chosen);
-        match (keyed, closed, opened, self.expansion) {
-            (Some(open), ..) => node.opened(open, imgui::Condition::Always).push(),
-            (None, true, ..) => node.opened(false, imgui::Condition::Always).push(),
-            (None, false, true, _) => node.opened(true, imgui::Condition::Always).push(),
-            (None, false, false, Some(open)) => node.opened(open, imgui::Condition::Always).push(),
-            (None, false, false, None) => node.push(),
-        }
+        let token = push_origin_token(node, (keyed, closed, opened, self.expansion));
+        let role = crate::GuiAccessibleRole::TreeItem;
+        let chosen = Some(view.origin_folder_chosen);
+        crate::accessibility::record_last_item_checked(self.ui, role, "Origin", true, chosen);
+        token
     }
     fn parameters(&self) {
         if let Some(_parameters) = self.branch("Parameters", false) {
@@ -330,7 +324,6 @@ impl BrowserTree<'_> {
         let children = view.take_bodies_expansion();
         let label = format!("Solid Bodies ({})", self.browser.bodies.len());
         let token = self.push_bodies_node(&label, children);
-        crate::accessibility::record_tree_item(self.ui, &label, true);
         browser_feature::bodies_menu(self.ui, self.state, self.browser, view, actions);
         if let Some(_folder) = token {
             for body in &self.browser.bodies {
@@ -347,12 +340,13 @@ impl BrowserTree<'_> {
             .ui
             .tree_node_config("Solid Bodies")
             .label::<&str, &str>(label);
-        // Collapse All Children folds what is under the folder and leaves the folder open.
-        match (children == Some(true), self.expansion) {
-            (true, _) => node.opened(true, imgui::Condition::Always).push(),
-            (false, Some(open)) => node.opened(open, imgui::Condition::Always).push(),
-            (false, None) => node.push(),
-        }
+        let open = (children == Some(true)).then_some(true).or(self.expansion);
+        let token = match open {
+            Some(o) => node.opened(o, imgui::Condition::Always).push(),
+            None => node.push(),
+        };
+        crate::accessibility::record_tree_item(self.ui, label, true);
+        token
     }
     fn body(
         &self,
@@ -422,6 +416,18 @@ impl BrowserTree<'_> {
             }
             sketch_row(self.ui, self.state, row, view, actions);
         }
+    }
+}
+fn push_origin_token<'ui, T: AsRef<str>, L: AsRef<str>>(
+    node: imgui::TreeNode<'ui, T, L>,
+    (keyed, closed, opened, expansion): (Option<bool>, bool, bool, Option<bool>),
+) -> Option<imgui::TreeNodeToken<'ui>> {
+    match (keyed, closed, opened, expansion) {
+        (Some(open), ..) => node.opened(open, imgui::Condition::Always).push(),
+        (None, true, ..) => node.opened(false, imgui::Condition::Always).push(),
+        (None, false, true, _) => node.opened(true, imgui::Condition::Always).push(),
+        (None, false, false, Some(open)) => node.opened(open, imgui::Condition::Always).push(),
+        (None, false, false, None) => node.push(),
     }
 }
 pub(crate) use browser_art::ORIGIN_ROWS;

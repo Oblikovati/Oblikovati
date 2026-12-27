@@ -86,8 +86,7 @@ impl<'ui> FeatureCtx<'ui, '_> {
         let hidden = self.browser.hidden_datums.contains(&feature.id);
         let muted = (feature.suppressed || hidden).then(|| push_disabled_text(self.ui));
         let label = format!("{inset}{name}");
-        let token = build_feature_node(self.ui, &label, feature, sel, (opened, exp));
-        record_tree_row(self.ui, &name, !feature.suppressed, sel);
+        let token = build_feature_node(self.ui, (&label, &name), feature, (sel, opened, exp));
         drop(muted);
         token
     }
@@ -143,7 +142,6 @@ impl<'ui> FeatureCtx<'ui, '_> {
         let sel = self.state.selected_body_keys.contains(&body.key);
         let muted = (!body.visible).then(|| push_disabled_text(self.ui));
         let token = build_body_node(self.ui, &body.name, sel, expansion);
-        record_tree_row(self.ui, &body.name, true, sel);
         drop(muted);
         let label = crate::browser::browser_art::tree_label_anchor(self.ui);
         crate::browser::browser_art::prefix(self.ui, view, crate::icons::IconGlyph::NewPart, label);
@@ -174,10 +172,6 @@ fn body_choice(body: &crate::GuiBrowserBody, toggle: bool) -> GuiBrowserChoice {
         toggle,
     }
 }
-fn record_tree_row(ui: &Ui, name: &str, enabled: bool, selected: bool) {
-    let role = crate::GuiAccessibleRole::TreeItem;
-    crate::accessibility::record_last_item_checked(ui, role, name, enabled, Some(selected));
-}
 pub(super) fn push_choice(
     state: &GuiCommandState,
     choice: GuiBrowserChoice,
@@ -196,24 +190,33 @@ fn feature_display_name(feature: &GuiBrowserFeature, show_extended: bool) -> Str
 }
 fn build_feature_node<'ui>(
     ui: &'ui Ui,
-    label: &str,
+    (label, name): (&str, &str),
     feature: &GuiBrowserFeature,
-    selected: bool,
-    (opened, expansion): (bool, Option<bool>),
+    (selected, opened, expansion): (bool, bool, Option<bool>),
 ) -> Option<imgui::TreeNodeToken<'ui>> {
-    // The States control shares the full-width row; it must receive its own click (#4128).
-    let flags = feature_node_flags(selected);
+    let default_open = feature.kind != "User Coordinate System";
     let node = ui
         .tree_node_config("feature-row")
         .label::<&str, &str>(label)
-        .flags(flags)
-        .default_open(feature.kind != "User Coordinate System");
-    push_expanded_node(node, if opened { Some(true) } else { expansion })
+        .flags(feature_node_flags(selected))
+        .default_open(default_open);
+    let token = push_expanded_node(node, if opened { Some(true) } else { expansion });
+    let (role, ok) = (crate::GuiAccessibleRole::TreeItem, !feature.suppressed);
+    crate::accessibility::record_last_item_checked(ui, role, name, ok, Some(selected));
+    token
 }
 fn feature_node_flags(selected: bool) -> TreeNodeFlags {
     let base = TreeNodeFlags::OPEN_ON_ARROW
         | TreeNodeFlags::SPAN_AVAIL_WIDTH
         | TreeNodeFlags::ALLOW_ITEM_OVERLAP;
+    if selected {
+        base | TreeNodeFlags::SELECTED
+    } else {
+        base
+    }
+}
+fn body_node_flags(selected: bool) -> TreeNodeFlags {
+    let base = TreeNodeFlags::OPEN_ON_ARROW | TreeNodeFlags::SPAN_AVAIL_WIDTH;
     if selected {
         base | TreeNodeFlags::SELECTED
     } else {
@@ -226,18 +229,14 @@ fn build_body_node<'ui>(
     selected: bool,
     expansion: Option<bool>,
 ) -> Option<imgui::TreeNodeToken<'ui>> {
-    let flags = TreeNodeFlags::OPEN_ON_ARROW
-        | TreeNodeFlags::SPAN_AVAIL_WIDTH
-        | if selected {
-            TreeNodeFlags::SELECTED
-        } else {
-            TreeNodeFlags::empty()
-        };
     let node = ui
         .tree_node_config(name)
         .label::<String, String>(format!("      {name}"))
-        .flags(flags);
-    push_expanded_node(node, expansion)
+        .flags(body_node_flags(selected));
+    let token = push_expanded_node(node, expansion);
+    let role = crate::GuiAccessibleRole::TreeItem;
+    crate::accessibility::record_last_item_checked(ui, role, name, true, Some(selected));
+    token
 }
 fn push_expanded_node<'ui, T: AsRef<str>, L: AsRef<str>>(
     node: imgui::TreeNode<'ui, T, L>,

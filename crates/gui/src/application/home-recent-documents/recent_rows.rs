@@ -253,7 +253,7 @@ impl HomeWorkspace {
             ui.open_popup(&id);
             self.menu_row = Some(row.path.clone());
         }
-        if ui.popup_menu(&id).is_some() {
+        if let Some(_popup) = ui.popup_menu(&id) {
             if self.checks.paths.is_empty() {
                 self.single_row_items(ui, row, actions);
             } else {

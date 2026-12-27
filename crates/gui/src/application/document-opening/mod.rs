@@ -175,7 +175,9 @@ impl OpenDialog {
         if self.properties.is_open() {
             return self.show_properties(ui, state, actions);
         }
-        if self.prepare_open_modal(ui) && ui.modal_dialog(TITLE).is_some() {
+        if self.prepare_open_modal(ui)
+            && let Some(_dialog) = ui.modal_dialog(TITLE)
+        {
             self.dialog_contents(ui, state, actions);
         }
     }

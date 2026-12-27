@@ -125,7 +125,7 @@ pub(crate) fn bodies_menu(
     if ui.is_item_hovered() && ui.is_mouse_clicked(MouseButton::Right) {
         ui.open_popup(BODIES_MENU);
     }
-    if ui.popup_menu(BODIES_MENU).is_some() {
+    if let Some(_popup) = ui.popup_menu(BODIES_MENU) {
         bodies_visibility_item(ui, state, browser, actions);
         ui.separator();
         bodies_expand_items(ui, view);

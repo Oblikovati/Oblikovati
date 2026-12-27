@@ -121,7 +121,8 @@ fn temporary_contents(
     let avail = ui.content_region_avail()[0].max(1.);
     let floating = is_floating_notes(display, shown);
     let h = temp_scroll_height(ctx.owners.icons, floating);
-    if !crate::widget_abi::scroll_region(ui, "##temporary-contents", [avail, h]).visible {
+    let region = crate::widget_abi::scroll_region(ui, "##temporary-contents", [avail, h]);
+    if !region.visible {
         return false;
     }
     if floating {

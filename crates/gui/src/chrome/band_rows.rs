@@ -71,9 +71,9 @@ fn application_controls_row(
     let _pad = crate::widget_abi::window_padding(ui, [0., 0.]);
     let h = application_bar_height(owners.icons);
     let flags = WindowFlags::NO_SCROLLBAR | WindowFlags::NO_SCROLL_WITH_MOUSE;
-    if crate::widget_abi::child_region(ui, "##application-bar-controls", [w, h - 4.], 0., flags)
-        .visible
-    {
+    let region =
+        crate::widget_abi::child_region(ui, "##application-bar-controls", [w, h - 4.], 0., flags);
+    if region.visible {
         draw_app_bar_contents(ui, request, owners, h, actions);
     }
 }
@@ -109,7 +109,8 @@ fn ribbon_menu_row(
     let size = [file_menu_width(ui), tab_overflow::tab_row_height(ui)];
     let _pad = crate::widget_abi::frame_padding(ui, tab_overflow::tab_item_padding(ui));
     let flags = WindowFlags::MENU_BAR;
-    if crate::widget_abi::child_region(ui, "##ribbon-menu-row", size, 0., flags).visible {
+    let region = crate::widget_abi::child_region(ui, "##ribbon-menu-row", size, 0., flags);
+    if region.visible {
         ui.menu_bar(|| {
             let tips = owners.ribbon.tips.tabs();
             owners
