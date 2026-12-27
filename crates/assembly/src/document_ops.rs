@@ -144,7 +144,9 @@ pub(crate) struct AssemblyWireState {
     pub(crate) feature_ops: BTreeMap<u64, StoredAssemblyFeatureOp>,
     pub(crate) next_derive_id: u64,
     pub(crate) derives: Vec<StoredWireDerive>,
-    #[serde(flatten)]
+    /// Serialized inline by `wire_state_codec` to avoid `#[serde(flatten)]` buffering
+    /// YAML-tagged enums in `work_features` and `feature_ops` (#4428).
+    #[serde(skip)]
     pub(crate) aux: WireAuxState,
 }
 
