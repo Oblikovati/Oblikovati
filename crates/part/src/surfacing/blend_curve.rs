@@ -155,6 +155,20 @@ impl CurveJunctionContinuity {
 /// Degree is `1` (G0/G0), `3` (up to G1), `5` (up to G2), or `7` (up to G3).
 /// Example: `let blend = build_blend_curve(&spec)?;`.
 pub fn build_blend_curve(spec: &BlendCurveSpec) -> Result<NurbsCurve3D, String> {
+    let chord = validate_blend_curve_spec(spec)?;
+    let (rank_a, rank_b) = (
+        continuity_rank(spec.continuity_a),
+        continuity_rank(spec.continuity_b),
+    );
+    let max_rank = rank_a.max(rank_b);
+    let degree = 2 * max_rank + 1;
+    let mut poles = vec![[0.0; 3]; degree + 1];
+    fill_start_poles(&mut poles, spec, (rank_a, max_rank, degree), chord)?;
+    fill_end_poles(&mut poles, spec, (rank_b, max_rank, degree), chord)?;
+    NurbsCurve3D::from_cvs(degree, poles, None)
+}
+
+fn validate_blend_curve_spec(spec: &BlendCurveSpec) -> Result<f64, String> {
     if !spec.scale_a.is_finite() || spec.scale_a <= GEOM_EPS {
         return Err(format!(
             "blend scale_a ({}) must be finite and > 0",
@@ -171,17 +185,7 @@ pub fn build_blend_curve(spec: &BlendCurveSpec) -> Result<NurbsCurve3D, String> 
     if !chord.is_finite() || chord <= GEOM_EPS {
         return Err("blend curve start and end points coincide or are non-finite".into());
     }
-
-    let rank_a = continuity_rank(spec.continuity_a);
-    let rank_b = continuity_rank(spec.continuity_b);
-    let max_rank = rank_a.max(rank_b);
-    let degree = 2 * max_rank + 1;
-    let mut poles = vec![[0.0; 3]; degree + 1];
-
-    fill_start_poles(&mut poles, spec, rank_a, max_rank, degree, chord)?;
-    fill_end_poles(&mut poles, spec, rank_b, max_rank, degree, chord)?;
-
-    NurbsCurve3D::from_cvs(degree, poles, None)
+    Ok(chord)
 }
 
 /// Measure position gap (mm), tangent angle (deg), curvature relative deviation,
@@ -193,145 +197,171 @@ pub fn measure_curve_junction_continuity(
     curve_b: &NurbsCurve3D,
     end_b: CurveEnd,
 ) -> CurveJunctionContinuity {
-    let ta = end_param(curve_a, end_a);
-    let tb = end_param(curve_b, end_b);
-    let flow_a = if end_a == CurveEnd::End { 1.0 } else { -1.0 };
-    let flow_b = if end_b == CurveEnd::Start { 1.0 } else { -1.0 };
+    let (ta, tb) = (end_param(curve_a, end_a), end_param(curve_b, end_b));
+    let fa = if end_a == CurveEnd::End { 1.0 } else { -1.0 };
+    let fb = if end_b == CurveEnd::Start { 1.0 } else { -1.0 };
+    let (ka, kb) = (curve_a.curvature_vector(ta), curve_b.curvature_vector(tb));
+    let g3 = (
+        vec3::scale(curve_a.curvature_rate_vector(ta), fa),
+        vec3::scale(curve_b.curvature_rate_vector(tb), fb),
+    );
+    let tan =
+        junction_tangent_angle_deg(curve_a.unit_tangent(ta), fa, curve_b.unit_tangent(tb), fb);
+    let gap = vec3::dist(curve_a.eval(ta), curve_b.eval(tb)) * CM_TO_MM;
+    build_junction_continuity(gap, tan, (ka, kb), g3)
+}
 
-    let position_gap_mm = vec3::dist(curve_a.eval(ta), curve_b.eval(tb)) * CM_TO_MM;
-
-    let tangent_angle_deg = match (curve_a.unit_tangent(ta), curve_b.unit_tangent(tb)) {
-        (Some(va), Some(vb)) => {
-            let dot = vec3::dot(vec3::scale(va, flow_a), vec3::scale(vb, flow_b)).clamp(-1.0, 1.0);
-            dot.acos().to_degrees()
-        }
-        _ => 180.0,
-    };
-
-    let ka_vec = curve_a.curvature_vector(ta);
-    let kb_vec = curve_b.curvature_vector(tb);
-    let curvature_a = vec3::norm(ka_vec);
-    let curvature_b = vec3::norm(kb_vec);
-    let curvature_relative_dev = relative_vec_dev(ka_vec, kb_vec);
-
-    let g3_a = vec3::scale(curve_a.curvature_rate_vector(ta), flow_a);
-    let g3_b = vec3::scale(curve_b.curvature_rate_vector(tb), flow_b);
-    let curvature_rate_relative_dev = relative_vec_dev(g3_a, g3_b);
-
+fn build_junction_continuity(
+    position_gap_mm: f64,
+    tangent_angle_deg: f64,
+    (ka, kb): ([f64; 3], [f64; 3]),
+    (g3_a, g3_b): ([f64; 3], [f64; 3]),
+) -> CurveJunctionContinuity {
     CurveJunctionContinuity {
         position_gap_mm,
         tangent_angle_deg,
-        curvature_relative_dev,
-        curvature_rate_relative_dev,
-        curvature_a,
-        curvature_b,
+        curvature_relative_dev: relative_vec_dev(ka, kb),
+        curvature_rate_relative_dev: relative_vec_dev(g3_a, g3_b),
+        curvature_a: vec3::norm(ka),
+        curvature_b: vec3::norm(kb),
+    }
+}
+
+fn junction_tangent_angle_deg(
+    ta: Option<[f64; 3]>,
+    flow_a: f64,
+    tb: Option<[f64; 3]>,
+    flow_b: f64,
+) -> f64 {
+    match (ta, tb) {
+        (Some(va), Some(vb)) => vec3::dot(vec3::scale(va, flow_a), vec3::scale(vb, flow_b))
+            .clamp(-1.0, 1.0)
+            .acos()
+            .to_degrees(),
+        _ => 180.0,
     }
 }
 
 fn fill_start_poles(
     poles: &mut [[f64; 3]],
     spec: &BlendCurveSpec,
-    rank: usize,
-    max_rank: usize,
-    degree: usize,
+    (rank, max_rank, degree): (usize, usize, usize),
     chord: f64,
 ) -> Result<(), String> {
-    let n = degree as f64;
-    let p0 = spec.start.point;
-    poles[0] = p0;
-    if max_rank == 0 {
-        return Ok(());
-    }
-    if rank == 0 {
-        for (k, slot) in poles.iter_mut().enumerate().take(max_rank + 1).skip(1) {
-            *slot = vec3::lerp(p0, spec.end.point, k as f64 / n);
-        }
-        return Ok(());
-    }
-
-    let t_hat = vec3::normalize(spec.start.tangent, GEOM_EPS)
-        .ok_or_else(|| "blend start tangent vector must be non-zero".to_string())?;
-    let alpha = spec.scale_a * chord;
-    let p1 = vec3::add(p0, vec3::scale(t_hat, alpha / n));
-    poles[1] = p1;
-    if max_rank == 1 {
-        return Ok(());
-    }
-
-    let k_vec = if rank >= 2 {
-        reject_along(spec.start.curvature, t_hat)
-    } else {
-        [0.0; 3]
-    };
-    let d2_term = vec3::scale(k_vec, (alpha * alpha) / (n * (n - 1.0)));
-    let p2 = vec3::add(vec3::sub(vec3::scale(p1, 2.0), p0), d2_term);
-    poles[2] = p2;
-    if max_rank == 2 {
-        return Ok(());
-    }
-
-    let g3 = if rank >= 3 {
-        reject_along(spec.start.d3.unwrap_or([0.0; 3]), t_hat)
-    } else {
-        [0.0; 3]
-    };
-    let d3_term = vec3::scale(g3, (alpha * alpha * alpha) / (n * (n - 1.0) * (n - 2.0)));
-    let base = vec3::add(vec3::sub(vec3::scale(p2, 3.0), vec3::scale(p1, 3.0)), p0);
-    poles[3] = vec3::add(base, d3_term);
-    Ok(())
+    fill_endpoint_poles(
+        poles,
+        &spec.start,
+        spec.end.point,
+        spec.scale_a * chord,
+        (rank, max_rank, degree),
+        true,
+    )
 }
 
 fn fill_end_poles(
     poles: &mut [[f64; 3]],
     spec: &BlendCurveSpec,
-    rank: usize,
-    max_rank: usize,
-    degree: usize,
+    (rank, max_rank, degree): (usize, usize, usize),
     chord: f64,
 ) -> Result<(), String> {
-    let n = degree as f64;
-    let pn = spec.end.point;
-    poles[degree] = pn;
+    fill_endpoint_poles(
+        poles,
+        &spec.end,
+        spec.start.point,
+        spec.scale_b * chord,
+        (rank, max_rank, degree),
+        false,
+    )
+}
+
+fn fill_endpoint_poles(
+    poles: &mut [[f64; 3]],
+    ep: &BlendEndpointState,
+    other_pt: [f64; 3],
+    alpha: f64,
+    (rank, max_rank, deg): (usize, usize, usize),
+    is_start: bool,
+) -> Result<(), String> {
+    let idx = |k: usize| if is_start { k } else { deg - k };
+    poles[idx(0)] = ep.point;
     if max_rank == 0 {
         return Ok(());
     }
     if rank == 0 {
-        for k in 1..=max_rank {
-            poles[degree - k] = vec3::lerp(pn, spec.start.point, k as f64 / n);
-        }
+        (1..=max_rank)
+            .for_each(|k| poles[idx(k)] = vec3::lerp(ep.point, other_pt, k as f64 / deg as f64));
         return Ok(());
     }
+    fill_tangent_poles(poles, ep, (alpha, deg as f64), (rank, max_rank), is_start)
+}
 
-    let t_hat = vec3::normalize(spec.end.tangent, GEOM_EPS)
-        .ok_or_else(|| "blend end tangent vector must be non-zero".to_string())?;
-    let alpha = spec.scale_b * chord;
-    let pn1 = vec3::sub(pn, vec3::scale(t_hat, alpha / n));
-    poles[degree - 1] = pn1;
-    if max_rank == 1 {
-        return Ok(());
-    }
-
-    let k_vec = if rank >= 2 {
-        reject_along(spec.end.curvature, t_hat)
-    } else {
-        [0.0; 3]
-    };
-    let d2_term = vec3::scale(k_vec, (alpha * alpha) / (n * (n - 1.0)));
-    let pn2 = vec3::add(vec3::sub(vec3::scale(pn1, 2.0), pn), d2_term);
-    poles[degree - 2] = pn2;
-    if max_rank == 2 {
-        return Ok(());
-    }
-
-    let g3 = if rank >= 3 {
-        reject_along(spec.end.d3.unwrap_or([0.0; 3]), t_hat)
-    } else {
-        [0.0; 3]
-    };
-    let d3_term = vec3::scale(g3, (alpha * alpha * alpha) / (n * (n - 1.0) * (n - 2.0)));
-    let base = vec3::add(vec3::sub(vec3::scale(pn2, 3.0), vec3::scale(pn1, 3.0)), pn);
-    poles[degree - 3] = vec3::sub(base, d3_term);
+fn fill_tangent_poles(
+    poles: &mut [[f64; 3]],
+    ep: &BlendEndpointState,
+    (alpha, n): (f64, f64),
+    ranks: (usize, usize),
+    is_start: bool,
+) -> Result<(), String> {
+    let label = if is_start { "start" } else { "end" };
+    let t_hat = vec3::normalize(ep.tangent, GEOM_EPS)
+        .ok_or_else(|| format!("blend {label} tangent vector must be non-zero"))?;
+    fill_higher_poles(poles, ep, (t_hat, alpha, n), ranks, is_start);
     Ok(())
+}
+
+fn fill_higher_poles(
+    poles: &mut [[f64; 3]],
+    ep: &BlendEndpointState,
+    (t_hat, alpha, n): ([f64; 3], f64, f64),
+    (rank, max_rank): (usize, usize),
+    is_start: bool,
+) {
+    let (sgn, last) = (if is_start { 1.0 } else { -1.0 }, poles.len() - 1);
+    let idx = |k: usize| if is_start { k } else { last - k };
+    let p0 = ep.point;
+    let p1 = vec3::add(p0, vec3::scale(t_hat, sgn * alpha / n));
+    poles[idx(1)] = p1;
+    if max_rank >= 2 {
+        let p2 = blend_g2_pole(p0, p1, ep, (t_hat, alpha, n), rank);
+        poles[idx(2)] = p2;
+        if max_rank >= 3 {
+            poles[idx(3)] = blend_g3_pole((p0, p1, p2), ep, (t_hat, alpha, n, sgn), rank);
+        }
+    }
+}
+
+fn blend_g2_pole(
+    p0: [f64; 3],
+    p1: [f64; 3],
+    ep: &BlendEndpointState,
+    (t_hat, alpha, n): ([f64; 3], f64, f64),
+    rank: usize,
+) -> [f64; 3] {
+    let k_vec = if rank >= 2 {
+        reject_along(ep.curvature, t_hat)
+    } else {
+        [0.0; 3]
+    };
+    let d2 = vec3::scale(k_vec, (alpha * alpha) / (n * (n - 1.0)));
+    vec3::add(vec3::sub(vec3::scale(p1, 2.0), p0), d2)
+}
+
+fn blend_g3_pole(
+    (p0, p1, p2): ([f64; 3], [f64; 3], [f64; 3]),
+    ep: &BlendEndpointState,
+    (t_hat, alpha, n, sgn): ([f64; 3], f64, f64, f64),
+    rank: usize,
+) -> [f64; 3] {
+    let g3 = if rank >= 3 {
+        reject_along(ep.d3.unwrap_or([0.0; 3]), t_hat)
+    } else {
+        [0.0; 3]
+    };
+    let d3 = vec3::scale(g3, sgn * alpha.powi(3) / (n * (n - 1.0) * (n - 2.0)));
+    vec3::add(
+        vec3::add(vec3::sub(vec3::scale(p2, 3.0), vec3::scale(p1, 3.0)), p0),
+        d3,
+    )
 }
 
 fn clamp_curve_param(curve: &NurbsCurve3D, t: f64) -> Result<f64, String> {

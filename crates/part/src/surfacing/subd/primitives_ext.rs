@@ -32,24 +32,33 @@ fn validate_revolve_inputs(
     dir: [f64; 3],
     segs: usize,
 ) -> Result<[f64; 3], SubdError> {
-    let err = SubdError::InvalidCage;
-    if pts.len() < 2 {
-        return Err(err("subd_revolve requires at least 2 profile points".into()));
-    }
-    if segs < 3 {
-        return Err(err(format!(
-            "subd_revolve radial_segs must be >= 3, got {segs}"
-        )));
-    }
+    validate_revolve_counts(pts.len(), segs)?;
     if !origin
         .iter()
         .chain(pts.iter().flatten())
         .all(|c| c.is_finite())
     {
-        return Err(err("subd_revolve inputs must be finite".into()));
+        return Err(SubdError::InvalidCage(
+            "subd_revolve inputs must be finite".into(),
+        ));
     }
-    vec_normalize(dir)
-        .ok_or_else(|| err("subd_revolve axis_dir must be finite and non-zero".into()))
+    vec_normalize(dir).ok_or_else(|| {
+        SubdError::InvalidCage("subd_revolve axis_dir must be finite and non-zero".into())
+    })
+}
+
+fn validate_revolve_counts(pt_count: usize, segs: usize) -> Result<(), SubdError> {
+    if pt_count < 2 {
+        return Err(SubdError::InvalidCage(
+            "subd_revolve requires at least 2 profile points".into(),
+        ));
+    }
+    if segs < 3 {
+        return Err(SubdError::InvalidCage(format!(
+            "subd_revolve radial_segs must be >= 3, got {segs}"
+        )));
+    }
+    Ok(())
 }
 
 fn build_revolve_rings(
