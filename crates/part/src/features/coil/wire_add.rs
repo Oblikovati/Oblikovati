@@ -48,6 +48,24 @@ pub(crate) fn wire_add(
     ))
 }
 
+struct CoilGeom {
+    axis: CoilAxisSource,
+    axis_reversed: bool,
+    method: CoilMethod,
+    taper: crate::feature::work_geometry::DatumAngle,
+    handedness: crate::feature::sketch_coil::CoilHandedness,
+}
+
+fn parse_coil_geom(doc: &PartDocument, v: &Value, args: &Coil) -> Result<CoilGeom, DomainError> {
+    Ok(CoilGeom {
+        axis: coil_axis(&args.axis_ref)?,
+        axis_reversed: is_axis_reversed(v)?,
+        method: coil_method(args)?,
+        taper: tilt_angle(doc, v, "taper", "coil")?,
+        handedness: handedness(&args.handedness)?,
+    })
+}
+
 fn build_coil_recipe(
     doc: &PartDocument,
     v: &Value,
@@ -57,19 +75,20 @@ fn build_coil_recipe(
 ) -> Result<SketchCoilRecipe, DomainError> {
     let (start_end, end_end) = coil_ends(doc, v)?;
     let (pitch, revolutions, height) = coil_sizing(doc, v, args)?;
+    let g = parse_coil_geom(doc, v, args)?;
     let boolean_target = target.map(|(operation, key)| RevolveBooleanRecipe { operation, key });
     Ok(SketchCoilRecipe {
         version: 1,
         sketch: profile.sketch,
         selection: profile.selection,
-        axis: coil_axis(&args.axis_ref)?,
-        axis_reversed: is_axis_reversed(v)?,
-        method: coil_method(args)?,
+        axis: g.axis,
+        axis_reversed: g.axis_reversed,
+        method: g.method,
         pitch,
         revolutions,
         height,
-        taper: tilt_angle(doc, v, "taper", "coil")?,
-        handedness: handedness(&args.handedness)?,
+        taper: g.taper,
+        handedness: g.handedness,
         start_end,
         end_end,
         boolean_target,

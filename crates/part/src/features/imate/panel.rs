@@ -57,14 +57,18 @@ pub(super) const SECTIONS: &[SectionBlueprint] = &[
     ),
 ];
 
+fn split_matching_names(raw: Option<String>) -> Option<Vec<String>> {
+    raw.map(|names| {
+        names
+            .split(',')
+            .map(|name| name.trim().to_owned())
+            .collect()
+    })
+}
+
 pub(super) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let face = input.single_pick("face")?;
     let solution = input.choice("solution")?;
-    let matching = input.note("matching")?;
-    let matching = matching.map(|names| {
-        let names = names.split(',').map(|name| name.trim().to_owned());
-        names.collect::<Vec<_>>()
-    });
     let args = json!({
         "faceRef": input.face_key("face", &face)?,
         "type": input.choice("type")?,
@@ -74,7 +78,7 @@ pub(super) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
         "ratio": input.note("ratio")?,
         "maximum": input.note("maximum")?,
         "minimum": input.note("minimum")?,
-        "matchingList": matching,
+        "matchingList": split_matching_names(input.note("matching")?),
     });
     Ok(PanelRequest::feature(KIND_IMATE, args))
 }

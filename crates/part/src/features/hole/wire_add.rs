@@ -71,12 +71,11 @@ fn build_hole_recipe(
     let (diameter, fastener) = bore(doc, v, args)?;
     let extent = extent(doc, part, v, args, "hole")?;
     let options = options(doc, v, args, fastener, &extent)?;
-    let position = position(doc, args, "hole")?;
     let mut recipe = HoleRecipe {
         version: 1,
         body,
         face: keys.remove(0),
-        position,
+        position: position(doc, args, "hole")?,
         diameter,
         extent,
         options,

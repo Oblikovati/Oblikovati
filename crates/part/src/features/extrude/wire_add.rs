@@ -54,6 +54,23 @@ pub(crate) fn wire_add(
     Ok((json_name(args, "Extrusion"), prism))
 }
 
+fn planar_profile(
+    doc: &PartDocument,
+    sketch: DocumentSketchId,
+    selection: SketchPrismSelection,
+    args: &Value,
+) -> Result<ExtrudedProfile, DomainError> {
+    let tapers = [
+        datum_angle(doc, args, "taper")?,
+        datum_angle(doc, args, "secondTaper")?,
+    ];
+    Ok(ExtrudedProfile {
+        sketch,
+        selection,
+        tapers,
+    })
+}
+
 fn planar_prism(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
@@ -62,23 +79,17 @@ fn planar_prism(
 ) -> Result<SketchPrismDefinition, DomainError> {
     let thin = parse_thin_feature_value(doc, args)?;
     let mut profiles = profile_selections(doc, sketch, args, thin.is_some())?.into_iter();
-    let first = profiles.next();
-    let selection = first.ok_or_else(|| wire_err("profileIndices", "at least one profile"))?;
-    let tapers = [
-        datum_angle(doc, args, "taper")?,
-        datum_angle(doc, args, "secondTaper")?,
-    ];
-    let profile = ExtrudedProfile {
-        sketch,
-        selection,
-        tapers,
-    };
+    let selection = profiles
+        .next()
+        .ok_or_else(|| wire_err("profileIndices", "at least one profile"))?;
+    let profile = planar_profile(doc, sketch, selection, args)?;
     let prism = ExtentRequest { doc, eval, args }.prism(profile)?;
     let prism = with_other_profiles(prism, profiles, thin)?;
     let prism = boolean_target::apply_planar_boolean(doc, eval, prism, args)?;
-    let flip = !require_unused(args, &["flipSideToCut"], SUBJECT).is_ok();
-    let flipped = prism.with_flip_side_to_cut(flip);
-    flipped.map_err(|cause| wire_err("extrude flipSideToCut", cause))
+    let flip = require_unused(args, &["flipSideToCut"], SUBJECT).is_err();
+    prism
+        .with_flip_side_to_cut(flip)
+        .map_err(|cause| wire_err("extrude flipSideToCut", cause))
 }
 
 /// Read `profileIndices`, or the one `profileIndex`.
@@ -126,6 +137,29 @@ fn with_other_profiles(
         .map_err(|cause| wire_err(SUBJECT, cause))
 }
 
+const WRAPPED_PLANAR_ONLY: &[&str] = &[
+    "extent2",
+    "secondDistance",
+    "taper",
+    "secondTaper",
+    "toFace",
+    "toFaceGeom",
+    "fromFace",
+    "fromFaceGeom",
+    "profileIndices",
+    "flipSideToCut",
+    "targetBodies",
+    "bodyKey",
+    "bodyFeature",
+];
+
+fn wrapped_direction(args: &Value) -> Result<SketchPrismDirection, DomainError> {
+    Ok(match wrapped_pocket(args)? {
+        true => SketchPrismDirection::Negative,
+        false => SketchPrismDirection::Positive,
+    })
+}
+
 /// A profile on a cylinder makes a boss or a pocket of the cylinder that has the sketch.
 fn wrapped_prism(
     doc: &PartDocument,
@@ -134,32 +168,14 @@ fn wrapped_prism(
 ) -> Result<SketchPrismDefinition, DomainError> {
     use crate::feature::work_geometry::DatumLength::Constant;
     let subject = "extrude on a cylinder";
-    let planar_only = [
-        "extent2",
-        "secondDistance",
-        "taper",
-        "secondTaper",
-        "toFace",
-        "toFaceGeom",
-        "fromFace",
-        "fromFaceGeom",
-        "profileIndices",
-        "flipSideToCut",
-        "targetBodies",
-        "bodyKey",
-        "bodyFeature",
-    ];
-    require_unused(args, &planar_only, subject)?;
+    require_unused(args, WRAPPED_PLANAR_ONLY, subject)?;
     let extent = args.get("extent").and_then(Value::as_str).unwrap_or("");
     if !matches!(extent.trim(), "" | "distance") {
         return Err(wire_err(format!("{subject} extent {extent:?}"), "distance"));
     }
     let selection = profile_selections(doc, sketch, args, false)?.remove(0);
     let depth = positive_length(doc, args, "distance", SUBJECT)?;
-    let direction = match wrapped_pocket(args)? {
-        true => SketchPrismDirection::Negative,
-        false => SketchPrismDirection::Positive,
-    };
+    let direction = wrapped_direction(args)?;
     SketchPrismDefinition::new(sketch, selection, [Constant(0.0), Constant(0.0), depth])
         .and_then(|prism| prism.with_direction(direction))
         .map_err(|cause| wire_err(subject, cause))

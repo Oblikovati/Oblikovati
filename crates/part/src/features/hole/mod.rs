@@ -246,12 +246,13 @@ fn resolve_body_face_key(
     let keys = body
         .face_reference_keys(ev.scope(), ev.document_guid())
         .map_err(|e| wire_err("termination_surface", e))?;
-    keys.into_iter().nth(face_idx).ok_or_else(|| {
+    let missing = || {
         wire_err(
             format!("body/{body_idx}/face/{face_idx}"),
             "existing face index",
         )
-    })
+    };
+    keys.into_iter().nth(face_idx).ok_or_else(missing)
 }
 
 #[cfg(test)]

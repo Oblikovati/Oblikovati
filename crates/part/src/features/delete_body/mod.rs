@@ -127,19 +127,21 @@ fn scalars(def: &PartFeatureDefinition, _params: &ParameterSheet) -> Vec<Feature
     vec![scalar_int(0, "Target Feature", d.source().0 as f64)]
 }
 
+fn missing_delete_body_args(req: &EditFeatureArgs) -> DomainError {
+    let msg = format!(
+        "args object (bodyIndex, bodies, or bodyKey), got {:?}",
+        req.args.0
+    );
+    wire_err("edit deleteBody", msg)
+}
+
 fn delete_body_args(req: &EditFeatureArgs) -> Result<&serde_json::Value, DomainError> {
     let args = req
         .args
         .0
         .as_ref()
         .filter(|v| !v.is_null())
-        .ok_or_else(|| {
-            let msg = format!(
-                "args object (bodyIndex, bodies, or bodyKey), got {:?}",
-                req.args.0
-            );
-            wire_err("edit deleteBody", msg)
-        })?;
+        .ok_or_else(|| missing_delete_body_args(req))?;
     reject_unsupported_choice(
         args,
         "edit deleteBody",

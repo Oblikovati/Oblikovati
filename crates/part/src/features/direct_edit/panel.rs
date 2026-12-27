@@ -78,6 +78,17 @@ pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
     Ok(PanelRequest::feature(featureargs::KIND_DIRECT_EDIT, args))
 }
 
+fn fill_rotate_args(
+    input: &mut PanelInput<'_>,
+    args: &mut serde_json::Value,
+) -> Result<(), DomainError> {
+    let axis = input.axis("axis")?;
+    args["axisPoint"] = json!(axis.origin);
+    args["axisDir"] = json!(axis.direction);
+    args["angle"] = json!(input.expression("angle")?);
+    Ok(())
+}
+
 fn fill_mode_args(
     mode: &str,
     input: &mut PanelInput<'_>,
@@ -88,12 +99,7 @@ fn fill_mode_args(
             args["direction"] = json!(input.axis("axis")?.direction);
             args["distance"] = json!(input.expression("distance")?);
         }
-        "rotate" => {
-            let axis = input.axis("axis")?;
-            args["axisPoint"] = json!(axis.origin);
-            args["axisDir"] = json!(axis.direction);
-            args["angle"] = json!(input.expression("angle")?);
-        }
+        "rotate" => fill_rotate_args(input, args)?,
         "scale" => args["scale"] = json!(input.number("scale")?),
         _ => {}
     }
@@ -110,28 +116,29 @@ pub(super) fn shown_values(body: &Vec<u8>, kind: &DirectEditOperationKind) -> In
     values
 }
 
+fn shown_rotate_inputs(origin: [f64; 3], axis: [f64; 3], angle_deg: f64) -> InitialPanelValues {
+    panel_map([
+        ("axis", axis_values(origin, axis)),
+        ("angle", expr_val(angle_deg, "deg")),
+    ])
+}
+
 fn shown_mode_inputs(kind: &DirectEditOperationKind) -> InitialPanelValues {
+    use DirectEditOperationKind as K;
     match kind {
-        DirectEditOperationKind::Move { translation, .. } => {
+        K::Move { translation, .. } => {
             let (axis, distance) = step_values(*translation);
             panel_map([("axis", axis), ("distance", distance)])
         }
-        DirectEditOperationKind::Size { offset, .. } => {
-            panel_map([("distance", expr_val(*offset, "cm"))])
-        }
-        DirectEditOperationKind::Rotate {
+        K::Size { offset, .. } => panel_map([("distance", expr_val(*offset, "cm"))]),
+        K::Rotate {
             origin,
             axis,
             angle_deg,
             ..
-        } => panel_map([
-            ("axis", axis_values(*origin, *axis)),
-            ("angle", expr_val(*angle_deg, "deg")),
-        ]),
-        DirectEditOperationKind::Scale { uniform, .. } => {
-            panel_map([("scale", expr_val(*uniform, ""))])
-        }
-        DirectEditOperationKind::Delete { .. } => InitialPanelValues::new(),
+        } => shown_rotate_inputs(*origin, *axis, *angle_deg),
+        K::Scale { uniform, .. } => panel_map([("scale", expr_val(*uniform, ""))]),
+        K::Delete { .. } => InitialPanelValues::new(),
     }
 }
 

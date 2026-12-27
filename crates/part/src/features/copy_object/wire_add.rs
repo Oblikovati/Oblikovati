@@ -34,6 +34,21 @@ pub(crate) const ARGS: ArgTable = ArgTable {
     ..NO_ARGS
 };
 
+fn resolve_existing_target(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    v: &Value,
+    method: Method,
+) -> Result<Option<Vec<u8>>, DomainError> {
+    match method {
+        Method::JoinExisting => Ok(Some(target(doc, eval, v)?)),
+        Method::CreateObject => {
+            require_unused(v, &[TARGET], KIND_COPY_OBJECT)?;
+            Ok(None)
+        }
+    }
+}
+
 /// Copy the faces of bodies into a new surface, or into a surface of the part.
 pub(crate) fn wire_add(
     doc: &mut PartDocument,
@@ -41,24 +56,20 @@ pub(crate) fn wire_add(
     v: &Value,
 ) -> AddedFeature {
     let (method, output) = named_arg(v, "output", OUTPUTS, KIND_COPY_OBJECT)?;
-    let existing_target = match method {
-        Method::JoinExisting => Some(target(doc, eval, v)?),
-        Method::CreateObject => {
-            require_unused(v, &[TARGET], KIND_COPY_OBJECT)?;
-            None
-        }
-    };
-    let copy = CopyObjectDefinition::from_recipe(CopyObjectRecipe {
+    let recipe = CopyObjectRecipe {
         version: 1,
         source_bodies: body_key_list(doc, eval, v, KIND_COPY_OBJECT, "bodyKeys")?,
         method,
         output,
-        existing_target,
+        existing_target: resolve_existing_target(doc, eval, v, method)?,
         delete_original: flag_arg(v, "deleteOriginal", KIND_COPY_OBJECT)?,
-    });
-    let copy = copy.map_err(|cause| wire_err("copyObject bodyKeys", cause))?;
-    let definition = PartFeatureDefinition::CopyObject(Box::new(copy));
-    Ok((json_name(v, output.feature_prefix()), definition))
+    };
+    let copy = CopyObjectDefinition::from_recipe(recipe)
+        .map_err(|cause| wire_err("copyObject bodyKeys", cause))?;
+    Ok((
+        json_name(v, output.feature_prefix()),
+        PartFeatureDefinition::CopyObject(Box::new(copy)),
+    ))
 }
 
 /// The surface that gets the copies. A solid would lose its volume, thus it is an error.

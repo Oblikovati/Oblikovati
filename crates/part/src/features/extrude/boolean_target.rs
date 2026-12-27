@@ -86,17 +86,13 @@ fn resolve_target_bodies_array(
     target_bodies: &Value,
 ) -> Result<Vec<Vec<u8>>, DomainError> {
     if has_explicit_body_target(raw) {
-        return Err(wire_err(
-            "targetBodies",
-            "cannot combine targetBodies with bodyKey or bodyFeature",
-        ));
+        let msg = "cannot combine targetBodies with bodyKey or bodyFeature";
+        return Err(wire_err("targetBodies", msg));
     }
-    let arr = target_bodies.as_array().ok_or_else(|| {
-        wire_err(
-            "targetBodies",
-            format!("got {target_bodies}; expected a non-empty array of body names or keys"),
-        )
-    })?;
+    let expected = format!("got {target_bodies}; expected a non-empty array of body names or keys");
+    let arr = target_bodies
+        .as_array()
+        .ok_or_else(|| wire_err("targetBodies", expected))?;
     let selectors = parse_target_body_selectors(arr).map_err(|e| wire_err("targetBodies", e))?;
     let solids = collect_evaluated_solid_keys(doc, eval)?;
     match_selectors_to_keys(&selectors, &solids)

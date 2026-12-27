@@ -149,24 +149,29 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
     panel_request,
 };
 
+fn chamfer_mode_label(mode: ChamferMode) -> &'static str {
+    match mode {
+        ChamferMode::EqualDistance => "EqualDistance",
+        ChamferMode::TwoDistances => "TwoDistances",
+        ChamferMode::DistanceAndAngle => "DistanceAndAngle",
+    }
+}
+
 fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
     let PartFeatureDefinition::Chamfer(d) = def else {
         return InitialPanelValues::new();
     };
     let r = d.recipe();
-    let mode = match r.options.mode {
-        ChamferMode::EqualDistance => "EqualDistance",
-        ChamferMode::TwoDistances => "TwoDistances",
-        ChamferMode::DistanceAndAngle => "DistanceAndAngle",
-    };
     let second = r.options.distance2.as_ref().unwrap_or(&r.distance);
-    let face = face_values(r.options.reference_face.as_slice());
     let mut values = panel_map([
         ("chain", PanelValue::Toggle(r.options.automatic_edge_chain)),
         ("edges", edge_values(&r.edges)),
         ("distance", length_value(&r.distance, doc)),
-        ("mode", choice_value(mode)),
-        ("reference_face", face),
+        ("mode", choice_value(chamfer_mode_label(r.options.mode))),
+        (
+            "reference_face",
+            face_values(r.options.reference_face.as_slice()),
+        ),
         ("distance2", length_value(second, doc)),
         ("angle", expr_val(r.options.angle_deg, "deg")),
     ]);
