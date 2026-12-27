@@ -156,13 +156,10 @@ impl ThinFeatureSpec {
         if primary.is_empty() {
             return reject_orphan_thin_fields(thin_direction, thin_thickness2);
         }
-        let thickness = parse_length("thinThickness", primary)?;
-        let direction = ThinFeatureDirection::parse(thin_direction)?;
-        let thickness2 = parse_optional_thin_length(thin_thickness2, &mut parse_length)?;
         let spec = Self {
-            thickness,
-            direction,
-            thickness2,
+            thickness: parse_length("thinThickness", primary)?,
+            direction: ThinFeatureDirection::parse(thin_direction)?,
+            thickness2: parse_optional_thin_length(thin_thickness2, &mut parse_length)?,
         };
         spec.validate_sources()?;
         Ok(Some(spec))

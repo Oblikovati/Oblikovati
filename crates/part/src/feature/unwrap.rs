@@ -75,6 +75,19 @@ pub struct ResolvedUnwrap<'a> {
     pub unsupported_option: Option<&'static str>,
 }
 
+fn validate_unwrap_refs(recipe: &UnwrapRecipe) -> Result<FeatureId, String> {
+    if recipe.faces.is_empty() {
+        return Err("unwrap faces: expected at least one selected face".into());
+    }
+    for face in &recipe.faces {
+        reference_identity(face, 1, "unwrap face")?;
+    }
+    if let Some(vertex) = &recipe.alignment_vertex {
+        reference_identity(vertex, 3, "unwrap alignment vertex")?;
+    }
+    reference_identity(&recipe.target_body, 4, "unwrap target body").map(|(_, id)| id)
+}
+
 impl UnwrapDefinition {
     /// Validate and construct an Unwrap definition from its versioned recipe.
     pub fn from_recipe(recipe: &UnwrapRecipe) -> Result<Self, String> {
@@ -84,16 +97,7 @@ impl UnwrapDefinition {
                 recipe.version
             ));
         }
-        if recipe.faces.is_empty() {
-            return Err("unwrap faces: expected at least one selected face".into());
-        }
-        for face in &recipe.faces {
-            reference_identity(face, 1, "unwrap face")?;
-        }
-        if let Some(vertex) = &recipe.alignment_vertex {
-            reference_identity(vertex, 3, "unwrap alignment vertex")?;
-        }
-        let (_, target_feature) = reference_identity(&recipe.target_body, 4, "unwrap target body")?;
+        let target_feature = validate_unwrap_refs(recipe)?;
         Ok(Self {
             recipe: recipe.clone(),
             target_feature,

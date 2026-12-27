@@ -68,6 +68,32 @@ pub struct ResolvedThread {
     pub spec: ThreadSpecification,
 }
 
+fn validate_thread_depths(recipe: &ThreadRecipe) -> Result<(), String> {
+    if !recipe.full_depth {
+        let depth = recipe
+            .depth
+            .ok_or_else(|| "thread depth None: expected a positive depth".to_owned())?;
+        validate_positive_source(depth, "thread depth")?;
+    } else if let Some(depth) = recipe.depth {
+        validate_positive_source(depth, "thread depth")?;
+    }
+    if let Some(offset) = recipe.offset {
+        validate_nonnegative_source(offset, "thread offset")?;
+    }
+    Ok(())
+}
+
+fn validate_thread_refs(body: &[u8], face: &[u8]) -> Result<(FeatureId, FeatureId), String> {
+    let (doc, body_source) = reference_identity(body, 4, "thread body")?;
+    let (face_doc, face_source) = reference_identity(face, 1, "thread face")?;
+    if doc != face_doc {
+        return Err(format!(
+            "thread face document {face_doc:?}: expected body document {doc:?}"
+        ));
+    }
+    Ok((body_source, face_source))
+}
+
 impl ThreadDefinition {
     /// Validate and construct a Thread definition from its serialized recipe.
     /// Example: `ThreadDefinition::from_recipe(recipe)?`.
@@ -78,25 +104,9 @@ impl ThreadDefinition {
                 recipe.version
             ));
         }
-        let (document, body_source) = reference_identity(&recipe.body, 4, "thread body")?;
-        let (face_document, face_source) = reference_identity(&recipe.face, 1, "thread face")?;
-        if document != face_document {
-            return Err(format!(
-                "thread face document {face_document:?}: expected body document {document:?}"
-            ));
-        }
+        let (body_source, face_source) = validate_thread_refs(&recipe.body, &recipe.face)?;
         validate_spec(&recipe.spec)?;
-        if !recipe.full_depth {
-            let depth = recipe
-                .depth
-                .ok_or_else(|| "thread depth None: expected a positive depth".to_owned())?;
-            validate_positive_source(depth, "thread depth")?;
-        } else if let Some(depth) = recipe.depth {
-            validate_positive_source(depth, "thread depth")?;
-        }
-        if let Some(offset) = recipe.offset {
-            validate_nonnegative_source(offset, "thread offset")?;
-        }
+        validate_thread_depths(&recipe)?;
         Ok(Self {
             recipe,
             body_source,
@@ -138,24 +148,28 @@ impl ThreadDefinition {
         FeatureReadFootprint::new(keys, false)
     }
 
+    fn resolve_depth_offset(
+        &self,
+        parameters: &ParameterCollection<u64>,
+    ) -> Result<(Option<f64>, f64), String> {
+        if self.recipe.full_depth {
+            return Ok((None, 0.0));
+        }
+        let depth = self
+            .recipe
+            .depth
+            .ok_or_else(|| "thread depth None: expected a positive depth".to_owned())?;
+        let depth_cm = resolve_positive(depth, parameters, "depth")?;
+        let offset_cm = match self.recipe.offset {
+            Some(offset) => resolve_nonnegative(offset, parameters, "offset")?,
+            None => 0.0,
+        };
+        Ok((Some(depth_cm), offset_cm))
+    }
+
     /// Resolve current dimensions in working units (cm); example: `thread.resolve(&parameters)?`.
     pub fn resolve(&self, parameters: &ParameterCollection<u64>) -> Result<ResolvedThread, String> {
-        let depth_cm = if self.recipe.full_depth {
-            None
-        } else {
-            let depth = self
-                .recipe
-                .depth
-                .ok_or_else(|| "thread depth None: expected a positive depth".to_owned())?;
-            Some(resolve_positive(depth, parameters, "depth")?)
-        };
-        let offset_cm = if self.recipe.full_depth {
-            0.0
-        } else if let Some(offset) = self.recipe.offset {
-            resolve_nonnegative(offset, parameters, "offset")?
-        } else {
-            0.0
-        };
+        let (depth_cm, offset_cm) = self.resolve_depth_offset(parameters)?;
         Ok(ResolvedThread {
             body: self.recipe.body.clone(),
             face: self.recipe.face.clone(),

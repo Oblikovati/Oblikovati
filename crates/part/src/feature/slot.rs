@@ -132,6 +132,62 @@ pub struct ResolvedSlot {
     pub extend_start: bool,
 }
 
+fn validate_slot_dimensions(recipe: &SlotRecipe) -> Result<(), String> {
+    if !recipe.rotation_deg.is_finite() {
+        return Err(format!(
+            "slot rotation {}: expected finite degrees",
+            recipe.rotation_deg
+        ));
+    }
+    validate_length_source(recipe.length, "slot length")?;
+    validate_length_source(recipe.width, "slot width")?;
+    if let HoleExtent::Distance(depth) = recipe.extent {
+        validate_length_source(depth, "slot depth")?;
+    }
+    if let HoleExtent::ToSurface(HoleTerminationSurface::WorkPlane(id)) = &recipe.extent
+        && id.0 == 0
+    {
+        return Err("slot termination work plane: expected nonzero feature id".into());
+    }
+    Ok(())
+}
+
+fn validate_slot_seat_and_mill(seat: &SlotSeat, end_mill: SlotEndMill) -> Result<(), String> {
+    match seat {
+        SlotSeat::None => {}
+        SlotSeat::Counterbore { width, depth } | SlotSeat::Spotface { width, depth } => {
+            validate_length_source(*width, "slot seat width")?;
+            validate_length_source(*depth, "slot seat depth")?;
+        }
+        SlotSeat::Countersink { width, angle_deg } => {
+            validate_length_source(*width, "slot countersink width")?;
+            validate_slot_angle(*angle_deg, "slot countersink angle")?;
+        }
+    }
+    if let SlotEndMill::Point { angle_deg } = end_mill {
+        validate_slot_angle(angle_deg, "slot end mill angle")?;
+    }
+    Ok(())
+}
+
+fn validate_slot_angle(angle_deg: f64, label: &str) -> Result<(), String> {
+    if !angle_deg.is_finite() || angle_deg <= 0.0 || angle_deg >= 180.0 {
+        return Err(format!("{label} {angle_deg}: expected angle in (0, 180)"));
+    }
+    Ok(())
+}
+
+fn validate_slot_refs(body: &[u8], face: &[u8]) -> Result<(FeatureId, FeatureId), String> {
+    let (doc, body_source) = reference_identity(body, 4, "slot body")?;
+    let (face_doc, face_source) = reference_identity(face, 1, "slot face")?;
+    if doc != face_doc {
+        return Err(format!(
+            "slot face document {face_doc:?}: expected body document {doc:?}"
+        ));
+    }
+    Ok((body_source, face_source))
+}
+
 impl SlotDefinition {
     /// Validate and construct a Slot definition from its serialized recipe.
     pub fn from_recipe(recipe: SlotRecipe) -> Result<Self, String> {
@@ -141,51 +197,9 @@ impl SlotDefinition {
                 recipe.version
             ));
         }
-        let (document, body_source) = reference_identity(&recipe.body, 4, "slot body")?;
-        let (face_document, face_source) = reference_identity(&recipe.face, 1, "slot face")?;
-        if document != face_document {
-            return Err(format!(
-                "slot face document {face_document:?}: expected body document {document:?}"
-            ));
-        }
-        if !recipe.rotation_deg.is_finite() {
-            return Err(format!(
-                "slot rotation {}: expected finite degrees",
-                recipe.rotation_deg
-            ));
-        }
-        validate_length_source(recipe.length, "slot length")?;
-        validate_length_source(recipe.width, "slot width")?;
-        if let HoleExtent::Distance(depth) = recipe.extent {
-            validate_length_source(depth, "slot depth")?;
-        }
-        if let HoleExtent::ToSurface(HoleTerminationSurface::WorkPlane(id)) = &recipe.extent
-            && id.0 == 0
-        {
-            return Err("slot termination work plane: expected nonzero feature id".into());
-        }
-        match &recipe.seat {
-            SlotSeat::None => {}
-            SlotSeat::Counterbore { width, depth } | SlotSeat::Spotface { width, depth } => {
-                validate_length_source(*width, "slot seat width")?;
-                validate_length_source(*depth, "slot seat depth")?;
-            }
-            SlotSeat::Countersink { width, angle_deg } => {
-                validate_length_source(*width, "slot countersink width")?;
-                if !angle_deg.is_finite() || *angle_deg <= 0.0 || *angle_deg >= 180.0 {
-                    return Err(format!(
-                        "slot countersink angle {angle_deg}: expected angle in (0, 180)"
-                    ));
-                }
-            }
-        }
-        if let SlotEndMill::Point { angle_deg } = recipe.end_mill
-            && (!angle_deg.is_finite() || angle_deg <= 0.0 || angle_deg >= 180.0)
-        {
-            return Err(format!(
-                "slot end mill angle {angle_deg}: expected angle in (0, 180)"
-            ));
-        }
+        let (body_source, face_source) = validate_slot_refs(&recipe.body, &recipe.face)?;
+        validate_slot_dimensions(&recipe)?;
+        validate_slot_seat_and_mill(&recipe.seat, recipe.end_mill)?;
         Ok(Self {
             body_source,
             face_source,
@@ -337,34 +351,46 @@ fn resolve_wider_seat(
     Ok(resolved)
 }
 
+fn resolve_cylindrical_seat(
+    sw: DatumLength,
+    sd: DatumLength,
+    width: f64,
+    params: &ParameterCollection<u64>,
+    label: &str,
+) -> Result<(f64, f64), String> {
+    let w = resolve_wider_seat(sw, width, params, label)?;
+    let d = positive(sd, params, &format!("{label} depth"))?;
+    Ok((w, d))
+}
+
 fn resolve_slot_seat(
     seat: &SlotSeat,
     width: f64,
-    parameters: &ParameterCollection<u64>,
+    params: &ParameterCollection<u64>,
 ) -> Result<ResolvedSlotSeat, String> {
-    match seat {
+    match *seat {
         SlotSeat::None => Ok(ResolvedSlotSeat::None),
         SlotSeat::Counterbore {
             width: sw,
             depth: sd,
-        } => Ok(ResolvedSlotSeat::Counterbore {
-            width: resolve_wider_seat(*sw, width, parameters, "counterbore")?,
-            depth: positive(*sd, parameters, "counterbore depth")?,
-        }),
+        } => {
+            let (width, depth) = resolve_cylindrical_seat(sw, sd, width, params, "counterbore")?;
+            Ok(ResolvedSlotSeat::Counterbore { width, depth })
+        }
         SlotSeat::Spotface {
             width: sw,
             depth: sd,
-        } => Ok(ResolvedSlotSeat::Spotface {
-            width: resolve_wider_seat(*sw, width, parameters, "spotface")?,
-            depth: positive(*sd, parameters, "spotface depth")?,
-        }),
+        } => {
+            let (width, depth) = resolve_cylindrical_seat(sw, sd, width, params, "spotface")?;
+            Ok(ResolvedSlotSeat::Spotface { width, depth })
+        }
         SlotSeat::Countersink {
             width: sw,
             angle_deg,
-        } => Ok(ResolvedSlotSeat::Countersink {
-            width: resolve_wider_seat(*sw, width, parameters, "countersink")?,
-            angle_deg: *angle_deg,
-        }),
+        } => {
+            let width = resolve_wider_seat(sw, width, params, "countersink")?;
+            Ok(ResolvedSlotSeat::Countersink { width, angle_deg })
+        }
     }
 }
 
@@ -375,17 +401,29 @@ pub(crate) fn validate_length_source_with_zero(
 ) -> Result<(), String> {
     length
         .validate_source()
-        .map_err(|cause| format!("{label} {length:?}: expected finite length source: {cause}"))?;
+        .map_err(|c| format!("{label} {length:?}: expected finite length source: {c}"))?;
     if length.parameter() == Some(0) {
         return Err(format!("{label}: expected nonzero parameter id"));
     }
-    if let DatumLength::Constant(v) = length {
-        if allow_zero && (!v.is_finite() || v < 0.0) {
-            return Err(format!("{label} {v}: expected finite nonnegative length"));
-        }
-        if !allow_zero && (!v.is_finite() || v <= 0.0) {
-            return Err(format!("{label} {v}: expected finite positive length"));
-        }
+    validate_constant_length(length, label, allow_zero)
+}
+
+fn validate_constant_length(
+    length: DatumLength,
+    label: &str,
+    allow_zero: bool,
+) -> Result<(), String> {
+    let DatumLength::Constant(v) = length else {
+        return Ok(());
+    };
+    let invalid = !v.is_finite() || if allow_zero { v < 0.0 } else { v <= 0.0 };
+    if invalid {
+        let kind = if allow_zero {
+            "nonnegative"
+        } else {
+            "positive"
+        };
+        return Err(format!("{label} {v}: expected finite {kind} length"));
     }
     Ok(())
 }
