@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! One sketch's browser row: choosing, opening and its menu.
+#[path = "browser_sketch_patterns.rs"]
+mod patterns;
 use super::*;
 use crate::accessible_controls::AccessibleControls;
 use crate::application::model_browser::relationships::RelatedRow;
+use patterns::{circular_patterns, rectangular_patterns};
 pub(super) fn sketch_row(
     ui: &Ui,
     state: &GuiCommandState,
@@ -84,105 +87,6 @@ fn draw_curve_on_face_row(ui: &Ui, id: u64, ordinal: u64, actions: &mut Vec<GuiS
         if ui.menu_row("Finish 3D Sketch") {
             actions.push(GuiShellAction::Command("Sketch3D.Finish"));
         }
-    }
-}
-fn circular_patterns(
-    ui: &Ui,
-    state: &GuiCommandState,
-    sketch: DocumentSketchId,
-    actions: &mut Vec<GuiShellAction>,
-) {
-    let Some(browser) = &state.browser else {
-        return;
-    };
-    let rows = browser
-        .circular_patterns
-        .iter()
-        .filter(|r| r.sketch == sketch)
-        .map(|r| (r.pattern.id.0, r.ordinal));
-    draw_pattern_list(
-        ui,
-        state,
-        (
-            "circular-pattern",
-            "##circular-pattern",
-            "Circular Pattern",
-            "Sketch.CircularPattern",
-        ),
-        rows,
-        actions,
-    );
-}
-fn rectangular_patterns(
-    ui: &Ui,
-    state: &GuiCommandState,
-    sketch: DocumentSketchId,
-    actions: &mut Vec<GuiShellAction>,
-) {
-    let Some(browser) = &state.browser else {
-        return;
-    };
-    let rows = browser
-        .rectangular_patterns
-        .iter()
-        .filter(|r| r.sketch == sketch)
-        .map(|r| (r.pattern.id.0, r.ordinal));
-    draw_pattern_list(
-        ui,
-        state,
-        (
-            "rectangular-pattern",
-            "##pattern",
-            "Rectangular Pattern",
-            "Sketch.RectangularPattern",
-        ),
-        rows,
-        actions,
-    );
-}
-fn draw_pattern_list(
-    ui: &Ui,
-    state: &GuiCommandState,
-    (id_pfx, sel_id, title, cmd): (&str, &str, &str, &'static str),
-    rows: impl Iterator<Item = (u64, usize)>,
-    actions: &mut Vec<GuiShellAction>,
-) {
-    ui.indent();
-    for (id, ordinal) in rows {
-        let _id = ui.push_id(format!("{id_pfx}-{id}"));
-        draw_pattern_row(
-            ui,
-            state,
-            sel_id,
-            &format!("{title}{ordinal}"),
-            cmd,
-            actions,
-        );
-    }
-    ui.unindent();
-}
-fn draw_pattern_row(
-    ui: &Ui,
-    state: &GuiCommandState,
-    sel_id: &str,
-    label: &str,
-    command: &'static str,
-    actions: &mut Vec<GuiShellAction>,
-) {
-    let pos = ui.cursor_screen_pos();
-    let action = GuiShellAction::Command(command);
-    let ok = action.dispatchable(state);
-    if crate::widget_abi::selectable(ui, sel_id, false, true)
-        && ui.is_mouse_double_clicked(MouseButton::Left)
-        && ok
-    {
-        actions.push(action.clone());
-    }
-    crate::widget_abi::literal_text(ui, pos, ui.style_color(StyleColor::Text), label);
-    if let Some(_p) = ui.item_menu(None)
-        && ui.menu_row_config("Edit Pattern").enabled(ok).build()
-    {
-        actions.push(action);
     }
 }
 fn sketch_activation(
@@ -342,11 +246,8 @@ impl SketchMenuCtx<'_> {
         } else {
             "Edit Sketch"
         };
-        let chosen = self
-            .ui
-            .menu_row_config(label)
-            .enabled(action.dispatchable(self.state))
-            .build();
+        let ok = action.dispatchable(self.state);
+        let chosen = self.ui.menu_row_config(label).enabled(ok).build();
         record_edit_bounds(self.ui, view);
         if chosen {
             actions.push(action);
@@ -364,7 +265,6 @@ impl SketchMenuCtx<'_> {
             self.ui,
             share_sketch_label(spatial, self.row.consumed_by.is_some()),
         );
-        // The window sets the line style, and a 3D sketch has only a color.
         if self
             .ui
             .menu_row_config("Properties")
@@ -384,15 +284,11 @@ impl SketchMenuCtx<'_> {
     }
     fn sketch_visibility_item(
         &self,
-        document: u64,
+        doc: u64,
         view: &mut BrowserView,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        let vis = GuiShellAction::SetSketchVisibility {
-            document,
-            sketch: self.row.id,
-            visible: !self.row.visible,
-        };
+        let vis = self.visibility_action(doc);
         let ok = vis.dispatchable(self.state);
         if self
             .ui
@@ -404,6 +300,13 @@ impl SketchMenuCtx<'_> {
             actions.push(vis);
         }
         record_vis_bounds(self.ui, view);
+    }
+    fn visibility_action(&self, document: u64) -> GuiShellAction {
+        GuiShellAction::SetSketchVisibility {
+            document,
+            sketch: self.row.id,
+            visible: !self.row.visible,
+        }
     }
     fn dimension_visibility_item(&self, document: u64, actions: &mut Vec<GuiShellAction>) {
         let shown = self.row.dimensions_shown;

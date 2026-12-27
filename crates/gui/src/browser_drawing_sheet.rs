@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Drawing browser sheet-branch rendering, context menus, double-click activation, and root paste menu.
+#[path = "browser_drawing_sheet_menus.rs"]
+mod sheet_menus;
 use crate::accessible_controls::AccessibleControls;
 use crate::application::workspace_layout::browser_view::BrowserView;
 use crate::browser::{browser_art, drawing_tree};
@@ -7,6 +9,7 @@ use crate::declarative::view_models::drawing::GuiDrawingDocument as DrawingDocum
 use crate::declarative::{drawing_table_rows::DrawingTableRow, drawing_view_rows::DrawingViewRows};
 use crate::{GuiCommandState, GuiDrawingSheetAction, GuiShellAction};
 use imgui::{MouseButton, StyleColor, TreeNodeToken, Ui};
+use sheet_menus::{SheetMenuCtx, push_sheet, sheet_expand_items};
 
 const DRAWING_ROOT_MENU: &str = "##drawing-root-menu";
 
@@ -184,7 +187,7 @@ pub(crate) fn sheet_branch_node<'a>(
     let sheet_index = branch - 1;
     let is_active = drawing.is_some_and(|doc| doc.active_sheet() == sheet_index);
     let token = draw_sheet_node(ui, (branch, label, is_active), expansion, view);
-    handle_sheet_clicks(ui, state, sheet_index, view, actions);
+    handle_sheet_clicks(ui, state.document, sheet_index, view, actions);
     open_sheet_popup(ui, (state, drawing), sheet_index, view, actions);
     token
 }
@@ -252,18 +255,17 @@ fn push_branch<'a>(
 
 fn handle_sheet_clicks(
     ui: &Ui,
-    state: &GuiCommandState,
+    document: Option<u64>,
     sheet_index: usize,
     view: &mut BrowserView,
     actions: &mut Vec<GuiShellAction>,
 ) {
     if ui.is_item_clicked() && !ui.is_item_toggled_open() {
-        view.selected_drawing_sheet = Some(sheet_index);
-        view.selected_row = None;
+        (view.selected_drawing_sheet, view.selected_row) = (Some(sheet_index), None);
         view.selected_drawing_view = None;
     }
     if sheet_double_clicked(ui)
-        && let Some(drawing) = state.document
+        && let Some(drawing) = document
     {
         push_sheet(
             actions,
@@ -279,10 +281,6 @@ fn sheet_double_clicked(ui: &Ui) -> bool {
     ui.is_item_hovered()
         && ui.is_mouse_double_clicked(MouseButton::Left)
         && !ui.is_item_toggled_open()
-}
-
-fn push_sheet(actions: &mut Vec<GuiShellAction>, act: GuiDrawingSheetAction) {
-    actions.push(GuiShellAction::DrawingSheet(act));
 }
 
 fn open_sheet_popup(
@@ -301,131 +299,6 @@ fn open_sheet_popup(
         && let (Some(drawing), Some(doc)) = (state.document, drawing)
     {
         SheetMenuCtx::new(ui, drawing, doc, sheet_index).draw(view, actions);
-    }
-}
-
-struct SheetMenuCtx<'a> {
-    ui: &'a Ui,
-    drawing: u64,
-    doc: &'a DrawingDocument,
-    sheet_index: usize,
-}
-
-impl<'a> SheetMenuCtx<'a> {
-    fn new(ui: &'a Ui, drawing: u64, doc: &'a DrawingDocument, sheet_index: usize) -> Self {
-        Self {
-            ui,
-            drawing,
-            doc,
-            sheet_index,
-        }
-    }
-
-    fn draw(&self, view: &mut BrowserView, actions: &mut Vec<GuiShellAction>) {
-        self.edit_items(view, actions);
-        self.ui.separator();
-        self.nav_items(actions);
-        self.ui.separator();
-        self.view_items(actions);
-        self.ui.separator();
-        sheet_expand_items(self.ui, view);
-    }
-
-    fn item(
-        &self,
-        label: &str,
-        enabled: bool,
-        act: GuiDrawingSheetAction,
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        if crate::accessibility::menu_item_enabled(self.ui, label, enabled) {
-            push_sheet(actions, act);
-        }
-    }
-
-    fn edit_items(&self, view: &mut BrowserView, actions: &mut Vec<GuiShellAction>) {
-        let (drawing, sheet_index) = (self.drawing, self.sheet_index);
-        let has_sheet = self.doc.sheets().get(sheet_index).is_some();
-        if crate::accessibility::menu_item(self.ui, "Copy") && has_sheet {
-            view.copied_drawing_sheet = true;
-            push_sheet(
-                actions,
-                GuiDrawingSheetAction::CopySheet {
-                    drawing,
-                    sheet_index,
-                },
-            );
-        }
-        let can_del = self.doc.sheets().len() > 1;
-        self.item(
-            "Delete",
-            can_del,
-            GuiDrawingSheetAction::DeleteSheet {
-                drawing,
-                sheet_index,
-            },
-            actions,
-        );
-    }
-
-    fn nav_items(&self, actions: &mut Vec<GuiShellAction>) {
-        let (drawing, sheet_index) = (self.drawing, self.sheet_index);
-        let (count, active) = (self.doc.sheets().len(), self.doc.active_sheet());
-        if crate::accessibility::menu_item_shortcut(
-            self.ui,
-            "Previous Sheet",
-            "Ctrl+Page Up",
-            active > 0,
-        ) {
-            push_sheet(actions, GuiDrawingSheetAction::PreviousSheet { drawing });
-        }
-        let next = active + 1 < count;
-        if crate::accessibility::menu_item_shortcut(self.ui, "Next Sheet", "Ctrl+Page Down", next) {
-            push_sheet(actions, GuiDrawingSheetAction::NextSheet { drawing });
-        }
-        self.item(
-            "Activate",
-            sheet_index != active,
-            GuiDrawingSheetAction::Activate {
-                drawing,
-                sheet_index,
-            },
-            actions,
-        );
-    }
-
-    fn view_items(&self, actions: &mut Vec<GuiShellAction>) {
-        let (drawing, sheet_index) = (self.drawing, self.sheet_index);
-        if crate::accessibility::menu_item(self.ui, "Base View") {
-            actions.push(GuiShellAction::Command("Drawing.BaseView"));
-        }
-        self.item(
-            "Create Sheet Format",
-            true,
-            GuiDrawingSheetAction::CreateFormat {
-                drawing,
-                sheet_index,
-            },
-            actions,
-        );
-        self.item(
-            "Edit Sheet",
-            true,
-            GuiDrawingSheetAction::EditSheet {
-                drawing,
-                sheet_index,
-            },
-            actions,
-        );
-    }
-}
-
-fn sheet_expand_items(ui: &Ui, view: &mut BrowserView) {
-    if crate::accessibility::menu_item(ui, "Expand All Children") {
-        view.set_expansion(true);
-    }
-    if crate::accessibility::menu_item(ui, "Collapse All Children") {
-        view.set_expansion(false);
     }
 }
 

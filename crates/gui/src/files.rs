@@ -88,51 +88,53 @@ impl GuiDocumentFiles {
         if std::mem::take(&mut self.menu_requested) {
             ui.open_popup("File");
         }
-        let menu = {
-            let [fill, _, _, text] = crate::theme::brand_action_colors(ui);
-            let _selected = ui.push_style_color(StyleColor::Header, fill);
-            let open = crate::widget_abi::popup_is_open(ui, c"File");
-            let _hovered = open.then(|| ui.push_style_color(StyleColor::HeaderHovered, fill));
-            let _text = open.then(|| ui.push_style_color(StyleColor::Text, text));
-            // Reserve the width before ImGui clips the two columns on first open,
-            // without re-triggering AutoFitFramesY on every open frame.
-            let padding = ui.clone_style().window_padding[0];
-            crate::widget_abi::window_size(
-                ui,
-                [FILE_MENU_WIDTH + 2. * padding, 0.],
-                imgui::Condition::Appearing,
-            );
-            ui.sub_menu("File")
-        };
-        if let Some(_menu) = menu {
-            menu_art::shadow(ui);
-            ui.columns(2, "file-menu-layout", false);
-            ui.set_column_width(0, 200.);
-            self.file_commands(ui, state, actions, icons);
-            ui.next_column();
-            ui.muted_text("Recent documents");
-            self.recent_menu.rows(ui, state, actions, icons);
-            ui.columns(1, "file-menu-layout-end", false);
-            ui.separator();
-            menu_art::command(ui, icons, IconGlyph::Preferences, true, || {
-                self.options_requested |= ui.menu_row(menu_art::label("Options..."));
-            });
-            menu_art::command(ui, icons, IconGlyph::Preferences, true, || {
-                self.check_updates_requested |=
-                    ui.menu_row(menu_art::label("Check for Updates..."));
-            });
-            menu_art::command(ui, icons, IconGlyph::WindowClose, true, || {
-                if ui.menu_row(menu_art::label("Exit")) {
-                    actions.push(GuiShellAction::Exit);
-                }
-            });
-            // Columns take their width from the menu, so keep the settled width on later frames.
-            crate::widget_abi::dummy(ui, [FILE_MENU_WIDTH, 0.]);
+        if let Some(_menu) = open_file_menu(ui) {
+            self.draw_file_menu_body(ui, state, actions, icons);
         }
         if show_key_tip {
             crate::ribbon_key_tips::badge(ui, "F");
         }
     }
+
+    fn draw_file_menu_body(
+        &mut self,
+        ui: &Ui,
+        state: &GuiCommandState,
+        actions: &mut Vec<GuiShellAction>,
+        icons: &GuiRibbonIcons,
+    ) {
+        menu_art::shadow(ui);
+        ui.columns(2, "file-menu-layout", false);
+        ui.set_column_width(0, 200.);
+        self.file_commands(ui, state, actions, icons);
+        ui.next_column();
+        ui.muted_text("Recent documents");
+        self.recent_menu.rows(ui, state, actions, icons);
+        ui.columns(1, "file-menu-layout-end", false);
+        ui.separator();
+        self.draw_file_menu_footer(ui, actions, icons);
+        crate::widget_abi::dummy(ui, [FILE_MENU_WIDTH, 0.]);
+    }
+
+    fn draw_file_menu_footer(
+        &mut self,
+        ui: &Ui,
+        actions: &mut Vec<GuiShellAction>,
+        icons: &GuiRibbonIcons,
+    ) {
+        menu_art::command(ui, icons, IconGlyph::Preferences, true, || {
+            self.options_requested |= ui.menu_row(menu_art::label("Options..."));
+        });
+        menu_art::command(ui, icons, IconGlyph::Preferences, true, || {
+            self.check_updates_requested |= ui.menu_row(menu_art::label("Check for Updates..."));
+        });
+        menu_art::command(ui, icons, IconGlyph::WindowClose, true, || {
+            if ui.menu_row(menu_art::label("Exit")) {
+                actions.push(GuiShellAction::Exit);
+            }
+        });
+    }
+
     fn file_commands(
         &mut self,
         ui: &Ui,
@@ -140,47 +142,65 @@ impl GuiDocumentFiles {
         actions: &mut Vec<GuiShellAction>,
         icons: &GuiRibbonIcons,
     ) {
-        use menu_art::command;
         let idle = !state.transaction_open;
         let document = state.document.is_some();
-        let opened = idle && document;
+        self.file_open_save_commands(ui, state, actions, icons, (idle, idle && document));
+        draw_unavailable_file_commands(ui, icons);
+        self.file_document_commands(ui, state, icons, document);
+    }
+
+    fn file_open_save_commands(
+        &mut self,
+        ui: &Ui,
+        state: &GuiCommandState,
+        actions: &mut Vec<GuiShellAction>,
+        icons: &GuiRibbonIcons,
+        (idle, opened): (bool, bool),
+    ) {
+        use menu_art::command;
         command(ui, icons, IconGlyph::NewPart, idle, || {
             self.new_menu_item(ui, state)
         });
         command(ui, icons, IconGlyph::Open, idle, || {
             self.open_menu_item(ui, state)
         });
+        self.file_save_close_commands(ui, state, actions, icons, opened);
+    }
+
+    fn file_save_close_commands(
+        &mut self,
+        ui: &Ui,
+        state: &GuiCommandState,
+        actions: &mut Vec<GuiShellAction>,
+        icons: &GuiRibbonIcons,
+        opened: bool,
+    ) {
+        use menu_art::command;
         command(ui, icons, IconGlyph::Save, opened, || {
             file_save_item(ui, state, actions)
         });
-        command(
-            ui,
-            icons,
-            IconGlyph::Save,
-            opened && !self.home_in_front,
-            || self.save_as_menu_item(ui, state),
-        );
+        let save_as = opened && !self.home_in_front;
+        command(ui, icons, IconGlyph::Save, save_as, || {
+            self.save_as_menu_item(ui, state)
+        });
         command(ui, icons, IconGlyph::WindowClose, opened, || {
             file_close_item(ui, state, actions)
         });
-        for (label, glyph) in [
-            ("Export", IconGlyph::Save),
-            ("Share", IconGlyph::Copy),
-            ("Manage", IconGlyph::Preferences),
-        ] {
-            command(ui, icons, glyph, false, || {
-                unavailable_file_item(ui, &menu_art::label(label), NOT_AVAILABLE)
-            });
-        }
-        command(
-            ui,
-            icons,
-            IconGlyph::TemplateDocument,
-            document && !self.home_in_front,
-            || self.document_properties_item(ui, state),
-        );
-        command(ui, icons, IconGlyph::Print, false, || {
-            unavailable_file_item(ui, &menu_art::label("Print"), NOT_AVAILABLE)
+    }
+
+    fn file_document_commands(
+        &mut self,
+        ui: &Ui,
+        state: &GuiCommandState,
+        icons: &GuiRibbonIcons,
+        document: bool,
+    ) {
+        let props = document && !self.home_in_front;
+        menu_art::command(ui, icons, IconGlyph::TemplateDocument, props, || {
+            self.document_properties_item(ui, state);
+        });
+        menu_art::command(ui, icons, IconGlyph::Print, false, || {
+            unavailable_file_item(ui, &menu_art::label("Print"), NOT_AVAILABLE);
         });
     }
     fn document_properties_item(&mut self, ui: &Ui, state: &GuiCommandState) {
@@ -285,17 +305,25 @@ impl GuiDocumentFiles {
         state: &GuiCommandState,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        let exit_saves = self.close_prompt.advance_application_exit(
-            state,
-            actions,
-            self.save_as.is_open() || self.first_saves.is_waiting(),
-        );
+        let busy = self.save_as.is_open() || self.first_saves.is_waiting();
+        let exit_saves = self
+            .close_prompt
+            .advance_application_exit(state, actions, busy);
         self.first_saves.extend(exit_saves);
         let routed = self.close_prompt.intercept(state, actions);
         self.apply_close_outcome(routed, actions);
         let answered = self.close_prompt.panel(ui, state);
         self.apply_close_outcome(answered, actions);
         self.next_first_save(state, actions);
+        self.finish_save_as_panel(ui, state, actions);
+    }
+
+    fn finish_save_as_panel(
+        &mut self,
+        ui: &Ui,
+        state: &GuiCommandState,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
         match self.save_as.panel(ui, state, actions) {
             Some(DialogEnd::Cancelled) => {
                 self.first_saves.cancel();
@@ -368,6 +396,28 @@ fn file_close_item(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellA
         actions.push(GuiShellAction::CloseDocument(
             oblikovati_api::wire::CloseDocumentArgs { id, force: false },
         ));
+    }
+}
+fn open_file_menu(ui: &Ui) -> Option<imgui::MenuToken<'_>> {
+    let [fill, _, _, text] = crate::theme::brand_action_colors(ui);
+    let _selected = ui.push_style_color(StyleColor::Header, fill);
+    let open = crate::widget_abi::popup_is_open(ui, c"File");
+    let _hovered = open.then(|| ui.push_style_color(StyleColor::HeaderHovered, fill));
+    let _text = open.then(|| ui.push_style_color(StyleColor::Text, text));
+    let padding = ui.clone_style().window_padding[0];
+    let size = [FILE_MENU_WIDTH + 2. * padding, 0.];
+    crate::widget_abi::window_size(ui, size, imgui::Condition::Appearing);
+    ui.sub_menu("File")
+}
+fn draw_unavailable_file_commands(ui: &Ui, icons: &GuiRibbonIcons) {
+    for (label, glyph) in [
+        ("Export", IconGlyph::Save),
+        ("Share", IconGlyph::Copy),
+        ("Manage", IconGlyph::Preferences),
+    ] {
+        menu_art::command(ui, icons, glyph, false, || {
+            unavailable_file_item(ui, &menu_art::label(label), NOT_AVAILABLE)
+        });
     }
 }
 #[cfg(test)]
