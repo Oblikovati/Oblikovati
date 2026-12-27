@@ -49,6 +49,9 @@ pub enum PartFeatureProgramError {
 }
 impl fmt::Display for PartFeatureProgramError {
     fn fmt(&self, output: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if let Some((kind, feature, cause)) = self.string_cause() {
+            return write!(output, "part {kind} {feature:?}: {cause}");
+        }
         match self {
             Self::Cancelled { completed } => write!(
                 output,
@@ -56,17 +59,24 @@ impl fmt::Display for PartFeatureProgramError {
             ),
             Self::Prism { feature, cause } => write!(output, "part feature {feature:?}: {cause}"),
             Self::Sweep { feature, cause } => write!(output, "part feature {feature:?}: {cause}"),
-            Self::Loft { feature, cause } => write!(output, "part Loft {feature:?}: {cause}"),
-            Self::Revolve { feature, cause } => {
-                write!(output, "part Revolve {feature:?}: {cause}")
-            }
-            Self::Coil { feature, cause } => write!(output, "part Coil {feature:?}: {cause}"),
-            Self::Emboss { feature, cause } => write!(output, "part Emboss {feature:?}: {cause}"),
-            Self::Mark { feature, cause } => write!(output, "part Mark {feature:?}: {cause}"),
-            Self::Rib { feature, cause } => write!(output, "part Rib {feature:?}: {cause}"),
-            Self::Decal { feature, cause } => write!(output, "part Decal {feature:?}: {cause}"),
+            Self::Revolve { feature, cause } => write!(output, "part Revolve {feature:?}: {cause}"),
             Self::Sequence(cause) => cause.fmt(output),
             Self::Reads(cause) => cause.fmt(output),
+            _ => unreachable!("handled by string_cause"),
+        }
+    }
+}
+
+impl PartFeatureProgramError {
+    fn string_cause(&self) -> Option<(&'static str, FeatureId, &str)> {
+        match self {
+            Self::Loft { feature, cause } => Some(("Loft", *feature, cause)),
+            Self::Coil { feature, cause } => Some(("Coil", *feature, cause)),
+            Self::Emboss { feature, cause } => Some(("Emboss", *feature, cause)),
+            Self::Mark { feature, cause } => Some(("Mark", *feature, cause)),
+            Self::Rib { feature, cause } => Some(("Rib", *feature, cause)),
+            Self::Decal { feature, cause } => Some(("Decal", *feature, cause)),
+            _ => None,
         }
     }
 }

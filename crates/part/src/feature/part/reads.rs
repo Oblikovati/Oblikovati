@@ -61,37 +61,57 @@ impl DocumentSnapshot {
     ) -> Result<Vec<(FeatureId, FeatureReadFootprint)>, PartFeatureProgramError> {
         let mut reads = Vec::new();
         for feature in self.work_geometry.features() {
-            let current =
-                match feature.definition() {
-                    PartFeatureDefinition::SketchPrism(definition) => definition
-                        .reads(self)
-                        .map_err(|cause| PartFeatureProgramError::Prism {
-                            feature: feature.id(),
-                            cause,
-                        })?,
-                    PartFeatureDefinition::SketchLoft(definition) => definition
-                        .reads(self)
-                        .map_err(|cause| PartFeatureProgramError::Loft {
-                            feature: feature.id(),
-                            cause,
-                        })?,
-                    PartFeatureDefinition::SketchRevolve(definition) => definition
-                        .reads(self)
-                        .map_err(|cause| PartFeatureProgramError::Revolve {
-                            feature: feature.id(),
-                            cause: Box::new(cause),
-                        })?,
-                    PartFeatureDefinition::SketchSweep(definition) => definition
-                        .reads(self)
-                        .map_err(|cause| PartFeatureProgramError::Sweep {
-                            feature: feature.id(),
-                            cause: Box::new(cause),
-                        })?,
-                    _ => continue,
-                };
-            reads.push((feature.id(), current));
+            if let Some(current) = self.sketch_body_read_footprint(feature)? {
+                reads.push((feature.id(), current));
+            }
         }
         Ok(reads)
+    }
+
+    fn sketch_body_read_footprint(
+        &self,
+        feature: &crate::feature::AuthoredFeature<PartFeatureDefinition>,
+    ) -> Result<Option<FeatureReadFootprint>, PartFeatureProgramError> {
+        let id = feature.id();
+        use PartFeatureDefinition as D;
+        match feature.definition() {
+            D::SketchPrism(d) => d.reads(self).map(Some).map_err(|c| prism_err(id, c)),
+            D::SketchLoft(d) => d.reads(self).map(Some).map_err(|c| loft_err(id, c)),
+            D::SketchRevolve(d) => d.reads(self).map(Some).map_err(|c| revolve_err(id, c)),
+            D::SketchSweep(d) => d.reads(self).map(Some).map_err(|c| sweep_err(id, c)),
+            _ => Ok(None),
+        }
+    }
+}
+
+fn prism_err(
+    feature: FeatureId,
+    cause: crate::feature::sketch_prism::SketchPrismError,
+) -> PartFeatureProgramError {
+    PartFeatureProgramError::Prism { feature, cause }
+}
+
+fn loft_err(feature: FeatureId, cause: String) -> PartFeatureProgramError {
+    PartFeatureProgramError::Loft { feature, cause }
+}
+
+fn revolve_err(
+    feature: FeatureId,
+    cause: crate::feature::sketch_revolve::SketchRevolveError,
+) -> PartFeatureProgramError {
+    PartFeatureProgramError::Revolve {
+        feature,
+        cause: Box::new(cause),
+    }
+}
+
+fn sweep_err(
+    feature: FeatureId,
+    cause: crate::feature::sketch_sweep::SketchSweepError,
+) -> PartFeatureProgramError {
+    PartFeatureProgramError::Sweep {
+        feature,
+        cause: Box::new(cause),
     }
 }
 

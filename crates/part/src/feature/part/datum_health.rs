@@ -8,22 +8,26 @@ use crate::feature::{
 pub(super) fn datum_health<Failure>(
     record: &FeatureHealthRecord<PartFeatureFailure<Failure>>,
 ) -> Option<FeatureHealthRecord<WorkGeometryError>> {
-    let status = match &record.status {
-        FeatureEvaluationStatus::Healthy => FeatureEvaluationStatus::Healthy,
-        FeatureEvaluationStatus::Suppressed => FeatureEvaluationStatus::Suppressed,
-        FeatureEvaluationStatus::ConditionFailed(error) => {
-            FeatureEvaluationStatus::ConditionFailed(error.clone())
-        }
-        FeatureEvaluationStatus::Blocked { drivers } => FeatureEvaluationStatus::Blocked {
-            drivers: drivers.clone(),
-        },
-        FeatureEvaluationStatus::Failed(
-            PartFeatureFailure::Datum(error) | PartFeatureFailure::Metadata(error),
-        ) => FeatureEvaluationStatus::Failed((**error).clone()),
-        FeatureEvaluationStatus::Failed(_) => return None,
-    };
     Some(FeatureHealthRecord {
         feature: record.feature,
-        status,
+        status: datum_status(&record.status)?,
     })
+}
+
+fn datum_status<Failure>(
+    status: &FeatureEvaluationStatus<PartFeatureFailure<Failure>>,
+) -> Option<FeatureEvaluationStatus<WorkGeometryError>> {
+    use FeatureEvaluationStatus as S;
+    match status {
+        S::Healthy => Some(S::Healthy),
+        S::Suppressed => Some(S::Suppressed),
+        S::ConditionFailed(e) => Some(S::ConditionFailed(e.clone())),
+        S::Blocked { drivers } => Some(S::Blocked {
+            drivers: drivers.clone(),
+        }),
+        S::Failed(PartFeatureFailure::Datum(e) | PartFeatureFailure::Metadata(e)) => {
+            Some(S::Failed((**e).clone()))
+        }
+        S::Failed(_) => None,
+    }
 }

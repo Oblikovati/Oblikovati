@@ -10,37 +10,47 @@ impl DocumentSnapshot {
     /// Identify inputs that need named-part replay before publication.
     /// Example: `snapshot.requires_named_part_replay()` before recompute.
     pub fn requires_named_part_replay(&self) -> bool {
-        if self.sketches.sketches().iter().any(|sketch| {
-            matches!(
-                sketch.placement(),
-                SketchPlacement::Face(_) | SketchPlacement::WrappedCylinder(_)
-            ) || matches!(
-                sketch.frame_edit().and_then(|edit| edit.origin.as_ref()),
-                Some(crate::document_sketch::SketchFrameOrigin::Topology(_))
+        self.sketches.sketches().iter().any(|s| {
+            sketch_needs_named_replay(
+                s.placement(),
+                s.frame_edit().and_then(|e| e.origin.as_ref()),
             )
-        }) {
-            return true;
-        }
-        self.work_geometry.features().iter().any(|feature| {
-            if let PartFeatureDefinition::WorkPoint(definition) = feature.definition() {
-                return definition.requires_named_part_replay();
-            }
-            if let PartFeatureDefinition::WorkAxis(definition) = feature.definition() {
-                return definition.requires_topology();
-            }
-            if let PartFeatureDefinition::WorkPlaneExtended(definition) = feature.definition() {
-                return definition.requires_topology();
-            }
-            let base = match feature.definition() {
-                PartFeatureDefinition::Offset { base, .. } => Some(base),
-                PartFeatureDefinition::ParallelThroughPoint(source) => Some(&source.base),
-                PartFeatureDefinition::AtAngleAboutAxis(source) => Some(&source.base),
-                _ => None,
-            };
-            matches!(
-                base,
-                Some(WorkPlaneReference::Face(_) | WorkPlaneReference::GoPrismFace(_))
-            )
-        })
+        }) || self
+            .work_geometry
+            .features()
+            .iter()
+            .any(|f| feature_requires_named_part_replay(f.definition()))
     }
+}
+
+fn sketch_needs_named_replay(
+    placement: SketchPlacement,
+    origin: Option<&crate::document_sketch::SketchFrameOrigin>,
+) -> bool {
+    matches!(
+        placement,
+        SketchPlacement::Face(_) | SketchPlacement::WrappedCylinder(_)
+    ) || matches!(
+        origin,
+        Some(crate::document_sketch::SketchFrameOrigin::Topology(_))
+    )
+}
+
+fn feature_requires_named_part_replay(definition: &PartFeatureDefinition) -> bool {
+    match definition {
+        PartFeatureDefinition::WorkPoint(d) => d.requires_named_part_replay(),
+        PartFeatureDefinition::WorkAxis(d) => d.requires_topology(),
+        PartFeatureDefinition::WorkPlaneExtended(d) => d.requires_topology(),
+        PartFeatureDefinition::Offset { base, .. } => is_face_plane_ref(base),
+        PartFeatureDefinition::ParallelThroughPoint(s) => is_face_plane_ref(&s.base),
+        PartFeatureDefinition::AtAngleAboutAxis(s) => is_face_plane_ref(&s.base),
+        _ => false,
+    }
+}
+
+fn is_face_plane_ref(reference: &WorkPlaneReference) -> bool {
+    matches!(
+        reference,
+        WorkPlaneReference::Face(_) | WorkPlaneReference::GoPrismFace(_)
+    )
 }

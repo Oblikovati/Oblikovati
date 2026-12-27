@@ -117,7 +117,90 @@ impl<Body, Failure> super::PartFeatureEvaluation<Body, Failure> {
         resolve_reference(&self.bodies, &self.body_lineage, feature, key, inspect)
             .map(|(_, value)| value)
     }
+}
 
+impl super::PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
+    pub(super) fn resolve_slot(
+        &self,
+        backend: &PartKernelEvaluator<'_>,
+        source: FeatureId,
+        key: &[u8],
+    ) -> Result<BodySlot, super::PartFeatureFailure<EvaluationFailure>> {
+        resolve_body_slot(&self.bodies, &self.body_lineage, backend, source, key)
+            .map_err(super::PartFeatureFailure::BodyReference)
+    }
+
+    pub(super) fn require_body(
+        &self,
+        slot: BodySlot,
+        label: &str,
+    ) -> Result<&NamedSolid, super::PartFeatureFailure<EvaluationFailure>> {
+        self.bodies.get(&slot).ok_or_else(|| {
+            super::PartFeatureFailure::BodyReference(format!(
+                "{label} {slot:?}: expected an active body"
+            ))
+        })
+    }
+
+    pub(super) fn require_opt_body(
+        &self,
+        slot: Option<BodySlot>,
+        label: &str,
+    ) -> Result<Option<&NamedSolid>, super::PartFeatureFailure<EvaluationFailure>> {
+        slot.map(|s| self.require_body(s, label)).transpose()
+    }
+
+    pub(super) fn load_bodies(
+        &self,
+        slots: &[BodySlot],
+        label: &str,
+    ) -> Result<Vec<&NamedSolid>, super::PartFeatureFailure<EvaluationFailure>> {
+        slots.iter().map(|&s| self.require_body(s, label)).collect()
+    }
+
+    pub(super) fn retire_slots(&mut self, slots: impl IntoIterator<Item = BodySlot>) {
+        for slot in slots {
+            self.bodies.remove(&slot);
+            self.body_lineage.retire(slot);
+        }
+    }
+
+    pub(super) fn verify_and_commit_replaced(
+        &mut self,
+        backend: &PartKernelEvaluator<'_>,
+        slot: BodySlot,
+        feature: FeatureId,
+        key: &[u8],
+        body: NamedSolid,
+    ) -> Result<(), super::PartFeatureFailure<EvaluationFailure>> {
+        backend
+            .verify_body_reference(&body, key)
+            .map_err(super::PartFeatureFailure::BodyReference)?;
+        self.commit_replaced_body(slot, feature, body)
+    }
+
+    pub(super) fn resolve_distinct_slots<'a>(
+        &self,
+        backend: &PartKernelEvaluator<'_>,
+        pairs: impl IntoIterator<Item = (FeatureId, &'a [u8])>,
+        seen: &mut std::collections::BTreeSet<BodySlot>,
+        label: &str,
+    ) -> Result<Vec<BodySlot>, super::PartFeatureFailure<EvaluationFailure>> {
+        let mut slots = Vec::new();
+        for (source, key) in pairs {
+            let slot = self.resolve_slot(backend, source, key)?;
+            if !seen.insert(slot) {
+                return Err(super::PartFeatureFailure::BodyReference(format!(
+                    "{label} {slot:?}: expected distinct bodies"
+                )));
+            }
+            slots.push(slot);
+        }
+        Ok(slots)
+    }
+}
+
+impl<Body, Failure> super::PartFeatureEvaluation<Body, Failure> {
     pub(super) fn commit_replaced_body(
         &mut self,
         slot: BodySlot,

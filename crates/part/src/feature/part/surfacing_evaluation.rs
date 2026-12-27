@@ -34,25 +34,29 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         feature: FeatureId,
         definition: &SurfacingFeatureDefinition,
     ) -> Option<BodySlot> {
-        let target_id = if let Some(fid) = definition.in_place_target_feature_id() {
-            (fid != feature).then_some(fid)?
-        } else {
-            let target_name = definition.in_place_target_feature_name()?;
-            snapshot
-                .work_geometry
-                .features()
-                .iter()
-                .find(|record| record.id() != feature && record.name() == target_name)
-                .map(|record| record.id())?
-        };
+        let target_id = in_place_target_id(snapshot, feature, definition)?;
         let mut live_slots = self
             .body_lineage
             .candidates(target_id)
             .filter(|slot| self.bodies.contains_key(slot));
         let slot = live_slots.next()?;
-        if live_slots.next().is_some() {
-            return None;
-        }
-        Some(slot)
+        live_slots.next().is_none().then_some(slot)
     }
+}
+
+fn in_place_target_id(
+    snapshot: &DocumentSnapshot,
+    feature: FeatureId,
+    definition: &SurfacingFeatureDefinition,
+) -> Option<FeatureId> {
+    if let Some(fid) = definition.in_place_target_feature_id() {
+        return (fid != feature).then_some(fid);
+    }
+    let target_name = definition.in_place_target_feature_name()?;
+    snapshot
+        .work_geometry
+        .features()
+        .iter()
+        .find(|record| record.id() != feature && record.name() == target_name)
+        .map(|record| record.id())
 }
