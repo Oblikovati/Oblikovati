@@ -105,30 +105,13 @@ impl<F: DocumentFiles> Workspace<F> {
     }
 
     /// Commit the tool that the last step finished. A refused commit gives the tool back.
-    pub(crate) fn commit_finished_tool(&mut self, mut res: CommandLineResult) -> CommandLineResult {
+    pub(crate) fn commit_finished_tool(&mut self, res: CommandLineResult) -> CommandLineResult {
         let Some(tool) = self.state.repl.take_pending_commit() else {
             return res;
         };
         match commit_tool_into_workspace(self, tool.as_ref()) {
-            Ok(msg) => {
-                self.state.repl.record_commit_message(&msg);
-                // The document can report more than the tool did, such as measured values.
-                let output = res.output.get_or_insert_default();
-                if output.last() != Some(&msg) {
-                    output.push(msg);
-                }
-                res
-            }
-            Err(err) => {
-                let reason = err.to_string();
-                self.state.repl.restore_active_tool(tool);
-                self.state.repl.record_rejection(&reason);
-                // The tool reported its end before the document refused the change.
-                res.output.as_mut().and_then(Vec::pop);
-                res.error = reason;
-                res.awaiting = true;
-                res
-            }
+            Ok(msg) => record_finished_commit(&mut self.state, res, msg),
+            Err(err) => restore_rejected_tool(&mut self.state, tool, res, err.to_string()),
         }
     }
 
@@ -140,13 +123,20 @@ impl<F: DocumentFiles> Workspace<F> {
             ToolStepOutcome::Rejected { reason } => {
                 return Err(self.reject_tool_commit(tool, reason));
             }
-            // The tool closed only a page of its panel, thus it has nothing to store yet.
             ToolStepOutcome::Continue { prompt, .. } => {
                 self.state.repl.restore_active_tool(tool);
                 return Ok(prompt);
             }
             _ => {}
         }
+        self.finish_active_tool_commit(tool, keep_open)
+    }
+
+    fn finish_active_tool_commit(
+        &mut self,
+        tool: Box<dyn InteractiveTool>,
+        keep_open: bool,
+    ) -> Result<String, WorkspaceError> {
         let message = match commit_tool_into_workspace(self, tool.as_ref()) {
             Ok(msg) => msg,
             Err(err) => {
@@ -154,6 +144,15 @@ impl<F: DocumentFiles> Workspace<F> {
                 return Err(err);
             }
         };
+        self.after_tool_committed(tool, message, keep_open)
+    }
+
+    fn after_tool_committed(
+        &mut self,
+        tool: Box<dyn InteractiveTool>,
+        message: String,
+        keep_open: bool,
+    ) -> Result<String, WorkspaceError> {
         self.state.repl.record_commit_message(&message);
         if keep_open {
             if let Err(reason) = restore_tool_for_apply(&mut self.state, tool) {
@@ -192,32 +191,63 @@ impl<F: DocumentFiles> Workspace<F> {
     }
 }
 
+fn record_finished_commit(
+    state: &mut WorkspaceState,
+    mut res: CommandLineResult,
+    msg: String,
+) -> CommandLineResult {
+    state.repl.record_commit_message(&msg);
+    let output = res.output.get_or_insert_default();
+    if output.last() != Some(&msg) {
+        output.push(msg);
+    }
+    res
+}
+
+fn restore_rejected_tool(
+    state: &mut WorkspaceState,
+    tool: Box<dyn InteractiveTool>,
+    mut res: CommandLineResult,
+    reason: String,
+) -> CommandLineResult {
+    state.repl.restore_active_tool(tool);
+    state.repl.record_rejection(&reason);
+    res.output.as_mut().and_then(Vec::pop);
+    res.error = reason;
+    res.awaiting = true;
+    res
+}
+
 fn restore_tool_for_apply(
     state: &mut WorkspaceState,
     mut fallback: Box<dyn InteractiveTool>,
 ) -> Result<(), String> {
-    if let ToolLaunchMode::Edit { target_id } = fallback.launch_mode()
-        && let Some(doc_id) = state.active_document_id()
-        && let Ok(fresh) = state.edit_feature_tool(doc_id, target_id)
-    {
+    if let Some(fresh) = reopen_fresh_tool_for_apply(state, fallback.as_ref()) {
         state.repl.restore_active_tool(fresh);
         return Ok(());
     }
-    // The clicks of a sheet command are used up; a second OK must not make the same view again.
-    let is_drawing = state
-        .active_document()
-        .is_some_and(|doc| doc.kind() == DocumentKind::Drawing);
-    if is_drawing
-        && fallback.launch_mode() == ToolLaunchMode::Create
-        && let Ok(fresh) = state.start_command_tool(fallback.command_id(), ToolLaunchMode::Create)
-    {
-        state.repl.restore_active_tool(fresh);
-        return Ok(());
-    }
-    // A tool that keeps its items would make the same feature again, thus it does not stay open.
     clear_selections(fallback.as_mut())?;
     state.repl.restore_active_tool(fallback);
     Ok(())
+}
+
+fn reopen_fresh_tool_for_apply(
+    state: &WorkspaceState,
+    fallback: &dyn InteractiveTool,
+) -> Option<Box<dyn InteractiveTool>> {
+    if let ToolLaunchMode::Edit { target_id } = fallback.launch_mode() {
+        let doc_id = state.active_document_id()?;
+        return state.edit_feature_tool(doc_id, target_id).ok();
+    }
+    let is_drawing = state
+        .active_document()
+        .is_some_and(|doc| doc.kind() == DocumentKind::Drawing);
+    if is_drawing && fallback.launch_mode() == ToolLaunchMode::Create {
+        return state
+            .start_command_tool(fallback.command_id(), ToolLaunchMode::Create)
+            .ok();
+    }
+    None
 }
 
 /// The feature that Apply made used the selected items. Without them, the next Apply or OK cannot
@@ -250,25 +280,36 @@ fn commit_tool_into_workspace<F: DocumentFiles>(
     ws: &mut Workspace<F>,
     tool: &dyn InteractiveTool,
 ) -> Result<String, WorkspaceError> {
-    let err = || WorkspaceError::Invalid("commit tool: no active document".into());
-    let doc_id = ws.state.active_document_id().ok_or_else(err)?;
+    let doc_id = ws.state.active_document_id();
+    let doc_id =
+        doc_id.ok_or_else(|| WorkspaceError::Invalid("commit tool: no active document".into()))?;
     let kind = ws.state.require_document(doc_id)?.kind();
     let values = tool.commit_values();
     match kind {
-        DocumentKind::Part => {
-            let source = ws.panel_source(doc_id, tool.command_id(), &values)?;
-            let filled = (&tool.panel_spec(), &values);
-            commit_part_tool(&mut ws.state, doc_id, tool, filled, source)
-        }
+        DocumentKind::Part => commit_part_with_source(ws, doc_id, tool, &values),
         DocumentKind::Assembly => commit_tool_into_assembly(ws, doc_id, tool, &values),
         DocumentKind::Drawing => {
             crate::workspace_drawing_commit::commit_drawing_tool(ws, doc_id, tool, &values)
         }
-        DocumentKind::Presentation => Err(WorkspaceError::Invalid(format!(
-            "commit {:?}: expected a part, an assembly, or a drawing, got a presentation",
-            tool.command_id()
-        ))),
+        DocumentKind::Presentation => Err(presentation_commit_err(tool.command_id())),
     }
+}
+
+fn presentation_commit_err(command_id: &str) -> WorkspaceError {
+    WorkspaceError::Invalid(format!(
+        "commit {command_id:?}: expected a part, an assembly, or a drawing, got a presentation"
+    ))
+}
+
+fn commit_part_with_source<F: DocumentFiles>(
+    ws: &mut Workspace<F>,
+    doc_id: DocumentId,
+    tool: &dyn InteractiveTool,
+    values: &BTreeMap<String, PanelValue>,
+) -> Result<String, WorkspaceError> {
+    let source = ws.panel_source(doc_id, tool.command_id(), values)?;
+    let filled = (&tool.panel_spec(), values);
+    commit_part_tool(&mut ws.state, doc_id, tool, filled, source)
 }
 
 /// An assembly has sketches and work features too, and they use the tools of a part.
@@ -278,23 +319,19 @@ fn commit_tool_into_assembly<F: DocumentFiles>(
     tool: &dyn InteractiveTool,
     values: &BTreeMap<String, PanelValue>,
 ) -> Result<String, WorkspaceError> {
-    let command = tool.command_id();
-    let drawn = crate::workspace_sketch_commit::try_commit_in_assembly(
-        &mut ws.state,
-        doc_id,
-        command,
-        values,
-    );
-    if let Some(done) = drawn {
+    let cmd = tool.command_id();
+    if let Some(done) =
+        crate::workspace_sketch_commit::try_commit_in_assembly(&mut ws.state, doc_id, cmd, values)
+    {
         return done;
     }
-    if is_work_feature(command) {
+    if is_work_feature(cmd) {
         let filled = (&tool.panel_spec(), values);
-        return ws.state.on_sketch_owner(doc_id, |state| {
-            commit_part_tool(state, doc_id, tool, filled, None)
-        })?;
+        return ws
+            .state
+            .on_sketch_owner(doc_id, |s| commit_part_tool(s, doc_id, tool, filled, None))?;
     }
-    commit_assembly_tool(ws, doc_id, command, values)
+    commit_assembly_tool(ws, doc_id, cmd, values)
 }
 
 /// An assembly can have its own work planes, axes, and points, and no other part feature (#4428).
@@ -316,35 +353,42 @@ fn commit_part_tool(
             state, doc_id, target_id, spec, values, source,
         );
     }
-    if PartDocument::has_editor(tool.command_id()) {
-        let command = tool.command_id();
-        state.edit_part(doc_id, &spec.title, |part| {
-            part.adopt_editor(command, values)
-        })?;
-        state.evaluate_part(doc_id)?;
-        return Ok(format!("Stored the changes of {}", spec.title));
+    let command = tool.command_id();
+    if PartDocument::has_editor(command) {
+        return commit_part_editor(state, doc_id, command, &spec.title, values);
     }
-    if tool.command_id().starts_with("Sketch3D.") {
+    commit_part_create(state, doc_id, command, (spec, values), source)
+}
+
+fn commit_part_editor(
+    state: &mut WorkspaceState,
+    doc_id: DocumentId,
+    command: &str,
+    title: &str,
+    values: &BTreeMap<String, PanelValue>,
+) -> Result<String, WorkspaceError> {
+    state.edit_part(doc_id, title, |part| part.adopt_editor(command, values))?;
+    state.evaluate_part(doc_id)?;
+    Ok(format!("Stored the changes of {title}"))
+}
+
+fn commit_part_create(
+    state: &mut WorkspaceState,
+    doc_id: DocumentId,
+    command: &str,
+    (spec, values): (&PropertyPanelSpec, &BTreeMap<String, PanelValue>),
+    source: Option<LoadedSource>,
+) -> Result<String, WorkspaceError> {
+    if command.starts_with("Sketch3D.") {
         return crate::workspace_sketch3d_commit::commit_sketch3d_repl_tool(
-            state,
-            doc_id,
-            tool.command_id(),
-            spec,
-            values,
+            state, doc_id, command, spec, values,
         );
     }
-    let sketch_commit =
-        crate::workspace_sketch_commit::try_commit(state, doc_id, tool.command_id(), values);
-    if let Some(committed) = sketch_commit {
-        return committed;
+    if let Some(done) = crate::workspace_sketch_commit::try_commit(state, doc_id, command, values) {
+        return done;
     }
     crate::part_panel_commit::commit_part_feature_create(
-        state,
-        doc_id,
-        tool.command_id(),
-        spec,
-        values,
-        source,
+        state, doc_id, command, spec, values, source,
     )
 }
 

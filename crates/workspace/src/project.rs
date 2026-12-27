@@ -58,38 +58,47 @@ impl DesignProject {
         self.design_data = Some(folder.into());
     }
 
+    /// Return the human-readable name of this design project.
     pub fn name(&self) -> &str {
         &self.name
     }
 
+    /// Return the configured workspace root directory, if any.
     pub fn root(&self) -> Option<&Path> {
         self.root.as_deref()
     }
 
+    /// Set the workspace root directory for resolving relative references.
     pub fn set_root(&mut self, root: impl Into<PathBuf>) {
         self.root = Some(root.into());
     }
 
+    /// Return the ordered list of workspace search paths.
     pub fn search_paths(&self) -> &[PathBuf] {
         &self.search_paths
     }
 
+    /// Append a unique directory to the project search paths.
     pub fn add_search_path(&mut self, path: impl Into<PathBuf>) {
         push_unique(&mut self.search_paths, path.into());
     }
 
+    /// Return the ordered list of read-only library paths.
     pub fn library_paths(&self) -> &[PathBuf] {
         &self.library_paths
     }
 
+    /// Append a unique directory to the project library paths.
     pub fn add_library_path(&mut self, path: impl Into<PathBuf>) {
         push_unique(&mut self.library_paths, path.into());
     }
 
+    /// Return the ordered list of document template search paths.
     pub fn template_paths(&self) -> &[PathBuf] {
         &self.template_paths
     }
 
+    /// Append a unique directory to the project template paths.
     pub fn add_template_path(&mut self, path: impl Into<PathBuf>) {
         push_unique(&mut self.template_paths, path.into());
     }

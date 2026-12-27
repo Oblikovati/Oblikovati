@@ -108,21 +108,27 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.set_all_constraint_marks(visible)?;
             return Ok(true);
         }
-        let toggled = self.workspace.toggle_sketch_marks(command);
-        let Some(shown) = toggled.map_err(|cause| cause.to_string())? else {
+        let Some(shown) = self
+            .workspace
+            .toggle_sketch_marks(command)
+            .map_err(|c| c.to_string())?
+        else {
             return Ok(false);
         };
-        // The command hides all marks, thus also those that show only because they are new.
         if !shown && command == "Sketch.ShowConstraints" {
             self.frame.created_marks.hide_all();
         }
         self.sync_display_from_workspace()?;
-        let state = if shown { "visible" } else { "hidden" };
-        self.status_message = match command {
-            "Sketch.ShowConstraints" => format!("Constraint marks are {state}"),
-            _ => format!("Degrees of freedom are {state}"),
-        };
+        self.status_message = marks_status_message(command, shown);
         Ok(true)
+    }
+}
+
+fn marks_status_message(command: &str, shown: bool) -> String {
+    let state = if shown { "visible" } else { "hidden" };
+    match command {
+        "Sketch.ShowConstraints" => format!("Constraint marks are {state}"),
+        _ => format!("Degrees of freedom are {state}"),
     }
 }
 
@@ -134,6 +140,8 @@ fn all_marks_command(command: &str) -> Option<bool> {
         _ => None,
     }
 }
+
+type PlacedLabel = ([i32; 2], Option<[[i32; 2]; 2]>);
 
 /// The view that shows the marks, and the conditions for the marks of the open sketch.
 struct MarkProjection<'a> {
@@ -163,21 +171,7 @@ impl MarkProjection<'_> {
         let SketchAnnotation::Dimension(label) = row else {
             return None;
         };
-        let mut line = self.segment(label.line);
-        let mut pixel = self.pixel(label.at)?;
-        if let Some((_, offset)) = self.dragged.filter(|(id, _)| self.owns(label, *id)) {
-            pixel = add(pixel, offset);
-            // The line of a radius ends at the curve, thus only a line with witnesses moves. A
-            // curved line gets its new radius when the label has its place.
-            let moves = label.witnesses.is_some() && label.bend.is_empty();
-            line = line.map(|line| {
-                if moves {
-                    shifted_line(line, offset)
-                } else {
-                    line
-                }
-            });
-        }
+        let (pixel, line) = self.placed_label(label)?;
         Some(GuiDimensionLabel {
             pixel,
             line,
@@ -193,6 +187,17 @@ impl MarkProjection<'_> {
             },
             edit: self.editor(label),
         })
+    }
+
+    fn placed_label(&self, label: &SketchDimensionLabel) -> Option<PlacedLabel> {
+        let mut line = self.segment(label.line);
+        let mut pixel = self.pixel(label.at)?;
+        if let Some((_, offset)) = self.dragged.filter(|(id, _)| self.owns(label, *id)) {
+            pixel = add(pixel, offset);
+            let moves = label.witnesses.is_some() && label.bend.is_empty();
+            line = line.map(|l| if moves { shifted_line(l, offset) } else { l });
+        }
+        Some((pixel, line))
     }
 
     /// A dimension that is not in the document has no value to edit.
@@ -232,22 +237,34 @@ impl MarkProjection<'_> {
         else {
             return None;
         };
-        let of_selection = related.iter().any(|id| self.selected.contains(id));
-        let shown = *shown || of_selection || self.created.shows(*sketch, *constraint);
-        let in_open = self.open == Some(*sketch) && shown;
-        if !in_open && !self.spatial.shows(*sketch, *constraint, text) {
+        if !self.is_relation_shown(*sketch, *constraint, text, related, *shown) {
             return None;
         }
+        let selected =
+            self.chosen.contains(constraint) || self.spatial.is_selected(*sketch, *constraint);
         Some(GuiConstraintGlyph {
             sketch: DocumentSketchId(*sketch),
             constraint: SketchConstraintId(*constraint),
             related: related.iter().copied().map(SketchLocalEntityId).collect(),
             pixel: self.pixel(*at)?,
             text: (*text).to_owned(),
-            selected: self.chosen.contains(constraint)
-                || self.spatial.is_selected(*sketch, *constraint),
+            selected,
             hovered: self.hovered == Some(*constraint),
         })
+    }
+
+    fn is_relation_shown(
+        &self,
+        sketch: u64,
+        constraint: u64,
+        text: &str,
+        related: &[u64],
+        shown: bool,
+    ) -> bool {
+        let of_selection = related.iter().any(|id| self.selected.contains(id));
+        let shown = shown || of_selection || self.created.shows(sketch, constraint);
+        let in_open = self.open == Some(sketch) && shown;
+        in_open || self.spatial.shows(sketch, constraint, text)
     }
 
     fn freedom(&self, row: &SketchAnnotation) -> Option<GuiFreedomMark> {
@@ -260,20 +277,18 @@ impl MarkProjection<'_> {
         else {
             return None;
         };
-        if self.open != Some(*sketch) {
-            return None;
-        }
-        let pixel = self.pixel(*at)?;
-        let tips = tips.iter().filter_map(|tip| self.pixel(*tip));
-        Some(GuiFreedomMark {
-            kind: if *rotation {
-                GuiFreedomIndicatorKind::Rotation
-            } else {
-                GuiFreedomIndicatorKind::Translation
-            },
-            pixel,
-            axes: tips.filter_map(|tip| screen_axis(pixel, tip)).collect(),
-        })
+        let pixel = (*sketch == self.open?).then(|| self.pixel(*at)).flatten()?;
+        let axes = tips
+            .iter()
+            .filter_map(|t| self.pixel(*t))
+            .filter_map(|t| screen_axis(pixel, t))
+            .collect();
+        let kind = if *rotation {
+            GuiFreedomIndicatorKind::Rotation
+        } else {
+            GuiFreedomIndicatorKind::Translation
+        };
+        Some(GuiFreedomMark { kind, pixel, axes })
     }
 }
 

@@ -49,23 +49,39 @@ pub fn run_desktop_documents_with_automation(
     listen: Option<&str>,
 ) -> Result<HeadSummary, String> {
     let mut desktop = init_desktop_runtime(documents)?;
-    let (mut ctx, wake) = NativeLoopContext::open(&desktop)?;
-    desktop.frame.takes_pictures = true;
-    if let Ok(initial_extent) = ctx.view.drawable_extent() {
-        desktop.sync_window_extent(initial_extent);
-    }
-    if listen.is_some() {
-        ctx.settle_for_capture(&mut desktop)?;
-    }
+    let (mut ctx, wake) = open_prepared_context(&mut desktop, listen.is_some())?;
     let mut addins = NativeAddInBridge::start_from_environment(WindowWake(wake.clone()))?;
     let outcome = AutomationClients::listen(listen, wake)
         .and_then(|mut clients| ctx.run(&mut desktop, &mut clients, &mut addins, options));
     // An add-in must stop before its host window, also after a failed frame.
     let retired = addins.finish(&mut desktop, &mut ctx);
     ctx.view.close();
+    combine_shutdown_results(outcome, retired, ctx.state.summary)
+}
+
+fn open_prepared_context(
+    desktop: &mut DesktopRuntime<NativeDocumentFiles>,
+    settle: bool,
+) -> Result<(NativeLoopContext, ViewportWake), String> {
+    let (mut ctx, wake) = NativeLoopContext::open(desktop)?;
+    desktop.frame.takes_pictures = true;
+    if let Ok(initial_extent) = ctx.view.drawable_extent() {
+        desktop.sync_window_extent(initial_extent);
+    }
+    if settle {
+        ctx.settle_for_capture(desktop)?;
+    }
+    Ok((ctx, wake))
+}
+
+fn combine_shutdown_results(
+    outcome: Result<(), String>,
+    retired: Result<(), String>,
+    summary: HeadSummary,
+) -> Result<HeadSummary, String> {
     match (outcome, retired) {
         (Err(run), Err(stop)) => Err(format!("{run}; {stop}")),
-        (outcome, retired) => outcome.and(retired).map(|()| ctx.state.summary),
+        (outcome, retired) => outcome.and(retired).map(|()| summary),
     }
 }
 
@@ -132,9 +148,7 @@ impl NativeLoopContext {
         options: HeadOptions,
     ) -> Result<(), String> {
         sync_live_viewport_camera(desktop, &self.view);
-        clients.answer(self, desktop, addins);
-        clients.publish(&addins.poll(desktop, self)?);
-        clients.tell_all(&addins.take_changes());
+        self.poll_clients_and_addins(desktop, clients, addins)?;
         pump_window_events(desktop, &mut self.view, &mut self.accessibility)?;
         #[cfg(target_os = "macos")]
         drain_macos_lifecycle(desktop);
@@ -143,6 +157,18 @@ impl NativeLoopContext {
             clients.publish(&addins.route(desktop.take_viewport_pick_events()));
             sleep_if_interactive(options);
         }
+        Ok(())
+    }
+
+    fn poll_clients_and_addins(
+        &mut self,
+        desktop: &mut DesktopRuntime<NativeDocumentFiles>,
+        clients: &mut AutomationClients,
+        addins: &mut AddIns,
+    ) -> Result<(), String> {
+        clients.answer(self, desktop, addins);
+        clients.publish(&addins.poll(desktop, self)?);
+        clients.tell_all(&addins.take_changes());
         Ok(())
     }
 
@@ -168,6 +194,22 @@ impl NativeLoopContext {
         if self.view.is_presentable() {
             previews::keep_front_picture(&mut self.view, desktop, self.state.presented_document)?;
         }
+        let (extent, elapsed, gui_output) = self.step_desktop_gui(desktop)?;
+        self.upload_and_update_accessibility(desktop, extent, &gui_output)?;
+        self.state.summary.attempts = self.state.summary.attempts.saturating_add(1);
+        let presented = self.submit_and_present(desktop, &gui_output.draws);
+        self.drawings.step(desktop, &self.renderer, elapsed);
+        if self.view.is_presentable() {
+            presented
+        } else {
+            Ok(())
+        }
+    }
+
+    fn step_desktop_gui(
+        &mut self,
+        desktop: &mut DesktopRuntime<NativeDocumentFiles>,
+    ) -> Result<([u32; 2], f32, oblikovati_gui::GuiFrameOutput), String> {
         let extent = self.view.drawable_extent()?;
         let scale = [self.view.backing_scale(), self.view.backing_scale()];
         desktop.frame.window_maximized = self.view.window_maximized()?;
@@ -176,23 +218,22 @@ impl NativeLoopContext {
         if let Some(action) = gui_output.window_action {
             self.view.window_action(viewport_window_action(action))?;
         }
+        Ok((extent, elapsed, gui_output))
+    }
+
+    fn upload_and_update_accessibility(
+        &mut self,
+        desktop: &mut DesktopRuntime<NativeDocumentFiles>,
+        extent: [u32; 2],
+        gui_output: &oblikovati_gui::GuiFrameOutput,
+    ) -> Result<(), String> {
         self.refresh_compiler_resources(&gui_output.draws.resources)?;
         desktop.draw_requested_pictures(&self.renderer);
         desktop.draw_window_tiles(&self.renderer);
         upload_viewport_state(&mut self.view, desktop, &mut self.state.last_title)?;
         let semantics = desktop.frame_semantics(extent);
-        // A screen reader must find one active window (#4421).
         let active = !self.drawings.hold(desktop.active_document_number());
-        update_accessibility(&mut self.accessibility, &self.view, semantics, active)?;
-        self.state.summary.attempts = self.state.summary.attempts.saturating_add(1);
-        let presented = self.submit_and_present(desktop, &gui_output.draws);
-        self.drawings.step(desktop, &self.renderer, elapsed);
-        // The window can become hidden during the frame. That ended the application (#4308).
-        if self.view.is_presentable() {
-            presented
-        } else {
-            Ok(())
-        }
+        update_accessibility(&mut self.accessibility, &self.view, semantics, active)
     }
 
     fn submit_and_present(

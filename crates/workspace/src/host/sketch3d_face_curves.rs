@@ -47,8 +47,8 @@ impl FaceCurveSolver<'_> {
         request: &AddSketch3DSurfaceCurveArgs,
     ) -> Result<Option<(usize, Vec<Path>)>, DomainError> {
         let faces = request.face_refs.as_deref().unwrap_or_default();
-        let works = request.work_refs.as_deref().unwrap_or_default();
         if request.kind == "intersection" {
+            let works = request.work_refs.as_deref().unwrap_or_default();
             let names: Vec<&str> = faces.iter().chain(works).map(String::as_str).collect();
             return self.intersection(&names);
         }
@@ -141,11 +141,12 @@ impl FaceCurveSolver<'_> {
             "" | "closestPoint" => self.evaluated.path_on_face(&face.key, &source, None),
             "alongVector" => {
                 let along = self.direction(request)?;
-                (self.evaluated).path_on_face(&face.key, &source, Some(along))
+                self.evaluated.path_on_face(&face.key, &source, Some(along))
             }
             "wrap" => {
                 let [origin, x, y, _] = self.plane(&request.wrap_plane_ref)?;
-                (self.evaluated).wrapped_path_on_face(&face.key, &source, [origin, x, y])
+                self.evaluated
+                    .wrapped_path_on_face(&face.key, &source, [origin, x, y])
             }
             other => Err(refused(
                 "projectionType",
@@ -172,14 +173,20 @@ impl FaceCurveSolver<'_> {
     /// The direction of the request, or that of the first line or plane in `workRefs`.
     fn direction(&self, request: &AddSketch3DSurfaceCurveArgs) -> Result<Vec3, DomainError> {
         if let Some(raw) = request.project_direction.as_deref() {
-            let expected = || refused("projectDirection", format!("[x, y, z], got {raw:?}"));
-            return Vec3::try_from(raw).map_err(|_| expected());
+            return Vec3::try_from(raw)
+                .map_err(|_| refused("projectDirection", format!("[x, y, z], got {raw:?}")));
         }
         let works = request.work_refs.as_deref().unwrap_or_default();
-        let Some(name) = works.iter().find(|name| !name.trim().is_empty()) else {
-            let expected = "projectDirection or a line in workRefs for alongVector";
-            return Err(refused("projectToSurface", expected.into()));
-        };
+        let name = works.iter().find(|n| !n.trim().is_empty()).ok_or_else(|| {
+            refused(
+                "projectToSurface",
+                "projectDirection or a line in workRefs for alongVector".into(),
+            )
+        })?;
+        self.work_ref_direction(name)
+    }
+
+    fn work_ref_direction(&self, name: &str) -> Result<Vec3, DomainError> {
         if let Ok([_, _, _, normal]) = self.plane(name) {
             return Ok(normal);
         }

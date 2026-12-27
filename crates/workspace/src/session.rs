@@ -29,6 +29,7 @@ pub struct PresentationDocument {
 }
 
 impl PresentationDocument {
+    /// Create a new empty presentation document with the given identifier and display name.
     pub fn new(id: DocumentId, display_name: impl Into<String>) -> Self {
         Self {
             base: DocumentBase::new(id, display_name),
@@ -39,6 +40,7 @@ impl PresentationDocument {
         }
     }
 
+    /// Wrap a raw presentation package loaded from disk while preserving its original entries.
     pub fn from_package(id: DocumentId, pkg: RawDocumentPackage) -> Self {
         let name = pkg.manifest().display_name.clone();
         Self {
@@ -50,30 +52,36 @@ impl PresentationDocument {
         }
     }
 
+    /// Borrow the presentation document's parameter sheet.
     pub fn parameters(&self) -> &ParameterSheet {
         &self.parameters
     }
 
+    /// Mutably borrow the parameter sheet, marking the document dirty and bumping generation.
     pub fn parameters_mut(&mut self) -> &mut ParameterSheet {
         self.base.mark_dirty();
         self.generation += 1;
         &mut self.parameters
     }
 
+    /// Borrow the presentation document's material and appearance assets.
     pub fn assets(&self) -> &DocumentAssets {
         &self.assets
     }
 
+    /// Mutably borrow the asset library, marking the document dirty and bumping generation.
     pub fn assets_mut(&mut self) -> &mut DocumentAssets {
         self.base.mark_dirty();
         self.generation += 1;
         &mut self.assets
     }
 
+    /// Return the preserved raw package when this presentation was loaded from storage.
     pub fn preserved_package(&self) -> Option<&RawDocumentPackage> {
         self.preserved_package.as_ref()
     }
 
+    /// Return the monotonically increasing edit generation counter.
     pub const fn generation(&self) -> u64 {
         self.generation
     }
@@ -122,6 +130,7 @@ pub struct DocumentSession<D: Document> {
 }
 
 impl<D: Document> DocumentSession<D> {
+    /// Wrap a document aggregate in a transactional session with bounded undo history.
     pub fn new(
         document: D,
         path: Option<PathBuf>,
@@ -143,34 +152,42 @@ impl<D: Document> DocumentSession<D> {
         }
     }
 
+    /// Borrow the current document aggregate snapshot.
     pub fn document(&self) -> &D {
         self.history.current()
     }
 
+    /// Return the session-scoped identifier of this document.
     pub fn id(&self) -> DocumentId {
         self.history.current().base().id()
     }
 
+    /// Return the document kind.
     pub fn kind(&self) -> DocumentKind {
         self.history.current().kind()
     }
 
+    /// Return the persistent internal GUID of this document.
     pub fn guid(&self) -> DocumentGuid {
         self.identity.internal_name
     }
 
+    /// Return the file identity metadata for this document.
     pub fn identity(&self) -> &FileIdentity {
         &self.identity
     }
 
+    /// Return the filesystem path if this document has been saved or loaded from disk.
     pub fn path(&self) -> Option<&Path> {
         self.path.as_deref()
     }
 
+    /// Return the user-visible display name of this document.
     pub fn display_name(&self) -> &str {
         &self.history.current().base().metadata().display_name
     }
 
+    /// Update the document display name in a committed history step.
     pub fn set_display_name(&mut self, name: impl Into<String>) {
         if let Ok(doc) = self.history.begin_transaction() {
             doc.base_mut().metadata_mut().display_name = name.into();
@@ -178,12 +195,14 @@ impl<D: Document> DocumentSession<D> {
         }
     }
 
+    /// Record the saved filesystem path and identity and mark the current generation clean.
     pub fn adopt_saved(&mut self, path: PathBuf, identity: FileIdentity) {
         self.path = Some(path);
         self.identity = identity;
         self.saved_generation = Some(self.history.generation());
     }
 
+    /// Return the monotonically increasing edit generation counter.
     pub const fn generation(&self) -> u64 {
         self.history.generation()
     }
@@ -200,26 +219,32 @@ impl<D: Document> DocumentSession<D> {
         self.saved_generation.unwrap_or(0) != self.history.generation()
     }
 
+    /// Return `true` when the current generation has not yet been evaluated.
     pub fn requires_update(&self) -> bool {
         self.evaluated_generation != Some(self.history.generation())
     }
 
+    /// Mark the current edit generation as evaluated.
     pub fn mark_evaluated(&mut self) {
         self.evaluated_generation = Some(self.history.generation());
     }
 
+    /// Return `true` while an explicit transaction is open on this session.
     pub fn in_transaction(&self) -> bool {
         self.open_tx_name.is_some()
     }
 
+    /// Return the name of the currently open transaction, if any.
     pub fn open_transaction_name(&self) -> Option<&str> {
         self.open_tx_name.as_deref()
     }
 
+    /// Return `true` when at least one committed edit can be undone.
     pub fn can_undo(&self) -> bool {
         self.history.can_undo()
     }
 
+    /// Return `true` when at least one undone edit can be redone.
     pub fn can_redo(&self) -> bool {
         self.history.can_redo()
     }

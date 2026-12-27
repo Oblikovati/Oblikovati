@@ -25,33 +25,42 @@ pub(super) fn list_doc_file_refs(ws: &WorkspaceState, request: &[u8]) -> Result<
     })?;
     let refs = collect_raw_refs(doc)
         .into_iter()
-        .map(|target| {
-            let was_replaced = is_replaced(ws, id, &target);
-            let found = doc_path_exists(ws, &target);
-            DocumentFileReferenceInfo {
-                display_name: file_basename(&target),
-                full_file_name: target,
-                status: ref_status(was_replaced, found),
-                document_found: found,
-                different_document: false,
-            }
-        })
+        .map(|target| doc_file_ref_info(ws, id, target))
         .collect();
     encode_wire_reply(&ListDocumentFileReferencesResult {
         references: Some(refs),
     })
 }
 
+fn doc_file_ref_info(
+    ws: &WorkspaceState,
+    id: DocumentId,
+    target: String,
+) -> DocumentFileReferenceInfo {
+    let was_replaced = is_replaced(ws, id, &target);
+    let found = doc_path_exists(ws, &target);
+    DocumentFileReferenceInfo {
+        display_name: file_basename(&target),
+        full_file_name: target,
+        status: ref_status(was_replaced, found),
+        document_found: found,
+        different_document: false,
+    }
+}
+
 pub(super) fn files_get(ws: &WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: GetFileArgs = decode_wire_arguments(METHOD_FILES_GET, request)?;
     let docs = matching_file_docs(ws, &args.full_file_name)?;
-    let primary = ws.document(docs[0]).expect("matched doc");
-    let identity = primary.identity();
+    encode_wire_reply(&build_file_info(ws, args.full_file_name, &docs))
+}
+
+fn build_file_info(ws: &WorkspaceState, full_file_name: String, docs: &[DocumentId]) -> FileInfo {
+    let identity = ws.document(docs[0]).expect("matched doc").identity();
     let referenced = docs
         .iter()
         .any(|&id| !ws.dependencies().transitive_consumers(id).is_empty());
-    encode_wire_reply(&FileInfo {
-        full_file_name: args.full_file_name,
+    FileInfo {
+        full_file_name,
         internal_name: identity.internal_name.to_string(),
         revision_id: identity
             .revision_id
@@ -67,7 +76,7 @@ pub(super) fn files_get(ws: &WorkspaceState, request: &[u8]) -> Result<Vec<u8>, 
         loaded: true,
         referenced,
         documents: Some(docs.iter().map(|id| id.raw()).collect()),
-    })
+    }
 }
 
 pub(super) fn files_list_refs(ws: &WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
@@ -83,7 +92,27 @@ pub(super) fn files_replace_ref(ws: &mut WorkspaceState, request: &[u8]) -> Resu
     let args: ReplaceFileReferenceArgs =
         decode_wire_arguments(METHOD_FILES_REPLACE_REFERENCE, request)?;
     let docs = matching_file_docs(ws, &args.full_file_name)?;
-    let current = build_file_refs(ws, docs[0]);
+    validate_replace_ref(&build_file_refs(ws, docs[0]), &args)?;
+    replace_reference(ws, docs[0], [&args.requested_name, &args.new_file_name])?;
+    ws.host_ext
+        .replaced_refs
+        .insert((docs[0], args.new_file_name.clone()));
+    let entry = build_file_refs(ws, docs[0])
+        .into_iter()
+        .find(|r| same_file_path(&r.full_file_name, &args.new_file_name))
+        .ok_or_else(|| {
+            Error(format!(
+                "files.replaceReference: updated {:?} not found",
+                args.new_file_name
+            ))
+        })?;
+    encode_wire_reply(&entry)
+}
+
+fn validate_replace_ref(
+    current: &[FileReferenceInfo],
+    args: &ReplaceFileReferenceArgs,
+) -> Result<(), Error> {
     if !current
         .iter()
         .any(|r| same_file_path(&r.full_file_name, &args.requested_name))
@@ -98,20 +127,7 @@ pub(super) fn files_replace_ref(ws: &mut WorkspaceState, request: &[u8]) -> Resu
             "files.replaceReference: newFileName must not be empty".into(),
         ));
     }
-    replace_reference(ws, docs[0], [&args.requested_name, &args.new_file_name])?;
-    let repaired = (docs[0], args.new_file_name.clone());
-    ws.host_ext.replaced_refs.insert(repaired);
-    let updated = build_file_refs(ws, docs[0]);
-    let entry = updated
-        .into_iter()
-        .find(|r| same_file_path(&r.full_file_name, &args.new_file_name))
-        .ok_or_else(|| {
-            Error(format!(
-                "files.replaceReference: updated {:?} not found",
-                args.new_file_name
-            ))
-        })?;
-    encode_wire_reply(&entry)
+    Ok(())
 }
 
 fn build_file_refs(ws: &WorkspaceState, id: DocumentId) -> Vec<FileReferenceInfo> {
@@ -120,25 +136,27 @@ fn build_file_refs(ws: &WorkspaceState, id: DocumentId) -> Vec<FileReferenceInfo
     };
     collect_raw_refs(doc)
         .into_iter()
-        .map(|resolved| {
-            let was_replaced = is_replaced(ws, id, &resolved);
-            let exists = doc_path_exists(ws, &resolved);
-            FileReferenceInfo {
-                full_file_name: resolved.clone(),
-                relative_file_name: file_basename(&resolved),
-                library_name: String::new(),
-                location_type: LOCATION_LOCAL,
-                resolved_file_name: resolved,
-                referenced_internal_name: String::new(),
-                save_counter: 0,
-                status: ref_status(was_replaced, exists),
-                missing: !exists,
-                replaced: was_replaced,
-                location_different: was_replaced,
-                internal_name_different: false,
-            }
-        })
+        .map(|resolved| file_ref_info(ws, id, resolved))
         .collect()
+}
+
+fn file_ref_info(ws: &WorkspaceState, id: DocumentId, resolved: String) -> FileReferenceInfo {
+    let was_replaced = is_replaced(ws, id, &resolved);
+    let exists = doc_path_exists(ws, &resolved);
+    FileReferenceInfo {
+        full_file_name: resolved.clone(),
+        relative_file_name: file_basename(&resolved),
+        library_name: String::new(),
+        location_type: LOCATION_LOCAL,
+        resolved_file_name: resolved,
+        referenced_internal_name: String::new(),
+        save_counter: 0,
+        status: ref_status(was_replaced, exists),
+        missing: !exists,
+        replaced: was_replaced,
+        location_different: was_replaced,
+        internal_name_different: false,
+    }
 }
 
 fn is_replaced(ws: &WorkspaceState, id: DocumentId, target: &str) -> bool {

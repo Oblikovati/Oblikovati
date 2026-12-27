@@ -17,68 +17,102 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         choice: &GuiBrowserChoice,
     ) -> Result<(), String> {
         self.require_active(document)?;
-        let request = model_state_request(choice)
-            .or_else(|| visibility_request(choice))
-            .or_else(|| scan_request(choice));
-        if let Some(request) = request {
-            return self.run_request(&request?);
+        if let Some(done) = self.try_delegated_browser_choice(document, choice) {
+            return done;
+        }
+        self.run_direct_browser_choice(document, choice)
+    }
+
+    fn try_delegated_browser_choice(
+        &mut self,
+        document: u64,
+        choice: &GuiBrowserChoice,
+    ) -> Option<Result<(), String>> {
+        if let Some(req) = simple_browser_request(choice) {
+            return Some(req.and_then(|r| self.run_request(&r)));
         }
         if let Some(done) = self.run_component_choice(document, choice) {
-            return done;
+            return Some(done);
         }
-        if let Some((path, request)) = occurrence_request(choice) {
-            let id = self.occurrence_id(path)?;
-            return self.run_request(&request(id)?);
+        if let Some((path, req)) = occurrence_request(choice) {
+            return Some(
+                self.occurrence_id(path)
+                    .and_then(|id| self.run_request(&req(id)?)),
+            );
         }
-        if let Some(done) = self.run_design_view_choice(choice) {
-            return done;
-        }
+        self.run_design_view_choice(choice)
+    }
+
+    fn run_direct_browser_choice(
+        &mut self,
+        document: u64,
+        choice: &GuiBrowserChoice,
+    ) -> Result<(), String> {
+        use GuiBrowserChoice as C;
         match choice {
-            GuiBrowserChoice::DatumVisible { feature, visible } => {
-                self.show_datum(*feature, *visible)
+            C::DatumVisible { feature, visible } => self.show_datum(*feature, *visible),
+            C::ActivateIpartMember(m) => self.activate_ipart_member(*m),
+            C::BodyVisible { key, visible } => self.show_body(key, *visible),
+            C::DeleteItems { sketches, features } => self.delete_browser_items(sketches, features),
+            _ => self.run_selection_browser_choice(document, choice),
+        }
+    }
+
+    fn run_selection_browser_choice(
+        &mut self,
+        document: u64,
+        choice: &GuiBrowserChoice,
+    ) -> Result<(), String> {
+        use GuiBrowserChoice as C;
+        match choice {
+            C::Body { key, toggle, .. } => self.choose_body(document, key, *toggle),
+            C::Origin(it) => self.click_row(document, it.reference().into(), ClickMode::Replace),
+            C::ToggleFeatureSelection(f) => {
+                self.click_row(document, format!("feature:{}", f.0), ClickMode::Toggle)
             }
-            GuiBrowserChoice::ActivateIpartMember(member) => self.activate_ipart_member(*member),
-            GuiBrowserChoice::BodyVisible { key, visible } => self.show_body(key, *visible),
-            GuiBrowserChoice::DeleteItems { sketches, features } => {
-                self.delete_browser_items(sketches, features)
-            }
-            GuiBrowserChoice::Body { key, toggle, .. } => self.choose_body(document, key, *toggle),
-            GuiBrowserChoice::Origin(item) => {
-                self.click_row(document, item.reference().into(), ClickMode::Replace)
-            }
-            GuiBrowserChoice::ToggleFeatureSelection(feature) => self.click_row(
-                document,
-                format!("feature:{}", feature.0),
-                ClickMode::Toggle,
-            ),
-            GuiBrowserChoice::Root => {
+            C::Root => {
                 self.select_whole_document();
                 Ok(())
             }
-            GuiBrowserChoice::Occurrence(path) => {
-                let item = format!("occurrence/{}", self.occurrence_id(path)?);
-                self.click_row(document, item, ClickMode::Replace)
+            _ => self.run_assembly_browser_choice(document, choice),
+        }
+    }
+
+    fn run_assembly_browser_choice(
+        &mut self,
+        document: u64,
+        choice: &GuiBrowserChoice,
+    ) -> Result<(), String> {
+        use GuiBrowserChoice as C;
+        match choice {
+            C::Occurrence(p) => self.click_occurrence(document, p, None),
+            C::OccurrenceOrigin { path, item } => {
+                self.click_occurrence(document, path, Some(item.reference()))
             }
-            GuiBrowserChoice::OccurrenceOrigin { path, item } => {
-                let component = self.occurrence_id(path)?;
-                let item = format!("occurrence/{component}/{}", item.reference());
-                self.click_row(document, item, ClickMode::Replace)
-            }
-            GuiBrowserChoice::Relationship { id, choice } => self.relationship_choice(*id, *choice),
-            GuiBrowserChoice::AssemblyFeature { id, choice } => {
-                self.assembly_feature_choice(*id, *choice)
-            }
-            GuiBrowserChoice::ComponentPattern { id, choice } => self.pattern_choice(*id, *choice),
-            GuiBrowserChoice::Nothing => {
+            C::Relationship { id, choice } => self.relationship_choice(*id, *choice),
+            C::AssemblyFeature { id, choice } => self.assembly_feature_choice(*id, *choice),
+            C::ComponentPattern { id, choice } => self.pattern_choice(*id, *choice),
+            C::Nothing => {
                 self.clear_model_items();
                 Ok(())
             }
-            // Each right click asks to hide the dimensions, and none are shown.
-            GuiBrowserChoice::ShowFeatureDimensions(None) => Ok(()),
-            // The pointer crosses a row; there is no command to refuse.
-            GuiBrowserChoice::HoverDatumFeature(_) => Ok(()),
+            C::ShowFeatureDimensions(None) | C::HoverDatumFeature(_) => Ok(()),
             other => Err(unavailable(other)),
         }
+    }
+
+    fn click_occurrence(
+        &mut self,
+        document: u64,
+        path: &GuiOccurrencePath,
+        suffix: Option<&str>,
+    ) -> Result<(), String> {
+        let id = self.occurrence_id(path)?;
+        let item = match suffix {
+            Some(s) => format!("occurrence/{id}/{s}"),
+            None => format!("occurrence/{id}"),
+        };
+        self.click_row(document, item, ClickMode::Replace)
     }
 
     fn show_datum(&mut self, feature: DatumFeatureId, visible: bool) -> Result<(), String> {
@@ -218,65 +252,78 @@ fn visibility_request(choice: &GuiBrowserChoice) -> Option<Request> {
 
 type OccurrenceRequest = Box<dyn FnOnce(u64) -> Request>;
 
+fn simple_browser_request(choice: &GuiBrowserChoice) -> Option<Request> {
+    model_state_request(choice)
+        .or_else(|| visibility_request(choice))
+        .or_else(|| scan_request(choice))
+}
+
+fn occ_req(
+    path: &GuiOccurrencePath,
+    f: impl FnOnce(u64) -> Request + 'static,
+) -> Option<(&GuiOccurrencePath, OccurrenceRequest)> {
+    Some((path, Box::new(f)))
+}
+
 fn occurrence_request(
     choice: &GuiBrowserChoice,
 ) -> Option<(&GuiOccurrencePath, OccurrenceRequest)> {
+    use GuiBrowserChoice as C;
     match choice {
-        GuiBrowserChoice::SetOccurrenceStructure { path, structure } => {
-            let structure = structure.clone();
-            Some((
-                path,
-                Box::new(move |occurrence| {
-                    let args = SetBOMStructureArgs {
-                        occurrence,
-                        structure,
-                    };
-                    WireRequest::new(METHOD_ASSEMBLY_SET_BOM_STRUCTURE, &args)
-                }),
-            ))
+        C::SetOccurrenceStructure { path, structure } => {
+            let s = structure.clone();
+            occ_req(path, move |occurrence| bom_structure_req(occurrence, s))
         }
-        GuiBrowserChoice::SetOccurrenceVisible { path, visible } => {
-            let visible = *visible;
-            Some((
-                path,
-                Box::new(move |id| {
-                    let args = SetVisibleOccurrenceArgs { id, visible };
-                    WireRequest::new(METHOD_ASSEMBLY_SET_VISIBLE, &args)
-                }),
-            ))
+        C::SetOccurrenceVisible { path, visible } => {
+            let v = *visible;
+            occ_req(path, move |id| {
+                WireRequest::new(
+                    METHOD_ASSEMBLY_SET_VISIBLE,
+                    &SetVisibleOccurrenceArgs { id, visible: v },
+                )
+            })
         }
         _ => occurrence_state_request(choice),
     }
 }
 
+fn bom_structure_req(occurrence: u64, structure: oblikovati_api::types::BOMStructure) -> Request {
+    WireRequest::new(
+        METHOD_ASSEMBLY_SET_BOM_STRUCTURE,
+        &SetBOMStructureArgs {
+            occurrence,
+            structure,
+        },
+    )
+}
+
 fn occurrence_state_request(
     choice: &GuiBrowserChoice,
 ) -> Option<(&GuiOccurrencePath, OccurrenceRequest)> {
+    use GuiBrowserChoice as C;
     match choice {
-        GuiBrowserChoice::SetOccurrenceEnabled { path, enabled } => {
-            let enabled = Some(Box::new(*enabled));
-            Some((
-                path,
-                Box::new(move |id| {
-                    let args = SetOccurrenceStateArgs {
-                        id,
-                        enabled,
-                        ..Default::default()
-                    };
-                    WireRequest::new(METHOD_ASSEMBLY_SET_OCCURRENCE_STATE, &args)
-                }),
-            ))
+        C::SetOccurrenceEnabled { path, enabled } => {
+            let e = *enabled;
+            occ_req(path, move |id| enabled_state_req(id, e))
         }
-        GuiBrowserChoice::SetOccurrenceGrounded { path, grounded } => {
-            let grounded = *grounded;
-            Some((
-                path,
-                Box::new(move |id| {
-                    let args = GroundOccurrenceArgs { id, grounded };
-                    WireRequest::new(METHOD_ASSEMBLY_GROUND, &args)
-                }),
-            ))
+        C::SetOccurrenceGrounded { path, grounded } => {
+            let g = *grounded;
+            occ_req(path, move |id| {
+                WireRequest::new(
+                    METHOD_ASSEMBLY_GROUND,
+                    &GroundOccurrenceArgs { id, grounded: g },
+                )
+            })
         }
         _ => None,
     }
+}
+
+fn enabled_state_req(id: u64, enabled: bool) -> Request {
+    let args = SetOccurrenceStateArgs {
+        id,
+        enabled: Some(Box::new(enabled)),
+        ..Default::default()
+    };
+    WireRequest::new(METHOD_ASSEMBLY_SET_OCCURRENCE_STATE, &args)
 }

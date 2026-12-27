@@ -69,10 +69,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         change: &GuiDimensionPropertiesChange,
     ) -> Result<(), String> {
         self.require_active(change.document)?;
-        let edited = self
+        if let Err(cause) = self
             .workspace
-            .edit_parameters(CHANGE, |sheet, _| apply(sheet, change));
-        if let Err(cause) = edited {
+            .edit_parameters(CHANGE, |sheet, _| apply(sheet, change))
+        {
             if let Some(open) = &mut self.frame.dimension_properties {
                 open.refusal = Some(cause.clone());
             }
@@ -131,10 +131,15 @@ fn nominal(
 
 fn values_of(sheet: &ParameterSheet, parameter: u64) -> Result<GuiDimensionProperties, String> {
     let nominal = nominal(sheet, parameter)?;
-    let state = sheet.get(parameter);
-    let state = state.ok_or_else(|| format!("parameter {parameter}: expected a parameter"))?;
+    let state = sheet
+        .get(parameter)
+        .ok_or_else(|| format!("parameter {parameter}: expected a parameter"))?;
     let size = unit_size(sheet, nominal.dimension);
-    let stored = &state.tolerance;
+    let tolerance = Tolerance {
+        upper: state.tolerance.upper / size,
+        lower: state.tolerance.lower / size,
+        ..state.tolerance.clone()
+    };
     Ok(GuiDimensionProperties {
         parameter,
         name: state.name.clone(),
@@ -143,11 +148,7 @@ fn values_of(sheet: &ParameterSheet, parameter: u64) -> Result<GuiDimensionPrope
         unit: sheet.units().preferred_name(nominal.dimension).to_owned(),
         millimeters: unit_centimeters(sheet, nominal.dimension) * MILLIMETERS_PER_CENTIMETER,
         precision: state.annotations.precision,
-        tolerance: Tolerance {
-            upper: stored.upper / size,
-            lower: stored.lower / size,
-            ..stored.clone()
-        },
+        tolerance,
         evaluated: state.model_value_type,
         settings: sheet.settings_info()?,
         ..GuiDimensionProperties::default()
@@ -191,26 +192,31 @@ fn set_tolerance(
     change: &GuiDimensionChange,
 ) -> Result<(), String> {
     let tolerance = &change.tolerance;
-    let done = if tolerance.type_ == TOLERANCE_DEFAULT {
-        sheet.set_tolerance_default(id)
-    } else if ToleranceFormat::is_fit_tolerance(tolerance.type_) {
-        // The table gives the exact zone; the window has rounded it to its unit.
-        let (hole, shaft) = (&tolerance.hole_tolerance, &tolerance.shaft_tolerance);
-        let resolved = sheet.set_fits(id, hole, shaft);
-        resolved.and_then(|()| {
-            let zone = sheet.get(id).map(|state| state.tolerance.clone());
-            let zone = zone.unwrap_or_default();
-            let type_ = tolerance.type_;
-            sheet.set_tolerance(id, Tolerance { type_, ..zone })
-        })
-    } else {
-        let size = unit_size(sheet, nominal(sheet, id)?.dimension);
-        let mut stored = tolerance.clone();
-        stored.upper *= size;
-        stored.lower *= size;
-        sheet.set_tolerance(id, stored)
+    if tolerance.type_ == TOLERANCE_DEFAULT {
+        return sheet.set_tolerance_default(id).map_err(|e| e.to_string());
+    }
+    if ToleranceFormat::is_fit_tolerance(tolerance.type_) {
+        return apply_fit_tolerance(sheet, id, tolerance);
+    }
+    let size = unit_size(sheet, nominal(sheet, id)?.dimension);
+    let mut stored = tolerance.clone();
+    (stored.upper, stored.lower) = (stored.upper * size, stored.lower * size);
+    sheet.set_tolerance(id, stored).map_err(|e| e.to_string())
+}
+
+fn apply_fit_tolerance(sheet: &mut ParameterSheet, id: u64, tol: &Tolerance) -> Result<(), String> {
+    sheet
+        .set_fits(id, &tol.hole_tolerance, &tol.shaft_tolerance)
+        .map_err(|e| e.to_string())?;
+    let zone = sheet
+        .get(id)
+        .map(|s| s.tolerance.clone())
+        .unwrap_or_default();
+    let next = Tolerance {
+        type_: tol.type_,
+        ..zone
     };
-    done.map_err(|cause| cause.to_string())
+    sheet.set_tolerance(id, next).map_err(|e| e.to_string())
 }
 
 fn set_evaluated(

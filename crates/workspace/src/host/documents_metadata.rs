@@ -49,6 +49,16 @@ pub(super) fn try_dispatch(
     method: &str,
     request: &[u8],
 ) -> Option<Result<Vec<u8>, Error>> {
+    try_dispatch_document(ws, guids, method, request)
+        .or_else(|| try_dispatch_attribute(ws, method, request))
+}
+
+fn try_dispatch_document(
+    ws: &mut WorkspaceState,
+    guids: &mut dyn GuidSource,
+    method: &str,
+    request: &[u8],
+) -> Option<Result<Vec<u8>, Error>> {
     Some(match method {
         METHOD_DOCUMENTS_GET_PROPERTY => get_property(ws, request),
         METHOD_DOCUMENTS_LIST_PROPERTIES => list_properties(ws, request),
@@ -60,6 +70,16 @@ pub(super) fn try_dispatch(
         METHOD_DOCUMENTS_ADD_ATTACHMENT => add_attachment(ws, guids, request),
         METHOD_DOCUMENTS_LIST_ATTACHMENTS => list_attachments(ws, request),
         METHOD_DOCUMENTS_REMOVE_ATTACHMENT => remove_attachment(ws, request),
+        _ => return None,
+    })
+}
+
+fn try_dispatch_attribute(
+    ws: &mut WorkspaceState,
+    method: &str,
+    request: &[u8],
+) -> Option<Result<Vec<u8>, Error>> {
+    Some(match method {
         METHOD_ATTRIBUTES_SET => set_attribute(ws, request),
         METHOD_ATTRIBUTES_GET => get_attribute(ws, request),
         METHOD_ATTRIBUTES_DELETE => delete_attribute(ws, request),
@@ -92,6 +112,17 @@ pub(super) fn edit_meta<R>(
         .document_mut(id)
         .ok_or_else(|| Error(format!("document {}: not open", id.raw())))?;
     let kind = doc.kind();
+    let (reply, generation) = run_meta_edit(doc, label, f)?;
+    ws.after_document_mutated(id, kind, generation)
+        .map_err(|e| Error(e.to_string()))?;
+    Ok(reply)
+}
+
+fn run_meta_edit<R>(
+    doc: &mut OpenDocument,
+    label: &str,
+    f: impl FnOnce(&mut oblikovati_foundation::DocumentMetadata) -> Result<R, Error>,
+) -> Result<(R, Option<u64>), Error> {
     let mut err_out: Option<Error> = None;
     let res = doc.edit_metadata(label, |meta| match f(meta) {
         Ok(v) => Ok(v),
@@ -103,10 +134,7 @@ pub(super) fn edit_meta<R>(
     if let Some(e) = err_out {
         return Err(e);
     }
-    let (reply, generation) = res.map_err(|e| Error(e.to_string()))?;
-    ws.after_document_mutated(id, kind, generation)
-        .map_err(|e| Error(e.to_string()))?;
-    Ok(reply)
+    res.map_err(|e| Error(e.to_string()))
 }
 
 fn list_interests(ws: &WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
@@ -174,16 +202,20 @@ impl ExternalAttachmentFiles for FsAttachmentProbe {
     }
 }
 
+fn attachment_resource_and_stamp(contents: &AttachmentContents) -> (String, Option<SystemTime>) {
+    match contents {
+        AttachmentContents::Generic => (String::new(), None),
+        AttachmentContents::Linked { last_known } => (String::new(), *last_known),
+        AttachmentContents::Embedded { resource_id, .. } => (resource_id.to_string(), None),
+    }
+}
+
 fn attachment_info(
     att: &FileAttachment,
     probe: &mut FsAttachmentProbe,
 ) -> Result<AttachmentInfo, Error> {
     let state = att.probe(Some(probe)).map_err(|e| Error(e.to_string()))?;
-    let (resource, stamp) = match att.contents() {
-        AttachmentContents::Generic => (String::new(), None),
-        AttachmentContents::Linked { last_known } => (String::new(), *last_known),
-        AttachmentContents::Embedded { resource_id, .. } => (resource_id.to_string(), None),
-    };
+    let (resource, stamp) = attachment_resource_and_stamp(att.contents());
     Ok(AttachmentInfo {
         name: att.name().into(),
         kind: att.kind(),
@@ -213,23 +245,29 @@ fn add_attachment(
 ) -> Result<Vec<u8>, Error> {
     let args: AddAttachmentArgs = decode_wire_arguments(METHOD_DOCUMENTS_ADD_ATTACHMENT, request)?;
     let info = edit_meta(ws, args.document, "Add Attachment", |meta| {
-        let mut probe = FsAttachmentProbe;
-        meta.attachments
-            .attach(
-                &args.name,
-                args.kind,
-                &args.full_file_name,
-                Some(&mut probe),
-                guids,
-            )
-            .map_err(|e| Error(e.to_string()))?;
-        let att = meta
-            .attachments
-            .get(&args.name)
-            .ok_or_else(|| Error("captured attachment missing".into()))?;
-        attachment_info(att, &mut probe)
+        attach_and_describe(meta, &args, guids)
     })?;
     encode_wire_reply(&info)
+}
+
+fn attach_and_describe(
+    meta: &mut oblikovati_foundation::DocumentMetadata,
+    args: &AddAttachmentArgs,
+    guids: &mut dyn GuidSource,
+) -> Result<AttachmentInfo, Error> {
+    let mut probe = FsAttachmentProbe;
+    meta.attachments
+        .attach(
+            &args.name,
+            args.kind,
+            &args.full_file_name,
+            Some(&mut probe),
+            guids,
+        )
+        .map_err(|e| Error(e.to_string()))?;
+    let att = meta.attachments.get(&args.name);
+    let att = att.ok_or_else(|| Error("captured attachment missing".into()))?;
+    attachment_info(att, &mut probe)
 }
 
 fn list_attachments(ws: &WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
@@ -293,27 +331,30 @@ fn attr_info(set: &str, target: &str, attr: &ObjectAttribute) -> AttributeInfo {
     }
 }
 
+fn empty_attr_info(set: &str, name: &str, target: &str) -> AttributeInfo {
+    AttributeInfo {
+        set: set.into(),
+        name: name.into(),
+        target: target.into(),
+        value: Variant {
+            value: VariantValue::String(String::new()),
+            unit: String::new(),
+        },
+    }
+}
+
 fn read_attr(
     attrs: &DocumentAttributes,
     set: &str,
     name: &str,
     target: &str,
 ) -> Result<AttributeResult, Error> {
-    let key = target_key(target)?;
-    let found = attrs.get(&key, set, name);
+    let found = attrs.get(&target_key(target)?, set, name);
     Ok(AttributeResult {
         found: found.is_some(),
         attribute: found
             .map(|a| attr_info(set, target, a))
-            .unwrap_or(AttributeInfo {
-                set: set.into(),
-                name: name.into(),
-                target: target.into(),
-                value: Variant {
-                    value: VariantValue::String(String::new()),
-                    unit: String::new(),
-                },
-            }),
+            .unwrap_or_else(|| empty_attr_info(set, name, target)),
     })
 }
 
@@ -365,30 +406,50 @@ fn list_attributes(ws: &WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error
     let args: ListAttributesArgs = decode_wire_arguments(METHOD_ATTRIBUTES_LIST, request)?;
     let (_, doc) = open_doc(ws, args.document)?;
     let selected = target_key(&args.target)?;
-    let mut entries = Vec::new();
-    for anchor in doc.metadata().attributes.anchors() {
-        if !args.all_targets && anchor.target != selected {
-            continue;
-        }
-        let target = if args.all_targets {
-            target_name(&anchor.target)?
-        } else {
-            args.target.clone()
-        };
-        for set in anchor.sets() {
-            if !args.set.is_empty() && set.name != args.set {
-                continue;
-            }
-            entries.extend(
-                set.attributes()
-                    .iter()
-                    .map(|a| attr_info(&set.name, &target, a)),
-            );
-        }
-    }
+    let entries = collect_document_attrs(&doc.metadata().attributes, &args, &selected)?;
     encode_wire_reply(&ListAttributesResult {
         attributes: (!entries.is_empty()).then_some(entries),
     })
+}
+
+fn resolve_anchor_target(
+    args: &ListAttributesArgs,
+    anchor_target: &AttributeTarget,
+) -> Result<String, Error> {
+    if args.all_targets {
+        target_name(anchor_target)
+    } else {
+        Ok(args.target.clone())
+    }
+}
+
+fn collect_document_attrs(
+    attrs: &DocumentAttributes,
+    args: &ListAttributesArgs,
+    selected: &AttributeTarget,
+) -> Result<Vec<AttributeInfo>, Error> {
+    let mut entries = Vec::new();
+    for anchor in attrs.anchors() {
+        if !args.all_targets && anchor.target != *selected {
+            continue;
+        }
+        let target = resolve_anchor_target(args, &anchor.target)?;
+        for set in anchor.sets() {
+            if args.set.is_empty() || set.name == args.set {
+                push_set_attrs(&set.name, &target, set.attributes(), &mut entries);
+            }
+        }
+    }
+    Ok(entries)
+}
+
+fn push_set_attrs(
+    set_name: &str,
+    target: &str,
+    attrs: &[ObjectAttribute],
+    entries: &mut Vec<AttributeInfo>,
+) {
+    entries.extend(attrs.iter().map(|a| attr_info(set_name, target, a)));
 }
 
 fn list_attribute_sets(ws: &WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {

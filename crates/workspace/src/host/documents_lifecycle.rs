@@ -91,6 +91,14 @@ fn save_copy_as<F: DocumentFiles>(
     let warnings = ws
         .save_document_copy(id, (Path::new(dest), &metadata), version, guids)
         .map_err(|e| Error(e.to_string()))?;
+    encode_saved_copy(id, dest, warnings)
+}
+
+fn encode_saved_copy(
+    id: DocumentId,
+    dest: &str,
+    warnings: Vec<crate::session::SaveWarning>,
+) -> Result<Vec<u8>, Error> {
     let wire_warnings = map_warnings(id, warnings);
     encode_wire_reply(&SaveDocumentResult {
         full_document_name: dest.into(),
@@ -169,28 +177,7 @@ fn run_batch_item<F: DocumentFiles>(
     op: BatchOp,
     item: BatchSaveItem,
 ) -> BatchSaveItemResult {
-    let outcome = resolve_doc_id(&ws.state, item.document).and_then(|id| {
-        let target = item.target_file_name.trim();
-        let warns = match op {
-            BatchOp::Save => ws.save_document(id, version, guids),
-            BatchOp::SaveAs => ws.save_document_as(id, Path::new(target), version, guids),
-            BatchOp::SaveCopyAs => {
-                let copy = (Path::new(target), &NewFileMetadata::default());
-                ws.save_document_copy(id, copy, version, guids)
-            }
-        }
-        .map_err(|e| Error(e.to_string()))?;
-        let full = if !target.is_empty() {
-            target.to_owned()
-        } else {
-            ws.document(id)
-                .and_then(OpenDocument::path)
-                .map(|p| p.to_string_lossy().into_owned())
-                .unwrap_or_default()
-        };
-        Ok((full, map_warnings(id, warns)))
-    });
-    match outcome {
+    match execute_batch_save(ws, guids, version, op, &item) {
         Ok((full, warns)) => BatchSaveItemResult {
             document: item.document,
             full_document_name: full,
@@ -208,6 +195,40 @@ fn run_batch_item<F: DocumentFiles>(
     }
 }
 
+fn execute_batch_save<F: DocumentFiles>(
+    ws: &mut Workspace<F>,
+    guids: &mut dyn GuidSource,
+    version: &str,
+    op: BatchOp,
+    item: &BatchSaveItem,
+) -> Result<(String, Vec<SaveWarning>), Error> {
+    let id = resolve_doc_id(&ws.state, item.document)?;
+    let target = item.target_file_name.trim();
+    let warns = match op {
+        BatchOp::Save => ws.save_document(id, version, guids),
+        BatchOp::SaveAs => ws.save_document_as(id, Path::new(target), version, guids),
+        BatchOp::SaveCopyAs => ws.save_document_copy(
+            id,
+            (Path::new(target), &NewFileMetadata::default()),
+            version,
+            guids,
+        ),
+    }
+    .map_err(|e| Error(e.to_string()))?;
+    let full = batch_saved_name(ws, id, target);
+    Ok((full, map_warnings(id, warns)))
+}
+
+fn batch_saved_name<F: DocumentFiles>(ws: &Workspace<F>, id: DocumentId, target: &str) -> String {
+    if !target.is_empty() {
+        return target.to_owned();
+    }
+    ws.document(id)
+        .and_then(OpenDocument::path)
+        .map(|p| p.to_string_lossy().into_owned())
+        .unwrap_or_default()
+}
+
 fn list_sub_types(ws: &WorkspaceState) -> Result<Vec<u8>, Error> {
     encode_wire_reply(&ListDocumentSubTypesResult {
         sub_types: Some(ws.host_ext.sub_types.clone()),
@@ -217,6 +238,19 @@ fn list_sub_types(ws: &WorkspaceState) -> Result<Vec<u8>, Error> {
 fn register_sub_type(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: RegisterDocumentSubTypeArgs =
         decode_wire_arguments(METHOD_DOCUMENTS_REGISTER_SUB_TYPE, request)?;
+    let id = validate_sub_type_registration(ws, &args)?;
+    ws.host_ext.sub_types.push(DocumentSubTypeInfo {
+        id: id.into(),
+        base_type: args.base_type,
+        display_name: args.display_name,
+    });
+    ok_reply()
+}
+
+fn validate_sub_type_registration<'a>(
+    ws: &WorkspaceState,
+    args: &'a RegisterDocumentSubTypeArgs,
+) -> Result<&'a str, Error> {
     let id = args.id.trim();
     if id.is_empty() {
         return Err(Error(
@@ -237,12 +271,7 @@ fn register_sub_type(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>,
             "documents.registerSubType: subType {id:?} is already registered"
         )));
     }
-    ws.host_ext.sub_types.push(DocumentSubTypeInfo {
-        id: id.into(),
-        base_type: args.base_type,
-        display_name: args.display_name,
-    });
-    ok_reply()
+    Ok(id)
 }
 
 fn map_warnings(id: DocumentId, warnings: Vec<crate::session::SaveWarning>) -> Vec<SaveWarning> {

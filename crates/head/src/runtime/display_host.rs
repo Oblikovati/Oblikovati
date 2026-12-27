@@ -209,16 +209,7 @@ fn mesh_colors<S: DisplaySurface>(
 fn click<S: DisplaySurface>(surface: &mut S, method: &str, bytes: &[u8]) -> Result<Vec<u8>, Error> {
     let args: ClickViewportArgs = decode_wire_arguments(method, bytes)?;
     let position = [rounded_i32(args.x, "x")?, rounded_i32(args.y, "y")?];
-    let button = match args.button.as_str() {
-        "" | "left" => ViewportButton::Left,
-        "middle" => ViewportButton::Middle,
-        "right" => ViewportButton::Right,
-        other => {
-            return Err(Error(format!(
-                "viewport button {other:?}: expected left, middle, or right"
-            )));
-        }
-    };
+    let button = parse_viewport_button(&args.button)?;
     let modifiers = ViewportModifiers {
         shift: args.shift,
         control: args.ctrl,
@@ -226,18 +217,30 @@ fn click<S: DisplaySurface>(surface: &mut S, method: &str, bytes: &[u8]) -> Resu
         super_key: false,
     };
     for pressed in [true, false] {
-        surface.push_event(ViewportEvent::Input(ViewportInput::Button {
+        let input = ViewportInput::Button {
             button,
             pressed,
             position,
             modifiers,
-        }));
+        };
+        surface.push_event(ViewportEvent::Input(input));
     }
     encode_wire_reply(&ClickViewportResult {
         x: args.x,
         y: args.y,
         ..Default::default()
     })
+}
+
+fn parse_viewport_button(raw: &str) -> Result<ViewportButton, Error> {
+    match raw {
+        "" | "left" => Ok(ViewportButton::Left),
+        "middle" => Ok(ViewportButton::Middle),
+        "right" => Ok(ViewportButton::Right),
+        other => Err(Error(format!(
+            "viewport button {other:?}: expected left, middle, or right"
+        ))),
+    }
 }
 
 fn key<S: DisplaySurface>(surface: &mut S, method: &str, bytes: &[u8]) -> Result<Vec<u8>, Error> {
@@ -248,30 +251,40 @@ fn key<S: DisplaySurface>(surface: &mut S, method: &str, bytes: &[u8]) -> Result
         alt: args.alt,
         super_key: false,
     };
-    if let Some(key) = named_physical_key(&args.key) {
+    push_key_events(surface, &args.key, modifiers)?;
+    encode_wire_reply(&PressKeyResult::default())
+}
+
+fn push_key_events<S: DisplaySurface>(
+    surface: &mut S,
+    raw_key: &str,
+    modifiers: ViewportModifiers,
+) -> Result<(), Error> {
+    if let Some(key) = named_physical_key(raw_key) {
         let command = (key == ViewportPhysicalKey::Escape).then_some(ViewportKey::Cancel);
         for pressed in [true, false] {
-            surface.push_event(ViewportEvent::Input(ViewportInput::PhysicalKey {
+            let input = ViewportInput::PhysicalKey {
                 key,
                 layout_key: key,
                 command,
                 pressed,
                 modifiers,
-            }));
+            };
+            surface.push_event(ViewportEvent::Input(input));
         }
-    } else if !modifiers.control
+        return Ok(());
+    }
+    if !modifiers.control
         && !modifiers.alt
-        && args.key.chars().count() == 1
-        && let Some(ch) = args.key.chars().next().filter(|c| !c.is_control())
+        && raw_key.chars().count() == 1
+        && let Some(ch) = raw_key.chars().next().filter(|c| !c.is_control())
     {
         surface.push_event(ViewportEvent::Input(ViewportInput::Text(ch)));
-    } else {
-        return Err(Error(format!(
-            "viewport key {:?}: expected a supported named key or printable character",
-            args.key
-        )));
+        return Ok(());
     }
-    encode_wire_reply(&PressKeyResult::default())
+    Err(Error(format!(
+        "viewport key {raw_key:?}: expected a supported named key or printable character"
+    )))
 }
 
 fn scroll<S: DisplaySurface>(
@@ -289,26 +302,32 @@ fn scroll<S: DisplaySurface>(
     encode_wire_reply(&ScrollViewportResult::default())
 }
 
+const NAMED_KEYS: &[(&str, ViewportPhysicalKey)] = &[
+    ("Escape", ViewportPhysicalKey::Escape),
+    ("Enter", ViewportPhysicalKey::Enter),
+    ("Tab", ViewportPhysicalKey::Tab),
+    ("Space", ViewportPhysicalKey::Space),
+    ("Backspace", ViewportPhysicalKey::Backspace),
+    ("Delete", ViewportPhysicalKey::Delete),
+    ("Home", ViewportPhysicalKey::Home),
+    ("End", ViewportPhysicalKey::End),
+    ("Left", ViewportPhysicalKey::LeftArrow),
+    ("Right", ViewportPhysicalKey::RightArrow),
+    ("Up", ViewportPhysicalKey::UpArrow),
+    ("Down", ViewportPhysicalKey::DownArrow),
+    ("Ctrl+S", ViewportPhysicalKey::S),
+    ("S", ViewportPhysicalKey::S),
+    ("s", ViewportPhysicalKey::S),
+    ("Ctrl+Z", ViewportPhysicalKey::Z),
+    ("Z", ViewportPhysicalKey::Z),
+    ("z", ViewportPhysicalKey::Z),
+    ("Ctrl+Y", ViewportPhysicalKey::Y),
+    ("Y", ViewportPhysicalKey::Y),
+    ("y", ViewportPhysicalKey::Y),
+];
+
 fn named_physical_key(raw: &str) -> Option<ViewportPhysicalKey> {
-    use ViewportPhysicalKey as K;
-    Some(match raw {
-        "Escape" => K::Escape,
-        "Enter" => K::Enter,
-        "Tab" => K::Tab,
-        "Space" => K::Space,
-        "Backspace" => K::Backspace,
-        "Delete" => K::Delete,
-        "Home" => K::Home,
-        "End" => K::End,
-        "Left" => K::LeftArrow,
-        "Right" => K::RightArrow,
-        "Up" => K::UpArrow,
-        "Down" => K::DownArrow,
-        "Ctrl+S" | "S" | "s" => K::S,
-        "Ctrl+Z" | "Z" | "z" => K::Z,
-        "Ctrl+Y" | "Y" | "y" => K::Y,
-        _ => return None,
-    })
+    NAMED_KEYS.iter().find(|&&(k, _)| k == raw).map(|&(_, v)| v)
 }
 
 fn capture_path(value: &str, kind: &str) -> Result<PathBuf, Error> {

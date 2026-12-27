@@ -54,6 +54,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn try_route_pointer_event(&mut self, event: &ViewportEvent) -> bool {
+        self.track_pointer_motion_and_releases(event);
+        let Some(position) = input_routing::left_button_press_position(event) else {
+            return false;
+        };
+        self.note_text_press(position);
+        let is_taken = self.try_route_pick_click(position)
+            || self.try_pick_base_plane(position)
+            || self.try_route_sketch_click(position, input_routing::extends_selection(event))
+            || self.try_route_panel_click(position);
+        if is_taken {
+            self.shell.note_view_press();
+        }
+        is_taken
+    }
+
+    fn track_pointer_motion_and_releases(&mut self, event: &ViewportEvent) {
         if let ViewportEvent::Input(ViewportInput::Motion { position, .. }) = event {
             self.note_cursor(*position);
             self.frame.marks.entity_first = self.entity_has_priority(*position);
@@ -73,18 +89,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             }
             _ => {}
         }
-        let Some(position) = input_routing::left_button_press_position(event) else {
-            return false;
-        };
-        self.note_text_press(position);
-        let is_taken = self.try_route_pick_click(position)
-            || self.try_pick_base_plane(position)
-            || self.try_route_sketch_click(position, input_routing::extends_selection(event))
-            || self.try_route_panel_click(position);
-        if is_taken {
-            self.shell.note_view_press();
-        }
-        is_taken
     }
 
     fn try_route_key_event(&mut self, event: &ViewportEvent) -> bool {
@@ -227,9 +231,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.open_tool_panel(spec);
         }
         if !err_msg.is_empty() {
-            self.shell
-                .property_panel_mut()
-                .push_diagnostic(Diagnostic::new(Severity::Error, "repl.rejected", err_msg));
+            let diag = Diagnostic::new(Severity::Error, "repl.rejected", err_msg);
+            self.shell.property_panel_mut().push_diagnostic(diag);
         }
     }
 
@@ -324,16 +327,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         {
             return;
         }
-        let is_sketch_tool = self
-            .workspace
-            .repl()
-            .active_tool()
-            .is_some_and(|t| super::prompt_modals::is_sketch_command_id(t.command_id()));
+        let is_sketch = self.is_active_repl_sketch_tool();
         let used = self.new_feature_settings();
         match self.commit_open_tool(keep_open) {
             Ok(msg) => {
                 self.note_used_settings(used);
-                if !is_sketch_tool {
+                if !is_sketch {
                     self.clear_active_sketch_for_part_feature();
                 }
                 self.on_panel_commit_ok(msg, keep_open);
@@ -341,6 +340,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             }
             Err(err) => self.on_panel_commit_err(err),
         }
+    }
+
+    fn is_active_repl_sketch_tool(&self) -> bool {
+        self.workspace
+            .repl()
+            .active_tool()
+            .is_some_and(|t| super::prompt_modals::is_sketch_command_id(t.command_id()))
     }
 
     fn commit_open_tool(&mut self, keep_open: bool) -> Result<String, String> {
@@ -384,10 +390,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.part_panel.is_active() {
             self.clear_active_sketch_for_part_feature();
         }
-        // A tool that could not start again is not there, thus its panel closes too. A tool that
-        // closed only a page of its panel is there also after OK.
-        let next = self.workspace.repl().active_tool();
-        if let Some(mut spec) = next.map(|tool| tool.panel_spec()) {
+        self.sync_panel_after_commit(keep_open);
+        if let Err(err) = self.sync_display_from_workspace() {
+            self.status_message = err;
+        }
+    }
+
+    fn sync_panel_after_commit(&mut self, keep_open: bool) {
+        if let Some(mut spec) = self.workspace.repl().active_tool().map(|t| t.panel_spec()) {
             if keep_open {
                 spec.actions.cancel_label = "Done";
             }
@@ -396,9 +406,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             let _ = self.part_panel.cancel();
             let _ = self.drawing_canvas.cancel();
             self.shell.close_property_panel();
-        }
-        if let Err(err) = self.sync_display_from_workspace() {
-            self.status_message = err;
         }
     }
 

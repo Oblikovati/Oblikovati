@@ -53,18 +53,26 @@ impl BuiltHostContext {
         else {
             return Ok(None);
         };
-        // A request that is not correct JSON gets its error from the command itself.
         let Ok(request) = serde_json::from_slice(request) else {
             return Ok(None);
         };
-        let solver = FaceCurveSolver {
+        let solver = self.face_curve_solver(evaluated, part);
+        Ok(solver
+            .solve(&request)?
+            .map(|(face, paths)| (request, face, paths)))
+    }
+
+    fn face_curve_solver<'a>(
+        &'a self,
+        evaluated: &'a EvaluatedPart,
+        part: &'a PartDocument,
+    ) -> FaceCurveSolver<'a> {
+        FaceCurveSolver {
             evaluated,
             part,
             curved: &self.curved_faces,
             planes: &self.geometry,
-        };
-        let solved = solver.solve(&request)?;
-        Ok(solved.map(|(face, paths)| (request, face, paths)))
+        }
     }
 }
 
@@ -130,20 +138,32 @@ pub(crate) fn commit_sketch3d_batch<F>(
 where
     F: FnOnce(i64) -> Result<Vec<(String, Vec<u8>)>, crate::types::WorkspaceError>,
 {
-    let mut ctx = if needs_host_context {
-        build_host_context(ws, doc_id, METHOD_SKETCH3_D_ADD_SURFACE_CURVE)
-    } else {
-        BuiltHostContext::default()
-    };
+    let mut ctx = batch_host_context(ws, doc_id, needs_host_context);
     let (replies, _) = ws.edit_part(doc_id, label, |doc| {
         let sid = ensure_active_spatial_sketch_in_doc(doc, &mut ctx)?;
-        let commands = build_commands(sid).map_err(|e| DomainError::Validation {
-            subject: label.to_owned(),
-            expected: e.to_string(),
-        })?;
+        let commands = build_commands(sid).map_err(|e| batch_validation_err(label, e))?;
         run_sketch3d_batch_in_doc(doc, &mut ctx, &commands)
     })?;
     Ok(replies)
+}
+
+fn batch_host_context(
+    ws: &mut WorkspaceState,
+    doc_id: DocumentId,
+    needs_host_context: bool,
+) -> BuiltHostContext {
+    if needs_host_context {
+        build_host_context(ws, doc_id, METHOD_SKETCH3_D_ADD_SURFACE_CURVE)
+    } else {
+        BuiltHostContext::default()
+    }
+}
+
+fn batch_validation_err(label: &str, err: crate::types::WorkspaceError) -> DomainError {
+    DomainError::Validation {
+        subject: label.to_owned(),
+        expected: err.to_string(),
+    }
 }
 
 fn ensure_active_spatial_sketch_in_doc(
@@ -168,18 +188,18 @@ fn create_and_edit_spatial_sketch_in_doc(
         },
     )?;
     let raw = apply_sketch3d_command(doc, ctx, METHOD_SKETCH3_D_CREATE, &create_req)?;
+    let sketch_index = decode_created_sketch_index(&raw)?;
+    let edit_req = encode_sketch3d_req(METHOD_SKETCH3_D_EDIT, &Sketch3DArgs { sketch_index })?;
+    let _ = apply_sketch3d_command(doc, ctx, METHOD_SKETCH3_D_EDIT, &edit_req)?;
+    Ok(sketch_index)
+}
+
+fn decode_created_sketch_index(raw: &[u8]) -> Result<i64, DomainError> {
     let created: CreateSketch3DResult =
-        serde_json::from_slice(&raw).map_err(|e| DomainError::Validation {
+        serde_json::from_slice(raw).map_err(|e| DomainError::Validation {
             subject: METHOD_SKETCH3_D_CREATE.into(),
             expected: format!("CreateSketch3DResult JSON ({e})"),
         })?;
-    let edit_req = encode_sketch3d_req(
-        METHOD_SKETCH3_D_EDIT,
-        &Sketch3DArgs {
-            sketch_index: created.sketch_index,
-        },
-    )?;
-    let _ = apply_sketch3d_command(doc, ctx, METHOD_SKETCH3_D_EDIT, &edit_req)?;
     Ok(created.sketch_index)
 }
 
@@ -222,40 +242,46 @@ fn apply_sketch3d_command(
 ) -> Result<Vec<u8>, DomainError> {
     ctx.add_named_items(doc, request)?;
     let solved = ctx.face_curves(doc, method, request)?;
+    let geom = &ctx.geometry;
     doc.edit_spatial_sketches(|sketches, params, ids| {
-        let reply = match solved {
-            Some((request, face, paths)) => {
-                Sketch3D::add_face_curves(sketches, ids, &request, face, paths)
-            }
-            None => Sketch3D::dispatch_wire_command_with_host(
-                sketches,
-                params,
-                ids,
-                &ctx.geometry,
-                method,
-                request,
-            ),
-        };
-        reply.map_err(|e| DomainError::Validation {
-            subject: method.to_owned(),
-            expected: e.0,
-        })
+        dispatch_spatial_sketch(sketches, params, ids, geom, solved, (method, request))
     })
 }
 
-fn build_host_context(ws: &mut WorkspaceState, id: DocumentId, method: &str) -> BuiltHostContext {
-    if !matches!(
+fn dispatch_spatial_sketch(
+    sketches: &mut oblikovati_sketch::DocumentSketches,
+    params: &oblikovati_parameters::ParameterSheet,
+    ids: &mut oblikovati_foundation::RecipeIdAllocator,
+    geom: &SpatialHostGeometry,
+    solved: Option<SolvedFaceCurves>,
+    (method, request): (&str, &[u8]),
+) -> Result<Vec<u8>, DomainError> {
+    let reply = match solved {
+        Some((req, face, paths)) => Sketch3D::add_face_curves(sketches, ids, &req, face, paths),
+        None => {
+            Sketch3D::dispatch_wire_command_with_host(sketches, params, ids, geom, method, request)
+        }
+    };
+    reply.map_err(|e| DomainError::Validation {
+        subject: method.to_owned(),
+        expected: e.0,
+    })
+}
+
+fn needs_host_context(method: &str) -> bool {
+    matches!(
         method,
         METHOD_SKETCH3_D_ADD_SURFACE_CURVE
             | METHOD_SKETCH3_D_ADD_CONSTRAINT
             | METHOD_SKETCH3_D_INCLUDE
-    ) {
+    )
+}
+
+fn build_host_context(ws: &mut WorkspaceState, id: DocumentId, method: &str) -> BuiltHostContext {
+    if !needs_host_context(method) {
         return BuiltHostContext::default();
     }
-    let Ok(evaluated) = ws.evaluate_part(id) else {
-        return BuiltHostContext::default();
-    };
-    let Ok(doc) = active_part(ws) else {
+    let (Ok(evaluated), Ok(doc)) = (ws.evaluate_part(id), active_part(ws)) else {
         return BuiltHostContext::default();
     };
     let mut ctx = BuiltHostContext {
@@ -339,23 +365,31 @@ fn collect_body_faces(
     let mut face_ordinal = 0usize;
     let rows = PartFeatureSlice::body_rows(doc, evaluated).unwrap_or_default();
     for (body_idx, body) in evaluated.live_body_slots().into_iter().enumerate() {
-        let Ok(keys) = evaluated.body_face_keys(body) else {
-            continue;
-        };
-        for key in &keys {
-            append_face(evaluated, key, face_ordinal, ctx);
-            face_ordinal += 1;
-        }
-        let source = Arc::clone(evaluated);
-        let outline = move |direction| {
-            let curves = source.body_outline(body, direction);
-            curves.map_err(|cause| cause.to_string())
-        };
-        // The rows have the order of the slots. A key of the feature is always its first body.
-        let name = rows.get(body_idx).map(|row| row.name.clone());
-        let name = name.unwrap_or_else(|| format!("Solid{}", body_idx + 1));
-        ctx.geometry.add_body(name, keys, outline);
+        let name = rows
+            .get(body_idx)
+            .map(|row| row.name.clone())
+            .unwrap_or_else(|| format!("Solid{}", body_idx + 1));
+        append_body_faces(evaluated, body, name, &mut face_ordinal, ctx);
     }
+}
+
+fn append_body_faces(
+    evaluated: &Arc<EvaluatedPart>,
+    body: (oblikovati_foundation::DatumFeatureId, u32),
+    name: String,
+    face_ordinal: &mut usize,
+    ctx: &mut BuiltHostContext,
+) {
+    let Ok(keys) = evaluated.body_face_keys(body) else {
+        return;
+    };
+    for key in &keys {
+        append_face(evaluated, key, *face_ordinal, ctx);
+        *face_ordinal += 1;
+    }
+    let source = Arc::clone(evaluated);
+    let outline = move |dir| source.body_outline(body, dir).map_err(|c| c.to_string());
+    ctx.geometry.add_body(name, keys, outline);
 }
 
 fn append_face(evaluated: &EvaluatedPart, key: &[u8], ordinal: usize, ctx: &mut BuiltHostContext) {

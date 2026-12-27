@@ -70,18 +70,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ) -> Result<(), String> {
         self.require_active(click.drawing)?;
         self.frame.viewport_menu.close();
-        let menu = match self.running_command_menu(click.drawing) {
+        let menu = self
+            .running_command_menu(click.drawing)
+            .or_else(|| self.text_menu(click))
+            .or_else(|| self.callout_menu(click))
+            .or_else(|| self.dimension_menu(click));
+        let menu = match menu {
             Some(menu) => Some(menu),
-            None => match self.text_menu(click) {
-                Some(menu) => Some(menu),
-                None => match self.callout_menu(click) {
-                    Some(menu) => Some(menu),
-                    None => match self.dimension_menu(click) {
-                        Some(menu) => Some(menu),
-                        None => self.view_menu(click)?,
-                    },
-                },
-            },
+            None => self.view_menu(click)?,
         };
         if let Some(menu) = menu {
             self.frame.viewport_menu.show_on_sheet(menu);
@@ -291,32 +287,62 @@ fn view_sectors(drawing: u64, view: &str) -> Vec<GuiMarkingSector> {
 
 /// A row without an action names a command that the application does not have yet.
 fn text_rows(drawing: u64, name: &str, is_note: bool) -> Vec<Row> {
-    let row = |label: &str, action: &dyn Fn(String) -> Sheet| {
-        let action = action(name.to_owned());
-        Row::new(label, GuiShellAction::DrawingSheet(action))
-    };
-    let edit = |note| Sheet::EditNote { drawing, note };
-    let arrow = |note| Sheet::EditLeaderArrow { drawing, note };
-    let units = |note| Sheet::EditUnitAttributes { drawing, note };
-    let mut rows = match is_note {
-        true => vec![
-            row("Edit Text", &edit),
-            row("Rotate 90 CW", &|note| turn(drawing, note, true)),
-            row("Rotate 90 CCW", &|note| turn(drawing, note, false)),
-        ],
-        false => vec![
-            row("Edit Leader Text", &edit),
-            row("Edit Arrowhead", &arrow),
-        ],
-    };
-    rows.push(row("Edit Unit Attributes", &units));
-    let later = later_text_commands(is_note).iter();
-    rows.extend(later.map(|label| Row {
-        enabled: false,
-        ..row(label, &edit)
-    }));
-    rows.push(row("Delete", &|note| Sheet::DeleteNote { drawing, note }));
+    let mut rows = primary_text_rows(drawing, name, is_note);
+    let note = name.to_owned();
+    rows.push(sheet_row(
+        "Edit Unit Attributes",
+        Sheet::EditUnitAttributes {
+            drawing,
+            note: note.clone(),
+        },
+    ));
+    for label in later_text_commands(is_note) {
+        let action = Sheet::EditNote {
+            drawing,
+            note: note.clone(),
+        };
+        rows.push(Row {
+            enabled: false,
+            ..sheet_row(label, action)
+        });
+    }
+    rows.push(sheet_row("Delete", Sheet::DeleteNote { drawing, note }));
     rows
+}
+
+fn primary_text_rows(drawing: u64, name: &str, is_note: bool) -> Vec<Row> {
+    let edit = sheet_row(
+        if is_note {
+            "Edit Text"
+        } else {
+            "Edit Leader Text"
+        },
+        Sheet::EditNote {
+            drawing,
+            note: name.to_owned(),
+        },
+    );
+    if is_note {
+        return vec![
+            edit,
+            sheet_row("Rotate 90 CW", turn(drawing, name.to_owned(), true)),
+            sheet_row("Rotate 90 CCW", turn(drawing, name.to_owned(), false)),
+        ];
+    }
+    vec![
+        edit,
+        sheet_row(
+            "Edit Arrowhead",
+            Sheet::EditLeaderArrow {
+                drawing,
+                note: name.to_owned(),
+            },
+        ),
+    ]
+}
+
+fn sheet_row(label: &str, action: Sheet) -> Row {
+    Row::new(label, GuiShellAction::DrawingSheet(action))
 }
 
 /// The commands that the menu shows but that this version does not have.
@@ -336,64 +362,71 @@ fn turn(drawing: u64, note: String, clockwise: bool) -> Sheet {
 }
 
 fn view_rows(drawing: u64, info: &DrawingViewInfo) -> Vec<Row> {
-    let row = |label: &str, action: Sheet| Row::new(label, GuiShellAction::DrawingSheet(action));
-    let view = || info.name.clone();
     let show_label = Sheet::ShowViewLabel {
         drawing,
-        view: view(),
+        view: info.name.clone(),
         show: !info.show_label,
     };
     let edit_label = Sheet::EditViewLabel {
         drawing,
-        view: view(),
+        view: info.name.clone(),
     };
     vec![
         Row::group("Alignment", alignment_rows(drawing, info)),
         Row::group("Rotate", rotation_rows(drawing, &info.name)),
         Row {
             checked: info.show_label,
-            ..row("Show View Label", show_label)
+            ..sheet_row("Show View Label", show_label)
         },
-        row("Edit View Label", edit_label),
+        sheet_row("Edit View Label", edit_label),
     ]
 }
 
 fn rotation_rows(drawing: u64, view: &str) -> Vec<Row> {
     let row = |(label, by_deg): (&str, f64)| {
-        let turn = Sheet::RotateView {
-            drawing,
-            view: view.to_owned(),
-            by_deg,
-        };
-        Row::new(label, GuiShellAction::DrawingSheet(turn))
+        sheet_row(
+            label,
+            Sheet::RotateView {
+                drawing,
+                view: view.to_owned(),
+                by_deg,
+            },
+        )
     };
     TURNS.map(row).into()
 }
 
 /// A view that is in line can only leave the line, and a free view can only come into one.
 fn alignment_rows(drawing: u64, info: &DrawingViewInfo) -> Vec<Row> {
-    let row = |label: &str, enabled: bool, action: Sheet| Row {
-        enabled,
-        ..Row::new(label, GuiShellAction::DrawingSheet(action))
-    };
-    let view = || info.name.clone();
     let mut rows: Vec<_> = ALIGNMENTS
         .iter()
-        .map(|(label, alignment)| {
-            let (view, alignment) = (view(), *alignment);
-            let align = Sheet::AlignView {
-                drawing,
-                view,
-                alignment,
-            };
-            row(label, !info.aligned, align)
-        })
+        .map(|(label, alignment)| align_row(label, !info.aligned, drawing, &info.name, *alignment))
         .collect();
-    let view = view();
-    rows.push(row(
-        "Break Alignment",
-        info.aligned,
-        Sheet::BreakAlignment { drawing, view },
-    ));
+    let break_action = Sheet::BreakAlignment {
+        drawing,
+        view: info.name.clone(),
+    };
+    rows.push(Row {
+        enabled: info.aligned,
+        ..sheet_row("Break Alignment", break_action)
+    });
     rows
+}
+
+fn align_row(
+    label: &str,
+    enabled: bool,
+    drawing: u64,
+    view: &str,
+    alignment: GuiViewAlignment,
+) -> Row {
+    let action = Sheet::AlignView {
+        drawing,
+        view: view.to_owned(),
+        alignment,
+    };
+    Row {
+        enabled,
+        ..sheet_row(label, action)
+    }
 }

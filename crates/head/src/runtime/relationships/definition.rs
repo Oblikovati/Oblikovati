@@ -46,24 +46,28 @@ fn request(
     let (method, mut arguments) = method(draft, values.value)?;
     arguments["a"] = reference(&draft.sides[0][0]);
     arguments["b"] = reference(b);
-    // One name cannot belong to more than one relationship.
-    let is_only = draft.sides[1].len() == 1;
+    let name = request_name(draft);
     Ok(RelationshipRequest {
         method: method.to_owned(),
         arguments: arguments.to_string(),
-        name: match is_only && !is_automatic_name(draft) {
-            true => draft.name.clone(),
-            false => String::new(),
-        },
+        name,
         suppressed: draft.suppressed,
         value: (draft.kind == GuiConstraintKind::Tangent).then_some(values.value),
         limits: draft.kind.has_limits().then(|| limits(draft, values)),
         joint_limits: is_joint(draft.kind).then(|| joint_limits(values)),
         joint_position: joint_position(values),
         joint_points: [&draft.sides[0][0], b].map(corner),
-        joint_alignment: [0, 1].map(|index| draft.joint.alignment[index].as_ref().map(geometry)),
+        joint_alignment: [0, 1].map(|i| draft.joint.alignment[i].as_ref().map(geometry)),
         joint_inverted: draft.joint.inverted,
     })
+}
+
+fn request_name(draft: &GuiConstraintDraft) -> String {
+    if draft.sides[1].len() == 1 && !is_automatic_name(draft) {
+        draft.name.clone()
+    } else {
+        String::new()
+    }
 }
 
 /// "Slider:1" of a joint that is now rotational. The assembly gives it a name of its new type.
@@ -117,6 +121,9 @@ const fn joint_method(kind: GuiJointKind) -> &'static str {
     }
 }
 
+const CONSTRAINT_SET_ERR: &str = "Constraint Set: expected a user coordinate system on each side. \
+    This version has no user coordinate systems in an assembly.";
+
 fn method(draft: &GuiConstraintDraft, value: f64) -> Result<(&'static str, Value), String> {
     let is_second = draft.solution == 1;
     let name = match draft.kind {
@@ -130,13 +137,7 @@ fn method(draft: &GuiConstraintDraft, value: f64) -> Result<(&'static str, Value
         GuiConstraintKind::RotationTranslation => METHOD_ASSEMBLY_CONSTRAINTS_ADD_ROTATE_TRANSLATE,
         GuiConstraintKind::Transitional => METHOD_ASSEMBLY_CONSTRAINTS_ADD_TRANSITIONAL,
         GuiConstraintKind::Joint(kind) => joint_method(kind),
-        GuiConstraintKind::ConstraintSet => {
-            return Err(
-                "Constraint Set: expected a user coordinate system on each side. This \
-                        version has no user coordinate systems in an assembly."
-                    .into(),
-            );
-        }
+        GuiConstraintKind::ConstraintSet => return Err(CONSTRAINT_SET_ERR.into()),
     };
     Ok((name, own_arguments(draft, value)))
 }
@@ -193,12 +194,7 @@ pub(super) fn saved_draft(record: &RelationshipRecord) -> Result<GuiConstraintDr
 }
 
 fn saved_joint(info: &JointInfo) -> Result<GuiConstraintDraft, String> {
-    let same = |kind: &GuiJointKind| kind.label().eq_ignore_ascii_case(&info.type_);
-    let kind = GuiJointKind::ALL.into_iter().find(same);
-    let kind = kind.ok_or_else(|| {
-        let (name, found) = (&info.name, &info.type_);
-        format!("edit {name}: expected a joint type of Place Joint, got {found:?}")
-    })?;
+    let kind = parse_saved_joint_kind(info)?;
     let [turn, slide] = saved_limits(info);
     let joint = GuiJointInputs {
         flip: info.flip,
@@ -215,6 +211,18 @@ fn saved_joint(info: &JointInfo) -> Result<GuiConstraintDraft, String> {
         joint,
         ..GuiConstraintDraft::default()
     })
+}
+
+fn parse_saved_joint_kind(info: &JointInfo) -> Result<GuiJointKind, String> {
+    GuiJointKind::ALL
+        .into_iter()
+        .find(|kind| kind.label().eq_ignore_ascii_case(&info.type_))
+        .ok_or_else(|| {
+            format!(
+                "edit {}: expected a joint type of Place Joint, got {:?}",
+                info.name, info.type_
+            )
+        })
 }
 
 /// The first and the last position of the turn, and then of the slide.
@@ -244,11 +252,12 @@ fn joint_range(position: f64, [start, end]: [Option<f64>; 2], unit: &str) -> Gui
 fn saved_constraint(info: &AssemblyConstraintInfo) -> Result<GuiConstraintDraft, String> {
     let (kind, solution) = saved_kind(info)?;
     let unit = kind.value().map_or("", |(_, unit, _)| unit);
-    let text = |value: f64| value_text(value, unit);
+    let text = |v: f64| value_text(v, unit);
     let limits = info.limits.as_deref().cloned().unwrap_or_default();
-    let value = match unit.is_empty() {
-        true => String::new(),
-        false => text(unsigned_motion(kind, info.value)),
+    let value = if unit.is_empty() {
+        String::new()
+    } else {
+        text(unsigned_motion(kind, info.value))
     };
     Ok(GuiConstraintDraft {
         kind,

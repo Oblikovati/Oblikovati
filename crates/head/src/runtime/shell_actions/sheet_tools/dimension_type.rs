@@ -83,23 +83,28 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn dimension_type_rows(&self, drawing: u64) -> Vec<Row> {
         let tool = &self.frame.sheet_tool;
         let options = &tool.dimension_options;
-        let row = |label, checked| choice_row(drawing, label, checked);
-        let snaps = vec![
-            row(SNAP_ENDS, options.snaps.ends),
-            row(SNAP_MIDDLES, options.snaps.middles),
-        ];
-        let snaps = Row::group("Snap Settings", snaps);
-        let is_round = |pick: &SheetPick| matches!(pick.shape, Shape::Round { .. });
-        if tool.picks.is_empty() || tool.picks.iter().any(is_round) {
+        let snaps = Row::group(
+            "Snap Settings",
+            vec![
+                choice_row(drawing, SNAP_ENDS, options.snaps.ends),
+                choice_row(drawing, SNAP_MIDDLES, options.snaps.middles),
+            ],
+        );
+        if tool.picks.is_empty()
+            || tool
+                .picks
+                .iter()
+                .any(|p| matches!(p.shape, Shape::Round { .. }))
+        {
             return vec![snaps];
         }
-        let types = TYPES.map(|(label, kind)| row(label, kind == options.kind));
+        let types = TYPES.map(|(label, kind)| choice_row(drawing, label, kind == options.kind));
         let crossing = Row {
             enabled: dimension::intersection(&tool.picks).is_some(),
-            ..row(INTERSECTION, false)
+            ..choice_row(drawing, INTERSECTION, false)
         };
         vec![
-            row(ARROWS_INSIDE, !options.arrows_outside),
+            choice_row(drawing, ARROWS_INSIDE, !options.arrows_outside),
             Row::group("Dimension Type", types.to_vec()),
             crossing,
             snaps,
@@ -112,26 +117,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         row: &str,
     ) -> Result<(), String> {
         let tool = &mut self.frame.sheet_tool;
-        let options = &mut tool.dimension_options;
         match row {
-            ARROWS_INSIDE => options.arrows_outside = !options.arrows_outside,
-            SNAP_ENDS => options.snaps.ends = !options.snaps.ends,
-            SNAP_MIDDLES => options.snaps.middles = !options.snaps.middles,
-            INTERSECTION => {
-                let crossing = dimension::intersection(&tool.picks);
-                let expected = "Intersection: expected two edges that are not parallel";
-                tool.picks = vec![crossing.ok_or(expected)?];
+            ARROWS_INSIDE => {
+                tool.dimension_options.arrows_outside = !tool.dimension_options.arrows_outside
             }
-            label => {
-                let mut types = TYPES.iter();
-                let found = types.find(|(own, _)| *own == label);
-                let missing = || format!("Dimension Type: expected a type, got {label:?}");
-                let (_, kind) = found.ok_or_else(missing)?;
-                options.kind = *kind;
-                if matches!(kind, DimensionType::Rotated | DimensionType::LinearSum) {
-                    tool.picks.clear();
-                }
+            SNAP_ENDS => tool.dimension_options.snaps.ends = !tool.dimension_options.snaps.ends,
+            SNAP_MIDDLES => {
+                tool.dimension_options.snaps.middles = !tool.dimension_options.snaps.middles
             }
+            INTERSECTION => apply_intersection_pick(tool)?,
+            label => select_dimension_type(tool, label)?,
         }
         self.show_sheet_prompt();
         Ok(())
@@ -139,25 +134,36 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// Refuse a selection that the chosen type cannot use; `true` when it did.
     pub(super) fn refuses_dimension_pick(&mut self, pick: &SheetPick) -> bool {
-        let tool = &self.frame.sheet_tool;
         if !self.runs_general_dimension() {
             return false;
         }
-        let refusal = match tool.dimension_options.kind {
+        let Some(refusal) = self.dimension_pick_refusal(pick) else {
+            return false;
+        };
+        self.status_message = refusal;
+        true
+    }
+
+    fn dimension_pick_refusal(&self, pick: &SheetPick) -> Option<String> {
+        let tool = &self.frame.sheet_tool;
+        match tool.dimension_options.kind {
             DimensionType::LinearSum => {
-                let got = self.dimension_at(pick.at);
-                let got = got.map_or("no dimension".to_owned(), |name| format!("{name:?}"));
-                format!("{SPACING_PROMPT}: expected a dimension with equal spaces, got {got}")
+                let got = self
+                    .dimension_at(pick.at)
+                    .map_or("no dimension".to_owned(), |n| format!("{n:?}"));
+                Some(format!(
+                    "{SPACING_PROMPT}: expected a dimension with equal spaces, got {got}"
+                ))
             }
             DimensionType::Rotated
                 if tool.picks.is_empty() && dimension::direction_of(pick).is_none() =>
             {
-                format!("{LINEAR_PROMPT}: expected an edge that is parallel to a side of the sheet")
+                Some(format!(
+                    "{LINEAR_PROMPT}: expected an edge that is parallel to a side of the sheet"
+                ))
             }
-            _ => return false,
-        };
-        self.status_message = refusal;
-        true
+            _ => None,
+        }
     }
 
     /// Give a new dimension the arrowheads that the menu selected.
@@ -169,6 +175,25 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let fields = [("first_inside", outside()), ("second_inside", outside())];
         self.set_dimension(name, &fields)
     }
+}
+
+fn apply_intersection_pick(tool: &mut super::SheetToolState) -> Result<(), String> {
+    let crossing = dimension::intersection(&tool.picks)
+        .ok_or("Intersection: expected two edges that are not parallel")?;
+    tool.picks = vec![crossing];
+    Ok(())
+}
+
+fn select_dimension_type(tool: &mut super::SheetToolState, label: &str) -> Result<(), String> {
+    let (_, kind) = TYPES
+        .iter()
+        .find(|(own, _)| *own == label)
+        .ok_or_else(|| format!("Dimension Type: expected a type, got {label:?}"))?;
+    tool.dimension_options.kind = *kind;
+    if matches!(kind, DimensionType::Rotated | DimensionType::LinearSum) {
+        tool.picks.clear();
+    }
+    Ok(())
 }
 
 fn choice_row(drawing: u64, label: &'static str, checked: bool) -> Row {

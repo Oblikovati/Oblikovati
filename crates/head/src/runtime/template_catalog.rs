@@ -45,13 +45,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn read_template_catalog(&mut self) {
         let project = self.workspace.project().clone();
         let (files, issues) = self.workspace.project_templates();
-        let (sizes, size_issue) = match self.built_in_sizes() {
-            Ok(sizes) => (sizes, None),
-            Err(cause) => (Vec::new(), Some(cause)),
-        };
+        let (sizes, size_issue) = self
+            .built_in_sizes()
+            .map_or_else(|e| (Vec::new(), Some(e)), |s| (s, None));
         let templates: Arc<[_]> = files.into_iter().map(shown_template).collect();
         let known = &self.frame.templates;
-        // A new revision clears the choice of the user in the New window.
         let changed = known.project.as_ref() != Some(&project) || known.templates != templates;
         self.frame.templates = TemplateCatalog {
             project: Some(project),
@@ -114,43 +112,52 @@ fn built_in_materials(material: Option<&GuiTemplateMaterial>) -> Vec<GuiTemplate
     templates.filter_map(entry).collect()
 }
 
+fn path_text(path: Option<&Path>) -> String {
+    path.map(|p| p.to_string_lossy().into_owned())
+        .unwrap_or_default()
+}
+
 /// A session without a project file has no project card.
 fn shown_project(project: &DesignProject) -> Option<GuiProject> {
     let location = project.file().or(project.root())?;
-    let text = |path: Option<&Path>| {
-        let path = path.map(|path| path.to_string_lossy().into_owned());
-        path.unwrap_or_default()
-    };
     let libraries = project.library_paths();
     Some(GuiProject {
         name: project.name().to_owned(),
-        location: text(Some(location)),
+        location: path_text(Some(location)),
         active: true,
         library_roots: libraries.to_vec(),
         settings: GuiProjectSettings {
-            workspace: text(project.root()),
-            libraries: libraries.iter().map(|path| text(Some(path))).collect(),
-            templates: text(project.template_paths().first().map(|path| path.as_path())),
-            design_data: text(project.design_data()),
+            workspace: path_text(project.root()),
+            libraries: libraries.iter().map(|p| path_text(Some(p))).collect(),
+            templates: path_text(project.template_paths().first().map(|p| p.as_path())),
+            design_data: path_text(project.design_data()),
         },
         groups: Vec::new(),
     })
 }
 
+fn template_kind(kind: DocumentKind, sheet_metal: bool) -> GuiTemplateKind {
+    match kind {
+        DocumentKind::Part if sheet_metal => GuiTemplateKind::SheetMetal,
+        DocumentKind::Part => GuiTemplateKind::Part,
+        DocumentKind::Assembly => GuiTemplateKind::Assembly,
+        DocumentKind::Drawing => GuiTemplateKind::Drawing,
+        DocumentKind::Presentation => GuiTemplateKind::Presentation,
+    }
+}
+
+fn template_folder(folder: TemplateFolder) -> GuiTemplateFolder {
+    match folder {
+        TemplateFolder::Root => GuiTemplateFolder::Root,
+        TemplateFolder::Metric => GuiTemplateFolder::Units(GuiTemplateUnits::Metric),
+        TemplateFolder::English => GuiTemplateFolder::Units(GuiTemplateUnits::Inch),
+    }
+}
+
 fn shown_template(file: TemplateFile) -> GuiProjectTemplate {
     GuiProjectTemplate {
-        kind: match file.kind {
-            DocumentKind::Part if file.sheet_metal => GuiTemplateKind::SheetMetal,
-            DocumentKind::Part => GuiTemplateKind::Part,
-            DocumentKind::Assembly => GuiTemplateKind::Assembly,
-            DocumentKind::Drawing => GuiTemplateKind::Drawing,
-            DocumentKind::Presentation => GuiTemplateKind::Presentation,
-        },
-        folder: match file.folder {
-            TemplateFolder::Root => GuiTemplateFolder::Root,
-            TemplateFolder::Metric => GuiTemplateFolder::Units(GuiTemplateUnits::Metric),
-            TemplateFolder::English => GuiTemplateFolder::Units(GuiTemplateUnits::Inch),
-        },
+        kind: template_kind(file.kind, file.sheet_metal),
+        folder: template_folder(file.folder),
         sheet_preview: shown_sheet(&file).map(Arc::new),
         path: file.path,
         title: file.title,

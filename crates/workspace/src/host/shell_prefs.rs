@@ -238,6 +238,12 @@ fn get_option_group(ws: &WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Erro
     encode_wire_reply(&view)
 }
 
+fn unknown_option_group(group: &str) -> Error {
+    Error(format!(
+        "option group {group:?}: expected one of {ALL_OPTION_GROUPS:?}"
+    ))
+}
+
 fn fill_option_group(
     ws: &WorkspaceState,
     group: &str,
@@ -247,15 +253,11 @@ fn fill_option_group(
         OPTION_GROUP_GENERAL => view.general = Some(Box::new(ws.shell.general_options.clone())),
         OPTION_GROUP_DISPLAY => view.display = Some(Box::new(ws.display_options())),
         OPTION_GROUP_SKETCH => {
-            view.sketch = Some(Box::new(sketch_options::view(&ws.shell.sketch_options)));
+            view.sketch = Some(Box::new(sketch_options::view(&ws.shell.sketch_options)))
         }
         OPTION_GROUP_PART => view.part = Some(Box::new(ws.shell.part_options.clone())),
         OPTION_GROUP_SAVE => view.save = Some(Box::new(ws.shell.save_options.clone())),
-        other => {
-            return Err(Error(format!(
-                "option group {other:?}: expected one of {ALL_OPTION_GROUPS:?}"
-            )));
-        }
+        other => return Err(unknown_option_group(other)),
     }
     Ok(())
 }
@@ -268,25 +270,24 @@ fn set_option_group(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, 
 
 fn apply_option_group(ws: &mut WorkspaceState, view: OptionGroupView) -> Result<(), Error> {
     match view.group.as_str() {
-        OPTION_GROUP_GENERAL => {
-            let general = require_group(view.general, "general")?;
-            check_startup_action(&general)?;
-            ws.shell.general_options = general;
-        }
-        OPTION_GROUP_DISPLAY => apply_display_group(ws, require_group(view.display, "display")?)?,
-        OPTION_GROUP_SKETCH => apply_sketch_group(ws, &require_group(view.sketch, "sketch")?)?,
-        OPTION_GROUP_PART => apply_part_group(ws, require_group(view.part, "part")?)?,
-        OPTION_GROUP_SAVE => {
-            let save = require_group(view.save, "save")?;
-            check_save_values(&save)?;
-            ws.shell.save_options = save;
-        }
-        other => {
-            return Err(Error(format!(
-                "option group {other:?}: expected one of {ALL_OPTION_GROUPS:?}"
-            )));
-        }
+        OPTION_GROUP_GENERAL => apply_general_group(ws, require_group(view.general, "general")?),
+        OPTION_GROUP_DISPLAY => apply_display_group(ws, require_group(view.display, "display")?),
+        OPTION_GROUP_SKETCH => apply_sketch_group(ws, &require_group(view.sketch, "sketch")?),
+        OPTION_GROUP_PART => apply_part_group(ws, require_group(view.part, "part")?),
+        OPTION_GROUP_SAVE => apply_save_group(ws, require_group(view.save, "save")?),
+        other => Err(unknown_option_group(other)),
     }
+}
+
+fn apply_general_group(ws: &mut WorkspaceState, general: GeneralOptionsView) -> Result<(), Error> {
+    check_startup_action(&general)?;
+    ws.shell.general_options = general;
+    Ok(())
+}
+
+fn apply_save_group(ws: &mut WorkspaceState, save: SaveOptionsView) -> Result<(), Error> {
+    check_save_values(&save)?;
+    ws.shell.save_options = save;
     Ok(())
 }
 
@@ -324,25 +325,25 @@ fn check_startup_action(general: &GeneralOptionsView) -> Result<(), Error> {
     )))
 }
 
+const DISPLAY_USED_FIELDS: [&str; 6] = [
+    "colorScheme",
+    "viewCubeHidden",
+    "compassHidden",
+    "cubeInactiveOpacity",
+    "cubeSizePx",
+    "cubeCorner",
+];
+
 fn apply_display_group(ws: &mut WorkspaceState, display: DisplayOptionsView) -> Result<(), Error> {
     check_display_values(&display)?;
-    let used = [
-        "colorScheme",
-        "viewCubeHidden",
-        "compassHidden",
-        "cubeInactiveOpacity",
-        "cubeSizePx",
-        "cubeCorner",
-    ];
     refuse_unused_changes(
         METHOD_OPTIONS_SET_GROUP,
         (&ws.display_options(), &display),
-        &used,
+        &DISPLAY_USED_FIELDS,
     )?;
     let name = display.color_scheme.trim();
     if !name.is_empty() {
-        let library = &mut ws.preferences_mut().themes;
-        library.select(name).map_err(Error)?;
+        ws.preferences_mut().themes.select(name).map_err(Error)?;
     }
     ws.shell.display_options = display;
     Ok(())

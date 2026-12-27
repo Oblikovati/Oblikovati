@@ -132,48 +132,67 @@ fn apply(
     last_id: &mut u64,
     action: &GuiParameterAction,
 ) -> Result<(), String> {
+    use GuiParameterAction as A;
     match action {
-        GuiParameterAction::GroupManagement(edit) => manage_group(sheet, edit),
-        GuiParameterAction::Add(creation) => add(sheet, next_id(last_id), creation),
-        GuiParameterAction::Row {
+        A::GroupManagement(edit) => manage_group(sheet, edit),
+        A::Add(creation) => add(sheet, next_id(last_id), creation),
+        A::Row {
             parameter,
             operation,
             ..
         } => change_row(sheet, last_id, *parameter, *operation),
-        GuiParameterAction::Text(edit) => change_text(sheet, edit),
-        GuiParameterAction::Toggle {
+        A::Text(edit) => change_text(sheet, edit),
+        A::Toggle {
             parameter,
             field,
             value,
             ..
         } => toggle(sheet, *parameter, *field, *value),
-        GuiParameterAction::Choices(edit) => {
-            edit.validate()?;
-            let id = edit.target.parameter;
-            let expressions = edit.choices.expressions.clone().unwrap_or_default();
-            sheet
-                .set_expression_list(id, expressions, edit.choices.allow_custom_values)
-                .and_then(|()| sheet.set_custom_order(id, edit.choices.custom_order))
-                .map_err(|cause| cause.to_string())
-        }
-        GuiParameterAction::Tolerance(edit) => {
-            edit.validate()?;
-            let band = edit.tolerance.clone();
-            sheet
-                .edit_tolerance(edit.target.parameter, band, edit.selection, edit.precision)
-                .map_err(|cause| cause.to_string())
-        }
+        other => apply_extended(sheet, other),
+    }
+}
+
+fn apply_extended(sheet: &mut ParameterSheet, action: &GuiParameterAction) -> Result<(), String> {
+    match action {
+        GuiParameterAction::Choices(edit) => apply_choices(sheet, edit),
+        GuiParameterAction::Tolerance(edit) => apply_tolerance(sheet, edit),
         GuiParameterAction::Group(edit) => {
             edit.validate()?;
             join_group(sheet, edit.target.parameter, &edit.key.0)
         }
         GuiParameterAction::DeleteLinkedTable { table, .. } => sheet
             .delete_derived_table(*table)
-            .map_err(|cause| cause.to_string()),
-        GuiParameterAction::Link(_) | GuiParameterAction::ExportXml { .. } => {
-            Err(unavailable(action))
-        }
+            .map_err(|c| c.to_string()),
+        _ => Err(unavailable(action)),
     }
+}
+
+fn apply_choices(
+    sheet: &mut ParameterSheet,
+    edit: &oblikovati_gui::GuiParameterChoiceEdit,
+) -> Result<(), String> {
+    edit.validate()?;
+    let id = edit.target.parameter;
+    let expressions = edit.choices.expressions.clone().unwrap_or_default();
+    sheet
+        .set_expression_list(id, expressions, edit.choices.allow_custom_values)
+        .and_then(|()| sheet.set_custom_order(id, edit.choices.custom_order))
+        .map_err(|cause| cause.to_string())
+}
+
+fn apply_tolerance(
+    sheet: &mut ParameterSheet,
+    edit: &oblikovati_gui::GuiParameterToleranceEdit,
+) -> Result<(), String> {
+    edit.validate()?;
+    sheet
+        .edit_tolerance(
+            edit.target.parameter,
+            edit.tolerance.clone(),
+            edit.selection,
+            edit.precision,
+        )
+        .map_err(|cause| cause.to_string())
 }
 
 fn next_id(last_id: &mut u64) -> u64 {
@@ -197,18 +216,16 @@ fn change_row(
     sheet: &mut ParameterSheet,
     last_id: &mut u64,
     id: u64,
-    operation: GuiParameterRowOperation,
+    op: GuiParameterRowOperation,
 ) -> Result<(), String> {
-    match operation {
+    match op {
         GuiParameterRowOperation::CopyToUser => sheet.copy_to_user(id, next_id(last_id)),
         GuiParameterRowOperation::Delete => sheet.remove(id),
         GuiParameterRowOperation::RemoveFromGroups => sheet.remove_from_all_groups(id),
         GuiParameterRowOperation::ClearValueList => sheet.clear_expression_list(id),
-        GuiParameterRowOperation::AddToGroup
-        | GuiParameterRowOperation::EditTolerance
-        | GuiParameterRowOperation::EditValueList => {
+        _ => {
             return Err(format!(
-                "parameter {id} operation {operation:?}: expected the editor to open its own dialog"
+                "parameter {id} operation {op:?}: expected the editor to open its own dialog"
             ));
         }
     }
@@ -251,31 +268,30 @@ fn join_group(sheet: &mut ParameterSheet, id: u64, key: &str) -> Result<(), Stri
 }
 
 fn manage_group(sheet: &mut ParameterSheet, edit: &GuiParameterGroupAction) -> Result<(), String> {
+    use GuiParameterGroupAction as G;
     edit.validate()?;
     match edit {
-        GuiParameterGroupAction::Create {
-            internal_name,
-            display_name,
-            client_id,
+        G::Create {
+            internal_name: i,
+            display_name: d,
+            client_id: c,
             ..
-        } => sheet
-            .add_group(internal_name, display_name, client_id)
-            .map(|_| ()),
-        GuiParameterGroupAction::Rename {
-            internal_name,
-            display_name,
+        } => sheet.add_group(i, d, c).map(|_| ()),
+        G::Rename {
+            internal_name: i,
+            display_name: d,
             ..
-        } => sheet.set_group_display_name(internal_name, display_name),
-        GuiParameterGroupAction::Delete {
-            internal_name,
-            delete_parameters,
+        } => sheet.set_group_display_name(i, d),
+        G::Delete {
+            internal_name: i,
+            delete_parameters: del,
             ..
-        } => sheet.delete_group(internal_name, *delete_parameters),
-        GuiParameterGroupAction::RemoveMember {
-            internal_name,
-            parameter,
+        } => sheet.delete_group(i, *del),
+        G::RemoveMember {
+            internal_name: i,
+            parameter: p,
             ..
-        } => sheet.remove_from_group(*parameter, internal_name),
+        } => sheet.remove_from_group(*p, i),
     }
     .map_err(|cause| cause.to_string())
 }

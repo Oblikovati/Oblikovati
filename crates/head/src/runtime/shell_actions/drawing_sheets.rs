@@ -19,12 +19,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 drawing,
                 sheet_index,
             } => self.activate_sheet(*drawing, |_| Some(*sheet_index)),
-            Sheet::PreviousSheet { drawing } => {
-                self.activate_sheet(*drawing, |active| active.checked_sub(1))
-            }
-            Sheet::NextSheet { drawing } => {
-                self.activate_sheet(*drawing, |active| active.checked_add(1))
-            }
+            Sheet::PreviousSheet { drawing } => self.activate_sheet(*drawing, |a| a.checked_sub(1)),
+            Sheet::NextSheet { drawing } => self.activate_sheet(*drawing, |a| a.checked_add(1)),
             Sheet::DeleteSheet {
                 drawing,
                 sheet_index,
@@ -43,22 +39,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 sheet_index,
             } => self.open_format_panel(*drawing, *sheet_index),
             Sheet::NewSheet { drawing, format } => self.new_sheet(*drawing, format.as_deref()),
-            Sheet::EditView { drawing, view } => {
-                self.require_active(*drawing)?;
-                self.edit_drawing_view(view).map(|_| ())
-            }
-            Sheet::FinishCommand { drawing } => {
-                self.require_active(*drawing)?;
-                if !self.finish_dimensions()
-                    && !self.finish_leader_points()
-                    && !self.finish_sheet_points()
-                {
-                    self.commit_panel_tool(false);
-                }
-                Ok(())
-            }
+            Sheet::EditView { drawing, view } => self.edit_sheet_view(*drawing, view),
+            Sheet::FinishCommand { drawing } => self.finish_active_sheet_command(*drawing),
             other => self.run_view_action(other),
         }
+    }
+
+    fn edit_sheet_view(&mut self, drawing: u64, view: &str) -> Result<(), String> {
+        self.require_active(drawing)?;
+        self.edit_drawing_view(view).map(|_| ())
+    }
+
+    fn finish_active_sheet_command(&mut self, drawing: u64) -> Result<(), String> {
+        self.require_active(drawing)?;
+        if !self.finish_dimensions() && !self.finish_leader_points() && !self.finish_sheet_points()
+        {
+            self.commit_panel_tool(false);
+        }
+        Ok(())
     }
 
     /// The commands of the menu of a view.
@@ -84,16 +82,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// The commands of the menu of a note and of a leader text.
     fn run_text_action(&mut self, action: &Sheet) -> Result<(), String> {
-        let (Sheet::EditNote { drawing, .. }
-        | Sheet::EditLeaderArrow { drawing, .. }
-        | Sheet::EditUnitAttributes { drawing, .. }
-        | Sheet::DeleteNote { drawing, .. }
-        | Sheet::TurnNote { drawing, .. }
-        | Sheet::RemoveLastPoint { drawing }) = action
-        else {
+        let Some(drawing) = text_action_drawing(action) else {
             return self.run_dimension_action(action);
         };
-        self.require_active(*drawing)?;
+        self.require_active(drawing)?;
         match action {
             Sheet::EditNote { note, .. } => self.edit_sheet_text(note),
             Sheet::EditLeaderArrow { note, .. } => self.edit_leader_arrow(note),
@@ -230,10 +222,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if !COMMANDS.contains(&command) {
             return Ok(false);
         }
-        let active = self.workspace.active_document();
-        let drawing = active.filter(|document| document.kind() == DocumentKind::Drawing);
-        let drawing = drawing.map(|document| document.id().raw());
-        let drawing = drawing.ok_or_else(|| format!("{command}: expected an open drawing"))?;
+        let drawing = self
+            .workspace
+            .active_document()
+            .filter(|d| d.kind() == DocumentKind::Drawing)
+            .map(|d| d.id().raw())
+            .ok_or_else(|| format!("{command}: expected an open drawing"))?;
         let action = match command {
             "Drawing.NewSheet" => Sheet::NewSheet {
                 drawing,
@@ -286,5 +280,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             format!("Drawing sheet {index:?}: expected one of {count} sheets")
         })?;
         Ok((sheet.name.clone(), index == Some(document.active_sheet())))
+    }
+}
+
+fn text_action_drawing(action: &Sheet) -> Option<u64> {
+    match action {
+        Sheet::EditNote { drawing, .. }
+        | Sheet::EditLeaderArrow { drawing, .. }
+        | Sheet::EditUnitAttributes { drawing, .. }
+        | Sheet::DeleteNote { drawing, .. }
+        | Sheet::TurnNote { drawing, .. }
+        | Sheet::RemoveLastPoint { drawing } => Some(*drawing),
+        _ => None,
     }
 }
