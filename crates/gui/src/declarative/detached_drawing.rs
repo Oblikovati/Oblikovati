@@ -152,10 +152,7 @@ impl GuiDetachedDrawing {
         let mut on_sheet = Vec::new();
         self.sheet_view
             .show(ui, (sheet_area(ui, size), row.id), state, &mut on_sheet);
-        if ui.is_window_hovered()
-            && ui.is_mouse_clicked(imgui::MouseButton::Left)
-            && state.document != Some(row.id)
-        {
+        if should_activate_detached(ui, state.document, row.id) {
             on_sheet = vec![GuiShellAction::ActivateDocument(ActivateDocumentArgs {
                 id: row.id,
             })];
@@ -170,6 +167,10 @@ impl Drop for GuiDetachedDrawing {
         // imgui-rs 0.12 ends the current frame when any context drops.
         drop(self.context.take());
     }
+}
+
+fn should_activate_detached(ui: &Ui, active: Option<u64>, id: u64) -> bool {
+    ui.is_window_hovered() && ui.is_mouse_clicked(imgui::MouseButton::Left) && active != Some(id)
 }
 
 fn sheet_area(ui: &Ui, size: [f32; 2]) -> WorkspaceArea {

@@ -18,14 +18,11 @@ impl QuickAccessToolbar {
             .into_iter()
             .filter(|c| selection.shows(*c))
             .collect();
-        if index >= standard.len() {
-            let offset = index - standard.len();
-            return catalog_entries::activate_pinned_tip(
-                &selection, offset, catalog, state, actions,
-            );
-        }
-        if let Some(command) = standard.get(index).copied() {
+        if let Some(&command) = standard.get(index) {
             self.activate_standard_tip(command, state, actions);
+        } else {
+            let offset = index - standard.len();
+            catalog_entries::activate_pinned_tip(&selection, offset, catalog, state, actions);
         }
     }
 
@@ -50,23 +47,17 @@ impl QuickAccessToolbar {
         command: StandardCommand,
         state: &GuiCommandState,
     ) -> bool {
+        let can_select =
+            GuiShellAction::SetSelectionMode(crate::GuiSelectionMode::All).enabled(state);
+        let in_part =
+            state.authoring == crate::GuiAuthoringContext::Part && !state.transaction_open;
         match command {
             StandardCommand::New => self.requests.new_document = true,
             StandardCommand::Open => self.requests.open_document = true,
-            StandardCommand::Select
-                if GuiShellAction::SetSelectionMode(crate::GuiSelectionMode::All)
-                    .enabled(state) =>
-            {
-                self.open_selection = true;
-            }
-            StandardCommand::Materials
-                if state.authoring == crate::GuiAuthoringContext::Part
-                    && !state.transaction_open =>
-            {
-                self.open_materials = true;
-            }
+            StandardCommand::Select if can_select => self.open_selection = true,
+            StandardCommand::Materials if in_part => self.open_materials = true,
             StandardCommand::Parameters if state.document.is_some() => {
-                self.requests.open_parameters = true;
+                self.requests.open_parameters = true
             }
             _ => return false,
         }

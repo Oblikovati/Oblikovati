@@ -10,6 +10,14 @@ use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
 use oblikovati_command_core::{ApplicationPrompt, PromptFrequency};
 
+fn exit_environment_message(leaving_for_save: bool) -> &'static str {
+    if leaving_for_save {
+        "The current environment must be exited before saving."
+    } else {
+        "Exit the sketch environment and continue?"
+    }
+}
+
 impl ClosePrompt {
     pub(super) fn exit_environment_prompt(
         &mut self,
@@ -23,18 +31,20 @@ impl ClosePrompt {
         let Some(_prompt) = ui.modal_dialog(EXIT_ENVIRONMENT) else {
             return;
         };
-        let message = if self.leaving_for_save {
-            "The current environment must be exited before saving."
-        } else {
-            "Exit the sketch environment and continue?"
-        };
-        self.begin_semantics(ui, EXIT_ENVIRONMENT, message.into());
-        ui.plain_text(message);
-        outcome.actions.extend(frequency_list(
-            ui,
-            state,
-            ApplicationPrompt::ExitEnvironment,
-        ));
+        self.draw_exit_environment_body(ui, state, outcome);
+    }
+
+    fn draw_exit_environment_body(
+        &mut self,
+        ui: &Ui,
+        state: &GuiCommandState,
+        outcome: &mut CloseOutcome,
+    ) {
+        let msg = exit_environment_message(self.leaving_for_save);
+        self.begin_semantics(ui, EXIT_ENVIRONMENT, msg.into());
+        ui.plain_text(msg);
+        let actions = frequency_list(ui, state, ApplicationPrompt::ExitEnvironment);
+        outcome.actions.extend(actions);
         self.finish_exit_environment_buttons(ui, outcome);
     }
 
@@ -94,22 +104,31 @@ impl ClosePrompt {
         id: u64,
         outcome: &mut CloseOutcome,
     ) {
-        let message = format!(
+        let msg = format!(
             "Save changes to {} before closing?",
             document_name(state, id)
         );
-        self.begin_semantics(ui, SAVE_CHANGES, message.clone());
-        ui.plain_text(message);
+        self.begin_semantics(ui, SAVE_CHANGES, msg.clone());
+        ui.plain_text(msg);
         self.show_shared_exit_documents(ui, state, id);
-        outcome
-            .actions
-            .extend(frequency_list(ui, state, ApplicationPrompt::SaveChanges));
+        let freq = frequency_list(ui, state, ApplicationPrompt::SaveChanges);
+        outcome.actions.extend(freq);
         if let Some(choice) = self.save_changes_buttons(ui) {
-            self.resolve(state, choice, outcome);
-            self.opening_save = !self.asking.is_empty();
-            self.accessible_prompt = None;
-            ui.close_current_popup();
+            self.finish_save_changes_choice(ui, state, choice, outcome);
         }
+    }
+
+    fn finish_save_changes_choice(
+        &mut self,
+        ui: &Ui,
+        state: &GuiCommandState,
+        choice: CloseAnswer,
+        outcome: &mut CloseOutcome,
+    ) {
+        self.resolve(state, choice, outcome);
+        self.opening_save = !self.asking.is_empty();
+        self.accessible_prompt = None;
+        ui.close_current_popup();
     }
 
     fn show_shared_exit_documents(&self, ui: &Ui, state: &GuiCommandState, id: u64) {

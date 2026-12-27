@@ -75,12 +75,8 @@ impl DocumentWorkspaces {
         detached: bool,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        crate::widget_abi::window_geometry(
-            ui,
-            [area.left, area.top],
-            size,
-            imgui::Condition::Always,
-        );
+        let pos = [area.left, area.top];
+        crate::widget_abi::window_geometry(ui, pos, size, imgui::Condition::Always);
         ui.window(SHEET_WINDOW)
             .flags(sheet_window_flags())
             .build(|| {

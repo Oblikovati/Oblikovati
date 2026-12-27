@@ -62,23 +62,28 @@ fn fit_recent_columns(
     let minima = visible_recent_headings(minima, shown, available);
     let (minimum, extra) = total_minima_and_extra(&minima);
     let heading_scale = (available / minimum).clamp(0., 1.);
-    let name_target = if extra > 0. {
-        (available * 0.36).max(240.)
-    } else {
-        available
-    };
-    let name_extra = (name_target - minima[0].1).clamp(0., (available - minimum).max(0.));
-    let extra_scale = if extra > 0. {
-        ((available - minimum - name_extra) / extra).clamp(0., 1.)
-    } else {
-        0.
-    };
+    let (name_extra, extra_scale) = column_growth_factors(minima[0].1, available, minimum, extra);
     minima.map(|(f, w)| {
         (
             f,
             heading_scale * w + column_growth(f, w, name_extra, extra_scale),
         )
     })
+}
+
+fn column_growth_factors(name_min: f32, available: f32, minimum: f32, extra: f32) -> (f32, f32) {
+    let name_target = if extra > 0. {
+        (available * 0.36).max(240.)
+    } else {
+        available
+    };
+    let name_extra = (name_target - name_min).clamp(0., (available - minimum).max(0.));
+    let extra_scale = if extra > 0. {
+        ((available - minimum - name_extra) / extra).clamp(0., 1.)
+    } else {
+        0.
+    };
+    (name_extra, extra_scale)
 }
 
 fn total_minima_and_extra(minima: &RecentColumnWidths) -> (f32, f32) {
@@ -120,8 +125,8 @@ fn visible_recent_headings(
             *width = 0.;
         }
     }
-    let mut needed =
-        minima.iter().map(|(_, w)| w).sum::<f32>() + (MINIMUM_NAME_WIDTH - minima[0].1).max(0.);
+    let name_pad = (MINIMUM_NAME_WIDTH - minima[0].1).max(0.);
+    let mut needed = minima.iter().map(|(_, w)| w).sum::<f32>() + name_pad;
     for field in DROPPABLE_COLUMNS {
         if needed > available
             && let Some((_, w)) = minima.iter_mut().find(|(c, _)| *c == field)
