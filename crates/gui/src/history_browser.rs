@@ -58,26 +58,28 @@ impl HistoryBrowser {
 pub(crate) fn validate_histories(histories: &[TransactionHistory]) -> Result<(), String> {
     let mut documents = std::collections::BTreeSet::new();
     for history in histories {
-        let count = history.entries.as_ref().map_or(0, Vec::len);
-        if history.document == 0
-            || !documents.insert(history.document)
-            || history.name.contains('\0')
-            || usize::try_from(history.position)
-                .ok()
-                .is_none_or(|position| position > count)
-            || history
-                .entries
-                .as_deref()
-                .unwrap_or_default()
-                .iter()
-                .any(|entry| entry.label.contains('\0'))
-        {
+        if !is_valid_history(history, &mut documents) {
             return Err(format!(
                 "history {history:?}: expected a unique nonzero document, valid cursor, and NUL-free labels"
             ));
         }
     }
     Ok(())
+}
+
+fn is_valid_history(
+    history: &TransactionHistory,
+    documents: &mut std::collections::BTreeSet<u64>,
+) -> bool {
+    let entries = history.entries.as_deref().unwrap_or_default();
+    let valid_pos = usize::try_from(history.position)
+        .ok()
+        .is_some_and(|position| position <= entries.len());
+    history.document != 0
+        && documents.insert(history.document)
+        && !history.name.contains('\0')
+        && valid_pos
+        && !entries.iter().any(|entry| entry.label.contains('\0'))
 }
 fn synchronize_documents(
     histories: &[TransactionHistory],
@@ -107,7 +109,13 @@ fn draw_timeline(
     actions: &mut Vec<GuiShellAction>,
 ) {
     ui.plain_text(&history.name);
-    let disabled = ui.begin_disabled(locked);
+    let _disabled = ui.begin_disabled(locked);
+    draw_timeline_entries(ui, history, actions);
+    drop(_disabled);
+    ui.separator();
+}
+
+fn draw_timeline_entries(ui: &Ui, history: &TransactionHistory, actions: &mut Vec<GuiShellAction>) {
     draw_position(ui, history, "Open", 0, actions);
     for (index, entry) in history
         .entries
@@ -128,8 +136,6 @@ fn draw_timeline(
             actions,
         );
     }
-    drop(disabled);
-    ui.separator();
 }
 fn draw_position(
     ui: &Ui,

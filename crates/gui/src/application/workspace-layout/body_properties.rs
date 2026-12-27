@@ -78,46 +78,74 @@ impl BodyPropertiesDialog {
         browser: &GuiModelBrowser,
         actions: &mut Vec<GuiShellAction>,
     ) {
+        let Some(body) = self.active_body(state, browser) else {
+            return;
+        };
+        let document = state.document.unwrap_or(0);
+        if !self.draw_body_window(ui, body, browser, document, actions) {
+            self.clear();
+        }
+    }
+
+    fn clear(&mut self) {
+        self.body = None;
+        self.pending = None;
+        self.set_document(None);
+    }
+
+    fn active_body<'a>(
+        &mut self,
+        state: &GuiCommandState,
+        browser: &'a GuiModelBrowser,
+    ) -> Option<&'a GuiBrowserBody> {
         if std::mem::take(&mut self.opening) {
             self.set_document(state.document);
         }
         if self.document.is_none() || self.document != state.document {
-            self.body = None;
-            self.pending = None;
-            self.set_document(None);
-            return;
+            self.clear();
+            return None;
         }
         let body = self
             .body
-            .and_then(|id| browser.bodies.iter().find(|body| body.feature == id));
-        let Some(body) = body else {
-            self.set_document(None);
-            return;
-        };
-        // To one side: the chosen solid stays in view behind it, near the middle of the window.
-        let [width, _] = ui.io().display_size;
-        Self::fit_dockable(
-            ui,
-            TITLE,
-            [(width - SIZE[0] - SIDE_MARGIN).max(0.), TOP_MARGIN],
-            SIZE,
-        );
-        let mut open = true;
-        let document = state.document.unwrap_or(0);
-        let mut closed = false;
-        Self::dockable_window(ui, TITLE, &mut open).build(|| {
-            self.identity_row(ui, body, document, actions);
-            physical_rows(ui, body);
-            self.appearance_row(ui, body, browser);
-            muted_checkbox(ui);
-            ui.separator();
-            closed = self.end_buttons(ui, body, document, actions);
-        });
-        if closed || !open {
-            self.body = None;
-            self.pending = None;
+            .and_then(|id| browser.bodies.iter().find(|b| b.feature == id));
+        if body.is_none() {
             self.set_document(None);
         }
+        body
+    }
+
+    fn draw_body_window(
+        &mut self,
+        ui: &Ui,
+        body: &GuiBrowserBody,
+        browser: &GuiModelBrowser,
+        document: u64,
+        actions: &mut Vec<GuiShellAction>,
+    ) -> bool {
+        // To one side: the chosen solid stays in view behind it, near the middle of the window.
+        let x = (ui.io().display_size[0] - SIZE[0] - SIDE_MARGIN).max(0.);
+        Self::fit_dockable(ui, TITLE, [x, TOP_MARGIN], SIZE);
+        let (mut open, mut closed) = (true, false);
+        Self::dockable_window(ui, TITLE, &mut open).build(|| {
+            closed = self.draw_body_contents(ui, body, browser, document, actions);
+        });
+        open && !closed
+    }
+
+    fn draw_body_contents(
+        &mut self,
+        ui: &Ui,
+        body: &GuiBrowserBody,
+        browser: &GuiModelBrowser,
+        document: u64,
+        actions: &mut Vec<GuiShellAction>,
+    ) -> bool {
+        self.identity_row(ui, body, document, actions);
+        physical_rows(ui, body);
+        self.appearance_row(ui, body, browser);
+        muted_checkbox(ui);
+        ui.separator();
+        self.end_buttons(ui, body, document, actions)
     }
     fn identity_row(
         &self,
@@ -142,11 +170,7 @@ impl BodyPropertiesDialog {
     }
     fn appearance_row(&mut self, ui: &Ui, body: &GuiBrowserBody, browser: &GuiModelBrowser) {
         let chosen = self.chosen_appearance(body);
-        let preview = browser
-            .appearances
-            .iter()
-            .find(|choice| choice.id == chosen)
-            .map_or(AS_PART, |choice| choice.name.as_str());
+        let preview = appearance_preview(&browser.appearances, &chosen);
         let Some(_list) = ui.drop_list("Body Appearance", preview).open() else {
             return;
         };
@@ -158,11 +182,11 @@ impl BodyPropertiesDialog {
             self.pending = Some(String::new());
         }
         for choice in &browser.appearances {
-            let row = ui
+            if ui
                 .choice_row_config(&choice.name)
                 .selected(choice.id == chosen)
-                .build();
-            if row {
+                .build()
+            {
                 self.pending = Some(choice.id.clone());
             }
         }
@@ -176,17 +200,28 @@ impl BodyPropertiesDialog {
     ) -> bool {
         if crate::widget_abi::button(ui, "OK", [80., 0.]) {
             if let Some(appearance) = self.pending.take() {
-                actions.push(GuiShellAction::SetBodyAppearance {
-                    document,
-                    key: body.key.clone(),
-                    appearance,
-                });
+                actions.push(set_appearance_action(document, &body.key, appearance));
             }
             return true;
         }
         ui.same_line();
         crate::widget_abi::button(ui, "Cancel", [80., 0.])
             || ui.is_window_focused() && ui.is_key_pressed_no_repeat(Key::Escape)
+    }
+}
+
+fn appearance_preview<'a>(choices: &'a [GuiAppearanceChoice], chosen: &str) -> &'a str {
+    choices
+        .iter()
+        .find(|c| c.id == chosen)
+        .map_or(AS_PART, |c| c.name.as_str())
+}
+
+fn set_appearance_action(document: u64, key: &str, appearance: String) -> GuiShellAction {
+    GuiShellAction::SetBodyAppearance {
+        document,
+        key: key.to_owned(),
+        appearance,
     }
 }
 fn physical_rows(ui: &Ui, body: &GuiBrowserBody) {

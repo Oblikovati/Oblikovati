@@ -53,14 +53,9 @@ impl MetadataEditor {
             return;
         };
         let mut open = true;
-        let width = ui.calc_text_size("Summary Information")[0]
-            + ui.calc_text_size("Property set")[0]
-            + ui.frame_height() * 15.;
+        let size = panel_size(ui);
         Self::dockable_window(ui, "iProperties", &mut open)
-            .size(
-                [width, ui.frame_height() * 16.],
-                imgui::Condition::FirstUseEver,
-            )
+            .size(size, imgui::Condition::FirstUseEver)
             .build(|| self.contents(ui, state, document, actions));
         if !open {
             self.set_document(None);
@@ -129,6 +124,14 @@ impl MetadataEditor {
             Ok(value) => value,
             Err(reason) => return Some(reason),
         };
+        self.existing_property_block(state, &value)
+    }
+
+    fn existing_property_block(
+        &self,
+        state: &GuiCommandState,
+        value: &VariantValue,
+    ) -> Option<&'static str> {
         let row = state
             .document_properties
             .iter()
@@ -136,7 +139,7 @@ impl MetadataEditor {
         if !row.from_parameter.is_empty() {
             return Some("Edit this property through its parameter.");
         }
-        (std::mem::discriminant(&row.value.value) != std::mem::discriminant(&value))
+        (std::mem::discriminant(&row.value.value) != std::mem::discriminant(value))
             .then_some("Select the existing property type.")
     }
     fn set_action(&self, document: u64) -> Result<GuiShellAction, &'static str> {
@@ -150,6 +153,13 @@ impl MetadataEditor {
             },
         }))
     }
+}
+
+fn panel_size(ui: &Ui) -> [f32; 2] {
+    let width = ui.calc_text_size("Summary Information")[0]
+        + ui.calc_text_size("Property set")[0]
+        + ui.frame_height() * 15.;
+    [width, ui.frame_height() * 16.]
 }
 
 fn property_text(value: &VariantValue) -> String {

@@ -76,15 +76,22 @@ fn draw_filter(ui: &Ui, filter: Option<&GuiSelectionFilter>, actions: &mut Vec<G
     ui.plain_text("A click selects the first category in this list");
     ui.plain_text("that has an item at the cursor.");
     let Some(filter) = filter else {
-        ui.plain_text("No active part");
-        return;
+        return ui.plain_text("No active part");
     };
     if ui.push_button("Reset") {
         actions.push(GuiShellAction::ResetSelectionFilter);
     }
     for (index, entry) in filter.entries.iter().enumerate() {
-        draw_entry(ui, entry, index, filter.entries.len(), actions);
+        draw_entry(ui, entry, (index, filter.entries.len()), actions);
     }
+    draw_select_all_buttons(ui, filter, actions);
+}
+
+fn draw_select_all_buttons(
+    ui: &Ui,
+    filter: &GuiSelectionFilter,
+    actions: &mut Vec<GuiShellAction>,
+) {
     if ui.push_button("Select All") {
         set_all(filter, true, actions);
     }
@@ -93,20 +100,17 @@ fn draw_filter(ui: &Ui, filter: Option<&GuiSelectionFilter>, actions: &mut Vec<G
         set_all(filter, false, actions);
     }
 }
+
 fn draw_entry(
     ui: &Ui,
     entry: &GuiSelectionFilterEntry,
-    index: usize,
-    count: usize,
+    (index, count): (usize, usize),
     actions: &mut Vec<GuiShellAction>,
 ) {
     let mut enabled = entry.enabled;
-    let clicked = ui.check_row(entry.kind.label(), &mut enabled);
-    if clicked {
-        actions.push(GuiShellAction::SetSelectionEnabled {
-            kind: entry.kind,
-            enabled,
-        });
+    if ui.check_row(entry.kind.label(), &mut enabled) {
+        let kind = entry.kind;
+        actions.push(GuiShellAction::SetSelectionEnabled { kind, enabled });
     }
     ui.same_line();
     let up = ui.small_push_button(format!("Up##selection-{index}"));

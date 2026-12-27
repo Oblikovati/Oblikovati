@@ -135,10 +135,14 @@ fn tabs(
         }
     }
     if let Some(_tab) = ui.page_tab("Physical") {
-        match &shown.mass {
-            Ok(mass) => physical_page(ui, mass),
-            Err(cause) => ui.plain_text_wrapped(cause),
-        }
+        physical_tab_body(ui, &shown.mass);
+    }
+}
+
+fn physical_tab_body(ui: &Ui, mass: &Result<GuiComponentMass, String>) {
+    match mass {
+        Ok(mass) => physical_page(ui, mass),
+        Err(cause) => ui.plain_text_wrapped(cause),
     }
 }
 
@@ -183,25 +187,25 @@ fn occurrence_page(ui: &Ui, shown: &GuiComponentProperties) -> Option<GuiBrowser
 
 fn display_switches(ui: &Ui, shown: &GuiComponentProperties) -> Option<GuiBrowserChoice> {
     use GuiBrowserChoice as C;
-    let (can, path) = (!shown.is_virtual, || shown.path.clone());
+    let can = !shown.is_virtual;
     let mut change = None;
-    let (mut visible, mut enabled, mut grounded) = (shown.visible, shown.enabled, shown.grounded);
-    if crate::accessibility::checkbox(ui, "Visible", &mut visible, can) {
+    let (mut vis, mut en, mut gnd) = (shown.visible, shown.enabled, shown.grounded);
+    if crate::accessibility::checkbox(ui, "Visible", &mut vis, can) {
         change = Some(C::SetOccurrenceVisible {
-            path: path(),
-            visible,
+            path: shown.path.clone(),
+            visible: vis,
         });
     }
-    if crate::accessibility::checkbox(ui, "Enabled", &mut enabled, can) {
+    if crate::accessibility::checkbox(ui, "Enabled", &mut en, can) {
         change = Some(C::SetOccurrenceEnabled {
-            path: path(),
-            enabled,
+            path: shown.path.clone(),
+            enabled: en,
         });
     }
-    if crate::accessibility::checkbox(ui, "Grounded", &mut grounded, can) {
+    if crate::accessibility::checkbox(ui, "Grounded", &mut gnd, can) {
         change = Some(C::SetOccurrenceGrounded {
-            path: path(),
-            grounded,
+            path: shown.path.clone(),
+            grounded: gnd,
         });
     }
     change
