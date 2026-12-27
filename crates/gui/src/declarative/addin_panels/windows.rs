@@ -84,7 +84,7 @@ impl AddInWindow {
     pub(super) fn draw(
         &self,
         ui: &Ui,
-        (spec, focused): (&DockableWindowSpec, bool),
+        (spec, focused, area): (&DockableWindowSpec, bool, [f32; 4]),
         (commands, drafts): (Option<&CommandCatalog>, &mut TextDrafts),
         out: &mut Vec<DeclarativeGuiEvent>,
     ) {
@@ -92,7 +92,8 @@ impl AddInWindow {
             return;
         }
         let mut open = true;
-        crate::widget_abi::window_size(ui, first_size(spec), Condition::FirstUseEver);
+        let geom = ([area[0], area[1]], first_size(spec));
+        crate::widget_abi::window_geometry(ui, geom.0, geom.1, Condition::FirstUseEver);
         Self::dockable_window(ui, window_title(spec), &mut open)
             .focused(focused)
             .build(|| draw_window_body(ui, spec, commands, drafts, out));

@@ -57,7 +57,8 @@ pub(super) fn draw(
     drafts: &mut TextDrafts,
     out: &mut Vec<DeclarativeGuiEvent>,
 ) {
-    let height = (area[3] - area[1]).max(240.);
+    let avail = area[3] - area[1];
+    let height = if avail > 0. { avail } else { 240. };
     let cond = imgui::Condition::FirstUseEver;
     let window = ui
         .window(window_title(spec))

@@ -143,6 +143,82 @@ fn a_pane_shows_its_tree_and_sends_the_gestures() {
 }
 
 #[test]
+fn a_browser_pane_never_overlaps_the_ribbon_and_stays_in_view() {
+    // Undocked fallback (no Model browser): pane opens inside the 3D view below the ribbon.
+    let mut window = PanelWindow::new(AddInPanelSpecs {
+        browser_panes: vec![pane()],
+        ..Default::default()
+    });
+    let frame = window.frame(&[]);
+    let area = frame.document_area.expect("document area");
+    let ribbon_bottom = area[1] as f32;
+    let status_top = area[3] as f32;
+    assert!(ribbon_bottom > 0., "expected ribbon above document area");
+    let dialog = window.widget("CAM");
+    assert!(
+        dialog.bounds[1] >= ribbon_bottom,
+        "pane top {} must not overlap ribbon_bottom {ribbon_bottom}",
+        dialog.bounds[1]
+    );
+    assert!(
+        dialog.bounds[3] <= status_top + 1.,
+        "pane bottom {} must stay above status_top {status_top}",
+        dialog.bounds[3]
+    );
+    drop(window);
+
+    // Floating add-in window also opens below the ribbon, never at (60, 60) over the ribbon.
+    let mut floating = PanelWindow::new(window_specs(Vec::new()));
+    let float_area = floating.frame(&[]).document_area.expect("document area");
+    let float_dialog = floating.widget("Acme");
+    assert!(
+        float_dialog.bounds[1] >= float_area[1] as f32,
+        "floating window top {} must not overlap ribbon_bottom {}",
+        float_dialog.bounds[1],
+        float_area[1]
+    );
+    drop(floating);
+
+    // With an active Part document and Model browser: pane docks into the browser dock or view below the ribbon.
+    let mut docked = PanelWindow::new(AddInPanelSpecs::default());
+    docked.commands.document = Some(1);
+    docked.commands.authoring = crate::GuiAuthoringContext::Part;
+    docked.commands.browser = Some(crate::GuiModelBrowser {
+        name: "Part".into(),
+        ..Default::default()
+    });
+    for _ in 0..3 {
+        docked.frame(&[]);
+    }
+    docked.show(AddInPanelSpecs {
+        browser_panes: vec![pane()],
+        ..Default::default()
+    });
+    let docked_frame = docked.frame(&[]);
+    let docked_area = docked_frame.document_area.expect("docked document area");
+    let docked_ribbon_bottom = docked_area[1] as f32;
+    if docked.has_dialog("CAM") {
+        let docked_dialog = docked.widget("CAM");
+        assert!(
+            docked_dialog.bounds[1] >= docked_ribbon_bottom,
+            "docked pane top {} must not overlap ribbon_bottom {docked_ribbon_bottom}",
+            docked_dialog.bounds[1]
+        );
+        assert!(
+            docked_dialog.bounds[3] <= 900. - 23.,
+            "docked pane bottom {} must stay above status bar",
+            docked_dialog.bounds[3]
+        );
+    } else {
+        // Tabbed behind the active Model browser in the same dock node below the ribbon.
+        assert!(
+            docked.has("Part"),
+            "expected Model browser to hold the dock"
+        );
+    }
+}
+
+#[test]
 fn a_layout_moves_a_window_that_has_a_place() {
     let mut specs = window_specs(Vec::new());
     specs.windows[0].dock = DOCK_LEFT;
