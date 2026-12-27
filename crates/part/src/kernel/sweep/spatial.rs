@@ -170,12 +170,10 @@ fn spatial_face_history(
         (SweepFaceRole::End, pipe.last_shape().map_err(cap_err)?),
     ];
     for (curve, edge) in profile_edges {
-        let generated: Vec<Shape> = pipe
+        let list = pipe
             .generated(edge.as_ref())
-            .map_err(|cause| history_failure(Entity::SketchEntity(curve.0), cause))?
-            .iter()
-            .cloned()
-            .collect();
+            .map_err(|cause| history_failure(Entity::SketchEntity(curve.0), cause))?;
+        let generated: Vec<Shape> = list.iter().cloned().collect();
         append_side_faces(&mut faces, *curve, &generated, spine_edges)?;
     }
     Ok(faces)

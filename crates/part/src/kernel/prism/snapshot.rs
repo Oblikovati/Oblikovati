@@ -229,21 +229,32 @@ fn verify_subentity_kind(
     typed: &[(&Shape, martensite_tkg3d::top_abs::ShapeEnum)],
     kind: martensite_tkg3d::top_abs::ShapeEnum,
 ) -> Result<(), EvaluationFailure> {
-    use martensite_tkbrep::{topexp, toptools::IndexedMapOfShape};
-    let mut census = IndexedMapOfShape::default();
-    topexp::map_shapes_of_type(shape, kind, &mut census)
+    let mut census = martensite_tkbrep::toptools::IndexedMapOfShape::default();
+    martensite_tkbrep::topexp::map_shapes_of_type(shape, kind, &mut census)
         .map_err(|c| Phase::Copy.native(Entity::Body, "copied prism topology".into(), c))?;
     let matching: Vec<_> = typed
         .iter()
         .filter_map(|&(e, k)| (k == kind).then_some(e))
         .collect();
     if matching.len() != census.extent() {
-        let (n, m) = (matching.len(), census.extent());
-        let msg =
-            format!("copied prism {kind:?} names={n}, topology={m}: expected complete coverage");
-        return Err(Phase::Copy.refused(Kind::IncompleteHistory, Entity::Body, msg));
+        return Err(subentity_count_mismatch(
+            kind,
+            matching.len(),
+            census.extent(),
+        ));
     }
     verify_unique_census_matches(&census, &matching, kind)
+}
+
+fn subentity_count_mismatch(
+    kind: martensite_tkg3d::top_abs::ShapeEnum,
+    names: usize,
+    topology: usize,
+) -> EvaluationFailure {
+    let msg = format!(
+        "copied prism {kind:?} names={names}, topology={topology}: expected complete coverage"
+    );
+    Phase::Copy.refused(Kind::IncompleteHistory, Entity::Body, msg)
 }
 
 fn verify_unique_census_matches(

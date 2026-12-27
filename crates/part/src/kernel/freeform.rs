@@ -257,14 +257,13 @@ fn combine_freeform_shapes(mut shapes: Vec<Shape>) -> Result<Shape, String> {
     if shapes.len() == 1 {
         return Ok(shapes.remove(0));
     }
-    let all_shells = shapes
+    if shapes
         .iter()
-        .all(|s| matches!(s.shape_type(), Ok(ShapeEnum::Shell)));
-    if all_shells {
+        .all(|s| matches!(s.shape_type(), Ok(ShapeEnum::Shell)))
+    {
         return merge_freeform_shells(shapes);
     }
-    let builder = BRepBuilder::default();
-    let mut compound = Compound::default();
+    let (builder, mut compound) = (BRepBuilder::default(), Compound::default());
     builder.make_compound(&mut compound);
     let mut result = compound.to_shape().clone();
     for solid in shapes {

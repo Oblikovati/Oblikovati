@@ -11,17 +11,14 @@ impl CertifiedNamedSolidEvaluator<'_> {
         openings: &[Vec<u8>],
         input: ResolvedShell,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        let (h, d) = (self.history, self.document);
         let cand = match body {
-            NamedSolid::Prism(b) => {
-                b.shell_v2_candidate(self.history, self.document, openings, &input)
-            }
-            NamedSolid::Derived(b) => {
-                b.shell_v2_candidate(self.history, self.document, openings, &input)
-            }
+            NamedSolid::Prism(b) => b.shell_v2_candidate(h, d, openings, &input),
+            NamedSolid::Derived(b) => b.shell_v2_candidate(h, d, openings, &input),
         }
         .map_err(|m| shell_failure(feature, m))?;
         let named = cand
-            .name_topology(self.history, self.document, feature)
+            .name_topology(h, d, feature)
             .map_err(|m| shell_failure(feature, m))?;
         self.verify_and_return(body, NamedSolid::Derived(Box::new(named)))
     }

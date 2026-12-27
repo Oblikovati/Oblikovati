@@ -60,19 +60,28 @@ fn face_hits(
     let line = super::snapshot::sight_line(pt, dir)?;
     let mut hits = Vec::new();
     for (key, face) in faces {
-        let dist =
-            super::snapshot::nearest_face_distance(face, &line).map_err(|c| c.to_string())?;
-        if let Some(d) = dist {
-            if !d.is_finite() || d < 0. {
-                return Err(format!(
-                    "face ray distance {d}: expected finite nonnegative distance"
-                ));
-            }
+        if let Some(d) = checked_face_distance(face, &line)? {
             hits.push((key, d));
         }
     }
     hits.sort_by(|l, r| l.1.total_cmp(&r.1).then(l.0.cmp(&r.0)));
     Ok(hits)
+}
+
+fn checked_face_distance(
+    face: &Shape,
+    line: &martensite_tkmath::gp::Line3,
+) -> Result<Option<f64>, String> {
+    let Some(d) = super::snapshot::nearest_face_distance(face, line).map_err(|c| c.to_string())?
+    else {
+        return Ok(None);
+    };
+    if !d.is_finite() || d < 0. {
+        return Err(format!(
+            "face ray distance {d}: expected finite nonnegative distance"
+        ));
+    }
+    Ok(Some(d))
 }
 
 fn nearest_face(

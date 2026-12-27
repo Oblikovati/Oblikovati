@@ -254,15 +254,24 @@ fn resolve_direct_outcome(
 ) -> Result<Option<Vec<u8>>, String> {
     match (retained.len(), generated.is_empty()) {
         (1, true) => Ok(retained.pop().map(|r| r.name.clone())),
-        (0, false) => {
-            DerivedReferenceName::new(document, feature.0, kind, "generated", &generated)?
-                .encode()
-                .map(Some)
-        }
+        (0, false) => encode_generated_name(document, feature, kind, &generated),
         (0, true) => Ok(None),
-        (r, _) => Err(format!(
-            "blend result kind {kind}, retained {r}, generated {}: expected one unambiguous history",
-            generated.len()
-        )),
+        (r, _) => {
+            let g = generated.len();
+            Err(format!(
+                "blend result kind {kind}, retained {r}, generated {g}: expected one unambiguous history"
+            ))
+        }
     }
+}
+
+fn encode_generated_name(
+    document: DocumentGuid,
+    feature: FeatureId,
+    kind: u32,
+    generated: &[Vec<u8>],
+) -> Result<Option<Vec<u8>>, String> {
+    DerivedReferenceName::new(document, feature.0, kind, "generated", generated)?
+        .encode()
+        .map(Some)
 }

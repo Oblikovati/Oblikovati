@@ -65,9 +65,7 @@ pub fn chain_sketch_boundary_loop(
     geometry: &Sketch2D,
     seed: SketchEntityId,
 ) -> Vec<SketchEntityId> {
-    if matches!(geometry.is_construction(seed), Ok(true))
-        || is_interior_diagonal_curve(geometry, seed)
-    {
+    if is_excluded_boundary_seed(geometry, seed) {
         return Vec::new();
     }
     if is_closed_conic(geometry, seed) {
@@ -81,6 +79,10 @@ pub fn chain_sketch_boundary_loop(
         return Vec::new();
     };
     find_closed_loop_from(&segments, idx).unwrap_or_else(|| collect_open_chain(&segments, idx))
+}
+
+fn is_excluded_boundary_seed(geometry: &Sketch2D, seed: SketchEntityId) -> bool {
+    matches!(geometry.is_construction(seed), Ok(true)) || is_interior_diagonal_curve(geometry, seed)
 }
 
 fn is_closed_conic(geometry: &Sketch2D, id: SketchEntityId) -> bool {

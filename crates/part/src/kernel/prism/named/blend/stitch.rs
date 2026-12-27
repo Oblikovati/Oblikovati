@@ -155,13 +155,7 @@ fn perform_sewing(shapes: &[Shape], tol: f64) -> Result<(Shape, BRepBuilderAPISe
             "stitch tolerance {tol}: expected a finite positive tolerance in cm"
         ));
     }
-    let eff = tol.max(crate::tolerances::CONFUSION_TOL);
-    let mut sewing = BRepBuilderAPISewing::new(eff, true, true, true, false);
-    for shape in shapes {
-        sewing
-            .add(shape)
-            .map_err(|c| format!("stitch add surface: {c}"))?;
-    }
+    let mut sewing = init_sewing(shapes, tol.max(crate::tolerances::CONFUSION_TOL))?;
     sewing
         .perform(&ProgressRange::default())
         .map_err(|c| format!("stitch sewing perform: {c}"))?;
@@ -170,6 +164,16 @@ fn perform_sewing(shapes: &[Shape], tol: f64) -> Result<(Shape, BRepBuilderAPISe
         return Err("stitch sewing produced no valid faces".into());
     }
     Ok((sewed, sewing))
+}
+
+fn init_sewing(shapes: &[Shape], eff: f64) -> Result<BRepBuilderAPISewing, String> {
+    let mut sewing = BRepBuilderAPISewing::new(eff, true, true, true, false);
+    for shape in shapes {
+        sewing
+            .add(shape)
+            .map_err(|c| format!("stitch add surface: {c}"))?;
+    }
+    Ok(sewing)
 }
 
 fn is_seam_edge(edge: &Edge, faces: &martensite_tkernel::ncollection::List<Shape>) -> bool {
@@ -357,12 +361,12 @@ fn is_near_tangent_pair(edge: &Edge, faces: &martensite_tkernel::ncollection::Li
     let (Some(n1), Some(n2)) = (face_mid_normal(edge, &f1), face_mid_normal(edge, &f2)) else {
         return false;
     };
-    let angle_deg = crate::vec3::dot(n1, n2)
+    let deg = crate::vec3::dot(n1, n2)
         .clamp(-1.0, 1.0)
         .abs()
         .acos()
         .to_degrees();
-    angle_deg > 0.1 && angle_deg <= 15.0
+    deg > 0.1 && deg <= 15.0
 }
 
 fn face_mid_normal(edge: &Edge, face: &martensite_tkbrep::topods::Face) -> Option<[f64; 3]> {

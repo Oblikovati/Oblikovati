@@ -130,20 +130,27 @@ fn pierce_surface(
     along: Direction3,
     direction: Vec3,
 ) -> Result<Vec3, String> {
-    let line = GeomLine::from_point(point(at), along);
-    let hits = IntCS::with_curve(&Handle::new(line).cast(), surface).map_err(text)?;
-    let pts = (1..=hits.nb_points().map_err(text)?)
-        .map(|i| hits.point(i))
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(text)?;
-    pts.iter()
-        .map(|hit| *hit.coordinates())
+    let pts = intersect_line_surface(surface, at, along)?;
+    pts.into_iter()
         .min_by(|a, b| distance(*a, at).total_cmp(&distance(*b, at)))
         .ok_or_else(|| {
             format!(
                 "the line from {at:?} along {direction:?} does not meet the surface of the face"
             )
         })
+}
+
+fn intersect_line_surface(
+    surface: &Handle<dyn GeomSurface>,
+    at: Vec3,
+    along: Direction3,
+) -> Result<Vec<Vec3>, String> {
+    let line = GeomLine::from_point(point(at), along);
+    let hits = IntCS::with_curve(&Handle::new(line).cast(), surface).map_err(text)?;
+    let count = hits.nb_points().map_err(text)?;
+    (1..=count)
+        .map(|i| hits.point(i).map(|h| *h.coordinates()).map_err(text))
+        .collect()
 }
 
 /// Lay a flat path on the surface and keep its lengths: the coordinates in the frame

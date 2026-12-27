@@ -42,19 +42,31 @@ impl CertifiedNamedSolidEvaluator<'_> {
         input: ResolvedUnwrap<'_>,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
         use EvaluationFailureKind::{InvalidReference, InvalidResult};
-        let key = only_face(&input).map_err(|c| unwrap_err(feature, InvalidResult, c))?;
-        let face = body
-            .native_face(self.history, self.document, key)
-            .map_err(|c| unwrap_err(feature, InvalidReference, format!("unwrap face: {c}")))?;
-        let src = body
-            .native_shape(self.history, self.document)
-            .map_err(|c| unwrap_err(feature, InvalidResult, c))?;
-        let shell = flat_pattern(face)
-            .and_then(|o| planar_shell(&o, pattern_origin(src)?, input.alignment))
-            .map_err(|c| unwrap_err(feature, InvalidResult, c))?;
-        BlendNamedTopology::from_unwrap_shell(self.history, self.document, feature, shell, None)
+        let (h, d) = (self.history, self.document);
+        let shell = self.build_unwrap_shell(feature, body, &input)?;
+        BlendNamedTopology::from_unwrap_shell(h, d, feature, shell, None)
             .map(|t| NamedSolid::Derived(Box::new(t)))
             .map_err(|c| unwrap_err(feature, InvalidReference, c))
+    }
+
+    fn build_unwrap_shell(
+        &self,
+        feature: FeatureId,
+        body: &NamedSolid,
+        input: &ResolvedUnwrap<'_>,
+    ) -> Result<Shape, PartFeatureFailure<EvaluationFailure>> {
+        use EvaluationFailureKind::{InvalidReference, InvalidResult};
+        let (h, d) = (self.history, self.document);
+        let key = only_face(input).map_err(|c| unwrap_err(feature, InvalidResult, c))?;
+        let face = body
+            .native_face(h, d, key)
+            .map_err(|c| unwrap_err(feature, InvalidReference, format!("unwrap face: {c}")))?;
+        let src = body
+            .native_shape(h, d)
+            .map_err(|c| unwrap_err(feature, InvalidResult, c))?;
+        flat_pattern(face)
+            .and_then(|o| planar_shell(&o, pattern_origin(src)?, input.alignment))
+            .map_err(|c| unwrap_err(feature, InvalidResult, c))
     }
 }
 

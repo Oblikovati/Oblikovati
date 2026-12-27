@@ -36,10 +36,8 @@ pub(crate) fn build_thin_profile(
     if let Some((parent, center, radius)) = single_circle(selection, &curves) {
         return build_thin_circle(profile, parent, center, radius, (d_neg, d_pos), resolution);
     }
-    let vertices = index_vertices(profile);
-    let segs = extract_segments(&selection.outer, &curves, &vertices)?;
-    let closed = dist2d(segs[0].seg.start(), segs[segs.len() - 1].seg.end()) <= resolution.weld;
-    if closed {
+    let segs = extract_segments(&selection.outer, &curves, &index_vertices(profile))?;
+    if dist2d(segs[0].seg.start(), segs[segs.len() - 1].seg.end()) <= resolution.weld {
         build_closed_thin(profile, &segs, d_neg, d_pos, resolution)
     } else {
         build_open_thin(profile, &segs, d_neg, d_pos, resolution)
@@ -243,12 +241,8 @@ fn offset_open_side(
 
 fn close_open_wall(pos: Vec<TaggedSeg>, neg: Vec<TaggedSeg>) -> Vec<TaggedSeg> {
     let last_pos = &pos[pos.len() - 1];
-    let end_cap = cap_seg(
-        last_pos.seg.end(),
-        neg[neg.len() - 1].seg.end(),
-        last_pos.parent,
-        ThinCurveRole::EndCap,
-    );
+    let (p_end, n_end) = (last_pos.seg.end(), neg[neg.len() - 1].seg.end());
+    let end_cap = cap_seg(p_end, n_end, last_pos.parent, ThinCurveRole::EndCap);
     let start_cap = cap_seg(
         neg[0].seg.start(),
         pos[0].seg.start(),

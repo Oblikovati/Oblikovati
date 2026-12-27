@@ -40,18 +40,13 @@ impl CertifiedNamedSolidEvaluator<'_> {
         (Vec<u8>, Vec<Vec<u8>>, martensite_tkbrep::topods::Shape),
         PartFeatureFailure<EvaluationFailure>,
     > {
-        let inv_ref = EvaluationFailureKind::InvalidReference;
-        let primary_body = body
-            .body_reference_key(self.history, self.document)
-            .map_err(|msg| bend_err(feature, inv_ref, msg))?
-            .to_vec();
-        let deleted = body
-            .prior_non_body_keys(self.history, self.document, &primary_body)
-            .map_err(|msg| bend_err(feature, inv_ref, msg))?;
-        let source_shape = body
-            .native_shape(self.history, self.document)
-            .map_err(|msg| bend_err(feature, inv_ref, msg))?;
-        Ok((primary_body, deleted, source_shape.clone()))
+        let (h, d) = (self.history, self.document);
+        let extract = || -> Result<_, String> {
+            let primary = body.body_reference_key(h, d)?.to_vec();
+            let deleted = body.prior_non_body_keys(h, d, &primary)?;
+            Ok((primary, deleted, body.native_shape(h, d)?.clone()))
+        };
+        extract().map_err(|m| bend_err(feature, EvaluationFailureKind::InvalidReference, m))
     }
 
     fn wrap_bent_topology(

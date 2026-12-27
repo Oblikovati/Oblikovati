@@ -23,12 +23,11 @@ fn wrap_faces_as_shell(shape: Shape) -> Result<Shape, String> {
     if matches!(shape.shape_type(), Ok(ShapeEnum::Shell)) || is_populated_shell_compound(&shape)? {
         return Ok(shape);
     }
-    let (builder, mut shell) = (BRepBuilder::default(), Shell::default());
+    let (builder, mut shell, mut count) = (BRepBuilder::default(), Shell::default(), 0usize);
     builder.make_shell(&mut shell);
     let mut shell_shape = shell.into_shape();
     let mut exp = Explorer::new(&shape, ShapeEnum::Face, ShapeEnum::Shape)
         .map_err(|e| format!("surfacing shell explorer: {e}"))?;
-    let mut count = 0usize;
     for face in &mut exp {
         builder
             .add(&mut shell_shape, &face)
@@ -102,17 +101,11 @@ impl CertifiedNamedSolidEvaluator<'_> {
         input: ResolvedSurfacingFeature,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
         let invalid = |m| prism_failure_kind(feature, EvaluationFailureKind::InvalidResult, m);
-        let (shape, output_type, has_faces) =
-            build_certified_surfacing_shape(&input).map_err(invalid)?;
+        let (shape, kind, has_faces) = build_certified_surfacing_shape(&input).map_err(invalid)?;
         let res = self.source_body_resolution(&shape).map_err(invalid)?;
+        let (h, d) = (self.history, self.document);
         let topo = BlendNamedTopology::from_non_parametric_base(
-            self.history,
-            self.document,
-            feature,
-            output_type,
-            has_faces,
-            shape,
-            res,
+            h, d, feature, kind, has_faces, shape, res,
         )
         .map_err(invalid)?;
         Ok(NamedSolid::Derived(Box::new(topo)))

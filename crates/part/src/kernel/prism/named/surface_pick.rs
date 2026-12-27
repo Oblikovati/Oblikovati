@@ -115,8 +115,7 @@ fn face_hit(
         hits.u_parameter(1).map_err(text)?,
         hits.v_parameter(1).map_err(text)?,
     ];
-    let distance = hits.w_parameter(1).map_err(text)?;
-    build_surface_hit(face, key, distance, uv).map(Some)
+    build_surface_hit(face, key, hits.w_parameter(1).map_err(text)?, uv).map(Some)
 }
 
 fn build_surface_hit(

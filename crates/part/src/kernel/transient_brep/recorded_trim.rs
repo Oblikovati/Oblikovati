@@ -128,12 +128,11 @@ impl RecordedTrim<'_> {
         builder
             .update_edge_pcurve_on_face(&edge, &pcurve, face, CONFUSION_TOL)
             .map_err(text)?;
-        builder
-            .add(&mut edge, &vertex.oriented(Orientation::Forward))
-            .map_err(text)?;
-        builder
-            .add(&mut edge, &vertex.oriented(Orientation::Reversed))
-            .map_err(text)?;
+        for orient in [Orientation::Forward, Orientation::Reversed] {
+            builder
+                .add(&mut edge, &vertex.oriented(orient))
+                .map_err(text)?;
+        }
         builder
             .range_on_face(&edge, face, first, last)
             .map_err(text)?;

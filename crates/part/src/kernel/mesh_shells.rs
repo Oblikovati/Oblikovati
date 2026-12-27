@@ -134,17 +134,27 @@ fn join_neighbors(
     turned: &mut [Option<bool>],
     members: &mut Vec<usize>,
 ) -> Option<()> {
+    let cur_turn = turned[current]?;
     for (side, rises) in sides(triangles[current]) {
         if let Some([one, two]) = uses.get(&side).and_then(SideUse::pair) {
             let (other, other_rises) = if one.0 == current { two } else { one };
-            let turn = turned[current]? ^ (rises == other_rises);
-            if turned[other].is_some_and(|known| known != turn) {
-                return None;
-            }
-            if turned[other].replace(turn).is_none() {
-                members.push(other);
-            }
+            record_neighbor_turn(other, cur_turn ^ (rises == other_rises), turned, members)?;
         }
+    }
+    Some(())
+}
+
+fn record_neighbor_turn(
+    other: usize,
+    turn: bool,
+    turned: &mut [Option<bool>],
+    members: &mut Vec<usize>,
+) -> Option<()> {
+    if turned[other].is_some_and(|known| known != turn) {
+        return None;
+    }
+    if turned[other].replace(turn).is_none() {
+        members.push(other);
     }
     Some(())
 }
