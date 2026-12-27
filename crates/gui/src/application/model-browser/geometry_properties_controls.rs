@@ -85,47 +85,47 @@ fn list_row(ui: &Ui, label: &str, selected: bool) -> bool {
 
 /// True when Select asks for the color dialog.
 pub(super) fn color_row(ui: &Ui, editing: &mut Editing) -> bool {
-    let mut selecting = false;
     ui.set_next_item_width(CONTROL_WIDTH);
-    if let Some(_list) = tall_list(
-        ui,
-        "Line Color",
-        &color_label(&editing.style, editing.mixed_color),
-    ) {
-        if list_row(
-            ui,
-            DEFAULT,
-            !editing.mixed_color && editing.style.color.is_none(),
-        ) {
-            editing.style.color = None;
-            editing.mixed_color = false;
-        }
-        for (name, color) in NAMED_COLORS {
-            if list_row(
-                ui,
-                name,
-                !editing.mixed_color && editing.style.color == Some(color),
-            ) {
-                editing.style.color = Some(color);
-                editing.mixed_color = false;
-            }
-        }
-        selecting = list_row(ui, SELECT, false);
-    }
+    let label = color_label(&editing.style, editing.mixed_color);
+    let selecting = tall_list(ui, "Line Color", &label)
+        .map(|_list| draw_color_choices(ui, editing))
+        .unwrap_or(false);
     if !editing.mixed_color
-        && let Some([r, g, b]) = editing.style.color
+        && let Some(rgb) = editing.style.color
     {
-        ui.same_line();
-        let origin = ui.cursor_screen_pos();
-        crate::widget_abi::dummy(ui, [SWATCH_SIZE, SWATCH_SIZE]);
-        crate::widget_abi::filled_rect(
-            ui,
-            origin,
-            [origin[0] + SWATCH_SIZE, origin[1] + SWATCH_SIZE],
-            ImColor32::from_rgba(r, g, b, 255),
-        );
+        draw_color_swatch(ui, rgb);
     }
     selecting
+}
+
+fn draw_color_choices(ui: &Ui, editing: &mut Editing) -> bool {
+    if list_row(
+        ui,
+        DEFAULT,
+        !editing.mixed_color && editing.style.color.is_none(),
+    ) {
+        editing.style.color = None;
+        editing.mixed_color = false;
+    }
+    for (name, color) in NAMED_COLORS {
+        if list_row(
+            ui,
+            name,
+            !editing.mixed_color && editing.style.color == Some(color),
+        ) {
+            editing.style.color = Some(color);
+            editing.mixed_color = false;
+        }
+    }
+    list_row(ui, SELECT, false)
+}
+
+fn draw_color_swatch(ui: &Ui, [r, g, b]: [u8; 3]) {
+    ui.same_line();
+    let origin = ui.cursor_screen_pos();
+    crate::widget_abi::dummy(ui, [SWATCH_SIZE, SWATCH_SIZE]);
+    let end = [origin[0] + SWATCH_SIZE, origin[1] + SWATCH_SIZE];
+    crate::widget_abi::filled_rect(ui, origin, end, ImColor32::from_rgba(r, g, b, 255));
 }
 
 pub(super) fn type_row(ui: &Ui, editing: &mut Editing) {
@@ -154,8 +154,12 @@ pub(super) fn weight_row(ui: &Ui, editing: &mut Editing) {
         opened_combo = true;
         weight_list_items(ui, editing);
     }
-    let rect_min = ui.item_rect_min();
-    let rect_max = ui.item_rect_max();
+    update_weight_alt_popup(ui, editing, opened_combo);
+    draw_weight_alt_popup(ui, editing);
+}
+
+fn update_weight_alt_popup(ui: &Ui, editing: &mut Editing, opened_combo: bool) {
+    let (rect_min, rect_max) = (ui.item_rect_min(), ui.item_rect_max());
     if opened_combo || ui.is_item_focused() || ui.is_item_activated() {
         editing.weight_focused = true;
     }
@@ -167,6 +171,9 @@ pub(super) fn weight_row(ui: &Ui, editing: &mut Editing) {
         editing.weight_popup_pos = Some([rect_min[0], rect_max[1]]);
         ui.open_popup(WEIGHT_POPUP);
     }
+}
+
+fn draw_weight_alt_popup(ui: &Ui, editing: &mut Editing) {
     if let Some(pos) = editing.weight_popup_pos {
         crate::widget_abi::window_geometry(
             ui,
@@ -221,16 +228,7 @@ fn weight_sample_row(ui: &Ui, weight: f32, selected: bool) -> bool {
 
 /// The value stays beside its box, kept for when Scale is checked again.
 pub(super) fn scale_row(ui: &Ui, editing: &mut Editing) {
-    let mut scaled = !editing.mixed_scale && editing.scale_checked;
-    if crate::accessibility::checkbox(ui, "Scale", &mut scaled, true) {
-        editing.mixed_scale = false;
-        editing.scale_checked = scaled;
-        if scaled {
-            editing.style.scale = parse_scale(&editing.scale_text).or(Some(editing.scale_shown));
-        } else {
-            editing.style.scale = None;
-        }
-    }
+    let scaled = scale_toggle(ui, editing);
     ui.same_line();
     let _muted = ui.begin_disabled(!scaled);
     ui.set_next_item_width(CONTROL_WIDTH / 2.);
@@ -239,9 +237,23 @@ pub(super) fn scale_row(ui: &Ui, editing: &mut Editing) {
         ui.input_text("##line-scale", &mut varies)
             .read_only(true)
             .build();
-        crate::accessibility::record_input(ui, "Scale value", VARIES, scaled);
-        return;
+        return crate::accessibility::record_input(ui, "Scale value", VARIES, scaled);
     }
+    draw_scale_input(ui, editing, scaled);
+}
+
+fn scale_toggle(ui: &Ui, editing: &mut Editing) -> bool {
+    let mut scaled = !editing.mixed_scale && editing.scale_checked;
+    if crate::accessibility::checkbox(ui, "Scale", &mut scaled, true) {
+        editing.mixed_scale = false;
+        editing.scale_checked = scaled;
+        editing.style.scale =
+            scaled.then(|| parse_scale(&editing.scale_text).unwrap_or(editing.scale_shown));
+    }
+    scaled
+}
+
+fn draw_scale_input(ui: &Ui, editing: &mut Editing, scaled: bool) {
     let invalid = editing.scale_checked && parse_scale(&editing.scale_text).is_none();
     let _invalid_color = invalid
         .then(|| crate::widget_abi::push_style_color(ui, StyleColor::Text, INVALID_TEXT_COLOR));
@@ -279,14 +291,7 @@ pub(super) fn answer_row(
     let changed = editing.style != editing.applied
         || editing.mixed_color != editing.applied_mixed_color
         || invalid;
-    let ok = crate::widget_abi::button(ui, "OK", [80., 0.]);
-    ui.same_line();
-    let cancel = crate::widget_abi::button(ui, "Cancel", [80., 0.]);
-    ui.same_line();
-    let applied = {
-        let _muted = ui.begin_disabled(!changed);
-        crate::widget_abi::button(ui, "Apply", [80., 0.])
-    };
+    let (ok, cancel, applied) = draw_answer_buttons(ui, changed);
     if changed && (ok || applied) {
         if invalid {
             return AnswerOutcome::InvalidScale;
@@ -300,6 +305,19 @@ pub(super) fn answer_row(
     } else {
         AnswerOutcome::Stay
     }
+}
+
+fn draw_answer_buttons(ui: &Ui, changed: bool) -> (bool, bool, bool) {
+    let ok = crate::widget_abi::button(ui, "OK", [80., 0.]);
+    ui.same_line();
+    let cancel = crate::widget_abi::button(ui, "Cancel", [80., 0.]);
+    ui.same_line();
+    let _muted = ui.begin_disabled(!changed);
+    (
+        ok,
+        cancel,
+        crate::widget_abi::button(ui, "Apply", [80., 0.]),
+    )
 }
 
 fn emit_apply(state: &GuiCommandState, editing: &Editing, actions: &mut Vec<GuiShellAction>) {

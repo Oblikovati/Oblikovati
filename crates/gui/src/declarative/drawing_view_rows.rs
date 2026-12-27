@@ -193,10 +193,10 @@ impl DrawingViewRows<'_> {
             self.crop_rows(item, actions);
         }
         if menu_item(self.ui, "Delete") {
-            self.act_on(item, actions, |drawing, view, item| Sheet::DeleteItem {
-                drawing,
-                view,
-                item,
+            self.act_on(item, actions, |d, v, i| Sheet::DeleteItem {
+                drawing: d,
+                view: v,
+                item: i,
             });
         }
     }

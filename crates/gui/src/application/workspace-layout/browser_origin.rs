@@ -138,25 +138,22 @@ fn origin_row_commands(
     label: &str,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let plane = origin_plane_at_row(row);
-    if let Some(plane) = plane {
+    if let Some(plane) = origin_plane_at_row(row) {
         if ui.menu_row("New Sketch") {
             actions.push(GuiShellAction::StartSketchOn(plane));
         }
         muted_menu_item(ui, "Measure");
-        visibility_row(ui, state, row, actions);
-        auto_resize_row(ui, state, view, row);
-    } else if label.ends_with("Axis") {
-        for listed in ["Copy", "Measure"] {
-            muted_menu_item(ui, listed);
-        }
-        visibility_row(ui, state, row, actions);
-        auto_resize_row(ui, state, view, row);
     } else {
-        for listed in ["Copy", "Measure", "Create Note"] {
-            muted_menu_item(ui, listed);
-        }
-        visibility_row(ui, state, row, actions);
+        let muted: &[&str] = if label.ends_with("Axis") {
+            &["Copy", "Measure"]
+        } else {
+            &["Copy", "Measure", "Create Note"]
+        };
+        muted.iter().for_each(|item| muted_menu_item(ui, item));
+    }
+    visibility_row(ui, state, row, actions);
+    if origin_plane_at_row(row).is_some() || label.ends_with("Axis") {
+        auto_resize_row(ui, state, view, row);
     }
     if ui.menu_row("Relationships") {
         view.relationships.request(RelatedRow::Origin(row));
@@ -185,17 +182,23 @@ pub(crate) fn follow_keys(
     actions: &mut Vec<GuiShellAction>,
     state: &GuiCommandState,
 ) {
-    use crate::application::model_browser::browser_keys::{
-        OriginCursor, has_keyboard, moved, pressed_arrow,
-    };
+    use crate::application::model_browser::browser_keys::{has_keyboard, pressed_arrow};
     if view.selected_origin_row.is_none() && !view.origin_folder_chosen {
         return;
     }
     view.origin_keyboard_focus = has_keyboard(ui);
-    let Some(key) = pressed_arrow(ui) else {
-        return;
-    };
+    let Some(key) = pressed_arrow(ui) else { return };
     view.arrow_consumed = true;
+    apply_origin_step(view, key, state, actions);
+}
+
+fn apply_origin_step(
+    view: &mut BrowserView,
+    key: imgui::Key,
+    state: &GuiCommandState,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    use crate::application::model_browser::browser_keys::{OriginCursor, moved};
     let cursor = OriginCursor {
         row: view.selected_origin_row,
         folder: view.origin_folder_chosen,
@@ -328,26 +331,28 @@ fn draw_origin_row(
     look: OriginLook,
     view: &BrowserView,
 ) {
-    let Some(label) = ORIGIN_ROWS.get(row) else {
+    let Some(&label) = ORIGIN_ROWS.get(row) else {
         return;
     };
     let commands = &request.commands;
+    let auto = view.origin_auto_resize(commands.document.unwrap_or(0), row);
     let pen = OriginPen {
         list: ui.get_background_draw_list(),
         scale: request.layout_scale(),
         look,
-        auto: view.origin_auto_resize(commands.document.unwrap_or(0), row),
+        auto,
     };
-    let center = commands.origin_center;
-    if let Some(point) = center.filter(|_| *label == "Center Point") {
+    if let Some(point) = commands.origin_center.filter(|_| label == "Center Point") {
         pen.center(point);
     }
-    let mut planes = commands.origin_planes.iter();
-    if let Some(plane) = planes.find(|plane| plane.kind.label() == *label) {
+    if let Some(plane) = commands
+        .origin_planes
+        .iter()
+        .find(|p| p.kind.label() == label)
+    {
         pen.plane(plane);
     }
-    let mut axes = commands.origin_axes.iter();
-    if let Some(axis) = axes.find(|axis| axis.label == *label) {
+    if let Some(axis) = commands.origin_axes.iter().find(|a| a.label == label) {
         pen.axis(axis);
     }
 }

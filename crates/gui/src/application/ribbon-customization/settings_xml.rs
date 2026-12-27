@@ -140,19 +140,9 @@ pub(super) fn decode(bytes: &[u8]) -> Result<SettingsDocument, String> {
     }
     let mut decoder = SettingsDecoder::default();
     for event in xml::EventReader::from_str(source) {
-        decoder
-            .event(event.map_err(|error| format!("settings XML: expected valid XML: {error}"))?)?;
+        decoder.event(event.map_err(|e| format!("settings XML: expected valid XML: {e}"))?)?;
     }
-    if !decoder.root || !decoder.path.is_empty() {
-        return Err("XML document: expected one complete ribbon-customization root".into());
-    }
-    Ok(SettingsDocument {
-        commands: decoder.settings,
-        expanded_builtins: decoder.expanded_builtins,
-        ungrouped_builtins: decoder.ungrouped_builtins,
-        large_builtins: decoder.large_builtins,
-        appearance: decoder.appearance,
-    })
+    decoder.finish()
 }
 #[derive(Default)]
 struct SettingsDecoder {
@@ -168,6 +158,19 @@ struct SettingsDecoder {
     export_sections: BTreeSet<String>,
 }
 impl SettingsDecoder {
+    fn finish(self) -> Result<SettingsDocument, String> {
+        if !self.root || !self.path.is_empty() {
+            return Err("XML document: expected one complete ribbon-customization root".into());
+        }
+        Ok(SettingsDocument {
+            commands: self.settings,
+            expanded_builtins: self.expanded_builtins,
+            ungrouped_builtins: self.ungrouped_builtins,
+            large_builtins: self.large_builtins,
+            appearance: self.appearance,
+        })
+    }
+
     fn event(&mut self, event: XmlEvent) -> Result<(), String> {
         match event {
             XmlEvent::StartElement {
@@ -175,31 +178,30 @@ impl SettingsDecoder {
             } => {
                 let attrs: Vec<_> = attributes
                     .iter()
-                    .map(|attr| (attr.name.local_name.as_str(), attr.value.as_str()))
+                    .map(|a| (a.name.local_name.as_str(), a.value.as_str()))
                     .collect();
-                self.start(name.local_name, &attrs)?;
+                self.start(name.local_name, &attrs)
             }
-            XmlEvent::EndElement { .. } => {
-                self.path.pop();
-                if self.path.len() == 1 {
-                    self.current = None;
-                }
-            }
+            XmlEvent::EndElement { .. } => Ok(self.end_element()),
             XmlEvent::Characters(text) if !text.trim().is_empty() => {
-                return Err(format!("XML text {text:?}: expected no text content"));
+                Err(format!("XML text {text:?}: expected no text content"))
             }
             XmlEvent::StartDocument { .. }
             | XmlEvent::EndDocument
             | XmlEvent::Whitespace(_)
             | XmlEvent::Characters(_)
-            | XmlEvent::Comment(_) => {}
-            other => {
-                return Err(format!(
-                    "XML event {other:?}: expected ribbon settings elements"
-                ));
-            }
+            | XmlEvent::Comment(_) => Ok(()),
+            other => Err(format!(
+                "XML event {other:?}: expected ribbon settings elements"
+            )),
         }
-        Ok(())
+    }
+
+    fn end_element(&mut self) {
+        self.path.pop();
+        if self.path.len() == 1 {
+            self.current = None;
+        }
     }
     fn start(&mut self, tag: String, attrs: &[(&str, &str)]) -> Result<(), String> {
         match (self.path.as_slice(), tag.as_str()) {
@@ -269,23 +271,11 @@ impl SettingsDecoder {
         Ok(())
     }
     fn root_element(&mut self, attrs: &[(&str, &str)]) -> Result<(), String> {
-        let version = attrs
-            .iter()
-            .find(|(name, _)| *name == "version")
-            .map(|(_, value)| *value);
-        self.version = match version {
-            Some("1") => 1,
-            Some("2") => 2,
-            Some("3") => 3,
-            Some("4") => 4,
-            Some("5") => 5,
-            Some("6") => 6,
-            Some("7") => 7,
-            Some("8") => 8,
-            _ => {
-                return Err(format!("ribbon version {version:?}: expected 1 through 8"));
-            }
-        };
+        let version = attrs.iter().find(|(n, _)| *n == "version").map(|(_, v)| *v);
+        self.version = version
+            .and_then(|v| v.parse::<u8>().ok())
+            .filter(|v| (1..=8).contains(v))
+            .ok_or_else(|| format!("ribbon version {version:?}: expected 1 through 8"))?;
         let count = if self.version >= 4 { 2 } else { 1 };
         attribute(attrs, "version", count)?;
         if self.version >= 4 {
