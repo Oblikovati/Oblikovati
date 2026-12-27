@@ -175,7 +175,6 @@ fn refused_or_unimplemented_wire_commands_do_not_emit_false_command_ended_events
     rt.workspace_mut().take_addin_events();
 
     for id in [
-        "Create.Decal",
         "Surface.CenterPivot",
         "Tools.MaterialBrowser",
         "Sketch.Line",

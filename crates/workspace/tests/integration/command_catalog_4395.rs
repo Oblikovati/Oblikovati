@@ -24,6 +24,7 @@ const ISSUE_4395_CANONICAL_IDS: &[&str] = &[
     "Manage.CreateIPart",
     "Manage.IMate",
     "Create.Derive",
+    "Create.Decal",
     "Part.RepairBodies",
     "Modify.CopyObject",
     "Create.Import",
@@ -51,7 +52,6 @@ const ISSUE_4395_CANONICAL_IDS: &[&str] = &[
 
 /// Commands explicitly refused in this version (`command_names::UNAVAILABLE_COMMANDS`).
 const EXPLICITLY_UNAVAILABLE_BDD_COMMANDS: &[&str] = &[
-    "Create.Decal",
     "Manage.ExtractIFeature",
     "Manage.InsertIFeature",
     "Surface.CenterPivot",
@@ -241,7 +241,6 @@ fn unimplemented_vocabulary_commands_are_not_enabled_or_silently_executed() {
     let commands = listed["commands"].as_array().expect("commands array");
 
     for id in [
-        "Create.Decal",
         "Surface.CenterPivot",
         "Surface.LocalAxes",
         "View.Realistic",

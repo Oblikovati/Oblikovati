@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The name that `features.add` and `features.list` have for each kind of feature.
 use crate::features::{
-    PartFeatureKind, copy_object, finish, fit_mesh_face, imate, mark, repair_body, slot,
+    PartFeatureKind, copy_object, decal, finish, fit_mesh_face, imate, mark, repair_body, slot,
     source_files,
     surfacing_slices::{
         curve_edit, curve_surface, freeform_face, freeform_round, keypoint_curve,
@@ -206,6 +206,7 @@ const ALL_WIRE_KINDS: [(PartFeatureKind, &str); PartFeatureKind::ALL.len()] = [
         PartFeatureKind::FreeformConvert,
         freeform_face::KIND_CONVERT,
     ),
+    (PartFeatureKind::Decal, decal::KIND_DECAL),
 ];
 
 const _: () = {

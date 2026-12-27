@@ -232,7 +232,6 @@ const UNIMPLEMENTED_VOCABULARY_COMMANDS: &[&str] = &[
     "Assembly.Symmetry",
     "Assembly.Transitional",
     "Assembly.TranslateTranslate",
-    "Create.Decal",
     "Create.Grill",
     "Drawing.DeleteSheet",
     "Drawing.DraftingStandard",

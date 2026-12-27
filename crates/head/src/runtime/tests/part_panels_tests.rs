@@ -68,14 +68,14 @@ fn each_part_panel_has_a_tool_that_refuses_an_empty_panel() {
     }
 }
 
-/// The window does not draw the picture of a decal, thus the command is refused by name.
+/// `Create.Decal` opens the Decal declarative panel wired to the Decal feature slice (#4424).
 #[test]
-fn a_decal_is_refused_by_name() {
+fn decal_command_opens_decal_panel() {
     let _guard = super::lock_gui_runtime();
     let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
-    let error = rt.start_command("Create.Decal").unwrap_err();
-    assert!(error.contains("Create.Decal is not available"), "{error}");
-    assert!(rt.active_part_panel().is_none());
+    rt.start_command("Create.Decal").unwrap();
+    assert_eq!(rt.active_part_panel(), Some(PartPanelKind::Decal));
+    assert_eq!(rt.cancel_part_panel(), Some(PartPanelKind::Decal));
 }
 
 #[test]

@@ -229,12 +229,6 @@ fn an_import_refuses_what_it_cannot_read() {
 }
 
 #[test]
-fn a_decal_is_refused_with_the_reason() {
-    let error = fixture().try_add("decal", json!({})).unwrap_err();
-    assert!(error.contains("the viewport does not draw"), "{error}");
-}
-
-#[test]
 fn a_feature_with_a_source_file_has_no_scalars_to_edit() {
     let mut part = target();
     part.add("derive", json!({ "sourcePath": BASE }));

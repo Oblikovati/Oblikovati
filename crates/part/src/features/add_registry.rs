@@ -64,10 +64,7 @@ fn kinds() -> impl Iterator<Item = &'static AddKind> {
 }
 
 /// A kind of the previous host that this host cannot make, and the reason.
-const REFUSED_KINDS: &[(&str, &str)] = &[(
-    "decal",
-    "a kind that the engine can show; the viewport does not draw the picture of a decal",
-)];
+const REFUSED_KINDS: &[(&str, &str)] = &[];
 
 /// Make the definition of one new feature.
 pub(crate) fn add_feature_definition(

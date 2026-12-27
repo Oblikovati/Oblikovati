@@ -100,6 +100,7 @@ pub enum PartFeatureKind {
     EditMesh,
     FreeformFace,
     FreeformConvert,
+    Decal,
 }
 
 impl PartFeatureKind {
@@ -197,6 +198,7 @@ impl PartFeatureKind {
         Self::EditMesh,
         Self::FreeformFace,
         Self::FreeformConvert,
+        Self::Decal,
     ];
 
     /// Resolve the canonical command ID (e.g. `"Create.Extrude"`, `"WorkPlane.Offset"`).

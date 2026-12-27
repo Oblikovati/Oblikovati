@@ -47,6 +47,7 @@ impl PartFixture {
                 let sketch = self.add_line(4.0, [1.0, 1.0], [2.0, 2.0]);
                 self.add_feature("mark", json!({ "sketchIndex": self.position(sketch) }))
             }
+            PartFeatureKind::Decal => self.create_decal(),
             PartFeatureKind::Ucs => self.add_feature("ucs", json!({})),
             PartFeatureKind::BendPart => self.create_bend(),
             PartFeatureKind::SketchDrivenPattern => self.create_sketch_pattern(),
@@ -65,6 +66,7 @@ impl PartFixture {
         let args = match kind {
             PartFeatureKind::Finish => json!({ "process": "Nickel" }),
             PartFeatureKind::Mark => json!({ "type": "through" }),
+            PartFeatureKind::Decal => json!({ "chainFaces": false }),
             PartFeatureKind::Ucs => json!({ "origin": [1.0, 2.0, 3.0] }),
             PartFeatureKind::SketchDrivenPattern => {
                 json!({ "points": [[3.0, 3.0, 0.0]], "pointEntities": null })
@@ -90,6 +92,42 @@ impl PartFixture {
     fn add_line(&mut self, z: f64, start: [f64; 2], end: [f64; 2]) -> DocumentSketchId {
         let line = line_sketch_2d(start, end);
         self.doc.add_sketch("Line", xy_plane(z), line).unwrap()
+    }
+
+    fn create_decal(&mut self) -> u64 {
+        self.keep_only_the_base_box();
+        let face = self.top_face_hex();
+        let sketch = self
+            .doc
+            .add_sketch("DecalSketch", xy_plane(4.0), oblikovati_sketch::Sketch2D::default())
+            .unwrap();
+        let image = oblikovati_sketch::SketchImage::new(
+            oblikovati_sketch::SketchEntityId(30),
+            "fixtures/cad/decal/decal-pattern.png".into(),
+            [0.5, 0.5],
+            1.0,
+            1.0,
+            0.0,
+            1.0,
+        );
+        self.doc
+            .edit_sketches(|sketches, _, _| {
+                sketches
+                    .add_image(sketch, image)
+                    .map_err(|e| oblikovati_foundation::DomainError::Validation {
+                        subject: "image".into(),
+                        expected: e.to_string(),
+                    })
+            })
+            .unwrap();
+        self.add_feature(
+            "decal",
+            json!({
+                "sketchIndex": self.position(sketch),
+                "imageId": 30,
+                "faceRef": face,
+            }),
+        )
     }
 
     fn create_bend(&mut self) -> u64 {
