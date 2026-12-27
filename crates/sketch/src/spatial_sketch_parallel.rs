@@ -26,20 +26,20 @@ pub(super) fn validate_parallel_constraints(
     line_ids: &BTreeSet<SketchEntityId>,
     identities: &mut BTreeSet<SketchEntityId>,
 ) -> Result<(), String> {
-    for parallel in parallel_constraints {
-        if parallel.id.0 == 0 || !identities.insert(parallel.id) {
+    for p in parallel_constraints {
+        if p.id.0 == 0 || !identities.insert(p.id) {
             return Err(format!(
                 "spatial parallel constraint {:?}: expected a unique nonzero identity",
-                parallel.id
+                p.id
             ));
         }
-        if !line_ids.contains(&parallel.first_line)
-            || !line_ids.contains(&parallel.second_line)
-            || parallel.first_line == parallel.second_line
+        if !line_ids.contains(&p.first_line)
+            || !line_ids.contains(&p.second_line)
+            || p.first_line == p.second_line
         {
             return Err(format!(
                 "spatial parallel constraint {:?} ({:?}, {:?}): expected two distinct lines in the same sketch",
-                parallel.id, parallel.first_line, parallel.second_line
+                p.id, p.first_line, p.second_line
             ));
         }
     }
@@ -60,24 +60,9 @@ pub fn align_segment_parallel_to_line(
     if !mid.iter().all(|v| v.is_finite()) {
         return Err("3D parallel: non-finite segment midpoint".into());
     }
-    let dot = seg_dir[0] * u[0] + seg_dir[1] * u[1] + seg_dir[2] * u[2];
-    let sign = if dot < -crate::tolerances::DIRECTION_TOL {
-        -1.0
-    } else {
-        1.0
-    };
-    let half = 0.5 * sign * seg_len;
-    let new_a = [
-        mid[0] - u[0] * half,
-        mid[1] - u[1] * half,
-        mid[2] - u[2] * half,
-    ];
-    let new_b = [
-        mid[0] + u[0] * half,
-        mid[1] + u[1] * half,
-        mid[2] + u[2] * half,
-    ];
-    Ok((new_a, new_b))
+    let half = super::constraints::oriented_half_len(seg_dir, u, seg_len);
+    let offset = crate::vec3::scale(u, half);
+    Ok((crate::vec3::sub(mid, offset), crate::vec3::add(mid, offset)))
 }
 
 /// Rotate segment `seg_a..seg_b` around its midpoint so it is parallel to `axis` (or parallel to
@@ -93,32 +78,36 @@ pub fn align_segment_parallel_to_axis(
             align_segment_parallel_to_line(seg_a, seg_b, [0.0, 0.0, 0.0], axis.unit())
         }
         SpatialAxis::Xy | SpatialAxis::Yz | SpatialAxis::Xz => {
-            let seg_dir = [
-                seg_b[0] - seg_a[0],
-                seg_b[1] - seg_a[1],
-                seg_b[2] - seg_a[2],
-            ];
-            let seg_len =
-                (seg_dir[0] * seg_dir[0] + seg_dir[1] * seg_dir[1] + seg_dir[2] * seg_dir[2])
-                    .sqrt();
-            if !seg_len.is_finite() || seg_len < crate::tolerances::DIRECTION_TOL {
-                return Err("3D parallel axis: moved line has degenerate length".into());
-            }
-            let (proj, fallback) = match axis {
-                SpatialAxis::Xy => ([seg_dir[0], seg_dir[1], 0.0], [1.0, 0.0, 0.0]),
-                SpatialAxis::Yz => ([0.0, seg_dir[1], seg_dir[2]], [0.0, 1.0, 0.0]),
-                SpatialAxis::Xz => ([seg_dir[0], 0.0, seg_dir[2]], [1.0, 0.0, 0.0]),
-                _ => ([1.0, 0.0, 0.0], [1.0, 0.0, 0.0]),
-            };
-            let proj_len = (proj[0] * proj[0] + proj[1] * proj[1] + proj[2] * proj[2]).sqrt();
-            let dir = if proj_len.is_finite() && proj_len >= crate::tolerances::DIRECTION_TOL {
-                proj
-            } else {
-                fallback
-            };
+            let dir = projected_plane_dir(seg_a, seg_b, axis)?;
             align_segment_parallel_to_line(seg_a, seg_b, [0.0, 0.0, 0.0], dir)
         }
     }
+}
+
+fn projected_plane_dir(
+    seg_a: [f64; 3],
+    seg_b: [f64; 3],
+    axis: SpatialAxis,
+) -> Result<[f64; 3], String> {
+    let d = crate::vec3::sub(seg_b, seg_a);
+    let len = crate::vec3::norm(d);
+    if !len.is_finite() || len < crate::tolerances::DIRECTION_TOL {
+        return Err("3D parallel axis: moved line has degenerate length".into());
+    }
+    let (proj, fallback) = match axis {
+        SpatialAxis::Xy => ([d[0], d[1], 0.0], [1.0, 0.0, 0.0]),
+        SpatialAxis::Yz => ([0.0, d[1], d[2]], [0.0, 1.0, 0.0]),
+        SpatialAxis::Xz => ([d[0], 0.0, d[2]], [1.0, 0.0, 0.0]),
+        _ => ([1.0, 0.0, 0.0], [1.0, 0.0, 0.0]),
+    };
+    let plen = crate::vec3::norm(proj);
+    Ok(
+        if plen.is_finite() && plen >= crate::tolerances::DIRECTION_TOL {
+            proj
+        } else {
+            fallback
+        },
+    )
 }
 
 impl SpatialSketch {

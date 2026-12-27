@@ -236,6 +236,21 @@ impl SketchImage {
     }
 
     fn validate_geometry(&self) -> Result<(), SketchError> {
+        self.validate_dimensions()?;
+        if !self.rotation.is_finite() {
+            return Err(SketchError::Definition(
+                "sketch image rotation: expected a finite angle".into(),
+            ));
+        }
+        if !self.opacity.is_finite() || self.opacity <= 0.0 || self.opacity > 1.0 {
+            return Err(SketchError::Definition(
+                "sketch image opacity: expected a finite value in (0, 1]".into(),
+            ));
+        }
+        Ok(())
+    }
+
+    fn validate_dimensions(&self) -> Result<(), SketchError> {
         if !self.anchor[0].is_finite() || !self.anchor[1].is_finite() {
             return Err(SketchError::Definition(
                 "sketch image anchor: expected finite coordinates".into(),
@@ -248,16 +263,6 @@ impl SketchImage {
         {
             return Err(SketchError::Definition(
                 "sketch image size: expected finite positive width and height".into(),
-            ));
-        }
-        if !self.rotation.is_finite() {
-            return Err(SketchError::Definition(
-                "sketch image rotation: expected a finite angle".into(),
-            ));
-        }
-        if !self.opacity.is_finite() || self.opacity <= 0.0 || self.opacity > 1.0 {
-            return Err(SketchError::Definition(
-                "sketch image opacity: expected a finite value in (0, 1]".into(),
             ));
         }
         Ok(())
