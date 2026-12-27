@@ -3,9 +3,9 @@
 
 use crate::{
     steps::assembly::helpers::{
-        activate_document_id, assert_widget_absent, capture_assembly_frame,
-        ensure_assembly_document, list_occurrences, open_assembly_fixture,
-        open_second_assembly_fixture, wait_for_widget,
+        activate_document_id, assert_assembly_viewport_unchanged, assert_widget_absent,
+        capture_assembly_frame, ensure_assembly_document, list_occurrences, open_assembly_fixture,
+        open_second_assembly_fixture, record_assembly_viewport_baseline, wait_for_widget,
     },
     world::BddWorld,
 };
@@ -43,6 +43,7 @@ fn occurrence_browser_branch_is_collapsed(world: &mut BddWorld, branch: String) 
     ensure_assembly_document(world);
     wait_for_widget(world, &branch);
     assert_widget_absent(world, "Model State: [Primary]");
+    record_assembly_viewport_baseline(world);
     capture_assembly_frame(world, "occurrence-browser-tree-baseline");
 }
 
@@ -68,7 +69,12 @@ fn occurrence_child_rows_are_no_longer_shown(world: &mut BddWorld) {
 
 #[then("the component remains unchanged in the viewport")]
 fn component_remains_unchanged_in_viewport(world: &mut BddWorld) {
-    ensure_assembly_document(world);
+    assert_assembly_viewport_unchanged(world);
+    let occs = list_occurrences(world);
+    assert!(
+        occs.iter().all(|o| o.visible),
+        "expected component occurrence to remain visible, got {occs:?}"
+    );
     capture_assembly_frame(world, "occurrence-browser-tree-unchanged");
 }
 

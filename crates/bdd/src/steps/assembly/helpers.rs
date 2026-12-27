@@ -385,6 +385,76 @@ pub(in crate::steps) fn launch_with_files(world: &mut BddWorld, files: &[&str]) 
         .unwrap_or_else(|e| panic!("launch live window with {files:?}: {e}"));
 }
 
+/// Sorted wire `(id, transform.cells)` snapshot for every occurrence in the active assembly.
+pub(crate) fn sorted_occurrence_placements(world: &BddWorld) -> Vec<(u64, [f64; 16])> {
+    let mut placements: Vec<(u64, [f64; 16])> = list_occurrences(world)
+        .into_iter()
+        .map(|o| (o.id, o.transform.cells))
+        .collect();
+    placements.sort_by_key(|(id, _)| *id);
+    placements
+}
+
+/// Verify the active viewport camera has finite coordinates and a non-zero view vector.
+pub(crate) fn assert_camera_valid(world: &BddWorld) -> oblikovati_api::wire::CameraView {
+    let camera = world
+        .client()
+        .expect("wire client")
+        .view()
+        .camera()
+        .expect("view.getCamera");
+    let dx = camera.eye.x - camera.target.x;
+    let dy = camera.eye.y - camera.target.y;
+    let dz = camera.eye.z - camera.target.z;
+    let dist_sq = dx * dx + dy * dy + dz * dz;
+    assert!(
+        dist_sq.is_finite() && dist_sq > 1e-12,
+        "expected valid non-degenerate camera, got {camera:?}"
+    );
+    camera
+}
+
+/// Record baseline occurrence placements and camera pose before a non-mutating UI action.
+pub(crate) fn record_assembly_viewport_baseline(world: &mut BddWorld) {
+    world.assembly.recorded_placements = sorted_occurrence_placements(world);
+    let camera = assert_camera_valid(world);
+    world.shell.cameras_before_navigation = vec![camera];
+}
+
+/// Assert active assembly occurrences and camera view still match the recorded baseline.
+pub(crate) fn assert_assembly_viewport_unchanged(world: &BddWorld) {
+    crate::steps::expect::active_document(world, "assembly");
+    assert!(
+        !world.assembly.recorded_placements.is_empty(),
+        "expected baseline occurrence placements recorded before checking viewport unchanged"
+    );
+    assert_eq!(
+        sorted_occurrence_placements(world),
+        world.assembly.recorded_placements,
+        "expected assembly occurrence placements to remain unchanged"
+    );
+    let before = world
+        .shell
+        .cameras_before_navigation
+        .first()
+        .expect("expected baseline camera recorded");
+    let now = assert_camera_valid(world);
+    let delta = camera_delta(before, &now);
+    assert!(
+        delta <= 1e-4,
+        "camera changed: before={before:?}, now={now:?}"
+    );
+}
+
+fn camera_delta(a: &oblikovati_api::wire::CameraView, b: &oblikovati_api::wire::CameraView) -> f64 {
+    (a.eye.x - b.eye.x).abs()
+        + (a.eye.y - b.eye.y).abs()
+        + (a.eye.z - b.eye.z).abs()
+        + (a.target.x - b.target.x).abs()
+        + (a.target.y - b.target.y).abs()
+        + (a.target.z - b.target.z).abs()
+}
+
 #[cfg(test)]
 mod tests {
     use super::last_widget_named;

@@ -3,8 +3,9 @@
 
 use crate::{
     steps::assembly::helpers::{
-        assert_widget_absent, capture_assembly_frame, click_widget_live, ensure_assembly_document,
-        list_occurrences, open_assembly_fixture, wait_for_widget,
+        assert_assembly_viewport_unchanged, assert_widget_absent, capture_assembly_frame,
+        click_widget_live, ensure_assembly_document, list_occurrences, open_assembly_fixture,
+        record_assembly_viewport_baseline, wait_for_widget,
     },
     world::BddWorld,
 };
@@ -64,6 +65,7 @@ fn suppression_two_occurrences_active(world: &mut BddWorld) {
         "expected LayoutComponent:1 occurrence in suppression-two-occurrences.oad, got {:?}",
         world.assembly.occurrence_names
     );
+    record_assembly_viewport_baseline(world);
     capture_assembly_frame(world, "assembly-browser-tree-baseline");
 }
 
@@ -124,6 +126,6 @@ fn child_rows_are_shown_again(world: &mut BddWorld, branch: String) {
 
 #[then("the assembly viewport remains unchanged")]
 fn assembly_viewport_remains_unchanged(world: &mut BddWorld) {
-    ensure_assembly_document(world);
+    assert_assembly_viewport_unchanged(world);
     capture_assembly_frame(world, "assembly-browser-tree-unchanged");
 }
