@@ -23,3 +23,18 @@ fn express_mode_disables_finish_and_simplify_commands() {
     assert!(GuiShellAction::Command("Modify.Finish").enabled(&state));
     assert!(GuiShellAction::Command("Assembly.Simplify").enabled(&state));
 }
+
+#[test]
+fn slice_graphics_requires_active_2d_or_3d_sketch() {
+    let mut state = GuiCommandState {
+        document: Some(1),
+        ..Default::default()
+    };
+    let slice = GuiShellAction::Command("View.SliceGraphics");
+    assert!(!slice.enabled(&state));
+    state.active_sketch = Some(oblikovati_foundation::DocumentSketchId::new(1, 0));
+    assert!(slice.enabled(&state));
+    state.active_sketch = None;
+    state.active_spatial_sketch = Some(oblikovati_foundation::DocumentSketchId::new(1, 0));
+    assert!(slice.enabled(&state));
+}

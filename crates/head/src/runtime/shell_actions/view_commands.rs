@@ -14,6 +14,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ) -> Result<bool, String> {
         match command {
             "Tools.CommandBar" | "View.CommandWindow" => self.toggle_command_window(),
+            "View.Analysis" => self.toggle_analysis_visibility()?,
             "View.SketchVisibility" => self.toggle_all_sketches()?,
             _ => return Ok(false),
         }

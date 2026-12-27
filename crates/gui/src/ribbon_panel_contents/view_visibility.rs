@@ -99,7 +99,12 @@ fn draw_command_entries(
         let (pos, size) = icons.appearance.cell(idx + start_cell);
         icons.cursor(ui, origin, pos);
         let act = GuiShellAction::Command(cmd);
-        icons.command_button(ui, label, act, state, size, actions);
+        if cmd == "View.Analysis" {
+            let checked = state.analysis_visible;
+            icons.command_toggle_button(ui, (label, act), (state, size, checked), actions);
+        } else {
+            icons.command_button(ui, label, act, state, size, actions);
+        }
     }
 }
 

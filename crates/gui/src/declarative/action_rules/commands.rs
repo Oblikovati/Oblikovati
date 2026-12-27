@@ -10,6 +10,11 @@ pub(super) fn offers(action: &Action, state: &GuiCommandState) -> Option<bool> {
         Action::Command("Sketch.CreateBlock") => {
             state.active_sketch.is_some() && !state.transaction_open
         }
+        // Slice Graphics requires an active 2D or 3D sketch edit (#4429).
+        Action::Command("View.SliceGraphics") => {
+            (state.active_sketch.is_some() || state.active_spatial_sketch.is_some())
+                && !state.transaction_open
+        }
         Action::Command(id) => command(id, state),
         Action::RunCommand(_) | Action::Home => true,
         // The menu of the add-in tells if its own row is on; this question is only for commands.
