@@ -263,7 +263,8 @@ fn handle_edit(
     let id = FeatureId(req.id);
     let current = feature_def_clone(doc, id)?;
     let slots = feature_scalars(doc, &current);
-    super::wire_helpers::normalize_edit_scalars(doc, &slots, &mut req)?;
+    let edit_slots = scalar_edit_slots(&current, &slots);
+    super::wire_helpers::normalize_edit_scalars(doc, &edit_slots, &mut req)?;
     let updated = match source_files::edit(doc, eval, &current, &req) {
         Some(updated) => updated?,
         None => edit_with_slice(doc, eval, &current, &req)?,
@@ -271,6 +272,52 @@ fn handle_edit(
     doc.replace_feature(id, updated)?;
     let evaluated = eval.evaluate(doc)?;
     encode_json(&feature_detail_result(doc, &evaluated, id)?)
+}
+
+const TRIM_MODE_TOKENS: &[&str] = &[
+    "keepInside",
+    "inside",
+    "keepOutside",
+    "outside",
+    "divide",
+    "both",
+];
+const REMOVE_SIDE_TOKENS: &[&str] = &[
+    "positive",
+    "negative",
+    "keepInside",
+    "inside",
+    "keepOutside",
+    "outside",
+];
+
+fn scalar_edit_slots<'a>(
+    def: &PartFeatureDefinition,
+    slots: &'a [oblikovati_api::wire::FeatureScalar],
+) -> Vec<super::wire_helpers::ScalarEditSlot<'a>> {
+    slots
+        .iter()
+        .map(|scalar| super::wire_helpers::ScalarEditSlot {
+            scalar,
+            allowed_tokens: allowed_enum_tokens(def, scalar.index),
+        })
+        .collect()
+}
+
+fn allowed_enum_tokens(def: &PartFeatureDefinition, index: i64) -> &'static [&'static str] {
+    use crate::feature::surfacing_feature::SurfacingOperation;
+    if index != 0 {
+        return &[];
+    }
+    match def {
+        PartFeatureDefinition::SurfaceTrim(_) => REMOVE_SIDE_TOKENS,
+        PartFeatureDefinition::Surfacing(s)
+            if matches!(s.operation(), SurfacingOperation::TrimSurface { .. }) =>
+        {
+            TRIM_MODE_TOKENS
+        }
+        _ => &[],
+    }
 }
 
 fn edit_with_slice(
