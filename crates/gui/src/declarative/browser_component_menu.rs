@@ -30,23 +30,41 @@ impl ComponentRows<'_> {
         self.file_rows(row, actions);
         self.ui.separator();
         self.document_rows(row, actions);
-        for label in BEFORE_STRUCTURE {
-            self.ui.menu_row_config(label).enabled(false).build();
-        }
+        self.draw_disabled_rows(&BEFORE_STRUCTURE);
         let can_change = owned && !self.state.transaction_open;
         self.structure_menu(row, can_change, actions);
+        self.draw_switches_and_tail(row, can_change, actions);
+    }
+
+    fn draw_switches_and_tail(
+        &self,
+        row: &GuiBrowserOccurrence,
+        can_change: bool,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
         self.ui
             .menu_row_config("Component Settings")
             .enabled(false)
             .build();
         for (label, checked, choice) in switches(row) {
-            let item = self.ui.menu_row_config(label).selected(checked);
-            if item.enabled(can_change).build() {
+            if self
+                .ui
+                .menu_row_config(label)
+                .selected(checked)
+                .enabled(can_change)
+                .build()
+            {
                 actions.push(self.action(choice));
             }
         }
         self.ui.separator();
         self.component_rows(row, can_change, actions);
+    }
+
+    fn draw_disabled_rows(&self, labels: &[&str]) {
+        for &label in labels {
+            self.ui.menu_row_config(label).enabled(false).build();
+        }
     }
 
     /// The file of the document of a component. A new document has no file before it is saved.
@@ -71,54 +89,56 @@ impl ComponentRows<'_> {
     ) {
         let owned = row.path.len() == 1;
         let path = || row.path.clone();
-        let properties = GuiBrowserChoice::OccurrenceProperties(path());
-        let free_move = GuiBrowserChoice::FreeMoveOccurrence(path());
-        for (label, enabled, choice) in [
-            ("Free Move", can_change && !row.suppressed, free_move),
+        let props = GuiBrowserChoice::OccurrenceProperties(path());
+        let rows = [
+            (
+                "Free Move",
+                can_change && !row.suppressed,
+                GuiBrowserChoice::FreeMoveOccurrence(path()),
+            ),
             (
                 "Delete",
                 can_change,
                 GuiBrowserChoice::DeleteOccurrence(path()),
             ),
-            ("iProperties", owned, properties.clone()),
-            ("Properties", owned, properties),
-        ] {
-            if self.ui.menu_row_config(label).enabled(enabled).build() {
-                actions.push(self.action(choice));
-            }
-        }
-        for label in LATER_ROWS {
-            self.ui.menu_row_config(label).enabled(false).build();
-        }
+            ("iProperties", owned, props.clone()),
+            ("Properties", owned, props),
+        ];
+        self.draw_choice_rows(rows, actions);
+        self.draw_disabled_rows(&LATER_ROWS);
     }
 
-    /// A virtual component has no document, thus it cannot be open or have a substitute.
-    fn document_rows(&self, row: &GuiBrowserOccurrence, actions: &mut Vec<GuiShellAction>) {
-        let has_document = !row.suppressed && !row.virtual_ && !self.state.transaction_open;
-        let owned = row.path.len() == 1;
-        let path = || row.path.clone();
-        let rows = [
-            (
-                "Open",
-                has_document && owned,
-                GuiBrowserChoice::OpenOccurrence(path()),
-            ),
-            (
-                "Edit",
-                has_document,
-                GuiBrowserChoice::EditOccurrence(path()),
-            ),
-            (
-                "Copy",
-                has_document && owned,
-                GuiBrowserChoice::CopyOccurrence(path()),
-            ),
-        ];
+    fn draw_choice_rows<const N: usize>(
+        &self,
+        rows: [(&str, bool, GuiBrowserChoice); N],
+        actions: &mut Vec<GuiShellAction>,
+    ) {
         for (label, enabled, choice) in rows {
             if self.ui.menu_row_config(label).enabled(enabled).build() {
                 actions.push(self.action(choice));
             }
         }
+    }
+
+    /// A virtual component has no document, thus it cannot be open or have a substitute.
+    fn document_rows(&self, row: &GuiBrowserOccurrence, actions: &mut Vec<GuiShellAction>) {
+        let has_doc = !row.suppressed && !row.virtual_ && !self.state.transaction_open;
+        let owned = row.path.len() == 1;
+        let path = || row.path.clone();
+        let rows = [
+            (
+                "Open",
+                has_doc && owned,
+                GuiBrowserChoice::OpenOccurrence(path()),
+            ),
+            ("Edit", has_doc, GuiBrowserChoice::EditOccurrence(path())),
+            (
+                "Copy",
+                has_doc && owned,
+                GuiBrowserChoice::CopyOccurrence(path()),
+            ),
+        ];
+        self.draw_choice_rows(rows, actions);
         self.ui.menu_row_config("Substitute").enabled(false).build();
     }
 
@@ -132,15 +152,16 @@ impl ComponentRows<'_> {
             return;
         };
         let default = format!("Default ({})", structure_name(&row.bom_default));
-        let is_reference = row.bom_override.eq_ignore_ascii_case("reference");
-        let rows = [
+        let is_ref = row.bom_override.eq_ignore_ascii_case("reference");
+        for (label, checked, structure) in [
             (default.as_str(), row.bom_override.is_empty(), BOM_DEFAULT),
-            ("Reference", is_reference, BOM_REFERENCE),
-        ];
-        for (label, checked, structure) in rows {
+            ("Reference", is_ref, BOM_REFERENCE),
+        ] {
             if self.ui.menu_row_config(label).selected(checked).build() {
-                let path = row.path.clone();
-                let choice = GuiBrowserChoice::SetOccurrenceStructure { path, structure };
+                let choice = GuiBrowserChoice::SetOccurrenceStructure {
+                    path: row.path.clone(),
+                    structure,
+                };
                 actions.push(self.action(choice));
             }
         }
@@ -156,27 +177,39 @@ fn structure_name(stored: &str) -> String {
 
 /// Each switch of the menu, its present value, and the choice that changes it.
 fn switches(row: &GuiBrowserOccurrence) -> [(&'static str, bool, GuiBrowserChoice); 4] {
-    let path = || row.path.clone();
-    let visible = GuiBrowserChoice::SetOccurrenceVisible {
-        path: path(),
-        visible: row.hidden,
-    };
-    let enabled = GuiBrowserChoice::SetOccurrenceEnabled {
-        path: path(),
-        enabled: row.disabled,
-    };
-    let grounded = GuiBrowserChoice::SetOccurrenceGrounded {
-        path: path(),
-        grounded: !row.grounded,
-    };
-    let suppressed = GuiBrowserChoice::SetOccurrenceSuppressed {
-        path: path(),
-        suppressed: !row.suppressed,
-    };
+    let p = || row.path.clone();
     [
-        ("Visibility", !row.hidden, visible),
-        ("Enabled", !row.disabled, enabled),
-        ("Grounded", row.grounded, grounded),
-        ("Suppress", row.suppressed, suppressed),
+        (
+            "Visibility",
+            !row.hidden,
+            GuiBrowserChoice::SetOccurrenceVisible {
+                path: p(),
+                visible: row.hidden,
+            },
+        ),
+        (
+            "Enabled",
+            !row.disabled,
+            GuiBrowserChoice::SetOccurrenceEnabled {
+                path: p(),
+                enabled: row.disabled,
+            },
+        ),
+        (
+            "Grounded",
+            row.grounded,
+            GuiBrowserChoice::SetOccurrenceGrounded {
+                path: p(),
+                grounded: !row.grounded,
+            },
+        ),
+        (
+            "Suppress",
+            row.suppressed,
+            GuiBrowserChoice::SetOccurrenceSuppressed {
+                path: p(),
+                suppressed: !row.suppressed,
+            },
+        ),
     ]
 }

@@ -54,14 +54,7 @@ impl DrawingViewRows<'_> {
         actions: &mut Actions,
     ) {
         let sketch = view.section_sketch();
-        let has_children = self.children(view).next().is_some();
-        let node = Node {
-            id: format!("draw-view-{}", view.name),
-            label,
-            glyph: view_glyph(view),
-            selected: browser.selected_drawing_view.as_deref() == Some(&view.name),
-            is_leaf: !has_children && view.items.is_empty() && sketch.is_none(),
-        };
+        let node = self.view_node(view, label, sketch.is_some(), browser);
         let token = self.node(&node, browser);
         if self.is_chosen() {
             browser.select_drawing_view(&view.name);
@@ -72,6 +65,23 @@ impl DrawingViewRows<'_> {
         }
         if token.is_some() {
             self.below_view(view, sketch.as_deref(), browser, actions);
+        }
+    }
+
+    fn view_node<'a>(
+        &self,
+        view: &'a ViewRow,
+        label: &'a str,
+        has_sketch: bool,
+        browser: &BrowserView,
+    ) -> Node<'a> {
+        let has_children = self.children(view).next().is_some();
+        Node {
+            id: format!("draw-view-{}", view.name),
+            label,
+            glyph: view_glyph(view),
+            selected: browser.selected_drawing_view.as_deref() == Some(&view.name),
+            is_leaf: !has_children && view.items.is_empty() && !has_sketch,
         }
     }
 
@@ -114,10 +124,11 @@ impl DrawingViewRows<'_> {
         browser: &mut BrowserView,
         actions: &mut Actions,
     ) {
-        let key = (item.view.clone(), item.name.clone());
         let id = format!("draw-item-{}-{}", item.view, item.name);
+        let selected =
+            browser.selected_drawing_item.as_ref() == Some(&(item.view.clone(), item.name.clone()));
         let node = Node {
-            selected: browser.selected_drawing_item.as_ref() == Some(&key),
+            selected,
             is_leaf: item.sketch.is_empty(),
             ..leaf(id, &item.name, glyph_of(item.kind))
         };
@@ -140,9 +151,8 @@ impl DrawingViewRows<'_> {
         browser: &mut BrowserView,
         actions: &mut Actions,
     ) {
-        let is_right_click =
-            self.ui.is_item_hovered() && self.ui.is_mouse_released(MouseButton::Right);
-        if self.is_chosen() || is_right_click {
+        let right = self.ui.is_item_hovered() && self.ui.is_mouse_released(MouseButton::Right);
+        if self.is_chosen() || right {
             browser.select_drawing_item(&item.view, &item.name);
             self.act_on(item, actions, |drawing, view, item| Sheet::SelectItem {
                 drawing,
@@ -150,7 +160,7 @@ impl DrawingViewRows<'_> {
                 item,
             });
         }
-        if is_right_click {
+        if right {
             self.ui.open_popup(menu);
         }
         if self.is_double_clicked() && WITH_EDITOR.contains(&item.kind) {
@@ -178,10 +188,10 @@ impl DrawingViewRows<'_> {
 
     fn item_menu(&self, item: &SheetItem, actions: &mut Actions) {
         let kind = item.kind.label();
-        if let Some(command) = command_of(item.kind)
+        if let Some(cmd) = command_of(item.kind)
             && menu_item(self.ui, &format!("Repeat {kind}"))
         {
-            actions.push(GuiShellAction::RunCommand(command.into()));
+            actions.push(GuiShellAction::RunCommand(cmd.into()));
         }
         if WITH_EDITOR.contains(&item.kind) && menu_item(self.ui, &format!("Edit {kind}")) {
             self.edit_item(item, actions);

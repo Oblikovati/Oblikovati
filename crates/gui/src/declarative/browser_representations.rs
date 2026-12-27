@@ -52,31 +52,42 @@ impl<'a> RepresentationRows<'a> {
 
     /// The members of an iPart; the menu of the branch opens the table (#4424).
     fn ipart_table(&self, members: &[(u64, String, bool)], actions: &mut Vec<GuiShellAction>) {
-        let ui = self.ui;
         let branch = self.branch("Table", false);
         let free = !self.state.transaction_open;
-        if let Some(_menu) = ui.item_menu(None)
-            && crate::accessibility::menu_item_enabled(ui, "Edit Table", free)
+        if let Some(_menu) = self.ui.item_menu(None)
+            && crate::accessibility::menu_item_enabled(self.ui, "Edit Table", free)
         {
             actions.push(GuiShellAction::Command("Manage.CreateIPart"));
         }
-        if branch.is_none() {
-            return;
+        if branch.is_some() {
+            for (id, name, active) in members {
+                self.ipart_member_row(*id, name, *active, free, actions);
+            }
         }
-        for (id, name, active) in members {
-            let _id = ui.push_id(format!("ipart-member-{id}"));
-            let mark = if *active { " (Active)" } else { "" };
-            let row = ui.choice_row_config(format!("{name}{mark}###row"));
-            row.selected(*active).build();
-            let mut activate =
-                ui.is_item_hovered() && ui.is_mouse_double_clicked(MouseButton::Left);
-            if let Some(_menu) = ui.item_menu(None) {
-                activate |=
-                    crate::accessibility::menu_item_enabled(ui, "Activate", free && !active);
-            }
-            if activate && !active {
-                actions.push(self.action(GuiBrowserChoice::ActivateIpartMember(*id)));
-            }
+    }
+
+    fn ipart_member_row(
+        &self,
+        id: u64,
+        name: &str,
+        active: bool,
+        free: bool,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
+        let _id = self.ui.push_id(format!("ipart-member-{id}"));
+        let mark = if active { " (Active)" } else { "" };
+        self.ui
+            .choice_row_config(format!("{name}{mark}###row"))
+            .selected(active)
+            .build();
+        let mut activate =
+            self.ui.is_item_hovered() && self.ui.is_mouse_double_clicked(MouseButton::Left);
+        if let Some(_menu) = self.ui.item_menu(None) {
+            activate |=
+                crate::accessibility::menu_item_enabled(self.ui, "Activate", free && !active);
+        }
+        if activate && !active {
+            actions.push(self.action(GuiBrowserChoice::ActivateIpartMember(id)));
         }
     }
 
@@ -97,18 +108,27 @@ impl<'a> RepresentationRows<'a> {
         view: Option<&GuiPartDesignView>,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        let ui = self.ui;
-        let _id = ui.push_id(format!("representation-{}", row.id));
+        let _id = self.ui.push_id(format!("representation-{}", row.id));
         let mark = if row.active { " (Active)" } else { "" };
-        let text = format!("{}{mark}###row", row.label);
-        ui.choice_row_config(text).selected(row.active).build();
+        self.ui
+            .choice_row_config(format!("{}{mark}###row", row.label))
+            .selected(row.active)
+            .build();
         let role = crate::GuiAccessibleRole::TreeItem;
-        crate::accessibility::record_last_item_checked(ui, role, row.label, true, Some(row.active));
-        let opened = ui.is_item_hovered() && ui.is_mouse_double_clicked(MouseButton::Left);
-        if opened && !row.active {
+        crate::accessibility::record_last_item_checked(
+            self.ui,
+            role,
+            row.label,
+            true,
+            Some(row.active),
+        );
+        if self.ui.is_item_hovered()
+            && self.ui.is_mouse_double_clicked(MouseButton::Left)
+            && !row.active
+        {
             actions.push(self.action(row.activate.clone()));
         }
-        if let Some(_menu) = ui.item_menu(None) {
+        if let Some(_menu) = self.ui.item_menu(None) {
             self.menu(row, actions);
             if let Some(view) = view {
                 self.view_menu(view, actions);

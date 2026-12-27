@@ -23,20 +23,17 @@ impl ComponentRows<'_> {
 
     fn assembly_feature(&self, row: &GuiAssemblyFeature, actions: &mut Vec<GuiShellAction>) {
         let color = self.ui.style_color(StyleColor::TextDisabled);
-        let faded = row.suppressed.then_some(color);
-        let style = faded.map(|color| self.ui.push_style_color(StyleColor::Text, color));
+        let style = row
+            .suppressed
+            .then(|| self.ui.push_style_color(StyleColor::Text, color));
         drop(self.ui.tree_node_config(&row.name).leaf(true).push());
         drop(style);
         let state = if row.suppressed { "suppressed" } else { "" };
+        let role = GuiAccessibleRole::TreeItem;
         crate::declarative::accessible_values::record_last_value(
-            self.ui,
-            GuiAccessibleRole::TreeItem,
-            &row.name,
-            state,
-            true,
+            self.ui, role, &row.name, state, true,
         );
-        let is_double = self.ui.is_mouse_double_clicked(MouseButton::Left);
-        if self.ui.is_item_hovered() && is_double {
+        if self.ui.is_item_hovered() && self.ui.is_mouse_double_clicked(MouseButton::Left) {
             actions.push(self.feature_action(row, GuiAssemblyFeatureChoice::Edit));
         }
         self.assembly_feature_menu(row, actions);

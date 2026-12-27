@@ -57,26 +57,15 @@ impl CatalogCommandSearch {
         catalog: &CommandCatalog,
         router: Option<&KeyboardRouter>,
     ) -> Vec<CatalogSearchMatch> {
-        let result = catalog.search(&SearchCommandsArgs {
+        let args = SearchCommandsArgs {
             query: self.query.clone(),
-        });
-        result
+        };
+        catalog
+            .search(&args)
             .commands
             .unwrap_or_default()
             .into_iter()
-            .map(|info| {
-                let shortcut_hint = router
-                    .and_then(|r| shortcut_hint_for_command(r, &info.id))
-                    .unwrap_or_default();
-                CatalogSearchMatch {
-                    command_id: info.id,
-                    display_name: info.display_name,
-                    category: info.category,
-                    alias: info.alias,
-                    shortcut_hint,
-                    enabled: info.enabled,
-                }
-            })
+            .map(|info| to_search_match(info, router))
             .collect()
     }
 
@@ -147,8 +136,7 @@ impl CatalogCommandSearch {
             return;
         };
         if ui.is_key_pressed_no_repeat(Key::Escape) {
-            ui.close_current_popup();
-            return;
+            return ui.close_current_popup();
         }
         let entered = self.draw_search_input(ui);
         let rows = self.matches(catalog, router);
@@ -183,6 +171,23 @@ fn draw_app_bar_trigger(search: &mut CatalogCommandSearch, ui: &Ui, icons: &GuiR
     }
 }
 
+fn to_search_match(
+    info: oblikovati_api::wire::CommandInfo,
+    router: Option<&KeyboardRouter>,
+) -> CatalogSearchMatch {
+    let shortcut_hint = router
+        .and_then(|r| shortcut_hint_for_command(r, &info.id))
+        .unwrap_or_default();
+    CatalogSearchMatch {
+        command_id: info.id,
+        display_name: info.display_name,
+        category: info.category,
+        alias: info.alias,
+        shortcut_hint,
+        enabled: info.enabled,
+    }
+}
+
 fn draw_match_rows(
     ui: &Ui,
     rows: &[CatalogSearchMatch],
@@ -190,21 +195,16 @@ fn draw_match_rows(
     events: &mut Vec<DeclarativeGuiEvent>,
 ) {
     if rows.is_empty() {
-        ui.muted_text("No matching commands");
-        return;
+        return ui.muted_text("No matching commands");
     }
     ui.muted_text("Commands");
-    let mut first_enabled: Option<&str> = None;
     for (idx, row) in rows.iter().enumerate() {
-        if row.enabled && first_enabled.is_none() {
-            first_enabled = Some(&row.command_id);
-        }
         if draw_match_row(ui, row, idx, events) {
             return;
         }
     }
-    if entered && let Some(command_id) = first_enabled {
-        events.push(DeclarativeGuiEvent::ExecuteCommand(command_id.to_owned()));
+    if entered && let Some(row) = rows.iter().find(|r| r.enabled) {
+        events.push(DeclarativeGuiEvent::ExecuteCommand(row.command_id.clone()));
         ui.close_current_popup();
     }
 }

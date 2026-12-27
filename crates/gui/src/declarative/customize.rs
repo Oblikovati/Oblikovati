@@ -49,28 +49,23 @@ impl DeclarativeCustomize {
         events: &mut Vec<DeclarativeGuiEvent>,
     ) -> bool {
         let trimmed = raw_chord.trim();
-        if trimmed.is_empty() {
-            self.rebind_error = None;
-            events.push(DeclarativeGuiEvent::RebindOperation {
-                operation_id: operation_id.to_owned(),
-                chord: None,
-            });
-            return true;
-        }
-        match ShortcutChord::parse(trimmed) {
-            Ok(chord) => {
-                self.rebind_error = None;
-                events.push(DeclarativeGuiEvent::RebindOperation {
-                    operation_id: operation_id.to_owned(),
-                    chord: Some(chord),
-                });
-                true
+        let chord = if trimmed.is_empty() {
+            None
+        } else {
+            match ShortcutChord::parse(trimmed) {
+                Ok(c) => Some(c),
+                Err(err) => {
+                    self.rebind_error = Some(err.to_string());
+                    return false;
+                }
             }
-            Err(err) => {
-                self.rebind_error = Some(err.to_string());
-                false
-            }
-        }
+        };
+        self.rebind_error = None;
+        events.push(DeclarativeGuiEvent::RebindOperation {
+            operation_id: operation_id.to_owned(),
+            chord,
+        });
+        true
     }
 
     /// Build filtered rows from [`KeyboardRouter::search_operations`] and [`DeclarativeQuickAccess`].
@@ -116,20 +111,7 @@ impl DeclarativeCustomize {
         row: &CustomizeRow,
         events: &mut Vec<DeclarativeGuiEvent>,
     ) {
-        let draft = self
-            .chord_drafts
-            .entry(row.operation_id.clone())
-            .or_insert_with(|| row.chord.map_or_else(String::new, |c| c.to_string()));
-        ui.plain_text(&row.display_name);
-        ui.same_line();
-        ui.set_next_item_width(96.);
-        let entered = ui
-            .input_text(format!("##chord-{idx}"), draft)
-            .enter_returns_true(true)
-            .build();
-        let caption = format!("{} shortcut", row.display_name);
-        crate::accessibility::record_input(ui, &caption, draft, true);
-        let next_raw = draft.clone();
+        let (entered, next_raw) = self.draw_chord_input(ui, idx, row);
         ui.same_line();
         if entered || ui.small_push_button(format!("Bind##bind-{idx}")) {
             let _ = self.submit_rebind(&row.operation_id, &next_raw, events);
@@ -142,6 +124,27 @@ impl DeclarativeCustomize {
         }
         draw_qat_pin_button(ui, idx, row, events);
     }
+
+    fn draw_chord_input(&mut self, ui: &Ui, idx: usize, row: &CustomizeRow) -> (bool, String) {
+        let draft = self
+            .chord_drafts
+            .entry(row.operation_id.clone())
+            .or_insert_with(|| row.chord.map_or_else(String::new, |c| c.to_string()));
+        ui.plain_text(&row.display_name);
+        ui.same_line();
+        ui.set_next_item_width(96.);
+        let entered = ui
+            .input_text(format!("##chord-{idx}"), draft)
+            .enter_returns_true(true)
+            .build();
+        crate::accessibility::record_input(
+            ui,
+            &format!("{} shortcut", row.display_name),
+            draft,
+            true,
+        );
+        (entered, draft.clone())
+    }
 }
 
 fn draw_qat_pin_button(
@@ -151,18 +154,14 @@ fn draw_qat_pin_button(
     events: &mut Vec<DeclarativeGuiEvent>,
 ) {
     ui.same_line();
-    let label = if row.pinned_to_qat {
-        format!("Unpin QAT##pin-{idx}")
-    } else {
-        format!("Pin QAT##pin-{idx}")
-    };
-    if !ui.small_push_button(&label) {
+    let verb = if row.pinned_to_qat { "Unpin" } else { "Pin" };
+    if !ui.small_push_button(format!("{verb} QAT##pin-{idx}")) {
         return;
     }
-    let event = if row.pinned_to_qat {
-        DeclarativeGuiEvent::UnpinFromQuickAccess(row.command_id.clone())
+    let id = row.command_id.clone();
+    events.push(if row.pinned_to_qat {
+        DeclarativeGuiEvent::UnpinFromQuickAccess(id)
     } else {
-        DeclarativeGuiEvent::PinToQuickAccess(row.command_id.clone())
-    };
-    events.push(event);
+        DeclarativeGuiEvent::PinToQuickAccess(id)
+    });
 }

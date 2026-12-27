@@ -81,11 +81,16 @@ impl GuiDetachedDrawing {
     ) -> Result<GuiDetachedDrawingFrame, String> {
         let scale = window.backing_scale * state.ui_scale.unwrap_or_default().font();
         crate::ui_scale::check_font_pixels(scale)?;
-        let row = state.documents.iter().find(|row| row.id == self.document);
-        let row = row.ok_or_else(|| {
-            let id = self.document;
-            format!("drawing window of document {id}: expected an open drawing")
-        })?;
+        let row = state
+            .documents
+            .iter()
+            .find(|r| r.id == self.document)
+            .ok_or_else(|| {
+                format!(
+                    "drawing window of document {}: expected an open drawing",
+                    self.document
+                )
+            })?;
         let _restore = RestorePrimaryContext::park();
         let mut context = activate(&mut self.context)?;
         let drawn = self
@@ -113,9 +118,8 @@ impl GuiDetachedDrawing {
         events: &[GuiInputEvent],
     ) -> Result<GuiDetachedDrawingFrame, String> {
         prepare(context, (window, scale), state, events);
-        let size = context.io().display_size;
-        let mut actions = Vec::new();
-        let told = begin_frame_capture();
+        let (size, mut actions, told) =
+            (context.io().display_size, Vec::new(), begin_frame_capture());
         let ui = context.frame();
         crate::widget_abi::window_geometry(ui, [0.; 2], size, Condition::Always);
         ui.window("##detached-drawing")
@@ -155,9 +159,9 @@ impl GuiDetachedDrawing {
             .show(ui, (area, row.id), state, &mut on_sheet);
         let clicked = ui.is_window_hovered() && ui.is_mouse_clicked(imgui::MouseButton::Left);
         if clicked && state.document != Some(row.id) {
-            // The first click gives the browser and the ribbon to the drawing.
-            let drawing = ActivateDocumentArgs { id: row.id };
-            on_sheet = vec![GuiShellAction::ActivateDocument(drawing)];
+            on_sheet = vec![GuiShellAction::ActivateDocument(ActivateDocumentArgs {
+                id: row.id,
+            })];
         }
         actions.extend(on_sheet);
     }
