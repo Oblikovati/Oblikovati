@@ -14,7 +14,7 @@ pub(crate) const SPEC: PartSliceSpec = modify_slice_spec(ModifySliceConfig {
     label: "Create iMate",
     alias: "IMT",
     primary_word: "IMATE",
-    aliases: &[],
+    aliases: &["CREATEIMATE", "Part.CreateIMate"],
     syntax: "IMATE (face)",
     prompt: "Select a face for the iMate",
     options: &[],

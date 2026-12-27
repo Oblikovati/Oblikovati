@@ -37,6 +37,8 @@ pub(super) const PART_AND_SURFACE_COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("Modify.CircularPattern", "CIRCLEPATTERN", &[], CommandCategory::PartModify, CommandContext::Part, "Pattern features/bodies around an axis.", "CIRCLEPATTERN (feature) (axis) 6"),
     CommandSpec::new("Modify.SketchDrivenPattern", "SKETCHPATTERN", &[], CommandCategory::PartModify, CommandContext::Part, "Pattern features at sketch points.", "SKETCHPATTERN (feature) (sketch)"),
     CommandSpec::new("Modify.Hull", "HULL", &[], CommandCategory::PartModify, CommandContext::Part, "Create the convex hull of selected bodies.", "HULL (body1) (body2)"),
+    CommandSpec::new("Part.Simplify", "SIMPLIFY", &[], CommandCategory::PartModify, CommandContext::Part, "Remove bodies or replace them with envelopes.", "SIMPLIFY (body)"),
+    CommandSpec::new("Part.RepairBodies", "REPAIRBODIES", &["REPAIR"], CommandCategory::PartModify, CommandContext::Part, "Stitch, reverse normals, or heal errors on a body.", "REPAIRBODIES (body)"),
     // Classic surfaces
     CommandSpec::new("Surface.Patch", "SURFPATCH", &["PATCH"], CommandCategory::Surface, CommandContext::Part, "Create a surface patch from boundary edges.", "SURFPATCH (edges)"),
     CommandSpec::new("Surface.Trim", "SURFTRIM", &[], CommandCategory::Surface, CommandContext::Part, "Trim a surface with a cutting object.", "SURFTRIM (surface) (curve)"),

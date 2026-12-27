@@ -32,7 +32,8 @@ const ISSUE_4395_CANONICAL_IDS: &[&str] = &[
     "Manage.ShapeGenerator",
     "Part.FitMeshFace",
     "Surface.Stitch",
-    // Freeform (5)
+    // Freeform (6)
+    "Freeform.AlignForm",
     "Freeform.Convert",
     "Freeform.Cylinder",
     "Freeform.Torus",
@@ -41,6 +42,7 @@ const ISSUE_4395_CANONICAL_IDS: &[&str] = &[
     // View navigation (1)
     "View.ZoomAll",
     // Additional live BDD commands registered in CommandCatalog
+    "Inspect.CurvatureComb",
     "Inspect.Measure",
     "Shell.MaterialAppearanceBrowser",
     "Shell.WindowLayoutDocking",
@@ -156,9 +158,15 @@ fn newly_registered_part_and_shell_commands_execute_via_workspace_host() {
     let host = oblikovati_workspace::WorkspaceHost::new(&mut ws, &mut guids, "test");
     for id in [
         "Manage.CreateIPart",
+        "Manage.IMate",
         "Manage.ExportObjects",
         "Manage.ShapeGenerator",
+        "Part.Simplify",
+        "Part.RepairBodies",
+        "Create.Decal",
         "Create.Import",
+        "Freeform.AlignForm",
+        "Inspect.CurvatureComb",
         "Inspect.Measure",
         "Shell.MaterialAppearanceBrowser",
         "Shell.WindowLayoutDocking",
@@ -226,6 +234,34 @@ fn shape_generator_is_registered_enabled_in_part_and_resolvable_by_alias() {
         .find(|c| c["id"] == "Manage.ShapeGenerator")
         .expect("Manage.ShapeGenerator in commands.list");
     assert_eq!(entry["enabled"], json!(true));
+}
+
+#[test]
+fn part_4424_commands_are_in_vocabulary_catalog_and_resolve_aliases() {
+    let vocab = oblikovati_command_core::CommandVocabulary::default_vocabulary();
+    let (ws, _, _) = part_workspace("Part");
+    for (id, alias) in [
+        ("Part.Simplify", "SIMPLIFY"),
+        ("Part.RepairBodies", "REPAIRBODIES"),
+        ("Manage.IMate", "Part.CreateIMate"),
+        ("Create.Decal", "DECAL"),
+        ("Freeform.AlignForm", "ALIGNFORM"),
+        ("Inspect.CurvatureComb", "Surface.CurvatureComb"),
+    ] {
+        assert!(
+            vocab.by_action_id(id).is_some(),
+            "{id:?} must be registered in CommandVocabulary"
+        );
+        let desc = ws
+            .catalog()
+            .resolve_id_or_alias(alias)
+            .unwrap_or_else(|| panic!("alias {alias:?} must resolve in live CommandCatalog"));
+        assert_eq!(desc.id, id);
+        assert!(
+            desc.is_enabled_for(&ws.catalog().catalog_state()),
+            "{id:?} must be enabled in a Part document"
+        );
+    }
 }
 
 #[test]
