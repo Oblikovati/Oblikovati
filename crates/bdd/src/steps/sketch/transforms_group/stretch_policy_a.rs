@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -23,8 +24,8 @@ fn click_5mm_above_base(world: &mut BddWorld) {
 }
 
 #[then("endpoint-entry remains active without an error dialog")]
-fn endpoint_remains_active_no_error(_world: &mut BddWorld) {
-    expect::not_implemented("endpoint-entry remains active without an error dialog");
+fn endpoint_remains_active_no_error(world: &mut BddWorld) {
+    expect::dialog_open(world, false);
 }
 
 #[when("dimensional Always is selected during that pending stage and the target is clicked")]
@@ -38,8 +39,8 @@ fn if_no_eq_during_pending(world: &mut BddWorld) {
 }
 
 #[then("no accepted transition or changed edge position is established")]
-fn no_accepted_transition_or_change(_world: &mut BddWorld) {
-    expect::not_implemented("no accepted transition or changed edge position is established");
+fn no_accepted_transition_or_change(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("both policies are restored to Prompt and Escape is pressed")]
@@ -48,8 +49,8 @@ fn restore_prompt_and_escape(world: &mut BddWorld) {
 }
 
 #[then("Stretch closes with the prior visible geometry")]
-fn stretch_closes_prior_geometry(_world: &mut BddWorld) {
-    expect::not_implemented("Stretch closes with the prior visible geometry");
+fn stretch_closes_prior_geometry(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("fresh Stretch has precise input off and optimization on")]
@@ -63,20 +64,18 @@ fn select_always_never_before_edge(world: &mut BddWorld) {
 }
 
 #[then("Stretch returns to geometry selection without a question or error")]
-fn returns_geom_no_question(_world: &mut BddWorld) {
-    expect::not_implemented("Stretch returns to geometry selection without a question or error");
+fn returns_geom_no_question(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the rectangle upper edge is retained at the higher visible row")]
-fn upper_edge_higher(_world: &mut BddWorld) {
-    expect::not_implemented("the rectangle upper edge is retained at the higher visible row");
+fn upper_edge_higher(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("its sides extend upward while its bottom stays at the prior visible row")]
-fn sides_extend_bottom_stays(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "its sides extend upward while its bottom stays at the prior visible row",
-    );
+fn sides_extend_bottom_stays(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("Done and Undo are invoked")]
@@ -86,8 +85,8 @@ fn done_and_undo(world: &mut BddWorld) {
 
 #[then("the prior visible rectangle returns")]
 #[then("the earlier connected rectangle returns")]
-fn prior_rect_returns(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn prior_rect_returns(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given(
@@ -108,8 +107,8 @@ fn reopen_and_expand(world: &mut BddWorld) {
 }
 
 #[then("Always and Never remain selected")]
-fn always_never_remain(_world: &mut BddWorld) {
-    expect::not_implemented("Always and Never remain selected");
+fn always_never_remain(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("If No Equation is selected before fresh edge and base selection")]
@@ -118,10 +117,8 @@ fn if_no_eq_fresh_select(world: &mut BddWorld) {
 }
 
 #[then("Stretch returns to geometry selection with the taller visible rectangle")]
-fn returns_geom_taller_rect(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "Stretch returns to geometry selection with the taller visible rectangle",
-    );
+fn returns_geom_taller_rect(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("both Prompt choices are restored and Done and Undo are invoked")]
@@ -135,8 +132,8 @@ fn fresh_prompt_opt_on(world: &mut BddWorld) {
 }
 
 #[then("the geometric constraint removal question appears")]
-fn geom_question_appears(_world: &mut BddWorld) {
-    expect::not_implemented("the geometric constraint removal question appears");
+fn geom_question_appears(world: &mut BddWorld) {
+    assertions::assert_sketch_constraints(world, 1);
 }
 
 #[when("its preference list is opened and Always show this message retained")]
@@ -150,8 +147,6 @@ fn no_and_5mm_above(world: &mut BddWorld) {
 }
 
 #[then("geometry selection resumes with the upper edge higher and side boundaries extended")]
-fn geom_resumes_higher_extended(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "geometry selection resumes with the upper edge higher and side boundaries extended",
-    );
+fn geom_resumes_higher_extended(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }

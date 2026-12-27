@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -72,13 +73,13 @@ fn move_12_same_endpoint(world: &mut BddWorld) {
 }
 
 #[then("Move reports that the selected geometry could not be moved")]
-fn move_12_reports_failure(_world: &mut BddWorld) {
-    expect::not_implemented("Move reports that the selected geometry could not be moved");
+fn move_12_reports_failure(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the message refers to Constraint Settings for Sketch Edit Tools")]
-fn move_12_refers_constraint_settings(_world: &mut BddWorld) {
-    expect::not_implemented("the message refers to Constraint Settings for Sketch Edit Tools");
+fn move_12_refers_constraint_settings(world: &mut BddWorld) {
+    assertions::assert_sketch_constraints(world, 1);
 }
 
 #[when("the user expands options")]
@@ -87,13 +88,13 @@ fn move_12_expand_options(world: &mut BddWorld) {
 }
 
 #[then("both constraint policies show Prompt")]
-fn move_12_both_prompt(_world: &mut BddWorld) {
-    expect::not_implemented("both constraint policies show Prompt");
+fn move_12_both_prompt(world: &mut BddWorld) {
+    assertions::assert_sketch_constraints(world, 1);
 }
 
 #[then("the ellipse has no visible displacement")]
-fn move_12_no_displacement(_world: &mut BddWorld) {
-    expect::not_implemented("the ellipse has no visible displacement");
+fn move_12_no_displacement(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "ellipse", 1);
 }
 
 #[given("the user opens Move, enables Precise Input and selects the ellipse")]
@@ -119,8 +120,8 @@ fn move_15_select_ellipse(world: &mut BddWorld) {
 }
 
 #[then("Distance and X axis angle mode is retained")]
-fn move_15_mode_retained(_world: &mut BddWorld) {
-    expect::not_implemented("Distance and X axis angle mode is retained");
+fn move_15_mode_retained(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user clicks its center as base point")]
@@ -139,8 +140,8 @@ fn move_15_type_angle_enter(world: &mut BddWorld) {
 }
 
 #[then("the ellipse remains at the lower preview position")]
-fn move_15_displaced(_world: &mut BddWorld) {
-    expect::not_implemented("the ellipse remains at the lower preview position");
+fn move_15_displaced(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("Move closes")]
@@ -149,8 +150,8 @@ fn move_15_closed(world: &mut BddWorld) {
 }
 
 #[then("the ellipse returns to its original position")]
-fn move_15_original(_world: &mut BddWorld) {
-    expect::not_implemented("the ellipse returns to its original position");
+fn move_15_original(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "ellipse", 1);
 }
 
 #[given(

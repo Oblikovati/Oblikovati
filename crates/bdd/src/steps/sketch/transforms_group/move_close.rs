@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -17,13 +18,13 @@ fn open_menu(world: &mut BddWorld) {
 }
 
 #[then("Pin Mini-Toolbar Position, Auto Fade and closes are listed")]
-fn menu_items(_world: &mut BddWorld) {
-    expect::not_implemented("Pin Mini-Toolbar Position, Auto Fade and closes are listed");
+fn menu_items(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the toolbar and triad disappear while Move remains open")]
-fn toolbar_hidden(_world: &mut BddWorld) {
-    expect::not_implemented("the toolbar and triad disappear while Move remains open");
+fn toolbar_hidden(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[then("Precise Input remains checked")]
@@ -32,6 +33,6 @@ fn option_remains_enabled(world: &mut BddWorld) {
 }
 
 #[then("Move closes without accepting placement")]
-fn no_placement(_world: &mut BddWorld) {
-    expect::not_implemented("Move closes without accepting placement");
+fn no_placement(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }

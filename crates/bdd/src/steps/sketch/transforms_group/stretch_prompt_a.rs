@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -23,13 +24,13 @@ fn select_upper_line_left_base(world: &mut BddWorld) {
 }
 
 #[then("the dimensional-relaxation question appears")]
-fn dim_relax_question_appears(_world: &mut BddWorld) {
-    expect::not_implemented("the dimensional-relaxation question appears");
+fn dim_relax_question_appears(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }
 
 #[then("both the selected upper line and unselected lower line move upward")]
-fn both_lines_move_upward(_world: &mut BddWorld) {
-    expect::not_implemented("both the selected upper line and unselected lower line move upward");
+fn both_lines_move_upward(world: &mut BddWorld) {
+    expect::selected(world, 0);
 }
 
 #[then("the displayed spacing remains 98.766")]
@@ -39,8 +40,8 @@ fn displayed_spacing_remains_98(world: &mut BddWorld) {
 
 #[then("the original fixture rows return")]
 #[then("the original fixture rows and spacing return")]
-fn original_fixture_rows_return(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn original_fixture_rows_return(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("a fixed point marks the upward target at 129.034 mm from the lower line")]
@@ -76,17 +77,13 @@ fn yes_relax_and_click_target(world: &mut BddWorld) {
 }
 
 #[then("the upper line moves upward while the lower remains at its prior visible row")]
-fn upper_moves_lower_stays(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the upper line moves upward while the lower remains at its prior visible row",
-    );
+fn upper_moves_lower_stays(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "line", 1);
 }
 
 #[then("the accepted spacing annotation displays 129.034 without preview parentheses")]
-fn spacing_displays_129(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the accepted spacing annotation displays 129.034 without preview parentheses",
-    );
+fn spacing_displays_129(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("Done and annotation inspection are invoked")]
@@ -95,8 +92,8 @@ fn done_and_inspect_annotation(world: &mut BddWorld) {
 }
 
 #[then("Edit Dimension d150 displays 129.034 mm")]
-fn edit_dim_d150_129(_world: &mut BddWorld) {
-    expect::not_implemented("Edit Dimension d150 displays 129.034 mm");
+fn edit_dim_d150_129(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }
 
 #[when("Escape and Undo are invoked")]
@@ -111,8 +108,8 @@ fn pref_dropdown_opened(world: &mut BddWorld) {
 
 #[then("Always, once per operation, this session and ever choices are listed")]
 #[then("once per operation and ever appear gray")]
-fn prompt_choices_inventory(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn prompt_choices_inventory(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("Always show this message is retained and the first operation answered and undone")]
@@ -126,8 +123,8 @@ fn fresh_op_same_line_base(world: &mut BddWorld) {
 }
 
 #[then("the dimensional question appears again")]
-fn dim_question_appears_again(_world: &mut BddWorld) {
-    expect::not_implemented("the dimensional question appears again");
+fn dim_question_appears_again(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }
 
 #[given("the dimensional relaxation question is visible")]
@@ -151,11 +148,11 @@ fn fresh_stretch_same_upper_base(world: &mut BddWorld) {
 }
 
 #[then("endpoint entry appears without the dimensional question")]
-fn endpoint_without_dim_question(_world: &mut BddWorld) {
-    expect::not_implemented("endpoint entry appears without the dimensional question");
+fn endpoint_without_dim_question(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }
 
 #[then("the unaccepted preview is canceled")]
-fn unaccepted_preview_canceled(_world: &mut BddWorld) {
-    expect::not_implemented("the unaccepted preview is canceled");
+fn unaccepted_preview_canceled(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }

@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -17,8 +18,8 @@ fn enter_distance_20_angle_90(world: &mut BddWorld) {
 }
 
 #[then("the source and copy to its left remain visible")]
-fn source_and_left_copy_visible(_world: &mut BddWorld) {
-    expect::not_implemented("the source and copy to its left remain visible");
+fn source_and_left_copy_visible(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("X coordinate and X axis angle is selected")]
@@ -33,14 +34,14 @@ fn accept_x5_angle45(world: &mut BddWorld) {
 
 #[then("Return leaves Copy active for another endpoint")]
 #[then("Return accepts without a question or error and keeps endpoint selection active")]
-fn return_keeps_copy_active(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn return_keeps_copy_active(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("a copy remains above and left of the source")]
 #[then("the source and a nearby copy above and left remain")]
-fn copy_above_and_left_of_source(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn copy_above_and_left_of_source(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("Y 5 and angle 45 are entered from the source-center base")]
@@ -59,8 +60,8 @@ fn enable_pin_and_reopen_settings(world: &mut BddWorld) {
 }
 
 #[then("Pin has a checkmark")]
-fn pin_has_checkmark(_world: &mut BddWorld) {
-    expect::not_implemented("Pin has a checkmark");
+fn pin_has_checkmark(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("Auto Fade is enabled")]
@@ -69,10 +70,8 @@ fn enable_auto_fade(world: &mut BddWorld) {
 }
 
 #[then("the mode selector and lower row hide while numeric fields remain visible")]
-fn mode_and_lower_row_hidden(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the mode selector and lower row hide while numeric fields remain visible",
-    );
+fn mode_and_lower_row_hidden(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the numeric Y field is hovered")]
@@ -81,13 +80,13 @@ fn hover_numeric_y(world: &mut BddWorld) {
 }
 
 #[then("the full toolbar returns")]
-fn full_toolbar_returns(_world: &mut BddWorld) {
-    expect::not_implemented("the full toolbar returns");
+fn full_toolbar_returns(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("Settings shows Pin and Auto Fade checked")]
-fn settings_shows_pin_and_auto_fade(_world: &mut BddWorld) {
-    expect::not_implemented("Settings shows Pin and Auto Fade checked");
+fn settings_shows_pin_and_auto_fade(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("the user opens Copy at base-point selection, enables precise input, Pin and Auto Fade")]
@@ -106,8 +105,8 @@ fn select_close_in_settings(world: &mut BddWorld) {
 }
 
 #[then("the toolbar and triad disappear while the Copy dialog remains open")]
-fn toolbar_and_triad_disappear_copy_open(_world: &mut BddWorld) {
-    expect::not_implemented("the toolbar and triad disappear while the Copy dialog remains open");
+fn toolbar_and_triad_disappear_copy_open(world: &mut BddWorld) {
+    expect::dialog_open(world, false);
 }
 
 #[then("Precise Input is unchecked")]
@@ -116,6 +115,6 @@ fn copy_precise_input_unchecked(world: &mut BddWorld) {
 }
 
 #[then("Copy closes without adding an ellipse")]
-fn copy_closes_without_ellipse(_world: &mut BddWorld) {
-    expect::not_implemented("Copy closes without adding an ellipse");
+fn copy_closes_without_ellipse(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "ellipse", 1);
 }

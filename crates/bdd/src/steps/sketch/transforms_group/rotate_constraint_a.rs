@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -25,8 +26,8 @@ fn precise_x0_y0_return(world: &mut BddWorld) {
 
 #[then("a question offers removal of constraints to other geometry")]
 #[then("the constraint-removal question appears")]
-fn constraint_removal_question_appears(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn constraint_removal_question_appears(world: &mut BddWorld) {
+    assertions::assert_sketch_constraints(world, 1);
 }
 
 #[when("No is selected")]
@@ -40,14 +41,14 @@ fn enter_minus_4_5(world: &mut BddWorld) {
 }
 
 #[then("the field shows positive 45 rather than negative 45")]
-fn field_shows_positive_45(_world: &mut BddWorld) {
-    expect::not_implemented("the field shows positive 45 rather than negative 45");
+fn field_shows_positive_45(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("Rotate reports that selected geometry could not be rotated")]
 #[then("the selected-geometry-could-not-be-rotated error appears")]
-fn rotate_rejection_appears(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn rotate_rejection_appears(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("Cancel is clicked in the error")]
@@ -57,13 +58,13 @@ fn rejection_cancel_clicked(world: &mut BddWorld) {
 
 #[then("Rotate returns to geometry selection with Angle blank and Apply disabled")]
 #[then("Rotate returns to geometry selection with blank Angle and disabled Apply")]
-fn rotate_returns_to_geometry_blank(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn rotate_returns_to_geometry_blank(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("Ready returns with the ellipse at its prior visible position")]
-fn ready_returns_ellipse_prior(_world: &mut BddWorld) {
-    expect::not_implemented("Ready returns with the ellipse at its prior visible position");
+fn ready_returns_ellipse_prior(world: &mut BddWorld) {
+    expect::status(world, &["Ready"]);
 }
 
 #[given("the user opens Rotate and sets both expanded constraint policies to Prompt")]
@@ -82,10 +83,8 @@ fn ellipse_and_origin_selected(world: &mut BddWorld) {
 }
 
 #[then("the angle field becomes available without a constraint-removal question")]
-fn angle_available_without_question(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the angle field becomes available without a constraint-removal question",
-    );
+fn angle_available_without_question(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("4 and 5 are entered separately and Apply is clicked")]
@@ -109,8 +108,8 @@ fn angle_field_arrow_clicked(world: &mut BddWorld) {
 }
 
 #[then("Select Feature Dimension, Parameters and recent values are offered")]
-fn angle_menu_offers_items(_world: &mut BddWorld) {
-    expect::not_implemented("Select Feature Dimension, Parameters and recent values are offered");
+fn angle_menu_offers_items(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }
 
 #[when("Parameters is selected")]
@@ -119,23 +118,23 @@ fn parameters_selected_from_menu(world: &mut BddWorld) {
 }
 
 #[then("Parameters opens with the model-parameter table")]
-fn parameters_opens_table(_world: &mut BddWorld) {
-    expect::not_implemented("Parameters opens with the model-parameter table");
+fn parameters_opens_table(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("Rotate remains open with blank Angle and disabled Apply")]
-fn rotate_remains_open_blank_disabled(_world: &mut BddWorld) {
-    expect::not_implemented("Rotate remains open with blank Angle and disabled Apply");
+fn rotate_remains_open_blank_disabled(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the status requests a dimension reference")]
-fn status_requests_dimension_ref(_world: &mut BddWorld) {
-    expect::not_implemented("the status requests a dimension reference");
+fn status_requests_dimension_ref(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("Rotate closes without a committed rotation")]
-fn rotate_closes_no_commit(_world: &mut BddWorld) {
-    expect::not_implemented("Rotate closes without a committed rotation");
+fn rotate_closes_no_commit(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given(

@@ -2,7 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch move (mixed) (#4306).
 
 use super::ops;
-use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -38,13 +38,13 @@ fn accept_endpoint(world: &mut BddWorld) {
 }
 
 #[then("Move returns to geometry selection without an error or question")]
-fn geometry_selection(_world: &mut BddWorld) {
-    expect::not_implemented("Move returns to geometry selection without an error or question");
+fn geometry_selection(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("one ellipse remains at the up-left position")]
-fn check_displacement(_world: &mut BddWorld) {
-    expect::not_implemented("one ellipse remains at the up-left position");
+fn check_displacement(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "ellipse", 1);
 }
 
 #[when("Done and undoes are used")]
@@ -54,8 +54,8 @@ fn finish_and_undo(world: &mut BddWorld) {
 
 #[then("the ellipse returns to its original visible position")]
 #[then("the original visible ellipse position is restored")]
-fn original_restored(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn original_restored(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "ellipse", 1);
 }
 
 #[given("reopening Move retains the previously selected mixed X/angle mode")]

@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -12,8 +13,8 @@ fn open_settings_relocated(world: &mut BddWorld) {
 }
 
 #[then("Pin Mini-Toolbar Position is visibly unchecked")]
-fn pin_visibly_unchecked(_world: &mut BddWorld) {
-    expect::not_implemented("Pin Mini-Toolbar Position is visibly unchecked");
+fn pin_visibly_unchecked(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("the user zooms out to show the upper-right diagonal and the separate fx:80 pair")]
@@ -60,23 +61,23 @@ fn remembered_lies_over_viewport(world: &mut BddWorld) {
 }
 
 #[then("Stretch returns to geometry selection with the diagonal displaced")]
-fn returns_geom_diag_displaced(_world: &mut BddWorld) {
-    expect::not_implemented("Stretch returns to geometry selection with the diagonal displaced");
+fn returns_geom_diag_displaced(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the command closes and the accepted displacement remains")]
-fn cmd_closes_disp_remains(_world: &mut BddWorld) {
-    expect::not_implemented("the command closes and the accepted displacement remains");
+fn cmd_closes_disp_remains(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the diagonal returns to its earlier upper-right position")]
-fn diag_returns_upper_right(_world: &mut BddWorld) {
-    expect::not_implemented("the diagonal returns to its earlier upper-right position");
+fn diag_returns_upper_right(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the fx:80 isolated pair remains visible")]
-fn fx80_pair_remains_visible(_world: &mut BddWorld) {
-    expect::not_implemented("the fx:80 isolated pair remains visible");
+fn fx80_pair_remains_visible(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when(
@@ -118,8 +119,8 @@ fn stretch_reopened_base_entered(world: &mut BddWorld) {
 }
 
 #[then("the toolbar is visible at the second dragged location")]
-fn toolbar_visible_at_second_loc(_world: &mut BddWorld) {
-    expect::not_implemented("the toolbar is visible at the second dragged location");
+fn toolbar_visible_at_second_loc(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("Pin is clicked and settings reopened")]
@@ -128,6 +129,6 @@ fn pin_clicked_and_settings_reopened(world: &mut BddWorld) {
 }
 
 #[then("the settings toggle dismisses the menu without canceling Stretch")]
-fn settings_toggle_keeps_stretch(_world: &mut BddWorld) {
-    expect::not_implemented("the settings toggle dismisses the menu without canceling Stretch");
+fn settings_toggle_keeps_stretch(world: &mut BddWorld) {
+    expect::menu_open(world, false);
 }

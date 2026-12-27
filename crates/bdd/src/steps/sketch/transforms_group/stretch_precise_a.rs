@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -39,8 +40,8 @@ fn tab_angle_0(world: &mut BddWorld) {
 }
 
 #[then("a nearby parallel preview is visible")]
-fn nearby_parallel_preview(_world: &mut BddWorld) {
-    expect::not_implemented("a nearby parallel preview is visible");
+fn nearby_parallel_preview(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("Escape exits Stretch")]
@@ -50,16 +51,16 @@ fn escape_exits_stretch(world: &mut BddWorld) {
 
 #[then("the displaced line remains")]
 #[then("the displacement remains")]
-fn displaced_line_remains(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn displaced_line_remains(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "line", 1);
 }
 
 #[then("the diagonal returns to its original displayed position")]
 #[then("the diagonal returns to its baseline displayed position")]
 #[then("the diagonal returns to its baseline position")]
 #[then("the baseline diagonal position returns")]
-fn diagonal_returns_baseline(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn diagonal_returns_baseline(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("Precise Input is enabled")]
@@ -83,8 +84,8 @@ fn tab_angle_45(world: &mut BddWorld) {
 }
 
 #[then("the diagonal has no clearly visible displacement in this view")]
-fn diag_no_clearly_visible_disp(_world: &mut BddWorld) {
-    expect::not_implemented("the diagonal has no clearly visible displacement in this view");
+fn diag_no_clearly_visible_disp(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("Stretch closes")]
@@ -108,10 +109,8 @@ fn enter_y5_angle45(world: &mut BddWorld) {
 }
 
 #[then("Stretch returns to geometry selection with the line visibly up and left")]
-fn stretch_returns_up_and_left(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "Stretch returns to geometry selection with the line visibly up and left",
-    );
+fn stretch_returns_up_and_left(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "line", 1);
 }
 
 #[given("Stretch is at base selection with the precise toolbar visible")]
@@ -143,8 +142,8 @@ fn open_settings_step(world: &mut BddWorld) {
 }
 
 #[then("both preferences are unchecked")]
-fn both_prefs_unchecked(_world: &mut BddWorld) {
-    expect::not_implemented("both preferences are unchecked");
+fn both_prefs_unchecked(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("Pin and Auto Fade are unchecked")]

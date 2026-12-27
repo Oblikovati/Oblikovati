@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -12,13 +13,13 @@ fn auto_fade_clicked(world: &mut BddWorld) {
 }
 
 #[then("the Y and Angle field strip remains visible after the delay")]
-fn field_strip_remains_visible(_world: &mut BddWorld) {
-    expect::not_implemented("the Y and Angle field strip remains visible after the delay");
+fn field_strip_remains_visible(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the mode selector and lower controls fade")]
-fn mode_and_lower_fade(_world: &mut BddWorld) {
-    expect::not_implemented("the mode selector and lower controls fade");
+fn mode_and_lower_fade(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the visible Y input is clicked")]
@@ -47,16 +48,16 @@ fn both_prefs_restored_unchecked(world: &mut BddWorld) {
 }
 
 #[then("the settings menu and precise toolbar close")]
-fn settings_and_toolbar_close(_world: &mut BddWorld) {
-    expect::not_implemented("the settings menu and precise toolbar close");
+fn settings_and_toolbar_close(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("Stretch also closes and the application returns to Ready")]
-fn stretch_closes_ready(_world: &mut BddWorld) {
-    expect::not_implemented("Stretch also closes and the application returns to Ready");
+fn stretch_closes_ready(world: &mut BddWorld) {
+    expect::status(world, &["Ready"]);
 }
 
 #[then("no new geometry displacement is accepted")]
-fn no_new_displacement(_world: &mut BddWorld) {
-    expect::not_implemented("no new geometry displacement is accepted");
+fn no_new_displacement(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }

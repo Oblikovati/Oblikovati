@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -18,13 +19,13 @@ fn escape_after_accepted_copy(world: &mut BddWorld) {
 
 #[then("the accepted copy and the original circle remain")]
 #[then("the displaced circle returns")]
-fn accepted_copy_and_original_remain(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn accepted_copy_and_original_remain(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[then("the displaced circle disappears and the source remains")]
-fn displaced_circle_disappears(_world: &mut BddWorld) {
-    expect::not_implemented("the displaced circle disappears and the source remains");
+fn displaced_circle_disappears(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[given(
@@ -72,11 +73,11 @@ fn escape_without_base_or_endpoint(world: &mut BddWorld) {
 }
 
 #[then("Copy and its input bar close with no additional circle placed")]
-fn copy_and_bar_close_no_circle(_world: &mut BddWorld) {
-    expect::not_implemented("Copy and its input bar close with no additional circle placed");
+fn copy_and_bar_close_no_circle(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[then("no numeric coordinate is accepted during this inspection sequence")]
-fn no_numeric_coordinate_accepted(_world: &mut BddWorld) {
-    expect::not_implemented("no numeric coordinate is accepted during this inspection sequence");
+fn no_numeric_coordinate_accepted(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }

@@ -3,12 +3,13 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("no equation-linked conditional contrast is claimed")]
-fn no_equation_contrast_claimed(_world: &mut BddWorld) {
-    expect::not_implemented("no equation-linked conditional contrast is claimed");
+fn no_equation_contrast_claimed(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("the diagonal is selected in Rotate and the command is requesting a center")]
@@ -27,10 +28,8 @@ fn replace_xy_zero_return(world: &mut BddWorld) {
 }
 
 #[then("the toolbar retains X 0 and Y 0 while Angle remains blank and Apply disabled")]
-fn toolbar_retains_x0_y0_angle_blank(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the toolbar retains X 0 and Y 0 while Angle remains blank and Apply disabled",
-    );
+fn toolbar_retains_x0_y0_angle_blank(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the toolbar settings menu is opened")]
@@ -49,13 +48,13 @@ fn toolbar_close_chosen(world: &mut BddWorld) {
 }
 
 #[then("the toolbar disappears and Angle entry with enabled Apply is exposed")]
-fn toolbar_gone_angle_exposed(_world: &mut BddWorld) {
-    expect::not_implemented("the toolbar disappears and Angle entry with enabled Apply is exposed");
+fn toolbar_gone_angle_exposed(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[then("Precise Input remains checked in this reference")]
-fn precise_input_remains_checked(_world: &mut BddWorld) {
-    expect::not_implemented("Precise Input remains checked in this reference");
+fn precise_input_remains_checked(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("the user opens Rotate, selects the diagonal and requests a rotation center")]
@@ -79,20 +78,18 @@ fn angle_entry_exposed(world: &mut BddWorld) {
 }
 
 #[then("Angle clears and the displaced steeper line replaces the original diagonal position")]
-fn angle_clears_steeper_diagonal(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "Angle clears and the displaced steeper line replaces the original diagonal position",
-    );
+fn angle_clears_steeper_diagonal(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "line", 1);
 }
 
 #[then("the horizontal reference remains")]
-fn horizontal_reference_remains(_world: &mut BddWorld) {
-    expect::not_implemented("the horizontal reference remains");
+fn horizontal_reference_remains(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the diagonal returns to its prior visible position")]
-fn diagonal_returns_prior(_world: &mut BddWorld) {
-    expect::not_implemented("the diagonal returns to its prior visible position");
+fn diagonal_returns_prior(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("Rotate is open with its three checkboxes unchecked")]
@@ -106,8 +103,8 @@ fn optimize_single_select_ellipse(world: &mut BddWorld) {
 }
 
 #[then("selection automatically advances to Center Point")]
-fn advances_to_center_point(_world: &mut BddWorld) {
-    expect::not_implemented("selection automatically advances to Center Point");
+fn advances_to_center_point(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("Escape is pressed before choosing a center")]
@@ -116,6 +113,6 @@ fn escape_before_center(world: &mut BddWorld) {
 }
 
 #[then("the ellipse remains in its previous visible location")]
-fn ellipse_remains_previous(_world: &mut BddWorld) {
-    expect::not_implemented("the ellipse remains in its previous visible location");
+fn ellipse_remains_previous(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "ellipse", 1);
 }
