@@ -88,19 +88,28 @@ impl Sketch2D {
     ) -> Result<(), SketchError> {
         let mut seen = BTreeSet::new();
         for entry in entries {
-            if !seen.insert(entry.entity) {
-                return Err(SketchError::Definition(format!(
-                    "entity format {:?}: expected a unique owned entity",
-                    entry.entity
-                )));
-            }
-            self.set_entity_format(entry.entity, entry.format.clone())?;
-            if !self.entity_formats.contains_key(&entry.entity) {
-                return Err(SketchError::Definition(format!(
-                    "entity format {:?}: expected a non-default override",
-                    entry.entity
-                )));
-            }
+            self.adopt_one_entity_format(entry, &mut seen)?;
+        }
+        Ok(())
+    }
+
+    fn adopt_one_entity_format(
+        &mut self,
+        entry: &SketchEntityFormatEntry,
+        seen: &mut BTreeSet<SketchEntityId>,
+    ) -> Result<(), SketchError> {
+        if !seen.insert(entry.entity) {
+            return Err(SketchError::Definition(format!(
+                "entity format {:?}: expected a unique owned entity",
+                entry.entity
+            )));
+        }
+        self.set_entity_format(entry.entity, entry.format.clone())?;
+        if !self.entity_formats.contains_key(&entry.entity) {
+            return Err(SketchError::Definition(format!(
+                "entity format {:?}: expected a non-default override",
+                entry.entity
+            )));
         }
         Ok(())
     }

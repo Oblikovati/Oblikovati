@@ -69,17 +69,24 @@ fn pinned_tangent_distance(
     } else {
         1.0 + target / radius
     };
-    let lean = contact.lean.ok_or_else(|| {
-        SketchError::Definition(format!(
-            "sketch constraint {:?} shared contact {contact:?}: expected a retained lean",
-            constraint.id
-        ))
-    })?;
+    let lean = require_retained_lean(constraint, contact)?;
     let angle = shared_angle(constraint, ratio, lean)?;
     Ok(PlanarEquation::PinnedTangentDistance {
         target: angle,
         at_b,
         side: contact.side,
+    })
+}
+
+fn require_retained_lean(
+    constraint: &SketchConstraint,
+    contact: TangentDistanceContact,
+) -> Result<TangentLean, SketchError> {
+    contact.lean.ok_or_else(|| {
+        SketchError::Definition(format!(
+            "sketch constraint {:?} shared contact {contact:?}: expected a retained lean",
+            constraint.id
+        ))
     })
 }
 
@@ -145,15 +152,15 @@ fn constraint_curve_radius(
         PlanarConstraint::Radius {
             curve: owner,
             parameter,
-        } if owner == curve => Ok(Some(compile::positive_length_target(
-            constraint, parameter, parameters, "radius",
-        )?)),
+        } if owner == curve => {
+            compile::positive_length_target(constraint, parameter, parameters, "radius").map(Some)
+        }
         PlanarConstraint::Diameter {
             curve: owner,
             parameter,
-        } if owner == curve => Ok(Some(compile::diameter_radius(
-            constraint, parameter, parameters,
-        )?)),
+        } if owner == curve => {
+            compile::diameter_radius(constraint, parameter, parameters).map(Some)
+        }
         _ => Ok(None),
     }
 }

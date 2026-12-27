@@ -119,15 +119,20 @@ impl MeasuredDimensionOperands {
             Self::Radius { curve } => C::Radius { curve, parameter },
             Self::Diameter { curve } => C::Diameter { curve, parameter },
             Self::ArcLength { arc } => C::ArcLength { arc, parameter },
-            Self::SignedOffsetSpline { offset } => C::OffsetSplineDistance {
-                offset,
-                parameter,
-                side: super::LineContactSide::Left,
-                signed: true,
-            },
+            Self::SignedOffsetSpline { offset } => signed_offset_spline_relation(offset, parameter),
         }
     }
 }
+
+fn signed_offset_spline_relation(offset: SketchEntityId, parameter: u64) -> PlanarConstraint {
+    PlanarConstraint::OffsetSplineDistance {
+        offset,
+        parameter,
+        side: super::LineContactSide::Left,
+        signed: true,
+    }
+}
+
 impl SeededDimensionOperands {
     fn append(
         &self,
@@ -138,23 +143,32 @@ impl SeededDimensionOperands {
         if let Some(relation) = self.direct_relation(parameter) {
             return geometry.add_constraint(id, relation);
         }
-        match self {
+        self.append_seeded_branch(geometry, id, parameter)
+    }
+
+    fn append_seeded_branch(
+        &self,
+        geometry: &mut Sketch2D,
+        id: SketchConstraintId,
+        parameter: u64,
+    ) -> Result<(), SketchError> {
+        match *self {
             Self::OffsetSpline { offset } => {
-                geometry.add_offset_spline_dimension(id, *offset, parameter)
+                geometry.add_offset_spline_dimension(id, offset, parameter)
             }
-            Self::Angle(lines) => geometry.add_angle(id, *lines, parameter),
-            Self::SupplementAngle(lines) => geometry.add_sector_angle(id, *lines, true, parameter),
+            Self::Angle(lines) => geometry.add_angle(id, lines, parameter),
+            Self::SupplementAngle(lines) => geometry.add_sector_angle(id, lines, true, parameter),
             Self::ThreePointAngle([v, a, b]) => {
-                geometry.add_three_point_angle(id, *v, [*a, *b], parameter)
+                geometry.add_three_point_angle(id, v, [a, b], parameter)
             }
             Self::Offset {
                 point_line: [p, l],
                 linear_diameter,
-            } => geometry.add_offset_dimension(id, *p, *l, parameter, *linear_diameter),
+            } => geometry.add_offset_dimension(id, p, l, parameter, linear_diameter),
             Self::TangentDistance {
                 line_curve: [l, c],
                 options,
-            } => geometry.add_tangent_distance(id, *l, *c, parameter, *options),
+            } => geometry.add_tangent_distance(id, l, c, parameter, options),
             Self::PointAngle(_) | Self::LineAngle(_) | Self::ArcSweep(_) => unreachable!(),
         }
     }

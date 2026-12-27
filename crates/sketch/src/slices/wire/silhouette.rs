@@ -30,17 +30,21 @@ pub(super) fn project_silhouette(
     let mut geometry = ctx
         .sketches
         .get(sketch)
-        .map_err(|e| Error(e.to_string()))?
+        .map_err(api_error)?
         .geometry()
         .clone();
     let created = insert_silhouette_curves(ctx, &mut geometry, &curves)?;
     ctx.sketches
         .replace_geometry(sketch, geometry)
-        .map_err(|e| Error(e.to_string()))?;
+        .map_err(api_error)?;
     encode_reply(&ProjectGeometryResult {
         created: Some(created),
         healthy: true,
     })
+}
+
+fn api_error(error: impl std::fmt::Display) -> Error {
+    Error(error.to_string())
 }
 
 fn insert_silhouette_curves(

@@ -17,21 +17,39 @@ pub(super) fn preserve_free_arc_sweeps(
         return None;
     }
     let mut restored = prepared.restore(&numerical.values).ok()?;
-    let active = prepared.active_slots();
-    let mut changed = false;
-    for arc in source.arcs() {
-        if let Some((free_end, target)) = preserved_arc_endpoint(source, candidate, arc, anchors) {
-            write_point_target(source, free_end, target, &active, &mut restored, numerical);
-            changed = true;
-        }
-    }
-    if !changed {
+    if !apply_preserved_arc_sweeps(
+        source,
+        candidate,
+        prepared,
+        anchors,
+        &mut restored,
+        numerical,
+    ) {
         return None;
     }
     if let Ok(evaluation) = evaluate_residuals(&numerical.values, &prepared.blocks()) {
         numerical.evaluation = evaluation;
     }
     source.candidate_values(&restored).ok()
+}
+
+fn apply_preserved_arc_sweeps(
+    source: &Sketch2D,
+    candidate: &Sketch2D,
+    prepared: &grounded::GroundedSketch,
+    anchors: &[SketchPoint2D],
+    restored: &mut [f64],
+    numerical: &mut NonlinearResult,
+) -> bool {
+    let active = prepared.active_slots();
+    let mut changed = false;
+    for arc in source.arcs() {
+        if let Some((free_end, target)) = preserved_arc_endpoint(source, candidate, arc, anchors) {
+            write_point_target(source, free_end, target, &active, restored, numerical);
+            changed = true;
+        }
+    }
+    changed
 }
 
 fn preserved_arc_endpoint(
@@ -61,11 +79,7 @@ fn rotated_arc_target(
     fixed_end: SketchEntityId,
     free_end: SketchEntityId,
 ) -> Option<[f64; 2]> {
-    let (c0, f0, m0) = (
-        source.point(center).ok()?.position,
-        source.point(fixed_end).ok()?.position,
-        source.point(free_end).ok()?.position,
-    );
+    let (c0, f0, m0) = arc_positions(source, center, fixed_end, free_end)?;
     let (c1, f1) = (
         candidate.point(center).ok()?.position,
         candidate.point(fixed_end).ok()?.position,
@@ -74,10 +88,22 @@ fn rotated_arc_target(
     if !r1.is_finite() || r1 <= 0. {
         return None;
     }
-    let a0 = (f0[1] - c0[1]).atan2(f0[0] - c0[0]);
-    let b0 = (m0[1] - c0[1]).atan2(m0[0] - c0[0]);
-    let b1 = (f1[1] - c1[1]).atan2(f1[0] - c1[0]) + (b0 - a0);
+    let sweep = (m0[1] - c0[1]).atan2(m0[0] - c0[0]) - (f0[1] - c0[1]).atan2(f0[0] - c0[0]);
+    let b1 = (f1[1] - c1[1]).atan2(f1[0] - c1[0]) + sweep;
     Some([c1[0] + r1 * b1.cos(), c1[1] + r1 * b1.sin()])
+}
+
+fn arc_positions(
+    sketch: &Sketch2D,
+    a: SketchEntityId,
+    b: SketchEntityId,
+    c: SketchEntityId,
+) -> Option<([f64; 2], [f64; 2], [f64; 2])> {
+    Some((
+        sketch.point(a).ok()?.position,
+        sketch.point(b).ok()?.position,
+        sketch.point(c).ok()?.position,
+    ))
 }
 
 fn write_point_target(

@@ -37,19 +37,15 @@ fn validate_one_parallel(
     line_ids: &BTreeSet<SketchEntityId>,
     identities: &mut BTreeSet<SketchEntityId>,
 ) -> Result<(), String> {
-    let id = p.id;
+    let (id, a, b) = (p.id, p.first_line, p.second_line);
     if id.0 == 0 || !identities.insert(id) {
         return Err(format!(
             "spatial parallel constraint {id:?}: expected a unique nonzero identity"
         ));
     }
-    let ok = p.first_line != p.second_line
-        && line_ids.contains(&p.first_line)
-        && line_ids.contains(&p.second_line);
-    if !ok {
+    if a == b || !line_ids.contains(&a) || !line_ids.contains(&b) {
         return Err(format!(
-            "spatial parallel constraint {id:?} ({:?}, {:?}): expected two distinct lines in the same sketch",
-            p.first_line, p.second_line
+            "spatial parallel constraint {id:?} ({a:?}, {b:?}): expected two distinct lines in the same sketch"
         ));
     }
     Ok(())

@@ -110,17 +110,9 @@ impl Sketch2D {
         &mut self,
         columns: &BTreeSet<usize>,
     ) -> Result<(), SketchError> {
-        let points = self
-            .pattern_point_links
-            .iter()
-            .map(|l| super::compile::pattern_point_columns(self, l))
-            .collect::<Result<Vec<_>, _>>()?;
+        let points = self.pattern_point_link_columns()?;
         retain_connected(&mut self.pattern_point_links, points, columns);
-        let radii = self
-            .pattern_radius_links
-            .iter()
-            .map(|l| super::compile::pattern_radius_columns(self, l))
-            .collect::<Result<Vec<_>, _>>()?;
+        let radii = self.pattern_radius_link_columns()?;
         retain_connected(&mut self.pattern_radius_links, radii, columns);
         self.pattern_offsets.retain(|o| {
             self.pattern_point_links
@@ -128,6 +120,20 @@ impl Sketch2D {
                 .any(|l| l.member == o.member)
         });
         Ok(())
+    }
+
+    fn pattern_point_link_columns(&self) -> Result<Vec<Vec<usize>>, SketchError> {
+        self.pattern_point_links
+            .iter()
+            .map(|l| super::compile::pattern_point_columns(self, l))
+            .collect()
+    }
+
+    fn pattern_radius_link_columns(&self) -> Result<Vec<Vec<usize>>, SketchError> {
+        self.pattern_radius_links
+            .iter()
+            .map(|l| super::compile::pattern_radius_columns(self, l))
+            .collect()
     }
 }
 fn retain_connected<T>(
