@@ -153,10 +153,11 @@ fn draw_parameter_table(
     let height = ui.frame_height_with_spacing() * (rows.len().min(4) + 1) as f32;
     let flags =
         TableFlags::BORDERS | TableFlags::ROW_BG | TableFlags::SCROLL_Y | TableFlags::RESIZABLE;
-    if crate::widget_abi::begin_table_with_sizing(ui, title, 10, flags, [0., height], 0.).is_none()
-    {
+    let Some(_table) =
+        crate::widget_abi::begin_table_with_sizing(ui, title, 10, flags, [0., height], 0.)
+    else {
         return;
-    }
+    };
     setup_parameter_columns(ui);
     draw_headers(ui);
     for row in rows {

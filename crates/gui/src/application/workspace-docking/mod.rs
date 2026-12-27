@@ -53,7 +53,8 @@ fn draw_inner_child(ui: &Ui, outer: WorkspaceArea, ws: WorkspaceArea) -> Workspa
     crate::widget_abi::cursor_position(ui, [ws.left - outer.left, ws.top - outer.top]);
     let flags =
         WindowFlags::NO_BACKGROUND | WindowFlags::NO_SCROLLBAR | WindowFlags::NO_SCROLL_WITH_MOUSE;
-    if !crate::widget_abi::child_region(ui, "##workspace-docking-host", size, 0., flags).visible {
+    let region = crate::widget_abi::child_region(ui, "##workspace-docking-host", size, 0., flags);
+    if !region.visible {
         return ws;
     }
     crate::widget_abi::workspace_dockspace(ui, size)

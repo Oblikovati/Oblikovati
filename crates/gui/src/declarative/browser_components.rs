@@ -47,30 +47,6 @@ impl ComponentRows<'_> {
         }
     }
 
-    fn row(&self, row: &GuiBrowserOccurrence, actions: &mut Vec<GuiShellAction>) {
-        let selected = self.browser.selected_occurrence.as_ref() == Some(&row.path);
-        let token = self.push_row_node(row, selected);
-        let role = crate::GuiAccessibleRole::TreeItem;
-        crate::accessibility::record_last_item_checked(
-            self.ui,
-            role,
-            &row.name,
-            true,
-            Some(selected),
-        );
-        if self.ui.is_item_clicked() && !self.ui.is_item_toggled_open() {
-            actions.push(self.action(self.clicked(row)));
-        }
-        self.draw_row_decorations(row, actions);
-        if let Some(_children) = token {
-            if !row.model_state.is_empty() {
-                self.document_branches(row, actions);
-            }
-            self.relationships(&row.relationships, actions);
-            self.draw(&row.children, actions);
-        }
-    }
-
     fn push_row_node(
         &self,
         row: &GuiBrowserOccurrence,
@@ -90,6 +66,33 @@ impl ComponentRows<'_> {
             Some(open) => node.opened(open, Condition::Always).push(),
             None => node.push(),
         }
+    }
+
+    fn row(&self, row: &GuiBrowserOccurrence, actions: &mut Vec<GuiShellAction>) {
+        let selected = self.browser.selected_occurrence.as_ref() == Some(&row.path);
+        let token = self.push_row_node(row, selected);
+        crate::accessibility::record_last_item_checked(
+            self.ui,
+            crate::GuiAccessibleRole::TreeItem,
+            &row.name,
+            true,
+            Some(selected),
+        );
+        if self.ui.is_item_clicked() && !self.ui.is_item_toggled_open() {
+            actions.push(self.action(self.clicked(row)));
+        }
+        self.draw_row_decorations(row, actions);
+        if let Some(_children) = token {
+            self.draw_row_children(row, actions);
+        }
+    }
+
+    fn draw_row_children(&self, row: &GuiBrowserOccurrence, actions: &mut Vec<GuiShellAction>) {
+        if !row.model_state.is_empty() {
+            self.document_branches(row, actions);
+        }
+        self.relationships(&row.relationships, actions);
+        self.draw(&row.children, actions);
     }
 
     fn draw_row_decorations(&self, row: &GuiBrowserOccurrence, actions: &mut Vec<GuiShellAction>) {

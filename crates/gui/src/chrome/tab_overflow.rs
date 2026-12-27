@@ -46,7 +46,8 @@ fn draw_tab_region(
     let _pad = crate::widget_abi::window_padding(ui, [0., 0.]);
     let flags = WindowFlags::NO_SCROLLBAR | WindowFlags::NO_SCROLL_WITH_MOUSE;
     let size = [w, tab_row_height(ui)];
-    if crate::widget_abi::child_region(ui, "##ribbon-tab-region", size, 0., flags).visible {
+    let region = crate::widget_abi::child_region(ui, "##ribbon-tab-region", size, 0., flags);
+    if region.visible {
         let _pad = crate::widget_abi::frame_padding(ui, tab_item_padding(ui));
         draw_visible(ui, ribbon, frame, visible, changed);
     }
