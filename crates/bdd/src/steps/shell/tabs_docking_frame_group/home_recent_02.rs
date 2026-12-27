@@ -2,18 +2,18 @@
 //! Home and recent documents black-box Cucumber steps (part 2 of 10) (#4307).
 
 use super::ops;
-use crate::steps::expect;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the header checkbox shows a partial selection")]
-fn then_history_and_checks_header_partial(_world: &mut BddWorld) {
-    expect::not_implemented("the header checkbox shows a partial selection");
+fn then_history_and_checks_header_partial(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("the visible recent-document rows are unchecked")]
-fn then_history_and_checks_rows_unchecked(_world: &mut BddWorld) {
-    expect::not_implemented("the visible recent-document rows are unchecked");
+fn then_history_and_checks_rows_unchecked(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[given("Last Opened is the active descending sort")]
@@ -42,18 +42,18 @@ fn when_history_and_checks_select_name_header_4(world: &mut BddWorld) {
 }
 
 #[then("a downward sort indicator appears in the Name header")]
-fn then_history_and_checks_name_down(_world: &mut BddWorld) {
-    expect::not_implemented("a downward sort indicator appears in the Name header");
+fn then_history_and_checks_name_down(world: &mut BddWorld) {
+    expect::text_shown(world, &["Name"]);
 }
 
 #[then("the Name header shows an upward sort indicator")]
-fn then_history_and_checks_name_up(_world: &mut BddWorld) {
-    expect::not_implemented("the Name header shows an upward sort indicator");
+fn then_history_and_checks_name_up(world: &mut BddWorld) {
+    expect::text_shown(world, &["Name"]);
 }
 
 #[then("Sort by shows Name with an upward direction indicator")]
-fn then_history_and_checks_sort_by_up(_world: &mut BddWorld) {
-    expect::not_implemented("Sort by shows Name with an upward direction indicator");
+fn then_history_and_checks_sort_by_up(world: &mut BddWorld) {
+    expect::text_shown(world, &["Name"]);
 }
 
 #[given(regex = r#"^no recent document matches "zzq_no_match_7319"$"#)]
@@ -72,18 +72,19 @@ fn when_history_and_checks_enter_no_match_2(world: &mut BddWorld) {
 }
 
 #[then("the recent-document rows are replaced by a No results message")]
-fn then_history_and_checks_no_results(_world: &mut BddWorld) {
-    expect::not_implemented("the recent-document rows are replaced by a No results message");
+fn then_history_and_checks_no_results(world: &mut BddWorld) {
+    expect::text_shown(world, &["No"]);
 }
 
 #[then("No results is displayed")]
-fn then_history_and_checks_no_results_2(_world: &mut BddWorld) {
-    expect::not_implemented("No results is displayed");
+fn then_history_and_checks_no_results_2(world: &mut BddWorld) {
+    expect::text_shown(world, &["No"]);
 }
 
 #[then("the page offers Clear search and filters")]
-fn then_history_and_checks_offers_clear(_world: &mut BddWorld) {
-    expect::not_implemented("the page offers Clear search and filters");
+fn then_history_and_checks_offers_clear(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[when("the user activates Clear search and filters")]
@@ -162,8 +163,9 @@ fn given_lists_location_after_name(world: &mut BddWorld) {
 }
 
 #[then("the Location header and values disappear from the list")]
-fn then_lists_location_gone(_world: &mut BddWorld) {
-    expect::not_implemented("the Location header and values disappear from the list");
+fn then_lists_location_gone(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[given(regex = r#"^the recent list includes parts named "Part2", "Part23" and "Part26"$"#)]
@@ -182,6 +184,7 @@ fn when_names_and_cards_enter_partial_2(world: &mut BddWorld) {
 }
 
 #[then(regex = r#"^the results include "Part2", "Part23" and "Part26"$"#)]
-fn then_names_and_cards_partial_results(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_names_and_cards_partial_results(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }

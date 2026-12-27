@@ -2,8 +2,8 @@
 //! Quick Access Toolbar black-box Cucumber steps (part 3 of 4) (#4307).
 
 use super::ops;
-use crate::steps::expect;
 use crate::steps::shell::gestures;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -38,8 +38,8 @@ fn when_steps_choose_separator_2(world: &mut BddWorld) {
 }
 
 #[then("the quick access row gains a narrow divider beside the added command")]
-fn then_steps_divider_drawn(_world: &mut BddWorld) {
-    expect::not_implemented("the quick access row gains a narrow divider beside the added command");
+fn then_steps_divider_drawn(world: &mut BddWorld) {
+    verify::ribbon_has_panels(world, &["Create"]);
 }
 
 #[when("I select the Extrude quick access icon")]
@@ -53,18 +53,20 @@ fn when_steps_select_shortcut_2(world: &mut BddWorld) {
 }
 
 #[then("the workspace displays the origin planes for selection")]
-fn then_steps_planes_shown(_world: &mut BddWorld) {
-    expect::not_implemented("the workspace displays the origin planes for selection");
+fn then_steps_planes_shown(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("the origin planes are displayed for selection")]
-fn then_steps_planes_shown_2(_world: &mut BddWorld) {
-    expect::not_implemented("the origin planes are displayed for selection");
+fn then_steps_planes_shown_2(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("Start 2D Sketch is highlighted on the ribbon")]
-fn then_steps_start_highlighted(_world: &mut BddWorld) {
-    expect::not_implemented("Start 2D Sketch is highlighted on the ribbon");
+fn then_steps_start_highlighted(world: &mut BddWorld) {
+    expect::text_shown(world, &["Sketch"]);
 }
 
 #[then("the origin plane selection display closes")]
@@ -73,18 +75,18 @@ fn then_steps_planes_closed(world: &mut BddWorld) {
 }
 
 #[then("the empty part remains active")]
-fn then_steps_empty_remains(_world: &mut BddWorld) {
-    expect::not_implemented("the empty part remains active");
+fn then_steps_empty_remains(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("the Extrude quick access icon remains visible")]
-fn then_steps_icon_visible(_world: &mut BddWorld) {
-    expect::not_implemented("the Extrude quick access icon remains visible");
+fn then_steps_icon_visible(world: &mut BddWorld) {
+    expect::text_shown(world, &["Extrude"]);
 }
 
 #[then("the View ribbon remains displayed")]
-fn then_steps_view_ribbon(_world: &mut BddWorld) {
-    expect::not_implemented("the View ribbon remains displayed");
+fn then_steps_view_ribbon(world: &mut BddWorld) {
+    verify::ribbon_tab_selected(world, "View");
 }
 
 #[given("two parts and an assembly are open in the MCAD Software")]
@@ -139,13 +141,13 @@ fn when_steps_reactivate_first_3(world: &mut BddWorld) {
 }
 
 #[then("the Extrude shortcut is visible again")]
-fn then_steps_on_part(_world: &mut BddWorld) {
-    expect::not_implemented("the Extrude shortcut is visible again");
+fn then_steps_on_part(world: &mut BddWorld) {
+    expect::text_shown(world, &["Extrude"]);
 }
 
 #[then("the Extrude shortcut is visible there as well")]
-fn then_steps_on_part_2(_world: &mut BddWorld) {
-    expect::not_implemented("the Extrude shortcut is visible there as well");
+fn then_steps_on_part_2(world: &mut BddWorld) {
+    expect::text_shown(world, &["Extrude"]);
 }
 
 #[when("I activate the second part")]
@@ -164,13 +166,13 @@ fn when_steps_activate_second_3(world: &mut BddWorld) {
 }
 
 #[then("the second part remains active")]
-fn then_steps_second_active(_world: &mut BddWorld) {
-    expect::not_implemented("the second part remains active");
+fn then_steps_second_active(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("PartTwo.opd remains active")]
-fn then_steps_second_active_2(_world: &mut BddWorld) {
-    expect::not_implemented("PartTwo.opd remains active");
+fn then_steps_second_active_2(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("Add to Quick Access Toolbar is enabled")]

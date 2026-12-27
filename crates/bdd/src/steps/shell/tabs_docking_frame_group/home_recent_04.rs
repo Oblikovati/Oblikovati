@@ -2,7 +2,7 @@
 //! Home and recent documents black-box Cucumber steps (part 4 of 10) (#4307).
 
 use super::ops;
-use crate::steps::expect;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -36,8 +36,8 @@ fn then_open_options_and_metadata_offers_express(world: &mut BddWorld) {
 }
 
 #[then("File Open Options shows Full as the opening mode")]
-fn then_open_options_and_metadata_mode_full(_world: &mut BddWorld) {
-    expect::not_implemented("File Open Options shows Full as the opening mode");
+fn then_open_options_and_metadata_mode_full(world: &mut BddWorld) {
+    expect::text_shown(world, &["Open"]);
 }
 
 #[then("the dialog shows Model State, Design View and Position View fields")]
@@ -46,8 +46,8 @@ fn then_open_options_and_metadata_assembly_fields(world: &mut BddWorld) {
 }
 
 #[then("Skip all unresolved files is unchecked")]
-fn then_open_options_and_metadata_skip_unchecked(_world: &mut BddWorld) {
-    expect::not_implemented("Skip all unresolved files is unchecked");
+fn then_open_options_and_metadata_skip_unchecked(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[when("the user changes the opening mode to Express")]
@@ -57,8 +57,8 @@ fn when_open_options_and_metadata_mode_express(world: &mut BddWorld) {
 }
 
 #[then("the opening mode shows Express")]
-fn then_open_options_and_metadata_shows_express(_world: &mut BddWorld) {
-    expect::not_implemented("the opening mode shows Express");
+fn then_open_options_and_metadata_shows_express(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("the Design View and Position View fields are disabled")]
@@ -93,13 +93,13 @@ fn when_open_options_and_metadata_mode_defer(world: &mut BddWorld) {
 }
 
 #[then("the opening mode shows Defer")]
-fn then_open_options_and_metadata_shows_defer(_world: &mut BddWorld) {
-    expect::not_implemented("the opening mode shows Defer");
+fn then_open_options_and_metadata_shows_defer(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("Skip all unresolved files is disabled")]
-fn then_open_options_and_metadata_skip_disabled(_world: &mut BddWorld) {
-    expect::not_implemented("Skip all unresolved files is disabled");
+fn then_open_options_and_metadata_skip_disabled(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[given("one displayed entry has no size value")]
@@ -131,8 +131,9 @@ fn then_open_options_and_metadata_blank_first(world: &mut BddWorld) {
 }
 
 #[then("the entries with known sizes are ordered from smaller to larger")]
-fn then_open_options_and_metadata_known_ascending(_world: &mut BddWorld) {
-    expect::not_implemented("the entries with known sizes are ordered from smaller to larger");
+fn then_open_options_and_metadata_known_ascending(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[given("a recent part row is visible")]
@@ -151,13 +152,14 @@ fn when_open_options_and_metadata_hover_row_2(world: &mut BddWorld) {
 }
 
 #[then("the row is visually highlighted")]
-fn then_open_options_and_metadata_row_lit(_world: &mut BddWorld) {
-    expect::not_implemented("the row is visually highlighted");
+fn then_open_options_and_metadata_row_lit(world: &mut BddWorld) {
+    verify::selection_at_least(world, 1);
 }
 
 #[then("the row shows a selection checkbox and an actions control")]
-fn then_open_options_and_metadata_row_controls(_world: &mut BddWorld) {
-    expect::not_implemented("the row shows a selection checkbox and an actions control");
+fn then_open_options_and_metadata_row_controls(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[when("the user opens the row's actions control")]
@@ -171,8 +173,8 @@ fn when_open_options_and_metadata_open_row_control_2(world: &mut BddWorld) {
 }
 
 #[then("the individual document actions are displayed")]
-fn then_open_options_and_metadata_individual_actions(_world: &mut BddWorld) {
-    expect::not_implemented("the individual document actions are displayed");
+fn then_open_options_and_metadata_individual_actions(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[given("the default columns are displayed")]

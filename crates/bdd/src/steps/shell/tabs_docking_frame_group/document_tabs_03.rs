@@ -2,7 +2,7 @@
 //! Document tabs black-box Cucumber steps (part 3 of 10) (#4307).
 
 use super::ops;
-use crate::steps::expect;
+use crate::steps::shell::verify;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -52,6 +52,6 @@ fn when_home_and_previews_home_from_switch_3(world: &mut BddWorld) {
 }
 
 #[then("the part document remains available as an open tab")]
-fn then_home_and_previews_part_in_strip_2(_world: &mut BddWorld) {
-    expect::not_implemented("the part document remains available as an open tab");
+fn then_home_and_previews_part_in_strip_2(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }

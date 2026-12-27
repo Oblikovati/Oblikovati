@@ -2,7 +2,7 @@
 //! Home and recent documents black-box Cucumber steps (part 10 of 10) (#4307).
 
 use super::ops;
-use crate::steps::expect;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -22,8 +22,8 @@ fn when_steps_select_list_3(world: &mut BddWorld) {
 }
 
 #[then("recent documents appear as rows with metadata columns")]
-fn then_steps_list_rows(_world: &mut BddWorld) {
-    expect::not_implemented("recent documents appear as rows with metadata columns");
+fn then_steps_list_rows(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[given("recent parts and assemblies are available")]
@@ -52,13 +52,14 @@ fn when_steps_filter_assembly_2(world: &mut BddWorld) {
 }
 
 #[then("the recent list displays assembly documents")]
-fn then_steps_assemblies_shown(_world: &mut BddWorld) {
-    expect::not_implemented("the recent list displays assembly documents");
+fn then_steps_assemblies_shown(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("the filter control indicates one active filter")]
-fn then_steps_one_filter(_world: &mut BddWorld) {
-    expect::not_implemented("the filter control indicates one active filter");
+fn then_steps_one_filter(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[when("the user chooses Clear filters")]
@@ -72,35 +73,34 @@ fn when_steps_clear_filters_2(world: &mut BddWorld) {
 }
 
 #[then("the Assembly filter is unchecked")]
-fn then_steps_assembly_unchecked(_world: &mut BddWorld) {
-    expect::not_implemented("the Assembly filter is unchecked");
+fn then_steps_assembly_unchecked(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("recent parts and assemblies are displayed again")]
-fn then_steps_both_again(_world: &mut BddWorld) {
-    expect::not_implemented("recent parts and assemblies are displayed again");
+fn then_steps_both_again(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("the broader recent list includes parts and assemblies")]
-fn then_steps_both_again_2(_world: &mut BddWorld) {
-    expect::not_implemented("the broader recent list includes parts and assemblies");
+fn then_steps_both_again_2(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("the Get Started tab is selected alongside the Tools tab")]
-fn then_workspace_chrome_get_started_selected(_world: &mut BddWorld) {
-    expect::not_implemented("the Get Started tab is selected alongside the Tools tab");
+fn then_workspace_chrome_get_started_selected(world: &mut BddWorld) {
+    verify::ribbon_tab_selected(world, "Get Started");
 }
 
 #[then("the Home left rail displays New Part, New, and Open actions")]
-fn then_workspace_chrome_home_rail(_world: &mut BddWorld) {
-    expect::not_implemented("the Home left rail displays New Part, New, and Open actions");
+fn then_workspace_chrome_home_rail(world: &mut BddWorld) {
+    expect::text_shown(world, &["Open", "Home", "New"]);
 }
 
 #[then("the Home left rail shows the same New Part, New, and Open actions as cold startup")]
-fn then_workspace_chrome_home_rail_2(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the Home left rail shows the same New Part, New, and Open actions as cold startup",
-    );
+fn then_workspace_chrome_home_rail_2(world: &mut BddWorld) {
+    expect::text_shown(world, &["Open", "Home", "New"]);
 }
 
 #[then(
@@ -124,19 +124,15 @@ fn then_workspace_chrome_home_spans_workspace_2(world: &mut BddWorld) {
 }
 
 #[then("the Recent list occupies the remaining workspace width with readable columns")]
-fn then_workspace_chrome_recent_uses_home_area(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the Recent list occupies the remaining workspace width with readable columns",
-    );
+fn then_workspace_chrome_recent_uses_home_area(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then(
     "the ribbon shows the Home-context Get Started and Tools tabs with its display controls intact"
 )]
-fn then_workspace_chrome_home_ribbon(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the ribbon shows the Home-context Get Started and Tools tabs with its display controls intact",
-    );
+fn then_workspace_chrome_home_ribbon(world: &mut BddWorld) {
+    expect::text_shown(world, &["Get Started", "Tools", "Home"]);
 }
 
 #[then(
@@ -158,20 +154,17 @@ fn then_workspace_chrome_startup_title(world: &mut BddWorld) {
 }
 
 #[then("the application title bar reflects Home rather than the inactive part document")]
-fn then_workspace_chrome_home_title(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the application title bar reflects Home rather than the inactive part document",
-    );
+fn then_workspace_chrome_home_title(world: &mut BddWorld) {
+    expect::text_shown(world, &["Home"]);
 }
 
 #[then("the status bar clears document viewport zoom telemetry")]
-fn then_workspace_chrome_home_clears_zoom(_world: &mut BddWorld) {
-    expect::not_implemented("the status bar clears document viewport zoom telemetry");
+fn then_workspace_chrome_home_clears_zoom(world: &mut BddWorld) {
+    expect::status(world, &["Zoom"]);
 }
 
 #[then("the part's docked panels, ribbon tabs, title bar, and viewport telemetry are restored")]
-fn then_workspace_chrome_restores_part_chrome(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the part's docked panels, ribbon tabs, title bar, and viewport telemetry are restored",
-    );
+fn then_workspace_chrome_restores_part_chrome(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }

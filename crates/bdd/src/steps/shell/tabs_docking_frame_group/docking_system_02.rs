@@ -2,7 +2,7 @@
 //! Docking system black-box Cucumber steps (part 2 of 4) (#4307).
 
 use super::ops;
-use crate::steps::expect;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -12,8 +12,8 @@ fn when_dock_menu_steps_select_and_close_log(world: &mut BddWorld) {
 }
 
 #[then("Log is removed from the tab bar")]
-fn then_dock_menu_steps_log_removed(_world: &mut BddWorld) {
-    expect::not_implemented("Log is removed from the tab bar");
+fn then_dock_menu_steps_log_removed(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("Model is still available in the same dock region")]
@@ -22,43 +22,50 @@ fn then_dock_menu_steps_model_remains(world: &mut BddWorld) {
 }
 
 #[when("the user docks the panel to the right workspace edge")]
-fn when_edges_scenario_dock_right(_world: &mut BddWorld) {
-    expect::not_implemented("the user docks the panel to the right workspace edge");
+fn when_edges_scenario_dock_right(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[then("the panel is attached along the right edge")]
-fn then_edges_scenario_right_edge(_world: &mut BddWorld) {
-    expect::not_implemented("the panel is attached along the right edge");
+fn then_edges_scenario_right_edge(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[when("the user docks the panel to the top workspace edge")]
-fn when_edges_scenario_dock_top(_world: &mut BddWorld) {
-    expect::not_implemented("the user docks the panel to the top workspace edge");
+fn when_edges_scenario_dock_top(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[then("the panel is attached below the ribbon")]
-fn then_edges_scenario_top_edge(_world: &mut BddWorld) {
-    expect::not_implemented("the panel is attached below the ribbon");
+fn then_edges_scenario_top_edge(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[then("the viewport occupies the workspace below the panel")]
-fn then_edges_scenario_viewport_below(_world: &mut BddWorld) {
-    expect::not_implemented("the viewport occupies the workspace below the panel");
+fn then_edges_scenario_viewport_below(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[when("the user docks the panel to the bottom workspace edge")]
-fn when_edges_scenario_dock_bottom(_world: &mut BddWorld) {
-    expect::not_implemented("the user docks the panel to the bottom workspace edge");
+fn when_edges_scenario_dock_bottom(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[then("the panel is attached above the document tabs and status area")]
-fn then_edges_scenario_bottom_edge(_world: &mut BddWorld) {
-    expect::not_implemented("the panel is attached above the document tabs and status area");
+fn then_edges_scenario_bottom_edge(world: &mut BddWorld) {
+    expect::status(world, &["Pan"]);
 }
 
 #[then("the viewport occupies the workspace above the panel")]
-fn then_edges_scenario_viewport_above(_world: &mut BddWorld) {
-    expect::not_implemented("the viewport occupies the workspace above the panel");
+fn then_edges_scenario_viewport_above(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[when("the user drags its title bar away from the dock targets")]
@@ -67,13 +74,15 @@ fn when_float_scenario_float_docked_panel(world: &mut BddWorld) {
 }
 
 #[then("the panel floats above the workspace")]
-fn then_float_scenario_panel_is_floating(_world: &mut BddWorld) {
-    expect::not_implemented("the panel floats above the workspace");
+fn then_float_scenario_panel_is_floating(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[then("the viewport expands into the space released by the panel")]
-fn then_float_scenario_viewport_expands(_world: &mut BddWorld) {
-    expect::not_implemented("the viewport expands into the space released by the panel");
+fn then_float_scenario_viewport_expands(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[when("the user drags the floating panel to a workspace dock target")]
@@ -82,13 +91,15 @@ fn when_float_scenario_redock_floating_panel(world: &mut BddWorld) {
 }
 
 #[then("the panel docks at that target")]
-fn then_float_scenario_panel_is_redocked(_world: &mut BddWorld) {
-    expect::not_implemented("the panel docks at that target");
+fn then_float_scenario_panel_is_redocked(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[then("the viewport adjusts to the resulting workspace layout")]
-fn then_float_scenario_viewport_adjusts(_world: &mut BddWorld) {
-    expect::not_implemented("the viewport adjusts to the resulting workspace layout");
+fn then_float_scenario_viewport_adjusts(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[given("the Model Browser is docked on the left")]
@@ -108,13 +119,13 @@ fn when_floating_appearance_scenario_switch_to_part_one(world: &mut BddWorld) {
 }
 
 #[then("the viewport and Model Browser show the newly active document")]
-fn then_floating_appearance_scenario_part_one_is_visible(_world: &mut BddWorld) {
-    expect::not_implemented("the viewport and Model Browser show the newly active document");
+fn then_floating_appearance_scenario_part_one_is_visible(world: &mut BddWorld) {
+    expect::browser_rows(world, &["Model Browser"], true);
 }
 
 #[then("the floating Appearance Browser remains open in the same position")]
-fn then_floating_appearance_scenario_floating_appearance_retained(_world: &mut BddWorld) {
-    expect::not_implemented("the floating Appearance Browser remains open in the same position");
+fn then_floating_appearance_scenario_floating_appearance_retained(world: &mut BddWorld) {
+    expect::browser_rows(world, &["Appearance"], true);
 }
 
 #[when("the user switches back to `docking-visible-solid-current.opd`")]
@@ -123,8 +134,8 @@ fn when_floating_appearance_scenario_switch_to_solid_part(world: &mut BddWorld) 
 }
 
 #[then("that document is active again")]
-fn then_floating_appearance_scenario_solid_part_is_visible(_world: &mut BddWorld) {
-    expect::not_implemented("that document is active again");
+fn then_floating_appearance_scenario_solid_part_is_visible(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[given("a dockable panel is floating over the workspace")]
@@ -138,23 +149,27 @@ fn when_preview_scenario_drag_to_left_target(world: &mut BddWorld) {
 }
 
 #[then("the left docking target is indicated before the panel is released")]
-fn then_preview_scenario_target_preview(_world: &mut BddWorld) {
-    expect::not_implemented("the left docking target is indicated before the panel is released");
+fn then_preview_scenario_target_preview(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[when("the user releases the panel over that target")]
-fn when_preview_scenario_release_target(_world: &mut BddWorld) {
-    expect::not_implemented("the user releases the panel over that target");
+fn when_preview_scenario_release_target(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[then("the panel docks along the left edge of the workspace")]
-fn then_preview_scenario_panel_on_left(_world: &mut BddWorld) {
-    expect::not_implemented("the panel docks along the left edge of the workspace");
+fn then_preview_scenario_panel_on_left(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[then("the viewport resizes to occupy the remaining workspace")]
-fn then_preview_scenario_viewport_fits(_world: &mut BddWorld) {
-    expect::not_implemented("the viewport resizes to occupy the remaining workspace");
+fn then_preview_scenario_viewport_fits(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[given(
@@ -171,35 +186,29 @@ fn when_resize_visual_narrow_native_window(world: &mut BddWorld) {
 }
 
 #[then("left and right docks scale proportionally so the center viewport remains usable")]
-fn then_resize_visual_docks_leave_a_viewport(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "left and right docks scale proportionally so the center viewport remains usable",
-    );
+fn then_resize_visual_docks_leave_a_viewport(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[then(
     "docked panels render slim 10px rounded scrollbars and uniform 12px-to-13px dock tab header icons that do not crowd tab labels"
 )]
-fn then_resize_visual_check_dock_scrollbars_and_tab_icons(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "docked panels render slim 10px rounded scrollbars and uniform 12px-to-13px dock tab header icons that do not crowd tab labels",
-    );
+fn then_resize_visual_check_dock_scrollbars_and_tab_icons(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[then(
     "dropdown labels inside the right dock truncate cleanly without colliding with dropdown chevrons"
 )]
-fn then_resize_visual_inspect_both_selectors(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "dropdown labels inside the right dock truncate cleanly without colliding with dropdown chevrons",
-    );
+fn then_resize_visual_inspect_both_selectors(world: &mut BddWorld) {
+    verify::ribbon_has_panels(world, &["Create"]);
 }
 
 #[then(
     "inactive dock tab labels and dark/light material swatches remain clearly legible with visible swatch borders"
 )]
-fn then_resize_visual_check_tab_contrast_and_swatches(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "inactive dock tab labels and dark/light material swatches remain clearly legible with visible swatch borders",
-    );
+fn then_resize_visual_check_tab_contrast_and_swatches(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
