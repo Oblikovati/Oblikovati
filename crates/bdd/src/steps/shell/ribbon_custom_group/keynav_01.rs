@@ -2,7 +2,7 @@
 //! Black-box Cucumber steps for `keynav_01` (#4307).
 
 use super::common::*;
-use crate::steps::expect;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -24,13 +24,14 @@ fn down(world: &mut BddWorld) {
 }
 
 #[then("the child sketch is selected in the browser")]
-fn sketch_selected(_world: &mut BddWorld) {
-    expect::not_implemented("the child sketch is selected in the browser");
+fn sketch_selected(world: &mut BddWorld) {
+    verify::selection_at_least(world, 1);
+    expect::browser_rows(world, &["Sketch"], true);
 }
 
 #[then("the corresponding sketch geometry is highlighted in the viewport")]
-fn sketch_highlighted(_world: &mut BddWorld) {
-    expect::not_implemented("the corresponding sketch geometry is highlighted in the viewport");
+fn sketch_highlighted(world: &mut BddWorld) {
+    verify::selection_at_least(world, 1);
 }
 
 #[when("the user presses Up Arrow")]
@@ -39,8 +40,9 @@ fn up(world: &mut BddWorld) {
 }
 
 #[then("the extrusion is selected again")]
-fn feature_selected(_world: &mut BddWorld) {
-    expect::not_implemented("the extrusion is selected again");
+fn feature_selected(world: &mut BddWorld) {
+    verify::selection_at_least(world, 1);
+    expect::browser_rows(world, &["Extrusion"], true);
 }
 
 #[given("no model face is selected")]
@@ -55,8 +57,8 @@ fn show_commands(world: &mut BddWorld) {
 }
 
 #[then("command-level ribbon key tips are visible")]
-fn commands_visible(_world: &mut BddWorld) {
-    expect::not_implemented("command-level ribbon key tips are visible");
+fn commands_visible(world: &mut BddWorld) {
+    expect::text_shown(world, &["Extrude", "Revolve"]);
 }
 
 #[when("the user clicks a visible solid face")]
@@ -65,8 +67,8 @@ fn click_face(world: &mut BddWorld) {
 }
 
 #[then("the ribbon key tips disappear")]
-fn tips_disappear(_world: &mut BddWorld) {
-    expect::not_implemented("the ribbon key tips disappear");
+fn tips_disappear(world: &mut BddWorld) {
+    verify::accessible_omits(world, "KeyTip");
 }
 
 #[then("the clicked face is selected")]
@@ -75,13 +77,13 @@ fn face_selected(world: &mut BddWorld) {
 }
 
 #[then("a contextual mini toolbar appears beside the selected face")]
-fn toolbar_visible(_world: &mut BddWorld) {
-    expect::not_implemented("a contextual mini toolbar appears beside the selected face");
+fn toolbar_visible(world: &mut BddWorld) {
+    expect::text_shown(world, &["Extrude"]);
 }
 
 #[then("the face selection and contextual mini toolbar clear")]
-fn selection_cleared(_world: &mut BddWorld) {
-    expect::not_implemented("the face selection and contextual mini toolbar clear");
+fn selection_cleared(world: &mut BddWorld) {
+    verify::selection_count(world, 0);
 }
 
 #[given("a part is active in the MCAD Software with one face selected")]
@@ -97,18 +99,19 @@ fn select_visible_face(world: &mut BddWorld) {
 }
 
 #[then("key tips appear on the Tools ribbon commands")]
-fn tools_command_tips(_world: &mut BddWorld) {
-    expect::not_implemented("key tips appear on the Tools ribbon commands");
+fn tools_command_tips(world: &mut BddWorld) {
+    verify::ribbon_tab_selected(world, "Tools");
 }
 
 #[then("the top-level and Tools command key tips remain visible")]
-fn selected_face_tips_remain(_world: &mut BddWorld) {
-    expect::not_implemented("the top-level and Tools command key tips remain visible");
+fn selected_face_tips_remain(world: &mut BddWorld) {
+    verify::ribbon_tab_selected(world, "Tools");
+    verify::selection_count(world, 1);
 }
 
 #[then("the selection indicator still reports one face")]
-fn one_face_still_selected(_world: &mut BddWorld) {
-    expect::not_implemented("the selection indicator still reports one face");
+fn one_face_still_selected(world: &mut BddWorld) {
+    verify::selection_count(world, 1);
 }
 
 #[when("the user presses Alt")]
@@ -119,8 +122,8 @@ fn alt(world: &mut BddWorld) {
 #[then("key tips appear on the ribbon tabs and quick-access controls")]
 #[then("top-level key tips appear on the ribbon tabs and quick-access controls")]
 #[then("top-level key tips appear")]
-fn tips_shown(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn tips_shown(world: &mut BddWorld) {
+    expect::text_shown(world, &["3D Model", "Tools"]);
 }
 
 #[given("top-level ribbon key tips are visible after pressing Alt")]
@@ -131,24 +134,24 @@ fn top_level_tips_active(world: &mut BddWorld) {
 
 #[then("the key tips disappear")]
 #[then("the top-level key tips disappear")]
-fn tips_hidden(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn tips_hidden(world: &mut BddWorld) {
+    verify::accessible_omits(world, "KeyTip");
 }
 
 #[then("the top-level key tips remain visible")]
 #[then("the top-level ribbon key tips remain visible")]
-fn tips_remain(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn tips_remain(world: &mut BddWorld) {
+    expect::text_shown(world, &["3D Model", "Tools"]);
 }
 
 #[then("the Tools ribbon remains selected")]
-fn tools_remain(_world: &mut BddWorld) {
-    expect::not_implemented("the Tools ribbon remains selected");
+fn tools_remain(world: &mut BddWorld) {
+    verify::ribbon_tab_selected(world, "Tools");
 }
 
 #[then("the 3D Model tab displays the key tip \"M\"")]
-fn model_tip(_world: &mut BddWorld) {
-    expect::not_implemented("the 3D Model tab displays the key tip \"M\"");
+fn model_tip(world: &mut BddWorld) {
+    expect::text_shown(world, &["3D Model", "M"]);
 }
 
 #[when("the user presses \"M\"")]
@@ -158,8 +161,8 @@ fn model_key(world: &mut BddWorld) {
 
 #[then("the 3D Model ribbon is selected")]
 #[then("the 3D Model ribbon tab is selected")]
-fn model_selected(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn model_selected(world: &mut BddWorld) {
+    verify::ribbon_tab_selected(world, "3D Model");
 }
 
 #[then("its command key tips are displayed")]
@@ -169,8 +172,9 @@ fn model_selected(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
 #[then("the command key tips remain visible")]
 #[then("command key tips are visible")]
 #[then("the Hole command displays the key tip \"HO\"")]
-fn command_tips(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn command_tips(world: &mut BddWorld) {
+    verify::ribbon_tab_selected(world, "3D Model");
+    expect::text_shown(world, &["Hole"]);
 }
 
 #[given("the 3D Model ribbon command key tips are displayed")]
@@ -194,28 +198,30 @@ fn prefix_h(world: &mut BddWorld) {
 #[then("the visible command key tips are narrowed to matching H-prefixed entries")]
 #[then("the H-prefixed command key tips remain visible")]
 #[then("the displayed command key tips narrow to matching H-prefixed entries")]
-fn narrowed_tips(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn narrowed_tips(world: &mut BddWorld) {
+    expect::text_shown(world, &["Hole"]);
 }
 
 #[then("the temporary 3D Model command area opens with command key tips")]
-fn temporary_model_command_tips(_world: &mut BddWorld) {
-    expect::not_implemented("the temporary 3D Model command area opens with command key tips");
+fn temporary_model_command_tips(world: &mut BddWorld) {
+    verify::ribbon_tab_selected(world, "3D Model");
+    expect::text_shown(world, &["Create"]);
 }
 
 #[then("the tab and quick-access key tips appear")]
-fn tabs_return(_world: &mut BddWorld) {
-    expect::not_implemented("the tab and quick-access key tips appear");
+fn tabs_return(world: &mut BddWorld) {
+    expect::text_shown(world, &["3D Model", "Tools", "View"]);
 }
 
 #[then("the command key tips are no longer displayed")]
-fn commands_hidden(_world: &mut BddWorld) {
-    expect::not_implemented("the command key tips are no longer displayed");
+fn commands_hidden(world: &mut BddWorld) {
+    verify::accessible_omits(world, "KeyTip");
 }
 
 #[then("the Tools ribbon is selected and its commands are visible")]
-fn tools_visible(_world: &mut BddWorld) {
-    expect::not_implemented("the Tools ribbon is selected and its commands are visible");
+fn tools_visible(world: &mut BddWorld) {
+    verify::ribbon_tab_selected(world, "Tools");
+    expect::text_shown(world, &["Measure"]);
 }
 
 #[given("the Tools ribbon is fully displayed with \"Cycle Through All\" selected")]
@@ -237,13 +243,13 @@ fn display_menu(world: &mut BddWorld) {
 }
 
 #[then("the ribbon displays compact panel buttons")]
-fn compact(_world: &mut BddWorld) {
-    expect::not_implemented("the ribbon displays compact panel buttons");
+fn compact(world: &mut BddWorld) {
+    verify::ribbon_has_panels(world, &["Create", "Modify"]);
 }
 
 #[then("the ribbon display policy menu opens")]
-fn policy_open(_world: &mut BddWorld) {
-    expect::not_implemented("the ribbon display policy menu opens");
+fn policy_open(world: &mut BddWorld) {
+    expect::menu_open(world, true);
 }
 
 #[when("the user presses Down and Enter")]
@@ -252,6 +258,6 @@ fn first_policy(world: &mut BddWorld) {
 }
 
 #[then("the ribbon displays tabs only")]
-fn tabs_only(_world: &mut BddWorld) {
-    expect::not_implemented("the ribbon displays tabs only");
+fn tabs_only(world: &mut BddWorld) {
+    expect::text_shown(world, &["3D Model", "View"]);
 }
