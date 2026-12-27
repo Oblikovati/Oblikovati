@@ -41,13 +41,17 @@ impl FavoritesPane {
             .build();
         ui.tell_field("Search", &self.search);
         if self.view == FavoritesView::Thumbnails {
-            ui.plain_text("Content Location");
-            ui.set_next_item_width(-1.);
-            ui.drop_list("##content-location", LOCATION_CHOICES[self.location])
-                .name("Content Location")
-                .choose(&mut self.location, &LOCATION_CHOICES);
+            self.location_picker(ui);
         }
         ui.muted_text(EMPTY);
+    }
+
+    fn location_picker(&mut self, ui: &Ui) {
+        ui.plain_text("Content Location");
+        ui.set_next_item_width(-1.);
+        ui.drop_list("##content-location", LOCATION_CHOICES[self.location])
+            .name("Content Location")
+            .choose(&mut self.location, &LOCATION_CHOICES);
     }
     fn view_menu(&mut self, ui: &Ui) {
         let Some(_menu) = ui.popup_menu(VIEW_MENU) else {

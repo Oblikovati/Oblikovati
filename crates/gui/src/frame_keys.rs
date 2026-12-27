@@ -17,42 +17,60 @@ pub(crate) fn prepare_frame_inputs(
     retain_ribbon_appearance: bool,
 ) -> FrameKeys {
     let io = context.io_mut();
-    io.display_size =
-        std::array::from_fn(|axis| request.extent[axis] as f32 / request.layout_scale()[axis]);
-    io.display_framebuffer_scale = request.layout_scale();
+    let scale = request.layout_scale();
+    io.display_size = std::array::from_fn(|axis| request.extent[axis] as f32 / scale[axis]);
+    io.display_framebuffer_scale = scale;
     io.delta_time = request.delta_seconds;
     let mut keys = FrameKeys::default();
     for event in &request.events {
-        if let crate::GuiInputEvent::Text(text) = event
-            && !io.want_text_input
-        {
-            keys.typed.push_str(text);
-        }
-        if let crate::GuiInputEvent::Modifiers(modifiers) = event {
-            *held = *modifiers;
-        }
-        // Dear ImGui would read Ctrl+Tab as its own window switcher; here it switches documents.
-        if document_switch_key(event, held.control) {
-            if matches!(event, crate::GuiInputEvent::Key { pressed: true, .. }) {
-                keys.switch_document = Some(document_step(*held));
-            }
-            continue;
-        }
-        // The sketch Create title's appearance menu stays open until pointer dismissal.
-        if retain_ribbon_appearance
-            && matches!(
-                event,
-                crate::GuiInputEvent::Key {
-                    key: crate::GuiKey::Escape,
-                    pressed: true
-                }
-            )
-        {
-            continue;
-        }
-        apply_input(io, event, request.layout_scale());
+        route_frame_event(
+            io,
+            event,
+            (scale, retain_ribbon_appearance),
+            held,
+            &mut keys,
+        );
     }
     keys
+}
+
+fn route_frame_event(
+    io: &mut imgui::Io,
+    event: &crate::GuiInputEvent,
+    (scale, retain_ribbon_appearance): ([f32; 2], bool),
+    held: &mut crate::GuiModifiers,
+    keys: &mut FrameKeys,
+) {
+    if let crate::GuiInputEvent::Text(text) = event
+        && !io.want_text_input
+    {
+        keys.typed.push_str(text);
+    }
+    if let crate::GuiInputEvent::Modifiers(modifiers) = event {
+        *held = *modifiers;
+    }
+    // Dear ImGui would read Ctrl+Tab as its own window switcher; here it switches documents.
+    if document_switch_key(event, held.control) {
+        if matches!(event, crate::GuiInputEvent::Key { pressed: true, .. }) {
+            keys.switch_document = Some(document_step(*held));
+        }
+        return;
+    }
+    // The sketch Create title's appearance menu stays open until pointer dismissal.
+    if retain_ribbon_appearance && is_escape_press(event) {
+        return;
+    }
+    apply_input(io, event, scale);
+}
+
+fn is_escape_press(event: &crate::GuiInputEvent) -> bool {
+    matches!(
+        event,
+        crate::GuiInputEvent::Key {
+            key: crate::GuiKey::Escape,
+            pressed: true
+        }
+    )
 }
 fn document_step(held: crate::GuiModifiers) -> crate::application::document_tabs::DocumentStep {
     use crate::application::document_tabs::DocumentStep;

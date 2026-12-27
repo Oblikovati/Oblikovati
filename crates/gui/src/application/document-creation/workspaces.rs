@@ -55,24 +55,31 @@ impl DocumentWorkspaces {
         detached: bool,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        let drawing = state.document_type == Some(DOCUMENT_DRAWING);
-        let Some(id) = state.document.filter(|_| drawing) else {
+        let Some(id) = state
+            .document
+            .filter(|_| state.document_type == Some(DOCUMENT_DRAWING))
+        else {
             return;
         };
         let size = [area.right - area.left, area.bottom - area.top];
         if size[0] <= 0. || size[1] <= 0. {
             return;
         }
-        let condition = imgui::Condition::Always;
-        crate::widget_abi::window_geometry(ui, [area.left, area.top], size, condition);
-        let window = ui.window(SHEET_WINDOW).flags(sheet_window_flags());
-        window.build(|| {
-            if detached {
-                centered_text(ui, area, "The drawing is open in its own window.");
-                return;
-            }
-            self.sheet.show(ui, (area, id), state, actions);
-        });
+        crate::widget_abi::window_geometry(
+            ui,
+            [area.left, area.top],
+            size,
+            imgui::Condition::Always,
+        );
+        ui.window(SHEET_WINDOW)
+            .flags(sheet_window_flags())
+            .build(|| {
+                if detached {
+                    centered_text(ui, area, "The drawing is open in its own window.");
+                } else {
+                    self.sheet.show(ui, (area, id), state, actions);
+                }
+            });
     }
 
     pub(crate) fn note_created(&mut self, _actions: &[GuiShellAction]) {}

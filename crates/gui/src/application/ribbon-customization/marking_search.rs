@@ -11,6 +11,17 @@ pub(super) fn editor(
     menu: &mut MarkingMenuView,
     commands: &[(&str, &str)],
 ) -> bool {
+    draw_search_input(ui, query);
+    ui.plain_text("All Commands");
+    let mut popup_open = false;
+    ui.child_window("##marking-command-results")
+        .size([255., 100.])
+        .border(true)
+        .build(|| popup_open = draw_search_results(ui, query, menu, commands));
+    popup_open
+}
+
+fn draw_search_input(ui: &Ui, query: &mut String) {
     ui.plain_text("Search command");
     ui.set_next_item_width(190.);
     ui.input_text("##marking-search", query)
@@ -21,20 +32,22 @@ pub(super) fn editor(
     if ui.small_push_button("Clear##marking-search-clear") {
         query.clear();
     }
-    ui.plain_text("All Commands");
+}
+
+fn draw_search_results(
+    ui: &Ui,
+    query: &str,
+    menu: &mut MarkingMenuView,
+    commands: &[(&str, &str)],
+) -> bool {
+    let mut results = matching(commands, query).peekable();
+    if results.peek().is_none() {
+        ui.muted_text("No matching commands");
+    }
     let mut popup_open = false;
-    ui.child_window("##marking-command-results")
-        .size([255., 100.])
-        .border(true)
-        .build(|| {
-            let mut results = matching(commands, query).peekable();
-            if results.peek().is_none() {
-                ui.muted_text("No matching commands");
-            }
-            for (id, name) in results {
-                popup_open |= command_row(ui, menu, id, name);
-            }
-        });
+    for (id, name) in results {
+        popup_open |= command_row(ui, menu, id, name);
+    }
     popup_open
 }
 

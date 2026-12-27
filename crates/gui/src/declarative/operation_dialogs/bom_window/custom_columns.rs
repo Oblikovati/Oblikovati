@@ -43,24 +43,15 @@ impl CustomColumns {
 
     fn table(&mut self, ui: &Ui, size: [f32; 2]) {
         let flags = TableFlags::BORDERS | TableFlags::SCROLL_Y;
-        let grid = begin_table_with_sizing(ui, "##bom-custom", 2, flags, size, 0.);
-        if grid.is_none() {
+        let Some(_grid) = begin_table_with_sizing(ui, "##bom-custom", 2, flags, size, 0.) else {
             return;
-        }
+        };
         for head in ["Property Name", "Data Type"] {
             ui.table_next_column();
             ui.plain_text(head);
         }
         for (index, (name, kind)) in self.columns.iter_mut().enumerate() {
-            let _id = ui.push_id_usize(index);
-            ui.table_next_column();
-            ui.set_next_item_width(-1.);
-            let _ = ui.input_text("##name", name).build();
-            ui.tell_field("Property Name", name);
-            ui.table_next_column();
-            ui.set_next_item_width(-1.);
-            let list = ui.drop_list("##type", TYPES[*kind]);
-            let _ = list.name("Data Type").choose(kind, &TYPES);
+            draw_custom_column_row(ui, index, name, kind);
         }
         ui.table_next_column();
         if ui.choice_row(ADD) {
@@ -76,4 +67,18 @@ impl CustomColumns {
             hidden: table.hidden.clone(),
         }
     }
+}
+
+fn draw_custom_column_row(ui: &Ui, index: usize, name: &mut String, kind: &mut usize) {
+    let _id = ui.push_id_usize(index);
+    ui.table_next_column();
+    ui.set_next_item_width(-1.);
+    let _ = ui.input_text("##name", name).build();
+    ui.tell_field("Property Name", name);
+    ui.table_next_column();
+    ui.set_next_item_width(-1.);
+    let _ = ui
+        .drop_list("##type", TYPES[*kind])
+        .name("Data Type")
+        .choose(kind, &TYPES);
 }

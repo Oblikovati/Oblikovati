@@ -30,14 +30,25 @@ impl SuppressionNoticeUi {
             ui.open_popup(TITLE);
         }
         self.open = state.suppression_notice;
-        let popup = ui.modal_popup_config(TITLE);
-        let Some(_notice) = popup.always_auto_resize(true).begin_popup() else {
+        let Some(_notice) = ui
+            .modal_popup_config(TITLE)
+            .always_auto_resize(true)
+            .begin_popup()
+        else {
             return;
         };
         if !self.open {
-            ui.close_current_popup();
-            return;
+            return ui.close_current_popup();
         }
+        self.draw_notice_body(ui, state, actions);
+    }
+
+    fn draw_notice_body(
+        &mut self,
+        ui: &Ui,
+        state: &GuiCommandState,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
         crate::accessibility::record_dialog(ui, TITLE);
         ui.plain_text(NOTICE);
         self.frequency_choice(ui);
