@@ -85,34 +85,38 @@ impl RectangularPatternDefinition {
     /// Compute the current translations in authored grid order. Example: `definition.occurrences()?`.
     pub fn occurrences(&self) -> Result<Vec<ExtrusionPatternOccurrence>, String> {
         let [columns, rows] = self.0.counts.map(i64::from);
-        let [sx, sy] = std::array::from_fn(|axis| {
+        let [sx, sy] = self.seed_cell();
+        let seed = sy as u64 * columns as u64 + sx as u64;
+        let count = (columns as u64) * (rows as u64);
+        let mut out = Vec::new();
+        out.try_reserve_exact(usize::try_from(count - 1).map_err(|e| e.to_string())?)
+            .map_err(|e| e.to_string())?;
+        for y in 0..rows {
+            for x in 0..columns {
+                if !self.is_skipped_cell(y as u64 * columns as u64 + x as u64, seed) {
+                    out.push(self.occurrence([x - sx, y - sy])?);
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    fn seed_cell(&self) -> [i64; 2] {
+        std::array::from_fn(|axis| {
             if self.0.mid_plane[axis] {
                 i64::from(self.0.counts[axis] - 1) / 2
             } else {
                 0
             }
-        });
-        let seed = sy as u64 * columns as u64 + sx as u64;
-        let count = (columns as u64) * (rows as u64);
-        let mut occurrences = Vec::new();
-        occurrences
-            .try_reserve_exact(usize::try_from(count - 1).map_err(|error| error.to_string())?)
-            .map_err(|error| error.to_string())?;
-        for y in 0..rows {
-            for x in 0..columns {
-                let index = y as u64 * columns as u64 + x as u64;
-                if index == seed
-                    || self
-                        .0
-                        .suppressed
-                        .contains(&(index + u64::from(index < seed)))
-                {
-                    continue;
-                }
-                occurrences.push(self.occurrence([x - sx, y - sy])?);
-            }
-        }
-        Ok(occurrences)
+        })
+    }
+
+    fn is_skipped_cell(&self, index: u64, seed: u64) -> bool {
+        index == seed
+            || self
+                .0
+                .suppressed
+                .contains(&(index + u64::from(index < seed)))
     }
 
     /// The distance (cm) of a cell from the seed along one direction. Example: `definition.distance_along(0, [1, 0])`.
@@ -122,14 +126,8 @@ impl RectangularPatternDefinition {
 
     fn axis_displacement(&self, axis: usize, offset: [i64; 2]) -> [f64; 3] {
         let step = self.0.steps[axis];
-        if let Some(irregular) = self.0.options.irregular_distances[axis]
-            .iter()
-            .rev()
-            .find(|row| row.members.contains(&offset))
-            && let Some(unit) = options::normalize(step)
-        {
-            let sign = if offset[axis] < 0 { -1.0 } else { 1.0 };
-            return std::array::from_fn(|i| unit[i] * sign * irregular.distance_cm);
+        if let Some(disp) = self.irregular_axis_displacement(axis, offset, step) {
+            return disp;
         }
         let fitted = self.0.fitted
             || matches!(
@@ -142,6 +140,21 @@ impl RectangularPatternDefinition {
             offset[axis] as f64
         };
         std::array::from_fn(|i| step[i] * scale)
+    }
+
+    fn irregular_axis_displacement(
+        &self,
+        axis: usize,
+        offset: [i64; 2],
+        step: [f64; 3],
+    ) -> Option<[f64; 3]> {
+        let row = self.0.options.irregular_distances[axis]
+            .iter()
+            .rev()
+            .find(|r| r.members.contains(&offset))?;
+        let unit = options::normalize(step)?;
+        let sign = if offset[axis] < 0 { -1.0 } else { 1.0 };
+        Some(std::array::from_fn(|i| unit[i] * sign * row.distance_cm))
     }
 
     fn occurrence(&self, offset: [i64; 2]) -> Result<ExtrusionPatternOccurrence, String> {
@@ -161,19 +174,7 @@ impl RectangularPatternDefinition {
 }
 
 fn validate_recipe(recipe: &RectangularPatternRecipe) -> Result<(), String> {
-    match recipe.version {
-        1 => {
-            if !recipe.options.is_default() {
-                return Err("rectangular pattern recipe version 1: unexpected v2 options".into());
-            }
-        }
-        2 => recipe.options.validate()?,
-        other => {
-            return Err(format!(
-                "rectangular pattern recipe version {other}: expected version 1 or 2"
-            ));
-        }
-    }
+    validate_recipe_version(recipe)?;
     super::extrusion_pattern::validate_sources(&recipe.sources)?;
     if recipe.counts.contains(&0) || recipe.suppressed.contains(&0) {
         return Err(
@@ -181,13 +182,26 @@ fn validate_recipe(recipe: &RectangularPatternRecipe) -> Result<(), String> {
         );
     }
     for (count, step) in recipe.counts.into_iter().zip(recipe.steps) {
-        if step.iter().any(|value| !value.is_finite()) || (count > 1 && step == [0.; 3]) {
+        if step.iter().any(|v| !v.is_finite()) || (count > 1 && step == [0.; 3]) {
             return Err(format!(
                 "rectangular pattern count {count}, step {step:?}: expected a finite step and spacing for multiple occurrences"
             ));
         }
     }
     Ok(())
+}
+
+fn validate_recipe_version(recipe: &RectangularPatternRecipe) -> Result<(), String> {
+    match recipe.version {
+        1 if !recipe.options.is_default() => {
+            Err("rectangular pattern recipe version 1: unexpected v2 options".into())
+        }
+        1 => Ok(()),
+        2 => recipe.options.validate(),
+        other => Err(format!(
+            "rectangular pattern recipe version {other}: expected version 1 or 2"
+        )),
+    }
 }
 
 #[cfg(test)]

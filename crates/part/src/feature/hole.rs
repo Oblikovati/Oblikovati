@@ -94,13 +94,7 @@ impl HoleDefinition {
                 recipe.version
             ));
         }
-        let (document, body_source) = reference_identity(&recipe.body, 4, "hole body")?;
-        let (face_document, face_source) = reference_identity(&recipe.face, 1, "hole face")?;
-        if document != face_document {
-            return Err(format!(
-                "hole face document {face_document:?}: expected body document {document:?}"
-            ));
-        }
+        let (body_source, face_source) = hole_reference_sources(&recipe)?;
         validate_inputs(&recipe)?;
         Ok(Self {
             recipe,
@@ -108,6 +102,20 @@ impl HoleDefinition {
             face_source,
         })
     }
+}
+
+fn hole_reference_sources(recipe: &HoleRecipe) -> Result<(FeatureId, FeatureId), String> {
+    let (doc, body_source) = reference_identity(&recipe.body, 4, "hole body")?;
+    let (face_doc, face_source) = reference_identity(&recipe.face, 1, "hole face")?;
+    if doc != face_doc {
+        return Err(format!(
+            "hole face document {face_doc:?}: expected body document {doc:?}"
+        ));
+    }
+    Ok((body_source, face_source))
+}
+
+impl HoleDefinition {
     /// Copy authored inputs for persistence; example: `serde_json::to_string(&hole.recipe())?`.
     pub fn recipe(&self) -> HoleRecipe {
         self.recipe.clone()
@@ -146,13 +154,7 @@ impl HoleDefinition {
             HolePosition::ModelPoint(point) => Some(resolve_point(point, parameters)?),
         };
         let diameter = positive_length(self.recipe.diameter, parameters, "diameter")?;
-        let (depth, termination_surface) = match &self.recipe.extent {
-            HoleExtent::ThroughAll => (None, None),
-            HoleExtent::Distance(value) => {
-                (Some(positive_length(*value, parameters, "depth")?), None)
-            }
-            HoleExtent::ToSurface(surface) => (None, Some(surface.clone())),
-        };
+        let (depth, termination_surface) = resolve_hole_extent(&self.recipe.extent, parameters)?;
         let seat = self.recipe.options.resolve_seat(parameters, diameter)?;
         Ok(ResolvedHole {
             position,
@@ -165,6 +167,17 @@ impl HoleDefinition {
             direction_flipped: self.recipe.options.direction_flipped,
             extend_start: self.recipe.options.extend_start,
         })
+    }
+}
+
+fn resolve_hole_extent(
+    extent: &HoleExtent,
+    parameters: &ParameterCollection<u64>,
+) -> Result<(Option<f64>, Option<HoleTerminationSurface>), String> {
+    match extent {
+        HoleExtent::ThroughAll => Ok((None, None)),
+        HoleExtent::Distance(v) => Ok((Some(positive_length(*v, parameters, "depth")?), None)),
+        HoleExtent::ToSurface(s) => Ok((None, Some(s.clone()))),
     }
 }
 
@@ -200,24 +213,26 @@ fn input_lengths(recipe: &HoleRecipe) -> Vec<DatumLength> {
 }
 fn validate_inputs(recipe: &HoleRecipe) -> Result<(), String> {
     for value in input_lengths(recipe) {
-        value.validate_source().map_err(|error| {
-            format!("hole input {value:?}: expected a finite length source: {error}")
-        })?;
+        value
+            .validate_source()
+            .map_err(|e| format!("hole input {value:?}: expected a finite length source: {e}"))?;
         if value.parameter() == Some(0) {
             return Err("hole parameter 0: expected a nonzero parameter id".into());
         }
     }
     validate_positive_source(recipe.diameter, "diameter")?;
-    if let HoleExtent::Distance(value) = recipe.extent {
-        validate_positive_source(value, "depth")?;
+    validate_hole_extent(&recipe.extent)?;
+    recipe.options.validate(recipe.diameter)
+}
+
+fn validate_hole_extent(extent: &HoleExtent) -> Result<(), String> {
+    match extent {
+        HoleExtent::Distance(v) => validate_positive_source(*v, "depth"),
+        HoleExtent::ToSurface(HoleTerminationSurface::WorkPlane(id)) if id.0 == 0 => {
+            Err("hole termination work plane: expected nonzero feature id".into())
+        }
+        _ => Ok(()),
     }
-    if let HoleExtent::ToSurface(HoleTerminationSurface::WorkPlane(id)) = &recipe.extent
-        && id.0 == 0
-    {
-        return Err("hole termination work plane: expected nonzero feature id".into());
-    }
-    recipe.options.validate(recipe.diameter)?;
-    Ok(())
 }
 fn validate_positive_source(value: DatumLength, label: &str) -> Result<(), String> {
     if matches!(value, DatumLength::Constant(number) if number <= 0.) {

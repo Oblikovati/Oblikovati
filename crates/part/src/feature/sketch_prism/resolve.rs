@@ -104,22 +104,12 @@ impl SketchPrismDefinition {
         let sketch = snapshot
             .require_converged_sketch_with_datums(self.sketch, datums)
             .map_err(|cause| self.decline(SketchPrismCause::Placement(cause)))?;
-        let [taper_radians, second_taper_radians] = self.taper_angles(snapshot)?;
-        let thin_feature = self.resolve_thin_feature(snapshot)?;
-        let sweep_start = sketch.plane;
-        Ok(ResolvedSketchPrism {
-            sketch,
-            sweep_start,
-            selection: &self.selection,
-            additional_outputs: &self.additional_outputs,
-            displacement: [0., 0., 1.],
-            taper_radians,
-            second_taper_radians,
-            neutral: None,
-            flip_side_to_cut: self.flip_side_to_cut,
-            thin_feature,
-        })
+        let tapers = self.taper_angles(snapshot)?;
+        let thin = self.resolve_thin_feature(snapshot)?;
+        let plane = sketch.plane;
+        Ok(self.build_resolved_prism(sketch, plane, [0., 0., 1.], tapers, None, thin))
     }
+
     fn resolve_current_sketch<'a>(
         &'a self,
         snapshot: &'a DocumentSnapshot,
@@ -127,19 +117,27 @@ impl SketchPrismDefinition {
         resolver: &impl WorkPlaneResolver,
         target_span: impl FnMut(SketchPlane, ThroughAllDirection) -> Result<(f64, f64), String>,
     ) -> Result<ResolvedSketchPrism<'a>, SketchPrismError> {
-        let mut displacement = self.resolve_displacement(snapshot)?;
-        let ([offset, depth], profile) = self.resolve_span(
-            snapshot,
-            sketch.plane,
-            resolver,
-            target_span,
-            displacement[2],
-        )?;
-        displacement[2] = depth;
-        let sweep_start = self.sweep_start(sketch.plane, offset)?;
+        let mut disp = self.resolve_displacement(snapshot)?;
+        let ([offset, depth], profile) =
+            self.resolve_span(snapshot, sketch.plane, resolver, target_span, disp[2])?;
+        disp[2] = depth;
+        let start = self.sweep_start(sketch.plane, offset)?;
         let tapers = self.swept_tapers(self.taper_angles(snapshot)?);
-        let thin_feature = self.resolve_thin_feature(snapshot)?;
-        Ok(ResolvedSketchPrism {
+        let neutral = tapers::neutral_distance(profile, depth, tapers);
+        let thin = self.resolve_thin_feature(snapshot)?;
+        Ok(self.build_resolved_prism(sketch, start, disp, tapers, neutral, thin))
+    }
+
+    fn build_resolved_prism<'a>(
+        &'a self,
+        sketch: ResolvedDocumentSketch<'a>,
+        sweep_start: SketchPlane,
+        displacement: [f64; 3],
+        tapers: [f64; 2],
+        neutral: Option<f64>,
+        thin_feature: Option<ResolvedThinFeature>,
+    ) -> ResolvedSketchPrism<'a> {
+        ResolvedSketchPrism {
             sketch,
             sweep_start,
             selection: &self.selection,
@@ -147,10 +145,10 @@ impl SketchPrismDefinition {
             displacement,
             taper_radians: tapers[0],
             second_taper_radians: tapers[1],
-            neutral: tapers::neutral_distance(profile, depth, tapers),
+            neutral,
             flip_side_to_cut: self.flip_side_to_cut,
             thin_feature,
-        })
+        }
     }
     fn resolve_thin_feature(
         &self,
@@ -171,32 +169,45 @@ impl SketchPrismDefinition {
         mut target: impl FnMut(SketchPlane, ThroughAllDirection) -> Result<(f64, f64), String>,
         depth: f64,
     ) -> Result<([f64; 2], f64), SketchPrismError> {
-        let from_sketch = |(offset, span): (f64, f64)| ([offset, span], -offset);
         let start = match &self.extent {
             Some(SketchPrismExtent::DistanceFromPlane { from }) => {
-                extent::plane_offset(plane, from, resolver).map_err(|cause| self.decline(cause))?
-            }
-            Some(SketchPrismExtent::Directional { first, second }) => {
-                let span = self.resolve_directional_planar_span(
-                    snapshot,
-                    plane,
-                    resolver,
-                    &mut target,
-                    first,
-                    second.as_ref(),
-                );
-                return span.map(from_sketch);
+                extent::plane_offset(plane, from, resolver).map_err(|c| self.decline(c))?
             }
             Some(extent) => {
-                let span = extent.span(plane, resolver, target);
-                return span.map(from_sketch).map_err(|cause| self.decline(cause));
+                let (o, s) =
+                    self.resolve_bounded_extent(snapshot, plane, resolver, &mut target, extent)?;
+                return Ok(([o, s], -o));
             }
             None => 0.,
         };
         self.validate_normal_source(depth)
-            .map_err(|cause| self.decline(cause))?;
+            .map_err(|c| self.decline(c))?;
         let (offset, span) = self.normal_span(snapshot, depth)?;
         Ok(([start + offset, span], -offset))
+    }
+
+    fn resolve_bounded_extent(
+        &self,
+        snapshot: &DocumentSnapshot,
+        plane: SketchPlane,
+        resolver: &impl WorkPlaneResolver,
+        target: &mut dyn FnMut(SketchPlane, ThroughAllDirection) -> Result<(f64, f64), String>,
+        extent: &SketchPrismExtent,
+    ) -> Result<(f64, f64), SketchPrismError> {
+        match extent {
+            SketchPrismExtent::Directional { first, second } => self
+                .resolve_directional_planar_span(
+                    snapshot,
+                    plane,
+                    resolver,
+                    target,
+                    first,
+                    second.as_ref(),
+                ),
+            other => other
+                .span(plane, resolver, target)
+                .map_err(|c| self.decline(c)),
+        }
     }
     fn resolve_directional_planar_span(
         &self,
@@ -214,9 +225,7 @@ impl SketchPrismDefinition {
         };
         let z1 = self.resolve_end_offset(first, plane, sign1, snapshot, resolver, target)?;
         let z2 = match second {
-            Some(cond) => {
-                self.resolve_end_offset(cond, plane, -sign1, snapshot, resolver, target)?
-            }
+            Some(c) => self.resolve_end_offset(c, plane, -sign1, snapshot, resolver, target)?,
             None => 0.0,
         };
         self.finalize_directional_span(z1, z2, second.is_none())
@@ -269,27 +278,36 @@ impl SketchPrismDefinition {
         depth: f64,
     ) -> Result<(f64, f64), SketchPrismError> {
         if let Some(source) = self.second_depth {
-            let second = source.resolve(&snapshot.parameters).map_err(|cause| {
-                self.decline(SketchPrismCause::Length {
-                    axis: 3,
-                    source,
-                    cause,
-                })
-            })?;
-            validation::require_second_depth(second).map_err(|cause| self.decline(cause))?;
-            let span = depth + second;
-            if !span.is_finite() {
-                return Err(self.decline(SketchPrismCause::Definition(format!(
-                    "prism depths {depth:?} and {second:?}: expected a finite total span"
-                ))));
-            }
-            return Ok((-second, span));
+            return self.two_sided_span(snapshot, source, depth);
         }
         Ok(match self.direction {
             SketchPrismDirection::Negative => (0., -depth),
             SketchPrismDirection::Symmetric => (-depth / 2., depth),
             _ => (0., depth),
         })
+    }
+
+    fn two_sided_span(
+        &self,
+        snapshot: &DocumentSnapshot,
+        source: DatumLength,
+        depth: f64,
+    ) -> Result<(f64, f64), SketchPrismError> {
+        let second = source.resolve(&snapshot.parameters).map_err(|cause| {
+            self.decline(SketchPrismCause::Length {
+                axis: 3,
+                source,
+                cause,
+            })
+        })?;
+        validation::require_second_depth(second).map_err(|cause| self.decline(cause))?;
+        let span = depth + second;
+        if !span.is_finite() {
+            return Err(self.decline(SketchPrismCause::Definition(format!(
+                "prism depths {depth:?} and {second:?}: expected a finite total span"
+            ))));
+        }
+        Ok((-second, span))
     }
     fn sweep_start(
         &self,

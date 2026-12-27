@@ -80,12 +80,10 @@ pub(super) fn circle_in_part(
     spatial: &SpatialSketch,
     section: SketchLoftSection,
 ) -> Result<ResolvedLoftCircle, String> {
-    let circle = spatial.circle(section.circle).ok_or_else(|| {
-        format!(
-            "Loft section {section:?}: missing 3D circle in {:?}",
-            spatial.id()
-        )
-    })?;
+    let sid = spatial.id();
+    let circle = spatial
+        .circle(section.circle)
+        .ok_or_else(|| format!("Loft section {section:?}: missing 3D circle in {sid:?}"))?;
     if circle.construction {
         return Err(format!(
             "Loft section {section:?}: expected a regular 3D circle"

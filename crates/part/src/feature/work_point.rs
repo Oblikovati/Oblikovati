@@ -103,36 +103,31 @@ impl WorkPointDefinition {
     /// Attribute every authored dependency for replay ordering; example: `definition.reads()`.
     pub fn reads(&self) -> FeatureReadFootprint {
         let mut keys = Vec::new();
+        self.collect_read_keys(&mut keys);
+        FeatureReadFootprint::new(keys, false)
+    }
+
+    fn collect_read_keys(&self, keys: &mut Vec<FeatureReadKey>) {
         match &self.construction {
-            WorkPointConstruction::OnVertex(origin) | WorkPointConstruction::LoopCenter(origin) => {
-                keys.push(FeatureReadKey::Feature(origin.source()));
+            WorkPointConstruction::OnVertex(o) | WorkPointConstruction::LoopCenter(o) => {
+                keys.push(FeatureReadKey::Feature(o.source()));
             }
-            WorkPointConstruction::Grounded(coordinates) => {
-                for length in coordinates {
-                    if let Some(parameter) = length.parameter() {
-                        keys.push(FeatureReadKey::Parameter(parameter));
-                    }
-                }
+            WorkPointConstruction::Grounded(c) => {
+                keys.extend(
+                    c.iter()
+                        .filter_map(|l| l.parameter().map(FeatureReadKey::Parameter)),
+                );
             }
             WorkPointConstruction::TwoLines { first, second } => {
-                push_axis_key(&mut keys, *first);
-                push_axis_key(&mut keys, *second);
+                push_axis_key(keys, *first);
+                push_axis_key(keys, *second);
             }
             WorkPointConstruction::PlaneAndLine { plane, line } => {
-                if let Some(key) = plane_key(plane) {
-                    keys.push(key);
-                }
-                push_axis_key(&mut keys, *line);
+                keys.extend(plane_key(plane));
+                push_axis_key(keys, *line);
             }
-            WorkPointConstruction::ThreePlanes(planes) => {
-                for plane in planes {
-                    if let Some(key) = plane_key(plane) {
-                        keys.push(key);
-                    }
-                }
-            }
+            WorkPointConstruction::ThreePlanes(p) => keys.extend(p.iter().filter_map(plane_key)),
         }
-        FeatureReadFootprint::new(keys, false)
     }
 
     /// Evaluate exact 3D model coordinates without consulting tessellation; example: `definition.evaluate(&params, &resolver)?`.
@@ -142,25 +137,30 @@ impl WorkPointDefinition {
         resolver: &impl WorkPlaneResolver,
     ) -> Result<[f64; 3], WorkGeometryError> {
         match &self.construction {
-            WorkPointConstruction::OnVertex(origin) | WorkPointConstruction::LoopCenter(origin) => {
-                resolver.topology_origin(origin)
+            WorkPointConstruction::OnVertex(o) | WorkPointConstruction::LoopCenter(o) => {
+                resolver.topology_origin(o)
             }
-            WorkPointConstruction::Grounded(coordinates) => {
-                resolve_grounded(*coordinates, parameters)
-            }
+            WorkPointConstruction::Grounded(c) => resolve_grounded(*c, parameters),
             WorkPointConstruction::TwoLines { first, second } => {
                 intersect_two_lines(first.line(resolver)?, second.line(resolver)?)
             }
             WorkPointConstruction::PlaneAndLine { plane, line } => {
                 intersect_plane_and_line(plane.clone().frame(resolver)?, line.line(resolver)?)
             }
-            WorkPointConstruction::ThreePlanes(planes) => intersect_three_planes([
-                planes[0].clone().frame(resolver)?,
-                planes[1].clone().frame(resolver)?,
-                planes[2].clone().frame(resolver)?,
-            ]),
+            WorkPointConstruction::ThreePlanes(p) => evaluate_three_planes(p, resolver),
         }
     }
+}
+
+fn evaluate_three_planes(
+    planes: &[WorkPlaneReference; 3],
+    resolver: &impl WorkPlaneResolver,
+) -> Result<[f64; 3], WorkGeometryError> {
+    intersect_three_planes([
+        planes[0].clone().frame(resolver)?,
+        planes[1].clone().frame(resolver)?,
+        planes[2].clone().frame(resolver)?,
+    ])
 }
 
 fn push_axis_key(keys: &mut Vec<FeatureReadKey>, reference: WorkAxisReference) {
@@ -190,10 +190,8 @@ pub fn intersect_two_lines(
     first: WorkAxisLine,
     second: WorkAxisLine,
 ) -> Result<[f64; 3], WorkGeometryError> {
-    let p1 = first.origin();
-    let d1 = first.direction();
-    let p2 = second.origin();
-    let d2 = second.direction();
+    let (p1, d1) = (first.origin(), first.direction());
+    let (p2, d2) = (second.origin(), second.direction());
     let n = cross(d1, d2);
     let denom = dot(n, n);
     if !denom.is_finite() || denom <= PARALLEL_EPSILON * PARALLEL_EPSILON {
@@ -202,10 +200,12 @@ pub fn intersect_two_lines(
         ));
     }
     let delta = sub(p2, p1);
-    let s = dot(cross(delta, d2), n) / denom;
-    let t = dot(cross(delta, d1), n) / denom;
-    let q1 = add_scaled(p1, d1, s);
-    let q2 = add_scaled(p2, d2, t);
+    let q1 = add_scaled(p1, d1, dot(cross(delta, d2), n) / denom);
+    let q2 = add_scaled(p2, d2, dot(cross(delta, d1), n) / denom);
+    midpoint_within_skew_tol(q1, q2)
+}
+
+fn midpoint_within_skew_tol(q1: [f64; 3], q2: [f64; 3]) -> Result<[f64; 3], WorkGeometryError> {
     let gap = norm(sub(q1, q2));
     if !gap.is_finite() || gap > SKEW_LINE_TOLERANCE {
         return Err(WorkGeometryError::BodyReference(format!(
