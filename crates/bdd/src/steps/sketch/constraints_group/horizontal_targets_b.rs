@@ -56,7 +56,7 @@ fn glyph_context_highlights_line_and_glyph(world: &mut BddWorld) {
 
 #[when("Delete is selected")]
 fn select_delete_in_glyph_menu(world: &mut BddWorld) {
-    common::apply_constraint(world, "horizontal", 1);
+    common::delete_last_constraint_kind(world, &["horizontal", "vertical"]);
 }
 
 #[then("the glyph disappears while the line remains visibly in place")]

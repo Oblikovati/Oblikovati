@@ -14,17 +14,18 @@ fn open_fixed_line_ellipse(world: &mut BddWorld) {
 
 #[given("the sketch contains a free rotated ellipse and a fixed line")]
 fn verify_rotated_ellipse_and_fixed_line(world: &mut BddWorld) {
-    common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
+    common::ensure_fix_on_lines(world);
 }
 
 #[when("the user invoke Parallel and select the fixed line")]
 fn parallel_select_fixed_line(world: &mut BddWorld) {
-    common::apply_constraint(world, "ground", 1);
+    common::invoke_tool(world, "Sketch.Parallel");
 }
 
 #[when("the user select the ellipse boundary")]
 fn parallel_select_ellipse_boundary(world: &mut BddWorld) {
     common::apply_constraint(world, "parallel", 2);
+    common::invoke_tool(world, "Sketch.Parallel");
 }
 
 #[then("the ellipse rotates and paired Parallel glyphs appear")]
@@ -79,7 +80,7 @@ fn ellipse_axis_is_displayed(world: &mut BddWorld) {
 
 #[when("the user choose Delete")]
 fn choose_delete_from_glyph_context(world: &mut BddWorld) {
-    common::apply_constraint(world, "parallel", 2);
+    common::delete_last_constraint_kind(world, &["parallel", "perpendicular", "collinear"]);
 }
 
 #[then("both Parallel glyphs disappear without visible geometry movement")]
@@ -90,6 +91,7 @@ fn both_parallel_glyphs_disappear_without_movement(world: &mut BddWorld) {
 #[when("the user undo and redo deletion")]
 fn undo_and_redo_glyph_deletion(world: &mut BddWorld) {
     common::undo_step(world);
+    common::redo_step(world);
 }
 
 #[then("both glyphs return and disappear in turn")]

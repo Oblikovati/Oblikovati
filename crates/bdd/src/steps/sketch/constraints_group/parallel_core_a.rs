@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch `parallel` (parallel_core_a) Cucumber steps (#4306).
 
+use super::super::{
+    dimensions_group::{angle_tool, line_tool},
+    measure_tool, pick,
+};
 use super::common;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
@@ -14,12 +18,17 @@ fn open_oblique_lines(world: &mut BddWorld) {
 
 #[given("two independent free lines have lengths 16.570 mm and 17.120 mm")]
 fn verify_two_free_lines_lengths(world: &mut BddWorld) {
-    common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
+    common::ensure_active_sketch(world);
+    assertions::assert_sketch_kind(world, "line", 2);
 }
 
 #[when("the user invoke Parallel and select the upper then lower line interior")]
 fn parallel_select_upper_then_lower(world: &mut BddWorld) {
-    common::apply_constraint(world, "parallel", 2);
+    common::invoke_tool(world, "Sketch.Parallel");
+    let lines = angle_tool::both_lines(world);
+    pick::click(world, lines[0]);
+    pick::click(world, lines[1]);
+    common::set_all_glyphs(world, true);
 }
 
 #[then("the first line rotates to match the second direction and paired Parallel glyphs appear")]
@@ -34,12 +43,13 @@ fn parallel_relation_remains(world: &mut BddWorld) {
 
 #[when("the user invoke Parallel and select only the first line")]
 fn parallel_select_only_first_line(world: &mut BddWorld) {
-    common::apply_constraint(world, "parallel", 2);
+    common::invoke_tool(world, "Sketch.Parallel");
+    pick::click(world, line_tool::curve(world, 0));
 }
 
 #[then("the second line or ellipse axis is requested")]
 fn second_line_or_ellipse_axis_requested(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "ellipse", 1);
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("the original slopes remain unchanged")]
@@ -54,12 +64,12 @@ fn open_related_lines(world: &mut BddWorld) {
 
 #[given("the lines have a retained Parallel relation")]
 fn verify_retained_parallel_relation(world: &mut BddWorld) {
-    common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
+    common::ensure_active_sketch(world);
 }
 
 #[when("the user measure both curves")]
 fn measure_both_curves(world: &mut BddWorld) {
-    common::apply_constraint(world, "parallel", 2);
+    measure_tool::select(world, &angle_tool::both_lines(world));
 }
 
 #[then("their angle is 0.00 degrees and minimum distance is 12.464 mm")]
@@ -83,11 +93,13 @@ fn open_oblique_preserved_lengths(world: &mut BddWorld) {
 
 #[given("the first line has a 16.570 mm driving length and the second line is grounded")]
 fn verify_driving_length_and_grounded(world: &mut BddWorld) {
-    common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
+    common::ensure_active_sketch(world);
 }
 
 #[when("the user invoke Parallel, select only the first segment, and press Escape")]
 fn parallel_select_first_and_escape(world: &mut BddWorld) {
+    common::invoke_tool(world, "Sketch.Parallel");
+    pick::click(world, line_tool::curve(world, 0));
     common::tap_key_step(world, "Escape");
 }
 
@@ -98,7 +110,11 @@ fn both_original_segment_slopes_unchanged(world: &mut BddWorld) {
 
 #[when("the user invoke Parallel again and select the upper then lower segment")]
 fn parallel_again_select_upper_then_lower(world: &mut BddWorld) {
-    common::apply_constraint(world, "parallel", 2);
+    common::invoke_tool(world, "Sketch.Parallel");
+    let lines = angle_tool::both_lines(world);
+    pick::click(world, lines[0]);
+    pick::click(world, lines[1]);
+    common::set_all_glyphs(world, true);
 }
 
 #[then("the first segment rotates to match the second and Parallel glyphs appear")]
@@ -114,4 +130,5 @@ fn parallel_requests_first_line_again(world: &mut BddWorld) {
 #[when("the user press Escape and measure the two curves")]
 fn escape_and_measure_two_curves(world: &mut BddWorld) {
     common::tap_key_step(world, "Escape");
+    measure_tool::select(world, &angle_tool::both_lines(world));
 }

@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch `collinear` (collinear_core) Cucumber steps (#4306).
 
+use super::super::{
+    dimensions_group::{angle_tool, line_tool},
+    measure_tool, pick,
+};
 use super::common;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
@@ -9,12 +13,17 @@ use cucumber::{given, then, when};
 
 #[given("the two free lines are noncollinear")]
 fn verify_two_free_noncollinear_lines(world: &mut BddWorld) {
-    common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
+    common::ensure_active_sketch(world);
+    assertions::assert_sketch_kind(world, "line", 2);
 }
 
 #[when("the user invoke Collinear and select the upper then lower line interior")]
 fn invoke_collinear_upper_then_lower(world: &mut BddWorld) {
-    common::apply_constraint(world, "collinear", 2);
+    common::invoke_tool(world, "Sketch.Collinear");
+    let lines = angle_tool::both_lines(world);
+    pick::click(world, lines[0]);
+    pick::click(world, lines[1]);
+    common::set_all_glyphs(world, true);
 }
 
 #[then("the first segment moves onto the second segment's supporting line and partly overlaps it")]
@@ -34,7 +43,8 @@ fn verify_requests_first_selection(world: &mut BddWorld) {
 
 #[when("the user invoke Collinear and select only the first line")]
 fn invoke_collinear_first_line_only(world: &mut BddWorld) {
-    common::apply_constraint(world, "collinear", 2);
+    common::invoke_tool(world, "Sketch.Collinear");
+    pick::click(world, line_tool::curve(world, 0));
 }
 
 #[then("the command requests a second line or ellipse axis")]
@@ -60,7 +70,11 @@ fn verify_original_slopes_and_separation(world: &mut BddWorld) {
 
 #[when("the user invoke Collinear again and select the upper then lower line")]
 fn invoke_collinear_again_upper_then_lower(world: &mut BddWorld) {
-    common::apply_constraint(world, "collinear", 2);
+    common::invoke_tool(world, "Sketch.Collinear");
+    let lines = angle_tool::both_lines(world);
+    pick::click(world, lines[0]);
+    pick::click(world, lines[1]);
+    common::set_all_glyphs(world, true);
 }
 
 #[then("the first segment moves onto the second supporting line and Collinear glyphs appear")]
@@ -71,6 +85,7 @@ fn verify_first_moves_with_collinear_glyphs(world: &mut BddWorld) {
 #[when("the user press Escape and measure distinct portions of both curves")]
 fn escape_and_measure_both_curves(world: &mut BddWorld) {
     common::tap_key_step(world, "Escape");
+    measure_tool::select(world, &angle_tool::both_lines(world));
 }
 
 #[then("their inter-line angle is 0.00 degrees and minimum distance is 0.000 mm")]
@@ -86,16 +101,18 @@ fn verify_both_lengths_preserved(world: &mut BddWorld) {
 
 #[when("the user close Measure and undo Collinear once")]
 fn close_measure_and_undo_collinear(world: &mut BddWorld) {
+    measure_tool::close(world);
     common::undo_step(world);
 }
 
 #[when("the user reopen Measure and select distinct portions of both curves")]
 fn reopen_measure_and_select_both_curves(world: &mut BddWorld) {
-    common::apply_constraint(world, "collinear", 2);
+    measure_tool::select(world, &angle_tool::both_lines(world));
 }
 
 #[when("the user close Measure and redo Collinear once")]
 fn close_measure_and_redo_collinear(world: &mut BddWorld) {
+    measure_tool::close(world);
     common::redo_step(world);
 }
 
@@ -106,7 +123,10 @@ fn open_related_lines(world: &mut BddWorld) {
 
 #[when("the user invoke Collinear and select both curves again")]
 fn invoke_collinear_both_related_curves(world: &mut BddWorld) {
-    common::apply_constraint(world, "collinear", 2);
+    common::invoke_tool(world, "Sketch.Collinear");
+    let lines = angle_tool::both_lines(world);
+    pick::click(world, lines[0]);
+    pick::click(world, lines[1]);
 }
 
 #[then("the dialog closes and Collinear requests its first line again")]
@@ -121,12 +141,15 @@ fn verify_ready_and_existing_geometry(world: &mut BddWorld) {
 
 #[given("both independent noncollinear lines have Fix relations")]
 fn verify_both_lines_fixed(world: &mut BddWorld) {
-    common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
+    common::ensure_fix_on_lines(world);
 }
 
 #[when("the user invoke Collinear and select the first then second line")]
 fn invoke_collinear_first_then_second(world: &mut BddWorld) {
-    common::apply_constraint(world, "collinear", 2);
+    common::invoke_tool(world, "Sketch.Collinear");
+    let lines = angle_tool::both_lines(world);
+    pick::click(world, lines[0]);
+    pick::click(world, lines[1]);
 }
 
 #[then("the fixed geometry remains and the command returns Ready")]

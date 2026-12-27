@@ -36,12 +36,21 @@ fn fixed_geometry_dialog_shown(world: &mut BddWorld) {
 
 #[when("Horizontal selects near its midpoint")]
 fn horizontal_select_midpoint(world: &mut BddWorld) {
-    common::apply_constraint(world, "horizontal", 1);
+    common::invoke_tool(world, "Sketch.Horizontal");
+    super::super::pick::click(
+        world,
+        super::super::dimensions_group::line_tool::middle(world, 0),
+    );
 }
 
 #[when("Escape cancels and Horizontal selects its interior away from midpoint")]
 fn escape_and_select_interior(world: &mut BddWorld) {
     common::tap_key_step(world, "Escape");
+    common::invoke_tool(world, "Sketch.Horizontal");
+    super::super::pick::click(
+        world,
+        super::super::dimensions_group::line_tool::curve(world, 0),
+    );
 }
 
 #[then("the first-selection prompt returns with the line visibly unchanged")]
@@ -56,7 +65,7 @@ fn verify_rotated_ellipse(world: &mut BddWorld) {
 
 #[when("Horizontal hovers its upper extremity")]
 fn horizontal_hovers_ellipse(world: &mut BddWorld) {
-    common::apply_constraint(world, "horizontal", 1);
+    common::invoke_tool(world, "Sketch.Horizontal");
 }
 
 #[then("the ellipse highlights green with a dashed major-axis preview")]
@@ -66,6 +75,7 @@ fn ellipse_hover_and_axis_preview(world: &mut BddWorld) {
 
 #[when("the ellipse is selected and Escape exits")]
 fn select_ellipse_and_escape(world: &mut BddWorld) {
+    common::apply_constraint(world, "horizontal", 1);
     common::tap_key_step(world, "Escape");
 }
 
@@ -77,6 +87,7 @@ fn ellipse_aligned_with_glyph(world: &mut BddWorld) {
 #[when("Undo then Redo are used")]
 fn undo_then_redo(world: &mut BddWorld) {
     common::undo_step(world);
+    common::redo_step(world);
 }
 
 #[then("its oblique form returns followed by its aligned form and glyph")]

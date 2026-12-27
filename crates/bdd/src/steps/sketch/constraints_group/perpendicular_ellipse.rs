@@ -14,6 +14,7 @@ use cucumber::{then, when};
 #[when("the user invoke Perpendicular and select the line then ellipse again")]
 fn invoke_perpendicular_line_then_ellipse(world: &mut BddWorld) {
     common::apply_constraint(world, "ground", 1);
+    common::invoke_tool(world, "Sketch.Perpendicular");
 }
 
 #[then("the ellipse rotates and paired Perpendicular glyphs appear")]
@@ -75,4 +76,5 @@ fn both_perpendicular_glyphs_disappear(world: &mut BddWorld) {
 #[when("the user undo and redo removal")]
 fn undo_and_redo_removal(world: &mut BddWorld) {
     common::undo_step(world);
+    common::redo_step(world);
 }
