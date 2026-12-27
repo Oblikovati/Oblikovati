@@ -286,19 +286,30 @@ impl SketchToolRecipe {
             let picked = self.resolve_point(toward, before, sketch, sheet)?;
             return self.at_typed_sizes(picked, before, typed, sheet);
         }
+        if let Some(pt) = self.resolve_tagged_point(raw, sketch, sheet)? {
+            return Ok(pt);
+        }
+        self.resolve_plain_point(raw, before, sheet)
+    }
+
+    fn resolve_tagged_point(
+        &self,
+        raw: &str,
+        sketch: &Sketch2D,
+        sheet: &ParameterSheet,
+    ) -> Result<Option<ToolPoint>, DomainError> {
         if let Some((position, curve)) = raw.split_once(ON_CURVE) {
             let curve = Some(self.entity_id(curve)?);
-            let at = self.position(position, sheet)?;
-            return Ok(ToolPoint {
+            return Ok(Some(ToolPoint {
                 curve,
-                ..ToolPoint::exact(at)
-            });
+                ..ToolPoint::exact(self.position(position, sheet)?)
+            }));
         }
         if let Some(position) = raw.strip_prefix(MOUSE_POSITION) {
-            return Ok(ToolPoint {
+            return Ok(Some(ToolPoint {
                 freedom: Freedom::Free,
                 ..ToolPoint::exact(self.position(position, sheet)?)
-            });
+            }));
         }
         if let Some(id) = raw.strip_prefix('#') {
             let id = self.entity_id(id)?;
@@ -306,11 +317,20 @@ impl SketchToolRecipe {
                 .point(id)
                 .map_err(crate::sketch::SketchError::into_domain_error)?
                 .position;
-            return Ok(ToolPoint {
+            return Ok(Some(ToolPoint {
                 owned: Some(id),
                 ..ToolPoint::exact(at)
-            });
+            }));
         }
+        Ok(None)
+    }
+
+    fn resolve_plain_point(
+        &self,
+        raw: &str,
+        before: Option<[f64; 2]>,
+        sheet: &ParameterSheet,
+    ) -> Result<ToolPoint, DomainError> {
         let at = match raw.strip_prefix('@') {
             Some(offset) => {
                 let before = before.unwrap_or([0.0, 0.0]);

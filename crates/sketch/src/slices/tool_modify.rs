@@ -232,17 +232,18 @@ impl SketchModification<'_> {
                 self.recipe
                     .refused("an arc and a line that meet at one point")
             })?;
-        SketchArcLineFillet {
+        let fillet = SketchArcLineFillet {
             arc,
             arc_end,
             line,
             line_end,
             radius,
             construction: self.recipe.construction,
-        }
-        .commit(self.sketch, self.ids)
-        .map(|blend| vec![blend])
-        .map_err(invalid)
+        };
+        fillet
+            .commit(self.sketch, self.ids)
+            .map(|b| vec![b])
+            .map_err(invalid)
     }
 
     fn transform(&mut self) -> Result<Vec<SketchEntityId>, DomainError> {
@@ -299,11 +300,7 @@ impl SketchModification<'_> {
                 method: SPLINE_FIT_SMOOTH,
             }
         };
-        let points = self
-            .points
-            .iter()
-            .map(|point| point_input(*point))
-            .collect();
+        let points = self.points.iter().map(|p| point_input(*p)).collect();
         let input = SketchPrimitiveCreation::Spline {
             points,
             kind,

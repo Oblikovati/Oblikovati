@@ -31,13 +31,18 @@ pub(crate) fn panel_has_control(spec: &PropertyPanelSpec, field_id: &str) -> boo
 }
 
 fn controls_for(recipe: &SketchToolRecipe) -> Vec<PanelControlSpec> {
-    let kind = recipe.kind;
     let mut controls = Vec::new();
     controls.extend(selector(recipe));
     controls.extend(step_fields(recipe).map(|field| {
         let value = recipe.fields.get(field.id).cloned().unwrap_or_default();
         field_control(field, value)
     }));
+    append_tool_toggles(recipe, &mut controls);
+    controls
+}
+
+fn append_tool_toggles(recipe: &SketchToolRecipe, controls: &mut Vec<PanelControlSpec>) {
+    let kind = recipe.kind;
     if kind == SketchToolKind::Polygon {
         controls.push(toggle(
             "circumscribed",
@@ -60,7 +65,6 @@ fn controls_for(recipe: &SketchToolRecipe) -> Vec<PanelControlSpec> {
     if draws_curves(kind) {
         controls.push(toggle("construction", "Construction", recipe.construction));
     }
-    controls
 }
 
 fn selector(recipe: &SketchToolRecipe) -> Option<PanelControlSpec> {

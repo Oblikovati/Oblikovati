@@ -185,29 +185,29 @@ fn draw_lines(
     Ok(made)
 }
 
+const NON_DRAW_TOOLS: &[SketchToolKind] = &[
+    SketchToolKind::Trim,
+    SketchToolKind::Extend,
+    SketchToolKind::Split,
+    SketchToolKind::Fillet,
+    SketchToolKind::Chamfer,
+    SketchToolKind::Stretch,
+    SketchToolKind::Scale,
+    SketchToolKind::Rotate,
+    SketchToolKind::Spline,
+    SketchToolKind::SplineControlVertex,
+    SketchToolKind::TangentArc,
+    SketchToolKind::TangentCircle,
+    SketchToolKind::Construction,
+    SketchToolKind::Format,
+    SketchToolKind::Doctor,
+];
+
 pub(super) fn draws_shape(recipe: &SketchToolRecipe) -> bool {
-    use SketchToolKind as K;
-    if recipe.kind == K::Centerline {
+    if recipe.kind == SketchToolKind::Centerline {
         return recipe.entities.is_empty();
     }
-    !matches!(
-        recipe.kind,
-        K::Trim
-            | K::Extend
-            | K::Split
-            | K::Fillet
-            | K::Chamfer
-            | K::Stretch
-            | K::Scale
-            | K::Rotate
-            | K::Spline
-            | K::SplineControlVertex
-            | K::TangentArc
-            | K::TangentCircle
-            | K::Construction
-            | K::Format
-            | K::Doctor
-    )
+    !NON_DRAW_TOOLS.contains(&recipe.kind)
 }
 
 pub(crate) fn solve_sketch_output(

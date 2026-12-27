@@ -152,18 +152,18 @@ pub(super) fn resolve_plane_frame(
     if let Some(origin_plane) = resolve_origin_plane(key) {
         return Ok(origin_plane);
     }
-    if let Some(p) = host.plane(key) {
-        return Ok(ResolvedPlane {
-            face_index: p.face_index,
-            origin: p.origin,
-            u_axis: p.u_axis,
-            v_axis: p.v_axis,
-            normal: p.normal,
-        });
-    }
-    Err(Error(format!(
-        "sketch3d.addSurfaceCurve: unknown plane or face ref {reference:?} (expected xy|xz|yz, origin/plane/<xy|xz|yz>, or an existing work plane/face ref)"
-    )))
+    let Some(p) = host.plane(key) else {
+        return Err(Error(format!(
+            "sketch3d.addSurfaceCurve: unknown plane or face ref {reference:?} (expected xy|xz|yz, origin/plane/<xy|xz|yz>, or an existing work plane/face ref)"
+        )));
+    };
+    Ok(ResolvedPlane {
+        face_index: p.face_index,
+        origin: p.origin,
+        u_axis: p.u_axis,
+        v_axis: p.v_axis,
+        normal: p.normal,
+    })
 }
 
 fn resolve_origin_plane(reference: &str) -> Option<ResolvedPlane> {

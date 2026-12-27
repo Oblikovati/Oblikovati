@@ -212,20 +212,16 @@ fn dispatch_command_lifecycle(
     method: &str,
     req: &[u8],
 ) -> Result<Vec<u8>, Error> {
-    if method == METHOD_SKETCH3_D_CREATE {
-        return lifecycle::create(ctx.sketches, ctx.ids, decode_args(method, req)?);
-    }
-    if method == METHOD_SKETCH3_D_DELETE {
-        return lifecycle::delete(ctx.sketches, decode_args(method, req)?);
-    }
-    if matches!(method, METHOD_SKETCH3_D_EDIT | METHOD_SKETCH3_D_EXIT_EDIT) {
-        return lifecycle::set_edit(
+    match method {
+        METHOD_SKETCH3_D_CREATE => {
+            lifecycle::create(ctx.sketches, ctx.ids, decode_args(method, req)?)
+        }
+        METHOD_SKETCH3_D_DELETE => lifecycle::delete(ctx.sketches, decode_args(method, req)?),
+        METHOD_SKETCH3_D_EDIT | METHOD_SKETCH3_D_EXIT_EDIT => lifecycle::set_edit(
             ctx.sketches,
             decode_args(method, req)?,
             method == METHOD_SKETCH3_D_EDIT,
-        );
-    }
-    match method {
+        ),
         METHOD_SKETCH3_D_SET_PROPERTY => {
             lifecycle::set_property(ctx.sketches, decode_args(method, req)?)
         }

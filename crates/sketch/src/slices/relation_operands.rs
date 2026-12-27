@@ -76,13 +76,15 @@ pub(super) fn geometric_creation(
         [first, second, axis] => symmetry(&kind, *first, *second, *axis),
         _ => None,
     };
-    creation.ok_or_else(|| {
-        let shapes: Vec<Shape> = selected.iter().map(|operand| operand.shape).collect();
-        DomainError::Validation {
-            subject: format!("sketch constraint {:?} of {ids:?} {shapes:?}", request.kind),
-            expected: "a constraint kind that relates entities of these shapes".into(),
-        }
-    })
+    creation.ok_or_else(|| invalid_constraint_error(&request.kind, ids, &selected))
+}
+
+fn invalid_constraint_error(kind: &str, ids: &[u64], selected: &[Operand]) -> DomainError {
+    let shapes: Vec<Shape> = selected.iter().map(|operand| operand.shape).collect();
+    DomainError::Validation {
+        subject: format!("sketch constraint {kind:?} of {ids:?} {shapes:?}"),
+        expected: "a constraint kind that relates entities of these shapes".into(),
+    }
 }
 
 fn relation(relation: PlanarConstraint) -> Option<Creation> {
@@ -99,19 +101,24 @@ fn one_operand(
     request: &AddConstraintArgs,
 ) -> Option<Creation> {
     let id = operand.id;
-    let horizontal = *kind == GEO_CONSTRAINT_HORIZONTAL;
-    let vertical = *kind == GEO_CONSTRAINT_VERTICAL;
+    let (h, v) = (
+        *kind == GEO_CONSTRAINT_HORIZONTAL,
+        *kind == GEO_CONSTRAINT_VERTICAL,
+    );
     match operand.shape {
         _ if *kind == GEO_CONSTRAINT_GROUND => Some(Creation::Ground { entity: id }),
         Shape::Point if *kind == GEO_CONSTRAINT_FIX => Some(Creation::Fix { point: id }),
         Shape::Circle if *kind == GEO_CONSTRAINT_FIX => Some(Creation::FixCircle { circle: id }),
-        Shape::Line if horizontal => relation(LineHorizontal { line: id }),
-        Shape::Line if vertical => relation(LineVertical { line: id }),
-        Shape::Ellipse if horizontal || vertical => relation(EllipseAxisAlignment {
-            ellipse: id,
-            major_axis: uses_major_axis(&request.use_ellipse_major_axis),
-            vertical,
-        }),
+        Shape::Line if h => relation(LineHorizontal { line: id }),
+        Shape::Line if v => relation(LineVertical { line: id }),
+        Shape::Ellipse if h || v => {
+            let major_axis = uses_major_axis(&request.use_ellipse_major_axis);
+            relation(EllipseAxisAlignment {
+                ellipse: id,
+                major_axis,
+                vertical: v,
+            })
+        }
         _ => None,
     }
 }
@@ -140,18 +147,10 @@ fn two_operands(
     second: Operand,
     request: &AddConstraintArgs,
 ) -> Option<Creation> {
+    if let Some(special) = special_two_operands(kind, first, second) {
+        return special;
+    }
     let curves = [first.id, second.id];
-    if *kind == GEO_CONSTRAINT_SMOOTH {
-        return are_smooth(first.shape, second.shape)
-            .then_some(Creation::Relation(Smooth { curves }));
-    }
-    if *kind == GEO_CONSTRAINT_CONCENTRIC {
-        let centered = first.shape.has_center() && second.shape.has_center();
-        return centered.then_some(Creation::Relation(Concentric { curves }));
-    }
-    if *kind == GEO_CONSTRAINT_TANGENT {
-        return tangent(first, second);
-    }
     match (first.shape, second.shape) {
         (Shape::Point, Shape::Point) => points(kind, curves),
         (Shape::Point, _) => point_on(kind, first.id, second),
@@ -162,6 +161,24 @@ fn two_operands(
         (Shape::Ellipse, _) | (_, Shape::Ellipse) => axes(kind, first, second, request),
         _ => None,
     }
+}
+
+fn special_two_operands(
+    kind: &GeometricConstraintKind,
+    first: Operand,
+    second: Operand,
+) -> Option<Option<Creation>> {
+    let curves = [first.id, second.id];
+    if *kind == GEO_CONSTRAINT_SMOOTH {
+        return Some(
+            are_smooth(first.shape, second.shape).then_some(Creation::Relation(Smooth { curves })),
+        );
+    }
+    if *kind == GEO_CONSTRAINT_CONCENTRIC {
+        let ok = first.shape.has_center() && second.shape.has_center();
+        return Some(ok.then_some(Creation::Relation(Concentric { curves })));
+    }
+    (*kind == GEO_CONSTRAINT_TANGENT).then(|| tangent(first, second))
 }
 
 fn are_smooth(first: Shape, second: Shape) -> bool {
@@ -244,13 +261,12 @@ fn axes(
         return relation(AxisCollinear { axes });
     }
     let perpendicular = *kind == GEO_CONSTRAINT_PERPENDICULAR;
-    if !perpendicular && *kind != GEO_CONSTRAINT_PARALLEL {
-        return None;
-    }
-    relation(AxisRelation {
-        axes,
-        perpendicular,
-    })
+    (perpendicular || *kind == GEO_CONSTRAINT_PARALLEL).then_some(Creation::Relation(
+        AxisRelation {
+            axes,
+            perpendicular,
+        },
+    ))
 }
 
 fn axis(operand: Operand, major_axis: bool) -> Option<SketchAxisOperand> {

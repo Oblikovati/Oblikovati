@@ -185,20 +185,17 @@ pub(super) fn include(
     host: &SpatialHostGeometry,
     request: IncludeSketch3DArgs,
 ) -> Result<Vec<u8>, Error> {
-    let refs = request.refs.unwrap_or_default();
     let mut recipe = spatial_at(sketches, request.sketch_index)?.recipe();
     let (mut created, mut healthy) = (Vec::new(), true);
-    for reference in &refs {
+    for reference in request.refs.as_deref().unwrap_or_default() {
         match push_included_ref(&mut recipe, ids, host, reference)? {
             Some(id) => created.push(id),
             None => healthy = false,
         }
     }
     commit_if_nonempty(sketches, &recipe, &created)?;
-    encode_reply(&IncludeSketch3DResult {
-        created: (!created.is_empty()).then_some(created),
-        healthy,
-    })
+    let created = (!created.is_empty()).then_some(created);
+    encode_reply(&IncludeSketch3DResult { created, healthy })
 }
 
 fn push_included_ref(
@@ -211,7 +208,7 @@ fn push_included_ref(
         Some(SpatialIncludeKind::Point(pos)) => Ok(Some(push_new_point(recipe, ids, pos)?.0)),
         Some(SpatialIncludeKind::Segment(a, b)) => {
             let key = reference.as_bytes().to_vec();
-            Ok(Some(push_included_segment(recipe, ids, a, b, key, true)?))
+            Ok(Some(push_included_segment(recipe, ids, [a, b], key, true)?))
         }
         Some(SpatialIncludeKind::Curve(curve)) => {
             include_edge_curve(recipe, ids, curve, reference).map(Some)
@@ -223,23 +220,24 @@ fn push_included_ref(
 fn push_included_segment(
     recipe: &mut SpatialSketchRecipe,
     ids: &mut RecipeIdAllocator,
-    a: [f64; 3],
-    b: [f64; 3],
+    [a, b]: [[f64; 3]; 2],
     source_edge_key: Vec<u8>,
     construction: bool,
 ) -> Result<u64, Error> {
-    let p0 = push_new_point(recipe, ids, a)?;
-    let p1 = push_new_point(recipe, ids, b)?;
-    let cid = alloc_entity_id(ids)?;
+    let endpoints = [
+        push_new_point(recipe, ids, a)?,
+        push_new_point(recipe, ids, b)?,
+    ];
+    let id = alloc_entity_id(ids)?;
     recipe.included_curves.push(SpatialSketchIncludedCurve {
-        id: cid,
-        endpoints: [p0, p1],
+        id,
+        endpoints,
         samples: vec![a, b],
         source_edge_key,
         link_broken: false,
         construction,
     });
-    Ok(cid.0)
+    Ok(id.0)
 }
 
 pub(super) fn include_sketch(
@@ -363,7 +361,7 @@ fn include_one_2d_line(
     let b = plane_model_point(geom, plane, line.endpoints[1])?;
     let key = format!("sketch2d:{}:{}", source.id().0, sid.0).into_bytes();
     let cons = geom.is_construction(sid).unwrap_or(false);
-    Ok(Some(push_included_segment(recipe, ids, a, b, key, cons)?))
+    Ok(Some(push_included_segment(recipe, ids, [a, b], key, cons)?))
 }
 
 fn plane_model_point(

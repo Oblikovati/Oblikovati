@@ -157,10 +157,8 @@ impl SketchConstraintTool {
             ("value", PanelValue::Expression(raw) | PanelValue::Text(raw)) => {
                 Some(self.set_value(raw.clone()))
             }
-            (MEASURE_FIELD, PanelValue::Choice(measure))
-                if MEASURES.contains(&measure.as_str()) =>
-            {
-                self.measure = measure.clone();
+            (MEASURE_FIELD, PanelValue::Choice(m)) if MEASURES.contains(&m.as_str()) => {
+                self.measure = m.clone();
                 Some(self.proceed("Option changed"))
             }
             ("driven", PanelValue::Toggle(on)) => {

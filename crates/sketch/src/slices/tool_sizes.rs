@@ -65,11 +65,14 @@ fn line_sizes(recipe: &SketchToolRecipe, placed: &PlacedShape) -> Vec<AddDimensi
     let arcs = recipe
         .points
         .iter()
-        .filter(|end| end.starts_with(TANGENT_ARC))
+        .filter(|e| e.starts_with(TANGENT_ARC))
         .count();
     let corners = placed.points.len() - arcs;
-    let ends = recipe.points.iter().enumerate().skip(1);
-    let mut sizes: BTreeMap<usize, [Option<&str>; 2]> = ends
+    let mut sizes: BTreeMap<usize, [Option<&str>; 2]> = recipe
+        .points
+        .iter()
+        .enumerate()
+        .skip(1)
         .map(|(end, raw)| (end - 1, typed_parts(raw).1))
         .collect();
     if corners == recipe.points.len() {
@@ -81,7 +84,7 @@ fn line_sizes(recipe: &SketchToolRecipe, placed: &PlacedShape) -> Vec<AddDimensi
     }
     sizes
         .into_iter()
-        .flat_map(|(line, pair)| line_dimensions(placed, corners, line, pair))
+        .flat_map(|(l, p)| line_dimensions(placed, corners, l, p))
         .collect()
 }
 
@@ -117,11 +120,13 @@ fn size_of(
     if kind == K::ThreePointArc && id == "primary" {
         return bound_dimension(SketchPlacementBinding::Distance([1, 2]), placed, typed);
     }
-    let label = size_label(kind, id);
-    let field = shape.fields.iter().find(|field| field.label == label)?;
+    let field = shape
+        .fields
+        .iter()
+        .find(|f| f.label == size_label(kind, id))?;
     let measured = match (kind, field.binding) {
-        (K::Circle | K::Polygon, SketchPlacementBinding::Diameter(curve)) => {
-            SketchPlacementBinding::Radius(curve)
+        (K::Circle | K::Polygon, SketchPlacementBinding::Diameter(c)) => {
+            SketchPlacementBinding::Radius(c)
         }
         (_, binding) => binding,
     };
@@ -147,23 +152,23 @@ fn bound_dimension(
     typed: &str,
 ) -> Option<AddDimensionArgs> {
     use SketchPlacementBinding as B;
-    let dist = |pair: [usize; 2], orient| {
+    let dist = |p: [usize; 2], o| {
         dimension(
             &DIM_CONSTRAINT_DISTANCE,
-            &pair.map(|p| placed.points[p]),
-            orient,
+            &p.map(|i| placed.points[i]),
+            o,
             typed,
         )
     };
-    let curve = |kind, member: usize| dimension(kind, &[placed.members[member]], "", typed);
+    let curve = |k, m: usize| dimension(k, &[placed.members[m]], "", typed);
     Some(match binding {
         B::Distance(pair) => dist(pair, "aligned"),
         B::HorizontalDistance(pair) => dist(pair, "horizontal"),
         B::VerticalDistance(pair) => dist(pair, "vertical"),
-        B::Radius(member) => curve(&DIM_CONSTRAINT_RADIUS, member),
-        B::Diameter(member) => curve(&DIM_CONSTRAINT_DIAMETER, member),
-        B::EllipseRadius(member) => curve(&DIM_CONSTRAINT_ELLIPSE_RADIUS, member),
-        B::LineAngle(member) => curve(&DIM_CONSTRAINT_ANGLE, member),
+        B::Radius(m) => curve(&DIM_CONSTRAINT_RADIUS, m),
+        B::Diameter(m) => curve(&DIM_CONSTRAINT_DIAMETER, m),
+        B::EllipseRadius(m) => curve(&DIM_CONSTRAINT_ELLIPSE_RADIUS, m),
+        B::LineAngle(m) => curve(&DIM_CONSTRAINT_ANGLE, m),
         B::SteeringAngle | B::SteeringLength | B::ArcSweep(_) => return None,
     })
 }

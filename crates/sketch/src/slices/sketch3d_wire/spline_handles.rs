@@ -31,24 +31,20 @@ fn validate_spline_fit_index(
     recipe: &SpatialSketchRecipe,
     request: &SetSplineHandleArgs,
 ) -> Result<usize, Error> {
-    let spline = recipe
-        .splines
-        .iter()
-        .find(|s| s.id.0 == request.spline)
-        .ok_or_else(|| {
-            Error(format!(
-                "sketch3d.setSplineHandle: entity {} is not a spline in 3D sketch {}",
-                request.spline, request.sketch_index
-            ))
-        })?;
+    let Some(spline) = recipe.splines.iter().find(|s| s.id.0 == request.spline) else {
+        return Err(Error(format!(
+            "sketch3d.setSplineHandle: entity {} is not a spline in 3D sketch {}",
+            request.spline, request.sketch_index
+        )));
+    };
+    let len = spline.control_vertices.len();
     usize::try_from(request.fit_point_index)
         .ok()
-        .filter(|&i| i < spline.control_vertices.len())
+        .filter(|&i| i < len)
         .ok_or_else(|| {
             Error(format!(
-                "sketch3d.setSplineHandle: fitPointIndex {} out of range (expected 0..{})",
-                request.fit_point_index,
-                spline.control_vertices.len()
+                "sketch3d.setSplineHandle: fitPointIndex {} out of range (expected 0..{len})",
+                request.fit_point_index
             ))
         })
 }
