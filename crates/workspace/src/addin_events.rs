@@ -211,4 +211,25 @@ impl<F: DocumentFiles> Workspace<F> {
         let mut commands = self.state.catalog().descriptors().into_iter();
         commands.any(|command| command.is_addin && command.id == id)
     }
+
+    /// Publish `CommandStarted` and committed `CommandEnded` events after a catalog command succeeds.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// ws.record_catalog_command_executed("View.ZoomAll");
+    /// assert_eq!(ws.take_addin_events().len(), 2);
+    /// ```
+    pub fn record_catalog_command_executed(&mut self, id: &str) {
+        self.state
+            .events_mut()
+            .publish(DomainEvent::CommandStarted {
+                command_id: id.to_owned(),
+            });
+        self.state.events_mut().publish(DomainEvent::CommandEnded {
+            command_id: id.to_owned(),
+            committed: true,
+        });
+    }
 }

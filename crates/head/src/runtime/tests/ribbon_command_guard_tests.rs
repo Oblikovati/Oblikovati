@@ -141,3 +141,23 @@ fn each_command_name_of_a_scenario_step_starts_work_or_is_listed_as_missing() {
     let missing = names_without_work(&names);
     assert_eq!(missing, STEP_COMMANDS_WITHOUT_WORK, "commands without work");
 }
+
+#[test]
+fn every_live_catalog_command_starts_work() {
+    let _guard = lock_gui_runtime();
+    let names: BTreeSet<String> = {
+        let rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.171.0").unwrap();
+        rt.workspace()
+            .catalog()
+            .descriptors()
+            .iter()
+            .map(|d| d.id.clone())
+            .collect()
+    };
+    let missing = names_without_work(&names);
+    assert_eq!(
+        missing,
+        ["Tools.MaterialBrowser"],
+        "unexpected live catalog commands without work in DesktopRuntime"
+    );
+}

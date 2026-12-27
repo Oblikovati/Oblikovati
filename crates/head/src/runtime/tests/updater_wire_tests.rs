@@ -162,3 +162,34 @@ fn a_refused_command_tells_the_wire_client_the_real_cause() {
     );
     assert!(execute("View.Nothing").contains("unknown command"));
 }
+
+#[test]
+fn refused_or_unimplemented_wire_commands_do_not_emit_false_command_ended_events() {
+    let _gui = super::lock_gui_runtime();
+    let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.172.0").unwrap();
+    super::call_wire(
+        &mut rt,
+        oblikovati_api::wire::METHOD_DOCUMENTS_CREATE,
+        serde_json::json!({"type": "part"}),
+    );
+    rt.workspace_mut().take_addin_events();
+
+    for id in [
+        "Create.Decal",
+        "Surface.CenterPivot",
+        "Tools.MaterialBrowser",
+        "Sketch.Line",
+    ] {
+        let args = serde_json::to_vec(&serde_json::json!({ "id": id })).unwrap();
+        let mut capture = super::dummy_capture;
+        let err = rt
+            .dispatch_wire("commands.execute", &args, &mut capture)
+            .expect_err(&format!("expected {id:?} to fail"));
+        assert!(!err.to_string().is_empty());
+        let events = rt.workspace_mut().take_addin_events();
+        assert!(
+            events.is_empty(),
+            "refused command {id:?} must not emit CommandStarted/CommandEnded events: {events:?}"
+        );
+    }
+}

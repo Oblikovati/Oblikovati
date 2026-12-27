@@ -267,14 +267,9 @@ impl<F: oblikovati_workspace::DocumentFiles> super::DesktopRuntime<F> {
         if in_catalog {
             return self.execute_catalog_wire_command(command_id, request, capture);
         }
-        let Err(cause) = self.start_command(command_id) else {
-            return encode_ok_wire_reply();
-        };
-        // The catalog does not list each command of the window. Its "not found" would hide why
-        // a known command does not start (#4395).
-        let method = oblikovati_api::wire::METHOD_COMMANDS_EXECUTE;
-        self.call_display_host(method, request, capture)
-            .map_err(|_| oblikovati_api::Error(cause))
+        self.start_command(command_id)
+            .map_err(oblikovati_api::Error)?;
+        encode_ok_wire_reply()
     }
 
     fn execute_catalog_wire_command(
@@ -283,16 +278,26 @@ impl<F: oblikovati_workspace::DocumentFiles> super::DesktopRuntime<F> {
         request: &[u8],
         capture: &mut CaptureFn<'_>,
     ) -> Result<Vec<u8>, oblikovati_api::Error> {
-        let reply = self.call_display_host(
-            oblikovati_api::wire::METHOD_COMMANDS_EXECUTE,
-            request,
-            capture,
-        )?;
-        if !self.workspace.is_addin_command(command_id) {
-            self.start_command(command_id)
-                .map_err(oblikovati_api::Error)?;
+        if self.workspace.is_addin_command(command_id) {
+            let method = oblikovati_api::wire::METHOD_COMMANDS_EXECUTE;
+            return self.call_display_host(method, request, capture);
         }
-        Ok(reply)
+        self.validate_catalog_command(command_id)?;
+        self.start_command(command_id)
+            .map_err(oblikovati_api::Error)?;
+        self.workspace.record_catalog_command_executed(command_id);
+        encode_ok_wire_reply()
+    }
+
+    fn validate_catalog_command(&self, command_id: &str) -> Result<(), oblikovati_api::Error> {
+        let check = oblikovati_api::wire::ExecuteCommandArgs {
+            id: command_id.to_owned(),
+        };
+        self.workspace
+            .catalog()
+            .execute(&check)
+            .map(|_| ())
+            .map_err(|c| oblikovati_api::Error(format!("commands.execute: {c}")))
     }
 
     fn has_exact_catalog_command(&self, command_id: &str) -> bool {
