@@ -99,9 +99,8 @@ fn resolve_one_brep_ref(
     }
     let clean = trimmed
         .strip_prefix("face:")
-        .or_else(|| trimmed.strip_prefix("edge:"))
-        .unwrap_or(trimmed);
-    resolve_key_polylines(doc, svc, bodies, clean)
+        .or_else(|| trimmed.strip_prefix("edge:"));
+    resolve_key_polylines(doc, svc, bodies, clean.unwrap_or(trimmed))
 }
 
 fn parse_ref_idx(trimmed: &str, prefix: &str) -> Option<usize> {
@@ -174,17 +173,21 @@ fn sample_edge_polyline(
     let Some(range) = query_edge_range(doc, svc, body_index, edge_key) else {
         return Vec::new();
     };
-    let inputs: Vec<f64> = (0..=16)
-        .map(|i| range[0] + (range[1] - range[0]) * (i as f64 / 16.0))
-        .collect();
-    let args = edge_eval_args(body_index, edge_key, inputs);
-    let Some(res): Option<BodyEdgeEvaluateResult> =
-        call_part(doc, svc, METHOD_BODY_EDGE_EVALUATE, &args)
-    else {
-        return Vec::new();
-    };
-    let pts: Vec<[f64; 3]> = res.points.unwrap_or_default().as_chunks::<3>().0.to_vec();
+    let args = edge_eval_args(body_index, edge_key, edge_sample_inputs(range));
+    let res: Option<BodyEdgeEvaluateResult> = call_part(doc, svc, METHOD_BODY_EDGE_EVALUATE, &args);
+    let pts: Vec<[f64; 3]> = res
+        .and_then(|r| r.points)
+        .unwrap_or_default()
+        .as_chunks::<3>()
+        .0
+        .to_vec();
     (!pts.is_empty()).then_some(vec![pts]).unwrap_or_default()
+}
+
+fn edge_sample_inputs(range: [f64; 2]) -> Vec<f64> {
+    (0..=16)
+        .map(|i| range[0] + (range[1] - range[0]) * (i as f64 / 16.0))
+        .collect()
 }
 
 fn edge_eval_args(body_index: i64, edge_key: &str, inputs: Vec<f64>) -> BodyEdgeEvaluateArgs {

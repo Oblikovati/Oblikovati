@@ -133,20 +133,29 @@ impl WorkspaceState {
         let Some(source) = source else {
             return Ok(None);
         };
-        let part = evaluated_source_part(self, source);
-        let part = part.map_err(|cause| WorkspaceError::Invalid(cause.to_string()))?;
-        if let Some(part) = part {
+        if let Some(part) = evaluated_source_part(self, source)
+            .map_err(|cause| WorkspaceError::Invalid(cause.to_string()))?
+        {
             return Ok(Some(Snapshot::Part(part)));
         }
+        self.current_assembly_model(source)
+    }
+
+    fn current_assembly_model(
+        &mut self,
+        source: DocumentId,
+    ) -> Result<Option<Snapshot>, WorkspaceError> {
         let is_assembly = self
             .document(source)
-            .and_then(OpenDocument::as_assembly)
-            .is_some();
+            .is_some_and(|d| d.as_assembly().is_some());
         if is_assembly && self.dependencies().assembly_snapshot(source).is_none() {
             self.evaluate_assembly(source)?;
         }
-        let assembly = self.dependencies().assembly_snapshot(source).cloned();
-        Ok(assembly.map(Snapshot::Assembly))
+        Ok(self
+            .dependencies()
+            .assembly_snapshot(source)
+            .cloned()
+            .map(Snapshot::Assembly))
     }
 
     /// Show the views of the active sheet of the drawing `id`, and keep them for its readers.

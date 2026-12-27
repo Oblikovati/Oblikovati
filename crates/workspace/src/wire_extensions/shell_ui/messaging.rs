@@ -188,19 +188,25 @@ impl PanelStore {
         let asked = self.asked_prompt(prompt, &answer)?;
         let remembered = remembered && asked.restriction == PROMPT_ALLOW_REMEMBER;
         if remembered {
-            let id = prompt.to_owned();
-            self.memory.answers.insert(id, answer.clone());
+            let key = prompt.to_owned();
+            self.memory.answers.insert(key, answer.clone());
         }
         self.specs.prompts.retain(|open| open.id != prompt);
-        self.tell(PromptAnsweredEvent {
-            type_: EVENT_PROMPT_ANSWERED.into(),
-            id: prompt.into(),
-            answer,
-            remembered,
-        });
+        self.tell(prompt_answered_event(prompt, answer, remembered));
         Ok(())
     }
+}
 
+fn prompt_answered_event(prompt: &str, answer: String, remembered: bool) -> PromptAnsweredEvent {
+    PromptAnsweredEvent {
+        type_: EVENT_PROMPT_ANSWERED.into(),
+        id: prompt.into(),
+        answer,
+        remembered,
+    }
+}
+
+impl PanelStore {
     /// The open prompt that has a button with this answer.
     fn asked_prompt(&self, prompt: &str, answer: &String) -> Result<&ShowPromptArgs, Error> {
         let mut open = self.specs.prompts.iter();

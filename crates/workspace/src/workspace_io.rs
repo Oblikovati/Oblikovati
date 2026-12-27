@@ -100,14 +100,31 @@ fn open_part(
     guids: &mut dyn GuidSource,
     undo: usize,
 ) -> Result<OpenDocument, WorkspaceError> {
-    let is_inventor_part = oblikovati_storage::is_ole_compound_file(bytes);
-    let doc = if is_inventor_part {
+    let mut doc = decode_part_bytes(bytes, pkg)?;
+    let id = restore_identity(pkg, version, guids)?;
+    prepare_opened_part(&mut doc, document, pkg, &id);
+    let session = DocumentSession::new(doc, Some(path), id, undo, true);
+    Ok(OpenDocument::Part(Box::new(session)))
+}
+
+fn decode_part_bytes(
+    bytes: &[u8],
+    pkg: &RawDocumentPackage,
+) -> Result<PartDocument, WorkspaceError> {
+    if oblikovati_storage::is_ole_compound_file(bytes) {
         PartCodec::load_opd(bytes)
     } else {
         PartDocument::decode_package(pkg)
-    };
-    let mut doc = doc.map_err(codec_err)?;
-    let id = restore_identity(pkg, version, guids)?;
+    }
+    .map_err(codec_err)
+}
+
+fn prepare_opened_part(
+    doc: &mut PartDocument,
+    document: DocumentId,
+    pkg: &RawDocumentPackage,
+    id: &FileIdentity,
+) {
     // The codec gives each part the same identifier; the workspace keeps this one under `document`.
     doc.base_mut().set_id(document);
     if pkg.section(PartCodec::NAMING_GUID).is_none() {
@@ -115,13 +132,6 @@ fn open_part(
     }
     let _ = doc.on_parameters_changed(&[]);
     doc.base_mut().mark_clean();
-    Ok(OpenDocument::Part(Box::new(DocumentSession::new(
-        doc,
-        Some(path),
-        id,
-        undo,
-        true,
-    ))))
 }
 
 fn open_assembly(
@@ -207,25 +217,60 @@ pub(crate) fn encode_for_save(
 ) -> Result<(FileIdentity, Vec<u8>), WorkspaceError> {
     let mut pkg = encode_domain_package(doc, ctx.views)?;
     apply_display_name(&mut pkg, doc, ctx.display_name_override);
-    if kind_persists_camera(doc.kind())
-        && let Some(saved) = to_saved_camera(ctx.camera.0, ctx.camera.1)
-    {
-        pkg = pkg.with_saved_camera(Some(&saved)).map_err(codec_err)?;
-    }
+    pkg = apply_saved_camera(pkg, doc.kind(), ctx.camera)?;
     if let Some(copy) = ctx.copy {
         apply_sub_type(&mut pkg, &copy.sub_type);
     }
-    let digest = Some(recipe_digest(&pkg)?);
-    let identity = doc.identity();
-    let next = match ctx.copy {
-        Some(_) => identity.prepare_copy_for_recipe(digest, ctx.version, ctx.guids),
-        None => identity.prepare_save(digest, ctx.version, ctx.guids),
-    };
-    let next = next.map_err(id_err)?;
-    stamp_identity(&mut pkg, &next)?;
-    stamp_naming_guid(&mut pkg, doc, &next);
-    apply_picture(&mut pkg, ctx.picture);
+    let next = prepare_save_identity(
+        doc.identity(),
+        &pkg,
+        ctx.copy.is_some(),
+        ctx.version,
+        ctx.guids,
+    )?;
+    stamp_saved_package(&mut pkg, doc, &next, ctx.picture)?;
     Ok((next, pkg.encode().map_err(codec_err)?))
+}
+
+fn stamp_saved_package(
+    pkg: &mut RawDocumentPackage,
+    doc: &OpenDocument,
+    next: &FileIdentity,
+    picture: Option<&Option<SavedPicture>>,
+) -> Result<(), WorkspaceError> {
+    stamp_identity(pkg, next)?;
+    stamp_naming_guid(pkg, doc, next);
+    apply_picture(pkg, picture);
+    Ok(())
+}
+
+fn prepare_save_identity(
+    identity: &FileIdentity,
+    pkg: &RawDocumentPackage,
+    is_copy: bool,
+    version: &str,
+    guids: &mut dyn GuidSource,
+) -> Result<FileIdentity, WorkspaceError> {
+    let digest = Some(recipe_digest(pkg)?);
+    if is_copy {
+        identity.prepare_copy_for_recipe(digest, version, guids)
+    } else {
+        identity.prepare_save(digest, version, guids)
+    }
+    .map_err(id_err)
+}
+
+fn apply_saved_camera(
+    pkg: RawDocumentPackage,
+    kind: DocumentKind,
+    camera: (&CameraState, ProjectionTypeEnum),
+) -> Result<RawDocumentPackage, WorkspaceError> {
+    if kind_persists_camera(kind)
+        && let Some(saved) = to_saved_camera(camera.0, camera.1)
+    {
+        return pkg.with_saved_camera(Some(&saved)).map_err(codec_err);
+    }
+    Ok(pkg)
 }
 
 /// `views` holds the curves of a drawing for its file.

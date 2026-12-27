@@ -54,6 +54,10 @@ pub(super) fn files_get(ws: &WorkspaceState, request: &[u8]) -> Result<Vec<u8>, 
     encode_wire_reply(&build_file_info(ws, args.full_file_name, &docs))
 }
 
+fn opt_guid(g: Option<impl std::fmt::Display>) -> String {
+    g.map_or_else(String::new, |v| v.to_string())
+}
+
 fn build_file_info(ws: &WorkspaceState, full_file_name: String, docs: &[DocumentId]) -> FileInfo {
     let identity = ws.document(docs[0]).expect("matched doc").identity();
     let referenced = docs
@@ -62,14 +66,8 @@ fn build_file_info(ws: &WorkspaceState, full_file_name: String, docs: &[Document
     FileInfo {
         full_file_name,
         internal_name: identity.internal_name.to_string(),
-        revision_id: identity
-            .revision_id
-            .map(|g| g.to_string())
-            .unwrap_or_default(),
-        database_revision_id: identity
-            .database_revision_id
-            .map(|g| g.to_string())
-            .unwrap_or_default(),
+        revision_id: opt_guid(identity.revision_id),
+        database_revision_id: opt_guid(identity.database_revision_id),
         save_counter: identity.save_counter as i64,
         version_created: identity.version_created.clone(),
         version_saved: identity.version_saved.clone(),
@@ -94,19 +92,26 @@ pub(super) fn files_replace_ref(ws: &mut WorkspaceState, request: &[u8]) -> Resu
     let docs = matching_file_docs(ws, &args.full_file_name)?;
     validate_replace_ref(&build_file_refs(ws, docs[0]), &args)?;
     replace_reference(ws, docs[0], [&args.requested_name, &args.new_file_name])?;
-    ws.host_ext
+    ws.aux
+        .host_ext
         .replaced_refs
         .insert((docs[0], args.new_file_name.clone()));
-    let entry = build_file_refs(ws, docs[0])
+    encode_wire_reply(&find_updated_ref(ws, docs[0], &args.new_file_name)?)
+}
+
+fn find_updated_ref(
+    ws: &WorkspaceState,
+    doc_id: DocumentId,
+    new_name: &str,
+) -> Result<FileReferenceInfo, Error> {
+    build_file_refs(ws, doc_id)
         .into_iter()
-        .find(|r| same_file_path(&r.full_file_name, &args.new_file_name))
+        .find(|r| same_file_path(&r.full_file_name, new_name))
         .ok_or_else(|| {
             Error(format!(
-                "files.replaceReference: updated {:?} not found",
-                args.new_file_name
+                "files.replaceReference: updated {new_name:?} not found"
             ))
-        })?;
-    encode_wire_reply(&entry)
+        })
 }
 
 fn validate_replace_ref(
@@ -160,7 +165,7 @@ fn file_ref_info(ws: &WorkspaceState, id: DocumentId, resolved: String) -> FileR
 }
 
 fn is_replaced(ws: &WorkspaceState, id: DocumentId, target: &str) -> bool {
-    let mut repaired = ws.host_ext.replaced_refs.iter();
+    let mut repaired = ws.aux.host_ext.replaced_refs.iter();
     repaired.any(|(owner, name)| *owner == id && same_file_path(name, target))
 }
 
@@ -174,18 +179,39 @@ fn replace_reference(
         .document(id)
         .is_some_and(|doc| doc.as_drawing().is_some())
     {
-        let full_document_name = new.to_owned();
-        let args = encode_wire_reply(&SetModelReferenceArgs { full_document_name })?;
-        return set_drawing_model(ws, id, &String::from_utf8_lossy(&args));
+        return replace_drawing_reference(ws, id, new);
     }
+    replace_assembly_reference(ws, id, old, new)
+}
+
+fn replace_assembly_reference(
+    ws: &mut WorkspaceState,
+    id: DocumentId,
+    old: &str,
+    new: &str,
+) -> Result<(), Error> {
     let edited = ws.edit_assembly(id, "Replace Reference", |assembly| {
-        let all = assembly.occurrences().iter();
-        let uses = all.filter(|one| same_file_path(&one.component, old));
-        let uses: Vec<u64> = uses.map(|one| one.session_id).collect();
+        let uses: Vec<u64> = assembly
+            .occurrences()
+            .iter()
+            .filter(|one| same_file_path(&one.component, old))
+            .map(|one| one.session_id)
+            .collect();
         uses.into_iter()
             .try_for_each(|occurrence| assembly.replace_occurrence(occurrence, new))
     });
     edited.map(|_| ()).map_err(|cause| Error(cause.to_string()))
+}
+
+fn replace_drawing_reference(
+    ws: &mut WorkspaceState,
+    id: DocumentId,
+    new: &str,
+) -> Result<(), Error> {
+    let args = encode_wire_reply(&SetModelReferenceArgs {
+        full_document_name: new.to_owned(),
+    })?;
+    set_drawing_model(ws, id, &String::from_utf8_lossy(&args))
 }
 
 fn collect_raw_refs(doc: &OpenDocument) -> Vec<String> {

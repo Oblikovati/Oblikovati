@@ -58,28 +58,14 @@ impl HostServicesState {
         if method == METHOD_LOGS_TAIL {
             return;
         }
-        let time_millis = system_time_now()
-            .duration_since(UNIX_EPOCH)
-            .map(|d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
-            .unwrap_or(0);
         let seq = self.next_log_seq;
         self.next_log_seq += 1;
         if self.logs.len() >= MAX_LOG_RECORDS {
             self.logs.remove(0);
             self.dropped_logs += 1;
         }
-        self.logs.push(LogRecord {
-            seq,
-            time_millis,
-            level: level.into(),
-            method: method.into(),
-            duration_micros: 0,
-            ok,
-            message: if ok { message.clone() } else { String::new() },
-            error: if ok { String::new() } else { message },
-            panic: String::new(),
-            stack: String::new(),
-        });
+        self.logs
+            .push(build_log_record(seq, level, method, ok, message));
     }
 
     pub(crate) fn dispatch(
@@ -168,33 +154,56 @@ impl HostServicesState {
     }
 
     fn tail_logs(&self, request: &[u8]) -> Result<Vec<u8>, Error> {
-        let args: LogsTailArgs = if request.is_empty() {
-            LogsTailArgs::default()
-        } else {
-            decode(METHOD_LOGS_TAIL, request)?
-        };
-        let min_level = log_level_rank(&args.level);
-        let limit = if args.max > 0 {
-            usize::try_from(args.max).unwrap_or(usize::MAX)
-        } else {
-            usize::MAX
-        };
-        let records: Vec<LogRecord> = self
-            .logs
-            .iter()
-            .filter(|rec| rec.seq > args.since_seq && log_level_rank(&rec.level) >= min_level)
-            .take(limit)
-            .cloned()
-            .collect();
-        let next_seq = records
-            .last()
-            .map(|rec| rec.seq)
-            .unwrap_or(self.next_log_seq.saturating_sub(1));
+        let args = decode_tail_args(request)?;
+        let records = self.collect_logs(&args);
+        let fallback = self.next_log_seq.saturating_sub(1);
+        let next_seq = records.last().map_or(fallback, |rec| rec.seq);
         encode(&LogsResult {
             records: Some(records),
             next_seq,
             dropped: self.dropped_logs,
         })
+    }
+
+    fn collect_logs(&self, args: &LogsTailArgs) -> Vec<LogRecord> {
+        let min_level = log_level_rank(&args.level);
+        let limit = usize::try_from(args.max)
+            .ok()
+            .filter(|&n| n > 0)
+            .unwrap_or(usize::MAX);
+        self.logs
+            .iter()
+            .filter(|rec| rec.seq > args.since_seq && log_level_rank(&rec.level) >= min_level)
+            .take(limit)
+            .cloned()
+            .collect()
+    }
+}
+
+fn decode_tail_args(request: &[u8]) -> Result<LogsTailArgs, Error> {
+    if request.is_empty() {
+        Ok(LogsTailArgs::default())
+    } else {
+        decode(METHOD_LOGS_TAIL, request)
+    }
+}
+
+fn build_log_record(seq: u64, level: &str, method: &str, ok: bool, message: String) -> LogRecord {
+    let time_millis = system_time_now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
+        .unwrap_or(0);
+    LogRecord {
+        seq,
+        time_millis,
+        level: level.into(),
+        method: method.into(),
+        duration_micros: 0,
+        ok,
+        message: if ok { message.clone() } else { String::new() },
+        error: if ok { String::new() } else { message },
+        panic: String::new(),
+        stack: String::new(),
     }
 }
 

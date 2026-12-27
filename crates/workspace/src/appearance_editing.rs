@@ -111,7 +111,7 @@ impl<F: DocumentFiles> Workspace<F> {
     pub fn open_appearance_edit(&mut self, id: &str) -> Result<(), String> {
         let (document, assets) = self.state.appearance_assets()?;
         let draft = AppearanceDraft::open(&assets, id)?;
-        self.state.appearance_edit = Some(AppearanceEdit { document, draft });
+        self.state.aux.appearance_edit = Some(AppearanceEdit { document, draft });
         Ok(())
     }
 
@@ -124,7 +124,7 @@ impl<F: DocumentFiles> Workspace<F> {
     /// ```
     pub fn appearance_edit(&self) -> Option<(&str, &dyn AppearanceEditing)> {
         let active = self.active_document_id();
-        let edit = self.state.appearance_edit.as_ref();
+        let edit = self.state.aux.appearance_edit.as_ref();
         let edit = edit.filter(|edit| Some(edit.document) == active)?;
         Some((edit.draft.id(), &edit.draft))
     }
@@ -138,7 +138,7 @@ impl<F: DocumentFiles> Workspace<F> {
     /// ```
     pub fn appearance_edit_mut(&mut self) -> Result<&mut dyn AppearanceEditing, String> {
         let active = self.active_document_id();
-        let edit = self.state.appearance_edit.as_mut();
+        let edit = self.state.aux.appearance_edit.as_mut();
         let edit = edit.filter(|edit| Some(edit.document) == active);
         let edit = edit.ok_or("appearance: expected an open edit in the active document")?;
         Ok(&mut edit.draft)
@@ -152,11 +152,11 @@ impl<F: DocumentFiles> Workspace<F> {
     /// assert!(ws.apply_appearance_edit().is_err());
     /// ```
     pub fn apply_appearance_edit(&mut self) -> Result<(), String> {
-        let edit = self.state.appearance_edit.take();
+        let edit = self.state.aux.appearance_edit.take();
         let mut edit = edit.ok_or("appearance: expected an open edit, got none")?;
         let change = |assets: &mut DocumentAssets| edit.draft.apply(assets);
         let done = self.state.change_appearances("Edit Appearance", change);
-        self.state.appearance_edit = Some(edit);
+        self.state.aux.appearance_edit = Some(edit);
         done
     }
 
@@ -168,6 +168,6 @@ impl<F: DocumentFiles> Workspace<F> {
     /// ws.close_appearance_edit();
     /// ```
     pub fn close_appearance_edit(&mut self) {
-        self.state.appearance_edit = None;
+        self.state.aux.appearance_edit = None;
     }
 }

@@ -68,22 +68,30 @@ pub(crate) fn region_report(
     })?;
     let unit = units.preferred_name(Dimension::Length);
     let scale = units.to_preferred(Quantity::new(1.0, Dimension::Length));
-    let scaled = |values: &Option<Vec<f64>>, power: i32| {
-        let values = values.iter().flatten();
-        let values = values.map(|value| rounded(value * scale.powi(power)));
-        values.collect::<Vec<_>>().join(", ")
-    };
-    Ok(format!(
+    Ok(format_region_report(&region, unit, scale))
+}
+
+fn format_region_report(region: &RegionPropertiesResult, unit: &str, scale: f64) -> String {
+    format!(
         "Region Properties: area {} {unit}^2, perimeter {} {unit}, centroid ({}) {unit}, \
          moments of inertia Ixx, Iyy, Ixy ({}) {unit}^4, \
          principal moments ({}) {unit}^4 at {} deg",
         rounded(region.area * scale.powi(2)),
         rounded(region.perimeter * scale),
-        scaled(&region.centroid, 1),
-        scaled(&region.moments_of_inertia, 4),
-        scaled(&region.principal_moments, 4),
+        scaled_csv(&region.centroid, scale, 1),
+        scaled_csv(&region.moments_of_inertia, scale, 4),
+        scaled_csv(&region.principal_moments, scale, 4),
         rounded(region.rotation_angle.to_degrees()),
-    ))
+    )
+}
+
+fn scaled_csv(values: &Option<Vec<f64>>, scale: f64, power: i32) -> String {
+    values
+        .iter()
+        .flatten()
+        .map(|v| rounded(v * scale.powi(power)))
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 /// At most four decimals, without zeros at the end.

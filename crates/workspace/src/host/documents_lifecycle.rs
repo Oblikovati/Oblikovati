@@ -80,18 +80,23 @@ fn save_copy_as<F: DocumentFiles>(
 ) -> Result<Vec<u8>, Error> {
     let args: SaveCopyAsArgs = decode_wire_arguments(METHOD_DOCUMENTS_SAVE_COPY_AS, request)?;
     let id = resolve_doc_id(&ws.state, args.document)?;
-    let dest = args.target_file_name.trim();
-    if dest.is_empty() {
-        return Err(Error(
-            "documents.saveCopyAs: targetFileName must not be empty".into(),
-        ));
-    }
+    let dest = require_copy_target(&args.target_file_name)?;
     let metadata = args.metadata.map(|given| *given).unwrap_or_default();
     refuse_template(&metadata)?;
     let warnings = ws
         .save_document_copy(id, (Path::new(dest), &metadata), version, guids)
         .map_err(|e| Error(e.to_string()))?;
     encode_saved_copy(id, dest, warnings)
+}
+
+fn require_copy_target(raw: &str) -> Result<&str, Error> {
+    let dest = raw.trim();
+    if dest.is_empty() {
+        return Err(Error(
+            "documents.saveCopyAs: targetFileName must not be empty".into(),
+        ));
+    }
+    Ok(dest)
 }
 
 fn encode_saved_copy(
@@ -177,21 +182,24 @@ fn run_batch_item<F: DocumentFiles>(
     op: BatchOp,
     item: BatchSaveItem,
 ) -> BatchSaveItemResult {
-    match execute_batch_save(ws, guids, version, op, &item) {
-        Ok((full, warns)) => BatchSaveItemResult {
-            document: item.document,
-            full_document_name: full,
-            ok: true,
-            error: String::new(),
-            warnings: Some(warns),
-        },
-        Err(err) => BatchSaveItemResult {
-            document: item.document,
-            full_document_name: item.target_file_name,
-            ok: false,
-            error: err.0,
-            warnings: None,
-        },
+    let outcome = execute_batch_save(ws, guids, version, op, &item);
+    batch_item_result(item, outcome)
+}
+
+fn batch_item_result(
+    item: BatchSaveItem,
+    outcome: Result<(String, Vec<SaveWarning>), Error>,
+) -> BatchSaveItemResult {
+    let (ok, full_document_name, error, warnings) = match outcome {
+        Ok((full, warns)) => (true, full, String::new(), Some(warns)),
+        Err(err) => (false, item.target_file_name, err.0, None),
+    };
+    BatchSaveItemResult {
+        document: item.document,
+        full_document_name,
+        ok,
+        error,
+        warnings,
     }
 }
 
@@ -204,19 +212,25 @@ fn execute_batch_save<F: DocumentFiles>(
 ) -> Result<(String, Vec<SaveWarning>), Error> {
     let id = resolve_doc_id(&ws.state, item.document)?;
     let target = item.target_file_name.trim();
-    let warns = match op {
+    let warns = run_batch_op(ws, guids, version, (op, id, target))?;
+    Ok((batch_saved_name(ws, id, target), map_warnings(id, warns)))
+}
+
+fn run_batch_op<F: DocumentFiles>(
+    ws: &mut Workspace<F>,
+    guids: &mut dyn GuidSource,
+    version: &str,
+    (op, id, target): (BatchOp, DocumentId, &str),
+) -> Result<Vec<crate::session::SaveWarning>, Error> {
+    let meta = NewFileMetadata::default();
+    let res = match op {
         BatchOp::Save => ws.save_document(id, version, guids),
         BatchOp::SaveAs => ws.save_document_as(id, Path::new(target), version, guids),
-        BatchOp::SaveCopyAs => ws.save_document_copy(
-            id,
-            (Path::new(target), &NewFileMetadata::default()),
-            version,
-            guids,
-        ),
-    }
-    .map_err(|e| Error(e.to_string()))?;
-    let full = batch_saved_name(ws, id, target);
-    Ok((full, map_warnings(id, warns)))
+        BatchOp::SaveCopyAs => {
+            ws.save_document_copy(id, (Path::new(target), &meta), version, guids)
+        }
+    };
+    res.map_err(|e| Error(e.to_string()))
 }
 
 fn batch_saved_name<F: DocumentFiles>(ws: &Workspace<F>, id: DocumentId, target: &str) -> String {
@@ -231,7 +245,7 @@ fn batch_saved_name<F: DocumentFiles>(ws: &Workspace<F>, id: DocumentId, target:
 
 fn list_sub_types(ws: &WorkspaceState) -> Result<Vec<u8>, Error> {
     encode_wire_reply(&ListDocumentSubTypesResult {
-        sub_types: Some(ws.host_ext.sub_types.clone()),
+        sub_types: Some(ws.aux.host_ext.sub_types.clone()),
     })
 }
 
@@ -239,7 +253,7 @@ fn register_sub_type(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>,
     let args: RegisterDocumentSubTypeArgs =
         decode_wire_arguments(METHOD_DOCUMENTS_REGISTER_SUB_TYPE, request)?;
     let id = validate_sub_type_registration(ws, &args)?;
-    ws.host_ext.sub_types.push(DocumentSubTypeInfo {
+    ws.aux.host_ext.sub_types.push(DocumentSubTypeInfo {
         id: id.into(),
         base_type: args.base_type,
         display_name: args.display_name,
@@ -257,21 +271,22 @@ fn validate_sub_type_registration<'a>(
             "documents.registerSubType: id must not be empty".into(),
         ));
     }
-    if !matches!(
-        args.base_type.as_str(),
-        "part" | "assembly" | "drawing" | "presentation"
-    ) {
-        return Err(Error(format!(
-            "documents.registerSubType: unknown baseType {:?} (want part|assembly|drawing|presentation)",
-            args.base_type
-        )));
-    }
-    if ws.host_ext.sub_types.iter().any(|s| s.id == id) {
+    check_sub_type_base(&args.base_type)?;
+    if ws.aux.host_ext.sub_types.iter().any(|s| s.id == id) {
         return Err(Error(format!(
             "documents.registerSubType: subType {id:?} is already registered"
         )));
     }
     Ok(id)
+}
+
+fn check_sub_type_base(base: &str) -> Result<(), Error> {
+    if matches!(base, "part" | "assembly" | "drawing" | "presentation") {
+        return Ok(());
+    }
+    Err(Error(format!(
+        "documents.registerSubType: unknown baseType {base:?} (want part|assembly|drawing|presentation)"
+    )))
 }
 
 fn map_warnings(id: DocumentId, warnings: Vec<crate::session::SaveWarning>) -> Vec<SaveWarning> {

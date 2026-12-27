@@ -45,6 +45,29 @@ pub(crate) struct PendingSketchMovePlan {
     pub(crate) requires_geom_approval: bool,
 }
 
+/// Auxiliary host, visual, and session state held inside [`crate::workspace_state::WorkspaceState`].
+#[derive(Default)]
+pub(crate) struct WorkspaceAuxState {
+    pub(crate) in_place: Option<crate::in_place_session::InPlaceSession>,
+    pub(crate) studio_lighting: crate::host::studio_lighting::StudioLightingState,
+    pub(crate) live_clipping: crate::host::live_clipping::LiveClippingState,
+    pub(crate) host_ext: crate::host::HostExtState,
+    pub(crate) addin_events: crate::addin_events::AddInEventQueue,
+    pub(crate) appearance_edit: Option<crate::appearance_editing::AppearanceEdit>,
+    /// The drawing as it was at Copy Sheet, with the index of the sheet.
+    pub(crate) copied_sheet: Option<(oblikovati_drawing::DrawingDocument, usize)>,
+    pub(crate) veiled: crate::workspace_simplify::VeiledComponents,
+}
+
+/// Auxiliary sketch session maps held inside [`WorkspaceSessionScalars`].
+#[derive(Default)]
+pub(crate) struct SketchSessionScalars {
+    pub(crate) pending_sketch_moves: BTreeMap<String, PendingSketchMovePlan>,
+    pub(crate) next_move_token: u64,
+    pub(crate) sketch_wire_sessions: BTreeMap<DocumentId, oblikovati_sketch::SketchWireSession>,
+    pub(crate) refused_dimension: Option<crate::workspace_sketch_choice::RefusedDimension>,
+}
+
 /// Scalar flags and auxiliary session maps held inside [`crate::workspace_state::WorkspaceState`].
 pub(crate) struct WorkspaceSessionScalars {
     pub(crate) active_document: Option<DocumentId>,
@@ -65,10 +88,7 @@ pub(crate) struct WorkspaceSessionScalars {
     /// Open only for the assemblies that use them; see `workspace_background`.
     pub(crate) background_documents: BTreeSet<DocumentId>,
     pub(crate) producer_digest_provider: Option<ProducerDigestProvider>,
-    pub(crate) pending_sketch_moves: BTreeMap<String, PendingSketchMovePlan>,
-    pub(crate) next_move_token: u64,
-    pub(crate) sketch_wire_sessions: BTreeMap<DocumentId, oblikovati_sketch::SketchWireSession>,
-    pub(crate) refused_dimension: Option<crate::workspace_sketch_choice::RefusedDimension>,
+    pub(crate) sketch: SketchSessionScalars,
     pub(crate) sketch_measure: Option<crate::workspace_sketch_measure::SketchMeasure>,
 }
 
@@ -89,16 +109,19 @@ impl Default for WorkspaceSessionScalars {
             express_documents: BTreeSet::new(),
             background_documents: BTreeSet::new(),
             producer_digest_provider: None,
-            pending_sketch_moves: BTreeMap::new(),
-            next_move_token: 0,
-            sketch_wire_sessions: BTreeMap::new(),
-            refused_dimension: None,
+            sketch: SketchSessionScalars::default(),
             sketch_measure: None,
         }
     }
 }
 
 impl WorkspaceSessionScalars {
+    pub(crate) fn forget_document(&mut self, id: DocumentId) {
+        self.document_cameras.remove(&id);
+        self.document_modes.remove(&id);
+        self.document_pictures.remove(&id);
+    }
+
     pub(crate) fn note_active(&mut self, id: DocumentId) {
         self.active_document = Some(id);
         self.background_documents.remove(&id);

@@ -142,20 +142,32 @@ impl<F: DocumentFiles> Workspace<F> {
         version: &str,
         guids: &mut dyn GuidSource,
     ) -> Result<DocumentId, WorkspaceError> {
-        let expected_producer = self.state.resolve_producer_digest()?;
+        let expected = self.state.resolve_producer_digest()?;
         let (canonical, bytes) = self.read_canonical(path)?;
         let id = self.state.allocate_document_id()?;
         let undo = self.state.preferences.options.undo_depth;
         let (session, camera) = decode_document(id, &bytes, canonical, version, guids, undo)?;
-        let (asm_doc, view) = extract_validated_express_view(&session, &expected_producer)?;
+        let (asm_doc, view) = extract_validated_express_view(&session, &expected)?;
         self.state
             .dependencies
             .evaluate_assembly_express(id, &asm_doc, &view)?;
+        self.finish_express_open(id, session, camera);
+        Ok(id)
+    }
+
+    fn finish_express_open(
+        &mut self,
+        id: DocumentId,
+        session: OpenDocument,
+        camera: Option<(
+            crate::types::CameraState,
+            oblikovati_api::types::ProjectionTypeEnum,
+        )>,
+    ) {
         self.state.mark_express(id);
         self.state
             .insert_opened_with_camera(id, DocumentKind::Assembly, session, camera);
         self.mark_assembly_evaluated(id);
-        Ok(id)
     }
 
     fn require_assembly_to_load(&self, id: DocumentId) -> Result<(), WorkspaceError> {

@@ -30,15 +30,28 @@ fn level(
     let mut rows = own_rows(document)?;
     owners.push(assembly);
     for (row, placed) in rows.iter_mut().zip(document.occurrences()) {
-        let source = ws.dependencies.source_of(assembly, &placed.component);
-        let Some(source) = source.filter(|source| !owners.contains(source)) else {
-            continue;
-        };
-        let children = level(ws, source, owners)?;
-        row.children = (!children.is_empty()).then_some(children);
+        attach_children(ws, assembly, &placed.component, row, owners)?;
     }
     let _ = owners.pop();
     Ok(rows)
+}
+
+fn attach_children(
+    ws: &WorkspaceState,
+    assembly: DocumentId,
+    component: &str,
+    row: &mut OccurrenceInfo,
+    owners: &mut Vec<DocumentId>,
+) -> Result<(), Error> {
+    let source = ws
+        .dependencies
+        .source_of(assembly, component)
+        .filter(|source| !owners.contains(source));
+    if let Some(source) = source {
+        let children = level(ws, source, owners)?;
+        row.children = (!children.is_empty()).then_some(children);
+    }
+    Ok(())
 }
 
 fn open_assembly(ws: &WorkspaceState, id: DocumentId) -> Option<&AssemblyDocument> {

@@ -79,14 +79,7 @@ impl Workspace<MemoryDocumentFiles> {
     /// Encode the built-in 6×4×2.5 cm parametric rectangular prism Part `.opd` package;
     /// example: `Workspace::sample_prism_bytes("SampleBlock", "0.1.0")?`.
     pub fn sample_prism_bytes(name: &str, version: &str) -> Result<Vec<u8>, WorkspaceError> {
-        let mut doc = PartDocument::sample_prism(DocumentId::new(1)?, name)?;
-        let _ = doc.on_parameters_changed(&[]);
-        let pkg = doc
-            .encode_package()
-            .map_err(|e| WorkspaceError::Codec(e.to_string()))?;
-        let bytes = pkg
-            .encode()
-            .map_err(|e| WorkspaceError::Codec(e.to_string()))?;
+        let bytes = encode_raw_prism(name)?;
         let mut ws = Workspace::new(MemoryDocumentFiles::default());
         let raw_path = Path::new("/sample/raw.opd");
         ws.files_mut()
@@ -100,6 +93,16 @@ impl Workspace<MemoryDocumentFiles> {
             .get(out_path)
             .ok_or_else(|| WorkspaceError::Io("sample part encode: missing persisted bytes".into()))
     }
+}
+
+fn encode_raw_prism(name: &str) -> Result<Vec<u8>, WorkspaceError> {
+    let mut doc = PartDocument::sample_prism(DocumentId::new(1)?, name)?;
+    let _ = doc.on_parameters_changed(&[]);
+    let pkg = doc
+        .encode_package()
+        .map_err(|e| WorkspaceError::Codec(e.to_string()))?;
+    pkg.encode()
+        .map_err(|e| WorkspaceError::Codec(e.to_string()))
 }
 
 struct SampleGuidSource(u64);

@@ -77,14 +77,7 @@ impl WorkspaceState {
         camera: Option<DocumentCamera>,
     ) {
         if !is_top {
-            let own = self
-                .session_scalars
-                .document_cameras
-                .get(&document)
-                .cloned();
-            let kept = self.in_place.as_mut();
-            kept.into_iter()
-                .for_each(|session| session.own_camera = Some((document, own.clone())));
+            self.remember_own_camera(document);
         }
         if let Some((camera, projection)) = camera {
             self.camera = camera;
@@ -92,9 +85,24 @@ impl WorkspaceState {
         }
     }
 
+    fn remember_own_camera(&mut self, document: DocumentId) {
+        let own = self
+            .session_scalars
+            .document_cameras
+            .get(&document)
+            .cloned();
+        if let Some(session) = self.aux.in_place.as_mut() {
+            session.own_camera = Some((document, own));
+        }
+    }
+
     /// The window of the component by itself has its own camera again.
     pub(crate) fn restore_own_camera(&mut self) {
-        let kept = self.in_place.as_mut().and_then(|it| it.own_camera.take());
+        let kept = self
+            .aux
+            .in_place
+            .as_mut()
+            .and_then(|it| it.own_camera.take());
         let Some((document, camera)) = kept else {
             return;
         };

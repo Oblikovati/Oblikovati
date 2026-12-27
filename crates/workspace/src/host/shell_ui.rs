@@ -329,6 +329,11 @@ fn check_layout(ws: &WorkspaceState, layout: &WorkspaceLayoutSpec) -> Result<(),
             layout.view_layout
         )));
     }
+    check_layout_sizes(method, layout)?;
+    ws.wire_extensions.panels.require_shown(layout)
+}
+
+fn check_layout_sizes(method: &str, layout: &WorkspaceLayoutSpec) -> Result<(), Error> {
     let sizes = [
         layout.left_width_px,
         layout.right_width_px,
@@ -341,7 +346,7 @@ fn check_layout(ws: &WorkspaceState, layout: &WorkspaceLayoutSpec) -> Result<(),
              and a ratio from 0 to below 1"
         )));
     }
-    ws.wire_extensions.panels.require_shown(layout)
+    Ok(())
 }
 
 /// The nodes of the Model browser that have a context menu. The empty kind means all of them.
@@ -359,21 +364,7 @@ const CONTEXT_MENU_NODES: [&str; 8] = [
 fn set_context_menu(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: SetContextMenuArgs = decode_wire_arguments(METHOD_UI_SET_CONTEXT_MENU, request)?;
     let items = args.items.unwrap_or_default();
-    let named = |text: &str| !text.trim().is_empty();
-    let complete = |item: &ContextMenuItemSpec| named(&item.label) && named(&item.command_id);
-    if !named(&args.add_in) || !items.iter().all(complete) {
-        return Err(Error(format!(
-            "ui.setContextMenu: addin={:?}, items={items:?}: expected the add-in, and a label and \
-             a commandId for each item",
-            args.add_in
-        )));
-    }
-    if !CONTEXT_MENU_NODES.contains(&&*args.kind) {
-        return Err(Error(format!(
-            "ui.setContextMenu: kind={:?}: expected one of {CONTEXT_MENU_NODES:?}",
-            args.kind
-        )));
-    }
+    validate_context_menu(&args.add_in, &args.kind, &items)?;
     let menus = &mut ws.shell.stores.context_menus;
     let key = (args.add_in, args.kind);
     match items.is_empty() {
@@ -381,4 +372,25 @@ fn set_context_menu(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, 
         false => drop(menus.insert(key, items)),
     }
     ok_reply()
+}
+
+fn validate_context_menu(
+    add_in: &str,
+    kind: &str,
+    items: &[ContextMenuItemSpec],
+) -> Result<(), Error> {
+    let named = |text: &str| !text.trim().is_empty();
+    let complete = |item: &ContextMenuItemSpec| named(&item.label) && named(&item.command_id);
+    if !named(add_in) || !items.iter().all(complete) {
+        return Err(Error(format!(
+            "ui.setContextMenu: addin={add_in:?}, items={items:?}: expected the add-in, and a \
+             label and a commandId for each item"
+        )));
+    }
+    if !CONTEXT_MENU_NODES.contains(&kind) {
+        return Err(Error(format!(
+            "ui.setContextMenu: kind={kind:?}: expected one of {CONTEXT_MENU_NODES:?}"
+        )));
+    }
+    Ok(())
 }

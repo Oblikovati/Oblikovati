@@ -46,25 +46,27 @@ impl<F: DocumentFiles> Workspace<F> {
         let Ok(part) = self.picked_part() else {
             return;
         };
+        if !has_body_name_control(tool) {
+            return;
+        }
         let target = match tool.launch_mode() {
             ToolLaunchMode::Edit { target_id } => Some(DatumFeatureId(target_id.raw())),
             ToolLaunchMode::Create => None,
         };
-        let has_name = |tool: &dyn InteractiveTool| {
-            let sections = tool.panel_spec().sections;
-            let mut controls = sections.iter().flat_map(|section| &section.controls);
-            controls.any(|control| control.id() == PartFeatureSlice::BODY_NAME)
-        };
-        if !has_name(tool) {
-            return;
-        }
         let Ok((evaluated, part)) = self.part_with_result(part) else {
             return;
         };
         let (panel, values) = ((tool.command_id(), target), tool.commit_values());
-        let name = PartFeatureSlice::shown_body_name(part, &evaluated, panel, &values);
-        if let Some(name) = name {
+        if let Some(name) = PartFeatureSlice::shown_body_name(part, &evaluated, panel, &values) {
             tool.on_panel_edit(PartFeatureSlice::BODY_NAME, PanelValue::Text(name));
         }
     }
+}
+
+fn has_body_name_control(tool: &dyn InteractiveTool) -> bool {
+    tool.panel_spec()
+        .sections
+        .iter()
+        .flat_map(|section| &section.controls)
+        .any(|control| control.id() == PartFeatureSlice::BODY_NAME)
 }

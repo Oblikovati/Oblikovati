@@ -40,14 +40,17 @@ pub(super) fn nearest(
         aperture,
     };
     // Interaction graphics have no client that could use the pick.
-    let pickable = graphics
+    graphics
         .iter()
-        .filter(|graphic| graphic.selectable && !graphic.client.is_empty());
-    let picks = pickable.filter_map(|graphic| sight.pick(graphic));
-    picks.min_by(|a, b| {
-        let layer = b.on_top.cmp(&a.on_top);
-        layer.then(a.distance.total_cmp(&b.distance))
-    })
+        .filter(|graphic| graphic.selectable && !graphic.client.is_empty())
+        .filter_map(|graphic| sight.pick(graphic))
+        .min_by(cmp_graphics_pick)
+}
+
+fn cmp_graphics_pick(a: &GraphicsPick, b: &GraphicsPick) -> std::cmp::Ordering {
+    b.on_top
+        .cmp(&a.on_top)
+        .then(a.distance.total_cmp(&b.distance))
 }
 
 impl Sight<'_> {
@@ -63,27 +66,29 @@ impl Sight<'_> {
         })
     }
 
+    fn first_seen(&self, hits: impl Iterator<Item = Hit>) -> Option<Hit> {
+        hits.filter(|hit| self.is_seen(hit.0))
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+    }
+
     fn nearest_on(&self, shape: &DrawnShape) -> Option<Hit> {
-        let first = |hits: &mut dyn Iterator<Item = Hit>| {
-            let seen = hits.filter(|hit| self.is_seen(hit.0));
-            seen.min_by(|a, b| a.0.total_cmp(&b.0))
-        };
         match shape {
             DrawnShape::Triangles(all) => {
-                first(&mut all.iter().filter_map(|it| self.on_triangle(it)))
+                self.first_seen(all.iter().filter_map(|it| self.on_triangle(it)))
             }
-            DrawnShape::Lines { segments, .. } => {
-                let near = segments
+            DrawnShape::Lines { segments, .. } => self.first_seen(
+                segments
                     .iter()
-                    .filter_map(|[a, b]| self.near_segment(a.at, b.at));
-                first(&mut near.into_iter())
-            }
-            DrawnShape::Points { points, .. } => first(
-                &mut points
+                    .filter_map(|[a, b]| self.near_segment(a.at, b.at)),
+            ),
+            DrawnShape::Points { points, .. } => self.first_seen(
+                points
                     .iter()
                     .filter_map(|it| self.near_segment(it.at, it.at)),
             ),
-            DrawnShape::Label { at, .. } => first(&mut self.near_segment(at.at, at.at).into_iter()),
+            DrawnShape::Label { at, .. } => {
+                self.first_seen(self.near_segment(at.at, at.at).into_iter())
+            }
         }
     }
 

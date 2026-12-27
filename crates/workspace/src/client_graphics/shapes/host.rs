@@ -78,27 +78,39 @@ impl WorkspaceState {
         id: DocumentId,
         wanted: &BTreeSet<HostShapeKey>,
     ) -> Result<(HostShapes, Vec<String>), WorkspaceError> {
-        let mut found = HostShapes::new();
         if wanted.is_empty() {
-            return Ok((found, Vec::new()));
+            return Ok((HostShapes::new(), Vec::new()));
         }
         let evaluated = self.evaluate_part(id)?;
-        let part = self.document(id).and_then(|open| open.as_part());
-        let part = part.ok_or_else(|| {
-            WorkspaceError::Invalid(format!(
-                "graphics of a model part in {id:?}: expected a Part"
-            ))
-        })?;
-        let mut missing = Vec::new();
-        for key in wanted {
-            match key.find(&evaluated, part.document()) {
-                Some(shape) => drop(found.insert(key.clone(), shape)),
-                None => missing.push(key.key.clone()),
-            }
-        }
-        Ok((found, missing))
+        let part = self
+            .document(id)
+            .and_then(|open| open.as_part())
+            .ok_or_else(|| {
+                WorkspaceError::Invalid(format!(
+                    "graphics of a model part in {id:?}: expected a Part"
+                ))
+            })?;
+        Ok(collect_host_shapes(wanted, &evaluated, part.document()))
     }
+}
 
+fn collect_host_shapes(
+    wanted: &BTreeSet<HostShapeKey>,
+    evaluated: &EvaluatedPart,
+    document: &PartDocument,
+) -> (HostShapes, Vec<String>) {
+    let mut found = HostShapes::new();
+    let mut missing = Vec::new();
+    for key in wanted {
+        match key.find(evaluated, document) {
+            Some(shape) => drop(found.insert(key.clone(), shape)),
+            None => missing.push(key.key.clone()),
+        }
+    }
+    (found, missing)
+}
+
+impl WorkspaceState {
     /// Refuse graphics that cannot be drawn, also those of a model part that the document does
     /// not have.
     pub(crate) fn check_graphics(

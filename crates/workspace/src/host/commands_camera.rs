@@ -381,18 +381,19 @@ fn cross_norm_sq(a: [f64; 3], b: [f64; 3]) -> f64 {
     cx * cx + cy * cy + cz * cz
 }
 
+fn norm_sq(v: [f64; 3]) -> f64 {
+    v[0] * v[0] + v[1] * v[1] + v[2] * v[2]
+}
+
 fn validate_camera_basis(args: &SetCameraArgs) -> Result<(), Error> {
-    let dir = [
-        args.target.x - args.eye.x,
-        args.target.y - args.eye.y,
-        args.target.z - args.eye.z,
-    ];
-    let dist_sq = dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2];
+    let (e, t, u) = (&args.eye, &args.target, &args.up);
+    let dir = [t.x - e.x, t.y - e.y, t.z - e.z];
+    let dist_sq = norm_sq(dir);
     if dist_sq < CAMERA_VECTOR_SQ_TOL {
         return Err(Error("view.setCamera: eye and target coincide".into()));
     }
-    let up = [args.up.x, args.up.y, args.up.z];
-    let up_sq = up[0] * up[0] + up[1] * up[1] + up[2] * up[2];
+    let up = [u.x, u.y, u.z];
+    let up_sq = norm_sq(up);
     if up_sq < CAMERA_VECTOR_SQ_TOL {
         return Err(Error("view.setCamera: up vector is zero".into()));
     }
@@ -404,6 +405,14 @@ fn validate_camera_basis(args: &SetCameraArgs) -> Result<(), Error> {
     Ok(())
 }
 
+fn point3([x, y, z]: [f64; 3]) -> Point {
+    Point { x, y, z }
+}
+
+fn vec3([x, y, z]: [f64; 3]) -> Vector {
+    Vector { x, y, z }
+}
+
 fn orientation_frame(
     orientation: ViewOrientationTypeEnum,
     current: &CameraView,
@@ -413,21 +422,9 @@ fn orientation_frame(
     }
     let (eye, up) = orientation_eye_up(orientation)?;
     Some(CameraView {
-        eye: Point {
-            x: eye[0],
-            y: eye[1],
-            z: eye[2],
-        },
-        target: Point {
-            x: 0.0,
-            y: 0.0,
-            z: 0.0,
-        },
-        up: Vector {
-            x: up[0],
-            y: up[1],
-            z: up[2],
-        },
+        eye: point3(eye),
+        target: point3([0.0, 0.0, 0.0]),
+        up: vec3(up),
         fov: current.fov,
         projection: current.projection,
     })

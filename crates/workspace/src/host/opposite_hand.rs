@@ -28,23 +28,34 @@ pub(super) fn dispatch<F: DocumentFiles>(
     let args: MirrorIntoPartArgs = decode_wire_arguments(METHOD, request)?;
     let sources = source_parts(ws, assembly, args.sources.as_deref().unwrap_or_default())?;
     let mut mirrors = Mirrors::new();
-    let made = sources.values().try_for_each(|(part, path)| {
-        if mirrors.contains_key(part) {
-            return Ok(());
-        }
-        let name = mirror_name(ws, *part);
-        let id = ws.create_document(DocumentKind::Part, name, version, guids);
-        let id = id.map_err(refused)?;
-        let _ = mirrors.insert(*part, id);
-        derive_mirror(ws, path)
-    });
-    let placed = made
+    let placed = build_mirrors(ws, guids, version, &sources, &mut mirrors)
         .and_then(|()| ws.state.set_active_document(assembly).map_err(refused))
         .and_then(|()| place_mirrors(ws, assembly, &args, &sources, &mirrors));
     if placed.is_err() {
         take_back(ws, assembly, &mirrors)?;
     }
     placed
+}
+
+fn build_mirrors<F: DocumentFiles>(
+    ws: &mut Workspace<F>,
+    guids: &mut dyn GuidSource,
+    version: &str,
+    sources: &BTreeMap<u64, (DocumentId, String)>,
+    mirrors: &mut Mirrors,
+) -> Result<(), Error> {
+    for (part, path) in sources.values() {
+        if mirrors.contains_key(part) {
+            continue;
+        }
+        let name = mirror_name(ws, *part);
+        let id = ws
+            .create_document(DocumentKind::Part, name, version, guids)
+            .map_err(refused)?;
+        let _ = mirrors.insert(*part, id);
+        derive_mirror(ws, path)?;
+    }
+    Ok(())
 }
 
 /// The saved part of each source occurrence. A new part can read only a file.
@@ -71,21 +82,37 @@ pub(crate) fn source_part<F: DocumentFiles>(
     occurrence: u64,
 ) -> Result<(DocumentId, String), Error> {
     let refusal = |cause: &str| Error(format!("{METHOD}: occurrence {occurrence}: {cause}"));
-    let document = ws.state.document(assembly);
-    let session = document.and_then(OpenDocument::as_assembly);
-    let session = session.ok_or_else(|| refusal("expected an open assembly"))?;
-    let mut rows = session.document().occurrences().iter();
-    let row = rows.find(|row| row.session_id == occurrence);
-    let row = row.ok_or_else(|| refusal("not in the assembly, expected a placed component"))?;
-    let source = ws.state.dependencies.source_of(assembly, &row.component);
-    let source = source.ok_or_else(|| refusal("expected a component with an open document"))?;
-    let document = ws.state.document(source);
-    let part = document.filter(|document| document.kind() == DocumentKind::Part);
-    let part = part.ok_or_else(|| refusal("is a subassembly, expected a part"))?;
+    let source = occurrence_source_id(ws, assembly, occurrence, &refusal)?;
+    let part = ws
+        .state
+        .document(source)
+        .filter(|doc| doc.kind() == DocumentKind::Part)
+        .ok_or_else(|| refusal("is a subassembly, expected a part"))?;
     let path = part.path().ok_or_else(|| {
         refusal("its part has no file, expected a saved part because the new part reads the file")
     })?;
     Ok((source, path.to_string_lossy().into_owned()))
+}
+
+fn occurrence_source_id<F: DocumentFiles>(
+    ws: &Workspace<F>,
+    assembly: DocumentId,
+    occurrence: u64,
+    refusal: &dyn Fn(&str) -> Error,
+) -> Result<DocumentId, Error> {
+    let session = ws
+        .state
+        .document(assembly)
+        .and_then(OpenDocument::as_assembly)
+        .ok_or_else(|| refusal("expected an open assembly"))?;
+    let mut rows = session.document().occurrences().iter();
+    let row = rows
+        .find(|row| row.session_id == occurrence)
+        .ok_or_else(|| refusal("not in the assembly, expected a placed component"))?;
+    ws.state
+        .dependencies
+        .source_of(assembly, &row.component)
+        .ok_or_else(|| refusal("expected a component with an open document"))
 }
 
 fn mirror_name<F: DocumentFiles>(ws: &Workspace<F>, part: DocumentId) -> String {

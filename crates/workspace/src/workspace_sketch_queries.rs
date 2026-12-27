@@ -148,21 +148,23 @@ fn build_section_recipe(
     let Some(mode_name) = mode else {
         return Ok(None);
     };
-    let parsed_mode = parse_section_mode(mode_name)?;
-    let specs: Vec<SectionPlaneSpec> = planes
+    let section = PartDesignViewSection {
+        mode: parse_section_mode(mode_name)?,
+        planes: section_plane_specs(planes),
+    };
+    section.validate().map_err(WorkspaceError::Invalid)?;
+    Ok(Some(section))
+}
+
+fn section_plane_specs(planes: &[[[f64; 3]; 3]]) -> Vec<SectionPlaneSpec> {
+    planes
         .iter()
         .map(|&[origin, normal, u_axis]| SectionPlaneSpec {
             origin,
             normal,
             u_axis,
         })
-        .collect();
-    let section = PartDesignViewSection {
-        mode: parsed_mode,
-        planes: specs,
-    };
-    section.validate().map_err(WorkspaceError::Invalid)?;
-    Ok(Some(section))
+        .collect()
 }
 
 fn parse_section_mode(name: &str) -> Result<SectionViewMode, WorkspaceError> {

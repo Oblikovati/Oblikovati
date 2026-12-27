@@ -138,29 +138,75 @@ impl<F: DocumentFiles> Workspace<F> {
         plane: SketchRenderPlane,
         marked: &[u64],
     ) -> Option<Arc<dyn SketchOverlaySampler>> {
+        let (sketch, sketch_id, session, params) = self.preview_click_context()?;
+        let tool = self.state.repl.active_tool();
+        let values = tool.map(|t| t.commit_values()).unwrap_or_default();
+        let cmd = tool.map(|t| (t.command_id(), &values));
+        let (pick, strong, rels) = self.preview_click_inputs(sketch, cursor, marked);
+        let meta = ((sketch, plane), params, (&session, sketch_id.0));
+        Some(run_preview_click(
+            cmd,
+            pick.as_ref(),
+            (&strong, &rels),
+            meta,
+        ))
+    }
+
+    fn preview_click_inputs(
+        &self,
+        sketch: &Sketch2D,
+        cursor: Option<([f64; 2], f64)>,
+        marked: &[u64],
+    ) -> (Option<ToolPick>, Vec<u64>, Vec<u64>) {
+        let pick = cursor.map(|(pt, r)| self.sketch_pick_at(pt, r));
+        let strong = self.marked_sketch_entities(sketch, marked);
+        (pick, strong, self.selected_sketch_constraints())
+    }
+}
+
+type PreviewMeta<'a> = (
+    (&'a Sketch2D, SketchRenderPlane),
+    &'a oblikovati_parameters::ParameterSheet,
+    (&'a oblikovati_sketch::SketchWireSession, u64),
+);
+
+fn run_preview_click(
+    cmd: Option<(
+        &str,
+        &std::collections::BTreeMap<String, oblikovati_command_core::PanelValue>,
+    )>,
+    pick: Option<&ToolPick>,
+    selected: (&[u64], &[u64]),
+    (sketch_plane, params, session): PreviewMeta<'_>,
+) -> Arc<dyn SketchOverlaySampler> {
+    SketchKernelService::preview_click(cmd, pick, selected, sketch_plane, params, session)
+}
+
+impl<F: DocumentFiles> Workspace<F> {
+    fn preview_click_context(
+        &self,
+    ) -> Option<(
+        &Sketch2D,
+        oblikovati_foundation::DocumentSketchId,
+        oblikovati_sketch::SketchWireSession,
+        &oblikovati_parameters::ParameterSheet,
+    )> {
         let sketch = self.edited_geometry()?;
         let document = self.state.active_document_id()?;
         let sketch_id = edited_sketch(&self.state, document).ok()?;
         let session = tool_session(&self.state, document).ok()?;
         let parameters = self.state.sketch_parameters(document)?;
-        let tool = self.state.repl.active_tool();
-        let values = tool.map(|tool| tool.commit_values()).unwrap_or_default();
-        let command = tool.map(|tool| (tool.command_id(), &values));
-        let pick = cursor.map(|(point, radius)| self.sketch_pick_at(point, radius));
+        Some((sketch, sketch_id, session, parameters))
+    }
+
+    fn marked_sketch_entities(&self, sketch: &Sketch2D, marked: &[u64]) -> Vec<u64> {
         let mut strong = self.selected_sketch_entities();
         strong.extend(
             marked
                 .iter()
                 .filter(|id| sketch.entity_kind(SketchEntityId(**id)).is_ok()),
         );
-        Some(SketchKernelService::preview_click(
-            command,
-            pick.as_ref(),
-            (&strong, &self.selected_sketch_constraints()),
-            (sketch, plane),
-            parameters,
-            (&session, sketch_id.0),
-        ))
+        strong
     }
 
     fn active_sketch_document(&self) -> Result<DocumentId, WorkspaceError> {

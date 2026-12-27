@@ -229,27 +229,31 @@ impl WorkspaceState {
         copy_camera: bool,
     ) -> ViewInfo {
         let settings = self.document_window_settings(document);
-        let camera = if copy_camera {
-            self.document_camera_view(document)
-        } else {
-            let (camera, projection) = camera_with(settings.new_window_projection);
-            camera_view(&camera, projection)
-        };
+        let camera = self.new_view_camera(document, copy_camera, settings.new_window_projection);
         let display_mode = settings.new_window_display_mode;
         let state = self.document_views(document);
         let index = state.views.len();
         let number = state.numbers.iter().max().map_or(1, |highest| highest + 1);
         state.numbers.push(number);
-        state.views.push(ViewInfo {
-            index: index as i64,
-            name: view_name(index, name),
-            active: false,
-            view_type: GRAPHICS_VIEW_TYPE,
-            camera,
-            display_mode,
-        });
+        state
+            .views
+            .push(new_view_info(index, name, camera, display_mode));
         self.activate_view(document, index);
         self.document_views(document).views[index].clone()
+    }
+
+    fn new_view_camera(
+        &self,
+        document: DocumentId,
+        copy_camera: bool,
+        projection: ProjectionTypeEnum,
+    ) -> CameraView {
+        if copy_camera {
+            self.document_camera_view(document)
+        } else {
+            let (camera, proj) = camera_with(projection);
+            camera_view(&camera, proj)
+        }
     }
 
     /// The view that goes to the back keeps the camera that it has now.
@@ -278,19 +282,9 @@ impl WorkspaceState {
         let state = self.document_views(document);
         let (count, front) = (state.views.len(), state.active_index);
         if count <= 1 {
-            let name = state.views.first().map_or("View 1", |view| &view.name);
-            return Err(WorkspaceError::Invalid(format!(
-                "views.close: view index {index} ({name:?}) with view count {count}: expected view count > 1"
-            )));
+            return Err(last_view_close_err(state, index, count));
         }
-        state.views.remove(index);
-        state.numbers.remove(index);
-        let next = if front >= index && front > 0 {
-            front - 1
-        } else {
-            front
-        };
-        state.bring_to_front(next);
+        let next = drop_view_at(state, index, front);
         if front == index {
             let camera = state.views[next].camera.clone();
             self.set_document_camera_view(document, &camera);
@@ -329,6 +323,41 @@ fn windows_of(
         number,
         active: index == state.active_index,
     })
+}
+
+fn new_view_info(
+    index: usize,
+    name: String,
+    camera: CameraView,
+    display_mode: DisplayModeEnum,
+) -> ViewInfo {
+    ViewInfo {
+        index: index as i64,
+        name: view_name(index, name),
+        active: false,
+        view_type: GRAPHICS_VIEW_TYPE,
+        camera,
+        display_mode,
+    }
+}
+
+fn drop_view_at(state: &mut DocumentViewsState, index: usize, front: usize) -> usize {
+    state.views.remove(index);
+    state.numbers.remove(index);
+    let next = if front >= index {
+        front.saturating_sub(1)
+    } else {
+        front
+    };
+    state.bring_to_front(next);
+    next
+}
+
+fn last_view_close_err(state: &DocumentViewsState, index: usize, count: usize) -> WorkspaceError {
+    let name = state.views.first().map_or("View 1", |view| &view.name);
+    WorkspaceError::Invalid(format!(
+        "views.close: view index {index} ({name:?}) with view count {count}: expected view count > 1"
+    ))
 }
 
 fn view_name(index: usize, name: String) -> String {

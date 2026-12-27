@@ -203,7 +203,7 @@ impl<F: DocumentFiles> Workspace<F> {
     /// assert!(ws.live_clipping().0.planes.is_none());
     /// ```
     pub fn live_clipping(&self) -> (&oblikovati_api::wire::ClippingPlanesView, u64) {
-        let clipping = &self.state.live_clipping;
+        let clipping = &self.state.aux.live_clipping;
         (&clipping.view, clipping.revision)
     }
 
@@ -281,7 +281,7 @@ impl<F: DocumentFiles> Workspace<F> {
     /// assert_eq!(Workspace::new(MemoryDocumentFiles::default()).lights().len(), 1);
     /// ```
     pub fn lights(&self) -> &[oblikovati_api::wire::LightInfo] {
-        &self.state.studio_lighting.lights
+        &self.state.aux.studio_lighting.lights
     }
 
     /// The active lighting style.
@@ -293,7 +293,7 @@ impl<F: DocumentFiles> Workspace<F> {
     /// assert_eq!(workspace.lighting_style().name, "Default");
     /// ```
     pub fn lighting_style(&self) -> &oblikovati_api::wire::LightingStyleView {
-        &self.state.studio_lighting.style
+        &self.state.aux.studio_lighting.style
     }
 
     /// The shadows of the view.

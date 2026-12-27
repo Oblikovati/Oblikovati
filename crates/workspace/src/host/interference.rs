@@ -135,22 +135,20 @@ fn collect_pair_overlaps(
     b: &PlacedOccurrence,
 ) -> Result<Vec<SolidOverlap>, Error> {
     let mut overlaps = Vec::new();
-    for (first, second) in a
-        .parts
-        .iter()
-        .flat_map(|p| b.parts.iter().map(move |q| (p, q)))
-    {
-        let found = first
-            .part
-            .solid_overlaps(&first.pose, &second.part, &second.pose);
-        overlaps.extend(found.map_err(|cause| {
-            Error(format!(
-                "interference of occurrences {} and {}: {cause}",
-                a.id, b.id
-            ))
-        })?);
+    for first in &a.parts {
+        for second in &b.parts {
+            let found = first
+                .part
+                .solid_overlaps(&first.pose, &second.part, &second.pose)
+                .map_err(|e| overlap_err(a.id, b.id, e))?;
+            overlaps.extend(found);
+        }
     }
     Ok(overlaps)
+}
+
+fn overlap_err(a: u64, b: u64, cause: impl std::fmt::Display) -> Error {
+    Error(format!("interference of occurrences {a} and {b}: {cause}"))
 }
 
 /// Join the overlaps of one pair into the total volume and its volume-weighted centroid.

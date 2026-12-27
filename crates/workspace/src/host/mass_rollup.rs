@@ -110,7 +110,7 @@ impl Rollup<'_> {
                 density: own,
                 depth: 1,
             }),
-            Some(parent) => child_placement(parent, &row.name, &id, local, own),
+            Some(parent) => child_placement(parent, (&row.name, &id), local, own),
         }
     }
 
@@ -139,14 +139,11 @@ impl Rollup<'_> {
             return Ok(());
         };
         let source = resolve_source(self.ws, assembly, reference, place)?;
-        if self
-            .ws
-            .document(source)
-            .is_some_and(|d| d.as_assembly().is_some())
-        {
-            return self.visit_assembly(source, Some(place));
+        if is_open_assembly(self.ws, source) {
+            self.visit_assembly(source, Some(place))
+        } else {
+            self.push_part(source, place)
         }
-        self.push_part(source, place)
     }
 
     fn push_part(&mut self, part: DocumentId, place: &Placement) -> Result<(), Error> {
@@ -196,17 +193,20 @@ impl Rollup<'_> {
     }
 }
 
+fn is_open_assembly(ws: &WorkspaceState, id: DocumentId) -> bool {
+    ws.document(id).is_some_and(|d| d.as_assembly().is_some())
+}
+
 fn child_placement(
     parent: &Placement,
-    name: &str,
-    id: &str,
+    (name, id): (&str, &str),
     local: [f64; 16],
     own: Option<f64>,
 ) -> Result<Placement, Error> {
     if parent.depth >= MAX_ROLLUP_DEPTH {
+        let (path, depth) = (&parent.name_path, parent.depth);
         return Err(Error(format!(
-            "occurrence {:?} depth {}: expected at most {MAX_ROLLUP_DEPTH} levels without a cycle",
-            parent.name_path, parent.depth
+            "occurrence {path:?} depth {depth}: expected at most {MAX_ROLLUP_DEPTH} levels without a cycle"
         )));
     }
     Ok(Placement {

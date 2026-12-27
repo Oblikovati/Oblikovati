@@ -252,8 +252,7 @@ fn ensure_component_ready<F: DocumentFiles>(
         return Ok(());
     }
     validate_component_doc(ws, walk.active_asm, comp_id, raw, walk.context)?;
-    walk.visiting.insert(comp_id);
-    if is_open_assembly(ws, comp_id) {
+    if walk.visiting.insert(comp_id) && is_open_assembly(ws, comp_id) {
         load_missing_sub_components(ws, walk, comp_id)?;
     }
     walk.visiting.remove(&comp_id);

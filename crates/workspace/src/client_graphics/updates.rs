@@ -36,17 +36,25 @@ impl ClientGraphicsStore {
         }
         self.change_group(document, &args.client_id, |group| {
             let primitive = scalar_target(group, &args.node_id, args.primitive_index)?;
-            let vertices = primitive.coordinates.as_ref().map_or(0, Vec::len) / 3;
-            check_scalars(args.scalars.as_deref().unwrap_or_default(), vertices)?;
-            primitive.scalars = args.scalars;
-            if !mapper.is_empty() {
-                primitive.mapper_name = mapper;
-                // An inline mapper wins over a name, thus it must not hide the new one.
-                primitive.color_mapper = None;
-            }
-            Ok(())
+            apply_primitive_scalars(primitive, args.scalars, mapper)
         })
     }
+}
+
+fn apply_primitive_scalars(
+    primitive: &mut GraphicsPrimitive,
+    scalars: Option<Vec<f64>>,
+    mapper: String,
+) -> Result<(), String> {
+    let vertices = primitive.coordinates.as_ref().map_or(0, Vec::len) / 3;
+    check_scalars(scalars.as_deref().unwrap_or_default(), vertices)?;
+    primitive.scalars = scalars;
+    if !mapper.is_empty() {
+        primitive.mapper_name = mapper;
+        // An inline mapper wins over a name, thus it must not hide the new one.
+        primitive.color_mapper = None;
+    }
+    Ok(())
 }
 
 /// An empty node name means the first node.

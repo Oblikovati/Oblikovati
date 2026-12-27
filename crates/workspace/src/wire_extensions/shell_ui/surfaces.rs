@@ -227,20 +227,24 @@ fn check_file_dialog(args: &ShowFileDialogArgs) -> Result<(), Error> {
     if args.id.trim().is_empty() {
         return Err(Error(format!("{method}: id is required")));
     }
-    let filters = count_filters(&args.filter)?;
-    if usize::try_from(args.filter_index)
-        .ok()
-        .is_none_or(|i| i >= filters.max(1))
-    {
-        return Err(Error(format!(
-            "{method}: filterIndex {}: expected the index of one of {filters} filters",
-            args.filter_index
-        )));
-    }
+    check_filter_index(method, &args.filter, args.filter_index)?;
     if !args.initial_dir.is_empty() && !Path::new(&args.initial_dir).is_absolute() {
         return Err(Error(format!(
             "{method}: initialDir {:?}: expected an absolute path",
             args.initial_dir
+        )));
+    }
+    Ok(())
+}
+
+fn check_filter_index(method: &str, filter: &str, filter_index: i64) -> Result<(), Error> {
+    let filters = count_filters(filter)?;
+    if usize::try_from(filter_index)
+        .ok()
+        .is_none_or(|i| i >= filters.max(1))
+    {
+        return Err(Error(format!(
+            "{method}: filterIndex {filter_index}: expected the index of one of {filters} filters"
         )));
     }
     Ok(())

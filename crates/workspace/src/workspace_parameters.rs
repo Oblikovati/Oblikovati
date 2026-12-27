@@ -66,23 +66,29 @@ pub(crate) fn edit_sheet<T>(
     let before = sheet.settings().clone();
     let reply = edit(&mut sheet, &mut last_id)?;
     let exported = (before != *sheet.settings()).then(|| exported_tolerances(sheet.settings()));
+    let generation = store_document_sheet(document, label, (last_id, exported), sheet)?;
+    Ok((reply, generation))
+}
+
+fn store_document_sheet(
+    document: &mut OpenDocument,
+    label: &str,
+    meta: (u64, Option<Vec<(String, String)>>),
+    sheet: ParameterSheet,
+) -> Result<Option<u64>, Error> {
     let generation = match document {
-        OpenDocument::Part(session) => store(session, label, (last_id, exported), |part| {
-            part.replace_parameters(sheet)
-        }),
-        OpenDocument::Assembly(session) => store(session, label, (last_id, exported), |assembly| {
-            *assembly.parameters_mut() = sheet;
+        OpenDocument::Part(session) => store(session, label, meta, |p| p.replace_parameters(sheet)),
+        OpenDocument::Assembly(session) => store(session, label, meta, |a| {
+            *a.parameters_mut() = sheet;
             Ok(())
         }),
-        OpenDocument::Presentation(session) => {
-            store(session, label, (last_id, exported), |presentation| {
-                *presentation.parameters_mut() = sheet;
-                Ok(())
-            })
-        }
+        OpenDocument::Presentation(session) => store(session, label, meta, |p| {
+            *p.parameters_mut() = sheet;
+            Ok(())
+        }),
         OpenDocument::Drawing(_) => Ok(None),
     };
-    Ok((reply, generation.map_err(|cause| Error(cause.to_string()))?))
+    generation.map_err(|cause| Error(cause.to_string()))
 }
 
 fn last_identity(document: &OpenDocument) -> u64 {

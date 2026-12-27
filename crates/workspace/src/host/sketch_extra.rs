@@ -25,12 +25,7 @@ pub(super) fn try_dispatch(
 
 fn dispatch_extra(ws: &mut WorkspaceState, method: &str, request: &[u8]) -> Result<Vec<u8>, Error> {
     let doc_id = active_part_id(ws)?;
-    let mut session = ws
-        .session_scalars
-        .sketch_wire_sessions
-        .get(&doc_id)
-        .cloned()
-        .unwrap_or_default();
+    let mut session = clone_wire_session(ws, doc_id);
     prepare_brep_projection_state(ws, doc_id, &mut session, method, request);
     let mut staged = active_part(ws)?.clone();
     let reply = run_with_document_context(&mut staged, &mut session, method, request)
@@ -40,9 +35,19 @@ fn dispatch_extra(ws: &mut WorkspaceState, method: &str, request: &[u8]) -> Resu
         commit_staged(ws, doc_id, method, staged)?;
     }
     ws.session_scalars
+        .sketch
         .sketch_wire_sessions
         .insert(doc_id, session);
     Ok(reply)
+}
+
+fn clone_wire_session(ws: &WorkspaceState, doc_id: DocumentId) -> SketchWireSession {
+    ws.session_scalars
+        .sketch
+        .sketch_wire_sessions
+        .get(&doc_id)
+        .cloned()
+        .unwrap_or_default()
 }
 
 fn commit_staged(
@@ -75,21 +80,32 @@ fn run_with_document_context(
     method: &str,
     request: &[u8],
 ) -> Result<Vec<u8>, DomainError> {
-    let units = doc.parameters().units().clone();
-    let settings = doc.sketch_settings();
-    session.set_settings(settings.clone());
-    session.set_host_state(doc.parameters().clone(), collect_feature_dependents(doc));
-    let mut added_params = Vec::new();
+    let (units, settings) = prepare_session_context(doc, session);
+    let mut added = Vec::new();
     let reply = doc.edit_sketches_and_parameters(|sketches, params, alloc, guid| {
         let out = run_slice_dispatch(sketches, alloc, guid, units, session, method, request)?;
-        added_params = stage_added_parameters(params, session)?;
+        added = stage_added_parameters(params, session)?;
         Ok(out)
     })?;
-    apply_host_parameter_mutations(doc, session, &added_params)?;
+    apply_host_parameter_mutations(doc, session, &added)?;
     if *session.settings() != settings {
         doc.set_sketch_settings(session.settings().clone());
     }
     Ok(reply)
+}
+
+fn prepare_session_context(
+    doc: &PartDocument,
+    session: &mut SketchWireSession,
+) -> (
+    oblikovati_foundation::UnitsOfMeasure,
+    oblikovati_api::types::SketchSettings,
+) {
+    let units = doc.parameters().units().clone();
+    let settings = doc.sketch_settings();
+    session.set_settings(settings.clone());
+    session.set_host_state(doc.parameters().clone(), collect_feature_dependents(doc));
+    (units, settings)
 }
 
 fn stage_added_parameters(

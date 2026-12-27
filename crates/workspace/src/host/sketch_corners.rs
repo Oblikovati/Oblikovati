@@ -15,18 +15,7 @@ pub(super) fn add_corner(
     geometry: &mut Sketch2D,
     args: &AddSketchEntityArgs,
 ) -> Result<AddSketchEntityResult, DomainError> {
-    let tool = match args.kind.as_str() {
-        "fillet" => SketchToolKind::Fillet,
-        _ => SketchToolKind::Chamfer,
-    };
-    let values = corner_values(doc, args)?;
-    let made = doc.edit_sketches_and_parameters(|_, parameters, ids, _| {
-        SketchToolSlice::new(tool).edit_sketch(&values, geometry, parameters, ids, None)
-    });
-    let (made, _) = made?;
-    let blend = *made
-        .first()
-        .ok_or_else(|| sketch_err(format!("{}: expected a new blend curve", args.kind)))?;
+    let blend = apply_corner_tool(doc, geometry, args)?;
     Ok(AddSketchEntityResult {
         entity_id: blend,
         kind: args.kind.clone(),
@@ -35,18 +24,29 @@ pub(super) fn add_corner(
     })
 }
 
+fn apply_corner_tool(
+    doc: &mut PartDocument,
+    geometry: &mut Sketch2D,
+    args: &AddSketchEntityArgs,
+) -> Result<u64, DomainError> {
+    let tool = match args.kind.as_str() {
+        "fillet" => SketchToolKind::Fillet,
+        _ => SketchToolKind::Chamfer,
+    };
+    let values = corner_values(doc, args)?;
+    let (made, _) = doc.edit_sketches_and_parameters(|_, parameters, ids, _| {
+        SketchToolSlice::new(tool).edit_sketch(&values, geometry, parameters, ids, None)
+    })?;
+    made.first()
+        .copied()
+        .ok_or_else(|| sketch_err(format!("{}: expected a new blend curve", args.kind)))
+}
+
 fn corner_values(
     doc: &PartDocument,
     args: &AddSketchEntityArgs,
 ) -> Result<BTreeMap<String, PanelValue>, DomainError> {
-    let refs = args.entity_refs.as_deref().unwrap_or_default();
-    if refs.len() != 2 {
-        let expected = "expected the ids of the two curves that meet at the corner";
-        return Err(sketch_err(format!(
-            "{} entityRefs {refs:?}: {expected}",
-            args.kind
-        )));
-    }
+    let refs = corner_refs(args)?;
     let lines = PanelValue::Selection(refs.iter().map(u64::to_string).collect());
     let mut values = BTreeMap::from([("entities".to_owned(), lines)]);
     size_cm(doc, "radius", &args.radius)?;
@@ -57,6 +57,18 @@ fn corner_values(
         values.insert("secondary".into(), PanelValue::Text(args.distance2.clone()));
     }
     Ok(values)
+}
+
+fn corner_refs(args: &AddSketchEntityArgs) -> Result<&[u64], DomainError> {
+    let refs = args.entity_refs.as_deref().unwrap_or_default();
+    if refs.len() != 2 {
+        let expected = "expected the ids of the two curves that meet at the corner";
+        return Err(sketch_err(format!(
+            "{} entityRefs {refs:?}: {expected}",
+            args.kind
+        )));
+    }
+    Ok(refs)
 }
 
 fn blend_points(geometry: &Sketch2D, blend: SketchEntityId) -> Result<Vec<u64>, DomainError> {

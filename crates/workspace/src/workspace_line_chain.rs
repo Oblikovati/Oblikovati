@@ -56,26 +56,22 @@ impl<F: DocumentFiles> Workspace<F> {
     pub(crate) fn undo_line_segment(&mut self, line: &str) -> Option<CommandLineResult> {
         let values = self.line_values()?;
         let mut chain = picks(&values, CHAIN).to_vec();
-        let is_undo = line.trim().eq_ignore_ascii_case("undo");
-        if !is_undo || chain.len() < 2 || picks(&values, POINTS).len() > 1 {
+        if !can_undo_line_chain(line, &chain, &values) {
             return None;
         }
         let start = self.start_as_pick(&chain[0]);
-        let error = self
-            .state
-            .undo_step()
-            .err()
-            .map_or_else(String::new, |c| c.to_string());
-        if error.is_empty() {
-            self.pop_undone_corner(&mut chain, start);
-        }
-        Some(self.continue_line(
-            chain,
-            CommandLineResult {
-                error,
-                ..Default::default()
-            },
-        ))
+        let error = match self.state.undo_step() {
+            Ok(_) => {
+                self.pop_undone_corner(&mut chain, start);
+                String::new()
+            }
+            Err(cause) => cause.to_string(),
+        };
+        let step = CommandLineResult {
+            error,
+            ..Default::default()
+        };
+        Some(self.continue_line(chain, step))
     }
 
     fn pop_undone_corner(&self, chain: &mut Vec<String>, start: Option<String>) {
@@ -150,6 +146,14 @@ impl<F: DocumentFiles> Workspace<F> {
             let usual = state.sketch_settings_of(document).over_constrained_behavior;
             place(state, (document, sketch), (tool, values), usual)
         })??;
+        self.append_made_corners(chain, made)
+    }
+
+    fn append_made_corners(
+        &self,
+        chain: &mut Vec<String>,
+        made: Vec<u64>,
+    ) -> Result<(), WorkspaceError> {
         let sketch = self
             .edited_geometry()
             .ok_or_else(|| line_refuse("an open sketch, got none"))?;
@@ -159,6 +163,10 @@ impl<F: DocumentFiles> Workspace<F> {
         }
         Ok(())
     }
+}
+
+fn can_undo_line_chain(line: &str, chain: &[String], values: &PanelValues) -> bool {
+    line.trim().eq_ignore_ascii_case("undo") && chain.len() >= 2 && picks(values, POINTS).len() <= 1
 }
 
 fn line_refuse(text: &str) -> WorkspaceError {
