@@ -315,10 +315,10 @@ impl RibbonCustomization {
         }
         let _command_id = ui.push_id(id);
         if group {
-            ui.group(|| draw(self.builtin_ungrouped(id)));
+            ui.group(|| draw(self.builtin_ungrouped(id)))
         } else {
-            draw(false);
-        }
+            draw(false)
+        };
         let right = open_builtin_context_menu(ui);
         self.builtin_menu(ui, id, expanded, group, shortcut);
         right

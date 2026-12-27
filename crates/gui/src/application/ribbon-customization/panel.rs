@@ -64,15 +64,7 @@ impl RibbonCustomization {
             .iter()
             .filter(|entry| !entry.expanded)
             .enumerate()
-            .map(|(index, entry)| {
-                let gap = if index == 0 { 0. } else { spacing };
-                let width = if entry.command == Command::Separator {
-                    8.
-                } else {
-                    icons.normal_button_width(ui, command_label(entry, true), normal_size(entry))
-                };
-                gap + width
-            })
+            .map(|(i, e)| (if i == 0 { 0. } else { spacing }) + entry_width(ui, icons, e))
             .sum()
     }
 
@@ -86,116 +78,83 @@ impl RibbonCustomization {
         actions: &mut Vec<GuiShellAction>,
     ) -> bool {
         let entries = self.draft.applied(tab).to_vec();
-        let mut right_clicked = false;
-        let origin = ui.cursor_pos();
+        let (mut right_clicked, origin) = (false, ui.cursor_pos());
         let normal = icons.appearance == crate::ribbon_command_layout::RibbonAppearance::Normal;
-        for (count, (index, entry)) in entries
+        let visible = entries
             .iter()
             .enumerate()
-            .filter(|(_, entry)| expanded.is_none_or(|shown| entry.expanded == shown))
-            .enumerate()
-        {
-            if normal && count > 0 {
-                ui.same_line();
-            } else if !normal {
-                icons.cursor(ui, origin, icons.appearance.cell(count).0);
-            }
-            let _id = ui.push_id(format!("custom-command-{index}"));
-            let label = command_label(entry, normal);
-            let _name =
-                crate::declarative::accessible_values::name_hidden_caption(entry.command.label());
-            let size = if normal {
-                normal_size(entry)
-            } else {
-                icons.appearance.cell(count).1
-            };
-            match entry.command {
-                Command::Sketches => sketch_visibility(ui, label, size, state, icons, actions),
-                Command::Tool(tool) => icons.command_button(
-                    ui,
-                    label,
-                    GuiShellAction::PlaceSketchTool(tool),
-                    state,
-                    size,
-                    actions,
-                ),
-                Command::Constraint(constraint) => icons.command_button(
-                    ui,
-                    label,
-                    GuiShellAction::ConstrainSketch(constraint),
-                    state,
-                    size,
-                    actions,
-                ),
-                Command::Dimension => icons.command_button(
-                    ui,
-                    label,
-                    GuiShellAction::Dimension(crate::GuiDimensionAction::Start),
-                    state,
-                    size,
-                    actions,
-                ),
-                Command::Measure => icons.command_button(
-                    ui,
-                    label,
-                    GuiShellAction::Command("Inspect.Measure"),
-                    state,
-                    size,
-                    actions,
-                ),
-                Command::FinishSketch => {
-                    icons.command_button(
-                        ui,
-                        label,
-                        GuiShellAction::FinishSketch,
-                        state,
-                        size,
-                        actions,
-                    );
-                }
-                Command::CancelSketch => {
-                    let _disabled = ui.begin_disabled(true);
-                    let caption = if label == "##icon-only" { "×" } else { label };
-                    crate::widget_abi::button(ui, caption, size);
-                    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
-                        ui.tip_text("Cancel Sketch is unavailable in this build.");
-                    }
-                }
-                Command::Zoom(zoom) => {
-                    if zoom_button(ui, label, size, state, icons, zoom) {
-                        self.pending_zoom = Some(zoom);
-                    }
-                }
-                Command::Annotations => {
-                    let _disabled = ui.begin_disabled(true);
-                    icons.button(ui, label, IconGlyph::Annotation, size);
-                }
-                Command::Drawing2D | Command::Pdf3D | Command::ExportPdf3D | Command::ZParallel => {
-                    let _disabled = ui.begin_disabled(true);
-                    let glyph = if entry.command == Command::ZParallel {
-                        IconGlyph::Parallel
-                    } else {
-                        IconGlyph::NewDrawing
-                    };
-                    icons.button(ui, label, glyph, size);
-                    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
-                        super::locations::show_unavailable(ui, entry.command);
-                    }
-                }
-                Command::Separator => separator(ui, if normal { [8., 58.] } else { size }),
-            }
-            if entry.command != Command::Separator {
-                right_clicked |= self.command_menu(ui, tab, entry.command, entry.expanded);
-            }
+            .filter(|(_, e)| expanded.is_none_or(|shown| e.expanded == shown));
+        for (count, (index, entry)) in visible.enumerate() {
+            let slot = (tab, index, count, origin, normal);
+            right_clicked |= self.draw_panel_entry(ui, slot, entry, (state, icons), actions);
         }
         right_clicked
     }
+
+    fn draw_panel_entry(
+        &mut self,
+        ui: &Ui,
+        (tab, index, count, origin, normal): (
+            crate::ribbon::RibbonTab,
+            usize,
+            usize,
+            [f32; 2],
+            bool,
+        ),
+        entry: &Entry,
+        (state, icons): (&GuiCommandState, &GuiRibbonIcons),
+        actions: &mut Vec<GuiShellAction>,
+    ) -> bool {
+        position_entry(ui, icons, origin, count, normal);
+        let _id = ui.push_id(format!("custom-command-{index}"));
+        let label = command_label(entry, normal);
+        let _name =
+            crate::declarative::accessible_values::name_hidden_caption(entry.command.label());
+        let size = if normal {
+            normal_size(entry)
+        } else {
+            icons.appearance.cell(count).1
+        };
+        self.draw_entry_command(
+            ui,
+            entry.command,
+            (label, size, normal),
+            (state, icons),
+            actions,
+        );
+        entry.command != Command::Separator
+            && self.command_menu(ui, tab, entry.command, entry.expanded)
+    }
+
+    fn draw_entry_command(
+        &mut self,
+        ui: &Ui,
+        command: Command,
+        (label, size, normal): (&str, [f32; 2], bool),
+        (state, icons): (&GuiCommandState, &GuiRibbonIcons),
+        actions: &mut Vec<GuiShellAction>,
+    ) {
+        if let Some(action) = shell_action_for_command(command) {
+            return icons.command_button(ui, label, action, state, size, actions);
+        }
+        match command {
+            Command::Sketches => sketch_visibility(ui, (label, size), (state, icons), actions),
+            Command::CancelSketch => draw_cancel_sketch(ui, label, size),
+            Command::Zoom(z) if zoom_button(ui, (label, size), (state, icons), z) => {
+                self.pending_zoom = Some(z);
+            }
+            Command::Zoom(_) => {}
+            Command::Separator => separator(ui, if normal { [8., 58.] } else { size }),
+            _ => draw_unavailable_command(ui, command, label, size, icons),
+        }
+    }
+
     fn command_menu(
         &mut self,
         ui: &Ui,
         tab: crate::ribbon::RibbonTab,
-        command: Command,
-        expanded: bool,
+        cmd: Command,
+        exp: bool,
     ) -> bool {
         let right = ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED)
             && ui.is_mouse_clicked(imgui::MouseButton::Right);
@@ -203,19 +162,75 @@ impl RibbonCustomization {
             ui.open_popup("##custom-command-context");
         }
         if let Some(_popup) = ui.popup_menu("##custom-command-context") {
-            let label = if expanded {
+            let label = if exp {
                 "Move to Main Panel"
             } else {
                 "Move to Expanded Panel"
             };
             if ui.menu_row(label)
-                && let Err(error) = self.relocate_command(tab, command, !expanded)
+                && let Err(error) = self.relocate_command(tab, cmd, !exp)
             {
-                self.command_error = Some(error);
-                self.command_error_opening = true;
+                (self.command_error, self.command_error_opening) = (Some(error), true);
             }
         }
         right
+    }
+}
+
+fn entry_width(ui: &Ui, icons: &GuiRibbonIcons, entry: &Entry) -> f32 {
+    if entry.command == Command::Separator {
+        8.
+    } else {
+        icons.normal_button_width(ui, command_label(entry, true), normal_size(entry))
+    }
+}
+
+fn position_entry(ui: &Ui, icons: &GuiRibbonIcons, origin: [f32; 2], count: usize, normal: bool) {
+    if normal && count > 0 {
+        ui.same_line();
+    } else if !normal {
+        icons.cursor(ui, origin, icons.appearance.cell(count).0);
+    }
+}
+
+fn shell_action_for_command(command: Command) -> Option<GuiShellAction> {
+    Some(match command {
+        Command::Tool(tool) => GuiShellAction::PlaceSketchTool(tool),
+        Command::Constraint(c) => GuiShellAction::ConstrainSketch(c),
+        Command::Dimension => GuiShellAction::Dimension(crate::GuiDimensionAction::Start),
+        Command::Measure => GuiShellAction::Command("Inspect.Measure"),
+        Command::FinishSketch => GuiShellAction::FinishSketch,
+        _ => return None,
+    })
+}
+
+fn draw_cancel_sketch(ui: &Ui, label: &str, size: [f32; 2]) {
+    let _disabled = ui.begin_disabled(true);
+    let caption = if label == "##icon-only" { "×" } else { label };
+    crate::widget_abi::button(ui, caption, size);
+    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
+        ui.tip_text("Cancel Sketch is unavailable in this build.");
+    }
+}
+
+fn draw_unavailable_command(
+    ui: &Ui,
+    command: Command,
+    label: &str,
+    size: [f32; 2],
+    icons: &GuiRibbonIcons,
+) {
+    let _disabled = ui.begin_disabled(true);
+    let glyph = match command {
+        Command::Annotations => IconGlyph::Annotation,
+        Command::ZParallel => IconGlyph::Parallel,
+        _ => IconGlyph::NewDrawing,
+    };
+    icons.button(ui, label, glyph, size);
+    if command != Command::Annotations
+        && ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED)
+    {
+        super::locations::show_unavailable(ui, command);
     }
 }
 
@@ -236,18 +251,15 @@ fn normal_size(entry: &Entry) -> [f32; 2] {
 }
 fn zoom_button(
     ui: &Ui,
-    label: &str,
-    size: [f32; 2],
-    state: &GuiCommandState,
-    icons: &GuiRibbonIcons,
+    (label, size): (&str, [f32; 2]),
+    (state, icons): (&GuiCommandState, &GuiRibbonIcons),
     zoom: ZoomAction,
 ) -> bool {
-    let supported = state.view_axes.is_some()
-        && matches!(
-            state.authoring,
-            crate::GuiAuthoringContext::Part | crate::GuiAuthoringContext::Sketch
-        );
-    let _disabled = ui.begin_disabled(!supported);
+    let part_or_sketch = matches!(
+        state.authoring,
+        crate::GuiAuthoringContext::Part | crate::GuiAuthoringContext::Sketch
+    );
+    let _disabled = ui.begin_disabled(!(state.view_axes.is_some() && part_or_sketch));
     let glyph = match zoom {
         ZoomAction::All => IconGlyph::ZoomAll,
         ZoomAction::Window => IconGlyph::ZoomWindow,
@@ -272,16 +284,11 @@ fn separator(ui: &Ui, size: [f32; 2]) {
 }
 fn sketch_visibility(
     ui: &Ui,
-    label: &str,
-    size: [f32; 2],
-    state: &GuiCommandState,
-    icons: &crate::icons::GuiRibbonIcons,
+    (label, size): (&str, [f32; 2]),
+    (state, icons): (&GuiCommandState, &GuiRibbonIcons),
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let sketches = state
-        .browser
-        .as_ref()
-        .map_or(&[][..], |browser| &browser.sketches);
+    let sketches = state.browser.as_ref().map_or(&[][..], |b| &b.sketches);
     let disabled = ui.begin_disabled(sketches.is_empty() || state.transaction_open);
     let pressed = icons.button(ui, label, crate::icons::IconGlyph::CreateSketch, size);
     drop(disabled);
@@ -289,13 +296,11 @@ fn sketch_visibility(
         return;
     };
     let visible = !sketches.iter().any(|row| row.visible);
-    actions.extend(
-        sketches
-            .iter()
-            .map(|row| GuiShellAction::SetSketchVisibility {
-                document,
-                sketch: row.id,
-                visible,
-            }),
-    );
+    for row in sketches {
+        actions.push(GuiShellAction::SetSketchVisibility {
+            document,
+            sketch: row.id,
+            visible,
+        });
+    }
 }

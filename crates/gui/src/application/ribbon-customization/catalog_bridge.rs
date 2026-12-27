@@ -38,37 +38,53 @@ fn from_catalog_id(id: &str) -> Option<Command> {
         .or_else(|| session_or_view_from_id(id))
 }
 
+const SKETCH_TOOL_IDS: &[(&str, GuiSketchTool)] = &[
+    ("Sketch.Line", GuiSketchTool::Line),
+    ("Sketch.MidpointLine", GuiSketchTool::MidpointLine),
+    ("Sketch.Spline", GuiSketchTool::SplineInterpolation),
+    (
+        "Sketch.Spline.ControlVertex",
+        GuiSketchTool::SplineControlVertex,
+    ),
+    ("Sketch.BridgeCurve", GuiSketchTool::BridgeCurve),
+    ("Sketch.Circle", GuiSketchTool::Circle),
+    ("Sketch.Circle.ThreePoint", GuiSketchTool::ThreePointCircle),
+    ("Sketch.Circle.Tangent", GuiSketchTool::TangentCircle),
+    ("Sketch.Rectangle", GuiSketchTool::Rectangle),
+    ("Sketch.Rectangle.Center", GuiSketchTool::CenterRectangle),
+    (
+        "Sketch.Rectangle.ThreePoint",
+        GuiSketchTool::ThreePointRectangle,
+    ),
+    (
+        "Sketch.Rectangle.ThreePointCenter",
+        GuiSketchTool::ThreePointCenterRectangle,
+    ),
+    ("Sketch.Point", GuiSketchTool::Point),
+    ("Sketch.Arc", GuiSketchTool::ThreePointArc),
+    ("Sketch.ThreePointArc", GuiSketchTool::ThreePointArc),
+    ("Sketch.Arc.CenterPoint", GuiSketchTool::CenterPointArc),
+    ("Sketch.Arc.Tangent", GuiSketchTool::TangentArc),
+    ("Sketch.Ellipse", GuiSketchTool::Ellipse),
+    ("Sketch.Polygon", GuiSketchTool::Polygon),
+    ("Sketch.Slot", GuiSketchTool::SlotCenterToCenter),
+    ("Sketch.StraightSlot", GuiSketchTool::SlotCenterToCenter),
+    ("Sketch.Slot.Overall", GuiSketchTool::SlotOverall),
+    ("Sketch.Slot.CenterPoint", GuiSketchTool::SlotCenterPoint),
+    ("Sketch.Slot.Arc", GuiSketchTool::SlotArc),
+    (
+        "Sketch.Slot.CenterPointArc",
+        GuiSketchTool::SlotCenterPointArc,
+    ),
+    ("Sketch.Fillet", GuiSketchTool::Fillet),
+    ("Sketch.Chamfer", GuiSketchTool::Chamfer),
+    ("Sketch.Text", GuiSketchTool::Text),
+];
+
 fn sketch_tool_from_id(id: &str) -> Option<GuiSketchTool> {
-    use GuiSketchTool as T;
-    Some(match id {
-        "Sketch.Line" => T::Line,
-        "Sketch.MidpointLine" => T::MidpointLine,
-        "Sketch.Spline" => T::SplineInterpolation,
-        "Sketch.Spline.ControlVertex" => T::SplineControlVertex,
-        "Sketch.BridgeCurve" => T::BridgeCurve,
-        "Sketch.Circle" => T::Circle,
-        "Sketch.Circle.ThreePoint" => T::ThreePointCircle,
-        "Sketch.Circle.Tangent" => T::TangentCircle,
-        "Sketch.Rectangle" => T::Rectangle,
-        "Sketch.Rectangle.Center" => T::CenterRectangle,
-        "Sketch.Rectangle.ThreePoint" => T::ThreePointRectangle,
-        "Sketch.Rectangle.ThreePointCenter" => T::ThreePointCenterRectangle,
-        "Sketch.Point" => T::Point,
-        "Sketch.Arc" | "Sketch.ThreePointArc" => T::ThreePointArc,
-        "Sketch.Arc.CenterPoint" => T::CenterPointArc,
-        "Sketch.Arc.Tangent" => T::TangentArc,
-        "Sketch.Ellipse" => T::Ellipse,
-        "Sketch.Polygon" => T::Polygon,
-        "Sketch.Slot" | "Sketch.StraightSlot" => T::SlotCenterToCenter,
-        "Sketch.Slot.Overall" => T::SlotOverall,
-        "Sketch.Slot.CenterPoint" => T::SlotCenterPoint,
-        "Sketch.Slot.Arc" => T::SlotArc,
-        "Sketch.Slot.CenterPointArc" => T::SlotCenterPointArc,
-        "Sketch.Fillet" => T::Fillet,
-        "Sketch.Chamfer" => T::Chamfer,
-        "Sketch.Text" => T::Text,
-        _ => return None,
-    })
+    SKETCH_TOOL_IDS
+        .iter()
+        .find_map(|&(key, tool)| (key == id).then_some(tool))
 }
 
 fn sketch_constraint_from_id(id: &str) -> Option<GuiSketchConstraint> {

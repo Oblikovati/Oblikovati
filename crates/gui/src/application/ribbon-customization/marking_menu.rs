@@ -59,21 +59,28 @@ impl RibbonCustomization {
             ..state.marking_menu_display
         };
         if self.marking_draft.is_none() || !self.marking_changed() {
-            self.marking_draft = Some(menus.clone());
-            self.marking_base = Some(menus.clone());
-            self.marking_display_draft = display;
-            self.marking_display_base = display;
-            self.marking_conflict = false;
-            return;
+            return self.reset_marking_state(menus, display);
         }
-        if self.marking_draft.as_ref() == Some(menus) && self.marking_display_draft == display {
-            self.marking_base = Some(menus.clone());
-            self.marking_display_base = display;
-            self.marking_conflict = false;
-            return;
+        let same_draft =
+            self.marking_draft.as_ref() == Some(menus) && self.marking_display_draft == display;
+        if same_draft {
+            (
+                self.marking_base,
+                self.marking_display_base,
+                self.marking_conflict,
+            ) = (Some(menus.clone()), display, false);
+        } else {
+            self.marking_conflict =
+                self.marking_base.as_ref() != Some(menus) || self.marking_display_base != display;
         }
-        self.marking_conflict =
-            self.marking_base.as_ref() != Some(menus) || self.marking_display_base != display;
+    }
+
+    fn reset_marking_state(&mut self, menus: &MarkingMenus, display: MarkingMenuDisplay) {
+        self.marking_draft = Some(menus.clone());
+        self.marking_base = Some(menus.clone());
+        self.marking_display_draft = display;
+        self.marking_display_base = display;
+        self.marking_conflict = false;
     }
     pub(super) fn marking_changed(&self) -> bool {
         self.marking_draft
@@ -96,14 +103,11 @@ impl RibbonCustomization {
             .into_iter()
             .filter(|menu| base.get(menu.environment) != *menu)
             .collect();
-        let display = self.marking_display_draft;
-        let action = match (changed.as_slice(), display == self.marking_display_base) {
-            ([menu], true) => {
-                crate::GuiShellAction::SetMarkingMenu(SetMarkingMenuArgs { menu: menu.clone() })
-            }
-            _ => crate::GuiShellAction::SetMarkingMenuPreferences(changed, display),
-        };
-        actions.push(action);
+        actions.push(marking_submit_action(
+            changed,
+            self.marking_display_draft,
+            self.marking_display_draft == self.marking_display_base,
+        ));
         true
     }
     pub(super) fn finish_apply(&mut self) {
@@ -113,37 +117,32 @@ impl RibbonCustomization {
         }
     }
     pub(super) fn marking_editor(&mut self, ui: &Ui) {
-        let (Some(menus), Some(environment)) =
-            (&mut self.marking_draft, &mut self.marking_environment)
+        let (Some(menus), Some(env)) = (&mut self.marking_draft, &mut self.marking_environment)
         else {
-            ui.plain_text("Marking menu is unavailable.");
-            return;
+            return ui.plain_text("Marking menu is unavailable.");
         };
-        self.marking_selector_open |= marking_environment::selector(ui, environment);
-        self.marking_selector_open |=
-            marking_environment::sub_environment_selector(ui, *environment);
-        let commands = crate::marking_commands(*environment);
-        let original = menus.get(*environment);
+        self.marking_selector_open |= marking_environment::selector(ui, env);
+        self.marking_selector_open |= marking_environment::sub_environment_selector(ui, *env);
+        let original = menus.get(*env);
         let mut menu = original.clone();
-        ui.group(|| {
-            for (slot, label) in LOCATIONS.into_iter().enumerate() {
-                slot_editor(ui, &mut menu, slot as u8, label, commands);
-            }
-        });
-        ui.same_line();
-        ui.group(|| {
-            self.marking_selector_open |=
-                marking_search::editor(ui, &mut self.marking_search, &mut menu, commands);
-            super::marking_overflow::editor(ui, &mut menu, commands);
-        });
+        self.marking_selector_open |= draw_marking_groups(
+            ui,
+            &mut self.marking_search,
+            &mut menu,
+            crate::marking_commands(*env),
+        );
         if ui.push_button("Restore Default") {
-            menu = MarkingMenus::default().get(*environment);
+            menu = MarkingMenus::default().get(*env);
         }
         if menu != original {
             menus
                 .set(menu)
                 .expect("the editor supplies unique marking-menu locations");
         }
+        self.draw_marking_display_controls(ui);
+    }
+
+    fn draw_marking_display_controls(&mut self, ui: &Ui) {
         ui.same_line();
         ui.check_row(
             "Use Classic Context Menu",
@@ -162,6 +161,39 @@ impl RibbonCustomization {
             &OVERFLOW,
         );
     }
+}
+
+fn marking_submit_action(
+    changed: Vec<MarkingMenuView>,
+    display: MarkingMenuDisplay,
+    same_display: bool,
+) -> crate::GuiShellAction {
+    match (changed.as_slice(), same_display) {
+        ([menu], true) => {
+            crate::GuiShellAction::SetMarkingMenu(SetMarkingMenuArgs { menu: menu.clone() })
+        }
+        _ => crate::GuiShellAction::SetMarkingMenuPreferences(changed, display),
+    }
+}
+
+fn draw_marking_groups(
+    ui: &Ui,
+    search: &mut String,
+    menu: &mut MarkingMenuView,
+    commands: &[(&str, &str)],
+) -> bool {
+    ui.group(|| {
+        for (slot, label) in LOCATIONS.into_iter().enumerate() {
+            slot_editor(ui, menu, slot as u8, label, commands);
+        }
+    });
+    ui.same_line();
+    let mut open = false;
+    ui.group(|| {
+        open |= marking_search::editor(ui, search, menu, commands);
+        super::marking_overflow::editor(ui, menu, commands);
+    });
+    open
 }
 
 fn marking_selector<T: Copy + Eq>(
@@ -188,6 +220,7 @@ fn marking_selector<T: Copy + Eq>(
     }
     true
 }
+
 fn slot_editor(
     ui: &Ui,
     menu: &mut MarkingMenuView,
@@ -195,18 +228,7 @@ fn slot_editor(
     label: &str,
     commands: &[(&str, &str)],
 ) {
-    let current = menu
-        .quadrants
-        .iter()
-        .flatten()
-        .find(|item| item.quadrant.0 == slot)
-        .map(|item| item.command_id.as_str())
-        .unwrap_or("");
-    let preview = if current.is_empty() {
-        "None"
-    } else {
-        command_label(current, commands)
-    };
+    let preview = slot_preview(menu, slot, commands);
     ui.set_next_item_width(200.);
     let Some(_combo) = ui
         .drop_list(format!("{label}##marking-slot-{slot}"), preview)
@@ -221,6 +243,24 @@ fn slot_editor(
         if ui.choice_row(name) {
             replace_slot(menu, slot, id);
         }
+    }
+}
+
+fn slot_preview<'a>(
+    menu: &'a MarkingMenuView,
+    slot: u8,
+    commands: &[(&'a str, &'a str)],
+) -> &'a str {
+    let current = menu
+        .quadrants
+        .iter()
+        .flatten()
+        .find(|item| item.quadrant.0 == slot)
+        .map_or("", |item| item.command_id.as_str());
+    if current.is_empty() {
+        "None"
+    } else {
+        command_label(current, commands)
     }
 }
 pub(super) fn command_label<'a>(id: &'a str, commands: &[(&'a str, &'a str)]) -> &'a str {

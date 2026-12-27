@@ -161,63 +161,73 @@ impl SettingsDialog {
         }
         center_dialog(ui, [760., 480.]);
         let _dialog = ui.modal_dialog(draft.mode.title())?;
-        let chosen = self
-            .browser
-            .controls(ui, "Look in", FileFilter::Extension("xml"));
-        if let Some(name) = chosen {
-            draft.name = name;
-        }
-        ui.separator();
-        let entered =
-            file_name_field_focused(ui, &mut draft.name, std::mem::take(&mut draft.focus_name));
-        ui.plain_text("Files of type");
-        ui.same_line();
-        ui.plain_text("XML Files (*.xml)");
-        if let Some(error) = &draft.error {
-            ui.plain_text_wrapped(error);
-        }
-        let end = dialog_buttons(
-            ui,
-            draft.mode.accept(),
-            !draft.name.trim().is_empty(),
-            entered,
-            &mut draft.escape,
-        );
-        if end == Some(DialogEnd::Cancelled) {
-            self.draft = None;
-            ui.close_current_popup();
-            return None;
-        }
-        if end == Some(DialogEnd::Accepted) {
-            let path = settings_path(&self.browser.folder, &draft.name, draft.mode);
-            let sections = matches!(draft.mode, Mode::Export).then(export);
-            match perform(
-                self.files.as_ref(),
-                draft.mode,
-                &path,
-                snapshot,
-                sections.as_ref(),
-            ) {
-                Ok(imported) => {
-                    self.draft = None;
-                    ui.close_current_popup();
-                    return imported.map(Ok);
-                }
-                Err(SettingsError::InvalidImport(error)) => {
-                    self.draft = None;
-                    ui.close_current_popup();
-                    return Some(Err(error));
-                }
-                Err(SettingsError::Missing(path)) => {
-                    draft.missing = Some(path);
-                    draft.warning_opening = true;
-                }
-                Err(SettingsError::Other(error)) => draft.error = Some(error),
+        match draw_dialog_fields(ui, &mut self.browser, draft) {
+            Some(DialogEnd::Cancelled) => self.close_dialog(ui, None),
+            Some(DialogEnd::Accepted) => self.submit_dialog(ui, snapshot, export),
+            None => {
+                missing_warning(ui, self.draft.as_mut()?);
+                None
             }
         }
-        missing_warning(ui, draft);
-        None
     }
+
+    fn close_dialog<T>(&mut self, ui: &Ui, result: Option<T>) -> Option<T> {
+        self.draft = None;
+        ui.close_current_popup();
+        result
+    }
+
+    fn submit_dialog(
+        &mut self,
+        ui: &Ui,
+        snapshot: &SettingsDocument,
+        export: impl FnOnce() -> Sections,
+    ) -> Option<Result<SettingsDocument, String>> {
+        let draft = self.draft.as_mut()?;
+        let path = settings_path(&self.browser.folder, &draft.name, draft.mode);
+        let sections = matches!(draft.mode, Mode::Export).then(export);
+        let res = perform(
+            self.files.as_ref(),
+            draft.mode,
+            &path,
+            snapshot,
+            sections.as_ref(),
+        );
+        match res {
+            Ok(imported) => self.close_dialog(ui, imported.map(Ok)),
+            Err(SettingsError::InvalidImport(err)) => self.close_dialog(ui, Some(Err(err))),
+            Err(SettingsError::Missing(p)) => {
+                (draft.missing, draft.warning_opening) = (Some(p), true);
+                missing_warning(ui, draft);
+                None
+            }
+            Err(SettingsError::Other(err)) => {
+                draft.error = Some(err);
+                None
+            }
+        }
+    }
+}
+
+fn draw_dialog_fields(
+    ui: &Ui,
+    browser: &mut FolderBrowser,
+    draft: &mut DialogDraft,
+) -> Option<DialogEnd> {
+    if let Some(name) = browser.controls(ui, "Look in", FileFilter::Extension("xml")) {
+        draft.name = name;
+    }
+    ui.separator();
+    let entered =
+        file_name_field_focused(ui, &mut draft.name, std::mem::take(&mut draft.focus_name));
+    ui.plain_text("Files of type");
+    ui.same_line();
+    ui.plain_text("XML Files (*.xml)");
+    if let Some(error) = &draft.error {
+        ui.plain_text_wrapped(error);
+    }
+    let ready = !draft.name.trim().is_empty();
+    dialog_buttons(ui, draft.mode.accept(), ready, entered, &mut draft.escape)
 }
 fn missing_warning(ui: &Ui, draft: &mut DialogDraft) {
     let Some(path) = &draft.missing else {
@@ -255,26 +265,39 @@ fn perform(
     match mode {
         Mode::Import => settings_xml::decode(&files.read(path)?)
             .map(Some)
-            .map_err(|error| {
-                SettingsError::InvalidImport(format!("Cannot import ribbon customization: {error}"))
+            .map_err(|e| {
+                SettingsError::InvalidImport(format!("Cannot import ribbon customization: {e}"))
             }),
-        Mode::Export => {
-            let contents = match export {
-                Some(sections) => settings_xml::encode_with_interface(snapshot, sections),
-                None => settings_xml::encode(snapshot),
-            }
-            .map_err(SettingsError::Other)?;
-            if contents.len() as u64 > MAX_SETTINGS_BYTES {
-                return Err(SettingsError::Other(format!(
-                    "settings {} bytes: expected at most {MAX_SETTINGS_BYTES} bytes",
-                    contents.len()
-                )));
-            }
-            files
-                .create(path, &contents)
-                .map_err(SettingsError::Other)?;
-            Ok(None)
-        }
+        Mode::Export => perform_export(files, path, snapshot, export),
+    }
+}
+
+fn perform_export(
+    files: &dyn SettingsFiles,
+    path: &str,
+    snapshot: &SettingsDocument,
+    export: Option<&Sections>,
+) -> Result<Option<SettingsDocument>, SettingsError> {
+    let contents = encode_settings(snapshot, export).map_err(SettingsError::Other)?;
+    if contents.len() as u64 > MAX_SETTINGS_BYTES {
+        return Err(SettingsError::Other(format!(
+            "settings {} bytes: expected at most {MAX_SETTINGS_BYTES} bytes",
+            contents.len()
+        )));
+    }
+    files
+        .create(path, &contents)
+        .map_err(SettingsError::Other)?;
+    Ok(None)
+}
+
+fn encode_settings(
+    snapshot: &SettingsDocument,
+    export: Option<&Sections>,
+) -> Result<Vec<u8>, String> {
+    match export {
+        Some(sections) => settings_xml::encode_with_interface(snapshot, sections),
+        None => settings_xml::encode(snapshot),
     }
 }
 #[cfg(test)]
