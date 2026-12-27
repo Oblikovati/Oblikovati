@@ -185,26 +185,27 @@ fn is_drawing_read_only(method: &str) -> bool {
     )
 }
 
+const ASSEMBLY_READ_ONLY_METHODS: &[&str] = &[
+    METHOD_ASSEMBLY_OCCURRENCES,
+    METHOD_ASSEMBLY_OPTIONS_GET,
+    METHOD_ASSEMBLY_CONSTRAINTS_LIST,
+    METHOD_ASSEMBLY_CONSTRAINTS_HEALTH,
+    METHOD_ASSEMBLY_JOINTS_LIST,
+    METHOD_ASSEMBLY_DRIVE_PREVIEW,
+    METHOD_ASSEMBLY_PATTERN_LIST,
+    METHOD_ASSEMBLY_DERIVE_STATUS,
+    METHOD_ASSEMBLY_GET_END_OF_FEATURES,
+    METHOD_ASSEMBLY_FEATURES_LIST,
+    METHOD_DESIGN_REPS_LIST,
+    METHOD_POSITIONAL_REPS_LIST,
+    METHOD_LOD_REPS_LIST,
+    METHOD_CONTACT_SETS_LIST,
+    METHOD_CONTACT_SOLVER_STATUS,
+    METHOD_DS_JOINTS_LIST,
+];
+
 fn is_assembly_read_only(method: &str) -> bool {
-    matches!(
-        method,
-        METHOD_ASSEMBLY_OCCURRENCES
-            | METHOD_ASSEMBLY_OPTIONS_GET
-            | METHOD_ASSEMBLY_CONSTRAINTS_LIST
-            | METHOD_ASSEMBLY_CONSTRAINTS_HEALTH
-            | METHOD_ASSEMBLY_JOINTS_LIST
-            | METHOD_ASSEMBLY_DRIVE_PREVIEW
-            | METHOD_ASSEMBLY_PATTERN_LIST
-            | METHOD_ASSEMBLY_DERIVE_STATUS
-            | METHOD_ASSEMBLY_GET_END_OF_FEATURES
-            | METHOD_ASSEMBLY_FEATURES_LIST
-            | METHOD_DESIGN_REPS_LIST
-            | METHOD_POSITIONAL_REPS_LIST
-            | METHOD_LOD_REPS_LIST
-            | METHOD_CONTACT_SETS_LIST
-            | METHOD_CONTACT_SOLVER_STATUS
-            | METHOD_DS_JOINTS_LIST
-    )
+    ASSEMBLY_READ_ONLY_METHODS.contains(&method)
 }
 
 fn dispatch_assembly(
@@ -218,20 +219,32 @@ fn dispatch_assembly(
     }
     let json = request_str(request)?;
     if is_bill_query(method) {
-        let reply = ws.bill_reply(id, method, json);
-        let reply = reply.map_err(|cause| Error(cause.to_string()))?;
-        return Ok(reply.into_bytes());
+        return ws
+            .bill_reply(id, method, json)
+            .map(String::into_bytes)
+            .map_err(|c| Error(c.to_string()));
     }
     let sources = ws.assembly_sources(id);
     if is_assembly_read_only(method) {
         let reply = dispatch_assembly_query(ws, id, &sources, method, json)?;
         return feature_reply(ws, id, method, reply);
     }
+    edit_assembly_wire(ws, id, &sources, method, request, json)
+}
+
+fn edit_assembly_wire(
+    ws: &mut WorkspaceState,
+    id: DocumentId,
+    sources: &AssemblySources,
+    method: &str,
+    request: &[u8],
+    json: &str,
+) -> Result<Vec<u8>, Error> {
     let look = super::design_views::appearance_of_request(ws, id, method, request)?;
     let (reply, _) = ws
         .edit_assembly(id, method, |doc| {
             super::design_views::keep_appearance(doc, look)?;
-            AssemblyCommandSlice::dispatch_wire_with_sources(doc, &sources, method, json)
+            AssemblyCommandSlice::dispatch_wire_with_sources(doc, sources, method, json)
         })
         .map_err(|e| Error(e.to_string()))?;
     feature_reply(ws, id, method, reply.into_bytes())
@@ -284,20 +297,23 @@ fn dispatch_drawing(
     let id = active_drawing_id(ws)?;
     let json = request_str(request)?;
     if method == METHOD_DRAWING_EXPORT_DXF {
-        let reply = crate::drawing_sheet_scene::export_sheet_dxf(ws, id, json);
-        let reply = reply.map_err(|cause| Error(cause.to_string()))?;
-        return Ok(reply.into_bytes());
+        return crate::drawing_sheet_scene::export_sheet_dxf(ws, id, json)
+            .map(String::into_bytes)
+            .map_err(|c| Error(c.to_string()));
     }
-    let drawing = ws.require_drawing(id).map_err(|e| Error(e.to_string()))?;
-    let drawing = drawing.document().clone();
-    let open = ws.drawing_models(id, &drawing);
-    let open = open.map_err(|e| Error(e.to_string()))?;
-    let models = open.models();
+    let drawing = ws
+        .require_drawing(id)
+        .map_err(|e| Error(e.to_string()))?
+        .document()
+        .clone();
+    let open = ws
+        .drawing_models(id, &drawing)
+        .map_err(|e| Error(e.to_string()))?;
     let source_params = resolve_drawing_source_params(ws, id);
     if is_drawing_read_only(method) {
-        return dispatch_drawing_query(ws, id, &models, &source_params, method, json);
+        return dispatch_drawing_query(ws, id, &open.models(), &source_params, method, json);
     }
-    edit_drawing_wire(ws, id, &models, &source_params, method, json)
+    edit_drawing_wire(ws, id, &open.models(), &source_params, method, json)
 }
 
 /// Point the drawing at another model; `json` is a `SetModelReferenceArgs`.

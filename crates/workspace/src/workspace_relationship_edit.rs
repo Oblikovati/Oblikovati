@@ -86,27 +86,28 @@ impl<F: DocumentFiles> Workspace<F> {
         unit: &str,
     ) -> Result<f64, WorkspaceError> {
         let document = self.state.require_assembly(assembly)?.document();
-        let wanted = match unit {
-            "mm" => Dimension::Length,
-            "deg" => Dimension::Angle,
-            "s" => Dimension::Time,
-            _ => Dimension::Unitless,
-        };
-        let read = |text: &str| document.parameters().evaluate_expression(text.trim());
+        let wanted = unit_dimension(unit);
         let refused = |cause: String| {
             WorkspaceError::Invalid(format!(
                 "value {text:?}: expected a value in {unit}; {cause}"
             ))
         };
-        let value = read(text).map_err(|cause| refused(cause.to_string()))?;
+        let value = document
+            .parameters()
+            .evaluate_expression(text.trim())
+            .map_err(|c| refused(c.to_string()))?;
         if value.dimension == wanted {
             return Ok(value.value);
         }
         if value.dimension != Dimension::Unitless {
             return Err(refused(format!("got {:?}", value.dimension)));
         }
-        let with_unit = read(&format!("({}) * 1 {unit}", text.trim()));
-        Ok(with_unit.map_err(|cause| refused(cause.to_string()))?.value)
+        let expr = format!("({}) * 1 {unit}", text.trim());
+        Ok(document
+            .parameters()
+            .evaluate_expression(&expr)
+            .map_err(|c| refused(c.to_string()))?
+            .value)
     }
 
     /// Solve a change on a copy of the assembly.
@@ -169,13 +170,7 @@ impl<F: DocumentFiles> Workspace<F> {
         let (mut solved, after) = self.solved_copy(assembly, &sources, change)?;
         let before = self.state.require_assembly(assembly)?.document();
         if AssemblyCommandSlice::contact_stops(before, &after, &sources)? {
-            return Err(DomainError::Validation {
-                subject: "motion".into(),
-                expected: "the members of a contact set beside each other; this position puts \
-                           one into another"
-                    .into(),
-            }
-            .into());
+            return Err(contact_stop_error());
         }
         if finds_collisions {
             solved.collides = AssemblyCommandSlice::collides_after(before, &after, &sources)?;
@@ -217,20 +212,48 @@ impl<F: DocumentFiles> Workspace<F> {
         let before = self.state.require_assembly(assembly)?.document();
         let mut after = before.clone();
         let key = AssemblyCommandSlice::change_relationship(&mut after, sources, change)?;
-        let known = unhealthy(before);
-        let frame = match key {
-            RelationshipKey::Joint(id) => AssemblyCommandSlice::joint_frame(&after, sources, id),
-            RelationshipKey::Constraint(_) => None,
-        };
-        let solved = RelationshipPreview {
-            key,
-            moved: moved_components(before, &after)?,
-            conflicts: unhealthy(&after).difference(&known).copied().collect(),
-            frame,
-            collides: false,
-        };
-        Ok((solved, after))
+        let preview = build_preview(before, &after, sources, key)?;
+        Ok((preview, after))
     }
+}
+
+fn build_preview(
+    before: &AssemblyDocument,
+    after: &AssemblyDocument,
+    sources: &AssemblySources,
+    key: RelationshipKey,
+) -> Result<RelationshipPreview, WorkspaceError> {
+    let known = unhealthy(before);
+    let frame = match key {
+        RelationshipKey::Joint(id) => AssemblyCommandSlice::joint_frame(after, sources, id),
+        RelationshipKey::Constraint(_) => None,
+    };
+    Ok(RelationshipPreview {
+        key,
+        moved: moved_components(before, after)?,
+        conflicts: unhealthy(after).difference(&known).copied().collect(),
+        frame,
+        collides: false,
+    })
+}
+
+fn unit_dimension(unit: &str) -> Dimension {
+    match unit {
+        "mm" => Dimension::Length,
+        "deg" => Dimension::Angle,
+        "s" => Dimension::Time,
+        _ => Dimension::Unitless,
+    }
+}
+
+fn contact_stop_error() -> WorkspaceError {
+    DomainError::Validation {
+        subject: "motion".into(),
+        expected:
+            "the members of a contact set beside each other; this position puts one into another"
+                .into(),
+    }
+    .into()
 }
 
 const fn is_suppressed(change: &RelationshipChange) -> bool {

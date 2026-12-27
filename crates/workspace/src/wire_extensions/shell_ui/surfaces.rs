@@ -86,18 +86,9 @@ impl PanelStore {
         value: &str,
     ) -> Result<(), Error> {
         let shown = named(&mut self.specs.mini_toolbars, BY_USER, &toolbar)?;
-        let controls = shown.controls.get_or_insert_default();
-        let changed = control_of(controls, BY_USER, control)?;
+        let changed = control_of(shown.controls.get_or_insert_default(), BY_USER, control)?;
         set_control(changed, value)?;
-        let event = MiniToolbarChangedEvent {
-            type_: EVENT_MINI_TOOLBAR_CHANGED.into(),
-            toolbar,
-            control: changed.id.clone(),
-            value: changed.value.clone(),
-            checked: changed.checked,
-            number: changed.number,
-            selected: changed.selected,
-        };
+        let event = toolbar_changed_event(toolbar, changed);
         self.tell(event);
         Ok(())
     }
@@ -165,28 +156,48 @@ fn control_of<'a>(
         .ok_or_else(|| Error(format!("{by}: control {id:?}: expected one of {known:?}")))
 }
 
+fn toolbar_changed_event(
+    toolbar: String,
+    changed: &MiniToolbarControlSpec,
+) -> MiniToolbarChangedEvent {
+    MiniToolbarChangedEvent {
+        type_: EVENT_MINI_TOOLBAR_CHANGED.into(),
+        toolbar,
+        control: changed.id.clone(),
+        value: changed.value.clone(),
+        checked: changed.checked,
+        number: changed.number,
+        selected: changed.selected,
+    }
+}
+
 fn set_control(control: &mut MiniToolbarControlSpec, value: &str) -> Result<(), Error> {
     let refused = |expected: &str| {
-        let id = &control.id;
         Error(format!(
-            "{BY_USER}: control {id:?}: value {value:?}: expected {expected}"
+            "{BY_USER}: control {:?}: value {value:?}: expected {expected}",
+            control.id
         ))
     };
     match control.kind {
         MINI_TOOLBAR_BUTTON => {}
         MINI_TOOLBAR_CHECKBOX => control.checked = value == "true",
-        MINI_TOOLBAR_SLIDER => {
-            control.number = value.parse().map_err(|_| refused("a number"))?;
-        }
+        MINI_TOOLBAR_SLIDER => control.number = value.parse().map_err(|_| refused("a number"))?,
         MINI_TOOLBAR_COMBO => {
-            let mut options = control.options.iter().flatten();
-            let index = options.position(|option| option == value);
-            let index = index.and_then(|index| i64::try_from(index).ok());
-            control.selected = index.ok_or_else(|| refused("one of the options"))?;
+            control.selected =
+                combo_option_index(control, value).ok_or_else(|| refused("one of the options"))?
         }
         _ => value.clone_into(&mut control.value),
     }
     Ok(())
+}
+
+fn combo_option_index(control: &MiniToolbarControlSpec, value: &str) -> Option<i64> {
+    let index = control
+        .options
+        .iter()
+        .flatten()
+        .position(|opt| opt == value)?;
+    i64::try_from(index).ok()
 }
 
 fn check_control(control: &MiniToolbarControlSpec) -> Result<(), Error> {
@@ -217,8 +228,10 @@ fn check_file_dialog(args: &ShowFileDialogArgs) -> Result<(), Error> {
         return Err(Error(format!("{method}: id is required")));
     }
     let filters = count_filters(&args.filter)?;
-    let index = usize::try_from(args.filter_index).ok();
-    if index.is_none_or(|index| index >= filters.max(1)) {
+    if usize::try_from(args.filter_index)
+        .ok()
+        .is_none_or(|i| i >= filters.max(1))
+    {
         return Err(Error(format!(
             "{method}: filterIndex {}: expected the index of one of {filters} filters",
             args.filter_index

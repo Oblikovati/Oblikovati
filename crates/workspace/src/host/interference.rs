@@ -30,16 +30,10 @@ pub(super) fn analyze(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>
         assembly,
         args.occurrences.as_deref().unwrap_or_default(),
     )?;
-    let evaluated = super::assembly_features::evaluated(ws, assembly);
-    let evaluated = evaluated.map_err(|cause| Error(format!("interference.analyze: {cause}")))?;
-    if let Some((_, missing)) = evaluated.unresolved_components().first() {
-        return Err(Error(format!(
-            "interference.analyze: component {missing}: expected a loaded model"
-        )));
-    }
-    let rows = rows.iter();
+    let evaluated = evaluated_for_interference(ws, assembly)?;
     let placed: Vec<_> = rows
-        .map(|row| place_occurrence(&evaluated, row.session_id))
+        .iter()
+        .map(|r| place_occurrence(&evaluated, r.session_id))
         .collect();
     let results = overlapping_pairs(&placed)?;
     encode_wire_reply(&InterferenceResultsResult {
@@ -48,26 +42,49 @@ pub(super) fn analyze(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>
     })
 }
 
+fn evaluated_for_interference(
+    ws: &mut WorkspaceState,
+    assembly: DocumentId,
+) -> Result<Arc<EvaluatedAssembly>, Error> {
+    let evaluated = super::assembly_features::evaluated(ws, assembly)
+        .map_err(|cause| Error(format!("interference.analyze: {cause}")))?;
+    if let Some((_, missing)) = evaluated.unresolved_components().first() {
+        return Err(Error(format!(
+            "interference.analyze: component {missing}: expected a loaded model"
+        )));
+    }
+    Ok(evaluated)
+}
+
 fn select_rows(
     ws: &WorkspaceState,
     assembly: DocumentId,
     requested: &[u64],
 ) -> Result<Vec<AssemblyOccurrenceRecipe>, Error> {
-    let session = ws.require_assembly(assembly);
-    let session = session.map_err(|e| Error(format!("interference.analyze: {e}")))?;
+    let session = ws
+        .require_assembly(assembly)
+        .map_err(|e| Error(format!("interference.analyze: {e}")))?;
     let all = session.document().occurrences();
+    ensure_requested_exist(all, requested)?;
+    let wanted = |row: &&AssemblyOccurrenceRecipe| {
+        is_visible(row) && (requested.is_empty() || requested.contains(&row.session_id))
+    };
+    Ok(all.iter().filter(wanted).cloned().collect())
+}
+
+fn ensure_requested_exist(
+    all: &[AssemblyOccurrenceRecipe],
+    requested: &[u64],
+) -> Result<(), Error> {
     if let Some(id) = requested
         .iter()
-        .find(|id| all.iter().all(|row| row.session_id != **id))
+        .find(|id| all.iter().all(|r| r.session_id != **id))
     {
         return Err(Error(format!(
             "interference.analyze: occurrence id {id}: expected an occurrence of the active assembly"
         )));
     }
-    let wanted = |row: &&AssemblyOccurrenceRecipe| {
-        is_visible(row) && (requested.is_empty() || requested.contains(&row.session_id))
-    };
-    Ok(all.iter().filter(wanted).cloned().collect())
+    Ok(())
 }
 
 fn is_visible(row: &AssemblyOccurrenceRecipe) -> bool {
@@ -102,6 +119,21 @@ fn pair_result(
     a: &PlacedOccurrence,
     b: &PlacedOccurrence,
 ) -> Result<Option<InterferenceResultInfo>, Error> {
+    let overlaps = collect_pair_overlaps(a, b)?;
+    Ok(
+        combine(&overlaps).map(|(volume, center)| InterferenceResultInfo {
+            occurrence_a: a.id,
+            occurrence_b: b.id,
+            volume,
+            center,
+        }),
+    )
+}
+
+fn collect_pair_overlaps(
+    a: &PlacedOccurrence,
+    b: &PlacedOccurrence,
+) -> Result<Vec<SolidOverlap>, Error> {
     let mut overlaps = Vec::new();
     for (first, second) in a
         .parts
@@ -118,14 +150,7 @@ fn pair_result(
             ))
         })?);
     }
-    Ok(
-        combine(&overlaps).map(|(volume, center)| InterferenceResultInfo {
-            occurrence_a: a.id,
-            occurrence_b: b.id,
-            volume,
-            center,
-        }),
-    )
+    Ok(overlaps)
 }
 
 /// Join the overlaps of one pair into the total volume and its volume-weighted centroid.
