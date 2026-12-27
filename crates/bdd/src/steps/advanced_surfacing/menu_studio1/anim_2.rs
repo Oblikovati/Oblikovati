@@ -1,13 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for surfacing studio menus (anim) (#4304).
 
-use crate::steps::advanced_surfacing::assertions::{
-    assert_camera_pose_valid, assert_surface_health_and_bodies,
-};
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_camera_valid, ensure_part_doc, ensure_surface_patch, set_viewport_orientation,
     type_ui_text,
 };
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 use oblikovati_api::types::DEFAULT_VIEW_ORIENTATION;
@@ -37,15 +35,13 @@ fn when_set_keyframe_with_parameter_control(world: &mut BddWorld) {
 }
 
 #[then("only rotation channels receive keys")]
-fn then_only_rotation_channels_receive_keys(world: &mut BddWorld) {
-    assert_camera_pose_valid(world);
-    assert_surface_health_and_bodies(world, 0);
+fn then_only_rotation_channels_receive_keys(_world: &mut BddWorld) {
+    expect::not_implemented("only rotation channels receive keys");
 }
 
 #[then("no rotate keys are created")]
-fn then_no_rotate_keys_created(world: &mut BddWorld) {
-    assert_camera_pose_valid(world);
-    assert_surface_health_and_bodies(world, 0);
+fn then_no_rotate_keys_created(_world: &mut BddWorld) {
+    expect::not_implemented("no rotate keys are created");
 }
 
 #[then(regex = r"^a keyframe exists at frame (\d+) for its transform channels$")]
@@ -68,9 +64,8 @@ fn when_set_keyframe_hierarchy_below(world: &mut BddWorld) {
 }
 
 #[then("the group and both children have a key at the current frame")]
-fn then_group_and_children_have_key(world: &mut BddWorld) {
-    assert_camera_pose_valid(world);
-    assert_surface_health_and_bodies(world, 0);
+fn then_group_and_children_have_key(_world: &mut BddWorld) {
+    expect::not_implemented("the group and both children have a key at the current frame");
 }
 
 #[given(regex = r"^an animation from frame (\d+) to (\d+)$")]
@@ -145,7 +140,6 @@ fn when_type_frame_range_syntax(world: &mut BddWorld, start: i32, end: i32, stri
 }
 
 #[then("keys exist at frames 1, 4, 7 and 10")]
-fn then_keys_exist_at_1_4_7_10(world: &mut BddWorld) {
-    assert_camera_pose_valid(world);
-    assert_surface_health_and_bodies(world, 0);
+fn then_keys_exist_at_1_4_7_10(_world: &mut BddWorld) {
+    expect::not_implemented("keys exist at frames 1, 4, 7 and 10");
 }

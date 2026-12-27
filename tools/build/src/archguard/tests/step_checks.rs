@@ -36,6 +36,23 @@ fn a_then_step_with_only_general_checks_is_counted_for_each_binding() {
 }
 
 #[test]
+fn let_binding_of_general_check_is_still_counted_as_general() {
+    let source = r#"
+        #[then("the document is active")]
+        fn x(w: &W) { let _ = verify::active_doc(w); }
+        #[then("the camera is valid")]
+        fn y(w: &W) { let _d = verify::camera_distance_valid(w); }
+    "#;
+    let expected = StepCounts {
+        bindings: 2,
+        general: 2,
+        unimplemented: 0,
+        action_names: 0,
+    };
+    assert_eq!(counts(source), expected);
+}
+
+#[test]
 fn one_specific_check_makes_a_then_step_specific() {
     let source = r#"
         #[then("Apply is disabled")]
