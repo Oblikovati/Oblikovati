@@ -161,19 +161,15 @@ fn check_lineage_records(
     accounted: &BTreeSet<&Vec<u8>>,
     deleted: &[Vec<u8>],
 ) -> Result<(), String> {
-    for key in prior_live {
-        if !accounted.contains(key) {
-            return Err(format!(
-                "input name {key:?}: expected a live, split, or deleted result record"
-            ));
-        }
+    if let Some(key) = prior_live.iter().find(|k| !accounted.contains(k)) {
+        return Err(format!(
+            "input name {key:?}: expected a live, split, or deleted result record"
+        ));
     }
-    for key in prior_deleted {
-        if !deleted.contains(key) {
-            return Err(format!(
-                "deleted name {key:?}: expected a retained deletion record"
-            ));
-        }
+    if let Some(key) = prior_deleted.iter().find(|k| !deleted.contains(k)) {
+        return Err(format!(
+            "deleted name {key:?}: expected a retained deletion record"
+        ));
     }
     Ok(())
 }

@@ -20,27 +20,16 @@ impl CertifiedNamedSolidEvaluator<'_> {
         occurrences: &[ExtrusionPatternOccurrence],
         body_parent: &[u8],
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        let operation = source.operation;
-        let source_id = source.source;
-        let pre_motions = source.pre_motions;
-        let seed = self.evaluate_pattern_tool_seed(feature, source_id, source.kind)?;
+        let (op, src_id, pre) = (source.operation, source.source, source.pre_motions);
+        let seed = self.evaluate_pattern_tool_seed(feature, src_id, source.kind)?;
         let tools = self.build_tool_source_occurrences(
-            feature,
+            (feature, src_id, source_idx),
             &seed,
-            source_id,
-            source_idx,
-            &pre_motions,
+            &pre,
             occurrences,
         )?;
         let allow_unchanged = all_reflections(occurrences);
-        self.apply_pattern_tools_with_mode(
-            feature,
-            body,
-            tools,
-            operation,
-            body_parent,
-            allow_unchanged,
-        )
+        self.apply_pattern_tools_with_mode(feature, body, tools, op, body_parent, allow_unchanged)
     }
 
     fn evaluate_pattern_tool_seed(
@@ -60,37 +49,43 @@ impl CertifiedNamedSolidEvaluator<'_> {
 
     fn build_tool_source_occurrences(
         &self,
-        feature: FeatureId,
+        ctx: (FeatureId, FeatureId, usize),
         seed: &NamedSolid,
-        source_id: FeatureId,
-        source_idx: usize,
         pre_motions: &[crate::feature::move_body::ResolvedBodyMotion],
         occurrences: &[ExtrusionPatternOccurrence],
     ) -> Result<Vec<BooleanTool>, PartFeatureFailure<EvaluationFailure>> {
-        let failure = |cause| pattern_failure(feature, cause);
         let seed_shape = seed
             .native_shape(self.history, self.document)
-            .map_err(failure)?;
-        let resolution = self.resolution.map(policy_resolution);
-        let mut tools = Vec::with_capacity(occurrences.len());
-        for &occ in occurrences {
-            let marker =
-                occurrence_name(self.document, feature, source_id, occ).map_err(failure)?;
-            let mut motions = Vec::with_capacity(pre_motions.len() + 1);
-            motions.extend_from_slice(pre_motions);
-            motions.push(occ.motion);
-            let tool = transform_shape_with_motions_to_tool(
-                self.document,
-                feature,
-                seed_shape,
-                &motions,
-                &marker,
-                source_idx,
-                resolution,
-            )
-            .map_err(failure)?;
-            tools.push(tool);
-        }
-        Ok(tools)
+            .map_err(|c| pattern_failure(ctx.0, c))?;
+        let res = self.resolution.map(policy_resolution);
+        occurrences
+            .iter()
+            .map(|&occ| self.build_one_tool_occurrence(ctx, seed_shape, pre_motions, occ, res))
+            .collect()
+    }
+
+    fn build_one_tool_occurrence(
+        &self,
+        (feature, source_id, source_idx): (FeatureId, FeatureId, usize),
+        seed_shape: &Shape,
+        pre_motions: &[crate::feature::move_body::ResolvedBodyMotion],
+        occ: ExtrusionPatternOccurrence,
+        resolution: Option<PrismResolution>,
+    ) -> Result<BooleanTool, PartFeatureFailure<EvaluationFailure>> {
+        let fail = |c| pattern_failure(feature, c);
+        let marker = occurrence_name(self.document, feature, source_id, occ).map_err(fail)?;
+        let mut motions = Vec::with_capacity(pre_motions.len() + 1);
+        motions.extend_from_slice(pre_motions);
+        motions.push(occ.motion);
+        transform_shape_with_motions_to_tool(
+            self.document,
+            feature,
+            seed_shape,
+            &motions,
+            &marker,
+            source_idx,
+            resolution,
+        )
+        .map_err(fail)
     }
 }

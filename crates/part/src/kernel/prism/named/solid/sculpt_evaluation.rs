@@ -19,7 +19,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
             feature,
             &input,
         )
-        .map_err(|message| sculpt_failure(feature, message))?;
+        .map_err(|m| sculpt_failure(feature, m))?;
         if let (Some(before), Some(after)) = (target, result.as_ref()) {
             self.verify_result_lineage(before, after)
                 .map_err(PartFeatureFailure::BodyReference)?;

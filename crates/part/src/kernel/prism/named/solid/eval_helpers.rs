@@ -69,13 +69,13 @@ impl CertifiedNamedSolidEvaluator<'_> {
             if let Some(props) = properties {
                 single.set_cached_properties(props);
             }
-            let solid = NamedSolid::Derived(Box::new(single));
-            return self.verify_and_return(body, solid).map(|s| vec![s]);
+            return self
+                .verify_and_return(body, NamedSolid::Derived(Box::new(single)))
+                .map(|s| vec![s]);
         }
-        let bodies = named
+        named
             .into_iter()
-            .map(|topology| self.keep_display(body, NamedSolid::Derived(Box::new(topology))));
-        bodies
+            .map(|t| self.keep_display(body, NamedSolid::Derived(Box::new(t))))
             .collect::<Result<_, _>>()
             .map_err(PartFeatureFailure::BodyReference)
     }
@@ -118,28 +118,8 @@ impl CertifiedNamedSolidEvaluator<'_> {
     {
         let failure = |cause: String| prism_refusal(feature, cause);
         emboss.require_one_profile().map_err(failure)?;
-        let (signed_depth, operation) = match emboss.emboss_type {
-            EmbossType::EmbossFromFace => (
-                if emboss.direction_reversed {
-                    -emboss.depth
-                } else {
-                    emboss.depth
-                },
-                PrismBoolean::Join,
-            ),
-            EmbossType::EngraveFromFace => (
-                if emboss.direction_reversed {
-                    emboss.depth
-                } else {
-                    -emboss.depth
-                },
-                PrismBoolean::Cut,
-            ),
-            EmbossType::EmbossEngraveFromPlane => {
-                return Err(failure(plane_error.into()));
-            }
-        };
-        let body_parent = body
+        let (depth, op) = resolve_emboss_depth_and_op(&emboss, plane_error).map_err(failure)?;
+        let parent = body
             .body_reference_key(self.history, self.document)
             .map_err(PartFeatureFailure::BodyReference)?
             .to_vec();
@@ -147,9 +127,9 @@ impl CertifiedNamedSolidEvaluator<'_> {
             .resolution
             .ok_or_else(|| failure("expected certified prism replay".into()))?;
         let seed = self
-            .evaluate_certified_prism(source, policy, emboss.prism(signed_depth))
-            .map_err(|cause| PartFeatureFailure::Kernel(cause.for_feature(feature)))?;
-        Ok((body_parent, seed, operation))
+            .evaluate_certified_prism(source, policy, emboss.prism(depth))
+            .map_err(|c| PartFeatureFailure::Kernel(c.for_feature(feature)))?;
+        Ok((parent, seed, op))
     }
 
     pub(super) fn apply_boolean_pattern_tools(
@@ -169,5 +149,17 @@ impl CertifiedNamedSolidEvaluator<'_> {
             .name_topology(self.history, self.document, feature)
             .map_err(failure)?;
         self.verify_and_return(body, NamedSolid::Derived(Box::new(result)))
+    }
+}
+
+fn resolve_emboss_depth_and_op(
+    emboss: &ResolvedSketchEmboss<'_>,
+    plane_error: &str,
+) -> Result<(f64, PrismBoolean), String> {
+    let sign = if emboss.direction_reversed { -1.0 } else { 1.0 };
+    match emboss.emboss_type {
+        EmbossType::EmbossFromFace => Ok((sign * emboss.depth, PrismBoolean::Join)),
+        EmbossType::EngraveFromFace => Ok((-sign * emboss.depth, PrismBoolean::Cut)),
+        EmbossType::EmbossEngraveFromPlane => Err(plane_error.into()),
     }
 }

@@ -12,22 +12,23 @@ impl CertifiedNamedSolidEvaluator<'_> {
         input: ResolvedRuledSurface,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
         body.evaluate_ruled_surface_result(self.history, self.document, feature, &input)
-            .map_err(|decline| {
-                let message = match decline {
-                    BooleanFailure::UnchangedCut { faces, .. } => {
-                        format!("Ruled Surface produced no geometry ({faces} faces).")
-                    }
-                    BooleanFailure::Refused(msg) => msg,
-                };
-                PartFeatureFailure::Kernel(
-                    crate::kernel::EvaluationPhase::Prism
-                        .refused(
-                            crate::kernel::EvaluationFailureKind::InvalidResult,
-                            crate::kernel::EvaluationEntity::Body,
-                            message,
-                        )
-                        .for_feature(feature),
-                )
-            })
+            .map_err(|d| ruled_surface_failure(feature, d))
     }
+}
+
+fn ruled_surface_failure(
+    feature: FeatureId,
+    decline: BooleanFailure,
+) -> PartFeatureFailure<EvaluationFailure> {
+    let msg = match decline {
+        BooleanFailure::UnchangedCut { faces, .. } => {
+            format!("Ruled Surface produced no geometry ({faces} faces).")
+        }
+        BooleanFailure::Refused(msg) => msg,
+    };
+    PartFeatureFailure::Kernel(
+        Phase::Prism
+            .refused(Kind::InvalidResult, Entity::Body, msg)
+            .for_feature(feature),
+    )
 }

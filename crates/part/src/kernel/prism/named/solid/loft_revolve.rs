@@ -169,10 +169,10 @@ impl CertifiedNamedSolidEvaluator<'_> {
         op: crate::feature::sketch_prism::PrismBoolean,
         label: &str,
     ) -> Result<Vec<NamedSolid>, PartFeatureFailure<EvaluationFailure>> {
-        let invalid = crate::kernel::EvaluationFailureKind::InvalidResult;
+        let inv = crate::kernel::EvaluationFailureKind::InvalidResult;
         let tool = tool
             .sweep_boolean_tool(self.history, self.document)
-            .map_err(|m| derived_prism_failure(feature, invalid, m))?;
+            .map_err(|m| derived_prism_failure(feature, inv, m))?;
         let cand = body
             .boolean_tools(
                 self.history,
@@ -183,7 +183,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
             )
             .map_err(|d| map_boolean_decline(feature, d))?;
         self.finalize_boolean_candidate(feature, body, cand, None, |m| {
-            derived_prism_failure(feature, invalid, m)
+            derived_prism_failure(feature, inv, m)
         })
     }
 }

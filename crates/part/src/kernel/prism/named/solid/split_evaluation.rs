@@ -10,37 +10,45 @@ impl CertifiedNamedSolidEvaluator<'_> {
         body: &NamedSolid,
         input: ResolvedSplit,
     ) -> Result<Vec<NamedSolid>, PartFeatureFailure<EvaluationFailure>> {
-        let candidates = match body {
-            NamedSolid::Prism(body) => {
-                body.split_candidates(self.history, self.document, feature, &input)
+        let cands = match body {
+            NamedSolid::Prism(b) => {
+                b.split_candidates(self.history, self.document, feature, &input)
             }
-            NamedSolid::Derived(body) => {
-                body.split_candidates(self.history, self.document, feature, &input)
+            NamedSolid::Derived(b) => {
+                b.split_candidates(self.history, self.document, feature, &input)
             }
         }
-        .map_err(|message| split_failure(feature, message))?;
-        let multi_body = input.mode == SplitMode::Solid && input.keep_side == SplitKeepSide::Both;
-        let mut results = Vec::with_capacity(candidates.len());
-        for (index, candidate) in candidates.into_iter().enumerate() {
-            let named = if multi_body {
-                let tag = if index == 0 { "split-a" } else { "split-b" };
-                candidate
-                    .name_split_body_topology(self.history, self.document, feature, tag)
-                    .map_err(|message| split_failure(feature, message))?
-            } else {
-                candidate
-                    .name_topology(self.history, self.document, feature)
-                    .map_err(|message| split_failure(feature, message))?
-            };
-            let solid = NamedSolid::Derived(Box::new(named));
-            results.push(if multi_body {
-                self.keep_display(body, solid)
-                    .map_err(PartFeatureFailure::BodyReference)?
-            } else {
-                self.verify_and_return(body, solid)?
-            });
+        .map_err(|m| split_failure(feature, m))?;
+        let multi = input.mode == SplitMode::Solid && input.keep_side == SplitKeepSide::Both;
+        cands
+            .into_iter()
+            .enumerate()
+            .map(|(i, c)| self.finalize_split_candidate(feature, body, c, multi, i))
+            .collect()
+    }
+
+    fn finalize_split_candidate(
+        &self,
+        feature: FeatureId,
+        body: &NamedSolid,
+        candidate: BlendCandidate,
+        multi_body: bool,
+        index: usize,
+    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        let named = if multi_body {
+            let tag = if index == 0 { "split-a" } else { "split-b" };
+            candidate.name_split_body_topology(self.history, self.document, feature, tag)
+        } else {
+            candidate.name_topology(self.history, self.document, feature)
         }
-        Ok(results)
+        .map_err(|m| split_failure(feature, m))?;
+        let solid = NamedSolid::Derived(Box::new(named));
+        if multi_body {
+            self.keep_display(body, solid)
+                .map_err(PartFeatureFailure::BodyReference)
+        } else {
+            self.verify_and_return(body, solid)
+        }
     }
 }
 
