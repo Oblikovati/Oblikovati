@@ -6,7 +6,7 @@
 use crate::GuiAccessibleRole as Role;
 use crate::accessibility::{record_input, record_last_item, record_last_item_checked};
 use crate::declarative::accessible_values::{
-    ShownValue, record_menu, record_modal, record_tip, record_value,
+    ShownValue, record_menu, record_modal, record_tip, record_value, record_value_checked,
 };
 use crate::widget_abi::window_draw_clip;
 use imgui::{
@@ -179,7 +179,7 @@ impl AccessibleControls for Ui {
             bounds: [x, y, x + width, y + self.text_line_height()],
             clip,
         };
-        record_value(self, value, enabled);
+        record_value_checked(self, value, enabled, Some(menu.is_some()));
         if menu.is_some() {
             record_menu(self);
         }

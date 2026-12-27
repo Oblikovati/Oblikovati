@@ -295,7 +295,7 @@ impl GuiRecentDocument {
         let modified = facts.as_ref().and_then(|f| f.modified().ok());
         Self {
             path: path.to_owned(),
-            name: os_part(file.file_stem()),
+            name: os_part(file.file_name()),
             location: os_part(file.parent().map(std::path::Path::as_os_str)),
             kind: kind_of_extension(file.extension().and_then(|t| t.to_str())),
             modified: modified.map(unix_seconds),
