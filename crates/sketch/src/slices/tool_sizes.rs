@@ -130,10 +130,9 @@ fn special_size_of(
     typed: &str,
 ) -> Option<AddDimensionArgs> {
     use SketchToolKind as K;
+    let minor = &DIM_CONSTRAINT_ELLIPSE_MINOR_RADIUS;
     match (recipe.kind, id) {
-        (K::Ellipse, "secondary") => {
-            Some(curve_dim(&DIM_CONSTRAINT_ELLIPSE_MINOR_RADIUS, placed, 0, typed))
-        }
+        (K::Ellipse, "secondary") => Some(curve_dim(minor, placed, 0, typed)),
         (K::ThreePointArc, "primary") => Some(point_pair_dim(placed, [1, 2], "aligned", typed)),
         (K::Polygon, "primary") if recipe.circumscribed => {
             let entities = [*placed.points.last()?, placed.members[0]];

@@ -54,7 +54,8 @@ impl Bench {
     }
 
     fn run(&mut self, kind: K, values: &BTreeMap<String, PanelValue>) -> Result<Vec<u64>, String> {
-        self.run_with_dims(kind, values).map(|(entities, _)| entities)
+        self.run_with_dims(kind, values)
+            .map(|(entities, _)| entities)
     }
 
     fn draw(&mut self, kind: K, points: &[&str]) -> Vec<u64> {
@@ -221,10 +222,7 @@ fn slot_polygon_and_ellipse_tools_preserve_parameter_expressions() {
         .collect();
     assert_eq!(
         ellipse_exprs,
-        vec![
-            ("ellipseRadius", "maj_r"),
-            ("ellipseMinorRadius", "min_r")
-        ]
+        vec![("ellipseRadius", "maj_r"), ("ellipseMinorRadius", "min_r")]
     );
 }
 

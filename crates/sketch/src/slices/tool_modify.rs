@@ -360,9 +360,7 @@ fn spline_fit_method(recipe: &SketchToolRecipe) -> Result<SplineFitMethod, Domai
         "" | "smooth" | "standard" | "auto" => Ok(SPLINE_FIT_SMOOTH),
         "chord" => Ok(SPLINE_FIT_CHORD),
         "sweet" | "minimum_energy" => Ok(SPLINE_FIT_SWEET),
-        other => Err(recipe.refused(&format!(
-            "fitMethod smooth, chord, or sweet, got {other:?}"
-        ))),
+        other => Err(recipe.refused(&format!("fitMethod smooth, chord, or sweet, got {other:?}"))),
     }
 }
 
