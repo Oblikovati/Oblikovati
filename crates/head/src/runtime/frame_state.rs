@@ -49,6 +49,8 @@ pub(super) struct RuntimeFrameState {
     pub(super) equation_system: Option<String>,
     /// The running relation command of the 3D sketch.
     pub(super) spatial_relation: Option<shell_actions::spatial_relations::SpatialRelationTool>,
+    /// The running Trim or Extend command of the 3D sketch.
+    pub(super) spatial_edit: Option<shell_actions::spatial_edit::SpatialEditTool>,
     pub(super) spatial_marks: shell_actions::spatial_marks::SpatialMarks,
     pub(super) created_marks: shell_actions::created_marks::CreatedMarks,
     /// The applied look of the combs, while the Curvature Settings window is open.
@@ -162,6 +164,7 @@ impl RuntimeFrameState {
     pub(super) fn end_canvas_tools(&mut self) {
         self.sheet_tool.end();
         self.spatial_relation = None;
+        self.spatial_edit = None;
         self.spatial_marks.end_choice();
         self.sketch3d_selector_explicit = false;
     }

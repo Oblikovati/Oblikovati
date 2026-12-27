@@ -8,8 +8,7 @@ use oblikovati_api::{
         GEO3_D_COINCIDENT, GEO3_D_COLLINEAR, GEO3_D_EQUAL, GEO3_D_GROUND, GEO3_D_ON_FACE,
         GEO3_D_PARALLEL, GEO3_D_PARALLEL_TO_X_AXIS, GEO3_D_PARALLEL_TO_XY_PLANE,
         GEO3_D_PARALLEL_TO_XZ_PLANE, GEO3_D_PARALLEL_TO_Y_AXIS, GEO3_D_PARALLEL_TO_YZ_PLANE,
-        GEO3_D_PARALLEL_TO_Z_AXIS, GEO3_D_PERPENDICULAR, GEO3_D_TANGENT,
-        Geometric3DConstraintKind,
+        GEO3_D_PARALLEL_TO_Z_AXIS, GEO3_D_PERPENDICULAR, GEO3_D_TANGENT, Geometric3DConstraintKind,
     },
     wire::{AddSketch3DConstraintArgs, METHOD_SKETCH3_D_ADD_CONSTRAINT},
 };
@@ -158,6 +157,15 @@ pub(in crate::runtime) struct SpatialRelationTool {
 }
 
 impl SpatialRelationTool {
+    fn new(relation: &'static SpatialRelation, sketch: (DocumentId, DocumentSketchId)) -> Self {
+        Self {
+            relation,
+            sketch,
+            picks: Vec::new(),
+            face_ref: None,
+        }
+    }
+
     fn input(&self) -> Input {
         let next = self.picks.len().min(self.relation.inputs.len() - 1);
         self.relation.inputs[next]
@@ -180,17 +188,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some(relation) = RELATIONS.iter().find(|it| it.command == command) else {
             return Ok(false);
         };
-        let sketch = self.open_spatial_sketch();
-        let sketch =
-            sketch.ok_or_else(|| format!("{}: expected an open 3D sketch", relation.title))?;
+        let sketch = self
+            .open_spatial_sketch()
+            .ok_or_else(|| format!("{}: expected an open 3D sketch", relation.title))?;
         self.dismiss_all_domain_panels(true);
         self.shell.close_property_panel();
-        self.frame.spatial_relation = Some(SpatialRelationTool {
-            relation,
-            sketch,
-            picks: Vec::new(),
-            face_ref: None,
-        });
+        self.frame.spatial_relation = Some(SpatialRelationTool::new(relation, sketch));
         self.show_relation_prompt();
         Ok(true)
     }
@@ -430,7 +433,6 @@ fn encode_spatial_constraint(
         kind: kind.0.to_string(),
         entities: Some(entities),
         face_ref,
-        ..Default::default()
     };
     let payload =
         serde_json::to_vec(&args).map_err(|cause| WorkspaceError::Invalid(cause.to_string()))?;

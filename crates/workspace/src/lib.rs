@@ -93,6 +93,7 @@ mod workspace_sheet_clipboard;
 mod workspace_shell_options;
 mod workspace_simplify;
 mod workspace_sketch3d_commit;
+mod workspace_sketch3d_edit;
 mod workspace_sketch_annotations;
 mod workspace_sketch_choice;
 mod workspace_sketch_commit;

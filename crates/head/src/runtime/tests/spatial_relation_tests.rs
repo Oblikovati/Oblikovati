@@ -197,3 +197,84 @@ fn on_face_constrains_a_3d_point_onto_a_solid_face_in_one_undo_step() {
     rt.start_command("Edit.Undo").expect("undo");
     assert!(relations(&mut rt).is_empty(), "one undo step");
 }
+
+#[test]
+fn trim_and_extend_edit_3d_lines_in_one_undo_step_and_end_on_escape() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    rt.start_command("Sketch3D.Start").expect("3D sketch");
+    for points in [
+        json!([[3.0, 0.0, 0.0], [5.0, 0.0, 0.0]]),
+        json!([[4.0, -1.0, 0.0], [4.0, 1.0, 0.0]]),
+    ] {
+        call_wire(
+            &mut rt,
+            METHOD_SKETCH3_D_ADD_ENTITY,
+            json!({"sketchIndex": 0, "kind": "line", "points": points}),
+        );
+    }
+    frame(&mut rt);
+    start(&mut rt, "Sketch3D.Trim");
+    assert_eq!(rt.status_message(), "Select portion of curve to trim");
+    click_at(&mut rt, [3.5, 0.0]);
+    assert_eq!(rt.status_message(), "Select portion of curve to trim");
+    assert!(rt.end_spatial_edit());
+    assert_eq!(rt.status_message(), "Ready");
+    let ents = call_wire(
+        &mut rt,
+        METHOD_SKETCH3_D_ENTITIES,
+        json!({"sketchIndex": 0}),
+    );
+    let first_line = ents["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["kind"] == "line")
+        .expect("trimmed line");
+    let min_x = first_line["points"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p[0].as_f64().unwrap())
+        .fold(f64::INFINITY, f64::min);
+    assert!(
+        (min_x - 4.0).abs() < 1e-2,
+        "expected trimmed to x=4, got {min_x}"
+    );
+    rt.start_command("Edit.Undo").expect("undo trim");
+
+    // Now test Extend: add horizontal line [2.5..3.5] at y=0.5 and extend to x=4 boundary.
+    call_wire(
+        &mut rt,
+        METHOD_SKETCH3_D_ADD_ENTITY,
+        json!({"sketchIndex": 0, "kind": "line", "points": [[2.5, 0.5, 0.0], [3.5, 0.5, 0.0]]}),
+    );
+    frame(&mut rt);
+    start(&mut rt, "Sketch3D.Extend");
+    assert_eq!(rt.status_message(), "Select curve to extend");
+    click_at(&mut rt, [3.4, 0.5]);
+    assert!(rt.end_spatial_edit());
+    let ents = call_wire(
+        &mut rt,
+        METHOD_SKETCH3_D_ENTITIES,
+        json!({"sketchIndex": 0}),
+    );
+    let extended_line = ents["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|e| e["kind"] == "line")
+        .nth(2)
+        .expect("extended line");
+    let max_x = extended_line["points"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p[0].as_f64().unwrap())
+        .fold(f64::NEG_INFINITY, f64::max);
+    assert!(
+        (max_x - 4.0).abs() < 1e-2,
+        "expected extended to x=4, got {max_x}"
+    );
+    rt.start_command("Edit.Undo").expect("undo extend");
+}

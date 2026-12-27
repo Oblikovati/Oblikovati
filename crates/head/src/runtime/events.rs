@@ -38,7 +38,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.try_route_free_move_event(event)
             || self.try_route_navigation_event(event)
             || self.try_route_pointer_event(event)
-            || self.try_route_relation_click(event)
+            || self.try_route_spatial_click(event)
+    }
+
+    fn try_route_spatial_click(&mut self, event: &ViewportEvent) -> bool {
+        self.try_route_relation_click(event)
+            || self.try_route_spatial_edit_click(event)
             || self.try_route_sketch3d_pointer_event(event)
     }
 

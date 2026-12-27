@@ -14,6 +14,7 @@ use oblikovati_api::{
 const SINGLE_LETTER_ALIASES: &[(&str, &str)] = &[
     ("Sketch.Line", "L"),
     ("Sketch.Circle", "C"),
+    ("Sketch3D.Trim", "X"),
     ("Create.Extrude", "E"),
     ("Create.Revolve", "R"),
     ("Modify.Fillet", "F"),

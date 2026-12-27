@@ -464,6 +464,8 @@ pub(super) const SKETCH_3D_COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("Sketch3D.EquationCurve", "EQUATIONCURVE", &[], CommandCategory::Sketch3D, CommandContext::Sketch3D, "Draw a curve from parametric equations.", "EQUATIONCURVE"),
     CommandSpec::new("Sketch3D.SurfaceCurve", "SURFACECURVE", &[], CommandCategory::Sketch3D, CommandContext::Sketch3D, "Draw a curve lying on a surface.", "SURFACECURVE (surface)"),
     CommandSpec::new("Sketch3D.Bend", "BEND3D", &[], CommandCategory::Sketch3D, CommandContext::Sketch3D, "Add a bend between two 3D sketch lines.", "BEND3D (line1) (line2) 5"),
+    CommandSpec::new("Sketch3D.Trim", "TRIM3D", &[], CommandCategory::Sketch3D, CommandContext::Sketch3D, "Trim a 3D sketch curve to the nearest intersecting curve (X).", "TRIM3D (segment)"),
+    CommandSpec::new("Sketch3D.Extend", "EXTEND3D", &[], CommandCategory::Sketch3D, CommandContext::Sketch3D, "Extend a 3D sketch curve to the nearest intersecting boundary curve.", "EXTEND3D (segment)"),
     CommandSpec::new("Sketch3D.Include", "INCLUDE3D", &[], CommandCategory::Sketch3D, CommandContext::Sketch3D, "Include model geometry in the 3D sketch.", "INCLUDE3D (edges)"),
     CommandSpec::new("Sketch3D.Dimension", "DIMENSION3D", &[], CommandCategory::Sketch3D, CommandContext::Sketch3D, "Dimension 3D sketch geometry.", "DIMENSION3D (select) 25"),
     CommandSpec::new("Sketch3D.Coincident", "COINCIDENT3D", &[], CommandCategory::Sketch3D, CommandContext::Sketch3D, "Constrain two 3D points or a point and curve coincident.", "COINCIDENT3D (point) (target)"),
