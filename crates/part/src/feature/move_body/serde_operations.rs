@@ -42,7 +42,7 @@ enum StoredOperation {
 impl From<MoveBodyOperation> for StoredOperation {
     fn from(value: MoveBodyOperation) -> Self {
         match value {
-            MoveBodyOperation::Translation(values) => Self::Translation(values.map(Into::into)),
+            MoveBodyOperation::Translation(v) => Self::Translation(v.map(Into::into)),
             MoveBodyOperation::AlongRay {
                 direction,
                 distance,
@@ -65,7 +65,7 @@ impl From<MoveBodyOperation> for StoredOperation {
 impl StoredOperation {
     fn restore(self) -> Result<MoveBodyOperation, String> {
         match self {
-            Self::Translation(values) => Ok(MoveBodyOperation::Translation(values.map(Into::into))),
+            Self::Translation(v) => Ok(MoveBodyOperation::Translation(v.map(Into::into))),
             Self::AlongRay {
                 direction,
                 distance,

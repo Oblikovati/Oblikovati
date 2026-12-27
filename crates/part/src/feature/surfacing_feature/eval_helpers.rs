@@ -56,25 +56,21 @@ fn resolve_extend_percent(
 }
 
 fn average_surface_span_length(patch: &NurbsSurfacePatch, edge: SurfaceBoundaryEdge) -> f64 {
-    let (u0, u1) = patch.u_domain();
-    let (v0, v1) = patch.v_domain();
-    let samples = 5usize;
-    let total: f64 = (0..samples)
+    let ((u0, u1), (v0, v1)) = (patch.u_domain(), patch.v_domain());
+    let is_u = matches!(edge, SurfaceBoundaryEdge::UMin | SurfaceBoundaryEdge::UMax);
+    let total: f64 = (0..5usize)
         .map(|i| {
-            let s = i as f64 / (samples - 1) as f64;
-            match edge {
-                SurfaceBoundaryEdge::UMin | SurfaceBoundaryEdge::UMax => {
-                    let v = v0 + s * (v1 - v0);
-                    vec3::dist(patch.eval(u0, v), patch.eval(u1, v))
-                }
-                SurfaceBoundaryEdge::VMin | SurfaceBoundaryEdge::VMax => {
-                    let u = u0 + s * (u1 - u0);
-                    vec3::dist(patch.eval(u, v0), patch.eval(u, v1))
-                }
+            let s = i as f64 / 4.0;
+            if is_u {
+                let v = v0 + s * (v1 - v0);
+                vec3::dist(patch.eval(u0, v), patch.eval(u1, v))
+            } else {
+                let u = u0 + s * (u1 - u0);
+                vec3::dist(patch.eval(u, v0), patch.eval(u, v1))
             }
         })
         .sum();
-    total / samples as f64
+    total / 5.0
 }
 
 pub(super) fn build_subd_body_model(
@@ -105,15 +101,14 @@ pub(super) fn apply_crown_and_mode(patch: &mut NurbsSurfacePatch, crown: f64, pa
         let su = (std::f64::consts::PI * (iu as f64 / (nu - 1) as f64)).sin();
         for iv in 0..nv {
             let sv = (std::f64::consts::PI * (iv as f64 / (nv - 1) as f64)).sin();
-            adjust_crown_cv(patch, iu, iv, normal, crown * su * sv, parallel);
+            adjust_crown_cv(patch, (iu, iv), normal, crown * su * sv, parallel);
         }
     }
 }
 
 fn adjust_crown_cv(
     patch: &mut NurbsSurfacePatch,
-    iu: usize,
-    iv: usize,
+    (iu, iv): (usize, usize),
     normal: [f64; 3],
     offset: f64,
     parallel: bool,
@@ -123,11 +118,11 @@ fn adjust_crown_cv(
         patch.cv_grid[iu][iv] = vec3::add(patch.cv_grid[iu][iv], vec3::scale(normal, offset));
     }
     if parallel && iu > 0 && iu + 1 < nu {
-        let linear = vec3::lerp(
+        let lin = vec3::lerp(
             patch.cv_grid[0][iv],
             patch.cv_grid[nu - 1][iv],
             iu as f64 / (nu - 1) as f64,
         );
-        patch.cv_grid[iu][iv] = vec3::lerp(patch.cv_grid[iu][iv], linear, 0.5);
+        patch.cv_grid[iu][iv] = vec3::lerp(patch.cv_grid[iu][iv], lin, 0.5);
     }
 }

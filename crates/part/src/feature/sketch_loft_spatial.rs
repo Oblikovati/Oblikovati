@@ -81,20 +81,20 @@ pub(super) fn circle_in_part(
     section: SketchLoftSection,
 ) -> Result<ResolvedLoftCircle, String> {
     let sid = spatial.id();
-    let circle = spatial
+    let c = spatial
         .circle(section.circle)
         .ok_or_else(|| format!("Loft section {section:?}: missing 3D circle in {sid:?}"))?;
-    if circle.construction {
+    if c.construction {
         return Err(format!(
             "Loft section {section:?}: expected a regular 3D circle"
         ));
     }
     Ok(ResolvedLoftCircle {
         source: section,
-        center: circle.center,
-        normal: circle.normal,
-        x_direction: circle.x_axis,
-        radius: circle.radius,
+        center: c.center,
+        normal: c.normal,
+        x_direction: c.x_axis,
+        radius: c.radius,
     })
 }
 
@@ -158,16 +158,13 @@ fn planar_path_in_part(
     source: &ResolvedDocumentSketch<'_>,
     path: SketchLoftCenterLine,
 ) -> Result<ResolvedLoftCenterLine, String> {
-    let geometry = source.sketch.geometry();
-    if geometry
-        .is_construction(path.line)
-        .map_err(|c| c.to_string())?
-    {
+    let geom = source.sketch.geometry();
+    if geom.is_construction(path.line).map_err(|c| c.to_string())? {
         return Err(format!(
             "Loft center line {path:?}: expected a regular straight curve"
         ));
     }
-    let line = geometry.line(path.line).map_err(|c| c.to_string())?;
+    let line = geom.line(path.line).map_err(|c| c.to_string())?;
     let p0 = project_endpoint(source, line.endpoints[0])?;
     let p1 = project_endpoint(source, line.endpoints[1])?;
     Ok(ResolvedLoftCenterLine {
