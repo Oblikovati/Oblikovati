@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Real `syn` AST facade inspector for Bounded-Context `src/lib.rs` crates.
 
-use crate::{process::BuildResult, tree::read_text};
+use crate::{archguard::ast_helpers::has_cfg_test, process::BuildResult, tree::read_text};
 use std::path::Path;
 use syn::{Attribute, Item, UseTree, Visibility};
 
@@ -18,7 +18,16 @@ pub(crate) fn check_facade_file(
     let parsed = syn::parse_file(&read_text(lib_rs)?)
         .map_err(|error| format!("{}: syn parse failed: {error}", lib_rs.display()))?;
     let ctx = FacadeCtx { crate_name, lib_rs };
-    Ok(check_facade_items(&ctx, &parsed.items, max_items))
+    let mut violations = check_facade_items(&ctx, &parsed.items, max_items);
+    if has_allow_dead_code(&parsed.attrs) {
+        push_facade(
+            &mut violations,
+            ctx.crate_name,
+            ctx.lib_rs,
+            "crate-level #![allow(dead_code)]",
+        );
+    }
+    Ok(violations)
 }
 
 fn check_facade_items(ctx: &FacadeCtx<'_>, items: &[Item], max_items: usize) -> Vec<String> {
@@ -40,7 +49,7 @@ fn check_facade_items(ctx: &FacadeCtx<'_>, items: &[Item], max_items: usize) -> 
 
 fn count_facade_item(ctx: &FacadeCtx<'_>, item: &Item, v: &mut Vec<String>) -> usize {
     match item {
-        Item::Mod(m) if is_public(&m.vis) => count_pub_mod(ctx, m, v),
+        Item::Mod(m) => count_mod_item(ctx, m, v),
         Item::ExternCrate(ec) if is_public(&ec.vis) => push_facade(
             v,
             ctx.crate_name,
@@ -51,6 +60,66 @@ fn count_facade_item(ctx: &FacadeCtx<'_>, item: &Item, v: &mut Vec<String>) -> u
         Item::Macro(m) => count_macro_item(ctx.crate_name, ctx.lib_rs, m, v),
         other => usize::from(is_public_item(other)),
     }
+}
+
+fn count_mod_item(ctx: &FacadeCtx<'_>, m: &syn::ItemMod, v: &mut Vec<String>) -> usize {
+    if !has_cfg_test(&m.attrs) && has_allow_dead_code(&m.attrs) {
+        push_facade(
+            v,
+            ctx.crate_name,
+            ctx.lib_rs,
+            &format!(
+                "subtree-wide #[allow(dead_code)] on non-test `mod {}`",
+                m.ident
+            ),
+        );
+    }
+    if is_public(&m.vis) {
+        return count_pub_mod(ctx, m, v);
+    }
+    0
+}
+
+fn has_allow_dead_code(attrs: &[Attribute]) -> bool {
+    attrs.iter().any(attr_allows_dead_code)
+}
+
+fn attr_allows_dead_code(attr: &Attribute) -> bool {
+    if attr.path().is_ident("allow") {
+        return meta_list_mentions_dead_code(attr);
+    }
+    if attr.path().is_ident("cfg_attr") {
+        return cfg_attr_allows_dead_code(attr);
+    }
+    false
+}
+
+fn meta_list_mentions_dead_code(attr: &Attribute) -> bool {
+    let mut found = false;
+    let _ = attr.parse_nested_meta(|meta| {
+        found |= meta.path.is_ident("dead_code");
+        Ok(())
+    });
+    found
+}
+
+fn cfg_attr_allows_dead_code(attr: &Attribute) -> bool {
+    let mut found = false;
+    let _ = attr.parse_nested_meta(|meta| {
+        if meta.path.is_ident("allow") {
+            let _ = meta.parse_nested_meta(|inner| {
+                found |= inner.path.is_ident("dead_code");
+                Ok(())
+            });
+        } else if meta.input.peek(syn::token::Paren) {
+            let _content;
+            syn::parenthesized!(_content in meta.input);
+        } else if meta.input.peek(syn::Token![=]) {
+            let _: syn::Expr = meta.value()?.parse()?;
+        }
+        Ok(())
+    });
+    found
 }
 
 fn count_pub_mod(ctx: &FacadeCtx<'_>, m: &syn::ItemMod, v: &mut Vec<String>) -> usize {
