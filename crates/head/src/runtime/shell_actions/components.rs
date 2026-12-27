@@ -30,6 +30,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             C::FreeMoveOccurrence(path) => {
                 self.start_with_component(document, path, "Assembly.FreeMove")
             }
+            _ => return self.run_component_secondary_choice(document, choice),
+        })
+    }
+
+    fn run_component_secondary_choice(
+        &mut self,
+        document: u64,
+        choice: &GuiBrowserChoice,
+    ) -> Option<Result<(), String>> {
+        use GuiBrowserChoice as C;
+        Some(match choice {
             C::OccurrenceFolder(path) => self.open_component_folder(path),
             C::DeleteOccurrence(path) => self.delete_component(path),
             C::SetOccurrenceSuppressed { path, suppressed } => {

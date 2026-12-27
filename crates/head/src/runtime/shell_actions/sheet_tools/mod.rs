@@ -161,14 +161,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.run_view_sketch_command(id)? {
             return Ok(true);
         }
-        let baseline = baseline::BaselineRun::of_command(id);
-        let command = command(id);
+        let (baseline, command) = (baseline::BaselineRun::of_command(id), command(id));
         if baseline.is_none() && command.is_none() {
             return Ok(false);
         }
         if self.workspace.active_drawing_views().is_none() {
             return Err(format!("{id}: expected a drawing in front"));
         }
+        self.activate_sheet_tool(id, command, baseline)
+    }
+
+    fn activate_sheet_tool(
+        &mut self,
+        id: &str,
+        command: Option<&'static SheetCommand>,
+        baseline: Option<baseline::BaselineRun>,
+    ) -> Result<bool, String> {
         self.dismiss_all_domain_panels(true);
         self.shell.close_property_panel();
         if id == commands::ALIGN_VIEW && self.open_alignment_menu()? {
@@ -177,8 +185,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.close_view_sketch();
         let tool = &mut self.frame.sheet_tool;
         tool.forget_picks();
-        tool.drag = None;
-        (tool.command, tool.baseline) = (command, baseline);
+        (tool.command, tool.baseline, tool.drag) = (command, baseline, None);
         if id != commands::CROP_VIEW || !self.crop_selected()? {
             self.show_sheet_prompt();
         }
@@ -300,20 +307,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .repl_mut()
             .apply_viewport_pick(ToolPick::Point2D(at));
         self.record_field_edit_feedback(step.error, step.prompt);
-        let tool = self.workspace.repl().active_tool();
-        if let Some(id) = tool.map(|tool| tool.command_id())
-            && text_editor::is_text_command(id)
-        {
+        let Some(tool) = self.workspace.repl().active_tool() else {
+            return;
+        };
+        if text_editor::is_text_command(tool.command_id()) {
             // A leader takes more points until the user selects Continue.
             return;
         }
-        let tool = self.workspace.repl().active_tool();
-        if let Some(spec) = tool.map(|tool| tool.panel_spec()) {
-            let is_ready = spec.is_valid();
-            self.shell.update_property_panel(spec);
-            if is_ready {
-                self.commit_panel_tool(false);
-            }
+        let spec = tool.panel_spec();
+        let is_ready = spec.is_valid();
+        self.shell.update_property_panel(spec);
+        if is_ready {
+            self.commit_panel_tool(false);
         }
     }
 
@@ -336,13 +341,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn give_sheet_pick(&mut self, click: &GuiSheetPick, need: Need, prompt: &str) {
-        let reach = REACH_PX * click.mm_per_pixel;
-        let scene = self.active_sheet();
-        let found = scene.and_then(|scene| {
-            let snaps = self.frame.sheet_tool.dimension_options.snaps;
-            pick::find_with(&scene, need, (click.sheet_mm, reach), snaps)
-        });
-        let Some(found) = found else {
+        let Some(found) = self.find_sheet_pick(click, need) else {
             self.status_message = format!("{prompt}: nothing to select at this point");
             return;
         };
@@ -361,6 +360,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
+    fn find_sheet_pick(&self, click: &GuiSheetPick, need: Need) -> Option<SheetPick> {
+        let reach = REACH_PX * click.mm_per_pixel;
+        let scene = self.active_sheet()?;
+        let snaps = self.frame.sheet_tool.dimension_options.snaps;
+        pick::find_with(&scene, need, (click.sheet_mm, reach), snaps)
+    }
+
     fn finish_sheet_command(&mut self, command: &'static SheetCommand) {
         let done = self.run_sheet_command(command);
         self.frame.sheet_tool.forget_picks();
@@ -375,8 +381,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn run_sheet_command(&mut self, command: &SheetCommand) -> Result<(), String> {
-        let scene = self.active_sheet();
-        let scene = scene.ok_or("expected a sheet in the window")?;
+        let scene = self
+            .active_sheet()
+            .ok_or("expected a sheet in the window")?;
         let picks = &self.frame.sheet_tool.picks;
         let direction = self.frame.sheet_tool.dimension_options.direction(picks);
         let request = (command.request)(&Picked {
@@ -389,8 +396,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if command.id != GENERAL_DIMENSION {
             return Ok(());
         }
-        let added: DimensionResult = serde_json::from_slice(&reply)
-            .map_err(|cause| format!("{}: expected a dimension: {cause}", request.method))?;
+        self.finish_new_dimension(request.method, &reply)
+    }
+
+    fn finish_new_dimension(&mut self, method: &str, reply: &[u8]) -> Result<(), String> {
+        let added: DimensionResult = serde_json::from_slice(reply)
+            .map_err(|cause| format!("{method}: expected a dimension: {cause}"))?;
         self.turn_new_arrowheads(&added.dimension.name)?;
         if self.frame.places_dimension_only {
             return Ok(());

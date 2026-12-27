@@ -129,13 +129,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let cross = self.current_camera.scale * CROSS_RATIO;
         // A sketch has its own axes; work features in front of it make it hard to read.
         if !self.frame.in_sketch {
-            let datums = self.workspace.shown_datums();
-            let datums = datums.map_err(|cause| cause.to_string())?;
-            overlay.add_datums(
-                &datums,
-                self.workspace.object_visibility(),
-                (&palette, cross),
-            );
+            self.add_workspace_datums(&mut overlay, &palette, cross)?;
         }
         // The selection is the last one, thus its color wins on a common edge.
         for (color, items) in &key.highlighted {
@@ -143,6 +137,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         self.outline_items(&mut overlay, &key.selected, (&palette.selected, cross));
         Ok(overlay)
+    }
+
+    fn add_workspace_datums(
+        &mut self,
+        overlay: &mut WorkOverlay,
+        palette: &Palette,
+        cross: f64,
+    ) -> Result<(), String> {
+        let datums = self
+            .workspace
+            .shown_datums()
+            .map_err(|cause| cause.to_string())?;
+        overlay.add_datums(
+            &datums,
+            self.workspace.object_visibility(),
+            (palette, cross),
+        );
+        Ok(())
     }
 
     /// The work features of a window behind the front one. The selection belongs to the front one.

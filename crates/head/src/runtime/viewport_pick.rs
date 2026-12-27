@@ -145,15 +145,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         position: [i32; 2],
     ) -> Result<Option<ViewportPickedEvent>, String> {
         let Some(overlaid) = self.pick_overlaid_at(session, position)? else {
-            return match accepts_surfaces(session) {
-                true => self.pick_surface_at(position),
-                false => Ok(None),
-            };
+            return self.pick_surface_if_accepted(session, position);
         };
-        let surface = match self.shows_exact_faces() {
-            true => self.pick_surface_at(position)?,
-            false => None,
-        };
+        let surface = self.exact_surface_at(position)?;
         let (ray, _) = self.view_line_at(position)?;
         // A result mesh on a round face has its chords below the face, thus a small depth
         // difference does not hide a graphic.
@@ -163,6 +157,27 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         match surface.filter(covers) {
             Some(face) => Ok(accepts_surfaces(session).then_some(face)),
             None => Ok(Some(overlaid.event)),
+        }
+    }
+
+    fn exact_surface_at(
+        &mut self,
+        position: [i32; 2],
+    ) -> Result<Option<ViewportPickedEvent>, String> {
+        match self.shows_exact_faces() {
+            true => self.pick_surface_at(position),
+            false => Ok(None),
+        }
+    }
+
+    fn pick_surface_if_accepted(
+        &mut self,
+        session: &BeginPickArgs,
+        position: [i32; 2],
+    ) -> Result<Option<ViewportPickedEvent>, String> {
+        match accepts_surfaces(session) {
+            true => self.pick_surface_at(position),
+            false => Ok(None),
         }
     }
 

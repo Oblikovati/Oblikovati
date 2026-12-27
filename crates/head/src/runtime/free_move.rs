@@ -170,22 +170,26 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some(drag) = self.free_drag() else {
             return Ok(());
         };
-        let (id, start, pointer, grabbed, name) = (
-            drag.component,
-            drag.start,
-            drag.moved_to,
-            drag.grabbed,
-            drag.name.clone(),
-        );
-        let transform = translated_matrix(
-            start,
-            Vec3::sub(self.point_beside(pointer, grabbed)?, grabbed),
-        );
+        let (id, start, pointer, grabbed) =
+            (drag.component, drag.start, drag.moved_to, drag.grabbed);
+        let name = drag.name.clone();
+        let delta = Vec3::sub(self.point_beside(pointer, grabbed)?, grabbed);
+        let transform = translated_matrix(start, delta);
         let reached = self
             .workspace
             .reach_before_contact(id, &transform)
             .map_err(|cause| cause.to_string())?;
-        self.status_message = match reached.cells == transform.cells {
+        self.apply_drag_transform(id, &name, &transform, reached)
+    }
+
+    fn apply_drag_transform(
+        &mut self,
+        id: u64,
+        name: &str,
+        wanted: &oblikovati_api::types::Matrix,
+        reached: oblikovati_api::types::Matrix,
+    ) -> Result<(), String> {
+        self.status_message = match reached.cells == wanted.cells {
             true => format!("Moving {name}"),
             false => format!("Moving {name}: a contact set stops the component"),
         };

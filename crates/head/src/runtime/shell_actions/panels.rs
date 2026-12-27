@@ -37,6 +37,13 @@ fn sketch_tool_command(tool: GuiSketchTool) -> Option<&'static str> {
         Tool::ThreePointArc => "Sketch.Arc",
         Tool::CenterPointArc => "Sketch.Arc.CenterPoint",
         Tool::TangentArc => "Sketch.Arc.Tangent",
+        _ => return curve_or_slot_command(tool),
+    })
+}
+
+fn curve_or_slot_command(tool: GuiSketchTool) -> Option<&'static str> {
+    use GuiSketchTool as Tool;
+    Some(match tool {
         Tool::Ellipse => "Sketch.Ellipse",
         Tool::Polygon => "Sketch.Polygon",
         Tool::EquationCurve => "Sketch.EquationCurve",

@@ -64,14 +64,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub fn start_command(&mut self, command_id: &str) -> Result<(), String> {
         let command_id = shell_actions::command_names::panel_name(command_id);
         self.refuse_deferred_command(command_id)?;
-        if self.workspace.start_addin_command(command_id)?
-            || self.try_builtin_workspace_command(command_id)?
-            || self.try_spatial_sketch_command(command_id)?
-            || self.try_open_panel_choice(command_id)?
-            || self.try_open_declarative_panel(command_id)?
-            || self.try_start_repl_tool(command_id)
-            || self.try_catalog_action(command_id)?
-        {
+        if self.try_dispatch_known_command(command_id)? {
             return Ok(());
         }
         if !self.workspace.repl().has_tool(command_id) {
@@ -83,6 +76,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Err(format!("unknown command {word:?}"));
         }
         self.execute_command_line_fallback(command_id)
+    }
+
+    fn try_dispatch_known_command(&mut self, command_id: &str) -> Result<bool, String> {
+        Ok(self.workspace.start_addin_command(command_id)?
+            || self.try_builtin_workspace_command(command_id)?
+            || self.try_spatial_sketch_command(command_id)?
+            || self.try_open_panel_choice(command_id)?
+            || self.try_open_declarative_panel(command_id)?
+            || self.try_start_repl_tool(command_id)
+            || self.try_catalog_action(command_id)?)
     }
 
     pub(super) fn try_start_repl_tool(&mut self, command_id: &str) -> bool {

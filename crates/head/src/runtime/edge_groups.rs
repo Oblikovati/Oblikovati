@@ -91,8 +91,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if ![CHAIN, "type"].contains(&changed) || self.shown_control(MODE).is_none() {
             return;
         }
+        if let Err(reason) = self.refresh_edge_chain_field() {
+            self.status_message = reason;
+        }
+    }
+
+    fn refresh_edge_chain_field(&mut self) -> Result<(), String> {
         let Some(field) = self.edge_field() else {
-            return;
+            return Ok(());
         };
         let selected = self.selected_items(&field.id);
         let mut base = self.clicked_edges(&selected);
@@ -100,14 +106,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             // An open feature has edges that nobody clicked in this panel; they stay.
             base.clone_from(&selected);
         }
-        let items = self.with_edge_chain(&field, base.clone());
-        let stored = items.and_then(|items| {
-            self.note_clicked_edges(&selected, &base, &items);
-            self.store_items(&field.id, items)
-        });
-        if let Err(reason) = stored {
-            self.status_message = reason;
-        }
+        let items = self.with_edge_chain(&field, base.clone())?;
+        self.note_clicked_edges(&selected, &base, &items);
+        self.store_items(&field.id, items)
     }
 
     fn edge_chain_is_on(&self) -> bool {

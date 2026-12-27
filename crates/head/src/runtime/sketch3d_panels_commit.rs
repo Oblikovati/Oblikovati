@@ -44,7 +44,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let replies = self
             .workspace
             .commit_sketch3d_batch(&label, needs_host_context_for(kind), |sid| {
-                build_sketch3d_panel_commands(sid, kind, &spec, picks, triad_delta)
+                build_sketch3d_panel_commands((sid, kind), &spec, picks, triad_delta)
                     .map_err(WorkspaceError::Invalid)
             })
             .map_err(|e| e.to_string())?;
@@ -98,8 +98,7 @@ fn needs_host_context_for(kind: Sketch3DPanelKind) -> bool {
 }
 
 fn build_sketch3d_panel_commands(
-    sid: i64,
-    kind: Sketch3DPanelKind,
+    (sid, kind): (i64, Sketch3DPanelKind),
     spec: &PropertyPanelSpec,
     picks: &Sketch3DPicks<'_>,
     triad_delta: [f64; 3],
@@ -107,7 +106,7 @@ fn build_sketch3d_panel_commands(
     use Sketch3DPanelKind as K;
     match kind {
         K::Point | K::Line | K::Arc | K::Circle | K::Spline | K::ControlPointSpline => {
-            build_basic_entity_batch(sid, kind, spec, picks, triad_delta)
+            build_basic_entity_batch((sid, kind), spec, picks, triad_delta)
         }
         K::Bend | K::HelicalCurve | K::EquationCurve => {
             build_parametric_entity_batch(sid, kind, spec, picks)
@@ -120,24 +119,20 @@ fn build_sketch3d_panel_commands(
 }
 
 fn build_basic_entity_batch(
-    sid: i64,
-    kind: Sketch3DPanelKind,
+    (sketch_index, kind): (i64, Sketch3DPanelKind),
     spec: &PropertyPanelSpec,
     picks: &Sketch3DPicks<'_>,
     triad_delta: [f64; 3],
 ) -> Result<WireBatch, String> {
-    let construction = spec_toggle(spec, "construction", false);
-    let closed = spec_toggle(spec, "closed", false);
     let (wire_kind, points, radius) = basic_entity_payload(kind, spec, picks, triad_delta)?;
-    let axis = circle_axis_arg(kind, spec, picks);
     let args = AddSketch3DEntityArgs {
-        sketch_index: sid,
+        sketch_index,
         kind: wire_kind.into(),
         points: Some(points.into_iter().map(|p| Some(p.to_vec())).collect()),
         radius,
-        axis,
-        construction,
-        closed,
+        axis: circle_axis_arg(kind, spec, picks),
+        construction: spec_toggle(spec, "construction", false),
+        closed: spec_toggle(spec, "closed", false),
         ..Default::default()
     };
     Ok(vec![encode_wire_cmd(METHOD_SKETCH3_D_ADD_ENTITY, &args)?])
@@ -388,24 +383,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         entity: &str,
         point: [f64; 3],
     ) {
-        let pick = if target_id == Some("points") && !is_non_point_entity_ref(entity) {
-            ToolPick::Point3D(point)
-        } else {
-            ToolPick::Entity {
-                id: entity.to_owned(),
-                role: target_id.unwrap_or("entity").to_owned(),
-            }
+        let pick = sketch3d_tool_pick(target_id, entity, point);
+        let Some(tool) = self.workspace.repl_mut().active_tool_mut() else {
+            return;
         };
-        let committed = match self.workspace.repl_mut().active_tool_mut() {
-            Some(tool) if tool.command_id() == kind.command_id() => {
-                matches!(
-                    tool.on_viewport_pick(pick),
-                    ToolStepOutcome::Committed { .. }
-                )
-            }
-            _ => false,
-        };
-        if committed {
+        if tool.command_id() == kind.command_id()
+            && matches!(
+                tool.on_viewport_pick(pick),
+                ToolStepOutcome::Committed { .. }
+            )
+        {
             drop(self.commit_sketch3d_panel(false));
         }
     }
@@ -482,6 +469,17 @@ fn selector_slot_from_control(control: &PanelControlSpec) -> Option<SelectorSlot
             selected_count: *selected_count,
         }),
         _ => None,
+    }
+}
+
+fn sketch3d_tool_pick(target_id: Option<&str>, entity: &str, point: [f64; 3]) -> ToolPick {
+    if target_id == Some("points") && !is_non_point_entity_ref(entity) {
+        ToolPick::Point3D(point)
+    } else {
+        ToolPick::Entity {
+            id: entity.to_owned(),
+            role: target_id.unwrap_or("entity").to_owned(),
+        }
     }
 }
 

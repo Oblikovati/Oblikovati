@@ -106,16 +106,11 @@ impl<W: DispatchWakeup + 'static> NativeAddInBridge<W> {
     ) -> Result<Vec<ViewportPickedEvent>, String> {
         let caller = SurfaceCaller::new(desktop, surface, self.pick.take(), self.catalog());
         let outcome = self.runtime.poll(CALLS_PER_FRAME, &caller);
-        let parts = caller.into_parts();
-        let others = self.keep_own_events(parts);
-        for event in desktop.workspace_mut().take_addin_events() {
-            self.queue_event(&event);
-        }
-        let left = self.runtime.take_leavings();
-        desktop.workspace_mut().forget_addin_leavings(&left);
+        let others = self.keep_own_events(caller.into_parts());
+        self.sync_workspace_events(desktop);
         let completed = outcome.map_err(|cause| cause.to_string())?;
-        for completed in self.earlier.take().into_iter().chain(completed) {
-            self.accept(completed)?;
+        for item in self.earlier.take().into_iter().chain(completed) {
+            self.accept(item)?;
         }
         self.tell_changes();
         self.start_next_control()?;
@@ -123,6 +118,14 @@ impl<W: DispatchWakeup + 'static> NativeAddInBridge<W> {
             desktop.report_addin_problems(&problems);
         }
         Ok(others)
+    }
+
+    fn sync_workspace_events<F: DocumentFiles>(&mut self, desktop: &mut DesktopRuntime<F>) {
+        for event in desktop.workspace_mut().take_addin_events() {
+            self.queue_event(&event);
+        }
+        let left = self.runtime.take_leavings();
+        desktop.workspace_mut().forget_addin_leavings(&left);
     }
 
     /// Queue the events of an add-in pick for the add-ins and return all other events.
@@ -215,6 +218,10 @@ impl<W: DispatchWakeup + 'static> NativeAddInBridge<W> {
         self.runtime
             .wait(&caller)
             .map_err(|cause| cause.to_string())?;
+        self.ensure_buffers_drained()
+    }
+
+    fn ensure_buffers_drained(&self) -> Result<(), String> {
         match self.runtime.last_buffer_counts().outstanding {
             0 => Ok(()),
             count => Err(format!(

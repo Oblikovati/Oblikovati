@@ -113,16 +113,26 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let Some(units) = units {
             self.call_workspace_json(METHOD_DOCUMENTS_SET_UNITS, &unit_changes(units))?;
         }
-        if let Some(settings) = sketch.cloned() {
-            let args = SetSketchSettingsArgs {
-                document: document.raw(),
-                settings,
-            };
-            self.call_workspace_json(METHOD_DOCUMENT_SET_SKETCH_SETTINGS, &args)?;
+        if let Some(settings) = sketch {
+            self.commit_sketch_settings(document, settings)?;
         }
         if let Some(settings) = tolerances {
-            self.call_workspace_json(METHOD_PARAMETERS_SET_SETTINGS, &tolerance_changes(settings))?;
+            let changes = tolerance_changes(settings);
+            self.call_workspace_json(METHOD_PARAMETERS_SET_SETTINGS, &changes)?;
         }
+        Ok(())
+    }
+
+    fn commit_sketch_settings(
+        &mut self,
+        document: DocumentId,
+        settings: &oblikovati_api::types::SketchSettings,
+    ) -> Result<(), String> {
+        let args = SetSketchSettingsArgs {
+            document: document.raw(),
+            settings: settings.clone(),
+        };
+        self.call_workspace_json(METHOD_DOCUMENT_SET_SKETCH_SETTINGS, &args)?;
         Ok(())
     }
 
@@ -135,23 +145,33 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.settings_document()?;
         let nothing = EmptyObject::default();
         let defer_updates = self.drawing_defers_updates();
-        let tolerances = match defer_updates {
-            Some(_) => None,
-            None => Some(self.read_reply(METHOD_PARAMETERS_GET_SETTINGS, &nothing)?),
-        };
+        let tolerances = self.read_tolerance_settings(defer_updates)?;
+        let recompute = self
+            .workspace
+            .preferences()
+            .options
+            .auto_recompute_downstream;
         Ok(GuiDocumentSettings {
             display: self.read_display_settings()?,
             display_modes: self.read_display_mode_list()?,
             units: self.read_reply(METHOD_DOCUMENTS_GET_UNITS, &nothing)?,
             sketch: self.active_sketch_settings(),
-            recompute: self
-                .workspace
-                .preferences()
-                .options
-                .auto_recompute_downstream,
+            recompute,
             tolerances,
             defer_updates,
         })
+    }
+
+    fn read_tolerance_settings(
+        &mut self,
+        defer_updates: Option<bool>,
+    ) -> Result<Option<ParameterSettingsInfo>, String> {
+        match defer_updates {
+            Some(_) => Ok(None),
+            None => self
+                .read_reply(METHOD_PARAMETERS_GET_SETTINGS, &EmptyObject::default())
+                .map(Some),
+        }
     }
 
     fn read_display_settings(

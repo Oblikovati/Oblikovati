@@ -31,21 +31,21 @@ mod parent_console {
         unsafe {
             let output_missing = unset(GetStdHandle(STD_OUTPUT_HANDLE));
             let error_missing = unset(GetStdHandle(STD_ERROR_HANDLE));
-            if !output_missing && !error_missing {
-                return;
-            }
-            if AttachConsole(ATTACH_PARENT_PROCESS) == 0 {
+            if (!output_missing && !error_missing) || AttachConsole(ATTACH_PARENT_PROCESS) == 0 {
                 return;
             }
             if let Ok(console) = OpenOptions::new().write(true).open("CONOUT$") {
-                let handle = console.into_raw_handle();
-                if output_missing {
-                    SetStdHandle(STD_OUTPUT_HANDLE, handle);
-                }
-                if error_missing {
-                    SetStdHandle(STD_ERROR_HANDLE, handle);
-                }
+                redirect_missing(console.into_raw_handle(), output_missing, error_missing);
             }
+        }
+    }
+
+    unsafe fn redirect_missing(handle: Handle, output_missing: bool, error_missing: bool) {
+        if output_missing {
+            unsafe { SetStdHandle(STD_OUTPUT_HANDLE, handle) };
+        }
+        if error_missing {
+            unsafe { SetStdHandle(STD_ERROR_HANDLE, handle) };
         }
     }
 }

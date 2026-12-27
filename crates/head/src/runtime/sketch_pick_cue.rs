@@ -49,12 +49,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         entities: &NearEntities,
     ) -> Vec<(PickedItem, String)> {
         let sketch = self.open_sketch_name();
-        let entity = |(id, kind): &(u64, SketchEntityKind)| {
-            (
-                PickedItem::Entity(*id),
-                format!("{} ({sketch})", entity_word(kind)),
-            )
-        };
+        let entity = |row: &(u64, SketchEntityKind)| pick_entity_row(row, &sketch);
         let points = entities.iter().take_while(|(_, kind)| is_point(kind));
         let curves = entities.iter().skip_while(|(_, kind)| is_point(kind));
         // A tool cannot use a mark, thus the marks are no candidates for it.
@@ -235,6 +230,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 fn mark_pick_item(id: u64, dimension: bool) -> (PickedItem, String) {
     let word = if dimension { "Dimension" } else { "Constraint" };
     (PickedItem::Constraint(id), word.to_owned())
+}
+
+fn pick_entity_row((id, kind): &(u64, SketchEntityKind), sketch: &str) -> (PickedItem, String) {
+    (
+        PickedItem::Entity(*id),
+        format!("{} ({sketch})", entity_word(kind)),
+    )
 }
 
 fn is_point(kind: &SketchEntityKind) -> bool {

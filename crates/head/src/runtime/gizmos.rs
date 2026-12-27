@@ -136,23 +136,30 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ) -> Result<DragContext, String> {
         let extent = self.frame.pick.extent.unwrap_or_default();
         let ray = self.current_camera.pixel_ray(position, extent)?;
-        let ([ox, oy, oz], [dx, dy, dz]) = (ray.origin, ray.direction);
-        Ok(DragContext {
-            ray_origin: Point {
-                x: ox,
-                y: oy,
-                z: oz,
-            },
-            ray_dir: Vector {
-                x: dx,
-                y: dy,
-                z: dz,
-            },
-            shift: modifiers.shift,
-            ctrl: modifiers.control,
-            ..DragContext::default()
-        })
+        Ok(drag_context_from_ray(ray.origin, ray.direction, modifiers))
     }
+}
+
+fn drag_context_from_ray(
+    origin: [f64; 3],
+    direction: [f64; 3],
+    modifiers: ViewportModifiers,
+) -> DragContext {
+    DragContext {
+        ray_origin: point3(origin),
+        ray_dir: vector3(direction),
+        shift: modifiers.shift,
+        ctrl: modifiers.control,
+        ..DragContext::default()
+    }
+}
+
+fn point3([x, y, z]: [f64; 3]) -> Point {
+    Point { x, y, z }
+}
+
+fn vector3([x, y, z]: [f64; 3]) -> Vector {
+    Vector { x, y, z }
 }
 
 fn pointer_step(event: &ViewportEvent) -> Option<(Step, [i32; 2], ViewportModifiers)> {

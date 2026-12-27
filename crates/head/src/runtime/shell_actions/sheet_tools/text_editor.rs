@@ -369,11 +369,7 @@ fn text_of(
     values: &BTreeMap<String, PanelValue>,
     [text, runs]: Fields,
 ) -> Result<GuiRichText, String> {
-    let read = |field: &str| match values.get(field) {
-        Some(PanelValue::Text(value)) => value.as_str(),
-        _ => "",
-    };
-    let (plain, encoded) = (read(text), read(runs));
+    let (plain, encoded) = (text_value(values, text), text_value(values, runs));
     if encoded.is_empty() {
         return Ok(GuiRichText::plain(plain));
     }
@@ -385,6 +381,13 @@ fn text_of(
     } else {
         GuiRichText { runs }
     })
+}
+
+fn text_value<'a>(values: &'a BTreeMap<String, PanelValue>, field: &str) -> &'a str {
+    match values.get(field) {
+        Some(PanelValue::Text(value)) => value.as_str(),
+        _ => "",
+    }
 }
 
 /// The lists for the look of the letters. A list with one option shows a value that the user

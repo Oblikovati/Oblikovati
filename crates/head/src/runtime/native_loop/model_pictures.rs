@@ -50,11 +50,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         let capture = view.redraw()?;
         view.close();
-        let pixels = capture.rgba.as_chunks::<4>().0.iter();
-        Ok(GuiPreviewImage {
-            extent: capture.extent,
-            rgb: Arc::new(pixels.map(|[r, g, b, _]| [*r, *g, *b]).collect()),
-        })
+        Ok(preview_image_from_capture(capture))
     }
 
     /// The scene has only the active document.
@@ -66,5 +62,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             )),
             _ => Ok(()),
         }
+    }
+}
+
+fn preview_image_from_capture(capture: oblikovati_viewport::ViewportCapture) -> GuiPreviewImage {
+    let pixels = capture.rgba.as_chunks::<4>().0.iter();
+    GuiPreviewImage {
+        extent: capture.extent,
+        rgb: Arc::new(pixels.map(|[r, g, b, _]| [*r, *g, *b]).collect()),
     }
 }

@@ -272,12 +272,9 @@ impl<F: oblikovati_workspace::DocumentFiles> super::DesktopRuntime<F> {
         };
         // The catalog does not list each command of the window. Its "not found" would hide why
         // a known command does not start (#4395).
-        self.call_display_host(
-            oblikovati_api::wire::METHOD_COMMANDS_EXECUTE,
-            request,
-            capture,
-        )
-        .map_err(|_| oblikovati_api::Error(cause))
+        let method = oblikovati_api::wire::METHOD_COMMANDS_EXECUTE;
+        self.call_display_host(method, request, capture)
+            .map_err(|_| oblikovati_api::Error(cause))
     }
 
     fn execute_catalog_wire_command(

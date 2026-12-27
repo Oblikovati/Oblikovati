@@ -142,11 +142,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         part_number: &str,
     ) -> Result<Vec<(GuiPropertyTab, String, String)>, String> {
         let Some(document) = document else {
-            return Ok(vec![(
-                GuiPropertyTab::Project,
-                "Part Number".into(),
-                part_number.to_owned(),
-            )]);
+            return Ok(vec![virtual_part_number_row(part_number)]);
         };
         let args = ListPropertiesArgs {
             document: document.raw(),
@@ -234,6 +230,14 @@ pub(super) fn mass_text(mass: &MassPropertiesResult, material: String) -> GuiCom
             .principal_moments_gmm2
             .map(|value| shown(value, "g mm^2")),
     }
+}
+
+fn virtual_part_number_row(part_number: &str) -> (GuiPropertyTab, String, String) {
+    (
+        GuiPropertyTab::Project,
+        "Part Number".into(),
+        part_number.to_owned(),
+    )
 }
 
 /// The position in millimeters, and the turns about X, then Y, then Z in degrees.

@@ -69,12 +69,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         else {
             return Err(format!("{layout:?}: expected a rectangular pattern"));
         };
-        for index in 0..2 {
-            window.directions[index] = self.saved_opt_side(along[index].as_ref())?;
-            window.draft.reversed[index] = reversed[index];
-            window.draft.counts[index] = counts[index].to_string();
-            window.draft.spacings[index] = value_text(spacings[index], "mm");
+        for i in 0..2 {
+            let params = (reversed[i], counts[i], spacings[i]);
+            self.read_rectangle_axis(window, i, along[i].as_ref(), params)?;
         }
+        Ok(())
+    }
+
+    fn read_rectangle_axis(
+        &mut self,
+        window: &mut PatternWindow,
+        index: usize,
+        along: Option<&ConstraintGeomRef>,
+        (reversed, count, spacing): (bool, i64, f64),
+    ) -> Result<(), String> {
+        window.directions[index] = self.saved_opt_side(along)?;
+        window.draft.reversed[index] = reversed;
+        window.draft.counts[index] = count.to_string();
+        window.draft.spacings[index] = value_text(spacing, "mm");
         Ok(())
     }
 
@@ -94,16 +106,27 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         else {
             return Err(format!("{layout:?}: expected a circular pattern"));
         };
+        let params = (*reversed, *count, *angle, *fitted, radius_point.is_some());
+        self.apply_circle_layout(window, axis, radius_point.as_ref(), params)
+    }
+
+    fn apply_circle_layout(
+        &mut self,
+        window: &mut PatternWindow,
+        axis: &ConstraintGeomRef,
+        radius_point: Option<&ConstraintGeomRef>,
+        (reversed, count, angle, fitted, has_radius): (bool, i64, f64, bool, bool),
+    ) -> Result<(), String> {
         apply_circle_draft(
             &mut window.draft,
-            *reversed,
-            *count,
-            *angle,
-            *fitted,
-            radius_point.is_some(),
+            reversed,
+            count,
+            angle,
+            fitted,
+            has_radius,
         );
         window.directions[2] = Some(self.saved_side(axis)?);
-        window.radius_point = self.saved_opt_side(radius_point.as_ref())?;
+        window.radius_point = self.saved_opt_side(radius_point)?;
         Ok(())
     }
 

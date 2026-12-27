@@ -38,15 +38,12 @@ impl MacosFrameAccessibility {
         }
         let snapshot = Arc::new(Mutex::new(None));
         let (sender, requests) = mpsc::channel();
+        let activation = Activation(snapshot.clone());
         let actions = FrameActions { sender, wake };
         // SAFETY: `view_ptr` is a live retained `NSView*` passed by `NativeWindow::create_with_setup`
         // on the main thread before the window is shown or KVO-observed.
         let adapter = unsafe {
-            accesskit_macos::SubclassingAdapter::new(
-                view_ptr as *mut c_void,
-                Activation(snapshot.clone()),
-                actions,
-            )
+            accesskit_macos::SubclassingAdapter::new(view_ptr as *mut c_void, activation, actions)
         };
         Some(Self {
             adapter,

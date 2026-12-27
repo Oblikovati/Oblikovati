@@ -146,26 +146,48 @@ fn picked(
     at: [f64; 2],
     reach: f64,
 ) -> Result<ToolPick, String> {
-    let (found, wanted) = match field.id.as_str() {
+    if let Some((found, wanted)) = picked_named_field(scene, &field.id, at, reach) {
+        return found.ok_or_else(|| format!("{}: click {wanted}", field.label));
+    }
+    match field.id.as_str() {
+        "placement" | "location" => Ok(ToolPick::Point2D(at)),
+        _ => Ok(ToolPick::Point2D(snapped(scene, at, reach))),
+    }
+}
+
+fn picked_named_field(
+    scene: &SheetScene,
+    id: &str,
+    at: [f64; 2],
+    reach: f64,
+) -> Option<(Option<ToolPick>, &'static str)> {
+    Some(match id {
         id if VIEW_FIELDS.contains(&id) => (view_at(scene, Need::View, at, reach), "a view"),
-        "part" => {
-            let view = view_at(scene, Need::Geometry, at, reach);
-            (view, "an edge of the part")
-        }
-        "edge" => {
-            let edge = straight_edge_at(scene, at, reach);
-            (edge, "the middle of a straight edge")
-        }
-        "profile" | "line_sketch" | "depth_sketch" => {
-            let found = pick::sketch_at(scene, at, reach);
-            let sketch = found.map(|(view, name)| sketch_pick(&view, &name));
-            (sketch, "a view sketch")
-        }
+        "part" => (
+            view_at(scene, Need::Geometry, at, reach),
+            "an edge of the part",
+        ),
+        "edge" => (
+            straight_edge_at(scene, at, reach),
+            "the middle of a straight edge",
+        ),
         "depth_hole" => (hole_at(scene, at, reach), "the circle of a hole"),
-        "placement" | "location" => return Ok(ToolPick::Point2D(at)),
-        _ => return Ok(ToolPick::Point2D(snapped(scene, at, reach))),
-    };
-    found.ok_or_else(|| format!("{}: click {wanted}", field.label))
+        _ => return picked_sketch_field(scene, id, at, reach),
+    })
+}
+
+fn picked_sketch_field(
+    scene: &SheetScene,
+    id: &str,
+    at: [f64; 2],
+    reach: f64,
+) -> Option<(Option<ToolPick>, &'static str)> {
+    matches!(id, "profile" | "line_sketch" | "depth_sketch")
+        .then(|| (view_sketch_pick(scene, at, reach), "a view sketch"))
+}
+
+fn view_sketch_pick(scene: &SheetScene, at: [f64; 2], reach: f64) -> Option<ToolPick> {
+    pick::sketch_at(scene, at, reach).map(|(view, name)| sketch_pick(&view, &name))
 }
 
 /// A cutting line or a fence usually goes through the centre of a hole or through a corner.

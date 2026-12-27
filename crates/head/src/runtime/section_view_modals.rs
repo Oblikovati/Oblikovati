@@ -206,19 +206,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         let cur = session.active_plane.min(1);
         save_session_into_draft(&session, &mut self.frame.section_planes[cur]);
-        let planes = self.build_accepted_planes(session.mode);
-        let mode_str = gui_mode_to_wire(session.mode);
+        self.apply_accepted_section_view(session.mode);
+        self.frame.section_view.active_section = Some(session.mode);
+        self.end_section_view_session();
+        if let Err(err) = self.sync_display_from_workspace() {
+            self.status_message = err;
+        }
+    }
+
+    fn apply_accepted_section_view(&mut self, mode: GuiSectionViewMode) {
+        let planes = self.build_accepted_planes(mode);
+        let mode_str = gui_mode_to_wire(mode);
         if self.workspace.active_document_id().is_some()
             && let Err(e) = self
                 .workspace
                 .set_active_part_section_view(Some(mode_str), &planes)
         {
             self.status_message = e.to_string();
-        }
-        self.frame.section_view.active_section = Some(session.mode);
-        self.end_section_view_session();
-        if let Err(err) = self.sync_display_from_workspace() {
-            self.status_message = err;
         }
     }
 

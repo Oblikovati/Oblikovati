@@ -85,20 +85,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             ));
         }
         self.frame.scene_dirty = true;
-        let sizes = self.kept_sizes();
         match choice {
             GuiLineChoice::Finish => self.end_line(),
-            GuiLineChoice::Restart => {
-                self.frame.sketch_input.typing = Default::default();
-                self.restart_sketch_tool(LINE, Some(sizes));
-                self.show_sketch_tool_panel();
-            }
+            GuiLineChoice::Restart => self.restart_line(),
             GuiLineChoice::Close => {
+                let sizes = self.kept_sizes();
                 let step = self.workspace.submit_command_line("Close");
                 self.follow_sketch_step(LINE, &step, Some(sizes));
             }
         }
         Ok(())
+    }
+
+    fn restart_line(&mut self) {
+        let sizes = self.kept_sizes();
+        self.frame.sketch_input.typing = Default::default();
+        self.restart_sketch_tool(LINE, Some(sizes));
+        self.show_sketch_tool_panel();
     }
 
     /// The segments are in the sketch already, thus the end of the command changes nothing.

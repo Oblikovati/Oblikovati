@@ -99,24 +99,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some(mode) = pattern_mode_for_command(command) else {
             return Ok(false);
         };
-        let assembly = self
-            .workspace
-            .active_document()
-            .filter(|it| it.as_assembly().is_some())
-            .map(|it| it.id())
-            .ok_or_else(|| format!("{command}: expected an open assembly in front"))?;
+        let assembly = self.front_assembly_id(command)?;
         let selected = self.selected_model_items().to_vec();
         self.show_pattern_window(PatternWindow::new(assembly, mode));
-        for item in selected
-            .iter()
-            .filter(|item| component_number(item).is_ok())
-        {
+        for item in selected.iter().filter(|it| component_number(it).is_ok()) {
             self.offer_pattern_item(item)?;
         }
         if let Some(window) = &mut self.frame.pattern {
             window.is_preselected = true;
         }
         Ok(true)
+    }
+
+    fn front_assembly_id(&self, command: &str) -> Result<DocumentId, String> {
+        self.workspace
+            .active_document()
+            .filter(|it| it.as_assembly().is_some())
+            .map(|it| it.id())
+            .ok_or_else(|| format!("{command}: expected an open assembly in front"))
     }
 
     fn show_pattern_window(&mut self, window: PatternWindow) {
@@ -154,17 +154,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .into_iter()
             .find(|record| record.id == id)
             .ok_or_else(|| format!("pattern {id}: expected a pattern"))?;
+        let name = record.name;
         let layout = record.layout.ok_or_else(|| {
-            format!(
-                "{}: expected a pattern with axes, got one that the API made from numbers",
-                record.name
-            )
+            format!("{name}: expected a pattern with axes, got one that the API made from numbers")
         })?;
         let seeds = record
             .elements
             .first()
-            .map(|it| it.occurrences.clone())
-            .unwrap_or_default();
+            .map_or_else(Vec::new, |it| it.occurrences.clone());
         Ok((seeds, layout))
     }
 

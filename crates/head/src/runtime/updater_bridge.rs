@@ -252,22 +252,26 @@ fn apply_outcome_detail(
     outcome: Result<ApplyOutcome, oblikovati_cli::updater::UpdaterError>,
 ) -> (String, bool) {
     match outcome {
-        Ok(ApplyOutcome::Upgraded { version, .. }) => {
-            (format!("Upgraded to {version}; restarting..."), true)
-        }
-        Ok(ApplyOutcome::DeferredRestart { version, .. }) => (
-            format!("Scheduled upgrade to {version}; restarting..."),
-            true,
-        ),
-        Ok(ApplyOutcome::RolledBack { reason }) => (
-            format!("Upgrade rolled back automatically: {reason}"),
-            false,
-        ),
-        Ok(ApplyOutcome::ManagedByPackageManager(action)) => (
-            format!("Managed by package manager: run `{}`", action.command),
-            false,
-        ),
+        Ok(ok) => apply_ok_detail(ok),
         Err(err) => (format!("Upgrade failed: {err}"), false),
+    }
+}
+
+fn apply_ok_detail(outcome: ApplyOutcome) -> (String, bool) {
+    match outcome {
+        ApplyOutcome::Upgraded { version: v, .. } => {
+            (format!("Upgraded to {v}; restarting..."), true)
+        }
+        ApplyOutcome::DeferredRestart { version: v, .. } => {
+            (format!("Scheduled upgrade to {v}; restarting..."), true)
+        }
+        ApplyOutcome::RolledBack { reason: r } => {
+            (format!("Upgrade rolled back automatically: {r}"), false)
+        }
+        ApplyOutcome::ManagedByPackageManager(a) => (
+            format!("Managed by package manager: run `{}`", a.command),
+            false,
+        ),
     }
 }
 
@@ -301,26 +305,18 @@ pub fn resolve_runtime_paths(exe: &Path) -> (PathBuf, PathBuf, PathBuf) {
     let is_exe = exe
         .extension()
         .is_some_and(|e| e.eq_ignore_ascii_case("exe"));
-    let cli_name = if is_exe {
+    let cli = if is_exe {
         "oblikovati-cli.exe"
     } else {
         "oblikovati-cli"
     };
-    let cli_verify_path = exe
+    let cli_path = exe
         .parent()
-        .map_or_else(|| PathBuf::from(cli_name), |dir| dir.join(cli_name));
+        .map_or_else(|| PathBuf::from(cli), |d| d.join(cli));
     if let Some(bundle) = macos_enclosing_app_bundle(exe) {
-        return (
-            bundle.to_path_buf(),
-            macos_backup_bundle(bundle),
-            cli_verify_path,
-        );
+        return (bundle.to_path_buf(), macos_backup_bundle(bundle), cli_path);
     }
-    (
-        exe.to_path_buf(),
-        exe.with_extension("bak"),
-        cli_verify_path,
-    )
+    (exe.to_path_buf(), exe.with_extension("bak"), cli_path)
 }
 
 fn macos_enclosing_app_bundle(exe: &Path) -> Option<&Path> {
@@ -411,9 +407,7 @@ impl SharedPorts {
 }
 
 fn default_runtime_config(version: &str) -> UpdateServiceConfig {
-    let current_version = resolve_runtime_version(version);
-    let channel = channel_for_version(&current_version);
-    let (manifest_url, signature_url) = resolve_feed_urls(channel, None, None);
+    let (current_version, channel, manifest_url, signature_url) = runtime_feed(version);
     let (exe, active_path, backup_path, cli_verify_path) = current_runtime_paths();
     UpdateServiceConfig {
         current_version,
@@ -433,18 +427,20 @@ fn default_runtime_config(version: &str) -> UpdateServiceConfig {
     }
 }
 
+fn runtime_feed(version: &str) -> (String, UpdateChannel, String, String) {
+    let current = resolve_runtime_version(version);
+    let channel = match current.contains("-nightly.") {
+        true => UpdateChannel::Nightly,
+        false => UpdateChannel::Stable,
+    };
+    let (manifest_url, signature_url) = resolve_feed_urls(channel, None, None);
+    (current, channel, manifest_url, signature_url)
+}
+
 fn current_runtime_paths() -> (PathBuf, PathBuf, PathBuf, PathBuf) {
     let exe = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("oblikovati"));
     let (active, backup, cli) = resolve_runtime_paths(&exe);
     (exe, active, backup, cli)
-}
-
-fn channel_for_version(version: &str) -> UpdateChannel {
-    if version.contains("-nightly.") {
-        UpdateChannel::Nightly
-    } else {
-        UpdateChannel::Stable
-    }
 }
 
 fn resolve_staging_dir() -> PathBuf {

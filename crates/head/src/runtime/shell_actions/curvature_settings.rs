@@ -20,12 +20,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn change_curvature_settings(&mut self, change: GuiCurvatureChange) -> Result<(), String> {
         match change {
-            GuiCurvatureChange::Open => {
-                let shown = self.workspace.curvature_comb_look();
-                self.frame.curvature_settings =
-                    Some(shown.ok_or("Curvature Settings: expected an active part, got none")?);
-                Ok(())
-            }
+            GuiCurvatureChange::Open => self.open_curvature_settings(),
             GuiCurvatureChange::Preview(look) => self.show_comb_look(look),
             GuiCurvatureChange::Apply(look) => {
                 self.show_comb_look(look)?;
@@ -37,10 +32,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.show_comb_look(look)
             }
             // The combs can show a look that the user did not apply.
-            GuiCurvatureChange::Cancel => match self.frame.curvature_settings.take() {
-                Some(applied) => self.show_comb_look(applied),
-                None => Ok(()),
-            },
+            GuiCurvatureChange::Cancel => self.cancel_curvature_settings(),
+        }
+    }
+
+    fn open_curvature_settings(&mut self) -> Result<(), String> {
+        let shown = self
+            .workspace
+            .curvature_comb_look()
+            .ok_or("Curvature Settings: expected an active part, got none")?;
+        self.frame.curvature_settings = Some(shown);
+        Ok(())
+    }
+
+    fn cancel_curvature_settings(&mut self) -> Result<(), String> {
+        match self.frame.curvature_settings.take() {
+            Some(applied) => self.show_comb_look(applied),
+            None => Ok(()),
         }
     }
 

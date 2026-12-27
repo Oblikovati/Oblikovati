@@ -50,20 +50,23 @@ pub(super) fn basic_entity_payload(
     delta: [f64; 3],
 ) -> Result<(&'static str, Vec<[f64; 3]>, String), String> {
     let pts = picks.for_selector("points");
-    let needed = required_points(kind, delta);
-    if pts.len() < needed {
-        return Err(format!(
-            "{}: got {} points (expected >= {needed})",
-            kind.title(),
-            pts.len()
-        ));
-    }
+    ensure_min_points(kind, pts.len(), required_points(kind, delta))?;
     let radius = match kind {
         Sketch3DPanelKind::Circle => circle_radius_expr(spec)?,
         _ => String::new(),
     };
     let out_pts = adjust_basic_entity_points(kind, pts.iter().map(|(at, _)| *at).collect(), delta);
     Ok((basic_entity_wire_kind(kind), out_pts, radius))
+}
+
+fn ensure_min_points(kind: Sketch3DPanelKind, got: usize, needed: usize) -> Result<(), String> {
+    if got < needed {
+        return Err(format!(
+            "{}: got {got} points (expected >= {needed})",
+            kind.title()
+        ));
+    }
+    Ok(())
 }
 
 fn adjust_basic_entity_points(
@@ -377,15 +380,13 @@ fn build_project_surface_requests(
         "alongVector" => direction_from_picks(picks, "Project to Surface")?,
         _ => (None, None),
     };
-    let dir_ref = &dir;
-    Ok(curves
-        .into_iter()
-        .flat_map(|id| {
-            faces
-                .iter()
-                .map(move |f| project_surface_request((sid, id), f, mode, dir_ref))
-        })
-        .collect())
+    let mut out = Vec::with_capacity(curves.len() * faces.len());
+    for id in curves {
+        for f in &faces {
+            out.push(project_surface_request((sid, id), f, mode, &dir));
+        }
+    }
+    Ok(out)
 }
 
 fn projection_mode_str(spec: &PropertyPanelSpec) -> &'static str {

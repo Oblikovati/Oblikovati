@@ -258,20 +258,30 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         prompt: &str,
         pick: (u64, bool),
     ) -> Result<(), String> {
-        let Some(tool) = self.frame.spatial_relation.as_mut() else {
+        let Some(is_complete) = self.push_relation_pick(prompt, pick)? else {
             return Ok(());
         };
-        if tool.picks.contains(&pick) {
-            return Err(format!("{prompt}: the item is selected already"));
-        }
-        tool.picks.push(pick);
-        let is_complete = tool.picks.len() == tool.relation.inputs.len();
         self.note_relation_pick(position, pick);
         if is_complete {
             self.apply_relation()?;
         }
         self.show_relation_prompt();
         Ok(())
+    }
+
+    fn push_relation_pick(
+        &mut self,
+        prompt: &str,
+        pick: (u64, bool),
+    ) -> Result<Option<bool>, String> {
+        let Some(tool) = self.frame.spatial_relation.as_mut() else {
+            return Ok(None);
+        };
+        if tool.picks.contains(&pick) {
+            return Err(format!("{prompt}: the item is selected already"));
+        }
+        tool.picks.push(pick);
+        Ok(Some(tool.picks.len() == tool.relation.inputs.len()))
     }
 
     /// The identity of the item at `position`, and true for a point.

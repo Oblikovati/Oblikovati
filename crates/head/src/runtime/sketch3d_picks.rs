@@ -76,17 +76,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         {
             return false;
         }
-        let done = if modifiers.shift {
-            self.free_sketch3d_point(position).map(|(_, at)| {
-                self.begin_sketch3d_triad_drag(triad_axis_for_modifiers(modifiers), at);
-            })
-        } else {
-            self.click_sketch3d(kind, position)
-        };
-        if let Err(reason) = done {
+        if let Err(reason) = self.apply_sketch3d_press(kind, position, modifiers) {
             self.status_message = reason;
         }
         true
+    }
+
+    fn apply_sketch3d_press(
+        &mut self,
+        kind: Sketch3DPanelKind,
+        position: [i32; 2],
+        modifiers: ViewportModifiers,
+    ) -> Result<(), String> {
+        if modifiers.shift {
+            let (_, at) = self.free_sketch3d_point(position)?;
+            self.begin_sketch3d_triad_drag(triad_axis_for_modifiers(modifiers), at);
+            return Ok(());
+        }
+        self.click_sketch3d(kind, position)
     }
 
     fn click_sketch3d(
@@ -98,11 +105,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .active_sketch3d_selector()
             .ok_or_else(|| format!("{} has no selection field", kind.title()))?;
         let (item, at) = self.sketch3d_item(kind, &field, position)?;
-        let selected = self.sketch3d_panels.selector_picks(&field.id);
-        let mut rest: Vec<String> = selected.iter().map(|(_, item)| item.clone()).collect();
-        if field.id != "points" && rest.contains(&item) {
-            rest.retain(|selected| *selected != item);
-            self.apply_sketch3d_field_edit(&field.id, PanelValue::Selection(rest));
+        if field.id != "points" && self.deselect_sketch3d_pick(&field.id, &item) {
             return Ok(());
         }
         if kind == Sketch3DPanelKind::Circle {
@@ -111,6 +114,21 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         self.handle_sketch3d_viewport_pick(&item, at);
         Ok(())
+    }
+
+    fn deselect_sketch3d_pick(&mut self, field_id: &str, item: &str) -> bool {
+        let mut rest: Vec<String> = self
+            .sketch3d_panels
+            .selector_picks(field_id)
+            .iter()
+            .map(|(_, picked)| picked.clone())
+            .collect();
+        if !rest.iter().any(|picked| picked == item) {
+            return false;
+        }
+        rest.retain(|picked| picked != item);
+        self.apply_sketch3d_field_edit(field_id, PanelValue::Selection(rest));
+        true
     }
 
     fn sketch3d_item(
@@ -123,21 +141,25 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return self.point_on_selected_face(position);
         }
         let wanted = pick_kind(field);
-        let ((ray, spans), aperture) = self.pick_sight(position)?;
-        let line = [ray.origin, ray.direction];
-        let found = self
-            .workspace
-            .pick_spatial_item(wanted, line, &spans, aperture);
-        if let Some(item) = found.map_err(|cause| cause.to_string())? {
+        if let Some(item) = self.pick_spatial_at(wanted, position)? {
             return Ok(item);
         }
         if field.id == "points" {
             return self.free_sketch3d_point(position);
         }
-        let (label, wanted) = (&field.label, kind_name(wanted));
-        Err(format!(
-            "{label}: no {wanted} at this point. Select a {wanted}."
-        ))
+        Err(missing_spatial_item(&field.label, wanted))
+    }
+
+    fn pick_spatial_at(
+        &mut self,
+        wanted: SelectorKind,
+        position: [i32; 2],
+    ) -> Result<Option<SpatialPick>, String> {
+        let ((ray, spans), aperture) = self.pick_sight(position)?;
+        let line = [ray.origin, ray.direction];
+        self.workspace
+            .pick_spatial_item(wanted, line, &spans, aperture)
+            .map_err(|cause| cause.to_string())
     }
 
     /// The parameters of a position on the selected face, which is the input of the command.
@@ -182,6 +204,11 @@ fn position_text([x, y, z]: [f64; 3]) -> String {
 }
 
 /// The 3D sketch commands name their own curves by number, thus an edge of a body is no input.
+fn missing_spatial_item(label: &str, wanted: SelectorKind) -> String {
+    let wanted = kind_name(wanted);
+    format!("{label}: no {wanted} at this point. Select a {wanted}.")
+}
+
 fn pick_kind(field: &SelectorSlot) -> SelectorKind {
     match field.id.as_str() {
         "spline" | "curve" | "curves" | "lines" | "entities" => SelectorKind::SketchEntity,

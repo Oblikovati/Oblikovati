@@ -128,13 +128,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .document(id)
             .ok_or_else(|| format!("document {id}: expected it open"))?;
         let display = document.display_name().to_owned();
-        let path = document.path().map(PathBuf::from);
-        if path.is_none() && is_new {
-            return Err(format!(
-                "{display}: expected a saved source for a new file. Save it, or use Reuse."
-            ));
-        }
-        let source = path.unwrap_or_else(|| PathBuf::from(&display));
+        let source = output_source_path(document.path(), &display, is_new)?;
         let name = source
             .file_stem()
             .unwrap_or_default()
@@ -155,17 +149,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         facts: &NameFacts,
         found: &mut Outputs,
     ) -> Result<(), String> {
-        let (mut names, mut displays) = (Vec::new(), Vec::new());
-        let new_rows = found.rows.iter_mut().filter(|row| row.is_new);
-        for (index, row) in new_rows.enumerate() {
-            let exists = self.name_one_output(
-                &window.draft,
-                facts,
-                index + 1,
-                row,
-                &mut names,
-                &mut displays,
-            )?;
+        let mut seen = (Vec::new(), Vec::new());
+        for (index, row) in found.rows.iter_mut().filter(|r| r.is_new).enumerate() {
+            let exists = self.name_one_output(&window.draft, facts, index + 1, row, &mut seen)?;
             found.can_increment |= exists;
             if exists && !window.draft.increment && found.refusal.is_empty() {
                 found.refusal = name_in_use(row);
@@ -180,8 +166,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         facts: &NameFacts,
         ordinal: usize,
         row: &mut Output,
-        names: &mut Vec<String>,
-        displays: &mut Vec<String>,
+        (names, displays): &mut (Vec<String>, Vec<String>),
     ) -> Result<bool, String> {
         let source = row.stem();
         let mut of_row = RowFacts::unnamed(&source, ordinal);
@@ -244,6 +229,20 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
 fn is_in(names: &[String], name: &str) -> bool {
     names.iter().any(|known| known.eq_ignore_ascii_case(name))
+}
+
+fn output_source_path(
+    path: Option<&std::path::Path>,
+    display: &str,
+    is_new: bool,
+) -> Result<PathBuf, String> {
+    match path {
+        Some(path) => Ok(path.to_path_buf()),
+        None if is_new => Err(format!(
+            "{display}: expected a saved source for a new file. Save it, or use Reuse."
+        )),
+        None => Ok(PathBuf::from(display)),
+    }
 }
 
 fn name_in_use(row: &Output) -> String {

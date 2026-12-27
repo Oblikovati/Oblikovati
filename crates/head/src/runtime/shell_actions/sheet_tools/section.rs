@@ -223,11 +223,6 @@ fn beside([a, b]: [Point; 2], [low, high]: [Point; 2]) -> Option<Point> {
 fn line_rows(drawing: u64, view: &str, is_entire: bool) -> Vec<Row> {
     let row = |label: &str, action: Sheet| Row::new(label, GuiShellAction::DrawingSheet(action));
     let v = || view.to_owned();
-    let entire = Sheet::ShowSectionLine {
-        drawing,
-        view: v(),
-        entire: !is_entire,
-    };
     vec![
         row("Edit", Sheet::EditSectionLine { drawing, view: v() }),
         row(
@@ -238,13 +233,22 @@ fn line_rows(drawing: u64, view: &str, is_entire: bool) -> Vec<Row> {
             "Edit Section Properties",
             Sheet::EditSection { drawing, view: v() },
         ),
-        Row {
-            checked: is_entire,
-            ..row("Show Entire Line", entire)
-        },
+        section_entire_row(drawing, view, is_entire),
         section_arrow_row(drawing, view, "Edit 1st Arrowhead", true),
         section_arrow_row(drawing, view, "Edit 2nd Arrowhead", false),
     ]
+}
+
+fn section_entire_row(drawing: u64, view: &str, is_entire: bool) -> Row {
+    let action = Sheet::ShowSectionLine {
+        drawing,
+        view: view.to_owned(),
+        entire: !is_entire,
+    };
+    Row {
+        checked: is_entire,
+        ..Row::new("Show Entire Line", GuiShellAction::DrawingSheet(action))
+    }
 }
 
 fn section_arrow_row(drawing: u64, view: &str, label: &str, is_first: bool) -> Row {

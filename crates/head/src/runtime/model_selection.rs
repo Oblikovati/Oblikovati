@@ -66,18 +66,34 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         &mut self,
         action: &GuiShellAction,
     ) -> Option<Result<(), String>> {
+        if let Some(done) = self.browser_selection_action(action) {
+            return Some(done);
+        }
+        self.model_click_action(action)
+    }
+
+    fn browser_selection_action(&mut self, action: &GuiShellAction) -> Option<Result<(), String>> {
         use GuiShellAction as A;
         Some(match action {
-            A::SelectBrowserFeature { document, feature } => self.click_row(
-                *document,
-                format!("feature:{}", feature.0),
-                ClickMode::Replace,
-            ),
+            A::SelectBrowserFeature { document, feature } => {
+                let row = format!("feature:{}", feature.0);
+                self.click_row(*document, row, ClickMode::Replace)
+            }
             A::SelectBrowserSketch {
                 document,
                 sketch,
                 toggle,
-            } => self.click_row(*document, format!("sketch:{}", sketch.0), mode_of(*toggle)),
+            } => {
+                let row = format!("sketch:{}", sketch.0);
+                self.click_row(*document, row, mode_of(*toggle))
+            }
+            _ => return None,
+        })
+    }
+
+    fn model_click_action(&mut self, action: &GuiShellAction) -> Option<Result<(), String>> {
+        use GuiShellAction as A;
+        Some(match action {
             A::ClickModel {
                 document,
                 pixel,
@@ -180,11 +196,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         mode: ClickMode,
     ) -> Result<(), String> {
         self.require_active(document)?;
-        if self.places_component() {
-            return self.place_component_at(pixel);
-        }
-        if self.places_copies() {
-            return self.place_copies_at(pixel);
+        if let Some(placed) = self.try_place_on_click(pixel) {
+            return placed;
         }
         self.close_select_other();
         let shows_items = self.is_active_part() || self.is_active_kind(DocumentKind::Assembly);
@@ -192,10 +205,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Ok(());
         }
         let adds = mode == ClickMode::Replace && self.measure_takes_second_item();
-        let mode = if adds { ClickMode::Toggle } else { mode };
-        self.select_at(pixel, mode)?;
+        self.select_at(pixel, if adds { ClickMode::Toggle } else { mode })?;
         self.report_model_selection();
         Ok(())
+    }
+
+    fn try_place_on_click(&mut self, pixel: [i32; 2]) -> Option<Result<(), String>> {
+        if self.places_component() {
+            return Some(self.place_component_at(pixel));
+        }
+        self.places_copies().then(|| self.place_copies_at(pixel))
     }
 
     fn select_at(&mut self, pixel: [i32; 2], mode: ClickMode) -> Result<(), String> {

@@ -28,23 +28,31 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// The look of a view with its own display mode; the lights and the shadows are for all views.
     pub(super) fn look_for(&self, mode: DisplayModeEnum) -> ViewportLook {
         let (faces, edges) = faces_and_edges(mode);
-        let style = self.workspace.lighting_style();
-        let shadows = self.workspace.shadows();
-        let shadow = if shadows.object_shadows {
-            shadows.density
-        } else {
-            0.0
-        };
-        let strength = style.brightness * style.exposure / FULL_INTENSITY;
-        let lights = self.workspace.lights().iter().filter(|light| light.on);
-        let lights = lights.map(|light| view_light(light, strength, shadow));
-        let lights = ViewportLightRig {
-            ambient: style.ambience,
-            lights: lights.collect(),
-        };
+        let lights = self.viewport_light_rig();
         ViewportLook {
             faces,
             edges,
+            lights,
+        }
+    }
+
+    fn viewport_light_rig(&self) -> ViewportLightRig {
+        let style = self.workspace.lighting_style();
+        let shadows = self.workspace.shadows();
+        let shadow = match shadows.object_shadows {
+            true => shadows.density,
+            false => 0.0,
+        };
+        let strength = style.brightness * style.exposure / FULL_INTENSITY;
+        let lights = self
+            .workspace
+            .lights()
+            .iter()
+            .filter(|light| light.on)
+            .map(|light| view_light(light, strength, shadow))
+            .collect();
+        ViewportLightRig {
+            ambient: style.ambience,
             lights,
         }
     }

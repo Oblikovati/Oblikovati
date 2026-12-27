@@ -60,14 +60,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Ok(());
         }
         if orientation != ViewOrientationTypeEnum::default() {
-            self.remember_view();
-            let args = SetOrientationArgs {
-                orientation,
-                ..Default::default()
-            };
-            self.run_request(&WireRequest::new(METHOD_VIEW_SET_ORIENTATION, &args)?)?;
-            self.sync_camera_from_workspace();
+            self.apply_standard_orientation(orientation)?;
         }
+        Ok(())
+    }
+
+    fn apply_standard_orientation(
+        &mut self,
+        orientation: ViewOrientationTypeEnum,
+    ) -> Result<(), String> {
+        self.remember_view();
+        let args = SetOrientationArgs {
+            orientation,
+            ..Default::default()
+        };
+        self.run_request(&WireRequest::new(METHOD_VIEW_SET_ORIENTATION, &args)?)?;
+        self.sync_camera_from_workspace();
         Ok(())
     }
 

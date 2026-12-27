@@ -69,13 +69,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         change: &GuiDimensionPropertiesChange,
     ) -> Result<(), String> {
         self.require_active(change.document)?;
-        let edit = self
+        if let Err(cause) = self
             .workspace
-            .edit_parameters(CHANGE, |sheet, _| apply(sheet, change));
-        if let Err(cause) = edit {
-            if let Some(open) = &mut self.frame.dimension_properties {
-                open.refusal = Some(cause.clone());
-            }
+            .edit_parameters(CHANGE, |sheet, _| apply(sheet, change))
+        {
+            self.record_dimension_refusal(&cause);
             return Err(cause);
         }
         self.sync_display_from_workspace()?;
@@ -85,6 +83,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.refresh_dimension_properties();
         self.status_message = CHANGE.into();
         Ok(())
+    }
+
+    fn record_dimension_refusal(&mut self, cause: &str) {
+        if let Some(open) = &mut self.frame.dimension_properties {
+            open.refusal = Some(cause.to_owned());
+        }
     }
 
     /// Choose what the texts of all dimensions in the document show.
