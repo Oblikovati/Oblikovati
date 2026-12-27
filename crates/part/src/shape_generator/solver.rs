@@ -74,12 +74,16 @@ fn has_active_load(study: &ShapeGeneratorStudy) -> bool {
     })
 }
 
-fn compute_target_mass(study: &ShapeGeneratorStudy, original_mass_kg: f64) -> (f64, f64, f64) {
-    let base = if original_mass_kg.is_finite() && original_mass_kg > 0.0 {
+fn effective_base_mass(original_mass_kg: f64) -> f64 {
+    if original_mass_kg.is_finite() && original_mass_kg > 0.0 {
         original_mass_kg
     } else {
         0.156
-    };
+    }
+}
+
+fn compute_target_mass(study: &ShapeGeneratorStudy, original_mass_kg: f64) -> (f64, f64, f64) {
+    let base = effective_base_mass(original_mass_kg);
     let (new_mass_kg, pct) = match study.settings.target_mode {
         MassTargetMode::ReduceByPercent => {
             let pct = study.settings.target_reduction_percent.clamp(5.0, 90.0);
@@ -94,6 +98,18 @@ fn compute_target_mass(study: &ShapeGeneratorStudy, original_mass_kg: f64) -> (f
         }
     };
     (base, new_mass_kg, pct)
+}
+
+fn check_run_preconditions(study: &ShapeGeneratorStudy, solid_body_count: usize) -> Option<String> {
+    let readiness = evaluate_readiness(study, solid_body_count);
+    if !readiness.run_enabled {
+        let warning = readiness.warnings.into_iter().next();
+        return Some(warning.unwrap_or_else(|| "Study is not ready.".into()));
+    }
+    if !has_active_load(study) {
+        return Some("Non-zero strain energy is required for design optimization.".into());
+    }
+    None
 }
 
 /// Run the Shape Generator solver for a single-body study.
@@ -112,13 +128,8 @@ pub fn run_study(
     mesh_vertices: usize,
     mesh_triangles: usize,
 ) -> StudyRunOutcome {
-    let readiness = evaluate_readiness(study, solid_body_count);
-    if !readiness.run_enabled {
-        let warning = readiness.warnings.into_iter().next();
-        return no_results(warning.unwrap_or_else(|| "Study is not ready.".into()));
-    }
-    if !has_active_load(study) {
-        return no_results("Non-zero strain energy is required for design optimization.");
+    if let Some(warning) = check_run_preconditions(study, solid_body_count) {
+        return no_results(warning);
     }
     StudyRunOutcome::Solved(solved_result(
         study,
