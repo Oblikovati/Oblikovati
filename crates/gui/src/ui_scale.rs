@@ -374,7 +374,7 @@ impl GuiScalePreferences {
             close = true;
         }
         self.draw_apply_button(ui, state, actions, !dirty || conflict);
-        close || self.draw_dismiss_button(ui, dirty)
+        close || self.draw_cancel_button(ui)
     }
 
     fn apply_drafts(&mut self, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
@@ -396,17 +396,13 @@ impl GuiScalePreferences {
         }
     }
 
-    fn draw_dismiss_button(&mut self, ui: &Ui, dirty: bool) -> bool {
+    fn draw_cancel_button(&mut self, ui: &Ui) -> bool {
         ui.same_line_with_spacing(0., 6.);
-        let dismiss = if dirty {
-            crate::theme::property_cancel(ui)
-        } else {
-            crate::theme::secondary_button(ui, "Close", [68., 28.])
-        };
-        if dismiss {
+        let cancel = crate::theme::property_cancel(ui);
+        if cancel {
             self.clear_drafts();
         }
-        dismiss
+        cancel
     }
 }
 fn preference_geometry(ui: &Ui) {
