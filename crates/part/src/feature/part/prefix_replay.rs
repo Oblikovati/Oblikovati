@@ -116,16 +116,14 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
             .as_deref()
             .ok_or("part prefix: expected its source recipe")?;
         let expected = self.health.len();
-        let range = candidate.part_replay_range().map_err(|e| e.to_string())?;
-        let changed = source
-            .part_replay_change(candidate)
-            .ok_or("part prefix: expected a changed tail")?;
-        if changed.start != expected || expected > range.end {
+        let end = candidate_replay_end(candidate)?;
+        let changed = changed_tail_range(source, candidate)?;
+        if changed.start != expected || expected > end {
             return Err(prefix_mismatch_err(expected, changed));
         }
         Ok(FeatureReplayRange {
             start: expected,
-            end: range.end,
+            end,
         })
     }
 
@@ -186,4 +184,20 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
 
 fn prefix_mismatch_err(expected: usize, changed: FeatureReplayRange) -> String {
     format!("part prefix {expected}, change {changed:?}: expected an unchanged complete prefix")
+}
+
+fn candidate_replay_end(candidate: &DocumentSnapshot) -> Result<usize, String> {
+    candidate
+        .part_replay_range()
+        .map(|range| range.end)
+        .map_err(|e| e.to_string())
+}
+
+fn changed_tail_range(
+    source: &DocumentSnapshot,
+    candidate: &DocumentSnapshot,
+) -> Result<FeatureReplayRange, String> {
+    source
+        .part_replay_change(candidate)
+        .ok_or_else(|| "part prefix: expected a changed tail".into())
 }

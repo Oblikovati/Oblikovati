@@ -143,8 +143,22 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         validate_pattern_reference_face(backend, body, recipe)?;
         let motions = motions_from(base, &points);
         let input = build_sketch_driven_input(recipe, points, base, target);
-        let result = backend.evaluate_sketch_driven_pattern(feature, body, input)?;
-        verify_pattern_targets(backend, &result, &keys)?;
+        let res = backend.evaluate_sketch_driven_pattern(feature, body, input)?;
+        self.commit_sketch_pattern(backend, (slot, feature), recipe, &keys, (motions, res))
+    }
+
+    fn commit_sketch_pattern(
+        &mut self,
+        backend: &crate::kernel::PartKernelEvaluator<'_>,
+        (slot, feature): (super::body_lineage::BodySlot, FeatureId),
+        recipe: &crate::feature::sketch_driven_pattern::SketchDrivenPatternRecipe,
+        keys: &[&[u8]],
+        (motions, result): (
+            Result<Vec<crate::feature::move_body::ResolvedBodyMotion>, String>,
+            crate::kernel::NamedSolid,
+        ),
+    ) -> Result<(), SketchPatternFailure> {
+        verify_pattern_targets(backend, &result, keys)?;
         self.trace_pattern(feature, &recipe.sources, motions);
         self.commit_replaced_body(slot, feature, result)
     }
@@ -160,13 +174,12 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
             .work_geometry
             .get(first_id)
             .map_err(|c| PartFeatureFailure::Unsupported(c.to_string()))?;
+        use PartFeatureDefinition as D;
         match first.definition() {
-            PartFeatureDefinition::SketchEmboss(e) => {
+            D::SketchEmboss(e) => {
                 self.resolve_sketch_driven_emboss(snapshot, backend, (first_id, sources.len()), e)
             }
-            PartFeatureDefinition::SketchPrism(_) => {
-                self.resolve_sketch_driven_prisms(snapshot, backend, sources)
-            }
+            D::SketchPrism(_) => self.resolve_sketch_driven_prisms(snapshot, backend, sources),
             other => Err(unsupported_pattern_source_err(first_id, other.kind())),
         }
     }
@@ -179,20 +192,15 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         emboss: &'a crate::feature::sketch_emboss::SketchEmbossDefinition,
     ) -> Result<ResolvedPrismPatternTarget<'a>, SketchPatternFailure> {
         if count != 1 {
-            return Err(PartFeatureFailure::Unsupported(
-                "sketch driven pattern emboss: expected a single source feature".into(),
-            ));
+            return Err(single_emboss_err());
         }
         let (key, body_src) = emboss.target_body();
         let slot = self.resolve_slot(backend, body_src, key)?;
         let emboss = emboss
             .resolve_for_replay(snapshot, &self.datums)
             .map_err(PartFeatureFailure::EmbossInput)?;
-        Ok((
-            slot,
-            vec![key],
-            ResolvedSketchDrivenPatternKind::Emboss { source, emboss },
-        ))
+        let kind = ResolvedSketchDrivenPatternKind::Emboss { source, emboss };
+        Ok((slot, vec![key], kind))
     }
 
     fn resolve_pattern_sketch_points(
@@ -236,4 +244,10 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
             ResolvedSketchDrivenPatternKind::Prisms { sources },
         ))
     }
+}
+
+fn single_emboss_err() -> SketchPatternFailure {
+    PartFeatureFailure::Unsupported(
+        "sketch driven pattern emboss: expected a single source feature".into(),
+    )
 }

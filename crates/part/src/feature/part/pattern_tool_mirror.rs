@@ -71,8 +71,19 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
             .work_geometry
             .get(child)
             .map_err(unsupported_str)?;
+        self.dispatch_mirror_child_def(acc, child, authored.definition(), depth, visited)
+    }
+
+    fn dispatch_mirror_child_def<'a>(
+        &self,
+        acc: &mut ToolSlotAccumulator<'a, '_>,
+        child: FeatureId,
+        def: &'a PartFeatureDefinition,
+        depth: usize,
+        visited: &mut BTreeSet<FeatureId>,
+    ) -> Result<Vec<PatternToolSource<'a>>, EvalFail> {
         use PartFeatureDefinition as D;
-        match authored.definition() {
+        match def {
             D::SketchPrism(p) => self.resolve_prism_as_tool(acc, child, p).map(|t| vec![t]),
             D::SketchRevolve(r) => self.resolve_revolve_as_tool(acc, child, r).map(|t| vec![t]),
             D::SketchSweep(s) => self.resolve_sweep_as_tool(acc, child, s).map(|t| vec![t]),
@@ -88,22 +99,24 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         slot: &Option<BodySlot>,
         mirror_id: FeatureId,
     ) -> Result<(), EvalFail> {
-        let current = slot.ok_or_else(|| {
-            PartFeatureFailure::BodyReference(format!(
-                "mirror source {mirror_id:?}: expected at least one source body"
-            ))
-        })?;
+        let current = slot
+            .ok_or_else(|| mirror_body_ref_err(mirror_id, "expected at least one source body"))?;
         if !self
             .body_lineage
             .candidates(mirror_id)
             .any(|id| id == current)
         {
-            return Err(PartFeatureFailure::BodyReference(format!(
-                "mirror source {mirror_id:?}: expected a healthy mirror on the common current body"
-            )));
+            return Err(mirror_body_ref_err(
+                mirror_id,
+                "expected a healthy mirror on the common current body",
+            ));
         }
         Ok(())
     }
+}
+
+fn mirror_body_ref_err(mirror_id: FeatureId, msg: &str) -> EvalFail {
+    PartFeatureFailure::BodyReference(format!("mirror source {mirror_id:?}: {msg}"))
 }
 
 fn unsupported_str(cause: impl std::fmt::Display) -> EvalFail {

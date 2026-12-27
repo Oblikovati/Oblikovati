@@ -83,13 +83,8 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         let started = Instant::now();
         let outcome = self.evaluate_entry(snapshot, backend, id);
         let wall_ms = started.elapsed().as_secs_f64() * 1000.0;
-        let (output_face_count, facet_count) = self.output_metrics_if_ok(&outcome, backend, id);
-        self.record_perf(
-            id,
-            wall_ms,
-            input_cv_count,
-            (output_face_count, facet_count),
-        );
+        let metrics = self.output_metrics_if_ok(&outcome, backend, id);
+        self.record_perf(id, wall_ms, input_cv_count, metrics);
         outcome
     }
 
@@ -166,8 +161,12 @@ pub fn surfacing_input_cv_count(operation: &SurfacingOperation) -> usize {
         .unwrap_or(0)
 }
 
+fn curve_cv(c: &crate::surfacing::NurbsCurve3D) -> usize {
+    c.control_points.len()
+}
+
 fn sum_curve_cvs(cs: &[crate::surfacing::NurbsCurve3D]) -> usize {
-    cs.iter().map(|c| c.control_points.len()).sum()
+    cs.iter().map(curve_cv).sum()
 }
 
 fn curve_based_cv_count(operation: &SurfacingOperation) -> Option<usize> {
@@ -182,19 +181,10 @@ fn curve_based_cv_count(operation: &SurfacingOperation) -> Option<usize> {
             rail_1,
             rail_2,
             ..
-        } => {
-            profile.control_points.len()
-                + rail_1.control_points.len()
-                + rail_2.as_ref().map_or(0, |c| c.control_points.len())
-        }
-        Op::Square { c0, c1, d0, d1, .. } => [c0, c1, d0, d1]
-            .iter()
-            .map(|c| c.control_points.len())
-            .sum(),
-        Op::Revolve { profile, .. } | Op::Curve3D { curve: profile, .. } => {
-            profile.control_points.len()
-        }
-        Op::SetPlanar { boundary, .. } => boundary.control_points.len(),
+        } => curve_cv(profile) + curve_cv(rail_1) + rail_2.as_ref().map_or(0, curve_cv),
+        Op::Square { c0, c1, d0, d1, .. } => [c0, c1, d0, d1].into_iter().map(curve_cv).sum(),
+        Op::Revolve { profile, .. } | Op::Curve3D { curve: profile, .. } => curve_cv(profile),
+        Op::SetPlanar { boundary, .. } => curve_cv(boundary),
         _ => return None,
     })
 }

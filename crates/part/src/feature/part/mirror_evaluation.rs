@@ -82,23 +82,19 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         snapshot: &DocumentSnapshot,
         backend: &mut PartKernelEvaluator<'_>,
         feature: FeatureId,
-        definition: &MirrorDefinition,
+        def: &MirrorDefinition,
         plane: ResolvedMirrorPlane,
     ) -> Result<(), EvalFail> {
-        let sources = &definition.recipe().sources;
-        if sources.is_empty() {
-            return Err(PartFeatureFailure::Unsupported(
-                "mirror: expected at least one source feature".into(),
-            ));
+        let srcs = &def.recipe().sources;
+        if srcs.is_empty() {
+            return Err(mirror_empty_err());
         }
         use MirrorSourceGroup as G;
-        match classify_mirror_sources(snapshot, sources) {
-            G::Prisms => self.evaluate_mirror_prisms(snapshot, backend, feature, sources, plane),
-            G::Surfacing => self.evaluate_mirror_surfacing(backend, feature, definition, plane),
-            G::Tools => self.evaluate_mirror_tools(snapshot, backend, feature, sources, plane),
-            G::Mixed => {
-                self.evaluate_mirror_mixed_features(snapshot, backend, feature, definition, plane)
-            }
+        match classify_mirror_sources(snapshot, srcs) {
+            G::Prisms => self.evaluate_mirror_prisms(snapshot, backend, feature, srcs, plane),
+            G::Surfacing => self.evaluate_mirror_surfacing(backend, feature, def, plane),
+            G::Tools => self.evaluate_mirror_tools(snapshot, backend, feature, srcs, plane),
+            G::Mixed => self.evaluate_mirror_mixed_features(snapshot, backend, feature, def, plane),
         }
     }
 
@@ -129,23 +125,30 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         definition: &MirrorDefinition,
         plane: ResolvedMirrorPlane,
     ) -> Result<(), EvalFail> {
-        let recipe = definition.recipe();
-        let mut state = MixedMirrorState::default();
-        for source_id in order_mirror_sources(snapshot, &recipe.sources) {
-            let step = MixedMirrorStep {
-                feature,
-                source_id,
-                plane,
-                compute_method: recipe.compute_method,
-            };
-            let next = self.apply_mixed_mirror_step(snapshot, backend, step, &mut state)?;
-            state.working = Some(next);
-        }
+        let state = self.run_mixed_mirror_loop(snapshot, backend, feature, definition, plane)?;
         let slot = state.slot.ok_or_else(|| mirror_body_err("source"))?;
         let res = state
             .working
             .ok_or_else(|| mirror_body_err("mirrored result"))?;
         self.commit_mirror_feature_result(backend, feature, slot, &state.keys, res)
+    }
+
+    fn run_mixed_mirror_loop(
+        &self,
+        snapshot: &DocumentSnapshot,
+        backend: &mut PartKernelEvaluator<'_>,
+        feature: FeatureId,
+        definition: &MirrorDefinition,
+        plane: ResolvedMirrorPlane,
+    ) -> Result<MixedMirrorState, EvalFail> {
+        let recipe = definition.recipe();
+        let mut state = MixedMirrorState::default();
+        for source_id in order_mirror_sources(snapshot, &recipe.sources) {
+            let step = mixed_mirror_step(feature, source_id, plane, recipe.compute_method);
+            state.working =
+                Some(self.apply_mixed_mirror_step(snapshot, backend, step, &mut state)?);
+        }
+        Ok(state)
     }
 
     fn apply_mixed_mirror_step(
@@ -190,8 +193,8 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
 
     fn evaluate_one_mixed_mirror(
         &self,
-        snapshot: &DocumentSnapshot,
-        backend: &mut PartKernelEvaluator<'_>,
+        snap: &DocumentSnapshot,
+        b: &mut PartKernelEvaluator<'_>,
         step: MixedMirrorStep,
         def: &PartFeatureDefinition,
         body: &NamedSolid,
@@ -199,22 +202,37 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         let occ = reflection_occurrence(step.plane);
         use PartFeatureDefinition as D;
         match def {
-            D::SketchPrism(p) => {
-                let src =
-                    self.resolve_mirror_prism_source(snapshot, backend, step.source_id, p, body)?;
-                backend.evaluate_extrusion_pattern(step.feature, body, &[src], &[occ])
+            D::SketchPrism(p) => self.eval_mixed_mirror_prism(snap, b, step, p, body, occ),
+            D::SketchRevolve(_) | D::SketchSweep(_) | D::Mirror(_) => {
+                self.eval_mixed_mirror_tool_step(snap, b, step, def, body, occ)
             }
-            D::SketchRevolve(_) | D::SketchSweep(_) | D::Mirror(_) => self
-                .evaluate_mixed_mirror_tool(
-                    snapshot,
-                    backend,
-                    step.feature,
-                    (step.source_id, def),
-                    body,
-                    occ,
-                ),
-            other => self.evaluate_non_prism_mixed_mirror(snapshot, backend, step, other, body),
+            other => self.evaluate_non_prism_mixed_mirror(snap, b, step, other, body),
         }
+    }
+
+    fn eval_mixed_mirror_tool_step(
+        &self,
+        snap: &DocumentSnapshot,
+        b: &mut PartKernelEvaluator<'_>,
+        step: MixedMirrorStep,
+        def: &PartFeatureDefinition,
+        body: &NamedSolid,
+        occ: ExtrusionPatternOccurrence,
+    ) -> Result<NamedSolid, EvalFail> {
+        self.evaluate_mixed_mirror_tool(snap, b, step.feature, (step.source_id, def), body, occ)
+    }
+
+    fn eval_mixed_mirror_prism(
+        &self,
+        snapshot: &DocumentSnapshot,
+        backend: &mut PartKernelEvaluator<'_>,
+        step: MixedMirrorStep,
+        prism: &crate::feature::sketch_prism::SketchPrismDefinition,
+        body: &NamedSolid,
+        occ: ExtrusionPatternOccurrence,
+    ) -> Result<NamedSolid, EvalFail> {
+        let s = self.resolve_mirror_prism_source(snapshot, backend, step.source_id, prism, body)?;
+        backend.evaluate_extrusion_pattern(step.feature, body, &[s], &[occ])
     }
 
     fn evaluate_non_prism_mixed_mirror(
@@ -255,21 +273,15 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         snapshot: &DocumentSnapshot,
         backend: &mut PartKernelEvaluator<'_>,
         feature: FeatureId,
-        sources: &[FeatureId],
+        source_ids: &[FeatureId],
         plane: ResolvedMirrorPlane,
     ) -> Result<(), EvalFail> {
         let occ = [reflection_occurrence(plane)];
-        if super::extrusion_pattern::has_multibody_prism_source(snapshot, sources) {
-            let req = ToolPatternEvalRequest {
-                feature,
-                source_ids: sources,
-                occurrences: &occ,
-                boundary: None,
-                solid_mode: false,
-            };
+        if super::extrusion_pattern::has_multibody_prism_source(snapshot, source_ids) {
+            let req = mirror_tool_req(feature, source_ids, &occ);
             return self.evaluate_multibody_prism_pattern(snapshot, backend, req);
         }
-        self.evaluate_single_body_mirror_prisms(snapshot, backend, feature, sources, &occ)
+        self.evaluate_single_body_mirror_prisms(snapshot, backend, feature, source_ids, &occ)
     }
 
     fn evaluate_single_body_mirror_prisms(
@@ -325,6 +337,38 @@ fn classify_mirror_sources(
         MirrorSourceGroup::Tools
     } else {
         MirrorSourceGroup::Mixed
+    }
+}
+
+fn mirror_empty_err() -> EvalFail {
+    PartFeatureFailure::Unsupported("mirror: expected at least one source feature".into())
+}
+
+fn mixed_mirror_step(
+    feature: FeatureId,
+    source_id: FeatureId,
+    plane: ResolvedMirrorPlane,
+    compute_method: crate::feature::mirror::MirrorComputeMethod,
+) -> MixedMirrorStep {
+    MixedMirrorStep {
+        feature,
+        source_id,
+        plane,
+        compute_method,
+    }
+}
+
+fn mirror_tool_req<'a>(
+    feature: FeatureId,
+    source_ids: &'a [FeatureId],
+    occurrences: &'a [ExtrusionPatternOccurrence],
+) -> ToolPatternEvalRequest<'a> {
+    ToolPatternEvalRequest {
+        feature,
+        source_ids,
+        occurrences,
+        boundary: None,
+        solid_mode: false,
     }
 }
 

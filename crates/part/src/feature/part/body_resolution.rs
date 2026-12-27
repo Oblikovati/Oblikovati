@@ -283,15 +283,17 @@ fn resolve_grouped_candidates<Body, Value>(
         let body = require_grouped_body(bodies, source, key, slot)?;
         match resolve(body) {
             Ok(v) if matched.is_none() => matched = Some((slot, v)),
-            Ok(_) => {
-                return Err(format!(
-                    "reference {key:?}, source {source:?}: expected a name belonging to only one current output"
-                ));
-            }
+            Ok(_) => return Err(duplicate_grouped_err(key, source)),
             Err(cause) => declined.push((slot, cause)),
         }
     }
     matched.ok_or_else(|| format!("reference {key:?}, source {source:?}, declines {declined:?}: expected a name in a current output"))
+}
+
+fn duplicate_grouped_err(key: &[u8], source: FeatureId) -> String {
+    format!(
+        "reference {key:?}, source {source:?}: expected a name belonging to only one current output"
+    )
 }
 
 fn require_grouped_body<'a, Body>(

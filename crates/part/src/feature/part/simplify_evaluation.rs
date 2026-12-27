@@ -109,22 +109,20 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         &self,
         backend: &mut crate::kernel::PartKernelEvaluator<'_>,
         feature: FeatureId,
-        envelope_type: crate::feature::simplify::SimplifyEnvelopeType,
+        env_type: crate::feature::simplify::SimplifyEnvelopeType,
         targets: Vec<BodySlot>,
     ) -> Result<EnvelopeReplacements, SimplifyFailure> {
-        let (mut replacements, mut new_slots) =
-            (Vec::with_capacity(targets.len()), BTreeSet::new());
+        let (mut reps, mut new_slots) = (Vec::with_capacity(targets.len()), BTreeSet::new());
         for (index, slot) in targets.into_iter().enumerate() {
             if let Some(body) = self.bodies.get(&slot) {
                 let output = envelope_output_index(index)?;
-                let env =
-                    backend.evaluate_simplify_envelope(feature, &[body], output, envelope_type)?;
+                let env = backend.evaluate_simplify_envelope(feature, &[body], output, env_type)?;
                 let next_slot = BodySlot { feature, output };
                 new_slots.insert(next_slot);
-                replacements.push((slot, next_slot, env));
+                reps.push((slot, next_slot, env));
             }
         }
-        Ok((replacements, new_slots))
+        Ok((reps, new_slots))
     }
 
     fn commit_per_body_envelopes(

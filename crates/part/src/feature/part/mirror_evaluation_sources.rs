@@ -151,15 +151,22 @@ fn mirror_sketch_body_ref(
     source_id: FeatureId,
     definition: &PartFeatureDefinition,
 ) -> Option<Result<(FeatureId, Vec<u8>), EvalFail>> {
-    use PartFeatureDefinition as D;
-    if let D::Mirror(m) = definition
+    if let PartFeatureDefinition::Mirror(m) = definition
         && m.mode() == MirrorMode::Features
     {
         return Some(super::pattern_tool_mirror::mirror_target_body_ref(
             snapshot, source_id, m, 0,
         ));
     }
-    let (target, kind) = match definition {
+    let (target, kind) = sketch_boolean_target(definition)?;
+    Some(target_or_err(target, source_id, kind))
+}
+
+type SketchBooleanTarget<'a> = (Option<(FeatureId, &'a [u8])>, &'static str);
+
+fn sketch_boolean_target(definition: &PartFeatureDefinition) -> Option<SketchBooleanTarget<'_>> {
+    use PartFeatureDefinition as D;
+    Some(match definition {
         D::SketchPrism(p) => (
             p.boolean_target().map(|t| (t.source(), t.key())),
             "extrusion",
@@ -167,8 +174,7 @@ fn mirror_sketch_body_ref(
         D::SketchRevolve(r) => (r.boolean_target().map(|(_, k, s)| (s, k)), "revolve"),
         D::SketchSweep(s) => (s.boolean_target().map(|(_, k, src)| (src, k)), "sweep"),
         _ => return None,
-    };
-    Some(target_or_err(target, source_id, kind))
+    })
 }
 
 fn target_or_err(

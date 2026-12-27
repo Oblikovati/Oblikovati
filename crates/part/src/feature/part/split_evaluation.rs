@@ -45,20 +45,12 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
     ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let expected = expected_split_count(definition);
         if results.len() != expected {
-            return Err(PartFeatureFailure::SplitInput(format!(
-                "split outputs {}: expected {expected} bodies",
-                results.len()
-            )));
+            return Err(split_count_err(results.len(), expected));
         }
         if expected == 1 {
             let body = results.remove(0);
-            return self.verify_and_commit_replaced(
-                backend,
-                slot,
-                feature,
-                definition.body(),
-                body,
-            );
+            let key = definition.body();
+            return self.verify_and_commit_replaced(backend, slot, feature, key, body);
         }
         self.commit_two_split_bodies(slot, feature, results)
     }
@@ -110,20 +102,28 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         sketch_id: DocumentSketchId,
         entity: SketchEntityId,
     ) -> Result<ResolvedSplitCurve, String> {
-        let resolved =
-            self.resolve_converged_sketch_with_face(snapshot, backend, sketch_id, "split")?;
-        let (geometry, plane) = (resolved.sketch.geometry(), resolved.plane);
-        if let Ok(line) = geometry.line(entity) {
+        let r = self.resolve_converged_sketch_with_face(snapshot, backend, sketch_id, "split")?;
+        let (geo, plane) = (r.sketch.geometry(), r.plane);
+        if let Ok(line) = geo.line(entity) {
             let (start, end, plane_normal) =
-                Self::resolve_sketch_line_3d(geometry, plane, line.endpoints)?;
+                Self::resolve_sketch_line_3d(geo, plane, line.endpoints)?;
             return Ok(ResolvedSplitCurve::Line {
                 start,
                 end,
                 plane_normal,
             });
         }
-        resolve_split_arc_or_circle(geometry, plane, sketch_id, entity)
+        resolve_split_arc_or_circle(geo, plane, sketch_id, entity)
     }
+}
+
+fn split_count_err(
+    actual: usize,
+    expected: usize,
+) -> PartFeatureFailure<crate::kernel::EvaluationFailure> {
+    PartFeatureFailure::SplitInput(format!(
+        "split outputs {actual}: expected {expected} bodies"
+    ))
 }
 
 fn expected_split_count(definition: &SplitDefinition) -> usize {
@@ -140,15 +140,11 @@ fn resolve_split_arc_or_circle(
     entity: SketchEntityId,
 ) -> Result<ResolvedSplitCurve, String> {
     if let Ok(arc) = geometry.arc(entity) {
-        return resolve_split_arc(
-            geometry,
-            plane,
-            [arc.center, arc.start, arc.end],
-            arc.counter_clockwise,
-        );
+        let pts = [arc.center, arc.start, arc.end];
+        return resolve_split_arc(geometry, plane, pts, arc.counter_clockwise);
     }
-    if let Ok(circle) = geometry.circle(entity) {
-        return resolve_split_circle(geometry, plane, circle.center, circle.radius);
+    if let Ok(c) = geometry.circle(entity) {
+        return resolve_split_circle(geometry, plane, c.center, c.radius);
     }
     Err(format!(
         "split sketch {sketch_id:?}, entity {entity:?}: expected a line, arc, or circle"

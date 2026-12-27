@@ -43,11 +43,8 @@ impl PartReplayCheckpoints<NamedSolid, EvaluationFailure> {
         let source = Arc::new(candidate.clone());
         let mut states = self.states[..=start].to_vec();
         let result = prefix.try_map_bodies(|_, body| rebind(body))?;
-        let final_state = run_checkpoint_suffix(
-            (result, candidate, &source),
-            (backend, ctrl, &mut states),
-            &mut cancelled,
-        )?;
+        let ctx = (result, candidate, &source);
+        let final_state = run_checkpoint_suffix(ctx, (backend, ctrl, &mut states), &mut cancelled)?;
         *states.last_mut().expect("prefix boundary exists") = Arc::new(final_state);
         Ok(Self { states })
     }

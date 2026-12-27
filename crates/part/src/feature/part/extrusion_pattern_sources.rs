@@ -75,18 +75,9 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         };
         let (tsrc, tkey) = (target.source(), target.key());
         let slot = self.require_common_slot(acc.backend, acc.slot, source, tsrc, tkey)?;
-        let input = self.resolve_prism_for_pattern_body(
-            acc.snapshot,
-            acc.backend,
-            prism,
-            &self.bodies[&slot],
-        )?;
-        let item = PatternPrismSource {
-            source,
-            prism: input,
-            operation: target.operation(),
-        };
-        sources.push(PatternFeatureSource::Prism(Box::new(item)));
+        let body = &self.bodies[&slot];
+        let p = self.resolve_prism_for_pattern_body(acc.snapshot, acc.backend, prism, body)?;
+        sources.push(prism_pattern_source(source, p, target.operation()));
         acc.target_keys.push(tkey);
         Ok(())
     }
@@ -235,4 +226,16 @@ fn emboss_resolved_prism<'a>(
         flip_side_to_cut: false,
         thin_feature: None,
     }
+}
+
+fn prism_pattern_source<'a>(
+    source: FeatureId,
+    prism: ResolvedSketchPrism<'a>,
+    operation: PrismBoolean,
+) -> PatternFeatureSource<'a> {
+    PatternFeatureSource::Prism(Box::new(PatternPrismSource {
+        source,
+        prism,
+        operation,
+    }))
 }

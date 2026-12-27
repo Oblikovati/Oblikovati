@@ -225,20 +225,24 @@ fn mirror_replacement_effect(
     use crate::feature::mirror::MirrorMode;
     use ReplacementEffect as E;
     match mirror.mode() {
-        MirrorMode::Features => {
-            let s = &mirror.recipe().sources;
-            let all_surf = !s.is_empty() && s.iter().all(|id| surfacing_ids.contains(id));
-            if all_surf {
-                E::NewBody
-            } else {
-                E::Replace(s[0])
-            }
-        }
+        MirrorMode::Features => mirror_features_effect(&mirror.recipe().sources, surfacing_ids),
         MirrorMode::Solid => mirror
             .replaces_target_body()
             .then(|| mirror.solid_body_source())
             .flatten()
             .map_or(E::NewBody, E::Replace),
+    }
+}
+
+fn mirror_features_effect(
+    sources: &[FeatureId],
+    surfacing_ids: &BTreeSet<FeatureId>,
+) -> ReplacementEffect {
+    let all_surf = !sources.is_empty() && sources.iter().all(|id| surfacing_ids.contains(id));
+    if all_surf {
+        ReplacementEffect::NewBody
+    } else {
+        ReplacementEffect::Replace(sources[0])
     }
 }
 

@@ -44,19 +44,15 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         feature: FeatureId,
         def: &FilletDefinition,
     ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
-        let resolved = def
+        let r = def
             .resolve(&snapshot.parameters)
             .map_err(PartFeatureFailure::FilletInput)?;
         if def.options().is_default() {
-            return self.evaluate_blend(
-                backend,
-                feature,
-                BlendInput::from_fillet(def, resolved.radius),
-            );
+            return self.evaluate_blend(backend, feature, BlendInput::from_fillet(def, r.radius));
         }
         let (src, body, edges) = (def.body_source(), def.body(), def.edges());
         self.replace_resolved_body(backend, feature, src, body, "", |b, c| {
-            b.evaluate_fillet_v2(feature, c, edges, resolved)
+            b.evaluate_fillet_v2(feature, c, edges, r)
         })
     }
 
@@ -67,19 +63,16 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         feature: FeatureId,
         def: &ChamferDefinition,
     ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
-        let resolved = def
+        let r = def
             .resolve(&snapshot.parameters)
             .map_err(PartFeatureFailure::ChamferInput)?;
         if def.options().is_default() {
-            return self.evaluate_blend(
-                backend,
-                feature,
-                BlendInput::from_chamfer(def, resolved.distance),
-            );
+            let input = BlendInput::from_chamfer(def, r.distance);
+            return self.evaluate_blend(backend, feature, input);
         }
         let (src, body, edges) = (def.body_source(), def.body(), def.edges());
         self.replace_resolved_body(backend, feature, src, body, "", |b, c| {
-            b.evaluate_chamfer_v2(feature, c, edges, resolved)
+            b.evaluate_chamfer_v2(feature, c, edges, r)
         })
     }
 

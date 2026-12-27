@@ -74,23 +74,27 @@ impl PartReplayCheckpoints<NamedSolid, EvaluationFailure> {
         &'a self,
         candidate: &DocumentSnapshot,
     ) -> Result<TailCheckpoint<'a>, String> {
-        let change = self
-            .result()
-            .replay_change(candidate)
-            .ok_or("part checkpoint: expected changed evaluated inputs")?;
+        let start = self.tail_change_start(candidate)?;
         let checkpoint = self
             .states
-            .get(change.start)
-            .ok_or_else(|| missing_checkpoint_err(change.start))?;
-        let range = candidate.part_replay_range().map_err(|e| e.to_string())?;
-        validate_tail_range(change.start, range.end)?;
+            .get(start)
+            .ok_or_else(|| missing_checkpoint_err(start))?;
+        let end = candidate
+            .part_replay_range()
+            .map_err(|e| e.to_string())?
+            .end;
+        validate_tail_range(start, end)?;
         Ok((
             checkpoint,
-            crate::feature::FeatureReplayRange {
-                start: change.start,
-                end: range.end,
-            },
+            crate::feature::FeatureReplayRange { start, end },
         ))
+    }
+
+    fn tail_change_start(&self, candidate: &DocumentSnapshot) -> Result<usize, String> {
+        self.result()
+            .replay_change(candidate)
+            .map(|change| change.start)
+            .ok_or_else(|| "part checkpoint: expected changed evaluated inputs".into())
     }
 
     /// Replay from the earliest changed boundary, retaining earlier bodies by reference.

@@ -16,6 +16,11 @@ use crate::{
 
 type EvalFail = PartFeatureFailure<EvaluationFailure>;
 
+type PrismResolveRes<'a> = Result<
+    crate::feature::sketch_prism::ResolvedSketchPrism<'a>,
+    crate::feature::sketch_prism::SketchPrismError,
+>;
+
 impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
     pub(super) fn replace_with_prism(
         &mut self,
@@ -55,10 +60,7 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         backend: &PartKernelEvaluator<'_>,
         definition: &'a SketchPrismDefinition,
         body: &NamedSolid,
-    ) -> Result<
-        crate::feature::sketch_prism::ResolvedSketchPrism<'a>,
-        crate::feature::sketch_prism::SketchPrismError,
-    > {
+    ) -> PrismResolveRes<'a> {
         let resolve_face = |r: &WorkPlaneFaceReference| {
             resolve_body_face(&self.bodies, &self.body_lineage, backend, r)
         };

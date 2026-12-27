@@ -36,13 +36,12 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         let occ = raw_occ.map_err(PartFeatureFailure::Unsupported)?;
         let boundary = resolve_boundary(rect);
         self.trace_occurrences(backend, (feature, source_ids), &occ, boundary.as_ref());
-        let solid_mode = is_solid_pattern_mode(rect);
         let req = ToolPatternEvalRequest {
             feature,
             source_ids,
             occurrences: &occ,
             boundary: boundary.as_ref(),
-            solid_mode,
+            solid_mode: is_solid_pattern_mode(rect),
         };
         self.dispatch_extrusion_pattern(snapshot, backend, req)
     }
@@ -106,20 +105,29 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         req: ToolPatternEvalRequest<'_>,
     ) -> Result<(), EvalFail> {
         let slots = self.collect_multibody_pattern_slots(req.source_ids)?;
-        let mut results = Vec::with_capacity(slots.len());
-        for &slot in &slots {
-            let src =
-                self.resolve_prism_sources_for_slot(snapshot, backend, req.source_ids, slot)?;
-            results.push(evaluate_pattern_backend(
-                backend,
-                req.feature,
-                &self.bodies[&slot],
-                src,
-                req.occurrences,
-                req.boundary,
-            )?);
-        }
+        let results = slots
+            .iter()
+            .map(|&slot| self.eval_one_multibody_slot(snapshot, backend, req, slot))
+            .collect::<Result<Vec<_>, _>>()?;
         self.commit_multibody_pattern_results(req.feature, &slots, results)
+    }
+
+    fn eval_one_multibody_slot(
+        &self,
+        snapshot: &DocumentSnapshot,
+        backend: &mut PartKernelEvaluator<'_>,
+        req: ToolPatternEvalRequest<'_>,
+        slot: BodySlot,
+    ) -> Result<NamedSolid, EvalFail> {
+        let src = self.resolve_prism_sources_for_slot(snapshot, backend, req.source_ids, slot)?;
+        evaluate_pattern_backend(
+            backend,
+            req.feature,
+            &self.bodies[&slot],
+            src,
+            req.occurrences,
+            req.boundary,
+        )
     }
 
     fn commit_multibody_pattern_results(

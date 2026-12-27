@@ -83,8 +83,6 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
             D::ReplaceFace(d) => self.evaluate_replace_face(b, id, d),
             D::DirectEdit(d) => self.evaluate_direct_edit(b, id, d),
             D::Split(d) => self.evaluate_split(s, b, id, d),
-            D::BendPart(d) => self.evaluate_bend_part(s, b, id, d),
-            D::Simplify(d) => self.evaluate_simplify(b, id, d),
             _ => return self.try_eval_dressup((s, b), id, def),
         })
     }
@@ -105,8 +103,23 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
             D::Thread(d) => self.evaluate_thread(s, b, id, d),
             D::Shell(d) => self.evaluate_shell(s, b, id, d),
             D::Mark(d) => self.evaluate_mark(s, b, id, d),
+            _ => return self.try_eval_misc_modify((s, b), id, def),
+        })
+    }
+
+    fn try_eval_misc_modify(
+        &mut self,
+        (s, b): EvalCtx<'_, '_>,
+        id: FeatureId,
+        def: &PartFeatureDefinition,
+    ) -> Option<EvalRes> {
+        use PartFeatureDefinition as D;
+        Some(match def {
+            D::BendPart(d) => self.evaluate_bend_part(s, b, id, d),
+            D::Simplify(d) => self.evaluate_simplify(b, id, d),
             D::Finish(d) => self.evaluate_finish(b, id, d),
             D::IMate(d) => self.evaluate_imate(b, id, d),
+            D::RepairBodies(d) => self.evaluate_repair_bodies(b, id, d),
             _ => return None,
         })
     }
@@ -127,11 +140,23 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
             D::BoundaryPatch(d) => self.evaluate_boundary_patch(s, b, id, d),
             D::RuledSurface(d) => self.evaluate_ruled_surface(b, id, d),
             D::FitMeshFace(d) => self.evaluate_fit_mesh_face(b, id, d),
-            D::Freeform(d) => self.evaluate_freeform(s, b, id, d),
-            D::Surfacing(d) => self.evaluate_surfacing_feature(s, b, id, d),
-            D::RepairBodies(d) => self.evaluate_repair_bodies(b, id, d),
-            _ => return None,
+            _ => return self.try_eval_freeform_or_surfacing((s, b), id, def),
         })
+    }
+
+    fn try_eval_freeform_or_surfacing(
+        &mut self,
+        (s, b): EvalCtx<'_, '_>,
+        id: FeatureId,
+        def: &PartFeatureDefinition,
+    ) -> Option<EvalRes> {
+        match def {
+            PartFeatureDefinition::Freeform(d) => Some(self.evaluate_freeform(s, b, id, d)),
+            PartFeatureDefinition::Surfacing(d) => {
+                Some(self.evaluate_surfacing_feature(s, b, id, d))
+            }
+            _ => None,
+        }
     }
 
     fn eval_pattern_or_datum(

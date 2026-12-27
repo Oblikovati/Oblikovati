@@ -44,6 +44,7 @@ pub(super) struct ToolSlotAccumulator<'a, 'b> {
     pub solid_mode: bool,
 }
 
+#[derive(Clone, Copy)]
 pub(super) struct ToolPatternEvalRequest<'a> {
     pub feature: FeatureId,
     pub source_ids: &'a [FeatureId],
@@ -112,20 +113,32 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
     ) -> Result<(), EvalFail> {
         let (slot, sources, keys) =
             self.resolve_pattern_sources(snapshot, backend, req.source_ids, req.solid_mode)?;
-        let result = evaluate_pattern_backend(
+        let body = &self.bodies[&slot];
+        let res = evaluate_pattern_backend(
             backend,
             req.feature,
-            &self.bodies[&slot],
+            body,
             sources,
             req.occurrences,
             req.boundary,
         )?;
+        self.verify_and_commit_many(backend, slot, req.feature, &keys, res)
+    }
+
+    fn verify_and_commit_many(
+        &mut self,
+        backend: &PartKernelEvaluator<'_>,
+        slot: BodySlot,
+        feature: FeatureId,
+        keys: &[&[u8]],
+        res: NamedSolid,
+    ) -> Result<(), EvalFail> {
         for key in keys {
             backend
-                .verify_body_reference(&result, key)
+                .verify_body_reference(&res, key)
                 .map_err(PartFeatureFailure::BodyReference)?;
         }
-        self.commit_replaced_body(slot, req.feature, result)
+        self.commit_replaced_body(slot, feature, res)
     }
 
     pub(super) fn resolve_revolve_pattern_source<'a>(
@@ -181,17 +194,13 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         source: FeatureId,
         prism: &'a SketchPrismDefinition,
     ) -> Result<PatternToolSource<'a>, EvalFail> {
-        let Some(target) = prism.boolean_target() else {
-            return Err(missing_boolean_child(source, "extrusion"));
-        };
+        let target = prism
+            .boolean_target()
+            .ok_or_else(|| missing_boolean_child(source, "extrusion"))?;
         let current =
             self.require_common_slot(acc.backend, acc.slot, source, target.source(), target.key())?;
-        let input = self.resolve_prism_for_pattern_body(
-            acc.snapshot,
-            acc.backend,
-            prism,
-            &self.bodies[&current],
-        )?;
+        let body = &self.bodies[&current];
+        let input = self.resolve_prism_for_pattern_body(acc.snapshot, acc.backend, prism, body)?;
         acc.target_keys.push(target.key());
         Ok(tool_source(
             source,

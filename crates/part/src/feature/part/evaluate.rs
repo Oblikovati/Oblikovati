@@ -10,6 +10,23 @@ use crate::{
     kernel::{EvaluationFailure, NamedSolid, PartKernelEvaluator},
 };
 use std::{borrow::Cow, collections::BTreeMap};
+
+trait ReplayObserver:
+    FnMut(
+    &PartFeatureEvaluation<NamedSolid, EvaluationFailure>,
+    &[FeatureHealthRecord<PartFeatureFailure<EvaluationFailure>>],
+)
+{
+}
+
+impl<
+    F: FnMut(
+        &PartFeatureEvaluation<NamedSolid, EvaluationFailure>,
+        &[FeatureHealthRecord<PartFeatureFailure<EvaluationFailure>>],
+    ),
+> ReplayObserver for F
+{
+}
 /// One blend operation selected before construction.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PartBlendKind {
@@ -232,34 +249,35 @@ impl DocumentSnapshot {
         Ok((evaluation, candidate))
     }
 
-    fn run_observed_replay<'a>(
+    fn run_observed_replay<'a, O: ReplayObserver>(
         &'a self,
         backend: &mut PartKernelEvaluator<'_>,
         options: Option<crate::eval_source::SketchSolveLimits>,
         cancelled: &mut impl FnMut() -> bool,
-        observe: &mut impl FnMut(
-            &PartFeatureEvaluation<NamedSolid, EvaluationFailure>,
-            &[FeatureHealthRecord<PartFeatureFailure<EvaluationFailure>>],
-        ),
+        observe: &mut O,
     ) -> Result<PartReplayCandidate<'a, NamedSolid, EvaluationFailure>, PartFeatureProgramError>
     {
-        let range = self.part_replay_range()?;
-        let seq = super::body_dependencies::with_replacement_reads(self.effective_work_geometry())?;
+        let (range, seq) = self.prepare_replay_sequence()?;
         let mut ctrl =
             FeatureReplayController::new_with_parameters(&seq, range, vec![], &self.parameters)
                 .map_err(PartFeatureProgramError::Reads)?;
-        let (mut eval, mut candidate) = (PartFeatureEvaluation::empty(), Cow::Borrowed(self));
-        eval.replay_observed(
-            &mut candidate,
-            backend,
-            &mut ctrl,
-            options,
-            cancelled,
-            observe,
-        )?;
-        eval.refresh_sketch_references(&candidate, backend);
-        eval.health = ctrl.finish().map_err(PartFeatureProgramError::Reads)?;
-        Ok((eval, candidate))
+        let (mut eval, mut cand) = (PartFeatureEvaluation::empty(), Cow::Borrowed(self));
+        eval.replay_observed(&mut cand, backend, &mut ctrl, options, cancelled, observe)?;
+        finish_observed_replay(eval, cand, backend, ctrl)
+    }
+
+    fn prepare_replay_sequence(
+        &self,
+    ) -> Result<
+        (
+            crate::feature::FeatureReplayRange,
+            crate::feature::FeatureSequence<PartFeatureDefinition>,
+        ),
+        PartFeatureProgramError,
+    > {
+        let range = self.part_replay_range()?;
+        let seq = super::body_dependencies::with_replacement_reads(self.effective_work_geometry())?;
+        Ok((range, seq))
     }
 }
 
@@ -401,6 +419,17 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         }
         self.dispatch_feature_entry(snapshot, backend, feature)
     }
+}
+
+fn finish_observed_replay<'a>(
+    mut eval: PartFeatureEvaluation<NamedSolid, EvaluationFailure>,
+    candidate: Cow<'a, DocumentSnapshot>,
+    backend: &PartKernelEvaluator<'_>,
+    ctrl: FeatureReplayController<'_, PartFeatureDefinition, PartFeatureFailure<EvaluationFailure>>,
+) -> Result<PartReplayCandidate<'a, NamedSolid, EvaluationFailure>, PartFeatureProgramError> {
+    eval.refresh_sketch_references(&candidate, backend);
+    eval.health = ctrl.finish().map_err(PartFeatureProgramError::Reads)?;
+    Ok((eval, candidate))
 }
 pub(super) use super::delete::require_replay_current;
 #[path = "datum_health.rs"]

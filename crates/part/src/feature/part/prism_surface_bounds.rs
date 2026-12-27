@@ -58,21 +58,25 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         let Some((from_ref, to_ref)) = legacy_face_extent_refs(def.extent()) else {
             return Ok(None);
         };
-        let from = from_ref
-            .map(|r| self.resolve_work_plane_bound(backend, r))
-            .transpose()?;
-        let to = to_ref
-            .map(|r| self.resolve_work_plane_bound(backend, r))
-            .transpose()?;
-        if !bounds_are_valid_for_sketch(snapshot, &self.datums, def.sketch(), (&from, &to)) {
-            return Ok(None);
-        }
-        Ok(Some(SurfaceExtrudeBounds {
+        let from = self.resolve_opt_plane_bound(backend, from_ref)?;
+        let to = self.resolve_opt_plane_bound(backend, to_ref)?;
+        let ok = bounds_are_valid_for_sketch(snapshot, &self.datums, def.sketch(), (&from, &to));
+        let direction = def.direction();
+        Ok(ok.then_some(SurfaceExtrudeBounds {
             from,
             to,
-            direction: def.direction(),
+            direction,
             directional: false,
         }))
+    }
+
+    fn resolve_opt_plane_bound<'a>(
+        &'a self,
+        backend: &PartKernelEvaluator<'_>,
+        r: Option<&'a WorkPlaneReference>,
+    ) -> Result<Option<SurfaceBound<'a>>, EvalFail> {
+        r.map(|r| self.resolve_work_plane_bound(backend, r))
+            .transpose()
     }
 
     fn resolve_directional_bounds<'a>(
@@ -98,7 +102,7 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
 
     fn resolve_end_bound<'a>(
         &'a self,
-        snapshot: &DocumentSnapshot,
+        snap: &DocumentSnapshot,
         backend: &PartKernelEvaluator<'_>,
         cond: &'a ExtrudeEndCondition,
         frame: EndBoundFrame,
@@ -106,23 +110,33 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
     ) -> Result<SurfaceBound<'a>, EvalFail> {
         use ExtrudeEndCondition as C;
         match cond {
-            C::Blind { distance } => resolve_blind_bound(snapshot, *distance, frame),
+            C::Blind { distance } => resolve_blind_bound(snap, *distance, frame),
             C::ThroughAll | C::UpToNext | C::UpToBody { .. } => {
                 self.resolve_body_end_bound(backend, cond, target_body)
             }
             C::UpToVertex { point } => Ok(SurfaceExtrudeBound::Plane(*point, frame.normal)),
-            C::UpToSurface { target } => self.resolve_work_plane_bound(backend, target),
+            C::UpToSurface { .. } | C::OffsetFromSurface { .. } => {
+                self.resolve_surface_end_bound(snap, backend, cond, frame)
+            }
+        }
+    }
+
+    fn resolve_surface_end_bound<'a>(
+        &'a self,
+        snap: &DocumentSnapshot,
+        b: &PartKernelEvaluator<'_>,
+        cond: &'a ExtrudeEndCondition,
+        frame: EndBoundFrame,
+    ) -> Result<SurfaceBound<'a>, EvalFail> {
+        use ExtrudeEndCondition as C;
+        match cond {
+            C::UpToSurface { target } => self.resolve_work_plane_bound(b, target),
             C::OffsetFromSurface {
                 target,
                 offset,
-                reverse_offset,
-            } => self.resolve_offset_surface_bound(
-                snapshot,
-                backend,
-                target,
-                (*offset, *reverse_offset),
-                frame,
-            ),
+                reverse_offset: rev,
+            } => self.resolve_offset_surface_bound(snap, b, target, (*offset, *rev), frame),
+            _ => unreachable!("non-surface end condition"),
         }
     }
 
@@ -151,24 +165,18 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         snapshot: &DocumentSnapshot,
         backend: &PartKernelEvaluator<'_>,
         target: &'a WorkPlaneReference,
-        (offset, reverse_offset): (DatumLength, bool),
+        (offset, rev): (DatumLength, bool),
         frame: EndBoundFrame,
     ) -> Result<SurfaceBound<'a>, EvalFail> {
-        let d = offset
-            .resolve(&snapshot.parameters)
-            .map_err(|c| PartFeatureFailure::BodyReference(c.to_string()))?;
-        let delta = if reverse_offset {
-            frame.sign * d
-        } else {
-            -frame.sign * d
-        };
+        let d = offset.resolve(&snapshot.parameters).map_err(body_ref_str)?;
+        let delta = if rev { frame.sign * d } else { -frame.sign * d };
         let tr = [
             frame.normal[0] * delta,
             frame.normal[1] * delta,
             frame.normal[2] * delta,
         ];
         let base = self.resolve_work_plane_bound(backend, target)?;
-        Ok(offset_surface_bound(base, tr, d, reverse_offset))
+        Ok(offset_surface_bound(base, tr, d, rev))
     }
 
     fn resolve_up_to_body_bound<'a>(
@@ -217,22 +225,13 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
                 self.resolve_face_bound(backend, f)
             }
             WorkPlaneReference::Origin(o) => {
-                let frame = crate::sketch::SketchPlane::from_origin(*o);
-                Ok(SurfaceExtrudeBound::Plane(
-                    frame.recipe().origin,
-                    frame.normal(),
-                ))
+                Ok(plane_bound(crate::sketch::SketchPlane::from_origin(*o)))
             }
-            WorkPlaneReference::Feature(id) => {
-                let frame = self
-                    .datums
-                    .plane(*id)
-                    .map_err(|c| PartFeatureFailure::BodyReference(c.to_string()))?;
-                Ok(SurfaceExtrudeBound::Plane(
-                    frame.recipe().origin,
-                    frame.normal(),
-                ))
-            }
+            WorkPlaneReference::Feature(id) => self
+                .datums
+                .plane(*id)
+                .map(plane_bound)
+                .map_err(body_ref_str),
         }
     }
 
@@ -248,6 +247,14 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
     }
 }
 
+fn body_ref_str(cause: impl std::fmt::Display) -> EvalFail {
+    PartFeatureFailure::BodyReference(cause.to_string())
+}
+
+fn plane_bound<'a>(frame: crate::sketch::SketchPlane) -> SurfaceBound<'a> {
+    SurfaceExtrudeBound::Plane(frame.recipe().origin, frame.normal())
+}
+
 fn directional_frames(
     snapshot: &DocumentSnapshot,
     datums: &crate::feature::work_geometry::WorkGeometryEvaluation,
@@ -255,20 +262,28 @@ fn directional_frames(
 ) -> Result<(EndBoundFrame, EndBoundFrame), EvalFail> {
     let sketch = snapshot
         .require_converged_sketch_with_datums(def.sketch(), datums)
-        .map_err(|c| {
-            PartFeatureFailure::BodyReference(format!("directional extrude sketch: {c}"))
-        })?;
-    let sign = if def.direction() == SketchPrismDirection::Negative {
-        -1.0
-    } else {
-        1.0
-    };
+        .map_err(directional_sketch_err)?;
+    let sign = direction_sign(def.direction());
+    let origin = sketch.plane.recipe().origin;
+    let normal = sketch.plane.normal();
     let f1 = EndBoundFrame {
-        origin: sketch.plane.recipe().origin,
-        normal: sketch.plane.normal(),
+        origin,
+        normal,
         sign,
     };
     Ok((f1, EndBoundFrame { sign: -sign, ..f1 }))
+}
+
+fn directional_sketch_err(cause: impl std::fmt::Display) -> EvalFail {
+    PartFeatureFailure::BodyReference(format!("directional extrude sketch: {cause}"))
+}
+
+fn direction_sign(dir: SketchPrismDirection) -> f64 {
+    if dir == SketchPrismDirection::Negative {
+        -1.0
+    } else {
+        1.0
+    }
 }
 
 fn offset_surface_bound<'a>(
