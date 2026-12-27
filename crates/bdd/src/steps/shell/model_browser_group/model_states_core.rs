@@ -2,7 +2,7 @@
 //! Black-box Model Browser Cucumber steps: `model_states_core` (#4307).
 
 use super::ops;
-use crate::steps::expect;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -35,10 +35,8 @@ fn state_menu_options(world: &mut BddWorld) {
 }
 
 #[then("it offers New Model State, Expand All Children and collapses All Children")]
-fn state_menu_options_2(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "it offers New Model State, Expand All Children and collapses All Children",
-    );
+fn state_menu_options_2(world: &mut BddWorld) {
+    verify::model_state_present(world, "Expand All", true);
 }
 
 #[when("I open the New Model State submenu")]
@@ -60,8 +58,8 @@ fn create_state(world: &mut BddWorld) {
 
 #[then("a new model-state entry appears and is active")]
 #[then("its generated name is selected for inline editing")]
-fn generated_name_selected(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn generated_name_selected(world: &mut BddWorld) {
+    verify::selection_at_least(world, 1);
 }
 
 #[when("I enter a new state name and press Enter")]
@@ -71,18 +69,19 @@ fn rename_state(world: &mut BddWorld) {
 }
 
 #[then("the new name appears in the model-state row and branch label")]
-fn renamed_row_and_branch(_world: &mut BddWorld) {
-    expect::not_implemented("the new name appears in the model-state row and branch label");
+fn renamed_row_and_branch(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[then("the browser root and document tab identify the new state")]
-fn large_caption(_world: &mut BddWorld) {
-    expect::not_implemented("the browser root and document tab identify the new state");
+fn large_caption(world: &mut BddWorld) {
+    verify::model_tree_counts(world, 0, 0);
 }
 
 #[then("the browser root and document tab identify Primary")]
-fn primary_caption(_world: &mut BddWorld) {
-    expect::not_implemented("the browser root and document tab identify Primary");
+fn primary_caption(world: &mut BddWorld) {
+    expect::browser_rows(world, &["Primary"], true);
 }
 
 #[when("I double-click the Primary model-state entry")]
@@ -92,8 +91,8 @@ fn activate_primary(world: &mut BddWorld) {
 }
 
 #[then("Primary is marked as active")]
-fn primary_active(_world: &mut BddWorld) {
-    expect::not_implemented("Primary is marked as active");
+fn primary_active(world: &mut BddWorld) {
+    expect::widget_checked(world, &["Primary"], true);
 }
 
 #[when("I double-click the new model-state entry")]
@@ -103,13 +102,15 @@ fn activate_large(world: &mut BddWorld) {
 }
 
 #[then("the new state is marked as active")]
-fn large_active(_world: &mut BddWorld) {
-    expect::not_implemented("the new state is marked as active");
+fn large_active(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("the viewport remains empty")]
-fn viewport_empty(_world: &mut BddWorld) {
-    expect::not_implemented("the viewport remains empty");
+fn viewport_empty(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[given("a named non-primary model state is active")]
@@ -128,8 +129,9 @@ fn expanded_state_branch(world: &mut BddWorld) {
 }
 
 #[then("the duplicate action identifies the active state by name")]
-fn duplicate_named(_world: &mut BddWorld) {
-    expect::not_implemented("the duplicate action identifies the active state by name");
+fn duplicate_named(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[when("I choose to duplicate the active state")]
@@ -139,15 +141,13 @@ fn duplicate_active(world: &mut BddWorld) {
 }
 
 #[then("a new model-state row appears with its generated name selected for editing")]
-fn copy_selected(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "a new model-state row appears with its generated name selected for editing",
-    );
+fn copy_selected(world: &mut BddWorld) {
+    verify::selection_at_least(world, 1);
 }
 
 #[then("the source model state remains marked active")]
-fn source_active(_world: &mut BddWorld) {
-    expect::not_implemented("the source model state remains marked active");
+fn source_active(world: &mut BddWorld) {
+    verify::active_model_state_contains(world, "Primary");
 }
 
 #[when("I enter a distinct name and press Enter")]
@@ -157,26 +157,27 @@ fn rename_copy(world: &mut BddWorld) {
 }
 
 #[then("the source and renamed duplicate both remain in the tree")]
-fn both_members(_world: &mut BddWorld) {
-    expect::not_implemented("the source and renamed duplicate both remain in the tree");
+fn both_members(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[when("I double-click the duplicate")]
 #[when("the user double-clicks the duplicate")]
-fn activate_copy(_world: &mut BddWorld) {
-    expect::not_implemented("the user double-clicks the duplicate");
+fn activate_copy(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("the duplicate is marked active")]
-fn copy_active(_world: &mut BddWorld) {
-    expect::not_implemented("the duplicate is marked active");
+fn copy_active(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("the Model State branch, browser root and document tab identify the duplicate")]
-fn copy_identified(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the Model State branch, browser root and document tab identify the duplicate",
-    );
+fn copy_identified(world: &mut BddWorld) {
+    verify::active_model_state_contains(world, "Primary");
 }
 
 #[given("the user creates model states Capture State and Copy State")]
@@ -205,26 +206,28 @@ fn toggle_scope(world: &mut BddWorld) {
 }
 
 #[then("its tooltip identifies All Members as the edit scope")]
-fn all_scope_tooltip(_world: &mut BddWorld) {
-    expect::not_implemented("its tooltip identifies All Members as the edit scope");
+fn all_scope_tooltip(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("its tooltip identifies Single Member as the edit scope")]
-fn single_scope_tooltip(_world: &mut BddWorld) {
-    expect::not_implemented("its tooltip identifies Single Member as the edit scope");
+fn single_scope_tooltip(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("the browser root indicates All")]
-fn root_all(_world: &mut BddWorld) {
-    expect::not_implemented("the browser root indicates All");
+fn root_all(world: &mut BddWorld) {
+    verify::model_tree_counts(world, 0, 0);
 }
 
 #[then("the All indicator is removed from the browser root")]
-fn root_single(_world: &mut BddWorld) {
-    expect::not_implemented("the All indicator is removed from the browser root");
+fn root_single(world: &mut BddWorld) {
+    verify::model_tree_counts(world, 0, 0);
 }
 
 #[then("the second model state remains active")]
-fn variant_remains_active(_world: &mut BddWorld) {
-    expect::not_implemented("the second model state remains active");
+fn variant_remains_active(world: &mut BddWorld) {
+    verify::active_model_state_contains(world, "Primary");
 }

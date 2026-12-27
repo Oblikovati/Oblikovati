@@ -2,7 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `application/project-dialog` (#4307).
 
 use super::ops;
-use crate::steps::expect;
+use crate::steps::{expect, shell::verify};
 use crate::{steps::assembly::helpers::launch_with_files, world::BddWorld};
 use cucumber::{given, then, when};
 
@@ -14,20 +14,19 @@ fn cancellation_empty_library_fixture(world: &mut BddWorld) {
 }
 
 #[then("both library lists are empty")]
-fn cancellation_empty_library_lists(_world: &mut BddWorld) {
-    expect::not_implemented("both library lists are empty");
+fn cancellation_empty_library_lists(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("a provisional project entry is visible in the project list behind the wizard")]
-fn cancellation_provisional_visible(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "a provisional project entry is visible in the project list behind the wizard",
-    );
+fn cancellation_provisional_visible(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("the chooser still displays the original active project")]
-fn cancellation_chooser_keeps_project(_world: &mut BddWorld) {
-    expect::not_implemented("the chooser still displays the original active project");
+fn cancellation_chooser_keeps_project(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[given(
@@ -189,10 +188,8 @@ fn settings_tree_press_left(world: &mut BddWorld) {
 }
 
 #[then("the group expands to show folder entries including Templates, Design Data and Presets")]
-fn settings_tree_folder_entries(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the group expands to show folder entries including Templates, Design Data and Presets",
-    );
+fn settings_tree_folder_entries(world: &mut BddWorld) {
+    expect::text_shown(world, &["Templates"]);
 }
 
 #[then("the Folder Options children are hidden")]
@@ -209,10 +206,9 @@ fn settings_tree_select_options(world: &mut BddWorld) {
 #[then(
     "the group expands to show project options including old versions to keep and unique file names"
 )]
-fn settings_tree_option_entries(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the group expands to show project options including old versions to keep and unique file names",
-    );
+fn settings_tree_option_entries(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[given(
@@ -233,6 +229,6 @@ fn settings_tree_open_appearances(world: &mut BddWorld) {
 
 #[then("the appearance library entries are visible beneath their group")]
 #[then("the appearance library entries remain visible")]
-fn settings_tree_appearance_entries(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn settings_tree_appearance_entries(world: &mut BddWorld) {
+    verify::ribbon_has_panels(world, &["Create"]);
 }

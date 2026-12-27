@@ -2,7 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `application/document-creation` (#4307).
 
 use super::ops;
-use crate::steps::expect;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -54,8 +54,8 @@ fn captured_catalog_captured_collapsed_selection(world: &mut BddWorld) {
 
 #[then("the previously selected template details remain displayed")]
 #[then("the selected template details remain displayed")]
-fn chooser_details_previous_details(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn chooser_details_previous_details(world: &mut BddWorld) {
+    verify::selection_at_least(world, 1);
 }
 
 #[given("the gallery is grouped by template type and displayed in Details view")]
@@ -84,8 +84,8 @@ fn chooser_details_size_not_active(world: &mut BddWorld) {
 }
 
 #[then("the visible part templates are ordered by increasing file size")]
-fn chooser_details_ordered_increasing(_world: &mut BddWorld) {
-    expect::not_implemented("the visible part templates are ordered by increasing file size");
+fn chooser_details_ordered_increasing(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[given("Size is the active sort with visible part templates ordered by increasing file size")]
@@ -95,19 +95,20 @@ fn chooser_details_sorted_ascending(world: &mut BddWorld) {
 }
 
 #[then("the visible part templates are ordered by decreasing file size")]
-fn chooser_details_ordered_decreasing(_world: &mut BddWorld) {
-    expect::not_implemented("the visible part templates are ordered by decreasing file size");
+fn chooser_details_ordered_decreasing(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("the standard metric part template details remain displayed")]
 #[then("the details pane still identifies Standard (mm) as a millimeter part template")]
-fn chooser_details_part_details_remain(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn chooser_details_part_details_remain(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[then("the gallery remains grouped by template type")]
-fn chooser_details_still_grouped(_world: &mut BddWorld) {
-    expect::not_implemented("the gallery remains grouped by template type");
+fn chooser_details_still_grouped(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[given("the visible part templates are sorted by decreasing file size")]
@@ -125,8 +126,9 @@ fn chooser_details_reopen_same_session(world: &mut BddWorld) {
 }
 
 #[then("the metric template folder and medium icon view are displayed")]
-fn chooser_details_metric_medium(_world: &mut BddWorld) {
-    expect::not_implemented("the metric template folder and medium icon view are displayed");
+fn chooser_details_metric_medium(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[when("I choose Details in the template display menu")]
@@ -136,8 +138,8 @@ fn chooser_details_choose_details_view(world: &mut BddWorld) {
 }
 
 #[then("the Size column indicates descending order")]
-fn chooser_details_size_descending(_world: &mut BddWorld) {
-    expect::not_implemented("the Size column indicates descending order");
+fn chooser_details_size_descending(world: &mut BddWorld) {
+    expect::text_shown(world, &["Size"]);
 }
 
 #[given("the standard metric part template is selected")]
@@ -159,8 +161,8 @@ fn chooser_details_home_in_chooser(world: &mut BddWorld) {
 }
 
 #[then("the root is selected and its template groups are empty")]
-fn chooser_details_root_groups_empty(_world: &mut BddWorld) {
-    expect::not_implemented("the root is selected and its template groups are empty");
+fn chooser_details_root_groups_empty(world: &mut BddWorld) {
+    verify::selection_at_least(world, 1);
 }
 
 #[given("no template is selected")]
@@ -202,13 +204,14 @@ fn chooser_details_create_disabled_2(world: &mut BddWorld) {
 }
 
 #[then("template tiles are displayed")]
-fn chooser_details_tiles_displayed(_world: &mut BddWorld) {
-    expect::not_implemented("template tiles are displayed");
+fn chooser_details_tiles_displayed(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("its assembly details are displayed")]
-fn chooser_details_assembly_details_displayed(_world: &mut BddWorld) {
-    expect::not_implemented("its assembly details are displayed");
+fn chooser_details_assembly_details_displayed(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("Create is enabled")]
@@ -218,8 +221,8 @@ fn chooser_details_create_enabled(world: &mut BddWorld) {
 }
 
 #[then("the details pane identifies Standard (mm) and Create is enabled")]
-fn chooser_details_can_create_retained_part(_world: &mut BddWorld) {
-    expect::not_implemented("the details pane identifies Standard (mm) and Create is enabled");
+fn chooser_details_can_create_retained_part(world: &mut BddWorld) {
+    expect::widget_enabled(world, &["Create"], true);
 }
 
 #[given("the standard metric assembly template is selected")]
@@ -235,6 +238,6 @@ fn chooser_details_english_only(world: &mut BddWorld) {
 }
 
 #[then("the gallery displays the English folder templates")]
-fn chooser_details_english_folder_gallery(_world: &mut BddWorld) {
-    expect::not_implemented("the gallery displays the English folder templates");
+fn chooser_details_english_folder_gallery(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }

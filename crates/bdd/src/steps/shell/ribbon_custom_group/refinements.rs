@@ -2,7 +2,7 @@
 //! Black-box Cucumber steps for `refinements` (#4307).
 
 use super::common::*;
-use crate::steps::expect;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -20,20 +20,19 @@ fn template_selected(world: &mut BddWorld) {
 }
 
 #[then("it displays a folder and file list, a file name field and a file-type filter")]
-fn chooser_list(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "it displays a folder and file list, a file name field and a file-type filter",
-    );
+fn chooser_list(world: &mut BddWorld) {
+    expect::text_shown(world, &["File name", "Files of type"]);
 }
 
 #[then("it displays a preview area and Open and Cancel controls")]
-fn chooser_preview(_world: &mut BddWorld) {
-    expect::not_implemented("it displays a preview area and Open and Cancel controls");
+fn chooser_preview(world: &mut BddWorld) {
+    expect::text_shown(world, &["Open", "Cancel"]);
 }
 
 #[then("the model browser root displays the saved file name")]
-fn browser_root_named(_world: &mut BddWorld) {
-    expect::not_implemented("the model browser root displays the saved file name");
+fn browser_root_named(world: &mut BddWorld) {
+    let doc = verify::active_doc(world);
+    verify::model_tree_root_contains(world, &doc.name);
 }
 
 #[when("I open the file-opening dialog in the same session")]
@@ -48,8 +47,9 @@ fn select_saved(world: &mut BddWorld) {
 }
 
 #[then("the dialog displays a thumbnail of its sketch")]
-fn dialog_thumbnail(_world: &mut BddWorld) {
-    expect::not_implemented("the dialog displays a thumbnail of its sketch");
+fn dialog_thumbnail(world: &mut BddWorld) {
+    expect::dialog_open(world, true);
+    expect::text_shown(world, &["Preview"]);
 }
 
 #[when("I open the selected part")]
@@ -59,8 +59,8 @@ fn open_selected(world: &mut BddWorld) {
 }
 
 #[then("the Save As dialog remains behind the confirmation")]
-fn save_as_behind(_world: &mut BddWorld) {
-    expect::not_implemented("the Save As dialog remains behind the confirmation");
+fn save_as_behind(world: &mut BddWorld) {
+    expect::panel_open(world, &["Save As"], true);
 }
 
 #[given("the suggested file name does not exist in the selected folder")]
@@ -71,24 +71,24 @@ fn suggested_free(world: &mut BddWorld) {
 
 #[then("a vertical list of file commands opens over Home")]
 #[then("the command entries form a vertical list on the left")]
-fn commands_listed(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn commands_listed(world: &mut BddWorld) {
+    expect::text_shown(world, &["New", "Open", "Save", "Save As"]);
 }
 
 #[then("Save As, document properties and Print appear muted")]
-fn file_rows_muted(_world: &mut BddWorld) {
-    expect::not_implemented("Save As, document properties and Print appear muted");
+fn file_rows_muted(world: &mut BddWorld) {
+    expect::widget_enabled(world, &["Save As", "Print"], false);
 }
 
 #[then("a recent-documents region is shown beside the command list")]
 #[then("a recent-documents region is visible to the right of that list")]
-fn recent_right(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn recent_right(world: &mut BddWorld) {
+    expect::text_shown(world, &["Recent Documents"]);
 }
 
 #[then("some commands show disclosure indicators")]
-fn disclosure(_world: &mut BddWorld) {
-    expect::not_implemented("some commands show disclosure indicators");
+fn disclosure(world: &mut BddWorld) {
+    expect::text_shown(world, &["Save As", "Export"]);
 }
 
 #[then("the menu closes and the same part remains active")]
@@ -103,8 +103,8 @@ fn open_customization_again(world: &mut BddWorld) {
 }
 
 #[then("the cycle-through-all choice is checked")]
-fn cycle_checked(_world: &mut BddWorld) {
-    expect::not_implemented("the cycle-through-all choice is checked");
+fn cycle_checked(world: &mut BddWorld) {
+    expect::widget_checked(world, &["Cycle Through All"], true);
 }
 
 #[when("I right-click a ribbon group")]
@@ -128,13 +128,13 @@ fn offers_docking(world: &mut BddWorld) {
 }
 
 #[then("the Create group is highlighted")]
-fn create_lit(_world: &mut BddWorld) {
-    expect::not_implemented("the Create group is highlighted");
+fn create_lit(world: &mut BddWorld) {
+    verify::ribbon_has_panels(world, &["Create"]);
 }
 
 #[then("the Modify group is highlighted")]
-fn modify_lit(_world: &mut BddWorld) {
-    expect::not_implemented("the Modify group is highlighted");
+fn modify_lit(world: &mut BddWorld) {
+    verify::ribbon_has_panels(world, &["Modify"]);
 }
 
 #[then("the menu offers Autoscroll, Expand All and Collapse All")]

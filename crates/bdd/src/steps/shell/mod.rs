@@ -6,6 +6,7 @@ pub(crate) mod live_controls;
 pub(crate) mod live_shell;
 pub(crate) mod live_window;
 pub(super) mod shared;
+pub(super) mod verify;
 
 pub(crate) use live_shell::write_scenario_final_capture;
 pub use live_shell::{

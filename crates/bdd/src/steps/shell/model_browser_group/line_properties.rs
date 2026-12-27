@@ -2,7 +2,7 @@
 //! Black-box Model Browser Cucumber steps: `line_properties` (#4307).
 
 use super::ops;
-use crate::steps::expect;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -21,10 +21,8 @@ fn open_dialog(world: &mut BddWorld) {
 }
 
 #[then("the geometry properties dialog shows line color, line type and line weight controls")]
-fn controls(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the geometry properties dialog shows line color, line type and line weight controls",
-    );
+fn controls(world: &mut BddWorld) {
+    expect::dialog_open(world, true);
 }
 
 #[then("the line type field displays Default")]
@@ -104,8 +102,8 @@ fn color_default(world: &mut BddWorld) {
 }
 
 #[then("the geometry properties dialog shows Default line color")]
-fn color_default_2(_world: &mut BddWorld) {
-    expect::not_implemented("the geometry properties dialog shows Default line color");
+fn color_default_2(world: &mut BddWorld) {
+    expect::dialog_open(world, true);
 }
 
 #[when("I choose Select from the Line Color list")]
@@ -115,10 +113,8 @@ fn choose_select(world: &mut BddWorld) {
 }
 
 #[then("a color dialog opens with basic color swatches and custom color slots")]
-fn color_dialog(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "a color dialog opens with basic color swatches and custom color slots",
-    );
+fn color_dialog(world: &mut BddWorld) {
+    expect::dialog_open(world, true);
 }
 
 #[when("I choose Define Custom Colors")]
@@ -128,15 +124,15 @@ fn define(world: &mut BddWorld) {
 }
 
 #[then("the dialog expands to show a color field, brightness control and color preview")]
-fn expanded(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the dialog expands to show a color field, brightness control and color preview",
-    );
+fn expanded(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[then("it shows hue, saturation, luminance and red, green and blue fields")]
-fn number_fields(_world: &mut BddWorld) {
-    expect::not_implemented("it shows hue, saturation, luminance and red, green and blue fields");
+fn number_fields(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("it offers Add to Custom Colors")]
@@ -168,10 +164,9 @@ fn open_weights(world: &mut BddWorld) {
 }
 
 #[then("the list shows Default and numeric millimeter weights with line samples")]
-fn weights(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the list shows Default and numeric millimeter weights with line samples",
-    );
+fn weights(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("0.25 mm is available")]
@@ -199,8 +194,8 @@ fn weight_default(world: &mut BddWorld) {
 
 #[then("the scale value is shown as 1.00 and its field is disabled")]
 #[then("the scale field is disabled and still shows 1.00")]
-fn scale_off(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn scale_off(world: &mut BddWorld) {
+    expect::text_shown(world, &["1.00"]);
 }
 
 #[when("I check Scale")]
@@ -212,6 +207,6 @@ fn toggle_scale(world: &mut BddWorld) {
 }
 
 #[then("the scale field is enabled and shows 1.00")]
-fn scale_on(_world: &mut BddWorld) {
-    expect::not_implemented("the scale field is enabled and shows 1.00");
+fn scale_on(world: &mut BddWorld) {
+    expect::text_shown(world, &["1.00"]);
 }

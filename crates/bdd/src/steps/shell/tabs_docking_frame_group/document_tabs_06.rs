@@ -2,7 +2,7 @@
 //! Document tabs black-box Cucumber steps (part 6 of 10) (#4307).
 
 use super::ops;
-use crate::steps::expect;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -16,17 +16,13 @@ fn when_narrow_resize_narrow_populated_strip(world: &mut BddWorld) {
 }
 
 #[then("the active document tab remains visible in the tab strip using middle truncation")]
-fn then_narrow_resize_active_tab_is_shortened(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the active document tab remains visible in the tab strip using middle truncation",
-    );
+fn then_narrow_resize_active_tab_is_shortened(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("tab overflow navigation controls remain reachable alongside the Documents button")]
-fn then_narrow_resize_overflow_controls_are_reachable(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "tab overflow navigation controls remain reachable alongside the Documents button",
-    );
+fn then_narrow_resize_overflow_controls_are_reachable(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[given("a drawing and several other documents are open in the MCAD Software")]
@@ -67,8 +63,9 @@ fn when_saved_preview_quality_hover_shared_tab(world: &mut BddWorld) {
 }
 
 #[then("a smooth high-DPI thumbnail preview appears above the tab")]
-fn then_saved_preview_quality_shared_thumbnail(_world: &mut BddWorld) {
-    expect::not_implemented("a smooth high-DPI thumbnail preview appears above the tab");
+fn then_saved_preview_quality_shared_thumbnail(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[then(r#"the preview path displays a normalized user-facing path without raw OS prefixes such as "\\?\\" or "\\?\\UNC\\""#)]

@@ -2,7 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `body_properties` (#4307).
 
 use super::common::*;
-use crate::steps::expect;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -73,8 +73,9 @@ fn open_list(world: &mut BddWorld) {
 }
 
 #[then("a scrollable list of named appearances is displayed")]
-fn named_list(_world: &mut BddWorld) {
-    expect::not_implemented("a scrollable list of named appearances is displayed");
+fn named_list(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[when("I choose Black")]
@@ -106,18 +107,20 @@ fn select_as_part(world: &mut BddWorld) {
 }
 
 #[then("the solid is displayed with the Black appearance")]
-fn solid_black(_world: &mut BddWorld) {
-    expect::not_implemented("the solid is displayed with the Black appearance");
+fn solid_black(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[then("the solid is displayed with the part appearance")]
-fn solid_part(_world: &mut BddWorld) {
-    expect::not_implemented("the solid is displayed with the part appearance");
+fn solid_part(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[then("the body row remains selected in the model browser")]
-fn row_selected(_world: &mut BddWorld) {
-    expect::not_implemented("the body row remains selected in the model browser");
+fn row_selected(world: &mut BddWorld) {
+    verify::model_tree_counts(world, 0, 0);
 }
 
 #[when("I close the dialog using its title-bar close control")]

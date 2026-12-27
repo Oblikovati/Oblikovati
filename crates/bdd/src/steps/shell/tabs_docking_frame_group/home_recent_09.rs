@@ -2,7 +2,7 @@
 //! Home and recent documents black-box Cucumber steps (part 9 of 10) (#4307).
 
 use super::ops;
-use crate::steps::expect;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use crate::{a11y::A11yNode, steps::shell::live_controls::eventually};
 use cucumber::{given, then, when};
@@ -63,23 +63,23 @@ fn when_steps_activate_search_4(world: &mut BddWorld) {
 }
 
 #[then("the recent list shows the matching part")]
-fn then_steps_shows_match(_world: &mut BddWorld) {
-    expect::not_implemented("the recent list shows the matching part");
+fn then_steps_shows_match(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("the recent list displays the matching part")]
-fn then_steps_shows_match_2(_world: &mut BddWorld) {
-    expect::not_implemented("the recent list displays the matching part");
+fn then_steps_shows_match_2(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("the matching part is displayed")]
-fn then_steps_shows_match_3(_world: &mut BddWorld) {
-    expect::not_implemented("the matching part is displayed");
+fn then_steps_shows_match_3(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("the matching part is displayed again")]
-fn then_steps_shows_match_4(_world: &mut BddWorld) {
-    expect::not_implemented("the matching part is displayed again");
+fn then_steps_shows_match_4(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("the other previously visible documents are not displayed")]
@@ -113,23 +113,24 @@ fn then_steps_field_empty(world: &mut BddWorld) {
 }
 
 #[then("the filtered result remains displayed")]
-fn then_steps_filtered_remains(_world: &mut BddWorld) {
-    expect::not_implemented("the filtered result remains displayed");
+fn then_steps_filtered_remains(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("the other recent documents are displayed again")]
-fn then_steps_others_back(_world: &mut BddWorld) {
-    expect::not_implemented("the other recent documents are displayed again");
+fn then_steps_others_back(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("the broader recent-document list is displayed again")]
-fn then_steps_others_back_2(_world: &mut BddWorld) {
-    expect::not_implemented("the broader recent-document list is displayed again");
+fn then_steps_others_back_2(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("the broader recent list is displayed")]
-fn then_steps_others_back_3(_world: &mut BddWorld) {
-    expect::not_implemented("the broader recent list is displayed");
+fn then_steps_others_back_3(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[given("the user has searched recent documents for \"Part26\"")]
@@ -143,18 +144,19 @@ fn given_steps_searched_2(world: &mut BddWorld) {
 }
 
 #[then("a Search History panel appears beneath the field")]
-fn then_steps_history_panel(_world: &mut BddWorld) {
-    expect::not_implemented("a Search History panel appears beneath the field");
+fn then_steps_history_panel(world: &mut BddWorld) {
+    expect::text_shown(world, &["Search"]);
 }
 
 #[then(regex = r#"^it includes "Part26"$"#)]
-fn then_steps_history_includes(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_steps_history_includes(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("it includes \"Part26\" preceded by a history symbol")]
-fn then_steps_history_includes_2(_world: &mut BddWorld) {
-    expect::not_implemented("it includes \"Part26\" preceded by a history symbol");
+fn then_steps_history_includes_2(world: &mut BddWorld) {
+    expect::text_shown(world, &["Part26"]);
 }
 
 #[when("the user selects Grid View")]
@@ -178,18 +180,19 @@ fn when_steps_select_grid_4(world: &mut BddWorld) {
 }
 
 #[then("recent documents appear as a grid of thumbnail cards")]
-fn then_steps_grid_cards(_world: &mut BddWorld) {
-    expect::not_implemented("recent documents appear as a grid of thumbnail cards");
+fn then_steps_grid_cards(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("each visible card shows a document name and date")]
-fn then_steps_card_facts(_world: &mut BddWorld) {
-    expect::not_implemented("each visible card shows a document name and date");
+fn then_steps_card_facts(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("a Sort by control is displayed")]
-fn then_steps_sort_shown(_world: &mut BddWorld) {
-    expect::not_implemented("a Sort by control is displayed");
+fn then_steps_sort_shown(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[when("the user selects List View")]

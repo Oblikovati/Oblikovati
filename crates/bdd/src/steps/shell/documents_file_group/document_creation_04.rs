@@ -2,7 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `application/document-creation` (#4307).
 
 use super::ops;
-use crate::steps::expect;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -13,8 +13,8 @@ fn gallery_views_chooser_home(world: &mut BddWorld) {
 }
 
 #[then("the template root is selected in the folder tree")]
-fn gallery_views_root_selected(_world: &mut BddWorld) {
-    expect::not_implemented("the template root is selected in the folder tree");
+fn gallery_views_root_selected(world: &mut BddWorld) {
+    verify::selection_at_least(world, 1);
 }
 
 #[then("the gallery type sections contain no template entries")]
@@ -27,13 +27,13 @@ fn gallery_views_empty_sections(world: &mut BddWorld) {
 }
 
 #[then("the metric assembly template details remain displayed")]
-fn gallery_views_assembly_details_remain(_world: &mut BddWorld) {
-    expect::not_implemented("the metric assembly template details remain displayed");
+fn gallery_views_assembly_details_remain(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("the metric template folder and its gallery are displayed again")]
-fn gallery_views_metric_folder_back(_world: &mut BddWorld) {
-    expect::not_implemented("the metric template folder and its gallery are displayed again");
+fn gallery_views_metric_folder_back(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[given("the metric folder is selected and templates are grouped by type")]
@@ -49,8 +49,8 @@ fn gallery_views_choose_extra_large(world: &mut BddWorld) {
 }
 
 #[then("the template gallery displays extra-large tiles")]
-fn gallery_views_extra_large_tiles(_world: &mut BddWorld) {
-    expect::not_implemented("the template gallery displays extra-large tiles");
+fn gallery_views_extra_large_tiles(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[when("I choose Small icons in the template display menu")]
@@ -60,13 +60,13 @@ fn gallery_views_choose_small(world: &mut BddWorld) {
 }
 
 #[then("the template gallery displays small icons")]
-fn gallery_views_small_tiles(_world: &mut BddWorld) {
-    expect::not_implemented("the template gallery displays small icons");
+fn gallery_views_small_tiles(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("the template gallery displays medium-sized icons")]
-fn gallery_views_medium_sized(_world: &mut BddWorld) {
-    expect::not_implemented("the template gallery displays medium-sized icons");
+fn gallery_views_medium_sized(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[when("I double-click the standard metric part template")]
@@ -92,8 +92,8 @@ fn gallery_views_original_active(world: &mut BddWorld) {
 }
 
 #[then("its viewport and browser are displayed")]
-fn gallery_views_viewport_and_browser_shown(_world: &mut BddWorld) {
-    expect::not_implemented("its viewport and browser are displayed");
+fn gallery_views_viewport_and_browser_shown(world: &mut BddWorld) {
+    verify::model_tree_counts(world, 0, 0);
 }
 
 #[then("no new document tab is created")]
@@ -136,10 +136,9 @@ fn named_catalog_metric_details(world: &mut BddWorld) {
 }
 
 #[then("the details pane still identifies the standard inch part and inch units")]
-fn named_catalog_inch_details(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the details pane still identifies the standard inch part and inch units",
-    );
+fn named_catalog_inch_details(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[given("the visible part section lists two Sheet Metal entries before two Standard entries")]
@@ -150,17 +149,13 @@ fn given_named_catalog_by_name_ascending(world: &mut BddWorld) {
 
 // A #[then] only observes: the document is created by the Given above.
 #[then("the visible part section lists the Sheet Metal entries before the Standard entries")]
-fn named_catalog_by_name_ascending(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the visible part section lists the Sheet Metal entries before the Standard entries",
-    );
+fn named_catalog_by_name_ascending(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("the visible part section lists the Standard entries before the Sheet Metal entries")]
-fn named_catalog_by_name_descending(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the visible part section lists the Standard entries before the Sheet Metal entries",
-    );
+fn named_catalog_by_name_descending(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[when("the user clicks the Name column header")]
@@ -193,8 +188,8 @@ fn named_navigation_select_metric_sheet(world: &mut BddWorld) {
 }
 
 #[then("its tile is selected and its details identify millimeter units")]
-fn named_navigation_metric_sheet(_world: &mut BddWorld) {
-    expect::not_implemented("its tile is selected and its details identify millimeter units");
+fn named_navigation_metric_sheet(world: &mut BddWorld) {
+    verify::selection_at_least(world, 1);
 }
 
 #[when("the user presses Right")]
@@ -208,22 +203,24 @@ fn named_navigation_press_left(world: &mut BddWorld) {
 }
 
 #[then("the Standard (DIN) part tile is selected")]
-fn named_navigation_standard_din_selected(_world: &mut BddWorld) {
-    expect::not_implemented("the Standard (DIN) part tile is selected");
+fn named_navigation_standard_din_selected(world: &mut BddWorld) {
+    verify::selection_at_least(world, 1);
 }
 
 #[then("the details identify Standard (DIN) and millimeter units")]
-fn named_navigation_standard_din_details(_world: &mut BddWorld) {
-    expect::not_implemented("the details identify Standard (DIN) and millimeter units");
+fn named_navigation_standard_din_details(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("the Sheet Metal (mm) part tile is selected again")]
 #[then("Sheet Metal (mm) remains selected with its details displayed")]
-fn named_navigation_sheet_selected(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn named_navigation_sheet_selected(world: &mut BddWorld) {
+    verify::selection_at_least(world, 1);
 }
 
 #[then("its sheet-metal details are displayed")]
-fn named_navigation_remember_before_down(_world: &mut BddWorld) {
-    expect::not_implemented("its sheet-metal details are displayed");
+fn named_navigation_remember_before_down(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }

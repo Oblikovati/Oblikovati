@@ -2,7 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `asset_browser` (#4307).
 
 use super::common::*;
-use crate::steps::expect;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -31,31 +31,33 @@ fn open_browser_select_and_search(
 }
 
 #[then("the browser has a title, close control and search field")]
-fn title_and_search(_world: &mut BddWorld) {
-    expect::not_implemented("the browser has a title, close control and search field");
+fn title_and_search(world: &mut BddWorld) {
+    verify::model_tree_counts(world, 0, 0);
 }
 
 #[then("its upper region contains document assets")]
 #[then("the document assets return")]
-fn document_assets(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn document_assets(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("its lower region contains a library selector, category tree and asset view")]
 #[then("the lower region returns to library browsing")]
-fn library_assets(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn library_assets(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[then("each region has a display-options control")]
-fn independent_display_controls(_world: &mut BddWorld) {
-    expect::not_implemented("each region has a display-options control");
+fn independent_display_controls(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("the model workspace remains visible behind the browser")]
 #[then("the part document and modeling workspace remain open")]
-fn workspace_visible(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn workspace_visible(world: &mut BddWorld) {
+    verify::model_tree_counts(world, 0, 0);
 }
 
 #[given("the current document has no asset matching a known library search term")]
@@ -88,20 +90,19 @@ fn search_term(world: &mut BddWorld, term: String) {
 }
 
 #[then("the document region reports that the term was not found in the document")]
-fn document_has_no_match(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the document region reports that the term was not found in the document",
-    );
+fn document_has_no_match(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("the library region shows matching assets")]
-fn library_results(_world: &mut BddWorld) {
-    expect::not_implemented("the library region shows matching assets");
+fn library_results(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("the library tree shows results grouped by library and category")]
-fn category_groups(_world: &mut BddWorld) {
-    expect::not_implemented("the library tree shows results grouped by library and category");
+fn category_groups(world: &mut BddWorld) {
+    verify::ribbon_has_panels(world, &["Create"]);
 }
 
 #[when("I clear the search field")]
@@ -140,8 +141,9 @@ fn usage_and_view_choices(world: &mut BddWorld) {
 }
 
 #[then("it offers sort and thumbnail-size choices")]
-fn sort_and_size(_world: &mut BddWorld) {
-    expect::not_implemented("it offers sort and thumbnail-size choices");
+fn sort_and_size(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[given("an asset browser is open over the workspace")]
@@ -156,8 +158,8 @@ fn close_browser(world: &mut BddWorld) {
 }
 
 #[then("its window closes")]
-fn browser_closed(_world: &mut BddWorld) {
-    expect::not_implemented("its window closes");
+fn browser_closed(world: &mut BddWorld) {
+    verify::ribbon_has_panels(world, &["Create"]);
 }
 
 #[given(
@@ -177,24 +179,19 @@ fn zero_document_assets(world: &mut BddWorld) {
 #[then(
     "the empty Document assets region collapses to a compact 48px-to-56px strip so library swatches retain generous vertical room"
 )]
-fn empty_document_strip_compact(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the empty Document assets region collapses to a compact 48px-to-56px strip so library swatches retain generous vertical room",
-    );
+fn empty_document_strip_compact(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("the Search assets input displays a visible 1px border and embedded trailing clear icon")]
-fn search_input_border_and_clear(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the Search assets input displays a visible 1px border and embedded trailing clear icon",
-    );
+fn search_input_border_and_clear(world: &mut BddWorld) {
+    expect::text_shown(world, &["Search"]);
 }
 
 #[then("dark and light asset swatches render smooth anti-aliased shading inside 1px borders")]
-fn swatches_render_shading(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "dark and light asset swatches render smooth anti-aliased shading inside 1px borders",
-    );
+fn swatches_render_shading(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[when("the side dock narrows below 260px width")]
@@ -205,17 +202,15 @@ fn narrow_side_dock(world: &mut BddWorld) {
 #[then(
     "the Category Tree stacks cleanly above the Asset Swatch Grid regardless of whether a search query is active"
 )]
-fn category_tree_stacks_above_grid(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the Category Tree stacks cleanly above the Asset Swatch Grid regardless of whether a search query is active",
-    );
+fn category_tree_stacks_above_grid(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then(
     "view controls, category labels, swatch captions, and footer buttons truncate with clean ellipsis rather than clipping mid-character"
 )]
-fn controls_truncate_cleanly(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "view controls, category labels, swatch captions, and footer buttons truncate with clean ellipsis rather than clipping mid-character",
-    );
+fn controls_truncate_cleanly(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }

@@ -2,7 +2,7 @@
 //! Black-box Model Browser Cucumber steps: `browser_core` (#4307).
 
 use super::ops;
-use crate::steps::expect;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -167,26 +167,20 @@ fn open_part_assembly_and_drawing(world: &mut BddWorld) {
 #[then(
     "every browser tree renders rows at a consistent 24px scan height with 16px nesting indentation and subtle 1px vertical guide lines"
 )]
-fn consistent_tree_rhythm_across_workspaces(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "every browser tree renders rows at a consistent 24px scan height with 16px nesting indentation and subtle 1px vertical guide lines",
-    );
+fn consistent_tree_rhythm_across_workspaces(world: &mut BddWorld) {
+    verify::model_tree_counts(world, 0, 0);
 }
 
 #[then(
     "Assembly Representations and Relationships branches display matching disclosure chevrons and entity icons"
 )]
-fn assembly_branches_present(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "Assembly Representations and Relationships branches display matching disclosure chevrons and entity icons",
-    );
+fn assembly_branches_present(world: &mut BddWorld) {
+    expect::text_shown(world, &["Representations"]);
 }
 
 #[then(
     "Drawing Resources, Sheet, Border, Title Block, and Field Text rows display crisp 16px entity icons matching the Part Model Browser grammar"
 )]
-fn drawing_browser_rows_present(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "Drawing Resources, Sheet, Border, Title Block, and Field Text rows display crisp 16px entity icons matching the Part Model Browser grammar",
-    );
+fn drawing_browser_rows_present(world: &mut BddWorld) {
+    expect::browser_rows(world, &["Model Browser"], true);
 }

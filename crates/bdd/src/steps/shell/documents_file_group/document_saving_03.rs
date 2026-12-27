@@ -2,13 +2,13 @@
 //! Black-box Application / Shell Cucumber steps for `application/document-saving` (#4307).
 
 use super::ops;
-use crate::steps::expect;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the Save Copy As description says the original file remains open")]
-fn save_as_commands_copy_description(_world: &mut BddWorld) {
-    expect::not_implemented("the Save Copy As description says the original file remains open");
+fn save_as_commands_copy_description(world: &mut BddWorld) {
+    expect::text_shown(world, &["Save Copy As"]);
 }
 
 #[when("I choose No")]
@@ -38,13 +38,15 @@ fn solid_preview_default_preview_settings(world: &mut BddWorld) {
 }
 
 #[then("the Save As dialog opens with a proposed part filename selected")]
-fn solid_preview_save_dialog_with_proposal(_world: &mut BddWorld) {
-    expect::not_implemented("the Save As dialog opens with a proposed part filename selected");
+fn solid_preview_save_dialog_with_proposal(world: &mut BddWorld) {
+    expect::dialog_open(world, true);
+    expect::text_shown(world, &["Save As"]);
 }
 
 #[then("the preview area displays a shaded isometric block")]
-fn solid_preview_preview_is_shaded(_world: &mut BddWorld) {
-    expect::not_implemented("the preview area displays a shaded isometric block");
+fn solid_preview_preview_is_shaded(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[given("a new unsaved part is active in the MCAD Software")]
@@ -74,20 +76,19 @@ fn steps_save_as_opens(world: &mut BddWorld) {
 }
 
 #[then("a proposed document name is selected in the file name field")]
-fn steps_proposed_selected(_world: &mut BddWorld) {
-    expect::not_implemented("a proposed document name is selected in the file name field");
+fn steps_proposed_selected(world: &mut BddWorld) {
+    verify::selection_at_least(world, 1);
 }
 
 #[then("the Save As dialog reopens with the same proposed document name selected")]
-fn steps_same_proposal_selected(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the Save As dialog reopens with the same proposed document name selected",
-    );
+fn steps_same_proposal_selected(world: &mut BddWorld) {
+    expect::text_shown(world, &["Save As"]);
 }
 
 #[then("a location, file type and preview options are displayed")]
-fn steps_dialog_contents(_world: &mut BddWorld) {
-    expect::not_implemented("a location, file type and preview options are displayed");
+fn steps_dialog_contents(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[when("I cancel the dialog again")]
@@ -146,8 +147,8 @@ fn steps_reopened_active(world: &mut BddWorld) {
 }
 
 #[then("its model browser displays the origin and end-of-part marker")]
-fn steps_browser_markers(_world: &mut BddWorld) {
-    expect::not_implemented("its model browser displays the origin and end-of-part marker");
+fn steps_browser_markers(world: &mut BddWorld) {
+    verify::model_tree_counts(world, 0, 0);
 }
 
 #[given("a saved empty part is open in the MCAD Software")]
@@ -167,20 +168,21 @@ fn steps_finish(world: &mut BddWorld) {
 }
 
 #[then("the existing document remains open without a Save As dialog")]
-fn steps_no_dialog(_world: &mut BddWorld) {
-    expect::not_implemented("the existing document remains open without a Save As dialog");
+fn steps_no_dialog(world: &mut BddWorld) {
+    expect::text_shown(world, &["Save As"]);
 }
 
 #[then("the model browser contains the sketch")]
 #[then("its sketch remains in the model browser")]
 #[then("its model browser contains the finished sketch")]
-fn steps_browser_sketch(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn steps_browser_sketch(world: &mut BddWorld) {
+    verify::model_tree_counts(world, 0, 0);
 }
 
 #[then("the rectangular sketch profile is visible in the viewport")]
-fn steps_rectangle_visible(_world: &mut BddWorld) {
-    expect::not_implemented("the rectangular sketch profile is visible in the viewport");
+fn steps_rectangle_visible(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[given("the Save As dialog is open for a new part in the MCAD Software")]

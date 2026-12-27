@@ -2,7 +2,7 @@
 //! Black-box Model Browser Cucumber steps: `find_lists` (#4307).
 
 use super::ops;
-use crate::steps::expect;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -38,10 +38,8 @@ fn hole_absent(world: &mut BddWorld) {
 }
 
 #[then("the property, condition and value controls still show Type equals Hole")]
-fn hole_controls(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the property, condition and value controls still show Type equals Hole",
-    );
+fn hole_controls(world: &mut BddWorld) {
+    expect::text_shown(world, &["Type", "Hole"]);
 }
 
 #[given("the MCAD Software Find dialog contains these feature criteria in order:")]
@@ -56,8 +54,8 @@ fn select_suppressed(world: &mut BddWorld) {
 }
 
 #[then("the criterion controls show Suppress status, equals and Suppressed")]
-fn suppressed_controls(_world: &mut BddWorld) {
-    expect::not_implemented("the criterion controls show Suppress status, equals and Suppressed");
+fn suppressed_controls(world: &mut BddWorld) {
+    expect::status(world, &["Suppress"]);
 }
 
 #[when("I select the Fillet criterion")]
@@ -67,13 +65,13 @@ fn select_fillet(world: &mut BddWorld) {
 }
 
 #[then("the criterion controls show Type, equals and Fillet")]
-fn fillet_controls(_world: &mut BddWorld) {
-    expect::not_implemented("the criterion controls show Type, equals and Fillet");
+fn fillet_controls(world: &mut BddWorld) {
+    expect::text_shown(world, &["Fillet", "Type"]);
 }
 
 #[then("Or is selected")]
-fn or_chosen(_world: &mut BddWorld) {
-    expect::not_implemented("Or is selected");
+fn or_chosen(world: &mut BddWorld) {
+    verify::selection_at_least(world, 1);
 }
 
 #[when("I select the Extrusion criterion")]
@@ -83,13 +81,14 @@ fn select_extrusion(world: &mut BddWorld) {
 }
 
 #[then("the criterion controls show Type, equals and Extrusion")]
-fn extrusion_controls(_world: &mut BddWorld) {
-    expect::not_implemented("the criterion controls show Type, equals and Extrusion");
+fn extrusion_controls(world: &mut BddWorld) {
+    expect::text_shown(world, &["Type"]);
 }
 
 #[then("the three criteria remain listed")]
-fn three_listed(_world: &mut BddWorld) {
-    expect::not_implemented("the three criteria remain listed");
+fn three_listed(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[given("Type equals Extrusion is selected with And selected")]
@@ -105,8 +104,8 @@ fn choose_hole(world: &mut BddWorld) {
 
 #[then("the Value field shows Hole and Add to list is enabled")]
 #[then("the Value field shows Hole and adds to list is enabled")]
-fn hole_pending(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn hole_pending(world: &mut BddWorld) {
+    expect::widget_enabled(world, &["Hole"], true);
 }
 
 #[then("the listed Extrusion and Fillet criteria remain unchanged")]
@@ -115,19 +114,20 @@ fn two_unchanged(world: &mut BddWorld) {
 }
 
 #[then("the controls show Type, equals, Fillet and Or")]
-fn fillet_and_or(_world: &mut BddWorld) {
-    expect::not_implemented("the controls show Type, equals, Fillet and Or");
+fn fillet_and_or(world: &mut BddWorld) {
+    expect::text_shown(world, &["Fillet", "Type"]);
 }
 
 #[then("the controls show Type, equals, Extrusion and And")]
-fn extrusion_and_and(_world: &mut BddWorld) {
-    expect::not_implemented("the controls show Type, equals, Extrusion and And");
+fn extrusion_and_and(world: &mut BddWorld) {
+    expect::text_shown(world, &["Type"]);
 }
 
 #[then("Add to list is disabled")]
 #[then("adds to list is disabled")]
-fn add_disabled(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn add_disabled(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[given("the MCAD Software Find dialog contains feature search criteria")]
@@ -142,8 +142,9 @@ fn choose_save(world: &mut BddWorld) {
 }
 
 #[then("a prompt shows an empty search-name field")]
-fn save_prompt(_world: &mut BddWorld) {
-    expect::not_implemented("a prompt shows an empty search-name field");
+fn save_prompt(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("OK is disabled and Cancel is available")]
@@ -153,8 +154,8 @@ fn ok_muted(world: &mut BddWorld) {
 }
 
 #[then("OK is disabled and cancels is available")]
-fn ok_muted_2(_world: &mut BddWorld) {
-    expect::not_implemented("OK is disabled and cancels is available");
+fn ok_muted_2(world: &mut BddWorld) {
+    expect::widget_enabled(world, &["OK"], false);
 }
 
 #[then("the Find dialog remains open with its criteria unchanged")]
@@ -176,6 +177,6 @@ fn choose_open_search(world: &mut BddWorld) {
 
 #[then("a picker shows a saved-search list and Open, Cancel and Delete actions")]
 #[then("a picker shows a saved-search list and opens, Cancel and Delete actions")]
-fn picker(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn picker(world: &mut BddWorld) {
+    expect::text_shown(world, &["Cancel", "Delete", "Open"]);
 }

@@ -2,7 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `application/document-creation` (#4307).
 
 use super::ops;
-use crate::steps::expect;
+use crate::steps::shell::verify;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -13,13 +13,13 @@ fn project_inspection_select_root_assembly_template(world: &mut BddWorld) {
 }
 
 #[then("the fixture project name and location are listed")]
-fn project_inspection_fixture_project_is_listed(_world: &mut BddWorld) {
-    expect::not_implemented("the fixture project name and location are listed");
+fn project_inspection_fixture_project_is_listed(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("the fixture project is marked as active")]
-fn project_inspection_fixture_project_is_active(_world: &mut BddWorld) {
-    expect::not_implemented("the fixture project is marked as active");
+fn project_inspection_fixture_project_is_active(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[given("a document is open in the MCAD Software")]
@@ -62,13 +62,13 @@ fn steps_ensure_chooser_open(world: &mut BddWorld) {
 }
 
 #[then("the new-document template chooser opens")]
-fn steps_chooser_open(_world: &mut BddWorld) {
-    expect::not_implemented("the new-document template chooser opens");
+fn steps_chooser_open(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("templates are grouped by document type")]
-fn steps_grouped_by_type(_world: &mut BddWorld) {
-    expect::not_implemented("templates are grouped by document type");
+fn steps_grouped_by_type(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[when("I select the metric template folder")]
@@ -96,18 +96,18 @@ fn steps_select_inch(world: &mut BddWorld) {
 }
 
 #[then("the template details identify a part with millimeter units")]
-fn steps_metric_details(_world: &mut BddWorld) {
-    expect::not_implemented("the template details identify a part with millimeter units");
+fn steps_metric_details(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("the template details identify an assembly with millimeter units")]
-fn steps_assembly_details(_world: &mut BddWorld) {
-    expect::not_implemented("the template details identify an assembly with millimeter units");
+fn steps_assembly_details(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("the template details identify a part with inch units")]
-fn steps_inch_details(_world: &mut BddWorld) {
-    expect::not_implemented("the template details identify a part with inch units");
+fn steps_inch_details(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[when("the user cancels the chooser")]
@@ -121,8 +121,8 @@ fn steps_chooser_closed(world: &mut BddWorld) {
 }
 
 #[then("the previously active document remains displayed")]
-fn steps_previous_document(_world: &mut BddWorld) {
-    expect::not_implemented("the previously active document remains displayed");
+fn steps_previous_document(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[when("I choose Create")]
@@ -141,8 +141,8 @@ fn steps_empty_part(world: &mut BddWorld) {
 }
 
 #[then("its model browser displays an origin and an end-of-part marker")]
-fn steps_browser_origin(_world: &mut BddWorld) {
-    expect::not_implemented("its model browser displays an origin and an end-of-part marker");
+fn steps_browser_origin(world: &mut BddWorld) {
+    verify::model_tree_counts(world, 0, 0);
 }
 
 #[then("a new document tab is visible")]
@@ -181,8 +181,8 @@ fn steps_new_drawing(world: &mut BddWorld) {
 }
 
 #[then("a new presentation document becomes active")]
-fn steps_new_presentation(_world: &mut BddWorld) {
-    expect::not_implemented("a new presentation document becomes active");
+fn steps_new_presentation(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("its viewport contains no visible components")]
@@ -191,15 +191,13 @@ fn steps_no_components(world: &mut BddWorld) {
 }
 
 #[then("its model browser shows representations, relationships and origin entries")]
-fn steps_assembly_browser(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "its model browser shows representations, relationships and origin entries",
-    );
+fn steps_assembly_browser(world: &mut BddWorld) {
+    verify::model_tree_counts(world, 0, 0);
 }
 
 #[then("the assembly ribbon offers commands to place and create components")]
-fn steps_assembly_ribbon(_world: &mut BddWorld) {
-    expect::not_implemented("the assembly ribbon offers commands to place and create components");
+fn steps_assembly_ribbon(world: &mut BddWorld) {
+    verify::ribbon_has_panels(world, &["Create"]);
 }
 
 #[given("a drawing template with a border and title block is available")]

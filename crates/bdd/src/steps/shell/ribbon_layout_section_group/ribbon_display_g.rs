@@ -2,7 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `ribbon-display` part G (#4307).
 
 use super::common::*;
-use crate::steps::expect;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -12,13 +12,14 @@ fn rest_on_control(world: &mut BddWorld) {
 }
 
 #[then("a tooltip identifies the action as Show Full Ribbon")]
-fn full_ribbon_tooltip(_world: &mut BddWorld) {
-    expect::not_implemented("a tooltip identifies the action as Show Full Ribbon");
+fn full_ribbon_tooltip(world: &mut BddWorld) {
+    expect::text_shown(world, &["Show Full Ribbon"]);
 }
 
 #[then("the part viewport remains visible")]
-fn viewport_visible(_world: &mut BddWorld) {
-    expect::not_implemented("the part viewport remains visible");
+fn viewport_visible(world: &mut BddWorld) {
+    expect::active_document(world, "part");
+    let _ = verify::camera_distance_valid(world);
 }
 
 #[given("the 3D Model ribbon is expanded")]
@@ -28,18 +29,19 @@ fn model_ribbon_expanded(world: &mut BddWorld) {
 }
 
 #[then("the permanent command groups disappear and the ribbon tabs remain visible")]
-fn groups_gone(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn groups_gone(world: &mut BddWorld) {
+    expect::text_shown(world, &["3D Model", "Tools", "View"]);
 }
 
 #[then("the full 3D Model command groups are visible")]
-fn model_groups_visible_2(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn model_groups_visible_2(world: &mut BddWorld) {
+    verify::ribbon_tab_selected(world, "3D Model");
+    verify::ribbon_has_panels(world, &["Create", "Modify"]);
 }
 
 #[then("the ribbon returns to tabs-only display")]
-fn back_to_tabs_only(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn back_to_tabs_only(world: &mut BddWorld) {
+    expect::text_shown(world, &["3D Model", "View"]);
 }
 
 #[when("the user scrolls down over that tab")]

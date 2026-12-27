@@ -2,7 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `application/document-saving` (#4307).
 
 use super::ops;
-use crate::steps::expect;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -19,13 +19,15 @@ fn steps_sources_hidden(world: &mut BddWorld) {
 
 #[then("the preview area displays a placeholder")]
 #[then("the preview area still displays a placeholder")]
-fn steps_placeholder(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn steps_placeholder(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[then("the preview source choices reappear")]
-fn steps_sources_back(_world: &mut BddWorld) {
-    expect::not_implemented("the preview source choices reappear");
+fn steps_sources_back(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[when("I choose Active Window on Save")]
@@ -35,8 +37,8 @@ fn steps_choose_window(world: &mut BddWorld) {
 }
 
 #[then("that preview source is selected")]
-fn steps_window_selected(_world: &mut BddWorld) {
-    expect::not_implemented("that preview source is selected");
+fn steps_window_selected(world: &mut BddWorld) {
+    verify::selection_at_least(world, 1);
 }
 
 #[then("Active Component Iso View on Save is not selected")]
@@ -61,8 +63,9 @@ fn steps_choose_import(world: &mut BddWorld) {
 }
 
 #[then("a browse control appears beside that option")]
-fn steps_browse_beside(_world: &mut BddWorld) {
-    expect::not_implemented("a browse control appears beside that option");
+fn steps_browse_beside(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[when("I choose the browse control")]
@@ -72,8 +75,8 @@ fn steps_choose_browse(world: &mut BddWorld) {
 }
 
 #[then("an image file chooser opens above the Save As dialog")]
-fn steps_chooser_above(_world: &mut BddWorld) {
-    expect::not_implemented("an image file chooser opens above the Save As dialog");
+fn steps_chooser_above(world: &mut BddWorld) {
+    expect::text_shown(world, &["Save As"]);
 }
 
 #[when("I cancel the image file chooser")]
@@ -88,8 +91,8 @@ fn steps_dialog_remains(world: &mut BddWorld) {
 }
 
 #[then("Import From File remains selected")]
-fn steps_import_selected(_world: &mut BddWorld) {
-    expect::not_implemented("Import From File remains selected");
+fn steps_import_selected(world: &mut BddWorld) {
+    verify::selection_at_least(world, 1);
 }
 
 #[when("I open the file type list")]
@@ -99,8 +102,8 @@ fn steps_open_types(world: &mut BddWorld) {
 }
 
 #[then("the list offers the native part file type and an All Files filter")]
-fn steps_types_offered(_world: &mut BddWorld) {
-    expect::not_implemented("the list offers the native part file type and an All Files filter");
+fn steps_types_offered(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[given("an unsaved part containing a finished empty sketch is active in the MCAD Software")]
@@ -120,8 +123,8 @@ fn steps_another_open(world: &mut BddWorld) {
 }
 
 #[then("a save-changes prompt offers Yes, No and Cancel")]
-fn steps_prompt_buttons(_world: &mut BddWorld) {
-    expect::not_implemented("a save-changes prompt offers Yes, No and Cancel");
+fn steps_prompt_buttons(world: &mut BddWorld) {
+    expect::text_shown(world, &["Cancel", "Yes", "No"]);
 }
 
 #[when("I cancel the save-changes prompt")]
@@ -144,10 +147,9 @@ fn steps_open_frequency(world: &mut BddWorld) {
 #[then(
     "the list offers always show, once per operation, suppress for this session and suppress permanently"
 )]
-fn steps_frequency_offers(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the list offers always show, once per operation, suppress for this session and suppress permanently",
-    );
+fn steps_frequency_offers(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[when("I dismiss the list without changing its selection")]

@@ -2,7 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `ribbon-display` part F (#4307).
 
 use super::common::*;
-use crate::steps::expect;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -48,13 +48,13 @@ fn select_annotate(world: &mut BddWorld) {
 }
 
 #[then("the ribbon displays compact Annotate group buttons")]
-fn compact_annotate(_world: &mut BddWorld) {
-    expect::not_implemented("the ribbon displays compact Annotate group buttons");
+fn compact_annotate(world: &mut BddWorld) {
+    verify::ribbon_tab_selected(world, "Annotate");
 }
 
 #[then("those buttons include Dimension, Text and Symbols")]
-fn annotate_groups(_world: &mut BddWorld) {
-    expect::not_implemented("those buttons include Dimension, Text and Symbols");
+fn annotate_groups(world: &mut BddWorld) {
+    expect::text_shown(world, &["Dimension", "Text", "Symbols"]);
 }
 
 #[then("it includes Dimension, Text and Symbols commands")]
@@ -75,8 +75,8 @@ fn minimize_to_titles(world: &mut BddWorld) {
 
 #[then("the Annotate command groups are reduced to a narrow strip of titles")]
 #[then("the ribbon displays the group-title strip")]
-fn annotate_titles(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn annotate_titles(world: &mut BddWorld) {
+    verify::ribbon_tab_selected(world, "Annotate");
 }
 
 #[then("the full Annotate command groups are visible")]
@@ -95,8 +95,8 @@ fn minimize_to_buttons(world: &mut BddWorld) {
 }
 
 #[then("the Annotate command groups appear as compact buttons")]
-fn annotate_buttons(_world: &mut BddWorld) {
-    expect::not_implemented("the Annotate command groups appear as compact buttons");
+fn annotate_buttons(world: &mut BddWorld) {
+    verify::ribbon_tab_selected(world, "Annotate");
 }
 
 #[then("Minimize to Panel Buttons is checked")]

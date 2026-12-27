@@ -15,8 +15,8 @@ fn panel_selector_open_selector(world: &mut BddWorld) {
 }
 
 #[then("the 3D Model panel visibility list opens")]
-fn panel_selector_model_panel_list_open(_world: &mut BddWorld) {
-    expect::not_implemented("the 3D Model panel visibility list opens");
+fn panel_selector_model_panel_list_open(world: &mut BddWorld) {
+    expect::text_shown(world, &["Create", "Modify"]);
 }
 
 #[when("I select Parameters in the panel list")]

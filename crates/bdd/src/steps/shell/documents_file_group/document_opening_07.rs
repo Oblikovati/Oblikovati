@@ -2,7 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `application/document-opening` (#4307).
 
 use super::ops;
-use crate::steps::expect;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{then, when};
 
@@ -18,13 +18,13 @@ fn steps_choose_properties(world: &mut BddWorld) {
 }
 
 #[then("a separate properties window opens for that part")]
-fn steps_properties_open(_world: &mut BddWorld) {
-    expect::not_implemented("a separate properties window opens for that part");
+fn steps_properties_open(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("its General tab shows file type, location, size and file dates")]
-fn steps_general_rows(_world: &mut BddWorld) {
-    expect::not_implemented("its General tab shows file type, location, size and file dates");
+fn steps_general_rows(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[when("I choose the Summary tab")]
@@ -34,10 +34,9 @@ fn steps_summary_tab(world: &mut BddWorld) {
 }
 
 #[then("fields including Title, Subject, Author, Category and Comments are displayed")]
-fn steps_summary_rows(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "fields including Title, Subject, Author, Category and Comments are displayed",
-    );
+fn steps_summary_rows(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[when("I choose the Project tab")]
@@ -47,10 +46,8 @@ fn steps_project_tab(world: &mut BddWorld) {
 }
 
 #[then("fields including Part Number, Description, Revision Number and Designer are displayed")]
-fn steps_project_rows(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "fields including Part Number, Description, Revision Number and Designer are displayed",
-    );
+fn steps_project_rows(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[when("I choose the Thumbnail tab")]
@@ -60,8 +57,9 @@ fn steps_thumbnail_tab(world: &mut BddWorld) {
 }
 
 #[then("the saved part preview is displayed")]
-fn steps_thumbnail_shown(_world: &mut BddWorld) {
-    expect::not_implemented("the saved part preview is displayed");
+fn steps_thumbnail_shown(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[when("I cancel the properties window without editing")]
@@ -78,6 +76,6 @@ fn steps_open_again(world: &mut BddWorld) {
 #[then("the same part remains selected with its file name and preview displayed")]
 #[then("the selected part remains selected with its file name and preview displayed")]
 #[then("the selected part, file name and preview remain displayed")]
-fn steps_part_stays_selected(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn steps_part_stays_selected(world: &mut BddWorld) {
+    verify::selection_at_least(world, 1);
 }

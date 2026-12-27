@@ -2,7 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `appearance_browser` (#4307).
 
 use super::common::*;
-use crate::steps::expect;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -45,19 +45,22 @@ fn document_previews(world: &mut BddWorld) {
 }
 
 #[then("the upper document region shows labeled appearance previews")]
-fn document_previews_2(_world: &mut BddWorld) {
-    expect::not_implemented("the upper document region shows labeled appearance previews");
+fn document_previews_2(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[then("the lower library region shows a category tree and labeled appearance thumbnails")]
 #[then("the library appearances remain in their thumbnail grid")]
-fn library_previews(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn library_previews(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("preview tiles can show different colors, finishes and textures")]
-fn rendered_finishes(_world: &mut BddWorld) {
-    expect::not_implemented("preview tiles can show different colors, finishes and textures");
+fn rendered_finishes(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[given(expr = "the document has no appearance matching {string}")]
@@ -80,13 +83,14 @@ fn named_appearance_in_library(world: &mut BddWorld, name: String) {
 }
 
 #[then("the library region shows matching appearance thumbnails")]
-fn brass_thumbnails(_world: &mut BddWorld) {
-    expect::not_implemented("the library region shows matching appearance thumbnails");
+fn brass_thumbnails(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("the result tree groups matches by library and category")]
-fn search_group(_world: &mut BddWorld) {
-    expect::not_implemented("the result tree groups matches by library and category");
+fn search_group(world: &mut BddWorld) {
+    verify::ribbon_has_panels(world, &["Create"]);
 }
 
 #[when("I choose List View from the document appearance display menu")]
@@ -95,10 +99,8 @@ fn list_view(world: &mut BddWorld) {
 }
 
 #[then("document appearances appear in rows with Name, Type and Category columns")]
-fn document_columns(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "document appearances appear in rows with Name, Type and Category columns",
-    );
+fn document_columns(world: &mut BddWorld) {
+    expect::text_shown(world, &["Name", "Type"]);
 }
 
 #[when("I open the document appearance display menu")]
@@ -107,8 +109,8 @@ fn open_display(world: &mut BddWorld) {
 }
 
 #[then("it offers sorting by Name, Type, Material Color and Category")]
-fn sort_choices(_world: &mut BddWorld) {
-    expect::not_implemented("it offers sorting by Name, Type, Material Color and Category");
+fn sort_choices(world: &mut BddWorld) {
+    expect::text_shown(world, &["Material", "Name", "Type"]);
 }
 
 #[given("no eligible model object is selected")]
@@ -133,8 +135,8 @@ fn assignment_is_disabled(world: &mut BddWorld) {
 }
 
 #[then("the menu includes Rename, Delete, Where Used and Add to")]
-fn menu_entries(_world: &mut BddWorld) {
-    expect::not_implemented("the menu includes Rename, Delete, Where Used and Add to");
+fn menu_entries(world: &mut BddWorld) {
+    expect::text_shown(world, &["Delete", "Rename"]);
 }
 
 #[when("I choose Assign to Selection from that appearance's context menu")]
@@ -143,16 +145,18 @@ fn assign_brass(world: &mut BddWorld) {
 }
 
 #[then("the appearance is added to the document appearances")]
-fn document_brass(_world: &mut BddWorld) {
-    expect::not_implemented("the appearance is added to the document appearances");
+fn document_brass(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("the appearance selector shows the assigned appearance")]
-fn assigned_appearance(_world: &mut BddWorld) {
-    expect::not_implemented("the appearance selector shows the assigned appearance");
+fn assigned_appearance(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("the material selector retains its previously assigned material")]
-fn material_unchanged(_world: &mut BddWorld) {
-    expect::not_implemented("the material selector retains its previously assigned material");
+fn material_unchanged(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }

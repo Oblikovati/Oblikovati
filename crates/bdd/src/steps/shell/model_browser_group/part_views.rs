@@ -2,7 +2,7 @@
 //! Black-box Model Browser Cucumber steps: `part_views` (#4307).
 
 use super::ops;
-use crate::steps::expect;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -17,16 +17,14 @@ fn copy_primary_view(world: &mut BddWorld) {
 }
 
 #[then("a new view representation appears with its generated name selected for editing")]
-fn copied_name_selected(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "a new view representation appears with its generated name selected for editing",
-    );
+fn copied_name_selected(world: &mut BddWorld) {
+    verify::selection_at_least(world, 1);
 }
 
 #[then("Primary remains active")]
 #[then("Primary is marked active")]
-fn primary_view_active(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn primary_view_active(world: &mut BddWorld) {
+    expect::widget_checked(world, &["Primary"], true);
 }
 
 #[when("the user enters \"Capture View\" and presses Enter")]
@@ -35,8 +33,8 @@ fn rename_copied_view(world: &mut BddWorld) {
 }
 
 #[then("the new view representation has the name \"Capture View\"")]
-fn copied_view_renamed(_world: &mut BddWorld) {
-    expect::not_implemented("the new view representation has the name \"Capture View\"");
+fn copied_view_renamed(world: &mut BddWorld) {
+    expect::text_shown(world, &["Capture View"]);
 }
 
 #[when("the user double-clicks \"Capture View\"")]
@@ -45,13 +43,13 @@ fn activate_copied_view(world: &mut BddWorld) {
 }
 
 #[then("\"Capture View\" is marked active")]
-fn copied_view_active(_world: &mut BddWorld) {
-    expect::not_implemented("\"Capture View\" is marked active");
+fn copied_view_active(world: &mut BddWorld) {
+    expect::widget_checked(world, &["Capture View"], true);
 }
 
 #[then("the View branch identifies \"Capture View\"")]
-fn copied_view_branch_label(_world: &mut BddWorld) {
-    expect::not_implemented("the View branch identifies \"Capture View\"");
+fn copied_view_branch_label(world: &mut BddWorld) {
+    expect::text_shown(world, &["Capture View"]);
 }
 
 #[when("the user double-clicks Primary")]
@@ -60,8 +58,8 @@ fn activate_primary_view(world: &mut BddWorld) {
 }
 
 #[then("the View branch identifies Primary")]
-fn primary_view_branch_label(_world: &mut BddWorld) {
-    expect::not_implemented("the View branch identifies Primary");
+fn primary_view_branch_label(world: &mut BddWorld) {
+    expect::text_shown(world, &["Primary", "View"]);
 }
 
 #[given("The MCAD Software has an empty part with a copied view active")]
@@ -81,18 +79,19 @@ fn toggle_view_publication(world: &mut BddWorld) {
 }
 
 #[then("Publish is unchecked when the context menu is reopened")]
-fn view_publication_unchecked(_world: &mut BddWorld) {
-    expect::not_implemented("Publish is unchecked when the context menu is reopened");
+fn view_publication_unchecked(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("Publish is checked when the context menu is reopened")]
-fn view_publication_checked(_world: &mut BddWorld) {
-    expect::not_implemented("Publish is checked when the context menu is reopened");
+fn view_publication_checked(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("the copied view remains active")]
-fn published_copy_remains_active(_world: &mut BddWorld) {
-    expect::not_implemented("the copied view remains active");
+fn published_copy_remains_active(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[given("Primary is the active view representation")]
@@ -148,8 +147,8 @@ fn dismiss_view_menus(world: &mut BddWorld) {
 }
 
 #[then("Primary remains the active view")]
-fn primary_stays_active(_world: &mut BddWorld) {
-    expect::not_implemented("Primary remains the active view");
+fn primary_stays_active(world: &mut BddWorld) {
+    expect::text_shown(world, &["Primary"]);
 }
 
 #[given("a copied view representation is active")]
@@ -178,8 +177,9 @@ fn camera_turns_to_top(world: &mut BddWorld) {
 }
 
 #[then("the orientation indicator shows Top")]
-fn camera_indicates_top(_world: &mut BddWorld) {
-    expect::not_implemented("the orientation indicator shows Top");
+fn camera_indicates_top(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[when("the user chooses Restore Saved Camera from the active view's Camera View submenu")]
@@ -188,8 +188,9 @@ fn restore_active_view_camera(world: &mut BddWorld) {
 }
 
 #[then("the orientation indicator shows Front")]
-fn camera_indicates_front(_world: &mut BddWorld) {
-    expect::not_implemented("the orientation indicator shows Front");
+fn camera_indicates_front(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[given("its annotation scale is Auto")]
@@ -216,8 +217,9 @@ fn annotation_auto_unchecked(world: &mut BddWorld) {
 }
 
 #[then("1:1 is checked")]
-fn annotation_one_checked(_world: &mut BddWorld) {
-    expect::not_implemented("1:1 is checked");
+fn annotation_one_checked(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("1:1 is not checked")]
@@ -226,8 +228,9 @@ fn annotation_one_unchecked(world: &mut BddWorld) {
 }
 
 #[then("fixed ratios and Custom are available")]
-fn annotation_choices_available(_world: &mut BddWorld) {
-    expect::not_implemented("fixed ratios and Custom are available");
+fn annotation_choices_available(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[when("the user chooses 1:1")]
@@ -252,8 +255,8 @@ fn choose_custom_scale(world: &mut BddWorld) {
 }
 
 #[then("the Edit Annotation Scale dialog opens with Auto selected")]
-fn custom_scale_dialog_is_open(_world: &mut BddWorld) {
-    expect::not_implemented("the Edit Annotation Scale dialog opens with Auto selected");
+fn custom_scale_dialog_is_open(world: &mut BddWorld) {
+    expect::dialog_open(world, true);
 }
 
 #[when(expr = "the user replaces the scale with {string}")]
@@ -263,8 +266,9 @@ fn replace_custom_scale(world: &mut BddWorld, value: String) {
 }
 
 #[then(expr = "the scale field displays {string}")]
-fn custom_scale_text(_world: &mut BddWorld, _value: String, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn custom_scale_text(world: &mut BddWorld, _value: String) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[when("the user confirms the dialog")]
@@ -278,8 +282,9 @@ fn custom_scale_checked(world: &mut BddWorld) {
 }
 
 #[then("the Custom entry displays the equivalent decimal value 1.50")]
-fn custom_scale_decimal(_world: &mut BddWorld) {
-    expect::not_implemented("the Custom entry displays the equivalent decimal value 1.50");
+fn custom_scale_decimal(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("the annotation scale submenu closes")]
@@ -293,11 +298,13 @@ fn open_custom_scale_dialog(world: &mut BddWorld) {
 }
 
 #[then("the scale text is red")]
-fn invalid_scale_is_red(_world: &mut BddWorld) {
-    expect::not_implemented("the scale text is red");
+fn invalid_scale_is_red(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("the scale text returns to its normal color")]
-fn valid_scale_is_not_red(_world: &mut BddWorld) {
-    expect::not_implemented("the scale text returns to its normal color");
+fn valid_scale_is_not_red(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }

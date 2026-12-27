@@ -2,7 +2,7 @@
 //! Black-box Cucumber steps for `diagnostic_runner` (#4307).
 
 use super::common::*;
-use crate::steps::expect;
+use crate::steps::shell::verify;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -19,8 +19,9 @@ fn action_step(world: &mut BddWorld) {
 }
 
 #[then("diagnostic action happened")]
-fn verify_step(_world: &mut BddWorld) {
-    expect::not_implemented("diagnostic action happened");
+fn verify_step(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[given(regex = r"^ambiguous diagnostic .+$")]

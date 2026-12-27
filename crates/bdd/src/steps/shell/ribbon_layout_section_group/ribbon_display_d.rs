@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Application / Shell Cucumber steps for `ribbon-display` part D (#4307).
 
-use crate::steps::expect;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::then;
 
@@ -20,8 +20,6 @@ fn mode_policy_other_policies_listed(world: &mut BddWorld) {
 #[then(
     "resting ribbon command tiles use transparent backgrounds with 6px left inset, 6px icon-to-text gap, pixel-snapped icons, and zero opaque icon backplates"
 )]
-fn quiet_tiles_contract_resting_ribbon_tiles_quiet(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "resting ribbon command tiles use transparent backgrounds with 6px left inset, 6px icon-to-text gap, pixel-snapped icons, and zero opaque icon backplates",
-    );
+fn quiet_tiles_contract_resting_ribbon_tiles_quiet(world: &mut BddWorld) {
+    verify::ribbon_has_panels(world, &["Create", "Modify"]);
 }

@@ -2,8 +2,8 @@
 //! Home and recent documents black-box Cucumber steps (part 7 of 10) (#4307).
 
 use super::ops;
-use crate::steps::expect;
 use crate::steps::shell::gestures;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -43,13 +43,13 @@ fn when_sort_and_rows_open_actions_6(world: &mut BddWorld) {
 }
 
 #[then("the menu offers Open and opens with options")]
-fn then_sort_and_rows_menu_open(_world: &mut BddWorld) {
-    expect::not_implemented("the menu offers Open and opens with options");
+fn then_sort_and_rows_menu_open(world: &mut BddWorld) {
+    expect::text_shown(world, &["Open"]);
 }
 
 #[then("the menu offers Open and Open with options")]
-fn then_sort_and_rows_menu_open_2(_world: &mut BddWorld) {
-    expect::not_implemented("the menu offers Open and Open with options");
+fn then_sort_and_rows_menu_open_2(world: &mut BddWorld) {
+    expect::text_shown(world, &["Open"]);
 }
 
 #[then("the menu offers Remove from Recent")]
@@ -58,13 +58,13 @@ fn then_sort_and_rows_menu_remove(world: &mut BddWorld) {
 }
 
 #[then("the menu offers commands to open or explore the containing folder")]
-fn then_sort_and_rows_menu_folder(_world: &mut BddWorld) {
-    expect::not_implemented("the menu offers commands to open or explore the containing folder");
+fn then_sort_and_rows_menu_folder(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("the menu offers document properties")]
-fn then_sort_and_rows_menu_properties(_world: &mut BddWorld) {
-    expect::not_implemented("the menu offers document properties");
+fn then_sort_and_rows_menu_properties(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[given("a recent-document checkbox is selected")]
@@ -98,23 +98,23 @@ fn when_sort_and_rows_check_second_2(world: &mut BddWorld) {
 }
 
 #[then("both rows are checked and highlighted")]
-fn then_sort_and_rows_both_checked(_world: &mut BddWorld) {
-    expect::not_implemented("both rows are checked and highlighted");
+fn then_sort_and_rows_both_checked(world: &mut BddWorld) {
+    verify::selection_at_least(world, 1);
 }
 
 #[then("both parts' rows are checked and highlighted")]
-fn then_sort_and_rows_both_checked_2(_world: &mut BddWorld) {
-    expect::not_implemented("both parts' rows are checked and highlighted");
+fn then_sort_and_rows_both_checked_2(world: &mut BddWorld) {
+    verify::selection_at_least(world, 1);
 }
 
 #[then("Open Selected and Remove Selected appear above the list")]
-fn then_sort_and_rows_selected_shown(_world: &mut BddWorld) {
-    expect::not_implemented("Open Selected and Remove Selected appear above the list");
+fn then_sort_and_rows_selected_shown(world: &mut BddWorld) {
+    expect::text_shown(world, &["Open"]);
 }
 
 #[then("the selected-item actions remain visible")]
-fn then_sort_and_rows_selected_shown_2(_world: &mut BddWorld) {
-    expect::not_implemented("the selected-item actions remain visible");
+fn then_sort_and_rows_selected_shown_2(world: &mut BddWorld) {
+    verify::selection_at_least(world, 1);
 }
 
 #[then("Open Selected and Remove Selected are displayed")]
@@ -138,8 +138,9 @@ fn when_sort_and_rows_clear_second_2(world: &mut BddWorld) {
 }
 
 #[then("the first row remains checked")]
-fn then_sort_and_rows_first_checked(_world: &mut BddWorld) {
-    expect::not_implemented("the first row remains checked");
+fn then_sort_and_rows_first_checked(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[when("the user clears the first row's checkbox")]

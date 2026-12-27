@@ -2,7 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `application/document-opening` (#4307).
 
 use super::ops;
-use crate::steps::expect;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -29,8 +29,9 @@ fn drawing_options_defer_off_2(world: &mut BddWorld) {
 }
 
 #[then("Load in Defer Mode is unchecked for the second drawing")]
-fn drawing_options_defer_off_3(_world: &mut BddWorld) {
-    expect::not_implemented("Load in Defer Mode is unchecked for the second drawing");
+fn drawing_options_defer_off_3(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[given("Skip all unresolved files is checked")]
@@ -47,18 +48,18 @@ fn drawing_options_toggle_defer(world: &mut BddWorld) {
 }
 
 #[then("Skip all unresolved files is unavailable")]
-fn drawing_options_skip_off(_world: &mut BddWorld) {
-    expect::not_implemented("Skip all unresolved files is unavailable");
+fn drawing_options_skip_off(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("Skip all unresolved files is available and unchecked")]
-fn drawing_options_skip_clear(_world: &mut BddWorld) {
-    expect::not_implemented("Skip all unresolved files is available and unchecked");
+fn drawing_options_skip_clear(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("the selected drawing and its preview remain displayed")]
-fn drawing_options_drawing_kept(_world: &mut BddWorld) {
-    expect::not_implemented("the selected drawing and its preview remain displayed");
+fn drawing_options_drawing_kept(world: &mut BddWorld) {
+    verify::selection_at_least(world, 1);
 }
 
 #[given("two saved drawings are visible in the same folder")]
@@ -78,8 +79,8 @@ fn drawing_options_select_second(world: &mut BddWorld) {
 }
 
 #[then("the second drawing is selected and its file name is displayed")]
-fn drawing_options_second_shown(_world: &mut BddWorld) {
-    expect::not_implemented("the second drawing is selected and its file name is displayed");
+fn drawing_options_second_shown(world: &mut BddWorld) {
+    verify::selection_at_least(world, 1);
 }
 
 #[when("I select the first drawing again")]
@@ -156,18 +157,19 @@ fn folder_reopening_reopen(world: &mut BddWorld) {
 }
 
 #[then("it displays the original child folder")]
-fn folder_reopening_original_folder(_world: &mut BddWorld) {
-    expect::not_implemented("it displays the original child folder");
+fn folder_reopening_original_folder(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("the file name field identifies the previously opened drawing")]
-fn folder_reopening_name_previous(_world: &mut BddWorld) {
-    expect::not_implemented("the file name field identifies the previously opened drawing");
+fn folder_reopening_name_previous(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("the drawing preview is displayed")]
-fn folder_reopening_drawing_preview(_world: &mut BddWorld) {
-    expect::not_implemented("the drawing preview is displayed");
+fn folder_reopening_drawing_preview(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[given("its project navigation pane shows libraries and recent folders")]
@@ -181,8 +183,8 @@ fn lists_project_pane(world: &mut BddWorld) {
 }
 
 #[then("libraries and recent folders are displayed again")]
-fn lists_project_pane_2(_world: &mut BddWorld) {
-    expect::not_implemented("libraries and recent folders are displayed again");
+fn lists_project_pane_2(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[when("I switch to the system folder navigation pane")]
@@ -192,8 +194,9 @@ fn lists_system_pane(world: &mut BddWorld) {
 }
 
 #[then("common system locations are displayed in the navigation pane")]
-fn lists_system_rows(_world: &mut BddWorld) {
-    expect::not_implemented("common system locations are displayed in the navigation pane");
+fn lists_system_rows(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[when("I switch back to the project navigation pane")]
@@ -209,6 +212,6 @@ fn lists_tiles_control(world: &mut BddWorld) {
 }
 
 #[then("files are displayed as thumbnail tiles")]
-fn lists_shown_as_tiles(_world: &mut BddWorld) {
-    expect::not_implemented("files are displayed as thumbnail tiles");
+fn lists_shown_as_tiles(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }

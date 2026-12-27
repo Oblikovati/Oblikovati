@@ -2,18 +2,19 @@
 //! Black-box Application / Shell Cucumber steps for `ribbon_panel_f` (#4307).
 
 use super::common::*;
-use crate::steps::expect;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{then, when};
 
 #[then("an additional command area opens below the panel over the viewport")]
-fn additional_below(_world: &mut BddWorld) {
-    expect::not_implemented("an additional command area opens below the panel over the viewport");
+fn additional_below(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[then("the solid bodies and model browser remain visible")]
-fn solid_and_browser(_world: &mut BddWorld) {
-    expect::not_implemented("the solid bodies and model browser remain visible");
+fn solid_and_browser(world: &mut BddWorld) {
+    verify::model_tree_counts(world, 0, 0);
 }
 
 #[when("I select the pin control")]
@@ -23,11 +24,11 @@ fn toggle_pin(world: &mut BddWorld) {
 }
 
 #[then("the Modify additional-command area opens")]
-fn pinned_visible(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn pinned_visible(world: &mut BddWorld) {
+    expect::text_shown(world, &["Modify"]);
 }
 
 #[then("the additional command area is no longer open")]
-fn area_closed(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn area_closed(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }

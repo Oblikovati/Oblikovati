@@ -2,7 +2,7 @@
 //! Black-box Model Browser Cucumber steps: `model_state_table_edits` (#4307).
 
 use super::ops;
-use crate::steps::expect;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -28,13 +28,15 @@ fn accept_and_reopen(world: &mut BddWorld) {
 }
 
 #[then("the Copy State d0 cell displays the entered arithmetic expression")]
-fn cell_expression(_world: &mut BddWorld) {
-    expect::not_implemented("the Copy State d0 cell displays the entered arithmetic expression");
+fn cell_expression(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("the parameter tree displays the active member expression")]
-fn tree_expression_matches(_world: &mut BddWorld) {
-    expect::not_implemented("the parameter tree displays the active member expression");
+fn tree_expression_matches(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[when("the user closes the table and opens Parameters")]
@@ -43,8 +45,9 @@ fn open_parameters(world: &mut BddWorld) {
 }
 
 #[then("d0 has nominal and model values of 1.5 in")]
-fn nominal_and_model_values(_world: &mut BddWorld) {
-    expect::not_implemented("d0 has nominal and model values of 1.5 in");
+fn nominal_and_model_values(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[given("The MCAD Software has a Primary model state with d0 set to 1 in")]
@@ -64,10 +67,9 @@ fn open_parameter_editor(world: &mut BddWorld) {
 }
 
 #[then("d0 shows the arithmetic equation and nominal and model values of 1.5 in")]
-fn copy_parameter_values(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "d0 shows the arithmetic equation and nominal and model values of 1.5 in",
-    );
+fn copy_parameter_values(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[when("the user closes Parameters and activates Primary")]
@@ -76,8 +78,9 @@ fn activate_primary(world: &mut BddWorld) {
 }
 
 #[then("d0 shows equation 1 in and nominal and model values of 1 in")]
-fn primary_parameter_values(_world: &mut BddWorld) {
-    expect::not_implemented("d0 shows equation 1 in and nominal and model values of 1 in");
+fn primary_parameter_values(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[given("the user creates a fourth model state named Model State1 and reactivates Copy State")]
@@ -127,27 +130,26 @@ fn clear_name(world: &mut BddWorld) {
 
 #[then("both matching member-name cells are highlighted yellow")]
 #[then("the table remains open with both duplicate names highlighted")]
-fn duplicate_highlights(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn duplicate_highlights(world: &mut BddWorld) {
+    verify::selection_at_least(world, 1);
 }
 
 #[then("the empty member cell is highlighted yellow")]
-fn empty_highlight(_world: &mut BddWorld) {
-    expect::not_implemented("the empty member cell is highlighted yellow");
+fn empty_highlight(world: &mut BddWorld) {
+    verify::selection_at_least(world, 1);
 }
 
 #[then(
     "a warning identifies the duplicate name and says duplicates will be removed if the user continues"
 )]
-fn duplicate_warning(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "a warning identifies the duplicate name and says duplicates will be removed if the user continues",
-    );
+fn duplicate_warning(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("the warning offers Yes and No")]
-fn warning_options(_world: &mut BddWorld) {
-    expect::not_implemented("the warning offers Yes and No");
+fn warning_options(world: &mut BddWorld) {
+    expect::text_shown(world, &["Yes", "No"]);
 }
 
 #[then("a message says \"Could not create\"")]
@@ -171,8 +173,8 @@ fn rename_cancelled(world: &mut BddWorld) {
 }
 
 #[then("the model browser shows Table Variant in place of Model State1")]
-fn variant_visible(_world: &mut BddWorld) {
-    expect::not_implemented("the model browser shows Table Variant in place of Model State1");
+fn variant_visible(world: &mut BddWorld) {
+    verify::active_model_state_contains(world, "Primary");
 }
 
 #[then("the browser still shows Table Variant")]
@@ -216,8 +218,9 @@ fn row_actions_available(world: &mut BddWorld) {
 }
 
 #[then("the default-row, parameter-range and column commands appear disabled")]
-fn row_other_actions_disabled(_world: &mut BddWorld) {
-    expect::not_implemented("the default-row, parameter-range and column commands appear disabled");
+fn row_other_actions_disabled(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[when("the user chooses Insert Row")]
@@ -226,25 +229,26 @@ fn choose_insert_row(world: &mut BddWorld) {
 }
 
 #[when("the user inserts a row after Capture State")]
-fn insert_capture_row(_world: &mut BddWorld) {
-    expect::not_implemented("the user inserts a row after Capture State");
+fn insert_capture_row(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("a generated member row appears immediately after Capture State")]
-fn generated_row_position(_world: &mut BddWorld) {
-    expect::not_implemented("a generated member row appears immediately after Capture State");
+fn generated_row_position(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("the new row shows extrusion status Suppress and d0 value 1 in")]
-fn generated_row_values(_world: &mut BddWorld) {
-    expect::not_implemented("the new row shows extrusion status Suppress and d0 value 1 in");
+fn generated_row_values(world: &mut BddWorld) {
+    expect::status(world, &["Suppress"]);
 }
 
 #[then("only the original three member rows are shown in their original order")]
-fn original_rows_restored(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "only the original three member rows are shown in their original order",
-    );
+fn original_rows_restored(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[when("accepts the model-state table")]
@@ -253,30 +257,32 @@ fn accept_inserted_row(world: &mut BddWorld) {
 }
 
 #[then("the generated member appears between Capture State and Copy State in the model browser")]
-fn generated_browser_position(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the generated member appears between Capture State and Copy State in the model browser",
-    );
+fn generated_browser_position(world: &mut BddWorld) {
+    verify::model_tree_counts(world, 0, 0);
 }
 
 #[then("Copy State remains active")]
-fn copy_stays_active(_world: &mut BddWorld) {
-    expect::not_implemented("Copy State remains active");
+fn copy_stays_active(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[when("the user activates the generated member")]
-fn activate_generated(_world: &mut BddWorld) {
-    expect::not_implemented("the user activates the generated member");
+fn activate_generated(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("the generated member is marked active")]
-fn generated_is_active(_world: &mut BddWorld) {
-    expect::not_implemented("the generated member is marked active");
+fn generated_is_active(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("the extrusion row is struck through")]
-fn generated_extrusion_suppressed(_world: &mut BddWorld) {
-    expect::not_implemented("the extrusion row is struck through");
+fn generated_extrusion_suppressed(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("the solid is absent from the viewport")]

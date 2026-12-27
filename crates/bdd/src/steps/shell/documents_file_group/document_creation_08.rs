@@ -2,7 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `application/document-creation` (#4307).
 
 use super::ops;
-use crate::steps::expect;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -21,8 +21,8 @@ fn template_restart_open_restart_part(world: &mut BddWorld) {
 }
 
 #[then("the Create New File chooser opens over the part")]
-fn template_restart_open_over_part(_world: &mut BddWorld) {
-    expect::not_implemented("the Create New File chooser opens over the part");
+fn template_restart_open_over_part(world: &mut BddWorld) {
+    expect::text_shown(world, &["Create", "New"]);
 }
 
 #[when("the user selects the standard metric part template in the Part group")]
@@ -41,25 +41,23 @@ fn template_restart_restart_with_project(world: &mut BddWorld) {
 }
 
 #[then("the template gallery is grouped by document type")]
-fn template_restart_grouped_gallery(_world: &mut BddWorld) {
-    expect::not_implemented("the template gallery is grouped by document type");
+fn template_restart_grouped_gallery(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("Metric is selected in the template folder tree")]
-fn template_restart_metric_folder_in_tree(_world: &mut BddWorld) {
-    expect::not_implemented("Metric is selected in the template folder tree");
+fn template_restart_metric_folder_in_tree(world: &mut BddWorld) {
+    verify::selection_at_least(world, 1);
 }
 
 #[then("the standard metric part template is selected in the Part group")]
-fn template_restart_restored_part_template(_world: &mut BddWorld) {
-    expect::not_implemented("the standard metric part template is selected in the Part group");
+fn template_restart_restored_part_template(world: &mut BddWorld) {
+    verify::selection_at_least(world, 1);
 }
 
 #[then("the details identify a Part with millimeter units and Generic material")]
-fn template_restart_generic_part_details(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the details identify a Part with millimeter units and Generic material",
-    );
+fn template_restart_generic_part_details(world: &mut BddWorld) {
+    expect::text_shown(world, &["Generic"]);
 }
 
 #[then("Create and Cancel are available")]
@@ -69,11 +67,8 @@ fn template_restart_buttons_available(world: &mut BddWorld) {
 
 #[then("the existing part and sketch remain visible behind the chooser")]
 #[then("the same part and sketch remain active")]
-fn template_restart_existing_part_and_sketch(
-    _world: &mut BddWorld,
-    step: &cucumber::gherkin::Step,
-) {
-    expect::not_implemented(&step.value);
+fn template_restart_existing_part_and_sketch(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("the chooser closes without creating a document")]

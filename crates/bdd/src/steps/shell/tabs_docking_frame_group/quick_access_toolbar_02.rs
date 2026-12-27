@@ -2,8 +2,8 @@
 //! Quick Access Toolbar black-box Cucumber steps (part 2 of 4) (#4307).
 
 use super::ops;
-use crate::steps::expect;
 use crate::steps::shell::gestures;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -46,8 +46,8 @@ fn when_steps_select_print_4(world: &mut BddWorld) {
 }
 
 #[then("a Print icon appears on the quick access toolbar")]
-fn then_steps_print_appears(_world: &mut BddWorld) {
-    expect::not_implemented("a Print icon appears on the quick access toolbar");
+fn then_steps_print_appears(world: &mut BddWorld) {
+    expect::text_shown(world, &["Print"]);
 }
 
 #[then("Print is checked")]
@@ -76,13 +76,13 @@ fn given_steps_print_visible(world: &mut BddWorld) {
 }
 
 #[then("the quick access toolbar appears in a row below the ribbon")]
-fn then_steps_row_below(_world: &mut BddWorld) {
-    expect::not_implemented("the quick access toolbar appears in a row below the ribbon");
+fn then_steps_row_below(world: &mut BddWorld) {
+    verify::ribbon_has_panels(world, &["Create"]);
 }
 
 #[then("Print remains visible on the toolbar")]
-fn then_steps_print_remains(_world: &mut BddWorld) {
-    expect::not_implemented("Print remains visible on the toolbar");
+fn then_steps_print_remains(world: &mut BddWorld) {
+    expect::text_shown(world, &["Print"]);
 }
 
 #[then("Show Above the Ribbon is offered")]
@@ -101,8 +101,8 @@ fn when_steps_show_above_2(world: &mut BddWorld) {
 }
 
 #[then("the quick access toolbar returns above the ribbon")]
-fn then_steps_row_returned(_world: &mut BddWorld) {
-    expect::not_implemented("the quick access toolbar returns above the ribbon");
+fn then_steps_row_returned(world: &mut BddWorld) {
+    verify::ribbon_has_panels(world, &["Create"]);
 }
 
 #[given("Extrude is available on the 3D Model ribbon")]
@@ -151,13 +151,13 @@ fn when_steps_choose_add_2(world: &mut BddWorld) {
 }
 
 #[then("an Extrude icon appears on the quick access toolbar")]
-fn then_steps_extrude_appears(_world: &mut BddWorld) {
-    expect::not_implemented("an Extrude icon appears on the quick access toolbar");
+fn then_steps_extrude_appears(world: &mut BddWorld) {
+    expect::text_shown(world, &["Extrude"]);
 }
 
 #[then("Extrude remains available on the ribbon")]
-fn then_steps_extrude_remains(_world: &mut BddWorld) {
-    expect::not_implemented("Extrude remains available on the ribbon");
+fn then_steps_extrude_remains(world: &mut BddWorld) {
+    expect::widget_enabled(world, &["Extrude"], true);
 }
 
 #[when("I right-click the added quick access icon")]

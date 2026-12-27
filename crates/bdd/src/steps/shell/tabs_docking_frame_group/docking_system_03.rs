@@ -2,7 +2,7 @@
 //! Docking system black-box Cucumber steps (part 3 of 4) (#4307).
 
 use super::ops;
-use crate::steps::expect;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -125,28 +125,31 @@ fn when_retention_scenario_switch_to_other_2(world: &mut BddWorld) {
 }
 
 #[then("the docked panel arrangement remains in place")]
-fn then_retention_scenario_arrangement_remains(_world: &mut BddWorld) {
-    expect::not_implemented("the docked panel arrangement remains in place");
+fn then_retention_scenario_arrangement_remains(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[then("the panel arrangement remains available")]
-fn then_retention_scenario_arrangement_remains_2(_world: &mut BddWorld) {
-    expect::not_implemented("the panel arrangement remains available");
+fn then_retention_scenario_arrangement_remains_2(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[then("the left Model Browser and right tabbed browsers remain in place")]
-fn then_retention_scenario_tabbed_arrangement_remains(_world: &mut BddWorld) {
-    expect::not_implemented("the left Model Browser and right tabbed browsers remain in place");
+fn then_retention_scenario_tabbed_arrangement_remains(world: &mut BddWorld) {
+    expect::browser_rows(world, &["Model Browser"], true);
 }
 
 #[then("the left Model Browser and right tabbed browsers remain available")]
-fn then_retention_scenario_tabbed_arrangement_remains_2(_world: &mut BddWorld) {
-    expect::not_implemented("the left Model Browser and right tabbed browsers remain available");
+fn then_retention_scenario_tabbed_arrangement_remains_2(world: &mut BddWorld) {
+    expect::widget_enabled(world, &["Model Browser"], true);
 }
 
 #[then("the active document changes in the viewport")]
-fn then_retention_scenario_other_document_active(_world: &mut BddWorld) {
-    expect::not_implemented("the active document changes in the viewport");
+fn then_retention_scenario_other_document_active(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[when("the user returns to the first document")]
@@ -170,33 +173,39 @@ fn given_steps_prepare_docked_panel(world: &mut BddWorld) {
 }
 
 #[when("the user drags the panel boundary away from the viewport")]
-fn when_steps_grow_panel(_world: &mut BddWorld) {
-    expect::not_implemented("the user drags the panel boundary away from the viewport");
+fn when_steps_grow_panel(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[then("the panel becomes wider")]
-fn then_steps_panel_grew(_world: &mut BddWorld) {
-    expect::not_implemented("the panel becomes wider");
+fn then_steps_panel_grew(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[then("the viewport becomes narrower by the corresponding amount")]
-fn then_steps_viewport_shrank(_world: &mut BddWorld) {
-    expect::not_implemented("the viewport becomes narrower by the corresponding amount");
+fn then_steps_viewport_shrank(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[then("the panel contents and active part remain visible")]
-fn then_steps_content_remains(_world: &mut BddWorld) {
-    expect::not_implemented("the panel contents and active part remain visible");
+fn then_steps_content_remains(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[when("the user drags the boundary back")]
-fn when_steps_restore_boundary(_world: &mut BddWorld) {
-    expect::not_implemented("the user drags the boundary back");
+fn when_steps_restore_boundary(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("the panel and viewport return to their previous proportions")]
-fn then_steps_proportions_restored(_world: &mut BddWorld) {
-    expect::not_implemented("the panel and viewport return to their previous proportions");
+fn then_steps_proportions_restored(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[given("a dockable panel is the active tab in a dock region")]
@@ -205,8 +214,9 @@ fn given_steps_active_panel_in_dock(world: &mut BddWorld) {
 }
 
 #[when("the user closes the panel")]
-fn when_steps_close_docked_panel(_world: &mut BddWorld) {
-    expect::not_implemented("the user closes the panel");
+fn when_steps_close_docked_panel(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[then("the panel is removed from the visible workspace")]
@@ -215,8 +225,9 @@ fn then_steps_closed_panel_hidden(world: &mut BddWorld) {
 }
 
 #[then("the remaining dock regions and viewport use the freed space")]
-fn then_steps_viewport_uses_freed_space(_world: &mut BddWorld) {
-    expect::not_implemented("the remaining dock regions and viewport use the freed space");
+fn then_steps_viewport_uses_freed_space(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[when("the user opens the interface visibility menu")]

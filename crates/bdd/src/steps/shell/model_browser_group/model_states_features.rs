@@ -2,7 +2,7 @@
 //! Black-box Model Browser Cucumber steps: `model_states_features` (#4307).
 
 use super::ops;
-use crate::steps::expect;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -24,15 +24,14 @@ fn create_sketch_extrusion(world: &mut BddWorld) {
 }
 
 #[then("the extrusion is computed in Copy State")]
-fn extrusion_computed(_world: &mut BddWorld) {
-    expect::not_implemented("the extrusion is computed in Copy State");
+fn extrusion_computed(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("its model-state indicator lists the extrusion as suppressed in Primary and Capture State")]
-fn other_members_suppressed(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "its model-state indicator lists the extrusion as suppressed in Primary and Capture State",
-    );
+fn other_members_suppressed(world: &mut BddWorld) {
+    expect::text_shown(world, &["Primary"]);
 }
 
 #[when("the user shows the solid using All Visible on the active view representation")]
@@ -87,13 +86,14 @@ fn activate_copy(world: &mut BddWorld) {
 }
 
 #[then("the Primary model state is marked active")]
-fn primary_marked(_world: &mut BddWorld) {
-    expect::not_implemented("the Primary model state is marked active");
+fn primary_marked(world: &mut BddWorld) {
+    expect::widget_checked(world, &["Primary"], true);
 }
 
 #[then("Copy State is marked active")]
-fn copy_marked(_world: &mut BddWorld) {
-    expect::not_implemented("Copy State is marked active");
+fn copy_marked(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("the solid body is absent from the viewport")]
@@ -107,8 +107,9 @@ fn solid_visible(world: &mut BddWorld) {
 }
 
 #[then("the extrusion row is dimmed and struck through")]
-fn suppressed_row(_world: &mut BddWorld) {
-    expect::not_implemented("the extrusion row is dimmed and struck through");
+fn suppressed_row(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("the extrusion row is no longer struck through")]

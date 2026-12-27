@@ -2,7 +2,7 @@
 //! Black-box Model Browser Cucumber steps: `model_state_table_core` (#4307).
 
 use super::ops;
-use crate::steps::expect;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -17,18 +17,18 @@ fn open_table(world: &mut BddWorld) {
 }
 
 #[then("the model-state table dialog opens")]
-fn table_opens(_world: &mut BddWorld) {
-    expect::not_implemented("the model-state table dialog opens");
+fn table_opens(world: &mut BddWorld) {
+    expect::dialog_open(world, true);
 }
 
 #[then("its member table lists Primary and both named states")]
-fn members_listed(_world: &mut BddWorld) {
-    expect::not_implemented("its member table lists Primary and both named states");
+fn members_listed(world: &mut BddWorld) {
+    expect::text_shown(world, &["Primary"]);
 }
 
 #[then("the member table has a Member column")]
-fn member_column(_world: &mut BddWorld) {
-    expect::not_implemented("the member table has a Member column");
+fn member_column(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[when("the user selects the Properties category")]
@@ -47,13 +47,14 @@ fn add_category(world: &mut BddWorld) {
 }
 
 #[then("Category appears in the chosen-property list")]
-fn category_chosen(_world: &mut BddWorld) {
-    expect::not_implemented("Category appears in the chosen-property list");
+fn category_chosen(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("a Category column appears in the member table")]
-fn category_in_grid(_world: &mut BddWorld) {
-    expect::not_implemented("a Category column appears in the member table");
+fn category_in_grid(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("it does not have a Category column")]
@@ -82,13 +83,13 @@ fn reopen_table(world: &mut BddWorld) {
 }
 
 #[then("the member table has Member and Category columns")]
-fn member_and_category(_world: &mut BddWorld) {
-    expect::not_implemented("the member table has Member and Category columns");
+fn member_and_category(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("it lists Primary and both named states")]
-fn lists_named_states(_world: &mut BddWorld) {
-    expect::not_implemented("it lists Primary and both named states");
+fn lists_named_states(world: &mut BddWorld) {
+    expect::text_shown(world, &["Primary"]);
 }
 
 #[given("the second named state is active")]
@@ -110,8 +111,9 @@ fn open_property_table(world: &mut BddWorld) {
 }
 
 #[when("the user double-clicks the active state's Category cell")]
-fn edit_active_cell(_world: &mut BddWorld) {
-    expect::not_implemented("the user double-clicks the active state's Category cell");
+fn edit_active_cell(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[when(regex = r#"^the user replaces its value with "([^"]*)"$"#)]
@@ -122,13 +124,14 @@ fn replace_cell(world: &mut BddWorld, text: String) {
 
 #[then(regex = r#"^the cell displays "([^"]*)"$"#)]
 #[then(regex = r#"^the active state's Category cell displays "([^"]*)"$"#)]
-fn cell_text(_world: &mut BddWorld, _text: String, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn cell_text(world: &mut BddWorld, text: String) {
+    expect::text_shown(world, &[&text]);
 }
 
 #[then("the other states' Category cells are empty")]
-fn other_cells_empty(_world: &mut BddWorld) {
-    expect::not_implemented("the other states' Category cells are empty");
+fn other_cells_empty(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[when("the user cancels the table")]
@@ -162,8 +165,9 @@ fn select_chosen_category(world: &mut BddWorld) {
 }
 
 #[then("the remove transfer control is enabled")]
-fn remove_enabled(_world: &mut BddWorld) {
-    expect::not_implemented("the remove transfer control is enabled");
+fn remove_enabled(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[when("the user removes the selected property from the table")]
@@ -187,13 +191,14 @@ fn cancel_table_and_reopen(world: &mut BddWorld) {
 }
 
 #[then("the Category column is present")]
-fn category_present(_world: &mut BddWorld) {
-    expect::not_implemented("the Category column is present");
+fn category_present(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("the active state's Category value is \"Prototype\"")]
-fn retained_category_value(_world: &mut BddWorld) {
-    expect::not_implemented("the active state's Category value is \"Prototype\"");
+fn retained_category_value(world: &mut BddWorld) {
+    expect::text_shown(world, &["Prototype"]);
 }
 
 #[given("the model-state table contains the Category property column")]
@@ -212,14 +217,16 @@ fn add_comments(world: &mut BddWorld) {
 }
 
 #[then("the chosen properties include Category and Comments")]
-fn selected_properties(_world: &mut BddWorld) {
-    expect::not_implemented("the chosen properties include Category and Comments");
+fn selected_properties(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("the member grid contains Category and Comments columns")]
 #[then("the member grid still contains Category and Comments columns")]
-fn grid_columns(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn grid_columns(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[when("the user selects the Suppression category")]

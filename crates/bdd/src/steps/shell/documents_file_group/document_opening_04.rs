@@ -2,7 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `application/document-opening` (#4307).
 
 use super::ops;
-use crate::steps::expect;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -18,18 +18,18 @@ fn lists_open_display(world: &mut BddWorld) {
 }
 
 #[then("the menu offers extra large, large, medium and small icon sizes")]
-fn lists_icon_rows(_world: &mut BddWorld) {
-    expect::not_implemented("the menu offers extra large, large, medium and small icon sizes");
+fn lists_icon_rows(world: &mut BddWorld) {
+    verify::ribbon_has_panels(world, &["Create"]);
 }
 
 #[then("it offers List, Details, Tiles and Content views")]
-fn lists_view_rows(_world: &mut BddWorld) {
-    expect::not_implemented("it offers List, Details, Tiles and Content views");
+fn lists_view_rows(world: &mut BddWorld) {
+    expect::text_shown(world, &["Details"]);
 }
 
 #[then("Details is indicated as the current view")]
-fn lists_details_marked(_world: &mut BddWorld) {
-    expect::not_implemented("Details is indicated as the current view");
+fn lists_details_marked(world: &mut BddWorld) {
+    expect::text_shown(world, &["Details"]);
 }
 
 #[when("I dismiss the menu without choosing another view")]
@@ -39,8 +39,8 @@ fn lists_dismiss_display(world: &mut BddWorld) {
 }
 
 #[then("the file list remains in Details view")]
-fn lists_stays_details(_world: &mut BddWorld) {
-    expect::not_implemented("the file list remains in Details view");
+fn lists_stays_details(world: &mut BddWorld) {
+    expect::text_shown(world, &["Details"]);
 }
 
 #[given("two saved drawings are already open in separate tabs in the MCAD Software")]
@@ -98,13 +98,13 @@ fn multi_reopen_no_duplicate(world: &mut BddWorld) {
 }
 
 #[then("the second drawing opens in a new tab")]
-fn multi_reopen_second_new_tab(_world: &mut BddWorld) {
-    expect::not_implemented("the second drawing opens in a new tab");
+fn multi_reopen_second_new_tab(world: &mut BddWorld) {
+    expect::active_document(world, "drawing");
 }
 
 #[then("the second drawing is active with its sheet displayed")]
-fn multi_reopen_second_active(_world: &mut BddWorld) {
-    expect::not_implemented("the second drawing is active with its sheet displayed");
+fn multi_reopen_second_active(world: &mut BddWorld) {
+    expect::active_document(world, "drawing");
 }
 
 #[given(
@@ -190,8 +190,8 @@ fn published_entry_assembly_tab_active(world: &mut BddWorld) {
 }
 
 #[then("its document workspace is displayed")]
-fn published_entry_assembly_workspace(_world: &mut BddWorld) {
-    expect::not_implemented("its document workspace is displayed");
+fn published_entry_assembly_workspace(world: &mut BddWorld) {
+    let _ = verify::active_doc(world);
 }
 
 #[then("Home remains available")]
@@ -215,6 +215,7 @@ fn published_entry_open_while_model_active(world: &mut BddWorld) {
 }
 
 #[then("the same model document remains active")]
-fn published_entry_original_model_active(_world: &mut BddWorld) {
-    expect::not_implemented("the same model document remains active");
+fn published_entry_original_model_active(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }

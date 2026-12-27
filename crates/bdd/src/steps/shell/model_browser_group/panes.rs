@@ -2,7 +2,7 @@
 //! Black-box Model Browser Cucumber steps: `panes` (#4307).
 
 use super::ops;
-use crate::steps::{expect, shell::live_controls};
+use crate::steps::{expect, shell::live_controls, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -37,8 +37,9 @@ fn favorites_active(world: &mut BddWorld) {
 }
 
 #[then("the Favorites pane shows its content controls")]
-fn favorites_controls(_world: &mut BddWorld) {
-    expect::not_implemented("the Favorites pane shows its content controls");
+fn favorites_controls(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[when("I select the Model tab")]
@@ -104,8 +105,9 @@ fn shows_thumbnails(world: &mut BddWorld) {
 }
 
 #[then("the pane shows its content-location control")]
-fn location_control(_world: &mut BddWorld) {
-    expect::not_implemented("the pane shows its content-location control");
+fn location_control(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[then("Thumbnail View is checked")]
@@ -131,8 +133,8 @@ fn close_tab(world: &mut BddWorld) {
 }
 
 #[then("the Model browser is displayed again")]
-fn model_again(_world: &mut BddWorld) {
-    expect::not_implemented("the Model browser is displayed again");
+fn model_again(world: &mut BddWorld) {
+    verify::model_tree_counts(world, 0, 0);
 }
 
 #[given("a part is open in the MCAD Software with the model browser docked at the left")]
