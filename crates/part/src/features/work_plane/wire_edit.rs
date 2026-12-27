@@ -40,11 +40,10 @@ pub(crate) fn edit_offset(
             "scalar distance or base_plane/direction args",
         ));
     }
-    let next_dist = resolve_offset_distance(doc, distance, req, has_scalar, flip)?;
-    let base = base_arg.unwrap_or_else(|| base.clone());
+    let distance = resolve_offset_distance(doc, distance, req, has_scalar, flip)?;
     Ok(PartFeatureDefinition::Offset {
-        base,
-        distance: next_dist,
+        base: base_arg.unwrap_or_else(|| base.clone()),
+        distance,
     })
 }
 
@@ -284,16 +283,19 @@ fn edit_axis_point_plane(
     normal: bool,
 ) -> Result<PartFeatureDefinition, DomainError> {
     let args = edit_args_obj(req)?;
-    reject_unsupported_choice(
-        args,
-        "edit workPlane",
-        "normal",
-        "Default",
-        "refs/axis/point",
-    )?;
+    let exp = "refs/axis/point";
+    reject_unsupported_choice(args, "edit workPlane", "normal", "Default", exp)?;
     if args.get("refs").is_some() {
         return parse_line_point(&json_str_list(args, "refs")?, normal);
     }
+    patch_axis_point_plane(def, args, normal)
+}
+
+fn patch_axis_point_plane(
+    def: &PartFeatureDefinition,
+    args: &Value,
+    normal: bool,
+) -> Result<PartFeatureDefinition, DomainError> {
     match (normal, def) {
         (false, PartFeatureDefinition::LineThroughPoint(d)) => {
             patch_line_point(d, args).map(PartFeatureDefinition::LineThroughPoint)
