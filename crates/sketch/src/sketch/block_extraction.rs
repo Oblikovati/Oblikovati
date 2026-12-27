@@ -34,11 +34,8 @@ impl Sketch2D {
             ..Default::default()
         };
         for constraint in &self.constraints {
-            let prepared = circular_compile::prepare_relation(
-                self,
-                &constraint.relation,
-                PlanarEquation::Coincident,
-            )?;
+            let eq = PlanarEquation::Coincident;
+            let prepared = circular_compile::prepare_relation(self, &constraint.relation, eq)?;
             if prepared.variables.iter().any(|c| columns.contains(c)) {
                 push_constraint_selection(&mut selection, constraint);
             }

@@ -122,7 +122,7 @@ impl SketchSolveOutcome {
             targets,
             fixed,
         };
-        Ok(self.pack_conditional_root(center, &box_rows, result, assumptions))
+        Ok(self.pack_conditional_root((center, &box_rows, result), assumptions))
     }
 
     fn evaluate_root_interval_rows(
@@ -166,11 +166,10 @@ impl SketchSolveOutcome {
 
     fn pack_conditional_root(
         &self,
-        center: Vec<f64>,
-        box_rows: &[super::SketchIntervalEquation],
-        result: krawczyk::RootCheck,
+        pack: RootPack<'_>,
         a: RootAssumptions<'_>,
     ) -> ConditionalSketchRoot {
+        let (center, box_rows, result) = pack;
         let relations = box_rows.iter().map(|r| (r.relation, r.equation)).collect();
         ConditionalSketchRoot {
             sketch: self.candidate().clone(),
@@ -187,6 +186,12 @@ impl SketchSolveOutcome {
         }
     }
 }
+
+type RootPack<'a> = (
+    Vec<f64>,
+    &'a [super::SketchIntervalEquation],
+    krawczyk::RootCheck,
+);
 
 struct RootAssumptions<'a> {
     bounds: &'a [[f64; 2]],
@@ -275,10 +280,7 @@ fn push_unique_source_target(
     targets: &mut Vec<SketchIntervalTarget>,
     evidence: &mut Vec<super::ConditionalParameterBound>,
 ) -> Result<(), String> {
-    if targets
-        .iter()
-        .any(|t| t.relation == relation && t.parameter == parameter)
-    {
+    if has_source_target(targets, relation, parameter) {
         return Ok(());
     }
     let bound = super::conditional_parameter_bound(parameters, parameter)?;
@@ -290,6 +292,16 @@ fn push_unique_source_target(
     });
     evidence.push(bound);
     Ok(())
+}
+
+fn has_source_target(
+    targets: &[SketchIntervalTarget],
+    relation: SketchRelationId,
+    parameter: u64,
+) -> bool {
+    targets
+        .iter()
+        .any(|t| t.relation == relation && t.parameter == parameter)
 }
 
 fn resolve_target_parameter(

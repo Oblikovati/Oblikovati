@@ -107,21 +107,33 @@ impl SketchPrimitiveCreation {
     ) -> Result<(), SketchError> {
         match self {
             Self::Line { .. } => geometry.add_line(id, [points[0], points[1]]),
+            Self::Circle { radius, .. } => geometry.add_circle(id, points[0], *radius),
+            _ => self.append_curved_geometry(geometry, id, points),
+        }
+    }
+
+    fn append_curved_geometry(
+        &self,
+        geometry: &mut Sketch2D,
+        id: SketchEntityId,
+        points: &[SketchEntityId],
+    ) -> Result<(), SketchError> {
+        match self {
             Self::Ellipse {
                 major_axis, radii, ..
-            } => {
-                let e = super::SketchEllipse2D::new(id, points[0], *major_axis, *radii)?;
-                geometry.add_ellipse(e)
-            }
-            Self::Circle { radius, .. } => geometry.add_circle(id, points[0], *radius),
+            } => geometry.add_ellipse(super::SketchEllipse2D::new(
+                id,
+                points[0],
+                *major_axis,
+                *radii,
+            )?),
             Self::Arc {
-                counter_clockwise: ccw,
-                ..
-            } => geometry.add_arc(id, points[0], [points[1], points[2]], *ccw),
+                counter_clockwise, ..
+            } => geometry.add_arc(id, points[0], [points[1], points[2]], *counter_clockwise),
             Self::Spline { kind, closed, .. } => {
-                let s = SketchSpline2D::new(id, points.to_vec(), *closed, *kind)?;
-                geometry.add_spline(s)
+                geometry.add_spline(SketchSpline2D::new(id, points.to_vec(), *closed, *kind)?)
             }
+            _ => Ok(()),
         }
     }
     fn construction(&self) -> bool {

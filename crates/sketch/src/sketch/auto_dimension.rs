@@ -101,19 +101,27 @@ fn infer_line_orientation(
     }
     let a = geometry.point(line.endpoints[0])?.position;
     let b = geometry.point(line.endpoints[1])?.position;
+    Ok(classify_line_orientation(line.id, a, b))
+}
+
+fn classify_line_orientation(
+    line: SketchEntityId,
+    a: [f64; 2],
+    b: [f64; 2],
+) -> Option<PlanarConstraint> {
     let (dx, dy) = ((b[0] - a[0]).abs(), (b[1] - a[1]).abs());
     let length = dx.hypot(dy);
     if length <= crate::tolerances::DIRECTION_TOL {
-        return Ok(None);
+        return None;
     }
     let tol = crate::tolerances::GEOMETRIC_COINCIDENCE_TOL * length.max(1.0);
-    Ok(if dy <= tol {
-        Some(PlanarConstraint::LineHorizontal { line: line.id })
+    if dy <= tol {
+        Some(PlanarConstraint::LineHorizontal { line })
     } else if dx <= tol {
-        Some(PlanarConstraint::LineVertical { line: line.id })
+        Some(PlanarConstraint::LineVertical { line })
     } else {
         None
-    })
+    }
 }
 
 fn collect_dimensions(
@@ -174,29 +182,32 @@ fn plan_line_dimension(
     if has_line_distance_dimension(geometry, line.endpoints) {
         return Ok(None);
     }
-    let (a, b) = (
-        geometry.point(line.endpoints[0])?.position,
-        geometry.point(line.endpoints[1])?.position,
-    );
+    let a = geometry.point(line.endpoints[0])?.position;
+    let b = geometry.point(line.endpoints[1])?.position;
+    Ok(build_line_dimension(line.endpoints, a, b, units))
+}
+
+fn build_line_dimension(
+    points: [SketchEntityId; 2],
+    a: [f64; 2],
+    b: [f64; 2],
+    units: &UnitsOfMeasure,
+) -> Option<AutoDimensionEntry> {
     let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
     let length = dx.hypot(dy);
     if length <= crate::tolerances::DIRECTION_TOL {
-        return Ok(None);
+        return None;
     }
     let offset = (length * 0.15).max(0.5);
     let text_point = [
         (a[0] + b[0]) * 0.5 - (dy / length) * offset,
         (a[1] + b[1]) * 0.5 + (dx / length) * offset,
     ];
-    let operands = MeasuredDimensionOperands::Distance {
-        points: line.endpoints,
+    let ops = MeasuredDimensionOperands::Distance {
+        points,
         measure: DistanceMeasure::Aligned,
     };
-    Ok(Some(AutoDimensionEntry {
-        operands: SketchDimensionalConstraintCreation::Measured(operands),
-        expression: format_length_expression(length, units),
-        text_point,
-    }))
+    Some(measured_entry(ops, length, text_point, units))
 }
 
 fn plan_arc_dimension(
@@ -214,13 +225,26 @@ fn plan_arc_dimension(
         return Ok(None);
     }
     let offset = (radius * 1.35).max(0.05);
-    Ok(Some(AutoDimensionEntry {
-        operands: SketchDimensionalConstraintCreation::Measured(
-            MeasuredDimensionOperands::Radius { curve: arc.id },
-        ),
-        expression: format_length_expression(radius, units),
-        text_point: [center[0] + offset, center[1] + offset],
-    }))
+    let place = [center[0] + offset, center[1] + offset];
+    Ok(Some(measured_entry(
+        MeasuredDimensionOperands::Radius { curve: arc.id },
+        radius,
+        place,
+        units,
+    )))
+}
+
+fn measured_entry(
+    operands: MeasuredDimensionOperands,
+    length: f64,
+    text_point: [f64; 2],
+    units: &UnitsOfMeasure,
+) -> AutoDimensionEntry {
+    AutoDimensionEntry {
+        operands: SketchDimensionalConstraintCreation::Measured(operands),
+        expression: format_length_expression(length, units),
+        text_point,
+    }
 }
 
 fn format_length_expression(working_length: f64, units: &UnitsOfMeasure) -> String {

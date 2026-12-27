@@ -31,9 +31,9 @@ impl Sketch2D {
         counter_clockwise: bool,
     ) -> Result<(), SketchError> {
         self.require_new_entity(id)?;
-        for point in [center, start, end] {
-            self.point(point)?;
-        }
+        [center, start, end]
+            .into_iter()
+            .try_for_each(|p| self.point(p).map(|_| ()))?;
         self.arcs.push(SketchArc2D {
             id,
             center,
