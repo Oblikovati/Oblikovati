@@ -17,7 +17,7 @@ pub(crate) fn append_symmetry_mirrors(
     let sym = part.symmetry_state();
     let Some((origin, normal)) = sym
         .enabled
-        .then(|| resolve_plane(evaluated, &sym.work_plane_ref))
+        .then(|| resolve_plane(part, evaluated, &sym.work_plane_ref))
         .flatten()
     else {
         return;
@@ -42,19 +42,48 @@ fn collect_mirrors(
         .collect()
 }
 
-fn resolve_plane(evaluated: &EvaluatedPart, plane_ref: &str) -> Option<([f64; 3], [f64; 3])> {
+fn resolve_plane(
+    part: &PartDocument,
+    evaluated: &EvaluatedPart,
+    plane_ref: &str,
+) -> Option<([f64; 3], [f64; 3])> {
     let trimmed = plane_ref.trim();
-    match trimmed.to_ascii_lowercase().as_str() {
-        "origin/plane/xy" | "xy" => Some(([0.0, 0.0, 0.0], [0.0, 0.0, 1.0])),
-        "origin/plane/xz" | "xz" => Some(([0.0, 0.0, 0.0], [0.0, 1.0, 0.0])),
-        "origin/plane/yz" | "yz" => Some(([0.0, 0.0, 0.0], [1.0, 0.0, 0.0])),
-        _ => {
-            let raw = trimmed.strip_prefix("workplane/")?;
-            let id: u64 = raw.parse().ok()?;
-            let plane = evaluated.datum_plane(DatumFeatureId(id)).ok()?;
-            Some((plane.recipe().origin, plane.normal()))
-        }
+    if let Some(origin) = resolve_origin_plane(trimmed) {
+        return Some(origin);
     }
+    if let Ok(index) = trimmed.parse::<i64>() {
+        let canonical = part.work_plane_reference(index).ok()?;
+        return resolve_plane(part, evaluated, &canonical);
+    }
+    let id = resolve_work_plane_id(part, trimmed)?;
+    let plane = evaluated.datum_plane(id).ok()?;
+    Some((plane.recipe().origin, plane.normal()))
+}
+
+fn resolve_origin_plane(trimmed: &str) -> Option<([f64; 3], [f64; 3])> {
+    match trimmed.to_ascii_lowercase().as_str() {
+        "origin/plane/xy" | "xy" | "xy plane" => Some(([0.0, 0.0, 0.0], [0.0, 0.0, 1.0])),
+        "origin/plane/xz" | "xz" | "xz plane" => Some(([0.0, 0.0, 0.0], [0.0, 1.0, 0.0])),
+        "origin/plane/yz" | "yz" | "yz plane" => Some(([0.0, 0.0, 0.0], [1.0, 0.0, 0.0])),
+        _ => None,
+    }
+}
+
+fn resolve_work_plane_id(part: &PartDocument, trimmed: &str) -> Option<DatumFeatureId> {
+    let lower = trimmed.to_ascii_lowercase();
+    let prefixes = ["workplane/", "workplane:", "plane/", "plane:"];
+    if let Some(id) = prefixes
+        .iter()
+        .find_map(|prefix| lower.strip_prefix(prefix))
+        .and_then(|raw| raw.parse::<u64>().ok())
+    {
+        return Some(DatumFeatureId(id));
+    }
+    part.features()
+        .features()
+        .iter()
+        .find(|f| f.definition().kind() == "work-plane" && f.name().eq_ignore_ascii_case(trimmed))
+        .map(|f| f.id())
 }
 
 fn matches_target(part: &PartDocument, sym: &SymmetryState, body_hex: Option<&str>) -> bool {
