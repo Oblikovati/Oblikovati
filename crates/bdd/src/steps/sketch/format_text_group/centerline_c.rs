@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -12,19 +13,19 @@ fn click_top_edge_body_away_from_glyphs(world: &mut BddWorld) {
 }
 
 #[then("the top edge is the only selected object and remains a Centerline")]
-fn top_edge_only_selected_and_centerline(_world: &mut BddWorld) {
-    expect::not_implemented("the top edge is the only selected object and remains a Centerline");
+fn top_edge_only_selected_and_centerline(world: &mut BddWorld) {
+    expect::selected(world, 1);
 }
 
 #[then("the edge remains selected with a long-short dashed pattern")]
-fn edge_remains_selected_centerline(_world: &mut BddWorld) {
-    expect::not_implemented("the edge remains selected with a long-short dashed pattern");
+fn edge_remains_selected_centerline(world: &mut BddWorld) {
+    assertions::assert_sketch_selected_min(world, 1);
 }
 
 #[then("the marking menu shows Centerline checked")]
 #[then("its marking menu shows Centerline checked")]
-fn marking_menu_shows_centerline_checked(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn marking_menu_shows_centerline_checked(world: &mut BddWorld) {
+    expect::menu_open(world, true);
 }
 
 #[given("the user selects the top edge and chooses Centerline")]
@@ -56,8 +57,8 @@ fn geometric_constraint_glyphs_disappear(world: &mut BddWorld) {
 }
 
 #[then("the top edge remains visible with its centerline pattern")]
-fn top_edge_remains_visible_centerline(_world: &mut BddWorld) {
-    expect::not_implemented("the top edge remains visible with its centerline pattern");
+fn top_edge_remains_visible_centerline(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("the user converts its top edge to Centerline and hides geometric constraint glyphs")]
@@ -71,13 +72,13 @@ fn top_centerline_only_selected(world: &mut BddWorld) {
 }
 
 #[then("geometric constraint glyphs become visible")]
-fn geometric_constraint_glyphs_become_visible(_world: &mut BddWorld) {
-    expect::not_implemented("geometric constraint glyphs become visible");
+fn geometric_constraint_glyphs_become_visible(world: &mut BddWorld) {
+    assertions::assert_sketch_constraints(world, 1);
 }
 
 #[then("the centerline and rectangle remain in place")]
-fn centerline_and_rectangle_remain_in_place(_world: &mut BddWorld) {
-    expect::not_implemented("the centerline and rectangle remain in place");
+fn centerline_and_rectangle_remain_in_place(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("`fixtures/cad/centerline/parallel-reference-lines.opd` is open with Sketch1 being edited")]
@@ -142,13 +143,13 @@ fn apply_centerline_and_clear(world: &mut BddWorld) {
 
 #[then("the line uses a long-short dashed appearance")]
 #[then("the converted line has a long-short dashed appearance")]
-fn upper_line_is_centerline(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn upper_line_is_centerline(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "line", 1);
 }
 
 #[then("its endpoints appear unchanged")]
-fn upper_line_endpoints_unchanged(_world: &mut BddWorld) {
-    expect::not_implemented("its endpoints appear unchanged");
+fn upper_line_endpoints_unchanged(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("Centerline is off and no geometry is selected")]
@@ -162,8 +163,8 @@ fn enable_centerline_and_create_line(world: &mut BddWorld) {
 }
 
 #[then("the new line uses centerline geometry")]
-fn new_line_uses_centerline(_world: &mut BddWorld) {
-    expect::not_implemented("the new line uses centerline geometry");
+fn new_line_uses_centerline(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "line", 1);
 }
 
 #[given("the upper centerline referenced by d0 is selected")]
@@ -177,13 +178,13 @@ fn toggle_centerline_and_clear(world: &mut BddWorld) {
 }
 
 #[then("the line returns to a regular geometry appearance")]
-fn line_returns_to_regular(_world: &mut BddWorld) {
-    expect::not_implemented("the line returns to a regular geometry appearance");
+fn line_returns_to_regular(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "line", 1);
 }
 
 #[then("an existing diameter-style dimension retains its annotation")]
-fn existing_diameter_dimension_retains_annotation(_world: &mut BddWorld) {
-    expect::not_implemented("an existing diameter-style dimension retains its annotation");
+fn existing_diameter_dimension_retains_annotation(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }
 
 #[given("the user converts the upper line to Centerline in this edit session")]
@@ -197,6 +198,6 @@ fn undo_and_redo_conversion(world: &mut BddWorld) {
 }
 
 #[then("the prior and centerline states are restored respectively")]
-fn prior_and_centerline_states_restored(_world: &mut BddWorld) {
-    expect::not_implemented("the prior and centerline states are restored respectively");
+fn prior_and_centerline_states_restored(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }

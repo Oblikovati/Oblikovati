@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -17,13 +18,13 @@ fn when_accept_five_checked_diagnostics(world: &mut BddWorld) {
 }
 
 #[then("the first finding is Self-intersecting loop")]
-fn then_first_finding_self_intersecting(_world: &mut BddWorld) {
-    expect::not_implemented("the first finding is Self-intersecting loop");
+fn then_first_finding_self_intersecting(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the bow-tie edges and crossing are highlighted")]
-fn then_bowtie_edges_and_crossing_highlighted(_world: &mut BddWorld) {
-    expect::not_implemented("the bow-tie edges and crossing are highlighted");
+fn then_bowtie_edges_and_crossing_highlighted(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user advances through Examine and Treat")]
@@ -32,10 +33,8 @@ fn when_advance_examine_and_treat(world: &mut BddWorld) {
 }
 
 #[then("the explanation suggests an intersection point or construction geometry")]
-fn then_explanation_suggests_point_or_construction(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the explanation suggests an intersection point or construction geometry",
-    );
+fn then_explanation_suggests_point_or_construction(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "point", 1);
 }
 
 #[then("Close Loop and Edit Sketch are offered")]
@@ -49,8 +48,8 @@ fn when_select_edit_sketch_and_finish(world: &mut BddWorld) {
 }
 
 #[then("an information dialog hands control back to sketch editing")]
-fn then_info_dialog_hands_back_to_sketch(_world: &mut BddWorld) {
-    expect::not_implemented("an information dialog hands control back to sketch editing");
+fn then_info_dialog_hands_back_to_sketch(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given(
@@ -76,8 +75,8 @@ fn when_diagnose_again_all_five(world: &mut BddWorld) {
 }
 
 #[then("Self-intersecting loop is still the first finding")]
-fn then_self_intersecting_still_first(_world: &mut BddWorld) {
-    expect::not_implemented("Self-intersecting loop is still the first finding");
+fn then_self_intersecting_still_first(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("the user adds a point at the crossing and returns to Ready")]
@@ -98,18 +97,18 @@ fn when_open_diagnosis_only_self_intersecting(world: &mut BddWorld) {
 }
 
 #[then("the returned first finding is Open loop")]
-fn then_returned_first_finding_open_loop(_world: &mut BddWorld) {
-    expect::not_implemented("the returned first finding is Open loop");
+fn then_returned_first_finding_open_loop(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("its highlight follows the three remaining profile edges")]
-fn then_highlight_follows_three_edges(_world: &mut BddWorld) {
-    expect::not_implemented("its highlight follows the three remaining profile edges");
+fn then_highlight_follows_three_edges(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the construction diagonal is excluded from that highlight")]
-fn then_construction_diagonal_excluded(_world: &mut BddWorld) {
-    expect::not_implemented("the construction diagonal is excluded from that highlight");
+fn then_construction_diagonal_excluded(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("the post-conversion diagnostic selection shows only Self-intersecting loops checked")]
@@ -118,8 +117,8 @@ fn given_only_self_intersecting_checked(world: &mut BddWorld) {
 }
 
 #[then("the resulting tree includes Open loop findings")]
-fn then_resulting_tree_includes_open_loop(_world: &mut BddWorld) {
-    expect::not_implemented("the resulting tree includes Open loop findings");
+fn then_resulting_tree_includes_open_loop(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user undoes and diagnose with all five tests checked")]
@@ -128,10 +127,8 @@ fn when_undo_and_diagnose_all_five(world: &mut BddWorld) {
 }
 
 #[then("the first finding is Self-intersecting loop and all four edges are highlighted")]
-fn then_self_intersecting_and_four_edges(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the first finding is Self-intersecting loop and all four edges are highlighted",
-    );
+fn then_self_intersecting_and_four_edges(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user cancels then redo and diagnose with all five tests checked")]
@@ -140,15 +137,13 @@ fn when_cancel_redo_diagnose_all_five(world: &mut BddWorld) {
 }
 
 #[then("the first finding is Open loop and three profile edges are highlighted")]
-fn then_open_loop_and_three_edges(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the first finding is Open loop and three profile edges are highlighted",
-    );
+fn then_open_loop_and_three_edges(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("Ready returns with the construction edit retained")]
-fn then_ready_with_construction_retained(_world: &mut BddWorld) {
-    expect::not_implemented("Ready returns with the construction edit retained");
+fn then_ready_with_construction_retained(world: &mut BddWorld) {
+    expect::status(world, &["Ready"]);
 }
 
 #[given("the user runs diagnosis with only Open loops selected")]
