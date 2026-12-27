@@ -5,6 +5,7 @@ use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::{assert_body_count_at_least, select_refs},
+        preview_view,
         shared::{
             assert_panel_closed, assert_text_visible, assert_widget_visible, click_part_widget,
             execute_part_command, right_click_part_widget,
@@ -26,8 +27,9 @@ fn start_ucs_and_select_vertex(world: &mut BddWorld) {
 }
 
 #[then("the MCAD Software displays a triad at the selected location")]
-fn displays_triad_at_selected_location(_world: &mut BddWorld) {
-    expect::not_implemented("the MCAD Software displays a triad at the selected location");
+fn displays_triad_at_selected_location(world: &mut BddWorld) {
+    expect::panel_open(world, &["UCS"], true);
+    preview_view::shown_on_a_side(world);
 }
 
 #[then("prompts for the X-axis direction")]

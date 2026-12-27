@@ -14,8 +14,8 @@ fn sweep_requests_a_profile(world: &mut BddWorld) {
 }
 
 #[then("the selected path remains")]
-fn sweep_keeps_its_path(_world: &mut BddWorld) {
-    expect::not_implemented("the selected path remains");
+fn sweep_keeps_its_path(world: &mut BddWorld) {
+    expect::text_shown(world, &["1 Curve"]);
 }
 
 #[when("the circular region is selected again")]
@@ -24,8 +24,9 @@ fn select_sweep_region(world: &mut BddWorld) {
 }
 
 #[then("1 Profile and the solid preview return")]
-fn sweep_profile_preview_returns(_world: &mut BddWorld) {
-    expect::not_implemented("1 Profile and the solid preview return");
+fn sweep_profile_preview_returns(world: &mut BddWorld) {
+    expect::text_shown(world, &["1 Profile"]);
+    crate::steps::part::preview_view::shown_on_a_side(world);
 }
 
 #[when("orientation selector style is changed to Dropdown")]
@@ -45,8 +46,8 @@ fn select_guide(world: &mut BddWorld) {
 }
 
 #[then("selects Rail or Surfaces is required")]
-fn guide_requires_geometry(_world: &mut BddWorld) {
-    expect::not_implemented("selects Rail or Surfaces is required");
+fn guide_requires_geometry(world: &mut BddWorld) {
+    expect::widget_enabled(world, &["OK"], false);
 }
 
 #[when("Fixed is selected")]
@@ -55,8 +56,9 @@ fn select_fixed(world: &mut BddWorld) {
 }
 
 #[then("a solid preview returns and OK is enabled")]
-fn fixed_preview_returns(_world: &mut BddWorld) {
-    expect::not_implemented("a solid preview returns and OK is enabled");
+fn fixed_preview_returns(world: &mut BddWorld) {
+    expect::widget_enabled(world, &["OK"], true);
+    crate::steps::part::preview_view::shown_on_a_side(world);
 }
 
 #[then("the Taper and Twist fields are absent")]
@@ -65,6 +67,7 @@ fn fixed_hides_angle_fields(world: &mut BddWorld) {
 }
 
 #[then("Sweep1 and one solid body remain")]
-fn accepted_orientation_is_fixed(_world: &mut BddWorld) {
-    expect::not_implemented("Sweep1 and one solid body remain");
+fn accepted_orientation_is_fixed(world: &mut BddWorld) {
+    expect::browser_rows(world, &["Sweep1"], true);
+    expect::solid_count(world, 1);
 }

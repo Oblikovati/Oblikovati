@@ -29,10 +29,8 @@ fn select_visible_sketch_line_tool(world: &mut BddWorld) {
 }
 
 #[then("the tool selector displays 1 Curve and the faces selector displays 14 Faces")]
-fn verify_1_curve_and_14_faces(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the tool selector displays 1 Curve and the faces selector displays 14 Faces",
-    );
+fn verify_1_curve_and_14_faces(world: &mut BddWorld) {
+    expect::text_shown(world, &["1 Curve", "14 Faces"]);
 }
 
 #[given(
@@ -49,10 +47,9 @@ fn accept_split(world: &mut BddWorld) {
 }
 
 #[then("Split1 appears in the model browser and new edges are visible on the model")]
-fn split1_appears_with_new_edges(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "Split1 appears in the model browser and new edges are visible on the model",
-    );
+fn split1_appears_with_new_edges(world: &mut BddWorld) {
+    expect::browser_rows(world, &["Split1"], true);
+    panel::healthy(world, "Split1");
 }
 
 #[when("the user double-clicks Split1")]
@@ -64,8 +61,9 @@ fn reopen_split1(world: &mut BddWorld) {
 }
 
 #[then("its properties reopen with the curve and 14 faces selected")]
-fn verify_reopened_curve_and_14_faces(_world: &mut BddWorld) {
-    expect::not_implemented("its properties reopen with the curve and 14 faces selected");
+fn verify_reopened_curve_and_14_faces(world: &mut BddWorld) {
+    expect::panel_open(world, &["Split"], true);
+    expect::text_shown(world, &["14"]);
 }
 
 #[given("the user creates Split1 using the open sketch line with All Faces enabled")]
@@ -90,8 +88,9 @@ fn select_one_planar_face(world: &mut BddWorld) {
 }
 
 #[then("the selector displays 1 Face and OK becomes enabled")]
-fn verify_1_face_and_ok_enabled(_world: &mut BddWorld) {
-    expect::not_implemented("the selector displays 1 Face and OK becomes enabled");
+fn verify_1_face_and_ok_enabled(world: &mut BddWorld) {
+    expect::text_shown(world, &["1 Face"]);
+    expect::widget_enabled(world, &["OK"], true);
 }
 
 #[then("the property panel closes and Split1 remains in the browser")]

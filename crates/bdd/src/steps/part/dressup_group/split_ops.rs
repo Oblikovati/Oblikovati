@@ -150,8 +150,9 @@ fn split_requests_tool_and_ok_disabled(world: &mut BddWorld) {
 }
 
 #[then("Tool shows one curve and OK is enabled")]
-fn tool_shows_one_curve_and_ok_enabled(_world: &mut BddWorld) {
-    expect::not_implemented("Tool shows one curve and OK is enabled");
+fn tool_shows_one_curve_and_ok_enabled(world: &mut BddWorld) {
+    expect::text_shown(world, &["1"]);
+    expect::widget_enabled(world, &["OK"], true);
 }
 
 #[when("the user clears the selected face")]

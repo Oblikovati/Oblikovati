@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Feature Properties (part 5: Revolve presets, edit breadcrumb, disclosure) (#4305).
 
-use crate::steps::expect;
 use crate::{
     steps::part::{
-        patterns_work_group::ops::{assert_feature_exists, model_tree, select_refs},
+        patterns_work_group::{
+            feature_properties_core::assert_viewport_exposed_beside_panel,
+            ops::{assert_feature_exists, model_tree, select_refs},
+        },
         preset_ops, preview_view,
         shared::{
             add_feature_wire, assert_panel_closed, assert_text_visible, assert_widget_visible,
@@ -47,8 +49,8 @@ fn footer_ok_cancel_and_apply_new(world: &mut BddWorld) {
 }
 
 #[then("the viewport remains visible for geometry selection and preview")]
-fn viewport_remains_visible(_world: &mut BddWorld) {
-    expect::not_implemented("the viewport remains visible for geometry selection and preview");
+fn viewport_remains_visible(world: &mut BddWorld) {
+    assert_viewport_exposed_beside_panel(world);
 }
 
 #[then("the model browser has no new committed feature")]

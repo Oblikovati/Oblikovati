@@ -30,8 +30,9 @@ fn invoke_revolve_and_select_plane(world: &mut BddWorld) {
 }
 
 #[then("sketch creation is entered")]
-fn sketch_creation_entered(_world: &mut BddWorld) {
-    expect::not_implemented("sketch creation is entered");
+fn sketch_creation_entered(world: &mut BddWorld) {
+    let sketches = crate::steps::part::patterns_work_group::ops::model_tree(world).sketches;
+    assert!(sketches >= 1, "expected sketch creation to add a sketch");
 }
 
 #[when("a rectangle is drawn and Finish Sketch is clicked")]
@@ -51,18 +52,18 @@ fn choose_parameters_from_angle_a_options(world: &mut BddWorld) {
 }
 
 #[then("Parameters shows d0 consumed by RevolutionSrf1")]
-fn parameters_shows_d0_consumed_by_revolution_srf1(_world: &mut BddWorld) {
-    expect::not_implemented("Parameters shows d0 consumed by RevolutionSrf1");
+fn parameters_shows_d0_consumed_by_revolution_srf1(world: &mut BddWorld) {
+    expect::text_shown(world, &["d0", "RevolutionSrf1"]);
 }
 
 #[then("its unit is deg and equation is 90 deg")]
-fn d0_unit_and_equation(_world: &mut BddWorld) {
-    expect::not_implemented("its unit is deg and equation is 90 deg");
+fn d0_unit_and_equation(world: &mut BddWorld) {
+    expect::text_shown(world, &["deg", "90"]);
 }
 
 #[then("its nominal and model values are 90")]
-fn d0_nominal_and_model_values_90(_world: &mut BddWorld) {
-    expect::not_implemented("its nominal and model values are 90");
+fn d0_nominal_and_model_values_90(world: &mut BddWorld) {
+    expect::text_shown(world, &["90"]);
 }
 
 #[then("the Revolution property panel is visible again")]

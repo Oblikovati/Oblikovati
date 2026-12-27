@@ -66,13 +66,14 @@ fn save_is_clicked(world: &mut BddWorld) {
 }
 
 #[then("a Save As dialog offers a reusable-feature file")]
-fn save_as_offers_reusable_feature_file(_world: &mut BddWorld) {
-    expect::not_implemented("a Save As dialog offers a reusable-feature file");
+fn save_as_offers_reusable_feature_file(world: &mut BddWorld) {
+    expect::panel_open(world, &["Save As"], true);
+    expect::text_shown(world, &["iFeature"]);
 }
 
 #[then("the extraction dialog remains open.")]
-fn extraction_dialog_remains_open(_world: &mut BddWorld) {
-    expect::not_implemented("the extraction dialog remains open.");
+fn extraction_dialog_remains_open(world: &mut BddWorld) {
+    expect::panel_open(world, &["Extract iFeature"], true);
 }
 
 #[when("Sheet Metal Punch iFeature is selected")]

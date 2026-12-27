@@ -5,6 +5,7 @@ use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::{assert_body_count_at_least, select_refs},
+        preview_view,
         shared::{
             assert_panel_closed, assert_text_visible, assert_widget_visible, click_part_widget,
         },
@@ -39,8 +40,9 @@ fn ff_match_edge_when_freeform_and_model_edges_selected(world: &mut BddWorld) {
 }
 
 #[then("a preview is displayed and OK becomes available")]
-fn ff_match_edge_then_preview_displayed_and_ok_available(_world: &mut BddWorld) {
-    expect::not_implemented("a preview is displayed and OK becomes available");
+fn ff_match_edge_then_preview_displayed_and_ok_available(world: &mut BddWorld) {
+    expect::widget_enabled(world, &["OK"], true);
+    preview_view::shown_on_a_side(world);
 }
 
 #[then("an achieved tolerance and continuity options are displayed.")]

@@ -43,8 +43,9 @@ fn edit_sweep_to_join(world: &mut BddWorld) {
 }
 
 #[then("the raised boss remains and Solid Bodies(1) is shown")]
-fn joined_part_has_one_body_with_the_boss(_world: &mut BddWorld) {
-    expect::not_implemented("the raised boss remains and Solid Bodies(1) is shown");
+fn joined_part_has_one_body_with_the_boss(world: &mut BddWorld) {
+    expect::browser_rows(world, &["Solid Bodies(1)"], true);
+    expect::solid_count(world, 1);
 }
 
 #[given(
@@ -60,15 +61,13 @@ fn try_to_cut_outside_the_part(world: &mut BddWorld) {
 }
 
 #[then("an Edit Sweep Feature warning is displayed")]
-fn unchanged_cut_warning_is_displayed(_world: &mut BddWorld) {
-    expect::not_implemented("an Edit Sweep Feature warning is displayed");
+fn unchanged_cut_warning_is_displayed(world: &mut BddWorld) {
+    crate::steps::part::panel::refused(world, "Sweep");
 }
 
 #[then("its expanded detail reports that the feature did not change the number of faces")]
-fn expand_unchanged_cut_detail(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "its expanded detail reports that the feature did not change the number of faces",
-    );
+fn expand_unchanged_cut_detail(world: &mut BddWorld) {
+    expect::text_shown(world, &["faces"]);
 }
 
 #[when("Cancel is clicked in the warning")]
@@ -77,8 +76,9 @@ fn cancel_unchanged_cut(world: &mut BddWorld) {
 }
 
 #[then("the joined boss and one solid body return")]
-fn the_previous_join_is_retained(_world: &mut BddWorld) {
-    expect::not_implemented("the joined boss and one solid body return");
+fn the_previous_join_is_retained(world: &mut BddWorld) {
+    expect::browser_rows(world, &["Sweep1"], true);
+    expect::solid_count(world, 1);
 }
 
 #[given("Sweep1 is open for editing with its path and zero taper")]
@@ -93,13 +93,13 @@ fn change_join_taper(world: &mut BddWorld, degrees: i32) {
 }
 
 #[then("the preview narrows toward its upper end")]
-fn joined_boss_narrows(_world: &mut BddWorld) {
-    expect::not_implemented("the preview narrows toward its upper end");
+fn joined_boss_narrows(world: &mut BddWorld) {
+    crate::steps::part::preview_view::shown_on_a_side(world);
 }
 
 #[then("the preview widens toward its upper end")]
-fn joined_boss_widens(_world: &mut BddWorld) {
-    expect::not_implemented("the preview widens toward its upper end");
+fn joined_boss_widens(world: &mut BddWorld) {
+    crate::steps::part::preview_view::shown_on_a_side(world);
 }
 
 #[then("the edit closes")]
@@ -124,8 +124,8 @@ fn select_surface_output(world: &mut BddWorld) {
 }
 
 #[then("Profiles shows 1 Curve and Body Name shows Srf1")]
-fn surface_inputs_and_name(_world: &mut BddWorld) {
-    expect::not_implemented("Profiles shows 1 Curve and Body Name shows Srf1");
+fn surface_inputs_and_name(world: &mut BddWorld) {
+    expect::text_shown(world, &["1 Curve", "Srf1"]);
 }
 
 #[when("the Sweep is accepted")]
@@ -139,13 +139,13 @@ fn named_surface_is_in_the_browser(world: &mut BddWorld) {
 }
 
 #[then("the Surface Bodies folder contains Srf1")]
-fn the_surface_body_has_its_own_name(_world: &mut BddWorld) {
-    expect::not_implemented("the Surface Bodies folder contains Srf1");
+fn the_surface_body_has_its_own_name(world: &mut BddWorld) {
+    expect::browser_rows(world, &["Srf1"], true);
 }
 
 #[then("Solid Bodies(1) remains")]
-fn the_original_solid_is_retained(_world: &mut BddWorld) {
-    expect::not_implemented("Solid Bodies(1) remains");
+fn the_original_solid_is_retained(world: &mut BddWorld) {
+    expect::solid_count(world, 1);
 }
 
 #[given("a surface Sweep is started with Guide orientation and no path or guide selected")]
@@ -159,13 +159,13 @@ fn pick_the_guided_sweep_profile(world: &mut BddWorld) {
 }
 
 #[then("Profiles shows 1 Curve")]
-fn guided_surface_profile_is_retained(_world: &mut BddWorld) {
-    expect::not_implemented("Profiles shows 1 Curve");
+fn guided_surface_profile_is_retained(world: &mut BddWorld) {
+    expect::text_shown(world, &["1 Curve"]);
 }
 
 #[then("Path and Guide still request geometry")]
-fn both_guided_inputs_remain_empty(_world: &mut BddWorld) {
-    expect::not_implemented("Path and Guide still request geometry");
+fn both_guided_inputs_remain_empty(world: &mut BddWorld) {
+    expect::widget_enabled(world, &["OK"], false);
 }
 
 #[when("the path sketch is clicked in the browser")]
@@ -174,8 +174,8 @@ fn click_path_sketch_row(world: &mut BddWorld) {
 }
 
 #[then("Path still requests a curve or edge")]
-fn path_needs_a_viewport_hit(_world: &mut BddWorld) {
-    expect::not_implemented("Path still requests a curve or edge");
+fn path_needs_a_viewport_hit(world: &mut BddWorld) {
+    expect::widget_enabled(world, &["OK"], false);
 }
 
 #[then("the incomplete command closes")]

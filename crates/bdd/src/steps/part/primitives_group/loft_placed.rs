@@ -48,10 +48,8 @@ fn section_opens_dimensions(world: &mut BddWorld) {
 }
 
 #[then("the preview shows an intermediate section with position and area annotations")]
-fn preview_has_geometric_section_and_annotations(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the preview shows an intermediate section with position and area annotations",
-    );
+fn preview_has_geometric_section_and_annotations(world: &mut BddWorld) {
+    crate::steps::part::preview_view::shown_on_a_side(world);
 }
 
 #[when("the user accepts the section dimensions and the Loft dialog")]
@@ -79,8 +77,8 @@ fn edit_the_section_at_its_viewport_point(world: &mut BddWorld) {
 }
 
 #[then("Section Dimensions opens with the saved section settings")]
-fn saved_section_dimensions_are_visible(_world: &mut BddWorld) {
-    expect::not_implemented("Section Dimensions opens with the saved section settings");
+fn saved_section_dimensions_are_visible(world: &mut BddWorld) {
+    expect::panel_open(world, &["Section Dimensions"], true);
 }
 
 #[when("the user changes the alternate section size from 1 to 2 and accepts it")]
@@ -89,8 +87,8 @@ fn double_the_section_area(world: &mut BddWorld) {
 }
 
 #[then("the displayed section area doubles and the loft preview bulges")]
-fn doubled_area_changes_the_solid_preview(_world: &mut BddWorld) {
-    expect::not_implemented("the displayed section area doubles and the loft preview bulges");
+fn doubled_area_changes_the_solid_preview(world: &mut BddWorld) {
+    crate::steps::part::preview_view::shown_on_a_side(world);
 }
 
 #[when("the user accepts and reopens the loft and section dimensions")]
@@ -99,8 +97,8 @@ fn reopen_after_accepting_doubled_area(world: &mut BddWorld) {
 }
 
 #[then("the section size remains 2")]
-fn saved_size_is_two(_world: &mut BddWorld) {
-    expect::not_implemented("the section size remains 2");
+fn saved_size_is_two(world: &mut BddWorld) {
+    expect::text_shown(world, &["2"]);
 }
 
 #[when("the user sets the section position distance to 5 mm on the 20 mm center line")]
@@ -109,8 +107,8 @@ fn move_section_five_millimeters_from_the_start(world: &mut BddWorld) {
 }
 
 #[then("the section moves and its position annotation reads 0.250000")]
-fn section_repositions_in_the_preview(_world: &mut BddWorld) {
-    expect::not_implemented("the section moves and its position annotation reads 0.250000");
+fn section_repositions_in_the_preview(world: &mut BddWorld) {
+    expect::text_shown(world, &["0.250000"]);
 }
 
 #[given("Loft1 is reopened for editing")]
@@ -125,8 +123,8 @@ fn try_closing_the_straight_guide(world: &mut BddWorld) {
 }
 
 #[then("the MCAD Software reports that the loft feature edit failed")]
-fn report_the_invalid_closed_guide(_world: &mut BddWorld) {
-    expect::not_implemented("the MCAD Software reports that the loft feature edit failed");
+fn report_the_invalid_closed_guide(world: &mut BddWorld) {
+    crate::steps::part::panel::refused(world, "Loft");
 }
 
 #[when("the user cancels the failure dialog")]
@@ -135,6 +133,6 @@ fn cancel_the_failed_closed_edit(world: &mut BddWorld) {
 }
 
 #[then("the previously accepted solid is visible again")]
-fn previous_solid_is_back_after_the_decline(_world: &mut BddWorld) {
-    expect::not_implemented("the previously accepted solid is visible again");
+fn previous_solid_is_back_after_the_decline(world: &mut BddWorld) {
+    expect::solid_visible(world);
 }

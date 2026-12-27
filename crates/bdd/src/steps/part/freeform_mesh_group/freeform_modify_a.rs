@@ -5,6 +5,7 @@ use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::{assert_body_count_at_least, select_refs},
+        preview_view,
         shared::{
             assert_panel_closed, assert_text_visible, assert_widget_disabled,
             assert_widget_visible, click_part_widget, execute_part_command,
@@ -66,8 +67,9 @@ fn ff_add_distance_then_distance_annotation_appears(world: &mut BddWorld) {
 }
 
 #[then("the dialog remains open with Entity active for another selection.")]
-fn ff_add_distance_then_dialog_remains_open_entity_active(_world: &mut BddWorld) {
-    expect::not_implemented("the dialog remains open with Entity active for another selection.");
+fn ff_add_distance_then_dialog_remains_open_entity_active(world: &mut BddWorld) {
+    expect::panel_open(world, &["Add Distance"], true);
+    expect::text_shown(world, &["Entity"]);
 }
 
 #[when("the Point, Edge, Face or Body filter is clicked")]
@@ -161,8 +163,9 @@ fn ff_thicken_when_selects_current_freeform_body(world: &mut BddWorld) {
 }
 
 #[then("a preview appears and OK is enabled")]
-fn ff_thicken_then_preview_appears_and_ok_enabled(_world: &mut BddWorld) {
-    expect::not_implemented("a preview appears and OK is enabled");
+fn ff_thicken_then_preview_appears_and_ok_enabled(world: &mut BddWorld) {
+    expect::widget_enabled(world, &["OK"], true);
+    preview_view::shown_on_a_side(world);
 }
 
 #[when("the user chooses Axis direction")]

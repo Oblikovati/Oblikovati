@@ -33,10 +33,8 @@ fn decal_is_opened(world: &mut BddWorld) {
 }
 
 #[then("the MCAD Software shows a tip requesting a visible 2D sketch with an inserted image.")]
-fn shows_image_sketch_tip(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the MCAD Software shows a tip requesting a visible 2D sketch with an inserted image.",
-    );
+fn shows_image_sketch_tip(world: &mut BddWorld) {
+    expect::text_shown(world, &["image"]);
 }
 
 #[given("the user extrudes the closed trapezoid 20 mm in the positive Z direction")]
@@ -74,8 +72,8 @@ fn user_selects_inserted_image(world: &mut BddWorld) {
 }
 
 #[then("the Image selector shows 1 Image.")]
-fn image_selector_shows_1_image(_world: &mut BddWorld) {
-    expect::not_implemented("the Image selector shows 1 Image.");
+fn image_selector_shows_1_image(world: &mut BddWorld) {
+    expect::text_shown(world, &["1 Image"]);
 }
 
 #[when("the user selects the sloped face")]
@@ -84,8 +82,9 @@ fn user_selects_sloped_face(world: &mut BddWorld) {
 }
 
 #[then("Face shows 1 Face and OK becomes enabled.")]
-fn face_shows_1_face_ok_enabled(_world: &mut BddWorld) {
-    expect::not_implemented("Face shows 1 Face and OK becomes enabled.");
+fn face_shows_1_face_ok_enabled(world: &mut BddWorld) {
+    expect::text_shown(world, &["1 Face"]);
+    expect::widget_enabled(world, &["OK"], true);
 }
 
 #[then("Wrap to Face is disabled for the selected face.")]
@@ -105,8 +104,9 @@ fn automatic_face_chain_enabled(world: &mut BddWorld) {
 }
 
 #[then("the properties close and Decal1 appears in the browser.")]
-fn properties_close_and_decal1_appears(_world: &mut BddWorld) {
-    expect::not_implemented("the properties close and Decal1 appears in the browser.");
+fn properties_close_and_decal1_appears(world: &mut BddWorld) {
+    expect::panel_open(world, &["Decal"], false);
+    expect::browser_rows(world, &["Decal1"], true);
 }
 
 #[given("the user creates Decal1 from the inserted image and the sloped face")]
@@ -120,10 +120,9 @@ fn user_double_clicks_decal1(world: &mut BddWorld) {
 }
 
 #[then("the properties show 1 Image and 1 Face with Automatic Face Chain checked.")]
-fn properties_show_saved_decal_state(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the properties show 1 Image and 1 Face with Automatic Face Chain checked.",
-    );
+fn properties_show_saved_decal_state(world: &mut BddWorld) {
+    expect::text_shown(world, &["1 Image", "1 Face"]);
+    expect::widget_checked(world, &["Automatic Face Chain"], true);
 }
 
 #[when("the user clears Automatic Face Chain and clicks Cancel")]
@@ -132,6 +131,6 @@ fn user_clears_chain_and_cancels(world: &mut BddWorld) {
 }
 
 #[then("the properties close.")]
-fn decal_properties_close(_world: &mut BddWorld) {
-    expect::not_implemented("the properties close.");
+fn decal_properties_close(world: &mut BddWorld) {
+    expect::panel_open(world, &["Decal"], false);
 }

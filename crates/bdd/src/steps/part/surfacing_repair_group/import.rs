@@ -24,10 +24,8 @@ fn disposable_import_fixture_in_3d_model(world: &mut BddWorld, relative: String)
 }
 
 #[then("the MCAD Software opens an Import file picker with a file type filter.")]
-fn opens_import_picker_with_filter(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the MCAD Software opens an Import file picker with a file type filter.",
-    );
+fn opens_import_picker_with_filter(world: &mut BddWorld) {
+    expect::panel_open(world, &["Import"], true);
 }
 
 #[given(expr = "the user opens Import and selects {string} in the picker")]
@@ -209,10 +207,9 @@ fn user_chooses_edit_import(world: &mut BddWorld) {
 }
 
 #[then("the Import panel reopens for that file and displays its reference options")]
-fn import_panel_reopens_with_reference_options(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the Import panel reopens for that file and displays its reference options",
-    );
+fn import_panel_reopens_with_reference_options(world: &mut BddWorld) {
+    expect::panel_open(world, &["Import"], true);
+    expect::text_shown(world, &["Reference"]);
 }
 
 #[then("the panel closes and the reference entry remains in the browser.")]

@@ -25,8 +25,9 @@ fn click_simplify(world: &mut BddWorld) {
 }
 
 #[then("the Properties panel displays presets and simplification controls.")]
-fn panel_displays_presets_and_controls(_world: &mut BddWorld) {
-    expect::not_implemented("the Properties panel displays presets and simplification controls.");
+fn panel_displays_presets_and_controls(world: &mut BddWorld) {
+    expect::panel_open(world, &["Simplify"], true);
+    expect::text_shown(world, &["Simplify"]);
 }
 
 #[given("Simplify is open with the moderate-detail preset active")]
@@ -101,8 +102,9 @@ fn double_click_simplify1_in_browser(world: &mut BddWorld) {
 }
 
 #[then("its properties reopen with size-based exclusion cleared")]
-fn reopened_with_size_exclusion_cleared(_world: &mut BddWorld) {
-    expect::not_implemented("its properties reopen with size-based exclusion cleared");
+fn reopened_with_size_exclusion_cleared(world: &mut BddWorld) {
+    expect::panel_open(world, &["Simplify"], true);
+    expect::widget_checked(world, &["Exclude Bodies by size"], false);
 }
 
 #[when("the user cancels editing")]

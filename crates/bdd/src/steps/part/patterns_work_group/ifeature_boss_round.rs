@@ -25,8 +25,9 @@ fn boss_round_item_is_selected(world: &mut BddWorld) {
 }
 
 #[then("Insert iFeature opens and prompts for a planar face")]
-fn insert_ifeature_opens_and_prompts_for_planar_face(_world: &mut BddWorld) {
-    expect::not_implemented("Insert iFeature opens and prompts for a planar face");
+fn insert_ifeature_opens_and_prompts_for_planar_face(world: &mut BddWorld) {
+    expect::panel_open(world, &["Insert iFeature"], true);
+    expect::text_shown(world, &["Plane"]);
 }
 
 #[when("the 40 by 30 mm planar end face is selected")]

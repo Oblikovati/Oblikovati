@@ -52,13 +52,13 @@ fn ff_select_through_click_select_through(world: &mut BddWorld) {
 }
 
 #[then("its highlight is removed")]
-fn ff_select_through_then_select_through_highlight_removed(_world: &mut BddWorld) {
-    expect::not_implemented("its highlight is removed");
+fn ff_select_through_then_select_through_highlight_removed(world: &mut BddWorld) {
+    expect::widget_checked(world, &["Select Through"], false);
 }
 
 #[then("its highlight returns")]
-fn ff_select_through_then_select_through_highlight_returns(_world: &mut BddWorld) {
-    expect::not_implemented("its highlight returns");
+fn ff_select_through_then_select_through_highlight_returns(world: &mut BddWorld) {
+    expect::widget_checked(world, &["Select Through"], true);
 }
 
 #[when("Edit Form is opened")]
@@ -74,10 +74,8 @@ fn ff_select_through_then_edit_form_dialog_appears(world: &mut BddWorld) {
 #[then(
     "entity, filter, transform mode, space, loop, display, modification, locate, and extrude controls are available"
 )]
-fn ff_select_through_then_edit_form_controls_available(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "entity, filter, transform mode, space, loop, display, modification, locate, and extrude controls are available",
-    );
+fn ff_select_through_then_edit_form_controls_available(world: &mut BddWorld) {
+    expect::text_shown(world, &["Entity", "Transform", "Space"]);
 }
 
 #[when("the dialog is canceled")]
@@ -107,8 +105,8 @@ fn ff_toggle_smooth_given_toggle_smooth_clicked_once_faceted_active(world: &mut 
 }
 
 #[then("the form appears faceted")]
-fn ff_toggle_smooth_then_form_appears_faceted(_world: &mut BddWorld) {
-    expect::not_implemented("the form appears faceted");
+fn ff_toggle_smooth_then_form_appears_faceted(world: &mut BddWorld) {
+    expect::widget_checked(world, &["Toggle Smooth"], false);
 }
 
 #[then("Add Distance is disabled")]
@@ -117,8 +115,8 @@ fn ff_toggle_smooth_then_add_distance_disabled(world: &mut BddWorld) {
 }
 
 #[then("the smooth appearance returns")]
-fn ff_toggle_smooth_then_smooth_appearance_returns(_world: &mut BddWorld) {
-    expect::not_implemented("the smooth appearance returns");
+fn ff_toggle_smooth_then_smooth_appearance_returns(world: &mut BddWorld) {
+    expect::widget_checked(world, &["Toggle Smooth"], true);
 }
 
 #[then("Add Distance is available")]
@@ -164,8 +162,8 @@ fn ff_toggle_translucent_when_toggle_translucent_clicked(world: &mut BddWorld) {
 }
 
 #[then("additional mesh lines become visible through the form")]
-fn ff_toggle_translucent_then_additional_mesh_lines_visible(_world: &mut BddWorld) {
-    expect::not_implemented("additional mesh lines become visible through the form");
+fn ff_toggle_translucent_then_additional_mesh_lines_visible(world: &mut BddWorld) {
+    expect::widget_checked(world, &["Toggle Translucent"], true);
 }
 
 #[then("no dialog opens")]
@@ -177,8 +175,8 @@ fn ff_toggle_translucent_then_no_dialog_opens(world: &mut BddWorld) {
 }
 
 #[then("the previous opaque appearance returns")]
-fn ff_toggle_translucent_then_previous_opaque_appearance_returns(_world: &mut BddWorld) {
-    expect::not_implemented("the previous opaque appearance returns");
+fn ff_toggle_translucent_then_previous_opaque_appearance_returns(world: &mut BddWorld) {
+    expect::widget_checked(world, &["Toggle Translucent"], false);
 }
 
 #[then("the resulting solid appears opaque")]

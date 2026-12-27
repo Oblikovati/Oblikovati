@@ -126,8 +126,9 @@ fn click_ok_and_reopen_offsetsrf1(world: &mut BddWorld) {
 }
 
 #[then("Specified and 1,0 % are displayed with a validation indicator and OK disabled")]
-fn specified_one_comma_zero_percent_invalid(_world: &mut BddWorld) {
-    expect::not_implemented(NO_APPROXIMATION);
+fn specified_one_comma_zero_percent_invalid(world: &mut BddWorld) {
+    expect::text_shown(world, &["Specified", "1,0 %"]);
+    expect::widget_enabled(world, &["OK"], false);
 }
 
 #[when("the user turns off Allow Approximation")]
@@ -136,8 +137,9 @@ fn turn_off_allow_approximation(_world: &mut BddWorld) {
 }
 
 #[then("the Type and Tolerance controls disappear and OK is enabled")]
-fn type_and_tolerance_disappear_ok_enabled(_world: &mut BddWorld) {
-    expect::not_implemented(NO_APPROXIMATION);
+fn type_and_tolerance_disappear_ok_enabled(world: &mut BddWorld) {
+    expect::text_absent(world, &["Type", "Tolerance"]);
+    expect::widget_enabled(world, &["OK"], true);
 }
 
 #[given("the cylindrical side face is selected in solid Thicken")]

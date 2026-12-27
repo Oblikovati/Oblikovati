@@ -112,8 +112,9 @@ fn stitch_surface1_and_srf4_appear(world: &mut BddWorld) {
 
 #[then("remaining free edges are listed")]
 #[then("the remaining free-edge list is populated.")]
-fn remaining_free_edges_are_listed(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn remaining_free_edges_are_listed(world: &mut BddWorld) {
+    expect::panel_open(world, &["Stitch"], true);
+    expect::text_shown(world, &["Free"]);
 }
 
 #[given(

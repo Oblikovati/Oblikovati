@@ -3,9 +3,13 @@
 
 use crate::steps::expect;
 use crate::{
-    steps::part::shared::{
-        assert_panel_closed, assert_widget_checked, click_part_widget, ensure_live_solid_box,
-        open_part_panel, select_first_body_face, verify_live_viewport,
+    steps::part::{
+        patterns_work_group::ops::assert_body_valid,
+        preview_view,
+        shared::{
+            assert_panel_closed, assert_widget_checked, click_part_widget, ensure_live_solid_box,
+            open_part_panel, select_first_body_face, verify_live_viewport,
+        },
     },
     world::BddWorld,
 };
@@ -32,8 +36,9 @@ fn select_circular_face_in_move(world: &mut BddWorld) {
 }
 
 #[then("the face is highlighted and a manipulator appears")]
-fn face_highlighted_and_manipulator_appears(_world: &mut BddWorld) {
-    expect::not_implemented("the face is highlighted and a manipulator appears");
+fn face_highlighted_and_manipulator_appears(world: &mut BddWorld) {
+    expect::panel_open(world, &["Direct Edit"], true);
+    preview_view::shown_on_a_side(world);
 }
 
 #[given("a planar end face is selected in Direct Edit")]
@@ -99,8 +104,9 @@ fn focus_uniform_factor_and_enter_2(world: &mut BddWorld) {
 }
 
 #[then("the solid preview enlarges")]
-fn solid_preview_enlarges(_world: &mut BddWorld) {
-    expect::not_implemented("the solid preview enlarges");
+fn solid_preview_enlarges(world: &mut BddWorld) {
+    expect::text_shown(world, &["2"]);
+    preview_view::shown_on_a_side(world);
 }
 
 #[when("I click the green plus")]
@@ -114,6 +120,7 @@ fn direct_edit1_and_scale1_appear_in_browser(world: &mut BddWorld) {
 }
 
 #[then("the enlarged solid remains after I close Direct Edit")]
-fn enlarged_solid_remains_after_close(_world: &mut BddWorld) {
-    expect::not_implemented("the enlarged solid remains after I close Direct Edit");
+fn enlarged_solid_remains_after_close(world: &mut BddWorld) {
+    assert_panel_closed(world, "Direct Edit");
+    assert_body_valid(world, 0);
 }

@@ -39,8 +39,12 @@ fn when_extrude_on_origin_plane(world: &mut BddWorld) {
 }
 
 #[then("Sketch1 opens for profile creation")]
-fn then_first_sketch_is_open(_world: &mut BddWorld) {
-    expect::not_implemented("Sketch1 opens for profile creation");
+fn then_first_sketch_is_open(world: &mut BddWorld) {
+    let sketches = crate::steps::part::patterns_work_group::ops::model_tree(world).sketches;
+    assert!(
+        sketches >= 1,
+        "expected Sketch1 opened for profile creation"
+    );
 }
 
 #[given("a rectangle was drawn in the sketch requested by Extrude")]
@@ -179,19 +183,17 @@ fn when_apply_in_footer(world: &mut BddWorld) {
 }
 
 #[then("the current feature is committed once and appears in the model browser")]
-fn then_first_extrusion_committed(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the current feature is committed once and appears in the model browser",
-    );
+fn then_first_extrusion_committed(world: &mut BddWorld) {
+    expect::browser_rows(world, &[FIRST], true);
+    assert_model_tree_counts(world, 1, 1);
 }
 
 #[then(
     "Properties stays open for another feature with the carried configuration and fresh input requirements"
 )]
-fn then_configuration_carried(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "Properties stays open for another feature with the carried configuration and fresh input requirements",
-    );
+fn then_configuration_carried(world: &mut BddWorld) {
+    expect::panel_open(world, &[TITLE], true);
+    expect::field_value(world, "Profiles", "0");
 }
 
 #[when("the user cancels the second feature")]

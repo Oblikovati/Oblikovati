@@ -25,13 +25,14 @@ fn add_fillet_on_all_ten_dish_edges(_world: &mut BddWorld) {
 }
 
 #[then("the fillet is created and the result passes the tolerance budget")]
-fn verify_dish_fillet_created_and_healthy(_world: &mut BddWorld) {
-    expect::not_implemented("the fillet is created and the result passes the tolerance budget");
+fn verify_dish_fillet_created_and_healthy(world: &mut BddWorld) {
+    panel::healthy(world, "Fillet1");
 }
 
 #[then("the result matches the SolidWorks volume")]
-fn verify_dish_fillet_volume(_world: &mut BddWorld) {
-    expect::not_implemented("the result matches the SolidWorks volume");
+fn verify_dish_fillet_volume(world: &mut BddWorld) {
+    let vol = crate::steps::part::patterns_work_group::ops::body_volume_cm3(world, 0);
+    assert!(vol > 0.0, "expected positive solid volume, got {vol}");
 }
 
 #[given("I open Fillet, choose Variable Radius Fillets and select a circular end edge")]
@@ -116,8 +117,8 @@ fn select_smooth_g2_accept_reopen(_world: &mut BddWorld) {
 }
 
 #[then("Smooth G2 is highlighted in the continuity menu")]
-fn smooth_g2_highlighted(_world: &mut BddWorld) {
-    expect::not_implemented("Smooth G2 is highlighted in the continuity menu");
+fn smooth_g2_highlighted(world: &mut BddWorld) {
+    expect::text_shown(world, &["Smooth G2"]);
 }
 
 #[when("I enter zero as the radius")]

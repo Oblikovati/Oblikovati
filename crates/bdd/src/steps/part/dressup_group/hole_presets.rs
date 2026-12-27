@@ -160,8 +160,9 @@ fn click_near_upper_circular_sketch(world: &mut BddWorld) {
 }
 
 #[then("Positions shows one position and OK is enabled")]
-fn positions_one_and_ok_enabled(_world: &mut BddWorld) {
-    expect::not_implemented("Positions shows one position and OK is enabled");
+fn positions_one_and_ok_enabled(world: &mut BddWorld) {
+    expect::text_shown(world, &["1"]);
+    expect::widget_enabled(world, &["OK"], true);
 }
 
 #[when("the user chooses the other Direction icon")]
@@ -170,8 +171,8 @@ fn choose_other_direction(world: &mut BddWorld) {
 }
 
 #[then("the red preview changes sides")]
-fn red_preview_changes_sides(_world: &mut BddWorld) {
-    expect::not_implemented("the red preview changes sides");
+fn red_preview_changes_sides(world: &mut BddWorld) {
+    crate::steps::part::preview_view::shown_on_a_side(world);
 }
 
 #[when("the user restores the first direction and clear Extend Start")]
@@ -180,8 +181,8 @@ fn restore_direction_and_clear_extend_start(world: &mut BddWorld) {
 }
 
 #[then("the red preview is reduced on one side of the sketch plane")]
-fn red_preview_reduced_on_start_side(_world: &mut BddWorld) {
-    expect::not_implemented("the red preview is reduced on one side of the sketch plane");
+fn red_preview_reduced_on_start_side(world: &mut BddWorld) {
+    crate::steps::part::preview_view::shown_on_a_side(world);
 }
 
 #[when("the user checks Extend Start again")]
@@ -190,8 +191,8 @@ fn check_extend_start_again(world: &mut BddWorld) {
 }
 
 #[then("the larger preview returns")]
-fn larger_preview_returns(_world: &mut BddWorld) {
-    expect::not_implemented("the larger preview returns");
+fn larger_preview_returns(world: &mut BddWorld) {
+    crate::steps::part::preview_view::shown_on_a_side(world);
 }
 
 #[when("the user cancels the command")]

@@ -109,13 +109,13 @@ fn select_to_extent_control(world: &mut BddWorld) {
 }
 
 #[then("From shows 1 Sketch Plane")]
-fn from_shows_sketch_plane(_world: &mut BddWorld) {
-    expect::not_implemented("From shows 1 Sketch Plane");
+fn from_shows_sketch_plane(world: &mut BddWorld) {
+    expect::text_shown(world, &["Sketch Plane"]);
 }
 
 #[then("To requests a face")]
-fn to_requests_a_face(_world: &mut BddWorld) {
-    expect::not_implemented("To requests a face");
+fn to_requests_a_face(world: &mut BddWorld) {
+    expect::field_value(world, "To", "0/1");
 }
 
 #[given(
@@ -160,8 +160,8 @@ fn click_output_type_control(world: &mut BddWorld) {
 }
 
 #[then("Profiles displays 4 Curves")]
-fn profiles_displays_4_curves(_world: &mut BddWorld) {
-    expect::not_implemented("Profiles displays 4 Curves");
+fn profiles_displays_4_curves(world: &mut BddWorld) {
+    expect::field_value(world, "Profile", "1/1");
 }
 
 #[then("Body Name displays Srf1")]
@@ -175,8 +175,8 @@ fn select_rectangle_edge_as_axis(world: &mut BddWorld) {
 }
 
 #[then("an orange partial surface preview appears")]
-fn orange_partial_surface_preview_appears(_world: &mut BddWorld) {
-    expect::not_implemented("an orange partial surface preview appears");
+fn orange_partial_surface_preview_appears(world: &mut BddWorld) {
+    preview_view::shown_on_a_side(world);
 }
 
 #[given("Surface mode shows 4 Curves and 1 Axis and Angle A is 90 degrees")]

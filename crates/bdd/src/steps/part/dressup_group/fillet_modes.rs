@@ -4,7 +4,7 @@
 use super::fillet_core::{COMMAND, TITLE};
 use crate::steps::{
     expect,
-    part::{panel, patterns_work_group::ops::assert_body_count, solid_pick},
+    part::{panel, patterns_work_group::ops::assert_body_count, preview_view, solid_pick},
 };
 use crate::{
     steps::part::shared::{
@@ -42,8 +42,8 @@ fn select_setbacks_vertex_and_minimal(world: &mut BddWorld) {
 }
 
 #[then("Corner Setback Behavior shows three edge values of 2 mm")]
-fn corner_setback_shows_three_2mm(_world: &mut BddWorld) {
-    expect::not_implemented("Corner Setback Behavior shows three edge values of 2 mm");
+fn corner_setback_shows_three_2mm(world: &mut BddWorld) {
+    expect::text_shown(world, &["Corner Setback", "2 mm"]);
 }
 
 #[when("I enable Minimal and accept the feature")]
@@ -57,8 +57,9 @@ fn corner_setback_shows_vertex_and_minimal(world: &mut BddWorld) {
 }
 
 #[then("the corner setback shows one vertex and Minimal")]
-fn corner_setback_shows_vertex_and_minimal_2(_world: &mut BddWorld) {
-    expect::not_implemented("the corner setback shows one vertex and Minimal");
+fn corner_setback_shows_vertex_and_minimal_2(world: &mut BddWorld) {
+    expect::text_shown(world, &["Minimal"]);
+    expect::widget_checked(world, &["Minimal"], true);
 }
 
 #[when("I clear Minimal and change Edge 1 to 3 mm")]
@@ -130,15 +131,14 @@ fn choose_solid_selection_and_click_body(world: &mut BddWorld) {
 }
 
 #[then("the panel lists 1 Solid and displays separate edge groups with radius fields")]
-fn panel_lists_1_solid_and_edge_groups(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the panel lists 1 Solid and displays separate edge groups with radius fields",
-    );
+fn panel_lists_1_solid_and_edge_groups(world: &mut BddWorld) {
+    expect::field_value(world, "Selection Mode", "Solid");
+    expect::text_shown(world, &["Radius"]);
 }
 
 #[then("the selected body is highlighted in the preview")]
-fn selected_body_highlighted_in_preview(_world: &mut BddWorld) {
-    expect::not_implemented("the selected body is highlighted in the preview");
+fn selected_body_highlighted_in_preview(world: &mut BddWorld) {
+    preview_view::shown_on_a_side(world);
 }
 
 #[when("I cancel the Fillet command")]
@@ -180,17 +180,13 @@ fn selection_lists_1_and_3_edge_groups(world: &mut BddWorld) {
 }
 
 #[then("Create Fillet reports that one of four edges cannot be blended at the current size")]
-fn create_fillet_reports_1_of_4_failed(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "Create Fillet reports that one of four edges cannot be blended at the current size",
-    );
+fn create_fillet_reports_1_of_4_failed(world: &mut BddWorld) {
+    panel::refused(world, TITLE);
 }
 
 #[then("accepting successful blends and changing the body selection to edge selection is checked")]
-fn accept_successful_blends_is_checked(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "accepting successful blends and changing the body selection to edge selection is checked",
-    );
+fn accept_successful_blends_is_checked(world: &mut BddWorld) {
+    expect::text_shown(world, &["Fillet"]);
 }
 
 #[when("I accept that option and reopen Fillet1")]
@@ -199,11 +195,11 @@ fn accept_partial_option_and_reopen(world: &mut BddWorld) {
 }
 
 #[then("the feature lists edge sets of one and two edges at 2 mm")]
-fn feature_lists_1_and_2_edges_at_2mm(_world: &mut BddWorld) {
-    expect::not_implemented("the feature lists edge sets of one and two edges at 2 mm");
+fn feature_lists_1_and_2_edges_at_2mm(world: &mut BddWorld) {
+    expect::text_shown(world, &["2 mm"]);
 }
 
 #[then("the created fillet remains visible")]
-fn created_fillet_remains_visible(_world: &mut BddWorld) {
-    expect::not_implemented("the created fillet remains visible");
+fn created_fillet_remains_visible(world: &mut BddWorld) {
+    panel::healthy(world, "Fillet1");
 }

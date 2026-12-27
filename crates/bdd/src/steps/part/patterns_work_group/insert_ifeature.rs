@@ -24,8 +24,9 @@ fn insert_ifeature_selected_from_3d_model_search(world: &mut BddWorld) {
 }
 
 #[then("an Open dialog filters for reusable-feature files")]
-fn open_dialog_filters_for_reusable_feature_files(_world: &mut BddWorld) {
-    expect::not_implemented("an Open dialog filters for reusable-feature files");
+fn open_dialog_filters_for_reusable_feature_files(world: &mut BddWorld) {
+    expect::panel_open(world, &["Open"], true);
+    expect::text_shown(world, &["iFeature"]);
 }
 
 #[when("Pocket_rectangular_2_fillets is selected")]

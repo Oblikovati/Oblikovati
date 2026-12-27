@@ -5,6 +5,7 @@ use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::{select_refs, work_surface_count},
+        preview_view,
         shared::{
             assert_panel_closed, assert_text_visible, assert_widget_disabled,
             assert_widget_visible, click_part_widget, execute_part_command,
@@ -57,8 +58,9 @@ fn fmf_zero_displayed_red_and_ok_apply_disabled(world: &mut BddWorld) {
 }
 
 #[then("the existing preview remains visible.")]
-fn fmf_existing_preview_remains_visible(_world: &mut BddWorld) {
-    expect::not_implemented("the existing preview remains visible.");
+fn fmf_existing_preview_remains_visible(world: &mut BddWorld) {
+    expect::panel_open(world, &["Fit Mesh Face"], true);
+    preview_view::shown_on_a_side(world);
 }
 
 #[when("I replace Tolerance with 0")]
@@ -175,8 +177,9 @@ fn fmf_activate_mesh_facets_and_click_triangle(world: &mut BddWorld) {
 }
 
 #[then("the triangle is highlighted.")]
-fn fmf_triangle_is_highlighted(_world: &mut BddWorld) {
-    expect::not_implemented("the triangle is highlighted.");
+fn fmf_triangle_is_highlighted(world: &mut BddWorld) {
+    expect::panel_open(world, &["Fit Mesh Face"], true);
+    preview_view::shown_on_a_side(world);
 }
 
 #[given("the user selects a triangular facet using the ring-shaped icon")]
@@ -191,6 +194,7 @@ fn fmf_choose_planar_icon(world: &mut BddWorld) {
 }
 
 #[then("the selection remains and a rectangular preview appears")]
-fn fmf_selection_remains_and_rectangular_preview(_world: &mut BddWorld) {
-    expect::not_implemented("the selection remains and a rectangular preview appears");
+fn fmf_selection_remains_and_rectangular_preview(world: &mut BddWorld) {
+    expect::widget_enabled(world, &["OK"], true);
+    preview_view::shown_on_a_side(world);
 }

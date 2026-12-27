@@ -95,8 +95,9 @@ fn edit_is_clicked(world: &mut BddWorld) {
 }
 
 #[then("the Replace Face dialog returns with selections visible")]
-fn replace_face_dialog_returns_with_selections(_world: &mut BddWorld) {
-    expect::not_implemented("the Replace Face dialog returns with selections visible");
+fn replace_face_dialog_returns_with_selections(world: &mut BddWorld) {
+    expect::panel_open(world, &["Replace Face"], true);
+    expect::text_shown(world, &["Existing Faces", "New Faces"]);
 }
 
 #[then("the Replace Face dialog closes.")]

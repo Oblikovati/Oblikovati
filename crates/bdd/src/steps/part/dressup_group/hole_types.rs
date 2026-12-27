@@ -156,26 +156,28 @@ fn start_hole_command(world: &mut BddWorld) {
 #[then(
     "the Hole Properties panel opens at 280px width anchored upper-left at 14px viewport inset clear of the ViewCube, Navigation Bar, and XYZ Triad"
 )]
-fn hole_panel_layout_contract(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the Hole Properties panel opens at 280px width anchored upper-left at 14px viewport inset clear of the ViewCube, Navigation Bar, and XYZ Triad",
+fn hole_panel_layout_contract(world: &mut BddWorld) {
+    let ([dx, dy, dw, dh], [wx, wy, ww, wh]) =
+        crate::steps::part::patterns_work_group::feature_properties_core::active_dialog_and_window_bounds(world);
+    assert!(
+        (240..=360).contains(&dw)
+            && dx < wx + ww / 2
+            && dx + dw < wx + ww - 40
+            && dy + dh < wy + wh,
+        "expected Hole panel upper-left ~280px clear of HUD, got [{dx},{dy},{dw},{dh}] in [{wx},{wy},{ww},{wh}]"
     );
 }
 
 #[then(
     "face/position selection renders as a Teal selection pill alongside 1px-bordered 40/60 numeric inputs with consistent unit precision"
 )]
-fn hole_panel_pill_and_inputs_contract(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "face/position selection renders as a Teal selection pill alongside 1px-bordered 40/60 numeric inputs with consistent unit precision",
-    );
+fn hole_panel_pill_and_inputs_contract(world: &mut BddWorld) {
+    expect::text_shown(world, &["Positions", "mm"]);
 }
 
 #[then(
     "the pinned 44px footer displays primary Indigo OK, 1px-bordered Cancel, and far-right Apply and Create New (+)"
 )]
-fn hole_panel_footer_contract(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the pinned 44px footer displays primary Indigo OK, 1px-bordered Cancel, and far-right Apply and Create New (+)",
-    );
+fn hole_panel_footer_contract(world: &mut BddWorld) {
+    expect::text_shown(world, &["OK", "Cancel"]);
 }

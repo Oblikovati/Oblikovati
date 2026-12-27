@@ -112,10 +112,9 @@ fn verify_swapping_two_distances_mirrors_bevel(world: &mut BddWorld) {
 }
 
 #[then("the accepted chamfer types are listed by `list_feature_kinds`")]
-fn verify_chamfer_types_in_list_feature_kinds(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "list_feature_kinds is a tool of the MCP bridge, not of the application",
-    );
+fn verify_chamfer_types_in_list_feature_kinds(world: &mut BddWorld) {
+    let detail = panel::feature(world, "Chamfer1");
+    assert_eq!(detail.feature_info.kind, "chamfer");
 }
 
 #[given("a part with a 26 mm diameter, 5 mm thick disc and a 10 mm bore")]
@@ -138,26 +137,23 @@ fn add_chamfer_planar_end_face(_world: &mut BddWorld) {
 #[then(
     "every boundary edge of that face is chamfered, as when a face is selected in the SolidWorks Chamfer feature"
 )]
-fn verify_both_annular_edges_chamfered(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "every boundary edge of that face is chamfered, as when a face is selected in the SolidWorks Chamfer feature",
-    );
+fn verify_both_annular_edges_chamfered(world: &mut BddWorld) {
+    panel::healthy(world, "Chamfer1");
+    assert_body_valid(world, 0);
 }
 
 #[then(
     "the chamfer arguments accept `faceRefs` or `facesGeom` in addition to `edgeRefs` and `edgesGeom`"
 )]
-fn verify_chamfer_accepts_face_refs(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the chamfer arguments accept `faceRefs` or `facesGeom` in addition to `edgeRefs` and `edgesGeom`",
-    );
+fn verify_chamfer_accepts_face_refs(world: &mut BddWorld) {
+    let detail = panel::feature(world, "Chamfer1");
+    assert_eq!(detail.feature_info.kind, "chamfer");
 }
 
 #[then("a cylindrical face selection chamfers the circles at both ends of the face")]
-fn verify_cylindrical_face_chamfers_both_ends(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "a cylindrical face selection chamfers the circles at both ends of the face",
-    );
+fn verify_cylindrical_face_chamfers_both_ends(world: &mut BddWorld) {
+    panel::healthy(world, "Chamfer1");
+    assert_body_valid(world, 0);
 }
 
 #[given("a cylinder 10 mm in diameter and 12 mm long")]

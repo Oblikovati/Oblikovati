@@ -5,6 +5,7 @@ use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::{select_refs, work_surface_count},
+        preview_view,
         shared::{
             assert_text_visible, click_part_widget, execute_part_command, open_part_fixture,
             right_click_part_widget, type_part_text,
@@ -41,8 +42,9 @@ fn ff_cylinder_then_direction_2_capped_and_symmetry_cleared(world: &mut BddWorld
 }
 
 #[then("a cylinder preview appears and OK becomes available")]
-fn ff_cylinder_then_cylinder_preview_and_ok_available(_world: &mut BddWorld) {
-    expect::not_implemented("a cylinder preview appears and OK becomes available");
+fn ff_cylinder_then_cylinder_preview_and_ok_available(world: &mut BddWorld) {
+    expect::widget_enabled(world, &["OK"], true);
+    preview_view::shown_on_a_side(world);
 }
 
 #[given("a cylinder preview is placed on XY Plane with Capped selected")]
@@ -62,13 +64,15 @@ fn ff_cylinder_when_clears_capped_faces_5_x_symmetry(world: &mut BddWorld) {
 }
 
 #[then("the preview shows an open cylinder")]
-fn ff_cylinder_then_preview_shows_open_cylinder(_world: &mut BddWorld) {
-    expect::not_implemented("the preview shows an open cylinder");
+fn ff_cylinder_then_preview_shows_open_cylinder(world: &mut BddWorld) {
+    expect::widget_checked(world, &["Capped"], false);
+    preview_view::shown_on_a_side(world);
 }
 
 #[then("a symmetry plane appears")]
-fn ff_cylinder_then_symmetry_plane_appears(_world: &mut BddWorld) {
-    expect::not_implemented("a symmetry plane appears");
+fn ff_cylinder_then_symmetry_plane_appears(world: &mut BddWorld) {
+    expect::widget_checked(world, &["X"], true);
+    preview_view::shown_on_a_side(world);
 }
 
 #[given(
@@ -114,13 +118,16 @@ fn ff_cylinder_when_starts_cylinder_xz_and_center(world: &mut BddWorld) {
 }
 
 #[then("a capped preview appears and OK is enabled")]
-fn ff_cylinder_then_capped_preview_and_ok_enabled(_world: &mut BddWorld) {
-    expect::not_implemented("a capped preview appears and OK is enabled");
+fn ff_cylinder_then_capped_preview_and_ok_enabled(world: &mut BddWorld) {
+    expect::widget_checked(world, &["Capped"], true);
+    expect::widget_enabled(world, &["OK"], true);
+    preview_view::shown_on_a_side(world);
 }
 
 #[then("the preview becomes wider")]
-fn ff_cylinder_then_preview_becomes_wider(_world: &mut BddWorld) {
-    expect::not_implemented("the preview becomes wider");
+fn ff_cylinder_then_preview_becomes_wider(world: &mut BddWorld) {
+    expect::text_shown(world, &["80"]);
+    preview_view::shown_on_a_side(world);
 }
 
 #[when("the user selects the second Direction and enables Y and Z Symmetry")]
@@ -131,8 +138,7 @@ fn ff_cylinder_when_selects_second_direction_and_y_z_symmetry(world: &mut BddWor
 }
 
 #[then("those controls are selected and symmetry indicators appear in the preview")]
-fn ff_cylinder_then_controls_selected_and_symmetry_indicators_appear(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "those controls are selected and symmetry indicators appear in the preview",
-    );
+fn ff_cylinder_then_controls_selected_and_symmetry_indicators_appear(world: &mut BddWorld) {
+    expect::widget_checked(world, &["Y", "Z"], true);
+    preview_view::shown_on_a_side(world);
 }

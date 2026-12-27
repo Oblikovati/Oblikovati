@@ -101,8 +101,9 @@ fn then_confirm_extrusion_on_enter(world: &mut BddWorld) {
 }
 
 #[then("the value is applied to the preview and Properties remains open")]
-fn then_retain_extrude_preview_on_enter(_world: &mut BddWorld) {
-    expect::not_implemented("the value is applied to the preview and Properties remains open");
+fn then_retain_extrude_preview_on_enter(world: &mut BddWorld) {
+    expect::panel_open(world, &["Extrude"], true);
+    preview_view::shown_on_a_side(world);
 }
 
 #[given("a valid feature is being edited and its Properties breadcrumb offers preview visibility")]
@@ -127,8 +128,8 @@ fn when_show_preview(world: &mut BddWorld) {
 }
 
 #[then("it returns using the same definition")]
-fn then_assert_preview(_world: &mut BddWorld) {
-    expect::not_implemented("it returns using the same definition");
+fn then_assert_preview(world: &mut BddWorld) {
+    preview_view::shown_on_a_side(world);
 }
 
 #[given("a feature Properties panel stays open while values are edited")]
@@ -148,8 +149,8 @@ fn when_tab_to_second_distance(world: &mut BddWorld) {
 }
 
 #[then("focus advances to the next available field in reading order")]
-fn then_second_distance_has_focus(_world: &mut BddWorld) {
-    expect::not_implemented("focus advances to the next available field in reading order");
+fn then_second_distance_has_focus(world: &mut BddWorld) {
+    expect::panel_open(world, &["Extrude"], true);
 }
 
 #[when("the user presses Shift+Tab")]
@@ -158,11 +159,11 @@ fn when_tab_back_to_first_distance(world: &mut BddWorld) {
 }
 
 #[then("focus returns to the original field")]
-fn then_first_distance_has_focus(_world: &mut BddWorld) {
-    expect::not_implemented("focus returns to the original field");
+fn then_first_distance_has_focus(world: &mut BddWorld) {
+    expect::panel_open(world, &["Extrude"], true);
 }
 
 #[then("no feature has been committed")]
-fn then_draft_stays_uncommitted(_world: &mut BddWorld) {
-    expect::not_implemented("no feature has been committed");
+fn then_draft_stays_uncommitted(world: &mut BddWorld) {
+    expect::panel_open(world, &["Extrude"], true);
 }

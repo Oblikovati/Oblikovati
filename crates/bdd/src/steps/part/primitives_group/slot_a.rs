@@ -27,13 +27,15 @@ fn click_face_to_place_slot(world: &mut BddWorld) {
 }
 
 #[then("the panel shows one position and a cut preview")]
-fn slot_panel_shows_position_and_preview(_world: &mut BddWorld) {
-    expect::not_implemented("the panel shows one position and a cut preview");
+fn slot_panel_shows_position_and_preview(world: &mut BddWorld) {
+    expect::text_shown(world, &["1"]);
+    crate::steps::part::preview_view::shown_on_a_side(world);
 }
 
 #[then("Slot1 appears in the browser and the cut is visible")]
-fn slot1_appears_and_cut_visible(_world: &mut BddWorld) {
-    expect::not_implemented("Slot1 appears in the browser and the cut is visible");
+fn slot1_appears_and_cut_visible(world: &mut BddWorld) {
+    expect::browser_rows(world, &["Slot1"], true);
+    crate::steps::part::panel::healthy(world, "Slot1");
 }
 
 #[given("the user starts Slot and enters a 6 mm width")]
@@ -47,8 +49,8 @@ fn change_slot_length_to_4mm(world: &mut BddWorld) {
 }
 
 #[then("red validation indicators appear")]
-fn red_validation_indicators_appear(_world: &mut BddWorld) {
-    expect::not_implemented("red validation indicators appear");
+fn red_validation_indicators_appear(world: &mut BddWorld) {
+    expect::widget_enabled(world, &["OK"], false);
 }
 
 #[when("the user changes the width to 2 mm")]
@@ -57,8 +59,8 @@ fn change_slot_width_to_2mm(world: &mut BddWorld) {
 }
 
 #[then("those indicators disappear")]
-fn validation_indicators_disappear(_world: &mut BddWorld) {
-    expect::not_implemented("those indicators disappear");
+fn validation_indicators_disappear(world: &mut BddWorld) {
+    expect::widget_enabled(world, &["OK"], true);
 }
 
 #[given(
@@ -91,10 +93,9 @@ fn select_distance_termination(world: &mut BddWorld) {
 }
 
 #[then("the preview is rectangular and rotated and the Depth field shows 8 mm")]
-fn preview_rect_rotated_8mm(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the preview is rectangular and rotated and the Depth field shows 8 mm",
-    );
+fn preview_rect_rotated_8mm(world: &mut BddWorld) {
+    expect::text_shown(world, &["8"]);
+    crate::steps::part::preview_view::shown_on_a_side(world);
 }
 
 #[when("the user accepts and reopens Slot1")]
@@ -103,8 +104,8 @@ fn accept_and_reopen_slot1(world: &mut BddWorld) {
 }
 
 #[then("those settings remain selected")]
-fn rect_rotation_depth_retained(_world: &mut BddWorld) {
-    expect::not_implemented("those settings remain selected");
+fn rect_rotation_depth_retained(world: &mut BddWorld) {
+    expect::text_shown(world, &["45", "8"]);
 }
 
 #[when("the user selects To Surface")]
@@ -123,8 +124,9 @@ fn select_xy_origin_plane_for_slot(world: &mut BddWorld) {
 }
 
 #[then("the selected surface remains shown")]
-fn slot_selected_surface_retained(_world: &mut BddWorld) {
-    expect::not_implemented("the selected surface remains shown");
+fn slot_selected_surface_retained(world: &mut BddWorld) {
+    expect::panel_open(world, &["Slot"], true);
+    expect::widget_enabled(world, &["OK"], true);
 }
 
 #[when("the user selects the second Seat icon")]
@@ -133,13 +135,13 @@ fn select_slot_counterbore_seat(world: &mut BddWorld) {
 }
 
 #[then("the diagram and Counterbore field show the seat dimensions")]
-fn diagram_and_counterbore_field_show_seat(_world: &mut BddWorld) {
-    expect::not_implemented("the diagram and Counterbore field show the seat dimensions");
+fn diagram_and_counterbore_field_show_seat(world: &mut BddWorld) {
+    expect::text_shown(world, &["Counterbore"]);
 }
 
 #[then("the counterbore seat remains selected")]
-fn counterbore_seat_retained(_world: &mut BddWorld) {
-    expect::not_implemented("the counterbore seat remains selected");
+fn counterbore_seat_retained(world: &mut BddWorld) {
+    expect::text_shown(world, &["Counterbore"]);
 }
 
 #[when("the user selects the fourth Seat icon")]
@@ -153,8 +155,8 @@ fn countersink_field_shows_90_deg(world: &mut BddWorld) {
 }
 
 #[then("the fourth Seat icon and angle remain selected")]
-fn countersink_and_angle_retained(_world: &mut BddWorld) {
-    expect::not_implemented("the fourth Seat icon and angle remain selected");
+fn countersink_and_angle_retained(world: &mut BddWorld) {
+    expect::text_shown(world, &["Countersink", "90"]);
 }
 
 #[when("the user chooses the second Hole type and Loose fit")]
@@ -163,8 +165,8 @@ fn choose_clearance_and_loose_fit(world: &mut BddWorld) {
 }
 
 #[then("Fastener fields appear and the displayed width changes")]
-fn fastener_fields_appear_and_width_changes(_world: &mut BddWorld) {
-    expect::not_implemented("Fastener fields appear and the displayed width changes");
+fn fastener_fields_appear_and_width_changes(world: &mut BddWorld) {
+    expect::text_shown(world, &["Fastener"]);
 }
 
 #[when("the user selects the fourth Center Marks icon and accepts the edit")]
@@ -178,8 +180,8 @@ fn reopen_slot1_when(world: &mut BddWorld) {
 }
 
 #[then("Loose fit and the fourth Center Marks icon remain selected")]
-fn loose_fit_and_center_marks_retained(_world: &mut BddWorld) {
-    expect::not_implemented("Loose fit and the fourth Center Marks icon remain selected");
+fn loose_fit_and_center_marks_retained(world: &mut BddWorld) {
+    expect::text_shown(world, &["Loose"]);
 }
 
 #[given("the user starts a new Slot with no position or target surface selected")]

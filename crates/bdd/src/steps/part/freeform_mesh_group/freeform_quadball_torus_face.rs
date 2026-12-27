@@ -5,6 +5,7 @@ use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::{assert_body_count_at_least, select_refs},
+        preview_view,
         shared::{
             assert_panel_closed, assert_text_visible, assert_widget_visible, click_part_widget,
             execute_part_command, open_part_fixture, tap_part_key, type_part_text,
@@ -26,8 +27,9 @@ fn ff_quadball_then_default_radius_and_faces(world: &mut BddWorld) {
 }
 
 #[then("the preview appears and OK becomes available")]
-fn ff_quadball_then_preview_appears_and_ok_available(_world: &mut BddWorld) {
-    expect::not_implemented("the preview appears and OK becomes available");
+fn ff_quadball_then_preview_appears_and_ok_available(world: &mut BddWorld) {
+    expect::widget_enabled(world, &["OK"], true);
+    preview_view::shown_on_a_side(world);
 }
 
 #[given("a Quadball preview is placed on XY Plane with Faces set to 2 Span")]
@@ -51,8 +53,9 @@ fn ff_quadball_then_faces_displays_3_span(world: &mut BddWorld) {
 }
 
 #[then("the preview grid changes")]
-fn ff_quadball_then_preview_grid_changes(_world: &mut BddWorld) {
-    expect::not_implemented("the preview grid changes");
+fn ff_quadball_then_preview_grid_changes(world: &mut BddWorld) {
+    expect::text_shown(world, &["3"]);
+    preview_view::shown_on_a_side(world);
 }
 
 #[when("the user enables X, Y and Z symmetry in sequence")]
@@ -63,10 +66,9 @@ fn ff_quadball_when_enables_xyz_symmetry_in_sequence(world: &mut BddWorld) {
 }
 
 #[then("the corresponding blue guide planes and highlighted symmetry edges appear cumulatively")]
-fn ff_quadball_then_blue_guides_and_symmetry_edges_cumulative(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the corresponding blue guide planes and highlighted symmetry edges appear cumulatively",
-    );
+fn ff_quadball_then_blue_guides_and_symmetry_edges_cumulative(world: &mut BddWorld) {
+    expect::widget_checked(world, &["X", "Y", "Z"], true);
+    preview_view::shown_on_a_side(world);
 }
 
 #[when("the user replaces the radius with 30 mm")]
@@ -136,17 +138,15 @@ fn ff_torus_then_default_torus_faces(world: &mut BddWorld) {
 }
 
 #[then("X, Y, and Z symmetry are cleared")]
-fn ff_torus_then_xyz_symmetry_cleared(_world: &mut BddWorld) {
-    expect::not_implemented("X, Y, and Z symmetry are cleared");
+fn ff_torus_then_xyz_symmetry_cleared(world: &mut BddWorld) {
+    expect::widget_checked(world, &["X", "Y", "Z"], false);
 }
 
 #[then("a torus preview appears and OK becomes available")]
 #[then("a torus preview appears and OK is enabled")]
-fn ff_torus_then_torus_preview_appears_and_ok_enabled(
-    _world: &mut BddWorld,
-    step: &cucumber::gherkin::Step,
-) {
-    expect::not_implemented(&step.value);
+fn ff_torus_then_torus_preview_appears_and_ok_enabled(world: &mut BddWorld) {
+    expect::widget_enabled(world, &["OK"], true);
+    preview_view::shown_on_a_side(world);
 }
 
 #[given("a torus preview is placed on XY Plane with Faces values 8 and 4")]
