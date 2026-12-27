@@ -141,6 +141,8 @@ fn all_marks_command(command: &str) -> Option<bool> {
     }
 }
 
+type PlacedLabel = ([i32; 2], Option<[[i32; 2]; 2]>);
+
 /// The view that shows the marks, and the conditions for the marks of the open sketch.
 struct MarkProjection<'a> {
     camera: ViewportCamera,
@@ -187,10 +189,7 @@ impl MarkProjection<'_> {
         })
     }
 
-    fn placed_label(
-        &self,
-        label: &SketchDimensionLabel,
-    ) -> Option<([i32; 2], Option<[[i32; 2]; 2]>)> {
+    fn placed_label(&self, label: &SketchDimensionLabel) -> Option<PlacedLabel> {
         let mut line = self.segment(label.line);
         let mut pixel = self.pixel(label.at)?;
         if let Some((_, offset)) = self.dragged.filter(|(id, _)| self.owns(label, *id)) {

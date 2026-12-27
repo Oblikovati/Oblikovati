@@ -71,7 +71,7 @@ pub(super) fn parameters(record: &RelationshipRecord) -> Vec<Parameter> {
         }
         RelationshipRecord::Joint { info, .. } => {
             let has_gap = draft.kind != GuiConstraintKind::Joint(GuiJointKind::Ball);
-            let gap = has_gap.then(|| Parameter {
+            let gap = has_gap.then_some(Parameter {
                 caption,
                 unit,
                 slot: 0,

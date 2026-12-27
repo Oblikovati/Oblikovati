@@ -414,9 +414,9 @@ fn orientation_frame(
     let (eye, up) = orientation_eye_up(orientation)?;
     Some(CameraView {
         eye: Point {
-            x: eye.0,
-            y: eye.1,
-            z: eye.2,
+            x: eye[0],
+            y: eye[1],
+            z: eye[2],
         },
         target: Point {
             x: 0.0,
@@ -424,9 +424,9 @@ fn orientation_frame(
             z: 0.0,
         },
         up: Vector {
-            x: up.0,
-            y: up.1,
-            z: up.2,
+            x: up[0],
+            y: up[1],
+            z: up[2],
         },
         fov: current.fov,
         projection: current.projection,
@@ -439,24 +439,22 @@ fn is_unchanged_orientation(x: ViewOrientationTypeEnum) -> bool {
         || x == SAVED_CAMERA_VIEW_ORIENTATION
 }
 
-fn orientation_eye_up(
-    orientation: ViewOrientationTypeEnum,
-) -> Option<((f64, f64, f64), (f64, f64, f64))> {
+fn orientation_eye_up(orientation: ViewOrientationTypeEnum) -> Option<([f64; 3], [f64; 3])> {
     let d = 10.0;
-    let y_up = (0.0, 1.0, 0.0);
+    let y_up = [0.0, 1.0, 0.0];
     Some(match orientation {
-        x if x == FRONT_VIEW_ORIENTATION || is_flat_orientation(x) => ((0.0, 0.0, d), y_up),
-        x if x == BACK_VIEW_ORIENTATION => ((0.0, 0.0, -d), y_up),
-        x if x == RIGHT_VIEW_ORIENTATION => ((d, 0.0, 0.0), y_up),
-        x if x == LEFT_VIEW_ORIENTATION => ((-d, 0.0, 0.0), y_up),
-        x if x == TOP_VIEW_ORIENTATION => ((0.0, d, 0.0), (0.0, 0.0, -1.0)),
-        x if x == BOTTOM_VIEW_ORIENTATION => ((0.0, -d, 0.0), (0.0, 0.0, 1.0)),
+        x if x == FRONT_VIEW_ORIENTATION || is_flat_orientation(x) => ([0.0, 0.0, d], y_up),
+        x if x == BACK_VIEW_ORIENTATION => ([0.0, 0.0, -d], y_up),
+        x if x == RIGHT_VIEW_ORIENTATION => ([d, 0.0, 0.0], y_up),
+        x if x == LEFT_VIEW_ORIENTATION => ([-d, 0.0, 0.0], y_up),
+        x if x == TOP_VIEW_ORIENTATION => ([0.0, d, 0.0], [0.0, 0.0, -1.0]),
+        x if x == BOTTOM_VIEW_ORIENTATION => ([0.0, -d, 0.0], [0.0, 0.0, 1.0]),
         x if x == ISO_TOP_RIGHT_VIEW_ORIENTATION || x == DEFAULT_VIEW_ORIENTATION => {
-            ((d, d, d), y_up)
+            ([d, d, d], y_up)
         }
-        x if x == ISO_TOP_LEFT_VIEW_ORIENTATION => ((-d, d, d), y_up),
-        x if x == ISO_BOTTOM_RIGHT_VIEW_ORIENTATION => ((d, -d, d), y_up),
-        x if x == ISO_BOTTOM_LEFT_VIEW_ORIENTATION => ((-d, -d, d), y_up),
+        x if x == ISO_TOP_LEFT_VIEW_ORIENTATION => ([-d, d, d], y_up),
+        x if x == ISO_BOTTOM_RIGHT_VIEW_ORIENTATION => ([d, -d, d], y_up),
+        x if x == ISO_BOTTOM_LEFT_VIEW_ORIENTATION => ([-d, -d, d], y_up),
         _ => return None,
     })
 }

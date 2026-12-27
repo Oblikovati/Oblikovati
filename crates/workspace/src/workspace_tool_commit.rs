@@ -137,21 +137,14 @@ impl<F: DocumentFiles> Workspace<F> {
         tool: Box<dyn InteractiveTool>,
         keep_open: bool,
     ) -> Result<String, WorkspaceError> {
-        let message = commit_tool_into_workspace(self, tool.as_ref()).inspect_err(|err| {
-            let _ = self.reject_tool_commit_in_place(&tool, err.to_string());
-        });
-        let message = match message {
+        let message = match commit_tool_into_workspace(self, tool.as_ref()) {
             Ok(msg) => msg,
             Err(err) => {
-                self.state.repl.restore_active_tool(tool);
+                let _ = self.reject_tool_commit(tool, err.to_string());
                 return Err(err);
             }
         };
         self.after_tool_committed(tool, message, keep_open)
-    }
-
-    fn reject_tool_commit_in_place(&mut self, _tool: &Box<dyn InteractiveTool>, reason: String) {
-        self.state.repl.record_rejection(&reason);
     }
 
     fn after_tool_committed(
