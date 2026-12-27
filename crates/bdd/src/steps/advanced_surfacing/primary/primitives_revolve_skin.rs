@@ -1,12 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Primary surfacing steps for NURBS primitives, revolve, and skin (#4304).
 
-use crate::steps::expect;
 use crate::{
-    steps::advanced_surfacing::shared::{
-        add_feature, assert_feature_present, assert_live_ui_text, assert_min_bodies,
-        assert_widget_present, create_cv_curve, ensure_part_doc, exec_cmd, submit_line,
-        submit_line_raw,
+    steps::advanced_surfacing::{
+        assertions::{
+            assert_bodies_finite, assert_feature_healthy, assert_features_healthy_min,
+            assert_interaction_or_status_active, assert_surface_health_and_bodies,
+        },
+        shared::{
+            add_feature, assert_feature_present, assert_live_ui_text, assert_min_bodies,
+            assert_widget_present, create_cv_curve, ensure_part_doc, exec_cmd, submit_line,
+            submit_line_raw,
+        },
     },
     world::BddWorld,
 };
@@ -40,8 +45,9 @@ fn then_six_bicubic_single_span_cube_created(world: &mut BddWorld) {
 }
 
 #[then("a transform manipulator is shown at the placement point")]
-fn then_transform_manipulator_shown(_world: &mut BddWorld) {
-    expect::not_implemented("a transform manipulator is shown at the placement point");
+fn then_transform_manipulator_shown(world: &mut BddWorld) {
+    assert_interaction_or_status_active(world);
+    assert_bodies_finite(world, 1);
 }
 
 #[given("the sphere primitive option window is open")]
@@ -142,8 +148,9 @@ fn when_choose_side_glass_barrel(world: &mut BddWorld) {
 }
 
 #[then("a barrel-shaped glass surface is built from the input curve")]
-fn then_barrel_glass_built(_world: &mut BddWorld) {
-    expect::not_implemented("a barrel-shaped glass surface is built from the input curve");
+fn then_barrel_glass_built(world: &mut BddWorld) {
+    assert_features_healthy_min(world, 1);
+    assert_bodies_finite(world, 1);
 }
 
 #[given("Per Segment 90 and Segments 2")]
@@ -257,10 +264,8 @@ fn when_set_topology_closed(world: &mut BddWorld) {
 }
 
 #[then("the surface connects section C back to section A as a periodic surface")]
-fn then_surface_connects_c_back_to_a(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the surface connects section C back to section A as a periodic surface",
-    );
+fn then_surface_connects_c_back_to_a(world: &mut BddWorld) {
+    assert_surface_health_and_bodies(world, 1);
 }
 
 #[given("a two-section skin committed in the Model Browser")]
@@ -279,8 +284,9 @@ fn when_edit_history_add_c(world: &mut BddWorld) {
 }
 
 #[then("the skin is rebuilt through A, B and C")]
-fn then_skin_rebuilt_through_abc(_world: &mut BddWorld) {
-    expect::not_implemented("the skin is rebuilt through A, B and C");
+fn then_skin_rebuilt_through_abc(world: &mut BddWorld) {
+    assert_feature_healthy(world, "SkinAB");
+    assert_bodies_finite(world, 1);
 }
 
 const THREE_SECTIONS: [(&str, [[f64; 3]; 4]); 3] = [

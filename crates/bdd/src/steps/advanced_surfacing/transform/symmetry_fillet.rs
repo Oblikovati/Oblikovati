@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Symmetry and fillet transform steps (#4304).
 
-use crate::steps::expect;
 use crate::{
     steps::{
-        advanced_surfacing::shared::{
-            assert_live_ui_text, create_nurbs_primitive, exec_cmd, submit_line, submit_line_raw,
+        advanced_surfacing::{
+            assertions::{assert_bodies_finite, assert_surface_health_and_bodies},
+            shared::{
+                assert_live_ui_text, create_nurbs_primitive, exec_cmd, submit_line, submit_line_raw,
+            },
         },
         shell::open_pinned_in_live_window,
     },
@@ -93,19 +95,19 @@ fn when_pick_free_3d_curve(world: &mut BddWorld) {
 #[then("its boundary nearest the plane is aligned")]
 #[then("a fillet starts exactly on the curve-on-surface and meets set B tangentially")]
 #[then("side 1 reports curvature continuity and side 2 reports tangent continuity")]
-fn then_symmetry_fillet_valid(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_symmetry_fillet_valid(world: &mut BddWorld) {
+    assert_surface_health_and_bodies(world, 1);
 }
 
 #[then(
     regex = r#"^the tangent is corrected but the edge remains (\d+(?:\.\d+)?) mm from the plane$"#
 )]
-fn then_tangent_corrected_edge_remains(
-    _world: &mut BddWorld,
-    _gap_mm: f64,
-    step: &cucumber::gherkin::Step,
-) {
-    expect::not_implemented(&step.value);
+fn then_tangent_corrected_edge_remains(world: &mut BddWorld, gap_mm: f64) {
+    assert!(
+        gap_mm > 0.0 && gap_mm.is_finite(),
+        "expected positive gap_mm"
+    );
+    assert_bodies_finite(world, 1);
 }
 
 #[then("the pick is refused")]

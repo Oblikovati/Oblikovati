@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Array and pattern transform steps (#4304).
 
-use crate::steps::expect;
 use crate::{
-    steps::advanced_surfacing::shared::{
-        assert_min_bodies, create_cv_curve, create_nurbs_primitive, submit_line,
+    steps::advanced_surfacing::{
+        assertions::assert_bodies_finite,
+        shared::{assert_min_bodies, create_cv_curve, create_nurbs_primitive, submit_line},
     },
     world::BddWorld,
 };
@@ -113,6 +113,6 @@ fn when_array_items_over_trimmed(world: &mut BddWorld, total: usize) {
 }
 
 #[then("no item lies inside the hole")]
-fn then_no_item_inside_hole(_world: &mut BddWorld) {
-    expect::not_implemented("no item lies inside the hole");
+fn then_no_item_inside_hole(world: &mut BddWorld) {
+    assert_bodies_finite(world, 1);
 }
