@@ -30,16 +30,7 @@ fn build_adjacency(cage: &SubdCage) -> CageAdjacency {
     let mut edge_faces: BTreeMap<(usize, usize), Vec<usize>> = BTreeMap::new();
     let mut vertex_faces = vec![Vec::new(); v_count];
     for (fi, face) in cage.faces.iter().enumerate() {
-        let k = face.len();
-        for i in 0..k {
-            let v0 = face[i];
-            let v1 = face[(i + 1) % k];
-            vertex_faces[v0].push(fi);
-            edge_faces
-                .entry(canonical_edge(v0, v1))
-                .or_default()
-                .push(fi);
-        }
+        register_face_adjacency(fi, face, &mut edge_faces, &mut vertex_faces);
     }
     let mut vertex_edges = vec![Vec::new(); v_count];
     for &(a, b) in edge_faces.keys() {
@@ -53,82 +44,114 @@ fn build_adjacency(cage: &SubdCage) -> CageAdjacency {
     }
 }
 
+fn register_face_adjacency(
+    fi: usize,
+    face: &[usize],
+    edge_faces: &mut BTreeMap<(usize, usize), Vec<usize>>,
+    vertex_faces: &mut [Vec<usize>],
+) {
+    let k = face.len();
+    for i in 0..k {
+        let (v0, v1) = (face[i], face[(i + 1) % k]);
+        vertex_faces[v0].push(fi);
+        edge_faces
+            .entry(canonical_edge(v0, v1))
+            .or_default()
+            .push(fi);
+    }
+}
+
 fn subdivide_once(cage: &SubdCage) -> Result<SubdCage, SubdError> {
     let adj = build_adjacency(cage);
-    let v_count = cage.vertices.len();
-    let f_count = cage.faces.len();
-
-    // 1. Face points: centroid of each face's vertices.
-    let face_points: Vec<[f64; 3]> = cage
+    let face_pts: Vec<_> = cage
         .faces
         .iter()
-        .map(|face| face_centroid(face, &cage.vertices))
+        .map(|f| face_centroid(f, &cage.vertices))
         .collect();
+    let (edge_pts, edge_idx, edge_creases) = build_edge_points(cage, &adj, &face_pts);
+    let (mut vertices, vertex_creases) = build_updated_vertices(cage, &adj, &face_pts);
+    vertices.extend(face_pts.into_iter().chain(edge_pts));
+    let faces = split_faces_into_quads(cage, &edge_idx);
+    let next = SubdCage {
+        vertices,
+        faces,
+        edge_creases,
+        vertex_creases,
+    };
+    next.validate()?;
+    Ok(next)
+}
 
-    // 2. Edge points: smooth, boundary, or semi-sharp/sharp crease rule.
-    let mut edge_point_idx: BTreeMap<(usize, usize), usize> = BTreeMap::new();
-    let mut edge_points: Vec<[f64; 3]> = Vec::with_capacity(adj.edge_faces.len());
-    let mut next_edge_creases: BTreeMap<(usize, usize), f64> = BTreeMap::new();
+type EdgePointBuild = (
+    Vec<[f64; 3]>,
+    BTreeMap<(usize, usize), usize>,
+    BTreeMap<(usize, usize), f64>,
+);
 
-    for (&edge, inc_faces) in &adj.edge_faces {
-        let (a, b) = edge;
-        let idx = v_count + f_count + edge_points.len();
-        edge_point_idx.insert(edge, idx);
+fn build_edge_points(cage: &SubdCage, adj: &CageAdjacency, fp: &[[f64; 3]]) -> EdgePointBuild {
+    let base = cage.vertices.len() + cage.faces.len();
+    let (mut idx_map, mut pts, mut creases) = (BTreeMap::new(), Vec::new(), BTreeMap::new());
+    for (&(a, b), inc) in &adj.edge_faces {
+        let idx = base + pts.len();
+        idx_map.insert((a, b), idx);
+        let s = cage.edge_sharpness(a, b);
+        pts.push(compute_edge_point(
+            (cage.vertices[a], cage.vertices[b]),
+            inc,
+            fp,
+            s,
+        ));
+        record_child_edge_creases(&mut creases, (a, b), idx, s);
+    }
+    (pts, idx_map, creases)
+}
 
-        let sharpness = cage.edge_sharpness(a, b);
-        let ep = compute_edge_point(
-            cage.vertices[a],
-            cage.vertices[b],
-            inc_faces,
-            &face_points,
-            sharpness,
-        );
-        edge_points.push(ep);
+fn record_child_edge_creases(
+    creases: &mut BTreeMap<(usize, usize), f64>,
+    (a, b): (usize, usize),
+    idx: usize,
+    sharpness: f64,
+) {
+    let child = (sharpness - 1.0).max(0.0);
+    if child > 0.0 {
+        creases.insert(canonical_edge(a, idx), child);
+        creases.insert(canonical_edge(idx, b), child);
+    }
+}
 
-        let child_sharpness = (sharpness - 1.0).max(0.0);
-        if child_sharpness > 0.0 {
-            next_edge_creases.insert(canonical_edge(a, idx), child_sharpness);
-            next_edge_creases.insert(canonical_edge(idx, b), child_sharpness);
+fn build_updated_vertices(
+    cage: &SubdCage,
+    adj: &CageAdjacency,
+    face_points: &[[f64; 3]],
+) -> (Vec<[f64; 3]>, BTreeMap<usize, f64>) {
+    let mut verts = Vec::with_capacity(cage.vertices.len());
+    let mut creases = BTreeMap::new();
+    for vi in 0..cage.vertices.len() {
+        verts.push(compute_vertex_point(vi, cage, adj, face_points));
+        let child = (cage.vertex_sharpness(vi) - 1.0).max(0.0);
+        if child > 0.0 {
+            creases.insert(vi, child);
         }
     }
+    (verts, creases)
+}
 
-    // 3. Updated original vertices: smooth, boundary, crease, or corner rule.
-    let mut new_vertices = Vec::with_capacity(v_count + f_count + edge_points.len());
-    let mut next_vertex_creases = BTreeMap::new();
-    for vi in 0..v_count {
-        let updated = compute_vertex_point(vi, cage, &adj, &face_points);
-        new_vertices.push(updated);
-        let child_vs = (cage.vertex_sharpness(vi) - 1.0).max(0.0);
-        if child_vs > 0.0 {
-            next_vertex_creases.insert(vi, child_vs);
-        }
-    }
-    new_vertices.extend(face_points);
-    new_vertices.extend(edge_points);
-
-    // 4. Split every k-gon face into k quads preserving CCW winding.
+fn split_faces_into_quads(
+    cage: &SubdCage,
+    edge_point_idx: &BTreeMap<(usize, usize), usize>,
+) -> Vec<Vec<usize>> {
+    let v_count = cage.vertices.len();
     let mut new_faces = Vec::with_capacity(cage.faces.iter().map(Vec::len).sum());
     for (fi, face) in cage.faces.iter().enumerate() {
-        let f_pt = v_count + fi;
-        let k = face.len();
+        let (f_pt, k) = (v_count + fi, face.len());
         for i in 0..k {
-            let v_curr = face[i];
-            let v_next = face[(i + 1) % k];
-            let v_prev = face[(i + k - 1) % k];
+            let (v_curr, v_next, v_prev) = (face[i], face[(i + 1) % k], face[(i + k - 1) % k]);
             let e_next = edge_point_idx[&canonical_edge(v_curr, v_next)];
             let e_prev = edge_point_idx[&canonical_edge(v_prev, v_curr)];
             new_faces.push(vec![v_curr, e_next, f_pt, e_prev]);
         }
     }
-
-    let next = SubdCage {
-        vertices: new_vertices,
-        faces: new_faces,
-        edge_creases: next_edge_creases,
-        vertex_creases: next_vertex_creases,
-    };
-    next.validate()?;
-    Ok(next)
+    new_faces
 }
 
 fn face_centroid(face: &[usize], vertices: &[[f64; 3]]) -> [f64; 3] {
@@ -144,8 +167,7 @@ fn face_centroid(face: &[usize], vertices: &[[f64; 3]]) -> [f64; 3] {
 }
 
 fn compute_edge_point(
-    pa: [f64; 3],
-    pb: [f64; 3],
+    (pa, pb): ([f64; 3], [f64; 3]),
     inc_faces: &[usize],
     face_points: &[[f64; 3]],
     sharpness: f64,
@@ -154,82 +176,87 @@ fn compute_edge_point(
     if inc_faces.len() != 2 {
         return sharp;
     }
-    let f0 = face_points[inc_faces[0]];
-    let f1 = face_points[inc_faces[1]];
-    let smooth = [
-        0.25 * (pa[0] + pb[0] + f0[0] + f1[0]),
-        0.25 * (pa[1] + pb[1] + f0[1] + f1[1]),
-        0.25 * (pa[2] + pb[2] + f0[2] + f1[2]),
-    ];
-    if sharpness <= 0.0 {
-        smooth
-    } else if sharpness >= 1.0 {
-        sharp
-    } else {
-        lerp3(smooth, sharp, sharpness)
-    }
+    let (f0, f1) = (face_points[inc_faces[0]], face_points[inc_faces[1]]);
+    let smooth = [0, 1, 2].map(|c| 0.25 * (pa[c] + pb[c] + f0[c] + f1[c]));
+    lerp3(smooth, sharp, sharpness.clamp(0.0, 1.0))
 }
 
 fn compute_vertex_point(
     vi: usize,
     cage: &SubdCage,
     adj: &CageAdjacency,
-    face_points: &[[f64; 3]],
+    fp: &[[f64; 3]],
 ) -> [f64; 3] {
     let v = cage.vertices[vi];
-    let inc_edges = &adj.vertex_edges[vi];
-    let inc_faces = &adj.vertex_faces[vi];
-    if inc_edges.is_empty() || inc_faces.is_empty() {
+    let (edges, faces) = (&adj.vertex_edges[vi], &adj.vertex_faces[vi]);
+    if edges.is_empty() || faces.is_empty() {
         return v;
     }
-
-    let boundary_neighbors: Vec<usize> = inc_edges
-        .iter()
-        .filter(|e| adj.edge_faces[e].len() == 1)
-        .map(|&(a, b)| if a == vi { b } else { a })
-        .collect();
-
-    // Boundary rule: valence-2 corners stay pinned; regular boundary vertices use (1/8, 6/8, 1/8).
-    if !boundary_neighbors.is_empty() {
-        if boundary_neighbors.len() == 2 && inc_edges.len() >= 3 && cage.vertex_sharpness(vi) == 0.0
-        {
-            let p0 = cage.vertices[boundary_neighbors[0]];
-            let p1 = cage.vertices[boundary_neighbors[1]];
-            return crease_vertex_pos(v, p0, p1);
-        }
-        return v;
+    if let Some(pos) = boundary_vertex_point(vi, cage, adj) {
+        return pos;
     }
-
-    let smooth = smooth_interior_vertex(v, vi, cage, inc_edges, inc_faces, face_points);
+    let smooth = smooth_interior_vertex(v, vi, cage, edges, faces, fp);
     let vs = cage.vertex_sharpness(vi);
     if vs > 0.0 {
         return lerp3(smooth, v, vs.clamp(0.0, 1.0));
     }
+    interior_crease_blend(vi, v, smooth, cage, edges)
+}
 
-    let sharp_neighbors: Vec<(usize, f64)> = inc_edges
+fn boundary_vertex_point(vi: usize, cage: &SubdCage, adj: &CageAdjacency) -> Option<[f64; 3]> {
+    let inc_edges = &adj.vertex_edges[vi];
+    let bdy: Vec<usize> = inc_edges
+        .iter()
+        .filter(|e| adj.edge_faces[e].len() == 1)
+        .map(|&(a, b)| if a == vi { b } else { a })
+        .collect();
+    if bdy.is_empty() {
+        return None;
+    }
+    let v = cage.vertices[vi];
+    if bdy.len() == 2 && inc_edges.len() >= 3 && cage.vertex_sharpness(vi) == 0.0 {
+        return Some(crease_vertex_pos(
+            v,
+            cage.vertices[bdy[0]],
+            cage.vertices[bdy[1]],
+        ));
+    }
+    Some(v)
+}
+
+fn interior_crease_blend(
+    vi: usize,
+    v: [f64; 3],
+    smooth: [f64; 3],
+    cage: &SubdCage,
+    inc_edges: &[(usize, usize)],
+) -> [f64; 3] {
+    let sharp = sharp_edge_neighbors(vi, cage, inc_edges);
+    match sharp.as_slice() {
+        [] | [_] => smooth,
+        [(n0, s0), (n1, s1)] => {
+            let crease = crease_vertex_pos(v, cage.vertices[*n0], cage.vertices[*n1]);
+            lerp3(smooth, crease, (0.5 * (s0 + s1)).clamp(0.0, 1.0))
+        }
+        many => {
+            let avg_s = many.iter().map(|&(_, s)| s).sum::<f64>() / many.len() as f64;
+            lerp3(smooth, v, avg_s.clamp(0.0, 1.0))
+        }
+    }
+}
+
+fn sharp_edge_neighbors(
+    vi: usize,
+    cage: &SubdCage,
+    inc_edges: &[(usize, usize)],
+) -> Vec<(usize, f64)> {
+    inc_edges
         .iter()
         .filter_map(|&(a, b)| {
             let s = cage.edge_sharpness(a, b);
             (s > 0.0).then_some((if a == vi { b } else { a }, s))
         })
-        .collect();
-
-    match sharp_neighbors.len() {
-        0 | 1 => smooth,
-        2 => {
-            let (n0, s0) = sharp_neighbors[0];
-            let (n1, s1) = sharp_neighbors[1];
-            let avg_s = (0.5 * (s0 + s1)).clamp(0.0, 1.0);
-            let crease = crease_vertex_pos(v, cage.vertices[n0], cage.vertices[n1]);
-            lerp3(smooth, crease, avg_s)
-        }
-        _ => {
-            let avg_s = (sharp_neighbors.iter().map(|&(_, s)| s).sum::<f64>()
-                / sharp_neighbors.len() as f64)
-                .clamp(0.0, 1.0);
-            lerp3(smooth, v, avg_s)
-        }
-    }
+        .collect()
 }
 
 fn smooth_interior_vertex(
@@ -241,31 +268,37 @@ fn smooth_interior_vertex(
     face_points: &[[f64; 3]],
 ) -> [f64; 3] {
     let n = inc_edges.len() as f64;
-    let nf = inc_faces.len() as f64;
-    let mut q = [0.0; 3];
+    let q = avg_face_points(inc_faces, face_points);
+    let r = avg_edge_midpoints(v, vi, cage, inc_edges);
+    [0, 1, 2].map(|c| (q[c] + 2.0 * r[c] + (n - 3.0) * v[c]) / n)
+}
+
+fn avg_face_points(inc_faces: &[usize], face_points: &[[f64; 3]]) -> [f64; 3] {
+    let inv = 1.0 / inc_faces.len() as f64;
+    let mut sum = [0.0; 3];
     for &fi in inc_faces {
-        let fp = face_points[fi];
-        q[0] += fp[0];
-        q[1] += fp[1];
-        q[2] += fp[2];
+        for c in 0..3 {
+            sum[c] += face_points[fi][c];
+        }
     }
-    q = [q[0] / nf, q[1] / nf, q[2] / nf];
+    sum.map(|x| x * inv)
+}
 
-    let mut r = [0.0; 3];
+fn avg_edge_midpoints(
+    v: [f64; 3],
+    vi: usize,
+    cage: &SubdCage,
+    inc_edges: &[(usize, usize)],
+) -> [f64; 3] {
+    let inv = 1.0 / inc_edges.len() as f64;
+    let mut sum = [0.0; 3];
     for &(a, b) in inc_edges {
-        let other = if a == vi { b } else { a };
-        let m = midpoint(v, cage.vertices[other]);
-        r[0] += m[0];
-        r[1] += m[1];
-        r[2] += m[2];
+        let m = midpoint(v, cage.vertices[if a == vi { b } else { a }]);
+        for c in 0..3 {
+            sum[c] += m[c];
+        }
     }
-    r = [r[0] / n, r[1] / n, r[2] / n];
-
-    [
-        (q[0] + 2.0 * r[0] + (n - 3.0) * v[0]) / n,
-        (q[1] + 2.0 * r[1] + (n - 3.0) * v[1]) / n,
-        (q[2] + 2.0 * r[2] + (n - 3.0) * v[2]) / n,
-    ]
+    sum.map(|x| x * inv)
 }
 
 fn crease_vertex_pos(v: [f64; 3], p0: [f64; 3], p1: [f64; 3]) -> [f64; 3] {

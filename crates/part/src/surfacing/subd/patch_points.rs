@@ -36,17 +36,13 @@ pub(super) struct PatchPoints<'a> {
 impl<'a> PatchPoints<'a> {
     /// Refuses a face that is not a quad; one level of subdivision makes quads of all faces.
     pub(super) fn new(cage: &'a SubdCage) -> Result<Self, SubdError> {
-        let quads = cage.faces.iter().enumerate().map(quad);
-        let quads = quads.collect::<Result<Vec<_>, _>>()?;
-        let mut edge_faces = BTreeMap::<_, Vec<usize>>::new();
-        let mut vertex_faces = vec![Vec::new(); cage.vertices.len()];
-        for (face, quad) in quads.iter().enumerate() {
-            for at in 0..4 {
-                let edge = canonical_edge(quad[at], quad[(at + 1) % 4]);
-                edge_faces.entry(edge).or_default().push(face);
-                vertex_faces[quad[at]].push(face);
-            }
-        }
+        let quads: Vec<_> = cage
+            .faces
+            .iter()
+            .enumerate()
+            .map(quad)
+            .collect::<Result<_, _>>()?;
+        let (edge_faces, vertex_faces) = build_quad_adjacency(&quads, cage.vertices.len());
         let mut points = Self {
             cage,
             quads,
@@ -54,11 +50,32 @@ impl<'a> PatchPoints<'a> {
             vertex_faces,
             middles: Vec::new(),
         };
-        let faces = 0..points.quads.len();
-        points.middles = faces.map(|face| points.middle_points(face)).collect();
+        points.middles = (0..points.quads.len())
+            .map(|f| points.middle_points(f))
+            .collect();
         Ok(points)
     }
+}
 
+fn build_quad_adjacency(
+    quads: &[[usize; 4]],
+    v_count: usize,
+) -> (BTreeMap<(usize, usize), Vec<usize>>, Vec<Vec<usize>>) {
+    let mut edge_faces = BTreeMap::<_, Vec<usize>>::new();
+    let mut vertex_faces = vec![Vec::new(); v_count];
+    for (face, q) in quads.iter().enumerate() {
+        for at in 0..4 {
+            edge_faces
+                .entry(canonical_edge(q[at], q[(at + 1) % 4]))
+                .or_default()
+                .push(face);
+            vertex_faces[q[at]].push(face);
+        }
+    }
+    (edge_faces, vertex_faces)
+}
+
+impl<'a> PatchPoints<'a> {
     /// The nets of all faces, in the order of the cage.
     pub(super) fn nets(&self) -> impl Iterator<Item = BezierNet> + '_ {
         (0..self.quads.len()).map(|face| self.net(face))
