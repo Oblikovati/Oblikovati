@@ -1,16 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Analytic plane, bounding-box, and vector helpers for B-rep Replace Face (#3918).
+use crate::kernel::checked_shape::measured_volume;
 use martensite_tkbrep::{
     brep_adaptor::BRepAdaptorSurface,
     topods::{self, Shape},
 };
 use martensite_tkg3d::adaptor3d::Adaptor3dSurface;
-use martensite_tkgeombase::gprop::GProps;
 use martensite_tkmath::{bnd::BoundingBox3, geom_abs::SurfaceType, gp::Point3};
 use martensite_tktopalgo::{
     brep_bnd_lib::BRepBndLib,
     brep_builder_api::{BRepBuilderAPIMakeFace, BRepBuilderAPIMakePolygon},
-    brep_gprop::BRepGProp,
 };
 
 pub(super) type PlaneOriginNormal = ([f64; 3], [f64; 3]);
@@ -55,9 +54,7 @@ pub(super) fn build_large_plane_face(
 }
 
 pub(super) fn solid_center_of_mass(solid: &Shape) -> Result<[f64; 3], String> {
-    let mut props = GProps::default();
-    BRepGProp::volume_properties(solid, &mut props, true, false, false)
-        .map_err(|cause| cause.to_string())?;
+    let props = measured_volume(solid, true).map_err(|cause| cause.to_string())?;
     let com = props.centre_of_mass();
     Ok([com.x(), com.y(), com.z()])
 }

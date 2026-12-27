@@ -3,7 +3,7 @@
 use crate::kernel::{
     NamedSolid,
     body_queries::{count_unique_shapes, require_finite_point},
-    checked_shape,
+    checked_shape::{self, measured_volume},
 };
 use crate::{
     feature::non_parametric_base::BrepBodyModel, history::DocumentEditHistory,
@@ -12,16 +12,12 @@ use crate::{
 use martensite_tkbo::brep_algo_api::{BRepAlgoAPICommon, BRepAlgoAPICut, BRepAlgoAPIFuse};
 use martensite_tkbrep::topods::Shape;
 use martensite_tkg3d::top_abs::ShapeEnum;
-use martensite_tkgeombase::gprop::GProps;
 use martensite_tkmath::gp::{Axis2, Direction3, Point3, Transform3};
 use martensite_tkprim::brep_prim_api::{
     BRepPrimAPIMakeBox, BRepPrimAPIMakeCone, BRepPrimAPIMakeCylinder, BRepPrimAPIMakeOneAxis,
     BRepPrimAPIMakeSphere, BRepPrimAPIMakeTorus,
 };
-use martensite_tktopalgo::{
-    brep_builder_api::{BRepBuilderAPIMakeShape, BRepBuilderAPITransform},
-    brep_gprop::BRepGProp,
-};
+use martensite_tktopalgo::brep_builder_api::{BRepBuilderAPIMakeShape, BRepBuilderAPITransform};
 use oblikovati_api::wire::{BrepBodyStats, BrepHandleResult, CreatePrimitiveArgs};
 use std::collections::BTreeMap;
 
@@ -347,8 +343,7 @@ pub(crate) fn brep_stats(shape: &Shape) -> Result<BrepBodyStats, String> {
     let wires = count_unique_shapes(shape, ShapeEnum::Wire, ShapeEnum::Face)?;
     let solid = solids > 0;
     let volume = if solid {
-        let mut props = GProps::new();
-        if BRepGProp::volume_properties(shape, &mut props, true, false, false).is_ok() {
+        if let Ok(props) = measured_volume(shape, true) {
             let mass = props.mass();
             if mass.is_finite() { mass.abs() } else { 0.0 }
         } else {

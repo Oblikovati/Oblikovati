@@ -4,6 +4,7 @@ use super::{
     split_tool::{BuiltSplitTool, build_section_edges, build_split_tool},
     *,
 };
+use crate::kernel::checked_shape::measured_volume;
 use crate::{
     feature::split::{ResolvedSplit, ResolvedSplitTarget, SplitKeepSide, SplitMode},
     identity::DerivedReferenceName,
@@ -12,9 +13,8 @@ use martensite_tkbo::brep_algo_api::BRepAlgoAPISplitter;
 use martensite_tkbrep::{topexp, topods, toptools::IndexedMapOfShape};
 use martensite_tkernel::ncollection::List;
 use martensite_tkg3d::top_abs::ShapeEnum;
-use martensite_tkgeombase::gprop::GProps;
 use martensite_tktopalgo::{
-    brep_builder_api::BRepBuilderAPIMakeSolid, brep_check::BRepCheckAnalyzer, brep_gprop::BRepGProp,
+    brep_builder_api::BRepBuilderAPIMakeSolid, brep_check::BRepCheckAnalyzer,
 };
 
 impl NamedPrismSnapshot {
@@ -322,8 +322,7 @@ fn signed_center_distance(
     origin: [f64; 3],
     normal: [f64; 3],
 ) -> Result<f64, String> {
-    let mut props = GProps::new();
-    BRepGProp::volume_properties(solid, &mut props, false, false, false)
+    let props = measured_volume(solid, false)
         .map_err(|cause| format!("split solid center of mass: {cause}"))?;
     let com = props.centre_of_mass();
     Ok((com.x() - origin[0]) * normal[0]

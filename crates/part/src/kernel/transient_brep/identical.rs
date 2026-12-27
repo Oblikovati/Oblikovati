@@ -2,14 +2,14 @@
 //! Geometric congruence grouping (`brep.identicalBodies`) (#4217).
 use super::{TransientBrepRegistry, surfacing::surface_area};
 use crate::kernel::body_queries::collect_unique_shapes;
+use crate::kernel::checked_shape::measured_volume;
 use martensite_tkbrep::{
     brep::BRepTool,
     topods::{self, Shape},
 };
 use martensite_tkg3d::top_abs::ShapeEnum;
-use martensite_tkgeombase::gprop::GProps;
 use martensite_tkmath::bnd::OrientedBoundingBox;
-use martensite_tktopalgo::{brep_bnd_lib::BRepBndLib, brep_gprop::BRepGProp};
+use martensite_tktopalgo::brep_bnd_lib::BRepBndLib;
 use oblikovati_api::wire::BrepIdenticalBodiesResult;
 
 impl TransientBrepRegistry {
@@ -73,13 +73,8 @@ impl BodySignature {
         let vertices_shapes = collect_unique_shapes(shape, ShapeEnum::Vertex, ShapeEnum::Shape)?;
         let vertices = vertices_shapes.len();
 
-        let mut vprops = GProps::new();
-        let volume = if BRepGProp::volume_properties(shape, &mut vprops, true, false, false).is_ok()
-        {
-            vprops.mass().abs()
-        } else {
-            0.0
-        };
+        let vprops = measured_volume(shape, true).unwrap_or_default();
+        let volume = vprops.mass().abs();
         let area = surface_area(shape)?;
         let mut obb = OrientedBoundingBox::default();
         let mut obb_extents = [0.0; 3];

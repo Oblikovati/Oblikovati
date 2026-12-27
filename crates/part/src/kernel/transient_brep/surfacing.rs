@@ -3,6 +3,7 @@
 //! and symmetry-plane mirroring (#4249).
 
 use super::{TransientBrepRegistry, certify_shape};
+use crate::kernel::checked_shape::measured_volume;
 use crate::surfacing::{
     ObjectPivot, SurfacingTransform, SymmetryPlane, mirror_brep_body_across_plane,
     transform_brep_body,
@@ -60,9 +61,7 @@ impl TransientBrepRegistry {
     pub fn surfacing_metrics(&self, handle: i64) -> Result<SurfacingBodyMetrics, String> {
         let shape = self.shape(handle)?;
         let surface_area = surface_area(shape)?;
-        let mut vprops = GProps::new();
-        let volume = if BRepGProp::volume_properties(shape, &mut vprops, true, false, false).is_ok()
-        {
+        let volume = if let Ok(vprops) = measured_volume(shape, true) {
             let m = vprops.mass();
             if m.is_finite() { m.abs() } else { 0.0 }
         } else {
