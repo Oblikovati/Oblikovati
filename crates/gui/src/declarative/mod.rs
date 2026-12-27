@@ -27,7 +27,6 @@ pub(crate) mod browser_scans;
 pub mod catalog_chrome;
 pub mod catalog_search;
 pub(crate) mod command_help;
-pub(crate) mod command_search_sketch3d;
 pub mod command_window;
 pub mod customize;
 mod detached_drawing;
@@ -223,12 +222,7 @@ pub(crate) struct EngineDeclarativeDocks {
     pub(crate) model_browser: DeclarativeModelBrowser,
     pub(crate) software_update: DeclarativeSoftwareUpdate,
     pub(crate) measure: measure_panel::MeasureWindow,
-    pub(crate) command_search: CatalogCommandSearch,
-    pub(crate) quick_access: DeclarativeQuickAccess,
-    pub(crate) ribbon: DeclarativeRibbon,
-    pub(crate) customize: DeclarativeCustomize,
     pub(crate) show_key_tips: bool,
-    pub(crate) customize_open: bool,
     pub(crate) shell_panels: ShellPanelInteraction,
     pub(crate) last_committed_shell_spec: Option<oblikovati_command_core::PropertyPanelSpec>,
     pub(crate) last_cancelled_shell_panel: Option<ShellPanelKind>,

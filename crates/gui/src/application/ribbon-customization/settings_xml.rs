@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! A versioned format for ribbon customization settings.
 use super::interface_export::{SECTIONS, Sections};
-use super::state::{COMMANDS, Command, Entry};
+use super::state::{Command, Entry, from_xml_id};
 use crate::ribbon::RibbonTab;
 use crate::ribbon_command_layout::RibbonAppearance;
 use std::collections::{BTreeMap, BTreeSet};
@@ -364,9 +364,7 @@ fn attribute<'a>(attrs: &[(&'a str, &'a str)], key: &str, count: usize) -> Resul
 fn decode_entry(attrs: &[(&str, &str)], version: u8) -> Result<Entry, String> {
     let count = if version == 1 { 3 } else { 4 };
     let name = attribute(attrs, "id", count)?;
-    let command = COMMANDS
-        .into_iter()
-        .find(|item| item.id() == name)
+    let command = from_xml_id(name)
         .ok_or_else(|| format!("ribbon command {name:?}: expected a known command"))?;
     let flag = |key| {
         attribute(attrs, key, count)?

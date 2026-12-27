@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Ribbon command edits stay in a draft until Apply or OK.
 mod builtin;
+mod catalog_bridge;
 mod category;
-mod command_catalog;
 pub(crate) mod interface_export;
 mod keyboard;
 mod keyboard_catalog;

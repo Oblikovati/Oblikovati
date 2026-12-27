@@ -6,9 +6,7 @@ use crate::{GuiShellAction, GuiSketchConstraint, GuiSketchTool};
 pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
     Some(match action {
         GuiShellAction::Command(id) => return command_glyph(id),
-        GuiShellAction::RunCommand(id) => {
-            return action_glyph(&GuiShellAction::from_command_id(id)?);
-        }
+        GuiShellAction::RunCommand(id) => return command_glyph(id),
         GuiShellAction::NewPart => IconGlyph::NewPart,
         GuiShellAction::NewDocumentWindow => IconGlyph::NewWindow,
         GuiShellAction::DeleteSketchSelection => IconGlyph::Delete,
@@ -47,9 +45,10 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
     })
 }
 
-fn command_glyph(id: &str) -> Option<IconGlyph> {
+pub(crate) fn command_glyph(id: &str) -> Option<IconGlyph> {
     Some(match id {
         "Assembly.Return" => IconGlyph::FinishSketch,
+        "Create.Extrude" | "Part.Extrude" => IconGlyph::Extrude,
         "Create.Revolve" => IconGlyph::Revolve,
         "Create.Sweep" => IconGlyph::Sweep,
         "Create.Loft" => IconGlyph::Loft,
@@ -60,6 +59,10 @@ fn command_glyph(id: &str) -> Option<IconGlyph> {
         "Create.Decal" => IconGlyph::Decal,
         "Create.Import" => IconGlyph::Import,
         "Create.Unwrap" => IconGlyph::Unwrap,
+        "Modify.Fillet" | "Part.Fillet" => IconGlyph::Fillet,
+        "Modify.Chamfer" | "Part.Chamfer" => IconGlyph::Chamfer,
+        "Modify.Shell" | "Part.Shell" => IconGlyph::Shell,
+        "Modify.MoveBodies" | "Part.MoveBodies" => IconGlyph::Move,
         "Modify.Hole" => IconGlyph::Hole,
         "Modify.Slot" => IconGlyph::SlotCenterToCenter,
         "Modify.Combine" => IconGlyph::ExtrudeJoin,
@@ -127,6 +130,34 @@ fn command_glyph(id: &str) -> Option<IconGlyph> {
         "Sketch.AutoDimension" => IconGlyph::AutoDimension,
         "Inspect.Measure" => IconGlyph::Measure,
         "Inspect.Zebra" => IconGlyph::Zebra,
+        "File.NewPart" | "GetStarted.NewPart" => IconGlyph::NewPart,
+        "File.Save" | "file.save" => IconGlyph::Save,
+        "Edit.Undo" | "edit.undo" => IconGlyph::Undo,
+        "Edit.Redo" | "edit.redo" => IconGlyph::Redo,
+        "View.Home" | "View.LookAt" => IconGlyph::Home,
+        "Manage.Update" => IconGlyph::Update,
+        "Tools.IProperties" => IconGlyph::Preferences,
+        "Tools.HistoryBrowser" => IconGlyph::Undo,
+        "Tools.SelectionFilter" => IconGlyph::Find,
+        "Assembly.BOM" => IconGlyph::BillOfMaterials,
+        "WorkPlane.Offset" => IconGlyph::WorkPlane,
+        "Sketch.Create2D" | "Assembly.CreateSketch" => IconGlyph::CreateSketch,
+        "Sketch.Finish" => IconGlyph::FinishSketch,
+        "Sketch.Dimension" => IconGlyph::Dimension,
+        "Sketch.PreciseInput" => IconGlyph::PreciseInput,
+        "Sketch.Construction" => IconGlyph::Construction,
+        "Sketch.Centerline" => IconGlyph::Centerline,
+        "Sketch.Line" => IconGlyph::Line,
+        "Sketch.Circle" => IconGlyph::Circle,
+        "Sketch.Rectangle" => IconGlyph::Rectangle,
+        "Sketch.Arc" | "Sketch.ThreePointArc" => IconGlyph::Arc,
+        "Sketch.Point" => IconGlyph::Point,
+        "Sketch.Ellipse" => IconGlyph::Ellipse,
+        "Sketch.Polygon" => IconGlyph::Polygon,
+        "Sketch.Spline" => IconGlyph::SplineInterpolation,
+        "Sketch.Fillet" => IconGlyph::SketchFillet,
+        "Sketch.Chamfer" => IconGlyph::SketchChamfer,
+        "Sketch.Text" => IconGlyph::SketchText,
         _ => return None,
     })
 }

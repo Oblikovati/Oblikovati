@@ -12,8 +12,6 @@ pub(super) const INFRASTRUCTURE_EXTRA: &[(&str, &str)] = &[
     // 2D Sketch transient modals, pickers, diagnostics, and mini-toolbars.
     ("sketch_delete.rs", "modal:DELETE_SKETCH_TITLE"),
     // Compact non-modal viewport display overlay bar for surfacing HUD toggles (#4248, #4260).
-    // Embedded declarative Customize dialog hosted inside GuiFrameEngine (#4326).
-    ("declarative/engine_host.rs", "Customize Commands"),
     // The open drawing sheet fills the view, or a window of the desktop that has only the sheet.
     (
         "application/document-creation/workspaces.rs",

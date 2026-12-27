@@ -100,7 +100,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.shell.set_show_key_tips(tips);
         }
         if let Some(tab) = spec_text(spec, "ribbon_tab").filter(|s| !s.trim().is_empty()) {
-            self.shell.ribbon_declarative_mut().select_tab(tab);
+            self.shell.select_ribbon_tab_by_name(tab);
         }
         "Applied Customize Ribbon".into()
     }

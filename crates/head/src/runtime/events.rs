@@ -118,10 +118,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn handle_chrome_gui_event(&mut self, event: &DeclarativeGuiEvent) -> bool {
         match event {
             DeclarativeGuiEvent::PinToQuickAccess(id) => {
-                self.shell.quick_access_declarative_mut().pin(id.clone());
+                self.shell.pin_quick_access_command(id);
             }
             DeclarativeGuiEvent::UnpinFromQuickAccess(id) => {
-                self.shell.quick_access_declarative_mut().unpin(id);
+                self.shell.unpin_quick_access_command(id);
             }
             DeclarativeGuiEvent::RebindOperation {
                 operation_id,

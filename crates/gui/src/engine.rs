@@ -74,11 +74,11 @@ pub struct GuiFrameEngine {
     window_frame_interaction: crate::window_frame::FrameInteraction,
     accessible_focus: Option<crate::GuiAccessibleFocus>,
     dimension_value_editor: crate::sketch::dimension_edit::GuiDimensionValueEditor,
-    command_search: crate::command_search::CommandSearch,
+    pub(crate) command_search: crate::declarative::CatalogCommandSearch,
     /// A popup was open last frame: Escape closes it, and the frame that opens is already too
     /// late to ask, since Dear ImGui acts on the key as the frame begins.
     popup_was_open: bool,
-    quick_access: crate::application::quick_access_toolbar::QuickAccessToolbar,
+    pub(crate) quick_access: crate::application::quick_access_toolbar::QuickAccessToolbar,
     metadata: crate::application::document_metadata::MetadataEditor,
     home: crate::application::home_recent_documents::HomeWorkspace,
     plane_selection: crate::application::quick_access_toolbar::plane_selection::PlaneSelection,
@@ -86,14 +86,14 @@ pub struct GuiFrameEngine {
     selection_filter: crate::selection_filter::SelectionFilterPanel,
     history_browser: crate::history_browser::HistoryBrowser,
     document_files: crate::files::GuiDocumentFiles,
-    ribbon: crate::ribbon::DocumentRibbon,
+    pub(crate) ribbon: crate::ribbon::DocumentRibbon,
     document_tabs: crate::document_tabs::DocumentTabs,
     pub(crate) workspace: crate::application::workspace_layout::WorkspaceLayout,
     workspace_layout_restored: bool,
     pub(crate) orientation: crate::application::viewport_orientation::OrientationControl,
     /// The documents of the latest frame, for dialogs an owner notice opens between frames.
     known_documents: Vec<oblikovati_api::wire::DocumentInfo>,
-    known_document_type: Option<oblikovati_api::types::DocumentType>,
+    pub(crate) known_document_type: Option<oblikovati_api::types::DocumentType>,
     workspaces: crate::application::document_creation::workspaces::DocumentWorkspaces,
     /// Modifier state across frames: a modifier and Tab can arrive in different frames.
     modifiers_held: crate::GuiModifiers,

@@ -3,7 +3,10 @@
 //! `oblikovati_command_core::CommandCatalog::search` and `KeyboardRouter`.
 
 use super::DeclarativeGuiEvent;
-use crate::accessible_controls::AccessibleControls;
+use crate::{
+    accessible_controls::AccessibleControls,
+    icons::{GuiRibbonIcons, IconGlyph},
+};
 use imgui::{Key, Ui};
 use oblikovati_api::wire::SearchCommandsArgs;
 use oblikovati_command_core::{CommandCatalog, KeyboardRouter};
@@ -97,6 +100,28 @@ impl CatalogCommandSearch {
         router: Option<&KeyboardRouter>,
         events: &mut Vec<DeclarativeGuiEvent>,
     ) {
+        self.handle_shortcut(ui);
+        if ui.small_push_button("Search Commands...##global-search-trigger") {
+            self.open();
+        }
+        self.draw_popup(ui, catalog, router, events);
+    }
+
+    /// Draw the application-bar Find icon trigger and live `##command-search` popup.
+    pub(crate) fn draw_in_app_bar(
+        &mut self,
+        ui: &Ui,
+        icons: &GuiRibbonIcons,
+        catalog: &CommandCatalog,
+        router: Option<&KeyboardRouter>,
+        events: &mut Vec<DeclarativeGuiEvent>,
+    ) {
+        self.handle_shortcut(ui);
+        draw_app_bar_trigger(self, ui, icons);
+        self.draw_popup(ui, catalog, router, events);
+    }
+
+    fn handle_shortcut(&mut self, ui: &Ui) {
         let shortcut = ui.io().key_ctrl
             && ui.io().key_shift
             && !ui.io().want_text_input
@@ -104,9 +129,15 @@ impl CatalogCommandSearch {
         if shortcut {
             self.open();
         }
-        if ui.small_push_button("Search Commands...##global-search-trigger") {
-            self.open();
-        }
+    }
+
+    fn draw_popup(
+        &mut self,
+        ui: &Ui,
+        catalog: &CommandCatalog,
+        router: Option<&KeyboardRouter>,
+        events: &mut Vec<DeclarativeGuiEvent>,
+    ) {
         if std::mem::take(&mut self.open_requested) {
             ui.open_popup(GLOBAL_COMMAND_SEARCH_POPUP);
         }
@@ -117,6 +148,12 @@ impl CatalogCommandSearch {
             ui.close_current_popup();
             return;
         }
+        let entered = self.draw_search_input(ui);
+        let rows = self.matches(catalog, router);
+        draw_match_rows(ui, &rows, entered, events);
+    }
+
+    fn draw_search_input(&mut self, ui: &Ui) -> bool {
         ui.plain_text("Search Commands");
         if std::mem::take(&mut self.focus_input) {
             ui.set_keyboard_focus_here();
@@ -127,10 +164,20 @@ impl CatalogCommandSearch {
             .hint("Type a command name, ID, or alias...")
             .enter_returns_true(true)
             .build();
-        crate::accessibility::record_input(ui, "Command name", &self.query, true);
+        crate::accessibility::record_input(ui, "Search Commands", &self.query, true);
         ui.separator();
-        let rows = self.matches(catalog, router);
-        draw_match_rows(ui, &rows, entered, events);
+        entered
+    }
+}
+
+fn draw_app_bar_trigger(search: &mut CatalogCommandSearch, ui: &Ui, icons: &GuiRibbonIcons) {
+    let button_width = icons.cell([24., 24.])[0];
+    let right = ui.window_size()[0] - button_width - 4.;
+    if right > ui.item_rect_max()[0] + 4. {
+        ui.same_line_with_pos(right);
+        if icons.compact_button(ui, "Search Commands", IconGlyph::Find) {
+            search.open();
+        }
     }
 }
 
@@ -144,16 +191,13 @@ fn draw_match_rows(
         ui.muted_text("No matching commands");
         return;
     }
+    ui.muted_text("Commands");
     let mut first_enabled: Option<&str> = None;
     for (idx, row) in rows.iter().enumerate() {
         if row.enabled && first_enabled.is_none() {
             first_enabled = Some(&row.command_id);
         }
-        let label = format_match_label(row, idx);
-        let _dis = (!row.enabled).then(|| ui.begin_disabled(true));
-        if ui.choice_row(&label) && row.enabled {
-            events.push(DeclarativeGuiEvent::ExecuteCommand(row.command_id.clone()));
-            ui.close_current_popup();
+        if draw_match_row(ui, row, idx, events) {
             return;
         }
     }
@@ -161,6 +205,22 @@ fn draw_match_rows(
         events.push(DeclarativeGuiEvent::ExecuteCommand(command_id.to_owned()));
         ui.close_current_popup();
     }
+}
+
+fn draw_match_row(
+    ui: &Ui,
+    row: &CatalogSearchMatch,
+    idx: usize,
+    events: &mut Vec<DeclarativeGuiEvent>,
+) -> bool {
+    let label = format_match_label(row, idx);
+    let _dis = (!row.enabled).then(|| ui.begin_disabled(true));
+    if ui.choice_row(&label) && row.enabled {
+        events.push(DeclarativeGuiEvent::ExecuteCommand(row.command_id.clone()));
+        ui.close_current_popup();
+        return true;
+    }
+    false
 }
 
 fn format_match_label(row: &CatalogSearchMatch, idx: usize) -> String {

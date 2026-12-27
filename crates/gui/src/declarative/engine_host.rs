@@ -4,10 +4,10 @@
 
 use super::{
     ActiveDomainPanels, BrowserFeatureRow, CatalogCommandSearch, DeclarativeCommandWindow,
-    DeclarativeCustomize, DeclarativeGuiEvent, DeclarativeModelBrowser, DeclarativeQuickAccess,
-    DeclarativeRibbon, DeclarativeSoftwareUpdate, EngineDeclarativeDocks, GenericPropertyPanel,
-    PartPanelKind, PropertyPanelEvent, ShellPanelInteraction, SoftwareUpdateSnapshot,
-    assembly_panels::AssemblyPanelKind, sketch3d_panels::Sketch3DPanelKind,
+    DeclarativeGuiEvent, DeclarativeModelBrowser, DeclarativeSoftwareUpdate,
+    EngineDeclarativeDocks, GenericPropertyPanel, PartPanelKind, PropertyPanelEvent, QatEntry,
+    ShellPanelInteraction, SoftwareUpdateSnapshot, assembly_panels::AssemblyPanelKind,
+    sketch3d_panels::Sketch3DPanelKind,
 };
 use crate::{GuiFrameEngine, GuiFrameOutput, GuiInputEvent};
 use imgui::{Key, Ui};
@@ -38,17 +38,12 @@ impl EngineDeclarativeDocks {
             model_browser: closed_model_browser(),
             software_update: DeclarativeSoftwareUpdate::default(),
             measure: Default::default(),
-            command_search: CatalogCommandSearch::default(),
-            quick_access: default_quick_access(),
-            ribbon: DeclarativeRibbon::default(),
-            customize: DeclarativeCustomize::default(),
             show_key_tips: false,
-            customize_open: false,
             shell_panels: ShellPanelInteraction::default(),
             last_committed_shell_spec: None,
             last_cancelled_shell_panel: None,
             active_panels: ActiveDomainPanels::default(),
-            standalone_repl: CommandRepl::new(CommandCatalog::new()),
+            standalone_repl: CommandRepl::new(CommandCatalog::with_canonical_defaults()),
             pending_events: Vec::new(),
             operation_dialogs: Default::default(),
             addin_panels: Default::default(),
@@ -113,7 +108,7 @@ impl EngineDeclarativeDocks {
         self.software_update.draw(ui, events);
     }
 
-    /// Render optional `Workspace`-backed declarative chrome (`Customize`) when opened.
+    /// Render optional `Workspace`-backed declarative overlays (`Model Browser`) when opened.
     pub(crate) fn draw_workspace_overlays(
         &mut self,
         ui: &Ui,
@@ -124,27 +119,6 @@ impl EngineDeclarativeDocks {
             self.model_browser
                 .draw(ui, ctx.document_title, ctx.browser_rows, events);
         }
-        if self.customize_open {
-            self.draw_customize_window(ui, ctx.router, events);
-        }
-    }
-
-    fn draw_customize_window(
-        &mut self,
-        ui: &Ui,
-        router: &KeyboardRouter,
-        events: &mut Vec<DeclarativeGuiEvent>,
-    ) {
-        let mut open = true;
-        crate::widget_abi::window_size(ui, [420., 360.], imgui::Condition::FirstUseEver);
-        ui.window("Customize Commands")
-            .opened(&mut open)
-            .collapsible(false)
-            .build(|| {
-                record_customize_dialog(ui);
-                self.customize.draw(ui, router, &self.quick_access, events);
-            });
-        self.customize_open = open;
     }
 }
 
@@ -158,18 +132,6 @@ fn closed_model_browser() -> DeclarativeModelBrowser {
     let mut b = DeclarativeModelBrowser::default();
     b.set_open(false);
     b
-}
-
-fn default_quick_access() -> DeclarativeQuickAccess {
-    DeclarativeQuickAccess::with_commands(["Create.Extrude", "Modify.Fillet", "Modify.Chamfer"])
-}
-
-fn record_customize_dialog(ui: &Ui) {
-    crate::accessibility::record_current_window(
-        ui,
-        crate::GuiAccessibleRole::Dialog,
-        "Customize Commands",
-    );
 }
 
 fn is_update_shortcut(ui: &Ui) -> bool {
@@ -309,19 +271,29 @@ impl GuiFrameEngine {
     }
 
     pub fn command_search_declarative(&self) -> &CatalogCommandSearch {
-        &self.declarative.command_search
+        &self.command_search
     }
 
     pub fn command_search_declarative_mut(&mut self) -> &mut CatalogCommandSearch {
-        &mut self.declarative.command_search
+        &mut self.command_search
     }
 
-    pub fn quick_access_declarative(&self) -> &DeclarativeQuickAccess {
-        &self.declarative.quick_access
+    /// Pin any catalog command ID or label to the live Quick Access Toolbar for the active document kind.
+    pub fn pin_quick_access_command(&mut self, command_id: impl AsRef<str>) -> bool {
+        self.quick_access
+            .pin_for_document(self.known_document_type, command_id.as_ref())
     }
 
-    pub fn quick_access_declarative_mut(&mut self) -> &mut DeclarativeQuickAccess {
-        &mut self.declarative.quick_access
+    /// Remove a pinned command from the live Quick Access Toolbar for the active document kind.
+    pub fn unpin_quick_access_command(&mut self, command_id: &str) -> bool {
+        self.quick_access
+            .unpin_for_document(self.known_document_type, command_id)
+    }
+
+    /// Resolve pinned Quick Access Toolbar commands for the active document kind against `catalog`.
+    pub fn quick_access_entries(&self, catalog: &CommandCatalog) -> Vec<QatEntry> {
+        self.quick_access
+            .pinned_entries(self.known_document_type, catalog)
     }
 
     pub fn model_browser_declarative(&self) -> &DeclarativeModelBrowser {
@@ -348,8 +320,18 @@ impl GuiFrameEngine {
         self.declarative.software_update.set_open(true);
     }
 
-    pub fn ribbon_declarative_mut(&mut self) -> &mut DeclarativeRibbon {
-        &mut self.declarative.ribbon
+    /// Select a canonical ribbon tab by its visible label (for example `"Tools"` or `"3D Model"`).
+    pub fn select_ribbon_tab_by_name(&mut self, tab: &str) -> bool {
+        let Some(target) = crate::ribbon::RibbonTab::from_label(tab) else {
+            return false;
+        };
+        self.ribbon.select_tab(target);
+        true
+    }
+
+    /// Return the visible label of the active canonical ribbon tab.
+    pub fn active_ribbon_tab_label(&self) -> &'static str {
+        self.ribbon.active.label()
     }
 
     pub fn show_key_tips(&self) -> bool {

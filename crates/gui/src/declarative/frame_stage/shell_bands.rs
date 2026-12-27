@@ -34,8 +34,13 @@ impl FrameStage<'_> {
     }
 
     /// Draw the ribbon, and return the height of its band.
-    pub(super) fn draw_ribbon(&mut self) -> f32 {
+    pub(super) fn draw_ribbon(
+        &mut self,
+        context: Option<&crate::DeclarativeFrameContext<'_>>,
+    ) -> f32 {
         self.ribbon.panels.command_panel = self.surfaces.property_panel.bounds();
+        let catalog =
+            context.map_or_else(|| self.surfaces.standalone_repl.catalog(), |c| c.catalog);
         let owners = crate::chrome::RibbonDrawOwners {
             home_active: self.home.active,
             icons: self.icons,
@@ -47,6 +52,9 @@ impl FrameStage<'_> {
             workspace: self.workspace,
             quick_access: self.quick_access,
             command_search: self.command_search,
+            catalog,
+            router: context.map(|c| c.router),
+            declarative_events: &mut self.declarative_events,
             plane_selection_active: self.plane_selection.active,
         };
         crate::chrome::ribbon_band(self.ui, self.request, owners, &mut self.actions)

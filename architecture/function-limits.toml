@@ -37,8 +37,8 @@ long = 25
 undocumented = 32
 
 [crates.oblikovati-gui]
-long = 800
-undocumented = 113
+long = 799
+undocumented = 110
 
 [crates.oblikovati-head]
 long = 299

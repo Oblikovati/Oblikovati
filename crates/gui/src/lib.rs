@@ -35,7 +35,6 @@ pub use activity::GuiFrameActivity;
 pub use clipboard::GuiClipboard;
 mod chrome;
 mod color_scheme_state;
-mod command_ids;
 mod commands;
 #[allow(unsafe_code)]
 mod context_owner;
@@ -103,7 +102,6 @@ mod sketch_constraints;
 pub use sketch_constraints::GuiSketchConstraint;
 mod dimensions;
 pub use application::model_browser::feature_properties::{GuiFeatureCondition, GuiFeatureEdit};
-mod command_search;
 mod feature_properties;
 pub use dimensions::*;
 mod dimension_labels;
