@@ -52,12 +52,10 @@ impl WorkspaceState {
             return component_mesh(evaluated.world_display_triangles(options)?, None);
         }
         let mut meshes = Vec::new();
-        for placed in evaluated
-            .occurrences()
-            .iter()
-            .filter(|it| self.is_shown_occurrence(id, it))
-        {
-            meshes.extend(self.placed_component_mesh(assembly, placed, options)?);
+        for placed in evaluated.occurrences() {
+            if self.is_shown_occurrence(id, placed) {
+                meshes.extend(self.placed_component_mesh(assembly, placed, options)?);
+            }
         }
         Ok(meshes)
     }
@@ -77,7 +75,7 @@ impl WorkspaceState {
     }
 
     fn is_shown_occurrence(&self, id: DocumentId, it: &EvaluatedOccurrence) -> bool {
-        !it.hidden && !self.veiled.has(id, &it.occurrence_path)
+        !it.hidden && !self.aux.veiled.has(id, &it.occurrence_path)
     }
 
     fn component_color(&self, assembly: &AssemblyDocument, component: u64) -> Option<[f32; 4]> {

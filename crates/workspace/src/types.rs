@@ -45,6 +45,20 @@ pub(crate) struct PendingSketchMovePlan {
     pub(crate) requires_geom_approval: bool,
 }
 
+/// Auxiliary host, visual, and session state held inside [`crate::workspace_state::WorkspaceState`].
+#[derive(Default)]
+pub(crate) struct WorkspaceAuxState {
+    pub(crate) in_place: Option<crate::in_place_session::InPlaceSession>,
+    pub(crate) studio_lighting: crate::host::studio_lighting::StudioLightingState,
+    pub(crate) live_clipping: crate::host::live_clipping::LiveClippingState,
+    pub(crate) host_ext: crate::host::HostExtState,
+    pub(crate) addin_events: crate::addin_events::AddInEventQueue,
+    pub(crate) appearance_edit: Option<crate::appearance_editing::AppearanceEdit>,
+    /// The drawing as it was at Copy Sheet, with the index of the sheet.
+    pub(crate) copied_sheet: Option<(oblikovati_drawing::DrawingDocument, usize)>,
+    pub(crate) veiled: crate::workspace_simplify::VeiledComponents,
+}
+
 /// Auxiliary sketch session maps held inside [`WorkspaceSessionScalars`].
 #[derive(Default)]
 pub(crate) struct SketchSessionScalars {
@@ -102,6 +116,12 @@ impl Default for WorkspaceSessionScalars {
 }
 
 impl WorkspaceSessionScalars {
+    pub(crate) fn forget_document(&mut self, id: DocumentId) {
+        self.document_cameras.remove(&id);
+        self.document_modes.remove(&id);
+        self.document_pictures.remove(&id);
+    }
+
     pub(crate) fn note_active(&mut self, id: DocumentId) {
         self.active_document = Some(id);
         self.background_documents.remove(&id);

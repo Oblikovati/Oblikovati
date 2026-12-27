@@ -26,7 +26,7 @@ pub(super) fn try_dispatch(
     method: &str,
     request: &[u8],
 ) -> Option<Result<Vec<u8>, Error>> {
-    let clipping = &mut ws.live_clipping;
+    let clipping = &mut ws.aux.live_clipping;
     Some(match method {
         METHOD_VIEW_GET_CLIPPING_PLANES => encode_wire_reply(&clipping.view),
         METHOD_VIEW_SET_CLIPPING_PLANES => set_clipping_planes(clipping, request),

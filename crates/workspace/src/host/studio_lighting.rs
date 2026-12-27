@@ -66,7 +66,7 @@ pub(super) fn try_dispatch(
     if method == METHOD_LIGHTING_SET_STYLE {
         return Some(set_style(ws, request));
     }
-    let state = &mut ws.studio_lighting;
+    let state = &mut ws.aux.studio_lighting;
     Some(match method {
         METHOD_LIGHTING_GET_STYLE => encode_wire_reply(&state.style),
         METHOD_LIGHTING_LIST_STYLES => list_styles(state),
@@ -108,9 +108,9 @@ fn set_style(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> 
         ))
     })?;
     ws.set_shadows(preset.shadows);
-    ws.studio_lighting.lights = preset.lights;
-    ws.studio_lighting.style = preset.style;
-    encode_wire_reply(&ws.studio_lighting.style)
+    ws.aux.studio_lighting.lights = preset.lights;
+    ws.aux.studio_lighting.style = preset.style;
+    encode_wire_reply(&ws.aux.studio_lighting.style)
 }
 
 fn list_styles(state: &StudioLightingState) -> Result<Vec<u8>, Error> {

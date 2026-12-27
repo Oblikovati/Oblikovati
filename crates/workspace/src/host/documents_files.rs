@@ -92,19 +92,26 @@ pub(super) fn files_replace_ref(ws: &mut WorkspaceState, request: &[u8]) -> Resu
     let docs = matching_file_docs(ws, &args.full_file_name)?;
     validate_replace_ref(&build_file_refs(ws, docs[0]), &args)?;
     replace_reference(ws, docs[0], [&args.requested_name, &args.new_file_name])?;
-    ws.host_ext
+    ws.aux
+        .host_ext
         .replaced_refs
         .insert((docs[0], args.new_file_name.clone()));
-    let entry = build_file_refs(ws, docs[0])
+    encode_wire_reply(&find_updated_ref(ws, docs[0], &args.new_file_name)?)
+}
+
+fn find_updated_ref(
+    ws: &WorkspaceState,
+    doc_id: DocumentId,
+    new_name: &str,
+) -> Result<FileReferenceInfo, Error> {
+    build_file_refs(ws, doc_id)
         .into_iter()
-        .find(|r| same_file_path(&r.full_file_name, &args.new_file_name))
+        .find(|r| same_file_path(&r.full_file_name, new_name))
         .ok_or_else(|| {
             Error(format!(
-                "files.replaceReference: updated {:?} not found",
-                args.new_file_name
+                "files.replaceReference: updated {new_name:?} not found"
             ))
-        })?;
-    encode_wire_reply(&entry)
+        })
 }
 
 fn validate_replace_ref(
@@ -158,7 +165,7 @@ fn file_ref_info(ws: &WorkspaceState, id: DocumentId, resolved: String) -> FileR
 }
 
 fn is_replaced(ws: &WorkspaceState, id: DocumentId, target: &str) -> bool {
-    let mut repaired = ws.host_ext.replaced_refs.iter();
+    let mut repaired = ws.aux.host_ext.replaced_refs.iter();
     repaired.any(|(owner, name)| *owner == id && same_file_path(name, target))
 }
 

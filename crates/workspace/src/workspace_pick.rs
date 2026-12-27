@@ -81,17 +81,23 @@ impl<F: DocumentFiles> Workspace<F> {
         aperture: [f64; 2],
     ) -> Result<Option<String>, WorkspaceError> {
         if self.active_assembly().is_some() {
-            let spans = spans.to_vec();
-            return self.pick_component_item(
-                kind,
-                &ViewSight {
-                    line,
-                    spans,
-                    aperture,
-                },
-                other,
-            );
+            let sight = ViewSight {
+                line,
+                spans: spans.to_vec(),
+                aperture,
+            };
+            return self.pick_component_item(kind, &sight, other);
         }
+        self.pick_part_or_occurrence(kind, line, spans, aperture)
+    }
+
+    fn pick_part_or_occurrence(
+        &mut self,
+        kind: SelectorKind,
+        line: [[f64; 3]; 2],
+        spans: &[([f64; 2], bool)],
+        aperture: [f64; 2],
+    ) -> Result<Option<String>, WorkspaceError> {
         if kind == SelectorKind::Occurrence {
             return self.pick_occurrence(line, spans);
         }

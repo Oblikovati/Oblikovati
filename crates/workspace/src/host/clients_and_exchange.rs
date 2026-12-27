@@ -28,7 +28,7 @@ pub(super) fn try_dispatch(
 
 fn client_list(ws: &WorkspaceState) -> Result<Vec<u8>, Error> {
     encode_wire_reply(&ListClientApplicationsResult {
-        clients: Some(ws.host_ext.clients.clone()),
+        clients: Some(ws.aux.host_ext.clients.clone()),
     })
 }
 
@@ -39,9 +39,9 @@ fn client_register(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, E
     if name.is_empty() {
         return Err(Error("clientApps.register: name must not be empty".into()));
     }
-    let id = ws.host_ext.next_client_id;
-    ws.host_ext.next_client_id += 1;
-    ws.host_ext.clients.push(ClientApplicationInfo {
+    let id = ws.aux.host_ext.next_client_id;
+    ws.aux.host_ext.next_client_id += 1;
+    ws.aux.host_ext.clients.push(ClientApplicationInfo {
         id,
         name: name.to_owned(),
     });
@@ -51,9 +51,9 @@ fn client_register(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, E
 fn client_unregister(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: UnregisterClientApplicationArgs =
         decode_wire_arguments(METHOD_CLIENT_APPS_UNREGISTER, request)?;
-    let before = ws.host_ext.clients.len();
-    ws.host_ext.clients.retain(|c| c.id != args.id);
-    if ws.host_ext.clients.len() == before {
+    let before = ws.aux.host_ext.clients.len();
+    ws.aux.host_ext.clients.retain(|c| c.id != args.id);
+    if ws.aux.host_ext.clients.len() == before {
         return Err(Error(format!(
             "clientApps.unregister: client {} is not registered",
             args.id

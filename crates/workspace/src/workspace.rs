@@ -85,22 +85,44 @@ impl<F: DocumentFiles> Workspace<F> {
             return Ok(id);
         }
         let id = self.state.allocate_document_id()?;
-        let undo = self.state.preferences.options.undo_depth;
-        let (mut session, camera) =
-            decode_document(id, &bytes, canonical.clone(), version, guids, undo)?;
-        if let Some(part) = session.as_part_mut() {
-            let files = &mut self.files;
-            part.sync_derived_in_place(|part| attach_derived_sources(part, &canonical, files));
-        }
-        let kind = session.kind();
-        self.state
-            .insert_opened_with_camera(id, kind, session, camera);
-        self.state.auto_link_references(id);
-        self.state.refresh_links(id)?;
+        let kind = self.register_opened_document(id, &bytes, canonical, version, guids)?;
         if matches!(kind, DocumentKind::Assembly | DocumentKind::Drawing) {
             let _ = self.open_components_behind(id, version, guids)?;
         }
         Ok(id)
+    }
+
+    fn register_opened_document(
+        &mut self,
+        id: DocumentId,
+        bytes: &[u8],
+        canonical: PathBuf,
+        version: &str,
+        guids: &mut dyn GuidSource,
+    ) -> Result<DocumentKind, WorkspaceError> {
+        let undo = self.state.preferences.options.undo_depth;
+        let (mut session, camera) =
+            decode_document(id, bytes, canonical.clone(), version, guids, undo)?;
+        if let Some(part) = session.as_part_mut() {
+            let files = &mut self.files;
+            part.sync_derived_in_place(|p| attach_derived_sources(p, &canonical, files));
+        }
+        let kind = session.kind();
+        self.finish_opened_document(id, kind, session, camera)?;
+        Ok(kind)
+    }
+
+    fn finish_opened_document(
+        &mut self,
+        id: DocumentId,
+        kind: DocumentKind,
+        session: crate::OpenDocument,
+        camera: Option<(CameraState, oblikovati_api::types::ProjectionTypeEnum)>,
+    ) -> Result<(), WorkspaceError> {
+        self.state
+            .insert_opened_with_camera(id, kind, session, camera);
+        self.state.auto_link_references(id);
+        self.state.refresh_links(id)
     }
 
     /// Save an open document back to its current path.
@@ -162,21 +184,39 @@ impl<F: DocumentFiles> Workspace<F> {
     ) -> Result<(FileIdentity, Vec<u8>, Vec<SaveWarning>), WorkspaceError> {
         let express = self.state.refresh_express_view(id);
         let (views, mut warnings) = self.views_for_save((id, destination), version, guids)?;
-        let (cam, proj) = self.state.camera_for_document(id);
-        let ctx = SaveEncodeContext {
-            display_name_override,
-            copy,
-            version,
+        let (identity, bytes) = encode_open_document(
+            &self.state,
+            id,
+            (display_name_override, copy, version),
+            views.as_ref(),
             guids,
-            views: views.as_ref(),
-            camera: (&cam, proj),
-            picture: self.state.session_scalars.document_pictures.get(&id),
-        };
-        let (identity, bytes) = encode_for_save(self.state.require_document(id)?, ctx)?;
+        )?;
         warnings.extend(express);
         Ok((identity, bytes, warnings))
     }
+}
 
+fn encode_open_document(
+    state: &WorkspaceState,
+    id: DocumentId,
+    (display_name_override, copy, version): (Option<&str>, Option<&NewFileMetadata>, &str),
+    views: Option<&oblikovati_drawing::SavedDrawingViews>,
+    guids: &mut dyn GuidSource,
+) -> Result<(FileIdentity, Vec<u8>), WorkspaceError> {
+    let (cam, proj) = state.camera_for_document(id);
+    let ctx = SaveEncodeContext {
+        display_name_override,
+        copy,
+        version,
+        guids,
+        views,
+        camera: (&cam, proj),
+        picture: state.session_scalars.document_pictures.get(&id),
+    };
+    encode_for_save(state.require_document(id)?, ctx)
+}
+
+impl<F: DocumentFiles> Workspace<F> {
     /// Save a copy of an open document to `destination` without changing its live path or identity.
     /// The copy is a new file, thus it has an identity of its own.
     pub(crate) fn save_document_copy(

@@ -141,15 +141,20 @@ impl WorkspaceState {
     /// The edit in place, while its document is in front.
     pub(crate) fn awake_in_place(&self) -> Option<&InPlaceSession> {
         let front = self.active_document_id();
-        let session = self.in_place.as_ref();
+        let session = self.aux.in_place.as_ref();
         session.filter(|session| Some(session.edited()) == front)
     }
 
     /// A closed document ends the edit in place that goes through it.
     pub(crate) fn forget_in_place(&mut self, closed: DocumentId) {
-        if self.in_place.as_ref().is_some_and(|it| it.mentions(closed)) {
+        if self
+            .aux
+            .in_place
+            .as_ref()
+            .is_some_and(|it| it.mentions(closed))
+        {
             self.restore_own_camera();
-            self.in_place = None;
+            self.aux.in_place = None;
         }
     }
 
@@ -162,7 +167,7 @@ impl WorkspaceState {
         let edited = levels.last().map(|level| level.name.clone());
         if self.awake_in_place().is_none() {
             self.restore_own_camera();
-            self.in_place = Some(InPlaceSession::new(front));
+            self.aux.in_place = Some(InPlaceSession::new(front));
         }
         self.take_step(
             format!("Edit In-Place: {}", edited.unwrap_or_default()),
@@ -195,7 +200,7 @@ impl WorkspaceState {
         let _front = self.settled_front("undo")?;
         self.show_levels(levels)?;
         let next_change = self.next_change();
-        if let Some(session) = self.in_place.as_mut() {
+        if let Some(session) = self.aux.in_place.as_mut() {
             session.step_undone(next_change);
         }
         Ok(())
@@ -208,7 +213,7 @@ impl WorkspaceState {
         };
         let _front = self.settled_front("redo")?;
         self.show_levels(levels)?;
-        if let Some(session) = self.in_place.as_mut() {
+        if let Some(session) = self.aux.in_place.as_mut() {
             session.step_done_again();
         }
         Ok(())
@@ -254,7 +259,7 @@ impl WorkspaceState {
     }
 
     fn take_step(&mut self, label: String, after: Vec<InPlaceLevel>) -> Result<(), WorkspaceError> {
-        let session = self.in_place.as_ref();
+        let session = self.aux.in_place.as_ref();
         let before = session.map_or_else(Vec::new, |session| session.levels.clone());
         let left = self.history_place();
         self.show_levels(after.clone())?;
@@ -266,7 +271,7 @@ impl WorkspaceState {
             left,
             entered,
         });
-        if let Some((session, step)) = self.in_place.as_mut().zip(step) {
+        if let Some((session, step)) = self.aux.in_place.as_mut().zip(step) {
             session.record(step);
         }
         Ok(())
@@ -274,7 +279,7 @@ impl WorkspaceState {
 
     /// Bring the document of `levels` to the front, seen from the place of the camera now.
     fn show_levels(&mut self, levels: Vec<InPlaceLevel>) -> Result<(), WorkspaceError> {
-        let Some(session) = self.in_place.as_ref() else {
+        let Some(session) = self.aux.in_place.as_ref() else {
             return Ok(());
         };
         let next = document_of(session.top, &levels);
@@ -283,7 +288,7 @@ impl WorkspaceState {
         self.set_active_document(next)?;
         self.restore_own_camera();
         self.show_in_place_camera(next, levels.is_empty(), camera);
-        if let Some(session) = self.in_place.as_mut() {
+        if let Some(session) = self.aux.in_place.as_mut() {
             session.levels = levels;
         }
         Ok(())
@@ -336,22 +341,32 @@ impl WorkspaceState {
         owner: DocumentId,
         occurrence: u64,
     ) -> Result<&AssemblyOccurrenceRecipe, WorkspaceError> {
-        let placed = self.require_assembly(owner)?.document().occurrences();
-        let found = placed.iter().find(|row| row.session_id == occurrence);
-        let found = found.ok_or_else(|| {
-            WorkspaceError::NotFound(format!(
-                "component {occurrence}: expected a component of assembly {}",
-                owner.raw()
-            ))
-        })?;
+        let found = self.find_placed_component(owner, occurrence)?;
         let refused = match (found.suppressed, found.virtual_) {
             (true, _) => "a component that is not suppressed",
             (_, true) => "a component with a document, not a virtual one",
             _ => return Ok(found),
         };
-        let name = &found.name;
         Err(WorkspaceError::Invalid(format!(
-            "edit in place: component {name:?}: expected {refused}"
+            "edit in place: component {:?}: expected {refused}",
+            found.name
         )))
+    }
+
+    fn find_placed_component(
+        &self,
+        owner: DocumentId,
+        occurrence: u64,
+    ) -> Result<&AssemblyOccurrenceRecipe, WorkspaceError> {
+        let placed = self.require_assembly(owner)?.document().occurrences();
+        placed
+            .iter()
+            .find(|row| row.session_id == occurrence)
+            .ok_or_else(|| {
+                WorkspaceError::NotFound(format!(
+                    "component {occurrence}: expected a component of assembly {}",
+                    owner.raw()
+                ))
+            })
     }
 }

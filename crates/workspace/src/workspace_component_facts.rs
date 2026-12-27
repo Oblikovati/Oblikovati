@@ -68,22 +68,29 @@ impl<F: DocumentFiles> Workspace<F> {
         let Some((id, assembly)) = front.and_then(|it| Some((it.id(), it.as_assembly()?))) else {
             return Vec::new();
         };
-        let (placed, evaluated) = (
-            assembly.document(),
-            self.state.dependencies().assembly_snapshot(id),
-        );
+        let placed = assembly.document();
+        let evaluated = self.state.dependencies().assembly_snapshot(id);
         let missing = evaluated.map_or(&[][..], |it| it.unresolved_components());
-        let problem = |component: u64| {
-            let mut inside = missing.iter().filter(|(path, _)| path[0] == component);
-            if let Some((_, text)) = inside.next() {
-                return format!("Unresolved: {text}");
-            }
-            let wanted = placed.shown_appearance(component);
-            let refused = wanted.and_then(|id| self.state.appearance_for(placed, id).err());
-            refused.map_or_else(String::new, |cause| format!("Default color: {cause}"))
-        };
-        let rows = placed.occurrences().iter();
-        rows.map(|row| problem(row.session_id)).collect()
+        placed
+            .occurrences()
+            .iter()
+            .map(|row| self.component_problem(placed, missing, row.session_id))
+            .collect()
+    }
+
+    fn component_problem(
+        &self,
+        placed: &oblikovati_assembly::AssemblyDocument,
+        missing: &[(Vec<u64>, String)],
+        component: u64,
+    ) -> String {
+        if let Some((_, text)) = missing.iter().find(|(path, _)| path[0] == component) {
+            return format!("Unresolved: {text}");
+        }
+        let refused = placed
+            .shown_appearance(component)
+            .and_then(|id| self.state.appearance_for(placed, id).err());
+        refused.map_or_else(String::new, |cause| format!("Default color: {cause}"))
     }
 
     /// The open document of a component of the assembly in front; `None` for a virtual component.
@@ -97,30 +104,49 @@ impl<F: DocumentFiles> Workspace<F> {
         &self,
         occurrence: u64,
     ) -> Result<Option<DocumentId>, WorkspaceError> {
-        let front = self.state.active_document();
-        let front = front.filter(|document| document.as_assembly().is_some());
-        let assembly = front.map(OpenDocument::id).ok_or_else(|| {
-            WorkspaceError::NotFound("component document: expected an assembly in front".into())
-        })?;
-        let placed = self.state.require_assembly(assembly)?.document();
-        let mut rows = placed.occurrences().iter();
-        let row = rows.find(|row| row.session_id == occurrence);
-        let row = row.ok_or_else(|| {
-            WorkspaceError::NotFound(format!(
-                "component {occurrence}: expected a component of assembly {}",
-                assembly.raw()
-            ))
-        })?;
+        let assembly = self.front_assembly_id()?;
+        let row = self.require_assembly_occurrence(assembly, occurrence)?;
         if row.virtual_ {
             return Ok(None);
         }
-        let document = self.state.dependencies.source_of(assembly, &row.component);
-        document.map(Some).ok_or_else(|| {
-            WorkspaceError::NotFound(format!(
-                "component {:?} of {:?}: expected a loaded document",
-                row.name, row.component
-            ))
-        })
+        self.state
+            .dependencies
+            .source_of(assembly, &row.component)
+            .map(Some)
+            .ok_or_else(|| {
+                WorkspaceError::NotFound(format!(
+                    "component {:?} of {:?}: expected a loaded document",
+                    row.name, row.component
+                ))
+            })
+    }
+
+    fn require_assembly_occurrence(
+        &self,
+        assembly: DocumentId,
+        occurrence: u64,
+    ) -> Result<&oblikovati_assembly::AssemblyOccurrenceRecipe, WorkspaceError> {
+        let placed = self.state.require_assembly(assembly)?.document();
+        placed
+            .occurrences()
+            .iter()
+            .find(|row| row.session_id == occurrence)
+            .ok_or_else(|| {
+                WorkspaceError::NotFound(format!(
+                    "component {occurrence}: expected a component of assembly {}",
+                    assembly.raw()
+                ))
+            })
+    }
+
+    fn front_assembly_id(&self) -> Result<DocumentId, WorkspaceError> {
+        self.state
+            .active_document()
+            .filter(|doc| doc.as_assembly().is_some())
+            .map(OpenDocument::id)
+            .ok_or_else(|| {
+                WorkspaceError::NotFound("component document: expected an assembly in front".into())
+            })
     }
 
     /// The appearance that a component has in place of the one of its material.

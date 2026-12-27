@@ -374,25 +374,18 @@ impl WorkspaceState {
     fn display_snapshot_with(
         &mut self,
         id: DocumentId,
-        (faces, sketches, browser_features): DisplaySnapshotPayload,
+        payload: DisplaySnapshotPayload,
     ) -> Result<WorkspaceDisplaySnapshot, WorkspaceError> {
-        let (kind, title, generation) = {
-            let doc = self.require_document(id)?;
-            (doc.kind(), doc.display_name().to_owned(), doc.generation())
-        };
+        let doc = self.require_document(id)?;
+        let meta = (
+            id,
+            doc.kind(),
+            doc.display_name().to_owned(),
+            doc.generation(),
+        );
         let surroundings = self.in_place_surroundings(display_mesh_options())?;
-        Ok(WorkspaceDisplaySnapshot {
-            document_id: id,
-            document_kind: kind,
-            title,
-            generation,
-            faces,
-            surroundings,
-            sketches,
-            browser_features,
-            camera: self.camera().clone(),
-            display_mode: self.display_mode(),
-        })
+        let view = (self.camera().clone(), self.display_mode());
+        Ok(build_display_snapshot(meta, payload, surroundings, view))
     }
 
     /// The picture of an open assembly with the content of `copy`; the assembly does not change.
@@ -429,19 +422,16 @@ impl WorkspaceState {
     ) -> Result<DisplaySnapshotPayload, WorkspaceError> {
         let evaluated = self.evaluate_part(id)?;
         let open = self.require_document(id)?;
-        let part = open.as_part().ok_or_else(|| {
-            WorkspaceError::Invalid(format!("document {}: expected a Part", id.raw()))
-        })?;
-        let part = part.document();
+        let part = open
+            .as_part()
+            .ok_or_else(|| {
+                WorkspaceError::Invalid(format!("document {}: expected a Part", id.raw()))
+            })?
+            .document();
         let prefs = self.preferences();
-        let faces = helpers::collect_part_face_meshes_with_assets(
-            part,
-            &evaluated,
-            Some((&prefs.project_assets, &prefs.builtin_assets)),
-        )?;
-        let saved_name = open.path().and_then(std::path::Path::file_name);
-        let file_name = saved_name.map(|name| name.to_string_lossy().into_owned());
-        let file_name = file_name.unwrap_or_else(|| open.display_name().to_owned());
+        let assets = Some((&prefs.project_assets, &prefs.builtin_assets));
+        let faces = helpers::collect_part_face_meshes_with_assets(part, &evaluated, assets)?;
+        let file_name = display_file_name(open);
         let sketches = evaluated.sketch_overlay_sampler(part, &file_name);
         let browser = collect_part_browser_items(part, &evaluated);
         Ok((faces, Some(sketches), browser))
@@ -467,5 +457,32 @@ impl WorkspaceState {
         self.read_sketch_owner(id, |evaluated, part| {
             Ok(Some(evaluated.sketch_overlay_sampler(part, &name)))
         })
+    }
+}
+
+fn display_file_name(open: &crate::session::OpenDocument) -> String {
+    open.path()
+        .and_then(std::path::Path::file_name)
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| open.display_name().to_owned())
+}
+
+fn build_display_snapshot(
+    (document_id, document_kind, title, generation): (DocumentId, DocumentKind, String, u64),
+    (faces, sketches, browser_features): DisplaySnapshotPayload,
+    surroundings: Vec<[[f64; 3]; 3]>,
+    (camera, display_mode): (CameraState, DisplayModeEnum),
+) -> WorkspaceDisplaySnapshot {
+    WorkspaceDisplaySnapshot {
+        document_id,
+        document_kind,
+        title,
+        generation,
+        faces,
+        surroundings,
+        sketches,
+        browser_features,
+        camera,
+        display_mode,
     }
 }

@@ -56,20 +56,33 @@ impl<F: DocumentFiles> Workspace<F> {
         version: &str,
         guids: &mut dyn GuidSource,
     ) -> Result<Vec<DocumentId>, WorkspaceError> {
-        let front = self.state.session_scalars.active_document;
-        let front = front.unwrap_or(consumer);
-        let references = collect_document_references(self.state.require_document(consumer)?);
+        let front = self.state.active_document_id().unwrap_or(consumer);
+        let refs = collect_document_references(self.state.require_document(consumer)?);
+        let ctx = (consumer, front, folder);
         let mut components = Vec::new();
-        for reference in references {
-            if let Some(open) = self.state.find_open_by_reference(&reference, folder) {
-                components.push(open);
-            } else if let Some(path) = self.existing_component_file(&reference, folder) {
-                let opened = self.open_document(&path, version, guids);
-                components.extend(self.keep_behind(opened, front, consumer)?);
-            }
+        for reference in refs {
+            let one = self.open_one_reference_behind(ctx, &reference, version, guids)?;
+            components.extend(one);
         }
         self.state.relink_document_references(consumer);
         Ok(components)
+    }
+
+    fn open_one_reference_behind(
+        &mut self,
+        (consumer, front, folder): (DocumentId, DocumentId, Option<&Path>),
+        reference: &str,
+        version: &str,
+        guids: &mut dyn GuidSource,
+    ) -> Result<Option<DocumentId>, WorkspaceError> {
+        if let Some(open) = self.state.find_open_by_reference(reference, folder) {
+            return Ok(Some(open));
+        }
+        let Some(path) = self.existing_component_file(reference, folder) else {
+            return Ok(None);
+        };
+        let opened = self.open_document(&path, version, guids);
+        self.keep_behind(opened, front, consumer)
     }
 
     /// A sheet names the model of each view that it cannot show, thus a drawing opens without it.

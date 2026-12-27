@@ -247,23 +247,28 @@ pub(super) fn collect_part_browser_items(
     part: &PartDocument,
     evaluated: &EvaluatedPart,
 ) -> Vec<WorkspaceBrowserItem> {
-    part.features()
-        .features()
-        .iter()
-        .filter_map(|feat| {
-            let kind = PartFeatureKind::from_definition(feat.definition())
-                .map_or("Feature", PartFeatureKind::label);
-            // A model state can suppress a feature that its definition does not.
-            let suppressed = part
-                .feature_suppressed(feat.id())
-                .unwrap_or(feat.suppressed());
-            let item = part_browser_item(feat.id().0, feat.name(), kind, suppressed, evaluated)?;
-            Some(WorkspaceBrowserItem {
-                extended_name: PartFeatureSlice::extended_name(part, feat.id()),
-                ..item
-            })
-        })
+    (0..part.features().features().len())
+        .filter_map(|index| browser_item_for_feature(part, index, evaluated))
         .collect()
+}
+
+fn browser_item_for_feature(
+    part: &PartDocument,
+    index: usize,
+    evaluated: &EvaluatedPart,
+) -> Option<WorkspaceBrowserItem> {
+    let feat = &part.features().features()[index];
+    let kind = PartFeatureKind::from_definition(feat.definition())
+        .map_or("Feature", PartFeatureKind::label);
+    // A model state can suppress a feature that its definition does not.
+    let suppressed = part
+        .feature_suppressed(feat.id())
+        .unwrap_or(feat.suppressed());
+    let item = part_browser_item(feat.id().0, feat.name(), kind, suppressed, evaluated)?;
+    Some(WorkspaceBrowserItem {
+        extended_name: PartFeatureSlice::extended_name(part, feat.id()),
+        ..item
+    })
 }
 
 fn part_browser_item(

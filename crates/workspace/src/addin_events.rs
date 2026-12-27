@@ -91,13 +91,7 @@ impl AddInEventQueue {
                 self.document_event(EVENT_DOCUMENT_ACTIVATED, current.as_ref()?)
             }
             DomainEvent::DocumentCommitted { id, .. } => self.model_changed(id),
-            DomainEvent::SelectionChanged { count } => selection_changed(*count),
-            DomainEvent::CommandStarted { command_id } => command_started(command_id),
-            DomainEvent::CommandEnded {
-                command_id,
-                committed,
-            } => command_ended(command_id, *committed),
-            DomainEvent::DownstreamInvalidated { .. } => return None,
+            other => command_or_selection_event(other)?,
         })
     }
 
@@ -114,6 +108,18 @@ impl AddInEventQueue {
     }
 }
 
+fn command_or_selection_event(event: &DomainEvent) -> Option<Value> {
+    Some(match event {
+        DomainEvent::SelectionChanged { count } => selection_changed(*count),
+        DomainEvent::CommandStarted { command_id } => command_started(command_id),
+        DomainEvent::CommandEnded {
+            command_id,
+            committed,
+        } => command_ended(command_id, *committed),
+        _ => return None,
+    })
+}
+
 fn opened_event(stored: bool) -> &'static str {
     match stored {
         true => EVENT_DOCUMENT_OPENED,
@@ -124,8 +130,8 @@ fn opened_event(stored: bool) -> &'static str {
 impl WorkspaceState {
     /// Queue one event after all events of the workspace that came before it.
     pub(crate) fn publish_addin_event(&mut self, event: &impl Serialize) {
-        self.addin_events.follow(&self.events, &self.documents);
-        self.addin_events.push(json!(event));
+        self.aux.addin_events.follow(&self.events, &self.documents);
+        self.aux.addin_events.push(json!(event));
     }
 
     /// Tell the add-ins which environment is active now.
@@ -168,8 +174,11 @@ impl<F: DocumentFiles> Workspace<F> {
     /// ```
     pub fn take_addin_events(&mut self) -> Vec<Value> {
         let state = &mut self.state;
-        state.addin_events.follow(&state.events, &state.documents);
-        state.addin_events.waiting.drain(..).collect()
+        state
+            .aux
+            .addin_events
+            .follow(&state.events, &state.documents);
+        state.aux.addin_events.waiting.drain(..).collect()
     }
 
     /// Start the add-in command `id`, or return `false` when `id` is not an add-in command.

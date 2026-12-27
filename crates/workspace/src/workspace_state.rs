@@ -12,8 +12,8 @@ use crate::{
     selection::{SelectionEngine, SelectionItem},
     session::{DocumentSession, OpenDocument, PresentationDocument},
     shell_state::ShellHostState,
-    types::{CameraState, WorkspaceError, WorkspaceSessionScalars},
-    workspace_catalog::build_command_runtime,
+    types::{CameraState, WorkspaceAuxState, WorkspaceError, WorkspaceSessionScalars},
+    workspace_catalog::{CommandRuntime, build_command_runtime},
 };
 use oblikovati_api::types::{
     DisplayModeEnum, Environment, ORTHOGRAPHIC_PROJECTION, ProjectionTypeEnum,
@@ -45,53 +45,43 @@ pub(crate) struct WorkspaceState {
     pub(crate) camera: CameraState,
     pub(crate) shell: ShellHostState,
     pub(crate) session_scalars: WorkspaceSessionScalars,
-    pub(crate) in_place: Option<crate::in_place_session::InPlaceSession>,
-    pub(crate) studio_lighting: crate::host::studio_lighting::StudioLightingState,
-    pub(crate) live_clipping: crate::host::live_clipping::LiveClippingState,
     pub(crate) guid_source: Box<dyn GuidSource>,
-    pub(crate) host_ext: crate::host::HostExtState,
     pub(crate) wire_extensions: crate::wire_extensions::WorkspaceWireExtensions,
-    pub(crate) addin_events: crate::addin_events::AddInEventQueue,
     pub(crate) client_graphics: crate::client_graphics::ClientGraphicsStore,
-    pub(crate) appearance_edit: Option<crate::appearance_editing::AppearanceEdit>,
-    /// The drawing as it was at Copy Sheet, with the index of the sheet.
-    pub(crate) copied_sheet: Option<(oblikovati_drawing::DrawingDocument, usize)>,
-    pub(crate) veiled: crate::workspace_simplify::VeiledComponents,
+    pub(crate) aux: WorkspaceAuxState,
 }
 
 impl WorkspaceState {
     pub(crate) fn new() -> Self {
         let commands = build_command_runtime();
-        let mut state = Self {
+        let preferences = WorkspacePreferences {
+            keymap: Arc::new(commands.keymap.clone()),
+            ..Default::default()
+        };
+        let mut state = Self::from_runtime(commands, preferences);
+        state.sync_catalog_state();
+        state
+    }
+
+    fn from_runtime(c: CommandRuntime, preferences: WorkspacePreferences) -> Self {
+        Self {
             project: DesignProject::default(),
             documents: BTreeMap::new(),
             selection: SelectionEngine::new(),
-            preferences: WorkspacePreferences {
-                keymap: Arc::new(commands.keymap),
-                ..Default::default()
-            },
-            repl: commands.repl,
-            router: commands.router,
-            startup_problems: commands.problems,
+            preferences,
+            repl: c.repl,
+            router: c.router,
+            startup_problems: c.problems,
             events: DomainEventBus::new(),
             dependencies: WorkspaceDependencies::new(),
             camera: CameraState::default(),
             shell: ShellHostState::default(),
             session_scalars: WorkspaceSessionScalars::default(),
-            in_place: None,
-            studio_lighting: Default::default(),
-            live_clipping: Default::default(),
             guid_source: Box::new(SystemGuidSource),
-            host_ext: crate::host::HostExtState::default(),
-            wire_extensions: crate::wire_extensions::WorkspaceWireExtensions::default(),
-            addin_events: Default::default(),
+            wire_extensions: Default::default(),
             client_graphics: Default::default(),
-            appearance_edit: None,
-            copied_sheet: None,
-            veiled: Default::default(),
-        };
-        state.sync_catalog_state();
-        state
+            aux: WorkspaceAuxState::default(),
+        }
     }
 
     pub(crate) fn active_environment(&self) -> Environment {
@@ -398,25 +388,18 @@ impl WorkspaceState {
             }
             doc.adopt_saved(resolved, identity);
         }
-        self.host_ext
+        self.aux
+            .host_ext
             .replaced_refs
             .retain(|(owner, _)| *owner != id);
     }
 
     fn after_document_closed(&mut self, id: DocumentId, kind: DocumentKind) {
         let sources = self.direct_sources(id);
-        self.dependencies.remove_document(id);
-        self.forget_in_place(id);
-        self.session_scalars.document_cameras.remove(&id);
-        self.session_scalars.document_modes.remove(&id);
-        self.shell.stores.document_display_settings.remove(&id);
-        self.session_scalars.document_pictures.remove(&id);
-        self.shell.stores.document_views.remove(&id);
-        self.client_graphics.forget_document(id);
+        self.forget_closed_document_state(id);
         if self.selection.remove_document(id) {
-            self.events.publish(DomainEvent::SelectionChanged {
-                count: self.selection.items().len(),
-            });
+            let count = self.selection.items().len();
+            self.events.publish(DomainEvent::SelectionChanged { count });
         }
         self.events
             .publish(DomainEvent::DocumentClosed { id, kind });
@@ -426,6 +409,15 @@ impl WorkspaceState {
         self.session_scalars.activation_order.retain(|it| *it != id);
         self.release_background(sources);
         self.sync_catalog_state();
+    }
+
+    fn forget_closed_document_state(&mut self, id: DocumentId) {
+        self.dependencies.remove_document(id);
+        self.forget_in_place(id);
+        self.session_scalars.forget_document(id);
+        self.shell.stores.document_display_settings.remove(&id);
+        self.shell.stores.document_views.remove(&id);
+        self.client_graphics.forget_document(id);
     }
 
     fn activate_after_close(&mut self, closed: DocumentId) {
@@ -470,16 +462,27 @@ pub(crate) fn new_session(
     identity: FileIdentity,
     undo: usize,
 ) -> OpenDocument {
-    use DocumentKind::{Assembly, Drawing, Part, Presentation};
+    if kind == DocumentKind::Part {
+        return OpenDocument::Part(wrap_new(PartDocument::new(id, name), identity, undo));
+    }
+    if kind == DocumentKind::Assembly {
+        return OpenDocument::Assembly(wrap_new(AssemblyDocument::new(id, name), identity, undo));
+    }
+    new_drawing_or_presentation(id, kind, name, identity, undo)
+}
+
+fn new_drawing_or_presentation(
+    id: DocumentId,
+    kind: DocumentKind,
+    name: String,
+    identity: FileIdentity,
+    undo: usize,
+) -> OpenDocument {
     match kind {
-        Part => OpenDocument::Part(wrap_new(PartDocument::new(id, name), identity, undo)),
-        Assembly => {
-            OpenDocument::Assembly(wrap_new(AssemblyDocument::new(id, name), identity, undo))
-        }
-        Drawing => {
+        DocumentKind::Drawing => {
             OpenDocument::Drawing(wrap_new(DrawingDocument::with_id(id, name), identity, undo))
         }
-        Presentation => OpenDocument::Presentation(wrap_new(
+        _ => OpenDocument::Presentation(wrap_new(
             PresentationDocument::new(id, name),
             identity,
             undo,

@@ -245,7 +245,7 @@ fn batch_saved_name<F: DocumentFiles>(ws: &Workspace<F>, id: DocumentId, target:
 
 fn list_sub_types(ws: &WorkspaceState) -> Result<Vec<u8>, Error> {
     encode_wire_reply(&ListDocumentSubTypesResult {
-        sub_types: Some(ws.host_ext.sub_types.clone()),
+        sub_types: Some(ws.aux.host_ext.sub_types.clone()),
     })
 }
 
@@ -253,7 +253,7 @@ fn register_sub_type(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>,
     let args: RegisterDocumentSubTypeArgs =
         decode_wire_arguments(METHOD_DOCUMENTS_REGISTER_SUB_TYPE, request)?;
     let id = validate_sub_type_registration(ws, &args)?;
-    ws.host_ext.sub_types.push(DocumentSubTypeInfo {
+    ws.aux.host_ext.sub_types.push(DocumentSubTypeInfo {
         id: id.into(),
         base_type: args.base_type,
         display_name: args.display_name,
@@ -272,7 +272,7 @@ fn validate_sub_type_registration<'a>(
         ));
     }
     check_sub_type_base(&args.base_type)?;
-    if ws.host_ext.sub_types.iter().any(|s| s.id == id) {
+    if ws.aux.host_ext.sub_types.iter().any(|s| s.id == id) {
         return Err(Error(format!(
             "documents.registerSubType: subType {id:?} is already registered"
         )));
