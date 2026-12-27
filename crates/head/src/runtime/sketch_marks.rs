@@ -35,6 +35,17 @@ struct LabelDrag {
     moves: bool,
 }
 
+impl LabelDrag {
+    const fn new(dimension: u64, start: [i32; 2]) -> Self {
+        Self {
+            dimension,
+            start,
+            offset: [0; 2],
+            moves: false,
+        }
+    }
+}
+
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// The marks at `position` that no panel covers, in the order that they are drawn.
     pub(super) fn marks_at(&self, position: [i32; 2]) -> Vec<GuiSketchMark> {
@@ -92,19 +103,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .workspace
             .select_sketch_constraint(mark.constraint, extend)
         {
-            let place = self.sketch_position(position).ok();
-            let near =
-                place.map(|(point, radius)| self.workspace.sketch_entities_near(point, radius));
-            self.note_sketch_pick(position, &near.unwrap_or_default());
-            self.report_sketch_selection();
+            self.note_selected_mark_pick(position);
         }
-        self.frame.marks.drag = mark.dimension.then_some(LabelDrag {
-            dimension: mark.constraint,
-            start: position,
-            offset: [0; 2],
-            moves: false,
-        });
+        self.frame.marks.drag = mark
+            .dimension
+            .then_some(LabelDrag::new(mark.constraint, position));
         Some(!mark.dimension)
+    }
+
+    fn note_selected_mark_pick(&mut self, position: [i32; 2]) {
+        let near = self
+            .sketch_position(position)
+            .ok()
+            .map(|(point, radius)| self.workspace.sketch_entities_near(point, radius))
+            .unwrap_or_default();
+        self.note_sketch_pick(position, &near);
+        self.report_sketch_selection();
     }
 
     /// Move the held label to the cursor.
@@ -175,18 +189,28 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Vec::new();
         }
         let open = self.active_sketch().map(|sketch| sketch.0);
-        let rows = self.frame.annotations.iter();
-        let related = rows.filter_map(|row| match row {
-            SketchAnnotation::Relation {
-                sketch,
-                constraint,
-                related,
-                ..
-            } if Some(*sketch) == open && marked.contains(constraint) => {
-                Some(related.iter().copied())
-            }
-            _ => None,
-        });
-        related.flatten().collect()
+        self.frame
+            .annotations
+            .iter()
+            .filter_map(|row| relation_entities_if_marked(row, open, &marked))
+            .flatten()
+            .copied()
+            .collect()
+    }
+}
+
+fn relation_entities_if_marked<'a>(
+    row: &'a SketchAnnotation,
+    open: Option<u64>,
+    marked: &[u64],
+) -> Option<&'a [u64]> {
+    match row {
+        SketchAnnotation::Relation {
+            sketch,
+            constraint,
+            related,
+            ..
+        } if Some(*sketch) == open && marked.contains(constraint) => Some(related.as_slice()),
+        _ => None,
     }
 }

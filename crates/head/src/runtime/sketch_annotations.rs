@@ -180,11 +180,7 @@ impl MarkProjection<'_> {
             unit: Some(label.unit.clone()).filter(|unit| !unit.is_empty()),
             text: label.text.clone(),
             basic_box: label.basic_box,
-            role: if label.driven {
-                GuiDimensionLabelRole::Driven
-            } else {
-                GuiDimensionLabelRole::Driving
-            },
+            role: dimension_label_role(label.driven),
             edit: self.editor(label),
         })
     }
@@ -240,16 +236,27 @@ impl MarkProjection<'_> {
         if !self.is_relation_shown(*sketch, *constraint, text, related, *shown) {
             return None;
         }
+        self.build_constraint_glyph(*sketch, *constraint, *at, text, related)
+    }
+
+    fn build_constraint_glyph(
+        &self,
+        sketch: u64,
+        constraint: u64,
+        at: [f64; 3],
+        text: &str,
+        related: &[u64],
+    ) -> Option<GuiConstraintGlyph> {
         let selected =
-            self.chosen.contains(constraint) || self.spatial.is_selected(*sketch, *constraint);
+            self.chosen.contains(&constraint) || self.spatial.is_selected(sketch, constraint);
         Some(GuiConstraintGlyph {
-            sketch: DocumentSketchId(*sketch),
-            constraint: SketchConstraintId(*constraint),
+            sketch: DocumentSketchId(sketch),
+            constraint: SketchConstraintId(constraint),
             related: related.iter().copied().map(SketchLocalEntityId).collect(),
-            pixel: self.pixel(*at)?,
-            text: (*text).to_owned(),
+            pixel: self.pixel(at)?,
+            text: text.to_owned(),
             selected,
-            hovered: self.hovered == Some(*constraint),
+            hovered: self.hovered == Some(constraint),
         })
     }
 
@@ -280,15 +287,29 @@ impl MarkProjection<'_> {
         let pixel = (*sketch == self.open?).then(|| self.pixel(*at)).flatten()?;
         let axes = tips
             .iter()
-            .filter_map(|t| self.pixel(*t))
-            .filter_map(|t| screen_axis(pixel, t))
+            .filter_map(|t| screen_axis(pixel, self.pixel(*t)?))
             .collect();
-        let kind = if *rotation {
-            GuiFreedomIndicatorKind::Rotation
-        } else {
-            GuiFreedomIndicatorKind::Translation
-        };
-        Some(GuiFreedomMark { kind, pixel, axes })
+        Some(GuiFreedomMark {
+            kind: freedom_indicator_kind(*rotation),
+            pixel,
+            axes,
+        })
+    }
+}
+
+const fn dimension_label_role(driven: bool) -> GuiDimensionLabelRole {
+    if driven {
+        GuiDimensionLabelRole::Driven
+    } else {
+        GuiDimensionLabelRole::Driving
+    }
+}
+
+const fn freedom_indicator_kind(rotation: bool) -> GuiFreedomIndicatorKind {
+    if rotation {
+        GuiFreedomIndicatorKind::Rotation
+    } else {
+        GuiFreedomIndicatorKind::Translation
     }
 }
 

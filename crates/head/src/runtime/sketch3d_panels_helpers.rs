@@ -49,29 +49,37 @@ pub(super) fn basic_entity_payload(
     picks: &Sketch3DPicks<'_>,
     delta: [f64; 3],
 ) -> Result<(&'static str, Vec<[f64; 3]>, String), String> {
-    use Sketch3DPanelKind as K;
     let pts = picks.for_selector("points");
-    if pts.len() < required_points(kind, delta) {
+    let needed = required_points(kind, delta);
+    if pts.len() < needed {
         return Err(format!(
-            "{}: got {} points (expected >= {})",
+            "{}: got {} points (expected >= {needed})",
             kind.title(),
-            pts.len(),
-            required_points(kind, delta)
+            pts.len()
         ));
     }
-    let mut out_pts: Vec<[f64; 3]> = pts.iter().map(|(at, _)| *at).collect();
     let radius = match kind {
-        K::Circle => circle_radius_expr(spec)?,
+        Sketch3DPanelKind::Circle => circle_radius_expr(spec)?,
         _ => String::new(),
     };
+    let out_pts = adjust_basic_entity_points(kind, pts.iter().map(|(at, _)| *at).collect(), delta);
+    Ok((basic_entity_wire_kind(kind), out_pts, radius))
+}
+
+fn adjust_basic_entity_points(
+    kind: Sketch3DPanelKind,
+    mut pts: Vec<[f64; 3]>,
+    delta: [f64; 3],
+) -> Vec<[f64; 3]> {
+    use Sketch3DPanelKind as K;
     match kind {
-        K::Point | K::Circle => out_pts = vec![add3(out_pts[0], delta)],
-        K::Line if out_pts.len() == 1 => out_pts.push(add3(out_pts[0], delta)),
-        K::Line => out_pts.truncate(2),
-        K::Arc => out_pts.truncate(3),
+        K::Point | K::Circle => return vec![add3(pts[0], delta)],
+        K::Line if pts.len() == 1 => pts.push(add3(pts[0], delta)),
+        K::Line => pts.truncate(2),
+        K::Arc => pts.truncate(3),
         _ => {}
     }
-    Ok((basic_entity_wire_kind(kind), out_pts, radius))
+    pts
 }
 
 fn basic_entity_wire_kind(kind: Sketch3DPanelKind) -> &'static str {
@@ -129,15 +137,8 @@ pub(super) fn build_helix_entity_args(
     spec: &PropertyPanelSpec,
     picks: &Sketch3DPicks<'_>,
 ) -> Result<AddSketch3DEntityArgs, String> {
-    let (center, _) = picks
-        .for_selector("points")
-        .last()
-        .ok_or("Helical Curve: got 0 points (expected a center point)")?;
+    let center = helix_center_point(picks)?;
     let diameter = positive_value("diameter", spec_scalar_cm(spec, "diameter")?)?;
-    let typed = spec_text(spec, "revolutions");
-    let turns = typed.trim().parse::<f64>().map_err(|_| {
-        format!("Helical Curve revolutions: invalid value {typed:?} (expected a number > 0)")
-    })?;
     Ok(AddSketch3DEntityArgs {
         sketch_index: sid,
         kind: SKETCH3_D_ENTITY_HELICAL.0.as_ref().into(),
@@ -145,10 +146,26 @@ pub(super) fn build_helix_entity_args(
         axis: Some(vec![0.0, 0.0, 1.0]),
         radius: format!("{} cm", diameter * 0.5),
         pitch: spec_qty_expr(spec, "pitch", "10 mm"),
-        revolutions: positive_value("revolutions", turns)?,
+        revolutions: parse_helix_revolutions(spec)?,
         clockwise: spec_toggle(spec, "clockwise", false),
         ..Default::default()
     })
+}
+
+fn helix_center_point(picks: &Sketch3DPicks<'_>) -> Result<[f64; 3], String> {
+    picks
+        .for_selector("points")
+        .last()
+        .map(|(center, _)| *center)
+        .ok_or_else(|| "Helical Curve: got 0 points (expected a center point)".into())
+}
+
+fn parse_helix_revolutions(spec: &PropertyPanelSpec) -> Result<f64, String> {
+    let typed = spec_text(spec, "revolutions");
+    let turns = typed.trim().parse::<f64>().map_err(|_| {
+        format!("Helical Curve revolutions: invalid value {typed:?} (expected a number > 0)")
+    })?;
+    positive_value("revolutions", turns)
 }
 
 fn positive_value(field: &str, value: f64) -> Result<f64, String> {
@@ -162,15 +179,13 @@ fn positive_value(field: &str, value: f64) -> Result<f64, String> {
 
 fn parse_equation_param(spec: &PropertyPanelSpec, field: &str) -> Result<f64, String> {
     let raw = spec_text(spec, field);
-    let value = raw.trim().parse::<f64>().map_err(|_| {
-        format!("Equation Curve {field}: invalid value {raw:?} (expected a finite number)")
-    })?;
-    if !value.is_finite() {
-        return Err(format!(
-            "Equation Curve {field}: invalid value {raw:?} (expected a finite number)"
-        ));
-    }
-    Ok(value)
+    raw.trim()
+        .parse::<f64>()
+        .ok()
+        .filter(|v| v.is_finite())
+        .ok_or_else(|| {
+            format!("Equation Curve {field}: invalid value {raw:?} (expected a finite number)")
+        })
 }
 
 fn parse_equation_bounds(spec: &PropertyPanelSpec) -> Result<(f64, f64), String> {
@@ -356,22 +371,21 @@ fn build_project_surface_requests(
     picks: &Sketch3DPicks<'_>,
 ) -> Result<Vec<AddSketch3DSurfaceCurveArgs>, String> {
     let faces = required_selector_refs(picks, "faces", "Project to Surface")?;
-    let curve_ids =
-        picked_entity_ids(picks.for_selector("curves"), "Project to Surface curves", 1)?;
+    let curves = picked_entity_ids(picks.for_selector("curves"), "Project to Surface curves", 1)?;
     let mode = projection_mode_str(spec);
     let dir = match mode {
         "alongVector" => direction_from_picks(picks, "Project to Surface")?,
         _ => (None, None),
     };
-    let mut out = Vec::with_capacity(curve_ids.len() * faces.len());
-    for id in curve_ids {
-        out.extend(
+    let dir_ref = &dir;
+    Ok(curves
+        .into_iter()
+        .flat_map(|id| {
             faces
                 .iter()
-                .map(|f| project_surface_request(sid, f, id, mode, &dir)),
-        );
-    }
-    Ok(out)
+                .map(move |f| project_surface_request((sid, id), f, mode, dir_ref))
+        })
+        .collect())
 }
 
 fn projection_mode_str(spec: &PropertyPanelSpec) -> &'static str {
@@ -383,12 +397,12 @@ fn projection_mode_str(spec: &PropertyPanelSpec) -> &'static str {
 }
 
 fn project_surface_request(
-    sid: i64,
+    (sid, source_entity_id): (i64, u64),
     face: &str,
-    source_entity_id: u64,
     mode: &str,
     direction: &DirectionArgs,
 ) -> AddSketch3DSurfaceCurveArgs {
+    let wrap = if mode == "wrap" { face } else { "" };
     AddSketch3DSurfaceCurveArgs {
         sketch_index: sid,
         kind: "projectToSurface".into(),
@@ -397,11 +411,7 @@ fn project_surface_request(
         source_entity_id,
         projection_type: mode.into(),
         project_direction: direction.0.clone(),
-        wrap_plane_ref: if mode == "wrap" {
-            face.to_owned()
-        } else {
-            String::new()
-        },
+        wrap_plane_ref: wrap.into(),
         ..Default::default()
     }
 }
@@ -411,7 +421,17 @@ fn build_on_face_args(
     picks: &Sketch3DPicks<'_>,
 ) -> Result<AddSketch3DSurfaceCurveArgs, String> {
     let faces = required_selector_refs(picks, "face", "Curve on Face")?;
-    let pt_picks = picks.for_selector("points");
+    let uv = parse_on_face_uv(picks.for_selector("points"))?;
+    Ok(AddSketch3DSurfaceCurveArgs {
+        sketch_index: sid,
+        kind: "onFace".into(),
+        face_refs: Some(faces),
+        uv: Some(uv),
+        ..Default::default()
+    })
+}
+
+fn parse_on_face_uv(pt_picks: &[([f64; 3], String)]) -> Result<Vec<f64>, String> {
     if pt_picks.len() < 2 {
         return Err(format!(
             "Curve on Face: expected >= 2 fit-point picks, got {}",
@@ -422,14 +442,7 @@ fn build_on_face_args(
         .iter()
         .map(|(_, item)| face_parameters(item))
         .collect();
-    let uv = uv?.concat();
-    Ok(AddSketch3DSurfaceCurveArgs {
-        sketch_index: sid,
-        kind: "onFace".into(),
-        face_refs: Some(faces),
-        uv: Some(uv),
-        ..Default::default()
-    })
+    Ok(uv?.concat())
 }
 
 /// Read the `uv:<u>,<v>` of a click on the target face.

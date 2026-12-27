@@ -36,29 +36,31 @@ const DISPLAYS: [(&str, &str); 5] = [
 impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn dimension_action(&mut self, action: &GuiDimensionAction) -> Result<(), String> {
         match action {
-            GuiDimensionAction::Start => {
-                self.start_sketch_relation(SKETCH_DIMENSION);
-                Ok(())
-            }
             GuiDimensionAction::SetMeasure(measure) => self.set_dimension_measure(measure),
             GuiDimensionAction::ToggleSelectedDriven => self.toggle_driven_dimensions(),
-            GuiDimensionAction::SetSelectionPriority(priority) => {
-                self.frame.marks.priority = *priority;
-                Ok(())
-            }
             GuiDimensionAction::OpenProperties => self.open_dimension_properties(),
             GuiDimensionAction::ApplyProperties(change) => self.change_dimension(change),
             GuiDimensionAction::SetDisplay(display) => self.set_dimension_display(display),
-            GuiDimensionAction::CloseProperties => {
-                self.frame.dimension_properties = None;
+            _ => {
+                self.apply_dimension_ui_action(action);
                 Ok(())
             }
+        }
+    }
+
+    fn apply_dimension_ui_action(&mut self, action: &GuiDimensionAction) {
+        match action {
+            GuiDimensionAction::Start => self.start_sketch_relation(SKETCH_DIMENSION),
+            GuiDimensionAction::SetSelectionPriority(priority) => {
+                self.frame.marks.priority = *priority;
+            }
+            GuiDimensionAction::CloseProperties => self.frame.dimension_properties = None,
             GuiDimensionAction::DismissRefusal => {
                 if let Some(open) = &mut self.frame.dimension_properties {
                     open.refusal = None;
                 }
-                Ok(())
             }
+            _ => {}
         }
     }
 

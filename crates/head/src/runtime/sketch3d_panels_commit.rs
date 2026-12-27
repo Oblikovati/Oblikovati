@@ -38,32 +38,38 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         picks: &Sketch3DPicks<'_>,
         triad_delta: [f64; 3],
     ) -> Result<String, String> {
-        let is_part = self
-            .workspace
-            .active_document()
-            .is_some_and(|d| d.kind() == DocumentKind::Part);
-        if !is_part {
-            return Err(format!(
-                "{}: a 3D sketch needs a part, but the active document is not a part",
-                kind.title()
-            ));
-        }
-        let spec = self
-            .shell
-            .property_panel()
-            .active_spec()
-            .cloned()
-            .unwrap_or_else(|| kind.panel_spec(ToolLaunchMode::Create));
+        self.ensure_part_for_sketch3d(kind)?;
+        let spec = self.active_sketch3d_spec_or_default(kind);
         let label = format!("Commit {}", kind.title());
-        let needs_host = needs_host_context_for(kind);
         let replies = self
             .workspace
-            .commit_sketch3d_batch(&label, needs_host, |sid| {
+            .commit_sketch3d_batch(&label, needs_host_context_for(kind), |sid| {
                 build_sketch3d_panel_commands(sid, kind, &spec, picks, triad_delta)
                     .map_err(WorkspaceError::Invalid)
             })
             .map_err(|e| e.to_string())?;
         Ok(commit_text(kind, &replies))
+    }
+
+    fn ensure_part_for_sketch3d(&self, kind: Sketch3DPanelKind) -> Result<(), String> {
+        let is_part = self
+            .workspace
+            .active_document()
+            .is_some_and(|d| d.kind() == DocumentKind::Part);
+        is_part.then_some(()).ok_or_else(|| {
+            format!(
+                "{}: a 3D sketch needs a part, but the active document is not a part",
+                kind.title()
+            )
+        })
+    }
+
+    fn active_sketch3d_spec_or_default(&self, kind: Sketch3DPanelKind) -> PropertyPanelSpec {
+        self.shell
+            .property_panel()
+            .active_spec()
+            .cloned()
+            .unwrap_or_else(|| kind.panel_spec(ToolLaunchMode::Create))
     }
 }
 
@@ -239,14 +245,10 @@ fn build_dimension_batch(
     picks: &Sketch3DPicks<'_>,
 ) -> Result<WireBatch, String> {
     let ids = picked_entity_ids(picks.for_selector("entities"), "General Dimension", 1)?;
-    let kind = if ids.len() >= 2 {
-        DIM3_D_TWO_LINE_ANGLE.0.as_ref()
-    } else {
-        DIM3_D_LINE_LENGTH.0.as_ref()
-    };
+    let kind = &[DIM3_D_LINE_LENGTH, DIM3_D_TWO_LINE_ANGLE][usize::from(ids.len() >= 2)];
     let args = AddSketch3DDimensionArgs {
         sketch_index: sid,
-        kind: kind.into(),
+        kind: kind.0.as_ref().into(),
         entities: Some(ids),
         expression: spec_qty_expr(spec, "expression", "25 mm"),
         ..Default::default()
@@ -318,21 +320,33 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.active_sketch3d_panel() != Some(kind) {
             self.open_sketch3d_panel_preserving_repl(kind, ToolLaunchMode::Create);
         }
+        self.seed_sketch3d_panel_points(seeded);
+        if !err_msg.is_empty() {
+            self.status_message = err_msg.to_owned();
+        }
+        true
+    }
+
+    fn seed_sketch3d_panel_points(&mut self, seeded: Vec<[f64; 3]>) {
         let has_points = self
             .shell
             .property_panel()
             .active_spec()
             .is_some_and(|s| selector_slots(s).iter().any(|c| c.id == "points"));
-        if has_points {
-            let existing = self.sketch3d_panels.selector_picks("points").len();
-            for (idx, pt) in seeded.into_iter().enumerate().skip(existing) {
-                drop(self.record_sketch3d_panel_pick(&format!("point:{}", idx + 1), pt));
-            }
+        if !has_points {
+            return;
         }
-        if !err_msg.is_empty() {
-            self.status_message = err_msg.to_owned();
+        let existing = self.sketch3d_panels.selector_picks("points").len();
+        for (idx, pt) in seeded.into_iter().enumerate().skip(existing) {
+            drop(self.record_sketch3d_panel_pick(&format!("point:{}", idx + 1), pt));
         }
-        true
+    }
+
+    fn active_repl_matches(&self, kind: Sketch3DPanelKind) -> bool {
+        self.workspace
+            .repl()
+            .active_tool()
+            .is_some_and(|t| t.command_id() == kind.command_id())
     }
 
     pub(super) fn forward_sketch3d_field_to_repl(
@@ -341,19 +355,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         field_id: &str,
         value: PanelValue,
     ) {
-        let matches = self
-            .workspace
-            .repl()
-            .active_tool()
-            .is_some_and(|t| t.command_id() == kind.command_id());
-        if !matches {
+        if !self.active_repl_matches(kind) {
             return;
         }
         let forwarded = match (field_id, &value) {
-            ("points", PanelValue::Selection(_)) => {
-                let encoded = encode_selector_points(self.sketch3d_panels.selector_picks("points"));
-                PanelValue::Text(encoded)
-            }
+            ("points", PanelValue::Selection(_)) => PanelValue::Text(encode_selector_points(
+                self.sketch3d_panels.selector_picks("points"),
+            )),
             _ => value,
         };
         let _ = self.workspace.edit_active_tool_field(field_id, forwarded);
@@ -364,12 +372,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         kind: Sketch3DPanelKind,
         delta: [f64; 3],
     ) {
-        let matches = self
-            .workspace
-            .repl()
-            .active_tool()
-            .is_some_and(|t| t.command_id() == kind.command_id());
-        if !matches {
+        if !self.active_repl_matches(kind) {
             return;
         }
         let raw = format!("{},{},{}", delta[0], delta[1], delta[2]);
@@ -462,25 +465,24 @@ pub(super) fn selector_slots(spec: &PropertyPanelSpec) -> Vec<SelectorSlot> {
 }
 
 fn selector_slot_from_control(control: &PanelControlSpec) -> Option<SelectorSlot> {
-    let PanelControlSpec::Selector {
-        id,
-        label,
-        kind,
-        min_count,
-        max_count,
-        selected_count,
-    } = control
-    else {
-        return None;
-    };
-    Some(SelectorSlot {
-        id: id.clone(),
-        label: label.clone(),
-        kind: *kind,
-        min_count: *min_count,
-        max_count: *max_count,
-        selected_count: *selected_count,
-    })
+    match control {
+        PanelControlSpec::Selector {
+            id,
+            label,
+            kind,
+            min_count,
+            max_count,
+            selected_count,
+        } => Some(SelectorSlot {
+            id: id.clone(),
+            label: label.clone(),
+            kind: *kind,
+            min_count: *min_count,
+            max_count: *max_count,
+            selected_count: *selected_count,
+        }),
+        _ => None,
+    }
 }
 
 fn encode_selector_points(picks: &[([f64; 3], String)]) -> String {
